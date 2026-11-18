@@ -1,4 +1,9 @@
 -------------------------------------------------------------------------------
+  Version 0.1.46 (2026-11-28)
+-------------------------------------------------------------------------------
+  * Offer OpenLogi for matched Logitech hardware from the plan window (ORDER 27).
+
+-------------------------------------------------------------------------------
   Version 0.1.45 (2026-11-26)
 -------------------------------------------------------------------------------
   * A removal that installs something is not a removal. Found on an A10 (AMD graphics only, i386 enabled, Debian's glx-diversions left by a Debian NVIDIA driver installed once): the card step's second pass purged nvidia-installer-cleanup, and apt installed its i386 copy in its place (glx-diversions pre-depends on it, and it is Multi-Arch: foreign), while the notice said "2 packages". The step read apt's plan by its Remv and Purg lines only. Now every kind of line is read: a plan of the driver's own packages that would install anything is refused, kept and said (LOCAL127 in the engine's catalogs, ten languages); a leftover whose removal alone would install something stays, and nothing is said; the notice counts the packages that left, by name.
