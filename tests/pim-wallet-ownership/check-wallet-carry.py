@@ -46,8 +46,11 @@ def main():
         'packaged-fresh-final-fixed.txt': ('sparky-stereo-wallet-session\t0.1.3', 'Early owner before activation',
                                               'Exe=/usr/bin/ksecretd', '(<false>,)',
                                               'without needing any second input'),
-        'packaged-apis-and-choice.txt': ('QtKeychain write and read-back matched', 'SignOn password read back correctly'),
-        'packaged-recovery.txt': ('SignOn synthetic token read back correctly',),
+        'packaged-fresh-final-apis.txt': ('sparky-stereo-wallet-session\t0.1.3',
+                                         'Exe=/usr/bin/plasmashell', 'Exe=/usr/bin/ksecretd', '(<false>,)',
+                                         'QtKeychain write and read-back matched',
+                                         'SignOn password read back correctly',
+                                         'SignOn synthetic token read back correctly'),
     })
     check('three existing consumer credentials', {
         'packaged-old-app-writers.txt': ('credential_prompts=0', 'Pinentry returned_fixture=True cached=True'),

@@ -51,7 +51,7 @@ Install the staged wallet session package in a new guest, together with its decl
 
 ## Installed application controls
 
-Build `measure-wallet-apis.cpp` with Qt Core, `qtkeychain-qt6-dev` and `libsignon-qt6-dev`. Run it as the test user in the actual SDDM session. The identity ID identifies the `accounts/ID` entry. Use Secret Service `GetSecret` in the disposable wallet, decode the KWallet map and compare the password to the emitted fixture digest before reporting success. The deprecated SignOn `verifySecret` method is a separate path and can return error 4 even after the storage extension wrote the record.
+Build `measure-wallet-apis.cpp` with Qt Core, `qtkeychain-qt6-dev` and `libsignon-qt6-dev`. Run it as the test user in the actual SDDM session. The identity ID identifies the `accounts/ID` entry. Run `verify-signon-password.py ID DIGEST` in the same session. The check opens the wallet entry through Secret Service and matches the generated password digest against the values in the returned JSON map. The deprecated SignOn `verifySecret` method is a separate path and can return error 4 even after the storage extension wrote the record.
 
 Build `measure-signon-token.cpp` with Qt Core, the public signond extension headers and `libsignon-extension.so.1`. Pass the installed `libkeyring-kwallet.so` path and the synthetic identity ID. This exercises the storage extension's method data without a real OAuth request.
 
