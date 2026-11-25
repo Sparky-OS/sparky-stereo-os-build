@@ -1,5 +1,25 @@
-#!/bin/sh
-set -eu
-# Use Plasma's own sign-out confirmation. Cancellation leaves the problem open.
-exec gdbus call --session --timeout 5 --dest org.kde.LogoutPrompt \
-    --object-path /LogoutPrompt --method org.kde.LogoutPrompt.promptLogout
+#!/usr/bin/python3
+"""Ask before ending the desktop session for a fresh PAM attempt."""
+import os
+import subprocess
+import sys
+
+from sparky_stereo_problems import render
+
+
+def main():
+    package = 'sparky-stereo-wallet-session'
+    title = render(package, 'LOCAL5')['text']
+    message = render(package, 'LOCAL6')['text']
+    answer = subprocess.run(['/usr/bin/kdialog', '--title', title, '--yesno', message], check=False)
+    if answer.returncode == 1:
+        return 0
+    if answer.returncode != 0:
+        return answer.returncode
+    command = ['/usr/bin/gdbus', 'call', '--session', '--timeout', '8', '--dest', 'org.kde.Shutdown',
+               '--object-path', '/Shutdown', '--method', 'org.kde.Shutdown.logout']
+    os.execv(command[0], command)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

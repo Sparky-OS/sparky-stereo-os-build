@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 Package: sparky-stereo-wallet-session
 Architecture: linux-any
 Depends: ${shlibs:Depends}, ${misc:Depends}, dbus-daemon, dbus-bin, gnome-keyring, kwallet6 (>= 6.32.0),
- libglib2.0-bin, libkf6config-bin, libpam-gnome-keyring, libpam-kwallet5, libpam-runtime,
+ kdialog, libglib2.0-bin, libkf6config-bin, libpam-gnome-keyring, libpam-kwallet5, libpam-runtime,
  python3, python3-dbus, socat, sparky-stereo-problems, systemd
 Description: KDE Wallet login defaults for Sparky Stereo OS
  Selects the Secret Service provider at Plasma login. A saved GNOME Keyring
