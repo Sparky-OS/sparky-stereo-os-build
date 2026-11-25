@@ -120,6 +120,12 @@ if [ -n "$cohort" ]; then
     fi
     printf '%s\n' "$look_status" > "$output/look-exit-code.txt"
 fi
+# The guest filesystem and boot files are now complete. QEMU uses the copies
+# under /bench and needs none of the preparation container's duplicate files.
+docker exec "$prep" sh -ec '
+    test -s /bench/root.img && test -s /bench/vmlinuz && test -s /bench/initrd
+    find /boot /usr/lib/modules /usr/share/locale -xdev -mindepth 1 -depth -delete
+'
 proof_status=0
 python3 -IB "$here/$runner" "$bench" "$archive" "$output/proof" "${runner_args[@]}" || proof_status=$?
 if [ "$proof_status" -ne 0 ]; then exit "$proof_status"; fi
