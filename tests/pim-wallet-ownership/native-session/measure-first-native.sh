@@ -32,5 +32,5 @@ bash /run/pim66-greeter-input.sh || echo "Greeter input did not complete." >&2
 result=0
 wait "$probe" || result=$?
 cat /run/pim66-early-probe.out
-journalctl -b -u sddm.service --no-pager | tail -14
+journalctl -b -u sddm.service --since "$started" --no-pager | tail -14
 exit "$result"
