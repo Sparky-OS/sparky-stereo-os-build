@@ -252,15 +252,22 @@ systemctl --no-block restart sddm.service
 
 
 def applications(bench, label, ssh=False):
-    snippet = f"source {TEST_DIR}/guest-session.sh; "
-    snippet += SSH_COMMAND + ' ' if ssh else 'client '
-    snippet += "timeout 23s python3 /run/pim66-vlc.py --save-test-password /run/pim66-fixture-auth"
-    seed = bench.send(label + '-vlc-seed', snippet, 37, allow_failure=True)
+    prefix = f"source {TEST_DIR}/guest-session.sh; "
+    invocation = SSH_COMMAND + ' ' if ssh else 'client '
+    invocation += 'timeout 38s python3 /run/pim66-vlc.py'
+
+    def play(suffix, options=''):
+        return bench.send(label + suffix, prefix + f'''
+status=0
+{invocation}{options} || status=$?
+printf 'vlc_exit=%s\\n' "$status"
+exit "$status"
+''', 75, allow_failure=True)
+
+    seed = play('-vlc-seed', ' --save-test-password /run/pim66-fixture-auth')
     if seed.returncode:
         return seed
-    snippet = snippet.removesuffix(' --save-test-password /run/pim66-fixture-auth')
-    return bench.send(label + '-vlc', snippet, 37, allow_failure=True)
-
+    return play('-vlc')
 
 def setup_ssh(bench, label):
     return bench.send(label, f"set -eu; source {TEST_DIR}/guest-session.sh\n" + SSH_SETUP, 110, allow_failure=True)
