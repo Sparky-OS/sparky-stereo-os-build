@@ -32,7 +32,24 @@ def measure_engine(bench, case, digest):
     profile = 'sshd' if case == 'ssh' else 'login'
     bench.send(label + '-profile', f'bash {TEST}/measure-native-engine.sh setup {profile}' +
                (' missing' if case == 'missing-socket' else ''))
-    if case == 'ssh':
+    changed = case in ('changed-password', 'own-password')
+    if changed:
+        original = bench.vm.joinpath('guest-login').read_text().strip()
+        alternate = secrets.token_hex(12)
+        if case == 'own-password':
+            set_login_password(bench, alternate)
+        route.console(bench, label + '-seed', password=alternate if case == 'own-password' else original)
+        handoff = bench.send(label + '-seed-native', f'bash {TEST}/measure-native-engine.sh handoff',
+                             35, allow_failure=True)
+        seed = route.request(bench, label + '-seed')
+        if handoff.returncode or seed.returncode or 'Exe=/usr/bin/ksecretd' not in seed.stdout:
+            return 'not run, native KDE store could not be seeded', label + '-seed.txt; ' + label + '-seed-native.txt'
+        bench.app(label + '-end-seed', 'relogin')
+        password = original if case == 'own-password' else alternate
+        set_login_password(bench, password)
+        route.console(bench, label, password=password)
+        find_session = 'ssh_session=\n'
+    elif case == 'ssh':
         bench.send(label + '-stop-sddm', 'systemctl stop sddm.service', 55)
         if route.setup_ssh(bench, label + '-ssh-setup').returncode:
             raise RuntimeError('OpenSSH fixture did not start')
@@ -105,6 +122,12 @@ def ordinary_case(bench, side, digest, case):
         elif route.setup_ssh(bench, label + '-ssh-setup').returncode:
             raise RuntimeError('OpenSSH fixture did not start')
     elif case in ('autologin', 'live'):
+        if case == 'live':
+            bench.send(label + '-pristine', '''
+test ! -d /home/pimrig/.local/share/keyrings
+test ! -d /home/pimrig/.local/share/kwalletd
+printf '%s\n' 'Reconstructed live autologin: disposable clean home, Plasma Wayland, no PAM login password.'
+''')
         route.prepare_autologin(bench, label)
         if route.wait_desktop(bench, label + '-desktop').returncode:
             raise RuntimeError('The automatic session did not open')
@@ -129,6 +152,93 @@ def ordinary_case(bench, side, digest, case):
         bench.send(label + '-clock', 'cat /run/pim66-login-clock')
     app = route.applications(bench, label, ssh=ssh)
     return route.text_report(bench, label, result, app)
+
+
+def carry_from_console(bench, digest):
+    bench.boot('carry-after-console')
+    route.configure(bench, digest, 'carry-after-console')
+    route.sign_in(bench, 'wallet-before-console')
+    route.wait_desktop(bench, 'wallet-before-console-desktop')
+    first = route.request(bench, 'wallet-before-console')
+    if first.returncode or 'Exe=/usr/bin/ksecretd' not in first.stdout:
+        return 'first KDE Wallet write failed', 'wallet-before-console.txt'
+    bench.app('leave-wallet-before-console', 'relogin')
+    route.console(bench, 'console-after-wallet')
+    bench.send('wallet-only-from-console', f"""
+source {TEST}/guest-session.sh
+code=0
+client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case wallet-before-console >/run/pim66-wallet-only || code=$?
+test "$code" -eq 1
+test ! -s /run/pim66-wallet-only
+owner "$public" /usr/bin/gnome-keyring-daemon
+printf '%s\n' 'wallet-only lookup exit 1 and no secret'
+""", 30)
+    stored = route.request(bench, 'text-item-for-carry')
+    if stored.returncode or 'Exe=/usr/bin/gnome-keyring-daemon' not in stored.stdout:
+        return 'console write failed', 'text-item-for-carry.txt'
+    before = f"source {TEST}/guest-session.sh; original_digests"
+    bench.send('text-keyring-before-carry', before)
+    bench.app('leave-text-session', 'relogin')
+    route.sign_in(bench, 'graphical-carry-of-text-item')
+    route.wait_desktop(bench, 'graphical-carry-of-text-item-desktop')
+    carried = bench.send('text-item-carry-record', f"""
+source {TEST}/guest-session.sh
+for tick in $(seq 60); do
+    if test -s /home/pimrig/.local/state/sparky-stereo-wallet-session/carried; then break; fi
+    sleep 1
+done
+test -s /home/pimrig/.local/state/sparky-stereo-wallet-session/carried
+journalctl -b -o cat --no-pager | grep -F 'Sparky Wallet carry verified 1 new items.'
+""", 75, allow_failure=True)
+    bench.send('text-keyring-after-carry', before)
+    bench.app('leave-graphical-carry', 'relogin')
+    route.sign_in(bench, 'reopen-after-text-carry')
+    route.wait_desktop(bench, 'reopen-after-text-carry-desktop')
+    reuse = bench.send('reuse-text-item-from-kde', f"""
+source {TEST}/guest-session.sh
+owner "$public" /usr/bin/ksecretd
+for item in wallet-before-console text-item-for-carry; do
+    value=$(client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case "$item")
+    test "$value" = pim66-ephemeral-credential
+done
+test "$(journalctl -b -o cat --no-pager | grep -Fc 'Sparky Wallet carry verified 1 new items.')" -eq 1
+original_digests
+echo 'both values match, one copy'
+""", 50, allow_failure=True)
+    old = (bench.output / 'text-keyring-before-carry.txt').read_text()
+    new = (bench.output / 'text-keyring-after-carry.txt').read_text()
+    digests = lambda text: sorted(re.findall(r'[0-9a-f]{64}  [^\n]+', text))
+    passed = not carried.returncode and not reuse.returncode and bool(digests(old)) and digests(old) == digests(new)
+    return ('carried once and reused' if passed else 'carry or reuse failed',
+            'wallet-only-from-console.txt; text-item-carry-record.txt; reuse-text-item-from-kde.txt')
+
+
+def timing(bench, side, digest):
+    bench.boot(side + '-timing')
+    route.configure(bench, digest, side + '-timing')
+    result = []
+    for index in range(1, 11):
+        label = f'{side}-timing-{index}'
+        if index > 1:
+            bench.app(label + '-previous-logout', 'relogin')
+        route.sign_in(bench, label)
+        route.wait_desktop(bench, label + '-desktop')
+        clock = bench.send(label + '-clock', 'cat /run/pim66-login-clock', allow_failure=True)
+        entry = (bench.output / (label + '-greeter.txt')).read_text()
+        times = dict((key, int(value)) for key, value in re.findall(
+            r'([a-z_]+_ms)=(\d+)', entry + '\n' + clock.stdout))
+        start = times.get('login_submit_ms')
+        bus = times.get('bus_socket_ready_ms')
+        desktop = times.get('desktop_usable_ms')
+        if start is None or bus is None or desktop is None:
+            result.append((index, 'not run', 'not run'))
+        else:
+            result.append((index, bus - start, desktop - start))
+    path = bench.output / (side + '-timing.tsv')
+    path.write_text('sample\tbus_ms\tdesktop_ms\n' + ''.join(
+        f'{index}\t{bus}\t{desktop}\n' for index, bus, desktop in result))
+    count = sum(bus != 'not run' for _, bus, _ in result)
+    return f'{count} of 10 timing samples', path.name
 
 
 def record(bench, name, red, green, started):
@@ -159,20 +269,23 @@ def main():
     bench.check_network()
     route.session.publish_inputs(bench, args.legacy)
     legacy_hash = publish(args.legacy)
-    for case in ('console', 'ssh', 'missing-socket'):
+    for case in ('console', 'ssh', 'missing-socket', 'changed-password', 'own-password'):
         result = checked_case(bench, measure_engine, case, legacy_hash)
         record(bench, 'engine ' + case, ('earlier static console', '-'), result, started)
     candidate_hash = publish(args.candidate)
     all_passed = True
     for side, digest in (('published', None), ('candidate', candidate_hash)):
         for case in CASES:
-            if case == 'live':
-                result = ('not run, the Plasma Login Manager live fixture was unavailable', '-')
-            else:
-                result = checked_case(bench, ordinary_case, side, digest, case)
+            result = checked_case(bench, ordinary_case, side, digest, case)
             record(bench, side + ' ' + case, ('', '-'), result, started)
             all_passed &= result[0].startswith('credential pass') and result[0].endswith('VLC pass')
-    return 0 if all_passed else 1
+    for side, digest in (('published', None), ('candidate', candidate_hash)):
+        result = checked_case(bench, timing, side, digest)
+        record(bench, side + ' 10 login timings', ('', '-'), result, started)
+        all_passed &= result[0] == '10 of 10 timing samples'
+    carry = checked_case(bench, carry_from_console, candidate_hash)
+    record(bench, 'text item carried to KDE Wallet', ('', '-'), carry, started)
+    return 0 if all_passed and carry[0] == 'carried once and reused' else 1
 
 
 if __name__ == '__main__':

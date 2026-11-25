@@ -80,13 +80,15 @@ source {TEST_DIR}/guest-session.sh
 checksum={shlex.quote(sha or '-')}
 test "$checksum" = '-' || bash {TEST_DIR}/session-actions.sh install "$checksum"
 fetch vlc-keystore.py /run/pim66-vlc.py
-install -d -m 0755 /usr/local/share/ca-certificates
-fetch fixture-cert.pem /usr/local/share/ca-certificates/pim66.crt
-if ! command -v update-ca-certificates >/dev/null; then
-    fetch ca-certificates.deb /run/ca-certificates.deb
-    dpkg -i /run/ca-certificates.deb
+if ! test -r /usr/local/share/ca-certificates/pim66.crt; then
+    install -d -m 0755 /usr/local/share/ca-certificates
+    fetch fixture-cert.pem /usr/local/share/ca-certificates/pim66.crt
+    if ! command -v update-ca-certificates >/dev/null; then
+        fetch ca-certificates.deb /run/ca-certificates.deb
+        dpkg -i /run/ca-certificates.deb
+    fi
+    update-ca-certificates
 fi
-update-ca-certificates
 ''', 120)
 
 
@@ -136,9 +138,10 @@ bash /run/pim66-greeter-input.sh
     bench.send(label + '-greeter', command_text, 90)
 
 
-def console(bench, label, keep_desktop=False):
+def console(bench, label, keep_desktop=False, password=None):
     bench.switch_console(label + '-terminal', stop_sddm=not keep_desktop)
-    password = bench.vm.joinpath('guest-login').read_text().strip()
+    if password is None:
+        password = bench.vm.joinpath('guest-login').read_text().strip()
     time.sleep(3)
     bench.qmp_keys([*'pimrig', 'ret'])
     time.sleep(3)

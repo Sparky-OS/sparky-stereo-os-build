@@ -19,6 +19,8 @@ override_dh_auto_install:
 	install -D -m 0644 gnome-provider.conf $(units)/gnome-keyring-daemon.service.d/85-sparky-wallet-session.conf
 	install -d $(units)/graphical-session.target.wants $(root)/usr/share/sparky/$(pkg) $(root)/usr/lib/systemd/catalog
 	ln -s ../sparky-wallet-carry.service $(units)/graphical-session.target.wants/sparky-wallet-carry.service
+	install -D -m 0644 policy/index.html $(root)/usr/share/doc/$(pkg)/policy.html
+	install -D -m 0644 policy/org.sparkyos.WalletPolicy.desktop $(root)/usr/share/applications/org.sparkyos.WalletPolicy.desktop
 	install -m 0644 lang/* $(root)/usr/share/sparky/$(pkg)/
 	sparky-stereo-problems catalog $(pkg) lang $(root)/usr/lib/systemd/catalog --subject LOCAL1
 

@@ -49,6 +49,15 @@ UNIT
 systemctl enable pim66-control.service sddm.service || test -L /etc/systemd/system/display-manager.service
 systemctl set-default graphical.target
 
+# The fresh replay can seed its own HTTPS fixture trust before making overlays.
+if [ -r /bench/fixture-cert.pem ]; then
+    if ! command -v update-ca-certificates >/dev/null; then
+        dpkg -i /bench/fixture-ca.deb
+    fi
+    install -Dm0644 /bench/fixture-cert.pem /usr/local/share/ca-certificates/pim66.crt
+    update-ca-certificates
+fi
+
 # The image uses QEMU user networking only. No default route is installed.
 install -d /usr/local/libexec
 cat > /usr/local/libexec/pim66-network <<'NETWORK'
