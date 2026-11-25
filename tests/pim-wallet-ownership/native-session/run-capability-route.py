@@ -253,7 +253,10 @@ def checked_case(bench, function, *args):
     except (OSError, RuntimeError) as error:
         return f'not run, {error}', '-'
     finally:
+        label = bench.active
         bench.stop()
+        if label is not None:
+            (bench.vm / (label + '.qcow2')).unlink(missing_ok=True)
 
 
 def main():

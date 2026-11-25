@@ -16,9 +16,14 @@ network='user,restrict=on,ipv6=off,model=virtio-net-pci'
 for port in 143 443 2525 5232; do
     network="$network,guestfwd=tcp:10.0.2.100:$port-cmd:socat STDIO TCP4:$endpoint:$port"
 done
+target=graphical.target
+case "$label" in
+    *-console|*-console-plasma|*-ssh|*-linger|*-missing-socket|*-engine-changed-password|*-engine-own-password)
+        target=multi-user.target;;
+esac
 exec qemu-system-x86_64 -accel tcg,thread=multi -cpu max -smp 2 -m 4608 \
     -kernel /bench/vmlinuz -initrd /bench/initrd \
-    -append 'root=/dev/vda rw console=ttyS0 net.ifnames=0 systemd.show_status=0 quiet' \
+    -append "root=/dev/vda rw console=ttyS0 net.ifnames=0 systemd.show_status=0 systemd.unit=$target quiet" \
     -drive "file=$label.qcow2,format=qcow2,if=virtio" \
     -display none -vga virtio -nic "$network" \
     -serial "file:/bench/$label.boot.log" \

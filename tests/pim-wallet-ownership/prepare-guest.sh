@@ -42,6 +42,7 @@ StandardError=tty
 TTYPath=/dev/ttyS1
 TTYReset=yes
 Restart=on-failure
+TimeoutStopSec=2s
 
 [Install]
 WantedBy=multi-user.target
