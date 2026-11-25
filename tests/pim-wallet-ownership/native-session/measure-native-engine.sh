@@ -33,8 +33,9 @@ case "$1" in
         journalctl -b --no-pager -o short-monotonic | grep -E 'pam_kwallet5\(|gkr-pam:' | tail -16 || :
         test -S "$runtime/kwallet5.socket" || { echo 'native_socket=missing'; exit 3; }
         echo 'native_socket=available'
-        helper=$(find /usr/lib -name pam_kwallet_init -type f -print -quit)
-        test -n "$helper"
+        helper=$(dpkg-query -L libpam-kwallet-common | grep '/pam_kwallet_init$')
+        test -x "$helper"
+        printf 'native_handoff_helper=%s\n' "$helper"
         start=$(date -u +%s%3N)
         client env XDG_SESSION_ID="$login_id" PAM_KWALLET5_LOGIN="$runtime/kwallet5.socket" \
             QT_QPA_PLATFORM=offscreen QT_LOGGING_RULES='kf.wallet.ksecretd.debug=true' \
