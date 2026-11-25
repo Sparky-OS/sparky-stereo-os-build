@@ -130,6 +130,10 @@ for step in $(seq 105); do
     fi
     sleep .5
 done
+loginctl list-sessions --no-legend
+journalctl -b --no-pager -n 55 -u sddm.service -u "user@$uid.service"
+log=/home/pimrig/.local/share/sddm/wayland-session.log
+if test -r "$log"; then tail -35 "$log"; fi
 exit 1
 ''', 76, allow_failure=True)
 
