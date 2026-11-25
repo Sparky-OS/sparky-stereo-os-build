@@ -303,10 +303,12 @@ journalctl -b -o cat --no-pager | grep -E 'kwallet.*(socket|login)|not a graphic
         self.results.append((test, red, green, evidence))
 
     def report(self, start):
-        with (self.output / 'results.tsv').open('w') as stream:
+        pending = self.output / 'results.tsv.pending'
+        with pending.open('w') as stream:
             stream.write('claim\tred\tgreen\tevidence\n')
             for row in self.results:
                 stream.write('\t'.join(row) + '\n')
+        pending.replace(self.output / 'results.tsv')
         end = now(), os.getloadavg()
         with (self.output / 'load.tsv').open('w') as stream:
             for phase, (stamp, load) in [('start', start), ('end', end)]:

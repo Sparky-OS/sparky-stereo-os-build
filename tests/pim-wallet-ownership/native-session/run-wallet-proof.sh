@@ -48,8 +48,8 @@ net_created=
 declare -a containers=()
 cleanup() {
     local status=$?
-    printf '%s\n' "$status" > "$output/exit-code.txt"
-    printf 'end\t%s\t%s\n' "$(date -u +%FT%TZ)" "$(cut -d' ' -f1-3 /proc/loadavg)" >> "$output/replay-load.tsv"
+    trap - EXIT
+    set +e
     for name in "${containers[@]}"; do
         local running
         running=$(docker inspect --format '{{.State.Running}}' "$name" 2>/dev/null) || continue
@@ -61,6 +61,9 @@ cleanup() {
     done
     if [ -n "$net_created" ]; then docker network rm pim66-net >/dev/null || :; fi
     find "$bench" -xdev -depth -delete
+    printf '%s\n' "$status" > "$output/exit-code.txt"
+    printf 'end\t%s\t%s\n' "$(date -u +%FT%TZ)" "$(cut -d' ' -f1-3 /proc/loadavg)" >> "$output/replay-load.tsv"
+    exit "$status"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
