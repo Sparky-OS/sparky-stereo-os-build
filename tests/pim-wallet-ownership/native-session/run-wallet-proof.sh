@@ -1,8 +1,17 @@
 #!/bin/bash
 # Prepare a fresh isolated bench and run the live acceptance rows.
 set -euo pipefail
+runner=run-wallet-session.py
+declare -a runner_args=()
+if [[ ${1:-} == --static && $# -ge 2 ]]; then
+    runner=run-static-route.py
+    runner_args+=(--candidate "$(realpath -e "$2")")
+    shift 2
+elif [ "${PIM66_STATIC_ROUTE:-0}" = 1 ]; then
+    runner=run-static-route.py
+fi
 if (( $# != 2 )); then
-    echo "Usage: $0 WALLET_DEB NEW_OUTPUT_DIRECTORY" >&2
+    echo "Usage: $0 [--static CANDIDATE_DEB] WALLET_DEB NEW_OUTPUT_DIRECTORY" >&2
     exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
@@ -12,7 +21,7 @@ lane=/K3D/partners/queue/kde-pim-turbo-66
 scratch=/var/lib/sparky-lanes/kde-pim-turbo-66
 export DOCKER_HOST="unix://$lane/docker.sock"
 if [ -n "${PIM66_PREPARED:-}" ]; then
-    exec python3 -IB "$here/run-wallet-session.py" "$PIM66_PREPARED" "$archive" "$output"
+    exec python3 -IB "$here/$runner" "$PIM66_PREPARED" "$archive" "$output" "${runner_args[@]}"
 fi
 
 mkdir "$output"
@@ -30,7 +39,8 @@ cleanup() {
         if [ "$(docker inspect --format '{{.State.Running}}' "$name")" = true ]; then
             docker exec "$name" find /bench -xdev -mindepth 1 -depth -delete || :
         fi
-        docker rm -f "$name" >/dev/null || :
+        docker stop "$name" >/dev/null || :
+        docker rm "$name" >/dev/null || :
     done
     if [ -n "$net_created" ]; then docker network rm pim66-net >/dev/null || :; fi
     find "$bench" -xdev -depth -delete
@@ -72,8 +82,4 @@ docker exec -d "$servers" sh -ec '
     PYTHONDONTWRITEBYTECODE=1 python3 /rig/webdav-fixture.py >/bench/webdav.log 2>&1 &
     exec python3 -m http.server 2525 --directory /run/pim66-public >/bench/transfer.log 2>&1
 '
-runner=run-wallet-session.py
-if [ "${PIM66_STATIC_ROUTE:-0}" = 1 ]; then
-    runner=run-static-route.py
-fi
-python3 -IB "$here/$runner" "$bench" "$archive" "$output/proof"
+python3 -IB "$here/$runner" "$bench" "$archive" "$output/proof" "${runner_args[@]}"

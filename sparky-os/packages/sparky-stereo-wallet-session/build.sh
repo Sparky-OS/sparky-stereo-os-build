@@ -19,5 +19,5 @@ python3 "$toolkit/repo/reproducible.py" normalize "$SOURCE_DATE_EPOCH" "$source_
     python3 -m lean.debian_prepare . "$version+lc1"
     dpkg-buildpackage -us -uc -sa -j"${JOBS:-1}"
 ) >"$output/build.log" 2>&1 || { tail -70 "$output/build.log"; exit 1; }
+(cd "$work" && PYTHONPATH="$toolkit" python3 -m lean.release check-debs ./*.deb)
 cp "$work"/*.deb "$work"/*.dsc "$work"/*.tar.xz "$work"/*.buildinfo "$work"/*.changes "$work"/*.sparky-build.json "$output/"
-(cd "$output" && PYTHONPATH="$toolkit" python3 -m lean.release check-debs ./*.deb)

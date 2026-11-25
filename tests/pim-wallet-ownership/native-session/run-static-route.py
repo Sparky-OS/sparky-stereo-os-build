@@ -376,7 +376,7 @@ def main():
         if ('console' in candidate and candidate['console'][0].startswith('credential fail')
                 and 'not run' not in candidate['console'][0]):
             bounded_controls(bench, candidate_hash, started)
-        if all(candidate[case][0].startswith('credential pass') and
+        if all(candidate[case][0].startswith('credential pass, ksecretd') and
                candidate[case][0].endswith('VLC pass') for case in args.cases):
             rc = 0
     finally:
