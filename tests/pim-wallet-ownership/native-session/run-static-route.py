@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import shlex
-import sys
 import time
 
 from importlib.util import module_from_spec, spec_from_file_location
@@ -56,24 +55,23 @@ chmod 700 /run/pim66-askpass
 /usr/sbin/sshd -E /run/pim66-sshd.log -f /run/pim66-sshd.conf
 """
 
-ROUTE_INPUT = f"""
-set -eu
-source {TEST_DIR}/guest-session.sh
+LOCAL_ROUTE = """
 for tick in $(seq 42); do
     test ! -S "$runtime/bus" || break
     sleep .5
 done
 test -S "$runtime/bus"
 date -u +bus_available_ms=%s%3N
-if test "$1" = ssh; then
-    env SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/run/pim66-askpass ssh -T -p 2222 \
-        -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 -o UserKnownHostsFile=/dev/null \
-        -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR pimrig@127.0.0.1 \
-        /bin/bash {TEST_DIR}/measure-route.sh "$2" </dev/null
-else
-    client bash {TEST_DIR}/measure-route.sh "$2"
-fi
+client bash "$1" "$2"
 """
+
+SSH_COMMAND = (
+    'env SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/run/pim66-askpass '
+    'ssh -T -p 2222 -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 '
+    '-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=accept-new '
+    '-o LogLevel=ERROR pimrig@127.0.0.1'
+)
+
 
 def configure(bench, sha, label):
     bench.send(label + '-setup', f'''
@@ -93,11 +91,17 @@ update-ca-certificates
 
 
 def request(bench, label, ssh=False):
-    local = ROUTE_INPUT.replace('"$1"', 'ssh' if ssh else 'local').replace('"$2"', shlex.quote(label))
+    measure = shlex.join([f'{TEST_DIR}/measure-route.sh', label])
+    if ssh:
+        invocation = f'{SSH_COMMAND} /bin/bash {measure} </dev/null'
+    else:
+        invocation = 'set -- ' + measure + '\n' + LOCAL_ROUTE
     script = f"""
 status=0
 (
-{local}
+set -eu
+source {TEST_DIR}/guest-session.sh
+{invocation}
 ) || status=$?
 journalctl -b --no-pager _UID="$(id -u pimrig)" | grep -E \
     'Activating service name=.*org.freedesktop.secrets|Sparky Wallet|sparky-wallet-activate.service|KDE Wallet' |
@@ -211,10 +215,7 @@ systemctl --no-block restart sddm.service
 
 def applications(bench, label, ssh=False):
     snippet = f"source {TEST_DIR}/guest-session.sh; "
-    if ssh:
-        snippet += """env SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/run/pim66-askpass ssh -T -p 2222 -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR pimrig@127.0.0.1 """
-    else:
-        snippet += "client "
+    snippet += SSH_COMMAND + ' ' if ssh else 'client '
     snippet += "timeout 23s python3 /run/pim66-vlc.py --save-test-password /run/pim66-fixture-auth"
     seed = bench.send(label + '-vlc-seed', snippet, 37, allow_failure=True)
     if seed.returncode:
@@ -279,10 +280,7 @@ def collect(bench, side, digest, cases):
                 wait_desktop(bench, label + '-desktop')
                 bench.send(label + '-clock', 'cat /run/pim66-login-clock')
             elif case in ('ssh', 'ssh-over-plasma'):
-                entry = ROUTE_INPUT[ROUTE_INPUT.index('if test "$1" = ssh;'):]
-                result = bench.send(label, f"source {TEST_DIR}/guest-session.sh\n" +
-                                    entry.replace('"$1"', 'ssh').replace('"$2"', shlex.quote(label)),
-                                    75, allow_failure=True)
+                result = request(bench, label, ssh=True)
             else:
                 result = request(bench, label)
             app = applications(bench, label, ssh=case in ('ssh', 'ssh-over-plasma'))
