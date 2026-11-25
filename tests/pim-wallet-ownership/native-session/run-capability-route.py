@@ -156,7 +156,7 @@ printf '%s\n' 'Reconstructed live autologin: disposable clean home, Plasma Wayla
             case_with_password(bench, label, private_wallet=case == 'own-password')
         else:
             route.sign_in(bench, label)
-        if case != 'sddm' and route.wait_desktop(bench, label + '-desktop').returncode:
+        if route.wait_desktop(bench, label + '-desktop').returncode:
             raise RuntimeError('Plasma did not register the shell')
         if case == 'second-login':
             route.console(bench, label, keep_desktop=True)
@@ -169,7 +169,6 @@ printf '%s\n' 'Reconstructed live autologin: disposable clean home, Plasma Wayla
     else:
         result = route.request(bench, label, ssh=ssh)
     if case == 'sddm':
-        route.wait_desktop(bench, label + '-desktop')
         bench.send(label + '-clock', 'cat /run/pim66-login-clock')
     app = route.applications(bench, label, ssh=ssh)
     return route.text_report(bench, label, result, app)

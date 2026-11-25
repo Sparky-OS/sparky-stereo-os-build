@@ -141,12 +141,32 @@ exit 1
 def sign_in(bench, label):
     command_text = SDDM_PROBE + f'''
 set -u
+started=$(date -u '+%F %T.%6N UTC')
 date -u +greeter_input_ms=%s%3N
 bash {TEST_DIR}/measure-login-clock.sh > /run/pim66-login-clock 2>&1 &
-bash /run/pim66-greeter-input.sh
+clock=$!
+if bash /run/pim66-greeter-input.sh; then
+    for tick in $(seq 70); do
+        attempt=$(journalctl -b --no-pager -o cat -u sddm.service --since "$started")
+        if printf '%s\n' "$attempt" | grep -E 'Authentication for user +("pimrig") +successful'; then
+            exit 0
+        fi
+        if printf '%s\n' "$attempt" | grep -E 'Authentication error|Authentication for user .* failed'; then
+            break
+        fi
+        sleep .5
+    done
+fi
+kill "$clock" 2>/dev/null || :
+journalctl -b --no-pager -u sddm.service --since "$started" -n 25
+exit 1
 '''
-    bench.send(label + '-greeter', command_text, 90)
-
+    for attempt in range(1, 4):
+        result = bench.send(f'{label}-greeter-attempt-{attempt}', command_text, 135, allow_failure=True)
+        if result.returncode == 0:
+            (bench.output / f'{label}-greeter.txt').write_text(result.stdout + result.stderr)
+            return
+    raise RuntimeError('SDDM did not authenticate the disposable greeter input')
 
 def console(bench, label, keep_desktop=False, password=None):
     bench.switch_console(label + '-terminal', stop_sddm=not keep_desktop)
