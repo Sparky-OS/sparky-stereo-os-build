@@ -181,9 +181,39 @@ def carry_from_console(bench, digest):
     route.configure(bench, digest, 'carry-after-console')
     route.sign_in(bench, 'wallet-before-console')
     route.wait_desktop(bench, 'wallet-before-console-desktop')
+    bench.send('wallet-seed-start', 'date -u +%s%N > /run/pim66-wallet-seed-start')
     first = route.request(bench, 'wallet-before-console')
     if first.returncode or 'Exe=/usr/bin/ksecretd' not in first.stdout:
         return 'first KDE Wallet write failed', 'wallet-before-console.txt'
+    bench.send('wallet-seed-saved', '''
+python3 -IB - <<'PIM66_SAVE'
+from pathlib import Path
+import time
+
+wallet = Path('/home/pimrig/.local/share/kwalletd/kdewallet.kwl')
+started = int(Path('/run/pim66-wallet-seed-start').read_text())
+# The native daemon debounces its file sync for five seconds.
+earliest = time.monotonic() + 6
+deadline = earliest + 20
+while time.monotonic() < deadline:
+    if time.monotonic() >= earliest and wallet.is_file() and wallet.stat().st_ctime_ns >= started:
+        print('The native wallet file was saved after the seed started.')
+        break
+    time.sleep(0.2)
+else:
+    raise SystemExit('The native wallet save was not observed.')
+PIM66_SAVE
+''', 35)
+    bench.app('leave-seeded-wallet', 'relogin')
+    route.sign_in(bench, 'reopen-wallet-seed')
+    route.wait_desktop(bench, 'reopen-wallet-seed-desktop')
+    bench.send('wallet-seed-after-reopen', f'''
+source {TEST}/guest-session.sh
+value=$(client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case wallet-before-console)
+test "$value" = pim66-ephemeral-credential-wallet-before-console
+owner "$public" /usr/bin/ksecretd
+echo 'The original KDE-only item survived a new graphical login.'
+''', 25)
 
     records = []
     digests = lambda text: sorted(re.findall(r'[0-9a-f]{64}  [^\n]+', text))
@@ -236,11 +266,21 @@ grep -Ex '[0-9a-f]{{64}}' /home/pimrig/.local/state/sparky-stereo-wallet-session
     reuse = bench.send('reuse-text-items-from-kde', f"""
 source {TEST}/guest-session.sh
 owner "$public" /usr/bin/ksecretd
+sha256sum {TEST}/measure-route.sh
+lookup_failed=0
 for item in wallet-before-console text-item-1 text-item-2; do
-    value=$(client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case "$item")
-    test "$value" = "pim66-ephemeral-credential-$item"
+    code=0
+    value=$(client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case "$item") || code=$?
+    match=no
+    if test "$code" -eq 0 && test "$value" = "pim66-ephemeral-credential-$item"; then
+        match=yes
+    else
+        lookup_failed=1
+    fi
+    printf 'case=%s lookup_exit=%s match=%s\n' "$item" "$code" "$match"
 done
-test "$(journalctl -b -o cat --no-pager | grep -Fc 'Sparky Wallet carry verified 1 new items.')" -eq 2
+count=$(journalctl -b -o cat --no-pager | grep -Fc 'Sparky Wallet carry verified 1 new items.' || :)
+printf 'new_item_carry_count=%s\n' "$count"
 client python3 -IB - <<'PIM66_UNIQUE'
 import dbus
 bus = dbus.SessionBus()
@@ -249,12 +289,16 @@ for name in ('wallet-before-console', 'text-item-1', 'text-item-2'):
     unlocked, locked = bus.call_blocking(
         'org.freedesktop.secrets', '/org/freedesktop/secrets',
         'org.freedesktop.Secret.Service', 'SearchItems', 'a{{ss}}', (attributes,), timeout=6)
+    print(f'case={{name}} unlocked_matches={{len(unlocked)}} locked_matches={{len(locked)}}')
     assert len(unlocked) == 1 and not locked
-print('three distinct items match their saved values, each occurs once')
 PIM66_UNIQUE
-""", 50, allow_failure=True)
+test "$lookup_failed" -eq 0
+test "$count" -eq 2
+printf '%s\n' 'three distinct items match their saved values, each occurs once'
+""", 65, allow_failure=True)
     return ('carried once and reused' if reuse.returncode == 0 else 'reuse failed',
-            'wallet-only-from-console-2.txt; text-item-carry-record-1.txt; text-item-carry-record-2.txt; reuse-text-items-from-kde.txt')
+            'wallet-seed-after-reopen.txt; wallet-only-from-console-2.txt; text-item-carry-record-1.txt; '
+            'text-item-carry-record-2.txt; reuse-text-items-from-kde.txt')
 
 
 def timing(bench, side, digest):
