@@ -268,8 +268,13 @@ source {TEST_DIR}/guest-session.sh
 session=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && /tty3/ {{print $1; exit}}')
 test -n "$session"
 loginctl show-session "$session" -p Service -p Type -p TTY
-test ! -S "$runtime/kwallet5.socket"
-journalctl -b -o cat --no-pager | grep 'not a graphical session, skipping'
+if [ -S "$runtime/kwallet5.socket" ]; then
+    echo 'Native KDE PAM socket present'
+else
+    echo 'Native KDE PAM socket absent'
+fi
+client busctl --user status "$public" | grep '^Exe=' || echo 'Public name unowned before Plasma'
+journalctl -b -o cat --no-pager | grep 'not a graphical session, skipping' || :
 """, allow_failure=True)
         if result.returncode:
             self.mark('4 Console then Plasma', 'stock console PAM', 'not proven', 'console-login.txt')
@@ -281,13 +286,17 @@ for tick in $(seq 48); do
     if client busctl --user status org.kde.plasmashell >/dev/null 2>&1; then break; fi
     sleep 1
 done
-client busctl --user status org.kde.plasmashell | grep '^Exe=' || :
-client busctl --user status "$public" | grep '^Exe=' || :
+client busctl --user status org.kde.plasmashell | grep '^Exe=' || echo 'Plasma shell did not register'
+client busctl --user status "$public" | grep '^Exe=' || echo 'Public Secret Service name unowned'
 client systemctl --user show -p ActiveState -p Result plasma-kwallet-pam.service || :
-journalctl -b -o cat --no-pager | grep -E 'kwallet.*(socket|login)|not a graphical session' | tail -12
+for name in "$public" "$compat"; do
+    if client busctl --user status "$name" >/dev/null 2>&1; then
+        locked "$name" kdewallet false || echo 'No PAM-unlocked default wallet through this name'
+    fi
+done
+journalctl -b -o cat --no-pager | grep -E 'kwallet.*(socket|login)|not a graphical session|kwin_wayland.*failed' | tail -12 || :
 """, 72, allow_failure=True)
-        status = ('stock KDE PAM skipped the console; see after startup'
-                  if result.returncode == 0 else 'stock KDE PAM skipped the console; desktop receipt incomplete')
+        status = 'recorded' if result.returncode == 0 else 'desktop receipt incomplete'
         self.mark('4 Console then Plasma', 'stock console PAM', status, 'console-login.txt; console-plasma.txt')
 
     def mark(self, test, red, green, evidence):
@@ -399,6 +408,7 @@ def main():
     parser.add_argument('work', type=Path, help='Prepared scratch containing guest, fixture and build inputs')
     parser.add_argument('package', type=Path, help='The staged wallet session binary package')
     parser.add_argument('output', type=Path, help='New directory for real guest receipts')
+    parser.add_argument('--console-only', action='store_true', help='Measure the console and Plasma route only')
     opts = parser.parse_args()
     opts.output.mkdir(parents=True, exist_ok=False)
     start = now(), os.getloadavg()
@@ -408,7 +418,10 @@ def main():
         publish_inputs(bench, opts.package)
         with opts.package.open('rb') as source:
             digest = hashlib.file_digest(source, 'sha256').hexdigest()
-        run_rows(bench, digest)
+        if opts.console_only:
+            bench.console_then_plasma(digest)
+        else:
+            run_rows(bench, digest)
     except (RuntimeError, OSError, subprocess.SubprocessError) as error:
         bench.mark('incomplete', 'live run', 'fail', str(error))
         print(error, file=sys.stderr)

@@ -69,7 +69,7 @@ For each case, capture both original file digests, the public provider and a sin
 
 ## Live replay with the native providers
 
-Pass the staged wallet session package and a new evidence directory to `native-session/run-wallet-proof.sh`. It installs the signed r1123a Plasma set and Debian inputs in disposable containers, then disconnects the proof endpoints from their setup network. It boots two QEMU overlays, enters the real SDDM sessions, seeds and checks native application credentials, injects the three failure controls and measures the successive logins. The replay records its load, per-claim results and the guest receipts. It exits nonzero when a row diverges. The output directory lives on the lane SSD.
+Pass the staged wallet session package and a new evidence directory to `native-session/run-wallet-proof.sh`. It installs the signed r1123a Plasma set and Debian inputs in disposable containers, then disconnects the proof endpoints from their setup network. It boots fresh and previously used QEMU test accounts, enters the real SDDM sessions, seeds and checks native application credentials, injects the three failure controls and measures the successive logins. The separate console probe boots a third overlay. The replay records its load, per-claim results and the guest receipts. It exits nonzero when a row diverges. The output directory lives on the lane SSD.
 
 `PIM66_PREPARED` can point to an existing bench with the same input files and two isolated containers. The run still boots new overlays. The Docker service names, lane socket and signed pool are defined in the replay script. The disposable fixture input reaches the guest through its private serial console and real greeter. The replay avoids printing both synthetic passwords.
 
