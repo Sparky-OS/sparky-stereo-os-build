@@ -233,21 +233,26 @@ exit 1
             self.mark('4 Plasma screen unlock', 'native Plasma lock', 'not proven', 'screen-lock.txt')
             return
         time.sleep(4)
-        self.qmp_keys(['shift'])
-        time.sleep(2)
-        self.qmp_keys([*self.vm.joinpath('guest-login').read_text().strip(), 'ret'])
-        result = self.send('screen-unlock', prefix + f"""
-for tick in $(seq 18); do
+        password = self.vm.joinpath('guest-login').read_text().strip()
+        for attempt in (1, 2):
+            self.qmp_keys(['spc'])
+            time.sleep(3)
+            self.qmp_keys(['ctrl+a', 'backspace', *password, 'ret'])
+            result = self.send(f'screen-unlock-{attempt}', prefix + f"""
+for tick in $(seq 15); do
     if loginctl show-session "$session" -p LockedHint | grep -Fx LockedHint=no; then break; fi
     sleep 1
 done
 loginctl show-session "$session" -p LockedHint | grep -Fx LockedHint=no
 owner "$public" {WALLET}
+locked "$public" kdewallet false
 test "$(cat /run/pim66-before-lock-owner)" = "$(client busctl --user status "$public" | grep '^PID=')"
 test "$(journalctl -b -o cat --no-pager | grep -c '^Sparky Wallet carry verified')" -eq 1
 """, 35, allow_failure=True)
+            if result.returncode == 0:
+                break
         status = 'same KDE owner and copy count' if result.returncode == 0 else 'not proven'
-        self.mark('4 Plasma screen unlock', 'native Plasma lock', status, 'screen-unlock.txt')
+        self.mark('4 Plasma screen unlock', 'native Plasma lock', status, f'screen-unlock-{attempt}.txt')
 
     def console_then_plasma(self, digest):
         self.boot('console')
