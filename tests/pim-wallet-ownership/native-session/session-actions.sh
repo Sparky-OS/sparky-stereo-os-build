@@ -58,6 +58,11 @@ case "$1" in
         fault=$2
         client /usr/bin/python3 /run/pim66-native-tests/fault.py "$fault"
         original_digests > /run/pim66-fault-before
+        wallet_items() {
+            dbus_call "$compat" --object-path "$root/collection/kdewallet" \
+                --method org.freedesktop.DBus.Properties.Get org.freedesktop.Secret.Collection Items
+        }
+        initial_items=$(wallet_items)
         system_status=0
         client systemctl --user start sparky-wallet-carry.service || system_status=$?
         test "$system_status" -ne 0
@@ -67,6 +72,8 @@ case "$1" in
         cmp /run/pim66-fault-before /run/pim66-fault-after
         cat /run/pim66-fault-after
         echo 'original digests unchanged'
+        test "$(wallet_items)" = "$initial_items"
+        echo 'wallet item list unchanged'
         ;;
     clear-fault)
         client /usr/bin/python3 /run/pim66-native-tests/fault.py delete

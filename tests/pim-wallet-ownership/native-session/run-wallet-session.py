@@ -175,6 +175,38 @@ plasma=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && $4=="seat0" {
 loginctl activate "$plasma"
 ''')
 
+    def screen_unlock(self):
+        prefix = f"""
+source {TEST_DIR}/guest-session.sh
+session=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && $4=="seat0" {{print $1; exit}}')
+test -n "$session"
+"""
+        self.send('screen-lock', prefix + """
+client busctl --user status "$public" | grep '^PID=' > /run/pim66-before-lock-owner
+loginctl lock-session "$session"
+for tick in $(seq 15); do
+    if loginctl show-session "$session" -p LockedHint | grep -Fx LockedHint=yes; then exit; fi
+    sleep 1
+done
+exit 1
+""")
+        time.sleep(4)
+        self.qmp_keys(['shift'])
+        time.sleep(2)
+        self.qmp_keys([*self.vm.joinpath('guest-login').read_text().strip(), 'ret'])
+        result = self.send('screen-unlock', prefix + f"""
+for tick in $(seq 18); do
+    if loginctl show-session "$session" -p LockedHint | grep -Fx LockedHint=no; then break; fi
+    sleep 1
+done
+loginctl show-session "$session" -p LockedHint | grep -Fx LockedHint=no
+owner "$public" {WALLET}
+test "$(cat /run/pim66-before-lock-owner)" = "$(client busctl --user status "$public" | grep '^PID=')"
+test "$(journalctl -b -o cat --no-pager | grep -c '^Sparky Wallet carry verified')" -eq 1
+""", 35, allow_failure=True)
+        status = 'same KDE owner and copy count' if result.returncode == 0 else 'not proven'
+        self.mark('4 Plasma screen unlock', 'native Plasma lock', status, 'screen-unlock.txt')
+
     def mark(self, test, red, green, evidence):
         self.results.append((test, red, green, evidence))
 
@@ -267,6 +299,7 @@ client busctl --user status "$public" | grep '^PID=' > /run/pim66-before-second-
         bench.app(f'end-login-{index}', 'relogin')
         bench.sign_in(f'wallet-login-{index}', WALLET)
         bench.app(f'carried-login-{index}', 'already-carried', timeout=75)
+    bench.screen_unlock()
     bench.mark('B2 Three consumer credentials', 'all reused under GNOME', 'all reused under KDE Wallet', 'published-application-reuse.txt; carried-login-1.txt')
     bench.mark('B5 Two additional logins', 'one carry in journal', 'no new carry', 'carried-login-2.txt; carried-login-3.txt')
     bench.app('after-upgrade-setting', 'select', 'false')
