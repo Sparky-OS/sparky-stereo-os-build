@@ -121,11 +121,6 @@ def start_gnome(reason):
 def activate(bus):
     if bus.name_has_owner(PUBLIC):
         return
-    fingerprint = original_fingerprint()
-    if not native_wallet_enabled():
-        start_gnome('wallet-disabled-in-system-settings')
-    if fingerprint is not None and not completed(fingerprint):
-        start_gnome('existing-items-await-verification')
     try:
         graphical = graphical_wallet_login()
     except (OSError, subprocess.SubprocessError, dbus.DBusException):
@@ -133,6 +128,12 @@ def activate(bus):
         return
     if not graphical:
         start_gnome('the-login-cannot-unlock-kde-wallet')
+
+    if not native_wallet_enabled():
+        start_gnome('wallet-disabled-in-system-settings')
+    fingerprint = original_fingerprint()
+    if fingerprint is not None and not completed(fingerprint):
+        start_gnome('existing-items-await-verification')
 
     deadline = time.monotonic() + 12
     try:
