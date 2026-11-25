@@ -47,11 +47,13 @@ KbdInteractiveAuthentication no
 PermitRootLogin no
 AllowUsers pimrig
 SSH_CONFIG
-cat > /run/pim66-askpass <<'ASKPASS'
+install -d -m 0755 /usr/local/libexec
+cat > /usr/local/libexec/pim66-askpass <<'ASKPASS'
 #!/bin/sh
 exec cat /run/pim66-guest-login
 ASKPASS
-chmod 700 /run/pim66-askpass
+chmod 700 /usr/local/libexec/pim66-askpass
+/usr/local/libexec/pim66-askpass >/dev/null
 /usr/sbin/sshd -t -f /run/pim66-sshd.conf
 /usr/sbin/sshd -E /run/pim66-sshd.log -f /run/pim66-sshd.conf || {
     cat /run/pim66-sshd.log
@@ -70,7 +72,7 @@ client bash "$1" "$2"
 """
 
 SSH_COMMAND = (
-    'env SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/run/pim66-askpass '
+    'env SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/usr/local/libexec/pim66-askpass '
     'ssh -T -p 2222 -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 '
     '-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=accept-new '
     '-o LogLevel=ERROR pimrig@127.0.0.1'
