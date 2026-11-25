@@ -118,7 +118,12 @@ def activate(bus):
         start_gnome('wallet-disabled-in-system-settings')
     if fingerprint is not None and not completed(fingerprint):
         start_gnome('existing-items-await-verification')
-    if not display_ready() and not graphical_session():
+    try:
+        graphical = display_ready() or graphical_session()
+    except (OSError, subprocess.SubprocessError, dbus.DBusException):
+        start_gnome('session-capabilities-unavailable')
+        return
+    if not graphical:
         start_gnome('there-is-no-graphical-wallet-session')
 
     deadline = time.monotonic() + 12

@@ -56,7 +56,8 @@ def measure_engine(bench, case, digest):
             raise RuntimeError('OpenSSH fixture did not start')
         bench.send(label + '-login', f"""
 source {TEST}/guest-session.sh
-{route.SSH_COMMAND} sleep 160 </dev/null >/run/pim66-ssh-session.log 2>&1 &
+date -u +ssh_submit_ms=%s%3N
+{route.SSH_COMMAND} 'date -u +ssh_session_open_ms=%s%3N; sleep 160' </dev/null >/run/pim66-ssh-session.log 2>&1 &
 """)
         find_session = """ssh_session=''
 for tick in $(seq 40); do
@@ -65,6 +66,7 @@ for tick in $(seq 40); do
     sleep .25
 done
 test -n "$ssh_session"
+cat /run/pim66-ssh-session.log
 """
     else:
         route.console(bench, label)
@@ -212,7 +214,7 @@ for tick in $(seq 60); do
     sleep 1
 done
 test "$count" -eq {index}
-sed -n '/^[0-9a-f]\{{64\}}$/p' /home/pimrig/.local/state/sparky-stereo-wallet-session/carried
+grep -Ex '[0-9a-f]{{64}}' /home/pimrig/.local/state/sparky-stereo-wallet-session/carried
 """, 75, allow_failure=True)
         after = bench.send(f'text-keyring-after-carry-{index}', source_digests)
         fingerprint = re.findall(r'^([0-9a-f]{64})$', carried.stdout, re.M)
@@ -266,7 +268,7 @@ def timing(bench, side, digest):
         start = times.get('login_submit_ms')
         bus = times.get('bus_socket_ready_ms')
         desktop = times.get('desktop_usable_ms')
-        if start is None or bus is None or desktop is None:
+        if start is None or bus is None or desktop is None or not start <= bus <= desktop:
             result.append((index, 'not run', 'not run'))
         else:
             result.append((index, bus - start, desktop - start))

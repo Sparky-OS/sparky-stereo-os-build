@@ -149,11 +149,14 @@ def console(bench, label, keep_desktop=False, password=None):
     time.sleep(3)
     bench.qmp_keys([*'pimrig', 'ret'])
     time.sleep(3)
-    bench.qmp_keys([*password, 'ret'])
+    bench.qmp_keys(list(password))
+    bench.send(label + '-console-submission', 'date -u +console_submit_ms=%s%3N')
+    bench.qmp_keys(['ret'])
     bench.send(label + '-pam', '''
 for step in $(seq 36); do
     console=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && /tty3/ {print $1; exit}')
     if test -n "$console"; then
+        date -u +console_logind_ready_ms=%s%3N
         loginctl show-session "$console" -p Service -p Type -p TTY
         exit 0
     fi
