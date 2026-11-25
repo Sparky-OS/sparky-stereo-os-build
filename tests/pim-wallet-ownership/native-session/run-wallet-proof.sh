@@ -72,4 +72,8 @@ docker exec -d "$servers" sh -ec '
     PYTHONDONTWRITEBYTECODE=1 python3 /rig/webdav-fixture.py >/bench/webdav.log 2>&1 &
     exec python3 -m http.server 2525 --directory /run/pim66-public >/bench/transfer.log 2>&1
 '
-python3 -IB "$here/run-wallet-session.py" "$bench" "$archive" "$output/proof"
+runner=run-wallet-session.py
+if [ "${PIM66_STATIC_ROUTE:-0}" = 1 ]; then
+    runner=run-static-route.py
+fi
+python3 -IB "$here/$runner" "$bench" "$archive" "$output/proof"

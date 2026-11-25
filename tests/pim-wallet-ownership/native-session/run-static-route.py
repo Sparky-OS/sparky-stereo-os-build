@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Compare credential requests on published and experimental login routes."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import re
+import shlex
+import sys
+import time
+
+from importlib.util import module_from_spec, spec_from_file_location
+
+HERE = Path(__file__).resolve().parent
+spec = spec_from_file_location("wallet_session", HERE / "run-wallet-session.py")
+session = module_from_spec(spec)
+spec.loader.exec_module(session)
+Bench = session.Bench
+command = session.command
+now = session.now
+TEST_DIR = session.TEST_DIR
+
+SDDM_PROBE = """
+for tick in $(seq 50); do
+    if loginctl list-sessions --no-legend | grep -q 'sddm.*seat0'; then break; fi
+    sleep 1
+done
+sleep 4
+"""
+
+SSH_SETUP = """
+if ! test -x /usr/sbin/sshd; then
+    mkdir -p /run/ssh-inputs
+    fetch ssh-inputs.tar /run/ssh-inputs.tar
+    tar -xf /run/ssh-inputs.tar -C /run/ssh-inputs
+    dpkg -i /run/ssh-inputs/*.deb
+fi
+mkdir -p /run/sshd
+ssh-keygen -A
+systemctl stop ssh.service ssh.socket 2>/dev/null || :
+cat > /run/pim66-sshd.conf <<'SSH_CONFIG'
+ListenAddress 127.0.0.1
+Port 2222
+HostKey /etc/ssh/ssh_host_ed25519_key
+UsePAM yes
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowUsers pimrig
+SSH_CONFIG
+cat > /run/pim66-askpass <<'ASKPASS'
+#!/bin/sh
+exec cat /run/pim66-guest-login
+ASKPASS
+chmod 700 /run/pim66-askpass
+/usr/sbin/sshd -E /run/pim66-sshd.log -f /run/pim66-sshd.conf
+"""
+
+ROUTE_INPUT = f"""
+set -eu
+source {TEST_DIR}/guest-session.sh
+for tick in $(seq 42); do
+    test ! -S "$runtime/bus" || break
+    sleep .5
+done
+test -S "$runtime/bus"
+date -u +bus_available_ms=%s%3N
+if test "$1" = ssh; then
+    env SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/run/pim66-askpass ssh -T -p 2222 \
+        -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 -o UserKnownHostsFile=/dev/null \
+        -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR pimrig@127.0.0.1 \
+        /bin/bash {TEST_DIR}/measure-route.sh "$2" </dev/null
+else
+    client bash {TEST_DIR}/measure-route.sh "$2"
+fi
+"""
+
+def configure(bench, sha, label):
+    bench.send(label + '-setup', f'''
+set -eu
+source {TEST_DIR}/guest-session.sh
+checksum={shlex.quote(sha or '-')}
+test "$checksum" = '-' || bash {TEST_DIR}/session-actions.sh install "$checksum"
+fetch vlc-keystore.py /run/pim66-vlc.py
+fetch fixture-cert.pem /usr/local/share/ca-certificates/pim66.crt
+if ! command -v update-ca-certificates >/dev/null; then
+    fetch ca-certificates.deb /run/ca-certificates.deb
+    dpkg -i /run/ca-certificates.deb
+fi
+update-ca-certificates
+''', 120)
+
+
+def request(bench, label, ssh=False):
+    local = ROUTE_INPUT.replace('"$1"', 'ssh' if ssh else 'local').replace('"$2"', shlex.quote(label))
+    script = local + f"""
+result=$?
+exit "$result"
+"""
+    return bench.send(label, script, 75, allow_failure=True)
+
+
+def wait_desktop(bench, label):
+    return bench.send(label, f'''
+source {TEST_DIR}/guest-session.sh
+for step in $(seq 105); do
+    if client busctl --user status org.kde.plasmashell >/dev/null 2>&1 &&
+       client systemctl --user is-active --quiet plasma-plasmashell.service; then
+        date -u +desktop_usable_ms=%s%3N
+        exit 0
+    fi
+    sleep .5
+done
+exit 1
+''', 76, allow_failure=True)
+
+
+def sign_in(bench, label):
+    command_text = SDDM_PROBE + f'''
+set -u
+date -u +greeter_input_ms=%s%3N
+bash /run/pim66-greeter-input.sh
+'''
+    bench.send(label + '-greeter', command_text, 90)
+
+
+def console(bench, label):
+    bench.switch_console(label + '-terminal', stop_sddm=True)
+    password = bench.vm.joinpath('guest-login').read_text().strip()
+    time.sleep(3)
+    bench.qmp_keys([*'pimrig', 'ret'])
+    time.sleep(3)
+    bench.qmp_keys([*password, 'ret'])
+    bench.send(label + '-pam', '''
+for step in $(seq 36); do
+    console=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && /tty3/ {print $1; exit}')
+    if test -n "$console"; then
+        loginctl show-session "$console" -p Service -p Type -p TTY
+        exit 0
+    fi
+    sleep .5
+done
+exit 1
+''', 30)
+
+
+def prepare_autologin(bench, label):
+    bench.send(label + '-autologin-configuration', '''
+set -eu
+cat > /etc/sddm.conf.d/97-pim66-autologin.conf <<'AUTO_LOGIN'
+[Autologin]
+User=pimrig
+Session=plasma
+Relogin=false
+AUTO_LOGIN
+systemctl --no-block restart sddm.service
+''')
+
+
+def applications(bench, label, ssh=False):
+    snippet = f"source {TEST_DIR}/guest-session.sh; "
+    if ssh:
+        snippet += """env SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=/run/pim66-askpass ssh -T -p 2222 -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR pimrig@127.0.0.1 """
+    else:
+        snippet += "client "
+    snippet += "timeout 23s python3 /run/pim66-vlc.py --save-test-password /run/pim66-fixture-auth"
+    seed = bench.send(label + '-vlc-seed', snippet, 37, allow_failure=True)
+    if seed.returncode:
+        return seed
+    snippet = snippet.removesuffix(' --save-test-password /run/pim66-fixture-auth')
+    return bench.send(label + '-vlc', snippet, 37, allow_failure=True)
+
+
+def setup_ssh(bench, label):
+    return bench.send(label, f"set -eu; source {TEST_DIR}/guest-session.sh\n" + SSH_SETUP, 110, allow_failure=True)
+
+
+def text_report(bench, label, result, app):
+    if 'request_start_ms=' not in result.stdout:
+        return f'not run, credential probe exit {result.returncode}', label + '.txt'
+    store = re.search(r'store_exit=(\d+) store_ms=(\d+)', result.stdout)
+    lookup = re.search(r'lookup_exit=(\d+) lookup_ms=(\d+) match=(yes|no)', result.stdout)
+    owners = re.findall(r'^Exe=(.*)$', result.stdout, re.M)
+    owner = owners[-1].rsplit('/', 1)[-1] if owners else 'unowned'
+    row = ('credential pass' if result.returncode == 0 else 'credential fail') + f', {owner}'
+    if store and lookup:
+        row += f', store {store[2]} ms, lookup {lookup[2]} ms'
+    row += ', VLC ' + ('pass' if app.returncode == 0 else 'fail')
+    return row, label + '.txt, ' + label + '-vlc-seed.txt' + (', ' + label + '-vlc.txt' if app.returncode == 0 else '')
+
+
+def collect(bench, side, digest, cases):
+    results = {}
+    for case in cases:
+        label = f'{side}-{case}'
+        try:
+            bench.boot(label)
+            configure(bench, digest, label)
+            if case in ('console', 'console-plasma'):
+                console(bench, label)
+                if case == 'console-plasma':
+                    bench.qmp_keys([*'startplasma', 'minus', *'wayland', 'ret'])
+                    wait_desktop(bench, label + '-desktop')
+            elif case == 'ssh':
+                bench.send(label + '-stop-sddm', 'systemctl stop sddm.service', 50)
+                if setup_ssh(bench, label + '-ssh-start').returncode:
+                    raise RuntimeError('OpenSSH fixture could not start')
+            elif case == 'autologin':
+                prepare_autologin(bench, label)
+                wait_desktop(bench, label + '-desktop')
+            else:
+                sign_in(bench, label)
+            if case == 'sddm':
+                # Observe the first real request before waiting for Plasma.
+                result = request(bench, label)
+                wait_desktop(bench, label + '-desktop')
+            elif case == 'ssh':
+                entry = ROUTE_INPUT[ROUTE_INPUT.index('if test "$1" = ssh;'):]
+                result = bench.send(label, f"source {TEST_DIR}/guest-session.sh\n" +
+                                    entry.replace('"$1"', 'ssh').replace('"$2"', shlex.quote(label)),
+                                    75, allow_failure=True)
+            else:
+                result = request(bench, label)
+            app = applications(bench, label, ssh=case == 'ssh')
+            if case == 'console' and side == 'static' and result.returncode:
+                offscreen = f'''
+source {TEST_DIR}/guest-session.sh
+client env QT_QPA_PLATFORM=offscreen /usr/bin/ksecretd >/run/pim66-offscreen.log 2>&1 &
+for step in $(seq 25); do
+    if client busctl --user status "$public" >/dev/null 2>&1; then break; fi
+    sleep .2
+done
+client bash {TEST_DIR}/measure-route.sh offscreen || status=$?
+cat /run/pim66-offscreen.log
+exit "${{status:-0}}"
+'''
+                bench.send('static-console-offscreen', offscreen, 60, allow_failure=True)
+            results[case] = text_report(bench, label, result, app)
+        except (OSError, RuntimeError) as exc:
+            results[case] = (f'not run, {exc}', '-')
+        finally:
+            bench.stop()
+        print(side, case, results[case][0], flush=True)
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('work', type=Path)
+    parser.add_argument('legacy', type=Path)
+    parser.add_argument('output', type=Path)
+    tools = Path('/var/lib/sparky-lanes/kde-pim-turbo-66/work/native-build')
+    parser.add_argument('--candidate', type=Path, default=tools / 'wallet-static-dev.deb')
+    parser.add_argument('--cases', nargs='+', default=['console', 'sddm', 'console-plasma', 'autologin', 'ssh'])
+    args = parser.parse_args()
+    args.output.mkdir()
+    bench = Bench(args.work, args.output)
+    started = now(), os.getloadavg()
+    rc = 1
+    try:
+        bench.check_network()
+        session.publish_inputs(bench, args.legacy)
+        if (tools / 'pim66-offline-ssh.tar').exists():
+            command('docker', 'cp', str(tools / 'pim66-offline-ssh.tar'),
+                    session.FIXTURE + ':/run/pim66-public/ssh-inputs.tar')
+        legacy_hash = hashlib.sha256(args.legacy.read_bytes()).hexdigest()
+        bench.boot('legacy')
+        configure(bench, legacy_hash, 'legacy')
+        console(bench, 'legacy')
+        request(bench, 'legacy-console')
+        bench.mark('static activation prerequisites',
+                   '0.2.3 lists its pre-bus service', 'see static request and its user service graph',
+                   'legacy-console.txt; static-console.txt')
+        bench.stop()
+
+        candidate_hash = hashlib.sha256(args.candidate.read_bytes()).hexdigest()
+        candidate = {}
+        for case in args.cases:
+            published = collect(bench, 'published', None, [case])
+            command('docker', 'cp', str(args.candidate), session.FIXTURE + ':/run/pim66-public/wallet-session.deb')
+            candidate.update(collect(bench, 'static', candidate_hash, [case]))
+            red, red_file = published[case]
+            green, green_file = candidate[case]
+            bench.mark(case, red, green, red_file + '; ' + green_file)
+            bench.report(started)
+        if all(candidate[case][0].startswith('credential pass') and
+               candidate[case][0].endswith('VLC pass') for case in args.cases):
+            rc = 0
+    finally:
+        bench.stop()
+        bench.report(started)
+    return rc
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
