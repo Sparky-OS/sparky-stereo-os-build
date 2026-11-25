@@ -11,7 +11,7 @@ import time
 import dbus
 from sparky_stereo_problems import PERSON, Failed, clear, keep
 
-from wallet_carry import ProbeError, Provider, PUBLIC, WALLET, carry
+from wallet_carry import COLLECTION, ProbeError, Provider, PUBLIC, WALLET, carry
 
 PACKAGE = 'sparky-stereo-wallet-session'
 IMPL = Path('/usr/libexec') / PACKAGE
@@ -118,6 +118,23 @@ def wait_for_wallet(bus, name, timeout):
     raise ProbeError('wallet-did-not-register-after-login')
 
 
+def wait_for_wallet_save(target, collection, since):
+    label = target.properties(collection, COLLECTION)['Label']
+    # KWallet's Backend::encodeWalletName uses a semicolon for byte escapes.
+    allowed = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789^&'@{}[],$=!-#()%.+_\r\n\t\f\v "
+    name = ''.join(chr(byte) if byte in allowed else f';{byte:02X}' for byte in label.encode())
+    encrypted_wallet = DATA / 'kwalletd' / (name + '.kwl')
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        try:
+            if encrypted_wallet.stat().st_ctime_ns >= since:
+                return
+        except FileNotFoundError:
+            pass
+        time.sleep(0.2)
+    raise ProbeError('wallet-save-not-observed')
+
+
 def run_carry(bus):
     if not native_wallet_enabled():
         clear(PACKAGE, 'carry', scope=PERSON)
@@ -132,7 +149,8 @@ def run_carry(bus):
     verify_executable(bus, PUBLIC, '/usr/bin/gnome-keyring-daemon')
     wait_for_wallet(bus, WALLET, 25)
     with Provider(bus, PUBLIC) as source, Provider(bus, WALLET) as target:
-        copied = carry(source, target, lambda: original_fingerprint() == fingerprint)
+        copied = carry(source, target, lambda: original_fingerprint() == fingerprint,
+                       lambda path, since: wait_for_wallet_save(target, path, since))
     write_record(fingerprint)
     clear(PACKAGE, 'carry', scope=PERSON)
     print(f'Sparky Wallet carry verified {copied} new items.')

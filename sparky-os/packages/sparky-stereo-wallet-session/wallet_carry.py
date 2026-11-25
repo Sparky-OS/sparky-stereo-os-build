@@ -2,6 +2,7 @@
 """Read and verify saved items over the two native Secret Service APIs."""
 from collections import Counter
 from dataclasses import dataclass, replace
+import time
 
 import dbus
 
@@ -101,7 +102,7 @@ def wallet_representation(entry):
     return entry
 
 
-def carry(source, target, check_files):
+def carry(source, target, check_files, wait_for_save):
     original = source.persisted_items()
     wanted = Counter()
     for entry, count in original.items():
@@ -111,9 +112,11 @@ def carry(source, target, check_files):
     initial = set(target.items(default))
     already = Counter(target.read(path) for path in initial)
     created = []
+    last_write = None
     try:
         for entry, count in (wanted - already).items():
             for _ in range(count):
+                last_write = time.time_ns()
                 path = target.create(default, entry)
                 if path in initial or path in created:
                     raise ProbeError('unexpected-existing-item')
@@ -124,6 +127,8 @@ def carry(source, target, check_files):
         actual = Counter(target.read(path) for path in target.items(default))
         if wanted - actual:
             raise ProbeError('wallet-contents-read-back-mismatch')
+        if last_write is not None:
+            wait_for_save(default, last_write)
         if source.persisted_items() != original or not check_files():
             raise ProbeError('source-changed-during-probe')
     except (ProbeError, OSError, dbus.DBusException):

@@ -15,13 +15,17 @@ date -u
 as_session busctl --no-pager --user status org.freedesktop.secrets | grep -E '^(PID|Exe|UniqueName)='
 case "$mode" in
     seed)
-        out=$(as_session timeout 20s /usr/bin/python3 /run/pim66-gvfs.py --give-secret /run/pim66-fixture-auth)
+        status=0
+        out=$(as_session timeout 20s /usr/bin/python3 /run/pim66-gvfs.py --give-secret /run/pim66-fixture-auth) || status=$?
         printf '%s\n' "$out"
+        test "$status" -eq 0
         printf '%s\n' "$out" | grep -qx 'GVfs mount result=0 credential_prompts=1'
         ;;
     reuse)
-        out=$(as_session timeout 20s /usr/bin/python3 /run/pim66-gvfs.py)
+        status=0
+        out=$(as_session timeout 20s /usr/bin/python3 /run/pim66-gvfs.py) || status=$?
         printf '%s\n' "$out"
+        test "$status" -eq 0
         printf '%s\n' "$out" | grep -qx 'GVfs mount result=0 credential_prompts=0'
         ;;
     missing)
