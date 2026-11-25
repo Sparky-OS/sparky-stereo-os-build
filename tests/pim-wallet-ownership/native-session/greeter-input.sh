@@ -17,4 +17,5 @@ xdotool key --clearmodifiers ctrl+a
 sleep .7
 tr -d '\n' < /run/pim66-guest-login | xdotool type --clearmodifiers --delay 180 --file -
 sleep .7
+date -u +login_submit_ms=%s%3N
 xdotool key --clearmodifiers Return

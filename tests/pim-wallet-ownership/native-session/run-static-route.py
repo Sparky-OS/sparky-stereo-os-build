@@ -120,13 +120,14 @@ def sign_in(bench, label):
     command_text = SDDM_PROBE + f'''
 set -u
 date -u +greeter_input_ms=%s%3N
+bash {TEST_DIR}/measure-login-clock.sh > /run/pim66-login-clock 2>&1 &
 bash /run/pim66-greeter-input.sh
 '''
     bench.send(label + '-greeter', command_text, 90)
 
 
-def console(bench, label):
-    bench.switch_console(label + '-terminal', stop_sddm=True)
+def console(bench, label, keep_desktop=False):
+    bench.switch_console(label + '-terminal', stop_sddm=not keep_desktop)
     password = bench.vm.joinpath('guest-login').read_text().strip()
     time.sleep(3)
     bench.qmp_keys([*'pimrig', 'ret'])
@@ -144,6 +145,50 @@ done
 exit 1
 ''', 30)
 
+
+def unlock(bench, label):
+    lock = bench.send(label + '-lock', f"""
+source {TEST_DIR}/guest-session.sh
+plasma=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && $4=="seat0" {{ print $1; exit }}')
+test -n "$plasma"
+loginctl lock-session "$plasma"
+for tick in $(seq 24); do
+    loginctl show-session "$plasma" -p LockedHint | grep -Fx LockedHint=yes && exit
+    sleep .5
+done
+exit 1
+""", 30, allow_failure=True)
+    if lock.returncode:
+        raise RuntimeError('Plasma did not confirm the screen lock')
+    password = bench.vm.joinpath('guest-login').read_text().strip()
+    for attempt in (1, 2):
+        time.sleep(3)
+        bench.qmp_keys(['spc'])
+        time.sleep(3)
+        bench.qmp_keys(['ctrl+a', 'backspace', *password, 'ret'])
+        result = bench.send(label + f'-unlock-{attempt}', """
+plasma=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && $4=="seat0" { print $1; exit }')
+test -n "$plasma"
+for tick in $(seq 30); do
+    loginctl show-session "$plasma" -p LockedHint | grep -Fx LockedHint=no && exit
+    sleep .5
+done
+exit 1
+""", 30, allow_failure=True)
+        if result.returncode == 0:
+            return
+    raise RuntimeError('Plasma did not confirm the screen unlock')
+
+
+def prepare_linger(bench, label):
+    bench.send(label + '-linger', f"""
+set -eu
+source {TEST_DIR}/guest-session.sh
+loginctl enable-linger pimrig
+test -e /var/lib/systemd/linger/pimrig
+systemctl start "user@$uid.service"
+loginctl show-user pimrig -p Linger -p Sessions
+""", 50)
 
 def prepare_autologin(bench, label):
     bench.send(label + '-autologin-configuration', '''
@@ -206,23 +251,35 @@ def collect(bench, side, digest, cases):
                 bench.send(label + '-stop-sddm', 'systemctl stop sddm.service', 50)
                 if setup_ssh(bench, label + '-ssh-start').returncode:
                     raise RuntimeError('OpenSSH fixture could not start')
+            elif case == 'linger':
+                bench.send(label + '-stop-sddm', 'systemctl stop sddm.service', 50)
+                prepare_linger(bench, label)
             elif case == 'autologin':
                 prepare_autologin(bench, label)
                 wait_desktop(bench, label + '-desktop')
             else:
+                if case == 'ssh-over-plasma' and setup_ssh(bench, label + '-ssh-start').returncode:
+                    raise RuntimeError('OpenSSH fixture could not start')
                 sign_in(bench, label)
+                if case != 'sddm' and wait_desktop(bench, label + '-desktop').returncode:
+                    raise RuntimeError('Plasma did not register the shell')
+                if case == 'second-login':
+                    console(bench, label, keep_desktop=True)
+                elif case == 'screen-unlock':
+                    unlock(bench, label)
             if case == 'sddm':
                 # Observe the first real request before waiting for Plasma.
                 result = request(bench, label)
                 wait_desktop(bench, label + '-desktop')
-            elif case == 'ssh':
+                bench.send(label + '-clock', 'cat /run/pim66-login-clock')
+            elif case in ('ssh', 'ssh-over-plasma'):
                 entry = ROUTE_INPUT[ROUTE_INPUT.index('if test "$1" = ssh;'):]
                 result = bench.send(label, f"source {TEST_DIR}/guest-session.sh\n" +
                                     entry.replace('"$1"', 'ssh').replace('"$2"', shlex.quote(label)),
                                     75, allow_failure=True)
             else:
                 result = request(bench, label)
-            app = applications(bench, label, ssh=case == 'ssh')
+            app = applications(bench, label, ssh=case in ('ssh', 'ssh-over-plasma'))
             if case == 'console' and side == 'static' and result.returncode:
                 offscreen = f'''
 source {TEST_DIR}/guest-session.sh
@@ -245,6 +302,37 @@ exit "${{status:-0}}"
     return results
 
 
+
+def bounded_controls(bench, digest, started):
+    for condition in ('present', 'missing', 'not-executable', 'unreadable', 'unsafe', 'timeout'):
+        label = 'bounded-console-' + condition
+        try:
+            bench.boot(label)
+            configure(bench, digest, label)
+            bench.send(label + '-policy', f'bash {TEST_DIR}/measure-bounded-setup.sh {condition}')
+            console(bench, label)
+            result = request(bench, label)
+            app = applications(bench, label)
+            answer, report = text_report(bench, label, result, app)
+            bench.send(label + '-status', f'''
+source {TEST_DIR}/guest-session.sh
+client systemctl --user show pim66-bounded.service -p Result -p ExecMainCode -p ExecMainStatus \
+    -p InactiveExitTimestampMonotonic -p ActiveEnterTimestampMonotonic
+client systemctl --user show dbus.socket -p ActiveEnterTimestampMonotonic
+if test -L "$runtime/dbus-1/services/org.freedesktop.secrets.service"; then
+    echo "The runtime descriptor was selected."
+fi
+journalctl -b _UID="$uid" -u user@"$uid".service --no-pager -n 25
+''', 30, allow_failure=True)
+        except (OSError, RuntimeError) as exc:
+            answer, report = f'not run, {exc}', '-'
+        finally:
+            bench.stop()
+        bench.mark('bounded console ' + condition, 'published console', answer,
+                   report + '; ' + label + '-status.txt')
+        bench.report(started)
+        print('bounded', condition, answer, flush=True)
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work', type=Path)
@@ -252,7 +340,8 @@ def main():
     parser.add_argument('output', type=Path)
     tools = Path('/var/lib/sparky-lanes/kde-pim-turbo-66/work/native-build')
     parser.add_argument('--candidate', type=Path, default=tools / 'wallet-static-dev.deb')
-    parser.add_argument('--cases', nargs='+', default=['console', 'sddm', 'console-plasma', 'autologin', 'ssh'])
+    parser.add_argument('--cases', nargs='+', default=['console', 'sddm', 'ssh', 'console-plasma', 'autologin',
+                                  'ssh-over-plasma', 'second-login', 'screen-unlock', 'linger'])
     args = parser.parse_args()
     args.output.mkdir()
     bench = Bench(args.work, args.output)
@@ -284,6 +373,9 @@ def main():
             green, green_file = candidate[case]
             bench.mark(case, red, green, red_file + '; ' + green_file)
             bench.report(started)
+        if ('console' in candidate and candidate['console'][0].startswith('credential fail')
+                and 'not run' not in candidate['console'][0]):
+            bounded_controls(bench, candidate_hash, started)
         if all(candidate[case][0].startswith('credential pass') and
                candidate[case][0].endswith('VLC pass') for case in args.cases):
             rc = 0
