@@ -32,3 +32,15 @@ The provider override is an experiment inside the guest.
 
 The three cases are the published owner, a diagnostic owner change and a rollback.
 The fixture controls exercise IMAP, SMTP, CalDAV, CardDAV and WebDAV independently of KDE Online Accounts.
+
+## Read and carry through the old daemon
+
+Use a fresh GNOME Keyring-owned login, with the same local DAV test credential saved in its login collection. Install `python3-dbus` in the guest. Copy `probe-original-items.py`, `copy-secret-service-items.py` and `measure-private-carry.sh` into the guest as `/run/pim66-original.py`, `/run/pim66-carry.py` and `/run/pim66-private-carry.sh`.
+
+Run `/usr/bin/python3 /run/pim66-original.py --seed` as the logged-in test user with its session bus in the environment. The probe adds text, binary and map-shaped synthetic items. Keep the generated guest login password in `/run/pim66-pam-fixture` with mode `0400`, owned by the test user. This file is exclusively for the disposable fixture. In the same session, run `bash /run/pim66-private-carry.sh` as the test user.
+
+The locked control must fail before creating an item. The native GNOME daemon on a private bus must return all persistent items after unlocking with the fixture password. The carry compares labels, every attribute and exact values in memory, then reruns without creating a duplicate. It writes only to KWallet's compatibility service. File digests and metadata for the original GNOME store must match around both runs.
+
+GNOME Keyring 51.1 reports `text/plain` even for a secret it accepted with `application/octet-stream`. KWallet 6.32 rejects invalid UTF-8 under that media type. For the synthetic binary control, the carry uses `application/octet-stream` for the value that cannot be decoded as UTF-8 and verifies the original bytes and attributes. Use the copy script without `--repair-gnome-mime` for the rejection control on a clean fixture. Attach attributes after creating the value so that KWallet does not interpret a foreign `type=map` attribute as its own map serialization.
+
+Use `switch-guest-provider.sh apply`, relogin through SDDM and wait for Plasma and KDE Wallet. Run `measure-gvfs.sh reuse`. The prior red case uses `missing` on a fresh guest without the carry. The expected positive result is zero prompts, the same fixture content and a saved item in `kdewallet` with the same label. Compare the original keyring hashes again and remove the disposable guest and any test password files when done.
