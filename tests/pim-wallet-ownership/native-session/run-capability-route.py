@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import secrets
 import shlex
+from statistics import median
+import time
 from concurrent.futures import ThreadPoolExecutor
 from importlib.util import module_from_spec, spec_from_file_location
 
@@ -103,9 +105,11 @@ def case_with_password(bench, label, private_wallet):
     seed = route.request(bench, label + '-seed')
     if seed.returncode:
         raise RuntimeError('The first login did not seed a native store')
+    bench.send(label + '-save-seed', 'sleep 6')
     bench.app(label + '-end-seed', 'relogin')
     set_login_password(bench, initial if private_wallet else alternate)
     route.sign_in(bench, label)
+    return alternate if private_wallet else initial
 
 
 def graphical_request(bench, label):
@@ -125,10 +129,63 @@ def graphical_request(bench, label):
                     frame.replace(bench.output / name)
         return pending.result()
 
+
+def answer_native_prompt(bench, label, password):
+    bench.send(label + '-watch', f'''
+source {TEST}/guest-session.sh
+script=/run/pim66-native-wallet-window.js
+cat > "$script" <<'PIM66_WINDOW'
+function reportWallet(window) {{
+    const name = String(window.resourceClass).toLowerCase();
+    if ((name === "ksecretd" || name === "org.kde.ksecretd") &&
+            !window.hidden && window.frameGeometry.width > 32) {{
+        callDBus("org.sparkyos.Pim66Prompt", "/org/sparkyos/Pim66Prompt",
+                 "org.sparkyos.Pim66Prompt", "Mapped", String(Date.now()));
+    }}
+}}
+workspace.windowAdded.connect(window => {{
+    reportWallet(window);
+    window.frameGeometryChanged.connect(() => reportWallet(window));
+}});
+PIM66_WINDOW
+client python3 -IB {TEST}/wallet-prompt-watch.py {label} >/run/pim66-native-wallet-mapping 2>&1 </dev/null &
+for tick in $(seq 45); do
+    if client busctl --user status org.sparkyos.Pim66Prompt >/dev/null 2>&1; then break; fi
+    sleep .2
+done
+client busctl --user status org.sparkyos.Pim66Prompt >/dev/null
+id=$(client busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss "$script" pim66-wallet-watch | awk '{{print $2}}')
+test "$id" -ge 0
+client busctl --user call org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script run ||
+    client busctl --user call org.kde.KWin "/$id" org.kde.kwin.Script run
+''', 45)
+    marker = f'GET /pim66-prompt-{label} '
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        pending = workers.submit(route.request, bench, label, False, 90)
+        while not pending.done():
+            transfer = bench.fixture / 'transfer.log'
+            if transfer.is_file() and marker in transfer.read_text(errors='replace'):
+                frame = f'{label}-native-prompt.png'
+                socket = bench.vm / f'{bench.active}.qmp.sock'
+                route.session.qmp_session(socket, [('screendump', {'filename': '/bench/' + frame, 'format': 'png'})])
+                (bench.vm / frame).replace(bench.output / frame)
+                bench.qmp_keys([*password, 'ret'])
+                break
+            time.sleep(.12)
+        result = pending.result()
+    mapping = bench.send(label + '-prompt-mapping', 'cat /run/pim66-native-wallet-mapping', allow_failure=True)
+    prompt = re.search(r'^native_prompt_mapped_ms=(\d+)$', mapping.stdout, re.M)
+    start = re.search(r'^store_begin_ms=(\d+)$', result.stdout, re.M)
+    if prompt and start and int(prompt[1]) >= int(start[1]):
+        (bench.output / (label + '-prompt.txt')).write_text(f'prompt_ms={int(prompt[1]) - int(start[1])}\n')
+    return result
+
+
 def ordinary_case(bench, side, digest, case):
     label = f'{side}-{case}'
     bench.boot(label)
     route.configure(bench, digest, label)
+    password = None
     if case in ('console', 'console-plasma'):
         route.console(bench, label)
         if case == 'console-plasma':
@@ -146,8 +203,19 @@ def ordinary_case(bench, side, digest, case):
             bench.send(label + '-pristine', '''
 test ! -d /home/pimrig/.local/share/keyrings
 test ! -d /home/pimrig/.local/share/kwalletd
+grep -qw boot=live /proc/cmdline
+mkdir -p /run/live/medium
 printf '%s\n' 'Reconstructed live autologin: disposable clean home, Plasma Wayland, no PAM login password.'
 ''')
+        else:
+            route.sign_in(bench, label + '-seed')
+            if route.wait_desktop(bench, label + '-seed-desktop').returncode:
+                raise RuntimeError('The first desktop did not open')
+            if route.request(bench, label + '-seed').returncode:
+                raise RuntimeError('The automatically logged-in account could not seed a protected store')
+            bench.send(label + '-save-seed', 'sleep 6')
+            bench.app(label + '-end-seed', 'relogin')
+            password = bench.vm.joinpath('guest-login').read_text().strip()
         route.prepare_autologin(bench, label)
         if route.wait_desktop(bench, label + '-desktop').returncode:
             raise RuntimeError('The automatic session did not open')
@@ -155,7 +223,7 @@ printf '%s\n' 'Reconstructed live autologin: disposable clean home, Plasma Wayla
         if case == 'ssh-over-plasma' and route.setup_ssh(bench, label + '-ssh-setup').returncode:
             raise RuntimeError('OpenSSH fixture did not start')
         if case in ('changed-password', 'own-password'):
-            case_with_password(bench, label, private_wallet=case == 'own-password')
+            password = case_with_password(bench, label, private_wallet=case == 'own-password')
         else:
             route.sign_in(bench, label)
         if route.wait_desktop(bench, label + '-desktop').returncode:
@@ -166,12 +234,25 @@ printf '%s\n' 'Reconstructed live autologin: disposable clean home, Plasma Wayla
             route.unlock(bench, label)
 
     ssh = case in ('ssh', 'ssh-over-plasma')
-    if case in ('autologin', 'live', 'changed-password', 'own-password'):
+    if side == 'successor' and password is not None:
+        result = answer_native_prompt(bench, label, password)
+    elif case in ('autologin', 'live', 'changed-password', 'own-password'):
         result = graphical_request(bench, label)
     else:
         result = route.request(bench, label, ssh=ssh)
     if case == 'sddm':
         bench.send(label + '-clock', 'cat /run/pim66-login-clock')
+    if side == 'successor' and case == 'linger':
+        bench.send(label + '-problem', f'''
+source {TEST}/guest-session.sh
+journalctl -b -o cat --no-pager | grep -F 'Sparky Wallet activate failed: no-login-session'
+client python3 -IB - <<'PIM66_PROBLEM'
+from sparky_stereo_problems import list
+matches = [problem for problem in list('sparky-stereo-wallet-session') if problem['message'] == 'LOCAL7']
+assert len(matches) == 1
+print('The Problems engine stored the no-login-session reason.')
+PIM66_PROBLEM
+''', 25, allow_failure=True)
     app = route.applications(bench, label, ssh=ssh)
     return route.text_report(bench, label, result, app)
 
@@ -329,6 +410,67 @@ def timing(bench, side, digest):
     return f'{count} of 10 timing samples', path.name
 
 
+def timing_sample(bench, label, digest):
+    bench.boot(label)
+    route.configure(bench, digest, label)
+    stamp = route.now()
+    load = ' '.join(f'{value:.2f}' for value in os.getloadavg())
+    route.sign_in(bench, label)
+    desktop = route.wait_desktop(bench, label + '-desktop')
+    clock = bench.send(label + '-clock', 'cat /run/pim66-login-clock', allow_failure=True)
+    greeter = (bench.output / (label + '-greeter.txt')).read_text()
+    clocks = dict((key, int(value)) for key, value in re.findall(
+        r'([a-z_]+_ms)=(\d+)', greeter + '\n' + clock.stdout + '\n' + desktop.stdout))
+    start = clocks.get('login_submit_ms')
+    bus = clocks.get('bus_socket_ready_ms')
+    ready = clocks.get('desktop_usable_ms')
+    if desktop.returncode or start is None or bus is None or ready is None or not start <= bus <= ready:
+        return stamp, load, 'not run', 'not run'
+    return stamp, load, bus - start, ready - start
+
+
+def paired_timing(bench, candidate, started):
+    path = bench.output / 'timing-pairs.tsv'
+    path.write_text('pair\tside\tstart_utc\thost_load\tbus_ms\tdesktop_ms\n')
+    passed = True
+    differences = []
+    for index in range(1, 11):
+        results = {}
+        for side, digest in (('published', None), ('successor', candidate)):
+            label = f'pair-{index:02d}-{side}'
+            try:
+                sample = timing_sample(bench, label, digest)
+            except (OSError, RuntimeError) as error:
+                (bench.output / (label + '-error.txt')).write_text(str(error) + '\n')
+                sample = (route.now(), '-', 'not run', 'not run')
+            finally:
+                discard_guest(bench)
+            with path.open('a') as stream:
+                print(index, side, *sample, sep='\t', file=stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            results[side] = sample[2:]
+        red, green = results['published'], results['successor']
+        valid = all(isinstance(sample, int) for sample in (*red, *green))
+        passed &= valid
+        if valid:
+            differences.append((index, green[0] - red[0], green[1] - red[1]))
+        record(bench, f'paired login {index:02d}',
+               (f'bus {red[0]} ms, desktop {red[1]} ms', path.name),
+               (f'bus {green[0]} ms, desktop {green[1]} ms', path.name), started)
+    with (bench.output / 'timing-differences.tsv').open('w') as stream:
+        print('pair\tbus_delta_ms\tdesktop_delta_ms', file=stream)
+        for sample in differences:
+            print(*sample, sep='\t', file=stream)
+    if differences:
+        _, bus, desktop = zip(*differences)
+        with (bench.output / 'timing-spread.tsv').open('w') as stream:
+            print('measure\tpairs\tmedian_ms\tmin_ms\tmax_ms', file=stream)
+            for name, values in [('bus', bus), ('desktop', desktop)]:
+                print(name, len(values), median(values), min(values), max(values), sep='\t', file=stream)
+    return passed
+
+
 def record(bench, name, red, green, started):
     bench.mark(name, red[0], green[0], red[1] + '; ' + green[1])
     bench.report(started)
@@ -341,10 +483,58 @@ def checked_case(bench, function, *args):
     except (OSError, RuntimeError) as error:
         return f'not run, {error}', '-'
     finally:
-        label = bench.active
-        bench.stop()
-        if label is not None:
-            (bench.vm / (label + '.qcow2')).unlink(missing_ok=True)
+        discard_guest(bench)
+
+
+def discard_guest(bench):
+    label = bench.active
+    bench.stop()
+    if label is not None:
+        (bench.vm / (label + '.qcow2')).unlink(missing_ok=True)
+
+
+def expect_login(bench, side, case, result):
+    summary, _ = result
+    if side != 'successor':
+        if case in ('autologin', 'live', 'changed-password', 'own-password', 'linger'):
+            return summary.startswith('credential fail,')
+        return summary.startswith('credential pass,') and summary.endswith('VLC pass')
+    label = f'{side}-{case}'
+    if case == 'linger':
+        receipt = bench.output / (label + '-problem.txt')
+        store = re.search(r'store (\d+) ms', summary)
+        return (summary.startswith('credential fail,') and store is not None and int(store[1]) < 2000
+                and receipt.is_file() and 'The Problems engine stored the no-login-session reason.' in receipt.read_text())
+    if case in ('autologin', 'changed-password', 'own-password'):
+        receipt = bench.output / (label + '-prompt.txt')
+        if not receipt.is_file():
+            return False
+        observed = re.search(r'prompt_ms=(\d+)', receipt.read_text())
+        if observed is None or int(observed[1]) >= 2000:
+            return False
+    owner = 'gnome-keyring-daemon' if case in ('console', 'console-plasma', 'ssh') else 'ksecretd'
+    return summary.startswith(f'credential pass, {owner},') and summary.endswith('VLC pass')
+
+
+def compare_successor(bench, predecessor, candidate, started):
+    passed = True
+    smoke = os.environ.get('PIM66_SMOKE') == '1'
+    cases = ('linger', 'live', 'autologin', 'own-password', 'console') if smoke else CASES
+    sides = (('successor', candidate),) if smoke else (
+        ('published', None), ('predecessor', predecessor), ('successor', candidate))
+    for side, archive in sides:
+        digest = publish(archive) if archive else None
+        for case in cases:
+            result = checked_case(bench, ordinary_case, side, digest, case)
+            record(bench, side + ' ' + case, ('', '-'), result, started)
+            passed &= expect_login(bench, side, case, result)
+    if smoke:
+        return passed
+    digest = publish(candidate)
+    passed &= paired_timing(bench, digest, started)
+    carry = checked_case(bench, carry_from_console, digest)
+    record(bench, 'text item carried to KDE Wallet', ('', '-'), carry, started)
+    return passed and carry[0] == 'carried once and reused'
 
 
 def main():
@@ -353,12 +543,15 @@ def main():
     parser.add_argument('legacy', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--candidate', type=Path, required=True)
+    parser.add_argument('--predecessor', type=Path)
     args = parser.parse_args()
     args.output.mkdir()
     bench = route.Bench(args.work, args.output)
     started = route.now(), os.getloadavg()
     bench.check_network()
     route.session.publish_inputs(bench, args.legacy)
+    if args.predecessor is not None and os.environ.get('PIM66_SMOKE') == '1':
+        return 0 if compare_successor(bench, args.predecessor, args.candidate, started) else 1
     legacy_hash = publish(args.legacy)
     all_passed = True
     for case in ('console', 'ssh', 'missing-socket', 'changed-password', 'own-password'):
@@ -373,6 +566,9 @@ def main():
         else:
             all_passed &= (result[0].startswith('credential fail, ksecretd,') and
                            result[0].endswith('native handoff exit 0'))
+    if args.predecessor is not None:
+        successor_passed = compare_successor(bench, args.predecessor, args.candidate, started)
+        return 0 if all_passed and successor_passed else 1
     candidate_hash = publish(args.candidate)
     for side, digest in (('published', None), ('candidate', candidate_hash)):
         for case in CASES:

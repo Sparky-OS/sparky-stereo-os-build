@@ -71,7 +71,7 @@ test -S "$runtime/bus"
 
 LOCAL_ROUTE = LOCAL_BUS_WAIT + """
 date -u +bus_available_ms=%s%3N
-client bash "$1" "$2"
+client bash "$@"
 """
 
 SSH_COMMAND = (
@@ -101,8 +101,8 @@ fi
 ''', 120)
 
 
-def request(bench, label, ssh=False):
-    measure = shlex.join([f'{TEST_DIR}/measure-route.sh', label])
+def request(bench, label, ssh=False, store_limit=19):
+    measure = shlex.join([f'{TEST_DIR}/measure-route.sh', label, str(store_limit)])
     if ssh:
         invocation = f'{SSH_COMMAND} /bin/bash {measure} </dev/null'
     else:
@@ -119,7 +119,7 @@ journalctl -b --no-pager _UID="$(id -u pimrig)" | grep -E \
     tail -25 || :
 exit "$status"
 """
-    return bench.send(label, script, 75, allow_failure=True)
+    return bench.send(label, script, max(75, store_limit + 50), allow_failure=True)
 
 
 def wait_desktop(bench, label):

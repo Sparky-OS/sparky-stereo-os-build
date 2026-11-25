@@ -40,7 +40,7 @@ class Bench:
         self.output = output
         self.tag = 'r' + now().replace('-', '').replace(':', '').lower()
         if RUN:
-            self.tag = f'{self.tag}-{RUN}'
+            self.tag = f'{self.tag}-{RUN.lower()}'
         self.active = None
         self.results = []
 
@@ -311,6 +311,8 @@ journalctl -b -o cat --no-pager | grep -E 'kwallet.*(socket|login)|not a graphic
             stream.write('claim\tred\tgreen\tevidence\n')
             for row in self.results:
                 stream.write('\t'.join(row) + '\n')
+            stream.flush()
+            os.fsync(stream.fileno())
         pending.replace(self.output / 'results.tsv')
         end = now(), os.getloadavg()
         with (self.output / 'load.tsv').open('w') as stream:

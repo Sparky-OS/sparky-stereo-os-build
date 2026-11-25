@@ -7,6 +7,7 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 
 case_name=$1
+store_limit=${2:-19}
 service=org.freedesktop.secrets
 uid=$(id -u)
 start_ms=$(date -u +%s%3N)
@@ -24,8 +25,9 @@ busctl --user status "$service" 2>/dev/null | grep -E '^(PID|Exe)=' || :
 
 value=pim66-ephemeral-credential-$case_name
 store_begin=$(date -u +%s%3N)
+printf 'store_begin_ms=%s\n' "$store_begin"
 result=0
-printf '%s' "$value" | timeout 19s secret-tool store --label 'Private wallet fixture' sparky-test-suite wallet-login sparky-test-case "$case_name" || result=$?
+printf '%s' "$value" | timeout "${store_limit}s" secret-tool store --label 'Private wallet fixture' sparky-test-suite wallet-login sparky-test-case "$case_name" || result=$?
 store_end=$(date -u +%s%3N)
 printf 'store_exit=%s store_ms=%s\n' "$result" "$((store_end - store_begin))"
 saved=$(timeout 19s secret-tool lookup sparky-test-suite wallet-login sparky-test-case "$case_name")

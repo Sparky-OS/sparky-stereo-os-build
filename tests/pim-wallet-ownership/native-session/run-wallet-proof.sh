@@ -46,7 +46,7 @@ if [ -n "${PIM66_PREPARED:-}" ]; then
 fi
 
 mkdir "$output"
-if [ -n "$predecessor" ]; then
+if [ -n "$predecessor" ] && [ "${PIM66_SMOKE:-0}" != 1 ]; then
     while :; do
         disk=$(df -B1 --output=avail / /mnt/build)
         load=$(cut -d' ' -f1-3 /proc/loadavg)
