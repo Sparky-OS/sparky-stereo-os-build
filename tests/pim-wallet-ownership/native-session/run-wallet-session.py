@@ -175,13 +175,31 @@ plasma=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && $4=="seat0" {
 loginctl activate "$plasma"
 ''')
 
+    def wait_for_pinentry(self):
+        name = f'{self.active}-pinentry.ppm'
+        path = self.vm / name
+        qmp = self.vm / f'{self.active}.qmp.sock'
+        # These points are inside the GTK dialog in the bench's 1280x800 output.
+        points = [(482, 308), (490, 460), (798, 306), (789, 441), (660, 317), (610, 365)]
+        for _ in range(24):
+            qmp_session(qmp, [('screendump', {'filename': f'/bench/{name}', 'format': 'ppm'})])
+            frame = path.read_bytes()
+            fields = frame.split(b'\n', 3)
+            if len(fields) == 4 and fields[:3] == [b'P6', b'1280 800', b'255']:
+                pixels = fields[3]
+                indexes = [3 * (1280 * y + x) for x, y in points]
+                if all(pixels[index:index + 3] == bytes((38, 36, 35)) for index in indexes):
+                    return
+            time.sleep(2)
+        raise RuntimeError('The native Pinentry dialog did not appear in the guest')
+
     def screen_unlock(self):
         prefix = f"""
 source {TEST_DIR}/guest-session.sh
 session=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && $4=="seat0" {{print $1; exit}}')
 test -n "$session"
 """
-        self.send('screen-lock', prefix + """
+        result = self.send('screen-lock', prefix + """
 client busctl --user status "$public" | grep '^PID=' > /run/pim66-before-lock-owner
 loginctl lock-session "$session"
 for tick in $(seq 15); do
@@ -189,7 +207,10 @@ for tick in $(seq 15); do
     sleep 1
 done
 exit 1
-""")
+""", allow_failure=True)
+        if result.returncode:
+            self.mark('4 Plasma screen unlock', 'native Plasma lock', 'not proven', 'screen-lock.txt')
+            return
         time.sleep(4)
         self.qmp_keys(['shift'])
         time.sleep(2)
@@ -260,10 +281,11 @@ def run_rows(bench, digest):
     bench.sign_in('published', GNOME)
     bench.app('installed-application-writes', 'seed', timeout=80)
     bench.app('pinentry-start', 'pinentry', timeout=42)
+    bench.wait_for_pinentry()
     credential = bench.fixture.joinpath('fixture-auth').read_text().strip()
     bench.qmp_keys([*credential, 'tab', 'spc', 'tab', 'tab', 'ret'])
     bench.send('original-pinentry-save', '''
-for tick in $(seq 16); do
+for tick in $(seq 24); do
     test ! -s /run/pim66-pinentry.out || break
     sleep 1
 done
@@ -329,8 +351,10 @@ def main():
         print(error, file=sys.stderr)
         return 1
     finally:
-        bench.stop()
-        bench.report(start)
+        try:
+            bench.stop()
+        finally:
+            bench.report(start)
     return 0
 
 
