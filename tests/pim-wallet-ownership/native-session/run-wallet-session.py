@@ -152,8 +152,27 @@ sleep 5
                                    'hold-time': 65}) for combo in keys]
         qmp_session(self.vm / f'{self.active}.qmp.sock', requests)
 
+    def switch_console(self, label, stop_sddm=False):
+        stop = 'systemctl stop sddm.service' if stop_sddm else ':'
+        self.send(label, f"""
+set -eu
+test "$(hostname)" = pim66-guest
+{stop}
+systemctl start getty@tty3.service
+python3 - <<'GUEST_VT'
+import fcntl
+with open('/dev/tty0', 'rb') as console:
+    fcntl.ioctl(console, 0x5606, 3)  # VT_ACTIVATE
+GUEST_VT
+for tick in $(seq 10); do
+    if grep -Fx tty3 /sys/class/tty/tty0/active; then exit; fi
+    sleep 1
+done
+exit 1
+""")
+
     def unlock_original_with_second_login(self):
-        self.send('second-login-start', 'systemctl start getty@tty3.service && chvt 3')
+        self.switch_console('second-login-start')
         time.sleep(3)
         self.qmp_keys([*'pimrig', 'ret'])
         time.sleep(3)
@@ -231,7 +250,7 @@ test "$(journalctl -b -o cat --no-pager | grep -c '^Sparky Wallet carry verified
     def console_then_plasma(self, digest):
         self.boot('console')
         self.app('console-package', 'install', digest)
-        self.send('console-before', 'systemctl stop sddm.service; systemctl start getty@tty3.service; chvt 3')
+        self.switch_console('console-before', stop_sddm=True)
         time.sleep(4)
         self.qmp_keys([*'pimrig', 'ret'])
         time.sleep(3)
