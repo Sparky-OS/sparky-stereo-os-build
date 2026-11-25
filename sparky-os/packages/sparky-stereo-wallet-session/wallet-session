@@ -219,15 +219,16 @@ def wait_for_wallet_save(target, collection, since):
 
 
 def run_carry(bus):
-    if not native_wallet_enabled():
-        clear(PACKAGE, 'carry', scope=PERSON)
-        return
     fingerprint = original_fingerprint()
     if fingerprint is None:
         # Warm the native service once the automatic desktop has its display.
         # It creates or unlocks a persistent wallet only on an application request.
-        if login_kind() == 'automatic' and not bus.name_has_owner(PUBLIC) and display_ready(bus):
+        if (not bus.name_has_owner(PUBLIC) and login_kind() == 'automatic'
+                and display_ready(bus) and native_wallet_enabled()):
             start_wallet(bus)
+        return
+    if not native_wallet_enabled():
+        clear(PACKAGE, 'carry', scope=PERSON)
         return
     if completed(fingerprint):
         PREFER_WALLET.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
