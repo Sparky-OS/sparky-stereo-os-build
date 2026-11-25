@@ -19,7 +19,9 @@ from wallet_carry import ProbeError, Provider, PUBLIC, WALLET, carry
 ROOT = Path(os.environ['XDG_RUNTIME_DIR'])
 WALLET_SOCKET = Path(os.environ['PAM_KWALLET5_LOGIN'])
 CHOICE = ROOT / 'sparky-wallet-session-provider'
-RECORD = Path.home() / '.local/state/sparky-wallet-session/carried'
+DATA = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share'))
+STATE_DIR = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state'))
+RECORD = STATE_DIR / 'sparky-wallet-session/carried'
 DAEMON = '/usr/bin/gnome-keyring-daemon'
 PACKAGE = 'sparky-stereo-wallet-session'
 PROBLEM = 'carry'
@@ -144,10 +146,11 @@ def preflight():
         save_marker(CHOICE, 'gnome')
         return 1
     save_marker(CHOICE, 'pending')
-    old_dir = Path.home() / '.local/share/keyrings'
+    old_dir = DATA / 'keyrings'
+    alt = Path.home() / '.gnome2/keyrings'
+    if not old_dir.is_dir() and alt.is_dir():
+        old_dir = alt
     if not old_dir.exists():
-        if (Path.home() / '.gnome2/keyrings').exists():
-            raise ProbeError('legacy-keyring-location')
         save_marker(CHOICE, 'wallet')
         clear_problem()
         return 0
@@ -159,6 +162,7 @@ def preflight():
     if not (old_dir / 'login.keyring').is_file():
         raise ProbeError('login-collection-unavailable')
 
+    consumed = False
     with tempfile.TemporaryDirectory(prefix='sparky-wallet.', dir=ROOT) as work:
         directory = Path(work)
         with private_bus(directory / 'original.bus') as (old_address, old_bus):
@@ -168,16 +172,17 @@ def preflight():
                 try:
                     wait_name(old_bus, PUBLIC)
                     with Provider(old_bus, PUBLIC) as source:
-                        source.persisted_items()
-                        with private_bus(directory / 'staging.bus') as (wallet_address, wallet_bus):
-                            with staged_wallet(wallet_address, wallet_bus):
-                                with Provider(wallet_bus, WALLET) as target:
-                                    created = carry(source, target)
-                                    syslog.syslog(syslog.LOG_INFO, f'Sparky Wallet carry verified {created} new items.')
-                                    collection = target.default_collection()
-                                    locked, prompt = target.service.Lock(dbus.Array([collection], signature='o'), signature='ao')
-                                    if prompt != '/' or collection not in locked:
-                                        raise ProbeError('wallet-could-not-be-closed')
+                        if source.persisted_items():
+                            consumed = True
+                            with private_bus(directory / 'staging.bus') as (wallet_address, wallet_bus):
+                                with staged_wallet(wallet_address, wallet_bus):
+                                    with Provider(wallet_bus, WALLET) as target:
+                                        created = carry(source, target)
+                                        syslog.syslog(syslog.LOG_INFO, f'Sparky Wallet carry verified {created} new items.')
+                                        collection = target.default_collection()
+                                        locked, prompt = target.service.Lock(dbus.Array([collection], signature='o'), signature='ao')
+                                        if prompt != '/' or collection not in locked:
+                                            raise ProbeError('wallet-could-not-be-closed')
                 finally:
                     original.terminate()
     if original_fingerprint(old_dir) != fingerprint:
@@ -187,7 +192,7 @@ def preflight():
     save_marker(RECORD, fingerprint)
     save_marker(CHOICE, 'wallet')
     clear_problem()
-    return 10
+    return 10 if consumed else 0
 
 
 def main():

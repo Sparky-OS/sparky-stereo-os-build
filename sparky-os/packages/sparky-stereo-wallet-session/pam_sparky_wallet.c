@@ -31,16 +31,24 @@ static int write_token(int fd, const char *token)
     return 0;
 }
 
-static int protect_legacy_keyrings(const struct passwd *user)
+static int protect_legacy_keyrings(const struct passwd *user, const char *data_home)
 {
     char path[PATH_MAX];
-    int n = snprintf(path, sizeof(path), "%s/.local/share/keyrings", user->pw_dir);
+    int n = data_home ? snprintf(path, sizeof(path), "%s/keyrings", data_home)
+                      : snprintf(path, sizeof(path), "%s/.local/share/keyrings", user->pw_dir);
     if (n < 0 || (size_t)n >= sizeof(path))
         return -1;
 
     struct stat info;
-    if (lstat(path, &info) == -1)
-        return errno == ENOENT ? 0 : -1;
+    if (lstat(path, &info) == -1) {
+        if (errno != ENOENT)
+            return -1;
+        n = snprintf(path, sizeof(path), "%s/.gnome2/keyrings", user->pw_dir);
+        if (n < 0 || (size_t)n >= sizeof(path))
+            return -1;
+        if (lstat(path, &info) == -1)
+            return errno == ENOENT ? 0 : -1;
+    }
     if (!S_ISDIR(info.st_mode) || info.st_uid != user->pw_uid)
         return -1;
 
@@ -51,11 +59,14 @@ static int protect_legacy_keyrings(const struct passwd *user)
     return 0;
 }
 
-static void run_preflight(int input, const struct passwd *user, char *runtime, char *wallet_socket)
+static void run_preflight(pam_handle_t *handle, int input, const struct passwd *user, char *runtime, char *wallet_socket)
 {
     if (dup2(input, STDIN_FILENO) == -1 || close_range(3, UINT_MAX, 0) == -1)
         _exit(126);
-    if (protect_legacy_keyrings(user) == -1)
+    const char *data = pam_getenv(handle, "XDG_DATA_HOME");
+    if (data && data[0] != '/')
+        data = NULL;
+    if (protect_legacy_keyrings(user, data) == -1)
         _exit(126);
     if (initgroups(user->pw_name, user->pw_gid) == -1 ||
         setresgid(user->pw_gid, user->pw_gid, user->pw_gid) == -1 ||
@@ -65,6 +76,12 @@ static void run_preflight(int input, const struct passwd *user, char *runtime, c
         setenv("HOME", user->pw_dir, 1) == -1 || setenv("USER", user->pw_name, 1) == -1 ||
         setenv("PATH", "/usr/bin:/bin", 1) == -1 || setenv("XDG_RUNTIME_DIR", runtime, 1) == -1 ||
         setenv("PAM_KWALLET5_LOGIN", wallet_socket, 1) == -1)
+        _exit(126);
+    const char *config = pam_getenv(handle, "XDG_CONFIG_HOME");
+    const char *state = pam_getenv(handle, "XDG_STATE_HOME");
+    if ((data && setenv("XDG_DATA_HOME", data, 1) == -1) ||
+        (config && config[0] == '/' && setenv("XDG_CONFIG_HOME", config, 1) == -1) ||
+        (state && state[0] == '/' && setenv("XDG_STATE_HOME", state, 1) == -1))
         _exit(126);
     umask(0077);
     execl(PREFLIGHT, PREFLIGHT, (char *)NULL);
@@ -109,7 +126,7 @@ PAM_EXTERN int pam_sm_open_session(pam_handle_t *handle, int flags, int argc, co
     pid_t child = fork();
     if (child == 0) {
         close(input[1]);
-        run_preflight(input[0], user, runtime, wallet_socket);
+        run_preflight(handle, input[0], user, runtime, wallet_socket);
     }
     close(input[0]);
     if (child == -1) {

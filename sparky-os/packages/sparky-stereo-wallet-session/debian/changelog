@@ -1,3 +1,10 @@
+sparky-stereo-wallet-session (0.1.1) unstable; urgency=medium
+
+  * Select KDE Wallet when the original keyring has no saved items.
+  * Honour the data and configuration locations supplied to PAM.
+
+ -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 11:57:46 +0000
+
 sparky-stereo-wallet-session (0.1.0) unstable; urgency=medium
 
   * Carry and verify saved GNOME Keyring items before selecting KDE Wallet.
