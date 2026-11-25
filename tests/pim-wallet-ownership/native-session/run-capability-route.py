@@ -62,11 +62,11 @@ date -u +ssh_submit_ms=%s%3N
         find_session = """ssh_session=''
 for tick in $(seq 40); do
     ssh_session=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" {print $1; exit}')
-    if test -n "$ssh_session"; then break; fi
+    if test -n "$ssh_session" && grep -q '^ssh_session_open_ms=' /run/pim66-ssh-session.log; then break; fi
     sleep .25
 done
 test -n "$ssh_session"
-cat /run/pim66-ssh-session.log
+grep '^ssh_session_open_ms=' /run/pim66-ssh-session.log
 """
     else:
         route.console(bench, label)
