@@ -94,9 +94,15 @@ update-ca-certificates
 
 def request(bench, label, ssh=False):
     local = ROUTE_INPUT.replace('"$1"', 'ssh' if ssh else 'local').replace('"$2"', shlex.quote(label))
-    script = local + f"""
-result=$?
-exit "$result"
+    script = f"""
+status=0
+(
+{local}
+) || status=$?
+journalctl -b --no-pager _UID="$(id -u pimrig)" | grep -E \
+    'Activating service name=.*org.freedesktop.secrets|Sparky Wallet|sparky-wallet-activate.service|KDE Wallet' |
+    tail -25 || :
+exit "$status"
 """
     return bench.send(label, script, 75, allow_failure=True)
 
