@@ -22,7 +22,7 @@ systemctl --user show dbus.service -p ExecMainPID -p ActiveEnterTimestampMonoton
 systemctl --user show-environment | grep -E '^(XDG_DATA_DIRS|WAYLAND_DISPLAY|DISPLAY)=' || :
 busctl --user status "$service" 2>/dev/null | grep -E '^(PID|Exe)=' || :
 
-value=pim66-ephemeral-credential
+value=pim66-ephemeral-credential-$case_name
 store_begin=$(date -u +%s%3N)
 result=0
 printf '%s' "$value" | timeout 19s secret-tool store --label 'Private wallet fixture' sparky-test-suite wallet-login sparky-test-case "$case_name" || result=$?

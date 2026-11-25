@@ -233,7 +233,7 @@ source {TEST}/guest-session.sh
 owner "$public" /usr/bin/ksecretd
 for item in wallet-before-console text-item-1 text-item-2; do
     value=$(client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case "$item")
-    test "$value" = pim66-ephemeral-credential
+    test "$value" = "pim66-ephemeral-credential-$item"
 done
 test "$(journalctl -b -o cat --no-pager | grep -Fc 'Sparky Wallet carry verified 1 new items.')" -eq 2
 client python3 -IB - <<'PIM66_UNIQUE'
@@ -245,7 +245,7 @@ for name in ('wallet-before-console', 'text-item-1', 'text-item-2'):
         'org.freedesktop.secrets', '/org/freedesktop/secrets',
         'org.freedesktop.Secret.Service', 'SearchItems', 'a{{ss}}', (attributes,), timeout=6)
     assert len(unlocked) == 1 and not locked
-print('three distinct values match, each item occurs once')
+print('three distinct items match their saved values, each occurs once')
 PIM66_UNIQUE
 """, 50, allow_failure=True)
     return ('carried once and reused' if reuse.returncode == 0 else 'reuse failed',
