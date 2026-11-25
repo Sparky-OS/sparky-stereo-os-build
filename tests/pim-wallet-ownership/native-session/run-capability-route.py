@@ -192,13 +192,18 @@ def carry_from_console(bench, digest):
         route.console(bench, f'console-after-wallet-{index}')
         bench.send(f'wallet-only-from-console-{index}', f"""
 source {TEST}/guest-session.sh
+{route.LOCAL_BUS_WAIT}
 code=0
-client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case wallet-before-console >/run/pim66-wallet-only || code=$?
+client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case wallet-before-console \
+    >/run/pim66-wallet-only 2>/run/pim66-wallet-only-error || code=$?
+printf 'wallet-only lookup exit=%s\n' "$code"
+cat /run/pim66-wallet-only-error
 test "$code" -eq 1
 test ! -s /run/pim66-wallet-only
+test ! -s /run/pim66-wallet-only-error
 owner "$public" /usr/bin/gnome-keyring-daemon
 printf '%s\n' 'wallet-only lookup exit 1 and no secret'
-""", 30)
+""", 45)
         stored = route.request(bench, f'text-item-{index}')
         if stored.returncode or 'Exe=/usr/bin/gnome-keyring-daemon' not in stored.stdout:
             return 'console write failed', f'text-item-{index}.txt'

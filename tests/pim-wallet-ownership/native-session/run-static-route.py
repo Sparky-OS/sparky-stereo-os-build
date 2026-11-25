@@ -61,12 +61,15 @@ chmod 700 /usr/local/libexec/pim66-askpass
 }
 """
 
-LOCAL_ROUTE = """
+LOCAL_BUS_WAIT = """
 for tick in $(seq 42); do
     test ! -S "$runtime/bus" || break
     sleep .5
 done
 test -S "$runtime/bus"
+"""
+
+LOCAL_ROUTE = LOCAL_BUS_WAIT + """
 date -u +bus_available_ms=%s%3N
 client bash "$1" "$2"
 """
@@ -122,21 +125,22 @@ exit "$status"
 def wait_desktop(bench, label):
     return bench.send(label, f'''
 source {TEST_DIR}/guest-session.sh
-for step in $(seq 160); do
+deadline=$(( $(date -u +%s) + 220 ))
+while test "$(date -u +%s)" -lt "$deadline"; do
     if test -S "$runtime/bus" &&
-       client busctl --user status org.kde.plasmashell >/dev/null 2>&1 &&
-       client systemctl --user is-active --quiet plasma-plasmashell.service; then
+       client timeout 3s busctl --user status org.kde.plasmashell >/dev/null 2>&1 &&
+       client timeout 3s systemctl --user is-active --quiet plasma-plasmashell.service; then
         date -u +desktop_usable_ms=%s%3N
         exit 0
     fi
-    sleep .5
+    sleep 1
 done
 loginctl list-sessions --no-legend
-journalctl -b --no-pager -n 55 -u sddm.service -u "user@$uid.service"
+journalctl -b --no-pager -n 70 -u sddm.service -u "user@$uid.service"
 log=/home/pimrig/.local/share/sddm/wayland-session.log
-if test -r "$log"; then tail -35 "$log"; fi
+if test -r "$log"; then tail -40 "$log"; fi
 exit 1
-''', 165, allow_failure=True)
+''', 275, allow_failure=True)
 
 
 def sign_in(bench, label):
