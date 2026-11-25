@@ -1,8 +1,10 @@
 [Unit]
 Description=Activate KDE Wallet on a Secret Service request
+PartOf=graphical-session.target
 
 [Service]
 Type=dbus
 BusName=org.freedesktop.secrets
+ExecStartPre=/usr/libexec/sparky-stereo-wallet-session/wallet-session seed-live
 ExecStart=/usr/bin/ksecretd
 TimeoutStartSec=12

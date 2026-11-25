@@ -3,6 +3,7 @@
 import hashlib
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -73,29 +74,38 @@ def write_record(fingerprint):
             path.unlink(missing_ok=True)
 
 
-def graphical_wallet_login():
+def login_kind():
     login = dbus.SystemBus()
-    sessions = login.call_blocking(LOGIN, LOGIN_ROOT, LOGIN + '.Manager', 'ListSessions', '', (), timeout=2)
-    for _, uid, _, _, path in sessions:
-        if uid != os.getuid():
+    sessions = login.call_blocking(LOGIN, LOGIN_ROOT, LOGIN + '.Manager', 'ListSessionsEx', '', (), timeout=0.5)
+    kinds = set()
+    deadline = time.monotonic() + 0.6
+    for _, uid, _, _, _, session_class, _, _, _, path in sessions:
+        if uid != os.getuid() or session_class not in ('user', 'user-early', 'user-light', 'user-early-light'):
             continue
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ProbeError('session-capabilities-unavailable')
         properties = login.call_blocking(LOGIN, path, 'org.freedesktop.DBus.Properties',
-                                         'GetAll', 's', (LOGIN + '.Session',), timeout=2)
-        if properties.get('Type') not in ('wayland', 'x11') or properties.get('State') == 'closing':
+                                         'GetAll', 's', (LOGIN + '.Session',), timeout=remaining)
+        if properties.get('State') == 'closing':
             continue
         service = properties.get('Service', '')
-        if service and service not in ('login', 'sshd') and not service.endswith('-autologin'):
-            return True
-        # An automatic login may have a native handoff, for example from systemd credentials.
-        if service.endswith('-autologin') and (RUNTIME / 'kwallet5.socket').is_socket():
-            return True
-    return False
+        if properties.get('Type') in ('wayland', 'x11') and service and service not in ('login', 'sshd'):
+            if not service.endswith('-autologin'):
+                return 'graphical'
+            kinds.add('automatic')
+        else:
+            kinds.add('text')
+    if 'automatic' in kinds:
+        return 'automatic'
+    return 'text' if 'text' in kinds else 'none'
 
 
-def display_ready():
-    result = subprocess.run(['systemctl', '--user', 'show-environment'],
-                            check=True, capture_output=True, text=True, timeout=2)
-    environment = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+def display_ready(bus):
+    environment = bus.call_blocking('org.freedesktop.systemd1', '/org/freedesktop/systemd1',
+                                    'org.freedesktop.DBus.Properties', 'Get', 'ss',
+                                    ('org.freedesktop.systemd1.Manager', 'Environment'), timeout=0.4)
+    environment = dict(line.split('=', 1) for line in environment if '=' in line)
     wayland = environment.get('WAYLAND_DISPLAY')
     x11 = environment.get('DISPLAY', '')
     if wayland and (RUNTIME / wayland).is_socket():
@@ -118,15 +128,44 @@ def start_gnome(reason):
              ['gnome-keyring-daemon', '--start', '--foreground', '--components=secrets'])
 
 
+def seed_live_wallet():
+    options = Path('/proc/cmdline').read_text().split()
+    if ('boot=live' not in options or not Path('/run/live/medium').is_dir()
+            or any(option == 'persistence' or option.startswith('persistence=') for option in options)):
+        return
+    destination = DATA / 'kwalletd'
+    if destination.is_symlink() or any(destination.glob('*.kwl')) or any(destination.glob('*.salt')):
+        return
+    destination.mkdir(mode=0o700, parents=True, exist_ok=True)
+    template = Path('/usr/share') / PACKAGE / 'live-wallet'
+    created = []
+    try:
+        for name in ('kdewallet.salt', 'kdewallet.kwl'):
+            with (template / name).open('rb') as source:
+                path = destination / name
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                created.append(path)
+                with os.fdopen(fd, 'wb') as target:
+                    shutil.copyfileobj(source, target)
+    except OSError:
+        for path in created:
+            path.unlink()
+        raise
+
+
+def start_wallet(bus):
+    bus.call_blocking('org.freedesktop.systemd1', '/org/freedesktop/systemd1',
+                      'org.freedesktop.systemd1.Manager', 'StartUnit', 'ss',
+                      ('sparky-wallet-activate.service', 'replace'), timeout=0.4)
+
+
 def activate(bus):
     if bus.name_has_owner(PUBLIC):
         return
-    try:
-        graphical = graphical_wallet_login()
-    except (OSError, subprocess.SubprocessError, dbus.DBusException):
-        start_gnome('session-capabilities-unavailable')
-        return
-    if not graphical:
+    kind = login_kind()
+    if kind == 'none':
+        raise ProbeError('no-login-session')
+    if kind == 'text':
         start_gnome('the-login-cannot-unlock-kde-wallet')
 
     if not native_wallet_enabled():
@@ -135,21 +174,12 @@ def activate(bus):
     if fingerprint is not None and not completed(fingerprint):
         start_gnome('existing-items-await-verification')
 
-    deadline = time.monotonic() + 12
-    try:
-        while time.monotonic() < deadline:
-            if bus.name_has_owner(PUBLIC):
-                return
-            if display_ready():
-                subprocess.run(['systemctl', '--user', '--no-block', 'start',
-                                'sparky-wallet-activate.service'], check=True, timeout=2)
-                wait_for_wallet(bus, PUBLIC, max(0, deadline - time.monotonic()))
-                return
-            time.sleep(0.25)
-    except (OSError, ProbeError, subprocess.SubprocessError, dbus.DBusException):
-        if bus.name_has_owner(PUBLIC):
-            return
-    start_gnome('graphical-wallet-unavailable')
+    if bus.name_has_owner(PUBLIC):
+        return
+    if not display_ready(bus):
+        raise ProbeError('graphical-display-unavailable')
+    start_wallet(bus)
+    wait_for_wallet(bus, PUBLIC, 1)
 
 
 def verify_executable(bus, name, executable):
@@ -194,6 +224,10 @@ def run_carry(bus):
         return
     fingerprint = original_fingerprint()
     if fingerprint is None:
+        # Warm the native service once the automatic desktop has its display.
+        # It creates or unlocks a persistent wallet only on an application request.
+        if login_kind() == 'automatic' and not bus.name_has_owner(PUBLIC) and display_ready(bus):
+            start_wallet(bus)
         return
     if completed(fingerprint):
         PREFER_WALLET.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -228,7 +262,10 @@ def record_failure(operation, error):
         actions = [{'id': 'retry', 'label': ['LOCAL5'],
                     'command': ['/usr/bin/systemctl', '--user', 'start', 'sparky-wallet-carry.service']}]
     else:
-        message = 'LOCAL6'
+        message = {
+            'no-login-session': 'LOCAL7',
+            'graphical-display-unavailable': 'LOCAL8',
+        }.get(reason, 'LOCAL6')
         actions = []
     problem = 'carry' if operation == 'carry' else 'activation'
     try:
@@ -244,6 +281,8 @@ def main():
             activate(dbus.SessionBus())
         elif operation == 'carry':
             run_carry(dbus.SessionBus())
+        elif operation == 'seed-live':
+            seed_live_wallet()
         else:
             return 2
     except (OSError, subprocess.SubprocessError, ProbeError, dbus.DBusException, Failed) as error:
