@@ -310,11 +310,20 @@ def main():
     bench.check_network()
     route.session.publish_inputs(bench, args.legacy)
     legacy_hash = publish(args.legacy)
+    all_passed = True
     for case in ('console', 'ssh', 'missing-socket', 'changed-password', 'own-password'):
         result = checked_case(bench, measure_engine, case, legacy_hash)
         record(bench, 'engine ' + case, ('earlier static console', '-'), result, started)
+        if case in ('console', 'ssh'):
+            all_passed &= (result[0].startswith('credential pass, ksecretd,') and
+                           result[0].endswith('VLC pass, native handoff exit 0'))
+        elif case == 'missing-socket':
+            all_passed &= (result[0].startswith('credential fail, unowned,') and
+                           result[0].endswith('native handoff exit 3'))
+        else:
+            all_passed &= (result[0].startswith('credential fail, ksecretd,') and
+                           result[0].endswith('native handoff exit 0'))
     candidate_hash = publish(args.candidate)
-    all_passed = True
     for side, digest in (('published', None), ('candidate', candidate_hash)):
         for case in CASES:
             result = checked_case(bench, ordinary_case, side, digest, case)
