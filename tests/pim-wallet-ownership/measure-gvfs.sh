@@ -51,8 +51,15 @@ items=$(as_session gdbus call --session --dest org.freedesktop.secrets \
     --object-path /org/freedesktop/secrets \
     --method org.freedesktop.Secret.Service.SearchItems "{'server': 'pim66-fixture.test', 'user': 'pimlab'}")
 printf '%s\n' "$items"
-item=$(printf '%s\n' "$items" | grep -oE '/org/freedesktop/secrets/collection/[a-zA-Z0-9_/]+' | head -1)
-test -n "$item"
-as_session gdbus call --session --dest org.freedesktop.secrets --object-path "$item" \
-    --method org.freedesktop.DBus.Properties.Get org.freedesktop.Secret.Item Label
+expected="(<'pimlab@pim66-fixture.test:443/PIM66 Local DAV'>,)"
+match=0
+for item in $(printf '%s\n' "$items" | grep -oE '/org/freedesktop/secrets/collection/[a-zA-Z0-9_/]+'); do
+    label=$(as_session gdbus call --session --dest org.freedesktop.secrets --object-path "$item" \
+        --method org.freedesktop.DBus.Properties.Get org.freedesktop.Secret.Item Label)
+    if [ "$label" = "$expected" ]; then
+        printf '%s\n' "$label"
+        match=$((match+1))
+    fi
+done
+test "$match" -eq 1
 as_session gio mount -u "$uri"

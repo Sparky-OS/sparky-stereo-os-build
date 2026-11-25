@@ -54,3 +54,11 @@ Build `measure-signon-token.cpp` with Qt Core, the public signond extension head
 Install the image's `libvlc5`, `vlc-plugin-base` and `pinentry-gnome3` in the guest. On the isolated network, use `vlc-keystore.py --save-test-password /run/pim66-fixture-auth` once and then use `vlc-keystore.py` without an input file. It selects the installed libsecret plugin and plays the HTTPS fixture's silent WAV through VLC's dummy audio sink. The save case accepts the first login dialog and requests persistent storage. A reuse case requires playback with zero dialogs.
 
 Run `pinentry-cache.py seed /run/pim66-fixture-auth` as the test user with the environment of the Plasma session. Enter the synthetic passphrase in its own prompt and select the save checkbox. `pinentry-cache.py reuse /run/pim66-fixture-auth` verifies the `PASSWORD_FROM_CACHE` status and compares the value without printing it. Run both application reuse cases under GNOME Keyring before switching and again under KDE Wallet after the same account signs in.
+
+## Failure and retry controls
+
+Seed the `mismatch` mode with the original provider active. KDE Wallet normalizes the label after the `Secret Service/` folder prefix, so read-back differs. Seed `refusal` on a fresh control or after deliberately deleting just the mismatch fixture through the old provider. GNOME Keyring accepts the empty label and KDE Wallet rejects it. For the locked case, change only the disposable user's login hash, keeping the GNOME Keyring password and files intact. Restore the test hash after measuring the failure.
+
+For each case, capture both original file digests, the public provider and a single Problems record. The record supplies the localized reason and a `retry` action. Once the synthetic fault is removed, run that action, accept its explicit KDE confirmation and sign in normally. Check all three consumer credentials again and require that the problem is cleared. Two further real logins must create no new carry record.
+
+`check-wallet-carry.py EVIDENCE_DIR NEW_OUTPUT_DIR` checks saved receipts, returns nonzero for a missing or mismatched row and writes measured load and a TSV table. The scripts above perform the live operations used to collect the receipts.
