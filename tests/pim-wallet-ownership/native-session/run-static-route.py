@@ -379,15 +379,24 @@ def main():
             green, green_file = candidate[case]
             bench.mark(case, red, green, red_file + '; ' + green_file)
             bench.report(started)
-        if ('console' in candidate and candidate['console'][0].startswith('credential fail')
-                and 'not run' not in candidate['console'][0]):
-            bounded_controls(bench, candidate_hash, started)
-        if all(candidate[case][0].startswith('credential pass, ksecretd') and
-               candidate[case][0].endswith('VLC pass') for case in args.cases):
+            if (case == 'console' and red.startswith('credential pass')
+                    and green.startswith('credential fail')):
+                bounded = bounded_controls(bench, candidate_hash, started)
+                if bounded.startswith('credential fail'):
+                    for skipped in args.cases:
+                        if skipped not in candidate:
+                            bench.mark(skipped, 'not run', 'stopped at the console regression', '-')
+                    break
+        if len(candidate) == len(args.cases) and all(
+            candidate[case][0].startswith('credential pass, ksecretd') and
+            candidate[case][0].endswith('VLC pass') for case in args.cases
+        ):
             rc = 0
     finally:
-        bench.stop()
-        bench.report(started)
+        try:
+            bench.stop()
+        finally:
+            bench.report(started)
     return rc
 
 

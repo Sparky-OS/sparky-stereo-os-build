@@ -2,6 +2,7 @@
 """Drive the test guest's local QMP and control sockets."""
 import argparse
 import json
+import os
 import re
 import socket
 import sys
@@ -12,7 +13,17 @@ from pathlib import Path
 def connect(path):
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     client.settimeout(12)
-    client.connect(str(path))
+    # Linux limits the string passed to connect(), including parent directories.
+    # Address the existing directory by file descriptor to keep that string short.
+    try:
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            client.connect(f"/proc/self/fd/{directory}/{path.name}")
+        finally:
+            os.close(directory)
+    except OSError:
+        client.close()
+        raise
     return client
 
 
