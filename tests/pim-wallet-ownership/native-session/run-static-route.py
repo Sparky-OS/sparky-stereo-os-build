@@ -306,7 +306,6 @@ exit "${{status:-0}}"
     return results
 
 
-
 def bounded_controls(bench, digest, started):
     for condition in ('present', 'missing', 'not-executable', 'unreadable', 'unsafe', 'timeout'):
         label = 'bounded-console-' + condition
@@ -336,6 +335,10 @@ journalctl -b _UID="$uid" -u user@"$uid".service --no-pager -n 25
                    report + '; ' + label + '-status.txt')
         bench.report(started)
         print('bounded', condition, answer, flush=True)
+        if condition == 'present':
+            selected_answer = answer
+    return selected_answer
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
