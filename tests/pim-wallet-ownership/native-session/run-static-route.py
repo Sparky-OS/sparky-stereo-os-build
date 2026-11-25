@@ -82,6 +82,7 @@ source {TEST_DIR}/guest-session.sh
 checksum={shlex.quote(sha or '-')}
 test "$checksum" = '-' || bash {TEST_DIR}/session-actions.sh install "$checksum"
 fetch vlc-keystore.py /run/pim66-vlc.py
+install -d -m 0755 /usr/local/share/ca-certificates
 fetch fixture-cert.pem /usr/local/share/ca-certificates/pim66.crt
 if ! command -v update-ca-certificates >/dev/null; then
     fetch ca-certificates.deb /run/ca-certificates.deb

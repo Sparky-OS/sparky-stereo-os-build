@@ -14,6 +14,7 @@ docker run --rm --pull=never --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINE
     --platform linux/amd64 --ulimit core=1 --cpus "${CPUS:-1}" \
     --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     "${SPARKY_PROV_ARGS[@]}" \
+    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/source \
     -e "ARTIFACT_OWNER=$(id -u):$(id -g)" -e "JOBS=${CPUS:-1}" -e OUT=/out \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/out/link-scratch \
     -v "$tree:/source:ro" -v "$pool:/repo:ro" -v "$archive:/archive:ro" -v "$output:/out" \
