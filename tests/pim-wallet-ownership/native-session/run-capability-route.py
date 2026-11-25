@@ -109,19 +109,21 @@ def case_with_password(bench, label, private_wallet):
 
 
 def graphical_request(bench, label):
-    name = label + '-request.png'
     with ThreadPoolExecutor(max_workers=1) as workers:
         pending = workers.submit(route.request, bench, label)
-        try:
-            return pending.result(timeout=8)
-        except TimeoutError:
-            sock = bench.vm / (bench.active + '.qmp.sock')
-            route.session.qmp_session(sock, [('screendump', {'filename': '/bench/' + name, 'format': 'png'})])
-            frame = bench.vm / name
-            if frame.is_file():
-                frame.replace(bench.output / name)
+        for second, delay in ((8, 8), (14, 6), (20, 6)):
+            try:
+                return pending.result(timeout=delay)
+            except TimeoutError:
+                name = f'{label}-request-{second}s.png'
+                sock = bench.vm / (bench.active + '.qmp.sock')
+                route.session.qmp_session(sock, [
+                    ('screendump', {'filename': '/bench/' + name, 'format': 'png'}),
+                ])
+                frame = bench.vm / name
+                if frame.is_file():
+                    frame.replace(bench.output / name)
         return pending.result()
-
 
 def ordinary_case(bench, side, digest, case):
     label = f'{side}-{case}'
