@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import secrets
 import shlex
+from concurrent.futures import ThreadPoolExecutor
 from importlib.util import module_from_spec, spec_from_file_location
 
 HERE = Path(__file__).resolve().parent
@@ -105,6 +106,21 @@ def case_with_password(bench, label, private_wallet):
     route.sign_in(bench, label)
 
 
+def graphical_request(bench, label):
+    name = label + '-request.png'
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        pending = workers.submit(route.request, bench, label)
+        try:
+            return pending.result(timeout=8)
+        except TimeoutError:
+            sock = bench.vm / (bench.active + '.qmp.sock')
+            route.session.qmp_session(sock, [('screendump', {'filename': '/bench/' + name, 'format': 'png'})])
+            frame = bench.vm / name
+            if frame.is_file():
+                frame.replace(bench.output / name)
+        return pending.result()
+
+
 def ordinary_case(bench, side, digest, case):
     label = f'{side}-{case}'
     bench.boot(label)
@@ -146,7 +162,10 @@ printf '%s\n' 'Reconstructed live autologin: disposable clean home, Plasma Wayla
             route.unlock(bench, label)
 
     ssh = case in ('ssh', 'ssh-over-plasma')
-    result = route.request(bench, label, ssh=ssh)
+    if case in ('autologin', 'live', 'changed-password', 'own-password'):
+        result = graphical_request(bench, label)
+    else:
+        result = route.request(bench, label, ssh=ssh)
     if case == 'sddm':
         route.wait_desktop(bench, label + '-desktop')
         bench.send(label + '-clock', 'cat /run/pim66-login-clock')

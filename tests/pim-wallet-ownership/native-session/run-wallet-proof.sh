@@ -2,10 +2,17 @@
 # Prepare a fresh isolated bench and run the live acceptance rows.
 set -euo pipefail
 runner=run-wallet-session.py
+cohort=
+capability=
+if [[ ${1:-} == --look-cohort && $# -ge 2 ]]; then
+    cohort=$(realpath -e "$2")
+    shift 2
+fi
 declare -a runner_args=()
 if [[ ${1:-} == --capability && $# -ge 2 ]]; then
     runner=run-capability-route.py
-    runner_args+=(--candidate "$(realpath -m "$2")")
+    capability=$(realpath -e "$2")
+    runner_args+=(--candidate "$capability")
     shift 2
 elif [[ ${1:-} == --static && $# -ge 2 ]]; then
     runner=run-static-route.py
@@ -15,7 +22,7 @@ elif [ "${PIM66_STATIC_ROUTE:-0}" = 1 ]; then
     runner=run-static-route.py
 fi
 if (( $# != 2 )); then
-    echo "Usage: $0 [--static CANDIDATE_DEB | --capability CANDIDATE_DEB] WALLET_DEB NEW_OUTPUT_DIRECTORY" >&2
+    echo "Usage: $0 [--look-cohort DIRECTORY] [--static CANDIDATE_DEB | --capability CANDIDATE_DEB] WALLET_DEB NEW_OUTPUT_DIRECTORY" >&2
     exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
@@ -73,9 +80,21 @@ probe_build=$!
 docker exec "$servers" bash /rig/native-session/install-fixture-inputs.sh > "$output/fixture-apt.log" 2>&1
 wait "$guest_build"
 wait "$probe_build"
+if [ -n "$cohort" ] && [ -z "$capability" ]; then
+    echo "The look cohort requires --capability." >&2
+    exit 2
+fi
 cp "$bench/fixture/fixture-cert.pem" "$bench/guest/fixture-cert.pem"
 cp "$bench"/native-build/ca-certificates_*_all.deb "$bench/guest/fixture-ca.deb"
 docker exec "$prep" bash /rig/prepare-guest.sh >> "$output/guest-apt.log" 2>&1
+look_ready=
+if [ -n "$cohort" ]; then
+    mkdir "$bench/guest/look-cohort"
+    cp "$cohort"/*.deb "$capability" "$bench/guest/look-cohort/"
+    if docker exec "$prep" bash /rig/native-session/measure-look-cohort.sh prepare > "$output/look-prepare.log" 2>&1; then
+        look_ready=yes
+    fi
+fi
 docker stop "$compiler" >/dev/null
 docker exec "$prep" find /bench/rootfs -xdev -depth -delete
 docker network create --internal --opt com.docker.network.bridge.gateway_mode_ipv4=isolated pim66-net >/dev/null
@@ -89,4 +108,16 @@ docker exec -d "$servers" sh -ec '
     PYTHONDONTWRITEBYTECODE=1 python3 /rig/webdav-fixture.py >/bench/webdav.log 2>&1 &
     exec python3 -m http.server 2525 --directory /run/pim66-public >/bench/transfer.log 2>&1
 '
-python3 -IB "$here/$runner" "$bench" "$archive" "$output/proof" "${runner_args[@]}"
+look_status=0
+if [ -n "$cohort" ]; then
+    if [ -n "$look_ready" ]; then
+        docker exec "$prep" bash /rig/native-session/measure-look-cohort.sh verify > "$output/look-lifecycle.log" 2>&1 || look_status=$?
+    else
+        look_status=1
+    fi
+    printf '%s\n' "$look_status" > "$output/look-exit-code.txt"
+fi
+proof_status=0
+python3 -IB "$here/$runner" "$bench" "$archive" "$output/proof" "${runner_args[@]}" || proof_status=$?
+if [ "$proof_status" -ne 0 ]; then exit "$proof_status"; fi
+exit "$look_status"
