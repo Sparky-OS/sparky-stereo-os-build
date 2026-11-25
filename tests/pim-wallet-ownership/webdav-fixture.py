@@ -2,8 +2,10 @@
 """Loopback-account DAV fixture for the isolated proof network."""
 import base64
 import hmac
+import io
 import json
 import ssl
+import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -56,6 +58,14 @@ class DavHandler(BaseHTTPRequestHandler):
             self.send(200, json.dumps(info).encode(), "application/json")
         elif path in ("/health", "/"):
             self.send(200, b"PIM66 local fixture\n", "text/plain")
+        elif path.endswith("/tone.wav"):
+            if not self.authenticate():
+                return
+            stream = io.BytesIO()
+            with wave.open(stream, 'wb') as tone:
+                tone.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
+                tone.writeframes(bytes(32000))
+            self.send(200, stream.getvalue(), "audio/wav")
         elif self.authenticate():
             payload = FIXTURE_TEXT if path.endswith("/hello.txt") else b""
             self.send(200, payload, "text/plain")
