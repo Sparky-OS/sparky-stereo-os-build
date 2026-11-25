@@ -139,7 +139,7 @@ exit 1
 
 
 def sign_in(bench, label):
-    command_text = SDDM_PROBE + f'''
+    command_text = SDDM_PROBE + rf'''
 set -u
 started=$(date -u '+%F %T.%6N UTC')
 date -u +greeter_input_ms=%s%3N
@@ -167,6 +167,7 @@ exit 1
             (bench.output / f'{label}-greeter.txt').write_text(result.stdout + result.stderr)
             return
     raise RuntimeError('SDDM did not authenticate the disposable greeter input')
+
 
 def console(bench, label, keep_desktop=False, password=None):
     bench.switch_console(label + '-terminal', stop_sddm=not keep_desktop)

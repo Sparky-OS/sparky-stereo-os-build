@@ -36,6 +36,7 @@ if [ -n "${PIM66_PREPARED:-}" ]; then
 fi
 
 mkdir "$output"
+printf 'start\t%s\t%s\n' "$(date -u +%FT%TZ)" "$(cut -d' ' -f1-3 /proc/loadavg)" > "$output/replay-load.tsv"
 bench=$(mktemp -d "$scratch/wallet-replay.XXXXXX")
 mkdir "$bench"/{guest,fixture,native-build}
 export PIM66_UID=$(id -u) PIM66_GID=$(id -g)
@@ -46,6 +47,9 @@ compiler=pim66-native-build
 net_created=
 declare -a containers=()
 cleanup() {
+    local status=$?
+    printf '%s\n' "$status" > "$output/exit-code.txt"
+    printf 'end\t%s\t%s\n' "$(date -u +%FT%TZ)" "$(cut -d' ' -f1-3 /proc/loadavg)" >> "$output/replay-load.tsv"
     for name in "${containers[@]}"; do
         local running
         running=$(docker inspect --format '{{.State.Running}}' "$name" 2>/dev/null) || continue
