@@ -45,6 +45,10 @@ GNOME Keyring 51.1 reports `text/plain` even for a secret it accepted with `appl
 
 Use `switch-guest-provider.sh apply`, relogin through SDDM and wait for Plasma and KDE Wallet. Run `measure-gvfs.sh reuse`. The prior red case uses `missing` on a fresh guest without the carry. The expected positive result is zero prompts, the same fixture content and a saved item in `kdewallet` with the same label. Compare the original keyring hashes again and remove the disposable guest and any test password files when done.
 
+## First login with the staged wallet package
+
+Install the staged wallet session package in a new guest, together with its declared dependencies, before the first sign-in. Start `measure-first-wallet.sh` in the guest immediately before signing in through SDDM. The probe waits for the user bus and requests Secret Service while Plasma is still starting. It must see `/usr/bin/ksecretd` with its login collection unlocked and must store and retrieve a disposable Secret Service item without additional input. The published session bus allows 120 seconds for activation. This check allows up to 85 seconds so that a software-rendered guest can complete KWin and kcminit startup.
+
 ## Installed application controls
 
 Build `measure-wallet-apis.cpp` with Qt Core, `qtkeychain-qt6-dev` and `libsignon-qt6-dev`. Run it as the test user in the actual SDDM session. The identity ID identifies the `accounts/ID` entry. Use Secret Service `GetSecret` in the disposable wallet, decode the KWallet map and compare the password to the emitted fixture digest before reporting success. The deprecated SignOn `verifySecret` method is a separate path and can return error 4 even after the storage extension wrote the record.

@@ -43,7 +43,9 @@ def main():
         rows.append((f'{case} original file digests', 'pass' if matches else 'fail', ''))
 
     check('fresh login and wallet clients', {
-        'packaged-fresh-login.txt': ('Exe=/usr/bin/ksecretd', '(<false>,)', 'without needing any second input'),
+        'packaged-fresh-final-fixed.txt': ('sparky-stereo-wallet-session\t0.1.3', 'Early owner before activation',
+                                              'Exe=/usr/bin/ksecretd', '(<false>,)',
+                                              'without needing any second input'),
         'packaged-apis-and-choice.txt': ('QtKeychain write and read-back matched', 'SignOn password read back correctly'),
         'packaged-recovery.txt': ('SignOn synthetic token read back correctly',),
     })
