@@ -228,6 +228,42 @@ test "$(journalctl -b -o cat --no-pager | grep -c '^Sparky Wallet carry verified
         status = 'same KDE owner and copy count' if result.returncode == 0 else 'not proven'
         self.mark('4 Plasma screen unlock', 'native Plasma lock', status, 'screen-unlock.txt')
 
+    def console_then_plasma(self, digest):
+        self.boot('console')
+        self.app('console-package', 'install', digest)
+        self.send('console-before', 'systemctl stop sddm.service; systemctl start getty@tty3.service; chvt 3')
+        time.sleep(4)
+        self.qmp_keys([*'pimrig', 'ret'])
+        time.sleep(3)
+        self.qmp_keys([*self.vm.joinpath('guest-login').read_text().strip(), 'ret'])
+        time.sleep(5)
+        result = self.send('console-login', f"""
+source {TEST_DIR}/guest-session.sh
+session=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && /tty3/ {{print $1; exit}}')
+test -n "$session"
+loginctl show-session "$session" -p Service -p Type -p TTY
+test ! -S "$runtime/kwallet5.socket"
+journalctl -b -o cat --no-pager | grep 'not a graphical session, skipping'
+""", allow_failure=True)
+        if result.returncode:
+            self.mark('4 Console then Plasma', 'stock console PAM', 'not proven', 'console-login.txt')
+            return
+        self.qmp_keys([*'startplasma', 'minus', *'wayland', 'ret'])
+        result = self.send('console-plasma', f"""
+source {TEST_DIR}/guest-session.sh
+for tick in $(seq 48); do
+    if client busctl --user status org.kde.plasmashell >/dev/null 2>&1; then break; fi
+    sleep 1
+done
+client busctl --user status org.kde.plasmashell | grep '^Exe=' || :
+client busctl --user status "$public" | grep '^Exe=' || :
+client systemctl --user show -p ActiveState -p Result plasma-kwallet-pam.service || :
+journalctl -b -o cat --no-pager | grep -E 'kwallet.*(socket|login)|not a graphical session' | tail -12
+""", 72, allow_failure=True)
+        status = ('stock KDE PAM skipped the console; see after startup'
+                  if result.returncode == 0 else 'stock KDE PAM skipped the console; desktop receipt incomplete')
+        self.mark('4 Console then Plasma', 'stock console PAM', status, 'console-login.txt; console-plasma.txt')
+
     def mark(self, test, red, green, evidence):
         self.results.append((test, red, green, evidence))
 
@@ -329,6 +365,7 @@ client busctl --user status "$public" | grep '^PID=' > /run/pim66-before-second-
     bench.sign_in('preference-restored', GNOME)
     bench.app('original-store-remains-usable', 'credential-reuse', timeout=75)
     bench.mark('B4 Native provider choice', 'false before packaging', 'GNOME after upgrade and later choice', 'preference-kept-session.txt; preference-restored-session.txt')
+    bench.console_then_plasma(digest)
 
 
 def main():
