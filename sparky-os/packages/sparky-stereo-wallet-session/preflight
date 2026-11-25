@@ -1,0 +1,218 @@
+#!/usr/bin/python3
+"""Select the login's Secret Service before the desktop consumes it."""
+import contextlib
+import hashlib
+import os
+from pathlib import Path
+import select
+import signal
+import subprocess
+import sys
+import syslog
+import tempfile
+
+import dbus
+
+from sparky_stereo_problems import Failed, PERSON, clear, keep
+from wallet_carry import ProbeError, Provider, PUBLIC, WALLET, carry
+
+ROOT = Path(os.environ['XDG_RUNTIME_DIR'])
+WALLET_SOCKET = Path(os.environ['PAM_KWALLET5_LOGIN'])
+CHOICE = ROOT / 'sparky-wallet-session-provider'
+RECORD = Path.home() / '.local/state/sparky-wallet-session/carried'
+DAEMON = '/usr/bin/gnome-keyring-daemon'
+PACKAGE = 'sparky-stereo-wallet-session'
+PROBLEM = 'carry'
+STATE = None
+
+
+def enabled(group, key):
+    result = subprocess.run(['kreadconfig6', '--file', 'kwalletrc', '--group', group,
+                             '--key', key, '--default', 'true', '--type', 'bool'], timeout=3)
+    if result.returncode not in (0, 1):
+        raise ProbeError('wallet-preference-unavailable')
+    return result.returncode == 0
+
+
+def clear_problem():
+    try:
+        clear(PACKAGE, PROBLEM, scope=PERSON)
+    except Failed:
+        syslog.syslog(syslog.LOG_WARNING, 'Sparky Wallet could not clear its problem record.')
+
+
+def original_fingerprint(directory):
+    digest = hashlib.sha256()
+    files = sorted((path for path in directory.iterdir() if path.is_file()), key=lambda path: path.name)
+    if not files:
+        return None
+    for path in files:
+        if path.is_symlink():
+            raise ProbeError('original-keyring-symlink')
+        with path.open('rb') as content:
+            checksum = hashlib.file_digest(content, 'sha256').digest()
+        digest.update(os.fsencode(path.name) + b'\0' + checksum)
+    return digest.hexdigest()
+
+
+@contextlib.contextmanager
+def private_bus(path):
+    with subprocess.Popen(['dbus-daemon', '--session', '--nofork', '--print-address=1',
+                           f'--address=unix:path={path}'], stdout=subprocess.PIPE,
+                          stdin=subprocess.DEVNULL, text=True) as daemon:
+        try:
+            if not select.select([daemon.stdout], [], [], 3)[0]:
+                raise ProbeError('private-bus-unavailable')
+            address = daemon.stdout.readline().strip()
+            connection = dbus.bus.BusConnection(address)
+            try:
+                yield address, connection
+            finally:
+                connection.close()
+        finally:
+            daemon.terminate()
+
+
+def wait_name(connection, name):
+    for _ in range(100):
+        if connection.name_has_owner(name):
+            return
+        select.select([], [], [], .08)
+    raise ProbeError('secret-service-startup-timeout')
+
+
+def start_original(address, directory):
+    return subprocess.Popen([DAEMON, '--foreground', '--components=secrets',
+                             f'--control-directory={directory}', '--unlock'],
+                            env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=address),
+                            stdout=subprocess.DEVNULL)
+
+
+def start_staging_wallet(address):
+    global STATE
+    env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=address, QT_QPA_PLATFORM='offscreen')
+    handoff = '\n'.join(f'{key}={value}' for key, value in env.items()) + '\n'
+    STATE = 'socket-used'
+    subprocess.run(['socat', 'STDIN', f'UNIX-CONNECT:{WALLET_SOCKET}'], text=True, input=handoff,
+                   timeout=3, check=True, stdout=subprocess.DEVNULL)
+
+
+@contextlib.contextmanager
+def staged_wallet(address, bus):
+    start_staging_wallet(address)
+    wait_name(bus, WALLET)
+    pid = bus.call_blocking('org.freedesktop.DBus', '/org/freedesktop/DBus',
+                            'org.freedesktop.DBus', 'GetConnectionUnixProcessID',
+                            's', (WALLET,), timeout=3)
+    if os.readlink(f'/proc/{pid}/exe') != '/usr/bin/ksecretd':
+        raise ProbeError('unexpected-wallet-process')
+    fd = os.pidfd_open(pid)
+    try:
+        yield
+    finally:
+        try:
+            signal.pidfd_send_signal(fd, signal.SIGTERM)
+            if not select.select([fd], [], [], 4)[0]:
+                signal.pidfd_send_signal(fd, signal.SIGKILL)
+                raise ProbeError('staging-wallet-did-not-stop')
+        finally:
+            os.close(fd)
+
+
+def save_marker(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, stage = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, 'w') as stream:
+            stream.write(text + '\n')
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(stage, path)
+    finally:
+        Path(stage).unlink(missing_ok=True)
+
+
+def preflight():
+    bus = dbus.bus.BusConnection(f'unix:path={ROOT}/bus')
+    if bus.name_has_owner(PUBLIC) or bus.name_has_owner(WALLET):
+        raise ProbeError('other-login-already-owns-secret-service')
+    use_wallet = all(enabled(group, key)
+                     for group, key in (('org.freedesktop.secrets', 'apiEnabled'),
+                                        ('KSecretD', 'Enabled'), ('Wallet', 'Enabled')))
+    if not use_wallet:
+        clear_problem()
+        save_marker(CHOICE, 'gnome')
+        return 1
+    save_marker(CHOICE, 'pending')
+    old_dir = Path.home() / '.local/share/keyrings'
+    if not old_dir.exists():
+        if (Path.home() / '.gnome2/keyrings').exists():
+            raise ProbeError('legacy-keyring-location')
+        save_marker(CHOICE, 'wallet')
+        clear_problem()
+        return 0
+    fingerprint = original_fingerprint(old_dir)
+    if fingerprint is None or (RECORD.exists() and RECORD.read_text().strip() == fingerprint):
+        save_marker(CHOICE, 'wallet')
+        clear_problem()
+        return 0
+    if not (old_dir / 'login.keyring').is_file():
+        raise ProbeError('login-collection-unavailable')
+
+    with tempfile.TemporaryDirectory(prefix='sparky-wallet.', dir=ROOT) as work:
+        directory = Path(work)
+        with private_bus(directory / 'original.bus') as (old_address, old_bus):
+            control = directory / 'original'
+            control.mkdir(mode=0o700)
+            with start_original(old_address, control) as original:
+                try:
+                    wait_name(old_bus, PUBLIC)
+                    with Provider(old_bus, PUBLIC) as source:
+                        source.persisted_items()
+                        with private_bus(directory / 'staging.bus') as (wallet_address, wallet_bus):
+                            with staged_wallet(wallet_address, wallet_bus):
+                                with Provider(wallet_bus, WALLET) as target:
+                                    created = carry(source, target)
+                                    syslog.syslog(syslog.LOG_INFO, f'Sparky Wallet carry verified {created} new items.')
+                                    collection = target.default_collection()
+                                    locked, prompt = target.service.Lock(dbus.Array([collection], signature='o'), signature='ao')
+                                    if prompt != '/' or collection not in locked:
+                                        raise ProbeError('wallet-could-not-be-closed')
+                finally:
+                    original.terminate()
+    if original_fingerprint(old_dir) != fingerprint:
+        raise ProbeError('original-store-changed')
+    if bus.name_has_owner(PUBLIC):
+        raise ProbeError('secret-service-already-in-use')
+    save_marker(RECORD, fingerprint)
+    save_marker(CHOICE, 'wallet')
+    clear_problem()
+    return 10
+
+
+def main():
+    try:
+        return preflight()
+    except (OSError, KeyError, ProbeError, subprocess.SubprocessError, dbus.DBusException) as error:
+        # The diagnostic may be shown in the display-manager journal. Avoid
+        # logging transport details, item labels or anything read from a wallet.
+        reason = str(error) if isinstance(error, ProbeError) else type(error).__name__
+        syslog.syslog(syslog.LOG_WARNING, 'Sparky Wallet session retained its original provider. ' + reason)
+        save_marker(CHOICE, 'gnome')
+        if reason in ('collection-locked', 'item-locked'):
+            message = 'LOCAL2'
+        elif reason in ('item-read-back-mismatch', 'wallet-contents-read-back-mismatch', 'source-changed-during-probe'):
+            message = 'LOCAL3'
+        else:
+            message = 'LOCAL4'
+        try:
+            keep(PACKAGE, PROBLEM, message, scope=PERSON, severity='degraded',
+                 actions=[{'id': 'retry', 'label': ['LOCAL5'],
+                           'command': ['/usr/libexec/sparky-stereo-wallet-session/retry']}])
+        except Failed:
+            syslog.syslog(syslog.LOG_WARNING, 'Sparky Wallet could not keep its problem record.')
+        return 11 if STATE == 'socket-used' else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

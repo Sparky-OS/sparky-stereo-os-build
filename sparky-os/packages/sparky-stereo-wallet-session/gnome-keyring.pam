@@ -1,0 +1,15 @@
+Name: GNOME Keyring Daemon - Login keyring management
+Default: yes
+Priority: 0
+Password-Type: Additional
+Password-Final:
+     optional    pam_gnome_keyring.so
+Auth-Type: Additional
+Auth:
+     optional     pam_gnome_keyring.so
+Session-Type: Additional
+Session-Interactive-Only: yes
+Session:
+     [success=1 default=ignore] /usr/libexec/sparky-stereo-wallet-session/pam_sparky_wallet.so
+     optional     pam_gnome_keyring.so auto_start
+     optional     pam_kwallet5.so auto_start

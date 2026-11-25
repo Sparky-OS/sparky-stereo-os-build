@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+# Use Plasma's own sign-out confirmation. Cancellation leaves the problem open.
+exec gdbus call --session --timeout 5 --dest org.kde.LogoutPrompt \
+    --object-path /LogoutPrompt --method org.kde.LogoutPrompt.promptLogout
