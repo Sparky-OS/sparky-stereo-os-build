@@ -10,10 +10,11 @@ units := $(root)/usr/lib/systemd/user
 
 override_dh_auto_install:
 	install -D -m 0755 wallet-session $(impl)/wallet-session
-	install -m 0644 wallet_carry.py org.freedesktop.secrets.service $(impl)/
-	install -D -m 0644 sparky-wallet-provider.service $(units)/sparky-wallet-provider.service
+	install -m 0644 wallet_carry.py $(impl)/
+	install -D -m 0644 static-service-dir.conf $(root)/usr/lib/environment.d/30-sparky-wallet-session.conf
+	install -D -m 0644 org.freedesktop.secrets.service $(root)/usr/share/$(pkg)/dbus-1/services/org.freedesktop.secrets.service
+	install -D -m 0644 sparky-wallet-activate.service $(units)/sparky-wallet-activate.service
 	install -D -m 0644 sparky-wallet-carry.service $(units)/sparky-wallet-carry.service
-	install -D -m 0644 prepare-provider.conf $(units)/dbus.socket.d/85-sparky-wallet-session.conf
 	install -D -m 0644 gnome-provider.conf $(units)/gnome-keyring-daemon.socket.d/85-sparky-wallet-session.conf
 	install -D -m 0644 gnome-provider.conf $(units)/gnome-keyring-daemon.service.d/85-sparky-wallet-session.conf
 	install -d $(units)/graphical-session.target.wants $(root)/usr/share/sparky/$(pkg) $(root)/usr/lib/systemd/catalog

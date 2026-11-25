@@ -20,7 +20,7 @@ apt-get -yq --no-install-recommends install \
   sddm sddm-theme-breeze plasma-workspace plasma-desktop kwin-wayland xserver-xorg-core xserver-xorg-input-libinput xauth xdotool \
   sparky-stereo-look sparky-stereo-problems kmail kaccounts-integration kaccounts-providers signon-kwallet-extension signond \
   gvfs gvfs-backends gvfs-daemons python3-dbus python3-gi libvlc5 vlc-plugin-base pinentry-gnome3 \
-  linux-image-amd64 initramfs-tools qemu-system-x86 qemu-utils e2fsprogs socat iproute2 curl openssl gdb debsums locales
+  openssh-server openssh-client linux-image-amd64 initramfs-tools qemu-system-x86 qemu-utils e2fsprogs socat iproute2 curl openssl gdb debsums locales
 dpkg-query -W plasma-workspace kwin-wayland gnome-keyring kwallet6 sddm
 export PIM66_UID=${PIM66_UID:?} PIM66_GID=${PIM66_GID:?}
 bash /rig/prepare-guest.sh

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Select KDE Wallet at session startup and carry saved items as the owner."""
+"""Select the provider on demand and carry saved items as their owner."""
 import hashlib
 import os
 from pathlib import Path
@@ -14,15 +14,10 @@ from sparky_stereo_problems import PERSON, Failed, clear, keep
 from wallet_carry import COLLECTION, ProbeError, Provider, PUBLIC, WALLET, carry
 
 PACKAGE = 'sparky-stereo-wallet-session'
-IMPL = Path('/usr/libexec') / PACKAGE
-RUNTIME = Path(os.environ['XDG_RUNTIME_DIR'])
 DATA = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
 RECORD = STATE / PACKAGE / 'carried'
 DESCRIPTOR = Path('dbus-1/services/org.freedesktop.secrets.service')
-SERVICE_SOURCE = IMPL / DESCRIPTOR.name
-ACTIVE_DESCRIPTOR = RUNTIME / DESCRIPTOR
-USE_WALLET = RUNTIME / PACKAGE / 'use-wallet'
 
 
 def native_wallet_enabled():
@@ -75,28 +70,30 @@ def write_record(fingerprint):
             path.unlink(missing_ok=True)
 
 
-def prepare():
-    if not native_wallet_enabled():
-        return
-    native_descriptor = DATA / DESCRIPTOR
-    if native_descriptor.exists() or native_descriptor.is_symlink():
-        return
-
+def activate(bus):
     fingerprint = original_fingerprint()
-    if fingerprint is not None and not completed(fingerprint):
-        return
-    for directory in (ACTIVE_DESCRIPTOR.parent.parent, ACTIVE_DESCRIPTOR.parent):
-        directory.mkdir(mode=0o700, exist_ok=True)
-        metadata = directory.stat()
-        if directory.is_symlink() or metadata.st_uid != os.getuid() or metadata.st_mode & 0o022:
-            raise ProbeError('unsafe-dbus-runtime-directory')
-    try:
-        ACTIVE_DESCRIPTOR.symlink_to(SERVICE_SOURCE)
-    except FileExistsError:
-        if not ACTIVE_DESCRIPTOR.is_symlink() or ACTIVE_DESCRIPTOR.readlink() != SERVICE_SOURCE:
+    if not native_wallet_enabled() or (fingerprint is not None and not completed(fingerprint)):
+        os.execv('/usr/bin/gnome-keyring-daemon',
+                 ['gnome-keyring-daemon', '--start', '--foreground', '--components=secrets'])
+
+    # Plasma exports its real display after the bus starts. Start KDE's standard
+    # daemon in the session's native environment when PAM has not done so.
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        if bus.name_has_owner(PUBLIC):
+            verify_executable(bus, PUBLIC, '/usr/bin/ksecretd')
             return
-    USE_WALLET.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    USE_WALLET.touch(mode=0o600)
+        environment = subprocess.run(['systemctl', '--user', 'show-environment'],
+                                     check=True, capture_output=True, text=True, timeout=2)
+        graphical = [line for line in environment.stdout.splitlines()
+                     if line.startswith(('WAYLAND_DISPLAY=', 'DISPLAY=')) and not line.endswith('=')]
+        if graphical:
+            subprocess.run(['systemctl', '--user', '--no-block', 'start',
+                            'sparky-wallet-activate.service'], check=True, timeout=2)
+            wait_for_wallet(bus, PUBLIC, max(0, deadline - time.monotonic()))
+            return
+        time.sleep(0.25)
+    raise ProbeError('wallet-needs-a-graphical-session')
 
 
 def verify_executable(bus, name, executable):
@@ -171,8 +168,9 @@ def record_failure(operation, error):
     else:
         message = 'LOCAL6'
         actions = []
+    problem = 'carry' if operation == 'carry' else 'activation'
     try:
-        keep(PACKAGE, 'carry', message, scope=PERSON, severity='degraded', actions=actions)
+        keep(PACKAGE, problem, message, scope=PERSON, severity='degraded', actions=actions)
     except Failed:
         print('Sparky Wallet could not save the problem record.', file=sys.stderr)
 
@@ -180,10 +178,8 @@ def record_failure(operation, error):
 def main():
     operation, = sys.argv[1:]
     try:
-        if operation == 'prepare':
-            prepare()
-        elif operation == 'activate':
-            wait_for_wallet(dbus.SessionBus(), PUBLIC, 85)
+        if operation == 'activate':
+            activate(dbus.SessionBus())
         elif operation == 'carry':
             run_carry(dbus.SessionBus())
         else:

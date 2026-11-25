@@ -16,7 +16,7 @@ network='user,restrict=on,ipv6=off,model=virtio-net-pci'
 for port in 143 443 2525 5232; do
     network="$network,guestfwd=tcp:10.0.2.100:$port-cmd:socat STDIO TCP4:$endpoint:$port"
 done
-exec qemu-system-x86_64 -accel tcg,thread=multi -cpu max -smp 3 -m 4608 \
+exec qemu-system-x86_64 -accel tcg,thread=multi -cpu max -smp 2 -m 4608 \
     -kernel /bench/vmlinuz -initrd /bench/initrd \
     -append 'root=/dev/vda rw console=ttyS0 net.ifnames=0 systemd.show_status=0 quiet' \
     -drive "file=$label.qcow2,format=qcow2,if=virtio" \

@@ -1,0 +1,8 @@
+[Unit]
+Description=Activate KDE Wallet on a Secret Service request
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.secrets
+ExecStart=/usr/bin/ksecretd
+TimeoutStartSec=12
