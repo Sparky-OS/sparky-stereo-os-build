@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run in the prepared Debian/edition container. The image root stays in /bench.
 set -euo pipefail
+export LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
 
 date -u
 install -d -m 0755 /bench/rootfs
