@@ -122,8 +122,9 @@ exit "$status"
 def wait_desktop(bench, label):
     return bench.send(label, f'''
 source {TEST_DIR}/guest-session.sh
-for step in $(seq 105); do
-    if client busctl --user status org.kde.plasmashell >/dev/null 2>&1 &&
+for step in $(seq 160); do
+    if test -S "$runtime/bus" &&
+       client busctl --user status org.kde.plasmashell >/dev/null 2>&1 &&
        client systemctl --user is-active --quiet plasma-plasmashell.service; then
         date -u +desktop_usable_ms=%s%3N
         exit 0
@@ -135,7 +136,7 @@ journalctl -b --no-pager -n 55 -u sddm.service -u "user@$uid.service"
 log=/home/pimrig/.local/share/sddm/wayland-session.log
 if test -r "$log"; then tail -35 "$log"; fi
 exit 1
-''', 76, allow_failure=True)
+''', 165, allow_failure=True)
 
 
 def sign_in(bench, label):

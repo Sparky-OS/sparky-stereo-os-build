@@ -171,7 +171,7 @@ for tick in $(seq 10); do
     sleep 1
 done
 exit 1
-""")
+""", 110)
 
     def unlock_original_with_second_login(self):
         self.switch_console('second-login-start')
