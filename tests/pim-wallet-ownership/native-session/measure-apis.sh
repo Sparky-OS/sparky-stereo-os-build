@@ -9,14 +9,16 @@ printf '%s' "$value" | client timeout 8 secret-tool store --label='PIM66 first l
 test "$(client timeout 8 secret-tool lookup pim66-case first-login)" = "$value"
 unset value
 echo 'Secret Service read-back matches without a second prompt'
+tools=/usr/local/libexec/pim66-bench
+install -d -m 0755 "$tools"
 for name in measure-wallet-apis measure-signon-token verify-signon-password.py; do
-    fetch "$name" "/run/$name"
-    chmod 0755 "/run/$name"
+    fetch "$name" "$tools/$name"
+    chmod 0755 "$tools/$name"
 done
-receipt=$(client /run/measure-wallet-apis)
+receipt=$(client "$tools/measure-wallet-apis")
 printf '%s\n' "$receipt" | grep -v 'test value digest='
 id=$(printf '%s\n' "$receipt" | sed -n 's/^SignOn stored identity=//p')
 digest=$(printf '%s\n' "$receipt" | sed -n 's/^Synthetic Secret Service test value digest=//p')
 test -n "$id" && test -n "$digest"
-client /run/measure-signon-token "$(signon_extension)" "$id"
-client /run/verify-signon-password.py "$id" "$digest"
+client "$tools/measure-signon-token" "$(signon_extension)" "$id"
+client "$tools/verify-signon-password.py" "$id" "$digest"

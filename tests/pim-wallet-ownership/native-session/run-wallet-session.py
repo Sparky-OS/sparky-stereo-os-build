@@ -51,7 +51,7 @@ class Bench:
                                capture_output=True).stdout.split()
             if networks != [NET]:
                 raise RuntimeError(f'{name} must use only the private network')
-            command('docker', 'exec', name, 'sh', '-ec', 'test -z "$(ip -4 route show default)"')
+            command('docker', 'exec', name, 'sh', '-ec', 'test -z "$(ip -4 route show default)" && test -z "$(ip -6 route show default)"')
 
     def send(self, name, script, timeout=30, allow_failure=False):
         tool = HERE.parent / 'guestctl.py'

@@ -2,7 +2,7 @@
 # Common probes inside the disposable guest.
 set -euo pipefail
 test "$(cat /etc/hostname)" = pim66-guest
-test -z "$(ip -4 route show default)"
+test -z "$(ip -4 route show default)" && test -z "$(ip -6 route show default)"
 uid=$(id -u pimrig)
 runtime="/run/user/$uid"
 source_dir=/home/pimrig/.local/share/keyrings

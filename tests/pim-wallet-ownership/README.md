@@ -66,3 +66,11 @@ Seed the `mismatch` mode with the original provider active. KDE Wallet normalize
 For each case, capture both original file digests, the public provider and a single Problems record. The record supplies the localized reason and a `retry` action. Once the synthetic fault is removed, run that action, accept its explicit KDE confirmation and sign in normally. Check all three consumer credentials again and require that the problem is cleared. Two further real logins must create no new carry record.
 
 `check-wallet-carry.py EVIDENCE_DIR NEW_OUTPUT_DIR` checks saved receipts, returns nonzero for a missing or mismatched row and writes measured load and a TSV table. The scripts above perform the live operations used to collect the receipts.
+
+## Live replay with the native providers
+
+Pass the staged wallet session package and a new evidence directory to `native-session/run-wallet-proof.sh`. It installs the signed r1123a Plasma set and Debian inputs in disposable containers, then disconnects the proof endpoints from their setup network. It boots two QEMU overlays, enters the real SDDM sessions, seeds and checks native application credentials, injects the three failure controls and measures the successive logins. The replay records its load, per-claim results and the guest receipts. It exits nonzero when a row diverges. The output directory lives on the lane SSD.
+
+`PIM66_PREPARED` can point to an existing bench with the same input files and two isolated containers. The run still boots new overlays. The Docker service names, lane socket and signed pool are defined in the replay script. The disposable fixture input reaches the guest through its private serial console and real greeter. The replay avoids printing both synthetic passwords.
+
+The earlier test that changed PAM and diverted vendor files remains as a measured comparison. The current package reads both providers through their public D-Bus interfaces from the ordinary user session. `native-session/measure-activation-dirs.sh` tests D-Bus descriptor priority under the packaged daemon. `measure-displayless-wallet.sh` captures the native Qt startup abort under GDB with both display variables removed. The latter runs only inside the isolated container with the lane's core limit.

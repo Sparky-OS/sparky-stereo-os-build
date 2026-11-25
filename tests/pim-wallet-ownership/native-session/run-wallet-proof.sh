@@ -1,0 +1,75 @@
+#!/bin/bash
+# Prepare a fresh isolated bench and run the live acceptance rows.
+set -euo pipefail
+if (( $# != 2 )); then
+    echo "Usage: $0 WALLET_DEB NEW_OUTPUT_DIRECTORY" >&2
+    exit 2
+fi
+here=$(cd "$(dirname "$0")" && pwd)
+archive=$(realpath -e "$1")
+output=$(realpath -m "$2")
+lane=/K3D/partners/queue/kde-pim-turbo-66
+scratch=/var/lib/sparky-lanes/kde-pim-turbo-66
+export DOCKER_HOST="unix://$lane/docker.sock"
+if [ -n "${PIM66_PREPARED:-}" ]; then
+    exec python3 -IB "$here/run-wallet-session.py" "$PIM66_PREPARED" "$archive" "$output"
+fi
+
+mkdir "$output"
+bench=$(mktemp -d "$scratch/wallet-replay.XXXXXX")
+mkdir "$bench"/{guest,fixture,native-build}
+export PIM66_UID=$(id -u) PIM66_GID=$(id -g)
+pool=/var/lib/sparky-lanes/sparky-repo-r1123a
+prep=pim66-native-prep
+servers=pim66-native-fixtures
+compiler=pim66-native-build
+net_created=
+declare -a containers=()
+cleanup() {
+    for name in "${containers[@]}"; do
+        if [ "$(docker inspect --format '{{.State.Running}}' "$name")" = true ]; then
+            docker exec "$name" find /bench -xdev -mindepth 1 -depth -delete || :
+        fi
+        docker rm -f "$name" >/dev/null || :
+    done
+    if [ -n "$net_created" ]; then docker network rm pim66-net >/dev/null || :; fi
+    find "$bench" -xdev -depth -delete
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+create() {
+    local name=$1 bind=$2 quota=$3 cid
+    cid=$(docker create --platform linux/amd64 --name "$name" --ulimit core=1 --cpus "$quota" \
+        -v "$bind:/bench" -v "$here/..:/rig:ro" -v "$pool:/repo:ro" \
+        -v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro \
+        -v /K3D/partners/https-only-apt.sh:/run/https-only-apt.sh:ro \
+        -e PIM66_UID -e PIM66_GID "${PIM66_BASE_IMAGE:-debian:testing}" sleep infinity)
+    containers+=("$name")
+    printf '%s\n' "$cid" >> "$lane/.container-ids"
+}
+create "$prep" "$bench/guest" 2
+create "$servers" "$bench/fixture" 1
+create "$compiler" "$bench/native-build" 1
+docker start "$prep" "$servers" "$compiler" >/dev/null
+docker exec "$prep" bash /rig/native-session/install-guest-inputs.sh > "$output/guest-apt.log" 2>&1 &
+guest_build=$!
+docker exec "$compiler" bash /rig/native-session/install-compiler-inputs.sh > "$output/compiler-apt.log" 2>&1 &
+probe_build=$!
+docker exec "$servers" bash /rig/native-session/install-fixture-inputs.sh > "$output/fixture-apt.log" 2>&1
+wait "$guest_build"
+wait "$probe_build"
+docker stop "$compiler" >/dev/null
+docker exec "$prep" find /bench/rootfs -xdev -depth -delete
+docker network create --internal --opt com.docker.network.bridge.gateway_mode_ipv4=isolated pim66-net >/dev/null
+net_created=yes
+for name in "$prep" "$servers"; do
+    docker network connect pim66-net "$name"
+    docker network disconnect bridge "$name"
+done
+docker exec -d "$servers" sh -ec '
+    test -z "$(ip -4 route show default)"
+    PYTHONDONTWRITEBYTECODE=1 python3 /rig/webdav-fixture.py >/bench/webdav.log 2>&1 &
+    exec python3 -m http.server 2525 --directory /run/pim66-public >/bench/transfer.log 2>&1
+'
+python3 -IB "$here/run-wallet-session.py" "$bench" "$archive" "$output/proof"
