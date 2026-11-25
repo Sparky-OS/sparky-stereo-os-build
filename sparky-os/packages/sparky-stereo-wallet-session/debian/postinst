@@ -1,7 +1,0 @@
-#!/bin/sh
-set -eu
-
-if [ "$1" = configure ]; then
-    pam-auth-update --package
-fi
-#DEBHELPER#

@@ -101,44 +101,32 @@ def wallet_representation(entry):
     return entry
 
 
-def carry(source, target):
+def carry(source, target, check_files):
     original = source.persisted_items()
     wanted = Counter()
     for entry, count in original.items():
         wanted[wallet_representation(entry)] += count
-    if not wanted:
-        raise ProbeError('source-items-missing')
+
     default = target.default_collection()
     initial = set(target.items(default))
     already = Counter(target.read(path) for path in initial)
     created = []
-    pending_label = None
     try:
         for entry, count in (wanted - already).items():
             for _ in range(count):
-                pending_label = entry.label
                 path = target.create(default, entry)
                 if path in initial or path in created:
                     raise ProbeError('unexpected-existing-item')
                 created.append(path)
-                pending_label = None
                 target.set_attributes(path, entry.attributes)
                 if target.read(path) != entry:
                     raise ProbeError('item-read-back-mismatch')
-        if source.persisted_items() != original:
-            raise ProbeError('source-changed-during-probe')
         actual = Counter(target.read(path) for path in target.items(default))
-        if (wanted - actual) or sum(actual.values()) != len(initial) + len(created):
+        if wanted - actual:
             raise ProbeError('wallet-contents-read-back-mismatch')
-    except (ProbeError, dbus.DBusException):
-        if pending_label is not None:
-            # The published Wallet can register a new item before rejecting its
-            # value. The isolated staging wallet has no other writer.
-            added_paths = set(target.items(default)) - initial - set(created)
-            for path in added_paths:
-                failed = target.read(path)
-                if failed.label == pending_label and not failed.data:
-                    created.append(path)
+        if source.persisted_items() != original or not check_files():
+            raise ProbeError('source-changed-during-probe')
+    except (ProbeError, OSError, dbus.DBusException):
         for path in reversed(created):
             target.delete(path)
         raise

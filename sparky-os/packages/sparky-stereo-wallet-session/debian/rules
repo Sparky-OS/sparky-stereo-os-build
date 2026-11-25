@@ -1,27 +1,25 @@
 #!/usr/bin/make -f
 
-include /usr/share/dpkg/buildflags.mk
-
 pkg := sparky-stereo-wallet-session
 root := debian/$(pkg)
 impl := $(root)/usr/libexec/$(pkg)
+units := $(root)/usr/lib/systemd/user
 
 %:
 	dh $@
 
-override_dh_auto_build:
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -Wall -Wextra -fPIC -shared -Wl,--no-undefined -o pam_sparky_wallet.so pam_sparky_wallet.c -lpam
-
 override_dh_auto_install:
-	install -D -m 0644 pam_sparky_wallet.so $(impl)/pam_sparky_wallet.so
-	install -m 0755 activate-secret-service preflight retry $(impl)/
-	install -m 0644 wallet_carry.py $(impl)/
-	install -D -m 0644 gnome-keyring.pam $(root)/usr/share/pam-configs/gnome-keyring
-	install -D -m 0644 org.freedesktop.secrets.service $(root)/usr/share/dbus-1/services/org.freedesktop.secrets.service
-	install -D -m 0644 provider-condition.conf $(root)/usr/lib/systemd/user/gnome-keyring-daemon.service.d/85-sparky-wallet-session.conf
-	install -d $(root)/usr/share/sparky/$(pkg) $(root)/usr/lib/systemd/catalog
+	install -D -m 0755 wallet-session $(impl)/wallet-session
+	install -m 0644 wallet_carry.py org.freedesktop.secrets.service $(impl)/
+	install -D -m 0644 sparky-wallet-provider.service $(units)/sparky-wallet-provider.service
+	install -D -m 0644 sparky-wallet-carry.service $(units)/sparky-wallet-carry.service
+	install -D -m 0644 prepare-provider.conf $(units)/dbus.socket.d/85-sparky-wallet-session.conf
+	install -D -m 0644 gnome-provider.conf $(units)/gnome-keyring-daemon.socket.d/85-sparky-wallet-session.conf
+	install -D -m 0644 gnome-provider.conf $(units)/gnome-keyring-daemon.service.d/85-sparky-wallet-session.conf
+	install -d $(units)/graphical-session.target.wants $(root)/usr/share/sparky/$(pkg) $(root)/usr/lib/systemd/catalog
+	ln -s ../sparky-wallet-carry.service $(units)/graphical-session.target.wants/sparky-wallet-carry.service
 	install -m 0644 lang/* $(root)/usr/share/sparky/$(pkg)/
 	sparky-stereo-problems catalog $(pkg) lang $(root)/usr/lib/systemd/catalog --subject LOCAL1
 
-override_dh_auto_clean:
-	$(RM) pam_sparky_wallet.so
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable

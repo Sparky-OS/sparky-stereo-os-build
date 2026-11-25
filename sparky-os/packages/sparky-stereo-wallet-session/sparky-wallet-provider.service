@@ -1,0 +1,10 @@
+[Unit]
+Description=Select the session's Secret Service provider
+DefaultDependencies=no
+Before=dbus.socket dbus.service gnome-keyring-daemon.socket
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/sparky-stereo-wallet-session/wallet-session prepare
