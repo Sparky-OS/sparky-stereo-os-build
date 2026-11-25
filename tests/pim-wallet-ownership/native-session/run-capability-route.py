@@ -181,9 +181,13 @@ def carry_from_console(bench, digest):
     first = route.request(bench, 'wallet-before-console')
     if first.returncode or 'Exe=/usr/bin/ksecretd' not in first.stdout:
         return 'first KDE Wallet write failed', 'wallet-before-console.txt'
-    bench.app('leave-wallet-before-console', 'relogin')
-    route.console(bench, 'console-after-wallet')
-    bench.send('wallet-only-from-console', f"""
+
+    records = []
+    digests = lambda text: sorted(re.findall(r'[0-9a-f]{64}  [^\n]+', text))
+    for index in (1, 2):
+        bench.app(f'leave-wallet-{index}', 'relogin')
+        route.console(bench, f'console-after-wallet-{index}')
+        bench.send(f'wallet-only-from-console-{index}', f"""
 source {TEST}/guest-session.sh
 code=0
 client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case wallet-before-console >/run/pim66-wallet-only || code=$?
@@ -192,44 +196,57 @@ test ! -s /run/pim66-wallet-only
 owner "$public" /usr/bin/gnome-keyring-daemon
 printf '%s\n' 'wallet-only lookup exit 1 and no secret'
 """, 30)
-    stored = route.request(bench, 'text-item-for-carry')
-    if stored.returncode or 'Exe=/usr/bin/gnome-keyring-daemon' not in stored.stdout:
-        return 'console write failed', 'text-item-for-carry.txt'
-    before = f"source {TEST}/guest-session.sh; original_digests"
-    bench.send('text-keyring-before-carry', before)
-    bench.app('leave-text-session', 'relogin')
-    route.sign_in(bench, 'graphical-carry-of-text-item')
-    route.wait_desktop(bench, 'graphical-carry-of-text-item-desktop')
-    carried = bench.send('text-item-carry-record', f"""
-source {TEST}/guest-session.sh
+        stored = route.request(bench, f'text-item-{index}')
+        if stored.returncode or 'Exe=/usr/bin/gnome-keyring-daemon' not in stored.stdout:
+            return 'console write failed', f'text-item-{index}.txt'
+        source_digests = f"source {TEST}/guest-session.sh; original_digests"
+        before = bench.send(f'text-keyring-before-carry-{index}', source_digests)
+        bench.app(f'leave-text-session-{index}', 'relogin')
+        route.sign_in(bench, f'graphical-carry-of-text-item-{index}')
+        route.wait_desktop(bench, f'graphical-carry-of-text-item-{index}-desktop')
+        carried = bench.send(f'text-item-carry-record-{index}', f"""
+set -eu
 for tick in $(seq 60); do
-    if test -s /home/pimrig/.local/state/sparky-stereo-wallet-session/carried; then break; fi
+    count=$(journalctl -b -o cat --no-pager | grep -Fc 'Sparky Wallet carry verified 1 new items.' || :)
+    if test "$count" -eq {index}; then break; fi
     sleep 1
 done
-test -s /home/pimrig/.local/state/sparky-stereo-wallet-session/carried
-journalctl -b -o cat --no-pager | grep -F 'Sparky Wallet carry verified 1 new items.'
+test "$count" -eq {index}
+sed -n '/^[0-9a-f]\{{64\}}$/p' /home/pimrig/.local/state/sparky-stereo-wallet-session/carried
 """, 75, allow_failure=True)
-    bench.send('text-keyring-after-carry', before)
-    bench.app('leave-graphical-carry', 'relogin')
+        after = bench.send(f'text-keyring-after-carry-{index}', source_digests)
+        fingerprint = re.findall(r'^([0-9a-f]{64})$', carried.stdout, re.M)
+        if (carried.returncode or len(fingerprint) != 1 or not digests(before.stdout)
+                or digests(before.stdout) != digests(after.stdout)
+                or fingerprint[0] in records):
+            return 'carry or fingerprint control failed', f'text-item-carry-record-{index}.txt'
+        records.append(fingerprint[0])
+
+    bench.app('leave-last-graphical-carry', 'relogin')
     route.sign_in(bench, 'reopen-after-text-carry')
     route.wait_desktop(bench, 'reopen-after-text-carry-desktop')
-    reuse = bench.send('reuse-text-item-from-kde', f"""
+    reuse = bench.send('reuse-text-items-from-kde', f"""
 source {TEST}/guest-session.sh
 owner "$public" /usr/bin/ksecretd
-for item in wallet-before-console text-item-for-carry; do
+for item in wallet-before-console text-item-1 text-item-2; do
     value=$(client timeout 12s secret-tool lookup sparky-test-suite wallet-login sparky-test-case "$item")
     test "$value" = pim66-ephemeral-credential
 done
-test "$(journalctl -b -o cat --no-pager | grep -Fc 'Sparky Wallet carry verified 1 new items.')" -eq 1
-original_digests
-echo 'both values match, one copy'
+test "$(journalctl -b -o cat --no-pager | grep -Fc 'Sparky Wallet carry verified 1 new items.')" -eq 2
+client python3 -IB - <<'PIM66_UNIQUE'
+import dbus
+bus = dbus.SessionBus()
+for name in ('wallet-before-console', 'text-item-1', 'text-item-2'):
+    attributes = dict(zip(('sparky-test-suite', 'sparky-test-case'), ('wallet-login', name)))
+    unlocked, locked = bus.call_blocking(
+        'org.freedesktop.secrets', '/org/freedesktop/secrets',
+        'org.freedesktop.Secret.Service', 'SearchItems', 'a{{ss}}', (attributes,), timeout=6)
+    assert len(unlocked) == 1 and not locked
+print('three distinct values match, each item occurs once')
+PIM66_UNIQUE
 """, 50, allow_failure=True)
-    old = (bench.output / 'text-keyring-before-carry.txt').read_text()
-    new = (bench.output / 'text-keyring-after-carry.txt').read_text()
-    digests = lambda text: sorted(re.findall(r'[0-9a-f]{64}  [^\n]+', text))
-    passed = not carried.returncode and not reuse.returncode and bool(digests(old)) and digests(old) == digests(new)
-    return ('carried once and reused' if passed else 'carry or reuse failed',
-            'wallet-only-from-console.txt; text-item-carry-record.txt; reuse-text-item-from-kde.txt')
+    return ('carried once and reused' if reuse.returncode == 0 else 'reuse failed',
+            'wallet-only-from-console-2.txt; text-item-carry-record-1.txt; text-item-carry-record-2.txt; reuse-text-items-from-kde.txt')
 
 
 def timing(bench, side, digest):
