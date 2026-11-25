@@ -15,9 +15,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from guestctl import qmp_session
 
 HERE = Path(__file__).resolve().parent
-PREP = 'pim66-native-prep'
-FIXTURE = 'pim66-native-fixtures'
-NET = 'pim66-net'
+RUN = os.environ.get('PIM66_REPLAY_ID')
+PREP = f'pim66-{RUN}-prep' if RUN else 'pim66-native-prep'
+FIXTURE = f'pim66-{RUN}-fixtures' if RUN else 'pim66-native-fixtures'
+NET = f'pim66-{RUN}-net' if RUN else 'pim66-net'
 GNOME = '/usr/bin/gnome-keyring-daemon'
 WALLET = '/usr/bin/ksecretd'
 TEST_DIR = '/run/pim66-native-tests'
@@ -38,6 +39,8 @@ class Bench:
         self.fixture = work / 'fixture'
         self.output = output
         self.tag = 'r' + now().replace('-', '').replace(':', '').lower()
+        if RUN:
+            self.tag = f'{self.tag}-{RUN}'
         self.active = None
         self.results = []
 
@@ -73,7 +76,7 @@ class Bench:
         self.stop()
         self.active = f'{self.tag}-{suffix}'
         endpoint = command('docker', 'inspect', '--format',
-                           '{{(index .NetworkSettings.Networks "pim66-net").IPAddress}}',
+                           '{{(index .NetworkSettings.Networks "' + NET + '").IPAddress}}',
                            FIXTURE, capture_output=True).stdout.strip()
         command('docker', 'exec', '-d', PREP, '/rig/boot-guest.sh', self.active, endpoint)
         for _ in range(35):
