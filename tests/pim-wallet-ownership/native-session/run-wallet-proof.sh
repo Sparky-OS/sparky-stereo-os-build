@@ -47,7 +47,9 @@ net_created=
 declare -a containers=()
 cleanup() {
     for name in "${containers[@]}"; do
-        if [ "$(docker inspect --format '{{.State.Running}}' "$name")" = true ]; then
+        local running
+        running=$(docker inspect --format '{{.State.Running}}' "$name" 2>/dev/null) || continue
+        if [ "$running" = true ]; then
             docker exec "$name" find /bench -xdev -mindepth 1 -depth -delete || :
         fi
         docker stop "$name" >/dev/null || :
@@ -78,8 +80,10 @@ guest_build=$!
 docker exec "$compiler" bash /rig/native-session/install-compiler-inputs.sh > "$output/compiler-apt.log" 2>&1 &
 probe_build=$!
 docker exec "$servers" bash /rig/native-session/install-fixture-inputs.sh > "$output/fixture-apt.log" 2>&1
-wait "$guest_build"
 wait "$probe_build"
+docker stop -t 1 "$compiler" >/dev/null
+docker rm "$compiler" >/dev/null
+wait "$guest_build"
 if [ -n "$cohort" ] && [ -z "$capability" ]; then
     echo "The look cohort requires --capability." >&2
     exit 2
@@ -95,7 +99,6 @@ if [ -n "$cohort" ]; then
         look_ready=yes
     fi
 fi
-docker stop "$compiler" >/dev/null
 docker exec "$prep" find /bench/rootfs -xdev -depth -delete
 docker network create --internal --opt com.docker.network.bridge.gateway_mode_ipv4=isolated pim66-net >/dev/null
 net_created=yes
