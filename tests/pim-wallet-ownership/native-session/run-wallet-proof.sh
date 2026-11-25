@@ -3,7 +3,11 @@
 set -euo pipefail
 runner=run-wallet-session.py
 declare -a runner_args=()
-if [[ ${1:-} == --static && $# -ge 2 ]]; then
+if [[ ${1:-} == --capability && $# -ge 2 ]]; then
+    runner=run-capability-route.py
+    runner_args+=(--candidate "$(realpath -m "$2")")
+    shift 2
+elif [[ ${1:-} == --static && $# -ge 2 ]]; then
     runner=run-static-route.py
     runner_args+=(--candidate "$(realpath -e "$2")")
     shift 2
@@ -11,7 +15,7 @@ elif [ "${PIM66_STATIC_ROUTE:-0}" = 1 ]; then
     runner=run-static-route.py
 fi
 if (( $# != 2 )); then
-    echo "Usage: $0 [--static CANDIDATE_DEB] WALLET_DEB NEW_OUTPUT_DIRECTORY" >&2
+    echo "Usage: $0 [--static CANDIDATE_DEB | --capability CANDIDATE_DEB] WALLET_DEB NEW_OUTPUT_DIRECTORY" >&2
     exit 2
 fi
 here=$(cd "$(dirname "$0")" && pwd)
