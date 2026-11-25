@@ -9,8 +9,10 @@ case "$1" in
         original=/etc/pam.d/$profile
         cp "$original" "/run/pim66-$profile.pam"
         sed -i '/pam_kwallet5\.so/d' "$original"
-        sed -i '/^@include[[:space:]]\+common-auth[[:space:]]*$/a auth optional pam_kwallet5.so' "$original"
-        grep -q '^auth optional pam_kwallet5.so$' "$original"
+        if ! grep -Eq '^[[:space:]]*auth[[:space:]].*pam_kwallet5[.]so' /etc/pam.d/common-auth; then
+            sed -i '/^@include[[:space:]]\+common-auth[[:space:]]*$/a auth optional pam_kwallet5.so' "$original"
+            grep -q '^auth optional pam_kwallet5.so$' "$original"
+        fi
         option=force_run
         if test "${3:-}" = missing; then
             option+=' socketPath=/run/pim66-wallet-socket-missing'
@@ -24,6 +26,10 @@ case "$1" in
             login_id=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && /tty3/ {print $1; exit}')
         fi
         loginctl show-session "$login_id" -p Service -p Type -p TTY -p TimestampMonotonic
+        for tick in $(seq 30); do
+            test ! -S "$runtime/kwallet5.socket" || break
+            sleep .2
+        done
         journalctl -b --no-pager -o short-monotonic | grep -E 'pam_kwallet5\(|gkr-pam:' | tail -16 || :
         test -S "$runtime/kwallet5.socket" || { echo 'native_socket=missing'; exit 3; }
         echo 'native_socket=available'

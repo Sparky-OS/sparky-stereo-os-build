@@ -23,4 +23,6 @@ apt-get -yq --no-install-recommends install \
   openssh-server openssh-client linux-image-amd64 initramfs-tools qemu-system-x86 qemu-utils e2fsprogs socat iproute2 curl openssl gdb debsums locales
 dpkg-query -W plasma-workspace kwin-wayland gnome-keyring kwallet6 sddm
 export PIM66_UID=${PIM66_UID:?} PIM66_GID=${PIM66_GID:?}
-bash /rig/prepare-guest.sh
+if [ "${PIM66_DEFER_GUEST:-0}" = 0 ]; then
+    bash /rig/prepare-guest.sh
+fi

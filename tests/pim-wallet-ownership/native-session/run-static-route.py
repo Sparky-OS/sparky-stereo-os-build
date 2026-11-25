@@ -34,9 +34,9 @@ if ! test -x /usr/sbin/sshd; then
     tar -xf /run/ssh-inputs.tar -C /run/ssh-inputs
     dpkg -i /run/ssh-inputs/*.deb
 fi
+systemctl stop ssh.service ssh.socket 2>/dev/null || :
 mkdir -p /run/sshd
 ssh-keygen -A
-systemctl stop ssh.service ssh.socket 2>/dev/null || :
 cat > /run/pim66-sshd.conf <<'SSH_CONFIG'
 ListenAddress 127.0.0.1
 Port 2222
@@ -52,7 +52,11 @@ cat > /run/pim66-askpass <<'ASKPASS'
 exec cat /run/pim66-guest-login
 ASKPASS
 chmod 700 /run/pim66-askpass
-/usr/sbin/sshd -E /run/pim66-sshd.log -f /run/pim66-sshd.conf
+/usr/sbin/sshd -t -f /run/pim66-sshd.conf
+/usr/sbin/sshd -E /run/pim66-sshd.log -f /run/pim66-sshd.conf || {
+    cat /run/pim66-sshd.log
+    exit 1
+}
 """
 
 LOCAL_ROUTE = """

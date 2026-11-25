@@ -66,13 +66,16 @@ create "$prep" "$bench/guest" 2
 create "$servers" "$bench/fixture" 1
 create "$compiler" "$bench/native-build" 1
 docker start "$prep" "$servers" "$compiler" >/dev/null
-docker exec "$prep" bash /rig/native-session/install-guest-inputs.sh > "$output/guest-apt.log" 2>&1 &
+docker exec -e PIM66_DEFER_GUEST=1 "$prep" bash /rig/native-session/install-guest-inputs.sh > "$output/guest-apt.log" 2>&1 &
 guest_build=$!
 docker exec "$compiler" bash /rig/native-session/install-compiler-inputs.sh > "$output/compiler-apt.log" 2>&1 &
 probe_build=$!
 docker exec "$servers" bash /rig/native-session/install-fixture-inputs.sh > "$output/fixture-apt.log" 2>&1
 wait "$guest_build"
 wait "$probe_build"
+cp "$bench/fixture/fixture-cert.pem" "$bench/guest/fixture-cert.pem"
+cp "$bench"/native-build/ca-certificates_*_all.deb "$bench/guest/fixture-ca.deb"
+docker exec "$prep" bash /rig/prepare-guest.sh >> "$output/guest-apt.log" 2>&1
 docker stop "$compiler" >/dev/null
 docker exec "$prep" find /bench/rootfs -xdev -depth -delete
 docker network create --internal --opt com.docker.network.bridge.gateway_mode_ipv4=isolated pim66-net >/dev/null
