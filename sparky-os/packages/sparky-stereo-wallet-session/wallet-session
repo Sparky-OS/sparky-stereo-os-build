@@ -1,20 +1,15 @@
 #!/usr/bin/python3
 """Select the provider on demand and carry saved items as their owner."""
-import hashlib
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 
 import dbus
-from sparky_stereo_problems import PERSON, Failed, clear, keep
-
-from wallet_carry import COLLECTION, ProbeError, Provider, PUBLIC, WALLET, carry
-
 PACKAGE = 'sparky-stereo-wallet-session'
+PUBLIC = 'org.freedesktop.secrets'
+WALLET = 'org.kde.secretservicecompat'
 DATA = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
 STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
 RECORD = STATE / PACKAGE / 'carried'
@@ -22,6 +17,10 @@ PREFER_WALLET = Path.home() / '.local/state' / PACKAGE / 'prefer-wallet'
 RUNTIME = Path(os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}')
 LOGIN = 'org.freedesktop.login1'
 LOGIN_ROOT = '/org/freedesktop/login1'
+
+
+class RouteError(RuntimeError):
+    pass
 
 
 def native_wallet_enabled():
@@ -33,25 +32,27 @@ def native_wallet_enabled():
         if result.returncode == 1:
             return False
         if result.returncode != 0:
-            raise ProbeError('wallet-preference-unavailable')
+            raise RouteError('wallet-preference-unavailable')
     return True
 
 
 def original_fingerprint():
-    digest = hashlib.sha256()
-    present = False
+    digest = None
     for directory in (DATA / 'keyrings', Path.home() / '.gnome2/keyrings'):
         if not directory.is_dir():
             continue
         for item in sorted(directory.iterdir()):
             if item.is_symlink():
-                raise ProbeError('original-keyring-symlink')
+                raise RouteError('original-keyring-symlink')
             if item.is_file():
+                if digest is None:
+                    import hashlib
+
+                    digest = hashlib.sha256()
                 with item.open('rb') as stream:
                     checksum = hashlib.file_digest(stream, 'sha256').digest()
                 digest.update(os.fsencode(item) + b'\0' + checksum)
-                present = True
-    return digest.hexdigest() if present else None
+    return digest.hexdigest() if digest is not None else None
 
 
 def completed(fingerprint):
@@ -62,6 +63,8 @@ def completed(fingerprint):
 
 
 def write_record(fingerprint):
+    import tempfile
+
     RECORD.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(mode='w', dir=RECORD.parent, delete=False) as stream:
         path = Path(stream.name)
@@ -84,7 +87,7 @@ def login_kind():
             continue
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise ProbeError('session-capabilities-unavailable')
+            raise RouteError('session-capabilities-unavailable')
         properties = login.call_blocking(LOGIN, path, 'org.freedesktop.DBus.Properties',
                                          'GetAll', 's', (LOGIN + '.Session',), timeout=remaining)
         if properties.get('State') == 'closing':
@@ -133,6 +136,8 @@ def seed_live_wallet():
     if ('boot=live' not in options or not Path('/run/live/medium').is_dir()
             or any(option == 'persistence' or option.startswith('persistence=') for option in options)):
         return
+    import shutil
+
     destination = DATA / 'kwalletd'
     if destination.is_symlink() or any(destination.glob('*.kwl')) or any(destination.glob('*.salt')):
         return
@@ -164,7 +169,7 @@ def activate(bus):
         return
     kind = login_kind()
     if kind == 'none':
-        raise ProbeError('no-login-session')
+        raise RouteError('no-login-session')
     if kind == 'text':
         start_gnome('the-login-cannot-unlock-kde-wallet')
 
@@ -177,7 +182,7 @@ def activate(bus):
     if bus.name_has_owner(PUBLIC):
         return
     if not display_ready(bus):
-        raise ProbeError('graphical-display-unavailable')
+        raise RouteError('graphical-display-unavailable')
     start_wallet(bus)
     wait_for_wallet(bus, PUBLIC, 1)
 
@@ -188,7 +193,7 @@ def verify_executable(bus, name, executable):
                             'org.freedesktop.DBus', 'GetConnectionUnixProcessID',
                             's', (owner,), timeout=5)
     if os.readlink(f'/proc/{pid}/exe') != executable:
-        raise ProbeError('unexpected-secret-service-owner')
+        raise RouteError('unexpected-secret-service-owner')
 
 
 def wait_for_wallet(bus, name, timeout):
@@ -198,10 +203,12 @@ def wait_for_wallet(bus, name, timeout):
             verify_executable(bus, name, '/usr/bin/ksecretd')
             return
         time.sleep(0.2)
-    raise ProbeError('wallet-did-not-register-after-login')
+    raise RouteError('wallet-did-not-register-after-login')
 
 
 def wait_for_wallet_save(target, collection, since):
+    from wallet_carry import COLLECTION
+
     label = target.properties(collection, COLLECTION)['Label']
     # KWallet's Backend::encodeWalletName uses a semicolon for byte escapes.
     allowed = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789^&'@{}[],$=!-#()%.+_\r\n\t\f\v "
@@ -215,7 +222,16 @@ def wait_for_wallet_save(target, collection, since):
         except FileNotFoundError:
             pass
         time.sleep(0.2)
-    raise ProbeError('wallet-save-not-observed')
+    raise RouteError('wallet-save-not-observed')
+
+
+def clear_carry_problem():
+    from sparky_stereo_problems import PERSON, Failed, clear
+
+    try:
+        clear(PACKAGE, 'carry', scope=PERSON)
+    except Failed as error:
+        raise RouteError('could-not-clear-the-carry-problem') from error
 
 
 def run_carry(bus):
@@ -227,8 +243,10 @@ def run_carry(bus):
                 and display_ready(bus) and native_wallet_enabled()):
             start_wallet(bus)
         return
+    from wallet_carry import Provider, carry
+
     if not native_wallet_enabled():
-        clear(PACKAGE, 'carry', scope=PERSON)
+        clear_carry_problem()
         return
     if completed(fingerprint):
         PREFER_WALLET.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -246,12 +264,14 @@ def run_carry(bus):
     write_record(fingerprint)
     PREFER_WALLET.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     PREFER_WALLET.touch(mode=0o600)
-    clear(PACKAGE, 'carry', scope=PERSON)
+    clear_carry_problem()
     print(f'Sparky Wallet carry verified {copied} new items.')
 
 
 def record_failure(operation, error):
-    reason = str(error) if isinstance(error, ProbeError) else type(error).__name__
+    from sparky_stereo_problems import PERSON, Failed, keep
+
+    reason = str(error) if isinstance(error, RuntimeError) else type(error).__name__
     print(f'Sparky Wallet {operation} failed: {reason}', file=sys.stderr)
     if operation == 'carry':
         if reason in ('collection-locked', 'item-locked'):
@@ -286,7 +306,7 @@ def main():
             seed_live_wallet()
         else:
             return 2
-    except (OSError, subprocess.SubprocessError, ProbeError, dbus.DBusException, Failed) as error:
+    except (OSError, subprocess.SubprocessError, dbus.DBusException, RuntimeError) as error:
         record_failure(operation, error)
         return 1
     return 0

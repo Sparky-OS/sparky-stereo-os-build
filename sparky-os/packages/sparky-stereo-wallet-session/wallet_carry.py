@@ -16,7 +16,7 @@ WALLET = 'org.kde.secretservicecompat'
 ABSENT = '/'
 
 
-class ProbeError(Exception):
+class ProbeError(RuntimeError):
     pass
 
 
@@ -131,7 +131,7 @@ def carry(source, target, check_files, wait_for_save):
             wait_for_save(default, last_write)
         if source.persisted_items() != original or not check_files():
             raise ProbeError('source-changed-during-probe')
-    except (ProbeError, OSError, dbus.DBusException):
+    except (RuntimeError, OSError, dbus.DBusException):
         for path in reversed(created):
             target.delete(path)
         raise
