@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 uid=$(id -u pimrig)
+started=$(date -u '+%F %T UTC')
 client() {
     setpriv --reset-env --reuid "$uid" --regid "$uid" --init-groups env \
         LC_ALL=C.UTF-8 XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" "$@"
@@ -8,6 +9,11 @@ client() {
 (
     for tick in $(seq 340); do
         if test -S "/run/user/$uid/bus"; then break; fi
+        if (( tick % 10 == 0 )) && journalctl -b -u sddm.service --since "$started" -o cat --no-pager |
+            grep -E 'Authentication error|Authentication for user .* failed' >/dev/null; then
+            echo 'The disposable greeter rejected this input attempt.' >&2
+            exit 1
+        fi
         sleep .1
     done
     if ! test -S "/run/user/$uid/bus"; then
