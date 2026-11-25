@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import secrets
 import shlex
+import shutil
 from statistics import median
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -203,6 +204,8 @@ def ordinary_case(bench, side, digest, case):
             bench.send(label + '-pristine', '''
 test ! -d /home/pimrig/.local/share/keyrings
 test ! -d /home/pimrig/.local/share/kwalletd
+printf '%s boot=live nopersistence\n' "$(cat /proc/cmdline)" >/run/pim66-live-cmdline
+mount --bind /run/pim66-live-cmdline /proc/cmdline
 grep -qw boot=live /proc/cmdline
 mkdir -p /run/live/medium
 printf '%s\n' 'Reconstructed live autologin: disposable clean home, Plasma Wayland, no PAM login password.'
@@ -420,10 +423,16 @@ def timing_sample(bench, label, digest):
     clock = bench.send(label + '-clock', 'cat /run/pim66-login-clock', allow_failure=True)
     greeter = (bench.output / (label + '-greeter.txt')).read_text()
     clocks = dict((key, int(value)) for key, value in re.findall(
-        r'([a-z_]+_ms)=(\d+)', greeter + '\n' + clock.stdout + '\n' + desktop.stdout))
+        r'([a-z_]+_ms)=(\d+)', greeter + '\n' + desktop.stdout + '\n' + clock.stdout))
     start = clocks.get('login_submit_ms')
     bus = clocks.get('bus_socket_ready_ms')
     ready = clocks.get('desktop_usable_ms')
+    bench.send(label + '-wallet-startup', f'''
+source {TEST}/guest-session.sh
+client systemctl --user show dbus.socket sparky-wallet-carry.service sparky-wallet-activate.service \
+    -p Id -p Wants -p ActiveEnterTimestampMonotonic -p ExecMainStartTimestampMonotonic -p ExecMainExitTimestampMonotonic || :
+journalctl -b _UID="$uid" -o short-unix --no-pager --grep='Sparky Wallet|sparky-wallet-(carry|activate)'
+''', 35, allow_failure=True)
     if desktop.returncode or start is None or bus is None or ready is None or not start <= bus <= ready:
         return stamp, load, 'not run', 'not run'
     return stamp, load, bus - start, ready - start
@@ -490,6 +499,9 @@ def discard_guest(bench):
     label = bench.active
     bench.stop()
     if label is not None:
+        log = bench.vm / (label + '.boot.log')
+        if log.is_file():
+            shutil.copyfile(log, bench.output / log.name)
         (bench.vm / (label + '.qcow2')).unlink(missing_ok=True)
 
 

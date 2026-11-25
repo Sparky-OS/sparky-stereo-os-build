@@ -46,7 +46,19 @@ if [ -n "${PIM66_PREPARED:-}" ]; then
 fi
 
 mkdir "$output"
+{
+    printf 'commit\t%s\n' "$(git -C "$here" rev-parse HEAD)"
+    printf 'start\t%s\n' "$(date -u +%FT%TZ)"
+    sha256sum "$archive"
+    if [ -n "$predecessor" ]; then sha256sum "$predecessor"; fi
+    if [ -n "$capability" ]; then sha256sum "$capability"; fi
+    if [ -n "$cohort" ]; then sha256sum "$cohort"/*.deb; fi
+} > "$output/inputs.txt"
 if [ -n "$predecessor" ] && [ "${PIM66_SMOKE:-0}" != 1 ]; then
+    if [ -n "$(git -C "$here" status --porcelain)" ]; then
+        printf 'The whole replay requires a clean checkout.\n' >&2
+        exit 2
+    fi
     while :; do
         disk=$(df -B1 --output=avail / /mnt/build)
         load=$(cut -d' ' -f1-3 /proc/loadavg)
