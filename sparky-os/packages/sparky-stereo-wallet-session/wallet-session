@@ -73,7 +73,7 @@ def write_record(fingerprint):
             path.unlink(missing_ok=True)
 
 
-def graphical_session():
+def graphical_wallet_login():
     login = dbus.SystemBus()
     sessions = login.call_blocking(LOGIN, LOGIN_ROOT, LOGIN + '.Manager', 'ListSessions', '', (), timeout=2)
     for _, uid, _, _, path in sessions:
@@ -81,7 +81,13 @@ def graphical_session():
             continue
         properties = login.call_blocking(LOGIN, path, 'org.freedesktop.DBus.Properties',
                                          'GetAll', 's', (LOGIN + '.Session',), timeout=2)
-        if properties.get('Type') in ('wayland', 'x11') and properties.get('State') != 'closing':
+        if properties.get('Type') not in ('wayland', 'x11') or properties.get('State') == 'closing':
+            continue
+        service = properties.get('Service', '')
+        if service and service not in ('login', 'sshd') and not service.endswith('-autologin'):
+            return True
+        # An automatic login may have a native handoff, for example from systemd credentials.
+        if service.endswith('-autologin') and (RUNTIME / 'kwallet5.socket').is_socket():
             return True
     return False
 
@@ -113,18 +119,20 @@ def start_gnome(reason):
 
 
 def activate(bus):
+    if bus.name_has_owner(PUBLIC):
+        return
     fingerprint = original_fingerprint()
     if not native_wallet_enabled():
         start_gnome('wallet-disabled-in-system-settings')
     if fingerprint is not None and not completed(fingerprint):
         start_gnome('existing-items-await-verification')
     try:
-        graphical = display_ready() or graphical_session()
+        graphical = graphical_wallet_login()
     except (OSError, subprocess.SubprocessError, dbus.DBusException):
         start_gnome('session-capabilities-unavailable')
         return
     if not graphical:
-        start_gnome('there-is-no-graphical-wallet-session')
+        start_gnome('the-login-cannot-unlock-kde-wallet')
 
     deadline = time.monotonic() + 12
     try:

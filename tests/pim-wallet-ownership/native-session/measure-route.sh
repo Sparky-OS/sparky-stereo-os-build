@@ -12,6 +12,10 @@ uid=$(id -u)
 start_ms=$(date -u +%s%3N)
 printf 'request_start_ms=%s\n' "$start_ms"
 printf 'case=%s ssh=%s\n' "$case_name" "${SSH_CONNECTION:+yes}"
+loginctl list-sessions --no-legend | awk -v uid="$uid" '$2 == uid {print $1}' |
+    while IFS= read -r session; do
+        loginctl show-session "$session" -p Type -p Service -p State
+    done
 systemctl --user list-dependencies --after dbus.socket --no-pager
 systemctl --user show dbus.socket -p Before -p After -p Wants
 systemctl --user show dbus.service -p ExecMainPID -p ActiveEnterTimestampMonotonic
