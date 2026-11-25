@@ -65,6 +65,8 @@ class Bench:
         return result
 
     def app(self, name, *args, timeout=36):
+        if args[0] == 'relogin':
+            timeout = 150
         return self.send(name, shlex.join(['bash', f'{TEST_DIR}/session-actions.sh', *args]), timeout)
 
     def boot(self, suffix):

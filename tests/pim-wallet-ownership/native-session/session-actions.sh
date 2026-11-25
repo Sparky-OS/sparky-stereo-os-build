@@ -15,11 +15,18 @@ case "$1" in
         bash /run/pim66-native-tests/measure-lifecycle.sh removed
         ;;
     relogin)
-        session=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && $4=="seat0" { print $1; exit }')
-        test -n "$session"
-        loginctl terminate-session "$session"
-        systemctl stop "user@$uid.service"
-        systemctl restart sddm.service
+        loginctl terminate-user "$uid"
+        systemctl --no-block stop "user@$uid.service"
+        for tick in $(seq 90); do
+            if ! test -S "$runtime/bus" && ! systemctl is-active --quiet "user@$uid.service"; then
+                break
+            fi
+            sleep 1
+        done
+        test ! -S "$runtime/bus"
+        ! systemctl is-active --quiet "user@$uid.service"
+        echo 'Previous user bus stopped.'
+        systemctl --no-block restart sddm.service
         ;;
     seed)
         if ! command -v update-ca-certificates >/dev/null; then
