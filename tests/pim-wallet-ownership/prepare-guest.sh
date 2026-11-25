@@ -99,13 +99,12 @@ install -m 0644 "/boot/initrd.img-${kernel#vmlinuz-}" /bench/initrd
 dpkg-query -W > /bench/installed.tsv
 sha256sum /bench/vmlinuz /bench/initrd
 apt-get clean
+# Keep mountpoint directory entries and omit their live contents.
+# Stream the tar into ext4 so the guest never occupies two full root filesystems.
 tar -C / --xattrs --xattrs-include='security.capability' --one-file-system \
-    --exclude=./bench --exclude=./repo --exclude=./proc --exclude=./sys \
-    --exclude=./dev --exclude=./run --exclude=./var/lib/apt/lists \
-    -cf - . | tar -C /bench/rootfs --xattrs --xattrs-include='security.capability' -xpf -
-install -d -m 0755 /bench/rootfs/{proc,sys,dev,run}
-install -d -m 1777 /bench/rootfs/tmp
-mke2fs -q -t ext4 -d /bench/rootfs -L pim66-guest /bench/root.img 7G
+    --exclude=./bench --exclude=./repo --exclude='./proc/*' --exclude='./sys/*' \
+    --exclude='./dev/*' --exclude='./run/*' --exclude='./tmp/*' --exclude=./var/lib/apt/lists \
+    -cf - . | mke2fs -q -F -t ext4 -d - -L pim66-guest /bench/root.img 7G
 # Keep the guest tree out of the hand-back. It can be reconstructed from the image recipe.
 chown "${PIM66_UID:?}:${PIM66_GID:?}" /bench/{root.img,vmlinuz,initrd,installed.tsv,guest-login}
 date -u
