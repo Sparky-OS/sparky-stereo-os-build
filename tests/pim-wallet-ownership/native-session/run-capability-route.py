@@ -606,7 +606,7 @@ def main():
         if native.is_file():
             summary = native.read_text().strip()
             record(bench, 'native protected wallet prompt', ('locked with no application input', '-'),
-                   (summary, '../native-prompt/result.tsv; ../native-prompt/prompt.png'), started)
+                   (summary, '../native-prompt/result.tsv; ../native-prompt/window-protocol.txt'), started)
     if args.predecessor is not None and os.environ.get('PIM66_SMOKE') == '1':
         return 0 if compare_successor(bench, args.predecessor, args.candidate, started) else 1
     legacy_hash = publish(args.legacy)

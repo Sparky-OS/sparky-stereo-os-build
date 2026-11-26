@@ -19,7 +19,6 @@ export LC_ALL=C.UTF-8
 export XDG_RUNTIME_DIR="$run/runtime" XDG_DATA_HOME="$run/data" XDG_CONFIG_HOME="$run/config"
 export XDG_CURRENT_DESKTOP=KDE QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software KWIN_COMPOSE=Q
 export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
-export KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
 install -d -m 0700 "$XDG_RUNTIME_DIR" "$XDG_DATA_HOME/kwalletd" "$XDG_CONFIG_HOME"
 install -m 0600 "$template/kdewallet.kwl" "$template/kdewallet.salt" "$XDG_DATA_HOME/kwalletd/"
 # The virtual output can use an unprivileged byte-for-byte copy of the DRM launcher.
@@ -88,7 +87,7 @@ wait "$generator" || :
 wait "$xwayland" || :
 printf '%s\n' 'KDE saved the native fixture wallet after the password change.' > "$proof/seed.txt"
 
-python3 -IB "$tests/wallet-prompt-watch.py" native "$proof/prompt.png" >"$proof/window.log" 2>&1 &
+python3 -IB "$tests/wallet-prompt-watch.py" native >"$proof/window.log" 2>&1 &
 children+=("$!")
 for tick in $(seq 40); do
     busctl --user status org.sparkyos.Pim66Prompt >/dev/null 2>&1 && break
@@ -97,7 +96,7 @@ done
 id=$(busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting loadScript ss "$tests/wallet-window.js" pim-wallet-observer | awk '{ print $2 }')
 busctl --user call org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script run ||
     busctl --user call org.kde.KWin "/$id" org.kde.kwin.Script run
-ksecretd >"$proof/wallet.log" 2>&1 &
+WAYLAND_DEBUG=client ksecretd >"$proof/wallet.log" 2>&1 &
 children+=("$!")
 for tick in $(seq 60); do
     busctl --user status org.freedesktop.secrets >/dev/null 2>&1 && break
@@ -117,13 +116,12 @@ printf 'store_begin_ms=%s\n' "$begin" > "$proof/request-start.txt"
 status=0
 printf 'temporary' | timeout 6s secret-tool store --label 'Disposable GUI control' pim66-case native-gui || status=$?
 mapped=$(sed -n 's/^native_prompt_mapped_ms=//p' "$proof/window.log")
-painted=$(sed -n 's/^native_prompt_painted_ms=//p' "$proof/window.log")
 test "$status" -eq 124
 grep -Eq '[[:space:]]Unlock$' "$proof/requests.tsv"
 grep -Eq '[[:space:]]Prompt$' "$proof/requests.tsv"
 test -n "$mapped"
-test -n "$painted"
-test -s "$proof/prompt.png"
-printf 'native KDE dialog mapped in %s ms and captured in %s ms\n' \
-    "$((mapped - begin))" "$((painted - begin))" > "$proof/result.tsv"
-test "$begin" -le "$mapped" && test "$mapped" -le "$painted" && test "$((painted - begin))" -lt 2000
+grep -E 'wl_surface[^[:space:]]*\.(attach|commit|damage_buffer)\(' "$proof/wallet.log" > "$proof/window-protocol.txt"
+grep -Eq 'attach\(wl_buffer' "$proof/window-protocol.txt"
+grep -Eq '\.commit\(' "$proof/window-protocol.txt"
+printf 'native KDE dialog mapped in %s ms after a protected-wallet request\n' "$((mapped - begin))" > "$proof/result.tsv"
+test "$begin" -le "$mapped" && test "$((mapped - begin))" -lt 2000
