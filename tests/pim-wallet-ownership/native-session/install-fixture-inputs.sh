@@ -3,7 +3,7 @@ set -euo pipefail
 sh /run/https-only-apt.sh
 export DEBIAN_FRONTEND=noninteractive
 apt-get -o APT::Update::Error-Mode=any update
-apt-get -yq --no-install-recommends install python3 openssl iproute2
+apt-get -yq --no-install-recommends install python3 openssl iproute2 python3-pil tesseract-ocr tesseract-ocr-eng
 umask 077
 openssl rand -hex 12 > /bench/fixture-auth
 openssl req -quiet -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=pim66-fixture.test \

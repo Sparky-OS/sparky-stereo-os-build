@@ -131,9 +131,7 @@ def wait_desktop(bench, label):
 source {TEST_DIR}/guest-session.sh
 deadline=$(( $(date -u +%s) + 220 ))
 while test "$(date -u +%s)" -lt "$deadline"; do
-    if test -S "$runtime/bus" &&
-       client timeout 3s busctl --user status org.kde.plasmashell >/dev/null 2>&1 &&
-       client timeout 3s systemctl --user is-active --quiet plasma-plasmashell.service; then
+    if plasma_desktop_ready; then
         date -u +desktop_usable_ms=%s%3N
         exit 0
     fi

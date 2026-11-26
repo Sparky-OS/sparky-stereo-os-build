@@ -11,9 +11,9 @@ for tick in $(seq 1200); do
     sleep .05
 done
 test -S "$runtime/bus"
-for tick in $(seq 150); do
-    if client busctl --user status org.kde.plasmashell >/dev/null 2>&1 &&
-       client systemctl --user is-active --quiet plasma-plasmashell.service; then
+deadline=$(( $(date -u +%s) + 220 ))
+while test "$(date -u +%s)" -lt "$deadline"; do
+    if plasma_desktop_ready; then
         date -u +desktop_usable_ms=%s%3N
         exit 0
     fi

@@ -19,6 +19,13 @@ client() {
 dbus_call() {
     client gdbus call --session --timeout 12 --dest "$@"
 }
+plasma_desktop_ready() {
+    test -S "$runtime/bus" &&
+        client timeout 3s busctl --user status org.kde.plasmashell >/dev/null 2>&1 &&
+        client timeout 3s systemctl --user is-active --quiet plasma-plasmashell.service &&
+        client timeout 3s busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus NameHasOwner s org.kde.KSplash | grep -Fxq 'b false'
+}
 owner() {
     client busctl --user status "$1" | grep -Fx "Exe=$2"
 }
