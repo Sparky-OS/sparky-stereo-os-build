@@ -51,6 +51,11 @@ UNIT
 systemctl enable pim66-control.service sddm.service || test -L /etc/systemd/system/display-manager.service
 systemctl set-default graphical.target
 
+if [ "${PIM66_BENCH_QPAINTER:-0}" = 1 ]; then
+    install -d -m 0755 /usr/lib/environment.d
+    printf '%s\n' 'KWIN_COMPOSE=Q' > /usr/lib/environment.d/90-pim66-fixture-painter.conf
+fi
+
 # The fresh replay can seed its own HTTPS fixture trust before making overlays.
 if [ -r /bench/fixture-cert.pem ]; then
     if ! command -v update-ca-certificates >/dev/null; then

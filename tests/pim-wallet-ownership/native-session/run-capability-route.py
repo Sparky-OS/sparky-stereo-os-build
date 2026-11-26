@@ -177,7 +177,11 @@ client busctl --user call org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Scrip
                 break
             time.sleep(.12)
         result = pending.result()
-    mapping = bench.send(label + '-prompt-mapping', 'cat /run/pim66-native-wallet-mapping', allow_failure=True)
+    mapping = bench.send(label + '-prompt-mapping', f'''
+cat /run/pim66-native-wallet-mapping
+source {TEST}/guest-session.sh
+client busctl --user call org.kde.KWin /KWin org.kde.KWin supportInformation
+''', allow_failure=True)
     prompt = re.search(r'^native_prompt_mapped_ms=(\d+)$', mapping.stdout, re.M)
     start = re.search(r'^store_begin_ms=(\d+)$', result.stdout, re.M)
     if prompt and start and int(prompt[1]) >= int(start[1]):

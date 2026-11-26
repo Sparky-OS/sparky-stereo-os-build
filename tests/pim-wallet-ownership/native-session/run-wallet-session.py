@@ -78,7 +78,8 @@ class Bench:
         endpoint = command('docker', 'inspect', '--format',
                            '{{(index .NetworkSettings.Networks "' + NET + '").IPAddress}}',
                            FIXTURE, capture_output=True).stdout.strip()
-        command('docker', 'exec', '-d', PREP, '/rig/boot-guest.sh', self.active, endpoint)
+        command('docker', 'exec', '-d', PREP, '/rig/boot-guest.sh', self.active, endpoint,
+                os.environ.get('PIM66_BENCH_VCPUS', '2'))
         for _ in range(35):
             if (self.vm / f'{self.active}.control.sock').is_socket():
                 break

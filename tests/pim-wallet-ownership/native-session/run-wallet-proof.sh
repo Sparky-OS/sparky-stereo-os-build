@@ -35,6 +35,12 @@ if [ -n "$predecessor" ] && [ -z "$capability" ]; then
     echo 'The predecessor comparison requires --capability.' >&2
     exit 2
 fi
+guest_cpus=${PIM66_BENCH_VCPUS:-2}
+case "$guest_cpus" in
+    2) helper_cpus=1 ;;
+    3) helper_cpus=.5 ;;
+    *) printf 'The replay guest can use two or three virtual CPUs.\n' >&2; exit 2 ;;
+esac
 here=$(cd "$(dirname "$0")" && pwd)
 archive=$(realpath -e "$1")
 output=$(realpath -m "$2")
@@ -49,6 +55,8 @@ mkdir "$output"
 {
     printf 'commit\t%s\n' "$(git -C "$here" rev-parse HEAD)"
     printf 'start\t%s\n' "$(date -u +%FT%TZ)"
+    printf 'qemu_vcpus\t%s\n' "$guest_cpus"
+    printf 'kwin_software_painter\t%s\n' "${PIM66_BENCH_QPAINTER:-0}"
     sha256sum "$archive"
     if [ -n "$predecessor" ]; then sha256sum "$predecessor"; fi
     if [ -n "$capability" ]; then sha256sum "$capability"; fi
@@ -129,9 +137,9 @@ create() {
     printf '%s\n' "$name" >> "$lane/.artifacts"
     printf '%s\n' "$cid" >> "$lane/.container-ids"
 }
-create "$prep" "$bench/guest" 2
-create "$servers" "$bench/fixture" 1
-create "$compiler" "$bench/native-build" 1
+create "$prep" "$bench/guest" "$guest_cpus"
+create "$servers" "$bench/fixture" "$helper_cpus"
+create "$compiler" "$bench/native-build" "$helper_cpus"
 docker start "$prep" "$servers" "$compiler" >/dev/null
 docker exec -e PIM66_DEFER_GUEST=1 "$prep" bash /rig/native-session/install-guest-inputs.sh > "$output/guest-apt.log" 2>&1 &
 guest_build=$!
@@ -148,7 +156,7 @@ if [ -n "$cohort" ] && [ -z "$capability" ]; then
 fi
 cp "$bench/fixture/fixture-cert.pem" "$bench/guest/fixture-cert.pem"
 cp "$bench"/native-build/ca-certificates_*_all.deb "$bench/guest/fixture-ca.deb"
-docker exec "$prep" bash /rig/prepare-guest.sh >> "$output/guest-apt.log" 2>&1
+docker exec -e PIM66_BENCH_QPAINTER "$prep" bash /rig/prepare-guest.sh >> "$output/guest-apt.log" 2>&1
 look_ready=
 if [ -n "$cohort" ]; then
     mkdir "$bench/guest/look-cohort"
