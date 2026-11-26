@@ -162,10 +162,13 @@ client busctl --user call org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Scrip
 ''', 45)
     marker = f'GET /pim66-prompt-{label} '
     with ThreadPoolExecutor(max_workers=1) as workers:
-        pending = workers.submit(route.request, bench, label, False, 90)
+        pending = workers.submit(route.request, bench, label, False, 90, True)
         while not pending.done():
             transfer = bench.fixture / 'transfer.log'
             if transfer.is_file() and marker in transfer.read_text(errors='replace'):
+                # KWin emits windowAdded before QEMU's virtual output presents it.
+                # Capture the painted window before entering the synthetic password.
+                time.sleep(1.5)
                 frame = f'{label}-native-prompt.png'
                 socket = bench.vm / f'{bench.active}.qmp.sock'
                 route.session.qmp_session(socket, [('screendump', {'filename': '/bench/' + frame, 'format': 'png'})])
@@ -532,6 +535,10 @@ def compare_successor(bench, predecessor, candidate, started):
     passed = True
     smoke = os.environ.get('PIM66_SMOKE') == '1'
     cases = ('linger', 'live', 'autologin', 'own-password', 'console') if smoke else CASES
+    if smoke and os.environ.get('PIM66_SMOKE_CASES'):
+        cases = tuple(os.environ['PIM66_SMOKE_CASES'].split(','))
+        if set(cases) - set(CASES):
+            raise ValueError('Unknown exploratory login case')
     sides = (('successor', candidate),) if smoke else (
         ('published', None), ('predecessor', predecessor), ('successor', candidate))
     for side, archive in sides:

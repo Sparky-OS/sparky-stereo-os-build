@@ -23,6 +23,19 @@ systemctl --user show dbus.service -p ExecMainPID -p ActiveEnterTimestampMonoton
 systemctl --user show-environment | grep -E '^(XDG_DATA_DIRS|WAYLAND_DISPLAY|DISPLAY)=' || :
 busctl --user status "$service" 2>/dev/null | grep -E '^(PID|Exe)=' || :
 
+if test -n "${PIM66_PROFILE_REQUEST:-}"; then
+    events=$(mktemp)
+    dbus-monitor --session --profile \
+        "type='method_call',interface='org.freedesktop.Secret.Service'" \
+        "type='method_call',interface='org.freedesktop.Secret.Prompt'" \
+        "type='signal',interface='org.freedesktop.Secret.Prompt'" >"$events" &
+    profile=$!
+    trap 'kill "$profile" 2>/dev/null || :; wait "$profile" 2>/dev/null || :; cat "$events"; rm -f "$events"' EXIT
+    for tick in $(seq 20); do
+        grep -q NameAcquired "$events" && break
+        sleep .1
+    done
+fi
 value=pim66-ephemeral-credential-$case_name
 store_begin=$(date -u +%s%3N)
 printf 'store_begin_ms=%s\n' "$store_begin"

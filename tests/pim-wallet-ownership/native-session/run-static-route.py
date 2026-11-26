@@ -101,12 +101,14 @@ fi
 ''', 120)
 
 
-def request(bench, label, ssh=False, store_limit=19):
+def request(bench, label, ssh=False, store_limit=19, profile=False):
     measure = shlex.join([f'{TEST_DIR}/measure-route.sh', label, str(store_limit)])
     if ssh:
         invocation = f'{SSH_COMMAND} /bin/bash {measure} </dev/null'
     else:
         invocation = 'set -- ' + measure + '\n' + LOCAL_ROUTE
+        if profile:
+            invocation = invocation.replace('client bash', 'client env PIM66_PROFILE_REQUEST=1 bash')
     script = f"""
 status=0
 (
