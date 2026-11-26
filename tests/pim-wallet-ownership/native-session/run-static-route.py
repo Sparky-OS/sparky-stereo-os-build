@@ -102,6 +102,8 @@ fi
 
 
 def request(bench, label, ssh=False, store_limit=19, profile=False):
+    load = ' '.join(f'{value:.2f}' for value in os.getloadavg())
+    (bench.output / (label + '-request-load.tsv')).write_text(f'{now()}\t{load}\n')
     measure = shlex.join([f'{TEST_DIR}/measure-route.sh', label, str(store_limit)])
     if ssh:
         invocation = f'{SSH_COMMAND} /bin/bash {measure} </dev/null'
