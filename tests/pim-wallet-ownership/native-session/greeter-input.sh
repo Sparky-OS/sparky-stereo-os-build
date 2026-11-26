@@ -31,5 +31,9 @@ xdotool key --clearmodifiers ctrl+a
 sleep .7
 tr -d '\n' < /run/pim66-guest-login | xdotool type --clearmodifiers --delay 180 --file -
 sleep .7
+if [ "${PIM66_MEASURE_LOGIN_CLOCK:-0}" = 1 ]; then
+    rm -f /run/pim66-login-clock
+    bash /run/pim66-native-tests/measure-login-clock.sh >/run/pim66-login-clock 2>&1 &
+fi
 date -u +login_submit_ms=%s%3N
 xdotool key --clearmodifiers Return

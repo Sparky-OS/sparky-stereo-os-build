@@ -150,10 +150,9 @@ def sign_in(bench, label):
 set -u
 started=$(date -u '+%F %T.%6N UTC')
 date -u +greeter_input_ms=%s%3N
-bash {TEST_DIR}/measure-login-clock.sh > /run/pim66-login-clock 2>&1 &
-clock=$!
-if bash /run/pim66-greeter-input.sh; then
-    for tick in $(seq 70); do
+if PIM66_MEASURE_LOGIN_CLOCK=1 bash /run/pim66-greeter-input.sh; then
+    deadline=$(( $(date -u +%s) + 125 ))
+    while test "$(date -u +%s)" -lt "$deadline"; do
         attempt=$(journalctl -b --no-pager -o cat -u sddm.service --since "$started")
         if printf '%s\n' "$attempt" | grep -E 'Authentication for user +("pimrig") +successful'; then
             exit 0
@@ -164,17 +163,22 @@ if bash /run/pim66-greeter-input.sh; then
         sleep .5
     done
 fi
-kill "$clock" 2>/dev/null || :
 journalctl -b --no-pager -u sddm.service --since "$started" -n 25
 exit 1
 '''
     for attempt in range(1, 4):
         attempt_label = f'{label}-greeter-attempt-{attempt}'
         admission = bench.admit('sign-in', attempt_label)
-        result = bench.send(attempt_label, command_text, 135, allow_failure=True)
-        if result.returncode == 0:
+        result = bench.send(attempt_label, command_text, 365, allow_failure=True)
+        submission = re.search(r'^login_submit_ms=\d+$', result.stdout, re.M)
+        if submission is None:
+            continue
+        journal = result.stdout[submission.end():]
+        if re.search(r'Authentication for user\s+"pimrig"\s+successful', journal):
             (bench.output / f'{label}-greeter.txt').write_text(result.stdout + result.stderr)
             return admission
+        if not re.search(r'Authentication error|Authentication for user .* failed', journal):
+            raise RuntimeError('SDDM input was submitted without a confirmed authentication result')
     raise RuntimeError('SDDM did not authenticate the disposable greeter input')
 
 

@@ -3,12 +3,13 @@
 set -eu
 source /run/pim66-native-tests/guest-session.sh
 test ! -S "$runtime/bus"
-for tick in $(seq 1200); do
+deadline=$(( $(date -u +%s) + 180 ))
+while test "$(date -u +%s)" -lt "$deadline"; do
     if test -S "$runtime/bus"; then
         date -u +bus_socket_ready_ms=%s%3N
         break
     fi
-    sleep .05
+    sleep .1
 done
 test -S "$runtime/bus"
 deadline=$(( $(date -u +%s) + 220 ))
