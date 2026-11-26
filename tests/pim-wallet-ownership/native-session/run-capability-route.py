@@ -7,7 +7,6 @@ from pathlib import Path
 import re
 import secrets
 import shlex
-import shutil
 from statistics import median
 import subprocess
 import time
@@ -478,7 +477,7 @@ def paired_timing(bench, candidate, started):
                 (bench.output / (label + '-error.txt')).write_text(str(error) + '\n')
                 sample = (route.now(), '-', 'not run', 'not run', 'not run')
             finally:
-                discard_guest(bench)
+                bench.discard()
             with path.open('a') as stream:
                 print(index, side, *sample, sep='\t', file=stream)
                 stream.flush()
@@ -517,17 +516,7 @@ def checked_case(bench, function, *args):
     except (OSError, RuntimeError) as error:
         return f'not run, {error}', '-'
     finally:
-        discard_guest(bench)
-
-
-def discard_guest(bench):
-    label = bench.active
-    bench.stop()
-    if label is not None:
-        log = bench.vm / (label + '.boot.log')
-        if log.is_file():
-            shutil.copyfile(log, bench.output / log.name)
-        (bench.vm / (label + '.qcow2')).unlink(missing_ok=True)
+        bench.discard()
 
 
 def expect_login(bench, side, case, result):

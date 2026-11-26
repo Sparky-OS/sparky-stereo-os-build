@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -74,26 +75,23 @@ class Bench:
 
     def boot(self, suffix):
         self.stop()
-        self.active = f'{self.tag}-{suffix}'
         endpoint = command('docker', 'inspect', '--format',
                            '{{(index .NetworkSettings.Networks "' + NET + '").IPAddress}}',
                            FIXTURE, capture_output=True).stdout.strip()
-        command('docker', 'exec', '-d', PREP, '/rig/boot-guest.sh', self.active, endpoint,
-                os.environ.get('PIM66_BENCH_VCPUS', '2'))
-        for _ in range(35):
-            if (self.vm / f'{self.active}.control.sock').is_socket():
+        for attempt in range(1, 4):
+            self.active = f'{self.tag}-{suffix}'
+            if attempt > 1:
+                self.active += f'-boot-{attempt}'
+            if self.try_guest_boot(endpoint):
                 break
-            time.sleep(1)
-        paths = [f'/bench/{self.active}.{suffix}.sock' for suffix in ('control', 'qmp')]
-        owner = f'{os.getuid()}:{os.getgid()}'
-        command('docker', 'exec', PREP, 'chown', owner, *paths)
-        for _ in range(25):
-            result = self.send(None, 'hostname', 4, allow_failure=True)
-            if result.returncode == 0 and 'pim66-guest' in result.stdout:
-                break
-            time.sleep(1)
+            failed = self.active
+            self.discard()
+            with (self.output / 'boot-retries.tsv').open('a') as receipt:
+                print(now(), suffix, attempt, f'{failed}.boot.log', sep='\t', file=receipt)
+                receipt.flush()
+                os.fsync(receipt.fileno())
         else:
-            raise RuntimeError('The guest control console did not become ready')
+            raise RuntimeError('The guest kernel panicked before login on three fresh overlays')
         self.send('load-tests-' + suffix, f'''
 set -eu
 test "$(hostname)" = pim66-guest
@@ -104,6 +102,27 @@ install -m 0755 {TEST_DIR}/greeter-input.sh /run/pim66-greeter-input.sh
 ''')
         self.seed_guest_secret(self.vm / 'guest-login', '/run/pim66-guest-login')
         self.seed_guest_secret(self.fixture / 'fixture-auth', '/run/pim66-fixture-auth', 'pimrig:pimrig')
+
+    def try_guest_boot(self, endpoint):
+        """Return false only for a kernel panic before the control console responds."""
+        command('docker', 'exec', '-d', PREP, '/rig/boot-guest.sh', self.active, endpoint,
+                os.environ.get('PIM66_BENCH_VCPUS', '2'))
+        for _ in range(35):
+            if (self.vm / f'{self.active}.control.sock').is_socket():
+                break
+            time.sleep(1)
+        paths = [f'/bench/{self.active}.{suffix}.sock' for suffix in ('control', 'qmp')]
+        owner = f'{os.getuid()}:{os.getgid()}'
+        command('docker', 'exec', PREP, 'chown', owner, *paths)
+        boot_log = self.vm / f'{self.active}.boot.log'
+        for _ in range(25):
+            result = self.send(None, 'hostname', 4, allow_failure=True)
+            if result.returncode == 0 and 'pim66-guest' in result.stdout:
+                return True
+            if boot_log.is_file() and b'Kernel panic - not syncing:' in boot_log.read_bytes():
+                return False
+            time.sleep(1)
+        raise RuntimeError('The guest control console did not become ready')
 
     def seed_guest_secret(self, file, destination, owner=None):
         value = file.read_text().strip()
@@ -136,6 +155,15 @@ PIM66_TEST_SECRET
                 if qmp.is_socket():
                     raise
         self.active = None
+
+    def discard(self):
+        label = self.active
+        self.stop()
+        if label is not None:
+            log = self.vm / (label + '.boot.log')
+            if log.is_file():
+                shutil.copyfile(log, self.output / log.name)
+            (self.vm / (label + '.qcow2')).unlink(missing_ok=True)
 
     def sign_in(self, label, expected):
         prefix = '''
