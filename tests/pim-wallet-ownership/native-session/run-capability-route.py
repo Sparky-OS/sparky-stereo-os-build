@@ -169,8 +169,10 @@ def wait_for_prompt_paint(bench, label, socket, baseline):
 
 def answer_native_prompt(bench, label, password):
     bench.send(label + '-watch', f'''
+set -euo pipefail
 source {TEST}/guest-session.sh
 script={TEST}/wallet-window.js
+test -s "$script"
 client python3 -IB {TEST}/wallet-prompt-watch.py {label} >/run/pim66-native-wallet-mapping 2>&1 </dev/null &
 for tick in $(seq 45); do
     if client busctl --user status org.sparkyos.Pim66Prompt >/dev/null 2>&1; then break; fi

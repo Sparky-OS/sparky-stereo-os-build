@@ -325,6 +325,18 @@ journalctl -b -o cat --no-pager | grep -E 'kwallet.*(socket|login)|not a graphic
                 stream.write(f'{phase}\t{stamp}\t' + ' '.join(f'{n:.2f}' for n in load) + '\n')
 
 
+def package_guest_tests(tar):
+    with tarfile.open(tar, 'w') as archive:
+        for path in sorted(HERE.iterdir()):
+            if path.suffix in ('.sh', '.py', '.js') and path.name != Path(__file__).name:
+                archive.add(path, arcname=path.name)
+    with tarfile.open(tar) as archive:
+        required = {'guest-session.sh', 'wallet-prompt-watch.py', 'wallet-window.js'}
+        missing = required - set(archive.getnames())
+        if missing:
+            raise RuntimeError('The guest test archive is missing ' + ', '.join(sorted(missing)))
+
+
 def publish_inputs(bench, archive):
     docroot = FIXTURE + ':/run/pim66-public/'
     files = {
@@ -343,10 +355,7 @@ def publish_inputs(bench, archive):
     for source, dest in files.items():
         command('docker', 'cp', str(source), docroot + dest)
     tar = bench.output / 'native-tests.tar'
-    with tarfile.open(tar, 'w') as archive:
-        for path in sorted(HERE.iterdir()):
-            if path.suffix in ('.sh', '.py') and path.name != Path(__file__).name:
-                archive.add(path, arcname=path.name)
+    package_guest_tests(tar)
     command('docker', 'cp', str(tar), docroot + 'native-tests.tar')
 
 

@@ -99,6 +99,7 @@ cleanup() {
     local status=$?
     local cleanup_failed=0
     trap - EXIT
+    trap '' INT TERM HUP
     set +e
     if [ -n "$heartbeat" ]; then kill "$heartbeat" 2>/dev/null; wait "$heartbeat" 2>/dev/null; fi
     if [ -n "$proof_child" ]; then kill "$proof_child" 2>/dev/null; wait "$proof_child" 2>/dev/null; fi
