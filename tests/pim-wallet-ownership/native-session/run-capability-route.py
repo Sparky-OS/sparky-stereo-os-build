@@ -565,8 +565,12 @@ def compare_successor(bench, predecessor, candidate, started):
         cases = tuple(os.environ['PIM66_SMOKE_CASES'].split(','))
         if set(cases) - set(CASES):
             raise ValueError('Unknown exploratory login case')
-    sides = (('successor', candidate),) if smoke else (
-        ('published', None), ('predecessor', predecessor), ('successor', candidate))
+    sides = (('published', None), ('predecessor', predecessor), ('successor', candidate))
+    if smoke:
+        requested = os.environ.get('PIM66_SMOKE_SIDE', 'successor')
+        sides = tuple((side, archive) for side, archive in sides if side == requested)
+        if not sides:
+            raise ValueError('Unknown exploratory login input')
     for side, archive in sides:
         digest = publish(archive) if archive else None
         for case in cases:

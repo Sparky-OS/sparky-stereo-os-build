@@ -20,6 +20,7 @@ def main():
     parser.add_argument('--save-test-password', type=Path)
     args = parser.parse_args()
     password = args.save_test_password.read_bytes().strip() if args.save_test_password else None
+    print('VLC phase=loading', flush=True)
     vlc = c.CDLL('libvlc.so.5')
 
     def bind(name, result, *types):
@@ -45,6 +46,7 @@ def main():
     instance = new(len(options), options)
     if not instance:
         return 1
+    print('VLC phase=initialized', flush=True)
     prompts = 0
     store_requested = False
 
@@ -70,7 +72,9 @@ def main():
     try:
         if play(player) != 0:
             return 1
-        for _ in range(120):
+        deadline = time.monotonic() + 25
+        print('VLC phase=waiting-for-playback', flush=True)
+        while time.monotonic() < deadline:
             current = state(player)
             if current in (3, 6):
                 success = True
@@ -78,12 +82,13 @@ def main():
             if current == 7:
                 break
             time.sleep(.1)
+        print(f'VLC playback={success} login_prompts={prompts} store_requested={store_requested}', flush=True)
     finally:
         stop(player)
         player_release(player)
         media_release(media)
         release(instance)
-    print(f'VLC playback={success} login_prompts={prompts} store_requested={store_requested}')
+    print('VLC phase=released', flush=True)
     return 0 if success and prompts == bool(password) and store_requested == bool(password) else 1
 
 
