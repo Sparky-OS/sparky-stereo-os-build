@@ -130,7 +130,11 @@ PIM66_TEST_SECRET
                 break
             time.sleep(1)
         if qmp.is_socket():
-            qmp_session(qmp, [('quit', {})])
+            try:
+                qmp_session(qmp, [('quit', {})])
+            except (FileNotFoundError, ConnectionRefusedError):
+                if qmp.is_socket():
+                    raise
         self.active = None
 
     def sign_in(self, label, expected):

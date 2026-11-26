@@ -96,6 +96,7 @@ net_created=
 declare -a containers=()
 cleanup() {
     local status=$?
+    local cleanup_failed=0
     trap - EXIT
     set +e
     if [ -n "$heartbeat" ]; then kill "$heartbeat" 2>/dev/null; wait "$heartbeat" 2>/dev/null; fi
@@ -107,10 +108,12 @@ cleanup() {
             docker exec "$name" find /bench -xdev -mindepth 1 -depth -delete || :
         fi
         docker stop "$name" >/dev/null || :
-        docker rm "$name" >/dev/null || :
+        docker rm "$name" >/dev/null || cleanup_failed=1
     done
-    if [ -n "$net_created" ]; then docker network rm "$network" >/dev/null || :; fi
-    find "$bench" -xdev -depth -delete
+    if [ -n "$net_created" ]; then docker network rm "$network" >/dev/null || cleanup_failed=1; fi
+    find "$bench" -xdev -depth -delete || cleanup_failed=1
+    if [ "$cleanup_failed" -ne 0 ] && [ "$status" -eq 0 ]; then status=1; fi
+    printf 'cleanup_status\t%s\n' "$cleanup_failed" > "$output/cleanup.tsv"
     printf '%s\n' "$status" > "$output/exit-code.txt"
     printf 'end\t%s\t%s\n' "$(date -u +%FT%TZ)" "$(cut -d' ' -f1-3 /proc/loadavg)" >> "$output/replay-load.tsv"
     exit "$status"
