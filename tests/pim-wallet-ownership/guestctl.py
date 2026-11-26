@@ -49,12 +49,13 @@ def qmp_session(path, requests):
 def run_guest_script(path, script, timeout):
     if "\x00" in script:
         raise ValueError("NUL is not valid in a guest script")
+    ready = re.compile(rb"\r?\n\[pim66-ready\]\r?\n")
     pattern = re.compile(rb"\r?\n\[pim66-status:(\d+)\]\r?\n")
     with connect(path) as client:
         client.settimeout(timeout)
         client.sendall(b"\nstty -echo; printf '\\n[pim66-ready]\\n'\n")
         received = b""
-        while b"\n[pim66-ready]\r\n" not in received:
+        while not ready.search(received):
             chunk = client.recv(8192)
             if not chunk:
                 raise RuntimeError("Guest serial console disconnected before ready")

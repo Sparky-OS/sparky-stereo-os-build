@@ -11,6 +11,7 @@ case "$cpus" in
     *) exit 2 ;;
 esac
 cd /bench
+exec >"$label.launch.log" 2>&1
 date -u
 ip -4 route show
 if ip -4 route show default | grep -q .; then
