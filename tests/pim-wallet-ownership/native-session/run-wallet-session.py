@@ -34,8 +34,9 @@ def now():
 
 
 class Bench:
-    def __init__(self, work, output):
+    def __init__(self, work, output, load_limit=None):
         self.work = work
+        self.load_limit = load_limit
         self.vm = work / 'guest'
         self.fixture = work / 'fixture'
         self.output = output
@@ -73,6 +74,21 @@ class Bench:
             timeout = 150
         return self.send(name, shlex.join(['bash', f'{TEST_DIR}/session-actions.sh', *args]), timeout)
 
+    def admit(self, action, label):
+        while True:
+            load = os.getloadavg()
+            stamp = now()
+            formatted = ' '.join(f'{value:.2f}' for value in load)
+            if self.load_limit is None:
+                return stamp, formatted
+            ready = load[0] <= self.load_limit
+            with (self.output / 'case-admission.tsv').open('a') as receipt:
+                print(stamp, action, label, formatted, 'ready' if ready else 'wait', sep='\t', file=receipt)
+            if ready:
+                return stamp, formatted
+            print(f'Waiting before {action} for {label}. Host load {formatted}.', flush=True)
+            time.sleep(30)
+
     def boot(self, suffix):
         self.stop()
         endpoint = command('docker', 'inspect', '--format',
@@ -81,6 +97,7 @@ class Bench:
         for attempt in range(1, 4):
             tag = self.tag if attempt == 1 else f'{self.tag}-boot-{attempt}'
             self.active = f'{tag}-{suffix}'
+            self.admit('boot', self.active)
             failure = self.try_guest_boot(endpoint)
             if failure is None:
                 break

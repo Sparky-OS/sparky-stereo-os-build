@@ -210,6 +210,7 @@ printf '%s\n' 'QT_QUICK_BACKEND=software' >/etc/environment.d/96-pim66-lock-quic
     if case in ('console', 'console-plasma'):
         route.console(bench, label)
         if case == 'console-plasma':
+            bench.admit('start-plasma', label)
             bench.qmp_keys([*'startplasma', 'minus', *'wayland', 'ret'])
             if route.wait_desktop(bench, label + '-desktop').returncode:
                 raise RuntimeError('Plasma did not start after a text login')
@@ -436,9 +437,7 @@ def timing(bench, side, digest):
 def timing_sample(bench, label, digest):
     bench.boot(label)
     route.configure(bench, digest, label)
-    stamp = route.now()
-    load = ' '.join(f'{value:.2f}' for value in os.getloadavg())
-    route.sign_in(bench, label)
+    stamp, load = route.sign_in(bench, label)
     desktop = route.wait_desktop(bench, label + '-desktop')
     clock = bench.send(label + '-clock', 'cat /run/pim66-login-clock', allow_failure=True)
     greeter = (bench.output / (label + '-greeter.txt')).read_text()
@@ -594,7 +593,8 @@ def main():
     parser.add_argument('--predecessor', type=Path)
     args = parser.parse_args()
     args.output.mkdir()
-    bench = route.Bench(args.work, args.output)
+    whole_replay = args.predecessor is not None and os.environ.get('PIM66_SMOKE') != '1'
+    bench = route.Bench(args.work, args.output, load_limit=30 if whole_replay else None)
     started = route.now(), os.getloadavg()
     bench.check_network()
     route.session.publish_inputs(bench, args.legacy)

@@ -169,10 +169,12 @@ journalctl -b --no-pager -u sddm.service --since "$started" -n 25
 exit 1
 '''
     for attempt in range(1, 4):
-        result = bench.send(f'{label}-greeter-attempt-{attempt}', command_text, 135, allow_failure=True)
+        attempt_label = f'{label}-greeter-attempt-{attempt}'
+        admission = bench.admit('sign-in', attempt_label)
+        result = bench.send(attempt_label, command_text, 135, allow_failure=True)
         if result.returncode == 0:
             (bench.output / f'{label}-greeter.txt').write_text(result.stdout + result.stderr)
-            return
+            return admission
     raise RuntimeError('SDDM did not authenticate the disposable greeter input')
 
 
@@ -269,6 +271,7 @@ loginctl show-user pimrig -p Linger -p Sessions
 """, 50)
 
 def prepare_autologin(bench, label):
+    bench.admit('autologin', label)
     bench.send(label + '-autologin-configuration', '''
 set -eu
 cat > /etc/sddm.conf.d/97-pim66-autologin.conf <<'AUTO_LOGIN'
