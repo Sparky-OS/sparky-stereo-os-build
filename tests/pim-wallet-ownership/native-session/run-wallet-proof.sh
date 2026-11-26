@@ -74,7 +74,7 @@ if [ -n "$predecessor" ] && [ "${PIM66_SMOKE:-0}" != 1 ]; then
         printf '%s\t%s\n%s\n' "$(date -u +%FT%TZ)" "$load" "$disk" >> "$output/admission.log"
         root_available=$(awk 'NR==2 { print $1 }' <<<"$disk")
         if (( root_available >= 15 * 1024 * 1024 * 1024 )) &&
-           awk '{ exit !($1 <= 30) }' <<<"$load"; then
+           awk '{ exit !($1 <= 30 && $2 <= 30) }' <<<"$load"; then
             break
         fi
         printf 'Waiting for the replay disk and load conditions. Host load %s, root free %s bytes.\n' "$load" "$root_available"

@@ -193,17 +193,24 @@ def console(bench, label, keep_desktop=False, password=None):
     bench.send(label + '-console-submission', 'date -u +console_submit_ms=%s%3N')
     bench.qmp_keys(['ret'])
     bench.send(label + '-pam', '''
-for step in $(seq 36); do
+deadline=$(( $(date -u +%s) + 90 ))
+while test "$(date -u +%s)" -lt "$deadline"; do
     console=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && /tty3/ {print $1; exit}')
     if test -n "$console"; then
-        date -u +console_logind_ready_ms=%s%3N
-        loginctl show-session "$console" -p Service -p Type -p TTY
-        exit 0
+        state=$(loginctl show-session "$console" -p Service -p Type -p TTY)
+        if printf '%s\n' "$state" | grep -Fxq 'Service=login' &&
+           printf '%s\n' "$state" | grep -Fxq 'TTY=tty3'; then
+            date -u +console_logind_ready_ms=%s%3N
+            printf '%s\n' "$state"
+            exit 0
+        fi
     fi
-    sleep .5
+    sleep 1
 done
+loginctl list-sessions --no-legend
+journalctl -b --no-pager -n 20 _COMM=login
 exit 1
-''', 30)
+''', 150)
 
 
 def unlock(bench, label):

@@ -81,7 +81,7 @@ class Bench:
             formatted = ' '.join(f'{value:.2f}' for value in load)
             if self.load_limit is None:
                 return stamp, formatted
-            ready = load[0] <= self.load_limit
+            ready = max(load[:2]) <= self.load_limit
             with (self.output / 'case-admission.tsv').open('a') as receipt:
                 print(stamp, action, label, formatted, 'ready' if ready else 'wait', sep='\t', file=receipt)
             if ready:
