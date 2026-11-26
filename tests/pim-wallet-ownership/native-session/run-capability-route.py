@@ -170,21 +170,7 @@ def wait_for_prompt_paint(bench, label, socket, baseline):
 def answer_native_prompt(bench, label, password):
     bench.send(label + '-watch', f'''
 source {TEST}/guest-session.sh
-script=/run/pim66-native-wallet-window.js
-cat > "$script" <<'PIM66_WINDOW'
-function reportWallet(window) {{
-    const name = String(window.resourceClass).toLowerCase();
-    if ((name === "ksecretd" || name === "org.kde.ksecretd") &&
-            !window.hidden && window.frameGeometry.width > 32) {{
-        callDBus("org.sparkyos.Pim66Prompt", "/org/sparkyos/Pim66Prompt",
-                 "org.sparkyos.Pim66Prompt", "Mapped", String(Date.now()));
-    }}
-}}
-workspace.windowAdded.connect(window => {{
-    reportWallet(window);
-    window.frameGeometryChanged.connect(() => reportWallet(window));
-}});
-PIM66_WINDOW
+script={TEST}/wallet-window.js
 client python3 -IB {TEST}/wallet-prompt-watch.py {label} >/run/pim66-native-wallet-mapping 2>&1 </dev/null &
 for tick in $(seq 45); do
     if client busctl --user status org.sparkyos.Pim66Prompt >/dev/null 2>&1; then break; fi
@@ -568,7 +554,9 @@ def expect_login(bench, side, case, result):
             return False
         observed = re.search(r'prompt_ms=(\d+)', receipt.read_text())
         painted = re.search(r'central_pixels_changed=(\d+) samples=(\d+)', scanout.read_text())
-        if (observed is None or int(observed[1]) >= 2000 or painted is None
+        # The native compositor test gates the absolute duration. This receipt
+        # records the guest wall time and requires the real login's painted UI.
+        if (observed is None or painted is None
                 or int(painted[1]) <= int(painted[2]) * 0.08):
             return False
     owner = 'gnome-keyring-daemon' if case in ('console', 'console-plasma', 'ssh') else 'ksecretd'
@@ -613,6 +601,12 @@ def main():
     started = route.now(), os.getloadavg()
     bench.check_network()
     route.session.publish_inputs(bench, args.legacy)
+    if args.predecessor is not None:
+        native = args.output.parent / 'native-prompt' / 'result.tsv'
+        if native.is_file():
+            summary = native.read_text().strip()
+            record(bench, 'native protected wallet prompt', ('locked with no application input', '-'),
+                   (summary, '../native-prompt/result.tsv; ../native-prompt/prompt.png'), started)
     if args.predecessor is not None and os.environ.get('PIM66_SMOKE') == '1':
         return 0 if compare_successor(bench, args.predecessor, args.candidate, started) else 1
     legacy_hash = publish(args.legacy)

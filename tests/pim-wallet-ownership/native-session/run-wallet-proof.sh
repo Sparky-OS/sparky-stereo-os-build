@@ -190,6 +190,20 @@ if [ -n "$cohort" ]; then
     fi
     printf '%s\n' "$look_status" > "$output/look-exit-code.txt"
 fi
+native_status=0
+if [ -n "$predecessor" ]; then
+    mkdir "$bench/guest/native-prompt" "$output/native-prompt"
+    cp "$capability" "$bench/guest/native-prompt.deb"
+    printf '%s\t%s\n' "$(date -u +%FT%TZ)" "$(cut -d' ' -f1-3 /proc/loadavg)" > "$output/native-prompt/load.tsv"
+    docker exec "$prep" sh -ec '
+        dpkg-deb -x /bench/native-prompt.deb /run/pim66-native-prompt-input
+        chown pimrig:pimrig /bench/native-prompt
+        exec runuser -u pimrig -- dbus-run-session bash /rig/native-session/measure-native-prompt.sh \
+            /run/pim66-native-prompt-input/usr/share/sparky-stereo-wallet-session/live-wallet /bench/native-prompt
+    ' > "$output/native-prompt/fixture.log" 2>&1 || native_status=$?
+    cp -a "$bench/guest/native-prompt/." "$output/native-prompt/"
+    printf '%s\n' "$native_status" > "$output/native-prompt/exit-code.txt"
+fi
 # The guest filesystem and boot files are now complete. QEMU uses the copies
 # under /bench and needs none of the preparation container's duplicate files.
 docker exec "$prep" sh -ec '
@@ -202,4 +216,5 @@ proof_child=$!
 wait "$proof_child" || proof_status=$?
 proof_child=
 if [ "$proof_status" -ne 0 ]; then exit "$proof_status"; fi
+if [ "$native_status" -ne 0 ]; then exit "$native_status"; fi
 exit "$look_status"
