@@ -131,6 +131,42 @@ def graphical_request(bench, label):
         return pending.result()
 
 
+def prompt_frame_sample(bench, socket, name):
+    frame = bench.vm / name
+    route.session.qmp_session(socket, [('screendump', {'filename': '/bench/' + name, 'format': 'ppm'})])
+    try:
+        kind, size, maximum, pixels = frame.read_bytes().split(b'\n', 3)
+        width, height = map(int, size.split())
+        if kind != b'P6' or maximum != b'255' or len(pixels) != width * height * 3:
+            raise RuntimeError('The wallet dialog capture is not an RGB scanout')
+        sample = []
+        for y in range(height // 4, 3 * height // 4, 16):
+            for x in range(width // 4, 3 * width // 4, 16):
+                offset = 3 * (y * width + x)
+                sample.append(pixels[offset:offset + 3])
+        return sample
+    finally:
+        frame.unlink(missing_ok=True)
+
+
+def wait_for_prompt_paint(bench, label, socket, baseline):
+    deadline = time.monotonic() + 10
+    while True:
+        sample = prompt_frame_sample(bench, socket, label + '-prompt.ppm')
+        changed = sum(sum(abs(first - second) for first, second in zip(before, after)) > 20
+                      for before, after in zip(baseline, sample))
+        if changed > len(baseline) * 0.08:
+            break
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(.25)
+    (bench.output / (label + '-scanout.txt')).write_text(
+        f'{route.now()} central_pixels_changed={changed} samples={len(baseline)}\n')
+    frame = f'{label}-native-prompt.png'
+    route.session.qmp_session(socket, [('screendump', {'filename': '/bench/' + frame, 'format': 'png'})])
+    (bench.vm / frame).replace(bench.output / frame)
+
+
 def answer_native_prompt(bench, label, password):
     bench.send(label + '-watch', f'''
 source {TEST}/guest-session.sh
@@ -161,18 +197,15 @@ client busctl --user call org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Scrip
     client busctl --user call org.kde.KWin "/$id" org.kde.kwin.Script run
 ''', 45)
     marker = f'GET /pim66-prompt-{label} '
+    socket = bench.vm / f'{bench.active}.qmp.sock'
+    baseline = prompt_frame_sample(bench, socket, label + '-prompt.ppm')
     with ThreadPoolExecutor(max_workers=1) as workers:
         pending = workers.submit(route.request, bench, label, False, 90, True)
         while not pending.done():
             transfer = bench.fixture / 'transfer.log'
             if transfer.is_file() and marker in transfer.read_text(errors='replace'):
-                # KWin emits windowAdded before QEMU's virtual output presents it.
-                # Capture the painted window before entering the synthetic password.
-                time.sleep(1.5)
-                frame = f'{label}-native-prompt.png'
-                socket = bench.vm / f'{bench.active}.qmp.sock'
-                route.session.qmp_session(socket, [('screendump', {'filename': '/bench/' + frame, 'format': 'png'})])
-                (bench.vm / frame).replace(bench.output / frame)
+                # KWin can map the window before the virtual display paints it.
+                wait_for_prompt_paint(bench, label, socket, baseline)
                 bench.qmp_keys([*password, 'ret'])
                 break
             time.sleep(.12)
@@ -529,10 +562,14 @@ def expect_login(bench, side, case, result):
                 and receipt.is_file() and 'The Problems engine stored the no-login-session reason.' in receipt.read_text())
     if case in ('autologin', 'changed-password', 'own-password'):
         receipt = bench.output / (label + '-prompt.txt')
-        if not receipt.is_file():
+        scanout = bench.output / (label + '-scanout.txt')
+        frame = bench.output / (label + '-native-prompt.png')
+        if not (receipt.is_file() and scanout.is_file() and frame.is_file()):
             return False
         observed = re.search(r'prompt_ms=(\d+)', receipt.read_text())
-        if observed is None or int(observed[1]) >= 2000:
+        painted = re.search(r'central_pixels_changed=(\d+) samples=(\d+)', scanout.read_text())
+        if (observed is None or int(observed[1]) >= 2000 or painted is None
+                or int(painted[1]) <= int(painted[2]) * 0.08):
             return False
     owner = 'gnome-keyring-daemon' if case in ('console', 'console-plasma', 'ssh') else 'ksecretd'
     return summary.startswith(f'credential pass, {owner},') and summary.endswith('VLC pass')

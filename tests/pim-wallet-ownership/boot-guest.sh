@@ -5,7 +5,11 @@ endpoint=${2:?fixture address required}
 cpus=${3:-2}
 case "$label" in *[!a-z0-9-]*|'') exit 2;; esac
 case "$endpoint" in *[!0-9.]*|'') exit 2;; esac
-case "$cpus" in 2|3) ;; *) exit 2;; esac
+case "$cpus" in
+    2) accelerator=tcg,thread=multi ;;
+    3) accelerator=tcg,thread=multi,tb-size=1536 ;;
+    *) exit 2 ;;
+esac
 cd /bench
 date -u
 ip -4 route show
@@ -23,7 +27,8 @@ case "$label" in
     *-console|*-console-plasma|*-ssh|*-linger|*-missing-socket|*-engine-changed-password|*-engine-own-password)
         target=multi-user.target;;
 esac
-exec qemu-system-x86_64 -accel tcg,thread=multi -cpu max -smp "$cpus" -m 4608 \
+printf 'qemu_accelerator=%s vcpus=%s\n' "$accelerator" "$cpus"
+exec qemu-system-x86_64 -accel "$accelerator" -cpu max -smp "$cpus" -m 4608 \
     -kernel /bench/vmlinuz -initrd /bench/initrd \
     -append "root=/dev/vda rw console=ttyS0 net.ifnames=0 systemd.show_status=0 systemd.unit=$target quiet" \
     -drive "file=$label.qcow2,format=qcow2,if=virtio" \

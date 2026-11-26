@@ -37,8 +37,8 @@ if [ -n "$predecessor" ] && [ -z "$capability" ]; then
 fi
 guest_cpus=${PIM66_BENCH_VCPUS:-2}
 case "$guest_cpus" in
-    2) helper_cpus=1 ;;
-    3) helper_cpus=.5 ;;
+    2) helper_cpus=1; translation_cache=default ;;
+    3) helper_cpus=0.5; translation_cache=1536 ;;
     *) printf 'The replay guest can use two or three virtual CPUs.\n' >&2; exit 2 ;;
 esac
 here=$(cd "$(dirname "$0")" && pwd)
@@ -56,6 +56,7 @@ mkdir "$output"
     printf 'commit\t%s\n' "$(git -C "$here" rev-parse HEAD)"
     printf 'start\t%s\n' "$(date -u +%FT%TZ)"
     printf 'qemu_vcpus\t%s\n' "$guest_cpus"
+    printf 'qemu_translation_cache_mib\t%s\n' "$translation_cache"
     printf 'kwin_software_painter\t%s\n' "${PIM66_BENCH_QPAINTER:-0}"
     sha256sum "$archive"
     if [ -n "$predecessor" ]; then sha256sum "$predecessor"; fi
