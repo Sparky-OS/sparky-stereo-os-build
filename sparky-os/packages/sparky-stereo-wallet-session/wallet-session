@@ -1,20 +1,20 @@
 #!/usr/bin/python3
 """Select the provider on demand and carry saved items as their owner."""
 import os
-from pathlib import Path
-import subprocess
 import sys
 import time
 
 import dbus
+
 PACKAGE = 'sparky-stereo-wallet-session'
 PUBLIC = 'org.freedesktop.secrets'
 WALLET = 'org.kde.secretservicecompat'
-DATA = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share')
-STATE = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
-RECORD = STATE / PACKAGE / 'carried'
-PREFER_WALLET = Path.home() / '.local/state' / PACKAGE / 'prefer-wallet'
-RUNTIME = Path(os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}')
+HOME = os.path.expanduser('~')
+DATA = os.environ.get('XDG_DATA_HOME') or os.path.join(HOME, '.local/share')
+STATE = os.environ.get('XDG_STATE_HOME') or os.path.join(HOME, '.local/state')
+RECORD = os.path.join(STATE, PACKAGE, 'carried')
+PREFER_WALLET = os.path.join(HOME, '.local/state', PACKAGE, 'prefer-wallet')
+RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'
 LOGIN = 'org.freedesktop.login1'
 LOGIN_ROOT = '/org/freedesktop/login1'
 
@@ -24,11 +24,16 @@ class RouteError(RuntimeError):
 
 
 def native_wallet_enabled():
+    import subprocess
+
     for group, key in (('Wallet', 'Enabled'), ('KSecretD', 'Enabled'),
                        ('org.freedesktop.secrets', 'apiEnabled')):
-        result = subprocess.run(['kreadconfig6', '--file', 'kwalletrc',
-                                 '--group', group, '--key', key,
-                                 '--default', 'true', '--type', 'bool'], timeout=4)
+        try:
+            result = subprocess.run(['kreadconfig6', '--file', 'kwalletrc',
+                                     '--group', group, '--key', key,
+                                     '--default', 'true', '--type', 'bool'], timeout=4)
+        except subprocess.TimeoutExpired as error:
+            raise RouteError('wallet-preference-unavailable') from error
         if result.returncode == 1:
             return False
         if result.returncode != 0:
@@ -38,10 +43,12 @@ def native_wallet_enabled():
 
 def original_fingerprint():
     digest = None
-    for directory in (DATA / 'keyrings', Path.home() / '.gnome2/keyrings'):
-        if not directory.is_dir():
+    for directory in (os.path.join(DATA, 'keyrings'), os.path.join(HOME, '.gnome2/keyrings')):
+        if not os.path.isdir(directory):
             continue
-        for item in sorted(directory.iterdir()):
+        from pathlib import Path
+
+        for item in sorted(Path(directory).iterdir()):
             if item.is_symlink():
                 raise RouteError('original-keyring-symlink')
             if item.is_file():
@@ -57,16 +64,19 @@ def original_fingerprint():
 
 def completed(fingerprint):
     try:
-        return RECORD.read_text().strip() == fingerprint
+        with open(RECORD, encoding='utf-8') as record:
+            return record.read().strip() == fingerprint
     except FileNotFoundError:
         return False
 
 
 def write_record(fingerprint):
+    from pathlib import Path
     import tempfile
 
-    RECORD.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode='w', dir=RECORD.parent, delete=False) as stream:
+    directory = os.path.dirname(RECORD)
+    os.makedirs(directory, mode=0o700, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode='w', encoding='ascii', dir=directory, delete=False) as stream:
         path = Path(stream.name)
         try:
             stream.write(fingerprint + '\n')
@@ -105,13 +115,15 @@ def login_kind():
 
 
 def display_ready(bus):
+    from pathlib import Path
+
     environment = bus.call_blocking('org.freedesktop.systemd1', '/org/freedesktop/systemd1',
                                     'org.freedesktop.DBus.Properties', 'Get', 'ss',
                                     ('org.freedesktop.systemd1.Manager', 'Environment'), timeout=0.4)
     environment = dict(line.split('=', 1) for line in environment if '=' in line)
     wayland = environment.get('WAYLAND_DISPLAY')
     x11 = environment.get('DISPLAY', '')
-    if wayland and (RUNTIME / wayland).is_socket():
+    if wayland and (Path(RUNTIME) / wayland).is_socket():
         return True
     if x11.startswith(':'):
         number = x11[1:].split('.', 1)[0]
@@ -123,7 +135,9 @@ def start_gnome(reason):
     # A GNOME login can add items after a completed carry. Rearm the
     # graphical carry before this login can perform its first write.
     try:
-        PREFER_WALLET.unlink(missing_ok=True)
+        os.unlink(PREFER_WALLET)
+    except FileNotFoundError:
+        pass
     except OSError as error:
         print(f'Sparky Wallet could not rearm the carry: {type(error).__name__}', file=sys.stderr)
     print(f'Sparky Wallet selected GNOME Keyring: {reason}.', file=sys.stderr)
@@ -132,13 +146,15 @@ def start_gnome(reason):
 
 
 def seed_live_wallet():
-    options = Path('/proc/cmdline').read_text().split()
-    if ('boot=live' not in options or not Path('/run/live/medium').is_dir()
+    with open('/proc/cmdline') as cmdline:
+        options = cmdline.read().split()
+    if ('boot=live' not in options or not os.path.isdir('/run/live/medium')
             or any(option == 'persistence' or option.startswith('persistence=') for option in options)):
         return
+    from pathlib import Path
     import shutil
 
-    destination = DATA / 'kwalletd'
+    destination = Path(DATA) / 'kwalletd'
     if destination.is_symlink() or any(destination.glob('*.kwl')) or any(destination.glob('*.salt')):
         return
     destination.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -207,13 +223,14 @@ def wait_for_wallet(bus, name, timeout):
 
 
 def wait_for_wallet_save(target, collection, since):
+    from pathlib import Path
     from wallet_carry import COLLECTION
 
     label = target.properties(collection, COLLECTION)['Label']
     # KWallet's Backend::encodeWalletName uses a semicolon for byte escapes.
     allowed = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789^&'@{}[],$=!-#()%.+_\r\n\t\f\v "
     name = ''.join(chr(byte) if byte in allowed else f';{byte:02X}' for byte in label.encode())
-    encrypted_wallet = DATA / 'kwalletd' / (name + '.kwl')
+    encrypted_wallet = Path(DATA) / 'kwalletd' / (name + '.kwl')
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
         try:
@@ -243,14 +260,16 @@ def run_carry(bus):
                 and display_ready(bus) and native_wallet_enabled()):
             start_wallet(bus)
         return
+    from pathlib import Path
     from wallet_carry import Provider, carry
 
     if not native_wallet_enabled():
         clear_carry_problem()
         return
+    preference = Path(PREFER_WALLET)
     if completed(fingerprint):
-        PREFER_WALLET.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        PREFER_WALLET.touch(mode=0o600)
+        preference.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        preference.touch(mode=0o600)
         return
     # Both daemons use the credentials already delivered through their own PAM modules.
     bus.call_blocking('org.freedesktop.DBus', '/org/freedesktop/DBus',
@@ -262,37 +281,43 @@ def run_carry(bus):
         copied = carry(source, target, lambda: original_fingerprint() == fingerprint,
                        lambda path, since: wait_for_wallet_save(target, path, since))
     write_record(fingerprint)
-    PREFER_WALLET.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    PREFER_WALLET.touch(mode=0o600)
+    preference.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    preference.touch(mode=0o600)
     clear_carry_problem()
     print(f'Sparky Wallet carry verified {copied} new items.')
 
 
 def record_failure(operation, error):
-    from sparky_stereo_problems import PERSON, Failed, keep
-
     reason = str(error) if isinstance(error, RuntimeError) else type(error).__name__
     print(f'Sparky Wallet {operation} failed: {reason}', file=sys.stderr)
+    executable = '/usr/bin/sparky-stereo-problems'
+    command = [executable, 'keep', '--person', '--quiet', '--severity', 'degraded']
     if operation == 'carry':
+        import json
+
         if reason in ('collection-locked', 'item-locked'):
             message = 'LOCAL2'
         elif reason in ('item-read-back-mismatch', 'wallet-contents-read-back-mismatch', 'source-changed-during-probe'):
             message = 'LOCAL3'
         else:
             message = 'LOCAL4'
-        actions = [{'id': 'retry', 'label': ['LOCAL5'],
-                    'command': ['/usr/bin/systemctl', '--user', 'start', 'sparky-wallet-carry.service']}]
+        problem = 'carry'
+        action = {'id': 'retry', 'label': ['LOCAL5'],
+                  'command': ['/usr/bin/systemctl', '--user', 'start', 'sparky-wallet-carry.service']}
+        command.extend(['--action', json.dumps(action)])
     else:
         message = {
             'no-login-session': 'LOCAL7',
             'graphical-display-unavailable': 'LOCAL8',
         }.get(reason, 'LOCAL6')
-        actions = []
-    problem = 'carry' if operation == 'carry' else 'activation'
+        problem = 'activation'
+    command.extend([PACKAGE, problem, message])
     try:
-        keep(PACKAGE, problem, message, scope=PERSON, severity='degraded', actions=actions)
-    except Failed:
-        print('Sparky Wallet could not save the problem record.', file=sys.stderr)
+        if os.spawnv(os.P_WAIT, executable, command) == 0:
+            return
+    except OSError:
+        pass
+    print('Sparky Wallet could not save the problem record.', file=sys.stderr)
 
 
 def main():
@@ -306,7 +331,7 @@ def main():
             seed_live_wallet()
         else:
             return 2
-    except (OSError, subprocess.SubprocessError, dbus.DBusException, RuntimeError) as error:
+    except (OSError, dbus.DBusException, RuntimeError) as error:
         record_failure(operation, error)
         return 1
     return 0
