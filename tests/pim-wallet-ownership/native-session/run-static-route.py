@@ -199,8 +199,9 @@ while test "$(date -u +%s)" -lt "$deadline"; do
     if test -n "$console"; then
         state=$(loginctl show-session "$console" -p Service -p Type -p TTY)
         if printf '%s\n' "$state" | grep -Fxq 'Service=login' &&
-           printf '%s\n' "$state" | grep -Fxq 'TTY=tty3'; then
-            date -u +console_logind_ready_ms=%s%3N
+           printf '%s\n' "$state" | grep -Fxq 'TTY=tty3' &&
+           pgrep -u pimrig -t tty3 -fx -- '-bash' >/dev/null; then
+            date -u +console_login_ready_ms=%s%3N
             printf '%s\n' "$state"
             exit 0
         fi

@@ -26,7 +26,8 @@ case "$1" in
             login_id=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && /tty3/ {print $1; exit}')
         fi
         loginctl show-session "$login_id" -p Service -p Type -p TTY -p TimestampMonotonic
-        for tick in $(seq 30); do
+        deadline=$(( $(date -u +%s) + 20 ))
+        while test "$(date -u +%s)" -lt "$deadline"; do
             test ! -S "$runtime/kwallet5.socket" || break
             sleep .2
         done

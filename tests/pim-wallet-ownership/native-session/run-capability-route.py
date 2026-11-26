@@ -44,7 +44,7 @@ def measure_engine(bench, case, digest):
             set_login_password(bench, alternate)
         route.console(bench, label + '-seed', password=alternate if case == 'own-password' else original)
         handoff = bench.send(label + '-seed-native', f'bash {TEST}/measure-native-engine.sh handoff',
-                             35, allow_failure=True)
+                             65, allow_failure=True)
         seed = route.request(bench, label + '-seed')
         if handoff.returncode or seed.returncode or 'Exe=/usr/bin/ksecretd' not in seed.stdout:
             return 'not run, native KDE store could not be seeded', label + '-seed.txt; ' + label + '-seed-native.txt'
@@ -76,7 +76,7 @@ grep '^ssh_session_open_ms=' /run/pim66-ssh-session.log
         find_session = 'ssh_session=\n'
     handoff = bench.send(label + '-native', find_session +
                          f'bash {TEST}/measure-native-engine.sh handoff "$ssh_session"',
-                         35, allow_failure=True)
+                         65, allow_failure=True)
     result = route.request(bench, label, ssh=case == 'ssh')
     app = route.applications(bench, label, ssh=case == 'ssh')
     answer, files = route.text_report(bench, label, result, app)
