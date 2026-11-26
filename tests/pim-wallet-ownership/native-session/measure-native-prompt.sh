@@ -121,7 +121,9 @@ painted=$(sed -n 's/^native_prompt_painted_ms=//p' "$proof/window.log")
 test "$status" -eq 124
 grep -Eq '[[:space:]]Unlock$' "$proof/requests.tsv"
 grep -Eq '[[:space:]]Prompt$' "$proof/requests.tsv"
-test -n "$mapped" && test -n "$painted" && test -s "$proof/prompt.png"
+test -n "$mapped"
+test -n "$painted"
+test -s "$proof/prompt.png"
 printf 'native KDE dialog mapped in %s ms and captured in %s ms\n' \
     "$((mapped - begin))" "$((painted - begin))" > "$proof/result.tsv"
 test "$begin" -le "$mapped" && test "$mapped" -le "$painted" && test "$((painted - begin))" -lt 2000

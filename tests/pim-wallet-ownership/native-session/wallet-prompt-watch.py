@@ -68,8 +68,7 @@ class PromptWatch(dbus.service.Object):
         self.seen = True
         print(f'native_prompt_mapped_ms={stamp}', flush=True)
         if self.output:
-            captured = capture_active_window(self.bus, self.output)
-            print(f'native_prompt_painted_ms={captured}', flush=True)
+            GLib.idle_add(self.capture)
             return
         # The fixture HTTP server records this request even though the path is absent.
         try:
@@ -78,6 +77,15 @@ class PromptWatch(dbus.service.Object):
         except HTTPError as error:
             if error.code != 404:
                 raise
+
+    def capture(self):
+        try:
+            captured = capture_active_window(self.bus, self.output)
+        except (OSError, RuntimeError, dbus.DBusException) as error:
+            print(f'native_prompt_capture_error={error}', flush=True)
+        else:
+            print(f'native_prompt_painted_ms={captured}', flush=True)
+        return GLib.SOURCE_REMOVE
 
 
 def main():
