@@ -21,6 +21,7 @@ FIXTURE = route.session.FIXTURE
 CASES = ('sddm', 'autologin', 'live', 'console-plasma', 'console', 'ssh',
          'ssh-over-plasma', 'second-login', 'screen-unlock', 'changed-password',
          'own-password', 'linger')
+TEXT_CASES = ('console-plasma', 'console', 'ssh')
 
 
 def publish(archive):
@@ -522,6 +523,16 @@ def expect_login(bench, side, case, result):
     if side != 'successor':
         if case in ('autologin', 'live', 'changed-password', 'own-password', 'linger'):
             return summary.startswith('credential fail,')
+        # The earlier text route can miss the entire request budget. That
+        # observed regression is red only when the real store reached GNOME.
+        if (side == 'predecessor' and case in TEXT_CASES
+                and summary.startswith('credential fail, gnome-keyring-daemon,')):
+            receipt = bench.output / f'{side}-{case}.txt'
+            if not receipt.is_file():
+                return False
+            text = receipt.read_text()
+            return (re.search(r'^store_exit=124 store_ms=\d+$', text, re.M) is not None and
+                    re.search(r'^lookup_exit=[1-9]\d* lookup_ms=\d+ match=no$', text, re.M) is not None)
         return summary.startswith('credential pass,') and summary.endswith('VLC pass')
     label = f'{side}-{case}'
     if case == 'linger':
@@ -540,7 +551,7 @@ def expect_login(bench, side, case, result):
         # records the guest wall time and requires the real login's painted UI.
         if observed is None or not wallet_prompt_visible(text.read_text()):
             return False
-    owner = 'gnome-keyring-daemon' if case in ('console', 'console-plasma', 'ssh') else 'ksecretd'
+    owner = 'gnome-keyring-daemon' if case in TEXT_CASES else 'ksecretd'
     return summary.startswith(f'credential pass, {owner},') and summary.endswith('VLC pass')
 
 
