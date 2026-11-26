@@ -434,20 +434,23 @@ def timing_sample(bench, label, digest):
     start = clocks.get('login_submit_ms')
     bus = clocks.get('bus_socket_ready_ms')
     ready = clocks.get('desktop_usable_ms')
+    if desktop.returncode or start is None or bus is None or ready is None or not start <= bus <= ready:
+        return stamp, load, 'not run', 'not run', 'not run'
+    credential = route.request(bench, label + '-first-request')
+    first_store = re.search(r'^store_exit=0 store_ms=(\d+)$', credential.stdout, re.M)
     bench.send(label + '-wallet-startup', f'''
 source {TEST}/guest-session.sh
 client systemctl --user show dbus.socket sparky-wallet-carry.service sparky-wallet-activate.service \
     -p Id -p Wants -p ActiveEnterTimestampMonotonic -p ExecMainStartTimestampMonotonic -p ExecMainExitTimestampMonotonic || :
 journalctl -b _UID="$uid" -o short-unix --no-pager --grep='Sparky Wallet|sparky-wallet-(carry|activate)'
 ''', 35, allow_failure=True)
-    if desktop.returncode or start is None or bus is None or ready is None or not start <= bus <= ready:
-        return stamp, load, 'not run', 'not run'
-    return stamp, load, bus - start, ready - start
+    store_ms = int(first_store[1]) if not credential.returncode and first_store else 'not run'
+    return stamp, load, bus - start, ready - start, store_ms
 
 
 def paired_timing(bench, candidate, started):
     path = bench.output / 'timing-pairs.tsv'
-    path.write_text('pair\tside\tstart_utc\thost_load\tbus_ms\tdesktop_ms\n')
+    path.write_text('pair\tside\tstart_utc\thost_load\tbus_ms\tdesktop_ms\tfirst_store_ms\n')
     passed = True
     differences = []
     for index in range(1, 11):
@@ -458,7 +461,7 @@ def paired_timing(bench, candidate, started):
                 sample = timing_sample(bench, label, digest)
             except (OSError, RuntimeError) as error:
                 (bench.output / (label + '-error.txt')).write_text(str(error) + '\n')
-                sample = (route.now(), '-', 'not run', 'not run')
+                sample = (route.now(), '-', 'not run', 'not run', 'not run')
             finally:
                 discard_guest(bench)
             with path.open('a') as stream:
@@ -470,19 +473,19 @@ def paired_timing(bench, candidate, started):
         valid = all(isinstance(sample, int) for sample in (*red, *green))
         passed &= valid
         if valid:
-            differences.append((index, green[0] - red[0], green[1] - red[1]))
+            differences.append((index, *(new - old for old, new in zip(red, green))))
         record(bench, f'paired login {index:02d}',
-               (f'bus {red[0]} ms, desktop {red[1]} ms', path.name),
-               (f'bus {green[0]} ms, desktop {green[1]} ms', path.name), started)
+               (f'bus {red[0]} ms, desktop {red[1]} ms, first store {red[2]} ms', path.name),
+               (f'bus {green[0]} ms, desktop {green[1]} ms, first store {green[2]} ms', path.name), started)
     with (bench.output / 'timing-differences.tsv').open('w') as stream:
-        print('pair\tbus_delta_ms\tdesktop_delta_ms', file=stream)
+        print('pair\tbus_delta_ms\tdesktop_delta_ms\tfirst_store_delta_ms', file=stream)
         for sample in differences:
             print(*sample, sep='\t', file=stream)
     if differences:
-        _, bus, desktop = zip(*differences)
+        _, bus, desktop, first_store = zip(*differences)
         with (bench.output / 'timing-spread.tsv').open('w') as stream:
             print('measure\tpairs\tmedian_ms\tmin_ms\tmax_ms', file=stream)
-            for name, values in [('bus', bus), ('desktop', desktop)]:
+            for name, values in [('bus', bus), ('desktop', desktop), ('first_store', first_store)]:
                 print(name, len(values), median(values), min(values), max(values), sep='\t', file=stream)
     return passed
 
