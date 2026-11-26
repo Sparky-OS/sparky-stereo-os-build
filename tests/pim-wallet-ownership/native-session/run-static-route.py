@@ -216,12 +216,13 @@ exit 1
     if lock.returncode:
         raise RuntimeError('Plasma did not confirm the screen lock')
     password = bench.vm.joinpath('guest-login').read_text().strip()
+    socket = bench.vm / f'{bench.active}.qmp.sock'
+    wake = [('input-send-event', {'events': [{'type': 'btn', 'data': {'button': 'left', 'down': down}}]})
+            for down in (True, False)]
     for attempt in (1, 2):
         name = f'{label}-lock-form-{attempt}.png'
         deadline = time.monotonic() + 75
         while True:
-            # Wake the native greeter without inserting a visible character.
-            bench.qmp_keys(['shift'])
             frame, result = bench.read_greeter_frame(name)
             text = result.stdout.decode('utf-8', errors='replace')
             words = set(re.findall(r'[a-z]+', text.lower()))
@@ -238,6 +239,8 @@ journalctl -b --no-pager -o cat --grep='kscreenlocker|emergency mode|kde:auth' -
 """, 25, allow_failure=True)
                 raise RuntimeError('The native Plasma unlock form did not become readable')
             frame.unlink()
+            # The lock screen's MouseArea reveals the form on a pointer press.
+            session.qmp_session(socket, wake)
             time.sleep(2)
         bench.qmp_keys(['ctrl+a', 'backspace', *password, 'ret'])
         result = bench.send(label + f'-unlock-{attempt}', """
