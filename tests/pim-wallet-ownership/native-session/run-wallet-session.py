@@ -189,13 +189,13 @@ sleep 5
                                    'hold-time': 65}) for combo in keys]
         qmp_session(self.vm / f'{self.active}.qmp.sock', requests)
 
-    def read_greeter_frame(self, name):
+    def read_greeter_frame(self, name, *options):
         frame = self.vm / name
         qmp_session(self.vm / f'{self.active}.qmp.sock',
                     [('screendump', {'filename': '/bench/' + name, 'format': 'png'})])
         read = subprocess.run(
             ['docker', 'exec', '-i', '-e', 'OMP_THREAD_LIMIT=1', FIXTURE,
-             'timeout', '10', 'python3', '-IB', '/rig/wallet-prompt-ocr.py'],
+             'timeout', '10', 'python3', '-IB', '/rig/wallet-prompt-ocr.py', *options],
             input=frame.read_bytes(), capture_output=True)
         return frame, read
 

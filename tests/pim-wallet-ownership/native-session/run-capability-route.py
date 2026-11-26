@@ -555,7 +555,8 @@ def compare_successor(bench, predecessor, candidate, started):
     sides = (('published', None), ('predecessor', predecessor), ('successor', candidate))
     if smoke:
         requested = os.environ.get('PIM66_SMOKE_SIDE', 'successor')
-        sides = tuple((side, archive) for side, archive in sides if side == requested)
+        if requested != 'all':
+            sides = tuple((side, archive) for side, archive in sides if side == requested)
         if not sides:
             raise ValueError('Unknown exploratory login input')
     for side, archive in sides:

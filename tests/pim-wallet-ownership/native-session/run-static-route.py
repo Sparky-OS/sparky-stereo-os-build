@@ -223,10 +223,9 @@ exit 1
         name = f'{label}-lock-form-{attempt}.png'
         deadline = time.monotonic() + 75
         while True:
-            frame, result = bench.read_greeter_frame(name)
+            frame, result = bench.read_greeter_frame(name, 'lock-form')
             text = result.stdout.decode('utf-8', errors='replace')
-            words = set(re.findall(r'[a-z]+', text.lower()))
-            if result.returncode == 0 and 'password' in words and words.intersection(('pimrig', 'unlock', 'switch')):
+            if result.returncode == 0 and re.search(r'\bpassword\b', text, re.I):
                 frame.replace(bench.output / name)
                 (bench.output / f'{label}-lock-form-{attempt}.txt').write_text(text)
                 break
