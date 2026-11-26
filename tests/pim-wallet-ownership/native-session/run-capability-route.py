@@ -8,7 +8,6 @@ import re
 import secrets
 import shlex
 from statistics import median
-import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 from importlib.util import module_from_spec, spec_from_file_location
@@ -136,25 +135,19 @@ def wallet_prompt_visible(text):
     return 'kde wallet service' in ' '.join(words) and {'kdewallet', 'password'} <= set(words)
 
 
-def capture_wallet_prompt(bench, label, socket):
+def capture_wallet_prompt(bench, label):
     """Keep the exact photographed frame whose text identifies the protected wallet."""
     deadline = time.monotonic() + 30
     name = label + '-native-prompt.png'
-    frame = bench.vm / name
     while True:
-        route.session.qmp_session(socket, [('screendump', {'filename': '/bench/' + name, 'format': 'png'})])
-        result = subprocess.run(
-            ['docker', 'exec', '-i', '-e', 'OMP_THREAD_LIMIT=1', FIXTURE,
-             'timeout', '10', 'python3', '-IB', '/rig/wallet-prompt-ocr.py'],
-            input=frame.read_bytes(), capture_output=True)
+        frame, result = bench.read_greeter_frame(name)
         text = result.stdout.decode('utf-8', errors='replace')
         if result.returncode == 0 and wallet_prompt_visible(text):
             (bench.output / (label + '-prompt-text.txt')).write_text(text)
             frame.replace(bench.output / name)
             return
         if time.monotonic() >= deadline:
-            (bench.output / (label + '-unconfirmed-text.txt')).write_bytes(
-                result.stdout + result.stderr)
+            (bench.output / (label + '-unconfirmed-text.txt')).write_bytes(result.stdout + result.stderr)
             frame.replace(bench.output / (label + '-unconfirmed-frame.png'))
             raise RuntimeError('The protected KDE Wallet prompt was not readable in the captured frame')
         frame.unlink()
@@ -179,14 +172,13 @@ client busctl --user call org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Scrip
     client busctl --user call org.kde.KWin "/$id" org.kde.kwin.Script run
 ''', 45)
     marker = f'GET /pim66-prompt-{label} '
-    socket = bench.vm / f'{bench.active}.qmp.sock'
     with ThreadPoolExecutor(max_workers=1) as workers:
         pending = workers.submit(route.request, bench, label, False, 90, True)
         while not pending.done():
             transfer = bench.fixture / 'transfer.log'
             if transfer.is_file() and marker in transfer.read_text(errors='replace'):
                 # KWin can map the window before the virtual display paints it.
-                capture_wallet_prompt(bench, label, socket)
+                capture_wallet_prompt(bench, label)
                 bench.qmp_keys([*password, 'ret'])
                 break
             time.sleep(.12)
@@ -206,6 +198,12 @@ client busctl --user call org.kde.KWin /KWin org.kde.KWin supportInformation
 def ordinary_case(bench, side, digest, case):
     label = f'{side}-{case}'
     bench.boot(label)
+    if case == 'screen-unlock':
+        bench.send(label + '-lock-renderer', '''
+# Match the greeter's native software-rendering route on the emulated output.
+install -d /etc/environment.d
+printf '%s\n' 'QT_QUICK_BACKEND=software' >/etc/environment.d/96-pim66-lock-quick.conf
+''')
     route.configure(bench, digest, label)
     password = None
     if case in ('console', 'console-plasma'):

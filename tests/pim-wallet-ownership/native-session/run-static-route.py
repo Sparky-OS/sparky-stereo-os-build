@@ -203,6 +203,7 @@ exit 1
 def unlock(bench, label):
     lock = bench.send(label + '-lock', f"""
 source {TEST_DIR}/guest-session.sh
+client systemctl --user show-environment | grep -Fx 'QT_QUICK_BACKEND=software' || :
 plasma=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && $4=="seat0" {{ print $1; exit }}')
 test -n "$plasma"
 loginctl lock-session "$plasma"
@@ -216,9 +217,28 @@ exit 1
         raise RuntimeError('Plasma did not confirm the screen lock')
     password = bench.vm.joinpath('guest-login').read_text().strip()
     for attempt in (1, 2):
-        time.sleep(3)
-        bench.qmp_keys(['spc'])
-        time.sleep(3)
+        name = f'{label}-lock-form-{attempt}.png'
+        deadline = time.monotonic() + 75
+        while True:
+            # Wake the native greeter without inserting a visible character.
+            bench.qmp_keys(['shift'])
+            frame, result = bench.read_greeter_frame(name)
+            text = result.stdout.decode('utf-8', errors='replace')
+            words = set(re.findall(r'[a-z]+', text.lower()))
+            if result.returncode == 0 and 'password' in words and words.intersection(('pimrig', 'unlock', 'switch')):
+                frame.replace(bench.output / name)
+                (bench.output / f'{label}-lock-form-{attempt}.txt').write_text(text)
+                break
+            if time.monotonic() >= deadline:
+                frame.replace(bench.output / f'{label}-lock-unconfirmed.png')
+                (bench.output / f'{label}-lock-unconfirmed.txt').write_bytes(result.stdout + result.stderr)
+                bench.send(f'{label}-lock-greeter', """
+ps -eo pid,stat,comm | awk '$3 ~ /^kscreenlocker/'
+journalctl -b --no-pager -o cat --grep='kscreenlocker|emergency mode|kde:auth' -n 45 || :
+""", 25, allow_failure=True)
+                raise RuntimeError('The native Plasma unlock form did not become readable')
+            frame.unlink()
+            time.sleep(2)
         bench.qmp_keys(['ctrl+a', 'backspace', *password, 'ret'])
         result = bench.send(label + f'-unlock-{attempt}', """
 plasma=$(loginctl list-sessions --no-legend | awk '$3=="pimrig" && $4=="seat0" { print $1; exit }')
@@ -227,6 +247,8 @@ for tick in $(seq 30); do
     loginctl show-session "$plasma" -p LockedHint | grep -Fx LockedHint=no && exit
     sleep .5
 done
+loginctl show-session "$plasma" -p LockedHint -p State
+journalctl -b --no-pager -o cat --grep='kscreenlocker|emergency mode|kde:auth' -n 45 || :
 exit 1
 """, 30, allow_failure=True)
         if result.returncode == 0:

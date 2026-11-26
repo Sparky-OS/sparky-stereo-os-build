@@ -79,9 +79,8 @@ class Bench:
                            '{{(index .NetworkSettings.Networks "' + NET + '").IPAddress}}',
                            FIXTURE, capture_output=True).stdout.strip()
         for attempt in range(1, 4):
-            self.active = f'{self.tag}-{suffix}'
-            if attempt > 1:
-                self.active += f'-boot-{attempt}'
+            tag = self.tag if attempt == 1 else f'{self.tag}-boot-{attempt}'
+            self.active = f'{tag}-{suffix}'
             if self.try_guest_boot(endpoint):
                 break
             failed = self.active
@@ -189,6 +188,16 @@ sleep 5
         requests = [('send-key', {'keys': [{'type': 'qcode', 'data': key} for key in combo.split('+')],
                                    'hold-time': 65}) for combo in keys]
         qmp_session(self.vm / f'{self.active}.qmp.sock', requests)
+
+    def read_greeter_frame(self, name):
+        frame = self.vm / name
+        qmp_session(self.vm / f'{self.active}.qmp.sock',
+                    [('screendump', {'filename': '/bench/' + name, 'format': 'png'})])
+        read = subprocess.run(
+            ['docker', 'exec', '-i', '-e', 'OMP_THREAD_LIMIT=1', FIXTURE,
+             'timeout', '10', 'python3', '-IB', '/rig/wallet-prompt-ocr.py'],
+            input=frame.read_bytes(), capture_output=True)
+        return frame, read
 
     def switch_console(self, label, stop_sddm=False):
         stop = 'systemctl stop sddm.service' if stop_sddm else ':'
