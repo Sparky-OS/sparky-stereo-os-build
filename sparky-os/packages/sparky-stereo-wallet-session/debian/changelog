@@ -2,6 +2,7 @@ sparky-stereo-wallet-session (0.2.7~dev1) unstable; urgency=medium
 
   * Start the native desktop wallet for automatic logins and seed disposable live sessions.
   * Explain requests from a manager without a usable login session.
+  * Use libsystemd's native login query before starting a credential store.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 23:32:52 +0000
 

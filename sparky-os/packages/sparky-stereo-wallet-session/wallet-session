@@ -15,8 +15,7 @@ STATE = os.environ.get('XDG_STATE_HOME') or os.path.join(HOME, '.local/state')
 RECORD = os.path.join(STATE, PACKAGE, 'carried')
 PREFER_WALLET = os.path.join(HOME, '.local/state', PACKAGE, 'prefer-wallet')
 RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'
-LOGIN = 'org.freedesktop.login1'
-LOGIN_ROOT = '/org/freedesktop/login1'
+ACTIVATE = '/usr/libexec/' + PACKAGE + '/wallet-activation'
 
 
 class RouteError(RuntimeError):
@@ -87,33 +86,6 @@ def write_record(fingerprint):
             path.unlink(missing_ok=True)
 
 
-def login_kind():
-    login = dbus.SystemBus()
-    sessions = login.call_blocking(LOGIN, LOGIN_ROOT, LOGIN + '.Manager', 'ListSessionsEx', '', (), timeout=0.5)
-    kinds = set()
-    deadline = time.monotonic() + 0.6
-    for _, uid, _, _, _, session_class, _, _, _, path in sessions:
-        if uid != os.getuid() or session_class not in ('user', 'user-early', 'user-light', 'user-early-light'):
-            continue
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise RouteError('session-capabilities-unavailable')
-        properties = login.call_blocking(LOGIN, path, 'org.freedesktop.DBus.Properties',
-                                         'GetAll', 's', (LOGIN + '.Session',), timeout=remaining)
-        if properties.get('State') == 'closing':
-            continue
-        service = properties.get('Service', '')
-        if properties.get('Type') in ('wayland', 'x11') and service and service not in ('login', 'sshd'):
-            if not service.endswith('-autologin'):
-                return 'graphical'
-            kinds.add('automatic')
-        else:
-            kinds.add('text')
-    if 'automatic' in kinds:
-        return 'automatic'
-    return 'text' if 'text' in kinds else 'none'
-
-
 def display_ready(bus):
     from pathlib import Path
 
@@ -132,17 +104,7 @@ def display_ready(bus):
 
 
 def start_gnome(reason):
-    # A GNOME login can add items after a completed carry. Rearm the
-    # graphical carry before this login can perform its first write.
-    try:
-        os.unlink(PREFER_WALLET)
-    except FileNotFoundError:
-        pass
-    except OSError as error:
-        print(f'Sparky Wallet could not rearm the carry: {type(error).__name__}', file=sys.stderr)
-    print(f'Sparky Wallet selected GNOME Keyring: {reason}.', file=sys.stderr)
-    os.execv('/usr/bin/gnome-keyring-daemon',
-             ['gnome-keyring-daemon', '--start', '--foreground', '--components=secrets'])
+    os.execv(ACTIVATE, [ACTIVATE, '--gnome', reason])
 
 
 def seed_live_wallet():
@@ -183,12 +145,6 @@ def start_wallet(bus):
 def activate(bus):
     if bus.name_has_owner(PUBLIC):
         return
-    kind = login_kind()
-    if kind == 'none':
-        raise RouteError('no-login-session')
-    if kind == 'text':
-        start_gnome('the-login-cannot-unlock-kde-wallet')
-
     if not native_wallet_enabled():
         start_gnome('wallet-disabled-in-system-settings')
     fingerprint = original_fingerprint()
@@ -256,7 +212,7 @@ def run_carry(bus):
     if fingerprint is None:
         # Warm the native service once the automatic desktop has its display.
         # It creates or unlocks a persistent wallet only on an application request.
-        if (not bus.name_has_owner(PUBLIC) and login_kind() == 'automatic'
+        if (not bus.name_has_owner(PUBLIC) and os.spawnv(os.P_WAIT, ACTIVATE, [ACTIVATE, '--automatic']) == 0
                 and display_ready(bus) and native_wallet_enabled()):
             start_wallet(bus)
         return
@@ -307,7 +263,6 @@ def record_failure(operation, error):
         command.extend(['--action', json.dumps(action)])
     else:
         message = {
-            'no-login-session': 'LOCAL7',
             'graphical-display-unavailable': 'LOCAL8',
         }.get(reason, 'LOCAL6')
         problem = 'activation'

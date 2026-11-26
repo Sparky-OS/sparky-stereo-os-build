@@ -27,7 +27,7 @@ docker run --rm --pull=never --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINE
     printf "%s\n" "deb [signed-by=/usr/share/keyrings/sparky-wallet-build.asc] file:/repo mashtabba main" > /etc/apt/sources.list.d/sparky-wallet-build.list
     printf "%s\n" "Package: *" "Pin: release n=mashtabba" "Pin-Priority: 1001" > /etc/apt/preferences.d/sparky-wallet-build
     apt-get -o APT::Update::Error-Mode=any update
-    apt-get -yq --no-install-recommends install debhelper devscripts bubblewrap sparky-stereo-problems
+    apt-get -yq --no-install-recommends install debhelper devscripts bubblewrap libsystemd-dev sparky-stereo-problems
     bash /source/sparky-os/tests/supply-chain/test-wiring.sh > /out/test-wiring.log 2>&1
     bash /source/sparky-os/packages/sparky-stereo-wallet-session/build.sh
 '
