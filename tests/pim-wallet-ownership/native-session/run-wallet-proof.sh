@@ -47,6 +47,17 @@ output=$(realpath -m "$2")
 lane=/K3D/partners/queue/kde-pim-turbo-66
 scratch=/var/lib/sparky-lanes/kde-pim-turbo-66
 export DOCKER_HOST="unix://$lane/docker.sock"
+disk_root=/
+controller_cpus=0
+if [ "${PIM66_CONTAINER_CONTROLLER:-0}" = 1 ]; then
+    test -f /.dockerenv
+    disk_root=$scratch
+    controller_cpus=0.25
+    case "$guest_cpus" in
+        2) helper_cpus=0.875 ;;
+        3) helper_cpus=0.375 ;;
+    esac
+fi
 if [ -n "${PIM66_PREPARED:-}" ]; then
     exec python3 -IB "$here/$runner" "$PIM66_PREPARED" "$archive" "$output" "${runner_args[@]}"
 fi
@@ -56,6 +67,8 @@ mkdir "$output"
     printf 'commit\t%s\n' "$(git -C "$here" rev-parse HEAD)"
     printf 'start\t%s\n' "$(date -u +%FT%TZ)"
     printf 'qemu_vcpus\t%s\n' "$guest_cpus"
+    printf 'controller_cpus\t%s\n' "$controller_cpus"
+    printf 'helper_cpus_each\t%s\n' "$helper_cpus"
     printf 'qemu_translation_cache_mib\t%s\n' "$translation_cache"
     printf 'kwin_software_painter\t%s\n' "${PIM66_BENCH_QPAINTER:-0}"
     sha256sum "$archive"
@@ -69,7 +82,7 @@ if [ -n "$predecessor" ] && [ "${PIM66_SMOKE:-0}" != 1 ]; then
         exit 2
     fi
     while :; do
-        disk=$(df -B1 --output=avail / /mnt/build)
+        disk=$(df -B1 --output=avail "$disk_root" /mnt/build)
         load=$(cut -d' ' -f1-3 /proc/loadavg)
         printf '%s\t%s\n%s\n' "$(date -u +%FT%TZ)" "$load" "$disk" >> "$output/admission.log"
         root_available=$(awk 'NR==2 { print $1 }' <<<"$disk")
