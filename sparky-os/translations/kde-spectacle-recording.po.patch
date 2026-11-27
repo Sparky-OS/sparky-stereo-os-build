@@ -1,0 +1,554 @@
+Description: Install the recording catalogue keys on Spectacle 6.7.4
+Origin: upstream, https://invent.kde.org/plasma/spectacle/-/tree/d76f6cee8b5e4bee4ff076f6f52e184048556efb/po
+Author: KDE Localization teams
+Comment: Japanese keys missing upstream are translated for the edition.
+
+--- a/po/pl/spectacle.po
++++ b/po/pl/spectacle.po
+@@ -3113,3 +3113,58 @@
+ msgid "Stereo screenshots require KWin ScreenShot2 version 7 or later."
+ msgstr "Zrzuty stereoskopowe wymagają interfejsu KWin ScreenShot2 w wersji 7 lub nowszej."
+
++msgctxt "@info"
++msgid "The selected video format does not support audio."
++msgstr "Wybrany format nagrania nie obsługuje dźwięku."
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording"
++msgstr "Z dźwiękiem z domyślnego mikrofonu na nagraniu"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording."
++msgstr "Z dźwiękiem z domyślnego mikrofonu na nagraniu."
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording"
++msgstr "Z dźwiękiem, który obecnie jest odtwarzany na systemie na nagraniu"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording."
++msgstr "Z dźwiękiem, który obecnie jest odtwarzany na systemie na nagraniu."
++
++msgctxt "@info:tooltip"
++msgid "Show the mouse cursor in the screen recording."
++msgstr "Pokaż wskaźnik myszy na nagraniach ekranu."
++
++msgctxt "@info:tooltip"
++msgid "This feature is not supported on the current platform"
++msgstr "Ta rzecz nie jest obsługiwana na tej platformie"
++
++msgctxt "@info:tooltip title for recording tray icon"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle nagrywa z dźwiękiem"
++
++msgctxt "@option:check"
++msgid "Include mouse pointer"
++msgstr "Ze wskaźnikiem myszy"
++
++msgctxt "@option:check"
++msgid "Record microphone"
++msgstr "Nagraj mikrofon"
++
++msgctxt "@option:check"
++msgid "Record system audio"
++msgstr "Nagraj dźwięk systemowy"
++
++msgctxt "@option:check for recordings"
++msgid "Record microphone"
++msgstr "Nagraj mikrofon"
++
++msgctxt "@option:check for recordings"
++msgid "Record system audio"
++msgstr "Nagraj dźwięk systemowy"
++
++msgctxt "recording notification title"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle nagrywa z dźwiękiem"
+--- a/po/pt_BR/spectacle.po
++++ b/po/pt_BR/spectacle.po
+@@ -3020,3 +3020,58 @@
+ msgid "Stereo screenshots require KWin ScreenShot2 version 7 or later."
+ msgstr "Capturas estereoscópicas exigem KWin ScreenShot2 versão 7 ou posterior."
+
++msgctxt "@info"
++msgid "The selected video format does not support audio."
++msgstr "O formato de vídeo selecionado não suporta áudio."
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording"
++msgstr "Inclui o áudio do microfone padrão na gravação"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording."
++msgstr "Inclui o áudio do microfone padrão na gravação."
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording"
++msgstr "Inclui na gravação o áudio que está sendo reproduzido no sistema no momento"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording."
++msgstr "Inclui na gravação o áudio que está sendo reproduzido no sistema no momento."
++
++msgctxt "@info:tooltip"
++msgid "Show the mouse cursor in the screen recording."
++msgstr "Mostra o ponteiro do mouse na gravação da tela."
++
++msgctxt "@info:tooltip"
++msgid "This feature is not supported on the current platform"
++msgstr "Esta funcionalidade não é compatível com a plataforma atual"
++
++msgctxt "@info:tooltip title for recording tray icon"
++msgid "Spectacle is Recording with Sound"
++msgstr "O Spectacle está gravando com som"
++
++msgctxt "@option:check"
++msgid "Include mouse pointer"
++msgstr "Incluir ponteiro do mouse"
++
++msgctxt "@option:check"
++msgid "Record microphone"
++msgstr "Gravar microfone"
++
++msgctxt "@option:check"
++msgid "Record system audio"
++msgstr "Gravar áudio do sistema"
++
++msgctxt "@option:check for recordings"
++msgid "Record microphone"
++msgstr "Gravar microfone"
++
++msgctxt "@option:check for recordings"
++msgid "Record system audio"
++msgstr "Gravar áudio do sistema"
++
++msgctxt "recording notification title"
++msgid "Spectacle is Recording with Sound"
++msgstr "O Spectacle está gravando com som"
+--- a/po/fr/spectacle.po
++++ b/po/fr/spectacle.po
+@@ -3185,3 +3185,58 @@
+ msgid "Stereo screenshots require KWin ScreenShot2 version 7 or later."
+ msgstr "Les captures stéréoscopiques nécessitent KWin ScreenShot2 version 7 ou ultérieure."
+
++msgctxt "@info"
++msgid "The selected video format does not support audio."
++msgstr "Le format vidéo sélectionné ne prend pas en charge l'audio."
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording"
++msgstr "Inclure l'audio du microphone par défaut dans l'enregistrement"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording."
++msgstr "Inclure l'audio en provenant du microphone par défaut dans l'enregistrement."
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording"
++msgstr "Inclure l'audio en cours de lecture sur le système dans l'enregistrement"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording."
++msgstr "Inclure l'audio en cours de lecture sur le système dans l'enregistrement."
++
++msgctxt "@info:tooltip"
++msgid "Show the mouse cursor in the screen recording."
++msgstr "Afficher le pointeur de la souris sur l'enregistrement d'écran."
++
++msgctxt "@info:tooltip"
++msgid "This feature is not supported on the current platform"
++msgstr "Cette fonctionnalité n'est pas prise en charge sur le système actuel."
++
++msgctxt "@info:tooltip title for recording tray icon"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle est en cours d'enregistrement avec l'audio"
++
++msgctxt "@option:check"
++msgid "Include mouse pointer"
++msgstr "Inclure le pointeur de souris"
++
++msgctxt "@option:check"
++msgid "Record microphone"
++msgstr "Enregistrer le microphone"
++
++msgctxt "@option:check"
++msgid "Record system audio"
++msgstr "Enregistrer l'audio du système"
++
++msgctxt "@option:check for recordings"
++msgid "Record microphone"
++msgstr "Enregistrer le microphone"
++
++msgctxt "@option:check for recordings"
++msgid "Record system audio"
++msgstr "Enregistrer l'audio du système"
++
++msgctxt "recording notification title"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle est en cours d'enregistrement avec l'audio"
+--- a/po/de/spectacle.po
++++ b/po/de/spectacle.po
+@@ -3178,3 +3178,58 @@
+ msgid "Stereo screenshots require KWin ScreenShot2 version 7 or later."
+ msgstr "Stereo-Bildschirmfotos erfordern KWin ScreenShot2 Version 7 oder neuer."
+
++msgctxt "@info"
++msgid "The selected video format does not support audio."
++msgstr "Das ausgewählte Videoformat unterstützt kein Audio."
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording"
++msgstr "Fügt das vom Standard-Mikrofon erfasste Audio in die Aufnahme ein"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording."
++msgstr "Fügt das vom Standard-Mikrofon erfasste Audio in die Aufnahme ein."
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording"
++msgstr "Fügt das derzeit auf dem System abgespielte Audio in die Aufnahme ein"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording."
++msgstr "Fügt das derzeit auf dem System abgespielte Audio in die Aufnahme ein."
++
++msgctxt "@info:tooltip"
++msgid "Show the mouse cursor in the screen recording."
++msgstr "Den Mauszeiger in der Bildschirmaufzeichnung anzeigen."
++
++msgctxt "@info:tooltip"
++msgid "This feature is not supported on the current platform"
++msgstr "Diese Funktion wird auf dem aktuellen Betriebssystem nicht unterstützt"
++
++msgctxt "@info:tooltip title for recording tray icon"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle zeichnet mit Ton auf"
++
++msgctxt "@option:check"
++msgid "Include mouse pointer"
++msgstr "Mauszeiger einbeziehen"
++
++msgctxt "@option:check"
++msgid "Record microphone"
++msgstr "Mikrofon aufnehmen"
++
++msgctxt "@option:check"
++msgid "Record system audio"
++msgstr "System-Audio aufnehmen"
++
++msgctxt "@option:check for recordings"
++msgid "Record microphone"
++msgstr "Mikrofon aufnehmen"
++
++msgctxt "@option:check for recordings"
++msgid "Record system audio"
++msgstr "System-Audio aufnehmen"
++
++msgctxt "recording notification title"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle zeichnet mit Ton auf"
+--- a/po/es/spectacle.po
++++ b/po/es/spectacle.po
+@@ -2574,3 +2574,58 @@
+ msgid "Stereo screenshots require KWin ScreenShot2 version 7 or later."
+ msgstr "Las capturas estereoscópicas requieren KWin ScreenShot2 versión 7 o posterior."
+
++msgctxt "@info"
++msgid "The selected video format does not support audio."
++msgstr "El formato de vídeo seleccionado no permite sonido."
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording"
++msgstr "Incluir en la grabación el sonido del micrófono predeterminado"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording."
++msgstr "Incluir en la grabación el sonido del micrófono predeterminado."
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording"
++msgstr "Incluir en la grabación el sonido que se esté reproduciendo en el sistema"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording."
++msgstr "Incluir en la grabación el sonido que se esté reproduciendo en el sistema."
++
++msgctxt "@info:tooltip"
++msgid "Show the mouse cursor in the screen recording."
++msgstr "Mostrar el cursor del ratón en la grabación de la pantalla."
++
++msgctxt "@info:tooltip"
++msgid "This feature is not supported on the current platform"
++msgstr "Esta función no está implementada en la plataforma actual"
++
++msgctxt "@info:tooltip title for recording tray icon"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle está grabando con sonido"
++
++msgctxt "@option:check"
++msgid "Include mouse pointer"
++msgstr "Incluir el puntero del ratón"
++
++msgctxt "@option:check"
++msgid "Record microphone"
++msgstr "Grabar el micrófono"
++
++msgctxt "@option:check"
++msgid "Record system audio"
++msgstr "Grabar el sonido del sistema"
++
++msgctxt "@option:check for recordings"
++msgid "Record microphone"
++msgstr "Grabar el micrófono"
++
++msgctxt "@option:check for recordings"
++msgid "Record system audio"
++msgstr "Grabar sonido del sistema"
++
++msgctxt "recording notification title"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle está grabando sin sonido"
+--- a/po/ja/spectacle.po
++++ b/po/ja/spectacle.po
+@@ -2536,3 +2536,58 @@
+ msgid "Stereo screenshots require KWin ScreenShot2 version 7 or later."
+ msgstr "ステレオスクリーンショットには KWin ScreenShot2 バージョン 7 以降が必要です。"
+
++msgctxt "@info"
++msgid "The selected video format does not support audio."
++msgstr "選択した動画形式は音声に対応していません。"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording"
++msgstr "既定のマイクからの音声を録画に含めます"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording."
++msgstr "既定のマイクからの音声を録画に含めます。"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording"
++msgstr "システムで再生中の音声を録画に含めます"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording."
++msgstr "システムで再生中の音声を録画に含めます。"
++
++msgctxt "@info:tooltip"
++msgid "Show the mouse cursor in the screen recording."
++msgstr "画面録画にマウスカーソルを表示します。"
++
++msgctxt "@info:tooltip"
++msgid "This feature is not supported on the current platform"
++msgstr "この機能は現在のプラットフォームではサポートされていません"
++
++msgctxt "@info:tooltip title for recording tray icon"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle は音声付きで録画しています"
++
++msgctxt "@option:check"
++msgid "Include mouse pointer"
++msgstr "マウスポインタを含める"
++
++msgctxt "@option:check"
++msgid "Record microphone"
++msgstr "マイク音声を録音"
++
++msgctxt "@option:check"
++msgid "Record system audio"
++msgstr "システム音声を録音"
++
++msgctxt "@option:check for recordings"
++msgid "Record microphone"
++msgstr "マイク音声を録音"
++
++msgctxt "@option:check for recordings"
++msgid "Record system audio"
++msgstr "システム音声を録音"
++
++msgctxt "recording notification title"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle は音声付きで録画しています"
+--- a/po/ko/spectacle.po
++++ b/po/ko/spectacle.po
+@@ -3065,3 +3065,58 @@
+ msgid "Stereo screenshots require KWin ScreenShot2 version 7 or later."
+ msgstr "스테레오 스크린샷에는 KWin ScreenShot2 버전 7 이상이 필요합니다."
+
++msgctxt "@info"
++msgid "The selected video format does not support audio."
++msgstr "선택한 동영상 형식에서 오디오를 지원하지 않습니다."
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording"
++msgstr "화면 녹화에 기본 마이크에서 입력받은 오디오 녹음 포함"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording."
++msgstr "화면 녹화에 기본 마이크에서 입력받은 오디오 녹음을 포함합니다."
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording"
++msgstr "화면 녹화에 현재 시스템에서 재생 중인 오디오 녹음 포함"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording."
++msgstr "화면 녹화에 현재 시스템에서 재생 중인 오디오의 녹음을 포함합니다."
++
++msgctxt "@info:tooltip"
++msgid "Show the mouse cursor in the screen recording."
++msgstr "화면 녹화에 마우스 커서를 표시합니다."
++
++msgctxt "@info:tooltip"
++msgid "This feature is not supported on the current platform"
++msgstr "이 기능은 현재 플랫폼에서 지원하지 않음"
++
++msgctxt "@info:tooltip title for recording tray icon"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle이 소리를 포함하여 녹화 중"
++
++msgctxt "@option:check"
++msgid "Include mouse pointer"
++msgstr "마우스 포인터 포함"
++
++msgctxt "@option:check"
++msgid "Record microphone"
++msgstr "마이크 녹음"
++
++msgctxt "@option:check"
++msgid "Record system audio"
++msgstr "시스템 오디오 녹음"
++
++msgctxt "@option:check for recordings"
++msgid "Record microphone"
++msgstr "마이크 녹음"
++
++msgctxt "@option:check for recordings"
++msgid "Record system audio"
++msgstr "시스템 오디오 녹음"
++
++msgctxt "recording notification title"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle이 소리를 포함하여 녹화 중"
+--- a/po/zh_CN/spectacle.po
++++ b/po/zh_CN/spectacle.po
+@@ -2484,3 +2484,58 @@
+ msgid "Stereo screenshots require KWin ScreenShot2 version 7 or later."
+ msgstr "立体截图需要 KWin ScreenShot2 版本 7 或更高版本。"
+
++msgctxt "@info"
++msgid "The selected video format does not support audio."
++msgstr "所选视频格式不支持音频。"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording"
++msgstr "录制内容包括默认麦克风的音频"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording."
++msgstr "录制内容包括默认麦克风的音频。"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording"
++msgstr "录制内容包括系统当前播放的音频"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording."
++msgstr "录制内容包括系统当前播放的音频。"
++
++msgctxt "@info:tooltip"
++msgid "Show the mouse cursor in the screen recording."
++msgstr "屏幕录像包含鼠标光标。"
++
++msgctxt "@info:tooltip"
++msgid "This feature is not supported on the current platform"
++msgstr "当前平台不支持此功能。"
++
++msgctxt "@info:tooltip title for recording tray icon"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle 正在录像 (包含声音)"
++
++msgctxt "@option:check"
++msgid "Include mouse pointer"
++msgstr "包含鼠标光指针"
++
++msgctxt "@option:check"
++msgid "Record microphone"
++msgstr "录制麦克风音频"
++
++msgctxt "@option:check"
++msgid "Record system audio"
++msgstr "录制系统音频"
++
++msgctxt "@option:check for recordings"
++msgid "Record microphone"
++msgstr "录制麦克风音频"
++
++msgctxt "@option:check for recordings"
++msgid "Record system audio"
++msgstr "录制系统音频"
++
++msgctxt "recording notification title"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle 正在录像 (包含声音)"
+--- a/po/zh_TW/spectacle.po
++++ b/po/zh_TW/spectacle.po
+@@ -2881,3 +2881,58 @@
+ msgid "Stereo screenshots require KWin ScreenShot2 version 7 or later."
+ msgstr "立體螢幕擷取需要 KWin ScreenShot2 第 7 版或更新版本。"
+
++msgctxt "@info"
++msgid "The selected video format does not support audio."
++msgstr "所選影片格式不支援音訊。"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording"
++msgstr "在錄製當中包含預設麥克風的錄音"
++
++msgctxt "@info:tooltip"
++msgid "Include audio from the default microphone in the recording."
++msgstr "在錄製當中包含預設麥克風的錄音。"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording"
++msgstr "在錄製當中包含系統目前播放的音訊"
++
++msgctxt "@info:tooltip"
++msgid "Include the audio that is currently playing on the system in the recording."
++msgstr "在錄製當中包含系統目前播放的音訊。"
++
++msgctxt "@info:tooltip"
++msgid "Show the mouse cursor in the screen recording."
++msgstr "在螢幕錄影中顯示滑鼠游標。"
++
++msgctxt "@info:tooltip"
++msgid "This feature is not supported on the current platform"
++msgstr "這個功能在目前平台上不支援"
++
++msgctxt "@info:tooltip title for recording tray icon"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle 正在錄影與錄音"
++
++msgctxt "@option:check"
++msgid "Include mouse pointer"
++msgstr "包含滑鼠游標"
++
++msgctxt "@option:check"
++msgid "Record microphone"
++msgstr "錄製麥克風"
++
++msgctxt "@option:check"
++msgid "Record system audio"
++msgstr "錄製系統音訊"
++
++msgctxt "@option:check for recordings"
++msgid "Record microphone"
++msgstr "錄製麥克風"
++
++msgctxt "@option:check for recordings"
++msgid "Record system audio"
++msgstr "錄製系統音訊"
++
++msgctxt "recording notification title"
++msgid "Spectacle is Recording with Sound"
++msgstr "Spectacle 正在錄影與錄音"
