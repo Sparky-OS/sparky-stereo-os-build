@@ -7,4 +7,4 @@ Type=dbus
 BusName=org.freedesktop.secrets
 ExecStartPre=/usr/libexec/sparky-stereo-wallet-session/wallet-session seed-live
 ExecStart=/usr/bin/ksecretd
-TimeoutStartSec=12
+TimeoutStartSec=20

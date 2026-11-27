@@ -156,7 +156,7 @@ def activate(bus):
     if not display_ready(bus):
         raise RouteError('graphical-display-unavailable')
     start_wallet(bus)
-    wait_for_wallet(bus, PUBLIC, 1)
+    wait_for_wallet(bus, PUBLIC, 20)
 
 
 def verify_executable(bus, name, executable):

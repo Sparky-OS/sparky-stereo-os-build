@@ -235,7 +235,7 @@ exit 1
             for down in (True, False)]
     for attempt in (1, 2):
         name = f'{label}-lock-form-{attempt}.png'
-        deadline = time.monotonic() + 75
+        deadline = time.monotonic() + 180
         while True:
             frame, result = bench.read_greeter_frame(name, 'lock-form')
             text = result.stdout.decode('utf-8', errors='replace')

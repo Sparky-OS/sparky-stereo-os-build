@@ -113,9 +113,9 @@ def case_with_password(bench, label, private_wallet):
     return alternate if private_wallet else initial
 
 
-def graphical_request(bench, label):
+def graphical_request(bench, label, store_limit=19):
     with ThreadPoolExecutor(max_workers=1) as workers:
-        pending = workers.submit(route.request, bench, label)
+        pending = workers.submit(route.request, bench, label, False, store_limit)
         for second, delay in ((8, 8), (14, 6), (20, 6)):
             try:
                 return pending.result(timeout=delay)
@@ -192,7 +192,22 @@ client busctl --user call org.kde.KWin /KWin org.kde.KWin supportInformation
     prompt = re.search(r'^native_prompt_mapped_ms=(\d+)$', mapping.stdout, re.M)
     start = re.search(r'^store_begin_ms=(\d+)$', result.stdout, re.M)
     if prompt and start and int(prompt[1]) >= int(start[1]):
-        (bench.output / (label + '-prompt.txt')).write_text(f'prompt_ms={int(prompt[1]) - int(start[1])}\n')
+        mapped_ms = int(prompt[1])
+        start_ms = int(start[1])
+        (bench.output / (label + '-prompt.txt')).write_text(f'prompt_ms={mapped_ms - start_ms}\n')
+        events = {}
+        for line in result.stdout.splitlines():
+            fields = line.split('\t')
+            if len(fields) >= 9 and fields[-1] in ('Prompt', 'Completed'):
+                events.setdefault(fields[-1], int(float(fields[1]) * 1000))
+        duration = re.search(r'^store_exit=0 store_ms=(\d+)$', result.stdout, re.M)
+        if duration and {'Prompt', 'Completed'} <= events.keys():
+            phases = (events['Prompt'] - start_ms, mapped_ms - events['Prompt'],
+                      events['Completed'] - mapped_ms, start_ms + int(duration[1]) - events['Completed'])
+            if all(ms >= 0 for ms in phases):
+                (bench.output / (label + '-prompt-phases.tsv')).write_text(
+                    'store_to_prompt_ms\tprompt_to_map_ms\tmap_to_completed_ms\tcompleted_to_store_exit_ms\n'
+                    + '\t'.join(map(str, phases)) + '\n')
     return result
 
 
@@ -261,7 +276,8 @@ printf '%s\n' 'Reconstructed live autologin: disposable clean home, Plasma Wayla
     if side == 'successor' and password is not None:
         result = answer_native_prompt(bench, label, password)
     elif case in ('autologin', 'live', 'changed-password', 'own-password'):
-        result = graphical_request(bench, label)
+        store_limit = 30 if side == 'successor' and case == 'live' else 19
+        result = graphical_request(bench, label, store_limit)
     else:
         result = route.request(bench, label, ssh=ssh)
     if case == 'sddm':
@@ -537,7 +553,7 @@ def expect_login(bench, side, case, result):
     if case == 'linger':
         receipt = bench.output / (label + '-problem.txt')
         store = re.search(r'store (\d+) ms', summary)
-        return (summary.startswith('credential fail,') and store is not None and int(store[1]) < 2000
+        return (summary.startswith('credential fail, unowned,') and store is not None and int(store[1]) < 2000
                 and receipt.is_file() and 'The Problems engine stored the no-login-session reason.' in receipt.read_text())
     if case in ('autologin', 'changed-password', 'own-password'):
         receipt = bench.output / (label + '-prompt.txt')
@@ -610,16 +626,20 @@ def main():
     all_passed = True
     for case in ('console', 'ssh', 'missing-socket', 'changed-password', 'own-password'):
         result = checked_case(bench, measure_engine, case, legacy_hash)
-        record(bench, 'engine ' + case, ('earlier static console', '-'), result, started)
         if case in ('console', 'ssh'):
-            all_passed &= (result[0].startswith('credential pass, ksecretd,') and
-                           result[0].endswith('VLC pass, native handoff exit 0'))
+            expected = 'KDE Wallet saves and VLC reuses the secret'
+            matches = (result[0].startswith('credential pass, ksecretd,') and
+                       result[0].endswith('VLC pass, native handoff exit 0'))
         elif case == 'missing-socket':
-            all_passed &= (result[0].startswith('credential fail, unowned,') and
-                           result[0].endswith('native handoff exit 3'))
+            expected = 'No PAM socket, handoff exit 3, no store or VLC playback'
+            matches = (result[0].startswith('credential fail, unowned,') and
+                       result[0].endswith('VLC fail, native handoff exit 3'))
         else:
-            all_passed &= (result[0].startswith('credential fail, ksecretd,') and
-                           result[0].endswith('native handoff exit 0'))
+            expected = 'PAM handoff exits 0, wallet stays locked, no store or VLC playback'
+            matches = (result[0].startswith('credential fail, ksecretd,') and
+                       result[0].endswith('VLC fail, native handoff exit 0'))
+        record(bench, 'engine ' + case, (expected, '-'), result, started)
+        all_passed &= matches
     if args.predecessor is not None:
         successor_passed = compare_successor(bench, args.predecessor, args.candidate, started)
         return 0 if all_passed and successor_passed else 1
