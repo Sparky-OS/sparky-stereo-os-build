@@ -198,7 +198,7 @@ client busctl --user call org.kde.KWin /KWin org.kde.KWin supportInformation
         events = {}
         for line in result.stdout.splitlines():
             fields = line.split('\t')
-            if len(fields) >= 9 and fields[-1] in ('Prompt', 'Completed'):
+            if len(fields) == 8 and fields[-1] in ('Prompt', 'Completed'):
                 events.setdefault(fields[-1], int(float(fields[1]) * 1000))
         duration = re.search(r'^store_exit=0 store_ms=(\d+)$', result.stdout, re.M)
         if duration and {'Prompt', 'Completed'} <= events.keys():
@@ -559,7 +559,8 @@ def expect_login(bench, side, case, result):
         receipt = bench.output / (label + '-prompt.txt')
         text = bench.output / (label + '-prompt-text.txt')
         frame = bench.output / (label + '-native-prompt.png')
-        if not (receipt.is_file() and text.is_file() and frame.is_file()):
+        phases = bench.output / (label + '-prompt-phases.tsv')
+        if not all(path.is_file() for path in (receipt, text, frame, phases)):
             return False
         observed = re.search(r'prompt_ms=(\d+)', receipt.read_text())
         # The native compositor test gates the absolute duration. This receipt

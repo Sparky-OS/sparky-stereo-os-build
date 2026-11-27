@@ -12,6 +12,9 @@ def lock_password_field(image):
     # The native Plasma password placeholder lies below the centered avatar.
     field = image.crop((width * 391 // 1000, height * 579 // 1000,
                         width * 53 // 100, height * 606 // 1000))
+    low, high = field.getextrema()
+    if low == high:
+        return None
     field = ImageOps.autocontrast(ImageOps.invert(field))
     field = field.resize((field.width * 3, field.height * 3))
     return ImageOps.expand(field, border=12, fill=255)
@@ -30,6 +33,8 @@ def main():
         text_image = center.resize((center.width * 2, center.height * 2))
         text_image = text_image.point(lambda pixel: 255 if pixel > 128 else 0)
         mode = '11'
+    if text_image is None:
+        return 1
     encoded = BytesIO()
     text_image.save(encoded, format='PNG')
     return subprocess.run(
