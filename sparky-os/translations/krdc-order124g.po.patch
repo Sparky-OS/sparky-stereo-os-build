@@ -1,0 +1,322 @@
+Description: Say a missing H.264 decoder in Catch, and keep the bare Throw name
+ The decoder sentence in nine languages; the no-picture and waiting lines keep the
+ untranslated name Throw, as status lines of a running Throw (Daniel, 2026-11-20).
+Origin: vendor
+Forwarded: not-needed
+Last-Update: 2026-11-27
+
+diff --git a/po/de/krdc-catch.po b/po/de/krdc-catch.po
+index d003788..151dad3 100644
+--- a/po/de/krdc-catch.po
++++ b/po/de/krdc-catch.po
+@@ -54,7 +54,7 @@ msgid "Full TB 720p · full detail, tall frame (1280×1440)"
+ msgstr "Voll oben/unten 720p · volle Details, hohes Bild (1280×1440)"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "Es ist kein Bild vom Desktop angekommen. Starten Sie die Übertragung erneut."
++msgstr "Es ist kein Bild vom Desktop angekommen. Starten Sie den Throw erneut."
+ 
+ msgid "Lens correction"
+ msgstr "Linsenkorrektur"
+@@ -75,10 +75,10 @@ msgid "Equal eye margins for camera cutouts"
+ msgstr "Gleiche Augenränder bei Kameraaussparungen"
+ 
+ msgid "Waiting for Throw…"
+-msgstr "Warten auf den Wurf…"
++msgstr "Warten auf den Throw…"
+ 
+ msgid "Waiting for the next Throw…"
+-msgstr "Warten auf den nächsten Wurf…"
++msgstr "Warten auf den nächsten Throw…"
+ 
+ msgid "Reduce motion while waiting"
+ msgstr "Bewegungen beim Warten reduzieren"
+@@ -103,3 +103,8 @@ msgstr "Es ist kein Hardware-Videodecoder verfügbar."
+ 
+ msgid "The media must declare left-first side-by-side stereo."
+ msgstr "Die Mediendatei muss Seite-an-Seite-Stereo mit dem linken Bild zuerst ausweisen."
++
++#: catchcontroller.cpp
++#, kde-format
++msgid "This phone has no H.264 video decoder, so it cannot show the Throw. Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."
++msgstr "Dieses Telefon hat keinen H.264-Videodecoder und kann den Throw daher nicht anzeigen. Installieren Sie FFmpeg mit seinem H.264-Decoder oder OpenH264 für FreeRDP und drücken Sie dann erneut auf Catch."
+diff --git a/po/es/krdc-catch.po b/po/es/krdc-catch.po
+index 2715ece..4c9622c 100644
+--- a/po/es/krdc-catch.po
++++ b/po/es/krdc-catch.po
+@@ -53,7 +53,7 @@ msgid "Full TB 720p · full detail, tall frame (1280×1440)"
+ msgstr "Arriba y abajo completo a 720p · detalle completo, imagen alta (1280×1440)"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "No llegó ninguna imagen del escritorio. Inicia el lanzamiento de nuevo."
++msgstr "No llegó ninguna imagen del escritorio. Inicia el Throw de nuevo."
+ 
+ msgid "Lens correction"
+ msgstr "Corrección de lente"
+@@ -74,10 +74,10 @@ msgid "Equal eye margins for camera cutouts"
+ msgstr "Márgenes iguales en ambos ojos para los recortes de cámara"
+ 
+ msgid "Waiting for Throw…"
+-msgstr "Esperando el lanzamiento…"
++msgstr "Esperando el Throw…"
+ 
+ msgid "Waiting for the next Throw…"
+-msgstr "Esperando el siguiente lanzamiento…"
++msgstr "Esperando el siguiente Throw…"
+ 
+ msgid "Reduce motion while waiting"
+ msgstr "Reducir el movimiento durante la espera"
+@@ -102,3 +102,8 @@ msgstr "No hay un decodificador de vídeo por hardware."
+ 
+ msgid "The media must declare left-first side-by-side stereo."
+ msgstr "El archivo debe declarar estéreo lado a lado con el ojo izquierdo primero."
++
++#: catchcontroller.cpp
++#, kde-format
++msgid "This phone has no H.264 video decoder, so it cannot show the Throw. Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."
++msgstr "Este teléfono no tiene un decodificador de vídeo H.264, así que no puede mostrar el Throw. Instala FFmpeg con su decodificador H.264, u OpenH264, para FreeRDP y luego pulsa Catch de nuevo."
+diff --git a/po/fr/krdc-catch.po b/po/fr/krdc-catch.po
+index efaa17d..5cdedc1 100644
+--- a/po/fr/krdc-catch.po
++++ b/po/fr/krdc-catch.po
+@@ -54,7 +54,7 @@ msgid "Full TB 720p · full detail, tall frame (1280×1440)"
+ msgstr "TB complet 720p · tous les détails, image haute (1280×1440)"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "Aucune image du bureau n’est arrivée. Relancez le lancer."
++msgstr "Aucune image du bureau n’est arrivée. Relancez le Throw."
+ 
+ msgid "Lens correction"
+ msgstr "Correction des lentilles"
+@@ -75,10 +75,10 @@ msgid "Equal eye margins for camera cutouts"
+ msgstr "Marges égales pour les encoches de la caméra"
+ 
+ msgid "Waiting for Throw…"
+-msgstr "En attente du lancer…"
++msgstr "En attente du Throw…"
+ 
+ msgid "Waiting for the next Throw…"
+-msgstr "En attente du prochain lancer…"
++msgstr "En attente du prochain Throw…"
+ 
+ msgid "Reduce motion while waiting"
+ msgstr "Réduire les mouvements pendant l’attente"
+@@ -103,3 +103,8 @@ msgstr "Aucun décodeur vidéo matériel n’est disponible."
+ 
+ msgid "The media must declare left-first side-by-side stereo."
+ msgstr "Le média doit déclarer une stéréo côte à côte, œil gauche en premier."
++
++#: catchcontroller.cpp
++#, kde-format
++msgid "This phone has no H.264 video decoder, so it cannot show the Throw. Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."
++msgstr "Ce téléphone n’a pas de décodeur vidéo H.264 et ne peut donc pas afficher le Throw. Installez FFmpeg avec son décodeur H.264, ou OpenH264, pour FreeRDP, puis appuyez à nouveau sur Catch."
+diff --git a/po/ja/krdc-catch.po b/po/ja/krdc-catch.po
+index 7f0607a..2e7ff18 100644
+--- a/po/ja/krdc-catch.po
++++ b/po/ja/krdc-catch.po
+@@ -54,7 +54,7 @@ msgid "Full TB 720p · full detail, tall frame (1280×1440)"
+ msgstr "フルTB 720p · 詳細を保持、縦長フレーム (1280×1440)"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "デスクトップから映像が届きませんでした。もう一度スローを開始してください。"
++msgstr "デスクトップから映像が届きませんでした。もう一度 Throw を開始してください。"
+ 
+ msgid "Lens correction"
+ msgstr "レンズ補正"
+@@ -75,10 +75,10 @@ msgid "Equal eye margins for camera cutouts"
+ msgstr "カメラの切り欠きに合わせて左右の余白を揃える"
+ 
+ msgid "Waiting for Throw…"
+-msgstr "スローを待っています…"
++msgstr "Throw を待っています…"
+ 
+ msgid "Waiting for the next Throw…"
+-msgstr "次のスローを待っています…"
++msgstr "次の Throw を待っています…"
+ 
+ msgid "Reduce motion while waiting"
+ msgstr "待機中の動きを減らす"
+@@ -103,3 +103,8 @@ msgstr "ハードウェア動画デコーダーを利用できません。"
+ 
+ msgid "The media must declare left-first side-by-side stereo."
+ msgstr "メディアには左目が先のサイドバイサイド方式のステレオ指定が必要です。"
++
++#: catchcontroller.cpp
++#, kde-format
++msgid "This phone has no H.264 video decoder, so it cannot show the Throw. Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."
++msgstr "この電話には H.264 ビデオデコーダーがないため、Throw を表示できません。FreeRDP 用に H.264 デコーダー付きの FFmpeg または OpenH264 をインストールしてから、もう一度 Catch を押してください。"
+diff --git a/po/ko/krdc-catch.po b/po/ko/krdc-catch.po
+index f68ca74..b5a200b 100644
+--- a/po/ko/krdc-catch.po
++++ b/po/ko/krdc-catch.po
+@@ -54,7 +54,7 @@ msgid "Full TB 720p · full detail, tall frame (1280×1440)"
+ msgstr "전체 TB 720p · 모든 세부 정보, 세로 프레임 (1280×1440)"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "데스크톱에서 화면이 오지 않았습니다. 던지기를 다시 시작하세요."
++msgstr "데스크톱에서 화면이 오지 않았습니다. Throw를 다시 시작하세요."
+ 
+ msgid "Lens correction"
+ msgstr "렌즈 보정"
+@@ -75,10 +75,10 @@ msgid "Equal eye margins for camera cutouts"
+ msgstr "카메라 구멍에 맞춰 양쪽 눈의 여백 통일"
+ 
+ msgid "Waiting for Throw…"
+-msgstr "던지기를 기다리는 중…"
++msgstr "Throw를 기다리는 중…"
+ 
+ msgid "Waiting for the next Throw…"
+-msgstr "다음 던지기를 기다리는 중…"
++msgstr "다음 Throw를 기다리는 중…"
+ 
+ msgid "Reduce motion while waiting"
+ msgstr "기다리는 동안 움직임 줄이기"
+@@ -103,3 +103,8 @@ msgstr "사용할 수 있는 하드웨어 동영상 디코더가 없습니다."
+ 
+ msgid "The media must declare left-first side-by-side stereo."
+ msgstr "미디어에 왼쪽 눈이 먼저인 좌우 나란히 스테레오 형식이 명시되어야 합니다."
++
++#: catchcontroller.cpp
++#, kde-format
++msgid "This phone has no H.264 video decoder, so it cannot show the Throw. Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."
++msgstr "이 전화기에는 H.264 비디오 디코더가 없어 Throw를 표시할 수 없습니다. FreeRDP용으로 H.264 디코더가 포함된 FFmpeg 또는 OpenH264를 설치한 다음 Catch를 다시 누르세요."
+diff --git a/po/pl/krdc-catch.po b/po/pl/krdc-catch.po
+index a5b9817..871232e 100644
+--- a/po/pl/krdc-catch.po
++++ b/po/pl/krdc-catch.po
+@@ -54,7 +54,7 @@ msgid "Full TB 720p · full detail, tall frame (1280×1440)"
+ msgstr "Pełne TB 720p · pełne szczegóły, wysoka klatka (1280×1440)"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "Nie dotarł obraz z pulpitu. Uruchom przerzucanie ponownie."
++msgstr "Nie dotarł obraz z pulpitu. Uruchom Throw ponownie."
+ 
+ msgid "Lens correction"
+ msgstr "Korekcja soczewek"
+@@ -75,10 +75,10 @@ msgid "Equal eye margins for camera cutouts"
+ msgstr "Równe marginesy dla otworów aparatu"
+ 
+ msgid "Waiting for Throw…"
+-msgstr "Oczekiwanie na przerzucenie…"
++msgstr "Oczekiwanie na Throw…"
+ 
+ msgid "Waiting for the next Throw…"
+-msgstr "Oczekiwanie na kolejne przerzucenie…"
++msgstr "Oczekiwanie na kolejny Throw…"
+ 
+ msgid "Reduce motion while waiting"
+ msgstr "Ogranicz ruch podczas oczekiwania"
+@@ -103,3 +103,8 @@ msgstr "Brak sprzętowego dekodera wideo."
+ 
+ msgid "The media must declare left-first side-by-side stereo."
+ msgstr "Plik musi deklarować stereoskopię obok siebie, z obrazem lewego oka na początku."
++
++#: catchcontroller.cpp
++#, kde-format
++msgid "This phone has no H.264 video decoder, so it cannot show the Throw. Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."
++msgstr "Ten telefon nie ma dekodera wideo H.264, więc nie może wyświetlić Throw. Zainstaluj FFmpeg z dekoderem H.264 albo OpenH264 dla FreeRDP, a potem naciśnij ponownie Catch."
+diff --git a/po/pt_BR/krdc-catch.po b/po/pt_BR/krdc-catch.po
+index 8169561..f547c76 100644
+--- a/po/pt_BR/krdc-catch.po
++++ b/po/pt_BR/krdc-catch.po
+@@ -54,7 +54,7 @@ msgid "Full TB 720p · full detail, tall frame (1280×1440)"
+ msgstr "TB completo 720p · detalhe completo, quadro alto (1280×1440)"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "Nenhuma imagem do computador chegou. Inicie o arremesso novamente."
++msgstr "Nenhuma imagem do computador chegou. Inicie o Throw novamente."
+ 
+ msgid "Lens correction"
+ msgstr "Correção das lentes"
+@@ -75,10 +75,10 @@ msgid "Equal eye margins for camera cutouts"
+ msgstr "Margens iguais para os recortes da câmera"
+ 
+ msgid "Waiting for Throw…"
+-msgstr "Aguardando o arremesso…"
++msgstr "Aguardando o Throw…"
+ 
+ msgid "Waiting for the next Throw…"
+-msgstr "Aguardando o próximo arremesso…"
++msgstr "Aguardando o próximo Throw…"
+ 
+ msgid "Reduce motion while waiting"
+ msgstr "Reduzir movimento durante a espera"
+@@ -103,3 +103,8 @@ msgstr "Nenhum decodificador de vídeo por hardware está disponível."
+ 
+ msgid "The media must declare left-first side-by-side stereo."
+ msgstr "A mídia deve declarar estéreo lado a lado com o olho esquerdo primeiro."
++
++#: catchcontroller.cpp
++#, kde-format
++msgid "This phone has no H.264 video decoder, so it cannot show the Throw. Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."
++msgstr "Este telefone não tem um decodificador de vídeo H.264, por isso não pode mostrar o Throw. Instale o FFmpeg com o decodificador H.264, ou o OpenH264, para o FreeRDP e depois toque em Catch novamente."
+diff --git a/po/zh_CN/krdc-catch.po b/po/zh_CN/krdc-catch.po
+index 8f3eac2..d6199d1 100644
+--- a/po/zh_CN/krdc-catch.po
++++ b/po/zh_CN/krdc-catch.po
+@@ -54,7 +54,7 @@ msgid "Full TB 720p · full detail, tall frame (1280×1440)"
+ msgstr "全上下 720p · 完整细节，纵向画面 (1280×1440)"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "没有收到桌面画面。请重新开始投送。"
++msgstr "没有收到桌面画面。请重新开始 Throw。"
+ 
+ msgid "Lens correction"
+ msgstr "镜片校正"
+@@ -75,10 +75,10 @@ msgid "Equal eye margins for camera cutouts"
+ msgstr "为摄像头开孔设置相等的双眼边距"
+ 
+ msgid "Waiting for Throw…"
+-msgstr "正在等待投送…"
++msgstr "正在等待 Throw…"
+ 
+ msgid "Waiting for the next Throw…"
+-msgstr "正在等待下一次投送…"
++msgstr "正在等待下一次 Throw…"
+ 
+ msgid "Reduce motion while waiting"
+ msgstr "等待时减少动态效果"
+@@ -103,3 +103,8 @@ msgstr "没有可用的硬件视频解码器。"
+ 
+ msgid "The media must declare left-first side-by-side stereo."
+ msgstr "媒体必须标明为左眼在前的并排立体格式。"
++
++#: catchcontroller.cpp
++#, kde-format
++msgid "This phone has no H.264 video decoder, so it cannot show the Throw. Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."
++msgstr "此手机没有 H.264 视频解码器，因此无法显示 Throw。请为 FreeRDP 安装带有 H.264 解码器的 FFmpeg 或 OpenH264，然后再次按 Catch。"
+diff --git a/po/zh_TW/krdc-catch.po b/po/zh_TW/krdc-catch.po
+index a660c43..d590c00 100644
+--- a/po/zh_TW/krdc-catch.po
++++ b/po/zh_TW/krdc-catch.po
+@@ -54,7 +54,7 @@ msgid "Full TB 720p · full detail, tall frame (1280×1440)"
+ msgstr "全上下 720p · 完整細節，縱向畫面 (1280×1440)"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "沒有收到桌面畫面。請重新開始投送。"
++msgstr "沒有收到桌面畫面。請重新開始 Throw。"
+ 
+ msgid "Lens correction"
+ msgstr "鏡片校正"
+@@ -75,10 +75,10 @@ msgid "Equal eye margins for camera cutouts"
+ msgstr "為相機開孔設定相等的雙眼邊距"
+ 
+ msgid "Waiting for Throw…"
+-msgstr "正在等待投送…"
++msgstr "正在等待 Throw…"
+ 
+ msgid "Waiting for the next Throw…"
+-msgstr "正在等待下一次投送…"
++msgstr "正在等待下一次 Throw…"
+ 
+ msgid "Reduce motion while waiting"
+ msgstr "等待時減少動態效果"
+@@ -103,3 +103,8 @@ msgstr "沒有可用的硬體視訊解碼器。"
+ 
+ msgid "The media must declare left-first side-by-side stereo."
+ msgstr "媒體必須標明為左眼在前的並排立體格式。"
++
++#: catchcontroller.cpp
++#, kde-format
++msgid "This phone has no H.264 video decoder, so it cannot show the Throw. Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."
++msgstr "此手機沒有 H.264 視訊解碼器，因此無法顯示 Throw。請為 FreeRDP 安裝含 H.264 解碼器的 FFmpeg 或 OpenH264，然後再按一次 Catch。"

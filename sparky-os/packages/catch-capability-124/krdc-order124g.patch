@@ -1,0 +1,92 @@
+Description: Refuse a Throw the phone cannot decode and say why on both screens
+Origin: other, KRDC order124g 578a61a12a9cedfd5edf639083b59714f7b262eb
+Forwarded: not-needed
+Last-Update: 2026-11-27
+
+diff --git a/rdp/catch/catchcontroller.cpp b/rdp/catch/catchcontroller.cpp
+index e8c5bf57..d7bfa52c 100644
+--- a/rdp/catch/catchcontroller.cpp
++++ b/rdp/catch/catchcontroller.cpp
+@@ -23,6 +23,7 @@
+ #include <QStandardPaths>
+ #include <QUuid>
+ #include <algorithm>
++#include <freerdp/codec/h264.h>
+ #ifdef HAVE_KSCREEN
+ #include <KScreen/Config>
+ #include <KScreen/GetConfigOperation>
+@@ -63,6 +64,17 @@ QString pairingRequired()
+     return i18n("Pair this headset with this computer in KDE Connect before connecting.");
+ }
+ 
++// The Throw's picture is H.264. FreeRDP only warns when it cannot make an H.264 decoder and still offers AVC,
++// so without this check the phone would accept a picture it can never show and wait for the first-picture deadline.
++bool h264DecoderAvailable()
++{
++    auto context = h264_context_new(FALSE);
++    if (!context)
++        return false;
++    h264_context_free(context);
++    return true;
++}
++
+ QSize wirePixels(const QString &layout, const QSize &native)
+ {
+     if (layout == QLatin1StringView("native"))
+@@ -478,10 +490,31 @@ void CatchController::receive(QSslSocket *socket)
+             socket->abort();
+             return;
+         }
++        if (!h264DecoderAvailable()) {
++            qWarning("Refused a Throw: no H.264 decoder");
++            // Tell the desktop why before closing, so its person reads the same reason; the action carries no text.
++            m_connections.remove(socket);
++            socket->write("{\"action\":\"capability-missing\",\"capability\":\"h264-decoder\"}\n");
++            socket->disconnectFromHost();
++            showRefusal(i18n("This phone has no H.264 video decoder, so it cannot show the Throw. "
++                             "Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."));
++            return;
++        }
+         m_active = socket;
+         connectRdp(message, socket->peerAddress());
+     }
+ }
++
++void CatchController::showRefusal(const QString &message)
++{
++    finishListening(message);
++    // Said in both eyes for a person already in the viewer, and in the window's status after Escape or Stop.
++    if (m_view) {
++        m_view->setWaitingFrame({}, message);
++        m_showingScene = true;
++        Q_EMIT changed();
++    }
++}
+ void CatchController::connectRdp(const QJsonObject &message, const QHostAddress &peer)
+ {
+     qInfo("Starting approved Throw");
+@@ -543,6 +576,12 @@ void CatchController::connectRdp(const QJsonObject &message, const QHostAddress
+ }
+ void CatchController::stop()
+ {
++    if (!listening() && m_showingScene) {
++        // Leave a refusal shown in the eyes for the window, which keeps its sentence as the status.
++        stopWaitingScene();
++        Q_EMIT changed();
++        return;
++    }
+     finishListening(i18n("Ready to catch a desktop"));
+ }
+ 
+diff --git a/rdp/catch/catchcontroller.h b/rdp/catch/catchcontroller.h
+index 9c5f4f47..a833a2d2 100644
+--- a/rdp/catch/catchcontroller.h
++++ b/rdp/catch/catchcontroller.h
+@@ -68,6 +68,7 @@ private:
+     void connectRdp(const QJsonObject &message, const QHostAddress &peer);
+     void announce(const QHostAddress &destination, quint16 port);
+     void setStatus(const QString &status);
++    void showRefusal(const QString &message);
+     void startWaitingScene(bool reconnect);
+     void stopWaitingScene();
+     QPointer<CatchView> m_view;

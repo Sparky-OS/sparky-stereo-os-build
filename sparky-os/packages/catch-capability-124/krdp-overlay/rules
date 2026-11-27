@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	PYTHONPATH=$(CURDIR)/debian/sparky-lean python3 -m lean.source_tree project $(CURDIR)
+	dh_auto_configure -- -DBUILD_EXAMPLES=OFF -DBUILD_PANEL_DISCOVERY=ON -DDIRECT_WIFI_TRANSLATIONS=$(CURDIR)/debian/direct-wifi-translations
+
+override_dh_auto_test:
+	xvfb-run -a -- dh_auto_test -Skf6
+
+# The source package contains HR. Only this disposable binary build is projected.
+override_dh_clean:
+	PYTHONPATH=$(CURDIR)/debian/sparky-lean python3 -m lean.source_tree restore $(CURDIR)
+	rm -rf .sparky-lc
+	dh_clean
+
+override_dh_builddeb:
+	PYTHONPATH=$(CURDIR)/debian/sparky-lean python3 -m lean.debhelper --provenance debian/sparky-lean/provenance.sh
+
+# The headset's refusals are told through the edition's problems engine: its message catalogs, in ten languages.
+execute_after_dh_auto_install:
+ifeq ($(DEB_HOST_ARCH),amd64)
+	sparky-stereo-problems catalog krdp debian/catch-capability-lang debian/krdp/usr/lib/systemd/catalog --subject LOCAL1=LOCAL2
+endif

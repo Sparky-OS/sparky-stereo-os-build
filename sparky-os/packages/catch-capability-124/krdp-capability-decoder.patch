@@ -1,0 +1,108 @@
+Description: Tell the person when a paired headset refuses a Throw it cannot decode
+ The headset sends capability-missing with capability h264-decoder on the approved
+ control connection; discovery keeps a failed problem in the person's store of the
+ edition's problems engine (message LOCAL2 of debian/catch-capability-lang: the time,
+ the phone's KDE Connect name, why and what to do) and closes the connection, which
+ releases the lease.
+Origin: vendor
+Forwarded: not-needed, edition integration with sparky-stereo-problems
+Last-Update: 2026-11-27
+
+diff --git a/discovery/PairingTrust.cpp b/discovery/PairingTrust.cpp
+index 6b7e265..b419b18 100644
+--- a/discovery/PairingTrust.cpp
++++ b/discovery/PairingTrust.cpp
+@@ -24,6 +24,19 @@ QSslCertificate PairingTrust::pairedCertificate(const QString &fingerprint)
+     return {};
+ }
+ 
++QString PairingTrust::deviceName(const QString &fingerprint)
++{
++    if (fingerprint.size() != 64) return {};
++    QSettings devices(configDirectory().filePath(QStringLiteral("trusted_devices")), QSettings::IniFormat);
++    devices.sync();
++    for (const auto &device : devices.childGroups()) {
++        const QSslCertificate certificate(devices.value(device + QStringLiteral("/certificate")).toByteArray());
++        if (!certificate.isNull() && QString::fromLatin1(certificate.digest(QCryptographicHash::Sha256).toHex()) == fingerprint)
++            return devices.value(device + QStringLiteral("/name")).toString().left(64);
++    }
++    return {};
++}
++
+ bool PairingTrust::isPaired(const QSslCertificate &certificate)
+ {
+     return !certificate.isNull() && pairedCertificate(QString::fromLatin1(certificate.digest(QCryptographicHash::Sha256).toHex())) == certificate;
+diff --git a/discovery/PairingTrust.h b/discovery/PairingTrust.h
+index 8604e0d..e122fb4 100644
+--- a/discovery/PairingTrust.h
++++ b/discovery/PairingTrust.h
+@@ -12,4 +12,6 @@ namespace PairingTrust
+ QSslCertificate pairedCertificate(const QString &fingerprint);
+ bool isPaired(const QSslCertificate &certificate);
+ bool localIdentity(QSslCertificate &certificate, QSslKey &key);
++// The paired device's name as KDE Connect keeps it, or empty
++QString deviceName(const QString &fingerprint);
+ }
+diff --git a/discovery/PanelDiscovery.cpp b/discovery/PanelDiscovery.cpp
+index 138445a..86054f6 100644
+--- a/discovery/PanelDiscovery.cpp
++++ b/discovery/PanelDiscovery.cpp
+@@ -12,7 +12,9 @@
+ #include <QJsonDocument>
+ #include <QJsonObject>
+ #include <QNetworkReply>
++#include <QProcess>
+ #include <QRegularExpression>
++#include <QTime>
+ #include <QXmlStreamReader>
+ #include <UpnpDiscovery.h>
+ 
+@@ -165,6 +167,12 @@ void PanelDiscovery::receive(QSslSocket *socket)
+                 socket->disconnectFromHost();
+                 return;
+             }
++            if (action == QStringLiteral("capability-missing") && !peer->lease.isEmpty()
++                && message.value(QStringLiteral("capability")) == QStringLiteral("h264-decoder")) {
++                tellMissingDecoder(peer->identity, peer->panel.value(QStringLiteral("name")).toString());
++                socket->disconnectFromHost();
++                return;
++            }
+             if (action != QStringLiteral("pong")) {
+                 socket->abort();
+                 return;
+@@ -216,6 +224,23 @@ void PanelDiscovery::approve(QSslSocket *socket)
+     });
+ }
+ 
++void PanelDiscovery::tellMissingDecoder(const QString &identity, const QString &panelName)
++{
++    // The phone refused the approved Throw: it has no decoder for the picture's codec. The person is told through
++    // the edition's problems engine, in their language (message LOCAL2 of debian/catch-capability-lang). The time
++    // is an argument, so a later refusal is told again even after this one was dismissed.
++    auto name = PairingTrust::deviceName(identity);
++    if (name.isEmpty()) name = panelName.left(64);
++    const auto when = QTime::currentTime().toString(QStringLiteral("HH:mm:ss"));
++    qWarning().noquote() << QStringLiteral("At %1, %2 could not show the Throw: it has no H.264 video decoder").arg(when, name);
++    const int result = QProcess::execute(QStringLiteral("/usr/bin/sparky-stereo-problems"),
++                                         {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"),
++                                          QStringLiteral("--details"), QStringLiteral("{\"severity\":\"failed\"}"),
++                                          QStringLiteral("krdp"), QStringLiteral("catch-capability:") + identity,
++                                          QStringLiteral("LOCAL2"), when, name});
++    if (result != 0) qWarning("Could not tell the person that the headset has no H.264 decoder (%d)", result);
++}
++
+ void PanelDiscovery::release(QSslSocket *socket)
+ {
+     const auto peer = m_peers.take(socket);
+diff --git a/discovery/PanelDiscovery.h b/discovery/PanelDiscovery.h
+index d92acf2..41fe804 100644
+--- a/discovery/PanelDiscovery.h
++++ b/discovery/PanelDiscovery.h
+@@ -37,6 +37,7 @@ private:
+     void receive(QSslSocket *socket);
+     void approve(QSslSocket *socket);
+     void release(QSslSocket *socket);
++    void tellMissingDecoder(const QString &identity, const QString &panelName);
+     QNetworkInterface m_interface;
+     QString m_transport;
+     UpnpClient_Handle m_client = -1;

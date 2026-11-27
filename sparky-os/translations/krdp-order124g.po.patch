@@ -1,0 +1,132 @@
+Description: Keep the bare Throw name in the no-picture notice (Daniel, 2026-11-20)
+ Status and failure lines of a running Throw carry the name, untranslated.
+Origin: vendor
+Forwarded: not-needed
+Last-Update: 2026-11-27
+
+diff --git a/po/de/krdpserver.po b/po/de/krdpserver.po
+index fc26d71..c0c63c2 100644
+--- a/po/de/krdpserver.po
++++ b/po/de/krdpserver.po
+@@ -116,7 +116,7 @@ msgid "Headset disconnected: KDE Connect pairing was removed."
+ msgstr "Headset getrennt: Die Kopplung in KDE Connect wurde entfernt."
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "Es ist kein Bild vom Desktop angekommen. Starten Sie die Übertragung erneut."
++msgstr "Es ist kein Bild vom Desktop angekommen. Starten Sie den Throw erneut."
+ 
+ msgid "Throw failed"
+-msgstr "Übertragung fehlgeschlagen"
++msgstr "Throw fehlgeschlagen"
+diff --git a/po/es/krdpserver.po b/po/es/krdpserver.po
+index 7abcd84..8d14598 100644
+--- a/po/es/krdpserver.po
++++ b/po/es/krdpserver.po
+@@ -101,7 +101,7 @@ msgid "Headset disconnected: KDE Connect pairing was removed."
+ msgstr "Visor desconectado: se eliminó el emparejamiento en KDE Connect."
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "No llegó ninguna imagen del escritorio. Inicia el lanzamiento de nuevo."
++msgstr "No llegó ninguna imagen del escritorio. Inicia el Throw de nuevo."
+ 
+ msgid "Throw failed"
+-msgstr "El lanzamiento falló"
++msgstr "El Throw falló"
+diff --git a/po/fr/krdpserver.po b/po/fr/krdpserver.po
+index 368ce2d..5e9d24a 100644
+--- a/po/fr/krdpserver.po
++++ b/po/fr/krdpserver.po
+@@ -114,7 +114,7 @@ msgid "Headset disconnected: KDE Connect pairing was removed."
+ msgstr "Casque déconnecté : l’association dans KDE Connect a été supprimée."
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "Aucune image du bureau n’est arrivée. Relancez le lancer."
++msgstr "Aucune image du bureau n’est arrivée. Relancez le Throw."
+ 
+ msgid "Throw failed"
+-msgstr "Échec du lancer"
++msgstr "Échec du Throw"
+diff --git a/po/ja/krdpserver.po b/po/ja/krdpserver.po
+index c77730b..cfe5ed2 100644
+--- a/po/ja/krdpserver.po
++++ b/po/ja/krdpserver.po
+@@ -38,7 +38,7 @@ msgid "Headset disconnected: KDE Connect pairing was removed."
+ msgstr "ヘッドセットの接続が切れました。KDE Connect のペアリングが解除されました。"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "デスクトップから映像が届きませんでした。もう一度スローを開始してください。"
++msgstr "デスクトップから映像が届きませんでした。もう一度 Throw を開始してください。"
+ 
+ msgid "Throw failed"
+-msgstr "スローに失敗しました"
++msgstr "Throw に失敗しました"
+diff --git a/po/ko/krdpserver.po b/po/ko/krdpserver.po
+index d70d527..6f8c342 100644
+--- a/po/ko/krdpserver.po
++++ b/po/ko/krdpserver.po
+@@ -114,7 +114,7 @@ msgid "Headset disconnected: KDE Connect pairing was removed."
+ msgstr "헤드셋 연결이 끊어졌습니다. KDE Connect 페어링이 해제되었습니다."
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "데스크톱에서 화면이 오지 않았습니다. 던지기를 다시 시작하세요."
++msgstr "데스크톱에서 화면이 오지 않았습니다. Throw를 다시 시작하세요."
+ 
+ msgid "Throw failed"
+-msgstr "던지기 실패"
++msgstr "Throw 실패"
+diff --git a/po/pl/krdpserver.po b/po/pl/krdpserver.po
+index 084e020..53de90b 100644
+--- a/po/pl/krdpserver.po
++++ b/po/pl/krdpserver.po
+@@ -115,7 +115,7 @@ msgid "Headset disconnected: KDE Connect pairing was removed."
+ msgstr "Zestaw rozłączony: usunięto parowanie w KDE Connect."
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "Nie dotarł obraz z pulpitu. Uruchom przerzucanie ponownie."
++msgstr "Nie dotarł obraz z pulpitu. Uruchom Throw ponownie."
+ 
+ msgid "Throw failed"
+-msgstr "Przerzucanie nie powiodło się"
++msgstr "Throw nie powiódł się"
+diff --git a/po/pt_BR/krdpserver.po b/po/pt_BR/krdpserver.po
+index e33f8eb..0d2f24c 100644
+--- a/po/pt_BR/krdpserver.po
++++ b/po/pt_BR/krdpserver.po
+@@ -121,7 +121,7 @@ msgid "Headset disconnected: KDE Connect pairing was removed."
+ msgstr "Headset desconectado: o emparelhamento no KDE Connect foi removido."
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "Nenhuma imagem do computador chegou. Inicie o arremesso novamente."
++msgstr "Nenhuma imagem do computador chegou. Inicie o Throw novamente."
+ 
+ msgid "Throw failed"
+-msgstr "O arremesso falhou"
++msgstr "O Throw falhou"
+diff --git a/po/zh_CN/krdpserver.po b/po/zh_CN/krdpserver.po
+index f00e2d2..cd262f3 100644
+--- a/po/zh_CN/krdpserver.po
++++ b/po/zh_CN/krdpserver.po
+@@ -114,7 +114,7 @@ msgid "Headset disconnected: KDE Connect pairing was removed."
+ msgstr "头显已断开连接：KDE Connect 配对已解除。"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "没有收到桌面画面。请重新开始投送。"
++msgstr "没有收到桌面画面。请重新开始 Throw。"
+ 
+ msgid "Throw failed"
+-msgstr "投送失败"
++msgstr "Throw 失败"
+diff --git a/po/zh_TW/krdpserver.po b/po/zh_TW/krdpserver.po
+index 26964a8..ebf6f9f 100644
+--- a/po/zh_TW/krdpserver.po
++++ b/po/zh_TW/krdpserver.po
+@@ -114,7 +114,7 @@ msgid "Headset disconnected: KDE Connect pairing was removed."
+ msgstr "頭戴裝置已中斷連線：KDE Connect 配對已解除。"
+ 
+ msgid "No picture arrived from the desktop. Start the Throw again."
+-msgstr "沒有收到桌面畫面。請重新開始投送。"
++msgstr "沒有收到桌面畫面。請重新開始 Throw。"
+ 
+ msgid "Throw failed"
+-msgstr "投送失敗"
++msgstr "Throw 失敗"
