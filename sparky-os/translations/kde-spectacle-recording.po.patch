@@ -552,3 +552,53 @@ Comment: Japanese keys missing upstream are translated for the edition.
 +msgctxt "recording notification title"
 +msgid "Spectacle is Recording with Sound"
 +msgstr "Spectacle 正在錄影與錄音"
+--- a/desktop/spectacle.notifyrc
++++ b/desktop/spectacle.notifyrc
+@@ -224,5 +224,23 @@
+ [Event/recordingStarted]
+ Name=Recording Started
++Name[pl]=Rozpoczęto nagrywanie
++Name[pt_BR]=Gravação iniciada
++Name[fr]=Enregistrement démarré
++Name[de]=Aufnahme gestartet
++Name[es]=Grabación iniciada
++Name[ja]=録画を開始しました
++Name[ko]=녹화 시작됨
++Name[zh_CN]=录像已开始
++Name[zh_TW]=已開始錄製
+ Comment=A recording was started
++Comment[pl]=Rozpoczęto nagrywanie
++Comment[pt_BR]=Uma gravação foi iniciada
++Comment[fr]=Un enregistrement a été démarré.
++Comment[de]=Eine Aufnahme wurde gestartet
++Comment[es]=Se ha iniciado una grabación
++Comment[ja]=録画が開始されました
++Comment[ko]=녹화가 시작됨
++Comment[zh_CN]=录像已开始
++Comment[zh_TW]=新的螢幕錄製已開始
+ IconName=media-record
+ Action=Popup
+@@ -230,5 +248,23 @@
+ [Event/recordingSaveInProgress]
+ Name=Saving Recording
++Name[pl]=Zapisywanie nagrania
++Name[pt_BR]=Salvando a gravação
++Name[fr]=Sauvegarde de l'enregistrement en cours
++Name[de]=Aufnahme wird gespeichert
++Name[es]=Guardar grabación
++Name[ja]=録画を保存中
++Name[ko]=녹화 저장 중
++Name[zh_CN]=正在保存录像
++Name[zh_TW]=正在儲存錄製
+ Comment=A recording is being saved
++Comment[pl]=Nagranie jest zapisywane
++Comment[pt_BR]=Uma gravação está sendo salva
++Comment[fr]=Un enregistrement a été sauvegardé.
++Comment[de]=Eine Aufnahme wird gespeichert
++Comment[es]=Se está guardado una grabación
++Comment[ja]=録画を保存しています
++Comment[ko]=녹화본이 저장되는 중
++Comment[zh_CN]=正在保存录像
++Comment[zh_TW]=有正在儲存的螢幕錄製
+ IconName=process-working-symbolic
+ Action=Popup
