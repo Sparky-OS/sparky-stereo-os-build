@@ -1,0 +1,800 @@
+diff --git a/desktop/spectacle.notifyrc b/desktop/spectacle.notifyrc
+index 6477d31d..ee4caaa8 100644
+--- a/desktop/spectacle.notifyrc
++++ b/desktop/spectacle.notifyrc
+@@ -221,6 +221,18 @@ Comment[zh_CN]=已截取并保存新的屏幕截图
+ Comment[zh_TW]=新的螢幕截圖已擷取並儲存
+ Action=Popup
+ 
++[Event/recordingStarted]
++Name=Recording Started
++Comment=A recording was started
++IconName=media-record
++Action=Popup
++
++[Event/recordingSaveInProgress]
++Name=Saving Recording
++Comment=A recording is being saved
++IconName=process-working-symbolic
++Action=Popup
++
+ [Event/recordingSaved]
+ Name=Recording Saved
+ Name[ar]=حفظ التسجيل
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 9c5571b8..3ac708be 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -81,7 +81,7 @@ endif()
+ qt6_generate_wayland_protocol_client_sources(spectacle
+     PRIVATE_CODE
+     FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
++        ${CMAKE_CURRENT_SOURCE_DIR}/Platforms/zkde-screencast-unstable-v1.xml
+ )
+ 
+ if(PURPOSE_FOUND)
+diff --git a/src/Gui/DialogPage.qml b/src/Gui/DialogPage.qml
+index 8742a620..b45d6282 100644
+--- a/src/Gui/DialogPage.qml
++++ b/src/Gui/DialogPage.qml
+@@ -155,7 +155,6 @@ EmptyPage {
+             id: tabBar
+ 
+             width: Math.max(parent.width, implicitWidth)
+-            visible: SpectacleCore.videoPlatform.supportedRecordingModes
+             currentIndex: 0
+ 
+             actions: [
+@@ -165,9 +164,11 @@ EmptyPage {
+                     checked: tabBar.currentIndex === 0
+                 },
+                 Kirigami.Action {
++                    enabled: SpectacleCore.videoPlatform.supportedRecordingModes !== VideoPlatform.NoRecordingModes
+                     text: i18nc("@title:tab", "Recording")
+                     icon.name: "camera-video"
+                     checked: tabBar.currentIndex === 1
++                    tooltip: enabled ? "" : i18nc("@info:tooltip", "This feature is not supported on the current platform")
+                 }
+             ]
+         }
+diff --git a/src/Gui/OptionsMenu.cpp b/src/Gui/OptionsMenu.cpp
+index 524ed50d..54e5a294 100644
+--- a/src/Gui/OptionsMenu.cpp
++++ b/src/Gui/OptionsMenu.cpp
+@@ -204,6 +204,32 @@ OptionsMenu::OptionsMenu(QWidget *parent)
+         videoIncludeMousePointerAction->setChecked(Settings::videoIncludePointer());
+     });
+ 
++    auto videoRecordFlatAction = addAction(i18nc("@option:check", "Record in 2D"));
++    videoRecordFlatAction->setCheckable(true);
++    videoRecordFlatAction->setChecked(Settings::videoRecordFlat());
++    QObject::connect(videoRecordFlatAction, &QAction::toggled, Settings::self(), &Settings::setVideoRecordFlat);
++    QObject::connect(Settings::self(), &Settings::videoRecordFlatChanged, videoRecordFlatAction, [videoRecordFlatAction]() {
++        videoRecordFlatAction->setChecked(Settings::videoRecordFlat());
++    });
++
++    auto videoRecordSystemAudioAction = addAction(i18nc("@option:check for recordings", "Record system audio"));
++    videoRecordSystemAudioAction->setToolTip(i18nc("@info:tooltip", "Include the audio that is currently playing on the system in the recording"));
++    videoRecordSystemAudioAction->setCheckable(true);
++    videoRecordSystemAudioAction->setChecked(Settings::videoRecordSystemAudio());
++    QObject::connect(videoRecordSystemAudioAction, &QAction::toggled, Settings::self(), &Settings::setVideoRecordSystemAudio);
++    QObject::connect(Settings::self(), &Settings::videoRecordSystemAudioChanged, videoRecordSystemAudioAction, [videoRecordSystemAudioAction]() {
++        videoRecordSystemAudioAction->setChecked(Settings::videoRecordSystemAudio());
++    });
++
++    auto videoRecordMicrophoneAction = addAction(i18nc("@option:check for recordings", "Record microphone"));
++    videoRecordMicrophoneAction->setToolTip(i18nc("@info:tooltip", "Include audio from the default microphone in the recording"));
++    videoRecordMicrophoneAction->setCheckable(true);
++    videoRecordMicrophoneAction->setChecked(Settings::videoRecordMicrophone());
++    QObject::connect(videoRecordMicrophoneAction, &QAction::toggled, Settings::self(), &Settings::setVideoRecordMicrophone);
++    QObject::connect(Settings::self(), &Settings::videoRecordMicrophoneChanged, videoRecordMicrophoneAction, [videoRecordMicrophoneAction]() {
++        videoRecordMicrophoneAction->setChecked(Settings::videoRecordMicrophone());
++    });
++
+     addSeparator();
+ 
+     addAction(KStandardActions::preferences(this, &OptionsMenu::showPreferencesDialog, this));
+diff --git a/src/Gui/RecordingModeMenuButton.qml b/src/Gui/RecordingModeMenuButton.qml
+index 54d40666..22925c3a 100644
+--- a/src/Gui/RecordingModeMenuButton.qml
++++ b/src/Gui/RecordingModeMenuButton.qml
+@@ -4,12 +4,17 @@
+ 
+ import QtQuick
+ import QtQuick.Controls as QQC
++import org.kde.kirigami as Kirigami
+ import org.kde.spectacle.private
+ 
+ TtToolButton {
++    enabled: SpectacleCore.videoPlatform.supportedRecordingModes !== VideoPlatform.NoRecordingModes
+     icon.name: "camera-video"
+     text: i18nc("@action select new recording mode", "New Recording")
+     down: pressed || RecordingModeMenu.visible
+     Accessible.role: Accessible.ButtonMenu
+     onPressed: RecordingModeMenu.popup(this)
++    hoverEnabled: true
++    QQC.ToolTip.visible: !enabled && hovered
++    QQC.ToolTip.text: i18nc("@info:tooltip", "This feature is not supported on the current platform")
+ }
+diff --git a/src/Gui/RecordingSettingsColumn.qml b/src/Gui/RecordingSettingsColumn.qml
+index 7e20532e..f097b356 100644
+--- a/src/Gui/RecordingSettingsColumn.qml
++++ b/src/Gui/RecordingSettingsColumn.qml
+@@ -10,14 +10,57 @@ import org.kde.kirigami as Kirigami
+ import org.kde.spectacle.private
+ 
+ ColumnLayout {
++    id: root
+     spacing: Kirigami.Units.mediumSpacing
++
++    // GIF and WebP can't carry an audio track, so the audio options are
++    // disabled for those formats.
++    readonly property bool audioSupported: SpectacleCore.videoPlatform.formatSupportsAudio(Settings.preferredVideoFormat)
++
+     QQC.CheckBox {
+         Layout.fillWidth: true
+-        text: i18n("Include mouse pointer")
+-        QQC.ToolTip.text: i18n("Show the mouse cursor in the screen recording.")
++        text: i18nc("@option:check", "Include mouse pointer")
++        QQC.ToolTip.text: i18nc("@info:tooltip", "Show the mouse cursor in the screen recording.")
+         QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
+         QQC.ToolTip.visible: hovered
+         checked: Settings.videoIncludePointer
+         onToggled: Settings.videoIncludePointer = checked
+     }
++    QQC.CheckBox {
++        Layout.fillWidth: true
++        text: i18nc("@option:check", "Record in 2D")
++        checked: Settings.videoRecordFlat
++        onToggled: Settings.videoRecordFlat = checked
++    }
++    QQC.CheckBox {
++        Layout.fillWidth: true
++        enabled: root.audioSupported
++        text: i18nc("@option:check", "Record system audio")
++        QQC.ToolTip.text: i18nc("@info:tooltip", "Include the audio that is currently playing on the system in the recording.")
++        QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
++        QQC.ToolTip.visible: hovered
++        // Explain why this is disabled, since a disabled control doesn't get
++        // hover events and can't show its tooltip.
++        Accessible.description: root.audioSupported ? "" : audioUnsupportedMessage.text
++        checked: Settings.videoRecordSystemAudio
++        onToggled: Settings.videoRecordSystemAudio = checked
++    }
++    QQC.CheckBox {
++        Layout.fillWidth: true
++        enabled: root.audioSupported
++        text: i18nc("@option:check", "Record microphone")
++        QQC.ToolTip.text: i18nc("@info:tooltip", "Include audio from the default microphone in the recording.")
++        QQC.ToolTip.delay: Kirigami.Units.toolTipDelay
++        QQC.ToolTip.visible: hovered
++        Accessible.description: root.audioSupported ? "" : audioUnsupportedMessage.text
++        checked: Settings.videoRecordMicrophone
++        onToggled: Settings.videoRecordMicrophone = checked
++    }
++    Kirigami.InlineMessage {
++        id: audioUnsupportedMessage
++        Layout.fillWidth: true
++        type: Kirigami.MessageType.Information
++        text: i18nc("@info", "The selected video format does not support audio.")
++        visible: !root.audioSupported
++    }
+ }
+diff --git a/src/Gui/RecordingView.qml b/src/Gui/RecordingView.qml
+index 4db2b19b..6c7eb316 100644
+--- a/src/Gui/RecordingView.qml
++++ b/src/Gui/RecordingView.qml
+@@ -67,10 +67,15 @@ FocusScope {
+         fillMode: VideoOutput.PreserveAspectFit
+     }
+ 
++    AudioOutput {
++        id: audioOutput
++    }
++
+     MediaPlayer {
+         id: mediaPlayer
+         source: root.hasAnimatedImage ? "" : SpectacleCore.currentVideo
+         videoOutput: videoOutput
++        audioOutput: audioOutput
+         onHasVideoChanged: if (hasVideo) {
+             pause();
+         }
+diff --git a/src/Gui/SettingsDialog/spectacle.kcfg b/src/Gui/SettingsDialog/spectacle.kcfg
+index e5ab20d3..c581df02 100644
+--- a/src/Gui/SettingsDialog/spectacle.kcfg
++++ b/src/Gui/SettingsDialog/spectacle.kcfg
+@@ -95,6 +95,17 @@
+         <label>Whether the mouse cursor is included in the video</label>
+         <default>true</default>
+     </entry>
++    <entry name="videoRecordFlat" type="Bool">
++        <default>false</default>
++    </entry>
++    <entry name="videoRecordSystemAudio" type="Bool">
++        <label>Whether system audio is included in the recording</label>
++        <default>false</default>
++    </entry>
++    <entry name="videoRecordMicrophone" type="Bool">
++        <label>Whether microphone audio is included in the recording</label>
++        <default>false</default>
++    </entry>
+     <entry name="includeDecorations" type="Bool">
+         <label>Whether the window decorations are included in the screenshot</label>
+         <default>true</default>
+diff --git a/src/Platforms/PlatformNull.cpp b/src/Platforms/PlatformNull.cpp
+index 3754ad12..0b387076 100644
+--- a/src/Platforms/PlatformNull.cpp
++++ b/src/Platforms/PlatformNull.cpp
+@@ -57,6 +57,11 @@ VideoPlatform::Formats VideoPlatformNull::supportedFormats() const
+     return {};
+ }
+ 
++bool VideoPlatformNull::isRecordingAudio() const
++{
++    return false;
++}
++
+ void VideoPlatformNull::startRecording(const QUrl &fileUrl, RecordingMode mode, const QVariantMap &options, bool withPointer)
+ {
+     Q_UNUSED(fileUrl)
+diff --git a/src/Platforms/PlatformNull.h b/src/Platforms/PlatformNull.h
+index 5c71d2b1..aaf4c9b7 100644
+--- a/src/Platforms/PlatformNull.h
++++ b/src/Platforms/PlatformNull.h
+@@ -38,6 +38,7 @@ public:
+ 
+     RecordingModes supportedRecordingModes() const override;
+     Formats supportedFormats() const override;
++    bool isRecordingAudio() const override;
+     void startRecording(const QUrl &fileUrl, RecordingMode recordingMode, const QVariantMap &options, bool includePointer) override;
+     void finishRecording() override;
+ 
+diff --git a/src/Platforms/VideoPlatform.cpp b/src/Platforms/VideoPlatform.cpp
+index 33369232..25312d1c 100644
+--- a/src/Platforms/VideoPlatform.cpp
++++ b/src/Platforms/VideoPlatform.cpp
+@@ -35,6 +35,7 @@ void VideoPlatform::timerEvent(QTimerEvent *event)
+ QString VideoPlatform::extensionForFormat(Format format)
+ {
+     switch (format) {
++    case Matroska: return "mkv"_L1;
+     case WebM_VP9: return "webm"_L1;
+     case MP4_H264: return "mp4"_L1;
+     case WebP: return "webp"_L1;
+@@ -46,7 +47,9 @@ QString VideoPlatform::extensionForFormat(Format format)
+ VideoPlatform::Format VideoPlatform::formatForExtension(const QString &extension)
+ {
+     auto lowercaseExtension = extension.toLower();
+-    if (lowercaseExtension == "webm"_L1) {
++    if (lowercaseExtension == "mkv"_L1) {
++        return Matroska;
++    } else if (lowercaseExtension == "webm"_L1) {
+         return WebM_VP9;
+     } else if (lowercaseExtension == "mp4"_L1) {
+         return MP4_H264;
+@@ -64,6 +67,11 @@ VideoPlatform::Format VideoPlatform::formatForPath(const QString &path)
+     return formatForExtension(path.mid(path.lastIndexOf(u'.') + 1));
+ }
+ 
++bool VideoPlatform::formatSupportsAudio(VideoPlatform::Format format)
++{
++    return format == Matroska || format == WebM_VP9 || format == MP4_H264;
++}
++
+ VideoPlatform::RecordingState VideoPlatform::recordingState() const
+ {
+     return m_recordingState;
+diff --git a/src/Platforms/VideoPlatform.h b/src/Platforms/VideoPlatform.h
+index eea81e32..b76d1bb0 100644
+--- a/src/Platforms/VideoPlatform.h
++++ b/src/Platforms/VideoPlatform.h
+@@ -109,8 +109,9 @@ public:
+          * Disadvantages: Terrible compression, no accelerated encoding support, no audio.
+          */
+         Gif = 1 << 3,
+-        /// Used to define the default format for settings
+-        DefaultFormat = WebM_VP9,
++        /// Matroska with VP9 video and lossless FLAC audio.
++        Matroska = 1 << 4,
++        DefaultFormat = Matroska,
+     };
+     Q_FLAG(Format)
+     Q_DECLARE_FLAGS(Formats, Format)
+@@ -124,7 +125,11 @@ public:
+     static Format formatForExtension(const QString &extension);
+     Q_INVOKABLE static Format formatForPath(const QString &path);
+ 
++    /// Whether recordings in this format can contain audio.
++    Q_INVOKABLE static bool formatSupportsAudio(VideoPlatform::Format format);
++
+     bool isRecording() const;
++    virtual bool isRecordingAudio() const = 0;
+     qint64 recordedTime() const;
+ 
+     RecordingState recordingState() const;
+diff --git a/src/Platforms/VideoPlatformWayland.cpp b/src/Platforms/VideoPlatformWayland.cpp
+index 03c6846a..48aab800 100644
+--- a/src/Platforms/VideoPlatformWayland.cpp
++++ b/src/Platforms/VideoPlatformWayland.cpp
+@@ -78,7 +78,7 @@ VideoPlatform::Format VideoPlatformWayland::formatForEncoder(Encoder encoder) co
+ PipeWireBaseEncodedStream::Encoder VideoPlatformWayland::encoderForFormat(Format format) const
+ {
+     const auto encoders = m_recorder ? m_recorder->suggestedEncoders() : QList<Encoder>{};
+-    if (format == WebM_VP9 && encoders.contains(Encoder::VP9)) {
++    if ((format == WebM_VP9 || format == Matroska) && encoders.contains(Encoder::VP9)) {
+         return Encoder::VP9;
+     }
+     if (format == MP4_H264) {
+@@ -124,6 +124,11 @@ VideoPlatformWayland::VideoPlatformWayland(QObject *parent)
+ void VideoPlatformWayland::initialize()
+ {
+     m_recorder = std::make_unique<PipeWireRecord>();
++    connect(m_recorder.get(), &PipeWireRecord::errorFound, this, [this](const QString &error) {
++        m_memoryTimer.stop();
++        setRecordingState(RecordingState::NotRecording);
++        Q_EMIT recordingFailed(error);
++    });
+     Q_EMIT supportedRecordingModesChanged();
+     Q_EMIT supportedFormatsChanged();
+ }
+@@ -143,11 +148,19 @@ VideoPlatform::Formats VideoPlatformWayland::supportedFormats() const
+         const auto encoders = m_recorder->suggestedEncoders();
+         for (auto encoder : encoders) {
+             formats |= formatForEncoder(encoder);
++            if (encoder == Encoder::VP9) {
++                formats |= Matroska;
++            }
+         }
+     }
+     return formats;
+ }
+ 
++bool VideoPlatformWayland::isRecordingAudio() const
++{
++    return m_recorder && (m_recorder->recordMicrophone() || m_recorder->recordSystemAudio());
++}
++
+ void VideoPlatformWayland::startRecording(const QUrl &fileUrl, RecordingMode recordingMode, const QVariantMap &options, bool includePointer)
+ {
+     if (recordingMode == NoRecordingModes) {
+@@ -176,6 +189,7 @@ void VideoPlatformWayland::startRecording(const QUrl &fileUrl, RecordingMode rec
+         }
+ 
+         Screencasting::CursorMode mode = includePointer ? Screencasting::CursorMode::Embedded : Screencasting::Hidden;
++        const bool forceMono = Settings::videoRecordFlat();
+         ScreencastingStream *stream = nullptr;
+ 
+         switch (recordingMode) {
+@@ -188,7 +202,7 @@ void VideoPlatformWayland::startRecording(const QUrl &fileUrl, RecordingMode rec
+             Q_ASSERT(screen != nullptr);
+             minimizeIfWindowsIntersect(screen->geometry());
+             m_frameBytes = frameBytes(screen->size() * screen->devicePixelRatio());
+-            stream = m_screencasting->createOutputStream(screen, mode);
++            stream = m_screencasting->createOutputStream(screen, mode, forceMono);
+             break;
+         }
+         case Window: {
+@@ -214,7 +228,7 @@ void VideoPlatformWayland::startRecording(const QUrl &fileUrl, RecordingMode rec
+             }
+             auto screen = qGuiApp->screenAt(windowRect.center().toPoint());
+             m_frameBytes = frameBytes(windowRect.size().toSize() * (screen ? screen->devicePixelRatio() : 1));
+-            stream = m_screencasting->createWindowStream(windowId, mode);
++            stream = m_screencasting->createWindowStream(windowId, mode, forceMono);
+             break;
+         }
+         case Region: {
+@@ -243,7 +257,7 @@ void VideoPlatformWayland::startRecording(const QUrl &fileUrl, RecordingMode rec
+             int h = std::max(1.0, std::floor(rect.bottom()) - y);
+             m_frameBytes = frameBytes(QSize{w, h} * scaling);
+             scaling = m_screencasting->isRegionAutoScaleSupported() ? 0 : scaling;
+-            stream = m_screencasting->createRegionStream({x, y, w, h}, scaling, mode);
++            stream = m_screencasting->createRegionStream({x, y, w, h}, scaling, mode, forceMono);
+             break;
+         }
+         default:
+@@ -285,9 +299,9 @@ void VideoPlatformWayland::startRecording(const QUrl &fileUrl, RecordingMode rec
+         });
+ 
+         // set up output
++        auto format = static_cast<Format>(Settings::preferredVideoFormat());
+         if (!fileUrl.isValid()) {
+             ExportManager::instance()->updateTimestamp();
+-            const auto format = static_cast<Format>(Settings::preferredVideoFormat());
+             const auto filename = ExportManager::formattedFilename(Settings::videoFilenameTemplate(),
+                                                                    ExportManager::instance()->timestamp(),
+                                                                    options[captionKey].toString(),
+@@ -313,9 +327,15 @@ void VideoPlatformWayland::startRecording(const QUrl &fileUrl, RecordingMode rec
+                 return;
+             }
+             const auto localFile = fileUrl.toLocalFile();
+-            m_recorder->setEncoder(encoderForFormat(formatForPath(localFile)));
++            format = formatForPath(localFile);
++            m_recorder->setEncoder(encoderForFormat(format));
+             m_recorder->setOutput(localFile);
+         }
++        // The stored settings stay enabled when the checkboxes are disabled
++        // for a format without audio support, don't forward them in that case.
++        const bool audioSupported = formatSupportsAudio(format);
++        m_recorder->setRecordSystemAudio(Settings::videoRecordSystemAudio() && audioSupported);
++        m_recorder->setRecordMicrophone(Settings::videoRecordMicrophone() && audioSupported);
+         if (m_recorder->nodeId() != 0) {
+             m_recorder->start();
+         }
+diff --git a/src/Platforms/VideoPlatformWayland.h b/src/Platforms/VideoPlatformWayland.h
+index e12f1f5c..93f701ec 100644
+--- a/src/Platforms/VideoPlatformWayland.h
++++ b/src/Platforms/VideoPlatformWayland.h
+@@ -26,6 +26,8 @@ public:
+ 
+     RecordingModes supportedRecordingModes() const override;
+     Formats supportedFormats() const override;
++    bool isRecordingAudio() const override;
++
+     void startRecording(const QUrl &fileUrl, RecordingMode recordingMode, const QVariantMap &options, bool includePointer) override;
+     void finishRecording() override;
+ 
+diff --git a/src/Platforms/screencasting.cpp b/src/Platforms/screencasting.cpp
+index 289dc63e..c3ef6b37 100644
+--- a/src/Platforms/screencasting.cpp
++++ b/src/Platforms/screencasting.cpp
+@@ -69,7 +69,7 @@ class ScreencastingPrivate : public QWaylandClientExtensionTemplate<Screencastin
+ {
+ public:
+     ScreencastingPrivate(Screencasting *q)
+-        : QWaylandClientExtensionTemplate<ScreencastingPrivate>(5)
++        : QWaylandClientExtensionTemplate<ScreencastingPrivate>(8)
+         , q(q)
+     {
+         initialize();
+@@ -85,6 +85,15 @@ public:
+         }
+     }
+ 
++    uint32_t streamFlags(Screencasting::CursorMode mode, bool forceMono) const
++    {
++        uint32_t flags = mode;
++        if (forceMono && QWaylandClientExtension::version() >= ZKDE_SCREENCAST_UNSTABLE_V1_POINTER_FORCE_MONO_SINCE_VERSION) {
++            flags |= pointer_force_mono;
++        }
++        return flags;
++    }
++
+     Screencasting *const q;
+ };
+ 
+@@ -96,7 +105,7 @@ Screencasting::Screencasting(QObject *parent)
+ 
+ Screencasting::~Screencasting() = default;
+ 
+-ScreencastingStream *Screencasting::createOutputStream(QScreen *screen, Screencasting::CursorMode mode)
++ScreencastingStream *Screencasting::createOutputStream(QScreen *screen, Screencasting::CursorMode mode, bool forceMono)
+ {
+     wl_output *output = (wl_output *)QGuiApplication::platformNativeInterface()->nativeResourceForScreen("output", screen);
+     if (!output) {
+@@ -105,23 +114,23 @@ ScreencastingStream *Screencasting::createOutputStream(QScreen *screen, Screenca
+ 
+     auto stream = new ScreencastingStream(this);
+     stream->setObjectName(screen->name());
+-    stream->d->init(d->stream_output(output, mode));
++    stream->d->init(d->stream_output(output, d->streamFlags(mode, forceMono)));
+     return stream;
+ }
+ 
+-ScreencastingStream *Screencasting::createRegionStream(const QRect &geometry, qreal scaling, CursorMode mode)
++ScreencastingStream *Screencasting::createRegionStream(const QRect &geometry, qreal scaling, CursorMode mode, bool forceMono)
+ {
+     Q_ASSERT(d->QWaylandClientExtension::version() >= ZKDE_SCREENCAST_UNSTABLE_V1_STREAM_REGION_SINCE_VERSION);
+     auto stream = new ScreencastingStream(this);
+     stream->setObjectName(u"region-%1,%2 (%3x%4)"_s.arg(geometry.x()).arg(geometry.y()).arg(geometry.width()).arg(geometry.height()));
+-    stream->d->init(d->stream_region(geometry.x(), geometry.y(), geometry.width(), geometry.height(), wl_fixed_from_double(scaling), mode));
++    stream->d->init(d->stream_region(geometry.x(), geometry.y(), geometry.width(), geometry.height(), wl_fixed_from_double(scaling), d->streamFlags(mode, forceMono)));
+     return stream;
+ }
+ 
+-ScreencastingStream *Screencasting::createWindowStream(const QString &uuid, CursorMode mode)
++ScreencastingStream *Screencasting::createWindowStream(const QString &uuid, CursorMode mode, bool forceMono)
+ {
+     auto stream = new ScreencastingStream(this);
+-    stream->d->init(d->stream_window(uuid, mode));
++    stream->d->init(d->stream_window(uuid, d->streamFlags(mode, forceMono)));
+     return stream;
+ }
+ 
+diff --git a/src/Platforms/screencasting.h b/src/Platforms/screencasting.h
+index 2c4796a3..5264cfca 100644
+--- a/src/Platforms/screencasting.h
++++ b/src/Platforms/screencasting.h
+@@ -52,9 +52,9 @@ public:
+     bool isAvailable() const;
+     bool isRegionAutoScaleSupported() const;
+ 
+-    ScreencastingStream *createOutputStream(QScreen *screen, CursorMode mode);
+-    ScreencastingStream *createRegionStream(const QRect &region, qreal scaling, CursorMode mode);
+-    ScreencastingStream *createWindowStream(const QString &uuid, CursorMode mode);
++    ScreencastingStream *createOutputStream(QScreen *screen, CursorMode mode, bool forceMono);
++    ScreencastingStream *createRegionStream(const QRect &region, qreal scaling, CursorMode mode, bool forceMono);
++    ScreencastingStream *createWindowStream(const QString &uuid, CursorMode mode, bool forceMono);
+     ScreencastingStream *createVirtualMonitorStream(const QString &name, const QSize &size, qreal scale, CursorMode mode);
+ 
+     void destroy();
+diff --git a/src/Platforms/zkde-screencast-unstable-v1.xml b/src/Platforms/zkde-screencast-unstable-v1.xml
+new file mode 100644
+index 00000000..74f9f46f
+--- /dev/null
++++ b/src/Platforms/zkde-screencast-unstable-v1.xml
+@@ -0,0 +1,153 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="zkde_screencast_unstable_v1">
++  <copyright><![CDATA[
++      SPDX-FileCopyrightText: 2020-2021 Aleix Pol Gonzalez <aleixpol@kde.org>
++
++    SPDX-License-Identifier: LGPL-2.1-or-later
++  ]]></copyright>
++    <interface name="zkde_screencast_unstable_v1" version="8">
++        <description summary="Protocol for managing PipeWire feeds of the different displays and windows">
++            Warning! The protocol described in this file is a desktop environment
++            implementation detail. Regular clients must not use this protocol.
++            Backward incompatible changes may be added without bumping the major
++            version of the extension.
++        </description>
++
++        <enum name="pointer" bitfield="true">
++            <description summary="Stream consumer attachment attributes" />
++            <entry name="hidden" value="1" summary="No cursor"/>
++            <entry name="embedded" value="2" summary="Render the cursor on the stream"/>
++            <entry name="metadata" value="4" summary="Send metadata about where the cursor is through PipeWire"/>
++            <entry name="force_mono" value="256" since="8"
++                   summary="Select a single view for an output, window or region stream"/>
++        </enum>
++
++        <request name="stream_output">
++            <description summary="requests a feed from a given source"/>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++            <arg name="output" type="object" interface="wl_output"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++        <request name="stream_window">
++            <description summary="requests a feed from a given source"/>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++            <arg name="window_uuid" type="string" summary="window Identifier"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++
++        <request name="destroy" type="destructor">
++            <description summary="Destroy the zkde_screencast_unstable_v1">
++                Destroy the zkde_screencast_unstable_v1 object.
++            </description>
++        </request>
++
++        <request name="stream_virtual_output" since="2">
++            <description summary="requests a feed from a new virtual output"/>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++            <arg name="name" type="string" summary="name of the created output"/>
++            <arg name="width" type="int" summary="Logical width resolution"/>
++            <arg name="height" type="int" summary="Logical height resolution"/>
++            <arg name="scale" type="fixed" summary="Scaling factor of the display where it's to be displayed"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++
++        <request name="stream_region" since="3">
++            <description summary="requests a feed from region in the workspace">
++                Since version 5, the compositor will choose the highest scale
++                factor for the region if the given scale is 0.0.
++            </description>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++
++            <arg name="x" type="int" summary="Logical left position"/>
++            <arg name="y" type="int" summary="Logical top position"/>
++            <arg name="width" type="uint" summary="Logical width resolution"/>
++            <arg name="height" type="uint" summary="Logical height resolution"/>
++            <arg name="scale" type="fixed" summary="Scaling factor of the output recording"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++
++        <request name="stream_virtual_output_with_description" since="4">
++            <description summary="requests a feed from a new virtual output"/>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++            <arg name="name" type="string" summary="name of the created output"/>
++            <arg name="description" type="string" summary="user visible description of the created output"/>
++            <arg name="width" type="int" summary="Logical width resolution"/>
++            <arg name="height" type="int" summary="Logical height resolution"/>
++            <arg name="scale" type="fixed" summary="Scaling factor of the display where it's to be displayed"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++
++        <request name="stream_virtual_output_with_properties" since="7">
++            <description summary="create a virtual display with explicit panel properties">
++                The name is a persistent, nonempty identifier for the receiving
++                device, independent of its address and transport. The description
++                is its user-visible name. Width and height are panel pixels,
++                independent of scale. Refresh is in millihertz. Physical width and
++                height are millimetres; both are zero when unknown.
++
++                Headset is zero for an ordinary monitor or one for a left-first
++                split-eye display. A headset has an even panel width. Each eye
++                uses half the panel width and the full panel height, with no
++                intermediate full-width eye image. The stream contains the two
++                eye viewports side by side at exactly the panel size. Scale is
++                the UI scale of each viewport, not a multiplier of panel pixels.
++
++                A headset request explicitly selects the virtual side-by-side
++                mode on first use. This is not automatic stereo mode selection
++                merely because an output advertises stereo capability. Compatible
++                saved placement and UI scale may be restored on subsequent use.
++                An explicit later output-configuration request from the user may
++                change the mode; the creation request does not restrict it.
++                Identity, initial mode, refresh and viewports must be established
++                before the output is announced. Lens distortion is the receiver's
++                responsibility and is not applied to this stream.
++
++                Invalid or unsupported properties fail the stream and create no
++                output. The compositor must not silently substitute a mono view,
++                a different pixel size or a different refresh. Width, height,
++                refresh and scale must be positive; headset must be zero or one.
++                A client requiring these properties must not fall back to an
++                older request when version 7 is unavailable. Closing the stream
++                removes the output, as for the other virtual-output requests.
++            </description>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++            <arg name="name" type="string" summary="persistent device identifier"/>
++            <arg name="description" type="string" summary="user-visible device name"/>
++            <arg name="width" type="int" summary="physical panel width in pixels"/>
++            <arg name="height" type="int" summary="physical panel height in pixels"/>
++            <arg name="refresh" type="uint" summary="panel refresh in millihertz"/>
++            <arg name="scale" type="fixed" summary="UI scale per viewport"/>
++            <arg name="physical_width" type="uint" summary="panel width in millimetres or zero"/>
++            <arg name="physical_height" type="uint" summary="panel height in millimetres or zero"/>
++            <arg name="headset" type="uint" summary="zero for ordinary display, one for split-eye display"/>
++            <arg name="pointer" type="uint" enum="pointer" summary="requested pointer mode"/>
++        </request>
++    </interface>
++
++    <interface name="zkde_screencast_stream_unstable_v1" version="7">
++        <request name="close" type="destructor">
++            <description summary="Indicates we are done with the stream and the communication is over."/>
++        </request>
++        <event name="closed">
++            <description summary="Notifies that the server has stopped the stream. Clients should now call close."/>
++        </event>
++        <event name="created" deprecated-since="6">
++            <description summary="Notifies about a pipewire feed being created">
++                Deprecated since version 6, use the object serial from the serial event instead
++            </description>
++            <arg name="node" type="uint" summary="node of the pipewire buffer"/>
++        </event>
++        <event name="failed">
++            <description summary="Offers an error message so the client knows the created event will not arrive, and the client should close the resource."/>
++            <arg name="error" type="string" summary="A human readable translated error message."/>
++        </event>
++        <event name="serial" since="6">
++            <description summary="the pipewire object serial">
++                The pipewire object serial of the stream. Should be preferred over the node id which is prone to id reuse.
++                Will be sent before the created event.
++            </description>
++            <arg name="object_serial_hi" type="uint" summary="high bits of the pipewire object serial"/>
++            <arg name="object_serial_low" type="uint" summary="low bits of the pipewire object serial"/>
++        </event>
++    </interface>
++</protocol>
+diff --git a/src/SpectacleCore.cpp b/src/SpectacleCore.cpp
+index a50aa439..1d1da901 100644
+--- a/src/SpectacleCore.cpp
++++ b/src/SpectacleCore.cpp
+@@ -349,7 +349,7 @@ SpectacleCore::SpectacleCore(QObject *parent)
+     });
+ 
+     auto videoPlatform = m_videoPlatform.get();
+-    connect(videoPlatform, &VideoPlatform::recordingStateChanged, this, [this](VideoPlatform::RecordingState state) {
++    connect(videoPlatform, &VideoPlatform::recordingStateChanged, this, [this, videoPlatform](VideoPlatform::RecordingState state) {
+         if (state == VideoPlatform::RecordingState::Recording) {
+             static const auto recordingIcon = u":/icons/256-status-media-recording.webp"_s;
+             static const auto recordingStartedIcon = u":/icons/256-status-media-recording-started.webp"_s;
+@@ -357,13 +357,15 @@ SpectacleCore::SpectacleCore(QObject *parent)
+             s_systemTrayIcon = std::make_unique<KStatusNotifierItem>();
+             s_systemTrayIcon->setStatus(KStatusNotifierItem::Active);
+             s_systemTrayIcon->setCategory(KStatusNotifierItem::SystemServices);
+-            s_systemTrayIcon->setToolTipTitle(i18nc("@info:tooltip title for recording tray icon", //
+-                                                    "Spectacle is Recording"));
++            s_systemTrayIcon->setToolTipTitle(videoPlatform->isRecordingAudio()
++                                                  ? i18nc("@info:tooltip title for recording tray icon", "Spectacle is Recording with Sound")
++                                                  : i18nc("@info:tooltip title for recording tray icon", "Spectacle is Recording"));
+             s_systemTrayIcon->setStandardActionsEnabled(false);
+             connect(s_systemTrayIcon.get(), &KStatusNotifierItem::activateRequested, this, [] {
+                 SpectacleCore::instance()->finishRecording();
+             });
+-            const auto messageTitle = i18nc("recording notification title", "Spectacle is Recording");
++            const auto messageTitle = videoPlatform->isRecordingAudio() ? i18nc("recording notification title", "Spectacle is Recording with Sound")
++                                                                        : i18nc("recording notification title", "Spectacle is Recording");
+             auto getSimpleDefaultShortcut = [] {
+                 const auto shortcuts = KGlobalAccel::self()->shortcut(ShortcutActions::self()->recordRegionAction());
+                 if (shortcuts.contains(QKeySequence{Qt::META | Qt::Key_R})) {
+@@ -391,10 +393,9 @@ SpectacleCore::SpectacleCore(QObject *parent)
+             const auto messageBody = stopShortcut.isEmpty()
+                 ? i18nc("recording notification message without shortcut", "To finish the recording, click the pulsing red System Tray icon.")
+                 : xi18nc("recording notification message with shortcut", "To finish the recording, click the pulsing red System Tray icon or press <shortcut>%1</shortcut>.", stopShortcut.toString(QKeySequence::NativeText));
+-            auto notification = new KNotification(u"notification"_s, KNotification::CloseOnTimeout | KNotification::DefaultEvent, this);
++            auto notification = new KNotification(u"recordingStarted"_s, KNotification::CloseOnTimeout, this);
+             notification->setTitle(messageTitle);
+             notification->setText(messageBody);
+-            notification->setIconName(u"media-record"_s);
+             // Whether the notification is transient and should not be kept in history.
+             notification->setHint(u"transient"_s, true);
+             // Can't set notification duration with KNotification directly.
+@@ -452,10 +453,9 @@ SpectacleCore::SpectacleCore(QObject *parent)
+                                   "Time recorded: %1\n" //
+                                   "Click to stop rendering early (this will lose data)",
+                                   recordedTime());
+-            auto notification = new KNotification(u"notification"_s, KNotification::CloseOnTimeout | KNotification::DefaultEvent, this);
++            auto notification = new KNotification(u"recordingSaveInProgress"_s, KNotification::CloseOnTimeout, this);
+             notification->setTitle(messageTitle);
+             notification->setText(messageBody);
+-            notification->setIconName(u"process-working-symbolic"_s);
+             notification->setHint(u"transient"_s, true);
+             connect(m_videoPlatform.get(), &VideoPlatform::recordingStateChanged, notification, [notification](VideoPlatform::RecordingState state) {
+                 if (state != VideoPlatform::RecordingState::Rendering) {
+@@ -483,8 +483,10 @@ SpectacleCore::SpectacleCore(QObject *parent)
+     connect(videoPlatform, &VideoPlatform::recordingSaved, this, [this](const QUrl &fileUrl) {
+         // Always try to save. Needed to move recordings out of temp dir.
+         ExportManager::instance()->exportVideo(autoExportActions() | ExportManager::Save, fileUrl, videoOutputUrl());
++        m_recordingEventLoopLocker.reset();
+     });
+     connect(videoPlatform, &VideoPlatform::recordingCanceled, this, [this] {
++        m_recordingEventLoopLocker.reset();
+         if (m_startMode != StartMode::Gui || !m_returnToViewer || isGuiNull()) {
+             Q_EMIT allDone();
+             return;
+@@ -499,7 +501,8 @@ SpectacleCore::SpectacleCore(QObject *parent)
+             w->setVisible(true);
+         }
+     });
+-    connect(videoPlatform, &VideoPlatform::recordingFailed, this, [onScreenshotOrRecordingFailed](const QString &message){
++    connect(videoPlatform, &VideoPlatform::recordingFailed, this, [this, onScreenshotOrRecordingFailed](const QString &message){
++        m_recordingEventLoopLocker.reset();
+         auto uiMessage = i18nc("@info", "An error occurred while attempting to record the screen.");
+         onScreenshotOrRecordingFailed(message, uiMessage, &SpectacleCore::dbusRecordingFailed);
+     });
+@@ -1703,7 +1706,11 @@ void SpectacleCore::startRecording(VideoPlatform::RecordingMode mode, bool withP
+     if (m_videoPlatform->isRecording() || mode == VideoPlatform::NoRecordingModes) {
+         return;
+     }
+-    if (!CaptureWindow::instances().empty()) {
++    const bool hasCaptureWindows = !CaptureWindow::instances().empty();
++    if (hasCaptureWindows && mode != VideoPlatform::Region && !m_recordingEventLoopLocker) {
++        m_recordingEventLoopLocker = std::make_unique<QEventLoopLocker>();
++    }
++    if (hasCaptureWindows) {
+         SpectacleWindow::setVisibilityForAll(QWindow::Hidden);
+         if (mode != VideoPlatform::Region) {
+             m_returnToViewer = true;
+diff --git a/src/SpectacleCore.h b/src/SpectacleCore.h
+index 37068077..d2b46dbb 100644
+--- a/src/SpectacleCore.h
++++ b/src/SpectacleCore.h
+@@ -188,6 +188,7 @@ private:
+     std::unique_ptr<QTimer> m_annotationSyncTimer;
+     std::unique_ptr<QVariantAnimation> m_delayAnimation;
+     std::unique_ptr<QEventLoopLocker> m_eventLoopLocker;
++    std::unique_ptr<QEventLoopLocker> m_recordingEventLoopLocker;
+ 
+     // Use ViewerWindow::instance() to get the viewer window.
+     ViewerWindow::UniquePointer m_viewerWindow = {nullptr, nullptr};
+diff --git a/src/VideoFormatModel.cpp b/src/VideoFormatModel.cpp
+index 04110ae7..96505018 100644
+--- a/src/VideoFormatModel.cpp
++++ b/src/VideoFormatModel.cpp
+@@ -26,6 +26,13 @@ VideoFormatModel::VideoFormatModel(QObject *parent)
+ void VideoFormatModel::setFormats(VideoPlatform::Formats formats)
+ {
+     m_data.clear();
++    if (formats.testFlag(VideoPlatform::Matroska)) {
++        m_data.append({
++            i18nc("@item:inlistbox Container/encoder", "Matroska/VP9 (lossless audio)"),
++            VideoPlatform::Matroska,
++            VideoPlatform::extensionForFormat(VideoPlatform::Matroska),
++        });
++    }
+     if (formats.testFlag(VideoPlatform::WebM_VP9)) {
+         m_data.append({
+             i18nc("@item:inlistbox Container/encoder", "WebM/VP9"),

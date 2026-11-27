@@ -1,0 +1,2548 @@
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index ca37bcc..5ad6165 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -1,6 +1,7 @@
+ ecm_add_test(TEST_NAME TestEncoder
+     TestEncoder.cpp
+ 
++    ${CMAKE_SOURCE_DIR}/src/audioencoder.cpp
+     ${CMAKE_SOURCE_DIR}/src/encoder.cpp
+     ${CMAKE_SOURCE_DIR}/src/gifencoder.cpp
+     ${CMAKE_SOURCE_DIR}/src/h264nvencencoder.cpp
+@@ -41,3 +42,52 @@ ecm_add_test(TEST_NAME TestEncoder
+ )
+ 
+ target_include_directories(TestEncoder PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR}/src)
++
++ecm_add_test(TEST_NAME TestAudioEncoder
++    TestAudioEncoder.cpp
++
++    ${CMAKE_SOURCE_DIR}/src/audioencoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/libopusencoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/aacencoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/flacencoder.cpp
++
++    ${CMAKE_SOURCE_DIR}/src/encoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/gifencoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/h264nvencencoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/h26xvaapiencoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/hevcencoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/libx264encoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/libopenh264encoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/libvpxencoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/libvpxvp9encoder.cpp
++    ${CMAKE_SOURCE_DIR}/src/libwebpencoder.cpp
++
++    ${CMAKE_SOURCE_DIR}/src/pipewireproduce.cpp
++    ${CMAKE_SOURCE_DIR}/src/pipewirebaseencodedstream.cpp
++    ${CMAKE_SOURCE_DIR}/src/vaapiutils.cpp
++    ${CMAKE_SOURCE_DIR}/src/rendernodecontext.cpp
++
++    ${CMAKE_BINARY_DIR}/src/logging_record.cpp
++    ${CMAKE_BINARY_DIR}/src/logging_frame_statistics.cpp
++    ${CMAKE_BINARY_DIR}/src/logging_libav.cpp
++    ${CMAKE_BINARY_DIR}/src/logging_vaapi.cpp
++
++    LINK_LIBRARIES
++    Qt::GuiPrivate
++    Qt6::Gui
++    Qt6::Test
++    KF6::CoreAddons
++    KPipeWireDmaBuf
++    PkgConfig::AVCodec
++    PkgConfig::AVUtil
++    PkgConfig::AVFormat
++    PkgConfig::AVFilter
++    PkgConfig::GBM
++    PkgConfig::SWScale
++    PkgConfig::LIBVA
++    PkgConfig::LIBVA-drm
++    epoxy::epoxy
++    Libdrm::Libdrm
++)
++
++target_include_directories(TestAudioEncoder PRIVATE ${CMAKE_SOURCE_DIR}/src ${CMAKE_BINARY_DIR}/src)
+diff --git a/autotests/TestAudioEncoder.cpp b/autotests/TestAudioEncoder.cpp
+new file mode 100644
+index 0000000..1644182
+--- /dev/null
++++ b/autotests/TestAudioEncoder.cpp
+@@ -0,0 +1,192 @@
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++// SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++#include <QtTest>
++
++#include <array>
++#include <cmath>
++#include <limits>
++
++extern "C" {
++#include <libavcodec/avcodec.h>
++#include <libavutil/channel_layout.h>
++}
++
++#include "aacencoder_p.h"
++#include "audioencoder_p.h"
++#include "flacencoder_p.h"
++#include "libopusencoder_p.h"
++#include "pipewirebaseencodedstream.h"
++#include "pipewireproduce_p.h"
++
++using namespace Qt::StringLiterals;
++
++class TestProduce : public PipeWireProduce
++{
++public:
++    TestProduce()
++        : PipeWireProduce(PipeWireBaseEncodedStream::Encoder::NoEncoder, 0, 0, 0, Fraction{.numerator = 1, .denominator = 24})
++    {
++    }
++
++    void processPacket([[maybe_unused]] AVPacket *packet) override
++    {
++    }
++
++    void processAudioPacket(AVPacket *packet, int) override
++    {
++        packets.append(std::make_pair(packet->pts, packet->duration));
++    }
++
++    QList<std::pair<int64_t, int64_t>> packets;
++};
++
++class TestAudioEncoder : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    void initTestCase()
++    {
++        m_produce = std::make_unique<TestProduce>();
++    }
++
++    // A simple smoke test that verifies the audio encoders can initialize
++    // properly. This verifies that things like filter chains are correct.
++    void testLosslessSampleFormat()
++    {
++        TestProduce produce;
++        FlacEncoder encoder(&produce);
++        encoder.setInputFormat(96000, AV_SAMPLE_FMT_S32);
++        QVERIFY(encoder.initialize(1, true));
++        QCOMPARE(encoder.avCodecContext()->sample_rate, 96000);
++        QCOMPARE(encoder.avCodecContext()->sample_fmt, AV_SAMPLE_FMT_S32);
++        QCOMPARE(encoder.avCodecContext()->bits_per_raw_sample, 32);
++    }
++
++    void testEncoderInit_data()
++    {
++        QTest::addColumn<std::shared_ptr<AudioEncoder>>("encoder");
++        QTest::addColumn<QByteArray>("avcodecEncoder");
++
++        QTest::addRow("opus") << std::shared_ptr<AudioEncoder>(new LibOpusEncoder(m_produce.get())) << "libopus"_ba;
++        QTest::addRow("aac") << std::shared_ptr<AudioEncoder>(new AacEncoder(m_produce.get())) << "aac"_ba;
++    }
++
++    void testEncoderInit()
++    {
++        QFETCH(std::shared_ptr<AudioEncoder>, encoder);
++        QFETCH(QByteArray, avcodecEncoder);
++
++        if (!avcodec_find_encoder_by_name(avcodecEncoder.data())) {
++            QSKIP("Skipping because the encoder was not found");
++        }
++
++        QVERIFY(encoder->initialize(2, false));
++    }
++
++    // Run actual samples through the full filter and encode pipeline,
++    // verifying that arbitrarily sized input frames are rechunked to the
++    // encoder's frame size and that the tail is drained at end of stream.
++    void testEncodePipeline()
++    {
++        if (!avcodec_find_encoder_by_name("libopus")) {
++            QSKIP("Skipping because the encoder was not found");
++        }
++
++        TestProduce produce;
++        LibOpusEncoder encoder(&produce);
++        QVERIFY(encoder.initialize(1, false));
++
++        const int frameSize = encoder.avCodecContext()->frame_size;
++        QVERIFY(frameSize > 0);
++
++        static const AVChannelLayout stereoLayout = AV_CHANNEL_LAYOUT_STEREO;
++        constexpr std::array sampleCounts = {441, 512, 1000};
++
++        int64_t pts = 0;
++
++        for (int round = 0; round < 4; ++round) {
++            for (auto sampleCount : sampleCounts) {
++                auto frame = av_frame_alloc();
++                QVERIFY(frame);
++
++                frame->format = AV_SAMPLE_FMT_FLT;
++                frame->sample_rate = 48000;
++                frame->nb_samples = sampleCount;
++                av_channel_layout_copy(&frame->ch_layout, &stereoLayout);
++                frame->pts = pts;
++                pts += sampleCount;
++
++                QCOMPARE(av_frame_get_buffer(frame, 0), 0);
++
++                auto samples = reinterpret_cast<float *>(frame->data[0]);
++                for (int i = 0; i < sampleCount * 2; ++i) {
++                    samples[i] = std::sin(i * 0.01f);
++                }
++
++                QVERIFY(encoder.filterFrame(0, frame));
++                av_frame_free(&frame);
++
++                encoder.encodeFrame(std::numeric_limits<int>::max());
++                encoder.receivePacket();
++            }
++        }
++
++        // Push a large burst, like the gap filling in PipeWireProduce does, to
++        // verify that frames beyond the codec's two-frame send queue are not
++        // dropped.
++        {
++            const int burstSamples = frameSize * 10;
++            auto frame = av_frame_alloc();
++            QVERIFY(frame);
++
++            frame->format = AV_SAMPLE_FMT_FLT;
++            frame->sample_rate = 48000;
++            frame->nb_samples = burstSamples;
++            av_channel_layout_copy(&frame->ch_layout, &stereoLayout);
++            frame->pts = pts;
++            pts += burstSamples;
++
++            QCOMPARE(av_frame_get_buffer(frame, 0), 0);
++
++            auto samples = reinterpret_cast<float *>(frame->data[0]);
++            for (int i = 0; i < burstSamples * 2; ++i) {
++                samples[i] = std::sin(i * 0.01f);
++            }
++
++            QVERIFY(encoder.filterFrame(0, frame));
++            av_frame_free(&frame);
++
++            encoder.encodeFrame(std::numeric_limits<int>::max());
++            encoder.receivePacket();
++        }
++
++        encoder.endInput(0);
++        encoder.encodeFrame(std::numeric_limits<int>::max());
++        encoder.finish();
++        while (encoder.receivePacket() > 0) { }
++
++        QVERIFY(!produce.packets.isEmpty());
++
++        // The encoder may shift the start by its initial padding, but the
++        // first packet should still be near zero.
++        QVERIFY(qAbs(produce.packets.first().first) <= frameSize);
++
++        int64_t previousPts = std::numeric_limits<int64_t>::min();
++        int64_t totalDuration = 0;
++        for (const auto &[packetPts, packetDuration] : produce.packets) {
++            QVERIFY(packetPts > previousPts);
++            previousPts = packetPts;
++            totalDuration += packetDuration;
++        }
++
++        QVERIFY(qAbs(totalDuration - pts) <= frameSize);
++    }
++
++private:
++    std::unique_ptr<TestProduce> m_produce;
++};
++
++QTEST_MAIN(TestAudioEncoder)
++
++#include "TestAudioEncoder.moc"
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index da10559..53f440c 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -56,6 +56,7 @@ ecm_qt_install_logging_categories(
+ )
+ 
+ target_sources(KPipeWire PRIVATE
++    pipewireaudiosourcestream.cpp
+     pipewirecore.cpp
+     pipewiresourceitem.cpp
+     pipewiresourcestream.cpp
+@@ -134,6 +135,10 @@ add_library(KPipeWireRecord ${kpipewirerecord_SRCS}
+                             pipewirerecord.cpp
+                             pipewireproduce.cpp
+                             encoder.cpp
++                            audioencoder.cpp
++                            aacencoder.cpp
++                            flacencoder.cpp
++                            libopusencoder.cpp
+                             gifencoder.cpp
+                             h264nvencencoder.cpp
+                             h26xvaapiencoder.cpp
+diff --git a/src/aacencoder.cpp b/src/aacencoder.cpp
+new file mode 100644
+index 0000000..7fd1968
+--- /dev/null
++++ b/src/aacencoder.cpp
+@@ -0,0 +1,54 @@
++/*
++    SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#include "aacencoder_p.h"
++
++extern "C" {
++#include <libavcodec/avcodec.h>
++#include <libavutil/channel_layout.h>
++}
++
++#include "audioconstants_p.h"
++#include "logging_record.h"
++
++AacEncoder::AacEncoder(PipeWireProduce *produce)
++    : AudioEncoder(produce)
++{
++}
++
++bool AacEncoder::initialize(int inputCount, bool globalHeader)
++{
++    auto codec = avcodec_find_encoder_by_name("aac");
++    if (!codec) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "aac codec not found";
++        return false;
++    }
++
++    m_avCodecContext = avcodec_alloc_context3(codec);
++    if (!m_avCodecContext) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Could not allocate audio codec context";
++        return false;
++    }
++
++    static const AVChannelLayout stereoLayout = AV_CHANNEL_LAYOUT_STEREO;
++
++    m_avCodecContext->sample_fmt = AV_SAMPLE_FMT_FLTP;
++    m_avCodecContext->sample_rate = m_inputRate;
++    av_channel_layout_copy(&m_avCodecContext->ch_layout, &stereoLayout);
++    m_avCodecContext->time_base = AVRational{1, m_inputRate};
++    m_avCodecContext->bit_rate = qualityToBitrate(m_quality);
++
++    if (globalHeader) {
++        m_avCodecContext->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
++    }
++
++    if (int result = avcodec_open2(m_avCodecContext, codec, nullptr); result < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open codec" << av_err2str(result);
++        return false;
++    }
++
++    return createFilterGraph(inputCount, AV_SAMPLE_FMT_FLTP, stereoLayout, m_inputRate);
++}
+diff --git a/src/aacencoder_p.h b/src/aacencoder_p.h
+new file mode 100644
+index 0000000..66697c8
+--- /dev/null
++++ b/src/aacencoder_p.h
+@@ -0,0 +1,20 @@
++/*
++    SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#pragma once
++
++#include "audioencoder_p.h"
++
++/**
++ * An audio encoder that uses FFmpeg's native encoder to encode to AAC.
++ */
++class AacEncoder : public AudioEncoder
++{
++public:
++    AacEncoder(PipeWireProduce *produce);
++
++    bool initialize(int inputCount, bool globalHeader) override;
++};
+diff --git a/src/audioconstants_p.h b/src/audioconstants_p.h
+new file mode 100644
+index 0000000..2af059c
+--- /dev/null
++++ b/src/audioconstants_p.h
+@@ -0,0 +1,14 @@
++/*
++    SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#pragma once
++
++// The audio pipeline uses a single fixed format end to end: the capture
++// streams negotiate it (PipeWire resamples and remixes whatever the device
++// produces) and the encoders and muxer are configured to match. Keeping the
++// values here ensures the capture and encode sides never drift apart.
++constexpr int AudioSampleRate = 48000;
++constexpr int AudioChannels = 2;
+diff --git a/src/audioencoder.cpp b/src/audioencoder.cpp
+new file mode 100644
+index 0000000..2fafb32
+--- /dev/null
++++ b/src/audioencoder.cpp
+@@ -0,0 +1,303 @@
++/*
++    SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#include "audioencoder_p.h"
++
++#include <format>
++#include <mutex>
++
++extern "C" {
++#include <libavcodec/avcodec.h>
++#include <libavfilter/avfilter.h>
++#include <libavfilter/buffersink.h>
++#include <libavfilter/buffersrc.h>
++#include <libavutil/channel_layout.h>
++#include <libavutil/samplefmt.h>
++}
++
++#include "logging_record.h"
++
++AudioEncoder::AudioEncoder(PipeWireProduce *produce)
++    : QObject(nullptr)
++    , m_produce(produce)
++{
++}
++
++AudioEncoder::~AudioEncoder()
++{
++    if (m_avFilterGraph) {
++        avfilter_graph_free(&m_avFilterGraph);
++    }
++
++    if (m_avCodecContext) {
++        avcodec_free_context(&m_avCodecContext);
++    }
++}
++
++bool AudioEncoder::filterFrame(int input, AVFrame *frame)
++{
++    std::lock_guard guard(m_avFilterGraphMutex);
++    if (auto result = av_buffersrc_add_frame(m_inputFilters.at(input), frame); result < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to submit audio frame for filtering:" << av_err2str(result);
++        return false;
++    }
++
++    return true;
++}
++
++void AudioEncoder::endInput(int input)
++{
++    std::lock_guard guard(m_avFilterGraphMutex);
++    if (auto result = av_buffersrc_add_frame(m_inputFilters.at(input), nullptr); result < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to end audio input:" << av_err2str(result);
++    }
++}
++
++std::pair<int, int> AudioEncoder::encodeFrame(int maximumFrames)
++{
++    auto frame = av_frame_alloc();
++    if (!frame) {
++        qFatal("Failed to allocate memory");
++    }
++
++    int filtered = 0;
++    int queued = 0;
++
++    for (;;) {
++        if (queued + 1 >= maximumFrames) {
++            // Out of queue budget. Unlike video, where dropping frames is
++            // tolerable, discarding audio samples would leave a permanent
++            // hole in the track, so leave the remaining frames in the
++            // buffersink to be retrieved on the next call.
++            break;
++        }
++
++        {
++            // Frames are pushed into the graph from a different thread and
++            // libavfilter does not allow concurrent access to a graph.
++            std::lock_guard guard(m_avFilterGraphMutex);
++            if (auto result = av_buffersink_get_frame(m_outputFilter, frame); result < 0) {
++                if (result != AVERROR_EOF && result != AVERROR(EAGAIN)) {
++                    qCWarning(PIPEWIRERECORD_LOGGING) << "Failed receiving filtered audio frame:" << av_err2str(result);
++                }
++                break;
++            }
++        }
++
++        filtered++;
++
++        auto ret = -1;
++        for (;;) {
++            {
++                std::lock_guard guard(m_avCodecMutex);
++                ret = avcodec_send_frame(m_avCodecContext, frame);
++            }
++            // The codec accepts at most two frames between receives, so
++            // drain it and send the same frame again rather than dropping
++            // the frame's samples.
++            if (ret != AVERROR(EAGAIN) || receivePacket() == 0) {
++                break;
++            }
++        }
++        if (ret < 0) {
++            if (ret != AVERROR_EOF && ret != AVERROR(EAGAIN)) {
++                qCWarning(PIPEWIRERECORD_LOGGING) << "Error sending an audio frame for encoding:" << av_err2str(ret);
++            }
++            break;
++        }
++        queued++;
++        av_frame_unref(frame);
++    }
++
++    av_frame_free(&frame);
++
++    return std::make_pair(filtered, queued);
++}
++
++int AudioEncoder::receivePacket()
++{
++    auto packet = av_packet_alloc();
++    if (!packet) {
++        qFatal("Failed to allocate memory");
++    }
++
++    int received = 0;
++
++    for (;;) {
++        auto ret = -1;
++        {
++            std::lock_guard guard(m_avCodecMutex);
++            ret = avcodec_receive_packet(m_avCodecContext, packet);
++        }
++        if (ret < 0) {
++            if (ret != AVERROR_EOF && ret != AVERROR(EAGAIN)) {
++                qCWarning(PIPEWIRERECORD_LOGGING) << "Error encoding an audio frame: " << av_err2str(ret);
++            }
++            av_packet_unref(packet);
++            break;
++        }
++
++        received++;
++
++        m_produce->processAudioPacket(packet, m_trackIndex);
++        av_packet_unref(packet);
++    }
++
++    av_packet_free(&packet);
++
++    return received;
++}
++
++void AudioEncoder::finish()
++{
++    for (;;) {
++        auto ret = -1;
++        {
++            std::lock_guard guard(m_avCodecMutex);
++            ret = avcodec_send_frame(m_avCodecContext, nullptr);
++        }
++        // EAGAIN means a frame is still parked in the codec; drain packets and
++        // retry, otherwise the encoder never enters draining mode and its
++        // delayed samples are lost.
++        if (ret != AVERROR(EAGAIN) || receivePacket() == 0) {
++            break;
++        }
++    }
++}
++
++AVCodecContext *AudioEncoder::avCodecContext() const
++{
++    return m_avCodecContext;
++}
++
++void AudioEncoder::setQuality(std::optional<quint8> quality)
++{
++    m_quality = quality;
++    // The audio codecs read the bit rate at avcodec_open2() time only, and
++    // once encoding has started the context is in concurrent use by the
++    // output thread, so quality changes only apply before initialize().
++    std::lock_guard guard(m_avCodecMutex);
++    if (m_avCodecContext && !avcodec_is_open(m_avCodecContext)) {
++        m_avCodecContext->bit_rate = qualityToBitrate(quality);
++    }
++}
++
++int64_t AudioEncoder::qualityToBitrate(const std::optional<quint8> &quality) const
++{
++    if (!quality) {
++        return 128000;
++    }
++
++    return 32000 + int64_t((quality.value() / 100.0) * (256000 - 32000));
++}
++
++void AudioEncoder::setInputFormat(int rate, AVSampleFormat format)
++{
++    m_inputRate = rate;
++    m_inputFormat = format;
++}
++
++void AudioEncoder::setTrackIndex(int index)
++{
++    m_trackIndex = index;
++}
++
++bool AudioEncoder::createFilterGraph(int inputCount, AVSampleFormat outputFormat, const AVChannelLayout &layout, int sampleRate)
++{
++    m_avFilterGraph = avfilter_graph_alloc();
++    if (!m_avFilterGraph) {
++        qFatal("Failed to allocate memory");
++    }
++
++    char layoutDescription[64];
++    av_channel_layout_describe(&layout, layoutDescription, sizeof(layoutDescription));
++
++    // Every capture stream feeds the graph through its own abuffer source. They
++    // share the negotiated format, so the source arguments only differ by name.
++    const auto sourceArguments = std::format("time_base=1/{0}:sample_rate={0}:sample_fmt={1}:channel_layout={2}",
++                                             m_inputRate,
++                                             av_get_sample_fmt_name(m_inputFormat),
++                                             layoutDescription);
++
++    for (int i = 0; i < inputCount; ++i) {
++        AVFilterContext *inputFilter = nullptr;
++        const auto name = std::format("in{}", i);
++        int ret = avfilter_graph_create_filter(&inputFilter, avfilter_get_by_name("abuffer"), name.c_str(), sourceArguments.c_str(), nullptr, m_avFilterGraph);
++        if (ret < 0) {
++            qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to create the audio buffer filter:" << av_err2str(ret);
++            return false;
++        }
++        m_inputFilters.append(inputFilter);
++    }
++
++    int ret = avfilter_graph_create_filter(&m_outputFilter, avfilter_get_by_name("abuffersink"), "out", nullptr, nullptr, m_avFilterGraph);
++    if (ret < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Could not create audio buffer output filter:" << av_err2str(ret);
++        return false;
++    }
++
++    // The last node before the sink converts to the format the encoder expects,
++    // regardless of how many inputs there are.
++    const auto formatArguments =
++        std::format("sample_fmts={}:sample_rates={}:channel_layouts={}", av_get_sample_fmt_name(outputFormat), sampleRate, layoutDescription);
++    AVFilterContext *formatFilter = nullptr;
++    ret = avfilter_graph_create_filter(&formatFilter, avfilter_get_by_name("aformat"), "format", formatArguments.c_str(), nullptr, m_avFilterGraph);
++    if (ret < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to create the audio format filter:" << av_err2str(ret);
++        return false;
++    }
++
++    if (inputCount > 1) {
++        // normalize=0 keeps each source at its captured level instead of
++        // scaling by 1/inputCount, so the volume does not drop or float as
++        // inputs come and go. The trade-off is that the summed signal can
++        // exceed +-1.0 and clip when both sources are loud at once; a limiter
++        // (e.g. alimiter) after the mix would be the follow-up fix.
++        const auto mixArguments = std::format("inputs={}:duration=longest:normalize=0", inputCount);
++        AVFilterContext *mixFilter = nullptr;
++        ret = avfilter_graph_create_filter(&mixFilter, avfilter_get_by_name("amix"), "mix", mixArguments.c_str(), nullptr, m_avFilterGraph);
++        if (ret < 0) {
++            qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to create the audio mix filter:" << av_err2str(ret);
++            return false;
++        }
++
++        for (int i = 0; i < inputCount; ++i) {
++            if (ret = avfilter_link(m_inputFilters.at(i), 0, mixFilter, i); ret < 0) {
++                qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to link audio input to mixer:" << av_err2str(ret);
++                return false;
++            }
++        }
++        if (ret = avfilter_link(mixFilter, 0, formatFilter, 0); ret < 0) {
++            qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to link audio mixer to format filter:" << av_err2str(ret);
++            return false;
++        }
++    } else if (ret = avfilter_link(m_inputFilters.at(0), 0, formatFilter, 0); ret < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to link audio input to format filter:" << av_err2str(ret);
++        return false;
++    }
++
++    if (ret = avfilter_link(formatFilter, 0, m_outputFilter, 0); ret < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to link audio format filter to sink:" << av_err2str(ret);
++        return false;
++    }
++
++    ret = avfilter_graph_config(m_avFilterGraph, nullptr);
++    if (ret < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Failed configuring filter graph:" << av_err2str(ret);
++        return false;
++    }
++
++    // Have the sink emit frames of exactly the size the encoder expects,
++    // including a final partial frame at end of stream. This avoids needing
++    // a separate FIFO between filtering and encoding.
++    if (m_avCodecContext->frame_size > 0) {
++        av_buffersink_set_frame_size(m_outputFilter, m_avCodecContext->frame_size);
++    }
++
++    return true;
++}
++
++#include "moc_audioencoder_p.cpp"
+diff --git a/src/audioencoder_p.h b/src/audioencoder_p.h
+new file mode 100644
+index 0000000..fbbabad
+--- /dev/null
++++ b/src/audioencoder_p.h
+@@ -0,0 +1,135 @@
++/*
++    SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#pragma once
++
++#include <mutex>
++#include <optional>
++
++#include <QList>
++#include <QObject>
++
++#include "pipewireproduce_p.h"
++
++extern "C" {
++#include "libavcodec/avcodec.h"
++#include "libavfilter/avfilter.h"
++#include "libavutil/channel_layout.h"
++}
++
++#undef av_err2str
++// The one provided by libav fails to compile on GCC due to passing data from the function scope outside
++char *av_err2str(int errnum);
++
++class PipeWireProduce;
++
++/**
++ * Base class for objects that encapsulate audio encoder logic and state.
++ */
++class AudioEncoder : public QObject
++{
++    Q_OBJECT
++public:
++    /**
++     * Constructor.
++     *
++     * @param produce The PipeWireProduce instance that owns this encoder.
++     */
++    AudioEncoder(PipeWireProduce *produce);
++    ~AudioEncoder() override;
++
++    /**
++     * Initialize and setup the encoder.
++     *
++     * @param inputCount The number of audio inputs that will be mixed together.
++     * @param globalHeader Whether the container format requires global codec headers.
++     *
++     * @return true if initialization was succesful, false if not.
++     */
++    virtual bool initialize(int inputCount, bool globalHeader) = 0;
++    /**
++     * Pass an audio frame to libav for filtering.
++     *
++     * @param input The index of the input the frame belongs to.
++     * @param frame The frame to process.
++     *
++     * @note This method will be called on its own thread.
++     */
++    bool filterFrame(int input, AVFrame *frame);
++    /**
++     * Signal the end of stream for an input, so the filter graph can drain.
++     *
++     * @param input The index of the input that ended.
++     */
++    void endInput(int input);
++    /**
++     * Get the next finished frames from the libav filter chain and queue them for encoding.
++     *
++     * @param maximumFrames The maximum number of frames that can be queued for encoding.
++     *
++     * @return A pair with the number of frames removed from the filter chain as first entry
++     *         and the number of frames queued for encoding as the second entry.
++     *
++     * @note This method will be called on its own thread.
++     */
++    std::pair<int, int> encodeFrame(int maximumFrames);
++    /**
++     * Get the next encoded packets from libav and pass them to PipeWireProduce.
++     *
++     * @return The number of encoded packets that were received.
++     *
++     * @note This method will be called on its own thread.
++     */
++    int receivePacket();
++    /**
++     * End encoding and perform any necessary cleanup.
++     */
++    void finish();
++
++    /**
++     * Return the AVCodecContext for this encoder.
++     */
++    AVCodecContext *avCodecContext() const;
++
++    /**
++     * Set the quality level, from 0 (lowest) to 100 (highest).
++     *
++     * Internally this will be converted to a bit rate.
++     */
++    void setQuality(std::optional<quint8> quality);
++    void setInputFormat(int rate, AVSampleFormat format);
++    void setTrackIndex(int index);
++
++protected:
++    /**
++     * Create a filter graph that mixes the inputs and converts to the encoder's format.
++     *
++     * @param inputCount The number of audio inputs to create buffer sources for.
++     * @param outputFormat The sample format the encoder expects.
++     * @param layout The channel layout of the stream.
++     * @param sampleRate The sample rate of the stream.
++     */
++    bool createFilterGraph(int inputCount, AVSampleFormat outputFormat, const AVChannelLayout &layout, int sampleRate);
++
++    int64_t qualityToBitrate(const std::optional<quint8> &quality) const;
++
++    PipeWireProduce *m_produce;
++
++    AVCodecContext *m_avCodecContext = nullptr;
++    std::mutex m_avCodecMutex;
++
++    AVFilterGraph *m_avFilterGraph = nullptr;
++    // Serializes all access to the filter graph, frames are pushed in and
++    // pulled out from different threads.
++    std::mutex m_avFilterGraphMutex;
++    QList<AVFilterContext *> m_inputFilters;
++    AVFilterContext *m_outputFilter = nullptr;
++
++    int m_inputRate = 48000;
++    AVSampleFormat m_inputFormat = AV_SAMPLE_FMT_FLT;
++    int m_trackIndex = 0;
++    std::optional<quint8> m_quality;
++};
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index 53a2967..bd14eb4 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -205,6 +205,11 @@ AVCodecContext *Encoder::avCodecContext() const
+     return m_avCodecContext;
+ }
+ 
++bool Encoder::supportsAudio() const
++{
++    return true;
++}
++
+ void Encoder::setQuality(std::optional<quint8> quality)
+ {
+     m_quality = quality;
+diff --git a/src/encoder_p.h b/src/encoder_p.h
+index 2bbe81f..8d7e669 100644
+--- a/src/encoder_p.h
++++ b/src/encoder_p.h
+@@ -92,6 +92,14 @@ public:
+      */
+     AVCodecContext *avCodecContext() const;
+ 
++    /**
++     * Whether the format produced by this encoder can carry an audio track.
++     *
++     * Defaults to true; the image formats that cannot mux audio (GIF, WebP)
++     * override this to return false.
++     */
++    virtual bool supportsAudio() const;
++
+     /**
+      * Set the quality level, from 0 (lowest) to 100 (highest).
+      *
+diff --git a/src/flacencoder.cpp b/src/flacencoder.cpp
+new file mode 100644
+index 0000000..dc1ec64
+--- /dev/null
++++ b/src/flacencoder.cpp
+@@ -0,0 +1,34 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#include "flacencoder_p.h"
++
++bool FlacEncoder::initialize(int inputCount, bool globalHeader)
++{
++    const auto codec = avcodec_find_encoder(AV_CODEC_ID_FLAC);
++    if (!codec) {
++        return false;
++    }
++    m_avCodecContext = avcodec_alloc_context3(codec);
++    if (!m_avCodecContext) {
++        return false;
++    }
++
++    const AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
++    av_channel_layout_copy(&m_avCodecContext->ch_layout, &stereo);
++    m_avCodecContext->sample_fmt = AV_SAMPLE_FMT_S32;
++    m_avCodecContext->sample_rate = m_inputRate;
++    m_avCodecContext->time_base = {1, m_inputRate};
++    m_avCodecContext->bits_per_raw_sample = 32;
++    m_avCodecContext->strict_std_compliance = FF_COMPLIANCE_EXPERIMENTAL;
++    if (globalHeader) {
++        m_avCodecContext->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
++    }
++    if (avcodec_open2(m_avCodecContext, codec, nullptr) < 0 || m_avCodecContext->bits_per_raw_sample != 32) {
++        return false;
++    }
++    return createFilterGraph(inputCount, AV_SAMPLE_FMT_S32, stereo, m_inputRate);
++}
+diff --git a/src/flacencoder_p.h b/src/flacencoder_p.h
+new file mode 100644
+index 0000000..52fadb5
+--- /dev/null
++++ b/src/flacencoder_p.h
+@@ -0,0 +1,16 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#pragma once
++
++#include "audioencoder_p.h"
++
++class FlacEncoder : public AudioEncoder
++{
++public:
++    using AudioEncoder::AudioEncoder;
++    bool initialize(int inputCount, bool globalHeader) override;
++};
+diff --git a/src/gifencoder.cpp b/src/gifencoder.cpp
+index a2cfdae..4e765ac 100644
+--- a/src/gifencoder.cpp
++++ b/src/gifencoder.cpp
+@@ -30,6 +30,11 @@ GifEncoder::GifEncoder(PipeWireProduce *produce)
+ {
+ }
+ 
++bool GifEncoder::supportsAudio() const
++{
++    return false;
++}
++
+ bool GifEncoder::initialize(const QSize &size)
+ {
+     m_filterGraphToParse = u"split[v1][v2];[v1]palettegen=stats_mode=single[palette];[v2][palette]paletteuse=new=0:dither=bayer:bayer_scale=5:diff_mode=1"_s;
+diff --git a/src/gifencoder_p.h b/src/gifencoder_p.h
+index 5e2c056..3db3737 100644
+--- a/src/gifencoder_p.h
++++ b/src/gifencoder_p.h
+@@ -15,6 +15,7 @@ public:
+ 
+     bool initialize(const QSize &size) override;
+     std::pair<int, int> encodeFrame(int maximumFrames) override;
++    bool supportsAudio() const override;
+ 
+ protected:
+     int percentageToAbsoluteQuality(const std::optional<quint8> &quality) override;
+diff --git a/src/hevcencoder.cpp b/src/hevcencoder.cpp
+index 0c0b87d..9f4cb9a 100644
+--- a/src/hevcencoder.cpp
++++ b/src/hevcencoder.cpp
+@@ -59,7 +59,9 @@ AVDictionary *HEVCEncoder::buildEncodingOptions()
+     if (QByteArray(m_name) == "libx265") {
+         av_dict_set(&options, "preset", "ultrafast", 0);
+         av_dict_set(&options, "tune", "zerolatency", 0);
+-        av_dict_set(&options, "x265-params", "repeat-headers=1:annexb=1:bframes=0:rc-lookahead=0:pools=2:frame-threads=1", 0);
++        const QByteArray params = QByteArrayLiteral("repeat-headers=1:annexb=1:bframes=0:rc-lookahead=0:pools=2:frame-threads=1")
++            + (m_produce->recordsSideBySide() ? QByteArrayLiteral(":frame-packing=3") : QByteArray());
++        av_dict_set(&options, "x265-params", params.constData(), 0);
+         if (!m_targetBitrate) {
+             av_dict_set_int(&options, "crf", percentageToAbsoluteQuality(m_quality), 0);
+         }
+diff --git a/src/libopusencoder.cpp b/src/libopusencoder.cpp
+new file mode 100644
+index 0000000..17e05bf
+--- /dev/null
++++ b/src/libopusencoder.cpp
+@@ -0,0 +1,54 @@
++/*
++    SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#include "libopusencoder_p.h"
++
++extern "C" {
++#include <libavcodec/avcodec.h>
++#include <libavutil/channel_layout.h>
++}
++
++#include "audioconstants_p.h"
++#include "logging_record.h"
++
++LibOpusEncoder::LibOpusEncoder(PipeWireProduce *produce)
++    : AudioEncoder(produce)
++{
++}
++
++bool LibOpusEncoder::initialize(int inputCount, bool globalHeader)
++{
++    auto codec = avcodec_find_encoder_by_name("libopus");
++    if (!codec) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "libopus codec not found";
++        return false;
++    }
++
++    m_avCodecContext = avcodec_alloc_context3(codec);
++    if (!m_avCodecContext) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Could not allocate audio codec context";
++        return false;
++    }
++
++    static const AVChannelLayout stereoLayout = AV_CHANNEL_LAYOUT_STEREO;
++
++    m_avCodecContext->sample_fmt = AV_SAMPLE_FMT_FLT;
++    m_avCodecContext->sample_rate = AudioSampleRate;
++    av_channel_layout_copy(&m_avCodecContext->ch_layout, &stereoLayout);
++    m_avCodecContext->time_base = AVRational{1, AudioSampleRate};
++    m_avCodecContext->bit_rate = qualityToBitrate(m_quality);
++
++    if (globalHeader) {
++        m_avCodecContext->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
++    }
++
++    if (int result = avcodec_open2(m_avCodecContext, codec, nullptr); result < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open codec" << av_err2str(result);
++        return false;
++    }
++
++    return createFilterGraph(inputCount, AV_SAMPLE_FMT_FLT, stereoLayout, AudioSampleRate);
++}
+diff --git a/src/libopusencoder_p.h b/src/libopusencoder_p.h
+new file mode 100644
+index 0000000..abcf2b8
+--- /dev/null
++++ b/src/libopusencoder_p.h
+@@ -0,0 +1,20 @@
++/*
++    SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#pragma once
++
++#include "audioencoder_p.h"
++
++/**
++ * An audio encoder that uses libopus to encode to Opus.
++ */
++class LibOpusEncoder : public AudioEncoder
++{
++public:
++    LibOpusEncoder(PipeWireProduce *produce);
++
++    bool initialize(int inputCount, bool globalHeader) override;
++};
+diff --git a/src/libwebpencoder.cpp b/src/libwebpencoder.cpp
+index 369c153..14e21b7 100644
+--- a/src/libwebpencoder.cpp
++++ b/src/libwebpencoder.cpp
+@@ -28,6 +28,11 @@ LibWebPEncoder::LibWebPEncoder(PipeWireProduce *produce)
+ {
+ }
+ 
++bool LibWebPEncoder::supportsAudio() const
++{
++    return false;
++}
++
+ bool LibWebPEncoder::initialize(const QSize &size)
+ {
+     createFilterGraph(size);
+diff --git a/src/libwebpencoder_p.h b/src/libwebpencoder_p.h
+index 5838158..ab59d21 100644
+--- a/src/libwebpencoder_p.h
++++ b/src/libwebpencoder_p.h
+@@ -14,6 +14,7 @@ public:
+     LibWebPEncoder(PipeWireProduce *produce);
+ 
+     bool initialize(const QSize &size) override;
++    bool supportsAudio() const override;
+ 
+ protected:
+     int percentageToAbsoluteQuality(const std::optional<quint8> &quality) override;
+diff --git a/src/libx264encoder.cpp b/src/libx264encoder.cpp
+index 8881eb7..81d33d0 100644
+--- a/src/libx264encoder.cpp
++++ b/src/libx264encoder.cpp
+@@ -125,5 +125,8 @@ AVDictionary *LibX264Encoder::buildEncodingOptions()
+     av_dict_set(&options, "-flags", "+loop", 0);
+ 
+     av_dict_set(&options, "forced-idr", "1", 0);
++    if (m_produce->recordsSideBySide()) {
++        av_dict_set(&options, "x264-params", "frame-packing=3", 0);
++    }
+     return options;
+ }
+diff --git a/src/pipewireaudiosourcestream.cpp b/src/pipewireaudiosourcestream.cpp
+new file mode 100644
+index 0000000..1dc4129
+--- /dev/null
++++ b/src/pipewireaudiosourcestream.cpp
+@@ -0,0 +1,248 @@
++/*
++    SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#include "audioconstants_p.h"
++#include "logging.h"
++#include "pipewireaudiosourcestream_p.h"
++#include "pipewirecore_p.h"
++
++#include <spa/param/audio/format-utils.h>
++
++#include <QSharedPointer>
++
++struct PipeWireAudioSourceStreamPrivate {
++    QSharedPointer<PipeWireCore> pwCore;
++    pw_stream *pwStream = nullptr;
++    spa_hook streamListener{};
++
++    PipeWireAudioSourceStream::Source source = PipeWireAudioSourceStream::Source::DefaultOutputMonitor;
++
++    QAtomicInt m_stopped = false;
++    pw_stream_state m_state = PW_STREAM_STATE_UNCONNECTED;
++
++    spa_audio_info_raw audioFormat{};
++    QString m_error;
++};
++
++void PipeWireAudioSourceStream::onStreamStateChanged(void *data, pw_stream_state old, pw_stream_state state, const char *error_message)
++{
++    PipeWireAudioSourceStream *pw = static_cast<PipeWireAudioSourceStream *>(data);
++    qCDebug(PIPEWIRE_LOGGING) << "audio state changed" << pw_stream_state_as_string(old) << "->" << pw_stream_state_as_string(state) << error_message;
++    pw->d->m_state = state;
++    Q_EMIT pw->stateChanged(state, old);
++
++    switch (state) {
++    case PW_STREAM_STATE_ERROR:
++        qCWarning(PIPEWIRE_LOGGING) << "Audio stream error: " << error_message;
++        break;
++    case PW_STREAM_STATE_PAUSED:
++    case PW_STREAM_STATE_STREAMING:
++    case PW_STREAM_STATE_CONNECTING:
++        break;
++    case PW_STREAM_STATE_UNCONNECTED:
++        if (!pw->d->m_stopped) {
++            Q_EMIT pw->stopStreaming();
++        }
++        break;
++    }
++}
++
++void PipeWireAudioSourceStream::onStreamParamChanged(void *data, uint32_t id, const struct spa_pod *format)
++{
++    if (!format || id != SPA_PARAM_Format) {
++        return;
++    }
++
++    PipeWireAudioSourceStream *pw = static_cast<PipeWireAudioSourceStream *>(data);
++    if (spa_format_audio_raw_parse(format, &pw->d->audioFormat) >= 0 && pw->d->audioFormat.rate > 0) {
++        Q_EMIT pw->formatChanged(pw->d->audioFormat.rate);
++    }
++}
++
++static void onAudioProcess(void *data)
++{
++    PipeWireAudioSourceStream *stream = static_cast<PipeWireAudioSourceStream *>(data);
++    stream->process();
++}
++
++pw_stream_state PipeWireAudioSourceStream::state() const
++{
++    return d->m_state;
++}
++
++QString PipeWireAudioSourceStream::error() const
++{
++    return d->m_error;
++}
++
++PipeWireAudioSourceStream::PipeWireAudioSourceStream(Source source, QObject *parent)
++    : QObject(parent)
++    , d(new PipeWireAudioSourceStreamPrivate)
++{
++    d->source = source;
++}
++
++PipeWireAudioSourceStream::~PipeWireAudioSourceStream()
++{
++    d->m_stopped = true;
++    if (d->pwStream) {
++        pw_stream_destroy(d->pwStream);
++    }
++}
++
++bool PipeWireAudioSourceStream::createStream(bool integerSamples)
++{
++    // Audio comes from the user's session daemon, not from the portal remote
++    d->pwCore = PipeWireCore::fetch(0);
++    if (!d->pwCore->error().isEmpty()) {
++        qCDebug(PIPEWIRE_LOGGING) << "received error while creating the audio stream" << d->pwCore->error();
++        d->m_error = d->pwCore->error();
++        return false;
++    }
++
++    connect(d->pwCore.data(), &PipeWireCore::pipewireFailed, this, &PipeWireAudioSourceStream::coreFailed);
++
++    if (objectName().isEmpty()) {
++        setObjectName(d->source == Source::DefaultOutputMonitor ? QStringLiteral("plasma-screencast-audio-monitor")
++                                                                : QStringLiteral("plasma-screencast-audio-input"));
++    }
++
++    pw_properties *properties = pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Screen", nullptr);
++    if (d->source == Source::DefaultOutputMonitor) {
++        pw_properties_set(properties, PW_KEY_STREAM_CAPTURE_SINK, "true");
++    }
++
++    d->pwStream = pw_stream_new(**d->pwCore, objectName().toUtf8().constData(), properties);
++
++    // Immutable and shared between all streams, PipeWire dispatches through
++    // it for as long as the listener is registered.
++    static const pw_stream_events pwAudioStreamEvents = {
++        .version = PW_VERSION_STREAM_EVENTS,
++        .destroy = &PipeWireAudioSourceStream::onDestroy,
++        .state_changed = &PipeWireAudioSourceStream::onStreamStateChanged,
++        .param_changed = &PipeWireAudioSourceStream::onStreamParamChanged,
++        .process = &onAudioProcess,
++    };
++    pw_stream_add_listener(d->pwStream, &d->streamListener, &pwAudioStreamEvents, this);
++
++    uint8_t buffer[1024];
++    spa_pod_builder podBuilder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
++    // Leave the sample rate unconstrained so this stream can run at the graph rate.
++    spa_audio_info_raw audioInfo{};
++    audioInfo.format = integerSamples ? SPA_AUDIO_FORMAT_S32 : SPA_AUDIO_FORMAT_F32;
++    audioInfo.channels = AudioChannels;
++    audioInfo.position[0] = SPA_AUDIO_CHANNEL_FL;
++    audioInfo.position[1] = SPA_AUDIO_CHANNEL_FR;
++    const spa_pod *param = spa_format_audio_raw_build(&podBuilder, SPA_PARAM_EnumFormat, &audioInfo);
++
++    // Deliberately no PW_STREAM_FLAG_DONT_RECONNECT: when the current default
++    // device disappears (e.g. a USB headset is unplugged) we want PipeWire to
++    // reconnect the stream to the new default rather than leaving it
++    // UNCONNECTED and the track silent for the rest of the recording. The
++    // resulting gap is filled with silence by the pad timer and the
++    // gap-correction in PipeWireProduce::processAudioFrame(), so A/V stays in
++    // sync. Real daemon death is still handled, via PipeWireCore's
++    // pipewireFailed signal feeding into coreFailed().
++    pw_stream_flags s = (pw_stream_flags)(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS);
++    if (pw_stream_connect(d->pwStream, PW_DIRECTION_INPUT, PW_ID_ANY, s, &param, 1) != 0) {
++        qCWarning(PIPEWIRE_LOGGING) << "Could not connect audio stream";
++        pw_stream_destroy(d->pwStream);
++        d->pwStream = nullptr;
++        return false;
++    }
++    qCDebug(PIPEWIRE_LOGGING) << "audio stream created successfully" << objectName();
++    return true;
++}
++
++void PipeWireAudioSourceStream::handleFrame(struct pw_buffer *buffer)
++{
++    spa_buffer *spaBuffer = buffer->buffer;
++
++    PipeWireAudioFrame frame;
++    frame.channels = d->audioFormat.channels;
++    frame.rate = d->audioFormat.rate;
++
++    // PipeWire does not fill the buffer header meta for audio capture
++    // streams, so derive a CLOCK_MONOTONIC capture time from the stream's
++    // time report by subtracting the capture latency from the graph time.
++    pw_time time{};
++#if PW_CHECK_VERSION(0, 3, 50)
++    const int timeResult = pw_stream_get_time_n(d->pwStream, &time, sizeof(time));
++#else
++    const int timeResult = pw_stream_get_time(d->pwStream, &time);
++#endif
++    if (timeResult == 0 && time.now > 0 && time.rate.denom > 0) {
++        // time.delay is the capture latency for an input device (the buffer was
++        // captured that long before time.now), so subtracting it yields the
++        // real capture time. For a sink monitor, however, time.delay is the
++        // playback latency of the output, and subtracting it would shift the
++        // system audio earlier than the video by up to hundreds of ms (e.g. on
++        // Bluetooth). The monitored content is already present at time.now, so
++        // only correct for capture latency on actual input devices.
++        const int64_t delay = d->source == Source::DefaultInput ? time.delay * SPA_NSEC_PER_SEC * time.rate.num / time.rate.denom : 0;
++        frame.presentationTimestamp = std::chrono::nanoseconds(time.now - delay);
++    } else {
++        frame.presentationTimestamp = std::chrono::steady_clock::now().time_since_epoch();
++    }
++
++    const spa_chunk *chunk = spaBuffer->datas[0].chunk;
++    if (chunk->flags & SPA_CHUNK_FLAG_CORRUPTED || chunk->size == 0 || !spaBuffer->datas[0].data || frame.channels == 0) {
++        qCDebug(PIPEWIRE_LOGGING) << "skipping empty audio buffer" << chunk->size << chunk->flags;
++        return;
++    }
++
++    frame.data = static_cast<const uint8_t *>(spaBuffer->datas[0].data) + chunk->offset;
++    frame.sampleCount = chunk->size / (frame.channels * sizeof(uint32_t));
++
++    // The frame data is only valid during the emission, receivers must copy it
++    Q_EMIT framesReceived(frame);
++}
++
++void PipeWireAudioSourceStream::coreFailed(const QString &errorMessage)
++{
++    qCDebug(PIPEWIRE_LOGGING) << "received error message" << errorMessage;
++    d->m_error = errorMessage;
++    Q_EMIT stopStreaming();
++}
++
++void PipeWireAudioSourceStream::process()
++{
++#if !PW_CHECK_VERSION(0, 3, 73)
++    if (Q_UNLIKELY(!d->pwStream)) {
++        // Assuming it's caused by https://gitlab.freedesktop.org/pipewire/pipewire/-/issues/3314
++        qCDebug(PIPEWIRE_LOGGING) << "stream was terminated before processing buffer";
++        return;
++    }
++#endif
++
++    pw_buffer *buf = pw_stream_dequeue_buffer(d->pwStream);
++    if (!buf) {
++        qCDebug(PIPEWIRE_LOGGING) << "out of buffers";
++        return;
++    }
++
++    handleFrame(buf);
++
++    pw_stream_queue_buffer(d->pwStream, buf);
++}
++
++void PipeWireAudioSourceStream::setActive(bool active)
++{
++    if (!d->pwStream) {
++        qCWarning(PIPEWIRE_LOGGING) << "Tried to make uncreated stream active";
++        return;
++    }
++    pw_stream_set_active(d->pwStream, active);
++}
++
++void PipeWireAudioSourceStream::onDestroy(void *data)
++{
++    // When PipeWire restarts the stream will auto-delete. Make sure we don't have dangling pointers!
++    auto pw = static_cast<PipeWireAudioSourceStream *>(data);
++    pw->d->pwStream = nullptr;
++}
++
++#include "moc_pipewireaudiosourcestream_p.cpp"
+diff --git a/src/pipewireaudiosourcestream_p.h b/src/pipewireaudiosourcestream_p.h
+new file mode 100644
+index 0000000..177277e
+--- /dev/null
++++ b/src/pipewireaudiosourcestream_p.h
+@@ -0,0 +1,60 @@
++/*
++    SPDX-FileCopyrightText: 2026 Khudoberdi <xudoyberdi0410@gmail.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#pragma once
++
++#include <QObject>
++#include <chrono>
++
++#include <pipewire/pipewire.h>
++
++#include <kpipewire_export.h>
++
++struct PipeWireAudioSourceStreamPrivate;
++
++struct PipeWireAudioFrame {
++    /// Interleaved F32 samples, only valid for the duration of the framesReceived() emission
++    const void *data;
++    quint32 sampleCount; ///< Number of samples per channel
++    quint32 channels;
++    quint32 rate;
++    std::chrono::nanoseconds presentationTimestamp; ///< CLOCK_MONOTONIC
++};
++
++class KPIPEWIRE_EXPORT PipeWireAudioSourceStream : public QObject
++{
++    Q_OBJECT
++public:
++    enum class Source {
++        DefaultOutputMonitor, ///< Capture what is being played on the default output device
++        DefaultInput, ///< Capture the default input device, e.g. a microphone
++    };
++
++    explicit PipeWireAudioSourceStream(Source source, QObject *parent = nullptr);
++    ~PipeWireAudioSourceStream();
++
++    bool createStream(bool integerSamples);
++    void setActive(bool active);
++    pw_stream_state state() const;
++    QString error() const;
++
++    void handleFrame(struct pw_buffer *buffer);
++    void process();
++
++Q_SIGNALS:
++    void formatChanged(quint32 rate);
++    void framesReceived(const PipeWireAudioFrame &frame);
++    void stateChanged(pw_stream_state state, pw_stream_state oldState);
++    void stopStreaming();
++
++private:
++    static void onStreamParamChanged(void *data, uint32_t id, const struct spa_pod *format);
++    static void onStreamStateChanged(void *data, pw_stream_state old, pw_stream_state state, const char *error_message);
++    static void onDestroy(void *data);
++
++    void coreFailed(const QString &errorMessage);
++    QScopedPointer<PipeWireAudioSourceStreamPrivate> d;
++};
+diff --git a/src/pipewirebaseencodedstream.cpp b/src/pipewirebaseencodedstream.cpp
+index 1e46ec9..9111487 100644
+--- a/src/pipewirebaseencodedstream.cpp
++++ b/src/pipewirebaseencodedstream.cpp
+@@ -250,6 +250,10 @@ void PipeWireBaseEncodedStream::start()
+         Q_EMIT stateChanged();
+     });
+ 
++    connect(d->m_produce.get(), &PipeWireProduce::encodingError, this, [this](const QString &message) {
++        Q_EMIT errorFound(message);
++    });
++
+     connect(d->m_produceThread.get(), &QThread::finished, this, [this]() {
+         d->m_produce.reset();
+         d->m_produceThread.reset();
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 9f326a8..8c47499 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -12,9 +12,15 @@
+ #include <logging_record.h>
+ 
+ #include <QDateTime>
++#include <algorithm>
++#include <cmath>
++#include <cstring>
++#include <limits>
+ #include <memory>
+ #include <qstringliteral.h>
+ 
++#include "audioconstants_p.h"
++#include "audioencoder_p.h"
+ #include "gifencoder_p.h"
+ #include "h26xvaapiencoder_p.h"
+ #include "hevcencoder_p.h"
+@@ -24,6 +30,7 @@
+ #include "libvpxvp9encoder_p.h"
+ #include "libwebpencoder_p.h"
+ #include "libx264encoder_p.h"
++#include "pipewireaudiosourcestream_p.h"
+ 
+ #include "logging_frame_statistics.h"
+ #if defined(Q_OS_OPENBSD)
+@@ -33,11 +40,39 @@
+ 
+ extern "C" {
+ #include <fcntl.h>
++#include <libavutil/channel_layout.h>
++#include <libavutil/frame.h>
++#include <libavutil/samplefmt.h>
+ }
+ 
+ Q_DECLARE_METATYPE(std::optional<int>);
+ Q_DECLARE_METATYPE(std::optional<std::chrono::nanoseconds>);
+ 
++namespace
++{
++// Audio is tracked in sample counts while the rest of the recording timeline
++// uses the steady clock. These translate a span of the timeline into a number
++// of samples at a given rate and back, through duration arithmetic rather than
++// manual nanosecond factors.
++int64_t durationToSamples(std::chrono::nanoseconds duration, quint32 rate)
++{
++    return std::llround(std::chrono::duration<double>(duration).count() * rate);
++}
++
++std::chrono::nanoseconds samplesToDuration(int64_t samples, quint32 rate)
++{
++    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double>(double(samples) / rate));
++}
++
++// The audio frames carry their capture instant as a duration since the steady
++// clock's epoch (CLOCK_MONOTONIC); turn it into a time point on that same clock
++// so it can be compared against recordEpoch() and the stop time.
++std::chrono::steady_clock::time_point timePoint(std::chrono::nanoseconds sinceEpoch)
++{
++    return std::chrono::steady_clock::time_point(sinceEpoch);
++}
++}
++
+ PipeWireProduce::PipeWireProduce(PipeWireBaseEncodedStream::Encoder encoderType, uint nodeId, quint64 objectSerial, uint fd, const Fraction &framerate)
+     : QObject()
+     , m_nodeId(nodeId)
+@@ -178,6 +213,11 @@ void PipeWireProduce::setMaxPendingFrames(int newMaxBufferSize)
+     m_maxPendingFrames = newMaxBufferSize;
+ }
+ 
++bool PipeWireProduce::recordsSideBySide() const
++{
++    return m_stereoPacking == StereoPacking::SideBySide && m_stream && m_stream->hasSideBySideViews();
++}
++
+ void PipeWireProduce::setupStream()
+ {
+     qCDebug(PIPEWIRERECORD_LOGGING) << "Setting up stream";
+@@ -186,17 +226,48 @@ void PipeWireProduce::setupStream()
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "No encoder could be created";
++        if (!m_encodingErrorEmitted.exchange(true)) {
++            Q_EMIT encodingError(QStringLiteral("No encoder could be created"));
++        }
+         return;
+     }
+ 
+     connect(m_stream.get(), &PipeWireSourceStream::stateChanged, this, &PipeWireProduce::stateChanged);
++    connect(m_stream.data(), &PipeWireSourceStream::frameReceived, this, [this](const PipeWireFrame &frame) {
++        if (m_streamSetupComplete) {
++            processFrame(frame);
++        } else {
++            m_waitingVideoFrame = frame;
++        }
++    });
++    if (m_audioSources) {
++        initializeAudioStreams();
++    } else {
++        finishStreamSetup();
++    }
++}
++
++void PipeWireProduce::finishStreamSetup()
++{
++    if (m_deactivated || m_streamSetupComplete) {
++        return;
++    }
++    if (m_audioSetupTimer) {
++        m_audioSetupTimer->stop();
++    }
+     if (!setupFormat()) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Could not set up the producing thread";
++        if (!m_encodingErrorEmitted.exchange(true)) {
++            Q_EMIT encodingError(QStringLiteral("Could not set up the encoder output format"));
++        }
++        deactivate();
+         return;
+     }
+ 
+-    connect(m_stream.data(), &PipeWireSourceStream::frameReceived, this, &PipeWireProduce::processFrame);
+-
++    m_streamSetupComplete = true;
++    if (m_audioPadTimer) {
++        m_audioPadTimer->start();
++    }
+     startThreads();
+     setEncoderPaused(m_encoderPaused);
+ 
+@@ -204,6 +275,10 @@ void PipeWireProduce::setupStream()
+         m_frameStatisticsTimer->start();
+     }
+     Q_EMIT started();
++    if (m_waitingVideoFrame) {
++        processFrame(*m_waitingVideoFrame);
++        m_waitingVideoFrame.reset();
++    }
+ }
+ 
+ void PipeWireProduce::wakePassthrough()
+@@ -267,6 +342,14 @@ void PipeWireProduce::startThreads()
+             auto received = m_encoder->receivePacket();
+             m_pendingEncodeFrames -= received;
+             m_processedFrames += received;
++            if (received > 0) {
++                m_anyFrameEncoded = true;
++            }
++
++            for (const auto &audioEncoder : m_audioEncoders) {
++                audioEncoder->encodeFrame(std::numeric_limits<int>::max());
++                audioEncoder->receivePacket();
++            }
+ 
+             // Notify the produce thread that the count of processed frames has
+             // changed and it can do cleanup if needed, making sure that that
+@@ -331,20 +414,280 @@ void PipeWireProduce::recoverFilter()
+     startThreads();
+ }
+ 
++void PipeWireProduce::initializeAudioStreams()
++{
++    std::vector<PipeWireAudioSourceStream::Source> sources;
++    if (m_audioSources.testFlag(AudioSource::SystemAudio)) {
++        sources.push_back(PipeWireAudioSourceStream::Source::DefaultOutputMonitor);
++    }
++    if (m_audioSources.testFlag(AudioSource::Microphone)) {
++        sources.push_back(PipeWireAudioSourceStream::Source::DefaultInput);
++    }
++
++    m_audioInputStates.resize(sources.size());
++
++    for (size_t i = 0; i < sources.size(); ++i) {
++        const int input = int(i);
++        auto stream = std::make_unique<PipeWireAudioSourceStream>(sources.at(i));
++        connect(stream.get(), &PipeWireAudioSourceStream::formatChanged, this, [this, input](quint32 rate) {
++            auto &state = m_audioInputStates[input];
++            if (m_streamSetupComplete && rate != state.rate) {
++                audioSetupFailed();
++                return;
++            }
++            state.rate = rate;
++            if (std::ranges::all_of(m_audioInputStates, [](const auto &source) {
++                    return source.rate > 0;
++                })) {
++                finishStreamSetup();
++            }
++        });
++        connect(
++            stream.get(),
++            &PipeWireAudioSourceStream::framesReceived,
++            this,
++            [this, input](const PipeWireAudioFrame &frame) {
++                processAudioFrame(input, frame);
++            },
++            Qt::DirectConnection);
++        // A stream can also die mid-recording, e.g. when the device is
++        // unplugged, in which case its input has to be ended as well.
++        connect(stream.get(), &PipeWireAudioSourceStream::stopStreaming, this, [this, input]() {
++            handleAudioStreamStopped(input);
++        });
++        connect(stream.get(), &PipeWireAudioSourceStream::stateChanged, this, [this, input](pw_stream_state newState, pw_stream_state) {
++            if (newState == PW_STREAM_STATE_ERROR) {
++                handleAudioStreamStopped(input);
++            }
++        });
++        if (!stream->createStream(m_integerAudio) || !stream->error().isEmpty()) {
++            qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to set up the requested audio stream" << stream->error();
++            audioSetupFailed();
++            return;
++        }
++        m_audioStreams.push_back(std::move(stream));
++    }
++
++    m_audioSetupTimer = std::make_unique<QTimer>();
++    m_audioSetupTimer->setSingleShot(true);
++    connect(m_audioSetupTimer.get(), &QTimer::timeout, this, &PipeWireProduce::audioSetupFailed);
++    m_audioSetupTimer->start(std::chrono::seconds(5));
++
++    // Keep the timeline advancing while a source is suspended.
++    m_audioPadTimer = std::make_unique<QTimer>();
++    m_audioPadTimer->setInterval(std::chrono::milliseconds(500));
++    connect(m_audioPadTimer.get(), &QTimer::timeout, this, [this] {
++        const auto target = std::chrono::steady_clock::now() - std::chrono::seconds(1);
++        for (size_t i = 0; i < m_audioInputStates.size(); ++i) {
++            padAudioInputToTarget(int(i), target);
++        }
++    });
++}
++
++void PipeWireProduce::audioSetupFailed()
++{
++    if (m_deactivated) {
++        return;
++    }
++    if (!m_encodingErrorEmitted.exchange(true)) {
++        Q_EMIT encodingError(QStringLiteral("Could not capture audio at its negotiated sample rate"));
++    }
++    deactivate();
++}
++
++void PipeWireProduce::handleAudioStreamStopped(int input)
++{
++    if (!m_streamSetupComplete) {
++        audioSetupFailed();
++        return;
++    }
++    auto &state = m_audioInputStates[input];
++    if (state.ended) {
++        return;
++    }
++    // Pad the track up to the moment the stream died so it does not simply
++    // truncate at the last delivered buffer.
++    padAudioInputToTarget(input, std::chrono::steady_clock::now());
++    state.ended = true;
++    m_audioEncoders[input]->endInput(0);
++    wakeOutput();
++}
++
++std::chrono::steady_clock::time_point PipeWireProduce::recordEpoch()
++{
++    // The epoch is taken from the monotonic clock when the first media is
++    // processed rather than from that media's own timestamp: the first video
++    // frame of a screencast stream carries the render time of the last
++    // screen update, which can be arbitrarily far in the past for a static
++    // screen. All media is delivered on the produce thread: the audio
++    // streams' PipeWire loop is driven by this thread's event loop via the
++    // per-thread PipeWireCore, and video frames are processed here as well.
++    // That single-threaded delivery is also what makes the unsynchronized
++    // m_audioInputStates accesses safe.
++    if (!m_recordEpoch) {
++        m_recordEpoch = std::chrono::steady_clock::now();
++    }
++    return *m_recordEpoch;
++}
++
++void PipeWireProduce::processAudioFrame(int input, const PipeWireAudioFrame &frame)
++{
++    if (!m_streamSetupComplete || m_deactivated) {
++        return;
++    }
++    auto &state = m_audioInputStates[input];
++    if (state.ended || state.rate != frame.rate) {
++        return;
++    }
++
++    const auto epoch = recordEpoch();
++
++    if (!state.anchored) {
++        // Align the start of this source with the start of the recording.
++        const auto offset = timePoint(frame.presentationTimestamp) - epoch;
++        const auto anchorSamples = durationToSamples(offset, frame.rate);
++        if (anchorSamples > 0) {
++            pushSilence(input, anchorSamples, frame.channels, frame.rate);
++        } else if (anchorSamples < 0) {
++            // The buffer was captured before the recording started, drop the
++            // pre-epoch samples so the source starts exactly at the epoch
++            // instead of playing late by the capture latency.
++            state.trimSamples = -anchorSamples;
++        }
++        state.anchored = true;
++    } else {
++        // If the source stops producing buffers, e.g. a monitor of a suspended
++        // sink, fill the hole with silence to keep the stream contiguous. Only
++        // underruns are corrected here; drift between the PipeWire graph clock
++        // and CLOCK_MONOTONIC (audio running slightly ahead) is not compensated.
++        const auto expected = epoch + samplesToDuration(state.sampleCount, frame.rate);
++        const auto gap = timePoint(frame.presentationTimestamp) - expected;
++        if (gap > std::chrono::milliseconds(100)) {
++            pushSilence(input, durationToSamples(gap, frame.rate), frame.channels, frame.rate);
++        }
++    }
++
++    const uint8_t *data = static_cast<const uint8_t *>(frame.data);
++    int sampleCount = int(frame.sampleCount);
++    if (state.trimSamples > 0) {
++        const auto trim = std::min<int64_t>(state.trimSamples, sampleCount);
++        state.trimSamples -= trim;
++        data += trim * frame.channels * sizeof(uint32_t);
++        sampleCount -= int(trim);
++        if (sampleCount == 0) {
++            return;
++        }
++    }
++
++    auto avFrame = av_frame_alloc();
++    if (!avFrame) {
++        qFatal("Failed to allocate memory");
++    }
++    avFrame->format = m_integerAudio ? AV_SAMPLE_FMT_S32 : AV_SAMPLE_FMT_FLT;
++    avFrame->sample_rate = frame.rate;
++    avFrame->nb_samples = sampleCount;
++    av_channel_layout_default(&avFrame->ch_layout, frame.channels);
++    avFrame->pts = state.sampleCount;
++    if (av_frame_get_buffer(avFrame, 0) < 0) {
++        av_frame_free(&avFrame);
++        return;
++    }
++    // The frame data is only valid for the duration of the signal emission
++    std::memcpy(avFrame->data[0], data, sampleCount * frame.channels * sizeof(uint32_t));
++
++    if (m_audioEncoders[input]->filterFrame(0, avFrame)) {
++        state.sampleCount += sampleCount;
++    }
++    av_frame_free(&avFrame);
++
++    wakeOutput();
++}
++
++void PipeWireProduce::pushSilence(int input, int64_t sampleCount, quint32 channels, quint32 rate)
++{
++    auto &state = m_audioInputStates[input];
++
++    // Push the silence in chunks of at most one second, the gap can be
++    // arbitrarily long and a single frame of that size would mean a huge
++    // allocation and overflowing AVFrame's int sample count.
++    while (sampleCount > 0) {
++        const int chunk = int(std::min<int64_t>(sampleCount, rate));
++
++        auto avFrame = av_frame_alloc();
++        if (!avFrame) {
++            qFatal("Failed to allocate memory");
++        }
++        avFrame->format = m_integerAudio ? AV_SAMPLE_FMT_S32 : AV_SAMPLE_FMT_FLT;
++        avFrame->sample_rate = rate;
++        avFrame->nb_samples = chunk;
++        av_channel_layout_default(&avFrame->ch_layout, channels);
++        avFrame->pts = state.sampleCount;
++        if (av_frame_get_buffer(avFrame, 0) < 0) {
++            av_frame_free(&avFrame);
++            return;
++        }
++        av_samples_set_silence(avFrame->data, 0, chunk, channels, AVSampleFormat(avFrame->format));
++
++        if (!m_audioEncoders[input]->filterFrame(0, avFrame)) {
++            av_frame_free(&avFrame);
++            return;
++        }
++        state.sampleCount += chunk;
++        sampleCount -= chunk;
++        av_frame_free(&avFrame);
++    }
++}
++
++void PipeWireProduce::padAudioInputToTarget(int input, std::chrono::steady_clock::time_point target)
++{
++    auto &state = m_audioInputStates[input];
++    if (state.ended) {
++        return;
++    }
++    if (!m_recordEpoch) {
++        // No media was ever processed, there is no timeline to pad against.
++        return;
++    }
++    constexpr quint32 channels = AudioChannels;
++    const quint32 rate = state.rate;
++    const auto deficit = durationToSamples(target - recordEpoch(), rate) - state.sampleCount;
++    if (deficit <= 0) {
++        return;
++    }
++    state.anchored = true;
++    pushSilence(input, deficit, channels, rate);
++    wakeOutput();
++}
++
+ void PipeWireProduce::deactivate()
+ {
+     m_deactivated = true;
+ 
++    // Remember when the recording stopped, on the same clock as recordEpoch(),
++    // so the final audio padding in destroy() targets this moment rather than
++    // the much later instant the queued video frames finish flushing. Stop the
++    // pad timer here as well so it does not keep topping up silence in the
++    // meantime, which would also push the audio past the stop time.
++    m_stopTimepoint = std::chrono::steady_clock::now();
++    if (m_audioPadTimer) {
++        m_audioPadTimer->stop();
++    }
++
+     auto streamState = PW_STREAM_STATE_PAUSED;
+     if (m_stream) {
+         streamState = m_stream->state();
+         m_stream->setActive(false);
+     }
+ 
++    for (auto &audioStream : m_audioStreams) {
++        disconnect(audioStream.get(), &PipeWireAudioSourceStream::framesReceived, this, nullptr);
++        audioStream->setActive(false);
++    }
++
+     // If we have not been initialized properly before, ensure we still run any
+     // cleanup code and exit the thread, otherwise we risk applications not closing
+     // properly.
+-    if (!m_encoder || streamState != PW_STREAM_STATE_STREAMING) {
++    if (!m_streamSetupComplete || streamState != PW_STREAM_STATE_STREAMING) {
+         QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
+     }
+ }
+@@ -365,6 +708,44 @@ void PipeWireProduce::destroy()
+ 
+     stopThreads();
+ 
++    if (m_streamSetupComplete && !m_audioEncoders.empty()) {
++        if (m_audioPadTimer) {
++            m_audioPadTimer->stop();
++        }
++        // The worker threads are joined and the muxer is still open until
++        // cleanup() below, so drain the audio pipeline single-threaded here.
++        // Pad to the moment the recording was stopped (captured in
++        // deactivate()) rather than to now(): reaching this point can take a
++        // while as the queued video frames are flushed, and padding to now()
++        // would leave a tail of silence past the end of the video. Fall back to
++        // the current time if deactivate() never ran.
++        const auto stopTime = m_stopTimepoint.value_or(std::chrono::steady_clock::now());
++        for (size_t i = 0; i < m_audioInputStates.size(); ++i) {
++            if (!m_audioInputStates.at(i).ended) {
++                // Pad the track up to the stop time so it does not truncate
++                // at the last delivered buffer, keeping it as long as the
++                // video track even when the source went quiet before stop.
++                padAudioInputToTarget(int(i), stopTime);
++                m_audioEncoders[i]->endInput(0);
++                m_audioInputStates[i].ended = true;
++            }
++        }
++        // Alternate between encoding and receiving until the filter graph is
++        // empty, then flush the codec's delayed samples.
++        for (const auto &audioEncoder : m_audioEncoders) {
++            for (;;) {
++                auto [filtered, queued] = audioEncoder->encodeFrame(std::numeric_limits<int>::max());
++                auto received = audioEncoder->receivePacket();
++                if (filtered == 0 && queued == 0 && received == 0) {
++                    break;
++                }
++            }
++            audioEncoder->finish();
++            while (audioEncoder->receivePacket() > 0) { }
++        }
++    }
++    m_audioStreams.clear();
++
+     m_stream.reset();
+ 
+     qCDebug(PIPEWIRERECORD_LOGGING) << "finished";
+@@ -379,6 +760,9 @@ void PipeWireProduce::setQuality(const std::optional<quint8> &quality)
+     if (m_encoder) {
+         m_encoder->setQuality(quality);
+     }
++    for (const auto &audioEncoder : m_audioEncoders) {
++        audioEncoder->setQuality(quality);
++    }
+ }
+ 
+ void PipeWireProduce::setEncodingPreference(const PipeWireBaseEncodedStream::EncodingPreference &encodingPreference)
+@@ -468,17 +852,27 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+     }
+ 
+     auto pts = framePts(frame.presentationTimestamp);
+-    if (m_previousPts >= 0 && pts <= m_previousPts) {
+-        return;
+-    }
++    // Always accept the first frame: it carries the initial screen content
++    // and, for a static screen, may be the only frame ever delivered.
++    if (m_previousPts >= 0) {
++        if (pts <= m_previousPts) {
++            return;
++        }
+ 
+-    auto frameTime = 1000.0 * m_maxFramerate.denominator / m_maxFramerate.numerator;
+-    if ((pts - m_previousPts) < frameTime) {
+-        return;
++        auto frameTime = 1000.0 * m_maxFramerate.denominator / m_maxFramerate.numerator;
++        if ((pts - m_previousPts) < frameTime) {
++            return;
++        }
+     }
+ 
+     if (m_pendingFilterFrames + 1 > m_maxPendingFrames) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Filter queue is full, dropping frame" << pts;
++        // Frames have backed up to the limit without the encoder ever producing a
++        // single packet: it is not draining (e.g. a hardware encoder that cannot map
++        // its frames). Report it so consumers can fall back instead of showing nothing.
++        if (!m_anyFrameEncoded && !m_encodingErrorEmitted.exchange(true)) {
++            Q_EMIT encodingError(QStringLiteral("Encoder produced no output; the filter queue saturated"));
++        }
+         return;
+     }
+ 
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index cc73b39..4aab504 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -31,6 +31,7 @@ extern "C" {
+ #include <mutex>
+ #include <optional>
+ #include <thread>
++#include <vector>
+ 
+ #include "pipewirebaseencodedstream.h"
+ #include "pipewiresourcestream.h"
+@@ -43,10 +44,20 @@ struct AVPacket;
+ struct AVFilterContext;
+ struct AVFilterGraph;
+ 
++class AudioEncoder;
+ class CustomAVFrame;
+ class Encoder;
++class PipeWireAudioSourceStream;
++struct PipeWireAudioFrame;
+ class PipeWireReceiveEncodedThread;
+ 
++enum class AudioSource {
++    SystemAudio = 1 << 0,
++    Microphone = 1 << 1,
++};
++Q_DECLARE_FLAGS(AudioSources, AudioSource)
++Q_DECLARE_OPERATORS_FOR_FLAGS(AudioSources)
++
+ class PipeWireProduce : public QObject
+ {
+     Q_OBJECT
+@@ -76,6 +87,10 @@ public:
+     }
+ 
+     virtual void processPacket(AVPacket *packet) = 0;
++    virtual void processAudioPacket(AVPacket *packet, int)
++    {
++        Q_UNUSED(packet);
++    }
+     virtual bool setupFormat()
+     {
+         return true;
+@@ -86,7 +101,14 @@ public:
+ 
+     void stateChanged(pw_stream_state state);
+     void setupStream();
++    void initializeAudioStreams();
++    void finishStreamSetup();
++    void audioSetupFailed();
+     virtual void processFrame(const PipeWireFrame &frame);
++    void processAudioFrame(int input, const PipeWireAudioFrame &frame);
++    void handleAudioStreamStopped(int input);
++    void pushSilence(int input, int64_t sampleCount, quint32 channels, quint32 rate);
++    void padAudioInputToTarget(int input, std::chrono::steady_clock::time_point target);
+     void render(const QImage &image, const PipeWireFrame &frame);
+     virtual void aboutToEncode(PipeWireFrame &frame)
+     {
+@@ -103,6 +125,7 @@ public:
+     using StereoPacking = PipeWireBaseEncodedStream::StereoPacking;
+     void setStereoPacking(StereoPacking packing) { m_stereoPacking = packing; }
+     StereoPacking stereoPacking() const { return m_stereoPacking; }
++    bool recordsSideBySide() const;
+     QSize encodedSize(const QSize &size) const { return m_stereoPacking == StereoPacking::SideBySide ? size : QSize(size.width() / 2, size.height() * (m_stereoPacking == StereoPacking::TopBottom ? 2 : 1)); }
+ 
+     void setEncodingPreference(const PipeWireBaseEncodedStream::EncodingPreference &encodingPreference);
+@@ -120,6 +143,43 @@ public:
+     QByteArray m_encoderName;
+     std::unique_ptr<Encoder> m_encoder;
+ 
++    AudioSources m_audioSources;
++    std::vector<std::unique_ptr<AudioEncoder>> m_audioEncoders;
++    bool m_integerAudio = false;
++    bool m_streamSetupComplete = false;
++    std::optional<PipeWireFrame> m_waitingVideoFrame;
++    std::unique_ptr<QTimer> m_audioSetupTimer;
++    std::vector<std::unique_ptr<PipeWireAudioSourceStream>> m_audioStreams;
++
++    struct AudioInputState {
++        quint32 rate = 0;
++        int64_t sampleCount = 0;
++        int64_t trimSamples = 0;
++        bool anchored = false;
++        bool ended = false;
++    };
++    // Only ever accessed from the produce thread, like all media processing.
++    std::vector<AudioInputState> m_audioInputStates;
++    std::unique_ptr<QTimer> m_audioPadTimer;
++
++    // The instant deactivate() was called, on the same clock as recordEpoch().
++    // The final audio padding in destroy() must run up to this moment and not
++    // up to now(): destroy() can be reached seconds later, after the queued
++    // video frames have been flushed (the Rendering phase on a software
++    // encoder), and padding to now() would make the audio track outlast the
++    // video with a tail of silence. Left unset if deactivate() never ran, in
++    // which case destroy() falls back to the current time.
++    std::optional<std::chrono::steady_clock::time_point> m_stopTimepoint;
++
++    // The instant the recording started, on CLOCK_MONOTONIC like the video
++    // frames' presentation timestamps and the audio capture times. It is
++    // initialized when the first media (video frame or audio buffer) is
++    // processed; media timestamped earlier than it belongs at the very start
++    // of the recording. Only used on the produce thread.
++    std::chrono::steady_clock::time_point recordEpoch();
++
++    std::optional<std::chrono::steady_clock::time_point> m_recordEpoch;
++
+     uint m_fd;
+     Fraction m_frameRate;
+ 
+@@ -165,6 +225,11 @@ public:
+     std::atomic_int m_pendingFilterFrames = 0;
+     std::atomic_int m_pendingEncodeFrames = 0;
+     std::atomic_int m_processedFrames = 0;
++    // Whether the encoder has ever produced an encoded packet. Used to tell a broken
++    // encoder (frames go in, nothing comes out) from one that is merely keeping up.
++    std::atomic_bool m_anyFrameEncoded = false;
++    // Guards encodingError so it fires at most once per stream.
++    std::atomic_bool m_encodingErrorEmitted = false;
+ 
+     // Controls how many frames we can push into ffmpeg's encoding stream
+     std::atomic_int m_maxPendingFrames = 50;
+@@ -177,6 +242,9 @@ Q_SIGNALS:
+     void producedFrames();
+     void started();
+     void finished();
++    // Emitted when the encoder fails to start or stops producing output. Forwarded by
++    // PipeWireBaseEncodedStream as errorFound() so consumers can fall back gracefully.
++    void encodingError(const QString &message);
+ 
+ private:
+     friend class TestEncoder;
+diff --git a/src/pipewirerecord.cpp b/src/pipewirerecord.cpp
+index 826644a..d109f11 100644
+--- a/src/pipewirerecord.cpp
++++ b/src/pipewirerecord.cpp
+@@ -5,11 +5,16 @@
+ */
+ 
+ #include "pipewirerecord.h"
++#include "aacencoder_p.h"
++#include "audioconstants_p.h"
+ #include "encoder_p.h"
++#include "flacencoder_p.h"
+ #include "glhelpers.h"
++#include "libopusencoder_p.h"
+ #include "pipewirerecord_p.h"
+ #include <logging_record.h>
+ 
++#include <QFileInfo>
+ #include <QGuiApplication>
+ #include <QImage>
+ #include <QPainter>
+@@ -20,6 +25,7 @@
+ extern "C" {
+ #include <libavcodec/avcodec.h>
+ #include <libavformat/avformat.h>
++#include <libavutil/stereo3d.h>
+ #include <libavutil/timestamp.h>
+ }
+ 
+@@ -77,6 +83,36 @@ QString PipeWireRecord::output() const
+     return d->m_output;
+ }
+ 
++bool PipeWireRecord::recordSystemAudio() const
++{
++    return d->m_recordSystemAudio;
++}
++
++void PipeWireRecord::setRecordSystemAudio(bool recordSystemAudio)
++{
++    if (d->m_recordSystemAudio == recordSystemAudio) {
++        return;
++    }
++
++    d->m_recordSystemAudio = recordSystemAudio;
++    Q_EMIT recordSystemAudioChanged(recordSystemAudio);
++}
++
++bool PipeWireRecord::recordMicrophone() const
++{
++    return d->m_recordMicrophone;
++}
++
++void PipeWireRecord::setRecordMicrophone(bool recordMicrophone)
++{
++    if (d->m_recordMicrophone == recordMicrophone) {
++        return;
++    }
++
++    d->m_recordMicrophone = recordMicrophone;
++    Q_EMIT recordMicrophoneChanged(recordMicrophone);
++}
++
+ QString PipeWireRecord::extension() const
+ {
+     static QHash<PipeWireBaseEncodedStream::Encoder, QString> s_extensions = {
+@@ -95,11 +131,14 @@ PipeWireRecordProduce::PipeWireRecordProduce(PipeWireBaseEncodedStream::Encoder
+                                              quint64 objectSerial,
+                                              uint fd,
+                                              const Fraction &framerate,
+-                                             const QString &output)
++                                             const QString &output,
++                                             AudioSources audioSources)
+     : PipeWireProduce(encoder, nodeId, objectSerial, fd, framerate)
+     , m_output(output)
+ {
+     m_enableFrameRepeat = false;
++    m_audioSources = audioSources;
++    m_integerAudio = QFileInfo(output).suffix().compare(QStringLiteral("mkv"), Qt::CaseInsensitive) == 0;
+ }
+ 
+ bool PipeWireRecordProduce::setupFormat()
+@@ -115,12 +154,6 @@ bool PipeWireRecordProduce::setupFormat()
+     }
+ 
+     const Fraction framerate = m_stream->framerate();
+-    int ret = avio_open(&m_avFormatContext->pb, QFile::encodeName(m_output).constData(), AVIO_FLAG_WRITE);
+-    if (ret < 0) {
+-        qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open" << m_output << av_err2str(ret);
+-        return false;
+-    }
+-
+     auto avStream = avformat_new_stream(m_avFormatContext, nullptr);
+     avStream->start_time = 0;
+     if (framerate) {
+@@ -130,23 +163,86 @@ bool PipeWireRecordProduce::setupFormat()
+         avStream->avg_frame_rate.den = framerate.denominator;
+     }
+ 
+-    ret = avcodec_parameters_from_context(avStream->codecpar, m_encoder->avCodecContext());
++    if (!avStream) {
++        return false;
++    }
++    int ret = avcodec_parameters_from_context(avStream->codecpar, m_encoder->avCodecContext());
+     if (ret < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Error occurred when passing the codec:" << av_err2str(ret);
+         return false;
+     }
+ 
++    if (recordsSideBySide()) {
++        const QByteArray formatName(m_avFormatContext->oformat->name);
++        if (formatName != "matroska" && formatName != "webm" && formatName != "mp4") {
++            qCWarning(PIPEWIRERECORD_LOGGING) << "The recording format cannot store a stereo video layout:" << formatName;
++            return false;
++        }
++        size_t size = 0;
++        AVStereo3D *layout = av_stereo3d_alloc_size(&size);
++        if (!layout) {
++            return false;
++        }
++        layout->type = AV_STEREO3D_SIDEBYSIDE;
++        layout->view = AV_STEREO3D_VIEW_PACKED;
++        if (!av_packet_side_data_add(&avStream->codecpar->coded_side_data,
++                                     &avStream->codecpar->nb_coded_side_data,
++                                     AV_PKT_DATA_STEREO3D, layout, size, 0)) {
++            av_free(layout);
++            return false;
++        }
++    }
++
++    for (size_t i = 0; i < m_audioInputStates.size(); ++i) {
++        if (!m_encoder->supportsAudio() || m_avFormatContext->oformat->audio_codec == AV_CODEC_ID_NONE) {
++            return false;
++        }
++
++        std::unique_ptr<AudioEncoder> audioEncoder;
++        if (m_integerAudio) {
++            audioEncoder = std::make_unique<FlacEncoder>(this);
++        } else if (QByteArray(m_avFormatContext->oformat->name) == "webm") {
++            audioEncoder = std::make_unique<LibOpusEncoder>(this);
++        } else {
++            audioEncoder = std::make_unique<AacEncoder>(this);
++        }
++
++        audioEncoder->setQuality(m_quality);
++        audioEncoder->setTrackIndex(int(i));
++        audioEncoder->setInputFormat(int(m_audioInputStates[i].rate), m_integerAudio ? AV_SAMPLE_FMT_S32 : AV_SAMPLE_FMT_FLT);
++        if (!audioEncoder->initialize(1, m_avFormatContext->oformat->flags & AVFMT_GLOBALHEADER)) {
++            return false;
++        }
++
++        auto audioStream = avformat_new_stream(m_avFormatContext, nullptr);
++        if (!audioStream || avcodec_parameters_from_context(audioStream->codecpar, audioEncoder->avCodecContext()) < 0) {
++            return false;
++        }
++        audioStream->time_base = audioEncoder->avCodecContext()->time_base;
++        m_audioStreamsForMux.push_back(audioStream);
++        m_audioEncoders.push_back(std::move(audioEncoder));
++        m_avFormatContext->max_interleave_delta = 1000000;
++    }
++
++    ret = avio_open(&m_avFormatContext->pb, QFile::encodeName(m_output).constData(), AVIO_FLAG_WRITE);
++    if (ret < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open" << m_output << av_err2str(ret);
++        return false;
++    }
++
+     AVDictionary *options = nullptr;
+     const auto codecId = m_avFormatContext->oformat->video_codec;
+     if (codecId == AV_CODEC_ID_GIF || codecId == AV_CODEC_ID_WEBP) {
+         av_dict_set_int(&options, "loop", 0, 0);
+     }
+     ret = avformat_write_header(m_avFormatContext, &options);
++    av_dict_free(&options);
+     if (ret < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Error occurred when writing header:" << av_err2str(ret);
+         return false;
+     }
+ 
++    m_headerWritten = true;
+     return true;
+ }
+ 
+@@ -166,8 +262,8 @@ void PipeWireRecordProduce::aboutToEncode(PipeWireFrame &frame)
+ 
+     if (m_cursor.position && !m_cursor.texture.isNull()) {
+         auto image = frame.dataFrame->toImage();
+-        // Do not copy the image if it's already ours
+-        if (m_frameWithoutMetadataCursor.dataFrame->cleanup != frame.dataFrame->cleanup) {
++        if (!m_frameWithoutMetadataCursor.dataFrame || m_frameWithoutMetadataCursor.dataFrame->cleanup != frame.dataFrame->cleanup) {
++            // Adopt the frame if we don't have one.
+             m_frameWithoutMetadataCursor.dataFrame = frame.dataFrame->copy();
+         }
+         QPainter p(&image);
+@@ -186,25 +282,45 @@ void PipeWireRecordProduce::processPacket(AVPacket *packet)
+     }
+ }
+ 
++void PipeWireRecordProduce::processAudioPacket(AVPacket *packet, int track)
++{
++    const auto audioStream = m_audioStreamsForMux[track];
++    packet->stream_index = audioStream->index;
++    av_packet_rescale_ts(packet, m_audioEncoders[track]->avCodecContext()->time_base, audioStream->time_base);
++    log_packet(m_avFormatContext, packet);
++    auto ret = av_interleaved_write_frame(m_avFormatContext, packet);
++    if (ret < 0) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Error while writing audio packet:" << av_err2str(ret);
++    }
++}
++
+ std::unique_ptr<PipeWireProduce> PipeWireRecord::makeProduce()
+ {
+-    return std::make_unique<PipeWireRecordProduce>(encoder(), nodeId(), objectSerial(), fd(), maxFramerate(), d->m_output);
++    AudioSources audioSources;
++    audioSources.setFlag(AudioSource::SystemAudio, d->m_recordSystemAudio);
++    audioSources.setFlag(AudioSource::Microphone, d->m_recordMicrophone);
++    return std::make_unique<PipeWireRecordProduce>(encoder(), nodeId(), objectSerial(), fd(), maxFramerate(), d->m_output, audioSources);
+ }
+ 
+ int64_t PipeWireRecordProduce::framePts(const std::optional<std::chrono::nanoseconds> &presentationTimestamp)
+ {
+-    const auto current = std::chrono::duration_cast<std::chrono::milliseconds>(*presentationTimestamp).count();
+-    if ((*m_avFormatContext->streams)->start_time == 0) {
+-        (*m_avFormatContext->streams)->start_time = current;
++    if (!presentationTimestamp) {
++        // No timestamp to place this frame on the timeline; treat it as the
++        // very start rather than dereferencing an empty optional.
++        return 0;
+     }
+-
+-    return current - (*m_avFormatContext->streams)->start_time;
++    // A frame rendered before the recording started (the screencast stream
++    // delivers the current screen content as its first frame, timestamped
++    // with when it was originally rendered) belongs at the very start.
++    const auto pts =
++        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::time_point(*presentationTimestamp) - recordEpoch()).count();
++    return std::max<int64_t>(pts, 0);
+ }
+ 
+ void PipeWireRecordProduce::cleanup()
+ {
+     if (m_avFormatContext) {
+-        if (auto result = av_write_trailer(m_avFormatContext); result < 0) {
++        if (m_headerWritten && av_write_trailer(m_avFormatContext) < 0) {
+             qCWarning(PIPEWIRERECORD_LOGGING) << "Could not write trailer";
+         }
+ 
+diff --git a/src/pipewirerecord.h b/src/pipewirerecord.h
+index 5eb4009..88ee2a1 100644
+--- a/src/pipewirerecord.h
++++ b/src/pipewirerecord.h
+@@ -20,6 +20,8 @@ class KPIPEWIRE_EXPORT PipeWireRecord : public PipeWireBaseEncodedStream
+     QML_ELEMENT
+     Q_PROPERTY(QString output READ output WRITE setOutput NOTIFY outputChanged)
+     Q_PROPERTY(QString extension READ extension NOTIFY encoderChanged)
++    Q_PROPERTY(bool recordSystemAudio READ recordSystemAudio WRITE setRecordSystemAudio NOTIFY recordSystemAudioChanged)
++    Q_PROPERTY(bool recordMicrophone READ recordMicrophone WRITE setRecordMicrophone NOTIFY recordMicrophoneChanged)
+ public:
+     PipeWireRecord(QObject *parent = nullptr);
+     ~PipeWireRecord() override;
+@@ -28,6 +30,13 @@ public:
+     void setOutput(const QString &output);
+     QString extension() const;
+ 
++    /// Whether to also record what is being played on the default audio output
++    bool recordSystemAudio() const;
++    void setRecordSystemAudio(bool recordSystemAudio);
++    /// Whether to also record the default audio input, e.g. a microphone
++    bool recordMicrophone() const;
++    void setRecordMicrophone(bool recordMicrophone);
++
+     // Only for compatibility with 5.27
+     KPIPEWIRE_DEPRECATED QString currentExtension() const
+     {
+@@ -36,6 +45,8 @@ public:
+ 
+ Q_SIGNALS:
+     void outputChanged(const QString &output);
++    void recordSystemAudioChanged(bool recordSystemAudio);
++    void recordMicrophoneChanged(bool recordMicrophone);
+ 
+ private:
+     std::unique_ptr<PipeWireProduce> makeProduce() override;
+diff --git a/src/pipewirerecord_p.h b/src/pipewirerecord_p.h
+index be67eab..4a06d61 100644
+--- a/src/pipewirerecord_p.h
++++ b/src/pipewirerecord_p.h
+@@ -10,6 +10,7 @@
+ 
+ struct gbm_device;
+ struct AVFormatContext;
++struct AVStream;
+ class PipeWireProduce;
+ 
+ class PipeWireRecordProduce : public PipeWireProduce
+@@ -21,10 +22,12 @@ public:
+                           quint64 objectSerial,
+                           uint fd,
+                           const Fraction &framerate,
+-                          const QString &output);
++                          const QString &output,
++                          AudioSources audioSources);
+ 
+     void processFrame(const PipeWireFrame &frame) override;
+     void processPacket(AVPacket *packet) override;
++    void processAudioPacket(AVPacket *packet, int track) override;
+     int64_t framePts(const std::optional<std::chrono::nanoseconds> &presentationTimestamp) override;
+     void aboutToEncode(PipeWireFrame &frame) override;
+     bool setupFormat() override;
+@@ -33,9 +36,13 @@ public:
+ private:
+     const QString m_output;
+     AVFormatContext *m_avFormatContext = nullptr;
++    bool m_headerWritten = false;
++    std::vector<AVStream *> m_audioStreamsForMux;
+     PipeWireFrame m_frameWithoutMetadataCursor;
+ };
+ 
+ struct PipeWireRecordPrivate {
+     QString m_output;
++    bool m_recordSystemAudio = false;
++    bool m_recordMicrophone = false;
+ };
+diff --git a/src/pipewiresourcestream.cpp b/src/pipewiresourcestream.cpp
+index c577938..82535b3 100644
+--- a/src/pipewiresourcestream.cpp
++++ b/src/pipewiresourcestream.cpp
+@@ -244,9 +244,8 @@ void PipeWireSourceStream::onStreamStateChanged(void *data, pw_stream_state old,
+ void PipeWireSourceStream::onRenegotiate(void *data, uint64_t)
+ {
+     PipeWireSourceStream *pw = static_cast<PipeWireSourceStream *>(data);
+-    uint8_t buffer[4096];
+-    spa_pod_builder podBuilder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
+-    auto params = pw->createFormatsParams(podBuilder);
++    QByteArray buffer;
++    auto params = pw->createFormatsParams(buffer);
+     pw_stream_update_params(pw->d->pwStream, params.data(), params.size());
+ }
+ 
+@@ -395,6 +394,14 @@ PipeWireFrameData::~PipeWireFrameData()
+     PipeWireFrameCleanupFunction::unref(cleanup);
+ }
+ 
++bool PipeWireSourceStream::hasSideBySideViews() const
++{
++    const auto &format = d->videoFormat;
++    return format.views == 2 && format.size.width % 2 == 0
++        && format.multiview_mode == SPA_VIDEO_MULTIVIEW_MODE_SIDE_BY_SIDE
++        && format.multiview_flags == SPA_VIDEO_MULTIVIEW_FLAGS_NONE;
++}
++
+ QSize PipeWireSourceStream::size() const
+ {
+     return QSize(d->videoFormat.size.width, d->videoFormat.size.height);
+@@ -470,7 +477,7 @@ void PipeWireSourceStream::setUsageHint(UsageHint hint)
+     d->usageHint = hint;
+ }
+ 
+-QList<const spa_pod *> PipeWireSourceStream::createFormatsParams(spa_pod_builder podBuilder)
++QList<const spa_pod *> PipeWireSourceStream::createFormatsParams(QByteArray &buffer)
+ {
+     const auto pwServerVersion = d->pwCore->serverVersion();
+     static constexpr auto formats = {
+@@ -513,12 +520,24 @@ QList<const spa_pod *> PipeWireSourceStream::createFormatsParams(spa_pod_builder
+         d->m_availableModifiers = availableModifiers;
+     }
+ 
+-    for (auto it = d->m_availableModifiers.constBegin(), itEnd = d->m_availableModifiers.constEnd(); it != itEnd; ++it) {
+-        if (d->m_allowDmaBuf && !it->isEmpty()) {
+-            params += buildFormat(&podBuilder, it.key(), it.value(), withDontFixate, d->maxFramerate);
+-        }
++    // The modifier lists can be long. The builder does not write past its end but keeps counting,
++    // so if it ran out of space, build again into a buffer of the size it needed.
++    // Start with 4096 bytes, which is enough in most cases.
++    buffer.resize(4096);
++    for (;;) {
++        spa_pod_builder podBuilder = SPA_POD_BUILDER_INIT(buffer.data(), uint32_t(buffer.size()));
++        params.clear();
++        for (auto it = d->m_availableModifiers.constBegin(), itEnd = d->m_availableModifiers.constEnd(); it != itEnd; ++it) {
++            if (d->m_allowDmaBuf && !it->isEmpty()) {
++                params += buildFormat(&podBuilder, it.key(), it.value(), withDontFixate, d->maxFramerate);
++            }
+ 
+-        params += buildFormat(&podBuilder, it.key(), {}, withDontFixate, d->maxFramerate);
++            params += buildFormat(&podBuilder, it.key(), {}, withDontFixate, d->maxFramerate);
++        }
++        if (podBuilder.state.offset <= podBuilder.size) {
++            break;
++        }
++        buffer.resize(podBuilder.state.offset);
+     }
+ 
+     // BUG 492400: Workaround for pipewire < 0.3.49 https://github.com/PipeWire/pipewire/commit/8646117374df6fa3b73f63f9b35cda78a6aaa2f4
+@@ -560,9 +579,8 @@ bool PipeWireSourceStreamPrivate::createStream(uint nodeId, uint64_t objectSeria
+ 
+     m_renegotiateEvent = pw_loop_add_event(pwCore->loop(), q->onRenegotiate, q);
+ 
+-    uint8_t buffer[4096];
+-    spa_pod_builder podBuilder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
+-    auto params = q->createFormatsParams(podBuilder);
++    QByteArray buffer;
++    auto params = q->createFormatsParams(buffer);
+     pw_stream_flags s = (pw_stream_flags)(PW_STREAM_FLAG_DONT_RECONNECT | PW_STREAM_FLAG_AUTOCONNECT);
+     if (pw_stream_connect(pwStream, PW_DIRECTION_INPUT, pwNodeId, s, params.data(), params.size()) != 0) {
+         qCWarning(PIPEWIRE_LOGGING) << "Could not connect to stream";
+@@ -625,7 +643,7 @@ void PipeWireSourceStream::handleFrame(struct pw_buffer *buffer)
+ 
+             QImage cursorTexture;
+             if (bitmap && bitmap->size.width > 0 && bitmap->size.height > 0) {
+-                const size_t bufferSize = bitmap->stride * bitmap->size.height * 4;
++                const size_t bufferSize = bitmap->stride * bitmap->size.height;
+                 void *bufferData = malloc(bufferSize);
+                 memcpy(bufferData, SPA_MEMBER(bitmap, bitmap->offset, uint8_t), bufferSize);
+                 cursorTexture = PWHelpers::SpaBufferToQImage(static_cast<const uchar *>(bufferData),
+diff --git a/src/pipewiresourcestream.h b/src/pipewiresourcestream.h
+index 9ccab1d..1584d62 100644
+--- a/src/pipewiresourcestream.h
++++ b/src/pipewiresourcestream.h
+@@ -10,6 +10,7 @@
+ 
+ #include <QDebug>
+ #include <QHash>
++#include <QByteArray>
+ #include <QImage>
+ #include <QObject>
+ #include <QPoint>
+@@ -126,6 +127,7 @@ public:
+     ~PipeWireSourceStream();
+ 
+     Fraction framerate() const;
++    bool hasSideBySideViews() const;
+     void setMaxFramerate(const Fraction &framerate);
+     uint nodeId();
+     quint64 objectSerial();
+@@ -169,7 +171,7 @@ private:
+     static void onStreamStateChanged(void *data, pw_stream_state old, pw_stream_state state, const char *error_message);
+     static void onRenegotiate(void *data, uint64_t);
+     static void onDestroy(void *data);
+-    QList<const spa_pod *> createFormatsParams(spa_pod_builder podBuilder);
++    QList<const spa_pod *> createFormatsParams(QByteArray &buffer);
+ 
+     void coreFailed(const QString &errorMessage);
+     QScopedPointer<PipeWireSourceStreamPrivate> d;
