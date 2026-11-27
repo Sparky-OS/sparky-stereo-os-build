@@ -1,5 +1,5 @@
 Description: Refuse a Throw the phone cannot decode and say why on both screens
-Origin: other, KRDC order124g e19c1b4e70c274db28e78e75a70af5b484861741
+Origin: other, KRDC order124g 70de3df7056331ebeac7aaaf5f4716603d1666b2
 Forwarded: not-needed
 Last-Update: 2026-11-27
 
@@ -91,33 +91,48 @@ index 9c5f4f47..a833a2d2 100644
      void stopWaitingScene();
      QPointer<CatchView> m_view;
 diff --git a/rdp/catch/catchview.cpp b/rdp/catch/catchview.cpp
-index eba0d7a0..67725c7b 100644
+index eba0d7a0..30f0d58a 100644
 --- a/rdp/catch/catchview.cpp
 +++ b/rdp/catch/catchview.cpp
-@@ -150,13 +150,23 @@ void CatchView::paint(QPainter *painter)
+@@ -150,15 +150,35 @@ void CatchView::paint(QPainter *painter)
      painter->restore();
      if (waiting) {
          painter->save();
 +        // A caption keeps its strip under the waiting picture. A sentence shown alone (a refusal or a scene that
 +        // could not play) gets the eye's height and a size small enough to be read whole, never cut.
 +        const bool alone = image.isNull();
-+        const QSizeF box(width() * 0.43, height() * (alone ? 0.84 : 0.24));
-+        const auto top = alone ? height() * 0.08 : height() * 0.73;
++        // The sentence is laid out once and copied into both eyes at whole device pixels: drawn twice at
++        // fractional positions, a line could round to another sub-pixel position in one eye.
++        const qreal ratio = painter->device()->devicePixelRatioF();
++        const auto whole = [ratio](qreal value) { return qRound(value * ratio) / ratio; };
++        const QSize area = (QSizeF(width() * 0.43, height() * (alone ? 0.84 : 0.24)) * ratio).toSize();
++        const QRectF box(QPointF(), QSizeF(area) / ratio);
          auto font = painter->font();
 -        font.setPixelSize(qMax(1, qRound(height() * 0.045)));
 +        int pixels = qMax(1, qRound(height() * 0.045));
 +        font.setPixelSize(pixels);
          painter->setFont(font);
+-        painter->setPen(Qt::white);
+-        const auto top = image.isNull() ? height() * 0.35 : height() * 0.73;
+-        for (int eye = 0; eye < 2; ++eye) {
+-            const QRectF bounds(width() * (eye * 0.5 + 0.035), top, width() * 0.43, height() * 0.24);
+-            painter->drawText(bounds, Qt::AlignCenter | Qt::TextWordWrap, m_waitingStatus);
 +        while (alone && pixels > 6
-+               && painter->boundingRect(QRectF(QPointF(), box), Qt::AlignCenter | Qt::TextWordWrap, m_waitingStatus).height() > box.height()) {
++               && painter->boundingRect(box, Qt::AlignCenter | Qt::TextWordWrap, m_waitingStatus).height() > box.height()) {
 +            font.setPixelSize(--pixels);
 +            painter->setFont(font);
-+        }
-         painter->setPen(Qt::white);
--        const auto top = image.isNull() ? height() * 0.35 : height() * 0.73;
-         for (int eye = 0; eye < 2; ++eye) {
--            const QRectF bounds(width() * (eye * 0.5 + 0.035), top, width() * 0.43, height() * 0.24);
-+            const QRectF bounds(QPointF(width() * (eye * 0.5 + 0.035), top), box);
-             painter->drawText(bounds, Qt::AlignCenter | Qt::TextWordWrap, m_waitingStatus);
          }
++        QImage text(area, QImage::Format_ARGB32_Premultiplied);
++        text.setDevicePixelRatio(ratio);
++        text.fill(Qt::transparent);
++        QPainter writer(&text);
++        writer.setFont(font);
++        writer.setPen(Qt::white);
++        writer.drawText(box, Qt::AlignCenter | Qt::TextWordWrap, m_waitingStatus);
++        writer.end();
++        const auto top = whole(alone ? height() * 0.08 : height() * 0.73);
++        for (int eye = 0; eye < 2; ++eye)
++            painter->drawImage(QPointF(whole(width() * (eye * 0.5 + 0.035)), top), text);
          painter->restore();
+     }
+     if (m_alignment)

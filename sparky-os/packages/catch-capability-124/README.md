@@ -5,6 +5,7 @@ FreeRDP only warns ("Failed to create h264 codec context", libfreerdp/core/codec
 
 KRDC +stereo3d6 (Catch): before it starts the approved session, Catch makes FreeRDP's H.264 decoder context (`h264_context_new(FALSE)`, the call FreeRDP's own graphics path makes).
 Without one it sends `{"action":"capability-missing","capability":"h264-decoder"}` on the paired control connection, stops listening, and says what failed, why and what to do in both eyes and in its window.
+A sentence shown without a picture gets the eye's height and a font small enough to fit it whole; it is laid out once and copied into both eyes at whole device pixels, so the eyes cannot differ by a sub-pixel rounding.
 
 KRdp +stereo3d15 (the desktop): discovery accepts that action on an approved lease, keeps a failed problem in the person's store of sparky-stereo-problems (key `catch-capability:IDENTITY`, message LOCAL2 of `debian/catch-capability-lang`, with the time and the phone's KDE Connect name) and closes the connection, which releases the lease.
 The engine's notifier tells the person; the engine renders the sentence in the person's language.
