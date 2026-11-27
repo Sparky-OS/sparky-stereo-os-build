@@ -23,7 +23,7 @@ case "${SOURCE:?Set SOURCE to krdp or krdc}" in
         sha=12290c2715281a92d8c5d39768a1dc8167ab28869490f4795ded71464dd0cb1d
         version=4:26.04.0-1+stereo3d6
         patches=("$here/krdc-order124g.patch" "$toolkit/translations/krdc-order124g.po.patch")
-        item='Catch refuses a Throw the phone cannot decode and says why on both screens, the sentence whole and alike in both eyes; the status lines keep the bare Throw name (row 124).'
+        item='Catch refuses a Throw the phone cannot decode and says why on both screens, the sentence whole and alike in both eyes; it keeps the screen on while it waits for, shows or tells a Throw; the status lines keep the bare Throw name (row 124).'
         ;;
     *) exit 2 ;;
 esac
