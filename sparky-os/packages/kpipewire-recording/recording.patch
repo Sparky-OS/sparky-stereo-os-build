@@ -2185,7 +2185,7 @@ index cc73b39..4aab504 100644
  private:
      friend class TestEncoder;
 diff --git a/src/pipewirerecord.cpp b/src/pipewirerecord.cpp
-index 826644a..0211b47 100644
+index 826644a..3f35ce8 100644
 --- a/src/pipewirerecord.cpp
 +++ b/src/pipewirerecord.cpp
 @@ -5,11 +5,16 @@
@@ -2282,7 +2282,7 @@ index 826644a..0211b47 100644
      avStream->start_time = 0;
      if (framerate) {
          avStream->r_frame_rate.num = framerate.numerator;
-@@ -130,23 +166,83 @@ bool PipeWireRecordProduce::setupFormat()
+@@ -130,23 +166,87 @@ bool PipeWireRecordProduce::setupFormat()
          avStream->avg_frame_rate.den = framerate.denominator;
      }
  
@@ -2298,6 +2298,10 @@ index 826644a..0211b47 100644
 +        if (formatName != "matroska" && formatName != "webm" && formatName != "mp4") {
 +            qCWarning(PIPEWIRERECORD_LOGGING) << "The recording format cannot store a stereo video layout:" << formatName;
 +            return false;
++        }
++        if (formatName == "mp4") {
++            // FFmpeg's MP4 muxer gates the st3d box on this compliance level.
++            m_avFormatContext->strict_std_compliance = FF_COMPLIANCE_UNOFFICIAL;
 +        }
 +        size_t size = 0;
 +        AVStereo3D *layout = av_stereo3d_alloc_size(&size);
@@ -2367,7 +2371,7 @@ index 826644a..0211b47 100644
      return true;
  }
  
-@@ -166,8 +262,8 @@ void PipeWireRecordProduce::aboutToEncode(PipeWireFrame &frame)
+@@ -166,8 +266,8 @@ void PipeWireRecordProduce::aboutToEncode(PipeWireFrame &frame)
  
      if (m_cursor.position && !m_cursor.texture.isNull()) {
          auto image = frame.dataFrame->toImage();
@@ -2378,7 +2382,7 @@ index 826644a..0211b47 100644
              m_frameWithoutMetadataCursor.dataFrame = frame.dataFrame->copy();
          }
          QPainter p(&image);
-@@ -186,25 +282,45 @@ void PipeWireRecordProduce::processPacket(AVPacket *packet)
+@@ -186,25 +286,45 @@ void PipeWireRecordProduce::processPacket(AVPacket *packet)
      }
  }
  
