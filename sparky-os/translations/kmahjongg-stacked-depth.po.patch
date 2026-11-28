@@ -1,0 +1,229 @@
+Description: Translate the board's stereo options and notices
+Origin: vendor
+Forwarded: not-needed
+
+--- a/po/de/kmahjongg.po
++++ b/po/de/kmahjongg.po
+@@ -624,3 +624,22 @@
+ 
+ #~ msgid "Mauricio Piacentini"
+ #~ msgstr "Mauricio Piacentini"
++
++msgid "Enable 3D"
++msgstr "3D aktivieren"
++
++msgid "Render Resolution per Eye"
++msgstr "Renderauflösung pro Auge"
++
++msgid "Display Settings…"
++msgstr "Anzeigeeinstellungen …"
++
++msgid "Display Settings could not be opened."
++msgstr "Die Anzeigeeinstellungen konnten nicht geöffnet werden."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D ist nicht verfügbar. Das Spielfeld wird in 2D angezeigt."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1 %"
+--- a/po/es/kmahjongg.po
++++ b/po/es/kmahjongg.po
+@@ -583,3 +583,22 @@
+ #, kde-format
+ msgid "Show removed tiles"
+ msgstr "Mostrar las fichas eliminadas"
++
++msgid "Enable 3D"
++msgstr "Activar 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "Resolución de renderizado por ojo"
++
++msgid "Display Settings…"
++msgstr "Preferencias de pantalla…"
++
++msgid "Display Settings could not be opened."
++msgstr "No se han podido abrir las preferencias de pantalla."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "El modo 3D no está disponible. Se muestra el tablero en 2D."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1 %"
+--- a/po/fr/kmahjongg.po
++++ b/po/fr/kmahjongg.po
+@@ -639,3 +639,22 @@
+ 
+ #~ msgid "Mauricio Piacentini"
+ #~ msgstr "Mauricio Piacentini"
++
++msgid "Enable 3D"
++msgstr "Activer la 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "Résolution de rendu par œil"
++
++msgid "Display Settings…"
++msgstr "Configuration de l’affichage…"
++
++msgid "Display Settings could not be opened."
++msgstr "Impossible d’ouvrir la configuration de l’affichage."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "La 3D est indisponible. Le plateau est affiché en 2D."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1 %"
+--- a/po/ja/kmahjongg.po
++++ b/po/ja/kmahjongg.po
+@@ -582,3 +582,22 @@
+ #, kde-format
+ msgid "Show removed tiles"
+ msgstr "除去された牌を表示"
++
++msgid "Enable 3D"
++msgstr "3D を有効にする"
++
++msgid "Render Resolution per Eye"
++msgstr "片目あたりの描画解像度"
++
++msgid "Display Settings…"
++msgstr "ディスプレイ設定…"
++
++msgid "Display Settings could not be opened."
++msgstr "ディスプレイ設定を開けませんでした。"
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D を利用できません。盤面を 2D で表示します。"
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/ko/kmahjongg.po
++++ b/po/ko/kmahjongg.po
+@@ -638,3 +638,22 @@
+ 
+ #~ msgid "Could not write saved game."
+ #~ msgstr "저장한 게임에 쓸 수 없습니다."
++
++msgid "Enable 3D"
++msgstr "3D 활성화"
++
++msgid "Render Resolution per Eye"
++msgstr "눈 하나당 렌더링 해상도"
++
++msgid "Display Settings…"
++msgstr "디스플레이 설정…"
++
++msgid "Display Settings could not be opened."
++msgstr "디스플레이 설정을 열 수 없습니다."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D를 사용할 수 없습니다. 게임판을 2D로 표시합니다."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/pl/kmahjongg.po
++++ b/po/pl/kmahjongg.po
+@@ -619,3 +619,22 @@
+ 
+ #~ msgid "Mauricio Piacentini"
+ #~ msgstr "Mauricio Piacentini"
++
++msgid "Enable 3D"
++msgstr "Włącz 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "Rozdzielczość renderowania na oko"
++
++msgid "Display Settings…"
++msgstr "Ustawienia ekranu…"
++
++msgid "Display Settings could not be opened."
++msgstr "Nie można otworzyć ustawień ekranu."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "Tryb 3D jest niedostępny. Plansza jest wyświetlana w 2D."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/pt_BR/kmahjongg.po
++++ b/po/pt_BR/kmahjongg.po
+@@ -606,3 +606,22 @@
+ 
+ #~ msgid "You have won!"
+ #~ msgstr "Você venceu!"
++
++msgid "Enable 3D"
++msgstr "Ativar 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "Resolução de renderização por olho"
++
++msgid "Display Settings…"
++msgstr "Configurações da tela…"
++
++msgid "Display Settings could not be opened."
++msgstr "Não foi possível abrir as configurações da tela."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "O 3D não está disponível. O tabuleiro será exibido em 2D."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/zh_CN/kmahjongg.po
++++ b/po/zh_CN/kmahjongg.po
+@@ -573,3 +573,22 @@
+ #, kde-format
+ msgid "Show removed tiles"
+ msgstr "显示已移除的麻将牌"
++
++msgid "Enable 3D"
++msgstr "启用 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "每眼渲染分辨率"
++
++msgid "Display Settings…"
++msgstr "显示设置…"
++
++msgid "Display Settings could not be opened."
++msgstr "无法打开显示设置。"
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D 不可用。正在以 2D 显示棋盘。"
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/zh_TW/kmahjongg.po
++++ b/po/zh_TW/kmahjongg.po
+@@ -603,3 +603,22 @@
+ 
+ #~ msgid "You have won!"
+ #~ msgstr "您贏了！"
++
++msgid "Enable 3D"
++msgstr "啟用 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "每眼算繪解析度"
++
++msgid "Display Settings…"
++msgstr "顯示設定…"
++
++msgid "Display Settings could not be opened."
++msgstr "無法開啟顯示設定。"
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D 無法使用。棋盤將以 2D 顯示。"
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"

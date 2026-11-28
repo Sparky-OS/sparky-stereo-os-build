@@ -1,0 +1,973 @@
+Description: Add window-relative stereo board layers
+Origin: vendor
+Forwarded: not-needed
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 7a9653c..62f5f6a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -54,6 +54,13 @@ find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS
+ 
+ find_package(KMahjongglib6 6.0.0 REQUIRED)
+ find_package(KDEGames6 6.0.0 REQUIRED)
++find_package(Qt6GuiPrivate REQUIRED)
++find_package(Qt6WaylandClientPrivate REQUIRED)
++find_package(KF6Screen REQUIRED)
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(BOARD_WAYLAND REQUIRED IMPORTED_TARGET wayland-client stereo-declare>=1.12.2)
++pkg_get_variable(WAYLAND_PROTOCOLS_DIR wayland-protocols pkgdatadir)
++find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+ 
+ if(BUILD_DOC)
+     find_package(KF6DocTools ${KF_MIN_VERSION})
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index e2b29ea..23e12c3 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -4,6 +4,16 @@ ecm_setup_version(${KMAHJONGG_VERSION}
+ )
+ 
+ add_executable(kmahjongg)
++target_compile_features(kmahjongg PRIVATE cxx_std_20)
++
++set(viewporter_xml "${WAYLAND_PROTOCOLS_DIR}/stable/viewporter/viewporter.xml")
++add_custom_command(
++    OUTPUT viewporter-client-protocol.h viewporter-protocol.c
++    COMMAND "${WAYLAND_SCANNER}" client-header "${viewporter_xml}" viewporter-client-protocol.h
++    COMMAND "${WAYLAND_SCANNER}" private-code "${viewporter_xml}" viewporter-protocol.c
++    DEPENDS "${viewporter_xml}"
++    VERBATIM
++)
+ 
+ target_sources(kmahjongg PRIVATE
+     main.cpp
+@@ -20,6 +30,9 @@ target_sources(kmahjongg PRIVATE
+     gameremovedtiles.cpp
+     gameview.cpp
+     gamescene.cpp
++    stereoboard.cpp
++    viewporter-client-protocol.h
++    viewporter-protocol.c
+     selectionanimation.cpp
+     demoanimation.cpp
+     movelistanimation.cpp
+@@ -55,6 +68,10 @@ target_link_libraries(kmahjongg
+     KF6::Crash
+     KF6::I18n
+     Qt6::Gui
++    Qt6::GuiPrivate
++    Qt6::WaylandClientPrivate
++    KF6::Screen
++    PkgConfig::BOARD_WAYLAND
+ )
+ 
+ install(TARGETS kmahjongg  ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+diff --git a/src/gamedata.cpp b/src/gamedata.cpp
+index 0b7099b..dc70ec3 100644
+--- a/src/gamedata.cpp
++++ b/src/gamedata.cpp
+@@ -59,6 +59,13 @@ bool GameData::tilePresent(int z, int y, int x) const
+     return (BoardData(z, y, x) != 0 && MaskData(z, y, x) == '1');
+ }
+ 
++int GameData::layoutLayerCount() const
++{
++    const int levelSize = m_width * m_height;
++    const auto top = m_mask.lastIndexOf('1');
++    return top < 0 || levelSize <= 0 ? 0 : int(top / levelSize) + 1;
++}
++
+ UCHAR GameData::MaskData(short z, short y, short x) const
+ {
+     if ((y < 0) || (x < 0) || (z < 0) || (y > m_height - 1) || (x > m_width - 1) || (z > m_depth - 1)) {
+diff --git a/src/gamedata.h b/src/gamedata.h
+index c3fef1b..bfb8081 100644
+--- a/src/gamedata.h
++++ b/src/gamedata.h
+@@ -28,6 +28,7 @@ public:
+     void putTile(short e, short y, short x, UCHAR f);
+ 
+     bool tilePresent(int z, int y, int x) const;
++    int layoutLayerCount() const;
+ 
+     UCHAR BoardData(short z, short y, short x) const;
+ 
+diff --git a/src/gamescene.cpp b/src/gamescene.cpp
+index 5874543..95a6864 100644
+--- a/src/gamescene.cpp
++++ b/src/gamescene.cpp
+@@ -260,21 +260,23 @@ void GameScene::mousePressEvent(QGraphicsSceneMouseEvent * mouseEvent)
+         }
+     }
+ 
+-    // No item was clicked.
+-    if (gameItem == nullptr) {
+-        Q_EMIT clearSelectedTile();
++    if (selectTile(gameItem)) {
++        mouseEvent->accept();
++    } else if (!gameItem) {
+         mouseEvent->ignore();
+-        return;
+     }
++}
+ 
+-    // If the item is selectable go on with selection.
+-    if (isSelectable(gameItem)) {
+-        clearSelection();
+-        gameItem->setSelected(true);
+-        mouseEvent->accept();
+-    } else {
++bool GameScene::selectTile(GameItem *item)
++{
++    if (!item || !isSelectable(item)) {
+         Q_EMIT clearSelectedTile();
++        return false;
+     }
++
++    clearSelection();
++    item->setSelected(true);
++    return true;
+ }
+ 
+ void GameScene::wheelEvent(QGraphicsSceneWheelEvent * mouseEvent)
+diff --git a/src/gamescene.h b/src/gamescene.h
+index 1301cbb..85137a2 100644
+--- a/src/gamescene.h
++++ b/src/gamescene.h
+@@ -107,6 +107,8 @@ public:
+      * Mouse wheel rotates view. */
+     void wheelEvent(QGraphicsSceneWheelEvent * mouseEvent) override;
+ 
++    bool selectTile(GameItem *item);
++
+     /**
+      * Test if the item is selectable or not.
+      *
+diff --git a/src/gameview.cpp b/src/gameview.cpp
+index 42ac993..4cc1f35 100644
+--- a/src/gameview.cpp
++++ b/src/gameview.cpp
+@@ -29,6 +29,7 @@
+ #include "movelistanimation.h"
+ #include "prefs.h"
+ #include "selectionanimation.h"
++#include "stereoboard.h"
+ #include "gamebackground.h"
+ #include "gameremovedtiles.h"
+ 
+@@ -95,10 +96,19 @@ GameView::GameView(GameScene * gameScene, GameData * gameData, QWidget * parent)
+     connect(m_moveListAnimation, &MoveListAnimation::removeItem, this, &GameView::removeItem);
+     connect(m_moveListAnimation, &MoveListAnimation::addItem, this, &GameView::addItemAndUpdate);
+     connect(scene(), &GameScene::clearSelectedTile, this, &GameView::clearSelectedTile);
++    m_stereoBoard = std::make_unique<StereoBoard>(this, [](const QGraphicsItem *item) {
++        const auto *tile = dynamic_cast<const GameItem *>(item);
++        return tile ? tile->getGridPosZ() + 1 : 0;
++    }, [this] {
++        return m_stereoLayerCount;
++    });
++    connect(m_stereoBoard.get(), &StereoBoard::notice, this, &GameView::stereoNotice);
++    connect(m_stereoBoard.get(), &StereoBoard::stereoOutputChanged, this, &GameView::stereoOutputChanged);
+ }
+ 
+ GameView::~GameView()
+ {
++    m_stereoBoard.reset();
+     delete m_helpAnimation;
+     delete m_demoAnimation;
+     delete m_moveListAnimation;
+@@ -109,6 +119,16 @@ GameView::~GameView()
+     delete m_tiles;
+ }
+ 
++void GameView::setStereoEnabled(bool enabled)
++{
++    m_stereoBoard->setEnabled(enabled);
++}
++
++void GameView::setStereoRenderScale(int percent)
++{
++    m_stereoBoard->setRenderScale(percent);
++}
++
+ GameScene * GameView::scene() const
+ {
+     return dynamic_cast<GameScene *>(QGraphicsView::scene());
+@@ -560,6 +580,9 @@ void GameView::addItemsFromBoardLayout()
+     // Remove all GameItem objects
+     scene()->clearGameItems();
+ 
++    // Keep the original layout's top layer for the life of the game.
++    m_stereoLayerCount = m_gameData->layoutLayerCount();
++
+     // Create the items and add them to the scene.
+     for (int iZ = 0; iZ < m_gameData->m_depth; ++iZ) {
+         for (int iY = m_gameData->m_height - 1; iY >= 0; --iY) {
+@@ -945,8 +968,28 @@ void GameView::mousePressEvent(QMouseEvent * pMouseEvent)
+     // If any help mode is active, ... stop it.
+     checkHelpAnimationActive(true);
+ 
+-    // Then go on with the press event.
+-    QGraphicsView::mousePressEvent(pMouseEvent);
++    if (!m_stereoBoard->isActive()) {
++        QGraphicsView::mousePressEvent(pMouseEvent);
++        return;
++    }
++
++    // Use the primary view of the declared pair for the logical pointer.
++    const QPointF point = pMouseEvent->position();
++    auto *tile = dynamic_cast<GameItem *>(m_stereoBoard->itemAt(point));
++    if (tile && tile->isShadow(m_stereoBoard->mapFromViewport(*tile, point))) {
++        const QPointF shadowDelta(tile->getShadowDeltaX(), tile->getShadowDeltaY());
++        tile = dynamic_cast<GameItem *>(m_stereoBoard->itemAt(point + shadowDelta));
++    }
++    pMouseEvent->setAccepted(scene()->selectTile(tile));
++}
++
++void GameView::mouseDoubleClickEvent(QMouseEvent *event)
++{
++    if (m_stereoBoard->isActive()) {
++        event->accept();
++    } else {
++        QGraphicsView::mouseDoubleClickEvent(event);
++    }
+ }
+ 
+ void GameView::resizeEvent(QResizeEvent * event)
+diff --git a/src/gameview.h b/src/gameview.h
+index 3302d71..04f7cd6 100644
+--- a/src/gameview.h
++++ b/src/gameview.h
+@@ -9,6 +9,7 @@
+ 
+ // Qt
+ #include <QGraphicsView>
++#include <memory>
+ 
+ // KMahjongg
+ #include "kmtypes.h"
+@@ -27,6 +28,7 @@ class DemoAnimation;
+ class KMahjonggTileset;
+ class KMahjonggBackground;
+ class QMouseEvent;
++class StereoBoard;
+ 
+ /**
+  * The Mahjongg board where the tiles (GameItems) will be painted.
+@@ -47,6 +49,9 @@ public:
+     GameView(GameScene * gameScene, GameData * gameData, QWidget * parent = nullptr);
+     ~GameView() override;
+ 
++    void setStereoEnabled(bool enabled);
++    void setStereoRenderScale(int percent);
++
+     /**
+      * Items where added to the scene and should now be layouted.
+      *
+@@ -274,8 +279,11 @@ protected:
+     /**
+      * Override from QGraphicsView. */
+     void mousePressEvent(QMouseEvent * mouseEvent) override;
++    void mouseDoubleClickEvent(QMouseEvent *event) override;
+ 
+ Q_SIGNALS:
++    void stereoNotice(const QString &text);
++    void stereoOutputChanged(bool stereo);
+     /**
+      * Emits when a new game was calculated. */
+     void newGameCalculated();
+@@ -425,6 +433,8 @@ private:
+ 
+     // Needed for disconnecting connection
+     QMetaObject::Connection m_selectionChangedConnect;
++    int m_stereoLayerCount = 0;
++    std::unique_ptr<StereoBoard> m_stereoBoard;
+ };
+ 
+ #endif // GAMEVIEW_H
+diff --git a/src/kmahjongg.cpp b/src/kmahjongg.cpp
+index 40ac5a2..41d5249 100644
+--- a/src/kmahjongg.cpp
++++ b/src/kmahjongg.cpp
+@@ -8,6 +8,13 @@
+ // own
+ #include "kmahjongg.h"
+ 
++#include <QActionGroup>
++#include <QProcess>
++#include <KActionMenu>
++#include <KConfigGroup>
++#include <KSharedConfig>
++#include <KToggleAction>
++
+ // STL
+ #include <limits.h>
+ 
+@@ -131,6 +138,57 @@ KMahjongg::~KMahjongg()
+ 
+ void KMahjongg::setupKAction()
+ {
++    const auto stereoConfig = KSharedConfig::openConfig(QStringLiteral("kmahjongg-stereorc"));
++    KConfigGroup stereo(stereoConfig, QStringLiteral("Board"));
++    auto *enable3D = new KToggleAction(i18n("Enable 3D"), this);
++    actionCollection()->addAction(QStringLiteral("view_enable3d"), enable3D);
++    enable3D->setChecked(stereo.readEntry("Enable3D", true));
++    connect(enable3D, &QAction::toggled, this, [this, stereo](bool enabled) mutable {
++        stereo.writeEntry("Enable3D", enabled);
++        stereo.sync();
++        m_gameView->setStereoEnabled(enabled);
++    });
++
++    auto *resolution = new KActionMenu(i18n("Render Resolution per Eye"), this);
++    actionCollection()->addAction(QStringLiteral("view_stereo_resolution"), resolution);
++    auto *scales = new QActionGroup(resolution);
++    const int savedScale = stereo.readEntry("RenderScalePercent", 100);
++    const int selectedScale = savedScale == 50 || savedScale == 75 ? savedScale : 100;
++    for (const int percent : {50, 75, 100}) {
++        auto *scale = new QAction(i18nc("Render resolution as a percentage", "%1%", percent), scales);
++        scale->setData(percent);
++        scale->setCheckable(true);
++        scale->setChecked(percent == selectedScale);
++        resolution->addAction(scale);
++    }
++    connect(scales, &QActionGroup::triggered, this, [this, stereo](QAction *scale) mutable {
++        const int percent = scale->data().toInt();
++        stereo.writeEntry("RenderScalePercent", percent);
++        stereo.sync();
++        m_gameView->setStereoRenderScale(percent);
++    });
++
++    auto *displaySettings = actionCollection()->addAction(QStringLiteral("view_display_settings"));
++    displaySettings->setText(i18n("Display Settings…"));
++    connect(displaySettings, &QAction::triggered, this, [this] {
++        if (!QProcess::startDetached(QStringLiteral("kcmshell6"), {QStringLiteral("kcm_kscreen")})) {
++            statusBar()->showMessage(i18n("Display Settings could not be opened."), 8000);
++        }
++    });
++    enable3D->setVisible(false);
++    resolution->setVisible(false);
++    displaySettings->setVisible(false);
++    connect(m_gameView, &GameView::stereoOutputChanged, this, [enable3D, resolution, displaySettings](bool stereo) {
++        enable3D->setVisible(stereo);
++        resolution->setVisible(stereo);
++        displaySettings->setVisible(stereo);
++    });
++    connect(m_gameView, &GameView::stereoNotice, this, [this](const QString &text) {
++        statusBar()->showMessage(text, 8000);
++    });
++    m_gameView->setStereoRenderScale(selectedScale);
++    m_gameView->setStereoEnabled(enable3D->isChecked());
++
+     KGameStandardAction::gameNew(this, &KMahjongg::startNewGame, actionCollection());
+     KGameStandardAction::load(this, &KMahjongg::loadGame, actionCollection());
+     KGameStandardAction::save(this, &KMahjongg::saveGame, actionCollection());
+diff --git a/src/kmahjonggui.rc b/src/kmahjonggui.rc
+index 09fa884..d32a8e6 100644
+--- a/src/kmahjonggui.rc
++++ b/src/kmahjonggui.rc
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <gui name="kmahjongg"
+-     version="7"
++     version="8"
+      xmlns="http://www.kde.org/standards/kxmlgui/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kxmlgui/1.0
+@@ -17,6 +17,10 @@
+   <Menu name="view"><text>&amp;View</text>
+     <Action name="view_anglecw"/>
+     <Action name="view_angleccw"/>
++    <Separator/>
++    <Action name="view_enable3d"/>
++    <Action name="view_stereo_resolution"/>
++    <Action name="view_display_settings"/>
+   </Menu>
+ </MenuBar>
+ 
+diff --git a/src/stereoboard.cpp b/src/stereoboard.cpp
+new file mode 100644
+index 0000000..d29b94a
+--- /dev/null
++++ b/src/stereoboard.cpp
+@@ -0,0 +1,534 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#include "stereoboard.h"
++#include "viewporter-client-protocol.h"
++
++#include <KGameGraphicsViewRenderer>
++#include <KLocalizedString>
++#include <KScreen/Config>
++#include <KScreen/ConfigMonitor>
++#include <KScreen/GetConfigOperation>
++#include <KScreen/Mode>
++#include <KScreen/Output>
++
++#include <QGraphicsScene>
++#include <QGraphicsView>
++#include <QGuiApplication>
++#include <QImage>
++#include <QPainter>
++#include <QPlatformSurfaceEvent>
++#include <QPointer>
++#include <QScreen>
++#include <QTimer>
++#include <QWindow>
++#include <qpa/qplatformwindow_p.h>
++#include <QtWaylandClient/private/qwaylandwindow_p.h>
++
++#include <algorithm>
++#include <cstring>
++#include <limits>
++#include <sys/mman.h>
++#include <unistd.h>
++#include <vector>
++#include <wayland-client.h>
++#include <stereo-declare.h>
++
++#undef Bool
++#undef None
++#undef Expose
++
++namespace
++{
++struct Globals {
++    wl_display *display = nullptr;
++    wl_compositor *compositor = nullptr;
++    wl_subcompositor *subcompositor = nullptr;
++    wl_shm *shm = nullptr;
++    wp_viewporter *viewporter = nullptr;
++    uint32_t stereoVersion = 0;
++
++    Globals()
++    {
++        auto *native = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
++        if (!native) {
++            return;
++        }
++
++        display = native->display();
++        stereo_declare_wayland_init(display, nullptr);
++        wl_event_queue *queue = wl_display_create_queue(display);
++        auto *wrapper = static_cast<wl_display *>(wl_proxy_create_wrapper(display));
++        wl_proxy_set_queue(reinterpret_cast<wl_proxy *>(wrapper), queue);
++        wl_registry *registry = wl_display_get_registry(wrapper);
++        wl_proxy_wrapper_destroy(wrapper);
++
++        static const wl_registry_listener listener{
++            [](void *data, wl_registry *registry, uint32_t name, const char *interface, uint32_t version) {
++                auto *g = static_cast<Globals *>(data);
++                if (std::strcmp(interface, wl_compositor_interface.name) == 0) {
++                    g->compositor = static_cast<wl_compositor *>(wl_registry_bind(registry, name, &wl_compositor_interface, std::min(version, 4u)));
++                } else if (std::strcmp(interface, wl_subcompositor_interface.name) == 0) {
++                    g->subcompositor = static_cast<wl_subcompositor *>(wl_registry_bind(registry, name, &wl_subcompositor_interface, 1));
++                } else if (std::strcmp(interface, wl_shm_interface.name) == 0) {
++                    g->shm = static_cast<wl_shm *>(wl_registry_bind(registry, name, &wl_shm_interface, 1));
++                } else if (std::strcmp(interface, "kde_stereo_content_manager_v1") == 0) {
++                    g->stereoVersion = version;
++                } else if (std::strcmp(interface, wp_viewporter_interface.name) == 0) {
++                    g->viewporter = static_cast<wp_viewporter *>(wl_registry_bind(registry, name, &wp_viewporter_interface, 1));
++                }
++            },
++            [](void *, wl_registry *, uint32_t) {},
++        };
++        wl_registry_add_listener(registry, &listener, this);
++        wl_display_roundtrip_queue(display, queue);
++        for (void *proxy : {static_cast<void *>(compositor), static_cast<void *>(subcompositor), static_cast<void *>(shm), static_cast<void *>(viewporter)}) {
++            if (proxy) {
++                wl_proxy_set_queue(reinterpret_cast<wl_proxy *>(proxy), nullptr);
++            }
++        }
++        wl_registry_destroy(registry);
++        wl_event_queue_destroy(queue);
++    }
++
++    bool supported() const
++    {
++        return compositor && subcompositor && shm && viewporter && stereoVersion >= 6;
++    }
++};
++
++Globals &globals()
++{
++    static Globals g;
++    return g;
++}
++
++struct Buffer {
++    Buffer(wl_buffer *handle, void *pixels, size_t size, std::function<void()> released)
++        : handle(handle)
++        , pixels(pixels)
++        , size(size)
++        , released(std::move(released))
++    {
++    }
++
++    wl_buffer *handle;
++    void *pixels;
++    size_t size;
++    std::function<void()> released;
++    bool busy = true;
++
++    ~Buffer()
++    {
++        wl_buffer_destroy(handle);
++        munmap(pixels, size);
++    }
++};
++}
++
++struct StereoBoard::Private {
++    StereoBoard *q;
++    QGraphicsView *view;
++    std::function<int(const QGraphicsItem *)> layer;
++    std::function<int()> layerCount;
++    QPointer<QWindow> window;
++    QMetaObject::Connection screenChanged;
++    QTimer updateTimer;
++    QTimer limitsTimer;
++    KScreen::ConfigPtr config;
++    bool configRequested = false;
++    bool enabled = false;
++    bool stereoOutput = false;
++    bool active = false;
++    bool warned = false;
++    bool waitingForBuffer = false;
++    int percent = 100;
++    wl_surface *surface = nullptr;
++    wl_subsurface *subsurface = nullptr;
++    wp_viewport *viewport = nullptr;
++    wl_surface *parentSurface = nullptr;
++    QRect placed;
++    std::vector<std::unique_ptr<Buffer>> buffers;
++    stereo_depth_limits presentedLimits{};
++    qreal presentedDpr = 1;
++    int presentedCount = 0;
++
++    Private(StereoBoard *board, QGraphicsView *view, std::function<int(const QGraphicsItem *)> layer, std::function<int()> layerCount)
++        : q(board)
++        , view(view)
++        , layer(std::move(layer))
++        , layerCount(std::move(layerCount))
++    {
++        updateTimer.setSingleShot(true);
++        limitsTimer.setSingleShot(true);
++        limitsTimer.setInterval(1500);
++        QObject::connect(&updateTimer, &QTimer::timeout, q, [this] { update(); });
++        QObject::connect(&limitsTimer, &QTimer::timeout, q, [this] {
++            updateTimer.stop();
++            fail();
++        });
++    }
++
++    ~Private()
++    {
++        if (config) {
++            KScreen::ConfigMonitor::instance()->removeConfig(config);
++        }
++        reset();
++    }
++
++    void schedule()
++    {
++        if (!updateTimer.isActive()) {
++            updateTimer.start();
++        }
++    }
++
++    void reset()
++    {
++        limitsTimer.stop();
++        active = false;
++        waitingForBuffer = false;
++        buffers.clear();
++        if (surface) {
++            stereo_depth_wayland_unwatch(surface);
++            stereo_remove_wayland(surface);
++            wp_viewport_destroy(viewport);
++            wl_subsurface_destroy(subsurface);
++            wl_surface_destroy(surface);
++            if (window) {
++                window->requestUpdate();
++            }
++        }
++        surface = nullptr;
++        parentSurface = nullptr;
++        placed = {};
++    }
++
++    void fail()
++    {
++        reset();
++        if (enabled && stereoOutput && !warned) {
++            warned = true;
++            Q_EMIT q->notice(i18n("3D is unavailable. Showing the board in 2D."));
++        }
++    }
++
++    void clearNotice()
++    {
++        if (warned) {
++            warned = false;
++            Q_EMIT q->notice({});
++        }
++    }
++
++    void setStereoOutput(bool stereo)
++    {
++        if (stereoOutput != stereo) {
++            stereoOutput = stereo;
++            Q_EMIT q->stereoOutputChanged(stereo);
++        }
++    }
++
++    void setWindow(QWindow *newWindow)
++    {
++        if (window == newWindow) {
++            return;
++        }
++        reset();
++        QObject::disconnect(screenChanged);
++        if (window) {
++            window->removeEventFilter(q);
++        }
++        window = newWindow;
++        window->installEventFilter(q);
++        screenChanged = QObject::connect(window, &QWindow::screenChanged, q, [this] { schedule(); });
++    }
++
++    void getConfig()
++    {
++        if (configRequested) {
++            return;
++        }
++        configRequested = true;
++        auto *operation = new KScreen::GetConfigOperation(KScreen::GetConfigOperation::NoEDID);
++        QObject::connect(operation, &KScreen::ConfigOperation::finished, q, [this, operation] {
++            configRequested = false;
++            config = operation->config();
++            if (!config) {
++                reset();
++                return;
++            }
++            auto *monitor = KScreen::ConfigMonitor::instance();
++            monitor->addConfig(config);
++            QObject::connect(monitor, &KScreen::ConfigMonitor::configurationChanged, q, [this] { schedule(); });
++            schedule();
++        });
++    }
++
++    bool hasStereoOutput() const
++    {
++        if (!window->screen()) {
++            return false;
++        }
++        const auto outputs = config->outputs();
++        const auto output = std::find_if(outputs.cbegin(), outputs.cend(), [this](const auto &candidate) {
++            return candidate->name() == window->screen()->name();
++        });
++        if (output == outputs.cend() || !(*output)->isEnabled()) {
++            return false;
++        }
++        const auto mode = (*output)->currentMode();
++        return mode && mode->stereo3D() != KScreen::Mode::Stereo3D::None;
++    }
++
++    bool place(wl_surface *parent, const QRect &rect)
++    {
++        auto &g = globals();
++        if (parent != parentSurface) {
++            reset();
++        }
++        if (!surface) {
++            parentSurface = parent;
++            surface = wl_compositor_create_surface(g.compositor);
++            subsurface = wl_subcompositor_get_subsurface(g.subcompositor, surface, parent);
++            viewport = wp_viewporter_get_viewport(g.viewporter, surface);
++            wl_subsurface_place_above(subsurface, parent);
++            wl_subsurface_set_desync(subsurface);
++
++            // The board receives its input through the original QGraphicsView.
++            wl_region *region = wl_compositor_create_region(g.compositor);
++            wl_surface_set_input_region(surface, region);
++            wl_region_destroy(region);
++
++            if (stereo_declare_wayland_format(surface, STEREO_SBS_FULL) != 0
++                || stereo_depth_wayland_watch_limits(surface, [](void *data, wl_surface *, const stereo_depth_limits *) {
++                       static_cast<Private *>(data)->schedule();
++                   }, this) != 0) {
++                return false;
++            }
++        }
++
++        if (rect != placed) {
++            wl_subsurface_set_position(subsurface, rect.x(), rect.y());
++            wp_viewport_set_destination(viewport, rect.width(), rect.height());
++            placed = rect;
++            window->requestUpdate();
++        }
++        return true;
++    }
++
++    KGameGraphicsViewRenderer::LayerOffset offsets(bool right, stereo_depth_limits limits, qreal dpr, int count) const
++    {
++        return [this, right, limits, dpr, count](const QGraphicsItem *item) {
++            const int disparity = KGameGraphicsViewRenderer::layerDisparity(layer(item), count, limits.sunk, limits.popped);
++            return KGameGraphicsViewRenderer::layerEyeShift(disparity, right) / dpr;
++        };
++    }
++
++    bool present(const QImage &image)
++    {
++        if (image.sizeInBytes() > std::numeric_limits<int32_t>::max()) {
++            return false;
++        }
++        const int fd = memfd_create("kmahjongg-board", MFD_CLOEXEC);
++        if (fd < 0) {
++            return false;
++        }
++        const size_t size = image.sizeInBytes();
++        void *pixels = ftruncate(fd, size) == 0 ? mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0) : MAP_FAILED;
++        if (pixels == MAP_FAILED) {
++            close(fd);
++            return false;
++        }
++        std::memcpy(pixels, image.constBits(), size);
++        wl_shm_pool *pool = wl_shm_create_pool(globals().shm, fd, size);
++        wl_buffer *handle = wl_shm_pool_create_buffer(pool, 0, image.width(), image.height(), image.bytesPerLine(), WL_SHM_FORMAT_XRGB8888);
++        wl_shm_pool_destroy(pool);
++        close(fd);
++        auto buffer = std::make_unique<Buffer>(handle, pixels, size, [this] {
++            if (waitingForBuffer) {
++                schedule();
++            }
++        });
++        static const wl_buffer_listener listener{
++            [](void *data, wl_buffer *) {
++                auto *buffer = static_cast<Buffer *>(data);
++                buffer->busy = false;
++                buffer->released();
++            },
++        };
++        wl_buffer_add_listener(handle, &listener, buffer.get());
++        buffers.push_back(std::move(buffer));
++        wl_surface_attach(surface, handle, 0, 0);
++        wl_surface_damage(surface, 0, 0, placed.width(), placed.height());
++        wl_surface_commit(surface);
++        return true;
++    }
++
++    void update()
++    {
++        QWidget *board = view->viewport();
++        QWidget *top = view->window();
++        if (!board->isVisible() || !top->windowHandle() || board->size().isEmpty()) {
++            reset();
++            return;
++        }
++        setWindow(top->windowHandle());
++        if (!config) {
++            getConfig();
++            return;
++        }
++        setStereoOutput(hasStereoOutput());
++        if (!stereoOutput || !enabled) {
++            reset();
++            clearNotice();
++            return;
++        }
++        if (!globals().supported()) {
++            fail();
++            return;
++        }
++        if (!stereo_depth_limits_supported_wayland()) {
++            // The declaration library observes the registry on Qt's default queue.
++            if (!limitsTimer.isActive()) {
++                limitsTimer.start();
++            }
++            updateTimer.start(20);
++            return;
++        }
++        if (!surface) {
++            limitsTimer.stop();
++        }
++        auto *native = window->nativeInterface<QNativeInterface::Private::QWaylandWindow>();
++        if (!native || !native->surface()) {
++            return;
++        }
++        const auto *platform = static_cast<const QtWaylandClient::QWaylandWindow *>(window->handle());
++        const QMargins frame = platform->clientSideMargins();
++        const QRect rect(board->mapTo(top, QPoint()) + QPoint(frame.left(), frame.top()), board->size());
++        if (!place(native->surface(), rect)) {
++            fail();
++            return;
++        }
++
++        const qreal dpr = window->devicePixelRatio();
++        const QSize shown = rect.size() * dpr;
++        stereo_depth_limits limits{};
++        if (stereo_depth_wayland_get_buffer_limits(surface, shown.width(), shown.width(), &limits) != 0) {
++            if (!limitsTimer.isActive()) {
++                limitsTimer.start();
++            }
++            return;
++        }
++        limitsTimer.stop();
++
++        buffers.erase(std::remove_if(buffers.begin(), buffers.end(), [](const auto &buffer) { return !buffer->busy; }), buffers.end());
++        waitingForBuffer = buffers.size() >= 3;
++        if (waitingForBuffer) {
++            return;
++        }
++
++        const QSize eyeSize = (shown * (percent / 100.0)).expandedTo(QSize(1, 1));
++        QImage pair(eyeSize.width() * 2, eyeSize.height(), QImage::Format_RGB32);
++        if (pair.isNull()) {
++            fail();
++            return;
++        }
++        pair.fill(board->palette().color(QPalette::Window));
++        const int count = layerCount();
++        QPainter painter(&pair);
++        painter.setRenderHints(view->renderHints());
++        bool rendered = true;
++        for (int eye = 0; eye < 2; ++eye) {
++            painter.save();
++            painter.translate(eye * eyeSize.width(), 0);
++            painter.scale(qreal(eyeSize.width()) / rect.width(), qreal(eyeSize.height()) / rect.height());
++            painter.setClipRect(QRect(QPoint(), rect.size()));
++            rendered &= KGameGraphicsViewRenderer::paintLayers(*view, painter, offsets(eye != 0, limits, dpr, count));
++            painter.restore();
++        }
++        painter.end();
++        if (!rendered || !present(pair)) {
++            fail();
++            return;
++        }
++
++        presentedCount = count;
++        presentedDpr = dpr;
++        presentedLimits = limits;
++        active = true;
++        clearNotice();
++    }
++};
++
++StereoBoard::StereoBoard(QGraphicsView *view, std::function<int(const QGraphicsItem *)> layer, std::function<int()> layerCount)
++    : QObject(view)
++    , d(std::make_unique<Private>(this, view, std::move(layer), std::move(layerCount)))
++{
++    view->viewport()->installEventFilter(this);
++    connect(view->scene(), &QGraphicsScene::changed, this, [this] { d->schedule(); });
++}
++
++StereoBoard::~StereoBoard() = default;
++
++void StereoBoard::setEnabled(bool enabled)
++{
++    d->enabled = enabled;
++    if (enabled) {
++        d->schedule();
++    } else {
++        d->reset();
++        d->clearNotice();
++    }
++}
++
++void StereoBoard::setRenderScale(int percent)
++{
++    d->percent = percent;
++    d->schedule();
++}
++
++bool StereoBoard::isActive() const
++{
++    return d->active;
++}
++
++QGraphicsItem *StereoBoard::itemAt(const QPointF &point) const
++{
++    return KGameGraphicsViewRenderer::layerItemAt(*d->view, point, d->offsets(false, d->presentedLimits, d->presentedDpr, d->presentedCount));
++}
++
++QPointF StereoBoard::mapFromViewport(const QGraphicsItem &item, const QPointF &point) const
++{
++    return KGameGraphicsViewRenderer::mapLayerFromViewport(*d->view, item, point,
++                                                          d->offsets(false, d->presentedLimits, d->presentedDpr, d->presentedCount));
++}
++
++bool StereoBoard::eventFilter(QObject *watched, QEvent *event)
++{
++    switch (event->type()) {
++    case QEvent::Hide:
++        d->reset();
++        break;
++    case QEvent::PlatformSurface:
++        if (static_cast<QPlatformSurfaceEvent *>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
++            d->reset();
++        } else {
++            d->schedule();
++        }
++        break;
++    case QEvent::Show:
++    case QEvent::Resize:
++    case QEvent::Move:
++    case QEvent::Expose:
++    case QEvent::DevicePixelRatioChange:
++        d->schedule();
++        break;
++    default:
++        break;
++    }
++    return QObject::eventFilter(watched, event);
++}
++
++#include "moc_stereoboard.cpp"
+diff --git a/src/stereoboard.h b/src/stereoboard.h
+new file mode 100644
+index 0000000..fb1aa6b
+--- /dev/null
++++ b/src/stereoboard.h
+@@ -0,0 +1,42 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: GPL-2.0-or-later
++
++#ifndef STEREOBOARD_H
++#define STEREOBOARD_H
++
++#include <QObject>
++
++#include <functional>
++#include <memory>
++
++class QGraphicsItem;
++class QGraphicsView;
++class QPointF;
++
++class StereoBoard : public QObject
++{
++    Q_OBJECT
++
++public:
++    StereoBoard(QGraphicsView *view, std::function<int(const QGraphicsItem *)> layer, std::function<int()> layerCount);
++    ~StereoBoard() override;
++
++    void setEnabled(bool enabled);
++    void setRenderScale(int percent);
++    bool isActive() const;
++    QGraphicsItem *itemAt(const QPointF &point) const;
++    QPointF mapFromViewport(const QGraphicsItem &item, const QPointF &point) const;
++
++Q_SIGNALS:
++    void notice(const QString &text);
++    void stereoOutputChanged(bool stereo);
++
++protected:
++    bool eventFilter(QObject *watched, QEvent *event) override;
++
++private:
++    struct Private;
++    std::unique_ptr<Private> d;
++};
++
++#endif
