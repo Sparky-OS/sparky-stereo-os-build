@@ -1,0 +1,11 @@
+sparky-stereo-browser (@DEBVERSION@) unstable; urgency=medium
+
+  * Open standalone X3D XML, ClassicVRML and JSON scenes in the browser.
+    Use X_ITE 16.7.1 and its own WebXR renderer on stereo outputs, with
+    the browser's 3D Canvas camera as a menu option.
+  * Isolate scene data from the browser and refuse scripts and external
+    scene resources. Tell the person when a resource is blocked or when
+    the viewer cannot read a file, in the ten edition languages.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+

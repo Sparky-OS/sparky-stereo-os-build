@@ -1,0 +1,292 @@
+Description: Translate the built-in X3D viewer
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+---
+--- a/waterfox/browser/locales/de/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/de/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = X3D-Betrachter
++x3d-viewer-invalid = Die Datei konnte nicht als X3D-Szene gelesen werden. Prüfen Sie, ob sie vollständig ist und die angegebene Kodierung verwendet.
++x3d-viewer-read-error = Die X3D-Szene konnte nicht geladen werden. Versuchen Sie, die Datei erneut zu öffnen.
++x3d-viewer-too-large = Die X3D-Szene überschreitet die Größenbeschränkung von 32 MiB.
++x3d-viewer-scripts-blocked = Der Betrachter hat die Skripte dieser Szene deaktiviert.
++x3d-viewer-resources-blocked = Der Betrachter hat externe Ressourcen dieser Szene blockiert.
++x3d-viewer-links-blocked = Die Szene konnte nicht geöffnet werden, da sie Links enthält, die aus dem Betrachter führen können.
++x3d-viewer-engine-error = Der X3D-Renderer konnte nicht gestartet werden. Prüfen Sie, ob WebGL im Browser verfügbar ist.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = WebGL-Stereokamera
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = Visor de X3D
++x3d-viewer-invalid = No se pudo leer el archivo como una escena X3D. Comprueba que el archivo esté completo y use la codificación indicada.
++x3d-viewer-read-error = No se pudo cargar la escena X3D. Intenta abrir el archivo de nuevo.
++x3d-viewer-too-large = La escena X3D supera el límite de 32 MiB del visor.
++x3d-viewer-scripts-blocked = El visor desactivó los scripts de esta escena.
++x3d-viewer-resources-blocked = El visor bloqueó los recursos externos de esta escena.
++x3d-viewer-links-blocked = No se pudo abrir la escena porque contiene enlaces que permiten salir del visor.
++x3d-viewer-engine-error = El motor de renderizado X3D no se inició. Comprueba si WebGL está disponible en el navegador.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = Cámara estereoscópica WebGL
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = Visor de X3D
++x3d-viewer-invalid = No se pudo leer el archivo como una escena X3D. Comprueba que el archivo esté completo y use la codificación indicada.
++x3d-viewer-read-error = No se pudo cargar la escena X3D. Intenta abrir el archivo de nuevo.
++x3d-viewer-too-large = La escena X3D supera el límite de 32 MiB del visor.
++x3d-viewer-scripts-blocked = El visor desactivó los scripts de esta escena.
++x3d-viewer-resources-blocked = El visor bloqueó los recursos externos de esta escena.
++x3d-viewer-links-blocked = No se pudo abrir la escena porque contiene enlaces que permiten salir del visor.
++x3d-viewer-engine-error = El motor de renderizado X3D no se inició. Comprueba si WebGL está disponible en el navegador.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = Cámara estereoscópica WebGL
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = Visor de X3D
++x3d-viewer-invalid = No se pudo leer el archivo como una escena X3D. Comprueba que el archivo esté completo y use la codificación indicada.
++x3d-viewer-read-error = No se pudo cargar la escena X3D. Intenta abrir el archivo de nuevo.
++x3d-viewer-too-large = La escena X3D supera el límite de 32 MiB del visor.
++x3d-viewer-scripts-blocked = El visor desactivó los scripts de esta escena.
++x3d-viewer-resources-blocked = El visor bloqueó los recursos externos de esta escena.
++x3d-viewer-links-blocked = No se pudo abrir la escena porque contiene enlaces que permiten salir del visor.
++x3d-viewer-engine-error = El motor de renderizado X3D no se inició. Comprueba si WebGL está disponible en el navegador.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = Cámara estereoscópica WebGL
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = Visor de X3D
++x3d-viewer-invalid = No se pudo leer el archivo como una escena X3D. Comprueba que el archivo esté completo y use la codificación indicada.
++x3d-viewer-read-error = No se pudo cargar la escena X3D. Intenta abrir el archivo de nuevo.
++x3d-viewer-too-large = La escena X3D supera el límite de 32 MiB del visor.
++x3d-viewer-scripts-blocked = El visor desactivó los scripts de esta escena.
++x3d-viewer-resources-blocked = El visor bloqueó los recursos externos de esta escena.
++x3d-viewer-links-blocked = No se pudo abrir la escena porque contiene enlaces que permiten salir del visor.
++x3d-viewer-engine-error = El motor de renderizado X3D no se inició. Comprueba si WebGL está disponible en el navegador.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = Cámara estereoscópica WebGL
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = Visionneuse X3D
++x3d-viewer-invalid = Impossible de lire ce fichier comme une scène X3D. Vérifiez que le fichier est complet et utilise l’encodage indiqué.
++x3d-viewer-read-error = Impossible de charger la scène X3D. Essayez de rouvrir le fichier.
++x3d-viewer-too-large = La scène X3D dépasse la limite de 32 Mio de la visionneuse.
++x3d-viewer-scripts-blocked = La visionneuse a désactivé les scripts de cette scène.
++x3d-viewer-resources-blocked = La visionneuse a bloqué les ressources externes de cette scène.
++x3d-viewer-links-blocked = Impossible d’ouvrir la scène, car elle contient des liens qui peuvent quitter la visionneuse.
++x3d-viewer-engine-error = Le moteur de rendu X3D n’a pas démarré. Vérifiez que WebGL est disponible dans le navigateur.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = Caméra stéréoscopique WebGL
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = X3D ビューアー
++x3d-viewer-invalid = ファイルを X3D シーンとして読み取れませんでした。ファイルが完全で、指定のエンコーディングが使われていることを確認してください。
++x3d-viewer-read-error = X3D シーンを読み込めませんでした。ファイルを開き直してください。
++x3d-viewer-too-large = X3D シーンがビューアーの上限である 32 MiB を超えています。
++x3d-viewer-scripts-blocked = ビューアーはこのシーンのスクリプトを無効にしました。
++x3d-viewer-resources-blocked = ビューアーはこのシーンの外部リソースをブロックしました。
++x3d-viewer-links-blocked = ビューアーの外部に移動できるリンクが含まれているため、シーンを開けませんでした。
++x3d-viewer-engine-error = X3D レンダラーを起動できませんでした。ブラウザーで WebGL が利用できることを確認してください。
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = WebGL ステレオカメラ
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = X3D 뷰어
++x3d-viewer-invalid = 파일을 X3D 장면으로 읽을 수 없습니다. 파일이 완전하고 지정된 인코딩을 사용하는지 확인하세요.
++x3d-viewer-read-error = X3D 장면을 불러올 수 없습니다. 파일을 다시 열어 보세요.
++x3d-viewer-too-large = X3D 장면이 뷰어의 32 MiB 제한을 초과합니다.
++x3d-viewer-scripts-blocked = 뷰어에서 이 장면의 스크립트를 비활성화했습니다.
++x3d-viewer-resources-blocked = 뷰어에서 이 장면의 외부 리소스를 차단했습니다.
++x3d-viewer-links-blocked = 뷰어 밖으로 이동할 수 있는 링크가 있어 장면을 열 수 없습니다.
++x3d-viewer-engine-error = X3D 렌더러를 시작할 수 없습니다. 브라우저에서 WebGL을 사용할 수 있는지 확인하세요.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = WebGL 입체 카메라
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = Przeglądarka X3D
++x3d-viewer-invalid = Nie można odczytać pliku jako sceny X3D. Sprawdź, czy plik jest kompletny i ma właściwe kodowanie.
++x3d-viewer-read-error = Nie można wczytać sceny X3D. Spróbuj ponownie otworzyć plik.
++x3d-viewer-too-large = Scena X3D przekracza limit 32 MiB.
++x3d-viewer-scripts-blocked = Przeglądarka wyłączyła skrypty tej sceny.
++x3d-viewer-resources-blocked = Przeglądarka zablokowała zewnętrzne zasoby tej sceny.
++x3d-viewer-links-blocked = Nie można otworzyć sceny, ponieważ zawiera odnośniki prowadzące poza przeglądarkę X3D.
++x3d-viewer-engine-error = Nie udało się uruchomić renderera X3D. Sprawdź, czy WebGL jest dostępny w przeglądarce.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = Kamera stereoskopowa WebGL
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = Visualizador de X3D
++x3d-viewer-invalid = Não foi possível ler o arquivo como uma cena X3D. Confira se o arquivo está completo e se usa a codificação indicada.
++x3d-viewer-read-error = Não foi possível carregar a cena X3D. Tente abrir o arquivo novamente.
++x3d-viewer-too-large = A cena X3D excede o limite de 32 MiB do visualizador.
++x3d-viewer-scripts-blocked = O visualizador desativou os scripts desta cena.
++x3d-viewer-resources-blocked = O visualizador bloqueou os recursos externos desta cena.
++x3d-viewer-links-blocked = Não foi possível abrir a cena porque ela contém links que saem do visualizador.
++x3d-viewer-engine-error = O renderizador X3D não iniciou. Confira se o WebGL está disponível no navegador.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = Câmera estereoscópica WebGL
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = X3D 查看器
++x3d-viewer-invalid = 无法将此文件读取为 X3D 场景。请检查文件是否完整，并使用了指定的编码。
++x3d-viewer-read-error = 无法加载 X3D 场景。请尝试重新打开文件。
++x3d-viewer-too-large = X3D 场景超出了查看器的 32 MiB 文件大小限制。
++x3d-viewer-scripts-blocked = 查看器已禁用此场景的脚本。
++x3d-viewer-resources-blocked = 查看器已阻止此场景的外部资源。
++x3d-viewer-links-blocked = 此场景包含可能离开查看器的链接，因此无法打开。
++x3d-viewer-engine-error = 无法启动 X3D 渲染器。请检查浏览器是否支持 WebGL。
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = WebGL 立体相机
+ 
+ navbar-tooltip-instruction =
+     .value =
+--- a/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
+@@ -1,6 +1,21 @@
+ # This Source Code Form is subject to the terms of the Mozilla Public
+ # License, v. 2.0. If a copy of the MPL was not distributed with this
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## X3D
++
++x3d-viewer-title = X3D 檢視器
++x3d-viewer-invalid = 無法將此檔案讀取為 X3D 場景。請確認檔案完整，且使用指定的編碼。
++x3d-viewer-read-error = 無法載入 X3D 場景。請嘗試重新開啟檔案。
++x3d-viewer-too-large = X3D 場景超出檢視器的 32 MiB 檔案大小上限。
++x3d-viewer-scripts-blocked = 檢視器已停用此場景的指令碼。
++x3d-viewer-resources-blocked = 檢視器已封鎖此場景的外部資源。
++x3d-viewer-links-blocked = 此場景含有可能離開檢視器的連結，因此無法開啟。
++x3d-viewer-engine-error = 無法啟動 X3D 算繪器。請確認瀏覽器可使用 WebGL。
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = WebGL 立體攝影機
+ 
+ navbar-tooltip-instruction =
+     .value =

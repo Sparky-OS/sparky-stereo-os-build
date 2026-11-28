@@ -7,15 +7,17 @@
 # and so the source's own description name that commit), the new changelog entries, the Depends on libstereo-policy1 (>= 1.13.0), the
 # MOZ_SOURCE_CHANGESET and the vendor baseline's commit; makes the new source package with dpkg-source -b and builds from it, with the
 # build record's host facts (build-provenance.sh).
-# Usage: build-browser.sh WORK PUBLISHED_DIR TOOLCHAIN_ROOT
+# Usage: build-browser.sh WORK PUBLISHED_DIR TOOLCHAIN_ROOT XITE_ARCHIVE
 #   WORK: an empty job folder; PUBLISHED_DIR: the published pool folder of sparky-stereo-browser (dsc, debian.tar.xz, orig);
-#   TOOLCHAIN_ROOT: the pinned compiler bundle (the browser lane's home folder).
+#   TOOLCHAIN_ROOT: the pinned compiler bundle.
+#   XITE_ARCHIVE: sparky-stereo-browser_6.7.5.orig-xite.tar.xz.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 . "$HERE/../../repo/build-provenance.sh"
 WORK=$(mkdir -p "$1" && cd "$1" && pwd -P)
 PUBLISHED=$(cd "$2" && pwd -P)
 TOOLS=$(cd "$3" && pwd -P)
+XITE=$(realpath -e "$4")
 [ -z "$(ls -A "$WORK")" ] || [ -n "${BROWSER_RESUME:-}" ] || { echo "$WORK is not empty" >&2; exit 1; }
 # BROWSER_OBJ_DIR: the object folder on another disk (the LTO build's objects do not fit beside the source on a small build disk), mounted where
 # the build looks for it. BROWSER_RESUME=1: a build stopped part way (a disk guard) goes on in the same WORK from its object folder, without
@@ -34,8 +36,14 @@ if [ -n "${SIBLINGS_DIR:-}" ]; then
 		-v "$SIBLINGS_DIR":/sib:ro -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_REPO_DIR":/repo:ro
 		-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch)
 fi
-docker run "${SPARKY_PROV_ARGS[@]}" "${GATE[@]}" "${OBJ[@]}" -e BROWSER_RESUME="${BROWSER_RESUME:-}" -e BROWSER_MOUNTED="${OBJ[*]:+1}" --rm --ulimit core=1 --name ${BROWSER_CONTAINER:-w196-browser} --cpus ${BROWSER_JOBS:-8} -e BROWSER_JOBS=${BROWSER_JOBS:-8} --memory 32g --platform linux/amd64 \
+launcher=("${SPARKY_PROV_ARGS[@]}" "${GATE[@]}" "${OBJ[@]}" -e BROWSER_RESUME="${BROWSER_RESUME:-}" -e BROWSER_MOUNTED="${OBJ[*]:+1}" --ulimit core=1 --name "${BROWSER_CONTAINER:-w196-browser}" --cpus "${BROWSER_JOBS:-4}" -e BROWSER_JOBS="${BROWSER_JOBS:-4}" --memory 32g --platform linux/amd64 \
 	-v "$WORK":/work -v "$PUBLISHED":/in:ro -v "$HERE/browser":/patches:ro -v "$TOOLS":/browser-toolchains:ro \
-	-v "$HERE/../..":/toolkit:ro \
+	-v "$HERE/../..":/toolkit:ro -v "$XITE":/xite.tar.xz:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
-	sparky-lc-migration:20261020 bash -c 'sh /run/https-only-apt.sh && bash /toolkit/packages/waterfox-yt3d/build-browser-in-container.sh > /work/build.log 2>&1'
+	sparky-lc-migration:20261020 bash -c 'sh /run/https-only-apt.sh && bash /toolkit/packages/waterfox-yt3d/build-browser-in-container.sh > /work/build.log 2>&1')
+container_id=$(docker create "${launcher[@]}")
+if [ -n "${BROWSER_CONTAINER_IDS:-}" ]; then
+    printf '%s\n' "$container_id" >> "$BROWSER_CONTAINER_IDS"
+fi
+trap 'docker rm "$container_id" >/dev/null' EXIT
+docker start -a "$container_id"
