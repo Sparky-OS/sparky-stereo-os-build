@@ -20,7 +20,7 @@ printf '%s\n' recording.patch kde-spectacle-recording.po.patch >> "$overlay/patc
 python3 "$toolkit/repo/lc-successor.py" --in-place --reapply-patches \
     --next 4:6.7.4-1+stereo3d4 --source-date-epoch "$stamp" --overlay "$overlay" \
     --depends 'libkpipewire-dev (>= 5.240.0~)' 'libkpipewire-dev (>= 6.7.4-1+stereo3d12)' \
-    --depends 'kwin-common (>= 4:6.7.4-2+stereo3d62~)' 'kwin-common (>= 4:6.7.4-2+stereo3d64+recording1+lc1)' \
+    --depends 'kwin-common (>= 4:6.7.4-2+stereo3d62~)' 'kwin-common (>= 4:6.7.4-2+stereo3d68+recording1+lc1), kwin-stereo-recording (>= 1)' \
     --item 'Offer desktop sound, microphone, automatic stereo and explicit 2D recording (rows 192 and 773).' \
     "$dsc" "$out"
 for archive in kde-spectacle_6.7.4.orig.tar.xz kde-spectacle_6.7.4.orig.tar.xz.asc; do

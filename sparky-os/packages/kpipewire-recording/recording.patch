@@ -2427,22 +2427,10 @@ index be67eab..4a06d61 100644
 +    bool m_recordMicrophone = false;
  };
 diff --git a/src/pipewiresourcestream.cpp b/src/pipewiresourcestream.cpp
-index c577938..82535b3 100644
+index 002380d..82535b3 100644
 --- a/src/pipewiresourcestream.cpp
 +++ b/src/pipewiresourcestream.cpp
-@@ -244,9 +244,8 @@ void PipeWireSourceStream::onStreamStateChanged(void *data, pw_stream_state old,
- void PipeWireSourceStream::onRenegotiate(void *data, uint64_t)
- {
-     PipeWireSourceStream *pw = static_cast<PipeWireSourceStream *>(data);
--    uint8_t buffer[4096];
--    spa_pod_builder podBuilder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
--    auto params = pw->createFormatsParams(podBuilder);
-+    QByteArray buffer;
-+    auto params = pw->createFormatsParams(buffer);
-     pw_stream_update_params(pw->d->pwStream, params.data(), params.size());
- }
- 
-@@ -395,6 +394,14 @@ PipeWireFrameData::~PipeWireFrameData()
+@@ -394,6 +394,14 @@ PipeWireFrameData::~PipeWireFrameData()
      PipeWireFrameCleanupFunction::unref(cleanup);
  }
  
@@ -2457,58 +2445,7 @@ index c577938..82535b3 100644
  QSize PipeWireSourceStream::size() const
  {
      return QSize(d->videoFormat.size.width, d->videoFormat.size.height);
-@@ -470,7 +477,7 @@ void PipeWireSourceStream::setUsageHint(UsageHint hint)
-     d->usageHint = hint;
- }
- 
--QList<const spa_pod *> PipeWireSourceStream::createFormatsParams(spa_pod_builder podBuilder)
-+QList<const spa_pod *> PipeWireSourceStream::createFormatsParams(QByteArray &buffer)
- {
-     const auto pwServerVersion = d->pwCore->serverVersion();
-     static constexpr auto formats = {
-@@ -513,12 +520,24 @@ QList<const spa_pod *> PipeWireSourceStream::createFormatsParams(spa_pod_builder
-         d->m_availableModifiers = availableModifiers;
-     }
- 
--    for (auto it = d->m_availableModifiers.constBegin(), itEnd = d->m_availableModifiers.constEnd(); it != itEnd; ++it) {
--        if (d->m_allowDmaBuf && !it->isEmpty()) {
--            params += buildFormat(&podBuilder, it.key(), it.value(), withDontFixate, d->maxFramerate);
--        }
-+    // The modifier lists can be long. The builder does not write past its end but keeps counting,
-+    // so if it ran out of space, build again into a buffer of the size it needed.
-+    // Start with 4096 bytes, which is enough in most cases.
-+    buffer.resize(4096);
-+    for (;;) {
-+        spa_pod_builder podBuilder = SPA_POD_BUILDER_INIT(buffer.data(), uint32_t(buffer.size()));
-+        params.clear();
-+        for (auto it = d->m_availableModifiers.constBegin(), itEnd = d->m_availableModifiers.constEnd(); it != itEnd; ++it) {
-+            if (d->m_allowDmaBuf && !it->isEmpty()) {
-+                params += buildFormat(&podBuilder, it.key(), it.value(), withDontFixate, d->maxFramerate);
-+            }
- 
--        params += buildFormat(&podBuilder, it.key(), {}, withDontFixate, d->maxFramerate);
-+            params += buildFormat(&podBuilder, it.key(), {}, withDontFixate, d->maxFramerate);
-+        }
-+        if (podBuilder.state.offset <= podBuilder.size) {
-+            break;
-+        }
-+        buffer.resize(podBuilder.state.offset);
-     }
- 
-     // BUG 492400: Workaround for pipewire < 0.3.49 https://github.com/PipeWire/pipewire/commit/8646117374df6fa3b73f63f9b35cda78a6aaa2f4
-@@ -560,9 +579,8 @@ bool PipeWireSourceStreamPrivate::createStream(uint nodeId, uint64_t objectSeria
- 
-     m_renegotiateEvent = pw_loop_add_event(pwCore->loop(), q->onRenegotiate, q);
- 
--    uint8_t buffer[4096];
--    spa_pod_builder podBuilder = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
--    auto params = q->createFormatsParams(podBuilder);
-+    QByteArray buffer;
-+    auto params = q->createFormatsParams(buffer);
-     pw_stream_flags s = (pw_stream_flags)(PW_STREAM_FLAG_DONT_RECONNECT | PW_STREAM_FLAG_AUTOCONNECT);
-     if (pw_stream_connect(pwStream, PW_DIRECTION_INPUT, pwNodeId, s, params.data(), params.size()) != 0) {
-         qCWarning(PIPEWIRE_LOGGING) << "Could not connect to stream";
-@@ -625,7 +643,7 @@ void PipeWireSourceStream::handleFrame(struct pw_buffer *buffer)
+@@ -635,7 +643,7 @@ void PipeWireSourceStream::handleFrame(struct pw_buffer *buffer)
  
              QImage cursorTexture;
              if (bitmap && bitmap->size.width > 0 && bitmap->size.height > 0) {
@@ -2518,18 +2455,10 @@ index c577938..82535b3 100644
                  memcpy(bufferData, SPA_MEMBER(bitmap, bitmap->offset, uint8_t), bufferSize);
                  cursorTexture = PWHelpers::SpaBufferToQImage(static_cast<const uchar *>(bufferData),
 diff --git a/src/pipewiresourcestream.h b/src/pipewiresourcestream.h
-index 9ccab1d..1584d62 100644
+index 6af0947..1584d62 100644
 --- a/src/pipewiresourcestream.h
 +++ b/src/pipewiresourcestream.h
-@@ -10,6 +10,7 @@
- 
- #include <QDebug>
- #include <QHash>
-+#include <QByteArray>
- #include <QImage>
- #include <QObject>
- #include <QPoint>
-@@ -126,6 +127,7 @@ public:
+@@ -127,6 +127,7 @@ public:
      ~PipeWireSourceStream();
  
      Fraction framerate() const;
@@ -2537,12 +2466,3 @@ index 9ccab1d..1584d62 100644
      void setMaxFramerate(const Fraction &framerate);
      uint nodeId();
      quint64 objectSerial();
-@@ -169,7 +171,7 @@ private:
-     static void onStreamStateChanged(void *data, pw_stream_state old, pw_stream_state state, const char *error_message);
-     static void onRenegotiate(void *data, uint64_t);
-     static void onDestroy(void *data);
--    QList<const spa_pod *> createFormatsParams(spa_pod_builder podBuilder);
-+    QList<const spa_pod *> createFormatsParams(QByteArray &buffer);
- 
-     void coreFailed(const QString &errorMessage);
-     QScopedPointer<PipeWireSourceStreamPrivate> d;
