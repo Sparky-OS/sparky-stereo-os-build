@@ -91,7 +91,7 @@ assert_plan_installed logitech.log
 
 # The installed CoreCtrl package supplies this fact. The /usr/local executable
 # serves as the separate personal LACT case.
-apt-get -y --no-install-recommends --no-remove install sparky-stereo-corectrl=0.1.1+lc1 >/tmp/corectrl-apt.log 2>&1
+apt-get -y --no-install-recommends --no-remove install corectrl sparky-stereo-corectrl=0.1.1+lc1 >/tmp/corectrl-apt.log 2>&1
 test -x /usr/bin/corectrl
 cp -r amd corectrl
 printf 'yes\n' >corectrl/corectrl

@@ -360,7 +360,7 @@ if ! $auto; then
 		flock -u 9
 		if [[ -x /usr/lib/sparky-aptus-stereo-appcenter/main-entry ]]; then
 			if ! /usr/lib/sparky-aptus-stereo-appcenter/main-entry openlogi; then
-				err 166
+				err 178
 				stop_run
 			fi
 		else
@@ -454,7 +454,6 @@ fi
 plan_apply_phase firmware
 plan_apply_phase cpu
 amdgpu_actions=()
-if grep -Fxq $'action\tamdgpu-dpm' "$WORK/plan"; then amdgpu_actions+=(amdgpu_dpm); fi
 if grep -Fxq $'action\tamdgpu-panel' "$WORK/plan"; then amdgpu_actions+=(amdgpu_panel_power); fi
 if ((${#amdgpu_actions[@]})); then setup_amdgpu "${amdgpu_actions[@]}" || failed=1; fi
 setup_sensors || failed=1
