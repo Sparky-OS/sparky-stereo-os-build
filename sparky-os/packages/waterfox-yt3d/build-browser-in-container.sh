@@ -70,6 +70,13 @@ test "$(cat source/SOURCE.edition.json | python3 -c 'import json,sys;print(json.
 
 fi
 cd /work/build
+if [ -d /browser-rust-seed ]; then
+    target=source/obj-x86_64-pc-linux-gnu/x86_64-unknown-linux-gnu
+    test "$(stat -f -c %T "$target")" = tmpfs
+    cp -a /browser-rust-seed/. "$target/"
+    diff -qr /browser-rust-seed "$target"
+    du -sb "$target" | tee /work/browser-rust-seed-verified.txt
+fi
 apt-get -y update >/dev/null 2>&1
 apt-get -y --no-install-recommends build-dep /work/build/source >/work/build-dep.log 2>&1
 id builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder

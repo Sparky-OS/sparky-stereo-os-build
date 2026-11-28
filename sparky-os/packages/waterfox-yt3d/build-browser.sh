@@ -30,7 +30,20 @@ fi
 OBJ=()
 [ -z "${BROWSER_OBJ_DIR:-}" ] || OBJ=(-v "$(cd "$BROWSER_OBJ_DIR" && pwd -P)":/work/build/source/obj-x86_64-pc-linux-gnu)
 # BROWSER_RUST_DIR: the cargo target folder (about a third of the objects) on a third place, mounted inside the object folder.
-[ -z "${BROWSER_RUST_DIR:-}" ] || OBJ+=(-v "$(cd "$BROWSER_RUST_DIR" && pwd -P)":/work/build/source/obj-x86_64-pc-linux-gnu/x86_64-unknown-linux-gnu)
+rust_target=/work/build/source/obj-x86_64-pc-linux-gnu/x86_64-unknown-linux-gnu
+[ -z "${BROWSER_RUST_DIR:-}" ] || OBJ+=(-v "$(cd "$BROWSER_RUST_DIR" && pwd -P)":"$rust_target")
+# A resume can place the Rust products in a private tmpfs when the build disk is full.
+# Mount the retained Rust target as a read-only seed and leave C++ objects on disk.
+if [ -n "${BROWSER_RUST_TMPFS_BYTES:-}" ]; then
+    if [ -z "${BROWSER_RESUME:-}" ] || [ -n "${BROWSER_RUST_DIR:-}" ] || [[ ! $BROWSER_RUST_TMPFS_BYTES =~ ^[1-9][0-9]*$ ]]; then
+        echo "A Rust tmpfs requires a resume, an exact positive byte limit, and no Rust bind mount" >&2
+        exit 2
+    fi
+    OBJ+=(--tmpfs "$rust_target:rw,exec,size=$BROWSER_RUST_TMPFS_BYTES,mode=0755")
+    if [ -n "${BROWSER_RUST_SEED_DIR:-}" ]; then
+        OBJ+=(-v "$(cd "$BROWSER_RUST_SEED_DIR" && pwd -P)":/browser-rust-seed:ro)
+    fi
+fi
 sparky_provenance_init sparky-lc-migration:20261020
 # The link gate (lean.release check-link) runs when SIBLINGS_DIR (the unpublished libstereo-policy debs, with siblings.txt),
 # SPARKY_LC_ARCHIVE_DIR (the public sources.json and keyrings) and SPARKY_REPO_DIR (the published edition tree) are set.
