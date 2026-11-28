@@ -14,6 +14,9 @@ trap 'rm -r -- "$work"' EXIT
 dpkg-source --skip-patches -x "$dsc" "$work/base"
 overlay="$work/overlay"
 mkdir -p "$overlay/patches"
+sed -e 's/libavcodec-dev,/libavcodec-dev (>= 10:9.1-dmo1+stereo3d18+lc1),/' \
+    -e '/^Package: libkpipewirerecord6$/,/^Description:/s/^Depends: /Depends: libavcodec63 (>= 10:9.1-dmo1+stereo3d18+lc1),\n         /' \
+    "$work/base/debian/control" > "$overlay/control"
 cp "$here/recording.patch" "$overlay/patches/"
 cp "$work/base/debian/patches/series" "$overlay/patches/series"
 printf '%s\n' recording.patch >> "$overlay/patches/series"

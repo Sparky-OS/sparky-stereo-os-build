@@ -841,10 +841,43 @@ index 0000000..fbbabad
 +    std::optional<quint8> m_quality;
 +};
 diff --git a/src/encoder.cpp b/src/encoder.cpp
-index 53a2967..bd14eb4 100644
+index 53a2967..690d5c9 100644
 --- a/src/encoder.cpp
 +++ b/src/encoder.cpp
-@@ -205,6 +205,11 @@ AVCodecContext *Encoder::avCodecContext() const
+@@ -21,6 +21,7 @@ extern "C" {
+ #include <libavutil/hwcontext.h>
+ #include <libavutil/hwcontext_drm.h>
+ #include <libavutil/imgutils.h>
++#include <libavutil/stereo3d.h>
+ }
+ 
+ #include <libdrm/drm_fourcc.h>
+@@ -79,6 +80,24 @@ Encoder::~Encoder()
+     }
+ }
+ 
++bool Encoder::setCodecStereoLayout()
++{
++    if (!m_produce->recordsSideBySide()) {
++        return true;
++    }
++    auto sideData = av_frame_side_data_new(&m_avCodecContext->decoded_side_data,
++                                           &m_avCodecContext->nb_decoded_side_data,
++                                           AV_FRAME_DATA_STEREO3D, sizeof(AVStereo3D), 0);
++    if (!sideData) {
++        return false;
++    }
++    auto layout = reinterpret_cast<AVStereo3D *>(sideData->data);
++    *layout = {};
++    layout->type = AV_STEREO3D_SIDEBYSIDE;
++    layout->view = AV_STEREO3D_VIEW_PACKED;
++    return true;
++}
++
+ bool Encoder::failed() const
+ {
+     return m_failed;
+@@ -205,6 +224,11 @@ AVCodecContext *Encoder::avCodecContext() const
      return m_avCodecContext;
  }
  
@@ -857,7 +890,7 @@ index 53a2967..bd14eb4 100644
  {
      m_quality = quality;
 diff --git a/src/encoder_p.h b/src/encoder_p.h
-index 2bbe81f..8d7e669 100644
+index 2bbe81f..1ad2ca5 100644
 --- a/src/encoder_p.h
 +++ b/src/encoder_p.h
 @@ -92,6 +92,14 @@ public:
@@ -875,6 +908,15 @@ index 2bbe81f..8d7e669 100644
      /**
       * Set the quality level, from 0 (lowest) to 100 (highest).
       *
+@@ -113,6 +121,8 @@ Q_SIGNALS:
+     void filterError();
+ 
+ protected:
++    bool setCodecStereoLayout();
++
+     std::atomic_bool m_failed = false;
+     std::atomic_bool m_keyFrameRequested = false;
+     bool m_hasSubmittedFrame = false;
 diff --git a/src/flacencoder.cpp b/src/flacencoder.cpp
 new file mode 100644
 index 0000000..dc1ec64
@@ -965,11 +1007,50 @@ index 5e2c056..3db3737 100644
  
  protected:
      int percentageToAbsoluteQuality(const std::optional<quint8> &quality) override;
+diff --git a/src/h264nvencencoder.cpp b/src/h264nvencencoder.cpp
+index 42f1884..361f898 100644
+--- a/src/h264nvencencoder.cpp
++++ b/src/h264nvencencoder.cpp
+@@ -43,6 +43,9 @@ bool H264NVENCEncoder::initialize(const QSize &size)
+     m_avCodecContext->framerate = {int(rate.numerator), int(rate.denominator)};
+     m_avCodecContext->max_b_frames = 0;
+     m_avCodecContext->gop_size = 100;
++    if (!setCodecStereoLayout()) {
++        return false;
++    }
+     auto options = buildEncodingOptions();
+     maybeLogOptions(options);
+     const int result = avcodec_open2(m_avCodecContext, codec, &options);
+diff --git a/src/h26xvaapiencoder.cpp b/src/h26xvaapiencoder.cpp
+index 6dd4644..3c5e0ea 100644
+--- a/src/h26xvaapiencoder.cpp
++++ b/src/h26xvaapiencoder.cpp
+@@ -190,6 +190,10 @@ bool H26xVAAPIEncoder::initialize(const QSize &size)
+     // able to encode properly, so get that from the output filter.
+     m_avCodecContext->hw_frames_ctx = av_buffer_ref(av_buffersink_get_hw_frames_ctx(m_outputFilter));
+ 
++    if (!setCodecStereoLayout()) {
++        av_dict_free(&options);
++        return false;
++    }
+     if (int result = avcodec_open2(m_avCodecContext, codec, &options); result < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open codec" << av_err2str(result);
+         av_dict_free(&options);
 diff --git a/src/hevcencoder.cpp b/src/hevcencoder.cpp
-index 0c0b87d..9f4cb9a 100644
+index 0c0b87d..c94a184 100644
 --- a/src/hevcencoder.cpp
 +++ b/src/hevcencoder.cpp
-@@ -59,7 +59,9 @@ AVDictionary *HEVCEncoder::buildEncodingOptions()
+@@ -39,6 +39,9 @@ bool HEVCEncoder::initialize(const QSize &size)
+     m_avCodecContext->framerate = {int(rate.numerator), int(rate.denominator)};
+     m_avCodecContext->max_b_frames = 0;
+     m_avCodecContext->gop_size = 60;
++    if (QByteArray(m_name) == "hevc_nvenc" && !setCodecStereoLayout()) {
++        return false;
++    }
+     auto options = buildEncodingOptions();
+     const int result = avcodec_open2(m_avCodecContext, codec, &options);
+     av_dict_free(&options);
+@@ -59,7 +62,9 @@ AVDictionary *HEVCEncoder::buildEncodingOptions()
      if (QByteArray(m_name) == "libx265") {
          av_dict_set(&options, "preset", "ultrafast", 0);
          av_dict_set(&options, "tune", "zerolatency", 0);
@@ -1363,7 +1444,7 @@ index 0000000..1dc4129
 +#include "moc_pipewireaudiosourcestream_p.cpp"
 diff --git a/src/pipewireaudiosourcestream_p.h b/src/pipewireaudiosourcestream_p.h
 new file mode 100644
-index 0000000..177277e
+index 0000000..43c3fa3
 --- /dev/null
 +++ b/src/pipewireaudiosourcestream_p.h
 @@ -0,0 +1,60 @@
@@ -1385,7 +1466,7 @@ index 0000000..177277e
 +struct PipeWireAudioSourceStreamPrivate;
 +
 +struct PipeWireAudioFrame {
-+    /// Interleaved F32 samples, only valid for the duration of the framesReceived() emission
++    /// Interleaved S32 or F32 samples, only valid for the duration of the framesReceived() emission
 +    const void *data;
 +    quint32 sampleCount; ///< Number of samples per channel
 +    quint32 channels;
@@ -2104,7 +2185,7 @@ index cc73b39..4aab504 100644
  private:
      friend class TestEncoder;
 diff --git a/src/pipewirerecord.cpp b/src/pipewirerecord.cpp
-index 826644a..d109f11 100644
+index 826644a..0211b47 100644
 --- a/src/pipewirerecord.cpp
 +++ b/src/pipewirerecord.cpp
 @@ -5,11 +5,16 @@
@@ -2185,27 +2266,27 @@ index 826644a..d109f11 100644
  }
  
  bool PipeWireRecordProduce::setupFormat()
-@@ -115,12 +154,6 @@ bool PipeWireRecordProduce::setupFormat()
+@@ -115,13 +154,10 @@ bool PipeWireRecordProduce::setupFormat()
      }
  
      const Fraction framerate = m_stream->framerate();
 -    int ret = avio_open(&m_avFormatContext->pb, QFile::encodeName(m_output).constData(), AVIO_FLAG_WRITE);
 -    if (ret < 0) {
 -        qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open" << m_output << av_err2str(ret);
--        return false;
--    }
++    auto avStream = avformat_new_stream(m_avFormatContext, nullptr);
++    if (!avStream) {
+         return false;
+     }
 -
-     auto avStream = avformat_new_stream(m_avFormatContext, nullptr);
+-    auto avStream = avformat_new_stream(m_avFormatContext, nullptr);
      avStream->start_time = 0;
      if (framerate) {
-@@ -130,23 +163,86 @@ bool PipeWireRecordProduce::setupFormat()
+         avStream->r_frame_rate.num = framerate.numerator;
+@@ -130,23 +166,83 @@ bool PipeWireRecordProduce::setupFormat()
          avStream->avg_frame_rate.den = framerate.denominator;
      }
  
 -    ret = avcodec_parameters_from_context(avStream->codecpar, m_encoder->avCodecContext());
-+    if (!avStream) {
-+        return false;
-+    }
 +    int ret = avcodec_parameters_from_context(avStream->codecpar, m_encoder->avCodecContext());
      if (ret < 0) {
          qCWarning(PIPEWIRERECORD_LOGGING) << "Error occurred when passing the codec:" << av_err2str(ret);
