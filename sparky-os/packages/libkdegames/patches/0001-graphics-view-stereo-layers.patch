@@ -1,0 +1,142 @@
+Description: Add window-relative stereo board layers
+Origin: vendor
+Forwarded: not-needed
+
+diff --git a/src/kgamegraphicsviewrenderer.cpp b/src/kgamegraphicsviewrenderer.cpp
+index 371f8b6..0100b1c 100644
+--- a/src/kgamegraphicsviewrenderer.cpp
++++ b/src/kgamegraphicsviewrenderer.cpp
+@@ -6,6 +6,22 @@
+ 
+ #include "kgamegraphicsviewrenderer.h"
+ 
++#include <QGraphicsItem>
++#include <QGraphicsView>
++#include <QPainter>
++#include <QStyleOptionGraphicsItem>
++
++#include <algorithm>
++
++namespace
++{
++QTransform layerTransform(const QGraphicsView &view, const QGraphicsItem &item, const KGameGraphicsViewRenderer::LayerOffset &offset)
++{
++    return item.deviceTransform(view.viewportTransform()) * QTransform::fromTranslate(offset(&item), 0);
++}
++}
++
++
+ class KGameGraphicsViewRendererPrivate
+ {
+ public:
+@@ -40,4 +56,66 @@ void KGameGraphicsViewRenderer::setDefaultPrimaryView(QGraphicsView *view)
+     d->m_defaultPrimaryView = view;
+ }
+ 
++bool KGameGraphicsViewRenderer::paintLayers(const QGraphicsView &view, QPainter &painter, const LayerOffset &offset)
++{
++    const auto items = view.scene()->items(Qt::AscendingOrder);
++    if (std::any_of(items.cbegin(), items.cend(), [](const QGraphicsItem *item) {
++            return item->parentItem() || item->graphicsEffect();
++        })) {
++        return false;
++    }
++
++    QStyleOptionGraphicsItem option;
++    option.initFrom(view.viewport());
++    for (QGraphicsItem *item : items) {
++        if (!item->isVisible() || item->effectiveOpacity() <= 0) {
++            continue;
++        }
++
++        painter.save();
++        painter.setWorldTransform(layerTransform(view, *item, offset), true);
++        painter.setOpacity(painter.opacity() * item->effectiveOpacity());
++        if (item->flags().testFlag(QGraphicsItem::ItemClipsToShape)) {
++            painter.setClipPath(item->shape(), Qt::IntersectClip);
++        }
++
++        QStyleOptionGraphicsItem itemOption(option);
++        itemOption.exposedRect = item->boundingRect();
++        itemOption.state.setFlag(QStyle::State_Selected, item->isSelected());
++        itemOption.state.setFlag(QStyle::State_Enabled, item->isEnabled());
++        item->paint(&painter, &itemOption, view.viewport());
++        painter.restore();
++    }
++    return true;
++}
++
++QGraphicsItem *KGameGraphicsViewRenderer::layerItemAt(const QGraphicsView &view, const QPointF &position, const LayerOffset &offset)
++{
++    const auto items = view.scene()->items(Qt::DescendingOrder);
++    const auto found = std::find_if(items.cbegin(), items.cend(), [&](QGraphicsItem *item) {
++        return item->isVisible() && item->effectiveOpacity() > 0
++            && item->contains(mapLayerFromViewport(view, *item, position, offset));
++    });
++    return found == items.cend() ? nullptr : *found;
++}
++
++QPointF KGameGraphicsViewRenderer::mapLayerFromViewport(const QGraphicsView &view,
++                                                        const QGraphicsItem &item,
++                                                        const QPointF &position,
++                                                        const LayerOffset &offset)
++{
++    return layerTransform(view, item, offset).inverted().map(position);
++}
++
++int KGameGraphicsViewRenderer::layerDisparity(int layer, int count, qreal sunk, qreal popped)
++{
++    const qreal fraction = count > 0 ? qreal(std::clamp(layer, 0, count)) / count : 0;
++    return qRound(-sunk + (sunk + popped) * fraction);
++}
++
++int KGameGraphicsViewRenderer::layerEyeShift(int disparity, bool rightEye)
++{
++    return rightEye ? -(disparity / 2) : disparity - disparity / 2;
++}
++
+ #include "moc_kgamegraphicsviewrenderer.cpp"
+diff --git a/src/kgamegraphicsviewrenderer.h b/src/kgamegraphicsviewrenderer.h
+index 68abcfb..f6bedb6 100644
+--- a/src/kgamegraphicsviewrenderer.h
++++ b/src/kgamegraphicsviewrenderer.h
+@@ -11,7 +11,12 @@
+ #include "kdegames_export.h"
+ #include "kgamerenderer.h"
+ 
++#include <functional>
++
++class QGraphicsItem;
+ class QGraphicsView;
++class QPainter;
++class QPointF;
+ 
+ class KGameGraphicsViewRendererPrivate;
+ 
+@@ -40,6 +45,26 @@ public:
+     /// @see KGameRenderedItem::setPrimaryView
+     void setDefaultPrimaryView(QGraphicsView *view);
+ 
++    /// A horizontal offset in viewport coordinates for a top-level scene item.
++    using LayerOffset = std::function<qreal(const QGraphicsItem *)>;
++
++    /// Paint a flat list of scene items in their normal stacking order, each at
++    /// its horizontal offset. Returns false for nested items or graphics effects.
++    static bool paintLayers(const QGraphicsView &view, QPainter &painter, const LayerOffset &offset);
++
++    /// Return the first visible item containing a point in a shifted view.
++    static QGraphicsItem *layerItemAt(const QGraphicsView &view, const QPointF &position, const LayerOffset &offset);
++
++    /// Map a point from the shifted viewport to a particular item's coordinates.
++    static QPointF mapLayerFromViewport(const QGraphicsView &view, const QGraphicsItem &item, const QPointF &position, const LayerOffset &offset);
++
++    /// The ground is layer 0 and the complete stack's top is layer count.
++    /// Distances are nonnegative and expressed in display pixels.
++    static int layerDisparity(int layer, int count, qreal sunk, qreal popped);
++
++    /// Split signed disparity between the two views as Stereo KWin does.
++    static int layerEyeShift(int disparity, bool rightEye);
++
+ private:
+     std::unique_ptr<KGameGraphicsViewRendererPrivate> const d_ptr;
+     Q_DECLARE_PRIVATE(KGameGraphicsViewRenderer)
