@@ -24,7 +24,7 @@ SOURCE = (
 RUNTIME_PACKAGES = (
     "@create3000/libgif", "@khronosgroup/gltf-interactivity-engine", "ammojs",
     "apng-js", "CharLS.js", "dicom-parser", "draco3d", "fast-xml-parser",
-    "jpeg-js", "jpeg-lossless-decoder-js", "libtess", "meshoptimizer",
+    "gl-matrix", "jpeg-js", "jpeg-lossless-decoder-js", "libtess", "meshoptimizer",
     "mikktspace", "nurbs", "OpenJPEG.js", "opentype.js", "woff2-encoder",
 )
 EXTERNAL_NOTICES = (

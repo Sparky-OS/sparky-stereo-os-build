@@ -8,7 +8,7 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=${BROWSER_JOBS:-4}
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-OLD=6.7.5-0+stereo3d16+lc1 NEW=6.7.5-0+stereo3d17 COMMIT=df70210c19c80e50f0f4bf03ccdca49c10e9c76c OLDCOMMIT=22f052e7901a96dabc710aa4338a93a3da211c33
+OLD=6.7.5-0+stereo3d16+lc1 NEW=6.7.5-0+stereo3d17 COMMIT=958ca0893701dfba0ecaf377fbe2ee19eee5143a OLDCOMMIT=22f052e7901a96dabc710aa4338a93a3da211c33
 ORIG=sparky-stereo-browser_6.7.5.orig.tar.xz
 XITE=sparky-stereo-browser_6.7.5.orig-xite.tar.xz
 if [ -z "${BROWSER_RESUME:-}" ]; then
@@ -55,6 +55,9 @@ dpkg-source -b src
 rm -rf src
 sha256sum -c /work/orig.sha256
 ls -la
+if [ -n "${BROWSER_SOURCE_ONLY:-}" ]; then
+    exit 0
+fi
 # 2. The build, from the new source package.
 mkdir -p /work/build && cd /work/build
 ln -s "/in/$ORIG" "$ORIG"

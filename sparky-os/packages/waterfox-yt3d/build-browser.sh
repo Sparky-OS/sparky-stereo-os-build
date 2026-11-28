@@ -11,6 +11,7 @@
 #   WORK: an empty job folder; PUBLISHED_DIR: the published pool folder of sparky-stereo-browser (dsc, debian.tar.xz, orig);
 #   TOOLCHAIN_ROOT: the pinned compiler bundle.
 #   XITE_ARCHIVE: sparky-stereo-browser_6.7.5.orig-xite.tar.xz.
+# BROWSER_SOURCE_ONLY=1 makes the sealed source closure under WORK/plain without compiling.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 . "$HERE/../../repo/build-provenance.sh"
@@ -18,6 +19,10 @@ WORK=$(mkdir -p "$1" && cd "$1" && pwd -P)
 PUBLISHED=$(cd "$2" && pwd -P)
 TOOLS=$(cd "$3" && pwd -P)
 XITE=$(realpath -e "$4")
+if [ -n "${BROWSER_RESUME:-}" ] && [ -n "${BROWSER_SOURCE_ONLY:-}" ]; then
+    echo "Source-only and resume are separate invocations" >&2
+    exit 2
+fi
 [ -z "$(ls -A "$WORK")" ] || [ -n "${BROWSER_RESUME:-}" ] || { echo "$WORK is not empty" >&2; exit 1; }
 # BROWSER_OBJ_DIR: the object folder on another disk (the LTO build's objects do not fit beside the source on a small build disk), mounted where
 # the build looks for it. BROWSER_RESUME=1: a build stopped part way (a disk guard) goes on in the same WORK from its object folder, without
@@ -36,7 +41,7 @@ if [ -n "${SIBLINGS_DIR:-}" ]; then
 		-v "$SIBLINGS_DIR":/sib:ro -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_REPO_DIR":/repo:ro
 		-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch)
 fi
-launcher=("${SPARKY_PROV_ARGS[@]}" "${GATE[@]}" "${OBJ[@]}" -e BROWSER_RESUME="${BROWSER_RESUME:-}" -e BROWSER_MOUNTED="${OBJ[*]:+1}" --ulimit core=1 --name "${BROWSER_CONTAINER:-w196-browser}" --cpus "${BROWSER_JOBS:-4}" -e BROWSER_JOBS="${BROWSER_JOBS:-4}" --memory 32g --platform linux/amd64 \
+launcher=("${SPARKY_PROV_ARGS[@]}" "${GATE[@]}" "${OBJ[@]}" -e BROWSER_RESUME="${BROWSER_RESUME:-}" -e BROWSER_SOURCE_ONLY="${BROWSER_SOURCE_ONLY:-}" -e BROWSER_MOUNTED="${OBJ[*]:+1}" --ulimit core=1 --name "${BROWSER_CONTAINER:-w196-browser}" --cpus "${BROWSER_JOBS:-4}" -e BROWSER_JOBS="${BROWSER_JOBS:-4}" --memory 32g --platform linux/amd64 \
 	-v "$WORK":/work -v "$PUBLISHED":/in:ro -v "$HERE/browser":/patches:ro -v "$TOOLS":/browser-toolchains:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$XITE":/xite.tar.xz:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \

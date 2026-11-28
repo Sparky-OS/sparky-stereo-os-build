@@ -89,10 +89,10 @@ index d1d769ab0..d8a85d153 100644
  DIRS += ["build"]
 diff --git a/browser/components/x3dviewer/X3DStreamConverter.sys.mjs b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
 new file mode 100644
-index 000000000..3506587f2
+index 000000000..0ab4d907c
 --- /dev/null
 +++ b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
-@@ -0,0 +1,161 @@
+@@ -0,0 +1,164 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -144,6 +144,9 @@ index 000000000..3506587f2
 +  }
 +
 +  asyncConvertData(type, _toType, listener, channel) {
++    if (channel instanceof Ci.nsIChannel) {
++      channel.QueryInterface(Ci.nsIChannel);
++    }
 +    this.getConvertedType(type, channel);
 +    this.#encoding = MIME_ENCODINGS.get(type);
 +    this.#listener = listener;
