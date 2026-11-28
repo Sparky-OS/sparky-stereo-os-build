@@ -1,0 +1,641 @@
+From d8fca896b264753aa8052d362a56127210dddd78 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 28 Nov 2026 19:14:03 -0300
+Subject: [PATCH 20/20] Pop and sink depth layers with keys held with a drag,
+ the menu and the docker
+Forwarded: no, Krita's README sets a moratorium on AI-assisted contributions; carried in the edition's fork,
+ https://invent.kde.org/danielcamposramos/krita
+
+The canvas input action "Depth Layer" (KisDepthLayerAction) turns the
+pointer's movement into the depth of the depth layer the selected layer
+is in, 0.1 pixel of separation for each pixel moved, as GIMP's: Pop
+brings it nearer, Sink sends it further. Like the straight ruler on V, it
+is a key held with a drag of the tool's button, so the tool does not see
+that movement; one undo step for the whole gesture. kritadefault.profile
+binds Pop to 8 and Sink to 7 with the left button: no default binding of
+Krita's uses the bare 7 or 8 (Ten Scripts and Ten Brushes use them with
+Ctrl+Shift and Ctrl+Alt), and both can be rebound in Canvas Input
+Settings.
+
+Layer > Group gains New Depth Layer (the selected layers into a depth
+layer at 0.000, as Quick Group does), Pop the Depth Layer and Sink the
+Depth Layer (one pixel each), in GIMP's words and translations; New Depth
+Layer is in the Layers docker's add menu too, and krita5.xmlgui's version
+is 547.
+The Layers docker shows a Depth row, three decimals, for the depth layer
+the selected layer is in, hidden otherwise; each edit is one undo step.
+
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ krita/CMakeLists.txt                        |   7 +-
+ krita/data/input/kritadefault.profile       |   4 +
+ krita/krita.action                          |  36 +++++++
+ krita/krita5.xmlgui                         |   4 +
+ libs/ui/input/kis_depth_layer_action.cpp    | 112 ++++++++++++++++++++
+ libs/ui/input/kis_depth_layer_action.h      |  45 ++++++++
+ libs/ui/input/kis_input_profile_manager.cpp |   2 +
+ libs/ui/kis_node_manager.cpp                |  90 +++++++++++++++-
+ libs/ui/kis_node_manager.h                  |  19 +++-
+ plugins/dockers/layerdocker/LayerBox.cpp    |  63 +++++++++++
+ plugins/dockers/layerdocker/LayerBox.h      |   8 ++
+ 11 files changed, 384 insertions(+), 6 deletions(-)
+ create mode 100644 libs/ui/input/kis_depth_layer_action.cpp
+ create mode 100644 libs/ui/input/kis_depth_layer_action.h
+
+diff --git a/krita/CMakeLists.txt b/krita/CMakeLists.txt
+index b4ec6651..114bf817 100644
+--- a/krita/CMakeLists.txt
++++ b/krita/CMakeLists.txt
+@@ -130,13 +130,14 @@ if(ANDROID)
+     # Android had interface scaling and supporter benefit menu options added.
+     set(KRITA5_XMLGUI_VERSION 544)
+ else()
+-    # The 3D options in the View menu: Enable 3D, 3D Input Format, Display Settings.
+-    set(KRITA5_XMLGUI_VERSION 546)
++    # The 3D options in the View menu: Enable 3D, 3D Input Format, Display Settings (546); the depth layers in the
++    # Layer > Group menu: New Depth Layer, Pop the Depth Layer, Sink the Depth Layer (547).
++    set(KRITA5_XMLGUI_VERSION 547)
+ endif()
+ 
+ # After updating the version number properly, put the new hash that the CMake
+ # error lists as the "actual hash" here.
+-set(krita5_xmlgui_hash_expected "ded9086a34255a2f05723b6a616a3779")
++set(krita5_xmlgui_hash_expected "48ac69a56fc70294ba9c031bb56caa7c")
+ 
+ # You can stop reading now, the stuff that follows doesn't need to be modified.
+ # ==============================================================================
+diff --git a/krita/data/input/kritadefault.profile b/krita/data/input/kritadefault.profile
+index a4143fb7..6d81bdc1 100644
+--- a/krita/data/input/kritadefault.profile
++++ b/krita/data/input/kritadefault.profile
+@@ -10,6 +10,10 @@
+ [Change Primary Setting]
+ 0={0;2;[1000020];1;0;0}
+ 
++[Depth Layer]
++0={0;2;[38];1;0;0}
++1={1;2;[37];1;0;0}
++
+ [Exposure or Gamma]
+ 0={0;2;[59];1;0;0}
+ 
+diff --git a/krita/krita.action b/krita/krita.action
+index 7ac62c19..d310cc07 100644
+--- a/krita/krita.action
++++ b/krita/krita.action
+@@ -2933,6 +2933,42 @@
+       <isCheckable>false</isCheckable>
+       <statusTip/>
+     </Action>
++    <Action name="create_depth_layer">
++      <icon>quick_group</icon>
++      <text>New Depth Layer</text>
++      <whatsThis/>
++      <toolTip>Put the selected layers into a new depth layer, which holds them at one depth</toolTip>
++      <iconText>New Depth Layer</iconText>
++      <activationFlags>1000</activationFlags>
++      <activationConditions>0</activationConditions>
++      <shortcut/>
++      <isCheckable>false</isCheckable>
++      <statusTip/>
++    </Action>
++    <Action name="depth_layer_pop">
++      <icon/>
++      <text>Pop the Depth Layer</text>
++      <whatsThis/>
++      <toolTip>Hold the key and drag over the canvas to bring the depth layer forward; from the menu, one pixel</toolTip>
++      <iconText>Pop the Depth Layer</iconText>
++      <activationFlags>1000</activationFlags>
++      <activationConditions>0</activationConditions>
++      <shortcut/>
++      <isCheckable>false</isCheckable>
++      <statusTip/>
++    </Action>
++    <Action name="depth_layer_sink">
++      <icon/>
++      <text>Sink the Depth Layer</text>
++      <whatsThis/>
++      <toolTip>Hold the key and drag over the canvas to send the depth layer back; from the menu, one pixel</toolTip>
++      <iconText>Sink the Depth Layer</iconText>
++      <activationFlags>1000</activationFlags>
++      <activationConditions>0</activationConditions>
++      <shortcut/>
++      <isCheckable>false</isCheckable>
++      <statusTip/>
++    </Action>
+     <Action name="create_quick_clipping_group">
+       <icon>quick_clipping</icon>
+       <text>Quick Clipping Group</text>
+diff --git a/krita/krita5.xmlgui b/krita/krita5.xmlgui
+index a139d038..f8d421d9 100644
+--- a/krita/krita5.xmlgui
++++ b/krita/krita5.xmlgui
+@@ -263,6 +263,10 @@ xsi:schemaLocation="http://www.kde.org/standards/kxmlgui/1.0  http://www.kde.org
+          <Action name="create_quick_group"/>
+          <Action name="create_quick_clipping_group"/>
+          <Action name="quick_ungroup"/>
++         <Separator/>
++         <Action name="create_depth_layer"/>
++         <Action name="depth_layer_pop"/>
++         <Action name="depth_layer_sink"/>
+       </Menu>
+       <Menu name="LayerTransform">
+          <text>&amp;Transform</text>
+diff --git a/libs/ui/input/kis_depth_layer_action.cpp b/libs/ui/input/kis_depth_layer_action.cpp
+new file mode 100644
+index 00000000..1bcdeff0
+--- /dev/null
++++ b/libs/ui/input/kis_depth_layer_action.cpp
+@@ -0,0 +1,112 @@
++/*
++ *  SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#include "kis_depth_layer_action.h"
++
++#include <cmath>
++
++#include <QEvent>
++#include <QIcon>
++
++#include <klocalizedstring.h>
++
++#include "KisViewManager.h"
++#include "kis_canvas2.h"
++#include "kis_input_manager.h"
++#include "kis_node_manager.h"
++#ifdef KRITA_HAS_DEPTH_LAYERS
++#include <kis_depth_layer.h>
++#endif
++
++namespace
++{
++// pixels of separation for each pixel the pointer moves, as GIMP's depth layers
++const double DepthPerPixel = 0.1;
++}
++
++KisDepthLayerAction::KisDepthLayerAction()
++    : KisAbstractInputAction("Depth Layer")
++{
++    setName(i18n("Depth Layer"));
++    setDescription(i18n("The <i>Depth Layer</i> action turns the pointer's movement into the depth of the depth layer the selected layer is in: "
++                        "<i>Pop</i> brings it nearer, <i>Sink</i> sends it further, a tenth of a pixel of separation for each pixel moved."));
++
++    QHash<QString, int> shortcuts;
++    shortcuts.insert(i18nc("the depth layer comes nearer", "Pop"), PopShortcut);
++    shortcuts.insert(i18nc("the depth layer goes further", "Sink"), SinkShortcut);
++    setShortcutIndexes(shortcuts);
++}
++
++KisDepthLayerAction::~KisDepthLayerAction()
++{
++}
++
++int KisDepthLayerAction::priority() const
++{
++    return 5;
++}
++
++bool KisDepthLayerAction::supportsHiResInputEvents(int shortcut) const
++{
++    Q_UNUSED(shortcut);
++    return true;
++}
++
++void KisDepthLayerAction::begin(int shortcut, QEvent *event)
++{
++    KisAbstractInputAction::begin(shortcut, event);
++
++    m_layer = nullptr;
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    KisCanvas2 *canvas = inputManager()->canvas();
++    KisViewManager *view = canvas ? canvas->viewManager() : nullptr;
++    KisNodeSP layer = view ? view->nodeManager()->activeDepthLayer() : KisNodeSP();
++    KisDepthLayer *depthLayer = qobject_cast<KisDepthLayer*>(layer.data());
++    if (!depthLayer) {
++        if (view) {
++            view->showFloatingMessage(i18n("To pop or sink a depth layer, select it or a layer in it."), QIcon());
++        }
++        return;
++    }
++    m_layer = layer;
++    m_direction = shortcut == SinkShortcut ? 1.0 : -1.0;
++    m_startDepth = depthLayer->depth();
++    m_depth = m_startDepth;
++#endif
++}
++
++void KisDepthLayerAction::cursorMoved(const QPointF &lastPos, const QPointF &pos)
++{
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    KisDepthLayer *depthLayer = qobject_cast<KisDepthLayer*>(m_layer.data());
++    if (!depthLayer) return;
++
++    const double travel = std::hypot(pos.x() - lastPos.x(), pos.y() - lastPos.y());
++    if (travel <= 0.0) return;
++
++    // the depth follows the movement as it happens; the undo step is made at the end
++    depthLayer->setDepth(depthLayer->depth() + m_direction * travel * DepthPerPixel);
++    m_depth = depthLayer->depth();
++#else
++    Q_UNUSED(lastPos);
++    Q_UNUSED(pos);
++#endif
++}
++
++void KisDepthLayerAction::end(QEvent *event)
++{
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    KisDepthLayer *depthLayer = qobject_cast<KisDepthLayer*>(m_layer.data());
++    KisCanvas2 *canvas = inputManager()->canvas();
++    if (depthLayer && canvas && canvas->viewManager() && m_depth != m_startDepth) {
++        // one undo step for the gesture: from the depth it started at to the one it ended at
++        depthLayer->setDepth(m_startDepth);
++        canvas->viewManager()->nodeManager()->setDepthLayerDepth(m_layer, m_depth);
++    }
++#endif
++    m_layer = nullptr;
++    KisAbstractInputAction::end(event);
++}
+diff --git a/libs/ui/input/kis_depth_layer_action.h b/libs/ui/input/kis_depth_layer_action.h
+new file mode 100644
+index 00000000..8ce4d362
+--- /dev/null
++++ b/libs/ui/input/kis_depth_layer_action.h
+@@ -0,0 +1,45 @@
++/*
++ *  SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#ifndef KIS_DEPTH_LAYER_ACTION_H
++#define KIS_DEPTH_LAYER_ACTION_H
++
++#include "kis_abstract_input_action.h"
++
++#include "kis_types.h"
++
++/**
++ * The pop and sink keys of depth layers: a key held with the tool's drag over the canvas (as V held
++ * with a drag gives the straight ruler) turns the pointer's movement into the depth of the depth layer
++ * the selected layer is in, 0.1 pixel of separation for each pixel moved, nearer for Pop and further for
++ * Sink, and the tool does not see that movement. One undo step for the whole gesture.
++ */
++class KisDepthLayerAction : public KisAbstractInputAction
++{
++public:
++    enum Shortcuts {
++        PopShortcut,
++        SinkShortcut,
++    };
++
++    explicit KisDepthLayerAction();
++    ~KisDepthLayerAction() override;
++
++    int priority() const override;
++
++    void begin(int shortcut, QEvent *event) override;
++    void end(QEvent *event) override;
++    void cursorMoved(const QPointF &lastPos, const QPointF &pos) override;
++    /// every movement counts in the depth, none is merged away
++    bool supportsHiResInputEvents(int shortcut) const override;
++
++private:
++    KisNodeSP m_layer;
++    double m_direction {0.0};
++    double m_startDepth {0.0};
++    double m_depth {0.0};
++};
++
++#endif
+diff --git a/libs/ui/input/kis_input_profile_manager.cpp b/libs/ui/input/kis_input_profile_manager.cpp
+index a7edcbe6..669ba270 100644
+--- a/libs/ui/input/kis_input_profile_manager.cpp
++++ b/libs/ui/input/kis_input_profile_manager.cpp
+@@ -25,6 +25,7 @@
+ #include "kis_rotate_canvas_action.h"
+ #include "KisPopupWidgetAction.h"
+ #include "kis_tool_invocation_action.h"
++#include "kis_depth_layer_action.h"
+ #include "kis_zoom_action.h"
+ #include "kis_shortcut_configuration.h"
+ #include "kis_select_layer_action.h"
+@@ -449,6 +450,7 @@ void KisInputProfileManager::Private::createActions()
+     actions.append(new KisChangeFrameAction());
+     actions.append(new KisZoomAndRotateAction());
+     actions.append(new KisTouchGestureAction());
++    actions.append(new KisDepthLayerAction());
+ }
+ 
+ QString KisInputProfileManager::Private::profileFileName(const QString &profileName)
+diff --git a/libs/ui/kis_node_manager.cpp b/libs/ui/kis_node_manager.cpp
+index d4528a15..674b3ea5 100644
+--- a/libs/ui/kis_node_manager.cpp
++++ b/libs/ui/kis_node_manager.cpp
+@@ -80,6 +80,9 @@
+ #include <libs/image/kis_layer_properties_icons.h>
+ #include <libs/image/commands/kis_node_property_list_command.h>
+ #include <KisSynchronizedConnection.h>
++#ifdef KRITA_HAS_DEPTH_LAYERS
++#include <kis_depth_layer.h>
++#endif
+ 
+ struct KisNodeManager::Private {
+     Private(KisNodeManager *_q, KisViewManager *v)
+@@ -333,6 +336,19 @@ void KisNodeManager::setup(KisKActionCollection * actionCollection, KisActionMan
+     action = actionManager->createAction("quick_ungroup");
+     connect(action, SIGNAL(triggered()), this, SLOT(quickUngroup()));
+ 
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    // depth layers: a group of layers at one depth; the pop and sink keys held over the canvas are the
++    // canvas input action "Depth Layer"
++    action = actionManager->createAction("create_depth_layer");
++    connect(action, SIGNAL(triggered()), this, SLOT(createDepthLayer()));
++
++    action = actionManager->createAction("depth_layer_pop");
++    connect(action, SIGNAL(triggered()), this, SLOT(popDepthLayer()));
++
++    action = actionManager->createAction("depth_layer_sink");
++    connect(action, SIGNAL(triggered()), this, SLOT(sinkDepthLayer()));
++#endif
++
+     action = actionManager->createAction("select_all_layers");
+     connect(action, SIGNAL(triggered()), this, SLOT(selectAllNodes()));
+ 
+@@ -1620,7 +1636,8 @@ void KisNodeManager::pasteLayersFromClipboard(bool changeOffset, QPointF offset,
+ bool KisNodeManager::createQuickGroupImpl(KisNodeJugglerCompressed *juggler,
+                                           const QString &overrideGroupName,
+                                           KisNodeSP *newGroup,
+-                                          KisNodeSP *newLastChild)
++                                          KisNodeSP *newLastChild,
++                                          bool depthLayer)
+ {
+     KisNodeSP active = activeNode();
+     if (!active) return false;
+@@ -1629,7 +1646,17 @@ bool KisNodeManager::createQuickGroupImpl(KisNodeJugglerCompressed *juggler,
+ 
+     KisImageSP image = m_d->view->image();
+     QString groupName = !overrideGroupName.isEmpty() ? overrideGroupName : image->nextLayerName(i18nc("A group of layers", "Group"));
+-    KisGroupLayerSP group = new KisGroupLayer(image.data(), groupName, OPACITY_OPAQUE_U8);
++    KisGroupLayerSP group;
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    if (depthLayer) {
++        group = new KisDepthLayer(image.data(), groupName, OPACITY_OPAQUE_U8);
++    }
++#else
++    Q_UNUSED(depthLayer);
++#endif
++    if (!group) {
++        group = new KisGroupLayer(image.data(), groupName, OPACITY_OPAQUE_U8);
++    }
+ 
+     KisNodeList nodes1;
+     nodes1 << group;
+@@ -1667,6 +1694,65 @@ void KisNodeManager::createQuickGroup()
+     createQuickGroupImpl(juggler, "", &parent, &above);
+ }
+ 
++void KisNodeManager::createDepthLayer()
++{
++    KUndo2MagicString actionName = kundo2_i18n("New Depth Layer");
++    KisNodeJugglerCompressed *juggler = m_d->lazyGetJuggler(actionName);
++
++    KisNodeSP parent;
++    KisNodeSP above;
++
++    createQuickGroupImpl(juggler, m_d->view->image()->nextLayerName(i18nc("default name for a depth layer", "Depth Layer")),
++                         &parent, &above, true);
++}
++
++void KisNodeManager::popDepthLayer()
++{
++    stepDepthLayer(-1.0);
++}
++
++void KisNodeManager::sinkDepthLayer()
++{
++    stepDepthLayer(1.0);
++}
++
++void KisNodeManager::stepDepthLayer(double step)
++{
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    KisDepthLayerSP layer = qobject_cast<KisDepthLayer*>(activeDepthLayer().data());
++    if (!layer) {
++        m_d->view->showFloatingMessage(i18n("To pop or sink a depth layer, select it or a layer in it."), QIcon());
++        return;
++    }
++    setDepthLayerDepth(layer, layer->depth() + step);
++#else
++    Q_UNUSED(step);
++#endif
++}
++
++KisNodeSP KisNodeManager::activeDepthLayer()
++{
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    return KisNodeSP(KisDepthLayer::depthLayerOf(activeNode().data()));
++#else
++    return KisNodeSP();
++#endif
++}
++
++void KisNodeManager::setDepthLayerDepth(KisNodeSP depthLayer, double depth)
++{
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    KisDepthLayerSP layer = qobject_cast<KisDepthLayer*>(depthLayer.data());
++    if (!layer) return;
++    if (KisDepthLayer::depthText(depth) == layer->depthText()) return;
++
++    m_d->commandsAdapter.addExtraCommand(new KisDepthLayerDepthCommand(layer, layer->depth(), depth));
++#else
++    Q_UNUSED(depthLayer);
++    Q_UNUSED(depth);
++#endif
++}
++
+ void KisNodeManager::createQuickClippingGroup()
+ {
+     KUndo2MagicString actionName = kundo2_i18n("Quick Clipping Group");
+diff --git a/libs/ui/kis_node_manager.h b/libs/ui/kis_node_manager.h
+index 92692174..cb018cd6 100644
+--- a/libs/ui/kis_node_manager.h
++++ b/libs/ui/kis_node_manager.h
+@@ -91,6 +91,16 @@ public:
+      */
+     void setNodeOpacity(KisNodeSP node, qint32 opacity);
+ 
++    /**
++     * Sets the depth of a depth layer, in pixels of separation, as one undo step
++     */
++    void setDepthLayerDepth(KisNodeSP depthLayer, double depth);
++
++    /**
++     * The depth layer the active node is in (itself, or its nearest ancestor that is one), or null
++     */
++    KisNodeSP activeDepthLayer();
++
+     /**
+      * Sets compositeOp for the node in a universal way (masks/layers)
+      */
+@@ -252,6 +262,11 @@ public Q_SLOTS:
+ 
+     void createQuickGroup();
+     void createQuickClippingGroup();
++    /// The selected layers into a new depth layer at 0.000
++    void createDepthLayer();
++    /// The depth layer the selected layer is in, one pixel nearer (pop) or further (sink)
++    void popDepthLayer();
++    void sinkDepthLayer();
+     void quickUngroup();
+ 
+     void selectAllNodes();
+@@ -284,7 +299,9 @@ private:
+     bool createQuickGroupImpl(KisNodeJugglerCompressed *juggler,
+                               const QString &overrideGroupName,
+                               KisNodeSP *newGroup,
+-                              KisNodeSP *newLastChild);
++                              KisNodeSP *newLastChild,
++                              bool depthLayer = false);
++    void stepDepthLayer(double step);
+     void selectLayersImpl(const KoProperties &props, const KoProperties &invertedProps);
+ 
+     struct Private;
+diff --git a/plugins/dockers/layerdocker/LayerBox.cpp b/plugins/dockers/layerdocker/LayerBox.cpp
+index 0d4c566f..34731d61 100644
+--- a/plugins/dockers/layerdocker/LayerBox.cpp
++++ b/plugins/dockers/layerdocker/LayerBox.cpp
+@@ -91,6 +91,13 @@
+ #include "NodeView.h"
+ #include "SyncButtonAndAction.h"
+ #include "KisMenuStyleDontCloseOnAlt.h"
++#include <QDoubleSpinBox>
++#include <QHBoxLayout>
++#include <QLabel>
++#include <QSignalBlocker>
++#ifdef KRITA_HAS_DEPTH_LAYERS
++#include <kis_depth_layer.h>
++#endif
+ 
+ class LayerBoxStyle : public QProxyStyle
+ {
+@@ -214,6 +221,29 @@ LayerBox::LayerBox()
+     }
+ 
+     connect(m_wdgLayerBox->doubleOpacity, SIGNAL(valueChanged(qreal)), SLOT(slotOpacitySliderMoved(qreal)));
++
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    // the depth of the depth layer the selected layer is in, under the opacity; hidden otherwise, so a
++    // document without depth layers shows the docker as before. Pixels of separation, three decimals,
++    // bounded only by what three decimals keep in a double
++    m_depthRow = new QWidget(this);
++    QHBoxLayout *depthLayout = new QHBoxLayout(m_depthRow);
++    depthLayout->setContentsMargins(0, 0, 0, 0);
++    QLabel *depthLabel = new QLabel(i18nc("the depth of a depth layer, in pixels of separation", "Depth:"), m_depthRow);
++    m_depthSpin = new QDoubleSpinBox(m_depthRow);
++    m_depthSpin->setDecimals(3);
++    m_depthSpin->setRange(-1e12, 1e12);
++    m_depthSpin->setSingleStep(0.1);
++    m_depthSpin->setKeyboardTracking(false);
++    m_depthSpin->setSuffix(i18n(" px"));
++    m_depthSpin->setToolTip(i18n("The depth of the depth layer, in pixels of separation: positive behind the screen, negative in front of it"));
++    depthLabel->setBuddy(m_depthSpin);
++    depthLayout->addWidget(depthLabel);
++    depthLayout->addWidget(m_depthSpin, 1);
++    m_wdgLayerBox->verticalLayout->insertWidget(m_wdgLayerBox->verticalLayout->indexOf(m_wdgLayerBox->opacityLayout) + 1, m_depthRow);
++    m_depthRow->hide();
++    connect(m_depthSpin, SIGNAL(valueChanged(double)), SLOT(slotDepthEdited(double)));
++#endif
+     connect(&m_nodeOpacityCompressor, SIGNAL(timeout()), SLOT(slotOpacityChanged()));
+ 
+     connect(m_wdgLayerBox->cmbComposite, SIGNAL(activated(int)), SLOT(slotCompositeOpChanged(int)));
+@@ -621,6 +651,9 @@ void LayerBox::setCanvas(KoCanvasBase *canvas)
+ 
+         addActionToMenu(m_newLayerMenu, "add_new_paint_layer");
+         addActionToMenu(m_newLayerMenu, "add_new_group_layer");
++#ifdef KRITA_HAS_DEPTH_LAYERS
++        addActionToMenu(m_newLayerMenu, "create_depth_layer");
++#endif
+         addActionToMenu(m_newLayerMenu, "add_new_clone_layer");
+         addActionToMenu(m_newLayerMenu, "add_new_shape_layer");
+         addActionToMenu(m_newLayerMenu, "add_new_adjustment_layer");
+@@ -699,6 +732,8 @@ void LayerBox::updateUI()
+         }
+     }
+ 
++    slotUpdateDepthRow();
++
+     m_wdgLayerBox->bnRaise->setEnabled(activeNode && activeNode->isEditable(false) && (activeNode->nextSibling()
+                                                                                        || (activeNode->parent() && activeNode->parent() != m_image->root())));
+     m_wdgLayerBox->bnLower->setEnabled(activeNode && activeNode->isEditable(false) && (activeNode->prevSibling()
+@@ -889,6 +924,34 @@ void LayerBox::slotOpacitySliderMoved(qreal opacity)
+     m_nodeOpacityCompressor.start();
+ }
+ 
++void LayerBox::slotUpdateDepthRow()
++{
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    if (!m_depthRow) return;
++
++    KisDepthLayer *layer = m_activeNode ? KisDepthLayer::depthLayerOf(m_activeNode.data()) : nullptr;
++    if (KisNodeSP(m_depthLayer) != KisNodeSP(layer)) {
++        m_depthLayerConnections.clear();
++        m_depthLayer = layer;
++        if (layer) {
++            m_depthLayerConnections.addConnection(layer, SIGNAL(depthChanged(double)), this, SLOT(slotUpdateDepthRow()));
++        }
++    }
++    m_depthRow->setVisible(layer != nullptr);
++    if (layer) {
++        QSignalBlocker blocker(m_depthSpin);
++        m_depthSpin->setValue(layer->depth());
++        m_depthSpin->setEnabled(layer->isEditable(false));
++    }
++#endif
++}
++
++void LayerBox::slotDepthEdited(double depth)
++{
++    if (!m_canvas || !m_nodeManager || !m_depthLayer) return;
++    m_nodeManager->setDepthLayerDepth(KisNodeSP(m_depthLayer), depth);
++}
++
+ void LayerBox::slotCollapsed(const QModelIndex &index)
+ {
+     KisNodeSP node = m_filteringModel->nodeFromIndex(index);
+diff --git a/plugins/dockers/layerdocker/LayerBox.h b/plugins/dockers/layerdocker/LayerBox.h
+index b91f2ee2..e585246a 100644
+--- a/plugins/dockers/layerdocker/LayerBox.h
++++ b/plugins/dockers/layerdocker/LayerBox.h
+@@ -47,6 +47,7 @@ class KisCanvas2;
+ class KisNodeModel;
+ class KisNodeFilterProxyModel;
+ class Ui_WdgLayerBox;
++class QDoubleSpinBox;
+ class KisNodeJugglerCompressed;
+ class KisColorLabelSelectorWidgetMenuWrapper;
+ class QWidgetAction;
+@@ -90,6 +91,9 @@ private Q_SLOTS:
+     void slotSetCompositeOp(const KoCompositeOp* compositeOp);
+     void slotSetOpacity(double opacity);
+     void slotUpdateOpacitySlider(quint8 value);
++    // the depth of the depth layer the active layer is in
++    void slotUpdateDepthRow();
++    void slotDepthEdited(double depth);
+     void updateUI();
+     void setCurrentNode(KisNodeSP node);
+     void slotModelReset();
+@@ -163,6 +167,10 @@ private:
+     QPointer<KisColorLabelSelectorWidgetMenuWrapper> m_colorSelector;
+     QPointer<QWidgetAction> m_colorSelectorAction;
+     Ui_WdgLayerBox* m_wdgLayerBox;
++    QWidget *m_depthRow {nullptr};
++    QDoubleSpinBox *m_depthSpin {nullptr};
++    KisNodeWSP m_depthLayer;
++    KisSignalAutoConnectionsStore m_depthLayerConnections;
+     int m_newOpacity;
+     KisNodeSP m_changedOpacityNode;
+ 

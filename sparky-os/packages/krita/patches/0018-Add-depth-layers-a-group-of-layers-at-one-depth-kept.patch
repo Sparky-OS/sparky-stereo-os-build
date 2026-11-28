@@ -1,0 +1,393 @@
+From 8c46d615ad2481ffc2404f58dfb3e2f75e46fb85 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 28 Nov 2026 19:14:03 -0300
+Subject: [PATCH 18/20] Add depth layers: a group of layers at one depth, kept
+ in .kra
+Forwarded: no, Krita's README sets a moratorium on AI-assisted contributions; carried in the edition's fork,
+ https://invent.kde.org/danielcamposramos/krita
+
+A depth layer (KisDepthLayer) is a KisGroupLayer with a depth the artist
+sets, in pixels of separation in the image, three decimals and unclamped.
+Its arithmetic (rounding to three decimals, the value as text, each eye's
+move) is the stereo layer's shared model, libstereo-policy's
+stereo-depth.h (1.24.0), the same as GIMP's depth layers; Krita keeps no
+copy of it. A layer is at its nearest depth layer's depth, itself
+included: nesting never adds up.
+
+.kra keeps it as a group layer with its depth in the "depth-layer"
+attribute ("12.000"), so the file format's version is unchanged and a
+Krita without depth layers opens a plain group. A depth that cannot be
+read leaves a plain group and says so in the loader's warnings. The value
+changes through KisDepthLayerDepthCommand, one undo step.
+
+Built where the stereo layer is (Qt 6 on Linux); elsewhere nothing
+changes.
+
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ libs/image/CMakeLists.txt                     |   9 ++
+ libs/image/kis_depth_layer.cc                 | 149 ++++++++++++++++++
+ libs/image/kis_depth_layer.h                  |  92 +++++++++++
+ plugins/impex/libkra/kis_kra_loader.cpp       |  22 ++-
+ .../impex/libkra/kis_kra_savexml_visitor.cpp  |   9 ++
+ plugins/impex/libkra/kis_kra_tags.h           |   2 +
+ 6 files changed, 282 insertions(+), 1 deletion(-)
+ create mode 100644 libs/image/kis_depth_layer.cc
+ create mode 100644 libs/image/kis_depth_layer.h
+
+diff --git a/libs/image/CMakeLists.txt b/libs/image/CMakeLists.txt
+index 57737c1f..41376c6f 100644
+--- a/libs/image/CMakeLists.txt
++++ b/libs/image/CMakeLists.txt
+@@ -398,6 +398,15 @@ if(OpenEXR_FOUND)
+   target_link_libraries(kritaimage PUBLIC ${LINK_OPENEXR_LIB})
+ endif()
+ 
++# The depth layers of Sparky Stereo OS: a group of layers at one depth, whose arithmetic is the stereo
++# layer's shared model (libstereo-policy's stereo-depth.h), the same as GIMP's depth layers
++if (QT_MAJOR_VERSION STREQUAL "6" AND UNIX AND NOT APPLE AND NOT ANDROID)
++    find_package(StereoLayer 1.24 REQUIRED CONFIG)
++    target_sources(kritaimage PRIVATE kis_depth_layer.cc)
++    target_compile_definitions(kritaimage PUBLIC KRITA_HAS_DEPTH_LAYERS)
++    target_link_libraries(kritaimage PRIVATE Stereo::Policy)
++endif()
++
+ target_link_libraries(kritaimage PRIVATE ${FFTW3_LIBRARIES})
+ 
+ if(APPLE)
+diff --git a/libs/image/kis_depth_layer.cc b/libs/image/kis_depth_layer.cc
+new file mode 100644
+index 00000000..1531cf25
+--- /dev/null
++++ b/libs/image/kis_depth_layer.cc
+@@ -0,0 +1,149 @@
++/*
++ *  SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#include "kis_depth_layer.h"
++
++#include <cmath>
++
++#include <klocalizedstring.h>
++#include <KoID.h>
++
++#include <stereo-depth.h>
++
++#include "kis_image.h"
++
++KisDepthLayer::KisDepthLayer(KisImageWSP image, const QString &name, quint8 opacity, const KoColorSpace *colorSpace)
++    : KisGroupLayer(image, name, opacity, colorSpace)
++{
++}
++
++KisDepthLayer::KisDepthLayer(const KisDepthLayer &rhs)
++    : KisGroupLayer(rhs)
++    , m_depth(rhs.m_depth)
++{
++}
++
++KisDepthLayer::~KisDepthLayer()
++{
++}
++
++KisBaseNode::PropertyList KisDepthLayer::sectionModelProperties() const
++{
++    KisBaseNode::PropertyList l = KisGroupLayer::sectionModelProperties();
++    l << KisBaseNode::Property(KoID("depth-layer", i18nc("the depth of a depth layer, in pixels of separation", "Depth")), depthText());
++    return l;
++}
++
++double KisDepthLayer::depth() const
++{
++    return m_depth;
++}
++
++void KisDepthLayer::setDepth(double depth)
++{
++    if (!std::isfinite(depth)) return;
++
++    depth = stereo_depth_round(depth);
++    if (depth == m_depth) return;
++
++    m_depth = depth;
++    baseNodeChangedCallback();
++    // the 2D picture is the same; each eye's picture moves, and is made again from this update
++    setDirty();
++    Q_EMIT depthChanged(m_depth);
++}
++
++QString KisDepthLayer::depthText() const
++{
++    return depthText(m_depth);
++}
++
++QString KisDepthLayer::depthText(double depth)
++{
++    char text[STEREO_DEPTH_TEXT_SIZE];
++    if (stereo_depth_format(depth, text, sizeof(text)) < 0) {
++        return QString();
++    }
++    return QString::fromLatin1(text);
++}
++
++bool KisDepthLayer::parseDepth(const QString &text, double *depth)
++{
++    const QByteArray latin = text.trimmed().toLatin1();
++    double value = 0.0;
++    if (stereo_depth_parse(latin.constData(), &value) < 0) {
++        return false;
++    }
++    *depth = value;
++    return true;
++}
++
++double KisDepthLayer::eyeShift(double depth, int eye)
++{
++    return stereo_depth_eye_shift(depth, eye == 1 ? STEREO_DEPTH_EYE_RIGHT : STEREO_DEPTH_EYE_LEFT);
++}
++
++bool KisDepthLayer::shiftIsWhole(double dx)
++{
++    return stereo_depth_shift_is_whole(dx);
++}
++
++KisDepthLayer *KisDepthLayer::depthLayerOf(const KisNode *node)
++{
++    for (const KisNode *n = node; n; n = n->parent().data()) {
++        if (const KisDepthLayer *layer = qobject_cast<const KisDepthLayer*>(n)) {
++            return const_cast<KisDepthLayer*>(layer);
++        }
++    }
++    return nullptr;
++}
++
++double KisDepthLayer::depthOf(const KisNode *node)
++{
++    const KisDepthLayer *layer = depthLayerOf(node);
++    return layer ? layer->depth() : 0.0;
++}
++
++bool KisDepthLayer::hasDepthLayers(const KisNode *root)
++{
++    if (!root) return false;
++    for (KisNodeSP child = root->firstChild(); child; child = child->nextSibling()) {
++        if (qobject_cast<const KisDepthLayer*>(child.data()) || hasDepthLayers(child.data())) {
++            return true;
++        }
++    }
++    return false;
++}
++
++double KisDepthLayer::largestDepth(const KisNode *root)
++{
++    double largest = 0.0;
++    if (!root) return largest;
++    for (KisNodeSP child = root->firstChild(); child; child = child->nextSibling()) {
++        if (const KisDepthLayer *layer = qobject_cast<const KisDepthLayer*>(child.data())) {
++            largest = qMax(largest, std::fabs(layer->depth()));
++        }
++        largest = qMax(largest, largestDepth(child.data()));
++    }
++    return largest;
++}
++
++KisDepthLayerDepthCommand::KisDepthLayerDepthCommand(KisDepthLayerSP layer, double oldDepth, double newDepth, KUndo2Command *parent)
++    : KUndo2Command(kundo2_i18n("Set Depth"), parent)
++    , m_layer(layer)
++    , m_oldDepth(oldDepth)
++    , m_newDepth(newDepth)
++{
++}
++
++void KisDepthLayerDepthCommand::redo()
++{
++    m_layer->setDepth(m_newDepth);
++}
++
++void KisDepthLayerDepthCommand::undo()
++{
++    m_layer->setDepth(m_oldDepth);
++}
+diff --git a/libs/image/kis_depth_layer.h b/libs/image/kis_depth_layer.h
+new file mode 100644
+index 00000000..d42b2ce8
+--- /dev/null
++++ b/libs/image/kis_depth_layer.h
+@@ -0,0 +1,92 @@
++/*
++ *  SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#ifndef KIS_DEPTH_LAYER_H_
++#define KIS_DEPTH_LAYER_H_
++
++#include "kis_group_layer.h"
++#include <kundo2command.h>
++
++/**
++ * A depth layer: a group of layers at one depth the artist sets, in pixels of separation in the image
++ * (three decimals, unclamped). Each eye of a stereo canvas sees the group moved by half the value, the
++ * left eye to the left for a positive value (behind the screen), the right eye to the right; a layer in
++ * no depth layer stays at the screen, and a depth layer inside another is at its own value, never the
++ * sum. The value's arithmetic (rounding, its text, each eye's move) is the stereo layer's shared model,
++ * libstereo-policy's stereo-depth.h, the same as GIMP's depth layers.
++ *
++ * It is a group in every other respect: .kra saves it as a group layer with the value in the
++ * "depth-layer" attribute, so a Krita without depth layers opens a plain group.
++ */
++class KRITAIMAGE_EXPORT KisDepthLayer : public KisGroupLayer
++{
++    Q_OBJECT
++
++public:
++    KisDepthLayer(KisImageWSP image, const QString &name, quint8 opacity, const KoColorSpace *colorSpace = 0);
++    KisDepthLayer(const KisDepthLayer &rhs);
++    ~KisDepthLayer() override;
++
++    KisNodeSP clone() const override {
++        return KisNodeSP(new KisDepthLayer(*this));
++    }
++
++    KisBaseNode::PropertyList sectionModelProperties() const override;
++
++    /// The depth in pixels of separation, three decimals
++    double depth() const;
++    /**
++     * Sets the depth, rounded to three decimals by the shared model, and marks the layer changed so
++     * each eye's picture is made again. No undo: KisDepthLayerDepthCommand is the undoable change.
++     */
++    void setDepth(double depth);
++
++    /// The depth as text, three decimals in the C locale ("12.000"), as .kra keeps it
++    QString depthText() const;
++    static QString depthText(double depth);
++    /// Reads a depth written as depthText() (or any decimal number); false for anything else
++    static bool parseDepth(const QString &text, double *depth);
++
++    /// How far eye @p eye (0 left, 1 right) sees a layer at @p depth moved, in image pixels
++    static double eyeShift(double depth, int eye);
++    static bool shiftIsWhole(double dx);
++
++    /// The depth layer @p node is at: itself or its nearest ancestor that is one (never the sum), or null
++    static KisDepthLayer *depthLayerOf(const KisNode *node);
++    /// The depth @p node is at, 0 when it is in no depth layer
++    static double depthOf(const KisNode *node);
++    /// Whether the tree under @p root (not @p root itself) holds a depth layer
++    static bool hasDepthLayers(const KisNode *root);
++    /// The largest |depth| of the depth layers under @p root
++    static double largestDepth(const KisNode *root);
++
++Q_SIGNALS:
++    void depthChanged(double depth);
++
++private:
++    double m_depth {0.0};
++};
++
++typedef KisSharedPtr<KisDepthLayer> KisDepthLayerSP;
++
++/**
++ * The undoable change of a depth layer's depth: one step for a whole gesture of the pop or sink key, or
++ * for one edit of the value in the Layers docker.
++ */
++class KRITAIMAGE_EXPORT KisDepthLayerDepthCommand : public KUndo2Command
++{
++public:
++    KisDepthLayerDepthCommand(KisDepthLayerSP layer, double oldDepth, double newDepth, KUndo2Command *parent = 0);
++
++    void redo() override;
++    void undo() override;
++
++private:
++    KisDepthLayerSP m_layer;
++    double m_oldDepth;
++    double m_newDepth;
++};
++
++#endif // KIS_DEPTH_LAYER_H_
+diff --git a/plugins/impex/libkra/kis_kra_loader.cpp b/plugins/impex/libkra/kis_kra_loader.cpp
+index c540338f..f8913095 100644
+--- a/plugins/impex/libkra/kis_kra_loader.cpp
++++ b/plugins/impex/libkra/kis_kra_loader.cpp
+@@ -79,6 +79,9 @@
+ #include "kis_node_view_color_scheme.h"
+ #include "KisMirrorAxisConfig.h"
+ #include <kis_cursor_override_hijacker.h>
++#ifdef KRITA_HAS_DEPTH_LAYERS
++#include "kis_depth_layer.h"
++#endif
+ 
+ /*
+   Color model id comparison through the ages:
+@@ -1171,9 +1174,26 @@ KisNodeSP KisKraLoader::loadFileLayer(const QDomElement& element, KisImageSP ima
+ KisNodeSP KisKraLoader::loadGroupLayer(const QDomElement& element, KisImageSP image,
+                                        const QString& name, const KoColorSpace* cs, quint32 opacity)
+ {
+-    Q_UNUSED(element);
+     KisGroupLayer* layer;
+ 
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    // a group with a depth is a depth layer; a depth that cannot be read leaves a plain group, and says so
++    if (element.hasAttribute(DEPTH_LAYER)) {
++        const QString text = element.attribute(DEPTH_LAYER);
++        double depth = 0.0;
++        if (KisDepthLayer::parseDepth(text, &depth)) {
++            KisDepthLayer *depthLayer = new KisDepthLayer(image, name, opacity, cs);
++            depthLayer->setDepth(depth);
++            return depthLayer;
++        }
++        m_d->warningMessages.append(i18nc("Warning message on loading a .kra file",
++                                          "The depth of the group layer \"%1\" cannot be read (\"%2\"): it is opened as a plain group layer, at the screen.",
++                                          name, text));
++    }
++#else
++    Q_UNUSED(element);
++#endif
++
+     layer = new KisGroupLayer(image, name, opacity, cs);
+     Q_CHECK_PTR(layer);
+ 
+diff --git a/plugins/impex/libkra/kis_kra_savexml_visitor.cpp b/plugins/impex/libkra/kis_kra_savexml_visitor.cpp
+index ff9de809..5db43eb8 100644
+--- a/plugins/impex/libkra/kis_kra_savexml_visitor.cpp
++++ b/plugins/impex/libkra/kis_kra_savexml_visitor.cpp
+@@ -39,6 +39,9 @@
+ #include <KisReferenceImagesLayer.h>
+ #include "kis_keyframe_channel.h"
+ #include "kis_dom_utils.h"
++#ifdef KRITA_HAS_DEPTH_LAYERS
++#include "kis_depth_layer.h"
++#endif
+ 
+ using namespace KRA;
+ 
+@@ -160,6 +163,12 @@ bool KisSaveXmlVisitor::visit(KisGroupLayer *layer)
+         layerElement = m_doc.createElement(LAYER);
+         saveLayer(layerElement, GROUP_LAYER, layer);
+         layerElement.setAttribute(PASS_THROUGH_MODE, layer->passThroughMode());
++#ifdef KRITA_HAS_DEPTH_LAYERS
++        // a depth layer is a group with its depth: a Krita without depth layers opens a plain group
++        if (const KisDepthLayer *depthLayer = qobject_cast<const KisDepthLayer*>(layer)) {
++            layerElement.setAttribute(DEPTH_LAYER, depthLayer->depthText());
++        }
++#endif
+         layerElement.setAttribute(COLORSPACE_NAME, layer->colorSpace()->id());
+         layerElement.setAttribute(PROFILE, layer->colorSpace()->profile()->name());
+         m_elem.appendChild(layerElement);
+diff --git a/plugins/impex/libkra/kis_kra_tags.h b/plugins/impex/libkra/kis_kra_tags.h
+index 1adf33fc..b06e4531 100644
+--- a/plugins/impex/libkra/kis_kra_tags.h
++++ b/plugins/impex/libkra/kis_kra_tags.h
+@@ -117,6 +117,8 @@ const QString Y_TRANSLATION = "y_translation";
+ const QString ACTIVE = "active";
+ const QString LAYER_STYLE_UUID = "layerstyle";
+ const QString PASS_THROUGH_MODE = "passthrough";
++// a depth layer's depth, in pixels of separation, three decimals (KisDepthLayer::depthText())
++const QString DEPTH_LAYER = "depth-layer";
+ const QString KEYFRAME_FILE = "keyframes";
+ const QString PROOFINGPROFILENAME = "proofing-profile-name";
+ const QString PROOFINGMODEL = "proofing-model";

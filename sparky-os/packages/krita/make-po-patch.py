@@ -6,9 +6,13 @@
 # of the source the package builds. "Enable 3D" and "Display Settings…" are the stereo layer's words, in its own
 # translations (stereo-layer po/LANG/stereo-layer_qt.po); "canvas" is each catalogue's own word for Krita's canvas.
 # The two sentences of the 16-bit canvas surface carry the translations of ORDER 46c unchanged.
-#   make-po-patch.py PO_ROOT OUT
-#   PO_ROOT  the unpacked source's top folder (it holds po/LANG/krita.po)
-#   OUT      the patch to write (-p1, paths po/LANG/krita.po)
+# Milestone 2 (the depth layers) adds DEPTH_ENTRIES as a second patch, made against the catalogues as the first leaves
+# them, so the first stays as it was; the words GIMP's depth layers share are GIMP's translations (sparky-os/packages/
+# gimp/patches/stereo3d-depth-layers-po.patch), the rest uses each Krita catalogue's own terms.
+#   make-po-patch.py PO_ROOT OUT [DEPTH_OUT]
+#   PO_ROOT    the unpacked source's top folder (it holds po/LANG/krita.po)
+#   OUT        the patch to write (-p1, paths po/LANG/krita.po)
+#   DEPTH_OUT  the depth layers' patch, applied after OUT
 import difflib
 import sys
 from pathlib import Path
@@ -226,6 +230,165 @@ ENTRIES = [
 ]
 
 
+DEPTH = "the depth of a depth layer, in pixels of separation"
+DEPTH_ENTRIES = [
+    (DEPTH, "Depth", {
+        "de": "Tiefe", "es": "Profundidad", "fr": "Profondeur", "ja": "奥行き", "ko": "깊이", "pl": "Głębia",
+        "pt_BR": "Profundidade", "zh_CN": "深度", "zh_TW": "深度"}),
+    (DEPTH, "Depth:", {
+        "de": "Tiefe:", "es": "Profundidad:", "fr": "Profondeur :", "ja": "奥行き:", "ko": "깊이:", "pl": "Głębia:",
+        "pt_BR": "Profundidade:", "zh_CN": "深度：", "zh_TW": "深度："}),
+    (None, "Set Depth", {
+        "de": "Tiefe festlegen", "es": "Establecer la profundidad", "fr": "Définir la profondeur", "ja": "奥行きの設定",
+        "ko": "깊이 설정", "pl": "Ustawienie głębi", "pt_BR": "Definir profundidade", "zh_CN": "设置深度", "zh_TW": "設定深度"}),
+    ("Warning message on loading a .kra file",
+     "The depth of the group layer \"%1\" cannot be read (\"%2\"): it is opened as a plain group layer, at the screen.", {
+        "de": "Die Tiefe der Gruppenebene „%1“ kann nicht gelesen werden („%2“): Sie wird als einfache Gruppenebene geöffnet, in der Bildschirmebene.",
+        "es": "No se puede leer la profundidad de la capa de grupo «%1» («%2»): se abre como una capa de grupo normal, en el plano de la pantalla.",
+        "fr": "La profondeur du calque de groupe « %1 » ne peut pas être lue (« %2 ») : il est ouvert comme un simple calque de groupe, au plan de l’écran.",
+        "ja": "グループレイヤー「%1」の奥行きを読み取れません (「%2」)。通常のグループレイヤーとして画面の位置で開きます。",
+        "ko": "그룹 레이어 \"%1\"의 깊이를 읽을 수 없습니다(\"%2\"). 일반 그룹 레이어로 화면 위치에서 엽니다.",
+        "pl": "Nie można odczytać głębi warstwy grupy „%1” („%2”): zostaje otwarta jako zwykła warstwa grupy, na płaszczyźnie ekranu.",
+        "pt_BR": "A profundidade da camada de grupo \"%1\" não pode ser lida (\"%2\"): ela é aberta como uma camada de grupo comum, no plano da tela.",
+        "zh_CN": "无法读取图层组“%1”的深度（“%2”）：它将作为普通图层组在屏幕平面上打开。",
+        "zh_TW": "無法讀取群組圖層「%1」的深度（「%2」）：它會以一般群組圖層在螢幕平面上開啟。"}),
+    (None, "This picture is packed side by side or top and bottom, which shows its two views: its depth layers are shown at the screen.", {
+        "de": "Dieses Bild ist nebeneinander oder übereinander gepackt, was seine zwei Ansichten zeigt: Seine Tiefenebenen werden in der Bildschirmebene gezeigt.",
+        "es": "Esta imagen está empaquetada lado a lado o arriba y abajo, lo que muestra sus dos vistas: sus capas de profundidad se muestran en el plano de la pantalla.",
+        "fr": "Cette image est empaquetée côte à côte ou haut et bas, ce qui affiche ses deux vues : ses calques de profondeur sont affichés au plan de l’écran.",
+        "ja": "この画像はサイドバイサイドまたはトップアンドボトムで 2 つのビューを持つ形式です。奥行きレイヤーは画面の位置に表示されます。",
+        "ko": "이 그림은 두 시점을 나란히 또는 위아래로 담은 형식입니다. 깊이 레이어는 화면 위치에 표시됩니다.",
+        "pl": "Ten obraz jest spakowany obok siebie lub jeden nad drugim, co pokazuje jego dwa widoki: jego warstwy głębi są pokazywane na płaszczyźnie ekranu.",
+        "pt_BR": "Esta imagem está empacotada lado a lado ou em cima e embaixo, o que mostra suas duas vistas: suas camadas de profundidade são mostradas no plano da tela.",
+        "zh_CN": "此图片以左右或上下排列包含两个视图：其深度图层显示在屏幕平面上。",
+        "zh_TW": "此圖片以左右或上下排列包含兩個視圖：其深度圖層顯示在螢幕平面上。"}),
+    (None, "A layer with a layer style, or in a color space whose samples cannot be moved by a fraction of a pixel, "
+           "is shown in each eye moved by the whole pixel nearest its depth.", {
+        "de": "Eine Ebene mit Ebenenstil oder in einem Farbraum, dessen Werte nicht um Bruchteile eines Pixels verschoben werden können, "
+              "wird in jedem Auge um das ganze Pixel verschoben gezeigt, das ihrer Tiefe am nächsten liegt.",
+        "es": "Una capa con estilo de capa, o en un espacio de color cuyas muestras no pueden moverse una fracción de píxel, "
+              "se muestra en cada ojo movida el píxel entero más cercano a su profundidad.",
+        "fr": "Un calque avec un style de calque, ou dans un espace colorimétrique dont les échantillons ne peuvent pas être déplacés d’une fraction de pixel, "
+              "est affiché dans chaque œil déplacé du pixel entier le plus proche de sa profondeur.",
+        "ja": "レイヤースタイルを持つレイヤー、またはサンプルを 1 ピクセル未満で動かせない色空間のレイヤーは、"
+              "各目でその奥行きに最も近い整数ピクセル分だけ動かして表示されます。",
+        "ko": "레이어 스타일이 있는 레이어나 샘플을 픽셀 단위 이하로 옮길 수 없는 색 공간의 레이어는 "
+              "각 눈에서 깊이에 가장 가까운 정수 픽셀만큼 옮겨 표시됩니다.",
+        "pl": "Warstwa z wyglądem warstwy lub w przestrzeni barw, której próbek nie można przesunąć o ułamek piksela, "
+              "jest pokazywana w każdym oku przesunięta o cały piksel najbliższy jej głębi.",
+        "pt_BR": "Uma camada com estilo de camada, ou em um espaço de cor cujas amostras não podem ser movidas por uma fração de pixel, "
+                 "é mostrada em cada olho movida pelo pixel inteiro mais próximo de sua profundidade.",
+        "zh_CN": "带图层样式的图层，或其色彩空间的采样不能按小于一个像素移动的图层，在每只眼中按最接近其深度的整像素移动显示。",
+        "zh_TW": "具有圖層樣式的圖層，或其色彩空間的取樣無法以小於一個像素移動的圖層，在每隻眼中以最接近其深度的整數像素移動顯示。"}),
+    (None, "The effects of a group layer that holds layers at another depth are not shown in 3D.", {
+        "de": "Die Effekte einer Gruppenebene, die Ebenen in einer anderen Tiefe enthält, werden in 3D nicht gezeigt.",
+        "es": "Los efectos de una capa de grupo que contiene capas a otra profundidad no se muestran en 3D.",
+        "fr": "Les effets d’un calque de groupe qui contient des calques à une autre profondeur ne sont pas affichés en 3D.",
+        "ja": "別の奥行きのレイヤーを含むグループレイヤーのエフェクトは 3D では表示されません。",
+        "ko": "다른 깊이의 레이어를 담은 그룹 레이어의 효과는 3D로 표시되지 않습니다.",
+        "pl": "Efekty warstwy grupy, która zawiera warstwy na innej głębi, nie są pokazywane w 3D.",
+        "pt_BR": "Os efeitos de uma camada de grupo que contém camadas em outra profundidade não são mostrados em 3D.",
+        "zh_CN": "包含处于另一深度图层的图层组，其效果不在 3D 中显示。",
+        "zh_TW": "包含位於另一個深度之圖層的群組圖層，其效果不會以 3D 顯示。"}),
+    (None, "New Depth Layer", {
+        "de": "Neue Tiefenebene", "es": "Capa de profundidad nueva", "fr": "Nouveau calque de profondeur",
+        "ja": "新しい奥行きレイヤー", "ko": "새 깊이 레이어", "pl": "Nowa warstwa głębi", "pt_BR": "Nova camada de profundidade",
+        "zh_CN": "新建深度图层", "zh_TW": "新增深度圖層"}),
+    ("default name for a depth layer", "Depth Layer", {
+        "de": "Tiefenebene", "es": "Capa de profundidad", "fr": "Calque de profondeur", "ja": "奥行きレイヤー",
+        "ko": "깊이 레이어", "pl": "Warstwa głębi", "pt_BR": "Camada de profundidade", "zh_CN": "深度图层", "zh_TW": "深度圖層"}),
+    (None, "To pop or sink a depth layer, select it or a layer in it.", {
+        "de": "Um eine Tiefenebene hervorzuholen oder zu versenken, wählen Sie sie oder eine Ebene darin aus.",
+        "es": "Para sacar o hundir una capa de profundidad, selecciónela o una capa dentro de ella.",
+        "fr": "Pour avancer ou enfoncer un calque de profondeur, sélectionnez-le ou un calque qu’il contient.",
+        "ja": "奥行きレイヤーを手前へ出したり奥へ沈めたりするには、そのレイヤーかその中のレイヤーを選択してください。",
+        "ko": "깊이 레이어를 앞으로 내거나 뒤로 보내려면 그 레이어나 그 안의 레이어를 선택하십시오.",
+        "pl": "Aby wysunąć lub zagłębić warstwę głębi, zaznacz ją lub warstwę w niej.",
+        "pt_BR": "Para projetar ou afundar uma camada de profundidade, selecione-a ou uma camada dentro dela.",
+        "zh_CN": "要前移或后移深度图层，请选择它或其中的图层。",
+        "zh_TW": "要前移或後移深度圖層，請選取它或其中的圖層。"}),
+    (None, "Depth Layer", {
+        "de": "Tiefenebene", "es": "Capa de profundidad", "fr": "Calque de profondeur", "ja": "奥行きレイヤー",
+        "ko": "깊이 레이어", "pl": "Warstwa głębi", "pt_BR": "Camada de profundidade", "zh_CN": "深度图层", "zh_TW": "深度圖層"}),
+    (None, "The <i>Depth Layer</i> action turns the pointer's movement into the depth of the depth layer the selected layer is in: "
+           "<i>Pop</i> brings it nearer, <i>Sink</i> sends it further, a tenth of a pixel of separation for each pixel moved.", {
+        "de": "Die Aktion <i>Tiefenebene</i> macht aus der Bewegung des Zeigers die Tiefe der Tiefenebene, in der die ausgewählte Ebene liegt: "
+              "<i>Hervorholen</i> bringt sie näher, <i>Versenken</i> schickt sie weiter weg, ein Zehntel Pixel Abstand für jedes bewegte Pixel.",
+        "es": "La acción <i>Capa de profundidad</i> convierte el movimiento del puntero en la profundidad de la capa de profundidad que contiene la capa seleccionada: "
+              "<i>Sacar</i> la acerca, <i>Hundir</i> la aleja, una décima de píxel de separación por cada píxel recorrido.",
+        "fr": "L’action <i>Calque de profondeur</i> transforme le mouvement du pointeur en profondeur du calque de profondeur qui contient le calque sélectionné : "
+              "<i>Avancer</i> le rapproche, <i>Enfoncer</i> l’éloigne, un dixième de pixel de séparation pour chaque pixel parcouru.",
+        "ja": "<i>奥行きレイヤー</i>アクションは、ポインターの動きを選択中のレイヤーを含む奥行きレイヤーの奥行きに変えます。"
+              "<i>手前へ</i>は近づけ、<i>奥へ</i>は遠ざけます。動いた 1 ピクセルごとに視差 0.1 ピクセルです。",
+        "ko": "<i>깊이 레이어</i> 동작은 포인터의 움직임을 선택한 레이어가 속한 깊이 레이어의 깊이로 바꿉니다. "
+              "<i>앞으로</i>는 가깝게, <i>뒤로</i>는 멀게 하며, 움직인 1픽셀마다 시차 0.1픽셀입니다.",
+        "pl": "Działanie <i>Warstwa głębi</i> zamienia ruch wskaźnika na głębię warstwy głębi, w której jest zaznaczona warstwa: "
+              "<i>Wysuń</i> przybliża ją, <i>Zagłęb</i> oddala, o jedną dziesiątą piksela separacji na każdy przesunięty piksel.",
+        "pt_BR": "A ação <i>Camada de profundidade</i> transforma o movimento do ponteiro na profundidade da camada de profundidade onde está a camada selecionada: "
+                 "<i>Projetar</i> a aproxima, <i>Afundar</i> a afasta, um décimo de pixel de separação para cada pixel percorrido.",
+        "zh_CN": "<i>深度图层</i>动作把指针的移动变为所选图层所在深度图层的深度：<i>前移</i>使其更近，<i>后移</i>使其更远，每移动一个像素视差变化 0.1 像素。",
+        "zh_TW": "<i>深度圖層</i>動作把指標的移動變為所選圖層所在深度圖層的深度：<i>前移</i>使其更近，<i>後移</i>使其更遠，每移動一個像素視差變化 0.1 像素。"}),
+    ("the depth layer comes nearer", "Pop", {
+        "de": "Hervorholen", "es": "Sacar", "fr": "Avancer", "ja": "手前へ", "ko": "앞으로", "pl": "Wysuń",
+        "pt_BR": "Projetar", "zh_CN": "前移", "zh_TW": "前移"}),
+    ("the depth layer goes further", "Sink", {
+        "de": "Versenken", "es": "Hundir", "fr": "Enfoncer", "ja": "奥へ", "ko": "뒤로", "pl": "Zagłęb",
+        "pt_BR": "Afundar", "zh_CN": "后移", "zh_TW": "後移"}),
+    (None, "The depth of the depth layer, in pixels of separation: positive behind the screen, negative in front of it", {
+        "de": "Die Tiefe der Tiefenebene in Pixeln Abstand: positiv hinter dem Bildschirm, negativ davor",
+        "es": "La profundidad de la capa de profundidad, en píxeles de separación: positiva detrás de la pantalla, negativa delante de ella",
+        "fr": "La profondeur du calque de profondeur, en pixels de séparation : positive derrière l’écran, négative devant",
+        "ja": "奥行きレイヤーの奥行き (視差のピクセル数)。正の値は画面の奥、負の値は画面の手前",
+        "ko": "깊이 레이어의 깊이(시차 픽셀): 양수는 화면 뒤, 음수는 화면 앞",
+        "pl": "Głębia warstwy głębi w pikselach separacji: dodatnia za ekranem, ujemna przed nim",
+        "pt_BR": "A profundidade da camada de profundidade, em pixels de separação: positiva atrás da tela, negativa à frente dela",
+        "zh_CN": "深度图层的深度，以视差像素计：正值在屏幕之后，负值在屏幕之前",
+        "zh_TW": "深度圖層的深度，以視差像素計：正值在螢幕之後，負值在螢幕之前"}),
+    ("action", "New Depth Layer", {
+        "de": "Neue Tiefenebene", "es": "Capa de profundidad nueva", "fr": "Nouveau calque de profondeur",
+        "ja": "新しい奥行きレイヤー", "ko": "새 깊이 레이어", "pl": "Nowa warstwa głębi", "pt_BR": "Nova camada de profundidade",
+        "zh_CN": "新建深度图层", "zh_TW": "新增深度圖層"}),
+    ("action", "Put the selected layers into a new depth layer, which holds them at one depth", {
+        "de": "Die ausgewählten Ebenen in eine neue Tiefenebene legen, die sie in einer Tiefe hält",
+        "es": "Pone las capas seleccionadas en una capa de profundidad nueva, que las mantiene a una misma profundidad",
+        "fr": "Place les calques sélectionnés dans un nouveau calque de profondeur, qui les tient à une même profondeur",
+        "ja": "選択したレイヤーを、1 つの奥行きに保つ新しい奥行きレイヤーに入れます",
+        "ko": "선택한 레이어를 하나의 깊이에 두는 새 깊이 레이어에 넣습니다",
+        "pl": "Umieść zaznaczone warstwy w nowej warstwie głębi, która utrzymuje je na jednej głębi",
+        "pt_BR": "Coloca as camadas selecionadas em uma nova camada de profundidade, que as mantém em uma só profundidade",
+        "zh_CN": "将所选图层放入新的深度图层，使它们处于同一深度",
+        "zh_TW": "將所選圖層放入新的深度圖層，使它們位於同一深度"}),
+    ("action", "Pop the Depth Layer", {
+        "de": "Tiefenebene hervorholen", "es": "Sacar la capa de profundidad", "fr": "Avancer le calque de profondeur",
+        "ja": "奥行きレイヤーを手前へ", "ko": "깊이 레이어를 앞으로", "pl": "Wysuń warstwę głębi",
+        "pt_BR": "Projetar a camada de profundidade", "zh_CN": "前移深度图层", "zh_TW": "前移深度圖層"}),
+    ("action", "Hold the key and drag over the canvas to bring the depth layer forward; from the menu, one pixel", {
+        "de": "Taste halten und über die Leinwand ziehen, um die Tiefenebene nach vorn zu holen; aus dem Menü um ein Pixel",
+        "es": "Mantenga la tecla pulsada y arrastre sobre el lienzo para traer la capa de profundidad hacia delante; desde el menú, un píxel",
+        "fr": "Maintenez la touche et glissez sur le tableau pour avancer le calque de profondeur ; depuis le menu, d’un pixel",
+        "ja": "キーを押したままキャンバス上をドラッグすると奥行きレイヤーが手前に来ます。メニューからは 1 ピクセル",
+        "ko": "키를 누른 채 캔버스 위를 끌면 깊이 레이어가 앞으로 옵니다. 메뉴에서는 1픽셀",
+        "pl": "Przytrzymaj klawisz i przeciągnij po płótnie, aby przybliżyć warstwę głębi; z menu o jeden piksel",
+        "pt_BR": "Mantenha a tecla pressionada e arraste sobre a tela de pintura para trazer a camada de profundidade para a frente; pelo menu, um pixel",
+        "zh_CN": "按住此键并在画布上拖动可将深度图层前移；从菜单则移动一个像素",
+        "zh_TW": "按住此鍵並在畫布上拖曳可將深度圖層前移；從選單則移動一個像素"}),
+    ("action", "Sink the Depth Layer", {
+        "de": "Tiefenebene versenken", "es": "Hundir la capa de profundidad", "fr": "Enfoncer le calque de profondeur",
+        "ja": "奥行きレイヤーを奥へ", "ko": "깊이 레이어를 뒤로", "pl": "Zagłęb warstwę głębi",
+        "pt_BR": "Afundar a camada de profundidade", "zh_CN": "后移深度图层", "zh_TW": "後移深度圖層"}),
+    ("action", "Hold the key and drag over the canvas to send the depth layer back; from the menu, one pixel", {
+        "de": "Taste halten und über die Leinwand ziehen, um die Tiefenebene nach hinten zu versenken; aus dem Menü um ein Pixel",
+        "es": "Mantenga la tecla pulsada y arrastre sobre el lienzo para llevar la capa de profundidad hacia atrás; desde el menú, un píxel",
+        "fr": "Maintenez la touche et glissez sur le tableau pour enfoncer le calque de profondeur ; depuis le menu, d’un pixel",
+        "ja": "キーを押したままキャンバス上をドラッグすると奥行きレイヤーが奥へ下がります。メニューからは 1 ピクセル",
+        "ko": "키를 누른 채 캔버스 위를 끌면 깊이 레이어가 뒤로 갑니다. 메뉴에서는 1픽셀",
+        "pl": "Przytrzymaj klawisz i przeciągnij po płótnie, aby oddalić warstwę głębi; z menu o jeden piksel",
+        "pt_BR": "Mantenha a tecla pressionada e arraste sobre a tela de pintura para levar a camada de profundidade para trás; pelo menu, um pixel",
+        "zh_CN": "按住此键并在画布上拖动可将深度图层后移；从菜单则移动一个像素",
+        "zh_TW": "按住此鍵並在畫布上拖曳可將深度圖層後移；從選單則移動一個像素"}),
+]
+
+
 def quote(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -238,24 +401,38 @@ def entry(context, msgid, msgstr):
     return "\n".join(lines) + "\n"
 
 
+def appended(old, entries, lang):
+    new = old if old.endswith("\n") else old + "\n"
+    for context, msgid, translations in entries:
+        key = ("msgctxt " + quote(context) + "\n" if context else "") + "msgid " + quote(msgid) + "\n"
+        if "\n" + key in "\n" + old:
+            raise SystemExit(f"{lang}: {msgid!r} is in Krita's catalogue already; take its translation instead")
+        new += entry(context, msgid, translations[lang])
+    return new
+
+
 def main():
     root, out = Path(sys.argv[1]), Path(sys.argv[2])
-    for context, msgid, translations in ENTRIES:
+    depth_out = Path(sys.argv[3]) if len(sys.argv) > 3 else None
+    for context, msgid, translations in ENTRIES + DEPTH_ENTRIES:
         missing = set(LANGS) - set(translations)
         assert not missing, (msgid, missing)
-    patch = []
+    keys = [(c, m) for c, m, _t in ENTRIES + DEPTH_ENTRIES]
+    assert len(keys) == len(set(keys)), "an entry twice"
+    patch, depth_patch = [], []
     for lang in LANGS:
         path = root / "po" / lang / "krita.po"
         old = path.read_text(encoding="utf-8")
-        new = old if old.endswith("\n") else old + "\n"
-        for context, msgid, translations in ENTRIES:
-            key = ("msgctxt " + quote(context) + "\n" if context else "") + "msgid " + quote(msgid) + "\n"
-            if "\n" + key in "\n" + old:
-                raise SystemExit(f"{lang}: {msgid!r} is in Krita's catalogue already; take its translation instead")
-            new += entry(context, msgid, translations[lang])
+        new = appended(old, ENTRIES, lang)
         patch += difflib.unified_diff(old.splitlines(keepends=True), new.splitlines(keepends=True),
                                       f"a/po/{lang}/krita.po", f"b/po/{lang}/krita.po", n=3)
+        if depth_out:
+            deeper = appended(new, DEPTH_ENTRIES, lang)
+            depth_patch += difflib.unified_diff(new.splitlines(keepends=True), deeper.splitlines(keepends=True),
+                                                f"a/po/{lang}/krita.po", f"b/po/{lang}/krita.po", n=3)
     out.write_text("".join(patch), encoding="utf-8")
+    if depth_out:
+        depth_out.write_text("".join(depth_patch), encoding="utf-8")
 
 
 if __name__ == "__main__":
