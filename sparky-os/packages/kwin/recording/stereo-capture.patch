@@ -1,0 +1,547 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 22be536..67ae0cb 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -246,7 +246,7 @@ add_feature_info(StereoProtocolsInTree KWIN_STEREO_PROTOCOLS_IN_TREE "Stereo 3D
+ 
+ set(KWIN_SCREENCAST_PROTOCOLS_DIR ${PLASMA_WAYLAND_PROTOCOLS_DIR})
+ file(READ ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml _kwin_screencast_xml)
+-if(NOT _kwin_screencast_xml MATCHES "stream_virtual_output_with_properties")
++if(NOT _kwin_screencast_xml MATCHES "force_mono")
+     set(KWIN_SCREENCAST_PROTOCOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/wayland/protocols/stereo)
+ endif()
+ unset(_kwin_screencast_xml)
+diff --git a/src/plugins/screencast/outputscreencastsource.cpp b/src/plugins/screencast/outputscreencastsource.cpp
+index c3d6e9e..53a032c 100644
+--- a/src/plugins/screencast/outputscreencastsource.cpp
++++ b/src/plugins/screencast/outputscreencastsource.cpp
+@@ -45,8 +45,8 @@
+ namespace KWin
+ {
+ 
+-OutputScreenCastSource::OutputScreenCastSource(LogicalOutput *output, std::optional<pid_t> pidToHide)
+-    : ScreenCastSource()
++OutputScreenCastSource::OutputScreenCastSource(LogicalOutput *output, std::optional<pid_t> pidToHide, bool stereo)
++    : ScreenCastSource(stereo)
+     , m_output(output)
+     , m_pidToHide(pidToHide)
+ {
+@@ -175,11 +175,11 @@ QPoint OutputScreenCastSource::renderOffset() const
+ 
+ QSize OutputScreenCastSource::textureSize() const
+ {
+-    if (isSplitEyeCapture(backendOutput())) {
++    if (m_panel && isSplitEyeCapture(m_panel)) {
+         const QSize eye = backendOutput()->viewSize();
+         return QSize(eye.width() * 2, eye.height());
+     }
+-    return m_panel ? m_panel->pixelSize() : m_output->pixelSize();
++    return m_panel ? m_panel->pixelSize() : packedSize(m_output->pixelSize());
+ }
+ 
+ qreal OutputScreenCastSource::devicePixelRatio() const
+@@ -209,12 +209,24 @@ Region OutputScreenCastSource::render(QImage *target, const Region &bufferRepair
+ 
+ Region OutputScreenCastSource::render(GLFramebuffer *target, const Region &bufferRepair)
+ {
+-    if (isSplitEyeCapture(backendOutput())) {
++    if (m_panel && isSplitEyeCapture(m_panel)) {
+         return renderStereo(target);
+     }
+-    if (const auto layout = networkFormat(backendOutput())) {
+-        return renderNetworkFormat(target, *layout);
++    if (m_panel) {
++        if (const auto layout = networkFormat(m_panel)) {
++            return renderNetworkFormat(target, *layout);
++        }
++    }
++    if (isStereo()) {
++        return renderStereoPair(target, [this](GLFramebuffer *eye) {
++            return renderView(eye, Rect(QPoint(), eye->size()));
++        });
+     }
++    return renderView(target, bufferRepair);
++}
++
++Region OutputScreenCastSource::renderView(GLFramebuffer *target, const Region &bufferRepair)
++{
+     m_layer->setFramebuffer(target, bufferRepair & Rect(QPoint(), target->size()));
+     if (!m_layer->preparePresentationTest()) {
+         return Region{};
+@@ -232,7 +244,7 @@ Region OutputScreenCastSource::render(GLFramebuffer *target, const Region &buffe
+     if (!m_layer->endFrame(repaints, bufferDamage, nullptr)) {
+         return Region{};
+     }
+-    return bufferDamage;
++    return isStereo() ? repaints : bufferDamage;
+ }
+ 
+ bool OutputScreenCastSource::copyStereoEyes(const RenderTarget &target, GLFramebuffer *streamTarget)
+diff --git a/src/plugins/screencast/outputscreencastsource.h b/src/plugins/screencast/outputscreencastsource.h
+index ed05dfc..4f4b8ae 100644
+--- a/src/plugins/screencast/outputscreencastsource.h
++++ b/src/plugins/screencast/outputscreencastsource.h
+@@ -27,7 +27,7 @@ class OutputScreenCastSource : public ScreenCastSource
+     Q_OBJECT
+ 
+ public:
+-    explicit OutputScreenCastSource(LogicalOutput *output, std::optional<pid_t> pidToHide);
++    explicit OutputScreenCastSource(LogicalOutput *output, std::optional<pid_t> pidToHide, bool stereo = false);
+     explicit OutputScreenCastSource(BackendOutput *panel, std::optional<pid_t> pidToHide);
+     ~OutputScreenCastSource() override;
+ 
+@@ -50,6 +50,7 @@ public:
+     RectF mapFromGlobal(const RectF &rect) const override;
+ 
+ private:
++    Region renderView(GLFramebuffer *target, const Region &bufferRepair);
+     Region renderStereo(GLFramebuffer *target);
+     Region renderNetworkFormat(GLFramebuffer *target, OutputModeline::Flag layout);
+     bool copyStereoEyes(const RenderTarget &target, GLFramebuffer *streamTarget);
+diff --git a/src/plugins/screencast/regionscreencastsource.cpp b/src/plugins/screencast/regionscreencastsource.cpp
+index a9fefd9..cc9b0ec 100644
+--- a/src/plugins/screencast/regionscreencastsource.cpp
++++ b/src/plugins/screencast/regionscreencastsource.cpp
+@@ -23,8 +23,8 @@
+ namespace KWin
+ {
+ 
+-RegionScreenCastSource::RegionScreenCastSource(const Rect &region, qreal scale, std::optional<pid_t> pidToHide)
+-    : ScreenCastSource()
++RegionScreenCastSource::RegionScreenCastSource(const Rect &region, qreal scale, std::optional<pid_t> pidToHide, bool stereo)
++    : ScreenCastSource(stereo)
+     , m_region(region)
+     , m_scale(scale)
+     , m_pidToHide(pidToHide)
+@@ -50,7 +50,7 @@ RegionScreenCastSource::~RegionScreenCastSource()
+ 
+ QSize RegionScreenCastSource::textureSize() const
+ {
+-    return m_region.size() * m_scale;
++    return packedSize(m_region.size() * m_scale);
+ }
+ 
+ qreal RegionScreenCastSource::devicePixelRatio() const
+@@ -79,6 +79,16 @@ void RegionScreenCastSource::setRenderCursor(bool enable)
+ Region RegionScreenCastSource::render(GLFramebuffer *target, const Region &bufferRepair)
+ {
+     m_last = std::chrono::steady_clock::now().time_since_epoch();
++    if (isStereo()) {
++        return renderStereoPair(target, [this](GLFramebuffer *eye) {
++            return renderView(eye, Rect(QPoint(), eye->size()));
++        });
++    }
++    return renderView(target, bufferRepair);
++}
++
++Region RegionScreenCastSource::renderView(GLFramebuffer *target, const Region &bufferRepair)
++{
+     m_layer->setFramebuffer(target, bufferRepair & Rect(QPoint(), target->size()));
+     if (!m_layer->preparePresentationTest()) {
+         return Region{};
+@@ -96,7 +106,7 @@ Region RegionScreenCastSource::render(GLFramebuffer *target, const Region &buffe
+     if (!m_layer->endFrame(repaints, bufferDamage, nullptr)) {
+         return Region{};
+     }
+-    return bufferDamage;
++    return isStereo() ? repaints : bufferDamage;
+ }
+ 
+ Region RegionScreenCastSource::render(QImage *target, const Region &bufferRepair)
+diff --git a/src/plugins/screencast/regionscreencastsource.h b/src/plugins/screencast/regionscreencastsource.h
+index b9fd361..dd6ca5e 100644
+--- a/src/plugins/screencast/regionscreencastsource.h
++++ b/src/plugins/screencast/regionscreencastsource.h
+@@ -22,7 +22,7 @@ class RegionScreenCastSource : public ScreenCastSource
+     Q_OBJECT
+ 
+ public:
+-    explicit RegionScreenCastSource(const Rect &region, qreal scale, std::optional<pid_t> pidToHide);
++    explicit RegionScreenCastSource(const Rect &region, qreal scale, std::optional<pid_t> pidToHide, bool stereo = false);
+     ~RegionScreenCastSource() override;
+ 
+     quint32 drmFormat() const override;
+@@ -45,6 +45,7 @@ public:
+     RectF mapFromGlobal(const RectF &rect) const override;
+ 
+ private:
++    Region renderView(GLFramebuffer *target, const Region &bufferRepair);
+     const Rect m_region;
+     const qreal m_scale;
+     const std::optional<pid_t> m_pidToHide;
+diff --git a/src/plugins/screencast/screencastmanager.cpp b/src/plugins/screencast/screencastmanager.cpp
+index 353a594..4e28929 100644
+--- a/src/plugins/screencast/screencastmanager.cpp
++++ b/src/plugins/screencast/screencastmanager.cpp
+@@ -26,6 +26,8 @@
+ 
+ #include <KLocalizedString>
+ 
++#include <algorithm>
++
+ namespace KWin
+ {
+ 
+@@ -64,7 +66,8 @@ void ScreencastManager::streamWindow(ScreencastStreamV1Interface *waylandStream,
+         return;
+     }
+ 
+-    auto stream = new ScreenCastStream(new WindowScreenCastSource(window), getPipewireConnection(), this);
++    const bool stereo = !waylandStream->forceMono() && window->output()->hasStereoEyes();
++    auto stream = new ScreenCastStream(new WindowScreenCastSource(window, stereo), getPipewireConnection(), this);
+     stream->setObjectName(window->desktopFileName());
+     stream->setCursorMode(mode);
+ 
+@@ -155,7 +158,8 @@ void ScreencastManager::streamOutput(ScreencastStreamV1Interface *waylandStream,
+         return;
+     }
+ 
+-    auto stream = new ScreenCastStream(new OutputScreenCastSource(streamOutput, getPid(waylandStream)), getPipewireConnection(), this);
++    const bool stereo = !waylandStream->forceMono() && streamOutput->hasStereoEyes();
++    auto stream = new ScreenCastStream(new OutputScreenCastSource(streamOutput, getPid(waylandStream), stereo), getPipewireConnection(), this);
+     stream->setObjectName(streamOutput->name());
+     stream->setCursorMode(mode);
+ 
+@@ -197,7 +201,10 @@ void ScreencastManager::streamRegion(ScreencastStreamV1Interface *waylandStream,
+         scale = devicePixelRatioForRegion(geometry);
+     }
+ 
+-    auto source = new RegionScreenCastSource(geometry, scale, getPid(waylandStream));
++    const bool stereo = !waylandStream->forceMono() && std::ranges::any_of(workspace()->outputs(), [&geometry](LogicalOutput *output) {
++        return output->hasStereoEyes() && output->geometry().intersects(geometry);
++    });
++    auto source = new RegionScreenCastSource(geometry, scale, getPid(waylandStream), stereo);
+     auto stream = new ScreenCastStream(source, getPipewireConnection(), this);
+     stream->setObjectName(rectToString(geometry));
+     stream->setCursorMode(mode);
+diff --git a/src/plugins/screencast/screencastsource.cpp b/src/plugins/screencast/screencastsource.cpp
+index df6bcb1..4bf44d3 100644
+--- a/src/plugins/screencast/screencastsource.cpp
++++ b/src/plugins/screencast/screencastsource.cpp
+@@ -6,13 +6,75 @@
+ 
+ #include "screencastsource.h"
+ 
++#include "core/region.h"
++#include "main.h"
++#include "opengl/glframebuffer.h"
++#include "opengl/gltexture.h"
++#include "scene/itemrenderer.h"
++#include "scene/workspacescene.h"
++
++#include <QScopeGuard>
++
+ namespace KWin
+ {
+ 
+-ScreenCastSource::ScreenCastSource()
++ScreenCastSource::ScreenCastSource(bool stereo)
++    : m_stereo(stereo)
+ {
+ }
+ 
++ScreenCastSource::~ScreenCastSource() = default;
++
++bool ScreenCastSource::isStereo() const
++{
++    return m_stereo;
++}
++
++QSize ScreenCastSource::packedSize(const QSize &eyeSize) const
++{
++    return QSize(eyeSize.width() * (m_stereo ? 2 : 1), eyeSize.height());
++}
++
++Region ScreenCastSource::renderStereoPair(GLFramebuffer *target, const std::function<Region(GLFramebuffer *)> &renderEye)
++{
++    const QSize size = target->size();
++    const QSize eyeSize(size.width() / 2, size.height());
++    if (size.width() % 2) {
++        return {};
++    }
++    if (!m_pairEyeTexture || m_pairEyeTexture->size() != eyeSize) {
++        m_pairEyeFramebuffer.reset();
++        m_pairEyeTexture = GLTexture::allocate(GL_RGBA8, eyeSize);
++        if (!m_pairEyeTexture) {
++            return {};
++        }
++        m_pairEyeFramebuffer = std::make_unique<GLFramebuffer>(m_pairEyeTexture.get());
++    }
++    if (!m_pairEyeFramebuffer->valid()) {
++        return {};
++    }
++    m_pairEyeTexture->setContentTransform(target->colorAttachment()->contentTransform());
++
++    auto renderer = kwinApp()->scene()->renderer();
++    const auto previousEye = renderer->stereoEye();
++    const bool previousCapture = renderer->stereoCapture();
++    const auto restore = qScopeGuard([&] {
++        renderer->setStereoEye(previousEye);
++        renderer->setStereoCapture(previousCapture);
++    });
++    renderer->setStereoCapture(true);
++    for (int eye = 0; eye < 2; ++eye) {
++        renderer->setStereoEye(eye == 0 ? StereoEye::Left : StereoEye::Right);
++        if (renderEye(m_pairEyeFramebuffer.get()).isEmpty()) {
++            return {};
++        }
++        GLFramebuffer::pushFramebuffer(m_pairEyeFramebuffer.get());
++        target->blitFromFramebuffer(Rect(QPoint(), eyeSize), Rect(QPoint(eye * eyeSize.width(), 0), eyeSize), GL_NEAREST);
++        GLFramebuffer::popFramebuffer();
++    }
++    return Rect(QPoint(), size);
++}
++
+ } // namespace KWin
+ 
+ #include "moc_screencastsource.cpp"
+diff --git a/src/plugins/screencast/screencastsource.h b/src/plugins/screencast/screencastsource.h
+index c15f812..696794f 100644
+--- a/src/plugins/screencast/screencastsource.h
++++ b/src/plugins/screencast/screencastsource.h
+@@ -7,6 +7,8 @@
+ #pragma once
+ 
+ #include <QObject>
++#include <functional>
++#include <memory>
+ 
+ class QImage;
+ 
+@@ -24,7 +26,10 @@ class ScreenCastSource : public QObject
+     Q_OBJECT
+ 
+ public:
+-    explicit ScreenCastSource();
++    explicit ScreenCastSource(bool stereo = false);
++    ~ScreenCastSource() override;
++
++    bool isStereo() const;
+ 
+     virtual uint refreshRate() const = 0;
+     virtual quint32 drmFormat() const = 0;
+@@ -44,6 +49,15 @@ public:
+     virtual QPointF mapFromGlobal(const QPointF &point) const = 0;
+     virtual RectF mapFromGlobal(const RectF &rect) const = 0;
+ 
++protected:
++    QSize packedSize(const QSize &eyeSize) const;
++    Region renderStereoPair(GLFramebuffer *target, const std::function<Region(GLFramebuffer *)> &renderEye);
++
++private:
++    const bool m_stereo;
++    std::unique_ptr<GLTexture> m_pairEyeTexture;
++    std::unique_ptr<GLFramebuffer> m_pairEyeFramebuffer;
++
+ Q_SIGNALS:
+     void frame();
+     void closed();
+diff --git a/src/plugins/screencast/screencaststream.cpp b/src/plugins/screencast/screencaststream.cpp
+index 45e0f56..35ae958 100644
+--- a/src/plugins/screencast/screencaststream.cpp
++++ b/src/plugins/screencast/screencaststream.cpp
+@@ -412,7 +412,11 @@ uint64_t ScreenCastStream::objectSerial() const
+ bool ScreenCastStream::createStream()
+ {
+     const QByteArray objname = "kwin-screencast-" + objectName().toUtf8();
+-    m_pwStream = pw_stream_new(m_pwCore->pwCore, objname, nullptr);
++    auto properties = pw_properties_new(nullptr, nullptr);
++    if (m_source->isStereo()) {
++        pw_properties_set(properties, "kwin.screencast.stereo-layout", "side-by-side-left-first");
++    }
++    m_pwStream = pw_stream_new(m_pwCore->pwCore, objname, properties);
+ 
+     const auto supported = Compositor::self()->backend()->supportedFormats();
+     auto itModifiers = supported.constFind(m_source->drmFormat());
+@@ -779,6 +783,13 @@ spa_pod *ScreenCastStream::buildFormat(struct spa_pod_builder *b, enum spa_video
+     spa_pod_builder_add(b, SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video), 0);
+     spa_pod_builder_add(b, SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw), 0);
+     spa_pod_builder_add(b, SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(resolution), 0);
++    if (m_source->isStereo()) {
++        spa_pod_builder_add(b,
++                            SPA_FORMAT_VIDEO_views, SPA_POD_Int(2),
++                            SPA_FORMAT_VIDEO_multiviewMode, SPA_POD_Id(SPA_VIDEO_MULTIVIEW_MODE_SIDE_BY_SIDE),
++                            SPA_FORMAT_VIDEO_multiviewFlags, SPA_POD_Id(SPA_VIDEO_MULTIVIEW_FLAGS_NONE),
++                            0);
++    }
+     spa_pod_builder_add(b, SPA_FORMAT_VIDEO_framerate, SPA_POD_Fraction(defaultFramerate), 0);
+     spa_pod_builder_add(b, SPA_FORMAT_VIDEO_maxFramerate,
+                         SPA_POD_CHOICE_RANGE_Fraction(
+diff --git a/src/plugins/screencast/windowscreencastsource.cpp b/src/plugins/screencast/windowscreencastsource.cpp
+index f1ec191..9c15f95 100644
+--- a/src/plugins/screencast/windowscreencastsource.cpp
++++ b/src/plugins/screencast/windowscreencastsource.cpp
+@@ -27,8 +27,8 @@
+ namespace KWin
+ {
+ 
+-WindowScreenCastSource::WindowScreenCastSource(Window *window)
+-    : ScreenCastSource()
++WindowScreenCastSource::WindowScreenCastSource(Window *window, bool stereo)
++    : ScreenCastSource(stereo)
+ {
+     add(window);
+ 
+@@ -93,7 +93,7 @@ quint32 WindowScreenCastSource::drmFormat() const
+ 
+ QSize WindowScreenCastSource::textureSize() const
+ {
+-    return (boundingRect().size() * m_windows[0]->targetScale()).toSize();
++    return packedSize((boundingRect().size() * m_windows[0]->targetScale()).toSize());
+ }
+ 
+ qreal WindowScreenCastSource::devicePixelRatio() const
+@@ -121,6 +121,16 @@ Region WindowScreenCastSource::render(QImage *target, const Region &bufferDamage
+ }
+ 
+ Region WindowScreenCastSource::render(GLFramebuffer *target, const Region &bufferDamage)
++{
++    if (isStereo()) {
++        return renderStereoPair(target, [this](GLFramebuffer *eye) {
++            return renderView(eye);
++        });
++    }
++    return renderView(target);
++}
++
++Region WindowScreenCastSource::renderView(GLFramebuffer *target)
+ {
+     RenderTarget renderTarget(target);
+     RenderViewport viewport(boundingRect(), devicePixelRatio(), renderTarget, QPoint());
+diff --git a/src/plugins/screencast/windowscreencastsource.h b/src/plugins/screencast/windowscreencastsource.h
+index 80edd86..0fca261 100644
+--- a/src/plugins/screencast/windowscreencastsource.h
++++ b/src/plugins/screencast/windowscreencastsource.h
+@@ -20,7 +20,7 @@ class WindowScreenCastSource : public ScreenCastSource
+     Q_OBJECT
+ 
+ public:
+-    explicit WindowScreenCastSource(Window *window);
++    explicit WindowScreenCastSource(Window *window, bool stereo = false);
+     ~WindowScreenCastSource() override;
+ 
+     quint32 drmFormat() const override;
+@@ -42,6 +42,7 @@ public:
+     RectF mapFromGlobal(const RectF &rect) const override;
+ 
+ private:
++    Region renderView(GLFramebuffer *target);
+     void add(Window *window);
+     void watch(Window *window);
+     void unwatch(Window *window);
+diff --git a/src/wayland/protocols/stereo/zkde-screencast-unstable-v1.xml b/src/wayland/protocols/stereo/zkde-screencast-unstable-v1.xml
+index 32562e3..74f9f46 100644
+--- a/src/wayland/protocols/stereo/zkde-screencast-unstable-v1.xml
++++ b/src/wayland/protocols/stereo/zkde-screencast-unstable-v1.xml
+@@ -5,7 +5,7 @@
+ 
+     SPDX-License-Identifier: LGPL-2.1-or-later
+   ]]></copyright>
+-    <interface name="zkde_screencast_unstable_v1" version="7">
++    <interface name="zkde_screencast_unstable_v1" version="8">
+         <description summary="Protocol for managing PipeWire feeds of the different displays and windows">
+             Warning! The protocol described in this file is a desktop environment
+             implementation detail. Regular clients must not use this protocol.
+@@ -13,11 +13,13 @@
+             version of the extension.
+         </description>
+ 
+-        <enum name="pointer">
++        <enum name="pointer" bitfield="true">
+             <description summary="Stream consumer attachment attributes" />
+             <entry name="hidden" value="1" summary="No cursor"/>
+             <entry name="embedded" value="2" summary="Render the cursor on the stream"/>
+             <entry name="metadata" value="4" summary="Send metadata about where the cursor is through PipeWire"/>
++            <entry name="force_mono" value="256" since="8"
++                   summary="Select a single view for an output, window or region stream"/>
+         </enum>
+ 
+         <request name="stream_output">
+diff --git a/src/wayland/screencast_v1.cpp b/src/wayland/screencast_v1.cpp
+index 3453797..f9cd758 100644
+--- a/src/wayland/screencast_v1.cpp
++++ b/src/wayland/screencast_v1.cpp
+@@ -17,11 +17,7 @@
+ namespace KWin
+ {
+ 
+-#ifdef ZKDE_SCREENCAST_UNSTABLE_V1_STREAM_VIRTUAL_OUTPUT_WITH_PROPERTIES_SINCE_VERSION
+-static constexpr int s_version = 7;
+-#else
+-static constexpr int s_version = 6;
+-#endif
++static constexpr int s_version = 8;
+ 
+ class ScreencastStreamV1InterfacePrivate : public QtWaylandServer::zkde_screencast_stream_unstable_v1
+ {
+@@ -48,6 +44,7 @@ public:
+     }
+ 
+     bool stopped = false;
++    bool forceMono = false;
+     ScreencastStreamV1Interface *const q;
+ };
+ 
+@@ -88,6 +85,11 @@ ClientConnection *ScreencastStreamV1Interface::connection() const
+     return ClientConnection::get(d->resource()->client());
+ }
+ 
++bool ScreencastStreamV1Interface::forceMono() const
++{
++    return d->forceMono;
++}
++
+ class ScreencastV1InterfacePrivate : public QtWaylandServer::zkde_screencast_unstable_v1
+ {
+ public:
+@@ -104,14 +106,26 @@ public:
+         return stream;
+     }
+ 
++    ScreencastStreamV1Interface *createCaptureStream(Resource *resource, quint32 streamid, uint32_t &pointer) const
++    {
++        auto stream = createStream(resource, streamid);
++        if (resource->version() >= ZKDE_SCREENCAST_UNSTABLE_V1_POINTER_FORCE_MONO_SINCE_VERSION) {
++            stream->d->forceMono = pointer & pointer_force_mono;
++            pointer &= ~pointer_force_mono;
++        }
++        return stream;
++    }
++
+     void zkde_screencast_unstable_v1_stream_output(Resource *resource, uint32_t streamid, struct ::wl_resource *output, uint32_t pointer) override
+     {
+-        Q_EMIT q->outputScreencastRequested(createStream(resource, streamid), OutputInterface::get(output), ScreencastV1Interface::CursorMode(pointer));
++        auto stream = createCaptureStream(resource, streamid, pointer);
++        Q_EMIT q->outputScreencastRequested(stream, OutputInterface::get(output), ScreencastV1Interface::CursorMode(pointer));
+     }
+ 
+     void zkde_screencast_unstable_v1_stream_window(Resource *resource, uint32_t streamid, const QString &uuid, uint32_t pointer) override
+     {
+-        Q_EMIT q->windowScreencastRequested(createStream(resource, streamid), uuid, ScreencastV1Interface::CursorMode(pointer));
++        auto stream = createCaptureStream(resource, streamid, pointer);
++        Q_EMIT q->windowScreencastRequested(stream, uuid, ScreencastV1Interface::CursorMode(pointer));
+     }
+     void zkde_screencast_unstable_v1_stream_virtual_output(Resource *resource,
+                                                            uint32_t streamid,
+@@ -176,7 +190,8 @@ public:
+                                                    wl_fixed_t scale,
+                                                    uint32_t pointer) override
+     {
+-        Q_EMIT q->regionScreencastRequested(createStream(resource, stream),
++        auto capture = createCaptureStream(resource, stream, pointer);
++        Q_EMIT q->regionScreencastRequested(capture,
+                                             {x, y, int(width), int(height)},
+                                             wl_fixed_to_double(scale),
+                                             ScreencastV1Interface::CursorMode(pointer));
+diff --git a/src/wayland/screencast_v1.h b/src/wayland/screencast_v1.h
+index f4941b5..9acd9b7 100644
+--- a/src/wayland/screencast_v1.h
++++ b/src/wayland/screencast_v1.h
+@@ -39,6 +39,7 @@ public:
+     void sendObjectSerial(quint64 objectSerial);
+ 
+     ClientConnection *connection() const;
++    bool forceMono() const;
+ 
+ Q_SIGNALS:
+     void finished();
