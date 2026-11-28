@@ -8,6 +8,8 @@ import json
 import re
 import sys
 
+from logitech import devices as logitech_devices
+
 facts, data = map(pathlib.Path, sys.argv[1:3])
 
 
@@ -61,6 +63,8 @@ TEXT = {
     "candidate-broadcom": "{0}: closed Broadcom wl driver (Debian non-free, Broadcom licence); a licence must be shown to the user "
                           "before it is installed; it is installed only when the person says yes after reading it",
     "owner-not": "not {0}",
+    "logitech": "Logitech hardware: {0}",
+    "personal-tool": "Keeping your {0} installation. Hardware Setup will use it as it is.",
 }
 
 
@@ -86,7 +90,7 @@ def match_named(reason, *names):
 
 laptop = read("laptop").strip()
 if laptop == "0":
-    match("laptop", (), "task-laptop", "power-profiles-daemon")
+    match("laptop", (), "power-profiles-daemon")
 elif laptop == "1":
     say("found", "desktop")
 else:
@@ -110,6 +114,7 @@ for package in read("firmware-packages").split():
 gpus = []
 amd_display = False
 amd_cards = []
+amd_slots = set()
 current_gpu = None
 for line in read("lspci").splitlines():
     subsystem = re.search(r"Subsystem:.*?([0-9a-fA-F]{4}):([0-9a-fA-F]{4})", line)
@@ -125,6 +130,9 @@ for line in read("lspci").splitlines():
     if vendor == "1002" and cls.startswith("03"):
         amd_display = True
         amd_cards.append(f"{vendor}:{device}")
+        address = line.split()[0].lower()
+        if re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]", address):
+            amd_slots.add(address)
     if vendor == "10de" and cls.startswith("03"):
         current_gpu = len(gpus)
         gpus.append([device])
@@ -190,7 +198,7 @@ else:
 # PPD 0.30 probes its AMD actions by CPU vendor, not by the Radeon PCI ID alone.
 if amd_display and "AuthenticAMD" in vendors:
     packages.add("power-profiles-daemon")
-    emit("action", "amdgpu-dpm")
+    # LACT and CoreCtrl own the card power level. PPD still owns the CPU and panel.
     if laptop == "0":
         emit("action", "amdgpu-panel")
 
@@ -296,13 +304,17 @@ if usb_vendors and new_facts:
 # tool for the same sysfs files) is not installed for them. A CoreCtrl, or a LACT made by upstream's makefile (/usr/local), that the person
 # installed is theirs (a hand-installed program is the person's, Daniel 2026-11-07): the package is not planned beside it, and the plan says so.
 if amd_cards:
-    own_tool = (read_optional("corectrl") or "").strip() == "yes" or (read_optional("lact-local") or "").strip() == "yes"
+    has_corectrl = (read_optional("corectrl") or "").strip() == "yes"
+    own_tool = has_corectrl or (read_optional("lact-local") or "").strip() == "yes"
     cards = " ".join(sorted(set(amd_cards)))
     if own_tool:
         emit("fact", f"peripheral\tlact-not-planned\t{cards}")
+        say("note", "personal-tool", "CoreCtrl" if has_corectrl else "LACT")
     else:
         match("lact", (cards,), "lact")
         emit("fact", f"peripheral\tlact\t{cards}")
+        for address in sorted(amd_slots):
+            emit("fact", f"lact-pci\t{address}")
         for card in sorted(set(amd_cards)):
             say("owner", "owner-not", "CoreCtrl", keep=(card, "lact"), after=("AMD graphics card",))
 
@@ -329,6 +341,11 @@ def device_table(name):
 
 
 usb_ids = sorted({f"{v.lower()}:{p.lower()}" for v, p in re.findall(r"\bID ([0-9a-fA-F]{4}):([0-9a-fA-F]{4})\b", read("lsusb"))})
+logitech = logitech_devices(facts, data)
+if logitech:
+    say("found", "logitech", ", ".join(logitech))
+    if (read_optional("openlogi-present") or "").strip() != "yes":
+        emit("offer", "openlogi\t" + " ".join(logitech))
 olh_upstream = (read_optional("openlinkhub-upstream") or "").strip() == "yes"
 owned = {}
 for ident, row in device_table("owners.tsv").items():
@@ -344,6 +361,8 @@ for tool, name, tool_packages in (("openrgb", "OpenRGB", ("openrgb",)), ("solaar
     seen = []
     for ident in usb_ids:
         if ident not in table:
+            continue
+        if tool == "solaar" and ident in logitech:
             continue
         if ident in owned and tool in owned[ident][1]:
             say("owner", "owner-not", name, keep=(ident, owned[ident][0]), after=(owned[ident][2] or table[ident] or ident,))
@@ -395,6 +414,7 @@ if cc_devices or cc_fans:
     seen_cc = cc_devices + [f"hwmon:{name}" for name in sorted(cc_fans)]
     if (read_optional("coolercontrol-local") or "").strip() == "yes":
         emit("fact", f"peripheral\tcoolercontrol-local\t{' '.join(seen_cc)}")
+        say("note", "personal-tool", "CoolerControl")
     else:
         match("drives", ("CoolerControl", ", ".join(seen_cc)), "coolercontrold", "coolercontrol")
         emit("fact", f"peripheral\tcoolercontrol\t{' '.join(seen_cc)}")

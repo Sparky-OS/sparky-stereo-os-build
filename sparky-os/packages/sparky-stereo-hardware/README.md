@@ -138,11 +138,20 @@ Use:
 The plan window shows the plan in the person's language (since 0.1.45): each line's kind and each of the planner's sentences come from the language files, while the plan in the log and the file the setup reads stay as the planner wrote them, in English (`lib/detect.py` writes a `say` line, a sentence key with its arguments, after each line it gives a sentence; `plan_for_person` in `lib/actions.sh` shows it).
 Start Hardware Setup from the menu, or run `sparky-stereo-hardware --auto` as root from the installer/first-boot workflow. Repeat the command when hardware changes. On a machine whose NVIDIA card the edition's driver supports, the plan window offers "Install matched support" (with the edition's NVIDIA driver: its open modules with [HDMI®](https://www.hdmi.org/resource/brand) 3D on Turing and newer, NVIDIA's 580 driver on Maxwell, Pascal and Volta) and "Install matched support, keep nouveau"; in a terminal, `--nvidia edition` (the default) or `--nvidia nouveau`. A run with errors ends with their list and exit status 1. The package enables one boot service, the OpenGL stereo default below, and a live-session notification (since 0.1.8); hardware setup itself runs only when asked.
 
-`--dry-run` prints matched packages and actions without installing, editing configuration, or probing sensors. To reproduce the supplied example inside a container: `sparky-stereo-hardware --auto --dry-run --fixture tests/fixtures/creative-nvidia-laptop`. Fixtures are plain text and require every fact file; `laptop` contains laptop-detect's exit code, 0 for laptop or 1 for desktop. Fixture mode cannot apply changes. Container execution without fixtures is rejected.
+`--dry-run` prints matched packages and actions without installing, editing configuration, or probing sensors. To reproduce the supplied example inside a container: `sparky-stereo-hardware --auto --dry-run --fixture tests/fixtures/creative-nvidia-laptop`. Fixtures are plain text and require every fact file; `laptop` contains laptop-detect's exit code, 0 for laptop or 1 for desktop. On a normal system a fixture is dry-run only. In a disposable Docker systemd test, fixtures can also run the full automatic plan. Container execution without fixtures is rejected.
 
-Read-only facts, printed as `fact` lines in the plan (since 0.1.2; they need the files `ldso-help`, `dmi-board-vendor`, `dmi-board-name` that the tool collects, and a fixture without them prints none): `cpu-level` (v1 to v4, from the lines of `ld.so --help` marked "supported, searched"; the flags of `/proc/cpuinfo` are checked against the x86-64 level definitions and a disagreement is printed), `x86-64-v3` (yes or no, the question the edition's CPU level asks), `board` (DMI vendor and name), `usb-vendors` (every USB vendor ID present, with the name for the peripheral makers the study lists), `network-pci` and `network-driver` (network PCI IDs and the in-kernel driver that claims each, from `share/network-ids.tsv`). A card that needs firmware names its package (an MT7922 names `firmware-mediatek`; Intel Wi-Fi `firmware-iwlwifi`; Qualcomm Atheros `firmware-atheros`; Realtek `firmware-realtek`), and nothing is installed for it that the hardware list does not already install. For a Broadcom card from the closed-driver list the tool prints a `candidate` line naming Debian's `broadcom-sta-dkms` and saying a licence must be shown before it is installed; nothing installs it yet. Where these values come from is named in the comments of `lib/detect.py` and `share/network-ids.tsv`: CachyOS's chwd and cachyos-repo.sh, Debian's broadcom-sta-dkms README, the kernel's ID tables, the OpenRGB project's documentation and apt's varianttable.
+Read-only facts, printed as `fact` lines in the plan (since 0.1.2; they need the files `ldso-help`, `dmi-board-vendor`, `dmi-board-name` that the tool collects, and a fixture without them prints none): `cpu-level` (v1 to v4, from the lines of `ld.so --help` marked "supported, searched"; the flags of `/proc/cpuinfo` are checked against the x86-64 level definitions and a disagreement is printed), `x86-64-v3` (yes or no, the question the edition's CPU level asks), `board` (DMI vendor and name), `usb-vendors` (every USB vendor ID present, with the name for the peripheral makers the study lists), `network-pci` and `network-driver` (network PCI IDs and the in-kernel driver that claims each, from `share/network-ids.tsv`). A card that needs firmware names its package (an MT7922 names `firmware-mediatek`; Intel Wi-Fi `firmware-iwlwifi`; Qualcomm Atheros `firmware-atheros`; Realtek `firmware-realtek`), and the run verifies that the named package is installed. For a Broadcom card from the closed-driver list the tool prints a `candidate` line naming Debian's `broadcom-sta-dkms` and saying a licence must be shown before it is installed; nothing installs it yet. Where these values come from is named in the comments of `lib/detect.py` and `share/network-ids.tsv`: CachyOS's chwd and cachyos-repo.sh, Debian's broadcom-sta-dkms README, the kernel's ID tables, the OpenRGB project's documentation and apt's varianttable.
 
 On an x86-64-v3 processor the plan also names `linux-image-sparky-stereo-v3` and `linux-headers-sparky-stereo-v3` (the baseline kernel stays installed and in GRUB; the v3 release sorts first in GRUB's list). `--kernel base` keeps the baseline kernel only on this machine, `--kernel v3` undoes it. `sparky-stereo-variant-check` (after every dpkg run that leaves a package built for a higher processor level installed, and at boot) keeps a notice in the problems engine when such a package sits on a processor below that level; its Repair is `sparky-stereo-hardware --variants`.
+
+The laptop image carries the tools from Debian's retired laptop wrapper. On a
+laptop the plan keeps power-profiles-daemon without asking APT for the wrapper.
+
+The automatic run reads the installed status of every planned package. It
+names packages that the enabled repositories do not carry and firmware that
+is still missing after the installation group. Run `tests/plan-dispatch.sh`
+to check the mapping and `tests/plan-run.sh successor` in a disposable
+systemd container with the edition archive to check the installed run.
 
 The test is `tests/container-detection.sh` (a debian:testing container, no .deb build): `tests/detection.py` runs the existing cases and the fixtures `gigabyte-corsair-v3`, `razer-mt7922-v3`, `broadcom-4331-v2` and `baseline-cpu` (synthetic: the IDs are real, the machines are not), and `tests/nvidia-branches.py` the NVIDIA fixtures `nvidia-turing-gtx1660s`, `nvidia-pascal-gtx1080`, `nvidia-maxwell-gtx960m-laptop`, `nvidia-kepler-gtx680` and `nvidia-unknown-ffff` (since 0.1.18).
 
@@ -211,12 +220,12 @@ support RTD3; configuring it is not a measurement that the GPU powers down.
 The option and rules follow NVIDIA's 615.71.09 runtime-D3 documentation:
 https://download.nvidia.com/XFree86/Linux-x86_64/615.71.09/README/dynamicpowermanagement.html
 
-Matched Radeon systems with AMD CPUs opt into PPD's amdgpu_dpm action; laptops
-also opt into amdgpu_panel_power. Setup queries and verifies the daemon's
-exposed actions using powerprofilesctl. PPD owns the clock and panel changes,
-including changes from a user's profile choice. Missing actions are reported
-as unsupported, and no second controller writes GPU sysfs. PPD 0.30 currently
-probes these actions by CPU vendor, so Radeon on Intel is not covered. Sources:
+On a matched AMD system, power-profiles-daemon controls the CPU. LACT
+controls the graphics cards where Hardware Setup assigned them to it. The
+run enables and starts lactd, then checks its GPU list against the AMD
+PCI addresses from detection. A personal CoreCtrl or LACT installation keeps
+its role. AMD laptops still use the separate amdgpu_panel_power action
+through powerprofilesctl. Sources:
 https://sources.debian.org/src/power-profiles-daemon/0.30-2/src/ppd-action-amdgpu-dpm.c/
 https://sources.debian.org/src/power-profiles-daemon/0.30-2/src/ppd-action-amdgpu-panel-power.c/
 
@@ -346,3 +355,10 @@ Fcitx 5 stays KWin's input method, so a hardware keyboard types through it as be
 The person turns it off on Plasma Keyboard's settings page ("Show this keyboard when Fcitx 5 is the input method"); KConfig then writes `false` into the person's own file, because a system default exists.
 A desktop with a touch monitor has no built-in panel and gets nothing.
 `tests/tablet-mode.sh` runs the detection on fixture sysfs trees, the slider among them, and reads the result through KConfig.
+
+OpenLogi (0.1.37, ORDER 27) is offered in Hardware Setup's plan window for Logitech receivers, HID++ devices, UVC webcams and Litra lights.
+The button opens its app center entry, where the size and metered notice precede the person's installation choice.
+The plan itself installs no vendor program.
+Solaar stays available in apt and existing installations are kept; it is not automatically selected for a device offered to OpenLogi.
+The identity table gives a source address for every row; generic Logitech UVC interfaces are matched by USB vendor 046d and interface class 0e.
+The detection reads metadata and opens no camera, input or hidraw node.
