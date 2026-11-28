@@ -60,7 +60,7 @@ else
     cat "$toolkit/packages/libkdegames/packaging/stereo.symbols" >> debian/libkdegames6-6.symbols
 fi
 
-PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . "4:$base+stereo3d1+lc1" --toolkit "$toolkit"
+PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . "4:$base+stereo3d2+lc1" --toolkit "$toolkit"
 dpkg-source --before-build .
 if [[ "$source_name" == kmahjongg ]]; then
     for lang in de es fr ja ko pl pt_BR zh_CN zh_TW; do

@@ -144,7 +144,7 @@ index 1301cbb..85137a2 100644
       * Test if the item is selectable or not.
       *
 diff --git a/src/gameview.cpp b/src/gameview.cpp
-index 42ac993..86e4eaa 100644
+index 42ac993..4cc1f35 100644
 --- a/src/gameview.cpp
 +++ b/src/gameview.cpp
 @@ -29,6 +29,7 @@
@@ -155,7 +155,7 @@ index 42ac993..86e4eaa 100644
  #include "gamebackground.h"
  #include "gameremovedtiles.h"
  
-@@ -95,10 +96,18 @@ GameView::GameView(GameScene * gameScene, GameData * gameData, QWidget * parent)
+@@ -95,10 +96,19 @@ GameView::GameView(GameScene * gameScene, GameData * gameData, QWidget * parent)
      connect(m_moveListAnimation, &MoveListAnimation::removeItem, this, &GameView::removeItem);
      connect(m_moveListAnimation, &MoveListAnimation::addItem, this, &GameView::addItemAndUpdate);
      connect(scene(), &GameScene::clearSelectedTile, this, &GameView::clearSelectedTile);
@@ -166,6 +166,7 @@ index 42ac993..86e4eaa 100644
 +        return m_stereoLayerCount;
 +    });
 +    connect(m_stereoBoard.get(), &StereoBoard::notice, this, &GameView::stereoNotice);
++    connect(m_stereoBoard.get(), &StereoBoard::stereoOutputChanged, this, &GameView::stereoOutputChanged);
  }
  
  GameView::~GameView()
@@ -174,7 +175,7 @@ index 42ac993..86e4eaa 100644
      delete m_helpAnimation;
      delete m_demoAnimation;
      delete m_moveListAnimation;
-@@ -109,6 +118,16 @@ GameView::~GameView()
+@@ -109,6 +119,16 @@ GameView::~GameView()
      delete m_tiles;
  }
  
@@ -191,7 +192,7 @@ index 42ac993..86e4eaa 100644
  GameScene * GameView::scene() const
  {
      return dynamic_cast<GameScene *>(QGraphicsView::scene());
-@@ -560,6 +579,9 @@ void GameView::addItemsFromBoardLayout()
+@@ -560,6 +580,9 @@ void GameView::addItemsFromBoardLayout()
      // Remove all GameItem objects
      scene()->clearGameItems();
  
@@ -201,7 +202,7 @@ index 42ac993..86e4eaa 100644
      // Create the items and add them to the scene.
      for (int iZ = 0; iZ < m_gameData->m_depth; ++iZ) {
          for (int iY = m_gameData->m_height - 1; iY >= 0; --iY) {
-@@ -945,8 +967,28 @@ void GameView::mousePressEvent(QMouseEvent * pMouseEvent)
+@@ -945,8 +968,28 @@ void GameView::mousePressEvent(QMouseEvent * pMouseEvent)
      // If any help mode is active, ... stop it.
      checkHelpAnimationActive(true);
  
@@ -233,7 +234,7 @@ index 42ac993..86e4eaa 100644
  
  void GameView::resizeEvent(QResizeEvent * event)
 diff --git a/src/gameview.h b/src/gameview.h
-index 3302d71..e3c06af 100644
+index 3302d71..04f7cd6 100644
 --- a/src/gameview.h
 +++ b/src/gameview.h
 @@ -9,6 +9,7 @@
@@ -262,7 +263,7 @@ index 3302d71..e3c06af 100644
      /**
       * Items where added to the scene and should now be layouted.
       *
-@@ -274,8 +279,10 @@ protected:
+@@ -274,8 +279,11 @@ protected:
      /**
       * Override from QGraphicsView. */
      void mousePressEvent(QMouseEvent * mouseEvent) override;
@@ -270,10 +271,11 @@ index 3302d71..e3c06af 100644
  
  Q_SIGNALS:
 +    void stereoNotice(const QString &text);
++    void stereoOutputChanged(bool stereo);
      /**
       * Emits when a new game was calculated. */
      void newGameCalculated();
-@@ -425,6 +432,8 @@ private:
+@@ -425,6 +433,8 @@ private:
  
      // Needed for disconnecting connection
      QMetaObject::Connection m_selectionChangedConnect;
@@ -283,7 +285,7 @@ index 3302d71..e3c06af 100644
  
  #endif // GAMEVIEW_H
 diff --git a/src/kmahjongg.cpp b/src/kmahjongg.cpp
-index 40ac5a2..a0f2f8e 100644
+index 40ac5a2..41d5249 100644
 --- a/src/kmahjongg.cpp
 +++ b/src/kmahjongg.cpp
 @@ -8,6 +8,13 @@
@@ -300,7 +302,7 @@ index 40ac5a2..a0f2f8e 100644
  // STL
  #include <limits.h>
  
-@@ -131,6 +138,49 @@ KMahjongg::~KMahjongg()
+@@ -131,6 +138,57 @@ KMahjongg::~KMahjongg()
  
  void KMahjongg::setupKAction()
  {
@@ -341,6 +343,14 @@ index 40ac5a2..a0f2f8e 100644
 +            statusBar()->showMessage(i18n("Display Settings could not be opened."), 8000);
 +        }
 +    });
++    enable3D->setVisible(false);
++    resolution->setVisible(false);
++    displaySettings->setVisible(false);
++    connect(m_gameView, &GameView::stereoOutputChanged, this, [enable3D, resolution, displaySettings](bool stereo) {
++        enable3D->setVisible(stereo);
++        resolution->setVisible(stereo);
++        displaySettings->setVisible(stereo);
++    });
 +    connect(m_gameView, &GameView::stereoNotice, this, [this](const QString &text) {
 +        statusBar()->showMessage(text, 8000);
 +    });
@@ -375,10 +385,10 @@ index 09fa884..d32a8e6 100644
  
 diff --git a/src/stereoboard.cpp b/src/stereoboard.cpp
 new file mode 100644
-index 0000000..228dcdb
+index 0000000..bc1c88f
 --- /dev/null
 +++ b/src/stereoboard.cpp
-@@ -0,0 +1,519 @@
+@@ -0,0 +1,533 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
@@ -518,6 +528,7 @@ index 0000000..228dcdb
 +    KScreen::ConfigPtr config;
 +    bool configRequested = false;
 +    bool enabled = false;
++    bool stereoOutput = false;
 +    bool active = false;
 +    bool warned = false;
 +    bool waitingForBuffer = false;
@@ -544,7 +555,7 @@ index 0000000..228dcdb
 +        QObject::connect(&updateTimer, &QTimer::timeout, q, [this] { update(); });
 +        QObject::connect(&limitsTimer, &QTimer::timeout, q, [this] {
 +            updateTimer.stop();
-+            fail(i18n("3D is unavailable. Showing the board in 2D."));
++            fail();
 +        });
 +    }
 +
@@ -558,7 +569,7 @@ index 0000000..228dcdb
 +
 +    void schedule()
 +    {
-+        if (enabled && !updateTimer.isActive()) {
++        if (!updateTimer.isActive()) {
 +            updateTimer.start();
 +        }
 +    }
@@ -584,12 +595,28 @@ index 0000000..228dcdb
 +        placed = {};
 +    }
 +
-+    void fail(const QString &message)
++    void fail()
 +    {
 +        reset();
-+        if (enabled && !warned) {
++        if (enabled && stereoOutput && !warned) {
 +            warned = true;
-+            Q_EMIT q->notice(message);
++            Q_EMIT q->notice(i18n("3D is unavailable. Showing the board in 2D."));
++        }
++    }
++
++    void clearNotice()
++    {
++        if (warned) {
++            warned = false;
++            Q_EMIT q->notice({});
++        }
++    }
++
++    void setStereoOutput(bool stereo)
++    {
++        if (stereoOutput != stereo) {
++            stereoOutput = stereo;
++            Q_EMIT q->stereoOutputChanged(stereo);
 +        }
 +    }
 +
@@ -619,7 +646,7 @@ index 0000000..228dcdb
 +            configRequested = false;
 +            config = operation->config();
 +            if (!config) {
-+                fail(i18n("3D is unavailable. Showing the board in 2D."));
++                reset();
 +                return;
 +            }
 +            auto *monitor = KScreen::ConfigMonitor::instance();
@@ -733,13 +760,23 @@ index 0000000..228dcdb
 +    {
 +        QWidget *board = view->viewport();
 +        QWidget *top = view->window();
-+        if (!enabled || !board->isVisible() || !top->windowHandle() || board->size().isEmpty()) {
++        if (!board->isVisible() || !top->windowHandle() || board->size().isEmpty()) {
 +            reset();
 +            return;
 +        }
 +        setWindow(top->windowHandle());
++        if (!config) {
++            getConfig();
++            return;
++        }
++        setStereoOutput(hasStereoOutput());
++        if (!stereoOutput || !enabled) {
++            reset();
++            clearNotice();
++            return;
++        }
 +        if (!globals().supported()) {
-+            fail(i18n("3D is unavailable. Showing the board in 2D."));
++            fail();
 +            return;
 +        }
 +        if (!stereo_depth_limits_supported_wayland()) {
@@ -753,15 +790,6 @@ index 0000000..228dcdb
 +        if (!surface) {
 +            limitsTimer.stop();
 +        }
-+        if (!config) {
-+            getConfig();
-+            return;
-+        }
-+        if (!hasStereoOutput()) {
-+            fail(i18n("This display is in 2D. Showing the board in 2D."));
-+            return;
-+        }
-+
 +        auto *native = window->nativeInterface<QNativeInterface::Private::QWaylandWindow>();
 +        if (!native || !native->surface()) {
 +            return;
@@ -770,7 +798,7 @@ index 0000000..228dcdb
 +        const QMargins frame = platform->clientSideMargins();
 +        const QRect rect(board->mapTo(top, QPoint()) + QPoint(frame.left(), frame.top()), board->size());
 +        if (!place(native->surface(), rect)) {
-+            fail(i18n("3D is unavailable. Showing the board in 2D."));
++            fail();
 +            return;
 +        }
 +
@@ -794,7 +822,7 @@ index 0000000..228dcdb
 +        const QSize eyeSize = (shown * (percent / 100.0)).expandedTo(QSize(1, 1));
 +        QImage pair(eyeSize.width() * 2, eyeSize.height(), QImage::Format_RGB32);
 +        if (pair.isNull()) {
-+            fail(i18n("3D is unavailable. Showing the board in 2D."));
++            fail();
 +            return;
 +        }
 +        pair.fill(board->palette().color(QPalette::Window));
@@ -812,7 +840,7 @@ index 0000000..228dcdb
 +        }
 +        painter.end();
 +        if (!rendered || !present(pair)) {
-+            fail(i18n("3D is unavailable. Showing the board in 2D."));
++            fail();
 +            return;
 +        }
 +
@@ -820,10 +848,7 @@ index 0000000..228dcdb
 +        presentedDpr = dpr;
 +        presentedLimits = limits;
 +        active = true;
-+        if (warned) {
-+            warned = false;
-+            Q_EMIT q->notice({});
-+        }
++        clearNotice();
 +    }
 +};
 +
@@ -840,12 +865,11 @@ index 0000000..228dcdb
 +void StereoBoard::setEnabled(bool enabled)
 +{
 +    d->enabled = enabled;
-+    d->warned = false;
 +    if (enabled) {
 +        d->schedule();
 +    } else {
 +        d->reset();
-+        Q_EMIT notice({});
++        d->clearNotice();
 +    }
 +}
 +
@@ -900,10 +924,10 @@ index 0000000..228dcdb
 +#include "moc_stereoboard.cpp"
 diff --git a/src/stereoboard.h b/src/stereoboard.h
 new file mode 100644
-index 0000000..da07e71
+index 0000000..fb1aa6b
 --- /dev/null
 +++ b/src/stereoboard.h
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,42 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
@@ -935,6 +959,7 @@ index 0000000..da07e71
 +
 +Q_SIGNALS:
 +    void notice(const QString &text);
++    void stereoOutputChanged(bool stereo);
 +
 +protected:
 +    bool eventFilter(QObject *watched, QEvent *event) override;
