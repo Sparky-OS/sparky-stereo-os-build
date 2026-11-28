@@ -9,6 +9,8 @@
 # so the package build reads no network. debian/ is the tracked one at PACKAGING_COMMIT of CLONE, never the work tree; the crates' legal
 # files (they carry their authors' addresses) come from the vendor tree and must be the files debian/crate-licences.tsv pins by hash.
 # Usage: build.sh OUT CLONE [PACKAGING_COMMIT]   (OUT an empty folder; CLONE the edition's build repository)
+# Since 0.1.0+git20261126.082e743-2 the package depends on kaccounts-providers 4:26.08.2-1+stereo3d1: while that is not in
+# REPO, EXTRA names a folder holding its .deb files (release/build-dh-lean.sh gives them to apt and to the link gate).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(realpath -m "${1:?empty output folder}")

@@ -15,12 +15,14 @@
 #   REPO        the edition's repository (a flat tree with dists/mashtabba), mounted read-only
 # IMAGE (default sparky-lc-migration:20261020) and CPUS (default 4) can be set; REAL_DIR names the directory the unpacked
 # source keeps when its build reads its version from it (plymouth: plymouth-26.134.222); EXTRA names a folder of .deb files not yet
-# in the repository (a library built just before), offered to apt as a flat source above the repository.
+# in the repository (a library built just before), offered to apt as a flat source above the repository and to the link and
+# start gate as the edition's siblings (SPARKY_LC_SIBLINGS_FILE, sparky-os/lean/archive.md), so a package that depends on
+# one of them is solved with it.
 # SPARKY_LC_ARCHIVE_DIR (required) is the link gate's folder, mounted at /archive: sources.json, the signed public archives
 # with keyring paths under /archive (sparky-os/lean/archive.md), and those keyrings. lean.debhelper runs the link and start
 # gate when the packages are built, and it refuses to run without it. SPARKY_LC_PREVIOUS_DIR, when set, is a folder of the
 # earlier +lc1 builds the gate compares with (mounted at /prev).
-# Last update 2026/11/07
+# Last update 2026/11/28
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the https-only apt helper must be a file: Docker makes a missing bind source an empty directory, and sh given a
@@ -68,6 +70,8 @@ if [ -d /extra-debs ]; then
 	echo "deb [trusted=yes] file:/extra ./" > /etc/apt/sources.list.d/extra.list
 	printf "Package: *\nPin: origin \"\"\nPin-Priority: 1002\n" > /etc/apt/preferences.d/extra
 	apt-get -y update >/dev/null
+	ls /extra/*.deb > /extra/siblings.txt
+	export SPARKY_LC_SIBLINGS_FILE=/extra/siblings.txt
 fi
 useradd --create-home --uid 1000 builder
 chown -R builder:builder /work
