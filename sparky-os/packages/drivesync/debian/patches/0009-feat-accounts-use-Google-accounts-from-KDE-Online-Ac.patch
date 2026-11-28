@@ -32,8 +32,13 @@ Validation: cargo fmt --check, cargo clippy --workspace --all-targets
 -D warnings with and without the feature, cargo test --workspace (five new
 account tests: one sign-in and no stored credential, the ID token's audience,
 refused, removed and unavailable service, no identity shared with the own
-sign-in, saved metadata without the link); in a Plasma 6.7 session against a
-local stand-in of Google's endpoints, through KDE's own Online Accounts.
+sign-in, saved metadata without the link). In Plasma 6.7 logins on Debian
+testing, against a local stand-in of Google's endpoints and with one sign-in
+through System Settings' Online Accounts and signon-ui: DriveSync connected
+that account without a browser or a credential of its own, synchronized
+both ways, went on with the token SignOn renewed after it expired, and kept
+the account for authorization, with no window opened, when the stand-in
+refused the grant. The unchanged build ignores the account.
 
 Limitations: no real Google account was used; KDE's own Google client is
 not approved for Drive, so the provider entry must carry a client that is
