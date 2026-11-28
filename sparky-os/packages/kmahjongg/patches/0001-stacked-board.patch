@@ -20,13 +20,15 @@ index 7a9653c..a68e21a 100644
  if(BUILD_DOC)
      find_package(KF6DocTools ${KF_MIN_VERSION})
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index e2b29ea..bfa4783 100644
+index e2b29ea..5f96ac7 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -5,6 +5,15 @@ ecm_setup_version(${KMAHJONGG_VERSION}
+@@ -4,6 +4,16 @@ ecm_setup_version(${KMAHJONGG_VERSION}
+ )
  
  add_executable(kmahjongg)
- 
++target_compile_features(kmahjongg PRIVATE cxx_std_20)
++
 +set(viewporter_xml "${WAYLAND_PROTOCOLS_DIR}/stable/viewporter/viewporter.xml")
 +add_custom_command(
 +    OUTPUT viewporter-client-protocol.h viewporter-protocol.c
@@ -35,11 +37,10 @@ index e2b29ea..bfa4783 100644
 +    DEPENDS "${viewporter_xml}"
 +    VERBATIM
 +)
-+
+ 
  target_sources(kmahjongg PRIVATE
      main.cpp
-     kmahjongg_debug.cpp
-@@ -20,6 +29,9 @@ target_sources(kmahjongg PRIVATE
+@@ -20,6 +30,9 @@ target_sources(kmahjongg PRIVATE
      gameremovedtiles.cpp
      gameview.cpp
      gamescene.cpp
@@ -49,7 +50,7 @@ index e2b29ea..bfa4783 100644
      selectionanimation.cpp
      demoanimation.cpp
      movelistanimation.cpp
-@@ -55,6 +67,9 @@ target_link_libraries(kmahjongg
+@@ -55,6 +68,9 @@ target_link_libraries(kmahjongg
      KF6::Crash
      KF6::I18n
      Qt6::Gui
@@ -59,6 +60,36 @@ index e2b29ea..bfa4783 100644
  )
  
  install(TARGETS kmahjongg  ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+diff --git a/src/gamedata.cpp b/src/gamedata.cpp
+index 0b7099b..dc70ec3 100644
+--- a/src/gamedata.cpp
++++ b/src/gamedata.cpp
+@@ -59,6 +59,13 @@ bool GameData::tilePresent(int z, int y, int x) const
+     return (BoardData(z, y, x) != 0 && MaskData(z, y, x) == '1');
+ }
+ 
++int GameData::layoutLayerCount() const
++{
++    const int levelSize = m_width * m_height;
++    const auto top = m_mask.lastIndexOf('1');
++    return top < 0 || levelSize <= 0 ? 0 : int(top / levelSize) + 1;
++}
++
+ UCHAR GameData::MaskData(short z, short y, short x) const
+ {
+     if ((y < 0) || (x < 0) || (z < 0) || (y > m_height - 1) || (x > m_width - 1) || (z > m_depth - 1)) {
+diff --git a/src/gamedata.h b/src/gamedata.h
+index c3fef1b..bfb8081 100644
+--- a/src/gamedata.h
++++ b/src/gamedata.h
+@@ -28,6 +28,7 @@ public:
+     void putTile(short e, short y, short x, UCHAR f);
+ 
+     bool tilePresent(int z, int y, int x) const;
++    int layoutLayerCount() const;
+ 
+     UCHAR BoardData(short z, short y, short x) const;
+ 
 diff --git a/src/gamescene.cpp b/src/gamescene.cpp
 index 5874543..95a6864 100644
 --- a/src/gamescene.cpp
@@ -111,7 +142,7 @@ index 1301cbb..85137a2 100644
       * Test if the item is selectable or not.
       *
 diff --git a/src/gameview.cpp b/src/gameview.cpp
-index 42ac993..10511ba 100644
+index 42ac993..86e4eaa 100644
 --- a/src/gameview.cpp
 +++ b/src/gameview.cpp
 @@ -29,6 +29,7 @@
@@ -158,24 +189,17 @@ index 42ac993..10511ba 100644
  GameScene * GameView::scene() const
  {
      return dynamic_cast<GameScene *>(QGraphicsView::scene());
-@@ -560,10 +579,16 @@ void GameView::addItemsFromBoardLayout()
+@@ -560,6 +579,9 @@ void GameView::addItemsFromBoardLayout()
      // Remove all GameItem objects
      scene()->clearGameItems();
  
 +    // Keep the original layout's top layer for the life of the game.
-+    m_stereoLayerCount = 0;
++    m_stereoLayerCount = m_gameData->layoutLayerCount();
 +
      // Create the items and add them to the scene.
      for (int iZ = 0; iZ < m_gameData->m_depth; ++iZ) {
          for (int iY = m_gameData->m_height - 1; iY >= 0; --iY) {
-             for (int iX = m_gameData->m_width - 1; iX >= 0; --iX) {
-+                if (m_gameData->MaskData(iZ, iY, iX) == '1') {
-+                    m_stereoLayerCount = iZ + 1;
-+                }
-                 // Skip if no tile should be displayed on this position.
-                 if (!m_gameData->tilePresent(iZ, iY, iX)) {
-                     continue;
-@@ -945,8 +970,28 @@ void GameView::mousePressEvent(QMouseEvent * pMouseEvent)
+@@ -945,8 +967,28 @@ void GameView::mousePressEvent(QMouseEvent * pMouseEvent)
      // If any help mode is active, ... stop it.
      checkHelpAnimationActive(true);
  
@@ -349,10 +373,10 @@ index 09fa884..d32a8e6 100644
  
 diff --git a/src/stereoboard.cpp b/src/stereoboard.cpp
 new file mode 100644
-index 0000000..990f472
+index 0000000..f95b789
 --- /dev/null
 +++ b/src/stereoboard.cpp
-@@ -0,0 +1,492 @@
+@@ -0,0 +1,495 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
@@ -387,6 +411,9 @@ index 0000000..990f472
 +#include <vector>
 +#include <wayland-client.h>
 +#include <stereo-declare.h>
++
++#undef None
++#undef Expose
 +
 +namespace
 +{
