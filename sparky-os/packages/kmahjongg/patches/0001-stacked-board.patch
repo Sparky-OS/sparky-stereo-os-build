@@ -385,10 +385,10 @@ index 09fa884..d32a8e6 100644
  
 diff --git a/src/stereoboard.cpp b/src/stereoboard.cpp
 new file mode 100644
-index 0000000..bc1c88f
+index 0000000..d29b94a
 --- /dev/null
 +++ b/src/stereoboard.cpp
-@@ -0,0 +1,533 @@
+@@ -0,0 +1,534 @@
 +// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
@@ -425,6 +425,7 @@ index 0000000..bc1c88f
 +#include <wayland-client.h>
 +#include <stereo-declare.h>
 +
++#undef Bool
 +#undef None
 +#undef Expose
 +
