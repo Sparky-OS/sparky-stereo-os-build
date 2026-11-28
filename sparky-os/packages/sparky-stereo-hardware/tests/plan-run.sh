@@ -28,6 +28,12 @@ printf 'amd64\n' >base/architecture
 printf '0000:01:00.0 VGA compatible controller [0300]: AMD [1002:67df]\n' >amd-pci
 
 installed() { [[ $(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null) == installed ]]; }
+reject() {
+	if "$@"; then
+		echo "FAIL: unexpectedly succeeded: $*" >&2
+		return 1
+	fi
+}
 run_case() {
 	local name=$1 expected=$2 status=0
 	echo "=== $mode $name"
@@ -60,27 +66,27 @@ if [[ $mode == published ]]; then
 	grep -F 'task-laptop' laptop.log
 	run_case amd 0
 	grep -F $'package\tlact' amd.log
-	! assert_plan_installed amd.log
-	! systemctl is-active --quiet lactd
+	reject assert_plan_installed amd.log
+	reject systemctl is-active --quiet lactd
 	run_case logitech 0
-	! grep -F $'offer\topenlogi' logitech.log
+	reject grep -F $'offer\topenlogi' logitech.log
 	run_case cooler 0
 	grep -F $'package\tcoolercontrold' cooler.log
-	! assert_plan_installed cooler.log
+	reject assert_plan_installed cooler.log
 	printf '#!/bin/sh\nexit 0\n' >bin/isenkram-autoinstall-firmware
 	chmod +x bin/isenkram-autoinstall-firmware
 	run_case firmware 0
-	! assert_plan_installed firmware.log
+	reject assert_plan_installed firmware.log
 	exit 0
 fi
 [[ $mode == successor ]]
 run_case laptop 0
-! grep -F $'package\ttask-laptop' laptop.log
+reject grep -F $'package\ttask-laptop' laptop.log
 assert_plan_installed laptop.log
 run_case logitech 0
 grep -F $'offer\topenlogi\t046d:c52b' logitech.log
-! installed openlogi
-! grep -E '^package[[:space:]]+(openlogi|solaar)($|[[:space:]])' logitech.log
+reject installed openlogi
+reject grep -E '^package[[:space:]]+(openlogi|solaar)($|[[:space:]])' logitech.log
 assert_plan_installed logitech.log
 
 # The installed CoreCtrl package supplies this fact. The /usr/local executable
@@ -91,7 +97,7 @@ cp -r amd corectrl
 printf 'yes\n' >corectrl/corectrl
 run_case corectrl 0
 grep -F 'Keeping your CoreCtrl installation.' corectrl.log
-! grep -F $'package\tlact' corectrl.log
+reject grep -F $'package\tlact' corectrl.log
 dpkg-query -W corectrl sparky-stereo-corectrl
 assert_plan_installed corectrl.log
 apt-get -y purge sparky-stereo-corectrl corectrl >/dev/null
@@ -103,8 +109,8 @@ sha256sum /usr/local/bin/lact >local.sha256
 printf 'yes\n' >personal-lact/lact-local
 run_case personal-lact 0
 grep -F 'Keeping your LACT installation.' personal-lact.log
-! grep -F $'package\tlact' personal-lact.log
-! installed lact
+reject grep -F $'package\tlact' personal-lact.log
+reject installed lact
 sha256sum -c local.sha256
 rm /usr/local/bin/lact
 
@@ -121,7 +127,7 @@ apt-get -y purge lact >/dev/null
 run_case cooler 1
 for package in coolercontrol coolercontrold; do
 	grep -F "The configured repositories do not carry $package." cooler.log
-	! installed "$package"
+	reject installed "$package"
 done
 sparky-stereo-problems list
 

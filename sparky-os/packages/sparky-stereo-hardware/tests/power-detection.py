@@ -18,7 +18,7 @@ cases = [
     ("ampere-laptop", {"laptop": "0", "lspci": "0000:01:00.0 0302: 10de:2504\n"}, {"nvidia-open", "nvidia-runtime-pm"}),
     ("turing-laptop", {"laptop": "0", "lspci": "0000:01:00.0 0300: 10de:1e04\n"}, {"nvidia-open", "nvidia-runtime-pm"}),
     ("nvidia-desktop", {"lspci": "0000:01:00.0 0300: 10de:2504\n"}, {"nvidia-open"}),
-    ("older-laptop", {"laptop": "0", "lspci": "0000:01:00.0 0300: 10de:1b80\n"}, set()),
+    ("older-laptop", {"laptop": "0", "lspci": "0000:01:00.0 0300: 10de:1b80\n"}, {"nvidia-legacy-580xx"}),
     ("unknown-laptop", {"laptop": "0", "lspci": "0000:01:00.0 0300: 10de:ffff\n"}, set()),
     ("mixed-laptop", {"laptop": "0", "lspci": "0000:01:00.0 0300: 10de:2504\n0000:02:00.0 0300: 10de:1b80\n"}, set()),
     ("audio-only", {"laptop": "0", "lspci": "0000:01:00.1 0403: 10de:228e\n"}, set()),
