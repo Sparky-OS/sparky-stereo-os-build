@@ -7,7 +7,7 @@ Motivation: the new sentences of the Online Accounts choice and the service
 description System Settings shows must read in the languages the desktop
 integration already has.
 
-Changes: twelve strings in pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW,
+Changes: fourteen strings in pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW,
 with KDE's own name of the Online Accounts page in each language
 (kcm_kaccounts). English stays in the code.
 
@@ -21,22 +21,22 @@ Origin: vendor, Sparky Stereo OS (branch order299 of the edition's DriveSync for
 Forwarded: no
 Last-Update: 2026-11-28
 ---
- po/de.po    | 36 ++++++++++++++++++++++++++++++++++++
- po/es.po    | 36 ++++++++++++++++++++++++++++++++++++
- po/fr.po    | 36 ++++++++++++++++++++++++++++++++++++
- po/ja.po    | 36 ++++++++++++++++++++++++++++++++++++
- po/ko.po    | 36 ++++++++++++++++++++++++++++++++++++
- po/pl.po    | 36 ++++++++++++++++++++++++++++++++++++
- po/pt_BR.po | 35 +++++++++++++++++++++++++++++++++++
- po/zh_CN.po | 36 ++++++++++++++++++++++++++++++++++++
- po/zh_TW.po | 36 ++++++++++++++++++++++++++++++++++++
- 9 files changed, 323 insertions(+)
+ po/de.po    | 42 ++++++++++++++++++++++++++++++++++++++++++
+ po/es.po    | 42 ++++++++++++++++++++++++++++++++++++++++++
+ po/fr.po    | 42 ++++++++++++++++++++++++++++++++++++++++++
+ po/ja.po    | 42 ++++++++++++++++++++++++++++++++++++++++++
+ po/ko.po    | 42 ++++++++++++++++++++++++++++++++++++++++++
+ po/pl.po    | 42 ++++++++++++++++++++++++++++++++++++++++++
+ po/pt_BR.po | 41 +++++++++++++++++++++++++++++++++++++++++
+ po/zh_CN.po | 42 ++++++++++++++++++++++++++++++++++++++++++
+ po/zh_TW.po | 42 ++++++++++++++++++++++++++++++++++++++++++
+ 9 files changed, 377 insertions(+)
 
 diff --git a/po/de.po b/po/de.po
-index e0ce219..0dff55e 100644
+index e0ce219..3236e5c 100644
 --- a/po/de.po
 +++ b/po/de.po
-@@ -94,3 +94,39 @@ msgstr "Die Konfiguration ist unvollständig."
+@@ -94,3 +94,45 @@ msgstr "Die Konfiguration ist unvollständig."
  
  msgid "Saved configuration could not be read. Your account has been preserved."
  msgstr "Die gespeicherte Konfiguration konnte nicht gelesen werden. Ihr Konto wurde beibehalten."
@@ -76,11 +76,17 @@ index e0ce219..0dff55e 100644
 +
 +msgid "Synchronize folders with Google Drive"
 +msgstr "Ordner mit Google Drive synchronisieren"
++
++msgid "Google account needs signing in again"
++msgstr "Das Google-Konto muss neu angemeldet werden"
++
++msgid "{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again."
++msgstr "{account}: Google hat die in Online-Konten gespeicherte Anmeldung abgelehnt. Entfernen Sie das Konto dort und fügen Sie es erneut hinzu."
 diff --git a/po/es.po b/po/es.po
-index 5b16e1d..e08c173 100644
+index 5b16e1d..ce2884d 100644
 --- a/po/es.po
 +++ b/po/es.po
-@@ -94,3 +94,39 @@ msgstr "La configuración está incompleta."
+@@ -94,3 +94,45 @@ msgstr "La configuración está incompleta."
  
  msgid "Saved configuration could not be read. Your account has been preserved."
  msgstr "No se pudo leer la configuración guardada. Tu cuenta se ha conservado."
@@ -120,11 +126,17 @@ index 5b16e1d..e08c173 100644
 +
 +msgid "Synchronize folders with Google Drive"
 +msgstr "Sincronizar carpetas con Google Drive"
++
++msgid "Google account needs signing in again"
++msgstr "La cuenta de Google necesita iniciar sesión de nuevo"
++
++msgid "{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again."
++msgstr "{account}: Google rechazó el inicio de sesión guardado en Cuentas en línea. Quita la cuenta allí y vuelve a añadirla."
 diff --git a/po/fr.po b/po/fr.po
-index 589b351..2282b44 100644
+index 589b351..55e5f93 100644
 --- a/po/fr.po
 +++ b/po/fr.po
-@@ -94,3 +94,39 @@ msgstr "La configuration est incomplète."
+@@ -94,3 +94,45 @@ msgstr "La configuration est incomplète."
  
  msgid "Saved configuration could not be read. Your account has been preserved."
  msgstr "La configuration enregistrée n'a pas pu être lue. Votre compte a été conservé."
@@ -164,11 +176,17 @@ index 589b351..2282b44 100644
 +
 +msgid "Synchronize folders with Google Drive"
 +msgstr "Synchroniser des dossiers avec Google Drive"
++
++msgid "Google account needs signing in again"
++msgstr "Le compte Google doit être reconnecté"
++
++msgid "{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again."
++msgstr "{account} : Google a refusé la connexion conservée dans Comptes en ligne. Supprimez-y le compte puis ajoutez-le à nouveau."
 diff --git a/po/ja.po b/po/ja.po
-index abc7368..350cc69 100644
+index abc7368..e406158 100644
 --- a/po/ja.po
 +++ b/po/ja.po
-@@ -94,3 +94,39 @@ msgstr "設定が不完全です。"
+@@ -94,3 +94,45 @@ msgstr "設定が不完全です。"
  
  msgid "Saved configuration could not be read. Your account has been preserved."
  msgstr "保存された設定を読み込めませんでした。アカウントは保持されています。"
@@ -208,11 +226,17 @@ index abc7368..350cc69 100644
 +
 +msgid "Synchronize folders with Google Drive"
 +msgstr "フォルダーを Google ドライブと同期"
++
++msgid "Google account needs signing in again"
++msgstr "Google アカウントにもう一度サインインする必要があります"
++
++msgid "{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again."
++msgstr "{account}: オンラインアカウントに保存されたサインインを Google が拒否しました。そこでアカウントを削除し、もう一度追加してください。"
 diff --git a/po/ko.po b/po/ko.po
-index d61e1b2..660ef26 100644
+index d61e1b2..a65e332 100644
 --- a/po/ko.po
 +++ b/po/ko.po
-@@ -94,3 +94,39 @@ msgstr "구성이 완료되지 않았습니다."
+@@ -94,3 +94,45 @@ msgstr "구성이 완료되지 않았습니다."
  
  msgid "Saved configuration could not be read. Your account has been preserved."
  msgstr "저장된 구성을 읽을 수 없습니다. 계정은 그대로 유지됩니다."
@@ -252,11 +276,17 @@ index d61e1b2..660ef26 100644
 +
 +msgid "Synchronize folders with Google Drive"
 +msgstr "Google 드라이브와 폴더 동기화"
++
++msgid "Google account needs signing in again"
++msgstr "Google 계정에 다시 로그인해야 합니다"
++
++msgid "{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again."
++msgstr "{account}: Google이 온라인 계정에 저장된 로그인을 거부했습니다. 그곳에서 계정을 제거한 다음 다시 추가하세요."
 diff --git a/po/pl.po b/po/pl.po
-index 69485fa..7012001 100644
+index 69485fa..41195aa 100644
 --- a/po/pl.po
 +++ b/po/pl.po
-@@ -94,3 +94,39 @@ msgstr "Konfiguracja jest niekompletna."
+@@ -94,3 +94,45 @@ msgstr "Konfiguracja jest niekompletna."
  
  msgid "Saved configuration could not be read. Your account has been preserved."
  msgstr "Nie udało się odczytać zapisanej konfiguracji. Twoje konto zostało zachowane."
@@ -296,11 +326,17 @@ index 69485fa..7012001 100644
 +
 +msgid "Synchronize folders with Google Drive"
 +msgstr "Synchronizuj foldery z Dyskiem Google"
++
++msgid "Google account needs signing in again"
++msgstr "Konto Google wymaga ponownego zalogowania"
++
++msgid "{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again."
++msgstr "{account}: Google odrzuciło logowanie zapisane w Kontach sieciowych. Usuń tam konto i dodaj je ponownie."
 diff --git a/po/pt_BR.po b/po/pt_BR.po
-index 14d2c41..eb9eeab 100644
+index 14d2c41..9d24614 100644
 --- a/po/pt_BR.po
 +++ b/po/pt_BR.po
-@@ -2041,3 +2041,38 @@ msgstr "A pasta local já está nos Locais."
+@@ -2041,3 +2041,44 @@ msgstr "A pasta local já está nos Locais."
  msgid "Places could not be changed. Nothing was written."
  msgstr "Não foi possível alterar os Locais. Nada foi gravado."
  
@@ -339,11 +375,17 @@ index 14d2c41..eb9eeab 100644
 +
 +msgid "Synchronize folders with Google Drive"
 +msgstr "Sincronizar pastas com o Google Drive"
++
++msgid "Google account needs signing in again"
++msgstr "É preciso entrar de novo na conta Google"
++
++msgid "{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again."
++msgstr "{account}: O Google recusou a entrada guardada em Contas online. Remova a conta lá e adicione-a de novo."
 diff --git a/po/zh_CN.po b/po/zh_CN.po
-index 270bcb9..fb48741 100644
+index 270bcb9..0b97289 100644
 --- a/po/zh_CN.po
 +++ b/po/zh_CN.po
-@@ -94,3 +94,39 @@ msgstr "配置不完整。"
+@@ -94,3 +94,45 @@ msgstr "配置不完整。"
  
  msgid "Saved configuration could not be read. Your account has been preserved."
  msgstr "无法读取已保存的配置。你的账户已保留。"
@@ -383,11 +425,17 @@ index 270bcb9..fb48741 100644
 +
 +msgid "Synchronize folders with Google Drive"
 +msgstr "将文件夹与 Google 云端硬盘同步"
++
++msgid "Google account needs signing in again"
++msgstr "需要重新登录 Google 账户"
++
++msgid "{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again."
++msgstr "{account}：Google 拒绝了在线账户中保存的登录。请在那里移除该账户并重新添加。"
 diff --git a/po/zh_TW.po b/po/zh_TW.po
-index a7bf90b..cd21e3a 100644
+index a7bf90b..aa81576 100644
 --- a/po/zh_TW.po
 +++ b/po/zh_TW.po
-@@ -94,3 +94,39 @@ msgstr "設定不完整。"
+@@ -94,3 +94,45 @@ msgstr "設定不完整。"
  
  msgid "Saved configuration could not be read. Your account has been preserved."
  msgstr "無法讀取已儲存的設定。您的帳戶已保留。"
@@ -427,3 +475,9 @@ index a7bf90b..cd21e3a 100644
 +
 +msgid "Synchronize folders with Google Drive"
 +msgstr "將資料夾與 Google 雲端硬碟同步"
++
++msgid "Google account needs signing in again"
++msgstr "需要重新登入 Google 帳號"
++
++msgid "{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again."
++msgstr "{account}：Google 拒絕了線上帳號中保存的登入。請在那裡移除該帳號並重新新增。"

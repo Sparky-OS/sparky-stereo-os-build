@@ -16,13 +16,15 @@ $XDG_DATA_DIRS/accounts/services/kde). Setup uses the account when there is
 one, offers a list when there are several, and when there is none says so
 and opens Online Accounts on request; the browser sign-in stays below as the
 other choice. Such an account keeps its link (`online_account`) in the
-account metadata and no credential: every session asks the SignOn daemon
-for the token over D-Bus (AuthService.getAuthSessionObjectPath, then
+account metadata and no credential: every session asks the SignOn daemon for
+the token over D-Bus (AuthService.getAuthSessionObjectPath, then
 AuthSession.process with NoUserInteractionPolicy), and signond renews it.
 The identity is userinfo's subject read with that token; when SignOn also
 returns an ID token, its audience must be the Online Accounts client, not
-DriveSync's. A token Google refuses marks the account for authorization and
-Preferences points to Online Accounts; an account removed there, or with
+DriveSync's, and the note about the browser sign-in is not shown for it. A
+token Google refuses marks the account for authorization, a notification
+says so and what to do in Online Accounts (withdrawn once a token comes
+again), and Preferences points there; an account removed there, or with
 DriveSync switched off, is told in a notification and disconnected without
 touching local files, at startup and while DriveSync runs. Without the
 feature the program is unchanged. No new crate: libaccounts-glib is linked
@@ -38,7 +40,10 @@ through System Settings' Online Accounts and signon-ui: DriveSync connected
 that account without a browser or a credential of its own, synchronized
 both ways, went on with the token SignOn renewed after it expired, and kept
 the account for authorization, with no window opened, when the stand-in
-refused the grant. The unchanged build ignores the account.
+refused the grant; with two accounts it listed both and connected the one
+chosen; with none it said so and opened Online Accounts; when the account
+was removed there it said so, disconnected it and left the local files. The
+unchanged build ignores the account.
 
 Limitations: no real Google account was used; KDE's own Google client is
 not approved for Drive, so the provider entry must carry a client that is
@@ -55,9 +60,9 @@ Last-Update: 2026-11-28
  engine/src/accounts/mod.rs          |  14 +
  engine/src/accounts/models.rs       |  15 +-
  engine/src/accounts/online.rs       |  42 +++
- engine/src/accounts/operations.rs   | 201 ++++++++++++-
+ engine/src/accounts/operations.rs   | 201 +++++++++++-
  engine/src/accounts/provider.rs     |  23 ++
- engine/src/accounts/tests.rs        | 244 +++++++++++++++-
+ engine/src/accounts/tests.rs        | 244 +++++++++++++-
  engine/src/connection/mod.rs        |  53 +++-
  engine/src/connection/models.rs     |   6 +-
  engine/src/lib.rs                   |   5 +-
@@ -65,16 +70,16 @@ Last-Update: 2026-11-28
  src/application/navigation/tests.rs |   1 +
  src/application/tests.rs            |   1 +
  src/core/messages.rs                |   6 +
- src/services/accounts.rs            |  17 ++
+ src/services/accounts.rs            |  17 +
  src/services/mod.rs                 |   1 +
- src/services/online_accounts.rs     | 429 ++++++++++++++++++++++++++++
+ src/services/online_accounts.rs     | 471 ++++++++++++++++++++++++++++
  src/ui/dashboard/restoration/mod.rs |  36 +++
  src/ui/preferences/configuration.rs |  23 +-
- src/ui/setup/controller.rs          | 129 ++++++++-
+ src/ui/setup/controller.rs          | 129 +++++++-
  src/ui/setup/dialog.rs              |  20 +-
  src/ui/setup/models.rs              |   8 +
- src/ui/setup/pages/connection.rs    | 116 +++++++-
- 24 files changed, 1397 insertions(+), 22 deletions(-)
+ src/ui/setup/pages/connection.rs    | 120 ++++++-
+ 24 files changed, 1443 insertions(+), 22 deletions(-)
  create mode 100644 data/accounts/drivesync.service
  create mode 100644 engine/src/accounts/online.rs
  create mode 100644 src/services/online_accounts.rs
@@ -1080,10 +1085,10 @@ index 6054768..01eaffb 100644
  pub(crate) mod setup;
 diff --git a/src/services/online_accounts.rs b/src/services/online_accounts.rs
 new file mode 100644
-index 0000000..dff1fdd
+index 0000000..d4b70cf
 --- /dev/null
 +++ b/src/services/online_accounts.rs
-@@ -0,0 +1,429 @@
+@@ -0,0 +1,471 @@
 +//! Google accounts signed in once by the desktop (KDE's Online Accounts).
 +//! libaccounts-glib lists them; the SignOn daemon hands out and renews their tokens over
 +//! D-Bus. DriveSync keeps no token of these accounts.
@@ -1189,13 +1194,55 @@ index 0000000..dff1fdd
 +    app.send_notification(Some(&format!("online-account-{id}")), &notification);
 +}
 +
++/// Says that Google refused the sign-in Online Accounts keeps for `account`, and what to do,
++/// in one notification per account that a later token withdraws. The engine asks for tokens
++/// off the main loop, so the notification is sent from it.
++#[cfg_attr(not(feature = "online-accounts"), allow(dead_code))]
++fn refused_notice(account: OnlineAccountId, refused: bool) {
++    let name = if refused {
++        list()
++            .into_iter()
++            .find(|online| online.id == account)
++            .map(|online| online.name)
++    } else {
++        None
++    };
++    glib::MainContext::default().invoke(move || {
++        let Some(app) = gio::Application::default() else {
++            return;
++        };
++        use gettextrs::gettext;
++        use gio::prelude::*;
++        let id = format!("online-account-refused-{}", account.0);
++        if !refused {
++            app.withdraw_notification(&id);
++            return;
++        }
++        let notification =
++            gio::Notification::new(&gettext("Google account needs signing in again"));
++        notification.set_body(Some(
++            &gettext("{account}: Google refused the sign-in kept in Online Accounts. Remove the account there and add it again.")
++                .replace("{account}", name.as_deref().unwrap_or("Google")),
++        ));
++        notification.set_priority(gio::NotificationPriority::High);
++        notification.set_default_action("app.show");
++        app.send_notification(Some(&id), &notification);
++    });
++}
++
 +/// Tokens come from the desktop for every request; the engine calls this off the main loop.
 +struct Desktop;
 +impl OnlineAccounts for Desktop {
 +    fn token(&self, account: OnlineAccountId) -> Result<OnlineToken, OnlineAccountsError> {
 +        #[cfg(feature = "online-accounts")]
 +        {
-+            desktop::token(account)
++            let token = desktop::token(account);
++            match &token {
++                Ok(_) => refused_notice(account, false),
++                Err(OnlineAccountsError::Refused) => refused_notice(account, true),
++                Err(_) => {}
++            }
++            token
 +        }
 +        #[cfg(not(feature = "online-accounts"))]
 +        {
@@ -1876,7 +1923,7 @@ index 6b379dd..5a7ae2e 100644
          let root = crate::ui::components::remote_folder_picker::MockFolderSource::default().root();
          let selected = RemoteFolderLocation {
 diff --git a/src/ui/setup/pages/connection.rs b/src/ui/setup/pages/connection.rs
-index e384d3f..bf8d48f 100644
+index e384d3f..36ff06e 100644
 --- a/src/ui/setup/pages/connection.rs
 +++ b/src/ui/setup/pages/connection.rs
 @@ -1,7 +1,13 @@
@@ -1894,7 +1941,7 @@ index e384d3f..bf8d48f 100644
  pub(in crate::ui::setup) struct ConnectionPage {
      root: gtk::Box,
      icon: gtk::Image,
-@@ -12,6 +18,13 @@ pub(in crate::ui::setup) struct ConnectionPage {
+@@ -12,6 +18,14 @@ pub(in crate::ui::setup) struct ConnectionPage {
      sign_in_icon: gtk::Image,
      copy: gtk::Button,
      spinner: gtk::Spinner,
@@ -1905,10 +1952,11 @@ index e384d3f..bf8d48f 100644
 +    online_shown: RefCell<Vec<OnlineAccount>>,
 +    online_chosen: OnlineChoice,
 +    own_choice: gtk::Label,
++    security: gtk::Box,
  }
  impl ConnectionPage {
      pub fn new() -> Self {
-@@ -59,9 +72,57 @@ impl ConnectionPage {
+@@ -59,9 +73,57 @@ impl ConnectionPage {
              .wrap(true).xalign(0.0).max_width_chars(48).css_classes(["caption"]).build());
          root.append(&identity);
          root.append(&spinner);
@@ -1966,7 +2014,7 @@ index e384d3f..bf8d48f 100644
          actions.append(&connect);
          actions.append(&copy);
          root.append(&actions);
-@@ -76,6 +137,13 @@ impl ConnectionPage {
+@@ -76,6 +138,14 @@ impl ConnectionPage {
              sign_in_icon,
              copy,
              spinner,
@@ -1977,10 +2025,11 @@ index e384d3f..bf8d48f 100644
 +            online_shown: RefCell::default(),
 +            online_chosen,
 +            own_choice,
++            security,
          }
      }
      pub fn widget(&self) -> &impl IsA<gtk::Widget> {
-@@ -127,4 +195,50 @@ impl ConnectionPage {
+@@ -127,4 +197,52 @@ impl ConnectionPage {
      pub fn on_copy(&self, callback: impl Fn() + 'static) {
          self.copy.connect_clicked(move |_| callback());
      }
@@ -1992,7 +2041,8 @@ index e384d3f..bf8d48f 100644
 +    }
 +    /// Shows the accounts of Online Accounts, or says there is none and offers to open
 +    /// it; the browser sign-in below is then the second choice. `account_online` turns the
-+    /// reauthorization button into a way to Online Accounts, which owns that sign-in.
++    /// reauthorization button into a way to Online Accounts, which owns that sign-in, and
++    /// hides the note about the browser sign-in, which that account never goes through.
 +    pub fn update_online(
 +        &self,
 +        visible: bool,
@@ -2002,6 +2052,7 @@ index e384d3f..bf8d48f 100644
 +    ) {
 +        self.online.set_visible(visible && !account_online);
 +        self.own_choice.set_visible(visible && !account_online);
++        self.security.set_visible(!account_online);
 +        if *self.online_shown.borrow() != accounts {
 +            while let Some(row) = self.online_list.first_child() {
 +                self.online_list.remove(&row);
