@@ -1,3 +1,18 @@
+drivesync (0.1.0+git20261126.082e743-2) unstable; urgency=medium
+
+  * DriveSync takes its Google account from KDE's Online Accounts (queue rows 299 and 683): built with the new
+    online-accounts feature (patch 0009, libaccounts-glib and the SignOn daemon over D-Bus), it lists the Google accounts
+    of Online Accounts that have DriveSync's service switched on (/usr/share/accounts/services/kde/drivesync.service),
+    uses the one account, offers a list for several, and with none says so and opens Online Accounts on request. Such an
+    account keeps no token in DriveSync: each session asks signond, which renews it. DriveSync's own browser sign-in
+    stays as the other choice. An account removed there, or with DriveSync switched off, is said and disconnected; local
+    files are kept.
+  * The new strings in the edition's ten languages (patch 0010).
+  * Depends on kaccounts-integration, signond, signon-plugin-oauth2 and kaccounts-providers 4:26.08.2-1+stereo3d1, whose
+    Google entry asks for Drive; Build-Depends on libaccounts-glib-dev.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 28 Nov 2026 22:00:00 +0000
+
 drivesync (0.1.0+git20261126.082e743-1) unstable; urgency=medium
 
   * The edition's build of DriveSync (Rafael Tosta, github.com/rafatosta/drivesync, GPL-3.0-only), the Google Drive client

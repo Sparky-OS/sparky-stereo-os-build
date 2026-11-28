@@ -3,14 +3,15 @@ Section: net
 Priority: optional
 Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Build-Depends: debhelper-compat (= 14), cargo (>= 1.98~), rustc (>= 1.98~), pkgconf, libgtk-4-dev (>= 4.10), libadwaita-1-dev (>= 1.4),
- gettext, appstream, desktop-file-utils, python3
+ gettext, appstream, desktop-file-utils, python3, libaccounts-glib-dev
 Standards-Version: 4.7.3
 Rules-Requires-Root: no
 Homepage: https://github.com/rafatosta/drivesync
 
 Package: drivesync
 Architecture: amd64
-Depends: ${shlibs:Depends}, ${misc:Depends}, kwallet6 | gnome-keyring
+Depends: ${shlibs:Depends}, ${misc:Depends}, kwallet6 | gnome-keyring, kaccounts-integration,
+ kaccounts-providers (>= 4:26.08.2-1+stereo3d1~), signond, signon-plugin-oauth2
 Description: Synchronize chosen folders with Google Drive
  DriveSync connects Google accounts and keeps folders you choose on this
  computer in step with folders on Google Drive: uploads, downloads, renames

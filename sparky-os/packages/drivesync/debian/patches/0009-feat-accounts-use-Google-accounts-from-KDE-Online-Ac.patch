@@ -1,0 +1,2028 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 28 Nov 2026 17:54:56 -0300
+Subject: [PATCH] feat(accounts): use Google accounts from KDE Online Accounts
+
+Motivation: on KDE Plasma a person signs in to Google once, in System
+Settings' Online Accounts, and every program uses that account. DriveSync
+asked for a second sign-in of its own in the browser, kept a second copy of
+the tokens and needed its own OAuth client file; with KDE's accounts it
+needs none of these.
+
+Changes: built with the new `online-accounts` feature, DriveSync lists the
+Google accounts of Online Accounts (libaccounts-glib) that have DriveSync's
+service switched on (data/accounts/drivesync.service, installed in
+$XDG_DATA_DIRS/accounts/services/kde). Setup uses the account when there is
+one, offers a list when there are several, and when there is none says so
+and opens Online Accounts on request; the browser sign-in stays below as the
+other choice. Such an account keeps its link (`online_account`) in the
+account metadata and no credential: every session asks the SignOn daemon
+for the token over D-Bus (AuthService.getAuthSessionObjectPath, then
+AuthSession.process with NoUserInteractionPolicy), and signond renews it.
+The identity is userinfo's subject read with that token; when SignOn also
+returns an ID token, its audience must be the Online Accounts client, not
+DriveSync's. A token Google refuses marks the account for authorization and
+Preferences points to Online Accounts; an account removed there, or with
+DriveSync switched off, is told in a notification and disconnected without
+touching local files, at startup and while DriveSync runs. Without the
+feature the program is unchanged. No new crate: libaccounts-glib is linked
+only with the feature, D-Bus goes through GIO.
+
+Validation: cargo fmt --check, cargo clippy --workspace --all-targets
+-D warnings with and without the feature, cargo test --workspace (five new
+account tests: one sign-in and no stored credential, the ID token's audience,
+refused, removed and unavailable service, no identity shared with the own
+sign-in, saved metadata without the link); in a Plasma 6.7 session against a
+local stand-in of Google's endpoints, through KDE's own Online Accounts.
+
+Limitations: no real Google account was used; KDE's own Google client is
+not approved for Drive, so the provider entry must carry a client that is
+(the distribution's choice); validated with Debian's Rust 1.98, not the
+Flatpak SDK.
+
+Assisted-by: Claude Opus 5.5 (claude-opus-5-5)
+Origin: vendor, Sparky Stereo OS (branch order299 of the edition's DriveSync fork)
+Forwarded: no
+Last-Update: 2026-11-28
+---
+ Cargo.toml                          |   4 +
+ data/accounts/drivesync.service     |  11 +
+ engine/src/accounts/mod.rs          |  14 +
+ engine/src/accounts/models.rs       |  15 +-
+ engine/src/accounts/online.rs       |  42 +++
+ engine/src/accounts/operations.rs   | 201 ++++++++++++-
+ engine/src/accounts/provider.rs     |  23 ++
+ engine/src/accounts/tests.rs        | 244 +++++++++++++++-
+ engine/src/connection/mod.rs        |  53 +++-
+ engine/src/connection/models.rs     |   6 +-
+ engine/src/lib.rs                   |   5 +-
+ src/application.rs                  |  14 +-
+ src/application/navigation/tests.rs |   1 +
+ src/application/tests.rs            |   1 +
+ src/core/messages.rs                |   6 +
+ src/services/accounts.rs            |  17 ++
+ src/services/mod.rs                 |   1 +
+ src/services/online_accounts.rs     | 429 ++++++++++++++++++++++++++++
+ src/ui/dashboard/restoration/mod.rs |  36 +++
+ src/ui/preferences/configuration.rs |  23 +-
+ src/ui/setup/controller.rs          | 129 ++++++++-
+ src/ui/setup/dialog.rs              |  20 +-
+ src/ui/setup/models.rs              |   8 +
+ src/ui/setup/pages/connection.rs    | 116 +++++++-
+ 24 files changed, 1397 insertions(+), 22 deletions(-)
+ create mode 100644 data/accounts/drivesync.service
+ create mode 100644 engine/src/accounts/online.rs
+ create mode 100644 src/services/online_accounts.rs
+
+diff --git a/Cargo.toml b/Cargo.toml
+index d2ac9cc..aec6d75 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -10,6 +10,10 @@ description = "DriveSync GNOME prototype"
+ license = "GPL-3.0-only"
+ default-run = "drivesync"
+ 
++[features]
++# Takes Google accounts from KDE's Online Accounts (links libaccounts-glib; tokens from signond).
++online-accounts = []
++
+ [dependencies]
+ gtk = { package = "gtk4", version = "0.10", features = ["v4_10"] }
+ adw = { package = "libadwaita", version = "0.8", features = ["v1_4"] }
+diff --git a/data/accounts/drivesync.service b/data/accounts/drivesync.service
+new file mode 100644
+index 0000000..4f8e588
+--- /dev/null
++++ b/data/accounts/drivesync.service
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!-- KDE's Online Accounts (libaccounts) service of DriveSync: a Google account signed in
++     there once can be used by DriveSync. Installed in $XDG_DATA_DIRS/accounts/services/kde. -->
++<service id="drivesync">
++  <type>google-drive</type>
++  <name>DriveSync</name>
++  <description>Synchronize folders with Google Drive</description>
++  <icon>com.rtosta.DriveSync</icon>
++  <provider>google</provider>
++  <translations>drivesync</translations>
++</service>
+diff --git a/engine/src/accounts/mod.rs b/engine/src/accounts/mod.rs
+index bf8e009..c33fc18 100644
+--- a/engine/src/accounts/mod.rs
++++ b/engine/src/accounts/mod.rs
+@@ -1,8 +1,10 @@
+ //! Account identity, local metadata and private credential ownership.
+ mod credentials;
+ mod models;
++mod online;
+ mod operations;
+ mod provider;
++pub use online::{OnlineAccounts, OnlineAccountsError, OnlineToken};
+ pub use provider::{ProviderAuthorizationHandle, ProviderSessionHandle};
+ mod storage;
+ pub use models::*;
+@@ -24,6 +26,7 @@ pub struct AccountsConfig {
+     application: String,
+     associations: Arc<dyn AccountAssociations>,
+     google: Option<Arc<dyn provider::Access>>,
++    online: Option<Arc<dyn OnlineAccounts>>,
+ }
+ impl AccountsConfig {
+     /// Selects a private absolute directory and application-scoped secure storage.
+@@ -37,6 +40,7 @@ impl AccountsConfig {
+             application: application_id.into(),
+             associations,
+             google: None,
++            online: None,
+         }
+     }
+     /// Enables Google through the existing provider client and OAuth configuration.
+@@ -48,6 +52,11 @@ impl AccountsConfig {
+         self.google = Some(Arc::new(provider::GoogleAccess { client, config }));
+         self
+     }
++    /// Lets accounts sign in through the desktop's Online Accounts.
++    pub fn with_online_accounts(mut self, online: Arc<dyn OnlineAccounts>) -> Self {
++        self.online = Some(online);
++        self
++    }
+ }
+ /// Local account service. Clones share the same store and operational state.
+ #[derive(Clone)]
+@@ -56,6 +65,9 @@ pub struct Accounts {
+     associations: Arc<dyn AccountAssociations>,
+     vault: Arc<dyn credentials::Vault>,
+     google: Option<Arc<dyn provider::Access>>,
++    online: Option<Arc<dyn OnlineAccounts>>,
++    /// Digest of the last Online Accounts token whose identity was verified, per account.
++    verified: Arc<Mutex<std::collections::HashMap<AccountId, [u8; 32]>>>,
+     gate: Arc<Mutex<()>>,
+     activities: Arc<operations::Activities>,
+ }
+@@ -73,6 +85,8 @@ impl Accounts {
+                 application: config.application,
+             }),
+             google: config.google,
++            online: config.online,
++            verified: Arc::default(),
+             gate: Arc::new(Mutex::new(())),
+             activities: Arc::new(operations::Activities::default()),
+         })
+diff --git a/engine/src/accounts/models.rs b/engine/src/accounts/models.rs
+index fc638df..da1c67a 100644
+--- a/engine/src/accounts/models.rs
++++ b/engine/src/accounts/models.rs
+@@ -14,7 +14,14 @@ pub struct Account {
+     pub state: AccountState,
+     pub created_at: Timestamp,
+     pub updated_at: Timestamp,
+-}
++    /// The desktop's Online Accounts account this one signs in with. DriveSync keeps
++    /// no credential of such an account; the desktop's sign-in service holds it.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub online_account: Option<OnlineAccountId>,
++}
++/// An account of the desktop's Online Accounts (libaccounts' account ID).
++#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
++pub struct OnlineAccountId(pub u32);
+ /// Last known credential condition, not a network connectivity probe.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+ pub enum AccountState {
+@@ -36,6 +43,8 @@ pub enum AccountsError {
+     ProviderUnavailable,
+     AccountInUse,
+     StorageUnavailable,
++    /// The Online Accounts account was removed or no longer offers DriveSync.
++    OnlineAccountUnavailable,
+     Internal,
+ }
+ /// Sanitized error safe for presentation and diagnostics.
+@@ -134,6 +143,10 @@ pub struct AddAccountRequest {
+     pub request_id: Option<String>,
+     pub authorization: super::ProviderAuthorizationHandle,
+ }
++/// Uses an account already signed in with the desktop's Online Accounts.
++pub struct AddOnlineAccountRequest {
++    pub online_account: OnlineAccountId,
++}
+ /// A repeated verified identity returns created=false without replacing credentials.
+ #[derive(Debug)]
+ pub struct AddAccountResult {
+diff --git a/engine/src/accounts/online.rs b/engine/src/accounts/online.rs
+new file mode 100644
+index 0000000..11631d6
+--- /dev/null
++++ b/engine/src/accounts/online.rs
+@@ -0,0 +1,42 @@
++//! Accounts signed in once by the desktop (KDE's Online Accounts). The desktop's
++//! sign-in service keeps and refreshes their tokens; DriveSync stores none of them.
++use super::*;
++
++/// A current access token handed out by the desktop's sign-in service.
++#[derive(Clone)]
++pub struct OnlineToken {
++    pub access_token: String,
++    /// The OAuth client the desktop signed in with; an ID token must be issued to it.
++    pub client_id: String,
++    pub id_token: Option<String>,
++}
++impl std::fmt::Debug for OnlineToken {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.write_str("OnlineToken { .. }")
++    }
++}
++
++/// Why the desktop could not give a token.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum OnlineAccountsError {
++    /// The account was removed, or DriveSync is switched off for it.
++    Unavailable,
++    /// The provider refused the stored sign-in; the person must sign in again there.
++    Refused,
++    /// The sign-in service could not be reached; trying again later may work.
++    ServiceUnavailable,
++}
++
++/// The desktop's account service. Calls block; the engine makes them off the main loop.
++pub trait OnlineAccounts: Send + Sync {
++    /// Returns a token valid now, renewed by the service when it had expired.
++    fn token(&self, account: OnlineAccountId) -> Result<OnlineToken, OnlineAccountsError>;
++}
++
++pub(super) fn failure(error: OnlineAccountsError) -> AccountsFailure {
++    AccountsFailure::new(match error {
++        OnlineAccountsError::Unavailable => AccountsError::OnlineAccountUnavailable,
++        OnlineAccountsError::Refused => AccountsError::AuthorizationFailed,
++        OnlineAccountsError::ServiceUnavailable => AccountsError::ProviderUnavailable,
++    })
++}
+diff --git a/engine/src/accounts/operations.rs b/engine/src/accounts/operations.rs
+index 54ddc90..de852bd 100644
+--- a/engine/src/accounts/operations.rs
++++ b/engine/src/accounts/operations.rs
+@@ -1,6 +1,7 @@
+ //! Credential transactions and transient observability, isolated from GTK.
+ use super::*;
+ use credentials::Credentials;
++use online::{OnlineAccountsError, OnlineToken};
+ use provider::{Access, Identity};
+ use std::{
+     collections::BTreeMap,
+@@ -213,7 +214,11 @@ impl Accounts {
+                 },
+             }
+         } else {
+-            if let Some(before) = &intent.before {
++            if let Some(before) = intent
++                .before
++                .as_ref()
++                .filter(|before| before.account.online_account.is_none())
++            {
+                 self.vault.delete(&before.key)?;
+             }
+             None
+@@ -314,6 +319,9 @@ impl Accounts {
+                     })
+                     .cloned();
+                 if let Some(record) = existing {
++                    if record.account.online_account.is_some() {
++                        return Err(error(AccountsError::AlreadyExists));
++                    }
+                     owner.phase(
+                         op,
+                         AccountOperationPhase::AccessingSecureStorage,
+@@ -341,6 +349,7 @@ impl Accounts {
+                     state: AccountState::Connected,
+                     created_at: time,
+                     updated_at: time,
++                    online_account: None,
+                 };
+                 owner.phase(op, AccountOperationPhase::Validating, Some(&account.id));
+                 let record = Record {
+@@ -368,6 +377,10 @@ impl Accounts {
+             None,
+             move |owner, op, runtime| {
+                 let before = owner.record(&request.account_id)?;
++                if before.account.online_account.is_some() {
++                    // Online Accounts signs these accounts in again, never DriveSync.
++                    return Err(error(AccountsError::InvalidRequest));
++                }
+                 let (identity, mut tokens) =
+                     owner.validate(&before.account.provider, request.authorization, &runtime)?;
+                 if identity.subject != before.account.provider_user_id {
+@@ -417,6 +430,27 @@ impl Accounts {
+             move |owner, op, runtime| {
+                 let before = owner.record(&request.account_id)?;
+                 let access = owner.access(&before.account.provider)?;
++                if let Some(online) = before.account.online_account {
++                    let token = owner.online_token(&before, online)?;
++                    if !owner.recognised(&before.account.id, &token) {
++                        let identity = owner.online_identity(&*access, &runtime, &token)?;
++                        if identity.subject != before.account.provider_user_id {
++                            return Err(error(AccountsError::IdentityMismatch));
++                        }
++                        owner.remember(&before.account.id, &token);
++                    }
++                    if before.account.state != AccountState::Connected {
++                        owner.mark_state(&before, AccountState::Connected)?;
++                    }
++                    return Ok(AcquireSessionResult {
++                        session: ProviderSessionHandle {
++                            google: crate::providers::google::GoogleSession::new(
++                                request.account_id.0,
++                                token.access_token,
++                            ),
++                        },
++                    });
++                }
+                 owner.phase(
+                     op,
+                     AccountOperationPhase::AccessingSecureStorage,
+@@ -480,16 +514,170 @@ impl Accounts {
+         .await
+     }
+     fn mark_reauthorization(&self, before: &Record) -> AccountsResult<()> {
++        self.mark_state(before, AccountState::ReauthorizationRequired)
++    }
++    fn mark_state(&self, before: &Record, state: AccountState) -> AccountsResult<()> {
+         let mut store = self.store.lock().map_err(|_| storage::storage_error())?;
+         let mut data = store.data.clone();
+         let record = data
+             .records
+             .get_mut(&before.account.id)
+             .ok_or_else(|| error(AccountsError::NotFound))?;
+-        record.account.state = AccountState::ReauthorizationRequired;
++        record.account.state = state;
+         record.account.updated_at = now()?;
+         store.save(data)
+     }
++    /// Asks the desktop for a current token. A refused sign-in is kept as needing
++    /// authorization there; a removed account is reported, never replaced.
++    fn online_token(
++        &self,
++        record: &Record,
++        account: OnlineAccountId,
++    ) -> AccountsResult<OnlineToken> {
++        let online = self
++            .online
++            .clone()
++            .ok_or_else(|| error(AccountsError::OnlineAccountUnavailable))?;
++        match online.token(account) {
++            Ok(token) if !token.access_token.is_empty() => Ok(token),
++            Ok(_) => Err(error(AccountsError::AuthorizationFailed)),
++            Err(e) => {
++                self.verified
++                    .lock()
++                    .unwrap_or_else(|e| e.into_inner())
++                    .remove(&record.account.id);
++                match e {
++                    OnlineAccountsError::Refused => {
++                        self.mark_reauthorization(record)?;
++                    }
++                    OnlineAccountsError::Unavailable => {
++                        self.mark_state(record, AccountState::Unavailable)?;
++                    }
++                    OnlineAccountsError::ServiceUnavailable => {}
++                }
++                Err(online::failure(e))
++            }
++        }
++    }
++    /// The Google identity behind a desktop token. An ID token, when the desktop
++    /// has one, must be issued to the desktop's own client and name the same subject.
++    fn online_identity(
++        &self,
++        access: &dyn Access,
++        runtime: &tokio::runtime::Handle,
++        token: &OnlineToken,
++    ) -> AccountsResult<Identity> {
++        let identity = access.identity(runtime, &token.access_token)?;
++        if identity.subject.trim().is_empty() {
++            return Err(error(AccountsError::AuthorizationFailed));
++        }
++        if let Some(id_token) = token.id_token.as_deref().filter(|t| !t.is_empty()) {
++            if token.client_id.is_empty() {
++                return Err(error(AccountsError::AuthorizationFailed));
++            }
++            let subject = access.verify_id_token(runtime, id_token, &token.client_id)?;
++            if subject != identity.subject {
++                return Err(error(AccountsError::IdentityMismatch));
++            }
++        }
++        Ok(identity)
++    }
++    fn digest(token: &OnlineToken) -> [u8; 32] {
++        use sha2::{Digest, Sha256};
++        Sha256::digest(token.access_token.as_bytes()).into()
++    }
++    fn recognised(&self, account: &AccountId, token: &OnlineToken) -> bool {
++        self.verified
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .get(account)
++            == Some(&Self::digest(token))
++    }
++    fn remember(&self, account: &AccountId, token: &OnlineToken) {
++        self.verified
++            .lock()
++            .unwrap_or_else(|e| e.into_inner())
++            .insert(account.clone(), Self::digest(token));
++    }
++    /// Uses an account the desktop's Online Accounts already signed in. Its token
++    /// is asked of the desktop for every session; nothing secret is stored here.
++    pub async fn add_online(
++        &self,
++        request: AddOnlineAccountRequest,
++    ) -> AccountsResult<AddAccountResult> {
++        self.run(
++            AccountOperationKind::Adding,
++            None,
++            None,
++            move |owner, op, runtime| {
++                let provider = ProviderId("google".into());
++                let access = owner.access(&provider)?;
++                let online = owner
++                    .online
++                    .clone()
++                    .ok_or_else(|| error(AccountsError::OnlineAccountUnavailable))?;
++                let token = online
++                    .token(request.online_account)
++                    .map_err(online::failure)?;
++                if token.access_token.is_empty() {
++                    return Err(error(AccountsError::AuthorizationFailed));
++                }
++                let identity = owner.online_identity(&*access, &runtime, &token)?;
++                let mut store = owner.store.lock().map_err(|_| storage::storage_error())?;
++                if store.data.intent.is_some() {
++                    return Err(storage::storage_error());
++                }
++                if let Some(record) = store.data.records.values().find(|r| {
++                    r.account.provider == provider && r.account.provider_user_id == identity.subject
++                }) {
++                    if record.account.online_account != Some(request.online_account) {
++                        return Err(error(AccountsError::AlreadyExists));
++                    }
++                    let account = record.account.clone();
++                    drop(store);
++                    owner.remember(&account.id, &token);
++                    return Ok(AddAccountResult {
++                        account,
++                        created: false,
++                    });
++                }
++                let time = now()?;
++                let account = Account {
++                    id: AccountId(unique()?),
++                    provider,
++                    provider_user_id: identity.subject,
++                    email: identity.email,
++                    display_name: identity.name,
++                    state: AccountState::Connected,
++                    created_at: time,
++                    updated_at: time,
++                    online_account: Some(request.online_account),
++                };
++                owner.phase(
++                    op,
++                    AccountOperationPhase::PersistingMetadata,
++                    Some(&account.id),
++                );
++                let mut data = store.data.clone();
++                data.records.insert(
++                    account.id.clone(),
++                    Record {
++                        key: format!("{}:{}:online", account.provider.0, account.id.0),
++                        account: account.clone(),
++                    },
++                );
++                store.save(data)?;
++                drop(store);
++                owner.remember(&account.id, &token);
++                owner.phase(op, AccountOperationPhase::Finalizing, None);
++                Ok(AddAccountResult {
++                    account,
++                    created: true,
++                })
++            },
++        )
++        .await
++    }
+     /// Removes only local credentials and metadata while holding the external
+     /// connection owner's exclusion lease. No file deletion or remote revocation.
+     pub async fn remove(
+@@ -520,7 +708,14 @@ impl Accounts {
+                     AccountOperationPhase::AccessingSecureStorage,
+                     Some(&request.account_id),
+                 );
+-                owner.vault.delete(&before.key)?;
++                if before.account.online_account.is_none() {
++                    owner.vault.delete(&before.key)?;
++                }
++                owner
++                    .verified
++                    .lock()
++                    .unwrap_or_else(|e| e.into_inner())
++                    .remove(&request.account_id);
+                 // Finish under the existing association guard (do not recursively lock it).
+                 owner.phase(op, AccountOperationPhase::PersistingMetadata, None);
+                 let mut store = owner.store.lock().map_err(|_| storage::storage_error())?;
+diff --git a/engine/src/accounts/provider.rs b/engine/src/accounts/provider.rs
+index 4aaa25c..a4e018d 100644
+--- a/engine/src/accounts/provider.rs
++++ b/engine/src/accounts/provider.rs
+@@ -46,6 +46,13 @@ pub(super) trait Access: Send + Sync {
+         runtime: &tokio::runtime::Handle,
+         value: &Credentials,
+     ) -> AccountsResult<GoogleTokenResponse>;
++    /// Verifies an ID token issued to `audience` and returns its subject.
++    fn verify_id_token(
++        &self,
++        runtime: &tokio::runtime::Handle,
++        id_token: &str,
++        audience: &str,
++    ) -> AccountsResult<String>;
+ }
+ pub(super) struct GoogleAccess {
+     pub client: GoogleDriveClient,
+@@ -89,4 +96,20 @@ impl Access for GoogleAccess {
+             .block_on(self.client.refresh_access_token(&self.config, token))
+             .map_err(failure)
+     }
++    fn verify_id_token(
++        &self,
++        runtime: &tokio::runtime::Handle,
++        id_token: &str,
++        audience: &str,
++    ) -> AccountsResult<String> {
++        let validation = GoogleIdTokenValidation {
++            issuer: "https://accounts.google.com".into(),
++            audience: audience.into(),
++            ..Default::default()
++        };
++        runtime
++            .block_on(self.client.validate_id_token(id_token, validation))
++            .map(|claims| claims.sub)
++            .map_err(failure)
++    }
+ }
+diff --git a/engine/src/accounts/tests.rs b/engine/src/accounts/tests.rs
+index 23ab6a5..8f5b09b 100644
+--- a/engine/src/accounts/tests.rs
++++ b/engine/src/accounts/tests.rs
+@@ -146,6 +146,7 @@ struct FakeAccess {
+     refresh_fail: AtomicBool,
+     calls: AtomicUsize,
+     barrier: Mutex<Option<Arc<Barrier>>>,
++    audiences: Mutex<Vec<String>>,
+ }
+ impl Access for FakeAccess {
+     fn identity(&self, _: &tokio::runtime::Handle, access: &str) -> AccountsResult<Identity> {
+@@ -158,7 +159,14 @@ impl Access for FakeAccess {
+             return Err(AccountsFailure::new(AccountsError::ProviderUnavailable));
+         }
+         Ok(Identity {
+-            subject: access.strip_prefix("secret:").unwrap().into(),
++            // A "#generation" suffix stands for a renewed token of the same identity.
++            subject: access
++                .strip_prefix("secret:")
++                .unwrap()
++                .split('#')
++                .next()
++                .unwrap()
++                .into(),
+             email: Some("shared@example.invalid".into()),
+             name: Some("Presentation".into()),
+         })
+@@ -178,6 +186,47 @@ impl Access for FakeAccess {
+             ..Default::default()
+         })
+     }
++    fn verify_id_token(
++        &self,
++        _: &tokio::runtime::Handle,
++        id_token: &str,
++        audience: &str,
++    ) -> AccountsResult<String> {
++        self.audiences.lock().unwrap().push(audience.into());
++        id_token
++            .strip_prefix("id:")
++            .map(Into::into)
++            .ok_or_else(|| AccountsFailure::new(AccountsError::AuthorizationFailed))
++    }
++}
++/// The desktop's account service: one token per account, replaced or refused on demand.
++#[derive(Default)]
++struct FakeOnline {
++    tokens: Mutex<BTreeMap<u32, Result<OnlineToken, OnlineAccountsError>>>,
++    calls: AtomicUsize,
++}
++impl FakeOnline {
++    fn set(&self, id: u32, value: Result<OnlineToken, OnlineAccountsError>) {
++        self.tokens.lock().unwrap().insert(id, value);
++    }
++}
++impl OnlineAccounts for FakeOnline {
++    fn token(&self, account: OnlineAccountId) -> Result<OnlineToken, OnlineAccountsError> {
++        self.calls.fetch_add(1, Ordering::SeqCst);
++        self.tokens
++            .lock()
++            .unwrap()
++            .get(&account.0)
++            .cloned()
++            .unwrap_or(Err(OnlineAccountsError::Unavailable))
++    }
++}
++fn desktop_token(access: &str, id_token: Option<&str>) -> OnlineToken {
++    OnlineToken {
++        access_token: access.into(),
++        client_id: "desktop-client".into(),
++        id_token: id_token.map(Into::into),
++    }
+ }
+ struct Lease;
+ impl RemovalGuard for Lease {}
+@@ -1227,3 +1276,196 @@ async fn metadata_rejects_credential_references_bound_to_another_account() {
+ pub(crate) fn use_isolated_vault(accounts: &mut Accounts) {
+     accounts.vault = Arc::new(FakeVault::default());
+ }
++
++#[tokio::test]
++async fn online_accounts_sign_in_once_and_keep_no_credential() {
++    let f = Fixture::new();
++    let online = Arc::new(FakeOnline::default());
++    let mut accounts = f.accounts.clone();
++    accounts.online = Some(online.clone());
++    online.set(7, Ok(desktop_token("secret:subject-o", None)));
++    let added = accounts
++        .add_online(AddOnlineAccountRequest {
++            online_account: OnlineAccountId(7),
++        })
++        .await
++        .unwrap();
++    assert!(added.created);
++    assert_eq!(added.account.online_account, Some(OnlineAccountId(7)));
++    assert_eq!(added.account.provider_user_id, "subject-o");
++    assert!(f.vault.entries.lock().unwrap().is_empty());
++    let again = accounts
++        .add_online(AddOnlineAccountRequest {
++            online_account: OnlineAccountId(7),
++        })
++        .await
++        .unwrap();
++    assert!(!again.created);
++    assert_eq!(again.account.id, added.account.id);
++    let identities = f.access.calls.load(Ordering::SeqCst);
++    let session = |id: AccountId| {
++        let accounts = accounts.clone();
++        async move {
++            accounts
++                .acquire_session(AcquireSessionRequest { account_id: id })
++                .await
++        }
++    };
++    session(added.account.id.clone()).await.unwrap();
++    // The same desktop token is not verified again; a renewed one is.
++    assert_eq!(f.access.calls.load(Ordering::SeqCst), identities);
++    online.set(7, Ok(desktop_token("secret:subject-o#2", None)));
++    session(added.account.id.clone()).await.unwrap();
++    assert_eq!(f.access.calls.load(Ordering::SeqCst), identities + 1);
++    assert!(f.vault.entries.lock().unwrap().is_empty());
++    let bytes = std::fs::read(f.path.join("accounts.json")).unwrap();
++    let text = String::from_utf8(bytes).unwrap();
++    assert!(!text.contains("secret"));
++    assert!(text.contains("\"online_account\":7"));
++}
++
++#[tokio::test]
++async fn online_accounts_id_token_must_be_issued_to_the_desktop_client() {
++    let f = Fixture::new();
++    let online = Arc::new(FakeOnline::default());
++    let mut accounts = f.accounts.clone();
++    accounts.online = Some(online.clone());
++    online.set(
++        3,
++        Ok(desktop_token("secret:subject-i", Some("id:subject-i"))),
++    );
++    accounts
++        .add_online(AddOnlineAccountRequest {
++            online_account: OnlineAccountId(3),
++        })
++        .await
++        .unwrap();
++    assert_eq!(*f.access.audiences.lock().unwrap(), ["desktop-client"]);
++    online.set(
++        4,
++        Ok(desktop_token("secret:subject-j", Some("id:someone-else"))),
++    );
++    assert_eq!(
++        accounts
++            .add_online(AddOnlineAccountRequest {
++                online_account: OnlineAccountId(4),
++            })
++            .await
++            .unwrap_err()
++            .kind,
++        AccountsError::IdentityMismatch
++    );
++}
++
++#[tokio::test]
++async fn online_accounts_removed_or_refused_is_reported_and_kept() {
++    let f = Fixture::new();
++    let online = Arc::new(FakeOnline::default());
++    let mut accounts = f.accounts.clone();
++    accounts.online = Some(online.clone());
++    online.set(5, Ok(desktop_token("secret:subject-r", None)));
++    let id = accounts
++        .add_online(AddOnlineAccountRequest {
++            online_account: OnlineAccountId(5),
++        })
++        .await
++        .unwrap()
++        .account
++        .id;
++    let acquire = || {
++        accounts.acquire_session(AcquireSessionRequest {
++            account_id: id.clone(),
++        })
++    };
++    online.set(5, Err(OnlineAccountsError::Refused));
++    assert_eq!(
++        acquire().await.unwrap_err().kind,
++        AccountsError::AuthorizationFailed
++    );
++    assert_eq!(f.state(&id), AccountState::ReauthorizationRequired);
++    online.set(5, Err(OnlineAccountsError::Unavailable));
++    assert_eq!(
++        acquire().await.unwrap_err().kind,
++        AccountsError::OnlineAccountUnavailable
++    );
++    assert_eq!(f.state(&id), AccountState::Unavailable);
++    online.set(5, Err(OnlineAccountsError::ServiceUnavailable));
++    let failure = acquire().await.unwrap_err();
++    assert_eq!(failure.kind, AccountsError::ProviderUnavailable);
++    assert!(failure.retryable);
++    online.set(5, Ok(desktop_token("secret:subject-r#2", None)));
++    acquire().await.unwrap();
++    assert_eq!(f.state(&id), AccountState::Connected);
++    // Removal touches no keyring: there is nothing of this account in it.
++    f.vault.fail_delete.store(true, Ordering::SeqCst);
++    f.vault.fail_get.store(true, Ordering::SeqCst);
++    assert!(
++        accounts
++            .remove(RemoveAccountRequest {
++                account_id: id.clone()
++            })
++            .await
++            .unwrap()
++            .removed
++    );
++    assert!(accounts.get(GetAccountRequest { account_id: id }).is_err());
++}
++
++#[tokio::test]
++async fn online_accounts_and_own_sign_in_never_share_an_identity() {
++    let f = Fixture::new();
++    let online = Arc::new(FakeOnline::default());
++    let mut accounts = f.accounts.clone();
++    accounts.online = Some(online.clone());
++    online.set(9, Ok(desktop_token("secret:subject-s", None)));
++    let linked = accounts
++        .add_online(AddOnlineAccountRequest {
++            online_account: OnlineAccountId(9),
++        })
++        .await
++        .unwrap()
++        .account;
++    assert_eq!(
++        accounts
++            .add(f.authorization("subject-s"))
++            .await
++            .unwrap_err()
++            .kind,
++        AccountsError::AlreadyExists
++    );
++    let request = f.authorization("subject-s");
++    assert_eq!(
++        accounts
++            .update_authorization(UpdateAuthorizationRequest {
++                account_id: linked.id.clone(),
++                authorization: request.authorization,
++            })
++            .await
++            .unwrap_err()
++            .kind,
++        AccountsError::InvalidRequest
++    );
++    let own = f.add("subject-t").await;
++    online.set(10, Ok(desktop_token("secret:subject-t", None)));
++    assert_eq!(
++        accounts
++            .add_online(AddOnlineAccountRequest {
++                online_account: OnlineAccountId(10),
++            })
++            .await
++            .unwrap_err()
++            .kind,
++        AccountsError::AlreadyExists
++    );
++    assert_eq!(f.state(&own.id), AccountState::Connected);
++}
++
++#[test]
++fn online_accounts_link_is_optional_in_saved_metadata() {
++    let saved = r#"{"id":"a","provider":"google","provider_user_id":"s","email":null,"display_name":null,"state":"Connected","created_at":{"unix_millis":0},"updated_at":{"unix_millis":0}}"#;
++    let account: Account = serde_json::from_str(saved).unwrap();
++    assert_eq!(account.online_account, None);
++    assert!(!serde_json::to_string(&account)
++        .unwrap()
++        .contains("online_account"));
++}
+diff --git a/engine/src/connection/mod.rs b/engine/src/connection/mod.rs
+index ade6647..5344ba9 100644
+--- a/engine/src/connection/mod.rs
++++ b/engine/src/connection/mod.rs
+@@ -93,9 +93,24 @@ impl Engine {
+     pub async fn open(config: EngineConfig) -> EngineResult<Self> {
+         Self::open_with_client(config, None).await
+     }
++    /// Opens the engine with the desktop's Online Accounts as the way accounts sign
++    /// in; DriveSync's own browser sign-in stays available beside it.
++    pub async fn open_with_online_accounts(
++        config: EngineConfig,
++        online: Arc<dyn OnlineAccounts>,
++    ) -> EngineResult<Self> {
++        Self::open_with(config, None, Some(online)).await
++    }
+     async fn open_with_client(
+         config: EngineConfig,
+         client: Option<GoogleDriveClient>,
++    ) -> EngineResult<Self> {
++        Self::open_with(config, client, None).await
++    }
++    async fn open_with(
++        config: EngineConfig,
++        client: Option<GoogleDriveClient>,
++        online: Option<Arc<dyn OnlineAccounts>>,
+     ) -> EngineResult<Self> {
+         if !config.data_directory.is_absolute()
+             || config.application_id.trim().is_empty()
+@@ -143,12 +158,15 @@ impl Engine {
+                     None
+                 };
+                 let ownership = Arc::new(ConnectionOwnership::default());
+-                let setup = AccountsConfig::new(
++                let mut setup = AccountsConfig::new(
+                     config.data_directory,
+                     config.application_id,
+                     ownership.clone(),
+                 )
+                 .with_google(client.clone(), oauth.clone().unwrap_or_default());
++                if let Some(online) = online {
++                    setup = setup.with_online_accounts(online);
++                }
+                 let accounts = tokio::task::spawn_blocking(move || Accounts::new(setup))
+                     .await
+                     .map_err(|_| EngineError::new(EngineErrorKind::Internal))??;
+@@ -178,6 +196,39 @@ impl Engine {
+             .as_ref()
+             .expect("executor is live while Engine is owned")
+     }
++    /// Uses a Google account the desktop's Online Accounts already signed in: no
++    /// browser, and no credential kept by DriveSync. A repeated account returns
++    /// created=false.
++    pub async fn connect_online_account(
++        &self,
++        request: ConnectOnlineAccountRequest,
++    ) -> EngineResult<FinishGoogleSignInResult> {
++        let owner = self.clone();
++        self.runtime()
++            .spawn(async move {
++                // Hold the unidentified gate as a browser sign-in does until the identity is known.
++                let _ownership = owner
++                    .inner
++                    .ownership
++                    .unidentified
++                    .clone()
++                    .read_owned()
++                    .await;
++                let result = owner
++                    .inner
++                    .accounts
++                    .add_online(AddOnlineAccountRequest {
++                        online_account: request.online_account,
++                    })
++                    .await?;
++                Ok(FinishGoogleSignInResult {
++                    account: result.account,
++                    created: result.created,
++                })
++            })
++            .await
++            .map_err(|_| EngineError::new(EngineErrorKind::Internal))?
++    }
+     /// Lists metadata locally; no Google session, keyring or network is consulted.
+     pub async fn list_accounts(
+         &self,
+diff --git a/engine/src/connection/models.rs b/engine/src/connection/models.rs
+index 4d40ce7..6c7712b 100644
+--- a/engine/src/connection/models.rs
++++ b/engine/src/connection/models.rs
+@@ -1,5 +1,5 @@
+ //! Minimal application-facing types; provider credentials never cross this boundary.
+-use crate::accounts::{Account, AccountId, AccountsError};
++use crate::accounts::{Account, AccountId, AccountsError, OnlineAccountId};
+ use std::path::PathBuf;
+ /// Bootstrap settings. Missing OAuth setup does not prevent local account use.
+ #[derive(Clone)]
+@@ -41,6 +41,10 @@ pub struct FinishGoogleSignInResult {
+     pub account: Account,
+     pub created: bool,
+ }
++/// One account of the desktop's Online Accounts that DriveSync may use.
++pub struct ConnectOnlineAccountRequest {
++    pub online_account: OnlineAccountId,
++}
+ /// Cancel without promising rollback of a commit already started.
+ pub struct CancelGoogleSignInRequest {
+     pub connection_id: GoogleSignInId,
+diff --git a/engine/src/lib.rs b/engine/src/lib.rs
+index a6c78a2..cf06abc 100644
+--- a/engine/src/lib.rs
++++ b/engine/src/lib.rs
+@@ -15,8 +15,9 @@ pub use models::{AccountId, ProviderId, Timestamp};
+ 
+ mod connection;
+ pub use accounts::{
+-    Account, AccountState, AccountsError, ListAccountsRequest, ListAccountsResult,
+-    RemoveAccountRequest, RemoveAccountResult, UpdateAccountRequest, UpdateAccountResult,
++    Account, AccountState, AccountsError, ListAccountsRequest, ListAccountsResult, OnlineAccountId,
++    OnlineAccounts, OnlineAccountsError, OnlineToken, RemoveAccountRequest, RemoveAccountResult,
++    UpdateAccountRequest, UpdateAccountResult,
+ };
+ pub use connection::*;
+ 
+diff --git a/src/application.rs b/src/application.rs
+index e1139fa..9749e04 100644
+--- a/src/application.rs
++++ b/src/application.rs
+@@ -26,16 +26,20 @@ pub(crate) async fn restore_engine(
+     context: &Context,
+ ) -> drivesync_engine::EngineResult<Vec<drivesync_engine::Account>> {
+     let current = context.engine.borrow().clone();
+-    let engine = match current {
+-        Some(engine) => engine,
+-        None => Engine::open(config).await?,
++    let engine = match (current, crate::services::online_accounts::backend()) {
++        (Some(engine), _) => engine,
++        (None, Some(online)) => Engine::open_with_online_accounts(config, online).await?,
++        (None, None) => Engine::open(config).await?,
+     };
+     let result = engine
+         .list_accounts(drivesync_engine::ListAccountsRequest { provider: None })
+         .await?;
+-    crate::services::configuration::restore_synchronization(&engine, &result.accounts).await;
++    // An account removed from Online Accounts while DriveSync was closed is not restored.
++    let accounts =
++        crate::services::online_accounts::forget_unavailable(&engine, result.accounts).await;
++    crate::services::configuration::restore_synchronization(&engine, &accounts).await;
+     *context.engine.borrow_mut() = Some(engine);
+-    Ok(result.accounts)
++    Ok(accounts)
+ }
+ #[cfg(test)]
+ mod tests;
+diff --git a/src/application/navigation/tests.rs b/src/application/navigation/tests.rs
+index 13c5789..fefbd8d 100644
+--- a/src/application/navigation/tests.rs
++++ b/src/application/navigation/tests.rs
+@@ -13,6 +13,7 @@ fn saved_accounts_are_available_even_before_folder_configuration() {
+         state: AccountState::Connected,
+         created_at: Timestamp { unix_millis: 0 },
+         updated_at: Timestamp { unix_millis: 0 },
++        online_account: None,
+     };
+     assert_eq!(
+         initial_destination(&[(account.clone(), false)]),
+diff --git a/src/application/tests.rs b/src/application/tests.rs
+index 98b1a1c..e410702 100644
+--- a/src/application/tests.rs
++++ b/src/application/tests.rs
+@@ -217,6 +217,7 @@ fn fixture_account() -> Account {
+         state: AccountState::Connected,
+         created_at: Timestamp { unix_millis: 0 },
+         updated_at: Timestamp { unix_millis: 0 },
++        online_account: None,
+     }
+ }
+ 
+diff --git a/src/core/messages.rs b/src/core/messages.rs
+index ad671ff..c77352d 100644
+--- a/src/core/messages.rs
++++ b/src/core/messages.rs
+@@ -25,6 +25,12 @@ pub(crate) fn engine_error(error: &EngineError) -> String {
+         EngineErrorKind::Accounts(AccountsError::StorageUnavailable) => {
+             "Saved accounts could not be accessed. Your data has been kept."
+         }
++        EngineErrorKind::Accounts(AccountsError::OnlineAccountUnavailable) => {
++            "This Google account is no longer available to DriveSync in Online Accounts."
++        }
++        EngineErrorKind::Accounts(AccountsError::AlreadyExists) => {
++            "This Google account is already connected in DriveSync."
++        }
+         EngineErrorKind::Accounts(AccountsError::InvalidRequest) => {
+             "The account name could not be saved. Check the value and try again."
+         }
+diff --git a/src/services/accounts.rs b/src/services/accounts.rs
+index ba82fcb..0f64af3 100644
+--- a/src/services/accounts.rs
++++ b/src/services/accounts.rs
+@@ -26,6 +26,23 @@ pub(crate) async fn finish(
+     }
+     Ok(result)
+ }
++/// Uses a Google account of Online Accounts; nothing opens a browser or keeps a token.
++pub(crate) async fn use_online(
++    engine: &Engine,
++    online_account: OnlineAccountId,
++) -> EngineResult<FinishGoogleSignInResult> {
++    let result = engine
++        .connect_online_account(ConnectOnlineAccountRequest { online_account })
++        .await?;
++    if !result.created {
++        super::configuration::restore_synchronization(
++            engine,
++            std::slice::from_ref(&result.account),
++        )
++        .await;
++    }
++    Ok(result)
++}
+ /// Cancels an attempt without promising rollback of persistence already underway.
+ pub(crate) fn cancel(engine: &Engine, connection_id: GoogleSignInId) -> bool {
+     engine
+diff --git a/src/services/mod.rs b/src/services/mod.rs
+index 6054768..01eaffb 100644
+--- a/src/services/mod.rs
++++ b/src/services/mod.rs
+@@ -2,6 +2,7 @@
+ pub(crate) mod accounts;
+ pub(crate) mod background;
+ pub(crate) mod network;
++pub(crate) mod online_accounts;
+ pub(crate) mod places;
+ pub(crate) mod preferences;
+ pub(crate) mod setup;
+diff --git a/src/services/online_accounts.rs b/src/services/online_accounts.rs
+new file mode 100644
+index 0000000..dff1fdd
+--- /dev/null
++++ b/src/services/online_accounts.rs
+@@ -0,0 +1,429 @@
++//! Google accounts signed in once by the desktop (KDE's Online Accounts).
++//! libaccounts-glib lists them; the SignOn daemon hands out and renews their tokens over
++//! D-Bus. DriveSync keeps no token of these accounts.
++use adw::gtk::{gio, glib};
++use drivesync_engine::{
++    Account, Engine, OnlineAccountId, OnlineAccounts, OnlineAccountsError, OnlineToken,
++};
++use std::sync::Arc;
++
++/// The Online Accounts service DriveSync declares (`data/accounts/drivesync.service`).
++#[cfg_attr(not(feature = "online-accounts"), allow(dead_code))]
++const SERVICE: &str = "drivesync";
++#[cfg_attr(not(feature = "online-accounts"), allow(dead_code))]
++const PROVIDER: &str = "google";
++
++/// An account the person can use in DriveSync without signing in again.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub(crate) struct OnlineAccount {
++    pub id: OnlineAccountId,
++    pub name: String,
++}
++
++/// The token source handed to the engine, when DriveSync was built with Online Accounts.
++pub(crate) fn backend() -> Option<Arc<dyn OnlineAccounts>> {
++    if cfg!(feature = "online-accounts") {
++        Some(Arc::new(Desktop))
++    } else {
++        None
++    }
++}
++
++/// Google accounts of Online Accounts with DriveSync switched on, in account order.
++pub(crate) fn list() -> Vec<OnlineAccount> {
++    #[cfg(feature = "online-accounts")]
++    {
++        desktop::accounts()
++    }
++    #[cfg(not(feature = "online-accounts"))]
++    {
++        Vec::new()
++    }
++}
++
++/// Opens System Settings on Online Accounts, where accounts are added and removed.
++pub(crate) fn open_settings() -> Result<(), glib::Error> {
++    gio::Subprocess::newv(
++        &["systemsettings".as_ref(), "kcm_kaccounts".as_ref()],
++        gio::SubprocessFlags::NONE,
++    )
++    .map(|_| ())
++}
++
++/// Calls `changed` whenever an Online Accounts account is added, removed, switched on or off.
++pub(crate) fn watch(changed: impl Fn() + 'static) {
++    #[cfg(feature = "online-accounts")]
++    desktop::watch(changed);
++    #[cfg(not(feature = "online-accounts"))]
++    let _ = changed;
++}
++
++/// Disconnects the saved accounts whose Online Accounts account is gone or no longer offers
++/// DriveSync, tells the person, and returns the accounts that remain. Local files are kept.
++pub(crate) async fn forget_unavailable(engine: &Engine, accounts: Vec<Account>) -> Vec<Account> {
++    if backend().is_none() {
++        return accounts;
++    }
++    let available: Vec<_> = list().into_iter().map(|account| account.id).collect();
++    let mut remaining = Vec::with_capacity(accounts.len());
++    for account in accounts {
++        let gone = account
++            .online_account
++            .is_some_and(|id| !available.contains(&id));
++        if !gone {
++            remaining.push(account);
++            continue;
++        }
++        let name = account
++            .email
++            .clone()
++            .or_else(|| account.display_name.clone())
++            .unwrap_or_else(|| account.provider_user_id.clone());
++        match super::accounts::disconnect(engine, account.id.clone()).await {
++            Ok(_) => notify_unavailable(&account.id.0, &name),
++            Err(_) => remaining.push(account),
++        }
++    }
++    remaining
++}
++
++fn notify_unavailable(id: &str, name: &str) {
++    let Some(app) = gio::Application::default() else {
++        return;
++    };
++    use gettextrs::gettext;
++    use gio::prelude::*;
++    let notification = gio::Notification::new(&gettext("Google account no longer available"));
++    notification.set_body(Some(
++        &gettext("{account} is no longer available to DriveSync in Online Accounts. Its synchronization was stopped and removed; your local files were not changed.")
++            .replace("{account}", name),
++    ));
++    notification.set_priority(gio::NotificationPriority::High);
++    notification.set_default_action("app.show");
++    app.send_notification(Some(&format!("online-account-{id}")), &notification);
++}
++
++/// Tokens come from the desktop for every request; the engine calls this off the main loop.
++struct Desktop;
++impl OnlineAccounts for Desktop {
++    fn token(&self, account: OnlineAccountId) -> Result<OnlineToken, OnlineAccountsError> {
++        #[cfg(feature = "online-accounts")]
++        {
++            desktop::token(account)
++        }
++        #[cfg(not(feature = "online-accounts"))]
++        {
++            let _ = account;
++            Err(OnlineAccountsError::Unavailable)
++        }
++    }
++}
++
++#[cfg(feature = "online-accounts")]
++mod desktop {
++    use super::*;
++    use glib::{ffi, gobject_ffi, prelude::*, translate::*};
++    use std::{cell::RefCell, ffi::CStr, os::raw::c_char, time::Duration};
++
++    #[repr(C)]
++    struct Opaque {
++        _private: [u8; 0],
++    }
++    #[link(name = "accounts-glib")]
++    extern "C" {
++        fn ag_manager_new() -> *mut Opaque;
++        fn ag_manager_list(manager: *mut Opaque) -> *mut ffi::GList;
++        fn ag_manager_list_free(list: *mut ffi::GList);
++        fn ag_manager_get_account(manager: *mut Opaque, id: u32) -> *mut Opaque;
++        fn ag_manager_get_service(manager: *mut Opaque, name: *const c_char) -> *mut Opaque;
++        fn ag_service_unref(service: *mut Opaque);
++        fn ag_account_get_provider_name(account: *mut Opaque) -> *const c_char;
++        fn ag_account_get_display_name(account: *mut Opaque) -> *const c_char;
++        fn ag_account_service_new(account: *mut Opaque, service: *mut Opaque) -> *mut Opaque;
++        fn ag_account_service_get_enabled(service: *mut Opaque) -> ffi::gboolean;
++        fn ag_account_service_get_auth_data(service: *mut Opaque) -> *mut Opaque;
++        fn ag_auth_data_unref(data: *mut Opaque);
++        fn ag_auth_data_get_credentials_id(data: *mut Opaque) -> u32;
++        fn ag_auth_data_get_method(data: *mut Opaque) -> *const c_char;
++        fn ag_auth_data_get_mechanism(data: *mut Opaque) -> *const c_char;
++        fn ag_auth_data_get_login_parameters(
++            data: *mut Opaque,
++            extra: *mut ffi::GVariant,
++        ) -> *mut ffi::GVariant;
++    }
++
++    const SIGNON: &str = "com.google.code.AccountsSSO.SingleSignOn";
++    const SIGNON_PATH: &str = "/com/google/code/AccountsSSO/SingleSignOn";
++    /// SignOn::NoUserInteractionPolicy: never show a sign-in window behind the person's back.
++    const NO_USER_INTERACTION: i32 = 2;
++
++    fn text(value: *const c_char) -> Option<String> {
++        (!value.is_null()).then(|| unsafe { CStr::from_ptr(value) }.to_string_lossy().into())
++    }
++
++    /// One libaccounts manager, released with its accounts and services when dropped.
++    struct Manager {
++        manager: *mut Opaque,
++        service: *mut Opaque,
++    }
++    struct Login {
++        credentials: u32,
++        method: String,
++        mechanism: String,
++        parameters: glib::Variant,
++    }
++    impl Manager {
++        fn new() -> Option<Self> {
++            let manager = unsafe { ag_manager_new() };
++            if manager.is_null() {
++                return None;
++            }
++            let name = std::ffi::CString::new(SERVICE).ok()?;
++            let service = unsafe { ag_manager_get_service(manager, name.as_ptr()) };
++            Some(Self { manager, service })
++        }
++        fn ids(&self) -> Vec<u32> {
++            let mut ids = Vec::new();
++            unsafe {
++                let list = ag_manager_list(self.manager);
++                let mut node = list;
++                while !node.is_null() {
++                    ids.push((*node).data as usize as u32);
++                    node = (*node).next;
++                }
++                ag_manager_list_free(list);
++            }
++            ids
++        }
++        /// The account's name and login data, when it is Google's and DriveSync is on for it.
++        fn eligible(&self, id: u32, login: bool) -> Option<(String, Option<Login>)> {
++            if self.service.is_null() {
++                return None;
++            }
++            unsafe {
++                let account = ag_manager_get_account(self.manager, id);
++                if account.is_null() {
++                    return None;
++                }
++                let result = (|| {
++                    if text(ag_account_get_provider_name(account))?.as_str() != PROVIDER {
++                        return None;
++                    }
++                    let name = text(ag_account_get_display_name(account)).unwrap_or_default();
++                    let service = ag_account_service_new(account, self.service);
++                    if service.is_null() {
++                        return None;
++                    }
++                    let enabled = ag_account_service_get_enabled(service) != ffi::GFALSE;
++                    let data = if enabled && login {
++                        let auth = ag_account_service_get_auth_data(service);
++                        (!auth.is_null()).then(|| {
++                            let parameters: glib::Variant = from_glib_none(
++                                ag_auth_data_get_login_parameters(auth, std::ptr::null_mut()),
++                            );
++                            let data = Login {
++                                credentials: ag_auth_data_get_credentials_id(auth),
++                                method: text(ag_auth_data_get_method(auth)).unwrap_or_default(),
++                                mechanism: text(ag_auth_data_get_mechanism(auth))
++                                    .unwrap_or_default(),
++                                parameters,
++                            };
++                            ag_auth_data_unref(auth);
++                            data
++                        })
++                    } else {
++                        None
++                    };
++                    gobject_ffi::g_object_unref(service as *mut _);
++                    enabled.then_some((name, data))
++                })();
++                gobject_ffi::g_object_unref(account as *mut _);
++                result
++            }
++        }
++    }
++    impl Drop for Manager {
++        fn drop(&mut self) {
++            unsafe {
++                if !self.service.is_null() {
++                    ag_service_unref(self.service);
++                }
++                gobject_ffi::g_object_unref(self.manager as *mut _);
++            }
++        }
++    }
++
++    /// libaccounts subscribes to change signals in the thread-default main context; a
++    /// private context keeps those of a worker thread away from the GTK main loop.
++    fn privately<T>(work: impl FnOnce() -> T) -> T {
++        let context = glib::MainContext::new();
++        let mut work = Some(work);
++        match context.with_thread_default(|| (work.take().expect("not run yet"))()) {
++            Ok(result) => result,
++            // Another context is already this thread's default: run in it as it is.
++            Err(_) => (work.take().expect("not run yet"))(),
++        }
++    }
++
++    pub(super) fn accounts() -> Vec<OnlineAccount> {
++        let Some(manager) = Manager::new() else {
++            return Vec::new();
++        };
++        manager
++            .ids()
++            .into_iter()
++            .filter_map(|id| {
++                manager.eligible(id, false).map(|(name, _)| OnlineAccount {
++                    id: OnlineAccountId(id),
++                    name,
++                })
++            })
++            .collect()
++    }
++
++    pub(super) fn token(account: OnlineAccountId) -> Result<OnlineToken, OnlineAccountsError> {
++        let login = privately(|| {
++            let manager = Manager::new()?;
++            manager.eligible(account.0, true)?.1
++        })
++        .filter(|login| login.credentials != 0 && login.method == "oauth2")
++        .ok_or(OnlineAccountsError::Unavailable)?;
++        let client_id = glib::VariantDict::new(Some(&login.parameters))
++            .lookup_value("ClientId", Some(glib::VariantTy::STRING))
++            .and_then(|v| v.get::<String>())
++            .unwrap_or_default();
++        let bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE)
++            .map_err(|_| OnlineAccountsError::ServiceUnavailable)?;
++        let call = |path: &str,
++                    interface: &str,
++                    method: &str,
++                    args: glib::Variant,
++                    reply: &str,
++                    timeout: Duration| {
++            bus.call_sync(
++                Some(SIGNON),
++                path,
++                interface,
++                method,
++                Some(&args),
++                Some(glib::VariantTy::new(reply).expect("a valid reply type")),
++                gio::DBusCallFlags::NONE,
++                i32::try_from(timeout.as_millis()).unwrap_or(i32::MAX),
++                gio::Cancellable::NONE,
++            )
++        };
++        let session = call(
++            SIGNON_PATH,
++            &format!("{SIGNON}.AuthService"),
++            "getAuthSessionObjectPath",
++            (login.credentials, "", login.method.as_str()).to_variant(),
++            "(o)",
++            Duration::from_secs(10),
++        )
++        .map_err(failure)?
++        .child_value(0)
++        .str()
++        .map(String::from)
++        .ok_or(OnlineAccountsError::ServiceUnavailable)?;
++        let data = glib::VariantDict::new(Some(&login.parameters));
++        data.insert_value("UiPolicy", &NO_USER_INTERACTION.to_variant());
++        let interface = format!("{SIGNON}.AuthSession");
++        let reply = call(
++            &session,
++            &interface,
++            "process",
++            // A Variant inside a Rust tuple would be boxed as "v"; the method takes "(a{sv}s)".
++            glib::Variant::tuple_from_iter([data.end(), login.mechanism.to_variant()]),
++            "(a{sv})",
++            Duration::from_secs(60),
++        );
++        // Release the session object in the daemon whatever the outcome (no reply is sent).
++        let unref = gio::DBusMessage::new_method_call(
++            Some(SIGNON),
++            &session,
++            Some(&interface),
++            "objectUnref",
++        );
++        unref.set_flags(gio::DBusMessageFlags::NO_REPLY_EXPECTED);
++        let _ = bus.send_message(&unref, gio::DBusSendMessageFlags::NONE);
++        let reply = glib::VariantDict::new(Some(&reply.map_err(failure)?.child_value(0)));
++        let string = |key: &str| {
++            reply
++                .lookup_value(key, Some(glib::VariantTy::STRING))
++                .and_then(|v| v.get::<String>())
++                .filter(|v| !v.is_empty())
++        };
++        Ok(OnlineToken {
++            access_token: string("AccessToken").ok_or(OnlineAccountsError::Refused)?,
++            client_id,
++            id_token: string("IdToken"),
++        })
++    }
++
++    /// Sorts SignOn's D-Bus errors: an identity or method that is gone means the account is;
++    /// an unreachable daemon or network may pass; anything else is the provider refusing.
++    fn failure(error: glib::Error) -> OnlineAccountsError {
++        let name = gio::DBusError::remote_error(&error).unwrap_or_default();
++        let kind = name
++            .strip_prefix("com.google.code.AccountsSSO.SingleSignOn.Error.")
++            .unwrap_or("");
++        match kind {
++            "IdentityNotFound"
++            | "MethodNotKnown"
++            | "MethodNotAvailable"
++            | "MechanismNotAvailable"
++            | "PermissionDenied" => OnlineAccountsError::Unavailable,
++            "NoConnection" | "ServiceNotAvailable" | "InternalCommunication" | "InternalServer" => {
++                OnlineAccountsError::ServiceUnavailable
++            }
++            "" if error.matches(gio::DBusError::ServiceUnknown)
++                || error.matches(gio::DBusError::NoReply)
++                || error.matches(gio::IOErrorEnum::TimedOut) =>
++            {
++                OnlineAccountsError::ServiceUnavailable
++            }
++            _ => OnlineAccountsError::Refused,
++        }
++    }
++
++    type Callbacks = std::rc::Rc<RefCell<Vec<std::rc::Rc<dyn Fn()>>>>;
++    thread_local! {
++        /// One manager for the process; every watcher's callback runs on each change.
++        static WATCHED: RefCell<Option<(glib::Object, Callbacks)>> = const { RefCell::new(None) };
++    }
++
++    pub(super) fn watch(changed: impl Fn() + 'static) {
++        WATCHED.with(|watched| {
++            let mut watched = watched.borrow_mut();
++            if watched.is_none() {
++                let manager = unsafe { ag_manager_new() };
++                if manager.is_null() {
++                    return;
++                }
++                let manager: glib::Object =
++                    unsafe { from_glib_full(manager as *mut gobject_ffi::GObject) };
++                let callbacks: Callbacks = Default::default();
++                for signal in [
++                    "account-created",
++                    "account-deleted",
++                    "account-updated",
++                    "enabled-event",
++                ] {
++                    let callbacks = callbacks.clone();
++                    manager.connect_local(signal, false, move |_| {
++                        // Copy the list first: a callback may add another watcher.
++                        let current: Vec<_> = callbacks.borrow().clone();
++                        for callback in current {
++                            callback();
++                        }
++                        None
++                    });
++                }
++                *watched = Some((manager, callbacks));
++            }
++            if let Some((_, callbacks)) = watched.as_ref() {
++                callbacks.borrow_mut().push(std::rc::Rc::new(changed));
++            }
++        });
++    }
++}
+diff --git a/src/ui/dashboard/restoration/mod.rs b/src/ui/dashboard/restoration/mod.rs
+index 2a942da..d121be5 100644
+--- a/src/ui/dashboard/restoration/mod.rs
++++ b/src/ui/dashboard/restoration/mod.rs
+@@ -57,6 +57,7 @@ pub(crate) fn build(
+             match result {
+                 Ok(result) => {
+                     crate::ui::components::connection::install_action(&context, &nav, &toasts);
++                    watch_online_accounts(&context, &nav, &toasts);
+                     crate::application::navigation::show_accounts(
+                         &context, result, &nav, &toasts, None, false,
+                     );
+@@ -73,3 +74,38 @@ pub(crate) fn build(
+     reload();
+     page
+ }
++
++/// An account removed from Online Accounts, or with DriveSync switched off there, stops
++/// synchronizing at once and is told; the dashboard then shows what remains.
++fn watch_online_accounts(
++    context: &crate::application::Context,
++    nav: &adw::NavigationView,
++    toasts: &adw::ToastOverlay,
++) {
++    let context = context.clone();
++    let nav = nav.downgrade();
++    let toasts = toasts.downgrade();
++    crate::services::online_accounts::watch(move || {
++        let Some(engine) = context.engine.borrow().clone() else {
++            return;
++        };
++        let context = context.clone();
++        let (nav, toasts) = (nav.clone(), toasts.clone());
++        gtk::glib::spawn_future_local(async move {
++            let Ok(saved) = engine
++                .list_accounts(drivesync_engine::ListAccountsRequest { provider: None })
++                .await
++            else {
++                return;
++            };
++            let before = saved.accounts.len();
++            let remaining =
++                crate::services::online_accounts::forget_unavailable(&engine, saved.accounts).await;
++            if remaining.len() != before {
++                if let (Some(nav), Some(toasts)) = (nav.upgrade(), toasts.upgrade()) {
++                    crate::application::navigation::reload_accounts(&context, &nav, &toasts, None);
++                }
++            }
++        });
++    });
++}
+diff --git a/src/ui/preferences/configuration.rs b/src/ui/preferences/configuration.rs
+index 3177fd4..5cf9f54 100644
+--- a/src/ui/preferences/configuration.rs
++++ b/src/ui/preferences/configuration.rs
+@@ -385,10 +385,23 @@ fn account_actions(
+     toasts: &adw::ToastOverlay,
+ ) -> adw::PreferencesGroup {
+     let group = adw::PreferencesGroup::new();
++    let online = account.online_account.is_some();
+     let authorize = adw::ActionRow::builder()
+         .activatable(true)
+-        .title(gettext("Sign in again"))
++        .title(if online {
++            gettext("Open Online Accounts")
++        } else {
++            gettext("Sign in again")
++        })
+         .build();
++    if online {
++        // Online Accounts holds this account's sign-in; DriveSync has none to renew.
++        authorize.set_subtitle(&if account.state == drivesync_engine::AccountState::ReauthorizationRequired {
++            gettext("Google refused the sign-in kept in Online Accounts. Remove the account there and add it again.")
++        } else {
++            gettext("This account signs in through Online Accounts.")
++        });
++    }
+     group.add(&authorize);
+     let disconnect = adw::ActionRow::builder()
+         .activatable(true)
+@@ -402,7 +415,13 @@ fn account_actions(
+     let overlay = toasts.downgrade();
+     authorize.connect_activated(move |_| {
+         if let (Some(nav), Some(toasts)) = (nav.upgrade(), overlay.upgrade()) {
+-            crate::ui::components::connection::show(&owner, &nav, &toasts, Some(id.clone()));
++            if !online {
++                crate::ui::components::connection::show(&owner, &nav, &toasts, Some(id.clone()));
++            } else if crate::services::online_accounts::open_settings().is_err() {
++                toasts.add_toast(adw::Toast::new(&gettext(
++                    "Online Accounts could not be opened.",
++                )));
++            }
+         }
+     });
+     let owner = context.clone();
+diff --git a/src/ui/setup/controller.rs b/src/ui/setup/controller.rs
+index b67797c..498e3ad 100644
+--- a/src/ui/setup/controller.rs
++++ b/src/ui/setup/controller.rs
+@@ -6,12 +6,12 @@ use super::{
+ use crate::{
+     application::Context,
+     services::{
+-        accounts,
++        accounts, online_accounts,
+         setup::{self, ConnectionMethod, RegisteredProvider},
+     },
+ };
+ use adw::{gtk, prelude::*};
+-use drivesync_engine::{Account, Engine};
++use drivesync_engine::{Account, AccountsError, Engine, EngineErrorKind, OnlineAccountId};
+ use gettextrs::gettext;
+ use std::{
+     cell::{Cell, RefCell},
+@@ -83,7 +83,11 @@ impl Controller {
+             parent
+         };
+         let view = SetupDialog::new(&window, &providers);
+-        let mut state = SetupState::default();
++        let mut state = SetupState {
++            online_available: online_accounts::backend().is_some(),
++            online_accounts: online_accounts::list(),
++            ..Default::default()
++        };
+         if let Some(account) = account {
+             state.provider = providers.iter().find(|v| v.id == account.provider).cloned();
+             state.account = Some(account);
+@@ -114,6 +118,14 @@ impl Controller {
+                 controller.handle(event);
+             }
+         }));
++        if controller.state.borrow().online_available {
++            let weak = Rc::downgrade(&controller);
++            online_accounts::watch(move || {
++                if let Some(controller) = weak.upgrade() {
++                    controller.refresh_online();
++                }
++            });
++        }
+         let closing = controller.clone();
+         window.connect_close_request(move |_| {
+             if closing.state.borrow().closed {
+@@ -189,7 +201,12 @@ impl Controller {
+                 }
+                 let step = self.state.borrow().step;
+                 match step {
+-                    Step::Provider => self.state.borrow_mut().step = Step::Connection,
++                    Step::Provider => {
++                        self.state.borrow_mut().step = Step::Connection;
++                        self.render();
++                        self.use_only_online_account();
++                        return;
++                    }
+                     Step::Connection => self.state.borrow_mut().step = Step::Folders,
+                     Step::Folders => {
+                         self.review();
+@@ -203,9 +220,30 @@ impl Controller {
+                 return;
+             }
+             Event::Connect => {
++                if self
++                    .state
++                    .borrow()
++                    .account
++                    .as_ref()
++                    .is_some_and(|account| account.online_account.is_some())
++                {
++                    // Online Accounts holds this sign-in: it is renewed there, never here.
++                    self.open_online_accounts(gettext(
++                        "Google refused the sign-in kept in Online Accounts. Remove the account there and add it again.",
++                    ));
++                    return;
++                }
+                 self.connect();
+                 return;
+             }
++            Event::UseOnline(id) => {
++                self.connect_online(id);
++                return;
++            }
++            Event::OpenOnlineAccounts => {
++                self.open_online_accounts(String::new());
++                return;
++            }
+             Event::Copy => {
+                 if let Some(url) = &self.state.borrow().authorization_url {
+                     self.view.copy_authorization_url(url);
+@@ -429,6 +467,89 @@ impl Controller {
+             }
+         });
+     }
++    /// Online Accounts changed: show its accounts again and use a newly single one.
++    fn refresh_online(self: &Rc<Self>) {
++        {
++            let mut state = self.state.borrow_mut();
++            if state.closed || state.closing {
++                return;
++            }
++            state.online_accounts = online_accounts::list();
++            state.online_used = false;
++        }
++        self.render();
++        self.use_only_online_account();
++    }
++    /// One account in Online Accounts is used as it is; several are offered to choose from.
++    fn use_only_online_account(self: &Rc<Self>) {
++        let id = {
++            let state = self.state.borrow();
++            if state.step != Step::Connection
++                || state.account.is_some()
++                || state.busy
++                || state.online_used
++                || state.online_accounts.len() != 1
++            {
++                return;
++            }
++            state.online_accounts[0].id
++        };
++        self.state.borrow_mut().online_used = true;
++        self.connect_online(id);
++    }
++    fn open_online_accounts(self: &Rc<Self>, feedback: String) {
++        self.state.borrow_mut().feedback = match online_accounts::open_settings() {
++            Ok(()) => feedback,
++            Err(_) => gettext("Online Accounts could not be opened."),
++        };
++        self.render();
++    }
++    fn connect_online(self: &Rc<Self>, id: OnlineAccountId) {
++        let Some(engine) = self.engine() else {
++            return;
++        };
++        let generation = {
++            let mut state = self.state.borrow_mut();
++            if state.busy || state.closed || state.closing {
++                return;
++            }
++            state.busy = true;
++            state.feedback.clear();
++            state.generation += 1;
++            state.generation
++        };
++        self.render();
++        let owner = self.clone();
++        gtk::glib::spawn_future_local(async move {
++            let result = accounts::use_online(&engine, id).await;
++            if owner.preserve_completed_account(&result).await {
++                return;
++            }
++            let failed = result.as_ref().err().map(|error| match error.kind {
++                EngineErrorKind::Accounts(AccountsError::OnlineAccountUnavailable) => gettext(
++                    "This Google account is no longer available to DriveSync in Online Accounts.",
++                ),
++                EngineErrorKind::Accounts(AccountsError::AuthorizationFailed) => gettext(
++                    "Google refused the sign-in kept in Online Accounts. Remove the account there and add it again.",
++                ),
++                EngineErrorKind::Accounts(AccountsError::AlreadyExists) => {
++                    gettext("This Google account is already connected in DriveSync.")
++                }
++                _ => crate::core::messages::engine_error(error),
++            });
++            owner.finish_connection(result, generation);
++            if let Some(text) = failed {
++                if owner.state.borrow().generation == generation {
++                    owner.state.borrow_mut().feedback = text;
++                }
++            }
++            if owner.state.borrow().closing {
++                owner.finish_close_if_idle();
++            } else if !owner.state.borrow().closed {
++                owner.render();
++            }
++        });
++    }
+     /// Records even a late durable account before the close path performs logout.
+     fn finish_connection(
+         &self,
+diff --git a/src/ui/setup/dialog.rs b/src/ui/setup/dialog.rs
+index 8503346..0426001 100644
+--- a/src/ui/setup/dialog.rs
++++ b/src/ui/setup/dialog.rs
+@@ -5,7 +5,7 @@ use super::{
+ };
+ use crate::services::setup::{self, RegisteredProvider};
+ use adw::{gtk, prelude::*};
+-use drivesync_engine::ProviderId;
++use drivesync_engine::{OnlineAccountId, ProviderId};
+ use std::rc::Rc;
+ 
+ pub(super) enum Event {
+@@ -16,6 +16,8 @@ pub(super) enum Event {
+     Nickname(String),
+     Connect,
+     Copy,
++    UseOnline(OnlineAccountId),
++    OpenOnlineAccounts,
+     ChooseLocal,
+     ChooseRemote,
+     Disconnect,
+@@ -158,6 +160,12 @@ impl SetupDialog {
+         let cb = callback.clone();
+         self.connection.on_copy(move || cb(Event::Copy));
+         let cb = callback.clone();
++        self.connection
++            .on_online(move |id| cb(Event::UseOnline(id)));
++        let cb = callback.clone();
++        self.connection
++            .on_open_online_accounts(move || cb(Event::OpenOnlineAccounts));
++        let cb = callback.clone();
+         self.folders.on_choose(move || cb(Event::ChooseLocal));
+         let cb = callback.clone();
+         self.folders
+@@ -205,6 +213,16 @@ impl SetupDialog {
+             state.authorization_url.is_some(),
+             state.remote_authorization_required,
+         );
++        self.connection.update_online(
++            state.online_available
++                && (state.account.is_none() || state.remote_authorization_required),
++            &state.online_accounts,
++            state
++                .account
++                .as_ref()
++                .is_some_and(|account| account.online_account.is_some()),
++            state.busy,
++        );
+         let path = state.draft.local_uri.as_deref().map(setup::display_path);
+         let remote = state.remote_path();
+         self.folders.update(
+diff --git a/src/ui/setup/models.rs b/src/ui/setup/models.rs
+index 6b379dd..5a7ae2e 100644
+--- a/src/ui/setup/models.rs
++++ b/src/ui/setup/models.rs
+@@ -50,6 +50,12 @@ pub(super) struct SetupState {
+     pub feedback: String,
+     /// Invalidates asynchronous results after cancellation or a newer operation.
+     pub generation: u64,
++    /// DriveSync was built to take Google accounts from Online Accounts.
++    pub online_available: bool,
++    /// Google accounts of Online Accounts with DriveSync switched on.
++    pub online_accounts: Vec<crate::services::online_accounts::OnlineAccount>,
++    /// The only account of this list was already used once without asking.
++    pub online_used: bool,
+ }
+ impl SetupState {
+     pub fn select_provider(&mut self, provider: RegisteredProvider) {
+@@ -211,6 +217,7 @@ mod tests {
+             state: AccountState::ReauthorizationRequired,
+             created_at: drivesync_engine::Timestamp { unix_millis: 0 },
+             updated_at: drivesync_engine::Timestamp { unix_millis: 0 },
++            online_account: None,
+         });
+         assert!(!state.can_continue());
+         state.account.as_mut().unwrap().state = AccountState::Connected;
+@@ -267,6 +274,7 @@ mod remote_choice_tests {
+             state: AccountState::Connected,
+             created_at: drivesync_engine::Timestamp { unix_millis: 0 },
+             updated_at: drivesync_engine::Timestamp { unix_millis: 0 },
++            online_account: None,
+         };
+         let root = crate::ui::components::remote_folder_picker::MockFolderSource::default().root();
+         let selected = RemoteFolderLocation {
+diff --git a/src/ui/setup/pages/connection.rs b/src/ui/setup/pages/connection.rs
+index e384d3f..bf8d48f 100644
+--- a/src/ui/setup/pages/connection.rs
++++ b/src/ui/setup/pages/connection.rs
+@@ -1,7 +1,13 @@
+ //! Browser sign-in presentation, independent of authorization implementation.
+-use crate::services::setup::RegisteredProvider;
++//! Accounts of the desktop's Online Accounts come first; the browser sign-in stays
++//! below them as the other choice.
++use crate::services::{online_accounts::OnlineAccount, setup::RegisteredProvider};
+ use adw::{gtk, prelude::*};
++use drivesync_engine::OnlineAccountId;
+ use gettextrs::gettext;
++use std::{cell::RefCell, rc::Rc};
++/// What a row of Online Accounts calls when it is chosen.
++type OnlineChoice = Rc<RefCell<Option<Box<dyn Fn(OnlineAccountId)>>>>;
+ pub(in crate::ui::setup) struct ConnectionPage {
+     root: gtk::Box,
+     icon: gtk::Image,
+@@ -12,6 +18,13 @@ pub(in crate::ui::setup) struct ConnectionPage {
+     sign_in_icon: gtk::Image,
+     copy: gtk::Button,
+     spinner: gtk::Spinner,
++    online: gtk::Box,
++    online_list: gtk::ListBox,
++    online_none: gtk::Label,
++    online_open: gtk::Button,
++    online_shown: RefCell<Vec<OnlineAccount>>,
++    online_chosen: OnlineChoice,
++    own_choice: gtk::Label,
+ }
+ impl ConnectionPage {
+     pub fn new() -> Self {
+@@ -59,9 +72,57 @@ impl ConnectionPage {
+             .wrap(true).xalign(0.0).max_width_chars(48).css_classes(["caption"]).build());
+         root.append(&identity);
+         root.append(&spinner);
++        let online = gtk::Box::new(gtk::Orientation::Vertical, 12);
++        online.set_widget_name("setup-online");
++        online.set_margin_top(12);
++        online.append(
++            &gtk::Label::builder()
++                .label(gettext("Your Google accounts in Online Accounts"))
++                .css_classes(["heading"])
++                .build(),
++        );
++        let online_list = gtk::ListBox::builder()
++            .selection_mode(gtk::SelectionMode::None)
++            .css_classes(["boxed-list"])
++            .build();
++        online_list.set_widget_name("setup-online-accounts");
++        let online_chosen: OnlineChoice = Rc::default();
++        let chosen = online_chosen.clone();
++        online_list.connect_row_activated(move |_, row| {
++            let id = row.widget_name();
++            let id = id
++                .strip_prefix("online-account-")
++                .and_then(|id| id.parse().ok());
++            if let (Some(id), Some(callback)) = (id, chosen.borrow().as_ref()) {
++                callback(OnlineAccountId(id));
++            }
++        });
++        online.append(&online_list);
++        let online_none = gtk::Label::builder()
++            .label(gettext(
++                "No Google account in Online Accounts has DriveSync switched on.",
++            ))
++            .wrap(true)
++            .justify(gtk::Justification::Center)
++            .build();
++        online_none.set_widget_name("setup-online-none");
++        online.append(&online_none);
++        let online_open = gtk::Button::with_label(&gettext("Open Online Accounts"));
++        online_open.set_widget_name("setup-online-open");
++        online_open.set_halign(gtk::Align::Center);
++        online_open.add_css_class("pill");
++        online.append(&online_open);
++        root.append(&online);
++        let own_choice = gtk::Label::builder()
++            .label(gettext("Or sign in to DriveSync alone, in your browser:"))
++            .wrap(true)
++            .justify(gtk::Justification::Center)
++            .css_classes(["dim-label"])
++            .build();
+         let actions = gtk::Box::new(gtk::Orientation::Vertical, 6);
+         actions.set_margin_top(12);
+         actions.set_margin_bottom(12);
++        actions.append(&own_choice);
+         actions.append(&connect);
+         actions.append(&copy);
+         root.append(&actions);
+@@ -76,6 +137,13 @@ impl ConnectionPage {
+             sign_in_icon,
+             copy,
+             spinner,
++            online,
++            online_list,
++            online_none,
++            online_open,
++            online_shown: RefCell::default(),
++            online_chosen,
++            own_choice,
+         }
+     }
+     pub fn widget(&self) -> &impl IsA<gtk::Widget> {
+@@ -127,4 +195,50 @@ impl ConnectionPage {
+     pub fn on_copy(&self, callback: impl Fn() + 'static) {
+         self.copy.connect_clicked(move |_| callback());
+     }
++    pub fn on_online(&self, callback: impl Fn(OnlineAccountId) + 'static) {
++        self.online_chosen.replace(Some(Box::new(callback)));
++    }
++    pub fn on_open_online_accounts(&self, callback: impl Fn() + 'static) {
++        self.online_open.connect_clicked(move |_| callback());
++    }
++    /// Shows the accounts of Online Accounts, or says there is none and offers to open
++    /// it; the browser sign-in below is then the second choice. `account_online` turns the
++    /// reauthorization button into a way to Online Accounts, which owns that sign-in.
++    pub fn update_online(
++        &self,
++        visible: bool,
++        accounts: &[OnlineAccount],
++        account_online: bool,
++        busy: bool,
++    ) {
++        self.online.set_visible(visible && !account_online);
++        self.own_choice.set_visible(visible && !account_online);
++        if *self.online_shown.borrow() != accounts {
++            while let Some(row) = self.online_list.first_child() {
++                self.online_list.remove(&row);
++            }
++            for account in accounts {
++                let row = adw::ActionRow::builder()
++                    .title(&account.name)
++                    .activatable(true)
++                    .build();
++                row.set_widget_name(&format!("online-account-{}", account.id.0));
++                row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
++                self.online_list.append(&row);
++            }
++            self.online_shown.replace(accounts.to_vec());
++        }
++        self.online_list.set_visible(!accounts.is_empty());
++        self.online_list.set_sensitive(!busy);
++        self.online_none.set_visible(accounts.is_empty());
++        self.online_open.set_visible(accounts.is_empty());
++        if account_online {
++            let label = gettext("Open Online Accounts");
++            self.connect_label.set_label(&label);
++            self.connect
++                .update_property(&[gtk::accessible::Property::Label(&label)]);
++            self.sign_in_icon.set_visible(false);
++            self.copy.set_visible(false);
++        }
++    }
+ }

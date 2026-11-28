@@ -4,8 +4,16 @@ DriveSync on Sparky Stereo OS
 Signing in to Google
 --------------------
 
-DriveSync signs in with an OAuth client registered with Google by whoever
-distributes it. Its author's Flatpak carries his own client; this package
+On Plasma, DriveSync uses the Google account signed in once in System Settings
+> Online Accounts (KAccounts): no sign-in of its own and no token of its own,
+since the SignOn daemon keeps and renews it. Online Accounts lists DriveSync
+among the account's services; switched off there, DriveSync does not use the
+account. With no such account, DriveSync says so and opens Online Accounts on
+request. An account removed in Online Accounts is disconnected in DriveSync and
+said in a notification; the local folder is kept.
+
+DriveSync's own sign-in in the browser stays below as the other choice. It
+signs in with an OAuth client registered with Google by whoever distributes it. Its author's Flatpak carries his own client; this package
 carries none, so until one is provided the window says:
 
     Google sign-in is not configured for this installation.

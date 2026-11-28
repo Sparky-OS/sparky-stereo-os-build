@@ -32,11 +32,11 @@ override_dh_auto_build:
 	sed 's|^directory = .*|directory = "$(CURDIR)/vendor"|' debian/cargo-config.toml > $(CARGO_HOME)/config.toml
 	python3 debian/strip-missing-checksums.py vendor
 	cargo --version
-	cargo build -p drivesync --release --offline --locked
+	cargo build -p drivesync --release --offline --locked --features online-accounts
 	set -e; for l in $(LANGS); do msgfmt --check -o debian/.target/drivesync-$$l.mo po/$$l.po; done
 
 override_dh_auto_test:
-	cargo test --release --offline --locked --workspace -- $(SKIP)
+	cargo test --release --offline --locked --workspace --features online-accounts -- $(SKIP)
 	desktop-file-validate data/com.rtosta.DriveSync.desktop
 	appstreamcli validate --no-net --pedantic data/com.rtosta.DriveSync.metainfo.xml || appstreamcli validate --no-net data/com.rtosta.DriveSync.metainfo.xml
 
@@ -47,6 +47,7 @@ override_dh_auto_install:
 	install -Dm755 debian/.target/release/drivesync debian/drivesync/usr/bin/drivesync
 	install -Dm644 data/com.rtosta.DriveSync.desktop debian/drivesync/usr/share/applications/com.rtosta.DriveSync.desktop
 	install -Dm644 data/com.rtosta.DriveSync.metainfo.xml debian/drivesync/usr/share/metainfo/com.rtosta.DriveSync.metainfo.xml
+	install -Dm644 data/accounts/drivesync.service debian/drivesync/usr/share/accounts/services/kde/drivesync.service
 	install -Dm644 data/icons/hicolor/scalable/apps/com.rtosta.DriveSync.svg debian/drivesync/usr/share/icons/hicolor/scalable/apps/com.rtosta.DriveSync.svg
 	install -Dm644 data/icons/hicolor/symbolic/apps/com.rtosta.DriveSync-symbolic.svg debian/drivesync/usr/share/icons/hicolor/symbolic/apps/com.rtosta.DriveSync-symbolic.svg
 	set -e; for l in $(LANGS); do install -Dm644 debian/.target/drivesync-$$l.mo debian/drivesync/usr/share/locale/$$l/LC_MESSAGES/drivesync.mo; done
