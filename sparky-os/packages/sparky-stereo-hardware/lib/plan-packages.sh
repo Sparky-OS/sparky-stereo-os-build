@@ -59,13 +59,14 @@ plan_require_candidate() {
 }
 
 plan_lact_readback() {
-	local package=$1 attempt output='' slot missing=''
+	local package=$1 deadline=$((SECONDS + 45)) remaining output='' slot missing=''
 	local -a slots
 	# LACT 0.10.1 prints an index and a hardware ID ending in the PCI address.
 	# Match the address to tell two cards of the same model apart.
 	mapfile -t slots < <(awk -F '\t' '$1 == "fact" && $2 == "lact-pci" {print $3}' "$WORK/plan")
-	for ((attempt=0; attempt<5; attempt++)); do
-		if output=$(timeout 3 lact cli list-gpus 2>&1); then
+	# The daemon can wait 25s for PPD activation and retry GPU discovery for 15s.
+	while (( (remaining = deadline - SECONDS) > 0 )); do
+		if output=$(timeout "$remaining" lact cli list-gpus 2>&1); then
 			printf '%s\n' "$output"
 			missing=
 			for slot in "${slots[@]}"; do
