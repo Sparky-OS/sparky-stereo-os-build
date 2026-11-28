@@ -1,4 +1,12 @@
 -------------------------------------------------------------------------------
+  Version 0.1.2 (2026-11-28)
+-------------------------------------------------------------------------------
+  * An uninstalled CoreCtrl holds no settings. LACT only holds the graphics cards it manages.
+  * Ask TuneD only while it is running and tuned-ppd is serving the power profiles API.
+  * Clear the old TuneD problem when there is nothing to ask or a request succeeds.
+  * Keep the reason when the running provider cannot complete the request.
+
+-------------------------------------------------------------------------------
   Version 0.1.1 (2026-11-27)
 -------------------------------------------------------------------------------
   * CoreCtrl holds only what it manages: the processor while the profile it applies has its processor control on, a card

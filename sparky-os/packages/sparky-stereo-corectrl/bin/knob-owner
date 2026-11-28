@@ -68,6 +68,9 @@ ACTIONS = {"amdgpu_dpm": False}                # each action this sets, and its 
 PPD_BUS = ("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles")
 PPD_LEGACY = "net.hadess.PowerProfiles"
 PMON = ("org.corectrl.helper", "/Helper/PMon", "org.corectrl.helper.pmon")   # helperids.h
+TUNED_BUS = ("com.redhat.tuned", "/Tuned", "com.redhat.tuned.control")
+TUNED_UNIT = "tuned.service"
+TUNED_PPD_UNIT = "tuned-ppd.service"
 TUNED_INSTANCE = "sparky_stereo_knob_owner"
 PROGRAMS = {"CoreCtrl": CORECTRL_HELPER, "LACT": LACT_PROGRAM}
 GLOBAL, MANUAL, NOOP = "_global_", "_manual_", "NOOP"   # iprofile.h, noop.h
@@ -99,6 +102,10 @@ def read(path, default=""):
 
 def fixture(name, default=""):
     return read(os.path.join(FIXTURE, name), default)
+
+
+def installed(program):
+    return FIXTURE is not None or os.access(PROGRAMS[program], os.X_OK)
 
 
 def write_json(path, data):
@@ -465,7 +472,7 @@ def corectrl_facts(bus, cards, apps=None):
     programs it applies a profile for (APPS, as its helper reported them; None reads them from /proc), and what each manual
     profile would add if the person turned it on."""
     out = {"running": False, "stack": [], "apps": [], "cpu": False, "cards": [], "manual": {}, "unreadable": [], "folders": []}
-    if not bus.corectrl_started():
+    if not installed("CoreCtrl") or not bus.corectrl_started():
         return out
     out["running"] = True
     packages = processor_packages()
@@ -522,6 +529,16 @@ class Bus:
         return self.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
                          GLib.Variant("(s)", (name,)), "(b)")[0]
 
+    def name_owner(self, name):
+        from gi.repository import GLib
+        try:
+            return self.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner",
+                             GLib.Variant("(s)", (name,)), "(s)")[0]
+        except GLib.Error as error:
+            if error.matches(self.Gio.dbus_error_quark(), self.Gio.DBusError.NAME_HAS_NO_OWNER):
+                return None
+            raise
+
     def pid_of(self, name):
         from gi.repository import GLib
         try:
@@ -553,7 +570,7 @@ class Bus:
         if FIXTURE is not None:
             value = fixture("ppd-" + action)
             return None if value == "" else value == "on"
-        if not self.has_owner(PPD_BUS[0]):
+        if not self.unit_active(PPD_UNIT) or not self.has_owner(PPD_BUS[0]):
             return None
         from gi.repository import GLib
         try:
@@ -570,6 +587,27 @@ class Bus:
         out = subprocess.run(["systemctl", "is-active", "--quiet", unit])
         return out.returncode == 0
 
+    def running_pid(self, unit):
+        out = subprocess.run(["systemctl", "show", "-p", "ActiveState,SubState,MainPID", unit],
+                             capture_output=True, text=True, check=True)
+        props = dict(line.split("=", 1) for line in out.stdout.splitlines())
+        if props.get("ActiveState") == "active" and props.get("SubState") == "running":
+            return int(props["MainPID"]) or None
+        return None
+
+    def tuned_owner(self):
+        """The settled TuneD backend of the process serving PowerProfiles, with no bus activation."""
+        if FIXTURE is not None:
+            return TUNED_BUS[0] if fixture("tuned") == "active" else None
+        provider_pid = self.running_pid(TUNED_PPD_UNIT)
+        if not provider_pid or self.pid_of(PPD_BUS[0]) != provider_pid:
+            return None
+        tuned_pid = self.running_pid(TUNED_UNIT)
+        if not tuned_pid:
+            return None
+        owner = self.name_owner(TUNED_BUS[0])
+        return owner if owner and self.pid_of(owner) == tuned_pid else None
+
     def unit_loaded(self, unit):
         if FIXTURE is not None:
             return fixture(unit.split(".")[0], "inactive") != "absent"
@@ -580,16 +618,17 @@ class Bus:
 def facts(bus, apps=None):
     cards = amd_cards()
     live = {a: bus.ppd_action(a) for a in ACTIONS}
+    corectrl = corectrl_facts(bus, cards, apps)
     return {
-        "corectrl": corectrl_facts(bus, cards, apps),
-        "lactd": bus.unit_active("lactd.service"),
+        "corectrl": corectrl,
+        "lactd": installed("LACT") and bus.unit_active("lactd.service"),
         "lact_slots": lact_slots(),
         "cards": cards,
         "ppd_loaded": bus.unit_loaded(PPD_UNIT),
         "ppd_cpu_driver": ppd_cpu_driver(),
         "ppd_actions_live": live,
         "ppd_person": {a: person_choice(a, live[a])[0] for a in ACTIONS},
-        "tuned": bus.has_owner("com.redhat.tuned"),
+        "tuned": corectrl["running"] and bool(bus.tuned_owner()),
     }
 
 
@@ -738,45 +777,36 @@ def apply_ppd_actions(bus, want, held_off):
     return True
 
 
-def apply_tuned(bus, hold):
-    """Moves the held processors out of the profile's cpu instance into an empty instance of our own, or gives them back."""
+def set_tuned_hold(bus, owner, hold):
+    """Moves the held processors into a runtime instance of our own, or gives them back."""
     from gi.repository import GLib
 
     def call(method, sig, args, reply):
-        # each method of tuned's control interface returns one structure (controller.py @exports.export(in, out))
-        return bus.call("com.redhat.tuned", "/Tuned", "com.redhat.tuned.control", method, GLib.Variant(sig, args),
-                        "(%s)" % reply)[0]
-    ok, _, instances = call("get_instances", "(s)", ("cpu",), "(bsa(ss))")
-    if not ok:
-        return False
-    # get_instances lists active instances only: ours is listed once it holds a processor (asking tuned for an instance it
-    # does not have is an ERROR line in tuned's log, so it is not asked)
+        # TuneD wraps each return structure in the tuple of D-Bus output arguments.
+        ok, message, *data = bus.call(owner, *TUNED_BUS[1:], method, GLib.Variant(sig, args), "(%s)" % reply)[0]
+        if not ok and not (method == "instance_create" and "already exists" in message):
+            raise RuntimeError(message)
+        return data
+
+    instances, = call("get_instances", "(s)", ("cpu",), "(bsa(ss))")
+    # Only active instances are listed. Do not ask about our instance unless it holds a processor.
     ours = any(name == TUNED_INSTANCE for name, _ in instances)
     if not hold:
         if ours:
             call("instance_destroy", "(s)", (TUNED_INSTANCE,), "(bs)")
             log("tuned has the processors back")
-        return True
+        return
     if not ours:
-        # last by priority: the first cpu instance of a profile keeps the latency settings (plugin_cpu.py _instance_init),
-        # and nothing moves by itself; the processors are taken below. devices must be given (the matcher iterates it).
-        ok, message = call("instance_create", "(ssa{ss})", ("cpu", TUNED_INSTANCE, {"devices": "*", "priority": "1000"}), "(bs)")
-        if not ok and "already exists" not in message:   # an instance of ours with no processor yet is not listed
-            engine(["keep", "--machine", PKG, "tuned", "LOCAL7", "CoreCtrl", message])
-            return False
+        # The first CPU instance keeps the latency settings. Our instance sorts after the profile's own.
+        call("instance_create", "(ssa{ss})", ("cpu", TUNED_INSTANCE, {"devices": "*", "priority": "1000"}), "(bs)")
     devices = []
     for name, _ in instances:
         if name != TUNED_INSTANCE:
-            ok, _, devs = call("instance_get_devices", "(s)", (name,), "(bsas)")
-            devices += devs if ok else []
+            devs, = call("instance_get_devices", "(s)", (name,), "(bsas)")
+            devices.extend(devs)
     if devices:
-        ok, message = call("instance_acquire_devices", "(ss)", (",".join(devices), TUNED_INSTANCE), "(bs)")
-        if not ok:
-            engine(["keep", "--machine", PKG, "tuned", "LOCAL7", "CoreCtrl", message])
-            return False
+        call("instance_acquire_devices", "(ss)", (",".join(devices), TUNED_INSTANCE), "(bs)")
         log("tuned leaves %s to CoreCtrl" % ", ".join(devices))
-    engine(["clear", "--machine", PKG, "tuned"])
-    return True
 
 
 def told_path():
@@ -861,15 +891,16 @@ class Watch:
         self.retries = 0
         self.apps = []
         self.helper = None
+        self.tuned_hold = None
         self.folders = {}
         self.monitor = None
         self.expected = {}
         conn = self.bus.bus
         self.unique_name = conn.get_unique_name()
-        for name in ("org.corectrl.helper", "com.redhat.tuned", "org.freedesktop.UPower.PowerProfiles"):
+        for name in ("org.corectrl.helper", TUNED_BUS[0], PPD_BUS[0]):
             conn.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged", "/org/freedesktop/DBus",
                                   name, Gio.DBusSignalFlags.NONE, self.changed, None)
-        conn.signal_subscribe("com.redhat.tuned", "com.redhat.tuned.control", "profile_changed", "/Tuned", None,
+        conn.signal_subscribe(TUNED_BUS[0], TUNED_BUS[2], "profile_changed", TUNED_BUS[1], None,
                               Gio.DBusSignalFlags.NONE, self.tuned_profile, None)
         # the programs CoreCtrl applies a profile for, as its helper reports them to CoreCtrl's window (msgdispatcher.cpp)
         conn.signal_subscribe(PMON[0], PMON[2], None, PMON[1], None, Gio.DBusSignalFlags.NONE, self.pmon, None)
@@ -880,8 +911,11 @@ class Watch:
             self.bus.call("org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "Subscribe")
         except Exception as error:
             log("systemd's unit changes cannot be followed: %s" % error)
-        conn.signal_subscribe("org.freedesktop.systemd1", "org.freedesktop.DBus.Properties", "PropertiesChanged",
-                              "/org/freedesktop/systemd1/unit/lactd_2eservice", None, Gio.DBusSignalFlags.NONE, self.changed, None)
+        # A bus name can appear before systemd considers its unit running.
+        for unit in ("lactd", "tuned", "tuned_2dppd"):
+            conn.signal_subscribe("org.freedesktop.systemd1", "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                                  "/org/freedesktop/systemd1/unit/" + unit + "_2eservice",
+                                  "org.freedesktop.systemd1.Unit", Gio.DBusSignalFlags.NONE, self.changed, None)
         self.files = []
         for path in (LACT_CONFIG, PPD_STATE):
             try:
@@ -1029,7 +1063,7 @@ class Watch:
         self.pending = None
         if self.monitor is None:
             self.unmonitored_changes()
-        helper = self.bus.pid_of("org.corectrl.helper") if self.bus.has_owner("org.corectrl.helper") else None
+        helper = self.bus.pid_of("org.corectrl.helper") if installed("CoreCtrl") else None
         if helper != self.helper:
             # a new helper: the programs it will report are those started from now on; read the ones started since it began
             self.helper = helper
@@ -1046,11 +1080,7 @@ class Watch:
         except Exception as error:
             log("power-profiles-daemon: %s" % error)
             engine(["keep", "--machine", PKG, "ppd", "LOCAL9", str(error)])
-        if f["tuned"]:
-            try:
-                apply_tuned(self.bus, plan["tuned_cpu"])
-            except Exception as error:
-                engine(["keep", "--machine", PKG, "tuned", "LOCAL7", "CoreCtrl", str(error)])
+        self.apply_tuned(plan["tuned_cpu"])
         tell(plan["notices"], plan["running"])
         # CoreCtrl's helper is on the bus before it is started (the person's authorization comes first): look again
         if not f["corectrl"]["running"] and helper is not None and self.retries < 60:
@@ -1058,12 +1088,29 @@ class Watch:
             self.soon(1000)
         return False
 
+    def apply_tuned(self, hold):
+        # An empty plan sends no TuneD calls unless this watcher has a hold to give back.
+        owner = self.bus.tuned_owner() if hold or self.tuned_hold else None
+        if owner and (hold or self.tuned_hold == owner):
+            self.tuned_hold = owner
+            try:
+                set_tuned_hold(self.bus, owner, hold)
+            except Exception as error:
+                if self.bus.tuned_owner() == owner:
+                    message = ["LOCAL7", "CoreCtrl"] if hold and installed("CoreCtrl") else ["LOCAL17"]
+                    engine(["keep", "--machine", PKG, "tuned", *message, str(error)])
+                    return
+                if "LOCAL16" not in LOGGED and engine(["say", PKG, "LOCAL16"]) == 0:
+                    LOGGED.add("LOCAL16")
+                owner = None
+        self.tuned_hold = owner if hold else None
+        engine(["clear", "--machine", PKG, "tuned"])
+
     def stop(self, *args):
         try:
             apply_ppd([])
             apply_ppd_actions(self.bus, {a: person_choice(a, None)[0] for a in ACTIONS}, [])
-            if self.bus.has_owner("com.redhat.tuned"):
-                apply_tuned(self.bus, False)
+            self.apply_tuned(False)
         finally:
             self.loop.quit()
         return False
