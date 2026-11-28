@@ -1,0 +1,219 @@
+Description: Refuse a Throw the phone cannot decode and say why on both screens; keep the screen on
+Origin: other, KRDC order124g b2a6c819ac28467bf4f9d76271106f71461a9caf
+Forwarded: not-needed
+Last-Update: 2026-11-27
+
+diff --git a/rdp/catch/catchcontroller.cpp b/rdp/catch/catchcontroller.cpp
+index e8c5bf57..8d65a928 100644
+--- a/rdp/catch/catchcontroller.cpp
++++ b/rdp/catch/catchcontroller.cpp
+@@ -8,6 +8,8 @@
+ #include <QCryptographicHash>
+ #include <QDBusConnection>
+ #include <QDBusConnectionInterface>
++#include <QDBusMessage>
++#include <QDBusReply>
+ #include <QDir>
+ #include <QFile>
+ #include <QGuiApplication>
+@@ -23,6 +25,7 @@
+ #include <QStandardPaths>
+ #include <QUuid>
+ #include <algorithm>
++#include <freerdp/codec/h264.h>
+ #ifdef HAVE_KSCREEN
+ #include <KScreen/Config>
+ #include <KScreen/GetConfigOperation>
+@@ -63,6 +66,17 @@ QString pairingRequired()
+     return i18n("Pair this headset with this computer in KDE Connect before connecting.");
+ }
+ 
++// The Throw's picture is H.264. FreeRDP only warns when it cannot make an H.264 decoder and still offers AVC,
++// so without this check the phone would accept a picture it can never show and wait for the first-picture deadline.
++bool h264DecoderAvailable()
++{
++    auto context = h264_context_new(FALSE);
++    if (!context)
++        return false;
++    h264_context_free(context);
++    return true;
++}
++
+ QSize wirePixels(const QString &layout, const QSize &native)
+ {
+     if (layout == QLatin1StringView("native"))
+@@ -118,6 +132,9 @@ CatchController::CatchController(QObject *parent)
+         }
+         finishListening(i18n("No picture arrived from the desktop. Start the Throw again."));
+     });
++    // A phone in a headset is never touched, so its power management would turn the screen off during a Throw,
++    // and with it the pictures; the Android Flat Headset keeps its screen on for the same reason.
++    connect(this, &CatchController::changed, this, &CatchController::keepScreenOn);
+ 
+     m_control.accept = [this](qintptr fd) {
+         auto socket = new QSslSocket(this);
+@@ -219,6 +236,38 @@ void CatchController::setView(CatchView *view)
+     m_view = view;
+ }
+ 
++void CatchController::keepScreenOn()
++{
++    const bool wanted = listening() || m_receiving || m_showingScene;
++    if (wanted == m_keepingScreenOn)
++        return;
++    m_keepingScreenOn = wanted;
++    const auto service = QStringLiteral("org.freedesktop.ScreenSaver");
++    const auto path = QStringLiteral("/org/freedesktop/ScreenSaver");
++    if (!wanted) {
++        if (m_screenCookie) {
++            auto release = QDBusMessage::createMethodCall(service, path, service, QStringLiteral("UnInhibit"));
++            release << m_screenCookie;
++            QDBusConnection::sessionBus().call(release, QDBus::Block, 3000);
++            m_screenCookie = 0;
++        }
++        return;
++    }
++    // Plasma's screen locker passes this inhibition to PowerDevil as "change screen settings".
++    auto inhibit = QDBusMessage::createMethodCall(service, path, service, QStringLiteral("Inhibit"));
++    inhibit << QStringLiteral("Catch") << i18n("Showing a Throw in the headset");
++    const QDBusReply<uint> reply = QDBusConnection::sessionBus().call(inhibit, QDBus::Block, 3000);
++    if (reply.isValid() && reply.value()) {
++        m_screenCookie = reply.value();
++        m_screenNotice.clear();
++        return;
++    }
++    qWarning("Catch could not keep the screen on: %s", qPrintable(reply.error().message()));
++    m_screenNotice = i18n("This phone did not let Catch keep its screen on, so the screen can turn off during the Throw and stop "
++                          "it. Set the screen never to turn off in this phone's power settings.");
++    setStatus(m_status + QLatin1Char('\n') + m_screenNotice);
++}
++
+ void CatchController::setStatus(const QString &status)
+ {
+     m_status = status;
+@@ -291,7 +340,9 @@ void CatchController::startWaitingScene(bool reconnect)
+         ? *selection
+         : m_scenes.at(available.at(QRandomGenerator::global()->bounded(int(available.size()))));
+     settings.setValue(QStringLiteral("last-waiting-scene"), scene.id);
+-    const auto caption = reconnect ? i18n("Waiting for the next Throw…") : i18n("Waiting for Throw…");
++    auto caption = reconnect ? i18n("Waiting for the next Throw…") : i18n("Waiting for Throw…");
++    if (!m_screenNotice.isEmpty())
++        caption += QLatin1Char('\n') + m_screenNotice;
+     const auto fail = [this, id = scene.id](CatchPresentation::ScenePlayback::Failure reason) {
+         stopWaitingScene();
+         const auto description = reason == CatchPresentation::ScenePlayback::Failure::DecoderUnavailable
+@@ -478,10 +529,31 @@ void CatchController::receive(QSslSocket *socket)
+             socket->abort();
+             return;
+         }
++        if (!h264DecoderAvailable()) {
++            qWarning("Refused a Throw: no H.264 decoder");
++            // Tell the desktop why before closing, so its person reads the same reason; the action carries no text.
++            m_connections.remove(socket);
++            socket->write("{\"action\":\"capability-missing\",\"capability\":\"h264-decoder\"}\n");
++            socket->disconnectFromHost();
++            showRefusal(i18n("This phone has no H.264 video decoder, so it cannot show the Throw. "
++                             "Install FFmpeg with its H.264 decoder, or OpenH264, for FreeRDP, then press Catch again."));
++            return;
++        }
+         m_active = socket;
+         connectRdp(message, socket->peerAddress());
+     }
+ }
++
++void CatchController::showRefusal(const QString &message)
++{
++    finishListening(message);
++    // Said in both eyes for a person already in the viewer, and in the window's status after Escape or Stop.
++    if (m_view) {
++        m_view->setWaitingFrame({}, message);
++        m_showingScene = true;
++        Q_EMIT changed();
++    }
++}
+ void CatchController::connectRdp(const QJsonObject &message, const QHostAddress &peer)
+ {
+     qInfo("Starting approved Throw");
+@@ -543,6 +615,12 @@ void CatchController::connectRdp(const QJsonObject &message, const QHostAddress
+ }
+ void CatchController::stop()
+ {
++    if (!listening() && m_showingScene) {
++        // Leave a refusal shown in the eyes for the window, which keeps its sentence as the status.
++        stopWaitingScene();
++        Q_EMIT changed();
++        return;
++    }
+     finishListening(i18n("Ready to catch a desktop"));
+ }
+ 
+diff --git a/rdp/catch/catchcontroller.h b/rdp/catch/catchcontroller.h
+index 9c5f4f47..1ab0d880 100644
+--- a/rdp/catch/catchcontroller.h
++++ b/rdp/catch/catchcontroller.h
+@@ -68,8 +68,10 @@ private:
+     void connectRdp(const QJsonObject &message, const QHostAddress &peer);
+     void announce(const QHostAddress &destination, quint16 port);
+     void setStatus(const QString &status);
++    void showRefusal(const QString &message);
+     void startWaitingScene(bool reconnect);
+     void stopWaitingScene();
++    void keepScreenOn();
+     QPointer<CatchView> m_view;
+     ControlListener m_control;
+     QTcpServer m_http;
+@@ -93,4 +95,8 @@ private:
+     bool m_reconnecting = false;
+     bool m_reduceMotion = false;
+     bool m_receiving = false;
++    // The org.freedesktop.ScreenSaver inhibition held while Catch listens, receives or shows a sentence.
++    uint m_screenCookie = 0;
++    bool m_keepingScreenOn = false;
++    QString m_screenNotice;
+ };
+diff --git a/rdp/catch/catchview.cpp b/rdp/catch/catchview.cpp
+index eba0d7a0..30f0d58a 100644
+--- a/rdp/catch/catchview.cpp
++++ b/rdp/catch/catchview.cpp
+@@ -150,15 +150,35 @@ void CatchView::paint(QPainter *painter)
+     painter->restore();
+     if (waiting) {
+         painter->save();
++        // A caption keeps its strip under the waiting picture. A sentence shown alone (a refusal or a scene that
++        // could not play) gets the eye's height and a size small enough to be read whole, never cut.
++        const bool alone = image.isNull();
++        // The sentence is laid out once and copied into both eyes at whole device pixels: drawn twice at
++        // fractional positions, a line could round to another sub-pixel position in one eye.
++        const qreal ratio = painter->device()->devicePixelRatioF();
++        const auto whole = [ratio](qreal value) { return qRound(value * ratio) / ratio; };
++        const QSize area = (QSizeF(width() * 0.43, height() * (alone ? 0.84 : 0.24)) * ratio).toSize();
++        const QRectF box(QPointF(), QSizeF(area) / ratio);
+         auto font = painter->font();
+-        font.setPixelSize(qMax(1, qRound(height() * 0.045)));
++        int pixels = qMax(1, qRound(height() * 0.045));
++        font.setPixelSize(pixels);
+         painter->setFont(font);
+-        painter->setPen(Qt::white);
+-        const auto top = image.isNull() ? height() * 0.35 : height() * 0.73;
+-        for (int eye = 0; eye < 2; ++eye) {
+-            const QRectF bounds(width() * (eye * 0.5 + 0.035), top, width() * 0.43, height() * 0.24);
+-            painter->drawText(bounds, Qt::AlignCenter | Qt::TextWordWrap, m_waitingStatus);
++        while (alone && pixels > 6
++               && painter->boundingRect(box, Qt::AlignCenter | Qt::TextWordWrap, m_waitingStatus).height() > box.height()) {
++            font.setPixelSize(--pixels);
++            painter->setFont(font);
+         }
++        QImage text(area, QImage::Format_ARGB32_Premultiplied);
++        text.setDevicePixelRatio(ratio);
++        text.fill(Qt::transparent);
++        QPainter writer(&text);
++        writer.setFont(font);
++        writer.setPen(Qt::white);
++        writer.drawText(box, Qt::AlignCenter | Qt::TextWordWrap, m_waitingStatus);
++        writer.end();
++        const auto top = whole(alone ? height() * 0.08 : height() * 0.73);
++        for (int eye = 0; eye < 2; ++eye)
++            painter->drawImage(QPointF(whole(width() * (eye * 0.5 + 0.035)), top), text);
+         painter->restore();
+     }
+     if (m_alignment)
