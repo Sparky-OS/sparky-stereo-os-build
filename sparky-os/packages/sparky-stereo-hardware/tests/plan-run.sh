@@ -6,7 +6,7 @@ set -euo pipefail
 [[ -e /.dockerenv && $(ps -p 1 -o comm=) == systemd && $EUID == 0 ]]
 mode=$1
 export LC_ALL=C DEBIAN_FRONTEND=noninteractive
-work=$(mktemp -d)
+work=$(mktemp -d /var/tmp/sparky-hardware-test.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin"
 cd "$work"
