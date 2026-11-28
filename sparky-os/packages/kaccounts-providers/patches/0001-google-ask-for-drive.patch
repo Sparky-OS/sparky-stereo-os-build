@@ -1,0 +1,31 @@
+Description: Google: ask for Drive with the other permissions
+ The edition's services take one Google sign-in from Online Accounts: calendar,
+ tasks and contacts (KDE PIM), YouTube upload (Purpose), and Google Drive for
+ KIO GDrive (Dolphin) and DriveSync. The Google entry asks Google for every
+ permission once, at sign-in; a permission it leaves out cannot be asked for
+ later without signing in again, so Drive joins the list. The other scopes,
+ the endpoints and the client stay as they are.
+ Google's scope for a program that reads and writes all of a person's Drive
+ files is https://www.googleapis.com/auth/drive, a restricted scope: KIO GDrive
+ (LibKGAPI's Account::driveScopeUrl()) and DriveSync both need it, because
+ drive.file covers only the files a program created or was given.
+ This change is not to be published with KDE's client: Google blocked that
+ client for Drive in June 2024, and with Drive in the list Google refuses the
+ whole sign-in (KDE bug 480779; KDE removed the scope in 24.12.2). It ships
+ with the client the edition registers for these permissions (queue row 977).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor
+Bug-Upstream: https://bugs.kde.org/show_bug.cgi?id=480779 (fixed by removing the scope, commit 1652091b by Nate Graham, 2025-01-14); https://bugs.kde.org/show_bug.cgi?id=508169; https://invent.kde.org/network/kio-gdrive/-/issues/1
+Forwarded: not-needed (KDE removed the scope on purpose for its own client; nothing is sent to KDE for now)
+Last-Update: 2026-11-28
+---
+--- a/providers/google.provider.in
++++ b/providers/google.provider.in
+@@ -26,6 +26,7 @@
+               'https://www.googleapis.com/auth/calendar',
+               'https://www.googleapis.com/auth/tasks',
+               'https://www.google.com/m8/feeds/',
++              'https://www.googleapis.com/auth/drive',
+               'https://www.googleapis.com/auth/youtube.upload'
+           ]</setting>
+           <setting name="AllowedSchemes" type="as">['https']</setting>

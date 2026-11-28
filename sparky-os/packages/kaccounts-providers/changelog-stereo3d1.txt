@@ -1,0 +1,10 @@
+kaccounts-providers (4:26.08.2-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: the Google entry of Online Accounts asks for Google
+    Drive with its other permissions (queue rows 299 and 683), so KIO GDrive
+    in Dolphin and DriveSync use the one Google sign-in of the system
+    (0001-google-ask-for-drive.patch, https://www.googleapis.com/auth/drive).
+    Every other scope, the endpoints and the client are unchanged. Not for a
+    publication with KDE's client: Google blocked it for Drive in June 2024
+    and then refuses the whole sign-in (KDE bug 480779, removed upstream by
+    Nate Graham in 24.12.2); it waits for the client of queue row 977.
