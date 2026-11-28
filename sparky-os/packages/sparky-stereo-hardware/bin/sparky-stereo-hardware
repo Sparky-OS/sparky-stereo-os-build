@@ -65,13 +65,18 @@ case "$wl_option" in ''|ask|yes|no|repair|reset|swap|back) ;; *) echo 'The Broad
 case "$kernel_choice" in ''|v3|base) ;; *) echo 'The kernel choice is v3 (the default on an x86-64-v3 processor) or base' >&2; exit 2 ;; esac
 case "$rig_driver" in ''|hid-tmff2-dkms|hid-fanatecff-dkms|new-lg4ff-dkms) ;; *) echo 'Unknown rig driver' >&2; exit 2 ;; esac
 case "$nvidia_choice" in edition|nouveau) ;; *) echo 'The NVIDIA choice is edition (the default: the edition'"'"'s driver with HDMI 3D) or nouveau' >&2; exit 2 ;; esac
-if [[ -n "$fixture" ]] && ! $dry; then echo 'Fixtures require --dry-run' >&2; exit 2; fi
+if [[ -n "$fixture" ]] && ! $dry && { [[ ! -e /.dockerenv ]] || ! $auto; }; then
+	echo 'Fixtures require --dry-run' >&2
+	exit 2
+fi
 if [[ -e /.dockerenv && -z "$fixture" ]]; then
 	echo 'In a container use --fixture DIRECTORY --dry-run; hardware probing is disabled.' >&2
 	exit 2
 fi
 # shellcheck source=../lib/actions.sh
 source "$LIB/actions.sh"
+# shellcheck source=../lib/plan-packages.sh
+source "$LIB/plan-packages.sh"
 # shellcheck source=../lib/broadcom-wl.sh
 source "$LIB/broadcom-wl.sh"
 WORK=$(mktemp -d)
@@ -420,22 +425,24 @@ fi
 setup_broadcom_wl "$wl_option" || failed=1
 # a card the kernel's driver and wl both drive: told, or moved to wl or back when the person chose that (row 728)
 setup_broadcom_wl_swap "$wl_option" || failed=1
-# install_step PACKAGE... [OPTION...]: apt installs them, or the failure is said and counted; the setup goes on with the
-# steps that do not need them
-install_step() {
-	if ! apt_install "$@"; then
-		err 47 "$(printf '%s ' "$@" | sed 's/--[a-z-]* //g; s/ $//')"
+declare -A package_steps=()
+packages=()
+while IFS=$'\t' read -r kind package rest; do
+	[[ $kind == package ]] || continue
+	if [[ ! $package =~ ^[a-z0-9][a-z0-9+.-]+$ || -n $rest ]]; then
+		err 169 "$package"
 		failed=1
+	elif [[ ! -v package_steps[$package] ]]; then
+		if step=$(plan_package_step "$package"); then
+			package_steps[$package]=$step
+			packages+=("$package")
+		else
+			err 169 "$package"
+			failed=1
+		fi
 	fi
-}
-mapfile -t packages < <(awk -F '\t' '$1 == "package" {print $2}' "$WORK/plan")
-for package in "${packages[@]}"; do
-	case "$package" in
-		task-laptop) install_step --install-recommends "$package" ;;
-		power-profiles-daemon|thermald) install_step "$package" ;;
-		linux-image-sparky-stereo-v3|linux-headers-sparky-stereo-v3) install_step "$package" ;;
-	esac
-done
+done <"$WORK/plan"
+plan_apply_phase early
 if [[ -s "$FACTS/firmware-packages" ]]; then
 	if ! run env DEBIAN_FRONTEND=noninteractive isenkram-autoinstall-firmware; then
 		err 48 "$(tr '\n' ' ' <"$FACTS/firmware-packages" | sed 's/ $//')"
@@ -444,9 +451,8 @@ if [[ -s "$FACTS/firmware-packages" ]]; then
 else
 	log 'No missing firmware packages matched by isenkram'
 fi
-for package in "${packages[@]}"; do
-	case "$package" in amd64-microcode|intel-microcode) install_step "$package" ;; esac
-done
+plan_apply_phase firmware
+plan_apply_phase cpu
 amdgpu_actions=()
 if grep -Fxq $'action\tamdgpu-dpm' "$WORK/plan"; then amdgpu_actions+=(amdgpu_dpm); fi
 if grep -Fxq $'action\tamdgpu-panel' "$WORK/plan"; then amdgpu_actions+=(amdgpu_panel_power); fi
@@ -454,7 +460,7 @@ if ((${#amdgpu_actions[@]})); then setup_amdgpu "${amdgpu_actions[@]}" || failed
 setup_sensors || failed=1
 if printf '%s\n' "${packages[@]}" | grep -Fxq firmware-nvidia-graphics; then
 	# nouveau's firmware, for the driver the card runs on now (and until a reboot into NVIDIA's driver)
-	install_step firmware-nvidia-graphics
+	plan_apply_phase nvidia
 	if grep -Fxq $'action\tnvidia-open' "$WORK/plan"; then
 		if [[ $nvidia_choice == nouveau ]]; then
 			log "NVIDIA: nouveau stays, as you chose (--nvidia nouveau), so the edition's NVIDIA driver with HDMI 3D was not installed. Run Hardware Setup again without that choice to install it"
@@ -471,23 +477,10 @@ if printf '%s\n' "${packages[@]}" | grep -Fxq firmware-nvidia-graphics; then
 	fi
 fi
 if grep -Fxq $'action\tcreative-msi' "$WORK/plan"; then
-	install_step firmware-creative-stereo
+	plan_apply_phase creative
 	setup_creative || failed=1
 fi
-for package in "${packages[@]}"; do
-	case "$package" in
-		evdi-dkms|xpadneo-dkms|steam-devices|sparky-sim-hidraw) install_step "$package" ;;
-		hid-tmff2-dkms|hid-fanatecff-dkms|new-lg4ff-dkms) setup_rig_driver "$package" || failed=1 ;;
-	esac
-done
-# Lights and peripherals (ORDER 108): the tool of each device seen, without a question. The kernel module of OpenRazer is DKMS, like the
-# wheel drivers: the running kernel's headers with it.
-for package in "${packages[@]}"; do
-	case "$package" in
-		openrgb|i2c-tools|solaar|ratbagd|piper|liquidctl|g810-led|openrazer-daemon) install_step "$package" ;;
-		openrazer-driver-dkms) setup_rig_driver "$package" || failed=1 ;;
-	esac
-done
+plan_apply_phase peripherals
 if grep -Fxq $'action\ti2c-dev' "$WORK/plan"; then setup_i2c_dev "$WORK/plan" || failed=1; fi
 setup_openrgb_session "$WORK/plan" || failed=1
 # The OpenGL stereo default follows the card the desktop runs on; a driver installed now

@@ -2,6 +2,11 @@
   Version 0.1.46 (2026-11-28)
 -------------------------------------------------------------------------------
   * Offer OpenLogi for matched Logitech hardware from the plan window (ORDER 27).
+  * Give each planned package an install step and check its dpkg status before reporting success.
+  * Say which packages the configured archives do not carry. Name firmware that is still missing after isenkram.
+  * Install LACT, CoolerControl, HeadsetControl and OpenLinkHub for matched hardware. Verify the relevant services and rules.
+  * Verify LACT's enumeration against the detected AMD PCI addresses and report failures through Problems.
+  * Stop requesting Debian's retired task-laptop wrapper. The edition image already carries the laptop tools.
 
 -------------------------------------------------------------------------------
   Version 0.1.45 (2026-11-26)

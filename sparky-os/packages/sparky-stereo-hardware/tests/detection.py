@@ -17,12 +17,12 @@ base = {
 cases = [
     ('empty', {}, set(), set()),
     ('intel-laptop', {'laptop': '0', 'cpuinfo': 'vendor_id : GenuineIntel\n'},
-     {'task-laptop', 'power-profiles-daemon', 'thermald', 'intel-microcode'}, set()),
+     {'power-profiles-daemon', 'thermald', 'intel-microcode'}, set()),
     # thermald exits on any CPU that is not Intel (ORDER 43): only the Intel machines get it, laptop or desktop
     ('intel-desktop', {'cpuinfo': 'vendor_id : GenuineIntel\n'}, {'intel-microcode', 'thermald'}, set()),
     ('amd-desktop', {'cpuinfo': 'vendor_id : AuthenticAMD\n'}, {'amd64-microcode'}, set()),
     ('amd-laptop', {'laptop': '0', 'cpuinfo': 'vendor_id : AuthenticAMD\n'},
-     {'task-laptop', 'power-profiles-daemon', 'amd64-microcode'}, set()),
+     {'power-profiles-daemon', 'amd64-microcode'}, set()),
     ('other-vendor', {'cpuinfo': 'vendor_id : HygonGenuine\n'}, set(), set()),
     ('firmware', {'firmware-packages': 'firmware-iwlwifi firmware-realtek\n'},
      {'firmware-iwlwifi', 'firmware-realtek'}, set()),
@@ -34,7 +34,7 @@ cases = [
     # needs a Turing card or newer, not even on a laptop
     ('pascal', {'lspci': '0000:01:00.0 0300: 10de:1b80\n'}, {'firmware-nvidia-graphics'}, {'nvidia-legacy-580xx'}),
     ('maxwell-laptop', {'laptop': '0', 'lspci': '0000:01:00.0 0302: 10de:13c2\n'},
-     {'firmware-nvidia-graphics', 'task-laptop', 'power-profiles-daemon'}, {'nvidia-legacy-580xx'}),
+     {'firmware-nvidia-graphics', 'power-profiles-daemon'}, {'nvidia-legacy-580xx'}),
     ('volta', {'lspci': '0000:01:00.0 0300: 10de:1d81\n'}, {'firmware-nvidia-graphics'}, {'nvidia-legacy-580xx'}),
     ('kepler', {'lspci': '0000:01:00.0 0300: 10de:1180\n'}, {'firmware-nvidia-graphics'}, set()),
     ('legacy-subsystem', {'lspci': '0000:01:00.0 0302: 10de:137d\n\tSubsystem: 17aa:3699\n'},
@@ -90,7 +90,7 @@ fixture_cases = {
         'fact\tusb-vendors\t1532 (Razer)',
         'fact\tnetwork-driver\t14c3:0616 mt7921e (in our kernel) MediaTek Wi-Fi 6/7 (MT7921, MT7922, MT7902, MT7925)',
         'fact\tnetwork-pci\t14c3:0616'], []),
-    'broadcom-4331-v2': ({'task-laptop', 'power-profiles-daemon', 'thermald', 'intel-microcode'}, [
+    'broadcom-4331-v2': ({'power-profiles-daemon', 'thermald', 'intel-microcode'}, [
         'fact\tcpu-level\tv2', 'fact\tx86-64-v3\tno',
         'fact\tnetwork-pci\t14e4:4331',
         # b43 drives it and wl drives it too: the kernel's driver keeps it, wl is offered (row 728)
