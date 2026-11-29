@@ -89,10 +89,10 @@ index d1d769ab0..d8a85d153 100644
  DIRS += ["build"]
 diff --git a/browser/components/x3dviewer/X3DStreamConverter.sys.mjs b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
 new file mode 100644
-index 000000000..28805d518
+index 000000000..bc81df8f5
 --- /dev/null
 +++ b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,184 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -135,6 +135,20 @@ index 000000000..28805d518
 +      load.targetBrowsingContext?.parent
 +    ) {
 +      throw Components.Exception("Not an X3D document navigation", Cr.NS_ERROR_FAILURE);
++    }
++    // DocumentLoadListener probes the conversion before the parent channel
++    // tees the body into the HTTP cache. Keep only the navigation in history.
++    if (Services.appinfo.processType === Ci.nsIXULRuntime.PROCESS_TYPE_DEFAULT &&
++        channel instanceof Ci.nsICachingChannel) {
++      let entry;
++      try {
++        entry = channel.cacheToken;
++      } catch (error) {
++        if (error.result !== Cr.NS_ERROR_NOT_AVAILABLE) {
++          throw error;
++        }
++      }
++      entry?.QueryInterface(Ci.nsICacheEntry).asyncDoom(null);
 +    }
 +    return "text/html";
 +  }
