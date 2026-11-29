@@ -1,4 +1,15 @@
 -------------------------------------------------------------------------------
+  Version 20261129.2~sparky9~0 (2026-11-29)
+-------------------------------------------------------------------------------
+  * Regenerate the archive policy from the package indexes of the round after
+    r1128a (queue row 1001). Its first-time sources (BlueZ, bluedevil, Calligra,
+    Okular, Kvantum, Ollama and the others) are the edition's only candidates:
+    120 names of Debian and deb-multimedia blocked, 28 architecture-independent
+    names at 100 on the architectures their source is not built for; Debian's
+    libbluetooth3 and libbluetooth-dev stay Debian's (the edition does not ship
+    them). No name leaves the policy.
+
+-------------------------------------------------------------------------------
   Version 20261129.1~sparky9~0 (2026-11-29)
 -------------------------------------------------------------------------------
   * Regenerate the archive policy from round r1128a's package indexes. The
