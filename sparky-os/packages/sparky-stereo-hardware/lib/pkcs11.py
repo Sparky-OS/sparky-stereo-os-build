@@ -751,7 +751,8 @@ def slots(library, daemon=False, timeout=30):
     target = library
     if daemon:
         conf = environment_file(DEFAULT_FILE)
-        candidates = sorted(glob.glob(p('/usr/lib/%s/libpkcs11-proxy.so*' % MULTIARCH)))
+        # Debian's libpkcs11-proxy0 installs its client in /usr/lib, not in the multiarch folder
+        candidates = sorted(glob.glob(p('/usr/lib/libpkcs11-proxy.so.0')) + glob.glob(p('/usr/lib/%s/libpkcs11-proxy.so.0' % MULTIARCH)))
         if not candidates:
             return {'error': 'libpkcs11-proxy0 is not installed', 'library': library}
         target = candidates[0][len(ROOT):]
