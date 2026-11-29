@@ -140,6 +140,12 @@ SimpleEventHook {
       return
     end
     local index, name = current_index (device)
+    -- PipeWire does not switch the codec of a link whose other direction is connected too (a2dp-duplex-*; bluez5-device.c
+    -- set_profile()), and a request removes the nodes and releases the transports before it is refused: a duplex link keeps
+    -- the codec it was set up with (BlueZ sets up a computer's link on AAC or SBC, never aptX HD)
+    if name and name:find ("^a2dp%-duplex") then
+      return
+    end
     local target = first_of_order (device)
     if target == nil then
       if name and name:find ("^headset%-head%-unit") then
