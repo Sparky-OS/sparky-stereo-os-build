@@ -1,0 +1,248 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: applets/batterymonitor: Keep listening to PowerDevil while
+ power-profiles-daemon restarts
+
+When power-profiles-daemon left the bus, the applet disconnected from
+PowerDevil's power profile signals; when the daemon came back, it asked
+PowerDevil for the profiles and only then connected again. A new daemon
+publishes its profiles a little after it takes its name (90 ms in a
+test session), so PowerDevil first answered with the profiles it still
+had (none, if the daemon had been running with its CPU drivers blocked)
+and then sent the new ones. When the applet was slow to connect again,
+as on a loaded machine, that change was lost and the applet said
+"Power profiles are not supported on your device." until PowerDevil
+was restarted, although PowerDevil offered all three profiles.
+
+Connect to PowerDevil's signals once and keep them: QtDBus follows the
+owner of PowerDevil's name. Asking after a (re)registration then can no
+longer miss a change, because every change comes after the answer on
+the same connection. When power-profiles-daemon leaves, keep what
+PowerDevil says (it follows the daemon itself); when PowerDevil leaves,
+clear it as before.
+
+Assisted-by: Claude Opus 5.5
+---
+ .../plugin/powerprofilescontrol.cpp           | 169 +++++++-----------
+ .../plugin/powerprofilescontrol.h             |   2 +
+ 2 files changed, 71 insertions(+), 100 deletions(-)
+
+diff --git a/applets/batterymonitor/plugin/powerprofilescontrol.cpp b/applets/batterymonitor/plugin/powerprofilescontrol.cpp
+index 4e305a8b..21cfb76b 100644
+--- a/applets/batterymonitor/plugin/powerprofilescontrol.cpp
++++ b/applets/batterymonitor/plugin/powerprofilescontrol.cpp
+@@ -51,6 +51,8 @@ PowerProfilesControl::PowerProfilesControl(QObject *parent)
+ 
+     setTlpInstalled(!QStandardPaths::findExecutable(QStringLiteral("tlp")).isEmpty());
+ 
++    connectToPowerDevil();
++
+     // If it's up and running already, let's cache it
+     if (QDBusConnection::sessionBus().interface()->isServiceRegistered(SOLID_POWERMANAGEMENT_SERVICE)
+         || QDBusConnection::systemBus().interface()->isServiceRegistered(UPOWER_POWERPROFILE_SERVICE)) {
+@@ -62,6 +64,65 @@ PowerProfilesControl::~PowerProfilesControl()
+ {
+ }
+ 
++void PowerProfilesControl::connectToPowerDevil()
++{
++    // Connected once and kept: QtDBus follows the owner of PowerDevil's name, so no change PowerDevil sends is lost while
++    // it or power-profiles-daemon is away, or while their state is being asked for after they came back
++    if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
++                                               QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
++                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
++                                               QStringLiteral("configuredProfileChanged"),
++                                               this,
++                                               SLOT(updatePowerProfileConfiguredProfile(QString)))) {
++        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to current profile changes via dbus";
++    }
++
++    if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
++                                               QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
++                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
++                                               QStringLiteral("currentProfileChanged"),
++                                               this,
++                                               SLOT(updatePowerProfileCurrentProfile(QString)))) {
++        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to current profile changes via dbus";
++    }
++
++    if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
++                                               QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
++                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
++                                               QStringLiteral("profileChoicesChanged"),
++                                               this,
++                                               SLOT(updatePowerProfileChoices(QStringList)))) {
++        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to profile choices changes via dbus";
++    }
++
++    if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
++                                               QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
++                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
++                                               QStringLiteral("performanceInhibitedReasonChanged"),
++                                               this,
++                                               SLOT(updatePowerProfilePerformanceInhibitedReason(QString)))) {
++        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to inhibition reason changes via dbus";
++    }
++
++    if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
++                                               QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
++                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
++                                               QStringLiteral("performanceDegradedReasonChanged"),
++                                               this,
++                                               SLOT(updatePowerProfilePerformanceDegradedReason(QString)))) {
++        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to degradation reason changes via dbus";
++    }
++
++    if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
++                                               QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
++                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
++                                               QStringLiteral("profileHoldsChanged"),
++                                               this,
++                                               SLOT(updatePowerProfileHolds(QList<QVariantMap>)))) {
++        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to profile hold changes via dbus";
++    }
++}
++
+ void PowerProfilesControl::onServiceRegistered()
+ {
+     if (QDBusConnection::systemBus().interface()->isServiceRegistered(UPOWER_POWERPROFILE_SERVICE)
+@@ -163,60 +224,6 @@ void PowerProfilesControl::onServiceRegistered()
+             watcher->deleteLater();
+         });
+ 
+-        if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                   QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                   QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                   QStringLiteral("configuredProfileChanged"),
+-                                                   this,
+-                                                   SLOT(updatePowerProfileConfiguredProfile(QString)))) {
+-            qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to current profile changes via dbus";
+-        }
+-
+-        if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                   QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                   QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                   QStringLiteral("currentProfileChanged"),
+-                                                   this,
+-                                                   SLOT(updatePowerProfileCurrentProfile(QString)))) {
+-            qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to current profile changes via dbus";
+-        }
+-
+-        if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                   QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                   QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                   QStringLiteral("profileChoicesChanged"),
+-                                                   this,
+-                                                   SLOT(updatePowerProfileChoices(QStringList)))) {
+-            qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to profile choices changes via dbus";
+-        }
+-
+-        if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                   QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                   QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                   QStringLiteral("performanceInhibitedReasonChanged"),
+-                                                   this,
+-                                                   SLOT(updatePowerProfilePerformanceInhibitedReason(QString)))) {
+-            qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to inhibition reason changes via dbus";
+-        }
+-
+-        if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                   QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                   QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                   QStringLiteral("performanceDegradedReasonChanged"),
+-                                                   this,
+-                                                   SLOT(updatePowerProfilePerformanceDegradedReason(QString)))) {
+-            qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to degradation reason changes via dbus";
+-        }
+-
+-        if (!QDBusConnection::sessionBus().connect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                   QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                   QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                   QStringLiteral("profileHoldsChanged"),
+-                                                   this,
+-                                                   SLOT(updatePowerProfileHolds(QList<QVariantMap>)))) {
+-            qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to profile hold changes via dbus";
+-        }
+-
+         m_isPowerProfileDaemonInstalled = true;
+         Q_EMIT isPowerProfileDaemonInstalledChanged(true);
+     }
+@@ -224,58 +231,20 @@ void PowerProfilesControl::onServiceRegistered()
+ 
+ void PowerProfilesControl::onServiceUnregistered(const QString &serviceName)
+ {
+-    if ((serviceName == SOLID_POWERMANAGEMENT_SERVICE || serviceName == UPOWER_POWERPROFILE_SERVICE) && m_isPowerProfileDaemonInstalled) {
+-        m_isPowerProfileDaemonInstalled = false;
+-        // leave m_isTlpInstalled as is, it's not going to change just because PowerDevil disappeared
+-
+-        QDBusConnection::sessionBus().disconnect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                 QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                 QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                 QStringLiteral("configuredProfileChanged"),
+-                                                 this,
+-                                                 SLOT(updatePowerProfileConfiguredProfile(QString)));
+-
+-        QDBusConnection::sessionBus().disconnect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                 QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                 QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                 QStringLiteral("currentProfileChanged"),
+-                                                 this,
+-                                                 SLOT(updatePowerProfileCurrentProfile(QString)));
+-
+-        QDBusConnection::sessionBus().disconnect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                 QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                 QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                 QStringLiteral("profileChoicesChanged"),
+-                                                 this,
+-                                                 SLOT(updatePowerProfileChoices(QStringList)));
+-
+-        QDBusConnection::sessionBus().disconnect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                 QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                 QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                 QStringLiteral("performanceInhibitedReasonChanged"),
+-                                                 this,
+-                                                 SLOT(updatePowerProfilePerformanceInhibitedReason(QString)));
+-
+-        QDBusConnection::sessionBus().disconnect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                 QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                 QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                 QStringLiteral("performanceDegradedReasonChanged"),
+-                                                 this,
+-                                                 SLOT(updatePowerProfilePerformanceDegradedReason(QString)));
+-
+-        QDBusConnection::sessionBus().disconnect(SOLID_POWERMANAGEMENT_SERVICE,
+-                                                 QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+-                                                 QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+-                                                 QStringLiteral("profileHoldsChanged"),
+-                                                 this,
+-                                                 SLOT(updatePowerProfileHolds(QList<QVariantMap>)));
+-
++    // When power-profiles-daemon leaves, PowerDevil follows it and sends what is offered without it; when PowerDevil leaves,
++    // nobody does
++    if (serviceName == SOLID_POWERMANAGEMENT_SERVICE) {
+         updatePowerProfileHolds({});
+         updatePowerProfilePerformanceDegradedReason(QString());
+         updatePowerProfilePerformanceInhibitedReason(QString());
+         updatePowerProfileChoices({});
+         updatePowerProfileCurrentProfile(QString());
+         updatePowerProfileConfiguredProfile(QString());
++    }
++
++    if ((serviceName == SOLID_POWERMANAGEMENT_SERVICE || serviceName == UPOWER_POWERPROFILE_SERVICE) && m_isPowerProfileDaemonInstalled) {
++        m_isPowerProfileDaemonInstalled = false;
++        // leave m_isTlpInstalled as is, it's not going to change just because PowerDevil disappeared
+         m_profileError = QString();
+         Q_EMIT isPowerProfileDaemonInstalledChanged(false);
+     }
+diff --git a/applets/batterymonitor/plugin/powerprofilescontrol.h b/applets/batterymonitor/plugin/powerprofilescontrol.h
+index 76392ac5..cef10abe 100644
+--- a/applets/batterymonitor/plugin/powerprofilescontrol.h
++++ b/applets/batterymonitor/plugin/powerprofilescontrol.h
+@@ -93,6 +93,8 @@ private:
+     Q_OBJECT_BINDABLE_PROPERTY(PowerProfilesControl, QList<QVariantMap>, m_profileHolds, &PowerProfilesControl::profileHoldsChanged)
+     Q_OBJECT_BINDABLE_PROPERTY_WITH_ARGS(PowerProfilesControl, bool, m_isTlpInstalled, false, &PowerProfilesControl::isTlpInstallChanged)
+ 
++    void connectToPowerDevil();
++
+     std::unique_ptr<QDBusServiceWatcher> m_solidWatcher;
+     std::unique_ptr<QDBusServiceWatcher> m_powerProfileWatcher;
+ 

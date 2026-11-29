@@ -1,0 +1,48 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: applets/batterymonitor: Read the inhibition and degradation
+ reasons PowerDevil reports
+
+When PowerDevil or power-profiles-daemon (re)appeared, the reply to
+performanceInhibitedReason was read from an empty QDBusReply, so it was
+never valid and the reason was not shown, and the question for
+performanceDegradedReason sent the inhibition message instead, so the
+inhibition reason was shown as the degradation reason.
+
+Read the inhibition reply from its watcher and send the degradation
+question.
+
+Assisted-by: Claude Opus 5.5
+---
+ applets/batterymonitor/plugin/powerprofilescontrol.cpp | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/applets/batterymonitor/plugin/powerprofilescontrol.cpp b/applets/batterymonitor/plugin/powerprofilescontrol.cpp
+index 21cfb76b..41288252 100644
+--- a/applets/batterymonitor/plugin/powerprofilescontrol.cpp
++++ b/applets/batterymonitor/plugin/powerprofilescontrol.cpp
+@@ -183,7 +183,7 @@ void PowerProfilesControl::onServiceRegistered()
+         QDBusPendingCall inhibitionReasonCall = QDBusConnection::sessionBus().asyncCall(inhibitionReason);
+         auto inhibitionReasonWatcher = new QDBusPendingCallWatcher(inhibitionReasonCall, this);
+         connect(inhibitionReasonWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
+-            QDBusReply<QString> reply;
++            QDBusReply<QString> reply = *watcher;
+             if (reply.isValid()) {
+                 updatePowerProfilePerformanceInhibitedReason(reply.value());
+             } else {
+@@ -196,14 +196,14 @@ void PowerProfilesControl::onServiceRegistered()
+                                                                      QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
+                                                                      QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
+                                                                      QStringLiteral("performanceDegradedReason"));
+-        QDBusPendingCall degradedReasonCall = QDBusConnection::sessionBus().asyncCall(inhibitionReason);
++        QDBusPendingCall degradedReasonCall = QDBusConnection::sessionBus().asyncCall(degradedReason);
+         auto degradedReasonWatcher = new QDBusPendingCallWatcher(degradedReasonCall, this);
+         connect(degradedReasonWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
+             QDBusReply<QString> reply = *watcher;
+             if (reply.isValid()) {
+                 updatePowerProfilePerformanceDegradedReason(reply.value());
+             } else {
+-                qCDebug(APPLETS::BATTERYMONITOR) << "error getting performance inhibited reason";
++                qCDebug(APPLETS::BATTERYMONITOR) << "error getting performance degraded reason";
+             }
+             watcher->deleteLater();
+         });
