@@ -65,6 +65,14 @@ if [ -n "${BROWSER_TREE_TMPFS_BYTES:-}" ]; then
     fi
     OBJ+=(--tmpfs "/work/build:rw,exec,size=$BROWSER_TREE_TMPFS_BYTES,mode=0755" -e BROWSER_WAIT_BUILD_TMPFS=1)
 fi
+if [ -n "${BROWSER_SOURCE_TMPFS_BYTES:-}" ]; then
+    if [ -z "${BROWSER_SOURCE_ONLY:-}" ] || [[ ! $BROWSER_SOURCE_TMPFS_BYTES =~ ^[1-9][0-9]*$ ]]; then
+        echo "The source tmpfs requires a source-only invocation and a byte limit" >&2
+        exit 2
+    fi
+    OBJ+=(--tmpfs "/work/plain:rw,exec,size=$BROWSER_SOURCE_TMPFS_BYTES,mode=0755"
+        -e BROWSER_SOURCE_TMPFS=1)
+fi
 sparky_provenance_init sparky-lc-migration:20261020
 # The link gate (lean.release check-link) runs when SIBLINGS_DIR (the unpublished libstereo-policy debs, with siblings.txt),
 # SPARKY_LC_ARCHIVE_DIR (the public sources.json and keyrings) and SPARKY_REPO_DIR (the published edition tree) are set.

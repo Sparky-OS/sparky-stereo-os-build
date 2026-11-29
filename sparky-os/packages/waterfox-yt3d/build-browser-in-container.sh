@@ -8,11 +8,11 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=${BROWSER_JOBS:-4}
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-OLD=6.7.5-0+stereo3d16+lc1 NEW=6.7.5-0+stereo3d17 COMMIT=958ca0893701dfba0ecaf377fbe2ee19eee5143a OLDCOMMIT=22f052e7901a96dabc710aa4338a93a3da211c33
+OLD=6.7.5-0+stereo3d16+lc1 NEW=6.7.5-0+stereo3d17 COMMIT=5591dd7961049ffceb896d096eeb5028b0af4692 OLDCOMMIT=22f052e7901a96dabc710aa4338a93a3da211c33
 ORIG=sparky-stereo-browser_6.7.5.orig.tar.xz
 XITE=sparky-stereo-browser_6.7.5.orig-xite.tar.xz
 if [ -z "${BROWSER_RESUME:-}" ]; then
-cd /work && mkdir plain && cd plain
+cd /work && mkdir -p plain && cd plain
 ln -s "/in/$ORIG" "$ORIG"
 cp "/in/sparky-stereo-browser_$OLD.dsc" "/in/sparky-stereo-browser_$OLD.debian.tar.xz" .
 sha256sum sparky-stereo-browser_6.7.5.orig.tar.xz | tee /work/orig.sha256
@@ -56,6 +56,10 @@ rm -rf src
 sha256sum -c /work/orig.sha256
 ls -la
 if [ -n "${BROWSER_SOURCE_ONLY:-}" ]; then
+    if [ -n "${BROWSER_SOURCE_TMPFS:-}" ]; then
+        mkdir /work/sealed
+        cp -a -- "$XITE" "sparky-stereo-browser_$NEW+lc1.dsc" "sparky-stereo-browser_$NEW+lc1.debian.tar.xz" /work/sealed/
+    fi
     exit 0
 fi
 # 2. The build, from the new source package.
