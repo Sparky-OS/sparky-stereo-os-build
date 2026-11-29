@@ -1,0 +1,6 @@
+plasma-discover (6.7.4-3+stereo3d3) unstable; urgency=medium
+
+  * Carry the edition catalogue updates in the package recipe (ORDER 46),
+    Spanish among them (rows 507 and 626).
+  * Build on KDE Frameworks 6.32: Nicolas Fella's upstream commit 264ecfde,
+    "Add missing Qt::Qml link" (kcm/updates.cpp includes <qqml.h>).
