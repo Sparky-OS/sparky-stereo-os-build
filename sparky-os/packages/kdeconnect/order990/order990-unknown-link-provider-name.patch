@@ -1,0 +1,60 @@
+Description: Daemon: refuse an unknown link provider name instead of crashing
+ setLinkProviderState() looked the provider up by name and went on with
+ a null pointer when no provider matched (the Q_ASSERT is compiled out
+ in a release build), so a D-Bus call with a name that is neither a
+ provider's name nor, since 1254d1695, its display name ended kdeconnectd
+ with SIGSEGV (measured: setLinkProviderState("Bluetooth", false) on
+ 26.04.3, whose display-name match came after it). Answer the caller
+ with InvalidArgs naming the known providers, and log it.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde master, merge requests and bugs.kde.org searched 2026-11-28 (see the recipe README)
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-28
+---
+diff --git a/core/daemon.cpp b/core/daemon.cpp
+index 0732ae158..3d160118e 100644
+--- a/core/daemon.cpp
++++ b/core/daemon.cpp
+@@ -192,7 +192,18 @@ void Daemon::setLinkProviderState(const QString &linkProviderName, bool enabled)
+             break;
+         }
+     }
+-    Q_ASSERT(providerByName);
++    if (!providerByName) {
++        QStringList names;
++        for (LinkProvider *provider : allLinkProviders) {
++            names.append(provider->name() + QLatin1String(" (") + provider->displayName() + QLatin1Char(')'));
++        }
++        const QString message = QStringLiteral("No link provider named \"%1\"; known: %2").arg(linkProviderName, names.join(QLatin1String(", ")));
++        qCWarning(KDECONNECT_CORE) << "setLinkProviderState:" << message;
++        if (calledFromDBus()) {
++            sendErrorReply(QDBusError::InvalidArgs, message);
++        }
++        return;
++    }
+ 
+     auto disabledLinkProviders = configInstance.disabledLinkProviders();
+     if (!enabled && !disabledLinkProviders.contains(providerByName->name())) {
+diff --git a/core/daemon.h b/core/daemon.h
+index 498c797f5..baeebb0c8 100644
+--- a/core/daemon.h
++++ b/core/daemon.h
+@@ -7,6 +7,7 @@
+ #ifndef KDECONNECT_DAEMON_H
+ #define KDECONNECT_DAEMON_H
+ 
++#include <QDBusContext>
+ #include <QMap>
+ #include <QObject>
+ #include <QSet>
+@@ -20,7 +21,7 @@ class Device;
+ class QNetworkAccessManager;
+ class KJobTrackerInterface;
+ 
+-class KDECONNECTCORE_EXPORT Daemon : public QObject
++class KDECONNECTCORE_EXPORT Daemon : public QObject, protected QDBusContext
+ {
+     Q_OBJECT
+     Q_CLASSINFO("D-Bus Interface", "org.kde.kdeconnect.daemon")

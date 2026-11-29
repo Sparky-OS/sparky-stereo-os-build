@@ -13,7 +13,9 @@
 #   comes from SHA256SUMS in SOURCE_DIR when that lists it, else from the signed tree's Sources; PREVIOUS_DIR: the earlier
 #   +lc1 .deb files, for the link gate's predecessor; ENTRY: the changelog entry; PATCH: the file name in sparky-os/translations;
 #   PLAIN_OPTION: as plain-from-lc.py documents.
-# Optional environment: CODE_PATCH (a path under sparky-os, the code half, put before the translations in the series),
+# Optional environment: CODE_PATCH (paths under sparky-os separated by spaces, the code half, put before the translations
+#   in the series in that order), CONTAINER_IDS (a file: the build container is then named PREFIX-catalogue-PID, kept until
+#   it ends and its full ID appended there, for a lane's crash check),
 #   CONTROL_PACKAGE, CONTROL_FIELD (Depends or Recommends) and CONTROL_ADD (a package added first to that field of that binary
 #   package: the dependency the code half needs).
 # Settings: SPARKY_PUBLISHED_TREE (the signed published tree, read only), SPARKY_LC_ARCHIVE_DIR (mounted at /archive:
@@ -57,7 +59,14 @@ sys.exit('not in SHA256SUMS or the published Sources: ' + dsc)
 PY
 DSC_SHA256=$(cat "$WORK/dsc.sha256")
 sparky_provenance_init "$SPARKY_BUILD_IMAGE"
-docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 "${SPARKY_PROV_ARGS[@]}" \
+keep=(--rm)
+status=0
+if [ -n "${CONTAINER_IDS:-}" ]; then
+	CNAME=${PREFIX:-sparky}-catalogue-$$
+	keep=(--name "$CNAME")
+	( for _ in $(seq 1 60); do id=$(docker inspect -f '{{.Id}}' "$CNAME" 2>/dev/null) && { echo "$id" >>"$CONTAINER_IDS"; exit 0; }; sleep 1; done ) &
+fi
+docker run --ulimit core=1 "${keep[@]}" --cpus 4 --platform linux/amd64 "${SPARKY_PROV_ARGS[@]}" \
 	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	-e DSC="$DSC" -e DSC_SHA256="$DSC_SHA256" -e PLAIN_OPTIONS="$PLAIN_OPTIONS" -e PATCH="$PATCH" -e CODE_PATCH="${CODE_PATCH:-}" -e CONTROL_PACKAGE="${CONTROL_PACKAGE:-}" -e CONTROL_FIELD="${CONTROL_FIELD:-}" -e CONTROL_ADD="${CONTROL_ADD:-}" \
 	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
@@ -65,4 +74,9 @@ docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 "${SPARKY_PROV_A
 	-v "$WORK":/work -v "$SRC":/src:ro -v "$PREV":/prev:ro -v "$ENTRY":/entry:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
-	"$SPARKY_BUILD_IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/container.log 2>&1'
+	"$SPARKY_BUILD_IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/container.log 2>&1' || status=$?
+if [ -n "${CONTAINER_IDS:-}" ]; then
+	wait
+	docker rm "$CNAME" >/dev/null
+fi
+exit "${status:-0}"

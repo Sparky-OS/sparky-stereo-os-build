@@ -1,0 +1,29 @@
+Description: Say what accepting a pairing request grants
+ The pairing request said who asks and showed the key, but not what
+ accepting lets the other device do. Add one sentence: it may use KDE
+ Connect's features with this computer, and each can be turned off in
+ the device's settings.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde master, merge requests and bugs.kde.org searched 2026-11-28 (see the recipe README)
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-28
+---
+diff --git a/daemon/desktop_daemon.cpp b/daemon/desktop_daemon.cpp
+index 93505ed8c..b81a5ec24 100644
+--- a/daemon/desktop_daemon.cpp
++++ b/daemon/desktop_daemon.cpp
+@@ -34,7 +34,11 @@ void DesktopDaemon::askPairingConfirmation(Device *device)
+     notification->setIconName(QStringLiteral("dialog-information"));
+     notification->setComponentName(QStringLiteral("kdeconnect"));
+     notification->setTitle(QStringLiteral("KDE Connect"));
+-    notification->setText(i18n("Pairing request from %1\nKey: %2", device->name().toHtmlEscaped(), device->verificationKey()));
++    notification->setText(i18nc("%1 is a device name, %2 its verification key",
++                                "Pairing request from %1\nKey: %2\nAccepting lets %1 use KDE Connect's features with this computer, such as files, "
++                                "the clipboard, notifications and remote input; you can turn each one off in KDE Connect's settings for this device.",
++                                device->name().toHtmlEscaped(),
++                                device->verificationKey()));
+     QString deviceId = device->id();
+     auto openSettings = [deviceId, notification] {
+         OpenConfig oc;

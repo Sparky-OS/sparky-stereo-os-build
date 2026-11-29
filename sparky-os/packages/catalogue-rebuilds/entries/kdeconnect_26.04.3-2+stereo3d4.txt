@@ -1,0 +1,17 @@
+kdeconnect (26.04.3-2+stereo3d4) unstable; urgency=medium
+
+  * Bluetooth: discovery lists the devices that offer KDE Connect; a
+    connection to a device without a Bluetooth bond, which makes BlueZ ask
+    for a pairing on the other screen, is opened only when a person pairs
+    with it (the app's "Nearby over Bluetooth", kdeconnect-cli
+    --pair-bluetooth); KDE Connect's own pairing request follows. An
+    attempt nobody asked for is not repeated. (row 990)
+  * The pairing request says what accepting grants.
+  * setLinkProviderState: an unknown name is answered with an error
+    instead of a crash; the provider's display name is accepted (Rob
+    Emery, upstream 1254d1695), and switching Bluetooth off stops it
+    (Rob Emery, upstream 395e03080).
+  * Bluetooth: outgoing connections ask for the same security as the
+    server (Albert Vaca Cintora, upstream 81ef7629e, backported); a start
+    request made before the provider's thread is ready is no longer lost.
+  * Catalogues for the new strings in ten languages.

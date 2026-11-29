@@ -1,0 +1,21 @@
+Description: Bluetooth: set security flags on outgoing connections too
+ (backported from commit 81ef7629eaafcf4fce54b967bf9b0c1d10101c6e:
+ upstream's file is bluetoothlinkproviderimpl.cpp since the refactor
+ 0d630ecb3; in 26.04.3 the same code is in bluetoothlinkprovider.cpp)
+Author: Albert Vaca Cintora <albertvaka@gmail.com>
+Origin: backport, https://invent.kde.org/network/kdeconnect-kde/-/commit/81ef7629eaafcf4fce54b967bf9b0c1d10101c6e
+Applied-Upstream: v26.11.90, 81ef7629eaafcf4fce54b967bf9b0c1d10101c6e
+Last-Update: 2026-11-28
+---
+diff --git a/core/backends/bluetooth/bluetoothlinkprovider.cpp b/core/backends/bluetooth/bluetoothlinkprovider.cpp
+index 7ee9206ba..ef752236d 100644
+--- a/core/backends/bluetooth/bluetoothlinkprovider.cpp
++++ b/core/backends/bluetooth/bluetoothlinkprovider.cpp
+@@ -149,6 +149,7 @@ void BluetoothLinkProvider::serviceDiscovered(const QBluetoothServiceInfo &old_i
+ 
+     qCDebug(KDECONNECT_CORE) << "BluetoothLinkProvider::serviceDiscovered before creating socket";
+     QBluetoothSocket *socket = new QBluetoothSocket(QBluetoothServiceInfo::RfcommProtocol);
++    socket->setPreferredSecurityFlags(QBluetooth::Security::Encryption | QBluetooth::Security::Secure);
+ 
+     // Delay before sending data
+     QPointer<QBluetoothSocket> deleteableSocket = socket;
