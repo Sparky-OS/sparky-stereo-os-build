@@ -1,0 +1,15 @@
+--- a/debian/rules
++++ b/debian/rules
+@@ -36,5 +36,12 @@
+ 	install -D -m 0644 debian/$(PKG).1 $(PKGDIR)/usr/share/man/man1/$(PKG).1
+ 	echo "This is a packaged app." > $(INSTDIR)/is-packaged-app
++	install -d $(PKGDIR)/usr/share/doc/$(PKG)/xite
++	cp -a xite/LICENSE.md xite/LICENSES xite/NOTICES xite/SOURCE.xite.json \
++	  $(PKGDIR)/usr/share/doc/$(PKG)/xite/
++	install -m 0644 xite/dist/LICENSE.md $(PKGDIR)/usr/share/doc/$(PKG)/xite/LICENSE.dist.md
++	for family in Droid PT_Sans Ubuntu; do \
++	  find xite/dist/assets/fonts/$$family -maxdepth 1 -type f -name '*.txt' \
++	    -exec cp -t $(PKGDIR)/usr/share/doc/$(PKG)/xite {} +; done
+ 	for s in 16 32 48 64 128; do \
+ 	  install -D -m 0644 $(INSTDIR)/browser/chrome/icons/default/default$${s}.png \
+ 	    $(PKGDIR)/usr/share/icons/hicolor/$${s}x$${s}/apps/$(PKG).png ; \

@@ -1,0 +1,667 @@
+diff --git a/browser/actors/ContextMenuChild.sys.mjs b/browser/actors/ContextMenuChild.sys.mjs
+index 100ca5f9..790883bc 100644
+--- a/browser/actors/ContextMenuChild.sys.mjs
++++ b/browser/actors/ContextMenuChild.sys.mjs
+@@ -46,6 +46,13 @@ export class ContextMenuChild extends JSWindowActorChild {
+ 
+   receiveMessage(message) {
+     switch (message.name) {
++      case "ContextMenu:X3DViewerCameraChanged": {
++        if (this.document.nodePrincipal.originNoSuffix === "resource://x3d.viewer") {
++          this.document.dispatchEvent(new this.contentWindow.Event("MozX3DViewerCameraChanged"));
++        }
++        break;
++      }
++
+       case "ContextMenu:GetFrameTitle": {
+         let target = lazy.ContentDOMReference.resolve(
+           message.data.targetIdentifier
+diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/nsContextMenu.sys.mjs
+index 4f2d2f30..2e3f1682 100644
+--- a/browser/base/content/nsContextMenu.sys.mjs
++++ b/browser/base/content/nsContextMenu.sys.mjs
+@@ -1120,8 +1120,19 @@ export class nsContextMenu {
+     );
+     // A WebGL scene drawn once per eye from its own camera, for the page's
+     // site (Sparky Stereo OS).
+-    this.showItem("context-canvas-stereo", this.onCanvas);
+-    if (this.onCanvas) {
++    const x3dViewer = this.isX3DViewer();
++    this.showItem("context-canvas-stereo", this.onCanvas || x3dViewer);
++    if (this.onCanvas || x3dViewer) {
++      for (const [id, viewerLabel] of [
++        ["off", "x3d-viewer-use-webxr"],
++        ["on", "x3d-viewer-use-camera"],
++      ]) {
++        const item = this.window.document.getElementById(`context-canvas-stereo-${id}`);
++        this.window.document.l10n.setAttributes(
++          item,
++          x3dViewer ? viewerLabel : `main-context-menu-canvas-stereo-${id}`
++        );
++      }
+       const on = this.canvasStereoOn();
+       this.setItemAttr("context-canvas-stereo-on", "checked", on);
+       this.setItemAttr("context-canvas-stereo-off", "checked", !on);
+@@ -2637,6 +2648,10 @@ export class nsContextMenu {
+ 
+   // The camera hack for the page's site: the site's choice, else
+   // webgl.stereo-camera.enabled.
++  isX3DViewer() {
++    return this.principal?.originNoSuffix === "resource://x3d.viewer";
++  }
++
+   canvasStereoOn() {
+     const perm = Services.perms.testPermissionFromPrincipal(
+       this.principal,
+@@ -2648,15 +2663,22 @@ export class nsContextMenu {
+     if (perm == Services.perms.DENY_ACTION) {
+       return false;
+     }
+-    return Services.prefs.getBoolPref("webgl.stereo-camera.enabled", false);
++    return !this.isX3DViewer() && Services.prefs.getBoolPref("webgl.stereo-camera.enabled", false);
+   }
+ 
+   setCanvasStereo(on) {
+     Services.perms.addFromPrincipal(
+       this.principal,
+       "stereo-camera",
+-      on ? Services.perms.ALLOW_ACTION : Services.perms.DENY_ACTION
++      on ? Services.perms.ALLOW_ACTION : Services.perms.DENY_ACTION,
++      this.isX3DViewer() ? Services.perms.EXPIRE_SESSION : Services.perms.EXPIRE_NEVER
+     );
++    if (this.isX3DViewer()) {
++      // The channel opened with the source URL before the viewer principal
++      // replaced it. Send that principal's permission to the renderer.
++      this.browser.frameLoader?.remoteTab?.transmitPermissionsForPrincipal(this.principal);
++      this.actor.sendAsyncMessage("ContextMenu:X3DViewerCameraChanged");
++    }
+   }
+ 
+   openStereoDisplaySettings() {
+diff --git a/browser/components/moz.build b/browser/components/moz.build
+index d1d769ab..d8a85d15 100644
+--- a/browser/components/moz.build
++++ b/browser/components/moz.build
+@@ -79,6 +79,7 @@ DIRS += [
+     "uitour",
+     "urlbar",
+     "webrtc",
++    "x3dviewer",
+ ]
+ 
+ DIRS += ["build"]
+diff --git a/browser/components/x3dviewer/X3DStreamConverter.sys.mjs b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
+new file mode 100644
+index 00000000..de2c188b
+--- /dev/null
++++ b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
+@@ -0,0 +1,185 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++const VIEWER = "resource://x3d.viewer/";
++const MIME_ENCODINGS = new Map([
++  ["model/x3d+xml", "xml"],
++  ["model/x3d-vrml", "classic"],
++  ["model/x3d+vrml", "classic"],
++  ["model/x3d+json", "json"],
++]);
++const MAX_SCENE_BYTES = 32 * 1024 * 1024;
++const CSP = `default-src 'none'; script-src ${VIEWER} 'wasm-unsafe-eval'; style-src ${VIEWER} 'unsafe-inline'; img-src ${VIEWER} data: blob:; font-src ${VIEWER}; connect-src ${VIEWER}; media-src data: blob:; base-uri 'none'; form-action 'none'`;
++
++function escapeText(value) {
++  return value.replace(/[&<>]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]);
++}
++
++export class X3DStreamConverter {
++  QueryInterface = ChromeUtils.generateQI([
++    "nsIStreamConverter",
++    "nsIStreamListener",
++    "nsIRequestObserver",
++  ]);
++
++  #listener;
++  #encoding;
++  #chunks = [];
++  #length = 0;
++  #tooLarge = false;
++
++  getConvertedType(type, channel) {
++    const uri = channel?.URI;
++    const load = channel?.loadInfo;
++    if (
++      !MIME_ENCODINGS.has(type) ||
++      !uri ||
++      !(uri.schemeIs("file") || uri.schemeIs("http") || uri.schemeIs("https")) ||
++      load?.externalContentPolicyType !== Ci.nsIContentPolicy.TYPE_DOCUMENT ||
++      load.targetBrowsingContext?.parent
++    ) {
++      throw Components.Exception("Not an X3D document navigation", Cr.NS_ERROR_FAILURE);
++    }
++    // DocumentLoadListener probes the conversion before the parent channel
++    // tees the body into the HTTP cache. Keep only the navigation in history.
++    if (Services.appinfo.processType === Ci.nsIXULRuntime.PROCESS_TYPE_DEFAULT &&
++        channel instanceof Ci.nsICachingChannel) {
++      let entry;
++      try {
++        entry = channel.cacheToken;
++      } catch (error) {
++        if (error.result !== Cr.NS_ERROR_NOT_AVAILABLE) {
++          throw error;
++        }
++      }
++      entry?.QueryInterface(Ci.nsICacheEntry).asyncDoom(null);
++    }
++    return "text/html";
++  }
++
++  convert() {
++    throw Components.Exception("X3D requires a document channel", Cr.NS_ERROR_NOT_IMPLEMENTED);
++  }
++
++  asyncConvertData(type, _toType, listener, channel) {
++    if (channel instanceof Ci.nsIChannel) {
++      channel.QueryInterface(Ci.nsIChannel);
++    }
++    this.getConvertedType(type, channel);
++    this.#encoding = MIME_ENCODINGS.get(type);
++    this.#listener = listener;
++  }
++
++  onStartRequest(request) {
++    const channel = request.QueryInterface(Ci.nsIChannel);
++    channel.contentType = "text/html";
++    channel.contentCharset = "UTF-8";
++    channel.owner = Services.scriptSecurityManager.createContentPrincipal(
++      Services.io.newURI(VIEWER),
++      channel.loadInfo.originAttributes
++    );
++    if (channel instanceof Ci.nsIHttpChannel) {
++      // The source response is data. The viewer has its own document policy.
++      for (const header of [
++        "Content-Security-Policy",
++        "Content-Security-Policy-Report-Only",
++        "Link",
++        "Refresh",
++      ]) {
++        channel.setResponseHeader(header, "", false);
++      }
++    }
++    this.#listener.onStartRequest(request);
++  }
++
++  onDataAvailable(_request, inputStream, _offset, count) {
++    const input = Cc["@mozilla.org/binaryinputstream;1"].createInstance(
++      Ci.nsIBinaryInputStream
++    );
++    input.setInputStream(inputStream);
++    if (this.#tooLarge || this.#length + count > MAX_SCENE_BYTES) {
++      this.#tooLarge = true;
++      this.#chunks = [];
++      while (count) {
++        const size = Math.min(count, 65536);
++        input.readByteArray(size);
++        count -= size;
++      }
++      return;
++    }
++    const chunk = new Uint8Array(count);
++    input.readArrayBuffer(count, chunk.buffer);
++    this.#chunks.push(chunk);
++    this.#length += count;
++  }
++
++  onStopRequest(request, status) {
++    try {
++      const localization = new Localization(["browser/browserContext.ftl"], true);
++      const [title, invalid, readError, tooLarge, scripts, resources, links,
++        engineError, startXr, stopXr, activateSound] =
++        localization.formatValuesSync([
++          "x3d-viewer-title",
++          "x3d-viewer-invalid",
++          "x3d-viewer-read-error",
++          "x3d-viewer-too-large",
++          "x3d-viewer-scripts-blocked",
++          "x3d-viewer-resources-blocked",
++          "x3d-viewer-links-blocked",
++          "x3d-viewer-engine-error",
++          "x3d-viewer-start-xr",
++          "stereo-xr-exit",
++          "x3d-viewer-activate-sound",
++        ]).map(escapeText);
++      const error = this.#tooLarge
++        ? tooLarge
++        : Components.isSuccessCode(status)
++          ? ""
++          : readError;
++      let data = "";
++      if (!error) {
++        const scene = new Uint8Array(this.#length);
++        let offset = 0;
++        for (const chunk of this.#chunks) {
++          scene.set(chunk, offset);
++          offset += chunk.length;
++        }
++        data = scene.toBase64();
++      }
++      const page = `<!doctype html>
++<html lang="${Services.locale.appLocaleAsBCP47}">
++<meta charset="utf-8">
++<meta http-equiv="Content-Security-Policy" content="${CSP}">
++<link rel="icon" href="${VIEWER}engine/assets/images/logo.svg" type="image/svg+xml">
++<link rel="stylesheet" href="${VIEWER}viewer.css">
++<title>${title}</title>
++<main id="viewer"></main>
++<aside id="messages" aria-live="polite">
++  <p id="invalid" hidden>${invalid}</p>
++  <p id="engine-error" hidden>${engineError}</p>
++  <p id="scripts" hidden>${scripts}</p>
++  <p id="resources" hidden>${resources}</p>
++  <p id="links" hidden>${links}</p>
++  ${error ? `<p>${error}</p>` : ""}
++</aside>
++${error ? "" : `<template id="control-labels"><span>${startXr}</span><span>${stopXr}</span><span>${activateSound}</span></template>
++<script id="source" type="application/octet-stream" data-encoding="${this.#encoding}">${data}</script>
++<script type="module" src="${VIEWER}viewer.mjs"></script>`}`;
++      const bytes = new TextEncoder().encode(page);
++      const stream = Cc["@mozilla.org/io/arraybuffer-input-stream;1"].createInstance(
++        Ci.nsIArrayBufferInputStream
++      );
++      stream.setData(bytes.buffer, 0, bytes.length);
++      this.#listener.onDataAvailable(request, stream, 0, bytes.length);
++      status = Cr.NS_OK;
++    } catch (error) {
++      console.error(error);
++      status = Cr.NS_ERROR_FAILURE;
++    } finally {
++      this.#chunks = [];
++      this.#listener.onStopRequest(request, status);
++      this.#listener = null;
++    }
++  }
++}
+diff --git a/browser/components/x3dviewer/components.conf b/browser/components/x3dviewer/components.conf
+new file mode 100644
+index 00000000..343864bd
+--- /dev/null
++++ b/browser/components/x3dviewer/components.conf
+@@ -0,0 +1,18 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++X3D_TYPES = ("model/x3d+xml", "model/x3d-vrml", "model/x3d+vrml", "model/x3d+json")
++
++Classes = [
++    {
++        "cid": "{3d86eac1-69f7-4d31-a7bd-cad04249eb0b}",
++        "contract_ids": [
++            f"@mozilla.org/streamconv;1?from={mime}&to={target}"
++            for mime in X3D_TYPES
++            for target in ("*/*", "text/html")
++        ],
++        "esModule": "resource:///modules/X3DStreamConverter.sys.mjs",
++        "constructor": "X3DStreamConverter",
++    },
++]
+diff --git a/browser/components/x3dviewer/jar.mn b/browser/components/x3dviewer/jar.mn
+new file mode 100644
+index 00000000..8e442282
+--- /dev/null
++++ b/browser/components/x3dviewer/jar.mn
+@@ -0,0 +1,17 @@
++browser.jar:
++% resource x3d.viewer %content/browser/x3dviewer/
++  content/browser/x3dviewer/viewer.mjs (viewer.mjs)
++  content/browser/x3dviewer/viewer.css (viewer.css)
++  content/browser/x3dviewer/scenePolicy.mjs (scenePolicy.mjs)
++  content/browser/x3dviewer/engine/x_ite.min.mjs (../../../xite/dist/x_ite.min.mjs)
++  content/browser/x3dviewer/engine/x_ite.css (../../../xite/dist/x_ite.css)
++  content/browser/x3dviewer/engine/assets/components/ (../../../xite/dist/assets/components/*.min.js)
++  content/browser/x3dviewer/engine/assets/hatching/ (../../../xite/dist/assets/hatching/*.png)
++  content/browser/x3dviewer/engine/assets/images/ (../../../xite/dist/assets/images/*.svg)
++  content/browser/x3dviewer/engine/assets/lib/ (../../../xite/dist/assets/lib/*.js)
++  content/browser/x3dviewer/engine/assets/lib/ (../../../xite/dist/assets/lib/*.wasm)
++  content/browser/x3dviewer/engine/assets/lib/ (../../../xite/dist/assets/lib/*.png)
++  content/browser/x3dviewer/engine/assets/linetype/ (../../../xite/dist/assets/linetype/*.png)
++  content/browser/x3dviewer/engine/assets/fonts/Droid/ (../../../xite/dist/assets/fonts/Droid/*.woff2)
++  content/browser/x3dviewer/engine/assets/fonts/PT_Sans/ (../../../xite/dist/assets/fonts/PT_Sans/*.woff2)
++  content/browser/x3dviewer/engine/assets/fonts/Ubuntu/ (../../../xite/dist/assets/fonts/Ubuntu/*.woff2)
+diff --git a/browser/components/x3dviewer/moz.build b/browser/components/x3dviewer/moz.build
+new file mode 100644
+index 00000000..52b6b556
+--- /dev/null
++++ b/browser/components/x3dviewer/moz.build
+@@ -0,0 +1,7 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++EXTRA_JS_MODULES += ["X3DStreamConverter.sys.mjs"]
++JAR_MANIFESTS += ["jar.mn"]
++XPCOM_MANIFESTS += ["components.conf"]
+diff --git a/browser/components/x3dviewer/scenePolicy.mjs b/browser/components/x3dviewer/scenePolicy.mjs
+new file mode 100644
+index 00000000..76e9fca0
+--- /dev/null
++++ b/browser/components/x3dviewer/scenePolicy.mjs
+@@ -0,0 +1,76 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++const RESOURCE_NODES = new Set([
++  "AudioClip", "ExternProtoDeclare", "EXTERNPROTO", "ImageTexture",
++  "ImageCubeMapTexture", "ImageTexture3D", "Inline", "MovieTexture",
++  "PackagedShader", "ShaderPart", "ShaderProgram", "URLSoundSource",
++]);
++
++function sceneText(bytes, encoding) {
++  if (encoding !== "xml") {
++    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
++  }
++  const [a, b, c, d] = bytes;
++  const prefix = new TextDecoder().decode(bytes.subarray(0, 512));
++  const declared = /^<\?xml\s+[^?]*\bencoding\s*=\s*['"]([^'"]+)['"]/i.exec(prefix)?.[1];
++  let charset = declared || "utf-8";
++  if ((a === 0xff && b === 0xfe) || (a === 60 && b === 0 && c === 63 && d === 0)) {
++    charset = "utf-16le";
++  } else if ((a === 0xfe && b === 0xff) || (a === 0 && b === 60 && c === 0 && d === 63)) {
++    charset = "utf-16be";
++  }
++  return new TextDecoder(charset, { fatal: true }).decode(bytes);
++}
++
++export function inspectScene(bytes, encoding) {
++  const text = sceneText(bytes, encoding);
++  const warnings = { scripts: false, resources: false, links: false };
++  const observe = type => {
++    warnings.scripts ||= type === "Script";
++    warnings.resources ||= RESOURCE_NODES.has(type);
++    warnings.links ||= type === "Anchor";
++  };
++  switch (encoding) {
++    case "xml": {
++      const doc = new DOMParser().parseFromString(text, "application/xml");
++      if (doc.documentElement?.localName !== "X3D") {
++        throw new SyntaxError("Expected an X3D XML document");
++      }
++      for (const node of doc.getElementsByTagName("*")) {
++        observe(node.localName);
++      }
++      break;
++    }
++    case "json": {
++      const { X3D } = JSON.parse(text);
++      if (!X3D || typeof X3D !== "object" || Array.isArray(X3D)) {
++        throw new SyntaxError("Expected an X3D JSON object");
++      }
++      const pending = [X3D];
++      while (pending.length) {
++        for (const [key, value] of Object.entries(pending.pop())) {
++          observe(key);
++          if (value && typeof value === "object") {
++            pending.push(value);
++          }
++        }
++      }
++      break;
++    }
++    case "classic": {
++      if (!/^#X3D V\d+\.\d+ utf8(?:\s|$)/.test(text)) {
++        throw new SyntaxError("Expected an X3D ClassicVRML document");
++      }
++      // Strings and comments can contain node names without declaring one.
++      for (const token of text.matchAll(/"(?:\\[\s\S]|[^"\\])*"|#[^\r\n]*|[A-Za-z][\w-]*/g)) {
++        observe(token[0]);
++      }
++      break;
++    }
++    default:
++      throw new SyntaxError("Unknown X3D encoding");
++  }
++  return { text, warnings };
++}
+diff --git a/browser/components/x3dviewer/viewer.css b/browser/components/x3dviewer/viewer.css
+new file mode 100644
+index 00000000..b4666bbf
+--- /dev/null
++++ b/browser/components/x3dviewer/viewer.css
+@@ -0,0 +1,37 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++:root {
++  color-scheme: light dark;
++  font: message-box;
++  background: Canvas;
++  color: CanvasText;
++}
++
++body {
++  margin: 0;
++}
++
++#viewer, x3d-canvas {
++  display: block;
++  width: 100vw;
++  height: 100vh;
++}
++
++#messages {
++  position: absolute;
++  inset: 0 0 auto;
++  text-align: center;
++  pointer-events: none;
++}
++
++#messages > p {
++  width: fit-content;
++  max-width: calc(100% - 3rem);
++  margin: 0.5rem auto;
++  padding: 0.5rem 0.75rem;
++  background: Canvas;
++  border: 1px solid GrayText;
++  border-radius: 0.375rem;
++}
+diff --git a/browser/components/x3dviewer/viewer.mjs b/browser/components/x3dviewer/viewer.mjs
+new file mode 100644
+index 00000000..aaace0b0
+--- /dev/null
++++ b/browser/components/x3dviewer/viewer.mjs
+@@ -0,0 +1,95 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++import { inspectScene } from "./scenePolicy.mjs";
++
++const show = id => { document.getElementById(id).hidden = false; };
++const viewer = document.getElementById("viewer");
++const source = document.getElementById("source");
++const labels = document.getElementById("control-labels");
++const [startXr, stopXr, activateSound] = [...labels.content.children].map(node => node.textContent);
++labels.remove();
++let scene;
++try {
++  scene = inspectScene(Uint8Array.fromBase64(source.textContent), source.dataset.encoding);
++} catch (error) {
++  show("invalid");
++  console.error("X3D scene could not be read", error);
++} finally {
++  source.remove();
++}
++
++if (scene) {
++  for (const [id, shouldShow] of Object.entries(scene.warnings)) {
++    if (shouldShow) {
++      show(id);
++    }
++  }
++  if (!scene.warnings.links) {
++    await render(scene.text);
++  }
++}
++
++async function render(text) {
++  // X_ITE stores its own display preferences here. Their lifetime is this tab.
++  const settings = Object.create(null);
++  settings.removeItem = key => { delete settings[key]; };
++  Object.defineProperty(window, "localStorage", { value: settings });
++  document.addEventListener("securitypolicyviolation", event => {
++    show(event.blockedURI === "eval" ? "scripts" : "resources");
++  });
++  const canvas = document.createElement("x3d-canvas");
++  canvas.setAttribute("splashScreen", "false");
++  canvas.setAttribute("contextMenu", "false");
++  // X_ITE prevents the default context menu even with its own menu off.
++  // Keep that listener from cancelling the browser's 3D Canvas menu.
++  viewer.addEventListener("contextmenu", event => event.stopPropagation(), { capture: true });
++  canvas.setAttribute("notifications", "false");
++  viewer.append(canvas);
++
++  let browser;
++  try {
++    await import("./engine/x_ite.min.mjs");
++    await customElements.whenDefined("x3d-canvas");
++    browser = canvas.browser;
++    browser.setBrowserOption("LoadUrlObjects", false);
++    localizeControls(canvas.shadowRoot, browser);
++  } catch (error) {
++    show("engine-error");
++    console.error("X3D renderer could not start", error);
++    return;
++  }
++  try {
++    const world = await browser.createX3DFromString(text);
++    await browser.replaceWorld(world);
++    document.addEventListener("MozX3DViewerCameraChanged", () => {
++      // The first present can replace the canvas renderer. Draw again after
++      // that transition even for a scene with no animation or input.
++      for (const delay of [0, 250, 500, 750, 1000]) {
++        setTimeout(() => browser.addBrowserEvent(), delay);
++      }
++    });
++  } catch (error) {
++    show("invalid");
++    console.error("X3D scene could not be rendered", error);
++  }
++}
++
++function localizeControls(shadow, browser) {
++  const update = () => {
++    const controls = [
++      ["xr-button", browser.getSession() === window ? startXr : stopXr],
++      ["no-sound-button", activateSound],
++    ];
++    for (const [part, label] of controls) {
++      const button = shadow.querySelector(`[part~="${part}"]`);
++      if (button && button.title !== label) {
++        button.title = label;
++      }
++    }
++  };
++  const observer = new MutationObserver(update);
++  observer.observe(shadow, { subtree: true, childList: true, attributeFilter: ["title"] });
++  update();
++}
+diff --git a/browser/locales/en-US/browser/browserContext.ftl b/browser/locales/en-US/browser/browserContext.ftl
+index f3b1f53f..44654385 100644
+--- a/browser/locales/en-US/browser/browserContext.ftl
++++ b/browser/locales/en-US/browser/browserContext.ftl
+@@ -560,3 +560,20 @@ main-context-menu-pdfjs-delete-page =
+ 
+ main-context-menu-pdfjs-save-page =
+     .label = Save selection as…
++
++## Built-in X3D document viewer
++
++x3d-viewer-title = X3D Viewer
++x3d-viewer-start-xr = Start WebXR
++x3d-viewer-activate-sound = Activate sound
++x3d-viewer-invalid = This file could not be read as an X3D scene. Check that the file is complete and uses the indicated encoding.
++x3d-viewer-read-error = The X3D scene could not be loaded. Try opening the file again.
++x3d-viewer-too-large = This X3D scene exceeds the viewer’s 32 MiB file limit.
++x3d-viewer-scripts-blocked = The viewer disabled this scene’s scripts.
++x3d-viewer-resources-blocked = The viewer disabled this scene’s external resources.
++x3d-viewer-links-blocked = The viewer could not open this scene because it contains links that can navigate out of the viewer.
++x3d-viewer-engine-error = The X3D renderer did not start. Check that WebGL is available in the browser.
++x3d-viewer-use-webxr =
++    .label = WebXR
++x3d-viewer-use-camera =
++    .label = Camera hack
+diff --git a/dom/canvas/ClientWebGLContext.cpp b/dom/canvas/ClientWebGLContext.cpp
+index eb0daa1c..86506410 100644
+--- a/dom/canvas/ClientWebGLContext.cpp
++++ b/dom/canvas/ClientWebGLContext.cpp
+@@ -805,9 +805,16 @@ bool ClientWebGLContext::StereoCameraPresents() const {
+ // a choice of the page's site. A canvas in a worker follows the preference.
+ bool ClientWebGLContext::UpdateStereoCameraSite() {
+   bool allowed = StaticPrefs::webgl_stereo_camera_enabled();
++  bool x3dViewer = false;
+   if (NS_IsMainThread() && mCanvasElement) {
++    nsIPrincipal* principal = mCanvasElement->NodePrincipal();
++    nsAutoCString origin;
++    principal->GetOriginNoSuffix(origin);
++    x3dViewer = origin.EqualsLiteral("resource://x3d.viewer");
++    if (x3dViewer) {
++      allowed = false;
++    }
+     if (RefPtr<PermissionManager> perms = PermissionManager::GetInstance()) {
+-      nsIPrincipal* principal = mCanvasElement->NodePrincipal();
+       uint32_t perm = nsIPermissionManager::UNKNOWN_ACTION;
+       if (NS_SUCCEEDED(perms->TestPermissionFromPrincipal(
+               principal, "stereo-camera"_ns, &perm))) {
+@@ -827,7 +834,9 @@ bool ClientWebGLContext::UpdateStereoCameraSite() {
+     uint32_t viewRatio = 0;
+     if (!ReadStereoLimits(&sunk, &popped, &viewRatio) || sunk == 0) {
+       allowed = false;
+-      TellNoStereoLimits();
++      if (!x3dViewer) {
++        TellNoStereoLimits();
++      }
+     }
+   }
+   mStereoCameraSiteAllowed = allowed;
+diff --git a/dom/vr/XRSession.cpp b/dom/vr/XRSession.cpp
+index 98892a29..3f8f8b6d 100644
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -726,6 +726,19 @@ void XRSession::StartFrame() {
+     return;
+   }
+ 
++  // The built-in X3D viewer's engine needs a viewer pose on its first
++  // callback. Queue that callback until the flat display's depth policy has
++  // arrived from the parent, without changing the cadence of author pages.
++  if (mFlatCanvas && !mFlatDepth.mReady &&
++      StaticPrefs::dom_vr_flat_eye_separation_mm() <= 0) {
++    nsAutoCString origin;
++    mFlatCanvas->NodePrincipal()->GetOriginNoSuffix(origin);
++    if (origin.EqualsLiteral("resource://x3d.viewer") &&
++        !GetWindowViews().mReady) {
++      return;
++    }
++  }
++
+   // Determine timestamp for the callbacks
+   TimeStamp nowTime = TimeStamp::Now();
+   mozilla::TimeDuration duration = nowTime - mStartTimeStamp;
+diff --git a/uriloader/exthandler/nsExternalHelperAppService.cpp b/uriloader/exthandler/nsExternalHelperAppService.cpp
+index 1eab4014..70f58fef 100644
+--- a/uriloader/exthandler/nsExternalHelperAppService.cpp
++++ b/uriloader/exthandler/nsExternalHelperAppService.cpp
+@@ -505,6 +505,11 @@ static const nsDefaultMimeTypeEntry defaultMimeEntries[] = {
+     {TEXT_PLAIN, "properties"},
+     {TEXT_PLAIN, "locale"},
+     {TEXT_PLAIN, "ftl"},
++#ifndef MOZ_WIDGET_ANDROID
++    {"model/x3d+xml", "x3d"},
++    {"model/x3d-vrml", "x3dv"},
++    {"model/x3d+json", "x3dj"},
++#endif
+ #if defined(MOZ_WMF)
+     {VIDEO_MP4, "mp4"},
+     {AUDIO_MP4, "m4a"},
