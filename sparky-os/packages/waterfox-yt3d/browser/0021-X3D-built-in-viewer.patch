@@ -89,10 +89,10 @@ index d1d769ab0..d8a85d153 100644
  DIRS += ["build"]
 diff --git a/browser/components/x3dviewer/X3DStreamConverter.sys.mjs b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
 new file mode 100644
-index 000000000..bc81df8f5
+index 000000000..de2c188b5
 --- /dev/null
 +++ b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,185 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -246,6 +246,7 @@ index 000000000..bc81df8f5
 +<html lang="${Services.locale.appLocaleAsBCP47}">
 +<meta charset="utf-8">
 +<meta http-equiv="Content-Security-Policy" content="${CSP}">
++<link rel="icon" href="${VIEWER}engine/assets/images/logo.svg" type="image/svg+xml">
 +<link rel="stylesheet" href="${VIEWER}viewer.css">
 +<title>${title}</title>
 +<main id="viewer"></main>
