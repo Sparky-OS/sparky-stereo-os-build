@@ -1,0 +1,54 @@
+Description: Spanish of the edition's KRdp strings, on KRdp 6.7.4-1+stereo3d15 (row 124's stage): the entries and desktop keys of krdp-order46b.patch, krdp-throw-catch-names.patch and krdp-order124g.po.patch that +stereo3d15 lacks, word for word. Rows 507 and 626.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+
+--- a/discovery/directwifi/org.kde.krdp-direct-wifi.desktop
++++ b/discovery/directwifi/org.kde.krdp-direct-wifi.desktop
+@@ -22,3 +22,5 @@
+ Comment[zh_CN]=直接连接运行 Flat Headset 的手机
+ Name[zh_TW]=透過 Wi-Fi 直連 Throw
+ Comment[zh_TW]=直接連線至執行 Flat Headset 的手機
++Name[es]=Throw (lanzar) por Wi-Fi Direct
++Comment[es]=Conectar directamente a un teléfono con Flat Headset
+--- a/discovery/krdp-panel-discovery.notifyrc
++++ b/discovery/krdp-panel-discovery.notifyrc
+@@ -18,6 +18,8 @@
+ Comment[ko]=스테레오 화면을 던질 주변 휴대전화 찾기
+ Comment[zh_CN]=查找附近的手机以投送立体显示屏
+ Comment[zh_TW]=尋找附近的手機以投送立體顯示螢幕
++Name[es]=Búsqueda de dispositivos para Throw (lanzar)
++Comment[es]=Busque un teléfono cercano al que enviar una pantalla estéreo con Throw (lanzar)
+ 
+ [Event/headsetFound]
+ Name=Headset ready for Throw
+@@ -39,3 +41,5 @@
+ Comment[zh_CN]=批准向附近头显投送
+ Comment[zh_TW]=核准向附近頭戴裝置投送
+ Action=Popup
++Name[es]=Visor listo para Throw (lanzar)
++Comment[es]=Autorice Throw (lanzar) a un visor cercano
+--- a/discovery/org.kde.krdp-panel-discovery.desktop
++++ b/discovery/org.kde.krdp-panel-discovery.desktop
+@@ -23,3 +23,5 @@
+ Terminal=false
+ OnlyShowIn=KDE;
+ X-KDE-autostart-phase=2
++Name[es]=Búsqueda de dispositivos para Throw (lanzar)
++Comment[es]=Busque un teléfono cercano al que enviar una pantalla estéreo con Throw (lanzar)
+--- a/po/es/krdpserver.po
++++ b/po/es/krdpserver.po
+@@ -105,3 +105,15 @@
+ 
+ msgid "Throw failed"
+ msgstr "El Throw falló"
++
++msgid "Cancel"
++msgstr "Cancelar"
++
++msgid "Throw"
++msgstr "Throw (lanzar)"
++
++msgid "Throw a stereo display to %1? The headset receives the picture. Sound and input stay on this computer."
++msgstr "¿Enviar una pantalla estéreo a %1 con Throw (lanzar)? El visor recibe la imagen. El sonido y los controles se quedan en este equipo."
++
++msgid "Throw to → %1"
++msgstr "Throw (lanzar) a → %1"

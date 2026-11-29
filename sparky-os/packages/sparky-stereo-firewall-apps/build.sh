@@ -9,7 +9,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-${SPARKY_REPO_DIR:?}}
-VERSION=0.1.0+lc1
+VERSION=0.1.1+lc1
 PKG=sparky-stereo-firewall-apps
 W=$(mktemp -d "${TMPDIR:-/tmp}/firewall-apps-build.XXXXXX")
 trap 'rm -rf "$W"' EXIT

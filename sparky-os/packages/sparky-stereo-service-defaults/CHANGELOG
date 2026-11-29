@@ -1,4 +1,10 @@
 -------------------------------------------------------------------------------
+  Version 0.1.7 (2026-11-29)
+-------------------------------------------------------------------------------
+  * One build of 0.1.6's two changes (the pkcs11-daemon message of row 498 and the Spanish of rows 507 and 626):
+    each row had staged its own 0.1.6 with only its own change, so the version moves to tell this build from both.
+
+-------------------------------------------------------------------------------
   Version 0.1.6 (2026-11-29)
 -------------------------------------------------------------------------------
   * pkcs11-daemon (row 498): with sparky-stereo-hardware's drop-in, the daemon is started with the library the edition

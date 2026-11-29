@@ -49,10 +49,10 @@ diff --git a/po/es.po b/po/es.po
 +msgstr "Tablero de ajedrez, ojo derecho primero"
 +
 +msgid "Column interleaved"
-+msgstr "Columnas entrelazadas"
++msgstr "Entrelazado por columnas"
 +
 +msgid "Column interleaved, right eye first"
-+msgstr "Columnas entrelazadas, ojo derecho primero"
++msgstr "Entrelazado por columnas, ojo derecho primero"
 +
 +msgid "For stereoscopic videos define frame arrangement:\n-2: same as input - signal the layout of a stereoscopic input\n 0: checkerboard - pixels are alternatively from L and R\n 1: column alternation - L and R are interlaced by column\n 2: row alternation - L and R are interlaced by row\n"
 +msgstr "Define la disposición de los fotogramas en vídeos estereoscópicos:\n-2: igual que la entrada: indica la disposición de la entrada estereoscópica\n 0: tablero de ajedrez: alterna píxeles de las vistas izquierda y derecha\n 1: columnas entrelazadas: alterna columnas de ambas vistas\n 2: filas entrelazadas: alterna filas de ambas vistas\n"
@@ -73,7 +73,7 @@ diff --git a/po/es.po b/po/es.po
 +msgstr "Multiplica la duración de los períodos del búfer de audio. El valor predeterminado, 1, mantiene el menor retraso. Los valores mayores dan más margen frente a variaciones de planificación y de latencia de red."
 +
 +msgid "Not 3D"
-+msgstr "Sin 3D"
++msgstr "No es 3D"
 +
 +msgid "Output sample format"
 +msgstr "Formato de las muestras de salida"
@@ -82,10 +82,10 @@ diff --git a/po/es.po b/po/es.po
 +msgstr "Frecuencia de muestreo de salida"
 +
 +msgid "Row interleaved"
-+msgstr "Filas entrelazadas"
++msgstr "Entrelazado por filas"
 +
 +msgid "Row interleaved, right eye first"
-+msgstr "Filas entrelazadas, ojo derecho primero"
++msgstr "Entrelazado por filas, ojo derecho primero"
 +
 +msgid "Sample rate, in hertz, that the audio device is asked for. The device uses the nearest rate it offers, and the audio is resampled to it. 0 keeps the rate of the stream. This parameter is ignored when digital pass-through is active."
 +msgstr "Frecuencia de muestreo, en hercios, solicitada al dispositivo de audio. El dispositivo usa la frecuencia disponible más cercana y el sonido se remuestrea a esa frecuencia. 0 conserva la del flujo. Este ajuste se ignora durante el paso directo digital."

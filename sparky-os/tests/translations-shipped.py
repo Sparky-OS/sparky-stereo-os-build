@@ -149,6 +149,10 @@ SOURCES = {
     'vlc-order46c-catalogues.patch': ('vlc', 'vlc', 'usr/share/vlc-stereo/locale'),
     'wine-sbs-view-order46c-catalogues.patch': ('wine-sbs-view', 'wine-sbs-view'),
     'xscreensaver-order46c-catalogues.patch': ('xscreensaver', 'xscreensaver'),
+    # rows 507 and 626: the Spanish of the 46b patches, rebased onto the staged generation each rides on
+    'krdp-spanish-on-stereo3d15.po.patch': ('krdp', None),
+    'plasma-workspace-spanish-on-stereo3d14.po.patch': ('plasma-workspace', None),
+    'powerdevil-spanish-on-stereo3d5.po.patch': ('powerdevil', None),
 }
 
 

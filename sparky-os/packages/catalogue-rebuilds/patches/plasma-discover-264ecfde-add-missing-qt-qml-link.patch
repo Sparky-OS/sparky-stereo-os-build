@@ -1,0 +1,19 @@
+Description: Add missing Qt::Qml link
+ kcm/updates.cpp includes <qqml.h>, and with KDE Frameworks 6.32 no linked target brings QtQml's include path any
+ more, so the updates page stops compiling: "fatal error: qqml.h: No such file or directory". Upstream links Qt::Qml
+ to kcm_updates. A build fix only; nothing the program does changes. Carried so plasma-discover 6.7.4 builds on the
+ round's Frameworks for its catalogue successor (rows 507 and 626).
+Origin: upstream, https://invent.kde.org/plasma/discover/-/commit/264ecfde8e05952882714adb9dbf3a8b348b3d76
+Author: Nicolas Fella
+Applied-Upstream: Plasma/6.8 and master, 264ecfde8e05952882714adb9dbf3a8b348b3d76
+Last-Update: 2026-11-29
+--- a/kcm/CMakeLists.txt
++++ b/kcm/CMakeLists.txt
+@@ -21,6 +21,7 @@ kconfig_add_kcfg_files(kcm_updates updatessettings.kcfgc GENERATE_MOC)
+ kconfig_add_kcfg_files(kcm_updates discoversettings.kcfgc GENERATE_MOC)
+ 
+ target_link_libraries(kcm_updates PRIVATE
++    Qt::Qml
+     KF6::I18n
+     KF6::ConfigGui
+     KF6::KCMUtilsQuick
