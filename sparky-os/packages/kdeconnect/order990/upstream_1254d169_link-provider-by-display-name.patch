@@ -1,0 +1,43 @@
+Description: Making disable more tolerant of "the right value" being passed through
+ Previously you needed to pass through the providername, not the display name
+ .
+ I think that is causing some confusion with the deactivation of bluetooth
+ Now it should work for both "Bluetooth"/"LAN" and "AsyncLinkProvider"/"LanLinkProvider"
+Author: Rob Emery <kde@mintsoft.net>
+Origin: upstream, https://invent.kde.org/network/kdeconnect-kde/-/commit/1254d16959a74ecf318aeab5da305992a81d791f
+Applied-Upstream: v26.08.0, 1254d16959a74ecf318aeab5da305992a81d791f
+Last-Update: 2026-11-28
+---
+diff --git a/core/daemon.cpp b/core/daemon.cpp
+index 2f0dda8e6..0732ae158 100644
+--- a/core/daemon.cpp
++++ b/core/daemon.cpp
+@@ -187,7 +187,7 @@ void Daemon::setLinkProviderState(const QString &linkProviderName, bool enabled)
+     LinkProvider *providerByName = nullptr;
+     const auto allLinkProviders = getLinkProviders();
+     for (LinkProvider *provider : allLinkProviders) {
+-        if (provider->name() == linkProviderName) {
++        if (provider->name() == linkProviderName || provider->displayName() == linkProviderName) {
+             providerByName = provider;
+             break;
+         }
+@@ -195,13 +195,13 @@ void Daemon::setLinkProviderState(const QString &linkProviderName, bool enabled)
+     Q_ASSERT(providerByName);
+ 
+     auto disabledLinkProviders = configInstance.disabledLinkProviders();
+-    if (!enabled && !disabledLinkProviders.contains(linkProviderName)) {
+-        qCDebug(KDECONNECT_CORE) << "disabling" << linkProviderName;
+-        disabledLinkProviders.append(linkProviderName);
++    if (!enabled && !disabledLinkProviders.contains(providerByName->name())) {
++        qCDebug(KDECONNECT_CORE) << "disabling" << providerByName->name();
++        disabledLinkProviders.append(providerByName->name());
+         providerByName->disable();
+-    } else if (enabled && disabledLinkProviders.contains(linkProviderName)) {
+-        qCDebug(KDECONNECT_CORE) << "enabling " << linkProviderName;
+-        disabledLinkProviders.removeAll(linkProviderName);
++    } else if (enabled && disabledLinkProviders.contains(providerByName->name())) {
++        qCDebug(KDECONNECT_CORE) << "enabling " << providerByName->name();
++        disabledLinkProviders.removeAll(providerByName->name());
+         providerByName->enable();
+     } else {
+         qCDebug(KDECONNECT_CORE) << "No changes to the disabledLinkProviders have been made, returning";

@@ -1,0 +1,459 @@
+--- a/po/pl/bluedevil.po
++++ b/po/pl/bluedevil.po
+@@ -1070,3 +1070,48 @@
+ 
+ #~ msgid "kioobexftp"
+ #~ msgstr "kioobexftp"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "@label %1 is the name of a Bluetooth device"
++msgid "KDE Connect on “%1” asks to pair"
++msgstr "KDE Connect na „%1” prosi o sparowanie"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "%1 is the name of the other computer, %2 the PIN both show"
++msgid "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2."
++msgstr "%1 prosi o sparowanie z tym komputerem przez Bluetooth na potrzeby KDE Connect. Parowanie pozwala obu komputerom łączyć się przez Bluetooth; potem KDE Connect poprosi o zaakceptowanie własnego parowania, a dźwięk między nimi popłynie dopiero wtedy, gdy to wybierzesz. Sparuj tylko wtedy, gdy ktoś rozpoczął to parowanie, tutaj lub na %1, i oba urządzenia pokazują PIN %2."
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: pair with the computer that asks"
++msgid "Pair"
++msgstr "Sparuj"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: do not pair with the computer that asks"
++msgid "Do Not Pair"
++msgstr "Nie paruj"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do."
++msgstr "KDE Connect na %1 prosi o połączenie z tym komputerem. O tym, co może robić, nadal decyduje własne parowanie KDE Connect."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two."
++msgstr "%1 prosi o połączenie dźwięku z tym komputerem. Akceptacja łączy oba urządzenia łączem dźwięku Bluetooth."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to control media playback on this computer (play, pause, volume)."
++msgstr "%1 prosi o sterowanie odtwarzaniem multimediów na tym komputerze (odtwarzanie, pauza, głośność)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 prosi o używanie tego komputera do swoich połączeń: dźwięk połączenia jest odtwarzany tutaj, a mikrofon tego komputera jest przesyłany do %1."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 prosi o przejęcie połączeń tego komputera: ich dźwięk jest odtwarzany na %1, a mikrofon %1 jest przesyłany do tego komputera."
+--- a/po/pt_BR/bluedevil.po
++++ b/po/pt_BR/bluedevil.po
+@@ -876,3 +876,48 @@
+ 
+ #~ msgid "Enable or disable the global KDE Bluetooth integration"
+ #~ msgstr "Ativar ou desativar a integração global do Bluetooth com o KDE"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "@label %1 is the name of a Bluetooth device"
++msgid "KDE Connect on “%1” asks to pair"
++msgstr "O KDE Connect em “%1” pede para emparelhar"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "%1 is the name of the other computer, %2 the PIN both show"
++msgid "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2."
++msgstr "%1 pede para emparelhar com este computador via Bluetooth para o KDE Connect. O emparelhamento permite que os dois computadores se conectem via Bluetooth; depois o KDE Connect pede que você aceite o emparelhamento dele, e o som entre eles só começa quando você escolher. Emparelhe somente se alguém iniciou este emparelhamento, aqui ou em %1, e os dois mostram o PIN %2."
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: pair with the computer that asks"
++msgid "Pair"
++msgstr "Emparelhar"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: do not pair with the computer that asks"
++msgid "Do Not Pair"
++msgstr "Não emparelhar"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do."
++msgstr "O KDE Connect em %1 pede para se conectar a este computador. O próprio emparelhamento do KDE Connect ainda decide o que ele pode fazer."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two."
++msgstr "%1 pede para conectar o som com este computador. Aceitar conecta o canal de som Bluetooth entre os dois."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to control media playback on this computer (play, pause, volume)."
++msgstr "%1 pede para controlar a reprodução de mídia neste computador (reproduzir, pausar, volume)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 pede para usar este computador nas chamadas dele: o som da chamada toca aqui e o microfone deste computador é enviado para %1."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 pede para atender as chamadas deste computador: o som delas toca em %1 e o microfone de %1 é enviado para este computador."
+--- a/po/fr/bluedevil.po
++++ b/po/fr/bluedevil.po
+@@ -1081,3 +1081,48 @@
+ 
+ #~ msgid "kioobexftp"
+ #~ msgstr "kioobexftp"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "@label %1 is the name of a Bluetooth device"
++msgid "KDE Connect on “%1” asks to pair"
++msgstr "KDE Connect sur « %1 » demande une association"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "%1 is the name of the other computer, %2 the PIN both show"
++msgid "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2."
++msgstr "%1 demande à s’associer à cet ordinateur par Bluetooth pour KDE Connect. L’association permet aux deux ordinateurs de se connecter par Bluetooth ; KDE Connect vous demande ensuite d’accepter sa propre association, et le son entre eux ne passe que lorsque vous le choisissez. N’associez que si quelqu’un a lancé cette association, ici ou sur %1, et que les deux affichent le code PIN %2."
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: pair with the computer that asks"
++msgid "Pair"
++msgstr "Associer"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: do not pair with the computer that asks"
++msgid "Do Not Pair"
++msgstr "Ne pas associer"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do."
++msgstr "KDE Connect sur %1 demande à se connecter à cet ordinateur. La propre association de KDE Connect décide toujours de ce qu’il peut faire."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two."
++msgstr "%1 demande à connecter le son avec cet ordinateur. Accepter établit la liaison audio Bluetooth entre les deux."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to control media playback on this computer (play, pause, volume)."
++msgstr "%1 demande à contrôler la lecture multimédia sur cet ordinateur (lecture, pause, volume)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 demande à utiliser cet ordinateur pour ses appels : le son de l'appel est joué ici et le microphone de cet ordinateur est envoyé à %1."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 demande à prendre les appels de cet ordinateur : leur son est joué sur %1 et le microphone de %1 est envoyé à cet ordinateur."
+--- a/po/de/bluedevil.po
++++ b/po/de/bluedevil.po
+@@ -1057,3 +1057,48 @@
+ 
+ #~ msgid "Connecting to:"
+ #~ msgstr "Verbindung herstellen zu:"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "@label %1 is the name of a Bluetooth device"
++msgid "KDE Connect on “%1” asks to pair"
++msgstr "KDE Connect auf „%1“ möchte koppeln"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "%1 is the name of the other computer, %2 the PIN both show"
++msgid "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2."
++msgstr "%1 möchte sich für KDE Connect über Bluetooth mit diesem Rechner koppeln. Die Kopplung lässt die beiden Rechner sich über Bluetooth verbinden; danach bittet KDE Connect Sie, seine eigene Kopplung anzunehmen, und Ton zwischen ihnen gibt es erst, wenn Sie ihn wählen. Koppeln Sie nur, wenn jemand diese Kopplung begonnen hat, hier oder auf %1, und beide die PIN %2 anzeigen."
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: pair with the computer that asks"
++msgid "Pair"
++msgstr "Koppeln"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: do not pair with the computer that asks"
++msgid "Do Not Pair"
++msgstr "Nicht koppeln"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do."
++msgstr "KDE Connect auf %1 möchte sich mit diesem Rechner verbinden. Was es tun darf, entscheidet weiterhin die eigene Kopplung von KDE Connect."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two."
++msgstr "%1 möchte Ton mit diesem Rechner verbinden. Wenn Sie annehmen, wird die Bluetooth-Tonverbindung zwischen beiden hergestellt."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to control media playback on this computer (play, pause, volume)."
++msgstr "%1 möchte die Medienwiedergabe auf diesem Rechner steuern (Wiedergabe, Pause, Lautstärke)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 möchte diesen Rechner für seine Anrufe verwenden: Der Ton des Anrufs wird hier wiedergegeben und das Mikrofon dieses Rechners an %1 gesendet."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 möchte die Anrufe dieses Rechners übernehmen: Ihr Ton wird auf %1 wiedergegeben und das Mikrofon von %1 an diesen Rechner gesendet."
+--- a/po/es/bluedevil.po
++++ b/po/es/bluedevil.po
+@@ -605,3 +605,48 @@
+ msgctxt "Placeholder is device name"
+ msgid "The device '%1' has been set up and can now be used."
+ msgstr "El dispositivo «%1» se ha configurado y ya se puede usar."
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "@label %1 is the name of a Bluetooth device"
++msgid "KDE Connect on “%1” asks to pair"
++msgstr "KDE Connect en «%1» pide vincularse"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "%1 is the name of the other computer, %2 the PIN both show"
++msgid "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2."
++msgstr "%1 pide vincularse con este equipo por Bluetooth para KDE Connect. La vinculación permite que los dos equipos se conecten por Bluetooth; después KDE Connect le pide que acepte su propia vinculación, y el sonido entre ellos solo empieza cuando usted lo elija. Vincule solo si alguien inició esta vinculación, aquí o en %1, y ambos muestran el PIN %2."
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: pair with the computer that asks"
++msgid "Pair"
++msgstr "Vincular"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: do not pair with the computer that asks"
++msgid "Do Not Pair"
++msgstr "No vincular"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do."
++msgstr "KDE Connect en %1 pide conectarse a este equipo. La propia vinculación de KDE Connect sigue decidiendo lo que puede hacer."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two."
++msgstr "%1 pide conectar el sonido con este equipo. Aceptar conecta el enlace de sonido Bluetooth entre ambos."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to control media playback on this computer (play, pause, volume)."
++msgstr "%1 pide controlar la reproducción multimedia en este equipo (reproducir, pausar, volumen)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 pide usar este equipo para sus llamadas: el sonido de la llamada se reproduce aquí y el micrófono de este equipo se envía a %1."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 pide atender las llamadas de este equipo: su sonido se reproduce en %1 y el micrófono de %1 se envía a este equipo."
+--- a/po/ja/bluedevil.po
++++ b/po/ja/bluedevil.po
+@@ -605,3 +605,48 @@
+ msgctxt "Placeholder is device name"
+ msgid "The device '%1' has been set up and can now be used."
+ msgstr "デバイス '%1' のセットアップが完了し、利用可能になりました。"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "@label %1 is the name of a Bluetooth device"
++msgid "KDE Connect on “%1” asks to pair"
++msgstr "“%1” の KDE Connect がペアリングを求めています"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "%1 is the name of the other computer, %2 the PIN both show"
++msgid "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2."
++msgstr "%1 が KDE Connect のために Bluetooth でこのコンピューターとのペアリングを求めています。ペアリングすると 2 台のコンピューターが Bluetooth で接続できるようになります。その後 KDE Connect が独自のペアリングの承認を求め、2 台の間の音声はあなたが選んだときにだけ始まります。誰かがこのペアリングをここか %1 で始め、両方に PIN %2 が表示されている場合にだけペアリングしてください。"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: pair with the computer that asks"
++msgid "Pair"
++msgstr "ペアリング"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: do not pair with the computer that asks"
++msgid "Do Not Pair"
++msgstr "ペアリングしない"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do."
++msgstr "%1 の KDE Connect がこのコンピューターへの接続を求めています。何ができるかは引き続き KDE Connect 独自のペアリングで決まります。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two."
++msgstr "%1 がこのコンピューターとの音声接続を求めています。承認すると、両者の間で Bluetooth の音声リンクが接続されます。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to control media playback on this computer (play, pause, volume)."
++msgstr "%1 がこのコンピューターのメディア再生（再生、一時停止、音量）の操作を求めています。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 がこのコンピューターを通話に使うことを求めています。通話の音声はここで再生され、このコンピューターのマイクの音声が %1 に送られます。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 がこのコンピューターの通話を受け持つことを求めています。通話の音声は %1 で再生され、%1 のマイクの音声がこのコンピューターに送られます。"
+--- a/po/ko/bluedevil.po
++++ b/po/ko/bluedevil.po
+@@ -924,3 +924,48 @@
+ 
+ #~ msgid "Bluetooth Wizard"
+ #~ msgstr "블루투스 마법사"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "@label %1 is the name of a Bluetooth device"
++msgid "KDE Connect on “%1” asks to pair"
++msgstr "“%1”의 KDE Connect가 페어링을 요청합니다"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "%1 is the name of the other computer, %2 the PIN both show"
++msgid "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2."
++msgstr "%1이(가) KDE Connect를 위해 블루투스로 이 컴퓨터와 페어링하려고 합니다. 페어링하면 두 컴퓨터가 블루투스로 연결할 수 있으며, 그다음 KDE Connect가 자체 페어링 수락을 요청하고, 두 컴퓨터 사이의 소리는 사용자가 선택할 때만 시작됩니다. 누군가 여기 또는 %1에서 이 페어링을 시작했고 양쪽에 PIN %2이(가) 표시되는 경우에만 페어링하십시오."
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: pair with the computer that asks"
++msgid "Pair"
++msgstr "페어링"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: do not pair with the computer that asks"
++msgid "Do Not Pair"
++msgstr "페어링 안 함"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do."
++msgstr "%1의 KDE Connect가 이 컴퓨터에 연결하려고 합니다. 무엇을 할 수 있는지는 여전히 KDE Connect 자체 페어링이 결정합니다."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two."
++msgstr "%1이(가) 이 컴퓨터와 소리를 연결하려고 합니다. 수락하면 둘 사이의 블루투스 소리 연결이 이루어집니다."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to control media playback on this computer (play, pause, volume)."
++msgstr "%1이(가) 이 컴퓨터의 미디어 재생(재생, 일시 정지, 음량)을 제어하려고 합니다."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1이(가) 이 컴퓨터를 통화에 사용하려고 합니다. 통화 소리는 여기에서 재생되고 이 컴퓨터의 마이크 소리가 %1(으)로 전송됩니다."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1이(가) 이 컴퓨터의 통화를 맡으려고 합니다. 통화 소리는 %1에서 재생되고 %1의 마이크 소리가 이 컴퓨터로 전송됩니다."
+--- a/po/zh_CN/bluedevil.po
++++ b/po/zh_CN/bluedevil.po
+@@ -600,3 +600,48 @@
+ msgctxt "Placeholder is device name"
+ msgid "The device '%1' has been set up and can now be used."
+ msgstr "设备“%1”已经连接，现在即可使用。"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "@label %1 is the name of a Bluetooth device"
++msgid "KDE Connect on “%1” asks to pair"
++msgstr "“%1”上的 KDE Connect 请求配对"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "%1 is the name of the other computer, %2 the PIN both show"
++msgid "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2."
++msgstr "%1 请求通过蓝牙与这台计算机配对，以供 KDE Connect 使用。配对后两台计算机可以通过蓝牙连接；随后 KDE Connect 会请您接受它自己的配对，两台计算机之间的声音只有在您选择时才会开始。只有当有人在这里或在 %1 上发起此配对，并且两边都显示 PIN %2 时才配对。"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: pair with the computer that asks"
++msgid "Pair"
++msgstr "配对"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: do not pair with the computer that asks"
++msgid "Do Not Pair"
++msgstr "不配对"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do."
++msgstr "%1 上的 KDE Connect 请求连接到这台计算机。它能做什么仍由 KDE Connect 自己的配对决定。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two."
++msgstr "%1 请求与这台计算机连接声音。接受后将在两者之间建立蓝牙音频连接。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to control media playback on this computer (play, pause, volume)."
++msgstr "%1 请求控制这台计算机上的媒体播放（播放、暂停、音量）。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 请求将这台计算机用于其通话：通话声音在这里播放，这台计算机的麦克风声音将发送到 %1。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 请求接管这台计算机的通话：通话声音在 %1 上播放，%1 的麦克风声音将发送到这台计算机。"
+--- a/po/zh_TW/bluedevil.po
++++ b/po/zh_TW/bluedevil.po
+@@ -870,3 +870,48 @@
+ 
+ #~ msgid "The setup of %1 has succeeded"
+ #~ msgstr "%1 的設定成功"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "@label %1 is the name of a Bluetooth device"
++msgid "KDE Connect on “%1” asks to pair"
++msgstr "「%1」上的 KDE Connect 請求配對"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "%1 is the name of the other computer, %2 the PIN both show"
++msgid "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2."
++msgstr "%1 請求透過藍牙與這台電腦配對，以供 KDE Connect 使用。配對後兩台電腦可以透過藍牙連線；隨後 KDE Connect 會請您接受它自己的配對，兩台電腦之間的聲音只有在您選擇時才會開始。只有當有人在這裡或在 %1 上發起此配對，並且兩邊都顯示 PIN %2 時才配對。"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: pair with the computer that asks"
++msgid "Pair"
++msgstr "配對"
++
++#. src/kded/helpers/requestconfirmation.cpp
++msgctxt "Notification button: do not pair with the computer that asks"
++msgid "Do Not Pair"
++msgstr "不配對"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do."
++msgstr "%1 上的 KDE Connect 請求連線到這台電腦。它能做什麼仍由 KDE Connect 自己的配對決定。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two."
++msgstr "%1 請求與這台電腦連接聲音。接受後將在兩者之間建立藍牙音訊連線。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to control media playback on this computer (play, pause, volume)."
++msgstr "%1 請求控制這台電腦上的媒體播放（播放、暫停、音量）。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 請求將這台電腦用於其通話：通話聲音在這裡播放，這台電腦的麥克風聲音將傳送到 %1。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 請求接手這台電腦的通話：通話聲音在 %1 上播放，%1 的麥克風聲音將傳送到這台電腦。"

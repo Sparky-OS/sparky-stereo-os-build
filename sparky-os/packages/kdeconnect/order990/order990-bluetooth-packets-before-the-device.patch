@@ -1,0 +1,93 @@
+Description: Bluetooth: keep packets that come before the device listens
+ KDE Connect 26.04's Bluetooth link provider runs in a worker thread:
+ the device link is made there and handed to the daemon's thread, which
+ makes the Device that connects to the link's receivedPacket. A packet
+ the link reads in between was emitted to nobody. The pairing request a
+ person's Pair sends right after the identity packet was lost this way,
+ and the pairing timed out (two runs in five in the two-computer rig;
+ the other computer showed only the Bluetooth request). The link now
+ keeps what it reads while nothing listens and gives it when the device
+ connects (connectNotify). Upstream master runs Bluetooth on the main
+ thread (13f2600eb), where this window does not exist.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Bug-Upstream: none: upstream master removed the worker thread (13f2600eb, "Run Bluetooth on the main thread"), which needs its refactor 0d630ecb3
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-29
+---
+diff --git a/core/backends/bluetooth/bluetoothdevicelink.cpp b/core/backends/bluetooth/bluetoothdevicelink.cpp
+index 4e4f8dcd5..174cd2867 100644
+--- a/core/backends/bluetooth/bluetoothdevicelink.cpp
++++ b/core/backends/bluetooth/bluetoothdevicelink.cpp
+@@ -6,6 +6,9 @@
+ 
+ #include "bluetoothdevicelink.h"
+ 
++#include <QMetaMethod>
++#include <utility>
++
+ #include "../linkprovider.h"
+ #include "bluetoothdownloadjob.h"
+ #include "bluetoothlinkprovider.h"
+@@ -71,8 +74,31 @@ void BluetoothDeviceLink::dataReceived()
+             packet.setPayload(downloadJob->payload(), packet.payloadSize());
+         }
+ 
++        if (!isSignalConnected(QMetaMethod::fromSignal(&DeviceLink::receivedPacket))) {
++            // The link is made in the Bluetooth worker thread and its device in the daemon's thread, after a queued hand-over;
++            // a packet read in between (the pairing request a person's Pair sends right after the identity) would be emitted
++            // to nobody. Keep it until the device connects (connectNotify).
++            mPending.append(packet);
++            continue;
++        }
+         Q_EMIT receivedPacket(packet);
+     }
+ }
+ 
+ #include "moc_bluetoothdevicelink.cpp"
++
++void BluetoothDeviceLink::connectNotify(const QMetaMethod &signal)
++{
++    // called in the thread that connects (the daemon's); the packets are given in this link's own thread
++    if (signal == QMetaMethod::fromSignal(&DeviceLink::receivedPacket)) {
++        QMetaObject::invokeMethod(this, &BluetoothDeviceLink::deliverPending, Qt::QueuedConnection);
++    }
++}
++
++void BluetoothDeviceLink::deliverPending()
++{
++    const QList<NetworkPacket> pending = std::exchange(mPending, {});
++    for (const NetworkPacket &packet : pending) {
++        Q_EMIT receivedPacket(packet);
++    }
++}
+diff --git a/core/backends/bluetooth/bluetoothdevicelink.h b/core/backends/bluetooth/bluetoothdevicelink.h
+index 7b2a2c5ca..76cfe3946 100644
+--- a/core/backends/bluetooth/bluetoothdevicelink.h
++++ b/core/backends/bluetooth/bluetoothdevicelink.h
+@@ -8,6 +8,7 @@
+ #define BLUETOOTHDEVICELINK_H
+ 
+ #include <QBluetoothSocket>
++#include <QList>
+ #include <QObject>
+ #include <QSslCertificate>
+ #include <QString>
+@@ -37,10 +38,16 @@ public:
+ 
+     QString address() const override;
+ 
++protected:
++    void connectNotify(const QMetaMethod &signal) override;
++
+ private Q_SLOTS:
+     void dataReceived();
++    void deliverPending();
+ 
+ private:
++    // packets read before the device listens to this link (see dataReceived)
++    QList<NetworkPacket> mPending;
+     ConnectionMultiplexer *mConnection;
+     QSharedPointer<MultiplexChannel> mChannel;
+     DeviceInfo mDeviceInfo;

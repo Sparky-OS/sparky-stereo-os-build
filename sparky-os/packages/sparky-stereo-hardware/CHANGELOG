@@ -1,4 +1,12 @@
 -------------------------------------------------------------------------------
+  Version 0.1.49 (2026-11-29)
+-------------------------------------------------------------------------------
+  * One build of everything since 0.1.46: the Bluetooth work between computers (0.1.47 and the three points below, row 990) and the PKCS#11 choice (0.1.48, row 498) were staged apart, each without the other.
+  * Another computer's Bluetooth output or input never becomes the default by itself, on either computer: WirePlumber ranks Bluetooth nodes one above a machine's first analog card, so a person who never chose a default lost their speakers and microphone to the other computer when either side pressed Connect. sparky-stereo-bluetooth-computers.lua takes the best node that is not another computer's unless the person chose it (row 990).
+  * The computer that receives sound the other computer's person sends plays it: the order for computers ends with audio-gateway, PipeWire's only profile while the other computer only sends; 0.1.47 named a2dp-source profiles, which PipeWire never lists, so the receiving computer stayed on no profile and played nothing (row 990).
+  * On a link between two computers whose two directions are both connected, sparky-stereo-bluetooth-computers.lua asks for no codec: PipeWire cannot switch the codec of such a link and refuses only after it has removed the nodes, which took the other computer's output and input away at every change of its profile list. BlueZ 5.88-1+stereo3d2 sets such a link up on AAC or SBC, and the direction the person started is switched to SBC-XQ while it is still alone (row 990).
+
+-------------------------------------------------------------------------------
   Version 0.1.48 (2026-11-29)
 -------------------------------------------------------------------------------
   * The system's PKCS#11 library is chosen from the hardware (row 498; Daniel, 2026-11-10, on Debian bug #1152864: "it's our job to set a reasonable default based on harwdare and offer a config place inside the settings pannels"). sparky-stereo-pkcs11 matches the connected tokens and cards by their answer to reset (PC/SC's status, without connecting to the card) or, with no PC/SC reader, by USB id, against share/tokens/tokens.json (ICP-Brasil tokens first: SafeNet eToken 5110 and 5100, eToken PRO, G+D StarSign, Watchdata, YpsID S2, Serasa's IDPrime card; then IDPrime, ePass2003, YubiKey, SmartCard-HSM, OpenPGP cards), each row with its sources (pcsc-tools' list, libccid's readers, OpenSC 0.27.1's drivers, Serpro's token drivers, ITI).
@@ -6,6 +14,13 @@
   * pkcs11-daemon serves the decided library (a drop-in: ExecCondition skips the start with the reason kept when there is none, ExecStart starts it with the library); /etc/default/pkcs11-daemon is never rewritten. The chosen library is registered with p11-kit (/etc/pkcs11/modules/sparky-stereo-hardware.module) only when no module file names it; a file of that name the person changed is theirs.
   * Applied again at boot, when a reader or USB token is plugged in or out (udev, interfaces of class 11), when a card goes in or out of a reader (PC/SC's events, sparky-stereo-hardware-pkcs11-watch.service) and after every dpkg run. Problems kept by sparky-stereo-problems in the ten languages (LOCAL200 to LOCAL206). The person's choice goes through polkit (org.sparky-stereo-hardware.pkcs11, the person's own authentication, kept for the session). No PIN is asked for, sent or kept: slots are read with C_GetSlotList, C_GetSlotInfo and C_GetTokenInfo only.
   * Depends on libpcsclite1 and pcscd, which read the cards' answers to reset.
+
+-------------------------------------------------------------------------------
+  Version 0.1.47 (2026-11-28)
+-------------------------------------------------------------------------------
+  * Another computer never takes the sound by itself: the new-output hook leaves out a Bluetooth sink whose class of device is a computer (major class 1), so sound between two computers goes there only when the person chooses that output (row 990).
+  * Sound a person connects between two computers uses SBC-XQ first, then AAC, then SBC, never the headset profile: a WirePlumber profile order for Bluetooth computers (51-sparky-stereo-bluetooth-computers.conf), under the sink names and the duplex names PipeWire uses when both directions are connected; a profile the person picks stays theirs (row 990).
+  * Bluetooth settings' Connect between two computers no longer takes the call profile by itself or aptX HD: sparky-stereo-bluetooth-computers.lua gives a computer no profile until a music profile is there and applies the order whenever its profiles change; a profile the person chose stays (row 990).
 
 -------------------------------------------------------------------------------
   Version 0.1.46 (2026-11-28)

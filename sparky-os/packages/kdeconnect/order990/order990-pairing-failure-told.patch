@@ -1,0 +1,47 @@
+Description: Daemon: tell the person when the pairing they asked for fails
+ A pairing a person starts over Bluetooth is requested by the daemon as
+ soon as the link is up, so the app's own handling of a failed request
+ never sees it, and a refusal or a timeout on the other computer was
+ shown nowhere. Report it with the same "Pairing with NAME failed" the
+ failed connection uses, with the pairing handler's reason.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde master, merge requests and bugs.kde.org searched 2026-11-29 (see the recipe README)
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-29
+---
+diff --git a/core/daemon.cpp b/core/daemon.cpp
+index e7f048401..5e78a7514 100644
+--- a/core/daemon.cpp
++++ b/core/daemon.cpp
+@@ -6,6 +6,8 @@
+ 
+ #include "daemon.h"
+ 
++#include <memory>
++
+ #include <QDBusMetaType>
+ 
+ #include <KLocalizedString>
+@@ -106,6 +108,20 @@ void Daemon::init()
+                 Device *device = getDevice(deviceId);
+                 if (device && !device->isPaired() && !device->isPairRequested()) {
+                     qCInfo(KDECONNECT_CORE) << "Requesting the pairing a person asked for with" << device->name();
++                    // the person is told if this pairing fails (declined, timed out); the watch ends with the attempt
++                    auto failed = std::make_shared<QMetaObject::Connection>();
++                    auto settled = std::make_shared<QMetaObject::Connection>();
++                    *failed = connect(device, &Device::pairingFailed, this, [this, device, failed, settled](const QString &error) {
++                        disconnect(*failed);
++                        disconnect(*settled);
++                        reportError(i18nc("@title %1 is a device name or a Bluetooth address", "Pairing with %1 failed", device->name()), error);
++                    });
++                    *settled = connect(device, &Device::pairStateChanged, this, [device, failed, settled]() {
++                        if (device->isPaired()) {
++                            disconnect(*failed);
++                            disconnect(*settled);
++                        }
++                    });
+                     device->requestPairing();
+                 }
+             });

@@ -1,0 +1,11 @@
+bluez (5.88-1+stereo3d2) unstable; urgency=medium
+
+  * policy: a link to a bonded computer (class of device major class 1) no
+    longer connects its sound profiles by itself; the fallback of f3f03d7
+    stays for headsets, speakers and phones. Two computers paired for KDE
+    Connect stay without sound until a person connects it (row 990).
+  * a2dp: between two computers the AAC endpoint is chosen first, then
+    SBC, never aptX HD or another codec the person did not choose: the
+    codec of a direction cannot be switched afterwards while both
+    directions are connected, and SBC is set up plain (the session
+    manager switches the direction a person started to SBC-XQ) (row 990).

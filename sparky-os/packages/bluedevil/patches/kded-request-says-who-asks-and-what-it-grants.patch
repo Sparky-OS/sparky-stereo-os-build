@@ -1,0 +1,207 @@
+Description: kded: say who asks and what accepting grants in Bluetooth requests
+ A pairing request caused by KDE Connect on another computer read
+ "Verify PIN for device NAME" and "NAME is asking if the PIN is
+ correct", so the person could not tell that a KDE Connect link was
+ being set up, nor what accepting would let the other computer do; on
+ Sparky Stereo OS a person accepted such a request taking it for a test,
+ and the two computers paired.
+ .
+ When the asking device offers KDE Connect's Bluetooth service (UUID
+ 185f3df4-3268-4e3f-9fca-d4d5059915bd, which BlueZ knows from the
+ device's inquiry data or service records), the confirmation says that
+ KDE Connect on NAME asks to pair, what pairing allows, and to accept
+ only if someone started it there, with "Pair" and "Do Not Pair". Other
+ devices keep the existing text.
+ .
+ The access request said only that NAME requests access. It now names
+ what is asked for when BlueZ passes a service bluedevil knows: KDE
+ Connect's link, the Bluetooth sound link (the Advanced Audio
+ Distribution UUID A2DP is authorized with), media control (AVRCP) or
+ the call profiles: Hands-Free and Headset (this computer as the other
+ device's hands-free set: the call's sound plays here and this computer's
+ microphone goes to it) and their audio gateways (the other device takes
+ this computer's calls: their sound plays there and its microphone is sent
+ here). Bluetooth settings' Connect between two computers asks for all of
+ them, and the call profiles carry a microphone.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, bluedevil branch order990)
+Bug-Upstream: none found: invent.kde.org plasma/bluedevil and bugs.kde.org searched 2026-11-28 (see the recipe README); master 58d36d6 (2026-11-29) has no change to these files since v6.7.4
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-29
+---
+diff --git a/src/kded/bluezagent.cpp b/src/kded/bluezagent.cpp
+index 304c7c7..53a8320 100644
+--- a/src/kded/bluezagent.cpp
++++ b/src/kded/bluezagent.cpp
+@@ -54,7 +54,7 @@ void BluezAgent::authorizeService(BluezQt::DevicePtr device, const QString &uuid
+     // TODO: Show user the Service UUID
+     qCDebug(BLUEDEVIL_KDED_LOG) << "AGENT-AuthorizeService" << device->name() << "Service:" << uuid;
+ 
+-    RequestAuthorization *helper = new RequestAuthorization(device, this);
++    RequestAuthorization *helper = new RequestAuthorization(device, uuid, this);
+     connect(helper, &RequestAuthorization::done, this, [device, request](RequestAuthorization::Result result) {
+         processAuthorizationRequest(device, request, result);
+     });
+@@ -117,7 +117,7 @@ void BluezAgent::requestAuthorization(BluezQt::DevicePtr device, const BluezQt::
+ {
+     qCDebug(BLUEDEVIL_KDED_LOG) << "AGENT-RequestAuthorization";
+ 
+-    RequestAuthorization *helper = new RequestAuthorization(device, this);
++    RequestAuthorization *helper = new RequestAuthorization(device, QString(), this);
+     connect(helper, &RequestAuthorization::done, this, [device, request](RequestAuthorization::Result result) {
+         processAuthorizationRequest(device, request, result);
+     });
+diff --git a/src/kded/helpers/requestauthorization.cpp b/src/kded/helpers/requestauthorization.cpp
+index 87b04e0..6a701d2 100644
+--- a/src/kded/helpers/requestauthorization.cpp
++++ b/src/kded/helpers/requestauthorization.cpp
+@@ -15,7 +15,7 @@
+ #include <KLocalizedString>
+ #include <KNotification>
+ 
+-RequestAuthorization::RequestAuthorization(BluezQt::DevicePtr device, QObject *parent)
++RequestAuthorization::RequestAuthorization(BluezQt::DevicePtr device, const QString &uuid, QObject *parent)
+     : QObject(parent)
+     , m_device(device)
+ {
+@@ -23,11 +23,39 @@ RequestAuthorization::RequestAuthorization(BluezQt::DevicePtr device, QObject *p
+ 
+     notification->setComponentName(QStringLiteral("bluedevil"));
+     notification->setTitle(i18nc("@label %1 is the name of a Bluetooth device", "Access request from device “%1”", m_device->name().toHtmlEscaped()));
+-    notification->setText(
+-        i18nc("Show a notification asking to authorize or deny access to this computer from Bluetooth."
+-              "The %1 is the name of the bluetooth device",
+-              "%1 is requesting access to this computer",
+-              m_device->name().toHtmlEscaped()));
++    // Say what accepting grants when BlueZ tells which service is asked for: KDE Connect's own service, the Advanced
++    // Audio Distribution Profile that A2DP's authorization names (Bluetooth Assigned Numbers 0x110D), A/V remote
++    // control (0x110E, the UUID BlueZ's AVCTP names), and the call profiles: this computer as the other device's
++    // hands-free set or headset (Hands-Free 0x111E, Headset 0x1108), or the other device as this computer's (Hands-Free
++    // Audio Gateway 0x111F, Headset Audio Gateway 0x1112); a call carries a microphone, so the text says whose
++    const QString service = uuid.toLower();
++    if (service == QLatin1String("185f3df4-3268-4e3f-9fca-d4d5059915bd")) {
++        notification->setText(i18nc("%1 is the name of the Bluetooth device",
++                                    "KDE Connect on %1 asks to connect to this computer. KDE Connect's own pairing still decides what it may do.",
++                                    m_device->name().toHtmlEscaped()));
++    } else if (service == QLatin1String("0000110d-0000-1000-8000-00805f9b34fb")) {
++        notification->setText(i18nc("%1 is the name of the Bluetooth device",
++                                    "%1 asks to connect sound with this computer. Accepting connects the Bluetooth sound link between the two.",
++                                    m_device->name().toHtmlEscaped()));
++    } else if (service == QLatin1String("0000110e-0000-1000-8000-00805f9b34fb")) {
++        notification->setText(i18nc("%1 is the name of the Bluetooth device",
++                                    "%1 asks to control media playback on this computer (play, pause, volume).",
++                                    m_device->name().toHtmlEscaped()));
++    } else if (service == QLatin1String("0000111e-0000-1000-8000-00805f9b34fb") || service == QLatin1String("00001108-0000-1000-8000-00805f9b34fb")) {
++        notification->setText(i18nc("%1 is the name of the Bluetooth device",
++                                    "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1.",
++                                    m_device->name().toHtmlEscaped()));
++    } else if (service == QLatin1String("0000111f-0000-1000-8000-00805f9b34fb") || service == QLatin1String("00001112-0000-1000-8000-00805f9b34fb")) {
++        notification->setText(i18nc("%1 is the name of the Bluetooth device",
++                                    "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer.",
++                                    m_device->name().toHtmlEscaped()));
++    } else {
++        notification->setText(
++            i18nc("Show a notification asking to authorize or deny access to this computer from Bluetooth."
++                  "The %1 is the name of the bluetooth device",
++                  "%1 is requesting access to this computer",
++                  m_device->name().toHtmlEscaped()));
++    }
+ 
+     auto trustAndAuthorizeAction =
+         notification->addAction(i18nc("Button to trust a bluetooth remote device and authorize it to connect", "Trust and Authorize"));
+diff --git a/src/kded/helpers/requestauthorization.h b/src/kded/helpers/requestauthorization.h
+index b13d732..250be62 100644
+--- a/src/kded/helpers/requestauthorization.h
++++ b/src/kded/helpers/requestauthorization.h
+@@ -24,7 +24,7 @@ public:
+         AcceptAndTrust,
+     };
+ 
+-    explicit RequestAuthorization(BluezQt::DevicePtr device, QObject *parent = nullptr);
++    explicit RequestAuthorization(BluezQt::DevicePtr device, const QString &uuid, QObject *parent = nullptr);
+ 
+ Q_SIGNALS:
+     void done(Result result);
+diff --git a/src/kded/helpers/requestconfirmation.cpp b/src/kded/helpers/requestconfirmation.cpp
+index a88a8f4..ca75b8e 100644
+--- a/src/kded/helpers/requestconfirmation.cpp
++++ b/src/kded/helpers/requestconfirmation.cpp
+@@ -10,9 +10,21 @@
+ #include "requestconfirmation.h"
+ #include "bluedevil_kded.h"
+ 
++#include <algorithm>
++
+ #include <KLocalizedString>
+ #include <KNotification>
+ 
++// The device offers KDE Connect's Bluetooth service (its UUID, known to BlueZ from the device's inquiry data or service records)
++bool RequestConfirmation::isKdeConnectDevice(BluezQt::DevicePtr device)
++{
++    static const QString kdeConnectService = QStringLiteral("185f3df4-3268-4e3f-9fca-d4d5059915bd");
++    const QStringList uuids = device->uuids();
++    return std::any_of(uuids.cbegin(), uuids.cend(), [](const QString &uuid) {
++        return uuid.compare(kdeConnectService, Qt::CaseInsensitive) == 0;
++    });
++}
++
+ RequestConfirmation::RequestConfirmation(BluezQt::DevicePtr device, const QString &pin, QObject *parent)
+     : QObject(parent)
+     , m_device(device)
+@@ -21,16 +33,32 @@ RequestConfirmation::RequestConfirmation(BluezQt::DevicePtr device, const QStrin
+     KNotification *notification = new KNotification(QStringLiteral("RequestConfirmation"), KNotification::Persistent, this);
+ 
+     notification->setComponentName(QStringLiteral("bluedevil"));
+-    notification->setTitle(i18nc("@label %1 is the name of a Bluetooth device", "Verify PIN for device “%1”", m_device->name().toHtmlEscaped()));
+-    notification->setText(
+-        i18nc("The text is shown in a notification to know if the PIN is correct,"
+-              "%1 is the remote bluetooth device and %2 is the pin",
+-              "%1 is asking if the PIN is correct: %2",
+-              m_device->name().toHtmlEscaped(),
+-              m_pin));
+-
+-    auto correctAction = notification->addAction(i18nc("Notification button to know if the pin is correct or not", "PIN correct"));
+-    auto incorrectAction = notification->addAction(i18nc("Notification button to say that the PIN is wrong", "PIN incorrect"));
++
++    KNotificationAction *correctAction = nullptr;
++    KNotificationAction *incorrectAction = nullptr;
++    if (isKdeConnectDevice(m_device)) {
++        // The other computer's KDE Connect asks: say so, and what accepting grants
++        notification->setTitle(i18nc("@label %1 is the name of a Bluetooth device", "KDE Connect on “%1” asks to pair", m_device->name().toHtmlEscaped()));
++        notification->setText(i18nc("%1 is the name of the other computer, %2 the PIN both show",
++                                    "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect "
++                                    "over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only "
++                                    "when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2.",
++                                    m_device->name().toHtmlEscaped(),
++                                    m_pin));
++        correctAction = notification->addAction(i18nc("Notification button: pair with the computer that asks", "Pair"));
++        incorrectAction = notification->addAction(i18nc("Notification button: do not pair with the computer that asks", "Do Not Pair"));
++    } else {
++        notification->setTitle(i18nc("@label %1 is the name of a Bluetooth device", "Verify PIN for device “%1”", m_device->name().toHtmlEscaped()));
++        notification->setText(
++            i18nc("The text is shown in a notification to know if the PIN is correct,"
++                  "%1 is the remote bluetooth device and %2 is the pin",
++                  "%1 is asking if the PIN is correct: %2",
++                  m_device->name().toHtmlEscaped(),
++                  m_pin));
++
++        correctAction = notification->addAction(i18nc("Notification button to know if the pin is correct or not", "PIN correct"));
++        incorrectAction = notification->addAction(i18nc("Notification button to say that the PIN is wrong", "PIN incorrect"));
++    }
+ 
+     connect(correctAction, &KNotificationAction::activated, this, &RequestConfirmation::pinCorrect);
+     connect(incorrectAction, &KNotificationAction::activated, this, &RequestConfirmation::pinWrong);
+diff --git a/src/kded/helpers/requestconfirmation.h b/src/kded/helpers/requestconfirmation.h
+index baafad0..5438246 100644
+--- a/src/kded/helpers/requestconfirmation.h
++++ b/src/kded/helpers/requestconfirmation.h
+@@ -25,6 +25,8 @@ public:
+ 
+     explicit RequestConfirmation(BluezQt::DevicePtr device, const QString &pin, QObject *parent = nullptr);
+ 
++    static bool isKdeConnectDevice(BluezQt::DevicePtr device);
++
+ Q_SIGNALS:
+     void done(Result result);
+ 

@@ -37,11 +37,12 @@ python3 /toolkit/repo/plain-from-lc.py $PLAIN_OPTIONS --save-plan /work/publishe
 # a quilt source with no patch of its own yet has no series to append to
 mkdir -p t/debian/patches && touch t/debian/patches/series
 [ -z "$(tail -c1 t/debian/patches/series)" ] || echo >> t/debian/patches/series
-# the code half the translations belong to, when it was never built either (CODE_PATCH: a path under the toolkit)
-if [ -n "${CODE_PATCH:-}" ]; then
-    cp "/toolkit/$CODE_PATCH" t/debian/patches/
-    basename "$CODE_PATCH" >> t/debian/patches/series
-fi
+# the code half the translations belong to, when it was never built either (CODE_PATCH: paths under the toolkit,
+# separated by spaces, appended to the series in that order)
+for code_patch in ${CODE_PATCH:-}; do
+    cp "/toolkit/$code_patch" t/debian/patches/
+    basename "$code_patch" >> t/debian/patches/series
+done
 # the dependency that code half needs: a package added first to one field of one binary package (CONTROL_PACKAGE,
 # CONTROL_FIELD Depends or Recommends, CONTROL_ADD)
 if [ -n "${CONTROL_ADD:-}" ]; then

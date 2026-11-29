@@ -1,0 +1,40 @@
+Description: policy: no fallback sound connection to a computer
+ BlueZ 5.88's policy plugin, when an ACL link to a bonded BR/EDR device comes
+ up and no audio profile is connected, starts a 2-second grace timer and then
+ connects every auto-connect profile of the device (f3f03d7, "policy: Connect
+ profiles for bonded inbound ACL connections"). That is for headsets that
+ connect their ACL first after a resume. Between two computers the link is
+ something else, such as KDE Connect's channel, and the fallback connected
+ their sound profiles by itself: on Sparky Stereo OS one computer became the
+ other's speaker after the two were paired for KDE Connect. Skip the fallback
+ when the remote's class of device has major class Computer (0x01); headsets,
+ speakers and phones keep it. A person connects sound between two computers.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990)
+Bug-Upstream: none found: bluez master (commits on plugins/policy.c since 5.88: none) and the linux-bluetooth list (replies to f3f03d7's patch: the patchwork bot only) searched 2026-11-28
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-28
+---
+--- a/plugins/policy.c
++++ b/plugins/policy.c
+@@ -285,6 +285,19 @@
+ 	if (policy_has_audio_profile(dev))
+ 		return;
+ 
++	/*
++	 * The fallback is for audio devices that connected the ACL first
++	 * (a headset after resume). A computer's link, such as a KDE
++	 * Connect channel, is not a request for sound: a person connects
++	 * sound between two computers.
++	 */
++	if (((btd_device_get_class(dev) >> 8) & 0x1f) == 0x01) {
++		DBG("Bonded BREDR ACL connected for %s: a computer, no "
++				"fallback profile connection",
++				device_get_path(dev));
++		return;
++	}
++
+ 	DBG("Bonded BREDR ACL connected for %s", device_get_path(dev));
+ 
+ 	data = policy_get_data(dev);

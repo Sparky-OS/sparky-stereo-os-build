@@ -1,0 +1,129 @@
+Description: Bluetooth: keep requests that come before the worker thread is ready
+ AsyncLinkProvider makes its BluetoothLinkProvider, and connects its
+ request signals to it, when its worker thread starts, while
+ Daemon::init() calls onStart() right after constructing it. When the
+ thread started late the start request was emitted with nothing
+ connected, so the provider never listened, never registered its
+ service and never started its discovery timer, although linkProviders
+ said it was enabled. Measured in a two-computer rig: in three boots,
+ one of the two computers advertised no KDE Connect service until its
+ kdeconnectd was restarted (once or twice). The same could happen to enable, disable, stop and
+ network-change requests.
+ .
+ Keep such requests in the class's events queue (declared but unused
+ until now) and replay them in order once everything is connected.
+ Upstream removed AsyncLinkProvider in 13f2600eb ("Run Bluetooth on the
+ main thread"), so this is for the 26.04 series only.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde master, merge requests and bugs.kde.org searched 2026-11-28 (see the recipe README)
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-28
+---
+diff --git a/core/backends/bluetooth/asynclinkprovider.cpp b/core/backends/bluetooth/asynclinkprovider.cpp
+index 9b0a44301..09d3dbedd 100644
+--- a/core/backends/bluetooth/asynclinkprovider.cpp
++++ b/core/backends/bluetooth/asynclinkprovider.cpp
+@@ -62,29 +62,79 @@ int AsyncLinkProvider::priority()
+     return 10;
+ }
+ 
++bool AsyncLinkProvider::queueIfNotReady(AsyncLinkproviderEvents event)
++{
++    QMutexLocker locker(&eventsMutex);
++    if (ready) {
++        return false;
++    }
++    events.enqueue(event);
++    return true;
++}
++
++void AsyncLinkProvider::replay(AsyncLinkproviderEvents event)
++{
++    switch (event) {
++    case ENABLE:
++        Q_EMIT enableRequestEvent();
++        break;
++    case DISABLE:
++        Q_EMIT disableRequestEvent();
++        break;
++    case START:
++        Q_EMIT startRequestEvent();
++        break;
++    case STOP:
++        Q_EMIT stopRequestEvent();
++        break;
++    case NETWORKCHANGE:
++        Q_EMIT networkChangeEvent();
++        break;
++    case CONSTRUCTOR:
++        break;
++    }
++}
++
+ void AsyncLinkProvider::enable()
+ {
+-    Q_EMIT enableRequestEvent();
++    if (!queueIfNotReady(ENABLE)) {
++        Q_EMIT enableRequestEvent();
++    }
+ }
+ 
+ void AsyncLinkProvider::disable()
+ {
+-    Q_EMIT disableRequestEvent();
++    if (!queueIfNotReady(DISABLE)) {
++        Q_EMIT disableRequestEvent();
++    }
+ }
+ 
+ void AsyncLinkProvider::onStart()
+ {
+-    Q_EMIT startRequestEvent();
++    if (!queueIfNotReady(START)) {
++        Q_EMIT startRequestEvent();
++    }
+ }
+ 
+ void AsyncLinkProvider::onStop()
+ {
+-    Q_EMIT stopRequestEvent();
++    if (!queueIfNotReady(STOP)) {
++        Q_EMIT stopRequestEvent();
++    }
+ }
+ 
+ void AsyncLinkProvider::onNetworkChange()
+ {
+-    Q_EMIT networkChangeEvent();
++    if (!queueIfNotReady(NETWORKCHANGE)) {
++        Q_EMIT networkChangeEvent();
++    }
++}
++
++void AsyncLinkProvider::onLinkDestroyed(const QString &a, DeviceLink *b)
++{
++    if (wrappedInstance != nullptr) {
++        wrappedInstance->onLinkDestroyed(a, b);
++    }
+ }
+ 
+ void AsyncLinkProvider::onLinkDestroyed(const QString &a, DeviceLink *b)
+diff --git a/core/backends/bluetooth/asynclinkprovider.h b/core/backends/bluetooth/asynclinkprovider.h
+index 2aee41026..fe1b76cea 100644
+--- a/core/backends/bluetooth/asynclinkprovider.h
++++ b/core/backends/bluetooth/asynclinkprovider.h
+@@ -55,6 +55,12 @@ private:
+     BluetoothLinkProvider *wrappedInstance;
+     QQueue<AsyncLinkproviderEvents> events;
+     QMutex eventsMutex;
++    bool ready = false; // the worker thread has made and connected wrappedInstance
++
++    // A request that comes before the worker thread is ready is kept in events and replayed then
++    // (before, Daemon::init's onStart() could be lost, and then nothing listened or discovered).
++    bool queueIfNotReady(AsyncLinkproviderEvents event);
++    void replay(AsyncLinkproviderEvents event);
+     bool startDisabled;
+     QThread workerThread;
+     QTimer *connectTimer;

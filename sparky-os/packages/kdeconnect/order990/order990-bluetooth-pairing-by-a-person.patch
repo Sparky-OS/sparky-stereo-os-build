@@ -1,0 +1,777 @@
+Description: Bluetooth: discovery lists devices, only a person's pairing connects
+ The Bluetooth link provider opened an RFCOMM socket to every device
+ whose KDE Connect service its discovery found, every 30 seconds. To a
+ device it has no Bluetooth bond with, that connection makes BlueZ ask
+ for a pairing, so two computers near each other showed each other
+ pairing requests nobody had asked for, again and again, and a request
+ accepted by mistake paired the two computers. Measured in a rig of two
+ computers with emulated controllers: both screens showed bluedevil's
+ "Verify PIN" request 26 seconds after the computers became visible,
+ and again every 40 to 60 seconds while nobody answered.
+ .
+ Discovery stays automatic. A device found by it is now connected to by
+ itself only when it is paired in KDE Connect (its Bluetooth address is
+ kept with the paired device) and BlueZ has a bond with it, so the
+ stored key is used and no request appears. Any other device is listed
+ (Daemon::bluetoothDevices(), "address|name") and a connection to it is
+ opened only when a person asks for it (Daemon::pairBluetoothDevice(),
+ from the app's "Nearby over Bluetooth" list or kdeconnect-cli
+ --pair-bluetooth): Bluetooth then asks both people to confirm the
+ pairing, and when the device has introduced itself KDE Connect's own
+ pairing is requested. A connection a person asked for that fails is
+ told to that person (bluetoothPairingFailed and a notification); one
+ nobody asked for is not tried again until a person pairs.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde master, merge requests and bugs.kde.org searched 2026-11-28 (see the recipe README)
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-28
+---
+diff --git a/app/qml/Main.qml b/app/qml/Main.qml
+index 3d60ea846..e9f30eaa3 100644
+--- a/app/qml/Main.qml
++++ b/app/qml/Main.qml
+@@ -184,6 +184,57 @@ Kirigami.ApplicationWindow {
+                 }
+             }
+ 
++            // Bluetooth devices that offer KDE Connect: discovery lists them, only the person's Pair opens a connection
++            // (Sparky Stereo OS, row 990: no pairing request appears on another computer unless a person chose to pair)
++            DBusProperty {
++                id: bluetoothCandidates
++                object: DaemonDbusInterface
++                read: "bluetoothDevices"
++                defaultValue: []
++            }
++
++            Kirigami.ListSectionHeader {
++                Layout.fillWidth: true
++                visible: bluetoothCandidates.value.length > 0
++                text: i18nd("kdeconnect-app", "Nearby over Bluetooth")
++            }
++
++            Repeater {
++                model: bluetoothCandidates.value
++
++                delegate: QQC2.ItemDelegate {
++                    id: candidate
++
++                    required property string modelData
++                    readonly property string address: modelData.split('|')[0]
++                    readonly property string deviceName: modelData.split('|')[1] || address
++
++                    Layout.fillWidth: true
++                    highlighted: false
++                    Accessible.name: deviceName
++
++                    contentItem: RowLayout {
++                        spacing: Kirigami.Units.smallSpacing
++
++                        Kirigami.IconTitleSubtitle {
++                            Layout.fillWidth: true
++                            title: candidate.deviceName
++                            subtitle: i18nd("kdeconnect-app", "Not connected until you pair")
++                            icon.name: "network-bluetooth"
++                        }
++
++                        QQC2.Button {
++                            text: i18ndc("kdeconnect-app", "@action:button pair with a Bluetooth device", "Pair")
++                            onClicked: {
++                                DaemonDbusInterface.pairBluetoothDevice(candidate.address);
++                                applicationWindow().showPassiveNotification(
++                                    i18nd("kdeconnect-app", "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1.", candidate.deviceName));
++                            }
++                        }
++                    }
++                }
++            }
++
+             Item {
+                 Layout.fillHeight: true
+                 Layout.fillWidth: true
+diff --git a/cli/kdeconnect-cli.cpp b/cli/kdeconnect-cli.cpp
+index 213a7c008..367035728 100644
+--- a/cli/kdeconnect-cli.cpp
++++ b/cli/kdeconnect-cli.cpp
+@@ -71,6 +71,11 @@ int main(int argc, char **argv)
+     parser.addOption(QCommandLineOption(QStringList{QStringLiteral("b"), QStringLiteral("list-backends")}, i18n("List all backends and status")));
+     parser.addOption(QCommandLineOption(QStringLiteral("enable-backend"), i18n("Enable the specified backend"), i18n("backend")));
+     parser.addOption(QCommandLineOption(QStringLiteral("disable-backend"), i18n("Disable the specified backend"), i18n("backend")));
++    parser.addOption(QCommandLineOption(QStringLiteral("list-bluetooth"),
++                                        i18n("List the Bluetooth devices nearby that offer KDE Connect and are not connected (address and name)")));
++    parser.addOption(QCommandLineOption(QStringLiteral("pair-bluetooth"),
++                                        i18n("Pair with the Bluetooth device at this address: Bluetooth and then KDE Connect ask both people to confirm"),
++                                        i18n("address")));
+     parser.addOption(
+         QCommandLineOption(QStringLiteral("id-only"), i18n("Make --list-devices or --list-available print only the devices id, to ease scripting")));
+     parser.addOption(
+@@ -208,6 +213,19 @@ int main(int argc, char **argv)
+                                                           QStringLiteral("org.kde.kdeconnect.daemon"),
+                                                           QStringLiteral("forceOnNetworkChange"));
+         blockOnReply(QDBusConnection::sessionBus().asyncCall(msg));
++    } else if (parser.isSet(QStringLiteral("list-bluetooth"))) {
++        const QStringList candidates = blockOnReply<QStringList>(iface.bluetoothDevices());
++        for (const QString &candidate : candidates) {
++            const QStringList parts = candidate.split(QLatin1Char('|'));
++            QTextStream(stdout) << parts.value(0) << ' ' << parts.value(1) << Qt::endl;
++        }
++        if (candidates.isEmpty()) {
++            QTextStream(stderr) << i18n("No Bluetooth devices offering KDE Connect found nearby") << Qt::endl;
++        }
++    } else if (parser.isSet(QStringLiteral("pair-bluetooth"))) {
++        const QString address = parser.value(QStringLiteral("pair-bluetooth"));
++        blockOnReply(iface.pairBluetoothDevice(address));
++        QTextStream(stdout) << i18n("Connecting to %1: confirm the Bluetooth pairing on both devices, then accept KDE Connect's pairing request on the other device.", address) << Qt::endl;
+     } else if (parser.isSet(QStringLiteral("enable-backend"))) {
+         const QString backendName = parser.value(QStringLiteral("enable-backend"));
+         blockOnReply(iface.setLinkProviderState(backendName, true));
+diff --git a/core/backends/bluetooth/asynclinkprovider.cpp b/core/backends/bluetooth/asynclinkprovider.cpp
+index 09d3dbedd..dc041c1f3 100644
+--- a/core/backends/bluetooth/asynclinkprovider.cpp
++++ b/core/backends/bluetooth/asynclinkprovider.cpp
+@@ -6,6 +6,9 @@
+ 
+ #include "asynclinkprovider.h"
+ #include "bluetoothlinkprovider.h"
++
++#include <KLocalizedString>
++#include <QMutexLocker>
+ #include <qthread.h>
+ #include <qtmetamacros.h>
+ 
+@@ -33,6 +36,11 @@ AsyncLinkProvider::AsyncLinkProvider(bool isDisabled)
+         connect(this, &AsyncLinkProvider::startRequestEvent, wrappedInstance, &BluetoothLinkProvider::onStart);
+         connect(this, &AsyncLinkProvider::stopRequestEvent, wrappedInstance, &BluetoothLinkProvider::onStop);
+         connect(this, &AsyncLinkProvider::networkChangeEvent, wrappedInstance, &BluetoothLinkProvider::onNetworkChange);
++        connect(this, &AsyncLinkProvider::connectRequestEvent, wrappedInstance, &BluetoothLinkProvider::connectToDevice);
++        connect(this, &AsyncLinkProvider::knownPeersEvent, wrappedInstance, &BluetoothLinkProvider::setKnownPeers);
++        connect(wrappedInstance, &BluetoothLinkProvider::candidatesChanged, this, &AsyncLinkProvider::candidatesChanged);
++        connect(wrappedInstance, &BluetoothLinkProvider::linkReadyForPairing, this, &AsyncLinkProvider::linkReadyForPairing);
++        connect(wrappedInstance, &BluetoothLinkProvider::connectionFailed, this, &AsyncLinkProvider::connectionFailed);
+ 
+         connectTimer = new QTimer();
+         connectTimer->setInterval(30000);
+@@ -42,6 +50,20 @@ AsyncLinkProvider::AsyncLinkProvider(bool isDisabled)
+         connect(this, &AsyncLinkProvider::startRequestEvent, connectTimer, qOverload<>(&QTimer::start));
+         connect(this, &AsyncLinkProvider::disableRequestEvent, connectTimer, &QTimer::stop);
+         connect(this, &AsyncLinkProvider::stopRequestEvent, connectTimer, &QTimer::stop);
++
++        // Everything is connected now: replay what came before (Daemon::init's onStart() first of all)
++        QQueue<AsyncLinkproviderEvents> queued;
++        {
++            QMutexLocker locker(&eventsMutex);
++            if (!pendingKnownPeers.isEmpty()) {
++                wrappedInstance->setKnownPeers(pendingKnownPeers);
++            }
++            ready = true;
++            queued.swap(events);
++        }
++        while (!queued.isEmpty()) {
++            replay(queued.dequeue());
++        }
+     });
+ 
+     workerThread.start();
+@@ -137,11 +159,32 @@ void AsyncLinkProvider::onLinkDestroyed(const QString &a, DeviceLink *b)
+     }
+ }
+ 
+-void AsyncLinkProvider::onLinkDestroyed(const QString &a, DeviceLink *b)
++QStringList AsyncLinkProvider::candidates() const
+ {
+-    if (wrappedInstance != nullptr) {
+-        wrappedInstance->onLinkDestroyed(a, b);
++    // candidates() locks the provider's own mutex, so this is safe from the main thread
++    return wrappedInstance ? wrappedInstance->candidates() : QStringList();
++}
++
++void AsyncLinkProvider::connectToDevice(const QString &address)
++{
++    {
++        QMutexLocker locker(&eventsMutex);
++        if (!ready) {
++            locker.unlock();
++            Q_EMIT connectionFailed(address, QString(), i18n("KDE Connect's Bluetooth is still starting; try again in a moment."));
++            return;
++        }
++    }
++    Q_EMIT connectRequestEvent(address);
++}
++
++void AsyncLinkProvider::setKnownPeers(const QStringList &addresses)
++{
++    {
++        QMutexLocker locker(&eventsMutex);
++        pendingKnownPeers = addresses; // for a provider the worker thread has not made yet
+     }
++    Q_EMIT knownPeersEvent(addresses);
+ }
+ 
+ void AsyncLinkProvider::onNewDeviceLink(DeviceLink *link)
+diff --git a/core/backends/bluetooth/asynclinkprovider.h b/core/backends/bluetooth/asynclinkprovider.h
+index fe1b76cea..3e5b70cb5 100644
+--- a/core/backends/bluetooth/asynclinkprovider.h
++++ b/core/backends/bluetooth/asynclinkprovider.h
+@@ -44,7 +44,20 @@ public:
+     void onStop() override;
+     void onNetworkChange() override;
+     void onLinkDestroyed(const QString &a, DeviceLink *b) override;
++
++    /// Bluetooth devices nearby that offer KDE Connect and have no link ("address|name"); any thread.
++    QStringList candidates() const;
++    /// A person asked to pair with the Bluetooth device at this address.
++    void connectToDevice(const QString &address);
++    /// The Bluetooth addresses of the devices paired in KDE Connect.
++    void setKnownPeers(const QStringList &addresses);
++
+ Q_SIGNALS:
++    void connectRequestEvent(const QString &address);
++    void knownPeersEvent(const QStringList &addresses);
++    void candidatesChanged();
++    void linkReadyForPairing(const QString &deviceId);
++    void connectionFailed(const QString &address, const QString &name, const QString &reason);
+     void enableRequestEvent();
+     void disableRequestEvent();
+     void startRequestEvent();
+@@ -52,9 +65,10 @@ Q_SIGNALS:
+     void networkChangeEvent();
+ 
+ private:
+-    BluetoothLinkProvider *wrappedInstance;
++    QPointer<BluetoothLinkProvider> wrappedInstance;
+     QQueue<AsyncLinkproviderEvents> events;
+     QMutex eventsMutex;
++    QStringList pendingKnownPeers;
+     bool ready = false; // the worker thread has made and connected wrappedInstance
+ 
+     // A request that comes before the worker thread is ready is kept in events and replayed then
+diff --git a/core/backends/bluetooth/bluetoothlinkprovider.cpp b/core/backends/bluetooth/bluetoothlinkprovider.cpp
+index ef752236d..b721de865 100644
+--- a/core/backends/bluetooth/bluetoothlinkprovider.cpp
++++ b/core/backends/bluetooth/bluetoothlinkprovider.cpp
+@@ -12,6 +12,9 @@
+ #include "multiplexchannel.h"
+ 
+ #include <QBluetoothServiceInfo>
++#include <QMutexLocker>
++
++#include <KLocalizedString>
+ 
+ BluetoothLinkProvider::BluetoothLinkProvider(bool isDisabled)
+     : mServiceUuid(QBluetoothUuid(QStringLiteral("185f3df4-3268-4e3f-9fca-d4d5059915bd")))
+@@ -22,6 +25,7 @@ BluetoothLinkProvider::BluetoothLinkProvider(bool isDisabled)
+ 
+     mServiceDiscoveryAgent->setUuidFilter(mServiceUuid);
+     connect(mServiceDiscoveryAgent, &QBluetoothServiceDiscoveryAgent::serviceDiscovered, this, &BluetoothLinkProvider::serviceDiscovered);
++    connect(mServiceDiscoveryAgent, &QBluetoothServiceDiscoveryAgent::finished, this, &BluetoothLinkProvider::discoveryFinished);
+ 
+     qCDebug(KDECONNECT_CORE) << "BluetoothLinkProvider::ctor finished";
+ }
+@@ -38,6 +42,7 @@ void BluetoothLinkProvider::onStartDiscovery()
+ {
+     if (!mDisabled && mServiceDiscoveryAgent != nullptr) {
+         qCDebug(KDECONNECT_CORE) << "BluetoothLinkProvider::onStartDiscovery executed";
++        mSeenThisRound.clear();
+         mServiceDiscoveryAgent->start();
+     }
+ }
+@@ -93,6 +98,16 @@ void BluetoothLinkProvider::disable()
+         mBluetoothServer = nullptr;
+ 
+         mServiceDiscoveryAgent->stop();
++        mRequestedByPerson.clear();
++        bool hadCandidates = false;
++        {
++            QMutexLocker locker(&mCandidatesMutex);
++            hadCandidates = !mCandidates.isEmpty();
++            mCandidates.clear();
++        }
++        if (hadCandidates) {
++            Q_EMIT candidatesChanged();
++        }
+     }
+ }
+ 
+@@ -117,10 +132,105 @@ void BluetoothLinkProvider::connectError()
+     disconnect(socket, &QBluetoothSocket::readyRead, this, nullptr);
+     disconnect(socket, QOverload<QBluetoothSocket::SocketError>::of(&QBluetoothSocket::errorOccurred), this, nullptr);
+ 
++    const QBluetoothAddress peer(socket->property("kdeconnectPeer").toString());
++    const QString peerName = socket->property("kdeconnectPeerName").toString();
++    if (mRequestedByPerson.remove(peer)) {
++        Q_EMIT connectionFailed(peer.toString(),
++                                peerName,
++                                i18nc("@info %1 is the reason Qt Bluetooth gives",
++                                      "The Bluetooth connection could not be made, or the pairing was declined on the other device: %1",
++                                      socket->errorString()));
++    } else if (!peer.isNull()) {
++        // Nobody asked for this attempt: never repeat it by itself, so a declined or ignored request is not asked again.
++        mHeldBack.insert(peer);
++        qCWarning(KDECONNECT_CORE) << "Not connecting to" << peer << "again until a person pairs with it";
++    }
++
+     mSockets.remove(socket->peerAddress());
+     socket->deleteLater();
+ }
+ 
++QStringList BluetoothLinkProvider::candidates() const
++{
++    QMutexLocker locker(&mCandidatesMutex);
++    QStringList list;
++    for (auto it = mCandidates.cbegin(); it != mCandidates.cend(); ++it) {
++        list.append(it.key().toString() + QLatin1Char('|') + it.value().device().name());
++    }
++    return list;
++}
++
++void BluetoothLinkProvider::setKnownPeers(const QStringList &addresses)
++{
++    mKnownPeers.clear();
++    for (const QString &address : addresses) {
++        const QBluetoothAddress peer(address);
++        if (!peer.isNull()) {
++            mKnownPeers.insert(peer);
++        }
++    }
++    qCDebug(KDECONNECT_CORE) << "Bluetooth peers paired in KDE Connect:" << addresses;
++}
++
++// Without a person, connect only to a device that is paired in KDE Connect and has a Bluetooth bond:
++// with the bond, opening the socket uses the stored key and no request appears on either screen.
++bool BluetoothLinkProvider::mayConnectByItself(const QBluetoothAddress &address)
++{
++    if (!mKnownPeers.contains(address) || mHeldBack.contains(address)) {
++        return false;
++    }
++    QBluetoothLocalDevice localDevice;
++    return localDevice.isValid() && localDevice.pairingStatus(address) != QBluetoothLocalDevice::Unpaired;
++}
++
++void BluetoothLinkProvider::connectToDevice(const QString &address)
++{
++    const QBluetoothAddress peer(address);
++    if (mDisabled) {
++        Q_EMIT connectionFailed(address, QString(), i18n("Bluetooth is turned off in KDE Connect."));
++        return;
++    }
++    const auto link = mLinkIds.constFind(peer);
++    if (link != mLinkIds.constEnd()) {
++        Q_EMIT linkReadyForPairing(link.value());
++        return;
++    }
++    QBluetoothServiceInfo info;
++    {
++        QMutexLocker locker(&mCandidatesMutex);
++        info = mCandidates.value(peer);
++    }
++    if (peer.isNull() || !info.isValid()) {
++        Q_EMIT connectionFailed(address, QString(), i18n("No Bluetooth device at %1 offering KDE Connect was found nearby.", address));
++        return;
++    }
++    qCInfo(KDECONNECT_CORE) << "A person asked to pair with" << peer << info.device().name();
++    mHeldBack.remove(peer);
++    mRequestedByPerson.insert(peer);
++    if (!mSockets.contains(peer)) {
++        openConnection(info, true);
++    }
++}
++
++void BluetoothLinkProvider::discoveryFinished()
++{
++    bool changed = false;
++    {
++        QMutexLocker locker(&mCandidatesMutex);
++        for (auto it = mCandidates.begin(); it != mCandidates.end();) {
++            if (!mSeenThisRound.contains(it.key()) && !mRequestedByPerson.contains(it.key())) {
++                it = mCandidates.erase(it);
++                changed = true;
++            } else {
++                ++it;
++            }
++        }
++    }
++    if (changed) {
++        Q_EMIT candidatesChanged();
++    }
++}
++
+ void BluetoothLinkProvider::addLink(BluetoothDeviceLink *deviceLink, const QString &deviceId)
+ {
+     Q_EMIT onConnectionReceived(deviceLink);
+@@ -140,15 +250,43 @@ void BluetoothLinkProvider::serviceDiscovered(const QBluetoothServiceInfo &old_i
+                              << old_info.serviceDescription() << old_info.socketProtocol() << old_info.isValid() << old_info.isComplete()
+                              << old_info.isRegistered() << old_info.serviceClassUuids();
+ 
+-    auto info = *(new QBluetoothServiceInfo(old_info));
++    QBluetoothServiceInfo info(old_info);
+     info.setServiceUuid(mServiceUuid);
+-    if (mSockets.contains(info.device().address())) {
++    const QBluetoothAddress peer = info.device().address();
++    mSeenThisRound.insert(peer);
++    if (mSockets.contains(peer)) {
+         qCDebug(KDECONNECT_CORE) << "BluetoothLinkProvider::serviceDiscovered sockets contains address, returning";
+         return;
+     }
+ 
+-    qCDebug(KDECONNECT_CORE) << "BluetoothLinkProvider::serviceDiscovered before creating socket";
++    if (!mayConnectByItself(peer)) {
++        // Discovery lists the device; only a person's request opens a connection to it.
++        bool added = false;
++        {
++            QMutexLocker locker(&mCandidatesMutex);
++            added = !mCandidates.contains(peer);
++            mCandidates.insert(peer, info);
++        }
++        if (!mAnnounced.contains(peer)) {
++            mAnnounced.insert(peer);
++            qCInfo(KDECONNECT_CORE) << "Bluetooth device" << peer << info.device().name()
++                                    << "offers KDE Connect; not connecting until a person pairs with it";
++        }
++        if (added) {
++            Q_EMIT candidatesChanged();
++        }
++        return;
++    }
++
++    openConnection(info, false);
++}
++
++void BluetoothLinkProvider::openConnection(const QBluetoothServiceInfo &info, bool byPerson)
++{
++    qCDebug(KDECONNECT_CORE) << "BluetoothLinkProvider::openConnection" << info.device().address() << (byPerson ? "asked by a person" : "known peer");
+     QBluetoothSocket *socket = new QBluetoothSocket(QBluetoothServiceInfo::RfcommProtocol);
++    socket->setProperty("kdeconnectPeer", info.device().address().toString());
++    socket->setProperty("kdeconnectPeerName", info.device().name());
+     socket->setPreferredSecurityFlags(QBluetooth::Security::Encryption | QBluetooth::Security::Secure);
+ 
+     // Delay before sending data
+@@ -258,6 +396,16 @@ void BluetoothLinkProvider::clientIdentityReceived(const QBluetoothAddress &peer
+ 
+         // We kill any possible link from this same device
+         addLink(deviceLink, deviceInfo.id);
++        mLinkIds.insert(peer, deviceInfo.id);
++        {
++            QMutexLocker locker(&mCandidatesMutex);
++            if (mCandidates.remove(peer)) {
++                Q_EMIT candidatesChanged();
++            }
++        }
++        if (mRequestedByPerson.remove(peer)) {
++            Q_EMIT linkReadyForPairing(deviceInfo.id);
++        }
+ 
+     } else {
+         // Connection might be lost. Delete it.
+@@ -366,6 +514,13 @@ void BluetoothLinkProvider::serverDataReceived(const QBluetoothAddress &peer, QS
+     BluetoothDeviceLink *deviceLink = new BluetoothDeviceLink(deviceInfo, this, mSockets[peer], socket);
+ 
+     addLink(deviceLink, deviceInfo.id);
++    mLinkIds.insert(peer, deviceInfo.id);
++    {
++        QMutexLocker locker(&mCandidatesMutex);
++        if (mCandidates.remove(peer)) {
++            Q_EMIT candidatesChanged();
++        }
++    }
+ }
+ 
+ void BluetoothLinkProvider::onLinkDestroyed(const QString &deviceId, DeviceLink *oldPtr)
+@@ -382,6 +537,7 @@ void BluetoothLinkProvider::socketDisconnected(const QBluetoothAddress &peer, Mu
+     qCDebug(KDECONNECT_CORE) << "socketDisconnected :: After calling disconnect";
+ 
+     mSockets.remove(peer);
++    mLinkIds.remove(peer);
+     qCDebug(KDECONNECT_CORE) << "socketDisconnected :: After calling remove";
+ }
+ 
+diff --git a/core/backends/bluetooth/bluetoothlinkprovider.h b/core/backends/bluetooth/bluetoothlinkprovider.h
+index e881b1e9b..43c0b2860 100644
+--- a/core/backends/bluetooth/bluetoothlinkprovider.h
++++ b/core/backends/bluetooth/bluetoothlinkprovider.h
+@@ -14,8 +14,10 @@
+ #include <QBluetoothServiceDiscoveryAgent>
+ #include <QBluetoothSocket>
+ #include <QBluetoothUuid>
++#include <QMutex>
+ #include <QObject>
+ #include <QPointer>
++#include <QSet>
+ 
+ #include "../linkprovider.h"
+ 
+@@ -51,6 +53,10 @@ public:
+ 
+     void disable() override;
+ 
++    /// The Bluetooth devices nearby that offer KDE Connect and have no link, as "address|name".
++    /// Safe to call from any thread.
++    QStringList candidates() const;
++
+ public Q_SLOTS:
+     virtual void onNetworkChange() override;
+     virtual void onStart() override;
+@@ -59,6 +65,20 @@ public Q_SLOTS:
+     void onStartDiscovery();
+     void connectError();
+ 
++    /// A person asked to pair with the device at this address: open the connection now (this is what makes
++    /// BlueZ ask both people to confirm the Bluetooth pairing), then ask for KDE Connect's own pairing.
++    void connectToDevice(const QString &address);
++
++    /// The Bluetooth addresses of the devices paired in KDE Connect: the only ones connected to without a person.
++    void setKnownPeers(const QStringList &addresses);
++
++Q_SIGNALS:
++    void candidatesChanged();
++    /// The connection a person asked for opened and the device introduced itself: KDE Connect's pairing can be requested.
++    void linkReadyForPairing(const QString &deviceId);
++    /// The connection a person asked for could not be made; reason is a sentence for that person.
++    void connectionFailed(const QString &address, const QString &name, const QString &reason);
++
+ private Q_SLOTS:
+     void socketDisconnected(const QBluetoothAddress &peerAddress, MultiplexChannel *socket);
+ 
+@@ -68,11 +88,14 @@ private Q_SLOTS:
+     void clientIdentityReceived(const QBluetoothAddress &peerAddress, QSharedPointer<MultiplexChannel> socket);
+ 
+     void serviceDiscovered(const QBluetoothServiceInfo &info);
++    void discoveryFinished();
+ 
+ private:
+     void addLink(BluetoothDeviceLink *deviceLink, const QString &deviceId);
+     QList<QBluetoothAddress> getPairedDevices();
+     void tryToInitialise();
++    void openConnection(const QBluetoothServiceInfo &info, bool byPerson);
++    bool mayConnectByItself(const QBluetoothAddress &address);
+ 
+     QBluetoothUuid mServiceUuid;
+     QPointer<QBluetoothServer> mBluetoothServer;
+@@ -83,6 +106,17 @@ private:
+     QMap<QString, DeviceLink *> mLinks;
+ 
+     QMap<QBluetoothAddress, ConnectionMultiplexer *> mSockets;
++
++    // Discovery lists, it never connects by itself to a device nobody paired (Sparky Stereo OS, row 990):
++    // a connection to a device without a Bluetooth bond makes BlueZ put a pairing request on its screen.
++    mutable QMutex mCandidatesMutex;
++    QMap<QBluetoothAddress, QBluetoothServiceInfo> mCandidates;
++    QSet<QBluetoothAddress> mSeenThisRound;
++    QSet<QBluetoothAddress> mKnownPeers; // paired in KDE Connect over Bluetooth
++    QSet<QBluetoothAddress> mRequestedByPerson; // a person asked for this connection
++    QSet<QBluetoothAddress> mHeldBack; // a connection made without a person failed: wait for a person
++    QSet<QBluetoothAddress> mAnnounced; // said once in the log
++    QMap<QBluetoothAddress, QString> mLinkIds; // device ids of the links we hold
+ };
+ 
+ #endif
+diff --git a/core/daemon.cpp b/core/daemon.cpp
+index 3d160118e..e7f048401 100644
+--- a/core/daemon.cpp
++++ b/core/daemon.cpp
+@@ -7,6 +7,8 @@
+ #include "daemon.h"
+ 
+ #include <QDBusMetaType>
++
++#include <KLocalizedString>
+ #include <QDebug>
+ #include <QNetworkAccessManager>
+ #include <QPointer>
+@@ -96,6 +98,25 @@ void Daemon::init()
+     }
+     Q_EMIT linkProvidersChanged(linkProviders());
+ 
++#ifdef KDECONNECT_BLUETOOTH
++    for (LinkProvider *provider : std::as_const(d->m_linkProviders)) {
++        if (auto *bluetooth = qobject_cast<AsyncLinkProvider *>(provider)) {
++            connect(bluetooth, &AsyncLinkProvider::candidatesChanged, this, &Daemon::bluetoothDevicesChanged);
++            connect(bluetooth, &AsyncLinkProvider::linkReadyForPairing, this, [this](const QString &deviceId) {
++                Device *device = getDevice(deviceId);
++                if (device && !device->isPaired() && !device->isPairRequested()) {
++                    qCInfo(KDECONNECT_CORE) << "Requesting the pairing a person asked for with" << device->name();
++                    device->requestPairing();
++                }
++            });
++            connect(bluetooth, &AsyncLinkProvider::connectionFailed, this, [this](const QString &address, const QString &name, const QString &reason) {
++                Q_EMIT bluetoothPairingFailed(address, reason);
++                reportError(i18nc("@title %1 is a device name or a Bluetooth address", "Pairing with %1 failed", name.isEmpty() ? address : name), reason);
++            });
++        }
++    }
++#endif
++
+     qCDebug(KDECONNECT_CORE) << "Backends loaded";
+ 
+     // Read remembered paired devices
+@@ -112,6 +133,7 @@ void Daemon::init()
+     }
+ 
+     qCDebug(KDECONNECT_CORE) << "Paired devices added";
++    updateKnownBluetoothPeers();
+ 
+     // Listen to new devices
+     for (LinkProvider *a : std::as_const(d->m_linkProviders)) {
+@@ -126,6 +148,65 @@ void Daemon::init()
+     qCDebug(KDECONNECT_CORE) << "Daemon start completed";
+ }
+ 
++QStringList Daemon::bluetoothDevices() const
++{
++#ifdef KDECONNECT_BLUETOOTH
++    for (LinkProvider *provider : std::as_const(d->m_linkProviders)) {
++        if (auto *bluetooth = qobject_cast<AsyncLinkProvider *>(provider)) {
++            return bluetooth->candidates();
++        }
++    }
++#endif
++    return {};
++}
++
++void Daemon::pairBluetoothDevice(const QString &address)
++{
++#ifdef KDECONNECT_BLUETOOTH
++    for (LinkProvider *provider : std::as_const(d->m_linkProviders)) {
++        if (auto *bluetooth = qobject_cast<AsyncLinkProvider *>(provider)) {
++            if (KdeConnectConfig::instance().disabledLinkProviders().contains(bluetooth->name())) {
++                const QString reason = i18n("Bluetooth is turned off in KDE Connect.");
++                if (calledFromDBus()) {
++                    sendErrorReply(QDBusError::Failed, reason);
++                }
++                Q_EMIT bluetoothPairingFailed(address, reason);
++                return;
++            }
++            bluetooth->connectToDevice(address);
++            return;
++        }
++    }
++#endif
++    const QString reason = i18n("This KDE Connect has no Bluetooth support.");
++    if (calledFromDBus()) {
++        sendErrorReply(QDBusError::NotSupported, reason);
++    }
++    Q_EMIT bluetoothPairingFailed(address, reason);
++}
++
++// The Bluetooth addresses of the devices a person paired in KDE Connect: the only ones the Bluetooth link connects to
++// without a person (row 990: discovery is automatic, pairing is a person's act).
++void Daemon::updateKnownBluetoothPeers()
++{
++#ifdef KDECONNECT_BLUETOOTH
++    QStringList peers;
++    auto &config = KdeConnectConfig::instance();
++    const QStringList trusted = config.trustedDevices();
++    for (const QString &id : trusted) {
++        const QString address = config.getDeviceProperty(id, QStringLiteral("bluetoothAddress"));
++        if (!address.isEmpty()) {
++            peers.append(address);
++        }
++    }
++    for (LinkProvider *provider : std::as_const(d->m_linkProviders)) {
++        if (auto *bluetooth = qobject_cast<AsyncLinkProvider *>(provider)) {
++            bluetooth->setKnownPeers(peers);
++        }
++    }
++#endif
++}
++
+ void Daemon::removeDevice(Device *device)
+ {
+     d->m_devices.remove(device->id());
+@@ -344,6 +425,8 @@ void Daemon::addDevice(Device *device)
+     connect(device, &Device::reachableChanged, this, &Daemon::onDeviceStatusChanged);
+     connect(device, &Device::pairStateChanged, this, &Daemon::onDeviceStatusChanged);
+     connect(device, &Device::pairStateChanged, this, &Daemon::pairingRequestsChanged);
++    connect(device, &Device::pairStateChanged, this, &Daemon::updateKnownBluetoothPeers);
++    connect(device, &Device::linksChanged, this, &Daemon::updateKnownBluetoothPeers);
+     connect(device, &Device::pairStateChanged, this, [this, device](int pairStateAsInt) {
+         PairState pairState = (PairState)pairStateAsInt;
+         if (pairState == PairState::RequestedByPeer)
+diff --git a/core/daemon.h b/core/daemon.h
+index baeebb0c8..33119cbae 100644
+--- a/core/daemon.h
++++ b/core/daemon.h
+@@ -71,6 +71,14 @@ public Q_SLOTS:
+     /// Set the state of a link provider.
+     Q_SCRIPTABLE void setLinkProviderState(const QString &linkProvider, bool enabled);
+ 
++    /// Bluetooth devices nearby that offer KDE Connect and have no link yet, as "address|name". Discovery finds them;
++    /// no connection is opened to them until a person pairs with one (pairBluetoothDevice).
++    Q_SCRIPTABLE QStringList bluetoothDevices() const;
++
++    /// A person chose to pair with the Bluetooth device at this address: connect to it (Bluetooth asks both people to
++    /// confirm the pairing), then request KDE Connect's own pairing. Failures come as bluetoothPairingFailed.
++    Q_SCRIPTABLE void pairBluetoothDevice(const QString &address);
++
+     Q_SCRIPTABLE virtual void sendSimpleNotification(const QString &eventId, const QString &title, const QString &text, const QString &iconName) = 0;
+ 
+ Q_SIGNALS:
+@@ -82,6 +90,8 @@ Q_SIGNALS:
+     Q_SCRIPTABLE void pairingRequestsChanged();
+     Q_SCRIPTABLE void linkProvidersChanged(const QStringList &linkProviders);
+     Q_SCRIPTABLE void customDevicesChanged(const QStringList &customDevices);
++    Q_SCRIPTABLE void bluetoothDevicesChanged();
++    Q_SCRIPTABLE void bluetoothPairingFailed(const QString &address, const QString &reason);
+ 
+ private Q_SLOTS:
+     void onNewDeviceLink(DeviceLink *dl);
+@@ -89,6 +99,7 @@ private Q_SLOTS:
+ 
+ private:
+     void init();
++    void updateKnownBluetoothPeers();
+ 
+ protected:
+     void addDevice(Device *device);
+diff --git a/core/device.cpp b/core/device.cpp
+index e37db762c..b431b734c 100644
+--- a/core/device.cpp
++++ b/core/device.cpp
+@@ -250,6 +250,7 @@ void Device::pairingHandler_pairingSuccessful()
+ {
+     Q_ASSERT(d->m_pairingHandler->pairState() == PairState::Paired);
+     KdeConnectConfig::instance().addTrustedDevice(d->m_deviceInfo);
++    rememberBluetoothAddress();
+     reloadPlugins(); // Will load/unload plugins
+     Q_EMIT pairStateChanged(pairStateAsInt());
+ }
+@@ -287,6 +288,9 @@ void Device::addLink(DeviceLink *link)
+     connect(link, &DeviceLink::receivedPacket, this, &Device::privateReceivedPacket);
+ 
+     bool hasChanges = updateDeviceInfo(link->deviceInfo());
++    if (isPaired()) {
++        rememberBluetoothAddress();
++    }
+ 
+     if (d->m_deviceLinks.size() == 1) {
+         Q_EMIT reachableChanged(true);
+@@ -300,6 +304,17 @@ void Device::addLink(DeviceLink *link)
+     Q_EMIT linksChanged();
+ }
+ 
++// The Bluetooth link connects without a person only to a device paired in KDE Connect, found by this address
++// (setDeviceProperty stores nothing for a device that is not paired).
++void Device::rememberBluetoothAddress()
++{
++    for (DeviceLink *link : std::as_const(d->m_deviceLinks)) {
++        if (link->inherits("BluetoothDeviceLink")) {
++            KdeConnectConfig::instance().setDeviceProperty(id(), QStringLiteral("bluetoothAddress"), link->address());
++        }
++    }
++}
++
+ bool Device::updateDeviceInfo(const DeviceInfo &newDeviceInfo)
+ {
+     bool hasChanges = false;
+diff --git a/core/device.h b/core/device.h
+index 688d72b2f..9f73a57a5 100644
+--- a/core/device.h
++++ b/core/device.h
+@@ -138,6 +138,7 @@ Q_SIGNALS:
+     Q_SCRIPTABLE void statusIconNameChanged();
+ 
+ private:
++    void rememberBluetoothAddress();
+     void init();
+     class DevicePrivate;
+     DevicePrivate *d;

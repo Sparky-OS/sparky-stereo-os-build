@@ -13,7 +13,9 @@
 #   comes from SHA256SUMS in SOURCE_DIR when that lists it, else from the signed tree's Sources; PREVIOUS_DIR: the earlier
 #   +lc1 .deb files, for the link gate's predecessor; ENTRY: the changelog entry; PATCH: the file name in sparky-os/translations;
 #   PLAIN_OPTION: as plain-from-lc.py documents.
-# Optional environment: SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (docker run --name and --cidfile), CODE_PATCH (a path under sparky-os, the code half, put before the translations in the series),
+# Optional environment: SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (docker run --name and --cidfile), CODE_PATCH (paths under sparky-os separated by spaces, the code half, put before the translations in the series),
+#   CONTAINER_IDS (a file: the build container is then named PREFIX-catalogue-PID, kept until it ends and its full ID
+#   appended there, for a lane's crash check; not together with SPARKY_CONTAINER_NAME),
 #   CONTROL_PACKAGE, CONTROL_FIELD (Depends or Recommends) and CONTROL_ADD (a package added first to that field of that binary
 #   package: the dependency the code half needs).
 # Settings: SPARKY_PUBLISHED_TREE (the signed published tree, read only), SPARKY_LC_ARCHIVE_DIR (mounted at /archive:
@@ -58,11 +60,19 @@ PY
 DSC_SHA256=$(cat "$WORK/dsc.sha256")
 sparky_provenance_init "$SPARKY_BUILD_IMAGE"
 # A caller that must name its containers (a lane's prefix) or keep their ids (a crash told as its own after removal)
-# sets SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (a file that must not exist yet).
+# sets SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (a file that must not exist yet), or CONTAINER_IDS with PREFIX.
 NAMING=()
 [ -z "${SPARKY_CONTAINER_NAME:-}" ] || NAMING+=(--name "$SPARKY_CONTAINER_NAME")
 [ -z "${SPARKY_CONTAINER_CIDFILE:-}" ] || NAMING+=(--cidfile "$SPARKY_CONTAINER_CIDFILE")
-docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 "${NAMING[@]}" "${SPARKY_PROV_ARGS[@]}" \
+keep=(--rm)
+status=0
+if [ -n "${CONTAINER_IDS:-}" ]; then
+	[ -z "${SPARKY_CONTAINER_NAME:-}" ] || { echo "CONTAINER_IDS and SPARKY_CONTAINER_NAME both name the container: set one of them" >&2; exit 2; }
+	CNAME=${PREFIX:-sparky}-catalogue-$$
+	keep=(--name "$CNAME")
+	( for _ in $(seq 1 60); do id=$(docker inspect -f '{{.Id}}' "$CNAME" 2>/dev/null) && { echo "$id" >>"$CONTAINER_IDS"; exit 0; }; sleep 1; done ) &
+fi
+docker run --ulimit core=1 "${keep[@]}" --cpus 4 --platform linux/amd64 "${NAMING[@]}" "${SPARKY_PROV_ARGS[@]}" \
 	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	-e DSC="$DSC" -e DSC_SHA256="$DSC_SHA256" -e PLAIN_OPTIONS="$PLAIN_OPTIONS" -e PATCH="$PATCH" -e CODE_PATCH="${CODE_PATCH:-}" -e CONTROL_PACKAGE="${CONTROL_PACKAGE:-}" -e CONTROL_FIELD="${CONTROL_FIELD:-}" -e CONTROL_ADD="${CONTROL_ADD:-}" \
 	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
@@ -70,4 +80,9 @@ docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 "${NAMING[@]}" "
 	-v "$WORK":/work -v "$SRC":/src:ro -v "$PREV":/prev:ro -v "$ENTRY":/entry:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
-	"$SPARKY_BUILD_IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/container.log 2>&1'
+	"$SPARKY_BUILD_IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/container.log 2>&1' || status=$?
+if [ -n "${CONTAINER_IDS:-}" ]; then
+	wait
+	docker rm "$CNAME" >/dev/null
+fi
+exit "${status:-0}"

@@ -1,0 +1,28 @@
+Description: Previously setting mDisabled=true before onStop() meant that the onStop did nothing, leaving things dangling.
+ nullptr'ing the mServiceDiscoveryAgent also doesn't look
+ like it can be easily reversed, but calling stop() on that
+ should suffice?
+Author: Rob Emery <git@mintsoft.net>
+Origin: upstream, https://invent.kde.org/network/kdeconnect-kde/-/commit/395e030807583dbd955f01118fea33314f12605c
+Applied-Upstream: v26.08.0, 395e030807583dbd955f01118fea33314f12605c
+Last-Update: 2026-11-28
+---
+diff --git a/core/backends/bluetooth/bluetoothlinkprovider.cpp b/core/backends/bluetooth/bluetoothlinkprovider.cpp
+index fe51238ba..7ee9206ba 100644
+--- a/core/backends/bluetooth/bluetoothlinkprovider.cpp
++++ b/core/backends/bluetooth/bluetoothlinkprovider.cpp
+@@ -88,11 +88,11 @@ void BluetoothLinkProvider::enable()
+ void BluetoothLinkProvider::disable()
+ {
+     if (!mDisabled) {
+-        mDisabled = true;
+         onStop();
+-
++        mDisabled = true;
+         mBluetoothServer = nullptr;
+-        mServiceDiscoveryAgent = nullptr;
++
++        mServiceDiscoveryAgent->stop();
+     }
+ }
+ 
