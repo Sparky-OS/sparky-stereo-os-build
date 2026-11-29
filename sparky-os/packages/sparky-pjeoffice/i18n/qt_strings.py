@@ -3,6 +3,20 @@
 # The sentences of the tray and of the settings page (English is the source text), then de, es, fr, ja, ko, pl, pt_BR, zh_CN, zh_TW.
 LANGS = ["de", "es", "fr", "ja", "ko", "pl", "pt_BR", "zh_CN", "zh_TW"]
 T = {
+"The token %1 is connected and its maker's software is not installed. Install it from Sparky CA's Token software tab; the signer then finds it by itself.": (
+ "Der Token %1 ist angeschlossen, und die Software seines Herstellers ist nicht installiert. Installieren Sie sie im Reiter Token-Software von Sparky CA; der Signierer findet sie dann von selbst.",
+ "El token %1 está conectado y el programa de su fabricante no está instalado. Instálelo desde la pestaña Programas de los tokens de Sparky CA; el firmador lo encontrará solo.",
+ "Le jeton %1 est branché et le logiciel de son fabricant n’est pas installé. Installez-le depuis l’onglet Logiciels des jetons de Sparky CA ; le signataire le trouvera tout seul.",
+ "トークン %1 が接続されていますが、メーカーのソフトウェアがインストールされていません。Sparky CA の「トークンのソフトウェア」タブからインストールすると、署名プログラムが自動で見つけます。",
+ "토큰 %1이(가) 연결되어 있지만 제조사의 소프트웨어가 설치되어 있지 않습니다. Sparky CA의 토큰 소프트웨어 탭에서 설치하면 서명 프로그램이 알아서 찾습니다.",
+ "Token %1 jest podłączony, a oprogramowanie jego producenta nie jest zainstalowane. Zainstaluj je w karcie Oprogramowanie tokenów w Sparky CA; program podpisujący znajdzie je sam.",
+ "O token %1 está conectado e o programa do fabricante não está instalado. Instale-o na aba Programas dos tokens do Sparky CA; o assinador passa a encontrá-lo sozinho.",
+ "令牌 %1 已连接，但其厂商的软件未安装。请在 Sparky CA 的“令牌软件”选项卡中安装；签名程序随后会自动找到它。",
+ "權杖 %1 已連接，但其廠商的軟體未安裝。請在 Sparky CA 的「權杖軟體」分頁中安裝；簽署程式隨後會自動找到它。"),
+"Install the token's software…": ("Software des Tokens installieren…", "Instalar el programa del token…", "Installer le logiciel du jeton…", "トークンのソフトウェアをインストール…", "토큰 소프트웨어 설치…", "Zainstaluj oprogramowanie tokenu…", "Instalar o programa do token…", "安装令牌的软件…", "安裝權杖的軟體…"),
+"Token library given to the signer:": ("Dem Signierer übergebene Token-Bibliothek:", "Biblioteca de token entregada al firmador:", "Bibliothèque de jeton donnée au signataire :", "署名プログラムに渡すトークンライブラリ:", "서명 프로그램에 넘겨주는 토큰 라이브러리:", "Biblioteka tokenu przekazana programowi podpisującemu:", "Biblioteca do token entregue ao assinador:", "交给签名程序的令牌库：", "交給簽署程式的權杖程式庫："),
+"Tokens:": ("Token:", "Tokens:", "Jetons :", "トークン:", "토큰:", "Tokeny:", "Tokens:", "令牌：", "權杖："),
+"Token software…": ("Token-Software…", "Programas de los tokens…", "Logiciels des jetons…", "トークンのソフトウェア…", "토큰 소프트웨어…", "Oprogramowanie tokenów…", "Programas dos tokens…", "令牌软件…", "權杖軟體…"),
 "At login:": ("Beim Anmelden:", "Al iniciar sesión:", "À la connexion :", "ログイン時:", "로그인할 때:", "Po zalogowaniu:", "Ao entrar:", "登录时：", "登入時："),
 "Certificates, token drivers and PINs are set in the signer's own window. What the system trusts for secure connections is Sparky CA's.": (
  "Zertifikate, Token-Treiber und PINs werden im eigenen Fenster des Signierers eingestellt. Was das System bei sicheren Verbindungen vertraut, ist Sache von Sparky CA.",

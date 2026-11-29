@@ -23,6 +23,9 @@ class PjeOfficeKcm : public KQuickConfigModule
     Q_PROPERTY(bool signerAnswers READ signerAnswers NOTIFY stateChanged)
     Q_PROPERTY(bool restartPending READ restartPending NOTIFY stateChanged)
     Q_PROPERTY(bool certificateToolInstalled READ certificateToolInstalled CONSTANT)
+    // row 498: the token library the launcher hands the signer, and a connected token whose maker's software is missing
+    Q_PROPERTY(QString tokenLibrary READ tokenLibrary NOTIFY tokensChanged)
+    Q_PROPERTY(QString missingToken READ missingToken NOTIFY tokensChanged)
 
 public:
     PjeOfficeKcm(QObject *parent, const KPluginMetaData &data);
@@ -37,6 +40,9 @@ public:
     bool signerAnswers() const { return m_state.answers(); }
     bool restartPending() const { return SignerState::restartPending(); }
     bool certificateToolInstalled() const;
+    QString tokenLibrary() const { return m_tokenLibrary; }
+    QString missingToken() const { return m_missingToken; }
+    Q_INVOKABLE void readTokens();
 
     Q_INVOKABLE void openSigner();
     Q_INVOKABLE void openCertificateTool();
@@ -49,10 +55,13 @@ public:
 Q_SIGNALS:
     void autostartChanged();
     void stateChanged();
+    void tokensChanged();
 
 private:
     SignerState m_state;
     QTimer m_poll;
     bool m_autostart = true;
     bool m_checking = false;
+    QString m_tokenLibrary;
+    QString m_missingToken;
 };

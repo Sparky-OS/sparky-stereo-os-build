@@ -22,8 +22,11 @@ ETOKEN_IDPRIME = '3B:FF:96:00:00:81:31:FE:43:80:31:80:65:B0:85:59:56:FB:12:0F:FE
 OPENPGP = '3B:DA:18:FF:81:B1:FE:75:1F:03:00:31:F5:73:C0:01:60:00:90:00:1C'
 WATCHDATA_SERPRO = '3B:6E:00:00:57:44:36:19:69:86:93:02:33:11:75:42:33:1E'
 UNKNOWN = '3B:95:13:81:01:80:73:FF:01:00:0B'
+ETOKEN_PRO_CARDOS = '3B:E2:00:FF:C1:10:31:FE:55:C8:02:9C'
+OBERTHUR_COSMO_V7 = '3B:DD:18:00:81:31:FE:45:80:F9:A0:00:00:00:77:01:08:00:07:90:00:FE'
 LIBS = {'opensc': '/usr/lib/%s/opensc-pkcs11.so' % MA, 'sac': '/usr/lib/libeTPkcs11.so',
-        'softhsm': '/usr/lib/%s/softhsm/libsofthsm2.so' % MA, 'watchdata': '/usr/lib/watchdata/ICP/lib/libwdpkcs_icp.so'}
+        'softhsm': '/usr/lib/%s/softhsm/libsofthsm2.so' % MA, 'watchdata': '/usr/lib/watchdata/ICP/lib/libwdpkcs_icp.so',
+        'dxsafe': '/etc/Dexon/DXSafe/libDXSafePKCS11.X64.so'}
 failures = 0
 
 
@@ -116,6 +119,14 @@ case('ICP-Brasil first: OpenPGP card and eToken Java with the client', libs=['op
      readers=[OPENPGP, ETOKEN_JAVA], expect=('sac', 'token'))
 case('ICP-Brasil token missing its library, OpenPGP card served by OpenSC: both said', libs=['opensc'],
      readers=[OPENPGP, ETOKEN_JAVA], expect=('opensc', 'token'), problems=['pkcs11-token-etoken-java'])
+case('DX-Token by its USB id (no PC/SC reader), DXSafe missing: said by name', libs=['opensc'], usb=[('0483:a389', True)],
+     expect=('', 'token-library-missing'), problems=['pkcs11-token-dx-token'])
+case('DX-Token by its USB id with DXSafe installed: DXSafe', libs=['opensc', 'dxsafe'], usb=[('0483:a389', True)],
+     expect=('dxsafe', 'token'))
+case('Certisign\'s Oberthur Cosmo v7 card: OpenSC by the table', libs=['opensc'], readers=[OBERTHUR_COSMO_V7],
+     expect=('opensc', 'token'))
+case('eToken PRO (CardOS) with SafeNet Authentication Client 10.9 installed: OpenSC (10.9 dropped CardOS)', libs=['opensc', 'sac'],
+     readers=[ETOKEN_PRO_CARDOS], expect=('opensc', 'token'))
 case('a card the table does not know: OpenSC tries it', libs=['opensc'], readers=[UNKNOWN], expect=('opensc', 'card'))
 case('no PC/SC reader, the eToken by its USB id: said by name', libs=['opensc'], usb=[('0529:0620', True)],
      expect=('', 'token-library-missing'), problems=['pkcs11-token-etoken-java'])
