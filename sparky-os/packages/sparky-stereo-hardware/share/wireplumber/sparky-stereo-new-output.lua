@@ -6,7 +6,10 @@
 -- before find-selected-default-node and selects the newest connected output above that. It changes only the live default
 -- (default.audio.sink, as apply-default-node does) and never writes the person's choice: when the output goes, the next
 -- select-default-node finds the chosen sink again by itself.
--- Eligible: a Bluetooth audio sink (bluez_output.*) and a USB audio output (device.bus usb), headset, speaker or sound card alike.
+-- Eligible: a Bluetooth audio sink (bluez_output.*) and a USB audio output (device.bus usb), headset, speaker or sound card alike;
+-- never another computer (its Bluetooth class of device has major class 1, Computer): sound between two computers is the
+-- person's choice and never becomes the default by itself (row 990; Daniel, 2026-11-28: "permission is granted, but not
+-- actionated").
 -- "Newly connected": a sink that appears in the first GRACE seconds after WirePlumber starts (a desk DAC at boot, a headset already
 -- connected) is not new and never moves the default; the same sink plugged in later is, and is again after it left.
 -- The person's switch: setting sparky.new-output-takes-the-sound (README, "A newly connected headset or speaker").
@@ -17,9 +20,37 @@ local GRACE = 10
 local started = os.time ()
 local present = {}   -- sinks that were there when WirePlumber started
 
+-- the Bluetooth devices, for a sink's class of device (PipeWire keeps api.bluez5.class on the device, not on its nodes)
+local bluez_devices = ObjectManager {
+  Interest {
+    type = "device",
+    Constraint { "device.api", "=", "bluez5" },
+  }
+}
+bluez_devices:activate ()
+
+local function is_computer (p)
+  local class = p["api.bluez5.class"]
+  if not class and p["device.id"] then
+    local device = bluez_devices:lookup {
+      Constraint { "bound-id", "=", tonumber (p["device.id"]), type = "gobject" },
+    }
+    class = device and device.properties["api.bluez5.class"]
+  end
+  local n = tonumber (class or "")
+  return n ~= nil and ((n >> 8) & 0x1f) == 0x01
+end
+
 local function eligible (p)
   local name = p["node.name"] or ""
-  return name:find ("^bluez_output%.") ~= nil or p["device.bus"] == "usb"
+  if name:find ("^bluez_output%.") ~= nil then
+    if is_computer (p) then
+      log:info (name .. " is another computer: it does not take the sound by itself")
+      return false
+    end
+    return true
+  end
+  return p["device.bus"] == "usb"
 end
 
 SimpleEventHook {
