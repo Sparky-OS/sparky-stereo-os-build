@@ -83,6 +83,8 @@ NOT_OURS = [
      'Pawel Pijanowski\'s APTus AppCenter strings (2018), in his own languages; the edition adds none to this folder'),
     ('sparky-aptus-stereo-appcenter', 'lang:usr/lib/sparky-aptus-stereo-appcenter/main/lang/*',
      'Pawel Pijanowski\'s APTus AppCenter web strings, in his own languages'),
+    ('sparky-stereo-grub-l10n', 'mo:usr/share/sparky-stereo-grub-l10n/*.mo',
+     "GNU GRUB 2.14's own translations of its shell scripts' messages, carried as upstream wrote them (the package's README)"),
 ]
 NOT_READ = {'.rcc': 'compiled Qt resources', '.ftl': 'Fluent catalogues'}
 
