@@ -106,6 +106,13 @@ def own_package(root, break_what=None):
         qm = tmp / f'fixture_{lg}.qm'
         subprocess.run([LCONVERT, '-i', str(tmp / f'{lg}.ts'), '-o', str(qm)], check=True)
         files[f'usr/share/sparky-stereo-fixture/translations/fixture_{lg}.qm'] = qm.read_bytes()
+    region = {'en': 'en-US', 'pl': 'pl-PL', 'pt_BR': 'pt-BR', 'fr': 'fr-FR', 'de': 'de-DE', 'es': 'es-ES', 'ja': 'ja-JP',
+              'ko': 'ko-KR', 'zh_CN': 'zh-CN', 'zh_TW': 'zh-TW'}
+    for lg, code in region.items():
+        text = 'Menu="Enable 3D"\n' if lg == 'en' else f'Menu="{TEXT["Enable 3D"][lg]}"\n'
+        if not (break_what == 'region-es' and lg == 'es'):
+            text += 'Help="Depth"\n'
+        files[f'usr/share/obs/plugins/fixture/locale/{code}.ini'] = text
     desktop = '[Desktop Entry]\nType=Application\nName=Stereo Fixture\nComment=Enable 3D\n'
     for lg in LANGS:
         if not (break_what == 'desktop-es' and lg == 'es'):
@@ -175,6 +182,7 @@ def main():
         ('accelerator', 1, ('es\tsparky-stereo-fixture', 'accelerator')),
         ('english', 1, ('pl\tsparky-stereo-fixture', 'left in English')),
         ('rebuilt-es', 1, ('mo:fixtureplayer', 'es lacks 1')),
+        ('region-es', 1, ('lang:usr/share/obs/plugins/fixture/locale/*.ini', 'es lacks 1')),
     ]
     failed = 0
     with tempfile.TemporaryDirectory(dir=os.environ.get('TMPDIR')) as t:
