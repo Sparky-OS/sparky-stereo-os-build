@@ -11,7 +11,11 @@ read at all.
 
 Watch the daemon's bus name. When it has no owner, offer no profile and
 say so through the change signals; when an instance takes it, read all
-of its properties again.
+of its properties again. QtDBus may deliver that answer after a
+PropertiesChanged the daemon sent later (an answer that arrives before
+its QDBusPendingCallWatcher exists is delivered by a queued call made
+when the watcher is created), so a property that changed after the
+question is not taken from the answer.
 
 The cookies of profile holds are numbered by the daemon instance that
 gives them (power-profiles-daemon uses the id of its name watch), so a
@@ -21,12 +25,12 @@ release a cookie this action does not hold for the caller.
 
 Assisted-by: Claude Opus 5.5
 ---
- daemon/actions/bundled/powerprofile.cpp | 76 ++++++++++++++++++++++---
- daemon/actions/bundled/powerprofile.h   |  4 ++
- 2 files changed, 71 insertions(+), 9 deletions(-)
+ daemon/actions/bundled/powerprofile.cpp | 90 ++++++++++++++++++++++---
+ daemon/actions/bundled/powerprofile.h   |  7 ++
+ 2 files changed, 88 insertions(+), 9 deletions(-)
 
 diff --git a/daemon/actions/bundled/powerprofile.cpp b/daemon/actions/bundled/powerprofile.cpp
-index 08fa40db..8c41d755 100644
+index 08fa40db..f9b0e23a 100644
 --- a/daemon/actions/bundled/powerprofile.cpp
 +++ b/daemon/actions/bundled/powerprofile.cpp
 @@ -37,10 +37,14 @@ PowerProfile::PowerProfile(QObject *parent)
@@ -74,20 +78,31 @@ index 08fa40db..8c41d755 100644
      setDelayedReply(true);
      const auto msg = message();
      auto call = m_powerProfilesInterface->ReleaseProfile(cookie);
-@@ -271,6 +273,62 @@ void PowerProfile::readProperties(const QVariantMap &properties)
+@@ -271,12 +273,82 @@ void PowerProfile::readProperties(const QVariantMap &properties)
      }
  }
  
 +void PowerProfile::readAllProperties()
 +{
++    // QtDBus may deliver this answer after a PropertiesChanged the daemon sent later (an answer that arrives before its
++    // watcher exists is delivered by a queued call): a property changed since the question is not read from the answer
++    const QHash<QString, quint64> changedBefore = m_propertyChanges;
 +    auto watcher = new QDBusPendingCallWatcher(m_powerProfilesPropertiesInterface->GetAll(m_powerProfilesInterface->interface()));
-+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, changedBefore] {
 +        watcher->deleteLater();
 +        QDBusPendingReply<QVariantMap> reply = *watcher;
 +        if (watcher->isError()) {
 +            return;
 +        }
-+        readProperties(reply.value());
++        QVariantMap properties = reply.value();
++        for (auto it = properties.begin(); it != properties.end();) {
++            if (m_propertyChanges.value(it.key()) != changedBefore.value(it.key())) {
++                it = properties.erase(it);
++            } else {
++                ++it;
++            }
++        }
++        readProperties(properties);
 +    });
 +}
 +
@@ -137,11 +152,29 @@ index 08fa40db..8c41d755 100644
  void PowerProfile::propertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated)
  {
      Q_UNUSED(invalidated)
+     if (interface != m_powerProfilesInterface->interface()) {
+         return;
+     }
++    for (auto it = changed.cbegin(); it != changed.cend(); ++it) {
++        ++m_propertyChanges[it.key()];
++    }
+     readProperties(changed);
+ }
+ 
 diff --git a/daemon/actions/bundled/powerprofile.h b/daemon/actions/bundled/powerprofile.h
-index 95e834fd..deaae227 100644
+index 95e834fd..783ab376 100644
 --- a/daemon/actions/bundled/powerprofile.h
 +++ b/daemon/actions/bundled/powerprofile.h
-@@ -60,8 +60,11 @@ private Q_SLOTS:
+@@ -9,6 +9,8 @@
+ 
+ #include <powerdevilaction.h>
+ 
++#include <QHash>
++
+ class OrgFreedesktopDBusPropertiesInterface;
+ class OrgFreedesktopUPowerPowerProfilesInterface;
+ 
+@@ -60,8 +62,11 @@ private Q_SLOTS:
      void propertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
  
  private:
@@ -153,11 +186,13 @@ index 95e834fd..deaae227 100644
  
      OrgFreedesktopUPowerPowerProfilesInterface *m_powerProfilesInterface;
      OrgFreedesktopDBusPropertiesInterface *m_powerProfilesPropertiesInterface;
-@@ -71,6 +74,7 @@ private:
+@@ -71,7 +76,9 @@ private:
      QString m_degradationReason;
      QList<QVariantMap> m_profileHolds;
      QDBusServiceWatcher *m_holdWatcher;
 +    QDBusServiceWatcher *m_powerProfilesWatcher;
      QMultiMap<QString, unsigned int> m_holdMap;
++    QHash<QString, quint64> m_propertyChanges; // PropertiesChanged received, per property
  
      QString m_configuredProfile;
+ };

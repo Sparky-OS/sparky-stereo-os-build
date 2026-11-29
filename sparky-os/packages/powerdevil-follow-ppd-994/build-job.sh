@@ -16,7 +16,7 @@ HERE=/toolkit/packages/powerdevil-follow-ppd-994
 DSC=powerdevil_6.7.4-1+stereo3d4+lc1.dsc
 SHA=e39a3e08b73c78241caf224e6043b7823af753617c542d34ce1787a6fa730c72
 VERSION=4:6.7.4-1+stereo3d5
-LINE='PowerDevil and the Power and Battery applet follow power-profiles-daemon when it restarts: the applet keeps listening to PowerDevil, PowerDevil reads the new instance and offers nothing while the daemon is away, a hold cookie of an earlier instance is refused, and the inhibition and degradation reasons are read again (queue row 994).'
+LINE='PowerDevil and the Power and Battery applet follow power-profiles-daemon when it restarts: the applet keeps listening to PowerDevil and an answer older than a change no longer replaces it, PowerDevil reads the new instance and offers nothing while the daemon is away, a hold cookie of an earlier instance is refused, and the inhibition and degradation reasons are read again (queue row 994).'
 SRC=/predecessor
 cd /work
 printf '%s  %s\n' "$SHA" "$SRC/$DSC" | sha256sum -c

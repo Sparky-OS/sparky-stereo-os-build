@@ -17,27 +17,28 @@ Assisted-by: Claude Opus 5.5
  1 file changed, 3 insertions(+), 3 deletions(-)
 
 diff --git a/applets/batterymonitor/plugin/powerprofilescontrol.cpp b/applets/batterymonitor/plugin/powerprofilescontrol.cpp
-index 21cfb76b..41288252 100644
+index f5536435..aada2b6c 100644
 --- a/applets/batterymonitor/plugin/powerprofilescontrol.cpp
 +++ b/applets/batterymonitor/plugin/powerprofilescontrol.cpp
-@@ -183,7 +183,7 @@ void PowerProfilesControl::onServiceRegistered()
-         QDBusPendingCall inhibitionReasonCall = QDBusConnection::sessionBus().asyncCall(inhibitionReason);
-         auto inhibitionReasonWatcher = new QDBusPendingCallWatcher(inhibitionReasonCall, this);
-         connect(inhibitionReasonWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
+@@ -225,7 +225,7 @@ void PowerProfilesControl::onServiceRegistered()
+                 watcher->deleteLater(); // PowerDevil has said it changed since: its signal is newer than this answer
+                 return;
+             }
 -            QDBusReply<QString> reply;
 +            QDBusReply<QString> reply = *watcher;
              if (reply.isValid()) {
                  updatePowerProfilePerformanceInhibitedReason(reply.value());
              } else {
-@@ -196,14 +196,14 @@ void PowerProfilesControl::onServiceRegistered()
+@@ -238,7 +238,7 @@ void PowerProfilesControl::onServiceRegistered()
                                                                       QStringLiteral("/org/kde/Solid/PowerManagement/Actions/PowerProfile"),
                                                                       QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
                                                                       QStringLiteral("performanceDegradedReason"));
 -        QDBusPendingCall degradedReasonCall = QDBusConnection::sessionBus().asyncCall(inhibitionReason);
 +        QDBusPendingCall degradedReasonCall = QDBusConnection::sessionBus().asyncCall(degradedReason);
          auto degradedReasonWatcher = new QDBusPendingCallWatcher(degradedReasonCall, this);
-         connect(degradedReasonWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
-             QDBusReply<QString> reply = *watcher;
+         connect(degradedReasonWatcher, &QDBusPendingCallWatcher::finished, this, [this, asked = m_changes.value(QStringLiteral("performanceDegradedReasonChanged"))](QDBusPendingCallWatcher *watcher) {
+             if (m_changes.value(QStringLiteral("performanceDegradedReasonChanged")) != asked) {
+@@ -249,7 +249,7 @@ void PowerProfilesControl::onServiceRegistered()
              if (reply.isValid()) {
                  updatePowerProfilePerformanceDegradedReason(reply.value());
              } else {

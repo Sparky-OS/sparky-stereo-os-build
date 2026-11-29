@@ -5,8 +5,8 @@ Subject: applets/batterymonitor: Keep listening to PowerDevil while
 When power-profiles-daemon left the bus, the applet disconnected from
 PowerDevil's power profile signals; when the daemon came back, it asked
 PowerDevil for the profiles and only then connected again. A new daemon
-publishes its profiles a little after it takes its name (90 ms in a
-test session), so PowerDevil first answered with the profiles it still
+publishes its profiles a little after it takes its name (80 to 100 ms in
+a test session), so PowerDevil first answered with the profiles it still
 had (none, if the daemon had been running with its CPU drivers blocked)
 and then sent the new ones. When the applet was slow to connect again,
 as on a loaded machine, that change was lost and the applet said
@@ -14,23 +14,34 @@ as on a loaded machine, that change was lost and the applet said
 was restarted, although PowerDevil offered all three profiles.
 
 Connect to PowerDevil's signals once and keep them: QtDBus follows the
-owner of PowerDevil's name. Asking after a (re)registration then can no
-longer miss a change, because every change comes after the answer on
-the same connection. When power-profiles-daemon leaves, keep what
-PowerDevil says (it follows the daemon itself); when PowerDevil leaves,
-clear it as before.
+owner of PowerDevil's name. An answer can still be delivered after a
+signal PowerDevil sent later: QtDBus delivers an answer that arrives
+before its QDBusPendingCallWatcher exists by a queued call made when the
+watcher is created. So the signals are counted, and an answer to a
+question asked before PowerDevil's latest change of that value is
+dropped. When power-profiles-daemon leaves, keep what PowerDevil says
+(it follows the daemon itself); when PowerDevil leaves, clear it as
+before.
 
 Assisted-by: Claude Opus 5.5
 ---
- .../plugin/powerprofilescontrol.cpp           | 169 +++++++-----------
- .../plugin/powerprofilescontrol.h             |   2 +
- 2 files changed, 71 insertions(+), 100 deletions(-)
+ .../plugin/powerprofilescontrol.cpp           | 231 ++++++++++--------
+ .../plugin/powerprofilescontrol.h             |   7 +
+ 2 files changed, 132 insertions(+), 106 deletions(-)
 
 diff --git a/applets/batterymonitor/plugin/powerprofilescontrol.cpp b/applets/batterymonitor/plugin/powerprofilescontrol.cpp
-index 4e305a8b..21cfb76b 100644
+index 4e305a8b..f5536435 100644
 --- a/applets/batterymonitor/plugin/powerprofilescontrol.cpp
 +++ b/applets/batterymonitor/plugin/powerprofilescontrol.cpp
-@@ -51,6 +51,8 @@ PowerProfilesControl::PowerProfilesControl(QObject *parent)
+@@ -10,6 +10,7 @@
+ 
+ #include <QDBusConnectionInterface>
+ #include <QDBusInterface>
++#include <QDBusMessage>
+ #include <QDBusMetaType>
+ #include <QDBusPendingCallWatcher>
+ #include <QDBusReply>
+@@ -51,6 +52,8 @@ PowerProfilesControl::PowerProfilesControl(QObject *parent)
  
      setTlpInstalled(!QStandardPaths::findExecutable(QStringLiteral("tlp")).isEmpty());
  
@@ -39,7 +50,7 @@ index 4e305a8b..21cfb76b 100644
      // If it's up and running already, let's cache it
      if (QDBusConnection::sessionBus().interface()->isServiceRegistered(SOLID_POWERMANAGEMENT_SERVICE)
          || QDBusConnection::systemBus().interface()->isServiceRegistered(UPOWER_POWERPROFILE_SERVICE)) {
-@@ -62,6 +64,65 @@ PowerProfilesControl::~PowerProfilesControl()
+@@ -62,6 +65,90 @@ PowerProfilesControl::~PowerProfilesControl()
  {
  }
  
@@ -52,7 +63,7 @@ index 4e305a8b..21cfb76b 100644
 +                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
 +                                               QStringLiteral("configuredProfileChanged"),
 +                                               this,
-+                                               SLOT(updatePowerProfileConfiguredProfile(QString)))) {
++                                               SLOT(onPowerDevilSignal(QDBusMessage)))) {
 +        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to current profile changes via dbus";
 +    }
 +
@@ -61,7 +72,7 @@ index 4e305a8b..21cfb76b 100644
 +                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
 +                                               QStringLiteral("currentProfileChanged"),
 +                                               this,
-+                                               SLOT(updatePowerProfileCurrentProfile(QString)))) {
++                                               SLOT(onPowerDevilSignal(QDBusMessage)))) {
 +        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to current profile changes via dbus";
 +    }
 +
@@ -70,7 +81,7 @@ index 4e305a8b..21cfb76b 100644
 +                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
 +                                               QStringLiteral("profileChoicesChanged"),
 +                                               this,
-+                                               SLOT(updatePowerProfileChoices(QStringList)))) {
++                                               SLOT(onPowerDevilSignal(QDBusMessage)))) {
 +        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to profile choices changes via dbus";
 +    }
 +
@@ -79,7 +90,7 @@ index 4e305a8b..21cfb76b 100644
 +                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
 +                                               QStringLiteral("performanceInhibitedReasonChanged"),
 +                                               this,
-+                                               SLOT(updatePowerProfilePerformanceInhibitedReason(QString)))) {
++                                               SLOT(onPowerDevilSignal(QDBusMessage)))) {
 +        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to inhibition reason changes via dbus";
 +    }
 +
@@ -88,7 +99,7 @@ index 4e305a8b..21cfb76b 100644
 +                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
 +                                               QStringLiteral("performanceDegradedReasonChanged"),
 +                                               this,
-+                                               SLOT(updatePowerProfilePerformanceDegradedReason(QString)))) {
++                                               SLOT(onPowerDevilSignal(QDBusMessage)))) {
 +        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to degradation reason changes via dbus";
 +    }
 +
@@ -97,15 +108,118 @@ index 4e305a8b..21cfb76b 100644
 +                                               QStringLiteral("org.kde.Solid.PowerManagement.Actions.PowerProfile"),
 +                                               QStringLiteral("profileHoldsChanged"),
 +                                               this,
-+                                               SLOT(updatePowerProfileHolds(QList<QVariantMap>)))) {
++                                               SLOT(onPowerDevilSignal(QDBusMessage)))) {
 +        qCDebug(APPLETS::BATTERYMONITOR) << "error connecting to profile hold changes via dbus";
++    }
++}
++
++void PowerProfilesControl::onPowerDevilSignal(const QDBusMessage &message)
++{
++    // Counted per signal: an answer to a question asked before PowerDevil's latest change of that value is older than the
++    // change, and QtDBus can deliver it after the signal (an answer that arrives before its QDBusPendingCallWatcher exists
++    // is delivered by a queued call made when the watcher is created)
++    const QString member = message.member();
++    ++m_changes[member];
++    const QVariant value = message.arguments().value(0);
++    if (member == QLatin1String("profileChoicesChanged")) {
++        updatePowerProfileChoices(value.toStringList());
++    } else if (member == QLatin1String("configuredProfileChanged")) {
++        updatePowerProfileConfiguredProfile(value.toString());
++    } else if (member == QLatin1String("currentProfileChanged")) {
++        updatePowerProfileCurrentProfile(value.toString());
++    } else if (member == QLatin1String("performanceInhibitedReasonChanged")) {
++        updatePowerProfilePerformanceInhibitedReason(value.toString());
++    } else if (member == QLatin1String("performanceDegradedReasonChanged")) {
++        updatePowerProfilePerformanceDegradedReason(value.toString());
++    } else if (member == QLatin1String("profileHoldsChanged")) {
++        QList<QVariantMap> holds;
++        value.value<QDBusArgument>() >> holds;
++        updatePowerProfileHolds(holds);
 +    }
 +}
 +
  void PowerProfilesControl::onServiceRegistered()
  {
      if (QDBusConnection::systemBus().interface()->isServiceRegistered(UPOWER_POWERPROFILE_SERVICE)
-@@ -163,60 +224,6 @@ void PowerProfilesControl::onServiceRegistered()
+@@ -72,7 +159,11 @@ void PowerProfilesControl::onServiceRegistered()
+                                                                      QStringLiteral("profileChoices"));
+         QDBusPendingCall profileChoicesCall = QDBusConnection::sessionBus().asyncCall(profileChoices);
+         auto profileChoicesWatcher = new QDBusPendingCallWatcher(profileChoicesCall, this);
+-        connect(profileChoicesWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
++        connect(profileChoicesWatcher, &QDBusPendingCallWatcher::finished, this, [this, asked = m_changes.value(QStringLiteral("profileChoicesChanged"))](QDBusPendingCallWatcher *watcher) {
++            if (m_changes.value(QStringLiteral("profileChoicesChanged")) != asked) {
++                watcher->deleteLater(); // PowerDevil has said it changed since: its signal is newer than this answer
++                return;
++            }
+             QDBusReply<QStringList> reply = *watcher;
+ 
+             if (reply.isValid()) {
+@@ -89,7 +180,11 @@ void PowerProfilesControl::onServiceRegistered()
+                                                                         QStringLiteral("configuredProfile"));
+         QDBusPendingCall configuredProfileCall = QDBusConnection::sessionBus().asyncCall(configuredProfile);
+         auto configuredProfileWatcher = new QDBusPendingCallWatcher(configuredProfileCall, this);
+-        connect(configuredProfileWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
++        connect(configuredProfileWatcher, &QDBusPendingCallWatcher::finished, this, [this, asked = m_changes.value(QStringLiteral("configuredProfileChanged"))](QDBusPendingCallWatcher *watcher) {
++            if (m_changes.value(QStringLiteral("configuredProfileChanged")) != asked) {
++                watcher->deleteLater(); // PowerDevil has said it changed since: its signal is newer than this answer
++                return;
++            }
+             QDBusReply<QString> reply = *watcher;
+             if (reply.isValid()) {
+                 updatePowerProfileConfiguredProfile(reply.value());
+@@ -105,7 +200,11 @@ void PowerProfilesControl::onServiceRegistered()
+                                                                      QStringLiteral("currentProfile"));
+         QDBusPendingCall currentProfileCall = QDBusConnection::sessionBus().asyncCall(currentProfile);
+         auto currentProfileWatcher = new QDBusPendingCallWatcher(currentProfileCall, this);
+-        connect(currentProfileWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
++        connect(currentProfileWatcher, &QDBusPendingCallWatcher::finished, this, [this, asked = m_changes.value(QStringLiteral("currentProfileChanged"))](QDBusPendingCallWatcher *watcher) {
++            if (m_changes.value(QStringLiteral("currentProfileChanged")) != asked) {
++                watcher->deleteLater(); // PowerDevil has said it changed since: its signal is newer than this answer
++                return;
++            }
+             QDBusReply<QString> reply = *watcher;
+             if (reply.isValid()) {
+                 updatePowerProfileCurrentProfile(reply.value());
+@@ -121,7 +220,11 @@ void PowerProfilesControl::onServiceRegistered()
+                                                                        QStringLiteral("performanceInhibitedReason"));
+         QDBusPendingCall inhibitionReasonCall = QDBusConnection::sessionBus().asyncCall(inhibitionReason);
+         auto inhibitionReasonWatcher = new QDBusPendingCallWatcher(inhibitionReasonCall, this);
+-        connect(inhibitionReasonWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
++        connect(inhibitionReasonWatcher, &QDBusPendingCallWatcher::finished, this, [this, asked = m_changes.value(QStringLiteral("performanceInhibitedReasonChanged"))](QDBusPendingCallWatcher *watcher) {
++            if (m_changes.value(QStringLiteral("performanceInhibitedReasonChanged")) != asked) {
++                watcher->deleteLater(); // PowerDevil has said it changed since: its signal is newer than this answer
++                return;
++            }
+             QDBusReply<QString> reply;
+             if (reply.isValid()) {
+                 updatePowerProfilePerformanceInhibitedReason(reply.value());
+@@ -137,7 +240,11 @@ void PowerProfilesControl::onServiceRegistered()
+                                                                      QStringLiteral("performanceDegradedReason"));
+         QDBusPendingCall degradedReasonCall = QDBusConnection::sessionBus().asyncCall(inhibitionReason);
+         auto degradedReasonWatcher = new QDBusPendingCallWatcher(degradedReasonCall, this);
+-        connect(degradedReasonWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
++        connect(degradedReasonWatcher, &QDBusPendingCallWatcher::finished, this, [this, asked = m_changes.value(QStringLiteral("performanceDegradedReasonChanged"))](QDBusPendingCallWatcher *watcher) {
++            if (m_changes.value(QStringLiteral("performanceDegradedReasonChanged")) != asked) {
++                watcher->deleteLater(); // PowerDevil has said it changed since: its signal is newer than this answer
++                return;
++            }
+             QDBusReply<QString> reply = *watcher;
+             if (reply.isValid()) {
+                 updatePowerProfilePerformanceDegradedReason(reply.value());
+@@ -153,7 +260,11 @@ void PowerProfilesControl::onServiceRegistered()
+                                                                    QStringLiteral("profileHolds"));
+         QDBusPendingCall profileHoldsCall = QDBusConnection::sessionBus().asyncCall(profileHolds);
+         auto profileHoldsWatcher = new QDBusPendingCallWatcher(profileHoldsCall, this);
+-        connect(profileHoldsWatcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
++        connect(profileHoldsWatcher, &QDBusPendingCallWatcher::finished, this, [this, asked = m_changes.value(QStringLiteral("profileHoldsChanged"))](QDBusPendingCallWatcher *watcher) {
++            if (m_changes.value(QStringLiteral("profileHoldsChanged")) != asked) {
++                watcher->deleteLater(); // PowerDevil has said it changed since: its signal is newer than this answer
++                return;
++            }
+             QDBusReply<QList<QVariantMap>> reply = *watcher;
+             if (reply.isValid()) {
+                 updatePowerProfileHolds(reply.value());
+@@ -163,60 +274,6 @@ void PowerProfilesControl::onServiceRegistered()
              watcher->deleteLater();
          });
  
@@ -166,7 +280,7 @@ index 4e305a8b..21cfb76b 100644
          m_isPowerProfileDaemonInstalled = true;
          Q_EMIT isPowerProfileDaemonInstalledChanged(true);
      }
-@@ -224,58 +231,20 @@ void PowerProfilesControl::onServiceRegistered()
+@@ -224,58 +281,20 @@ void PowerProfilesControl::onServiceRegistered()
  
  void PowerProfilesControl::onServiceUnregistered(const QString &serviceName)
  {
@@ -234,14 +348,34 @@ index 4e305a8b..21cfb76b 100644
          Q_EMIT isPowerProfileDaemonInstalledChanged(false);
      }
 diff --git a/applets/batterymonitor/plugin/powerprofilescontrol.h b/applets/batterymonitor/plugin/powerprofilescontrol.h
-index 76392ac5..cef10abe 100644
+index 76392ac5..62d1d3e9 100644
 --- a/applets/batterymonitor/plugin/powerprofilescontrol.h
 +++ b/applets/batterymonitor/plugin/powerprofilescontrol.h
-@@ -93,6 +93,8 @@ private:
+@@ -8,7 +8,9 @@
+ 
+ #include "applicationdata_p.h"
+ 
++#include <QDBusMessage>
+ #include <QDBusPendingCall>
++#include <QHash>
+ #include <QObject>
+ #include <QObjectBindableProperty>
+ #include <QStringList>
+@@ -57,6 +59,7 @@ private:
+     QBindable<bool> bindableIsTlpInstalled();
+ 
+ private Q_SLOTS:
++    void onPowerDevilSignal(const QDBusMessage &message);
+     void onServiceRegistered();
+     void onServiceUnregistered(const QString &serviceName);
+ 
+@@ -93,6 +96,10 @@ private:
      Q_OBJECT_BINDABLE_PROPERTY(PowerProfilesControl, QList<QVariantMap>, m_profileHolds, &PowerProfilesControl::profileHoldsChanged)
      Q_OBJECT_BINDABLE_PROPERTY_WITH_ARGS(PowerProfilesControl, bool, m_isTlpInstalled, false, &PowerProfilesControl::isTlpInstallChanged)
  
 +    void connectToPowerDevil();
++
++    QHash<QString, quint64> m_changes; // PowerDevil's change signals received, per signal
 +
      std::unique_ptr<QDBusServiceWatcher> m_solidWatcher;
      std::unique_ptr<QDBusServiceWatcher> m_powerProfileWatcher;
