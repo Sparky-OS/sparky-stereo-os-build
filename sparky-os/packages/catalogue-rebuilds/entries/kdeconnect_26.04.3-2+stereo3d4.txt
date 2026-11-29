@@ -6,6 +6,8 @@ kdeconnect (26.04.3-2+stereo3d4) unstable; urgency=medium
     with it (the app's "Nearby over Bluetooth", kdeconnect-cli
     --pair-bluetooth); KDE Connect's own pairing request follows. An
     attempt nobody asked for is not repeated. (row 990)
+  * Bluetooth: every discovery round reports what is nearby (Qt keeps a
+    service it found and does not report it again unless cleared).
   * The pairing request says what accepting grants.
   * setLinkProviderState: an unknown name is answered with an error
     instead of a crash; the provider's display name is accepted (Rob

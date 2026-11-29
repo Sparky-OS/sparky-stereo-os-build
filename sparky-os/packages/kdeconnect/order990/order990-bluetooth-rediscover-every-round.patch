@@ -1,0 +1,35 @@
+Description: Bluetooth: report in every discovery round what is nearby
+ QBluetoothServiceDiscoveryAgent keeps the services it found across
+ start() calls and does not report a known one again
+ (isDuplicatedService()), so the list of devices nearby kept a device
+ for one round only: the next round, which reported nothing new,
+ dropped it. Clear the agent's results before each round (clear() also
+ empties the UUID filter, so it is set again), and skip a round while
+ the previous one still runs. Measured in the two-computer rig: each
+ computer reported the other's service once and its list was empty from
+ the second round on.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde master, merge requests and bugs.kde.org searched 2026-11-28 (see the recipe README)
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-29
+---
+diff --git a/core/backends/bluetooth/bluetoothlinkprovider.cpp b/core/backends/bluetooth/bluetoothlinkprovider.cpp
+index b721de865..8fd927eca 100644
+--- a/core/backends/bluetooth/bluetoothlinkprovider.cpp
++++ b/core/backends/bluetooth/bluetoothlinkprovider.cpp
+@@ -42,6 +42,13 @@ void BluetoothLinkProvider::onStartDiscovery()
+ {
+     if (!mDisabled && mServiceDiscoveryAgent != nullptr) {
+         qCDebug(KDECONNECT_CORE) << "BluetoothLinkProvider::onStartDiscovery executed";
++        if (mServiceDiscoveryAgent->isActive()) {
++            return; // the previous round is still running
++        }
++        // QBluetoothServiceDiscoveryAgent keeps what it found and never reports a known service again, so without this a
++        // device was listed in one round only and dropped by the next; clear() also empties the UUID filter
++        mServiceDiscoveryAgent->clear();
++        mServiceDiscoveryAgent->setUuidFilter(mServiceUuid);
+         mSeenThisRound.clear();
+         mServiceDiscoveryAgent->start();
+     }
