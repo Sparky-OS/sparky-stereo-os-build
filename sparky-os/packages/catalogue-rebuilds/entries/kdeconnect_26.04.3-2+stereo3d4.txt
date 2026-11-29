@@ -11,6 +11,8 @@ kdeconnect (26.04.3-2+stereo3d4) unstable; urgency=medium
   * Bluetooth: a packet that came with the identity packet is read (the
     pairing request a person's Pair sends at once could wait unread).
   * The person is told when a pairing they asked for over Bluetooth fails.
+  * Bluetooth: packets that come before the device listens to its link are
+    kept and given to it (the pairing request could be lost).
   * The pairing request says what accepting grants.
   * setLinkProviderState: an unknown name is answered with an error
     instead of a crash; the provider's display name is accepted (Rob
