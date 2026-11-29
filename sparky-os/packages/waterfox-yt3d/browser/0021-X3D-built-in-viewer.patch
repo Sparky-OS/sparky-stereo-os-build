@@ -625,6 +625,30 @@ index eb0daa1c..86506410 100644
      }
    }
    mStereoCameraSiteAllowed = allowed;
+diff --git a/dom/vr/XRSession.cpp b/dom/vr/XRSession.cpp
+index 98892a29..3f8f8b6d 100644
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -726,6 +726,19 @@ void XRSession::StartFrame() {
+     return;
+   }
+ 
++  // The built-in X3D viewer's engine needs a viewer pose on its first
++  // callback. Queue that callback until the flat display's depth policy has
++  // arrived from the parent, without changing the cadence of author pages.
++  if (mFlatCanvas && !mFlatDepth.mReady &&
++      StaticPrefs::dom_vr_flat_eye_separation_mm() <= 0) {
++    nsAutoCString origin;
++    mFlatCanvas->NodePrincipal()->GetOriginNoSuffix(origin);
++    if (origin.EqualsLiteral("resource://x3d.viewer") &&
++        !GetWindowViews().mReady) {
++      return;
++    }
++  }
++
+   // Determine timestamp for the callbacks
+   TimeStamp nowTime = TimeStamp::Now();
+   mozilla::TimeDuration duration = nowTime - mStartTimeStamp;
 diff --git a/uriloader/exthandler/nsExternalHelperAppService.cpp b/uriloader/exthandler/nsExternalHelperAppService.cpp
 index 1eab4014..70f58fef 100644
 --- a/uriloader/exthandler/nsExternalHelperAppService.cpp
