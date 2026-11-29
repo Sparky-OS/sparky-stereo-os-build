@@ -70,6 +70,7 @@ SOURCES = {
     'kdenlive-order74.po.patch': ('kdenlive', None),
     'kdenlive-order74-timing.po.patch': ('kdenlive', None),
     'krita-order148b-canvas-per-eye.po.patch': ('krita', None),
+    'krita-order148b-depth-layers.po.patch': ('krita', None),
     'kscreen-screensavers-link.po.patch': ('kscreen', None),
     'kscreenlocker-screensavers-link.po.patch': ('kscreenlocker', None),
     'plasma-workspace-screensavers-link.po.patch': ('plasma-workspace', None),

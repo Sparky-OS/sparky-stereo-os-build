@@ -1,0 +1,762 @@
+From 32ff83fd29c4a5f6f3d37ec1db4302019aacf091 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 28 Nov 2026 19:14:03 -0300
+Subject: [PATCH 19/20] Show each eye an image's depth layers moved by half
+ their depth
+Forwarded: no, Krita's README sets a moratorium on AI-assisted contributions; carried in the edition's fork,
+ https://invent.kde.org/danielcamposramos/krita
+
+A document with depth layers is a stereo document: each eye's picture is
+the image composited as Krita's merger composites it, layer by layer
+through each layer's projection plane, with every layer in a depth layer
+moved sideways by that eye's share of the depth (the left eye -d/2, the
+right eye +d/2: doubling, never cameras). A whole move applies the layer's
+own plane onto the eye's picture with its origin moved (composite op,
+opacity, channel flags and layer style as they are); a fractional move is
+the shared model's stereo_depth_shift_rgba() on the layer's projection,
+its colour channels three at a time beside the alpha channel, then
+composited as KisLayerProjectionPlane composites a layer. A group whose
+layers are all at one depth moves as one picture; a group holding depth
+layers at other depths is composited again from its layers.
+
+The pictures feed milestone 1's per-eye texture sets and reach Stereo
+KWin as the one declared side-by-side pair; a change is made again as far
+as the largest depth reaches now or reached before. With eye layers, each
+eye's own layer lies under the depth layers; a packed picture keeps its
+depth layers at the screen. What a picture cannot show as it is (a layer
+style or a colour space moved by the nearest whole pixel, a group's masks
+and style left out) is said in the log and on the canvas.
+
+The depth is the picture's own: zoom scales it as it scales the picture,
+and nothing rescales it by the window or the canvas.
+
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ libs/ui/CMakeLists.txt                     |   7 +-
+ libs/ui/KisViewManager.cpp                 |  12 +
+ libs/ui/KisViewManager.h                   |   1 +
+ libs/ui/canvas/KisStereoDepthComposer.cpp  | 318 +++++++++++++++++++++
+ libs/ui/canvas/KisStereoDepthComposer.h    |  41 +++
+ libs/ui/canvas/kis_canvas2.cpp             |  66 ++++-
+ libs/ui/canvas/kis_canvas2.h               |  15 +-
+ libs/ui/opengl/KisOpenGLCanvasRenderer.cpp |  49 +++-
+ 8 files changed, 499 insertions(+), 10 deletions(-)
+ create mode 100644 libs/ui/canvas/KisStereoDepthComposer.cpp
+ create mode 100644 libs/ui/canvas/KisStereoDepthComposer.h
+
+diff --git a/libs/ui/CMakeLists.txt b/libs/ui/CMakeLists.txt
+index 72dc85e5..59c0b27b 100644
+--- a/libs/ui/CMakeLists.txt
++++ b/libs/ui/CMakeLists.txt
+@@ -355,6 +355,7 @@ set(kritaui_LIB_SRCS
+     input/kis_gamma_exposure_action.cpp
+     input/KisPopupWidgetAction.cpp
+     input/kis_change_primary_setting_action.cpp
++    input/kis_depth_layer_action.cpp
+     input/kis_abstract_shortcut.cpp
+     input/kis_native_gesture_shortcut.cpp
+     input/kis_single_action_shortcut.cpp
+@@ -773,9 +774,11 @@ endif()
+ # that file in the shared per-file store, its shape) and the program's 3D options, Enable 3D and the
+ # 3D Input Format, in the words every program on the layer shares
+ if (QT_MAJOR_VERSION STREQUAL "6" AND UNIX AND NOT APPLE AND NOT ANDROID)
+-    find_package(StereoLayer 1.22 REQUIRED CONFIG)
++    find_package(StereoLayer 1.24 REQUIRED CONFIG)
+     target_compile_definitions(kritaui PRIVATE KRITA_HAS_STEREO_LAYER)
+-    target_link_libraries(kritaui PRIVATE Stereo::Layer)
++    target_link_libraries(kritaui PRIVATE Stereo::Layer Stereo::Policy)
++    # each eye's picture of an image with depth layers (libs/image's KisDepthLayer)
++    target_sources(kritaui PRIVATE canvas/KisStereoDepthComposer.cpp)
+ endif()
+ 
+ # A stereo canvas under Qt's Wayland platform is a subsurface below the window, which needs
+diff --git a/libs/ui/KisViewManager.cpp b/libs/ui/KisViewManager.cpp
+index f3159581..e47e5052 100644
+--- a/libs/ui/KisViewManager.cpp
++++ b/libs/ui/KisViewManager.cpp
+@@ -525,6 +525,10 @@ void KisViewManager::setCurrentView(KisView *view)
+             if (!kisCanvas->canvasDepthNote().isEmpty()) {
+                 slotCanvasDepthNote(kisCanvas->canvasDepthNote());
+             }
++            d->viewConnections.addConnection(kisCanvas, &KisCanvas2::sigStereoDepthNoteChanged, this, &KisViewManager::slotStereoDepthNote, Qt::QueuedConnection);
++            if (!kisCanvas->stereoDepthNote().isEmpty()) {
++                slotStereoDepthNote(kisCanvas->stereoDepthNote());
++            }
+         }
+ 
+         d->viewConnections.addUniqueConnection(d->levelOfDetailAction, SIGNAL(toggled(bool)), canvasController, SLOT(slotToggleLevelOfDetailMode(bool)));
+@@ -1888,6 +1892,14 @@ void KisViewManager::slotCanvasDepthNote(const QString &note)
+     showFloatingMessage(note, QIcon(), 10000);
+ }
+ 
++void KisViewManager::slotStereoDepthNote(const QString &note)
++{
++    if (note.isEmpty()) return;
++
++    qWarning() << "stereo depth:" << note;
++    showFloatingMessage(note, QIcon(), 10000);
++}
++
+ void KisViewManager::slotResetRotation()
+ {
+     KisCanvasController *canvasController = d->currentImageView->canvasController();
+diff --git a/libs/ui/KisViewManager.h b/libs/ui/KisViewManager.h
+index 96bb8b8e..6da908ff 100644
+--- a/libs/ui/KisViewManager.h
++++ b/libs/ui/KisViewManager.h
+@@ -262,6 +262,7 @@ private Q_SLOTS:
+     void slotStereoInputChanged(const QStringList &paths);
+     void slotStereoDisplaySettings();
+     void slotCanvasDepthNote(const QString &note);
++    void slotStereoDepthNote(const QString &note);
+     void slotResetDisplay();
+     void slotCreateOpacityResource(bool isOpacityPresetMode, KoToolBase *tool);
+ private:
+diff --git a/libs/ui/canvas/KisStereoDepthComposer.cpp b/libs/ui/canvas/KisStereoDepthComposer.cpp
+new file mode 100644
+index 00000000..41bc7bcb
+--- /dev/null
++++ b/libs/ui/canvas/KisStereoDepthComposer.cpp
+@@ -0,0 +1,318 @@
++/*
++ *  SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#include "KisStereoDepthComposer.h"
++
++#include <cmath>
++#include <cstring>
++
++#include <QVector>
++
++#include <KoChannelInfo.h>
++#include <KoColorSpace.h>
++#include <KoCompositeOpRegistry.h>
++#include <KoConfig.h>
++#ifdef HAVE_OPENEXR
++#include <half.h>
++#endif
++
++#include <kis_depth_layer.h>
++#include <kis_group_layer.h>
++#include <kis_image.h>
++#include <kis_layer.h>
++#include <kis_layer_projection_plane.h>
++#include <kis_paint_device.h>
++#include <kis_painter.h>
++#include <kis_projection_leaf.h>
++
++#include <stereo-depth.h>
++
++namespace
++{
++// a fractional move reads three samples on each side (the shared model's Lanczos window of three lobes)
++const int ResamplingReach = 3;
++
++struct Channel {
++    int pos;
++    KoChannelInfo::enumChannelValueType type;
++};
++
++// bytes a sample takes in the shared model's buffer: half floats are handed over as floats
++int modelBytes(KoChannelInfo::enumChannelValueType type)
++{
++    switch (type) {
++    case KoChannelInfo::UINT8:
++        return 1;
++    case KoChannelInfo::UINT16:
++        return 2;
++    case KoChannelInfo::FLOAT32:
++        return 4;
++#ifdef HAVE_OPENEXR
++    case KoChannelInfo::FLOAT16:
++        return 4;
++#endif
++    default:
++        return 0;
++    }
++}
++
++void toModel(const quint8 *pixel, const Channel &c, quint8 *to)
++{
++    switch (c.type) {
++    case KoChannelInfo::UINT8:
++        *to = pixel[c.pos];
++        break;
++    case KoChannelInfo::UINT16:
++        memcpy(to, pixel + c.pos, 2);
++        break;
++#ifdef HAVE_OPENEXR
++    case KoChannelInfo::FLOAT16: {
++        half h;
++        memcpy(&h, pixel + c.pos, 2);
++        const float f = h;
++        memcpy(to, &f, 4);
++        break;
++    }
++#endif
++    default:
++        memcpy(to, pixel + c.pos, 4);
++        break;
++    }
++}
++
++void fromModel(const quint8 *from, const Channel &c, quint8 *pixel)
++{
++    switch (c.type) {
++    case KoChannelInfo::UINT8:
++        pixel[c.pos] = *from;
++        break;
++    case KoChannelInfo::UINT16:
++        memcpy(pixel + c.pos, from, 2);
++        break;
++#ifdef HAVE_OPENEXR
++    case KoChannelInfo::FLOAT16: {
++        float f;
++        memcpy(&f, from, 4);
++        const half h(f);
++        memcpy(pixel + c.pos, &h, 2);
++        break;
++    }
++#endif
++    default:
++        memcpy(pixel + c.pos, from, 4);
++        break;
++    }
++}
++
++/**
++ * @p src moved sideways by @p dx (fractional) over @p rect, by the shared model: its colour channels go
++ * three at a time beside the alpha channel through stereo_depth_shift_rgba() (Krita's samples are not
++ * premultiplied), each channel resampled against the same alpha. Null when the colour space's samples
++ * are of a kind the model does not take.
++ */
++KisPaintDeviceSP shiftedByModel(KisPaintDeviceSP src, const QRect &rect, double dx)
++{
++    const KoColorSpace *cs = src->colorSpace();
++    QVector<Channel> colours;
++    Channel alpha {-1, KoChannelInfo::UINT8};
++    KoChannelInfo::enumChannelValueType type = KoChannelInfo::OTHER;
++    for (const KoChannelInfo *info : cs->channels()) {
++        if (info->channelType() == KoChannelInfo::ALPHA) {
++            alpha = Channel {info->pos(), info->channelValueType()};
++        } else {
++            colours.append(Channel {info->pos(), info->channelValueType()});
++        }
++        if (type == KoChannelInfo::OTHER) {
++            type = info->channelValueType();
++        } else if (type != info->channelValueType()) {
++            return KisPaintDeviceSP();
++        }
++    }
++    const int bps = modelBytes(type);
++    if (!bps || colours.isEmpty()) {
++        return KisPaintDeviceSP();
++    }
++
++    const int pad = int(std::ceil(std::fabs(dx))) + ResamplingReach + 1;
++    const QRect area(rect.left() - pad, rect.top(), rect.width() + 2 * pad, rect.height());
++    const int pixelSize = cs->pixelSize();
++    const int count = area.width() * area.height();
++    QByteArray samples(count * pixelSize, 0);
++    src->readBytes(reinterpret_cast<quint8*>(samples.data()), area);
++    QByteArray moved = samples;
++
++    const int stride = area.width() * 4 * bps;
++    QByteArray in(area.height() * stride, 0);
++    QByteArray out(area.height() * stride, 0);
++    // an opaque alpha for a colour space without one
++    quint8 opaque[4];
++    if (bps == 1) {
++        opaque[0] = 0xff;
++    } else if (bps == 2) {
++        const quint16 one = 0xffff;
++        memcpy(opaque, &one, 2);
++    } else {
++        const float one = 1.0f;
++        memcpy(opaque, &one, 4);
++    }
++
++    for (int first = 0; first < colours.size(); first += 3) {
++        for (int i = 0; i < count; i++) {
++            const quint8 *pixel = reinterpret_cast<const quint8*>(samples.constData()) + i * pixelSize;
++            quint8 *rgba = reinterpret_cast<quint8*>(in.data()) + i * 4 * bps;
++            for (int k = 0; k < 3; k++) {
++                toModel(pixel, colours[qMin(first + k, colours.size() - 1)], rgba + k * bps);
++            }
++            if (alpha.pos >= 0) {
++                toModel(pixel, alpha, rgba + 3 * bps);
++            } else {
++                memcpy(rgba + 3 * bps, opaque, bps);
++            }
++        }
++        if (stereo_depth_shift_rgba(in.constData(), area.width(), area.height(), stride, bps, 0, dx, out.data()) < 0) {
++            return KisPaintDeviceSP();
++        }
++        for (int i = 0; i < count; i++) {
++            quint8 *pixel = reinterpret_cast<quint8*>(moved.data()) + i * pixelSize;
++            const quint8 *rgba = reinterpret_cast<const quint8*>(out.constData()) + i * 4 * bps;
++            for (int k = 0; k < 3 && first + k < colours.size(); k++) {
++                fromModel(rgba + k * bps, colours[first + k], pixel);
++            }
++            if (first == 0 && alpha.pos >= 0) {
++                fromModel(rgba + 3 * bps, alpha, pixel);
++            }
++        }
++    }
++
++    KisPaintDeviceSP device = new KisPaintDevice(cs);
++    device->writeBytes(reinterpret_cast<const quint8*>(moved.constData()), area);
++    return device;
++}
++
++/// Whether a visible layer under @p node is at a depth other than @p depth (a depth layer of another value)
++bool holdsOtherDepth(const KisNode *node, double depth)
++{
++    for (KisNodeSP child = node->firstChild(); child; child = child->nextSibling()) {
++        if (!child->visible() || !child->inherits("KisLayer")) continue;
++        double childDepth = depth;
++        if (const KisDepthLayer *layer = qobject_cast<const KisDepthLayer*>(child.data())) {
++            childDepth = layer->depth();
++        }
++        if (childDepth != depth || holdsOtherDepth(child.data(), childDepth)) {
++            return true;
++        }
++    }
++    return false;
++}
++
++/// @p leaf's projection plane applied onto @p dst over @p rect, its picture moved by @p dx
++void applyMoved(KisProjectionLeafSP leaf, KisPaintDeviceSP dst, const QRect &rect, double dx, KisStereoDepthComposer::Result *result)
++{
++    if (dx == 0.0) {
++        KisPainter gc(dst);
++        leaf->projectionPlane()->apply(&gc, rect);
++        return;
++    }
++
++    const bool whole = KisDepthLayer::shiftIsWhole(dx);
++    // the layer's own plane, or its layer style's (KisLayer::projectionPlane()); the plane classes are not exported, so
++    // the layer is asked which one it is
++    const KisLayer *layer = qobject_cast<const KisLayer*>(leaf->node().data());
++    const bool plainPlane = layer && static_cast<KisAbstractProjectionPlane*>(layer->internalProjectionPlane().data()) ==
++                                         leaf->projectionPlane().data();
++    KisPaintDeviceSP moved;
++    if (!whole && plainPlane) {
++        moved = shiftedByModel(leaf->projection(), rect, dx);
++    }
++
++    if (!moved) {
++        // a whole move: the layer's own plane (its composite op, opacity, channel flags, layer style)
++        // applied onto the eye's picture with the picture's origin moved the other way, so each sample
++        // lands dx further on
++        if (!whole) {
++            result->movedWhole = true;
++        }
++        const int n = int(std::lround(dx));
++        const QPoint origin = dst->offset();
++        dst->moveTo(origin.x() - n, origin.y());
++        {
++            KisPainter gc(dst);
++            leaf->projectionPlane()->apply(&gc, rect.translated(-n, 0));
++        }
++        dst->moveTo(origin);
++        return;
++    }
++
++    // a fractional move: the moved picture composited as KisLayerProjectionPlane composites the layer's own
++    KisNodeSP node = leaf->node();
++    QRect needRect = rect;
++    const QString op = node->compositeOpId();
++    if (op != COMPOSITE_COPY && op != COMPOSITE_DESTINATION_IN && op != COMPOSITE_DESTINATION_ATOP) {
++        needRect &= moved->extent();
++    }
++    if (needRect.isEmpty()) return;
++
++    KisPainter gc(dst);
++    gc.setChannelFlags(leaf->channelFlags());
++    gc.setCompositeOpId(op);
++    gc.setOpacityU8(leaf->opacity());
++    gc.bitBlt(needRect.topLeft(), moved, needRect);
++}
++
++void composeChildren(KisProjectionLeafSP parent, KisPaintDeviceSP dst, const QRect &rect, int eye, KisNodeSP skip,
++                     KisStereoDepthComposer::Result *result)
++{
++    for (KisProjectionLeafSP leaf = parent->firstChild(); leaf; leaf = leaf->nextSibling()) {
++        if (leaf->isOverlayProjectionLeaf()) {
++            // the global selection's overlay lies at the screen, over the picture
++            if (leaf->visible()) {
++                applyMoved(leaf, dst, rect, 0.0, result);
++            }
++            continue;
++        }
++        if (!leaf->isLayer() || !leaf->visible()) continue;
++
++        KisNodeSP node = leaf->node();
++        if (skip && node == skip) continue;
++
++        // a layer is at its nearest depth layer's depth, itself included: nesting never adds up
++        const double depth = KisDepthLayer::depthOf(node.data());
++
++        if (leaf->canHaveChildLayers() && holdsOtherDepth(node.data(), depth)) {
++            // a group holding depth layers at other depths: composited again from its layers, each at
++            // its own depth, then onto the picture as the group itself is
++            KisPaintDeviceSP group = new KisPaintDevice(leaf->original()->colorSpace());
++            group->setDefaultPixel(leaf->original()->defaultPixel());
++            composeChildren(leaf, group, rect, eye, KisNodeSP(), result);
++            const KisLayer *layer = qobject_cast<const KisLayer*>(node.data());
++            if (layer && (layer->hasEffectMasks() || layer->layerStyle())) {
++                result->groupEffectsLeftOut = true;
++            }
++            KisPainter gc(dst);
++            gc.setChannelFlags(leaf->channelFlags());
++            gc.setCompositeOpId(node->compositeOpId());
++            gc.setOpacityU8(leaf->opacity());
++            gc.bitBlt(rect.topLeft(), group, rect);
++            continue;
++        }
++
++        applyMoved(leaf, dst, rect, KisDepthLayer::eyeShift(depth, eye), result);
++    }
++}
++}
++
++void KisStereoDepthComposer::compose(KisImageSP image, int eye, const QRect &rect, KisPaintDeviceSP dst, KisNodeSP skip, Result *result)
++{
++    KisGroupLayerSP root = image->rootLayer();
++    // the picture starts as the image's own does: its background colour
++    dst->setDefaultPixel(root->defaultProjectionColor().convertedTo(dst->colorSpace()));
++    dst->clear(rect);
++    composeChildren(root->projectionLeaf(), dst, rect, eye, skip, result);
++}
++
++int KisStereoDepthComposer::reach(KisImageSP image)
++{
++    return int(std::ceil(KisDepthLayer::largestDepth(image->root().data()) / 2.0)) + ResamplingReach + 1;
++}
+diff --git a/libs/ui/canvas/KisStereoDepthComposer.h b/libs/ui/canvas/KisStereoDepthComposer.h
+new file mode 100644
+index 00000000..f2986d7d
+--- /dev/null
++++ b/libs/ui/canvas/KisStereoDepthComposer.h
+@@ -0,0 +1,41 @@
++/*
++ *  SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ *  SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#ifndef KIS_STEREO_DEPTH_COMPOSER_H
++#define KIS_STEREO_DEPTH_COMPOSER_H
++
++#include <QRect>
++
++#include "kis_types.h"
++
++/**
++ * Each eye's picture of an image with depth layers (KisDepthLayer): the image composited as Krita's own
++ * merger composites it, layer by layer through each layer's projection plane, with every layer in a
++ * depth layer moved sideways by that eye's share of the depth (doubling, never cameras). A whole move
++ * is a copy; a fractional one is the stereo layer's shared model (stereo_depth_shift_rgba()). A group
++ * whose layers are all at one depth is moved as one picture, its projection; a group that holds depth
++ * layers at other depths is composited again from its layers, each at its own depth.
++ */
++namespace KisStereoDepthComposer
++{
++struct Result {
++    /// a layer with a layer style, or in a colour space the shared model cannot move, was moved by the
++    /// whole pixel nearest its fractional move
++    bool movedWhole {false};
++    /// a group holding depth layers at other depths has effect masks or a layer style, not drawn per eye
++    bool groupEffectsLeftOut {false};
++};
++
++/**
++ * Composes eye @p eye (0 left, 1 right) of @p image over @p rect into @p dst (in the image's colour
++ * space), leaving out the top-level layer @p skip (the other eye's "Left eye" or "Right eye" layer)
++ */
++void compose(KisImageSP image, int eye, const QRect &rect, KisPaintDeviceSP dst, KisNodeSP skip, Result *result);
++
++/// How far beyond a changed rectangle each eye's picture of it can reach, in image pixels
++int reach(KisImageSP image);
++}
++
++#endif
+diff --git a/libs/ui/canvas/kis_canvas2.cpp b/libs/ui/canvas/kis_canvas2.cpp
+index cdde70c5..523221b6 100644
+--- a/libs/ui/canvas/kis_canvas2.cpp
++++ b/libs/ui/canvas/kis_canvas2.cpp
+@@ -115,6 +115,9 @@
+ #include <KisPlatformPluginInterfaceFactory.h>
+ #include <KisMultiSurfaceStateManager.h>
+ #include <KisCanvasState.h>
++#ifdef KRITA_HAS_DEPTH_LAYERS
++#include <kis_depth_layer.h>
++#endif
+ 
+ 
+ namespace {
+@@ -269,6 +272,10 @@ public:
+     bool stereoEnabled {true};
+     KisNodeWSP stereoEyeLayers[2];
+     QString stereoFlatReason;
++    bool stereoHasDepthLayers {false};
++    bool stereoDepthMovedWhole {false};
++    bool stereoDepthGroupEffectsLeftOut {false};
++    QString stereoDepthNote;
+     QString canvasDepthNote;
+     // a document's layers change in bursts: the stereo document is looked at once they settle
+     KisSignalCompressor stereoSourceCompressor {200, KisSignalCompressor::POSTPONE};
+@@ -1435,6 +1442,12 @@ void KisCanvas2::updateStereoSource()
+         }
+     }
+ 
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    const bool hasDepthLayers = image && KisDepthLayer::hasDepthLayers(image->root().data());
++#else
++    const bool hasDepthLayers = false;
++#endif
++
+     if (eyes[0] && eyes[1]) {
+         source = StereoSource::EyeLayers;
+     } else {
+@@ -1458,18 +1471,24 @@ void KisCanvas2::updateStereoSource()
+             }
+         }
+ #endif
++        if (source == StereoSource::None && hasDepthLayers) {
++            source = StereoSource::DepthLayers;
++        }
+     }
+ 
+     const bool changed = source != m_d->stereoSource || rightEyeFirst != m_d->stereoRightEyeFirst ||
+-                         KisNodeSP(m_d->stereoEyeLayers[0]) != eyes[0] || KisNodeSP(m_d->stereoEyeLayers[1]) != eyes[1];
++                         KisNodeSP(m_d->stereoEyeLayers[0]) != eyes[0] || KisNodeSP(m_d->stereoEyeLayers[1]) != eyes[1] ||
++                         hasDepthLayers != m_d->stereoHasDepthLayers;
+ 
++    m_d->stereoHasDepthLayers = hasDepthLayers;
+     m_d->stereoSource = source;
+     m_d->stereoRightEyeFirst = rightEyeFirst;
+     m_d->stereoEyeLayers[0] = eyes[0];
+     m_d->stereoEyeLayers[1] = eyes[1];
+ 
+     if (changed) {
+-        dbgUI << "stereo document:" << int(source) << "right eye first" << rightEyeFirst;
++        dbgUI << "stereo document:" << int(source) << "right eye first" << rightEyeFirst << "depth layers" << hasDepthLayers;
++        updateStereoDepthNote();
+         Q_EMIT sigStereoChanged();
+         if (m_d->canvasWidget) {
+             updateCanvas();
+@@ -1492,6 +1511,7 @@ void KisCanvas2::setStereoEnabled(bool enabled)
+     if (enabled == m_d->stereoEnabled) return;
+ 
+     m_d->stereoEnabled = enabled;
++    updateStereoDepthNote();
+     Q_EMIT sigStereoChanged();
+     updateCanvas();
+ }
+@@ -1519,6 +1539,48 @@ QRect KisCanvas2::stereoViewRect(int eye) const
+     return QRect(bounds.x() + (secondHalf ? half : 0), bounds.y(), half, bounds.height());
+ }
+ 
++bool KisCanvas2::stereoHasDepthLayers() const
++{
++    return m_d->stereoHasDepthLayers;
++}
++
++void KisCanvas2::setStereoDepthComposition(bool movedWhole, bool groupEffectsLeftOut)
++{
++    if (movedWhole == m_d->stereoDepthMovedWhole && groupEffectsLeftOut == m_d->stereoDepthGroupEffectsLeftOut) return;
++
++    m_d->stereoDepthMovedWhole = movedWhole;
++    m_d->stereoDepthGroupEffectsLeftOut = groupEffectsLeftOut;
++    updateStereoDepthNote();
++}
++
++QString KisCanvas2::stereoDepthNote() const
++{
++    return m_d->stereoDepthNote;
++}
++
++void KisCanvas2::updateStereoDepthNote()
++{
++    QStringList notes;
++    if (m_d->stereoHasDepthLayers && m_d->stereoEnabled) {
++        if (m_d->stereoSource == StereoSource::SideBySide || m_d->stereoSource == StereoSource::TopAndBottom) {
++            notes << i18n("This picture is packed side by side or top and bottom, which shows its two views: its depth layers are shown at the screen.");
++        } else {
++            if (m_d->stereoDepthMovedWhole) {
++                notes << i18n("A layer with a layer style, or in a color space whose samples cannot be moved by a fraction of a pixel, "
++                              "is shown in each eye moved by the whole pixel nearest its depth.");
++            }
++            if (m_d->stereoDepthGroupEffectsLeftOut) {
++                notes << i18n("The effects of a group layer that holds layers at another depth are not shown in 3D.");
++            }
++        }
++    }
++    const QString note = notes.join(QLatin1Char(' '));
++    if (note == m_d->stereoDepthNote) return;
++
++    m_d->stereoDepthNote = note;
++    Q_EMIT sigStereoDepthNoteChanged(note);
++}
++
+ KisNodeSP KisCanvas2::stereoEyeLayer(int eye) const
+ {
+     return m_d->stereoSource == StereoSource::EyeLayers ? KisNodeSP(m_d->stereoEyeLayers[eye == 1 ? 1 : 0]) : KisNodeSP();
+diff --git a/libs/ui/canvas/kis_canvas2.h b/libs/ui/canvas/kis_canvas2.h
+index 4fca3d09..0570fe43 100644
+--- a/libs/ui/canvas/kis_canvas2.h
++++ b/libs/ui/canvas/kis_canvas2.h
+@@ -230,8 +230,13 @@ public: // KisCanvas2 methods
+      * What the document is comes from its eye layers, else from the stereo layer's policy for its
+      * file: the file's mark, the person's choice for that file (View > 3D Input Format, kept in the
+      * shared per-file store, never in the file), then its shape. The window's Enable 3D shows it.
++     *
++     * A document with depth layers (KisDepthLayer) is a stereo document too: each eye sees every depth
++     * layer moved by that eye's share of its depth, and the rest at the screen; with eye layers, each
++     * eye's own layer lies under the depth layers. A packed picture keeps its depth layers at the
++     * screen, and says so.
+      */
+-    enum class StereoSource { None, SideBySide, TopAndBottom, EyeLayers };
++    enum class StereoSource { None, SideBySide, TopAndBottom, EyeLayers, DepthLayers };
+     StereoSource stereoSource() const;
+     /// The first half (or the "Left eye" layer's place) holds the right eye
+     bool stereoRightEyeFirst() const;
+@@ -244,6 +249,12 @@ public: // KisCanvas2 methods
+     QRect stereoViewRect(int eye) const;
+     /// The layer eye @p eye shows in a document with eye layers
+     KisNodeSP stereoEyeLayer(int eye) const;
++    /// The document has depth layers
++    bool stereoHasDepthLayers() const;
++    /// What the last eye's picture of the depth layers could not show as it is (KisStereoDepthComposer)
++    void setStereoDepthComposition(bool movedWhole, bool groupEffectsLeftOut);
++    /// What the depth layers' eye pictures leave out, said once (empty when nothing)
++    QString stereoDepthNote() const;
+     /// Looks at the document again: its file's choice, its layers or its size changed
+     void updateStereoSource();
+     /// Why the pair of a stereo document is shown flat, and how (empty while it is a pair)
+@@ -283,6 +294,7 @@ Q_SIGNALS:
+     /// The stereo document, Enable 3D or the pair's flat reason changed
+     void sigStereoChanged();
+     void sigCanvasDepthNoteChanged(const QString &note);
++    void sigStereoDepthNoteChanged(const QString &note);
+ 
+ public Q_SLOTS:
+ 
+@@ -369,6 +381,7 @@ private:
+     Q_DISABLE_COPY(KisCanvas2)
+ 
+     void requestCanvasUpdateMaybeCompressed();
++    void updateStereoDepthNote();
+     void connectCurrentCanvas();
+     void createCanvas(bool useOpenGL);
+     void createQPainterCanvas();
+diff --git a/libs/ui/opengl/KisOpenGLCanvasRenderer.cpp b/libs/ui/opengl/KisOpenGLCanvasRenderer.cpp
+index 1f0a4485..260595c9 100644
+--- a/libs/ui/opengl/KisOpenGLCanvasRenderer.cpp
++++ b/libs/ui/opengl/KisOpenGLCanvasRenderer.cpp
+@@ -42,6 +42,9 @@
+ #include <KoColorModelStandardIds.h>
+ #include "KisOpenGLBufferCircularStorage.h"
+ #include "kis_painting_tweaks.h"
++#ifdef KRITA_HAS_DEPTH_LAYERS
++#include "canvas/KisStereoDepthComposer.h"
++#endif
+ #include <KisOptimizedBrushOutline.h>
+ #include <KisDisplayConfig.h>
+ 
+@@ -119,6 +122,10 @@ public:
+     KisNodeWSP eyeTextureLayers[2];
+     QRect eyeTextureViews[2];
+     KisPaintDeviceSP eyeDevices[2];
++    // an eye's picture of an image with depth layers, made by KisStereoDepthComposer, and how far its last
++    // picture reached beyond a change (a smaller depth uncovers what a larger one covered)
++    bool eyeTextureDepth[2] {false, false};
++    int eyeDepthReach[2] {0, 0};
+     KisDisplayConfig displayConfig;
+     bool internalColorManagement {true};
+     QBitArray channelFlags;
+@@ -968,12 +975,17 @@ KisOpenGLImageTextures *KisOpenGLCanvasRenderer::eyeTextures(int eye)
+     // device of the eye's own, so its picture is what a 2D document of that view shows, and the
+     // texture filter never reaches the other eye's view at the seam or at the edges
+     const KisNodeSP layer = kisCanvas->stereoEyeLayer(eye);
+-    const QRect view = source == KisCanvas2::StereoSource::EyeLayers ? QRect() : kisCanvas->stereoViewRect(eye);
++    const bool packed = source == KisCanvas2::StereoSource::SideBySide || source == KisCanvas2::StereoSource::TopAndBottom;
++    const QRect view = packed ? kisCanvas->stereoViewRect(eye) : QRect();
+     if (source == KisCanvas2::StereoSource::EyeLayers && !layer) {
+         return nullptr;
+     }
++    // an image with depth layers: each eye's picture is the image with every depth layer moved by that eye's
++    // share of its depth, over its own eye layer when it has eye layers (a packed picture keeps them at the screen)
++    const bool depthLayers = !packed && kisCanvas->stereoHasDepthLayers();
+ 
+-    if (!d->eyeTextures[eye] || KisNodeSP(d->eyeTextureLayers[eye]) != layer || d->eyeTextureViews[eye] != view) {
++    if (!d->eyeTextures[eye] || KisNodeSP(d->eyeTextureLayers[eye]) != layer || d->eyeTextureViews[eye] != view ||
++        d->eyeTextureDepth[eye] != depthLayers) {
+         // made as the image's own textures are, in the canvas's context
+         KisOpenGLImageTexturesSP textures =
+             KisOpenGLImageTextures::createImageTextures(kisCanvas->image(),
+@@ -992,7 +1004,9 @@ KisOpenGLImageTextures *KisOpenGLCanvasRenderer::eyeTextures(int eye)
+         d->eyeTextures[eye] = textures;
+         d->eyeTextureLayers[eye] = layer;
+         d->eyeTextureViews[eye] = view;
+-        d->eyeDevices[eye] = layer ? KisPaintDeviceSP() : KisPaintDeviceSP(new KisPaintDevice(kisCanvas->image()->projection()->colorSpace()));
++        d->eyeTextureDepth[eye] = depthLayers;
++        d->eyeDepthReach[eye] = 0;
++        d->eyeDevices[eye] = layer && !depthLayers ? KisPaintDeviceSP() : KisPaintDeviceSP(new KisPaintDevice(kisCanvas->image()->projection()->colorSpace()));
+         refreshEye(eye, kisCanvas->image()->bounds());
+     }
+ 
+@@ -1006,6 +1020,26 @@ void KisOpenGLCanvasRenderer::refreshEye(int eye, const QRect &rect)
+     KisOpenGLImageTexturesSP textures = d->eyeTextures[eye];
+     KisNodeSP layer = d->eyeTextureLayers[eye];
+ 
++#ifdef KRITA_HAS_DEPTH_LAYERS
++    if (d->eyeTextureDepth[eye] && d->eyeDevices[eye]) {
++        // a change moves by each depth layer's share in this eye: its picture is made again as far as the
++        // largest share reaches now, or reached in the last picture
++        const int reach = KisStereoDepthComposer::reach(image);
++        const int widen = qMax(reach, d->eyeDepthReach[eye]);
++        d->eyeDepthReach[eye] = reach;
++        const QRect changed = rect.adjusted(-widen, 0, widen, 0) & bounds;
++        if (changed.isEmpty()) {
++            return;
++        }
++        KisStereoDepthComposer::Result result;
++        KisStereoDepthComposer::compose(image, eye, changed, d->eyeDevices[eye], layer ? canvas()->stereoEyeLayer(1 - eye) : KisNodeSP(), &result);
++        KisOpenGLUpdateInfoSP info = textures->updateInfoBuilder().buildUpdateInfo(changed, d->eyeDevices[eye], bounds, 0, true);
++        textures->recalculateCache(info, false);
++        canvas()->setStereoDepthComposition(result.movedWhole, result.groupEffectsLeftOut);
++        return;
++    }
++#endif
++
+     if (layer) {
+         KisOpenGLUpdateInfoSP info = textures->updateInfoBuilder().buildUpdateInfo(rect, layer->projection(), bounds, 0, true);
+         textures->recalculateCache(info, false);
+@@ -1036,8 +1070,11 @@ void KisOpenGLCanvasRenderer::refreshEyeTextures(const QRect &rect)
+         const KisNodeSP layer = kisCanvas->stereoEyeLayer(eye);
+         const bool packed = kisCanvas->stereoSource() == KisCanvas2::StereoSource::SideBySide ||
+                             kisCanvas->stereoSource() == KisCanvas2::StereoSource::TopAndBottom;
+-        const bool same = layer ? KisNodeSP(d->eyeTextureLayers[eye]) == layer
+-                                : packed && !d->eyeTextureLayers[eye] && d->eyeTextureViews[eye] == kisCanvas->stereoViewRect(eye);
++        const bool depthLayers = !packed && kisCanvas->stereoHasDepthLayers();
++        const bool same = d->eyeTextureDepth[eye] != depthLayers ? false
++                          : layer ? KisNodeSP(d->eyeTextureLayers[eye]) == layer
++                          : depthLayers ? !d->eyeTextureLayers[eye]
++                          : packed && !d->eyeTextureLayers[eye] && d->eyeTextureViews[eye] == kisCanvas->stereoViewRect(eye);
+         if (same) {
+             refreshEye(eye, rect);
+         }
+@@ -1052,6 +1089,8 @@ void KisOpenGLCanvasRenderer::dropEyeTextures()
+         d->eyeTextureLayers[eye] = nullptr;
+         d->eyeTextureViews[eye] = QRect();
+         d->eyeDevices[eye].clear();
++        d->eyeTextureDepth[eye] = false;
++        d->eyeDepthReach[eye] = 0;
+     }
+ }
+ 
