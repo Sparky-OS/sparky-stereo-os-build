@@ -1,4 +1,18 @@
 -------------------------------------------------------------------------------
+  Version 0.1.3 (2026-11-29)
+-------------------------------------------------------------------------------
+  * power-profiles-daemon is restarted as few times as can be (queue row 994): a restart ends every profile hold and
+    makes the desktop read its profiles again. It is restarted only when the running daemon's own command line
+    (/proc/PID/cmdline) differs from the one wanted; changes of who holds the processor within 5 seconds of each other
+    give one restart, and none when they end where they began; and when this service is itself restarted (its
+    postinst and its triggers do that at every install, upgrade or removal of CoreCtrl or LACT), the daemon keeps its
+    arguments and the next instance decides. Before, a swap of CoreCtrl for LACT restarted the daemon three times
+    within a minute. power-profiles-daemon has no runtime switch for a processor driver (0.30, and its main branch of
+    2026-11-27), so a real change of holder still costs one restart.
+  * The upgrade to this version still gives the settings back and takes them again once: the instance that stops is
+    the previous version's.
+
+-------------------------------------------------------------------------------
   Version 0.1.2 (2026-11-28)
 -------------------------------------------------------------------------------
   * An uninstalled CoreCtrl holds no settings. LACT only holds the graphics cards it manages.

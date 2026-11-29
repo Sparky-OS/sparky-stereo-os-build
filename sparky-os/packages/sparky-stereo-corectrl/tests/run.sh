@@ -4,7 +4,7 @@ set -u
 here=$(cd "$(dirname "$0")" && pwd)
 export PYTHONDONTWRITEBYTECODE=1
 status=0
-for t in decide person rule dropin tell unit catalogs; do
+for t in decide person rule dropin settle tell unit catalogs; do
 	echo "== $t"
 	python3 "$here/$t.py" || status=1
 done
