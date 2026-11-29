@@ -468,10 +468,10 @@ index 00000000..b4666bbf
 +}
 diff --git a/browser/components/x3dviewer/viewer.mjs b/browser/components/x3dviewer/viewer.mjs
 new file mode 100644
-index 00000000..5b719987
+index 00000000..aaace0b0
 --- /dev/null
 +++ b/browser/components/x3dviewer/viewer.mjs
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,95 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -540,14 +540,9 @@ index 00000000..5b719987
 +    document.addEventListener("MozX3DViewerCameraChanged", () => {
 +      // The first present can replace the canvas renderer. Draw again after
 +      // that transition even for a scene with no animation or input.
-+      let remaining = 3;
-+      function redraw() {
-+        browser.addBrowserEvent();
-+        if (--remaining > 0) {
-+          requestAnimationFrame(redraw);
-+        }
++      for (const delay of [0, 250, 500, 750, 1000]) {
++        setTimeout(() => browser.addBrowserEvent(), delay);
 +      }
-+      requestAnimationFrame(redraw);
 +    });
 +  } catch (error) {
 +    show("invalid");
