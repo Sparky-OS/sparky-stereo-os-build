@@ -108,7 +108,7 @@ index b13d732..250be62 100644
  Q_SIGNALS:
      void done(Result result);
 diff --git a/src/kded/helpers/requestconfirmation.cpp b/src/kded/helpers/requestconfirmation.cpp
-index a88a8f4..b7ef100 100644
+index a88a8f4..ca75b8e 100644
 --- a/src/kded/helpers/requestconfirmation.cpp
 +++ b/src/kded/helpers/requestconfirmation.cpp
 @@ -10,9 +10,21 @@
@@ -156,7 +156,7 @@ index a88a8f4..b7ef100 100644
 +        notification->setText(i18nc("%1 is the name of the other computer, %2 the PIN both show",
 +                                    "%1 asks to pair with this computer over Bluetooth for KDE Connect. Pairing lets the two computers connect "
 +                                    "over Bluetooth; KDE Connect then asks you to accept its own pairing, and sound between them starts only "
-+                                    "when you choose it. Pair only if someone started this pairing on %1 and it shows the PIN %2.",
++                                    "when you choose it. Pair only if someone started this pairing, here or on %1, and both show the PIN %2.",
 +                                    m_device->name().toHtmlEscaped(),
 +                                    m_pin));
 +        correctAction = notification->addAction(i18nc("Notification button: pair with the computer that asks", "Pair"));
