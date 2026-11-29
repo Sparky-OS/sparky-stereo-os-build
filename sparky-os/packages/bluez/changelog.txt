@@ -1,0 +1,6 @@
+bluez (5.88-1+stereo3d1) unstable; urgency=medium
+
+  * policy: a link to a bonded computer (class of device major class 1) no
+    longer connects its sound profiles by itself; the fallback of f3f03d7
+    stays for headsets, speakers and phones. Two computers paired for KDE
+    Connect stay without sound until a person connects it (row 990).
