@@ -22,7 +22,7 @@ Things learned from the first builds (2026-10-08), so that the next one does not
 
 - All three flavours carry Ben Hutchings's Debian wireless-regdb certificate patch from Debian linux 7.3.4-1, including Romain Perier's update. The two Debian certificates join the upstream keys in cfg80211 so the kernel can validate either signature from Debian's wireless-regdb package. Both signed-regdb configuration options stay enabled.
 - The full common series applied strictly to upstream v7.3.4 with 243 patch files on base and rt and 244 on v3. Proof without building the kernel used cfg80211 built as an external module against the published base build 18 headers.
-- In a KVM guest booted with the published build 18 image, the shipped module rejected the Debian signature and a BR hint left world rules in force. The external module accepted the same Debian pair and the BR hint loaded the country rules. Repeat the signed database and country-hint checks on the real images of every flavour before release.
+- In a KVM guest booted with the published build 18 image, the shipped module rejected the Debian signature and a BR hint left world rules in force. The external module accepted the same Debian pair, loaded the signed world's 755–928 MHz rule, and applied the BR hint. Repeat the signed database and country-hint checks on the real images of every flavour before release.
 
 ## What `build-inner.sh` checks before it succeeds
 

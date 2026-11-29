@@ -10,3 +10,6 @@ case "$1" in
     *) exit 0 ;;
 esac
 update-alternatives --quiet --remove regulatory.db /usr/lib/sparky-stereo-hardware/regulatory.db
+if [ "$1" = upgrade ]; then
+    sparky-stereo-problems clear sparky-stereo-hardware wireless-regdb-reload
+fi
