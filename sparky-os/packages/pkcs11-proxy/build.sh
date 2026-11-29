@@ -6,9 +6,11 @@
 # and offer a config place inside the settings pannels"). sparky-stereo-hardware's drop-in starts pkcs11-daemon with the
 # library decided from the tokens, readers and libraries present; /etc/default/pkcs11-daemon stays Debian's file, read
 # by the unit and never rewritten. So pkcs11-daemon depends on sparky-stereo-hardware (>= 0.1.48~), recommends
-# opensc-pkcs11 (readers and most tokens) and libpkcs11-proxy0 (the client the settings page reads the slots back
-# through), and only suggests libsofthsm2: SoftHSM is used where it is installed, never forced on a person with a
-# token (Debian's maintainer on #1152864: "a hard dependency on libsofthsm2 would be totally wrong here"). The
+# opensc-pkcs11 (readers and most tokens), libpkcs11-proxy0 (the client the settings page reads the slots back
+# through) and libsofthsm2: a recommendation, not the hard dependency Debian's maintainer called "totally wrong" on
+# #1152864. SoftHSM is used only with no token and no reader, never as the answer for a person with a token, and can be
+# left out or removed; Recommends (not Suggests) is what keeps it where an earlier version's Depends brought it in, since
+# apt's autoremove keeps what an installed package recommends and removes what it only suggests (measured). The
 # 0.4.1-5+sparky1 entry (ORDER 346c, item 140: Depends on libsofthsm2) is kept in the changelog before this one.
 # Debian's packaging stays as Debian has it; we add the relations, our changelog entries and the maintainer fields,
 # then Lean Code at +lc1.
@@ -52,16 +54,16 @@ assert match, 'no Depends in the pkcs11-daemon stanza'
 assert not re.compile(r'^(Recommends|Suggests):', re.M).search(text, stanza), 'Debian added relations: read them first'
 end = text.index('\n', match.end())
 text = (text[:match.end()] + ' sparky-stereo-hardware (>= 0.1.48~),' + text[match.end():end] +
-        '\nRecommends: opensc-pkcs11, libpkcs11-proxy0\nSuggests: libsofthsm2' + text[end:])
+        '\nRecommends: opensc-pkcs11, libpkcs11-proxy0, libsofthsm2' + text[end:])
 path.write_text(text)
 PY
 grep -A5 '^Package: pkcs11-daemon$' debian/control | grep -q 'Depends: sparky-stereo-hardware (>= 0.1.48~),'
-grep -A5 '^Package: pkcs11-daemon$' debian/control | grep -qx 'Suggests: libsofthsm2'
+grep -A5 '^Package: pkcs11-daemon$' debian/control | grep -qx 'Recommends: opensc-pkcs11, libpkcs11-proxy0, libsofthsm2'
 # the published 0.4.1-5+sparky1 entry as it was, then this version's
 dch --date 'Mon, 02 Nov 2026 12:15:16 +0000' --newversion 0.4.1-5+sparky1 --distribution mashtabba \
 	'pkcs11-daemon: /etc/default/pkcs11-daemon names SoftHSM'"'"'s library as PKCS11_LIB: depend on libsofthsm2 (the daemon stopped with "couldn'"'"'t open library").'
 dch --date "$SOURCE_DATE_RFC2822" --newversion "$VERSION" --distribution mashtabba \
-	'pkcs11-daemon serves the PKCS#11 library sparky-stereo-hardware decides from the tokens, readers and libraries present (row 498; Debian #1152864): depend on sparky-stereo-hardware (>= 0.1.48~) instead of libsofthsm2, recommend opensc-pkcs11 and libpkcs11-proxy0, suggest libsofthsm2 (used where it is installed, never forced on a person with a token).'
+	'pkcs11-daemon serves the PKCS#11 library sparky-stereo-hardware decides from the tokens, readers and libraries present (row 498; Debian #1152864): depend on sparky-stereo-hardware (>= 0.1.48~) instead of libsofthsm2, and recommend opensc-pkcs11, libpkcs11-proxy0 and libsofthsm2 (SoftHSM serves only with no token and no reader, never forced on a person with a token, and is kept where an earlier version brought it).'
 python3 "$REPRO" normalize-tree "$SOURCE_DATE_EPOCH" .
 dpkg-source -b . >/dev/null
 cd "$BUILD_ROOT"
