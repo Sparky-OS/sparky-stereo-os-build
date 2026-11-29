@@ -16,6 +16,8 @@ LOCAL = {
     "LOCAL2": "slow-boot-notice",
     "LOCAL3": "slow-unit-notice",
     "LOCAL4": "drive-notice",
+    "LOCAL5": "title",
+    "LOCAL6": "failed-unit",
 }
 
 
@@ -48,7 +50,8 @@ def main():
     for lang, catalogue in messages.items():
         (output / "messages" / f"{lang}.json").write_text(json.dumps(catalogue, ensure_ascii=False), encoding="utf-8")
         (output / "lang" / lang).write_text(
-            "".join(key + '="' + catalogue[value].replace('"', '\\"') + '"\n' for key, value in LOCAL.items()),
+            "".join(key + '="' + catalogue[value].replace("%1", "%s").replace('"', '\\"') + '"\n'
+                    for key, value in LOCAL.items()),
             encoding="utf-8",
         )
         suffix = "" if lang == "en" else f"[{lang}]"

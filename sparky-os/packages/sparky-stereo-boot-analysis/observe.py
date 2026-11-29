@@ -84,31 +84,41 @@ def units(reader, names):
     ]
 
 
-def job_problems(path, usable):
-    names = {item["unit"] for item in path if item["scope"] == "system"}
+def unfinished_jobs(limit, field, *matches):
     text = command(
         "journalctl", "-b", "--no-pager", "-o", "json",
-        "--output-fields=MESSAGE,UNIT,JOB_RESULT,JOB_TYPE", "_PID=1", "JOB_TYPE=start",
+        f"--output-fields=MESSAGE,{field},JOB_RESULT,JOB_TYPE", *matches, "JOB_TYPE=start",
     )
     messages = {}
     for line in text.splitlines():
         log = json.loads(line)
-        if timestamp(log) > usable or log.get("JOB_RESULT") in {None, "done"}:
+        if timestamp(log) > limit or log.get("JOB_RESULT") in {None, "done"}:
             continue
-        unit = log.get("UNIT")
+        unit = log.get(field)
         if isinstance(unit, str):
             messages.setdefault(unit, log)
+    return messages
+
+
+def job_problems(path, system_limit, usable, user):
+    jobs = {
+        "system": unfinished_jobs(system_limit, "UNIT", "_PID=1"),
+        "session": unfinished_jobs(usable, "USER_UNIT", "_COMM=systemd", f"_SYSTEMD_UNIT=user@{user}.service"),
+    }
+    system_units = {item["unit"] for item in path if item["scope"] == "system"}
     result = []
     contents = FSTAB.read_bytes()
     for device, entry in reportable_entries(contents):
-        timed_out = messages.get(device, {})
-        if device in names and timed_out.get("JOB_RESULT") == "timeout":
+        timed_out = jobs["system"].get(device, {})
+        if device in system_units and timed_out.get("JOB_RESULT") == "timeout":
             result.append({"kind": "drive-timeout", "unit": device, **entry,
                            "evidence": timed_out.get("MESSAGE", "")})
-    for unit in sorted(names.intersection(messages)):
-        log = messages[unit]
-        if unit.endswith(".service") and log["JOB_RESULT"] == "failed":
-            result.append({"kind": "failed-unit", "unit": unit, "evidence": log.get("MESSAGE", "")})
+    for item in path:
+        unit, scope = item["unit"], item["scope"]
+        log = jobs[scope].get(unit, {})
+        if unit.endswith(".service") and log.get("JOB_RESULT") == "failed":
+            result.append({"kind": "failed-unit", "unit": unit, "scope": scope,
+                           "evidence": log.get("MESSAGE", "")})
     return result
 
 
@@ -134,10 +144,11 @@ def snapshot():
         events = journal("_SYSTEMD_USER_UNIT=plasma-login-kwin_wayland.service", *KWIN,
                          pattern=r"^js: SPARKY_BOOT_GREETER$")
         greeter = first(events, identifier, ("plasma-login-kwin_wayland.service",), GREETER, latest=session_start)
+    system_limit = timestamp(greeter) or session_start
     phases = boot_phases(properties(("systemctl", "show"), SYSTEM_PROPERTIES))
     path = []
     for scope, root, reader, limit in (
-        ("system", "display-manager.service", ["systemctl"], timestamp(greeter) or session_start),
+        ("system", "display-manager.service", ["systemctl"], system_limit),
         ("session", "plasma-workspace.target", ["systemctl", "--user", "--machine", f"{user}@.host"], usable),
     ):
         if scope == "session":
@@ -153,7 +164,7 @@ def snapshot():
         "desktop_from_kernel_us": timestamp(shell),
         "splash_from_kernel_us": timestamp(splash),
         "usable_from_kernel_us": usable,
-        "path": path, "boot_problems": job_problems(path, usable),
+        "path": path, "boot_problems": job_problems(path, system_limit, usable, user),
     }
 
 
@@ -176,8 +187,10 @@ def wait_for_record():
         clear("measurement")
         for notice in record["findings"]:
             kind = notice["kind"]
-            # systemd's existing failed-service handler owns this kind.
             if kind == "failed-unit":
+                # The system manager's existing failure handler covers system units.
+                if notice["scope"] == "session":
+                    problem(f"failed:{notice['unit']}", "LOCAL6", notice["unit"], evidence=notice["evidence"])
                 continue
             if kind == "drive-timeout":
                 problem(f"drive:{notice['line']}", "LOCAL4", notice["source"], notice["mount"],

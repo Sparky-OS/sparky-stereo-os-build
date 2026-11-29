@@ -2,6 +2,7 @@
 
 from collections import deque
 import re
+import shlex
 from statistics import median
 
 HISTORY_MINIMUM = 10
@@ -57,7 +58,7 @@ def ordered_path(root, read_units, limit):
             path.append({"unit": unit["Id"], "duration_us": duration, "finish_us": finish})
         # The parent cannot be held by an activation that happened after its own start.
         through = min(latest, start or latest)
-        names = [name for name in unit.get("After", "").split()
+        names = [name for name in shlex.split(unit.get("After", ""))
                  if UNIT.fullmatch(name) and name not in seen]
         seen.update(names)
         for predecessor in read_units(names):

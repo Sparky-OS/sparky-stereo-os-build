@@ -11,4 +11,4 @@ override_dh_auto_test:
 
 override_dh_auto_install:
 	dh_auto_install
-	sparky-stereo-problems catalog sparky-stereo-boot-analysis obj-$(DEB_HOST_GNU_TYPE)/lang debian/sparky-stereo-boot-analysis/usr/lib/systemd/catalog --subject LOCAL1=LOCAL2,LOCAL3,LOCAL4
+	sparky-stereo-problems catalog sparky-stereo-boot-analysis obj-$(DEB_HOST_GNU_TYPE)/lang debian/sparky-stereo-boot-analysis/usr/lib/systemd/catalog --subject LOCAL5=LOCAL1,LOCAL2,LOCAL3,LOCAL4,LOCAL6

@@ -30,16 +30,16 @@ class FindingTests(unittest.TestCase):
             return {"Id": name, "InactiveExitTimestampMonotonic": str(start),
                     "ActiveEnterTimestampMonotonic": str(finish), "After": after}
         system = {
-            "login.service": unit("login.service", 400, 500, "early.service late.service data.mount"),
+            "login.service": unit("login.service", 400, 500, r'early.service late.service "some\\x2ddata.mount"'),
             "early.service": unit("early.service", 100, 300),
             "late.service": unit("late.service", 900, 1300),
             "background.service": unit("background.service", 1, 3000),
-            "data.mount": unit("data.mount", 0, 0, "dev-data.device"),
+            r"some\x2ddata.mount": unit(r"some\x2ddata.mount", 0, 0, "dev-data.device"),
             "dev-data.device": unit("dev-data.device", 0, 0),
         }
         path = ordered_path("login.service", lambda names: [system[n] for n in names], 500)
         self.assertEqual({unit["unit"] for unit in path},
-                         {"login.service", "early.service", "data.mount", "dev-data.device"})
+                         {"login.service", "early.service", r"some\x2ddata.mount", "dev-data.device"})
 
     def test_exact_mount_change_preserves_other_fields(self):
         contents = b"UUID=root / ext4 defaults 0 1\nUUID=disk /mnt/archive ext4  defaults 0 2  # keep\n"

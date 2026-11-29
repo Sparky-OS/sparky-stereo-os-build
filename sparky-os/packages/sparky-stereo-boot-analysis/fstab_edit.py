@@ -3,14 +3,14 @@
 import fcntl
 from hashlib import sha256
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import stat
 import subprocess
 import tempfile
 
 FSTAB = Path("/etc/fstab")
-LOCK = Path("/run/lock/sparky-boot-fstab.lock")
+LOCK = Path("/run/sparky-boot-fstab.lock")
 SAFE_SOURCE = re.compile(r"^(?:(UUID|LABEL|PARTUUID|PARTLABEL)=([A-Za-z0-9_.-]+)|(/dev/[A-Za-z0-9_./-]+))$")
 
 
@@ -23,7 +23,8 @@ def entries(contents):
             field.group().decode("utf-8", errors="replace") for field in fields[:4]
         ]
         match = SAFE_SOURCE.fullmatch(source)
-        if not match or not destination.startswith(("/mnt/", "/media/")) or filesystem == "swap":
+        if (not match or not destination.startswith(("/mnt/", "/media/"))
+                or ".." in PurePosixPath(destination).parts or filesystem == "swap"):
             continue
         option_set = set(options.split(","))
         if option_set & {"noauto", "nofail", "x-systemd.automount", "_netdev"}:
@@ -46,7 +47,7 @@ def reportable_entries(contents):
 
 
 def apply(path, lock_path, index, digest):
-    with lock_path.open("a") as lock:
+    with os.fdopen(os.open(lock_path, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600), "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as source:
             info = os.fstat(source.fileno())
