@@ -175,5 +175,17 @@ try:
     failures += 0 if ok else 1
 finally:
     shutil.rmtree(root)
+# --set refuses a value with a control character (it would become a second line of the choice file)
+root = tempfile.mkdtemp(prefix='pkcs11-rule-')
+try:
+    env = dict(os.environ, SPARKY_PKCS11_ROOT=root, SPARKY_PKCS11_SYSFS=root + '/nosys', SPARKY_PKCS11_TABLE=TABLE,
+               SPARKY_PKCS11_PCSC=root + '/none.json', SPARKY_PKCS11_NO_ENGINE='1')
+    json.dump([], open(root + '/none.json', 'w'))
+    done = subprocess.run([sys.executable, '-I', HELPER, '--set', '/usr/lib/x.so\nchoice=auto'], capture_output=True, text=True, env=env)
+    ok = done.returncode == 2 and not os.path.exists(root + '/etc/sparky-stereo-hardware/pkcs11.conf')
+    print('%s --set refuses a value with a newline: exit %d' % ('PASS' if ok else 'FAIL', done.returncode))
+    failures += 0 if ok else 1
+finally:
+    shutil.rmtree(root)
 print('%d failing' % failures)
 sys.exit(1 if failures else 0)

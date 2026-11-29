@@ -854,6 +854,9 @@ def set_choice(value):
         say('sparky-stereo-pkcs11 --set: root is needed (pkexec sparky-stereo-pkcs11 --set ...)')
         return 1
     table = load_table()
+    if not value or any(ord(c) < 0x20 or ord(c) == 0x7f for c in value):
+        say('sparky-stereo-pkcs11 --set: the value holds a control character or is empty')
+        return 2
     if value == 'auto':
         choice = 'auto'
     elif value in table['libraries_by_id']:
