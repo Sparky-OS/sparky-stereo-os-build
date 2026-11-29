@@ -2,6 +2,7 @@
   Version 0.1.48 (2026-11-29)
 -------------------------------------------------------------------------------
   * Another computer's Bluetooth output or input never becomes the default by itself, on either computer: WirePlumber ranks Bluetooth nodes one above a machine's first analog card, so a person who never chose a default lost their speakers and microphone to the other computer when either side pressed Connect. sparky-stereo-bluetooth-computers.lua takes the best node that is not another computer's unless the person chose it (row 990).
+  * On a link between two computers whose two directions are both connected, sparky-stereo-bluetooth-computers.lua asks for no codec: PipeWire cannot switch the codec of such a link and refuses only after it has removed the nodes, which took the other computer's output and input away at every change of its profile list. BlueZ 5.88-1+stereo3d2 sets such a link up on AAC or SBC, and the direction the person started is switched to SBC-XQ while it is still alone (row 990).
 
 -------------------------------------------------------------------------------
   Version 0.1.47 (2026-11-28)
