@@ -17,7 +17,7 @@ index 100ca5f9..790883bc 100644
          let target = lazy.ContentDOMReference.resolve(
            message.data.targetIdentifier
 diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/nsContextMenu.sys.mjs
-index 4f2d2f30..cae7ef9e 100644
+index 4f2d2f30..2e3f1682 100644
 --- a/browser/base/content/nsContextMenu.sys.mjs
 +++ b/browser/base/content/nsContextMenu.sys.mjs
 @@ -1120,8 +1120,19 @@ export class nsContextMenu {
@@ -53,7 +53,7 @@ index 4f2d2f30..cae7ef9e 100644
    canvasStereoOn() {
      const perm = Services.perms.testPermissionFromPrincipal(
        this.principal,
-@@ -2648,15 +2663,19 @@ export class nsContextMenu {
+@@ -2648,15 +2663,22 @@ export class nsContextMenu {
      if (perm == Services.perms.DENY_ACTION) {
        return false;
      }
@@ -70,6 +70,9 @@ index 4f2d2f30..cae7ef9e 100644
 +      this.isX3DViewer() ? Services.perms.EXPIRE_SESSION : Services.perms.EXPIRE_NEVER
      );
 +    if (this.isX3DViewer()) {
++      // The channel opened with the source URL before the viewer principal
++      // replaced it. Send that principal's permission to the renderer.
++      this.browser.frameLoader?.remoteTab?.transmitPermissionsForPrincipal(this.principal);
 +      this.actor.sendAsyncMessage("ContextMenu:X3DViewerCameraChanged");
 +    }
    }
@@ -465,10 +468,10 @@ index 00000000..b4666bbf
 +}
 diff --git a/browser/components/x3dviewer/viewer.mjs b/browser/components/x3dviewer/viewer.mjs
 new file mode 100644
-index 00000000..4fcfdab9
+index 00000000..5b719987
 --- /dev/null
 +++ b/browser/components/x3dviewer/viewer.mjs
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,100 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -535,7 +538,16 @@ index 00000000..4fcfdab9
 +    const world = await browser.createX3DFromString(text);
 +    await browser.replaceWorld(world);
 +    document.addEventListener("MozX3DViewerCameraChanged", () => {
-+      browser.addBrowserEvent();
++      // The first present can replace the canvas renderer. Draw again after
++      // that transition even for a scene with no animation or input.
++      let remaining = 3;
++      function redraw() {
++        browser.addBrowserEvent();
++        if (--remaining > 0) {
++          requestAnimationFrame(redraw);
++        }
++      }
++      requestAnimationFrame(redraw);
 +    });
 +  } catch (error) {
 +    show("invalid");
