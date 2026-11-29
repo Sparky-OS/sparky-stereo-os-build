@@ -4,7 +4,7 @@ Forwarded: not-needed
 ---
 diff --git a/browser/actors/X3DViewerChild.sys.mjs b/browser/actors/X3DViewerChild.sys.mjs
 new file mode 100644
-index 000000000..56b81602b
+index 0000000000..56b81602be
 --- /dev/null
 +++ b/browser/actors/X3DViewerChild.sys.mjs
 @@ -0,0 +1,167 @@
@@ -177,7 +177,7 @@ index 000000000..56b81602b
 +}
 diff --git a/browser/actors/X3DViewerParent.sys.mjs b/browser/actors/X3DViewerParent.sys.mjs
 new file mode 100644
-index 000000000..4c8615c92
+index 0000000000..4c8615c929
 --- /dev/null
 +++ b/browser/actors/X3DViewerParent.sys.mjs
 @@ -0,0 +1,43 @@
@@ -225,7 +225,7 @@ index 000000000..4c8615c92
 +  }
 +}
 diff --git a/browser/actors/moz.build b/browser/actors/moz.build
-index f5758ee5e..5d7dcf467 100644
+index f5758ee5e9..5d7dcf4677 100644
 --- a/browser/actors/moz.build
 +++ b/browser/actors/moz.build
 @@ -153,6 +153,8 @@ FINAL_TARGET_FILES.actors += [
@@ -238,7 +238,7 @@ index f5758ee5e..5d7dcf467 100644
  
  BROWSER_CHROME_MANIFESTS += [
 diff --git a/browser/components/DesktopActorRegistry.sys.mjs b/browser/components/DesktopActorRegistry.sys.mjs
-index 02a8af266..e66780dde 100644
+index 02a8af2661..e66780ddec 100644
 --- a/browser/components/DesktopActorRegistry.sys.mjs
 +++ b/browser/components/DesktopActorRegistry.sys.mjs
 @@ -858,6 +858,18 @@ let JSWINDOWACTORS = {
@@ -261,7 +261,7 @@ index 02a8af266..e66780dde 100644
      child: {
        esModuleURI: "resource:///actors/StereoXRChild.sys.mjs",
 diff --git a/browser/components/x3dviewer/X3DStreamConverter.sys.mjs b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
-index de2c188b5..1e91e4f70 100644
+index de2c188b5e..1e91e4f703 100644
 --- a/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
 +++ b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
 @@ -9,8 +9,7 @@ const MIME_ENCODINGS = new Map([
@@ -436,7 +436,7 @@ index de2c188b5..1e91e4f70 100644
    }
  }
 diff --git a/browser/components/x3dviewer/jar.mn b/browser/components/x3dviewer/jar.mn
-index 8e442282b..df8c19e64 100644
+index 8e442282bc..df8c19e645 100644
 --- a/browser/components/x3dviewer/jar.mn
 +++ b/browser/components/x3dviewer/jar.mn
 @@ -3,6 +3,7 @@ browser.jar:
@@ -448,7 +448,7 @@ index 8e442282b..df8c19e64 100644
    content/browser/x3dviewer/engine/x_ite.css (../../../xite/dist/x_ite.css)
    content/browser/x3dviewer/engine/assets/components/ (../../../xite/dist/assets/components/*.min.js)
 diff --git a/browser/components/x3dviewer/scenePolicy.mjs b/browser/components/x3dviewer/scenePolicy.mjs
-index 76e9fca07..96dceb377 100644
+index 76e9fca07c..bde084e116 100644
 --- a/browser/components/x3dviewer/scenePolicy.mjs
 +++ b/browser/components/x3dviewer/scenePolicy.mjs
 @@ -2,15 +2,9 @@
@@ -550,7 +550,7 @@ index 76e9fca07..96dceb377 100644
      }
      case "json": {
        const { X3D } = JSON.parse(text);
-@@ -51,26 +85,33 @@ export function inspectScene(bytes, encoding) {
+@@ -51,26 +85,35 @@ export function inspectScene(bytes, encoding) {
        const pending = [X3D];
        while (pending.length) {
          for (const [key, value] of Object.entries(pending.pop())) {
@@ -575,8 +575,10 @@ index 76e9fca07..96dceb377 100644
 -      for (const token of text.matchAll(/"(?:\\[\s\S]|[^"\\])*"|#[^\r\n]*|[A-Za-z][\w-]*/g)) {
 -        observe(token[0]);
 +      let previous = "";
-+      // Comments and strings can contain the word Script without declaring a node.
-+      for (const [token] of text.matchAll(/"(?:\\[\s\S]|[^"\\])*"|#[^\r\n]*|[A-Za-z][\w-]*|[{}]/g)) {
++      // ClassicVRML also allows #/* … */# block comments. Keep whole names
++      // together so a name ending in "Script" does not look like that node.
++      const tokens = /#\/\*[\s\S]*?\*\/#|#[^\r\n]*|"(?:\\[\s\S]|[^"\\])*"|[^\s"#',.\[\]\\{}]+|[{}.[\]\\'"]/g;
++      for (const [token] of text.matchAll(tokens)) {
 +        if (token === "{" && previous === "Script") {
 +          return true;
 +        }
@@ -594,7 +596,7 @@ index 76e9fca07..96dceb377 100644
 -  return { text, warnings };
  }
 diff --git a/browser/components/x3dviewer/viewer.mjs b/browser/components/x3dviewer/viewer.mjs
-index aaace0b0a..272e9979a 100644
+index aaace0b0a3..272e9979a1 100644
 --- a/browser/components/x3dviewer/viewer.mjs
 +++ b/browser/components/x3dviewer/viewer.mjs
 @@ -2,7 +2,8 @@
@@ -689,7 +691,7 @@ index aaace0b0a..272e9979a 100644
  }
 diff --git a/browser/components/x3dviewer/viewerResources.mjs b/browser/components/x3dviewer/viewerResources.mjs
 new file mode 100644
-index 000000000..3d3dac63e
+index 0000000000..3d3dac63ed
 --- /dev/null
 +++ b/browser/components/x3dviewer/viewerResources.mjs
 @@ -0,0 +1,126 @@
@@ -820,7 +822,7 @@ index 000000000..3d3dac63e
 +  };
 +}
 diff --git a/browser/locales/en-US/browser/browserContext.ftl b/browser/locales/en-US/browser/browserContext.ftl
-index 446543851..49d237d18 100644
+index 446543851e..49d237d189 100644
 --- a/browser/locales/en-US/browser/browserContext.ftl
 +++ b/browser/locales/en-US/browser/browserContext.ftl
 @@ -568,10 +568,11 @@ x3d-viewer-start-xr = Start WebXR

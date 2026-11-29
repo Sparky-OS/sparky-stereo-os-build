@@ -8,7 +8,7 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=${BROWSER_JOBS:-4}
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-OLD=6.7.5-0+stereo3d17+lc1 NEW=6.7.5-0+stereo3d18 COMMIT=15608dc61bba6b515cc1429562fe77e525e91ff9 OLDCOMMIT=d9feb3a0c255e203879eeba53f9299a3c5c02686
+OLD=6.7.5-0+stereo3d17+lc1 NEW=6.7.5-0+stereo3d18 COMMIT=1513cd0c6a34740452d96d1e37ecc9d857dd0d1b OLDCOMMIT=d9feb3a0c255e203879eeba53f9299a3c5c02686
 ORIG=sparky-stereo-browser_6.7.5.orig.tar.xz
 XITE=sparky-stereo-browser_6.7.5.orig-xite.tar.xz
 if [ -z "${BROWSER_RESUME:-}" ]; then
