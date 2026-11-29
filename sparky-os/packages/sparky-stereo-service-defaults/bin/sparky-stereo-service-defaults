@@ -27,6 +27,7 @@ Environment, for tests: SPARKY_SERVICE_DEFAULTS_LIB names the folder of problems
 root, SPARKY_SERVICE_DEFAULTS_ROOT
 prefixes the configuration files read, SPARKY_SERVICE_DEFAULTS_IP, _SYSTEMCTL and _JOURNALCTL name the programs.
 """
+import json
 import os
 import subprocess
 import sys
@@ -42,6 +43,12 @@ LINES = 30
 # the messages (lang/en)
 GENERIC, SNMPTT_NET_IP, PKCS11, URFKILL_CK, PROBE, NO_IPV4, USAGE, ROOT_NEEDED = (
     'LOCAL1', 'LOCAL2', 'LOCAL3', 'LOCAL4', 'LOCAL5', 'LOCAL6', 'LOCAL19', 'LOCAL20')
+PKCS11_DECIDED = 'LOCAL24'
+PKCS11_SOURCE = {'auto': '@LOCAL25', 'hand': '@LOCAL26', 'choice': '@LOCAL27'}
+# sparky-stereo-hardware (0.1.48, row 498) starts pkcs11-daemon with the library it decides from the hardware, and says
+# which one in its state file; without its drop-in, Debian's own start with PKCS11_LIB of /etc/default runs
+PKCS11_DROPIN = '/usr/lib/systemd/system/pkcs11-daemon.service.d/60-sparky-stereo-hardware.conf'
+PKCS11_STATE = '/run/sparky-stereo-hardware/pkcs11.json'
 
 
 def capture(command):
@@ -118,6 +125,14 @@ def diagnose(unit, reason, output):
         if capture(['perl', '-MNet::IP', '-e', '1'])[0] != 0:
             return SNMPTT_NET_IP, ['/etc/snmp/snmptt.ini']
     if base == 'pkcs11-daemon':
+        if os.path.exists(ROOT + PKCS11_DROPIN):
+            try:
+                with open(ROOT + PKCS11_STATE, encoding='utf-8') as f:
+                    state = json.load(f)
+            except (OSError, ValueError):
+                state = {}
+            library = state.get('daemon_library') or state.get('library') or '-'
+            return PKCS11_DECIDED, [reason, library, PKCS11_SOURCE.get(state.get('source', 'auto'), '@LOCAL25')]
         library = environment_file('/etc/default/pkcs11-daemon').get('PKCS11_LIB', '')
         return PKCS11, [reason, library or '-', '/etc/default/pkcs11-daemon']
     if base == 'urfkill':

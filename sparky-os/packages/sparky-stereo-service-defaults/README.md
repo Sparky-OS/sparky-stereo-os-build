@@ -20,7 +20,7 @@ Nothing fails silently (Daniel, 2026-11-01: "either it works or not and the user
 | Service | What failed at every boot | The working default |
 | --- | --- | --- |
 | snmptt | Its default `ipv6_enable = 1` needs Net::IP, which Debian's snmptt does not depend on | The edition's snmptt 1.5-3+sparky1 depends on libnet-ip-perl |
-| pkcs11-daemon | Its default library, SoftHSM's, is not installed with it | The edition's pkcs11-daemon 0.4.1-5+sparky1 depends on libsofthsm2 |
+| pkcs11-daemon | Its default library, SoftHSM's, is not installed with it | Since sparky-stereo-hardware 0.1.48 and pkcs11-daemon 0.4.1-5+sparky2 (row 498), the daemon serves the library decided from the tokens, readers and libraries present, and a start with nothing to serve is skipped with its reason kept; a failure that remains is said with the library it was started with and how that library was chosen (LOCAL24). With an older pkcs11-daemon or hardware layer, Debian's own start runs and the failure names PKCS11_LIB of /etc/default/pkcs11-daemon (LOCAL3) |
 | xfs_healer@- | On a root that is not XFS, `xfs_healer --supported` ended with status 255 | xfsprogs 7.2.0-1+sparky1 carries upstream's fde1eee: status 1, a skip |
 | ipwatchd | Started before any interface has an IPv4 address | Waits for one (a skip); NetworkManager starts it; a failed probe is said |
 | urfkill | Debian's 0.5.0-8 asks ConsoleKit for sessions (its debian/rules lost `--with-session-tracking=systemd`, Debian bug #1152866) | The edition's urfkill 0.5.0-8+sparky1 asks systemd-logind; this package Breaks Debian's; where Debian's is held in place anyway, its failure is said with the reason |

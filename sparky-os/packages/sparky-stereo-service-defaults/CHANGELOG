@@ -1,4 +1,14 @@
 -------------------------------------------------------------------------------
+  Version 0.1.6 (2026-11-29)
+-------------------------------------------------------------------------------
+  * pkcs11-daemon (row 498): with sparky-stereo-hardware's drop-in, the daemon is started with the library the edition
+    decides from the tokens, readers and libraries present, so a failure is said with that library and how it was chosen
+    (automatically, by hand in /etc/default/pkcs11-daemon, in System Settings), read from the hardware layer's state, and
+    no longer with advice to install libsofthsm2 (LOCAL24 to LOCAL27, ten languages). Without the drop-in the failure
+    names PKCS11_LIB of /etc/default/pkcs11-daemon as before (LOCAL3).
+  * Spanish (es), added to the recipe after 0.1.5 was published (514ad9c4), ships with this version.
+
+-------------------------------------------------------------------------------
   Version 0.1.5 (2026-11-08)
 -------------------------------------------------------------------------------
   * ClamAV's two updaters (ORDER 460): clamav-freshclam.service (the daemon) and clamav-freshclam-once.service with its
