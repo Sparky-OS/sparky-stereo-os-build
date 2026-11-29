@@ -6,7 +6,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPRO="$HERE/../../repo/reproducible.py"
 OUT=${OUT:?Set OUT to the workspace output directory}
-VERSION=0.1.6+lc1
+VERSION=0.1.7+lc1
 PACKAGE=sparky-stereo-cec
 COPY=${COPY_RECIPE:-$HERE/../../../tools/copy-recipe.py}
 TOOLKIT=$(cd "$HERE/../.." && pwd)
@@ -86,6 +86,14 @@ Description: TV power follows Plasma output power
 CONTROL
 cat >"$S/debian/changelog" <<CHANGELOG
 $PACKAGE ($VERSION) unstable; urgency=medium
+
+  * Spanish (es), the tenth required language, ships: the autostart entry's
+    name and the messages, written on 2026-11-10, which no build carried
+    (rows 507 and 626).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 29 Nov 2026 08:00:00 +0000
+
+$PACKAGE (0.1.6+lc1) unstable; urgency=medium
 
   * Keep a TV that does not answer, an adapter without a usable address, a cec-ctl
     that cannot start and a login session that cannot be found with
