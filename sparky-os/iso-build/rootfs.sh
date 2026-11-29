@@ -112,7 +112,7 @@ if [ "$STEP" = packages ] || [ "$STEP" = all ]; then
 	apt_in install $(cat /tmp/base)
 	echo "== $(date -u +%T) the edition: metas with their Recommends"
 	apt_in install sparky-stereo-desktop sparky-stereo-system sparky-stereo-hardware-support sparky-stereo-look \
-		sparky-stereo-calamares-branding
+		sparky-stereo-calamares-branding sparky-stereo-boot-analysis
 	echo "== $(date -u +%T) the edition's languages, input methods and language data with their Recommends"
 	apt_in install sparky-stereo-languages
     # The complete language set is explicit; task payloads are hard dependencies.
