@@ -1,0 +1,31 @@
+Description: Bluetooth: read packets that came with the identity packet
+ The link provider reads the identity line from the default channel and
+ then creates the device link, which reads only on the next readyRead.
+ A packet the other side sent right after its identity, such as the
+ pairing request a person's Pair sends at once, stayed in the channel
+ unread, and the pairing timed out on the other side. When bytes are
+ already available, the link reads them once it has been added. Measured
+ in the two-computer rig: one pairing in three timed out this way.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, fork branch order990)
+Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde master, merge requests and bugs.kde.org searched 2026-11-29 (see the recipe README)
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-29
+---
+diff --git a/core/backends/bluetooth/bluetoothdevicelink.cpp b/core/backends/bluetooth/bluetoothdevicelink.cpp
+index ccfc97825..4e4f8dcd5 100644
+--- a/core/backends/bluetooth/bluetoothdevicelink.cpp
++++ b/core/backends/bluetooth/bluetoothdevicelink.cpp
+@@ -24,6 +24,11 @@ BluetoothDeviceLink::BluetoothDeviceLink(const DeviceInfo &deviceInfo,
+     , mDeviceInfo(deviceInfo)
+ {
+     connect(socket.data(), &QIODevice::readyRead, this, &BluetoothDeviceLink::dataReceived);
++    // A packet that came together with the identity packet is already in the channel and gives no readyRead of its own;
++    // read it once the link has been added and its device listens (the identity step does the same with bytesAvailable)
++    if (socket->bytesAvailable()) {
++        QMetaObject::invokeMethod(this, &BluetoothDeviceLink::dataReceived, Qt::QueuedConnection);
++    }
+ 
+     // We take ownership of the connection.
+     // When the link provider destroys us,

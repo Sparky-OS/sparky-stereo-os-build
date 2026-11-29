@@ -8,6 +8,9 @@ kdeconnect (26.04.3-2+stereo3d4) unstable; urgency=medium
     attempt nobody asked for is not repeated. (row 990)
   * Bluetooth: every discovery round reports what is nearby (Qt keeps a
     service it found and does not report it again unless cleared).
+  * Bluetooth: a packet that came with the identity packet is read (the
+    pairing request a person's Pair sends at once could wait unread).
+  * The person is told when a pairing they asked for over Bluetooth fails.
   * The pairing request says what accepting grants.
   * setLinkProviderState: an unknown name is answered with an error
     instead of a crash; the provider's display name is accepted (Rob
