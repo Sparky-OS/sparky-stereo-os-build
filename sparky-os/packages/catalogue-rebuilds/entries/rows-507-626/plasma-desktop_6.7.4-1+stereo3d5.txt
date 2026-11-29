@@ -1,0 +1,6 @@
+plasma-desktop (4:6.7.4-1+stereo3d5) unstable; urgency=medium
+
+  * Carry the edition catalogue updates in the package recipe (ORDER 46),
+    Spanish among them (rows 507 and 626).
+  * Build on KDE Frameworks 6.32: Nicolas Fella's upstream commit 69df118b,
+    "Add missing Qt::Qml link" (seven settings pages include <qqml.h>).

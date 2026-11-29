@@ -1,0 +1,74 @@
+Description: Add missing Qt::Qml link
+ Seven settings pages include <qqml.h> or use QtQml, and with KDE Frameworks 6.32 no linked target brings QtQml's
+ include path any more: the build stops at kcms/kded/kcmkded.cpp, "fatal error: qqml.h: No such file or directory".
+ Upstream links Qt::Qml to each. A build fix only; nothing the program does changes. Carried so plasma-desktop 6.7.4
+ builds on the round's Frameworks for its catalogue successor (rows 507 and 626).
+Origin: upstream, https://invent.kde.org/plasma/plasma-desktop/-/commit/69df118b9d794055802edb02bed5d47c98dd0490
+Author: Nicolas Fella
+Applied-Upstream: Plasma/6.8 and master, 69df118b9d794055802edb02bed5d47c98dd0490
+Last-Update: 2026-11-29
+--- a/kcms/baloo/CMakeLists.txt
++++ b/kcms/baloo/CMakeLists.txt
+@@ -19,4 +19,5 @@ target_link_libraries(kcm_baloofile PRIVATE
+     KF6::KIOCore
+     Qt::DBus
+     Qt::Widgets
++    Qt::Qml
+ )
+--- a/kcms/kded/CMakeLists.txt
++++ b/kcms/kded/CMakeLists.txt
+@@ -22,4 +22,4 @@ ecm_qt_install_logging_categories(
+ )
+ 
+ kcmutils_add_qml_kcm(kcm_kded SOURCES ${kcm_kded_SRCS})
+-target_link_libraries(kcm_kded PRIVATE KF6::KCMUtilsQuick KF6::I18n Qt::DBus)
++target_link_libraries(kcm_kded PRIVATE KF6::KCMUtilsQuick KF6::I18n Qt::DBus Qt::Qml)
+--- a/kcms/keyboard/CMakeLists.txt
++++ b/kcms/keyboard/CMakeLists.txt
+@@ -54,6 +54,7 @@ target_link_libraries(kcm_keyboard_static
+     Qt::Concurrent
+     Qt::Widgets
+     Qt::Xml
++    Qt::Qml
+     Qt::GuiPrivate
+     KF6::KCMUtils
+     KF6::GlobalAccel
+--- a/kcms/ksplash/CMakeLists.txt
++++ b/kcms/ksplash/CMakeLists.txt
+@@ -20,6 +20,7 @@ target_link_libraries(kcm_splashscreen PRIVATE
+   KF6::NewStuffCore
+   KF6::Package
+   Qt::DBus
++  Qt::Qml
+ )
+ 
+ install(FILES splashscreensettings.kcfg DESTINATION ${KDE_INSTALL_KCFGDIR})
+--- a/kcms/runners/krunner/CMakeLists.txt
++++ b/kcms/runners/krunner/CMakeLists.txt
+@@ -14,6 +14,7 @@ kconfig_add_kcfg_files(kcm_krunnersettings krunnersettingsbase.kcfgc GENERATE_MO
+ 
+ target_link_libraries(kcm_krunnersettings PRIVATE
+     Qt::DBus
++    Qt::Qml
+     KF6::ConfigCore
+     KF6::I18n
+     KF6::KCMUtils
+--- a/kcms/touchscreen/CMakeLists.txt
++++ b/kcms/touchscreen/CMakeLists.txt
+@@ -27,5 +27,6 @@ target_link_libraries(kcm_touchscreen PRIVATE
+ 
+     Qt::Gui
+     Qt::DBus
++    Qt::Qml
+     kwindevices
+ )
+--- a/kcms/workspaceoptions/CMakeLists.txt
++++ b/kcms/workspaceoptions/CMakeLists.txt
+@@ -19,6 +19,7 @@ target_link_libraries(kcm_workspace PRIVATE
+     KF6::I18n
+     KF6::ConfigGui
+     Qt::DBus
++    Qt::Qml
+ )
+ 
+ ########### install files ###############
