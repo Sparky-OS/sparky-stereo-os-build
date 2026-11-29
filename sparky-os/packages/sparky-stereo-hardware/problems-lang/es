@@ -69,3 +69,6 @@ LOCAL203="PKCS11_LIB en /etc/default/pkcs11-daemon indica %s, que no está en es
 LOCAL204="El servicio de tokens (pkcs11-daemon) no tiene nada que servir: no hay ningún lector de tarjetas inteligentes ni token conectado, y SoftHSM no está instalado. Se inicia por sí solo cuando conecte su lector o su token. También puede elegir una biblioteca en Preferencias del sistema, Tokens y tarjetas inteligentes."
 LOCAL205="No se pudo registrar la biblioteca PKCS#11 %s en p11-kit (%s), así que los programas que encuentran sus tokens mediante p11-kit no la ven. Reparar lo intenta de nuevo."
 LOCAL206="No se pudo iniciar ni reiniciar el servicio de tokens (pkcs11-daemon) con %s: %s. Reparar lo intenta de nuevo."
+
+LOCAL208="Base de datos normativa de Wi-Fi"
+LOCAL209="El kernel no pudo volver a cargar la base de datos normativa de Wi-Fi (%s). Comprueba la alternativa regulatory.db seleccionada y su firma. Elige la opción firmada por el proyecto original si el kernel no confía en la firma de Debian."

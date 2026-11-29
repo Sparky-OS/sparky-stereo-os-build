@@ -69,3 +69,6 @@ LOCAL203="PKCS11_LIB in /etc/default/pkcs11-daemon nennt %s, die auf diesem Comp
 LOCAL204="Der Token-Dienst (pkcs11-daemon) hat nichts zu bedienen: Es ist kein Chipkartenleser und kein Token angeschlossen, und SoftHSM ist nicht installiert. Er startet von selbst, sobald Sie Ihren Leser oder Token anschließen. Sie können auch in den Systemeinstellungen unter Token und Chipkarten eine Bibliothek wählen."
 LOCAL205="Die PKCS#11-Bibliothek %s konnte nicht bei p11-kit registriert werden (%s). Programme, die ihre Token über p11-kit finden, sehen sie deshalb nicht. Reparieren versucht es erneut."
 LOCAL206="Der Token-Dienst (pkcs11-daemon) konnte mit %s nicht gestartet oder neu gestartet werden: %s. Reparieren versucht es erneut."
+
+LOCAL208="WLAN-Regulierungsdatenbank"
+LOCAL209="Der Kernel konnte die WLAN-Regulierungsdatenbank nicht neu laden (%s). Prüfen Sie die ausgewählte Alternative für regulatory.db und ihre Signatur. Wählen Sie den vom ursprünglichen Projekt signierten Eintrag, falls der Kernel der Debian-Signatur nicht vertraut."

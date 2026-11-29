@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove) ;;
+    upgrade)
+        # Releases before 0.1.51 do not install this alternative.
+        if ! dpkg --compare-versions "$2" lt '0.1.51~'; then exit 0; fi
+        ;;
+    *) exit 0 ;;
+esac
+update-alternatives --quiet --remove regulatory.db /usr/lib/sparky-stereo-hardware/regulatory.db

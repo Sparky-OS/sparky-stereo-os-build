@@ -1,11 +1,11 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/03
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/29 (0.1.50)
+# Last update 2026/11/29 (0.1.51)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:?Set OUT to the workspace output directory}
-VERSION=0.1.50+lc1
+VERSION=0.1.51+lc1
 PACKAGE=sparky-stereo-hardware
 mkdir -p "$OUT"
 W=$(mktemp -d "$OUT/.sparky-stereo-hardware.XXXXXX")
@@ -47,8 +47,12 @@ printf '%s\n' /etc/apt/preferences.d/sparky-stereo-gpu-nvidia /etc/apt/preferenc
 	/etc/xdg/plasma-workspace/env/sparky-stereo-opengl.sh /etc/xdg/plasma-workspace/env/sparky-stereo-tablet-mode.sh\
 	/etc/dpkg/dpkg.cfg.d/sparky-stereo-hardware /etc/default/grub.d/zz-sparky-stereo-known-machines.cfg >"$D/DEBIAN/conffiles"
 # the OpenGL stereo default: written at install, at boot (the service) and by udev on GPU changes
-install -m755 "$HERE/debian-scripts/postinst" "$HERE/debian-scripts/postrm" "$D/DEBIAN/"
+install -m755 "$HERE/debian-scripts/postinst" "$HERE/debian-scripts/postrm" "$HERE/debian-scripts/prerm" "$D/DEBIAN/"
 # the initramfs carries the live session's NVIDIA choice
-echo 'activate-noawait update-initramfs' >"$D/DEBIAN/triggers"
+cat >"$D/DEBIAN/triggers" <<'EOF'
+activate-noawait update-initramfs
+interest-noawait /usr/lib/firmware/regulatory.db-upstream
+interest-noawait /usr/lib/firmware/regulatory.db.p7s-upstream
+EOF
 (cd "$D" && find usr -type f -print0 | sort -z | xargs -0 md5sum >DEBIAN/md5sums)
 PYTHONPATH="$RECIPE/../..${PYTHONPATH:+:$PYTHONPATH}" python3 -m lean.standalone "$D" "$OUT" --authoring "$HERE" --build-dependency sparky-stereo-problems --build-dependency acpica-tools

@@ -69,3 +69,6 @@ LOCAL203="PKCS11_LIB w /etc/default/pkcs11-daemon wskazuje %s, której nie ma na
 LOCAL204="Usługa tokenów (pkcs11-daemon) nie ma czego obsługiwać: nie podłączono żadnego czytnika kart inteligentnych ani tokenu, a SoftHSM nie jest zainstalowany. Uruchomi się samoczynnie po podłączeniu czytnika lub tokenu. Bibliotekę można też wybrać w Ustawieniach systemowych, Tokeny i karty inteligentne."
 LOCAL205="Nie udało się zarejestrować biblioteki PKCS#11 %s w p11-kit (%s), więc programy, które znajdują tokeny przez p11-kit, jej nie widzą. Naprawa spróbuje ponownie."
 LOCAL206="Nie udało się uruchomić ani ponownie uruchomić usługi tokenów (pkcs11-daemon) z %s: %s. Naprawa spróbuje ponownie."
+
+LOCAL208="Baza przepisów Wi-Fi"
+LOCAL209="Jądro nie mogło ponownie wczytać bazy przepisów Wi-Fi (%s). Sprawdź wybraną alternatywę regulatory.db i jej podpis. Wybierz wpis z podpisem projektu źródłowego, jeśli jądro nie ufa podpisowi Debiana."

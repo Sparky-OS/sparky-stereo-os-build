@@ -1,0 +1,122 @@
+#!/usr/bin/python3
+# Copyright 2026 under the GNU GPL3 License
+"""Keep the edition's automatic wireless-regdb choice and reload cfg80211."""
+
+import errno
+import os
+from pathlib import Path
+import socket
+import struct
+import subprocess
+
+FIRMWARE = Path("/lib/firmware")
+DATABASE = FIRMWARE / "regulatory.db"
+SIGNATURE = FIRMWARE / "regulatory.db.p7s"
+ALTERNATIVE = "/usr/lib/sparky-stereo-hardware/regulatory.db"
+PACKAGE = "sparky-stereo-hardware"
+PROBLEM = "wireless-regdb-reload"
+
+NETLINK_GENERIC = 16
+GENL_ID_CTRL, CTRL_CMD_GETFAMILY = 16, 3
+CTRL_ATTR_FAMILY_ID, CTRL_ATTR_FAMILY_NAME = 1, 2
+NL80211_CMD_RELOAD_REGDB = 126
+NLM_F_REQUEST, NLM_F_ACK = 1, 4
+NLMSG_ERROR = 2
+NL_HEADER = struct.Struct("=IHHII")
+ATTR_HEADER = struct.Struct("=HH")
+
+
+def attribute(kind, data):
+    size = ATTR_HEADER.size + len(data)
+    return ATTR_HEADER.pack(size, kind) + data + bytes(-size % 4)
+
+
+def attributes(data):
+    while len(data) >= ATTR_HEADER.size:
+        size, kind = ATTR_HEADER.unpack_from(data)
+        if size < ATTR_HEADER.size or size > len(data):
+            raise OSError(errno.EPROTO, os.strerror(errno.EPROTO))
+        yield kind & 0x3FFF, data[ATTR_HEADER.size:size]
+        data = data[(size + 3) & ~3:]
+
+
+def request(sock, family, command, sequence, attrs=b""):
+    body = struct.pack("=BBH", command, 1, 0) + attrs
+    sock.sendto(NL_HEADER.pack(NL_HEADER.size + len(body), family,
+                               NLM_F_REQUEST | NLM_F_ACK, sequence, 0) + body, (0, 0))
+    reply = b""
+    while True:
+        data, sender = sock.recvfrom(65536)
+        if sender[0] != 0:
+            continue
+        while len(data) >= NL_HEADER.size:
+            size, kind, _flags, seq, _pid = NL_HEADER.unpack_from(data)
+            if size < NL_HEADER.size + 4 or size > len(data):
+                raise OSError(errno.EPROTO, os.strerror(errno.EPROTO))
+            message = data[NL_HEADER.size:size]
+            data = data[(size + 3) & ~3:]
+            if seq != sequence:
+                continue
+            if kind == NLMSG_ERROR:
+                status, = struct.unpack_from("=i", message)
+                if status:
+                    raise OSError(-status, os.strerror(-status))
+                return reply
+            reply = message[4:]
+
+
+def reload_database():
+    # nl80211's reload reply is an ACK from synchronous signature validation.
+    with socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC) as sock:
+        sock.settimeout(3)
+        sock.bind((0, 0))
+        reply = request(sock, GENL_ID_CTRL, CTRL_CMD_GETFAMILY, 1,
+                        attribute(CTRL_ATTR_FAMILY_NAME, b"nl80211\0"))
+        family = dict(attributes(reply)).get(CTRL_ATTR_FAMILY_ID)
+        if family is None or len(family) != 2:
+            raise OSError(errno.EPROTO, os.strerror(errno.EPROTO))
+        request(sock, struct.unpack("=H", family)[0], NL80211_CMD_RELOAD_REGDB, 2)
+
+
+def local_radio_present():
+    if "-stereo3d" not in os.uname().release:
+        return False
+    try:
+        if not os.path.samefile("/", "/proc/1/root/"):
+            return False  # Installer chroot: update its alternatives, not the running kernel.
+        return any(Path("/sys/class/ieee80211").iterdir())
+    except FileNotFoundError:
+        return False
+
+
+def select_database():
+    upstream = Path(f"{DATABASE}-upstream")
+    upstream_signature = Path(f"{SIGNATURE}-upstream")
+    command = ["update-alternatives", "--quiet"]
+    if upstream.is_file() and upstream_signature.is_file():
+        # The alias is our own registration. Debian may re-register its priorities at any time.
+        subprocess.run(command + ["--install", str(DATABASE), DATABASE.name, ALTERNATIVE, "101",
+                                  "--slave", str(SIGNATURE), SIGNATURE.name, f"{ALTERNATIVE}.p7s"],
+                       check=True)
+    else:
+        subprocess.run(command + ["--remove", DATABASE.name, ALTERNATIVE], check=True)
+    return upstream.is_file() or upstream_signature.is_file() or DATABASE.is_file() or SIGNATURE.is_file()
+
+
+def main():
+    database_installed = select_database()
+    if not local_radio_present():
+        return
+    import sparky_stereo_problems as problems
+
+    if database_installed:
+        try:
+            reload_database()
+        except OSError as error:
+            problems.keep(PACKAGE, PROBLEM, "LOCAL209", [str(error)])
+            return
+    problems.clear(PACKAGE, PROBLEM)
+
+
+if __name__ == "__main__":
+    main()
