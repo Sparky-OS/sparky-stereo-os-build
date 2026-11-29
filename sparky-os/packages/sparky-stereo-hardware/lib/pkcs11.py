@@ -393,8 +393,8 @@ def decide(table, facts):
             first = libs[row['libraries'][0]]
             offered = first.get('offered', {})
             problems.append(('pkcs11-token-' + t['id'], M_TOKEN_LIBRARY,
-                             [t['name'], first['name'], first['maker'], offered.get('by', first['maker']),
-                              offered.get('url', '-'), '%.1f MB' % (offered.get('size', 0) / 1e6)]))
+                             [t['name'], first['name'], first['maker'], offered.get('version', '-'),
+                              offered.get('by', first['maker']), '%.1f MB' % (offered.get('size', 0) / 1e6)]))
 
     if facts['hand']:
         if is_library(facts['hand']):
@@ -786,7 +786,7 @@ def report(probe=False):
         libs.append({'id': lib['id'], 'name': lib['name'], 'maker': lib['maker'], 'kind': lib['kind'],
                      'package': lib.get('package', ''), 'path': path, 'installed': bool(path),
                      'proxy': lib.get('proxy', False), 'software': lib.get('software', False),
-                     'offered': lib.get('offered', {}), 'terms': lib.get('terms', ''),
+                     'offered': lib.get('offered', {}), 'installer': lib.get('installer', ''), 'terms': lib.get('terms', ''),
                      'registered': bool(path) and any(same_file(m['path'], path) for m in facts['modules'])})
     known = {l['path'] for l in libs if l['path']}
     other = [m for m in facts['modules'] if not m['trust'] and not any(same_file(m['path'], k) for k in known)
