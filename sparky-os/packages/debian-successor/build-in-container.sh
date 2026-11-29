@@ -5,7 +5,8 @@
 # Runs inside a debian:testing build container; build.sh starts it. /work is the job folder, /src Debian's source package
 # (the .dsc and every file it names), /prev the predecessor builds for the link gate (Debian's own .deb files of the same
 # version for a first edition build), /recipe the package's recipe folder (patches/series lists the patches, in order, by
-# path under the toolkit; changelog.txt is the entry), /toolkit the build tree's sparky-os folder.
+# path under the toolkit; changelog.txt is the entry; prepare.py, when there, changes Debian's packaging in the tree it is
+# given, for what the toolkit cannot integrate by itself), /toolkit the build tree's sparky-os folder.
 # Environment: DSC (the .dsc's name), DSC_SHA256, NAME, SOURCE_DATE_EPOCH and SOURCE_DATE_RFC2822 (build-provenance.sh).
 trap 'chown -R 1000:1000 /work' EXIT
 set -euo pipefail
@@ -40,6 +41,10 @@ while read -r p; do
 	basename "$p" >> t/debian/patches/series
 done < /recipe/patches/series
 (cd t && dpkg-source --before-build . && dpkg-source --after-build .)
+# a change to Debian's packaging the recipe needs (recipe/prepare.py TREE), said and checked there
+if [ -f /recipe/prepare.py ]; then
+	python3 /recipe/prepare.py t
+fi
 python3 - <<'CHANGELOG'
 from pathlib import Path
 import os, re, subprocess
