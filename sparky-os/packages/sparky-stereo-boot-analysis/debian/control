@@ -1,0 +1,15 @@
+Source: sparky-stereo-boot-analysis
+Section: kde
+Priority: optional
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, libkf6coreaddons-dev, libkf6kcmutils-dev, qt6-base-dev, qt6-declarative-dev, python3, sparky-stereo-problems (>= 0.2.4)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://sparkylinux.org
+
+Package: sparky-stereo-boot-analysis
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, pkexec, plasma-workspace, python3:any, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, sparky-stereo-problems (>= 0.2.4), systemd, systemsettings
+Description: Boot analysis page for KDE System Settings
+ Read the computer's recent startup timings, see which waits were unusual,
+ view the full systemd chart, and review individual mount changes.

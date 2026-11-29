@@ -1,0 +1,11 @@
+[Unit]
+Description=Boot measurement activation socket
+
+[Socket]
+ListenDatagram=/run/sparky-stereo-boot-analysis.sock
+SocketMode=0666
+TriggerLimitIntervalSec=10s
+TriggerLimitBurst=10
+
+[Install]
+WantedBy=sockets.target

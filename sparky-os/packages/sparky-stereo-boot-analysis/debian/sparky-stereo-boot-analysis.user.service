@@ -1,0 +1,11 @@
+[Unit]
+Description=Ask the boot recorder to check the current Plasma session
+After=plasma-plasmashell.service
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/libexec/sparky-stereo-boot-analysis/observe.py wake
+
+[Install]
+WantedBy=graphical-session.target
