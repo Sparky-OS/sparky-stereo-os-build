@@ -3,6 +3,7 @@
 -------------------------------------------------------------------------------
   * Another computer never takes the sound by itself: the new-output hook leaves out a Bluetooth sink whose class of device is a computer (major class 1), so sound between two computers goes there only when the person chooses that output (row 990).
   * Sound a person connects between two computers uses SBC-XQ first, then AAC, then SBC, never the headset profile: a WirePlumber profile order for Bluetooth computers (51-sparky-stereo-bluetooth-computers.conf), under the sink names and the duplex names PipeWire uses when both directions are connected; a profile the person picks stays theirs (row 990).
+  * Bluetooth settings' Connect between two computers no longer takes the call profile by itself or aptX HD: sparky-stereo-bluetooth-computers.lua gives a computer no profile until a music profile is there and applies the order whenever its profiles change; a profile the person chose stays (row 990).
 
 -------------------------------------------------------------------------------
   Version 0.1.46 (2026-11-28)
