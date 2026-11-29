@@ -1,0 +1,9 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * Load the built-in X3D viewer's own-origin scene resources and route clicked
+    anchors through ordinary navigation.
+  * Feed standalone X3D documents to the viewer in chunks and drop the fixed
+    32 MiB ceiling. Keep the original X_ITE release and its notices.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+

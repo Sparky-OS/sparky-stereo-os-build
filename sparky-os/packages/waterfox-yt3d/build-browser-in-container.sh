@@ -8,30 +8,28 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=${BROWSER_JOBS:-4}
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-OLD=6.7.5-0+stereo3d16+lc1 NEW=6.7.5-0+stereo3d17 COMMIT=d9feb3a0c255e203879eeba53f9299a3c5c02686 OLDCOMMIT=22f052e7901a96dabc710aa4338a93a3da211c33
+OLD=6.7.5-0+stereo3d17+lc1 NEW=6.7.5-0+stereo3d18 COMMIT=0a173d094de765ab269b56bf715e619d34417c5a OLDCOMMIT=d9feb3a0c255e203879eeba53f9299a3c5c02686
 ORIG=sparky-stereo-browser_6.7.5.orig.tar.xz
 XITE=sparky-stereo-browser_6.7.5.orig-xite.tar.xz
 if [ -z "${BROWSER_RESUME:-}" ]; then
 cd /work && mkdir -p plain && cd plain
 ln -s "/in/$ORIG" "$ORIG"
+cp /xite.tar.xz "$XITE"
+printf '%s  %s\n' 997cf4c01ff8a224addddd27d1d926ddb421f17991df949187a5ab834ff6595d "$XITE" | sha256sum -c -
 cp "/in/sparky-stereo-browser_$OLD.dsc" "/in/sparky-stereo-browser_$OLD.debian.tar.xz" .
 sha256sum sparky-stereo-browser_6.7.5.orig.tar.xz | tee /work/orig.sha256
 # 1. The new source package: the published source, the series' patches, the new debian/ entries; dpkg-source -b.
 dpkg-source -x "sparky-stereo-browser_$OLD.dsc" src >/dev/null
 cd src
 mkdir -p debian/patches
-for patch in /patches/002[1-3]-*.patch; do
+for patch in /patches/002[4-6]-*.patch; do
     cp "$patch" debian/patches/
     basename "$patch" >> debian/patches/series
 done
-mkdir xite
-cp /xite.tar.xz "../$XITE"
-tar -xJf "../$XITE" -C xite --strip-components=1
-patch --batch -p1 debian/rules < /patches/xite-notices-install.patch
 python3 - <<'PY'
 import os
-top = open('/patches/changelog17.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d17').replace('@DATE@', os.environ['SOURCE_DATE_RFC2822'])
-lc = ('sparky-stereo-browser (6.7.5-0+stereo3d17+lc1) UNRELEASED; urgency=medium\n\n'
+top = open('/patches/changelog18.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d18').replace('@DATE@', os.environ['SOURCE_DATE_RFC2822'])
+lc = ('sparky-stereo-browser (6.7.5-0+stereo3d18+lc1) UNRELEASED; urgency=medium\n\n'
       '  * Apply verified native Lean Code before compilation and qualified lc1\n'
       '    payload assembly; retain exact authored source and HR companions.\n\n'
       ' -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  ' + os.environ['SOURCE_DATE_RFC2822'] + '\n\n')
