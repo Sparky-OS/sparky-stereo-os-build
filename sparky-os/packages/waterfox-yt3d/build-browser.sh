@@ -83,12 +83,12 @@ if [ -n "${SIBLINGS_DIR:-}" ]; then
 		-v "$SIBLINGS_DIR":/sib:ro -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_REPO_DIR":/repo:ro
 		-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch)
 fi
-launcher=("${SPARKY_PROV_ARGS[@]}" "${GATE[@]}" "${OBJ[@]}" -e BROWSER_RESUME="${BROWSER_RESUME:-}" -e BROWSER_SOURCE_ONLY="${BROWSER_SOURCE_ONLY:-}" -e BROWSER_MOUNTED="${OBJ[*]:+1}" --ulimit core=1 --name "${BROWSER_CONTAINER:-w196-browser}" --cpus "${BROWSER_JOBS:-4}" -e BROWSER_JOBS="${BROWSER_JOBS:-4}" --memory "${BROWSER_MEMORY:-32g}" --platform linux/amd64 \
+launcher=("${GATE[@]}" "${OBJ[@]}" -e BROWSER_RESUME="${BROWSER_RESUME:-}" -e BROWSER_SOURCE_ONLY="${BROWSER_SOURCE_ONLY:-}" -e BROWSER_MOUNTED="${OBJ[*]:+1}" --name "${BROWSER_CONTAINER:-w196-browser}" --cpus "${BROWSER_JOBS:-4}" -e BROWSER_JOBS="${BROWSER_JOBS:-4}" --memory "${BROWSER_MEMORY:-32g}" --platform linux/amd64 \
 	-v "$WORK":/work -v "$PUBLISHED":/in:ro -v "$HERE/browser":/patches:ro -v "$TOOLS":/browser-toolchains:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$XITE":/xite.tar.xz:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
 	sparky-lc-migration:20261020 bash -c 'sh /run/https-only-apt.sh && bash /toolkit/packages/waterfox-yt3d/build-browser-in-container.sh > /work/build.log 2>&1')
-container_id=$(docker create "${launcher[@]}")
+container_id=$(docker create "${SPARKY_PROV_ARGS[@]}" --ulimit core=1 "${launcher[@]}")
 if [ -n "${BROWSER_CONTAINER_IDS:-}" ]; then
     printf '%s\n' "$container_id" >> "$BROWSER_CONTAINER_IDS"
 fi
