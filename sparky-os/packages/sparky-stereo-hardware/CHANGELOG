@@ -1,4 +1,9 @@
 -------------------------------------------------------------------------------
+  Version 0.1.48 (2026-11-29)
+-------------------------------------------------------------------------------
+  * Another computer's Bluetooth output or input never becomes the default by itself, on either computer: WirePlumber ranks Bluetooth nodes one above a machine's first analog card, so a person who never chose a default lost their speakers and microphone to the other computer when either side pressed Connect. sparky-stereo-bluetooth-computers.lua takes the best node that is not another computer's unless the person chose it (row 990).
+
+-------------------------------------------------------------------------------
   Version 0.1.47 (2026-11-28)
 -------------------------------------------------------------------------------
   * Another computer never takes the sound by itself: the new-output hook leaves out a Bluetooth sink whose class of device is a computer (major class 1), so sound between two computers goes there only when the person chooses that output (row 990).

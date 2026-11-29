@@ -11,6 +11,13 @@
 --   * whenever its list of profiles changes, the first available profile of the order is set.
 -- A profile the person chose stays: one WirePlumber stored for the device (state "default-profile") or the current one when
 -- it was set as the person's (save). Headsets, speakers and phones are not touched.
+-- And another computer's Bluetooth nodes never become a default output or input by themselves (row 990, Daniel 2026-11-28:
+-- "permission is granted, but not actionated"): WirePlumber ranks Bluetooth nodes 1010 and 2010, one above a machine's first
+-- analog card (1009 and 2009), so on a machine whose person never chose a default, the computer that pressed Connect and the
+-- one that did not both moved their default output, and the first its default input, to the other computer. After
+-- WirePlumber's best-node choice, when that choice is another computer's node and nothing the person chose put it there
+-- (their configured default, their stored history and the headset hook all rank above 15000), the best node that is not
+-- another computer's is taken instead; with none, the default is left unset rather than given to the other computer.
 
 local cutils = require ("common-utils")
 local log = Log.open_topic ("s-sparky-bt-computers")
@@ -151,5 +158,67 @@ SimpleEventHook {
       index = target.index,
       save = false,
     })
+  end
+}:register ()
+
+-- another computer's nodes never become a default by themselves
+local function node_is_another_computer (np)
+  if not tostring (np ["node.name"] or ""):find ("^bluez") then
+    return false
+  end
+  local id = tonumber (np ["device.id"] or "")
+  if not id then
+    return false
+  end
+  local device = cutils.get_object_manager ("device"):lookup {
+    Constraint { "bound-id", "=", id, type = "gobject" },
+  }
+  return device ~= nil and is_computer (device)
+end
+
+local nutils = require ("node-utils")
+
+SimpleEventHook {
+  name = "sparky-stereo/bluetooth-computer-never-default-by-itself",
+  after = "default-nodes/find-best-default-node",
+  before = "default-nodes/apply-default-node",
+  interests = {
+    EventInterest {
+      Constraint { "event.type", "=", "select-default-node" },
+    },
+  },
+  execute = function (event)
+    local selected = event:get_data ("selected-node")
+    if not selected or (event:get_data ("selected-node-priority") or 0) > 15000 then
+      return
+    end
+    local available = event:get_data ("available-nodes")
+    available = available and available:parse ()
+    if not available then
+      return
+    end
+    local def_type = event:get_properties () ["default-node.type"]
+    local chosen
+    for _, np in ipairs (available) do
+      if np ["node.name"] == selected then
+        chosen = np
+      end
+    end
+    if not chosen or not node_is_another_computer (chosen) then
+      return
+    end
+    local best, best_rank
+    for _, np in ipairs (available) do
+      local media_class = np ["media.class"] or ""
+      if not node_is_another_computer (np) and not (media_class == "Audio/Sink" and def_type == "audio.source") then
+        local rank = nutils.get_node_ranking (np)
+        if best == nil or nutils.compare_nodes (rank, best_rank) then
+          best, best_rank = np ["node.name"], rank
+        end
+      end
+    end
+    log:info (string.format ("%s is another computer's: the default %s stays %s", selected, tostring (def_type), tostring (best)))
+    event:set_data ("selected-node", best)
+    event:set_data ("selected-node-priority", best_rank and best_rank.priority or 0)
   end
 }:register ()
