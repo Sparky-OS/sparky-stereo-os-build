@@ -404,7 +404,9 @@ def read_lng(text):
 _MO = re.compile(r'^(?:\./)?(.*?/locale)/([^/]+)/LC_MESSAGES/([^/]+)\.(mo|qm)$')
 _MO_FLAT = re.compile(rf'^(?:\./)?(.+)/({CODE})\.mo$')
 _QM = re.compile(rf'^(?:\./)?(.*?)(?:[_.-]|/)({CODE})\.qm$')
-_LANG_FILE = re.compile(rf'^(?:\./)?(.+)/({CODE})(\.json|\.js|\.sh|\.po|\.txt|\.lang|\.ini|\.conf)?$')
+# a language folder's file may carry a region where the program wants one (OBS: es-ES.ini, en-US.ini)
+CODE_REGION = r'(?:pt[_-]BR|zh[_-](?:CN|TW)|(?:en|pl|fr|de|es|ja|ko)(?:[_-][A-Z]{2})?)'
+_LANG_FILE = re.compile(rf'^(?:\./)?(.+)/({CODE_REGION})(\.json|\.js|\.sh|\.po|\.txt|\.lang|\.ini|\.conf)?$')
 _LNG = re.compile(r'^(?:\./)?(.+)/lang/([^/]+)/([^/]+)\.lng$')
 _SKIP_DIRS = ('usr/share/doc/', 'usr/share/man/', 'usr/share/help/', 'usr/share/info/', '/icons/', '/emoji/',
               '/keymaps/', '/flags/', '/maps/')
@@ -434,7 +436,7 @@ def classify(name):
         return ('lng', f'{m.group(1)}/lang/*/{m.group(3)}', LNG_FOLDERS.get(m.group(2).lower(), '~' + m.group(2)))
     m = _LANG_FILE.match(n)
     if m:
-        return ('lang', f'{m.group(1)}/*{m.group(3) or ""}', norm_lang(m.group(2)))
+        return ('lang', f'{m.group(1)}/*{m.group(3) or ""}', m.group(2))
     if re.search(r'\.(desktop|notifyrc|directory|actions)$', n):
         return ('desktop', n, None)
     if n.endswith('.policy') or re.search(r'(metainfo|appdata)\.xml$', n):
@@ -464,6 +466,7 @@ def scan_deb(path):
     plurals = {}
     copyright_text = ''
     notes = []
+    pending_lang = {}
     proc = subprocess.Popen(['dpkg-deb', '--fsys-tarfile', str(path)], stdout=subprocess.PIPE)
     try:
         with tarfile.open(fileobj=proc.stdout, mode='r|') as tar:
@@ -502,8 +505,9 @@ def scan_deb(path):
                             continue
                         res[('lng', rname)][lang].update(read_lng(data.decode('utf-8', 'replace')))
                     elif kind == 'lang':
-                        if lang is None:
-                            continue
+                        pending_lang.setdefault(rname, {})[lang] = (m.name, data)
+                        continue
+                    elif kind == 'lang-chosen':
                         text = data.decode('utf-8', 'replace')
                         if rname.endswith('.json'):
                             res[('lang', rname)][lang].update(flatten_json(json.loads(text)))
@@ -545,6 +549,31 @@ def scan_deb(path):
     finally:
         proc.stdout.close()
         proc.wait()
+    for rname, files in pending_lang.items():
+        for lang in LANGS:
+            bare = [c for c in files if norm_lang(c) == lang]
+            region = [c for c in files if not norm_lang(c) and re.split('[-_]', c)[0] == lang]
+            pick = bare[0] if bare else (region[0] if len(region) == 1 else None)
+            if pick is None:
+                continue
+            name, data = files[pick]
+            try:
+                text = data.decode('utf-8', 'replace')
+                if rname.endswith('.json'):
+                    res[('lang', rname)][lang].update(flatten_json(json.loads(text)))
+                elif rname.endswith('.js'):
+                    res[('lang', rname)][lang].update(read_js_lang(text))
+                elif rname.endswith('.po'):
+                    res[('lang', rname)][lang].update(read_po_text(text))
+                elif b'\0' not in data[:4096]:
+                    res[('lang', rname)][lang].update(read_shell_lang(text))
+                    if rname.endswith('*') or rname.endswith('.sh'):
+                        chk = subprocess.run(['bash', '-n'], input=data, capture_output=True)
+                        if chk.returncode:
+                            notes.append(f'FAIL-SYNTAX {name.removeprefix("./")}: bash -n: '
+                                         f'{chk.stderr.decode("utf-8", "replace").strip()[:200]}')
+            except ValueError as e:
+                notes.append(f'FAIL-READ {name.removeprefix("./")}: {e}')
     cleaned = {k: {lg: dict(v) for lg, v in d.items()} for k, d in res.items() if d}
     return control, cleaned, copyright_text, notes, plurals
 
