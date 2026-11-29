@@ -1,0 +1,11 @@
+[Unit]
+Description=Record the Plasma boot once
+After=systemd-journald.service
+OnFailure=
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/libexec/sparky-stereo-boot-analysis/observe.py record
+TimeoutStartSec=115
+NoNewPrivileges=yes
+PrivateTmp=yes
