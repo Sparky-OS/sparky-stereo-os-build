@@ -1,0 +1,198 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: actions/powerprofile: Follow power-profiles-daemon when it
+ restarts
+
+The power profile action read power-profiles-daemon's properties once,
+when it was created, and afterwards only from PropertiesChanged. When
+the daemon stopped, the action kept offering the stopped daemon's
+profiles; when another instance took the name, nothing was read again,
+and a provider that does not announce its properties at start was never
+read at all.
+
+Watch the daemon's bus name. When it has no owner, offer no profile and
+say so through the change signals; when an instance takes it, read all
+of its properties again. QtDBus may deliver that answer after a
+PropertiesChanged the daemon sent later (an answer that arrives before
+its QDBusPendingCallWatcher exists is delivered by a queued call made
+when the watcher is created), so a property that changed after the
+question is not taken from the answer.
+
+The cookies of profile holds are numbered by the daemon instance that
+gives them (power-profiles-daemon uses the id of its name watch), so a
+cookie kept from before a restart may be another program's hold in the
+new instance. Forget the cookies when the owner changes, and refuse to
+release a cookie this action does not hold for the caller.
+
+Assisted-by: Claude Opus 5.5
+---
+ daemon/actions/bundled/powerprofile.cpp | 90 ++++++++++++++++++++++---
+ daemon/actions/bundled/powerprofile.h   |  7 ++
+ 2 files changed, 88 insertions(+), 9 deletions(-)
+
+diff --git a/daemon/actions/bundled/powerprofile.cpp b/daemon/actions/bundled/powerprofile.cpp
+index 08fa40db..f9b0e23a 100644
+--- a/daemon/actions/bundled/powerprofile.cpp
++++ b/daemon/actions/bundled/powerprofile.cpp
+@@ -37,10 +37,14 @@ PowerProfile::PowerProfile(QObject *parent)
+     , m_powerProfilesInterface(new OrgFreedesktopUPowerPowerProfilesInterface(ppdName, ppdPath, QDBusConnection::systemBus(), this))
+     , m_powerProfilesPropertiesInterface(new OrgFreedesktopDBusPropertiesInterface(ppdName, ppdPath, QDBusConnection::systemBus(), this))
+     , m_holdWatcher(new QDBusServiceWatcher(QString(), QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForUnregistration, this))
++    , m_powerProfilesWatcher(new QDBusServiceWatcher(ppdName, QDBusConnection::systemBus(), QDBusServiceWatcher::WatchForOwnerChange, this))
+ {
+     new PowerProfileAdaptor(this);
+ 
+     connect(m_holdWatcher, &QDBusServiceWatcher::serviceUnregistered, this, &PowerProfile::serviceUnregistered);
++    // power-profiles-daemon can be restarted while the session runs (by the service manager, an update, a tool that
++    // changes its command line): what it offers is read again from the instance that takes its name
++    connect(m_powerProfilesWatcher, &QDBusServiceWatcher::serviceOwnerChanged, this, &PowerProfile::powerProfilesOwnerChanged);
+     connect(m_powerProfilesPropertiesInterface, &OrgFreedesktopDBusPropertiesInterface::PropertiesChanged, this, &PowerProfile::propertiesChanged);
+     connect(m_powerProfilesInterface, &OrgFreedesktopUPowerPowerProfilesInterface::ProfileReleased, this, [this](unsigned int cookie) {
+         auto it = std::find(m_holdMap.begin(), m_holdMap.end(), cookie);
+@@ -52,15 +56,7 @@ PowerProfile::PowerProfile(QObject *parent)
+         }
+     });
+ 
+-    auto watcher = new QDBusPendingCallWatcher(m_powerProfilesPropertiesInterface->GetAll(m_powerProfilesInterface->interface()));
+-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+-        watcher->deleteLater();
+-        QDBusPendingReply<QVariantMap> reply = *watcher;
+-        if (watcher->isError()) {
+-            return;
+-        }
+-        readProperties(reply.value());
+-    });
++    readAllProperties();
+     qDBusRegisterMetaType<QList<QVariantMap>>();
+ 
+     KActionCollection *actionCollection = new KActionCollection(this);
+@@ -192,6 +188,12 @@ unsigned int PowerProfile::holdProfile(const QString &profile, const QString &re
+ 
+ void PowerProfile::releaseProfile(unsigned int cookie)
+ {
++    if (!m_holdMap.contains(message().service(), cookie)) {
++        // a cookie given by an earlier instance of power-profiles-daemon: the running one numbers its holds anew, so the
++        // same number may be another program's hold now
++        sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("No hold with cookie %1").arg(cookie));
++        return;
++    }
+     setDelayedReply(true);
+     const auto msg = message();
+     auto call = m_powerProfilesInterface->ReleaseProfile(cookie);
+@@ -271,12 +273,82 @@ void PowerProfile::readProperties(const QVariantMap &properties)
+     }
+ }
+ 
++void PowerProfile::readAllProperties()
++{
++    // QtDBus may deliver this answer after a PropertiesChanged the daemon sent later (an answer that arrives before its
++    // watcher exists is delivered by a queued call): a property changed since the question is not read from the answer
++    const QHash<QString, quint64> changedBefore = m_propertyChanges;
++    auto watcher = new QDBusPendingCallWatcher(m_powerProfilesPropertiesInterface->GetAll(m_powerProfilesInterface->interface()));
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, changedBefore] {
++        watcher->deleteLater();
++        QDBusPendingReply<QVariantMap> reply = *watcher;
++        if (watcher->isError()) {
++            return;
++        }
++        QVariantMap properties = reply.value();
++        for (auto it = properties.begin(); it != properties.end();) {
++            if (m_propertyChanges.value(it.key()) != changedBefore.value(it.key())) {
++                it = properties.erase(it);
++            } else {
++                ++it;
++            }
++        }
++        readProperties(properties);
++    });
++}
++
++void PowerProfile::clearProperties()
++{
++    if (!m_currentProfile.isEmpty()) {
++        m_currentProfile.clear();
++        Q_EMIT currentProfileChanged(m_currentProfile);
++    }
++    if (!m_profileChoices.isEmpty()) {
++        m_profileChoices.clear();
++        Q_EMIT profileChoicesChanged(m_profileChoices);
++    }
++    if (!m_performanceInhibitedReason.isEmpty()) {
++        m_performanceInhibitedReason.clear();
++        Q_EMIT performanceInhibitedReasonChanged(m_performanceInhibitedReason);
++    }
++    if (!m_degradationReason.isEmpty()) {
++        m_degradationReason.clear();
++        Q_EMIT performanceDegradedReasonChanged(m_degradationReason);
++    }
++    if (!m_profileHolds.isEmpty()) {
++        m_profileHolds.clear();
++        Q_EMIT profileHoldsChanged(m_profileHolds);
++    }
++}
++
++void PowerProfile::powerProfilesOwnerChanged(const QString &name, const QString &oldOwner, const QString &newOwner)
++{
++    Q_UNUSED(name)
++    Q_UNUSED(oldOwner)
++    // the holds and their cookies belonged to the instance that is gone
++    for (const QString &service : m_holdMap.uniqueKeys()) {
++        m_holdWatcher->removeWatchedService(service);
++    }
++    m_holdMap.clear();
++
++    if (newOwner.isEmpty()) {
++        qCDebug(POWERDEVIL) << "power-profiles-daemon left the bus, no power profile is offered until it is back";
++        clearProperties();
++        return;
++    }
++    qCDebug(POWERDEVIL) << "power-profiles-daemon is on the bus as" << newOwner << ", reading its profiles";
++    readAllProperties();
++}
++
+ void PowerProfile::propertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated)
+ {
+     Q_UNUSED(invalidated)
+     if (interface != m_powerProfilesInterface->interface()) {
+         return;
+     }
++    for (auto it = changed.cbegin(); it != changed.cend(); ++it) {
++        ++m_propertyChanges[it.key()];
++    }
+     readProperties(changed);
+ }
+ 
+diff --git a/daemon/actions/bundled/powerprofile.h b/daemon/actions/bundled/powerprofile.h
+index 95e834fd..783ab376 100644
+--- a/daemon/actions/bundled/powerprofile.h
++++ b/daemon/actions/bundled/powerprofile.h
+@@ -9,6 +9,8 @@
+ 
+ #include <powerdevilaction.h>
+ 
++#include <QHash>
++
+ class OrgFreedesktopDBusPropertiesInterface;
+ class OrgFreedesktopUPowerPowerProfilesInterface;
+ 
+@@ -60,8 +62,11 @@ private Q_SLOTS:
+     void propertiesChanged(const QString &interface, const QVariantMap &changed, const QStringList &invalidated);
+ 
+ private:
++    void readAllProperties();
+     void readProperties(const QVariantMap &properties);
++    void clearProperties();
+     void serviceUnregistered(const QString &name);
++    void powerProfilesOwnerChanged(const QString &name, const QString &oldOwner, const QString &newOwner);
+ 
+     OrgFreedesktopUPowerPowerProfilesInterface *m_powerProfilesInterface;
+     OrgFreedesktopDBusPropertiesInterface *m_powerProfilesPropertiesInterface;
+@@ -71,7 +76,9 @@ private:
+     QString m_degradationReason;
+     QList<QVariantMap> m_profileHolds;
+     QDBusServiceWatcher *m_holdWatcher;
++    QDBusServiceWatcher *m_powerProfilesWatcher;
+     QMultiMap<QString, unsigned int> m_holdMap;
++    QHash<QString, quint64> m_propertyChanges; // PropertiesChanged received, per property
+ 
+     QString m_configuredProfile;
+ };

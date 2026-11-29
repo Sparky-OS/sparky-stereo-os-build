@@ -23,8 +23,13 @@
 # is kept here: who changed an action is read from the bus (BecomeMonitor), a change by LACT or by this service is not the
 # person's, and the person's choice is given back whenever nothing holds a card.
 #   power-profiles-daemon: a runtime drop-in (/run) adds --block-driver=amd_pstate --block-driver=intel_pstate to its own
-#                          command line, then restarts it (it has no runtime switch for a driver); its amdgpu_dpm action is
-#                          set through its own SetActionEnabled (a --block-action would be saved as the person's "off")
+#                          command line, then restarts it (it has no runtime switch for a driver: 0.30 and its main branch
+#                          of 2026-11-27); a restart ends every profile hold and makes every desktop read its profiles again,
+#                          so there are as few as can be: only when the running daemon's own command line (/proc/PID/cmdline)
+#                          differs from the one wanted, once the wanted arguments have stayed the same for SETTLE seconds,
+#                          and none when this service is itself being restarted (the next instance decides); its
+#                          amdgpu_dpm action is set through its own SetActionEnabled (a --block-action would be saved as the
+#                          person's "off")
 #   tuned:                 a runtime cpu instance of its own takes the held processors from the profile's cpu instance
 #                          (controller.py instance_create, instance_acquire_devices); a radeon card cannot be taken
 #                          (its video plugin has no runtime instances), which is said
@@ -55,6 +60,11 @@ SYS = os.environ.get("SPARKY_KNOB_SYSFS", ROOT)   # a recorded /sys under a live
 STATE = ROOT + "/var/lib/sparky-stereo-corectrl"
 DROPIN = ROOT + "/run/systemd/system/power-profiles-daemon.service.d/zz-sparky-stereo-knob-owner.conf"
 PPD_UNIT = "power-profiles-daemon.service"
+UNIT = "sparky-stereo-knob-owner.service"
+RESTART_JOBS = ("restart", "try-restart", "reload-or-restart", "try-reload-or-restart")
+# Changes of who holds the processor within this many seconds of each other give power-profiles-daemon one restart: a swap
+# of tools (CoreCtrl leaving, LACT coming) or this service's own restart comes as several changes a few seconds apart.
+SETTLE = 5.0
 PPD_STATE = ROOT + "/var/lib/power-profiles-daemon/state.ini"
 LACT_CONFIG = ROOT + "/etc/lact/config.yaml"
 CORECTRL_HELPER = "/usr/libexec/corectrl/corectrl_helper"
@@ -729,29 +739,71 @@ def ppd_dropin(args):
             % (PKG, " ".join(quote(a) for a in command + args)))
 
 
+def ppd_running_argv():
+    """The command line the running power-profiles-daemon was started with (/proc/MAINPID/cmdline), or None when it does
+    not run."""
+    pid = subprocess.run(["systemctl", "show", "-P", "MainPID", PPD_UNIT], capture_output=True, text=True).stdout.strip()
+    if not pid.isdigit() or pid == "0":
+        return None
+    try:
+        with open("/proc/%s/cmdline" % pid, "rb") as f:
+            raw = f.read()
+    except OSError:
+        return None
+    return [a.decode(errors="replace") for a in raw.split(b"\0") if a] or None
+
+
+def ppd_restart_needed(args, running):
+    """True when the running daemon (its command line RUNNING) was started with other arguments than its own command line
+    and ARGS: only then does it need a restart (it has no runtime switch for a driver). One that does not run needs none."""
+    if running is None:
+        return False
+    command = ppd_command()
+    return command is None or running != command + list(args)
+
+
 def apply_ppd(args):
+    """The runtime drop-in for ARGS, and a restart of power-profiles-daemon only when the running daemon has other
+    arguments: the same arguments never cost a restart. True when the daemon was restarted."""
     want = ppd_dropin(args)
     try:
         with open(DROPIN) as f:
             have = f.read()
     except FileNotFoundError:
         have = None
-    if want == have:
+    if want != have:
+        if want is None:
+            os.unlink(DROPIN)
+        else:
+            os.makedirs(os.path.dirname(DROPIN), exist_ok=True)
+            tmp = DROPIN + ".new"
+            with open(tmp, "w") as f:
+                f.write(want)
+            os.replace(tmp, DROPIN)
+        engine(["run", "--machine", PKG, "daemon-reload", "LOCAL5", "--", "systemctl", "daemon-reload"])
+    running = ppd_running_argv()
+    if running is None:
+        if want != have:
+            log("power-profiles-daemon does not run: it starts with %s" % (" ".join(args) if args else "its own settings"))
         return False
-    if want is None:
-        os.unlink(DROPIN)
-    else:
-        os.makedirs(os.path.dirname(DROPIN), exist_ok=True)
-        tmp = DROPIN + ".new"
-        with open(tmp, "w") as f:
-            f.write(want)
-        os.replace(tmp, DROPIN)
+    if not ppd_restart_needed(args, running):
+        if want != have:
+            log("power-profiles-daemon already runs with %s: not restarted" % (" ".join(args) if args else "its own settings"))
+        return False
     stopping = subprocess.run(["systemctl", "is-system-running"], capture_output=True, text=True).stdout.strip() == "stopping"
-    engine(["run", "--machine", PKG, "daemon-reload", "LOCAL5", "--", "systemctl", "daemon-reload"])
-    if not stopping:
-        engine(["run", "--machine", PKG, "ppd-restart", "LOCAL5", "--", "systemctl", "try-restart", PPD_UNIT])
+    if stopping:
+        return False
+    engine(["run", "--machine", PKG, "ppd-restart", "LOCAL5", "--", "systemctl", "try-restart", PPD_UNIT])
     log("power-profiles-daemon %s" % ("now runs with " + " ".join(args) if args else "has its settings back"))
     return True
+
+
+def restarting():
+    """True while systemd restarts this service (dpkg's postinst and its triggers restart it at every install, upgrade or
+    removal of CoreCtrl or LACT): the next instance decides then, so the daemon's arguments are left as they are instead of
+    being given back and taken again, two restarts of power-profiles-daemon for nothing. A stop is not a restart."""
+    out = subprocess.run(["systemctl", "list-jobs", "--no-legend", "--plain", UNIT], capture_output=True, text=True).stdout
+    return any(len(f) >= 3 and f[1] == UNIT and f[2] in RESTART_JOBS for f in (line.split() for line in out.splitlines()))
 
 
 def apply_ppd_actions(bus, want, held_off):
@@ -895,6 +947,9 @@ class Watch:
         self.folders = {}
         self.monitor = None
         self.expected = {}
+        self.ppd_want = None      # the daemon's arguments last wanted, and since when (time.monotonic)
+        self.ppd_since = 0.0
+        self.ppd_timer = None
         conn = self.bus.bus
         self.unique_name = conn.get_unique_name()
         for name in ("org.corectrl.helper", TUNED_BUS[0], PPD_BUS[0]):
@@ -1074,7 +1129,7 @@ class Watch:
         self.follow_folders(f["corectrl"]["folders"])
         plan = decide(f)
         try:
-            apply_ppd(plan["ppd_args"])
+            self.settle_ppd(plan["ppd_args"])
             apply_ppd_actions(self.bus, plan["ppd_actions"], plan["ppd_actions_off"])
             self.expected = {a: self.bus.ppd_action(a) for a in ACTIONS}
         except Exception as error:
@@ -1086,6 +1141,26 @@ class Watch:
         if not f["corectrl"]["running"] and helper is not None and self.retries < 60:
             self.retries += 1
             self.soon(1000)
+        return False
+
+    def settle_ppd(self, args):
+        """The daemon's arguments are applied once they have been wanted for SETTLE seconds: several changes of who holds
+        the processor in that time give power-profiles-daemon one restart, and none when they end where they began. A
+        daemon that needs no restart (it already runs with them, or does not run) gets its drop-in at once."""
+        now = time.monotonic()
+        if args != self.ppd_want:
+            self.ppd_want = list(args)
+            self.ppd_since = now
+        wait = SETTLE - (now - self.ppd_since)
+        if wait > 0 and ppd_restart_needed(args, ppd_running_argv()):
+            if self.ppd_timer is None:
+                self.ppd_timer = self.GLib.timeout_add(int(wait * 1000) + 50, self.ppd_settled)
+            return False
+        return apply_ppd(args)
+
+    def ppd_settled(self):
+        self.ppd_timer = None
+        self.soon(0)
         return False
 
     def apply_tuned(self, hold):
@@ -1108,7 +1183,10 @@ class Watch:
 
     def stop(self, *args):
         try:
-            apply_ppd([])
+            if restarting():
+                log("restarted: power-profiles-daemon keeps its arguments until the next instance decides")
+            else:
+                apply_ppd([])
             apply_ppd_actions(self.bus, {a: person_choice(a, None)[0] for a in ACTIONS}, [])
             self.apply_tuned(False)
         finally:

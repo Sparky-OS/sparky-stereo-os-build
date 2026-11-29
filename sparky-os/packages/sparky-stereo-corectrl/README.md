@@ -40,6 +40,7 @@ The service is ready before lactd starts (`Type=notify`, `Before=lactd.service`)
 Nothing changes where the daemon would not have written the setting anyway: power-profiles-daemon has no processor driver on processors without amd_pstate or intel_pstate in active mode, and its amdgpu_dpm action is off unless turned on.
 The person is told once, through the edition's problems engine (a notice, until dismissed), which program holds the setting; the notice ends when that program, still running, no longer holds it, or when it is removed.
 When the program lets go, the daemon gets the setting back (power-profiles-daemon is restarted with its own command line, its action is the person's again, tuned's instance is removed).
+power-profiles-daemon is restarted only when the arguments it runs with must change (it has no runtime switch for a driver), once the holders have stayed the same for 5 seconds, and not when this service itself is restarted: a restart ends every profile hold, such as a game's.
 `knob-owner status` prints what is held, by whom, what CoreCtrl's stack is, and what each daemon is kept off.
 
 Known limits, said where they apply:
