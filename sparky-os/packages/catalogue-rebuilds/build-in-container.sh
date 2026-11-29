@@ -34,6 +34,8 @@ COPY
 dpkg-source -x "$DSC" t >/dev/null
 # shellcheck disable=SC2086
 python3 /toolkit/repo/plain-from-lc.py $PLAIN_OPTIONS --save-plan /work/published-preserve.json t
+# a quilt source with no patch of its own yet has no series to append to
+mkdir -p t/debian/patches && touch t/debian/patches/series
 [ -z "$(tail -c1 t/debian/patches/series)" ] || echo >> t/debian/patches/series
 # the code half the translations belong to, when it was never built either (CODE_PATCH: a path under the toolkit)
 if [ -n "${CODE_PATCH:-}" ]; then
