@@ -1,5 +1,5 @@
 diff --git a/browser/actors/ContextMenuChild.sys.mjs b/browser/actors/ContextMenuChild.sys.mjs
-index 100ca5f97..790883bc6 100644
+index 100ca5f9..790883bc 100644
 --- a/browser/actors/ContextMenuChild.sys.mjs
 +++ b/browser/actors/ContextMenuChild.sys.mjs
 @@ -46,6 +46,13 @@ export class ContextMenuChild extends JSWindowActorChild {
@@ -17,7 +17,7 @@ index 100ca5f97..790883bc6 100644
          let target = lazy.ContentDOMReference.resolve(
            message.data.targetIdentifier
 diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/nsContextMenu.sys.mjs
-index 4f2d2f30d..cae7ef9e5 100644
+index 4f2d2f30..cae7ef9e 100644
 --- a/browser/base/content/nsContextMenu.sys.mjs
 +++ b/browser/base/content/nsContextMenu.sys.mjs
 @@ -1120,8 +1120,19 @@ export class nsContextMenu {
@@ -76,7 +76,7 @@ index 4f2d2f30d..cae7ef9e5 100644
  
    openStereoDisplaySettings() {
 diff --git a/browser/components/moz.build b/browser/components/moz.build
-index d1d769ab0..d8a85d153 100644
+index d1d769ab..d8a85d15 100644
 --- a/browser/components/moz.build
 +++ b/browser/components/moz.build
 @@ -79,6 +79,7 @@ DIRS += [
@@ -89,7 +89,7 @@ index d1d769ab0..d8a85d153 100644
  DIRS += ["build"]
 diff --git a/browser/components/x3dviewer/X3DStreamConverter.sys.mjs b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
 new file mode 100644
-index 000000000..de2c188b5
+index 00000000..de2c188b
 --- /dev/null
 +++ b/browser/components/x3dviewer/X3DStreamConverter.sys.mjs
 @@ -0,0 +1,185 @@
@@ -280,7 +280,7 @@ index 000000000..de2c188b5
 +}
 diff --git a/browser/components/x3dviewer/components.conf b/browser/components/x3dviewer/components.conf
 new file mode 100644
-index 000000000..343864bd7
+index 00000000..343864bd
 --- /dev/null
 +++ b/browser/components/x3dviewer/components.conf
 @@ -0,0 +1,18 @@
@@ -304,7 +304,7 @@ index 000000000..343864bd7
 +]
 diff --git a/browser/components/x3dviewer/jar.mn b/browser/components/x3dviewer/jar.mn
 new file mode 100644
-index 000000000..8e442282b
+index 00000000..8e442282
 --- /dev/null
 +++ b/browser/components/x3dviewer/jar.mn
 @@ -0,0 +1,17 @@
@@ -327,7 +327,7 @@ index 000000000..8e442282b
 +  content/browser/x3dviewer/engine/assets/fonts/Ubuntu/ (../../../xite/dist/assets/fonts/Ubuntu/*.woff2)
 diff --git a/browser/components/x3dviewer/moz.build b/browser/components/x3dviewer/moz.build
 new file mode 100644
-index 000000000..52b6b5561
+index 00000000..52b6b556
 --- /dev/null
 +++ b/browser/components/x3dviewer/moz.build
 @@ -0,0 +1,7 @@
@@ -340,7 +340,7 @@ index 000000000..52b6b5561
 +XPCOM_MANIFESTS += ["components.conf"]
 diff --git a/browser/components/x3dviewer/scenePolicy.mjs b/browser/components/x3dviewer/scenePolicy.mjs
 new file mode 100644
-index 000000000..76e9fca07
+index 00000000..76e9fca0
 --- /dev/null
 +++ b/browser/components/x3dviewer/scenePolicy.mjs
 @@ -0,0 +1,76 @@
@@ -422,7 +422,7 @@ index 000000000..76e9fca07
 +}
 diff --git a/browser/components/x3dviewer/viewer.css b/browser/components/x3dviewer/viewer.css
 new file mode 100644
-index 000000000..b4666bbf3
+index 00000000..b4666bbf
 --- /dev/null
 +++ b/browser/components/x3dviewer/viewer.css
 @@ -0,0 +1,37 @@
@@ -465,10 +465,10 @@ index 000000000..b4666bbf3
 +}
 diff --git a/browser/components/x3dviewer/viewer.mjs b/browser/components/x3dviewer/viewer.mjs
 new file mode 100644
-index 000000000..1d865df18
+index 00000000..4fcfdab9
 --- /dev/null
 +++ b/browser/components/x3dviewer/viewer.mjs
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,91 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -513,6 +513,9 @@ index 000000000..1d865df18
 +  const canvas = document.createElement("x3d-canvas");
 +  canvas.setAttribute("splashScreen", "false");
 +  canvas.setAttribute("contextMenu", "false");
++  // X_ITE prevents the default context menu even with its own menu off.
++  // Keep that listener from cancelling the browser's 3D Canvas menu.
++  viewer.addEventListener("contextmenu", event => event.stopPropagation(), { capture: true });
 +  canvas.setAttribute("notifications", "false");
 +  viewer.append(canvas);
 +
@@ -558,7 +561,7 @@ index 000000000..1d865df18
 +  update();
 +}
 diff --git a/browser/locales/en-US/browser/browserContext.ftl b/browser/locales/en-US/browser/browserContext.ftl
-index f3b1f53fa..446543851 100644
+index f3b1f53f..44654385 100644
 --- a/browser/locales/en-US/browser/browserContext.ftl
 +++ b/browser/locales/en-US/browser/browserContext.ftl
 @@ -560,3 +560,20 @@ main-context-menu-pdfjs-delete-page =
@@ -583,7 +586,7 @@ index f3b1f53fa..446543851 100644
 +x3d-viewer-use-camera =
 +    .label = Camera hack
 diff --git a/dom/canvas/ClientWebGLContext.cpp b/dom/canvas/ClientWebGLContext.cpp
-index eb0daa1c7..865064109 100644
+index eb0daa1c..86506410 100644
 --- a/dom/canvas/ClientWebGLContext.cpp
 +++ b/dom/canvas/ClientWebGLContext.cpp
 @@ -805,9 +805,16 @@ bool ClientWebGLContext::StereoCameraPresents() const {
@@ -616,7 +619,7 @@ index eb0daa1c7..865064109 100644
    }
    mStereoCameraSiteAllowed = allowed;
 diff --git a/uriloader/exthandler/nsExternalHelperAppService.cpp b/uriloader/exthandler/nsExternalHelperAppService.cpp
-index 1eab40145..70f58fef5 100644
+index 1eab4014..70f58fef 100644
 --- a/uriloader/exthandler/nsExternalHelperAppService.cpp
 +++ b/uriloader/exthandler/nsExternalHelperAppService.cpp
 @@ -505,6 +505,11 @@ static const nsDefaultMimeTypeEntry defaultMimeEntries[] = {
