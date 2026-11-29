@@ -44,6 +44,18 @@ if [ -n "${BROWSER_RUST_TMPFS_BYTES:-}" ]; then
         OBJ+=(-v "$(cd "$BROWSER_RUST_SEED_DIR" && pwd -P)":/browser-rust-seed:ro)
     fi
 fi
+# To move the complete object tree, seed this private mount using docker exec,
+# then write WORK/obj-tmpfs-ready before the compiler resumes. The package
+# is ready at WORK/obj-tmpfs-build-complete. Release the objects by writing
+# WORK/obj-tmpfs-done after testing the installed package.
+if [ -n "${BROWSER_OBJ_TMPFS_BYTES:-}" ]; then
+    if [ -z "${BROWSER_RESUME:-}" ] || [ "${#OBJ[@]}" != 0 ] || [[ ! $BROWSER_OBJ_TMPFS_BYTES =~ ^[1-9][0-9]*$ ]]; then
+        echo "The object tmpfs requires a resume, a byte limit, and no other object mount" >&2
+        exit 2
+    fi
+    OBJ+=(--tmpfs "/work/build/source/obj-x86_64-pc-linux-gnu:rw,exec,size=$BROWSER_OBJ_TMPFS_BYTES,mode=0755"
+        -e BROWSER_WAIT_OBJECT_TMPFS=1)
+fi
 sparky_provenance_init sparky-lc-migration:20261020
 # The link gate (lean.release check-link) runs when SIBLINGS_DIR (the unpublished libstereo-policy debs, with siblings.txt),
 # SPARKY_LC_ARCHIVE_DIR (the public sources.json and keyrings) and SPARKY_REPO_DIR (the published edition tree) are set.

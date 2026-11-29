@@ -70,6 +70,11 @@ test "$(cat source/SOURCE.edition.json | python3 -c 'import json,sys;print(json.
 
 fi
 cd /work/build
+if [ -n "${BROWSER_WAIT_OBJECT_TMPFS:-}" ]; then
+    test "$(stat -f -c %T source/obj-x86_64-pc-linux-gnu)" = tmpfs
+    echo "Object tmpfs ready for verified seed"
+    while [ ! -f /work/obj-tmpfs-ready ]; do sleep 2; done
+fi
 if [ -d /browser-rust-seed ]; then
     target=source/obj-x86_64-pc-linux-gnu/x86_64-unknown-linux-gnu
     test "$(stat -f -c %T "$target")" = tmpfs
@@ -101,4 +106,9 @@ if [ -d /sib ]; then
     unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS
     PYTHONPATH=/toolkit python3 -m lean.release check-link --archive-config "$SPARKY_LC_ARCHIVE_CONFIG" --scratch "$SPARKY_LC_SCRATCH" \
         --siblings-file /sib/siblings.txt --previous-dir /in --smoke /work/browser-smoke.tsv /work/build/sparky-stereo-browser_*+lc1_amd64.deb 2>&1 | tee /work/link-gate.log
+fi
+# Hold volatile objects until the installed-browser proof can use the package.
+if [ -n "${BROWSER_WAIT_OBJECT_TMPFS:-}" ]; then
+    touch /work/obj-tmpfs-build-complete
+    while [ ! -f /work/obj-tmpfs-done ]; do sleep 2; done
 fi
