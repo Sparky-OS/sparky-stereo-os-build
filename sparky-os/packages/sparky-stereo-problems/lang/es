@@ -87,7 +87,7 @@ LOCAL87="Desmontar el recurso compartido virtio-fs o detener el programa que lo 
 LOCAL88="Desconectar el dispositivo o detener su controlador y volver a intentarlo. El mismo dispositivo lo detiene cada vez, por lo que no se ofrece Reparar. Las líneas del kernel se conservan con este problema."
 LOCAL89="Esto puede pasar: cerrar el programa que está ocupado y usar Reparar, que inicia de nuevo la misma operación y, por tanto, vuelve a poner el equipo en suspensión."
 LOCAL90="Iniciar el equipo sin la opción lockdown= de la línea de comandos del kernel y volver a intentarlo. No se ofrece Reparar."
-LOCAL91="Hacer el área de intercambio al menos tan grande como la memoria en uso (la página Memoria de Configuración del sistema) y volver a intentarlo. No se ofrece Reparar."
+LOCAL91="Hacer el área de intercambio al menos tan grande como la memoria en uso (la página Memoria de Preferencias del sistema) y volver a intentarlo. No se ofrece Reparar."
 LOCAL92="Indicar el área de intercambio desde la que reanudar (RESUME= en /etc/initramfs-tools/conf.d/resume, y después update-initramfs -u -k all, o resume= en la línea de comandos del kernel) y volver a intentarlo. No se ofrece Reparar."
 LOCAL93="Sus líneas se conservan con este problema. Reparar inicia de nuevo la operación, lo que vuelve a poner el equipo en suspensión; si la causa persiste, falla de nuevo."
 LOCAL94="no se pudo leer el diario del sistema (%s)"
