@@ -1,4 +1,12 @@
 -------------------------------------------------------------------------------
+  Version 20261129.1~sparky9~0 (2026-11-29)
+-------------------------------------------------------------------------------
+  * Regenerate the archive policy from round r1128a's package indexes. The
+    round adds the edition's KMahjongg and KDE games library for amd64; on
+    arm64, Debian's games library can still select Debian's exact
+    libkdegames6-i18n and kdegames-card-data.
+
+-------------------------------------------------------------------------------
   Version 20261127.1~sparky9~0 (2026-11-27)
 -------------------------------------------------------------------------------
   * Regenerate the archive policy from the round's package indexes. On arm64,
