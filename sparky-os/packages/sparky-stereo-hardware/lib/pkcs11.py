@@ -513,7 +513,7 @@ def daemon_state():
 def keep_problems(table, facts, decision):
     """Keeps this decision's problems and clears the ones that are gone."""
     wanted = {key: (message, args) for key, message, args in decision['problems']}
-    if decision['reason'] == 'nothing' and facts['daemon_installed']:
+    if decision['reason'] == 'nothing' and facts['daemon_installed'] and os.path.isdir(p('/run/systemd/system')):
         active, enabled = daemon_state()
         if enabled in ('enabled', 'enabled-runtime', 'static', 'alias'):
             wanted['pkcs11-nothing'] = (M_NOTHING, [])
@@ -550,7 +550,8 @@ def apply(wait=0, quiet=False):
         write(LAST, decision['path'] + '\n')
     registration = register(decision)
     keep_problems(table, facts, decision)
-    if facts['daemon_installed'] and not ROOT:
+    # pkcs11-daemon is started, restarted or stopped only where systemd runs (not in a chroot, an installer or a container)
+    if facts['daemon_installed'] and not ROOT and os.path.isdir('/run/systemd/system'):
         active, enabled = daemon_state()
         running = state.get('daemon_library', '')
         if active in ('active', 'activating', 'reloading'):
@@ -797,7 +798,7 @@ def report(probe=False):
            'module_file': {'path': OUR_MODULE, 'exists': os.path.exists(p(OUR_MODULE)),
                            'by_hand': os.path.exists(p(OUR_MODULE)) and hashlib.sha256(read(OUR_MODULE).encode()).hexdigest() != read(OUR_MODULE_SUM).strip()},
            'daemon': {'installed': facts['daemon_installed']}}
-    if facts['daemon_installed'] and not ROOT:
+    if facts['daemon_installed'] and not ROOT and os.path.isdir('/run/systemd/system'):
         active, enabled = daemon_state()
         try:
             state = json.loads(read(STATE) or '{}')
@@ -870,7 +871,7 @@ def set_choice(value):
     path = out['decision']['path']
     if path:
         through_daemon = False
-        if out['daemon'].get('installed') and not ROOT:
+        if out['daemon'].get('installed') and not ROOT and os.path.isdir('/run/systemd/system'):
             for _ in range(20):
                 active, _enabled = daemon_state()
                 try:
