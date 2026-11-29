@@ -14,7 +14,7 @@ python3 "$toolkit/repo/reproducible.py" normalize "$SOURCE_DATE_EPOCH" "$source"
 (
     cd "$source"
     export PYTHONPATH="$toolkit"
-    python3 -m lean.debian_prepare . 0.1.0+lc1 --build-dependency sparky-stereo-problems
+    python3 -m lean.debian_prepare . 0.1.0+lc1 || exit
     dpkg-buildpackage -us -uc -sa -j"${JOBS:-4}"
 ) >"$out/build.log" 2>&1 || { tail -50 "$out/build.log"; exit 1; }
 find "$work" -maxdepth 1 -type f -exec cp -t "$out" {} +
