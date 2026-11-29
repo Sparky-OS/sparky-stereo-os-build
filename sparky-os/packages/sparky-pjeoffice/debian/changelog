@@ -1,3 +1,9 @@
+sparky-pjeoffice (0.1.2) unstable; urgency=medium
+
+  * Row 498, continuation 3: the settings page is in Plasma's Security & Privacy category (security-privacy); it named security-and-privacy, a category Plasma does not have, so System Settings listed the page nowhere, `systemsettings kcm_sparkystereo_pjeoffice` opened System Settings' home, and Sparky CA's "PJeOffice Pro settings" button led there too. Depends on sparky-ca 2.0.9, whose Token software tab (opened by this page's "Token software…") opens its dialogs in System Settings.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 29 Nov 2026 18:30:00 -0300
+
 sparky-pjeoffice (0.1.1) unstable; urgency=medium
 
   * Row 498 (Daniel, 2026-11-29: "provide a per token installer tab inside sparky-ca, instead of inside aptus, link it to pjeoffice"): the launcher hands the signer the token library the hardware layer decided, through signer4j's PKCS11_DRIVER, so a token's software installed from Sparky CA's Token software tab is found without a path set by hand; the settings page shows that library, opens the Token software tab, and says when a connected token's software is missing, with an action to install it.
