@@ -18,6 +18,12 @@ Things learned from the first builds (2026-10-08), so that the next one does not
 - One flavour takes about three to four hours on four CPUs; the three flavours are built one after the other (`-b` the same number for all, so that GRUB's version sort puts v3 above base above rt), each tree deleted once its packages are out.
 - `linux-libc-dev` is built by `bindeb-pkg` but not collected: its name is the same for every flavour and build.
 
+## Next build: Debian wireless regulatory database (group 48)
+
+- All three flavours carry Ben Hutchings's Debian wireless-regdb certificate patch from Debian linux 7.3.4-1, including Romain Perier's update. The two Debian certificates join the upstream keys in cfg80211 so the kernel can validate either signature from Debian's wireless-regdb package. Both signed-regdb configuration options stay enabled.
+- The full common series applied strictly to upstream v7.3.4 with 243 patch files on base and rt and 244 on v3. Proof without building the kernel used cfg80211 built as an external module against the published base build 18 headers.
+- In a KVM guest booted with the published build 18 image, the shipped module rejected the Debian signature and a BR hint left world rules in force. The external module accepted the same Debian pair and the BR hint loaded the country rules. Repeat the signed database and country-hint checks on the real images of every flavour before release.
+
 ## What `build-inner.sh` checks before it succeeds
 
 The final `.config` holds every option of the fragments (`configure.sh` stops otherwise); `RUST`, `DEBUG_INFO_BTF`, `SCHED_CLASS_EXT`, `MODULE_SIG_ALL`, `SCHED_BORE` are on, Binder is a module; the kernel release equals the expected name; no package contains the build signing key; a module in the image package carries the signature marker; the headers package contains `Module.symvers`, the `.config` and a BTF-only `vmlinux` (`objcopy -j .BTF -j .BTF_ids`, as Debian's headers do).

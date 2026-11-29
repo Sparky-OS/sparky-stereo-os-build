@@ -507,3 +507,9 @@
 47-security-beyond-7.3.4/0004-tcp-ipv6-do-not-read-ireq-pktopts-from-tcp_v6_send_s.patch
 47-security-beyond-7.3.4/0005-tcp-do-not-coalesce-segments-after-FIN.patch
 47-security-beyond-7.3.4/0006-tcp-fix-request_sock-use-after-free-during-Fast-Open.patch
+
+# ==== 48-debian-wireless-regdb-certificates: trust Debian's signed regulatory database (ORDER 1018)
+#      Ben Hutchings's patch, with Romain Perier's certificate update, from the Debian kernel team's 7.3.4-1 source.
+#      cfg80211 builds the two Debian certificates alongside Seth Forshee's and Chen-Yu Tsai's upstream certificates.
+#      Signature checking stays enabled. All flavours take this group through the common series.
+48-debian-wireless-regdb-certificates/0001-wireless-Add-Debian-wireless-regdb-certificates.patch
