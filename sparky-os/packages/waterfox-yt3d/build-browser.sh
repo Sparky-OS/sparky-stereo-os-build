@@ -56,6 +56,15 @@ if [ -n "${BROWSER_OBJ_TMPFS_BYTES:-}" ]; then
     OBJ+=(--tmpfs "/work/build/source/obj-x86_64-pc-linux-gnu:rw,exec,size=$BROWSER_OBJ_TMPFS_BYTES,mode=0755"
         -e BROWSER_WAIT_OBJECT_TMPFS=1)
 fi
+# This resume uses a verified copy of the entire source and object tree in RAM.
+# The sealed inputs and all produced packages are retained on disk in WORK.
+if [ -n "${BROWSER_TREE_TMPFS_BYTES:-}" ]; then
+    if [ -z "${BROWSER_RESUME:-}" ] || [ "${#OBJ[@]}" != 0 ] || [[ ! $BROWSER_TREE_TMPFS_BYTES =~ ^[1-9][0-9]*$ ]]; then
+        echo "The build-tree tmpfs requires a resume, a byte limit, and no other object mount" >&2
+        exit 2
+    fi
+    OBJ+=(--tmpfs "/work/build:rw,exec,size=$BROWSER_TREE_TMPFS_BYTES,mode=0755" -e BROWSER_WAIT_BUILD_TMPFS=1)
+fi
 sparky_provenance_init sparky-lc-migration:20261020
 # The link gate (lean.release check-link) runs when SIBLINGS_DIR (the unpublished libstereo-policy debs, with siblings.txt),
 # SPARKY_LC_ARCHIVE_DIR (the public sources.json and keyrings) and SPARKY_REPO_DIR (the published edition tree) are set.
@@ -66,7 +75,7 @@ if [ -n "${SIBLINGS_DIR:-}" ]; then
 		-v "$SIBLINGS_DIR":/sib:ro -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_REPO_DIR":/repo:ro
 		-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch)
 fi
-launcher=("${SPARKY_PROV_ARGS[@]}" "${GATE[@]}" "${OBJ[@]}" -e BROWSER_RESUME="${BROWSER_RESUME:-}" -e BROWSER_SOURCE_ONLY="${BROWSER_SOURCE_ONLY:-}" -e BROWSER_MOUNTED="${OBJ[*]:+1}" --ulimit core=1 --name "${BROWSER_CONTAINER:-w196-browser}" --cpus "${BROWSER_JOBS:-4}" -e BROWSER_JOBS="${BROWSER_JOBS:-4}" --memory 32g --platform linux/amd64 \
+launcher=("${SPARKY_PROV_ARGS[@]}" "${GATE[@]}" "${OBJ[@]}" -e BROWSER_RESUME="${BROWSER_RESUME:-}" -e BROWSER_SOURCE_ONLY="${BROWSER_SOURCE_ONLY:-}" -e BROWSER_MOUNTED="${OBJ[*]:+1}" --ulimit core=1 --name "${BROWSER_CONTAINER:-w196-browser}" --cpus "${BROWSER_JOBS:-4}" -e BROWSER_JOBS="${BROWSER_JOBS:-4}" --memory "${BROWSER_MEMORY:-32g}" --platform linux/amd64 \
 	-v "$WORK":/work -v "$PUBLISHED":/in:ro -v "$HERE/browser":/patches:ro -v "$TOOLS":/browser-toolchains:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$XITE":/xite.tar.xz:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
