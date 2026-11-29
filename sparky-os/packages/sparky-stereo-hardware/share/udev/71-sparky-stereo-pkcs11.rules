@@ -1,0 +1,6 @@
+# Created by Daniel Ramos (Capitain Jack) and Paweł "pavroo" Pijanowski 2026/11/29
+# Copyright 2026 under the GNU GPL3 License
+# A smart card reader or a USB token (an interface of class 11, CCID) is plugged in or out: choose the system's PKCS#11
+# library again (row 498), and watch the reader for a card put in later.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ENV{INTERFACE}=="11/*", ACTION=="add|remove", RUN+="/usr/bin/systemctl --no-block start sparky-stereo-hardware-pkcs11.service"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ENV{INTERFACE}=="11/*", ACTION=="add", RUN+="/usr/bin/systemctl --no-block start sparky-stereo-hardware-pkcs11-watch.service"

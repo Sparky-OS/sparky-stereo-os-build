@@ -90,6 +90,7 @@ done
 sparky-stereo-problems catalog sparky-stereo-hardware "$PROBLEM_STRINGS" "$D/usr/lib/systemd/catalog" \
 	--subject LOCAL1=LOCAL2,LOCAL3,LOCAL4 --subject LOCAL9=LOCAL5,LOCAL6,LOCAL7,LOCAL8,LOCAL10,LOCAL11,LOCAL12,LOCAL13,LOCAL14,LOCAL15,LOCAL16,LOCAL126 \
 	--subject LOCAL17=LOCAL18 --subject LOCAL19=LOCAL20 --subject LOCAL114=LOCAL115 --subject LOCAL177=LOCAL170,LOCAL171,LOCAL172,LOCAL173,LOCAL174 --subject LOCAL84=LOCAL85 --subject LOCAL86=LOCAL87 --subject LOCAL88=LOCAL89 --subject LOCAL90=LOCAL91 --subject LOCAL92=LOCAL93 \
+	--subject LOCAL200=LOCAL201,LOCAL202,LOCAL203,LOCAL204,LOCAL205,LOCAL206 \
 	--subject LOCAL116=LOCAL117,LOCAL118 --subject LOCAL119=LOCAL120,LOCAL121,LOCAL122,LOCAL123,LOCAL124,LOCAL125 \
 	--subject LOCAL61=LOCAL73,LOCAL74,LOCAL75,LOCAL76,LOCAL77,LOCAL78,LOCAL79,LOCAL80,LOCAL81,LOCAL82,LOCAL83,LOCAL108,LOCAL109,LOCAL110,LOCAL111,LOCAL112,LOCAL113
 
@@ -123,3 +124,15 @@ install -Dm644 "$HERE/share/udev/71-sparky-stereo-broadcom-wl.rules" "$D/usr/lib
 mkdir -p "$D/usr/lib/systemd/system/sparky-stereo-hardware-broadcom-wl.service.d"
 ln -s /dev/null "$D/usr/lib/systemd/system/sparky-stereo-hardware-broadcom-wl.service.d/50-sparky-stereo-problems.conf"
 install -Dm644 "$HERE/share/systemd/sparky-stereo-known-machines.service" "$D/usr/lib/systemd/system/sparky-stereo-known-machines.service"
+# the system's PKCS#11 library, chosen from the hardware (row 498): the token table, the helper (its code is lib/pkcs11.py,
+# installed with lib/*), at boot, from udev for a reader or token, a card's PC/SC events, pkcs11-daemon's start, the
+# person's choice through polkit; the units keep their own problems in the engine, so no second, generic record
+install -Dm644 "$HERE/share/tokens/tokens.json" "$D/usr/share/sparky/sparky-stereo-hardware/tokens/tokens.json"
+install -Dm755 "$HERE/bin/sparky-stereo-pkcs11" "$D/usr/bin/sparky-stereo-pkcs11"
+for u in sparky-stereo-hardware-pkcs11 sparky-stereo-hardware-pkcs11-watch; do
+	install -Dm644 "$HERE/share/systemd/$u.service" "$D/usr/lib/systemd/system/$u.service"
+	mkdir -p "$D/usr/lib/systemd/system/$u.service.d"
+	ln -s /dev/null "$D/usr/lib/systemd/system/$u.service.d/50-sparky-stereo-problems.conf"
+done
+install -Dm644 "$HERE/share/systemd/pkcs11-daemon.service.d/60-sparky-stereo-hardware.conf" "$D/usr/lib/systemd/system/pkcs11-daemon.service.d/60-sparky-stereo-hardware.conf"
+install -Dm644 "$HERE/share/udev/71-sparky-stereo-pkcs11.rules" "$D/usr/lib/udev/rules.d/71-sparky-stereo-pkcs11.rules"

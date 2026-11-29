@@ -18,6 +18,9 @@ if [ "$1" = configure ]; then
 	deb-systemd-helper enable sparky-stereo-hardware-broadcom-wl.service >/dev/null || true
 	# NVIDIA's driver only where an NVIDIA card is (0.1.43, ORDER 675): at every start, and now for this machine
 	deb-systemd-helper enable sparky-stereo-hardware-nvidia-card.service >/dev/null || true
+	# the system's PKCS#11 library, chosen from the tokens and readers (row 498): at every start, and now
+	deb-systemd-helper unmask sparky-stereo-hardware-pkcs11.service >/dev/null || true
+	deb-systemd-helper enable sparky-stereo-hardware-pkcs11.service >/dev/null || true
 	if [ -d /run/udev ]; then udevadm control --reload-rules || true; fi
 	# NVIDIA's services wait for NVIDIA's driver (sparky-stereo-hardware.conf); one that failed on a machine
 	# without the driver is no longer counted as failed
@@ -30,6 +33,8 @@ if [ "$1" = configure ]; then
 		if [ ! -e /sys/module/nvidia ]; then systemctl reset-failed nvidia-persistenced.service nvidia-powerd.service >/dev/null 2>&1 || true; fi
 		# thermald from an earlier image: kept on Intel, removed on other CPUs where it is unused and automatic, once, after this apt run
 		/usr/lib/sparky-stereo-hardware/thermald-manual check || true
+		# the PKCS#11 library for the tokens and readers connected now, and pkcs11-daemon's start decided again (row 498)
+		systemctl --no-block start sparky-stereo-hardware-pkcs11.service || true
 		# a Bluetooth adapter that cannot carry voice is told now, not at the next boot
 		systemctl --no-block start sparky-stereo-hardware-bt-voice.service || true
 		# NetworkManager's settings for the cards Broadcom's wl can drive, written now for the machine it runs on; from
