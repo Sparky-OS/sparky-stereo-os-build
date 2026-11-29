@@ -139,17 +139,17 @@ add("kdeconnect-cli", None, "No Bluetooth devices offering KDE Connect found nea
     zh_CN="附近没有找到提供 KDE Connect 的蓝牙设备",
     zh_TW="附近沒有找到提供 KDE Connect 的藍牙裝置")
 add("kdeconnect-cli", None,
-    "Connecting to %1: confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on the other device.",
+    "Connecting to %1: confirm the Bluetooth pairing on both devices, then accept KDE Connect's pairing request on the other device.",
     "cli/kdeconnect-cli.cpp",
-    pl="Łączenie z %1: potwierdź parowanie Bluetooth na obu urządzeniach, a potem zaakceptuj prośbę KDE Connect na drugim urządzeniu.",
-    pt_BR="Conectando a %1: confirme o emparelhamento Bluetooth nos dois dispositivos e depois aceite a solicitação do KDE Connect no outro dispositivo.",
-    fr="Connexion à %1 : confirmez l’association Bluetooth sur les deux périphériques, puis acceptez la demande de KDE Connect sur l’autre périphérique.",
-    de="Verbindung zu %1: Bestätigen Sie die Bluetooth-Kopplung auf beiden Geräten und nehmen Sie dann die Anfrage von KDE Connect auf dem anderen Gerät an.",
-    es="Conectando con %1: confirme la vinculación Bluetooth en ambos dispositivos y después acepte la solicitud de KDE Connect en el otro dispositivo.",
-    ja="%1 に接続しています: 両方のデバイスで Bluetooth のペアリングを確認し、次に相手のデバイスで KDE Connect の要求を承認してください。",
-    ko="%1에 연결하는 중: 두 장치에서 블루투스 페어링을 확인한 다음 상대 장치에서 KDE Connect 요청을 수락하십시오.",
-    zh_CN="正在连接到 %1：请在两台设备上确认蓝牙配对，然后在另一台设备上接受 KDE Connect 的请求。",
-    zh_TW="正在連線到 %1：請在兩台裝置上確認藍牙配對，然後在另一台裝置上接受 KDE Connect 的請求。")
+    pl="Łączenie z %1: potwierdź parowanie Bluetooth na obu urządzeniach, a potem zaakceptuj prośbę KDE Connect o sparowanie na drugim urządzeniu.",
+    pt_BR="Conectando a %1: confirme o emparelhamento Bluetooth nos dois dispositivos e depois aceite a solicitação de emparelhamento do KDE Connect no outro dispositivo.",
+    fr="Connexion à %1 : confirmez l’association Bluetooth sur les deux périphériques, puis acceptez la demande d’association de KDE Connect sur l’autre périphérique.",
+    de="Verbindung zu %1: Bestätigen Sie die Bluetooth-Kopplung auf beiden Geräten und nehmen Sie dann die Kopplungsanfrage von KDE Connect auf dem anderen Gerät an.",
+    es="Conectando con %1: confirme la vinculación Bluetooth en ambos dispositivos y después acepte la solicitud de vinculación de KDE Connect en el otro dispositivo.",
+    ja="%1 に接続しています: 両方のデバイスで Bluetooth のペアリングを確認し、次に相手のデバイスで KDE Connect のペアリング要求を承認してください。",
+    ko="%1에 연결하는 중: 두 장치에서 블루투스 페어링을 확인한 다음 상대 장치에서 KDE Connect 페어링 요청을 수락하십시오.",
+    zh_CN="正在连接到 %1：请在两台设备上确认蓝牙配对，然后在另一台设备上接受 KDE Connect 的配对请求。",
+    zh_TW="正在連線到 %1：請在兩台裝置上確認藍牙配對，然後在另一台裝置上接受 KDE Connect 的配對請求。")
 
 add("kdeconnect-app", None, "Nearby over Bluetooth", "app/qml/Main.qml",
     pl="W pobliżu przez Bluetooth", pt_BR="Por perto via Bluetooth", fr="À proximité par Bluetooth",
