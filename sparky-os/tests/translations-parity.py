@@ -915,16 +915,22 @@ def tree_index(root):
     po = collections.defaultdict(set)
     ts = collections.defaultdict(set)
     folders = collections.defaultdict(dict)
+    desktops = collections.defaultdict(lambda: collections.defaultdict(set))
     out = subprocess.run(['git', '-C', str(root), 'ls-files', '-z'], capture_output=True)
     if out.returncode:
-        return po, ts, folders
+        return po, ts, folders, desktops
     for rel in out.stdout.decode('utf-8', 'replace').split('\0'):
         if not rel:
             continue
         p = Path(root, rel)
         base = os.path.basename(rel)
         try:
-            if rel.endswith('.po'):
+            if re.search(r'\.(desktop|notifyrc|directory|actions)(\.in)?$', base):
+                name = re.sub(r'\.in$', '', base)
+                for (g, k), d in read_ini_localized(p.read_text(encoding='utf-8', errors='replace')).items():
+                    for lg in d:
+                        desktops[name][(g, k)].add(lg)
+            elif rel.endswith('.po'):
                 m = _PO_PATH.search(rel)
                 f = _PO_FLAT.search(rel) or _PO_NAMED.search(rel)
                 lang = norm_lang(m.group(2) if m else (f.group(1) if f and f.re is _PO_FLAT else
@@ -962,26 +968,33 @@ def tree_index(root):
                 folders[os.path.dirname(rel) + ('/*' + base[len(base.split('.')[0]):])][lang] = kv
         except (OSError, ValueError, ET.ParseError):
             continue
-    return po, ts, folders
+    return po, ts, folders, desktops
 
 
-def written_in_tree(kind, key, lang, installed_en, tree):
-    """True when the build tree writes this language for this key."""
-    po, ts, folders = tree
-    if kind == 'mo':
+def written_in_tree(kind, key, lang, installed_en, tree, rname='', names=()):
+    """True when the build tree writes this language for this key. A language folder is the tree's folder of the same
+    package (its path names the binary or source package) whose English shares the most values with the installed one;
+    a desktop file is matched by its file name."""
+    po, ts, folders, desktops = tree
+    if kind == 'mo' or (kind == 'lang' and isinstance(key, tuple)):
         return key in po.get(lang, ())
     if kind == 'qm':
         return (key[0], key[1]) in ts.get(lang, ()) or (key[0] + '|', key[1]) in po.get(lang, ())
+    if kind == 'desktop':
+        d = desktops.get(os.path.basename(rname), {})
+        return lang in d.get(key, ()) or lang in d.get(('*', key[1]), ())
     if kind == 'lang' and installed_en is not None:
-        best, score = None, 0
+        best, score = None, -1
         for folder, by_lang in folders.items():
             en = by_lang.get('en')
             if not en:
                 continue
+            named = any(f'/{n}/' in '/' + folder for n in names)
             same = sum(1 for k, v in installed_en.items() if en.get(k) == v)
-            if same > score:
-                best, score = folder, same
-        if best is not None and score * 2 >= len(installed_en):
+            rank = (named, same)
+            if best is None or rank > score:
+                best, score = folder, rank
+        if best is not None and (score[0] or score[1] * 2 >= len(installed_en)):
             return bool(folders[best].get(lang, {}).get(key))
     return False
 
@@ -1086,13 +1099,13 @@ def main():
 
     tree = tree_index(a.recipes)
 
-    def in_tree(src, kind, rname, key, lang, en_cat):
+    def in_tree(src, kind, rname, key, lang, en_cat, binary=''):
         w = written[src].get((kind, rname), {}).get(key, set()) | written[src].get((kind, '*'), {}).get(key, set())
         if kind == 'desktop':
             base = os.path.basename(rname)
             w |= written[src].get((kind, base), {}).get(key, set())
             w |= written[src].get((kind, base), {}).get(('*', key[1]), set())
-        return lang in w or written_in_tree(kind, key, lang, en_cat, tree)
+        return lang in w or written_in_tree(kind, key, lang, en_cat, tree, rname, (src, binary))
 
     rows, faults = [], []
     failed = 0
@@ -1193,7 +1206,7 @@ def main():
             if es_missing:
                 full = sum(1 for k in es_missing if all(k in per[o] for o in others))
                 some = sum(1 for k in es_missing if any(k in per[o] for o in others)) - full
-                tree_es = sum(1 for k in es_missing if in_tree(src, kind, rname, k, 'es', en_cat))
+                tree_es = sum(1 for k in es_missing if in_tree(src, kind, rname, k, 'es', en_cat, name))
                 note += (f'; es: {full} carried by all eight others, {some} by some, {len(es_missing) - full - some}'
                          f' by English only; {tree_es} written in the tree')
             rows.append((status, name, ver, src, origin, kind, rname, len(union),
@@ -1203,7 +1216,7 @@ def main():
                     english = english_of(kind, k, en_cat)
                     carried = ','.join(o for o in per if o != lg and k in per[o])
                     faults.append((lg, name, ver, kind, rname, 'missing', key_text(k), english or '',
-                                   'written in the tree' if in_tree(src, kind, rname, k, lg, en_cat) else '',
+                                   'written in the tree' if in_tree(src, kind, rname, k, lg, en_cat, name) else '',
                                    carried))
             for lg, k, english, got, prob in quality:
                 faults.append((lg, name, ver, kind, rname, 'wrong', key_text(k), english or '', f'{prob}: {got}', ''))
