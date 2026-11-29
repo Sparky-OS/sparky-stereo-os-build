@@ -12,6 +12,7 @@ if [ "$1" = remove ] && command -v deb-systemd-helper > /dev/null; then
 	deb-systemd-helper disable sparky-stereo-hardware-bt-voice.service >/dev/null || true
 	deb-systemd-helper disable sparky-stereo-hardware-broadcom-wl.service >/dev/null || true
 	deb-systemd-helper disable sparky-stereo-hardware-nvidia-card.service >/dev/null || true
+	deb-systemd-helper disable sparky-stereo-hardware-pkcs11.service >/dev/null || true
 fi
 # a known machine's kernel option leaves GRUB's menu with the package (the boot option file adds it only while the
 # package's tool is there); the boot images are written again by the package's own trigger, without the table
@@ -33,7 +34,17 @@ if [ "$1" = purge ]; then
 		deb-systemd-helper purge sparky-stereo-hardware-bt-voice.service >/dev/null || true
 		deb-systemd-helper purge sparky-stereo-hardware-broadcom-wl.service >/dev/null || true
 		deb-systemd-helper purge sparky-stereo-hardware-nvidia-card.service >/dev/null || true
+		deb-systemd-helper purge sparky-stereo-hardware-pkcs11.service >/dev/null || true
 	fi
+	# the PKCS#11 choice (row 498): the person's choice and the state go; our p11-kit module file only when it is still
+	# exactly what sparky-stereo-pkcs11 wrote (a file of that name the person changed is theirs)
+	module=/etc/pkcs11/modules/sparky-stereo-hardware.module
+	msum=/var/lib/sparky-stereo-hardware/pkcs11-module.sha256
+	if [ -f "$module" ] && [ ! -L "$module" ] && [ -r "$msum" ] &&
+	   [ "$(sha256sum "$module" | cut -d' ' -f1)" = "$(cat "$msum")" ]; then
+		rm -f "$module"
+	fi
+	rm -f "$msum" /var/lib/sparky-stereo-hardware/pkcs11-last /etc/sparky-stereo-hardware/pkcs11.conf
 	weather=/etc/xdg/sparky-stereo-weatherrc
 	receipt=/var/lib/sparky-stereo-hardware/weather-default.sha256
 	if [ -f "$weather" ] && [ ! -L "$weather" ] && [ -r "$receipt" ] &&

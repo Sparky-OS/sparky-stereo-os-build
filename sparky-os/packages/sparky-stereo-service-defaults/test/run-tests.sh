@@ -92,6 +92,17 @@ printf "couldn't open library: /usr/lib/softhsm/libsofthsm2.so: cannot open shar
 out=$(PATH=$F:$PATH LANG=C $T record pkcs11-daemon.service 2>&1)
 ok "U15 pkcs11-daemon: said with the library, where it is set and what to do" 'echo "$out" | grep -q "The token service (pkcs11-daemon) could not start: couldn.t open library: /usr/lib/softhsm/libsofthsm2.so: cannot open shared object file: No such file or directory. Its PKCS#11 library is /usr/lib/softhsm/libsofthsm2.so (PKCS11_LIB in /etc/default/pkcs11-daemon)"'
 ok "U15 pkcs11-daemon: kept" 'kept pkcs11-daemon.service LOCAL3'
+# with sparky-stereo-hardware's drop-in (row 498): the library the daemon was started with, and how it was chosen
+fresh; mkdir -p "$R/usr/lib/systemd/system/pkcs11-daemon.service.d" "$R/run/sparky-stereo-hardware"
+: >"$R/usr/lib/systemd/system/pkcs11-daemon.service.d/60-sparky-stereo-hardware.conf"
+printf 'PKCS11_LIB=/usr/lib/softhsm/libsofthsm2.so\n' >"$R/etc/default/pkcs11-daemon"
+printf '{"library": "/usr/lib/x86_64-linux-gnu/opensc-pkcs11.so", "daemon_library": "/usr/lib/x86_64-linux-gnu/opensc-pkcs11.so", "source": "auto"}\n' >"$R/run/sparky-stereo-hardware/pkcs11.json"
+printf 'bind: Address already in use\n' >"$F/journal"
+out=$(PATH=$F:$PATH LANG=C $T record pkcs11-daemon.service 2>&1)
+ok "U15b pkcs11-daemon with the hardware layer: said with the library it was started with and how it was chosen" 'echo "$out" | grep -q "It was started with the PKCS#11 library /usr/lib/x86_64-linux-gnu/opensc-pkcs11.so, chosen from the tokens and readers connected"'
+ok "U15b pkcs11-daemon with the hardware layer: the daemon's own reason, no advice to install SoftHSM" 'echo "$out" | grep -q "could not start: bind: Address already in use" && ! echo "$out" | grep -q "install the package that provides it"'
+ok "U15b pkcs11-daemon with the hardware layer: kept" 'kept pkcs11-daemon.service LOCAL24'
+rm -rf "$R/usr/lib/systemd/system/pkcs11-daemon.service.d" "$R/run/sparky-stereo-hardware"
 fresh; printf 'binary bytes org.freedesktop.ConsoleKit.Manager more bytes' >"$R/usr/lib/x86_64-linux-gnu/urfkill/urfkilld"
 printf '<warning> failed to setup proxy for consolekit: Error calling StartServiceByName for org.freedesktop.ConsoleKit\n<warning> Could not startup; bailing out\n' >"$F/journal"
 out=$(PATH=$F:$PATH LANG=C $T record urfkill.service 2>&1)

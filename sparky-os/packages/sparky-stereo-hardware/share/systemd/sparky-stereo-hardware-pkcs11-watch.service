@@ -1,0 +1,12 @@
+# Created by Daniel Ramos (Capitain Jack) and Paweł "pavroo" Pijanowski 2026/11/29
+# Copyright 2026 under the GNU GPL3 License
+# A smart card put into a reader or taken out (row 498): PC/SC's events, waited for, never polled; ends when no reader is
+# left, and udev starts it again with the next one (71-sparky-stereo-pkcs11.rules).
+[Unit]
+Description=Choose the PKCS#11 library again when a smart card goes in or out of a reader
+Documentation=file:/usr/share/doc/sparky-stereo-hardware/README.md
+After=pcscd.socket sparky-stereo-hardware-pkcs11.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/sparky-stereo-pkcs11 --watch

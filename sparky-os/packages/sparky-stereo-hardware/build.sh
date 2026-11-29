@@ -1,11 +1,11 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/03
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/25
+# Last update 2026/11/29
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:?Set OUT to the workspace output directory}
-VERSION=0.1.46+lc1
+VERSION=0.1.48+lc1
 PACKAGE=sparky-stereo-hardware
 mkdir -p "$OUT"
 W=$(mktemp -d "$OUT/.sparky-stereo-hardware.XXXXXX")
@@ -28,7 +28,7 @@ Version: $VERSION
 Architecture: all
 Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Installed-Size: $SIZE
-Depends: sparky-stereo-problems, libkf6config-bin, apt, bash, ca-certificates, coreutils, curl, grep, isenkram-cli, kmod, laptop-detect, libnotify-bin, lm-sensors, pciutils, plasma-keyboard (>= 6.7.4-2+stereo3d1), power-profiles-daemon (>= 0.30), python3, sed, sparky-remsu, sparky-xterm, udev, usbutils, util-linux, yad
+Depends: sparky-stereo-problems, libkf6config-bin, apt, bash, ca-certificates, coreutils, curl, grep, isenkram-cli, kmod, laptop-detect, libnotify-bin, libpcsclite1, lm-sensors, pciutils, pcscd, plasma-keyboard (>= 6.7.4-2+stereo3d1), power-profiles-daemon (>= 0.30), python3, sed, sparky-remsu, sparky-xterm, udev, usbutils, util-linux, yad
 Recommends: sparky-stereo-cuda-repo
 Section: System
 Priority: optional
@@ -39,6 +39,8 @@ Description: Detect and configure matched hardware for Sparky Stereo OS
   APT preferences for the GPU vendors' repositories: their compute stacks
   (CUDA, ROCm) update, the display driver and graphics stay the edition's.
   The system default for OpenGL stereo, from the card the desktop runs on.
+  The system's PKCS#11 library, chosen from the tokens and readers connected
+  and the libraries installed, for pkcs11-daemon and p11-kit.
 EOF
 printf '%s\n' /etc/apt/preferences.d/sparky-stereo-gpu-nvidia /etc/apt/preferences.d/sparky-stereo-gpu-amd \
 	/etc/xdg/autostart/sparky-stereo-live-gpu.desktop /etc/xdg/autostart/sparky-stereo-openrgb.desktop /etc/xdg/plasma-workspace/env/sparky-stereo-primary-gpu.sh \

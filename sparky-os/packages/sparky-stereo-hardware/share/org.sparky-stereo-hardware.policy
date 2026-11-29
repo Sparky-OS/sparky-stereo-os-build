@@ -50,4 +50,29 @@
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/sparky-stereo-known-machines</annotate>
   </action>
+  <action id="org.sparky-stereo-hardware.pkcs11">
+    <description>Choose the PKCS#11 library for tokens and smart cards</description>
+    <description xml:lang="pl">Wybierz bibliotekę PKCS#11 dla tokenów i kart inteligentnych</description>
+    <description xml:lang="pt_BR">Escolher a biblioteca PKCS#11 de tokens e cartões inteligentes</description>
+    <description xml:lang="fr">Choisir la bibliothèque PKCS#11 des jetons et cartes à puce</description>
+    <description xml:lang="de">Die PKCS#11-Bibliothek für Token und Chipkarten wählen</description>
+    <description xml:lang="es">Elegir la biblioteca PKCS#11 de tokens y tarjetas inteligentes</description>
+    <description xml:lang="ja">トークンとスマートカードの PKCS#11 ライブラリを選ぶ</description>
+    <description xml:lang="ko">토큰 및 스마트 카드용 PKCS#11 라이브러리 선택</description>
+    <description xml:lang="zh_CN">选择令牌和智能卡的 PKCS#11 库</description>
+    <description xml:lang="zh_TW">選擇權杖與智慧卡的 PKCS#11 程式庫</description>
+    <message>Authentication is required to choose the PKCS#11 library for tokens and smart cards</message>
+    <message xml:lang="pl">Wybór biblioteki PKCS#11 dla tokenów i kart inteligentnych wymaga uwierzytelnienia</message>
+    <message xml:lang="pt_BR">É preciso se autenticar para escolher a biblioteca PKCS#11 de tokens e cartões inteligentes</message>
+    <message xml:lang="fr">Une authentification est requise pour choisir la bibliothèque PKCS#11 des jetons et cartes à puce</message>
+    <message xml:lang="de">Das Wählen der PKCS#11-Bibliothek für Token und Chipkarten erfordert eine Authentifizierung</message>
+    <message xml:lang="es">Se requiere autenticación para elegir la biblioteca PKCS#11 de tokens y tarjetas inteligentes</message>
+    <message xml:lang="ja">トークンとスマートカードの PKCS#11 ライブラリを選ぶには認証が必要です</message>
+    <message xml:lang="ko">토큰 및 스마트 카드용 PKCS#11 라이브러리를 선택하려면 인증이 필요합니다</message>
+    <message xml:lang="zh_CN">选择令牌和智能卡的 PKCS#11 库需要身份验证</message>
+    <message xml:lang="zh_TW">選擇權杖與智慧卡的 PKCS#11 程式庫需要驗證身分</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/sparky-stereo-pkcs11</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
 </policyconfig>
