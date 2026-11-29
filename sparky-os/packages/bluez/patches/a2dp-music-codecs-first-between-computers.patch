@@ -1,0 +1,74 @@
+Description: a2dp: the music codecs first between two computers
+ When a link is set up, the local endpoint BlueZ picks decides the stream's
+ codec: a2dp_find_eps() lists the local endpoints in the order they were
+ registered (PipeWire registers aptX HD first), the last used one moved to
+ the front. PipeWire then does not switch the codec while the other
+ direction of the link is connected too (bluez5-device.c set_profile(),
+ "codec switching also currently does not work in the duplex or
+ source-only case"), and Bluetooth settings' Connect between two computers
+ connects both directions: the direction nobody chose kept aptX HD. When
+ the remote's class of device has major class Computer (0x01), put the
+ local AAC endpoint first and the SBC endpoint next. AAC has an endpoint
+ of its own; SBC shares its endpoint with SBC-XQ and PipeWire sets it up
+ as plain SBC ("BlueZ-initiated connections always pick the default
+ one"), which the session manager switches to SBC-XQ when it can. Other
+ devices keep the registration order and the last used endpoint.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, continuation 2)
+Bug-Upstream: none found: bluez master (commits on profiles/audio/a2dp.c since 5.88: 1608f83 only, unrelated) searched 2026-11-29
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-11-29
+---
+--- a/profiles/audio/a2dp.c
++++ b/profiles/audio/a2dp.c
+@@ -3112,7 +3112,10 @@
+ 					const char *sender)
+ {
+ 	struct a2dp_channel *chan = find_channel(session);
++	struct btd_device *dev = avdtp_get_device(session);
+ 	struct queue *seps = NULL;
++	struct a2dp_sep *aac = NULL, *sbc = NULL;
++	bool computer = dev && ((btd_device_get_class(dev) >> 8) & 0x1f) == 0x01;
+ 
+ 	for (; list; list = list->next) {
+ 		struct a2dp_sep *sep = list->data;
+@@ -3137,6 +3140,23 @@
+ 		if (!seps)
+ 			seps = queue_new();
+ 
++		/* Between two computers the music codecs come first, AAC then
++		 * SBC: the endpoint chosen here decides the codec of the
++		 * stream, and it cannot be switched later while the other
++		 * direction is connected too. AAC has an endpoint of its own;
++		 * SBC shares its endpoint with SBC-XQ and is set up as plain
++		 * SBC, which the session manager switches to SBC-XQ when it
++		 * can.
++		 */
++		if (computer && !aac && sep->codec == A2DP_CODEC_MPEG24) {
++			aac = sep;
++			continue;
++		}
++		if (computer && !sbc && sep->codec == A2DP_CODEC_SBC) {
++			sbc = sep;
++			continue;
++		}
++
+ 		/* Prepend last used so it is preferred over others */
+ 		if (chan->last_used && (chan->last_used->lsep == sep &&
+ 					chan->last_used->rsep->sep == rsep))
+@@ -3145,6 +3165,14 @@
+ 			queue_push_tail(seps, sep);
+ 	}
+ 
++	if (sbc)
++		queue_push_head(seps, sbc);
++	if (aac)
++		queue_push_head(seps, aac);
++	if (aac || sbc)
++		DBG("%s is a computer: %s endpoint first",
++				device_get_path(dev), aac ? "AAC" : "SBC");
++
+ 	return seps;
+ }
+ 
