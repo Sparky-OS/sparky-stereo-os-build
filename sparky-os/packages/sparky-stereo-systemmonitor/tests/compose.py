@@ -288,6 +288,8 @@ check(kread("startPage", home2) == "processes.page", "arranged: start page %r" %
 hidden = kread("hiddenPages", home2).split(",")
 check(hidden[0] == "history.page" and len(hidden) == 4 and "sparky-overview-every-gpu-few-threads.page" not in hidden,
       "arranged: hidden %r" % hidden)
+OWN = "sparky-overview-every-gpu-few-threads.page"
+check(kread("pageOrder", home2).split(",")[0] == OWN, "arranged: the computer's preset is not first: %r" % kread("pageOrder", home2))
 # a person who edited KDE's Overview keeps it in view
 home3 = root / "home3"
 (home3 / "etc-xdg").mkdir(parents=True)
@@ -296,6 +298,50 @@ home3 = root / "home3"
 r = run(env, "--login", home=home3)
 check(r.returncode == 0 and kread("startPage", home3) == "" and "overview.page" not in kread("hiddenPages", home3),
       "own overview: start %r hidden %r" % (kread("startPage", home3), kread("hiddenPages", home3)))
+check(kread("pageOrder", home3).split(",")[:2] == [OWN, "overview.page"],
+      "own overview: the computer's preset is not first: %r" % kread("pageOrder", home3))
+
+
+def kwrite(key, value, h):
+    subprocess.run(["kwriteconfig6", "--file", str(h / ".config/systemmonitorrc"), "--group", "General", "--key", key,
+                    value], check=True)
+
+
+def forget_placed(h):
+    f = h / ".local/state/sparky-stereo-systemmonitor/state.json"
+    st = json.loads(f.read_text())
+    st.pop("placed_first", None)
+    f.write_text(json.dumps(st))
+    return f
+
+
+# an account whose first run was an older version's: the preset still where System Monitor put it goes first, once
+state3 = forget_placed(home3)
+kwrite("pageOrder", "overview.page,applications.page,history.page,processes.page," + OWN, home3)
+r = run(env, "--login", home=home3)
+check(r.returncode == 0 and kread("pageOrder", home3).split(",")[:2] == [OWN, "overview.page"],
+      "older account: not moved first: %r" % kread("pageOrder", home3))
+check(json.loads(state3.read_text()).get("placed_first") is True, "older account: the move is not recorded")
+rc3 = (home3 / ".config/systemmonitorrc").read_bytes()
+r = run(env, "--login", home=home3)
+check((home3 / ".config/systemmonitorrc").read_bytes() == rc3, "older account: written a second time")
+# the same account, the saved order without the preset at all (System Monitor appends such a page)
+forget_placed(home3)
+kwrite("pageOrder", "overview.page,applications.page,history.page,processes.page", home3)
+r = run(env, "--login", home=home3)
+check(kread("pageOrder", home3).split(",")[0] == OWN, "older account, not in the order: %r" % kread("pageOrder", home3))
+# a person who moved the preset in among KDE's pages, or hid it, keeps their place for it
+forget_placed(home3)
+mine = "overview.page," + OWN + ",applications.page,history.page,processes.page"
+kwrite("pageOrder", mine, home3)
+r = run(env, "--login", home=home3)
+check(kread("pageOrder", home3) == mine, "older account: the person's own place was changed: %r" % kread("pageOrder", home3))
+forget_placed(home3)
+kwrite("pageOrder", "overview.page,applications.page,history.page,processes.page," + OWN, home3)
+hidden3 = kread("hiddenPages", home3)
+kwrite("hiddenPages", hidden3 + "," + OWN, home3)
+r = run(env, "--login", home=home3)
+check(kread("pageOrder", home3).split(",")[-1] == OWN, "older account: a hidden preset was moved: %r" % kread("pageOrder", home3))
 # an administrator's choice in /etc/xdg is kept as the person's would be
 home4 = root / "home4"
 (home4 / "etc-xdg").mkdir(parents=True)

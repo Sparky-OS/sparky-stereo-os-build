@@ -557,16 +557,41 @@ def split_list(value):
     return [v for v in (value or "").split(",") if v]
 
 
+def place_first(chosen):
+    """The computer's own preset stands first in System Monitor's list (Daniel, 2026-11-29: "place it on first
+    result"); the rest of the person's order stays as it was. True when the order was written."""
+    order = split_list(kread("pageOrder")) or list(STOCK_PAGES)
+    if order[:1] == [chosen]:
+        return False
+    kwrite("pageOrder", ",".join([chosen] + [p for p in order if p != chosen]))
+    return True
+
+
+def left_where_it_fell(chosen):
+    """True when the preset stands where System Monitor put it by itself: not in the saved order, or after every
+    one of KDE's own pages in it. A preset the person hid, or moved in among KDE's pages, is theirs to place."""
+    if chosen in split_list(kread("hiddenPages")):
+        return False
+    order = split_list(kread("pageOrder"))
+    if chosen not in order:
+        return True
+    stock = [order.index(p) for p in STOCK_PAGES if p in order]
+    return bool(stock) and order.index(chosen) > max(stock)
+
+
 def set_choice(chosen, ours, pages_folder):
     """Once, at the first run: the person's start page, order and hidden pages, unless they or the administrator
-    chose already (any of the three keys set) or the person edited KDE's Overview; then only the presets other than
-    the computer's own are added to the hidden pages, so the person's arrangement stays as it was."""
+    chose already (any of the three keys set) or the person edited KDE's Overview; then the computer's own preset
+    is put first in the list and the other presets are added to the hidden pages: the person's start page, their
+    hidden pages and the order of their other pages stay as they were."""
     others = [f for f in ours if f != chosen]
     chose = any(kread(k) is not None for k in ("pageOrder", "hiddenPages", "startPage"))
     if chose or (pages_folder / "overview.page").exists():
         hidden = split_list(kread("hiddenPages"))
         kwrite("hiddenPages", ",".join(hidden + [f for f in others if f not in hidden]))
-        return "kept the person's arrangement; added %s to the hidden pages" % ",".join(others)
+        place_first(chosen)
+        return "kept the person's start page and hidden pages; %s first in the list; added %s to the hidden pages" % (
+            chosen, ",".join(others))
     kwrite("pageOrder", ",".join([chosen] + STOCK_PAGES + others))
     kwrite("hiddenPages", ",".join(["overview.page"] + others))
     kwrite("startPage", chosen)
@@ -604,6 +629,14 @@ def login(args, sysfs, procfs, strings):
         smi = os.environ.get("SPARKY_STEREO_NVIDIA_SMI")
         try:
             current = fingerprint(probe(sysfs, procfs, smi, details=False))
+            if state is not None and not state.get("placed_first"):
+                # an account whose first run was 0.1.1's or older: once, the preset goes first where it still stands
+                # where System Monitor put it by itself
+                own = state.get("chosen")
+                if own and (pages / own).exists() and left_where_it_fell(own) and place_first(own):
+                    print("%s: %s first in the list" % (PACKAGE, own))
+                state["placed_first"] = True
+                write_atomic(state_file, (json.dumps(state, indent=1) + "\n").encode(), 0o600)
             if state is not None and state.get("fingerprint") == current:
                 clear_problem()
                 return 0
@@ -641,7 +674,7 @@ def login(args, sysfs, procfs, strings):
         if state is None:
             print_lines.append(set_choice(chosen, [preset_file(*c) for c in composed], pages))
         new_state = {"version": STATE_VERSION, "fingerprint": current, "chosen": state["chosen"] if state else chosen,
-                     "pages": written}
+                     "pages": written, "placed_first": True}
         write_atomic(state_file, (json.dumps(new_state, indent=1) + "\n").encode(), 0o600)
         clear_problem()
         for line in print_lines:

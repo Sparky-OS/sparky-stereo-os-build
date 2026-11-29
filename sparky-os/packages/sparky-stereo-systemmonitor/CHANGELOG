@@ -1,4 +1,14 @@
 -------------------------------------------------------------------------------
+  Version 0.1.2 (2026-11-29)
+-------------------------------------------------------------------------------
+  * The computer's own preset is the first page of System Monitor's list also for a person who had arranged their
+    pages or edited KDE's Overview (Daniel, 2026-11-29: "place it on first result"); before, such an account got the
+    preset after KDE's own pages. Their start page, their hidden pages and the order of their other pages stay.
+  * Once, at the first login after the upgrade, an account set up by 0.1.1 or older gets the same: the preset moves
+    first where it still stands where System Monitor put it by itself (after KDE's pages, or not in the saved order);
+    a preset the person hid or moved in among KDE's pages keeps their place.
+
+-------------------------------------------------------------------------------
   Version 0.1.1 (2026-11-27)
 -------------------------------------------------------------------------------
   * The presets' titles fit System Monitor's sidebar at its default width in the ten languages: the GPU part with
