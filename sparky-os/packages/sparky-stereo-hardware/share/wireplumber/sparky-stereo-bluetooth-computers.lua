@@ -8,6 +8,8 @@
 -- and takes the call profile, and when A2DP arrives its Bluetooth autoswitch restores its own first A2DP profile (aptX HD),
 -- not the order. So, for a Bluetooth device whose class of device is a computer (major class 1):
 --   * while none of the order's profiles is available, the device gets no profile ("off") instead of the call profile;
+--     the order ends with audio-gateway, the profile through which this computer receives what the other one sends
+--     (without it a computer that only receives stayed off and played nothing of what the other person sent);
 --   * whenever its list of profiles changes, the first available profile of the order is set.
 -- A profile the person chose stays: one WirePlumber stored for the device (state "default-profile") or the current one when
 -- it was set as the person's (save). Headsets, speakers and phones are not touched.
