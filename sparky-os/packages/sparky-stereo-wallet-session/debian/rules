@@ -1,0 +1,43 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+include /usr/share/dpkg/buildflags.mk
+
+pkg := sparky-stereo-wallet-session
+root := debian/$(pkg)
+impl := $(root)/usr/libexec/$(pkg)
+units := $(root)/usr/lib/systemd/user
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	$(CC) -D_GNU_SOURCE $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) activate.c -lsystemd -o wallet-activation
+
+override_dh_auto_clean:
+	rm -f wallet-activation
+
+override_dh_auto_install:
+	install -D -m 0755 wallet-session $(impl)/wallet-session
+	install -m 0755 wallet-activation $(impl)/
+	install -m 0644 wallet_carry.py $(impl)/
+	install -D -m 0644 static-service-dir.conf $(root)/usr/lib/environment.d/30-sparky-wallet-session.conf
+	install -D -m 0644 org.freedesktop.secrets.service $(root)/usr/share/$(pkg)/dbus-1/services/org.freedesktop.secrets.service
+	install -D -m 0644 sparky-wallet-activate.service $(units)/sparky-wallet-activate.service
+	install -D -m 0644 sparky-wallet-carry.service $(units)/sparky-wallet-carry.service
+	install -D -m 0644 gnome-provider.conf $(units)/gnome-keyring-daemon.socket.d/85-sparky-wallet-session.conf
+	install -D -m 0644 gnome-provider.conf $(units)/gnome-keyring-daemon.service.d/85-sparky-wallet-session.conf
+	install -d $(units)/graphical-session.target.wants $(root)/usr/share/sparky/$(pkg) $(root)/usr/lib/systemd/catalog
+	ln -s ../sparky-wallet-carry.service $(units)/graphical-session.target.wants/sparky-wallet-carry.service
+	install -D -m 0644 policy/index.html $(root)/usr/share/doc/$(pkg)/policy.html
+	install -D -m 0644 policy/org.sparkyos.WalletPolicy.desktop $(root)/usr/share/applications/org.sparkyos.WalletPolicy.desktop
+	install -d $(root)/usr/share/$(pkg)/live-wallet
+	install -m 0644 live-wallet/kdewallet.kwl live-wallet/kdewallet.salt $(root)/usr/share/$(pkg)/live-wallet/
+	install -m 0644 lang/* $(root)/usr/share/sparky/$(pkg)/
+	sparky-stereo-problems catalog $(pkg) lang $(root)/usr/lib/systemd/catalog --subject LOCAL1
+
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym

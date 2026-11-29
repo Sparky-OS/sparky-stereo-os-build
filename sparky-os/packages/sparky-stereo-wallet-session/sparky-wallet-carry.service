@@ -1,0 +1,8 @@
+[Unit]
+Description=Verify saved credentials in KDE Wallet
+After=plasma-kwallet-pam.service
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/sparky-stereo-wallet-session/wallet-session carry

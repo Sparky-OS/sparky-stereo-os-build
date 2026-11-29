@@ -1,0 +1,70 @@
+sparky-stereo-wallet-session (0.2.8~dev1) unstable; urgency=medium
+
+  * Allow the delayed native live wallet to finish registering on the session bus.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 27 Nov 2026 15:50:50 +0000
+
+sparky-stereo-wallet-session (0.2.7~dev1) unstable; urgency=medium
+
+  * Start the native desktop wallet for automatic logins and seed disposable live sessions.
+  * Explain requests from a manager without a usable login session.
+  * Use libsystemd's native login query before starting a credential store.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 23:32:52 +0000
+
+sparky-stereo-wallet-session (0.2.6~dev1) unstable; urgency=medium
+
+  * Keep GNOME Keyring available after a console starts Plasma.
+  * Look for native PAM handoff on automatic desktop logins.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 18:21:55 +0000
+
+sparky-stereo-wallet-session (0.2.5~dev1) unstable; urgency=medium
+
+  * Choose the native Secret Service by the session capabilities.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 15:59:43 +0000
+
+sparky-stereo-wallet-session (0.2.4~dev1) unstable; urgency=medium
+
+  * Measure static Secret Service activation before selecting a default.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 14:49:14 +0000
+
+sparky-stereo-wallet-session (0.2.3) unstable; urgency=medium
+
+  * Record a successful carry after the native encrypted wallet is saved.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 13:40:26 +0000
+
+sparky-stereo-wallet-session (0.2.2) unstable; urgency=medium
+
+  * Run the carry in the user session using both native key-store services.
+  * Select the verified provider through the session bus service directory.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 12:46:39 +0000
+
+sparky-stereo-wallet-session (0.1.3) unstable; urgency=medium
+
+  * Wait for the PAM-selected Secret Service within the session bus startup limit.
+
+ -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 12:27:10 +0000
+
+sparky-stereo-wallet-session (0.1.2) unstable; urgency=medium
+
+  * Confirm a retry with KDialog before asking Plasma to end the session.
+
+ -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 12:06:52 +0000
+
+sparky-stereo-wallet-session (0.1.1) unstable; urgency=medium
+
+  * Select KDE Wallet when the original keyring has no saved items.
+  * Honour the data and configuration locations supplied to PAM.
+
+ -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 11:57:46 +0000
+
+sparky-stereo-wallet-session (0.1.0) unstable; urgency=medium
+
+  * Carry and verify saved GNOME Keyring items before selecting KDE Wallet.
+
+ -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Wed, 25 Nov 2026 11:31:41 +0000
