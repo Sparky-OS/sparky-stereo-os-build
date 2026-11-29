@@ -1,3 +1,7 @@
+sparky-pjeoffice 0.1.1 (2026-11-29)
+  * Linked to the token installers (row 498; Daniel, 2026-11-29: "link it to pjeoffice"): the launcher hands PJeOffice Pro the token library sparky-stereo-hardware decided (the token connected, or the one last used) through signer4j's own PKCS11_DRIVER, a folder in the person's state holding pkcs11.so; PJeOffice Pro 2.5.16u reads that variable (measured in its jar), beside its built-in list and the person's own list.a3, which is never touched. A token's software removed later is no longer handed over. p11-kit's proxy is never handed over.
+  * The settings page shows the library given to the signer, opens Sparky CA's Token software tab, and says when a connected token's software is missing, with an action that opens that token's installer; ten languages.
+
 sparky-pjeoffice 0.1.0 (2026-11-18)
   * First release (ORDER 18, milestone 2): the installer and the KDE integration of CNJ's PJeOffice Pro. The official ZIP is fetched from CNJ's address when the package is installed, checked against the size and SHA-256 in the reviewed catalogue, unpacked into a versioned folder of /opt/pjeoffice-pro and switched in only after every check passed; the previous version stays.
   * CNJ's own updater is switched off in the installed copy (the original properties file is kept beside it); the package updates the program.

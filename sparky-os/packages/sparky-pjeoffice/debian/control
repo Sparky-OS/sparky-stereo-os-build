@@ -10,9 +10,9 @@ Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
 
 Package: sparky-pjeoffice
 Architecture: amd64
-Depends: ${shlibs:Depends}, ${misc:Depends}, python3, curl, ffmpeg, sparky-stereo-problems (>= 0.2.1), sparky-pjeoffice-codec (>= 5.1.10), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window, fontconfig, fonts-dejavu-core, libasound2t64, libgtk-3-0t64, libx11-6, libxext6, libxi6, libxrender1, libxtst6, libxxf86vm1, libxrandr2, libxinerama1, libfreetype6, libgl1
+Depends: ${shlibs:Depends}, ${misc:Depends}, python3, curl, ffmpeg, sparky-stereo-problems (>= 0.2.1), sparky-pjeoffice-codec (>= 5.1.10), sparky-stereo-hardware (>= 0.1.49~), sparky-ca (>= 2.0.8~), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window, fontconfig, fonts-dejavu-core, libasound2t64, libgtk-3-0t64, libx11-6, libxext6, libxi6, libxrender1, libxtst6, libxxf86vm1, libxrandr2, libxinerama1, libfreetype6, libgl1
 Recommends: opensc, pcscd, libccid
-Suggests: kleopatra, sparky-ca
+Suggests: kleopatra
 XB-Sparky-Install-Download-Size: 167505940
 XB-Sparky-Install-Download-Source: https://pje-office.pje.jus.br/pro/pjeoffice-pro-v2.5.16u-linux_x64.zip
 Description: Installer and KDE integration for CNJ's PJeOffice Pro

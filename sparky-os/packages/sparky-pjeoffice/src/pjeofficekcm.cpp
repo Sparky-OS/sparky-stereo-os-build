@@ -9,6 +9,10 @@
 #include <KSharedConfig>
 
 #include <QDateTime>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QFileInfo>
 #include <QProcess>
 #include <QStandardPaths>
 
@@ -28,6 +32,7 @@ PjeOfficeKcm::PjeOfficeKcm(QObject *parent, const KPluginMetaData &data)
     connect(&m_poll, &QTimer::timeout, &m_state, &SignerState::probe);
     m_poll.start();
     m_state.probe();
+    readTokens();
     load();
 }
 
@@ -122,3 +127,32 @@ void PjeOfficeKcm::checkUpstream()
 }
 
 #include "pjeofficekcm.moc"
+
+void PjeOfficeKcm::readTokens()
+{
+    // the hardware layer's report, read as the person; the same decision the launcher hands the signer (row 498)
+    const QString helper = QStringLiteral("/usr/bin/sparky-stereo-pkcs11");
+    if (!QFileInfo(helper).isExecutable())
+        return;
+    auto *process = new QProcess(this);
+    connect(process, &QProcess::finished, this, [this, process]() {
+        const QByteArray out = process->readAllStandardOutput();
+        process->deleteLater();
+        const int start = out.indexOf('{');
+        if (start < 0)
+            return;
+        const QJsonObject report = QJsonDocument::fromJson(out.mid(start)).object();
+        const QString path = report.value(QStringLiteral("decision")).toObject().value(QStringLiteral("path")).toString();
+        m_tokenLibrary = (path.isEmpty() || path.endsWith(QLatin1String("/p11-kit-proxy.so"))) ? QString() : path;
+        m_missingToken.clear();
+        for (const auto &problem : report.value(QStringLiteral("problems")).toArray()) {
+            const QJsonObject p = problem.toObject();
+            if (p.value(QStringLiteral("key")).toString().startsWith(QLatin1String("pkcs11-token-"))) {
+                m_missingToken = p.value(QStringLiteral("args")).toArray().at(0).toString();
+                break;
+            }
+        }
+        Q_EMIT tokensChanged();
+    });
+    process->start(helper, {QStringLiteral("--list"), QStringLiteral("--json")});
+}

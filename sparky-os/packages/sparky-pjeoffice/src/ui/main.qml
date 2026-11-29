@@ -34,8 +34,37 @@ KCM.SimpleKCM {
             text: i18n("The system's certificate list changed. Restart the signer to use it.")
         }
 
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            objectName: "missingTokenSoftware"
+            visible: kcm.missingToken.length > 0
+            type: Kirigami.MessageType.Warning
+            text: i18n("The token %1 is connected and its maker's software is not installed. Install it from Sparky CA's Token software tab; the signer then finds it by itself.", kcm.missingToken)
+            actions: [
+                Kirigami.Action {
+                    text: i18n("Install the token's software…")
+                    icon.name: "download"
+                    onTriggered: KCM.KCMLauncher.openSystemSettings("kcm_sparky_tokens", ["software", kcm.missingToken])
+                }
+            ]
+        }
+
         Kirigami.FormLayout {
             Layout.fillWidth: true
+
+            QQC2.Label {
+                Kirigami.FormData.label: i18n("Token library given to the signer:")
+                objectName: "tokenLibrary"
+                Layout.maximumWidth: Kirigami.Units.gridUnit * 30
+                wrapMode: Text.Wrap
+                text: kcm.tokenLibrary.length > 0 ? kcm.tokenLibrary : i18n("none")
+            }
+            QQC2.Button {
+                Kirigami.FormData.label: i18n("Tokens:")
+                icon.name: "security-medium"
+                text: i18n("Token software…")
+                onClicked: KCM.KCMLauncher.openSystemSettings("kcm_sparky_tokens", ["software"])
+            }
 
             QQC2.CheckBox {
                 Kirigami.FormData.label: i18n("At login:")
