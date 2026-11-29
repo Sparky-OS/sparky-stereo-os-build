@@ -99,7 +99,14 @@ cd source
 sed -i "s/^mk_add_options MOZ_PARALLEL_BUILD=.*/mk_add_options MOZ_PARALLEL_BUILD=${BROWSER_JOBS:-4}/" debian/mozconfig
 # A resumed build keeps its objects; a mounted object folder (BROWSER_OBJ_DIR, BROWSER_RUST_DIR) cannot be removed by debian/rules
 # clean ("Device or resource busy"), and the freshly unpacked source has nothing to clean: both build without cleaning.
-if [ -n "${BROWSER_RESUME:-}${BROWSER_MOUNTED:-}" ]; then NC=-nc; else NC=; fi
+if [ -n "${BROWSER_RESUME:-}${BROWSER_MOUNTED:-}" ]; then
+    NC=-nc
+    # Keep compiler objects. The debhelper stamp can skip mach build and
+    # package completely, even after the sealed source has changed.
+    rm -f debian/debhelper-build-stamp
+else
+    NC=
+fi
 runuser -u builder -- env SPARKY_BROWSER_TOOLCHAIN_ROOT=/browser-toolchains dpkg-buildpackage -us -uc -b $NC -j${BROWSER_JOBS:-4}
 cp .sparky-lc/source.json /work/native-source.json
 cd /work/build
