@@ -1,6 +1,6 @@
 --- a/po/pl/bluedevil.po
 +++ b/po/pl/bluedevil.po
-@@ -1070,3 +1070,38 @@
+@@ -1070,3 +1070,48 @@
  
  #~ msgid "kioobexftp"
  #~ msgstr "kioobexftp"
@@ -39,9 +39,19 @@
 +msgctxt "%1 is the name of the Bluetooth device"
 +msgid "%1 asks to control media playback on this computer (play, pause, volume)."
 +msgstr "%1 prosi o sterowanie odtwarzaniem multimediów na tym komputerze (odtwarzanie, pauza, głośność)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 prosi o używanie tego komputera do swoich połączeń: dźwięk połączenia jest odtwarzany tutaj, a mikrofon tego komputera jest przesyłany do %1."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 prosi o przejęcie połączeń tego komputera: ich dźwięk jest odtwarzany na %1, a mikrofon %1 jest przesyłany do tego komputera."
 --- a/po/pt_BR/bluedevil.po
 +++ b/po/pt_BR/bluedevil.po
-@@ -876,3 +876,38 @@
+@@ -876,3 +876,48 @@
  
  #~ msgid "Enable or disable the global KDE Bluetooth integration"
  #~ msgstr "Ativar ou desativar a integração global do Bluetooth com o KDE"
@@ -80,9 +90,19 @@
 +msgctxt "%1 is the name of the Bluetooth device"
 +msgid "%1 asks to control media playback on this computer (play, pause, volume)."
 +msgstr "%1 pede para controlar a reprodução de mídia neste computador (reproduzir, pausar, volume)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 pede para usar este computador nas chamadas dele: o som da chamada toca aqui e o microfone deste computador é enviado para %1."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 pede para atender as chamadas deste computador: o som delas toca em %1 e o microfone de %1 é enviado para este computador."
 --- a/po/fr/bluedevil.po
 +++ b/po/fr/bluedevil.po
-@@ -1081,3 +1081,38 @@
+@@ -1081,3 +1081,48 @@
  
  #~ msgid "kioobexftp"
  #~ msgstr "kioobexftp"
@@ -121,9 +141,19 @@
 +msgctxt "%1 is the name of the Bluetooth device"
 +msgid "%1 asks to control media playback on this computer (play, pause, volume)."
 +msgstr "%1 demande à contrôler la lecture multimédia sur cet ordinateur (lecture, pause, volume)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 demande à utiliser cet ordinateur pour ses appels : le son de l'appel est joué ici et le microphone de cet ordinateur est envoyé à %1."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 demande à prendre les appels de cet ordinateur : leur son est joué sur %1 et le microphone de %1 est envoyé à cet ordinateur."
 --- a/po/de/bluedevil.po
 +++ b/po/de/bluedevil.po
-@@ -1057,3 +1057,38 @@
+@@ -1057,3 +1057,48 @@
  
  #~ msgid "Connecting to:"
  #~ msgstr "Verbindung herstellen zu:"
@@ -162,9 +192,19 @@
 +msgctxt "%1 is the name of the Bluetooth device"
 +msgid "%1 asks to control media playback on this computer (play, pause, volume)."
 +msgstr "%1 möchte die Medienwiedergabe auf diesem Rechner steuern (Wiedergabe, Pause, Lautstärke)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 möchte diesen Rechner für seine Anrufe verwenden: Der Ton des Anrufs wird hier wiedergegeben und das Mikrofon dieses Rechners an %1 gesendet."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 möchte die Anrufe dieses Rechners übernehmen: Ihr Ton wird auf %1 wiedergegeben und das Mikrofon von %1 an diesen Rechner gesendet."
 --- a/po/es/bluedevil.po
 +++ b/po/es/bluedevil.po
-@@ -605,3 +605,38 @@
+@@ -605,3 +605,48 @@
  msgctxt "Placeholder is device name"
  msgid "The device '%1' has been set up and can now be used."
  msgstr "El dispositivo «%1» se ha configurado y ya se puede usar."
@@ -203,9 +243,19 @@
 +msgctxt "%1 is the name of the Bluetooth device"
 +msgid "%1 asks to control media playback on this computer (play, pause, volume)."
 +msgstr "%1 pide controlar la reproducción multimedia en este equipo (reproducir, pausar, volumen)."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 pide usar este equipo para sus llamadas: el sonido de la llamada se reproduce aquí y el micrófono de este equipo se envía a %1."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 pide atender las llamadas de este equipo: su sonido se reproduce en %1 y el micrófono de %1 se envía a este equipo."
 --- a/po/ja/bluedevil.po
 +++ b/po/ja/bluedevil.po
-@@ -605,3 +605,38 @@
+@@ -605,3 +605,48 @@
  msgctxt "Placeholder is device name"
  msgid "The device '%1' has been set up and can now be used."
  msgstr "デバイス '%1' のセットアップが完了し、利用可能になりました。"
@@ -244,9 +294,19 @@
 +msgctxt "%1 is the name of the Bluetooth device"
 +msgid "%1 asks to control media playback on this computer (play, pause, volume)."
 +msgstr "%1 がこのコンピューターのメディア再生（再生、一時停止、音量）の操作を求めています。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 がこのコンピューターを通話に使うことを求めています。通話の音声はここで再生され、このコンピューターのマイクの音声が %1 に送られます。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 がこのコンピューターの通話を受け持つことを求めています。通話の音声は %1 で再生され、%1 のマイクの音声がこのコンピューターに送られます。"
 --- a/po/ko/bluedevil.po
 +++ b/po/ko/bluedevil.po
-@@ -924,3 +924,38 @@
+@@ -924,3 +924,48 @@
  
  #~ msgid "Bluetooth Wizard"
  #~ msgstr "블루투스 마법사"
@@ -285,9 +345,19 @@
 +msgctxt "%1 is the name of the Bluetooth device"
 +msgid "%1 asks to control media playback on this computer (play, pause, volume)."
 +msgstr "%1이(가) 이 컴퓨터의 미디어 재생(재생, 일시 정지, 음량)을 제어하려고 합니다."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1이(가) 이 컴퓨터를 통화에 사용하려고 합니다. 통화 소리는 여기에서 재생되고 이 컴퓨터의 마이크 소리가 %1(으)로 전송됩니다."
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1이(가) 이 컴퓨터의 통화를 맡으려고 합니다. 통화 소리는 %1에서 재생되고 %1의 마이크 소리가 이 컴퓨터로 전송됩니다."
 --- a/po/zh_CN/bluedevil.po
 +++ b/po/zh_CN/bluedevil.po
-@@ -600,3 +600,38 @@
+@@ -600,3 +600,48 @@
  msgctxt "Placeholder is device name"
  msgid "The device '%1' has been set up and can now be used."
  msgstr "设备“%1”已经连接，现在即可使用。"
@@ -326,9 +396,19 @@
 +msgctxt "%1 is the name of the Bluetooth device"
 +msgid "%1 asks to control media playback on this computer (play, pause, volume)."
 +msgstr "%1 请求控制这台计算机上的媒体播放（播放、暂停、音量）。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 请求将这台计算机用于其通话：通话声音在这里播放，这台计算机的麦克风声音将发送到 %1。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 请求接管这台计算机的通话：通话声音在 %1 上播放，%1 的麦克风声音将发送到这台计算机。"
 --- a/po/zh_TW/bluedevil.po
 +++ b/po/zh_TW/bluedevil.po
-@@ -870,3 +870,38 @@
+@@ -870,3 +870,48 @@
  
  #~ msgid "The setup of %1 has succeeded"
  #~ msgstr "%1 的設定成功"
@@ -367,3 +447,13 @@
 +msgctxt "%1 is the name of the Bluetooth device"
 +msgid "%1 asks to control media playback on this computer (play, pause, volume)."
 +msgstr "%1 請求控制這台電腦上的媒體播放（播放、暫停、音量）。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1."
++msgstr "%1 請求將這台電腦用於其通話：通話聲音在這裡播放，這台電腦的麥克風聲音將傳送到 %1。"
++
++#. src/kded/helpers/requestauthorization.cpp
++msgctxt "%1 is the name of the Bluetooth device"
++msgid "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer."
++msgstr "%1 請求接手這台電腦的通話：通話聲音在 %1 上播放，%1 的麥克風聲音將傳送到這台電腦。"

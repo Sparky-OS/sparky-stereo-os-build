@@ -16,13 +16,19 @@ Description: kded: say who asks and what accepting grants in Bluetooth requests
  The access request said only that NAME requests access. It now names
  what is asked for when BlueZ passes a service bluedevil knows: KDE
  Connect's link, the Bluetooth sound link (the Advanced Audio
- Distribution UUID A2DP is authorized with) or media control (AVRCP).
+ Distribution UUID A2DP is authorized with), media control (AVRCP) or
+ the call profiles: Hands-Free and Headset (this computer as the other
+ device's hands-free set: the call's sound plays here and this computer's
+ microphone goes to it) and their audio gateways (the other device takes
+ this computer's calls: their sound plays there and its microphone is sent
+ here). Bluetooth settings' Connect between two computers asks for all of
+ them, and the call profiles carry a microphone.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 990, bluedevil branch order990)
-Bug-Upstream: none found: invent.kde.org plasma/bluedevil and bugs.kde.org searched 2026-11-28 (see the recipe README)
+Bug-Upstream: none found: invent.kde.org plasma/bluedevil and bugs.kde.org searched 2026-11-28 (see the recipe README); master 58d36d6 (2026-11-29) has no change to these files since v6.7.4
 Forwarded: no
 Assisted-by: Claude Opus 5.5
-Last-Update: 2026-11-28
+Last-Update: 2026-11-29
 ---
 diff --git a/src/kded/bluezagent.cpp b/src/kded/bluezagent.cpp
 index 304c7c7..53a8320 100644
@@ -47,7 +53,7 @@ index 304c7c7..53a8320 100644
          processAuthorizationRequest(device, request, result);
      });
 diff --git a/src/kded/helpers/requestauthorization.cpp b/src/kded/helpers/requestauthorization.cpp
-index 87b04e0..73875f5 100644
+index 87b04e0..6a701d2 100644
 --- a/src/kded/helpers/requestauthorization.cpp
 +++ b/src/kded/helpers/requestauthorization.cpp
 @@ -15,7 +15,7 @@
@@ -59,7 +65,7 @@ index 87b04e0..73875f5 100644
      : QObject(parent)
      , m_device(device)
  {
-@@ -23,11 +23,29 @@ RequestAuthorization::RequestAuthorization(BluezQt::DevicePtr device, QObject *p
+@@ -23,11 +23,39 @@ RequestAuthorization::RequestAuthorization(BluezQt::DevicePtr device, QObject *p
  
      notification->setComponentName(QStringLiteral("bluedevil"));
      notification->setTitle(i18nc("@label %1 is the name of a Bluetooth device", "Access request from device “%1”", m_device->name().toHtmlEscaped()));
@@ -69,8 +75,10 @@ index 87b04e0..73875f5 100644
 -              "%1 is requesting access to this computer",
 -              m_device->name().toHtmlEscaped()));
 +    // Say what accepting grants when BlueZ tells which service is asked for: KDE Connect's own service, the Advanced
-+    // Audio Distribution Profile that A2DP's authorization names (Bluetooth Assigned Numbers 0x110D), and A/V remote
-+    // control (0x110E, the UUID BlueZ's AVCTP names)
++    // Audio Distribution Profile that A2DP's authorization names (Bluetooth Assigned Numbers 0x110D), A/V remote
++    // control (0x110E, the UUID BlueZ's AVCTP names), and the call profiles: this computer as the other device's
++    // hands-free set or headset (Hands-Free 0x111E, Headset 0x1108), or the other device as this computer's (Hands-Free
++    // Audio Gateway 0x111F, Headset Audio Gateway 0x1112); a call carries a microphone, so the text says whose
 +    const QString service = uuid.toLower();
 +    if (service == QLatin1String("185f3df4-3268-4e3f-9fca-d4d5059915bd")) {
 +        notification->setText(i18nc("%1 is the name of the Bluetooth device",
@@ -83,6 +91,14 @@ index 87b04e0..73875f5 100644
 +    } else if (service == QLatin1String("0000110e-0000-1000-8000-00805f9b34fb")) {
 +        notification->setText(i18nc("%1 is the name of the Bluetooth device",
 +                                    "%1 asks to control media playback on this computer (play, pause, volume).",
++                                    m_device->name().toHtmlEscaped()));
++    } else if (service == QLatin1String("0000111e-0000-1000-8000-00805f9b34fb") || service == QLatin1String("00001108-0000-1000-8000-00805f9b34fb")) {
++        notification->setText(i18nc("%1 is the name of the Bluetooth device",
++                                    "%1 asks to use this computer for its calls: the call's sound plays here and this computer's microphone is sent to %1.",
++                                    m_device->name().toHtmlEscaped()));
++    } else if (service == QLatin1String("0000111f-0000-1000-8000-00805f9b34fb") || service == QLatin1String("00001112-0000-1000-8000-00805f9b34fb")) {
++        notification->setText(i18nc("%1 is the name of the Bluetooth device",
++                                    "%1 asks to take this computer's calls: their sound plays on %1 and the microphone of %1 is sent to this computer.",
 +                                    m_device->name().toHtmlEscaped()));
 +    } else {
 +        notification->setText(
