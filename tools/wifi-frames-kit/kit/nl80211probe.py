@@ -30,6 +30,12 @@
                                    named or addressed: level, age, rates, HT, VHT and HE operation, the BSS colour,
                                    the spatial-reuse parameters, HE capabilities present, the BSS load's station count
                                    (continuation 16)
+  nl80211probe.py occupancy IFACE [CHANNEL ...]
+                                   read only: per candidate channel (default 36-48 and 149-165) the networks in the
+                                   scan results whose primary, 40 MHz pair or 80/160 MHz block covers it, and the
+                                   channel row 1016's rule chooses (the highest free one, 165 first; else the
+                                   weakest overlap); channels the radio's table forbids are not candidates;
+                                   continuation 22
   nl80211probe.py listen IFACE SSID FREQ CONTROL_FREQ [BUSY_WAIT_S]
                                    the reference watcher (root): a flushed scan that only listens on FREQ and on
                                    CONTROL_FREQ (no probe request sent), retried while the device is busy; says whether
@@ -239,6 +245,119 @@ def channels(sock, fam, ifname):
     for mhz in sorted(seen):
         fl, pw = seen[mhz]
         print("%d MHz %s%s" % (mhz, " ".join(fl) or "usable", "" if pw is None else ", max %.0f dBm" % pw))
+    return 0
+
+
+def channel_table(sock, fam, ifname):
+    """{MHz: [flags]} of the radio's own channel list (disabled, no-IR, radar)"""
+    idx = socket.if_nametoindex(ifname)
+    ifs = talk(sock, fam, CMD_GET_INTERFACE, attr(ATTR_IFINDEX, struct.pack("I", idx)))
+    phy = u32(dict(attrs(ifs[0]))[ATTR_WIPHY])
+    msgs = talk(sock, fam, CMD_GET_WIPHY, attr(ATTR_WIPHY, struct.pack("I", phy)) + attr(ATTR_SPLIT_WIPHY_DUMP, b""),
+                dump=True)
+    table = {}
+    for m in msgs:
+        for t, d in attrs(m):
+            if t != ATTR_WIPHY_BANDS:
+                continue
+            for _band, bd in attrs(d):
+                for bt, bdata in attrs(bd):
+                    if bt != BAND_ATTR_FREQS:
+                        continue
+                    for _f, fd in attrs(bdata):
+                        fa = dict(attrs(fd))
+                        if FREQ_ATTR_FREQ in fa:
+                            table[u32(fa[FREQ_ATTR_FREQ])] = [n for k, n in (
+                                (FREQ_ATTR_DISABLED, "disabled"), (FREQ_ATTR_NO_IR, "no-IR"),
+                                (FREQ_ATTR_RADAR, "radar")) if k in fa]
+    return table
+
+
+def chan_of(mhz):
+    return (mhz - 2407) // 5 if mhz < 2484 else (14 if mhz == 2484 else (mhz - 5000) // 5)
+
+
+def mhz_of(ch):
+    return 2407 + 5 * ch if ch <= 13 else (2484 if ch == 14 else 5000 + 5 * ch)
+
+
+def coverage(freq, ies):
+    """(primary channel, width in MHz, the set of 20 MHz channels a network's transmissions can cover), from its HT
+    operation (primary, secondary offset) and VHT operation (width, centre segments; IEEE 802.11-2020 9.4.2.158)"""
+    prim, width, cov = chan_of(freq), 20, {chan_of(freq)}
+    for eid, body in elements_list(ies):
+        if eid == EID_HT_OPERATION and len(body) >= 2:
+            prim = body[0]
+            cov.add(prim)
+            off = body[1] & 3
+            if off in (1, 3) and body[1] & 4:
+                cov.add(prim + 4 if off == 1 else prim - 4)
+                width = max(width, 40)
+    for eid, body in elements_list(ies):
+        if eid == EID_VHT_OPERATION and len(body) >= 3 and body[0] in (1, 2, 3):
+            w, s0, s1 = body[0], body[1], body[2]
+            if w == 2:
+                centres, width = [s0], 160
+            elif s1 and abs(s1 - s0) == 8:
+                centres, width = [s1], 160
+            elif s1 and abs(s1 - s0) > 16:
+                centres, width = [s0, s1], 160
+            else:
+                centres, width = [s0], 80
+            for c in centres:
+                half = 14 if (width == 160 and len(centres) == 1) else 6
+                cov.update(range(c - half, c + half + 1, 4))
+    return prim, width, cov
+
+
+def occupancy_lines(bsses, candidates, table, max_age_ms=60000):
+    """Per candidate channel, the networks whose transmissions can cover it, and the channel row 1016's rule
+    chooses (continuation 22, Daniel: "keep the channels as high as possible"): the highest channel no other network
+    covers, 165 first; otherwise the one whose strongest overlapping network is weakest, then the fewest networks,
+    then the highest. A channel the radio's table marks disabled, no-IR or radar is not a
+    candidate. Lines name no network and no address."""
+    nets = []
+    for bss in bsses:
+        age = u32(bss[BSS_SEEN_MS_AGO]) if BSS_SEEN_MS_AGO in bss else 0
+        if age > max_age_ms or BSS_FREQUENCY not in bss:
+            continue
+        f = u32(bss[BSS_FREQUENCY])
+        level = struct.unpack("i", bss[BSS_SIGNAL_MBM][:4])[0] / 100 if BSS_SIGNAL_MBM in bss else -100.0
+        prim, width, cov = coverage(f, bss.get(BSS_BEACON_IES) or bss.get(BSS_INFORMATION_ELEMENTS) or b"")
+        nets.append((prim, width, cov, level))
+    out, scored = [], []
+    for ch in candidates:
+        flags = table.get(mhz_of(ch))
+        if flags is None or flags:
+            out.append("channel %d: not a candidate (%s in the radio's table)" % (
+                ch, "absent" if flags is None else " ".join(flags)))
+            continue
+        over = sorted([n for n in nets if ch in n[2]], key=lambda n: -n[3])
+        if not over:
+            out.append("channel %d: no other network covers it" % ch)
+        else:
+            out.append("channel %d: covered by %d network%s: %s" % (ch, len(over), "s" if len(over) > 1 else "", "; ".join(
+                "%s, primary %d, %d MHz, %.0f dBm" % ("its primary" if n[0] == ch else "inside its block", n[0], n[1],
+                                                      n[3]) for n in over)))
+        scored.append((0 if not over else 1, max((n[3] for n in over), default=-200), len(over), -ch))
+    if not scored:
+        out.append("chosen: none (no candidate channel the radio may serve on)")
+        return out, None
+    best = min(scored)
+    if best[0] == 0:
+        out.append("chosen: channel %d (no other network covers it; the highest free channel first)" % -best[3])
+    else:
+        out.append("chosen: channel %d (every candidate is covered; here the strongest overlapping network is the "
+                   "weakest, %.0f dBm, %d network%s)" % (-best[3], best[1], best[2], "s" if best[2] > 1 else ""))
+    return out, -best[3]
+
+
+def occupancy(sock, fam, ifname, candidates, max_age_ms=60000):
+    idx = socket.if_nametoindex(ifname)
+    bsses = [dict(attrs(dict(attrs(m)).get(ATTR_BSS, b"")))
+             for m in talk(sock, fam, CMD_GET_SCAN, attr(ATTR_IFINDEX, struct.pack("I", idx)), dump=True)]
+    lines, _ = occupancy_lines(bsses, candidates, channel_table(sock, fam, ifname), max_age_ms)
+    print("\n".join(lines))
     return 0
 
 
@@ -728,6 +847,11 @@ def main(argv):
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))
         return elements_all(sock, family(sock), argv[2], tuple(int(f) for f in argv[3:]))
+    if argv[1:2] == ["occupancy"] and len(argv) >= 3:
+        sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+        sock.bind((0, 0))
+        cands = [int(c) for c in argv[3:]] or [36, 40, 44, 48, 149, 153, 157, 161, 165]
+        return occupancy(sock, family(sock), argv[2], cands)
     if argv[1:2] == ["listen"] and len(argv) >= 6:
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))

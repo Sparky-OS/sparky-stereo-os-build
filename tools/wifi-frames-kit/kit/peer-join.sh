@@ -1,6 +1,6 @@
 #!/bin/bash
 # peer-join.sh --iface IF [--joins N] [--timeout S] [--deadline S] [--client nmcli|wpa_supplicant]
-#              [--lock FILE] [--lock-wait S] [--scans N] [--ip none|dhcp]
+#              [--lock FILE] [--lock-wait S] [--scans N] [--ip none|dhcp] [--hold S [--calm-pause S]]
 # Runs on the second machine (the one that joins the card's access point). Reads up to four lines on standard input:
 # the test network's name, its passphrase, the access point's BSSID, its frequency in MHz. They are kept in this
 # run's memory and in one private file on a memory file system while the run lasts (NetworkManager and wpa_supplicant
@@ -14,6 +14,11 @@
 #   --ip dhcp   connected only once an address came by DHCP from the access point (NetworkManager's shared mode on
 #               the card's side): adds step 5, which is not about the radio (in the guest, a second join a few
 #               seconds after the first sometimes waited past 30 s for its address)
+#   --hold S    (row 1019, continuation 22: a join as a person makes it) --joins N becomes up to N calm tries, --calm-pause
+#               seconds apart (default 30) after a failed one; the first that connects is held S seconds: a ping to the
+#               access point every second the whole time, and with iperf3 on both ends TCP to and from it for 20 s each and
+#               a steady UDP stream of 20 Mbit/s for 60 s (the access point's address is never printed); then it leaves.
+#               Needs --ip dhcp. Without iperf3 here, or no server there, that part says so.
 # In this order:
 #   1. the bench lock: the whole run holds FILE (default /var/tmp/a10-bench.lock, the A10's shared lock, taken as
 #      `flock FILE` takes it); it waits up to --lock-wait seconds (default 300) and, if the lock stays taken, says so
@@ -38,6 +43,7 @@ fi
 [ "$(id -u)" = 0 ] || { echo "peer-join.sh: needs root" >&2; exit 65; }
 
 iface="" joins=5 timeout=40 deadline=600 client=nmcli lock=/var/tmp/a10-bench.lock lock_wait=300 scans=3 ip=none
+hold=0 calm_pause=30
 while [ $# -gt 0 ]; do
 	case $1 in
 	--iface) iface=$2; shift 2 ;;
@@ -49,11 +55,16 @@ while [ $# -gt 0 ]; do
 	--lock-wait) lock_wait=$2; shift 2 ;;
 	--scans) scans=$2; shift 2 ;;
 	--ip) ip=$2; shift 2 ;;
+	--hold) hold=$2; shift 2 ;;
+	--calm-pause) calm_pause=$2; shift 2 ;;
 	*) echo "peer-join.sh: unknown argument $1" >&2; exit 2 ;;
 	esac
 done
 [ -n "$iface" ] && [ -e "/sys/class/net/$iface" ] || { echo "peer-join.sh: no interface '$iface'" >&2; exit 2; }
-case $joins$timeout$deadline$lock_wait$scans in *[!0-9]*) echo "peer-join.sh: numbers expected" >&2; exit 2 ;; esac
+case $joins$timeout$deadline$lock_wait$scans$hold$calm_pause in *[!0-9]*) echo "peer-join.sh: numbers expected" >&2; exit 2 ;; esac
+if [ "$hold" -gt 0 ] && { [ "$ip" != dhcp ] || [ "$client" != nmcli ]; }; then
+	echo "peer-join.sh: --hold needs --ip dhcp and --client nmcli (an address to measure with)" >&2; exit 2
+fi
 case $client in nmcli | wpa_supplicant) ;; *) echo "peer-join.sh: --client is nmcli or wpa_supplicant" >&2; exit 2 ;; esac
 case $ip in none) ipargs=(ipv4.method disabled ipv6.method disabled) ;; dhcp) ipargs=(ipv4.method auto ipv6.method disabled) ;;
 *) echo "peer-join.sh: --ip is none or dhcp" >&2; exit 2 ;; esac
@@ -207,6 +218,70 @@ else
 fi
 
 # 4. the joins
+# The held link (--hold): ping the whole time, iperf3 TCP both ways and a steady UDP stream when it can; no address
+# printed. The access point is the default gateway the DHCP lease gave this interface.
+hold_link() {
+	local gw t_end pid res
+	gw=$(nmcli -g IP4.GATEWAY device show "$iface" 2>/dev/null | head -n1 || true)
+	if [ -z "$gw" ]; then
+		say "hold: no gateway on $iface after the join: nothing measured"
+		sleep "$hold"
+		return 0
+	fi
+	t_end=$(($(mono_ms) + hold * 1000))
+	if command -v ping >/dev/null 2>&1; then
+		say "hold: $hold s, a ping to the access point every second"
+		ping -I "$iface" -i 1 -c "$hold" -q "$gw" >"$priv/ping.txt" 2>&1 &
+		pid=$!
+	else
+		say "hold: $hold s; ping is not installed here: the held link is not pinged"
+		sleep "$hold" &
+		pid=$!
+		: >"$priv/ping.txt"
+	fi
+	if command -v iperf3 >/dev/null 2>&1; then
+		sleep 10
+		for spec in "up:-t 20" "down:-R -t 20" "stream:-u -b 20M -t 60"; do
+			[ $(($(mono_ms) + 25000)) -lt "$t_end" ] || break
+			timeout 90 iperf3 -c "$gw" ${spec#*:} -J >"$priv/iperf-${spec%%:*}.json" 2>/dev/null || true
+			res=$(python3 -I - "$priv/iperf-${spec%%:*}.json" "${spec%%:*}" <<'PYEOF'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    print("not measured (no answer from an iperf3 server at the access point)")
+    sys.exit()
+if d.get("error"):
+    print("not measured (iperf3: %s)" % d["error"].split(":")[0])
+    sys.exit()
+e = d.get("end", {})
+if sys.argv[2] == "stream":
+    u = e.get("sum", {})
+    print("steady stream of 20 Mbit/s for %.0f s: %.1f Mbit/s arrived, %.2f %% lost, jitter %.2f ms" % (
+        u.get("seconds", 0), u.get("bits_per_second", 0) / 1e6, u.get("lost_percent", 0), u.get("jitter_ms", 0)))
+else:
+    r = e.get("sum_received", {})
+    print("TCP %s for %.0f s: %.1f Mbit/s" % ("to the access point" if sys.argv[2] == "up" else "from the access point",
+                                             r.get("seconds", 0), r.get("bits_per_second", 0) / 1e6))
+PYEOF
+)
+			say "hold: $res"
+			sleep 5
+		done
+	else
+		say "hold: iperf3 is not installed here: throughput and the steady stream not measured"
+	fi
+	wait "$pid" 2>/dev/null || true
+	res=$(sed -n 's/^\([0-9]*\) packets transmitted, \([0-9]*\) received.*, \([0-9.]*\)% packet loss.*/\2 of \1 answered, \3 % lost/p' "$priv/ping.txt")
+	if ! command -v ping >/dev/null 2>&1; then
+		:
+	elif [ -n "$res" ]; then
+		say "hold: ping $res$(sed -n 's#^rtt [^=]*= \([0-9.]*\)/\([0-9.]*\)/\([0-9.]*\)/.*#, round trip min \1 ms, average \2 ms, max \3 ms#p' "$priv/ping.txt")"
+	else
+		say "hold: ping gave no summary: $(head -n 3 "$priv/ping.txt" | tr '\n' ' ' | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/<ip>/g; s/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/<mac>/g' | cut -c1-200)"
+	fi
+}
+
 ok=0
 : >"$priv/windows"
 if [ "$client" = nmcli ]; then
@@ -224,11 +299,20 @@ if [ "$client" = nmcli ]; then
 			r=failed
 		fi
 		took=$(($(mono_ms) - t0))
+		if [ "$hold" -gt 0 ] && [ "$r" = connected ]; then
+			say "join $i: connected after $took ms; held $hold s"
+			hold_link
+		fi
 		nmcli connection down "$con" >/dev/null 2>&1 || true
 		w1=$(date +%s%6N)
 		echo "$i $w0 $w1 $r" >>"$priv/windows"
 		say "join $i: $r after $took ms (window $w0 $w1)"
-		sleep 2
+		if [ "$hold" -gt 0 ]; then
+			[ "$r" = connected ] && break
+			[ "$i" -lt "$joins" ] && { say "a calm pause of $calm_pause s before the next try"; sleep "$calm_pause"; }
+		else
+			sleep 2
+		fi
 	done
 else
 	{

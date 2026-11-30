@@ -812,6 +812,40 @@ listen)
 	$L mt1019-none 5180 5220 >"$R/listen-dead.txt" 2>&1; cat "$R/listen-dead.txt"
 	check "listen red: nothing on the control and nothing heard gives no verdict" has "$R/listen-dead.txt" '^verdict: no verdict \(the control frequency heard nothing\)'
 	;;
+calm)
+	# the calm step (continuation 22): a saved hotspot profile as the person's, hostapd's control network on 44, wlan2
+	# as the A10 (listener and joining peer through peer-join.sh --hold), stand-in phone commands
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	nm_manage wlan2
+	nmcli device set wlan2 autoconnect no
+	printf 'interface=wlan1\ndriver=nl80211\nssid=mt1019-ctl\nhw_mode=a\nchannel=44\n' >/run/mt1019-ctl.conf
+	ip netns exec peer hostapd -B -P /run/mt1019-ctl.pid /run/mt1019-ctl.conf >"$R/ctl-hostapd.txt" 2>&1
+	sleep 10
+	nmcli connection add type wifi con-name mt1019-saved-hotspot ifname "$CARD" autoconnect no ssid mt1019-calm-net \
+		802-11-wireless.mode ap 802-11-wireless.band a wifi-sec.key-mgmt wpa-psk wifi-sec.psk "guest passphrase one" \
+		ipv4.method shared ipv6.method disabled >/dev/null
+	saved0=$(nmcli -s -g 802-11-wireless.ssid,802-11-wireless.channel,802-11-wireless-security.psk connection show mt1019-saved-hotspot | md5sum)
+	auto0=$(nmcli -g GENERAL.AUTOCONNECT device show "$CARD" | head -n1)
+	sleep 3
+	MAIN_SESSION_RUNS_THIS=1 bash "$KIT/peer-join.sh" --iface wlan2 --hold 30 </dev/null >"$R/peer-refuse.txt" 2>&1
+	echo "refusal exit $?" >>"$R/peer-refuse.txt"
+	MAIN_SESSION_RUNS_THIS=1 python3 -I -B "$KIT/calm-step.py" --iface "$CARD" --profile mt1019-saved-hotspot \
+		--candidates "36 40 44 48" --minute 5 --listen-seconds 30 \
+		--a10-listen "python3 -I -B $KIT/nl80211probe.py listen wlan2 {ssid} {freq} 5220" \
+		--a10-join "MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan2 --joins 3 --hold 15 --calm-pause 5 --ip dhcp --deadline 300 --scans 1" \
+		--phone-list "true" --phone-state "true" --phone-minutes 1 --out "$R/calm.txt" >"$R/calm.stdout" 2>&1
+	echo "calm-step exit $?"
+	cat "$R/calm.txt"
+	check "calm: the six parts in one file" bash -c "for k in 1 2 3 4 5 6; do grep -q \"^## \$k\\.\" '$R/calm.txt' || exit 1; done"
+	check "calm: the occupancy reading chose the highest free channel" has "$R/calm.txt" '^chosen: channel 48 \(no other network covers it; the highest free channel first'
+	check "calm: the network up once on it" has "$R/calm.txt" '^## 2\. the network up once on channel 48 \(5240 MHz\)'
+	check "calm: the listener's share" has "$R/calm.txt" '^share heard: [1-9][0-9]* of [0-9]+ listens with a live control'
+	check "calm: one join, held (ping where installed)" bash -c "grep -q 'join 1: connected after [0-9]* ms; held 15 s' '$R/calm.txt' && grep -q -E 'hold: (ping [0-9]+ of [0-9]+ answered|15 s; ping is not installed here)' '$R/calm.txt' && grep -q 'peer joins: 1 of 3 connected' '$R/calm.txt'"
+	check "calm: no network name, passphrase or address" bash -c "! grep -q -E 'mt1019-calm-net|guest passphrase|([0-9a-f]{2}:){5}' '$R/calm.txt'"
+	check "calm: the saved profile untouched, no volatile profile left" bash -c "test \"\$(nmcli -s -g 802-11-wireless.ssid,802-11-wireless.channel,802-11-wireless-security.psk connection show mt1019-saved-hotspot | md5sum)\" = '$saved0' && ! nmcli -t -f NAME connection show | grep -qx mt1019-calm"
+	check "calm: the card left disconnected, autoconnect as found" bash -c "! nmcli -t -f DEVICE connection show --active | grep -qx $CARD && test \"\$(nmcli -g GENERAL.AUTOCONNECT device show $CARD | head -n1)\" = '$auto0'"
+	check "calm red: peer-join.sh refuses --hold without --ip dhcp" bash -c "grep -q -- '--hold needs --ip dhcp' '$R/peer-refuse.txt' && grep -q 'refusal exit 2' '$R/peer-refuse.txt'"
+	;;
 chan-mirror)
 	# wlan2 plays the A10 as access point (ap-test.sh --serve through NetworkManager), the card joins it
 	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
