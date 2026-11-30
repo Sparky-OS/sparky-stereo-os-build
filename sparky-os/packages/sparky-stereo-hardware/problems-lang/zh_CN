@@ -69,3 +69,6 @@ LOCAL203="/etc/default/pkcs11-daemon 中的 PKCS11_LIB 指向 %s，但此计算�
 LOCAL204="令牌服务（pkcs11-daemon）没有可提供的内容：没有连接智能卡读卡器或令牌，也没有安装 SoftHSM。连接读卡器或令牌后，它会自动启动。您也可以在系统设置的“令牌和智能卡”中选择一个库。"
 LOCAL205="无法在 p11-kit 中注册 PKCS#11 库 %s（%s），因此通过 p11-kit 查找令牌的程序看不到它。“修复”会再试一次。"
 LOCAL206="无法用 %s 启动或重新启动令牌服务（pkcs11-daemon）：%s。“修复”会再试一次。"
+
+LOCAL208="Wi-Fi 监管数据库"
+LOCAL209="内核无法重新加载 Wi-Fi 监管数据库（%s）。请检查所选的 regulatory.db 备选项及其签名。如果内核不信任 Debian 签名，请选择由上游项目签名的条目。"

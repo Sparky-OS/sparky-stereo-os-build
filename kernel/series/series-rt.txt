@@ -1,2 +1,3 @@
 # series-rt.txt: patches applied AFTER series.txt, only for the rt flavour.
+# The common series already applies group 48 (Debian wireless-regdb certificates).
 # None: the rt flavour uses the common series unchanged (its difference is the Debian rt-amd64 configuration plus config/flavour-rt.config).

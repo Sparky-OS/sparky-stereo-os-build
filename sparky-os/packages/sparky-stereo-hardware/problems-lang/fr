@@ -69,3 +69,6 @@ LOCAL203="PKCS11_LIB dans /etc/default/pkcs11-daemon désigne %s, qui n'est pas 
 LOCAL204="Le service de jetons (pkcs11-daemon) n'a rien à servir : aucun lecteur de cartes à puce ni aucun jeton n'est branché, et SoftHSM n'est pas installé. Il démarre de lui-même quand vous branchez votre lecteur ou votre jeton. Vous pouvez aussi choisir une bibliothèque dans Configuration du système, Jetons et cartes à puce."
 LOCAL205="La bibliothèque PKCS#11 %s n'a pas pu être enregistrée dans p11-kit (%s) : les programmes qui trouvent leurs jetons par p11-kit ne la voient donc pas. Réparer essaie de nouveau."
 LOCAL206="Le service de jetons (pkcs11-daemon) n'a pas pu être démarré ni redémarré avec %s : %s. Réparer essaie de nouveau."
+
+LOCAL208="Base réglementaire Wi-Fi"
+LOCAL209="Le noyau n’a pas pu recharger la base réglementaire Wi-Fi (%s). Vérifiez l’alternative regulatory.db sélectionnée et sa signature. Choisissez l’entrée signée par le projet amont si le noyau ne reconnaît pas la signature Debian."

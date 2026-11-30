@@ -4,6 +4,11 @@
 # The OpenGL stereo default: enabled for every boot and written now, for the machine it is
 # installed on (in the installer, the machine being installed).
 set -e
+case "$1" in
+    configure|triggered|abort-upgrade|abort-remove|abort-deconfigure)
+        /usr/lib/sparky-stereo-hardware/regulatory-db
+        ;;
+esac
 if [ "$1" = configure ]; then
 	deb-systemd-helper unmask sparky-stereo-opengl-default.service >/dev/null || true
 	deb-systemd-helper enable sparky-stereo-opengl-default.service >/dev/null || true

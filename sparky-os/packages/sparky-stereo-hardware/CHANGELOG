@@ -1,4 +1,10 @@
 -------------------------------------------------------------------------------
+  Version 0.1.51 (2026-11-29)
+-------------------------------------------------------------------------------
+  * Use the upstream-signed wireless regulatory database when alternatives is in automatic mode (row 1018). The package registers its own two symlinks and follows the database package through installs, updates and removals. Manual choices stay in effect.
+  * Reload the selected database on a running edition kernel with a wireless radio. A rejection is shown through the shared problems engine.
+
+-------------------------------------------------------------------------------
   Version 0.1.50 (2026-11-29)
 -------------------------------------------------------------------------------
   * A token whose maker's library is missing now points to its installer (row 498, continuation 2, on 0.1.49 of build main 8c0484b23; Daniel, 2026-11-29: "provide a per token installer tab inside sparky-ca, instead of inside aptus, link it to pjeoffice"): LOCAL201 names the maker's current version, who publishes it and its size, and says it is installed in System Settings, Tokens and Smart Cards, Token software; --json gives each library's installer.
