@@ -19,6 +19,13 @@
     each problem left in its own words. 0.1.51 printed "no library (auto, token-library-missing) p11-kit: none"
   * Depends on sparky-stereo-problems 0.2.5, whose list and repair name the place a problem is finished and which
     drops the failed --apply of an earlier version from such a problem
+  * The same rule for the package's other problems (row 1024's audit): the session OpenGL override's systemd-boot
+    problem (an unreadable startkderc, LOCAL3, or a failed kreadconfig6, LOCAL2) no longer offers Repair, which ran
+    the environment script again in another shell and could clear the problem without the override ever reaching the
+    running session; its text already says to log in again. NVIDIA's driver kept on a machine without an NVIDIA card
+    because its removal would also take or bring another package (LOCAL121, LOCAL127) now says what ends it:
+    "When %s no longer stands in the way, Repair or the next start removes NVIDIA's driver by itself." (LOCAL214, ten
+    languages); its Repair stays, since it succeeds once that is so
 
 -------------------------------------------------------------------------------
   Version 0.1.51 (2026-11-29)
