@@ -30,6 +30,10 @@
                                    named or addressed: level, age, rates, HT, VHT and HE operation, the BSS colour,
                                    the spatial-reuse parameters, HE capabilities present, the BSS load's station count
                                    (continuation 16)
+  nl80211probe.py ssid-seen IFACE SSID [MAX_AGE_MS]
+                                   for a watcher: the entries of one network (SSID matched, never printed) with their
+                                   frequency, level and age, and how many entries of any network are fresh (its
+                                   liveness); read only (continuation 18)
   nl80211probe.py iface IFACE      IFACE's own operating frequency, channel width and centre frequencies (the card
                                    while it serves as access point; continuation 16)
   nl80211probe.py channels IFACE   every frequency the radio lists and what the kernel says of it: usable,
@@ -418,6 +422,27 @@ def elements_all(sock, fam, ifname, freqs=()):
     return 0
 
 
+def ssid_seen(sock, fam, ifname, ssid, max_age_ms=25000):
+    """Read-only, for a watcher: the entries of one network (matched by SSID, never printed) in IFACE's scan results
+    with their frequency, level and age, and how many entries of any network are fresh (the watcher's liveness)."""
+    want = ssid.encode()
+    idx = socket.if_nametoindex(ifname)
+    fresh = 0
+    for m in talk(sock, fam, CMD_GET_SCAN, attr(ATTR_IFINDEX, struct.pack("I", idx)), dump=True):
+        bss = dict(attrs(dict(attrs(m)).get(ATTR_BSS, b"")))
+        age = u32(bss[BSS_SEEN_MS_AGO]) if BSS_SEEN_MS_AGO in bss else None
+        if age is not None and age <= max_age_ms:
+            fresh += 1
+        ies = bss.get(BSS_INFORMATION_ELEMENTS) or bss.get(BSS_BEACON_IES) or b""
+        if any(eid == 0 and body == want for eid, body in elements_list(ies)):
+            level = struct.unpack("i", bss[BSS_SIGNAL_MBM][:4])[0] / 100 if BSS_SIGNAL_MBM in bss else None
+            print("match at %d MHz, %s dBm, age %s ms" % (
+                u32(bss[BSS_FREQUENCY]) if BSS_FREQUENCY in bss else 0,
+                "%.0f" % level if level is not None else "?", age if age is not None else "?"))
+    print("fresh entries of any network: %d (age under %d ms)" % (fresh, max_age_ms))
+    return 0
+
+
 CHAN_WIDTH = ["20 MHz without HT", "20 MHz", "40 MHz", "80 MHz", "80+80 MHz", "160 MHz", "5 MHz", "10 MHz", "1 MHz",
               "2 MHz", "4 MHz", "8 MHz", "16 MHz", "320 MHz"]
 ATTR_CHANNEL_WIDTH, ATTR_CENTER_FREQ1, ATTR_CENTER_FREQ2 = 159, 160, 161
@@ -567,6 +592,10 @@ def main(argv):
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))
         return elements_all(sock, family(sock), argv[2], tuple(int(f) for f in argv[3:]))
+    if argv[1:2] == ["ssid-seen"] and len(argv) >= 4:
+        sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+        sock.bind((0, 0))
+        return ssid_seen(sock, family(sock), argv[2], argv[3], int(argv[4]) if len(argv) > 4 else 25000)
     if argv[1:2] == ["iface"] and len(argv) == 3:
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))

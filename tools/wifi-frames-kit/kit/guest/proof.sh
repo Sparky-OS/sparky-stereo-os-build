@@ -482,7 +482,7 @@ sets | sets-b)
 	list="c0-v7.3.4-control c1-v7.3.4+spe_idx c2-v7.3.4+join-roc c3-v7.3.4+spe_idx+join-roc c4-v7.3.6-mt76
 		c5-v7.3.1-mt76 c7-v7.0.14-mt76 c8-v6.18.65-mt76"
 	# sets-b: the second lane's sets (row 1019, second part), mounted as /sets by guest-run.sh with SETS=
-	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant c13-v7.3.4+mgmt-ac-queue c14-v7.3.4+bss-before-sta c15-v7.3.4+mgmt-as-group c16-v7.3.4+mgmt-rate-control c17-v7.3.4+fixed-rate-power-offset c18-v7.3.4+efuse-dump c19-v7.3.4+bss-before-sta+mgmt-rate-control c20-v7.3.4+ap-without-he c21-v7.3.4+ap-bss-without-he"
+	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant c13-v7.3.4+mgmt-ac-queue c14-v7.3.4+bss-before-sta c15-v7.3.4+mgmt-as-group c16-v7.3.4+mgmt-rate-control c17-v7.3.4+fixed-rate-power-offset c18-v7.3.4+efuse-dump c19-v7.3.4+bss-before-sta+mgmt-rate-control c20-v7.3.4+ap-without-he c21-v7.3.4+ap-bss-without-he c22-v7.3.4+unii3-at-unii1-power"
 	for set in $list; do
 		mark=$(journalctl -k -n0 --show-cursor --no-pager | sed -n 's/^-- cursor: //p')
 		rc=0; bash "$KIT/swap-modules.sh" "$SETS/$set" >"$R/$set-swap.txt" 2>&1 || rc=$?
@@ -741,6 +741,29 @@ survey)
 	cat "$R/map.txt"
 	check "mib-map.py: no mt76 debugfs here, said, nothing written (exit $rc)" bash -c "test $rc != 0 && grep -q 'has no regidx/regval' '$R/map.txt' && ! test -e '$R/map.tsv'"
 	nmcli connection delete home >/dev/null 2>&1
+	;;
+vis)
+	# visibility.py (continuation 18): wlan2 plays the A10 as a watcher (ssid-seen on its own scan list); green on 36
+	# and 1; red: a watcher that lists nothing gives no verdict, never "not seen"
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	nm_manage wlan2
+	nmcli device set wlan2 autoconnect no
+	w="nmcli device wifi rescan ifname wlan2 >/dev/null 2>&1; sleep 6; python3 -I -B $KIT/nl80211probe.py ssid-seen wlan2 {ssid}"
+	auto0=$(nmcli -g GENERAL.AUTOCONNECT device show "$CARD" | head -n1)
+	MAIN_SESSION_RUNS_THIS=1 python3 -I -B "$KIT/visibility.py" --iface "$CARD" --channels "36 1" --reads 1 --settle 3 \
+		--a10 "$w" --out "$R/vis.txt" >/dev/null 2>&1
+	echo "visibility exit $?"
+	cat "$R/vis.txt"
+	check "vis: the watcher sees the run's network on 36 and on 1" bash -c "test \$(grep -c 'A10: seen' '$R/vis.txt') = 2"
+	check "vis: no network name and no address in the output" bash -c "! grep -q -E 'mt1019-vis-|([0-9a-f]{2}:){5}' '$R/vis.txt'"
+	check "vis: hwsim has no mt76 counter, and that is said" has "$R/vis.txt" "the card's own count: not available: no mt76 debugfs"
+	check "vis: the baseline read and reported by lib.sh" has "$R/vis.txt" '^# ([0-9:]+ )?baseline: as found'
+	check "vis: the card left disconnected, no profile left" bash -c "! nmcli -t -f DEVICE connection show --active | grep -qx $CARD && ! nmcli -t -f NAME connection show | grep -q '^mt1019-vis'"
+	check "vis: the autoconnect flag put back as found" bash -c "test \"\$(nmcli -g GENERAL.AUTOCONNECT device show $CARD | head -n1)\" = '$auto0'"
+	MAIN_SESSION_RUNS_THIS=1 python3 -I -B "$KIT/visibility.py" --iface "$CARD" --channels "36" --reads 1 --settle 1 \
+		--no-mib --a10 "true" --out "$R/vis-red.txt" >/dev/null 2>&1
+	cat "$R/vis-red.txt"
+	check "vis red: a watcher that lists nothing gives no verdict" has "$R/vis-red.txt" 'A10: no verdict \(the watcher listed nothing fresh'
 	;;
 chan-mirror)
 	# wlan2 plays the A10 as access point (ap-test.sh --serve through NetworkManager), the card joins it
