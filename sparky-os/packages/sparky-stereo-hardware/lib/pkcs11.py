@@ -68,6 +68,12 @@ SELF = '/usr/bin/sparky-stereo-pkcs11'
 # messages in problems-lang (the engine's catalogs of sparky-stereo-hardware)
 M_TOKEN_LIBRARY, M_CHOSEN_MISSING, M_HAND_MISSING, M_NOTHING, M_REGISTER, M_DAEMON = (
     'LOCAL201', 'LOCAL202', 'LOCAL203', 'LOCAL204', 'LOCAL205', 'LOCAL206')
+# the buttons of the places a person is taken to, and what --apply says (row 1024)
+M_INSTALL_SOFTWARE, M_OPEN_TOKENS, M_IN_USE, M_NONE_IN_USE = 'LOCAL210', 'LOCAL211', 'LOCAL212', 'LOCAL213'
+# Sparky CA's Tokens and Smart Cards page; with "software TOKEN" it opens on the Token software tab with that token's
+# row first (the entry sparky-pjeoffice's page uses: KCMLauncher.openSystemSettings, which runs System Settings with
+# --args and the arguments joined by spaces)
+TOKENS_PAGE = 'kcm_sparky_tokens'
 
 
 def p(path):
@@ -430,15 +436,46 @@ def decide(table, facts):
 
 # ---------------------------------------------------------------- the engine
 
-def engine_keep(key, message, args, repair=None):
+def engine_keep(key, message, args, repair=None, actions=None):
     if os.environ.get('SPARKY_PKCS11_NO_ENGINE'):
-        print('engine keep', key, message, json.dumps(args, ensure_ascii=False))
+        print('engine keep', key, message, json.dumps(args, ensure_ascii=False),
+              'repair=' + json.dumps(repair), 'actions=' + json.dumps(actions, ensure_ascii=False))
         return
     try:
         import sparky_stereo_problems as problems
-        problems.keep(PKG, key, message, [str(a) for a in args], repair=repair)
+        problems.keep(PKG, key, message, [str(a) for a in args], repair=repair, actions=actions)
     except Exception as error:  # the engine missing or refusing is said, never hidden
         say('sparky-stereo-pkcs11: could not keep the problem %s: %s' % (key, error))
+
+
+def engine_text(message, args=()):
+    """MESSAGE of the package in the person's language (the engine renders its catalogs in gettext's order)."""
+    if os.environ.get('SPARKY_PKCS11_NO_ENGINE'):
+        return 'engine text %s %s' % (message, json.dumps([str(a) for a in args], ensure_ascii=False))
+    try:
+        import sparky_stereo_problems as problems
+        return problems.render(PKG, message, [str(a) for a in args])['text']
+    except Exception as error:  # the engine missing: said, with what could not be rendered
+        return 'sparky-stereo-pkcs11: %s %s (%s)' % (message, ' '.join(str(a) for a in args), error)
+
+
+def remedy(key):
+    """What ends each problem, as (repair, actions) (row 1024). A problem keeps a repair only when --apply can end the
+    cause it reports: a registration with p11-kit or a start of pkcs11-daemon that failed is tried again. A token whose
+    maker's software is missing is finished by the person, who installs it with their own password in Sparky CA's
+    Token software tab (Daniel, 2026-11-29: "provide a per token installer tab inside sparky-ca"), so its button takes
+    them there, at that token's row; a chosen library that is gone and a token service with nothing to serve are
+    settled on the Tokens and Smart Cards page; a PKCS11_LIB the person wrote by hand is their own file, which its
+    text names and nothing of ours changes."""
+    if key.startswith('pkcs11-token-'):
+        token = key[len('pkcs11-token-'):]
+        return None, [{'id': 'token-software', 'label': [M_INSTALL_SOFTWARE],
+                       'command': ['systemsettings', TOKENS_PAGE, '--args', 'software ' + token]}]
+    if key in ('pkcs11-chosen-missing', 'pkcs11-nothing'):
+        return None, [{'id': 'tokens-page', 'label': [M_OPEN_TOKENS], 'command': ['systemsettings', TOKENS_PAGE]}]
+    if key == 'pkcs11-hand-missing':
+        return None, None
+    return [[SELF, '--apply']], None
 
 
 def engine_clear(key):
@@ -490,7 +527,8 @@ def register(decision):
         engine_clear('pkcs11-register')
         return 'already' if path else 'none'
     except OSError as error:
-        engine_keep('pkcs11-register', M_REGISTER, [path, error.strerror or str(error)], repair=[[SELF, '--apply']])
+        decision['register_error'] = [path, error.strerror or str(error)]
+        engine_keep('pkcs11-register', M_REGISTER, decision['register_error'], *remedy('pkcs11-register'))
         return 'failed'
 
 
@@ -518,10 +556,11 @@ def keep_problems(table, facts, decision):
         if enabled in ('enabled', 'enabled-runtime', 'static', 'alias'):
             wanted['pkcs11-nothing'] = (M_NOTHING, [])
     for key, (message, args) in wanted.items():
-        engine_keep(key, message, args, repair=[[SELF, '--apply']])
+        engine_keep(key, message, args, *remedy(key))
     for key in kept_keys():
         if key not in wanted and key not in ('pkcs11-register', 'pkcs11-daemon'):
             engine_clear(key)
+    return wanted
 
 
 def state_write(facts, decision, extra=None):
@@ -549,7 +588,7 @@ def apply(wait=0, quiet=False):
     if decision['source'] == 'auto' and decision['reason'] == 'token':
         write(LAST, decision['path'] + '\n')
     registration = register(decision)
-    keep_problems(table, facts, decision)
+    kept = keep_problems(table, facts, decision)
     # pkcs11-daemon is started, restarted or stopped only where systemd runs (not in a chroot, an installer or a container)
     if facts['daemon_installed'] and not ROOT and os.path.isdir('/run/systemd/system'):
         active, enabled = daemon_state()
@@ -566,12 +605,20 @@ def apply(wait=0, quiet=False):
         else:
             code, out = 0, ''
         if code:
-            engine_keep('pkcs11-daemon', M_DAEMON, [decision['path'] or '-', out], repair=[[SELF, '--apply']])
+            engine_keep('pkcs11-daemon', M_DAEMON, [decision['path'] or '-', out], *remedy('pkcs11-daemon'))
+            kept['pkcs11-daemon'] = (M_DAEMON, [decision['path'] or '-', out])
         else:
             engine_clear('pkcs11-daemon')
+    if registration == 'failed':
+        kept['pkcs11-register'] = (M_REGISTER, decision['register_error'])
     if not quiet:
-        say('sparky-stereo-pkcs11: %s (%s, %s) p11-kit: %s' % (decision['path'] or 'no library', decision['source'],
-                                                               decision['reason'], registration))
+        # what a person reads, also on the Problems page when this runs as a repair: sentences in their language that
+        # say what is used and, for each problem left, what failed and what to do (row 1024: 0.1.51 printed
+        # "no library (auto, token-library-missing) p11-kit: none")
+        lib = table['libraries_by_id'].get(decision['id'], {})
+        say(engine_text(M_IN_USE, [lib.get('name') or decision['path']]) if decision['path'] else engine_text(M_NONE_IN_USE))
+        for key in sorted(kept):
+            say(engine_text(*kept[key]))
     return 0
 
 

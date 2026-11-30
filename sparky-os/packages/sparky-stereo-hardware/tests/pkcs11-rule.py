@@ -164,6 +164,53 @@ case('apply: OpenSC is registered by its own package: no file of ours', libs=['o
      modules=OPENSC_MODULE, command=('--apply',), check=not_registered)
 
 
+# row 1024: each problem's remedy is one the person can finish, and --apply says what it did in sentences
+def kept_calls(done):
+    calls = {}
+    for line in done.stdout.splitlines():
+        if line.startswith('engine keep '):
+            key = line.split()[2]
+            if ' repair=' not in line or ' actions=' not in line:
+                calls[key] = ('not given', 'not given')       # a helper older than row 1024 prints no remedy
+                continue
+            repair = json.loads(line.split(' repair=', 1)[1].split(' actions=', 1)[0])
+            actions = json.loads(line.split(' actions=', 1)[1])
+            calls[key] = (repair, actions)
+    return calls
+
+
+def remedy_is(key, repair, actions):
+    def check(root, done):
+        got = kept_calls(done).get(key)
+        return got == (repair, actions), '%s: repair %s actions %s' % (key, *(json.dumps(x) for x in (got or (None, None))))
+    return check
+
+
+def said(*wanted, refused=('token-library-missing', 'p11-kit:', '(auto,')):
+    def check(root, done):
+        lines = done.stderr.splitlines()
+        good = all(any(l.startswith(w) for l in lines) for w in wanted) and not any(r in done.stderr for r in refused)
+        return good, 'said: %s' % ' | '.join(lines)[:300]
+    return check
+
+
+TOKEN_SOFTWARE = [{'id': 'token-software', 'label': ['LOCAL210'],
+                   'command': ['systemsettings', 'kcm_sparky_tokens', '--args', 'software etoken-java']}]
+TOKENS_PAGE = [{'id': 'tokens-page', 'label': ['LOCAL211'], 'command': ['systemsettings', 'kcm_sparky_tokens']}]
+case('apply: a token\'s missing software is finished in Sparky CA\'s Token software tab at its row, not by --apply',
+     libs=['opensc', 'softhsm'], readers=[ETOKEN_JAVA], command=('--apply',),
+     check=remedy_is('pkcs11-token-etoken-java', None, TOKEN_SOFTWARE))
+case('apply: says in sentences that nothing is used and why, without its internal words', libs=['opensc', 'softhsm'],
+     readers=[ETOKEN_JAVA], command=('--apply',), check=said('engine text LOCAL213 []', 'engine text LOCAL201 ['))
+case('apply: says the token software in use', libs=['opensc', 'sac'], readers=[ETOKEN_JAVA], command=('--apply',),
+     check=said('engine text LOCAL212 ['))
+case('apply: a chosen library that is gone is settled on the Tokens and Smart Cards page', libs=['opensc', 'softhsm'],
+     choice='path:/usr/lib/libgone.so', command=('--apply',), check=remedy_is('pkcs11-chosen-missing', None, TOKENS_PAGE))
+case('apply: a PKCS11_LIB written by hand is the person\'s file: no button, its text says the line', libs=['opensc'],
+     default='PKCS11_LIB=/usr/lib/libnot-there.so\n', command=('--apply',),
+     check=remedy_is('pkcs11-hand-missing', None, None))
+
+
 def by_hand(root, done):
     path = root + '/etc/pkcs11/modules/sparky-stereo-hardware.module'
     return open(path).read() == 'module: /opt/mine.so\n', 'kept as the person wrote it'
@@ -183,6 +230,25 @@ try:
     subprocess.run([sys.executable, '-I', HELPER, '--apply'], capture_output=True, text=True, env=env)
     ok, why = by_hand(root, None)
     print('%s apply: our module file edited by the person is not written again: %s' % ('PASS' if ok else 'FAIL', why))
+    failures += 0 if ok else 1
+finally:
+    shutil.rmtree(root)
+# row 1024: a registration with p11-kit that fails keeps --apply as its repair (it tries the write again), said in a sentence
+root = tempfile.mkdtemp(prefix='pkcs11-rule-')
+try:
+    os.makedirs(root + '/etc')
+    open(root + '/etc/pkcs11', 'w').write('not a folder\n')
+    os.makedirs(root + '/usr/lib')
+    open(root + '/usr/lib/libeTPkcs11.so', 'wb').write(b'\x7fELF' + b'\0' * 60)
+    pcsc = root + '/pcsc.json'
+    json.dump([{'name': 'Fixture Reader 00 00', 'atr': ETOKEN_JAVA}], open(pcsc, 'w'))
+    env = dict(os.environ, SPARKY_PKCS11_ROOT=root, SPARKY_PKCS11_SYSFS=root + '/nosys', SPARKY_PKCS11_TABLE=TABLE,
+               SPARKY_PKCS11_PCSC=pcsc, SPARKY_PKCS11_NO_ENGINE='1')
+    done = subprocess.run([sys.executable, '-I', HELPER, '--apply'], capture_output=True, text=True, env=env)
+    got = kept_calls(done).get('pkcs11-register')
+    ok = got is not None and got[0] == [['/usr/bin/sparky-stereo-pkcs11', '--apply']] and got[1] is None \
+        and 'engine text LOCAL205 [' in done.stderr
+    print('%s apply: a failed registration keeps --apply as its repair, and says it: %s' % ('PASS' if ok else 'FAIL', got))
     failures += 0 if ok else 1
 finally:
     shutil.rmtree(root)
