@@ -16,6 +16,14 @@
 #   air-red        airwatch.py --release, the medium dropping the card's replies: requests heard, no reply
 #   sets           every candidate mt76 set through swap-modules.sh and restore-modules.sh (no MT7922 here: each
 #                  loads, initialises its PCI driver and unloads on the published kernel)
+#   chan-green     ap-channel-test.sh --role ap on 149 36 44 1 52, the peer through NetworkManager (the A10's way):
+#                  joins counted per channel, per-join lines on both sides, refusals with the kernel's reason
+#   chan-red       ap-channel-test.sh on 36, the medium stopping the peer at each step in turn (beacons, the card's
+#                  authentication, association and key frames dropped), and the A10's bench lock held elsewhere
+#   chan-mirror    ap-channel-test.sh --role mirror: wlan2 as the A10 serving (ap-test.sh --serve), the card joining;
+#                  green, the card's authentication dropped (not on the air) and the A10's dropped (not heard back)
+#   chan-both      ap-channel-test.sh --role both on four radios: the card as client of the two-band router, then as
+#                  access point for the peer, one command
 # Radios: wlan0 is the card (NetworkManager manages only it), wlan1 and wlan2 are moved to network namespaces.
 set -uo pipefail
 KIT=/kit
@@ -74,16 +82,52 @@ EOF
 		iw phy "$(cat /sys/class/net/wlan1/phy80211/name)" set netns name peer
 		ip netns exec peer ip link set wlan1 up
 	fi
+	medium_set "$medium" || return 1
+	for _ in $(seq 1 50); do nmcli -t -f DEVICE,STATE device | grep -q "^$CARD:\(disconnected\|connected\)" && break; sleep 0.2; done
+}
+
+medium_set() { # pass | drop-auth | drop:IFACE:KINDS  (the medium restarted with that rule; its log in $R/medium.log)
 	if [ -n "$MEDIUM_PID" ]; then kill "$MEDIUM_PID" 2>/dev/null; wait "$MEDIUM_PID" 2>/dev/null; fi
-	if [ "$medium" = pass ]; then
-		python3 -I "$KIT/guest/hwsim_medium.py" pass >"$R/medium.log" 2>&1 &
-	else
-		python3 -I "$KIT/guest/hwsim_medium.py" drop-auth "$(radio_id "$CARD")" >"$R/medium.log" 2>&1 &
-	fi
+	case $1 in
+	pass) python3 -I "$KIT/guest/hwsim_medium.py" pass >"$R/medium.log" 2>&1 & ;;
+	drop-auth) python3 -I "$KIT/guest/hwsim_medium.py" drop-auth "$(radio_id "$CARD")" >"$R/medium.log" 2>&1 & ;;
+	drop:*) local spec=${1#drop:}
+		python3 -I "$KIT/guest/hwsim_medium.py" drop "$(radio_id "${spec%%:*}")" "${spec#*:}" >"$R/medium.log" 2>&1 & ;;
+	esac
 	MEDIUM_PID=$!
 	sleep 2
 	grep -q registered "$R/medium.log" || { cat "$R/medium.log"; return 1; }
+}
+
+nm_manage() { # IFACE...: NetworkManager manages the card and these interfaces only
+	local conf="unmanaged-devices=*,except:interface-name:$CARD" i
+	for i in "$@"; do conf="$conf,except:interface-name:$i"; done
+	printf '[keyfile]\n%s\n' "$conf" >/etc/NetworkManager/conf.d/95-mt1019-air.conf
+	systemctl restart NetworkManager
+	for i in "$@"; do
+		for _ in $(seq 1 60); do nmcli -g GENERAL.STATE device show "$i" 2>/dev/null | grep -q . &&
+			! nmcli -g GENERAL.STATE device show "$i" | grep -q unmanaged && break; sleep 0.5; done
+	done
 	for _ in $(seq 1 50); do nmcli -t -f DEVICE,STATE device | grep -q "^$CARD:\(disconnected\|connected\)" && break; sleep 0.2; done
+}
+
+chan_common_checks() { # OUT: an ap-channel-test.sh output folder
+	local O=$1
+	check "no address in the results ($O)" bash -c "! grep -r -E '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' '$O'"
+	check "the passphrase is in no result file ($O)" bash -c "! grep -r -F -e 'psk:' -e 'MT1019-SERVE pass' '$O'"
+	check "no volatile profile left" bash -c "! nmcli -t -f NAME connection show | grep -qx 'mt1019-test-ap\|mt1019-peer'"
+	check "the bench lock is free afterwards" bash -c 'exec 9</var/tmp/a10-bench.lock && flock -n 9'
+	check "trace instance removed and no probe definition left" bash -c "[ ! -e /sys/kernel/tracing/instances/mt1019 ] && ! grep -q mt1019 /sys/kernel/tracing/kprobe_events"
+	check "the journal closes every change" bash -c "python3 -I - /run/mt1019-kit/journal <<'PYEOF'
+import sys
+st = {}
+for l in open(sys.argv[1]):
+    w = l.rstrip('\\n').split('\\t', 1)[-1].split()
+    if len(w) > 1 and w[0] in ('do', 'undo'):
+        k = ' '.join(w[1:3])
+        st[k] = st.get(k, 0) + (1 if w[0] == 'do' else -1)
+sys.exit(1 if any(v != 0 for v in st.values()) else 0)
+PYEOF"
 }
 
 radios_down() {
@@ -111,7 +155,7 @@ trace_common_checks() { # T: the trace-joins.sh output folder
 	check "trace: cfg80211's auth and frame events offered and enabled" has "$T/events.txt" '^cfg80211:rdev_auth$'
 	check "trace: the start marker in both clocks" bash -c "grep -q 'mt1019-trace: start' '$T/trace.txt' && grep -q 'mt1019-trace: start' '$T/kernel.txt'"
 	check "trace: the clock offset measured from the markers" has "$T/attempts.txt" 'clock offset -?[0-9.]+ s from the markers'
-	check "probes: all 19 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 19
+	check "probes: all 22 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 22
 	check "probes: none refused" test ! -s "$T/probes-refused.txt"
 	check "trace instance removed" test ! -e /sys/kernel/tracing/instances/mt1019
 	check "no mt1019 probe definition left" bash -c "! grep -q mt1019 /sys/kernel/tracing/kprobe_events"
@@ -513,6 +557,182 @@ swap)
 	radios_up pass router
 	measure "$R/m3-restored" 2 --ap 2.4GHz=$B24 --ap 5GHz=$B5
 	check "restored hwsim: 4 of 4 joins at the first frame" test "$(grep -c 'outcome associated' "$R/m3-restored/summary.txt")" = 4
+	;;
+chan-green)
+	# the A10's way: the peer (wlan2) joins through NetworkManager, disconnected with autoconnect off before, as the
+	# A10 is; mt7921e loaded without a device so that the record's probes are checked by this kernel
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	nm_manage wlan2
+	nmcli device set wlan2 autoconnect no
+	modprobe mt7921e
+	python3 -I "$KIT/nl80211probe.py" channels "$CARD" >"$R/channels.txt" 2>&1
+	grep -E '^(5745|5180|5220|2412|5260|2472) MHz' "$R/channels.txt"
+	peer_before=$(nmcli -g GENERAL.STATE,GENERAL.AUTOCONNECT device show wlan2 | tr '\n' ' ')
+	bash "$KIT/ap-channel-test.sh" --iface "$CARD" --role ap --channels "149 36 44 1 52" --joins 2 --timeout 30 \
+		--deadline 400 --lock-wait 60 --out "$R/run" \
+		--peer-cmd "env MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan2"
+	S=$R/run/summary.txt
+	for ch in 36 44 1; do
+		blk=$(awk -v c="## channel $ch " 'index($0, c) == 1 {on = 1; print; next} /^## / {on = 0} on' "$S")
+		f=$(sed -n 's/^## channel [0-9]* (\([0-9]*\) MHz).*/\1/p' <<<"$blk")
+		check "channel $ch: 2 of 2 joins" grep -q 'peer joins: 2 of 2 connected' <<<"$blk"
+		check "channel $ch: the card's beacons read at the peer at $f MHz" grep -q -E "beacons at the peer: the access point's beacons: median -?[0-9]+ dBm" <<<"$blk"
+		check "channel $ch: two join lines, each connected on the peer's side and authorized on the card's" \
+			test "$(grep -c -E '^join [12]: peer connected .*\|\| station card heard .*auth [1-9][0-9]* \(-?[0-9]+ dBm\).*card sent .*auth [1-9][0-9]* \(acked [1-9][0-9]*, not acked 0\).*station state reached 4' <<<"$blk")" = 2
+		check "channel $ch: the card's counters compared (ethtool, before and after)" grep -q -E '^card counters changed \(before to after\): .*\+[0-9]' <<<"$blk"
+		check "channel $ch: the peer as found afterwards" grep -q 'peer baseline: as found' <<<"$blk"
+		check "channel $ch: the station's card as found afterwards" grep -q "station's card baseline: as found" <<<"$blk"
+		check "channel $ch: the access point counted the peer's frames and their level" grep -q -E "access point's side: peer 1 heard \(nl80211 RX frame\): .*auth [0-9]+ \(median -?[0-9]+ dBm" <<<"$blk"
+		check "channel $ch: the ethtool snapshot's channel counter is $f" grep -q -x "channel: $f" "$R/run/ap-ch$ch/snap/before-ethtool.txt"
+		check "channel $ch: the record held all 22 probes" test "$(grep -c '^[pr]:mt1019/' "$R/run/ap-ch$ch/trace/probes.txt")" = 22
+	done
+	for ch in 149 52; do
+		line=$(awk -v c="## channel $ch " 'index($0, c) == 1 {getline; print; exit}' "$S")
+		echo "channel $ch: $line"
+		grep -q "^$( [ $ch = 149 ] && echo 5745 || echo 5260 ) MHz usable" "$R/channels.txt" && usable=yes || usable=no
+		if [ "$usable" = yes ]; then
+			blk=$(awk -v c="## channel $ch " 'index($0, c) == 1 {on = 1; print; next} /^## / {on = 0} on' "$S")
+			check "channel $ch: usable in this domain, so joined (2 of 2)" grep -q 'peer joins: 2 of 2' <<<"$blk"
+		else
+			check "channel $ch: refused with the radio's own word, and the run went on" grep -q -E '^refused: the radio.s channel list says [0-9]+ MHz (disabled|no-IR)|^refused: the access point did not start' <<<"$line"
+		fi
+	done
+	check "the peer is as it was before the run ($peer_before)" test "$(nmcli -g GENERAL.STATE,GENERAL.AUTOCONNECT device show wlan2 | tr '\n' ' ')" = "$peer_before"
+	chan_common_checks "$R/run"
+	rm -f /etc/NetworkManager/conf.d/95-mt1019-air.conf
+	;;
+chan-red)
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	nm_manage wlan2
+	nmcli device set wlan2 autoconnect no
+	modprobe mt7921e
+	peer="env MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan2"
+	# the lock file made by another user's job (as `flock FILE` run by that user makes it): the kernel refuses root
+	# an O_CREAT open of it in the sticky /var/tmp (fs.protected_regular); the kit opens an existing one without
+	rm -f /var/tmp/a10-bench.lock
+	runuser -u nobody -- flock /var/tmp/a10-bench.lock true
+	sysctl -q -w fs.protected_regular=2   # the station's value (read there 2026-11-30); the guest boots with 0
+	pr=$(sysctl -n fs.protected_regular)
+	rc=0; flock -w 2 /var/tmp/a10-bench.lock true 2>"$R/flock-root.txt" || rc=$?
+	echo "fs.protected_regular=$pr; root's 'flock FILE' on nobody's lock file: exit $rc: $(cat "$R/flock-root.txt")"
+	if [ "$pr" != 0 ]; then
+		check "root's own 'flock FILE' is refused on another user's lock file in /var/tmp (protected_regular $pr)" test "$rc" != 0
+	fi
+	for spec in "1 beacon,probe-resp" "2 auth" "3 assoc-resp" "4 eapol"; do
+		set -- $spec
+		medium_set "drop:$CARD:$2" || { check "medium for step $1" false; continue; }
+		bash "$KIT/ap-channel-test.sh" --iface "$CARD" --role ap --channels 36 --joins 1 --timeout 25 --deadline 300 \
+			--lock-wait 30 --out "$R/step$1" --peer-cmd "$peer"
+		S=$R/step$1/summary.txt
+		check "card's $2 dropped: the peer names step $1" grep -q -E "^join 1: peer stopped at step $1 " "$S"
+		check "card's $2 dropped: the medium dropped them" grep -q -E "${2%%,*}_dropped [1-9]" "$R/medium.log"
+		check "card's $2 dropped: the peer as found" grep -q 'peer baseline: as found' "$S"
+		sed -E 's/([0-9a-f]{2}:){5}[0-9a-f]{2}/<radio>/g' "$R/medium.log" >"$R/step$1/medium.log"
+	done
+	check "the peer held the bench lock though another user made its file" grep -q 'bench lock /var/tmp/a10-bench.lock held for this run' "$R/step1/ap-ch36/ap/peer.txt"
+	check "step 1: the beacons were not heard at the peer" grep -q 'beacons at the peer: the access point is in none of 3 scans' "$R/step1/summary.txt"
+	check "step 2: the card's replies not acknowledged, the peer's tries acknowledged and not answered" \
+		bash -c "grep -q -E '^join 1: .*retry gaps: acked-no-answer [1-9].*station card heard .*auth [1-9][0-9]* .*card sent .*auth [1-9][0-9]* \(acked 0, not acked [1-9]' '$R/step2/summary.txt'"
+	check "step 3: authenticated on both sides, no association" bash -c "grep -q -E '^join 1: .*authenticated [1-9].*assoc tries [1-9].*station card heard .*assoc-req [1-9].*card sent .*assoc-resp [1-9][0-9]* \(acked 0' '$R/step3/summary.txt'"
+	check "step 4: associated, key exchange not finished; the card reached state 3, not 4" bash -c "grep -q -E '^join 1: .*associated [1-9].*station state reached 3' '$R/step4/summary.txt'"
+	# the A10's bench lock held by another job: the peer says so and changes nothing
+	medium_set pass
+	( exec 8</var/tmp/a10-bench.lock; flock 8; exec sleep 200 ) & holder=$!
+	sleep 1
+	peer_before=$(nmcli -g GENERAL.STATE,GENERAL.AUTOCONNECT device show wlan2 | tr '\n' ' ')
+	bash "$KIT/ap-channel-test.sh" --iface "$CARD" --role ap --channels 36 --joins 1 --timeout 25 --deadline 300 \
+		--lock-wait 5 --out "$R/locked" --peer-cmd "$peer"
+	kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
+	check "the holder is gone and the lock free again" bash -c 'exec 9</var/tmp/a10-bench.lock && flock -n 9'
+	check "lock held elsewhere: the peer says it could not get it within 5 s" grep -q -E 'the peer did not run: could not get the bench lock /var/tmp/a10-bench.lock within 5 s' "$R/locked/summary.txt"
+	check "lock held elsewhere: the peer changed nothing" test "$(nmcli -g GENERAL.STATE,GENERAL.AUTOCONNECT device show wlan2 | tr '\n' ' ')" = "$peer_before"
+	for o in step1 step2 step3 step4 locked; do chan_common_checks "$R/$o"; done
+	rm -f /etc/NetworkManager/conf.d/95-mt1019-air.conf
+	;;
+chan-mirror)
+	# wlan2 plays the A10 as access point (ap-test.sh --serve through NetworkManager), the card joins it
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	nm_manage wlan2
+	nmcli device set wlan2 autoconnect no
+	modprobe mt7921e
+	mkdir -p "$R/a10"
+	mirror="cd $R/a10 && env MAIN_SESSION_RUNS_THIS=1 bash $KIT/ap-test.sh --serve --iface wlan2"
+	for spec in "green pass 36" "green24 pass 1" "card-not-on-air drop:$CARD:auth 36" "reply-not-heard drop:wlan2:auth 36"; do
+		set -- $spec
+		medium_set "$2" || { check "medium for $1" false; continue; }
+		bash "$KIT/ap-channel-test.sh" --iface "$CARD" --role mirror --channels "$3" --joins 2 --timeout 25 \
+			--deadline 300 --lock-wait 30 --out "$R/$1" --mirror-cmd "$mirror"
+		sed -E 's/([0-9a-f]{2}:){5}[0-9a-f]{2}/<radio>/g' "$R/medium.log" >"$R/$1/medium.log"
+	done
+	for o in green green24; do
+		S=$R/$o/summary.txt
+		check "$o: the card joined the A10 2 of 2" grep -q 'card joins: 2 of 2 connected' "$S"
+		check "$o: the A10 heard the card's authentication, with its level" grep -q -E "the A10 heard: the card heard \(nl80211 RX frame\): .*auth [1-9][0-9]* \(median -?[0-9]+ dBm" "$S"
+		check "$o: the A10's replies acknowledged by the card" grep -q -E 'the A10 heard: the card asked: auth requests [1-9][0-9]*, replies [1-9][0-9]* \(acked [1-9][0-9]*, not acked 0\)' "$S"
+		check "$o: the card's trace has its attempts, answered" grep -q -E '^card trace band [0-9.]+GHz: [1-9][0-9]* of [1-9][0-9]* attempts answered' "$S"
+		check "$o: the A10 as found afterwards" grep -q "the A10's baseline: as found" "$S"
+		check "$o: the card as found afterwards" grep -q 'card peer baseline: as found' "$S"
+	done
+	S=$R/card-not-on-air/summary.txt
+	check "card's frames not on the air: the A10 heard no authentication from the card" bash -c "grep -q 'the A10 heard: the card asked: auth requests 0,' '$S' && ! grep -q -E 'the A10 heard: the card heard .*auth [1-9]' '$S'"
+	check "card's frames not on the air: the card stopped at step 2, its tries never acknowledged (no-ack)" grep -q -E '^join 1: card stopped at step 2 .*retry gaps: no-ack [1-9]' "$S"
+	S=$R/reply-not-heard/summary.txt
+	check "reply not heard: the A10 heard the card's authentication, with its level" grep -q -E "the A10 heard: the card heard \(nl80211 RX frame\): .*auth [1-9][0-9]* \(median -?[0-9]+ dBm" "$S"
+	check "reply not heard: the A10's replies never acknowledged by the card" grep -q -E 'the A10 heard: the card asked: auth requests [1-9][0-9]*, replies [1-9][0-9]* \(acked 0, not acked [1-9]' "$S"
+	check "reply not heard: the card stopped at step 2, its tries acknowledged and not answered" grep -q -E '^join 1: card stopped at step 2 .*retry gaps: acked-no-answer [1-9]' "$S"
+	for o in green green24 card-not-on-air reply-not-heard; do chan_common_checks "$R/$o"; done
+	rm -f /etc/NetworkManager/conf.d/95-mt1019-air.conf
+	;;
+chan-both)
+	# four radios: wlan1 and wlan2 the two-band router (hostapd in a namespace), wlan3 the peer through
+	# NetworkManager; one command runs the card as client, then as access point
+	modprobe mac80211_hwsim radios=4
+	radios_up pass router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	nm_manage wlan3
+	nmcli device set wlan3 autoconnect no
+	home_profile
+	modprobe mt7921e
+	bash "$KIT/ap-channel-test.sh" --iface "$CARD" --role both --channels "36 1" --joins 2 --timeout 25 --deadline 300 \
+		--lock-wait 30 --out "$R/run" --profile home --ap 2.4GHz=$B24 --ap 5GHz=$B5 \
+		--peer-cmd "env MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan3"
+	S=$R/run/summary.txt
+	check "client role: the measured bands, from each attempt's frequency, off-pin attempts named" bash -c "grep -q -E '^client band [0-9.]+GHz: attempts [1-9]' '$S' && grep -q '^client attempts on another band than the one the join was pinned to: ' '$S'"
+	check "client role: measure.sh's per-band attempts equal the record's" bash -c "diff <(sed -n 's/^client band \([0-9.]*GHz\): attempts \([0-9]*\),.*/\1 \2/p' '$S' | sort) <(sed -n 's/^client trace band \([0-9.]*GHz\): [0-9]* of \([0-9]*\) attempts.*/\1 \2/p' '$S' | sort)"
+	check "client role: the record's per-band lines" grep -q -E '^client trace band [0-9.]+GHz: [0-9]+ of [1-9][0-9]* attempts answered' "$S"
+	check "client role: counters compared" grep -q -E '^card counters changed \(before to after\)' "$S"
+	check "access point role, channels 36 and 1: 2 of 2 joins each" test "$(grep -c 'peer joins: 2 of 2 connected' "$S")" = 2
+	check "the home profile is not left active" bash -c "! nmcli -t -f NAME connection show --active | grep -qx home"
+	check "the run's own terminal lines name no address and no profile" bash -c "! grep -E '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}|--profile home' '$R/proof.log'"
+	chan_common_checks "$R/run"
+	rm -f /etc/NetworkManager/conf.d/95-mt1019-air.conf
+	;;
+probe-try)
+	# which form of a cfg80211 probe argument names the interface on this kernel (row 1019, continuation 4)
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	T=/sys/kernel/tracing
+	defs=(
+		"p:mt1019try/a1 cfg80211_rx_mgmt_ext fc=+0(info->buf):u16 dev=wdev->netdev->name"
+		"p:mt1019try/a2 cfg80211_rx_mgmt_ext fc=+0(info->buf):u16 dev=wdev->netdev->name:string"
+		"p:mt1019try/a3 cfg80211_rx_mgmt_ext fc=+0(info->buf):u16 phy=wdev->wiphy->dev.kobj.name:string"
+		"p:mt1019try/a4 cfg80211_rx_mgmt_ext fc=+0(info->buf):u16 ifi=wdev->netdev->ifindex:s32 wid=wdev->identifier:u32"
+		"p:mt1019try/t1 cfg80211_mlme_mgmt_tx fc=+0(params->buf):u16 cookie=cookie:u64 dev=wdev->netdev->name"
+		"p:mt1019try/t4 cfg80211_mlme_mgmt_tx fc=+0(params->buf):u16 cookie=cookie:u64 ifi=wdev->netdev->ifindex:s32"
+	)
+	mkdir $T/instances/mt1019try
+	for d in "${defs[@]}"; do
+		: >$T/error_log
+		if echo "$d" >>$T/kprobe_events 2>/dev/null; then
+			n=${d%% *}; n=${n#*/}; echo "mt1019try:$n" >>$T/instances/mt1019try/set_event; echo "ACCEPTED $d"
+		else echo "REFUSED $d: $(tr '\n' ' ' <$T/error_log)"; fi
+	done
+	echo 1 >$T/instances/mt1019try/tracing_on
+	bash "$KIT/ap-test.sh" --iface "$CARD" --band a --channel 36 --joins 1 --timeout 20 --deadline 200 --out "$R/ap" \
+		--peer-cmd "ip netns exec peer env MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan1 --client wpa_supplicant --scans 0"
+	echo 0 >$T/instances/mt1019try/tracing_on
+	echo "card ifindex $(cat /sys/class/net/$CARD/ifindex)"
+	grep -E " (a[1-4]|t[14]): " $T/instances/mt1019try/trace | sed -E 's/([0-9a-f]{2}:){5}[0-9a-f]{2}/<mac>/g' | head -40
+	rmdir $T/instances/mt1019try
+	for d in "${defs[@]}"; do n=${d%% *}; echo "-:${n#p:}" >>$T/kprobe_events 2>/dev/null; done
 	;;
 *) echo "unknown scenario '$scenario'"; fails=1 ;;
 esac

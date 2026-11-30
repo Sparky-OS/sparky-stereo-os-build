@@ -73,6 +73,57 @@ def run(text):
                               capture_output=True, text=True, check=True).stdout
 
 
+def run_ap(text, kernel_text, windows_text, offset):
+    with tempfile.TemporaryDirectory() as d:
+        p, k, w = (os.path.join(d, n) for n in ("trace.txt", "kernel.txt", "windows.txt"))
+        for path, body in ((p, text), (k, kernel_text), (w, windows_text)):
+            with open(path, "w") as fh:
+                fh.write(body)
+        return subprocess.run([sys.executable, "-I", READER, p, "--kernel", k, "--phy", "phy0", "--netdev", "wlan0",
+                               "--windows", w, "--clock-offset", str(offset)],
+                              capture_output=True, text=True, check=True).stdout
+
+
+def build_ap():
+    """the card (phy0, wlan0) as access point; a peer radio (phy1, wlan1) on the same machine joins it twice: the first
+    join is answered and reaches state 4, the second gets an authentication reply the peer never acknowledges"""
+    out = ["# tracer: nop\n", line(10.0, "tracing_mark_write", "mt1019-trace: start", "bash", 300)]
+    tx = "(cfg80211_mlme_mgmt_tx+0x4/0x510 [cfg80211]) fc=%d len=30 cookie=%d phy=\"%s\" dev=\"%s\""
+    rx = "(cfg80211_rx_mgmt_ext+0x4/0x280 [cfg80211]) fc=%d freq=5180000 sig=-48 phy=\"%s\" dev=\"%s\""
+    # the firmware's answer to the driver's efuse read at its start, for an unwritten block
+    out.append(line(10.5, "mt1019_efuse", "(mt7921_mcu_parse_response+0x4/0x170 [mt7921_common]) cmd=66029 addr=0xa70 valid=0 d0=0x0 d1=0x0", "kworker/u8:3", 51))
+    # join 1, 14.0 to 15.0
+    out.append(line(14.100, "mt1019_mgmtrx", rx % (0xb0, "phy0", "wlan0"), "irq/90", 90))
+    out.append(line(14.101, "mt1019_mgmttx", tx % (0xb0, 5, "phy0", "wlan0")))
+    out.append(line(14.101, "rdev_mgmt_tx", "phy0, wdev(1), freq: 5180, offchan: false, wait: 0, no cck: false, dont wait for ack: false"))
+    out.append(line(14.1012, "mt1019_txd", txd(20), "kworker/u8:2", 39))
+    out.append(line(14.102, "mt1019_txs", txs(20, True), "irq/90", 90))
+    out.append(line(14.103, "cfg80211_mgmt_tx_status", "wdev(1), cookie: 5, ack: true"))
+    out.append(line(14.104, "drv_sta_state", "phy0 vif:wlan0(3) sta:addr-1 state: 1->2"))
+    out.append(line(14.110, "mt1019_mgmtrx", rx % (0x00, "phy0", "wlan0"), "irq/90", 90))
+    out.append(line(14.111, "mt1019_mgmttx", tx % (0x10, 6, "phy0", "wlan0")))
+    out.append(line(14.113, "cfg80211_mgmt_tx_status", "wdev(1), cookie: 6, ack: true"))
+    out.append(line(14.114, "drv_sta_state", "phy0 vif:wlan0(3) sta:addr-1 state: 2->3"))
+    out.append(line(14.150, "drv_sta_state", "phy0 vif:wlan0(3) sta:addr-1 state: 3->4"))
+    # the card radio's P2P device gets a copy (no netdev: the kernel prints dev=(fault)): not counted twice
+    out.append(line(14.1001, "mt1019_mgmtrx", "(cfg80211_rx_mgmt_ext+0x4/0x280 [cfg80211]) fc=176 freq=5180000 sig=-48 phy=\"phy0\" dev=(fault)", "irq/90", 90))
+    # the peer radio's own frame on the same machine: not the card's
+    out.append(line(14.120, "mt1019_mgmttx", tx % (0xd0, 5, "phy1", "wlan1")))
+    # join 2, 20.0 to 21.0: the reply is never acknowledged
+    out.append(line(20.100, "mt1019_mgmtrx", rx % (0xb0, "phy0", "wlan0"), "irq/90", 90))
+    out.append(line(20.101, "mt1019_mgmttx", tx % (0xb0, 7, "phy0", "wlan0")))
+    out.append(line(20.1012, "mt1019_txd", txd(21), "kworker/u8:2", 39))
+    out.append(line(20.102, "mt1019_txs", txs(21, False), "irq/90", 90))
+    out.append(line(20.110, "cfg80211_mgmt_tx_status", "wdev(1), cookie: 7, ack: false"))
+    kernel = ("[   14.090000] guest kernel: wlan1: authenticate with addr-2 (local address=addr-3)\n"
+              "[   14.091000] guest kernel: wlan1: send auth to addr-2 (try 1/3)\n"
+              "[   14.105000] guest kernel: wlan1: authenticated\n")
+    off = 1000.0
+    windows = "1 %d %d connected\n2 %d %d failed\n" % ((14.0 + off) * 1e6, (15.0 + off) * 1e6, (20.0 + off) * 1e6,
+                                                     (21.0 + off) * 1e6)
+    return "".join(out), kernel, windows, off
+
+
 def main():
     fails = 0
 
@@ -96,6 +147,22 @@ def main():
     green = run(build(acked=True))
     g = [l for l in green.splitlines() if l.startswith("attempt ")]
     check("green: answered at try 1 with an acked status", len(g) == 1 and "acked (pwr 17" in g[0] and "answered at try 1" in g[0])
+    tr, kern, wins, off = build_ap()
+    ap = run_ap(tr, kern, wins, off)
+    check("access point run: the peer radio's kernel lines are no attempt of the card's",
+          not [l for l in ap.splitlines() if l.startswith("attempt ")])
+    j = {l.split(":", 1)[0]: l for l in ap.splitlines() if l.startswith("join ")}
+    j1, j2 = j.get("join 1", ""), j.get("join 2", "")
+    check("join 1: heard auth and assoc-req at -48 dBm", "card heard assoc-req 1 (-48 dBm), auth 1 (-48 dBm)" in j1)
+    check("join 1: sent auth and assoc-resp, acknowledged (paired by cookie)",
+          "card sent assoc-resp 1 (acked 1, not acked 0), auth 1 (acked 1, not acked 0)" in j1)
+    check("join 1: the peer radio's own frame is left out", "deauth" not in j1)
+    check("join 1: station state reached 4 (authorized)", "station state reached 4" in j1)
+    check("join 1: the auth reply's descriptor and acked status attached", "frames: auth OFDM 6 Mb/s: acked (pwr 17" in j1)
+    check("join 2: the auth reply not acknowledged, its status an ACK timeout",
+          "card sent auth 1 (acked 0, not acked 1)" in j2 and "ack-timeout (pwr 17" in j2)
+    check("join 2: no station state", "station state reached none" in j2)
+    check("the efuse answer laid out with its valid flag", "efuse block 0xa70: valid 0, bytes 0000000000000000 0000000000000000" in ap)
     print("%d failed" % fails)
     sys.exit(1 if fails else 0)
 

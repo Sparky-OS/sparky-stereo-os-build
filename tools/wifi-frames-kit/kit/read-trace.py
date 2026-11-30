@@ -18,7 +18,12 @@ when the kernel lines are not given), with what came before it:
   - the outcome: answered at try N (and how long after it), or timed out.
 Access-point role, one line per management frame the host sent through nl80211 (rdev_mgmt_tx) with its status
 (cfg80211_mgmt_tx_status) and, with the probes, its kind (authentication, association response, probe response) and
-transmit status.
+transmit status. With --windows (the peer's join windows, realtime microseconds, "N START END" per line) and
+--clock-offset (seconds to subtract to reach the trace's CLOCK_MONOTONIC: this machine's realtime minus monotonic,
+plus how far the peer's clock runs ahead), one line per join: what the card heard (kinds, signal), what it sent
+(kinds, acknowledged or not), the EAPOL frames over nl80211's control port, the highest station state the card
+reached for a peer (mac80211 drv_sta_state: 2 authenticated, 3 associated, 4 authorized), and with the mt76 probes
+the descriptors, status records and TX_DONE fields of the card's authentication and association replies.
 The decoding of the descriptor and status words follows drivers/net/wireless/mediatek/mt76/mt76_connac2_mac.h.
 """
 import argparse
@@ -164,8 +169,15 @@ def card_filter(evs, phy, netdev):
     keep = []
     for e in evs:
         r = e["rest"]
-        if e["ev"].startswith("mt1019_") or e["ev"] in ("mac_txdone", "lp_event", "tracing_mark_write", "console",
-                                                        "dev_irq", "reg_rr", "reg_wr"):
+        if e["ev"] in ("mt1019_mgmttx", "mt1019_mgmtrx"):
+            # driver-independent probes: the radio's and the interface's names say whose frame it is; a copy for
+            # the radio's P2P device (no netdev: dev=(fault)) is left out
+            mp = re.search(r'phy="([^"]*)"', r)
+            md = re.search(r'dev="([^"]*)"', r)
+            if (not phy or (mp and mp.group(1) == phy)) and (not netdev or (md and md.group(1) == netdev)):
+                keep.append(e)
+        elif e["ev"].startswith("mt1019_") or e["ev"] in ("mac_txdone", "lp_event", "tracing_mark_write", "console",
+                                                          "dev_irq", "reg_rr", "reg_wr"):
             keep.append(e)
         elif phy and re.match(r"%s(?:[ ,]|$)" % re.escape(phy), r):
             keep.append(e)
@@ -196,6 +208,10 @@ def client_attempts(evs, klines, off, netdev=None):
                and (netdev is None or e["rest"].strip().startswith(netdev + ":"))]
     if any("authenticate with" in c[1] for c in console):
         klines, off = console, 0.0
+    elif netdev is not None:
+        # the kernel lines of this interface only: in a run where the card is the access point, the lines of a
+        # peer radio on the same machine (a guest) are no attempt of the card's
+        klines = [k for k in klines if k[1].startswith(netdev + ":")]
     if klines:
         cur = None
         for t, msg, _ in klines:
@@ -397,12 +413,90 @@ def ms(x):
     return "-" if x is None else "%.0f" % x
 
 
+def kind_name(fc):
+    return MGMT.get((fc >> 4) & 0xF, "mgmt-0x%x" % fc) if (fc & 0xC) == 0 else "type-0x%x" % fc
+
+
+def ap_join_lines(evs, windows, off):
+    """one line per peer join, from the events inside its window (widened by 0.3 s for the two machines' clocks)"""
+    import statistics
+    out = []
+
+    def status_after(i, cookie, event):
+        """the first status of COOKIE within 2 s after event i (cookies count per radio: proximity keeps another
+        radio's equal cookie out)"""
+        t = evs[i]["t"]
+        for x in evs[i + 1:]:
+            if x["t"] > t + 2.0:
+                break
+            if x["ev"] == event:
+                m = re.search(r"cookie: (\d+), ack: (\w+)", x["rest"])
+                if m and m.group(1) == str(cookie):
+                    return m.group(2)
+        return "no status"
+
+    def returned_cookie(i):
+        for x in evs[i + 1:i + 40]:
+            if x["ev"] == "rdev_return_int_cookie" and x["pid"] == evs[i]["pid"]:
+                m = re.search(r"cookie: (\d+)", x["rest"])
+                return m.group(1) if m else None
+        return None
+    for n, w0, w1 in windows:
+        lo, hi = w0 / 1e6 - off - 0.3, w1 / 1e6 - off + 0.3
+        idx = [i for i, e in enumerate(evs) if lo <= e["t"] <= hi]
+        inw = [evs[i] for i in idx]
+        heard, sigs, sent, cp = {}, {}, {}, {"tx": 0, "acked": 0, "rx": 0}
+        for i in idx:
+            e = evs[i]
+            f = e["f"]
+            if e["ev"] == "mt1019_mgmtrx" and "fc" in f:
+                k = kind_name(f["fc"])
+                heard[k] = heard.get(k, 0) + 1
+                sigs.setdefault(k, []).append(f.get("sig", 0))
+            elif e["ev"] == "mt1019_mgmttx" and "fc" in f:
+                k = kind_name(f["fc"])
+                ack = status_after(i, f.get("cookie"), "cfg80211_mgmt_tx_status")
+                d = sent.setdefault(k, {"n": 0, "true": 0, "false": 0, "no status": 0})
+                d["n"] += 1
+                d[ack if ack in d else "no status"] += 1
+            elif e["ev"] == "rdev_tx_control_port":
+                cp["tx"] += 1
+                c = returned_cookie(i)
+                if c is not None and status_after(i, c, "cfg80211_control_port_tx_status") == "true":
+                    cp["acked"] += 1
+            elif e["ev"] == "cfg80211_rx_control_port":
+                cp["rx"] += 1
+        if not sent:
+            for e in inw:
+                if e["ev"] == "rdev_mgmt_tx":
+                    d = sent.setdefault("frame (kind not probed)", {"n": 0, "true": 0, "false": 0, "no status": 0})
+                    d["n"] += 1
+        states = [int(m.group(2)) for e in inw if e["ev"] == "drv_sta_state"
+                  for m in [re.search(r"state: (\d+)->(\d+)", e["rest"])] if m]
+        frames = [x for x in frames_between(evs, lo, hi) if x[1].get("kind") in ("auth", "assoc-resp", "reassoc-resp")]
+        h = ", ".join("%s %d (%s dBm)" % (k, heard[k], "%d" % statistics.median(sigs[k])) for k in sorted(heard)) or "nothing"
+        snt = ", ".join("%s %d (acked %d, not acked %d%s)" % (
+            k, d["n"], d["true"], d["false"], (", no status %d" % d["no status"]) if d["no status"] else "")
+            for k, d in sorted(sent.items())) or "nothing"
+        line = "join %s: card heard %s | card sent %s | EAPOL over nl80211: sent %d (acked %d), heard %d | " \
+               "station state reached %s" % (n, h, snt, cp["tx"], cp["acked"], cp["rx"],
+                                             max(states) if states else "none")
+        if frames:
+            line += " | frames: " + "; ".join(frame_text(x) for x in frames[:6]) + (
+                " (+%d more)" % (len(frames) - 6) if len(frames) > 6 else "")
+        out.append(line)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("trace")
     ap.add_argument("--kernel")
     ap.add_argument("--phy", help="the card's wiphy name (phy0): other radios' events are left out")
     ap.add_argument("--netdev", help="the card's interface name")
+    ap.add_argument("--windows", help="the peer's join windows: N START_US END_US per line (realtime microseconds)")
+    ap.add_argument("--clock-offset", type=float, default=0.0,
+                    help="seconds to subtract from a window's realtime to reach the trace clock (CLOCK_MONOTONIC)")
     args = ap.parse_args()
     evs = card_filter(load_trace(args.trace), args.phy, args.netdev)
     klines = load_kernel(args.kernel)
@@ -451,6 +545,11 @@ def main():
             n_ans[0] += a["outcome"] == "answered"
         for k in sorted(bands):
             print("band %s: %d of %d attempts answered" % (k, bands[k][0], bands[k][1]))
+    for e in evs:
+        if e["ev"] == "mt1019_efuse":
+            f = e["f"]
+            print("efuse block 0x%x: valid %s, bytes %016x %016x (the firmware's answer to the driver's efuse read)" % (
+                f.get("addr", 0), f.get("valid", "?"), f.get("d0", 0), f.get("d1", 0)))
     rx = rx_table(evs)
     if rx:
         print("# received beacons and probe responses, per frequency (probe mt1019_rx)")
@@ -474,12 +573,27 @@ def main():
         rx = before[-1] if before else None
         fr = frames_between(evs, e["t"], (status["t"] if status else e["t"] + 0.6) + 0.0005)
         kinds = "; ".join(frame_text(x) for x in fr)
+        probe = next((x for x in reversed(evs[max(0, i - 8):i + 1]) if x["ev"] == "mt1019_mgmttx"
+                      and abs(x["t"] - e["t"]) < 0.005), None)
+        if probe and "fc" in probe["f"]:
+            kinds = (kind_name(probe["f"]["fc"]) + ((" | " + kinds) if kinds else ""))
         ack = re.search(r"ack: (\w+)", status["rest"]).group(1) if status else "no status"
         noack = "dont wait for ack: true" in e["rest"]
         print("reply %d: +%.0f ms after the last frame received%s | %s | nl80211 ack %s%s" % (
             n, (e["t"] - rx["t"]) * 1000 if rx else -1,
             (" (" + rx["rest"].split(",")[-1].strip() + ")") if rx else "",
             "no ack asked" if noack else "ack asked", ack, (" | " + kinds) if kinds else ""))
+
+    if args.windows:
+        wins = []
+        for row in open(args.windows):
+            f = row.split()
+            if len(f) >= 3 and f[1].isdigit() and f[2].isdigit():
+                wins.append((f[0], int(f[1]), int(f[2])))
+        print("# access-point role, per peer join (the peer's windows on this trace's clock, offset %.6f s)" %
+              args.clock_offset)
+        for line in ap_join_lines(evs, wins, args.clock_offset):
+            print(line)
 
 
 if __name__ == "__main__":

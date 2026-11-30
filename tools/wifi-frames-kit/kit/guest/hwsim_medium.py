@@ -5,6 +5,10 @@
   hwsim_medium.py drop-auth RADIO [PROB]     the same, except authentication frames sent by RADIO (its hwsim
                                              identity, the 42:... address) are dropped with probability PROB (1.0)
                                              and reported as not acknowledged, as the station's card saw them
+  hwsim_medium.py drop RADIO KINDS [PROB]    the same for every kind in KINDS (comma separated): beacon, probe-resp,
+                                             auth, assoc-req, assoc-resp (with reassoc-resp), eapol (a data frame
+                                             carrying 802.1X, LLC/SNAP type 0x888e), data (any other data frame);
+                                             each stops a peer at a known step of its join (row 1019, continuation 4)
 Counts go to standard output once a second when they change (frames seen, delivered, authentication frames dropped).
 
 Protocol (drivers/net/wireless/virtual/mac80211_hwsim_main.c of Linux v7.3.4, constants from mac80211_hwsim.h):
@@ -85,21 +89,49 @@ class Genl:
             i += (n + 3) & ~3
 
 
+KINDS = ("beacon", "probe-resp", "auth", "assoc-req", "assoc-resp", "eapol", "data")
+
+
+def kind_of(frame):
+    """the frame's kind in the words of the drop rules (IEEE 802.11-2020 9.2.4.1.3, Table 9-1; 802.1X over LLC/SNAP)"""
+    fc = frame[0]
+    ftype, sub = (fc >> 2) & 3, fc >> 4
+    if ftype == 0:
+        return {8: "beacon", 5: "probe-resp", 11: "auth", 0: "assoc-req", 2: "assoc-req", 1: "assoc-resp",
+                3: "assoc-resp"}.get(sub, "mgmt")
+    if ftype == 2:
+        hdr = 24 + (6 if (frame[1] & 3) == 3 else 0) + (2 if sub & 8 else 0)
+        if frame[hdr:hdr + 8] == b"\xaa\xaa\x03\x00\x00\x00\x88\x8e":
+            return "eapol"
+        return "data"
+    return "ctrl"
+
+
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "pass"
-    drop_radio, prob = None, 1.0
+    drop_radio, prob, kinds = None, 1.0, set()
     if mode == "drop-auth":
         drop_radio = bytes.fromhex(argv[2].replace(":", ""))
         prob = float(argv[3]) if len(argv) > 3 else 1.0
+        kinds = {"auth"}
+    elif mode == "drop" and len(argv) > 3:
+        drop_radio = bytes.fromhex(argv[2].replace(":", ""))
+        kinds = set(argv[3].split(","))
+        if not kinds <= set(KINDS):
+            sys.exit("hwsim_medium: unknown kind in %s (known: %s)" % (argv[3], ", ".join(KINDS)))
+        prob = float(argv[4]) if len(argv) > 4 else 1.0
     elif mode != "pass":
         sys.exit(__doc__)
     g = Genl()
     g.send(g.fam, CMD_REGISTER, b"", ack=True)
     radios = set()
     counts = {"frames": 0, "delivered": 0, "auth_from_radio": 0, "auth_dropped": 0}
+    for k in sorted(kinds - {"auth"}):
+        counts[k + "_from_radio"] = 0
+        counts[k + "_dropped"] = 0
     last = dict(counts)
-    print("hwsim_medium: registered, mode %s%s" % (mode, " radio %s prob %.2f" % (argv[2], prob) if drop_radio else ""),
-          flush=True)
+    print("hwsim_medium: registered, mode %s%s" % (mode, " radio %s kinds %s prob %.2f" % (
+        argv[2], ",".join(sorted(kinds)), prob) if drop_radio else ""), flush=True)
     t_print = time.monotonic()
     while True:
         for t, payload in g.messages():
@@ -119,16 +151,15 @@ def main(argv):
             counts["frames"] += 1
             flags = struct.unpack("I", a[A_FLAGS][:4])[0]
             tx_info = a.get(A_TX_INFO, b"\xff\x00" * 4)
-            fc = frame[0]
-            is_auth = (fc & 0x0C) == 0x00 and (fc & 0xF0) == 0xB0
+            kind = kind_of(frame)
             dst = frame[4:10]
             multicast = bool(dst[0] & 1)
             dropped = False
-            if is_auth and src == drop_radio:
-                counts["auth_from_radio"] += 1
+            if kind in kinds and src == drop_radio:
+                counts[kind + "_from_radio"] += 1
                 if random.random() < prob:
                     dropped = True
-                    counts["auth_dropped"] += 1
+                    counts[kind + "_dropped"] += 1
             if not dropped:
                 rate = tx_info[0] if tx_info[0] < 0x80 else 0
                 for r in radios | seeds(src):

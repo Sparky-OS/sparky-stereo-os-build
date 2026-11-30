@@ -97,6 +97,7 @@ wanted=(
 	cfg80211:cfg80211_rx_mgmt cfg80211:cfg80211_rx_mlme_mgmt cfg80211:cfg80211_tx_mlme_mgmt
 	cfg80211:cfg80211_send_auth_timeout cfg80211:cfg80211_send_rx_assoc cfg80211:cfg80211_send_assoc_failure
 	cfg80211:rdev_return_int cfg80211:rdev_return_int_cookie cfg80211:rdev_set_power_mgmt
+	cfg80211:rdev_tx_control_port cfg80211:cfg80211_control_port_tx_status cfg80211:cfg80211_rx_control_port
 	mt76:mac_txdone mt792x:lp_event
 )
 [ "$with_printk" = yes ] && wanted+=(printk:console)
@@ -116,6 +117,20 @@ wanted=(
 #           frame that succeeded the record words passed to mt7921_mac_add_txs can be all zero (row 1019, second
 #           continuation), so the result is read here
 #   rx      every received beacon and probe response: frequency, band, signal and the two chains' levels
+#   efuse   the firmware's answer to the driver's efuse read (MCU_EXT_QUERY(EFUSE_ACCESS), 0x101ed, at
+#           mt7921_mcu_parse_response()'s entry: the payload after the 36-byte struct mt76_connac2_mcu_rxd is
+#           struct mt7921_mcu_eeprom_info, mt7921/mcu.h:41-45): block address, the valid flag v7.3.4 ignores
+#           (openwrt/mt76 1152058a, Felix Fietkau, 2026-10-28) and the block's 16 bytes. It fires only while the
+#           firmware starts (mt7921_load_clc reads the hardware type): record a reload of mt7921e alone
+#           (rmmod mt7921e; modprobe mt7921e) to see whether this card's efuse block is written
+# and two on cfg80211, for any driver (the access-point role: what the host's supplicant sends and hears):
+#   mgmttx  each management frame sent through nl80211 (cfg80211_mlme_mgmt_tx, net/wireless/mlme.c:895): its frame
+#           control (the kind: authentication, association response ...), its length, its cookie (the key of
+#           cfg80211_mgmt_tx_status), the radio's and the interface's names (BTF fields fetched as strings: a char
+#           array as "wdev->netdev->name:string", the wiphy's name through "dev.kobj.name"; "+0(...)" of the array
+#           reads its bytes as a pointer and gives "(fault)"; a P2P device has no netdev and gives "(fault)")
+#   mgmtrx  each management frame handed to user space (cfg80211_rx_mgmt_ext, mlme.c:1010): frame control,
+#           frequency (kHz), signal, interface
 probe_defs=(
 	"mt76_connac_lib|p:mt1019/mt1019_txd mt76_connac_write_hw_txp w0=-32(\$arg3):x32 w1=-28(\$arg3):x32 w2=-24(\$arg3):x32 w3=-20(\$arg3):x32 w5=-12(\$arg3):x32 w6=-8(\$arg3):x32 w7=-4(\$arg3):x32"
 	"mt7921_common|p:mt1019/mt1019_txs mt7921_mac_add_txs t0=+0(\$arg2):x32 t1=+4(\$arg2):x32 t2=+8(\$arg2):x32 t3=+12(\$arg2):x32 t4=+16(\$arg2):x32"
@@ -135,6 +150,9 @@ probe_defs=(
 	"mt76_connac_lib|p:mt1019/mt1019_addbss mt76_connac_mcu_uni_add_bss enable=enable:u8"
 	"mt76_connac_lib|p:mt1019/mt1019_adddev mt76_connac_mcu_uni_add_dev enable=enable:u8"
 	"mt7921_common|p:mt1019/mt1019_txdone mt7921_mcu_rx_event eid=+28(skb->data):u8 pid=+36(skb->data):u8 status=+37(skb->data):u8 seq=+38(skb->data):u16 wlan=+40(skb->data):u8 txcnt=+41(skb->data):u8 txrate=+42(skb->data):u16 flag=+44(skb->data):u8 tid=+45(skb->data):u8 rsprate=+46(skb->data):u8 mcs=+47(skb->data):u8 bw=+48(skb->data):u8 txpwr=+49(skb->data):u8 reason=+50(skb->data):u8 delay=+52(skb->data):u32 ts=+56(skb->data):u32 applied=+60(skb->data):u32"
+	"cfg80211|p:mt1019/mt1019_mgmttx cfg80211_mlme_mgmt_tx fc=+0(params->buf):u16 len=params->len:u32 cookie=cookie:u64 phy=wdev->wiphy->dev.kobj.name:string dev=wdev->netdev->name:string"
+	"cfg80211|p:mt1019/mt1019_mgmtrx cfg80211_rx_mgmt_ext fc=+0(info->buf):u16 freq=info->freq:s32 sig=info->sig_dbm:s32 phy=wdev->wiphy->dev.kobj.name:string dev=wdev->netdev->name:string"
+	"mt7921_common|p:mt1019/mt1019_efuse mt7921_mcu_parse_response cmd=cmd:s32 addr=+36(skb->data):x32 valid=+40(skb->data):u32 d0=+44(skb->data):x64 d1=+52(skb->data):x64"
 	"mac80211|p:mt1019/mt1019_rx ieee80211_rx_list freq=+68(\$arg3):u16 band=+76(\$arg3):u8 signal=+78(\$arg3):s8 chains=+79(\$arg3):u8 c0=+80(\$arg3):s8 c1=+81(\$arg3):s8 fc=+0(+208(\$arg3)):u16"
 )
 # Filters, so a probe on a busy path records only what the reader needs: the firmware's TX_DONE events (id 0x0f,
@@ -143,6 +161,7 @@ probe_filter() {
 	case $1 in
 	mt1019_txdone) echo 'eid == 15' ;;
 	mt1019_rx) echo 'fc == 128 || fc == 80' ;;
+	mt1019_efuse) echo 'cmd == 66029' ;;
 	esac
 }
 # mt1019_rx reads struct ieee80211_rx_status inside skb->cb by offsets computed with this build's headers
@@ -214,7 +233,9 @@ start_epoch=$(date +%s)
 echo 1 >"$inst/tracing_on"
 echo "mt1019-trace: start" >"$inst/trace_marker"
 echo "mt1019-trace: start" >/dev/kmsg
-say "recording; running: $*"
+# the command's name only: its arguments can name the home network's profile and access points
+cmdname=$(for a in "$@"; do case $a in *.sh | *.py) basename -- "$a"; break ;; esac; done)
+say "recording; running: ${cmdname:-$(basename -- "$1")} (its arguments are not echoed)"
 rc=0
 "$@" || rc=$?
 echo "mt1019-trace: stop" >"$inst/trace_marker"

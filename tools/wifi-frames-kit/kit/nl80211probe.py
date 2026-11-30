@@ -5,10 +5,14 @@
                                    retries and failures (a client has one peer: its access point)
   nl80211probe.py wiphy IFACE      the radio's antennas: available and configured, per direction
   nl80211probe.py reg              the regulatory domains in force: the global one and each radio's own
-  nl80211probe.py scan IFACE BSSID [N]
+  nl80211probe.py scan IFACE BSSID [N [FREQ]]
                                    the level of one access point's beacons in IFACE's scan results, N readings
-                                   (default 10) with NetworkManager asked to rescan between them: a second machine
-                                   measures what the card sends without monitor mode
+                                   (default 10), each after a fresh scan (NetworkManager's rescan, or the kernel's
+                                   own NL80211_CMD_TRIGGER_SCAN where NetworkManager does not manage IFACE): a second
+                                   machine measures what the card sends without monitor mode; with FREQ (MHz) only
+                                   entries at that frequency count (the card keeps one BSSID on every channel)
+  nl80211probe.py channels IFACE   every frequency the radio lists and what the kernel says of it: usable,
+                                   disabled, no-IR (no access point may start there), radar (DFS), and its power limit
 
 No address is printed: a peer is "peer 1", "peer 2" in the order the kernel lists them.
 Attribute numbers are those of include/uapi/linux/nl80211.h of Linux v7.3.4 (read by compiling against it), and
@@ -169,6 +173,50 @@ def wiphy(sock, fam, ifname):
     return 0
 
 
+ATTR_WIPHY_BANDS, BAND_ATTR_FREQS = 22, 1
+FREQ_ATTR_FREQ, FREQ_ATTR_DISABLED, FREQ_ATTR_NO_IR, FREQ_ATTR_RADAR, FREQ_ATTR_MAX_TX_POWER = 1, 2, 3, 5, 6
+CMD_TRIGGER_SCAN = 33
+
+
+def channels(sock, fam, ifname):
+    """every frequency the radio lists, with what forbids using it (nl80211.h: NL80211_FREQUENCY_ATTR_*)"""
+    idx = socket.if_nametoindex(ifname)
+    ifs = talk(sock, fam, CMD_GET_INTERFACE, attr(ATTR_IFINDEX, struct.pack("I", idx)))
+    phy = u32(dict(attrs(ifs[0]))[ATTR_WIPHY])
+    msgs = talk(sock, fam, CMD_GET_WIPHY, attr(ATTR_WIPHY, struct.pack("I", phy)) + attr(ATTR_SPLIT_WIPHY_DUMP, b""),
+                dump=True)
+    seen = {}
+    for m in msgs:
+        for t, d in attrs(m):
+            if t != ATTR_WIPHY_BANDS:
+                continue
+            for _band, bd in attrs(d):
+                for bt, bdata in attrs(bd):
+                    if bt != BAND_ATTR_FREQS:
+                        continue
+                    for _f, fd in attrs(bdata):
+                        fa = dict(attrs(fd))
+                        if FREQ_ATTR_FREQ not in fa:
+                            continue
+                        mhz = u32(fa[FREQ_ATTR_FREQ])
+                        fl = [n for k, n in ((FREQ_ATTR_DISABLED, "disabled"), (FREQ_ATTR_NO_IR, "no-IR"),
+                                             (FREQ_ATTR_RADAR, "radar")) if k in fa]
+                        pw = u32(fa[FREQ_ATTR_MAX_TX_POWER]) / 100 if FREQ_ATTR_MAX_TX_POWER in fa else None
+                        seen[mhz] = (fl, pw)
+    for mhz in sorted(seen):
+        fl, pw = seen[mhz]
+        print("%d MHz %s%s" % (mhz, " ".join(fl) or "usable", "" if pw is None else ", max %.0f dBm" % pw))
+    return 0
+
+
+def trigger_scan(sock, fam, ifname):
+    """ask the kernel for a scan directly (for a radio NetworkManager does not manage)"""
+    try:
+        talk(sock, fam, CMD_TRIGGER_SCAN, attr(ATTR_IFINDEX, struct.pack("I", socket.if_nametoindex(ifname))))
+    except Exception:
+        pass
+
+
 def reg(sock, fam):
     for m in talk(sock, fam, CMD_GET_REG, dump=True):
         a = dict(attrs(m))
@@ -183,7 +231,7 @@ def reg(sock, fam):
     return 0
 
 
-def scan(sock, fam, ifname, bssid, n):
+def scan(sock, fam, ifname, bssid, n, freq=None):
     import subprocess
     import statistics
     import time
@@ -191,19 +239,26 @@ def scan(sock, fam, ifname, bssid, n):
     idx = socket.if_nametoindex(ifname)
     seen = []
     for i in range(n):
-        if i:
-            subprocess.run(["nmcli", "device", "wifi", "rescan", "ifname", ifname], capture_output=True)
+        if i or not seen:
+            r = subprocess.run(["nmcli", "device", "wifi", "rescan", "ifname", ifname], capture_output=True)
+            if r.returncode != 0:
+                trigger_scan(sock, fam, ifname)
             time.sleep(4)
         for m in talk(sock, fam, CMD_GET_SCAN, attr(ATTR_IFINDEX, struct.pack("I", idx)), dump=True):
             bss = dict(attrs(dict(attrs(m)).get(ATTR_BSS, b"")))
             if bss.get(BSS_BSSID, b"")[:6] == want and BSS_SIGNAL_MBM in bss:
                 age = u32(bss[BSS_SEEN_MS_AGO]) if BSS_SEEN_MS_AGO in bss else -1
                 level = struct.unpack("i", bss[BSS_SIGNAL_MBM][:4])[0] / 100
+                at = u32(bss[BSS_FREQUENCY])
+                if freq and at != freq:
+                    # the same BSSID on another channel: an entry left from an earlier run of the access point
+                    print("reading %d: not counted: the access point's entry at %d MHz, not %d (seen %d ms ago)" % (
+                        i + 1, at, freq, age))
+                    continue
                 seen.append(level)
-                print("reading %d: the access point at %d MHz, %.0f dBm (seen %d ms ago)" % (
-                    i + 1, u32(bss[BSS_FREQUENCY]), level, age))
+                print("reading %d: the access point at %d MHz, %.0f dBm (seen %d ms ago)" % (i + 1, at, level, age))
     if not seen:
-        print("the access point is in none of %d scans of %s" % (n, ifname))
+        print("the access point is in none of %d scans of %s%s" % (n, ifname, (" at %d MHz" % freq) if freq else ""))
         return 1
     print("the access point's beacons: median %.0f dBm, lowest %.0f, highest %.0f over %d readings" % (
         statistics.median(seen), min(seen), max(seen), len(seen)))
@@ -239,10 +294,15 @@ def main(argv):
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))
         return set_antenna(sock, family(sock), argv[2], int(argv[3], 0))
+    if argv[1:2] == ["channels"] and len(argv) == 3:
+        sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+        sock.bind((0, 0))
+        return channels(sock, family(sock), argv[2])
     if argv[1:2] == ["scan"] and len(argv) >= 4:
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))
-        return scan(sock, family(sock), argv[2], argv[3], int(argv[4]) if len(argv) > 4 else 10)
+        return scan(sock, family(sock), argv[2], argv[3], int(argv[4]) if len(argv) > 4 else 10,
+                    int(argv[5]) if len(argv) > 5 else None)
     if len(argv) < 2 or argv[1] not in ("station", "wiphy", "reg") or (argv[1] != "reg" and len(argv) < 3):
         sys.exit(__doc__)
     sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)

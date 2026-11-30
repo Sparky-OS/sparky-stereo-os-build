@@ -15,6 +15,10 @@ No script prints or saves an address, a network name of the person's or a secret
 | `swap-modules.sh SET [IF]` | the running mt76 modules are replaced by a candidate set's files (insmod, with the options modprobe would give) | `restore-modules.sh [IF]` (the shipped modules, checked by their taint) |
 | `swap-firmware.sh FOLDER [IF]` | the runtime firmware path (`/sys/module/firmware_class/parameters/path`) points at FOLDER and the driver is reloaded; checks the card's "Build Time" lines | `restore-firmware.sh [IF]` (the path as it was, the firmware build as before, checked) |
 | `ap-test.sh --iface IF --peer-cmd 'CMD' [--joins N]` | the card becomes a throwaway WPA2-AES access point (volatile profile, its own passphrase, never saved), wpa_supplicant's debug level is raised for the run; CMD runs `peer-join.sh` on the second machine | at its end: profile deleted, debug level back, the previous connection up again; the peer goes back to its own network by itself |
+| `ap-test.sh --serve --iface IF --band a\|bg --channel C` (on the A10, the mirror) | the A10 becomes the throwaway access point for the card, holding the A10's bench lock; it hands the network's name, passphrase, BSSID and frequency to its caller over the pipe, then counts the card's frames it heard and their level | at its end: profile deleted, debug level back, the A10's Wi-Fi as found (checked), the lock released |
+| `ap-channel-test.sh --iface IF --role ap,mirror,client --channels "149 36 44 1" ...` | runs the scripts above per channel and role under the record (`trace-joins.sh`), reads the card's counters and power table before and after (`cardsnap.py`), and writes one block per channel and role (`channel_report.py`) | each script undoes its own change; `restore-all.sh` after a kill |
+| `cardsnap.py take IF DIR LABEL`, `diff DIR A B` | nothing (reads `ethtool -S`'s counters through the ioctl, and mt76's `txpower_sku`, `tx_stats`, `runtime-pm`, `deep-sleep`, `idle-timeout`, `runtime_pm_stats`) | nothing to undo |
+| `peer_steps.py --iface IF --windows FILE` (on the peer, run by peer-join.sh) | nothing (names the step each join stopped at from the journal) | nothing to undo |
 | `pass-card.sh --guest DIR [--pci 0000:06:00.0] [--driver mt7921e] [--iface wlp6s0] [--results DIR]` | the card is handed to a KVM guest without a restart, to run under another kernel: the connection on the interface is taken down (recorded), mt7921e lets go of the card, vfio-pci takes it (refused unless the card is alone in its IOMMU group), QEMU boots DIR's image (snapshot: never written) with the card, the kit, a results folder and the card folder (`/run/mt1019-kit/card`, markers and the guest's throwaway access point secrets) | `return-card.sh`: the guest powered down through QEMU's monitor (killed after 90 s), vfio-pci lets go, mt7921e takes the card back, the interface awaited, the recorded connection brought back; each step said |
 | `card-peer.sh --phase ap5\|ap24 --peer-cmd 'CMD'` | nothing on the station: waits for the guest's access point of that phase and feeds its name, passphrase and BSSID to CMD (peer-join.sh on the A10), then tells the guest to count | nothing to undo |
 | `nl80211probe.py set-antenna IF 0x1\|0x3` | the radio's antenna mask (0x1 = WF0 only); mac80211 takes it only while every interface of the radio is down | the same with 0x3, or a driver reload |
@@ -117,10 +121,61 @@ What the first record showed: every authentication on 5 GHz (channel 44) lost it
 - Loaded: `cat /sys/module/{mt76,mt76_connac_lib,mt792x_lib,mt7921_common,mt7921e}/taint` gives OE five times; the record's `probes-refused.txt` is empty.
 - Acting: `grep ' mt1019_txd: ' trace.txt | grep 'w2=0x8000200b' | grep -o 'w6=0x[0-9a-f]* w7=0x[0-9a-f]*' | sort | uniq -c`. A 5 GHz authentication (`w6=0x4b0004`) must show `w7=0xbc000` (bits 15:11 = 24, both paths) instead of `w7=0xb0000` (spe_idx 0, WF0 alone); `w6` bit 10 stays 0.
 - Then `grep '^band' attempts.txt`: spe_idx 24 with 5 GHz answered means the single path was the cause and series group 49 cures it; spe_idx 24 with 5 GHz still 0 of N excludes the single path; spe_idx 0 means the set is not the one running.
+- **The result (main session, 2026-11-30, on Daniel's word):** the five modules loaded with taint OE, 19 probes, none refused; every authentication descriptor carried `w7=0xbc000` (18 at `w6=0x4b0004` on 5220 MHz, 11 at `w6=0x4` on 2412 MHz); 5 GHz 0 of 6 answered, each try an ACK timeout at OFDM 6 Mb/s, reported power 30 where the shipped modules reported 39; 2.4 GHz 7 of 8. The single transmit path is excluded; the shipped modules are back (taint empty). Next: the access-point test per channel and its mirror, below.
+
+## The access-point test per channel, and its mirror (row 1019, fourth continuation)
+
+One command per module set gives both roles and the mirror; run it once with the shipped modules and once with a loaded set (c3: `swap-modules.sh $X/sets/c3-v7.3.4+spe_idx+join-roc wlp6s0` first, `restore-modules.sh wlp6s0` after).
+
+**Copy to the A10, once, into `~/mt1019-kit`:** `peer-join.sh`, `peer_steps.py`, `count_joins.py`, `nl80211probe.py` (the peer role), and `ap-test.sh`, `lib.sh`, `count_ap.py`, `cardsnap.py` (the mirror role, `ap-test.sh --serve`). Nothing is installed there; `sudo -n` must be allowed for those two scripts.
+
+**The one command, on the station, as root:**
+```
+sudo env MAIN_SESSION_RUNS_THIS=1 bash ap-channel-test.sh --iface wlp6s0 --role all --channels "149 36 44 1" \
+	--joins 5 --out EVENING/ap-channel-shipped \
+	--profile HOME --ap 5GHz=BSSID5 --ap 2.4GHz=BSSID24 \
+	--peer-cmd 'ssh a10 sudo -n env MAIN_SESSION_RUNS_THIS=1 bash mt1019-kit/peer-join.sh --iface A10_IFACE' \
+	--mirror-cmd 'ssh a10 sudo -n env MAIN_SESSION_RUNS_THIS=1 bash mt1019-kit/ap-test.sh --serve --iface A10_IFACE'
+```
+`--role both` is the client and access-point roles without the mirror; `--role ap`, `mirror` or `client` alone runs one.
+
+**How long:** measured in the guest under a host load of 17 to 19: 112 s for five channels of 2 joins each when every join connects (one channel refused at once), so about 25 s per channel plus 5 s per join; a join that fails ends at `--timeout` (30 s) or NetworkManager's own give-up, about 45 s (the four failing steps of chan-red: 227 s with the lock case). With `--role all`, four channels and 5 joins: about 10 minutes if everything connects, about 30 if every 5 GHz join fails in both roles (3 channels x 2 roles x 5 joins x 45 s, 22 minutes, plus the rest). The A10's bench lock is waited for up to `--lock-wait` (300 s) per channel and role; when it stays taken the line says "the peer did not run: could not get the bench lock" and the run goes on.
+
+**What it changes, and how each change is undone:**
+- On the station: per channel a tracefs instance and probe definitions (removed at the end of each channel; `restore-all.sh` after a kill), the throwaway access point's volatile profile and wpa_supplicant's debug level (deleted and put back by `ap-test.sh`), a volatile client profile for the mirror's joins (deleted by `peer-join.sh`), the client joins of `measure.sh`; after each step the home connection is brought back and the card's state is compared with what it was ("station's card baseline: as found").
+- On the A10: as peer, a volatile client profile (deleted), its Wi-Fi switch and device state, autoconnect flag and connection read before and compared after ("peer baseline: as found"; its baseline is disconnected and it stays so); as the mirror's access point, a volatile hotspot profile and wpa_supplicant's debug level (deleted and put back), the same baseline check ("the A10's access point baseline: as found"); in both roles the bench lock `/var/tmp/a10-bench.lock` for the whole run, released at its end. The A10 never learns a secret of the home network; the throwaway network's name and passphrase exist only for the run.
+
+**The security set:** `--security wpa2` (default) offers WPA2 with AES only, as the hotspot of 2026-11-29 (protected management frames off, which keeps WPA3's SAE out); `--security transition` leaves NetworkManager's own choice, WPA2 and WPA3 together. With SAE a join shows two authentication exchanges (commit and confirm) and an acknowledged try is retried after 2 s, which the counters read as acknowledged.
+
+**The efuse witness, before or after (one reload of the shipped driver, no unsigned module, no restart, about a minute):**
+```
+sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENING/efuse -- \
+	sh -c 'rmmod mt7921e && modprobe mt7921e && sleep 20'
+```
+Only mt7921e is reloaded (its helpers stay loaded, so the probes on them stay defined); the firmware starts again and reads one efuse block for the hardware type. `grep '^efuse block' EVENING/efuse/attempts.txt`: "valid 1" is a written block; "valid 0" says this card's efuse block is unwritten (v7.3.4 ignores the flag; openwrt/mt76 1152058a), which is weight for the efuse lead in the ranking. Changes: the interface goes away and comes back, NetworkManager reconnects the home network by itself; if `modprobe mt7921e` failed, run it again.
+
+**Reading it in a minute** (`EVENING/ap-channel-*/summary.txt`; every file stays under the folder):
+- The header: the five modules' srcversion and taint (empty: shipped; `OE`: a loaded set such as c3), the firmware's build lines.
+- `## channel N (F MHz): the card as access point`: "beacons at the peer" (level of the card's beacons at the A10), "peer joins: K of 5", then one line per join, "join i: peer ... || station ...". The peer's half: connected, or "stopped at step S" with its tries and retry gaps (no-ack: the card's hardware acknowledgement did not reach the A10; acked-no-answer: it did and no reply came). The station's half: what the card heard (kinds and level), what it sent (kinds, acknowledged or not), EAPOL over nl80211, the highest station state (4 authorized), and with the mt76 probes the replies' descriptors and status records (rate, power, antenna, spe_idx in w7). Then "card counters changed" (`tx_mpdu_attempts` against `tx_mpdu_success`, `v_tx_mode_*`, `rx_mpdu_cnt`) and "txpower_sku: same/differs".
+- `## channel N (F MHz): the mirror`: the A10's beacons at the card, "card joins: K of 5", "join i: card ..." (the card's own step and gaps), "card trace attempt ..." lines (descriptor and status per try), and "the A10 heard: the card heard (nl80211 RX frame): probe-req a (median L dBm), auth b (median L dBm)" and "the card asked: auth requests b, replies r (acked x, not acked y)".
+- A refused channel reads "refused: ..." with the radio's own flags for it (disabled, no-IR) or the start's error.
+
+| Reading on 5 GHz | Means |
+|---|---|
+| as access point: beacons heard, the peer's gaps no-ack, the card heard its requests | the card receives from idle; its hardware acknowledgements are not received |
+| mirror: the A10 hears no authentication from the card | the card's addressed frames are not on the air as sent (transmit side of an exchange) |
+| mirror: the A10 hears them at about the beacons' level, its replies are never acknowledged, the card's tries end in ACK timeouts | the card transmits; it does not hear what comes right after its own transmission (the turnaround to receive) |
+| a channel works and another does not | the fault follows the channel: the firmware's per-channel calibration or power table (`txpower_sku` before and after) |
+| the same readings with c3 as with the shipped modules | the single transmit path is excluded (test 5 already showed it for the client role) |
+
+**Ranked after test 5** (every step: no restart; nothing unsigned unless said):
+1. The 5 GHz front end and calibration the firmware takes from the card's efuse: Linux sends `EFUSE_BUFFER_MODE` with `EE_MODE_EFUSE` and no image (`mt7921/mcu.c:947-960`) and nothing else about the front end; the beacon, heard loud, has the same rate, bandwidth flag and antenna index as the replies that fail, and only exchanges (a turnaround between transmit and receive) fail; Windows, where 5 GHz works, has `EfuseBufferModeCal` and names an EEPROM image for this chip. Settled by this test and its mirror (where it fails, and whether 149 differs from 36), the efuse witness, and a read-only look at the Windows driver's settings; then, if Windows feeds an image, a set that sends `EE_MODE_BUFFER` with it (not built).
+2. The firmware builds linux-firmware carries (three behave alike; the Windows build cannot run under mt7921e).
+3. The card's own 5 GHz front end or its leads (Windows works with them on 5745 MHz): last, it needs hands and a power-off.
 
 ## Proof without the card
 
-Scenarios: measure-green, measure-red, ap-green, ap-red, ap-nm (the peer through NetworkManager, as the A10), restore (the way back to a machine's own network after `--anchor` and after peer-join.sh, green and red), air-green (`--anchor`), air-red (`--release`), swap, sets (every candidate set loads and unloads). hwsim puts no acknowledgement frames on its medium, so airwatch's acknowledgement count is proven only on real radios.
+Scenarios: chan-green, chan-red, chan-mirror, chan-both (the access-point test per channel and its mirror, fourth continuation), measure-green, measure-red, ap-green, ap-red, ap-nm (the peer through NetworkManager, as the A10), restore (the way back to a machine's own network after `--anchor` and after peer-join.sh, green and red), air-green (`--anchor`), air-red (`--release`), swap, sets (every candidate set loads and unloads). hwsim puts no acknowledgement frames on its medium, so airwatch's acknowledgement count is proven only on real radios.
 Card runs under other kernels: `tools/guest-build.sh SCRATCH debian:unstable guest-debian-unstable` (and `debian:stable guest-debian-stable`) builds an image with Debian's own kernel and firmware-mediatek in the same userland; the guest side is `guest/card-test.sh` (the access point on 5 GHz channel 36 and 2.4 GHz channel 11 through ap-test.sh, then the client through measure.sh if the card folder names a network). Proofs: `card-hwsim` (the guest side under each Debian image, a hwsim radio in the card's place) and `pass` (pass-card.sh and return-card.sh on an emulated e1000e behind an emulated IOMMU, with `guest/vfio-stub.py` standing in for QEMU).
 `guest/` holds the proof run in a KVM guest booted from the published 7.3.4-stereo3d18 kernel with `mac80211_hwsim` radios: `hwsim_medium.py` plays the air (all frames passed, or the card's authentication frames dropped and reported unacknowledged), `proof.sh` runs one scenario per boot. Results and the red and green tables are in the lane's report.
 

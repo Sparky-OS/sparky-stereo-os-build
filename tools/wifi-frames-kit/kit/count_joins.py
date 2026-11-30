@@ -9,7 +9,10 @@ The gap between two tries tells what the card's transmit status said, because ma
 it (v7.3.4, net/mac80211/mlme.c:9013-9031 and 9104-9124):
   * no acknowledgement (TX status ack=0)  -> the next try at once (timeout = jiffies - 1): gap under 90 ms;
   * acknowledged, no answer heard         -> wait IEEE80211_AUTH_TIMEOUT_SHORT (HZ/10, 100 ms): gap 90 to 400 ms;
-  * no transmit status at all             -> wait IEEE80211_AUTH_TIMEOUT_LONG (HZ/2, 500 ms): gap 400 ms or more.
+  * no transmit status at all             -> wait IEEE80211_AUTH_TIMEOUT_LONG (HZ/2, 500 ms): gap 400 to 1500 ms;
+  * acknowledged, with SAE (WPA3)          -> wait IEEE80211_AUTH_TIMEOUT_SAE (2 s, mlme.c:9110-9122): gap 1500 to
+                                              2600 ms, counted as acked-no-answer (an SAE join also shows two
+                                              "authenticate with" lines, the commit and the confirm).
 The gaps need sub-second times: journal JSON (journalctl -k -o json) gives them; plain syslog lines (second
 resolution) give the counts only.
 
@@ -76,6 +79,8 @@ def gap_kind(ms):
     if ms < 90:
         return "no-ack"
     if ms < 400:
+        return "acked-no-answer"
+    if 1500 <= ms < 2600:
         return "acked-no-answer"
     return "no-tx-status"
 

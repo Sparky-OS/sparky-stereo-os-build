@@ -71,6 +71,34 @@ nm_reconnect() { # IF UUID: three tries of that connection, then NetworkManager'
 	return 1
 }
 
+# A machine's Wi-Fi as found (row 1019, continuation 4: the A10's baseline is "disconnected" and stays so): the
+# radio switch, the device's state, its autoconnect flag and its connection. nm_baseline_read IF fills BL_*;
+# nm_baseline_restore IF puts the autoconnect flag and the radio switch back; nm_baseline_report IF prints
+# "baseline: as found (...)" or "baseline: NOT as found: ..." and returns 1 in the second case.
+nm_baseline_text() { printf 'Wi-Fi %s, state %s, autoconnect %s, %s' "$1" "$2" "${3:-unknown}" "${4:+its connection up}${4:-no connection}"; }
+nm_baseline_read() {
+	BL_RADIO=$(nmcli radio wifi 2>/dev/null || true)
+	BL_STATE=$(nmcli -g GENERAL.STATE device show "$1" 2>/dev/null | head -n1 | sed 's/ .*//' || true)
+	BL_AUTO=$(nmcli -g GENERAL.AUTOCONNECT device show "$1" 2>/dev/null | head -n1 || true)
+	BL_CON=$(nm_active_uuid "$1")
+}
+nm_baseline_restore() {
+	[ -z "${BL_AUTO:-}" ] || nmcli device set "$1" autoconnect "$BL_AUTO" >/dev/null 2>&1 || true
+	[ "${BL_RADIO:-}" != disabled ] || nmcli radio wifi off >/dev/null 2>&1 || true
+}
+nm_baseline_report() {
+	local was is r s a c
+	was=$(nm_baseline_text "$BL_RADIO" "$BL_STATE" "$BL_AUTO" "$BL_CON")
+	r=$(nmcli radio wifi 2>/dev/null || true)
+	s=$(nmcli -g GENERAL.STATE device show "$1" 2>/dev/null | head -n1 | sed 's/ .*//' || true)
+	a=$(nmcli -g GENERAL.AUTOCONNECT device show "$1" 2>/dev/null | head -n1 || true)
+	c=$(nm_active_uuid "$1")
+	is=$(nm_baseline_text "$r" "$s" "$a" "$c")
+	if [ "$was" = "$is" ] && [ "$c" = "$BL_CON" ]; then say "baseline: as found ($is)"; return 0; fi
+	say "baseline: NOT as found: before the run $was; now $is"
+	return 1
+}
+
 # The options modprobe would give a module (from /etc/modprobe.d and the kernel command line), for insmod, which
 # reads none of them.
 mod_options() { modprobe -c 2>/dev/null | awk -v m="$1" '$1 == "options" && $2 == m {for (i = 3; i <= NF; i++) printf "%s ", $i}'; }
