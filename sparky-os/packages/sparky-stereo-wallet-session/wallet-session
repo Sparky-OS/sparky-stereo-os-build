@@ -197,7 +197,7 @@ def open_store(bus, name, collections):
     the store gone from the session bus, or the session ending.
     """
     import signal
-    from gi.repository import GLib
+    from gi.repository import GLib, GLibUnix
     from wallet_carry import ABSENT, COLLECTION, PROPERTIES, ROOT, SERVICE
 
     owner = bus.get_name_owner(name)
@@ -235,7 +235,7 @@ def open_store(bus, name, collections):
                                 'org.freedesktop.DBus', '/org/freedesktop/DBus', arg0=name),
     ]
     # The session's end stops this unit: until the store opens, that ends the wait, not the account's carry.
-    sources = [GLib.unix_signal_add(GLib.PRIORITY_HIGH, number, finish, 'session-ended')
+    sources = [GLibUnix.signal_add(GLib.PRIORITY_HIGH, number, finish, 'session-ended')
                for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)]
     try:
         service = dbus.Interface(bus.get_object(owner, ROOT, introspect=False), SERVICE)
@@ -282,7 +282,7 @@ def default_collection(bus, name):
 def keep_waiting(store, reason):
     import json
 
-    print(f'Sparky Wallet carry waits for the person to open {store}: {reason}')
+    print(f'Sparky Wallet carry waits for the person to open {store}: {reason}', flush=True)
     message, label = ('LOCAL11', 'LOCAL12') if store == 'GNOME Keyring' else ('LOCAL9', 'LOCAL10')
     executable = '/usr/bin/sparky-stereo-problems'
     action = {'id': 'open', 'label': [label],
