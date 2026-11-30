@@ -507,3 +507,15 @@
 47-security-beyond-7.3.4/0004-tcp-ipv6-do-not-read-ireq-pktopts-from-tcp_v6_send_s.patch
 47-security-beyond-7.3.4/0005-tcp-do-not-coalesce-segments-after-FIN.patch
 47-security-beyond-7.3.4/0006-tcp-fix-request_sock-use-after-free-during-Fast-Open.patch
+
+# ==== 48-mt76-connac2-frames-before-connection: what an MT7920, MT7921 or MT7922 sends before a connection exists (row 1019)
+#      status: next build, all three flavours (common list). Checked on 2026-11-30: linux-7.3.y at v7.3.6, torvalds master v7.4-rc4-1121-gfe6ff8d5d6.
+#      0001 is MediaTek's fix (Charlie-cy Wu): connac2 fixed-rate frames, which are every management frame (authentication, association, an access
+#      point's authentication reply, beacons), went out on one transmit path (WF0) because mt76_connac2_mac_write_txwi() never filled the descriptor's
+#      spe_idx for connac2; mainline e9fd0a209ff7 (v7.4-rc1), 7.3.y 11b56b4461 (v7.3.6). 0002 is Mark Anthony Agarro's: mt7921 keeps the join
+#      remain-on-channel until the station is authorized, so the 4-way handshake right after association is not lost; mainline 6f591a4bb5 (v7.4-rc1),
+#      7.3.y 5a16c3533c (v7.3.6). Both stable's form, unchanged apart from a DEP-3 block; no other group touches mt76; they apply strictly on v7.3.4 + 01-47.
+#      Not yet shown to cure the station's MT7922: row 1019's kit tests the same two commits as modules first. Drop the group when the release this kernel
+#      moves to is v7.3.6 or later.
+48-mt76-connac2-frames-before-connection/0001-wifi-mt76-connac2-fill-TXD-spe_idx-for-connac2-fixed.patch
+48-mt76-connac2-frames-before-connection/0002-wifi-mt76-mt7921-keep-the-join-ROC-until-the-station.patch
