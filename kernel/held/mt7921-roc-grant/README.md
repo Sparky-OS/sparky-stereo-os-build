@@ -1,7 +1,8 @@
 # Held: mt7921, the ROC channel-grant handshake (row 1019, second part)
 
-Not in any series.
-It waits for the record of row 1019 (a tracefs record of each join attempt on the MT7922, `tools/wifi-frames-kit`) to show whether the station's failures meet the faults it closes.
+Not in any series, and not proposed for the station's card.
+The record of row 1019 (`tools/wifi-frames-kit`, run on the station on 2026-11-30) showed the handshake healthy there: every request got the grant of its own token, status 0, the right channel and band, and `mt7921_set_roc` returned -EBUSY only for tries 2 and 3 of one attempt while that attempt's grant was running.
+It stays as the mt7921 form of MediaTek's mt7925 fix, for review against upstream when mt7921 gets one.
 
 ## What it changes
 
