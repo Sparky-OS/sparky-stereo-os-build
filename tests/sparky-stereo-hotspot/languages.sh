@@ -25,7 +25,7 @@ args() { # placeholders per key, from the English catalogue
 render() { # render LANG KEY: the sentence the engine says, without its package prefix
 	local l=$1 k=$2
 	# shellcheck disable=SC2046
-	LANG=$l.UTF-8 LANGUAGE= LC_ALL= sparky-stereo-problems say sparky-stereo-hotspot "$k" $(args "$k") 2>&1 >/dev/null \
+	LANG=$l.UTF-8 LANGUAGE='' LC_ALL='' sparky-stereo-problems say sparky-stereo-hotspot "$k" $(args "$k") 2>&1 >/dev/null \
 		| grep -v '(en)' | head -1 | sed 's/^sparky-stereo-hotspot: //'
 }
 langs="pl pt_BR fr de es ja ko zh_CN zh_TW"

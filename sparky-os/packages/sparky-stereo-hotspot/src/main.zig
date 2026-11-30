@@ -261,16 +261,24 @@ fn measure(a: Allocator, bus: *nm.Bus, dev: []const u8, ifindex: u32) MeasureErr
     const before = bus.getI64(dev, "org.freedesktop.NetworkManager.Device.Wireless", "LastScan") catch -1;
     const asked = nowMs(sys.CLOCK_BOOTTIME);
     var fresh_since: i64 = asked;
-    bus.requestScan(dev) catch {
-        // NetworkManager refuses a scan right after another one: that scan is the measurement, when it is recent
-        if (before > 0 and asked - before < 30_000) fresh_since = before - 15_000 else return error.NoScan;
-    };
-    if (fresh_since == asked) {
-        var waited: u32 = 0;
-        while (waited < 20_000) : (waited += 250) {
-            const last = bus.getI64(dev, "org.freedesktop.NetworkManager.Device.Wireless", "LastScan") catch -1;
-            if (last > before and last >= asked) break;
-            sleepMs(250);
+    // a scan that starts after this request; NetworkManager refuses one while it scans or right after a scan, so ask
+    // again every 2 s; only when none can start within 20 s, a scan under 30 s old is the measurement (said)
+    var accepted = false;
+    var waited: u32 = 0;
+    while (waited < 20_000) : (waited += 250) {
+        if (!accepted and waited % 2000 == 0) {
+            accepted = scan: {
+                bus.requestScan(dev) catch break :scan false;
+                break :scan true;
+            };
+        }
+        const last = bus.getI64(dev, "org.freedesktop.NetworkManager.Device.Wireless", "LastScan") catch -1;
+        if (last > before and last > asked) break;
+        sleepMs(250);
+    } else {
+        if (before > 0 and asked - before < 30_000) {
+            fresh_since = before - 15_000;
+            out(a, "no new scan could start within 20 s: the scan of {d} s ago is the measurement\n", .{@divTrunc(asked - before, 1000)});
         } else return error.NoScan;
     }
     const heard = try bus.heard(dev);

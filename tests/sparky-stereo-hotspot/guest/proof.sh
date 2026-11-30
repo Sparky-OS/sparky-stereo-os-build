@@ -190,7 +190,7 @@ nojoin)
 	last=""
 	# a person who tries again: each time the hotspot moves, the phone starts over (its supplicant would set the network
 	# aside after repeated failures)
-	for i in $(seq 1 300); do
+	for _ in $(seq 1 300); do
 		ch=$(ap_channel | cut -d" " -f1)
 		if [ -n "$ch" ] && [ "$ch" != "$last" ]; then
 			phone_leave; last=$ch; echo "$(date +%s) on $ch" >>"$R/channels.txt"
