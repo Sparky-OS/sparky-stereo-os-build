@@ -339,6 +339,25 @@ sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENI
 
 **Not proposed:** an RTS threshold change. No frame was sent with protection (descriptor RTS bit 0 in 7,778 descriptors), the firmware reported no RTS timeout in 1,259 status records, and the threshold set at start is 2347 bytes (mt7921/init.c:80).
 
+## The RTS the chip adds by itself: set c15 (row 1019, tenth continuation)
+
+**c15-v7.3.4+mgmt-as-group** (`/var/lib/sparky-lanes/mt7922-frames-1019/linux-side/sets`, its line in that folder's SHA256SUMS). One change in mt76-connac-lib: every unicast management frame gets `MT_TXD2_MULTICAST` (descriptor word 2, bit 10), so the chip sends it the way group-addressed frames are sent, once and without the RTS protection it adds to unicast frames by itself.
+- This is the bit Devin Wittmayer's mt76-next patch of 2026-11-28 sets for injected no-ack frames, after his listener saw an MT7922 send an RTS nobody answered.
+- A test, not a fix: the hardware no longer waits for the acknowledgement of these frames, and mac80211's own three tries remain.
+- Load: `swap-modules.sh /var/lib/sparky-lanes/mt7922-frames-1019/linux-side/sets/c15-v7.3.4+mgmt-as-group`, then the three roles with trace-joins.sh, then `restore-modules.sh`. No restart.
+- **It counts as loaded and acting** when the authentication's descriptor word 2 reads 0x8000240b instead of 0x8000200b. compare-frames.py shows `MULTICAST 1`.
+- **Read the result from the peer, not from the card's status record**, which no longer waits for an acknowledgement:
+  - the A10's access point lines counting the card's authentications (until now 0);
+  - the A10 finding the card's 5 GHz access point by its probe responses;
+  - the router's 5 GHz answering;
+  - the joins.
+- **Outcomes:**
+  - the peers now hear the card's management frames and answer: an RTS the chip adds by itself was holding them, and the fix is to stop or address that RTS;
+  - nothing changes: the frames are lost on the air for another reason;
+  - joins that start but stop later (association, key exchange): the management frames got through and the next unicast frames on the AC queues meet the same wall.
+
+**Without a module, the RTS threshold is no lever.** His notes say changing it, raising the packet threshold to 0xff, or turning protection off left the RTS in place. The one thing worth one run is the threshold at 0 (`NL80211_ATTR_WIPHY_RTS_THRESHOLD` 0: every frame protected by length) to see whether the status record ever reports an RTS timeout. Undo: 2347, the driver's start value, not "off" (which sends 0xffffffff).
+
 ## Proof without the card
 
 Scenarios: ap-back and survey (seventh continuation), chan-green, chan-red, chan-mirror, chan-both (the access-point test per channel and its mirror, fourth continuation), measure-green, measure-red, ap-green, ap-red, ap-nm (the peer through NetworkManager, as the A10), restore (the way back to a machine's own network after `--anchor` and after peer-join.sh, green and red), air-green (`--anchor`), air-red (`--release`), swap, sets (every candidate set loads and unloads). hwsim puts no acknowledgement frames on its medium, so airwatch's acknowledgement count is proven only on real radios.
