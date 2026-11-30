@@ -1,0 +1,292 @@
+#!/bin/bash
+# Row 1016's proof guest: one scenario per boot (kernel command line hs1016.scenario=NAME), results in /results/NAME.
+set -u
+# bash reads a script as it runs: run a copy, so an edit of the kit on the host never reaches a running guest
+if [ "${HS1016_COPY:-}" != 1 ]; then
+	rm -rf /run/kit-copy && cp -r /kit /run/kit-copy && HS1016_COPY=1 exec bash /run/kit-copy/guest/proof.sh
+fi
+SCEN=$(sed -n 's/.*hs1016\.scenario=\([^ ]*\).*/\1/p' /proc/cmdline)
+export SCEN
+. /run/kit-copy/guest/lib.sh
+say "PROOF $SCEN start $(date -u +%FT%TZ) kernel $(uname -r)"
+case $SCEN in
+explore)
+	radios
+	{ iw reg get; echo; iw phy phy0 channels; } >"$R/regulatory.txt" 2>&1
+	nmcli -t device status >"$R/devices.txt" 2>&1
+	far_ap 1 157 80; far_ap 2 44 20; far_ap 3 36 40
+	sleep 5
+	nmcli device wifi rescan ifname wlan0 >>"$R/scan.txt" 2>&1; sleep 6
+	nmcli -f SSID,CHAN,FREQ,BANDWIDTH,SIGNAL device wifi list ifname wlan0 --rescan no >>"$R/scan.txt" 2>&1
+	dev=$(nmcli -g GENERAL.DBUS-PATH device show wlan0)
+	gdbus call --system --dest org.freedesktop.NetworkManager --object-path "$dev" \
+		--method org.freedesktop.DBus.Properties.Get org.freedesktop.NetworkManager.Device.Wireless LastScan >>"$R/scan.txt" 2>&1
+	for ap in $(gdbus call --system --dest org.freedesktop.NetworkManager --object-path "$dev" \
+		--method org.freedesktop.NetworkManager.Device.Wireless.GetAllAccessPoints | grep -o "/org/freedesktop/NetworkManager/AccessPoint/[0-9]*"); do
+		gdbus call --system --dest org.freedesktop.NetworkManager --object-path "$ap" \
+			--method org.freedesktop.DBus.Properties.GetAll org.freedesktop.NetworkManager.AccessPoint 2>&1 \
+			| grep -o "'\(Frequency\|Bandwidth\|Strength\|LastSeen\)': <[^>]*>" | tr '\n' ' ' >>"$R/aps.txt"; echo >>"$R/aps.txt"
+	done
+	far_stop 1; far_stop 2; far_stop 3
+	iptables -S FORWARD >"$R/docker-chains.txt" 2>&1; iptables -S DOCKER-USER >>"$R/docker-chains.txt" 2>&1
+	uplink
+	nmcli connection add type wifi ifname wlan0 con-name hs-explore ssid hs-explore mode ap 802-11-wireless.band a \
+		802-11-wireless.channel 165 ipv4.method shared wifi-sec.key-mgmt wpa-psk wifi-sec.psk test-pass-1016 \
+		save no >"$R/ap.txt" 2>&1
+	nmcli connection up hs-explore >>"$R/ap.txt" 2>&1
+	iw dev wlan0 info >>"$R/ap.txt" 2>&1
+	nft list ruleset >"$R/nft-ap-up.txt" 2>&1
+	python3 -I /run/kit-copy/guest/nlwatch.py wlan0 40 >"$R/watch-good.txt" 2>&1 &
+	w=$!
+	timeout 40 iw event -t -f >"$R/iw-event-good.txt" 2>&1 &
+	sleep 1
+	say "phone with the right passphrase: $(phone_join hs-explore test-pass-1016 25)"
+	ip netns exec phone ip addr add 10.42.0.50/24 dev wlan5 2>/dev/null; ip netns exec phone ip route add default via 10.42.0.1 2>/dev/null
+	ip netns exec phone ping -c 3 -W 2 198.51.100.1 >"$R/ping-red.txt" 2>&1; say "ping through Docker's chain, no rules: exit $?"
+	iptables -I DOCKER-USER 1 -i wlan0 -j ACCEPT; iptables -I DOCKER-USER 2 -o wlan0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+	ip netns exec phone ping -c 3 -W 2 198.51.100.1 >"$R/ping-green.txt" 2>&1; say "ping with the two rules: exit $?"
+	iw dev wlan0 station dump >"$R/station-dump.txt" 2>&1
+	phone_leave
+	wait $w
+	python3 -I /run/kit-copy/guest/nlwatch.py wlan0 30 >"$R/watch-wrongpass.txt" 2>&1 &
+	w=$!
+	sleep 1
+	say "phone with a wrong passphrase: $(phone_join hs-explore wrong-pass-0000 20)"
+	phone_leave
+	wait $w
+	journalctl -b --no-pager -u NetworkManager >"$R/nm-journal.txt" 2>&1
+	;;
+explore-drop)
+	radios
+	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 1.0 5825 >"$R/medium.log" 2>&1 &
+	sleep 1
+	for ch in 165 161; do
+		nmcli connection add type wifi ifname wlan0 con-name "hs-$ch" ssid "hs-$ch" mode ap 802-11-wireless.band a \
+			802-11-wireless.channel "$ch" ipv4.method shared wifi-sec.key-mgmt wpa-psk wifi-sec.psk test-pass-1016 \
+			save no >>"$R/ap.txt" 2>&1
+		nmcli connection up "hs-$ch" >>"$R/ap.txt" 2>&1
+		python3 -I /run/kit-copy/guest/nlwatch.py wlan0 70 >"$R/watch-$ch.txt" 2>&1 &
+		w=$!
+		sleep 1
+		say "phone on $ch: $(phone_join "hs-$ch" test-pass-1016 60)"
+		cp "$R/phone-wpa.log" "$R/phone-wpa-$ch.log" 2>/dev/null
+		phone_leave
+		wait $w
+		nmcli connection down "hs-$ch" >>"$R/ap.txt" 2>&1
+	done
+	kill %1 2>/dev/null
+	;;
+start)
+	# red first, without the package: plasma-nm's own request waits for a secret agent (the window) and lands on 2.4 GHz
+	radios; uplink
+	plasma_nm_start 1 >"$R/red-plasma-nm.txt" 2>&1
+	sleep 20
+	journalctl -b --no-pager -u NetworkManager >"$R/red-nm-journal.txt"
+	check "red: plasma-nm's request waits for a secret agent (need-auth; in a session, the window)" grep -q "config -> need-auth" "$R/red-nm-journal.txt"
+	check "red: here no agent answers, and the start fails" grep -q "No agents were available for this request" "$R/red-nm-journal.txt"
+	check "red: and it never came up (no agent here)" not is_ap
+	nmcli -t -f UUID,TYPE connection show --active | grep wireless | cut -d: -f1 | xargs -r -n1 nmcli connection down uuid >/dev/null 2>&1
+	sleep 3
+	plasma_nm_start 0 >>"$R/red-plasma-nm.txt" 2>&1
+	wait_for 30 is_ap
+	say "red: plasma-nm's request with the secret held by NetworkManager comes up on: $(ap_channel)"
+	check "red: NetworkManager's own choice is 2.4 GHz (no band in plasma-nm's request)" channel_in 1 14
+	phone_join "hs-$SCEN" test-pass-1016 30 >/dev/null
+	phone_ping red
+	check "red: Docker's drop policy: the phone reaches nothing beyond the computer" sh -c '! grep -q " 0% packet loss" "$R/ping-red.txt"'
+	phone_leave
+	nmcli -t -f UUID,TYPE connection show --active | grep wireless | cut -d: -f1 | xargs -r -n1 nmcli connection down uuid >/dev/null 2>&1
+	sleep 3
+	iptables -w -S DOCKER-USER >"$R/docker-user-before.txt" 2>&1
+	install_pkg
+	t0=$(date +%s)
+	hs_start x start.txt
+	cat "$R/start.txt" >>"$LOG"
+	check "green: the start ends well" grep -qx "exit 0" "$R/start.txt"
+	check "green: the highest free channel, 165, 20 MHz" grep -qx "channel=165" "$R/start.txt"
+	check "green: the card serves on 165 at 20 MHz" ap_is "165 20"
+	check "green: the reason said" grep -q "^say=The hotspot is on channel 165, 20 MHz wide: no other network covers it.$" "$R/start.txt"
+	journalctl -b --no-pager -u NetworkManager --since "@$t0" >"$R/green-nm-journal.txt"
+	check "green: no secret agent asked (the red's agent request never happens: no window)" sh -c '! grep -q "No agents were available" "$R/green-nm-journal.txt"'
+	check "green: NetworkManager leaves need-auth by itself" grep -q "need-auth -> prepare" "$R/green-nm-journal.txt"
+	check "green: NetworkManager holds the secret itself" grep -q "secrets exist.  No new secrets needed" "$R/green-nm-journal.txt"
+	check "green: the hotspot's life started by the dispatcher" wait_for 15 unit_active
+	check "green: Docker's chain holds the hotspot's two rules" wait_for 10 rules_are 2
+	iptables -w -S DOCKER-USER >"$R/docker-user-up.txt" 2>&1
+	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+	phone_ping green
+	check "green: the phone reaches the internet through the hotspot" grep -q " 0% packet loss" "$R/ping-green.txt"
+	phone_leave
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status.txt" 2>&1
+	check "green: status says the choice and its reason" grep -q "^say=The hotspot is on channel 165" "$R/status.txt"
+	check "green: the state file holds no secret" sh -c '! grep -rq test-pass-1016 /run/sparky-stereo-hotspot'
+	journalctl -b --no-pager -o json | grep test-pass-1016 | python3 -I -c 'import json,sys; [print(json.loads(l).get("_COMM"), json.loads(l).get("_SYSTEMD_UNIT"), json.loads(l).get("SYSLOG_IDENTIFIER")) for l in sys.stdin]' | sort | uniq -c >"$R/secret-sources.txt"
+	check "green: no line of the hotspot's own program or its life holds the secret" sh -c '! journalctl -b --no-pager -u "sparky-stereo-hotspot@*" -t sparky-stereo-hotspot -t pkexec-hotspot | grep -q test-pass-1016'
+	sparky-stereo-hotspot stop --iface wlan0 >"$R/stop.txt" 2>&1
+	check "green: the life ends with the hotspot" wait_for 15 not unit_active
+	iptables -w -S DOCKER-USER >"$R/docker-user-after.txt" 2>&1
+	check "green: Docker's chain is as it was before" cmp -s "$R/docker-user-before.txt" "$R/docker-user-after.txt"
+	journalctl -b --no-pager -u sparky-stereo-hotspot@wlan0.service >"$R/life-journal.txt"
+	problems >"$R/problems.json"
+	;;
+rule)
+	install_pkg; radios
+	choose_now() { sleep 12; sparky-stereo-hotspot choose --iface wlan0 >"$R/choose-$1.txt" 2>&1; grep "^chosen" "$R/choose-$1.txt"; }
+	check "nothing around: 165, 20 MHz" sh -c "[ \"\$(sparky-stereo-hotspot choose --iface wlan0 | grep ^chosen)\" = 'chosen: channel 165, 20 MHz wide' ]"
+	for c in 36 40 44 48 149 153 157 161 165; do
+		far_ap 1 "$c" 20; sleep 3
+		want="chosen: channel 165, 20 MHz wide"; [ "$c" = 165 ] && want="chosen: channel 161, 80 MHz wide"
+		got=$(choose_now "busy-$c")
+		say "a network on $c: $got"
+		if [ "$got" = "$want" ]; then say "CHECK PASS a network on $c gives '$want'"; else say "CHECK FAIL a network on $c gives '$got', not '$want'"; fi
+		far_stop 1
+	done
+	far_ap 1 44 80; far_ap 2 157 80; far_ap 3 165 20; far_ap 4 165 20; sleep 3
+	got=$(choose_now all-covered)
+	say "all covered (one 80 MHz block on 36-48, one on 149-161, two networks on 165): $got"
+	check "all covered: the fewest networks, the highest (161), 20 MHz" sh -c "[ \"$got\" = 'chosen: channel 161, 20 MHz wide' ]"
+	check "all covered: said" grep -q "^say=The hotspot is on channel 161. Other networks cover every channel this card can serve" "$R/choose-all-covered.txt"
+	# red: NetworkManager's own pick with band a lands in 36-48 whatever covers it (nm-device-wifi.c ensure_hotspot_frequency)
+	plasma_nm_start 0 a >"$R/red-band-a.txt" 2>&1
+	wait_for 30 is_ap
+	say "red: NetworkManager's own choice for band a, with 36-48 covered: $(ap_channel)"
+	check "red: NetworkManager's own choice lies inside the covered 36-48 block" channel_in 36 48
+	far_stop 1; far_stop 2; far_stop 3; far_stop 4
+	;;
+move)
+	radios; uplink
+	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 1.0 5825 >"$R/medium.log" 2>&1 &
+	sleep 1
+	# red: without the package an access point on 165 whose answers are lost stays there, and nothing is said
+	plasma_nm_start 0 >/dev/null 2>&1
+	nmcli -t -f UUID,TYPE connection show --active | grep wireless | cut -d: -f1 | xargs -r -n1 nmcli connection down uuid >/dev/null 2>&1
+	sleep 2
+	nmcli connection add type wifi ifname wlan0 con-name hs-red ssid "hs-$SCEN" mode ap 802-11-wireless.band a 802-11-wireless.channel 165 \
+		ipv4.method shared wifi-sec.key-mgmt wpa-psk wifi-sec.psk test-pass-1016 save no >/dev/null 2>&1
+	nmcli connection up hs-red >/dev/null 2>&1
+	say "red: phone on 165 without the package: $(phone_join "hs-$SCEN" test-pass-1016 45)"
+	phone_leave
+	check "red: still on 165" channel_is 165
+	check "red: nothing said" not has_problem moved
+	nmcli connection down hs-red >/dev/null 2>&1; sleep 3
+	install_pkg
+	hs_start x start.txt
+	check "green: starts on 165" grep -qx "channel=165" "$R/start.txt"
+	python3 -I /run/kit-copy/guest/nlwatch.py wlan0 150 >"$R/watch.txt" 2>&1 &
+	say "phone tries (its answers lost on 165): $(phone_join "hs-$SCEN" test-pass-1016 120)"
+	check "green: the hotspot moved to the next measured channel, 161" channel_is 161
+	check "green: the phone joined on 161" sh -c 'ip netns exec phone wpa_cli -p /run/wpa-phone -i wlan5 status | grep -q "^freq=5805"'
+	journalctl -b --no-pager -u sparky-stereo-hotspot@wlan0.service >"$R/life-journal.txt"
+	check "green: the move was said" grep -q "No device could join the hotspot on channel 165, so it moved to channel 161." "$R/life-journal.txt"
+	check "green: once a device joined, the kept sentence is cleared" not has_problem moved
+	problems >"$R/problems.json"
+	phone_leave
+	;;
+nojoin)
+	install_pkg; radios
+	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 >"$R/medium.log" 2>&1 &
+	sleep 1
+	hs_start x start.txt
+	last=""
+	# a person who tries again: each time the hotspot moves, the phone starts over (its supplicant would set the network
+	# aside after repeated failures)
+	for i in $(seq 1 300); do
+		ch=$(ap_channel | cut -d" " -f1)
+		if [ -n "$ch" ] && [ "$ch" != "$last" ]; then
+			phone_leave; last=$ch; echo "$(date +%s) on $ch" >>"$R/channels.txt"
+			printf 'ctrl_interface=/run/wpa-phone\nnetwork={\n ssid="%s"\n psk="%s"\n key_mgmt=WPA-PSK\n scan_ssid=1\n}\n' "hs-$SCEN" test-pass-1016 >/run/hs1016-phone.conf
+			ip netns exec phone wpa_supplicant -B -i wlan5 -c /run/hs1016-phone.conf -D nl80211 -P /run/hs1016-phone.pid >/dev/null 2>&1
+		fi
+		has_problem no-join && break
+		sleep 4
+	done
+	phone_leave
+	cat "$R/channels.txt" >>"$LOG"
+	journalctl -b --no-pager -u sparky-stereo-hotspot@wlan0.service >"$R/life-journal.txt"
+	problems >"$R/problems.json"
+	check "every channel tried, the final sentence kept" has_problem no-join
+	say "kept: $(problem_text no-join)"
+	check "the sentence says the answers did not reach the devices, also on free channels" problem_has no-join "even on channels no other network covers"
+	check "the hotspot stays up" is_ap
+	;;
+override)
+	install_pkg; radios
+	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 1.0 5785 >"$R/medium.log" 2>&1 &
+	far_ap 1 157 20; sleep 4
+	hs_start x start.txt 157
+	cat "$R/start.txt" >>"$LOG"
+	check "the person's channel 157 is kept" grep -qx "channel=157" "$R/start.txt"
+	check "said that another network covers it" grep -q "^say=The hotspot is on channel 157, which you chose in its settings. 1 other networks cover it" "$R/start.txt"
+	say "phone tries on 157 (answers lost): $(phone_join "hs-$SCEN" test-pass-1016 60)"
+	sleep 5
+	check "no move: still on 157" channel_is 157
+	check "said: no device could join on the chosen channel" problem_has no-join "channel 157, which its settings fix"
+	problems >"$R/problems.json"
+	phone_leave
+	;;
+firewall)
+	install_pkg; radios; uplink
+	printf 'table inet persons {\n\tchain forward {\n\t\ttype filter hook forward priority 0; policy accept;\n\t\tiifname "nothing0" drop\n\t}\n}\n' >/etc/nftables.conf
+	systemctl start nftables.service
+	nft list table inet persons >"$R/persons-before.txt" 2>&1
+	hs_start x start.txt
+	check "the person's firewall is told" wait_for 15 has_problem firewall
+	say "kept: $(problem_text firewall)"
+	check "the sentence names nftables and the interface" problem_has firewall "A firewall (nftables) is on.*from wlan0"
+	check "Docker's rules are added all the same" wait_for 10 rules_are 2
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	wait_for 15 not unit_active
+	nft list table inet persons >"$R/persons-after.txt" 2>&1
+	check "the person's rules are untouched" cmp -s "$R/persons-before.txt" "$R/persons-after.txt"
+	check "the notice ends with the hotspot" not has_problem firewall
+	;;
+band24)
+	# the guest booted with cfg80211.ieee80211_regdom=00 (guest-run.sh): the world domain, every 5 GHz channel no-IR.
+	# (Unloading cfg80211 after NetworkManager has loaded it left NetworkManager unable to finish a scan.)
+	install_pkg; radios
+	iw reg get >"$R/regulatory.txt" 2>&1
+	hs_start x start.txt
+	cat "$R/start.txt" >>"$LOG"
+	check "no 5 GHz channel may serve here: 2.4 GHz, the highest free of 1, 6, 11" grep -qx "channel=11" "$R/start.txt"
+	check "said" grep -q "^say=This card cannot serve a hotspot on 5 GHz here, so the hotspot is on 2.4 GHz channel 11.$" "$R/start.txt"
+	check "kept as a notice while it is up" wait_for 15 has_problem band24
+	;;
+uplink)
+	# the computer reaches the internet through the card itself (a client profile with the default route), then the
+	# hotspot starts on that card: said before, kept while it is up
+	install_pkg; radios
+	far_ap 1 36 20 home-1016; sleep 4
+	nmcli device wifi rescan ifname wlan0 >/dev/null 2>&1; sleep 6
+	nmcli connection add type wifi ifname wlan0 con-name home ssid home-1016 ipv4.method manual ipv4.addresses 192.0.2.10/24 \
+		ipv4.gateway 192.0.2.1 ipv6.method disabled >/dev/null 2>&1
+	nmcli connection up home >"$R/home.txt" 2>&1
+	check "the card carries the default route" sh -c 'ip route show default | grep -q wlan0'
+	sleep 12
+	hs_start x start.txt
+	cat "$R/start.txt" >>"$LOG"
+	check "said before the start ends" grep -q "^say=The hotspot cannot share the internet: this computer reaches the internet through the same Wi-Fi card.$" "$R/start.txt"
+	check "kept while it is up" wait_for 15 has_problem no-uplink
+	;;
+pkexec)
+	install_pkg; radios
+	useradd -m tester
+	mkdir -p /etc/polkit-1/rules.d
+	printf 'polkit.addRule(function(action, subject) {\n if (action.id == "org.sparkylinux.sparkystereo.hotspot.start" && subject.user == "tester") return polkit.Result.YES;\n});\n' >/etc/polkit-1/rules.d/10-hs1016-test.rules
+	systemctl restart polkit.service; sleep 2
+	pkaction --action-id org.sparkylinux.sparkystereo.hotspot.start --verbose >"$R/pkaction.txt" 2>&1
+	check "the action allows an active local session without a window" grep -q "implicit active:.*yes" "$R/pkaction.txt"
+	printf 'ssid=hs-pkexec\npsk=test-pass-1016\n' | runuser -u tester -- pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot start --iface wlan0 >"$R/start.txt" 2>&1
+	echo "exit $?" >>"$R/start.txt"
+	check "a person's session starts the hotspot through pkexec" grep -qx "exit 0" "$R/start.txt"
+	runuser -u tester -- pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot choose >"$R/refused.txt" 2>&1
+	echo "exit $?" >>"$R/refused.txt"
+	check "pkexec's entry refuses anything but start and stop" grep -qx "exit 2" "$R/refused.txt"
+	runuser -u tester -- pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot stop --iface wlan0 >"$R/stop.txt" 2>&1
+	check "and stops it" wait_for 15 not is_ap
+	;;
+*)
+	say "unknown scenario $SCEN"
+	;;
+esac
+say "PROOF $SCEN end $(date -u +%FT%TZ)"
+end_guest
