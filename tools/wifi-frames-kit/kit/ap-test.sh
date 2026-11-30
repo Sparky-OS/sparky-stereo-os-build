@@ -118,9 +118,7 @@ finish() {
 			say "wpa_supplicant debug level back to $old_level" || say "could not set wpa_supplicant's debug level back to $old_level"
 	fi
 	nm_baseline_restore "$iface"
-	if [ -n "$before" ]; then
-		say "$(nm_wait_back "$iface" "$before" 60)"
-	fi
+	say "$(nm_leave_disconnected "$iface" "$before")"
 	nm_settle "$iface" 60 >/dev/null || say "NetworkManager still between states after 60 s"
 	local bl
 	bl=$(nm_baseline_report "$iface") || rc=5

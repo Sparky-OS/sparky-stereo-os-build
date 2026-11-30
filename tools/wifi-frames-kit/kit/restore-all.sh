@@ -50,18 +50,13 @@ for item in "${pending[@]}"; do
 		if [ "$c" != unknown ]; then
 			busctl set-property fi.w1.wpa_supplicant1 /fi/w1/wpa_supplicant1 fi.w1.wpa_supplicant1 DebugLevel s "$c" || fail=1
 		fi
-		if [ "$b" != none ]; then nmcli --wait 60 connection up uuid "$b" ifname "$a" >/dev/null || fail=1; fi
 		kit_journal "undo $item"
-		say "access point test undone on $a"
+		say "access point test undone on $a; $a left disconnected (no connection is brought back since 2026-11-30)"
 		;;
 	measure)
-		if [ "$b" != none ]; then
-			nmcli --wait 60 connection up uuid "$b" ifname "$a" >/dev/null || fail=1
-		else
-			nmcli device set "$a" autoconnect yes >/dev/null || fail=1
-		fi
+		nmcli device disconnect "$a" >/dev/null 2>&1 || true
 		kit_journal "undo $item"
-		say "measurement's connection state undone on $a"
+		say "measurement undone on $a: left disconnected (no connection is brought back since 2026-11-30)"
 		;;
 	fwdebug)
 		f=/sys/kernel/debug/ieee80211/$a/mt76/fw_debug

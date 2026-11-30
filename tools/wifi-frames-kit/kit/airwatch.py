@@ -333,43 +333,15 @@ def main():
 
 
 def reconnect(sh, iface, uuid):
-    """Bring back the connection IFACE had before the anchor, and say plainly whether it is back.
-
-    On the A10 (QCA9377, 2026-11-30) one `nmcli connection up` after the anchor left the interface disconnected, so:
-    three tries of the connection itself, then the device handed to NetworkManager's own choice, each step checked
-    by the device's state. A failure is said with what to run; the exit status is 5."""
-    def state():
-        return sh("nmcli", "-g", "GENERAL.STATE", "device", "show", iface).stdout.strip()
-
-    def connected():
-        s = state()
-        return s.startswith("100") or ("connected" in s and "disconnected" not in s and "connecting" not in s)
-
-    sh("nmcli", "device", "set", iface, "autoconnect", "yes")
-    if not uuid:
-        print("%s had no active connection before; NetworkManager may connect it by itself (autoconnect on)" % iface)
-        return True
-    why = ""
-    for _ in range(3):
-        r = sh("nmcli", "--wait", "45", "connection", "up", "uuid", uuid, "ifname", iface)
-        if r.returncode == 0 and connected():
-            print("the connection active on %s before is up again" % iface)
-            return True
-        err = (r.stderr or "").lower()
-        why = ("secrets were required (a secret agent of the desktop session may hold them)" if "secret" in err else
-               "timed out" if "timeout" in err or "timed out" in err else
-               "no suitable device" if "no suitable" in err or "not available" in err else
-               "exit %d" % r.returncode)
-        time.sleep(3)
-    r = sh("nmcli", "--wait", "45", "device", "connect", iface)
-    if r.returncode == 0 and connected():
-        print("the connection active on %s before did not come up (%s); NetworkManager connected %s by its own choice"
-              % (iface, why, iface))
-        return True
-    print("NOT RESTORED: %s is %s; the connection active before did not come up (%s). Run: nmcli connection up uuid %s"
-          % (iface, state() or "in an unknown state", why, uuid))
-    return False
-
+    """Leave IFACE disconnected after the anchor and say so (row 1019, 2026-11-30: the Wi-Fi baseline of the station and
+    the A10 is disconnected; the home network is not to be, or stay, connected on Wi-Fi, both machines use cable). No
+    connection is brought back and the device's autoconnect flag is not touched; a connection found active when the
+    anchor started is named as not brought back. Returns True: leaving it disconnected is the expected end."""
+    if uuid:
+        print("%s left disconnected: it had a connection before the anchor, and the kit brings none back" % iface)
+    else:
+        print("%s left disconnected, as found" % iface)
+    return True
 
 if __name__ == "__main__":
     sys.exit(main())

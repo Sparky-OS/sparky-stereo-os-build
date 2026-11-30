@@ -135,26 +135,9 @@ cleanup() {
 		nmcli connection down "$con" >/dev/null 2>&1 || true
 		nmcli connection delete "$con" >/dev/null 2>&1 || true
 		[ -z "$auto_before" ] || nmcli device set "$iface" autoconnect "$auto_before" >/dev/null 2>&1 || true
+		# the Wi-Fi baseline is disconnected (2026-11-30): no connection is brought back
 		if [ -n "$before" ]; then
-			# three tries of its own connection, then NetworkManager's own choice, each checked by the device's state
-			# (one try left the A10's interface disconnected after airwatch's anchor, 2026-11-30)
-			back=no
-			for _ in 1 2 3; do
-				if nmcli --wait 45 connection up uuid "$before" ifname "$iface" >/dev/null 2>&1 &&
-					[ "$(dev_state)" = 100 ]; then
-					back=yes; break
-				fi
-				sleep 3
-			done
-			if [ "$back" = no ] && nmcli --wait 45 device connect "$iface" >/dev/null 2>&1 && [ "$(dev_state)" = 100 ]; then
-				back="yes, by NetworkManager's own choice"
-			fi
-			if [ "$back" = no ]; then
-				say "NOT RESTORED: the peer is not back on its own network; run: nmcli connection up uuid $before"
-				restore_failed=1
-			else
-				say "peer back on its own network: $back"
-			fi
+			say "peer left disconnected: it had a connection when the run started, and the kit brings none back"
 		fi
 		if [ "$radio_before" = disabled ]; then
 			nmcli radio wifi off >/dev/null 2>&1 || { say "NOT RESTORED: run: nmcli radio wifi off"; restore_failed=1; }
@@ -166,11 +149,16 @@ cleanup() {
 		[ "$state_now" != 100 ] || now_con=$(nmcli -g GENERAL.CON-UUID device show "$iface" 2>/dev/null | head -n1 || true)
 		was="$(baseline_text "$radio_before" "state $state_before" "$auto_before" "$before")"
 		is="$(baseline_text "$radio_now" "state $state_now" "$auto_now" "$now_con")"
-		if [ "$was" = "$is" ] && [ "$now_con" = "$before" ]; then
-			say "peer baseline: as found ($is)"
-		else
+		if [ -n "$now_con" ] || [ "$state_now" = 100 ]; then
+			say "peer baseline: NOT as found: a Wi-Fi connection is up after the run ($is); the baseline is disconnected"
+			restore_failed=1
+		elif [ "$radio_now" != "$radio_before" ] || [ "$auto_now" != "$auto_before" ]; then
 			say "peer baseline: NOT as found: before the run $was; now $is"
 			restore_failed=1
+		elif [ -n "$before" ]; then
+			say "peer baseline: disconnected ($is); a connection was up when the run started and is not brought back"
+		else
+			say "peer baseline: as found ($is)"
 		fi
 	else
 		[ -f "$priv/pid" ] && kill "$(cat "$priv/pid")" 2>/dev/null || true

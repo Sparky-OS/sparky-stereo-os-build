@@ -56,19 +56,17 @@ nm_active_uuid() { # read two ways: on NetworkManager 1.58 (the A10) the device 
 	printf '%s\n' "$u"
 }
 nm_connected() { nmcli -g GENERAL.STATE device show "$1" 2>/dev/null | grep -q '^100'; }
-nm_reconnect() { # IF UUID: three tries of that connection, then NetworkManager's own choice; prints the outcome, 0 if back
-	local ifc=$1 u=$2 i
-	nmcli device set "$ifc" autoconnect yes >/dev/null 2>&1 || true
-	[ -n "$u" ] || { say "$ifc had no connection before; autoconnect left on"; return 0; }
-	for i in 1 2 3; do
-		nmcli --wait 45 connection up uuid "$u" ifname "$ifc" >/dev/null 2>&1 && nm_connected "$ifc" && { say "the connection on $ifc before is up again"; return 0; }
-		sleep 3
-	done
-	if nmcli --wait 45 device connect "$ifc" >/dev/null 2>&1 && nm_connected "$ifc"; then
-		say "$ifc connected again by NetworkManager's own choice (the connection before did not come up)"; return 0
+# The Wi-Fi baseline of the station and the A10 is "disconnected" (Daniel, 2026-11-30: "that network is not to be or
+# stay connected! at neither the station nor the a10"; "both use cable"): no script of the kit brings a connection
+# back after a run. A run takes its own activation down, puts the device's autoconnect flag and the radio switch back
+# as found, and leaves the interface disconnected; a connection found active when the run started is not brought back,
+# and that is said once. nm_leave_disconnected IF UUID-FOUND prints that line.
+nm_leave_disconnected() {
+	if [ -n "${2:-}" ]; then
+		echo "$1 left disconnected: it had a connection when the run started, and the kit brings none back (the Wi-Fi baseline is disconnected, 2026-11-30)"
+	else
+		echo "$1 left disconnected, as found"
 	fi
-	say "NOT RESTORED: $ifc is not connected; run: nmcli connection up uuid $u"
-	return 1
 }
 
 # A machine's Wi-Fi as found (row 1019, continuation 4: the A10's baseline is "disconnected" and stays so): the
@@ -97,25 +95,6 @@ nm_settle() {
 		case $s in [4-9]0) sleep 1 ;; *) echo "$s"; return 0 ;; esac
 	done
 	echo "$s"
-	return 1
-}
-# IF UUID [SECONDS]: bring back the connection that was active before and wait for it (state 100 with that
-# connection), up to SECONDS (default 60); one line, return 0 when it is back. Row 1019, continuation 6: after channel
-# 44's block the connection was not back and nothing said so before the next block started.
-nm_wait_back() {
-	local ifc=$1 u=$2 secs=${3:-60} t0 s=""
-	t0=$(date +%s)
-	nmcli --wait "$secs" connection up uuid "$u" ifname "$ifc" >/dev/null 2>&1 || true
-	while :; do
-		s=$(nm_state "$ifc")
-		if [ "$s" = 100 ] && [ "$(nm_active_uuid "$ifc")" = "$u" ]; then
-			echo "the connection active before the run is up again ($(($(date +%s) - t0)) s)"
-			return 0
-		fi
-		[ "$(($(date +%s) - t0))" -lt "$secs" ] || break
-		sleep 1
-	done
-	echo "connection not back (state ${s:-unknown}) after $secs s: NetworkManager keeps trying"
 	return 1
 }
 # FILE: who holds a flock on FILE and for how long, from /proc/locks (the holder's PID) and ps (its running time and
@@ -161,21 +140,27 @@ nm_baseline_restore() {
 	[ -z "${BL_AUTO:-}" ] || nmcli device set "$1" autoconnect "$BL_AUTO" >/dev/null 2>&1 || true
 	[ "${BL_RADIO:-}" != disabled ] || nmcli radio wifi off >/dev/null 2>&1 || true
 }
-nm_baseline_report() {
-	local was is r s a c
-	was=$(nm_baseline_text "$BL_RADIO" "$BL_STATE" "$BL_AUTO" "$BL_CON")
+nm_baseline_report() { # "as found" now means: no connection up, the radio switch and autoconnect flag as found
+	local r s a c is
 	r=$(nmcli radio wifi 2>/dev/null || true)
 	s=$(nmcli -g GENERAL.STATE device show "$1" 2>/dev/null | head -n1 | sed 's/ .*//' || true)
 	a=$(nmcli -g GENERAL.AUTOCONNECT device show "$1" 2>/dev/null | head -n1 || true)
 	c=$(nm_active_uuid "$1")
-	if [ -n "$c" ] && [ -n "${BL_CON:-}" ] && [ "$c" != "$BL_CON" ]; then
-		is=$(nm_baseline_text "$r" "$s" "$a" "another connection up")
-	else
-		is=$(nm_baseline_text "$r" "$s" "$a" "$c")
+	is=$(nm_baseline_text "$r" "$s" "$a" "$c")
+	if [ -n "$c" ]; then
+		say "baseline: NOT as found: a Wi-Fi connection is up after the run ($is); the baseline is disconnected"
+		return 1
 	fi
-	if [ "$was" = "$is" ] && [ "$c" = "$BL_CON" ]; then say "baseline: as found ($is)"; return 0; fi
-	say "baseline: NOT as found: before the run $was; now $is"
-	return 1
+	if [ "$r" != "${BL_RADIO:-}" ] || [ "$a" != "${BL_AUTO:-}" ]; then
+		say "baseline: NOT as found: before the run $(nm_baseline_text "$BL_RADIO" "$BL_STATE" "$BL_AUTO" "$BL_CON"); now $is"
+		return 1
+	fi
+	if [ -n "${BL_CON:-}" ]; then
+		say "baseline: disconnected ($is); a connection was up when the run started and is not brought back"
+		return 0
+	fi
+	say "baseline: as found ($is)"
+	return 0
 }
 
 # The options modprobe would give a module (from /etc/modprobe.d and the kernel command line), for insmod, which

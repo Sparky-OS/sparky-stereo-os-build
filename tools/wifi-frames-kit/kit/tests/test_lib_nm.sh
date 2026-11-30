@@ -1,5 +1,5 @@
 #!/bin/bash
-# lib.sh's nm_settle, nm_wait_back and lock_holder (row 1019, continuation 7), against a stand-in nmcli on PATH whose
+# lib.sh's nm_settle, nm_leave_disconnected, nm_baseline_report and lock_holder (row 1019, continuations 7 and 12), against a stand-in nmcli on PATH whose
 # device state follows a script (one state per call, the last one repeated) and a real flock on a scratch file.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -40,12 +40,17 @@ out=$(run 30 -- nm_settle wlan0 10)
 check "nm_settle: a settled 30 is returned at once" '[ "$out" = "$(printf "30\nrc=0")" ]'
 out=$(run 50 -- nm_settle wlan0 2)
 check "nm_settle: still 50 after 2 s returns 1 with the state" '[ "$out" = "$(printf "50\nrc=1")" ]'
-out=$(run 30 70 100 -- nm_wait_back wlan0 u-1 10)
-check "nm_wait_back: the connection back says so" 'grep -q "^the connection active before the run is up again" <<<"$out" && grep -q "rc=0" <<<"$out"'
-out=$(run 30 -- nm_wait_back wlan0 u-1 2)
-check "nm_wait_back: not back says the state, exit 1" 'grep -q "^connection not back (state 30) after 2 s" <<<"$out" && grep -q "rc=1" <<<"$out"'
-out=$(run 100 -- nm_wait_back wlan0 u-other 2)
-check "nm_wait_back: connected with another connection is not back" 'grep -q "^connection not back (state 100)" <<<"$out"'
+# 2026-11-30: the Wi-Fi baseline is disconnected; no connection is brought back after a run
+out=$(run 30 -- nm_leave_disconnected wlan0 u-1)
+check "nm_leave_disconnected: a connection found is named as not brought back" 'grep -q "^wlan0 left disconnected: it had a connection when the run started, and the kit brings none back" <<<"$out"'
+out=$(run 30 -- nm_leave_disconnected wlan0 "")
+check "nm_leave_disconnected: nothing found, left as found" 'grep -q "^wlan0 left disconnected, as found" <<<"$out"'
+out=$(run 30 -- 'BL_RADIO=""; BL_AUTO=""; BL_STATE=100; BL_CON=u-1; nm_baseline_report wlan0')
+check "nm_baseline_report: found connected, now none: disconnected, not brought back, exit 0" 'grep -q "baseline: disconnected (.*no connection); a connection was up when the run started and is not brought back" <<<"$out" && grep -q "rc=0" <<<"$out"'
+out=$(run 100 -- 'BL_RADIO=""; BL_AUTO=""; BL_STATE=30; BL_CON=""; nm_baseline_report wlan0')
+check "nm_baseline_report: a connection up after the run is NOT as found, exit 1" 'grep -q "baseline: NOT as found: a Wi-Fi connection is up after the run" <<<"$out" && grep -q "rc=1" <<<"$out"'
+out=$(run 30 -- 'BL_RADIO=""; BL_AUTO=""; BL_STATE=30; BL_CON=""; nm_baseline_report wlan0')
+check "nm_baseline_report: found and left disconnected: as found, exit 0" 'grep -q "baseline: as found (" <<<"$out" && grep -q "rc=0" <<<"$out"'
 out=$(run 50 50 50 30 -- 'nm_baseline_read wlan0; echo "state=$BL_STATE settle=[$BL_SETTLE]"')
 check "nm_baseline_read: waits until settled, then reads 30" 'grep -q "^state=30 settle=\[\]" <<<"$out"'
 out=$(bash -c "source '$here/../lib.sh'; nm_baseline_text enabled 100 yes 0badc0de-0000-4000-8000-000000000001; echo; nm_baseline_text enabled 30 yes ''; echo; nm_baseline_text enabled 100 yes 'another connection up'")

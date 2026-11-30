@@ -8,12 +8,15 @@
 # Counted from the kernel's own lines (count_joins.py): attempts, answers at the first frame, timeouts, the gap
 # between tries (no acknowledgement against no answer), time to associated, time to connected; after each join the
 # link's per-chain signal (nl80211probe.py). Addresses never reach the output: an AP is named by its LABEL.
-# At the end the connection that was active on IF before the run is activated again.
+# Since 2026-11-30 the client role against the home router is retired (Daniel: the home network is not to be, or stay,
+# connected on the station or the A10; both use cable): the run refuses unless --test-network says that PROFILE is a
+# throwaway or named test network, or the profile is the kit's own (named mt1019-...). At the end the run's activation
+# is taken down and the device's autoconnect flag is put back as found; no connection is brought back.
 source "$(dirname -- "$0")/lib.sh"
 kit_gate
 kit_need_root
 
-iface="" profile="" joins=5 via=nmcli hold=5 timeout=40 out=""
+iface="" profile="" joins=5 via=nmcli hold=5 timeout=40 out="" test_network=no
 labels=() bssids=()
 while [ $# -gt 0 ]; do
 	case $1 in
@@ -25,11 +28,14 @@ while [ $# -gt 0 ]; do
 	--hold) hold=$2; shift 2 ;;
 	--timeout) timeout=$2; shift 2 ;;
 	--out) out=$2; shift 2 ;;
+	--test-network) test_network=yes; shift ;;
 	*) die "unknown argument $1" ;;
 	esac
 done
 [ -n "$iface" ] && [ -n "$profile" ] && [ ${#labels[@]} -gt 0 ] || die "--iface, --profile and at least one --ap are needed"
 [ -e "/sys/class/net/$iface" ] || die "no interface $iface"
+case $profile in mt1019-*) test_network=yes ;; esac
+[ "$test_network" = yes ] || die "the client role against the home router is retired (2026-11-30: the home network is not to be connected on Wi-Fi); give --test-network with a profile of a throwaway or named test network"
 case $joins in '' | *[!0-9]*) die "--joins wants a number" ;; esac
 for b in "${bssids[@]}"; do
 	[[ $b =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || die "an --ap value is not LABEL=BSSID"
@@ -39,6 +45,7 @@ out=${out:-$PWD/measure-$(date +%Y%m%d-%H%M%S)}
 mkdir -p -- "$out"
 
 before=$(nm_active_uuid "$iface")
+auto_before=$(nmcli -g GENERAL.AUTOCONNECT device show "$iface" 2>/dev/null | head -n1 || true)
 kit_journal "do measure $iface ${before:-none}"
 restore_nm() {
 	# an activation the run started may still be going on after nmcli gave up: take it down first
@@ -46,13 +53,8 @@ restore_nm() {
 	if [ -n "$puuid" ] && [ "$puuid" != "$before" ]; then
 		nmcli connection down uuid "$puuid" >/dev/null 2>&1 || true
 	fi
-	if [ -n "$before" ]; then
-		say "activating again the connection that was active on $iface before the run"
-		nmcli --wait 60 connection up uuid "$before" ifname "$iface" >/dev/null 2>&1 ||
-			say "it did not come up within 60 s: NetworkManager keeps trying by itself"
-	else
-		nmcli device set "$iface" autoconnect yes >/dev/null 2>&1 || true
-	fi
+	[ -z "$auto_before" ] || nmcli device set "$iface" autoconnect "$auto_before" >/dev/null 2>&1 || true
+	say "$(nm_leave_disconnected "$iface" "$before")"
 	kit_journal "undo measure $iface ${before:-none}"
 }
 trap restore_nm EXIT

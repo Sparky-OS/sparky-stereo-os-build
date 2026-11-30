@@ -12,8 +12,10 @@
 #           A10's bench lock), the card joining it as a client (peer-join.sh here) under the record: the A10's
 #           supplicant says whether the card's frames reached it and at what level, the card's trace says what the
 #           card sent and what came back
-#   client  the card as a client of the home router: measure.sh's pinned joins (--profile, --ap 5GHz=... and
-#           --ap 2.4GHz=...) under the record, the counters read before and after
+#   client  RETIRED against the home router (2026-11-30: the home network is not to be connected on Wi-Fi on the
+#           station or the A10): the card as a client of a throwaway or named test network only, measure.sh's pinned
+#           joins (--profile with --test-network, --ap LABEL=BSSID) under the record. A shared channel is measured
+#           with the card as access point on it (ap) and the A10 and the phone as peers
 #   both = client,ap   all = client,ap,mirror   (default: ap)
 # A channel the radio, the regulatory domain, NetworkManager or the driver refuses is reported as refused with the
 # reason the machine gave, and the run goes on to the next. Per channel DIR/<role>-ch<N>/ keeps every file; DIR/
@@ -21,13 +23,13 @@
 # What it changes and how that is undone: only what the scripts it runs change, each journalled and undone by itself
 # (and by restore-all.sh after a kill): the tracefs instance and probes (trace-joins.sh), the volatile access point
 # profile and the supplicant's debug level (ap-test.sh), the volatile client profile (peer-join.sh), the client
-# joins (measure.sh); the station's own connection comes back after each step.
+# joins (measure.sh); no connection is brought back after a step (the Wi-Fi baseline is disconnected).
 source "$(dirname -- "$0")/lib.sh"
 kit_gate
 kit_need_root
 
 iface="" roles=ap channels="149 36 44 1" joins=5 timeout=30 deadline=900 lock_wait=300 out="" probes=() security=wpa2
-peer="" mirror="" profile="" aps=()
+peer="" mirror="" profile="" aps=() test_network=no
 while [ $# -gt 0 ]; do
 	case $1 in
 	--iface) iface=$2; shift 2 ;;
@@ -43,6 +45,7 @@ while [ $# -gt 0 ]; do
 	--peer-cmd) peer=$2; shift 2 ;;
 	--mirror-cmd) mirror=$2; shift 2 ;;
 	--profile) profile=$2; shift 2 ;;
+	--test-network) test_network=yes; shift ;;
 	--ap) aps+=(--ap "$2"); shift 2 ;;
 	*) die "unknown argument $1" ;;
 	esac
@@ -54,7 +57,8 @@ for r in ${roles//,/ }; do
 	case $r in
 	ap) [ -n "$peer" ] || die "--role ap needs --peer-cmd" ;;
 	mirror) [ -n "$mirror" ] || die "--role mirror needs --mirror-cmd" ;;
-	client) [ -n "$profile" ] && [ ${#aps[@]} -gt 0 ] || die "--role client needs --profile and --ap LABEL=BSSID" ;;
+	client) [ "$test_network" = yes ] || die "the client role against the home router is retired (2026-11-30: the home network is not to be connected on Wi-Fi); give --test-network with --profile of a throwaway or named test network"
+		[ -n "$profile" ] && [ ${#aps[@]} -gt 0 ] || die "--role client needs --profile and --ap LABEL=BSSID" ;;
 	*) die "unknown role $r (ap, mirror, client, both, all)" ;;
 	esac
 done
@@ -79,10 +83,10 @@ rt_minus_mono() { python3 -I -c 'import time; print("%.6f" % (time.time() - time
 run_client() {
 	local d=$out/client
 	mkdir -p -- "$d"
-	echo "## the card as a client of the home router (measure.sh, pinned joins)" >>"$S"
+	echo "## the card as a client of a test network (measure.sh, pinned joins)" >>"$S"
 	python3 -I "$KIT_DIR/cardsnap.py" take "$iface" "$d/snap" before >/dev/null || true
 	bash "$KIT_DIR/trace-joins.sh" --iface "$iface" --out "$d/trace" "${probes[@]}" -- \
-		bash "$KIT_DIR/measure.sh" --iface "$iface" --profile "$profile" "${aps[@]}" --joins "$joins" \
+		bash "$KIT_DIR/measure.sh" --iface "$iface" --profile "$profile" --test-network "${aps[@]}" --joins "$joins" \
 		--timeout "$timeout" --out "$d/measure" || say "the client run ended with an error (its files are kept)"
 	python3 -I "$KIT_DIR/cardsnap.py" take "$iface" "$d/snap" after >/dev/null || true
 	python3 -I "$KIT_DIR/cardsnap.py" diff "$d/snap" before after >"$d/snap/changes.txt" 2>&1 || true

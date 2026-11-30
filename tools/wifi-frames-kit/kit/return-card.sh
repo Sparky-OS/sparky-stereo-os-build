@@ -1,6 +1,7 @@
 #!/bin/bash
 # return-card.sh: undo pass-card.sh. Stops the guest (a power-down asked on QEMU's monitor, then a kill after 90 s),
-# lets vfio-pci go of the card, gives it back to its driver, waits for the interface, brings the recorded connection
+# lets vfio-pci go of the card, gives it back to its driver, waits for the interface, and leaves it disconnected (the
+# Wi-Fi baseline since 2026-11-30: no connection is brought back); originally it brought the recorded connection
 # back (three tries, then NetworkManager's own choice) and says plainly whether each step worked. Exit 1 if not.
 set -euo pipefail
 . "$(dirname -- "$0")/lib.sh"
@@ -49,7 +50,8 @@ else
 	fail=1
 fi
 if [ "$fail" = 0 ]; then
-	nm_reconnect "$iface" "$before" || fail=1
+	nmcli device set "$iface" managed yes >/dev/null 2>&1 || true
+	say "$(nm_leave_disconnected "$iface" "$before")"
 fi
 rm -rf -- "${KIT_STATE_DIR:?}/card"
 rm -f -- "$state"

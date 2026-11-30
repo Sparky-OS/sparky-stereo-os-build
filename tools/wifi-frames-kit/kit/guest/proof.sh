@@ -149,7 +149,7 @@ home_profile() {
 
 measure() { # OUT JOINS AP-ARGS...
 	local out=$1 joins=$2; shift 2
-	bash "$KIT/measure.sh" --iface "$CARD" --profile home "$@" --joins "$joins" --hold 1 --timeout 15 --out "$out"
+	bash "$KIT/measure.sh" --iface "$CARD" --profile home --test-network "$@" --joins "$joins" --hold 1 --timeout 15 --out "$out"
 }
 
 trace_common_checks() { # T: the trace-joins.sh output folder
@@ -228,6 +228,8 @@ measure-green | measure-red)
 	medium=pass; [ "$scenario" = measure-red ] && medium=drop-auth
 	radios_up "$medium" router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
 	home_profile
+	rc=0; bash "$KIT/measure.sh" --iface "$CARD" --profile home --ap 2.4GHz=$B24 --joins 1 --out "$R/refused" >"$R/refused.txt" 2>&1 || rc=$?
+	check "measure.sh without --test-network refuses the home router with a plain line (exit $rc)" bash -c "test $rc != 0 && grep -q 'client role against the home router is retired' '$R/refused.txt'"
 	measure "$R/measure" 3 --ap 2.4GHz=$B24 --ap 5GHz=$B5
 	measure "$R/measure-wpa_cli" 2 --ap 2.4GHz=$B24 --via wpa_cli
 	cat "$R/medium.log" | tail -n1
@@ -314,8 +316,8 @@ ap-nm)
 	systemctl restart NetworkManager
 	;;
 restore)
-	# the way back to the machine's own network after airwatch's anchor and after peer-join.sh (the A10 was left
-	# disconnected once): wlan0 is connected to "home" first, as a machine with a network of its own
+	# the end of airwatch's anchor and of peer-join.sh on a machine found connected (2026-11-30: the Wi-Fi baseline is
+	# disconnected and no script brings a connection back): wlan0 is connected to "home" first
 	radios_up pass router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
 	home_profile
 	nmcli --wait 30 connection up home >/dev/null 2>&1
@@ -325,21 +327,18 @@ restore)
 	rc=0; MT1019_TEST_SKIP_CONUUID=1 python3 -I -u "$KIT/airwatch.py" --iface "$CARD" --freq 2462 --seconds 5 --card 02:00:00:00:09:00 \
 		--peer 02:00:00:00:09:01 --anchor >"$R/air-restore.txt" 2>&1 || rc=$?
 	cat "$R/air-restore.txt"
-	check "airwatch --anchor: home up again afterwards (exit $rc)" bash -c "test $rc = 0 && grep -q 'before is up again' '$R/air-restore.txt'"
-	check "airwatch --anchor: wlan0 is on home" active_home
+	check "airwatch --anchor: left disconnected, said (exit $rc)" bash -c "test $rc = 0 && grep -q 'left disconnected: it had a connection before the anchor' '$R/air-restore.txt'"
+	check "airwatch --anchor: home not brought back" bash -c "! nmcli -t -f NAME,DEVICE connection show --active | grep -qx home:$CARD"
+	nmcli --wait 30 connection up home >/dev/null 2>&1
+	check "setup again: wlan0 connected to home" active_home
 	rc=0; printf 'mt1019-nowhere\nproof-passphrase-x\n02:00:00:00:09:00\n' | MT1019_TEST_SKIP_CONUUID=1 bash "$KIT/peer-join.sh" \
 		--iface "$CARD" --client nmcli --joins 1 --timeout 8 --deadline 120 >"$R/peer-restore.txt" 2>&1 || rc=$?
 	cat "$R/peer-restore.txt"
-	check "peer-join.sh: back on its own network (exit $rc)" bash -c "test $rc = 0 && grep -q 'peer back on its own network: yes' '$R/peer-restore.txt'"
-	check "peer-join.sh: wlan0 is on home" active_home
+	check "peer-join.sh: left disconnected, said, exit 0 (exit $rc)" bash -c "test $rc = 0 && grep -q 'peer left disconnected: it had a connection when the run started' '$R/peer-restore.txt'"
+	check "peer-join.sh: its baseline line says disconnected, not brought back" grep -q 'peer baseline: disconnected (.*); a connection was up when the run started and is not brought back' "$R/peer-restore.txt"
+	check "peer-join.sh: home not brought back" bash -c "! nmcli -t -f NAME,DEVICE connection show --active | grep -qx home:$CARD"
 	check "peer-join.sh: its own connection recorded by the second reading" grep -q "own connection on $CARD: recorded" "$R/peer-restore.txt"
-	# red: the home access points stop while peer-join.sh runs, so nothing can bring home back: it must say so, exit 5
-	( sleep 4; ip netns pids far | xargs -r kill ) &
-	rc=0; printf 'mt1019-nowhere\nproof-passphrase-x\n02:00:00:00:09:00\n' | bash "$KIT/peer-join.sh" --iface "$CARD" \
-		--client nmcli --joins 1 --timeout 8 --deadline 400 >"$R/peer-restore-red.txt" 2>&1 || rc=$?
-	cat "$R/peer-restore-red.txt"
-	check "peer-join.sh red: NOT RESTORED said, exit 5 (exit $rc)" bash -c "test $rc = 5 && grep -q 'NOT RESTORED' '$R/peer-restore-red.txt'"
-	check "no address in the outputs" bash -c "! grep -h -E '([0-9a-f]{2}:){5}[0-9a-f]{2}' '$R/air-restore.txt' '$R/peer-restore.txt' '$R/peer-restore-red.txt'"
+	check "no address in the outputs" bash -c "! grep -h -E '([0-9a-f]{2}:){5}[0-9a-f]{2}' '$R/air-restore.txt' '$R/peer-restore.txt'"
 	;;
 card)
 	# a real card run (pass-card.sh): the card is this guest's own PCI device, the host feeds the peers
@@ -407,7 +406,7 @@ pass)
 	check "return-card.sh succeeded (exit $rc)" test "$rc" = 0
 	check "the stand-in was asked to power down" grep -q 'system_powerdown received' "$R/stub.log"
 	check "the device is on e1000e again" test "$(drvof)" = e1000e
-	check "the recorded connection is up again" wired_up
+	check "the recorded connection is not brought back, said" bash -c "! nmcli -t -f NAME,DEVICE connection show --active | grep -qx wired-proof:$NIC && grep -q 'left disconnected: it had a connection when the run started' '$R/return.txt'"
 	check "no state left" bash -c "! test -e /run/mt1019-kit/card.state"
 	# red: a pass with the wrong driver named changes nothing; then a pass undone by restore-all.sh
 	rc=0; QEMU=$KIT/guest/vfio-stub.py bash "$KIT/pass-card.sh" --guest "$G" --pci "$P" --driver mt7921e --iface "$NIC" \
@@ -418,7 +417,7 @@ pass)
 	rc=0; bash "$KIT/restore-all.sh" >"$R/restore-all.txt" 2>&1 || rc=$?
 	cat "$R/restore-all.txt"
 	check "restore-all.sh returned the card (exit $rc)" bash -c "test $rc = 0 && test \"$(drvof)\" = e1000e"
-	check "after restore-all the connection is up again" wired_up
+	check "after restore-all the connection is not brought back" bash -c "! nmcli -t -f NAME,DEVICE connection show --active | grep -qx wired-proof:$NIC"
 	;;
 air-green | air-red)
 	medium=pass; [ "$scenario" = air-red ] && medium=drop-auth
@@ -604,7 +603,7 @@ chan-green)
 		check "channel $ch: the station's card as found afterwards" grep -q "station's card baseline: as found" <<<"$blk"
 		check "channel $ch: the access point counted the peer's frames and their level" grep -q -E "access point's side: peer 1 heard \(nl80211 RX frame\): .*auth [0-9]+ \(median -?[0-9]+ dBm" <<<"$blk"
 		check "channel $ch: the ethtool snapshot's channel counter is $f" grep -q -x "channel: $f" "$R/run/ap-ch$ch/snap/before-ethtool.txt"
-		check "channel $ch: the record held all 22 probes" test "$(grep -c '^[pr]:mt1019/' "$R/run/ap-ch$ch/trace/probes.txt")" = 22
+		check "channel $ch: the record held all 24 probes" test "$(grep -c '^[pr]:mt1019/' "$R/run/ap-ch$ch/trace/probes.txt")" = 24
 	done
 	for ch in 149 52; do
 		line=$(awk -v c="## channel $ch " 'index($0, c) == 1 {getline; print; exit}' "$S")
@@ -671,8 +670,9 @@ chan-red)
 	rm -f /etc/NetworkManager/conf.d/95-mt1019-air.conf
 	;;
 ap-back)
-	# the way back after the card's access point (continuation 7): the card connected to the router, ap-test.sh
-	# --serve on channel 6, then the connection waited for and named; red: the router gone before the way back
+	# the end of the card's access point on a machine found connected (2026-11-30: the Wi-Fi baseline is disconnected,
+	# no connection is brought back): green, the home profile with autoconnect off: left disconnected and said; red,
+	# NetworkManager reconnecting by itself (the profile and the device with autoconnect on): caught as NOT as found
 	radios_up pass router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
 	home_profile
 	nmcli --wait 30 connection up home >/dev/null 2>&1
@@ -680,8 +680,10 @@ ap-back)
 	printf 'card 02:00:00:00:00:00\n' | bash "$KIT/ap-test.sh" --serve --iface "$CARD" --band bg --channel 6 \
 		--deadline 20 --out "$R/green" 2>&1 | grep -v '^MT1019-SERVE' >"$R/green.txt"
 	cat "$R/green.txt"
-	check "green: the way back names the connection up again" has "$R/green.txt" 'the connection active before the run is up again \([0-9]+ s\)'
-	check "green: as found afterwards" has "$R/green.txt" 'baseline: as found \(Wi-Fi enabled, state 100'
+	check "green: left disconnected, said" has "$R/green.txt" 'left disconnected: it had a connection when the run started'
+	check "green: the baseline line says disconnected, not brought back" has "$R/green.txt" 'baseline: disconnected \(Wi-Fi enabled, state [0-9]+, autoconnect [a-z]+, no connection\); a connection was up when the run started and is not brought back'
+	check "green: home not brought back" bash -c "! nmcli -t -f NAME,DEVICE connection show --active | grep -qx home:$CARD"
+	nmcli --wait 30 connection up home >/dev/null 2>&1
 	rm -f /run/mt1019-serve-in; mkfifo /run/mt1019-serve-in
 	bash "$KIT/ap-test.sh" --serve --iface "$CARD" --band bg --channel 6 --deadline 150 --out "$R/red" \
 		</run/mt1019-serve-in > >(grep -v '^MT1019-SERVE' >"$R/red.txt") 2>&1 &
@@ -689,12 +691,13 @@ ap-back)
 	exec 7>/run/mt1019-serve-in
 	printf 'card 02:00:00:00:00:00\n' >&7
 	for _ in $(seq 1 60); do grep -q 'access point up' "$R/red.txt" 2>/dev/null && break; sleep 1; done
-	for f in /run/mt1019/hostapd-*.pid; do kill "$(cat "$f")" 2>/dev/null; done
+	# red: another hand brings the home connection up on the card during the run; the end must catch it
+	nmcli --wait 30 connection up home >/dev/null 2>&1
 	exec 7>&-
 	wait "$srv"; sleep 1
 	cat "$R/red.txt"
-	check "red: the way back says the connection is not back, with its state" has "$R/red.txt" 'connection not back \(state [0-9]+\) after 60 s'
-	check "red: not as found afterwards, said" has "$R/red.txt" 'baseline: NOT as found'
+	check "red: a connection brought up by another hand during the run is caught" has "$R/red.txt" 'baseline: NOT as found: a Wi-Fi connection is up after the run'
+	nmcli connection down home >/dev/null 2>&1
 	check "no address in the results" bash -c "! grep -r -E '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' '$R/green' '$R/red'"
 	check "no connection identifier (UUID) in the way back's lines" bash -c "! grep -q -E '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-' '$R/green.txt' '$R/red.txt'"
 	nmcli connection delete home >/dev/null 2>&1; rm -f /run/mt1019-serve-in
@@ -712,6 +715,18 @@ survey)
 	check "survey sampled: the busy-time line" has "$R/series.txt" '^busy time per second: '
 	check "survey sampled: hwsim's flat counters are said to show nothing, not read as an idle channel" has "$R/series.txt" 'counters did not move during the run'
 	check "no address in the survey output" bash -c "! grep -q -E '([0-9a-fA-F]{2}:){5}' '$R/once.txt' '$R/series.txt'"
+	# channel-view.py (continuation 12) on a real kernel: the survey and ethtool parts; hwsim has no mt76 debugfs, so
+	# the MIB part must say it was not read, not fail
+	rc=0; env -u MAIN_SESSION_RUNS_THIS python3 -I "$KIT/channel-view.py" --iface "$CARD" --seconds 2 --out "$R/view-refused.txt" >/dev/null 2>&1 || rc=$?
+	check "channel-view.py refuses without MAIN_SESSION_RUNS_THIS (exit $rc)" test "$rc" != 0
+	rc=0; MAIN_SESSION_RUNS_THIS=1 python3 -I "$KIT/channel-view.py" --iface "$CARD" --seconds 4 --out "$R/view.txt" >/dev/null 2>&1 || rc=$?
+	cat "$R/view.txt"
+	check "channel-view.py: exit 0, samples of the channel in use (exit $rc)" bash -c "test $rc = 0 && test \$(grep -c -E '^mono [0-9.]+, [0-9]+ MHz' '$R/view.txt') -ge 3"
+	check "channel-view.py: no mt76 debugfs here, said, not failed" has "$R/view.txt" '^# MIB words not read: .* has no regidx/regval'
+	check "channel-view.py: the summary written" has "$R/view.txt" '^# [0-9]+ samples; medians per sample: busy'
+	rc=0; MAIN_SESSION_RUNS_THIS=1 python3 -I "$KIT/channel-view.py" --iface "$CARD" --seconds 2 --no-mib --out "$R/view-nomib.txt" >/dev/null 2>&1 || rc=$?
+	check "channel-view.py --no-mib: exit 0, says no MIB word was read (exit $rc)" bash -c "test $rc = 0 && grep -q 'MIB words read: none (--no-mib)' '$R/view-nomib.txt'"
+	check "no address in the channel view" bash -c "! grep -q -E '([0-9a-fA-F]{2}:){5}' '$R/view.txt' '$R/view-nomib.txt'"
 	nmcli connection delete home >/dev/null 2>&1
 	;;
 chan-mirror)

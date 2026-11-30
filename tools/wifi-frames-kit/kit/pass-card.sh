@@ -60,7 +60,7 @@ back_out() { # anything failed before QEMU runs: give the card back at once
 }
 if [ -n "$before" ]; then
 	nmcli connection down uuid "$before" >/dev/null 2>&1 || true
-	say "the connection on $iface taken down (recorded; return-card.sh brings it back)"
+	say "the connection on $iface taken down (recorded; not brought back afterwards: the Wi-Fi baseline is disconnected)"
 fi
 modprobe vfio-pci || { say "modprobe vfio-pci failed"; back_out; }
 echo "$pci" >"$dev/driver/unbind" || { say "the unbind failed"; back_out; }
