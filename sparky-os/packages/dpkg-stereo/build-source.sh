@@ -48,7 +48,8 @@ dpkg-stereo ($VERSION) unstable; urgency=medium
     --repair one line per interpreter, and is refreshed by the first run that
     finds the interpreter. The upgrade moves such items of a kept 'bytecode'
     problem there once, and clears the problem when nothing else is left.
-    Versions 0.1.43 to 0.1.47 are described in the package's CHANGELOG.
+    Carries Lean Code 0.1.33 (0.1.47 carried 0.1.31). Versions 0.1.43 to
+    0.1.47 are described in the package's CHANGELOG.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 30 Nov 2026 06:30:00 +0000
 

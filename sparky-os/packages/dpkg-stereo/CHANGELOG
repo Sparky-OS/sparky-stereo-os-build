@@ -20,6 +20,11 @@
     problem's items whose interpreter is still not installed to the waiting list, once (marker
     /var/lib/dpkg-stereo/bytecode-waiting-v1), and keeps the problem only with what is left; with nothing left it is
     cleared. Waiting rows whose file or source is gone leave the list.
+  * Carries the build tree's Lean Code toolkit 0.1.33 (0.1.47 carried 0.1.31): 0.1.32 reads a .qml file's '@'
+    annotations as QML does (row 825), 0.1.33 leaves GIMP's Goat Exercises and a Python script that opens its own path
+    as authored (rows 137 and 148). The renderer's identity moves with it, so the first run after the upgrade examines
+    the files these rules qualify or leave ("files lean 0.1.33 qualifies first"); nothing else in the toolkit changes
+    here. The toolkit also brings its modules diversioncheck.py, historical.py and reuse.py, which the build gates use.
 
 -------------------------------------------------------------------------------
   Version 0.1.47 (2026-11-22)
