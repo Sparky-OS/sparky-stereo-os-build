@@ -1,0 +1,224 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 30 Nov 2026 04:06:08 -0300
+Subject: [PATCH] wifi: mt76: mt7921: harden the ROC channel-grant handshake
+
+mt7921 has the ROC grant handling that MediaTek hardened for mt7925 in
+openwrt/mt76 ac8e907c ("wifi: mt76: mt7925: harden the ROC channel-grant
+handshake", james-ly huang): the grant event is taken whatever its token,
+so a late grant for an aborted request wakes the waiter of a newer one
+and arms its timer; mt7921_set_roc() returns -EBUSY while a ROC whose
+timer has expired is still marked, and mt7921_mgd_prepare_tx() ignores
+that result, so the authentication frame is sent with no join ROC.
+
+Apply the same changes to mt7921:
+  - ignore a grant whose token differs from the outstanding request, or
+    that arrives with no ROC outstanding;
+  - arm roc_timer before the waiter is woken, since timer_pending() now
+    says that a grant arrived;
+  - latch the token in mt7921_roc_work() and abort with it;
+  - reclaim a stale ROC in mt7921_set_roc() when MT76_STATE_ROC is set
+    but its timer already expired; report an expiry to mac80211 only
+    for a mac80211 ROC (roc_notify);
+  - skip the mgd_prepare_tx/complete_tx ROC pair for the deauth or
+    disassoc that tears a link down (info->was_assoc).
+
+One difference from ac8e907c: mt7921_roc_work() reports the expiry to
+mac80211 only for a mac80211 ROC (roc_notify), the rule ac8e907c's own
+message gives for the stale reclaim.
+
+Link: https://github.com/openwrt/mt76/commit/ac8e907cbaed4189f762d709eda57288c12eab0a
+Link: https://patch.msgid.link/20261106083004.3156085-5-james-ly.huang@mediatek.com
+Assisted-by: Claude Opus 5.5
+---
+ .../net/wireless/mediatek/mt76/mt7921/main.c  | 70 +++++++++++++++++--
+ .../net/wireless/mediatek/mt76/mt7921/mcu.c   | 13 +++-
+ drivers/net/wireless/mediatek/mt76/mt792x.h   |  1 +
+ 3 files changed, 76 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/net/wireless/mediatek/mt76/mt7921/main.c b/drivers/net/wireless/mediatek/mt76/mt7921/main.c
+index 4de2594..0d8a9fe 100644
+--- a/drivers/net/wireless/mediatek/mt76/mt7921/main.c
++++ b/drivers/net/wireless/mediatek/mt76/mt7921/main.c
+@@ -368,6 +368,20 @@ static void mt7921_roc_iter(void *priv, u8 *mac,
+ 	mt7921_mcu_abort_roc(phy, mvif, phy->roc_token_id);
+ }
+ 
++struct mt7921_roc_abort_data {
++	struct mt792x_phy *phy;
++	u8 token;
++};
++
++static void mt7921_roc_token_iter(void *priv, u8 *mac,
++				  struct ieee80211_vif *vif)
++{
++	struct mt792x_vif *mvif = (struct mt792x_vif *)vif->drv_priv;
++	struct mt7921_roc_abort_data *data = priv;
++
++	mt7921_mcu_abort_roc(data->phy, mvif, data->token);
++}
++
+ void mt7921_roc_abort_sync(struct mt792x_dev *dev)
+ {
+ 	struct mt792x_phy *phy = &dev->phy;
+@@ -386,21 +400,30 @@ EXPORT_SYMBOL_GPL(mt7921_roc_abort_sync);
+ 
+ void mt7921_roc_work(struct work_struct *work)
+ {
++	struct mt7921_roc_abort_data data;
+ 	struct mt792x_phy *phy;
++	bool notify;
+ 
+ 	phy = (struct mt792x_phy *)container_of(work, struct mt792x_phy,
+ 						roc_work);
+ 
+ 	mt792x_mutex_acquire(phy->dev);
++	data.phy = phy;
++	data.token = phy->roc_token_id;
++	notify = phy->roc_notify;
+ 	if (!test_and_clear_bit(MT76_STATE_ROC, &phy->mt76->state)) {
+ 		mt792x_mutex_release(phy->dev);
+ 		return;
+ 	}
++
++	/* Before the abort round trip, so that no mgmt_tx joins the dead ROC */
++	if (notify)
++		ieee80211_remain_on_channel_expired(phy->mt76->hw);
++
+ 	ieee80211_iterate_active_interfaces(phy->mt76->hw,
+ 					    IEEE80211_IFACE_ITER_RESUME_ALL,
+-					    mt7921_roc_iter, phy);
++					    mt7921_roc_token_iter, &data);
+ 	mt792x_mutex_release(phy->dev);
+-	ieee80211_remain_on_channel_expired(phy->mt76->hw);
+ }
+ 
+ static int mt7921_abort_roc(struct mt792x_phy *phy, struct mt792x_vif *vif)
+@@ -418,6 +441,32 @@ static int mt7921_abort_roc(struct mt792x_phy *phy, struct mt792x_vif *vif)
+ 	return err;
+ }
+ 
++/* Callers hold the mutex that mt7921_roc_work() takes, so no cancel_work_sync() */
++static void mt7921_roc_stale_reclaim(struct mt792x_phy *phy)
++{
++	struct mt7921_roc_abort_data data = {
++		.phy = phy,
++		.token = phy->roc_token_id,
++	};
++
++	if (!test_bit(MT76_STATE_ROC, &phy->mt76->state) ||
++	    timer_pending(&phy->roc_timer))
++		return;
++
++	timer_delete_sync(&phy->roc_timer);
++	cancel_work(&phy->roc_work);
++
++	if (!test_and_clear_bit(MT76_STATE_ROC, &phy->mt76->state))
++		return;
++
++	ieee80211_iterate_active_interfaces(phy->mt76->hw,
++					    IEEE80211_IFACE_ITER_RESUME_ALL,
++					    mt7921_roc_token_iter, &data);
++
++	if (phy->roc_notify)
++		ieee80211_remain_on_channel_expired(phy->mt76->hw);
++}
++
+ static int mt7921_set_roc(struct mt792x_phy *phy,
+ 			  struct mt792x_vif *vif,
+ 			  struct ieee80211_channel *chan,
+@@ -425,22 +474,27 @@ static int mt7921_set_roc(struct mt792x_phy *phy,
+ 			  enum mt7921_roc_req type)
+ {
+ 	int err;
++	u8 token;
++
++	mt7921_roc_stale_reclaim(phy);
+ 
+ 	if (test_and_set_bit(MT76_STATE_ROC, &phy->mt76->state))
+ 		return -EBUSY;
+ 
++	token = ++phy->roc_token_id;
+ 	phy->roc_grant = false;
++	phy->roc_notify = type == MT7921_ROC_REQ_ROC;
+ 
+-	err = mt7921_mcu_set_roc(phy, vif, chan, duration, type,
+-				 ++phy->roc_token_id);
++	err = mt7921_mcu_set_roc(phy, vif, chan, duration, type, token);
+ 	if (err < 0) {
+ 		clear_bit(MT76_STATE_ROC, &phy->mt76->state);
+ 		goto out;
+ 	}
+ 
+ 	if (!wait_event_timeout(phy->roc_wait, phy->roc_grant, HZ)) {
+-		mt7921_mcu_abort_roc(phy, vif, phy->roc_token_id);
+ 		clear_bit(MT76_STATE_ROC, &phy->mt76->state);
++		timer_delete_sync(&phy->roc_timer);
++		mt7921_mcu_abort_roc(phy, vif, phy->roc_token_id);
+ 		err = -ETIMEDOUT;
+ 	}
+ 
+@@ -1443,6 +1497,9 @@ static void mt7921_mgd_prepare_tx(struct ieee80211_hw *hw,
+ 	u16 duration = info->duration ? info->duration :
+ 		       jiffies_to_msecs(HZ);
+ 
++	if (info->was_assoc)
++		return;
++
+ 	mt792x_mutex_acquire(dev);
+ 	mt7921_set_roc(mvif->phy, mvif, mvif->bss_conf.mt76.ctx->def.chan, duration,
+ 		       MT7921_ROC_REQ_JOIN);
+@@ -1455,6 +1512,9 @@ static void mt7921_mgd_complete_tx(struct ieee80211_hw *hw,
+ {
+ 	struct mt792x_vif *mvif = (struct mt792x_vif *)vif->drv_priv;
+ 
++	if (info->was_assoc)
++		return;
++
+ 	/* Keep the join ROC until the station is authorized, so that it
+ 	 * covers the 4-way handshake. mt7921_mac_sta_event() releases it.
+ 	 */
+diff --git a/drivers/net/wireless/mediatek/mt76/mt7921/mcu.c b/drivers/net/wireless/mediatek/mt76/mt7921/mcu.c
+index 4054600..a789714 100644
+--- a/drivers/net/wireless/mediatek/mt76/mt7921/mcu.c
++++ b/drivers/net/wireless/mediatek/mt76/mt7921/mcu.c
+@@ -149,14 +149,21 @@ mt7921_mcu_uni_roc_event(struct mt792x_dev *dev, struct sk_buff *skb)
+ 	/* should never happen */
+ 	WARN_ON_ONCE((le16_to_cpu(grant->tag) != UNI_EVENT_ROC_GRANT));
+ 
++	duration = le32_to_cpu(grant->max_interval);
++
++	if (grant->tokenid != dev->phy.roc_token_id ||
++	    !test_bit(MT76_STATE_ROC, &dev->phy.mt76->state))
++		return;
++
++	/* timer_pending() signals the grant to mt7921_set_roc() */
++	mod_timer(&dev->phy.roc_timer,
++		  jiffies + msecs_to_jiffies(duration));
++
+ 	if (grant->reqtype == MT7921_ROC_REQ_ROC)
+ 		ieee80211_ready_on_channel(dev->mt76.phy.hw);
+ 
+ 	dev->phy.roc_grant = true;
+ 	wake_up(&dev->phy.roc_wait);
+-	duration = le32_to_cpu(grant->max_interval);
+-	mod_timer(&dev->phy.roc_timer,
+-		  jiffies + msecs_to_jiffies(duration));
+ }
+ 
+ static void
+diff --git a/drivers/net/wireless/mediatek/mt76/mt792x.h b/drivers/net/wireless/mediatek/mt76/mt792x.h
+index d4bbfae..3d88bed 100644
+--- a/drivers/net/wireless/mediatek/mt76/mt792x.h
++++ b/drivers/net/wireless/mediatek/mt76/mt792x.h
+@@ -238,6 +238,7 @@ struct mt792x_phy {
+ 	wait_queue_head_t roc_wait;
+ 	u8 roc_token_id;
+ 	bool roc_grant;
++	bool roc_notify; /* mac80211 expects the expiry of this ROC */
+ };
+ 
+ struct mt792x_irq_map {
+-- 
+2.53.0
+
