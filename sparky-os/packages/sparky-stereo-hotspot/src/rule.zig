@@ -40,7 +40,9 @@ pub const Choice = struct {
     count: u32 = 0, // for .covered: how many networks cover it
 };
 
+// 0 for a frequency outside 2.4 GHz and 5 GHz (a radio may list a sub-1 GHz or a 6 GHz band too)
 pub fn channelOf(freq: u32) u32 {
+    if (freq < 2412 or (freq > 2484 and freq < 5000) or freq >= 5950) return 0;
     if (freq == 2484) return 14;
     if (freq < 2484) return (freq - 2407) / 5;
     return (freq - 5000) / 5;
@@ -74,6 +76,7 @@ pub fn blockStart(channel: u32, width: u32) ?u32 {
 // closer than 5 apart overlap (1, 6, 11 do not).
 pub fn covers(n: Network, channel: u32) bool {
     const p = channelOf(n.freq);
+    if (p == 0) return false;
     if (!is5GHz(p) or !is5GHz(channel)) {
         if (is5GHz(p) != is5GHz(channel)) return false;
         // a 40 MHz network's second channel may lie on either side of its primary (NetworkManager gives no side)
@@ -246,6 +249,12 @@ test "a card limited to 40 MHz, or a block not wholly free, narrows the width" {
     // 161: 149-161 holds 153's network, its pair 157/161 is free
     try std.testing.expectEqual(@as(u32, 161), choose(&t, &two, true, &.{}, 80).?.channel);
     try std.testing.expectEqual(@as(u32, 40), choose(&t, &two, true, &.{}, 80).?.width);
+}
+
+test "a frequency outside 2.4 and 5 GHz is no channel" {
+    try std.testing.expectEqual(@as(u32, 0), channelOf(902));
+    try std.testing.expectEqual(@as(u32, 0), channelOf(5955));
+    try std.testing.expect(!covers(.{ .freq = 902, .width = 20, .strength = 1 }, 165));
 }
 
 test "2.4 GHz: 1, 6 and 11 only, a neighbour within 4 channels covers" {

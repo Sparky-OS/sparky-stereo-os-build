@@ -85,13 +85,24 @@ pub const Bus = struct {
         return v != 0;
     }
 
-    // A property of type s or o
+    // A property of type s
     pub fn getString(self: *Bus, dest: [*:0]const u8, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error![]const u8 {
         var e = sys.BusError{};
         var v: ?[*:0]u8 = null;
         if (sys.sd_bus_get_property_string(self.bus, dest, try self.z(path), iface, name, &e, &v) < 0) return self.fail(&e);
         defer sys.free(v);
         return self.a.dupe(u8, std.mem.span(v.?));
+    }
+
+    // A property of type o (sd_bus_get_property_string reads type s only)
+    pub fn getPath(self: *Bus, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error![]const u8 {
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        if (sys.sd_bus_get_property(self.bus, NM, try self.z(path), iface, name, &e, &reply, "o") < 0) return self.fail(&e);
+        defer _ = sys.sd_bus_message_unref(reply);
+        var p: ?[*:0]const u8 = null;
+        if (sys.sd_bus_message_read_basic(reply.?, 'o', @ptrCast(&p)) <= 0) return error.Bus;
+        return self.a.dupe(u8, std.mem.span(p.?));
     }
 
     // A property of type ao
@@ -205,11 +216,13 @@ pub const Bus = struct {
         try b.uint("channel", ap.channel);
         if (ap.width != 20 or rule.is5GHz(ap.channel)) try b.int("channel-width", @intCast(ap.width));
         try b.end();
-        try b.section("802-11-wireless-security");
-        try b.str("key-mgmt", "wpa-psk");
-        try b.str("psk", ap.psk);
-        try b.uint("psk-flags", 0);
-        try b.end();
+        if (ap.psk.len > 0) {
+            try b.section("802-11-wireless-security");
+            try b.str("key-mgmt", "wpa-psk");
+            try b.str("psk", ap.psk);
+            try b.uint("psk-flags", 0);
+            try b.end();
+        }
         try b.section("ipv4");
         try b.str("method", "shared");
         try b.end();
@@ -277,14 +290,14 @@ pub const Bus = struct {
 
     // The active connection on the device (any profile), or null
     pub fn activeOnDevice(self: *Bus, dev: []const u8) ?[]const u8 {
-        const ac = self.getString(NM, dev, DEV, "ActiveConnection") catch return null;
+        const ac = self.getPath(dev, DEV, "ActiveConnection") catch return null;
         if (std.mem.eql(u8, ac, "/")) return null;
         return ac;
     }
 
     // Does the connection the computer reaches the internet with use this device?
     pub fn uplinkUses(self: *Bus, dev: []const u8) bool {
-        const primary = self.getString(NM, NM_PATH, NM, "PrimaryConnection") catch return false;
+        const primary = self.getPath(NM_PATH, NM, "PrimaryConnection") catch return false;
         if (std.mem.eql(u8, primary, "/")) return false;
         const devs = self.getPaths(primary, ACTIVE, "Devices") catch return false;
         for (devs) |d| if (std.mem.eql(u8, d, dev)) return true;
@@ -293,7 +306,7 @@ pub const Bus = struct {
 
     // The name and password of a running hotspot, from NetworkManager (root only: GetSecrets), for a move
     pub fn ssidAndPsk(self: *Bus, active: []const u8) Error!struct { ssid: []const u8, psk: []const u8 } {
-        const conn = try self.getString(NM, active, ACTIVE, "Connection");
+        const conn = try self.getPath(active, ACTIVE, "Connection");
         var ssid: []const u8 = "";
         var psk: []const u8 = "";
         {
@@ -303,13 +316,14 @@ pub const Bus = struct {
             defer _ = sys.sd_bus_message_unref(r);
             ssid = try self.findValue(r, "802-11-wireless", "ssid");
         }
-        {
+        // an open hotspot has no security setting: NetworkManager answers GetSecrets with an error, and the psk stays ""
+        secrets: {
             const m = try self.method(conn, SETTINGS_CONN, "GetSecrets");
             defer _ = sys.sd_bus_message_unref(m);
             if (sys.sd_bus_message_append_basic(m, 's', "802-11-wireless-security") < 0) return error.Bus;
-            const r = try self.call(m, 0);
+            const r = self.call(m, 0) catch break :secrets;
             defer _ = sys.sd_bus_message_unref(r);
-            psk = try self.findValue(r, "802-11-wireless-security", "psk");
+            psk = self.findValue(r, "802-11-wireless-security", "psk") catch "";
         }
         return .{ .ssid = ssid, .psk = psk };
     }

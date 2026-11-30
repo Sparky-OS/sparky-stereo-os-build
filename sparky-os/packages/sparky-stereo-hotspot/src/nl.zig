@@ -228,8 +228,8 @@ pub fn channelTable(nl: *Nl, a: Allocator, wiphy: u32) Error!Table {
                     while (it.next()) |f| {
                         const mhz = u32le(find(f.data, FREQ_ATTR_FREQ) orelse continue);
                         if (mhz >= 5000 and mhz < 5950) is5 = true;
-                        if (!(mhz < 2500 or (mhz >= 5000 and mhz < 5950))) continue;
                         const ch = rule.channelOf(mhz);
+                        if (ch == 0) continue; // a sub-1 GHz or 6 GHz channel: not a hotspot candidate here
                         var reason: []const u8 = "";
                         if (find(f.data, FREQ_ATTR_DISABLED) != null) reason = "disabled" else if (find(f.data, FREQ_ATTR_RADAR) != null) reason = "radar" else if (find(f.data, FREQ_ATTR_NO_IR) != null) reason = "no-IR";
                         const no_minus = find(f.data, FREQ_ATTR_NO_HT40_MINUS) != null;

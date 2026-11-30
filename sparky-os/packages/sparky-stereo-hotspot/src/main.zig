@@ -402,7 +402,7 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
     const state_text = std.fmt.allocPrint(a, "channel={d}\nwidth={d}\nkind={s}\nstrongest={d}\ncount={d}\nband={s}\nuuid={s}\nexclude={s}\nfirst={d}\n", .{ choice.channel, choice.width, kind_s, choice.strongest, choice.count, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", channelList(a, exclude), if (exclude.len > 0) exclude[0] else choice.channel }) catch "";
     _ = writeFileAtomic(a, statePath(a, iface), state_text);
     if (!quiet) {
-        out(a, "channel={d}\nwidth={d}\nband={s}\nactive={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", active });
+        out(a, "channel={d}\nwidth={d}\nband={s}\nuuid={s}\nactive={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", active });
         sayChoice(a, choice);
     }
     return .{ .channel = choice.channel, .width = choice.width, .kind = choice.kind, .active = active };
@@ -426,7 +426,8 @@ fn cmdStart(a: Allocator, wanted: []const u8) u8 {
         say(a, "LOCAL16", &.{render(a, "LOCAL24", &.{})});
         return 2;
     }
-    if (!validPsk(req.psk)) {
+    // an empty password is an open hotspot, as KDE's hotspot settings allow ("Hotspot password must either be empty or ...")
+    if (req.psk.len > 0 and !validPsk(req.psk)) {
         say(a, "LOCAL16", &.{render(a, "LOCAL25", &.{})});
         return 2;
     }
@@ -470,8 +471,14 @@ fn cmdStart(a: Allocator, wanted: []const u8) u8 {
         if (st >= 30) break; // NM_DEVICE_STATE_DISCONNECTED or further: NetworkManager can use the card
         sleepMs(250);
     }
-    const r = startOnce(a, &bus, w.iface, w.dev, req, &.{}, false) orelse return 1;
-    _ = r;
+    // the internet this computer reaches through the same card is gone once the card serves: said before, kept after
+    const same_card = bus.uplinkUses(w.dev);
+    _ = startOnce(a, &bus, w.iface, w.dev, req, &.{}, false) orelse return 1;
+    if (same_card) {
+        say(a, "LOCAL8", &.{});
+        const sp = statePath(a, w.iface);
+        if (readFile(a, sp, 4096)) |st| _ = writeFileAtomic(a, sp, std.mem.concat(a, u8, &.{ st, "uplink=same\n" }) catch st);
+    }
     return 0;
 }
 
@@ -503,7 +510,9 @@ fn cmdChoose(a: Allocator, wanted: []const u8) u8 {
     };
     out(a, "{s}: {d} networks heard in this scan\n", .{ w.iface, m.nets.len });
     for (m.table.channels, 0..) |c, i| {
+        // the channels a hotspot could take: 1, 6 and 11, and the 5 GHz band plan's 20 MHz channels (36 to 177)
         if (!rule.is5GHz(c.number) and c.number != 1 and c.number != 6 and c.number != 11) continue;
+        if (rule.is5GHz(c.number) and (c.number < 36 or c.number > 177 or (c.number < 149 and (c.number - 36) % 4 != 0) or (c.number >= 149 and (c.number - 149) % 4 != 0))) continue;
         if (!c.usable) {
             out(a, "{s}\n", .{render(a, "LOCAL20", &.{ num(a, c.number), m.table.reasons[i] })});
             continue;
@@ -571,7 +580,6 @@ fn cmdLife(base: Allocator, iface: []const u8) u8 {
     if (!firewallUp(base, iface) and std.mem.eql(u8, bus.unitState("docker.service"), "active"))
         out(base, "Docker runs without its DOCKER-USER chain (its nftables backend): it drops nothing of {s}, no rule added\n", .{iface});
     if (personsFirewall(base, &bus)) |name| keep(base, "firewall", "LOCAL9", &.{ name, iface }, "{\"severity\":\"notice\"}");
-    if (bus.uplinkUses(dev)) keep(base, "no-uplink", "LOCAL8", &.{}, "{\"severity\":\"degraded\"}");
 
     const st0 = readFile(base, statePath(base, iface), 4096) orelse "";
     const ours = field(st0, "uuid") != null and bus.activeByUuid(field(st0, "uuid").?) != null;
@@ -587,6 +595,7 @@ fn cmdLife(base: Allocator, iface: []const u8) u8 {
     if (std.mem.eql(u8, kind, "covered")) keep(base, "covered", "LOCAL2", &.{ num(base, channel), field(st0, "strongest") orelse "0", field(st0, "count") orelse "0" }, "{\"severity\":\"degraded\"}");
     if (std.mem.eql(u8, kind, "person") and !std.mem.eql(u8, field(st0, "count") orelse "0", "0")) keep(base, "covered", "LOCAL4", &.{ num(base, channel), field(st0, "count") orelse "0" }, "{\"severity\":\"degraded\"}");
     if (std.mem.eql(u8, field(st0, "band") orelse "a", "bg")) keep(base, "band24", "LOCAL5", &.{num(base, channel)}, "{\"severity\":\"notice\"}");
+    if (std.mem.eql(u8, field(st0, "uplink") orelse "", "same")) keep(base, "no-uplink", "LOCAL8", &.{}, "{\"severity\":\"degraded\"}");
 
     var tried: std.ArrayList(u32) = .empty;
     var tried_free: bool = std.mem.eql(u8, kind, "free");
@@ -678,12 +687,21 @@ fn noJoinDetails(a: Allocator) []const u8 {
 // Stops the hotspot and starts it again on the next measured channel; null when no channel is left (then it is started
 // again on the first one, so the person's hotspot stays up, and the caller says that no device could join)
 fn move(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, tried: *std.ArrayList(u32), tried_free: *bool) ?u32 {
-    const ac = bus.activeByUuid(uuidFor(a, iface) catch "") orelse return null;
-    const creds = bus.ssidAndPsk(ac) catch return null;
+    const ac = bus.activeByUuid(uuidFor(a, iface) catch "") orelse {
+        errOut(a, "sparky-stereo-hotspot: no move: NetworkManager has no active hotspot of this program on {s}\n", .{iface});
+        return null;
+    };
+    const creds = bus.ssidAndPsk(ac) catch {
+        errOut(a, "sparky-stereo-hotspot: no move: NetworkManager did not give the hotspot's settings: {s}\n", .{bus.last_error});
+        return null;
+    };
     const marker = markerPath(a, iface);
     _ = writeFileAtomic(a, marker, "moving\n");
     defer _ = sys.unlink(marker.ptr);
-    bus.deactivate(ac) catch return null;
+    bus.deactivate(ac) catch {
+        errOut(a, "sparky-stereo-hotspot: no move: NetworkManager did not stop the hotspot: {s}\n", .{bus.last_error});
+        return null;
+    };
     var waited: u32 = 0;
     while (waited < 15_000) : (waited += 250) {
         const st = bus.getU32(dev, "org.freedesktop.NetworkManager.Device", "State") catch 0;
