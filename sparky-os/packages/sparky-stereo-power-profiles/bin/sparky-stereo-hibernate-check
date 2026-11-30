@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Report unavailable hibernation and systemd's failed-hibernate re-suspend."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,10 +14,75 @@ REPAIR = '/usr/libexec/cushion-swap/repair-swap'
 FEEDBACK = Path('/usr/share/sparky/sparky-stereo-cushion-swap/repair-feedback.json')
 LOGIN = ['busctl', '--system', 'call', 'org.freedesktop.login1',
          '/org/freedesktop/login1', 'org.freedesktop.login1.Manager', 'CanHibernate']
+# systemd's own reader of its sleep settings: the main file (the first of /etc, /run, /usr/local/lib and /usr/lib) and
+# every drop-in in systemd's order, each after a "# PATH" line; --tldr leaves out comments and empty lines
+# (systemd-analyze(1), cat-config; systemd-sleep.conf(5), "Configuration Directories and Precedence": drop-ins
+# override the main file, and of the drop-ins "the entry in the file sorted last takes precedence")
+SLEEP_SETTINGS = ['systemd-analyze', 'cat-config', '--tldr', 'systemd/sleep.conf']
+# the edition's packages say who made them in Maintainer (provenance.sh)
+EDITION_MAINTAINER = 'Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>'
+NO = ('0', 'no', 'n', 'false', 'f', 'off')
 
 
 def call(command):
     return subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def sleep_setting(name):
+    """The value systemd's merged sleep settings give NAME in [Sleep], and the file whose line gives it, as
+    (value, path); (None, None) when no file sets it. A reader that fails is an OSError: never guessed."""
+    result = call(SLEEP_SETTINGS)
+    if result.returncode != 0:
+        raise OSError('%s exited %s: %s' % (' '.join(SLEEP_SETTINGS), result.returncode,
+                                            (result.stderr or result.stdout).strip()))
+    value = path = current = section = None
+    for line in result.stdout.splitlines():
+        text = line.strip()
+        if text.startswith('# /'):
+            current, section = text[2:], None
+        elif text.startswith('['):
+            section = text
+        elif section == '[Sleep]' and '=' in text and not text.startswith(('#', ';')):
+            key, _, setting = text.partition('=')
+            if key.strip() == name:
+                value, path = setting.strip(), current
+    return value, path
+
+
+def ours(path):
+    """True when PATH is a file of an edition package exactly as that package installed it. A file of another
+    package, a package's file the person changed, or a file of no package is not ours."""
+    owner = call(['dpkg-query', '-S', path])
+    if owner.returncode != 0:
+        return False
+    packages = set()
+    for line in owner.stdout.splitlines():
+        if line.endswith(': ' + path) and not line.startswith(('diversion by ', 'local diversion ')):
+            packages.update(name.strip() for name in line[:-len(': ' + path)].split(','))
+    for package in sorted(packages):
+        fields = call(['dpkg-query', '-W', '-f', '${Maintainer}\n${Conffiles}\n', package])
+        lines = fields.stdout.splitlines()
+        if fields.returncode != 0 or not lines or lines[0] != EDITION_MAINTAINER:
+            continue
+        try:
+            with open(path, 'rb') as f:
+                digest = hashlib.md5(f.read()).hexdigest()
+        except OSError:
+            return False
+        recorded = [line.split()[1] for line in lines[1:] if len(line.split()) >= 2 and line.split()[0] == path]
+        if not recorded:
+            sums = call(['dpkg-query', '--control-show', package, 'md5sums'])
+            recorded = [line.split()[0] for line in sums.stdout.splitlines()
+                        if line.split()[1:] == [path.lstrip('/')]]
+        return recorded == [digest]
+    return False
+
+
+def sleep_opt_out():
+    """The person forbids hibernation in systemd's sleep settings: AllowHibernation=no, from a file that is not the
+    edition's (row 1024). A setting of the edition's own never counts as the person's."""
+    value, path = sleep_setting('AllowHibernation')
+    return value is not None and value.lower() in NO and path is not None and not ours(path)
 
 
 def clear(key, machine=False):
@@ -33,11 +99,14 @@ def failure(key, message, command, status, output, repair, machine=False):
 
 
 def boot_check():
+    # the person's three opt-outs: noresume on the kernel line, Cushion Swap's settings, and their own systemd sleep
+    # settings (row 1024); each is theirs, read and never changed, and none is a fault to report
     settings = Path('/etc/default/cushion-swap')
     opt_out = {'HIBERNATE=off', 'CUSHION_SWAP=off'}
     if ('noresume' in Path('/proc/cmdline').read_text().split() or
         (settings.is_file() and any(line.partition('#')[0].strip().replace('"', '').replace("'", '') in opt_out
-                                    for line in settings.read_text().splitlines()))):
+                                    for line in settings.read_text().splitlines())) or
+            sleep_opt_out()):
         clear('hibernate-capability', True)
         return 0
     result = call(LOGIN)
