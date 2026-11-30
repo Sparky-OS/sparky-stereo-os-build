@@ -82,7 +82,7 @@ check("right peer: station entry 1 named the attempt's access point",
 check("the station record's state", "entry 1, state none" in r)
 check("the device record: the card's own address, own-MAC index 0", "own address the card's own address, own-MAC index 0" in r)
 check("the BSS record: disabled, another address, the radio's 2412 MHz",
-      "BSS record: disabled, BSSID another address, connection state disconnected, 2412 MHz (the radio's" in r)
+      "BSS record: disabled, BSSID another address, conn_state field 1 (the driver sends !enable), 2412 MHz (the radio's" in r)
 check("no address and no masked name printed in the records line", "addr-" not in r and "card;" not in r and
       not any(c.count(":") == 5 for c in r.split()))
 out = run(build("addr-1"))

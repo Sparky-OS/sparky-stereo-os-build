@@ -400,9 +400,9 @@ def records_text(evs, a, first_frame):
     if bss:
         f = bss["f"]
         freq = f.get("ctxfreq") or f.get("phyfreq")
-        parts.append("BSS record: %s, BSSID %s, connection state %s, %s MHz%s" % (
+        parts.append("BSS record: %s, BSSID %s, conn_state field %d (the driver sends !enable), %s MHz%s" % (
             "enabled" if f.get("enable") == 1 else "disabled", who(label_of(bss, "bssid"), ap_label),
-            "connected" if f.get("enable") == 1 else "disconnected", freq if freq else "?",
+            0 if f.get("enable") == 1 else 1, freq if freq else "?",
             "" if f.get("ctxfreq") else " (the radio's; no channel context)"))
     else:
         parts.append("BSS record: none before the frame")

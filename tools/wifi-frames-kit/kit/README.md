@@ -21,6 +21,7 @@ No script prints or saves an address, a network name of the person's or a secret
 | `peer_steps.py --iface IF --windows FILE` (on the peer, run by peer-join.sh) | nothing (names the step each join stopped at from the journal) | nothing to undo |
 | `sysram-read.py --iface IF --out FILE [--range ADDR:LEN]` | debugfs `regidx` (the driver's variable) for the read, and the L1 remap window as every remapped access does; reads two control words first and last (refuses as "path not proved", exit 3, when either is wrong), then CONN_INFRA pages 0x7c050000-0x7c05ffff and 0x18050000-0x1805ffff only | `regidx` put back at the end |
 | `compare-frames.py --a TRACE[:KIND[:SELECT]] --b ... [--joins]` (no card: reads traces) | nothing | nothing |
+| `timing-read.py --iface IF --out FILE [--watch S --every S]` | debugfs `regidx` for the read (fixed map, no remap window); reads MT_HW_CHIPID first and last and nine timing registers only | `regidx` put back |
 | `pass-card.sh --guest DIR [--pci 0000:06:00.0] [--driver mt7921e] [--iface wlp6s0] [--results DIR]` | the card is handed to a KVM guest without a restart, to run under another kernel: the connection on the interface is taken down (recorded), mt7921e lets go of the card, vfio-pci takes it (refused unless the card is alone in its IOMMU group), QEMU boots DIR's image (snapshot: never written) with the card, the kit, a results folder and the card folder (`/run/mt1019-kit/card`, markers and the guest's throwaway access point secrets) | `return-card.sh`: the guest powered down through QEMU's monitor (killed after 90 s), vfio-pci lets go, mt7921e takes the card back, the interface awaited, the recorded connection brought back; each step said |
 | `card-peer.sh --phase ap5\|ap24 --peer-cmd 'CMD'` | nothing on the station: waits for the guest's access point of that phase and feeds its name, passphrase and BSSID to CMD (peer-join.sh on the A10), then tells the guest to count | nothing to undo |
 | `nl80211probe.py set-antenna IF 0x1\|0x3` | the radio's antenna mask (0x1 = WF0 only); mac80211 takes it only while every interface of the radio is down | the same with 0x3, or a driver reload |
@@ -273,6 +274,49 @@ plus the access point's own lines, which ap-test.sh --serve already counts ("the
 - **Receive time while the card transmitted:** the survey's busy time per second on the A10's channel at the seconds of the card's tries. The samples carry realtime; the card's tries are in the station's kernel lines. 15 transmissions at 1 Mb/s are about 40 ms of air per try.
 - **No energy at all:** busy time at the idle level through the card's tries.
 - If the survey's active time does not move between samples, the A10's driver does not update the channel in use, and the line says that the run shows nothing either way. hwsim does this in the guest.
+
+## The acknowledgement itself: the timing registers, the BSS record first, and tests without a restart (row 1019, eighth continuation)
+
+**Read first: c13 changed nothing, and the peer record was right.** With the management queue moved to AC03 (the set acted: w0 = 0x0600003e), the failure was the same. With the shipped modules the station record named the attempt's access point when the frame left. So neither the queue nor a wrong peer decides.
+
+**T1, the timing registers, read only** (timing-read.py, no module load, no restart).
+- In v7.3.4 the driver writes SIFS, the slot and the CCK and OFDM acknowledgement timeouts only in `mt792x_mac_set_timeing()` (mt792x_mac.c:35-75).
+- That is called from `mt7921_set_channel()`, which mac80211 does not reach for a channel-context driver, and from the coverage-class setter. SIFS is taken from `phy->mt76->chandef`.
+- Read what the hardware holds:
+```
+sudo env MAIN_SESSION_RUNS_THIS=1 python3 -I timing-read.py --iface wlp6s0 --out EVENING/timing-24.txt      # connected on 2.4 GHz
+sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENING/t5 -- sh -c '
+  env MAIN_SESSION_RUNS_THIS=1 python3 -I timing-read.py --iface wlp6s0 --out EVENING/timing-5.txt --watch 90 --every 0.05 &
+  env MAIN_SESSION_RUNS_THIS=1 bash measure.sh --iface wlp6s0 --profile HOME --ap 5GHz=BSSID5 --joins 2 --out EVENING/t5/measure; wait'
+```
+- The watch prints each change with its CLOCK_MONOTONIC stamp, the clock of the trace, so a change at a join's channel switch lines up with it. Each read wakes the chip, so the watch keeps it awake for its 90 s.
+- **What a result means:**
+  - SIFS 10 µs while the card works on 5 GHz, or acknowledgement timeouts shorter than the driver's (CCK 231 µs, OFDM 60 µs), is turnaround timing nobody set for that band;
+  - the driver's values for each band, set at each switch, clear the timing registers.
+
+**T2, the set c14-v7.3.4+bss-before-sta** (one module load, no restart): `swap-modules.sh /var/lib/sparky-lanes/mt7922-frames-1019/linux-side/sets/c14-v7.3.4+bss-before-sta`, then the three roles with trace-joins.sh, then `restore-modules.sh`.
+- For a client, mt7921 sends the BSS record at station add, before the station record and before the authentication. That is where it sent it until 1b97dd17 ("mt76: mt7921: fix sta_state incorrect implementation", Sean Wang, 2021-06-12), and where mt7925 sends it ("should update bss info before STA add"). The association-time call stays.
+- A test, not a fix. In the binary, `mt7921_mac_sta_add` in mt7921-common.ko calls `mt76_connac_mcu_uni_add_bss` once (none in c0).
+- **It counts as loaded and acting** when each attempt's records line reads "BSS record: enabled, BSSID the attempt's access point" (an `mt1019_addbss enable=1` before the attempt's `mt1019_starec`).
+- **Outcomes:**
+  - joins and acknowledgements working: the firmware needs the BSS before the first frame;
+  - the same failure: it does not;
+  - a new failure: restore.
+
+**T3, the coverage class** (nl80211, no module load, no restart).
+- `iw phy PHY set coverage 0` makes the driver write the timing registers now, for the band `phy->mt76->chandef` holds. Read T1 before and after, then a 5 GHz join and the mirror on channel 1.
+- `iw phy PHY set coverage 10` lengthens both acknowledgement timeouts by 30 µs.
+- Undo: coverage 0 writes the driver's values, not the ones found. The values found come back only with a reload of the shipped driver (`rmmod mt7921e && modprobe mt7921e`, no restart).
+- It separates "an acknowledgement arrives after the card stopped waiting" (a longer timeout helps) from "it never arrives at the card" (no change).
+
+**T4, the card's power saving off for one run.**
+- `cat` then `echo 0 >` `/sys/kernel/debug/ieee80211/PHY/mt76/deep-sleep`, and the same for `runtime-pm` (mt7921/debugfs.c:283, 289).
+- Undo: write back the value read. The kit's cardsnap.py records both before and after.
+- It separates a receiver held asleep or late after its own transmission from a timing or front-end fault.
+
+**Already in the kit, not run yet:** WF0 alone (`nl80211probe.py set-antenna wlp6s0 0x1`, radio off and on; undo 0x3). The 5 GHz receive levels of today's c13 run read chain 0 -55 against chain 1 -68 dBm (2.4 GHz: -56 and -55).
+
+**Not proposed:** an RTS threshold change. No frame was sent with protection (descriptor RTS bit 0 in 7,778 descriptors), the firmware reported no RTS timeout in 1,259 status records, and the threshold set at start is 2347 bytes (mt7921/init.c:80).
 
 ## Proof without the card
 
