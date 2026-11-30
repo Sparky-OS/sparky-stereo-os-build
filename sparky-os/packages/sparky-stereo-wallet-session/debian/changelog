@@ -1,3 +1,24 @@
+sparky-stereo-wallet-session (0.2.9) unstable; urgency=medium
+
+  * The carry waits for the person's answer (queue row 1031). An automatic login unlocks
+    neither GNOME Keyring's saved collections nor KDE Wallet: the carry asks for each in that
+    store's own password window (Secret Service Unlock and Prompt), the old store first, and
+    waits, with no time limit and no polling, for the store's Prompt.Completed and
+    CollectionChanged signals. In an automatic login it starts KDE Wallet through KDE's own
+    activation file instead of waiting 25 seconds for a PAM instance that never comes. Once
+    both are open the carry runs as before. GNOME Keyring writes its prompt's unlock options
+    into the keyring file when the person opens it, so the old files are fingerprinted from
+    that moment.
+  * When a window is refused or closed, the store leaves the session, or the session ends, the
+    carry ends without a failed unit and keeps a notice (not a failure) that the saved passwords
+    will be carried when that store is opened, with an action that asks again; the next login
+    asks again. While a window waits nothing is kept: an earlier record of the carry, such as
+    0.2.8's failure, is cleared when the window appears. Real failures stay said and kept as before.
+  * The carry's unit is Type=exec: a waiting carry holds no start job, and the end of the session
+    is a clean stop (systemd.service(5)).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 30 Nov 2026 17:00:00 +0000
+
 sparky-stereo-wallet-session (0.2.8) unstable; urgency=medium
 
   * The wallet as Daniel accepted it on 2026-11-29 (queue rows 66 and 683), without its development

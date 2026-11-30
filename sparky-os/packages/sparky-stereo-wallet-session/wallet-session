@@ -178,6 +178,134 @@ def wait_for_wallet(bus, name, timeout):
     raise RouteError('wallet-did-not-register-after-login')
 
 
+def start_wallet_for_person(bus):
+    # An automatic login gives KDE's PAM module no password, so no PAM instance will register.
+    # KDE Wallet's own activation file starts the daemon; the bus's own start limit ends a failed start.
+    if not display_ready(bus):
+        raise RouteError('graphical-display-unavailable')
+    bus.call_blocking('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                      'StartServiceByName', 'su', (WALLET, 0), timeout=600)
+    verify_executable(bus, WALLET, '/usr/bin/ksecretd')
+
+
+def open_store(bus, name, collections):
+    """Wait, for as long as it takes, for the person to open the locked COLLECTIONS of the store NAME.
+
+    The store asks in its own password window (Secret Service Unlock and Prompt): KDE Wallet's for the wallet,
+    GNOME Keyring's for the saved passwords an automatic login could not unlock. Returns None once they are
+    unlocked, or why they were not opened: the window refused or closed (Prompt.Completed, dismissed),
+    the store gone from the session bus, or the session ending.
+    """
+    from wallet_carry import ABSENT, COLLECTION, PROPERTIES, ROOT, SERVICE
+
+    owner = bus.get_name_owner(name)
+
+    def locked():
+        return [path for path in collections
+                if bus.call_blocking(owner, path, PROPERTIES, 'Get', 'ss', (COLLECTION, 'Locked'), timeout=25)]
+
+    waiting = locked()
+    if not waiting:
+        return None
+    # Only a wait loads PyGObject: a login whose stores PAM opened starts its desktop as before.
+    import signal
+    from gi.repository import GLib, GLibUnix
+
+    # The store's window is the question now: an earlier record of this carry is not kept while it waits.
+    clear_carry_problem()
+    loop = GLib.MainLoop()
+    outcome = []
+
+    def finish(reason):
+        if not outcome:
+            outcome.append(reason)
+            loop.quit()
+        return GLib.SOURCE_REMOVE
+
+    def changed(path):
+        if path in waiting and not locked():
+            finish(None)
+
+    def owner_changed(_name, _old, new):
+        if not new:
+            finish('store-left-the-session')
+
+    def completed(dismissed, _result):
+        finish('window-refused' if dismissed else None)
+
+    receivers = [
+        bus.add_signal_receiver(changed, 'CollectionChanged', SERVICE, owner, ROOT),
+        bus.add_signal_receiver(owner_changed, 'NameOwnerChanged', 'org.freedesktop.DBus',
+                                'org.freedesktop.DBus', '/org/freedesktop/DBus', arg0=name),
+    ]
+    # The session's end stops this unit: until the store opens, that ends the wait, not the account's carry.
+    sources = [GLibUnix.signal_add(GLib.PRIORITY_HIGH, number, finish, 'session-ended')
+               for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)]
+    try:
+        service = dbus.Interface(bus.get_object(owner, ROOT, introspect=False), SERVICE)
+        _unlocked, prompt = service.Unlock(waiting, signature='ao')
+        if not locked():
+            finish(None)
+        elif prompt == ABSENT:
+            raise RouteError('collection-locked')
+        else:
+            receivers.append(bus.add_signal_receiver(completed, 'Completed', 'org.freedesktop.Secret.Prompt',
+                                                     owner, prompt))
+            dbus.Interface(bus.get_object(owner, prompt, introspect=False),
+                           'org.freedesktop.Secret.Prompt').Prompt('', signature='s')
+            if not outcome:
+                loop.run()
+    finally:
+        for source in sources:
+            GLib.source_remove(source)
+        for receiver in receivers:
+            receiver.remove()
+    if outcome[0] is None and locked():
+        raise RouteError('collection-locked')
+    return outcome[0]
+
+
+def persisted_collections(bus, name):
+    from wallet_carry import PROPERTIES, ROOT, SERVICE
+
+    owner = bus.get_name_owner(name)
+    collections = bus.call_blocking(owner, ROOT, PROPERTIES, 'Get', 'ss', (SERVICE, 'Collections'), timeout=25)
+    volatile = bus.call_blocking(owner, ROOT, SERVICE, 'ReadAlias', 's', ('session',), timeout=25)
+    return [path for path in collections if path != volatile]
+
+
+def default_collection(bus, name):
+    from wallet_carry import ABSENT, ROOT, SERVICE
+
+    path = bus.call_blocking(bus.get_name_owner(name), ROOT, SERVICE, 'ReadAlias', 's', ('default',), timeout=25)
+    if path == ABSENT:
+        raise RouteError('no-default-collection')
+    return [path]
+
+
+def keep_waiting(store, reason):
+    import json
+
+    print(f'Sparky Wallet carry waits for the person to open {store}: {reason}', flush=True)
+    message, label = ('LOCAL11', 'LOCAL12') if store == 'GNOME Keyring' else ('LOCAL9', 'LOCAL10')
+    executable = '/usr/bin/sparky-stereo-problems'
+    action = {'id': 'open', 'label': [label],
+              'command': ['/usr/bin/systemctl', '--user', 'start', 'sparky-wallet-carry.service']}
+    command = [executable, 'keep', '--person', '--quiet', '--severity', 'notice',
+               '--action', json.dumps(action), PACKAGE, 'carry', message]
+    import signal
+
+    # At a logout systemd signals the unit's whole cgroup: the notice is written first (the engine inherits the hold).
+    held = {number: signal.signal(number, signal.SIG_IGN) for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+    try:
+        status = os.spawnv(os.P_WAIT, executable, command)
+    finally:
+        for number, handler in held.items():
+            signal.signal(number, handler)
+    if status != 0:
+        raise RouteError('could-not-keep-the-waiting-notice')
+
+
 def wait_for_wallet_save(target, collection, since):
     from pathlib import Path
     from wallet_carry import COLLECTION
@@ -232,7 +360,21 @@ def run_carry(bus):
                       'org.freedesktop.DBus', 'StartServiceByName',
                       'su', (PUBLIC, 0), timeout=20)
     verify_executable(bus, PUBLIC, '/usr/bin/gnome-keyring-daemon')
-    wait_for_wallet(bus, WALLET, 25)
+    reason = open_store(bus, PUBLIC, persisted_collections(bus, PUBLIC))
+    if reason is not None:
+        keep_waiting('GNOME Keyring', reason)
+        return
+    # GNOME Keyring writes its prompt's unlock options into the keyring file when the person opens it
+    # (gkm-wrap-prompt.c), so the files are compared, and recorded, from the moment the old store is open.
+    fingerprint = original_fingerprint()
+    if os.spawnv(os.P_WAIT, ACTIVATE, [ACTIVATE, '--automatic']) == 0:
+        start_wallet_for_person(bus)
+    else:
+        wait_for_wallet(bus, WALLET, 25)
+    reason = open_store(bus, WALLET, default_collection(bus, WALLET))
+    if reason is not None:
+        keep_waiting('KDE Wallet', reason)
+        return
     with Provider(bus, PUBLIC) as source, Provider(bus, WALLET) as target:
         copied = carry(source, target, lambda: original_fingerprint() == fingerprint,
                        lambda path, since: wait_for_wallet_save(target, path, since))
@@ -281,7 +423,9 @@ def main():
         if operation == 'activate':
             activate(dbus.SessionBus())
         elif operation == 'carry':
-            run_carry(dbus.SessionBus())
+            from dbus.mainloop.glib import DBusGMainLoop
+
+            run_carry(dbus.SessionBus(mainloop=DBusGMainLoop()))
         elif operation == 'seed-live':
             seed_live_wallet()
         else:

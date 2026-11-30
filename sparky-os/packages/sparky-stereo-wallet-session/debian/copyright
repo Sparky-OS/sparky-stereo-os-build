@@ -4,6 +4,12 @@ Source: https://github.com/Sparky-OS/sparky-stereo-os-build
 
 Files: *
 Copyright: 2026 Daniel Campos Ramos and Sparky Stereo OS contributors
+Comment: The carry waits for each store through the Secret Service signals of KDE
+ Wallet's ksecretd (Prompt.Completed and CollectionChanged; Slava Aseev and the KDE
+ Wallet contributors, KF 6.32) and of GNOME Keyring (Stef Walter and the GNOME
+ Keyring contributors, 51.1), and follows the pattern of KDE Wallet's own kwalletd6
+ Secret Service client (Marco Martin): CollectionChanged, then the collection's
+ Locked property. The package and its first rig come from queue row 66's lane.
 License: GPL-3+
  The complete text of the GNU General Public License is in
  /usr/share/common-licenses/GPL-3. You may use version 3 or a later version.

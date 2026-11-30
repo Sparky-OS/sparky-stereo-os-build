@@ -4,5 +4,5 @@ After=plasma-kwallet-pam.service
 PartOf=graphical-session.target
 
 [Service]
-Type=oneshot
+Type=exec
 ExecStart=/usr/libexec/sparky-stereo-wallet-session/wallet-session carry
