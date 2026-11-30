@@ -285,7 +285,7 @@ fn measure(a: Allocator, bus: *nm.Bus, dev: []const u8, ifindex: u32) MeasureErr
 
 // ---- start
 
-const Request = struct { ssid: []const u8 = "", psk: []const u8 = "", channel: u32 = 0 };
+const Request = struct { ssid: []const u8 = "", psk: []const u8 = "", channel: u32 = 0, same_card: bool = false };
 
 fn readRequest(a: Allocator) ?Request {
     const buf = a.alloc(u8, 4096) catch return null;
@@ -378,6 +378,14 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
             return null;
         };
     }
+    const kind_s = switch (choice.kind) {
+        .free => "free",
+        .covered => "covered",
+        .chosen_by_person => "person",
+    };
+    // written before the access point starts: NetworkManager's dispatcher starts the hotspot's life as soon as it is up
+    const state_text = std.fmt.allocPrint(a, "channel={d}\nwidth={d}\nkind={s}\nstrongest={d}\ncount={d}\nband={s}\nuuid={s}\nexclude={s}\nfirst={d}\n{s}", .{ choice.channel, choice.width, kind_s, choice.strongest, choice.count, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", channelList(a, exclude), if (exclude.len > 0) exclude[0] else choice.channel, if (req.same_card) "uplink=same\n" else "" }) catch "";
+    _ = writeFileAtomic(a, statePath(a, iface), state_text);
     const active = bus.startAp(dev, .{ .iface = iface, .ssid = req.ssid, .psk = req.psk, .uuid = uuidFor(a, iface) catch "", .channel = choice.channel, .width = choice.width }) catch {
         say(a, "LOCAL14", &.{bus.last_error});
         return null;
@@ -394,13 +402,6 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
         say(a, "LOCAL14", &.{std.fmt.allocPrint(a, "NetworkManager's reason {d}", .{reason}) catch ""});
         return null;
     }
-    const kind_s = switch (choice.kind) {
-        .free => "free",
-        .covered => "covered",
-        .chosen_by_person => "person",
-    };
-    const state_text = std.fmt.allocPrint(a, "channel={d}\nwidth={d}\nkind={s}\nstrongest={d}\ncount={d}\nband={s}\nuuid={s}\nexclude={s}\nfirst={d}\n", .{ choice.channel, choice.width, kind_s, choice.strongest, choice.count, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", channelList(a, exclude), if (exclude.len > 0) exclude[0] else choice.channel }) catch "";
-    _ = writeFileAtomic(a, statePath(a, iface), state_text);
     if (!quiet) {
         out(a, "channel={d}\nwidth={d}\nband={s}\nuuid={s}\nactive={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", active });
         sayChoice(a, choice);
@@ -472,13 +473,10 @@ fn cmdStart(a: Allocator, wanted: []const u8) u8 {
         sleepMs(250);
     }
     // the internet this computer reaches through the same card is gone once the card serves: said before, kept after
-    const same_card = bus.uplinkUses(w.dev);
-    _ = startOnce(a, &bus, w.iface, w.dev, req, &.{}, false) orelse return 1;
-    if (same_card) {
-        say(a, "LOCAL8", &.{});
-        const sp = statePath(a, w.iface);
-        if (readFile(a, sp, 4096)) |st| _ = writeFileAtomic(a, sp, std.mem.concat(a, u8, &.{ st, "uplink=same\n" }) catch st);
-    }
+    var r = req;
+    r.same_card = bus.uplinkUses(w.dev);
+    _ = startOnce(a, &bus, w.iface, w.dev, r, &.{}, false) orelse return 1;
+    if (r.same_card) say(a, "LOCAL8", &.{});
     return 0;
 }
 
