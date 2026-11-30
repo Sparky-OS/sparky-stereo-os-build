@@ -756,18 +756,30 @@ OTHER_PYC = ('import py_compile, sys\n'
              '        print("FAIL\\t" + c + "\\t" + (type(e).__name__ + ": " + str(e)).replace("\\n", " "), flush=True)\n')
 
 
+def interpreter_name(tag):
+    """The command of a cache tag: cpython-310 is python3.10."""
+    version = tag.replace('cpython-', '')
+    return f'python{version[0]}.{version[1:]}'
+
+
 def recompile_pyc(reals):
     """A projected .py keeps its mtime but not its size, so its byte-compiled files are stale: compile the
     ones that exist again, in place, with the same optimisation level, by the interpreter that made them.
-    Returns what could not be refreshed, each {source, cache, interpreter, reason}: a compile error, a cache that
-    cannot be written, an interpreter that is not installed or that failed (U20: these were dropped before). Python
-    checks a cache against its source's size and time, so a stale cache is not run, only compiled again at each
-    start where the cache folder is not writable."""
+    Returns (failed, waiting, done). FAILED is what could not be refreshed, each {source, cache, interpreter,
+    reason}: a compile error, a cache that cannot be written, an interpreter that is installed and failed (U20: these
+    were dropped before). WAITING is each cache of an interpreter that is not installed, {source, cache, interpreter,
+    name, opt}: nothing loads it while that interpreter is absent, so it is not a failed refresh (row 1024); it is
+    kept in the waiting list and refreshed when the interpreter is installed (settle_bytecode). DONE is every cache
+    compiled again. Python checks a timestamp-based cache against its source's size and time (and a checked
+    hash-based one against the source's hash), so a stale cache is not run, only compiled again at each start where
+    the cache folder is not writable."""
     import py_compile
     import importlib.util
     own = importlib.util.cache_from_source('x.py').rsplit('.', 2)[-2]      # e.g. cpython-314
     other = {}
     failed = []
+    waiting = []
+    done_caches = []
     for real in reals:
         d, base = os.path.split(real)
         stem = base[:-3]
@@ -788,18 +800,17 @@ def recompile_pyc(reals):
             if impl == own:
                 try:
                     py_compile.compile(real, cfile=os.path.join(cache, name), doraise=True, optimize=opt)
+                    done_caches.append(os.path.join(cache, name))
                 except Exception as e:      # PyCompileError, and OSError for a cache that cannot be written
                     failed.append({'source': real, 'cache': os.path.join(cache, name), 'interpreter': own,
                                    'reason': error_line(e)})
             else:
                 other.setdefault(impl, []).append((real, os.path.join(cache, name), opt))
     for impl, items in other.items():
-        version = impl.replace('cpython-', '')
-        name = f'python{version[0]}.{version[1:]}'
+        name = interpreter_name(impl)
         exe = shutil.which(name)
         if not exe:
-            failed += [{'source': a, 'cache': c, 'interpreter': impl, 'reason': f'{name} is not installed'}
-                       for a, c, _ in items]
+            waiting += [{'source': a, 'cache': c, 'interpreter': impl, 'name': name, 'opt': o} for a, c, o in items]
             continue
         args = [x for it in items for x in (it[0], it[1], str(it[2]))]
         try:
@@ -813,6 +824,7 @@ def recompile_pyc(reals):
             parts = line.split('\t', 2)
             if parts[0] == 'OK' and len(parts) >= 2:
                 done.add(parts[1])
+                done_caches.append(parts[1])
             elif parts[0] == 'FAIL' and len(parts) == 3:
                 done.add(parts[1])
                 failed.append({'source': next((a for a, c, _ in items if c == parts[1]), ''), 'cache': parts[1],
@@ -822,7 +834,94 @@ def recompile_pyc(reals):
                 tail = (err.strip().splitlines() or [''])[-1]
                 failed.append({'source': a, 'cache': c, 'interpreter': impl,
                                'reason': f'{name} exited {rc}' + (f': {tail}' if tail else '')})
+    return failed, waiting, done_caches
+
+
+# Byte-compiled files of an interpreter that is not installed (row 1024): no program loads them while it is absent, so
+# they are not a failed refresh and not a problem; they wait here, one row per file, and are refreshed by the first
+# dpkg-stereo run (the post-invoke after the dpkg run that installs the interpreter, or --repair) that finds it.
+BYTECODE_WAITING = 'bytecode-waiting.tsv'
+BYTECODE_WAITING_COLS = ('cache', 'source', 'interpreter', 'name', 'opt')
+# the one-time move of a kept 'bytecode' problem's missing-interpreter items into the list (0.1.47 kept them)
+BYTECODE_WAITING_MIGRATION = 'bytecode-waiting-v1'
+MISSING_INTERPRETER = r'(python\d+\.\d+) is not installed'      # 0.1.47's reason for such a cache
+
+
+def note_waiting(P, waiting=(), done=(), failed=()):
+    """WAITING added to the waiting list; DONE (refreshed) and FAILED (now a problem) leave it."""
+    path = P.state(BYTECODE_WAITING)
+    rows = read_table(path, BYTECODE_WAITING_COLS)
+    before = dict(rows)
+    for i in waiting:
+        rows[i['cache']] = {'cache': i['cache'], 'source': i['source'], 'interpreter': i['interpreter'],
+                            'name': i.get('name') or interpreter_name(i['interpreter']), 'opt': str(i.get('opt', 0))}
+    for c in list(done) + [i['cache'] for i in failed]:
+        rows.pop(c, None)
+    if rows == before:
+        return
+    if rows:
+        write_table(path, BYTECODE_WAITING_COLS, rows)
+    elif os.path.exists(path):
+        os.unlink(path)
+
+
+def refresh_bytecode(P, reals):
+    """The byte-compiled files of the projected or restored .py files REALS refreshed: what failed is kept as the
+    'bytecode' problem (the run then exits 1), what waits for an interpreter goes to the waiting list."""
+    failed, waiting, done = recompile_pyc(reals)
+    note_waiting(P, waiting, done, failed)
+    if failed:
+        keep_bytecode(P, failed)
+        FAILED_STEPS.add('bytecode')
     return failed
+
+
+def settle_bytecode(P):
+    """After a dpkg run that changed packages, and in --repair: (1) once, a kept 'bytecode' problem's items whose
+    interpreter is still not installed move to the waiting list, and the problem keeps only the rest (it is cleared
+    when nothing is left: 0.1.47 kept such a cache as a failure that no repair could end); (2) the waiting files whose
+    interpreter is installed now are refreshed, and those whose file or source is gone leave the list."""
+    marker = P.state(BYTECODE_WAITING_MIGRATION)
+    if not os.path.exists(marker) and engine(P) is not None:
+        entry = next((e for e in kept_problems(P) if e.get('step') == 'bytecode'), None)
+        if entry is not None:
+            items = [i for i in entry.get('items', []) if isinstance(i, dict) and i.get('cache')]
+            waits = []
+            for i in items:
+                m = re.fullmatch(MISSING_INTERPRETER, str(i.get('reason', '')))
+                if m and not shutil.which(m.group(1)):
+                    waits.append(i)
+            if waits:
+                note_waiting(P, waits)
+                keep_bytecode(P, [i for i in items if i not in waits], replace=True)
+        os.makedirs(os.path.dirname(marker), exist_ok=True)
+        with open(marker, 'w', encoding='utf-8') as f:
+            f.write('kept bytecode items of interpreters that are not installed moved to the waiting list\n')
+    rows = read_table(P.state(BYTECODE_WAITING), BYTECODE_WAITING_COLS)
+    if not rows:
+        return []
+    gone = [c for c, r in rows.items() if not os.path.exists(r['cache']) or not os.path.exists(r['source'])]
+    ready = sorted({r['source'] for c, r in rows.items() if c not in gone and shutil.which(r['name'])})
+    note_waiting(P, done=gone)
+    if not ready:
+        return []
+    return refresh_bytecode(P, ready)
+
+
+def waiting_lines(P, sources=None, lang=None):
+    """The waiting list said one line per interpreter (row 1024): 'WAITING   cpython-310: ...'. SOURCES limits it to
+    those source files (a --verify of some packages)."""
+    rows = read_table(P.state(BYTECODE_WAITING), BYTECODE_WAITING_COLS)
+    by = {}
+    for r in rows.values():
+        if sources is None or r['source'] in sources:
+            by.setdefault((r['interpreter'], r['name']), []).append(r)
+    lines = []
+    for (tag, name), items in sorted(by.items()):
+        said = text('LOCAL108', [len(items), name], lang) if shutil.which(name) \
+            else text('LOCAL107', [len(items), name, name], lang)
+        lines.append(f'WAITING   {tag}: {said}')
+    return lines, sum(len(v) for v in by.values())
 
 
 def keep_bytecode(P, failed, replace=False):
@@ -1081,10 +1180,7 @@ def project_packages(P, names, jobs, image=False, log=print, only=None, known=No
             if path not in kept:
                 left[path] = {'path': path, 'package': name, 'handler': '', 'reason': why}
         left.save()
-    failed = recompile_pyc(pys)
-    if failed:
-        keep_bytecode(P, failed)
-        FAILED_STEPS.add('bytecode')
+    refresh_bytecode(P, pys)
     if done or prebuilt:
         # An upgrade may introduce new settings or new authored text. The next
         # successful online update must refresh HR even on an existing system.
@@ -1578,6 +1674,9 @@ def post_invoke(P, jobs):
     if not full and not again and not unchanged:
         # what this run saw, so the next run that finds dpkg's database and lists as they are now reads neither
         write_packages(P, pkgs)
+    if not unchanged:
+        # byte-compiled files waiting for an interpreter that this dpkg run may have installed (row 1024)
+        settle_bytecode(P)
 
 
 def removed_conffile_back(P, path, rec, db):
@@ -2367,11 +2466,18 @@ def verify(P, names, deep=False):
                 said = text('LOCAL106', [dist]) if beside else text('LOCAL105')
             print(f'EDITED    {path} ({who}) ({said})')
     lost = sum(n for n, _ in unchecked.values())
+    # byte-compiled files of an interpreter that is not installed: information, one line per interpreter (row 1024)
+    mine = None if not names else {P.real(p) for p, r in files.items()
+                                   if r['package'] in names or r['package'].split(':')[0] in names}
+    wait_lines, wait_count = waiting_lines(P, mine)
+    for line in wait_lines:
+        print(line)
     print(f'dpkg-stereo: {len(files) - lost} projected files checked, {bad} problems'
           + (f', {back} in their package\'s own bytes (restored, not projected)' if back else '')
           + f', {built_count} lc1 package manifests checked'
           + (f', {text("LOCAL79", [older])}' if older else '')
           + (f', {text("LOCAL80", [unprojected])}' if unprojected else '')
+          + (f', {text("LOCAL109", [wait_count])}' if wait_count else '')
           + (f', {sum(map(len, waiting.values()))} C and C++ files of {len(waiting)} package versions waiting for '
              f'their .deb (PENDING)' if waiting else '')
           + (f', {lost} files NOT checked against their package (NODEB)' if lost else '')
@@ -2711,10 +2817,7 @@ def restore(P, names, drop_hold=False, pkgs=None, log=print, progress=None, fetc
             said = time.time()
         seen += len(paths)
     files.save()
-    failed = recompile_pyc(pys)
-    if failed:
-        keep_bytecode(P, failed)
-        FAILED_STEPS.add('bytecode')
+    refresh_bytecode(P, pys)
     if log is print and not os.path.exists(P.state(ORPHAN_MIGRATION)):
         # lean files whose record 0.1.28 or older lost and whose original was not at hand yet (0.1.31): restore cannot
         # bring them back, so they are said with the rest, each version with why and what brings them back (ORDER 373)
@@ -3601,10 +3704,7 @@ def migrate_orphans(P, jobs=4, pkgs=None, force=False, fetch=False, kind='orphan
             # conffile it finds changed, so --verify names it where it is (0.1.44 left it with no row at all)
             left[path] = dict(rows[path], reason=PERSON_CHANGED)
     left.save()
-    failed = recompile_pyc(pys)
-    if failed:
-        keep_bytecode(P, failed)
-        FAILED_STEPS.add('bytecode')
+    refresh_bytecode(P, pys)
     again = {p for p, x in plan.items() if x['kind'] == 'package'}
     if again:
         project_packages(P, sorted({rows[p]['package'] for p in again}), jobs, log=quiet, only=again, repair=False,
@@ -4129,9 +4229,15 @@ def repair(P, jobs):
             judge_unrecorded(P, jobs, fetch=True, force=True)
         except Exception as e:
             keep_problem(P, 'project', error_line(e), detail=error_detail(), quiet=True)
+        try:
+            settle_bytecode(P)
+        except Exception as e:
+            keep_problem(P, 'bytecode', error_line(e), detail=error_detail(), quiet=True)
     kept = {e.get('step'): e for e in kept_problems(P)}
     if not kept:
         print(text('LOCAL17'))
+        for line in waiting_lines(P)[0]:
+            print(line)
         return 0
     if P.root == '' and os.geteuid() != 0:
         say('LOCAL23', ['sudo dpkg-stereo --repair'])
@@ -4145,7 +4251,9 @@ def repair(P, jobs):
             elif step == 'conffiles':
                 ok = conffile_events.report(P, sys.modules[__name__], refresh=True)
             elif step == 'bytecode':
-                failed = recompile_pyc(sorted({i['source'] for i in entry.get('items', []) if i.get('source')}))
+                failed, waiting, done = recompile_pyc(sorted({i['source'] for i in entry.get('items', [])
+                                                              if i.get('source')}))
+                note_waiting(P, waiting, done, failed)
                 keep_bytecode(P, failed, replace=True)
                 ok = not failed
             elif step == 'fetch-hr':
@@ -4173,6 +4281,8 @@ def repair(P, jobs):
             left += 1
             again = next((e for e in kept_problems(P) if e.get('step') == step), entry)
             print(text('LOCAL20', [[STEPS.get(step, 'LOCAL3')], problem_text(again)]))
+    for line in waiting_lines(P)[0]:
+        print(line)
     return 1 if left else 0
 
 

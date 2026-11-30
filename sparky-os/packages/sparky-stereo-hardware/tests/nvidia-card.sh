@@ -94,6 +94,7 @@ run() { PATH=$T/bin:$PATH SPARKY_STEREO_SYSFS=$T/sys SPARKY_STEREO_HARDWARE_SETU
 have() { cut -f1 "$T/installed" | sort | tr '\n' ' '; }
 record() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["message"], d.get("args"))' "$1" 2>/dev/null || echo none; }
 kept() { record "$T/root/var/lib/sparky-stereo-problems/sparky-stereo-hardware_nvidia-card.json"; }
+more() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("more"))' "$T/root/var/lib/sparky-stereo-problems/sparky-stereo-hardware_nvidia-card.json" 2>/dev/null || echo none; }
 told() { record "$T/root/run/sparky-stereo-problems/sparky-stereo-hardware_nvidia-card-told.json"; }
 S=$T/root/var/lib/sparky-stereo-hardware
 
@@ -117,6 +118,7 @@ image; card intel; echo sparky-stereo-desktop > "$T/also"
 run auto >/dev/null 2>&1; rc=$?
 check "the removal would take a package that is not NVIDIA's: nothing removed, exit status 1" "$rc:$(have | wc -w)" "1:16"
 check "kept by the engine, naming the package" "$(kept)" "LOCAL121 ['sparky-stereo-desktop']"
+check "(row 1024) it says what ends it: Repair or the next start, once that package no longer stands in the way" "$(more)" "[['LOCAL214', 'sparky-stereo-desktop']]"
 check "not settled, so the next start looks again" "$([ -e "$S/nvidia-card-settled" ] && echo settled || echo open)" open
 rm -f "$T/also"; run auto >/dev/null 2>&1
 check "the cause gone: removed, and the kept problem is cleared" "$(have | wc -w):$(kept)" "5:none"
@@ -146,6 +148,7 @@ image; card intel; printf 'sparky-stereo-nvidia-driver-lock sparky-stereo-nvidia
 run auto >/dev/null 2>&1; rc=$?
 check "the driver's removal would install a package: nothing removed, exit status 1, not settled" "$rc:$(have | wc -w):$([ -e "$S/nvidia-card-settled" ] && echo settled || echo open)" "1:16:open"
 check "kept by the engine, naming the package it would install" "$(kept)" "LOCAL127 ['sparky-stereo-nvidia-legacy-580xx-driver-lock:all']"
+check "(row 1024) it says what ends it" "$(more)" "[['LOCAL214', 'sparky-stereo-nvidia-legacy-580xx-driver-lock:all']]"
 
 image; card nvidia 2504
 run auto >/dev/null 2>&1

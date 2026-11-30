@@ -51,6 +51,15 @@ with tempfile.TemporaryDirectory() as tmp:
                                                'fixture bus failure' if state['status'] else '')
         if command[0] == 'journalctl':
             return subprocess.CompletedProcess(command, 0, 'Failed to put system to sleep: No space left on device\n', '')
+        # systemd's merged sleep settings as `systemd-analyze cat-config --tldr systemd/sleep.conf` prints them, and
+        # dpkg's answers about the file that sets AllowHibernation (row 1024)
+        if command[:2] == ['systemd-analyze', 'cat-config']:
+            return subprocess.CompletedProcess(command, state.get('sleep_status', 0), state.get('sleep', ''),
+                                               'fixture reader failure' if state.get('sleep_status') else '')
+        if command[0] == 'dpkg-query':
+            out = state.get('dpkg', {}).get(tuple(command[1:]))
+            return subprocess.CompletedProcess(command, 0 if out is not None else 1, out or '',
+                                               '' if out is not None else 'dpkg-query: no path found')
         return real_call(command)
     read_text = Path.read_text
     def read_fixture(path, *args, **kwargs):
@@ -81,6 +90,54 @@ with tempfile.TemporaryDirectory() as tmp:
         state['status'] = 0
         assert module.boot_check() == 0 and not records(True)
         print('PASS the recorded system response explains a failed capability query')
+        # row 1024: the person's own systemd sleep settings forbid hibernation (the station's /etc/systemd/sleep.conf,
+        # a file of 2024 that differs from systemd's), and logind answers "no": their choice, not a fault
+        person = w / 'person-sleep.conf'
+        person.write_text('[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowSuspendThenHibernate=no\nAllowHybridSleep=no\n')
+        state['capability'] = 's "no"\n'
+        state['sleep'] = '# %s\n[Sleep]\nAllowSuspend=no\nAllowHibernation=no\nAllowSuspendThenHibernate=no\nAllowHybridSleep=no\n' % person
+        assert module.boot_check() == 0
+        assert not records(True), records(True)
+        assert person.read_text().count('AllowHibernation=no') == 1
+        print('PASS (row 1024) AllowHibernation=no in the person\'s own sleep settings: no notice, their file untouched')
+        # the same answer from logind without that setting (reason not known): the notice stays, as before
+        state['sleep'] = '# /usr/lib/systemd/sleep.conf.d/50-sparky-hibernate.conf\n[Sleep]\nHibernateDelaySec=2h\n'
+        assert module.boot_check() == 0
+        (problem,) = records(True)
+        assert problem['message'] == 'LOCAL8', problem
+        print('PASS (row 1024) without the person\'s setting the notice is kept as before')
+        # a later drop-in that allows it again wins over the main file (systemd-sleep.conf(5): drop-ins override it)
+        state['sleep'] = ('# %s\n[Sleep]\nAllowHibernation=no\n# /etc/systemd/sleep.conf.d/90-mine.conf\n[Sleep]\n'
+                          'AllowHibernation=yes\n' % person)
+        assert module.boot_check() == 0 and records(True)
+        print('PASS (row 1024) the last file systemd reads decides: a drop-in that allows hibernation is no opt-out')
+        # a setting of the edition's own never counts as the person's: a file of an edition package, as it shipped
+        ours = w / '40-edition.conf'
+        ours.write_text('[Sleep]\nAllowHibernation=no\n')
+        import hashlib
+        digest = hashlib.md5(ours.read_bytes()).hexdigest()
+        state['sleep'] = '# %s\n[Sleep]\nAllowHibernation=no\n' % ours
+        state['dpkg'] = {('-S', str(ours)): 'sparky-stereo-power-profiles: %s\n' % ours,
+                         ('-W', '-f', '${Maintainer}\n${Conffiles}\n', 'sparky-stereo-power-profiles'):
+                             'Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>\n\n',
+                         ('--control-show', 'sparky-stereo-power-profiles', 'md5sums'):
+                             '%s  %s\n' % (digest, str(ours).lstrip('/'))}
+        assert module.boot_check() == 0 and records(True)
+        print('PASS (row 1024) AllowHibernation=no shipped by an edition package is not the person\'s opt-out')
+        # the same file changed by the person is theirs
+        ours.write_text('[Sleep]\n# mine now\nAllowHibernation=no\n')
+        assert module.boot_check() == 0 and not records(True)
+        print('PASS (row 1024) an edition package\'s file the person changed is their own')
+        # a reader that fails is said, never guessed
+        state['sleep_status'] = 1
+        try:
+            module.boot_check()
+            raise AssertionError('a failed reader was not said')
+        except OSError as error:
+            assert 'fixture reader failure' in str(error)
+        state.update(sleep_status=0, sleep='', dpkg={}, capability='s "yes"\n')
+        assert module.boot_check() == 0 and not records(True)
+        print('PASS (row 1024) a sleep settings reader that fails stops the check with its error')
         if os.geteuid() == 0:
             for operation, action in [('suspend-then-hibernate', 'suspend-after-failed-hibernate'),
                                       ('hybrid-sleep', 'suspend-after-failed-hybrid-sleep')]:

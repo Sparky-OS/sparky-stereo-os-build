@@ -31,7 +31,7 @@ const sys = @import("sys.zig");
 const Allocator = std.mem.Allocator;
 const Value = std.json.Value;
 
-pub const version = "0.2.4";
+pub const version = "0.2.5";
 pub const engine_package = "sparky-stereo-problems";
 const support_url = "https://github.com/Sparky-OS/sparky-stereo-os/issues";
 const output_lines = 200;
@@ -1142,6 +1142,18 @@ fn sameMessage(ctx: *Ctx, old: Record, new: Record) Failure!bool {
     return std.mem.eql(u8, old.message, new.message) and std.mem.eql(u8, try argsJson(ctx, old.args), try argsJson(ctx, new.args));
 }
 
+// True when COMMAND is one of REPAIRS, word for word
+fn offers(repairs: []const []const []const u8, command: []const []const u8) bool {
+    outer: for (repairs) |c| {
+        if (c.len != command.len) continue;
+        for (c, command) |x, y| {
+            if (!std.mem.eql(u8, x, y)) continue :outer;
+        }
+        return true;
+    }
+    return false;
+}
+
 // Keeps R in SCOPE: a problem kept again keeps its id, its first time and its hide while its message is the same;
 // a new message makes it a new generation, which shows again where it was hidden. Every keep is in the journal, also
 // one whose record cannot be written (then error.Failed, said)
@@ -1173,8 +1185,15 @@ pub fn keep(ctx: *Ctx, scope: Scope, input: Record) Failure!Record {
             const same = try sameMessage(ctx, old, input);
             r.generation = if (same) old.generation else old.generation + 1;
             r.changed = if (same and old.changed.len > 0) old.changed else now;
-            r.repairs_failed = old.repairs_failed;
-            r.last_repair = old.last_repair;
+            // a failed repair stays the record's evidence only while that repair is still offered: when the package
+            // changed the remedy (a repair that could not clear the problem replaced by a place the person is taken
+            // to, row 1024), the page and the notifier no longer show a failure of a button that is gone
+            if (old.last_repair) |lr| {
+                if (offers(input.repair, lr.command)) {
+                    r.repairs_failed = old.repairs_failed;
+                    r.last_repair = lr;
+                }
+            }
         },
         else => {
             r.id = try randomId(ctx.a);
@@ -1347,9 +1366,21 @@ pub fn repair(ctx: *Ctx, scope: Scope, package: []const u8, key: []const u8) Fai
         const how = try cat(ctx.a, &.{ "pkexec /usr/libexec/sparky-stereo-problems/pkexec-repair repair --", @tagName(scope), " ", package, " ", key });
         return fail(ctx, "LOCAL17", &.{ key, package, how });
     }
-    if (r.repair.len == 0) return fail(ctx, "LOCAL16", &.{ key, package });
+    if (r.repair.len == 0) {
+        // a problem the person finishes at a place in their own session (the record's action) is not repaired by the
+        // computer (row 1024): say where to go, not only that there is no repair command
+        if (r.actions.len > 0 and r.actions[0].label.len > 0 and r.actions[0].label[0] == .string) {
+            const act = r.actions[0];
+            const label = try render(ctx, r.package, act.label[0].string, act.label[1..], null);
+            return fail(ctx, "LOCAL96", &.{ key, package, label.text, try std.mem.join(ctx.a, " ", act.command) });
+        }
+        return fail(ctx, "LOCAL16", &.{ key, package });
+    }
+    // the output of the last command run: kept with the record when the problem is kept again (row 1024)
+    var last_output: []const u8 = "";
     for (r.repair) |command| {
         const ran = try execute(ctx, command);
+        last_output = ran.output;
         if (ran.status == 0) continue;
         const lock = (try lockStore(ctx, scope, dir)) orelse return fail(ctx, "LOCAL15", &.{ key, package, dir, strerror(sys.errno()) });
         defer lock.release();
@@ -1380,7 +1411,7 @@ pub fn repair(ctx: *Ctx, scope: Scope, package: []const u8, key: []const u8) Fai
             again.repairs_failed += 1;
             again.generation += 1;
             const joined = try std.mem.join(ctx.a, " ", r.repair[r.repair.len - 1]);
-            again.last_repair = .{ .time = try nowIso(ctx.a), .command = r.repair[r.repair.len - 1], .status = 0, .output = "" };
+            again.last_repair = .{ .time = try nowIso(ctx.a), .command = r.repair[r.repair.len - 1], .status = 0, .output = last_output };
             const mode: c_uint = if (scope == .person) 0o600 else 0o644;
             if (!try writeFileAtomic(ctx.a, dir, name, try recordJson(ctx, again), mode)) {
                 return fail(ctx, "LOCAL15", &.{ key, package, dir, strerror(sys.errno()) });

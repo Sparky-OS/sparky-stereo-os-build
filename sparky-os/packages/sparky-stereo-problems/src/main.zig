@@ -343,6 +343,13 @@ fn printList(ctx: *Ctx, p: *Parsed) !u8 {
             const rp = try engine.render(ctx, engine.engine_package, "LOCAL23", &.{.{ .string = try std.mem.join(ctx.a, " ", cmd) }}, shown.lang);
             try out.print(ctx.a, "  {s}\n", .{rp.text});
         }
+        // the places the person is taken to, in their own session, with the button's own words (row 1024)
+        for (r.actions) |act| {
+            if (act.label.len == 0 or act.label[0] != .string) continue;
+            const label = try engine.render(ctx, r.package, act.label[0].string, act.label[1..], shown.lang);
+            const ac = try engine.render(ctx, engine.engine_package, "LOCAL97", &.{ .{ .string = label.text }, .{ .string = try std.mem.join(ctx.a, " ", act.command) } }, shown.lang);
+            try out.print(ctx.a, "  {s}\n", .{ac.text});
+        }
         try out.appendSlice(ctx.a, "\n");
     }
     _ = engine.writeAll(1, out.items);

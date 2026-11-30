@@ -1,3 +1,19 @@
+20261130.1~sparky9~0 (2026-11-30)
+  * The hibernation check knows a third opt-out of the person's (row 1024):
+    their own systemd sleep settings forbidding hibernation. It reads
+    systemd's merged settings with systemd's own reader (systemd-analyze
+    cat-config --tldr systemd/sleep.conf: the main file and every drop-in in
+    systemd's order, the last assignment winning), and when AllowHibernation=no
+    comes from a file that is not an edition package's own (a file of no
+    package, another package's, or one the person changed), the notice
+    "Hibernation is unavailable or its availability could not be checked" is
+    cleared and not kept. Their file is read only. A setting of the edition's
+    own never counts as theirs; a reader that fails is kept as the check's own
+    failure. The other cases stay: no swap room, firmware without disk, a
+    capability query that fails.
+  * Missing entry of 20261126.2 (round r1129a, build main 82ac22fdd2): the
+    hibernation boot check is registered with Debian's service helpers.
+
 20261126.1~sparky9~0 (2026-11-26)
   * Keep one hibernation capability problem with a disk-swap repair where it
     applies. Run the capability check at boot.

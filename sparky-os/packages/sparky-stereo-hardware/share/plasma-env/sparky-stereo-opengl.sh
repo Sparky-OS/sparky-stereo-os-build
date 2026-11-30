@@ -21,13 +21,13 @@ if [ -r "$_sp_conf" ] && [ "$(sed -n 's/^desktop=//p' "$_sp_conf" | tail -n1)" =
 	# A failed read is not evidence that KWin will be isolated by systemd.
 	# kreadconfig6's string path can also return zero for an unreadable file.
 	# The subshell keeps IFS, globbing and return status out of startplasma's shell.
+	# A problem kept here has no Repair (row 1024): the override reaches the session only at login, and the text says so.
 	_sp_read_startkderc() (
 		set -f
 		IFS=:
-		_sp_repair='["sh","-c",". /etc/xdg/plasma-workspace/env/sparky-stereo-opengl.sh"]'
 		for _sp_dir in "${XDG_CONFIG_HOME:-$HOME/.config}" ${XDG_CONFIG_DIRS:-/etc/xdg}; do
 			if [ -e "$_sp_dir/startkderc" ] && [ ! -r "$_sp_dir/startkderc" ]; then
-				sparky-stereo-problems keep --person --status 1 --repair "$_sp_repair" \
+				sparky-stereo-problems keep --person --status 1 \
 					sparky-stereo-hardware systemd-boot LOCAL3 "$_sp_dir/startkderc"
 				return 1
 			fi
@@ -37,7 +37,7 @@ if [ -r "$_sp_conf" ] && [ "$(sed -n 's/^desktop=//p' "$_sp_conf" | tail -n1)" =
 			printf '%s\n' "$_sp_value"
 		else
 			_sp_status=$?
-			sparky-stereo-problems keep --person --status "$_sp_status" --repair "$_sp_repair" \
+			sparky-stereo-problems keep --person --status "$_sp_status" \
 				--command '["kreadconfig6","--file","startkderc","--group","General","--key","systemdBoot","--default","true"]' \
 				sparky-stereo-hardware systemd-boot LOCAL2 "$_sp_status"
 			return "$_sp_status"

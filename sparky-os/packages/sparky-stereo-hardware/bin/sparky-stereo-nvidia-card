@@ -120,13 +120,15 @@ purge_checked() {
 			say "left in place: $*; removing them together would install $came"
 			return 0
 		fi
-		sparky-stereo-problems keep --repair "$REPAIR_REMOVE" --output "$(grep -E '^(Inst|Remv|Purg) ' <<<"$plan")" "$PKG" "$KEY" LOCAL127 "$came" >/dev/null 2>&1 || true
+		sparky-stereo-problems keep --repair "$REPAIR_REMOVE" --output "$(grep -E '^(Inst|Remv|Purg) ' <<<"$plan")" \
+			--details "{\"more\":[[\"LOCAL214\",\"$came\"]]}" "$PKG" "$KEY" LOCAL127 "$came" >/dev/null 2>&1 || true
 		say "NVIDIA's driver was not removed: the removal would install $came, which this computer does not have now"
 		return 1
 	fi
 	extra=$(planned <<<"$plan" | while read -r p; do may_leave "$p" || printf '%s ' "$p"; done)
 	if [[ -n $extra ]]; then
-		sparky-stereo-problems keep --repair "$REPAIR_REMOVE" "$PKG" "$KEY" LOCAL121 "${extra% }" >/dev/null 2>&1 || true
+		sparky-stereo-problems keep --repair "$REPAIR_REMOVE" --details "{\"more\":[[\"LOCAL214\",\"${extra% }\"]]}" \
+			"$PKG" "$KEY" LOCAL121 "${extra% }" >/dev/null 2>&1 || true
 		say "NVIDIA's driver was not removed: the removal would also take ${extra% }, which is not part of the driver"
 		return 1
 	fi

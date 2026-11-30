@@ -92,3 +92,5 @@ LOCAL92="請指定用於還原的交換區（在 /etc/initramfs-tools/conf.d/res
 LOCAL93="相關行已隨此問題保存。「修復」會再次啟動該操作，讓電腦再次進入睡眠；如果原因仍在，它會再次失敗。"
 LOCAL94="無法讀取系統日誌（%s）"
 LOCAL95="從那次嘗試的日誌中讀出上一次睡眠失敗的原因並保存（suspend-then-hibernate 和混合睡眠的 ExecStopPost）"
+LOCAL96="問題 %s（%s）沒有電腦可以執行的修復：請在您自己的工作階段中透過 %s 完成（%s）。"
+LOCAL97="在您的工作階段中：%s（%s）"

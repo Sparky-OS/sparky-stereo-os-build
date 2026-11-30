@@ -103,3 +103,6 @@ LOCAL103="diffère de la version par défaut que %s a fournie en dernier : laiss
 LOCAL104="diffère de la version par défaut que %s a fournie en dernier, qui se trouve à côté sous le nom %s : laissé tel quel"
 LOCAL105="diffère de la dernière version par défaut fournie : laissé tel quel"
 LOCAL106="diffère de la dernière version par défaut fournie, qui se trouve à côté sous le nom %s : laissé tel quel"
+LOCAL107="%s fichiers de bytecode Python sont destinés à %s, qui n'est pas installé : aucun programme ne les charge tant qu'il est absent, et ils seront rafraîchis à l'installation de %s (information, pas un problème)"
+LOCAL108="%s fichiers de bytecode Python sont destinés à %s, qui est maintenant installé : la prochaine exécution de dpkg ou dpkg-stereo --repair les rafraîchit"
+LOCAL109="%s fichiers de bytecode Python d'un interpréteur qui n'est pas installé (WAITING, information, non comptés)"

@@ -42,6 +42,19 @@ EOF
 cat > "$S/debian/changelog" <<EOF
 dpkg-stereo ($VERSION) unstable; urgency=medium
 
+  * A byte-compiled file of an interpreter that is not installed is not a
+    failed refresh (row 1024): it waits in
+    /var/lib/dpkg-stereo/bytecode-waiting.tsv, is said by --verify and
+    --repair one line per interpreter, and is refreshed by the first run that
+    finds the interpreter. The upgrade moves such items of a kept 'bytecode'
+    problem there once, and clears the problem when nothing else is left.
+    Carries Lean Code 0.1.33 (0.1.47 carried 0.1.31). Versions 0.1.43 to
+    0.1.47 are described in the package's CHANGELOG.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 30 Nov 2026 06:30:00 +0000
+
+dpkg-stereo (0.1.42) unstable; urgency=medium
+
   * Carry Lean Code 0.1.30 (main's toolkit): the Go adapter for build inputs
     (installed Go files stay as authored). The renderer's identity moves with
     it; nothing else in the toolkit is changed here.

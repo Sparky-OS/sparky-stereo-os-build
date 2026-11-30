@@ -44,6 +44,17 @@ A problem of this boot, such as a failed service, is a new record at every boot;
 `list --over` (C: `ssp_list_over_json`) also lists the dismissed problems of this boot's kind that are not happening now (`"over": true`), which is how the page shows them and how Bring back ends their mark.
 Repairing the machine's problems runs through `pkexec` and the polkit action `org.sparkylinux.sparkystereo.problems.repair`, which runs only `repair` of what root kept.
 
+## Two kinds of remedy (0.2.5, row 1024)
+
+A kept problem names what ends it, and the person must be able to finish that: a button that runs and keeps the problem again tells the person the wrong thing to do.
+
+- **A repair the machine runs** (`--repair JSON`, one or more commands): for a cause the computer can remove itself, such as a step to run again or a file to write. The notifier's and the page's Repair runs it (through `pkexec /usr/libexec/sparky-stereo-problems/pkexec-repair` for the machine's and this boot's problems); a repair that fails, or that runs and finds the problem kept again, is kept as the record's `last_repair` with the command's own output, and a new generation shows the problem again where it was dismissed.
+- **A place the person is taken to** (`--action '{"id":ID,"label":[MESSAGE,ARG...],"command":[...]}'`, Python's `actions=`, C's details `"actions"`): for a cause only the person can remove, such as a maker's program to install with their own password or a choice to make on a settings page. The button's words are the package's own message, rendered in the person's language; the session runs the command as the person (`QProcess::startDetached`), never as root and never behind their back. `list` prints it as "In your session: BUTTON (COMMAND)", and `repair` of such a problem says where it is finished.
+
+A problem has a repair only when that repair can end the cause it reports; otherwise it has an action, or neither and its text says what to do.
+When the cause is gone (the program was installed, the choice was made), the package's own check clears the problem: the person never has to press a second button.
+A record kept again with another remedy drops a failed repair that is no longer offered.
+
 ## Every failed system service
 
 `/usr/lib/systemd/system/service.d/50-sparky-stereo-problems.conf` names `sparky-stereo-problems-failed@%N.service` in `OnFailure=` for every service (systemd.unit(5), "Top level drop-ins with template units"; the handler's own instances have the drop-in masked).

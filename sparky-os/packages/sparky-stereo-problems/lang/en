@@ -92,3 +92,5 @@ LOCAL92="Name the swap area to resume from (RESUME= in /etc/initramfs-tools/conf
 LOCAL93="Its lines are kept with this problem. Repair starts the operation again, which puts the computer to sleep again; if the cause stays, it fails again."
 LOCAL94="the system journal could not be read (%s)"
 LOCAL95="says why the last sleep failed from that attempt's journal and keeps it (the ExecStopPost of suspend-then-hibernate and hybrid sleep)"
+LOCAL96="The problem %s of %s has no repair the computer can run: it is finished in your own session, with %s (%s)."
+LOCAL97="In your session: %s (%s)"
