@@ -1,0 +1,304 @@
+Nov 28 16:32:51 station kernel: mt7921e 0000:06:00.0 wlp6s0: renamed from wlan0
+Nov 29 19:50:57 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:50:57 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:50:57 station kernel: wlp6s0: authenticated
+Nov 29 19:50:57 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:50:57 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 19:50:57 station kernel: wlp6s0: associated
+Nov 29 19:50:57 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 19:51:31 station kernel: wlp6s0: disconnect from AP 02:00:00:00:00:01 for new auth to 02:00:00:00:00:03
+Nov 29 19:51:31 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:51:32 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:51:32 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:51:32 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:51:32 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:51:32 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:51:32 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:51:32 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:51:32 station kernel: wlp6s0: authenticated
+Nov 29 19:51:32 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:51:32 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:51:32 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:51:33 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 19:51:33 station kernel: wlp6s0: associated
+Nov 29 19:51:33 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 19:51:43 station kernel: wlp6s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+Nov 29 19:51:52 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:51:52 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:51:52 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:51:52 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:51:52 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:51:53 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:51:53 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:51:53 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:51:54 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:51:54 station kernel: wlp6s0: authenticated
+Nov 29 19:51:54 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:51:54 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:51:55 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 19:51:55 station kernel: wlp6s0: associated
+Nov 29 19:51:55 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 19:55:42 station kernel: wlp6s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+Nov 29 19:55:50 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:55:50 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:55:50 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:55:50 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:55:50 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 19:55:54 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:55:54 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:55:54 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:55:54 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:55:54 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:55:59 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:55:59 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:55:59 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:55:59 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:56:00 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 19:56:18 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:56:18 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:56:18 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:56:18 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:56:18 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:56:28 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:56:28 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:56:28 station kernel: wlp6s0: authenticated
+Nov 29 19:56:28 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:56:28 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:56:28 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:56:29 station kernel: wlp6s0: association with 02:00:00:00:00:01 timed out
+Nov 29 19:56:44 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:56:44 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:56:44 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:56:44 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:56:44 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:56:54 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:56:54 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:56:54 station kernel: wlp6s0: authenticated
+Nov 29 19:56:54 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:56:54 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 19:56:54 station kernel: wlp6s0: associated
+Nov 29 19:56:54 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 19:57:52 station kernel: wlp6s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+Nov 29 19:57:59 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:57:59 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:57:59 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:57:59 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:57:59 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:58:00 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:58:00 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:58:00 station kernel: wlp6s0: authenticated
+Nov 29 19:58:00 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:58:00 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 19:58:00 station kernel: wlp6s0: associated
+Nov 29 19:58:00 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 19:58:03 station kernel: wlp6s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+Nov 29 19:58:10 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:58:10 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:58:10 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:58:10 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:58:10 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 19:58:15 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:58:15 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:58:15 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:58:15 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:58:15 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:58:20 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:58:20 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:58:20 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:58:20 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:58:20 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:58:25 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:58:25 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:58:25 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:58:25 station kernel: wlp6s0: authenticated
+Nov 29 19:58:25 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:58:25 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:58:25 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:58:25 station kernel: wlp6s0: association with 02:00:00:00:00:01 timed out
+Nov 29 19:58:35 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:58:35 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:58:35 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:58:35 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:58:35 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:58:36 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:58:36 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:58:36 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:58:36 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:58:36 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:58:46 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:58:46 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:58:46 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:58:46 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:58:46 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 19:59:01 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:59:01 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:59:01 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:59:01 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:59:01 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:59:17 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:59:17 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:59:17 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:59:17 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:59:17 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:59:17 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:59:17 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:59:17 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:59:17 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:59:17 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 19:59:22 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:59:22 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:59:22 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:59:22 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:59:22 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:59:23 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:59:23 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:59:23 station kernel: wlp6s0: authenticated
+Nov 29 19:59:23 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:59:24 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:59:24 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 19:59:24 station kernel: wlp6s0: associated
+Nov 29 19:59:24 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 19:59:27 station kernel: wlp6s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+Nov 29 19:59:34 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:59:34 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:59:34 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:59:34 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:59:34 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 19:59:34 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:59:34 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:59:34 station kernel: wlp6s0: authenticated
+Nov 29 19:59:34 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:59:34 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 19:59:34 station kernel: wlp6s0: associated
+Nov 29 19:59:34 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 19:59:38 station kernel: wlp6s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+Nov 29 19:59:45 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 19:59:45 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 19:59:45 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 19:59:45 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 19:59:45 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 19:59:49 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 19:59:49 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 19:59:49 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 19:59:49 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 19:59:49 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:00:03 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:00:03 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:00:03 station kernel: wlp6s0: authenticated
+Nov 29 20:00:03 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:00:04 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 20:00:04 station kernel: wlp6s0: associated
+Nov 29 20:00:04 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 20:00:38 station kernel: wlp6s0: disconnect from AP 02:00:00:00:00:01 for new auth to 02:00:00:00:00:03
+Nov 29 20:00:38 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 20:00:38 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 20:00:38 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 20:00:38 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 20:00:38 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:00:39 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:00:39 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:00:39 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 20:00:39 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 20:00:39 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 20:00:54 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 20:00:54 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 20:00:54 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 20:00:54 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 20:00:54 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:00:54 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:00:54 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:00:54 station kernel: wlp6s0: authenticated
+Nov 29 20:00:54 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:00:54 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 20:00:54 station kernel: wlp6s0: associated
+Nov 29 20:00:54 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 20:00:57 station kernel: wlp6s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+Nov 29 20:01:05 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 20:01:05 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 20:01:05 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 20:01:05 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 20:01:05 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:01:05 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:01:05 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:01:05 station kernel: wlp6s0: authenticated
+Nov 29 20:01:05 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:01:05 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 20:01:05 station kernel: wlp6s0: associated
+Nov 29 20:01:05 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 20:01:08 station kernel: wlp6s0: deauthenticating from 02:00:00:00:00:01 by local choice (Reason: 3=DEAUTH_LEAVING)
+Nov 29 20:01:15 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 20:01:15 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 20:01:15 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 20:01:15 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 20:01:15 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:01:16 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:01:16 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:01:16 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 20:01:16 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 20:01:16 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 20:01:21 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 20:01:21 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 20:01:21 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 20:01:21 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 20:01:21 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:01:22 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:01:22 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:01:22 station kernel: wlp6s0: authenticated
+Nov 29 20:01:22 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:01:22 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 20:01:22 station kernel: wlp6s0: associated
+Nov 29 20:01:22 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 20:07:25 station kernel: wlp6s0: disconnect from AP 02:00:00:00:00:01 for new auth to 02:00:00:00:00:03
+Nov 29 20:07:25 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 20:07:25 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 20:07:25 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 20:07:25 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 20:07:25 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:07:30 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:07:30 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:07:30 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 20:07:30 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 20:07:30 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 20:07:35 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 20:07:35 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 20:07:35 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 20:07:35 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 20:07:35 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:07:36 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:07:36 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:07:36 station kernel: wlp6s0: authenticated
+Nov 29 20:07:36 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:07:36 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 20:07:36 station kernel: wlp6s0: associated
+Nov 29 20:07:36 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01
+Nov 29 20:07:57 station kernel: wlp6s0: disconnect from AP 02:00:00:00:00:01 for new auth to 02:00:00:00:00:03
+Nov 29 20:07:57 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 20:07:57 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 20:07:57 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 20:07:57 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 20:07:57 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:08:01 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:08:01 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:08:02 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 20:08:02 station kernel: wlp6s0: authenticated
+Nov 29 20:08:02 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:08:02 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 2/3)
+Nov 29 20:08:02 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 3/3)
+Nov 29 20:08:03 station kernel: wlp6s0: association with 02:00:00:00:00:01 timed out
+Nov 29 20:08:08 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:08:08 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:08:08 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 2/3)
+Nov 29 20:08:08 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 3/3)
+Nov 29 20:08:08 station kernel: wlp6s0: authentication with 02:00:00:00:00:01 timed out
+Nov 29 20:08:19 station kernel: wlp6s0: authenticate with 02:00:00:00:00:03 (local address=02:00:00:00:00:02)
+Nov 29 20:08:19 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 1/3)
+Nov 29 20:08:19 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 2/3)
+Nov 29 20:08:19 station kernel: wlp6s0: send auth to 02:00:00:00:00:03 (try 3/3)
+Nov 29 20:08:19 station kernel: wlp6s0: authentication with 02:00:00:00:00:03 timed out
+Nov 29 20:08:31 station kernel: wlp6s0: authenticate with 02:00:00:00:00:01 (local address=02:00:00:00:00:02)
+Nov 29 20:08:31 station kernel: wlp6s0: send auth to 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:08:31 station kernel: wlp6s0: authenticated
+Nov 29 20:08:31 station kernel: wlp6s0: associate with 02:00:00:00:00:01 (try 1/3)
+Nov 29 20:08:31 station kernel: wlp6s0: RX AssocResp from 02:00:00:00:00:01 (capab=0x1431 status=0 aid=1)
+Nov 29 20:08:31 station kernel: wlp6s0: associated
+Nov 29 20:08:32 station kernel: wlp6s0: Limiting TX power to 30 (30 - 0) dBm as advertised by 02:00:00:00:00:01

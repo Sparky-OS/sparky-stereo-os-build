@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Unit test of read-trace.py on a synthetic trace whose probe lines follow the kernel's documented output form
+(Documentation/trace/kprobetrace.rst) and whose words follow mt76_connac2_mac.h; no MT7922 needed.
+One attempt: a ROC request (token 7), a grant for token 6 (stale) then token 7 on channel 36 with status 0, three
+tries whose status records say ACK timeout at 17 dBm on antenna 0x1 with the shared-antenna bit, then the timeout."""
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+READER = os.path.join(HERE, "..", "read-trace.py")
+
+
+def line(t, ev, rest, task="wpa_supplicant", pid=245):
+    return "%16s-%-5d [001] d.... %12.6f: %s: %s\n" % (task, pid, t, ev, rest)
+
+
+def txd(pid):
+    w1 = (1 << 31) | (0 << 24) | 5              # long format, own MAC 0, wlan index 5
+    w2 = (1 << 31) | (0 << 4) | 0xb             # FIX_RATE, management, subtype 0xb (auth)
+    w3 = 15 << 11                               # 15 tries left
+    w5 = (1 << 10) | pid                        # status to host, PID
+    w6 = (1 << 2) | ((1 << 6) | 11) << 16       # fixed bandwidth, OFDM 6 Mb/s (mode 1, index 11)
+    return "(mt76_connac_write_hw_txp+0x0/0x1b0 [mt76_connac_lib]) w0=0x0 w1=0x%x w2=0x%x w3=0x%x w5=0x%x w6=0x%x w7=0x0" % (
+        w1, w2, w3, w5, w6)
+
+
+def txs(pid, acked):
+    t0 = (0 if acked else (1 << 16)) | ((1 << 6) | 11)   # ACK_TIMEOUT unless acked, rate OFDM 6
+    t1 = 17                                             # power 17
+    t2 = (1 << 26) | (5 << 16) | 40                      # shared antenna, wcid 5, delay 40
+    t3 = (pid << 24) | 0x1                              # PID, antenna 0x1
+    return "(mt7921_mac_add_txs+0x0/0x150 [mt7921_common]) t0=0x%x t1=0x%x t2=0x%x t3=0x%x t4=0x0" % (t0, t1, t2, t3)
+
+
+def grant(token):
+    return ("(mt7921_mcu_rx_event+0x0/0x2a0 [mt7921_common]) eid=39 option=7 tag=0 bss=0 token=%d status=0 chan=36 "
+            "band=2 bw=0 reqtype=0 dbdc=0 maxint=1000" % token)
+
+
+def build(acked):
+    out = ["# tracer: nop\n"]
+    out.append(line(10.0, "tracing_mark_write", "mt1019-trace: start", "bash", 300))
+    out.append(line(12.000, "rdev_deauth", "phy0, netdev:wlan0(3), bssid: addr-1, reason: 3, local_state_change:0"))
+    out.append(line(14.000, "console", "wlan0: authenticate with addr-1 (local address=card)"))
+    out.append(line(14.001, "drv_mgd_prepare_tx", "phy0 vif:wlan0(2) duration: 0, subtype:0xb0, success:0"))
+    out.append(line(14.002, "mt1019_setroc", "(mt7921_mcu_set_roc+0x0/0x150 [mt7921_common]) freq=5180 duration=1000 type=0 token=7"))
+    out.append(line(14.003, "mt1019_mcurx", grant(6), "irq/90", 90))
+    out.append(line(14.017, "mt1019_mcurx", grant(7), "irq/90", 90))
+    out.append(line(14.017, "drv_return_void", "phy0"))
+    t = 14.018
+    for i, pid in enumerate((10, 11, 12)):
+        out.append(line(t, "console", "wlan0: send auth to addr-1 (try %d/3)" % (i + 1)))
+        out.append(line(t + 0.0005, "mt1019_txd", txd(pid), "kworker/u8:2", 39))
+        out.append(line(t + 0.010, "mt1019_txs", txs(pid, acked and i == 0), "irq/90", 90))
+        if acked:
+            break
+        t += 0.011
+    if acked:
+        out.append(line(14.035, "console", "wlan0: authenticated"))
+    else:
+        out.append(line(t + 0.001, "console", "wlan0: authentication with addr-1 timed out"))
+    return "".join(out)
+
+
+def run(text):
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "trace.txt")
+        with open(p, "w") as fh:
+            fh.write(text)
+        return subprocess.run([sys.executable, "-I", READER, p, "--phy", "phy0", "--netdev", "wlan0"],
+                              capture_output=True, text=True, check=True).stdout
+
+
+def main():
+    fails = 0
+
+    def check(name, cond):
+        nonlocal fails
+        print(("PASS " if cond else "FAIL ") + name)
+        fails += not cond
+
+    red = run(build(acked=False))
+    att = [l for l in red.splitlines() if l.startswith("attempt ")]
+    check("one attempt", len(att) == 1)
+    a = att[0] if att else ""
+    check("ROC wait from prepare_tx to its return: 16 ms", "ROC wait 16 ms" in a)
+    check("request token 7 on 5180 MHz", "req tok 7 5180 MHz type 0" in a)
+    check("both grants listed, the stale token 6 first", a.find("GRANT tok 6") != -1 and a.find("GRANT tok 6") < a.find("GRANT tok 7"))
+    check("grant fields: status 0, channel 36, band 2, length 1000", "GRANT tok 7 st 0 ch 36 band 2 req 0 dbdc 0 len 1000" in a)
+    check("three tries, each with an ACK timeout at power 17, antenna 0x1, shared antenna",
+          a.count("ack-timeout (pwr 17, OFDM 6 Mb/s, ant 0x1, SHARED-ANT, delay 40)") == 3)
+    check("timeout outcome", a.endswith("| timeout"))
+    check("since deauth 2.00 s", "since deauth 2.00 s" in a)
+    green = run(build(acked=True))
+    g = [l for l in green.splitlines() if l.startswith("attempt ")]
+    check("green: answered at try 1 with an acked status", len(g) == 1 and "acked (pwr 17" in g[0] and "answered at try 1" in g[0])
+    print("%d failed" % fails)
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

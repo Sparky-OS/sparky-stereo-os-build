@@ -1,0 +1,392 @@
+#!/usr/bin/env python3
+"""Lay out each Wi-Fi join attempt (client role) and each management reply (access-point role) as one line, from a
+trace recorded by trace-joins.sh (row 1019).
+
+Input: trace.txt (tracefs text output; addresses already replaced by maskmap.py) and, with --kernel, the kernel's own
+lines of the same run (journalctl -k -o short-monotonic). The two are put on one clock with the markers
+"mt1019-trace: start" written to both by trace-joins.sh.
+
+Client role, one line per attempt (an attempt starts at mac80211's "authenticate with", or at cfg80211's rdev_auth
+when the kernel lines are not given), with what came before it:
+  - seconds since the last deauthentication, since the last scan ended (or "scan running"), whether a scheduled
+    scan was on, the low-power state last reported (mt792x lp_event);
+  - the join remain-on-channel: mac80211's drv_mgd_prepare_tx to its drv_return_void (the time the driver waited
+    for the firmware's grant, mt7921/main.c:421-449 in v7.3.4); with the dynamic probes, the request's token and
+    channel, the grant's token, status, channel, band and length, and every abort and timer expiry in the attempt;
+  - each try: its time, and with the probes its descriptor (wlan index, own-MAC index, fixed rate, PID) and its
+    transmit status (acknowledged, ACK/RTS/queue timeout, power, antenna, shared-antenna bit, delay);
+  - the outcome: answered at try N (and how long after it), or timed out.
+Access-point role, one line per management frame the host sent through nl80211 (rdev_mgmt_tx) with its status
+(cfg80211_mgmt_tx_status) and, with the probes, its kind (authentication, association response, probe response) and
+transmit status.
+The decoding of the descriptor and status words follows drivers/net/wireless/mediatek/mt76/mt76_connac2_mac.h.
+"""
+import argparse
+import collections
+import re
+import sys
+
+TRACE = re.compile(r"^\s*(?P<task>.+?)-(?P<pid>\d+)\s+(?:\(\s*[\d-]+\)\s+)?\[(?P<cpu>\d+)\]\s+"
+                   r"(?:[\w.]{4,6}\s+)?(?P<ts>\d+\.\d+):\s+(?P<ev>[\w]+):\s?(?P<rest>.*)$")
+KLINE = re.compile(r"^\[\s*(?P<ts>\d+\.\d+)\]\s+\S+\s+\S+?:\s+(?P<msg>.*)$")
+FIELD = re.compile(r"(\w+)=(0x[0-9a-fA-F]+|-?\d+)")
+
+PHY_MODE = {0: "CCK", 1: "OFDM", 2: "HT", 3: "HT-GF", 4: "VHT", 8: "HE-SU", 9: "HE-ER", 10: "HE-TB", 11: "HE-MU"}
+OFDM_RATE = {11: 6, 15: 9, 10: 12, 14: 18, 9: 24, 13: 36, 8: 48, 12: 54}
+CCK_RATE = {0: 1, 1: 2, 2: 5.5, 3: 11, 5: 2, 6: 5.5, 7: 11}
+MGMT = {0x0: "assoc-req", 0x1: "assoc-resp", 0x2: "reassoc-req", 0x3: "reassoc-resp", 0x4: "probe-req",
+        0x5: "probe-resp", 0x8: "beacon", 0xa: "disassoc", 0xb: "auth", 0xc: "deauth", 0xd: "action"}
+
+
+def bits(v, hi, lo):
+    return (v >> lo) & ((1 << (hi - lo + 1)) - 1)
+
+
+def rate_text(r):
+    mode, nss, idx = bits(r, 9, 6), bits(r, 12, 10) + 1, bits(r, 5, 0)
+    name = PHY_MODE.get(mode, "mode%d" % mode)
+    if mode == 0:
+        return "%s %s Mb/s" % (name, CCK_RATE.get(idx, "idx%d" % idx))
+    if mode == 1:
+        return "%s %s Mb/s" % (name, OFDM_RATE.get(idx, "idx%d" % idx))
+    return "%s MCS%d NSS%d" % (name, idx, nss)
+
+
+def decode_txd(f):
+    w = [f.get("w%d" % i) for i in range(8)]
+    if w[1] is None or w[2] is None:
+        return None
+    d = {
+        "wcid": bits(w[1], 9, 0), "omac": bits(w[1], 29, 24), "tgid": bits(w[1], 30, 30),
+        "ftype": bits(w[2], 5, 4), "stype": bits(w[2], 3, 0), "fixrate": bits(w[2], 31, 31),
+        "mcast": bits(w[2], 10, 10),
+    }
+    if w[0] is not None:
+        d["q"] = bits(w[0], 31, 25)
+    if w[3] is not None:
+        d["remtx"], d["noack"] = bits(w[3], 15, 11), bits(w[3], 0, 0)
+    if w[5] is not None:
+        d["pid"], d["txs_host"] = bits(w[5], 7, 0), bits(w[5], 10, 10)
+    if w[6] is not None:
+        d["rate"] = rate_text(bits(w[6], 29, 16)) if d["fixrate"] else "rate control"
+    if w[7] is not None:
+        d["spe"] = bits(w[7], 15, 11)
+    d["kind"] = MGMT.get(d["stype"], "mgmt%x" % d["stype"]) if d["ftype"] == 0 else (
+        "ctrl" if d["ftype"] == 1 else "data")
+    return d
+
+
+def decode_txs(f):
+    t = [f.get("t%d" % i) for i in range(5)]
+    if t[0] is None:
+        return None
+    s = {
+        "ack_timeout": bits(t[0], 16, 16), "rts_timeout": bits(t[0], 17, 17), "queue_timeout": bits(t[0], 18, 18),
+        "fmt": bits(t[0], 24, 23), "rate": rate_text(bits(t[0], 13, 0)), "bw": 20 << bits(t[0], 30, 29),
+    }
+    if t[1] is not None:
+        p = bits(t[1], 7, 0)
+        s["power"] = p - 256 if p > 127 else p
+        s["seq"] = bits(t[1], 31, 20)
+    if t[2] is not None:
+        s["wcid"], s["shared_ant"], s["delay"] = bits(t[2], 25, 16), bits(t[2], 26, 26), bits(t[2], 15, 0)
+    if t[3] is not None:
+        s["pid"], s["ant"] = bits(t[3], 31, 24), bits(t[3], 23, 0)
+    if t[4] is not None:
+        s["tsf"] = t[4]
+    if s["queue_timeout"]:
+        s["result"] = "queue-timeout"
+    elif s["rts_timeout"]:
+        s["result"] = "rts-timeout"
+    elif s["ack_timeout"]:
+        s["result"] = "ack-timeout"
+    else:
+        s["result"] = "acked"
+    return s
+
+
+def txs_text(s):
+    if not s:
+        return "no status"
+    out = s["result"]
+    extra = []
+    if "power" in s:
+        extra.append("pwr %s" % s["power"])
+    extra.append(s["rate"])
+    if "ant" in s:
+        extra.append("ant 0x%x" % s["ant"])
+    if s.get("shared_ant"):
+        extra.append("SHARED-ANT")
+    if "delay" in s:
+        extra.append("delay %d" % s["delay"])
+    return "%s (%s)" % (out, ", ".join(extra))
+
+
+def load_trace(path):
+    evs = []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if line.startswith("#"):
+                continue
+            m = TRACE.match(line.rstrip("\n"))
+            if not m:
+                continue
+            rest = m.group("rest")
+            fields = {k: int(v, 0) for k, v in FIELD.findall(rest)}
+            evs.append({"t": float(m.group("ts")), "ev": m.group("ev"), "pid": int(m.group("pid")),
+                        "task": m.group("task").strip(), "rest": rest, "f": fields})
+    return evs
+
+
+def load_kernel(path):
+    out = []
+    if not path:
+        return out
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            m = KLINE.match(line.strip())
+            if m:
+                out.append((float(m.group("ts")), m.group("msg"), line.strip()))
+    return out
+
+
+def card_filter(evs, phy, netdev):
+    """keep the events of the card: its wiphy (mac80211 and cfg80211 rdev_*), its netdev, its wdevs (learned from
+    the rdev_* lines of its wiphy), and every event of mt76, mt792x and the probes; markers stay"""
+    if not phy and not netdev:
+        return evs
+    wdevs = set()
+    for e in evs:
+        if phy and re.match(r"%s(?:[ ,]|$)" % re.escape(phy), e["rest"]):
+            w = re.search(r"wdev\((\d+)\)", e["rest"])
+            if w:
+                wdevs.add(w.group(1))
+    keep = []
+    for e in evs:
+        r = e["rest"]
+        if e["ev"].startswith("mt1019_") or e["ev"] in ("mac_txdone", "lp_event", "tracing_mark_write", "console",
+                                                        "dev_irq", "reg_rr", "reg_wr"):
+            keep.append(e)
+        elif phy and re.match(r"%s(?:[ ,]|$)" % re.escape(phy), r):
+            keep.append(e)
+        elif netdev and re.search(r"netdev:%s\(" % re.escape(netdev), r):
+            keep.append(e)
+        elif re.match(r"wdev\((\d+)\)", r) and re.match(r"wdev\((\d+)\)", r).group(1) in wdevs:
+            keep.append(e)
+        elif not re.search(r"\bphy\d+\b|netdev:|wdev\(", r):
+            # no radio named (cfg80211_scan_done, ...): kept; on a machine with one radio it is the card's
+            keep.append(e)
+    return keep
+
+
+def clock_offset(evs, klines):
+    """kernel time minus trace time, from the start marker written to both (0 when either lacks it)."""
+    tt = next((e["t"] for e in evs if e["ev"] == "tracing_mark_write" and "mt1019-trace: start" in e["rest"]), None)
+    kt = next((t for t, m, line in klines if "mt1019-trace: start" in line), None)
+    if tt is None or kt is None:
+        return 0.0, False
+    return kt - tt, True
+
+
+def client_attempts(evs, klines, off, netdev=None):
+    # attempt boundaries from mac80211's own words: printk:console in the trace (one clock, preferred), else the
+    # kernel lines put on the trace's clock by the markers, else cfg80211's rdev_auth and outcome events
+    starts = []
+    console = [(e["t"], e["rest"].strip(), e["rest"]) for e in evs if e["ev"] == "console"
+               and (netdev is None or e["rest"].strip().startswith(netdev + ":"))]
+    if any("authenticate with" in c[1] for c in console):
+        klines, off = console, 0.0
+    if klines:
+        cur = None
+        for t, msg, _ in klines:
+            body = msg.split(": ", 1)[-1] if ": " in msg else msg
+            tt = t - off
+            if body.startswith("authenticate with"):
+                cur = {"start": tt, "tries": [], "end": None, "outcome": None}
+                starts.append(cur)
+            elif cur is None:
+                continue
+            elif body.startswith("send auth to"):
+                cur["tries"].append(tt)
+            elif body == "authenticated":
+                cur["outcome"], cur["end"] = "answered", tt
+            elif body.startswith("authentication with") and body.endswith("timed out"):
+                cur["outcome"], cur["end"] = "timeout", tt
+    else:
+        cur = None
+        for e in evs:
+            if e["ev"] == "rdev_auth":
+                cur = {"start": e["t"], "tries": [], "end": None, "outcome": None}
+                starts.append(cur)
+            elif cur is None:
+                continue
+            elif e["ev"] == "drv_mgd_prepare_tx" and "subtype:0xb0" in e["rest"].replace(" ", ""):
+                cur["tries"].append(e["t"])
+            elif e["ev"] == "cfg80211_rx_mlme_mgmt" and "0xb0" in e["rest"] and cur["outcome"] is None:
+                cur["outcome"], cur["end"] = "answered", e["t"]
+            elif e["ev"] == "cfg80211_send_auth_timeout" and cur["outcome"] is None:
+                cur["outcome"], cur["end"] = "timeout", e["t"]
+    return starts
+
+
+def context_before(evs, t):
+    ctx = {"deauth": None, "scan_end": None, "scan_running": False, "sched": False, "lp": None, "roc_hw": None}
+    scan_on = False
+    for e in evs:
+        if e["t"] >= t:
+            break
+        ev = e["ev"]
+        if ev in ("rdev_deauth", "rdev_disconnect"):
+            ctx["deauth"] = e["t"]
+        elif ev in ("drv_hw_scan", "drv_sw_scan_start", "rdev_scan", "mt1019_hwscan"):
+            scan_on = True
+        elif ev in ("api_scan_completed", "cfg80211_scan_done", "drv_sw_scan_complete"):
+            scan_on = False
+            ctx["scan_end"] = e["t"]
+        elif ev in ("drv_sched_scan_start", "rdev_sched_scan_start"):
+            ctx["sched"] = True
+        elif ev in ("drv_sched_scan_stop", "api_sched_scan_stopped", "rdev_sched_scan_stop"):
+            ctx["sched"] = False
+        elif ev == "lp_event":
+            ctx["lp"] = "ready" if "lp ready" in e["rest"] else "not ready"
+        elif ev == "drv_remain_on_channel":
+            ctx["roc_hw"] = e["t"]
+    ctx["scan_running"] = scan_on
+    return ctx
+
+
+def roc_detail(evs, a):
+    """the join ROC of the attempt's first try, and every ROC event inside the attempt"""
+    lo = a["start"] - 0.001
+    hi = (a["end"] or a["start"] + 2.0) + 0.001
+    first_prep = None
+    wait_ms = None
+    for i, e in enumerate(evs):
+        if e["t"] < lo:
+            continue
+        if e["t"] > hi:
+            break
+        if e["ev"] == "drv_mgd_prepare_tx" and first_prep is None:
+            first_prep = e
+            ret = next((x for x in evs[i + 1:] if x["ev"] == "drv_return_void" and x["pid"] == e["pid"]), None)
+            if ret:
+                wait_ms = (ret["t"] - e["t"]) * 1000
+    notes = []
+    for e in evs:
+        if e["t"] < lo or e["t"] > hi:
+            continue
+        f = e["f"]
+        rel = (e["t"] - a["start"]) * 1000
+        if e["ev"] == "mt1019_setroc":
+            notes.append("req tok %s %s MHz type %s +%.1f" % (f.get("token"), f.get("freq"), f.get("type"), rel))
+        elif e["ev"] == "mt1019_mcurx" and f.get("eid") == 0x27 and f.get("option", 0) & 0x4:
+            # MCU_UNI_EVENT_ROC (0x27) with MCU_UNI_CMD_UNSOLICITED_EVENT: the grant (mt76_connac_mcu.h:1100, 1114)
+            notes.append("GRANT tok %s st %s ch %s band %s req %s dbdc %s len %s +%.1f" % (
+                f.get("token"), f.get("status"), f.get("chan"), f.get("band"), f.get("reqtype"), f.get("dbdc"),
+                f.get("maxint"), rel))
+        elif e["ev"] == "mt1019_setroc_ret" and f.get("ret", 0) != 0:
+            notes.append("set_roc returned %s +%.1f" % (f.get("ret"), rel))
+        elif e["ev"] == "mt1019_abortroc":
+            notes.append("abort tok %s +%.1f" % (f.get("token"), rel))
+        elif e["ev"] in ("mt1019_roctimer", "mt1019_rocwork", "api_remain_on_channel_expired"):
+            notes.append("%s +%.1f" % (e["ev"].replace("mt1019_", ""), rel))
+        elif e["ev"] in ("drv_hw_scan", "drv_cancel_hw_scan", "api_scan_completed"):
+            notes.append("%s +%.1f" % (e["ev"], rel))
+    return wait_ms, notes
+
+
+def frames_between(evs, lo, hi):
+    """descriptor and status pairs (dynamic probes) in a window, joined by PID"""
+    txd, out = {}, []
+    for e in evs:
+        if e["t"] < lo or e["t"] > hi:
+            continue
+        if e["ev"] == "mt1019_txd":
+            d = decode_txd(e["f"])
+            if d and "pid" in d:
+                txd[d["pid"]] = (e["t"], d)
+        elif e["ev"] == "mt1019_txs":
+            s = decode_txs(e["f"])
+            if s and "pid" in s:
+                d = txd.pop(s["pid"], (None, None))
+                out.append((d[0], d[1], e["t"], s))
+    for pid, (t, d) in txd.items():
+        out.append((t, d, None, None))
+    out.sort(key=lambda x: x[0] if x[0] is not None else x[2])
+    return out
+
+
+def ms(x):
+    return "-" if x is None else "%.0f" % x
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("trace")
+    ap.add_argument("--kernel")
+    ap.add_argument("--phy", help="the card's wiphy name (phy0): other radios' events are left out")
+    ap.add_argument("--netdev", help="the card's interface name")
+    args = ap.parse_args()
+    evs = card_filter(load_trace(args.trace), args.phy, args.netdev)
+    klines = load_kernel(args.kernel)
+    off, marked = clock_offset(evs, klines)
+    names = collections.Counter(e["ev"] for e in evs)
+    print("# %d trace events (%s); kernel lines %d; clock offset %s" % (
+        len(evs), ", ".join("%s %d" % kv for kv in sorted(names.items())), len(klines),
+        ("%.6f s from the markers" % off) if marked else "unknown (no markers): 0 assumed"))
+
+    atts = client_attempts(evs, klines, off, args.netdev)
+    if atts:
+        print("# client role: one line per attempt")
+    for n, a in enumerate(atts, 1):
+        ctx = context_before(evs, a["start"])
+        wait, notes = roc_detail(evs, a)
+        since_deauth = (a["start"] - ctx["deauth"]) if ctx["deauth"] is not None else None
+        since_scan = "running" if ctx["scan_running"] else (
+            "%.2f s" % (a["start"] - ctx["scan_end"]) if ctx["scan_end"] is not None else "none seen")
+        tries = []
+        prev_t = None
+        for i, t in enumerate(a["tries"]):
+            gap = "" if prev_t is None else " gap %.0f" % ((t - prev_t) * 1000)
+            prev_t = t
+            nxt = a["tries"][i + 1] if i + 1 < len(a["tries"]) else (a["end"] or t + 0.6)
+            fr = [x for x in frames_between(evs, t - 0.0005, nxt) if x[1] is None or x[1].get("kind") == "auth"]
+            st = "; ".join(txs_text(x[3]) for x in fr) if fr else ""
+            tries.append("try %d +%.0f ms%s%s" % (i + 1, (t - a["start"]) * 1000, gap, (" [" + st + "]") if st else ""))
+        if a["outcome"] == "answered" and a["tries"]:
+            outcome = "answered at try %d, %.0f ms after it" % (len(a["tries"]), (a["end"] - a["tries"][-1]) * 1000)
+        else:
+            outcome = a["outcome"] or "no outcome in the trace"
+        print("attempt %d: since deauth %s s; last scan %s; sched scan %s; lp %s | ROC wait %s ms%s | %s | %s" % (
+            n, "%.2f" % since_deauth if since_deauth is not None else "-", since_scan,
+            "on" if ctx["sched"] else "off", ctx["lp"] or "-", ms(wait),
+            (" (" + "; ".join(notes) + ")") if notes else "", "; ".join(tries) or "no try seen", outcome))
+
+    # access-point role: frames the host sent through nl80211, with their status
+    sent = [e for e in evs if e["ev"] == "rdev_mgmt_tx"]
+    if sent:
+        print("# access-point role: one line per management frame sent through nl80211")
+    for n, e in enumerate(sent, 1):
+        i = evs.index(e)
+        ret = next((x for x in evs[i + 1:] if x["ev"] == "rdev_return_int_cookie" and x["pid"] == e["pid"]), None)
+        cookie = re.search(r"cookie: (\d+)", ret["rest"]).group(1) if ret and "cookie:" in ret["rest"] else None
+        wdev = re.search(r"wdev\((\d+)\)", e["rest"])
+        status = None
+        if cookie and wdev:
+            key = "wdev(%s), cookie: %s," % (wdev.group(1), cookie)
+            status = next((x for x in evs[i + 1:] if x["ev"] == "cfg80211_mgmt_tx_status" and x["rest"].startswith(key)),
+                          None)
+        before = [x for x in evs[:i] if x["ev"] == "cfg80211_rx_mgmt"]
+        rx = before[-1] if before else None
+        fr = frames_between(evs, e["t"], (status["t"] if status else e["t"] + 0.6) + 0.0005)
+        kinds = "; ".join("%s %s" % ((x[1] or {}).get("kind", "?"), txs_text(x[3])) for x in fr)
+        ack = re.search(r"ack: (\w+)", status["rest"]).group(1) if status else "no status"
+        noack = "dont wait for ack: true" in e["rest"]
+        print("reply %d: +%.0f ms after the last frame received%s | %s | nl80211 ack %s%s" % (
+            n, (e["t"] - rx["t"]) * 1000 if rx else -1,
+            (" (" + rx["rest"].split(",")[-1].strip() + ")") if rx else "",
+            "no ack asked" if noack else "ack asked", ack, (" | " + kinds) if kinds else ""))
+
+
+if __name__ == "__main__":
+    main()

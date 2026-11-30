@@ -1,0 +1,112 @@
+# Row 1019 kit: the MT7922's frames before a connection
+
+For the main session to run on the station on Daniel's word. Every script refuses to start unless `MAIN_SESSION_RUNS_THIS=1` is set, and all but the read-only probe need root.
+Nothing is written to disk outside the results folder you name: modules and firmware are swapped in memory only, so a restart also returns to the shipped ones.
+No script prints or saves an address, a network name of the person's or a secret.
+
+## The scripts
+
+| Script | What it changes | How it is undone |
+|---|---|---|
+| `nl80211probe.py wiphy IF`, `station IF`, `reg` | nothing (reads nl80211: antennas, per-chain signal of the link, domains in force) | nothing to undo |
+| `nl80211probe.py scan IF BSSID [N]` (on a second machine) | nothing but rescans (reads the level of the card's beacons in that machine's scan results) | nothing to undo |
+| `airwatch.py --iface IF --freq MHZ --seconds S --card MAC --peer MAC [--release\|--anchor]` (on a second machine; `--card` is the card's address read while its access point is up, its BSSID; NOT on the A10: its QCA9377 heard 1 frame in 90 s with `--anchor` on 2026-11-30) | adds a monitor interface to the listener's radio; `--anchor` raises a hidden WPA2 access point of its own on MHZ (volatile, random passphrase never shown), `--release` takes the interface from NetworkManager for the run | at its end: monitor removed, anchor deleted, the previous connection up again (three tries, then NetworkManager's own choice; otherwise "NOT RESTORED" with the command, exit 5), or the interface given back |
+| `measure.sh --iface IF --profile NAME --ap 2.4GHz=BSSID --ap 5GHz=BSSID [--joins N] [--via nmcli\|wpa_cli]` | disconnects IF and joins N times per access point with the named profile, each activation pinned to one BSSID (the profile is used, never read or edited) | at its end the connection active before is brought up again; `restore-all.sh` does it if the run was cut |
+| `swap-modules.sh SET [IF]` | the running mt76 modules are replaced by a candidate set's files (insmod, with the options modprobe would give) | `restore-modules.sh [IF]` (the shipped modules, checked by their taint) |
+| `swap-firmware.sh FOLDER [IF]` | the runtime firmware path (`/sys/module/firmware_class/parameters/path`) points at FOLDER and the driver is reloaded; checks the card's "Build Time" lines | `restore-firmware.sh [IF]` (the path as it was, the firmware build as before, checked) |
+| `ap-test.sh --iface IF --peer-cmd 'CMD' [--joins N]` | the card becomes a throwaway WPA2-AES access point (volatile profile, its own passphrase, never saved), wpa_supplicant's debug level is raised for the run; CMD runs `peer-join.sh` on the second machine | at its end: profile deleted, debug level back, the previous connection up again; the peer goes back to its own network by itself |
+| `pass-card.sh --guest DIR [--pci 0000:06:00.0] [--driver mt7921e] [--iface wlp6s0] [--results DIR]` | the card is handed to a KVM guest without a restart, to run under another kernel: the connection on the interface is taken down (recorded), mt7921e lets go of the card, vfio-pci takes it (refused unless the card is alone in its IOMMU group), QEMU boots DIR's image (snapshot: never written) with the card, the kit, a results folder and the card folder (`/run/mt1019-kit/card`, markers and the guest's throwaway access point secrets) | `return-card.sh`: the guest powered down through QEMU's monitor (killed after 90 s), vfio-pci lets go, mt7921e takes the card back, the interface awaited, the recorded connection brought back; each step said |
+| `card-peer.sh --phase ap5\|ap24 --peer-cmd 'CMD'` | nothing on the station: waits for the guest's access point of that phase and feeds its name, passphrase and BSSID to CMD (peer-join.sh on the A10), then tells the guest to count | nothing to undo |
+| `nl80211probe.py set-antenna IF 0x1\|0x3` | the radio's antenna mask (0x1 = WF0 only); mac80211 takes it only while every interface of the radio is down | the same with 0x3, or a driver reload |
+| `restore-all.sh` | undoes every change still in force, newest first (the kit's journal in `/run/mt1019-kit`) | |
+
+Counting: `count_joins.py` (client joins, from the kernel's mac80211 lines) and `count_ap.py` (the access point's side, from wpa_supplicant's debug lines); their tests are in `tests/` (`python3 -I tests/test_count_joins.py`, `tests/test_count_ap.py`), the first one reproducing the station's own count of 2026-11-29 (2.4 GHz 21 attempts, 13 answered, 10 at the first frame; 5 GHz 20, none).
+
+Candidate module sets (built against the published `linux-headers-7.3.4-stereo3d18`, unsigned) and firmware folders are in the lane's scratch, each with `SHA256SUMS`:
+- `sets/c0-v7.3.4-control`: pristine v7.3.4, code equal to the shipped modules';
+- `sets/c1-v7.3.4+spe_idx`: MediaTek's fix for management frames sent on one transmit path (mainline e9fd0a209ff7, 7.3.y 11b56b4461 in v7.3.6);
+- `sets/c2-v7.3.4+join-roc`: the join remain-on-channel kept until authorized (mainline 6f591a4bb5, 7.3.y 5a16c3533c);
+- `sets/c3-v7.3.4+spe_idx+join-roc`: both, as the series group 48 carries them;
+- `sets/c4-v7.3.6-mt76`: linux 7.3.6's whole mt76 (every mt76 fix of 7.3.5 and 7.3.6);
+- `sets/c5-v7.3.1-mt76`: linux 7.3.1's mt76, unchanged;
+- `sets/c7-v7.0.14-mt76` and `sets/c8-v6.18.65-mt76`: linux 7.0.14's and 6.18.65's (long-term) mt76, the driver an older kernel would run, without a restart; each with one adaptation of four lines to 7.3's action-frame layout (`candidates/patches/adapt/`) and only the mt76 core and mt7921e built (`MT76_ONLY_MT7921E=1` in `tools/build-set.sh`: the other chips' drivers call mac80211 functions whose arguments changed);
+- `firmware/YYYYMMDD-COMMIT/`: MediaTek's MT7922 builds from linux-firmware's history: 20261027 (newer than the station's), 20260724 (the station's), 20260605, 20260224, 20260106, 20251118, 20251020, 20250523 (the build linux-firmware went back to when it reverted 2025-09-09's update, and the one an Arch reporter's MT7922 works with).
+A set's outside dependencies (cfg80211, mac80211, rfkill) are the shipped modules; `swap-modules.sh` loads them with modprobe when they are not loaded.
+Mainline's current mt76 (7.4-rc) cannot be built as modules for 7.3.4: it needs 7.4's `devm_kzalloc_obj()` and mac80211's link-station `ieee80211_rx_list()`, so it needs a kernel build.
+
+## A test evening, in order
+
+Set `K=/K3D/partners/queue/mt7922-frames-1019/kit`, `X=/var/lib/sparky-lanes/mt7922-frames-1019`, and `export MAIN_SESSION_RUNS_THIS=1`; run as root.
+Write the results under a folder of the evening (`--out`); each run's `summary.txt` is the line to read.
+Before swapping, `modprobe -c | grep -E '^options (mt76|mt7921|mt792x)'` shows the options a module gets; the swap passes the same ones.
+
+1. Read-only first: `python3 -I $K/nl80211probe.py wiphy wlp6s0`; while connected to the home network on 2.4 GHz, `python3 -I $K/nl80211probe.py station wlp6s0` (per-chain signal: `chains avg [a, b]`).
+2. Shipped modules, the baseline: `bash $K/measure.sh --iface wlp6s0 --profile 'NAME' --ap 2.4GHz=BSSID --ap 5GHz=BSSID --joins 10 --out EVENING/0-shipped`, then `bash $K/ap-test.sh --iface wlp6s0 --joins 5 --out EVENING/0-shipped-ap --peer-cmd '...'` (the peer: the A10, with `peer-join.sh` copied there; see below).
+3. The control set: `bash $K/swap-modules.sh $X/sets/c0-v7.3.4-control wlp6s0`, the same two runs into `EVENING/1-c0`, then `bash $K/restore-modules.sh wlp6s0`. It must read like step 2; if it does not, the swap itself changes something and the later sets cannot be judged.
+4. The fix: the same with `c1-v7.3.4+spe_idx`, then with `c3-v7.3.4+spe_idx+join-roc`.
+4b. On the A10, at the phone's distance: `python3 -I nl80211probe.py scan A10_IFACE CARD_BSSID 10` with the hotspot on each band (the beacon level), and the A10 joining through `ap-test.sh` with `peer-join.sh`, whose own kernel lines say whether the card acknowledged each try. The A10 is not a listener: airwatch on its QCA9377 heard 1 frame in 90 s (2026-11-30); use airwatch only with a driver that delivers monitor frames.
+5. Firmware, with the shipped modules: `bash $K/swap-firmware.sh $X/firmware/20261027-24526129 wlp6s0`, the two runs, then 20250523 (the reporters' last good), the builds between only if those two differ, and `bash $K/restore-firmware.sh wlp6s0`.
+5b. The CLC power tables, with the shipped modules: `echo Y > /sys/module/mt7921_common/parameters/disable_clc`, `rmmod mt7921e; modprobe mt7921e`, the runs, then `N` and the same reload (the parameter is mt7921-common's; mt7921e ignores it).
+6. If nothing above changed the result: `c8-v6.18.65-mt76` (an older kernel's driver; if it works, `c7` and `c5` narrow the range), then `c4-v7.3.6-mt76`.
+7. `bash $K/restore-all.sh`: it must say that every change is undone.
+The order for the station after c1's result is kept up to date in the lane's CHECKPOINT.md, "READY FOR THE STATION": every step that needs no unsigned module comes first, since each unsigned load needs Daniel's word.
+
+The peer (the A10, or any machine with NetworkManager): copy `peer-join.sh` there once; the access point test passes it the network's name, its passphrase and the card's BSSID on standard input, for example `--peer-cmd 'ssh a10 sudo -n env MAIN_SESSION_RUNS_THIS=1 bash mt1019-kit/peer-join.sh --iface A10_IFACE'`.
+It joins with a volatile profile, reports each join, and goes back to its own network at the end, on any signal, and at a deadline (600 s by default).
+At the end it counts its own tries from its kernel lines with `count_joins.py` (copy it beside `peer-join.sh`): "retry gaps: no-ack N" means the card did not acknowledge the peer's authentication requests, "acked-no-answer M" that it did and no reply came. The summary of `ap-test.sh` carries that line. The phone stops retrying a network after repeated failures; the A10 does not, so it is the peer for every comparison.
+
+## What each result means
+
+The client runs count, per band: attempts, answered (and at the first frame), timeouts, and the gap between tries, which mac80211 sets from the card's transmit status (`net/mac80211/mlme.c`, v7.3.4, lines 9013-9031 and 9104-9124):
+- `no-ack` (under 90 ms): the card reported the frame unacknowledged, so mac80211 tried again at once: the access point did not acknowledge it (not received, or not decodable);
+- `acked-no-answer` (90 to 400 ms): acknowledged, no answer heard within 100 ms: the frame arrived, the answer was lost or late;
+- `no-tx-status` (400 ms or more): the card reported nothing for 500 ms.
+The access point runs count, per joining peer: authentication requests heard, replies sent, replies acknowledged or not, association requests, stations connected.
+
+| Result | Reading |
+|---|---|
+| beacons from the A10: c1 about 3 dB above c0 | Both transmit paths work; the single path only costs array gain |
+| beacons from the A10: c1 6 dB or more above c0 | WF0 transmits weakly; MediaTek's fix works around it for every frame built by the driver, not for the hardware's own acknowledgements |
+| c0 like shipped, c1 answers at the first frame on both bands and its access point replies are acknowledged | The cause is the single transmit path of management frames (MediaTek's fix); carry series group 48. If `station` shows the two chains 10 dB or more apart, the WF0 path itself (its antenna or cable) is the weak one, which the fix works around |
+| c1 helps 2.4 GHz but 5 GHz stays at 0 | The single path is part of it; 5 GHz has a second cause: go on with the firmware folders and c4 |
+| a firmware folder changes the result with the shipped modules | A firmware regression: name the last good and first bad build; the newest that works is the candidate |
+| c3 removes the handshake timeouts after association, c1 does not | The join remain-on-channel fix is needed too (it is in group 48 already) |
+| nothing changes, gaps `no-ack` | The frames leave without being acknowledged whatever the driver does: see the ranked causes below |
+| c0 differs from shipped | Stop: the swap changes the result by itself; report it before any reading |
+
+## The causes still open, ranked, and the measurement that settles each
+
+Measured on the station on 2026-11-30 with c1 loaded: 0 of 73 authentication replies acknowledged by the phone, each sent at 1 Mb/s with 14 retries, no association request; so management frames on one transmit path are not this card's cause (the fix stays carried, group 48). Ranked after that result:
+1. **Transmission that depends on the channel or band: calibration or power** (the client link works on channel 1; the access point on channel 11 and the client on 5 GHz fail). Settled by the air capture (step 4b, `--anchor`: the replies' and acknowledgements' level beside the beacons'), the access point on channel 1 against 11 (`ap-test.sh --channel`), and `txpower_sku` read on channel 11 and on 5 GHz.
+2. **The firmware build 20260724.** The same build is on openwrt/mt76 #1178 (MT7922, 5 GHz handshake failures on 7.2.15, 2026-11-07) and #1167 (authentication timeouts after a roam on 7.3.0). Settled by step 5 (20261027 and 20250523).
+3. **The CLC power tables** (Debian #1105211: an MT7922 of the same revision stuck at 3 dB until `disable_clc=1`). Settled by step 5b.
+4. **A mt76 regression older than 7.3.** Settled by c8 (6.18.65's driver), then c7 and c5.
+5. **The card's antenna connection** (the board was fitted on 2026-11-28; Nick of morrownr's projects suggested the same on a similar report). Read with step 1's per-chain signal: one read of [-45, -82] beside [-47, -45] and [-46, -46] is a lead, not a measure; averages over a minute settle it. Checking the two connectors needs hands, nothing to buy.
+6. **The join remain-on-channel ending too early** (client mode only). Settled by c3 against c1; it cannot explain the access point side.
+Ruled out on the station: management frames on one transmit path (c1, above); the channel on 2.4 GHz (the access point on channel 1 fails like 11); the CLC power tables (`disable_clc=Y` raised CCK from tmac 36 to 44 and nothing changed). Causes 1 and 3 above are therefore closed for 2.4 GHz; the order of the next steps is in the lane's CHECKPOINT.md.
+Not causes, by the station's own tests on 2026-11-29: the password and cipher set, the random scanning address, the card's power saving, Bluetooth, the regulatory domain.
+
+## The record of each attempt (second part of row 1019): no load, no restart
+
+`trace-joins.sh --iface IF --out DIR -- COMMAND...` records, while COMMAND runs, what tracefs already offers on the running kernel, and lays out each attempt as one line (`read-trace.py`).
+- A tracefs instance of its own (`instances/mt1019`, clock `mono`): mac80211's driver API events (`drv_mgd_prepare_tx` and its `drv_return_void` time the join remain-on-channel, scans, ROCs, station states, channel contexts), cfg80211's (`rdev_auth`, `cfg80211_rx_mlme_mgmt`, `rdev_mgmt_tx`, `cfg80211_mgmt_tx_status` for the access point's replies), `printk:console` (mac80211's own lines on the same clock), mt76's `mac_txdone` and mt792x's `lp_event`; each taken only if `available_events` lists it.
+- 17 dynamic probes in the group mt1019 on mt76's own functions, each defined only if its module is loaded and the kernel accepts it: every frame's descriptor (`mt76_connac_write_hw_txp`, 32 bytes before its third argument), every transmit-status record (`mt7921_mac_add_txs`: ACK, RTS or queue timeout, power, antenna, the shared-antenna bit, delay, PID), every firmware event with the ROC grant's fields (`mt7921_mcu_rx_event`: token, status, channel, band, length), each ROC request and `mt7921_set_roc()`'s result, aborts, timer expiries, scans, BSS, device and station records, and the low-power hand-overs.
+- Addresses become stable names (`maskmap.py`: the card's own "card", others "addr-1", "addr-2"); the mapping is never written.
+- Undo: the instance and the probe definitions are removed at the end; `restore-all.sh` removes them if the script was killed ("trace" and "probes" in the journal).
+
+On the station, around the joins of `measure.sh` (about 2 minutes for 6 joins per band, nothing to restore beyond what measure.sh already restores):
+```
+sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENING/trace-client -- \
+	env MAIN_SESSION_RUNS_THIS=1 bash measure.sh --iface wlp6s0 --profile HOME --ap 2.4GHz=BSSID24 --ap 5GHz=BSSID5 --joins 6 --out EVENING/trace-client/measure
+```
+and around the access point's test the same way with `ap-test.sh`.
+Read `attempts.txt`: per attempt the ROC wait, the grant's token against the request's, `set_roc` results other than 0, timer expiries, and for each try the status record (`acked`, `ack-timeout`, `queue-timeout`, with the power, antenna and the shared-antenna bit).
+Proof without the card: guest scenarios `trace-green`, `trace-red` and `trace-ap` (`tools/guest-run.sh SCRATCH SCENARIO`), and `tests/test_read_trace.py` for the probe lines, which cannot fire in the guest.
+
+## Proof without the card
+
+Scenarios: measure-green, measure-red, ap-green, ap-red, ap-nm (the peer through NetworkManager, as the A10), restore (the way back to a machine's own network after `--anchor` and after peer-join.sh, green and red), air-green (`--anchor`), air-red (`--release`), swap, sets (every candidate set loads and unloads). hwsim puts no acknowledgement frames on its medium, so airwatch's acknowledgement count is proven only on real radios.
+Card runs under other kernels: `tools/guest-build.sh SCRATCH debian:unstable guest-debian-unstable` (and `debian:stable guest-debian-stable`) builds an image with Debian's own kernel and firmware-mediatek in the same userland; the guest side is `guest/card-test.sh` (the access point on 5 GHz channel 36 and 2.4 GHz channel 11 through ap-test.sh, then the client through measure.sh if the card folder names a network). Proofs: `card-hwsim` (the guest side under each Debian image, a hwsim radio in the card's place) and `pass` (pass-card.sh and return-card.sh on an emulated e1000e behind an emulated IOMMU, with `guest/vfio-stub.py` standing in for QEMU).
+`guest/` holds the proof run in a KVM guest booted from the published 7.3.4-stereo3d18 kernel with `mac80211_hwsim` radios: `hwsim_medium.py` plays the air (all frames passed, or the card's authentication frames dropped and reported unacknowledged), `proof.sh` runs one scenario per boot. Results and the red and green tables are in the lane's report.
+
+`airwatch.py` and the station reading per chain build on the main session's `airwatch.py` and `nlsta.py` of 2026-11-30.

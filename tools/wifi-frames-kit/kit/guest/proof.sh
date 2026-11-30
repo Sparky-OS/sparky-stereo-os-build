@@ -1,0 +1,512 @@
+#!/bin/bash
+# bash reads a script as it runs it: run a copy, so an edit on the host's share cannot shift this run
+[ "$0" = /run/proof.sh ] || { cp -- "$0" /run/proof.sh; exec bash /run/proof.sh "$@"; }
+# The kit's proof in a KVM guest with mac80211_hwsim radios: one scenario per boot (kernel command line
+# mt1019.scenario=NAME), results under /results/NAME, last line "PROOF NAME PASS|FAIL". Runs as root inside the guest.
+#   measure-green  measure.sh against a two-band access point, the medium passing every frame
+#   measure-red    the same, the medium dropping the card's authentication frames (never acknowledged)
+#   ap-green       ap-test.sh: the card as access point, a peer joining through wpa_supplicant, medium passing all
+#   ap-red         the same, the medium dropping the card's authentication replies
+#   swap           swap-modules.sh with the hwsim set, swap-firmware.sh through the runtime path (and its negative
+#                  control), restore-all.sh; measure.sh before, between and after; the kernel's firmware lookup
+#                  through the path with test_firmware; every script refusing to start without the variable
+#   ap-nm          ap-test.sh with the peer joining through NetworkManager (peer-join.sh --client nmcli), as the A10
+#   air-green      airwatch.py --anchor on a third radio while ap-test.sh runs: the card's beacons, the peer's
+#                  requests and the card's replies heard; the anchor gone afterwards
+#   air-red        airwatch.py --release, the medium dropping the card's replies: requests heard, no reply
+#   sets           every candidate mt76 set through swap-modules.sh and restore-modules.sh (no MT7922 here: each
+#                  loads, initialises its PCI driver and unloads on the published kernel)
+# Radios: wlan0 is the card (NetworkManager manages only it), wlan1 and wlan2 are moved to network namespaces.
+set -uo pipefail
+KIT=/kit
+SETS=/sets
+scenario=$(sed -n 's/.*mt1019\.scenario=\([a-z-]*\).*/\1/p' /proc/cmdline)
+R=/results/$scenario
+mkdir -p "$R"
+exec > >(tee -a "$R/proof.log") 2>&1
+fails=0
+check() { # check DESCRIPTION COMMAND...
+	local d=$1; shift
+	if "$@"; then echo "CHECK PASS: $d"; else echo "CHECK FAIL: $d"; fails=$((fails + 1)); fi
+}
+has() { grep -q -E -- "$2" "$1"; }
+export MAIN_SESSION_RUNS_THIS=1
+SSID=mt1019-home
+PSK=proof-passphrase-not-secret
+CARD=wlan0
+B24=02:00:00:00:01:00
+B5=02:00:00:00:02:00
+MEDIUM_PID=""
+
+radio_id() { # the hwsim identity of an interface's radio: its permanent address with 0x40 in the first octet
+	local a; a=$(cat "/sys/class/net/$1/phy80211/macaddress"); printf '%02x%s' $((0x${a:0:2} | 0x40)) "${a:2}"
+}
+wait_iface() { for _ in $(seq 1 50); do [ -e "/sys/class/net/$1" ] && return 0; sleep 0.2; done; return 1; }
+
+radios_up() { # MEDIUM: pass | drop-auth ; ROLE: router | peer
+	local medium=$1 role=$2
+	lsmod | grep -q '^mac80211_hwsim' || modprobe mac80211_hwsim
+	wait_iface wlan2 || { echo "no wlan2"; return 1; }
+	for ns in far peer; do ip netns pids "$ns" 2>/dev/null | xargs -r kill 2>/dev/null; ip netns del "$ns" 2>/dev/null; done
+	if [ "$role" = router ]; then
+		ip netns add far
+		for i in wlan1 wlan2; do iw phy "$(cat /sys/class/net/$i/phy80211/name)" set netns name far; done
+		ip netns exec far ip link set wlan1 up
+		ip netns exec far ip link set wlan2 up
+		mkdir -p /run/mt1019
+		for spec in "wlan1 g 1" "wlan2 a 36"; do
+			set -- $spec
+			cat >/run/mt1019/hostapd-$1.conf <<EOF
+interface=$1
+driver=nl80211
+ssid=$SSID
+hw_mode=$2
+channel=$3
+wpa=2
+wpa_key_mgmt=WPA-PSK
+rsn_pairwise=CCMP
+wpa_passphrase=$PSK
+EOF
+			ip netns exec far hostapd -B -P /run/mt1019/hostapd-$1.pid /run/mt1019/hostapd-$1.conf >/dev/null || return 1
+		done
+	else
+		ip netns add peer
+		iw phy "$(cat /sys/class/net/wlan1/phy80211/name)" set netns name peer
+		ip netns exec peer ip link set wlan1 up
+	fi
+	if [ -n "$MEDIUM_PID" ]; then kill "$MEDIUM_PID" 2>/dev/null; wait "$MEDIUM_PID" 2>/dev/null; fi
+	if [ "$medium" = pass ]; then
+		python3 -I "$KIT/guest/hwsim_medium.py" pass >"$R/medium.log" 2>&1 &
+	else
+		python3 -I "$KIT/guest/hwsim_medium.py" drop-auth "$(radio_id "$CARD")" >"$R/medium.log" 2>&1 &
+	fi
+	MEDIUM_PID=$!
+	sleep 2
+	grep -q registered "$R/medium.log" || { cat "$R/medium.log"; return 1; }
+	for _ in $(seq 1 50); do nmcli -t -f DEVICE,STATE device | grep -q "^$CARD:\(disconnected\|connected\)" && break; sleep 0.2; done
+}
+
+radios_down() {
+	if [ -n "$MEDIUM_PID" ]; then kill "$MEDIUM_PID" 2>/dev/null; wait "$MEDIUM_PID" 2>/dev/null; MEDIUM_PID=""; fi
+	for ns in far peer; do ip netns pids "$ns" 2>/dev/null | xargs -r kill 2>/dev/null; done
+	sleep 1
+	for ns in far peer; do ip netns del "$ns" 2>/dev/null; done
+}
+
+home_profile() {
+	nmcli connection delete home >/dev/null 2>&1
+	nmcli connection add type wifi con-name home ifname "$CARD" autoconnect no ssid "$SSID" \
+		wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK" ipv4.method manual ipv4.addresses 192.168.77.2/24 \
+		ipv6.method disabled >/dev/null
+}
+
+measure() { # OUT JOINS AP-ARGS...
+	local out=$1 joins=$2; shift 2
+	bash "$KIT/measure.sh" --iface "$CARD" --profile home "$@" --joins "$joins" --hold 1 --timeout 15 --out "$out"
+}
+
+trace_common_checks() { # T: the trace-joins.sh output folder
+	local T=$1
+	check "trace: mac80211's prepare_tx and its return offered and enabled" has "$T/events.txt" '^mac80211:drv_mgd_prepare_tx$'
+	check "trace: cfg80211's auth and frame events offered and enabled" has "$T/events.txt" '^cfg80211:rdev_auth$'
+	check "trace: the start marker in both clocks" bash -c "grep -q 'mt1019-trace: start' '$T/trace.txt' && grep -q 'mt1019-trace: start' '$T/kernel.txt'"
+	check "trace: the clock offset measured from the markers" has "$T/attempts.txt" 'clock offset -?[0-9.]+ s from the markers'
+	check "probes: all 17 mt76 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 17
+	check "probes: none refused" test ! -s "$T/probes-refused.txt"
+	check "trace instance removed" test ! -e /sys/kernel/tracing/instances/mt1019
+	check "no mt1019 probe definition left" bash -c "! grep -q mt1019 /sys/kernel/tracing/kprobe_events"
+	check "the journal closes both changes" bash -c "grep -q 'undo trace mt1019' /run/mt1019-kit/journal && grep -q 'undo probes mt1019' /run/mt1019-kit/journal"
+	check "no address in the trace output" bash -c "! grep -r -E '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' '$T'"
+}
+
+echo "== scenario $scenario, kernel $(uname -r), $(date -u +%FT%TZ)"
+case $scenario in
+trace-green | trace-red)
+	# the record kit: trace-joins.sh around measure.sh; mt7921e is loaded without a device so that the probe
+	# definitions on mt76's functions are checked by this kernel (they cannot fire here: no MT7922 in the guest)
+	medium=pass; [ "$scenario" = trace-red ] && medium=drop-auth
+	radios_up "$medium" router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	home_profile
+	modprobe mt7921e
+	bash "$KIT/trace-joins.sh" --iface "$CARD" --out "$R/trace" -- \
+		bash "$KIT/measure.sh" --iface "$CARD" --profile home --ap 2.4GHz=$B24 --ap 5GHz=$B5 --joins 2 --hold 1 \
+		--timeout 15 --out "$R/measure"
+	A=$R/trace/attempts.txt
+	cat "$R/trace/clock.txt" "$A"
+	trace_common_checks "$R/trace"
+	check "reader: its output exists" test -s "$A"
+	n_att=$(grep -c '^attempt ' "$A" 2>/dev/null || true); n_att=${n_att:-0}
+	n_k=$(grep -c 'authenticate with' "$R/trace/kernel.txt" 2>/dev/null || true); n_k=${n_k:-0}
+	check "reader: one line per attempt the kernel logged ($n_att against $n_k)" test "$n_att" -gt 0 -a "$n_att" = "$n_k"
+	check "reader: every attempt has its join ROC wait" test "$n_att" -gt 0 -a "$(grep -c '^attempt .*ROC wait [0-9]' "$A")" = "$n_att"
+	if [ "$scenario" = trace-green ]; then
+		check "reader: every attempt answered at try 1" test "$n_att" -gt 0 -a "$(grep -c '^attempt .*answered at try 1,' "$A")" = "$n_att"
+	else
+		check "reader: every attempt timed out after three tries" test "$n_att" -gt 0 -a "$(grep -c '^attempt .*try 3 .*| timeout$' "$A")" = "$n_att"
+		check "reader: tries 2 and 3 follow at once (no acknowledgement)" bash -c "grep '^attempt ' '$A' | grep -q -E 'try 2 \\+[0-9]+ ms gap [0-9]{1,2}[^0-9]'"
+	fi
+	check "the profile is not left active" bash -c "! nmcli -t -f NAME connection show --active | grep -qx home"
+	;;
+trace-ap)
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	modprobe mt7921e
+	bash "$KIT/trace-joins.sh" --iface "$CARD" --out "$R/trace" -- \
+		bash "$KIT/ap-test.sh" --iface "$CARD" --joins 2 --timeout 15 --deadline 240 --out "$R/ap" \
+		--peer-cmd "ip netns exec peer env MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan1 --client wpa_supplicant"
+	A=$R/trace/attempts.txt
+	cat "$R/trace/clock.txt" "$A"
+	trace_common_checks "$R/trace"
+	check "reader: its output exists" test -s "$A"
+	check "reader: the access point's frames sent through nl80211 laid out" has "$A" '^reply 1: '
+	check "reader: their acknowledgement status read" bash -c "grep -q -E '^reply [0-9]+: .*nl80211 ack (yes|true|1)' '$A'"
+	check "peer: 2 of 2 joins" has "$R/ap/summary.txt" 'peer joins: 2 of 2 connected'
+	;;
+measure-green | measure-red)
+	medium=pass; [ "$scenario" = measure-red ] && medium=drop-auth
+	radios_up "$medium" router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	home_profile
+	measure "$R/measure" 3 --ap 2.4GHz=$B24 --ap 5GHz=$B5
+	measure "$R/measure-wpa_cli" 2 --ap 2.4GHz=$B24 --via wpa_cli
+	cat "$R/medium.log" | tail -n1
+	S=$R/measure/summary.txt
+	if [ "$scenario" = measure-green ]; then
+		check "2.4 GHz: 3 of 3 answered at the first frame" has "$S" 'band 2.4GHz: attempts 3, answered 3 \(at the first frame 3\)'
+		check "5 GHz: 3 of 3 answered at the first frame" has "$S" 'band 5GHz: attempts 3, answered 3 \(at the first frame 3\)'
+		check "6 joins connected" test "$(grep -c 'NM connected' "$S")" = 6
+		check "via wpa_cli: 2 of 2 joins answered" has "$R/measure-wpa_cli/summary.txt" 'band 2.4GHz: attempts [0-9]+, answered [0-9]+ .*auth timeouts 0'
+	else
+		check "2.4 GHz: nothing answered" has "$S" 'band 2.4GHz: attempts [1-9][0-9]*, answered 0 '
+		check "5 GHz: nothing answered" has "$S" 'band 5GHz: attempts [1-9][0-9]*, answered 0 '
+		check "retry gaps read as no acknowledgement" has "$S" 'no-ack [1-9][0-9]*, acked-no-answer 0'
+		check "no join connected" test "$(grep -c 'NM connected' "$S")" = 0
+		check "the medium dropped the card's authentication frames" has "$R/medium.log" 'auth_dropped [1-9]'
+	fi
+	if [ "$scenario" = measure-green ]; then
+		P=$R/probe; mkdir -p "$P"
+		python3 -I "$KIT/nl80211probe.py" wiphy "$CARD" >"$P/wiphy.txt" 2>&1
+		python3 -I "$KIT/nl80211probe.py" reg >"$P/reg.txt" 2>&1
+		python3 -I "$KIT/nl80211probe.py" scan "$CARD" "$B24" 3 >"$P/scan.txt" 2>&1
+		nmcli --wait 15 connection up id home ifname "$CARD" ap "$B24" >/dev/null 2>&1
+		sleep 2
+		python3 -I "$KIT/nl80211probe.py" station "$CARD" >"$P/station.txt" 2>&1
+		nmcli connection down id home >/dev/null 2>&1
+		cat "$P"/*.txt
+		check "probe wiphy: the radio's antennas read" has "$P/wiphy.txt" 'antennas available tx 0x[0-9a-f]+ rx 0x[0-9a-f]+'
+		check "probe reg: the global domain and the radio's own" has "$P/reg.txt" '^wiphy [0-9]+: country'
+		check "probe scan: the access point's beacon level over 3 readings" has "$P/scan.txt" "beacons: median -?[0-9]+ dBm.*over 3 readings"
+		check "probe station: the link's signal and rates" has "$P/station.txt" 'peer 1; signal -?[0-9]+ dBm.*tx [0-9.]+ Mb/s'
+		check "probe output holds no address" bash -c "! grep -r -E '([0-9a-f]{2}:){5}[0-9a-f]{2}' '$P'"
+	fi
+	check "no address in the results" bash -c "! grep -r -E '([0-9a-f]{2}:){5}[0-9a-f]{2}' '$R/measure' '$R/measure-wpa_cli'"
+	check "NetworkManager state restored (home not left active)" bash -c "! nmcli -t -f NAME connection show --active | grep -qx home"
+	;;
+ap-green | ap-red)
+	medium=pass; [ "$scenario" = ap-red ] && medium=drop-auth
+	radios_up "$medium" peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	bash "$KIT/ap-test.sh" --iface "$CARD" --joins 3 --timeout 15 --deadline 240 --out "$R/ap" \
+		--peer-cmd "ip netns exec peer env MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan1 --client wpa_supplicant"
+	tail -n1 "$R/medium.log"
+	S=$R/ap/summary.txt
+	if [ "$scenario" = ap-green ]; then
+		check "card: replies acknowledged, none unacknowledged" has "$S" 'all peers: auth requests [1-9][0-9]*, replies [1-9][0-9]* \(acked [1-9][0-9]*, not acked 0\)'
+		check "card: 3 stations connected" has "$S" 'connected 3$'
+		check "peer: 3 of 3 joins" has "$S" 'peer joins: 3 of 3 connected'
+		check "peer's own kernel lines: its tries answered" has "$S" 'band card-ap: attempts [1-9][0-9]*, answered [1-9]'
+	else
+		check "peer's own kernel lines: tries acknowledged by the card, never answered" \
+			has "$S" 'band card-ap: attempts [1-9][0-9]*, answered 0 .*retry gaps: no-ack 0, acked-no-answer [1-9]'
+		check "card: every reply unacknowledged" has "$S" 'all peers: auth requests [1-9][0-9]*, replies [1-9][0-9]* \(acked 0, not acked [1-9]'
+		check "card: no association request, no station" has "$S" 'assoc requests 0, connected 0$'
+		check "peer: 0 of 3 joins" has "$S" 'peer joins: 0 of 3 connected'
+	fi
+	check "the volatile profile is gone" bash -c "! nmcli -t -f NAME connection show | grep -qx mt1019-test-ap"
+	check "no profile file was written" bash -c "! grep -rl mt1019-test-ap /etc/NetworkManager/system-connections 2>/dev/null"
+	check "wpa_supplicant debug level back to its value" bash -c "busctl get-property fi.w1.wpa_supplicant1 /fi/w1/wpa_supplicant1 fi.w1.wpa_supplicant1 DebugLevel | grep -q '\"info\"'"
+	check "no address in the results" bash -c "! grep -r -E '([0-9a-f]{2}:){5}[0-9a-f]{2}' '$R/ap'"
+	check "the passphrase is in no result file" bash -c "! grep -r -F -e 'psk:' '$R/ap'"
+	;;
+ap-nm)
+	# the A10's way: the peer joins through NetworkManager (--client nmcli, peer-join.sh's default) on a radio left in
+	# this namespace and handed to NetworkManager as in air-green
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	printf '[keyfile]\nunmanaged-devices=*,except:interface-name:wlan0,except:interface-name:wlan2\n' \
+		>/etc/NetworkManager/conf.d/95-mt1019-air.conf
+	systemctl restart NetworkManager
+	for _ in $(seq 1 60); do nmcli -g GENERAL.STATE device show wlan2 2>/dev/null | grep -q . &&
+		! nmcli -g GENERAL.STATE device show wlan2 | grep -q unmanaged && break; sleep 0.5; done
+	check "wlan2 is managed by NetworkManager for the peer" bash -c "nmcli -g GENERAL.STATE device show wlan2 | grep -qv unmanaged"
+	bash "$KIT/ap-test.sh" --iface "$CARD" --joins 2 --timeout 30 --deadline 300 --out "$R/ap" \
+		--peer-cmd "env MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan2 --client nmcli --timeout 30"
+	S=$R/ap/summary.txt
+	check "peer through NetworkManager: 2 of 2 joins" has "$S" 'peer joins: 2 of 2 connected'
+	check "peer's own kernel lines: its tries answered" has "$S" 'band card-ap: attempts [1-9][0-9]*, answered [1-9]'
+	check "the peer's volatile profile is gone" bash -c "! nmcli -t -f NAME connection show | grep -qx mt1019-peer"
+	check "the access point's volatile profile is gone" bash -c "! nmcli -t -f NAME connection show | grep -qx mt1019-test-ap"
+	check "no address in the results" bash -c "! grep -r -E '([0-9a-f]{2}:){5}[0-9a-f]{2}' '$R/ap'"
+	check "the passphrase is in no result file" bash -c "! grep -r -F -e 'psk:' '$R/ap'"
+	rm -f /etc/NetworkManager/conf.d/95-mt1019-air.conf
+	systemctl restart NetworkManager
+	;;
+restore)
+	# the way back to the machine's own network after airwatch's anchor and after peer-join.sh (the A10 was left
+	# disconnected once): wlan0 is connected to "home" first, as a machine with a network of its own
+	radios_up pass router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	home_profile
+	nmcli --wait 30 connection up home >/dev/null 2>&1
+	active_home() { nmcli -t -f NAME,DEVICE connection show --active | grep -qx "home:$CARD"; }
+	check "setup: wlan0 connected to home" active_home
+	# the first reading of the previous connection is skipped on purpose: the second one (the A10's case) is what runs
+	rc=0; MT1019_TEST_SKIP_CONUUID=1 python3 -I -u "$KIT/airwatch.py" --iface "$CARD" --freq 2462 --seconds 5 --card 02:00:00:00:09:00 \
+		--peer 02:00:00:00:09:01 --anchor >"$R/air-restore.txt" 2>&1 || rc=$?
+	cat "$R/air-restore.txt"
+	check "airwatch --anchor: home up again afterwards (exit $rc)" bash -c "test $rc = 0 && grep -q 'before is up again' '$R/air-restore.txt'"
+	check "airwatch --anchor: wlan0 is on home" active_home
+	rc=0; printf 'mt1019-nowhere\nproof-passphrase-x\n02:00:00:00:09:00\n' | MT1019_TEST_SKIP_CONUUID=1 bash "$KIT/peer-join.sh" \
+		--iface "$CARD" --client nmcli --joins 1 --timeout 8 --deadline 120 >"$R/peer-restore.txt" 2>&1 || rc=$?
+	cat "$R/peer-restore.txt"
+	check "peer-join.sh: back on its own network (exit $rc)" bash -c "test $rc = 0 && grep -q 'peer back on its own network: yes' '$R/peer-restore.txt'"
+	check "peer-join.sh: wlan0 is on home" active_home
+	check "peer-join.sh: its own connection recorded by the second reading" grep -q "own connection on $CARD: recorded" "$R/peer-restore.txt"
+	# red: the home access points stop while peer-join.sh runs, so nothing can bring home back: it must say so, exit 5
+	( sleep 4; ip netns pids far | xargs -r kill ) &
+	rc=0; printf 'mt1019-nowhere\nproof-passphrase-x\n02:00:00:00:09:00\n' | bash "$KIT/peer-join.sh" --iface "$CARD" \
+		--client nmcli --joins 1 --timeout 8 --deadline 400 >"$R/peer-restore-red.txt" 2>&1 || rc=$?
+	cat "$R/peer-restore-red.txt"
+	check "peer-join.sh red: NOT RESTORED said, exit 5 (exit $rc)" bash -c "test $rc = 5 && grep -q 'NOT RESTORED' '$R/peer-restore-red.txt'"
+	check "no address in the outputs" bash -c "! grep -h -E '([0-9a-f]{2}:){5}[0-9a-f]{2}' '$R/air-restore.txt' '$R/peer-restore.txt' '$R/peer-restore-red.txt'"
+	;;
+card)
+	# a real card run (pass-card.sh): the card is this guest's own PCI device, the host feeds the peers
+	bash "$KIT/guest/card-test.sh" /card "$R" && echo "CHECK PASS: card run complete" || { echo "CHECK FAIL: card run"; fails=1; }
+	;;
+card-hwsim)
+	# card-test.sh with a hwsim radio in the card's place, under this image's kernel; the host's part (card-peer.sh)
+	# runs here too, feeding a peer in a namespace; a "home" access point on a third radio for the client phase
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	C=/run/mt1019-card; mkdir -p -m 0700 "$C"
+	ip netns add far
+	iw phy "$(cat /sys/class/net/wlan2/phy80211/name)" set netns name far
+	ip netns exec far ip link set wlan2 up
+	mkdir -p /run/mt1019
+	printf 'interface=wlan2\ndriver=nl80211\nssid=%s\nhw_mode=g\nchannel=1\nwpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=%s\n' \
+		"$SSID" "$PSK" >/run/mt1019/hostapd-home.conf
+	ip netns exec far hostapd -B /run/mt1019/hostapd-home.conf >/dev/null
+	printf '%s\n' "$SSID" >"$C/client.ssid"; printf '%s\n' "$PSK" >"$C/client.pass"; printf '%s\n' "$B24" >"$C/client.bssid"
+	peer="ip netns exec peer env MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan1 --client wpa_supplicant --joins 2 --timeout 15"
+	( bash "$KIT/card-peer.sh" --phase ap5 --card-dir "$C" --wait-minutes 4 --peer-cmd "$peer"
+	  bash "$KIT/card-peer.sh" --phase ap24 --card-dir "$C" --wait-minutes 4 --peer-cmd "$peer" ) >"$R/host-side.txt" 2>&1 &
+	hp=$!
+	rc=0; CARD_DRIVER=mac80211_hwsim CARD_IFACE=$CARD CARD_JOINS=2 bash "$KIT/guest/card-test.sh" "$C" "$R/card" || rc=$?
+	wait $hp
+	cat "$R/card/context.txt"; cat "$R/card/summary.txt"
+	check "card-test.sh completed (exit $rc)" test "$rc" = 0
+	check "context: this image's kernel recorded" grep -q "^kernel: $(uname -r)" "$R/card/context.txt"
+	check "5 GHz channel 36: the peer joined twice" has "$R/card/ap5/summary.txt" 'connected 2$'
+	check "2.4 GHz channel 11: the peer joined twice" has "$R/card/ap24/summary.txt" 'connected 2$'
+	check "5 GHz access point ran on channel 36" has "$R/card/ap5/summary.txt" 'band a channel 36'
+	check "client phase: answered at the first frame" has "$R/card/client/summary.txt" 'answered [1-9]'
+	check "the host side fed both phases" bash -c "grep -c 'peer command finished (exit 0)' '$R/host-side.txt' | grep -qx 2"
+	check "no secret left in the card folder" bash -c "! ls '$C' | grep -q -E 'ap\.|client\.'"
+	check "no address or passphrase in the results" bash -c "! grep -r -E '([0-9a-f]{2}:){5}[0-9a-f]{2}|$PSK|psk:' '$R/card' '$R/host-side.txt'"
+	;;
+pass)
+	# pass-card.sh and return-card.sh on an emulated PCI device (e1000e) behind an emulated IOMMU, with a stand-in for
+	# QEMU that opens the VFIO group: the mechanics of handing a device over and back, without the card
+	modprobe e1000e
+	for _ in $(seq 1 50); do ls /sys/bus/pci/drivers/e1000e 2>/dev/null | grep -q '^0000' && break; sleep 0.2; done
+	P=$(ls /sys/bus/pci/drivers/e1000e | grep '^0000' | head -n1)
+	NIC=$(ls "/sys/bus/pci/devices/$P/net" | head -n1)
+	echo "emulated device $P ($NIC), IOMMU group $(basename "$(readlink -f /sys/bus/pci/devices/$P/iommu_group)")"
+	printf '[keyfile]\nunmanaged-devices=*,except:interface-name:wlan0,except:interface-name:%s\n' "$NIC" \
+		>/etc/NetworkManager/conf.d/95-mt1019-pass.conf
+	systemctl restart NetworkManager; sleep 3
+	nmcli connection add type ethernet con-name wired-proof ifname "$NIC" autoconnect no ipv4.method manual \
+		ipv4.addresses 10.99.0.2/24 ipv6.method disabled >/dev/null
+	nmcli --wait 30 connection up wired-proof >/dev/null 2>&1
+	wired_up() { nmcli -t -f NAME,DEVICE connection show --active | grep -qx "wired-proof:$NIC"; }
+	check "setup: wired-proof active on $NIC" wired_up
+	G=/run/fakeguest; mkdir -p "$G"; : >"$G/vmlinuz"; : >"$G/initrd.gz"; : >"$G/root.ext4"
+	drvof() { basename "$(readlink -f /sys/bus/pci/devices/$P/driver 2>/dev/null)" 2>/dev/null; }
+	export MT1019_STUB_LOG=$R/stub.log
+	rc=0; QEMU=$KIT/guest/vfio-stub.py bash "$KIT/pass-card.sh" --guest "$G" --pci "$P" --driver e1000e --iface "$NIC" \
+		--results "$R/run" >"$R/pass.txt" 2>&1 || rc=$?
+	cat "$R/pass.txt" "$R/stub.log" 2>/dev/null
+	check "pass-card.sh succeeded (exit $rc)" test "$rc" = 0
+	check "the device is on vfio-pci" test "$(drvof)" = vfio-pci
+	check "the stand-in found its VFIO group viable" grep -q 'viable yes' "$R/stub.log"
+	check "the recorded connection is down" bash -c "! nmcli -t -f NAME connection show --active | grep -qx wired-proof"
+	check "the journal has the pass" grep -q "do card $P" /run/mt1019-kit/journal
+	rc=0; bash "$KIT/return-card.sh" >"$R/return.txt" 2>&1 || rc=$?
+	cat "$R/return.txt"
+	check "return-card.sh succeeded (exit $rc)" test "$rc" = 0
+	check "the stand-in was asked to power down" grep -q 'system_powerdown received' "$R/stub.log"
+	check "the device is on e1000e again" test "$(drvof)" = e1000e
+	check "the recorded connection is up again" wired_up
+	check "no state left" bash -c "! test -e /run/mt1019-kit/card.state"
+	# red: a pass with the wrong driver named changes nothing; then a pass undone by restore-all.sh
+	rc=0; QEMU=$KIT/guest/vfio-stub.py bash "$KIT/pass-card.sh" --guest "$G" --pci "$P" --driver mt7921e --iface "$NIC" \
+		--results "$R/run2" >"$R/pass-wrong.txt" 2>&1 || rc=$?
+	check "red: wrong driver named: refused, nothing changed (exit $rc)" bash -c "test $rc != 0 && test \"$(drvof)\" = e1000e"
+	QEMU=$KIT/guest/vfio-stub.py bash "$KIT/pass-card.sh" --guest "$G" --pci "$P" --driver e1000e --iface "$NIC" \
+		--results "$R/run3" >"$R/pass3.txt" 2>&1
+	rc=0; bash "$KIT/restore-all.sh" >"$R/restore-all.txt" 2>&1 || rc=$?
+	cat "$R/restore-all.txt"
+	check "restore-all.sh returned the card (exit $rc)" bash -c "test $rc = 0 && test \"$(drvof)\" = e1000e"
+	check "after restore-all the connection is up again" wired_up
+	;;
+air-green | air-red)
+	medium=pass; [ "$scenario" = air-red ] && medium=drop-auth
+	radios_up "$medium" peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	card_mac=$(cat /sys/class/net/$CARD/address)
+	peer_mac=$(ip netns exec peer cat /sys/class/net/wlan1/address)
+	rc=0; python3 -I "$KIT/airwatch.py" --iface wlan2 --freq 2462 --seconds 5 --card "$card_mac" --peer "$peer_mac" \
+		>"$R/air-refused.txt" 2>&1 || rc=$?
+	check "airwatch refuses an unlinked interface without --release (exit $rc)" test "$rc" = 3
+	if [ "$scenario" = air-green ]; then
+		mode=--anchor
+		# the image's NetworkManager leaves all but wlan0 unmanaged by configuration, which `nmcli device set
+		# managed yes` cannot override, and a runtime drop-in with `nmcli general reload conf` did not change it here:
+		# a drop-in sorting after 90-mt1019.conf (the guest's disk is a throwaway snapshot) and a restart while the
+		# card is idle hand it wlan2 for this run
+		printf '[keyfile]\nunmanaged-devices=*,except:interface-name:wlan0,except:interface-name:wlan2\n' \
+			>/etc/NetworkManager/conf.d/95-mt1019-air.conf
+		systemctl restart NetworkManager
+		for _ in $(seq 1 60); do nmcli -g GENERAL.STATE device show wlan2 2>/dev/null | grep -q . &&
+			! nmcli -g GENERAL.STATE device show wlan2 | grep -q unmanaged && break; sleep 0.5; done
+		check "wlan2 is managed by NetworkManager for the anchor" bash -c "nmcli -g GENERAL.STATE device show wlan2 | grep -qv unmanaged"
+	else
+		mode=--release
+	fi
+	# the capture starts from the peer command, which ap-test.sh runs once the card's access point is up: only then
+	# is the card's address its BSSID (before, NetworkManager scans with a random address); its secrets on stdin go on
+	# to peer-join.sh
+	mkdir -p /run/mt1019
+	cat >/run/mt1019/air-peer.sh <<EOF
+#!/bin/bash
+card=\$(cat /sys/class/net/$CARD/address)
+python3 -I -u $KIT/airwatch.py --iface wlan2 --freq 2462 --seconds 60 --card "\$card" --peer $peer_mac $mode \\
+	</dev/null >$R/air.txt 2>&1 &
+echo \$! >/run/mt1019/air.pid
+for _ in \$(seq 1 90); do grep -q '^listening on' $R/air.txt && break; sleep 0.5; done
+exec ip netns exec peer env MAIN_SESSION_RUNS_THIS=1 bash $KIT/peer-join.sh --iface wlan1 --client wpa_supplicant
+EOF
+	bash "$KIT/ap-test.sh" --iface "$CARD" --joins 2 --timeout 15 --deadline 150 --out "$R/ap" \
+		--peer-cmd "bash /run/mt1019/air-peer.sh"
+	aw=$(cat /run/mt1019/air.pid 2>/dev/null)
+	for _ in $(seq 1 180); do [ -n "$aw" ] && kill -0 "$aw" 2>/dev/null || break; sleep 1; done
+	cat "$R/air.txt"
+	A=$R/air.txt
+	check "the listener heard the card's beacons" has "$A" 'card: beacon to all +[1-9]'
+	check "the listener heard the peer's authentication requests" has "$A" 'peer: authentication to the card +[1-9]'
+	if [ "$scenario" = air-green ]; then
+		check "the listener heard the card's authentication replies" has "$A" 'card: authentication to the peer +[1-9]'
+	else
+		check "the listener heard no authentication reply from the card" bash -c "! grep -q 'card: authentication to the peer' '$A'"
+	fi
+	check "the listener's interface is back, no monitor left" bash -c "test -e /sys/class/net/wlan2 && ! test -e /sys/class/net/mt1019mon0"
+	if [ "$scenario" = air-green ]; then
+		check "the anchor access point was up and is gone" bash -c "grep -q 'anchor access point up on 2462' '$R/air.txt' && ! nmcli -t -f NAME connection show | grep -qx mt1019-anchor"
+		rm -f /etc/NetworkManager/conf.d/95-mt1019-air.conf
+		systemctl restart NetworkManager
+	fi
+	check "no address in the capture's output" bash -c "! grep -E '([0-9a-f]{2}:){5}[0-9a-f]{2}' '$A'"
+	;;
+sets | sets-b)
+	# every candidate mt76 set through the kit's own swap and restore; no MT7922 here, so the PCI driver only
+	# registers: this proves that each set loads, initialises and unloads on the published kernel, and the scripts
+	list="c0-v7.3.4-control c1-v7.3.4+spe_idx c2-v7.3.4+join-roc c3-v7.3.4+spe_idx+join-roc c4-v7.3.6-mt76
+		c5-v7.3.1-mt76 c7-v7.0.14-mt76 c8-v6.18.65-mt76"
+	# sets-b: the second lane's sets (row 1019, second part), mounted as /sets by guest-run.sh with SETS=
+	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant"
+	for set in $list; do
+		mark=$(journalctl -k -n0 --show-cursor --no-pager | sed -n 's/^-- cursor: //p')
+		rc=0; bash "$KIT/swap-modules.sh" "$SETS/$set" >"$R/$set-swap.txt" 2>&1 || rc=$?
+		t=""; for m in mt76 mt76_connac_lib mt792x_lib mt7921_common mt7921e; do t="$t$(cat /sys/module/$m/taint 2>/dev/null || echo -)"; done
+		check "$set: swap-modules.sh loads all five (exit $rc, taints $t)" test "$rc:$t" = "0:OEOEOEOEOE"
+		rc=0; bash "$KIT/restore-modules.sh" >"$R/$set-restore.txt" 2>&1 || rc=$?
+		check "$set: restore-modules.sh leaves none loaded, as before (exit $rc)" bash -c "test $rc = 0 && ! test -d /sys/module/mt7921e && ! test -d /sys/module/mt76"
+		journalctl -k --no-pager --after-cursor="$mark" >"$R/$set-kernel.txt"
+		check "$set: no kernel warning, oops or bug while loaded" bash -c "! grep -E -i 'WARNING:|Oops|BUG:|Call Trace|general protection' '$R/$set-kernel.txt'"
+	done
+	check "restore-all: nothing left in force" bash -c "MAIN_SESSION_RUNS_THIS=1 bash $KIT/restore-all.sh | grep -q 'already\|nothing to undo'"
+	;;
+swap)
+	for s in measure.sh swap-modules.sh restore-modules.sh swap-firmware.sh restore-firmware.sh ap-test.sh restore-all.sh peer-join.sh; do
+		rc=0; env -u MAIN_SESSION_RUNS_THIS bash "$KIT/$s" >/dev/null 2>&1 </dev/null || rc=$?
+		check "$s refuses to start without MAIN_SESSION_RUNS_THIS=1 (exit $rc)" test "$rc" = 64
+	done
+	radios_up pass router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	home_profile
+	measure "$R/m1-shipped" 2 --ap 2.4GHz=$B24 --ap 5GHz=$B5
+	check "shipped hwsim: 4 of 4 joins at the first frame" test "$(grep -c 'outcome associated' "$R/m1-shipped/summary.txt")" = 4
+	check "shipped hwsim untainted" test -z "$(cat /sys/module/mac80211_hwsim/taint)"
+	radios_down
+	bash "$KIT/swap-modules.sh" "$SETS/hwsim-v7.3.4-proof" "$CARD"
+	check "after the swap hwsim is the set's file (taint OE)" test "$(cat /sys/module/mac80211_hwsim/taint)" = OE
+	check "the set got the modprobe.d options (3 radios)" test -e /sys/class/net/wlan2
+	radios_up pass router
+	measure "$R/m2-set" 2 --ap 2.4GHz=$B24 --ap 5GHz=$B5
+	check "set's hwsim: 4 of 4 joins at the first frame" test "$(grep -c 'outcome associated' "$R/m2-set/summary.txt")" = 4
+	# firmware: the kernel's own lookup through the runtime path (test_firmware), then the kit's swap and restore
+	param=/sys/module/firmware_class/parameters/path
+	before=$(cat "$param")
+	mkdir -p /run/mt1019/fwA
+	printf 'mt1019 proof firmware A\n' >/run/mt1019/fwA/mt1019-proof.bin
+	modprobe test_firmware
+	printf '%s' /run/mt1019/fwA >"$param"
+	printf 'mt1019-proof.bin' >/sys/devices/virtual/misc/test_firmware/trigger_request 2>/dev/null
+	check "the loader found the file through the runtime path" test "$(cat /dev/test_firmware 2>/dev/null)" = "mt1019 proof firmware A"
+	printf '\0' >"$param"
+	rc=0; printf 'mt1019-proof.bin' >/sys/devices/virtual/misc/test_firmware/trigger_request 2>/dev/null || rc=$?
+	check "with the path emptied the file is no longer found" test "$rc" != 0
+	check "an empty path is written back exactly (one NUL byte)" test -z "$(cat "$param")"
+	rmmod test_firmware
+	FW=$R/fw-folder; mkdir -p "$FW/mediatek"
+	printf 'x' >"$FW/mediatek/placeholder.bin"
+	printf 'commit\tproof\nram_code_build\t20991231235959\npatch_build\t20991231235959a\n' >"$FW/FIRMWARE-INFO"
+	(cd "$FW" && sha256sum mediatek/* FIRMWARE-INFO >SHA256SUMS)
+	inject() { # emulate the card's two firmware lines once the driver comes back: RAM build, patch build
+		# the reload is seen by a new phy index (cfg80211 never reuses one); watching the module's directory missed
+		# an rmmod and insmod done within one poll
+		local build=$1 patch=${2:-${1}a} before n
+		before=$(ls /sys/class/ieee80211 2>/dev/null | sed 's/^phy//' | sort -n | tail -n1)
+		for _ in $(seq 1 600); do
+			n=$(ls /sys/class/ieee80211 2>/dev/null | sed 's/^phy//' | sort -n | tail -n1)
+			[ -n "$n" ] && [ "$n" -gt "${before:--1}" ] && break
+			sleep 0.1
+		done
+		sleep 0.5
+		printf 'mac80211_hwsim emulated: HW/SW Version: 0x0, Build Time: %s\n' "$patch" >/dev/kmsg
+		printf 'mac80211_hwsim emulated: WM Firmware Version: ____000000, Build Time: %s\n' "$build" >/dev/kmsg
+	}
+	radios_down
+	printf 'mac80211_hwsim emulated: HW/SW Version: 0x0, Build Time: 20260724143257a\n' >/dev/kmsg
+	printf 'mac80211_hwsim emulated: WM Firmware Version: ____000000, Build Time: 20260724143402\n' >/dev/kmsg
+	inject 20991231235959 & ij=$!
+	rc=0; KIT_FW_DRIVER=mac80211_hwsim bash "$KIT/swap-firmware.sh" "$FW" "$CARD" || rc=$?
+	wait $ij
+	check "swap-firmware.sh: path set, the set's driver reloaded, the wanted build seen (exit $rc)" test "$rc" = 0
+	check "the reload kept the candidate set (taint OE)" test "$(cat /sys/module/mac80211_hwsim/taint)" = OE
+	check "the path points at the folder" test "$(cat "$param")" = "$FW"
+	inject 20200101000000 & ij=$!
+	rc=0; KIT_FW_DRIVER=mac80211_hwsim bash "$KIT/swap-firmware.sh" "$FW" "$CARD" || rc=$?
+	wait $ij
+	check "negative control: another build seen, swap-firmware.sh fails (exit $rc)" test "$rc" != 0
+	# restore-all undoes the firmware path, then the modules, newest first; the driver line it waits for is emulated
+	inject 20260724143402 20260724143257a & ij=$!
+	KIT_FW_DRIVER=mac80211_hwsim bash "$KIT/restore-all.sh"; rc=$?
+	wait $ij
+	check "restore-all.sh succeeded (exit $rc)" test "$rc" = 0
+	check "the firmware path is as before ('$before')" test "$(cat "$param")" = "$before"
+	check "hwsim is the shipped module again (untainted)" test -z "$(cat /sys/module/mac80211_hwsim/taint)"
+	check "nothing left in force" bash -c "MAIN_SESSION_RUNS_THIS=1 bash $KIT/restore-all.sh | grep -q 'already\|nothing to undo'"
+	radios_up pass router
+	measure "$R/m3-restored" 2 --ap 2.4GHz=$B24 --ap 5GHz=$B5
+	check "restored hwsim: 4 of 4 joins at the first frame" test "$(grep -c 'outcome associated' "$R/m3-restored/summary.txt")" = 4
+	;;
+*) echo "unknown scenario '$scenario'"; fails=1 ;;
+esac
+radios_down
+[ "$fails" = 0 ] && echo "PROOF $scenario PASS" || echo "PROOF $scenario FAIL ($fails checks)"
+sync
+systemctl poweroff

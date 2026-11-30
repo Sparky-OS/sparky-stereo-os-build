@@ -1,0 +1,219 @@
+#!/bin/bash
+# trace-joins.sh --iface IF --out DIR [--buffer-kb N] [--no-probes] [--no-printk] -- COMMAND [ARG...]
+# Records what tracefs already offers on the running kernel while COMMAND runs (measure.sh, which joins N times, or
+# ap-test.sh, which lets a peer join the card's access point), then lays each join attempt out as one line
+# (read-trace.py). No module is loaded or rebuilt, no restart, the radio's settings are not touched.
+#
+# What it changes, and how it is undone (also by restore-all.sh if this script is killed: see the journal lines):
+#   - a tracefs instance of its own, instances/mt1019: its own buffer, clock and event switches; the global buffer,
+#     its events and its clock are never touched. Undo: the instance is removed ("trace" in the journal).
+#   - dynamic probe definitions in the group mt1019 (kprobe_events is one file for the whole system): on mt76's own
+#     functions, each one only if the module that holds it is loaded and the kernel accepts it; enabled in the
+#     instance only. Undo: every mt1019 definition is removed ("probes" in the journal).
+#   - two marker lines in the kernel log, "mt1019-trace: start" and "... stop", to put the kernel's lines and the
+#     trace on one clock. Nothing to undo.
+# Events are taken from the running kernel's available_events (read, never assumed); a wanted event it does not
+# offer, and a probe it refuses (with the kernel's own reason from error_log), are listed in DIR.
+# Output, addresses replaced by stable names (the card's own "card", every other "addr-1", "addr-2" ... in the order
+# first seen; the mapping is never written): trace.txt, kernel.txt, attempts.txt (the reader's lines), events.txt,
+# events-missing.txt, probes.txt, probes-refused.txt, clock.txt.
+source "$(dirname -- "$0")/lib.sh"
+kit_gate
+kit_need_root
+
+iface="" out="" buffer_kb=4096 probes=yes with_printk=yes
+while [ $# -gt 0 ]; do
+	case $1 in
+	--iface) iface=$2; shift 2 ;;
+	--out) out=$2; shift 2 ;;
+	--buffer-kb) buffer_kb=$2; shift 2 ;;
+	--no-probes) probes=no; shift ;;
+	--no-printk) with_printk=no; shift ;;
+	--) shift; break ;;
+	*) die "unknown argument $1 (the command to run goes after --)" ;;
+	esac
+done
+[ -n "$iface" ] && [ -n "$out" ] || die "--iface and --out are needed"
+[ $# -gt 0 ] || die "no command after --"
+[ -e "/sys/class/net/$iface" ] || die "no interface $iface"
+case $buffer_kb in '' | *[!0-9]*) die "--buffer-kb wants a number" ;; esac
+
+tracefs=""
+for d in /sys/kernel/tracing /sys/kernel/debug/tracing; do
+	[ -e "$d/instances" ] && { tracefs=$d; break; }
+done
+if [ -z "$tracefs" ] && mount -t tracefs nodev /sys/kernel/tracing 2>/dev/null; then tracefs=/sys/kernel/tracing; fi
+[ -n "$tracefs" ] || die "tracefs is not mounted and could not be mounted at /sys/kernel/tracing"
+inst=$tracefs/instances/mt1019
+[ -e "$inst" ] && die "$inst exists already (a run still going, or one killed: restore-all.sh removes it)"
+grep -q '^[pr]:mt1019/' "$tracefs/kprobe_events" 2>/dev/null &&
+	die "mt1019 probe definitions exist already (a run killed: restore-all.sh removes them)"
+
+mkdir -p -- "$out"
+raw=$(mktemp -d /run/mt1019-trace.XXXXXX)
+defined=()
+cleanup() {
+	if [ -d "$inst" ]; then
+		echo 0 >"$inst/tracing_on" 2>/dev/null || true
+		echo 0 >"$inst/events/enable" 2>/dev/null || true
+	fi
+	if [ ${#defined[@]} -gt 0 ]; then
+		local n left=0
+		for n in "${defined[@]}"; do
+			echo "-:mt1019/$n" >>"$tracefs/kprobe_events" 2>/dev/null || left=1
+		done
+		if [ "$left" = 0 ]; then kit_journal "undo probes mt1019"; else
+			say "NOT RESTORED: some mt1019 probe definitions remain; run: grep mt1019 $tracefs/kprobe_events"
+		fi
+	fi
+	if [ -d "$inst" ]; then
+		if rmdir -- "$inst" 2>/dev/null; then kit_journal "undo trace mt1019"; else
+			say "NOT RESTORED: could not remove $inst; run: rmdir $inst"
+		fi
+	fi
+	rm -rf -- "$raw"
+}
+trap cleanup EXIT
+
+# The events that place an attempt. mac80211's driver API tracer is always built in 7.3 (trace.o is always linked),
+# cfg80211 has its own system, mt76 and mt792x theirs; printk:console carries every kernel message on the trace's own
+# clock (printk_sprint(), kernel/printk/printk.c:2241 in 7.3.4), so mac80211's "authenticate with" and "send auth"
+# lines need no clock alignment; --no-printk leaves it out (the reader then aligns kernel.txt by the markers).
+wanted=(
+	mac80211:drv_mgd_prepare_tx mac80211:drv_mgd_complete_tx mac80211:drv_return_void mac80211:drv_return_int
+	mac80211:drv_hw_scan mac80211:drv_cancel_hw_scan mac80211:api_scan_completed mac80211:drv_sw_scan_start
+	mac80211:drv_sw_scan_complete
+	mac80211:drv_sched_scan_start mac80211:drv_sched_scan_stop mac80211:api_sched_scan_stopped
+	mac80211:drv_remain_on_channel mac80211:drv_cancel_remain_on_channel mac80211:api_ready_on_channel
+	mac80211:api_remain_on_channel_expired
+	mac80211:drv_sta_state mac80211:drv_add_chanctx mac80211:drv_remove_chanctx mac80211:drv_change_chanctx
+	mac80211:drv_assign_vif_chanctx mac80211:drv_unassign_vif_chanctx mac80211:drv_link_info_changed
+	mac80211:drv_config mac80211:drv_flush mac80211:drv_start_ap mac80211:api_connection_loss
+	cfg80211:rdev_auth cfg80211:rdev_assoc cfg80211:rdev_deauth cfg80211:rdev_disassoc cfg80211:rdev_connect
+	cfg80211:rdev_disconnect cfg80211:rdev_scan cfg80211:rdev_abort_scan cfg80211:cfg80211_scan_done
+	cfg80211:rdev_sched_scan_start cfg80211:rdev_sched_scan_stop cfg80211:cfg80211_sched_scan_stopped
+	cfg80211:rdev_remain_on_channel cfg80211:rdev_cancel_remain_on_channel cfg80211:cfg80211_ready_on_channel
+	cfg80211:cfg80211_ready_on_channel_expired cfg80211:rdev_mgmt_tx cfg80211:cfg80211_mgmt_tx_status
+	cfg80211:cfg80211_rx_mgmt cfg80211:cfg80211_rx_mlme_mgmt cfg80211:cfg80211_tx_mlme_mgmt
+	cfg80211:cfg80211_send_auth_timeout cfg80211:cfg80211_send_rx_assoc cfg80211:cfg80211_send_assoc_failure
+	cfg80211:rdev_return_int cfg80211:rdev_return_int_cookie cfg80211:rdev_set_power_mgmt
+	mt76:mac_txdone mt792x:lp_event
+)
+[ "$with_printk" = yes ] && wanted+=(printk:console)
+
+# Dynamic probes on mt76 (v7.3.4 offsets; each one checked by the kernel when written):
+#   txd     every frame's descriptor as written (mt7921e_tx_prepare_skb hands txd + MT_TXD_SIZE (32) to
+#           mt76_connac_write_hw_txp, mt7921/pci_mac.c:44-49): words 0-3 and 5-7
+#   txs     every transmit-status record (mt7921_mac_add_txs, mt7921/mac.c:447): words 0-4 (ACK, RTS and queue
+#           timeout, rate, power, shared-antenna bit, delay, PID, antenna, timestamp; mt76_connac2_mac.h:141-174)
+#   mcurx   every event from the firmware (mt7921_mcu_rx_event, mt7921/mcu.c): the header's eid and option and the
+#           ROC grant's fields at its place (struct mt76_connac2_mcu_rxd, mt76_connac_mcu.h:123-137, TLVs at 36,
+#           grant at 40: struct mt7921_roc_grant_tlv, mt7921/mt7921.h:71-87)
+#   setroc  each ROC request (mt7921_mcu_set_roc: channel, length, type, token); setroc_ret mt7921_set_roc's result
+#   abortroc, roctimer, rocwork, rocabortsync: the ROC's ends; hwscan, cancelscan, schedscan: scans in the firmware;
+#   addbss, adddev, staupdate: the BSS, device and station records; drvown, fwown: low-power hand-overs
+probe_defs=(
+	"mt76_connac_lib|p:mt1019/mt1019_txd mt76_connac_write_hw_txp w0=-32(\$arg3):x32 w1=-28(\$arg3):x32 w2=-24(\$arg3):x32 w3=-20(\$arg3):x32 w5=-12(\$arg3):x32 w6=-8(\$arg3):x32 w7=-4(\$arg3):x32"
+	"mt7921_common|p:mt1019/mt1019_txs mt7921_mac_add_txs t0=+0(\$arg2):x32 t1=+4(\$arg2):x32 t2=+8(\$arg2):x32 t3=+12(\$arg2):x32 t4=+16(\$arg2):x32"
+	"mt7921_common|p:mt1019/mt1019_mcurx mt7921_mcu_rx_event eid=+28(skb->data):u8 option=+30(skb->data):u8 tag=+40(skb->data):u16 bss=+44(skb->data):u8 token=+45(skb->data):u8 status=+46(skb->data):u8 chan=+47(skb->data):u8 band=+49(skb->data):u8 bw=+50(skb->data):u8 reqtype=+53(skb->data):u8 dbdc=+54(skb->data):u8 maxint=+56(skb->data):u32"
+	"mt7921_common|p:mt1019/mt1019_setroc mt7921_mcu_set_roc freq=+4(chan):u32 duration=duration:s32 type=type:u32 token=token_id:u8"
+	"mt7921_common|r:mt1019/mt1019_setroc_ret mt7921_set_roc ret=\$retval:s32"
+	"mt7921_common|p:mt1019/mt1019_abortroc mt7921_mcu_abort_roc token=token_id:u8"
+	"mt7921_common|p:mt1019/mt1019_rocwork mt7921_roc_work"
+	"mt7921_common|p:mt1019/mt1019_rocabortsync mt7921_roc_abort_sync"
+	"mt7921_common|p:mt1019/mt1019_staupdate mt7921_mcu_sta_update enable=enable:u8 state=state:u32"
+	"mt792x_lib|p:mt1019/mt1019_roctimer mt792x_roc_timer"
+	"mt792x_lib|p:mt1019/mt1019_drvown __mt792xe_mcu_drv_pmctrl"
+	"mt792x_lib|p:mt1019/mt1019_fwown mt792xe_mcu_fw_pmctrl"
+	"mt76_connac_lib|p:mt1019/mt1019_hwscan mt76_connac_mcu_hw_scan"
+	"mt76_connac_lib|p:mt1019/mt1019_cancelscan mt76_connac_mcu_cancel_hw_scan"
+	"mt76_connac_lib|p:mt1019/mt1019_schedscan mt76_connac_mcu_sched_scan_enable enable=enable:u8"
+	"mt76_connac_lib|p:mt1019/mt1019_addbss mt76_connac_mcu_uni_add_bss enable=enable:u8"
+	"mt76_connac_lib|p:mt1019/mt1019_adddev mt76_connac_mcu_uni_add_dev enable=enable:u8"
+)
+
+avail=$(cat "$tracefs/available_events")
+: >"$out/events.txt"
+: >"$out/events-missing.txt"
+: >"$out/probes.txt"
+: >"$out/probes-refused.txt"
+mkdir -- "$inst"
+kit_journal "do trace mt1019"
+echo 0 >"$inst/tracing_on"
+echo "$buffer_kb" >"$inst/buffer_size_kb"
+# the instance's clock: "mono" (CLOCK_MONOTONIC) when offered; the start marker measures what is left between it and
+# the kernel log's own stamps
+clock=""
+for c in mono global local; do
+	if tr ' ' '\n' <"$inst/trace_clock" | tr -d '[]' | grep -qx "$c"; then clock=$c; break; fi
+done
+[ -z "$clock" ] || echo "$clock" >"$inst/trace_clock"
+for ev in "${wanted[@]}"; do
+	if grep -qxF -- "$ev" <<<"$avail"; then
+		echo "$ev" >>"$inst/set_event"
+		echo "$ev" >>"$out/events.txt"
+	else
+		echo "$ev" >>"$out/events-missing.txt"
+	fi
+done
+
+if [ "$probes" = yes ]; then
+	kit_journal "do probes mt1019"
+	for spec in "${probe_defs[@]}"; do
+		mod=${spec%%|*} def=${spec#*|}
+		name=${def%% *}; name=${name#*/}
+		if [ ! -d "/sys/module/$mod" ]; then
+			printf '%s\tmodule %s not loaded\n' "$name" "$mod" >>"$out/probes-refused.txt"
+			continue
+		fi
+		: >"$tracefs/error_log" 2>/dev/null || true
+		if echo "$def" >>"$tracefs/kprobe_events" 2>/dev/null; then
+			defined+=("$name")
+			echo "mt1019:$name" >>"$inst/set_event"
+			echo "$def" >>"$out/probes.txt"
+		else
+			printf '%s\t%s\n' "$name" "$(tr '\n' ' ' <"$tracefs/error_log" 2>/dev/null)" >>"$out/probes-refused.txt"
+		fi
+	done
+	[ ${#defined[@]} -gt 0 ] || kit_journal "undo probes mt1019"
+fi
+[ -s "$out/events.txt" ] || [ ${#defined[@]} -gt 0 ] || die "the running kernel offers none of the wanted events"
+{
+	echo "kernel $(uname -r)"
+	echo "tracefs $tracefs, instance clock: $(cat "$inst/trace_clock")"
+	echo "events enabled: $(wc -l <"$out/events.txt"), missing: $(wc -l <"$out/events-missing.txt")"
+	echo "probes defined: ${#defined[@]}, refused or skipped: $(wc -l <"$out/probes-refused.txt")"
+} >"$out/clock.txt"
+
+start_epoch=$(date +%s)
+echo 1 >"$inst/tracing_on"
+echo "mt1019-trace: start" >"$inst/trace_marker"
+echo "mt1019-trace: start" >/dev/kmsg
+say "recording; running: $*"
+rc=0
+"$@" || rc=$?
+echo "mt1019-trace: stop" >"$inst/trace_marker"
+echo "mt1019-trace: stop" >/dev/kmsg
+echo 0 >"$inst/tracing_on"
+say "the command ended with status $rc; saving the trace"
+
+cat -- "$inst/trace" >"$raw/trace.raw"
+for st in "$inst"/per_cpu/cpu*/stats; do
+	o=$(awk '/^overrun:/ {print $2}' "$st" 2>/dev/null || echo 0)
+	[ "${o:-0}" = 0 ] || echo "$(basename -- "$(dirname -- "$st")") overrun $o: events were lost; rerun with a larger --buffer-kb" >>"$out/clock.txt"
+done
+journalctl -k -o short-monotonic --no-pager --since "@$start_epoch" >"$raw/kernel.raw" 2>/dev/null ||
+	dmesg >"$raw/kernel.raw"
+
+# addresses -> stable names; the card's own addresses are "card"
+own=$(cat "/sys/class/net/$iface/address" 2>/dev/null || true)
+perm=$(cat "/sys/class/net/$iface/phy80211/macaddress" 2>/dev/null || true)
+python3 -I "$KIT_DIR/maskmap.py" --own "$own" --own "$perm" \
+	"$raw/trace.raw" "$out/trace.txt" "$raw/kernel.raw" "$out/kernel.txt"
+phy=$(cat "/sys/class/net/$iface/phy80211/name" 2>/dev/null || true)
+python3 -I "$KIT_DIR/read-trace.py" "$out/trace.txt" --kernel "$out/kernel.txt" ${phy:+--phy "$phy"} --netdev "$iface" \
+	>"$out/attempts.txt" ||
+	say "the reader failed on this trace; trace.txt and kernel.txt are kept as they are"
+say "results in $out"
+cat -- "$out/clock.txt" "$out/attempts.txt" 2>/dev/null || true
+exit "$rc"
