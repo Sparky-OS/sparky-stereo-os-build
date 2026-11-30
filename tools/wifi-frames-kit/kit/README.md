@@ -233,9 +233,50 @@ sudo env MAIN_SESSION_RUNS_THIS=1 python3 -I sysram-read.py --iface wlp6s0 --out
 
 **What the A10's throwaway access point leaves behind.** NetworkManager's shared mode (the mirror's `ap-test.sh --serve`) loads netfilter modules for its NAT and leaves them loaded: nf_conntrack_ and nf_nat_ ftp, h323, irc, sip and tftp, nf_reject_ipv4, nft_ct, nft_reject and nft_reject_ipv4 (14 counted on 2026-11-30). The baseline check compares Wi-Fi, NetworkManager's state, autoconnect and the connection, not modules, so it says "as found" with them loaded. They do nothing until a rule uses them. Unloading them is the main session's choice on the A10 (`modprobe -r` of each, in reverse order of `lsmod`'s "Used by").
 
+## The test set for the management queue, the records' content, and the second machine without counters (row 1019, seventh continuation)
+
+**Set c13-v7.3.4+mgmt-ac-queue** (`/var/lib/sparky-lanes/mt7922-frames-1019/linux-side/sets`, its line in that folder's SHA256SUMS):
+- mt7921e of v7.3.4 without `MT_DRV_HW_MGMT_TXQ` (one line, mt7921/pci.c:265), so that mt76/tx.c:680-688 leaves a management frame on its AC queue instead of moving it to ALTX0. It is a test, not a fix.
+- The other four modules are the same v7.3.4 source. In the binary, mt7921e's `drv_ops` driver-flags word reads 0x21 against 0x31 in the control set c0.
+- Load it with swap-modules.sh (no restart) and record with trace-joins.sh as always: `sudo env MAIN_SESSION_RUNS_THIS=1 bash swap-modules.sh /var/lib/sparky-lanes/mt7922-frames-1019/linux-side/sets/c13-v7.3.4+mgmt-ac-queue`, then the mirror and the access-point role with the A10 on channels 1 and 44 and the client on the router's 5 GHz, then restore-modules.sh.
+- **It counts as loaded and acting** when the authentication's descriptor word 0 carries queue 0x03 (AC03, bits 31:25) instead of 0x10 (ALTX0): w0 = 0x0600003e where the shipped driver writes 0x2000003e (compare-frames.py shows it as `Q_IDX 0x3 (AC3)`).
+- **Its outcomes:**
+  - frames acknowledged and joins working on the AC queue: the queue decides;
+  - the same failure on the AC queue: it does not, and what the firmware knows of the peer before association is next (the records below);
+  - a new failure (frames held, no status, deauthentications that do not leave): the queue matters but the test cannot say how. Restore the shipped modules.
+
+**What the driver tells the firmware about the peer.** trace-joins.sh's record probes now carry their content:
+- `mt1019_starec`: each station record's entry, state and peer address;
+- `mt1019_adddev`: the device record's own address, own-MAC index, band index and entry;
+- `mt1019_addbss`: the BSS record's BSSID, entry, interface type and the channel's frequency.
+
+The addresses are named by maskmap.py like every other ("card", "addr-N"); the probes are refused on another kernel than the one whose headers gave the offsets. read-trace.py then prints one line per attempt:
+`records of attempt N: station record: entry 1, state none, peer address in the record: the attempt's access point; device record: own address the card's own address, own-MAC index 0, band index 0; BSS record: ... | station entry 1 named the attempt's access point when the frame left`.
+A trace recorded before this says "not captured".
+
+**The way back and the baseline.**
+- ap-test.sh now waits for the connection that was active before, up to 60 s, and says "the connection active before the run is up again (N s)" or "connection not back (state N) after 60 s".
+- It reads its baseline only once NetworkManager has left its in-between states (40 to 90), waiting up to 60 s and saying so otherwise.
+- The baseline line says "its connection up", "another connection up" or "no connection", never the connection's identifier. It printed the UUID before, by a shell expansion slip.
+
+**The bench lock's holder.** When the lock is taken, ap-test.sh and peer-join.sh say who holds it and for how long: "held by a job of process N (NAME), running for S s". The process that took it comes from /proc/locks; with `flock(1)` that is a short-lived command, so the name and time otherwise come from the oldest other process that has the lock file open.
+
+**The A10's readings without debugfs.** Its kernel (ours, 7.3.4-stereo3d18-v3) has CONFIG_ATH10K_DEBUGFS, CONFIG_ATH10K_DEBUG, CONFIG_ATH10K_TRACING and CONFIG_CFG80211_DEBUGFS off, as Debian's configuration has them. So it has no fw_stats and no count of frames with a bad checksum. What it has, read-only, run by the main session on the A10 around a mirror on channel C:
+```
+iw reg get > EVENING/a10-reg.txt                                  # why its no-IR channels moved
+python3 -I nl80211probe.py survey wlan0 > EVENING/a10-survey-once.txt
+python3 -I nl80211probe.py survey wlan0 600 1 > EVENING/a10-survey.txt &   # start before the mirror, one sample a second
+# ... the mirror (ap-channel-test.sh --role mirror on the station) ...
+```
+plus the access point's own lines, which ap-test.sh --serve already counts ("the card heard (nl80211 RX frame)"). Laid out as asked:
+- **Frames from the card that arrived with a bad checksum:** not readable on this kernel.
+- **Receive time while the card transmitted:** the survey's busy time per second on the A10's channel at the seconds of the card's tries. The samples carry realtime; the card's tries are in the station's kernel lines. 15 transmissions at 1 Mb/s are about 40 ms of air per try.
+- **No energy at all:** busy time at the idle level through the card's tries.
+- If the survey's active time does not move between samples, the A10's driver does not update the channel in use, and the line says that the run shows nothing either way. hwsim does this in the guest.
+
 ## Proof without the card
 
-Scenarios: chan-green, chan-red, chan-mirror, chan-both (the access-point test per channel and its mirror, fourth continuation), measure-green, measure-red, ap-green, ap-red, ap-nm (the peer through NetworkManager, as the A10), restore (the way back to a machine's own network after `--anchor` and after peer-join.sh, green and red), air-green (`--anchor`), air-red (`--release`), swap, sets (every candidate set loads and unloads). hwsim puts no acknowledgement frames on its medium, so airwatch's acknowledgement count is proven only on real radios.
+Scenarios: ap-back and survey (seventh continuation), chan-green, chan-red, chan-mirror, chan-both (the access-point test per channel and its mirror, fourth continuation), measure-green, measure-red, ap-green, ap-red, ap-nm (the peer through NetworkManager, as the A10), restore (the way back to a machine's own network after `--anchor` and after peer-join.sh, green and red), air-green (`--anchor`), air-red (`--release`), swap, sets (every candidate set loads and unloads). hwsim puts no acknowledgement frames on its medium, so airwatch's acknowledgement count is proven only on real radios.
 Card runs under other kernels: `tools/guest-build.sh SCRATCH debian:unstable guest-debian-unstable` (and `debian:stable guest-debian-stable`) builds an image with Debian's own kernel and firmware-mediatek in the same userland; the guest side is `guest/card-test.sh` (the access point on 5 GHz channel 36 and 2.4 GHz channel 11 through ap-test.sh, then the client through measure.sh if the card folder names a network). Proofs: `card-hwsim` (the guest side under each Debian image, a hwsim radio in the card's place) and `pass` (pass-card.sh and return-card.sh on an emulated e1000e behind an emulated IOMMU, with `guest/vfio-stub.py` standing in for QEMU).
 `guest/` holds the proof run in a KVM guest booted from the published 7.3.4-stereo3d18 kernel with `mac80211_hwsim` radios: `hwsim_medium.py` plays the air (all frames passed, or the card's authentication frames dropped and reported unacknowledged), `proof.sh` runs one scenario per boot. Results and the red and green tables are in the lane's report.
 

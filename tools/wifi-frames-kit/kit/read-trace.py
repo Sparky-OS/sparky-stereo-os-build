@@ -35,6 +35,9 @@ TRACE = re.compile(r"^\s*(?P<task>.+?)-(?P<pid>\d+)\s+(?:\(\s*[\d-]+\)\s+)?\[(?P
                    r"(?:[\w.]{4,6}\s+)?(?P<ts>\d+\.\d+):\s+(?P<ev>[\w]+):\s?(?P<rest>.*)$")
 KLINE = re.compile(r"^\[\s*(?P<ts>\d+\.\d+)\]\s+\S+\s+\S+?:\s+(?P<msg>.*)$")
 FIELD = re.compile(r"(\w+)=(0x[0-9a-fA-F]+|-?\d+)")
+# an address field of the record probes after maskmap.py: a name, never an address
+LABEL = re.compile(r"(\w+)=(card|addr-\d+|broadcast|zero|\(fault\)|\{0x[0-9a-fA-F,x]+\})")
+STA_STATE = {0: "none", 1: "authenticated", 2: "associated", 3: "port secure"}
 
 PHY_MODE = {0: "CCK", 1: "OFDM", 2: "HT", 3: "HT-GF", 4: "VHT", 8: "HE-SU", 9: "HE-ER", 10: "HE-TB", 11: "HE-MU"}
 OFDM_RATE = {11: 6, 15: 9, 10: 12, 14: 18, 9: 24, 13: 36, 8: 48, 12: 54}
@@ -311,6 +314,103 @@ def roc_detail(evs, a):
     return wait_ms, notes
 
 
+def label_of(e, key):
+    m = dict(LABEL.findall(e["rest"]))
+    v = m.get(key)
+    if v is None:
+        return None
+    return "unmasked" if v.startswith("{") else v
+
+
+def who(label, ap_label):
+    """an address of a record, said against the attempt: never the address itself"""
+    if label is None:
+        return "not captured"
+    if label == "(fault)":
+        return "none (no station given)"
+    if label == "unmasked":
+        return "not masked (refused to read)"
+    if ap_label and label == ap_label:
+        return "the attempt's access point"
+    if label == "card":
+        return "the card's own address"
+    return "another address"
+
+
+def attempt_ap(evs, a):
+    """the masked name of the access point an attempt went to: cfg80211's rdev_auth just before, or mac80211's line"""
+    best = None
+    for e in evs:
+        if e["t"] > a["start"] + 0.5:
+            break
+        if e["ev"] == "rdev_auth" and e["t"] >= a["start"] - 1.0:
+            m = re.search(r"bssid: (addr-\d+|card)", e["rest"])
+            if m:
+                best = m.group(1)
+        elif e["ev"] == "console" and "authenticate with" in e["rest"] and abs(e["t"] - a["start"]) < 0.5:
+            m = re.search(r"authenticate with (addr-\d+)", e["rest"])
+            if m:
+                best = m.group(1)
+    return best
+
+
+def records_text(evs, a, first_frame):
+    """what the driver had told the firmware about the peer, the device and the BSS when the attempt's first frame
+    left (probes mt1019_starec, mt1019_adddev, mt1019_addbss with their content; continuation 7)"""
+    has = any(e["ev"] == "mt1019_starec" for e in evs)
+    has_dev = any(e["ev"] == "mt1019_adddev" and "own=" in e["rest"] for e in evs)
+    if not has and not has_dev:
+        return "records: not captured (no record probes with content in this trace)"
+    t_frame = first_frame[0] if first_frame else (a["tries"][0] if a["tries"] else a["start"])
+    ap_label = attempt_ap(evs, a)
+    sta = dev = bss = None
+    for e in evs:
+        if e["t"] > t_frame:
+            break
+        if e["ev"] == "mt1019_starec" and e["f"].get("enable") == 1 and e["t"] >= a["start"] - 1.0 and \
+                label_of(e, "peer") not in (None, "(fault)"):
+            sta = e
+        elif e["ev"] == "mt1019_adddev" and e["f"].get("enable") == 1:
+            dev = e
+        elif e["ev"] == "mt1019_addbss":
+            bss = e
+    parts = []
+    verdict = None
+    if sta:
+        f = sta["f"]
+        peer = who(label_of(sta, "peer"), ap_label)
+        parts.append("station record: entry %s, state %s, peer address in the record: %s" % (
+            f.get("idx"), STA_STATE.get(f.get("state"), f.get("state")), peer))
+        if first_frame:
+            wcid = first_frame[1].get("wcid")
+            if wcid == f.get("idx") and peer == "the attempt's access point":
+                verdict = "station entry %s named the attempt's access point when the frame left" % wcid
+            elif wcid == f.get("idx"):
+                verdict = "station entry %s named %s when the frame left" % (wcid, peer)
+            else:
+                verdict = "the frame left on station entry %s, the record was for entry %s" % (wcid, f.get("idx"))
+    else:
+        parts.append("station record: none with a peer in the attempt before the frame")
+    if dev:
+        f = dev["f"]
+        parts.append("device record: own address %s, own-MAC index %s, band index %s" % (
+            who(label_of(dev, "own"), ap_label), f.get("omac"), f.get("bandidx")))
+    else:
+        parts.append("device record: none enabled before the frame")
+    if bss:
+        f = bss["f"]
+        freq = f.get("ctxfreq") or f.get("phyfreq")
+        parts.append("BSS record: %s, BSSID %s, connection state %s, %s MHz%s" % (
+            "enabled" if f.get("enable") == 1 else "disabled", who(label_of(bss, "bssid"), ap_label),
+            "connected" if f.get("enable") == 1 else "disconnected", freq if freq else "?",
+            "" if f.get("ctxfreq") else " (the radio's; no channel context)"))
+    else:
+        parts.append("BSS record: none before the frame")
+    if verdict is None:
+        verdict = "station entry: not settled (no station record with its peer in the window)"
+    return "records: %s | %s" % ("; ".join(parts), verdict)
+
+
 def frames_between(evs, lo, hi):
     """descriptors written in [lo, hi), each with the first status record and the first TX_DONE event of its PID
     that follow it within a second (dynamic probes); a status record whose words are all zero counts as none"""
@@ -573,10 +673,16 @@ def main():
             outcome = "answered at try %d, %.0f ms after it" % (len(a["tries"]), (a["end"] - a["tries"][-1]) * 1000)
         else:
             outcome = a["outcome"] or "no outcome in the trace"
+        first = None
+        if a["tries"]:
+            ff = [x for x in frames_between(evs, a["tries"][0] - 0.0005, (a["end"] or a["tries"][0] + 2.0))
+                  if x[1].get("kind") == "auth"]
+            first = ff[0] if ff else None
         print("attempt %d: %s MHz; since deauth %s s; last scan %s; sched scan %s; lp %s | ROC wait %s ms%s | %s | %s" % (
             n, freq or "?", "%.2f" % since_deauth if since_deauth is not None else "-", since_scan,
             "on" if ctx["sched"] else "off", ctx["lp"] or "-", ms(wait),
             (" (" + "; ".join(notes) + ")") if notes else "", "; ".join(tries) or "no try seen", outcome))
+        print("records of attempt %d: %s" % (n, records_text(evs, a, first)[len("records: "):]))
 
     if atts:
         print("# per band, from the frequency of each attempt (never from the access point a run asked for)")

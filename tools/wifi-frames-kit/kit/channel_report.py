@@ -103,7 +103,7 @@ def mirror(d, ch, freq):
         if m:
             out.append("join %s: card %s" % (m.group(1), m.group(2)))
     for l in lines(os.path.join(d, "trace", "attempts.txt")):
-        if l.startswith(("attempt ", "band ")):
+        if l.startswith(("attempt ", "band ", "records of attempt ")):
             out.append("card trace " + l)
     for l in mir:
         if re.match(r"(the card heard|the card asked|peer \d+|all peers:|probe requests from)", l):

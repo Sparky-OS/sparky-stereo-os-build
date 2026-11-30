@@ -13,5 +13,8 @@ void mt1019_offsets(void)
 	DEF(rx_chains, offsetof(struct ieee80211_rx_status, chains));
 	DEF(rx_chain_signal, offsetof(struct ieee80211_rx_status, chain_signal));
 	DEF(rx_rate_idx, offsetof(struct ieee80211_rx_status, rate_idx));
+	DEF(sta_addr, offsetof(struct ieee80211_sta, addr));
+	DEF(bss_conf_addr, offsetof(struct ieee80211_bss_conf, addr));
+	DEF(link_sta_addr, offsetof(struct ieee80211_link_sta, addr));
 }
 MODULE_LICENSE("GPL");

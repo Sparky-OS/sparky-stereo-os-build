@@ -11,6 +11,14 @@
                                    own NL80211_CMD_TRIGGER_SCAN where NetworkManager does not manage IFACE): a second
                                    machine measures what the card sends without monitor mode; with FREQ (MHz) only
                                    entries at that frequency count (the card keeps one BSSID on every channel)
+  nl80211probe.py survey IFACE [SECONDS [EVERY]]
+                                   the radio's own channel survey (NL80211_CMD_GET_SURVEY): once, every channel with
+                                   its active, busy, receive and transmit time; with SECONDS, the channel IFACE is on,
+                                   sampled every EVERY s (default 1) with each sample's realtime and its increments,
+                                   then the seconds whose busy time rose above the run's idle level. For a radio whose
+                                   driver offers no counters through debugfs (an ath10k under a kernel without
+                                   CONFIG_ATH10K_DEBUGFS): energy on the channel at the times the card transmitted,
+                                   or none at all. Busy time counts any energy the radio sensed, decoded or not.
   nl80211probe.py channels IFACE   every frequency the radio lists and what the kernel says of it: usable,
                                    disabled, no-IR (no access point may start there), radar (DFS), and its power limit
 
@@ -22,6 +30,7 @@ import os
 import socket
 import struct
 import sys
+import time
 
 NETLINK_GENERIC = 16
 GENL_ID_CTRL = 16
@@ -289,6 +298,91 @@ def set_antenna(sock, fam, ifname, mask):
     return wiphy(sock, fam, ifname)
 
 
+CMD_GET_SURVEY, ATTR_SURVEY_INFO, ATTR_WIPHY_FREQ = 50, 84, 38
+# struct nl80211_survey_info members (include/uapi/linux/nl80211.h, v7.3.4; printed by compiling against it)
+SURVEY = {1: "freq", 3: "in_use", 4: "time", 5: "busy", 6: "ext_busy", 7: "rx", 8: "tx", 9: "scan", 11: "bss_rx"}
+SURVEY_TIMES = ("time", "busy", "ext_busy", "rx", "tx", "scan", "bss_rx")
+
+
+def survey_rows(sock, fam, ifname):
+    idx = socket.if_nametoindex(ifname)
+    rows = []
+    for m in talk(sock, fam, CMD_GET_SURVEY, attr(ATTR_IFINDEX, struct.pack("I", idx)), dump=True):
+        for t, d in attrs(m):
+            if t != ATTR_SURVEY_INFO:
+                continue
+            row = {}
+            for st, sd in attrs(d):
+                name = SURVEY.get(st)
+                if name == "freq":
+                    row[name] = u32(sd)
+                elif name == "in_use":
+                    row[name] = True
+                elif name:
+                    row[name] = struct.unpack("<Q", sd[:8])[0] if len(sd) >= 8 else u32(sd)
+            if "freq" in row:
+                rows.append(row)
+    return rows
+
+
+def link_freq(sock, fam, ifname):
+    ifs = talk(sock, fam, CMD_GET_INTERFACE, attr(ATTR_IFINDEX, struct.pack("I", socket.if_nametoindex(ifname))))
+    a = dict(attrs(ifs[0])) if ifs else {}
+    return u32(a[ATTR_WIPHY_FREQ]) if ATTR_WIPHY_FREQ in a else None
+
+
+def survey(sock, fam, ifname, seconds=None, every=1.0):
+    if not seconds:
+        rows = survey_rows(sock, fam, ifname)
+        if not rows:
+            print("%s: the driver gives no survey" % ifname)
+        for r in rows:
+            print("%d MHz%s: %s" % (r["freq"], " (in use)" if r.get("in_use") else "", ", ".join(
+                "%s %d ms" % (k, r[k]) for k in SURVEY_TIMES if k in r) or "no times"))
+        return 0
+    freq = link_freq(sock, fam, ifname)
+    print("# survey of %s every %.1f s for %d s; the channel followed: %s" % (
+        ifname, every, seconds, "%d MHz (the interface's own)" % freq if freq else "the one marked in use"))
+    prev, per_s, n, moved = None, [], 0, False
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        rows = survey_rows(sock, fam, ifname)
+        row = next((r for r in rows if freq and r["freq"] == freq), None) or next(
+            (r for r in rows if r.get("in_use")), None)
+        now = time.time()
+        if row is None:
+            print("sample %.3f: no survey row for the channel" % now)
+        elif prev is not None and prev["freq"] == row["freq"]:
+            dt = max(now - prev["at"], 1e-3)
+            inc = {k: row[k] - prev[k] for k in SURVEY_TIMES if k in row and k in prev}
+            print("sample %.3f: %d MHz %s" % (now, row["freq"], ", ".join("%s +%d ms" % kv for kv in inc.items())))
+            if "busy" in inc:
+                per_s.append((now, inc["busy"] / dt))
+            moved = moved or inc.get("time", 0) > 0
+        else:
+            print("sample %.3f: %d MHz (first reading)" % (now, row["freq"]))
+        if row is not None:
+            prev = dict(row, at=now)
+        n += 1
+        time.sleep(every)
+    if not per_s:
+        print("busy time per second: not offered by this driver on this channel")
+        return 0
+    if not any(v for _, v in per_s) and not moved:
+        print("busy time per second: the radio's counters did not move during the run (its active time stayed the "
+              "same): this driver does not update the survey of the channel in use, so the run shows nothing either "
+              "way")
+        return 0
+    vals = sorted(v for _, v in per_s)
+    idle = vals[len(vals) // 2]
+    high = [(t, v) for t, v in per_s if v > idle + 20]
+    print("busy time per second: idle level %.0f ms/s (median of %d), highest %.0f ms/s; above the idle level by more "
+          "than 20 ms/s at %d second(s)%s" % (idle, len(vals), vals[-1], len(high),
+                                              ": " + ", ".join("%.3f (+%.0f)" % (t, v - idle) for t, v in high)
+                                              if high else ""))
+    return 0
+
+
 def main(argv):
     if argv[1:2] == ["set-antenna"] and len(argv) == 4:
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
@@ -298,6 +392,11 @@ def main(argv):
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))
         return channels(sock, family(sock), argv[2])
+    if argv[1:2] == ["survey"] and len(argv) >= 3:
+        sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+        sock.bind((0, 0))
+        return survey(sock, family(sock), argv[2], int(argv[3]) if len(argv) > 3 else None,
+                      float(argv[4]) if len(argv) > 4 else 1.0)
     if argv[1:2] == ["scan"] and len(argv) >= 4:
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))

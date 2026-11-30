@@ -72,10 +72,38 @@ if [ -e "$lock" ]; then exec 9<"$lock"; else exec 9>>"$lock"; fi || {
 	say "could not open the bench lock $lock: nothing was changed"
 	exit 75
 }
+# who holds the lock and for how long (as lib.sh's lock_holder: this script runs on the second machine on its own)
+lock_holder() {
+	local f ino pid et comm p best="" best_et=-1
+	f=$(readlink -f -- "$1" 2>/dev/null) && ino=$(stat -L -c %i -- "$1" 2>/dev/null) ||
+		{ echo "holder unknown (no lock file)"; return 0; }
+	# the process that took the lock, when it still runs (with flock(1) it is the flock command, gone at once)
+	pid=$(awk -v i=":$ino" '$2 == "FLOCK" && substr($6, length($6) - length(i) + 1) == i { print $5; exit }' \
+		/proc/locks 2>/dev/null || true)
+	if [ -n "$pid" ] && et=$(ps -o etimes= -p "$pid" 2>/dev/null); then
+		comm=$(ps -o comm= -p "$pid" 2>/dev/null || true)
+		echo "held by process $pid (${comm:-?}), running for $((et + 0)) s"
+		return 0
+	fi
+	# otherwise the oldest other process that has the lock file open (the job that inherited the lock's file
+	# descriptor; this script and its own children are left out)
+	for p in $(find /proc/[0-9]*/fd -maxdepth 1 -lname "$f" 2>/dev/null | cut -d/ -f3 | sort -u); do
+		case $p in "$$" | "${BASHPID:-$$}") continue ;; esac
+		case "$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')" in "$$" | "${BASHPID:-$$}") continue ;; esac
+		et=$(ps -o etimes= -p "$p" 2>/dev/null | tr -d ' ') || continue
+		[ -n "$et" ] && [ "$et" -gt "$best_et" ] || continue
+		best=$p best_et=$et
+	done
+	if [ -z "$best" ]; then
+		echo "holder unknown (no other process has the lock file open)"
+		return 0
+	fi
+	echo "held by a job of process $best ($(ps -o comm= -p "$best" 2>/dev/null || echo ?)), running for $best_et s"
+}
 if ! flock -n 9; then
-	say "the bench lock $lock is held by another job: waiting for it, $lock_wait s at most"
+	say "the bench lock $lock is held by another job ($(lock_holder "$lock")): waiting for it, $lock_wait s at most"
 	if ! flock -w "$lock_wait" 9; then
-		say "could not get the bench lock $lock within $lock_wait s: another bench job holds it; nothing was changed"
+		say "could not get the bench lock $lock within $lock_wait s: another bench job holds it ($(lock_holder "$lock")); nothing was changed"
 		exit 75
 	fi
 fi

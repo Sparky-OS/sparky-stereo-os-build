@@ -20,6 +20,9 @@
 #                  joins counted per channel, per-join lines on both sides, refusals with the kernel's reason
 #   chan-red       ap-channel-test.sh on 36, the medium stopping the peer at each step in turn (beacons, the card's
 #                  authentication, association and key frames dropped), and the A10's bench lock held elsewhere
+#   ap-back        the way back after ap-test.sh --serve: the card's connection waited for and named, and with the
+#                  router gone, "connection not back (state N)" (continuation 7)
+#   survey         nl80211probe.py survey once and sampled (the second machine's reading without debugfs)
 #   chan-mirror    ap-channel-test.sh --role mirror: wlan2 as the A10 serving (ap-test.sh --serve), the card joining;
 #                  green, the card's authentication dropped (not on the air) and the A10's dropped (not heard back)
 #   chan-both      ap-channel-test.sh --role both on four radios: the card as client of the two-band router, then as
@@ -155,7 +158,11 @@ trace_common_checks() { # T: the trace-joins.sh output folder
 	check "trace: cfg80211's auth and frame events offered and enabled" has "$T/events.txt" '^cfg80211:rdev_auth$'
 	check "trace: the start marker in both clocks" bash -c "grep -q 'mt1019-trace: start' '$T/trace.txt' && grep -q 'mt1019-trace: start' '$T/kernel.txt'"
 	check "trace: the clock offset measured from the markers" has "$T/attempts.txt" 'clock offset -?[0-9.]+ s from the markers'
-	check "probes: all 22 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 22
+	check "probes: all 23 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 23
+	check "probes: the station record with its entry, state and peer" has "$T/probes.txt" 'mt1019_starec mt76_connac_mcu_sta_cmd idx=info->wcid->idx:u16 .*peer=\+0\(info->sta\):x8\[6\]'
+	check "probes: the device record with its own-MAC index and own address" has "$T/probes.txt" 'mt1019_adddev .*omac=mvif->omac_idx:u8 .*own=\+28\(bss_conf\):x8\[6\]'
+	check "probes: the BSS record with its BSSID and frequency" has "$T/probes.txt" 'mt1019_addbss .*bssid=\+0\(vif->bss_conf.bssid\):x8\[6\] ctxfreq=ctx->def.chan->center_freq:u32'
+	check "no probe byte array (an address) left in the trace output" bash -c "! grep -r -E '\\{0x[0-9a-fA-F]{1,2}(,0x[0-9a-fA-F]{1,2}){5}\\}' '$T'"
 	check "probes: none refused" test ! -s "$T/probes-refused.txt"
 	check "trace instance removed" test ! -e /sys/kernel/tracing/instances/mt1019
 	check "no mt1019 probe definition left" bash -c "! grep -q mt1019 /sys/kernel/tracing/kprobe_events"
@@ -474,7 +481,7 @@ sets | sets-b)
 	list="c0-v7.3.4-control c1-v7.3.4+spe_idx c2-v7.3.4+join-roc c3-v7.3.4+spe_idx+join-roc c4-v7.3.6-mt76
 		c5-v7.3.1-mt76 c7-v7.0.14-mt76 c8-v6.18.65-mt76"
 	# sets-b: the second lane's sets (row 1019, second part), mounted as /sets by guest-run.sh with SETS=
-	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant"
+	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant c13-v7.3.4+mgmt-ac-queue"
 	for set in $list; do
 		mark=$(journalctl -k -n0 --show-cursor --no-pager | sed -n 's/^-- cursor: //p')
 		rc=0; bash "$KIT/swap-modules.sh" "$SETS/$set" >"$R/$set-swap.txt" 2>&1 || rc=$?
@@ -648,9 +655,54 @@ chan-red)
 	kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null
 	check "the holder is gone and the lock free again" bash -c 'exec 9</var/tmp/a10-bench.lock && flock -n 9'
 	check "lock held elsewhere: the peer says it could not get it within 5 s" grep -q -E 'the peer did not run: could not get the bench lock /var/tmp/a10-bench.lock within 5 s' "$R/locked/summary.txt"
+	check "lock held elsewhere: the summary names the holder and how long it has run" grep -q -E 'could not get the bench lock .*\(held by (a job of )?process [0-9]+ \(sleep\), running for [0-9]+ s\)' "$R/locked/summary.txt"
 	check "lock held elsewhere: the peer changed nothing" test "$(nmcli -g GENERAL.STATE,GENERAL.AUTOCONNECT device show wlan2 | tr '\n' ' ')" = "$peer_before"
 	for o in step1 step2 step3 step4 locked; do chan_common_checks "$R/$o"; done
 	rm -f /etc/NetworkManager/conf.d/95-mt1019-air.conf
+	;;
+ap-back)
+	# the way back after the card's access point (continuation 7): the card connected to the router, ap-test.sh
+	# --serve on channel 6, then the connection waited for and named; red: the router gone before the way back
+	radios_up pass router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	home_profile
+	nmcli --wait 30 connection up home >/dev/null 2>&1
+	check "setup: the card is connected to the router" bash -c "nmcli -g GENERAL.STATE device show $CARD | grep -q '^100'"
+	printf 'card 02:00:00:00:00:00\n' | bash "$KIT/ap-test.sh" --serve --iface "$CARD" --band bg --channel 6 \
+		--deadline 20 --out "$R/green" 2>&1 | grep -v '^MT1019-SERVE' >"$R/green.txt"
+	cat "$R/green.txt"
+	check "green: the way back names the connection up again" has "$R/green.txt" 'the connection active before the run is up again \([0-9]+ s\)'
+	check "green: as found afterwards" has "$R/green.txt" 'baseline: as found \(Wi-Fi enabled, state 100'
+	rm -f /run/mt1019-serve-in; mkfifo /run/mt1019-serve-in
+	bash "$KIT/ap-test.sh" --serve --iface "$CARD" --band bg --channel 6 --deadline 150 --out "$R/red" \
+		</run/mt1019-serve-in > >(grep -v '^MT1019-SERVE' >"$R/red.txt") 2>&1 &
+	srv=$!
+	exec 7>/run/mt1019-serve-in
+	printf 'card 02:00:00:00:00:00\n' >&7
+	for _ in $(seq 1 60); do grep -q 'access point up' "$R/red.txt" 2>/dev/null && break; sleep 1; done
+	for f in /run/mt1019/hostapd-*.pid; do kill "$(cat "$f")" 2>/dev/null; done
+	exec 7>&-
+	wait "$srv"; sleep 1
+	cat "$R/red.txt"
+	check "red: the way back says the connection is not back, with its state" has "$R/red.txt" 'connection not back \(state [0-9]+\) after 60 s'
+	check "red: not as found afterwards, said" has "$R/red.txt" 'baseline: NOT as found'
+	check "no address in the results" bash -c "! grep -r -E '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' '$R/green' '$R/red'"
+	check "no connection identifier (UUID) in the way back's lines" bash -c "! grep -q -E '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-' '$R/green.txt' '$R/red.txt'"
+	nmcli connection delete home >/dev/null 2>&1; rm -f /run/mt1019-serve-in
+	;;
+survey)
+	# the second machine's reading without debugfs (continuation 7): nl80211's survey, once and sampled
+	radios_up pass router || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	home_profile
+	nmcli --wait 30 connection up home >/dev/null 2>&1
+	python3 -I "$KIT/nl80211probe.py" survey "$CARD" >"$R/once.txt" 2>&1
+	python3 -I "$KIT/nl80211probe.py" survey "$CARD" 4 1 >"$R/series.txt" 2>&1
+	cat "$R/once.txt" "$R/series.txt"
+	check "survey once: every channel line has its times, or the driver says it gives none" bash -c "grep -q -E '^[0-9]+ MHz.*: (time|busy|rx|tx|no times)' '$R/once.txt' || grep -q 'gives no survey' '$R/once.txt'"
+	check "survey sampled: the channel followed named, four readings" bash -c "grep -q '^# survey of' '$R/series.txt' && test \$(grep -c '^sample ' '$R/series.txt') = 4"
+	check "survey sampled: the busy-time line" has "$R/series.txt" '^busy time per second: '
+	check "survey sampled: hwsim's flat counters are said to show nothing, not read as an idle channel" has "$R/series.txt" 'counters did not move during the run'
+	check "no address in the survey output" bash -c "! grep -q -E '([0-9a-fA-F]{2}:){5}' '$R/once.txt' '$R/series.txt'"
+	nmcli connection delete home >/dev/null 2>&1
 	;;
 chan-mirror)
 	# wlan2 plays the A10 as access point (ap-test.sh --serve through NetworkManager), the card joins it

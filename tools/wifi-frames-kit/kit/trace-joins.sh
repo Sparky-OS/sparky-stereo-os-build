@@ -148,8 +148,9 @@ probe_defs=(
 	"mt76_connac_lib|p:mt1019/mt1019_hwscan mt76_connac_mcu_hw_scan"
 	"mt76_connac_lib|p:mt1019/mt1019_cancelscan mt76_connac_mcu_cancel_hw_scan"
 	"mt76_connac_lib|p:mt1019/mt1019_schedscan mt76_connac_mcu_sched_scan_enable enable=enable:u8"
-	"mt76_connac_lib|p:mt1019/mt1019_addbss mt76_connac_mcu_uni_add_bss enable=enable:u8"
-	"mt76_connac_lib|p:mt1019/mt1019_adddev mt76_connac_mcu_uni_add_dev enable=enable:u8"
+	"mt76_connac_lib|p:mt1019/mt1019_addbss mt76_connac_mcu_uni_add_bss enable=enable:u8 wcid=wcid->idx:u16 vtype=vif->type:u32 bssid=+0(vif->bss_conf.bssid):x8[6] ctxfreq=ctx->def.chan->center_freq:u32 phyfreq=phy->chandef.chan->center_freq:u32"
+	"mt76_connac_lib|p:mt1019/mt1019_adddev mt76_connac_mcu_uni_add_dev enable=enable:u8 omac=mvif->omac_idx:u8 bandidx=mvif->band_idx:u8 wcid=wcid->idx:u16 own=+28(bss_conf):x8[6]"
+	"mt76_connac_lib|p:mt1019/mt1019_starec mt76_connac_mcu_sta_cmd idx=info->wcid->idx:u16 enable=info->enable:u8 state=info->state:u8 newly=info->newly:u8 peer=+0(info->sta):x8[6]"
 	"mt7921_common|p:mt1019/mt1019_txdone mt7921_mcu_rx_event eid=+28(skb->data):u8 pid=+36(skb->data):u8 status=+37(skb->data):u8 seq=+38(skb->data):u16 wlan=+40(skb->data):u8 txcnt=+41(skb->data):u8 txrate=+42(skb->data):u16 flag=+44(skb->data):u8 tid=+45(skb->data):u8 rsprate=+46(skb->data):u8 mcs=+47(skb->data):u8 bw=+48(skb->data):u8 txpwr=+49(skb->data):u8 reason=+50(skb->data):u8 delay=+52(skb->data):u32 ts=+56(skb->data):u32 applied=+60(skb->data):u32"
 	"cfg80211|p:mt1019/mt1019_mgmttx cfg80211_mlme_mgmt_tx fc=+0(params->buf):u16 len=params->len:u32 cookie=cookie:u64 phy=wdev->wiphy->dev.kobj.name:string dev=wdev->netdev->name:string"
 	"cfg80211|p:mt1019/mt1019_mgmtrx cfg80211_rx_mgmt_ext fc=+0(info->buf):u16 freq=info->freq:s32 sig=info->sig_dbm:s32 phy=wdev->wiphy->dev.kobj.name:string dev=wdev->netdev->name:string"
@@ -165,6 +166,17 @@ probe_filter() {
 	mt1019_efuse) echo 'cmd == 66029' ;;
 	esac
 }
+# The records the driver sends the firmware about the peer, with their content (row 1019, continuation 7):
+#   starec  every station record (mt76_connac_mcu_sta_cmd, mt76_connac_mcu.c:1094): the station entry's index, enable,
+#           the state (0 none, 1 auth, 2 assoc, 3 port secure: enum mt76_sta_info_state), newly, and the peer's
+#           address from struct ieee80211_sta (addr at offset 0; mt7921 passes the sta itself, mt7921/mcu.c:1080-1095;
+#           a record of the interface's own entry has no sta and prints "(fault)")
+#   adddev  the device record (mt76_connac_mcu_uni_add_dev, :1194): enable, the own-MAC index, the band index, the
+#           entry index, and the own address the firmware is given (bss_conf->addr, offset 28, :1281)
+#   addbss  the BSS record (mt76_connac_mcu_uni_add_bss, :1612): enable (conn_state is !enable), the entry index, the
+#           interface type (2 station, 3 access point), the BSSID (vif->bss_conf.bssid, :1692) and the channel's
+#           frequency from the channel context (ctxfreq; 0 when there is none) and the radio's (phyfreq)
+#   The addresses print as {0x2,0x0,...}: maskmap.py names them like every other address ("card", "addr-N").
 # mt1019_rx reads struct ieee80211_rx_status inside skb->cb by offsets computed with this build's headers
 # (skb->cb 40, skb->data 208; freq 28 (13 bits), band 36, signal 38, chains 39, chain_signal 40; tools/offsets.c):
 # defined only on that build
@@ -204,7 +216,8 @@ if [ "$probes" = yes ]; then
 			printf '%s\tmodule %s not loaded\n' "$name" "$mod" >>"$out/probes-refused.txt"
 			continue
 		fi
-		if [ "$name" = mt1019_rx ] && [ "$(uname -r)" != "$rx_offsets_release" ]; then
+		if case $name in mt1019_rx|mt1019_adddev|mt1019_starec) true ;; *) false ;; esac &&
+			[ "$(uname -r)" != "$rx_offsets_release" ]; then
 			printf '%s\toffsets computed for %s, this kernel is %s: recompute with tools/offsets.c\n' "$name" \
 				"$rx_offsets_release" "$(uname -r)" >>"$out/probes-refused.txt"
 			continue

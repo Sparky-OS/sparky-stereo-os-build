@@ -83,8 +83,8 @@ if [ "$serve" = yes ]; then
 	# the bench lock before anything changes (an existing file opened without O_CREAT: fs.protected_regular)
 	if [ -e "$lock" ]; then exec 9<"$lock"; else exec 9>>"$lock"; fi || { say "could not open the bench lock $lock: nothing was changed"; exit 75; }
 	if ! flock -n 9; then
-		say "the bench lock $lock is held by another job: waiting for it, $lock_wait s at most"
-		flock -w "$lock_wait" 9 || { say "could not get the bench lock $lock within $lock_wait s: another bench job holds it; nothing was changed"; exit 75; }
+		say "the bench lock $lock is held by another job ($(lock_holder "$lock")): waiting for it, $lock_wait s at most"
+		flock -w "$lock_wait" 9 || { say "could not get the bench lock $lock within $lock_wait s: another bench job holds it ($(lock_holder "$lock")); nothing was changed"; exit 75; }
 	fi
 	say "bench lock $lock held for this run"
 fi
@@ -102,7 +102,7 @@ old_level=$(busctl get-property "${wpa[@]}" DebugLevel 2>/dev/null | sed -n 's/^
 old_keys=$(busctl get-property "${wpa[@]}" DebugShowKeys 2>/dev/null | awk '{print $2}' || true)
 priv=$(mktemp -d -p /run mt1019-ap.XXXXXX)
 kit_journal "do ap-test $iface ${before:-none} ${old_level:-unknown}"
-say "$iface as found: $(nm_baseline_text "$BL_RADIO" "$BL_STATE" "$BL_AUTO" "$BL_CON")"
+say "$iface as found: $(nm_baseline_text "$BL_RADIO" "$BL_STATE" "$BL_AUTO" "$BL_CON")${BL_SETTLE:+; $BL_SETTLE}"
 
 finish() {
 	local rc=$?
@@ -119,11 +119,9 @@ finish() {
 	fi
 	nm_baseline_restore "$iface"
 	if [ -n "$before" ]; then
-		nmcli --wait 60 connection up uuid "$before" ifname "$iface" >/dev/null 2>&1 &&
-			say "the connection active before the run is up again" ||
-			say "the connection active before the run did not come up within 60 s: NetworkManager keeps trying"
+		say "$(nm_wait_back "$iface" "$before" 60)"
 	fi
-	sleep 2
+	nm_settle "$iface" 60 >/dev/null || say "NetworkManager still between states after 60 s"
 	local bl
 	bl=$(nm_baseline_report "$iface") || rc=5
 	printf '%s\n' "$bl"

@@ -89,7 +89,7 @@ run_client() {
 	{
 		grep -E '^band |^attempts on another band' "$d/measure/summary.txt" 2>/dev/null | sed 's/^/client /' || true
 		grep -E '^band ' "$d/trace/attempts.txt" 2>/dev/null | sed 's/^/client trace /' || true
-		grep -E '^attempt ' "$d/trace/attempts.txt" 2>/dev/null | sed 's/^/client trace /' || true
+		grep -E '^(attempt|records of attempt) ' "$d/trace/attempts.txt" 2>/dev/null | sed 's/^/client trace /' || true
 		sed 's/^/card /' "$d/snap/changes.txt" 2>/dev/null || true
 	} >>"$S"
 }
