@@ -14,7 +14,7 @@ counts per frame kind); changed after its first run heard 1 frame on an ath10k c
     (drivers that ask for a monitor interface: mt76's mt792x, mac80211_hwsim). Given back at the end, whatever happens.
   * --anchor: the listener raises its own hidden, volatile access point on MHZ (nmcli connection add save no; WPA2
     with a random passphrase made for the run and never shown, so nobody joins it) so that its radio has a channel context there, which ath10k's monitor needs; at the end the
-    access point is deleted and the connection that was active on IF before is brought up again.
+    access point is deleted and IF is left disconnected (since 2026-11-30 the kit brings no connection back).
   * Radiotap read with the kernel's own field table (net/wireless/radiotap.c, rtap_namespace_sizes[]): the frame's
     level, each antenna's level when the listener reports them, the rate (legacy, HT or VHT index), bad checksums.
   * An acknowledgement carries only its receiver: one sent to the peer right after the peer's frame to the card is
