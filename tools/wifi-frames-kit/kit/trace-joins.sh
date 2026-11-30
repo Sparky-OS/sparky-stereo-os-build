@@ -107,7 +107,8 @@ wanted=(
 #           mt76_connac_write_hw_txp, mt7921/pci_mac.c:44-49): words 0-3 and 5-7
 #   txs     every transmit-status record (mt7921_mac_add_txs, mt7921/mac.c:447): words 0-4 (ACK, RTS and queue
 #           timeout, rate, power, shared-antenna bit, delay, PID, antenna, timestamp; mt76_connac2_mac.h:141-174)
-#   mcurx   every event from the firmware (mt7921_mcu_rx_event, mt7921/mcu.c): the header's eid and option and the
+#   mcurx   every event from the firmware (mt7921_mcu_rx_event, mt7921/mcu.c): the header's length, eid, option and
+#           extended id (struct mt76_connac2_mcu_rxd: len at 24, eid 28, option 30, ext_eid 32), and the
 #           ROC grant's fields at its place (struct mt76_connac2_mcu_rxd, mt76_connac_mcu.h:123-137, TLVs at 36,
 #           grant at 40: struct mt7921_roc_grant_tlv, mt7921/mt7921.h:71-87)
 #   setroc  each ROC request (mt7921_mcu_set_roc: channel, length, type, token); setroc_ret mt7921_set_roc's result
@@ -134,7 +135,7 @@ wanted=(
 probe_defs=(
 	"mt76_connac_lib|p:mt1019/mt1019_txd mt76_connac_write_hw_txp w0=-32(\$arg3):x32 w1=-28(\$arg3):x32 w2=-24(\$arg3):x32 w3=-20(\$arg3):x32 w5=-12(\$arg3):x32 w6=-8(\$arg3):x32 w7=-4(\$arg3):x32"
 	"mt7921_common|p:mt1019/mt1019_txs mt7921_mac_add_txs t0=+0(\$arg2):x32 t1=+4(\$arg2):x32 t2=+8(\$arg2):x32 t3=+12(\$arg2):x32 t4=+16(\$arg2):x32"
-	"mt7921_common|p:mt1019/mt1019_mcurx mt7921_mcu_rx_event eid=+28(skb->data):u8 option=+30(skb->data):u8 tag=+40(skb->data):u16 bss=+44(skb->data):u8 token=+45(skb->data):u8 status=+46(skb->data):u8 chan=+47(skb->data):u8 band=+49(skb->data):u8 bw=+50(skb->data):u8 reqtype=+53(skb->data):u8 dbdc=+54(skb->data):u8 maxint=+56(skb->data):u32"
+	"mt7921_common|p:mt1019/mt1019_mcurx mt7921_mcu_rx_event len=+24(skb->data):u16 eid=+28(skb->data):u8 option=+30(skb->data):u8 ext=+32(skb->data):u8 tag=+40(skb->data):u16 bss=+44(skb->data):u8 token=+45(skb->data):u8 status=+46(skb->data):u8 chan=+47(skb->data):u8 band=+49(skb->data):u8 bw=+50(skb->data):u8 reqtype=+53(skb->data):u8 dbdc=+54(skb->data):u8 maxint=+56(skb->data):u32"
 	"mt7921_common|p:mt1019/mt1019_setroc mt7921_mcu_set_roc freq=+4(chan):u32 duration=duration:s32 type=type:u32 token=token_id:u8"
 	"mt7921_common|r:mt1019/mt1019_setroc_ret mt7921_set_roc ret=\$retval:s32"
 	"mt7921_common|p:mt1019/mt1019_abortroc mt7921_mcu_abort_roc token=token_id:u8"

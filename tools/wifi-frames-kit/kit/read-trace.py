@@ -413,6 +413,49 @@ def ms(x):
     return "-" if x is None else "%.0f" % x
 
 
+# names from mt76_connac_mcu.h of v7.3.4 (event, ext event and unified event tables, lines 1050-1110)
+EVENT = {0x01: "FW_START/GENERIC", 0x02: "ACCESS_REG", 0x04: "MT_PATCH_SEM", 0x05: "REG_ACCESS", 0x07: "LP_INFO",
+         0x0d: "SCAN_DONE", 0x0f: "TX_DONE", 0x10: "ROC", 0x11: "BSS_ABSENCE", 0x13: "BSS_BEACON_LOSS",
+         0x18: "CH_PRIVILEGE", 0x23: "SCHED_SCAN_DONE", 0x27: "DBG_MSG", 0x96: "RSSI_NOTIFY", 0xd0: "TXPWR",
+         0xed: "EXT", 0xef: "RESTART_DL", 0xf0: "COREDUMP"}
+EXT_EVENT = {0x05: "PS_SYNC", 0x13: "FW_LOG_2_HOST", 0x22: "THERMAL_PROTECT", 0x23: "ASSERT_DUMP", 0x3a: "RDD_REPORT",
+             0x4f: "CSA_NOTIFY", 0x74: "WA_TX_STAT", 0x75: "BCC_NOTIFY", 0x9a: "WF_RF_PIN_CTRL", 0x9f: "MURU_CTRL"}
+UNI_EVENT = {0x01: "RESULT", 0x03: "HIF_CTRL", 0x06: "ACCESS_REG", 0x09: "IE_COUNTDOWN", 0x0a: "COREDUMP",
+             0x0c: "BSS_BEACON_LOSS", 0x0d: "PS_SYNC", 0x0e: "SCAN_DONE", 0x11: "RDD_REPORT", 0x27: "ROC",
+             0x28: "MBMC", 0x2d: "TX_DONE", 0x35: "THERMAL", 0x41: "RSSI_MONITOR", 0x43: "NIC_CAPAB"}
+
+
+def event_table(evs):
+    """every firmware event by id, unified or not (option bit 1, MCU_UNI_CMD_EVENT), extended id and length"""
+    by = {}
+    for e in evs:
+        if e["ev"] != "mt1019_mcurx":
+            continue
+        f = e["f"]
+        eid, opt, ext, ln = f.get("eid", -1), f.get("option", 0), f.get("ext"), f.get("len")
+        uni = bool(opt & 2)
+        if uni:
+            name = "UNI " + UNI_EVENT.get(eid, "0x%02x" % eid)
+        elif eid == 0xed:
+            name = "EXT " + EXT_EVENT.get(ext, "0x%02x" % (ext if ext is not None else -1))
+        else:
+            name = EVENT.get(eid, "0x%02x" % eid)
+        key = (eid, uni, ext if (eid == 0xed and not uni) else None, name)
+        r = by.setdefault(key, {"n": 0, "lens": set(), "first": e["t"], "last": e["t"]})
+        r["n"] += 1
+        r["last"] = e["t"]
+        if ln is not None:
+            r["lens"].add(ln)
+    out = []
+    for (eid, uni, ext, name), r in sorted(by.items(), key=lambda kv: kv[1]["first"]):
+        lens = sorted(r["lens"])
+        out.append("event %s (eid 0x%02x%s%s): %d, length %s, first at %.3f s, last at %.3f s" % (
+            name, eid, ", unified" if uni else "", (", ext 0x%02x" % ext) if ext is not None else "", r["n"],
+            ("%d" % lens[0]) if len(lens) == 1 else ("%d to %d" % (lens[0], lens[-1])) if lens else "?",
+            r["first"], r["last"]))
+    return out
+
+
 def kind_name(fc):
     return MGMT.get((fc >> 4) & 0xF, "mgmt-0x%x" % fc) if (fc & 0xC) == 0 else "type-0x%x" % fc
 
@@ -545,6 +588,10 @@ def main():
             n_ans[0] += a["outcome"] == "answered"
         for k in sorted(bands):
             print("band %s: %d of %d attempts answered" % (k, bands[k][0], bands[k][1]))
+    ev_lines = event_table(evs)
+    if ev_lines:
+        print("# firmware events, in the order each kind first came (probe mt1019_mcurx)")
+        print("\n".join(ev_lines))
     for e in evs:
         if e["ev"] == "mt1019_efuse":
             f = e["f"]

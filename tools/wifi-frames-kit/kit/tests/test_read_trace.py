@@ -92,6 +92,12 @@ def build_ap():
     rx = "(cfg80211_rx_mgmt_ext+0x4/0x280 [cfg80211]) fc=%d freq=5180000 sig=-48 phy=\"%s\" dev=\"%s\""
     # the firmware's answer to the driver's efuse read at its start, for an unwritten block
     out.append(line(10.5, "mt1019_efuse", "(mt7921_mcu_parse_response+0x4/0x170 [mt7921_common]) cmd=66029 addr=0xa70 valid=0 d0=0x0 d1=0x0", "kworker/u8:3", 51))
+    # firmware events: a unified command result, an extended thermal event, a legacy TX_DONE
+    mcurx = "(mt7921_mcu_rx_event+0x0/0x2a0 [mt7921_common]) len=%d eid=%d option=%d ext=%d tag=0 bss=0 token=0 status=0 chan=0 band=0 bw=0 reqtype=0 dbdc=0 maxint=0"
+    out.append(line(11.0, "mt1019_mcurx", mcurx % (40, 1, 2, 0), "irq/90", 90))
+    out.append(line(11.1, "mt1019_mcurx", mcurx % (60, 0xed, 0, 0x22), "irq/90", 90))
+    out.append(line(11.2, "mt1019_mcurx", mcurx % (64, 0xed, 0, 0x22), "irq/90", 90))
+    out.append(line(11.3, "mt1019_mcurx", mcurx % (100, 0x0f, 0, 0), "irq/90", 90))
     # join 1, 14.0 to 15.0
     out.append(line(14.100, "mt1019_mgmtrx", rx % (0xb0, "phy0", "wlan0"), "irq/90", 90))
     out.append(line(14.101, "mt1019_mgmttx", tx % (0xb0, 5, "phy0", "wlan0")))
@@ -162,6 +168,11 @@ def main():
     check("join 2: the auth reply not acknowledged, its status an ACK timeout",
           "card sent auth 1 (acked 0, not acked 1)" in j2 and "ack-timeout (pwr 17" in j2)
     check("join 2: no station state", "station state reached none" in j2)
+    check("firmware events: the unified result named, with its length",
+          "event UNI RESULT (eid 0x01, unified): 1, length 40, first at 11.000 s" in ap)
+    check("firmware events: the extended thermal event named, two lengths",
+          "event EXT THERMAL_PROTECT (eid 0xed, ext 0x22): 2, length 60 to 64" in ap)
+    check("firmware events: TX_DONE named", "event TX_DONE (eid 0x0f): 1, length 100" in ap)
     check("the efuse answer laid out with its valid flag", "efuse block 0xa70: valid 0, bytes 0000000000000000 0000000000000000" in ap)
     print("%d failed" % fails)
     sys.exit(1 if fails else 0)

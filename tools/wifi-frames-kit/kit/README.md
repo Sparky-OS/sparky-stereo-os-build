@@ -19,6 +19,7 @@ No script prints or saves an address, a network name of the person's or a secret
 | `ap-channel-test.sh --iface IF --role ap,mirror,client --channels "149 36 44 1" ...` | runs the scripts above per channel and role under the record (`trace-joins.sh`), reads the card's counters and power table before and after (`cardsnap.py`), and writes one block per channel and role (`channel_report.py`) | each script undoes its own change; `restore-all.sh` after a kill |
 | `cardsnap.py take IF DIR LABEL`, `diff DIR A B` | nothing (reads `ethtool -S`'s counters through the ioctl, and mt76's `txpower_sku`, `tx_stats`, `runtime-pm`, `deep-sleep`, `idle-timeout`, `runtime_pm_stats`) | nothing to undo |
 | `peer_steps.py --iface IF --windows FILE` (on the peer, run by peer-join.sh) | nothing (names the step each join stopped at from the journal) | nothing to undo |
+| `sysram-read.py --iface IF --out FILE [--range ADDR:LEN]` | debugfs `regidx` (the driver's variable) for the read, and the L1 remap window as every remapped access does; reads CONN_INFRA SYSRAM 0x7c050000-0x7c05ffff only | `regidx` put back at the end |
 | `pass-card.sh --guest DIR [--pci 0000:06:00.0] [--driver mt7921e] [--iface wlp6s0] [--results DIR]` | the card is handed to a KVM guest without a restart, to run under another kernel: the connection on the interface is taken down (recorded), mt7921e lets go of the card, vfio-pci takes it (refused unless the card is alone in its IOMMU group), QEMU boots DIR's image (snapshot: never written) with the card, the kit, a results folder and the card folder (`/run/mt1019-kit/card`, markers and the guest's throwaway access point secrets) | `return-card.sh`: the guest powered down through QEMU's monitor (killed after 90 s), vfio-pci lets go, mt7921e takes the card back, the interface awaited, the recorded connection brought back; each step said |
 | `card-peer.sh --phase ap5\|ap24 --peer-cmd 'CMD'` | nothing on the station: waits for the guest's access point of that phase and feeds its name, passphrase and BSSID to CMD (peer-join.sh on the A10), then tells the guest to count | nothing to undo |
 | `nl80211probe.py set-antenna IF 0x1\|0x3` | the radio's antenna mask (0x1 = WF0 only); mac80211 takes it only while every interface of the radio is down | the same with 0x3, or a driver reload |
@@ -172,6 +173,37 @@ Only mt7921e is reloaded (its helpers stay loaded, so the probes on them stay de
 1. The 5 GHz front end and calibration the firmware takes from the card's efuse: Linux sends `EFUSE_BUFFER_MODE` with `EE_MODE_EFUSE` and no image (`mt7921/mcu.c:947-960`) and nothing else about the front end; the beacon, heard loud, has the same rate, bandwidth flag and antenna index as the replies that fail, and only exchanges (a turnaround between transmit and receive) fail; Windows, where 5 GHz works, has `EfuseBufferModeCal` and names an EEPROM image for this chip. Settled by this test and its mirror (where it fails, and whether 149 differs from 36), the efuse witness, and a read-only look at the Windows driver's settings; then, if Windows feeds an image, a set that sends `EE_MODE_BUFFER` with it (not built).
 2. The firmware builds linux-firmware carries (three behave alike; the Windows build cannot run under mt7921e).
 3. The card's own 5 GHz front end or its leads (Windows works with them on 5745 MHz): last, it needs hands and a power-off.
+
+## The Windows driver's calibration cache, and two reads without a restart (row 1019, fifth continuation)
+
+**What Windows keeps that Linux never does.** The Windows driver writes `mtkRunTimeDataWdi.bin` the first time it runs. By structure alone (`tools/runtime-data-sections.py FILE`, which never prints the card's address):
+- a header with the chip id 0x7922, the card's address and the firmware build stamp;
+- six sections, each a list of {address, length} and the bytes read from there, filling the file exactly;
+- two address spaces: CONN_INFRA SYSRAM 0x7c05004c-0x7c0507c3 (mt7925/pci.c:219 names that page), and the firmware's own memory in the RAM code's region 1 (0x0204bc2c-0x0204d49c);
+- one consistent image: every byte read twice is equal.
+
+Inside: an array of 23 records of 40 bytes (two halves, each a flag and 11 packed bytes, changing step by step from record to record) and two entries of 2,120 bytes of a second array.
+
+The driver's own names around the file are `writeFactCalfile`, `readFactCalFile`, `factCalAddData`, `isLegalData`, `MtFwCmdGetCr`/`MtFwCmdSetCr`, `MtCmdFactCalSet`, `MtCmdFactCalUpdateFlag`, and elsewhere `DoPreCal` and `DoStaticPreCal`. So it is a calibration cache that Windows reads out of the firmware and can hand back. mt7921 sends no calibration command at all; its siblings do:
+- mt7615: `CAL_CACHE` 0x67, `RXDCOC_CAL` 0x59, `TXDPD_CAL` 0x60;
+- mt7915: `GROUP_PRE_CAL_INFO` 0xab, `DPD_PRE_CAL_INFO` 0xac.
+
+**Read 1, CONN_INFRA SYSRAM under Linux** (no module load, no restart, about 10 s):
+```
+sudo env MAIN_SESSION_RUNS_THIS=1 python3 -I sysram-read.py --iface wlp6s0 --out EVENING/sysram-before.txt
+```
+- Run it once after the driver starts and before any 5 GHz use, and once after a 5 GHz attempt (`--out .../sysram-after.txt`).
+- It reads the Windows file's SYSRAM span (478 words) through mt7921's own debugfs path: `regidx`, then `regval`, with the L1 remap.
+- It accepts only addresses in 0x7c050000-0x7c05ffff and puts `regidx` back.
+- Hand both files to the lane. The comparison with the Windows file (non-zero words, the same layout) is done there, because that file holds the card's address and stays in the lane.
+- Caveat: the firmware and patch builds differ (Linux 20260724, Windows 20241115), so a differing word is a lead, not a proof.
+
+**Read 2, the firmware's events at start and at the first 5 GHz use** (one reload of the shipped driver, no unsigned module, no restart):
+```
+sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENING/events -- \
+	sh -c 'rmmod mt7921e && modprobe mt7921e && sleep 20 && env MAIN_SESSION_RUNS_THIS=1 bash measure.sh --iface wlp6s0 --profile HOME --ap 5GHz=BSSID5 --joins 2 --out EVENING/events/measure'
+```
+Then read `grep '^event ' EVENING/events/attempts.txt`. It shows every firmware event by name, with its extended id and its length, in the order each kind first came. A calibration-type event, at start or at the first 5 GHz attempt, would show here; none is known in mt76's tables.
 
 ## Proof without the card
 
