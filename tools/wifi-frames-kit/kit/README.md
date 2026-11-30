@@ -21,6 +21,7 @@ No script prints or saves an address, a network name of the person's or a secret
 | `peer_steps.py --iface IF --windows FILE` (on the peer, run by peer-join.sh) | nothing (names the step each join stopped at from the journal) | nothing to undo |
 | `sysram-read.py --iface IF --out FILE [--range ADDR:LEN]` | debugfs `regidx` (the driver's variable) for the read, and the L1 remap window as every remapped access does; reads two control words first and last (refuses as "path not proved", exit 3, when either is wrong), then CONN_INFRA pages 0x7c050000-0x7c05ffff and 0x18050000-0x1805ffff only | `regidx` put back at the end |
 | `compare-frames.py --a TRACE[:KIND[:SELECT]] --b ... [--joins]` (no card: reads traces) | nothing | nothing |
+| `ack-table.py [--queue all|altx|ac] TRACE...` (no card: reads traces) | nothing | nothing |
 | `timing-read.py --iface IF --out FILE [--watch S --every S]` | debugfs `regidx` for the read (fixed map, no remap window); reads MT_HW_CHIPID first and last and nine timing registers only | `regidx` put back |
 | `pass-card.sh --guest DIR [--pci 0000:06:00.0] [--driver mt7921e] [--iface wlp6s0] [--results DIR]` | the card is handed to a KVM guest without a restart, to run under another kernel: the connection on the interface is taken down (recorded), mt7921e lets go of the card, vfio-pci takes it (refused unless the card is alone in its IOMMU group), QEMU boots DIR's image (snapshot: never written) with the card, the kit, a results folder and the card folder (`/run/mt1019-kit/card`, markers and the guest's throwaway access point secrets) | `return-card.sh`: the guest powered down through QEMU's monitor (killed after 90 s), vfio-pci lets go, mt7921e takes the card back, the interface awaited, the recorded connection brought back; each step said |
 | `card-peer.sh --phase ap5\|ap24 --peer-cmd 'CMD'` | nothing on the station: waits for the guest's access point of that phase and feeds its name, passphrase and BSSID to CMD (peer-join.sh on the A10), then tells the guest to count | nothing to undo |
@@ -294,6 +295,14 @@ sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENI
   - SIFS 10 µs while the card works on 5 GHz, or acknowledgement timeouts shorter than the driver's (CCK 231 µs, OFDM 60 µs), is turnaround timing nobody set for that band;
   - the driver's values for each band, set at each switch, clear the timing registers.
 
+**T1 and T3 as measured on the station (2026-11-30).**
+- Connected on 2412 MHz: CDTR, ODTR, ICR0 and TRCR0 read 0x00000000. TCR0 read 0xc2000011, CTCR0 0x00cf323f, the arbiter showed transmit and receive enabled, and ACR0 read 0x9.
+- After the coverage class was set to 0 and then 10 (the driver's own write path), the four still read zero, and 5 GHz joins failed as before.
+- So on the MT7922 the driver's timing writes do not land at those offsets, while the same 1 KB window holds live registers:
+  - the writes are not under a false condition (`MT76_STATE_RUNNING` was set);
+  - they take the same fixed map as the read (0x820e4000 to BAR 0x21000, mt7921/pci.c:72).
+- The firmware keeps the chip's interframe timing elsewhere. As a lever, the coverage class changes nothing.
+
 **T2, the set c14-v7.3.4+bss-before-sta** (one module load, no restart): `swap-modules.sh /var/lib/sparky-lanes/mt7922-frames-1019/linux-side/sets/c14-v7.3.4+bss-before-sta`, then the three roles with trace-joins.sh, then `restore-modules.sh`.
 - For a client, mt7921 sends the BSS record at station add, before the station record and before the authentication. That is where it sent it until 1b97dd17 ("mt76: mt7921: fix sta_state incorrect implementation", Sean Wang, 2021-06-12), and where mt7925 sends it ("should update bss info before STA add"). The association-time call stays.
 - A test, not a fix. In the binary, `mt7921_mac_sta_add` in mt7921-common.ko calls `mt76_connac_mcu_uni_add_bss` once (none in c0).
@@ -315,6 +324,16 @@ sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENI
 - It separates a receiver held asleep or late after its own transmission from a timing or front-end fault.
 
 **Already in the kit, not run yet:** WF0 alone (`nl80211probe.py set-antenna wlp6s0 0x1`, radio off and on; undo 0x3). The 5 GHz receive levels of today's c13 run read chain 0 -55 against chain 1 -68 dBm (2.4 GHz: -56 and -55).
+
+**Which frames come back acknowledged** (ack-table.py, traces only). `python3 -I ack-table.py --queue ac TRACE...` counts the status records by rate, kind, queue, power, shared-antenna bit and the time since the previous transmission and reception.
+- Across the station's traces, after association on the AC queues: HE-SU data under rate control 87 of 99 acknowledged; legacy fixed-rate frames CCK 1 Mb/s 21 of 319 and OFDM 6 Mb/s 0 of 323.
+- The registered responses to HE frames are legacy OFDM, so the card receives an OFDM response in the turnaround after a multi-stream transmission. What fails is the legacy single-stream frame.
+- Rerun ack-table.py on every new recording (T1 to T5, c14): a test that changes this split has touched the cause.
+
+**T5, WF0 alone** (already in the kit). Legacy frames leave on one transmit path while HE data use both. The card's 5 GHz receive levels read chain 0 -55 against chain 1 -68 dBm.
+- Steps: `nmcli radio wifi off`, `nl80211probe.py set-antenna wlp6s0 0x1`, `nmcli radio wifi on`, the three roles with trace-joins.sh, then ack-table.py.
+- Undo: the same with 0x3.
+- What it shows: legacy frames acknowledged with WF0 alone point at the other path. No change clears the chain choice.
 
 **Not proposed:** an RTS threshold change. No frame was sent with protection (descriptor RTS bit 0 in 7,778 descriptors), the firmware reported no RTS timeout in 1,259 status records, and the threshold set at start is 2347 bytes (mt7921/init.c:80).
 
