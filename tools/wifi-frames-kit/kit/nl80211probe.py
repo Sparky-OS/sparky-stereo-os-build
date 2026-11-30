@@ -25,6 +25,13 @@
                                    its rates with the basic ones marked, short preamble and slot, the ERP element's
                                    protection bits, the HT operation's protection field, the HE operation's TXOP
                                    duration RTS threshold (continuation 11: the peers' protection fields)
+  nl80211probe.py elements-all IFACE [FREQ ...]
+                                   every network in IFACE's scan results (a dump: nothing is scanned), numbered, never
+                                   named or addressed: level, age, rates, HT, VHT and HE operation, the BSS colour,
+                                   the spatial-reuse parameters, HE capabilities present, the BSS load's station count
+                                   (continuation 16)
+  nl80211probe.py iface IFACE      IFACE's own operating frequency, channel width and centre frequencies (the card
+                                   while it serves as access point; continuation 16)
   nl80211probe.py channels IFACE   every frequency the radio lists and what the kernel says of it: usable,
                                    disabled, no-IR (no access point may start there), radar (DFS), and its power limit
 
@@ -284,6 +291,7 @@ def scan(sock, fam, ifname, bssid, n, freq=None):
 EID_SUPP_RATES, EID_DS_PARAMS, EID_ERP_INFO, EID_EXT_SUPP_RATES, EID_HT_OPERATION = 1, 3, 42, 50, 61
 EID_VHT_OPERATION, EID_EXTENSION, EID_EXT_HE_OPERATION = 192, 255, 36
 BSS_CAPABILITY, BSS_INFORMATION_ELEMENTS, BSS_STATUS, BSS_BEACON_IES = 5, 6, 9, 11
+EID_BSS_LOAD, EID_EXT_HE_CAPABILITY, EID_EXT_HE_SPR = 11, 35, 39
 SELECTORS = {127: "HT PHY", 126: "VHT PHY", 123: "SAE hash-to-element only", 122: "HE PHY", 121: "EHT PHY"}
 HT_PROTECTION = {0: "none", 1: "nonmember", 2: "20 MHz", 3: "non-HT mixed"}
 
@@ -324,6 +332,19 @@ def element_lines(cap, ies):
                          "HT protection %d (%s), non-greenfield HT stations present %d, OBSS non-HT stations "
                          "present %d" % (body[0], body[1] & 3, (body[1] >> 2) & 1, (body[1] >> 3) & 1, mode & 3,
                                          HT_PROTECTION[mode & 3], (mode >> 2) & 1, (mode >> 4) & 1))
+        elif eid == EID_BSS_LOAD and len(body) >= 3:
+            lines.append("BSS load: %d stations, channel utilization %d of 255" % (
+                struct.unpack("<H", body[0:2])[0], body[2]))
+        elif eid == EID_EXTENSION and body and body[0] == EID_EXT_HE_CAPABILITY:
+            lines.append("HE capabilities present")
+        elif eid == EID_EXTENSION and body and body[0] == EID_EXT_HE_SPR and len(body) >= 2:
+            c = body[1]
+            extra = ""
+            if c & 0x04 and len(body) >= 3:
+                extra = ", non-SRG OBSS PD max offset %d" % body[2]
+            lines.append("spatial reuse: PSR disallowed %d, non-SRG OBSS PD SR disallowed %d, non-SRG offset present "
+                         "%d, SRG information present %d, HESIGA SR value 15 allowed %d%s" % (
+                             c & 1, (c >> 1) & 1, (c >> 2) & 1, (c >> 3) & 1, (c >> 4) & 1, extra))
         elif eid == EID_VHT_OPERATION and len(body) >= 3:
             lines.append("VHT operation: channel width %d, centre segments %d and %d" % (body[0], body[1], body[2]))
         elif eid == EID_EXTENSION and body and body[0] == EID_EXT_HE_OPERATION and len(body) >= 7:
@@ -367,6 +388,55 @@ def elements(sock, fam, ifname, bssid, freq=None):
         print("the access point is not in %s's scan results%s (nothing was scanned: this reads what the kernel "
               "already holds)" % (ifname, (" at %d MHz" % freq) if freq else ""))
         return 1
+    return 0
+
+
+def elements_all(sock, fam, ifname, freqs=()):
+    """Read-only: every network in IFACE's scan results (a dump; nothing is scanned), numbered in the kernel's order,
+    never named: frequency, level, age and the decoded elements of its beacon (or last frame)."""
+    idx = socket.if_nametoindex(ifname)
+    n = 0
+    for m in talk(sock, fam, CMD_GET_SCAN, attr(ATTR_IFINDEX, struct.pack("I", idx)), dump=True):
+        bss = dict(attrs(dict(attrs(m)).get(ATTR_BSS, b"")))
+        at = u32(bss[BSS_FREQUENCY]) if BSS_FREQUENCY in bss else 0
+        if freqs and at not in freqs:
+            continue
+        n += 1
+        level = struct.unpack("i", bss[BSS_SIGNAL_MBM][:4])[0] / 100 if BSS_SIGNAL_MBM in bss else None
+        age = u32(bss[BSS_SEEN_MS_AGO]) if BSS_SEEN_MS_AGO in bss else -1
+        cap = struct.unpack("<H", bss[BSS_CAPABILITY][:2])[0] if BSS_CAPABILITY in bss else None
+        ies = bss.get(BSS_BEACON_IES) or bss.get(BSS_INFORMATION_ELEMENTS) or b""
+        print("network %d at %d MHz, %s, seen %d ms ago%s:" % (
+            n, at, "%.0f dBm" % level if level is not None else "level unknown", age,
+            " (this interface's own peer)" if BSS_STATUS in bss else ""))
+        for line in element_lines(cap, ies):
+            print("   " + line)
+    if not n:
+        print("no network in %s's scan results%s (nothing was scanned: this reads what the kernel already holds)" % (
+            ifname, (" at %s MHz" % ", ".join(str(f) for f in freqs)) if freqs else ""))
+        return 1
+    return 0
+
+
+CHAN_WIDTH = ["20 MHz without HT", "20 MHz", "40 MHz", "80 MHz", "80+80 MHz", "160 MHz", "5 MHz", "10 MHz", "1 MHz",
+              "2 MHz", "4 MHz", "8 MHz", "16 MHz", "320 MHz"]
+ATTR_CHANNEL_WIDTH, ATTR_CENTER_FREQ1, ATTR_CENTER_FREQ2 = 159, 160, 161
+
+
+def iface_info(sock, fam, ifname):
+    """Read-only: the interface's own operating channel as the kernel holds it (NL80211_CMD_GET_INTERFACE): the
+    frequency, the channel width and the centre frequencies; for the card while it serves as access point."""
+    ifs = talk(sock, fam, CMD_GET_INTERFACE, attr(ATTR_IFINDEX, struct.pack("I", socket.if_nametoindex(ifname))))
+    a = dict(attrs(ifs[0])) if ifs else {}
+    if ATTR_WIPHY_FREQ not in a:
+        print("%s: no operating channel (not serving or not connected)" % ifname)
+        return 1
+    w = u32(a[ATTR_CHANNEL_WIDTH]) if ATTR_CHANNEL_WIDTH in a else None
+    print("%s: %d MHz, width %s, centre %s%s" % (
+        ifname, u32(a[ATTR_WIPHY_FREQ]), CHAN_WIDTH[w] if w is not None and w < len(CHAN_WIDTH) else w,
+        "%d MHz" % u32(a[ATTR_CENTER_FREQ1]) if ATTR_CENTER_FREQ1 in a else "?",
+        (", second centre %d MHz" % u32(a[ATTR_CENTER_FREQ2])) if ATTR_CENTER_FREQ2 in a and u32(a[ATTR_CENTER_FREQ2])
+        else ""))
     return 0
 
 
@@ -493,6 +563,14 @@ def main(argv):
         sock.bind((0, 0))
         return survey(sock, family(sock), argv[2], int(argv[3]) if len(argv) > 3 else None,
                       float(argv[4]) if len(argv) > 4 else 1.0)
+    if argv[1:2] == ["elements-all"] and len(argv) >= 3:
+        sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+        sock.bind((0, 0))
+        return elements_all(sock, family(sock), argv[2], tuple(int(f) for f in argv[3:]))
+    if argv[1:2] == ["iface"] and len(argv) == 3:
+        sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+        sock.bind((0, 0))
+        return iface_info(sock, family(sock), argv[2])
     if argv[1:2] == ["elements"] and len(argv) >= 4:
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))

@@ -727,6 +727,13 @@ survey)
 	rc=0; MAIN_SESSION_RUNS_THIS=1 python3 -I "$KIT/channel-view.py" --iface "$CARD" --seconds 2 --no-mib --out "$R/view-nomib.txt" >/dev/null 2>&1 || rc=$?
 	check "channel-view.py --no-mib: exit 0, says no MIB word was read (exit $rc)" bash -c "test $rc = 0 && grep -q 'MIB words read: none (--no-mib)' '$R/view-nomib.txt'"
 	check "no address in the channel view" bash -c "! grep -q -E '([0-9a-fA-F]{2}:){5}' '$R/view.txt' '$R/view-nomib.txt'"
+	# continuation 16: every network in the scan results, numbered and never named, and the interface's own channel
+	python3 -I -B "$KIT/nl80211probe.py" elements-all "$CARD" >"$R/elements-all.txt" 2>&1; rc=$?
+	python3 -I -B "$KIT/nl80211probe.py" iface "$CARD" >"$R/iface.txt" 2>&1
+	cat "$R/elements-all.txt" "$R/iface.txt"
+	check "elements-all: networks listed with their level and elements (exit $rc)" bash -c "test $rc = 0 && grep -q -E '^network 1 at [0-9]+ MHz, -?[0-9]+ dBm' '$R/elements-all.txt' && grep -q 'rates:' '$R/elements-all.txt'"
+	check "iface: the card's own frequency and width" bash -c "grep -q -E '^$CARD: [0-9]+ MHz, width [0-9]+ MHz' '$R/iface.txt'"
+	check "no address or network name in either" bash -c "! grep -q -E '([0-9a-fA-F]{2}:){5}' '$R/elements-all.txt' '$R/iface.txt' && ! grep -q -F '$SSID' '$R/elements-all.txt'"
 	# mib-map.py (continuation 14): gated; on a radio without mt76's debugfs it stops and says why, writing nothing
 	rc=0; env -u MAIN_SESSION_RUNS_THIS python3 -I "$KIT/mib-map.py" --iface "$CARD" --seconds 2 --out "$R/map-refused.tsv" >/dev/null 2>&1 || rc=$?
 	check "mib-map.py refuses without MAIN_SESSION_RUNS_THIS (exit $rc)" bash -c "test $rc != 0 && ! test -e '$R/map-refused.tsv'"
