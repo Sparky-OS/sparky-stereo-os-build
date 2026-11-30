@@ -291,7 +291,16 @@ def keep_waiting(store, reason):
               'command': ['/usr/bin/systemctl', '--user', 'start', 'sparky-wallet-carry.service']}
     command = [executable, 'keep', '--person', '--quiet', '--severity', 'notice',
                '--action', json.dumps(action), PACKAGE, 'carry', message]
-    if os.spawnv(os.P_WAIT, executable, command) != 0:
+    import signal
+
+    # At a logout systemd signals the unit's whole cgroup: the notice is written first (the engine inherits the hold).
+    held = {number: signal.signal(number, signal.SIG_IGN) for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+    try:
+        status = os.spawnv(os.P_WAIT, executable, command)
+    finally:
+        for number, handler in held.items():
+            signal.signal(number, handler)
+    if status != 0:
         raise RouteError('could-not-keep-the-waiting-notice')
 
 
