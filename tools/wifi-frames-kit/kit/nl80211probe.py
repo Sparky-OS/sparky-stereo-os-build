@@ -356,6 +356,12 @@ def element_lines(cap, ies):
             lines.append("spatial reuse: PSR disallowed %d, non-SRG OBSS PD SR disallowed %d, non-SRG offset present "
                          "%d, SRG information present %d, HESIGA SR value 15 allowed %d%s" % (
                              c & 1, (c >> 1) & 1, (c >> 2) & 1, (c >> 3) & 1, (c >> 4) & 1, extra))
+        elif eid == 221 and len(body) >= 7 and body[:4] == b"\x00\x50\xf2\x02" and body[4] in (0, 1):
+            # WMM information (subtype 0) or parameter (subtype 1) element; an access point's QoS Info: bit 7
+            # U-APSD, bits 0-3 the parameter set count (WMM specification 2.2.1; hostapd src/ap/wmm.c:122-126)
+            q = body[6]
+            lines.append("WMM %s element: QoS Info 0x%02x (U-APSD %d, parameter set count %d)" % (
+                "parameter" if body[4] == 1 else "information", q, q >> 7, q & 0xf))
         elif eid == EID_VHT_OPERATION and len(body) >= 3:
             lines.append("VHT operation: channel width %d, centre segments %d and %d" % (body[0], body[1], body[2]))
         elif eid == EID_EXTENSION and body and body[0] == EID_EXT_HE_OPERATION and len(body) >= 7:

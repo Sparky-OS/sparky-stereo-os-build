@@ -57,5 +57,13 @@ check("HE capabilities present", "HE capabilities present" in t16)
 check("spatial reuse decoded with its offset", "PSR disallowed 0, non-SRG OBSS PD SR disallowed 1, non-SRG offset "
       "present 1, SRG information present 0, HESIGA SR value 15 allowed 0, non-SRG OBSS PD max offset 20" in t16)
 check("BSS colour 42", "BSS colour 42" in t16)
+wmm_off = el(221, bytes([0x00, 0x50, 0xf2, 0x02, 0x01, 0x01, 0x03, 0x00]) + bytes(16))
+wmm_on = el(221, bytes([0x00, 0x50, 0xf2, 0x02, 0x01, 0x01, 0x81, 0x00]) + bytes(16))
+other = el(221, bytes([0x00, 0x50, 0xf2, 0x04, 0x10, 0x4a]))
+tw = "\n".join(probe.element_lines(None, wmm_off + other))
+check("WMM parameter element: QoS Info and U-APSD 0 read from the byte",
+      "WMM parameter element: QoS Info 0x03 (U-APSD 0, parameter set count 3)" in tw and tw.count("WMM") == 1)
+check("WMM parameter element with U-APSD announced reads U-APSD 1",
+      "QoS Info 0x81 (U-APSD 1, parameter set count 1)" in "\n".join(probe.element_lines(None, wmm_on)))
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)
