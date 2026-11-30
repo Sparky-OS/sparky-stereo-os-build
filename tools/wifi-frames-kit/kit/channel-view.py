@@ -2,7 +2,7 @@
 """What the card thinks of the channel it is on, once a second, read only (row 1019, continuation 12).
 
 usage: MAIN_SESSION_RUNS_THIS=1 channel-view.py --iface IF --seconds N --out FILE [--every S] [--no-mib]
-                                               [--debugfs DIR]
+                                               [--enables] [--debugfs DIR]
 
 Meant for the card as access point on a clean channel (149) and on shared ones (44, 11): does the chip count the
 channel busy while other networks transmit, and does it transmit anyway. Three sources, each the driver's own or a
@@ -24,6 +24,20 @@ place the driver never reads:
    (mac.c:1759-1769): they clear on read, so each sample is the time since the previous read, in microseconds; the
    first read covers an unknown span and is not counted. The path is proved as timing-read.py proves it: MT_HW_CHIPID
    0x70010200 first and last; a wrong control refuses the MIB part ("path not proved", exit 3). regidx is put back.
+
+4. --enables (continuation 13): the registers mt792x_mac_init_band() writes to switch the airtime and duration
+   counters on (mt792x_mac.c:286-310, run once from mt7921_mac_init, mt7921/init.c:64-82), read at the start and the
+   end on both hardware bands, decoded: MIB SCR1 (0x820ed004 / 0x820fd004: TXDUR_EN bit 8, RXDUR_EN bit 9,
+   mt792x_regs.h:100-102), RMAC MIB_TIME0 (0x820e53c4 / 0x820f53c4) and MIB_AIRTIME0 (0x820e5380 / 0x820f5380)
+   (RXTIME_EN bit 30, :253-259), and TMAC CTCR0 (0x820e40f4 / 0x820f40f4) as the witness that a write of the same
+   function landed (REFTIME 0x3f in bits 5:0, bits 17 and 18 set; band 0 read 0x00cf323f on 2026-11-30). These are
+   control words, not counters: reading them changes nothing. With the MIB part, two more words are read each
+   second, raw, as anchors for which layout this chip's MIB follows: 0x820ed010 (mt7915's SDR0, beacon transmit
+   count, mt7915/regs.h; mt792x names nothing there) and 0x820ed020 (mt7915's SDR6, channel idle count). If 0x010
+   counts about 9.8 a second while the card beacons every 102.4 ms, mt7915's layout holds here, and then 0x054 (the
+   driver's "tx time") is mt7915's CCK MDRDY time and 0x058 (its "rx time") the OFDM MDRDY time. mt7915 reads both
+   anchors' neighbours as read-clear counters; neither is read by mt792x. The firmware's own use of them is not
+   known.
 
 Nothing is written to the chip; no module load, no restart. The output names no address and no network.
 """
@@ -48,6 +62,28 @@ MIB = [
     (0x820ed050, "ed_primary", "lead: mt7915's primary energy-detect time"),
 ]
 MIB_MASK = 0xffffff          # GENMASK(23, 0), as mt7915 reads each
+ANCHORS = [(0x820ed010, "beacon_count_raw", "mt7915 SDR0, beacon transmit count"),
+           (0x820ed020, "idle_count_raw", "mt7915 SDR6, channel idle count")]
+ENABLES = [
+    (0x820ed004, "MIB SCR1, band 0", ((8, "TXDUR_EN"), (9, "RXDUR_EN"))),
+    (0x820e53c4, "RMAC MIB_TIME0, band 0", ((30, "RXTIME_EN"),)),
+    (0x820e5380, "RMAC MIB_AIRTIME0, band 0", ((30, "RXTIME_EN"),)),
+    (0x820e40f4, "TMAC CTCR0, band 0 (witness)", ((17, "INS_DDLMT_EN"), (18, "INS_DDLMT_VHT_SMPDU_EN"))),
+    (0x820fd004, "MIB SCR1, band 1", ((8, "TXDUR_EN"), (9, "RXDUR_EN"))),
+    (0x820f53c4, "RMAC MIB_TIME0, band 1", ((30, "RXTIME_EN"),)),
+    (0x820f5380, "RMAC MIB_AIRTIME0, band 1", ((30, "RXTIME_EN"),)),
+    (0x820f40f4, "TMAC CTCR0, band 1 (witness)", ((17, "INS_DDLMT_EN"), (18, "INS_DDLMT_VHT_SMPDU_EN"))),
+]
+
+
+def enables_lines(regs, when):
+    out = []
+    for addr, name, bits in ENABLES:
+        v = regs.word(addr)
+        flags = ", ".join("%s %d" % (b, v >> n & 1) for n, b in bits)
+        extra = " (REFTIME %d)" % (v & 0x3f) if "CTCR0" in name else ""
+        out.append("# enables %s: 0x%08x %-34s 0x%08x: %s%s" % (when, addr, name, v, flags, extra))
+    return out
 ETHTOOL = ("tx_mpdu_attempts", "tx_mpdu_success", "ba_miss_count", "rx_mpdu_cnt", "tx_retries", "tx_retry_failed")
 
 
@@ -142,6 +178,7 @@ def main(argv=None, sock_factory=None, runner=subprocess.run):
     ap.add_argument("--every", type=float, default=1.0)
     ap.add_argument("--out", required=True)
     ap.add_argument("--no-mib", action="store_true")
+    ap.add_argument("--enables", action="store_true", help="read the counters' enable registers at the start and end")
     ap.add_argument("--debugfs")
     a = ap.parse_args(argv)
     if os.environ.get("MAIN_SESSION_RUNS_THIS") != "1":
@@ -184,7 +221,9 @@ def main(argv=None, sock_factory=None, runner=subprocess.run):
                 regs, rc = None, 3
                 lines.append("# path not proved: the MIB words are not read")
             else:
-                for addr, _, _ in MIB:
+                if a.enables:
+                    lines.extend(enables_lines(regs, "at start"))
+                for addr, _, _ in MIB + ANCHORS:
                     regs.word(addr)          # the first read covers an unknown span: not counted
         prev_s, prev_e = survey_in_use(sock, fam, a.iface), ethtool_stats(a.iface, runner)
         if prev_e is None:
@@ -210,6 +249,8 @@ def main(argv=None, sock_factory=None, runner=subprocess.run):
                 mib_read = True
                 for addr, key, _ in MIB:
                     s[key] = (regs.word(addr) & MIB_MASK) / 1000.0
+                for addr, key, _ in ANCHORS:
+                    s[key] = regs.word(addr)
             e = ethtool_stats(a.iface, runner)
             if e is not None and prev_e is not None:
                 for k in ETHTOOL:
@@ -225,12 +266,17 @@ def main(argv=None, sock_factory=None, runner=subprocess.run):
             for addr, key, _ in MIB:
                 if s.get(key) is not None:
                     parts.append("%s %.1f" % (key, s[key]))
+            for addr, key, _ in ANCHORS:
+                if s.get(key) is not None:
+                    parts.append("%s 0x%x" % (key, s[key]))
             for k in ETHTOOL:
                 if s.get(k):
                     parts.append("%s +%d" % (k, s[k]))
             if s.get("note"):
                 parts.append(s["note"])
             lines.append(", ".join(parts))
+        if regs and a.enables:
+            lines.extend(enables_lines(regs, "at end"))
         if regs:
             ok, v = regs.control()
             lines.append("# control last, MT_HW_CHIPID 0x%08x: 0x%08x (%s)" % (CHIPID, v,
@@ -238,7 +284,7 @@ def main(argv=None, sock_factory=None, runner=subprocess.run):
             if not ok:
                 rc, mib_read = 3, False
                 for s in samples:
-                    for _, key, _ in MIB:
+                    for _, key, _ in MIB + ANCHORS:
                         s.pop(key, None)
                 lines.append("# path not proved at the end: the MIB words of this run are not counted")
     finally:

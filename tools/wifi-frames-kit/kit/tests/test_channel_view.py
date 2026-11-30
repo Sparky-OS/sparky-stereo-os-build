@@ -32,7 +32,9 @@ class FakeRegs:
         if addr == cv.CHIPID:
             return 0x00007922 if self.chip == 0x7922 else 0x0
         self.n[addr] = self.n.get(addr, 0) + 1
-        return {0x820ed048: 600000, 0x820ed04c: 20000, 0x820ed050: 450000}[addr]
+        return {0x820ed048: 600000, 0x820ed04c: 20000, 0x820ed050: 450000, 0x820ed010: 10, 0x820ed020: 0x1234,
+                0x820ed004: 0x300, 0x820e53c4: 0x40000000, 0x820e5380: 0, 0x820e40f4: 0x00cf323f,
+                0x820fd004: 0, 0x820f53c4: 0, 0x820f5380: 0, 0x820f40f4: 0}[addr]
 
     def control(self):
         v = self.word(cv.CHIPID)
@@ -42,7 +44,7 @@ class FakeRegs:
         FakeRegs.log.append("closed")
 
 
-def run(chip):
+def run(chip, extra=()):
     state = {"n": 0}
 
     def rows(sock, fam, iface):
@@ -77,7 +79,7 @@ def run(chip):
     os.environ["MAIN_SESSION_RUNS_THIS"] = "1"
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, "view.txt")
-        rc = cv.main(["--iface", "wlan9", "--seconds", "3", "--out", out, "--debugfs", d], sock_factory=lambda: None,
+        rc = cv.main(["--iface", "wlan9", "--seconds", "3", "--out", out, "--debugfs", d] + list(extra), sock_factory=lambda: None,
                      runner=runner)
         return rc, open(out).read()
 
@@ -98,6 +100,18 @@ check("the summary compares busy with other networks' airtime",
       "seconds with at least 50 ms of other networks' airtime" in text and
       "busy time is below the other networks' airtime received in them: 0 of" in text)
 check("the MIB words named in the output", "0x820ed048 MT_MIB_SDR16 busy" in text)
+check("the layout anchors printed raw each second", all("beacon_count_raw 0xa, idle_count_raw 0x1234" in l for l in lines))
+check("no enables read without --enables", "# enables" not in text)
+rc, text = run(0x7922, ["--enables"])
+check("--enables: eight registers at the start and eight at the end", text.count("# enables at start") == 8 and
+      text.count("# enables at end") == 8)
+check("--enables: decoded bits", "MIB SCR1, band 0" in text and "TXDUR_EN 1, RXDUR_EN 1" in text and
+      "RMAC MIB_TIME0, band 0" in text and "RXTIME_EN 1" in text and "RMAC MIB_AIRTIME0, band 0" in text and
+      "RXTIME_EN 0" in text)
+check("--enables: the CTCR0 witness with its REFTIME", "TMAC CTCR0, band 0 (witness)" in text and
+      "INS_DDLMT_EN 1, INS_DDLMT_VHT_SMPDU_EN 1 (REFTIME 63)" in text)
+check("--enables: read between the two control words", text.index("# control first") < text.index("# enables at start")
+      and text.index("# enables at end") < text.index("# control last"))
 FakeRegs.log = []
 rc, text = run(0)
 check("red: wrong control word, exit 3", rc == 3)
