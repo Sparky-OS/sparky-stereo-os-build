@@ -409,6 +409,11 @@ sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENI
 - **What we hold:** the home router's networks are 802.11ax (5 GHz: primary 44, 80 MHz centred on 42, BSS colour 42; 2.4 GHz: channel 1, 20 MHz, BSS colour 34); the A10's network is 802.11ac (no HE operation, no colour, no spatial-reuse element). The card fails where another network's beacons are on its primary (44, 40, 1, 11, 13), works beside the A10's network on 149 even at 9 percent busy, and on 36 (inside the router's block, where the router has no beacons).
 - **0x7fc and 0x030** rose by only 2.7 ms a second under the A10's flood of broadcast frames at a basic rate, while 0x024 rose by 87: they count a kind of frame, most likely non-legacy (HT, VHT, HE) receive time; 0x024 is the general busy time.
 
+## HE off for the access point, and what wpa_supplicant can switch (row 1019, continuation 17)
+
+- **Sets c20 and c21** (candidates/README.md): the access point without HE capabilities, and the access point's BSS record without its HE and colour TLVs. Each is read through `nl80211probe.py elements-all` on the A10 (the card's beacon on 149) and by the phone's and the A10's lists on 44, 40 and 1.
+- **No module-free control for HE:** the installed wpa_supplicant (2.11-7) knows `disable_ht`, `disable_ht40`, `disable_vht`, `disable_eht` and `max_oper_chwidth` among its network fields but not `disable_he` (built without HE overrides), so neither an access point nor a client join can be brought up without HE by a setting; NetworkManager exposes none of these.
+
 ## Proof without the card
 
 Scenarios: ap-back and survey (seventh continuation), chan-green, chan-red, chan-mirror, chan-both (the access-point test per channel and its mirror, fourth continuation), measure-green, measure-red, ap-green, ap-red, ap-nm (the peer through NetworkManager, as the A10), restore (the way back to a machine's own network after `--anchor` and after peer-join.sh, green and red), air-green (`--anchor`), air-red (`--release`), swap, sets (every candidate set loads and unloads). hwsim puts no acknowledgement frames on its medium, so airwatch's acknowledgement count is proven only on real radios.
