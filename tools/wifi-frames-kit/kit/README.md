@@ -19,7 +19,8 @@ No script prints or saves an address, a network name of the person's or a secret
 | `ap-channel-test.sh --iface IF --role ap,mirror,client --channels "149 36 44 1" ...` | runs the scripts above per channel and role under the record (`trace-joins.sh`), reads the card's counters and power table before and after (`cardsnap.py`), and writes one block per channel and role (`channel_report.py`) | each script undoes its own change; `restore-all.sh` after a kill |
 | `cardsnap.py take IF DIR LABEL`, `diff DIR A B` | nothing (reads `ethtool -S`'s counters through the ioctl, and mt76's `txpower_sku`, `tx_stats`, `runtime-pm`, `deep-sleep`, `idle-timeout`, `runtime_pm_stats`) | nothing to undo |
 | `peer_steps.py --iface IF --windows FILE` (on the peer, run by peer-join.sh) | nothing (names the step each join stopped at from the journal) | nothing to undo |
-| `sysram-read.py --iface IF --out FILE [--range ADDR:LEN]` | debugfs `regidx` (the driver's variable) for the read, and the L1 remap window as every remapped access does; reads CONN_INFRA SYSRAM 0x7c050000-0x7c05ffff only | `regidx` put back at the end |
+| `sysram-read.py --iface IF --out FILE [--range ADDR:LEN]` | debugfs `regidx` (the driver's variable) for the read, and the L1 remap window as every remapped access does; reads two control words first and last (refuses as "path not proved", exit 3, when either is wrong), then CONN_INFRA pages 0x7c050000-0x7c05ffff and 0x18050000-0x1805ffff only | `regidx` put back at the end |
+| `compare-frames.py --a TRACE[:KIND[:SELECT]] --b ... [--joins]` (no card: reads traces) | nothing | nothing |
 | `pass-card.sh --guest DIR [--pci 0000:06:00.0] [--driver mt7921e] [--iface wlp6s0] [--results DIR]` | the card is handed to a KVM guest without a restart, to run under another kernel: the connection on the interface is taken down (recorded), mt7921e lets go of the card, vfio-pci takes it (refused unless the card is alone in its IOMMU group), QEMU boots DIR's image (snapshot: never written) with the card, the kit, a results folder and the card folder (`/run/mt1019-kit/card`, markers and the guest's throwaway access point secrets) | `return-card.sh`: the guest powered down through QEMU's monitor (killed after 90 s), vfio-pci lets go, mt7921e takes the card back, the interface awaited, the recorded connection brought back; each step said |
 | `card-peer.sh --phase ap5\|ap24 --peer-cmd 'CMD'` | nothing on the station: waits for the guest's access point of that phase and feeds its name, passphrase and BSSID to CMD (peer-join.sh on the A10), then tells the guest to count | nothing to undo |
 | `nl80211probe.py set-antenna IF 0x1\|0x3` | the radio's antenna mask (0x1 = WF0 only); mac80211 takes it only while every interface of the radio is down | the same with 0x3, or a driver reload |
@@ -204,6 +205,33 @@ sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENI
 	sh -c 'rmmod mt7921e && modprobe mt7921e && sleep 20 && env MAIN_SESSION_RUNS_THIS=1 bash measure.sh --iface wlp6s0 --profile HOME --ap 5GHz=BSSID5 --joins 2 --out EVENING/events/measure'
 ```
 Then read `grep '^event ' EVENING/events/attempts.txt`. It shows every firmware event by name, with its extended id and its length, in the order each kind first came. A calibration-type event, at start or at the first 5 GHz attempt, would show here; none is known in mt76's tables.
+
+## Reading a join from both ends, and a read that proves its own path (row 1019, sixth continuation)
+
+**Two groups of the card's frames, word by word** (no card needed, the traces only):
+```
+python3 -I compare-frames.py --joins \
+	--a EVENING/events/trace.txt:auth:answered,freq=2412 --name-a router \
+	--b EVENING/mirror/mirror-ch1/trace/trace.txt:auth:attempts=1-6 --name-b A10
+```
+- A group is `TRACE[:KIND[:SELECT]]`: the frame kind (auth, action, probe-resp, data...), then the frame's own status (`acked`, `ack-timeout`, `none`) or the client attempts (`answered`, `timeout`, `attempts=1-6`, `freq=2412`, comma-separated).
+- It prints every field of the transmit descriptor, of the status record and of the firmware's TX_DONE event for each group, then the fields whose values differ. With `--joins`, every command the driver sent from cfg80211's `rdev_auth` to the first authentication frame (station record, channel request and its grant), and the first attempt of each group compared command by command.
+- What it showed on 2026-11-30: an answered authentication to the home router and an unanswered one to the A10, both at 2412 MHz and CCK 1 Mb/s, are the same descriptor and the same 14 commands. What differs between frames that come back acknowledged and frames that never do is the hardware queue: ALTX0 (every management frame before the station has rates) against an AC queue (after association).
+
+**Retry gaps on 2.4 GHz read "unclear".** An acknowledged try makes mac80211 wait 100 ms after its status, so a gap under 90 ms is always "no-ack". A longer gap means "acknowledged" only when an unacknowledged try reports fast: true for the card on 5 GHz (10 to 11 ms). At 1 Mb/s on 2.4 GHz the card's unacknowledged tries took 41 to 104 ms, once 477 ms, to report, each with an ACK-timeout status. So peer_steps.py and count_joins.py now take the frequency (`--freq MHZ`; peer-join.sh passes the one it reads) and say "unclear" for a 90 to 600 ms gap off 5 GHz or with no frequency. Before this, three of the card's tries on channel 1 were counted "acked-no-answer" against its own status records.
+
+**Read 1 proves its path first.** sysram-read.py reads two control words through the same regidx/regval path and L1 window, before and after the ranges:
+- MT_HW_CHIPID 0x70010200: low 16 bits 0x7922 on this card;
+- 0x18000140, CONN_INFRA's WFSYS reset on connac2: bits 0 and 4 set while the card runs.
+
+When either reads otherwise it writes why and exits 3, "path not proved", having read no range. It now reads both the host alias page 0x7c050000 and the connac2 bus page 0x18050000 (default: both Windows spans, 956 words):
+```
+sudo env MAIN_SESSION_RUNS_THIS=1 python3 -I sysram-read.py --iface wlp6s0 --out EVENING/sysram-2.txt
+```
+
+**The A10's bench lock against a long series.** `--lock-wait` (default 300 s per channel and role in ap-channel-test.sh, 900 s used on 2026-11-30) is a wait for one holder's job to end, not for a queue. Another series holds the lock for its whole run: about 25 s per channel plus 45 s per failing join, so a four-channel series of 3 joins each can hold it for 10 minutes or more. Give `--lock-wait` at least the other series' whole length, or run the two series one after the other. Not built yet: the summary does not say how long the holder has held the lock.
+
+**What the A10's throwaway access point leaves behind.** NetworkManager's shared mode (the mirror's `ap-test.sh --serve`) loads netfilter modules for its NAT and leaves them loaded: nf_conntrack_ and nf_nat_ ftp, h323, irc, sip and tftp, nf_reject_ipv4, nft_ct, nft_reject and nft_reject_ipv4 (14 counted on 2026-11-30). The baseline check compares Wi-Fi, NetworkManager's state, autoconnect and the connection, not modules, so it says "as found" with them loaded. They do nothing until a rule uses them. Unloading them is the main session's choice on the A10 (`modprobe -r` of each, in reverse order of `lsmod`'s "Used by").
 
 ## Proof without the card
 

@@ -58,16 +58,25 @@ def load(stream, iface):
     return out
 
 
-def gaps_kind(ms):
-    """as count_joins.py: an acknowledged SAE try waits IEEE80211_AUTH_TIMEOUT_SAE, 2 s (mlme.c:9110-9122)"""
+def gaps_kind(ms, freq=None):
+    """as count_joins.py: an acknowledged SAE try waits IEEE80211_AUTH_TIMEOUT_SAE, 2 s (mlme.c:9110-9122).
+    An acknowledged try waits IEEE80211_AUTH_TIMEOUT_SHORT (100 ms) after its status, so a gap under 90 ms is always
+    "no-ack". A longer gap means "acknowledged" only when an unacknowledged try's status comes back fast: true on
+    5 GHz (the card: 10-11 ms), not at 1 Mb/s on 2.4 GHz, where 15 transmissions with their backoff took 41 to 104 ms
+    and once 477 ms to report, each with an ACK-timeout status (row 1019, 2026-11-30, mirror on channel 1). There, and
+    when the band is not known, such a gap is "unclear"."""
     if ms < 90:
         return "no-ack"
-    if ms < 400 or 1500 <= ms < 2600:
+    if 1500 <= ms < 2600:
+        return "acked-no-answer"
+    if freq is None or freq < 3000:
+        return "unclear" if ms < 600 else "no-status"
+    if ms < 400:
         return "acked-no-answer"
     return "no-status"
 
 
-def read_join(lines):
+def read_join(lines, freq=None):
     k = {"attempts": 0, "auth_tries": 0, "authed": 0, "auth_denied": [], "auth_timeouts": 0, "assoc_tries": 0,
          "assoc_status": [], "associated": 0, "assoc_timeouts": 0, "key_done": 0, "key_failed": 0,
          "disconnect_reasons": [], "not_found": 0, "nm_states": [], "nm_failed": [], "gaps": {}}
@@ -81,7 +90,7 @@ def read_join(lines):
                 k["auth_tries"] += 1
                 m = re.search(r"\(try (\d+)/", msg)
                 if m and m.group(1) != "1" and last_try is not None and mono:
-                    g = gaps_kind((mono - last_try) / 1000.0)
+                    g = gaps_kind((mono - last_try) / 1000.0, freq)
                     k["gaps"][g] = k["gaps"].get(g, 0) + 1
                 last_try = mono
             elif msg == "authenticated":
@@ -169,6 +178,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--iface", required=True)
     ap.add_argument("--windows", required=True)
+    ap.add_argument("--freq", type=int, default=None,
+                    help="the access point's frequency in MHz: without it, or on 2.4 GHz, a retry gap of 90 to 600 ms "
+                         "reads as unclear, not as acknowledged")
     a = ap.parse_args()
     lines = load(sys.stdin, a.iface)
     counts = {}
@@ -178,7 +190,7 @@ def main():
             continue
         n, w0, w1, result = f[0], int(f[1]), int(f[2]), f[3]
         last_state = f[4] if len(f) > 4 else ""
-        k = read_join([x for x in lines if w0 <= x[0] < w1])
+        k = read_join([x for x in lines if w0 <= x[0] < w1], a.freq)
         step = step_of(k, result, last_state)
         counts[step] = counts.get(step, 0) + 1
         if step == 0:

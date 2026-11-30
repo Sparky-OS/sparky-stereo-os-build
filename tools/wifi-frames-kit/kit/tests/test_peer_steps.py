@@ -89,14 +89,29 @@ def main():
         w = os.path.join(d, "windows")
         with open(w, "w") as fh:
             fh.write("\n".join(windows) + "\n")
-        out = subprocess.run([sys.executable, "-I", TOOL, "--iface", "wlan2", "--windows", w],
+        out = subprocess.run([sys.executable, "-I", TOOL, "--iface", "wlan2", "--windows", w, "--freq", "5180"],
                              input="\n".join(json.dumps(x) for x in lines), capture_output=True, text=True,
                              check=True).stdout
+        # the same lines on 2.4 GHz, and with no frequency: a 150 ms gap is no witness of an acknowledgement there
+        # (row 1019, 2026-11-30: the card's unacknowledged tries at 1 Mb/s reported after 41 to 104 ms)
+        out24 = subprocess.run([sys.executable, "-I", TOOL, "--iface", "wlan2", "--windows", w, "--freq", "2412"],
+                               input="\n".join(json.dumps(x) for x in lines), capture_output=True, text=True,
+                               check=True).stdout
+        outnone = subprocess.run([sys.executable, "-I", TOOL, "--iface", "wlan2", "--windows", w],
+                                 input="\n".join(json.dumps(x) for x in lines), capture_output=True, text=True,
+                                 check=True).stdout
     got = {l.split(",", 1)[0]: l for l in out.splitlines() if l.startswith("join ")}
     for n, (_t0, _ls, _r, exp) in sorted(JOINS.items()):
         check("join %d: %s" % (n, exp), exp in got.get("join %d" % n, ""))
     check("join 2: three tries, the gaps read as acknowledged and not answered",
           "auth tries 3, authenticated 0 (retry gaps: acked-no-answer 2)" in got.get("join 2", ""))
+    g24 = {l.split(",", 1)[0]: l for l in out24.splitlines() if l.startswith("join ")}
+    gnone = {l.split(",", 1)[0]: l for l in outnone.splitlines() if l.startswith("join ")}
+    check("join 2 on 2.4 GHz: the 150 ms gaps read as unclear, not as acknowledged",
+          "(retry gaps: unclear 2)" in g24.get("join 2", ""))
+    check("join 2 with no frequency given: unclear", "(retry gaps: unclear 2)" in gnone.get("join 2", ""))
+    check("join 7 on 2.4 GHz: SAE's 2 s gaps still read as acknowledged",
+          "acked-no-answer 2" in g24.get("join 7", ""))
     check("join 2: the other interface's 'authenticated' did not count", "authenticated 0" in got.get("join 2", ""))
     check("join 1: NetworkManager's reason given", "NetworkManager: failed (ssid-not-found)" in got.get("join 1", ""))
     check("join 4: the supplicant's disconnect reason 15 (4-way handshake timeout)",

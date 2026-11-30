@@ -73,14 +73,20 @@ def read(lines, until):
             yield None, m.group(2), m.group(3)
 
 
-def gap_kind(ms):
+def gap_kind(ms, band=None):
+    """an acknowledged try waits IEEE80211_AUTH_TIMEOUT_SHORT (100 ms) after its status, so under 90 ms is always
+    "no-ack"; a longer gap reads "acknowledged" only on 5 or 6 GHz, where an unacknowledged try reports in about
+    10 ms. At 1 Mb/s on 2.4 GHz the card's unacknowledged tries took 41 to 104 ms and once 477 ms to report (row 1019,
+    2026-11-30), so there, and when the band is not known, such a gap is "unclear" (as peer_steps.py)."""
     if ms is None:
         return "?"
     if ms < 90:
         return "no-ack"
-    if ms < 400:
-        return "acked-no-answer"
     if 1500 <= ms < 2600:
+        return "acked-no-answer"
+    if band not in ("5GHz", "6GHz"):
+        return "unclear" if ms < 600 else "no-tx-status"
+    if ms < 400:
         return "acked-no-answer"
     return "no-tx-status"
 
@@ -193,6 +199,9 @@ def main():
     ap.add_argument("--until")
     ap.add_argument("--attempts")
     ap.add_argument("--supplicant")
+    ap.add_argument("--freq", type=int, default=None,
+                    help="the access point's frequency in MHz, for reading retry gaps when no line gives an attempt's "
+                         "frequency and the --band label is not a band (gap_kind)")
     args = ap.parse_args()
 
     bands = {}
@@ -229,6 +238,10 @@ def main():
             a["band"] = band_of(cand[-1])
         else:
             a["band"] = bands.get(a["ap"], "unknown band (no frequency read)")
+        # the gap reading depends on the band (gap_kind): read again now that the band is known
+        gband = a["band"] if a["band"] in ("2.4GHz", "5GHz", "6GHz") else (band_of(args.freq) if args.freq else None)
+        g = a["gap_ms"][:-1] if a["auth_ok"] else a["gap_ms"]
+        a["gap_kind"] = [gap_kind(x, gband) for x in g]
 
     if args.attempts:
         with open(args.attempts, "w", encoding="utf-8") as f:
@@ -257,9 +270,12 @@ def main():
     for band, c in per.items():
         print("band %s: attempts %d, answered %d (at the first frame %d), auth timeouts %d, associated %d (first "
               "frame %d), assoc timeouts %d; retry gaps: no-ack %d, acked-no-answer %d, no-tx-status %d, unknown %d"
+              "%s"
               % (band, c["attempts"], c["answered"], c["answered_first_frame"], c["auth_timeouts"], c["associated"],
                  c["associated_first_frame"], c["assoc_timeouts"], c["gap_no_ack"], c["gap_acked_no_answer"],
-                 c["gap_no_tx_status"], c["gap_?"]))
+                 c["gap_no_tx_status"], c["gap_?"],
+                 ", unclear %d (a gap of 90 to 600 ms off 5 GHz: no-ack or acknowledged, the status latency decides)"
+                 % c["gap_unclear"] if c["gap_unclear"] else ""))
     off = [a for a in atts if a.get("pinned") and a["band"] in ("2.4GHz", "5GHz", "6GHz") and a["band"] != a["pinned"]]
     if off:
         print("attempts on another band than the one the join was pinned to: %d (counted under the band measured)"

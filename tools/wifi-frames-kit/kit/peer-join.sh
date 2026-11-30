@@ -249,15 +249,18 @@ say "peer joins: $ok of $joins connected"
 if [ -n "$kcursor" ] && [ -f "$here/peer_steps.py" ]; then
 	sleep 1
 	journalctl -o json --no-pager --after-cursor="$kcursor" 2>/dev/null |
-		python3 -I "$here/peer_steps.py" --iface "$iface" --windows "$priv/windows" || say "the step reading failed"
+		python3 -I "$here/peer_steps.py" --iface "$iface" --windows "$priv/windows" ${freq:+--freq "$freq"} ||
+			say "the step reading failed"
 else
 	say "the peer's own steps not read (no journal cursor or no peer_steps.py beside this script)"
 fi
 if [ -n "$kcursor" ] && [ -n "$bssid" ] && [ -f "$here/count_joins.py" ]; then
 	say "the peer's own tries, from its kernel lines (retry gaps no-ack: the card did not acknowledge the try;" \
-		"acked-no-answer: acknowledged, no reply heard):"
+		"acked-no-answer: acknowledged, no reply heard, read only on 5 GHz; unclear: 90 to 600 ms off 5 GHz, where" \
+		"an unacknowledged try at 1 Mb/s can take that long to report):"
 	journalctl -k -o json --no-pager --after-cursor="$kcursor" 2>/dev/null |
-		python3 -I "$here/count_joins.py" --iface "$iface" --band "$bssid=card-ap" || say "the kernel-line count failed"
+		python3 -I "$here/count_joins.py" --iface "$iface" --band "$bssid=card-ap" ${freq:+--freq "$freq"} ||
+		say "the kernel-line count failed"
 else
 	say "the peer's own kernel lines not counted (no journal cursor, no BSSID or no count_joins.py beside this script)"
 fi

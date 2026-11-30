@@ -72,8 +72,8 @@ class StationLog(unittest.TestCase):
 
 
 class Gaps(unittest.TestCase):
-    def kinds(self, step):
-        out = run("--band", AP + "=test", stdin=journal(failed_attempt(1000, step)))
+    def kinds(self, step, band="5GHz"):
+        out = run("--band", AP + "=" + band, stdin=journal(failed_attempt(1000, step)))
         return out
 
     def test_no_ack(self):
@@ -92,6 +92,21 @@ class Gaps(unittest.TestCase):
         out = run("--band", AP + "=test", stdin=journal(ev))
         self.assertIn("attempts 1, answered 1 (at the first frame 1), auth timeouts 0, associated 1 (first frame 1)", out)
         self.assertIn("no-ack 0, acked-no-answer 0, no-tx-status 0, unknown 0", out)
+
+    def test_slow_status_off_5ghz_is_unclear(self):
+        # row 1019, 2026-11-30: on channel 1 at 1 Mb/s the card's unacknowledged tries reported after 41 to 104 ms,
+        # each with an ACK-timeout status; a gap of that length is no witness of an acknowledgement there
+        out = self.kinds(95, "2.4GHz")
+        self.assertIn("acked-no-answer 0", out)
+        self.assertIn("unclear 3", out)
+
+    def test_unknown_band_is_unclear(self):
+        out = self.kinds(105, "card-ap")
+        self.assertIn("acked-no-answer 0", out)
+        self.assertIn("unclear 3", out)
+
+    def test_short_gap_is_no_ack_on_any_band(self):
+        self.assertIn("no-ack 3", self.kinds(30, "2.4GHz"))
 
     def test_negative_control(self):
         # the classifier must be able to fail: 30 ms gaps are not "acked, no answer"

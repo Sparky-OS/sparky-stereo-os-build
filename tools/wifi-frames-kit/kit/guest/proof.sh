@@ -267,8 +267,11 @@ ap-green | ap-red)
 		check "peer: 3 of 3 joins" has "$S" 'peer joins: 3 of 3 connected'
 		check "peer's own kernel lines: its tries answered" has "$S" 'band card-ap: attempts [1-9][0-9]*, answered [1-9]'
 	else
-		check "peer's own kernel lines: tries acknowledged by the card, never answered" \
-			has "$S" 'band card-ap: attempts [1-9][0-9]*, answered 0 .*retry gaps: no-ack 0, acked-no-answer [1-9]'
+		# channel 11: off 5 GHz a gap of 90 to 600 ms is read as unclear, never as acknowledged (count_joins.py
+		# gap_kind: at 1 Mb/s an unacknowledged try can take that long to report); here every gap is that long and none
+		# is short, so the card acknowledged (hwsim reports at once) and the kit says it cannot tell on this band
+		check "peer's own kernel lines: tries not refused by the card, never answered; 2.4 GHz gaps read as unclear" \
+			has "$S" 'band card-ap: attempts [1-9][0-9]*, answered 0 .*retry gaps: no-ack 0, acked-no-answer 0, no-tx-status 0, unknown 0, unclear [1-9]'
 		check "card: every reply unacknowledged" has "$S" 'all peers: auth requests [1-9][0-9]*, replies [1-9][0-9]* \(acked 0, not acked [1-9]'
 		check "card: no association request, no station" has "$S" 'assoc requests 0, connected 0$'
 		check "peer: 0 of 3 joins" has "$S" 'peer joins: 0 of 3 connected'
