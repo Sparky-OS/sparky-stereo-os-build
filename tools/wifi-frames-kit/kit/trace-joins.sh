@@ -155,6 +155,7 @@ probe_defs=(
 	"cfg80211|p:mt1019/mt1019_mgmttx cfg80211_mlme_mgmt_tx fc=+0(params->buf):u16 len=params->len:u32 cookie=cookie:u64 phy=wdev->wiphy->dev.kobj.name:string dev=wdev->netdev->name:string"
 	"cfg80211|p:mt1019/mt1019_mgmtrx cfg80211_rx_mgmt_ext fc=+0(info->buf):u16 freq=info->freq:s32 sig=info->sig_dbm:s32 phy=wdev->wiphy->dev.kobj.name:string dev=wdev->netdev->name:string"
 	"mt7921_common|p:mt1019/mt1019_efuse mt7921_mcu_parse_response cmd=cmd:s32 addr=+36(skb->data):x32 valid=+40(skb->data):u32 d0=+44(skb->data):x64 d1=+52(skb->data):x64"
+	"mt76|p:mt1019/mt1019_mcusend mt76_mcu_skb_send_and_get_msg cmd=cmd:s32 len=skb->len:u32 stag=+8(skb->data):u16 btag=+4(skb->data):u16 b0=+0(skb->data):x8[64] b1=+64(skb->data):x8[64] b2=+128(skb->data):x8[64] b3=+192(skb->data):x8[64]"
 	"mac80211|p:mt1019/mt1019_rx ieee80211_rx_list freq=+68(\$arg3):u16 band=+76(\$arg3):u8 signal=+78(\$arg3):s8 chains=+79(\$arg3):u8 c0=+80(\$arg3):s8 c1=+81(\$arg3):s8 fc=+0(+208(\$arg3)):u16"
 )
 # Filters, so a probe on a busy path records only what the reader needs: the firmware's TX_DONE events (id 0x0f,
@@ -164,6 +165,7 @@ probe_filter() {
 	mt1019_txdone) echo 'eid == 15' ;;
 	mt1019_rx) echo 'fc == 128 || fc == 80' ;;
 	mt1019_efuse) echo 'cmd == 66029' ;;
+	mt1019_mcusend) echo '(cmd == 131075 && stag == 0) || (cmd == 131074 && (btag == 0 || btag == 2))' ;;
 	esac
 }
 # The records the driver sends the firmware about the peer, with their content (row 1019, continuation 7):
@@ -177,6 +179,15 @@ probe_filter() {
 #           interface type (2 station, 3 access point), the BSSID (vif->bss_conf.bssid, :1692) and the channel's
 #           frequency from the channel context (ctxfreq; 0 when there is none) and the radio's (phyfreq)
 #   The addresses print as {0x2,0x0,...}: maskmap.py names them like every other address ("card", "addr-N").
+#   mcusend the records' own bytes as the firmware gets them (continuation 11): every unified BSS_INFO_UPDATE
+#           (0x20002) and STA_REC_UPDATE (0x20003) message entering mt76_mcu_skb_send_and_get_msg (mt76/mcu.c:72), its
+#           length and its first 256 bytes; read-trace.py decodes the station record's PHY, rate and state TLVs and the
+#           BSS record's basic and RLM TLVs (PHY type, basic rates, legacy rates, PHY mode, non-HT basic PHY, band,
+#           channel) and never prints the address bytes inside them. The filter keeps only a station record that
+#           begins with the basic TLV (mt76_connac_mcu_sta_cmd's) and a BSS record that begins with the basic or RLM
+#           TLV, so a key (mt76_connac_mcu_add_key: the key TLV first) or a beacon's content is never captured; and
+#           maskmap.py rewrites each captured message into its decoded fields before anything is written, so no raw
+#           byte of it reaches an output
 # mt1019_rx reads struct ieee80211_rx_status inside skb->cb by offsets computed with this build's headers
 # (skb->cb 40, skb->data 208; freq 28 (13 bits), band 36, signal 38, chains 39, chain_signal 40; tools/offsets.c):
 # defined only on that build

@@ -92,5 +92,60 @@ out = run(build("addr-2", with_records=False))
 r = next((l for l in out.splitlines() if l.startswith("records of attempt 1:")), "")
 check("a trace without the record probes: not captured", "not captured" in r)
 check("no masked name in the records lines", all("addr-" not in l for l in out.splitlines() if l.startswith("records")))
+
+
+# continuation 11: the records' own bytes (probe mt1019_mcusend), a station record for 5 GHz and a BSS record still
+# on channel 1 with an ERP basic PHY; the address bytes inside them must never be printed
+def arrays(b):
+    b = bytes(b) + bytes(256 - len(b))
+    return " ".join("b%d={%s}" % (i, ",".join("0x%x" % x for x in b[i * 64:(i + 1) * 64])) for i in range(4))
+
+
+import struct  # noqa: E402
+addr = [0x02, 0x11, 0x22, 0x33, 0x44, 0x55]
+sta = bytes([0, 1]) + struct.pack("<H", 4) + bytes([0, 0, 0, 0])          # sta_req_hdr: bss 0, wlan 1, 4 TLVs
+sta += struct.pack("<HHI", 0x00, 20, 0x10002) + bytes([1, 1]) + struct.pack("<H", 0) + bytes(addr) + struct.pack("<H", 3)
+sta += struct.pack("<HHH", 0x15, 12, 0x0015) + bytes([0x08, 0, 0, 0, 0, 0])                  # PHY: OFDM, basic 0x15
+sta += struct.pack("<HHH", 0x01, 16, 0x3fc0) + bytes(10)                                    # RA: OFDM 6..54
+sta += struct.pack("<HHI", 0x07, 12, 0) + bytes([0, 0, 0, 0])                                # STATE: none
+# the BSS basic TLV with active 1, as mt7921 sends it for a station
+bss = bytes([0, 0, 0, 0]) + struct.pack("<HH", 0, 32) + bytes([1, 0, 0, 0]) + struct.pack("<I", 0x10000) + \
+    bytes([1, 0]) + bytes(addr) + struct.pack("<HH", 0, 100) + bytes([1, 0x44]) + struct.pack("<HH", 0, 0x02) + bytes([0, 0])
+rlm = bytes([0, 0, 0, 0]) + struct.pack("<HH", 2, 16) + bytes([1, 1, 0, 0, 2, 2, 0, 0, 0, 1, 0, 0])
+extra = [
+    line(99.6, "mt1019_mcusend", "(mt76_mcu_skb_send_and_get_msg+0x4/0x400 [mt76]) cmd=131074 len=%d %s" % (len(bss), arrays(bss))),
+    line(99.61, "mt1019_mcusend", "(mt76_mcu_skb_send_and_get_msg+0x4/0x400 [mt76]) cmd=131074 len=%d %s" % (len(rlm), arrays(rlm))),
+    line(100.00025, "mt1019_mcusend", "(mt76_mcu_skb_send_and_get_msg+0x4/0x400 [mt76]) cmd=131075 len=%d %s" % (len(sta), arrays(sta))),
+]
+ls = build("addr-2")
+ls = sorted(ls + extra, key=lambda l: float(l.split(":")[0].split()[-1]))
+out = run(ls)
+r = next((l for l in out.splitlines() if l.startswith("records of attempt 1:")), "")
+print(r)
+check("the station record's bytes: PHY type OFDM, basic 0x15, legacy OFDM 6..54, state 0",
+      "station record's bytes: PHY type OFDM, basic rates 0x15, legacy rates OFDM 6/9/12/18/24/36/48/54, state 0" in r)
+check("the BSS record's bytes: PHY mode and an ERP non-HT basic PHY",
+      "BSS record's bytes: active, PHY mode G+AX 2.4 GHz, non-HT basic PHY ERP" in r)
+check("the BSS channel and band", "BSS channel: 1, band 2.4 GHz" in r)
+check("no address byte from the records' bytes printed", "0x11" not in r and "11:22" not in r and "2,17,34" not in r)
+
+# the same trace through maskmap.py, as trace-joins.sh writes it: the messages become decoded fields, no byte array
+# and no address survives, and the reader gives the same records line from them
+MASK = os.path.join(HERE, "..", "maskmap.py")
+with tempfile.TemporaryDirectory() as d:
+    raw, masked = os.path.join(d, "trace.raw"), os.path.join(d, "trace.txt")
+    with open(raw, "w") as fh:
+        fh.writelines(ls)
+    subprocess.run([sys.executable, "-I", MASK, raw, masked], check=True)
+    text = open(masked).read()
+    out2 = subprocess.run([sys.executable, "-I", TOOL, masked], capture_output=True, text=True, check=True).stdout
+mc = [l for l in text.splitlines() if "mt1019_mcusend" in l]
+print(mc[-1] if mc else "")
+check("maskmap: the messages keep no byte array", mc and not any("b0=" in l or "{0x" in l for l in mc))
+check("maskmap: the station record's peer and the BSSID become names",
+      any("rec=1" in l and "peer=addr-" in l for l in mc) and any("rec=2" in l and "bssid=addr-" in l for l in mc))
+check("maskmap: no address in any form", not any(":11:22:33" in l or "0x11" in l for l in mc))
+r2 = next((l for l in out2.splitlines() if l.startswith("records of attempt 1:")), "")
+check("the reader gives the same records line from the rewritten messages", r2 == r and r)
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

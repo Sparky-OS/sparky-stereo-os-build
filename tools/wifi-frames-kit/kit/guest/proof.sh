@@ -158,7 +158,9 @@ trace_common_checks() { # T: the trace-joins.sh output folder
 	check "trace: cfg80211's auth and frame events offered and enabled" has "$T/events.txt" '^cfg80211:rdev_auth$'
 	check "trace: the start marker in both clocks" bash -c "grep -q 'mt1019-trace: start' '$T/trace.txt' && grep -q 'mt1019-trace: start' '$T/kernel.txt'"
 	check "trace: the clock offset measured from the markers" has "$T/attempts.txt" 'clock offset -?[0-9.]+ s from the markers'
-	check "probes: all 23 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 23
+	check "probes: all 24 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 24
+	check "probes: the records' own bytes, filtered to record messages (continuation 11)" has "$T/probes.txt" 'mt1019_mcusend mt76_mcu_skb_send_and_get_msg cmd=cmd:s32 len=skb->len:u32 stag=\+8\(skb->data\):u16 btag=\+4\(skb->data\):u16 b0='
+	check "no record message kept as raw bytes in the trace output" bash -c "! grep -E 'mt1019_mcusend: .*b0=' '$T/trace.txt'"
 	check "probes: the station record with its entry, state and peer" has "$T/probes.txt" 'mt1019_starec mt76_connac_mcu_sta_cmd idx=info->wcid->idx:u16 .*peer=\+0\(info->sta\):x8\[6\]'
 	check "probes: the device record with its own-MAC index and own address" has "$T/probes.txt" 'mt1019_adddev .*omac=mvif->omac_idx:u8 .*own=\+28\(bss_conf\):x8\[6\]'
 	check "probes: the BSS record with its BSSID and frequency" has "$T/probes.txt" 'mt1019_addbss .*bssid=\+0\(vif->bss_conf.bssid\):x8\[6\] ctxfreq=ctx->def.chan->center_freq:u32'
@@ -481,12 +483,20 @@ sets | sets-b)
 	list="c0-v7.3.4-control c1-v7.3.4+spe_idx c2-v7.3.4+join-roc c3-v7.3.4+spe_idx+join-roc c4-v7.3.6-mt76
 		c5-v7.3.1-mt76 c7-v7.0.14-mt76 c8-v6.18.65-mt76"
 	# sets-b: the second lane's sets (row 1019, second part), mounted as /sets by guest-run.sh with SETS=
-	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant c13-v7.3.4+mgmt-ac-queue c14-v7.3.4+bss-before-sta c15-v7.3.4+mgmt-as-group c16-v7.3.4+mgmt-rate-control"
+	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant c13-v7.3.4+mgmt-ac-queue c14-v7.3.4+bss-before-sta c15-v7.3.4+mgmt-as-group c16-v7.3.4+mgmt-rate-control c17-v7.3.4+fixed-rate-power-offset c18-v7.3.4+efuse-dump c19-v7.3.4+bss-before-sta+mgmt-rate-control"
 	for set in $list; do
 		mark=$(journalctl -k -n0 --show-cursor --no-pager | sed -n 's/^-- cursor: //p')
 		rc=0; bash "$KIT/swap-modules.sh" "$SETS/$set" >"$R/$set-swap.txt" 2>&1 || rc=$?
 		t=""; for m in mt76 mt76_connac_lib mt792x_lib mt7921_common mt7921e; do t="$t$(cat /sys/module/$m/taint 2>/dev/null || echo -)"; done
 		check "$set: swap-modules.sh loads all five (exit $rc, taints $t)" test "$rc:$t" = "0:OEOEOEOEOE"
+		if [ "$set" = c17-v7.3.4+fixed-rate-power-offset ]; then
+			pp=/sys/module/mt76_connac_lib/parameters/mt1019_fixed_rate_power_offset
+			check "$set: the power offset parameter reads -9 by default" test "$(cat $pp 2>/dev/null)" = -9
+			check "$set: the parameter takes 0 (as shipped) and -9 again at run time" bash -c "echo 0 >$pp && test \$(cat $pp) = 0 && echo -9 >$pp && test \$(cat $pp) = -9"
+		fi
+		if [ "$set" = c18-v7.3.4+efuse-dump ]; then
+			check "$set: the efuse file's code is in the loaded mt7921-common" bash -c "grep -q ' mt7921_mt1019_efuse_show' /proc/kallsyms && grep -q ' mt7921_mcu_read_efuse_block' /proc/kallsyms"
+		fi
 		rc=0; bash "$KIT/restore-modules.sh" >"$R/$set-restore.txt" 2>&1 || rc=$?
 		check "$set: restore-modules.sh leaves none loaded, as before (exit $rc)" bash -c "test $rc = 0 && ! test -d /sys/module/mt7921e && ! test -d /sys/module/mt76"
 		journalctl -k --no-pager --after-cursor="$mark" >"$R/$set-kernel.txt"

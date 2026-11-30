@@ -29,6 +29,7 @@ The decoding of the descriptor and status words follows drivers/net/wireless/med
 import argparse
 import collections
 import re
+import struct
 import sys
 
 TRACE = re.compile(r"^\s*(?P<task>.+?)-(?P<pid>\d+)\s+(?:\(\s*[\d-]+\)\s+)?\[(?P<cpu>\d+)\]\s+"
@@ -354,6 +355,122 @@ def attempt_ap(evs, a):
     return best
 
 
+# The records' own bytes (probe mt1019_mcusend, continuation 11): layouts from mt76_connac_mcu.h (struct sta_req_hdr
+# :304, struct sta_rec_basic :314, sta_rec_phy, sta_rec_ra_info, sta_rec_state; struct mt76_connac_bss_basic_tlv :1508)
+# and the RLM TLV of mt76_connac_mcu_uni_add_bss (mt76_connac_mcu.c:1543-1555). No address byte is ever returned.
+MCU_BSS_INFO_UPDATE, MCU_STA_REC_UPDATE = 0x20002, 0x20003
+PHY_TYPE_NAMES = ["CCK (HR/DSSS)", "ERP", "ERP-P2P", "OFDM", "HT", "VHT", "HE", "EHT"]
+PHY_MODE_NAMES = ["A", "B", "G", "GN", "AN", "AC", "AX 2.4 GHz", "AX 5 GHz"]
+CCK_RATES = ["1", "2", "5.5", "11"]
+OFDM_RATES = ["6", "9", "12", "18", "24", "36", "48", "54"]
+
+
+def mcu_bytes(e):
+    data = []
+    for _, body in sorted(re.findall(r"\bb(\d)=\{([^}]*)\}", e["rest"])):
+        data += [int(x, 16) for x in body.split(",") if x.strip()]
+    n = e["f"].get("len")
+    return bytes(data[:n] if isinstance(n, int) else data)
+
+
+def bits_named(v, names):
+    return "+".join(n for i, n in enumerate(names) if v >> i & 1) or "none"
+
+
+MCU_FIELDS = ("wcid", "conn_state", "basic_rate", "phy_type", "legacy", "state", "active", "band_idx", "phymode",
+              "nonht_basic_phy", "channel", "center", "bw", "band")
+
+
+def mcu_record(e):
+    """the named fields of one station or BSS record message, or None; a message maskmap.py already rewrote carries
+    them as fields (rec=1 a station record, rec=2 a BSS record)"""
+    rec = e["f"].get("rec")
+    if rec in (1, 2):
+        out = {"kind": "sta" if rec == 1 else "bss"}
+        out.update({k: e["f"][k] for k in MCU_FIELDS if k in e["f"]})
+        return out
+    cmd, b = e["f"].get("cmd"), mcu_bytes(e)
+    if cmd == MCU_STA_REC_UPDATE and len(b) >= 8:
+        out, off = {"kind": "sta", "wcid": b[1] | b[6] << 8, "bss": b[0]}, 8
+    elif cmd == MCU_BSS_INFO_UPDATE and len(b) >= 4:
+        out, off = {"kind": "bss", "bss": b[0]}, 4
+    else:
+        return None
+    while off + 4 <= len(b):
+        tag, ln = struct.unpack_from("<HH", b, off)
+        if ln < 4 or off + ln > len(b):
+            out["cut"] = True
+            break
+        t = b[off:off + ln]
+        if out["kind"] == "sta":
+            if tag == 0x00 and ln >= 18:
+                out["conn_state"] = t[8]
+                out["_addr"] = off + 12      # peer_addr: for maskmap.py only, never printed
+            elif tag == 0x15 and ln >= 7:
+                out["basic_rate"] = struct.unpack_from("<H", t, 4)[0]
+                out["phy_type"] = t[6]
+            elif tag == 0x01 and ln >= 6:
+                out["legacy"] = struct.unpack_from("<H", t, 4)[0]
+            elif tag == 0x07 and ln >= 9:
+                out["state"] = t[8]
+        else:
+            if tag == 0 and ln >= 30:
+                out.update(active=t[4], band_idx=t[7], conn_state=t[12], phymode=t[25],
+                           nonht_basic_phy=struct.unpack_from("<H", t, 28)[0])
+                out["_addr"] = off + 14          # bssid: for maskmap.py only, never printed
+            elif tag == 2 and ln >= 14:
+                out.update(channel=t[4], center=t[5], bw=t[7], band=t[13])
+        off += ln
+    return out
+
+
+def legacy_text(v):
+    cck = [CCK_RATES[i] for i in range(4) if v >> i & 1]
+    ofdm = [OFDM_RATES[i] for i in range(8) if v >> (6 + i) & 1]
+    return ", ".join(x for x in ("CCK %s" % "/".join(cck) if cck else "", "OFDM %s" % "/".join(ofdm) if ofdm else "")
+                     if x) or "none"
+
+
+def mcu_records_text(evs, wcid, t_frame):
+    """what the station and BSS records said in their own bytes, the last of each sent before the frame"""
+    sta = bss_basic = bss_rlm = None
+    seen = False
+    for e in evs:
+        if e["t"] > t_frame:
+            break
+        if e["ev"] != "mt1019_mcusend":
+            continue
+        seen = True
+        r = mcu_record(e)
+        if not r:
+            continue
+        if r["kind"] == "sta" and r["wcid"] == wcid and "phy_type" in r:
+            sta = r
+        elif r["kind"] == "bss" and "phymode" in r:
+            bss_basic = r
+        elif r["kind"] == "bss" and "band" in r:
+            bss_rlm = r
+    if not seen:
+        return None
+    parts = []
+    if sta:
+        parts.append("station record's bytes: PHY type %s, basic rates 0x%x, legacy rates %s, state %s" % (
+            bits_named(sta["phy_type"], PHY_TYPE_NAMES), sta.get("basic_rate", 0),
+            legacy_text(sta["legacy"]) if "legacy" in sta else "?", sta.get("state", "?")))
+    else:
+        parts.append("station record's bytes: none with its PHY TLV for entry %s before the frame" % wcid)
+    if bss_basic:
+        parts.append("BSS record's bytes: %s, PHY mode %s, non-HT basic PHY %s" % (
+            "active" if bss_basic["active"] else "inactive", bits_named(bss_basic["phymode"], PHY_MODE_NAMES),
+            bits_named(bss_basic["nonht_basic_phy"], PHY_TYPE_NAMES)))
+    else:
+        parts.append("BSS record's bytes: no basic TLV before the frame")
+    if bss_rlm:
+        parts.append("BSS channel: %d, band %s" % (bss_rlm["channel"], {1: "2.4 GHz", 2: "5 GHz", 3: "6 GHz"}.get(
+            bss_rlm["band"], bss_rlm["band"])))
+    return "; ".join(parts)
+
+
 def records_text(evs, a, first_frame):
     """what the driver had told the firmware about the peer, the device and the BSS when the attempt's first frame
     left (probes mt1019_starec, mt1019_adddev, mt1019_addbss with their content; continuation 7)"""
@@ -408,6 +525,10 @@ def records_text(evs, a, first_frame):
         parts.append("BSS record: none before the frame")
     if verdict is None:
         verdict = "station entry: not settled (no station record with its peer in the window)"
+    wcid = first_frame[1].get("wcid") if first_frame else (sta["f"].get("idx") if sta else None)
+    raw = mcu_records_text(evs, wcid, t_frame)
+    if raw:
+        parts.append(raw)
     return "records: %s | %s" % ("; ".join(parts), verdict)
 
 
