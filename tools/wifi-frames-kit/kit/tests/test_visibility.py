@@ -148,5 +148,33 @@ check("a counter that is not there is said, the reads carry no card line",
       "# the card's own count: not available: no mt76 debugfs" in text and "card:" not in text)
 rc, text, _, _ = whole("149", nm=NM(end_ok=False))
 check("baseline not as found: said and exit 5", rc == 5 and "NOT as found" in text)
+check("fill: only {ssid} and {freq} are filled, an awk program's braces stay",
+      vis.fill("adb shell cmd wifi list-scan-results | awk '{f=1} {print $1}' # {ssid} {freq}", "N", 5745)
+      == "adb shell cmd wifi list-scan-results | awk '{f=1} {print $1}' # N 5745")
+
+
+rc, text, nm, _ = whole("149", extra=["--phone-list", "list SSID={ssid} | awk '{f=1} {print}'"])
+check("a watcher command holding braces runs (continuation 19's KeyError)", "read 1: phone: seen" in text and rc == 0)
+
+
+def boom(cmd):
+    if cmd.startswith("a10"):
+        raise RuntimeError("watcher exploded")
+    return run(cmd)
+
+
+t = [0.0]
+nm2 = NM()
+with tempfile.TemporaryDirectory() as d:
+    out = os.path.join(d, "vis.txt")
+    with redirect_stdout(io.StringIO()):
+        rc = vis.main(["--iface", "wlan9", "--channels", "149 36", "--out", out, "--reads", "2", "--phone-scan", "scan",
+                       "--phone-list", "list SSID={ssid}", "--a10", "a10 {ssid}"],
+                      run=boom, regs_factory=lambda: Regs(3900), sleep=lambda s: None, nm=nm2,
+                      clock=lambda: t.__setitem__(0, t[0] + 1) or t[0])
+    text = open(out).read()
+check("an error mid-run: the end step still runs, the file is written, the stop said, exit 6",
+      rc == 6 and nm2.calls[-1] == ("end", ("mt1019-vis-1",)) and "the step stopped before its end (RuntimeError" in text
+      and "# baseline: as found" in text)
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

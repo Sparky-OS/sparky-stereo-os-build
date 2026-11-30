@@ -158,7 +158,7 @@ trace_common_checks() { # T: the trace-joins.sh output folder
 	check "trace: cfg80211's auth and frame events offered and enabled" has "$T/events.txt" '^cfg80211:rdev_auth$'
 	check "trace: the start marker in both clocks" bash -c "grep -q 'mt1019-trace: start' '$T/trace.txt' && grep -q 'mt1019-trace: start' '$T/kernel.txt'"
 	check "trace: the clock offset measured from the markers" has "$T/attempts.txt" 'clock offset -?[0-9.]+ s from the markers'
-	check "probes: all 24 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 24
+	check "probes: all 25 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 25
 	check "probes: the records' own bytes, filtered to record messages (continuation 11)" has "$T/probes.txt" 'mt1019_mcusend mt76_mcu_skb_send_and_get_msg cmd=cmd:s32 len=skb->len:u32 stag=\+8\(skb->data\):u16 btag=\+4\(skb->data\):u16 b0='
 	check "no record message kept as raw bytes in the trace output" bash -c "! grep -E 'mt1019_mcusend: .*b0=' '$T/trace.txt'"
 	check "probes: the station record with its entry, state and peer" has "$T/probes.txt" 'mt1019_starec mt76_connac_mcu_sta_cmd idx=info->wcid->idx:u16 .*peer=\+0\(info->sta\):x8\[6\]'
@@ -603,7 +603,7 @@ chan-green)
 		check "channel $ch: the station's card as found afterwards" grep -q "station's card baseline: as found" <<<"$blk"
 		check "channel $ch: the access point counted the peer's frames and their level" grep -q -E "access point's side: peer 1 heard \(nl80211 RX frame\): .*auth [0-9]+ \(median -?[0-9]+ dBm" <<<"$blk"
 		check "channel $ch: the ethtool snapshot's channel counter is $f" grep -q -x "channel: $f" "$R/run/ap-ch$ch/snap/before-ethtool.txt"
-		check "channel $ch: the record held all 24 probes" test "$(grep -c '^[pr]:mt1019/' "$R/run/ap-ch$ch/trace/probes.txt")" = 24
+		check "channel $ch: the record held all 25 probes" test "$(grep -c '^[pr]:mt1019/' "$R/run/ap-ch$ch/trace/probes.txt")" = 25
 	done
 	for ch in 149 52; do
 		line=$(awk -v c="## channel $ch " 'index($0, c) == 1 {getline; print; exit}' "$S")
@@ -764,6 +764,29 @@ vis)
 		--no-mib --a10 "true" --out "$R/vis-red.txt" >/dev/null 2>&1
 	cat "$R/vis-red.txt"
 	check "vis red: a watcher that lists nothing gives no verdict" has "$R/vis-red.txt" 'A10: no verdict \(the watcher listed nothing fresh'
+	;;
+bringup)
+	# bringup-count.py (continuation 19): four traced bring-ups on 36, two from the disconnected state and two hopping
+	# from 40; the stand-in watcher (wlan2 through ssid-seen) sees every other bring-up and is alive in the others,
+	# and its command holds an awk program's braces
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	nm_manage wlan2
+	nmcli device set wlan2 autoconnect no
+	auto0=$(nmcli -g GENERAL.AUTOCONNECT device show "$CARD" | head -n1)
+	w="c=/run/mt1019-alt; n=\$(cat \$c 2>/dev/null || echo 0); echo \$((n+1)) >\$c; if [ \$((n % 2)) = 0 ]; then nmcli device wifi rescan ifname wlan2 >/dev/null 2>&1; sleep 6; python3 -I -B $KIT/nl80211probe.py ssid-seen wlan2 {ssid} | awk '{print}'; else echo 'fresh entries of any network: 3 (age under 25000 ms)'; fi"
+	MAIN_SESSION_RUNS_THIS=1 python3 -I -B "$KIT/bringup-count.py" --iface "$CARD" --channels 36 --modes "cold hop" \
+		--count 2 --hop-channel 40 --gap 2 --settle 2 --reads 1 --trace --trace-seconds 3 --a10 "$w" \
+		--out "$R/bc" >"$R/bc.stdout" 2>&1
+	echo "bringup-count exit $?"
+	cat "$R/bc/summary.txt"
+	check "bringup: four bring-ups, one line each" bash -c "test \$(grep -c '| channel  36 |' '$R/bc/summary.txt') = 4"
+	check "bringup: counts per mode, seen 1 and unseen 1" bash -c "grep -q 'channel 36, cold: seen 1, unseen 1' '$R/bc/summary.txt' && grep -q 'channel 36, hop: seen 1, unseen 1' '$R/bc/summary.txt'"
+	check "bringup: every bring-up traced and reduced to a record with steps" bash -c "for d in '$R'/bc/bringup-00[1-4]; do test -s \$d/trace/trace.txt && grep -q '^+' \$d/record.txt || exit 1; done"
+	check "bringup: a seen and an unseen record compared in each mode" bash -c "test \$(grep -c 'records compared: bring-up' '$R/bc/summary.txt') = 2"
+	check "bringup: no network name and no address in the summaries and records" bash -c "! grep -r -q -E 'mt1019-bc-|([0-9a-f]{2}:){5}' '$R'/bc/summary.txt '$R'/bc/bringup-*/summary.txt '$R'/bc/bringup-*/record.txt"
+	check "bringup: the card left disconnected, no profile left" bash -c "! nmcli -t -f DEVICE connection show --active | grep -qx $CARD && ! nmcli -t -f NAME connection show | grep -q '^mt1019-bc'"
+	check "bringup: the autoconnect flag put back as found" bash -c "test \"\$(nmcli -g GENERAL.AUTOCONNECT device show $CARD | head -n1)\" = '$auto0'"
+	check "bringup: the baseline read and reported by lib.sh" has "$R/bc/summary.txt" '^# ([0-9:]+ )?baseline: as found'
 	;;
 chan-mirror)
 	# wlan2 plays the A10 as access point (ap-test.sh --serve through NetworkManager), the card joins it

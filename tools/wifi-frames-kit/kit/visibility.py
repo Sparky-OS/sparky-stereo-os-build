@@ -21,7 +21,8 @@ too. On 2.4 GHz a beacon's airtime was never measured here, so only the millisec
 NetworkManager is handled with the kit's own lib.sh: the baseline read at the start, the device's autoconnect held
 off during the run (so nothing joins between two channels), each channel's profile brought up over the previous one,
 and at the end the card disconnected, the profiles deleted, the autoconnect flag and radio switch put back as found
-and the baseline reported. The output names no network and no address. Do not run channel-view.py or mib-map.py at the
+and the baseline reported: also when the step stops early (an error, a signal), which the output says, exit 6. Only
+{ssid} and {freq} are filled in a command; other braces stay as written. The output names no network and no address. Do not run channel-view.py or mib-map.py at the
 same time: the word is read-clear.
 """
 import argparse
@@ -29,6 +30,7 @@ import importlib.util
 import os
 import re
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
@@ -124,6 +126,20 @@ def freq_of(ch):
     return 2407 + 5 * ch if ch <= 13 else (2484 if ch == 14 else 5000 + 5 * ch)
 
 
+def fill(cmd, ssid, freq):
+    """Only {ssid} and {freq} are filled in; every other brace (an awk program, a shell group) is left as written
+    (row 1019, continuation 19: str.format raised KeyError on a caller's awk program)."""
+    return cmd.replace("{ssid}", ssid).replace("{freq}", str(freq))
+
+
+class Stopped(Exception):
+    pass
+
+
+def on_signal(signum, frame):
+    raise Stopped("signal %d" % signum)
+
+
 def sh(cmd, timeout=120):
     try:
         return subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, timeout=timeout).stdout
@@ -154,16 +170,22 @@ class NM:
                            'nmcli device set "$1" autoconnect no && echo "$1 autoconnect held off during the run"')
         return out
 
-    def up(self, con, ssid, ch):
+    def add(self, con, ssid, ch):
         band = "bg" if ch <= 14 else "a"
-        r = subprocess.run(["nmcli", "connection", "add", "save", "no", "type", "wifi", "con-name", con, "ifname",
-                            self.iface, "autoconnect", "no", "ssid", ssid, "802-11-wireless.mode", "ap",
-                            "802-11-wireless.band", band, "802-11-wireless.channel", str(ch), "ipv4.method", "shared",
-                            "ipv6.method", "disabled"], capture_output=True, text=True)
-        if r.returncode != 0:
-            return False
+        return subprocess.run(["nmcli", "connection", "add", "save", "no", "type", "wifi", "con-name", con, "ifname",
+                               self.iface, "autoconnect", "no", "ssid", ssid, "802-11-wireless.mode", "ap",
+                               "802-11-wireless.band", band, "802-11-wireless.channel", str(ch), "ipv4.method",
+                               "shared", "ipv6.method", "disabled"], capture_output=True, text=True).returncode == 0
+
+    def activate(self, con):
         return subprocess.run(["nmcli", "--wait", "30", "connection", "up", con], capture_output=True,
                               text=True).returncode == 0
+
+    def up(self, con, ssid, ch):
+        return self.add(con, ssid, ch) and self.activate(con)
+
+    def disconnect(self):
+        subprocess.run(["nmcli", "device", "disconnect", self.iface], capture_output=True, text=True)
 
     def delete(self, con):
         subprocess.run(["nmcli", "connection", "delete", con], capture_output=True, text=True)
@@ -230,6 +252,14 @@ def main(argv=None, run=sh, regs_factory=None, sleep=time.sleep, nm=None, clock=
     if why:
         lines.append("# the card's own count: %s; the reads below carry no card line" % why)
     cons = []
+    stopped = None
+    old = {}
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        try:
+            old[sig] = signal.signal(sig, on_signal)
+        except ValueError:
+            pass
+    ok, out = False, "the end step did not run"
     try:
         lines.append("# " + MAC.sub("<mac>", nm.start()).replace("\n", "\n# "))
         for k, ch in enumerate(channels, 1):
@@ -255,12 +285,12 @@ def main(argv=None, run=sh, regs_factory=None, sleep=time.sleep, nm=None, clock=
                 parts = []
                 if a.phone_list:
                     if a.phone_scan:
-                        run(a.phone_scan.format(ssid=ssid, freq=freq))
+                        run(fill(a.phone_scan, ssid, freq))
                     sleep(a.phone_wait)
-                    alive, hits = judge_phone(run(a.phone_list.format(ssid=ssid, freq=freq)), ssid, freq, a.max_age)
+                    alive, hits = judge_phone(run(fill(a.phone_list, ssid, freq)), ssid, freq, a.max_age)
                     parts.append(read_text("phone", alive, hits))
                 if a.a10:
-                    alive, hits = judge_a10(run(a.a10.format(ssid=ssid, freq=freq)), freq, a.max_age)
+                    alive, hits = judge_a10(run(fill(a.a10, ssid, freq)), freq, a.max_age)
                     parts.append(read_text("A10", alive, hits))
                 if regs:
                     ok, _ = regs.control()
@@ -269,14 +299,27 @@ def main(argv=None, run=sh, regs_factory=None, sleep=time.sleep, nm=None, clock=
                     else:
                         parts.append("card: path not proved (control word), no figure")
                 lines.append(MAC.sub("<mac>", "read %d: %s" % (n, " | ".join(parts))))
+    except BaseException as e:
+        stopped = "%s: %s" % (type(e).__name__, MAC.sub("<mac>", str(e)))
+        lines.append("# the step stopped before its end (%s); the end step runs now" % stopped)
     finally:
-        ok, out = nm.end(cons)
+        try:
+            ok, out = nm.end(cons)
+        except BaseException as e:
+            ok, out = False, "the end step failed: %s: %s" % (type(e).__name__, e)
         if regs:
-            regs.close()
+            try:
+                regs.close()
+            except OSError:
+                pass
         lines.append("# " + MAC.sub("<mac>", out).replace("\n", "\n# "))
+        for sig, h in old.items():
+            signal.signal(sig, h)
     with open(a.out, "w") as fh:
         fh.write("\n".join(lines) + "\n")
     print("\n".join(lines))
+    if stopped:
+        return 6
     return 0 if ok else 5
 
 

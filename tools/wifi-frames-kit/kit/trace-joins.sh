@@ -135,7 +135,7 @@ wanted=(
 probe_defs=(
 	"mt76_connac_lib|p:mt1019/mt1019_txd mt76_connac_write_hw_txp w0=-32(\$arg3):x32 w1=-28(\$arg3):x32 w2=-24(\$arg3):x32 w3=-20(\$arg3):x32 w5=-12(\$arg3):x32 w6=-8(\$arg3):x32 w7=-4(\$arg3):x32"
 	"mt7921_common|p:mt1019/mt1019_txs mt7921_mac_add_txs t0=+0(\$arg2):x32 t1=+4(\$arg2):x32 t2=+8(\$arg2):x32 t3=+12(\$arg2):x32 t4=+16(\$arg2):x32"
-	"mt7921_common|p:mt1019/mt1019_mcurx mt7921_mcu_rx_event len=+24(skb->data):u16 eid=+28(skb->data):u8 option=+30(skb->data):u8 ext=+32(skb->data):u8 tag=+40(skb->data):u16 bss=+44(skb->data):u8 token=+45(skb->data):u8 status=+46(skb->data):u8 chan=+47(skb->data):u8 band=+49(skb->data):u8 bw=+50(skb->data):u8 reqtype=+53(skb->data):u8 dbdc=+54(skb->data):u8 maxint=+56(skb->data):u32"
+	"mt7921_common|p:mt1019/mt1019_mcurx mt7921_mcu_rx_event len=+24(skb->data):u16 eid=+28(skb->data):u8 seq=+29(skb->data):u8 option=+30(skb->data):u8 ext=+32(skb->data):u8 cid=+36(skb->data):u8 st=+40(skb->data):u32 tag=+40(skb->data):u16 bss=+44(skb->data):u8 token=+45(skb->data):u8 status=+46(skb->data):u8 chan=+47(skb->data):u8 band=+49(skb->data):u8 bw=+50(skb->data):u8 reqtype=+53(skb->data):u8 dbdc=+54(skb->data):u8 maxint=+56(skb->data):u32"
 	"mt7921_common|p:mt1019/mt1019_setroc mt7921_mcu_set_roc freq=+4(chan):u32 duration=duration:s32 type=type:u32 token=token_id:u8"
 	"mt7921_common|r:mt1019/mt1019_setroc_ret mt7921_set_roc ret=\$retval:s32"
 	"mt7921_common|p:mt1019/mt1019_abortroc mt7921_mcu_abort_roc token=token_id:u8"
@@ -155,6 +155,7 @@ probe_defs=(
 	"cfg80211|p:mt1019/mt1019_mgmttx cfg80211_mlme_mgmt_tx fc=+0(params->buf):u16 len=params->len:u32 cookie=cookie:u64 phy=wdev->wiphy->dev.kobj.name:string dev=wdev->netdev->name:string"
 	"cfg80211|p:mt1019/mt1019_mgmtrx cfg80211_rx_mgmt_ext fc=+0(info->buf):u16 freq=info->freq:s32 sig=info->sig_dbm:s32 phy=wdev->wiphy->dev.kobj.name:string dev=wdev->netdev->name:string"
 	"mt7921_common|p:mt1019/mt1019_efuse mt7921_mcu_parse_response cmd=cmd:s32 addr=+36(skb->data):x32 valid=+40(skb->data):u32 d0=+44(skb->data):x64 d1=+52(skb->data):x64"
+	"mt76|p:mt1019/mt1019_mcucmd mt76_mcu_skb_send_and_get_msg cmd=cmd:s32 len=skb->len:u32 wait=wait_resp:u8 btag=+4(skb->data):u16 stag=+8(skb->data):u16"
 	"mt76|p:mt1019/mt1019_mcusend mt76_mcu_skb_send_and_get_msg cmd=cmd:s32 len=skb->len:u32 stag=+8(skb->data):u16 btag=+4(skb->data):u16 b0=+0(skb->data):x8[64] b1=+64(skb->data):x8[64] b2=+128(skb->data):x8[64] b3=+192(skb->data):x8[64]"
 	"mac80211|p:mt1019/mt1019_rx ieee80211_rx_list freq=+68(\$arg3):u16 band=+76(\$arg3):u8 signal=+78(\$arg3):s8 chains=+79(\$arg3):u8 c0=+80(\$arg3):s8 c1=+81(\$arg3):s8 fc=+0(+208(\$arg3)):u16"
 )
@@ -188,6 +189,14 @@ probe_filter() {
 #           TLV, so a key (mt76_connac_mcu_add_key: the key TLV first) or a beacon's content is never captured; and
 #           maskmap.py rewrites each captured message into its decoded fields before anything is written, so no raw
 #           byte of it reaches an output
+#   mcucmd  every command the driver sends the firmware (row 1019, continuation 19), the same function as mcusend but
+#           without a filter and without a byte of the message: its id (cmd), length, whether the driver waits for an
+#           answer, and the two words where a unified BSS record (offset 4) or station record (offset 8) has its first
+#           TLV tag, so a beacon template upload (BSS_INFO_UPDATE, tag 7) shows as a tag and its content is never
+#           captured. mcurx carries each unified answer's command id (cid, offset 36), sequence (offset 29) and its
+#           whole 32-bit status (st, offset 40; struct mt76_connac_mcu_uni_event), which mt7921's parse_response
+#           hands back unchanged in 7.3.4 (a firmware failure other than 0xc0000001 reads as success; fixed in
+#           mt76-next by Felix Fietkau, "connac: return a negative error for a firmware status", 2026-11-17)
 # mt1019_rx reads struct ieee80211_rx_status inside skb->cb by offsets computed with this build's headers
 # (skb->cb 40, skb->data 208; freq 28 (13 bits), band 36, signal 38, chains 39, chain_signal 40; tools/offsets.c):
 # defined only on that build
