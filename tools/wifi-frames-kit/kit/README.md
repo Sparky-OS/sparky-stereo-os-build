@@ -335,6 +335,8 @@ sudo env MAIN_SESSION_RUNS_THIS=1 bash trace-joins.sh --iface wlp6s0 --out EVENI
 - Undo: the same with 0x3.
 - What it shows: legacy frames acknowledged with WF0 alone point at the other path. No change clears the chain choice.
 
+**Reading T5 and later runs per frame.** ack-table.py's last block prints, per rate, the transmission at which acknowledged frames got through (the firmware's TX_DONE count). On the station, CCK 1 Mb/s acknowledgements came at the first transmission 21 of 24 times, HE ones 26 of 59. A legacy frame gets through at once or not at all. A test that makes legacy frames recover on retries, or raises their share, has touched the cause.
+
 **Not proposed:** an RTS threshold change. No frame was sent with protection (descriptor RTS bit 0 in 7,778 descriptors), the firmware reported no RTS timeout in 1,259 status records, and the threshold set at start is 2347 bytes (mt7921/init.c:80).
 
 ## Proof without the card

@@ -8,7 +8,9 @@ continuation 8).
 Counts every frame whose transmit status record (MT_TXS*, mt76_connac2_mac.h:141-174) came back: acknowledged, or an
 ACK, RTS or queue timeout; prints, per key, "acknowledged N of M (P%)". On the station (2026-11-30), after
 association on the AC queues: HE-SU data under rate control 87 of 99, CCK 1 Mb/s 21 of 319, OFDM 6 Mb/s 0 of 323.
-Also prints how many descriptors asked for RTS protection (w2 bit 9) and how many statuses report an RTS timeout.
+Also prints how many descriptors asked for RTS protection (w2 bit 9) and how many statuses report an RTS timeout, and
+per rate the transmission at which acknowledged frames got through (TX_DONE): on the station 20 of 23 CCK 1 Mb/s
+acknowledgements came at the first transmission, against 26 of 59 for HE frames.
 Reads only the trace files; prints no address.
 """
 import argparse
@@ -38,6 +40,7 @@ def main():
     a = ap.parse_args()
     tab = collections.defaultdict(collections.Counter)
     tot = collections.Counter()
+    first = collections.defaultdict(collections.Counter)   # rate -> TX_DONE transmissions of acknowledged frames
     for path in a.traces:
         evs = rt.load_trace(path)
         txt = [e["t"] for e in evs if e["ev"] == "mt1019_txd"]
@@ -50,6 +53,9 @@ def main():
                 tot["status records"] += 1
                 tot["RTS timeouts"] += rt.bits(e["f"]["t0"], 17, 17)
         for t, d, s, dn in rt.frames_between(evs, 0, 1e18):
+            if dn and dn.get("status") == 0:
+                rate = d.get("rate", "")
+                first["HE (rate control)" if rate == "rate control" else rate][dn.get("txcnt")] += 1
             if not s:
                 continue
             altx = d.get("q") == 0x10
@@ -75,6 +81,14 @@ def main():
         for v in sorted({v for v, _ in c}):
             y, n = c[(v, True)], c[(v, False)]
             print("   %-24s acknowledged %5d of %5d (%3.0f%%)" % (v, y, y + n, 100.0 * y / (y + n)))
+    if first:
+        # an independent chance per transmission puts most acknowledgements after the first transmission when the
+        # chance is small; a frame that either gets through at once or not at all puts them at the first
+        print("== transmissions an acknowledged frame used (the firmware's TX_DONE count)")
+        for rate, c in sorted(first.items()):
+            n = sum(c.values())
+            print("   %-24s at the first %d of %d; %s" % (rate, c.get(1, 0), n, ", ".join(
+                "%s x%d" % kv for kv in sorted(c.items()))))
     return 0
 
 
