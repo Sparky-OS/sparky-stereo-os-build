@@ -788,6 +788,30 @@ bringup)
 	check "bringup: the autoconnect flag put back as found" bash -c "test \"\$(nmcli -g GENERAL.AUTOCONNECT device show $CARD | head -n1)\" = '$auto0'"
 	check "bringup: the baseline read and reported by lib.sh" has "$R/bc/summary.txt" '^# ([0-9:]+ )?baseline: as found'
 	;;
+listen)
+	# the direct listener (continuation 20): wlan2, left unmanaged, listens on one frequency with a control network on
+	# 5220 MHz (hostapd on wlan1 in the peer namespace); the counter takes it as its A10 watcher, three listens a start
+	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }
+	nm_manage
+	ip link set wlan2 up
+	printf 'interface=wlan1\ndriver=nl80211\nssid=mt1019-ctl\nhw_mode=a\nchannel=44\n' >/run/mt1019-ctl.conf
+	ip netns exec peer hostapd -B -P /run/mt1019-ctl.pid /run/mt1019-ctl.conf >"$R/ctl-hostapd.txt" 2>&1
+	sleep 3
+	L="python3 -I -B $KIT/nl80211probe.py listen wlan2"
+	$L mt1019-none 5180 5220 >"$R/listen-alive.txt" 2>&1; echo "listen exit $?"; cat "$R/listen-alive.txt"
+	check "listen: an absent network on a live control is 'not heard', the control counted" has "$R/listen-alive.txt" '^verdict: not heard \(listener alive: 1 networks'
+	check "listen: the scan was flushed, passive, on the two frequencies" has "$R/listen-alive.txt" '^listen: passive and flushed on 5180 and 5220 MHz; started after [0-9]+ busy retries; results in'
+	MAIN_SESSION_RUNS_THIS=1 python3 -I -B "$KIT/bringup-count.py" --iface "$CARD" --channels 36 --modes cold --count 2 \
+		--gap 1 --settle 3 --listens 3 --no-mib --a10 "$L {ssid} {freq} 5220" --out "$R/bcl" >"$R/bcl.stdout" 2>&1
+	echo "bringup-count exit $?"
+	cat "$R/bcl/summary.txt"
+	check "listen: the counter reports the share heard per start" has "$R/bcl/summary.txt" 'share heard per start \(A10 listens\): 3/3, 3/3; in all 6 of 6 listens'
+	check "listen: each listen heard, from a beacon (the listener sends nothing)" bash -c "grep -h '^listen' '$R'/bcl/bringup-00[12]/summary.txt | grep -c 'A10: seen (-\?[0-9]* dBm, from a beacon, in this listen)' | grep -qx 6"
+	check "listen: no network name and no address" bash -c "! grep -r -q -E 'mt1019-(bc|ctl|none)|([0-9a-f]{2}:){5}' '$R/bcl' '$R/listen-alive.txt'"
+	kill "$(cat /run/mt1019-ctl.pid)" 2>/dev/null; sleep 2
+	$L mt1019-none 5180 5220 >"$R/listen-dead.txt" 2>&1; cat "$R/listen-dead.txt"
+	check "listen red: nothing on the control and nothing heard gives no verdict" has "$R/listen-dead.txt" '^verdict: no verdict \(the control frequency heard nothing\)'
+	;;
 chan-mirror)
 	# wlan2 plays the A10 as access point (ap-test.sh --serve through NetworkManager), the card joins it
 	radios_up pass peer || { echo "PROOF $scenario FAIL (setup)"; systemctl poweroff; exit 1; }

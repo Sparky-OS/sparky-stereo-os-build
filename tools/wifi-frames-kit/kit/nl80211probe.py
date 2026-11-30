@@ -30,6 +30,12 @@
                                    named or addressed: level, age, rates, HT, VHT and HE operation, the BSS colour,
                                    the spatial-reuse parameters, HE capabilities present, the BSS load's station count
                                    (continuation 16)
+  nl80211probe.py listen IFACE SSID FREQ CONTROL_FREQ [BUSY_WAIT_S]
+                                   the reference watcher (root): a flushed scan that only listens on FREQ and on
+                                   CONTROL_FREQ (no probe request sent), retried while the device is busy; says whether
+                                   the network (SSID matched, never printed) was heard in this scan, its level and
+                                   whether from a beacon or a probe answer, and how many networks the control
+                                   frequency heard (the liveness); continuation 20
   nl80211probe.py ssid-seen IFACE SSID [MAX_AGE_MS]
                                    for a watcher: the entries of one network (SSID matched, never printed) with their
                                    frequency, level and age, and how many entries of any network are fresh (its
@@ -43,6 +49,7 @@ No address is printed: a peer is "peer 1", "peer 2" in the order the kernel list
 Attribute numbers are those of include/uapi/linux/nl80211.h of Linux v7.3.4 (read by compiling against it), and
 nl80211 keeps numbers stable (it is userspace ABI).
 """
+import errno
 import os
 import socket
 import struct
@@ -443,6 +450,129 @@ def ssid_seen(sock, fam, ifname, ssid, max_age_ms=25000):
     return 0
 
 
+ATTR_SCAN_FREQUENCIES, ATTR_SCAN_FLAGS, SCAN_FLAG_FLUSH = 44, 158, 1 << 1
+CMD_NEW_SCAN_RESULTS, CMD_SCAN_ABORTED = 34, 35
+BSS_TSF, BSS_BEACON_TSF, BSS_PRESP_DATA, BSS_LAST_SEEN_BOOTTIME = 3, 13, 14, 15
+CTRL_ATTR_MCAST_GROUPS, CTRL_ATTR_MCAST_GRP_NAME, CTRL_ATTR_MCAST_GRP_ID = 7, 1, 2
+SOL_NETLINK, NETLINK_ADD_MEMBERSHIP = 270, 1
+
+
+def scan_group(sock):
+    """the id of nl80211's "scan" multicast group (where NEW_SCAN_RESULTS and SCAN_ABORTED are sent)"""
+    for m in talk(sock, GENL_ID_CTRL, CTRL_CMD_GETFAMILY, attr(CTRL_ATTR_FAMILY_NAME, b"nl80211\0")):
+        for t, d in attrs(m):
+            if t == CTRL_ATTR_MCAST_GROUPS:
+                for _, g in attrs(d):
+                    gd = dict(attrs(g))
+                    if gd.get(CTRL_ATTR_MCAST_GRP_NAME, b"").rstrip(b"\0") == b"scan":
+                        return u32(gd[CTRL_ATTR_MCAST_GRP_ID])
+    return None
+
+
+def listen_judge(bsses, ssid, freq, control, t0_ns):
+    """BSS attribute dicts of a flushed listening scan -> the listener's lines (no name, no address).
+    Heard in this scan: last seen (CLOCK_BOOTTIME) at or after the scan's start; with no boot time, an age under the
+    scan's own duration. From a beacon unless the entry's data came from a probe answer (NL80211_BSS_PRESP_DATA)."""
+    want = ssid.encode()
+    now_ns = time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+    test, other, ctl = [], [], 0
+    for bss in bsses:
+        f = u32(bss[BSS_FREQUENCY]) if BSS_FREQUENCY in bss else 0
+        if BSS_LAST_SEEN_BOOTTIME in bss:
+            seen_ns = struct.unpack("Q", bss[BSS_LAST_SEEN_BOOTTIME][:8])[0]
+            now = seen_ns >= t0_ns
+            after = (seen_ns - t0_ns) / 1e6
+        else:
+            age = u32(bss[BSS_SEEN_MS_AGO]) if BSS_SEEN_MS_AGO in bss else None
+            now = age is not None and age * 1e6 <= now_ns - t0_ns
+            after = None
+        if not now:
+            continue
+        if f == control:
+            ctl += 1
+        ies = bss.get(BSS_INFORMATION_ELEMENTS) or bss.get(BSS_BEACON_IES) or b""
+        if not any(eid == 0 and body == want for eid, body in elements_list(ies)):
+            continue
+        level = "%.0f" % (struct.unpack("i", bss[BSS_SIGNAL_MBM][:4])[0] / 100) if BSS_SIGNAL_MBM in bss else "?"
+        kind = "a probe answer" if BSS_PRESP_DATA in bss else "a beacon"
+        if BSS_PRESP_DATA in bss and BSS_BEACON_IES in bss:
+            kind = "a probe answer (a beacon heard before)"
+        line = "%s dBm, from %s%s" % (level, kind, ", last seen %d ms after the start" % after if after is not None else "")
+        (test if f == freq else other).append((f, line))
+    out = []
+    if test:
+        out.append("test %d MHz: heard in this scan (%s)" % (freq, test[0][1]))
+    else:
+        out.append("test %d MHz: not heard in this scan" % freq)
+    for f, line in other:
+        out.append("the network heard at another frequency: %d MHz (%s)" % (f, line))
+    out.append("control %d MHz: %d networks heard in this scan" % (control, ctl))
+    if test:
+        out.append("verdict: heard")
+    elif ctl:
+        out.append("verdict: not heard (listener alive: %d networks on the control frequency)" % ctl)
+    else:
+        out.append("verdict: no verdict (the control frequency heard nothing)")
+    return out
+
+
+def listen(sock, fam, ifname, ssid, freq, control, busy_wait=15.0, timeout=12.0):
+    """A flushed scan that only listens (no SSID, so no probe request is sent), on the test frequency and one control
+    frequency, retried while the device is busy (another scan, NetworkManager's included); then the result read from
+    the kernel's list. Needs CAP_NET_ADMIN. Row 1019, continuation 20: the reference watcher."""
+    idx = socket.if_nametoindex(ifname)
+    gid = scan_group(sock)
+    ev = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+    ev.bind((0, 0))
+    if gid is None:
+        print("verdict: no verdict (nl80211 offers no scan group)")
+        return 3
+    ev.setsockopt(SOL_NETLINK, NETLINK_ADD_MEMBERSHIP, gid)
+    freqs = attr(1, struct.pack("I", freq)) + attr(2, struct.pack("I", control))
+    req = attr(ATTR_IFINDEX, struct.pack("I", idx)) + attr(ATTR_SCAN_FREQUENCIES, freqs) + \
+        attr(ATTR_SCAN_FLAGS, struct.pack("I", SCAN_FLAG_FLUSH))
+    t_try, tries = time.monotonic(), 0
+    while True:
+        t0_ns = time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+        try:
+            talk(sock, fam, CMD_TRIGGER_SCAN, req)
+            break
+        except OSError as e:
+            if e.errno != errno.EBUSY or time.monotonic() - t_try > busy_wait:
+                print("verdict: no verdict (the scan could not start: %s%s)" % (
+                    e.strerror, ", busy for %.0f s" % busy_wait if e.errno == errno.EBUSY else ""))
+                return 3
+            tries += 1
+            time.sleep(0.5)
+    t_start = time.monotonic()
+    ev.settimeout(timeout)
+    result = None
+    try:
+        while result is None:
+            data = ev.recv(1 << 16)
+            i = 0
+            while i + 20 <= len(data):
+                n = struct.unpack_from("I", data, i)[0]
+                cmd = data[i + 16]
+                a = dict(attrs(data[i + 20:i + n]))
+                if cmd in (CMD_NEW_SCAN_RESULTS, CMD_SCAN_ABORTED) and ATTR_IFINDEX in a and u32(a[ATTR_IFINDEX]) == idx:
+                    result = cmd
+                i += (n + 3) & ~3
+    except socket.timeout:
+        print("verdict: no verdict (no scan result within %.0f s)" % timeout)
+        return 3
+    ms = (time.monotonic() - t_start) * 1000
+    print("listen: passive and flushed on %d and %d MHz; started after %d busy retries; %s in %.0f ms" % (
+        freq, control, tries, "results" if result == CMD_NEW_SCAN_RESULTS else "aborted", ms))
+    if result == CMD_SCAN_ABORTED:
+        print("verdict: no verdict (the scan was aborted)")
+        return 3
+    bsses = [dict(attrs(dict(attrs(m)).get(ATTR_BSS, b"")))
+             for m in talk(sock, fam, CMD_GET_SCAN, attr(ATTR_IFINDEX, struct.pack("I", idx)), dump=True)]
+    print("\n".join(listen_judge(bsses, ssid, freq, control, t0_ns)))
+    return 0
+
+
 CHAN_WIDTH = ["20 MHz without HT", "20 MHz", "40 MHz", "80 MHz", "80+80 MHz", "160 MHz", "5 MHz", "10 MHz", "1 MHz",
               "2 MHz", "4 MHz", "8 MHz", "16 MHz", "320 MHz"]
 ATTR_CHANNEL_WIDTH, ATTR_CENTER_FREQ1, ATTR_CENTER_FREQ2 = 159, 160, 161
@@ -592,6 +722,11 @@ def main(argv):
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))
         return elements_all(sock, family(sock), argv[2], tuple(int(f) for f in argv[3:]))
+    if argv[1:2] == ["listen"] and len(argv) >= 6:
+        sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+        sock.bind((0, 0))
+        return listen(sock, family(sock), argv[2], argv[3], int(argv[4]), int(argv[5]),
+                      float(argv[6]) if len(argv) > 6 else 15.0)
     if argv[1:2] == ["ssid-seen"] and len(argv) >= 4:
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))

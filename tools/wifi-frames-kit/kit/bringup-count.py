@@ -4,7 +4,7 @@ continuation 19).
 
 usage: MAIN_SESSION_RUNS_THIS=1 bringup-count.py --iface IF --channels "149 44 36" --modes "cold hop" --count 10
            --out DIR [--hop-channel H] [--gap 5] [--settle 12] [--reads 2] [--trace [--trace-seconds 8]]
-           [--phone-scan CMD --phone-list CMD [--phone-wait 20]] [--a10 CMD] [--max-age 25] [--no-mib]
+           [--phone-scan CMD --phone-list CMD [--phone-wait 20]] [--a10 CMD [--listens 6]] [--max-age 25] [--no-mib]
 
 For every channel, every mode and COUNT times: a bring-up, the unit this step counts (a channel that works can give an
 unseen bring-up). Each bring-up has a new network name (never printed) and an open, volatile access point profile.
@@ -15,7 +15,10 @@ unseen bring-up). Each bring-up has a new network name (never printed) and an op
 With --trace the activation alone runs inside trace-joins.sh (its tracefs instance and probes, nothing else changed)
 for TRACE_SECONDS, so the record holds what the driver told the firmware at the start and what came back, the first
 frames' status records included; bringup-records.py reduces it to DIR/bringup-NNN/record.txt.
-Then SETTLE seconds, then READS reads by the watchers, judged as visibility.py judges them (the run's name, at the
+With the direct listener as the A10 command (nl80211probe.py listen, continuation 20) the A10 listens LISTENS times
+per start and the share heard per start is reported (listens with a live control); NetworkManager's rescan
+(ssid-seen) is the weak A10 command, kept as an option. The phone reads READS times.
+Then SETTLE seconds, then the reads by the watchers, judged as visibility.py judges them (the run's name, at the
 channel's frequency, fresh; a watcher that listed nothing fresh gives no verdict) with the card's own transmit time
 beside each read. A bring-up is "seen" when any read of any watcher saw it, "unseen" when no read saw it and every
 read had at least one live watcher, otherwise "no verdict".
@@ -91,6 +94,7 @@ def main(argv=None, run=vis.sh, regs_factory=None, sleep=time.sleep, nm=None, cl
     ap.add_argument("--gap", type=float, default=5)
     ap.add_argument("--settle", type=float, default=12)
     ap.add_argument("--reads", type=int, default=2)
+    ap.add_argument("--listens", type=int, default=6)
     ap.add_argument("--trace", action="store_true")
     ap.add_argument("--trace-seconds", type=float, default=8)
     ap.add_argument("--phone-scan", default="")
@@ -180,38 +184,50 @@ def main(argv=None, run=vis.sh, regs_factory=None, sleep=time.sleep, nm=None, cl
                         live.remove(old_con)
                     live.append(con)
                     reads, texts = [], []
+                    share = None
                     if up:
                         sleep(a.settle)
-                        for k in range(1, a.reads + 1):
-                            t0 = clock()
-                            counted = False
-                            if regs:
-                                okc, _ = regs.control()
-                                if okc:
-                                    regs.word(vis.TX_WORD)
-                                    counted = True
-                            r, parts = [], []
-                            if a.phone_list:
-                                if a.phone_scan:
-                                    run(vis.fill(a.phone_scan, ssid, freq))
-                                sleep(a.phone_wait)
-                                alive, hits = vis.judge_phone(run(vis.fill(a.phone_list, ssid, freq)), ssid, freq,
-                                                              a.max_age)
-                                r.append(("phone", alive, any(h[0] == "seen" for h in hits)))
-                                parts.append(vis.read_text("phone", alive, hits))
-                            if a.a10:
-                                alive, hits = vis.judge_a10(run(vis.fill(a.a10, ssid, freq)), freq, a.max_age)
-                                r.append(("A10", alive, any(h[0] == "seen" for h in hits)))
-                                parts.append(vis.read_text("A10", alive, hits))
-                            if regs:
-                                okc, _ = regs.control()
-                                if counted and okc:
-                                    us = regs.word(vis.TX_WORD) & 0xffffffff
-                                    parts.append(vis.card_text(us, clock() - t0, ch))
+                        blocks = []
+                        if a.a10:
+                            blocks.append(("A10", a.listens))
+                        if a.phone_list:
+                            blocks.append(("phone", a.reads))
+                        heard = valid = 0
+                        for who, count in blocks:
+                            for k in range(1, count + 1):
+                                t0 = clock()
+                                counted = False
+                                if regs:
+                                    okc, _ = regs.control()
+                                    if okc:
+                                        regs.word(vis.TX_WORD)
+                                        counted = True
+                                if who == "phone":
+                                    if a.phone_scan:
+                                        run(vis.fill(a.phone_scan, ssid, freq))
+                                    sleep(a.phone_wait)
+                                    alive, hits = vis.judge_phone(run(vis.fill(a.phone_list, ssid, freq)), ssid, freq,
+                                                                  a.max_age)
                                 else:
-                                    parts.append("card: path not proved (control word), no figure")
-                            reads.append(r)
-                            texts.append(vis.MAC.sub("<mac>", "read %d: %s" % (k, " | ".join(parts))))
+                                    alive, hits = vis.judge_a10(run(vis.fill(a.a10, ssid, freq)), freq, a.max_age)
+                                seen = any(h[0] == "seen" for h in hits)
+                                if who == "A10":
+                                    valid += 1 if (alive or seen) else 0
+                                    heard += 1 if seen else 0
+                                parts = [vis.read_text(who, alive, hits)]
+                                if regs:
+                                    okc, _ = regs.control()
+                                    if counted and okc:
+                                        us = regs.word(vis.TX_WORD) & 0xffffffff
+                                        parts.append(vis.card_text(us, clock() - t0, ch))
+                                    else:
+                                        parts.append("card: path not proved (control word), no figure")
+                                reads.append([(who, alive, seen)])
+                                texts.append(vis.MAC.sub("<mac>", "%s %d: %s" % (
+                                    "listen" if who == "A10" else "phone read", k, " | ".join(parts))))
+                        if a.a10:
+                            share = (heard, valid, a.listens)
+                            texts.append("A10: heard in %d of %d listens with a live control (%d listens in all)" % share)
                     v = verdict_of(reads) if up else "not up"
                     rec = ""
                     if traced:
@@ -230,10 +246,15 @@ def main(argv=None, run=vis.sh, regs_factory=None, sleep=time.sleep, nm=None, cl
                     for r in reads:
                         for w, alive, s in r:
                             per.setdefault(w, []).append("seen" if s else ("not seen" if alive else "no verdict"))
-                    rows.append({"n": n, "ch": ch, "mode": mode, "v": v, "rec": rec})
+                    rows.append({"n": n, "ch": ch, "mode": mode, "v": v, "rec": rec, "share": share})
+                    shown = []
+                    for w, x in per.items():
+                        if w == "A10" and share:
+                            shown.append("A10 heard %d of %d" % share[:2])
+                        else:
+                            shown.append("%s %s" % (w, ", ".join(x)))
                     lines.append("bring-up %3d | channel %3d | %-4s | %s UTC | %-7s | %-10s | %s" % (
-                        n, ch, mode, t_start, "up" if up else "not up", v,
-                        "; ".join("%s %s" % (w, ", ".join(x)) for w, x in per.items()) or "-"))
+                        n, ch, mode, t_start, "up" if up else "not up", v, "; ".join(shown) or "-"))
     except BaseException as e:
         stopped = "%s: %s" % (type(e).__name__, vis.MAC.sub("<mac>", str(e)))
         lines.append("# the count stopped before its end (%s); the end step runs now" % stopped)
@@ -258,6 +279,10 @@ def main(argv=None, run=vis.sh, regs_factory=None, sleep=time.sleep, nm=None, cl
             c = {k: sum(1 for r in sel if r["v"] == k) for k in ("seen", "unseen", "no verdict", "not up")}
             counts.append("channel %d, %s: seen %d, unseen %d, no verdict %d, not up %d (of %d)" % (
                 ch, mode, c["seen"], c["unseen"], c["no verdict"], c["not up"], len(sel)))
+            shares = [r["share"] for r in sel if r["share"] and r["share"][1]]
+            if shares:
+                counts.append("  share heard per start (A10 listens): %s; in all %d of %d listens" % (
+                    ", ".join("%d/%d" % x[:2] for x in shares), sum(x[0] for x in shares), sum(x[1] for x in shares)))
             s = next((r for r in sel if r["v"] == "seen" and r["rec"]), None)
             u = next((r for r in sel if r["v"] == "unseen" and r["rec"]), None)
             if s and u:

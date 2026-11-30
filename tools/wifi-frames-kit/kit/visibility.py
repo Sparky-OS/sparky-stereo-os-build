@@ -84,9 +84,23 @@ def judge_phone(text, ssid, freq, max_age):
 
 
 def judge_a10(text, freq, max_age):
-    """nl80211probe.py ssid-seen output -> (count of fresh entries of any network, list of (state, freq, level, age))."""
+    """nl80211probe.py ssid-seen or listen output -> (fresh entries of any network, or the listener's control count;
+    list of (state, freq, level, age)). A listen's entries are heard in that scan, so their age is 0."""
     alive, hits = 0, []
     for line in text.splitlines():
+        m = re.match(r"test (\d+) MHz: heard in this scan \((-?\d+|\?) dBm, from ([a-z ()]+?)(,|\))", line)
+        if m:
+            hits.append(("seen" if int(m.group(1)) == freq else "at another frequency", int(m.group(1)), m.group(2), 0.0,
+                         m.group(3)))
+            continue
+        m = re.match(r"the network heard at another frequency: (\d+) MHz \((-?\d+|\?) dBm", line)
+        if m:
+            hits.append(("at another frequency", int(m.group(1)), m.group(2), 0.0))
+            continue
+        m = re.match(r"control \d+ MHz: (\d+) networks heard in this scan", line)
+        if m:
+            alive = int(m.group(1))
+            continue
         m = re.match(r"match at (\d+) MHz, (-?\d+|\?) dBm, age (\d+|\?) ms", line)
         if m:
             age = int(m.group(3)) / 1000.0 if m.group(3) != "?" else None
@@ -100,7 +114,9 @@ def judge_a10(text, freq, max_age):
 def read_text(name, alive, hits):
     seen = [h for h in hits if h[0] == "seen"]
     others = [h for h in hits if h[0] != "seen"]
-    if seen:
+    if seen and len(seen[0]) > 4:
+        out = "%s: seen (%s dBm, from %s, in this listen)" % (name, seen[0][2], seen[0][4])
+    elif seen:
         out = "%s: seen (%s dBm, %.1f s old)" % (name, seen[0][2], seen[0][3])
     elif alive == 0:
         out = "%s: no verdict (the watcher listed nothing fresh: not alive in this read)" % name
