@@ -113,6 +113,11 @@ What the first record showed: every authentication on 5 GHz (channel 44) lost it
 5. **On Daniel's word, one unsigned load, no restart:** the existing set c3 (series group 49: MediaTek's spe_idx fix and the join-ROC hold), or c1 (spe_idx alone), then test 1's record on 5 GHz. c1 was measured only as an access point on 2.4 GHz channel 11 (0 of 73); never as a 5 GHz client. If 5 GHz authentications are then answered, the next kernel build already carries the cure; if not, "WF0 alone" is excluded. Undo: `restore-modules.sh`.
 6. **Hands, a restart's cost:** reseat both antenna leads (power off). Last, because Windows works with the same leads.
 
+### Test 5's reading, in a minute
+- Loaded: `cat /sys/module/{mt76,mt76_connac_lib,mt792x_lib,mt7921_common,mt7921e}/taint` gives OE five times; the record's `probes-refused.txt` is empty.
+- Acting: `grep ' mt1019_txd: ' trace.txt | grep 'w2=0x8000200b' | grep -o 'w6=0x[0-9a-f]* w7=0x[0-9a-f]*' | sort | uniq -c`. A 5 GHz authentication (`w6=0x4b0004`) must show `w7=0xbc000` (bits 15:11 = 24, both paths) instead of `w7=0xb0000` (spe_idx 0, WF0 alone); `w6` bit 10 stays 0.
+- Then `grep '^band' attempts.txt`: spe_idx 24 with 5 GHz answered means the single path was the cause and series group 49 cures it; spe_idx 24 with 5 GHz still 0 of N excludes the single path; spe_idx 0 means the set is not the one running.
+
 ## Proof without the card
 
 Scenarios: measure-green, measure-red, ap-green, ap-red, ap-nm (the peer through NetworkManager, as the A10), restore (the way back to a machine's own network after `--anchor` and after peer-join.sh, green and red), air-green (`--anchor`), air-red (`--release`), swap, sets (every candidate set loads and unloads). hwsim puts no acknowledgement frames on its medium, so airwatch's acknowledgement count is proven only on real radios.
