@@ -10,7 +10,7 @@ Package: sparky-stereo-wallet-session
 Architecture: any
 Depends: ${misc:Depends}, ${shlibs:Depends}, dbus-daemon, gnome-keyring, kio, kwallet6 (>= 6.32.0),
  libkf6config-bin, libpam-gnome-keyring, libpam-kwallet5,
- python3, python3-dbus, sparky-stereo-problems, systemd
+ python3, python3-dbus, python3-gi, sparky-stereo-problems, systemd
 Description: KDE Wallet session defaults for Sparky Stereo OS
  Selects the Secret Service provider through the user session. Both stores use
  their native login modules. The session copies and verifies existing GNOME
