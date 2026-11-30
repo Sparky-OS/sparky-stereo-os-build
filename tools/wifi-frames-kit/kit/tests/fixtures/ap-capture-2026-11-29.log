@@ -1,0 +1,29 @@
+Nov 29 19:44:32 station wpa_supplicant[2752]: authentication: STA=02:00:00:00:01:01 auth_alg=0 auth_transaction=1 status_code=0 wep=0 seq_ctrl=0x8010
+Nov 29 19:44:32 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - authentication OK (open system)
+Nov 29 19:44:32 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - MLME-AUTHENTICATE.indication(02:00:00:00:01:01, OPEN_SYSTEM)
+Nov 29 19:44:32 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - MLME-DELETEKEYS.request(02:00:00:00:01:01)
+Nov 29 19:44:32 station wpa_supplicant[2752]: authentication reply: STA=02:00:00:00:01:01 auth_alg=0 auth_transaction=2 resp=0 (IE len=0) (dbg=handle-auth)
+Nov 29 19:44:32 station wpa_supplicant[2752]: nl80211: Frame TX status event A1=02:00:00:00:01:01 stype=11 cookie=0x1a ack=0
+Nov 29 19:44:32 station wpa_supplicant[2752]: wlp6s0: EVENT_TX_STATUS dst=02:00:00:00:01:01 type=0 stype=11
+Nov 29 19:44:32 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - did not acknowledge authentication response
+Nov 29 19:44:42 station wpa_supplicant[2752]: authentication: STA=02:00:00:00:01:01 auth_alg=0 auth_transaction=1 status_code=0 wep=0 seq_ctrl=0x8030
+Nov 29 19:44:42 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - authentication OK (open system)
+Nov 29 19:44:42 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - MLME-AUTHENTICATE.indication(02:00:00:00:01:01, OPEN_SYSTEM)
+Nov 29 19:44:42 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - MLME-DELETEKEYS.request(02:00:00:00:01:01)
+Nov 29 19:44:42 station wpa_supplicant[2752]: authentication reply: STA=02:00:00:00:01:01 auth_alg=0 auth_transaction=2 resp=0 (IE len=0) (dbg=handle-auth)
+Nov 29 19:44:42 station wpa_supplicant[2752]: nl80211: Frame TX status event A1=02:00:00:00:01:01 stype=11 cookie=0x1b ack=0
+Nov 29 19:44:42 station wpa_supplicant[2752]: wlp6s0: EVENT_TX_STATUS dst=02:00:00:00:01:01 type=0 stype=11
+Nov 29 19:44:42 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - did not acknowledge authentication response
+Nov 29 19:46:10 station wpa_supplicant[2752]: wlp6s0: ap_handle_timer: 02:00:00:00:01:01 flags=0x1 timeout_next=0
+Nov 29 19:46:10 station wpa_supplicant[2752]: wlp6s0: Timeout, sending deauthentication info to STA 02:00:00:00:01:01
+Nov 29 19:46:10 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - deauthenticated due to inactivity (timer DEAUTH/REMOVE)
+Nov 29 19:46:10 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - MLME-DEAUTHENTICATE.indication(02:00:00:00:01:01, 2)
+Nov 29 19:46:10 station wpa_supplicant[2752]: hostapd_logger: STA 02:00:00:00:01:01 - MLME-DELETEKEYS.request(02:00:00:00:01:01)
+Nov 29 19:46:10 station wpa_supplicant[2752]: nl80211: Set STA flags - ifname=wlp6s0 addr=02:00:00:00:01:01 total_flags=0x20 flags_or=0x0 flags_and=0xfffffff0 authorized=0
+Nov 29 19:46:10 station wpa_supplicant[2752]: nl80211: sta_remove -> DEL_STATION wlp6s0 02:00:00:00:01:01 --> 0 (Success)
+Nov 29 19:46:10 station wpa_supplicant[2752]: ap_free_sta: cancel ap_handle_timer for 02:00:00:00:01:01
+Nov 29 19:46:10 station wpa_supplicant[2752]: nl80211: Frame TX status event A1=02:00:00:00:01:01 stype=12 cookie=0x1c ack=0
+Nov 29 19:46:10 station wpa_supplicant[2752]: wlp6s0: EVENT_TX_STATUS dst=02:00:00:00:01:01 type=0 stype=12
+Nov 29 19:46:10 station wpa_supplicant[2752]: mgmt::deauth cb
+Nov 29 19:46:10 station wpa_supplicant[2752]: handle_deauth_cb: STA 02:00:00:00:01:01 not found
+Nov 29 19:46:10 station wpa_supplicant[2752]: nl80211: Delete station 02:00:00:00:01:01
