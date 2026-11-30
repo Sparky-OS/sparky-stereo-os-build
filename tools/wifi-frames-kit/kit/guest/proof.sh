@@ -481,7 +481,7 @@ sets | sets-b)
 	list="c0-v7.3.4-control c1-v7.3.4+spe_idx c2-v7.3.4+join-roc c3-v7.3.4+spe_idx+join-roc c4-v7.3.6-mt76
 		c5-v7.3.1-mt76 c7-v7.0.14-mt76 c8-v6.18.65-mt76"
 	# sets-b: the second lane's sets (row 1019, second part), mounted as /sets by guest-run.sh with SETS=
-	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant c13-v7.3.4+mgmt-ac-queue c14-v7.3.4+bss-before-sta c15-v7.3.4+mgmt-as-group"
+	[ "$scenario" = sets-b ] && list="c11-v7.3.4+roc-grant c12-v7.3.4+spe_idx+join-roc+roc-grant c13-v7.3.4+mgmt-ac-queue c14-v7.3.4+bss-before-sta c15-v7.3.4+mgmt-as-group c16-v7.3.4+mgmt-rate-control"
 	for set in $list; do
 		mark=$(journalctl -k -n0 --show-cursor --no-pager | sed -n 's/^-- cursor: //p')
 		rc=0; bash "$KIT/swap-modules.sh" "$SETS/$set" >"$R/$set-swap.txt" 2>&1 || rc=$?

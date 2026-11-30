@@ -43,5 +43,22 @@ with tempfile.TemporaryDirectory() as d:
     check("RTS counters", "descriptors asking for RTS 0" in out and "RTS timeouts 0" in out)
     ac = subprocess.run([sys.executable, "-I", TOOL, "--queue", "ac", tr], capture_output=True, text=True).stdout
     check("--queue ac keeps the AC frame only", "ALTX0" not in ac and "AC1" in ac)
+    # continuation 11: a beacon heard 3 ms before the CCK frame on its channel, and its TX_DONE (reason 0, flag 3)
+    with open(tr, "a") as fh:
+        fh.write(line(10.9, "mt1019_rx", "(x) freq=2412 band=0 signal=-40 chains=3 c0=-41 c1=-42 fc=80"))
+        fh.write(line(10.997, "mt1019_rx", "(x) freq=2412 band=0 signal=-40 chains=3 c0=-41 c1=-42 fc=128"))
+        fh.write(line(10.999, "mt1019_rx", "(x) freq=2412 band=0 signal=-40 chains=3 c0=-41 c1=-42 fc=80"))
+        fh.write(line(11.01, "mt1019_txdone", "(x) eid=15 pid=4 status=3 seq=1 wlan=1 txcnt=15 txrate=0 flag=3 "
+                      "tid=0 rsprate=0 mcs=0 bw=0 txpwr=37 reason=0 delay=0 ts=1 applied=1"))
+    out = subprocess.run([sys.executable, "-I", TOOL, tr], capture_output=True, text=True).stdout
+    sect = out.split("== by since the last beacon on the radio's channel")[-1].split("==")[0]
+    check("beacon gap of the CCK frame 1-5 ms", "1-5 ms" in sect and "acknowledged     0 of     1" in sect)
+    check("the earlier HE frame had no frame received before", "no frame received before" in sect)
+    reason = out.split("== by TX_DONE reason")[-1].split("==")[0]
+    check("TX_DONE reason column", "   0 " in reason and "no TX_DONE" in reason)
+    fx = subprocess.run([sys.executable, "-I", TOOL, "--frames", "fixed", tr], capture_output=True, text=True).stdout
+    check("--frames fixed keeps the CCK frame only", "CCK 1 Mb/s" in fx and "HE-SU" not in fx)
+    au = subprocess.run([sys.executable, "-I", TOOL, "--kind", "data", tr], capture_output=True, text=True).stdout
+    check("--kind data keeps the rate-controlled data frame only", "HE-SU" in au and "CCK 1 Mb/s" not in au)
 print("%d failed" % fails)
 sys.exit(1 if fails else 0)

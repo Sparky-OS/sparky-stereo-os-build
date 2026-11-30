@@ -19,6 +19,12 @@
                                    driver offers no counters through debugfs (an ath10k under a kernel without
                                    CONFIG_ATH10K_DEBUGFS): energy on the channel at the times the card transmitted,
                                    or none at all. Busy time counts any energy the radio sensed, decoded or not.
+  nl80211probe.py elements IFACE BSSID [FREQ]
+                                   what one access point says in its beacon and in the last frame IFACE kept from it,
+                                   read from the scan results the kernel already holds (a dump; nothing is scanned):
+                                   its rates with the basic ones marked, short preamble and slot, the ERP element's
+                                   protection bits, the HT operation's protection field, the HE operation's TXOP
+                                   duration RTS threshold (continuation 11: the peers' protection fields)
   nl80211probe.py channels IFACE   every frequency the radio lists and what the kernel says of it: usable,
                                    disabled, no-IR (no access point may start there), radar (DFS), and its power limit
 
@@ -274,6 +280,96 @@ def scan(sock, fam, ifname, bssid, n, freq=None):
     return 0
 
 
+# element ids and fields, include/linux/ieee80211.h, ieee80211-ht.h and ieee80211-he.h of Linux v7.3.4
+EID_SUPP_RATES, EID_DS_PARAMS, EID_ERP_INFO, EID_EXT_SUPP_RATES, EID_HT_OPERATION = 1, 3, 42, 50, 61
+EID_VHT_OPERATION, EID_EXTENSION, EID_EXT_HE_OPERATION = 192, 255, 36
+BSS_CAPABILITY, BSS_INFORMATION_ELEMENTS, BSS_STATUS, BSS_BEACON_IES = 5, 6, 9, 11
+SELECTORS = {127: "HT PHY", 126: "VHT PHY", 123: "SAE hash-to-element only", 122: "HE PHY", 121: "EHT PHY"}
+HT_PROTECTION = {0: "none", 1: "nonmember", 2: "20 MHz", 3: "non-HT mixed"}
+
+
+def elements_list(ies):
+    out, i = [], 0
+    while i + 2 <= len(ies):
+        eid, n = ies[i], ies[i + 1]
+        out.append((eid, ies[i + 2:i + 2 + n]))
+        i += 2 + n
+    return out
+
+
+def element_lines(cap, ies):
+    """What a peer's beacon or probe response says about rates and protection, in words (no address, no name)."""
+    lines = []
+    if cap is not None:
+        lines.append("capability: short preamble %s, short slot time %s" % (
+            "yes" if cap & (1 << 5) else "no", "yes" if cap & (1 << 10) else "no"))
+    rates = []
+    for eid, body in elements_list(ies):
+        if eid in (EID_SUPP_RATES, EID_EXT_SUPP_RATES):
+            for b in body:
+                v = b & 0x7f
+                if b & 0x80 and v in SELECTORS:
+                    rates.append("selector %s" % SELECTORS[v])
+                else:
+                    rates.append("%g%s" % (v / 2, " (basic)" if b & 0x80 else ""))
+        elif eid == EID_DS_PARAMS and body:
+            lines.append("DS parameter set: channel %d" % body[0])
+        elif eid == EID_ERP_INFO and body:
+            e = body[0]
+            lines.append("ERP: NonERP_Present %d, Use_Protection %d, Barker_Preamble_Mode %d" % (
+                e & 1, (e >> 1) & 1, (e >> 2) & 1))
+        elif eid == EID_HT_OPERATION and len(body) >= 4:
+            mode = struct.unpack("<H", body[2:4])[0]
+            lines.append("HT operation: primary channel %d, secondary offset %d, any width %d, RIFS %d; "
+                         "HT protection %d (%s), non-greenfield HT stations present %d, OBSS non-HT stations "
+                         "present %d" % (body[0], body[1] & 3, (body[1] >> 2) & 1, (body[1] >> 3) & 1, mode & 3,
+                                         HT_PROTECTION[mode & 3], (mode >> 2) & 1, (mode >> 4) & 1))
+        elif eid == EID_VHT_OPERATION and len(body) >= 3:
+            lines.append("VHT operation: channel width %d, centre segments %d and %d" % (body[0], body[1], body[2]))
+        elif eid == EID_EXTENSION and body and body[0] == EID_EXT_HE_OPERATION and len(body) >= 7:
+            params = struct.unpack("<I", body[1:5])[0]
+            rts = (params & 0x3ff0) >> 4
+            lines.append("HE operation: default PE duration %d, TWT required %d, TXOP duration RTS threshold %s, "
+                         "VHT operation info present %d, co-hosted BSS %d, ER SU disable %d, BSS colour %d%s, "
+                         "basic HE-MCS and NSS set 0x%04x" % (
+                             params & 7, (params >> 3) & 1, "off (1023)" if rts == 1023 else "%d (x32 us)" % rts,
+                             (params >> 14) & 1, (params >> 15) & 1, (params >> 16) & 1, (params >> 24) & 0x3f,
+                             " (disabled)" if params >> 31 else "", struct.unpack("<H", body[5:7])[0]))
+    if rates:
+        lines.insert(1 if cap is not None else 0, "rates: %s" % ", ".join(rates))
+    return lines
+
+
+def elements(sock, fam, ifname, bssid, freq=None):
+    """Read-only: the entries already in IFACE's scan results (NL80211_CMD_GET_SCAN, a dump: no scan is started)."""
+    want = bytes.fromhex(bssid.replace(":", "").lower())
+    idx = socket.if_nametoindex(ifname)
+    found = 0
+    for m in talk(sock, fam, CMD_GET_SCAN, attr(ATTR_IFINDEX, struct.pack("I", idx)), dump=True):
+        bss = dict(attrs(dict(attrs(m)).get(ATTR_BSS, b"")))
+        if bss.get(BSS_BSSID, b"")[:6] != want:
+            continue
+        at = u32(bss[BSS_FREQUENCY]) if BSS_FREQUENCY in bss else 0
+        if freq and at != freq:
+            continue
+        found += 1
+        age = u32(bss[BSS_SEEN_MS_AGO]) if BSS_SEEN_MS_AGO in bss else -1
+        cap = struct.unpack("<H", bss[BSS_CAPABILITY][:2])[0] if BSS_CAPABILITY in bss else None
+        state = "this interface's own peer" if BSS_STATUS in bss else "not joined"
+        for label, key in (("beacon", BSS_BEACON_IES), ("last frame (beacon or probe response)",
+                                                         BSS_INFORMATION_ELEMENTS)):
+            if key not in bss:
+                continue
+            print("the access point at %d MHz (%s, seen %d ms ago), %s:" % (at, state, age, label))
+            for line in element_lines(cap, bss[key]):
+                print("   " + line)
+    if not found:
+        print("the access point is not in %s's scan results%s (nothing was scanned: this reads what the kernel "
+              "already holds)" % (ifname, (" at %d MHz" % freq) if freq else ""))
+        return 1
+    return 0
+
+
 def set_antenna(sock, fam, ifname, mask):
     """Set the radio's transmit and receive antenna mask (mt7921 takes 0x1, WF0 only, or 0x3, both: main.c:1117-1140).
     mt7921 hands it to the firmware as the stream count of the channel and of the BSS (mt7921/mcu.c:914-915,
@@ -397,6 +493,10 @@ def main(argv):
         sock.bind((0, 0))
         return survey(sock, family(sock), argv[2], int(argv[3]) if len(argv) > 3 else None,
                       float(argv[4]) if len(argv) > 4 else 1.0)
+    if argv[1:2] == ["elements"] and len(argv) >= 4:
+        sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
+        sock.bind((0, 0))
+        return elements(sock, family(sock), argv[2], argv[3], int(argv[4]) if len(argv) > 4 else None)
     if argv[1:2] == ["scan"] and len(argv) >= 4:
         sock = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, NETLINK_GENERIC)
         sock.bind((0, 0))
