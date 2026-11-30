@@ -209,6 +209,8 @@ def open_store(bus, name, collections):
     waiting = locked()
     if not waiting:
         return None
+    # The store's window is the question now: an earlier record of this carry is not kept while it waits.
+    clear_carry_problem()
     loop = GLib.MainLoop()
     outcome = []
 

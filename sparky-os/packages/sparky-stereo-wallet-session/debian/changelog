@@ -12,7 +12,8 @@ sparky-stereo-wallet-session (0.2.9) unstable; urgency=medium
   * When a window is refused or closed, the store leaves the session, or the session ends, the
     carry ends without a failed unit and keeps a notice (not a failure) that the saved passwords
     will be carried when that store is opened, with an action that asks again; the next login
-    asks again. Real failures stay said and kept as before.
+    asks again. While a window waits nothing is kept: an earlier record of the carry, such as
+    0.2.8's failure, is cleared when the window appears. Real failures stay said and kept as before.
   * The carry's unit is Type=exec: a waiting carry holds no start job, and the end of the session
     is a clean stop (systemd.service(5)).
 
