@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+"http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>Sparky Stereo OS</vendor>
+  <vendor_url>https://sparkylinux.org</vendor_url>
+  <action id="org.sparkylinux.sparkystereo.hotspot.start">
+    <description>Start or stop the hotspot</description>
+    <description xml:lang="pl">Uruchom lub zatrzymaj hotspot</description>
+    <description xml:lang="pt_BR">Iniciar ou parar o ponto de acesso</description>
+    <description xml:lang="fr">Démarrer ou arrêter le point d’accès</description>
+    <description xml:lang="de">Den Hotspot starten oder beenden</description>
+    <description xml:lang="es">Iniciar o detener el punto de acceso</description>
+    <description xml:lang="ja">ホットスポットを開始または停止する</description>
+    <description xml:lang="ko">핫스팟 시작 또는 중지</description>
+    <description xml:lang="zh_CN">启动或停止热点</description>
+    <description xml:lang="zh_TW">啟動或停止熱點</description>
+    <message>Starting the hotspot measures the Wi-Fi channels and starts it on the best free one</message>
+    <message xml:lang="pl">Uruchomienie hotspotu mierzy kanały Wi-Fi i uruchamia go na najlepszym wolnym</message>
+    <message xml:lang="pt_BR">Iniciar o ponto de acesso mede os canais Wi-Fi e o inicia no melhor canal livre</message>
+    <message xml:lang="fr">Démarrer le point d’accès mesure les canaux Wi-Fi et le démarre sur le meilleur canal libre</message>
+    <message xml:lang="de">Der Start des Hotspots misst die WLAN-Kanäle und startet ihn auf dem besten freien</message>
+    <message xml:lang="es">Iniciar el punto de acceso mide los canales wifi y lo inicia en el mejor canal libre</message>
+    <message xml:lang="ja">ホットスポットを開始すると、Wi-Fi チャンネルを測定し、空いている最適なチャンネルで開始します</message>
+    <message xml:lang="ko">핫스팟을 시작하면 Wi-Fi 채널을 측정하고 비어 있는 가장 좋은 채널에서 시작합니다</message>
+    <message xml:lang="zh_CN">启动热点会测量 Wi-Fi 信道，并在最好的空闲信道上启动</message>
+    <message xml:lang="zh_TW">啟動熱點會測量 Wi-Fi 頻道，並在最好的空閒頻道上啟動</message>
+    <icon_name>network-wireless-hotspot</icon_name>
+    <defaults>
+      <allow_any>auth_admin_keep</allow_any>
+      <allow_inactive>auth_admin_keep</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/sparky-stereo-hotspot/pkexec-hotspot</annotate>
+  </action>
+</policyconfig>

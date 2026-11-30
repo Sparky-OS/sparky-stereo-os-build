@@ -1,0 +1,23 @@
+#!/bin/sh
+# Sparky Stereo OS (row 1016): an access point NetworkManager brings up starts the hotspot's life
+# (sparky-stereo-hotspot@IFACE.service: Docker's chain, the join check, the sentences), and its going down ends it.
+# NetworkManager-dispatcher(8): $1 is the interface, $2 the action; scripts run after the fact, so the channel is
+# chosen before the start by sparky-stereo-hotspot start, never here. Any program's access point gets the life (nmcli,
+# another applet), so the internet is shared wherever Docker is.
+iface=$1
+action=$2
+case $iface in '' | *[!A-Za-z0-9._-]*) exit 0 ;; esac
+unit="sparky-stereo-hotspot@$iface.service"
+case $action in
+up)
+	/usr/bin/sparky-stereo-hotspot is-ap "$iface" || exit 0
+	systemctl start --no-block "$unit"
+	;;
+down)
+	# a move to another channel stops and starts the access point: its life goes on
+	[ -e "/run/sparky-stereo-hotspot/$iface.moving" ] && exit 0
+	systemctl is-active --quiet "$unit" || exit 0
+	systemctl stop --no-block "$unit"
+	;;
+esac
+exit 0

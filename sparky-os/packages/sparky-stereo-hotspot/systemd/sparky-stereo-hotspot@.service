@@ -1,0 +1,10 @@
+# Sparky Stereo OS (row 1016): the life of the hotspot on one interface, started and stopped by NetworkManager's
+# dispatcher (90-sparky-stereo-hotspot). The Docker rules it adds go when it ends, also when it fails.
+[Unit]
+Description=The hotspot on %i: the shared internet through Docker's chain, the join check
+After=NetworkManager.service docker.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/sparky-stereo-hotspot life %i
+ExecStopPost=/usr/bin/sparky-stereo-hotspot firewall down %i
