@@ -6,7 +6,9 @@ sparky-stereo-wallet-session (0.2.9) unstable; urgency=medium
     waits, with no time limit and no polling, for the store's Prompt.Completed and
     CollectionChanged signals. In an automatic login it starts KDE Wallet through KDE's own
     activation file instead of waiting 25 seconds for a PAM instance that never comes. Once
-    both are open the carry runs as before.
+    both are open the carry runs as before. GNOME Keyring writes its prompt's unlock options
+    into the keyring file when the person opens it, so the old files are fingerprinted from
+    that moment.
   * When a window is refused or closed, the store leaves the session, or the session ends, the
     carry ends without a failed unit and keeps a notice (not a failure) that the saved passwords
     will be carried when that store is opened, with an action that asks again; the next login

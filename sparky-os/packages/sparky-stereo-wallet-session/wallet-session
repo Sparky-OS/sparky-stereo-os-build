@@ -351,6 +351,9 @@ def run_carry(bus):
     if reason is not None:
         keep_waiting('GNOME Keyring', reason)
         return
+    # GNOME Keyring writes its prompt's unlock options into the keyring file when the person opens it
+    # (gkm-wrap-prompt.c), so the files are compared, and recorded, from the moment the old store is open.
+    fingerprint = original_fingerprint()
     if os.spawnv(os.P_WAIT, ACTIVATE, [ACTIVATE, '--automatic']) == 0:
         start_wallet_for_person(bus)
     else:
