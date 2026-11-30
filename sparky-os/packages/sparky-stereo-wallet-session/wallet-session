@@ -196,8 +196,6 @@ def open_store(bus, name, collections):
     unlocked, or why they were not opened: the window refused or closed (Prompt.Completed, dismissed),
     the store gone from the session bus, or the session ending.
     """
-    import signal
-    from gi.repository import GLib, GLibUnix
     from wallet_carry import ABSENT, COLLECTION, PROPERTIES, ROOT, SERVICE
 
     owner = bus.get_name_owner(name)
@@ -209,6 +207,10 @@ def open_store(bus, name, collections):
     waiting = locked()
     if not waiting:
         return None
+    # Only a wait loads PyGObject: a login whose stores PAM opened starts its desktop as before.
+    import signal
+    from gi.repository import GLib, GLibUnix
+
     # The store's window is the question now: an earlier record of this carry is not kept while it waits.
     clear_carry_problem()
     loop = GLib.MainLoop()
