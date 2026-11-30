@@ -840,17 +840,17 @@ def recompile_pyc(reals):
 # Byte-compiled files of an interpreter that is not installed (row 1024): no program loads them while it is absent, so
 # they are not a failed refresh and not a problem; they wait here, one row per file, and are refreshed by the first
 # dpkg-stereo run (the post-invoke after the dpkg run that installs the interpreter, or --repair) that finds it.
-WAITING_PYC = 'bytecode-waiting.tsv'
-WAITING_COLS = ('cache', 'source', 'interpreter', 'name', 'opt')
+BYTECODE_WAITING = 'bytecode-waiting.tsv'
+BYTECODE_WAITING_COLS = ('cache', 'source', 'interpreter', 'name', 'opt')
 # the one-time move of a kept 'bytecode' problem's missing-interpreter items into the list (0.1.47 kept them)
-WAITING_MIGRATION = 'bytecode-waiting-v1'
+BYTECODE_WAITING_MIGRATION = 'bytecode-waiting-v1'
 MISSING_INTERPRETER = r'(python\d+\.\d+) is not installed'      # 0.1.47's reason for such a cache
 
 
 def note_waiting(P, waiting=(), done=(), failed=()):
     """WAITING added to the waiting list; DONE (refreshed) and FAILED (now a problem) leave it."""
-    path = P.state(WAITING_PYC)
-    rows = read_table(path, WAITING_COLS)
+    path = P.state(BYTECODE_WAITING)
+    rows = read_table(path, BYTECODE_WAITING_COLS)
     before = dict(rows)
     for i in waiting:
         rows[i['cache']] = {'cache': i['cache'], 'source': i['source'], 'interpreter': i['interpreter'],
@@ -860,7 +860,7 @@ def note_waiting(P, waiting=(), done=(), failed=()):
     if rows == before:
         return
     if rows:
-        write_table(path, WAITING_COLS, rows)
+        write_table(path, BYTECODE_WAITING_COLS, rows)
     elif os.path.exists(path):
         os.unlink(path)
 
@@ -881,7 +881,7 @@ def settle_bytecode(P):
     interpreter is still not installed move to the waiting list, and the problem keeps only the rest (it is cleared
     when nothing is left: 0.1.47 kept such a cache as a failure that no repair could end); (2) the waiting files whose
     interpreter is installed now are refreshed, and those whose file or source is gone leave the list."""
-    marker = P.state(WAITING_MIGRATION)
+    marker = P.state(BYTECODE_WAITING_MIGRATION)
     if not os.path.exists(marker) and engine(P) is not None:
         entry = next((e for e in kept_problems(P) if e.get('step') == 'bytecode'), None)
         if entry is not None:
@@ -897,7 +897,7 @@ def settle_bytecode(P):
         os.makedirs(os.path.dirname(marker), exist_ok=True)
         with open(marker, 'w', encoding='utf-8') as f:
             f.write('kept bytecode items of interpreters that are not installed moved to the waiting list\n')
-    rows = read_table(P.state(WAITING_PYC), WAITING_COLS)
+    rows = read_table(P.state(BYTECODE_WAITING), BYTECODE_WAITING_COLS)
     if not rows:
         return []
     gone = [c for c, r in rows.items() if not os.path.exists(r['cache']) or not os.path.exists(r['source'])]
@@ -911,7 +911,7 @@ def settle_bytecode(P):
 def waiting_lines(P, sources=None, lang=None):
     """The waiting list said one line per interpreter (row 1024): 'WAITING   cpython-310: ...'. SOURCES limits it to
     those source files (a --verify of some packages)."""
-    rows = read_table(P.state(WAITING_PYC), WAITING_COLS)
+    rows = read_table(P.state(BYTECODE_WAITING), BYTECODE_WAITING_COLS)
     by = {}
     for r in rows.values():
         if sources is None or r['source'] in sources:
