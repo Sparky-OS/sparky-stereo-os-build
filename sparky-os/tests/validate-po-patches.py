@@ -19,6 +19,7 @@ DSC_MAP = {
     "plasma-desktop-order46b.po.patch": "plasma-desktop_6.7.4-1+stereo3d4+lc1.dsc",
     "plasma-discover-order46b.po.patch": "plasma-discover_6.7.4-3+stereo3d2+lc1.dsc",
     "plasma-nm-order46b.po.patch": "plasma-nm_6.7.4-2+stereo3d1+lc1.dsc",
+    "plasma-nm-hotspot-engine.po.patch": "plasma-nm_6.7.4-2+stereo3d2+lc1.dsc",
     "plasma-workspace-order46b.po.patch": "plasma-workspace_6.7.4-2+stereo3d10+lc1.dsc",
     "powerdevil-order46b.po.patch": "powerdevil_6.7.4-1+stereo3d2+lc1.dsc",
     "plasma-pa-virtual-streams.po.patch": "plasma-pa_6.7.4-1.dsc",
