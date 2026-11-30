@@ -354,6 +354,46 @@ fn findWifi(a: Allocator, bus: *nm.Bus, wanted: []const u8) ?Wifi {
     return pick;
 }
 
+// the channel whose start failed last (a move goes on to the next channel), 0 when none
+var last_failed_channel: u32 = 0;
+
+// NMDeviceStateReason names for the reasons an access point's start meets (nm-dbus-interface.h)
+fn reasonName(r: u32) []const u8 {
+    return switch (r) {
+        0 => "none",
+        5 => "ip-config-unavailable",
+        7 => "no-secrets",
+        8 => "supplicant-disconnect",
+        9 => "supplicant-config-failed",
+        10 => "supplicant-failed",
+        11 => "supplicant-timeout",
+        36 => "removed",
+        38 => "connection-removed",
+        39 => "user-requested",
+        else => "other",
+    };
+}
+
+// One activation of the access point; its active connection, or null with the failed device's reason
+fn activate(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req: Request, channel: u32, width: u32, reason: *u32) ?[]const u8 {
+    reason.* = 0;
+    const active = bus.startAp(dev, .{ .iface = iface, .ssid = req.ssid, .psk = req.psk, .uuid = uuidFor(a, iface) catch "", .channel = channel, .width = width }) catch {
+        say(a, "LOCAL14", &.{bus.last_error});
+        return null;
+    };
+    var waited: u32 = 0;
+    while (waited < 45_000) : (waited += 250) {
+        const state = bus.activeState(active);
+        if (state == nm.STATE_ACTIVATED) return active;
+        const dr = bus.deviceStateAndReason(dev);
+        if (dr.state == 120) reason.* = dr.reason; // NM_DEVICE_STATE_FAILED: its reason, before it goes back to disconnected
+        if (state == nm.STATE_DEACTIVATED) return null;
+        sleepMs(250);
+    }
+    bus.deactivate(active) catch {};
+    return null;
+}
+
 const StartResult = struct { channel: u32, width: u32, kind: rule.Kind, active: []const u8 };
 
 // Chooses and starts; `exclude` holds the channels this session already tried. Says why it stops, never silently.
@@ -391,25 +431,29 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
         .covered => "covered",
         .chosen_by_person => "person",
     };
-    // written before the access point starts: NetworkManager's dispatcher starts the hotspot's life as soon as it is up
-    const state_text = std.fmt.allocPrint(a, "channel={d}\nwidth={d}\nkind={s}\nstrongest={d}\ncount={d}\nband={s}\nuuid={s}\nexclude={s}\nfirst={d}\n{s}", .{ choice.channel, choice.width, kind_s, choice.strongest, choice.count, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", channelList(a, exclude), if (exclude.len > 0) exclude[0] else choice.channel, if (req.same_card) "uplink=same\n" else "" }) catch "";
-    _ = writeFileAtomic(a, statePath(a, iface), state_text);
-    const active = bus.startAp(dev, .{ .iface = iface, .ssid = req.ssid, .psk = req.psk, .uuid = uuidFor(a, iface) catch "", .channel = choice.channel, .width = choice.width }) catch {
-        say(a, "LOCAL14", &.{bus.last_error});
-        return null;
-    };
-    var waited: u32 = 0;
-    var state: u32 = 0;
-    while (waited < 45_000) : (waited += 250) {
-        state = bus.activeState(active);
-        if (state == nm.STATE_ACTIVATED or state == nm.STATE_DEACTIVATED) break;
-        sleepMs(250);
+    var active: []const u8 = "";
+    var reason: u32 = 0;
+    // the widest start first; a card that does not start the access point that wide gets the same channel at 20 MHz,
+    // said (measured in the guest: 48 at 80 MHz timed out in wpa_supplicant, 40 at 80 MHz came up)
+    var try_width = choice.width;
+    while (true) {
+        // written before the access point starts: NetworkManager's dispatcher starts the hotspot's life as soon as it is up
+        const state_text = std.fmt.allocPrint(a, "channel={d}\nwidth={d}\nkind={s}\nstrongest={d}\ncount={d}\nband={s}\nuuid={s}\nexclude={s}\nfirst={d}\n{s}", .{ choice.channel, try_width, kind_s, choice.strongest, choice.count, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", channelList(a, exclude), if (exclude.len > 0) exclude[0] else choice.channel, if (req.same_card) "uplink=same\n" else "" }) catch "";
+        _ = writeFileAtomic(a, statePath(a, iface), state_text);
+        if (activate(a, bus, iface, dev, req, choice.channel, try_width, &reason)) |ac| {
+            active = ac;
+            break;
+        }
+        if (try_width == 20) {
+            const why = std.fmt.allocPrint(a, "NetworkManager's reason {d} ({s}) on channel {d}", .{ reason, reasonName(reason), choice.channel }) catch "";
+            say(a, "LOCAL14", &.{why});
+            last_failed_channel = choice.channel;
+            return null;
+        }
+        out(a, "the card did not start the access point {d} MHz wide on channel {d} (NetworkManager's reason {d}, {s}): 20 MHz\n", .{ try_width, choice.channel, reason, reasonName(reason) });
+        try_width = 20;
     }
-    if (state != nm.STATE_ACTIVATED) {
-        const reason = bus.deviceReason(dev);
-        say(a, "LOCAL14", &.{std.fmt.allocPrint(a, "NetworkManager's reason {d}", .{reason}) catch ""});
-        return null;
-    }
+    choice.width = try_width;
     if (!quiet) {
         out(a, "channel={d}\nwidth={d}\nband={s}\nuuid={s}\nactive={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", active });
         sayChoice(a, choice);
@@ -715,10 +759,17 @@ fn move(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, tried: *
         sleepMs(250);
     }
     const req = Request{ .ssid = creds.ssid, .psk = creds.psk };
-    if (startOnce(a, bus, iface, dev, req, tried.items, true)) |r| {
-        tried.append(a, r.channel) catch {};
-        if (r.kind == .free) tried_free.* = true;
-        return r.channel;
+    // a channel whose start fails is passed over (said), and the next measured one is tried
+    var attempts: usize = 0;
+    while (attempts < 16) : (attempts += 1) {
+        last_failed_channel = 0;
+        if (startOnce(a, bus, iface, dev, req, tried.items, true)) |r| {
+            tried.append(a, r.channel) catch {};
+            if (r.kind == .free) tried_free.* = true;
+            return r.channel;
+        }
+        if (last_failed_channel == 0) break; // no channel left, or the channels could not be measured
+        tried.append(a, last_failed_channel) catch break;
     }
     // nothing left: back on the first channel of this session
     _ = startOnce(a, bus, iface, dev, .{ .ssid = creds.ssid, .psk = creds.psk, .channel = tried.items[0] }, &.{}, true);

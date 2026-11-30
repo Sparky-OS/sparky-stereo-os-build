@@ -267,6 +267,19 @@ uplink)
 	check "said before the start ends" grep -q "^say=The hotspot cannot share the internet: this computer reaches the internet through the same Wi-Fi card.$" "$R/start.txt"
 	check "kept while it is up" wait_for 15 has_problem no-uplink
 	;;
+explore-48)
+	install_pkg; radios
+	t0=$(date +%s)
+	hs_start x start-48.txt 48
+	cat "$R/start-48.txt" >>"$LOG"
+	journalctl -b --no-pager -u NetworkManager --since "@$t0" >"$R/nm-48.txt"
+	iw dev wlan0 info >"$R/iw-48.txt" 2>&1
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; sleep 3
+	t0=$(date +%s)
+	hs_start x start-40.txt 40
+	cat "$R/start-40.txt" >>"$LOG"
+	journalctl -b --no-pager -u NetworkManager --since "@$t0" >"$R/nm-40.txt"
+	;;
 pkexec)
 	install_pkg; radios
 	useradd -m tester

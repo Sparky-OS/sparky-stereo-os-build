@@ -260,6 +260,24 @@ pub const Bus = struct {
         return self.getU32(active, ACTIVE, "State") catch STATE_DEACTIVATED;
     }
 
+    // The device's state and its reason now (StateReason, (uu))
+    pub fn deviceStateAndReason(self: *Bus, dev: []const u8) struct { state: u32, reason: u32 } {
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        const p = self.z(dev) catch return .{ .state = 0, .reason = 0 };
+        if (sys.sd_bus_get_property(self.bus, NM, p, DEV, "StateReason", &e, &reply, "(uu)") < 0) {
+            sys.sd_bus_error_free(&e);
+            return .{ .state = 0, .reason = 0 };
+        }
+        defer _ = sys.sd_bus_message_unref(reply);
+        var state: u32 = 0;
+        var reason: u32 = 0;
+        if (sys.sd_bus_message_enter_container(reply.?, 'r', "uu") < 0) return .{ .state = 0, .reason = 0 };
+        _ = sys.sd_bus_message_read_basic(reply.?, 'u', &state);
+        _ = sys.sd_bus_message_read_basic(reply.?, 'u', &reason);
+        return .{ .state = state, .reason = reason };
+    }
+
     // The device's last state reason (NMDeviceStateReason), the second member of StateReason (uu)
     pub fn deviceReason(self: *Bus, dev: []const u8) u32 {
         var e = sys.BusError{};
