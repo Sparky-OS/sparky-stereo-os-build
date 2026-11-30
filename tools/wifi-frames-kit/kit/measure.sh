@@ -134,8 +134,13 @@ mask <"$out/nm.raw" >"$out/nm.log" && rm -f -- "$out/nm.raw"
 
 # the kernel's lines of the run: counted from the raw journal in memory, kept on disk only with addresses masked
 klog=$(journalctl -k -o json --no-pager --since "@$start_epoch")
+# wpa_supplicant's SME lines carry each attempt's frequency (and the network's name: kept in memory and in a 0600
+# file under /run that is removed right after)
+supf=$(mktemp /run/mt1019-sup.XXXXXX)
+journalctl -u wpa_supplicant -o json --no-pager --since "@$start_epoch" >"$supf" 2>/dev/null || true
 printf '%s\n' "$klog" | python3 -I "$KIT_DIR/count_joins.py" --iface "$iface" --windows "$out/windows.tsv" \
-	--attempts "$out/attempts.tsv" >"$out/summary.txt"
+	--supplicant "$supf" --attempts "$out/attempts.tsv" >"$out/summary.txt"
+rm -f -- "$supf"
 journalctl -k -o short-monotonic --no-pager --since "@$start_epoch" | grep -F "$iface" | mask >"$out/kernel.txt" || true
 python3 -I - "$out/chains.txt" >>"$out/summary.txt" <<'EOF'
 import re, sys, statistics

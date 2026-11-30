@@ -63,6 +63,12 @@ for item in "${pending[@]}"; do
 		kit_journal "undo $item"
 		say "measurement's connection state undone on $a"
 		;;
+	fwdebug)
+		f=/sys/kernel/debug/ieee80211/$a/mt76/fw_debug
+		if [ -e "$f" ]; then echo 0 >"$f" || fail=1; fi
+		kit_journal "undo $item"
+		say "firmware log to the host off for $a"
+		;;
 	probes | trace)
 		tfs=""
 		for d in /sys/kernel/tracing /sys/kernel/debug/tracing; do [ -e "$d/instances" ] && { tfs=$d; break; }; done

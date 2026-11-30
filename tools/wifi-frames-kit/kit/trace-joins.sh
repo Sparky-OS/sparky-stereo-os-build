@@ -112,6 +112,10 @@ wanted=(
 #   setroc  each ROC request (mt7921_mcu_set_roc: channel, length, type, token); setroc_ret mt7921_set_roc's result
 #   abortroc, roctimer, rocwork, rocabortsync: the ROC's ends; hwscan, cancelscan, schedscan: scans in the firmware;
 #   addbss, adddev, staupdate: the BSS, device and station records; drvown, fwown: low-power hand-overs
+#   txdone  the firmware's TX_DONE event's own fields (pid, status, tx count, rate, power, reason, delay): for a
+#           frame that succeeded the record words passed to mt7921_mac_add_txs can be all zero (row 1019, second
+#           continuation), so the result is read here
+#   rx      every received beacon and probe response: frequency, band, signal and the two chains' levels
 probe_defs=(
 	"mt76_connac_lib|p:mt1019/mt1019_txd mt76_connac_write_hw_txp w0=-32(\$arg3):x32 w1=-28(\$arg3):x32 w2=-24(\$arg3):x32 w3=-20(\$arg3):x32 w5=-12(\$arg3):x32 w6=-8(\$arg3):x32 w7=-4(\$arg3):x32"
 	"mt7921_common|p:mt1019/mt1019_txs mt7921_mac_add_txs t0=+0(\$arg2):x32 t1=+4(\$arg2):x32 t2=+8(\$arg2):x32 t3=+12(\$arg2):x32 t4=+16(\$arg2):x32"
@@ -130,7 +134,21 @@ probe_defs=(
 	"mt76_connac_lib|p:mt1019/mt1019_schedscan mt76_connac_mcu_sched_scan_enable enable=enable:u8"
 	"mt76_connac_lib|p:mt1019/mt1019_addbss mt76_connac_mcu_uni_add_bss enable=enable:u8"
 	"mt76_connac_lib|p:mt1019/mt1019_adddev mt76_connac_mcu_uni_add_dev enable=enable:u8"
+	"mt7921_common|p:mt1019/mt1019_txdone mt7921_mcu_rx_event eid=+28(skb->data):u8 pid=+36(skb->data):u8 status=+37(skb->data):u8 seq=+38(skb->data):u16 wlan=+40(skb->data):u8 txcnt=+41(skb->data):u8 txrate=+42(skb->data):u16 flag=+44(skb->data):u8 tid=+45(skb->data):u8 rsprate=+46(skb->data):u8 mcs=+47(skb->data):u8 bw=+48(skb->data):u8 txpwr=+49(skb->data):u8 reason=+50(skb->data):u8 delay=+52(skb->data):u32 ts=+56(skb->data):u32 applied=+60(skb->data):u32"
+	"mac80211|p:mt1019/mt1019_rx ieee80211_rx_list freq=+68(\$arg3):u16 band=+76(\$arg3):u8 signal=+78(\$arg3):s8 chains=+79(\$arg3):u8 c0=+80(\$arg3):s8 c1=+81(\$arg3):s8 fc=+0(+208(\$arg3)):u16"
 )
+# Filters, so a probe on a busy path records only what the reader needs: the firmware's TX_DONE events (id 0x0f,
+# struct mt7921_mcu_tx_done_event, mt7921/mcu.h:9-34), and received beacons (0x0080) and probe responses (0x0050)
+probe_filter() {
+	case $1 in
+	mt1019_txdone) echo 'eid == 15' ;;
+	mt1019_rx) echo 'fc == 128 || fc == 80' ;;
+	esac
+}
+# mt1019_rx reads struct ieee80211_rx_status inside skb->cb by offsets computed with this build's headers
+# (skb->cb 40, skb->data 208; freq 28 (13 bits), band 36, signal 38, chains 39, chain_signal 40; tools/offsets.c):
+# defined only on that build
+rx_offsets_release=7.3.4-stereo3d18
 
 avail=$(cat "$tracefs/available_events")
 : >"$out/events.txt"
@@ -166,9 +184,16 @@ if [ "$probes" = yes ]; then
 			printf '%s\tmodule %s not loaded\n' "$name" "$mod" >>"$out/probes-refused.txt"
 			continue
 		fi
+		if [ "$name" = mt1019_rx ] && [ "$(uname -r)" != "$rx_offsets_release" ]; then
+			printf '%s\toffsets computed for %s, this kernel is %s: recompute with tools/offsets.c\n' "$name" \
+				"$rx_offsets_release" "$(uname -r)" >>"$out/probes-refused.txt"
+			continue
+		fi
 		: >"$tracefs/error_log" 2>/dev/null || true
 		if echo "$def" >>"$tracefs/kprobe_events" 2>/dev/null; then
 			defined+=("$name")
+			f=$(probe_filter "$name")
+			[ -z "$f" ] || echo "$f" >"$inst/events/mt1019/$name/filter"
 			echo "mt1019:$name" >>"$inst/set_event"
 			echo "$def" >>"$out/probes.txt"
 		else

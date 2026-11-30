@@ -110,8 +110,41 @@ class Gaps(unittest.TestCase):
                 f.write("1\t2.4GHz\t%d\t%d\tfailed\t2000\n" % (900 * 1000, 1900 * 1000))
                 f.write("2\t2.4GHz\t%d\t%d\tconnected\t400\n" % (2900 * 1000, 3900 * 1000))
             out = run("--windows", w, stdin=journal(ev))
-        self.assertIn("join 1 (2.4GHz): NM failed in 2000 ms; attempts 1, auth tries 3, outcome auth-timeout", out)
-        self.assertIn("join 2 (2.4GHz): NM connected in 400 ms; attempts 1, auth tries 1, outcome associated", out)
+        self.assertIn("join 1 (pinned 2.4GHz): NM failed in 2000 ms; attempts 1 (bands unknown band (no frequency "
+                      "read)), auth tries 3, outcome auth-timeout", out)
+        self.assertIn("join 2 (pinned 2.4GHz): NM connected in 400 ms; attempts 1 (bands unknown band (no frequency "
+                      "read)), auth tries 1, outcome associated", out)
+
+    def test_band_from_frequency_not_from_the_pin(self):
+        # row 1019: a join pinned to the 5 GHz access point; its first attempt (5220 MHz) times out, NetworkManager
+        # then goes to the same network's 2.4 GHz access point (2412 MHz), which answers. The answer belongs to 2.4 GHz.
+        AP5 = "02:00:00:00:00:0c"
+        ev = [(1000, "wlan0: authenticate with %s (local address=x)" % AP5),
+              (1001, "wlan0: send auth to %s (try 1/3)" % AP5),
+              (1012, "wlan0: send auth to %s (try 2/3)" % AP5),
+              (1023, "wlan0: send auth to %s (try 3/3)" % AP5),
+              (1034, "wlan0: authentication with %s timed out" % AP5),
+              (1400, "wlan0: authenticate with %s (local address=x)" % AP),
+              (1401, "wlan0: send auth to %s (try 1/3)" % AP),
+              (1410, "wlan0: authenticated"),
+              (1411, "wlan0: associate with %s (try 1/3)" % AP),
+              (1420, "wlan0: associated")]
+        sup = "\n".join(json.dumps({"__MONOTONIC_TIMESTAMP": str(t * 1000), "MESSAGE": m}) for t, m in [
+            (999, "wlan0: SME: Trying to authenticate with %s (SSID='x' freq=5220 MHz)" % AP5),
+            (1399, "wlan0: SME: Trying to authenticate with %s (SSID='x' freq=2412 MHz)" % AP)])
+        with tempfile.TemporaryDirectory() as d:
+            w = os.path.join(d, "w.tsv")
+            with open(w, "w", encoding="utf-8") as f:
+                f.write("#id\tband\tstart\tend\tresult\tms\n")
+                f.write("1\t5GHz\t%d\t%d\tconnected\t420\n" % (900 * 1000, 1900 * 1000))
+            sp = os.path.join(d, "sup.json")
+            with open(sp, "w", encoding="utf-8") as f:
+                f.write(sup + "\n")
+            out = run("--windows", w, "--supplicant", sp, stdin=journal(ev))
+        self.assertIn("band 5GHz: attempts 1, answered 0", out)
+        self.assertIn("band 2.4GHz: attempts 1, answered 1", out)
+        self.assertIn("attempts on another band than the one the join was pinned to: 1", out)
+        self.assertIn("join 1 (pinned 5GHz): NM connected in 420 ms; attempts 2 (bands 5GHz,2.4GHz)", out)
 
 
 if __name__ == "__main__":

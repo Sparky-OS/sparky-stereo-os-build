@@ -20,7 +20,13 @@ Options:
   --windows FILE        join windows written by measure.sh: id, band, start and end (monotonic us), NM result
   --until HH:MM:SS      ignore plain lines after this time (to compare with a count made earlier)
   --attempts FILE       write one TSV line per attempt
-Output: one summary line per band, and with --windows one line per join.
+  --supplicant FILE     wpa_supplicant's journal (journalctl -u wpa_supplicant -o json): its "SME: Trying to
+                        authenticate with ADDR (... freq=N MHz)" lines give each attempt's frequency, and the band is
+                        taken from it. The band of an attempt is never the access point a run asked for: after a
+                        failed attempt NetworkManager may go to another access point of the same network on the other
+                        band (row 1019: answers on 2.4 GHz were once counted as 5 GHz that way).
+Output: one summary line per band (measured), and with --windows one line per join, naming the band each join was
+pinned to and the bands its attempts really used.
 """
 import argparse
 import collections
@@ -115,6 +121,31 @@ def attempts(records, iface):
     return out
 
 
+SME = re.compile(r"SME: Trying to authenticate with (%s) .*freq=(\d+) MHz" % MAC)
+
+
+def supplicant_freqs(path):
+    """(monotonic us, address, MHz) of every SME authentication line in wpa_supplicant's journal JSON"""
+    out = []
+    for line in open(path, encoding="utf-8", errors="replace"):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        rec = json.loads(line)
+        msg = rec.get("MESSAGE", "")
+        if isinstance(msg, list):
+            msg = bytes(msg).decode("utf-8", "replace")
+        m = SME.search(msg)
+        t = rec.get("__MONOTONIC_TIMESTAMP") or rec.get("_SOURCE_MONOTONIC_TIMESTAMP")
+        if m and t:
+            out.append((int(t), m.group(1).lower(), int(m.group(2))))
+    return out
+
+
+def band_of(mhz):
+    return "2.4GHz" if mhz < 3000 else ("5GHz" if mhz < 5935 else "6GHz")
+
+
 def gaps(ts, t_end, ended):
     """Gaps between consecutive tries, and from the last try to its end line when there is one (time or not)."""
     seq = list(ts) + ([t_end] if ended else [])
@@ -156,6 +187,7 @@ def main():
     ap.add_argument("--windows")
     ap.add_argument("--until")
     ap.add_argument("--attempts")
+    ap.add_argument("--supplicant")
     args = ap.parse_args()
 
     bands = {}
@@ -181,10 +213,17 @@ def main():
             for w in windows:
                 if a["t0"] is not None and w["start"] <= a["t0"] <= w["end"]:
                     w["atts"].append(a)
-                    a["band"] = w["band"]
+                    a["pinned"] = w["band"]
                     break
+    sme = supplicant_freqs(args.supplicant) if args.supplicant else []
     for a in atts:
-        a.setdefault("band", bands.get(a["ap"], "unknown"))
+        # the last SME line for the same access point, at most 3 s before the attempt's first kernel line
+        cand = [f for t, addr, f in sme if addr == a["ap"] and a["t0"] is not None and 0 <= a["t0"] - t <= 3000000]
+        if cand:
+            a["mhz"] = cand[-1]
+            a["band"] = band_of(cand[-1])
+        else:
+            a["band"] = bands.get(a["ap"], "unknown band (no frequency read)")
 
     if args.attempts:
         with open(args.attempts, "w", encoding="utf-8") as f:
@@ -216,10 +255,14 @@ def main():
               % (band, c["attempts"], c["answered"], c["answered_first_frame"], c["auth_timeouts"], c["associated"],
                  c["associated_first_frame"], c["assoc_timeouts"], c["gap_no_ack"], c["gap_acked_no_answer"],
                  c["gap_no_tx_status"], c["gap_?"]))
+    off = [a for a in atts if a.get("pinned") and a["band"] in ("2.4GHz", "5GHz", "6GHz") and a["band"] != a["pinned"]]
+    if off:
+        print("attempts on another band than the one the join was pinned to: %d (counted under the band measured)"
+              % len(off))
     for w in windows:
         a = w["atts"]
-        print("join %s (%s): NM %s in %s ms; attempts %d, auth tries %s, outcome %s" % (
-            w["id"], w["band"], w["result"], w["nm_ms"], len(a),
+        print("join %s (pinned %s): NM %s in %s ms; attempts %d (bands %s), auth tries %s, outcome %s" % (
+            w["id"], w["band"], w["result"], w["nm_ms"], len(a), ",".join(x["band"] for x in a) or "-",
             "+".join(str(len(x["tries"])) for x in a) or "0",
             ",".join(x["outcome"] for x in a) or "none"))
     return 0

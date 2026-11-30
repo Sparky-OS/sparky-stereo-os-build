@@ -296,24 +296,101 @@ def roc_detail(evs, a):
 
 
 def frames_between(evs, lo, hi):
-    """descriptor and status pairs (dynamic probes) in a window, joined by PID"""
-    txd, out = {}, []
-    for e in evs:
-        if e["t"] < lo or e["t"] > hi:
+    """descriptors written in [lo, hi), each with the first status record and the first TX_DONE event of its PID
+    that follow it within a second (dynamic probes); a status record whose words are all zero counts as none"""
+    out = []
+    for i, e in enumerate(evs):
+        if e["t"] < lo:
             continue
-        if e["ev"] == "mt1019_txd":
-            d = decode_txd(e["f"])
-            if d and "pid" in d:
-                txd[d["pid"]] = (e["t"], d)
-        elif e["ev"] == "mt1019_txs":
-            s = decode_txs(e["f"])
-            if s and "pid" in s:
-                d = txd.pop(s["pid"], (None, None))
-                out.append((d[0], d[1], e["t"], s))
-    for pid, (t, d) in txd.items():
-        out.append((t, d, None, None))
-    out.sort(key=lambda x: x[0] if x[0] is not None else x[2])
+        if e["t"] >= hi:
+            break
+        if e["ev"] != "mt1019_txd":
+            continue
+        d = decode_txd(e["f"])
+        if not d or "pid" not in d:
+            continue
+        s, done = None, None
+        for x in evs[i + 1:]:
+            if x["t"] > e["t"] + 1.0:
+                break
+            if x["ev"] == "mt1019_txs" and s is None:
+                st = decode_txs(x["f"])
+                if st and x["f"].get("t0") and st.get("pid") == d["pid"]:
+                    s = st
+            elif x["ev"] == "mt1019_txdone" and done is None and x["f"].get("pid") == d["pid"]:
+                done = x["f"]
+            elif x["ev"] == "mt1019_txd" and decode_txd(x["f"] or {}) and (decode_txd(x["f"]) or {}).get("pid") == d["pid"]:
+                break
+            if s is not None and done is not None:
+                break
+        out.append((e["t"], d, s, done))
     return out
+
+
+def frame_text(fr):
+    t, d, s, done = fr
+    parts = []
+    if s:
+        parts.append(txs_text(s))
+    if done:
+        parts.append("tx_done status %s tx_cnt %s pwr %s reason %s flag %s" % (
+            done.get("status"), done.get("txcnt"), done.get("txpwr"), done.get("reason"), done.get("flag")))
+    if not parts:
+        parts.append("no status")
+    return "%s %s: %s" % (d.get("kind", "?"), d.get("rate", ""), "; ".join(parts))
+
+
+def attempt_freq(evs, a):
+    """the frequency the attempt's join ROC asked for, else the last channel context assigned before it"""
+    for e in evs:
+        if e["t"] < a["start"] - 0.001:
+            continue
+        if e["t"] > (a["end"] or a["start"] + 1.0):
+            break
+        if e["ev"] == "mt1019_setroc" and e["f"].get("freq"):
+            return e["f"]["freq"]
+    last = None
+    for e in evs:
+        if e["t"] > a["start"]:
+            break
+        if e["ev"] == "drv_assign_vif_chanctx":
+            m = re.search(r"chandef\((\d+)", e["rest"])
+            if m:
+                last = int(m.group(1))
+    return last
+
+
+def band_of(freq):
+    if not freq:
+        return "unknown band"
+    return "2.4GHz" if freq < 3000 else ("5GHz" if freq < 5935 else "6GHz")
+
+
+def rx_table(evs):
+    """received beacons and probe responses per frequency: count, median signal and per chain (probe mt1019_rx)"""
+    import statistics
+    by = {}
+    for e in evs:
+        if e["ev"] != "mt1019_rx":
+            continue
+        f = e["f"]
+        freq = f.get("freq", 0) & 0x1fff
+        r = by.setdefault(freq, {"n": 0, "sig": [], "c0": [], "c1": [], "chains": set()})
+        r["n"] += 1
+        r["sig"].append(f.get("signal", 0))
+        r["chains"].add(f.get("chains", 0))
+        if f.get("chains", 0) & 1:
+            r["c0"].append(f.get("c0", 0))
+        if f.get("chains", 0) & 2:
+            r["c1"].append(f.get("c1", 0))
+    lines = []
+    for freq in sorted(by):
+        r = by[freq]
+        med = lambda v: ("%d" % statistics.median(v)) if v else "-"
+        lines.append("rx %d MHz (%s): %d frames, signal %s dBm, chain 0 %s, chain 1 %s (chains mask %s)" % (
+            freq, band_of(freq), r["n"], med(r["sig"]), med(r["c0"]), med(r["c1"]),
+            ",".join("0x%x" % c for c in sorted(r["chains"]))))
+    return lines
 
 
 def ms(x):
@@ -350,17 +427,34 @@ def main():
             gap = "" if prev_t is None else " gap %.0f" % ((t - prev_t) * 1000)
             prev_t = t
             nxt = a["tries"][i + 1] if i + 1 < len(a["tries"]) else (a["end"] or t + 0.6)
-            fr = [x for x in frames_between(evs, t - 0.0005, nxt) if x[1] is None or x[1].get("kind") == "auth"]
-            st = "; ".join(txs_text(x[3]) for x in fr) if fr else ""
+            fr = [x for x in frames_between(evs, t - 0.0005, nxt) if x[1].get("kind") == "auth"]
+            st = "; ".join(frame_text(x) for x in fr)
             tries.append("try %d +%.0f ms%s%s" % (i + 1, (t - a["start"]) * 1000, gap, (" [" + st + "]") if st else ""))
+        freq = attempt_freq(evs, a)
+        a["freq"] = freq
         if a["outcome"] == "answered" and a["tries"]:
             outcome = "answered at try %d, %.0f ms after it" % (len(a["tries"]), (a["end"] - a["tries"][-1]) * 1000)
         else:
             outcome = a["outcome"] or "no outcome in the trace"
-        print("attempt %d: since deauth %s s; last scan %s; sched scan %s; lp %s | ROC wait %s ms%s | %s | %s" % (
-            n, "%.2f" % since_deauth if since_deauth is not None else "-", since_scan,
+        print("attempt %d: %s MHz; since deauth %s s; last scan %s; sched scan %s; lp %s | ROC wait %s ms%s | %s | %s" % (
+            n, freq or "?", "%.2f" % since_deauth if since_deauth is not None else "-", since_scan,
             "on" if ctx["sched"] else "off", ctx["lp"] or "-", ms(wait),
             (" (" + "; ".join(notes) + ")") if notes else "", "; ".join(tries) or "no try seen", outcome))
+
+    if atts:
+        print("# per band, from the frequency of each attempt (never from the access point a run asked for)")
+        bands = {}
+        for a in atts:
+            k = band_of(a.get("freq"))
+            n_ans = bands.setdefault(k, [0, 0])
+            n_ans[1] += 1
+            n_ans[0] += a["outcome"] == "answered"
+        for k in sorted(bands):
+            print("band %s: %d of %d attempts answered" % (k, bands[k][0], bands[k][1]))
+    rx = rx_table(evs)
+    if rx:
+        print("# received beacons and probe responses, per frequency (probe mt1019_rx)")
+        print("\n".join(rx))
 
     # access-point role: frames the host sent through nl80211, with their status
     sent = [e for e in evs if e["ev"] == "rdev_mgmt_tx"]
@@ -379,7 +473,7 @@ def main():
         before = [x for x in evs[:i] if x["ev"] == "cfg80211_rx_mgmt"]
         rx = before[-1] if before else None
         fr = frames_between(evs, e["t"], (status["t"] if status else e["t"] + 0.6) + 0.0005)
-        kinds = "; ".join("%s %s" % ((x[1] or {}).get("kind", "?"), txs_text(x[3])) for x in fr)
+        kinds = "; ".join(frame_text(x) for x in fr)
         ack = re.search(r"ack: (\w+)", status["rest"]).group(1) if status else "no status"
         noack = "dont wait for ack: true" in e["rest"]
         print("reply %d: +%.0f ms after the last frame received%s | %s | nl80211 ack %s%s" % (

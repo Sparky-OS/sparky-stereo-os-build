@@ -111,7 +111,7 @@ trace_common_checks() { # T: the trace-joins.sh output folder
 	check "trace: cfg80211's auth and frame events offered and enabled" has "$T/events.txt" '^cfg80211:rdev_auth$'
 	check "trace: the start marker in both clocks" bash -c "grep -q 'mt1019-trace: start' '$T/trace.txt' && grep -q 'mt1019-trace: start' '$T/kernel.txt'"
 	check "trace: the clock offset measured from the markers" has "$T/attempts.txt" 'clock offset -?[0-9.]+ s from the markers'
-	check "probes: all 17 mt76 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 17
+	check "probes: all 19 probe definitions accepted by this kernel" test "$(grep -c '^[pr]:mt1019/' "$T/probes.txt")" = 19
 	check "probes: none refused" test ! -s "$T/probes-refused.txt"
 	check "trace instance removed" test ! -e /sys/kernel/tracing/instances/mt1019
 	check "no mt1019 probe definition left" bash -c "! grep -q mt1019 /sys/kernel/tracing/kprobe_events"
@@ -139,8 +139,16 @@ trace-green | trace-red)
 	n_k=$(grep -c 'authenticate with' "$R/trace/kernel.txt" 2>/dev/null || true); n_k=${n_k:-0}
 	check "reader: one line per attempt the kernel logged ($n_att against $n_k)" test "$n_att" -gt 0 -a "$n_att" = "$n_k"
 	check "reader: every attempt has its join ROC wait" test "$n_att" -gt 0 -a "$(grep -c '^attempt .*ROC wait [0-9]' "$A")" = "$n_att"
+	check "reader: each attempt carries its frequency" test "$n_att" -gt 0 -a "$(grep -c -E '^attempt [0-9]+: (2412|5180) MHz' "$A")" = "$n_att"
+	check "probe mt1019_rx: received beacons per frequency, 2412 and 5180 MHz" bash -c "grep -q '^rx 2412 MHz' '$A' && grep -q '^rx 5180 MHz' '$A'"
+	check "measure.sh: every attempt's band read from its frequency" bash -c "grep -q '^band ' '$R/measure/summary.txt' && ! grep -q 'no frequency read' '$R/measure/summary.txt'"
+	check "measure.sh's per-band attempts equal the reader's (two sources: the supplicant's SME lines, the trace)" bash -c "diff <(sed -n 's/^band \([0-9.]*GHz\): attempts \([0-9]*\),.*/\1 \2/p' '$R/measure/summary.txt' | sort) <(sed -n 's/^band \([0-9.]*GHz\): [0-9]* of \([0-9]*\) attempts.*/\1 \2/p' '$A' | sort)"
+	off=$(sed -n 's/^attempts on another band than the one the join was pinned to: \([0-9]*\).*/\1/p' "$R/measure/summary.txt"); off=${off:-0}
+	pinned_off=$(grep -c -E '^join [0-9]+ \(pinned 2\.4GHz\).*bands [^)]*5GHz|^join [0-9]+ \(pinned 5GHz\).*bands [^)]*2\.4GHz' "$R/measure/summary.txt" || true)
+	check "measure.sh: off-pin attempts counted ($off) where a join's bands differ from its pin ($pinned_off joins)" bash -c "[ \"$pinned_off\" = 0 ] && [ \"$off\" = 0 ] || [ \"$off\" -ge \"$pinned_off\" -a \"$off\" -gt 0 ]"
 	if [ "$scenario" = trace-green ]; then
 		check "reader: every attempt answered at try 1" test "$n_att" -gt 0 -a "$(grep -c '^attempt .*answered at try 1,' "$A")" = "$n_att"
+		check "reader: per band, every attempt answered" bash -c "grep -q '^band ' '$A' && ! grep -E '^band ' '$A' | grep -v -E '^band [0-9.]+GHz: ([0-9]+) of \\1 attempts answered'"
 	else
 		check "reader: every attempt timed out after three tries" test "$n_att" -gt 0 -a "$(grep -c '^attempt .*try 3 .*| timeout$' "$A")" = "$n_att"
 		check "reader: tries 2 and 3 follow at once (no acknowledgement)" bash -c "grep '^attempt ' '$A' | grep -q -E 'try 2 \\+[0-9]+ ms gap [0-9]{1,2}[^0-9]'"
@@ -160,6 +168,8 @@ trace-ap)
 	check "reader: the access point's frames sent through nl80211 laid out" has "$A" '^reply 1: '
 	check "reader: their acknowledgement status read" bash -c "grep -q -E '^reply [0-9]+: .*nl80211 ack (yes|true|1)' '$A'"
 	check "peer: 2 of 2 joins" has "$R/ap/summary.txt" 'peer joins: 2 of 2 connected'
+	rc=0; bash "$KIT/fw-debug.sh" --iface "$CARD" on >"$R/fwdebug.txt" 2>&1 || rc=$?
+	check "fw-debug.sh: refuses without an mt7921 card, says why, journals nothing (exit $rc)" bash -c "[ $rc = 1 ] && grep -q 'does not exist' '$R/fwdebug.txt' && ! grep -q fwdebug /run/mt1019-kit/journal"
 	;;
 measure-green | measure-red)
 	medium=pass; [ "$scenario" = measure-red ] && medium=drop-auth
