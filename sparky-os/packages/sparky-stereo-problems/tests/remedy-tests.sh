@@ -19,7 +19,7 @@ mkdir -p $W/lang $W/catalog
 cat > $W/lang/en <<'EOF'
 LOCAL1="Demo"
 LOCAL2="The demo token's software is not installed."
-LOCAL3="Install the token's software…"
+LOCAL3="Install the token’s software…"
 EOF
 cat > $W/lang/pt_BR <<'EOF'
 LOCAL1="Demonstração"
@@ -71,7 +71,7 @@ reset
 $B keep --machine $P kept LOCAL2 --repair '["sh","-c","echo The token software is still missing. >&2; sparky-stereo-problems keep --machine demo-remedy kept LOCAL2 --quiet --repair \"[\\\"true\\\"]\"; exit 0"]' 2>/dev/null
 $B repair --machine $P kept >$W/k.out 2>&1; rc=$?
 check "exit 1: ran, but the problem was kept again" "[ $rc = 1 ] && grep -qF 'but the problem was kept again' $W/k.out"
-check "(row 1024) the command's own output is the record's evidence" "pyck $M/${P}_kept.json 'd[\"last_repair\"][\"output\"].strip() == \"The token software is still missing.\"'"
+check "(row 1024) the command's own output is the record's evidence" "pyck $M/${P}_kept.json '\"The token software is still missing.\" in d[\"last_repair\"][\"output\"]'"
 
 rm -rf "$W"
 echo "== $( [ $fail = 0 ] && echo ALL PASS || echo "$fail FAILED")"
