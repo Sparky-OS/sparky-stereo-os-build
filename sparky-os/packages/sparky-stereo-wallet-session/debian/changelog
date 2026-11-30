@@ -1,14 +1,16 @@
 sparky-stereo-wallet-session (0.2.9) unstable; urgency=medium
 
-  * The carry waits for the person to open KDE Wallet (queue row 1031). In an automatic login it
-    starts KDE Wallet through KDE's own activation file instead of waiting 25 seconds for a PAM
-    instance that never comes. While the wallet is locked it asks in KDE's own password window
-    (Secret Service Unlock and Prompt) and waits, with no time limit and no polling, for KDE's
-    Prompt.Completed and CollectionChanged signals; it carries as before once the wallet opens.
-  * When the window is refused or closed, the wallet daemon leaves the session, or the session ends,
-    the carry ends without a failed unit, keeps a notice (not a failure) that the saved passwords
-    will be carried when the wallet is opened, with an Open KDE Wallet action, and tries again at
-    the next login. Real failures stay said and kept as before.
+  * The carry waits for the person's answer (queue row 1031). An automatic login unlocks
+    neither GNOME Keyring's saved collections nor KDE Wallet: the carry asks for each in that
+    store's own password window (Secret Service Unlock and Prompt), the old store first, and
+    waits, with no time limit and no polling, for the store's Prompt.Completed and
+    CollectionChanged signals. In an automatic login it starts KDE Wallet through KDE's own
+    activation file instead of waiting 25 seconds for a PAM instance that never comes. Once
+    both are open the carry runs as before.
+  * When a window is refused or closed, the store leaves the session, or the session ends, the
+    carry ends without a failed unit and keeps a notice (not a failure) that the saved passwords
+    will be carried when that store is opened, with an action that asks again; the next login
+    asks again. Real failures stay said and kept as before.
   * The carry's unit is Type=exec: a waiting carry holds no start job, and the end of the session
     is a clean stop (systemd.service(5)).
 

@@ -188,27 +188,26 @@ def start_wallet_for_person(bus):
     verify_executable(bus, WALLET, '/usr/bin/ksecretd')
 
 
-def open_wallet(bus):
-    """Wait, for as long as it takes, for the person to open KDE Wallet's default collection.
+def open_store(bus, name, collections):
+    """Wait, for as long as it takes, for the person to open the locked COLLECTIONS of the store NAME.
 
-    KDE asks in its own password window (Secret Service Unlock and Prompt). Returns None once the collection
-    is unlocked, or why it was not opened: KDE's window refused or closed (Prompt.Completed, dismissed),
-    the wallet daemon gone from the bus, or the session ending.
+    The store asks in its own password window (Secret Service Unlock and Prompt): KDE Wallet's for the wallet,
+    GNOME Keyring's for the saved passwords an automatic login could not unlock. Returns None once they are
+    unlocked, or why they were not opened: the window refused or closed (Prompt.Completed, dismissed),
+    the store gone from the session bus, or the session ending.
     """
     import signal
     from gi.repository import GLib
     from wallet_carry import ABSENT, COLLECTION, PROPERTIES, ROOT, SERVICE
 
-    owner = bus.get_name_owner(WALLET)
-    service = dbus.Interface(bus.get_object(owner, ROOT, introspect=False), SERVICE)
-    collection = service.ReadAlias('default', signature='s')
-    if collection == ABSENT:
-        raise RouteError('no-default-collection')
+    owner = bus.get_name_owner(name)
 
     def locked():
-        return bool(bus.call_blocking(owner, collection, PROPERTIES, 'Get', 'ss', (COLLECTION, 'Locked'), timeout=25))
+        return [path for path in collections
+                if bus.call_blocking(owner, path, PROPERTIES, 'Get', 'ss', (COLLECTION, 'Locked'), timeout=25)]
 
-    if not locked():
+    waiting = locked()
+    if not waiting:
         return None
     loop = GLib.MainLoop()
     outcome = []
@@ -220,12 +219,12 @@ def open_wallet(bus):
         return GLib.SOURCE_REMOVE
 
     def changed(path):
-        if path == collection and not locked():
+        if path in waiting and not locked():
             finish(None)
 
     def owner_changed(_name, _old, new):
         if not new:
-            finish('wallet-left-the-session')
+            finish('store-left-the-session')
 
     def completed(dismissed, _result):
         finish('window-refused' if dismissed else None)
@@ -233,14 +232,15 @@ def open_wallet(bus):
     receivers = [
         bus.add_signal_receiver(changed, 'CollectionChanged', SERVICE, owner, ROOT),
         bus.add_signal_receiver(owner_changed, 'NameOwnerChanged', 'org.freedesktop.DBus',
-                                'org.freedesktop.DBus', '/org/freedesktop/DBus', arg0=WALLET),
+                                'org.freedesktop.DBus', '/org/freedesktop/DBus', arg0=name),
     ]
-    # The session's end stops this unit: until the wallet opens, that ends the wait, not the account's carry.
+    # The session's end stops this unit: until the store opens, that ends the wait, not the account's carry.
     sources = [GLib.unix_signal_add(GLib.PRIORITY_HIGH, number, finish, 'session-ended')
                for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)]
     try:
-        unlocked, prompt = service.Unlock([collection], signature='ao')
-        if collection in unlocked:
+        service = dbus.Interface(bus.get_object(owner, ROOT, introspect=False), SERVICE)
+        _unlocked, prompt = service.Unlock(waiting, signature='ao')
+        if not locked():
             finish(None)
         elif prompt == ABSENT:
             raise RouteError('collection-locked')
@@ -261,15 +261,34 @@ def open_wallet(bus):
     return outcome[0]
 
 
-def keep_waiting(reason):
+def persisted_collections(bus, name):
+    from wallet_carry import PROPERTIES, ROOT, SERVICE
+
+    owner = bus.get_name_owner(name)
+    collections = bus.call_blocking(owner, ROOT, PROPERTIES, 'Get', 'ss', (SERVICE, 'Collections'), timeout=25)
+    volatile = bus.call_blocking(owner, ROOT, SERVICE, 'ReadAlias', 's', ('session',), timeout=25)
+    return [path for path in collections if path != volatile]
+
+
+def default_collection(bus, name):
+    from wallet_carry import ABSENT, ROOT, SERVICE
+
+    path = bus.call_blocking(bus.get_name_owner(name), ROOT, SERVICE, 'ReadAlias', 's', ('default',), timeout=25)
+    if path == ABSENT:
+        raise RouteError('no-default-collection')
+    return [path]
+
+
+def keep_waiting(store, reason):
     import json
 
-    print(f'Sparky Wallet carry waits for KDE Wallet to be opened: {reason}')
+    print(f'Sparky Wallet carry waits for the person to open {store}: {reason}')
+    message, label = ('LOCAL11', 'LOCAL12') if store == 'GNOME Keyring' else ('LOCAL9', 'LOCAL10')
     executable = '/usr/bin/sparky-stereo-problems'
-    action = {'id': 'open-wallet', 'label': ['LOCAL10'],
+    action = {'id': 'open', 'label': [label],
               'command': ['/usr/bin/systemctl', '--user', 'start', 'sparky-wallet-carry.service']}
     command = [executable, 'keep', '--person', '--quiet', '--severity', 'notice',
-               '--action', json.dumps(action), PACKAGE, 'carry', 'LOCAL9']
+               '--action', json.dumps(action), PACKAGE, 'carry', message]
     if os.spawnv(os.P_WAIT, executable, command) != 0:
         raise RouteError('could-not-keep-the-waiting-notice')
 
@@ -328,13 +347,17 @@ def run_carry(bus):
                       'org.freedesktop.DBus', 'StartServiceByName',
                       'su', (PUBLIC, 0), timeout=20)
     verify_executable(bus, PUBLIC, '/usr/bin/gnome-keyring-daemon')
+    reason = open_store(bus, PUBLIC, persisted_collections(bus, PUBLIC))
+    if reason is not None:
+        keep_waiting('GNOME Keyring', reason)
+        return
     if os.spawnv(os.P_WAIT, ACTIVATE, [ACTIVATE, '--automatic']) == 0:
         start_wallet_for_person(bus)
     else:
         wait_for_wallet(bus, WALLET, 25)
-    reason = open_wallet(bus)
+    reason = open_store(bus, WALLET, default_collection(bus, WALLET))
     if reason is not None:
-        keep_waiting(reason)
+        keep_waiting('KDE Wallet', reason)
         return
     with Provider(bus, PUBLIC) as source, Provider(bus, WALLET) as target:
         copied = carry(source, target, lambda: original_fingerprint() == fingerprint,
