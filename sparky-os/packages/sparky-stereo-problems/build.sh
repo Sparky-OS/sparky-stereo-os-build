@@ -5,7 +5,7 @@
 # is Zig (cgm-zig, Daniel's Zig; ZIG names it, `zig` by default), built twice from the same source: the command and
 # the private C library. Then its own message catalogs (with the command just built), the source package, provenance
 # and Lean Code's build-tree. Needs zig, libsystemd-dev, dpkg-dev and python3.
-# Last update 2026/11/17
+# Last update 2026/11/30
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPRO="$HERE/../../repo/reproducible.py"
@@ -153,7 +153,7 @@ EOS
 {
 	printf '%s (%s) unstable; urgency=medium\n\n' "$PACKAGE" "$VERSION"
 	sed -n '4,/^---/p' "$HERE/CHANGELOG" | grep -v '^---' | sed 's/^  \*/  */'
-	printf '\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 18 Nov 2026 00:00:00 -0300\n'
+	printf '\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 30 Nov 2026 03:30:00 -0300\n'
 } >"$S/debian/changelog"
 cp "$HERE/copyright" "$S/debian/copyright"
 echo '3.0 (native)' >"$S/debian/source/format"

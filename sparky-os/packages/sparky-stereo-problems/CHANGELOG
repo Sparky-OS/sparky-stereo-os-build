@@ -1,4 +1,20 @@
 -------------------------------------------------------------------------------
+  Version 0.2.5 (2026-11-30)
+-------------------------------------------------------------------------------
+  * A kept problem's remedy is one of two kinds, and every caller can give either (row 1024): a repair the machine
+    runs (--repair, the Repair button through pkexec for the machine's problems), or a place the person is taken to
+    in their own session (--action, the record's action: its own button text, a message of the package in the
+    package's languages, and a command the session runs, such as a System Settings page). The notifier and the
+    Problems page already showed both; the command line now does too: list prints "In your session: BUTTON
+    (COMMAND)" for each action (LOCAL97), and repair of a problem that has no repair but an action says where it is
+    finished instead of only "no repair command" (LOCAL96), in the ten languages
+  * A failed repair stays the record's evidence only while that repair is still offered: a package that changed the
+    remedy (a repair that could not clear its problem replaced by an action) no longer leaves "The last repair
+    failed" on a card whose Repair button is gone
+  * A repair that runs, ends well and finds the problem kept again by the package keeps the command's own output with
+    the record (it kept an empty output), so the notifier's details and the page show what the package said
+
+-------------------------------------------------------------------------------
   Version 0.2.4 (2026-11-18)
 -------------------------------------------------------------------------------
   * The repair action names its own compiled entry point (ORDER 661), restricted to repairs of records root kept.
