@@ -106,12 +106,42 @@ check "u20-own-records-saved" grep -q "^$PY" "$S/records/lean-demo.tsv"
 python3 "$BIN" --verify lean-demo > "$W/verify" 2>&1
 check "u20-own-verify-finds-it" grep -q "3 projected files checked, 0 problems" "$W/verify"
 
-echo "== U20: a cache of an interpreter that is not installed (python3.99)"
+echo "== U20 (row 1024): a cache of an interpreter that is not installed (python3.99) waits; it is not a failure"
 fresh
 echo stale > "$CACHE/leandemo.cpython-399.pyc"
 ds --project lean-demo > "$W/out" 2> "$W/err"; rc=$?
-check "u20-missing-exit-1" [ $rc = 1 ]
-check "u20-missing-kept" kept bytecode "python3.99 is not installed"
+check "u20-missing-exit-0" [ $rc = 0 ]
+check "u20-missing-not-kept" [ ! -e "$(rec bytecode)" ]
+check "u20-missing-waits" grep -q "^$CACHE/leandemo.cpython-399.pyc	$PY	cpython-399	python3.99	0$" "$S/bytecode-waiting.tsv"
+check "u20-missing-own-refreshed" python3 -c "
+import os, sys
+data = open('$CACHE/leandemo.$OWN.pyc', 'rb').read()
+sys.exit(int.from_bytes(data[12:16], 'little') != os.path.getsize('$PY'))"
+python3 "$BIN" --verify > "$W/verify" 2>&1; rc=$?
+check "u20-missing-verify-exit-0" [ $rc = 0 ]
+check "u20-missing-verify-says-it" grep -q "^WAITING   cpython-399: 1 Python bytecode files are for python3.99, which is not installed" "$W/verify"
+check "u20-missing-verify-not-counted" grep -q " 0 problems.*1 Python bytecode files for an interpreter that is not installed (WAITING" "$W/verify"
+python3 "$BIN" --verify lean-demo > "$W/verify" 2>&1
+check "u20-missing-verify-package" grep -q "^WAITING   cpython-399: " "$W/verify"
+ds --repair > "$W/out" 2> "$W/err"; rc=$?
+check "u20-missing-repair-exit-0" [ $rc = 0 ]
+check "u20-missing-repair-says-it" grep -q "^WAITING   cpython-399: 1 Python bytecode files are for python3.99" "$W/out"
+echo "== U20 (row 1024): python3.99 is installed later: the next dpkg run refreshes the waiting cache"
+printf '#!/bin/sh\nexec python3 "$@"\n' > /usr/local/bin/python3.99; chmod 755 /usr/local/bin/python3.99
+python3 "$BIN" --verify > "$W/verify" 2>&1
+check "u20-arrived-verify-says-next-run" grep -q "^WAITING   cpython-399: 1 Python bytecode files are for python3.99, which is installed now" "$W/verify"
+x=$W/py399; rm -rf "$x"; mkdir -p "$x/DEBIAN"
+printf 'Package: py399-stand-in\nVersion: 1\nArchitecture: all\nMaintainer: t <t@example.org>\nDescription: d\n' > "$x/DEBIAN/control"
+dpkg-deb --root-owner-group -b "$x" "$W/py399.deb" >/dev/null
+dpkg --post-invoke="python3 $BIN --post-invoke" -i "$W/py399.deb" > "$W/out" 2> "$W/err"; rc=$?
+check "u20-arrived-dpkg-run-exit-0" [ $rc = 0 ]
+check "u20-arrived-refreshed" python3 -c "
+import os, sys
+data = open('$CACHE/leandemo.cpython-399.pyc', 'rb').read()
+sys.exit(data[:5] == b'stale' or int.from_bytes(data[12:16], 'little') != os.path.getsize('$PY'))"
+check "u20-arrived-list-empty" [ ! -e "$S/bytecode-waiting.tsv" ]
+check "u20-arrived-not-kept" [ ! -e "$(rec bytecode)" ]
+dpkg --purge py399-stand-in >/dev/null 2>&1; rm -f /usr/local/bin/python3.99
 
 echo "== U20: another interpreter that fails (python3.98 exits 3)"
 fresh

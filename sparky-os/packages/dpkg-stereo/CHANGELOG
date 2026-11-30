@@ -1,4 +1,27 @@
 -------------------------------------------------------------------------------
+  Version 0.1.48 (2026-11-30)
+-------------------------------------------------------------------------------
+  * A byte-compiled file of an interpreter that is not installed is no longer a failed refresh (row 1024). 0.1.25
+    (U20, ORDER 346b) made such a file visible instead of dropping it, and kept it as the 'bytecode' problem with
+    "Repair: dpkg-stereo --repair"; that repair could only fail again while the interpreter stayed absent, so the
+    problem stayed for ever. Measured on cudatext 1.240.0.0-1 (SparkyLinux's package): its four cpython-310 files,
+    with python3.10 not installed, were kept from 2026-11-24 and every repair exited 1. Nothing loads such a file
+    while its interpreter is absent. It now waits in /var/lib/dpkg-stereo/bytecode-waiting.tsv, one row per file,
+    and is refreshed by the first dpkg-stereo run that finds its interpreter (the post-invoke hook of the dpkg run that
+    installs it, or --repair). --verify and --repair say it, one line per interpreter: "WAITING   cpython-310: 4
+    Python bytecode files are for python3.10, which is not installed: no program loads them while it is absent, and
+    they are refreshed when python3.10 is installed (information, not a problem)" (LOCAL107, LOCAL108 once it is
+    installed, the summary's count LOCAL109, in the ten languages); neither counts it as a problem nor changes its exit
+    status. What stays a problem is unchanged: a compile error, a cache that cannot be written, an interpreter that is
+    installed and fails. Python itself never runs a stale timestamp-based or checked hash-based cache: it compares the
+    source's time and size, or its hash, with the file's header (PEP 552) and compiles the source again; cudatext's
+    four files are timestamp-based (flags 0) and their recorded source time already differs from the installed one.
+  * The upgrade ends a problem kept that way: the first post-invoke run of this version moves a kept 'bytecode'
+    problem's items whose interpreter is still not installed to the waiting list, once (marker
+    /var/lib/dpkg-stereo/bytecode-waiting-v1), and keeps the problem only with what is left; with nothing left it is
+    cleared. Waiting rows whose file or source is gone leave the list.
+
+-------------------------------------------------------------------------------
   Version 0.1.47 (2026-11-22)
 -------------------------------------------------------------------------------
   * A file kept through ucf whose bytes are not the md5sum ucf recorded is said as what the records show (row 813,

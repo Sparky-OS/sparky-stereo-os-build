@@ -103,3 +103,6 @@ LOCAL103="difiere del archivo predeterminado que %s ofreció por última vez: se
 LOCAL104="difiere del archivo predeterminado que %s ofreció por última vez (el archivo predeterminado está al lado, en %s): se deja como está"
 LOCAL105="difiere del último archivo predeterminado ofrecido: se deja como está"
 LOCAL106="difiere del último archivo predeterminado ofrecido (el archivo predeterminado está al lado, en %s): se deja como está"
+LOCAL107="%s archivos de bytecode de Python son para %s, que no está instalado: ningún programa los carga mientras falte, y se actualizan cuando se instale %s (información, no es un problema)"
+LOCAL108="%s archivos de bytecode de Python son para %s, que ya está instalado: la próxima ejecución de dpkg o dpkg-stereo --repair los actualiza"
+LOCAL109="%s archivos de bytecode de Python de un intérprete que no está instalado (WAITING, información, no se cuentan)"
