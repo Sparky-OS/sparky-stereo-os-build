@@ -50,16 +50,22 @@ docker cp ${PREFIX}-bgroot:/boot/HS1016-PACKAGES "$G/PACKAGES" 2>/dev/null || tr
 note_id ${PREFIX}-bgroot
 docker rm ${PREFIX}-bgroot >/dev/null
 
-# the ext4 image (16 GiB, sparse) and the same small initramfs as the proof guest (virtio_blk, ext4, switch_root)
+# the ext4 image (16 GiB, sparse) and the same small initramfs as the proof guest (virtio_blk, ext4, switch_root):
+# INITRD_DIR names a proof guest whose initrd.gz and vmlinuz match KERNEL_DEB; without it the initramfs is made here
+# as tests/sparky-stereo-hotspot/guest-build.sh makes it (row 1012), with busybox-static, cpio, kmod, xz-utils and zstd
+# in TOOLS_IMAGE: busybox and the modules that reach the root disk
 docker rm -f ${PREFIX}-bgimg >/dev/null 2>&1 || true
-docker run -d --name ${PREFIX}-bgimg --ulimit core=1 --network none -v "$G":/g -v "${INITRD_DIR:?a folder whose initrd.gz and vmlinuz match KERNEL_DEB (the hotspot proof guest)}":/pg:ro ${TOOLS_IMAGE:?an image with qemu-system-x86, e2fsprogs and tar} sh -c "
+PG=()
+[ -z "${INITRD_DIR:-}" ] || PG=(-v "$INITRD_DIR":/pg:ro)
+docker run -d --name ${PREFIX}-bgimg --ulimit core=1 --network none -v "$G":/g "${PG[@]}" -v "$(cd "$(dirname "$0")" && pwd)/buildguest-initramfs.sh":/run/initramfs.sh:ro \
+	${TOOLS_IMAGE:?an image with qemu-system-x86, e2fsprogs and tar} sh -c "
 set -e
 mkdir /r && tar -xf /g/root.tar -C /r
 rm -f /g/root.ext4
 mke2fs -q -t ext4 -L buildroot -d /r /g/root.ext4 16G
 rel=\$(cat /r/boot/HS1016-REL)
 cp /r/boot/vmlinuz-\$rel /g/vmlinuz
-cmp -s /g/vmlinuz /pg/vmlinuz && cp /pg/initrd.gz /g/initrd.gz
+if [ -d /pg ]; then cmp -s /g/vmlinuz /pg/vmlinuz && cp /pg/initrd.gz /g/initrd.gz; else sh /run/initramfs.sh /r \$rel /g/initrd.gz; fi
 chown $uid:$gid /g/root.ext4 /g/vmlinuz /g/initrd.gz
 echo BG-IMG-OK"
 docker wait ${PREFIX}-bgimg >/dev/null

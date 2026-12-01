@@ -1,0 +1,8 @@
+{
+  "stereo_werkkzeug/maths/musl/*": "stereo_werkkzeug/build.sh checks every file of musl 1.2.6 against maths/musl-1.2.6.sha256 before it compiles them",
+  "altona_wz4/wz4/wz4frlib/wz3_bitmap_code.*": "the fitter's build edits wz3_bitmap_code.cpp by text (fitter/werkkzeug/patch_wz3.py) and copies its header beside it",
+  "werkkzeug3/*": "tools/gen_optable.zig reads Farbrausch's operator classes and parameter lines from werkkzeug3's own sources as text",
+  "freetype/include/freetype/config/ftoption.h": "text/gen_headers.py and the fitter's build write ftoption-p2p.h from this header by text",
+  "plutovg/source/plutovg-ft-raster.c": "text/gen_headers.py writes a copy of this file without its long jump by three exact text edits",
+  "stereo_werkkzeug/extra/pr108/*": "fr_public pull request #108's operators are carried unchanged, as extra/pr108/SHA256SUMS lists them"
+}

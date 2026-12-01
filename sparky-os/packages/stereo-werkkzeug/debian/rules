@@ -1,0 +1,45 @@
+#!/usr/bin/make -f
+# Stereo Werkkzeug (row 1012). The tree's own builds first: the core, the partners' server and the drawing process by
+# stereo_werkkzeug/build.sh, the fitter by stereo_werkkzeug/fitter/pixels/build.sh, both in Zig (cgm-zig) and both
+# with the font libraries compiled in from the source package's components; then the KDE editor by CMake, which
+# installs every program. The font libraries are named the way the two builds look for them.
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+B := $(CURDIR)/debian/swz
+export ZIG := zig
+export ZIG_GLOBAL_CACHE_DIR := $(B)/zigcache
+export ZIG_LOCAL_CACHE_DIR := $(B)/zigcache/local
+export HOME := $(B)/home
+
+%:
+	dh $@ --buildsystem=cmake --sourcedirectory=stereo_werkkzeug/editor --builddirectory=$(B)/editor
+
+override_dh_auto_configure:
+	mkdir -p $(B)/libs $(B)/home
+	ln -sfn $(CURDIR)/freetype $(B)/libs/freetype-2.14.3
+	ln -sfn $(CURDIR)/harfbuzz $(B)/libs/harfbuzz-14.4.0
+	ln -sfn $(CURDIR)/sheenbidi $(B)/libs/sheenbidi-3.0.0
+	ln -sfn $(CURDIR)/plutovg $(B)/libs/plutovg-1.3.3
+	ln -sfn $(CURDIR)/plutosvg $(B)/libs/plutosvg-0.0.8
+	ln -sfn $(CURDIR)/libpng $(B)/libs/libpng-1.6.59
+	ln -sfn $(CURDIR)/zlib $(B)/libs/zlib-1.3.2
+	ln -sfn $(CURDIR)/brotli $(B)/libs/brotli-1.2.0
+	cp /usr/share/unicode/Blocks.txt $(B)/libs/Blocks.txt
+	cd stereo_werkkzeug && SWZ_FONT_LIBS=$(B)/libs ./build.sh $(B)/core $(CURDIR)
+	sh stereo_werkkzeug/fitter/pixels/build.sh $(B)/fitter $(CURDIR) $(B)/libs/freetype-2.14.3 $(B)/libs
+	dh_auto_configure -- -DSWZ_CORE_DIR=$(B)/core -DSWZ_FITTER=$(B)/fitter/p2p
+
+override_dh_auto_test:
+	dh_auto_test
+	$(B)/core/capi_test werkkzeug3/data/kkrieger.k $(B)/capi-made.k
+	$(B)/core/wz roundtrip $(B)/capi-made.k
+	$(B)/core/front_test werkkzeug3/data/kkrieger.k
+	sh stereo_werkkzeug/tests/stg-generations/check.sh $(B)/core/wz $(B)/stg-generations
+	appstreamcli validate --no-net --pedantic stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.metainfo.xml
+	desktop-file-validate stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.desktop
+	python3 debian/check-languages.py stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.desktop \
+		stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.metainfo.xml
+
+override_dh_auto_clean:
+	dh_auto_clean
+	rm -rf $(B)
