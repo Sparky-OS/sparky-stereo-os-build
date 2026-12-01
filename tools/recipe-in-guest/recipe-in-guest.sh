@@ -56,7 +56,10 @@ sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
 APT="-o Acquire::ForceIPv4=true -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60 -o Acquire::Retries=3"
 timeout 1200 apt-get $APT -y update >/work/apt-update.log 2>&1 || { tail -20 /work/apt-update.log; exit 1; }
 timeout 3600 apt-get $APT -y --no-install-recommends build-dep "/src/$DSC" >/work/build-dep.log 2>&1 || { tail -40 /work/build-dep.log; exit 1; }
-timeout 1200 apt-get $APT -y --no-install-recommends install bubblewrap devscripts >>/work/build-dep.log 2>&1
+# and what Lean Code's source preparation adds to every source it prepares (lean/debian_prepare.py, its fixed list),
+# which dpkg-buildpackage checks on the prepared source
+timeout 1200 apt-get $APT -y --no-install-recommends install bubblewrap devscripts gcc node-acorn nodejs perl python3 python3-yaml \
+	>>/work/build-dep.log 2>&1
 dpkg-query -W -f='${Package}\t${Version}\n' >/work/build-environment.tsv
 id -u builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 mkdir -p /work/build-root /work/out "$SPARKY_LC_SCRATCH"
