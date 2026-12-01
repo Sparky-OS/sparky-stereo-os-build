@@ -947,7 +947,7 @@ path)
 	nmcli connection add type ethernet ifname up0 con-name hs-up0 ipv4.method manual ipv4.addresses 198.51.100.2/24 ipv4.gateway 198.51.100.1 \
 		ipv6.method disabled ipv4.forwarding no >"$R/up0-profile.txt" 2>&1
 	nmcli connection up hs-up0 >>"$R/up0-profile.txt" 2>&1
-	up0_managed_no() { nmcli -t -f DEVICE,STATE device status | grep "^up0:"; nmcli -g ipv4.forwarding connection show hs-up0; nmcli -t -f DEVICE,STATE device status | grep -q "^up0:connected$" && nmcli -g ipv4.forwarding connection show hs-up0 | grep -qw no; }
+	up0_managed_no() { nmcli -t -f DEVICE,STATE device status | grep "^up0:"; nmcli -g ipv4.forwarding connection show hs-up0; nmcli -t -f DEVICE,STATE device status | grep -q "^up0:connected$" && nmcli -g ipv4.forwarding connection show hs-up0 | grep -qxE "no|0"; }
 	check "precondition: NetworkManager manages up0 with a profile saying ipv4.forwarding no" wait_for 20 up0_managed_no
 	up0_managed_no >"$R/up0-managed.txt" 2>&1
 	hs_start x start-managed-no.txt
@@ -983,6 +983,38 @@ path)
 	problem_text path >"$R/said-networkd.txt"
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
 	journalctl -b --no-pager -u 'sparky-stereo-hotspot*' >"$R/units-journal.txt"
+	;;
+transition)
+	# continuation 6: the round's own upgrade on a machine whose hotspot 0.1.4 started: the engine 0.1.5 and the
+	# edition's network-manager installed in one dpkg run with that hotspot up. 0.1.4's profile is volatile, so
+	# NetworkManager's restart takes it and its password: it cannot come back, and that is said at once
+	radios; uplink
+	dpkg -i /stage/red/sparky-stereo-hotspot_0.1.4_amd64.deb >"$R/install-0.1.4.txt" 2>&1
+	hs_start x start-0.1.4.txt
+	check "0.1.4's hotspot is up" wait_for 15 unit_active
+	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+	rm -f /usr/sbin/policy-rc.d
+	dpkg -i /stage/sparky-stereo-hotspot_*_amd64.deb /stage/nm/*.deb >"$R/upgrade.txt" 2>&1; echo "exit $?" >>"$R/upgrade.txt"
+	grep -E "^(Unpacking|Setting up)" "$R/upgrade.txt" | tee -a "$LOG"
+	check "the upgrade ends well" grep -qx "exit 0" "$R/upgrade.txt"
+	check "0.1.5 and the edition's network-manager are installed" sh -c 'dpkg-query -W -f="\${Version}" sparky-stereo-hotspot | grep -qx 0.1.5 && dpkg-query -W -f="\${Version}" network-manager | grep -q "+stereo3d"'
+	sleep 20
+	check "0.1.4's volatile hotspot cannot come back (off)" not is_ap
+	check "said at once, with the one thing to do" wait_for 30 problem_has not-back "Turn the hotspot on again.$"
+	problem_text not-back >"$R/not-back.txt"
+	hs_start x start-0.1.5.txt
+	check "turned on again: it works on 0.1.5" sh -c 'grep -qx "exit 0" "$R/start-0.1.5.txt"'
+	check "the sentence is gone once a hotspot is up" wait_for 15 no_problem not-back
+	check "the phone rejoined" wait_for 60 phone_rejoined
+	nm_restart after-transition
+	check "from now on a restart brings it back" wait_for 90 is_ap
+	check "and says so" wait_for 30 problem_has back "on again on channel"
+	bash /run/kit-copy/station-step.sh restart wlan0 >"$R/station-restart.txt" 2>&1
+	check "the station step's restart: back on a channel, its life, and the sentence" sh -c 'grep -q "^== after .*access point: channel" "$1" && grep -q "^the hotspot.s life: active" "$1" && grep -q "on again on channel" "$1"' sh "$R/station-restart.txt"
+	phone_leave
+	journalctl -b --no-pager -u 'sparky-stereo-hotspot*' >"$R/units-journal.txt"
+	check "no line of the hotspot's units holds the secret" sh -c '! grep -q test-pass-1016 "$R/units-journal.txt"'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
 *)
 	say "unknown scenario $SCEN"
