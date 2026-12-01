@@ -1,0 +1,34 @@
+Source: stereo-werkkzeug
+Section: graphics
+Priority: optional
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Build-Depends: debhelper-compat (= 14), cgm-zig (>= 0.16.0), python3, cmake, extra-cmake-modules, gettext, pkgconf,
+ unicode-data, qt6-base-dev, qt6-base-private-dev, qt6-svg-dev, libkf6coreaddons-dev, libkf6config-dev,
+ libkf6configwidgets-dev, libkf6i18n-dev, libkf6kio-dev, libkf6widgetsaddons-dev, libkf6xmlgui-dev,
+ shared-mime-info, libwayland-dev, libwayland-bin, libstereo-declare-dev (>= 1.8.0), libstereo-layer-dev (>= 1.17.5),
+ appstream, desktop-file-utils
+Standards-Version: 4.7.3
+Rules-Requires-Root: no
+Homepage: https://sparkylinux.org
+
+Package: stereo-werkkzeug
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, fonts-liberation, fonts-dejavu-core
+Description: procedural textures from Farbrausch's werkkzeug, made with AI partners
+ Stereo Werkkzeug opens, changes and draws Farbrausch's werkkzeug3 projects:
+ pages of stacked operators, each one's parameters beside a live picture. A
+ person builds a texture from an empty page, or chooses a picture and lets the
+ fitter find operators that draw a picture like it, tile by tile; the texture's
+ relief gives it depth, shown in 3D in the window on a stereo desktop and
+ exported as a stereo picture. Every change is a step in a journal with its
+ author, a person or an AI partner, and every step can be undone.
+ .
+ An AI assistant works on the open project through the Model Context Protocol
+ (the swz-mcp program): it reads, draws and changes the project, the way the
+ person chose when it first connected (apply and show, suggest only, or ask
+ each time); only the person saves.
+ .
+ The texture operators are Farbrausch's own code, unchanged: Stereo Werkkzeug
+ is the work of Sparky Stereo OS, Daniel Ramos's edition of SparkyLinux (by
+ Pawel "pavroo" Pijanowski), on werkkzeug by Farbrausch, and not a Farbrausch
+ release. BSD 2-clause, like Farbrausch's tree.

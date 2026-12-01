@@ -20,7 +20,9 @@
 # with keyring paths under /archive (sparky-os/lean/archive.md), and those keyrings. lean.debhelper runs the link and start
 # gate when the packages are built, and it refuses to run without it. SPARKY_LC_PREVIOUS_DIR, when set, is a folder of the
 # earlier +lc1 builds the gate compares with (mounted at /prev).
-# Last update 2026/11/07
+# PRESERVE_PLAN names a file inside WORK, as the container sees it (/work/...), with the source's Lean Code preserve plan.
+# The steps inside the container are build-dh-lean-inner.sh.
+# Last update 2026/12/01
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the https-only apt helper must be a file: Docker makes a missing bind source an empty directory, and sh given a
@@ -50,51 +52,4 @@ docker run --ulimit core=1 --rm --name "$NAME" --platform linux/amd64 --cpus "${
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$ARCHIVE":/archive:ro \
 	"${PREV_MOUNT[@]}" "${PREV_ENV[@]}" \
 	-v "$WORK":/work -v "$HERE/..":/toolkit:ro -v "$REPO":/repo:ro "${EXTRA_MOUNT[@]}" \
-	-e SRC="$SRC" -e VERSION="$VERSION" -e REAL_DIR="${REAL_DIR:-}" -e OWNER="$(id -u):$(id -g)" -v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro "$IMAGE" bash -c '
-set -euo pipefail
-sh /run/https-only-apt.sh
-export DEBIAN_FRONTEND=noninteractive
-export DEBFULLNAME="Daniel Ramos (Capitain Jack)" DEBEMAIL=Capitain_Jack@yahoo.com DEB_BUILD_OPTIONS=parallel=4
-cp /repo/sparky-stereo-repo.asc /usr/share/keyrings/
-printf "Types: deb\nURIs: file:/repo\nSuites: mashtabba\nComponents: main\nSigned-By: /usr/share/keyrings/sparky-stereo-repo.asc\n" > /etc/apt/sources.list.d/sparky.sources
-printf "Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n" > /etc/apt/preferences.d/sparky
-apt-get -y update >/dev/null
-apt-get -y --no-install-recommends install build-essential debhelper devscripts dpkg-dev python3 deb-multimedia-keyring bubblewrap >/dev/null
-# the media stack of the edition sits on deb-multimedia (the packaging skill): its build dependencies resolve only with it
-printf "deb [signed-by=/usr/share/keyrings/deb-multimedia-keyring.pgp] https://www.deb-multimedia.org forky main non-free\n" > /etc/apt/sources.list.d/multimedia.list
-apt-get -y update >/dev/null
-if [ -d /extra-debs ]; then
-	mkdir -p /extra && cp /extra-debs/*.deb /extra/ && (cd /extra && dpkg-scanpackages . > Packages 2>/dev/null)
-	echo "deb [trusted=yes] file:/extra ./" > /etc/apt/sources.list.d/extra.list
-	printf "Package: *\nPin: origin \"\"\nPin-Priority: 1002\n" > /etc/apt/preferences.d/extra
-	apt-get -y update >/dev/null
-fi
-useradd --create-home --uid 1000 builder
-chown -R builder:builder /work
-cd /work
-python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" "/work/$SRC"
-runuser -u builder -- dpkg-source -b "$SRC"
-dsc=$(ls /work/*.dsc | grep -v "+lc1" | head -1)
-runuser -u builder -- mkdir -p /work/out/authored
-cp "$dsc" /work/*.debian.tar.xz /work/*.orig.tar.xz /work/out/authored/
-# the additional upstream tarballs of a source with components, which its .dsc lists too
-find /work -maxdepth 1 -name "*.orig-*.tar.*" -exec cp {} /work/out/authored/ \;
-runuser -u builder -- dpkg-source -x "$dsc" /work/lean-source
-if [ -n "$REAL_DIR" ]; then
-	# a source whose build reads its version from its own directory name (plymouth: generate-version.sh) keeps that
-	# name and the build path stays /work/lean-source, a link to it (run-native-batch.py does the same)
-	runuser -u builder -- sh -c "mv /work/lean-source /work/$REAL_DIR && ln -s $REAL_DIR /work/lean-source"
-fi
-runuser -u builder -- env PYTHONPATH=/toolkit python3 -m lean.debian_prepare /work/lean-source "$VERSION" --toolkit /toolkit
-apt-get -y --no-install-recommends build-dep /work/lean-source
-python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" /work/lean-source
-cd /work/lean-source
-runuser -u builder -- dpkg-buildpackage -us -uc -j4
-cp .sparky-lc/source.json /work/out/native-source.json
-cd /work
-PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_*.deb
-mv /work/*+lc1* /work/out/
-cp /work/*.orig.tar.xz /work/out/
-find /work -maxdepth 1 -name "*.orig-*.tar.*" -exec cp {} /work/out/ \;
-chown -R "$OWNER" /work
-'
+	-e SRC="$SRC" -e VERSION="$VERSION" -e REAL_DIR="${REAL_DIR:-}" -e PRESERVE_PLAN="${PRESERVE_PLAN:-}" -e OWNER="$(id -u):$(id -g)" -v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro "$IMAGE" bash /toolkit/release/build-dh-lean-inner.sh
