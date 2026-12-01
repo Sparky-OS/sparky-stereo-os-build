@@ -45,8 +45,8 @@ if [ -z "$SOURCES_ARG" ]; then
 fi
 useradd --create-home --uid 1000 builder
 chown builder:builder /out
-runuser -u builder -- env HOME=/tmp/builder-home git config --global --add safe.directory /fr
-runuser -u builder -- env HOME=/tmp/builder-home TMPDIR=/tmp bash /pkg/make-orig.sh /out /fr $SOURCES_ARG
+runuser -u builder -- env HOME=/home/builder git config --global --add safe.directory /fr
+runuser -u builder -- env HOME=/home/builder TMPDIR=/tmp bash /pkg/make-orig.sh /out /fr $SOURCES_ARG
 chown -R "$OWNER" /out'
 mkdir "$WORK/$SRC"
 tar -xJf "$WORK/orig/stereo-werkkzeug_$UPV.orig.tar.xz" -C "$WORK/$SRC" --strip-components=1
