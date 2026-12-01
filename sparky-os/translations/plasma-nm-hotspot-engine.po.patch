@@ -1,8 +1,8 @@
 diff --git a/po/de/plasmanetworkmanagement-kcm.po b/po/de/plasmanetworkmanagement-kcm.po
-index a25efe2..ccc73df 100644
+index a25efe2..fc45ea6 100644
 --- a/po/de/plasmanetworkmanagement-kcm.po
 +++ b/po/de/plasmanetworkmanagement-kcm.po
-@@ -298,3 +298,20 @@ msgstr "NetworkManager erlauben, Internetzugang und Anmeldeportale zu erkennen."
+@@ -298,3 +298,25 @@ msgstr "NetworkManager erlauben, Internetzugang und Anmeldeportale zu erkennen."
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "Die Verbindungsprüfung konnte nicht geändert werden: %1"
@@ -23,11 +23,16 @@ index a25efe2..ccc73df 100644
 +msgctxt "@info The hotspot's last start and its reason"
 +msgid "Last start: %1"
 +msgstr "Letzter Start: %1"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
++msgid "Turn on again after NetworkManager restarts"
++msgstr "Nach einem Neustart von NetworkManager wieder einschalten"
 diff --git a/po/de/plasmanetworkmanagement-libs.po b/po/de/plasmanetworkmanagement-libs.po
-index edf611f..f52e221 100644
+index edf611f..8e5df5d 100644
 --- a/po/de/plasmanetworkmanagement-libs.po
 +++ b/po/de/plasmanetworkmanagement-libs.po
-@@ -4661,3 +4661,9 @@ msgstr "Unbekannt"
+@@ -4661,3 +4661,15 @@ msgstr "Unbekannt"
  
  #~ msgid "&SSID"
  #~ msgstr "&SSID"
@@ -37,11 +42,17 @@ index edf611f..f52e221 100644
 +#, kde-format
 +msgid "The hotspot could not start (exit status %1)."
 +msgstr "Der Hotspot konnte nicht starten (Rückgabewert %1)."
++
++#: libs/configurationproxy.cpp
++#, kde-format
++msgctxt "@info"
++msgid "The setting could not be saved: %1"
++msgstr "Die Einstellung konnte nicht gespeichert werden: %1"
 diff --git a/po/es/plasmanetworkmanagement-kcm.po b/po/es/plasmanetworkmanagement-kcm.po
-index 9460a16..0bde44c 100644
+index 9460a16..f90d6db 100644
 --- a/po/es/plasmanetworkmanagement-kcm.po
 +++ b/po/es/plasmanetworkmanagement-kcm.po
-@@ -264,3 +264,20 @@ msgstr "Permitir que NetworkManager detecte el acceso a internet y los portales
+@@ -264,3 +264,25 @@ msgstr "Permitir que NetworkManager detecte el acceso a internet y los portales
  msgctxt "@option:check"
  msgid "Check internet connectivity"
  msgstr "Comprobar la conectividad a internet"
@@ -62,11 +73,16 @@ index 9460a16..0bde44c 100644
 +msgctxt "@info The hotspot's last start and its reason"
 +msgid "Last start: %1"
 +msgstr "Último inicio: %1"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
++msgid "Turn on again after NetworkManager restarts"
++msgstr "Volver a encender tras reiniciarse NetworkManager"
 diff --git a/po/es/plasmanetworkmanagement-libs.po b/po/es/plasmanetworkmanagement-libs.po
-index d807112..fc352a2 100644
+index d807112..7f12cac 100644
 --- a/po/es/plasmanetworkmanagement-libs.po
 +++ b/po/es/plasmanetworkmanagement-libs.po
-@@ -4280,3 +4280,9 @@ msgstr "Se necesita NetworkManager 0.9.8; se ha encontrado %1."
+@@ -4280,3 +4280,15 @@ msgstr "Se necesita NetworkManager 0.9.8; se ha encontrado %1."
  msgctxt "global connection state"
  msgid "Unknown"
  msgstr "Desconocido"
@@ -76,11 +92,17 @@ index d807112..fc352a2 100644
 +#, kde-format
 +msgid "The hotspot could not start (exit status %1)."
 +msgstr "No se pudo iniciar el punto de acceso (código de salida %1)."
++
++#: libs/configurationproxy.cpp
++#, kde-format
++msgctxt "@info"
++msgid "The setting could not be saved: %1"
++msgstr "No se pudo guardar el ajuste: %1"
 diff --git a/po/fr/plasmanetworkmanagement-kcm.po b/po/fr/plasmanetworkmanagement-kcm.po
-index d8eb87a..e319d74 100644
+index d8eb87a..bdfc565 100644
 --- a/po/fr/plasmanetworkmanagement-kcm.po
 +++ b/po/fr/plasmanetworkmanagement-kcm.po
-@@ -295,3 +295,20 @@ msgstr "Autoriser NetworkManager à détecter l’accès à Internet et les port
+@@ -295,3 +295,25 @@ msgstr "Autoriser NetworkManager à détecter l’accès à Internet et les port
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "Impossible de modifier la vérification de connectivité : %1"
@@ -101,11 +123,16 @@ index d8eb87a..e319d74 100644
 +msgctxt "@info The hotspot's last start and its reason"
 +msgid "Last start: %1"
 +msgstr "Dernier démarrage : %1"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
++msgid "Turn on again after NetworkManager restarts"
++msgstr "Rallumer après un redémarrage de NetworkManager"
 diff --git a/po/fr/plasmanetworkmanagement-libs.po b/po/fr/plasmanetworkmanagement-libs.po
-index 2d8a291..ffc919f 100644
+index 2d8a291..691ea82 100644
 --- a/po/fr/plasmanetworkmanagement-libs.po
 +++ b/po/fr/plasmanetworkmanagement-libs.po
-@@ -4639,3 +4639,9 @@ msgstr "Inconnu"
+@@ -4639,3 +4639,15 @@ msgstr "Inconnu"
  
  #~ msgid "Wimax"
  #~ msgstr "Wimax"
@@ -115,11 +142,17 @@ index 2d8a291..ffc919f 100644
 +#, kde-format
 +msgid "The hotspot could not start (exit status %1)."
 +msgstr "Le point d'accès n'a pas pu démarrer (code de sortie %1)."
++
++#: libs/configurationproxy.cpp
++#, kde-format
++msgctxt "@info"
++msgid "The setting could not be saved: %1"
++msgstr "Le réglage n'a pas pu être enregistré : %1"
 diff --git a/po/ja/plasmanetworkmanagement-kcm.po b/po/ja/plasmanetworkmanagement-kcm.po
-index c1d3bb8..f5dc823 100644
+index c1d3bb8..de31c86 100644
 --- a/po/ja/plasmanetworkmanagement-kcm.po
 +++ b/po/ja/plasmanetworkmanagement-kcm.po
-@@ -268,3 +268,20 @@ msgstr "NetworkManager にインターネット接続とキャプティブポー
+@@ -268,3 +268,25 @@ msgstr "NetworkManager にインターネット接続とキャプティブポー
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "接続確認の設定を変更できませんでした: %1"
@@ -140,11 +173,16 @@ index c1d3bb8..f5dc823 100644
 +msgctxt "@info The hotspot's last start and its reason"
 +msgid "Last start: %1"
 +msgstr "前回の開始: %1"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
++msgid "Turn on again after NetworkManager restarts"
++msgstr "NetworkManager の再起動後に再びオンにする"
 diff --git a/po/ja/plasmanetworkmanagement-libs.po b/po/ja/plasmanetworkmanagement-libs.po
-index 4010ead..05452d7 100644
+index 4010ead..9ff7ea4 100644
 --- a/po/ja/plasmanetworkmanagement-libs.po
 +++ b/po/ja/plasmanetworkmanagement-libs.po
-@@ -4099,3 +4099,9 @@ msgstr "NetworkManager 0.9.8 が必要です、%1が見つかりました。"
+@@ -4099,3 +4099,15 @@ msgstr "NetworkManager 0.9.8 が必要です、%1が見つかりました。"
  msgctxt "global connection state"
  msgid "Unknown"
  msgstr "不明"
@@ -154,11 +192,17 @@ index 4010ead..05452d7 100644
 +#, kde-format
 +msgid "The hotspot could not start (exit status %1)."
 +msgstr "ホットスポットを開始できませんでした (終了コード %1)。"
++
++#: libs/configurationproxy.cpp
++#, kde-format
++msgctxt "@info"
++msgid "The setting could not be saved: %1"
++msgstr "設定を保存できませんでした: %1"
 diff --git a/po/ko/plasmanetworkmanagement-kcm.po b/po/ko/plasmanetworkmanagement-kcm.po
-index 17d0253..a1c7b97 100644
+index 17d0253..3cfd1ed 100644
 --- a/po/ko/plasmanetworkmanagement-kcm.po
 +++ b/po/ko/plasmanetworkmanagement-kcm.po
-@@ -289,3 +289,20 @@ msgstr "NetworkManager가 인터넷 접속과 캡티브 포털을 감지하도
+@@ -289,3 +289,25 @@ msgstr "NetworkManager가 인터넷 접속과 캡티브 포털을 감지하도
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "연결 확인 설정을 변경할 수 없습니다: %1"
@@ -179,11 +223,16 @@ index 17d0253..a1c7b97 100644
 +msgctxt "@info The hotspot's last start and its reason"
 +msgid "Last start: %1"
 +msgstr "지난 시작: %1"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
++msgid "Turn on again after NetworkManager restarts"
++msgstr "NetworkManager가 다시 시작된 뒤 다시 켜기"
 diff --git a/po/ko/plasmanetworkmanagement-libs.po b/po/ko/plasmanetworkmanagement-libs.po
-index db74902..1f487bb 100644
+index db74902..4f4b8fe 100644
 --- a/po/ko/plasmanetworkmanagement-libs.po
 +++ b/po/ko/plasmanetworkmanagement-libs.po
-@@ -4578,3 +4578,9 @@ msgstr "알 수 없음"
+@@ -4578,3 +4578,15 @@ msgstr "알 수 없음"
  #~ msgctxt "title of the interface widget in nm's popup"
  #~ msgid "Wireless 802.11"
  #~ msgstr "무선 802.11"
@@ -193,11 +242,17 @@ index db74902..1f487bb 100644
 +#, kde-format
 +msgid "The hotspot could not start (exit status %1)."
 +msgstr "핫스팟을 시작할 수 없습니다(종료 코드 %1)."
++
++#: libs/configurationproxy.cpp
++#, kde-format
++msgctxt "@info"
++msgid "The setting could not be saved: %1"
++msgstr "설정을 저장할 수 없습니다: %1"
 diff --git a/po/pl/plasmanetworkmanagement-kcm.po b/po/pl/plasmanetworkmanagement-kcm.po
-index 4270aa4..a368dca 100644
+index 4270aa4..474d9e3 100644
 --- a/po/pl/plasmanetworkmanagement-kcm.po
 +++ b/po/pl/plasmanetworkmanagement-kcm.po
-@@ -291,3 +291,20 @@ msgstr "Zezwalaj NetworkManagerowi na wykrywanie dostępu do internetu i portali
+@@ -291,3 +291,25 @@ msgstr "Zezwalaj NetworkManagerowi na wykrywanie dostępu do internetu i portali
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "Nie można zmienić sprawdzania połączenia: %1"
@@ -218,11 +273,16 @@ index 4270aa4..a368dca 100644
 +msgctxt "@info The hotspot's last start and its reason"
 +msgid "Last start: %1"
 +msgstr "Ostatnie uruchomienie: %1"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
++msgid "Turn on again after NetworkManager restarts"
++msgstr "Włącz ponownie po restarcie NetworkManagera"
 diff --git a/po/pl/plasmanetworkmanagement-libs.po b/po/pl/plasmanetworkmanagement-libs.po
-index 80146a5..3b0db1e 100644
+index 80146a5..9219a33 100644
 --- a/po/pl/plasmanetworkmanagement-libs.po
 +++ b/po/pl/plasmanetworkmanagement-libs.po
-@@ -4667,3 +4667,9 @@ msgstr "Nieznany"
+@@ -4667,3 +4667,15 @@ msgstr "Nieznany"
  #~ msgctxt "Disconnecting"
  #~ msgid "Network connections are being cleaned up"
  #~ msgstr "Połączenia sieciowe są czyszczone"
@@ -232,11 +292,17 @@ index 80146a5..3b0db1e 100644
 +#, kde-format
 +msgid "The hotspot could not start (exit status %1)."
 +msgstr "Nie można uruchomić hotspotu (kod wyjścia %1)."
++
++#: libs/configurationproxy.cpp
++#, kde-format
++msgctxt "@info"
++msgid "The setting could not be saved: %1"
++msgstr "Nie można zapisać ustawienia: %1"
 diff --git a/po/pt_BR/plasmanetworkmanagement-kcm.po b/po/pt_BR/plasmanetworkmanagement-kcm.po
-index 0ab321c..85562c4 100644
+index 0ab321c..04104a4 100644
 --- a/po/pt_BR/plasmanetworkmanagement-kcm.po
 +++ b/po/pt_BR/plasmanetworkmanagement-kcm.po
-@@ -290,3 +290,20 @@ msgstr "Permitir que o NetworkManager detecte acesso à internet e portais de au
+@@ -290,3 +290,25 @@ msgstr "Permitir que o NetworkManager detecte acesso à internet e portais de au
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "Não foi possível alterar a verificação de conectividade: %1"
@@ -257,11 +323,16 @@ index 0ab321c..85562c4 100644
 +msgctxt "@info The hotspot's last start and its reason"
 +msgid "Last start: %1"
 +msgstr "Último início: %1"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
++msgid "Turn on again after NetworkManager restarts"
++msgstr "Ligar de novo depois que o NetworkManager reiniciar"
 diff --git a/po/pt_BR/plasmanetworkmanagement-libs.po b/po/pt_BR/plasmanetworkmanagement-libs.po
-index e5b4d37..41b170c 100644
+index e5b4d37..dd3048f 100644
 --- a/po/pt_BR/plasmanetworkmanagement-libs.po
 +++ b/po/pt_BR/plasmanetworkmanagement-libs.po
-@@ -4445,3 +4445,9 @@ msgstr "Desconhecido"
+@@ -4445,3 +4445,15 @@ msgstr "Desconhecido"
  
  #~ msgid "Available connections"
  #~ msgstr "Conexões disponíveis"
@@ -271,11 +342,17 @@ index e5b4d37..41b170c 100644
 +#, kde-format
 +msgid "The hotspot could not start (exit status %1)."
 +msgstr "Não foi possível iniciar o ponto de acesso (código de saída %1)."
++
++#: libs/configurationproxy.cpp
++#, kde-format
++msgctxt "@info"
++msgid "The setting could not be saved: %1"
++msgstr "Não foi possível salvar a configuração: %1"
 diff --git a/po/zh_CN/plasmanetworkmanagement-kcm.po b/po/zh_CN/plasmanetworkmanagement-kcm.po
-index fb64a50..d38719e 100644
+index fb64a50..d59a2c9 100644
 --- a/po/zh_CN/plasmanetworkmanagement-kcm.po
 +++ b/po/zh_CN/plasmanetworkmanagement-kcm.po
-@@ -265,3 +265,20 @@ msgstr "允许 NetworkManager 检测互联网访问和强制登录门户。"
+@@ -265,3 +265,25 @@ msgstr "允许 NetworkManager 检测互联网访问和强制登录门户。"
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "无法更改连接检查设置：%1"
@@ -296,11 +373,16 @@ index fb64a50..d38719e 100644
 +msgctxt "@info The hotspot's last start and its reason"
 +msgid "Last start: %1"
 +msgstr "上次启动：%1"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
++msgid "Turn on again after NetworkManager restarts"
++msgstr "NetworkManager 重启后重新开启"
 diff --git a/po/zh_CN/plasmanetworkmanagement-libs.po b/po/zh_CN/plasmanetworkmanagement-libs.po
-index 5f5fdc3..0fa8523 100644
+index 5f5fdc3..ad665d3 100644
 --- a/po/zh_CN/plasmanetworkmanagement-libs.po
 +++ b/po/zh_CN/plasmanetworkmanagement-libs.po
-@@ -4216,3 +4216,9 @@ msgstr "需要 NetworkManager 0.9.8，找到了 %1。"
+@@ -4216,3 +4216,15 @@ msgstr "需要 NetworkManager 0.9.8，找到了 %1。"
  msgctxt "global connection state"
  msgid "Unknown"
  msgstr "未知"
@@ -310,11 +392,17 @@ index 5f5fdc3..0fa8523 100644
 +#, kde-format
 +msgid "The hotspot could not start (exit status %1)."
 +msgstr "热点无法启动（退出码 %1）。"
++
++#: libs/configurationproxy.cpp
++#, kde-format
++msgctxt "@info"
++msgid "The setting could not be saved: %1"
++msgstr "无法保存设置：%1"
 diff --git a/po/zh_TW/plasmanetworkmanagement-kcm.po b/po/zh_TW/plasmanetworkmanagement-kcm.po
-index 392a038..1a58547 100644
+index 392a038..9ae7cf6 100644
 --- a/po/zh_TW/plasmanetworkmanagement-kcm.po
 +++ b/po/zh_TW/plasmanetworkmanagement-kcm.po
-@@ -287,3 +287,20 @@ msgstr "允許 NetworkManager 偵測網際網路存取和強制登入入口網
+@@ -287,3 +287,25 @@ msgstr "允許 NetworkManager 偵測網際網路存取和強制登入入口網
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "無法變更連線檢查設定：%1"
@@ -335,11 +423,16 @@ index 392a038..1a58547 100644
 +msgctxt "@info The hotspot's last start and its reason"
 +msgid "Last start: %1"
 +msgstr "上次啟動：%1"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
++msgid "Turn on again after NetworkManager restarts"
++msgstr "NetworkManager 重新啟動後重新開啟"
 diff --git a/po/zh_TW/plasmanetworkmanagement-libs.po b/po/zh_TW/plasmanetworkmanagement-libs.po
-index 8f59bc2..bd0baa5 100644
+index 8f59bc2..5dcbdb0 100644
 --- a/po/zh_TW/plasmanetworkmanagement-libs.po
 +++ b/po/zh_TW/plasmanetworkmanagement-libs.po
-@@ -4374,3 +4374,9 @@ msgstr "未知"
+@@ -4374,3 +4374,15 @@ msgstr "未知"
  
  #~ msgid "Allow auto-negotiation"
  #~ msgstr "允許自動協調"
@@ -349,3 +442,9 @@ index 8f59bc2..bd0baa5 100644
 +#, kde-format
 +msgid "The hotspot could not start (exit status %1)."
 +msgstr "熱點無法啟動（結束碼 %1）。"
++
++#: libs/configurationproxy.cpp
++#, kde-format
++msgctxt "@info"
++msgid "The setting could not be saved: %1"
++msgstr "無法儲存設定：%1"
