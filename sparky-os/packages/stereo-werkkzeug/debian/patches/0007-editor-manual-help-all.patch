@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Tue, 1 Dec 2026 07:41:58 -0300
+Subject: [PATCH 7/7] stereo_werkkzeug: the editor's manual page names
+ --help-all
+
+The editor's own --help (Qt's parser with KDE's options) lists
+--help-all beside --help; its manual page from src/help.zig now does too.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+Origin: upstream, https://github.com/Sparky-OS/fr_public/commit/4c28bfd88c04b85829747700abf7e394a0a7e291
+Forwarded: not-needed
+Last-Update: 2026-12-01
+---
+ stereo_werkkzeug/src/help.zig | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/stereo_werkkzeug/src/help.zig b/stereo_werkkzeug/src/help.zig
+index c30a4b8..1a262ec 100644
+--- a/stereo_werkkzeug/src/help.zig
++++ b/stereo_werkkzeug/src/help.zig
+@@ -163,6 +163,7 @@ const mcp_about = t("The partners' server: an AI partner reaches one werkkzeug3
+ const editor_about = "Stereo Werkkzeug, the editor: procedural textures built by people and AI partners together, on the operators of Farbrausch's werkkzeug. It opens the werkkzeug3 project FILE.k, or an empty project when none is named. Its preview shows the texture itself or on a lit sphere, plane or cube; on a 3D screen the preview is one picture of two eyes, side by side, that the desktop shows in 3D.";
+ const editor_options = [_][2][]const u8{
+     .{ "-h, --help", "Shows the options." },
++    .{ "--help-all", "Shows the options, Qt's own included." },
+     .{ "-v, --version", "Shows the version." },
+     .{ "--author", "Shows the authors." },
+     .{ "--license", "Shows the licence." },

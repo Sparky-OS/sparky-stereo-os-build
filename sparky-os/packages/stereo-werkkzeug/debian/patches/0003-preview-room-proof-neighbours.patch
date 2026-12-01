@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Tue, 1 Dec 2026 06:50:51 -0300
+Subject: [PATCH 3/7] stereo_werkkzeug: the room proof reads the view's room
+ from its neighbours
+
+QWidgetItem::geometry() is the widget's own rectangle, which a widget's
+least size can make larger than the room the layout gave it; a box
+layout places its parts one after the other with its spacing, so the
+room runs from below the operator's name to above the line of facts.
+Shown flat, the preview must be the same in both eyes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+Origin: upstream, https://github.com/Sparky-OS/fr_public/commit/db57fad25e35fd8ed706eadb1e784448a249cc19
+Forwarded: not-needed
+Last-Update: 2026-12-01
+---
+ .../editor/tests/room-scenarios.inc           | 27 +++++++++++--------
+ 1 file changed, 16 insertions(+), 11 deletions(-)
+
+diff --git a/stereo_werkkzeug/editor/tests/room-scenarios.inc b/stereo_werkkzeug/editor/tests/room-scenarios.inc
+index 91d16c0..fc179aa 100644
+--- a/stereo_werkkzeug/editor/tests/room-scenarios.inc
++++ b/stereo_werkkzeug/editor/tests/room-scenarios.inc
+@@ -120,14 +120,14 @@ int previewRoom(MainWindow *w, const QString &)
+             const bool settled = stereoSettled(w, stereo) && previewSettled(w) && pv->shownOn() == shape && w->show3DAction()->isChecked() == bool(on);
+             check(QStringLiteral("room %1: settled (shown in 3D: %2)").arg(state, stereo ? QStringLiteral("yes") : QStringLiteral("no")), settled, pv->stereoSaid() + pv->refusal());
+             QTest::qWait(300);
+-            // the room the preview's layout gives the view, and where the view and its picture are, in the window's own pixels
++            // the room the preview's layout gives the view, and where the view and its picture are, in the window's own
++            // pixels. A box layout places its parts one after the other with its spacing between them, so the view's
++            // room runs from below the operator's name to above the line of facts (QWidgetItem::geometry() is the
++            // widget's own rectangle, which a widget's least size can make larger than the room it was given)
+             QLayout *layout = pv->layout();
+-            QRect slot;
+-            for (int i = 0; i < layout->count(); ++i) {
+-                if (layout->itemAt(i)->widget() == view) {
+-                    slot = QRect(pv->mapTo(w, layout->itemAt(i)->geometry().topLeft()), layout->itemAt(i)->geometry().size());
+-                }
+-            }
++            const int spacing = layout->spacing();
++            const QRect whichAt = inTop(which, w), factsAt = inTop(facts, w);
++            const QRect slot(QPoint(whichAt.left(), whichAt.bottom() + 1 + spacing), QPoint(whichAt.right(), factsAt.top() - 1 - spacing));
+             // every part of the preview's column: the slot its layout gives it, and where the part itself is
+             for (int i = 0; i < layout->count(); ++i) {
+                 QLayoutItem *item = layout->itemAt(i);
+@@ -139,8 +139,8 @@ int previewRoom(MainWindow *w, const QString &)
+                     continue;
+                 }
+                 const QRect given(pv->mapTo(w, item->geometry().topLeft()), item->geometry().size());
+-                out << "room " << state << ": part " << (part->objectName().isEmpty() ? QString::fromLatin1(part->metaObject()->className()) : part->objectName()) << " given "
+-                    << rectText(given) << ", is at " << rectText(inTop(part, w)) << (part->hasHeightForWidth() ? QStringLiteral(" (height for width %1)").arg(part->heightForWidth(part->width())) : QString())
++                out << "room " << state << ": part " << (part->objectName().isEmpty() ? QString::fromLatin1(part->metaObject()->className()) : part->objectName()) << " at "
++                    << rectText(given) << (part->hasHeightForWidth() ? QStringLiteral(" (height for width %1)").arg(part->heightForWidth(part->width())) : QString())
+                     << ", least " << part->minimumSize().height() << ", least hint " << part->minimumSizeHint().height() << "\n";
+             }
+             const QRect viewRect = inTop(view, w), viewportRect = inTop(view->viewport(), w);
+@@ -154,7 +154,7 @@ int previewRoom(MainWindow *w, const QString &)
+             out << "room " << state << ": the preview " << rectText(inTop(pv, w)) << " (its layout's least size " << layout->minimumSize().width() << "x" << layout->minimumSize().height()
+                 << ", the line of facts " << facts->heightForWidth(facts->width()) << " high at its width); the view's room " << rectText(slot) << ", the view " << rectText(viewRect)
+                 << " (its least size " << view->minimumSize().width() << "x" << view->minimumSize().height() << "), the picture " << rectText(picture) << ", the line of facts " << rectText(factsRect)
+-                << ", the checksum " << rectText(sumRect) << "\n";
++                << ", the checksum " << rectText(sumRect) << ", the layout's spacing " << spacing << "\n";
+             const QRect dPicture = deviceRect(picture, s), dFacts = deviceRect(factsRect, s), dSlot = deviceRect(slot, s);
+             const QRect dCover = dPicture.intersected(dFacts);
+             out << "room " << state << ": in device pixels the picture " << rectText(dPicture) << ", the line of facts " << rectText(dFacts) << ", the two share "
+@@ -166,7 +166,12 @@ int previewRoom(MainWindow *w, const QString &)
+                   QStringLiteral("%1 pixels in %2 rows").arg(dCover.isEmpty() ? 0 : qint64(dCover.width()) * dCover.height()).arg(dCover.isEmpty() ? 0 : dCover.height()));
+             // what the person sees
+             const Eyes seen = captureScreen(file);
+-            check(QStringLiteral("room %1: the compositor's picture of the screen (%2)").arg(state, seen.two ? QStringLiteral("two eyes") : QStringLiteral("one picture")), seen.taken && seen.two == stereo);
++            check(QStringLiteral("room %1: the compositor's picture of the screen (%2)").arg(state, seen.two ? QStringLiteral("two eyes") : QStringLiteral("one picture")), seen.taken && (seen.two || !stereo));
++            if (!stereo && seen.taken) {
++                // the 2D control: shown flat, the preview is the same picture in both eyes
++                const qint64 apart = differing(seen, deviceRect(inTop(pv, w), s));
++                check(QStringLiteral("room %1: shown flat, the preview is the same in both eyes").arg(state), apart == 0, QStringLiteral("%1 pixels differ").arg(apart));
++            }
+             // the same window with the preview's text in a transparent colour: what lies under the line shows
+             const QPalette factsPalette = facts->palette(), whichPalette = which->palette();
+             QPalette clear = factsPalette;

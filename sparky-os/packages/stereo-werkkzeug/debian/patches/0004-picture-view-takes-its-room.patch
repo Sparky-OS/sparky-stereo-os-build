@@ -1,0 +1,119 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Tue, 1 Dec 2026 06:52:30 -0300
+Subject: [PATCH 4/7] stereo_werkkzeug: a picture view takes the room its
+ layout gives it
+
+The preview's picture covered the first line of the text under it when
+the texture was shown on an object: that line wraps to three lines in a
+narrow dock, the preview's box layout has less room than its parts ask
+for, and it gives the picture view less than 128 pixels; the view's
+hard least size (setMinimumSize) then made QWidget::setGeometry enlarge
+it past its room, over the line below, and the picture, drawn in 2D or
+declared as the 3D area, followed it.
+
+A picture view now asks its layout for its least size as a hint
+(minimumSizeHint, 128 by 128 unless set with setLeastSize), so a layout
+that has the room gives it as before, and one that has not gives it
+less: the view fits its picture into that room. The Before and After
+views and the fit tool's two views ask the same way.
+
+Measured with the proof scenario preview-room: at 960 by 600 the
+sphere's picture shared 1,536 device pixels (12 rows) with the line in
+each eye; none now, at 100, 125 and 150 %.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+Origin: upstream, https://github.com/Sparky-OS/fr_public/commit/9e29fd3d87c3097bab369df3a2ab779d158015a9
+Forwarded: not-needed
+Last-Update: 2026-12-01
+---
+ stereo_werkkzeug/editor/src/compareview.cpp |  4 ++--
+ stereo_werkkzeug/editor/src/fittool.cpp     |  2 +-
+ stereo_werkkzeug/editor/src/pictureview.cpp | 12 +++++++++++-
+ stereo_werkkzeug/editor/src/pictureview.h   |  7 +++++++
+ 4 files changed, 21 insertions(+), 4 deletions(-)
+
+diff --git a/stereo_werkkzeug/editor/src/compareview.cpp b/stereo_werkkzeug/editor/src/compareview.cpp
+index 8ed7282..1016ae8 100644
+--- a/stereo_werkkzeug/editor/src/compareview.cpp
++++ b/stereo_werkkzeug/editor/src/compareview.cpp
+@@ -35,8 +35,8 @@ CompareView::CompareView(Document *doc, Preview *watched, bool buttons, QWidget
+     m_afterView->setObjectName(QStringLiteral("compareAfter"));
+     m_afterView->setAccessibleName(i18nc("@info accessible name", "Picture after the step"));
+     // each picture keeps a room of its own; the dock scrolls when it is smaller than the whole
+-    m_beforeView->setMinimumSize(120, 120);
+-    m_afterView->setMinimumSize(120, 120);
++    m_beforeView->setLeastSize(QSize(120, 120));
++    m_afterView->setLeastSize(QSize(120, 120));
+     layout->addWidget(m_beforeView, 2, 0);
+     layout->addWidget(m_afterView, 2, 1);
+     layout->setRowStretch(2, 1);
+diff --git a/stereo_werkkzeug/editor/src/fittool.cpp b/stereo_werkkzeug/editor/src/fittool.cpp
+index 46054ea..e5da51e 100644
+--- a/stereo_werkkzeug/editor/src/fittool.cpp
++++ b/stereo_werkkzeug/editor/src/fittool.cpp
+@@ -129,7 +129,7 @@ FitTool::FitTool(Document *doc, QWidget *parent)
+         box->addWidget(label);
+         auto *view = new PictureView(this);
+         view->setObjectName(QLatin1String(name));
+-        view->setMinimumHeight(110);
++        view->setLeastSize(QSize(128, 110));
+         box->addWidget(view, 1);
+         views->addLayout(box, 1);
+         return view;
+diff --git a/stereo_werkkzeug/editor/src/pictureview.cpp b/stereo_werkkzeug/editor/src/pictureview.cpp
+index d83e938..d9374ad 100644
+--- a/stereo_werkkzeug/editor/src/pictureview.cpp
++++ b/stereo_werkkzeug/editor/src/pictureview.cpp
+@@ -59,7 +59,6 @@ PictureView::PictureView(QWidget *parent)
+     setWidget(m_canvas);
+     setAlignment(Qt::AlignCenter);
+     setFrameShape(QFrame::NoFrame);
+-    setMinimumSize(128, 128);
+     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+     m_area = new StereoArea(this);
+     m_follow.setInterval(100);
+@@ -293,6 +292,17 @@ void PictureView::setShowAlpha(bool on)
+     layoutPicture();
+ }
+ 
++void PictureView::setLeastSize(const QSize &size)
++{
++    m_least = size;
++    updateGeometry();
++}
++
++QSize PictureView::minimumSizeHint() const
++{
++    return m_least;
++}
++
+ QRect PictureView::tileRect(int column, int row) const
+ {
+     const QSize t = m_canvas->tile;
+diff --git a/stereo_werkkzeug/editor/src/pictureview.h b/stereo_werkkzeug/editor/src/pictureview.h
+index 225d4b8..726918e 100644
+--- a/stereo_werkkzeug/editor/src/pictureview.h
++++ b/stereo_werkkzeug/editor/src/pictureview.h
+@@ -31,6 +31,12 @@ public:
+     void setShowAlpha(bool on);
+     /// The place of tile (column, row) inside this view's viewport, for a look from outside.
+     QRect tileRect(int column, int row) const;
++    /// The room the view asks its layout for, at least: 128 by 128 unless set. It is asked for, never forced: where
++    /// a layout has less room (a line of text beside the view wraps to more lines than its window was sized for),
++    /// the view takes the room it is given and fits its picture into it. A least size forced on the widget would make
++    /// it larger than its room, and the picture, drawn or declared as the 3D area, would cover the text next to it.
++    void setLeastSize(const QSize &size);
++    QSize minimumSizeHint() const override;
+ 
+     /// The picture's two eyes, each a whole picture of one size, or two null images for a picture that has one
+     /// view. With two eyes the view shows them in 3D where the desktop takes a stereo declaration: one surface
+@@ -80,6 +86,7 @@ private:
+     bool m_tiled = false;
+     bool m_showAlpha = false;
+     double m_zoom = 1.0;
++    QSize m_least{128, 128};
+     QImage m_left, m_right;
+     StereoArea *m_area;
+     QTimer m_follow; // the area's place in the window is looked at again: a dock moved, a window was covered

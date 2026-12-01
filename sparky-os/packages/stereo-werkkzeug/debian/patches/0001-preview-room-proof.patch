@@ -1,0 +1,273 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Tue, 1 Dec 2026 06:42:59 -0300
+Subject: [PATCH 1/7] stereo_werkkzeug: the preview's picture measured against
+ its room
+
+A proof scenario, preview-room: the texture itself and each Show the
+Picture On choice, Show in 3D on and off, at the session's scale and
+screen size. It reads the room the preview's layout gives the picture
+view, the view's own rectangle, the picture's (the declared area's in
+3D, the drawn picture's in 2D) and the line of facts under it, in the
+window's own pixels and in device pixels, and checks the compositor's
+own picture of the screen with the preview's text made transparent:
+no pixel of the picture inside the line under it, in either eye.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+Origin: upstream, https://github.com/Sparky-OS/fr_public/commit/841c858f84cb763d2e467871daa87a4811eb759d
+Forwarded: not-needed
+Last-Update: 2026-12-01
+---
+ .../editor/tests/editor-proof.cpp             |  13 +-
+ .../editor/tests/room-scenarios.inc           | 189 ++++++++++++++++++
+ 2 files changed, 201 insertions(+), 1 deletion(-)
+ create mode 100644 stereo_werkkzeug/editor/tests/room-scenarios.inc
+
+diff --git a/stereo_werkkzeug/editor/tests/editor-proof.cpp b/stereo_werkkzeug/editor/tests/editor-proof.cpp
+index ce7451d..b0993d8 100644
+--- a/stereo_werkkzeug/editor/tests/editor-proof.cpp
++++ b/stereo_werkkzeug/editor/tests/editor-proof.cpp
+@@ -30,6 +30,9 @@
+ //   partner-draws    a partner draws every texture of the largest page while the person works: the window's
+ //                    longest standstill is measured
+ //   desktop          the program's icon and the type of werkkzeug3's project files, from the installed files
++//   preview-room     the preview's picture stays inside the room its layout gives it and never covers the line of
++//                    facts under it: the texture itself and each "Show the Picture On" choice, 3D on and off, at the
++//                    session's scale and screen size, measured in the window and in the compositor's picture
+ //   capture          only take a picture of the screen (OUT_DIR/capture.png, or OUT_DIR/NAME.png with a fourth word)
+ // PARTNER_COMMAND is the program that plays the partner (tests/sdk-partner.py under the official MCP SDK).
+ //
+@@ -1876,6 +1879,7 @@ int partner(MainWindow *w, const QString &fr, const QString &scenario, const QSt
+ #include "m8-scenarios.inc"
+ #include "m9-scenarios.inc"
+ #include "m10-scenarios.inc"
++#include "room-scenarios.inc"
+ }
+ 
+ int main(int argc, char **argv)
+@@ -1971,7 +1975,9 @@ int main(int argc, char **argv)
+     }
+     QApplication::setWindowIcon(MainWindow::programIcon());
+     auto *window = new MainWindow;
+-    if (fills) {
++    // the preview's room is measured at the size of whatever screen the session gives: the window fills it too
++    const bool room = scenario == QLatin1String("preview-room");
++    if (fills || room) {
+         // the scenarios that send real input: the window fills the private screen, so that a place in the
+         // window is the same place on the screen the compositor's pointer moves over
+         window->showFullScreen();
+@@ -1986,6 +1992,9 @@ int main(int argc, char **argv)
+     if (fills) {
+         QTest::qWaitFor([&] { return window->isFullScreen() && window->size() == QSize(1280, 800); }, 5000);
+     }
++    if (room) {
++        QTest::qWaitFor([&] { return window->isFullScreen() && window->size() == window->screen()->geometry().size(); }, 5000);
++    }
+     if (scenario == QLatin1String("fit-tool")) {
+         fitTool(window, fr);
+     } else if (scenario == QLatin1String("fit-photo")) {
+@@ -2012,6 +2021,8 @@ int main(int argc, char **argv)
+         stereoPhoto(window, fr);
+     } else if (scenario == QLatin1String("stereo-examples")) {
+         stereoExamples(window, fr);
++    } else if (scenario == QLatin1String("preview-room")) {
++        previewRoom(window, fr);
+     } else if (scenario == QLatin1String("material")) {
+         materialView(window, fr);
+     } else if (scenario == QLatin1String("depth16")) {
+diff --git a/stereo_werkkzeug/editor/tests/room-scenarios.inc b/stereo_werkkzeug/editor/tests/room-scenarios.inc
+new file mode 100644
+index 0000000..f9a633b
+--- /dev/null
++++ b/stereo_werkkzeug/editor/tests/room-scenarios.inc
+@@ -0,0 +1,189 @@
++// The preview's picture and its place (row 1012). Included by editor-proof.cpp, inside its own namespace.
++//
++// A picture belongs inside the room the preview's layout gives it; the line under it ("the texture on an object,
++// each eye 768 × 768 pixels") is the window's own text and is never covered. Measured for the texture itself and
++// for each "Show the Picture On" choice, with Show in 3D on and off, at the scale and window size the session was
++// started with (the window fills the private screen, so a place in the window is a place on the screen):
++//   - in the window's own pixels: the room the layout gives the picture view, the view's own rectangle, the
++//     picture's rectangle (the declared area's in 3D, the drawn picture's in 2D), and the line of facts under it;
++//   - in device pixels, from the compositor's own picture of the screen: once as the person sees it, and once
++//     with the preview's two lines of text drawn in a transparent colour (the same text, so the same layout), so
++//     that every pixel inside the line's rectangle that is not the window's ground is the picture, in each eye.
++
++/// The device pixels a rectangle of the window's own pixels covers, each edge rounded as QPainter's raster fill
++/// rounds it (stereo-window-3d-area, fractional-scale.md, fact 1).
++QRect deviceRect(const QRect &r, double s)
++{
++    const int x0 = qRound(r.x() * s), y0 = qRound(r.y() * s), x1 = qRound((r.x() + r.width()) * s), y1 = qRound((r.y() + r.height()) * s);
++    return QRect(QPoint(x0, y0), QPoint(x1 - 1, y1 - 1));
++}
++
++QString rectText(const QRect &r)
++{
++    return r.isEmpty() ? QStringLiteral("none") : QStringLiteral("%1,%2 %3x%4").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
++}
++
++QRect inTop(QWidget *widget, QWidget *top)
++{
++    return QRect(widget->mapTo(top, QPoint(0, 0)), widget->size());
++}
++
++bool farFrom(QRgb a, QRgb b)
++{
++    return qAbs(qRed(a) - qRed(b)) > 24 || qAbs(qGreen(a) - qGreen(b)) > 24 || qAbs(qBlue(a) - qBlue(b)) > 24;
++}
++
++/// Pixels of `eye` inside `r` that are not the window's ground.
++qint64 notGround(const QImage &eye, const QRect &r, QRgb ground)
++{
++    qint64 n = 0;
++    const QRect in = r.intersected(eye.rect());
++    for (int y = in.top(); y <= in.bottom(); ++y) {
++        const QRgb *row = reinterpret_cast<const QRgb *>(eye.constScanLine(y));
++        for (int x = in.left(); x <= in.right(); ++x) {
++            n += farFrom(row[x], ground);
++        }
++    }
++    return n;
++}
++
++/// The smallest rectangle that holds every pixel of `eye` inside `r` that is not the window's ground.
++QRect notGroundBox(const QImage &eye, const QRect &r, QRgb ground)
++{
++    int x0 = INT_MAX, y0 = INT_MAX, x1 = -1, y1 = -1;
++    const QRect in = r.intersected(eye.rect());
++    for (int y = in.top(); y <= in.bottom(); ++y) {
++        const QRgb *row = reinterpret_cast<const QRgb *>(eye.constScanLine(y));
++        for (int x = in.left(); x <= in.right(); ++x) {
++            if (farFrom(row[x], ground)) {
++                x0 = qMin(x0, x);
++                x1 = qMax(x1, x);
++                y0 = qMin(y0, y);
++                y1 = qMax(y1, y);
++            }
++        }
++    }
++    return x1 < 0 ? QRect() : QRect(QPoint(x0, y0), QPoint(x1, y1));
++}
++
++/// The compositor's picture of the screen, cut into its eyes when it holds two (each eye the screen's size).
++Eyes captureScreen(const QString &name)
++{
++    Eyes e;
++    e.taken = capture(name);
++    const QImage all(outDir + QLatin1Char('/') + name + QStringLiteral(".png"));
++    if (all.isNull()) {
++        e.taken = false;
++        return e;
++    }
++    if (all.width() > 2 * all.height()) {
++        e.two = true;
++        e.left = all.copy(0, 0, all.width() / 2, all.height()).convertToFormat(QImage::Format_RGB32);
++        e.right = all.copy(all.width() / 2, 0, all.width() / 2, all.height()).convertToFormat(QImage::Format_RGB32);
++    } else {
++        e.left = e.right = all.convertToFormat(QImage::Format_RGB32);
++    }
++    return e;
++}
++
++int previewRoom(MainWindow *w, const QString &)
++{
++    Document *doc = w->document();
++    Preview *pv = w->preview();
++    PictureView *view = pv->view();
++    auto *facts = pv->findChild<QLabel *>(QStringLiteral("previewFacts"));
++    auto *which = pv->findChild<QLabel *>(QStringLiteral("previewWhich"));
++    auto *sum = pv->findChild<QLineEdit *>(QStringLiteral("previewChecksum"));
++    const double s = w->windowHandle()->devicePixelRatio();
++    const QString tag = QStringLiteral("%1-%2x%3").arg(qRound(s * 100)).arg(w->width()).arg(w->height());
++    out << "room: scale " << s << ", the window " << w->width() << "x" << w->height() << " of the window's own pixels, full screen " << (w->isFullScreen() ? "yes" : "no")
++        << ", the screen " << w->screen()->geometry().width() << "x" << w->screen()->geometry().height() << "\n";
++    check(QStringLiteral("room %1: the preview's parts are there (the view, the line of facts, the operator's name, the checksum)").arg(tag), facts && which && sum && view);
++    if (!facts || !which || !sum) {
++        return 1;
++    }
++    check(QStringLiteral("room %1: the fixture opens and its red texture is selected").arg(tag),
++          openFixture(w, QStringLiteral("stereo-step")) && clickOp(w, opNamed(doc, QStringLiteral("red"))) && previewSettled(w) && !pv->image().isNull());
++    const char *names[4] = {"texture", "sphere", "plane", "cube"};
++    for (int shape = -1; shape < 3; ++shape) {
++        for (int on = 1; on >= 0; --on) {
++            const QString state = QStringLiteral("%1 %2, 3D %3").arg(tag, QLatin1String(names[shape + 1]), on ? QStringLiteral("on") : QStringLiteral("off"));
++            const QString file = QStringLiteral("room-%1-%2-3d%3").arg(tag, QLatin1String(names[shape + 1]), on ? QStringLiteral("on") : QStringLiteral("off"));
++            if (w->show3DAction()->isChecked() != bool(on)) {
++                w->show3DAction()->trigger();
++            }
++            if (pv->shownOn() != shape) {
++                w->shownOnAction()->setCurrentItem(shape + 1);
++                Q_EMIT w->shownOnAction()->indexTriggered(shape + 1);
++            }
++            const bool stereo = on && shape >= 0;
++            const bool settled = stereoSettled(w, stereo) && previewSettled(w) && pv->shownOn() == shape && w->show3DAction()->isChecked() == bool(on);
++            check(QStringLiteral("room %1: settled (shown in 3D: %2)").arg(state, stereo ? QStringLiteral("yes") : QStringLiteral("no")), settled, pv->stereoSaid() + pv->refusal());
++            QTest::qWait(300);
++            // the room the preview's layout gives the view, and where the view and its picture are, in the window's own pixels
++            QLayout *layout = pv->layout();
++            QRect slot;
++            for (int i = 0; i < layout->count(); ++i) {
++                if (layout->itemAt(i)->widget() == view) {
++                    slot = QRect(pv->mapTo(w, layout->itemAt(i)->geometry().topLeft()), layout->itemAt(i)->geometry().size());
++                }
++            }
++            const QRect viewRect = inTop(view, w), viewportRect = inTop(view->viewport(), w);
++            QRect picture;
++            if (view->shownInStereo()) {
++                picture = QRect(view->viewport()->mapTo(w, view->stereoRect().topLeft()), view->stereoRect().size());
++            } else {
++                picture = inTop(view->widget(), w).intersected(viewportRect);
++            }
++            const QRect factsRect = inTop(facts, w), whichRect = inTop(which, w), sumRect = inTop(sum, w);
++            out << "room " << state << ": the preview " << rectText(inTop(pv, w)) << " (its layout's least size " << layout->minimumSize().width() << "x" << layout->minimumSize().height()
++                << ", the line of facts " << facts->heightForWidth(facts->width()) << " high at its width); the view's room " << rectText(slot) << ", the view " << rectText(viewRect)
++                << " (its least size " << view->minimumSize().width() << "x" << view->minimumSize().height() << "), the picture " << rectText(picture) << ", the line of facts " << rectText(factsRect)
++                << ", the checksum " << rectText(sumRect) << "\n";
++            const QRect dPicture = deviceRect(picture, s), dFacts = deviceRect(factsRect, s), dSlot = deviceRect(slot, s);
++            const QRect dCover = dPicture.intersected(dFacts);
++            out << "room " << state << ": in device pixels the picture " << rectText(dPicture) << ", the line of facts " << rectText(dFacts) << ", the two share "
++                << (dCover.isEmpty() ? 0 : qint64(dCover.width()) * dCover.height()) << " pixels in " << (dCover.isEmpty() ? 0 : dCover.height()) << " rows\n";
++            check(QStringLiteral("room %1: the view lies inside the room its layout gives it").arg(state), !slot.isEmpty() && slot.contains(viewRect),
++                  QStringLiteral("room %1, view %2").arg(rectText(slot), rectText(viewRect)));
++            check(QStringLiteral("room %1: the picture lies inside the view's room").arg(state), !picture.isEmpty() && slot.contains(picture), QStringLiteral("room %1, picture %2").arg(rectText(slot), rectText(picture)));
++            check(QStringLiteral("room %1: the picture and the line of facts under it share no device pixel").arg(state), !dPicture.isEmpty() && dCover.isEmpty(),
++                  QStringLiteral("%1 pixels in %2 rows").arg(dCover.isEmpty() ? 0 : qint64(dCover.width()) * dCover.height()).arg(dCover.isEmpty() ? 0 : dCover.height()));
++            // what the person sees
++            const Eyes seen = captureScreen(file);
++            check(QStringLiteral("room %1: the compositor's picture of the screen (%2)").arg(state, seen.two ? QStringLiteral("two eyes") : QStringLiteral("one picture")), seen.taken && seen.two == stereo);
++            // the same window with the preview's text in a transparent colour: what lies under the line shows
++            const QPalette factsPalette = facts->palette(), whichPalette = which->palette();
++            QPalette clear = factsPalette;
++            clear.setColor(QPalette::WindowText, Qt::transparent);
++            facts->setPalette(clear);
++            which->setPalette(clear);
++            const Eyes under = captureScreen(file + QStringLiteral("-under-the-text"));
++            facts->setPalette(factsPalette);
++            which->setPalette(whichPalette);
++            if (!under.taken) {
++                check(QStringLiteral("room %1: the picture with the text made transparent").arg(state), false);
++                continue;
++            }
++            // the window's ground: the preview's own corner, right of its tool buttons
++            const QRect dPreview = deviceRect(inTop(pv, w), s);
++            const QRgb ground = under.left.pixel(dPreview.right() - 3, dPreview.top() + 3);
++            for (int k = 0; k < 2; ++k) {
++                const QImage &eye = k ? under.right : under.left;
++                const QString side = k ? QStringLiteral("right") : QStringLiteral("left");
++                // the picture as the compositor shows it: what is not ground from the top of the view's room down to the checksum
++                const QRect search(QPoint(dSlot.left(), dSlot.top()), QPoint(dSlot.right(), deviceRect(sumRect, s).top() - 1));
++                const QRect box = notGroundBox(eye, search, ground);
++                const qint64 coverSeen = notGround(eye, dFacts, ground);
++                out << "room " << state << ", the " << side << " eye: the picture seen " << rectText(box) << " (predicted " << rectText(dPicture) << "), " << coverSeen
++                    << " pixels of it inside the line of facts " << rectText(dFacts) << "\n";
++                check(QStringLiteral("room %1, the %2 eye: the picture is where the window put it, within a device pixel").arg(state, side),
++                      !box.isEmpty() && qAbs(box.left() - dPicture.left()) <= 1 && qAbs(box.top() - dPicture.top()) <= 1 && qAbs(box.right() - dPicture.right()) <= 1
++                          && qAbs(box.bottom() - dPicture.bottom()) <= 1,
++                      QStringLiteral("seen %1, predicted %2").arg(rectText(box), rectText(dPicture)));
++                check(QStringLiteral("room %1, the %2 eye: not one pixel of the picture inside the line of facts").arg(state, side), coverSeen == 0, QStringLiteral("%1 pixels").arg(coverSeen));
++            }
++        }
++    }
++    return 0;
++}

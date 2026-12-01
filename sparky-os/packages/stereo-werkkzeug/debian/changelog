@@ -1,3 +1,11 @@
+stereo-werkkzeug (0.9-2) unstable; urgency=medium
+
+  * The preview's picture no longer covers the line of text under it (row 1012, continuation 2). With the texture shown on an object the line wraps to three lines in a narrow dock, the preview's layout had less room than its parts ask for, and the picture view's hard least size made it larger than the room it was given: its picture, drawn flat or declared as the 3D area, covered 6 to 18 rows of the line, in both eyes, at 100, 125 and 150 %. A picture view now takes the room its layout gives it and fits its picture into it (patch 0004, with the measuring proof scenario preview-room in 0001 to 0003).
+  * wz and swz-mcp say how they are used: wz --help, wz help [COMMAND], wz COMMAND --help and swz-mcp --help say what each command does and takes, from one table in the source, in the person's language (the ten the edition ships); a call a command does not take shows that command's own usage. Manual pages wz(1), swz-mcp(1) and stereowerkkzeug(1), in English, made from the same table (patches 0005 to 0007). The build runs the new check, which fails when a command or an option has no entry.
+  * Every change is a commit of Sparky-OS/fr_public on top of b5fae2d, the commit the upstream tarball is made from, carried as a patch with its commit named; the upstream tarballs are 0.9-1's, byte for byte.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 01 Dec 2026 12:00:00 -0300
+
 stereo-werkkzeug (0.9-1) unstable; urgency=medium
 
   * The edition's first package of Stereo Werkkzeug (row 1012): Farbrausch's werkkzeug3 projects opened, changed and drawn on Linux, the KDE editor with its live picture and its 3D preview, the fitter that turns a picture into procedures (swz-fit and swz-p2p), the partners' server (swz-mcp) and the command (wz). Built from Sparky-OS/fr_public at b5fae2d7ce20c3fbebc0a20bc8a629b1ad5edd0b (branch order1012: row 514's accepted work, row 1022's fitter work, and this row's packed-graph generations), pinned in the recipe with every upstream tarball's SHA-256.
