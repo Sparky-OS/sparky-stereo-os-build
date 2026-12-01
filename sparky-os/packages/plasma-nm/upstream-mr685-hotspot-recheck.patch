@@ -1,0 +1,35 @@
+Description: Recompute the hotspot support when devices appear or disappear
+ After NetworkManager restarts (its own upgrade does it), the network applet's Hotspot button stays disabled ("Cannot
+ create a hotspot because all wireless radios are in use") although NetworkManager has no primary connection: the
+ support was computed while NetworkManager or its Wi-Fi device was gone (Handler::checkHotspotSupported() found no
+ Wi-Fi device), and only a change of the primary connection's type or of the Wi-Fi switch computed it again. Measured
+ in a Plasma session of the round's set (Sparky Stereo OS, row 1016): with a hotspot up, a restart of NetworkManager
+ left the button pressed and greyed, so the person could not stop the hotspot with it.
+ This is the device recheck of plasma-nm's open merge request 685, carried alone; that merge request's other changes
+ (keeping the toggle available on connected cards that advertise access point mode, and Protected Management Frames
+ off in plasma-nm's own hotspot path) are not carried.
+Author: tang yi
+Origin: other, https://invent.kde.org/plasma/plasma-nm/-/merge_requests/685
+Forwarded: not-needed
+Last-Update: 2026-12-01
+
+diff --git a/libs/handler.cpp b/libs/handler.cpp
+index dfdfa5d..9d39818 100644
+--- a/libs/handler.cpp
++++ b/libs/handler.cpp
+@@ -110,6 +110,15 @@ Handler::Handler(QObject *parent)
+     if (NetworkManager::checkVersion(1, 16, 0)) {
+         connect(NetworkManager::notifier(), &NetworkManager::Notifier::primaryConnectionTypeChanged, this, &Handler::primaryConnectionTypeChanged);
+         connect(NetworkManager::notifier(), &NetworkManager::Notifier::wirelessEnabledChanged, this, &Handler::wirelessEnabledChanged);
++        auto recheckHotspotSupported = [this]() {
++            const bool supported = checkHotspotSupported();
++            if (supported != m_hotspotSupported) {
++                m_hotspotSupported = supported;
++                Q_EMIT hotspotSupportedChanged(m_hotspotSupported);
++            }
++        };
++        connect(NetworkManager::notifier(), &NetworkManager::Notifier::deviceAdded, this, recheckHotspotSupported);
++        connect(NetworkManager::notifier(), &NetworkManager::Notifier::deviceRemoved, this, recheckHotspotSupported);
+     }
+ }
+ 

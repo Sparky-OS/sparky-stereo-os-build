@@ -8,10 +8,15 @@
 #   after-upgrade  30 s later: the phone still joined, the longest gap in its pings, the hotspot's life
 #   all          the four sources together (item 4): sparky-stereo-hotspot, plasma-nm, network-manager, kdeconnect
 #   session      plasmashell and the person's kdeconnectd started again on the new packages
+#   nm-restart   (continuation 6) with the hotspot the applet's button started, NetworkManager restarted as its upgrade
+#                does: the hotspot back by itself, its sentence kept, the applet following it (seen in a capture)
 #   SCEN=plasma/together bash /kit/guest/together.sh STEP
 set -u
 SCEN=${SCEN:-plasma/together}
 export SCEN
+# the versions the stage holds (continuation 6: the engine 0.1.5 and plasma-nm +stereo3d4)
+WANT_ENGINE=${WANT_ENGINE:-0.1.5}
+WANT_PNM=${WANT_PNM:-+stereo3d4}
 . /kit/guest/lib.sh
 APT=(-o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/etc/apt/stage.d)
 stage_repo() {
@@ -92,12 +97,24 @@ all)
 	echo "exit $?" >>"$R/install.txt"
 	check "the install ends well" grep -qx "exit 0" "$R/install.txt"
 	dpkg-query -W -f='${Package} ${Version}\n' sparky-stereo-hotspot plasma-nm network-manager libnm0 kdeconnect kdeconnect-libs | tee "$R/after.txt" >>"$LOG"
-	check "sparky-stereo-hotspot 0.1.4" grep -qx "sparky-stereo-hotspot 0.1.4" "$R/after.txt"
-	check "plasma-nm +stereo3d3" grep -q "^plasma-nm .*+stereo3d3" "$R/after.txt"
+	check "sparky-stereo-hotspot $WANT_ENGINE" grep -qx "sparky-stereo-hotspot $WANT_ENGINE" "$R/after.txt"
+	check "plasma-nm $WANT_PNM" grep -q "^plasma-nm .*$WANT_PNM" "$R/after.txt"
 	check "network-manager +stereo3d1" grep -q "^network-manager .*+stereo3d1" "$R/after.txt"
 	check "kdeconnect +stereo3d5" grep -q "^kdeconnect .*+stereo3d5" "$R/after.txt"
 	dpkg --audit >"$R/audit.txt" 2>&1
 	check "dpkg --audit finds nothing half installed" test ! -s "$R/audit.txt"
+	;;
+nm-restart)
+	nm_state before
+	uuid=$(sparky-stereo-hotspot status --iface wlan0 | sed -n 's/^uuid=//p' | head -1)
+	echo "$(date +%s.%N) restart" >>"$R/restart-times.txt"
+	systemctl restart NetworkManager.service
+	check "after the restart: the hotspot comes back by itself" wait_for 90 is_ap
+	nm_state after
+	check "after the restart: the same profile (the applet follows it by its UUID)" sh -c '[ -n "$1" ] && nmcli -t -f UUID connection show --active | grep -qx "$1"' sh "$uuid"
+	check "after the restart: said" wait_for 30 problem_has back "^NetworkManager restarted; the hotspot is on again on channel"
+	problem_text back | tee "$R/said-back.txt" >>"$LOG"
+	journalctl -b --no-pager -u 'sparky-stereo-hotspot*' --since "-3min" >"$R/units-after-restart.txt"
 	;;
 session)
 	systemctl --user -M person@ restart plasma-plasmashell.service

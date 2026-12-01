@@ -13,3 +13,8 @@ plasma-nm (4:6.7.4-2+stereo3d4) unstable; urgency=medium
     choice. The switch is the engine's own setting, set through its pkexec
     entry, so it holds for every way a hotspot starts; a refused save is shown
     in the dialog. (row 1016)
+  * The Hotspot button is computed again when devices appear or disappear:
+    after NetworkManager restarted it stayed disabled ("all wireless radios
+    are in use") while nothing used the radio but the hotspot itself. The
+    device recheck of plasma-nm's open merge request 685 by tang yi, carried
+    alone. (row 1016)
