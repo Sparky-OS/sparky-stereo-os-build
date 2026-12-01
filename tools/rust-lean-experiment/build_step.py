@@ -10,8 +10,32 @@ import sys
 from measure import run
 from inputs import census
 
+# Debian's rules, the edition's rustc recipe and dpkg-buildpackage name no C compiler: bootstrap
+# and the cc crate choose one per target, clang for the wasm targets. A compiler named in the
+# environment reaches every target and stops bootstrap at its wasm check (sanity.rs).
+COMPILER_VARIABLES=('CC','CXX','AR','RANLIB','CROSS_COMPILE','TARGET_CC','TARGET_CXX','TARGET_AR','HOST_CC','HOST_CXX','HOST_AR')
+COMPILER_PREFIXES=('CC_','CXX_','AR_','RANLIB_','CFLAGS_','CXXFLAGS_')
+STAGE1_RULES='python3 /scripts/stage1_rules.py'
+
 
 def command(argv): subprocess.run(argv,check=True)
+
+
+def builder_environment(cpus):
+    named=sorted(k for k in os.environ if k in COMPILER_VARIABLES or k.startswith(COMPILER_PREFIXES)
+                 or re.fullmatch(r'CARGO_TARGET_[A-Z0-9_]+_LINKER',k))
+    if named:
+        raise RuntimeError('the package build names no compiler, but this step was given '+', '.join(named))
+    return dict(LC_ALL='C',CARGO_NET_OFFLINE='true',DEB_BUILD_OPTIONS=f'parallel={cpus} nocheck',
+                SOURCE_DATE_EPOCH='1794523022',DEBFULLNAME='Daniel Ramos (Capitain Jack)',
+                DEBEMAIL='Capitain_Jack@yahoo.com',RL541_AUTHORED='/authored',RL541_FORM_SOURCE='/form')
+
+
+def builder(target,cpus,rules=None):
+    # dpkg-buildpackage sets up the package build's environment, then calls this rules target.
+    argv=['dpkg-buildpackage','-us','-uc','-j'+cpus]
+    if rules:argv.append('--rules-file='+rules)
+    return argv+['--rules-target='+target]
 
 
 def bind_hash(tree):
@@ -37,25 +61,27 @@ def bind_hash(tree):
 
 
 def main(kind,cpus):
-    if os.environ.get('RL541_FIXTURE'):
-        from fixture import build
-        return build(kind,cpus)
     tree=Path('/work/tree'); out=Path('/work/result');out.mkdir()
     os.chdir(tree)
     seed=subprocess.check_output(['dpkg-query','-W','-f=${Version}','rustc'],text=True)
     if seed!='1.98.1+dfsg1-1+stereo3d1+lc1':raise RuntimeError('seed compiler version mismatch: '+seed)
-    os.environ.update(CC='cc',CXX='c++',AR='ar',RANLIB='ar s',CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER='x86_64-linux-gnu-gcc',LC_ALL='C',CARGO_NET_OFFLINE='true',DEB_BUILD_OPTIONS=f'parallel={cpus} nocheck',
-                      SOURCE_DATE_EPOCH='1794523022',DEBFULLNAME='Daniel Ramos (Capitain Jack)',
-                      DEBEMAIL='Capitain_Jack@yahoo.com',RL541_AUTHORED='/authored',RL541_FORM_SOURCE='/form')
-    command(['make','-f','debian/rules','debian/dh_auto_configure.stamp'])
+    fixture=bool(os.environ.get('RL541_FIXTURE'))
+    os.environ.update(builder_environment(cpus))
+    if fixture and kind not in ('whole','stage1'):raise ValueError('a fixture plan has whole and stage1 builds only: '+kind)
+    command(builder('debian/dh_auto_configure.stamp',cpus))
     if kind=='stage1':
-        run(['make','-f','debian/rules','debian/dh_auto_build.stamp',
-             'RUSTBUILD_FLAGS=--stage 1 --config debian/config.toml --on-fail env compiler library'],out/'compile')
+        run(builder('debian/dh_auto_build.stamp',cpus,STAGE1_RULES),out/'compile')
     elif kind=='check':
+        # Preparation only, in no plan: bootstrap's check has no debian/rules target.
         run(['python3','src/bootstrap/bootstrap.py','check','--stage','1','--config','debian/config.toml',
              '-j'+cpus,'compiler','library'],out/'compile')
     elif kind=='whole':
-        run(['make','-f','debian/rules','build'],out/'compile')
+        run(builder('build',cpus),out/'compile')
+    else: raise ValueError(kind)
+    if fixture:
+        from fixture import finish
+        return finish(kind,out)
+    if kind=='whole':
         found=bind_hash(tree)
         (out/'std-hash.txt').write_text(found+'\n')
         shutil.copytree(tree/'debian',out/'bound-packaging',ignore=shutil.ignore_patterns('sparky-lean-toolkit','patches'))
@@ -65,9 +91,9 @@ def main(kind,cpus):
         (out/'packages').mkdir()
         for p in packages: shutil.move(p,out/'packages'/p.name)
         shutil.copy2(tree/'debian/rl541-restored-rust.json',out/'rust-src-restored.json')
-    else: raise ValueError(kind)
     shutil.copy2(tree/'debian/config.toml',out/'config.toml')
-    (out/'environment.json').write_text(json.dumps({k:os.environ[k] for k in ('LC_ALL','CARGO_NET_OFFLINE','DEB_BUILD_OPTIONS','SOURCE_DATE_EPOCH','CC','CXX','AR','RANLIB','CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER')},indent=2)+'\n')
+    (out/'environment.json').write_text(json.dumps({'route':'dpkg-buildpackage --rules-target','named_compilers':[],
+        **{k:os.environ[k] for k in ('LC_ALL','CARGO_NET_OFFLINE','DEB_BUILD_OPTIONS','SOURCE_DATE_EPOCH')}},indent=2)+'\n')
     census(tree,out/'inputs.json',Path('/form'))
     (out/'step.json').write_text(json.dumps({'kind':kind,'complete':True,'seed':seed})+'\n')
 

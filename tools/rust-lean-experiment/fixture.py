@@ -11,20 +11,17 @@ from inputs import census
 from package_wrapper import restore
 
 
-def build(kind,cpus):
-    tree=Path('/work/tree');out=Path('/work/result');out.mkdir();os.chdir(tree)
-    # The forwarding compiler is a real ELF, compiled separately from each form.
-    argv=['/usr/bin/rustc','--edition=2024','--emit=dep-info,link' if kind in ('whole','stage1') else '--emit=dep-info,metadata',
-          '-C','debuginfo=2','-C','link-arg=-Wl,--compress-debug-sections=zlib','--remap-path-prefix=/work=/experiment','main.rs','-o','/work/fixture-rustc']
-    run(argv,out/'compile')
-    # Put real compiler dep-info under build/, as in bootstrap.
-    (tree/'build').mkdir();shutil.copy2('/work/fixture-rustc.d',tree/'build/fixture.d')
+def finish(kind,out):
+    # build_step ran the fixture tree's debian/rules through the package builder, as for the
+    # real tree: its compile linked the forwarding compiler and, for a whole build, made
+    # bootstrap's compiler choice for the wasm targets (debian/fixture_build.py).
+    tree=Path('/work/tree')
     if kind=='whole':
         from lean.release import build_tree
         stage=Path('/work/staging');(stage/'DEBIAN').mkdir(parents=True)
         (stage/'DEBIAN/control').write_text('Package: rl541-fixture-compiler\nVersion: 1.0+lc1\nArchitecture: amd64\nMaintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>\nDescription: Small runner fixture\n')
         dest=stage/'usr/local/bin';dest.mkdir(parents=True);shutil.copy2('/work/fixture-rustc',dest/'rustc')
-        source=stage/'usr/src/rustc-1.99.1';shutil.copytree(tree,source,ignore=shutil.ignore_patterns('build'))
+        source=stage/'usr/src/rustc-1.99.1';shutil.copytree(tree,source,ignore=shutil.ignore_patterns('build','debian'))
         restored=restore(source,Path('/authored'),Path('/form'))
         (out/'rust-src-restored.json').write_text(json.dumps(restored)+'\n')
         (out/'packages').mkdir()
