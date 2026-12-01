@@ -46,9 +46,11 @@ cp /etc/ssl/certs/ca-certificates.crt "$IN/host-ca.crt"
 cat >"$IN/run.sh" <<'RUN'
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-apt-get -y update >/work/apt-update.log 2>&1
-apt-get -y --no-install-recommends build-dep "/src/$DSC" >/work/build-dep.log 2>&1 || { tail -40 /work/build-dep.log; exit 1; }
-apt-get -y --no-install-recommends install bubblewrap devscripts >>/work/build-dep.log 2>&1
+# a stalled fetch through QEMU's user networking ends with its log instead of an idle guest
+APT="-o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60 -o Acquire::Retries=3"
+timeout 1200 apt-get $APT -y update >/work/apt-update.log 2>&1 || { tail -20 /work/apt-update.log; exit 1; }
+timeout 3600 apt-get $APT -y --no-install-recommends build-dep "/src/$DSC" >/work/build-dep.log 2>&1 || { tail -40 /work/build-dep.log; exit 1; }
+timeout 1200 apt-get $APT -y --no-install-recommends install bubblewrap devscripts >>/work/build-dep.log 2>&1
 dpkg-query -W -f='${Package}\t${Version}\n' >/work/build-environment.tsv
 id -u builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 mkdir -p /work/build-root /work/out "$SPARKY_LC_SCRATCH"
