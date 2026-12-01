@@ -15,7 +15,9 @@ case $iface in '' | *[!A-Za-z0-9._-]*) exit 0 ;; esac
 unit="sparky-stereo-hotspot@$iface.service"
 case $action in
 up)
-	/usr/bin/sparky-stereo-hotspot is-ap "$iface" || exit 0
+	# an access point: its profile and NetworkManager's process are recorded at every activation (a crash of
+	# NetworkManager sends no "down", and the life may outlive one activation), then its life starts
+	/usr/bin/sparky-stereo-hotspot nm-up "$iface" "${CONNECTION_UUID:-}" || exit 0
 	systemctl start --no-block "$unit"
 	;;
 down)

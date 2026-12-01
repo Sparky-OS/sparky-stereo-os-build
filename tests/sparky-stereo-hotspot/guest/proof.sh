@@ -1247,6 +1247,9 @@ crash)
 	check "red: 0.1.5: NetworkManager has no hotspot up" sh -c '! nmcli -t -f TYPE,DEVICE connection show --active | grep -q "wireless:wlan0"'
 	check "red: 0.1.5: nothing is said (no problem kept)" none_kept
 	phone_leave; hotspot_off
+	# 0.1.5's life keeps NetworkManager's old process after the kill, so its own stop may be taken for a restart and its
+	# return bring the hotspot back: let that settle before the green
+	wait_for 90 sh -c '! systemctl is-active --quiet sparky-stereo-hotspot-return@wlan0.service'; hotspot_off
 	install_pkg
 	dpkg-query -W -f='green: sparky-stereo-hotspot ${Version}\n' sparky-stereo-hotspot >>"$LOG"
 	systemctl show -P ExecStopPost NetworkManager.service >"$R/execstoppost.txt"

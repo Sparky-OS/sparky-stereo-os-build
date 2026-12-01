@@ -17,7 +17,9 @@
     Measured with 0.1.5: no dispatcher "down" comes, the card is left serving an access point nobody can join, its
     life and Docker's rules stay, nothing said. A drop-in for NetworkManager.service runs "sparky-stereo-hotspot
     nm-stopped" after it stops; when systemd's SERVICE_RESULT is not success it marks the return of each hotspot whose
-    life ran (its profile's UUID, recorded by the life, no secret), ends that life and starts the return.
+    life ran (its profile's UUID, no secret), ends that life and starts the return. The dispatcher's "up" records the
+    profile and NetworkManager's process at every activation (nm-up), since a life can outlive one activation when
+    systemd merges a stop and a start; a mark no running return handles is replaced at a crash.
   * Where it cannot come back the person is told at once what happened and the one thing to do, as after a restart,
     in sentences of their own for a sleep and for a crash.
   * The person's switches: "Turn on again after the computer wakes" (new, set-wake on|off, on by default) and "Turn

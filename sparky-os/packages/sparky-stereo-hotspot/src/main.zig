@@ -23,7 +23,9 @@
 //                           the join check, the move to the next measured channel, the sentence at the end
 //   firewall up|down IF     the two DOCKER-USER rules alone (the unit's ExecStopPost; down also gives the internet's
 //                           device back the forwarding it had)
-//   is-ap IF                exit 0 when IF serves an access point (NetworkManager's dispatcher asks)
+//   is-ap IF                exit 0 when IF serves an access point
+//   nm-up IF UUID           NetworkManager's dispatcher, an access point up: exit 0 when IF serves one, after recording
+//                           its profile and NetworkManager's process at this activation
 //   nm-down IF UUID         NetworkManager's dispatcher, an access point gone down: exit 0 when NetworkManager itself
 //                           is going away (a restart, its upgrade) or the computer is going to sleep with it up, so
 //                           it comes back; else it was a stop, never undone, and this program's profile is forgotten
@@ -1582,7 +1584,9 @@ fn cmdNmStopped(a: Allocator) u8 {
         if (!validIface(name)) continue;
         const rec = readFile(a, apPath(a, name), 4096) orelse continue;
         const uuid = field(rec, "uuid") orelse continue;
-        if (readFile(a, returnPath(a, name), 4096) != null) continue;
+        const ret_state = bus.unitState(std.fmt.allocPrint(a, "sparky-stereo-hotspot-return@{s}.service", .{name}) catch continue);
+        // a return already running handles it (it waits for NetworkManager); a mark nothing handles is replaced
+        if (std.mem.eql(u8, ret_state, "active") or std.mem.eql(u8, ret_state, "activating")) continue;
         const life_unit = std.fmt.allocPrint(a, "sparky-stereo-hotspot@{s}.service", .{name}) catch continue;
         const life = bus.unitState(life_unit);
         if (!std.mem.eql(u8, life, "active") and !std.mem.eql(u8, life, "activating") and cmdIsAp(a, name) != 0) continue;
@@ -1683,6 +1687,20 @@ fn move(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, tried: *
     // nothing left: back on the first channel of this session
     _ = startOnce(a, bus, iface, dev, .{ .ssid = facts.ssid, .keep_secret = facts.secured, .channel = tried.items[0] }, &.{}, true);
     return null;
+}
+
+// NetworkManager's dispatcher, an access point up: exit 0 when IF serves one, after recording its profile's UUID and
+// NetworkManager's main process (no secret) at this activation: the life writes them when it starts, but a life can
+// outlive an activation (systemd merges a stop and a start), and nm-stopped and nm-down read them
+fn cmdNmUp(a: Allocator, iface: []const u8, uuid: []const u8) u8 {
+    if (cmdIsAp(a, iface) != 0) return 1;
+    var bus = nm.Bus.open(a) catch return 0;
+    defer bus.close();
+    const pid = bus.unitMainPid("NetworkManager.service");
+    if (pid != 0) _ = writeFileAtomic(a, nmPidPath(a, iface), std.fmt.allocPrint(a, "{d}\n", .{pid}) catch "");
+    if (uuid.len > 0 and std.mem.indexOfScalar(u8, uuid, '\n') == null)
+        _ = writeFileAtomic(a, apPath(a, iface), std.fmt.allocPrint(a, "uuid={s}\n", .{uuid}) catch "");
+    return 0;
 }
 
 fn cmdIsAp(a: Allocator, iface: []const u8) u8 {
@@ -1859,7 +1877,7 @@ fn cmdCable(a: Allocator, wanted: []const u8, check_only: bool) u8 {
 }
 
 fn usage(a: Allocator) u8 {
-    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status|channels [--iface IF] | cable [check] [--iface IF] | life IF | firewall up|down IF | is-ap IF | nm-down IF [UUID] | forget IF | return IF | nm-stopped | sleep-pre | sleep-post | settings | set-return on|off | set-wake on|off\n", .{});
+    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status|channels [--iface IF] | cable [check] [--iface IF] | life IF | firewall up|down IF | is-ap IF | nm-up IF [UUID] | nm-down IF [UUID] | forget IF | return IF | nm-stopped | sleep-pre | sleep-post | settings | set-return on|off | set-wake on|off\n", .{});
     return 2;
 }
 
@@ -1892,6 +1910,7 @@ fn runMain(a: Allocator, argv: []const []const u8) u8 {
     }
     if (std.mem.eql(u8, verb, "life") and argv.len == 2) return cmdLife(a, argv[1]);
     if (std.mem.eql(u8, verb, "is-ap") and argv.len == 2) return cmdIsAp(a, argv[1]);
+    if (std.mem.eql(u8, verb, "nm-up") and (argv.len == 2 or argv.len == 3)) return cmdNmUp(a, argv[1], if (argv.len == 3) argv[2] else "");
     if (std.mem.eql(u8, verb, "nm-down") and (argv.len == 2 or argv.len == 3)) return cmdNmDown(a, argv[1], if (argv.len == 3) argv[2] else "");
     if (std.mem.eql(u8, verb, "forget") and argv.len == 2) return cmdForget(a, argv[1]);
     if (std.mem.eql(u8, verb, "return") and argv.len == 2) return cmdReturn(a, argv[1]);
