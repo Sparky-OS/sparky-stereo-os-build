@@ -13,7 +13,8 @@
 //                           ssid=, psk=, channel= lines; prints channel=, width=, band=, active=, then say= lines
 //   stop [--iface IF]       the hotspot this program started on IF stops
 //   choose [--iface IF]     the dry run: what a start would choose now, from the card's own scan; changes nothing
-//   status [--iface IF]     the last start's choice and its reason
+//   status [--iface IF]     what the card serves now: another program's hotspot, this program's with its choice and
+//                           reason, or the last start of this boot (or none)
 //   life IF                 the hotspot's life (sparky-stereo-hotspot@IF.service): Docker's chain, the firewall told,
 //                           the join check, the move to the next measured channel, the sentence at the end
 //   firewall up|down IF     the two DOCKER-USER rules alone (the unit's ExecStopPost)
@@ -410,6 +411,14 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
     };
     var choice: rule.Choice = undefined;
     if (req.channel != 0) {
+        // the person's channel must be one this card may serve here (its table, read from the card); else said
+        const served = for (m.table.channels) |c| {
+            if (c.number == req.channel) break c.usable;
+        } else false;
+        if (!served) {
+            say(a, "LOCAL32", &.{num(a, req.channel)});
+            return null;
+        }
         var count: u32 = 0;
         var strongest: u8 = 0;
         for (m.nets) |n| if (rule.covers(n, req.channel)) {
@@ -471,6 +480,8 @@ fn sayChoice(a: Allocator, c: rule.Choice) void {
         .covered => say(a, "LOCAL2", &.{ num(a, c.channel), num(a, c.strongest), num(a, c.count) }),
         .chosen_by_person => if (c.count == 0) say(a, "LOCAL3", &.{num(a, c.channel)}) else say(a, "LOCAL4", &.{ num(a, c.channel), num(a, c.count) }),
     }
+    // nothing new is said unless a channel above 165 is used (many devices cannot see it there)
+    if (rule.aboveMain(c.channel)) say(a, "LOCAL29", &.{num(a, c.channel)});
 }
 
 fn cmdStart(a: Allocator, wanted: []const u8) u8 {
@@ -585,11 +596,41 @@ fn cmdChoose(a: Allocator, wanted: []const u8) u8 {
     return 0;
 }
 
+// Says what the card serves now: another program's hotspot (NetworkManager's saved profile brought up by itself, for
+// one), this program's (its choice and reason), or, when nothing serves, the last start of this program since the
+// computer started, or that there was none. Exit 0 whenever it could say; 1 only when it could not ask.
 fn cmdStatus(a: Allocator, wanted: []const u8) u8 {
-    var bus = nm.Bus.open(a) catch return 1;
+    var bus = nm.Bus.open(a) catch {
+        errOut(a, "sparky-stereo-hotspot: NetworkManager is not reachable: {s}\n", .{"no system bus"});
+        return 1;
+    };
     defer bus.close();
-    const w = findWifi(a, &bus, wanted) orelse return 1;
-    const st = readFile(a, statePath(a, w.iface), 4096) orelse return 1;
+    const w = findWifi(a, &bus, wanted) orelse {
+        say(a, "LOCAL15", &.{});
+        return 1;
+    };
+    if (!validIface(w.iface)) return 1;
+    var ap_channel: u32 = 0;
+    ap: {
+        const ifz = a.dupeZ(u8, w.iface) catch break :ap;
+        const idx = sys.if_nametoindex(ifz.ptr);
+        if (idx == 0) break :ap;
+        var link = nl.Nl.open(a) catch break :ap;
+        defer link.close();
+        const info = nl.ifaceInfo(&link, a, idx) catch break :ap;
+        if (info.iftype == nl.IFTYPE_AP) ap_channel = rule.channelOf(info.freq);
+    }
+    const ours = if (bus.activeByUuid(uuidFor(a, w.iface) catch "")) |ac| bus.activeState(ac) == nm.STATE_ACTIVATED else false;
+    if (ap_channel != 0 and !ours) {
+        out(a, "channel={d}\nstarted-by=another-program\n", .{ap_channel});
+        say(a, "LOCAL30", &.{num(a, ap_channel)});
+        if (rule.aboveMain(ap_channel)) say(a, "LOCAL29", &.{num(a, ap_channel)});
+        return 0;
+    }
+    const st = readFile(a, statePath(a, w.iface), 4096) orelse {
+        say(a, "LOCAL31", &.{w.iface});
+        return 0;
+    };
     out(a, "{s}", .{st});
     const ch = std.fmt.parseInt(u32, field(st, "channel") orelse "0", 10) catch 0;
     const kind = field(st, "kind") orelse "";
@@ -646,6 +687,7 @@ fn cmdLife(base: Allocator, iface: []const u8) u8 {
     if (std.mem.eql(u8, kind, "person") and !std.mem.eql(u8, field(st0, "count") orelse "0", "0")) keep(base, "covered", "LOCAL4", &.{ num(base, channel), field(st0, "count") orelse "0" }, "{\"severity\":\"degraded\"}");
     if (std.mem.eql(u8, field(st0, "band") orelse "a", "bg")) keep(base, "band24", "LOCAL5", &.{num(base, channel)}, "{\"severity\":\"notice\"}");
     if (std.mem.eql(u8, field(st0, "uplink") orelse "", "same")) keep(base, "no-uplink", "LOCAL8", &.{}, "{\"severity\":\"degraded\"}");
+    if (rule.aboveMain(channel)) keep(base, "above165", "LOCAL29", &.{num(base, channel)}, "{\"severity\":\"notice\"}");
 
     var tried: std.ArrayList(u32) = .empty;
     var tried_free: bool = std.mem.eql(u8, kind, "free");
@@ -721,11 +763,12 @@ fn cmdLife(base: Allocator, iface: []const u8) u8 {
             continue;
         };
         keep(base, "moved", "LOCAL10", &.{ num(base, channel), num(base, moved) }, "{\"severity\":\"degraded\"}");
+        if (rule.aboveMain(moved)) keep(base, "above165", "LOCAL29", &.{num(base, moved)}, "{\"severity\":\"notice\"}") else clear("above165");
         channel = moved;
         peers.clearRetainingCapacity();
         not_ap_since = 0;
     }
-    for ([_][*:0]const u8{ "covered", "band24", "no-uplink", "firewall", "moved" }) |k| clear(k);
+    for ([_][*:0]const u8{ "covered", "band24", "no-uplink", "firewall", "moved", "above165" }) |k| clear(k);
     return 0;
 }
 

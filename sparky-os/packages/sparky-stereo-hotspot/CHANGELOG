@@ -1,4 +1,16 @@
 -------------------------------------------------------------------------------
+  Version 0.1.1 (2026-12-01)
+-------------------------------------------------------------------------------
+  * The channel rule (row 1016, decided in review after the station's MT7922 listed 169 to 177 as free and 0.1.0
+    chose 177, above where a phone of 2019 scans): 165 first, then 161 down to 149, then 48 down to 36; a channel
+    above 165 (169 to 177, the 5.9 GHz block many devices cannot use) only after every one of those failed this
+    session's join check or start, or when the person chose it, and then said ("Channel N lies above 165 ..."), also
+    kept while such a channel is in use; the rule's tests read the station's own dry run as a fixture
+  * A channel the person chose that this card cannot serve here is said plainly before any start
+  * status says what the card serves now: a hotspot another program started (NetworkManager's saved one, for
+    instance: "This hotspot was started by another program; its channel is N."), this program's with its reason, or
+    that none was started since the computer started; exit 0 whenever it could say
+-------------------------------------------------------------------------------
   Version 0.1.0 (2026-11-30)
 -------------------------------------------------------------------------------
   * First version (row 1016). The hotspot's start (sparky-stereo-hotspot start, from the network applet through pkexec

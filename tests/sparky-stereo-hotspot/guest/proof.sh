@@ -297,6 +297,56 @@ pkexec)
 	runuser -u tester -- pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot stop --iface wlan0 >"$R/stop.txt" 2>&1
 	check "and stops it" wait_for 15 not is_ap
 	;;
+foreign)
+	# the station's case (continuation 2): the saved hotspot brought up by NetworkManager itself, not by the engine
+	install_pkg; radios; uplink
+	iw phy phy0 channels >"$R/channels.txt" 2>&1
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-none.txt" 2>&1; echo "exit $?" >>"$R/status-none.txt"
+	check "no start yet: status says so and ends well" grep -qx "exit 0" "$R/status-none.txt"
+	check "no start yet: said" grep -q "^say=No hotspot has been started on wlan0 since this computer started.$" "$R/status-none.txt"
+	nmcli connection add type wifi ifname wlan0 con-name hs-saved ssid hs-saved mode ap 802-11-wireless.band a \
+		802-11-wireless.channel 165 ipv4.method shared wifi-sec.key-mgmt wpa-psk wifi-sec.psk test-pass-1016 >"$R/saved.txt" 2>&1
+	nmcli connection up hs-saved >>"$R/saved.txt" 2>&1
+	check "the saved hotspot is up, brought up by NetworkManager" wait_for 30 is_ap
+	check "the engine's life follows it" wait_for 15 unit_active
+	# red: 0.1.0's status for the same hotspot (the station's look stopped here)
+	red=$(ls /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb 2>/dev/null)
+	if [ -n "$red" ]; then
+		mkdir -p /run/red && dpkg-deb -x "$red" /run/red
+		SPARKY_STEREO_PROBLEMS_CATALOG=/run/red/usr/lib/systemd/catalog /run/red/usr/bin/sparky-stereo-hotspot status --iface wlan0 >"$R/status-red.txt" 2>&1
+		echo "exit $?" >>"$R/status-red.txt"
+		check "red: 0.1.0's status ends with an error" sh -c '! grep -qx "exit 0" "$R/status-red.txt"'
+		check "red: and says nothing" sh -c '! grep -q "^say=" "$R/status-red.txt"'
+	fi
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-foreign.txt" 2>&1; echo "exit $?" >>"$R/status-foreign.txt"
+	check "status ends well" grep -qx "exit 0" "$R/status-foreign.txt"
+	check "status says another program started it, on 165" grep -q "^say=This hotspot was started by another program; its channel is 165.$" "$R/status-foreign.txt"
+	bash /run/kit-copy/station-step.sh look wlan0 >"$R/look.txt" 2>&1
+	check "the station step's look reaches its last part" grep -q "^== the unit's journal" "$R/look.txt"
+	check "and shows the two Docker rules" grep -q "^== Docker's DOCKER-USER rules of the hotspot: 2$" "$R/look.txt"
+	nmcli connection down hs-saved >>"$R/saved.txt" 2>&1
+	check "the life ends with it" wait_for 15 not unit_active
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-after.txt" 2>&1; echo "exit $?" >>"$R/status-after.txt"
+	check "afterwards: status still ends well" grep -qx "exit 0" "$R/status-after.txt"
+	;;
+person-channel)
+	install_pkg; radios
+	iw phy phy0 channels >"$R/channels.txt" 2>&1
+	# 52 is a radar channel under Brazil's rules: the card may not start a hotspot there
+	hs_start x start-52.txt 52
+	check "a channel the card cannot serve: said before any start" grep -q "^say=The hotspot could not start: this card cannot serve a hotspot on channel 52 here." "$R/start-52.txt"
+	check "the start ends with an error" sh -c '! grep -qx "exit 0" "$R/start-52.txt"'
+	check "nothing started" not is_ap
+	# 177: said the same way when this radio lists no usable 177; served and said as above 165 when it does
+	hs_start x start-177.txt 177
+	if grep -q "5885 MHz \[177\]" "$R/channels.txt" && ! sed -n '/\[177\]/,/MHz \[/p' "$R/channels.txt" | grep -qi "disabled\|no ir\|radar"; then
+		check "177 served when chosen" grep -qx "channel=177" "$R/start-177.txt"
+		check "177 said as above 165" grep -q "^say=Channel 177 lies above 165" "$R/start-177.txt"
+	else
+		check "177 not in this radio's table: said" grep -q "^say=The hotspot could not start: this card cannot serve a hotspot on channel 177 here." "$R/start-177.txt"
+	fi
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	;;
 *)
 	say "unknown scenario $SCEN"
 	;;
