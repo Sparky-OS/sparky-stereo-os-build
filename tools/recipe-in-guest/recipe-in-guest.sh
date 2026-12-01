@@ -46,8 +46,11 @@ cp /etc/ssl/certs/ca-certificates.crt "$IN/host-ca.crt"
 cat >"$IN/run.sh" <<'RUN'
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-# a stalled fetch through QEMU's user networking ends with its log instead of an idle guest
-APT="-o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60 -o Acquire::Retries=3"
+# no IPv6 route here: an IPv6 connect fails at once, so every client (the gate's fetches too) takes IPv4
+sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 || true
+# IPv4 only (QEMU's user networking behind Docker's bridge has no IPv6 route, and a mirror's IPv6 address hung the fetch);
+# a stalled fetch ends with its log instead of an idle guest
+APT="-o Acquire::ForceIPv4=true -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60 -o Acquire::Retries=3"
 timeout 1200 apt-get $APT -y update >/work/apt-update.log 2>&1 || { tail -20 /work/apt-update.log; exit 1; }
 timeout 3600 apt-get $APT -y --no-install-recommends build-dep "/src/$DSC" >/work/build-dep.log 2>&1 || { tail -40 /work/build-dep.log; exit 1; }
 timeout 1200 apt-get $APT -y --no-install-recommends install bubblewrap devscripts >>/work/build-dep.log 2>&1
