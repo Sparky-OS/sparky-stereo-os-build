@@ -1,0 +1,788 @@
+Description: A paired device asks for a link: the network both are on, or the edition's hotspot, negotiated
+ Sparky Stereo OS (row 1016). The plugin kdeconnect_hotspot receives kdeconnect.hotspot.request from a paired
+ device: the channels its Wi-Fi can use (or only its bands, or nothing when it cannot say), how it reaches this
+ computer and its link there, and the path the person chose. It keeps the network both are on when the device's
+ link there is not limited (under 100 Mbit/s or at or under -73 dBm is limited, the Flat Headset app's boundary),
+ else starts sparky-stereo-hotspot through pkexec with KDE's own hotspot settings and the device's line, and
+ answers that device only (kdeconnect.hotspot) with the name, the security, the password, the band, the channel,
+ the width, the generations and this card's own offer; no Wi-Fi both can use is answered with the USB cable
+ (Daniel, 2026-12-01: "no compatible wifi, please connect usb cable"). A stop request stops the hotspot it started.
+ KDE Connect's core gives no plugin a packet of an unpaired device; the plugin never asks for a pairing. Test:
+ tests/hotspotplugintest.cpp (KDE Connect's TestDevice, PluginLoader and the core's own receiving slot).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os (queue row 1016)
+Bug-Upstream: none found: invent.kde.org network/kdeconnect-kde and network/kdeconnect-android merge requests searched for "hotspot" and "wifi" on 2026-12-01 (related, not the same: kdeconnect-kde !604 "Implementing link priorities", kdeconnect-android !642 "Allow custom devices to connect across different subnets")
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-12-01
+---
+diff --git a/plugins/CMakeLists.txt b/plugins/CMakeLists.txt
+index 6e11350..80ca772 100644
+--- a/plugins/CMakeLists.txt
++++ b/plugins/CMakeLists.txt
+@@ -42,6 +42,8 @@ if(${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
+     endif()
+     add_subdirectory(shareinputdevices)
+     add_subdirectory(shareinputdevicesremote)
++    # Sparky Stereo OS (row 1016): a paired device asks for a link (the network both are on, or the hotspot)
++    add_subdirectory(hotspot)
+ endif()
+ 
+ if(NOT APPLE)
+diff --git a/plugins/hotspot/CMakeLists.txt b/plugins/hotspot/CMakeLists.txt
+new file mode 100644
+index 0000000..a1bac30
+--- /dev/null
++++ b/plugins/hotspot/CMakeLists.txt
+@@ -0,0 +1,7 @@
++kdeconnect_add_plugin(kdeconnect_hotspot SOURCES hotspotplugin.cpp hotspotpath.cpp)
++target_link_libraries(kdeconnect_hotspot
++    kdeconnectcore
++    Qt::DBus
++    KF6::ConfigCore
++    KF6::CoreAddons
++)
+diff --git a/plugins/hotspot/hotspotpath.cpp b/plugins/hotspot/hotspotpath.cpp
+new file mode 100644
+index 0000000..b3cdc56
+--- /dev/null
++++ b/plugins/hotspot/hotspotpath.cpp
+@@ -0,0 +1,79 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#include "hotspotpath.h"
++
++namespace HotspotPath
++{
++QString name(Path path)
++{
++    switch (path) {
++    case Path::Shared:
++        return QStringLiteral("shared");
++    case Path::Hotspot:
++        return QStringLiteral("hotspot");
++    case Path::Usb:
++        return QStringLiteral("usb");
++    }
++    return QStringLiteral("hotspot");
++}
++
++bool parseChoice(const QString &text, Path *chosen)
++{
++    if (text == QLatin1String("shared")) {
++        *chosen = Path::Shared;
++        return true;
++    }
++    if (text == QLatin1String("hotspot")) {
++        *chosen = Path::Hotspot;
++        return true;
++    }
++    if (text == QLatin1String("usb")) {
++        *chosen = Path::Usb;
++        return true;
++    }
++    return false;
++}
++
++Report reportFrom(const QVariantMap &link)
++{
++    Report r;
++    r.requestOverLan = link.value(QStringLiteral("sharedNetwork"), false).toBool();
++    const QVariantMap wifi = link.value(QStringLiteral("wifi")).toMap();
++    if (!wifi.isEmpty()) {
++        r.wifiKnown = true;
++        r.rxMbps = wifi.value(QStringLiteral("rxMbps"), -1).toInt();
++        r.rssi = wifi.value(QStringLiteral("rssi"), 0).toInt();
++    }
++    r.usbUp = link.value(QStringLiteral("usb"), false).toBool();
++    return r;
++}
++
++bool sharedLimited(const Report &report)
++{
++    if (!report.wifiKnown || report.rxMbps <= 0) {
++        return true;
++    }
++    return report.rxMbps < 100 || (report.rssi != 0 && report.rssi <= -73);
++}
++
++Decision choose(const Report &report, bool personChose, Path personPath)
++{
++    if (personChose) {
++        return {personPath, QStringLiteral("the person's choice")};
++    }
++    if (report.requestOverLan && !sharedLimited(report)) {
++        return {Path::Shared, QStringLiteral("the network both are on: the device's link there is %1 Mbit/s at %2 dBm").arg(report.rxMbps).arg(report.rssi)};
++    }
++    if (!report.requestOverLan) {
++        return {Path::Hotspot, QStringLiteral("no network both are on")};
++    }
++    if (!report.wifiKnown) {
++        return {Path::Hotspot, QStringLiteral("the device could not read its link on the network both are on")};
++    }
++    return {Path::Hotspot, QStringLiteral("the device's link on the network both are on is limited (%1 Mbit/s at %2 dBm)").arg(report.rxMbps).arg(report.rssi)};
++}
++}
+diff --git a/plugins/hotspot/hotspotpath.h b/plugins/hotspot/hotspotpath.h
+new file mode 100644
+index 0000000..d8b7050
+--- /dev/null
++++ b/plugins/hotspot/hotspotpath.h
+@@ -0,0 +1,47 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#pragma once
++
++#include <QString>
++#include <QVariantMap>
++
++// Which way a paired device and this computer reach each other for a stream (Sparky Stereo OS, row 1016).
++// Daniel, 2026-12-01: "deault is the best option for both, users don't like to be tied to cables"; the cable is
++// offered only when no wireless path works, and the person can choose any path.
++namespace HotspotPath
++{
++enum class Path { Shared, Hotspot, Usb };
++
++QString name(Path path);
++// "automatic", "shared", "hotspot" or "usb"; anything else is automatic
++bool parseChoice(const QString &text, Path *chosen);
++
++struct Report {
++    bool requestOverLan = false; // the device reached this computer over a network both are on (its Wi-Fi, through a
++                                 // router): the device knows which of its interfaces carried the request
++    bool wifiKnown = false; // the device could read its Wi-Fi link
++    int rxMbps = -1; // the device's receive link rate on that network, as its platform reads it
++    int rssi = 0; // dBm
++    bool usbUp = false; // a cable link is up (USB tethering)
++};
++
++// link: {"sharedNetwork": bool, "wifi": {"standard", "frequency", "rxMbps", "txMbps", "rssi"}, "usb": bool}
++Report reportFrom(const QVariantMap &link);
++
++// The shared network is limited when the device's link on it is under 100 Mbit/s or its signal is at or under
++// -73 dBm: the boundary the Flat Headset app already uses for the stream's format (HeadsetLinkPolicy)
++bool sharedLimited(const Report &report);
++
++struct Decision {
++    Path path;
++    QString reason; // why, in words for the log and the answer
++};
++
++// automatic: the shared network when the request came over it and its link is not limited, else the hotspot (the
++// engine then says when no Wi-Fi both can use exists, and the cable is offered); a person's choice is kept as made
++Decision choose(const Report &report, bool personChose, Path personPath);
++}
+diff --git a/plugins/hotspot/hotspotplugin.cpp b/plugins/hotspot/hotspotplugin.cpp
+new file mode 100644
+index 0000000..5998d9e
+--- /dev/null
++++ b/plugins/hotspot/hotspotplugin.cpp
+@@ -0,0 +1,258 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#include "hotspotplugin.h"
++
++#include "hotspotpath.h"
++
++#include <KConfigGroup>
++#include <KPluginFactory>
++#include <KSharedConfig>
++#include <KUser>
++
++#include <QRandomGenerator>
++
++#include <core/device.h>
++
++#include "plugin_hotspot_debug.h"
++
++K_PLUGIN_CLASS_WITH_JSON(HotspotPlugin, "kdeconnect_hotspot.json")
++
++namespace
++{
++// The engine's restricted entry (polkit action org.sparkylinux.sparkystereo.hotspot.start: an active local session
++// starts it without a window); SPARKY_STEREO_HOTSPOT_ENGINE replaces the whole command line for the tests
++QStringList engineCommand(const QString &verb)
++{
++    const QString test = qEnvironmentVariable("SPARKY_STEREO_HOTSPOT_ENGINE");
++    if (!test.isEmpty()) {
++        return {test, verb};
++    }
++    return {QStringLiteral("pkexec"), QStringLiteral("/usr/libexec/sparky-stereo-hotspot/pkexec-hotspot"), verb};
++}
++
++QString cliProgram()
++{
++    const QString test = qEnvironmentVariable("SPARKY_STEREO_HOTSPOT_CLI");
++    return test.isEmpty() ? QStringLiteral("sparky-stereo-hotspot") : test;
++}
++
++// KDE's own hotspot settings (plasma-nm, libs/editor/configuration.cpp): the same name, password and channel the
++// network applet's button uses, with the same defaults, so the device and the button bring up the same hotspot
++struct Settings {
++    QString name;
++    QString password;
++    int channel = 0;
++};
++
++Settings kdeHotspotSettings()
++{
++    KSharedConfigPtr config = KSharedConfig::openConfig(QStringLiteral("plasma-nm"));
++    KConfigGroup grp(config, QStringLiteral("General"));
++    Settings s;
++    const QString defaultName = KUser().loginName() + QLatin1String("-hotspot");
++    s.name = grp.readEntry(QStringLiteral("HotspotName"), defaultName);
++    QString pwd = grp.readEntry(QStringLiteral("HotspotPassword"), QString());
++    if (pwd.isNull()) {
++        // plasma-nm's own default: 26 random hexadecimal digits, saved where plasma-nm keeps it
++        for (int i = 0; i < 26; ++i) {
++            pwd += QString::number(QRandomGenerator::global()->bounded(16), 16).toUpper();
++        }
++        grp.writeEntry(QStringLiteral("HotspotPassword"), pwd, KConfigBase::Notify);
++        grp.sync();
++    }
++    s.password = pwd;
++    s.channel = grp.readEntry(QStringLiteral("HotspotChannel"), 0);
++    return s;
++}
++
++QVariantList numbers(const QString &text)
++{
++    QVariantList list;
++    const QStringList parts = text.split(QLatin1Char(' '), Qt::SkipEmptyParts);
++    for (const QString &p : parts) {
++        bool ok = false;
++        const int n = p.toInt(&ok);
++        if (ok) {
++            list << n;
++        }
++    }
++    return list;
++}
++}
++
++HotspotPlugin::~HotspotPlugin()
++{
++    if (m_engine) {
++        m_engine->kill();
++    }
++}
++
++QString HotspotPlugin::dbusPath() const
++{
++    return QLatin1String("/modules/kdeconnect/devices/%1/hotspot").arg(device()->id());
++}
++
++void HotspotPlugin::receivePacket(const NetworkPacket &np)
++{
++    if (np.type() != PACKET_TYPE_HOTSPOT_REQUEST) {
++        return;
++    }
++    const QString action = np.get<QString>(QStringLiteral("action"));
++    if (action == QLatin1String("start")) {
++        start(np);
++    } else if (action == QLatin1String("stop")) {
++        stop();
++    } else {
++        qCWarning(KDECONNECT_PLUGIN_HOTSPOT) << "unknown hotspot request" << action << "from" << device()->name();
++    }
++}
++
++// What this card may serve here, read from the card (sparky-stereo-hotspot channels): the computer's side of the
++// negotiation, sent with every answer
++QVariantMap HotspotPlugin::offer() const
++{
++    QProcess p;
++    p.start(cliProgram(), {QStringLiteral("channels")});
++    QVariantMap pc;
++    if (!p.waitForFinished(5000) || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
++        pc.insert(QStringLiteral("known"), false);
++        return pc;
++    }
++    const QStringList lines = QString::fromUtf8(p.readAllStandardOutput()).split(QLatin1Char('\n'));
++    pc.insert(QStringLiteral("known"), true);
++    for (const QString &line : lines) {
++        if (line.startsWith(QLatin1String("channels="))) {
++            pc.insert(QStringLiteral("channels"), numbers(line.mid(9)));
++        } else if (line.startsWith(QLatin1String("widths="))) {
++            pc.insert(QStringLiteral("widths"), numbers(line.mid(7)));
++        } else if (line.startsWith(QLatin1String("standards="))) {
++            pc.insert(QStringLiteral("standards"), line.mid(10).split(QLatin1Char(' '), Qt::SkipEmptyParts));
++        }
++    }
++    return pc;
++}
++
++// The engine's request: KDE's name, password and channel, then this device's line: the channels it named, or only its
++// bands, or an empty line when it could not say (then the engine starts nothing on a guess)
++QStringList HotspotPlugin::requestLines(const NetworkPacket &np) const
++{
++    const Settings s = kdeHotspotSettings();
++    QStringList lines{QStringLiteral("ssid=") + s.name, QStringLiteral("psk=") + s.password, QStringLiteral("channel=") + QString::number(s.channel)};
++    const QVariantList channels = np.get<QVariantList>(QStringLiteral("channels"));
++    const QVariantList bands = np.get<QVariantList>(QStringLiteral("bands"));
++    if (!channels.isEmpty()) {
++        QStringList c;
++        for (const QVariant &v : channels) {
++            c << QString::number(v.toInt());
++        }
++        lines << QStringLiteral("device-channels=") + c.join(QLatin1Char(' '));
++    } else if (!bands.isEmpty()) {
++        QStringList b;
++        for (const QVariant &v : bands) {
++            b << v.toString();
++        }
++        lines << QStringLiteral("device-bands=") + b.join(QLatin1Char(' '));
++    } else {
++        lines << QStringLiteral("device-channels=");
++    }
++    return lines;
++}
++
++void HotspotPlugin::start(const NetworkPacket &np)
++{
++    if (m_engine) {
++        qCDebug(KDECONNECT_PLUGIN_HOTSPOT) << "a start is already running for" << device()->name();
++        return;
++    }
++    HotspotPath::Path chosen = HotspotPath::Path::Hotspot;
++    const bool personChose = HotspotPath::parseChoice(np.get<QString>(QStringLiteral("path")), &chosen);
++    const HotspotPath::Report report = HotspotPath::reportFrom(np.get<QVariantMap>(QStringLiteral("link")));
++    const HotspotPath::Decision decision = HotspotPath::choose(report, personChose, chosen);
++    qCInfo(KDECONNECT_PLUGIN_HOTSPOT) << device()->name() << "path" << HotspotPath::name(decision.path) << ":" << decision.reason;
++    if (decision.path != HotspotPath::Path::Hotspot) {
++        answer({{QStringLiteral("state"), HotspotPath::name(decision.path)},
++                {QStringLiteral("path"), HotspotPath::name(decision.path)},
++                {QStringLiteral("reason"), decision.reason}});
++        return;
++    }
++    const QStringList command = engineCommand(QStringLiteral("start"));
++    m_engine = new QProcess(this);
++    m_engine->setProcessChannelMode(QProcess::SeparateChannels);
++    connect(m_engine, &QProcess::finished, this, [this, reason = decision.reason](int code, QProcess::ExitStatus status) {
++        QVariantMap body{{QStringLiteral("path"), QStringLiteral("hotspot")}, {QStringLiteral("reason"), reason}};
++        const QStringList lines = QString::fromUtf8(m_engine->readAllStandardOutput()).split(QLatin1Char('\n'));
++        QStringList said;
++        for (const QString &line : lines) {
++            const int eq = line.indexOf(QLatin1Char('='));
++            if (eq < 0) {
++                continue;
++            }
++            const QString key = line.left(eq);
++            const QString value = line.mid(eq + 1);
++            if (key == QLatin1String("say")) {
++                said << value;
++            } else if (key == QLatin1String("channel") || key == QLatin1String("width")) {
++                body.insert(key, value.toInt());
++            } else if (key == QLatin1String("band")) {
++                body.insert(key, value);
++            } else if (key == QLatin1String("standards")) {
++                body.insert(key, value.split(QLatin1Char(' '), Qt::SkipEmptyParts));
++            }
++        }
++        body.insert(QStringLiteral("message"), said.join(QLatin1Char(' ')));
++        if (status == QProcess::NormalExit && code == 0) {
++            const Settings s = kdeHotspotSettings();
++            m_startedHere = true;
++            body.insert(QStringLiteral("state"), QStringLiteral("up"));
++            body.insert(QStringLiteral("ssid"), s.name);
++            body.insert(QStringLiteral("security"), s.password.isEmpty() ? QStringLiteral("open") : QStringLiteral("wpa-psk"));
++            body.insert(QStringLiteral("password"), s.password);
++        } else if (status == QProcess::NormalExit && code == 3) {
++            // no Wi-Fi both can use, or the device could not say: the cable (Daniel: "no compatible wifi, please
++            // connect usb cable")
++            body.insert(QStringLiteral("state"), QStringLiteral("no-compatible"));
++            body.insert(QStringLiteral("path"), QStringLiteral("usb"));
++        } else {
++            body.insert(QStringLiteral("state"), QStringLiteral("failed"));
++            if (said.isEmpty()) {
++                body.insert(QStringLiteral("message"), QString::fromUtf8(m_engine->readAllStandardError()).trimmed());
++            }
++        }
++        m_engine->deleteLater();
++        m_engine = nullptr;
++        answer(body);
++    });
++    m_engine->start(command.first(), command.mid(1));
++    m_engine->write(requestLines(np).join(QLatin1Char('\n')).toUtf8() + '\n');
++    m_engine->closeWriteChannel();
++}
++
++// The end of the casting: the hotspot this plugin started for this device stops; the device goes back to its own
++// network by itself (Daniel, 2026-11-29: "achivable by simply disabling the hotspot")
++void HotspotPlugin::stop()
++{
++    if (!m_startedHere) {
++        answer({{QStringLiteral("state"), QStringLiteral("stopped")}});
++        return;
++    }
++    const QStringList command = engineCommand(QStringLiteral("stop"));
++    const int code = QProcess::execute(command.first(), command.mid(1));
++    m_startedHere = false;
++    answer({{QStringLiteral("state"), code == 0 ? QStringLiteral("stopped") : QStringLiteral("failed")}});
++}
++
++void HotspotPlugin::answer(QVariantMap body)
++{
++    body.insert(QStringLiteral("pc"), offer());
++    NetworkPacket np(PACKET_TYPE_HOTSPOT, body);
++    sendPacket(np);
++    body.remove(QStringLiteral("password"));
++    Q_EMIT answered(body);
++}
++
++#include "hotspotplugin.moc"
++#include "moc_hotspotplugin.cpp"
+diff --git a/plugins/hotspot/hotspotplugin.h b/plugins/hotspot/hotspotplugin.h
+new file mode 100644
+index 0000000..0fa461c
+--- /dev/null
++++ b/plugins/hotspot/hotspotplugin.h
+@@ -0,0 +1,51 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#pragma once
++
++#include <QPointer>
++#include <QProcess>
++#include <QVariantMap>
++
++#include <core/kdeconnectplugin.h>
++
++#define PACKET_TYPE_HOTSPOT_REQUEST QStringLiteral("kdeconnect.hotspot.request")
++#define PACKET_TYPE_HOTSPOT QStringLiteral("kdeconnect.hotspot")
++
++// Sparky Stereo OS (row 1016): a paired device asks for a link to this computer (the Flat Headset app or the VR one,
++// before a stream). The way is negotiated, never assumed on either side (Daniel, 2026-12-01: "our programs negotiate,
++// not the link"; "the pc also might have different harware"): the device says what its Wi-Fi can use and how it is
++// linked now; this computer keeps the network both are on when that link is good, else starts the edition's hotspot
++// (sparky-stereo-hotspot, through pkexec, on the highest free channel the device named) and answers this device only
++// with the name, the security, the password, the band, the channel, the width and the generations. When no Wi-Fi both
++// can use exists, the answer says so and offers the USB cable. KDE Connect delivers packets only from paired devices
++// (Device::privateReceivedPacket), and this plugin never asks for a pairing.
++class HotspotPlugin : public KdeConnectPlugin
++{
++    Q_OBJECT
++    Q_CLASSINFO("D-Bus Interface", "org.kde.kdeconnect.device.hotspot")
++
++public:
++    using KdeConnectPlugin::KdeConnectPlugin;
++    ~HotspotPlugin() override;
++
++    void receivePacket(const NetworkPacket &np) override;
++    QString dbusPath() const override;
++
++Q_SIGNALS:
++    // the answer this computer sent the device (the password left out), for tests and for whoever watches on D-Bus
++    Q_SCRIPTABLE void answered(const QVariantMap &answer);
++
++private:
++    void start(const NetworkPacket &np);
++    void stop();
++    void answer(QVariantMap body);
++    QVariantMap offer() const;
++    QStringList requestLines(const NetworkPacket &np) const;
++
++    QPointer<QProcess> m_engine;
++    bool m_startedHere = false;
++};
+diff --git a/plugins/hotspot/kdeconnect_hotspot.json b/plugins/hotspot/kdeconnect_hotspot.json
+new file mode 100644
+index 0000000..c47057f
+--- /dev/null
++++ b/plugins/hotspot/kdeconnect_hotspot.json
+@@ -0,0 +1,40 @@
++{
++    "$schema": "../kdeconnect.schema.json",
++    "KPlugin": {
++        "Authors": [
++            {
++                "Email": "Capitain_Jack@yahoo.com",
++                "Name": "Daniel Campos Ramos"
++            }
++        ],
++        "Description": "Give a paired device a link to this computer: the network both are on, or this computer's hotspot",
++        "Description[de]": "Einem gekoppelten Gerät eine Verbindung zu diesem Computer geben: das Netz, in dem beide sind, oder den Hotspot dieses Computers",
++        "Description[es]": "Dar a un dispositivo emparejado un enlace con este ordenador: la red en la que están los dos, o el punto de acceso de este ordenador",
++        "Description[fr]": "Donner à un appareil associé une liaison avec cet ordinateur : le réseau où sont les deux, ou le point d'accès de cet ordinateur",
++        "Description[ja]": "ペアリングした機器にこのコンピューターへの接続を渡します: 両方がつながっているネットワーク、またはこのコンピューターのホットスポット",
++        "Description[ko]": "페어링한 기기에 이 컴퓨터로의 연결을 제공합니다: 두 기기가 함께 있는 네트워크 또는 이 컴퓨터의 핫스팟",
++        "Description[pl]": "Daj sparowanemu urządzeniu połączenie z tym komputerem: sieć, w której są oba, albo hotspot tego komputera",
++        "Description[pt_BR]": "Dar a um dispositivo pareado uma ligação com este computador: a rede em que os dois estão, ou o ponto de acesso deste computador",
++        "Description[zh_CN]": "为已配对的设备提供到这台电脑的连接：双方所在的网络，或这台电脑的热点",
++        "Description[zh_TW]": "為已配對的裝置提供到這台電腦的連線：雙方所在的網路，或這台電腦的熱點",
++        "EnabledByDefault": true,
++        "Icon": "network-wireless-hotspot",
++        "License": "GPL",
++        "Name": "Hotspot",
++        "Name[de]": "Hotspot",
++        "Name[es]": "Punto de acceso",
++        "Name[fr]": "Point d'accès",
++        "Name[ja]": "ホットスポット",
++        "Name[ko]": "핫스팟",
++        "Name[pl]": "Hotspot",
++        "Name[pt_BR]": "Ponto de acesso",
++        "Name[zh_CN]": "热点",
++        "Name[zh_TW]": "熱點"
++    },
++    "X-KdeConnect-OutgoingPacketType": [
++        "kdeconnect.hotspot"
++    ],
++    "X-KdeConnect-SupportedPacketType": [
++        "kdeconnect.hotspot.request"
++    ]
++}
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 3e3cf8f..5dffc1e 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -22,6 +22,11 @@ ecm_add_test(pluginloadtest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
+ ecm_add_test(sendfiletest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
+ target_sources(sendfiletest PRIVATE testdevice.cpp)
+ ecm_add_test(smshelpertest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
++if(${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
++    # Sparky Stereo OS (row 1016): the hotspot plugin through the core, with a phone's link and a stand-in engine
++    ecm_add_test(hotspotplugintest.cpp LINK_LIBRARIES ${kdeconnect_libraries} KF6::ConfigCore)
++    target_sources(hotspotplugintest PRIVATE testdevice.cpp)
++endif()
+ if (WIN32 OR APPLE)
+     ecm_add_test(mdnstest.cpp LINK_LIBRARIES ${kdeconnect_libraries})
+ endif()
+diff --git a/tests/hotspotplugintest.cpp b/tests/hotspotplugintest.cpp
+new file mode 100644
+index 0000000..57342c8
+--- /dev/null
++++ b/tests/hotspotplugintest.cpp
+@@ -0,0 +1,217 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++// Sparky Stereo OS (row 1016): the hotspot plugin with KDE Connect's own test devices. A paired phone (a TestDevice,
++// which records what this computer sends it) gets the plugin from KDE Connect's PluginLoader and its requests; an
++// unpaired one sends a request through the core's own receiving slot (Device::privateReceivedPacket), which gives it to
++// no plugin. A stand-in engine reads the request on standard input and answers as sparky-stereo-hotspot does.
++// (DeviceLink is not exported by kdeconnectcore, so a test cannot make a link of a phone's identity.)
++
++#include <QDir>
++#include <QFile>
++#include <QSignalSpy>
++#include <QStandardPaths>
++#include <QTemporaryDir>
++#include <QTest>
++
++#include <KConfigGroup>
++#include <KSharedConfig>
++
++#include "core/pluginloader.h"
++#include "testdevice.h"
++#include "core/daemon.h"
++#include "core/kdeconnectconfig.h"
++#include "core/device.h"
++#include "core/kdeconnectplugin.h"
++#include "testdaemon.h"
++
++namespace
++{
++const QString PHONE = QStringLiteral("hotspottestphone1016");
++const QString STRANGER = QStringLiteral("hotspottestunpaired1016");
++DeviceInfo phoneInfo(const QString &id)
++{
++    return DeviceInfo(id, QSslCertificate(), QStringLiteral("Test phone"), DeviceType::Phone, NetworkPacket::s_protocolVersion,
++                      {QStringLiteral("kdeconnect.hotspot")}, {QStringLiteral("kdeconnect.hotspot.request")});
++}
++}
++
++class HotspotPluginTest : public QObject
++{
++    Q_OBJECT
++public:
++    HotspotPluginTest()
++    {
++        QStandardPaths::setTestModeEnabled(true);
++        m_daemon = new TestDaemon;
++    }
++
++private Q_SLOTS:
++    void initTestCase()
++    {
++        QVERIFY(m_dir.isValid());
++        // the stand-in engine: keeps each request, answers by what the request says (as sparky-stereo-hotspot does)
++        writeScript(QStringLiteral("engine"),
++                    "#!/bin/sh\n"
++                    "d=$(dirname \"$0\")\n"
++                    "if [ \"$1\" = stop ]; then : >\"$d/stopped\"; exit 0; fi\n"
++                    "n=$(ls \"$d\" | grep -c '^request-')\n"
++                    "cat >\"$d/request-$n\"\n"
++                    "if grep -qx 'device-channels=' \"$d/request-$n\"; then\n"
++                    "  echo 'say=No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use.'; exit 3; fi\n"
++                    "if grep -qx 'device-channels=52 56' \"$d/request-$n\"; then\n"
++                    "  echo 'say=No compatible Wi-Fi: the device that asked and this computer'\"'\"'s Wi-Fi card have no channel in common.'; exit 3; fi\n"
++                    "printf 'channel=161\\nwidth=80\\nband=a\\nstandards=n ac ax\\nsay=The hotspot is on channel 161, 80 MHz wide: no other network covers it.\\n'\n");
++        writeScript(QStringLiteral("cli"),
++                    "#!/bin/sh\n"
++                    "printf 'channels=1 6 11 36 40 44 48 149 153 157 161 165\\nwidths=20 40 80\\nstandards=n ac ax\\n'\n");
++        qputenv("SPARKY_STEREO_HOTSPOT_ENGINE", m_dir.filePath(QStringLiteral("engine")).toUtf8());
++        qputenv("SPARKY_STEREO_HOTSPOT_CLI", m_dir.filePath(QStringLiteral("cli")).toUtf8());
++        // KDE's hotspot settings, as the network applet keeps them
++        KConfigGroup grp(KSharedConfig::openConfig(QStringLiteral("plasma-nm")), QStringLiteral("General"));
++        grp.writeEntry(QStringLiteral("HotspotName"), QStringLiteral("test-hotspot"));
++        grp.writeEntry(QStringLiteral("HotspotPassword"), QStringLiteral("test-pass-1016"));
++        grp.writeEntry(QStringLiteral("HotspotChannel"), 0);
++        grp.sync();
++
++        // a phone the person paired: trusted, so a Device made from its id is paired
++        KdeConnectConfig::instance().addTrustedDevice(phoneInfo(PHONE));
++        m_device = new TestDevice(this, PHONE);
++        m_daemon->addDevice(m_device);
++        m_plugin = PluginLoader::instance()->instantiatePluginForDevice(QStringLiteral("kdeconnect_hotspot"), m_device);
++    }
++
++    void pairedDeviceGetsThePlugin()
++    {
++        QVERIFY(m_device->isPaired());
++        QVERIFY(m_plugin != nullptr);
++    }
++
++    void unpairedDeviceGetsNoAnswer()
++    {
++        // a device that is not (or no longer) paired: the core's own unpairing, then a request through its receiving slot
++        KdeConnectConfig::instance().addTrustedDevice(phoneInfo(STRANGER));
++        TestDevice *stranger = new TestDevice(this, STRANGER);
++        m_daemon->addDevice(stranger);
++        stranger->unpair();
++        QTRY_VERIFY(!stranger->isPaired());
++        const int sentBefore = stranger->getSentPackets();
++        QVERIFY(QMetaObject::invokeMethod(stranger, "privateReceivedPacket", Qt::DirectConnection,
++                                          Q_ARG(NetworkPacket, request({{QStringLiteral("channels"), QVariantList{36, 40, 165}}}))));
++        QTest::qWait(500);
++        QVERIFY(stranger->plugin(QStringLiteral("kdeconnect_hotspot")) == nullptr);
++        QCOMPARE(requests(), 0);
++        // nothing sent but the core's own unpair notice, and never a pairing request
++        QVERIFY(stranger->getSentPackets() - sentBefore <= 1);
++        QVERIFY(!stranger->getLastPacket() || stranger->getLastPacket()->type() != QLatin1String("kdeconnect.hotspot"));
++        QVERIFY(!stranger->getLastPacket() || !stranger->getLastPacket()->get<bool>(QStringLiteral("pair")));
++    }
++
++    void goodSharedNetworkKeepsIt()
++    {
++        const QVariantMap answer = ask({{QStringLiteral("channels"), QVariantList{36, 40, 44, 48, 149, 153, 157, 161, 165}},
++                                        {QStringLiteral("link"),
++                                         QVariantMap{{QStringLiteral("sharedNetwork"), true},
++                                                     {QStringLiteral("wifi"), QVariantMap{{QStringLiteral("rxMbps"), 433}, {QStringLiteral("rssi"), -52}}}}}});
++        QCOMPARE(answer.value(QStringLiteral("state")).toString(), QStringLiteral("shared"));
++        QCOMPARE(requests(), 0);
++        QVERIFY(answer.value(QStringLiteral("pc")).toMap().value(QStringLiteral("channels")).toList().contains(165));
++    }
++
++    void limitedSharedNetworkGetsTheHotspot()
++    {
++        const QVariantMap answer = ask({{QStringLiteral("channels"), QVariantList{36, 40, 44, 48, 149, 153, 157, 161}},
++                                        {QStringLiteral("link"),
++                                         QVariantMap{{QStringLiteral("sharedNetwork"), true},
++                                                     {QStringLiteral("wifi"), QVariantMap{{QStringLiteral("rxMbps"), 54}, {QStringLiteral("rssi"), -78}}}}}});
++        QCOMPARE(answer.value(QStringLiteral("state")).toString(), QStringLiteral("up"));
++        QCOMPARE(answer.value(QStringLiteral("channel")).toInt(), 161);
++        QCOMPARE(answer.value(QStringLiteral("ssid")).toString(), QStringLiteral("test-hotspot"));
++        QCOMPARE(answer.value(QStringLiteral("security")).toString(), QStringLiteral("wpa-psk"));
++        // the password went to this paired device only, in its packet; the signal (and the log) leave it out
++        QVERIFY(!answer.contains(QStringLiteral("password")));
++        QCOMPARE(m_device->getLastPacket()->type(), QStringLiteral("kdeconnect.hotspot"));
++        QCOMPARE(m_device->getLastPacket()->get<QString>(QStringLiteral("password")), QStringLiteral("test-pass-1016"));
++        const QString engineRequest = readRequest(requests() - 1);
++        QVERIFY(engineRequest.contains(QStringLiteral("ssid=test-hotspot\n")));
++        QVERIFY(engineRequest.contains(QStringLiteral("device-channels=36 40 44 48 149 153 157 161\n")));
++    }
++
++    void noChannelInCommonOffersTheCable()
++    {
++        const QVariantMap answer = ask({{QStringLiteral("channels"), QVariantList{52, 56}}, {QStringLiteral("path"), QStringLiteral("hotspot")}});
++        QCOMPARE(answer.value(QStringLiteral("state")).toString(), QStringLiteral("no-compatible"));
++        QCOMPARE(answer.value(QStringLiteral("path")).toString(), QStringLiteral("usb"));
++        QVERIFY(answer.value(QStringLiteral("message")).toString().startsWith(QStringLiteral("No compatible Wi-Fi")));
++    }
++
++    void aDeviceThatCannotSayGetsNoGuess()
++    {
++        const QVariantMap answer = ask({{QStringLiteral("link"), QVariantMap{{QStringLiteral("sharedNetwork"), false}}}});
++        QCOMPARE(answer.value(QStringLiteral("state")).toString(), QStringLiteral("no-compatible"));
++        QVERIFY(readRequest(requests() - 1).contains(QStringLiteral("device-channels=\n")));
++    }
++
++    void theEndOfTheCastingStopsIt()
++    {
++        // the hotspot started for this device above stops
++        m_plugin->receivePacket(request({{QStringLiteral("action"), QStringLiteral("stop")}}));
++        QTRY_VERIFY(QFile::exists(m_dir.filePath(QStringLiteral("stopped"))));
++        QCOMPARE(m_device->getLastPacket()->get<QString>(QStringLiteral("state")), QStringLiteral("stopped"));
++    }
++
++    void everyPacketToThePhoneIsAnAnswer()
++    {
++        // the plugin sent one answer per request (shared, up, no-compatible twice, stopped) and nothing else: no pairing
++        QCOMPARE(m_device->getSentPackets(), 5);
++        QCOMPARE(m_device->getLastPacket()->type(), QStringLiteral("kdeconnect.hotspot"));
++    }
++
++private:
++    NetworkPacket request(const QVariantMap &extra)
++    {
++        QVariantMap body{{QStringLiteral("action"), QStringLiteral("start")}};
++        body.insert(extra);
++        return NetworkPacket(QStringLiteral("kdeconnect.hotspot.request"), body);
++    }
++    QVariantMap ask(const QVariantMap &extra)
++    {
++        if (!m_plugin) {
++            return {};
++        }
++        QSignalSpy spy(m_plugin, SIGNAL(answered(QVariantMap)));
++        m_plugin->receivePacket(request(extra));
++        if (spy.isEmpty() && !spy.wait(5000)) {
++            return {};
++        }
++        return spy.takeFirst().first().toMap();
++    }
++    int requests() const
++    {
++        return QDir(m_dir.path()).entryList({QStringLiteral("request-*")}, QDir::Files).size();
++    }
++    QString readRequest(int n) const
++    {
++        QFile f(m_dir.filePath(QStringLiteral("request-%1").arg(n)));
++        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
++    }
++    void writeScript(const QString &name, const char *text)
++    {
++        QFile f(m_dir.filePath(name));
++        QVERIFY(f.open(QIODevice::WriteOnly));
++        f.write(text);
++        f.close();
++        f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
++    }
++
++    TestDaemon *m_daemon;
++    QTemporaryDir m_dir;
++    TestDevice *m_device = nullptr;
++    KdeConnectPlugin *m_plugin = nullptr;
++};
++
++QTEST_MAIN(HotspotPluginTest);
++#include "hotspotplugintest.moc"
