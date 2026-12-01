@@ -1,4 +1,20 @@
 -------------------------------------------------------------------------------
+  Version 0.1.2 (2026-12-01)
+-------------------------------------------------------------------------------
+  * The negotiation (Daniel, 2026-12-01: "the channel deppends on the phone as well, so, our programs negotiate, not
+    the link"; "the pc also might have different harware - see why it must be negotiated?"): a start takes, beside the
+    name and the password, one line per device that asked (device-channels= with the channels it can use, or
+    device-bands= with only its bands, as its own platform reads them) and takes the highest free channel that this
+    card may serve and every asking device named, never one a device did not name, moves included; with no device
+    asking, the order of 0.1.1 stands
+  * No Wi-Fi both sides can use, or a device that could not say what it can use: nothing is started on a guess; the
+    sentence says so and to connect the USB cable (Daniel: "no compatible wifi, please connect usb cable"), kept by the
+    problems engine, and the start ends with exit status 3 so the program that asked can say it on the device too
+  * channels: what this card may serve here, read from the card (its channels, the widths and the 802.11 generations
+    it announces); the network settings list the channels from it
+  * A failed start's reason comes from the device's StateChanged signal (it read 0 before: the failed state lasts too
+    short for a property read)
+-------------------------------------------------------------------------------
   Version 0.1.1 (2026-12-01)
 -------------------------------------------------------------------------------
   * The channel rule (row 1016, decided in review after the station's MT7922 listed 169 to 177 as free and 0.1.0

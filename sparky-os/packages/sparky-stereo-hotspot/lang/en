@@ -29,3 +29,6 @@ LOCAL29="Channel %s lies above 165, in a part of the 5 GHz band that many device
 LOCAL30="This hotspot was started by another program; its channel is %s."
 LOCAL31="No hotspot has been started on %s since this computer started."
 LOCAL32="The hotspot could not start: this card cannot serve a hotspot on channel %s here. Choose Automatic or another channel in the hotspot's settings."
+LOCAL33="No compatible Wi-Fi: the device that asked and this computer's Wi-Fi card have no channel in common that the hotspot can use. Connect the device with its USB cable."
+LOCAL34="No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use, so the hotspot was not started on a guess. Connect the device with its USB cable."
+LOCAL35="No compatible Wi-Fi: the device that asked cannot use channel %s, which the hotspot's settings fix. Choose Automatic in the hotspot's settings, or connect the device with its USB cable."

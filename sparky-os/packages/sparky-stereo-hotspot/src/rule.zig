@@ -142,24 +142,33 @@ fn lessThan(_: void, a: Ranked, b: Ranked) bool {
     return a.channel > b.channel;
 }
 
-fn candidate(c: Channel, band5: bool, exclude: []const u32) bool {
+fn candidate(c: Channel, band5: bool, exclude: []const u32, allowed: ?[]const u32) bool {
     if (!c.usable or is5GHz(c.number) != band5) return false;
     if (!band5 and c.number != 1 and c.number != 6 and c.number != 11) return false;
     for (exclude) |e| if (e == c.number) return false;
+    if (allowed) |set| {
+        for (set) |s| if (s == c.number) return true;
+        return false;
+    }
     return true;
 }
 
 // Every usable candidate, best first; `band5` limits them to 5 GHz (true) or 2.4 GHz (false); `exclude` holds the
-// channels where no device could join during this session (each move takes the next). Channels above 165 are left out
-// while a channel up to 165 is still a candidate.
-pub fn rank(out: []Ranked, table: []const Channel, nets: []const Network, band5: bool, exclude: []const u32) []Ranked {
+// channels where no device could join during this session (each move takes the next). With no device asking
+// (`allowed` null), channels above 165 are left out while a channel up to 165 is still a candidate. When devices asked
+// (Daniel, 2026-12-01: "the channel deppends on the phone as well, so, our programs negotiate, not the link"),
+// `allowed` holds the channels every asking device named that this card may serve: only those are candidates, and
+// the highest free one of them is first, above 165 included when every device named it.
+pub fn rank(out: []Ranked, table: []const Channel, nets: []const Network, band5: bool, exclude: []const u32, allowed: ?[]const u32) []Ranked {
     var main_left = false;
-    for (table) |c| if (candidate(c, band5, exclude) and !aboveMain(c.number)) {
-        main_left = true;
-    };
+    if (allowed == null) {
+        for (table) |c| if (candidate(c, band5, exclude, null) and !aboveMain(c.number)) {
+            main_left = true;
+        };
+    }
     var n: usize = 0;
     for (table) |c| {
-        if (!candidate(c, band5, exclude)) continue;
+        if (!candidate(c, band5, exclude, allowed)) continue;
         if (main_left and aboveMain(c.number)) continue;
         if (n == out.len) break;
         var count: u32 = 0;
@@ -176,8 +185,13 @@ pub fn rank(out: []Ranked, table: []const Channel, nets: []const Network, band5:
 }
 
 pub fn choose(table: []const Channel, nets: []const Network, band5: bool, exclude: []const u32, card_max: u32) ?Choice {
+    return chooseFor(table, nets, band5, exclude, card_max, null);
+}
+
+// The choice among the channels the asking devices named (null: no device asked)
+pub fn chooseFor(table: []const Channel, nets: []const Network, band5: bool, exclude: []const u32, card_max: u32, allowed: ?[]const u32) ?Choice {
     var buf: [64]Ranked = undefined;
-    const r = rank(&buf, table, nets, band5, exclude);
+    const r = rank(&buf, table, nets, band5, exclude, allowed);
     if (r.len == 0) return null;
     const best = r[0];
     if (best.covered_by == 0) return .{ .channel = best.channel, .width = widthFor(table, nets, best.channel, card_max), .kind = .free };
@@ -356,6 +370,29 @@ test "above 165 waits for every channel up to 165, covered ones included" {
     try std.testing.expectEqual(@as(u32, 161), c.channel);
     try std.testing.expectEqual(Kind.covered, c.kind);
     try std.testing.expect(aboveMain(choose(&t, &nets, true, &.{ 36, 40, 44, 48, 149, 153, 157, 161, 165 }, 80).?.channel));
+}
+
+test "devices that asked: the highest free channel every one of them named" {
+    const f = try stationFixture();
+    const t = f.table[0..f.nt];
+    const nets = f.nets[0..f.nn];
+    // a phone that names 36 to 165 (an 802.11ac phone of 2019): 165
+    const old_phone = [_]u32{ 36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116, 120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165 };
+    try std.testing.expectEqual(@as(u32, 165), chooseFor(t, nets, true, &.{}, 80, &old_phone).?.channel);
+    // a phone that names 169 to 177 too: the highest free channel it named, 177 (it said it can use it)
+    const new_phone = [_]u32{ 36, 40, 44, 48, 149, 153, 157, 161, 165, 169, 173, 177 };
+    try std.testing.expectEqual(@as(u32, 177), chooseFor(t, nets, true, &.{}, 80, &new_phone).?.channel);
+    // a phone that names only 36 to 48: 48, covered, and said as covered (never a channel it did not name)
+    const low = [_]u32{ 36, 40, 44, 48 };
+    const c = chooseFor(t, nets, true, &.{}, 80, &low).?;
+    try std.testing.expectEqual(@as(u32, 48), c.channel);
+    try std.testing.expectEqual(Kind.covered, c.kind);
+    // every channel it named failed: nothing, never another channel
+    try std.testing.expect(chooseFor(t, nets, true, &low, 80, &low) == null);
+    // nothing in common with the card: nothing
+    try std.testing.expect(chooseFor(t, nets, true, &.{}, 80, &[_]u32{ 52, 56 }) == null);
+    // a move stays inside the named channels: 165 failed, then 161
+    try std.testing.expectEqual(@as(u32, 161), chooseFor(t, nets, true, &.{165}, 80, &old_phone).?.channel);
 }
 
 test "2.4 GHz: 1, 6 and 11 only, a neighbour within 4 channels covers" {

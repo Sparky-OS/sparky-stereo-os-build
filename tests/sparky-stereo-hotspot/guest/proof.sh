@@ -347,6 +347,79 @@ person-channel)
 	fi
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
+negotiate)
+	# milestone 2's engine side: the asking devices' channels (Daniel, 2026-12-01: "our programs negotiate, not the link")
+	install_pkg; radios; uplink
+	start_with() { # start_with OUTFILE BINARY LINE...: the request with the devices' lines
+		local o=$1 bin=$2; shift 2
+		{ printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=0\n' "$SCEN"; printf '%s\n' "$@"; } | "$bin" start --iface wlan0 >"$R/$o" 2>&1
+		echo "exit $?" >>"$R/$o"
+	}
+	stop_now() { sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4; }
+	sparky-stereo-hotspot channels --iface wlan0 >"$R/channels.txt" 2>&1
+	check "the card's offer lists 165" grep -Eq "^channels=(.* )?165( |$)" "$R/channels.txt"
+	check "the card's offer leaves out a radar channel (52)" sh -c '! grep -Eq "^channels=(.* )?52( |$)" "$R/channels.txt"'
+	check "the card's offer: the widths it announces" grep -qx "widths=20 40 80" "$R/channels.txt"
+	check "the card's offer: the generations it announces" grep -Eq "^standards=n ac" "$R/channels.txt"
+	# red: 0.1.0 takes 165 for a device that did not name it
+	mkdir -p /run/red && dpkg-deb -x /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb /run/red
+	SPARKY_STEREO_PROBLEMS_CATALOG=/run/red/usr/lib/systemd/catalog start_with red.txt /run/red/usr/bin/sparky-stereo-hotspot "device-channels=36 40 44 48 149 153 157 161"
+	check "red: 0.1.0 starts on 165, which the device did not name" grep -qx "channel=165" "$R/red.txt"
+	stop_now
+	start_with dev-161.txt sparky-stereo-hotspot "device-channels=36 40 44 48 149 153 157 161"
+	check "a device without 165: the highest free channel it named, 161" grep -qx "channel=161" "$R/dev-161.txt"
+	check "served on 161" channel_is 161
+	check "the answer names the generations the card offers" grep -Eq "^standards=n ac" "$R/dev-161.txt"
+	stop_now
+	start_with bands-5.txt sparky-stereo-hotspot "device-bands=2.4 5"
+	check "a device that can only name its bands (2.4 and 5): 165" grep -qx "channel=165" "$R/bands-5.txt"
+	stop_now
+	start_with two.txt sparky-stereo-hotspot "device-channels=36 40 44 48 149 153" "device-channels=40 44 48 149 153 157"
+	check "two devices: the highest channel both named, 153" grep -qx "channel=153" "$R/two.txt"
+	stop_now
+	start_with none.txt sparky-stereo-hotspot "device-channels=52 56"
+	check "no channel in common: exit 3" grep -qx "exit 3" "$R/none.txt"
+	check "no channel in common: said, with the USB cable" grep -q "^say=No compatible Wi-Fi: the device that asked and this computer's Wi-Fi card have no channel in common that the hotspot can use. Connect the device with its USB cable.$" "$R/none.txt"
+	check "nothing started on a guess" not is_ap
+	check "kept by the problems engine" has_problem no-compatible
+	start_with unknown.txt sparky-stereo-hotspot "device-channels="
+	check "a device that could not say: exit 3" grep -qx "exit 3" "$R/unknown.txt"
+	check "a device that could not say: said" grep -q "^say=No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use, so the hotspot was not started on a guess. Connect the device with its USB cable.$" "$R/unknown.txt"
+	check "still nothing started" not is_ap
+	start_with fixed.txt sparky-stereo-hotspot "channel=157" "device-channels=36 40 44 48"
+	check "the person's channel, which the device did not name: exit 3" grep -qx "exit 3" "$R/fixed.txt"
+	check "the person's channel, which the device did not name: said" grep -q "^say=No compatible Wi-Fi: the device that asked cannot use channel 157, which the hotspot's settings fix." "$R/fixed.txt"
+	check "and nothing started" not is_ap
+	start_with again.txt sparky-stereo-hotspot "device-bands=5"
+	check "the next start that works clears it" not has_problem no-compatible
+	stop_now
+	# a move stays inside what the device named: its only channel, 161, loses every answer
+	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 1.0 5805 >"$R/medium.log" 2>&1 &
+	sleep 1
+	start_with only-161.txt sparky-stereo-hotspot "device-channels=161"
+	check "a device that names only 161: 161" grep -qx "channel=161" "$R/only-161.txt"
+	say "phone tries on 161 (its answers lost): $(phone_join "hs-$SCEN" test-pass-1016 70)"
+	phone_leave
+	check "no move to a channel the device did not name" channel_is 161
+	check "said that no device could join on 161" wait_for 10 problem_has no-join "(161)"
+	journalctl -b --no-pager -u sparky-stereo-hotspot@wlan0.service >"$R/life-journal.txt"
+	problems >"$R/problems.json"
+	stop_now
+	;;
+reason48)
+	install_pkg; radios
+	# red: 0.1.0 reads the device's reason by polling; the failed state lasts too short and it reads 0
+	mkdir -p /run/red && dpkg-deb -x /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb /run/red
+	printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=48\n' "$SCEN" | SPARKY_STEREO_PROBLEMS_CATALOG=/run/red/usr/lib/systemd/catalog /run/red/usr/bin/sparky-stereo-hotspot start --iface wlan0 >"$R/red-48.txt" 2>&1
+	check "red: 0.1.0 says reason 0 for the failed 80 MHz start" grep -q "on channel 48 (NetworkManager's reason 0, none)" "$R/red-48.txt"
+	/run/red/usr/bin/sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4
+	hs_start x start-48.txt 48
+	cat "$R/start-48.txt" >>"$LOG"
+	check "the 80 MHz start on 48 failed and was said" grep -q "^the card did not start the access point 80 MHz wide on channel 48" "$R/start-48.txt"
+	check "NetworkManager's reason taken from the signal (not 0)" grep -Eq "on channel 48 \(NetworkManager's reason [1-9][0-9]*, [a-z-]+\)" "$R/start-48.txt"
+	check "then 48 at 20 MHz" ap_is "48 20"
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	;;
 *)
 	say "unknown scenario $SCEN"
 	;;

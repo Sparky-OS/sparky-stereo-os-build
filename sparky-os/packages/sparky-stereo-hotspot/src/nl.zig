@@ -43,6 +43,9 @@ const ATTR_SPLIT_WIPHY_DUMP: u16 = 174;
 const BAND_ATTR_FREQS: u16 = 1;
 const BAND_ATTR_HT_CAPA: u16 = 4;
 const BAND_ATTR_VHT_CAPA: u16 = 8;
+const BAND_ATTR_IFTYPE_DATA: u16 = 9; // per interface type: HE capabilities (802.11ax), nl80211.h
+const BAND_IFTYPE_ATTR_IFTYPES: u16 = 1;
+const BAND_IFTYPE_ATTR_HE_CAP_PHY: u16 = 3;
 const FREQ_ATTR_FREQ: u16 = 1;
 const FREQ_ATTR_DISABLED: u16 = 2;
 const FREQ_ATTR_NO_IR: u16 = 3;
@@ -203,7 +206,23 @@ pub const Table = struct {
     channels: []rule.Channel,
     reasons: [][]const u8, // per channel: "" when usable, else what forbids it (disabled, no-IR, radar)
     card_max: u32, // 20, 40 or 80: what the card's bands announce (HT 20/40, VHT)
+    standards: u8 = 0, // what the card announces it can serve: STD_N (HT), STD_AC (VHT), STD_AX (HE for an access point)
 };
+
+pub const STD_N: u8 = 1;
+pub const STD_AC: u8 = 2;
+pub const STD_AX: u8 = 4;
+
+// HE capabilities announced for the access point interface type in a band's IFTYPE_DATA
+fn heForAp(data: []const u8) bool {
+    var it = Attrs{ .buf = data };
+    while (it.next()) |entry| {
+        const types = find(entry.data, BAND_IFTYPE_ATTR_IFTYPES) orelse continue;
+        if (find(types, @intCast(IFTYPE_AP)) == null) continue;
+        if (find(entry.data, BAND_IFTYPE_ATTR_HE_CAP_PHY) != null) return true;
+    }
+    return false;
+}
 
 // The card's channels (one entry per 20 MHz channel), merged over the split dump's messages
 pub fn channelTable(nl: *Nl, a: Allocator, wiphy: u32) Error!Table {
@@ -215,6 +234,7 @@ pub fn channelTable(nl: *Nl, a: Allocator, wiphy: u32) Error!Table {
     var why: std.ArrayList([]const u8) = .empty;
     var ht40_5 = false;
     var vht_5 = false;
+    var standards: u8 = 0;
     for (msgs) |m| {
         if (find(m, ATTR_WIPHY)) |w| if (u32le(w) != wiphy) continue;
         const bands = find(m, ATTR_WIPHY_BANDS) orelse continue;
@@ -244,6 +264,11 @@ pub fn channelTable(nl: *Nl, a: Allocator, wiphy: u32) Error!Table {
                     }
                 }
             }
+            if (find(band.data, BAND_ATTR_HT_CAPA) != null) standards |= STD_N;
+            if (find(band.data, BAND_ATTR_VHT_CAPA) != null) standards |= STD_AC;
+            if (find(band.data, BAND_ATTR_IFTYPE_DATA)) |d| if (heForAp(d)) {
+                standards |= STD_AX;
+            };
             if (find(band.data, BAND_ATTR_HT_CAPA)) |h| {
                 if (h.len >= 2 and std.mem.readInt(u16, h[0..2], .little) & HT_CAP_SUP_WIDTH_20_40 != 0) {
                     if (is5 or bandHas5(band.data)) ht40_5 = true;
@@ -252,7 +277,7 @@ pub fn channelTable(nl: *Nl, a: Allocator, wiphy: u32) Error!Table {
             if (find(band.data, BAND_ATTR_VHT_CAPA) != null) vht_5 = true;
         }
     }
-    return .{ .channels = chans.items, .reasons = why.items, .card_max = if (vht_5) 80 else if (ht40_5) 40 else 20 };
+    return .{ .channels = chans.items, .reasons = why.items, .card_max = if (vht_5) 80 else if (ht40_5) 40 else 20, .standards = standards };
 }
 
 fn bandHas5(band: []const u8) bool {

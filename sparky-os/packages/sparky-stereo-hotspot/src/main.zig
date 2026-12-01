@@ -10,7 +10,11 @@
 // (in the kernel's driver, not here). The rule and its measurements: rule.zig; the card: nl.zig; NetworkManager: nm.zig.
 //
 //   start [--iface IF]      the name, password and the person's channel (0: automatic) come on standard input as
-//                           ssid=, psk=, channel= lines; prints channel=, width=, band=, active=, then say= lines
+//                           ssid=, psk=, channel= lines; each device that asked for the hotspot adds one line,
+//                           device-channels= (the channels it can use, read on the device) or device-bands= (2.4, 5:
+//                           only its bands), empty when it cannot say; prints channel=, width=, band=, standards=,
+//                           active=, then say= lines; exit 3: no Wi-Fi both sides can use (said: connect the USB cable)
+//   channels [--iface IF]   what this card may serve here, read from the card: channels=, widths=, standards=
 //   stop [--iface IF]       the hotspot this program started on IF stops
 //   choose [--iface IF]     the dry run: what a start would choose now, from the card's own scan; changes nothing
 //   status [--iface IF]     what the card serves now: another program's hotspot, this program's with its choice and
@@ -294,7 +298,44 @@ fn measure(a: Allocator, bus: *nm.Bus, dev: []const u8, ifindex: u32) MeasureErr
 
 // ---- start
 
-const Request = struct { ssid: []const u8 = "", psk: []const u8 = "", channel: u32 = 0, same_card: bool = false };
+// A device that asked for the hotspot (Daniel, 2026-12-01: "the channel deppends on the phone as well, so, our programs
+// negotiate, not the link"): the channels it can use, or only its bands, as its own platform reads them; `said` false
+// when it could not tell (then nothing is started on a guess: "no compatible wifi, please connect usb cable")
+const Device = struct { channels: ?[]const u32 = null, band24: bool = false, band5: bool = false, said: bool = false };
+
+const Request = struct {
+    ssid: []const u8 = "",
+    psk: []const u8 = "",
+    channel: u32 = 0,
+    same_card: bool = false,
+    devices: []const Device = &.{},
+    allowed: ?[]const u32 = null, // a move keeps the set the start computed (the state file's allowed= line)
+};
+
+// A band given as a device's whole report covers the band's channels up to 165: a 5 GHz flag does not tell that a
+// device can use 169 to 177 (the block many devices cannot use, see rule.zig)
+fn deviceAccepts(d: Device, ch: u32) bool {
+    if (d.channels) |list| {
+        for (list) |c| if (c == ch) return true;
+        return false;
+    }
+    if (!rule.is5GHz(ch)) return d.band24;
+    return d.band5 and !rule.aboveMain(ch);
+}
+
+fn parseChannels(a: Allocator, text: []const u8) ?[]const u32 {
+    var list: std.ArrayList(u32) = .empty;
+    var it = std.mem.tokenizeAny(u8, text, " ,");
+    while (it.next()) |tok| {
+        const c = std.fmt.parseInt(u32, tok, 10) catch continue;
+        if (c == 0 or c > 233) continue;
+        list.append(a, c) catch return null;
+    }
+    return if (list.items.len == 0) null else list.items;
+}
+
+// set when a start ends because no Wi-Fi both sides can use was found (exit 3)
+var no_compatible = false;
 
 fn readRequest(a: Allocator) ?Request {
     const buf = a.alloc(u8, 4096) catch return null;
@@ -305,12 +346,29 @@ fn readRequest(a: Allocator) ?Request {
         n += @intCast(r);
     }
     var req = Request{};
+    var devices: std.ArrayList(Device) = .empty;
     var it = std.mem.splitScalar(u8, buf[0..n], '\n');
     while (it.next()) |line| {
         if (std.mem.startsWith(u8, line, "ssid=")) req.ssid = line[5..];
         if (std.mem.startsWith(u8, line, "psk=")) req.psk = line[4..];
         if (std.mem.startsWith(u8, line, "channel=")) req.channel = std.fmt.parseInt(u32, line[8..], 10) catch 0;
+        if (devices.items.len >= 8) continue;
+        if (std.mem.startsWith(u8, line, "device-channels=")) {
+            const list = parseChannels(a, line[16..]);
+            devices.append(a, .{ .channels = list, .said = list != null }) catch return null;
+        }
+        if (std.mem.startsWith(u8, line, "device-bands=")) {
+            var d = Device{};
+            var bt = std.mem.tokenizeAny(u8, line[13..], " ,");
+            while (bt.next()) |b| {
+                if (std.mem.eql(u8, b, "2.4")) d.band24 = true;
+                if (std.mem.eql(u8, b, "5")) d.band5 = true;
+            }
+            d.said = d.band24 or d.band5;
+            devices.append(a, d) catch return null;
+        }
     }
+    req.devices = devices.items;
     return req;
 }
 
@@ -378,6 +436,10 @@ fn reasonName(r: u32) []const u8 {
 // One activation of the access point; its active connection, or null with the failed device's reason
 fn activate(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req: Request, channel: u32, width: u32, reason: *u32) ?[]const u8 {
     reason.* = 0;
+    // the device's StateChanged signal carries the reason of a failure (the FAILED state lasts too short for a read)
+    var watch = nm.DeviceWatch{};
+    bus.watchDevice(dev, &watch) catch errOut(a, "sparky-stereo-hotspot: no watch of the device's state: {s}\n", .{bus.last_error});
+    defer watch.stop();
     const active = bus.startAp(dev, .{ .iface = iface, .ssid = req.ssid, .psk = req.psk, .uuid = uuidFor(a, iface) catch "", .channel = channel, .width = width }) catch {
         say(a, "LOCAL14", &.{bus.last_error});
         return null;
@@ -386,10 +448,13 @@ fn activate(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req:
     while (waited < 45_000) : (waited += 250) {
         const state = bus.activeState(active);
         if (state == nm.STATE_ACTIVATED) return active;
-        const dr = bus.deviceStateAndReason(dev);
-        if (dr.state == 120) reason.* = dr.reason; // NM_DEVICE_STATE_FAILED: its reason, before it goes back to disconnected
+        bus.pump(if (state == nm.STATE_DEACTIVATED) 0 else 250);
+        if (watch.failed) reason.* = watch.failed_reason;
+        if (reason.* == 0) {
+            const dr = bus.deviceStateAndReason(dev);
+            if (dr.state == 120) reason.* = dr.reason;
+        }
         if (state == nm.STATE_DEACTIVATED) return null;
-        sleepMs(250);
     }
     bus.deactivate(active) catch {};
     return null;
@@ -410,6 +475,7 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
         return null;
     };
     var choice: rule.Choice = undefined;
+    var allowed: ?[]const u32 = null;
     if (req.channel != 0) {
         // the person's channel must be one this card may serve here (its table, read from the card); else said
         const served = for (m.table.channels) |c| {
@@ -419,6 +485,13 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
             say(a, "LOCAL32", &.{num(a, req.channel)});
             return null;
         }
+        // a device that asked must be able to use the person's channel too: never a channel it did not name
+        for (req.devices) |d| if (!d.said or !deviceAccepts(d, req.channel)) {
+            no_compatible = true;
+            say(a, "LOCAL35", &.{num(a, req.channel)});
+            keep(a, "no-compatible", "LOCAL35", &.{num(a, req.channel)}, "{\"severity\":\"failed\"}");
+            return null;
+        };
         var count: u32 = 0;
         var strongest: u8 = 0;
         for (m.nets) |n| if (rule.covers(n, req.channel)) {
@@ -428,10 +501,33 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
         choice = .{ .channel = req.channel, .width = if (count == 0) rule.widthFor(m.table.channels, m.nets, req.channel, m.table.card_max) else 20, .kind = .chosen_by_person, .strongest = strongest, .count = count };
     } else {
         const caps = bus.getU32(dev, "org.freedesktop.NetworkManager.Device.Wireless", "WirelessCapabilities") catch 0;
+        // the asking devices' set: the card's channels every one of them can use (none asked: null, the review's order)
+        allowed = req.allowed;
+        if (allowed == null and req.devices.len > 0) {
+            for (req.devices) |d| if (!d.said) {
+                no_compatible = true;
+                say(a, "LOCAL34", &.{});
+                keep(a, "no-compatible", "LOCAL34", &.{}, "{\"severity\":\"failed\"}");
+                return null;
+            };
+            var set: std.ArrayList(u32) = .empty;
+            for (m.table.channels) |c| {
+                if (!c.usable) continue;
+                const every = for (req.devices) |d| {
+                    if (!deviceAccepts(d, c.number)) break false;
+                } else true;
+                if (every) set.append(a, c.number) catch return null;
+            }
+            allowed = set.items;
+        }
         var five = caps & nm.CAP_5GHZ != 0;
-        if (five and rule.choose(m.table.channels, m.nets, true, exclude, m.table.card_max) == null and exclude.len == 0) five = false;
-        choice = rule.choose(m.table.channels, m.nets, five, exclude, m.table.card_max) orelse {
-            say(a, "LOCAL22", &.{});
+        if (five and rule.chooseFor(m.table.channels, m.nets, true, exclude, m.table.card_max, allowed) == null and exclude.len == 0) five = false;
+        choice = rule.chooseFor(m.table.channels, m.nets, five, exclude, m.table.card_max, allowed) orelse {
+            if (allowed != null and exclude.len == 0) {
+                no_compatible = true;
+                say(a, "LOCAL33", &.{});
+                keep(a, "no-compatible", "LOCAL33", &.{}, "{\"severity\":\"failed\"}");
+            } else say(a, "LOCAL22", &.{});
             return null;
         };
     }
@@ -447,7 +543,8 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
     var try_width = choice.width;
     while (true) {
         // written before the access point starts: NetworkManager's dispatcher starts the hotspot's life as soon as it is up
-        const state_text = std.fmt.allocPrint(a, "channel={d}\nwidth={d}\nkind={s}\nstrongest={d}\ncount={d}\nband={s}\nuuid={s}\nexclude={s}\nfirst={d}\n{s}", .{ choice.channel, try_width, kind_s, choice.strongest, choice.count, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", channelList(a, exclude), if (exclude.len > 0) exclude[0] else choice.channel, if (req.same_card) "uplink=same\n" else "" }) catch "";
+        const allowed_line = if (allowed) |set| std.fmt.allocPrint(a, "allowed={s}\n", .{channelList(a, set)}) catch "" else "";
+        const state_text = std.fmt.allocPrint(a, "channel={d}\nwidth={d}\nkind={s}\nstrongest={d}\ncount={d}\nband={s}\nuuid={s}\nexclude={s}\nfirst={d}\n{s}{s}", .{ choice.channel, try_width, kind_s, choice.strongest, choice.count, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", channelList(a, exclude), if (exclude.len > 0) exclude[0] else choice.channel, if (req.same_card) "uplink=same\n" else "", allowed_line }) catch "";
         _ = writeFileAtomic(a, statePath(a, iface), state_text);
         if (activate(a, bus, iface, dev, req, choice.channel, try_width, &reason)) |ac| {
             active = ac;
@@ -464,7 +561,7 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
     }
     choice.width = try_width;
     if (!quiet) {
-        out(a, "channel={d}\nwidth={d}\nband={s}\nuuid={s}\nactive={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", active });
+        out(a, "channel={d}\nwidth={d}\nband={s}\nstandards={s}\nuuid={s}\nactive={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", standardsText(a, m.table.standards, rule.is5GHz(choice.channel)), uuidFor(a, iface) catch "", active });
         sayChoice(a, choice);
     }
     return .{ .channel = choice.channel, .width = choice.width, .kind = choice.kind, .active = active };
@@ -482,6 +579,53 @@ fn sayChoice(a: Allocator, c: rule.Choice) void {
     }
     // nothing new is said unless a channel above 165 is used (many devices cannot see it there)
     if (rule.aboveMain(c.channel)) say(a, "LOCAL29", &.{num(a, c.channel)});
+}
+
+// What the card offers, as words: n (HT), ac (VHT, 5 GHz only), ax (HE for an access point)
+fn standardsText(a: Allocator, s: u8, five: bool) []const u8 {
+    var b: std.ArrayList(u8) = .empty;
+    if (s & nl.STD_N != 0) b.appendSlice(a, "n") catch {};
+    if (five and s & nl.STD_AC != 0) b.appendSlice(a, if (b.items.len > 0) " ac" else "ac") catch {};
+    if (s & nl.STD_AX != 0) b.appendSlice(a, if (b.items.len > 0) " ax" else "ax") catch {};
+    return b.items;
+}
+
+// The PC's side of the negotiation (Daniel, 2026-12-01: "the pc also might have different harware - see why it must be
+// negotiated?"): what this card may serve here, read from the card; no list of channels is written into the program
+fn cmdChannels(a: Allocator, wanted: []const u8) u8 {
+    var bus = nm.Bus.open(a) catch {
+        errOut(a, "sparky-stereo-hotspot: NetworkManager is not reachable\n", .{});
+        return 1;
+    };
+    defer bus.close();
+    const w = findWifi(a, &bus, wanted) orelse {
+        say(a, "LOCAL15", &.{});
+        return 1;
+    };
+    if (!validIface(w.iface)) return 1;
+    const ifz = a.dupeZ(u8, w.iface) catch return 1;
+    const idx = sys.if_nametoindex(ifz.ptr);
+    if (idx == 0) return 1;
+    var link = nl.Nl.open(a) catch return 1;
+    defer link.close();
+    const info = nl.ifaceInfo(&link, a, idx) catch return 1;
+    const table = nl.channelTable(&link, a, info.wiphy) catch return 1;
+    var nums: std.ArrayList(u32) = .empty;
+    for (table.channels) |c| if (c.usable) nums.append(a, c.number) catch return 1;
+    std.mem.sort(u32, nums.items, {}, std.sort.asc(u32));
+    var line: std.ArrayList(u8) = .empty;
+    for (nums.items, 0..) |c, i| line.print(a, "{s}{d}", .{ if (i > 0) " " else "", c }) catch return 1;
+    const widths = switch (table.card_max) {
+        80 => "20 40 80",
+        40 => "20 40",
+        else => "20",
+    };
+    var any5 = false;
+    for (nums.items) |c| if (rule.is5GHz(c)) {
+        any5 = true;
+    };
+    out(a, "channels={s}\nwidths={s}\nstandards={s}\n", .{ line.items, widths, standardsText(a, table.standards, any5) });
+    return 0;
 }
 
 fn cmdStart(a: Allocator, wanted: []const u8) u8 {
@@ -538,7 +682,8 @@ fn cmdStart(a: Allocator, wanted: []const u8) u8 {
     // the internet this computer reaches through the same card is gone once the card serves: said before, kept after
     var r = req;
     r.same_card = bus.uplinkUses(w.dev);
-    _ = startOnce(a, &bus, w.iface, w.dev, r, &.{}, false) orelse return 1;
+    _ = startOnce(a, &bus, w.iface, w.dev, r, &.{}, false) orelse return if (no_compatible) 3 else 1;
+    clear("no-compatible");
     if (r.same_card) say(a, "LOCAL8", &.{});
     return 0;
 }
@@ -801,7 +946,8 @@ fn move(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, tried: *
         if (st == 30) break;
         sleepMs(250);
     }
-    const req = Request{ .ssid = creds.ssid, .psk = creds.psk };
+    const st = readFile(a, statePath(a, iface), 4096) orelse "";
+    const req = Request{ .ssid = creds.ssid, .psk = creds.psk, .allowed = if (field(st, "allowed")) |v| parseChannels(a, v) else null };
     // a channel whose start fails is passed over (said), and the next measured one is tried
     var attempts: usize = 0;
     while (attempts < 16) : (attempts += 1) {
@@ -831,7 +977,7 @@ fn cmdIsAp(a: Allocator, iface: []const u8) u8 {
 }
 
 fn usage(a: Allocator) u8 {
-    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status [--iface IF] | life IF | firewall up|down IF | is-ap IF\n", .{});
+    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status|channels [--iface IF] | life IF | firewall up|down IF | is-ap IF\n", .{});
     return 2;
 }
 
@@ -852,6 +998,7 @@ fn runMain(a: Allocator, argv: []const []const u8) u8 {
     if (std.mem.eql(u8, verb, "stop")) return cmdStop(a, iface);
     if (std.mem.eql(u8, verb, "choose")) return cmdChoose(a, iface);
     if (std.mem.eql(u8, verb, "status")) return cmdStatus(a, iface);
+    if (std.mem.eql(u8, verb, "channels")) return cmdChannels(a, iface);
     if (std.mem.eql(u8, verb, "life") and argv.len == 2) return cmdLife(a, argv[1]);
     if (std.mem.eql(u8, verb, "is-ap") and argv.len == 2) return cmdIsAp(a, argv[1]);
     if (std.mem.eql(u8, verb, "firewall") and argv.len == 3 and validIface(argv[2])) {

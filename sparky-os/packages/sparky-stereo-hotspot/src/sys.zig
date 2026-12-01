@@ -111,6 +111,11 @@ pub extern "c" fn sd_bus_message_enter_container(m: *anyopaque, kind: u8, conten
 pub extern "c" fn sd_bus_message_exit_container(m: *anyopaque) c_int;
 pub extern "c" fn sd_bus_message_skip(m: *anyopaque, types: ?[*:0]const u8) c_int;
 pub extern "c" fn sd_bus_message_peek_type(m: *anyopaque, kind: ?*u8, contents: ?*?[*:0]const u8) c_int;
+pub const BusCallback = *const fn (m: ?*anyopaque, userdata: ?*anyopaque, ret_error: ?*anyopaque) callconv(.c) c_int;
+pub extern "c" fn sd_bus_match_signal(bus: *anyopaque, ret: ?*?*anyopaque, sender: ?[*:0]const u8, path: ?[*:0]const u8, interface: ?[*:0]const u8, member: ?[*:0]const u8, callback: ?BusCallback, userdata: ?*anyopaque) c_int;
+pub extern "c" fn sd_bus_process(bus: *anyopaque, r: ?*?*anyopaque) c_int;
+pub extern "c" fn sd_bus_wait(bus: *anyopaque, timeout_usec: u64) c_int;
+pub extern "c" fn sd_bus_slot_unref(slot: ?*anyopaque) ?*anyopaque;
 pub extern "c" fn free(p: ?*anyopaque) void;
 
 // libsparky-stereo-problems (sparky-stereo-problems.h): messages in the person's language, problems kept and cleared
