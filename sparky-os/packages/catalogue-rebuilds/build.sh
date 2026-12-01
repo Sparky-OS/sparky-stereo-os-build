@@ -11,7 +11,8 @@
 # Usage: build.sh WORK SOURCE_DIR DSC PREVIOUS_DIR ENTRY PATCH [PLAIN_OPTION]
 #   SOURCE_DIR: the folder holding the published +lc1 .dsc and every file it names; DSC: that .dsc's file name; its checksum
 #   comes from SHA256SUMS in SOURCE_DIR when that lists it, else from the signed tree's Sources; PREVIOUS_DIR: the earlier
-#   +lc1 .deb files, for the link gate's predecessor; ENTRY: the changelog entry; PATCH: the file name in sparky-os/translations;
+#   +lc1 .deb files, for the link gate's predecessor; ENTRY: the changelog entry; PATCH: the file name in sparky-os/translations,
+#   or - for none (a CODE_PATCH whose strings are in its own files, such as a KDE Connect plugin's JSON);
 #   PLAIN_OPTION: as plain-from-lc.py documents.
 # Optional environment: SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (docker run --name and --cidfile), CODE_PATCH (paths under sparky-os separated by spaces, the code half, put before the translations in the series),
 #   CONTAINER_IDS (a file: the build container is then named PREFIX-catalogue-PID, kept until it ends and its full ID
@@ -37,7 +38,13 @@ PREV=$(cd "$4" && pwd)
 ENTRY=$(cd "$(dirname "$5")" && pwd)/$(basename "$5")
 PATCH=$6
 PLAIN_OPTIONS=${7:-}
-[ -f "$HERE/../../translations/$PATCH" ] || { echo "no sparky-os/translations/$PATCH" >&2; exit 1; }
+# "-": no translation patch (a code half whose strings live in its own files, such as a plugin's JSON); then
+# CODE_PATCH must name the code half
+if [ "$PATCH" = - ]; then
+	[ -n "${CODE_PATCH:-}" ] || { echo "PATCH - needs CODE_PATCH (nothing would be built)" >&2; exit 1; }
+else
+	[ -f "$HERE/../../translations/$PATCH" ] || { echo "no sparky-os/translations/$PATCH" >&2; exit 1; }
+fi
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 python3 - "$SPARKY_PUBLISHED_TREE" "$SRC" "$DSC" >"$WORK/dsc.sha256" <<'PY'
 import sys

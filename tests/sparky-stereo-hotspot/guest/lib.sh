@@ -153,3 +153,13 @@ cable_hostif() {
 	return 1
 }
 default_via() { ip route show default | grep -q "dev $1"; }
+
+# ---- NetworkManager's own access point of a given width (continuation 3, item 1): nm_ap CHANNEL WIDTH; ap_off
+nm_ap() {
+	nmcli connection delete hs1016-width >/dev/null 2>&1 || :
+	nmcli connection add type wifi ifname wlan0 con-name hs1016-width autoconnect no ssid "hs-$SCEN" mode ap \
+		802-11-wireless.band a 802-11-wireless.channel "$1" 802-11-wireless.channel-width "$2mhz" ipv4.method shared \
+		wifi-sec.key-mgmt wpa-psk wifi-sec.psk test-pass-1016 >/dev/null
+	timeout 60 nmcli --wait 45 connection up hs1016-width >/dev/null 2>&1
+}
+ap_off() { nmcli connection down hs1016-width >/dev/null 2>&1 || :; nmcli connection delete hs1016-width >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3; }

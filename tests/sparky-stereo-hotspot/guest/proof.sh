@@ -633,6 +633,43 @@ cable)
 	check "green: NCM (cdc_ncm), plugged while waiting: the cable comes up, no default route through it" sh -c 'grep -qx "cable=up" "$R/cable-ncm.txt" && ! ip route show default | grep -q "dev '"$hostif"'"'
 	gadget_down
 	;;
+nmwidth)
+	# continuation 3, item 1: the width where it is born. NetworkManager 1.58 asks the secondary channel above only, so
+	# the upper member of a 40 MHz pair is served 20 MHz wide or not at all; the edition's network-manager asks below
+	install_pkg; radios
+	nmcli -g VERSION general | sed 's/^/NetworkManager here: /' >>"$LOG"; dpkg-query -W -f='${Version}\n' network-manager >"$R/nm-before.txt"
+	for cw in "161 40" "161 80" "48 80"; do
+		set -- $cw
+		nm_ap "$1" "$2"; ap_channel >"$R/red-$1-$2.txt"
+		say "red, Debian's network-manager $(cat "$R/nm-before.txt"): channel $1 asked at $2 MHz, served: $(cat "$R/red-$1-$2.txt")"
+		check "red: Debian's NetworkManager does not serve channel $1 $2 MHz wide" sh -c '[ "$(cat "$R/red-'"$1"'-'"$2"'.txt")" != "'"$1 $2"'" ]'
+		ap_off
+	done
+	check "red: Debian's NetworkManager refuses channel 177 for a profile" sh -c '! nmcli connection add type wifi ifname wlan0 con-name hs1016-177 ssid x mode ap 802-11-wireless.band a 802-11-wireless.channel 177 >"$R/red-177.txt" 2>&1 && grep -q "not a valid channel" "$R/red-177.txt"'
+	# the edition's network-manager, the stage
+	dpkg -i /stage/nm/*.deb >"$R/install-nm.txt" 2>&1; echo "exit $?" >>"$R/install-nm.txt"
+	systemctl restart NetworkManager; wait_for 30 sh -c 'nmcli -t general status >/dev/null 2>&1'; sleep 3
+	dpkg-query -W -f='${Version}\n' network-manager >"$R/nm-after.txt"
+	check "the edition's network-manager is installed" grep -q "+stereo3d" "$R/nm-after.txt"
+	for cw in "161 40" "161 80" "48 80"; do
+		set -- $cw
+		nm_ap "$1" "$2"; ap_channel >"$R/green-$1-$2.txt"
+		say "green, network-manager $(cat "$R/nm-after.txt"): channel $1 asked at $2 MHz, served: $(cat "$R/green-$1-$2.txt")"
+		check "green: channel $1 is served $2 MHz wide" grep -qx "$1 $2" "$R/green-$1-$2.txt"
+		ap_off
+	done
+	check "green: channel 177 is a valid channel for a profile" nmcli connection add type wifi ifname wlan0 con-name hs1016-177 autoconnect no ssid x mode ap 802-11-wireless.band a 802-11-wireless.channel 177
+	nmcli connection delete hs1016-177 >/dev/null 2>&1 || :
+	# the engine asks the width itself now, and still reads back what is served
+	hs_start x start-161.txt 161
+	cat "$R/start-161.txt" >>"$LOG"
+	check "green: the engine knows this network-manager asks below" grep -qx "network-manager=secondary-below" "$R/start-161.txt"
+	check "green: the engine starts 161 at 80 MHz and it is served so" sh -c 'grep -qx "width=80" "$R/start-161.txt" && iw dev wlan0 info | grep -q "channel 161 (5805 MHz), width: 80 MHz"'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4
+	hs_start x start-48.txt 48
+	check "green: the engine starts 48 at 80 MHz and it is served so" sh -c 'grep -qx "width=80" "$R/start-48.txt" && iw dev wlan0 info | grep -q "channel 48 (5240 MHz), width: 80 MHz"'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	;;
 *)
 	say "unknown scenario $SCEN"
 	;;
