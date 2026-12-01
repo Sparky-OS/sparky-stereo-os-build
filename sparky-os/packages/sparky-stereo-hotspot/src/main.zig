@@ -560,6 +560,17 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
         try_width = 20;
     }
     choice.width = try_width;
+    // the width the card really serves (a refused 40 MHz pair falls back to 20 MHz without an error): said and reported
+    served: {
+        var link = nl.Nl.open(a) catch break :served;
+        defer link.close();
+        const info = nl.ifaceInfo(&link, a, ifindex) catch break :served;
+        if (info.iftype != nl.IFTYPE_AP or info.width == 0 or info.width == choice.width) break :served;
+        out(a, "the card serves channel {d} {d} MHz wide, not the {d} MHz asked\n", .{ choice.channel, info.width, choice.width });
+        choice.width = info.width;
+        const fixed = std.mem.replaceOwned(u8, a, readFile(a, statePath(a, iface), 4096) orelse "", std.fmt.allocPrint(a, "width={d}\n", .{try_width}) catch "", std.fmt.allocPrint(a, "width={d}\n", .{info.width}) catch "") catch "";
+        if (fixed.len > 0) _ = writeFileAtomic(a, statePath(a, iface), fixed);
+    }
     if (!quiet) {
         out(a, "channel={d}\nwidth={d}\nband={s}\nstandards={s}\nuuid={s}\nactive={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", standardsText(a, m.table.standards, rule.is5GHz(choice.channel)), uuidFor(a, iface) catch "", active });
         sayChoice(a, choice);
@@ -813,9 +824,19 @@ fn cmdLife(base: Allocator, iface: []const u8) u8 {
     clear("no-join");
     // Docker's nftables backend (experimental since Docker 29.0.0) has no DOCKER-USER chain and, Docker's documentation
     // says, neither enables forwarding nor drops another interface's: nothing to add there
-    if (!firewallUp(base, iface) and std.mem.eql(u8, bus.unitState("docker.service"), "active"))
+    const docker_rules = firewallUp(base, iface);
+    if (!docker_rules and std.mem.eql(u8, bus.unitState("docker.service"), "active"))
         out(base, "Docker runs without its DOCKER-USER chain (its nftables backend): it drops nothing of {s}, no rule added\n", .{iface});
-    if (personsFirewall(base, &bus)) |name| keep(base, "firewall", "LOCAL9", &.{ name, iface }, "{\"severity\":\"notice\"}");
+    // ufw keeps its rules in iptables' own FORWARD chain, after Docker's jump to DOCKER-USER: the two rules there pass
+    // the hotspot's traffic before ufw's forward policy sees it (measured in the guest: forward policy DROP, the phone
+    // reached the internet); firewalld and a person's nftables table are base chains of their own, where a drop stays
+    // final, so the plain notice is true for them
+    if (personsFirewall(base, &bus)) |name| {
+        if (docker_rules and std.mem.eql(u8, name, "ufw"))
+            keep(base, "firewall", "LOCAL36", &.{ name, iface }, "{\"severity\":\"notice\"}")
+        else
+            keep(base, "firewall", "LOCAL9", &.{ name, iface }, "{\"severity\":\"notice\"}");
+    }
 
     const st0 = readFile(base, statePath(base, iface), 4096) orelse "";
     const ours = field(st0, "uuid") != null and bus.activeByUuid(field(st0, "uuid").?) != null;

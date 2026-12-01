@@ -32,3 +32,4 @@ LOCAL32="The hotspot could not start: this card cannot serve a hotspot on channe
 LOCAL33="No compatible Wi-Fi: the device that asked and this computer's Wi-Fi card have no channel in common that the hotspot can use. Connect the device with its USB cable."
 LOCAL34="No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use, so the hotspot was not started on a guess. Connect the device with its USB cable."
 LOCAL35="No compatible Wi-Fi: the device that asked cannot use channel %s, which the hotspot's settings fix. Choose Automatic in the hotspot's settings, or connect the device with its USB cable."
+LOCAL36="A firewall (%s) is on. The hotspot changed nothing in its rules, but the hotspot's two rules in Docker's chain come first in the same forward chain, so the traffic from %s is forwarded whatever the firewall's own forward rules say."

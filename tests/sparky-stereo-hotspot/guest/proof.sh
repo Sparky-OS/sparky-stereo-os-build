@@ -135,7 +135,7 @@ rule)
 	check "nothing around: 165, 20 MHz" sh -c "[ \"\$(sparky-stereo-hotspot choose --iface wlan0 | grep ^chosen)\" = 'chosen: channel 165, 20 MHz wide' ]"
 	for c in 36 40 44 48 149 153 157 161 165; do
 		far_ap 1 "$c" 20; sleep 3
-		want="chosen: channel 165, 20 MHz wide"; [ "$c" = 165 ] && want="chosen: channel 161, 80 MHz wide"
+		want="chosen: channel 165, 20 MHz wide"; [ "$c" = 165 ] && want="chosen: channel 161, 20 MHz wide"
 		got=$(choose_now "busy-$c")
 		say "a network on $c: $got"
 		if [ "$got" = "$want" ]; then say "CHECK PASS a network on $c gives '$want'"; else say "CHECK FAIL a network on $c gives '$got', not '$want'"; fi
@@ -347,6 +347,59 @@ person-channel)
 	fi
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
+firewalld)
+	# a person's firewalld, running (continuation 2): told, never changed by the hotspot
+	install_pkg; radios; uplink
+	systemctl start firewalld.service
+	wait_for 30 sh -c 'firewall-cmd --state | grep -qx running'
+	firewall-cmd --list-all-zones >"$R/zones-before.txt" 2>&1
+	find /etc/firewalld -type f -exec sha256sum {} + | sort -k2 >"$R/etc-before.txt"
+	hs_start x start.txt
+	check "the start ends well with firewalld running" grep -qx "exit 0" "$R/start.txt"
+	check "firewalld is told" wait_for 15 has_problem firewall
+	say "kept: $(problem_text firewall)"
+	check "the sentence names firewalld and the interface" problem_has firewall "A firewall (firewalld) is on.*from wlan0"
+	firewall-cmd --get-zone-of-interface=wlan0 >"$R/zone-of-wlan0.txt" 2>&1
+	say "while up, NetworkManager put wlan0 in zone: $(cat "$R/zone-of-wlan0.txt")"
+	say "phone tries: $(phone_join "hs-$SCEN" test-pass-1016 40)"
+	phone_ping firewalld
+	say "measured, not a claim: the phone's ping with firewalld running: $(grep -o '[0-9]*% packet loss' "$R/ping-firewalld.txt")"
+	phone_leave
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	wait_for 15 not unit_active
+	sleep 2
+	firewall-cmd --list-all-zones >"$R/zones-after.txt" 2>&1
+	find /etc/firewalld -type f -exec sha256sum {} + | sort -k2 >"$R/etc-after.txt"
+	check "firewalld's runtime zones are as before" cmp -s "$R/zones-before.txt" "$R/zones-after.txt"
+	check "firewalld's saved configuration is untouched" cmp -s "$R/etc-before.txt" "$R/etc-after.txt"
+	check "the notice ends with the hotspot" not has_problem firewall
+	;;
+ufw)
+	# a person's ufw, enabled (continuation 2): told, never changed by the hotspot
+	install_pkg; radios; uplink
+	ufw --force enable >"$R/ufw-enable.txt" 2>&1
+	ufw status verbose >"$R/ufw-before.txt" 2>&1
+	iptables -w -S | grep -E "ufw" >"$R/ufw-chains-before.txt" 2>&1
+	find /etc/ufw /etc/default/ufw -type f -exec sha256sum {} + | sort -k2 >"$R/etc-before.txt"
+	hs_start x start.txt
+	check "the start ends well with ufw enabled" grep -qx "exit 0" "$R/start.txt"
+	check "ufw is told" wait_for 15 has_problem firewall
+	say "kept: $(problem_text firewall)"
+	check "the sentence names ufw and says the hotspot rules come first" problem_has firewall "A firewall (ufw) is on. The hotspot changed nothing in its rules, but the hotspot.s two rules in Docker.s chain come first.*from wlan0 is forwarded"
+	say "phone tries: $(phone_join "hs-$SCEN" test-pass-1016 40)"
+	phone_ping ufw
+	say "measured, not a claim: the phone's ping with ufw enabled (its forward policy: $(grep ^DEFAULT_FORWARD_POLICY /etc/default/ufw)): $(grep -o '[0-9]*% packet loss' "$R/ping-ufw.txt")"
+	phone_leave
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	wait_for 15 not unit_active
+	ufw status verbose >"$R/ufw-after.txt" 2>&1
+	iptables -w -S | grep -E "ufw" >"$R/ufw-chains-after.txt" 2>&1
+	find /etc/ufw /etc/default/ufw -type f -exec sha256sum {} + | sort -k2 >"$R/etc-after.txt"
+	check "ufw's status is as before" cmp -s "$R/ufw-before.txt" "$R/ufw-after.txt"
+	check "ufw's chains are as before" cmp -s "$R/ufw-chains-before.txt" "$R/ufw-chains-after.txt"
+	check "ufw's files are untouched" cmp -s "$R/etc-before.txt" "$R/etc-after.txt"
+	check "the notice ends with the hotspot" not has_problem firewall
+	;;
 negotiate)
 	# milestone 2's engine side: the asking devices' channels (Daniel, 2026-12-01: "our programs negotiate, not the link")
 	install_pkg; radios; uplink
@@ -407,18 +460,41 @@ negotiate)
 	stop_now
 	;;
 reason48)
+	# 48 is the upper member of its 40 MHz pair: NetworkManager 1.58 can only ask for the secondary channel above
+	# (ht40 1), so 0.1.0 asked 80 MHz and wpa_supplicant timed out; 0.1.3 starts it at 20 MHz, and says the width served
 	install_pkg; radios
-	# red: 0.1.0 reads the device's reason by polling; the failed state lasts too short and it reads 0
 	mkdir -p /run/red && dpkg-deb -x /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb /run/red
 	printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=48\n' "$SCEN" | SPARKY_STEREO_PROBLEMS_CATALOG=/run/red/usr/lib/systemd/catalog /run/red/usr/bin/sparky-stereo-hotspot start --iface wlan0 >"$R/red-48.txt" 2>&1
-	check "red: 0.1.0 says reason 0 for the failed 80 MHz start" grep -q "on channel 48 (NetworkManager's reason 0, none)" "$R/red-48.txt"
+	check "red: 0.1.0 asks 48 at 80 MHz, which fails (and reads reason 0)" grep -q "^the card did not start the access point 80 MHz wide on channel 48 (NetworkManager's reason 0, none)" "$R/red-48.txt"
 	/run/red/usr/bin/sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4
 	hs_start x start-48.txt 48
 	cat "$R/start-48.txt" >>"$LOG"
-	check "the 80 MHz start on 48 failed and was said" grep -q "^the card did not start the access point 80 MHz wide on channel 48" "$R/start-48.txt"
-	check "NetworkManager's reason taken from the signal (not 0)" grep -Eq "on channel 48 \(NetworkManager's reason [1-9][0-9]*, [a-z-]+\)" "$R/start-48.txt"
-	check "then 48 at 20 MHz" ap_is "48 20"
+	check "48 is started at 20 MHz at once" grep -qx "width=20" "$R/start-48.txt"
+	check "no failed wide start" sh -c '! grep -q "did not start the access point" "$R/start-48.txt"'
+	check "served on 48 at 20 MHz" ap_is "48 20"
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4
+	hs_start x start-161.txt 161
+	check "161 (the upper member of its pair) is started at 20 MHz and served so" sh -c 'grep -qx "width=20" "$R/start-161.txt" && iw dev wlan0 info | grep -q "channel 161 (5805 MHz), width: 20 MHz"'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4
+	hs_start x start-157.txt 157
+	check "157 (the lower member) keeps 80 MHz and is served so" sh -c 'grep -qx "width=80" "$R/start-157.txt" && iw dev wlan0 info | grep -q "channel 157 (5785 MHz), width: 80 MHz"'
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	;;
+reasonip)
+	# a start that fails in NetworkManager itself: no dnsmasq, so the shared mode gets no address (ip-config-unavailable)
+	install_pkg; radios
+	mv /usr/sbin/dnsmasq /usr/sbin/dnsmasq.away
+	mkdir -p /run/red && dpkg-deb -x /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb /run/red
+	printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=0\n' "$SCEN" | SPARKY_STEREO_PROBLEMS_CATALOG=/run/red/usr/lib/systemd/catalog /run/red/usr/bin/sparky-stereo-hotspot start --iface wlan0 >"$R/red-start.txt" 2>&1
+	echo "exit $?" >>"$R/red-start.txt"
+	sleep 4
+	hs_start x start.txt
+	cat "$R/start.txt" >>"$LOG"
+	journalctl -b --no-pager -u NetworkManager | grep -E "failed \(reason" | tail -3 >"$R/nm-failed.txt"
+	say "NetworkManager says: $(tail -1 "$R/nm-failed.txt" | cut -c1-200)"
+	check "red: 0.1.0's failed start names reason 0" grep -q "NetworkManager's reason 0 (none)" "$R/red-start.txt"
+	check "the failed start's reason comes from the signal" grep -q "^say=The hotspot could not start: NetworkManager's reason 5 (ip-config-unavailable) on channel" "$R/start.txt"
+	mv /usr/sbin/dnsmasq.away /usr/sbin/dnsmasq
 	;;
 *)
 	say "unknown scenario $SCEN"

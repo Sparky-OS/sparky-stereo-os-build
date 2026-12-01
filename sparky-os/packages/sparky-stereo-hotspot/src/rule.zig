@@ -117,8 +117,19 @@ fn blockFree(table: []const Channel, nets: []const Network, start: u32, width: u
 }
 
 // The widest block around `channel` that is free and allowed, capped by what the card can do
+// NetworkManager 1.58 (`get_ap_params()`, src/core/supplicant/nm-supplicant-config.c, unchanged on main 2026-12-01)
+// gives wpa_supplicant `ht40` 1 for 40 and 80 MHz, never -1, and wpa_supplicant 2.11 (`wpas_conf_ap()`, ap.c) makes that
+// the secondary channel ABOVE the primary; hostapd refuses a pair such as (161, 165) and silently serves 20 MHz (measured
+// in the Plasma guest: 161 asked at 80 MHz, served at 20). So a channel that is the upper member of its 40 MHz pair
+// (40, 48, 153, 161, ...) is started at 20 MHz, which is what the card would serve anyway.
+pub fn secondaryAboveOnly(channel: u32) bool {
+    const s = blockStart(channel, 40) orelse return false;
+    return s != channel;
+}
+
 pub fn widthFor(table: []const Channel, nets: []const Network, channel: u32, card_max: u32) u32 {
     if (!is5GHz(channel)) return 20;
+    if (secondaryAboveOnly(channel)) return 20;
     const ch = findChannel(table, channel) orelse return 20;
     if (card_max >= 80 and ch.vht80) {
         if (blockStart(channel, 80)) |s| if (s != 165 and blockFree(table, nets, s, 80)) return 80;
@@ -214,11 +225,15 @@ test "nothing around: 165 first, 20 MHz (no 40 or 80 MHz block holds 165)" {
     try std.testing.expectEqual(Kind.free, c.kind);
 }
 
-test "a network on 165: 161, as wide as 149-161 is free (80 MHz)" {
+test "a network on 165: 161, at 20 MHz (NetworkManager can only ask for the secondary channel above it)" {
     const t = table5();
     const c = choose(&t, &.{.{ .freq = 5825, .width = 20, .strength = 40 }}, true, &.{}, 80).?;
     try std.testing.expectEqual(@as(u32, 161), c.channel);
-    try std.testing.expectEqual(@as(u32, 80), c.width);
+    try std.testing.expectEqual(@as(u32, 20), c.width);
+    // the lower member of a pair keeps its width: 157 with 149-161 free is 80 MHz
+    try std.testing.expectEqual(@as(u32, 80), widthFor(&t, &.{}, 157, 80));
+    try std.testing.expectEqual(@as(u32, 80), widthFor(&t, &.{}, 36, 80));
+    for ([_]u32{ 40, 48, 153, 161 }) |upper| try std.testing.expectEqual(@as(u32, 20), widthFor(&t, &.{}, upper, 80));
 }
 
 test "the router's 80 MHz block centred on 42 covers 36-48; 165 is still first" {
@@ -279,12 +294,10 @@ test "a move takes the next measured channel" {
 
 test "a card limited to 40 MHz, or a block not wholly free, narrows the width" {
     const t = table5();
-    const one = [_]Network{.{ .freq = 5825, .width = 20, .strength = 40 }};
-    try std.testing.expectEqual(@as(u32, 40), choose(&t, &one, true, &.{}, 40).?.width);
-    const two = [_]Network{ .{ .freq = 5825, .width = 20, .strength = 40 }, .{ .freq = 5765, .width = 20, .strength = 40 } };
-    // 161: 149-161 holds 153's network, its pair 157/161 is free
-    try std.testing.expectEqual(@as(u32, 161), choose(&t, &two, true, &.{}, 80).?.channel);
-    try std.testing.expectEqual(@as(u32, 40), choose(&t, &two, true, &.{}, 80).?.width);
+    try std.testing.expectEqual(@as(u32, 40), widthFor(&t, &.{}, 157, 40));
+    // 157: 149-161 holds 153's network, its pair 157/161 is free: 40 MHz
+    const one = [_]Network{.{ .freq = 5765, .width = 20, .strength = 40 }};
+    try std.testing.expectEqual(@as(u32, 40), widthFor(&t, &one, 157, 80));
 }
 
 test "a frequency outside 2.4 and 5 GHz is no channel" {
@@ -353,8 +366,9 @@ test "the station's table, each move: 161 down to 149, then 48 down to 36, and o
         failed[i] = c.channel;
     }
     try std.testing.expect(choose(t, nets, true, &failed, 80) == null);
-    // 161 with 149 to 161 free: 80 MHz; 177 alone at 20 MHz
-    try std.testing.expectEqual(@as(u32, 80), choose(t, nets, true, &.{165}, 80).?.width);
+    // 161 is the upper member of its pair: 20 MHz; 157 with 149 to 161 free: 80 MHz; 177 alone at 20 MHz
+    try std.testing.expectEqual(@as(u32, 20), choose(t, nets, true, &.{165}, 80).?.width);
+    try std.testing.expectEqual(@as(u32, 80), choose(t, nets, true, &.{ 165, 161 }, 80).?.width);
     try std.testing.expectEqual(@as(u32, 20), choose(t, nets, true, failed[0..9], 80).?.width);
 }
 

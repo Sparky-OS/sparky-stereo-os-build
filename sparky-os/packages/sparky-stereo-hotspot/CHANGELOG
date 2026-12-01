@@ -1,4 +1,15 @@
 -------------------------------------------------------------------------------
+  Version 0.1.3 (2026-12-01)
+-------------------------------------------------------------------------------
+  * ufw with Docker: the hotspot's two rules in Docker's chain come before ufw's own in iptables' forward chain, so
+    the hotspot's traffic is forwarded whatever ufw's forward policy says (measured in the guest: policy DROP, the
+    phone reached the internet); the kept sentence now says exactly that instead of "if devices cannot reach the
+    internet". firewalld and a person's nftables table keep the plain notice, which is true for them
+  * The width as served: NetworkManager 1.58 asks wpa_supplicant for the secondary channel above the primary only
+    (ht40 1, never -1), and hostapd then serves 20 MHz without an error on a channel whose pair lies below (40, 48,
+    153, 161: measured, 161 asked at 80 MHz, served at 20, said as 80). Such a channel is started at 20 MHz, and after
+    every start the width the card really serves is read and is the one said and answered
+-------------------------------------------------------------------------------
   Version 0.1.2 (2026-12-01)
 -------------------------------------------------------------------------------
   * The negotiation (Daniel, 2026-12-01: "the channel deppends on the phone as well, so, our programs negotiate, not
