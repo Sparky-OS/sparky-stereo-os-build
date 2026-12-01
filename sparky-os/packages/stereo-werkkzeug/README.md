@@ -13,7 +13,10 @@ This folder builds one binary package, `stereo-werkkzeug`: the KDE editor (`ster
 - `stereo-werkkzeug_0.9.orig-COMPONENT.tar.xz`, for freetype, harfbuzz, sheenbidi, plutovg, plutosvg, libpng, zlib and brotli: Debian forky's own source package of each, pinned by its `.dsc`'s SHA-256, as `dpkg-source -x` unpacks it (Debian's patches applied), without FreeType's demo and docs components, HarfBuzz's `test/` and `perf/`, and SheenBidi's `Tools/`.
   The core compiles them in, so that a texture draws the same bytes with glibc, with musl and in WebAssembly; `debian/rules` names them the way the tree's two builds look for them.
 
+A Debian revision keeps the upstream tarballs of its upstream version byte for byte: later fr_public commits are carried in `debian/patches`, one patch per commit, each naming its commit (`Origin:`). 0.9-2 carries the seven commits of row 1012's continuation (the preview's picture inside its room, the help of `wz` and `swz-mcp` with its manual pages and translations).
+
 `lean-preserve.json` keeps as written the files the tree's own generators and checks read as text (musl's files, checked by SHA-256; the operator file `patch_wz3.py` edits; werkkzeug3's tables `gen_optable` reads; FreeType's options and plutovg's rasteriser, which `gen_headers.py` edits; pull request #108's carried files).
+Only C and C++ are projected (the recipe names no other language in `debian/sparky-lean-languages.json`), so the Zig sources that `tests/help-check.sh` reads as text stay as written without a preserve entry.
 
 ## Build
 
