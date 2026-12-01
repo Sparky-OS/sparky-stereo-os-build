@@ -18,6 +18,8 @@
 #   appended there, for a lane's crash check; not together with SPARKY_CONTAINER_NAME),
 #   CONTROL_PACKAGE, CONTROL_FIELD (Depends or Recommends) and CONTROL_ADD (a package added first to that field of that binary
 #   package: the dependency the code half needs).
+#   SIBLINGS_DIR (a folder of edition .deb files that the code half's dependency needs and no archive of the link gate
+#   carries yet, such as a package of the same round: mounted at /siblings and given to the gate as its siblings).
 # Settings: SPARKY_PUBLISHED_TREE (the signed published tree, read only), SPARKY_LC_ARCHIVE_DIR (mounted at /archive:
 #   sources.json and the public keyrings it names; see sparky-os/lean/archive.md), SPARKY_BUILD_IMAGE (a debian:testing image
 #   with build-essential, devscripts and python3).
@@ -62,6 +64,7 @@ sparky_provenance_init "$SPARKY_BUILD_IMAGE"
 # A caller that must name its containers (a lane's prefix) or keep their ids (a crash told as its own after removal)
 # sets SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (a file that must not exist yet), or CONTAINER_IDS with PREFIX.
 NAMING=()
+[ -z "${SIBLINGS_DIR:-}" ] || NAMING+=(-v "$(cd "$SIBLINGS_DIR" && pwd)":/siblings:ro)
 [ -z "${SPARKY_CONTAINER_NAME:-}" ] || NAMING+=(--name "$SPARKY_CONTAINER_NAME")
 [ -z "${SPARKY_CONTAINER_CIDFILE:-}" ] || NAMING+=(--cidfile "$SPARKY_CONTAINER_CIDFILE")
 keep=(--rm)

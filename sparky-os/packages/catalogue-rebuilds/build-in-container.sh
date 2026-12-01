@@ -112,11 +112,17 @@ dpkg-query -W -f='${Package}\t${Version}\n' > /work/build-environment.tsv
 apt-get -y --no-install-recommends install bubblewrap >> /work/build-dep.log 2>&1
 mkdir -p "$SPARKY_LC_SCRATCH"
 python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" /work/lc/source
+# edition packages the code half needs that no archive of the gate carries yet (build.sh's SIBLINGS_DIR, at /siblings)
+SPARKY_LC_SIBLINGS_FILE=
+if compgen -G '/siblings/*.deb' >/dev/null; then
+	ls /siblings/*.deb > /work/siblings.txt
+	SPARKY_LC_SIBLINGS_FILE=/work/siblings.txt
+fi
 id -u builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 chown -R builder:builder /work
 cd /work/lc/source
 runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" \
-	SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" dpkg-buildpackage -us -uc -j4 > /work/build.log 2>&1 || { tail -60 /work/build.log; exit 1; }
+	SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" SPARKY_LC_SIBLINGS_FILE="$SPARKY_LC_SIBLINGS_FILE" dpkg-buildpackage -us -uc -j4 > /work/build.log 2>&1 || { tail -60 /work/build.log; exit 1; }
 cd /work/lc
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/lc/*+lc1_*.deb
 for deb in /work/lc/*+lc1_*.deb; do

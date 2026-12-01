@@ -7,31 +7,34 @@ Description: The hotspot button starts the edition's hotspot engine; the hotspot
  at each start, holds the password in NetworkManager itself (no start waits for a password window), and moves to
  the next measured channel when no device could join; the applet follows the same profile UUID back after a move.
  A failure is told in the existing FailedToCreateHotspot notification with the engine's own sentence. The
- Connections page's configuration dialog gains "Channel:" (Automatic, or the person's own channel) and the last
- start's channel and reason. The Ad-Hoc path for cards without access point mode is unchanged.
+ Connections page's configuration dialog gains "Channel:" (Automatic, or the person's own channel among those the
+ card may serve here, read from the card with sparky-stereo-hotspot channels when the dialog opens; no channel
+ list is written into the code) and the last start's channel and reason. The Ad-Hoc path for cards without access
+ point mode is unchanged.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: vendor
 Forwarded: not-needed
-Last-Update: 2026-11-30
+Last-Update: 2026-12-01
 Assisted-by: Claude Opus 5.5 via Claude Code
 
 diff --git a/kcms/kcm_connections/qml/ConfigurationDialog.qml b/kcms/kcm_connections/qml/ConfigurationDialog.qml
-index 8aef687..861a860 100644
+index 8aef687..a1b2d8a 100644
 --- a/kcms/kcm_connections/qml/ConfigurationDialog.qml
 +++ b/kcms/kcm_connections/qml/ConfigurationDialog.qml
-@@ -82,6 +82,24 @@ QQC2.ApplicationWindow {
+@@ -82,6 +82,25 @@ QQC2.ApplicationWindow {
                          : /^$|^(?:.{5}|[0-9a-fA-F]{10}|.{13}|[0-9a-fA-F]{26}){1}$/
                  }
              }
 +
-+            // Sparky Stereo OS (row 1016): Automatic measures the channels at each start and takes the highest one no
-+            // other network covers; a number is the person's own channel, kept as chosen
++            // Sparky Stereo OS (row 1016): Automatic measures the channels at each start (165 first, then 161 down to 149,
++            // then 48 down to 36, above 165 only after those); a number is the person's own channel, kept as chosen.
++            // The numbers are the channels this card may serve here, read from the card when the dialog opens.
 +            QQC2.ComboBox {
 +                id: hotspotChannel
 +                Layout.fillWidth: true
 +                visible: useApMode
 +                Kirigami.FormData.label: i18nc("@label Hotspot channel", "Channel:")
-+                model: [i18nc("@item:inlistbox Hotspot channel measured at each start", "Automatic"), "1", "6", "11", "36", "40", "44", "48", "149", "153", "157", "161", "165"]
++                model: [i18nc("@item:inlistbox Hotspot channel measured at each start", "Automatic")]
 +            }
 +
 +            QQC2.Label {
@@ -44,17 +47,24 @@ index 8aef687..861a860 100644
          }
  
          footer: ColumnLayout {
-@@ -163,6 +181,9 @@ QQC2.ApplicationWindow {
+@@ -163,6 +182,16 @@ QQC2.ApplicationWindow {
          systemConnectionsByDefault.checked = PlasmaNM.Configuration.systemConnectionsByDefault;
          hotspotName.text = PlasmaNM.Configuration.hotspotName;
          hotspotPassword.text = PlasmaNM.Configuration.hotspotPassword;
-+        hotspotChannel.currentIndex = Math.max(0, hotspotChannel.model.indexOf(String(PlasmaNM.Configuration.hotspotChannel)));
++        const channels = Array.from(PlasmaNM.Configuration.hotspotChannels());
++        const saved = String(PlasmaNM.Configuration.hotspotChannel);
++        // a channel the person chose earlier stays shown even when the card does not list it now (the start then says why)
++        if (saved !== "0" && channels.indexOf(saved) < 0) {
++            channels.push(saved);
++        }
++        hotspotChannel.model = [i18nc("@item:inlistbox Hotspot channel measured at each start", "Automatic")].concat(channels);
++        hotspotChannel.currentIndex = Math.max(0, hotspotChannel.model.indexOf(saved));
 +        const choice = PlasmaNM.Configuration.hotspotChoice();
 +        hotspotChoice.text = choice === "" ? "" : i18nc("@info The hotspot's last start and its reason", "Last start: %1", choice);
      }
  
      function saveConfiguration() {
-@@ -171,6 +192,7 @@ QQC2.ApplicationWindow {
+@@ -171,6 +200,7 @@ QQC2.ApplicationWindow {
          PlasmaNM.Configuration.systemConnectionsByDefault = systemConnectionsByDefault.checked;
          PlasmaNM.Configuration.hotspotName = hotspotName.text;
          PlasmaNM.Configuration.hotspotPassword = hotspotPassword.text;
@@ -63,7 +73,7 @@ index 8aef687..861a860 100644
  
      onVisibleChanged: {
 diff --git a/libs/configurationproxy.cpp b/libs/configurationproxy.cpp
-index c1ca036..9097915 100644
+index c1ca036..86d971d 100644
 --- a/libs/configurationproxy.cpp
 +++ b/libs/configurationproxy.cpp
 @@ -6,6 +6,8 @@
@@ -75,7 +85,7 @@ index c1ca036..9097915 100644
  ConfigurationProxy::ConfigurationProxy(QObject *parent)
      : QObject(parent)
      , mConfiguration(&Configuration::self())
-@@ -95,6 +97,34 @@ void ConfigurationProxy::setHotspotConnectionPath(const QString &path)
+@@ -95,6 +97,50 @@ void ConfigurationProxy::setHotspotConnectionPath(const QString &path)
      }
  }
  
@@ -107,14 +117,38 @@ index c1ca036..9097915 100644
 +    return {};
 +}
 +
++QStringList ConfigurationProxy::hotspotChannels() const
++{
++    QProcess process;
++    process.start(QStringLiteral("sparky-stereo-hotspot"), {QStringLiteral("channels")});
++    if (!process.waitForFinished(5000) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
++        return {};
++    }
++    const QStringList lines = QString::fromUtf8(process.readAllStandardOutput()).split(QLatin1Char('\n'));
++    for (const QString &line : lines) {
++        if (line.startsWith(QLatin1String("channels="))) {
++            return line.mid(9).split(QLatin1Char(' '), Qt::SkipEmptyParts);
++        }
++    }
++    return {};
++}
++
  bool ConfigurationProxy::showPasswordDialog() const
  {
      if (!mConfiguration) {
 diff --git a/libs/configurationproxy.h b/libs/configurationproxy.h
-index ff8a795..333a1fe 100644
+index ff8a795..7c8597c 100644
 --- a/libs/configurationproxy.h
 +++ b/libs/configurationproxy.h
-@@ -28,6 +28,7 @@ class PLASMANM_INTERNAL_EXPORT ConfigurationProxy : public QObject
+@@ -12,6 +12,7 @@
+ #include "configuration.h"
+ #include <QObject>
+ #include <QPointer>
++#include <QStringList>
+ 
+ #include <qqmlregistration.h>
+ 
+@@ -28,6 +29,7 @@ class PLASMANM_INTERNAL_EXPORT ConfigurationProxy : public QObject
      Q_PROPERTY(QString hotspotName READ hotspotName WRITE setHotspotName)
      Q_PROPERTY(QString hotspotPassword READ hotspotPassword WRITE setHotspotPassword)
      Q_PROPERTY(QString hotspotConnectionPath READ hotspotConnectionPath WRITE setHotspotConnectionPath)
@@ -122,7 +156,7 @@ index ff8a795..333a1fe 100644
  
      // Readonly constant property, as this value should only be set by the platform
      Q_PROPERTY(bool showPasswordDialog READ showPasswordDialog CONSTANT)
-@@ -51,6 +52,12 @@ public:
+@@ -51,6 +53,16 @@ public:
      QString hotspotConnectionPath() const;
      void setHotspotConnectionPath(const QString &path);
  
@@ -131,6 +165,10 @@ index ff8a795..333a1fe 100644
 +
 +    // The last start's channel and its reason, in the person's language (sparky-stereo-hotspot status), or empty
 +    Q_INVOKABLE QString hotspotChoice() const;
++
++    // The channels this computer's Wi-Fi card may serve a hotspot on here, read from the card (sparky-stereo-hotspot
++    // channels), or empty when they cannot be read
++    Q_INVOKABLE QStringList hotspotChannels() const;
 +
      bool showPasswordDialog() const;
  
