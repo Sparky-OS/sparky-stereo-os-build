@@ -1,6 +1,7 @@
 #!/bin/bash
 # PID 1 of row 1016's build guest (tools/buildguest-build.sh installs it as /sbin/init). It gives the catalogue-rebuilds
-# recipe's inner script (build-in-container.sh, unchanged) the same paths the recipe's container gives it:
+# recipe's inner script (build-in-container.sh, unchanged) the same paths the recipe's container gives it, or runs the
+# run script of recipe-in-guest.sh (in/run.sh) for a per-package recipe:
 #   /src /prev /toolkit /tools /archive /repo /siblings   read-only shares, tags of the same names
 #   /entry /run/reproducible.py /run/https-only-apt.sh /run/host-ca.crt   copied from the "in" share
 #   the environment build.sh passes (-e), from in/env
@@ -40,7 +41,12 @@ cp /guest-in/reproducible.py /guest-in/https-only-apt.sh /guest-in/host-ca.crt /
 . /guest-in/env
 mkdir -p /work
 echo "build guest: $(uname -r), $(nproc) CPUs, $(awk '/MemTotal/ {print $2}' /proc/meminfo) kB; started $(date -u +%FT%TZ)" >/guest-out/guest.log
-bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/container.log 2>&1'
+# a per-package recipe (recipe-in-guest.sh) brings its own run script; the catalogue's inner script otherwise
+if [ -f /guest-in/run.sh ]; then
+	bash -c 'sh /run/https-only-apt.sh && bash /guest-in/run.sh > /work/container.log 2>&1'
+else
+	bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/container.log 2>&1'
+fi
 st=$?
 echo "$st" >/work/exit-status
 tar -C /work --exclude=./lc/source --exclude=./link-scratch -cf - . | tar -C /guest-out --no-same-owner -xf -

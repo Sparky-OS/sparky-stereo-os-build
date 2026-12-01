@@ -8,3 +8,6 @@ Where those may not be relaxed, these scripts run the catalogue-rebuilds recipe'
 
 Settings: `DOCKER_HOST`, `PREFIX` (container names), `CONTAINER_IDS` (a file collecting their IDs), `SCRATCH`, `BUILD_IMAGE`, `TOOLS_IMAGE`, `INITRD_DIR`.
 First used for plasma-nm 4:6.7.4-2+stereo3d3+lc1 (row 1016).
+
+`recipe-in-guest.sh RECIPE_DIR WORK SOURCE_DIR DSC` does the same for a per-package recipe that takes `SOURCE_DSC`, `BUILD_ROOT`, `OUT`, `LEAN_TOOLKIT`, `SPARKY_LC_ARCHIVE_CONFIG` and `SPARKY_LC_SCRATCH` (as kf6-networkmanager-qt's and network-manager's do): the guest installs the source's build dependencies and bubblewrap and runs the recipe as an ordinary user; the guest's init runs the input share's `run.sh` when there is one, else the catalogue's inner script.
+First used for network-manager 1.58.1-1+stereo3d1+lc1 (row 1016).
