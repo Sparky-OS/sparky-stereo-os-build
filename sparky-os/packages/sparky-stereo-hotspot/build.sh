@@ -44,6 +44,7 @@ strip --strip-unneeded "$D/usr/bin/$PACKAGE" "$D/usr/libexec/$PACKAGE/pkexec-hot
 sparky-stereo-problems catalog $PACKAGE "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL17
 install -m 755 "$HERE/dispatcher/90-sparky-stereo-hotspot" "$D/usr/lib/NetworkManager/dispatcher.d/"
 install -m 644 "$HERE/systemd/sparky-stereo-hotspot@.service" "$HERE/systemd/sparky-stereo-hotspot-return@.service" "$D/usr/lib/systemd/system/"
+install -D -m 644 "$HERE/systemd/NetworkManager.service.d/sparky-stereo-hotspot.conf" "$D/usr/lib/systemd/system/NetworkManager.service.d/sparky-stereo-hotspot.conf"
 install -m 644 "$HERE/tmpfiles/$PACKAGE.conf" "$D/usr/lib/tmpfiles.d/"
 install -m 644 "$HERE/polkit/org.sparkylinux.sparkystereo.hotspot.policy" "$D/usr/share/polkit-1/actions/"
 install -m 644 "$HERE/copyright" "$D/usr/share/doc/$PACKAGE/copyright"
