@@ -19,12 +19,19 @@ mkdir -p "$RES/$scen" "$STAGE"
 rm -rf -- "${RES:?}/$scen"/*
 kvm_gid=$(stat -c %g /dev/kvm)
 docker rm -f "$name" >/dev/null 2>&1 || true
+# RESULT_DISK=1: a case that suspends the guest writes its results to a second virtio disk at its end (lib.sh)
+disk=()
+if [ "${RESULT_DISK:-}" = 1 ]; then
+	rm -f "$RES/$scen.disk"; truncate -s 256M "$RES/$scen.disk"
+	disk=(-drive "file=/results/$scen.disk,if=virtio,format=raw")
+	GUEST_APPEND="${GUEST_APPEND:-} hs1016.local=1"
+fi
 docker run -d --name "$name" --ulimit core=1 --cpus 2 --network none --user "$(id -u):$(id -g)" --group-add "$kvm_gid" \
 	--device /dev/kvm -v "$S/${GUEST_DIR:-guest}":/g:ro -v "$L":/kit:ro -v "$STAGE":/stage:ro -v "$RES":/results \
 	"$TOOLS_IMAGE" qemu-system-x86_64 -enable-kvm -cpu host -m 3072 -smp 2 -nographic -no-reboot \
 	-kernel /g/vmlinuz -initrd /g/initrd.gz \
 	-append "console=ttyS0 root=/dev/vda rw panic=-1 hs1016.scenario=$scen ${GUEST_APPEND:-}" \
-	-drive file=/g/root.ext4,if=virtio,format=raw,snapshot=on \
+	-drive file=/g/root.ext4,if=virtio,format=raw,snapshot=on "${disk[@]}" \
 	-virtfs local,path=/kit,mount_tag=kit,security_model=none,readonly=on \
 	-virtfs local,path=/stage,mount_tag=stage,security_model=none,readonly=on \
 	-virtfs local,path=/results,mount_tag=results,security_model=none >/dev/null
@@ -34,6 +41,10 @@ if ! timeout "$((minutes * 60))" docker wait "$name" >/dev/null; then
 	docker kill "$name" >/dev/null 2>&1 || true
 fi
 docker logs "$name" >"$RES/$scen/console.log" 2>&1 || true
+if [ "${RESULT_DISK:-}" = 1 ]; then
+	tar -x --no-same-owner --no-same-permissions -C "$RES" -f "$RES/$scen.disk" 2>"$RES/$scen/results-disk.err" || echo "guest-run: no results on the results disk"
+	rm -f "$RES/$scen.disk"
+fi
 docker inspect -f '{{.Id}}' "$name" >>"$IDS"
 docker rm "$name" >/dev/null
 echo "guest-run: $scen took $(($(date +%s) - t0)) s (load $(cut -d' ' -f1-3 /proc/loadavg))"
