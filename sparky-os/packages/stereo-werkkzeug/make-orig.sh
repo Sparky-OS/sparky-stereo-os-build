@@ -19,7 +19,7 @@ OUT=$(mkdir -p "${1:?output folder}" && cd "$1" && pwd)
 FR=$(cd "${2:?a clone of Sparky-OS/fr_public}" && pwd)
 SOURCES=${3:-}
 VERSION=0.9
-COMMIT=d90b6c01d857c73c3f8e701aca507277c2f1d105
+COMMIT=bb9a4854494729fd70a474f9089f0e6e9b29f105
 SNAPSHOT=20261112T120000Z
 # component  pool path  .dsc  its SHA-256  folders left out (Debian's own extra components, tests, demos, tools)
 LIBS="freetype f/freetype freetype_2.14.3+dfsg-3.dsc 7cf37005c2db2768b8246508ad484338c0a9910b31ab6dc45a2078ebd7c84f50 ft2demos,ft2docs

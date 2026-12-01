@@ -5,7 +5,7 @@ Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Build-Depends: debhelper-compat (= 14), cgm-zig (>= 0.16.0), python3, cmake, extra-cmake-modules, gettext, pkgconf,
  unicode-data, qt6-base-dev, qt6-base-private-dev, qt6-svg-dev, libkf6coreaddons-dev, libkf6config-dev,
  libkf6configwidgets-dev, libkf6i18n-dev, libkf6kio-dev, libkf6widgetsaddons-dev, libkf6xmlgui-dev,
- shared-mime-info, libwayland-dev, libwayland-bin, libstereo-declare-dev (>= 1.8.0), libstereo-layer-dev (>= 1.17.5),
+ shared-mime-info, libwayland-dev, libwayland-bin, wayland-protocols, libstereo-declare-dev (>= 1.8.0), libstereo-layer-dev (>= 1.17.5),
  appstream, desktop-file-utils
 Standards-Version: 4.7.3
 Rules-Requires-Root: no
