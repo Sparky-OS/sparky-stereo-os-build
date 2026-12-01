@@ -1,4 +1,31 @@
 -------------------------------------------------------------------------------
+  Version 0.1.5 (2026-12-01)
+-------------------------------------------------------------------------------
+  * After a restart of NetworkManager (its own upgrade does it) a hotspot that was up comes back by itself, with the
+    same choice: the channel the person chose, or Automatic measured again (within the channels the devices that
+    asked named), its life and Docker's rules with it, and says so in one sentence ("NetworkManager restarted; the
+    hotspot is on again on channel N."). NetworkManager takes every Wi-Fi access point down when it quits; measured
+    in the guest with 0.1.4: off, the phone dropped, nothing said. The profile is now kept in NetworkManager's memory
+    (persist "memory": the same file in /run/NetworkManager/system-connections where NetworkManager kept the volatile
+    profile while it was up), so a restart keeps it and its password; it is deleted whenever the hotspot ends
+    otherwise (a stop by the person, the network applet or the last casting device, a start that failed), so its
+    password stays no longer than before. The program keeps no secret of its own and reads none: a move and the
+    return update the profile without its password, which NetworkManager keeps (0.1.4's move read it back)
+  * A hotspot of another program that NetworkManager still holds (a saved profile) comes back the same way, and is
+    said; one it no longer has (a volatile profile of another program) cannot, and the person is told at once what
+    happened and to turn the hotspot on again, kept until a hotspot is up again. NetworkManager stopped and not started
+    again is said after a minute (start NetworkManager: the hotspot comes back with it)
+  * A stop by the person, the network applet or the last casting device is never undone: NetworkManager's dispatcher
+    tells a stop (NetworkManager running, the same process as when the hotspot came up) from NetworkManager going away
+  * The person's switch: a hotspot can stay off after such a restart (settings, set-return on|off; the network
+    settings show it beside the hotspot's name, password and channel); on by default, and said when off
+  * The internet's path: where the device that carries the internet is not managed by NetworkManager or another
+    network manager and Docker is absent, devices on the hotspot reached nothing and nothing said so (NetworkManager
+    1.56 and newer set forwarding only on devices it manages). The hotspot's life makes that device forward for
+    exactly the time the hotspot is up, as NetworkManager does for a device it manages, and gives it its value back;
+    where NetworkManager's own setting for that device (ipv4.forwarding no) or systemd-networkd keeps it from
+    forwarding, that is said with the one setting that lets it
+-------------------------------------------------------------------------------
   Version 0.1.4 (2026-12-01)
 -------------------------------------------------------------------------------
   * An upgrade starts the life of every hotspot that is up again on the new program (found on the station: 0.1.3

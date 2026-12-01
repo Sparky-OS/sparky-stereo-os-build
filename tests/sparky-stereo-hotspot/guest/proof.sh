@@ -700,6 +700,286 @@ nmwidth)
 	check "green: the engine starts 48 at 80 MHz and it is served so" sh -c 'grep -qx "width=80" "$R/start-48.txt" && iw dev wlan0 info | grep -q "channel 48 (5240 MHz), width: 80 MHz"'
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
+restart-keeps)
+	# continuation 6, item 1: what a restart of NetworkManager keeps, for each way a hotspot starts, with the package
+	# in the stage (0.1.4 for the measurement): the profile, its secret, whether NetworkManager brings it up by itself,
+	# what the dispatcher says, and whether a unit NetworkManager.service wants runs at the restart
+	install_pkg; radios; uplink
+	disp_log_on; probe_unit_on
+	dpkg-query -W -f='sparky-stereo-hotspot ${Version}, network-manager ' sparky-stereo-hotspot >>"$LOG"; dpkg-query -W -f='${Version}\n' network-manager >>"$LOG"
+	way() { # way NAME: after the restart, a person's minute, then what is there
+		local n=$1
+		say "MEASURE $n before: ap=$(ap_channel) life=$(systemctl is-active sparky-stereo-hotspot@wlan0.service) phone=$(phone_state)"
+		nm_profiles "$n-before"
+		nm_restart "$n"
+		sleep 60
+		nm_profiles "$n-after"
+		say "MEASURE $n after: ap=$(ap_channel) life=$(systemctl is-active sparky-stereo-hotspot@wlan0.service) phone=$(phone_state) probe-runs=$(grep -c 'probe ran' /run/hs1016-probe.log 2>/dev/null)"
+		sparky-stereo-hotspot status --iface wlan0 >"$R/status-$n.txt" 2>&1
+		say "MEASURE $n status: $(grep -m1 '^state=' "$R/status-$n.txt") $(grep -m1 '^say=' "$R/status-$n.txt")"
+		problems >"$R/problems-$n.json"
+		say "MEASURE $n problems kept: $(python3 -I -c 'import json,sys; print(" ".join(r.get("key","") for r in json.load(open(sys.argv[1]))) or "none")' "$R/problems-$n.json" 2>/dev/null)"
+	}
+	# 1. the network applet's button: the engine's start (a profile of the engine's, the password on standard input)
+	hs_start x way1-start.txt
+	wait_for 15 unit_active
+	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+	way button
+	check "button: after the restart the hotspot is off" not is_ap
+	check "button: the engine's profile is gone" sh -c '! nmcli -t -f UUID connection show | grep -qx "$(grep "^uuid=" "$R/way1-start.txt" | cut -d= -f2)"'
+	phone_leave; hotspot_off
+	# 2. a device's request through the KDE Connect plugin: the same start with the device's channels
+	printf 'ssid=%s\npsk=%s\nchannel=0\ndevice-channels=36 40 44 48 149 153 157 161 165\n' "hs-$SCEN" test-pass-1016 | sparky-stereo-hotspot start --iface wlan0 >"$R/way2-start.txt" 2>&1
+	wait_for 15 unit_active
+	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+	way device
+	check "device: after the restart the hotspot is off" not is_ap
+	phone_leave; hotspot_off
+	# 3. a saved profile a person made and brought up: autoconnect yes (nmcli's default) and no (as nmcli's own
+	# "device wifi hotspot" makes it)
+	for ac in yes no; do
+		nmcli connection add type wifi ifname wlan0 con-name "hs-saved-$ac" autoconnect "$ac" ssid "hs-$SCEN" mode ap 802-11-wireless.band a \
+			802-11-wireless.channel 157 ipv4.method shared wifi-sec.key-mgmt wpa-psk wifi-sec.psk test-pass-1016 >"$R/saved-$ac.txt" 2>&1
+		nmcli connection up "hs-saved-$ac" >>"$R/saved-$ac.txt" 2>&1
+		wait_for 15 unit_active
+		say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+		way "saved-autoconnect-$ac"
+		phone_leave; hotspot_off
+	done
+	# 4. another program's volatile hotspot (the published plasma-nm's request; here with the password held by
+	# NetworkManager, since no agent runs in this guest)
+	plasma_nm_start 0 a >"$R/way4-start.txt" 2>&1
+	wait_for 30 is_ap; wait_for 15 unit_active
+	way volatile-other
+	hotspot_off
+	# 5. the button's hotspot through the real upgrade: Debian's network-manager to the edition's (its postinst)
+	hs_start x way5-start.txt
+	wait_for 15 unit_active
+	rm -f /usr/sbin/policy-rc.d
+	echo "$(date +%s.%N) upgrade" >>/run/hs1016-dispatcher.log
+	dpkg -i /stage/nm/*.deb >"$R/upgrade-nm.txt" 2>&1; echo "exit $?" >>"$R/upgrade-nm.txt"
+	wait_for 30 sh -c 'nmcli -t general status >/dev/null 2>&1'; sleep 60
+	say "MEASURE upgrade after: network-manager $(dpkg-query -W -f='${Version}' network-manager) ap=$(ap_channel) life=$(systemctl is-active sparky-stereo-hotspot@wlan0.service) probe-runs=$(grep -c 'probe ran' /run/hs1016-probe.log 2>/dev/null)"
+	nm_profiles upgrade-after
+	cp /run/hs1016-dispatcher.log "$R/dispatcher.log"; cp /run/hs1016-probe.log "$R/probe.log" 2>/dev/null
+	journalctl -b --no-pager -u NetworkManager >"$R/nm-journal.txt"
+	journalctl -b --no-pager -u 'sparky-stereo-hotspot@*' >"$R/life-journal.txt"
+	check "no secret in the dispatcher's log" sh -c '! grep -q test-pass-1016 "$R/dispatcher.log"'
+	check "no secret in the measured profile lines" sh -c '! grep -q test-pass-1016 "$R/profiles.txt"'
+	;;
+restart)
+	# continuation 6, item 2: a hotspot that was up when NetworkManager restarted comes back with the same choice and
+	# says so; where it cannot, the person is told at once; a stop is never undone. Red: 0.1.4 in the same guest
+	radios; uplink
+	disp_log_on
+	dpkg -i /stage/red/sparky-stereo-hotspot_0.1.4_amd64.deb >"$R/install-0.1.4.txt" 2>&1
+	hs_start x red-start.txt
+	wait_for 15 unit_active
+	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+	nm_restart red; sleep 45
+	check "red: 0.1.4: after NetworkManager restarted the hotspot is off" not is_ap
+	check "red: 0.1.4: the phone is not back" not phone_rejoined
+	check "red: 0.1.4: nothing is said (no problem kept)" sh -c '[ "$(problem_keys)" = none ]'
+	install_pkg
+	dpkg-query -W -f='green: sparky-stereo-hotspot ${Version}\n' sparky-stereo-hotspot >>"$LOG"
+	# 1. the network applet's button, Automatic; another network takes 165 before the restart: measured again
+	hs_start x start-auto.txt
+	cat "$R/start-auto.txt" >>"$LOG"
+	check "button: the start comes up on 165" grep -qx "channel=165" "$R/start-auto.txt"
+	wait_for 15 unit_active
+	uuid=$(sed -n 's/^uuid=//p' "$R/start-auto.txt")
+	nm_profiles button-up
+	check "button: the profile is in NetworkManager's memory, the file in /run where 0.1.4's volatile one was" run_profile "$uuid"
+	check "button: phone joined" wait_for 30 phone_rejoined
+	far_ap 1 165 20; sleep 3
+	nm_restart button
+	check "button: the hotspot comes back by itself" wait_for 90 is_ap
+	check "button: Automatic measured again: 165 is covered now, so 161" wait_for 10 channel_is 161
+	check "button: said: NetworkManager restarted; the hotspot is on again on channel 161." wait_for 30 problem_has back "^NetworkManager restarted; the hotspot is on again on channel 161.$"
+	check "button: its life is back" wait_for 15 unit_active
+	check "button: Docker's two rules are back" wait_for 10 rules_are 2
+	check "button: the phone rejoined by itself" wait_for 60 phone_rejoined
+	phone_ping button
+	check "button: the phone reaches the internet again" grep -q " 0% packet loss" "$R/ping-button.txt"
+	check "button: no return marker left" not test -e /run/sparky-stereo-hotspot/wlan0.return
+	nm_profiles button-back
+	far_stop 1
+	# a stop by the person (the engine's stop: the pkexec entry, the casting device's end) is never undone
+	sparky-stereo-hotspot stop --iface wlan0 >"$R/stop-person.txt" 2>&1
+	wait_for 15 not is_ap
+	check "stop: the profile, and its password, left NetworkManager" wait_for 15 not run_profile "$uuid"
+	check "stop: the sentence ends with the hotspot" wait_for 15 no_problem back
+	nm_restart after-stop; sleep 40
+	check "stop: never undone by a restart" not is_ap
+	check "stop: nothing is said" sh -c '[ "$(problem_keys)" = none ]'
+	# the network applet's stop (plasma-nm deactivates the active connection through NetworkManager)
+	hs_start x start-applet.txt
+	wait_for 15 unit_active
+	nmcli connection down uuid "$uuid" >"$R/stop-applet.txt" 2>&1
+	wait_for 15 not is_ap
+	check "applet's stop: the dispatcher forgets the profile" wait_for 15 not run_profile "$uuid"
+	nm_restart after-applet-stop; sleep 40
+	check "applet's stop: never undone by a restart" not is_ap
+	# 2. the person's channel is kept
+	hs_start x start-person.txt 157
+	wait_for 15 unit_active
+	nm_restart person
+	check "person's channel: back on 157" wait_for 90 channel_is 157
+	check "person's channel: said" wait_for 30 problem_has back "on again on channel 157.$"
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
+	# 3. a device's request through KDE Connect's plugin: the channels it named are kept
+	printf 'ssid=%s\npsk=%s\nchannel=0\ndevice-channels=149 153 157\n' "hs-$SCEN" test-pass-1016 | sparky-stereo-hotspot start --iface wlan0 >"$R/start-device.txt" 2>&1
+	check "device: the highest channel it named, 157" grep -qx "channel=157" "$R/start-device.txt"
+	wait_for 15 unit_active
+	nm_restart device
+	check "device: back on 157, never on 165 which it did not name" wait_for 90 channel_is 157
+	check "device: said" wait_for 30 problem_has back "on again on channel 157.$"
+	check "device: the phone rejoined by itself" wait_for 60 phone_rejoined
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
+	# 4. a saved profile a person made: autoconnect no (as nmcli's device wifi hotspot makes it), then yes
+	for ac in no yes; do
+		nmcli connection add type wifi ifname wlan0 con-name "hs-saved-$ac" autoconnect "$ac" ssid "hs-$SCEN" mode ap 802-11-wireless.band a \
+			802-11-wireless.channel 153 ipv4.method shared wifi-sec.key-mgmt wpa-psk wifi-sec.psk test-pass-1016 >"$R/saved-$ac.txt" 2>&1
+		nmcli connection up "hs-saved-$ac" >>"$R/saved-$ac.txt" 2>&1
+		wait_for 15 unit_active
+		nm_restart "saved-$ac"
+		check "saved, autoconnect $ac: back on its own channel 153" wait_for 90 channel_is 153
+		check "saved, autoconnect $ac: said" wait_for 30 problem_has back "on again on channel 153.$"
+		check "saved, autoconnect $ac: the person's profile is untouched (on disk, still there)" test -e "/etc/NetworkManager/system-connections/hs-saved-$ac.nmconnection"
+		hotspot_off
+	done
+	# 5. another program's volatile hotspot (the published plasma-nm's request): NetworkManager no longer has it
+	plasma_nm_start 0 a >"$R/other-start.txt" 2>&1
+	wait_for 30 is_ap; wait_for 15 unit_active
+	nm_restart other-volatile
+	sleep 20
+	check "another program's volatile hotspot: cannot come back (off)" not is_ap
+	check "another program's volatile hotspot: told at once, with the one thing to do" wait_for 30 problem_has not-back "Turn the hotspot on again.$"
+	problem_text not-back >"$R/not-back.txt"
+	hs_start x start-after-told.txt
+	wait_for 15 unit_active
+	check "told: kept until a hotspot is up again" wait_for 15 no_problem not-back
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
+	# 6. the person's switch off: stays off, said, the profile forgotten
+	sparky-stereo-hotspot set-return off >"$R/set-off.txt" 2>&1
+	check "switch: settings say return=off" sh -c 'sparky-stereo-hotspot settings | grep -qx return=off'
+	hs_start x start-switch.txt
+	wait_for 15 unit_active
+	nm_restart switch-off; sleep 40
+	check "switch off: the hotspot stays off" not is_ap
+	check "switch off: said" wait_for 30 problem_has stays-off "it stays off, as its settings say"
+	check "switch off: the profile, and its password, left NetworkManager" not run_profile "$uuid"
+	sparky-stereo-hotspot set-return on >/dev/null 2>&1
+	check "switch: back on" sh -c 'sparky-stereo-hotspot settings | grep -qx return=on'
+	# 7. NetworkManager stopped, and started again a while later
+	hs_start x start-stopped.txt
+	wait_for 15 unit_active
+	echo "$(date +%s.%N) stop" >>/run/hs1016-dispatcher.log
+	systemctl stop NetworkManager.service
+	check "NetworkManager stopped: said after a minute" wait_for 100 problem_has not-back "has not started again"
+	echo "$(date +%s.%N) start" >>/run/hs1016-dispatcher.log
+	systemctl start NetworkManager.service
+	check "NetworkManager started again: the hotspot comes back with it" wait_for 90 is_ap
+	check "NetworkManager started again: said" wait_for 30 problem_has back "on again on channel"
+	check "NetworkManager started again: the earlier sentence is gone" no_problem not-back
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
+	# 8. the real upgrade: Debian's network-manager to the edition's, its postinst restarting NetworkManager
+	hs_start x start-upgrade.txt
+	wait_for 15 unit_active
+	check "upgrade: phone joined" wait_for 60 phone_rejoined
+	rm -f /usr/sbin/policy-rc.d
+	echo "$(date +%s.%N) upgrade" >>/run/hs1016-dispatcher.log
+	dpkg -i /stage/nm/*.deb >"$R/upgrade-nm.txt" 2>&1; echo "exit $?" >>"$R/upgrade-nm.txt"
+	check "upgrade: network-manager is the edition's" sh -c 'dpkg-query -W -f="\${Version}" network-manager | grep -q "+stereo3d"'
+	check "upgrade: the hotspot comes back by itself" wait_for 90 is_ap
+	check "upgrade: said" wait_for 30 problem_has back "^NetworkManager restarted; the hotspot is on again on channel"
+	check "upgrade: the phone rejoined by itself" wait_for 60 phone_rejoined
+	phone_ping upgrade
+	check "upgrade: the phone reaches the internet again" grep -q " 0% packet loss" "$R/ping-upgrade.txt"
+	phone_leave
+	problems >"$R/problems.json"
+	cp /run/hs1016-dispatcher.log "$R/dispatcher.log"
+	journalctl -b --no-pager -u 'sparky-stereo-hotspot*' >"$R/units-journal.txt"
+	journalctl -b --no-pager -u NetworkManager >"$R/nm-journal.txt"
+	check "no line of the hotspot's units holds the secret" sh -c '! grep -q test-pass-1016 "$R/units-journal.txt"'
+	check "no file of the hotspot's own holds the secret" sh -c '! grep -rqs test-pass-1016 /run/sparky-stereo-hotspot /var/lib/sparky-stereo-hotspot'
+	check "no secret in the measured profile lines" sh -c '! grep -q test-pass-1016 "$R/profiles.txt"'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	;;
+path)
+	# continuation 6, item 3: the internet's path through an uplink NetworkManager does not manage, Docker absent
+	radios; uplink
+	systemctl stop docker.service docker.socket containerd.service >/dev/null 2>&1
+	iptables -w -F; iptables -w -X; iptables -w -t nat -F; iptables -w -t nat -X; iptables -w -P FORWARD ACCEPT
+	sysctl -qw net.ipv4.conf.all.forwarding=0
+	fwd() { cat /proc/sys/net/ipv4/conf/up0/forwarding; }
+	fwd_is() { [ "$(fwd)" = "$1" ]; }
+	{ ip route show default; nmcli -t -f DEVICE,STATE device status; } >"$R/before.txt" 2>&1
+	check "precondition: the internet goes through up0, which NetworkManager does not manage" sh -c 'ip route show default | grep -q "dev up0" && nmcli -t -f DEVICE,STATE device status | grep -q "^up0:unmanaged"'
+	check "precondition: Docker is absent (no daemon, no chain), up0 does not forward" sh -c '! systemctl is-active --quiet docker.service && ! iptables -w -n -L DOCKER-USER >/dev/null 2>&1 && [ "$(cat /proc/sys/net/ipv4/conf/up0/forwarding)" = 0 ]'
+	dpkg -i /stage/red/sparky-stereo-hotspot_0.1.4_amd64.deb >"$R/install-0.1.4.txt" 2>&1
+	hs_start x red-start.txt
+	wait_for 15 unit_active
+	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+	phone_ping red
+	check "red: 0.1.4: the phone reaches nothing beyond the computer" sh -c '! grep -q " 0% packet loss" "$R/ping-red.txt"'
+	check "red: 0.1.4: up0 does not forward" fwd_is 0
+	check "red: 0.1.4: nothing is said" sh -c '[ "$(problem_keys)" = none ]'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; phone_leave
+	install_pkg
+	hs_start x start.txt
+	wait_for 15 unit_active
+	check "green: up0 forwards while the hotspot is up" wait_for 15 fwd_is 1
+	check "green: the life says what it did" wait_for 10 sh -c 'journalctl -b --no-pager -u sparky-stereo-hotspot@wlan0.service | grep -q "up0 carries this computer.s internet and nothing manages it"'
+	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+	phone_ping green
+	check "green: the phone reaches the internet" grep -q " 0% packet loss" "$R/ping-green.txt"
+	check "green: nothing is kept (it works)" no_problem path
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; phone_leave
+	check "green: up0 has its forwarding back when the hotspot stops" wait_for 15 fwd_is 0
+	check "green: no record left" not test -e /run/sparky-stereo-hotspot/forwarding
+	# NetworkManager manages the uplink: its own rule decides (ipv4.forwarding no: said; auto: it forwards, nothing said)
+	printf '[keyfile]\nunmanaged-devices=*,except:interface-name:wlan0,except:interface-name:up0\n' >/etc/NetworkManager/conf.d/95-hs1016-path.conf
+	ip addr flush dev up0
+	nmcli general reload >/dev/null 2>&1; sleep 3
+	nmcli connection add type ethernet ifname up0 con-name hs-up0 ipv4.method manual ipv4.addresses 198.51.100.2/24 ipv4.gateway 198.51.100.1 \
+		ipv6.method disabled ipv4.forwarding no >"$R/up0-profile.txt" 2>&1
+	nmcli connection up hs-up0 >>"$R/up0-profile.txt" 2>&1
+	check "precondition: NetworkManager manages up0 with a profile saying ipv4.forwarding no" wait_for 20 sh -c 'nmcli -t -f DEVICE,STATE device status | grep -q "^up0:connected$" && [ "$(nmcli -g ipv4.forwarding connection show hs-up0)" = no ]'
+	hs_start x start-managed-no.txt
+	wait_for 15 unit_active
+	check "managed, ipv4.forwarding no: up0 does not forward (NetworkManager's setting, kept)" fwd_is 0
+	check "managed, ipv4.forwarding no: said, with the one setting" wait_for 20 problem_has path "ipv4.forwarding no"
+	problem_text path >"$R/said-managed.txt"
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
+	check "managed: the sentence ends with the hotspot" wait_for 15 no_problem path
+	nmcli connection modify hs-up0 ipv4.forwarding auto >/dev/null 2>&1; nmcli connection up hs-up0 >/dev/null 2>&1; sleep 3
+	hs_start x start-managed-auto.txt
+	wait_for 15 unit_active
+	check "managed, auto: NetworkManager makes up0 forward" wait_for 10 fwd_is 1
+	check "managed, auto: nothing said" sh -c 'sleep 8; ! sparky-stereo-problems list --json sparky-stereo-hotspot | grep -q "\"path\""'
+	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+	phone_ping managed-auto
+	check "managed, auto: the phone reaches the internet" grep -q " 0% packet loss" "$R/ping-managed-auto.txt"
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; phone_leave
+	check "managed, auto: NetworkManager gives up0 its value back" wait_for 15 fwd_is 0
+	nmcli connection delete hs-up0 >/dev/null 2>&1; rm -f /etc/NetworkManager/conf.d/95-hs1016-path.conf; nmcli general reload >/dev/null 2>&1; sleep 3
+	# systemd-networkd manages the uplink: its setting decides, said
+	ip addr flush dev up0; ip link set up0 up
+	mkdir -p /run/systemd/network
+	printf '[Match]\nName=up0\n\n[Network]\nAddress=198.51.100.2/24\nGateway=198.51.100.1\n' >/run/systemd/network/50-hs1016-up0.network
+	systemctl start systemd-networkd.service >"$R/networkd.txt" 2>&1
+	idx=$(cat /sys/class/net/up0/ifindex)
+	check "precondition: systemd-networkd configured up0" wait_for 30 grep -q "^ADMIN_STATE=configured" "/run/systemd/netif/links/$idx"
+	check "precondition: the default route goes through up0 again" wait_for 10 sh -c 'ip route show default | grep -q "dev up0"'
+	hs_start x start-networkd.txt
+	wait_for 15 unit_active
+	check "networkd: up0 does not forward (its manager's setting, kept)" fwd_is 0
+	check "networkd: said, with the one setting" wait_for 20 problem_has path "systemd-networkd manages it"
+	problem_text path >"$R/said-networkd.txt"
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
+	journalctl -b --no-pager -u 'sparky-stereo-hotspot*' >"$R/units-journal.txt"
+	;;
 *)
 	say "unknown scenario $SCEN"
 	;;

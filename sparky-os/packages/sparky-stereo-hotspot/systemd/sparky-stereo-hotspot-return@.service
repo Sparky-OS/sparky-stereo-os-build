@@ -1,0 +1,11 @@
+# Sparky Stereo OS (row 1016): the hotspot on %i after NetworkManager went away with it up (a restart, its upgrade):
+# started by NetworkManager's dispatcher (90-sparky-stereo-hotspot) and ordered after NetworkManager.service, so it
+# runs once NetworkManager is there again; the hotspot comes back with the same choice and says so, or the person is
+# told why not and what to do. It waits for NetworkManager as long as it takes (said after a minute).
+[Unit]
+Description=The hotspot on %i after NetworkManager restarted: back on, or why not
+After=NetworkManager.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/sparky-stereo-hotspot return %i

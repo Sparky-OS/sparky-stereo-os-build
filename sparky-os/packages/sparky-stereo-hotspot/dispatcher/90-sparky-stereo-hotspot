@@ -1,9 +1,12 @@
 #!/bin/sh
 # Sparky Stereo OS (row 1016): an access point NetworkManager brings up starts the hotspot's life
-# (sparky-stereo-hotspot@IFACE.service: Docker's chain, the join check, the sentences), and its going down ends it.
-# NetworkManager-dispatcher(8): $1 is the interface, $2 the action; scripts run after the fact, so the channel is
-# chosen before the start by sparky-stereo-hotspot start, never here. Any program's access point gets the life (nmcli,
-# another applet), so the internet is shared wherever Docker is.
+# (sparky-stereo-hotspot@IFACE.service: Docker's chain, the internet's path, the join check, the sentences), and its
+# going down ends it. NetworkManager-dispatcher(8): $1 is the interface, $2 the action, CONNECTION_UUID the profile;
+# scripts run after the fact, so the channel is chosen before the start by sparky-stereo-hotspot start, never here.
+# Any program's access point gets the life (nmcli, another applet), so the internet is shared wherever Docker is.
+# NetworkManager takes every Wi-Fi access point down when it quits, a restart and its upgrade included: then the
+# hotspot comes back once NetworkManager is there again (sparky-stereo-hotspot-return@IFACE.service, ordered after
+# NetworkManager.service); a stop by the person, the network applet or a device is never undone.
 iface=$1
 action=$2
 case $iface in '' | *[!A-Za-z0-9._-]*) exit 0 ;; esac
@@ -16,6 +19,10 @@ up)
 down)
 	# a move to another channel stops and starts the access point: its life goes on
 	[ -e "/run/sparky-stereo-hotspot/$iface.moving" ] && exit 0
+	# exit 0: an access point went down because NetworkManager itself is going away; it comes back
+	if /usr/bin/sparky-stereo-hotspot nm-down "$iface" "${CONNECTION_UUID:-}"; then
+		systemctl start --no-block "sparky-stereo-hotspot-return@$iface.service"
+	fi
 	systemctl is-active --quiet "$unit" || exit 0
 	systemctl stop --no-block "$unit"
 	;;
