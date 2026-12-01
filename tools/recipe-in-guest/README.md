@@ -1,0 +1,16 @@
+# A recipe's build in a QEMU guest
+
+The Lean Code gate of a package build runs programs in bubblewrap, which in a Docker container needs seccomp,
+AppArmor and the system paths unconfined (skill lean-code, lessons). Where those may not be relaxed, these scripts run
+the catalogue-rebuilds recipe's inner script (`sparky-os/packages/catalogue-rebuilds/build-in-container.sh`,
+unchanged) in a QEMU guest with the edition's own kernel, inside a confined container (only `/dev/kvm` passed):
+
+1. `buildguest-build.sh SCRATCH KERNEL_DEB [OUT]`: the guest's root (`BUILD_IMAGE` plus devscripts, bubblewrap,
+   iproute2, kmod and the kernel's modules; `/sbin/init` is `buildguest-init.sh`), 16 GiB sparse.
+2. `catalogue-in-guest.sh WORK SOURCE_DIR DSC PREVIOUS_DIR ENTRY PATCH [PLAIN_OPTION]` with build.sh's own settings
+   (`SPARKY_PUBLISHED_TREE`, `SPARKY_LC_ARCHIVE_DIR`, `SPARKY_BUILD_IMAGE`, `CODE_PATCH`, `CONTROL_*`, `SIBLINGS_DIR`):
+   the same checksum, provenance and inputs at the same paths; QEMU's user networking reaches apt and the gate's
+   archives; WORK receives what build.sh's container leaves there.
+
+Settings: `DOCKER_HOST`, `PREFIX` (container names), `CONTAINER_IDS` (a file collecting their IDs), `SCRATCH`,
+`BUILD_IMAGE`, `TOOLS_IMAGE`, `INITRD_DIR`. First used for plasma-nm 4:6.7.4-2+stereo3d3+lc1 (row 1016).

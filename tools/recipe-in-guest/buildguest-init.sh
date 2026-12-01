@@ -1,0 +1,48 @@
+#!/bin/bash
+# PID 1 of row 1016's build guest (tools/buildguest-build.sh installs it as /sbin/init). It gives the catalogue-rebuilds
+# recipe's inner script (build-in-container.sh, unchanged) the same paths the recipe's container gives it:
+#   /src /prev /toolkit /tools /archive /repo /siblings   read-only shares, tags of the same names
+#   /entry /run/reproducible.py /run/https-only-apt.sh /run/host-ca.crt   copied from the "in" share
+#   the environment build.sh passes (-e), from in/env
+# /work is the guest's own disk (a build on a shared folder would be slow); at the end the job folder, without the two
+# unpacked trees (lc/source and the gate's scratch), goes to the "out" share, as build.sh's WORK would hold it.
+# The network is QEMU's user networking (apt and the gate's public archives); then the guest powers off.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mkdir -p /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+mount -t tmpfs tmpfs /run
+mount -t tmpfs tmpfs /tmp
+ln -sf /proc/self/fd /dev/fd; ln -sf /proc/self/fd/0 /dev/stdin; ln -sf /proc/self/fd/1 /dev/stdout; ln -sf /proc/self/fd/2 /dev/stderr
+hostname buildguest
+end() { echo "BUILDGUEST-END $1"; sync; echo o >/proc/sysrq-trigger; sleep 30; }
+modprobe virtio_net; modprobe 9pnet_virtio; modprobe 9p
+ip link set lo up
+dev=$(ls /sys/class/net | grep -v '^lo$' | head -n1)
+ip link set "$dev" up && ip addr add 10.0.2.15/24 dev "$dev" && ip route add default via 10.0.2.2 || end network
+echo 'nameserver 10.0.2.3' >/etc/resolv.conf
+tags() { for f in /sys/bus/virtio/drivers/9pnet_virtio/virtio*/mount_tag; do [ -r "$f" ] && tr -d '\000' <"$f" && echo; done; }
+for _ in $(seq 1 300); do tags | grep -qx out && tags | grep -qx in && break; sleep 0.1; done
+sleep 1
+for t in $(tags); do
+	case $t in
+	out) mkdir -p /guest-out && mount -t 9p -o trans=virtio,version=9p2000.L,rw,msize=1048576 out /guest-out ;;
+	in) mkdir -p /guest-in && mount -t 9p -o trans=virtio,version=9p2000.L,ro in /guest-in ;;
+	*) mkdir -p "/$t" && mount -t 9p -o trans=virtio,version=9p2000.L,ro,msize=1048576 "$t" "/$t" ;;
+	esac
+done
+[ -d /guest-out ] && [ -f /guest-in/env ] || end shares
+cp /guest-in/entry /entry
+cp /guest-in/reproducible.py /guest-in/https-only-apt.sh /guest-in/host-ca.crt /run/
+# shellcheck disable=SC1091
+. /guest-in/env
+mkdir -p /work
+echo "build guest: $(uname -r), $(nproc) CPUs, $(awk '/MemTotal/ {print $2}' /proc/meminfo) kB; started $(date -u +%FT%TZ)" >/guest-out/guest.log
+bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/container.log 2>&1'
+st=$?
+echo "$st" >/work/exit-status
+tar -C /work --exclude=./lc/source --exclude=./link-scratch -cf - . | tar -C /guest-out --no-same-owner -xf -
+echo "ended $(date -u +%FT%TZ) with status $st" >>/guest-out/guest.log
+end "$st"
