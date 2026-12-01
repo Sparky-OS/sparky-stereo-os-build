@@ -37,6 +37,8 @@ override_dh_auto_test:
 	sh stereo_werkkzeug/tests/stg-generations/check.sh $(B)/core/wz $(B)/stg-generations
 	appstreamcli validate --no-net --pedantic stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.metainfo.xml
 	desktop-file-validate stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.desktop
+	python3 debian/check-languages.py stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.desktop \
+		stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.metainfo.xml
 
 override_dh_auto_clean:
 	dh_auto_clean
