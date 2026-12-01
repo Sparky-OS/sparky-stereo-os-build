@@ -135,7 +135,7 @@ rule)
 	check "nothing around: 165, 20 MHz" sh -c "[ \"\$(sparky-stereo-hotspot choose --iface wlan0 | grep ^chosen)\" = 'chosen: channel 165, 20 MHz wide' ]"
 	for c in 36 40 44 48 149 153 157 161 165; do
 		far_ap 1 "$c" 20; sleep 3
-		want="chosen: channel 165, 20 MHz wide"; [ "$c" = 165 ] && want="chosen: channel 161, 80 MHz wide"
+		want="chosen: channel 165, 20 MHz wide"; [ "$c" = 165 ] && want="chosen: channel 161, 20 MHz wide"
 		got=$(choose_now "busy-$c")
 		say "a network on $c: $got"
 		if [ "$got" = "$want" ]; then say "CHECK PASS a network on $c gives '$want'"; else say "CHECK FAIL a network on $c gives '$got', not '$want'"; fi
@@ -296,6 +296,205 @@ pkexec)
 	check "pkexec's entry refuses anything but start and stop" grep -qx "exit 2" "$R/refused.txt"
 	runuser -u tester -- pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot stop --iface wlan0 >"$R/stop.txt" 2>&1
 	check "and stops it" wait_for 15 not is_ap
+	;;
+foreign)
+	# the station's case (continuation 2): the saved hotspot brought up by NetworkManager itself, not by the engine
+	install_pkg; radios; uplink
+	iw phy phy0 channels >"$R/channels.txt" 2>&1
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-none.txt" 2>&1; echo "exit $?" >>"$R/status-none.txt"
+	check "no start yet: status says so and ends well" grep -qx "exit 0" "$R/status-none.txt"
+	check "no start yet: said" grep -q "^say=No hotspot has been started on wlan0 since this computer started.$" "$R/status-none.txt"
+	nmcli connection add type wifi ifname wlan0 con-name hs-saved ssid hs-saved mode ap 802-11-wireless.band a \
+		802-11-wireless.channel 165 ipv4.method shared wifi-sec.key-mgmt wpa-psk wifi-sec.psk test-pass-1016 >"$R/saved.txt" 2>&1
+	nmcli connection up hs-saved >>"$R/saved.txt" 2>&1
+	check "the saved hotspot is up, brought up by NetworkManager" wait_for 30 is_ap
+	check "the engine's life follows it" wait_for 15 unit_active
+	# red: 0.1.0's status for the same hotspot (the station's look stopped here)
+	red=$(ls /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb 2>/dev/null)
+	if [ -n "$red" ]; then
+		mkdir -p /run/red && dpkg-deb -x "$red" /run/red
+		SPARKY_STEREO_PROBLEMS_CATALOG=/run/red/usr/lib/systemd/catalog /run/red/usr/bin/sparky-stereo-hotspot status --iface wlan0 >"$R/status-red.txt" 2>&1
+		echo "exit $?" >>"$R/status-red.txt"
+		check "red: 0.1.0's status ends with an error" sh -c '! grep -qx "exit 0" "$R/status-red.txt"'
+		check "red: and says nothing" sh -c '! grep -q "^say=" "$R/status-red.txt"'
+	fi
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-foreign.txt" 2>&1; echo "exit $?" >>"$R/status-foreign.txt"
+	check "status ends well" grep -qx "exit 0" "$R/status-foreign.txt"
+	check "status says another program started it, on 165" grep -q "^say=This hotspot was started by another program; its channel is 165.$" "$R/status-foreign.txt"
+	bash /run/kit-copy/station-step.sh look wlan0 >"$R/look.txt" 2>&1
+	check "the station step's look reaches its last part" grep -q "^== the unit's journal" "$R/look.txt"
+	check "and shows the two Docker rules" grep -q "^== Docker's DOCKER-USER rules of the hotspot: 2$" "$R/look.txt"
+	nmcli connection down hs-saved >>"$R/saved.txt" 2>&1
+	check "the life ends with it" wait_for 15 not unit_active
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-after.txt" 2>&1; echo "exit $?" >>"$R/status-after.txt"
+	check "afterwards: status still ends well" grep -qx "exit 0" "$R/status-after.txt"
+	;;
+person-channel)
+	install_pkg; radios
+	iw phy phy0 channels >"$R/channels.txt" 2>&1
+	# 52 is a radar channel under Brazil's rules: the card may not start a hotspot there
+	hs_start x start-52.txt 52
+	check "a channel the card cannot serve: said before any start" grep -q "^say=The hotspot could not start: this card cannot serve a hotspot on channel 52 here." "$R/start-52.txt"
+	check "the start ends with an error" sh -c '! grep -qx "exit 0" "$R/start-52.txt"'
+	check "nothing started" not is_ap
+	# 177: said the same way when this radio lists no usable 177; served and said as above 165 when it does
+	hs_start x start-177.txt 177
+	if grep -q "5885 MHz \[177\]" "$R/channels.txt" && ! sed -n '/\[177\]/,/MHz \[/p' "$R/channels.txt" | grep -qi "disabled\|no ir\|radar"; then
+		check "177 served when chosen" grep -qx "channel=177" "$R/start-177.txt"
+		check "177 said as above 165" grep -q "^say=Channel 177 lies above 165" "$R/start-177.txt"
+	else
+		check "177 not in this radio's table: said" grep -q "^say=The hotspot could not start: this card cannot serve a hotspot on channel 177 here." "$R/start-177.txt"
+	fi
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	;;
+firewalld)
+	# a person's firewalld, running (continuation 2): told, never changed by the hotspot
+	install_pkg; radios; uplink
+	systemctl start firewalld.service
+	wait_for 30 sh -c 'firewall-cmd --state | grep -qx running'
+	firewall-cmd --list-all-zones >"$R/zones-before.txt" 2>&1
+	find /etc/firewalld -type f -exec sha256sum {} + | sort -k2 >"$R/etc-before.txt"
+	hs_start x start.txt
+	check "the start ends well with firewalld running" grep -qx "exit 0" "$R/start.txt"
+	check "firewalld is told" wait_for 15 has_problem firewall
+	say "kept: $(problem_text firewall)"
+	check "the sentence names firewalld and the interface" problem_has firewall "A firewall (firewalld) is on.*from wlan0"
+	firewall-cmd --get-zone-of-interface=wlan0 >"$R/zone-of-wlan0.txt" 2>&1
+	say "while up, NetworkManager put wlan0 in zone: $(cat "$R/zone-of-wlan0.txt")"
+	say "phone tries: $(phone_join "hs-$SCEN" test-pass-1016 40)"
+	phone_ping firewalld
+	say "measured, not a claim: the phone's ping with firewalld running: $(grep -o '[0-9]*% packet loss' "$R/ping-firewalld.txt")"
+	phone_leave
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	wait_for 15 not unit_active
+	sleep 2
+	firewall-cmd --list-all-zones >"$R/zones-after.txt" 2>&1
+	find /etc/firewalld -type f -exec sha256sum {} + | sort -k2 >"$R/etc-after.txt"
+	check "firewalld's runtime zones are as before" cmp -s "$R/zones-before.txt" "$R/zones-after.txt"
+	check "firewalld's saved configuration is untouched" cmp -s "$R/etc-before.txt" "$R/etc-after.txt"
+	check "the notice ends with the hotspot" not has_problem firewall
+	;;
+ufw)
+	# a person's ufw, enabled (continuation 2): told, never changed by the hotspot
+	install_pkg; radios; uplink
+	ufw --force enable >"$R/ufw-enable.txt" 2>&1
+	ufw status verbose >"$R/ufw-before.txt" 2>&1
+	iptables -w -S | grep -E "ufw" >"$R/ufw-chains-before.txt" 2>&1
+	find /etc/ufw /etc/default/ufw -type f -exec sha256sum {} + | sort -k2 >"$R/etc-before.txt"
+	hs_start x start.txt
+	check "the start ends well with ufw enabled" grep -qx "exit 0" "$R/start.txt"
+	check "ufw is told" wait_for 15 has_problem firewall
+	say "kept: $(problem_text firewall)"
+	check "the sentence names ufw and says the hotspot rules come first" problem_has firewall "A firewall (ufw) is on. The hotspot changed nothing in its rules, but the hotspot.s two rules in Docker.s chain come first.*from wlan0 is forwarded"
+	say "phone tries: $(phone_join "hs-$SCEN" test-pass-1016 40)"
+	phone_ping ufw
+	say "measured, not a claim: the phone's ping with ufw enabled (its forward policy: $(grep ^DEFAULT_FORWARD_POLICY /etc/default/ufw)): $(grep -o '[0-9]*% packet loss' "$R/ping-ufw.txt")"
+	phone_leave
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	wait_for 15 not unit_active
+	ufw status verbose >"$R/ufw-after.txt" 2>&1
+	iptables -w -S | grep -E "ufw" >"$R/ufw-chains-after.txt" 2>&1
+	find /etc/ufw /etc/default/ufw -type f -exec sha256sum {} + | sort -k2 >"$R/etc-after.txt"
+	check "ufw's status is as before" cmp -s "$R/ufw-before.txt" "$R/ufw-after.txt"
+	check "ufw's chains are as before" cmp -s "$R/ufw-chains-before.txt" "$R/ufw-chains-after.txt"
+	check "ufw's files are untouched" cmp -s "$R/etc-before.txt" "$R/etc-after.txt"
+	check "the notice ends with the hotspot" not has_problem firewall
+	;;
+negotiate)
+	# milestone 2's engine side: the asking devices' channels (Daniel, 2026-12-01: "our programs negotiate, not the link")
+	install_pkg; radios; uplink
+	start_with() { # start_with OUTFILE BINARY LINE...: the request with the devices' lines
+		local o=$1 bin=$2; shift 2
+		{ printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=0\n' "$SCEN"; printf '%s\n' "$@"; } | "$bin" start --iface wlan0 >"$R/$o" 2>&1
+		echo "exit $?" >>"$R/$o"
+	}
+	stop_now() { sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4; }
+	sparky-stereo-hotspot channels --iface wlan0 >"$R/channels.txt" 2>&1
+	check "the card's offer lists 165" grep -Eq "^channels=(.* )?165( |$)" "$R/channels.txt"
+	check "the card's offer leaves out a radar channel (52)" sh -c '! grep -Eq "^channels=(.* )?52( |$)" "$R/channels.txt"'
+	check "the card's offer: the widths it announces" grep -qx "widths=20 40 80" "$R/channels.txt"
+	check "the card's offer: the generations it announces" grep -Eq "^standards=n ac" "$R/channels.txt"
+	# red: 0.1.0 takes 165 for a device that did not name it
+	mkdir -p /run/red && dpkg-deb -x /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb /run/red
+	SPARKY_STEREO_PROBLEMS_CATALOG=/run/red/usr/lib/systemd/catalog start_with red.txt /run/red/usr/bin/sparky-stereo-hotspot "device-channels=36 40 44 48 149 153 157 161"
+	check "red: 0.1.0 starts on 165, which the device did not name" grep -qx "channel=165" "$R/red.txt"
+	stop_now
+	start_with dev-161.txt sparky-stereo-hotspot "device-channels=36 40 44 48 149 153 157 161"
+	check "a device without 165: the highest free channel it named, 161" grep -qx "channel=161" "$R/dev-161.txt"
+	check "served on 161" channel_is 161
+	check "the answer names the generations the card offers" grep -Eq "^standards=n ac" "$R/dev-161.txt"
+	stop_now
+	start_with bands-5.txt sparky-stereo-hotspot "device-bands=2.4 5"
+	check "a device that can only name its bands (2.4 and 5): 165" grep -qx "channel=165" "$R/bands-5.txt"
+	stop_now
+	start_with two.txt sparky-stereo-hotspot "device-channels=36 40 44 48 149 153" "device-channels=40 44 48 149 153 157"
+	check "two devices: the highest channel both named, 153" grep -qx "channel=153" "$R/two.txt"
+	stop_now
+	start_with none.txt sparky-stereo-hotspot "device-channels=52 56"
+	check "no channel in common: exit 3" grep -qx "exit 3" "$R/none.txt"
+	check "no channel in common: said, with the USB cable" grep -q "^say=No compatible Wi-Fi: the device that asked and this computer's Wi-Fi card have no channel in common that the hotspot can use. Connect the device with its USB cable.$" "$R/none.txt"
+	check "nothing started on a guess" not is_ap
+	check "kept by the problems engine" has_problem no-compatible
+	start_with unknown.txt sparky-stereo-hotspot "device-channels="
+	check "a device that could not say: exit 3" grep -qx "exit 3" "$R/unknown.txt"
+	check "a device that could not say: said" grep -q "^say=No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use, so the hotspot was not started on a guess. Connect the device with its USB cable.$" "$R/unknown.txt"
+	check "still nothing started" not is_ap
+	start_with fixed.txt sparky-stereo-hotspot "channel=157" "device-channels=36 40 44 48"
+	check "the person's channel, which the device did not name: exit 3" grep -qx "exit 3" "$R/fixed.txt"
+	check "the person's channel, which the device did not name: said" grep -q "^say=No compatible Wi-Fi: the device that asked cannot use channel 157, which the hotspot's settings fix." "$R/fixed.txt"
+	check "and nothing started" not is_ap
+	start_with again.txt sparky-stereo-hotspot "device-bands=5"
+	check "the next start that works clears it" not has_problem no-compatible
+	stop_now
+	# a move stays inside what the device named: its only channel, 161, loses every answer
+	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 1.0 5805 >"$R/medium.log" 2>&1 &
+	sleep 1
+	start_with only-161.txt sparky-stereo-hotspot "device-channels=161"
+	check "a device that names only 161: 161" grep -qx "channel=161" "$R/only-161.txt"
+	say "phone tries on 161 (its answers lost): $(phone_join "hs-$SCEN" test-pass-1016 70)"
+	phone_leave
+	check "no move to a channel the device did not name" channel_is 161
+	check "said that no device could join on 161" wait_for 10 problem_has no-join "(161)"
+	journalctl -b --no-pager -u sparky-stereo-hotspot@wlan0.service >"$R/life-journal.txt"
+	problems >"$R/problems.json"
+	stop_now
+	;;
+reason48)
+	# 48 is the upper member of its 40 MHz pair: NetworkManager 1.58 can only ask for the secondary channel above
+	# (ht40 1), so 0.1.0 asked 80 MHz and wpa_supplicant timed out; 0.1.3 starts it at 20 MHz, and says the width served
+	install_pkg; radios
+	mkdir -p /run/red && dpkg-deb -x /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb /run/red
+	printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=48\n' "$SCEN" | SPARKY_STEREO_PROBLEMS_CATALOG=/run/red/usr/lib/systemd/catalog /run/red/usr/bin/sparky-stereo-hotspot start --iface wlan0 >"$R/red-48.txt" 2>&1
+	check "red: 0.1.0 asks 48 at 80 MHz, which fails (and reads reason 0)" grep -q "^the card did not start the access point 80 MHz wide on channel 48 (NetworkManager's reason 0, none)" "$R/red-48.txt"
+	/run/red/usr/bin/sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4
+	hs_start x start-48.txt 48
+	cat "$R/start-48.txt" >>"$LOG"
+	check "48 is started at 20 MHz at once" grep -qx "width=20" "$R/start-48.txt"
+	check "no failed wide start" sh -c '! grep -q "did not start the access point" "$R/start-48.txt"'
+	check "served on 48 at 20 MHz" ap_is "48 20"
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4
+	hs_start x start-161.txt 161
+	check "161 (the upper member of its pair) is started at 20 MHz and served so" sh -c 'grep -qx "width=20" "$R/start-161.txt" && iw dev wlan0 info | grep -q "channel 161 (5805 MHz), width: 20 MHz"'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4
+	hs_start x start-157.txt 157
+	check "157 (the lower member) keeps 80 MHz and is served so" sh -c 'grep -qx "width=80" "$R/start-157.txt" && iw dev wlan0 info | grep -q "channel 157 (5785 MHz), width: 80 MHz"'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	;;
+reasonip)
+	# a start that fails in NetworkManager itself: no dnsmasq, so the shared mode gets no address (ip-config-unavailable)
+	install_pkg; radios
+	mv /usr/sbin/dnsmasq /usr/sbin/dnsmasq.away
+	mkdir -p /run/red && dpkg-deb -x /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb /run/red
+	printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=0\n' "$SCEN" | SPARKY_STEREO_PROBLEMS_CATALOG=/run/red/usr/lib/systemd/catalog /run/red/usr/bin/sparky-stereo-hotspot start --iface wlan0 >"$R/red-start.txt" 2>&1
+	echo "exit $?" >>"$R/red-start.txt"
+	sleep 4
+	hs_start x start.txt
+	cat "$R/start.txt" >>"$LOG"
+	journalctl -b --no-pager -u NetworkManager | grep -E "failed \(reason" | tail -3 >"$R/nm-failed.txt"
+	say "NetworkManager says: $(tail -1 "$R/nm-failed.txt" | cut -c1-200)"
+	check "red: 0.1.0's failed start names reason 0" grep -q "NetworkManager's reason 0 (none)" "$R/red-start.txt"
+	check "the failed start's reason comes from the signal" grep -q "^say=The hotspot could not start: NetworkManager's reason 5 (ip-config-unavailable) on channel" "$R/start.txt"
+	mv /usr/sbin/dnsmasq.away /usr/sbin/dnsmasq
 	;;
 *)
 	say "unknown scenario $SCEN"

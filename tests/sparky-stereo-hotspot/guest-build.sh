@@ -28,8 +28,11 @@ sh /run/https-only-apt.sh
 apt-get update -q >/dev/null
 DEBIAN_FRONTEND=noninteractive apt-get -y -q install --no-install-recommends systemd systemd-sysv udev dbus \
   network-manager wpasupplicant hostapd iw iproute2 kmod python3 dnsmasq-base nftables iptables docker.io \
-  polkitd pkexec wireless-regdb procps util-linux iputils-ping libglib2.0-bin ca-certificates \
+  polkitd pkexec wireless-regdb procps util-linux iputils-ping libglib2.0-bin ca-certificates firewalld ufw \
   >/var/tmp/apt.log 2>&1 || { tail -20 /var/tmp/apt.log; exit 1; }
+# the firewalls a person may have, off at boot: the firewalld and ufw cases start their own (continuation 2)
+rm -f /etc/systemd/system/multi-user.target.wants/firewalld.service /etc/systemd/system/dbus-org.fedoraproject.FirewallD1.service
+sed -i "s/^ENABLED=.*/ENABLED=no/" /etc/ufw/ufw.conf
 DEBIAN_FRONTEND=noninteractive apt-get -y -q install --no-install-recommends /run/problems.deb >>/var/tmp/apt.log 2>&1 \
   || { tail -20 /var/tmp/apt.log; exit 1; }
 mkdir -p /var/tmp/img /usr/lib/modules
@@ -42,7 +45,7 @@ depmod -a "$rel"
 echo "$rel" >/boot/HS1016-REL
 update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstream
 dpkg-query -W -f="\${Package} \${Version}\n" network-manager wpasupplicant hostapd docker.io iptables nftables polkitd \
-  pkexec wireless-regdb sparky-stereo-problems >/boot/HS1016-PACKAGES
+  pkexec wireless-regdb sparky-stereo-problems firewalld ufw >/boot/HS1016-PACKAGES
 apt-get clean; rm -rf /var/lib/apt/lists/*
 mkdir -p /kit /stage /results
 cat >/usr/local/sbin/hs1016-mounts <<\MEOF

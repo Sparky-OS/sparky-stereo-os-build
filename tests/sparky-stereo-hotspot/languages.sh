@@ -10,13 +10,16 @@ deb=${1:?the package}
 fail=0
 args() { # placeholders per key, from the English catalogue
 	case $1 in
-	LOCAL1 | LOCAL10 | LOCAL21) echo "165 20" ;;
+	LOCAL1 | LOCAL21) echo "165 20" ;;
+	LOCAL10) echo "165 161" ;;
 	LOCAL2) echo "161 30 2" ;;
 	LOCAL4 | LOCAL28) echo "157 1" ;;
-	LOCAL9) echo "nftables wlan0" ;;
+	LOCAL9 | LOCAL36) echo "nftables wlan0" ;;
 	LOCAL19) echo "44 2 70" ;;
 	LOCAL20) echo "52 radar" ;;
-	LOCAL3 | LOCAL5 | LOCAL13 | LOCAL18) echo "165" ;;
+	LOCAL3 | LOCAL5 | LOCAL13 | LOCAL18 | LOCAL30 | LOCAL32 | LOCAL35) echo "165" ;;
+	LOCAL29) echo "169" ;;
+	LOCAL31) echo "wlan0" ;;
 	LOCAL11 | LOCAL12) echo "165, 161, 157" ;;
 	LOCAL14 | LOCAL16 | LOCAL23) echo "x" ;;
 	*) echo "" ;;
@@ -31,7 +34,7 @@ render() { # render LANG KEY: the sentence the engine says, without its package 
 langs="pl pt_BR fr de es ja ko zh_CN zh_TW"
 for l in en_US pl_PL pt_BR fr_FR de_DE es_ES ja_JP ko_KR zh_CN zh_TW; do localedef -i "$l" -f UTF-8 "$l.UTF-8" 2>/dev/null; done
 mkdir -p /tmp/pkg && dpkg-deb -x "$deb" /tmp/pkg
-keys="$(seq 1 25 | sed 's/^/LOCAL/') LOCAL27 LOCAL28"
+keys="$(seq 1 25 | sed 's/^/LOCAL/') $(seq 27 36 | sed 's/^/LOCAL/')"
 # red: without the catalogs
 red_ok=0
 for k in LOCAL1 LOCAL10 LOCAL12; do

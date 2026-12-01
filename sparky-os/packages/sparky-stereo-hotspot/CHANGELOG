@@ -1,4 +1,43 @@
 -------------------------------------------------------------------------------
+  Version 0.1.3 (2026-12-01)
+-------------------------------------------------------------------------------
+  * ufw with Docker: the hotspot's two rules in Docker's chain come before ufw's own in iptables' forward chain, so
+    the hotspot's traffic is forwarded whatever ufw's forward policy says (measured in the guest: policy DROP, the
+    phone reached the internet); the kept sentence now says exactly that instead of "if devices cannot reach the
+    internet". firewalld and a person's nftables table keep the plain notice, which is true for them
+  * The width as served: NetworkManager 1.58 asks wpa_supplicant for the secondary channel above the primary only
+    (ht40 1, never -1), and hostapd then serves 20 MHz without an error on a channel whose pair lies below (40, 48,
+    153, 161: measured, 161 asked at 80 MHz, served at 20, said as 80). Such a channel is started at 20 MHz, and after
+    every start the width the card really serves is read and is the one said and answered
+-------------------------------------------------------------------------------
+  Version 0.1.2 (2026-12-01)
+-------------------------------------------------------------------------------
+  * The negotiation (Daniel, 2026-12-01: "the channel deppends on the phone as well, so, our programs negotiate, not
+    the link"; "the pc also might have different harware - see why it must be negotiated?"): a start takes, beside the
+    name and the password, one line per device that asked (device-channels= with the channels it can use, or
+    device-bands= with only its bands, as its own platform reads them) and takes the highest free channel that this
+    card may serve and every asking device named, never one a device did not name, moves included; with no device
+    asking, the order of 0.1.1 stands
+  * No Wi-Fi both sides can use, or a device that could not say what it can use: nothing is started on a guess; the
+    sentence says so and to connect the USB cable (Daniel: "no compatible wifi, please connect usb cable"), kept by the
+    problems engine, and the start ends with exit status 3 so the program that asked can say it on the device too
+  * channels: what this card may serve here, read from the card (its channels, the widths and the 802.11 generations
+    it announces); the network settings list the channels from it
+  * A failed start's reason comes from the device's StateChanged signal (it read 0 before: the failed state lasts too
+    short for a property read)
+-------------------------------------------------------------------------------
+  Version 0.1.1 (2026-12-01)
+-------------------------------------------------------------------------------
+  * The channel rule (row 1016, decided in review after the station's MT7922 listed 169 to 177 as free and 0.1.0
+    chose 177, above where a phone of 2019 scans): 165 first, then 161 down to 149, then 48 down to 36; a channel
+    above 165 (169 to 177, the 5.9 GHz block many devices cannot use) only after every one of those failed this
+    session's join check or start, or when the person chose it, and then said ("Channel N lies above 165 ..."), also
+    kept while such a channel is in use; the rule's tests read the station's own dry run as a fixture
+  * A channel the person chose that this card cannot serve here is said plainly before any start
+  * status says what the card serves now: a hotspot another program started (NetworkManager's saved one, for
+    instance: "This hotspot was started by another program; its channel is N."), this program's with its reason, or
+    that none was started since the computer started; exit 0 whenever it could say
+-------------------------------------------------------------------------------
   Version 0.1.0 (2026-11-30)
 -------------------------------------------------------------------------------
   * First version (row 1016). The hotspot's start (sparky-stereo-hotspot start, from the network applet through pkexec

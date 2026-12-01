@@ -256,6 +256,19 @@ pub const Bus = struct {
         _ = sys.sd_bus_message_unref(r);
     }
 
+    // The device's StateChanged signal (u new, u old, u reason), watched while a start runs: the reason of a failed
+    // start, which a property read taken every 250 ms misses (the device leaves FAILED for DISCONNECTED at once)
+    pub fn watchDevice(self: *Bus, dev: []const u8, w: *DeviceWatch) Error!void {
+        if (sys.sd_bus_match_signal(self.bus, &w.slot, null, try self.z(dev), DEV, "StateChanged", onDeviceState, w) < 0) return error.Bus;
+    }
+
+    // Dispatches what arrived, waits up to `ms` for more, dispatches again
+    pub fn pump(self: *Bus, ms: u32) void {
+        while (sys.sd_bus_process(self.bus, null) > 0) {}
+        if (ms > 0) _ = sys.sd_bus_wait(self.bus, @as(u64, ms) * 1000);
+        while (sys.sd_bus_process(self.bus, null) > 0) {}
+    }
+
     pub fn activeState(self: *Bus, active: []const u8) u32 {
         return self.getU32(active, ACTIVE, "State") catch STATE_DEACTIVATED;
     }
@@ -455,3 +468,29 @@ const Builder = struct {
         try self.done();
     }
 };
+
+pub const DeviceWatch = struct {
+    slot: ?*anyopaque = null,
+    failed: bool = false, // the device entered NM_DEVICE_STATE_FAILED (120)
+    failed_reason: u32 = 0, // its NMDeviceStateReason
+    pub fn stop(w: *DeviceWatch) void {
+        _ = sys.sd_bus_slot_unref(w.slot);
+        w.slot = null;
+    }
+};
+
+fn onDeviceState(m: ?*anyopaque, userdata: ?*anyopaque, _: ?*anyopaque) callconv(.c) c_int {
+    const w: *DeviceWatch = @ptrCast(@alignCast(userdata orelse return 0));
+    const msg = m orelse return 0;
+    var new: u32 = 0;
+    var old: u32 = 0;
+    var reason: u32 = 0;
+    if (sys.sd_bus_message_read_basic(msg, 'u', &new) <= 0) return 0;
+    _ = sys.sd_bus_message_read_basic(msg, 'u', &old);
+    _ = sys.sd_bus_message_read_basic(msg, 'u', &reason);
+    if (new == 120) {
+        w.failed = true;
+        w.failed_reason = reason;
+    }
+    return 0;
+}
