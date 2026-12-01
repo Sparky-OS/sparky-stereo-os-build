@@ -2,7 +2,8 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/01
 # Copyright 2026 under the GNU GPL3 License
 # Makes the upstream tarballs of stereo-werkkzeug 0.9 (row 1012), byte for byte the same each time:
-#   stereo-werkkzeug_0.9.orig.tar.xz            the parts of fr_public the build reads, at COMMIT (git archive)
+#   stereo-werkkzeug_0.9.orig.tar.xz            the parts of fr_public the build reads, at COMMIT (git archive), less
+#                                                 Werkkzeug4's five prebuilt Windows files
 #   stereo-werkkzeug_0.9.orig-COMPONENT.tar.xz  the eight font libraries the Text operator draws with, each as Debian
 #                                                 forky's source package unpacks (dpkg-source -x, Debian's patches
 #                                                 applied), pinned by its .dsc's SHA-256, without the folders named below
@@ -46,6 +47,14 @@ pack() { # pack FOLDER_IN_W EPOCH TARBALL
 mkdir "$W/stereo-werkkzeug-$VERSION"
 # shellcheck disable=SC2086
 git -C "$FR" archive --format=tar "$COMMIT" -- $PARTS | tar -x -C "$W/stereo-werkkzeug-$VERSION"
+# Werkkzeug4's Windows programs and libraries, built by Farbrausch and kept in their tree: nothing here reads them, and a
+# source tarball carries no prebuilt program (Lintian's source-contains-prebuilt-windows-binary)
+for f in altona_wz4/wz4/bin/werkkzeug4.exe altona_wz4/wz4/bin/werkkzeug4_x64.exe altona_wz4/wz4/bin/wz4player.exe \
+	altona_wz4/wz4/wz4frlib/fr033/w3texlib_vc80_Rel.lib altona_wz4/wz4/wz4player/libv2/libv2.lib; do
+	rm "$W/stereo-werkkzeug-$VERSION/$f"
+done
+left=$(cd "$W/stereo-werkkzeug-$VERSION" && find . -type f -iregex '.*\.\(exe\|dll\|lib\|obj\|o\|pdb\|so\|a\|dylib\)' | sort)
+[ -z "$left" ] || { echo "prebuilt files left in the main tarball: $left" >&2; exit 1; }
 pack "stereo-werkkzeug-$VERSION" "$(git -C "$FR" log -1 --format=%ct "$COMMIT")" "stereo-werkkzeug_$VERSION.orig.tar.xz"
 
 # the components
