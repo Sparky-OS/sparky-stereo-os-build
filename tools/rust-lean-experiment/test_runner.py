@@ -225,4 +225,25 @@ class ReceiptTests(unittest.TestCase):
             self.assertIn('single observation',text);self.assertIn('inside observed spread',text)
 
 
+class BuilderRouteTests(unittest.TestCase):
+    # The A10's first whole build stopped at bootstrap's wasm check because the step named CC=cc.
+    def test_a_named_compiler_is_refused(self):
+        import build_step
+        for name in ('CC','CXX','AR','RANLIB','CC_wasm32_unknown_unknown','TARGET_CC','CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER'):
+            with patch.dict(os.environ,{name:'cc'},clear=True):
+                with self.assertRaisesRegex(RuntimeError,'names no compiler, but this step was given '+name):
+                    build_step.builder_environment('4')
+        with patch.dict(os.environ,{'CARGO_TARGET_DIR':'/work/target','LC_ALL':'C'},clear=True):
+            env=build_step.builder_environment('4')
+        self.assertEqual(env['DEB_BUILD_OPTIONS'],'parallel=4 nocheck')
+        self.assertFalse({'CC','CXX','AR','RANLIB'}&set(env))
+
+    def test_rules_targets_go_through_the_package_builder(self):
+        import build_step
+        self.assertEqual(build_step.builder('build','4'),['dpkg-buildpackage','-us','-uc','-j4','--rules-target=build'])
+        self.assertEqual(build_step.builder('debian/dh_auto_build.stamp','2',build_step.STAGE1_RULES),
+                         ['dpkg-buildpackage','-us','-uc','-j2','--rules-file=python3 /scripts/stage1_rules.py',
+                          '--rules-target=debian/dh_auto_build.stamp'])
+
+
 if __name__=='__main__':unittest.main(verbosity=2)
