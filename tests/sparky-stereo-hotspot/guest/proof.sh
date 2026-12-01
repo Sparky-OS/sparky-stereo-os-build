@@ -438,12 +438,15 @@ negotiate)
 	stop_now
 	start_with none.txt sparky-stereo-hotspot "device-channels=52 56"
 	check "no channel in common: exit 3" grep -qx "exit 3" "$R/none.txt"
-	check "no channel in common: said, with the USB cable" grep -q "^say=No compatible Wi-Fi: the device that asked and this computer's Wi-Fi card have no channel in common that the hotspot can use. Connect the device with its USB cable.$" "$R/none.txt"
+	# 0.1.4: the cable is its own sentence, said only when it can carry the link here (this guest has rndis_host and cdc_ncm)
+	check "no channel in common: said" grep -qx "say=No compatible Wi-Fi: the device that asked and this computer's Wi-Fi card have no channel in common that the hotspot can use." "$R/none.txt"
+	check "no channel in common: then the USB cable, which can carry the link here" sh -c 'grep -qx "say=Connect the device with its USB cable and turn on USB tethering on it: this computer takes the link over the cable." "$1" && grep -qx "cable=possible" "$1"' sh "$R/none.txt"
 	check "nothing started on a guess" not is_ap
 	check "kept by the problems engine" has_problem no-compatible
 	start_with unknown.txt sparky-stereo-hotspot "device-channels="
 	check "a device that could not say: exit 3" grep -qx "exit 3" "$R/unknown.txt"
-	check "a device that could not say: said" grep -q "^say=No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use, so the hotspot was not started on a guess. Connect the device with its USB cable.$" "$R/unknown.txt"
+	check "a device that could not say: said" grep -qx "say=No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use, so the hotspot was not started on a guess." "$R/unknown.txt"
+	check "a device that could not say: then the USB cable, which can carry the link here" sh -c 'grep -qx "say=Connect the device with its USB cable and turn on USB tethering on it: this computer takes the link over the cable." "$1" && grep -qx "cable=possible" "$1"' sh "$R/unknown.txt"
 	check "still nothing started" not is_ap
 	start_with fixed.txt sparky-stereo-hotspot "channel=157" "device-channels=36 40 44 48"
 	check "the person's channel, which the device did not name: exit 3" grep -qx "exit 3" "$R/fixed.txt"
