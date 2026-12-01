@@ -10,3 +10,8 @@ kdeconnect (26.04.3-2+stereo3d5) unstable; urgency=medium
     plugin never asks for a pairing. kdeconnect depends on
     sparky-stereo-hotspot (>= 0.1.4), which starts the hotspot and the cable.
     (row 1016)
+  * LAN links carry upstream's two fixes by Albert Vaca Cintora: our identity is
+    written after the handler that reads the peer's is connected (0a0da9a5), and
+    packets that arrived together with the identity are read at once (580f7de2);
+    a device's first request after its link came up waited for its next packet
+    before (row 1016)

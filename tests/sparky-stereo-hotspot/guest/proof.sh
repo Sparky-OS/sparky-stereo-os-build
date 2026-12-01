@@ -668,7 +668,7 @@ nmwidth)
 	# the upper member of a 40 MHz pair is served 20 MHz wide or not at all; the edition's network-manager asks below
 	install_pkg; radios
 	nmcli -g VERSION general | sed 's/^/NetworkManager here: /' >>"$LOG"; dpkg-query -W -f='${Version}\n' network-manager >"$R/nm-before.txt"
-	for cw in "161 40" "161 80" "48 80"; do
+	for cw in "161 40" "161 80" "48 40" "48 80"; do
 		set -- $cw
 		nm_ap "$1" "$2"; ap_channel >"$R/red-$1-$2.txt"
 		say "red, Debian's network-manager $(cat "$R/nm-before.txt"): channel $1 asked at $2 MHz, served: $(cat "$R/red-$1-$2.txt")"
@@ -681,7 +681,7 @@ nmwidth)
 	systemctl restart NetworkManager; wait_for 30 sh -c 'nmcli -t general status >/dev/null 2>&1'; sleep 3
 	dpkg-query -W -f='${Version}\n' network-manager >"$R/nm-after.txt"
 	check "the edition's network-manager is installed" grep -q "+stereo3d" "$R/nm-after.txt"
-	for cw in "161 40" "161 80" "48 80"; do
+	for cw in "161 40" "161 80" "48 40" "48 80"; do
 		set -- $cw
 		nm_ap "$1" "$2"; ap_channel >"$R/green-$1-$2.txt"
 		say "green, network-manager $(cat "$R/nm-after.txt"): channel $1 asked at $2 MHz, served: $(cat "$R/green-$1-$2.txt")"

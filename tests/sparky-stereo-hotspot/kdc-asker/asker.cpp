@@ -108,6 +108,12 @@ int main(int argc, char **argv)
     const int before = answers();
     bool sent = false;
     bool pairingAsked = false;
+    // the computer in the list for ten seconds before any request, as a person sees it and then taps: a packet sent soon
+    // after the link comes up can reach the computer before its daemon attaches the link to the device (measured: four
+    // seconds after the TLS handshake in a guest), and is lost without a word
+    QElapsedTimer seen;
+    // a request whose 30 s ran out unanswered (KDE Connect's own pairing window) is made again, as a person taps Pair again
+    QElapsedTimer asked;
     QElapsedTimer clock;
     clock.start();
     qint64 sentAt = 0;
@@ -128,14 +134,22 @@ int main(int argc, char **argv)
             }
             return;
         }
+        if (!seen.isValid()) {
+            seen.start();
+        }
         if (mode == QLatin1String("pair")) {
             if (device->isPaired()) {
                 out << "paired with " << pc << Qt::endl;
                 QCoreApplication::exit(0);
-            } else if (!pairingAsked) {
+            } else if (pairingAsked && device->pairStateAsInt() == 0 && asked.elapsed() > 31000) {
+                out << "the request ran out unanswered: asking again" << Qt::endl;
+                pairingAsked = false;
+                seen.restart();
+            } else if (!pairingAsked && seen.elapsed() >= 10000) {
                 out << "pairing requested from " << pc << " (the person there accepts or not)" << Qt::endl;
                 device->requestPairing();
                 pairingAsked = true;
+                asked.start();
             } else if (clock.elapsed() > p.value(QStringLiteral("timeout")).toInt() * 1000) {
                 out << "not paired: the person did not accept in time" << Qt::endl;
                 QCoreApplication::exit(1);
@@ -145,6 +159,10 @@ int main(int argc, char **argv)
         if (!sent) {
             if (mode != QLatin1String("start-unpaired") && !device->loadedPlugins().contains(QStringLiteral("kdeconnect_hotspotasker"))) {
                 return; // paired, and the plugin that takes the answers is loaded
+            }
+            if (seen.elapsed() < 10000) {
+                return; // as a person taps start: a packet sent the instant the link is up can reach the computer before
+                        // its daemon has attached the link to the device, and is dropped without a word
             }
             QVariantMap body{{QStringLiteral("action"), mode == QLatin1String("stop") ? QStringLiteral("stop") : QStringLiteral("start")}};
             if (mode != QLatin1String("stop")) {
