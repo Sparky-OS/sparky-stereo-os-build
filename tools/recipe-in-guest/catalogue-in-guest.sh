@@ -28,7 +28,13 @@ PREV=$(cd "$4" && pwd)
 ENTRY=$(cd "$(dirname "$5")" && pwd)/$(basename "$5")
 PATCH=$6
 PLAIN_OPTIONS=${7:-}
-[ -f "$HERE/../../translations/$PATCH" ] || { echo "no sparky-os/translations/$PATCH" >&2; exit 1; }
+# "-": no translation patch (a code half whose strings live in its own files, such as a plugin's JSON); then
+# CODE_PATCH must name the code half
+if [ "$PATCH" = - ]; then
+	[ -n "${CODE_PATCH:-}" ] || { echo "PATCH - needs CODE_PATCH (nothing would be built)" >&2; exit 1; }
+else
+	[ -f "$HERE/../../translations/$PATCH" ] || { echo "no sparky-os/translations/$PATCH" >&2; exit 1; }
+fi
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 # build.sh's checksum step, verbatim in effect: SHA256SUMS in SOURCE_DIR, else the published Sources
 DSC_SHA256=$(awk -v d="$DSC" '{n=$2; sub(/^\*/, "", n)} NF == 2 && n == d {print $1; exit}' "$SRC/SHA256SUMS" 2>/dev/null || true)

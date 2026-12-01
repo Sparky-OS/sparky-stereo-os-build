@@ -25,6 +25,8 @@ WORK=$(mkdir -p "$2" && cd "$2" && pwd)
 SRC=$(cd "$3" && pwd)
 DSC=$4
 [ -f "$RECIPE/build.sh" ] || { echo "no build.sh in $RECIPE" >&2; exit 1; }
+# the recipe runs from the toolkit share at its own place, so its paths into sparky-os (../../repo) hold
+case $RECIPE in "$T/sparky-os/"*) RECIPE_REL=${RECIPE#"$T/sparky-os/"} ;; *) echo "$RECIPE is not under $T/sparky-os" >&2; exit 1 ;; esac
 [ -f "$SRC/$DSC" ] || { echo "no $DSC in $SRC" >&2; exit 1; }
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 sparky_provenance_init "$SPARKY_BUILD_IMAGE" "$RECIPE"
@@ -35,7 +37,7 @@ cp "$T/sparky-os/repo/reproducible.py" "$IN/reproducible.py"
 cp "$T/tools/https-only-apt.sh" "$IN/https-only-apt.sh"
 cp /etc/ssl/certs/ca-certificates.crt "$IN/host-ca.crt"
 {
-	printf 'export %q\n' "DSC=$DSC" SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch
+	printf 'export %q\n' "DSC=$DSC" "RECIPE_REL=$RECIPE_REL" SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch
 	n=${#SPARKY_PROV_ARGS[@]}
 	for ((i = 0; i < n; i++)); do
 		[ "${SPARKY_PROV_ARGS[$i]}" = -e ] && printf 'export %q\n' "${SPARKY_PROV_ARGS[$((i + 1))]}"
@@ -56,7 +58,7 @@ chown -R builder:builder /work
 rmdir /work/build-root /work/out
 runuser -u builder -- env SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" SOURCE_DSC="/src/$DSC" BUILD_ROOT=/work/build-root OUT=/work/out \
 	LEAN_TOOLKIT=/toolkit SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
-	SPARKY_LC_SIBLINGS_FILE="$SIB" bash /tools/build.sh >/work/recipe.log 2>&1 || { tail -60 /work/recipe.log; exit 1; }
+	SPARKY_LC_SIBLINGS_FILE="$SIB" bash "/toolkit/$RECIPE_REL/build.sh" >/work/recipe.log 2>&1 || { tail -60 /work/recipe.log; exit 1; }
 cp /work/build-root/*.build /work/out/build.log 2>/dev/null || cp /work/recipe.log /work/out/build.log
 RUN
 cp --sparse=always "$BG/root.ext4" "$RUN/root.ext4"
