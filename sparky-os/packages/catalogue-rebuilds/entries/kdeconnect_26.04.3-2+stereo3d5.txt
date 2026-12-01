@@ -6,4 +6,5 @@ kdeconnect (26.04.3-2+stereo3d5) unstable; urgency=medium
     only with its name and password; when no Wi-Fi both can use exists, the
     USB cable, named only when it can carry the link here, then brought up as
     the link, with this computer's address on it. The plugin never asks for a
-    pairing. (row 1016)
+    pairing. kdeconnect depends on sparky-stereo-hotspot (>= 0.1.4), which
+    starts the hotspot and the cable. (row 1016)

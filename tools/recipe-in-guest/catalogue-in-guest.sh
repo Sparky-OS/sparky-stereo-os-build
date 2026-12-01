@@ -85,7 +85,7 @@ docker run -d --name "$name" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)"
 	${TOOLS_IMAGE:?an image with qemu-system-x86} qemu-system-x86_64 -enable-kvm -cpu host -m 8192 -smp 4 -nographic -no-reboot \
 	-kernel /g/vmlinuz -initrd /g/initrd.gz -append "console=ttyS0 root=/dev/vda rw panic=-1" \
 	-drive file=/r/root.ext4,if=virtio,format=raw \
-	-netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+	-netdev user,id=n0,ipv6=off -device virtio-net-pci,netdev=n0 \
 	-virtfs local,path=/in,mount_tag=in,security_model=none,readonly=on \
 	-virtfs local,path=/out,mount_tag=out,security_model=none \
 	-virtfs local,path=/src,mount_tag=src,security_model=none,readonly=on \
