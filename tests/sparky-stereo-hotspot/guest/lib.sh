@@ -110,3 +110,46 @@ channel_in() { local c; c=$(ap_channel | cut -d' ' -f1); [ -n "$c" ] && [ "$c" -
 rules_are() { [ "$(docker_rules)" = "$1" ]; }
 problem_has() { problem_text "$1" | grep -q -- "$2"; }
 unit_active() { systemctl is-active --quiet sparky-stereo-hotspot@wlan0.service; }
+
+# ---- the cable (continuation 3): a phone's USB tethering, simulated. dummy_hcd gives a USB bus with a device side;
+# a configfs gadget with Android's tethering function (rndis or ncm) is the phone; its network interface goes into the
+# phone's namespace with a DHCP server, as Android's tethering serves one; this computer's side is the host driver
+# (rndis_host or cdc_ncm), which NetworkManager sees as a wired device
+G=/sys/kernel/config/usb_gadget/hs1016phone
+gadget_up() { # gadget_up rndis|ncm [plain]: plain is a USB network that does not announce itself metered (a dock's)
+	local fn=$1 announce=--dhcp-option-force=43,ANDROID_METERED
+	[ "${2:-}" = plain ] && announce=--dhcp-option=option:router,192.168.42.129
+	modprobe dummy_hcd; modprobe libcomposite
+	mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+	mkdir -p "$G"
+	echo 0x18d1 >"$G/idVendor"; echo 0x4ee3 >"$G/idProduct"
+	mkdir -p "$G/strings/0x409" "$G/configs/c.1/strings/0x409" "$G/functions/$fn.usb0"
+	echo "test phone" >"$G/strings/0x409/product"; echo "$fn" >"$G/configs/c.1/strings/0x409/configuration"
+	ln -s "$G/functions/$fn.usb0" "$G/configs/c.1/" 2>/dev/null || :
+	ls /sys/class/udc | head -n1 >"$G/UDC"
+	local phoneif; phoneif=$(cat "$G/functions/$fn.usb0/ifname")
+	for _ in $(seq 1 50); do [ -n "$(cable_hostif)" ] && break; sleep 0.2; done
+	ip link set "$phoneif" netns phone
+	ip netns exec phone ip addr add 192.168.42.129/24 dev "$phoneif"
+	ip netns exec phone ip link set "$phoneif" up
+	ip netns exec phone dnsmasq --port=0 --interface="$phoneif" --bind-interfaces --dhcp-range=192.168.42.10,192.168.42.40,1h \
+		--dhcp-option=option:router,192.168.42.129 "$announce" \
+		--pid-file=/run/hs1016-phone-dnsmasq.pid --dhcp-leasefile=/run/hs1016-phone.leases
+}
+gadget_down() {
+	[ -f /run/hs1016-phone-dnsmasq.pid ] && kill "$(cat /run/hs1016-phone-dnsmasq.pid)" 2>/dev/null; rm -f /run/hs1016-phone-dnsmasq.pid
+	[ -d "$G" ] || return 0
+	echo "" >"$G/UDC" 2>/dev/null || :
+	rm -f "$G"/configs/c.1/*.usb0
+	rmdir "$G"/configs/c.1/strings/0x409 "$G"/configs/c.1 "$G"/functions/*.usb0 "$G"/strings/0x409 "$G" 2>/dev/null || :
+}
+# this computer's side of the cable: the interface whose driver is a host driver of a phone's USB network
+cable_hostif() {
+	local n d
+	for n in /sys/class/net/*; do
+		d=$(basename "$(readlink -f "$n/device/driver" 2>/dev/null)" 2>/dev/null)
+		case $d in rndis_host | cdc_ncm | cdc_ether | ipheth) basename "$n"; return 0 ;; esac
+	done
+	return 1
+}
+default_via() { ip route show default | grep -q "dev $1"; }

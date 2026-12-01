@@ -16,6 +16,7 @@ const DEV = "org.freedesktop.NetworkManager.Device";
 const WIFI = "org.freedesktop.NetworkManager.Device.Wireless";
 const AP = "org.freedesktop.NetworkManager.AccessPoint";
 const ACTIVE = "org.freedesktop.NetworkManager.Connection.Active";
+pub const DEVICE = DEV;
 const SETTINGS_CONN = "org.freedesktop.NetworkManager.Settings.Connection";
 const PROPS = "org.freedesktop.DBus.Properties";
 pub const CAP_AP: u32 = 0x40;
@@ -245,6 +246,115 @@ pub const Bus = struct {
         if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&conn)) <= 0) return error.Bus;
         if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&active)) <= 0) return error.Bus;
         return self.a.dupe(u8, std.mem.span(active.?));
+    }
+
+    // A phone's USB network (row 1016, the cable): a volatile wired profile bound to that interface, an address from
+    // the phone, never the default route (this computer keeps its own internet) and metered (the phone's data)
+    pub fn startCable(self: *Bus, dev: []const u8, iface: []const u8, uuid: []const u8) Error![]const u8 {
+        const m = try self.method(NM_PATH, NM, "AddAndActivateConnection2");
+        defer _ = sys.sd_bus_message_unref(m);
+        var b = Builder{ .m = m, .a = self.a };
+        try b.open('a', "{sa{sv}}");
+        try b.section("connection");
+        try b.str("id", try std.fmt.allocPrint(self.a, "Phone cable ({s})", .{iface}));
+        try b.str("uuid", uuid);
+        try b.str("type", "802-3-ethernet");
+        try b.str("interface-name", iface);
+        try b.boolean("autoconnect", false);
+        try b.int("metered", 1); // NM_METERED_YES
+        try b.end();
+        try b.section("ipv4");
+        try b.str("method", "auto");
+        try b.boolean("never-default", true);
+        try b.end();
+        try b.section("ipv6");
+        try b.str("method", "auto");
+        try b.boolean("never-default", true);
+        try b.end();
+        try b.close();
+        const devz = try self.z(dev);
+        if (sys.sd_bus_message_append_basic(m, 'o', devz.ptr) < 0) return error.Bus;
+        if (sys.sd_bus_message_append_basic(m, 'o', "/") < 0) return error.Bus;
+        try b.open('a', "{sv}");
+        try b.open('e', "sv");
+        try b.basic('s', "persist");
+        try b.open('v', "s");
+        try b.basic('s', "volatile");
+        try b.close();
+        try b.close();
+        try b.close();
+        const r = try self.call(m, 30_000_000);
+        defer _ = sys.sd_bus_message_unref(r);
+        var conn: ?[*:0]const u8 = null;
+        var active: ?[*:0]const u8 = null;
+        if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&conn)) <= 0) return error.Bus;
+        if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&active)) <= 0) return error.Bus;
+        return self.a.dupe(u8, std.mem.span(active.?));
+    }
+
+    pub fn devices(self: *Bus) Error![][]const u8 {
+        return self.getPaths(NM_PATH, NM, "Devices");
+    }
+
+    // The router a device's DHCP lease names (on a phone's USB network: the phone), or "": the IPv4 configuration's own
+    // Gateway is empty when the profile never takes the default route, so the lease's routers option is read
+    pub fn gatewayOf(self: *Bus, dev: []const u8) []const u8 {
+        const cfg = self.getPath(dev, DEV, "Dhcp4Config") catch return "";
+        if (std.mem.eql(u8, cfg, "/")) return "";
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        const cz = self.z(cfg) catch return "";
+        if (sys.sd_bus_get_property(self.bus, NM, cz, "org.freedesktop.NetworkManager.DHCP4Config", "Options", &e, &reply, "a{sv}") < 0) {
+            sys.sd_bus_error_free(&e);
+            return "";
+        }
+        defer _ = sys.sd_bus_message_unref(reply);
+        const m = reply.?;
+        if (sys.sd_bus_message_enter_container(m, 'a', "{sv}") <= 0) return "";
+        while (sys.sd_bus_message_enter_container(m, 'e', "sv") > 0) {
+            var key: ?[*:0]const u8 = null;
+            if (sys.sd_bus_message_read_basic(m, 's', @ptrCast(&key)) <= 0) return "";
+            if (std.mem.eql(u8, std.mem.span(key.?), "routers")) {
+                if (sys.sd_bus_message_enter_container(m, 'v', "s") <= 0) return "";
+                var v: ?[*:0]const u8 = null;
+                if (sys.sd_bus_message_read_basic(m, 's', @ptrCast(&v)) <= 0) return "";
+                const all = std.mem.span(v.?);
+                return self.a.dupe(u8, all[0 .. std.mem.indexOfScalar(u8, all, ' ') orelse all.len]) catch "";
+            }
+            _ = sys.sd_bus_message_skip(m, "v");
+            _ = sys.sd_bus_message_exit_container(m);
+        }
+        return "";
+    }
+
+    // This computer's first IPv4 address on a device (IP4Config.AddressData, aa{sv}: "address"), or ""
+    pub fn addressOf(self: *Bus, dev: []const u8) []const u8 {
+        const cfg = self.getPath(dev, DEV, "Ip4Config") catch return "";
+        if (std.mem.eql(u8, cfg, "/")) return "";
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        const cz = self.z(cfg) catch return "";
+        if (sys.sd_bus_get_property(self.bus, NM, cz, "org.freedesktop.NetworkManager.IP4Config", "AddressData", &e, &reply, "aa{sv}") < 0) {
+            sys.sd_bus_error_free(&e);
+            return "";
+        }
+        defer _ = sys.sd_bus_message_unref(reply);
+        const m = reply.?;
+        if (sys.sd_bus_message_enter_container(m, 'a', "a{sv}") <= 0) return "";
+        if (sys.sd_bus_message_enter_container(m, 'a', "{sv}") <= 0) return "";
+        while (sys.sd_bus_message_enter_container(m, 'e', "sv") > 0) {
+            var key: ?[*:0]const u8 = null;
+            if (sys.sd_bus_message_read_basic(m, 's', @ptrCast(&key)) <= 0) return "";
+            if (std.mem.eql(u8, std.mem.span(key.?), "address")) {
+                if (sys.sd_bus_message_enter_container(m, 'v', "s") <= 0) return "";
+                var v: ?[*:0]const u8 = null;
+                if (sys.sd_bus_message_read_basic(m, 's', @ptrCast(&v)) <= 0) return "";
+                return self.a.dupe(u8, std.mem.span(v.?)) catch "";
+            }
+            _ = sys.sd_bus_message_skip(m, "v");
+            _ = sys.sd_bus_message_exit_container(m);
+        }
+        return "";
     }
 
     pub fn deactivate(self: *Bus, active: []const u8) Error!void {

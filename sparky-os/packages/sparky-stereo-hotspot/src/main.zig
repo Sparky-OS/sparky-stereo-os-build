@@ -93,9 +93,32 @@ fn render(a: Allocator, key: [*:0]const u8, args: []const []const u8) []const u8
     return if (t == .string) t.string else "";
 }
 
+// The last sentence said by a start, kept so a refused start can be told later ("Last start:" in the network settings)
+var last_key: []const u8 = "";
+var last_args: []const []const u8 = &.{};
+
 // A sentence for whoever started the hotspot (the network applet shows the say= lines)
 fn say(a: Allocator, key: [*:0]const u8, args: []const []const u8) void {
+    last_key = std.mem.span(key);
+    // the callers' argument lists are literals on their own stack: kept as a copy
+    last_args = a.dupe([]const u8, args) catch &.{};
     out(a, "say={s}\n", .{render(a, key, args)});
+}
+
+fn refusedPath(a: Allocator, iface: []const u8) []const u8 {
+    return std.fmt.allocPrint(a, "{s}/{s}.refused", .{ RUN, iface }) catch "";
+}
+
+// A refused start, recorded (its sentence's key and arguments, no secret) until the next start that works
+fn recordRefusal(a: Allocator, iface: []const u8) void {
+    if (last_key.len == 0 or !validIface(iface)) return;
+    var b: std.ArrayList(u8) = .empty;
+    b.print(a, "key={s}\n", .{last_key}) catch return;
+    for (last_args) |x| {
+        if (std.mem.indexOfScalar(u8, x, '\n') != null) continue;
+        b.print(a, "arg={s}\n", .{x}) catch return;
+    }
+    _ = writeFileAtomic(a, refusedPath(a, iface), b.items);
 }
 
 fn keep(a: Allocator, key: [*:0]const u8, message: [*:0]const u8, args: []const []const u8, details: []const u8) void {
@@ -245,6 +268,8 @@ fn personsFirewall(a: Allocator, bus: *nm.Bus) ?[]const u8 {
             if (field(conf, "ENABLED")) |v| if (std.mem.eql(u8, std.mem.trim(u8, v, " \"'"), "yes")) return "ufw";
         }
     }
+    // iptables rules a person saved with iptables-persistent (decided in review, 2026-12-01: read and told the same way)
+    if (std.mem.eql(u8, bus.unitState("netfilter-persistent.service"), "active")) return "iptables, netfilter-persistent";
     if (std.mem.eql(u8, bus.unitState("nftables.service"), "active")) return "nftables";
     return null;
 }
@@ -463,7 +488,22 @@ fn activate(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req:
 const StartResult = struct { channel: u32, width: u32, kind: rule.Kind, active: []const u8 };
 
 // Chooses and starts; `exclude` holds the channels this session already tried. Says why it stops, never silently.
+// Is the installed network-manager the edition's (its version carries +stereo3d), which asks for the secondary channel
+// below where the primary is the upper member of its 40 MHz pair? Debian's 1.58 asks above only (row 1016)
+fn nmAsksSecondaryBelow(a: Allocator) bool {
+    const st = readFile(a, "/var/lib/dpkg/status", 64 << 20) orelse return false;
+    const at = std.mem.indexOf(u8, st, "\nPackage: network-manager\n") orelse return false;
+    const end = std.mem.indexOfPos(u8, st, at + 1, "\n\n") orelse st.len;
+    const stanza = st[at..end];
+    if (std.mem.indexOf(u8, stanza, "\nStatus: install ok installed") == null) return false;
+    const v = std.mem.indexOf(u8, stanza, "\nVersion: ") orelse return false;
+    const line_end = std.mem.indexOfScalarPos(u8, stanza, v + 1, '\n') orelse stanza.len;
+    return std.mem.indexOf(u8, stanza[v..line_end], "+stereo3d") != null;
+}
+
 fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req: Request, exclude: []const u32, quiet: bool) ?StartResult {
+    rule.nm_secondary_below = nmAsksSecondaryBelow(a);
+    out(a, "network-manager={s}\n", .{if (rule.nm_secondary_below) "secondary-below" else "secondary-above-only"});
     const ifz = a.dupeZ(u8, iface) catch return null;
     const ifindex = sys.if_nametoindex(ifz.ptr);
     if (ifindex == 0) {
@@ -490,6 +530,7 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
             no_compatible = true;
             say(a, "LOCAL35", &.{num(a, req.channel)});
             keep(a, "no-compatible", "LOCAL35", &.{num(a, req.channel)}, "{\"severity\":\"failed\"}");
+            sayCable(a);
             return null;
         };
         var count: u32 = 0;
@@ -508,6 +549,7 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
                 no_compatible = true;
                 say(a, "LOCAL34", &.{});
                 keep(a, "no-compatible", "LOCAL34", &.{}, "{\"severity\":\"failed\"}");
+                sayCable(a);
                 return null;
             };
             var set: std.ArrayList(u32) = .empty;
@@ -527,6 +569,7 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
                 no_compatible = true;
                 say(a, "LOCAL33", &.{});
                 keep(a, "no-compatible", "LOCAL33", &.{}, "{\"severity\":\"failed\"}");
+                sayCable(a);
             } else say(a, "LOCAL22", &.{});
             return null;
         };
@@ -572,7 +615,7 @@ fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req
         if (fixed.len > 0) _ = writeFileAtomic(a, statePath(a, iface), fixed);
     }
     if (!quiet) {
-        out(a, "channel={d}\nwidth={d}\nband={s}\nstandards={s}\nuuid={s}\nactive={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", standardsText(a, m.table.standards, rule.is5GHz(choice.channel)), uuidFor(a, iface) catch "", active });
+        out(a, "channel={d}\nwidth={d}\nband={s}\nstandards={s}\nuuid={s}\nactive={s}\naddress={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", standardsText(a, m.table.standards, rule.is5GHz(choice.channel)), uuidFor(a, iface) catch "", active, bus.addressOf(dev) });
         sayChoice(a, choice);
     }
     return .{ .channel = choice.channel, .width = choice.width, .kind = choice.kind, .active = active };
@@ -639,7 +682,22 @@ fn cmdChannels(a: Allocator, wanted: []const u8) u8 {
     return 0;
 }
 
+// the interface a start is for, once known (the request's --iface, then the card found), for its refusal record
+var start_iface: []const u8 = "";
+
 fn cmdStart(a: Allocator, wanted: []const u8) u8 {
+    start_iface = wanted;
+    const rc = startCommand(a, wanted);
+    if (start_iface.len > 0 and validIface(start_iface)) {
+        if (rc == 0) {
+            const z = a.dupeZ(u8, refusedPath(a, start_iface)) catch return rc;
+            _ = sys.unlink(z.ptr);
+        } else recordRefusal(a, start_iface);
+    }
+    return rc;
+}
+
+fn startCommand(a: Allocator, wanted: []const u8) u8 {
     const req = readRequest(a) orelse return 2;
     if (req.ssid.len == 0 or req.ssid.len > 32) {
         say(a, "LOCAL16", &.{render(a, "LOCAL24", &.{})});
@@ -676,11 +734,12 @@ fn cmdStart(a: Allocator, wanted: []const u8) u8 {
         return 1;
     };
     if (!validIface(w.iface)) return 2;
+    start_iface = w.iface;
     // already up: the same hotspot is not started twice
     if (bus.activeByUuid(uuidFor(a, w.iface) catch "")) |ac| {
         if (bus.activeState(ac) == nm.STATE_ACTIVATED) {
             if (readFile(a, statePath(a, w.iface), 4096)) |st| out(a, "{s}", .{st});
-            out(a, "active={s}\n", .{ac});
+            out(a, "active={s}\naddress={s}\n", .{ ac, bus.addressOf(w.dev) });
             return 0;
         }
     }
@@ -725,7 +784,8 @@ fn cmdChoose(a: Allocator, wanted: []const u8) u8 {
         say(a, "LOCAL23", &.{if (e == error.NoScan) "the scan did not finish" else @errorName(e)});
         return 1;
     };
-    out(a, "{s}: {d} networks heard in this scan\n", .{ w.iface, m.nets.len });
+    rule.nm_secondary_below = nmAsksSecondaryBelow(a);
+    out(a, "{s}: {d} networks heard in this scan; network-manager={s}\n", .{ w.iface, m.nets.len, if (rule.nm_secondary_below) "secondary-below" else "secondary-above-only" });
     for (m.table.channels, 0..) |c, i| {
         // the channels a hotspot could take: 1, 6 and 11, and the 5 GHz band plan's 20 MHz channels (36 to 177)
         if (!rule.is5GHz(c.number) and c.number != 1 and c.number != 6 and c.number != 11) continue;
@@ -778,16 +838,42 @@ fn cmdStatus(a: Allocator, wanted: []const u8) u8 {
     }
     const ours = if (bus.activeByUuid(uuidFor(a, w.iface) catch "")) |ac| bus.activeState(ac) == nm.STATE_ACTIVATED else false;
     if (ap_channel != 0 and !ours) {
-        out(a, "channel={d}\nstarted-by=another-program\n", .{ap_channel});
+        out(a, "state=other\nchannel={d}\nstarted-by=another-program\n", .{ap_channel});
         say(a, "LOCAL30", &.{num(a, ap_channel)});
         if (rule.aboveMain(ap_channel)) say(a, "LOCAL29", &.{num(a, ap_channel)});
         return 0;
     }
+    const up = ap_channel != 0 and ours;
+    if (!up) {
+        // a start refused since the last one that worked: that refusal is the last start
+        if (readFile(a, refusedPath(a, w.iface), 4096)) |rf| {
+            var key: []const u8 = "";
+            var args: std.ArrayList([]const u8) = .empty;
+            var it = std.mem.splitScalar(u8, rf, '\n');
+            while (it.next()) |line| {
+                if (std.mem.startsWith(u8, line, "key=")) key = line[4..];
+                if (std.mem.startsWith(u8, line, "arg=")) args.append(a, line[4..]) catch {};
+            }
+            if (key.len > 0 and std.mem.startsWith(u8, key, "LOCAL")) {
+                out(a, "state=refused\n", .{});
+                const kz = a.dupeZ(u8, key) catch return 1;
+                say(a, kz.ptr, args.items);
+                return 0;
+            }
+        }
+    }
     const st = readFile(a, statePath(a, w.iface), 4096) orelse {
+        out(a, "state=none\n", .{});
         say(a, "LOCAL31", &.{w.iface});
         return 0;
     };
-    out(a, "{s}", .{st});
+    if (!up) {
+        // stopped: said so, and the last start apart
+        out(a, "state=stopped\n{s}", .{st});
+        say(a, "LOCAL37", &.{ field(st, "channel") orelse "?", field(st, "width") orelse "20" });
+        return 0;
+    }
+    out(a, "state=up\n{s}", .{st});
     const ch = std.fmt.parseInt(u32, field(st, "channel") orelse "0", 10) catch 0;
     const kind = field(st, "kind") orelse "";
     const c = rule.Choice{
@@ -832,7 +918,8 @@ fn cmdLife(base: Allocator, iface: []const u8) u8 {
     // reached the internet); firewalld and a person's nftables table are base chains of their own, where a drop stays
     // final, so the plain notice is true for them
     if (personsFirewall(base, &bus)) |name| {
-        if (docker_rules and std.mem.eql(u8, name, "ufw"))
+        // netfilter-persistent's saved rules live in the same iptables chains as ufw's
+        if (docker_rules and (std.mem.eql(u8, name, "ufw") or std.mem.indexOf(u8, name, "netfilter-persistent") != null))
             keep(base, "firewall", "LOCAL36", &.{ name, iface }, "{\"severity\":\"notice\"}")
         else
             keep(base, "firewall", "LOCAL9", &.{ name, iface }, "{\"severity\":\"notice\"}");
@@ -997,8 +1084,170 @@ fn cmdIsAp(a: Allocator, iface: []const u8) u8 {
     return if (info.iftype == nl.IFTYPE_AP) 0 else 1;
 }
 
+// ---- the cable (row 1016): when no Wi-Fi works for both, a device's USB network carries the link. Daniel, 2026-12-01:
+// "no compatible wifi, please connect usb cable"; continuation 3: the cable is a working path, the last one, and the
+// sentence names it only when it will work. Android's USB tethering is RNDIS or NCM (rndis_host, cdc_ncm; cdc_ether
+// and cdc_eem for older gadgets), an iPhone's Personal Hotspot over USB is ipheth. The device is the router there:
+// this computer takes an address from it, never its default route (it keeps its own internet) and marks it metered.
+
+const TETHER_DRIVERS = [_][]const u8{ "rndis_host", "cdc_ncm", "cdc_ether", "cdc_eem", "ipheth" };
+const DEVICE_TYPE_ETHERNET: u32 = 1;
+const CABLE_WAIT_S: u32 = 300;
+
+fn tetherDriver(name: []const u8) bool {
+    for (TETHER_DRIVERS) |d| if (std.mem.eql(u8, d, name)) return true;
+    return false;
+}
+
+// One of the drivers is loaded, built in, or installed for the running kernel
+fn cableDrivers(a: Allocator) bool {
+    for (TETHER_DRIVERS) |d| {
+        const m = std.fmt.allocPrintSentinel(a, "/sys/module/{s}", .{d}, 0) catch continue;
+        if (sys.access(m.ptr, 0) == 0) return true;
+    }
+    const rel = std.mem.trim(u8, readFile(a, "/proc/sys/kernel/osrelease", 256) orelse return false, " \n");
+    for ([_][]const u8{ "modules.builtin", "modules.dep" }) |list| {
+        const path = std.fmt.allocPrint(a, "/lib/modules/{s}/{s}", .{ rel, list }) catch continue;
+        const text = readFile(a, path, 16 << 20) orelse continue;
+        for (TETHER_DRIVERS) |d| {
+            const needle = std.fmt.allocPrint(a, "/{s}.ko", .{d}) catch continue;
+            if (std.mem.indexOf(u8, text, needle) != null) return true;
+        }
+    }
+    return false;
+}
+
+// null when the cable can carry the link here, else the sentence that says why not
+fn cableRefusal(a: Allocator) ?[*:0]const u8 {
+    var bus = nm.Bus.open(a) catch return "LOCAL40";
+    defer bus.close();
+    _ = bus.getU32("/org/freedesktop/NetworkManager", nm.NM, "State") catch return "LOCAL40";
+    if (!cableDrivers(a)) return "LOCAL39";
+    return null;
+}
+
+// After "no compatible Wi-Fi": the cable, said only when it will work, else why it cannot
+fn sayCable(a: Allocator) void {
+    if (cableRefusal(a)) |why| {
+        say(a, why, &.{});
+        out(a, "cable=impossible\n", .{});
+    } else {
+        say(a, "LOCAL38", &.{});
+        out(a, "cable=possible\n", .{});
+    }
+}
+
+const Candidate = struct { dev: []const u8, iface: []const u8 };
+
+// A device's USB network that NetworkManager lists. One that carries this computer's internet (a dock's, a cable to a
+// router) is never taken, unless it appeared after the cable was asked for, or it announced itself as a metered link:
+// DHCP option 43 "ANDROID_METERED", Android's convention, which NetworkManager reads as metered (nm-dhcp-utils.c;
+// Device.Metered) and sends from its own shared mode (nm-dnsmasq-manager.c, citing
+// https://www.lorier.net/docs/android-metered.html)
+const METERED_YES: u32 = 1;
+const METERED_GUESS_YES: u32 = 3;
+
+var cable_skipped: []const u8 = "";
+
+fn cableCandidate(a: Allocator, bus: *nm.Bus, wanted: []const u8, before: []const []const u8) ?Candidate {
+    const devs = bus.devices() catch return null;
+    for (devs) |d| {
+        if ((bus.getU32(d, nm.DEVICE, "DeviceType") catch 0) != DEVICE_TYPE_ETHERNET) continue;
+        const drv = bus.getString(nm.NM, d, nm.DEVICE, "Driver") catch continue;
+        if (!tetherDriver(drv)) continue;
+        const iface = bus.getString(nm.NM, d, nm.DEVICE, "Interface") catch continue;
+        if (wanted.len > 0 and !std.mem.eql(u8, iface, wanted)) continue;
+        if (!validIface(iface)) continue;
+        const new = for (before) |b| {
+            if (std.mem.eql(u8, b, d)) break false;
+        } else true;
+        if (!new and bus.uplinkUses(d)) {
+            const metered = bus.getU32(d, nm.DEVICE, "Metered") catch 0;
+            if (metered != METERED_YES and metered != METERED_GUESS_YES) {
+                if (cable_skipped.len == 0) {
+                    cable_skipped = iface;
+                    say(a, "LOCAL47", &.{iface});
+                }
+                continue;
+            }
+        }
+        return .{ .dev = a.dupe(u8, d) catch continue, .iface = iface };
+    }
+    return null;
+}
+
+fn cableUuid(a: Allocator, iface: []const u8) []const u8 {
+    const u = uuidFor(a, std.fmt.allocPrint(a, "cable/{s}", .{iface}) catch iface) catch return "";
+    return u;
+}
+
+fn cmdCable(a: Allocator, wanted: []const u8, check_only: bool) u8 {
+    if (cableRefusal(a)) |why| {
+        say(a, why, &.{});
+        out(a, "cable=impossible\n", .{});
+        return 4;
+    }
+    if (check_only) {
+        say(a, "LOCAL38", &.{});
+        out(a, "cable=possible\n", .{});
+        return 0;
+    }
+    var bus = nm.Bus.open(a) catch return 1;
+    defer bus.close();
+    const deadline = nowMs(sys.CLOCK_MONOTONIC) + @as(i64, CABLE_WAIT_S) * 1000;
+    const before = bus.devices() catch &.{};
+    const c = while (true) {
+        if (cableCandidate(a, &bus, wanted, before)) |found| break found;
+        if (nowMs(sys.CLOCK_MONOTONIC) >= deadline) {
+            say(a, "LOCAL42", &.{num(a, CABLE_WAIT_S / 60)});
+            out(a, "cable=absent\n", .{});
+            return 5;
+        }
+        sleepMs(1000);
+    };
+    out(a, "iface={s}\n", .{c.iface});
+    if (!(bus.getBool(c.dev, nm.DEVICE, "Managed") catch true)) {
+        say(a, "LOCAL44", &.{c.iface});
+        out(a, "cable=unmanaged\n", .{});
+        return 1;
+    }
+    const uuid = cableUuid(a, c.iface);
+    var ac: []const u8 = "";
+    if (bus.activeByUuid(uuid)) |up| {
+        ac = up;
+    } else {
+        ac = bus.startCable(c.dev, c.iface, uuid) catch {
+            say(a, "LOCAL45", &.{ c.iface, bus.last_error });
+            out(a, "cable=failed\n", .{});
+            return 1;
+        };
+    }
+    var waited: u32 = 0;
+    while (waited < 45_000 and bus.activeState(ac) != nm.STATE_ACTIVATED) : (waited += 250) sleepMs(250);
+    if (bus.activeState(ac) != nm.STATE_ACTIVATED) {
+        const why = bus.deviceStateAndReason(c.dev);
+        say(a, "LOCAL45", &.{ c.iface, std.fmt.allocPrint(a, "{d} ({s})", .{ why.reason, reasonName(why.reason) }) catch "?" });
+        out(a, "cable=failed\n", .{});
+        return 1;
+    }
+    // activated can mean IPv6 alone (IPv4 may fail by default): the address from the device comes first
+    waited = 0;
+    while (waited < 30_000 and bus.addressOf(c.dev).len == 0) : (waited += 250) sleepMs(250);
+    if (bus.addressOf(c.dev).len == 0) {
+        say(a, "LOCAL46", &.{c.iface});
+        out(a, "cable=failed\n", .{});
+        return 1;
+    }
+    const gw = bus.gatewayOf(c.dev);
+    if (personsFirewall(a, &bus)) |name| keep(a, "cable-firewall", "LOCAL43", &.{ name, c.iface }, "{\"severity\":\"notice\"}");
+    clear("no-compatible");
+    out(a, "cable=up\ngateway={s}\naddress={s}\n", .{ gw, bus.addressOf(c.dev) });
+    say(a, "LOCAL41", &.{ c.iface, if (gw.len > 0) gw else "?" });
+    return 0;
+}
+
 fn usage(a: Allocator) u8 {
-    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status|channels [--iface IF] | life IF | firewall up|down IF | is-ap IF\n", .{});
+    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status|channels [--iface IF] | cable [check] [--iface IF] | life IF | firewall up|down IF | is-ap IF\n", .{});
     return 2;
 }
 
@@ -1009,10 +1258,11 @@ fn runMain(a: Allocator, argv: []const []const u8) u8 {
     if (argv.len >= 3 and std.mem.eql(u8, argv[1], "--iface")) iface = argv[2];
     if (iface.len > 0 and !validIface(iface)) return usage(a);
     if (restricted_entry) {
-        // pkexec's entry: only start and stop, with --iface at most (the polkit action org.sparkylinux.sparkystereo.hotspot.start)
+        // pkexec's entry: only start, stop and cable, with --iface at most (the polkit action org.sparkylinux.sparkystereo.hotspot.start)
         if (!(argv.len == 1 or (argv.len == 3 and iface.len > 0))) return usage(a);
         if (std.mem.eql(u8, verb, "start")) return cmdStart(a, iface);
         if (std.mem.eql(u8, verb, "stop")) return cmdStop(a, iface);
+        if (std.mem.eql(u8, verb, "cable")) return cmdCable(a, iface, false);
         return usage(a);
     }
     if (std.mem.eql(u8, verb, "start")) return cmdStart(a, iface);
@@ -1020,6 +1270,10 @@ fn runMain(a: Allocator, argv: []const []const u8) u8 {
     if (std.mem.eql(u8, verb, "choose")) return cmdChoose(a, iface);
     if (std.mem.eql(u8, verb, "status")) return cmdStatus(a, iface);
     if (std.mem.eql(u8, verb, "channels")) return cmdChannels(a, iface);
+    if (std.mem.eql(u8, verb, "cable")) {
+        if (argv.len >= 2 and std.mem.eql(u8, argv[1], "check")) return cmdCable(a, if (argv.len >= 4 and std.mem.eql(u8, argv[2], "--iface")) argv[3] else "", true);
+        return cmdCable(a, iface, false);
+    }
     if (std.mem.eql(u8, verb, "life") and argv.len == 2) return cmdLife(a, argv[1]);
     if (std.mem.eql(u8, verb, "is-ap") and argv.len == 2) return cmdIsAp(a, argv[1]);
     if (std.mem.eql(u8, verb, "firewall") and argv.len == 3 and validIface(argv[2])) {

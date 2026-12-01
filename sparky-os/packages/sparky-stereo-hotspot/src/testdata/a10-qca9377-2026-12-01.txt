@@ -1,0 +1,10 @@
+# The A10's Qualcomm Atheros QCA9377 (row 1016, 2026-12-01 02:21 UTC, the main session's try with 0.1.3;
+# evidence/review-2/a10-try.txt and the review's own summary). Only what the evidence states: the card offers 1 to 11,
+# 40, 44, 157 and 165 (widths 20, 40, 80; n and ac); the station's hotspot was on 165 at signal 100; the start said
+# that other networks cover every 5 GHz channel the card can serve and that on 157 the strongest is signal 17 of 100,
+# one network. The dry run's own lines for 1 to 11, 40 and 44 were not kept: their signals are unknown, and the tests
+# try every value they could have had (above 17, since 157 was the weakest).
+channel 40: covered, signal unknown
+channel 44: covered, signal unknown
+channel 157: covered by 1 networks, the strongest at signal 17 of 100
+channel 165: covered by 1 networks, the strongest at signal 100 of 100
