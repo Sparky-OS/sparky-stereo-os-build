@@ -31,8 +31,9 @@ override_dh_auto_configure:
 
 override_dh_auto_test:
 	dh_auto_test
-	$(B)/core/capi_test
-	$(B)/core/front_test
+	$(B)/core/capi_test werkkzeug3/data/kkrieger.k $(B)/capi-made.k
+	$(B)/core/wz roundtrip $(B)/capi-made.k
+	$(B)/core/front_test werkkzeug3/data/kkrieger.k
 	sh stereo_werkkzeug/tests/stg-generations/check.sh $(B)/core/wz $(B)/stg-generations
 	appstreamcli validate --no-net --pedantic stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.metainfo.xml
 	desktop-file-validate stereo_werkkzeug/editor/data/org.sparkylinux.sparkystereo.werkkzeug.desktop
