@@ -57,7 +57,7 @@ for t in "$WORK"/orig/stereo-werkkzeug_"$UPV".orig-*.tar.xz; do
 done
 mv "$WORK"/orig/*.tar.xz "$WORK"/
 rmdir "$WORK/orig"
-git -C "$CLONE" archive --format=tar "$PACKAGING_COMMIT" sparky-os/packages/stereo-werkkzeug/debian | tar -x -C "$WORK/$SRC" --strip-components=4
+git -C "$CLONE" archive --format=tar "$PACKAGING_COMMIT" sparky-os/packages/stereo-werkkzeug/debian | tar -x -C "$WORK/$SRC" --strip-components=3
 git -C "$CLONE" show "$PACKAGING_COMMIT:sparky-os/packages/stereo-werkkzeug/lean-preserve.json" >"$WORK/preserve-plan.json"
 echo "packaging: $PACKAGING_COMMIT"
 DEBV=$(dpkg-parsechangelog -l "$WORK/$SRC/debian/changelog" -S Version)
