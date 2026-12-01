@@ -7,7 +7,8 @@
 # usage: recipe-in-guest.sh RECIPE_DIR WORK SOURCE_DIR DSC
 #   RECIPE_DIR: the recipe's folder in this tree; WORK: an empty folder that receives OUT (out/), the logs and
 #   exit-status; SOURCE_DIR: the folder of the unmodified .dsc and the files it names; DSC: that .dsc's file name.
-# Settings as catalogue-in-guest.sh: DOCKER_HOST, PREFIX, CONTAINER_IDS, SCRATCH (holding buildguest/),
+# Settings as catalogue-in-guest.sh: DOCKER_HOST, PREFIX, CONTAINER_IDS, SCRATCH (holding buildguest/), SPARKY_PUBLISHED_TREE
+# (the signed published tree, read only, at /repo: the link gate's archive list names file:/repo),
 # SPARKY_LC_ARCHIVE_DIR (mounted at /archive), SPARKY_BUILD_IMAGE, TOOLS_IMAGE; SIBLINGS_DIR (optional).
 set -euo pipefail
 : "${DOCKER_HOST:?the Docker socket to use}"; export DOCKER_HOST
@@ -19,6 +20,7 @@ BG=$S/buildguest
 . "$T/sparky-os/repo/build-provenance.sh"
 : "${SPARKY_LC_ARCHIVE_DIR:?the folder of the link gate, mounted at /archive}"
 : "${SPARKY_BUILD_IMAGE:?the image the root of the build guest was made from}"
+: "${SPARKY_PUBLISHED_TREE:?the signed published tree, read only, for the link gate at /repo}"
 [ $# -eq 4 ] || { sed -n '/^# usage/p' "$0" >&2; exit 2; }
 RECIPE=$(cd "$1" && pwd)
 WORK=$(mkdir -p "$2" && cd "$2" && pwd)
@@ -74,14 +76,14 @@ cp /work/build-root/*.build /work/out/build.log 2>/dev/null || cp /work/recipe.l
 RUN
 cp --sparse=always "$BG/root.ext4" "$RUN/root.ext4"
 SIB=${SIBLINGS_DIR:-$RUN/no-siblings}; mkdir -p "$SIB"; SIB=$(cd "$SIB" && pwd)
-mkdir -p "$RUN/no-prev" "$RUN/no-repo"
+mkdir -p "$RUN/no-prev"
 kvm_gid=$(stat -c %g /dev/kvm)
 name=${PREFIX}-recipeguest
 docker rm -f "$name" >/dev/null 2>&1 || true
 docker run -d --name "$name" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" --group-add "$kvm_gid" --device /dev/kvm \
 	-v "$BG":/g:ro -v "$RUN":/r -v "$IN":/in:ro -v "$WORK":/out -v "$SRC":/src:ro -v "$RUN/no-prev":/prev:ro \
 	-v "$T/sparky-os":/toolkit:ro -v "$RECIPE":/tools:ro -v "$(readlink -f "$SPARKY_LC_ARCHIVE_DIR")":/archive:ro \
-	-v "$RUN/no-repo":/repo:ro -v "$SIB":/siblings:ro \
+	-v "$(readlink -f "$SPARKY_PUBLISHED_TREE")":/repo:ro -v "$SIB":/siblings:ro \
 	${TOOLS_IMAGE:?an image with qemu-system-x86} qemu-system-x86_64 -enable-kvm -cpu host -m 8192 -smp 4 -nographic -no-reboot \
 	-kernel /g/vmlinuz -initrd /g/initrd.gz -append "console=ttyS0 root=/dev/vda rw panic=-1" \
 	-drive file=/r/root.ext4,if=virtio,format=raw \
