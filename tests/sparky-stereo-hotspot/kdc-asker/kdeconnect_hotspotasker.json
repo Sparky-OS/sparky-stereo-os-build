@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Description": "Row 1016's test: asks a paired computer for a link and keeps its answers",
+        "EnabledByDefault": true,
+        "Name": "Hotspot asker (test)"
+    },
+    "X-KdeConnect-OutgoingPacketType": [
+        "kdeconnect.hotspot.request"
+    ],
+    "X-KdeConnect-SupportedPacketType": [
+        "kdeconnect.hotspot"
+    ]
+}

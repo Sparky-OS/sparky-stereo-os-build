@@ -10,7 +10,9 @@ Description: A paired device asks for a link: the network both are on, or the ed
  cable only when sparky-stereo-hotspot says it can carry the link here, else no-path with both sentences; the
  engine's cable verb then brings the device's USB network up as the link and the device is told cable-up with
  this computer's address on it. A person's own choice of the cable goes the same way. A stop request stops the
- hotspot it started.
+ hotspot its device's request started, also after the device's link dropped and came back (KDE Connect makes a
+ device's plugins again then; the record is one file per device in the session's runtime folder), when the last
+ device that asked for it ends.
  KDE Connect's core gives no plugin a packet of an unpaired device; the plugin never asks for a pairing. Test:
  tests/hotspotplugintest.cpp (KDE Connect's TestDevice, PluginLoader and the core's own receiving slot).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
@@ -186,10 +188,10 @@ index 0000000..d8b7050
 +}
 diff --git a/plugins/hotspot/hotspotplugin.cpp b/plugins/hotspot/hotspotplugin.cpp
 new file mode 100644
-index 0000000..b364f9b
+index 0000000..b8ad1e9
 --- /dev/null
 +++ b/plugins/hotspot/hotspotplugin.cpp
-@@ -0,0 +1,334 @@
+@@ -0,0 +1,359 @@
 +/**
 + * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 + *
@@ -205,7 +207,10 @@ index 0000000..b364f9b
 +#include <KSharedConfig>
 +#include <KUser>
 +
++#include <QDir>
++#include <QFile>
 +#include <QRandomGenerator>
++#include <QStandardPaths>
 +
 +#include <core/device.h>
 +
@@ -271,6 +276,17 @@ index 0000000..b364f9b
 +        }
 +    }
 +    return said;
++}
++
++// Which paired devices' requests started the hotspot that is up, one empty file per device id. It is kept outside the
++// plugin because KDE Connect deletes a device's plugins whenever its link drops (Device::reloadPlugins), and a phone's
++// link drops when it moves to the hotspot; the stop at the end of the casting comes to a new plugin. It lives as long as
++// the session (XDG_RUNTIME_DIR), like the hotspot itself.
++QDir startedFor()
++{
++    QDir dir(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/kdeconnect-hotspot"));
++    dir.mkpath(QStringLiteral("."));
++    return dir;
 +}
 +
 +QVariantList numbers(const QString &text)
@@ -432,7 +448,10 @@ index 0000000..b364f9b
 +        body.insert(QStringLiteral("message"), said.join(QLatin1Char(' ')));
 +        if (status == QProcess::NormalExit && code == 0) {
 +            const Settings s = kdeHotspotSettings();
-+            m_startedHere = true;
++            QFile record(startedFor().filePath(device()->id()));
++            if (!record.open(QIODevice::WriteOnly)) {
++                qCWarning(KDECONNECT_PLUGIN_HOTSPOT) << "cannot keep that" << device()->name() << "started the hotspot:" << record.errorString();
++            }
 +            body.insert(QStringLiteral("state"), QStringLiteral("up"));
 +            body.insert(QStringLiteral("ssid"), s.name);
 +            body.insert(QStringLiteral("security"), s.password.isEmpty() ? QStringLiteral("open") : QStringLiteral("wpa-psk"));
@@ -503,13 +522,21 @@ index 0000000..b364f9b
 +    if (m_cable) {
 +        m_cable->kill();
 +    }
-+    if (!m_startedHere) {
++    QDir started = startedFor();
++    if (!started.exists(device()->id())) {
++        // nothing this device asked for is up (the person's own hotspot, or one already stopped): left as it is
++        answer({{QStringLiteral("state"), QStringLiteral("stopped")}});
++        return;
++    }
++    started.remove(device()->id());
++    if (!started.entryList(QDir::Files).isEmpty()) {
++        // another paired device's casting still uses it: it stops when the last one ends
++        qCInfo(KDECONNECT_PLUGIN_HOTSPOT) << device()->name() << "ended; the hotspot stays for" << started.entryList(QDir::Files).size() << "more";
 +        answer({{QStringLiteral("state"), QStringLiteral("stopped")}});
 +        return;
 +    }
 +    const QStringList command = engineCommand(QStringLiteral("stop"));
 +    const int code = QProcess::execute(command.first(), command.mid(1));
-+    m_startedHere = false;
 +    answer({{QStringLiteral("state"), code == 0 ? QStringLiteral("stopped") : QStringLiteral("failed")}});
 +}
 +
@@ -526,10 +553,10 @@ index 0000000..b364f9b
 +#include "moc_hotspotplugin.cpp"
 diff --git a/plugins/hotspot/hotspotplugin.h b/plugins/hotspot/hotspotplugin.h
 new file mode 100644
-index 0000000..5a5198e
+index 0000000..64fe89b
 --- /dev/null
 +++ b/plugins/hotspot/hotspotplugin.h
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,53 @@
 +/**
 + * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 + *
@@ -582,7 +609,6 @@ index 0000000..5a5198e
 +
 +    QPointer<QProcess> m_engine;
 +    QPointer<QProcess> m_cable;
-+    bool m_startedHere = false;
 +};
 diff --git a/plugins/hotspot/kdeconnect_hotspot.json b/plugins/hotspot/kdeconnect_hotspot.json
 new file mode 100644
@@ -648,10 +674,10 @@ index 3e3cf8f..5dffc1e 100644
  endif()
 diff --git a/tests/hotspotplugintest.cpp b/tests/hotspotplugintest.cpp
 new file mode 100644
-index 0000000..ed4a36d
+index 0000000..932749b
 --- /dev/null
 +++ b/tests/hotspotplugintest.cpp
-@@ -0,0 +1,261 @@
+@@ -0,0 +1,289 @@
 +/**
 + * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 + *
@@ -707,6 +733,8 @@ index 0000000..ed4a36d
 +    void initTestCase()
 +    {
 +        QVERIFY(m_dir.isValid());
++        // the plugin's record of which devices' requests started the hotspot lives for the session: none from an earlier run
++        QDir(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/kdeconnect-hotspot")).removeRecursively();
 +        // the stand-in engine: keeps each request, answers by what the request says (as sparky-stereo-hotspot does)
 +        writeScript(QStringLiteral("engine"),
 +                    "#!/bin/sh\n"
@@ -844,11 +872,37 @@ index 0000000..ed4a36d
 +        QCOMPARE(m_device->getLastPacket()->get<QString>(QStringLiteral("state")), QStringLiteral("stopped"));
 +    }
 +
++    void aStopAfterTheLinkCameBackStopsIt()
++    {
++        // the phone moves to the hotspot, so its link drops and comes back: KDE Connect deletes the device's plugins and
++        // makes them again (Device::reloadPlugins); the stop at the end of the casting still stops what its request started
++        QFile::remove(m_dir.filePath(QStringLiteral("stopped")));
++        const QVariantMap up = ask({{QStringLiteral("channels"), QVariantList{36, 161}},
++                                    {QStringLiteral("link"), QVariantMap{{QStringLiteral("sharedNetwork"), true}}}});
++        QCOMPARE(up.value(QStringLiteral("state")).toString(), QStringLiteral("up"));
++        delete m_plugin;
++        m_plugin = PluginLoader::instance()->instantiatePluginForDevice(QStringLiteral("kdeconnect_hotspot"), m_device);
++        QVERIFY(m_plugin != nullptr);
++        m_plugin->receivePacket(request({{QStringLiteral("action"), QStringLiteral("stop")}}));
++        QTRY_VERIFY(QFile::exists(m_dir.filePath(QStringLiteral("stopped"))));
++        QCOMPARE(m_device->getLastPacket()->get<QString>(QStringLiteral("state")), QStringLiteral("stopped"));
++    }
++
++    void aStopFromADeviceThatStartedNothingLeavesTheHotspot()
++    {
++        // a hotspot the person started with the network applet's button, or one already stopped, is not this device's
++        QFile::remove(m_dir.filePath(QStringLiteral("stopped")));
++        m_plugin->receivePacket(request({{QStringLiteral("action"), QStringLiteral("stop")}}));
++        QTest::qWait(500);
++        QVERIFY(!QFile::exists(m_dir.filePath(QStringLiteral("stopped"))));
++        QCOMPARE(m_device->getLastPacket()->get<QString>(QStringLiteral("state")), QStringLiteral("stopped"));
++    }
++
 +    void everyPacketToThePhoneIsAnAnswer()
 +    {
 +        // the plugin sent the answers and nothing else (shared, up, usb and cable-up, no-path, usb and cable-up,
-+        // stopped): no pairing
-+        QCOMPARE(m_device->getSentPackets(), 8);
++        // stopped, up and stopped after the link came back, stopped): no pairing
++        QCOMPARE(m_device->getSentPackets(), 11);
 +        QCOMPARE(m_device->getLastPacket()->type(), QStringLiteral("kdeconnect.hotspot"));
 +    }
 +
