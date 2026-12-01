@@ -1223,6 +1223,11 @@ sleep)
 	nmcli networking on; sleep 40
 	check "networking on again: the person's stop is not undone" not is_ap
 	check "networking: nothing is said" none_kept
+	# the station step's sleep verb, as the main session will run it
+	hs_start x start-step.txt; wait_for 15 unit_active
+	bash /run/kit-copy/station-step.sh sleep wlan0 20 >"$R/station-sleep.txt" 2>&1
+	check "the station step's sleep: woke, back on a channel, its life, and the sentence" sh -c 'grep -q "^== woke" "$1" && grep -q "^== after .*access point: channel" "$1" && grep -q "^the hotspot.s life: active" "$1" && grep -q "woke from sleep; the hotspot is on again" "$1"' sh "$R/station-sleep.txt"
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	problems >"$R/problems.json"
 	cp /run/hs1016-dispatcher.log "$R/dispatcher.log"
 	journalctl -b --no-pager -u 'sparky-stereo-hotspot*' >"$R/units-journal.txt"
@@ -1341,6 +1346,11 @@ crash)
 	wait_for 15 unit_active
 	nm_restart clean
 	check "a clean restart: said as a restart" wait_for 90 problem_has back "^NetworkManager restarted; the hotspot is on again on channel"
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
+	# the station step's crash verb, as the main session will run it
+	hs_start x start-step.txt; wait_for 15 unit_active
+	bash /run/kit-copy/station-step.sh crash wlan0 >"$R/station-crash.txt" 2>&1
+	check "the station step's crash: back on a channel, its life, and the sentence" sh -c 'grep -q "^== after .*access point: channel" "$1" && grep -q "^the hotspot.s life: active" "$1" && grep -q "stopped unexpectedly and was started again" "$1"' sh "$R/station-crash.txt"
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
 	problems >"$R/problems.json"
 	cp /run/hs1016-dispatcher.log "$R/dispatcher.log"
