@@ -65,6 +65,10 @@ pub extern "c" fn unlink(path: [*:0]const u8) c_int;
 pub extern "c" fn mkdir(path: [*:0]const u8, mode: c_uint) c_int;
 pub extern "c" fn access(path: [*:0]const u8, mode: c_int) c_int;
 pub extern "c" fn if_nametoindex(name: [*:0]const u8) c_uint;
+// if_nameindex(3): every network interface, the list ending with an entry of index 0
+pub const IfNameIndex = extern struct { if_index: c_uint, if_name: ?[*:0]u8 };
+pub extern "c" fn if_nameindex() ?[*]IfNameIndex;
+pub extern "c" fn if_freenameindex(list: [*]IfNameIndex) void;
 pub extern "c" fn clock_gettime(clock: c_int, ts: *Timespec) c_int;
 pub extern "c" fn usleep(usec: c_uint) c_int;
 pub extern "c" fn geteuid() u32;

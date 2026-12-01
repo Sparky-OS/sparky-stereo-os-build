@@ -1,9 +1,11 @@
-# Sparky Stereo OS (row 1016): the hotspot on %i after NetworkManager went away with it up (a restart, its upgrade):
-# started by NetworkManager's dispatcher (90-sparky-stereo-hotspot) and ordered after NetworkManager.service, so it
-# runs once NetworkManager is there again; the hotspot comes back with the same choice and says so, or the person is
+# Sparky Stereo OS (row 1016): the hotspot on %i after it went down without anyone's stop: NetworkManager restarted (its
+# upgrade), the computer slept, or NetworkManager crashed and systemd restarted it. Started by NetworkManager's
+# dispatcher (90-sparky-stereo-hotspot), by the systemd-sleep hook after the wake, or by NetworkManager's ExecStopPost
+# (nm-stopped); ordered after NetworkManager.service, so it runs once NetworkManager is there again, and after a sleep
+# it waits until NetworkManager is awake. The hotspot comes back with the same choice and says so, or the person is
 # told why not and what to do. It waits for NetworkManager as long as it takes (said after a minute).
 [Unit]
-Description=The hotspot on %i after NetworkManager restarted: back on, or why not
+Description=The hotspot on %i after a restart, a sleep or a crash of NetworkManager: back on, or why not
 After=NetworkManager.service
 
 [Service]

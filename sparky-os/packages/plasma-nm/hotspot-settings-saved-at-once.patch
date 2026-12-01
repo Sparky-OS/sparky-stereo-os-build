@@ -1,0 +1,64 @@
+Description: Save the hotspot's password and channel at once, as its name
+ On an account with no stored hotspot password, Configuration::hotspotPassword() made a random one and wrote it
+ without saving it, so it lived only in the memory of the instance that made it. The network applet started the
+ hotspot with one password, the Connections page's dialog showed another (and the KDE Connect plugin, which saves
+ its own, a third), and at the dialog's OK the applet's configuration watcher saved its own over the one shown:
+ a person reading the dialog typed a password the hotspot did not use. A password typed into the dialog could be
+ overwritten the same way by the applet's unsaved one (seen in one of two runs). Measured through this library on
+ fresh accounts, the applet and the dialog as two processes on one session bus, hashes compared (Sparky Stereo OS,
+ row 1016).
+ The same fault was fixed for the hotspot's name by merge request 443 (Florian RICHER, commit 71e8fc5b, "Fix
+ hotspot names changing not syncing between instances of Handler"): the Notify flag and a sync of the group. This
+ applies the same technique to the password, to the generated default (first taken from another instance if one
+ has just saved it, so no second one is made) and to the channel (an edition setting, from hotspot-engine.patch).
+ Upstream's master has the same code (libs/editor/configuration.cpp unchanged since 6.7.4).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor
+Forwarded: not-needed
+Last-Update: 2026-12-01
+Assisted-by: Claude Opus 5.5 via Claude Code
+
+diff --git a/libs/editor/configuration.cpp b/libs/editor/configuration.cpp
+index 7cbcafd..8c92004 100644
+--- a/libs/editor/configuration.cpp
++++ b/libs/editor/configuration.cpp
+@@ -139,6 +139,12 @@ QString Configuration::hotspotPassword() const
+ 
+     if (grp.isValid()) {
+         QString pwd = grp.readEntry(QStringLiteral("HotspotPassword"), QString());
++        if (pwd.isNull()) {
++            // Another instance (the applet, the settings, KDE Connect) may have just saved one: take it rather than
++            // make a second
++            config->reparseConfiguration();
++            pwd = grp.readEntry(QStringLiteral("HotspotPassword"), QString());
++        }
+         if (pwd.isNull()) {
+             // Use a default non empty password for the hotspot
+             // Make it 26 characters long so it works for both WPA and WEP
+@@ -146,7 +152,10 @@ QString Configuration::hotspotPassword() const
+             for (int i = 0; i < 26; ++i) {
+                 pwd += QString::number(QRandomGenerator::global()->bounded(base16), base16).toUpper();
+             }
++            // Saved at once, so every instance uses this one: the hotspot the applet starts, the password the
++            // settings show and the one a device is given
+             grp.writeEntry(QStringLiteral("HotspotPassword"), pwd, KConfigBase::Notify);
++            grp.sync();
+         }
+         return pwd;
+     }
+@@ -161,6 +170,7 @@ void Configuration::setHotspotPassword(const QString &password)
+ 
+     if (grp.isValid()) {
+         grp.writeEntry(QStringLiteral("HotspotPassword"), password, KConfigBase::Notify);
++        grp.sync();
+     }
+ }
+ 
+@@ -183,6 +193,7 @@ void Configuration::setHotspotChannel(int channel)
+ 
+     if (grp.isValid()) {
+         grp.writeEntry(QStringLiteral("HotspotChannel"), channel, KConfigBase::Notify);
++        grp.sync();
+     }
+ }
+ 

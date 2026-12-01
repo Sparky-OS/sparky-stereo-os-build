@@ -9,10 +9,12 @@ Description: The hotspot button starts the edition's hotspot engine; the hotspot
  A failure is told in the existing FailedToCreateHotspot notification with the engine's own sentence. The
  Connections page's configuration dialog gains "Channel:" (Automatic, or the person's own channel among those the
  card may serve here, read from the card with sparky-stereo-hotspot channels when the dialog opens; no channel
- list is written into the code), the last start's channel and reason, and "Turn on again after NetworkManager
- restarts" (on by default): a hotspot that was up comes back by itself after NetworkManager restarts, the switch
- being the engine's own setting (sparky-stereo-hotspot settings, set-return through its pkexec entry), so it holds
- for every way a hotspot starts; a refused save is shown in the dialog. The Ad-Hoc path for cards without access
+ list is written into the code), the last start's channel and reason, "Turn on again after NetworkManager
+ restarts" and "Turn on again after the computer wakes" (both on by default): a hotspot that was up comes back by
+ itself after NetworkManager restarts (an update, or a crash systemd restarted it from) and after the computer
+ wakes from sleep, each switch being the engine's own setting (sparky-stereo-hotspot settings, set-return and
+ set-wake through its pkexec entry), so it holds for every way a hotspot starts; a refused save is shown in the
+ dialog. The Ad-Hoc path for cards without access
  point mode is unchanged.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: vendor
@@ -21,10 +23,10 @@ Last-Update: 2026-12-01
 Assisted-by: Claude Opus 5.5 via Claude Code
 
 diff --git a/kcms/kcm_connections/qml/ConfigurationDialog.qml b/kcms/kcm_connections/qml/ConfigurationDialog.qml
-index 8aef687..a577077 100644
+index 8aef687..6faa010 100644
 --- a/kcms/kcm_connections/qml/ConfigurationDialog.qml
 +++ b/kcms/kcm_connections/qml/ConfigurationDialog.qml
-@@ -82,11 +82,51 @@ QQC2.ApplicationWindow {
+@@ -82,11 +82,60 @@ QQC2.ApplicationWindow {
                          : /^$|^(?:.{5}|[0-9a-fA-F]{10}|.{13}|[0-9a-fA-F]{26}){1}$/
                  }
              }
@@ -49,14 +51,23 @@ index 8aef687..a577077 100644
 +            }
 +
 +            // Sparky Stereo OS (row 1016): a hotspot that was up comes back by itself after NetworkManager restarts (its
-+            // own upgrade does it), with the same channel choice; the person may keep it off instead (on by default).
-+            // The switch is the hotspot engine's own setting (sparky-stereo-hotspot settings, set through pkexec), so it
-+            // holds for every way a hotspot starts
++            // own upgrade does it, and systemd restarts it after a crash) and after the computer wakes from sleep, with
++            // the same channel choice; the person may keep it off instead, each on its own (both on by default). The
++            // switches are the hotspot engine's own settings (sparky-stereo-hotspot settings, set through pkexec), so
++            // they hold for every way a hotspot starts
 +            QQC2.CheckBox {
 +                id: hotspotReturn
 +                Layout.fillWidth: true
 +                visible: useApMode
 +                text: i18nc("@option:check The hotspot comes back by itself after NetworkManager restarts", "Turn on again after NetworkManager restarts")
++                property bool saved: true
++            }
++
++            QQC2.CheckBox {
++                id: hotspotWake
++                Layout.fillWidth: true
++                visible: useApMode
++                text: i18nc("@option:check The hotspot comes back by itself after the computer wakes from sleep", "Turn on again after the computer wakes")
 +                property bool saved: true
 +            }
          }
@@ -76,7 +87,7 @@ index 8aef687..a577077 100644
              Kirigami.InlineMessage {
                  Layout.fillWidth: true
                  Layout.margins: Kirigami.Units.largeSpacing
-@@ -143,8 +183,7 @@ QQC2.ApplicationWindow {
+@@ -143,8 +192,7 @@ QQC2.ApplicationWindow {
      // methods. Though unlike DialogButtonBox we also want to make sure that
      // OK button is enabled.
      function accept() {
@@ -86,7 +97,7 @@ index 8aef687..a577077 100644
              close();
          }
      }
-@@ -163,14 +202,39 @@ QQC2.ApplicationWindow {
+@@ -163,14 +211,49 @@ QQC2.ApplicationWindow {
          systemConnectionsByDefault.checked = PlasmaNM.Configuration.systemConnectionsByDefault;
          hotspotName.text = PlasmaNM.Configuration.hotspotName;
          hotspotPassword.text = PlasmaNM.Configuration.hotspotPassword;
@@ -102,6 +113,8 @@ index 8aef687..a577077 100644
 +        hotspotChoice.text = choice === "" ? "" : i18nc("@info The hotspot's last start and its reason", "Last start: %1", choice);
 +        hotspotReturn.saved = PlasmaNM.Configuration.hotspotReturn();
 +        hotspotReturn.checked = hotspotReturn.saved;
++        hotspotWake.saved = PlasmaNM.Configuration.hotspotWake();
++        hotspotWake.checked = hotspotWake.saved;
 +        hotspotReturnError.text = "";
      }
  
@@ -122,13 +135,21 @@ index 8aef687..a577077 100644
 +            }
 +            hotspotReturn.saved = hotspotReturn.checked;
 +        }
++        if (useApMode && hotspotWake.checked !== hotspotWake.saved) {
++            const error = PlasmaNM.Configuration.setHotspotWake(hotspotWake.checked);
++            if (error !== "") {
++                hotspotReturnError.text = error;
++                return false;
++            }
++            hotspotWake.saved = hotspotWake.checked;
++        }
 +        hotspotReturnError.text = "";
 +        return true;
      }
  
      onVisibleChanged: {
 diff --git a/libs/configurationproxy.cpp b/libs/configurationproxy.cpp
-index c1ca036..4e704d9 100644
+index c1ca036..81be1f3 100644
 --- a/libs/configurationproxy.cpp
 +++ b/libs/configurationproxy.cpp
 @@ -6,6 +6,9 @@
@@ -141,7 +162,7 @@ index c1ca036..4e704d9 100644
  ConfigurationProxy::ConfigurationProxy(QObject *parent)
      : QObject(parent)
      , mConfiguration(&Configuration::self())
-@@ -95,6 +98,77 @@ void ConfigurationProxy::setHotspotConnectionPath(const QString &path)
+@@ -95,6 +98,100 @@ void ConfigurationProxy::setHotspotConnectionPath(const QString &path)
      }
  }
  
@@ -189,7 +210,9 @@ index c1ca036..4e704d9 100644
 +    return {};
 +}
 +
-+bool ConfigurationProxy::hotspotReturn() const
++// One of the hotspot engine's switches (sparky-stereo-hotspot settings: return=, wake=); on when it cannot be read, the
++// engine's own default
++static bool hotspotSwitch(const QString &key)
 +{
 +    QProcess process;
 +    process.start(QStringLiteral("sparky-stereo-hotspot"), {QStringLiteral("settings")});
@@ -197,14 +220,15 @@ index c1ca036..4e704d9 100644
 +        return true;
 +    }
 +    const QStringList lines = QString::fromUtf8(process.readAllStandardOutput()).split(QLatin1Char('\n'));
-+    return !lines.contains(QLatin1String("return=off"));
++    return !lines.contains(key + QLatin1String("=off"));
 +}
 +
-+QString ConfigurationProxy::setHotspotReturn(bool on) const
++// Sets one through the engine's pkexec entry (set-return, set-wake); "" when saved, else what went wrong
++static QString setHotspotSwitch(const QString &verb, bool on)
 +{
 +    QProcess process;
 +    process.start(QStringLiteral("pkexec"),
-+                  {QStringLiteral("/usr/libexec/sparky-stereo-hotspot/pkexec-hotspot"), QStringLiteral("set-return"), on ? QStringLiteral("on") : QStringLiteral("off")});
++                  {QStringLiteral("/usr/libexec/sparky-stereo-hotspot/pkexec-hotspot"), verb, on ? QStringLiteral("on") : QStringLiteral("off")});
 +    if (!process.waitForFinished(60000)) {
 +        process.kill();
 +        return i18nc("@info", "The setting could not be saved: %1", QStringLiteral("pkexec did not finish within 60 s"));
@@ -216,11 +240,31 @@ index c1ca036..4e704d9 100644
 +    return {};
 +}
 +
++bool ConfigurationProxy::hotspotReturn() const
++{
++    return hotspotSwitch(QStringLiteral("return"));
++}
++
++QString ConfigurationProxy::setHotspotReturn(bool on) const
++{
++    return setHotspotSwitch(QStringLiteral("set-return"), on);
++}
++
++bool ConfigurationProxy::hotspotWake() const
++{
++    return hotspotSwitch(QStringLiteral("wake"));
++}
++
++QString ConfigurationProxy::setHotspotWake(bool on) const
++{
++    return setHotspotSwitch(QStringLiteral("set-wake"), on);
++}
++
  bool ConfigurationProxy::showPasswordDialog() const
  {
      if (!mConfiguration) {
 diff --git a/libs/configurationproxy.h b/libs/configurationproxy.h
-index ff8a795..d57c555 100644
+index ff8a795..f0f3290 100644
 --- a/libs/configurationproxy.h
 +++ b/libs/configurationproxy.h
 @@ -12,6 +12,7 @@
@@ -239,7 +283,7 @@ index ff8a795..d57c555 100644
  
      // Readonly constant property, as this value should only be set by the platform
      Q_PROPERTY(bool showPasswordDialog READ showPasswordDialog CONSTANT)
-@@ -51,6 +53,23 @@ public:
+@@ -51,6 +53,29 @@ public:
      QString hotspotConnectionPath() const;
      void setHotspotConnectionPath(const QString &path);
  
@@ -253,12 +297,18 @@ index ff8a795..d57c555 100644
 +    // channels), or empty when they cannot be read
 +    Q_INVOKABLE QStringList hotspotChannels() const;
 +
-+    // Whether a hotspot that was up comes back by itself after NetworkManager restarts (sparky-stereo-hotspot
-+    // settings; on when it cannot be read, the engine's own default)
++    // Whether a hotspot that was up comes back by itself after NetworkManager restarts, an update or a crash systemd
++    // restarted it from (sparky-stereo-hotspot settings; on when it cannot be read, the engine's own default)
 +    Q_INVOKABLE bool hotspotReturn() const;
 +
 +    // Sets it through the engine's pkexec entry; returns "" when saved, else what went wrong, in the person's language
 +    Q_INVOKABLE QString setHotspotReturn(bool on) const;
++
++    // Whether a hotspot that was up comes back by itself after the computer wakes from sleep (the same settings)
++    Q_INVOKABLE bool hotspotWake() const;
++
++    // Sets it through the engine's pkexec entry, as setHotspotReturn
++    Q_INVOKABLE QString setHotspotWake(bool on) const;
 +
      bool showPasswordDialog() const;
  

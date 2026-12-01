@@ -104,6 +104,39 @@ all)
 	dpkg --audit >"$R/audit.txt" 2>&1
 	check "dpkg --audit finds nothing half installed" test ! -s "$R/audit.txt"
 	;;
+four)
+	# continuation 7: the four sources with a chosen plasma-nm (PNM_VERSION, e.g. 4:6.7.4-2+stereo3d4+lc1 for the red)
+	stage_repo four
+	DEBIAN_FRONTEND=noninteractive apt-get "${APT[@]}" -y install sparky-stereo-hotspot plasma-nm="${PNM_VERSION:?}" network-manager kdeconnect \
+		sparky-stereo-problems-plasma kdialog wl-clipboard >"$R/install-four.txt" 2>&1
+	echo "exit $?" >>"$R/install-four.txt"
+	check "the install ends well" grep -qx "exit 0" "$R/install-four.txt"
+	check "nothing removed" sh -c '! grep -qE "^(Remv|Removing) " "$1"' sh "$R/install-four.txt"
+	dpkg-query -W -f='${Package} ${Version}\n' sparky-stereo-hotspot plasma-nm network-manager libnm0 kdeconnect | tee -a "$LOG"
+	;;
+pw-reset)
+	# a fresh account for the hotspot's settings: no plasma-nm configuration, System Settings closed, the applet's
+	# process started again (it reads the configuration afresh)
+	pkill -u person -x systemsettings; pkill -u person -x kcmshell6; sleep 1
+	rm -f /home/person/.config/plasma-nm
+	systemctl --user -M person@ restart plasma-plasmashell.service; sleep 10
+	check "no plasma-nm configuration" test ! -e /home/person/.config/plasma-nm
+	;;
+settings)
+	# System Settings on the Wi-Fi & Internet page, as the person opens it
+	systemd-run --user -M person@ --collect --unit="hs1016-settings-$$" /usr/bin/systemsettings kcm_networkmanagement >/dev/null 2>&1
+	sleep 8
+	;;
+pw-hashes)
+	# what each holder has, as short SHA-256 prefixes (never the password): the clipboard (copied from the dialog's
+	# field as a person copies it), plasma-nm's saved configuration, and the hotspot NetworkManager serves
+	clip=$(runuser -u person -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 wl-paste -n 2>/dev/null | sha256sum | cut -c1-12)
+	file=$(sed -n 's/^HotspotPassword=//p' /home/person/.config/plasma-nm 2>/dev/null | head -n1 | tr -d '\n' | sha256sum | cut -c1-12)
+	grep -q '^HotspotPassword=' /home/person/.config/plasma-nm 2>/dev/null || file=none
+	uuid=$(nmcli -t -f UUID,TYPE,DEVICE connection show --active | awk -F: '$2 == "802-11-wireless" && $3 == "wlan0" { print $1 }')
+	hot=none; [ -n "$uuid" ] && hot=$(nmcli -s -g 802-11-wireless-security.psk connection show uuid "$uuid" | tr -d '\n' | sha256sum | cut -c1-12)
+	say "HASHES ${LABEL:-}: dialog-copied=$clip saved=$file hotspot=$hot"
+	;;
 nm-restart)
 	nm_state before
 	uuid=$(sparky-stereo-hotspot status --iface wlan0 | sed -n 's/^uuid=//p' | head -1)

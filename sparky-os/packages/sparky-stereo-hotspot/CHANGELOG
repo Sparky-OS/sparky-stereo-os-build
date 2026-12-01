@@ -1,4 +1,31 @@
 -------------------------------------------------------------------------------
+  Version 0.1.6 (2026-12-01)
+-------------------------------------------------------------------------------
+  * After the computer wakes from sleep a hotspot that was up comes back by itself, with the same choice, and says
+    so ("The computer woke from sleep; the hotspot is on again on channel N."). NetworkManager takes every device down
+    when logind announces a sleep (do_sleep_wake() in nm-manager.c); measured in the guest with
+    0.1.5: off after the wake, the phone scanning, nothing said, because the dispatcher's "down" came with
+    NetworkManager still running and was taken for a person's stop. nm-down now tells a sleep (logind's
+    PreparingForSleep; or NetworkManager asleep with its networking enabled) from a stop; a shutdown (logind's
+    PreparingForShutdown) and networking switched off stay stops, never undone. The dispatcher may get to that "down"
+    only after the wake (measured once: the kernel froze 60 ms after the request), when nothing tells a sleep from a
+    stop any more; so a systemd-sleep hook marks, right before the kernel sleeps, each hotspot whose life still runs,
+    nm-down keeps that mark whenever the "down" arrives, and after the wake the hook starts the return (or drops the
+    mark when NetworkManager kept the hotspot through the sleep).
+  * After NetworkManager is killed or crashes (systemd restarts it) a hotspot that was up comes back by itself and
+    says so ("NetworkManager stopped unexpectedly and was started again; the hotspot is on again on channel N.").
+    Measured with 0.1.5: no dispatcher "down" comes, the card is left serving an access point nobody can join, its
+    life and Docker's rules stay, nothing said. A drop-in for NetworkManager.service runs "sparky-stereo-hotspot
+    nm-stopped" after it stops; when systemd's SERVICE_RESULT is not success it marks the return of each hotspot whose
+    life ran (its profile's UUID, no secret), ends that life and starts the return. The dispatcher's "up" records the
+    profile and NetworkManager's process at every activation (nm-up), since a life can outlive one activation when
+    systemd merges a stop and a start; a mark no running return handles is replaced at a crash.
+  * Where it cannot come back the person is told at once what happened and the one thing to do, as after a restart,
+    in sentences of their own for a sleep and for a crash.
+  * The person's switches: "Turn on again after the computer wakes" (new, set-wake on|off, on by default) and "Turn
+    on again after NetworkManager restarts" (set-return), which covers a crash too, since systemd restarts
+    NetworkManager then; both in the hotspot's settings, both kept in /var/lib/sparky-stereo-hotspot/settings.
+-------------------------------------------------------------------------------
   Version 0.1.5 (2026-12-01)
 -------------------------------------------------------------------------------
   * After a restart of NetworkManager (its own upgrade does it) a hotspot that was up comes back by itself, with the
