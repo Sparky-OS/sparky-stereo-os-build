@@ -183,9 +183,17 @@ move)
 	phone_leave
 	;;
 nojoin)
-	install_pkg; radios
+	radios
 	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 >"$R/medium.log" 2>&1 &
 	sleep 1
+	# red, before the package: the hotspot stays where no device can join, and nothing is said
+	plasma_nm_start 0 a >"$R/red-start.txt" 2>&1; wait_for 30 is_ap; ap_channel >"$R/red-channel.txt"
+	say "red: phone tries (answers lost): $(phone_join "hs-$SCEN" test-pass-1016 40)"
+	phone_leave
+	check "red: without the package nothing is said when no device could join" not has_problem no-join
+	check "red: and the hotspot stays on the same channel" test "$(ap_channel)" = "$(cat "$R/red-channel.txt")"
+	nmcli connection down id "hs-$SCEN" >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3
+	install_pkg
 	hs_start x start.txt
 	last=""
 	# a person who tries again: each time the hotspot moves, the phone starts over (its supplicant would set the network
@@ -210,7 +218,12 @@ nojoin)
 	check "the hotspot stays up" is_ap
 	;;
 override)
-	install_pkg; radios
+	radios
+	# red, before the package: plasma-nm's request (band a at best, no channel) gets NetworkManager's own pick
+	plasma_nm_start 0 a >"$R/red-start.txt" 2>&1; wait_for 30 is_ap; ap_channel >"$R/red-channel.txt"
+	check "red: without the package no channel can be asked: NetworkManager picks one of 36 to 48 itself" channel_in 36 48
+	nmcli connection down id "hs-$SCEN" >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3
+	install_pkg
 	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 1.0 5785 >"$R/medium.log" 2>&1 &
 	far_ap 1 157 20; sleep 4
 	# the precondition, checked before the start (every frame goes through the medium here): NetworkManager hears the
@@ -284,8 +297,12 @@ explore-48)
 	journalctl -b --no-pager -u NetworkManager --since "@$t0" >"$R/nm-40.txt"
 	;;
 pkexec)
-	install_pkg; radios
+	radios
 	useradd -m tester
+	# red, before the package: plasma-nm's request from a person outside netdev needs an administrator (no agent here)
+	runuser -u tester -- bash -c "$(declare -f plasma_nm_start); SCEN=$SCEN plasma_nm_start 0 a" >"$R/red-start.txt" 2>&1
+	check "red: without the package a person's start is refused by polkit (it would ask an administrator)" grep -qi "permission\|not authorized\|insufficient" "$R/red-start.txt"
+	install_pkg
 	mkdir -p /etc/polkit-1/rules.d
 	printf 'polkit.addRule(function(action, subject) {\n if (action.id == "org.sparkylinux.sparkystereo.hotspot.start" && subject.user == "tester") return polkit.Result.YES;\n});\n' >/etc/polkit-1/rules.d/10-hs1016-test.rules
 	systemctl restart polkit.service; sleep 2
@@ -355,9 +372,14 @@ person-channel)
 	;;
 firewalld)
 	# a person's firewalld, running (continuation 2): told, never changed by the hotspot
-	install_pkg; radios; uplink
+	radios; uplink
 	systemctl start firewalld.service
 	wait_for 30 sh -c 'firewall-cmd --state | grep -qx running'
+	# red, before the package: a hotspot comes up and nothing tells the person that firewalld is on
+	plasma_nm_start 0 a >"$R/red-start.txt" 2>&1; wait_for 30 is_ap; sleep 5
+	check "red: without the package nothing is said about firewalld" not has_problem firewall
+	nmcli connection down id "hs-$SCEN" >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3
+	install_pkg
 	firewall-cmd --list-all-zones >"$R/zones-before.txt" 2>&1
 	find /etc/firewalld -type f -exec sha256sum {} + | sort -k2 >"$R/etc-before.txt"
 	hs_start x start.txt
@@ -382,8 +404,13 @@ firewalld)
 	;;
 ufw)
 	# a person's ufw, enabled (continuation 2): told, never changed by the hotspot
-	install_pkg; radios; uplink
+	radios; uplink
 	ufw --force enable >"$R/ufw-enable.txt" 2>&1
+	# red, before the package: a hotspot comes up and nothing tells the person that ufw is on
+	plasma_nm_start 0 a >"$R/red-start.txt" 2>&1; wait_for 30 is_ap; sleep 5
+	check "red: without the package nothing is said about ufw" not has_problem firewall
+	nmcli connection down id "hs-$SCEN" >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3
+	install_pkg
 	ufw status verbose >"$R/ufw-before.txt" 2>&1
 	iptables -w -S | grep -E "ufw" >"$R/ufw-chains-before.txt" 2>&1
 	find /etc/ufw /etc/default/ufw -type f -exec sha256sum {} + | sort -k2 >"$R/etc-before.txt"
