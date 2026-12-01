@@ -222,3 +222,4 @@ engine_uuid() { sparky-stereo-hotspot status --iface wlan0 2>/dev/null | sed -n 
 phone_rejoined() { [ "$(phone_state)" = COMPLETED ]; }
 problem_keys() { problems | python3 -I -c 'import json,sys; print(" ".join(sorted(r.get("key","") for r in json.load(sys.stdin))) or "none")' 2>/dev/null; }
 no_problem() { ! has_problem "$1"; }
+none_kept() { local k; k=$(problem_keys); echo "kept: $k"; [ "$k" = none ]; }

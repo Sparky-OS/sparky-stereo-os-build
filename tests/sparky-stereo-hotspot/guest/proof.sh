@@ -549,12 +549,14 @@ lifecycle)
 	pid1=$(life_pid)
 	say "red: the life's process before the upgrade $pid0, after 0.1.3's $pid1, its program $(readlink /proc/"$pid1"/exe)"
 	check "red: 0.1.3's upgrade leaves the life on the old program (the same process, its program deleted)" sh -c "[ '$pid0' = '$pid1' ] && readlink /proc/$pid1/exe | grep -q '(deleted)'"
-	dpkg -i /stage/sparky-stereo-hotspot_0.1.4_amd64.deb >"$R/upgrade-0.1.4.txt" 2>&1
-	check "the upgrade to 0.1.4 ends well" dpkg-query -W -f='${Status} ${Version}' sparky-stereo-hotspot
+	# the stage's own package (0.1.4 when this case was written; any later one keeps the rule)
+	cur=$(ls /stage/sparky-stereo-hotspot_*_amd64.deb | tail -n1)
+	dpkg -i "$cur" >"$R/upgrade-current.txt" 2>&1
+	check "the upgrade to the stage's package ($(basename "$cur")) ends well" dpkg-query -W -f='${Status} ${Version}' sparky-stereo-hotspot
 	wait_for 15 unit_active
 	pid2=$(life_pid)
-	say "green: the life's process after 0.1.4's upgrade $pid2, its program $(readlink /proc/"$pid2"/exe)"
-	check "green: 0.1.4's upgrade starts the life again (another process)" sh -c "[ '$pid2' != '$pid1' ] && [ '$pid2' != 0 ]"
+	say "green: the life's process after the upgrade to $(basename "$cur") $pid2, its program $(readlink /proc/"$pid2"/exe)"
+	check "green: the upgrade starts the life again (another process)" sh -c "[ '$pid2' != '$pid1' ] && [ '$pid2' != 0 ]"
 	check "green: the life runs the new program" sh -c "readlink /proc/$pid2/exe | grep -qx /usr/bin/sparky-stereo-hotspot"
 	check "green: the hotspot stayed up through the upgrade" is_ap
 	check "green: Docker's chain holds the hotspot's two rules again" wait_for 10 rules_are 2
@@ -779,7 +781,7 @@ restart)
 	nm_restart red; sleep 45
 	check "red: 0.1.4: after NetworkManager restarted the hotspot is off" not is_ap
 	check "red: 0.1.4: the phone is not back" not phone_rejoined
-	check "red: 0.1.4: nothing is said (no problem kept)" sh -c '[ "$(problem_keys)" = none ]'
+	check "red: 0.1.4: nothing is said (no problem kept)" none_kept
 	install_pkg
 	dpkg-query -W -f='green: sparky-stereo-hotspot ${Version}\n' sparky-stereo-hotspot >>"$LOG"
 	# 1. the network applet's button, Automatic; another network takes 165 before the restart: measured again
@@ -811,7 +813,7 @@ restart)
 	check "stop: the sentence ends with the hotspot" wait_for 15 no_problem back
 	nm_restart after-stop; sleep 40
 	check "stop: never undone by a restart" not is_ap
-	check "stop: nothing is said" sh -c '[ "$(problem_keys)" = none ]'
+	check "stop: nothing is said" none_kept
 	# the network applet's stop (plasma-nm deactivates the active connection through NetworkManager)
 	hs_start x start-applet.txt
 	wait_for 15 unit_active
@@ -924,7 +926,7 @@ path)
 	phone_ping red
 	check "red: 0.1.4: the phone reaches nothing beyond the computer" sh -c '! grep -q " 0% packet loss" "$R/ping-red.txt"'
 	check "red: 0.1.4: up0 does not forward" fwd_is 0
-	check "red: 0.1.4: nothing is said" sh -c '[ "$(problem_keys)" = none ]'
+	check "red: 0.1.4: nothing is said" none_kept
 	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; phone_leave
 	install_pkg
 	hs_start x start.txt
@@ -945,7 +947,9 @@ path)
 	nmcli connection add type ethernet ifname up0 con-name hs-up0 ipv4.method manual ipv4.addresses 198.51.100.2/24 ipv4.gateway 198.51.100.1 \
 		ipv6.method disabled ipv4.forwarding no >"$R/up0-profile.txt" 2>&1
 	nmcli connection up hs-up0 >>"$R/up0-profile.txt" 2>&1
-	check "precondition: NetworkManager manages up0 with a profile saying ipv4.forwarding no" wait_for 20 sh -c 'nmcli -t -f DEVICE,STATE device status | grep -q "^up0:connected$" && [ "$(nmcli -g ipv4.forwarding connection show hs-up0)" = no ]'
+	up0_managed_no() { nmcli -t -f DEVICE,STATE device status | grep "^up0:"; nmcli -g ipv4.forwarding connection show hs-up0; nmcli -t -f DEVICE,STATE device status | grep -q "^up0:connected$" && nmcli -g ipv4.forwarding connection show hs-up0 | grep -qw no; }
+	check "precondition: NetworkManager manages up0 with a profile saying ipv4.forwarding no" wait_for 20 up0_managed_no
+	up0_managed_no >"$R/up0-managed.txt" 2>&1
 	hs_start x start-managed-no.txt
 	wait_for 15 unit_active
 	check "managed, ipv4.forwarding no: up0 does not forward (NetworkManager's setting, kept)" fwd_is 0
