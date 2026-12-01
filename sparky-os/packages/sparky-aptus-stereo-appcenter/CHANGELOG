@@ -1,3 +1,8 @@
+0.1.21 (2026-12-01)
+  * Row 1012, continuation 2: Stereo Werkkzeug's card links the program's guide in the person's language (written in the ten languages the edition requires); in a language the guide is not written in, the card links the English one and says it is English. An entry names its guide by an address with {lang} and the languages it exists in.
+  * The page's sentences are layered English, then the language, then the country's own file: SparkyLinux's es_AR and es_ES files lack the sentences the edition added, which an Argentine or a Spanish session read in English (Stereo Werkkzeug's sentence among them); they are read in Spanish now.
+  * Built from the fork's branch order1012b (f68cbfe), which is master (524f278, the merge of 0.1.20's entry) and this change.
+
 0.1.20 (2026-12-01)
   * Row 1012: Stereo Werkkzeug among the stereo players, editors and tools (the section of Blender, Krita, F3D and CloudCompare): procedural textures from Farbrausch's werkkzeug, made with AI partners. An apt entry whose card says apt's sizes before the install and one sentence of what the program is for, in the ten languages, with Farbrausch named; the package stereo-werkkzeug 0.9-1+lc1 of the same row. Nothing of it is a dependency of this package.
   * Built from the fork's branch order1012, which is master (94e15c7) and this entry: master also carries the Vibe and Betterbird entries of rows 69 and 70 and the translations of row 46i, merged there after 0.1.19.
