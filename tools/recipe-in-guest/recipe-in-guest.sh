@@ -45,6 +45,9 @@ cp /etc/ssl/certs/ca-certificates.crt "$IN/host-ca.crt"
 } >"$IN/env"
 cat >"$IN/run.sh" <<'RUN'
 set -euo pipefail
+# standard input is the guest's serial console here: a prompt (dch's "Press RETURN to continue" for a distribution
+# it does not know) would wait for ever, where a container's empty input lets it go on
+exec </dev/null
 export DEBIAN_FRONTEND=noninteractive
 # no IPv6 route here: an IPv6 connect fails at once, so every client (the gate's fetches too) takes IPv4
 sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 || true
@@ -79,7 +82,7 @@ docker run -d --name "$name" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)"
 	${TOOLS_IMAGE:?an image with qemu-system-x86} qemu-system-x86_64 -enable-kvm -cpu host -m 8192 -smp 4 -nographic -no-reboot \
 	-kernel /g/vmlinuz -initrd /g/initrd.gz -append "console=ttyS0 root=/dev/vda rw panic=-1" \
 	-drive file=/r/root.ext4,if=virtio,format=raw \
-	-netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+	-netdev user,id=n0,ipv6=off -device virtio-net-pci,netdev=n0 \
 	-virtfs local,path=/in,mount_tag=in,security_model=none,readonly=on \
 	-virtfs local,path=/out,mount_tag=out,security_model=none \
 	-virtfs local,path=/src,mount_tag=src,security_model=none,readonly=on \
