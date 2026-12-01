@@ -997,13 +997,14 @@ transition)
 	dpkg -i /stage/sparky-stereo-hotspot_*_amd64.deb /stage/nm/*.deb >"$R/upgrade.txt" 2>&1; echo "exit $?" >>"$R/upgrade.txt"
 	grep -E "^(Unpacking|Setting up)" "$R/upgrade.txt" | tee -a "$LOG"
 	check "the upgrade ends well" grep -qx "exit 0" "$R/upgrade.txt"
-	check "0.1.5 and the edition's network-manager are installed" sh -c 'dpkg-query -W -f="\${Version}" sparky-stereo-hotspot | grep -qx 0.1.5 && dpkg-query -W -f="\${Version}" network-manager | grep -q "+stereo3d"'
+	staged=$(dpkg-deb -f /stage/sparky-stereo-hotspot_*_amd64.deb Version)
+	check "the stage's package ($staged) and the edition's network-manager are installed" sh -c 'dpkg-query -W -f="\${Version}" sparky-stereo-hotspot | grep -qx "$1" && dpkg-query -W -f="\${Version}" network-manager | grep -q "+stereo3d"' sh "$staged"
 	sleep 20
 	check "0.1.4's volatile hotspot cannot come back (off)" not is_ap
 	check "said at once, with the one thing to do" wait_for 30 problem_has not-back "Turn the hotspot on again.$"
 	problem_text not-back >"$R/not-back.txt"
 	hs_start x start-0.1.5.txt
-	check "turned on again: it works on 0.1.5" sh -c 'grep -qx "exit 0" "$R/start-0.1.5.txt"'
+	check "turned on again: it works on the stage's package" sh -c 'grep -qx "exit 0" "$R/start-0.1.5.txt"'
 	check "the sentence is gone once a hotspot is up" wait_for 15 no_problem not-back
 	check "the phone rejoined" wait_for 60 phone_rejoined
 	nm_restart after-transition
