@@ -10,10 +10,9 @@ plasma-nm (4:6.7.4-2+stereo3d5) unstable; urgency=medium
   * The hotspot's password and channel are saved at once, as its name always
     was: on a fresh account the settings dialog showed a generated password
     the hotspot did not use, and at its OK the applet saved its own over the
-    one shown; a password changed in the dialog reached the next start only
-    after System Settings closed. Merge request 443's technique (Florian
-    RICHER) applied to the password, its generated default and the channel.
-    (row 1016)
+    one shown; a password typed into the dialog could be overwritten the same
+    way. Merge request 443's technique (Florian RICHER) applied to the
+    password, its generated default and the channel. (row 1016)
   * The hotspot's settings gain "Turn on again after the computer wakes", on
     by default: a hotspot that was up comes back by itself after the computer
     wakes from sleep, with the same channel choice; the switch is the engine's

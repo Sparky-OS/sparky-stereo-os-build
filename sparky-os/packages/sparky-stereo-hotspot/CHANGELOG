@@ -3,11 +3,15 @@
 -------------------------------------------------------------------------------
   * After the computer wakes from sleep a hotspot that was up comes back by itself, with the same choice, and says
     so ("The computer woke from sleep; the hotspot is on again on channel N."). NetworkManager takes every device down
-    when logind announces a sleep (do_sleep_wake() in nm-manager.c, reason "sleeping"); measured in the guest with
+    when logind announces a sleep (do_sleep_wake() in nm-manager.c); measured in the guest with
     0.1.5: off after the wake, the phone scanning, nothing said, because the dispatcher's "down" came with
     NetworkManager still running and was taken for a person's stop. nm-down now tells a sleep (logind's
-    PreparingForSleep, or the device's reason "sleeping") from a stop; a shutdown (logind's PreparingForShutdown) and
-    networking switched off stay stops, never undone.
+    PreparingForSleep; or NetworkManager asleep with its networking enabled) from a stop; a shutdown (logind's
+    PreparingForShutdown) and networking switched off stay stops, never undone. The dispatcher may get to that "down"
+    only after the wake (measured once: the kernel froze 60 ms after the request), when nothing tells a sleep from a
+    stop any more; so a systemd-sleep hook marks, right before the kernel sleeps, each hotspot whose life still runs,
+    nm-down keeps that mark whenever the "down" arrives, and after the wake the hook starts the return (or drops the
+    mark when NetworkManager kept the hotspot through the sleep).
   * After NetworkManager is killed or crashes (systemd restarts it) a hotspot that was up comes back by itself and
     says so ("NetworkManager stopped unexpectedly and was started again; the hotspot is on again on channel N.").
     Measured with 0.1.5: no dispatcher "down" comes, the card is left serving an access point nobody can join, its

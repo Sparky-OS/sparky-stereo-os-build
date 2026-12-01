@@ -1081,14 +1081,29 @@ sleep-keeps)
 	check "no secret in the measured profile lines" sh -c '! grep -q test-pass-1016 "$R/profiles.txt"'
 	check "no line of the hotspot's units holds the secret" sh -c '! grep -q test-pass-1016 "$R/units-journal.txt"'
 	;;
+sleep-debug)
+	# one wake with the button's hotspot, everything that tells why printed to the console (results do not survive)
+	rm -rf /run/stage-copy && cp -r /stage /run/stage-copy && STAGE_DIR=/run/stage-copy
+	radios; uplink; disp_log_sleep_on; install_pkg
+	hs_start x start.txt; cat "$R/start.txt"
+	wait_for 15 unit_active
+	sleep_wake 20 debug; sleep 50
+	say "DEBUG ap=$(ap_channel) life=$(systemctl is-active sparky-stereo-hotspot@wlan0.service) return=$(systemctl is-active sparky-stereo-hotspot-return@wlan0.service) mark=$(cat /run/sparky-stereo-hotspot/wlan0.return 2>&1 | tr '\n' ' ')"
+	sed -E 's/uuid=[0-9a-f-]+/uuid=U/' /run/hs1016-dispatcher.log | tail -8 | while read -r l; do say "DEBUG disp $l"; done
+	journalctl -b --no-pager -u 'sparky-stereo-hotspot-return@*' -u NetworkManager-dispatcher | tail -30 | while read -r l; do say "DEBUG j $l"; done
+	journalctl -b --no-pager -t sparky-stereo-hotspot -t nm-dispatcher | tail -20 | while read -r l; do say "DEBUG t $l"; done
+	say "DEBUG problems $(problem_keys) $(problem_text not-back)"
+	;;
 sleep)
 	# continuation 7, item 2: a hotspot that was up when the computer went to sleep comes back after the wake with the
 	# same choice and says so; where it cannot, the person is told at once; a stop is never undone, nor is networking
 	# switched off; the wake has its own switch. Red: 0.1.5 in the same guest. Booted with RESULT_DISK=1 (the 9p share
 	# does not survive a suspend). The phone and the other networks are radios of this guest and sleep with it
+	# the stage is read before the first suspend: the 9p share does not come back from it
+	rm -rf /run/stage-copy && cp -r /stage /run/stage-copy && STAGE_DIR=/run/stage-copy
 	radios; uplink
 	disp_log_sleep_on
-	dpkg -i /stage/red/sparky-stereo-hotspot_0.1.5_amd64.deb >"$R/install-0.1.5.txt" 2>&1
+	dpkg -i /run/stage-copy/red/sparky-stereo-hotspot_0.1.5_amd64.deb >"$R/install-0.1.5.txt" 2>&1
 	hs_start x red-start.txt
 	wait_for 15 unit_active
 	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
@@ -1117,6 +1132,19 @@ sleep)
 	check "button: the phone reaches the internet again" grep -q " 0% packet loss" "$R/ping-button.txt"
 	check "button: no return marker left" not test -e /run/sparky-stereo-hotspot/wlan0.return
 	phone_leave
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
+	# the dispatcher late: a script before ours waits 5 s on "down", so the engine hears of it only after the wake (the
+	# race measured once without it: the kernel froze 60 ms after the request)
+	printf '#!/bin/sh\n[ "$2" = down ] && sleep 5\nexit 0\n' >/etc/NetworkManager/dispatcher.d/00-hs1016-late
+	chmod 0755 /etc/NetworkManager/dispatcher.d/00-hs1016-late
+	hs_start x start-late.txt
+	wait_for 15 unit_active
+	sleep_wake 20 late
+	check "late dispatcher: the hotspot comes back by itself" wait_for 90 is_ap
+	check "late dispatcher: said" wait_for 30 problem_has back "^The computer woke from sleep; the hotspot is on again on channel"
+	check "late dispatcher: its \"down\" did reach the engine after the wake" sh -c 'awk "/suspend late/{s=1} s && / event=down /{print \"down\"; exit} s && /woke late/{print \"woke\"; exit}" /run/hs1016-dispatcher.log | grep -qx woke'
+	rm -f /etc/NetworkManager/dispatcher.d/00-hs1016-late
+	uuid=$(sed -n 's/^uuid=//p' "$R/start-late.txt")
 	# a stop by the person is never undone by a sleep
 	sparky-stereo-hotspot stop --iface wlan0 >"$R/stop-person.txt" 2>&1
 	wait_for 15 not is_ap
@@ -1213,8 +1241,9 @@ crash)
 	wait_for 15 unit_active
 	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
 	nm_crash KILL red; sleep 60
+	# measured, not asserted: wpa_supplicant may still serve the access point a while after NetworkManager died, and the
+	# phone may stay associated to it, while NetworkManager no longer has it
 	say "red: after the kill: ap=$(ap_channel) life=$(systemctl is-active sparky-stereo-hotspot@wlan0.service) rules=$(docker_rules) phone=$(phone_state)"
-	check "red: 0.1.5: the phone is not back" not phone_rejoined
 	check "red: 0.1.5: NetworkManager has no hotspot up" sh -c '! nmcli -t -f TYPE,DEVICE connection show --active | grep -q "wireless:wlan0"'
 	check "red: 0.1.5: nothing is said (no problem kept)" none_kept
 	phone_leave; hotspot_off
@@ -1239,8 +1268,11 @@ crash)
 		phone_ping "button-$sig"
 		check "button, $sig: the phone reaches the internet again" grep -q " 0% packet loss" "$R/ping-button-$sig.txt"
 		phone_leave
-		sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap
-		check "button, $sig: the stop afterwards: no rule left" wait_for 15 rules_are 0
+		# the network applet's stop after the return: a stop, never undone
+		nmcli connection down uuid "$uuid" >/dev/null 2>&1; wait_for 15 not is_ap; sleep 40
+		check "button, $sig: a stop after the return is never undone" not is_ap
+		check "button, $sig: the stop afterwards: no rule left" rules_are 0
+		check "button, $sig: the stop: the profile, and its password, left NetworkManager" not run_profile "$uuid"
 	done
 	# 2. the person's channel is kept
 	hs_start x start-person.txt 157

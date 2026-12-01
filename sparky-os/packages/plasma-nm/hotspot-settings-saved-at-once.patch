@@ -3,9 +3,10 @@ Description: Save the hotspot's password and channel at once, as its name
  without saving it, so it lived only in the memory of the instance that made it. The network applet started the
  hotspot with one password, the Connections page's dialog showed another (and the KDE Connect plugin, which saves
  its own, a third), and at the dialog's OK the applet's configuration watcher saved its own over the one shown:
- a person reading the dialog typed a password the hotspot did not use. The password and channel set in the dialog
- were saved only when System Settings closed, so a hotspot started from the applet meanwhile used the old ones.
- Measured in a Plasma session (Sparky Stereo OS, row 1016), hashes compared in the guest.
+ a person reading the dialog typed a password the hotspot did not use. A password typed into the dialog could be
+ overwritten the same way by the applet's unsaved one (seen in one of two runs). Measured through this library on
+ fresh accounts, the applet and the dialog as two processes on one session bus, hashes compared (Sparky Stereo OS,
+ row 1016).
  The same fault was fixed for the hotspot's name by merge request 443 (Florian RICHER, commit 71e8fc5b, "Fix
  hotspot names changing not syncing between instances of Handler"): the Notify flag and a sync of the group. This
  applies the same technique to the password, to the generated default (first taken from another instance if one

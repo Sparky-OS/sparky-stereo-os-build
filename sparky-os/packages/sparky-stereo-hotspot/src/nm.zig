@@ -548,6 +548,12 @@ pub const Bus = struct {
         return self.getU32(NM_PATH, NM, "State") catch 0;
     }
 
+    // NetworkManager's NetworkingEnabled: false when a person switched networking off (it stays true while the computer
+    // sleeps); false when it cannot be read
+    pub fn networkingEnabled(self: *Bus) bool {
+        return self.getBool(NM_PATH, NM, "NetworkingEnabled") catch false;
+    }
+
     // logind's PreparingForSleep or PreparingForShutdown (org.freedesktop.login1.Manager, logind.conf(5) and
     // org.freedesktop.login1(5)): true from its PrepareForSleep(true) or PrepareForShutdown(true) until the matching
     // false; null when logind does not answer

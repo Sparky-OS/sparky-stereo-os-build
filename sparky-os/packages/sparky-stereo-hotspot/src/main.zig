@@ -34,6 +34,8 @@
 //                           the same choice and says so, or the person is told why not
 //   nm-stopped              NetworkManager's ExecStopPost: after a crash (no dispatcher "down") a hotspot that was up
 //                           comes back once NetworkManager is there again
+//   sleep-pre, sleep-post   systemd-sleep's hook: before the kernel sleeps a hotspot that is up is marked to come
+//                           back; after the wake its return starts
 //   settings                the person's settings that live with this program (return=on|off, wake=on|off)
 //   set-return on|off       whether a hotspot comes back after NetworkManager restarts or crashed (default on)
 //   set-wake on|off         whether a hotspot comes back after the computer wakes from sleep (default on)
@@ -1280,6 +1282,15 @@ fn cmdNmDown(a: Allocator, iface: []const u8, uuid: []const u8) u8 {
     const life = bus.unitState(std.fmt.allocPrint(a, "sparky-stereo-hotspot@{s}.service", .{iface}) catch "");
     const was_ap = ours or std.mem.eql(u8, life, "active") or std.mem.eql(u8, life, "activating") or std.mem.eql(u8, life, "deactivating");
     if (!was_ap) return 1;
+    // a sleep or a crash already marked this hotspot to come back (systemd-sleep's "pre", nm-stopped): its "down" may
+    // reach the dispatcher only after the wake, or come from the new NetworkManager; the mark stands
+    if (readFile(a, returnPath(a, iface), 4096)) |m| {
+        const w = whyOf(m);
+        if (w != .restart) {
+            out(a, "the hotspot on {s} went down after it was marked to come back ({s})\n", .{ iface, @tagName(w) });
+            return 0;
+        }
+    }
     const asleep = !going and sleeping(&bus, iface);
     if ((!going and !asleep) or uuid.len == 0) {
         // a stop (by the person, the network applet, the last device that asked, another program, networking switched
@@ -1299,18 +1310,19 @@ fn cmdNmDown(a: Allocator, iface: []const u8, uuid: []const u8) u8 {
 }
 
 // NetworkManager took an access point down because the computer is going to sleep (logind's PrepareForSleep, which
-// NetworkManager follows: do_sleep_wake() in nm-manager.c takes every device down with reason "sleeping", 37), not
-// because a person stopped it or switched networking off (NetworkManager's State reads asleep, 10, then too, so it
-// alone tells nothing). A shutdown takes devices down with the same reason: logind's PreparingForShutdown tells it
-// apart, and a shutdown is a stop. An unknown answer never counts as sleep: a stop is never undone on a guess
+// NetworkManager follows: do_sleep_wake() in nm-manager.c), not because a person stopped it or switched networking
+// off. Measured in the guest (NetworkManager 1.58.1): the dispatcher's "down" comes before the computer sleeps, with
+// logind's PreparingForSleep true, NetworkManager's State asleep (10) and the device unmanaged with reason 73
+// (UNMANAGED_MANAGER_DISABLED, "networking is disabled or the system is suspended"); State and that reason read the
+// same when a person switches networking off, while NetworkManager's NetworkingEnabled stays true only for a sleep. A
+// shutdown is a stop (logind's PreparingForShutdown). An unknown answer never counts as sleep: a stop is never undone
+// on a guess
 fn sleeping(bus: *nm.Bus, iface: []const u8) bool {
-    if (bus.logindPreparing("PreparingForShutdown") orelse false) return false;
+    _ = iface;
+    if (bus.logindPreparing("PreparingForShutdown") orelse true) return false;
     if (bus.logindPreparing("PreparingForSleep") orelse false) return true;
-    const dev = bus.deviceByIface(iface) catch return false;
-    return bus.deviceReason(dev) == DEVICE_REASON_SLEEPING;
+    return bus.managerState() == NM_ASLEEP and bus.networkingEnabled();
 }
-
-const DEVICE_REASON_SLEEPING: u32 = 37;
 
 const SETTINGS_DIR = "/var/lib/sparky-stereo-hotspot";
 const SETTINGS_FILE = SETTINGS_DIR ++ "/settings";
@@ -1498,6 +1510,59 @@ fn cmdReturn(a: Allocator, iface: []const u8) u8 {
 }
 
 const NM_ASLEEP: u32 = 10;
+
+// systemd-sleep's "pre" (the package's hook in /usr/lib/systemd/system-sleep), the last moment before the kernel sleeps.
+// NetworkManager takes the hotspot down at logind's PrepareForSleep, but its dispatcher may get to that "down" only
+// after the wake (measured in the guest: the kernel froze about 60 ms after the request, and the "down" then ran after
+// the wake, when nothing tells a sleep from a stop any more). So each hotspot whose life still runs, or whose card
+// still serves it, is marked here to come back (why=sleep); nm-down keeps that mark whenever its "down" arrives
+fn cmdSleepPre(a: Allocator) u8 {
+    var bus = nm.Bus.open(a) catch return 1;
+    defer bus.close();
+    const list = sys.if_nameindex() orelse return 0;
+    defer sys.if_freenameindex(list);
+    var i: usize = 0;
+    while (list[i].if_index != 0) : (i += 1) {
+        const name = std.mem.span(list[i].if_name orelse continue);
+        if (!validIface(name)) continue;
+        const rec = readFile(a, apPath(a, name), 4096) orelse continue;
+        const uuid = field(rec, "uuid") orelse continue;
+        if (readFile(a, returnPath(a, name), 4096) != null) continue;
+        const life = bus.unitState(std.fmt.allocPrint(a, "sparky-stereo-hotspot@{s}.service", .{name}) catch continue);
+        if (!std.mem.eql(u8, life, "active") and !std.mem.eql(u8, life, "activating") and cmdIsAp(a, name) != 0) continue;
+        const ours = std.mem.eql(u8, uuid, uuidFor(a, name) catch "");
+        if (writeFileAtomic(a, returnPath(a, name), std.fmt.allocPrint(a, "uuid={s}\nours={s}\nwhy=sleep\n", .{ uuid, if (ours) "yes" else "no" }) catch ""))
+            out(a, "the computer goes to sleep with the hotspot on {s} up: it comes back when the computer wakes\n", .{name});
+    }
+    return 0;
+}
+
+// systemd-sleep's "post", right after the wake: each hotspot marked at the sleep comes back
+// (sparky-stereo-hotspot-return@IF.service, which waits until NetworkManager is awake); one NetworkManager still has
+// active (a card that kept it through the sleep) needs nothing, and its mark goes
+fn cmdSleepPost(a: Allocator) u8 {
+    var bus = nm.Bus.open(a) catch return 1;
+    defer bus.close();
+    const list = sys.if_nameindex() orelse return 0;
+    defer sys.if_freenameindex(list);
+    var i: usize = 0;
+    while (list[i].if_index != 0) : (i += 1) {
+        const name = std.mem.span(list[i].if_name orelse continue);
+        if (!validIface(name)) continue;
+        const mark = readFile(a, returnPath(a, name), 4096) orelse continue;
+        if (whyOf(mark) != .sleep) continue;
+        if (bus.activeByUuid(field(mark, "uuid") orelse "")) |ac| {
+            if (bus.activeState(ac) == nm.STATE_ACTIVATED and cmdIsAp(a, name) == 0) {
+                unlinkPath(a, returnPath(a, name));
+                out(a, "the hotspot on {s} stayed up through the sleep\n", .{name});
+                continue;
+            }
+        }
+        const unit = std.fmt.allocPrint(a, "sparky-stereo-hotspot-return@{s}.service", .{name}) catch continue;
+        if (!bus.unitJob("StartUnit", unit)) errOut(a, "sparky-stereo-hotspot: systemd did not start {s}: {s}\n", .{ unit, bus.last_error });
+    }
+    return 0;
+}
 
 // NetworkManager's ExecStopPost (the package's drop-in for NetworkManager.service): when NetworkManager stopped without
 // a clean quit (killed, a crash: systemd's SERVICE_RESULT is not "success", and Restart=on-failure starts it again), no
@@ -1794,7 +1859,7 @@ fn cmdCable(a: Allocator, wanted: []const u8, check_only: bool) u8 {
 }
 
 fn usage(a: Allocator) u8 {
-    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status|channels [--iface IF] | cable [check] [--iface IF] | life IF | firewall up|down IF | is-ap IF | nm-down IF [UUID] | forget IF | return IF | nm-stopped | settings | set-return on|off | set-wake on|off\n", .{});
+    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status|channels [--iface IF] | cable [check] [--iface IF] | life IF | firewall up|down IF | is-ap IF | nm-down IF [UUID] | forget IF | return IF | nm-stopped | sleep-pre | sleep-post | settings | set-return on|off | set-wake on|off\n", .{});
     return 2;
 }
 
@@ -1834,6 +1899,8 @@ fn runMain(a: Allocator, argv: []const []const u8) u8 {
     if (std.mem.eql(u8, verb, "set-return") and argv.len == 2) return cmdSet(a, "return", argv[1]);
     if (std.mem.eql(u8, verb, "set-wake") and argv.len == 2) return cmdSet(a, "wake", argv[1]);
     if (std.mem.eql(u8, verb, "nm-stopped") and argv.len == 1) return cmdNmStopped(a);
+    if (std.mem.eql(u8, verb, "sleep-pre") and argv.len == 1) return cmdSleepPre(a);
+    if (std.mem.eql(u8, verb, "sleep-post") and argv.len == 1) return cmdSleepPost(a);
     if (std.mem.eql(u8, verb, "firewall") and argv.len == 3 and validIface(argv[2])) {
         if (std.mem.eql(u8, argv[1], "up")) return if (firewallUp(a, argv[2])) 0 else 1;
         if (std.mem.eql(u8, argv[1], "down")) {

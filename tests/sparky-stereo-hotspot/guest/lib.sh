@@ -73,13 +73,15 @@ end_guest() {
 	if [ "$HS1016_LOCAL" = 1 ]; then
 		tar -c -C /run/results "$SCEN" | dd of=/dev/vdb bs=1M oflag=direct 2>/dev/null
 		echo "results written to the results disk ($(du -sk "$R" | cut -f1) KiB)"
+		# the 9p shares are gone after a suspend and a normal shutdown waits on them for ever: power off at once
+		sync; systemctl poweroff -ff
 	fi
 	sync; systemctl poweroff --no-block
 }
 
 # ---- row 1016's package and the requests that start a hotspot
 install_pkg() {
-	dpkg -i /stage/sparky-stereo-hotspot_*_amd64.deb >"$R/install.txt" 2>&1
+	dpkg -i "${STAGE_DIR:-/stage}"/sparky-stereo-hotspot_*_amd64.deb >"$R/install.txt" 2>&1
 	check "package installed" dpkg-query -W sparky-stereo-hotspot
 }
 # hs_start NAME OUTFILE [CHANNEL]: the network applet's request after row 1016 (the start program, as root)
