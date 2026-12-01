@@ -183,9 +183,17 @@ move)
 	phone_leave
 	;;
 nojoin)
-	install_pkg; radios
+	radios
 	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 >"$R/medium.log" 2>&1 &
 	sleep 1
+	# red, before the package: the hotspot stays where no device can join, and nothing is said
+	plasma_nm_start 0 a >"$R/red-start.txt" 2>&1; wait_for 30 is_ap; ap_channel >"$R/red-channel.txt"
+	say "red: phone tries (answers lost): $(phone_join "hs-$SCEN" test-pass-1016 40)"
+	phone_leave
+	check "red: without the package nothing is said when no device could join" not has_problem no-join
+	check "red: and the hotspot stays on the same channel" test "$(ap_channel)" = "$(cat "$R/red-channel.txt")"
+	nmcli connection down id "hs-$SCEN" >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3
+	install_pkg
 	hs_start x start.txt
 	last=""
 	# a person who tries again: each time the hotspot moves, the phone starts over (its supplicant would set the network
@@ -210,9 +218,17 @@ nojoin)
 	check "the hotspot stays up" is_ap
 	;;
 override)
-	install_pkg; radios
+	radios
+	# red, before the package: plasma-nm's request (band a at best, no channel) gets NetworkManager's own pick
+	plasma_nm_start 0 a >"$R/red-start.txt" 2>&1; wait_for 30 is_ap; ap_channel >"$R/red-channel.txt"
+	check "red: without the package no channel can be asked: NetworkManager picks one of 36 to 48 itself" channel_in 36 48
+	nmcli connection down id "hs-$SCEN" >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3
+	install_pkg
 	python3 -I /run/kit-copy/guest/hwsim_medium.py drop-auth 42:00:00:00:00:00 1.0 5785 >"$R/medium.log" 2>&1 &
 	far_ap 1 157 20; sleep 4
+	# the precondition, checked before the start (every frame goes through the medium here): NetworkManager hears the
+	# other network on 157
+	check "precondition: another network is heard on 157" wait_for 60 sh -c 'nmcli -t -f CHAN device wifi list --rescan yes ifname wlan0 2>/dev/null | grep -qx 157'
 	hs_start x start.txt 157
 	cat "$R/start.txt" >>"$LOG"
 	check "the person's channel 157 is kept" grep -qx "channel=157" "$R/start.txt"
@@ -281,8 +297,12 @@ explore-48)
 	journalctl -b --no-pager -u NetworkManager --since "@$t0" >"$R/nm-40.txt"
 	;;
 pkexec)
-	install_pkg; radios
+	radios
 	useradd -m tester
+	# red, before the package: plasma-nm's request from a person outside netdev needs an administrator (no agent here)
+	runuser -u tester -- bash -c "$(declare -f plasma_nm_start); SCEN=$SCEN plasma_nm_start 0 a" >"$R/red-start.txt" 2>&1
+	check "red: without the package a person's start is refused by polkit (it would ask an administrator)" grep -qi "permission\|not authorized\|insufficient" "$R/red-start.txt"
+	install_pkg
 	mkdir -p /etc/polkit-1/rules.d
 	printf 'polkit.addRule(function(action, subject) {\n if (action.id == "org.sparkylinux.sparkystereo.hotspot.start" && subject.user == "tester") return polkit.Result.YES;\n});\n' >/etc/polkit-1/rules.d/10-hs1016-test.rules
 	systemctl restart polkit.service; sleep 2
@@ -293,7 +313,10 @@ pkexec)
 	check "a person's session starts the hotspot through pkexec" grep -qx "exit 0" "$R/start.txt"
 	runuser -u tester -- pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot choose >"$R/refused.txt" 2>&1
 	echo "exit $?" >>"$R/refused.txt"
-	check "pkexec's entry refuses anything but start and stop" grep -qx "exit 2" "$R/refused.txt"
+	check "pkexec's entry refuses anything but start, stop and cable" grep -qx "exit 2" "$R/refused.txt"
+	runuser -u tester -- pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot cable check >"$R/refused-check.txt" 2>&1
+	echo "exit $?" >>"$R/refused-check.txt"
+	check "and cable only as itself (cable check runs unprivileged, not here)" grep -qx "exit 2" "$R/refused-check.txt"
 	runuser -u tester -- pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot stop --iface wlan0 >"$R/stop.txt" 2>&1
 	check "and stops it" wait_for 15 not is_ap
 	;;
@@ -349,9 +372,14 @@ person-channel)
 	;;
 firewalld)
 	# a person's firewalld, running (continuation 2): told, never changed by the hotspot
-	install_pkg; radios; uplink
+	radios; uplink
 	systemctl start firewalld.service
 	wait_for 30 sh -c 'firewall-cmd --state | grep -qx running'
+	# red, before the package: a hotspot comes up and nothing tells the person that firewalld is on
+	plasma_nm_start 0 a >"$R/red-start.txt" 2>&1; wait_for 30 is_ap; sleep 5
+	check "red: without the package nothing is said about firewalld" not has_problem firewall
+	nmcli connection down id "hs-$SCEN" >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3
+	install_pkg
 	firewall-cmd --list-all-zones >"$R/zones-before.txt" 2>&1
 	find /etc/firewalld -type f -exec sha256sum {} + | sort -k2 >"$R/etc-before.txt"
 	hs_start x start.txt
@@ -376,8 +404,13 @@ firewalld)
 	;;
 ufw)
 	# a person's ufw, enabled (continuation 2): told, never changed by the hotspot
-	install_pkg; radios; uplink
+	radios; uplink
 	ufw --force enable >"$R/ufw-enable.txt" 2>&1
+	# red, before the package: a hotspot comes up and nothing tells the person that ufw is on
+	plasma_nm_start 0 a >"$R/red-start.txt" 2>&1; wait_for 30 is_ap; sleep 5
+	check "red: without the package nothing is said about ufw" not has_problem firewall
+	nmcli connection down id "hs-$SCEN" >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3
+	install_pkg
 	ufw status verbose >"$R/ufw-before.txt" 2>&1
 	iptables -w -S | grep -E "ufw" >"$R/ufw-chains-before.txt" 2>&1
 	find /etc/ufw /etc/default/ufw -type f -exec sha256sum {} + | sort -k2 >"$R/etc-before.txt"
@@ -432,12 +465,15 @@ negotiate)
 	stop_now
 	start_with none.txt sparky-stereo-hotspot "device-channels=52 56"
 	check "no channel in common: exit 3" grep -qx "exit 3" "$R/none.txt"
-	check "no channel in common: said, with the USB cable" grep -q "^say=No compatible Wi-Fi: the device that asked and this computer's Wi-Fi card have no channel in common that the hotspot can use. Connect the device with its USB cable.$" "$R/none.txt"
+	# 0.1.4: the cable is its own sentence, said only when it can carry the link here (this guest has rndis_host and cdc_ncm)
+	check "no channel in common: said" grep -qx "say=No compatible Wi-Fi: the device that asked and this computer's Wi-Fi card have no channel in common that the hotspot can use." "$R/none.txt"
+	check "no channel in common: then the USB cable, which can carry the link here" sh -c 'grep -qx "say=Connect the device with its USB cable and turn on USB tethering on it: this computer takes the link over the cable." "$1" && grep -qx "cable=possible" "$1"' sh "$R/none.txt"
 	check "nothing started on a guess" not is_ap
 	check "kept by the problems engine" has_problem no-compatible
 	start_with unknown.txt sparky-stereo-hotspot "device-channels="
 	check "a device that could not say: exit 3" grep -qx "exit 3" "$R/unknown.txt"
-	check "a device that could not say: said" grep -q "^say=No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use, so the hotspot was not started on a guess. Connect the device with its USB cable.$" "$R/unknown.txt"
+	check "a device that could not say: said" grep -qx "say=No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use, so the hotspot was not started on a guess." "$R/unknown.txt"
+	check "a device that could not say: then the USB cable, which can carry the link here" sh -c 'grep -qx "say=Connect the device with its USB cable and turn on USB tethering on it: this computer takes the link over the cable." "$1" && grep -qx "cable=possible" "$1"' sh "$R/unknown.txt"
 	check "still nothing started" not is_ap
 	start_with fixed.txt sparky-stereo-hotspot "channel=157" "device-channels=36 40 44 48"
 	check "the person's channel, which the device did not name: exit 3" grep -qx "exit 3" "$R/fixed.txt"
@@ -495,6 +531,174 @@ reasonip)
 	check "red: 0.1.0's failed start names reason 0" grep -q "NetworkManager's reason 0 (none)" "$R/red-start.txt"
 	check "the failed start's reason comes from the signal" grep -q "^say=The hotspot could not start: NetworkManager's reason 5 (ip-config-unavailable) on channel" "$R/start.txt"
 	mv /usr/sbin/dnsmasq.away /usr/sbin/dnsmasq
+	;;
+lifecycle)
+	# found by the main session on the station and the A10 with 0.1.3 (review 2): an upgrade left the life on the old
+	# program; status after a stop said "The hotspot is on channel N"; the applet's "Last start:" after a refused
+	# start said the start before it. Red on the program of 0.1.3 (the stage the station got), green on 0.1.4
+	radios; uplink
+	mkdir -p /run/old && dpkg-deb -x /stage/old/sparky-stereo-hotspot_0.1.3_amd64.deb /run/old
+	old_status() { SPARKY_STEREO_PROBLEMS_CATALOG=/run/old/usr/lib/systemd/catalog /run/old/usr/bin/sparky-stereo-hotspot status --iface wlan0; }
+	life_pid() { systemctl show -p MainPID --value sparky-stereo-hotspot@wlan0.service; }
+	dpkg -i /stage/red/sparky-stereo-hotspot_0.1.0_amd64.deb >"$R/install-0.1.0.txt" 2>&1
+	hs_start x start.txt
+	check "0.1.0's hotspot is up with its life" wait_for 15 unit_active
+	pid0=$(life_pid)
+	dpkg -i /stage/old/sparky-stereo-hotspot_0.1.3_amd64.deb >"$R/upgrade-0.1.3.txt" 2>&1
+	sleep 3
+	pid1=$(life_pid)
+	say "red: the life's process before the upgrade $pid0, after 0.1.3's $pid1, its program $(readlink /proc/"$pid1"/exe)"
+	check "red: 0.1.3's upgrade leaves the life on the old program (the same process, its program deleted)" sh -c "[ '$pid0' = '$pid1' ] && readlink /proc/$pid1/exe | grep -q '(deleted)'"
+	dpkg -i /stage/sparky-stereo-hotspot_0.1.4_amd64.deb >"$R/upgrade-0.1.4.txt" 2>&1
+	check "the upgrade to 0.1.4 ends well" dpkg-query -W -f='${Status} ${Version}' sparky-stereo-hotspot
+	wait_for 15 unit_active
+	pid2=$(life_pid)
+	say "green: the life's process after 0.1.4's upgrade $pid2, its program $(readlink /proc/"$pid2"/exe)"
+	check "green: 0.1.4's upgrade starts the life again (another process)" sh -c "[ '$pid2' != '$pid1' ] && [ '$pid2' != 0 ]"
+	check "green: the life runs the new program" sh -c "readlink /proc/$pid2/exe | grep -qx /usr/bin/sparky-stereo-hotspot"
+	check "green: the hotspot stayed up through the upgrade" is_ap
+	check "green: Docker's chain holds the hotspot's two rules again" wait_for 10 rules_are 2
+	say "phone: $(phone_join "hs-$SCEN" test-pass-1016 30)"
+	phone_ping green
+	check "green: after the upgrade the phone reaches the internet through the hotspot" grep -q " 0% packet loss" "$R/ping-green.txt"
+	phone_leave
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-up.txt" 2>&1
+	check "status while up: state=up and the choice" sh -c 'grep -qx "state=up" "$R/status-up.txt" && grep -q "^say=The hotspot is on channel 165" "$R/status-up.txt"'
+	sparky-stereo-hotspot stop --iface wlan0 >"$R/stop.txt" 2>&1
+	wait_for 15 not is_ap; wait_for 15 not unit_active
+	old_status >"$R/red-status-stopped.txt" 2>&1
+	check "red: 0.1.3's status after a stop says the hotspot is on its channel" grep -q "^say=The hotspot is on channel 165" "$R/red-status-stopped.txt"
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-stopped.txt" 2>&1
+	check "green: status after a stop: state=stopped" grep -qx "state=stopped" "$R/status-stopped.txt"
+	check "green: it says the hotspot is off, and where it was" grep -qx "say=The hotspot was on channel 165, 20 MHz wide; it is off now." "$R/status-stopped.txt"
+	check "green: the last start's lines apart" grep -qx "channel=165" "$R/status-stopped.txt"
+	check "green: no sentence says it is on a channel now" sh -c '! grep -q "^say=The hotspot is on channel" "$R/status-stopped.txt"'
+	hs_start x refused.txt 52
+	check "a start on channel 52 (radar here) is refused" sh -c 'grep -q "^say=The hotspot could not start: this card cannot serve a hotspot on channel 52 here." "$R/refused.txt" && ! grep -qx "exit 0" "$R/refused.txt"'
+	old_status >"$R/red-status-refused.txt" 2>&1
+	check "red: 0.1.3's status after the refusal says the start before it" grep -q "^say=The hotspot is on channel 165" "$R/red-status-refused.txt"
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-refused.txt" 2>&1
+	check "green: status after the refusal: state=refused" grep -qx "state=refused" "$R/status-refused.txt"
+	check "green: its first sentence (the applet's Last start) is the refusal" sh -c 'grep -m1 "^say=" "$R/status-refused.txt" | grep -q "^say=The hotspot could not start: this card cannot serve a hotspot on channel 52 here."'
+	check "green: the refusal's record holds no secret" sh -c '! grep -rq test-pass-1016 /run/sparky-stereo-hotspot'
+	hs_start x start-again.txt
+	check "a start that works after the refusal" grep -qx "exit 0" "$R/start-again.txt"
+	sparky-stereo-hotspot status --iface wlan0 >"$R/status-again.txt" 2>&1
+	check "green: the refusal is forgotten once a start works" sh -c 'grep -qx "state=up" "$R/status-again.txt" && ! test -e /run/sparky-stereo-hotspot/wlan0.refused'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
+	;;
+cable)
+	# continuation 3, item 4: when no Wi-Fi works for both, the cable carries the link, and it is named only when it will
+	radios; uplink
+	mkdir -p /run/old && dpkg-deb -x /stage/old/sparky-stereo-hotspot_0.1.3_amd64.deb /run/old
+	install_pkg
+	rel=$(uname -r)
+	# the cable named only when it can work: hide the running kernel's modules (nothing of the drivers is loaded yet)
+	mkdir -p /run/empty-modules
+	mount --bind /run/empty-modules "/lib/modules/$rel"
+	printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=0\ndevice-channels=52 56\n' "$SCEN" | SPARKY_STEREO_PROBLEMS_CATALOG=/run/old/usr/lib/systemd/catalog /run/old/usr/bin/sparky-stereo-hotspot start --iface wlan0 >"$R/red-nocable.txt" 2>&1
+	echo "exit $?" >>"$R/red-nocable.txt"
+	check "red: 0.1.3 names the cable though this kernel has no driver for it" sh -c 'grep -q "Connect the device with its USB cable" "$R/red-nocable.txt" && grep -qx "exit 3" "$R/red-nocable.txt"'
+	printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=0\ndevice-channels=52 56\n' "$SCEN" | sparky-stereo-hotspot start --iface wlan0 >"$R/nocable.txt" 2>&1
+	echo "exit $?" >>"$R/nocable.txt"
+	check "green: no Wi-Fi in common and no cable driver: both said, the cable not offered" sh -c 'grep -q "^say=No compatible Wi-Fi" "$R/nocable.txt" && grep -q "^say=The USB cable cannot carry the link on this computer either: its kernel has no driver" "$R/nocable.txt" && grep -qx "cable=impossible" "$R/nocable.txt" && ! grep -q "Connect the device with its USB cable" "$R/nocable.txt" && grep -qx "exit 3" "$R/nocable.txt"'
+	sparky-stereo-hotspot cable check >"$R/check-nodriver.txt" 2>&1; echo "exit $?" >>"$R/check-nodriver.txt"
+	check "green: cable check says it cannot, exit 4" sh -c 'grep -qx "exit 4" "$R/check-nodriver.txt" && grep -qx "cable=impossible" "$R/check-nodriver.txt"'
+	umount "/lib/modules/$rel"
+	printf 'ssid=hs-%s\npsk=test-pass-1016\nchannel=0\ndevice-channels=52 56\n' "$SCEN" | sparky-stereo-hotspot start --iface wlan0 >"$R/cable-offered.txt" 2>&1
+	echo "exit $?" >>"$R/cable-offered.txt"
+	check "green: with the drivers the cable is offered after the Wi-Fi sentence" sh -c 'grep -q "^say=Connect the device with its USB cable and turn on USB tethering on it" "$R/cable-offered.txt" && grep -qx "cable=possible" "$R/cable-offered.txt"'
+	systemctl stop NetworkManager
+	sparky-stereo-hotspot cable check >"$R/check-nonm.txt" 2>&1; echo "exit $?" >>"$R/check-nonm.txt"
+	check "green: without NetworkManager the cable is not offered either" sh -c 'grep -qx "exit 4" "$R/check-nonm.txt" && grep -q "NetworkManager does not answer" "$R/check-nonm.txt"'
+	systemctl start NetworkManager; sleep 5
+	ip route show default >"$R/route-before.txt"
+	# this guest's NetworkManager manages wlan0 only (guest-build.sh): a USB network it does not manage is said, not taken
+	gadget_up rndis
+	hostif=$(cable_hostif); say "the phone's USB network here: $hostif ($(basename "$(readlink -f /sys/class/net/$hostif/device/driver)"))"
+	sparky-stereo-hotspot cable >"$R/cable-unmanaged.txt" 2>&1; echo "exit $?" >>"$R/cable-unmanaged.txt"
+	check "green: a USB network NetworkManager does not manage is said, not taken" sh -c 'grep -qx "cable=unmanaged" "$R/cable-unmanaged.txt" && grep -q "^say=NetworkManager does not manage '"$hostif"'" "$R/cable-unmanaged.txt"'
+	gadget_down
+	# as a system has it: NetworkManager manages a phone's USB network (Debian's default manages every wired device; here
+	# only the two phone drivers, so the guest's own QEMU network card and the veth uplink stay outside it)
+	printf '[keyfile]\nunmanaged-devices=*,except:interface-name:wlan0,except:driver:rndis_host,except:driver:cdc_ncm\n' >/etc/NetworkManager/conf.d/95-hs1016-cable.conf
+	systemctl restart NetworkManager; sleep 5
+	# a USB network that carries this computer's internet and does not announce itself metered (a dock's): not taken
+	gadget_up rndis plain
+	hostif=$(cable_hostif)
+	wait_for 40 default_via "$hostif"
+	timeout 20 sparky-stereo-hotspot cable >"$R/cable-dock.txt" 2>&1; echo "exit $?" >>"$R/cable-dock.txt"
+	check "green: a USB network carrying this computer's internet, not announced as a phone's, is said and not taken" sh -c 'grep -q "^say=The USB network '"$hostif"' carries this computer'"'"'s internet and did not say it is a phone'"'"'s" "$R/cable-dock.txt" && ! nmcli -t -f NAME connection show --active | grep -q "^Phone cable"'
+	gadget_down; sleep 3
+	# red: the phone's tethering met by NetworkManager's own automatic wired profile
+	gadget_up rndis
+	hostif=$(cable_hostif)
+	wait_for 40 default_via "$hostif"
+	ip route show default >"$R/red-routes.txt"; nmcli -t -f NAME,DEVICE connection show --active >"$R/red-active.txt"
+	check "red: NetworkManager's automatic profile makes the phone this computer's default route" default_via "$hostif"
+	# green: the cable verb takes the device's USB network as the link only
+	sparky-stereo-hotspot cable >"$R/cable.txt" 2>&1; echo "exit $?" >>"$R/cable.txt"
+	cat "$R/cable.txt" >>"$LOG"
+	check "green: the cable comes up" sh -c 'grep -qx "cable=up" "$R/cable.txt" && grep -qx "exit 0" "$R/cable.txt"'
+	check "green: it says where the device is and that this computer keeps its internet" grep -q "^say=The USB cable carries the link: the device is reached on $hostif at 192.168.42.129, and this computer keeps its own internet.$" "$R/cable.txt"
+	nmcli -t -f NAME,DEVICE connection show --active >"$R/green-active.txt"; ip route show default >"$R/green-routes.txt"
+	check "green: the cable profile is the one on the device" grep -q "^Phone cable ($hostif):$hostif$" "$R/green-active.txt"
+	check "green: no default route through the phone" not default_via "$hostif"
+	check "green: this computer's own default route is as before" sh -c 'grep -v "dev '"$hostif"'" "$R/green-routes.txt" | cmp -s - "$R/route-before.txt"'
+	check "green: the cable is metered (the phone's data)" sh -c "nmcli -g GENERAL.METERED device show $hostif | grep -q '^yes'"
+	check "green: this computer reaches the phone over the cable" ping -c 2 -W 2 192.168.42.129
+	pcaddr=$(ip -4 -o addr show dev "$hostif" | awk '{print $4}' | cut -d/ -f1)
+	python3 -I -c 'import socket,sys; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("0.0.0.0",1716)); s.listen(1); s.settimeout(20); c,a=s.accept(); c.sendall(b"kdeconnect-port-reached\n"); c.close()' &
+	sleep 1
+	ip netns exec phone timeout 10 bash -c "exec 3<>/dev/tcp/$pcaddr/1716; head -n1 <&3" >"$R/phone-reach.txt" 2>&1
+	check "green: the phone reaches this computer's KDE Connect port over the cable" grep -qx "kdeconnect-port-reached" "$R/phone-reach.txt"
+	gadget_down
+	wait_for 20 sh -c '! nmcli -t -f NAME connection show | grep -q "^Phone cable"'
+	check "green: unplugged, the cable's profile is gone (it was volatile)" sh -c '! nmcli -t -f NAME connection show | grep -q "^Phone cable"'
+	# Android's newer tethering function (NCM), plugged while the verb waits
+	( sleep 6; gadget_up ncm ) &
+	sparky-stereo-hotspot cable >"$R/cable-ncm.txt" 2>&1; echo "exit $?" >>"$R/cable-ncm.txt"
+	wait
+	hostif=$(cable_hostif)
+	check "green: NCM (cdc_ncm), plugged while waiting: the cable comes up, no default route through it" sh -c 'grep -qx "cable=up" "$R/cable-ncm.txt" && ! ip route show default | grep -q "dev '"$hostif"'"'
+	gadget_down
+	;;
+nmwidth)
+	# continuation 3, item 1: the width where it is born. NetworkManager 1.58 asks the secondary channel above only, so
+	# the upper member of a 40 MHz pair is served 20 MHz wide or not at all; the edition's network-manager asks below
+	install_pkg; radios
+	nmcli -g VERSION general | sed 's/^/NetworkManager here: /' >>"$LOG"; dpkg-query -W -f='${Version}\n' network-manager >"$R/nm-before.txt"
+	for cw in "161 40" "161 80" "48 40" "48 80"; do
+		set -- $cw
+		nm_ap "$1" "$2"; ap_channel >"$R/red-$1-$2.txt"
+		say "red, Debian's network-manager $(cat "$R/nm-before.txt"): channel $1 asked at $2 MHz, served: $(cat "$R/red-$1-$2.txt")"
+		check "red: Debian's NetworkManager does not serve channel $1 $2 MHz wide" sh -c '[ "$(cat "$R/red-'"$1"'-'"$2"'.txt")" != "'"$1 $2"'" ]'
+		ap_off
+	done
+	check "red: Debian's NetworkManager refuses channel 177 for a profile" sh -c '! nmcli connection add type wifi ifname wlan0 con-name hs1016-177 ssid x mode ap 802-11-wireless.band a 802-11-wireless.channel 177 >"$R/red-177.txt" 2>&1 && grep -q "not a valid channel" "$R/red-177.txt"'
+	# the edition's network-manager, the stage
+	dpkg -i /stage/nm/*.deb >"$R/install-nm.txt" 2>&1; echo "exit $?" >>"$R/install-nm.txt"
+	systemctl restart NetworkManager; wait_for 30 sh -c 'nmcli -t general status >/dev/null 2>&1'; sleep 3
+	dpkg-query -W -f='${Version}\n' network-manager >"$R/nm-after.txt"
+	check "the edition's network-manager is installed" grep -q "+stereo3d" "$R/nm-after.txt"
+	for cw in "161 40" "161 80" "48 40" "48 80"; do
+		set -- $cw
+		nm_ap "$1" "$2"; ap_channel >"$R/green-$1-$2.txt"
+		say "green, network-manager $(cat "$R/nm-after.txt"): channel $1 asked at $2 MHz, served: $(cat "$R/green-$1-$2.txt")"
+		check "green: channel $1 is served $2 MHz wide" grep -qx "$1 $2" "$R/green-$1-$2.txt"
+		ap_off
+	done
+	check "green: channel 177 is a valid channel for a profile" nmcli connection add type wifi ifname wlan0 con-name hs1016-177 autoconnect no ssid x mode ap 802-11-wireless.band a 802-11-wireless.channel 177
+	nmcli connection delete hs1016-177 >/dev/null 2>&1 || :
+	# the engine asks the width itself now, and still reads back what is served
+	hs_start x start-161.txt 161
+	cat "$R/start-161.txt" >>"$LOG"
+	check "green: the engine knows this network-manager asks below" grep -qx "network-manager=secondary-below" "$R/start-161.txt"
+	check "green: the engine starts 161 at 80 MHz and it is served so" sh -c 'grep -qx "width=80" "$R/start-161.txt" && iw dev wlan0 info | grep -q "channel 161 (5805 MHz), width: 80 MHz"'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1; wait_for 15 not is_ap; sleep 4
+	hs_start x start-48.txt 48
+	check "green: the engine starts 48 at 80 MHz and it is served so" sh -c 'grep -qx "width=80" "$R/start-48.txt" && iw dev wlan0 info | grep -q "channel 48 (5240 MHz), width: 80 MHz"'
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1
 	;;
 *)
 	say "unknown scenario $SCEN"

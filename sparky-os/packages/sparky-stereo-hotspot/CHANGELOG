@@ -1,4 +1,26 @@
 -------------------------------------------------------------------------------
+  Version 0.1.4 (2026-12-01)
+-------------------------------------------------------------------------------
+  * An upgrade starts the life of every hotspot that is up again on the new program (found on the station: 0.1.3
+    over 0.1.0 left the unit on the old process until it was restarted by hand)
+  * status says what is: a hotspot that is up (state=up), one that was stopped (state=stopped, "The hotspot was on
+    channel N, W MHz wide; it is off now.", the last start's lines apart), a start that was refused since the last
+    one that worked (state=refused, with the refusal's own sentence, so the network settings' "Last start:" says it
+    and not the start before), another program's hotspot (state=other) and none since boot (state=none)
+  * iptables rules saved with netfilter-persistent are read and told like ufw's: with Docker's rules the hotspot's
+    traffic passes before them (decided in review, 2026-12-01)
+  * The programs are built for an explicit target (x86_64-linux-gnu.2.36), so two builds of one source are the same
+    whatever the build image holds: a native target took Debian's glibc startup files where libc6-dev was installed
+    (.init, .fini, another ABI tag: the 320 bytes between the stage and the main session's rebuild of 0.1.3)
+  * The channel rule's tests carry the A10's QCA9377 offer (1 to 11, 40, 44, 157, 165) beside the station's table
+  * The cable, a working path (continuation 3; Daniel, 2026-12-01: "no compatible wifi, please connect usb cable"):
+    cable waits for a device's USB network (Android's USB tethering: rndis_host or cdc_ncm; an iPhone's: ipheth) and
+    brings it up with an address from the device, never its default route (this computer keeps its own internet) and
+    metered; the profile is volatile and goes with the cable; a USB network that carries this computer's internet is
+    never taken; a person's firewall is read and told, never changed. cable check says whether the cable can work here
+    (the drivers in the running kernel, NetworkManager answering); after "no compatible Wi-Fi" the cable is named only
+    when it can work, else why it cannot. The pkexec entry takes cable as it takes start and stop
+-------------------------------------------------------------------------------
   Version 0.1.3 (2026-12-01)
 -------------------------------------------------------------------------------
   * ufw with Docker: the hotspot's two rules in Docker's chain come before ufw's own in iptables' forward chain, so

@@ -127,9 +127,14 @@ pub fn secondaryAboveOnly(channel: u32) bool {
     return s != channel;
 }
 
+// NetworkManager asks wpa_supplicant for the secondary channel below where the primary is the upper member of its pair
+// (the edition's network-manager, row 1016's ap-secondary-channel-below.patch); Debian's 1.58 asks above only, so there
+// such a channel starts at 20 MHz (set by the program from the installed network-manager)
+pub var nm_secondary_below: bool = false;
+
 pub fn widthFor(table: []const Channel, nets: []const Network, channel: u32, card_max: u32) u32 {
     if (!is5GHz(channel)) return 20;
-    if (secondaryAboveOnly(channel)) return 20;
+    if (!nm_secondary_below and secondaryAboveOnly(channel)) return 20;
     const ch = findChannel(table, channel) orelse return 20;
     if (card_max >= 80 and ch.vht80) {
         if (blockStart(channel, 80)) |s| if (s != 165 and blockFree(table, nets, s, 80)) return 80;
@@ -300,6 +305,21 @@ test "a card limited to 40 MHz, or a block not wholly free, narrows the width" {
     try std.testing.expectEqual(@as(u32, 40), widthFor(&t, &one, 157, 80));
 }
 
+test "with the edition's NetworkManager the upper member of a pair is as wide as its block" {
+    var t: [9]Channel = undefined;
+    for ([_]u32{ 36, 40, 44, 48, 149, 153, 157, 161, 165 }, 0..) |c, i| t[i] = .{ .number = c, .usable = true };
+    nm_secondary_below = true;
+    defer nm_secondary_below = false;
+    try std.testing.expectEqual(@as(u32, 80), widthFor(&t, &.{}, 161, 80));
+    try std.testing.expectEqual(@as(u32, 80), widthFor(&t, &.{}, 48, 80));
+    try std.testing.expectEqual(@as(u32, 40), widthFor(&t, &.{}, 161, 40));
+    // 165 has no block of 40 MHz the card offers here (169 not offered): 20 either way
+    try std.testing.expectEqual(@as(u32, 20), widthFor(&t, &.{}, 165, 80));
+    nm_secondary_below = false;
+    try std.testing.expectEqual(@as(u32, 20), widthFor(&t, &.{}, 161, 80));
+    try std.testing.expectEqual(@as(u32, 20), widthFor(&t, &.{}, 48, 80));
+}
+
 test "a frequency outside 2.4 and 5 GHz is no channel" {
     try std.testing.expectEqual(@as(u32, 0), channelOf(902));
     try std.testing.expectEqual(@as(u32, 0), channelOf(5955));
@@ -407,6 +427,46 @@ test "devices that asked: the highest free channel every one of them named" {
     try std.testing.expect(chooseFor(t, nets, true, &.{}, 80, &[_]u32{ 52, 56 }) == null);
     // a move stays inside the named channels: 165 failed, then 161
     try std.testing.expectEqual(@as(u32, 161), chooseFor(t, nets, true, &.{165}, 80, &old_phone).?.channel);
+}
+
+// The A10's QCA9377: an offer with holes (40 and 44 without 36 and 48, 157 and 165 without 149, 153 and 161). The
+// fixture states 157 at 17 and 165 at 100; 40 and 44 were covered at a signal not kept, so every value it could have
+// had (18 to 100) is tried.
+test "the A10's QCA9377 offer: 157, at 20 MHz, whatever covered 40 and 44" {
+    const fixture = @embedFile("testdata/a10-qca9377-2026-12-01.txt");
+    try std.testing.expect(std.mem.indexOf(u8, fixture, "channel 157: covered by 1 networks, the strongest at signal 17 of 100") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fixture, "channel 165: covered by 1 networks, the strongest at signal 100 of 100") != null);
+    var t: [15]Channel = undefined;
+    for (0..11) |i| t[i] = .{ .number = @intCast(i + 1), .usable = true };
+    for ([_]u32{ 40, 44, 157, 165 }, 11..) |c, i| t[i] = .{ .number = c, .usable = true };
+    var s40: u8 = 18;
+    while (s40 <= 100) : (s40 += 1) {
+        var s44: u8 = 18;
+        while (s44 <= 100) : (s44 += 1) {
+            const nets = [_]Network{
+                .{ .freq = freqOf(40), .width = 20, .strength = s40 },
+                .{ .freq = freqOf(44), .width = 20, .strength = s44 },
+                .{ .freq = freqOf(157), .width = 20, .strength = 17 },
+                .{ .freq = freqOf(165), .width = 20, .strength = 100 },
+            };
+            const c = choose(&t, &nets, true, &.{}, 80).?;
+            try std.testing.expectEqual(@as(u32, 157), c.channel);
+            try std.testing.expectEqual(Kind.covered, c.kind);
+            try std.testing.expectEqual(@as(u8, 17), c.strongest);
+            // 153 is not offered, so 157 has no 40 MHz pair: 20 MHz, as the card served it
+            try std.testing.expectEqual(@as(u32, 20), c.width);
+        }
+    }
+    // with nothing around, the same offer: 165, then 157, 44, 40, each at 20 MHz (no block is whole on this card)
+    const order = [_]u32{ 165, 157, 44, 40 };
+    var failed: [order.len]u32 = undefined;
+    for (order, 0..) |want, i| {
+        const c = choose(&t, &.{}, true, failed[0..i], 80).?;
+        try std.testing.expectEqual(want, c.channel);
+        try std.testing.expectEqual(@as(u32, 20), c.width);
+        failed[i] = c.channel;
+    }
+    try std.testing.expect(choose(&t, &.{}, true, &failed, 80) == null);
 }
 
 test "2.4 GHz: 1, 6 and 11 only, a neighbour within 4 channels covers" {

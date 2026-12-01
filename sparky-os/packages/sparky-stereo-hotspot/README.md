@@ -41,12 +41,17 @@ On a kernel without it, an MT7921 or MT7922 card keeps its power saving while it
 ## Commands
 
 - `sparky-stereo-hotspot choose [--iface IF]`: the dry run; what a start would choose now, from the card's own scan, channel by channel; changes nothing.
-- `sparky-stereo-hotspot status [--iface IF]`: the last start's choice and its reason.
+- `sparky-stereo-hotspot status [--iface IF]`: what is, as `state=`: `up` (the start's choice and its reason), `stopped` (the hotspot is off, where it was; the last start's lines apart), `refused` (a start refused since the last one that worked, with its sentence), `other` (another program's hotspot), `none` (no start since boot).
 - `sparky-stereo-hotspot stop [--iface IF]`: stops the hotspot this program started.
+- `sparky-stereo-hotspot channels [--iface IF]`: what this card may serve here: its channels, widths and 802.11 generations.
+- `sparky-stereo-hotspot cable check`: whether the USB cable can carry the link here (a driver for a device's USB network in the running kernel, NetworkManager answering); exit 4 and why when it cannot.
+- `sparky-stereo-hotspot cable [--iface IF]`: the cable as the link, when no Wi-Fi works for both: waits up to 5 minutes for a device's USB network (Android's USB tethering, rndis_host or cdc_ncm; an iPhone's, ipheth) and brings it up with an address from the device, never its default route and metered, in a volatile profile that goes with the cable; one that carries this computer's internet is taken only when it appeared after the request or announced itself metered (DHCP option 43 `ANDROID_METERED`); prints `address=` (this computer on the cable) and `gateway=` (the device).
+
+The width: with the edition's network-manager (its version carries `+stereo3d`, `ap-secondary-channel-below.patch`) a channel that is the upper member of its 40 MHz pair (40, 48, 153, 161 ...) is asked as wide as its block is free; with Debian's, which can only ask for the secondary channel above, such a channel starts at 20 MHz. Either way the width the card really serves is read back and is the one said.
 
 ## Files
 
-- `/usr/bin/sparky-stereo-hotspot`, `/usr/libexec/sparky-stereo-hotspot/pkexec-hotspot` (start and stop only)
+- `/usr/bin/sparky-stereo-hotspot`, `/usr/libexec/sparky-stereo-hotspot/pkexec-hotspot` (start, stop and cable only)
 - `/usr/lib/NetworkManager/dispatcher.d/90-sparky-stereo-hotspot`, `/usr/lib/systemd/system/sparky-stereo-hotspot@.service`
 - `/usr/share/polkit-1/actions/org.sparkylinux.sparkystereo.hotspot.policy`, `/usr/lib/tmpfiles.d/sparky-stereo-hotspot.conf`
 - `/usr/lib/systemd/catalog/sparky-stereo-hotspot.*.catalog`: the messages, from `lang/`

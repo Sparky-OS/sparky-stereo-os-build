@@ -3,5 +3,15 @@ kdeconnect (26.04.3-2+stereo3d5) unstable; urgency=medium
   * A paired device asks this computer for a link before a stream: the
     network both are on when the device's link there is good, else the
     edition's hotspot on a channel the device named, answered to that device
-    only with its name and password; no Wi-Fi both can use is answered with
-    the USB cable. The plugin never asks for a pairing. (row 1016)
+    only with its name and password; when no Wi-Fi both can use exists, the
+    USB cable, named only when it can carry the link here, then brought up as
+    the link, with this computer's address on it. The end of the casting
+    stops the hotspot, also after the device's link dropped and came back. The
+    plugin never asks for a pairing. kdeconnect depends on
+    sparky-stereo-hotspot (>= 0.1.4), which starts the hotspot and the cable.
+    (row 1016)
+  * LAN links carry upstream's two fixes by Albert Vaca Cintora: our identity is
+    written after the handler that reads the peer's is connected (0a0da9a5), and
+    packets that arrived together with the identity are read at once (580f7de2);
+    a device's first request after its link came up waited for its next packet
+    before (row 1016)

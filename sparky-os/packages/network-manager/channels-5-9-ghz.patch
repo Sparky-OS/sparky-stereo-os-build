@@ -1,0 +1,52 @@
+Description: the 5.9 GHz channels 169, 173 and 177 in the 5 GHz channel table
+ A Wi-Fi profile on channel 169, 173 or 177 is refused ("802-11-wireless.channel: '177' is not a valid
+ channel"): the 5 GHz table (rewritten upstream in 499427a84e, "wifi: update the list of 5GHz channels",
+ which Debian's 1.58.1 carries) ends at 165, although get_ap_params() already centres the 80 MHz block
+ 165-177 on channel 171, and cards such as MediaTek's MT7922 offer 169 to 177 where the regulatory domain
+ allows an access point there (the kernel's channel list decides that, not this table). The three
+ channels join the table in upstream's layout; the hotspot's default channels are unchanged.
+ Test: test_nm_utils_wifi_ghz_freqs (every table entry both ways, and 169 and 177 valid).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 1016)
+Bug: none found: GitLab issues and merge requests searched for U-NII-4, UNII-4, 5.9 GHz, channel 169 and channel 177 (2026-12-01)
+Forwarded: no
+Last-Update: 2026-12-01
+Assisted-by: Claude Opus 5.5 via Claude Code
+
+--- a/src/libnm-core-impl/nm-utils.c
++++ b/src/libnm-core-impl/nm-utils.c
+@@ -3735,6 +3735,11 @@
+     {161, 5805},
+     {165, 5825},
+ 
++    /* UNII-4: the 5.9 GHz channels; their 80 MHz block (165-177) is in get_ap_params() already */
++    {169, 5845},
++    {173, 5865},
++    {177, 5885},
++
+     /* 4.9 GHz Public Safety Band (802.11y/j) */
+     {183, 4915},
+     {184, 4920},
+@@ -3750,7 +3755,7 @@
+ static const guint table_5ghz_freqs[G_N_ELEMENTS(table_5ghz)] = {
+     5160, 5180, 5200, 5220, 5240, 5260, 5280, 5300, 5320, 5500, 5520, 5540,
+     5560, 5580, 5600, 5620, 5640, 5660, 5680, 5700, 5720, 5745, 5765, 5785,
+-    5805, 5825, 4915, 4920, 4925, 4935, 4940, 4945, 4960, 4980, 0,
++    5805, 5825, 5845, 5865, 5885, 4915, 4920, 4925, 4935, 4940, 4945, 4960, 4980, 0,
+ };
+ 
+ static const struct cf_pair table_2ghz[] = {{1, 2412},
+--- a/src/libnm-core-impl/tests/test-general.c
++++ b/src/libnm-core-impl/tests/test-general.c
+@@ -11269,6 +11269,11 @@
+ {
+     _do_wifi_ghz_freqs(nm_utils_wifi_2ghz_freqs(), "bg");
+     _do_wifi_ghz_freqs(nm_utils_wifi_5ghz_freqs(), "a");
++
++    /* the 5.9 GHz channels (UNII-4), a hotspot's channel where the regulatory domain allows them */
++    g_assert(nm_utils_wifi_is_channel_valid(169, "a"));
++    g_assert(nm_utils_wifi_is_channel_valid(177, "a"));
++    g_assert_cmpint(nm_utils_wifi_channel_to_freq(177, "a"), ==, 5885);
+     _do_wifi_ghz_freqs(nm_utils_wifi_6ghz_freqs(), "6GHz");
+ }
+ 

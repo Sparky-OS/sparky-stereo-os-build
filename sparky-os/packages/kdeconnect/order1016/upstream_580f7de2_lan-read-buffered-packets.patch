@@ -1,0 +1,25 @@
+Description: LanDeviceLink: process packets that arrived together with the identity
+ Packets the peer sent right after its identity are already buffered when the link takes the socket and trigger no
+ readyRead, so they waited for the next packet (measured in row 1016: a paired device's request sent right after
+ its link came up was never answered).
+Author: Albert Vaca Cintora
+Origin: upstream, https://invent.kde.org/network/kdeconnect-kde/-/commit/580f7de266a664ccd69ea3280ca79e2028fa5739
+Applied-Upstream: 580f7de266a664ccd69ea3280ca79e2028fa5739 (master, 2026-11-16)
+Last-Update: 2026-12-01
+---
+diff --git a/core/backends/lan/landevicelink.cpp b/core/backends/lan/landevicelink.cpp
+index d7f1552..443ef17 100644
+--- a/core/backends/lan/landevicelink.cpp
++++ b/core/backends/lan/landevicelink.cpp
+@@ -38,6 +38,11 @@ void LanDeviceLink::reset(QSslSocket *socket)
+ 
+     connect(socket, &QAbstractSocket::disconnected, this, &QObject::deleteLater);
+     connect(socket, &QAbstractSocket::readyRead, this, &LanDeviceLink::dataReceived);
++
++    if (socket->bytesAvailable() > 0) {
++        // Packets that arrived together with the identity packet are already buffered and won't trigger readyRead
++        QMetaObject::invokeMethod(this, &LanDeviceLink::dataReceived, Qt::QueuedConnection);
++    }
+ }
+ 
+ QHostAddress LanDeviceLink::hostAddress() const

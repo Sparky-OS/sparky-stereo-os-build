@@ -8,3 +8,9 @@ Where those may not be relaxed, these scripts run the catalogue-rebuilds recipe'
 
 Settings: `DOCKER_HOST`, `PREFIX` (container names), `CONTAINER_IDS` (a file collecting their IDs), `SCRATCH`, `BUILD_IMAGE`, `TOOLS_IMAGE`, `INITRD_DIR`.
 First used for plasma-nm 4:6.7.4-2+stereo3d3+lc1 (row 1016).
+
+`recipe-in-guest.sh RECIPE_DIR WORK SOURCE_DIR DSC` does the same for a per-package recipe that takes `SOURCE_DSC`, `BUILD_ROOT`, `OUT`, `LEAN_TOOLKIT`, `SPARKY_LC_ARCHIVE_CONFIG` and `SPARKY_LC_SCRATCH` (as kf6-networkmanager-qt's and network-manager's do), with `SPARKY_PUBLISHED_TREE` (at `/repo` for the link gate), `SPARKY_LC_ARCHIVE_DIR` and `SPARKY_BUILD_IMAGE`: the guest installs the source's build dependencies, bubblewrap and what Lean Code's source preparation adds (gcc, node-acorn, nodejs, perl, python3, python3-yaml), and runs the recipe as an ordinary user with nothing on its standard input (in the guest it would be the serial console, where a prompt such as dch's waits for ever); both runners give the guest no IPv6 (`-netdev user,ipv6=off`), which Docker's bridge could not route; the guest's init runs the input share's `run.sh` when there is one, else the catalogue's inner script.
+First used for network-manager 1.58.1-1+stereo3d1+lc1 (row 1016).
+
+`twin-in-guest.sh RECIPE_DIR WORK AMD64_OUT PREVIOUS_DIR` builds a recipe's i386 twin from the amd64 build's +lc1 source package in an i386 build guest (`buildguest-build.sh SCRATCH KERNEL_DEB buildguest-i386` with `PLATFORM=linux/386` and an i386 `BUILD_IMAGE`: the edition's 64-bit kernel runs the 32-bit root, `CONFIG_IA32_EMULATION`); the recipe brings its steps as `build-i386-in-container.sh` (the ones its `build-i386.sh` runs in an i386 container) and the comparison of the twins as `check-twins.py`, which runs at the end.
+First used for network-manager's i386 packages (row 1016).

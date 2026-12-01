@@ -27,10 +27,13 @@ mkdir -p "$WORK/bin" "$D/usr/bin" "$D/usr/libexec/$PACKAGE" "$D/usr/lib/NetworkM
 JOBS=${JOBS:-4}
 # the channel rule's own tests first: a build whose rule fails its measured cases is not made
 (cd "$HERE/src" && "$ZIG" test rule.zig -j"$JOBS") 2>&1 | grep -v '^info: threads'
-# -mcpu=baseline, as the problems engine: an older processor must run what a newer one built (ORDER 658)
+# -mcpu=baseline, as the problems engine: an older processor must run what a newer one built (ORDER 658);
+# an explicit target, so Zig links its own glibc startup files and the program is the same whatever the build image
+# holds (a native target took libc6-dev's when it was installed: .init and .fini and another ABI tag, 320 bytes apart)
 for entry in main:$PACKAGE pkexec-hotspot:pkexec-hotspot; do
 	(cd "$HERE/src" && "$ZIG" build-exe "${entry%%:*}.zig" -lc -lsystemd -L"$SSP" -lsparky-stereo-problems -rpath "$SSP" \
-		-O ReleaseSafe -mcpu=baseline -j"$JOBS" --name "${entry#*:}" -femit-bin="$WORK/bin/${entry#*:}") 2>&1 | grep -v '^info: threads' || :
+		-target x86_64-linux-gnu.2.36 -L/usr/lib/$MULTIARCH -O ReleaseSafe -mcpu=baseline -j"$JOBS" --name "${entry#*:}" \
+		-femit-bin="$WORK/bin/${entry#*:}") 2>&1 | grep -v '^info: threads' || :
 	[ -x "$WORK/bin/${entry#*:}" ] || { echo "the Zig build of ${entry%%:*}.zig failed" >&2; exit 1; }
 done
 python3 "$HERE/../../repo/cpu-baseline.py" "$WORK/bin/$PACKAGE" "$WORK/bin/pkexec-hotspot" >/dev/null
@@ -81,6 +84,11 @@ set -e
 if [ "$1" = "configure" ] && [ -d /run/systemd/system ]; then
 	sparky-stereo-problems run --machine sparky-stereo-hotspot tmpfiles LOCAL28 -- systemd-tmpfiles --create sparky-stereo-hotspot.conf || :
 	sparky-stereo-problems run --machine sparky-stereo-hotspot systemd-reload LOCAL28 -- systemctl daemon-reload || :
+	# an upgrade: the life of every hotspot that is up starts again on the new program (found on the station, 0.1.3:
+	# the unit kept the old process until restarted by hand)
+	if [ -n "$2" ]; then
+		sparky-stereo-problems run --machine sparky-stereo-hotspot restart-lives LOCAL28 -- systemctl try-restart 'sparky-stereo-hotspot@*.service' || :
+	fi
 fi
 exit 0
 EOS

@@ -64,8 +64,10 @@ p.write_text('\n\n'.join(stanzas))
 CONTROL
 fi
 # the translations, last in the series
-cp "/toolkit/translations/$PATCH" t/debian/patches/
-echo "$PATCH" >> t/debian/patches/series
+if [ "$PATCH" != - ]; then
+	cp "/toolkit/translations/$PATCH" t/debian/patches/
+	echo "$PATCH" >> t/debian/patches/series
+fi
 # every patch of the series applies on the tarball (dpkg-source applies and unapplies the series)
 (cd t && dpkg-source --before-build . && dpkg-source --after-build .)
 python3 - <<'CHANGELOG'

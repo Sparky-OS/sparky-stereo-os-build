@@ -4,6 +4,8 @@
 # this lane's brief forbids; a QEMU guest with the edition's own kernel gives bubblewrap a real kernel instead, and the
 # container that runs QEMU stays confined (only /dev/kvm passed).
 # usage: buildguest-build.sh SCRATCH KERNEL_DEB [OUT]   (writes SCRATCH/OUT/{root.ext4,initrd.gz,vmlinuz,BUILD-INFO})
+# PLATFORM (default linux/amd64) is the root's architecture: linux/386 gives the i386 root an i386 twin is built in
+# (twin-in-guest.sh); the edition kernel runs 32-bit programs (CONFIG_IA32_EMULATION), so the same kernel boots it.
 # The root is ${BUILD_IMAGE:?a debian:testing image with build-essential and python3} (Debian testing at the snapshot of 2026-11-23 with build-essential and python3) plus
 # devscripts (the recipe names it), bubblewrap, iproute2 and kmod, and the kernel's modules; /sbin/init is the build
 # script below (the guest exists to run one recipe build and power off). Containers: ${PREFIX}-bgroot, ${PREFIX}-bgimg.
@@ -18,7 +20,7 @@ uid=$(id -u); gid=$(id -g)
 note_id() { docker inspect -f '{{.Id}}' "$1" >>"$CONTAINER_IDS"; }
 
 docker rm -f ${PREFIX}-bgroot >/dev/null 2>&1 || true
-docker run -d --name ${PREFIX}-bgroot --ulimit core=1 --cpus 4 --platform linux/amd64 \
+docker run -d --name ${PREFIX}-bgroot --ulimit core=1 --cpus 4 --platform "${PLATFORM:-linux/amd64}" \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$(cd "$(dirname "$0")/.." && pwd)/https-only-apt.sh":/run/https-only-apt.sh:ro \
 	-v "$deb":/run/image.deb:ro -v "$(cd "$(dirname "$0")" && pwd)/buildguest-init.sh":/run/buildguest-init.sh:ro ${BUILD_IMAGE:?a debian:testing image with build-essential and python3} sh -c '
 set -e
@@ -68,7 +70,7 @@ note_id ${PREFIX}-bgimg
 docker rm ${PREFIX}-bgimg >/dev/null
 rm -f "$G/root.tar"
 {
-	echo "built $(date -u +%FT%TZ) from ${BUILD_IMAGE:?a debian:testing image with build-essential and python3} and $(basename "$deb") ($(sha256sum "$deb" | cut -c1-64))"
+	echo "built $(date -u +%FT%TZ) from ${BUILD_IMAGE:?a debian:testing image with build-essential and python3} (${PLATFORM:-linux/amd64}) and $(basename "$deb") ($(sha256sum "$deb" | cut -c1-64))"
 	sha256sum "$G/root.ext4" "$G/initrd.gz" "$G/vmlinuz" | sed "s#$G/##"
 	cat "$G/PACKAGES" 2>/dev/null
 } >"$G/BUILD-INFO"

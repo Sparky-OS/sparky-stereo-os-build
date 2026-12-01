@@ -28,7 +28,13 @@ PREV=$(cd "$4" && pwd)
 ENTRY=$(cd "$(dirname "$5")" && pwd)/$(basename "$5")
 PATCH=$6
 PLAIN_OPTIONS=${7:-}
-[ -f "$HERE/../../translations/$PATCH" ] || { echo "no sparky-os/translations/$PATCH" >&2; exit 1; }
+# "-": no translation patch (a code half whose strings live in its own files, such as a plugin's JSON); then
+# CODE_PATCH must name the code half
+if [ "$PATCH" = - ]; then
+	[ -n "${CODE_PATCH:-}" ] || { echo "PATCH - needs CODE_PATCH (nothing would be built)" >&2; exit 1; }
+else
+	[ -f "$HERE/../../translations/$PATCH" ] || { echo "no sparky-os/translations/$PATCH" >&2; exit 1; }
+fi
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 # build.sh's checksum step, verbatim in effect: SHA256SUMS in SOURCE_DIR, else the published Sources
 DSC_SHA256=$(awk -v d="$DSC" '{n=$2; sub(/^\*/, "", n)} NF == 2 && n == d {print $1; exit}' "$SRC/SHA256SUMS" 2>/dev/null || true)
@@ -79,7 +85,7 @@ docker run -d --name "$name" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)"
 	${TOOLS_IMAGE:?an image with qemu-system-x86} qemu-system-x86_64 -enable-kvm -cpu host -m 8192 -smp 4 -nographic -no-reboot \
 	-kernel /g/vmlinuz -initrd /g/initrd.gz -append "console=ttyS0 root=/dev/vda rw panic=-1" \
 	-drive file=/r/root.ext4,if=virtio,format=raw \
-	-netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+	-netdev user,id=n0,ipv6=off -device virtio-net-pci,netdev=n0 \
 	-virtfs local,path=/in,mount_tag=in,security_model=none,readonly=on \
 	-virtfs local,path=/out,mount_tag=out,security_model=none \
 	-virtfs local,path=/src,mount_tag=src,security_model=none,readonly=on \

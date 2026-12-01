@@ -5,8 +5,14 @@ Description: A paired device asks for a link: the network both are on, or the ed
  link there is not limited (under 100 Mbit/s or at or under -73 dBm is limited, the Flat Headset app's boundary),
  else starts sparky-stereo-hotspot through pkexec with KDE's own hotspot settings and the device's line, and
  answers that device only (kdeconnect.hotspot) with the name, the security, the password, the band, the channel,
- the width, the generations and this card's own offer; no Wi-Fi both can use is answered with the USB cable
- (Daniel, 2026-12-01: "no compatible wifi, please connect usb cable"). A stop request stops the hotspot it started.
+ the width, the generations, this card's own offer and this computer's address on the hotspot. When no Wi-Fi
+ both can use exists (Daniel, 2026-12-01: "no compatible wifi, please connect usb cable"), the answer is the USB
+ cable only when sparky-stereo-hotspot says it can carry the link here, else no-path with both sentences; the
+ engine's cable verb then brings the device's USB network up as the link and the device is told cable-up with
+ this computer's address on it. A person's own choice of the cable goes the same way. A stop request stops the
+ hotspot its device's request started, also after the device's link dropped and came back (KDE Connect makes a
+ device's plugins again then; the record is one file per device in the session's runtime folder), when the last
+ device that asked for it ends.
  KDE Connect's core gives no plugin a packet of an unpaired device; the plugin never asks for a pairing. Test:
  tests/hotspotplugintest.cpp (KDE Connect's TestDevice, PluginLoader and the core's own receiving slot).
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
@@ -182,10 +188,10 @@ index 0000000..d8b7050
 +}
 diff --git a/plugins/hotspot/hotspotplugin.cpp b/plugins/hotspot/hotspotplugin.cpp
 new file mode 100644
-index 0000000..5998d9e
+index 0000000..b8ad1e9
 --- /dev/null
 +++ b/plugins/hotspot/hotspotplugin.cpp
-@@ -0,0 +1,258 @@
+@@ -0,0 +1,359 @@
 +/**
 + * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 + *
@@ -201,7 +207,10 @@ index 0000000..5998d9e
 +#include <KSharedConfig>
 +#include <KUser>
 +
++#include <QDir>
++#include <QFile>
 +#include <QRandomGenerator>
++#include <QStandardPaths>
 +
 +#include <core/device.h>
 +
@@ -257,6 +266,29 @@ index 0000000..5998d9e
 +    return s;
 +}
 +
++QStringList sayLines(const QString &text)
++{
++    QStringList said;
++    const QStringList lines = text.split(QLatin1Char('\n'));
++    for (const QString &line : lines) {
++        if (line.startsWith(QLatin1String("say="))) {
++            said << line.mid(4);
++        }
++    }
++    return said;
++}
++
++// Which paired devices' requests started the hotspot that is up, one empty file per device id. It is kept outside the
++// plugin because KDE Connect deletes a device's plugins whenever its link drops (Device::reloadPlugins), and a phone's
++// link drops when it moves to the hotspot; the stop at the end of the casting comes to a new plugin. It lives as long as
++// the session (XDG_RUNTIME_DIR), like the hotspot itself.
++QDir startedFor()
++{
++    QDir dir(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/kdeconnect-hotspot"));
++    dir.mkpath(QStringLiteral("."));
++    return dir;
++}
++
 +QVariantList numbers(const QString &text)
 +{
 +    QVariantList list;
@@ -276,6 +308,9 @@ index 0000000..5998d9e
 +{
 +    if (m_engine) {
 +        m_engine->kill();
++    }
++    if (m_cable) {
++        m_cable->kill();
 +    }
 +}
 +
@@ -361,10 +396,26 @@ index 0000000..5998d9e
 +    const HotspotPath::Report report = HotspotPath::reportFrom(np.get<QVariantMap>(QStringLiteral("link")));
 +    const HotspotPath::Decision decision = HotspotPath::choose(report, personChose, chosen);
 +    qCInfo(KDECONNECT_PLUGIN_HOTSPOT) << device()->name() << "path" << HotspotPath::name(decision.path) << ":" << decision.reason;
-+    if (decision.path != HotspotPath::Path::Hotspot) {
-+        answer({{QStringLiteral("state"), HotspotPath::name(decision.path)},
-+                {QStringLiteral("path"), HotspotPath::name(decision.path)},
++    if (decision.path == HotspotPath::Path::Shared) {
++        answer({{QStringLiteral("state"), QStringLiteral("shared")},
++                {QStringLiteral("path"), QStringLiteral("shared")},
 +                {QStringLiteral("reason"), decision.reason}});
++        return;
++    }
++    if (decision.path == HotspotPath::Path::Usb) {
++        // the person chose the cable: named only when it can work here (sparky-stereo-hotspot cable check)
++        QProcess check;
++        check.start(cliProgram(), {QStringLiteral("cable"), QStringLiteral("check")});
++        const bool ran = check.waitForFinished(10000) && check.exitStatus() == QProcess::NormalExit;
++        const QStringList said = sayLines(QString::fromUtf8(check.readAllStandardOutput()));
++        if (ran && check.exitCode() == 0) {
++            answer({{QStringLiteral("state"), QStringLiteral("usb")}, {QStringLiteral("path"), QStringLiteral("usb")},
++                    {QStringLiteral("reason"), decision.reason}, {QStringLiteral("message"), said.join(QLatin1Char(' '))}});
++            startCable();
++        } else {
++            answer({{QStringLiteral("state"), QStringLiteral("no-path")}, {QStringLiteral("path"), QStringLiteral("usb")},
++                    {QStringLiteral("reason"), decision.reason}, {QStringLiteral("message"), said.join(QLatin1Char(' '))}});
++        }
 +        return;
 +    }
 +    const QStringList command = engineCommand(QStringLiteral("start"));
@@ -372,6 +423,7 @@ index 0000000..5998d9e
 +    m_engine->setProcessChannelMode(QProcess::SeparateChannels);
 +    connect(m_engine, &QProcess::finished, this, [this, reason = decision.reason](int code, QProcess::ExitStatus status) {
 +        QVariantMap body{{QStringLiteral("path"), QStringLiteral("hotspot")}, {QStringLiteral("reason"), reason}};
++        QString cable;
 +        const QStringList lines = QString::fromUtf8(m_engine->readAllStandardOutput()).split(QLatin1Char('\n'));
 +        QStringList said;
 +        for (const QString &line : lines) {
@@ -385,8 +437,10 @@ index 0000000..5998d9e
 +                said << value;
 +            } else if (key == QLatin1String("channel") || key == QLatin1String("width")) {
 +                body.insert(key, value.toInt());
-+            } else if (key == QLatin1String("band")) {
++            } else if (key == QLatin1String("band") || key == QLatin1String("address")) {
 +                body.insert(key, value);
++            } else if (key == QLatin1String("cable")) {
++                cable = value;
 +            } else if (key == QLatin1String("standards")) {
 +                body.insert(key, value.split(QLatin1Char(' '), Qt::SkipEmptyParts));
 +            }
@@ -394,7 +448,10 @@ index 0000000..5998d9e
 +        body.insert(QStringLiteral("message"), said.join(QLatin1Char(' ')));
 +        if (status == QProcess::NormalExit && code == 0) {
 +            const Settings s = kdeHotspotSettings();
-+            m_startedHere = true;
++            QFile record(startedFor().filePath(device()->id()));
++            if (!record.open(QIODevice::WriteOnly)) {
++                qCWarning(KDECONNECT_PLUGIN_HOTSPOT) << "cannot keep that" << device()->name() << "started the hotspot:" << record.errorString();
++            }
 +            body.insert(QStringLiteral("state"), QStringLiteral("up"));
 +            body.insert(QStringLiteral("ssid"), s.name);
 +            body.insert(QStringLiteral("security"), s.password.isEmpty() ? QStringLiteral("open") : QStringLiteral("wpa-psk"));
@@ -402,8 +459,9 @@ index 0000000..5998d9e
 +        } else if (status == QProcess::NormalExit && code == 3) {
 +            // no Wi-Fi both can use, or the device could not say: the cable (Daniel: "no compatible wifi, please
 +            // connect usb cable")
-+            body.insert(QStringLiteral("state"), QStringLiteral("no-compatible"));
++            // and the engine said whether the cable can carry the link here: it is named only then (continuation 3)
 +            body.insert(QStringLiteral("path"), QStringLiteral("usb"));
++            body.insert(QStringLiteral("state"), cable == QLatin1String("possible") ? QStringLiteral("usb") : QStringLiteral("no-path"));
 +        } else {
 +            body.insert(QStringLiteral("state"), QStringLiteral("failed"));
 +            if (said.isEmpty()) {
@@ -412,24 +470,73 @@ index 0000000..5998d9e
 +        }
 +        m_engine->deleteLater();
 +        m_engine = nullptr;
++        const bool takeCable = body.value(QStringLiteral("state")).toString() == QLatin1String("usb");
 +        answer(body);
++        if (takeCable) {
++            startCable();
++        }
 +    });
 +    m_engine->start(command.first(), command.mid(1));
 +    m_engine->write(requestLines(np).join(QLatin1Char('\n')).toUtf8() + '\n');
 +    m_engine->closeWriteChannel();
 +}
 +
++// The cable as the link (sparky-stereo-hotspot cable, through pkexec): it waits for the device's USB network, brings it
++// up with an address from the device and never its default route, and says where the device is; this device is told
++// when it is up, with this computer's address on the cable, so the stream goes there
++void HotspotPlugin::startCable()
++{
++    if (m_cable) {
++        return;
++    }
++    const QStringList command = engineCommand(QStringLiteral("cable"));
++    m_cable = new QProcess(this);
++    connect(m_cable, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
++        const QString text = QString::fromUtf8(m_cable->readAllStandardOutput());
++        QVariantMap body{{QStringLiteral("path"), QStringLiteral("usb")}, {QStringLiteral("message"), sayLines(text).join(QLatin1Char(' '))}};
++        const QStringList lines = text.split(QLatin1Char('\n'));
++        for (const QString &line : lines) {
++            if (line.startsWith(QLatin1String("address="))) {
++                body.insert(QStringLiteral("address"), line.mid(8));
++            } else if (line.startsWith(QLatin1String("iface="))) {
++                body.insert(QStringLiteral("interface"), line.mid(6));
++            }
++        }
++        body.insert(QStringLiteral("state"),
++                    status != QProcess::NormalExit ? QStringLiteral("failed")
++                        : code == 0               ? QStringLiteral("cable-up")
++                        : code == 5               ? QStringLiteral("cable-absent")
++                        : code == 4               ? QStringLiteral("no-path")
++                                                  : QStringLiteral("failed"));
++        m_cable->deleteLater();
++        m_cable = nullptr;
++        answer(body);
++    });
++    m_cable->start(command.first(), command.mid(1));
++}
++
 +// The end of the casting: the hotspot this plugin started for this device stops; the device goes back to its own
-+// network by itself (Daniel, 2026-11-29: "achivable by simply disabling the hotspot")
++// network by itself (Daniel, 2026-11-29: "achivable by simply disabling the hotspot"); a cable still awaited is not
 +void HotspotPlugin::stop()
 +{
-+    if (!m_startedHere) {
++    if (m_cable) {
++        m_cable->kill();
++    }
++    QDir started = startedFor();
++    if (!started.exists(device()->id())) {
++        // nothing this device asked for is up (the person's own hotspot, or one already stopped): left as it is
++        answer({{QStringLiteral("state"), QStringLiteral("stopped")}});
++        return;
++    }
++    started.remove(device()->id());
++    if (!started.entryList(QDir::Files).isEmpty()) {
++        // another paired device's casting still uses it: it stops when the last one ends
++        qCInfo(KDECONNECT_PLUGIN_HOTSPOT) << device()->name() << "ended; the hotspot stays for" << started.entryList(QDir::Files).size() << "more";
 +        answer({{QStringLiteral("state"), QStringLiteral("stopped")}});
 +        return;
 +    }
 +    const QStringList command = engineCommand(QStringLiteral("stop"));
 +    const int code = QProcess::execute(command.first(), command.mid(1));
-+    m_startedHere = false;
 +    answer({{QStringLiteral("state"), code == 0 ? QStringLiteral("stopped") : QStringLiteral("failed")}});
 +}
 +
@@ -446,10 +553,10 @@ index 0000000..5998d9e
 +#include "moc_hotspotplugin.cpp"
 diff --git a/plugins/hotspot/hotspotplugin.h b/plugins/hotspot/hotspotplugin.h
 new file mode 100644
-index 0000000..0fa461c
+index 0000000..64fe89b
 --- /dev/null
 +++ b/plugins/hotspot/hotspotplugin.h
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,53 @@
 +/**
 + * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 + *
@@ -472,8 +579,9 @@ index 0000000..0fa461c
 +// not the link"; "the pc also might have different harware"): the device says what its Wi-Fi can use and how it is
 +// linked now; this computer keeps the network both are on when that link is good, else starts the edition's hotspot
 +// (sparky-stereo-hotspot, through pkexec, on the highest free channel the device named) and answers this device only
-+// with the name, the security, the password, the band, the channel, the width and the generations. When no Wi-Fi both
-+// can use exists, the answer says so and offers the USB cable. KDE Connect delivers packets only from paired devices
++// with the name, the security, the password, the band, the channel, the width, the generations and this computer's
++// address on the hotspot. When no Wi-Fi both can use exists, the answer says so and offers the USB cable only when it can
++// carry the link here; then the cable is brought up as the link and the device is told this computer's address on it. KDE Connect delivers packets only from paired devices
 +// (Device::privateReceivedPacket), and this plugin never asks for a pairing.
 +class HotspotPlugin : public KdeConnectPlugin
 +{
@@ -494,12 +602,13 @@ index 0000000..0fa461c
 +private:
 +    void start(const NetworkPacket &np);
 +    void stop();
++    void startCable();
 +    void answer(QVariantMap body);
 +    QVariantMap offer() const;
 +    QStringList requestLines(const NetworkPacket &np) const;
 +
 +    QPointer<QProcess> m_engine;
-+    bool m_startedHere = false;
++    QPointer<QProcess> m_cable;
 +};
 diff --git a/plugins/hotspot/kdeconnect_hotspot.json b/plugins/hotspot/kdeconnect_hotspot.json
 new file mode 100644
@@ -565,10 +674,10 @@ index 3e3cf8f..5dffc1e 100644
  endif()
 diff --git a/tests/hotspotplugintest.cpp b/tests/hotspotplugintest.cpp
 new file mode 100644
-index 0000000..57342c8
+index 0000000..932749b
 --- /dev/null
 +++ b/tests/hotspotplugintest.cpp
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,289 @@
 +/**
 + * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 + *
@@ -624,20 +733,24 @@ index 0000000..57342c8
 +    void initTestCase()
 +    {
 +        QVERIFY(m_dir.isValid());
++        // the plugin's record of which devices' requests started the hotspot lives for the session: none from an earlier run
++        QDir(QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/kdeconnect-hotspot")).removeRecursively();
 +        // the stand-in engine: keeps each request, answers by what the request says (as sparky-stereo-hotspot does)
 +        writeScript(QStringLiteral("engine"),
 +                    "#!/bin/sh\n"
 +                    "d=$(dirname \"$0\")\n"
 +                    "if [ \"$1\" = stop ]; then : >\"$d/stopped\"; exit 0; fi\n"
++                    "if [ \"$1\" = cable ]; then : >\"$d/cable-$(ls \"$d\" | grep -c '^cable-')\"; printf 'iface=usb0\\ncable=up\\ngateway=192.168.42.129\\naddress=192.168.42.20\\nsay=The USB cable carries the link.\\n'; exit 0; fi\n"
 +                    "n=$(ls \"$d\" | grep -c '^request-')\n"
 +                    "cat >\"$d/request-$n\"\n"
 +                    "if grep -qx 'device-channels=' \"$d/request-$n\"; then\n"
-+                    "  echo 'say=No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use.'; exit 3; fi\n"
++                    "  echo 'say=No compatible Wi-Fi: the device that asked could not say which Wi-Fi channels it can use.'; echo 'say=The USB cable cannot carry the link on this computer either.'; echo cable=impossible; exit 3; fi\n"
 +                    "if grep -qx 'device-channels=52 56' \"$d/request-$n\"; then\n"
-+                    "  echo 'say=No compatible Wi-Fi: the device that asked and this computer'\"'\"'s Wi-Fi card have no channel in common.'; exit 3; fi\n"
-+                    "printf 'channel=161\\nwidth=80\\nband=a\\nstandards=n ac ax\\nsay=The hotspot is on channel 161, 80 MHz wide: no other network covers it.\\n'\n");
++                    "  echo 'say=No compatible Wi-Fi: the device that asked and this computer'\"'\"'s Wi-Fi card have no channel in common.'; echo 'say=Connect the device with its USB cable.'; echo cable=possible; exit 3; fi\n"
++                    "printf 'channel=161\\nwidth=80\\nband=a\\nstandards=n ac ax\\naddress=10.42.0.1\\nsay=The hotspot is on channel 161, 80 MHz wide: no other network covers it.\\n'\n");
 +        writeScript(QStringLiteral("cli"),
 +                    "#!/bin/sh\n"
++                    "if [ \"$1\" = cable ]; then echo 'say=Connect the device with its USB cable.'; echo cable=possible; exit 0; fi\n"
 +                    "printf 'channels=1 6 11 36 40 44 48 149 153 157 161 165\\nwidths=20 40 80\\nstandards=n ac ax\\n'\n");
 +        qputenv("SPARKY_STEREO_HOTSPOT_ENGINE", m_dir.filePath(QStringLiteral("engine")).toUtf8());
 +        qputenv("SPARKY_STEREO_HOTSPOT_CLI", m_dir.filePath(QStringLiteral("cli")).toUtf8());
@@ -698,6 +811,7 @@ index 0000000..57342c8
 +                                        {QStringLiteral("link"),
 +                                         QVariantMap{{QStringLiteral("sharedNetwork"), true},
 +                                                     {QStringLiteral("wifi"), QVariantMap{{QStringLiteral("rxMbps"), 54}, {QStringLiteral("rssi"), -78}}}}}});
++        m_upAnswer = answer;
 +        QCOMPARE(answer.value(QStringLiteral("state")).toString(), QStringLiteral("up"));
 +        QCOMPARE(answer.value(QStringLiteral("channel")).toInt(), 161);
 +        QCOMPARE(answer.value(QStringLiteral("ssid")).toString(), QStringLiteral("test-hotspot"));
@@ -711,19 +825,43 @@ index 0000000..57342c8
 +        QVERIFY(engineRequest.contains(QStringLiteral("device-channels=36 40 44 48 149 153 157 161\n")));
 +    }
 +
-+    void noChannelInCommonOffersTheCable()
++    void noChannelInCommonOffersTheCableAndTakesIt()
 +    {
-+        const QVariantMap answer = ask({{QStringLiteral("channels"), QVariantList{52, 56}}, {QStringLiteral("path"), QStringLiteral("hotspot")}});
-+        QCOMPARE(answer.value(QStringLiteral("state")).toString(), QStringLiteral("no-compatible"));
-+        QCOMPARE(answer.value(QStringLiteral("path")).toString(), QStringLiteral("usb"));
-+        QVERIFY(answer.value(QStringLiteral("message")).toString().startsWith(QStringLiteral("No compatible Wi-Fi")));
++        const QList<QVariantMap> answers = askFor(2, {{QStringLiteral("channels"), QVariantList{52, 56}}, {QStringLiteral("path"), QStringLiteral("hotspot")}});
++        QCOMPARE(answers.size(), 2);
++        QCOMPARE(answers[0].value(QStringLiteral("state")).toString(), QStringLiteral("usb"));
++        QCOMPARE(answers[0].value(QStringLiteral("path")).toString(), QStringLiteral("usb"));
++        QVERIFY(answers[0].value(QStringLiteral("message")).toString().startsWith(QStringLiteral("No compatible Wi-Fi")));
++        QVERIFY(answers[0].value(QStringLiteral("message")).toString().contains(QStringLiteral("USB cable")));
++        // then the cable itself, brought up as the link, and this computer's address on it for the stream
++        QCOMPARE(answers[1].value(QStringLiteral("state")).toString(), QStringLiteral("cable-up"));
++        QCOMPARE(answers[1].value(QStringLiteral("address")).toString(), QStringLiteral("192.168.42.20"));
++        QCOMPARE(answers[1].value(QStringLiteral("interface")).toString(), QStringLiteral("usb0"));
++        QCOMPARE(cables(), 1);
 +    }
 +
-+    void aDeviceThatCannotSayGetsNoGuess()
++    void aDeviceThatCannotSayGetsNoGuessAndNoCableThatCannotWork()
 +    {
 +        const QVariantMap answer = ask({{QStringLiteral("link"), QVariantMap{{QStringLiteral("sharedNetwork"), false}}}});
-+        QCOMPARE(answer.value(QStringLiteral("state")).toString(), QStringLiteral("no-compatible"));
++        QCOMPARE(answer.value(QStringLiteral("state")).toString(), QStringLiteral("no-path"));
++        QVERIFY(answer.value(QStringLiteral("message")).toString().contains(QStringLiteral("cannot carry the link")));
 +        QVERIFY(readRequest(requests() - 1).contains(QStringLiteral("device-channels=\n")));
++        QTest::qWait(300);
++        QCOMPARE(cables(), 1);
++    }
++
++    void thePersonsCableIsTakenWhenItCanWork()
++    {
++        const QList<QVariantMap> answers = askFor(2, {{QStringLiteral("path"), QStringLiteral("usb")}});
++        QCOMPARE(answers.size(), 2);
++        QCOMPARE(answers[0].value(QStringLiteral("state")).toString(), QStringLiteral("usb"));
++        QCOMPARE(answers[1].value(QStringLiteral("state")).toString(), QStringLiteral("cable-up"));
++        QCOMPARE(cables(), 2);
++    }
++
++    void theHotspotAnswerHasThisComputersAddress()
++    {
++        QCOMPARE(m_upAnswer.value(QStringLiteral("address")).toString(), QStringLiteral("10.42.0.1"));
 +    }
 +
 +    void theEndOfTheCastingStopsIt()
@@ -734,10 +872,37 @@ index 0000000..57342c8
 +        QCOMPARE(m_device->getLastPacket()->get<QString>(QStringLiteral("state")), QStringLiteral("stopped"));
 +    }
 +
++    void aStopAfterTheLinkCameBackStopsIt()
++    {
++        // the phone moves to the hotspot, so its link drops and comes back: KDE Connect deletes the device's plugins and
++        // makes them again (Device::reloadPlugins); the stop at the end of the casting still stops what its request started
++        QFile::remove(m_dir.filePath(QStringLiteral("stopped")));
++        const QVariantMap up = ask({{QStringLiteral("channels"), QVariantList{36, 161}},
++                                    {QStringLiteral("link"), QVariantMap{{QStringLiteral("sharedNetwork"), true}}}});
++        QCOMPARE(up.value(QStringLiteral("state")).toString(), QStringLiteral("up"));
++        delete m_plugin;
++        m_plugin = PluginLoader::instance()->instantiatePluginForDevice(QStringLiteral("kdeconnect_hotspot"), m_device);
++        QVERIFY(m_plugin != nullptr);
++        m_plugin->receivePacket(request({{QStringLiteral("action"), QStringLiteral("stop")}}));
++        QTRY_VERIFY(QFile::exists(m_dir.filePath(QStringLiteral("stopped"))));
++        QCOMPARE(m_device->getLastPacket()->get<QString>(QStringLiteral("state")), QStringLiteral("stopped"));
++    }
++
++    void aStopFromADeviceThatStartedNothingLeavesTheHotspot()
++    {
++        // a hotspot the person started with the network applet's button, or one already stopped, is not this device's
++        QFile::remove(m_dir.filePath(QStringLiteral("stopped")));
++        m_plugin->receivePacket(request({{QStringLiteral("action"), QStringLiteral("stop")}}));
++        QTest::qWait(500);
++        QVERIFY(!QFile::exists(m_dir.filePath(QStringLiteral("stopped"))));
++        QCOMPARE(m_device->getLastPacket()->get<QString>(QStringLiteral("state")), QStringLiteral("stopped"));
++    }
++
 +    void everyPacketToThePhoneIsAnAnswer()
 +    {
-+        // the plugin sent one answer per request (shared, up, no-compatible twice, stopped) and nothing else: no pairing
-+        QCOMPARE(m_device->getSentPackets(), 5);
++        // the plugin sent the answers and nothing else (shared, up, usb and cable-up, no-path, usb and cable-up,
++        // stopped, up and stopped after the link came back, stopped): no pairing
++        QCOMPARE(m_device->getSentPackets(), 11);
 +        QCOMPARE(m_device->getLastPacket()->type(), QStringLiteral("kdeconnect.hotspot"));
 +    }
 +
@@ -759,6 +924,21 @@ index 0000000..57342c8
 +            return {};
 +        }
 +        return spy.takeFirst().first().toMap();
++    }
++    QList<QVariantMap> askFor(int count, const QVariantMap &extra)
++    {
++        QList<QVariantMap> out;
++        QSignalSpy spy(m_plugin, SIGNAL(answered(QVariantMap)));
++        m_plugin->receivePacket(request(extra));
++        while (spy.size() < count && spy.wait(5000)) { }
++        for (const QList<QVariant> &args : spy) {
++            out << args.first().toMap();
++        }
++        return out;
++    }
++    int cables() const
++    {
++        return QDir(m_dir.path()).entryList({QStringLiteral("cable-*")}, QDir::Files).size();
 +    }
 +    int requests() const
 +    {
@@ -782,6 +962,7 @@ index 0000000..57342c8
 +    QTemporaryDir m_dir;
 +    TestDevice *m_device = nullptr;
 +    KdeConnectPlugin *m_plugin = nullptr;
++    QVariantMap m_upAnswer;
 +};
 +
 +QTEST_MAIN(HotspotPluginTest);
