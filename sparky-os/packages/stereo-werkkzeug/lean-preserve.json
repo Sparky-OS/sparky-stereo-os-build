@@ -4,7 +4,5 @@
   "werkkzeug3/*": "tools/gen_optable.zig reads Farbrausch's operator classes and parameter lines from werkkzeug3's own sources as text",
   "freetype/include/freetype/config/ftoption.h": "text/gen_headers.py and the fitter's build write ftoption-p2p.h from this header by text",
   "plutovg/source/plutovg-ft-raster.c": "text/gen_headers.py writes a copy of this file without its long jump by three exact text edits",
-  "stereo_werkkzeug/extra/pr108/*": "fr_public pull request #108's operators are carried unchanged, as extra/pr108/SHA256SUMS lists them",
-  "stereo_werkkzeug/src/wz.zig": "tests/help-check.sh reads the words wz dispatches and the options it parses from this file as text",
-  "stereo_werkkzeug/src/mcp.zig": "tests/help-check.sh reads the options swz-mcp parses from this file as text"
+  "stereo_werkkzeug/extra/pr108/*": "fr_public pull request #108's operators are carried unchanged, as extra/pr108/SHA256SUMS lists them"
 }
