@@ -1,0 +1,312 @@
+Description: The hotspot button starts the edition's hotspot engine; the hotspot's channel in its settings
+ Sparky Stereo OS (row 1016): with an access point capable card, the network applet's hotspot button runs
+ pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot start (the polkit action
+ org.sparkylinux.sparkystereo.hotspot.start, allowed without a window in an active local session) with the
+ hotspot's name, password and channel on standard input, instead of a volatile profile whose password is
+ AgentOwned and whose band and channel are NetworkManager's default (2.4 GHz). The engine measures the channels
+ at each start, holds the password in NetworkManager itself (no start waits for a password window), and moves to
+ the next measured channel when no device could join; the applet follows the same profile UUID back after a move.
+ A failure is told in the existing FailedToCreateHotspot notification with the engine's own sentence. The
+ Connections page's configuration dialog gains "Channel:" (Automatic, or the person's own channel) and the last
+ start's channel and reason. The Ad-Hoc path for cards without access point mode is unchanged.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor
+Forwarded: not-needed
+Last-Update: 2026-11-30
+Assisted-by: Claude Opus 5.5 via Claude Code
+
+diff --git a/kcms/kcm_connections/qml/ConfigurationDialog.qml b/kcms/kcm_connections/qml/ConfigurationDialog.qml
+index 8aef687..861a860 100644
+--- a/kcms/kcm_connections/qml/ConfigurationDialog.qml
++++ b/kcms/kcm_connections/qml/ConfigurationDialog.qml
+@@ -82,6 +82,24 @@ QQC2.ApplicationWindow {
+                         : /^$|^(?:.{5}|[0-9a-fA-F]{10}|.{13}|[0-9a-fA-F]{26}){1}$/
+                 }
+             }
++
++            // Sparky Stereo OS (row 1016): Automatic measures the channels at each start and takes the highest one no
++            // other network covers; a number is the person's own channel, kept as chosen
++            QQC2.ComboBox {
++                id: hotspotChannel
++                Layout.fillWidth: true
++                visible: useApMode
++                Kirigami.FormData.label: i18nc("@label Hotspot channel", "Channel:")
++                model: [i18nc("@item:inlistbox Hotspot channel measured at each start", "Automatic"), "1", "6", "11", "36", "40", "44", "48", "149", "153", "157", "161", "165"]
++            }
++
++            QQC2.Label {
++                id: hotspotChoice
++                Layout.fillWidth: true
++                visible: useApMode && text !== ""
++                wrapMode: Text.WordWrap
++                font: Kirigami.Theme.smallFont
++            }
+         }
+ 
+         footer: ColumnLayout {
+@@ -163,6 +181,9 @@ QQC2.ApplicationWindow {
+         systemConnectionsByDefault.checked = PlasmaNM.Configuration.systemConnectionsByDefault;
+         hotspotName.text = PlasmaNM.Configuration.hotspotName;
+         hotspotPassword.text = PlasmaNM.Configuration.hotspotPassword;
++        hotspotChannel.currentIndex = Math.max(0, hotspotChannel.model.indexOf(String(PlasmaNM.Configuration.hotspotChannel)));
++        const choice = PlasmaNM.Configuration.hotspotChoice();
++        hotspotChoice.text = choice === "" ? "" : i18nc("@info The hotspot's last start and its reason", "Last start: %1", choice);
+     }
+ 
+     function saveConfiguration() {
+@@ -171,6 +192,7 @@ QQC2.ApplicationWindow {
+         PlasmaNM.Configuration.systemConnectionsByDefault = systemConnectionsByDefault.checked;
+         PlasmaNM.Configuration.hotspotName = hotspotName.text;
+         PlasmaNM.Configuration.hotspotPassword = hotspotPassword.text;
++        PlasmaNM.Configuration.hotspotChannel = hotspotChannel.currentIndex <= 0 ? 0 : parseInt(hotspotChannel.currentText);
+     }
+ 
+     onVisibleChanged: {
+diff --git a/libs/configurationproxy.cpp b/libs/configurationproxy.cpp
+index c1ca036..9097915 100644
+--- a/libs/configurationproxy.cpp
++++ b/libs/configurationproxy.cpp
+@@ -6,6 +6,8 @@
+ 
+ #include "configurationproxy.h"
+ 
++#include <QProcess>
++
+ ConfigurationProxy::ConfigurationProxy(QObject *parent)
+     : QObject(parent)
+     , mConfiguration(&Configuration::self())
+@@ -95,6 +97,34 @@ void ConfigurationProxy::setHotspotConnectionPath(const QString &path)
+     }
+ }
+ 
++int ConfigurationProxy::hotspotChannel() const
++{
++    return mConfiguration ? mConfiguration->hotspotChannel() : 0;
++}
++
++void ConfigurationProxy::setHotspotChannel(int channel)
++{
++    if (mConfiguration) {
++        mConfiguration->setHotspotChannel(channel);
++    }
++}
++
++QString ConfigurationProxy::hotspotChoice() const
++{
++    QProcess process;
++    process.start(QStringLiteral("sparky-stereo-hotspot"), {QStringLiteral("status")});
++    if (!process.waitForFinished(5000) || process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
++        return {};
++    }
++    const QStringList lines = QString::fromUtf8(process.readAllStandardOutput()).split(QLatin1Char('\n'));
++    for (const QString &line : lines) {
++        if (line.startsWith(QLatin1String("say="))) {
++            return line.mid(4);
++        }
++    }
++    return {};
++}
++
+ bool ConfigurationProxy::showPasswordDialog() const
+ {
+     if (!mConfiguration) {
+diff --git a/libs/configurationproxy.h b/libs/configurationproxy.h
+index ff8a795..333a1fe 100644
+--- a/libs/configurationproxy.h
++++ b/libs/configurationproxy.h
+@@ -28,6 +28,7 @@ class PLASMANM_INTERNAL_EXPORT ConfigurationProxy : public QObject
+     Q_PROPERTY(QString hotspotName READ hotspotName WRITE setHotspotName)
+     Q_PROPERTY(QString hotspotPassword READ hotspotPassword WRITE setHotspotPassword)
+     Q_PROPERTY(QString hotspotConnectionPath READ hotspotConnectionPath WRITE setHotspotConnectionPath)
++    Q_PROPERTY(int hotspotChannel READ hotspotChannel WRITE setHotspotChannel)
+ 
+     // Readonly constant property, as this value should only be set by the platform
+     Q_PROPERTY(bool showPasswordDialog READ showPasswordDialog CONSTANT)
+@@ -51,6 +52,12 @@ public:
+     QString hotspotConnectionPath() const;
+     void setHotspotConnectionPath(const QString &path);
+ 
++    int hotspotChannel() const;
++    void setHotspotChannel(int channel);
++
++    // The last start's channel and its reason, in the person's language (sparky-stereo-hotspot status), or empty
++    Q_INVOKABLE QString hotspotChoice() const;
++
+     bool showPasswordDialog() const;
+ 
+     bool systemConnectionsByDefault() const;
+diff --git a/libs/editor/configuration.cpp b/libs/editor/configuration.cpp
+index 79c794d..7cbcafd 100644
+--- a/libs/editor/configuration.cpp
++++ b/libs/editor/configuration.cpp
+@@ -164,6 +164,28 @@ void Configuration::setHotspotPassword(const QString &password)
+     }
+ }
+ 
++int Configuration::hotspotChannel() const
++{
++    KSharedConfigPtr config = KSharedConfig::openConfig(QStringLiteral("plasma-nm"));
++    KConfigGroup grp(config, QStringLiteral("General"));
++
++    if (grp.isValid()) {
++        return grp.readEntry(QStringLiteral("HotspotChannel"), 0);
++    }
++
++    return 0;
++}
++
++void Configuration::setHotspotChannel(int channel)
++{
++    KSharedConfigPtr config = KSharedConfig::openConfig(QStringLiteral("plasma-nm"));
++    KConfigGroup grp(config, QStringLiteral("General"));
++
++    if (grp.isValid()) {
++        grp.writeEntry(QStringLiteral("HotspotChannel"), channel, KConfigBase::Notify);
++    }
++}
++
+ QString Configuration::hotspotConnectionPath() const
+ {
+     KSharedConfigPtr config = KSharedConfig::openConfig(QStringLiteral("plasma-nm"));
+diff --git a/libs/editor/configuration.h b/libs/editor/configuration.h
+index f9ea9ce..210c991 100644
+--- a/libs/editor/configuration.h
++++ b/libs/editor/configuration.h
+@@ -33,6 +33,10 @@ public:
+     QString hotspotPassword() const;
+     void setHotspotPassword(const QString &password);
+ 
++    // Sparky Stereo OS (row 1016): the hotspot's channel, 0 for Automatic (measured at each start)
++    int hotspotChannel() const;
++    void setHotspotChannel(int channel);
++
+     QString hotspotConnectionPath() const;
+     void setHotspotConnectionPath(const QString &path);
+ 
+diff --git a/libs/handler.cpp b/libs/handler.cpp
+index 61b5fe0..dfdfa5d 100644
+--- a/libs/handler.cpp
++++ b/libs/handler.cpp
+@@ -31,6 +31,7 @@
+ #include <QDBusPendingReply>
+ #include <QDBusReply>
+ #include <QFile>
++#include <QProcess>
+ #include <QIcon>
+ #include <QStringBuilder>
+ 
+@@ -95,6 +96,17 @@ Handler::Handler(QObject *parent)
+ 
+     m_hotspotSupported = checkHotspotSupported();
+ 
++    // the engine moves the hotspot to another channel when no device could join: the same profile comes back
++    connect(NetworkManager::notifier(), &NetworkManager::Notifier::activeConnectionAdded, this, [this](const QString &path) {
++        if (m_hotspotActive || m_hotspotUuid.isEmpty()) {
++            return;
++        }
++        NetworkManager::ActiveConnection::Ptr active = NetworkManager::findActiveConnection(path);
++        if (active && active->uuid() == m_hotspotUuid) {
++            trackHotspot(path);
++        }
++    });
++
+     if (NetworkManager::checkVersion(1, 16, 0)) {
+         connect(NetworkManager::notifier(), &NetworkManager::Notifier::primaryConnectionTypeChanged, this, &Handler::primaryConnectionTypeChanged);
+         connect(NetworkManager::notifier(), &NetworkManager::Notifier::wirelessEnabledChanged, this, &Handler::wirelessEnabledChanged);
+@@ -821,6 +833,11 @@ QCoro::Task<> Handler::createHotspotInternal()
+     wifiSetting->setInitialized(true);
+     wifiSetting->setMode(useApMode ? NetworkManager::WirelessSetting::Ap : NetworkManager::WirelessSetting::Adhoc);
+ 
++    if (useApMode) {
++        startHotspotWithEngine(wifiDev);
++        co_return;
++    }
++
+     if (!Configuration::self().hotspotPassword().isEmpty()) {
+         NetworkManager::WirelessSecuritySetting::Ptr wifiSecurity =
+             connectionSettings->setting(NetworkManager::Setting::WirelessSecurity).dynamicCast<NetworkManager::WirelessSecuritySetting>();
+@@ -894,6 +911,67 @@ QCoro::Task<> Handler::createHotspotInternal()
+     }
+ }
+ 
++void Handler::startHotspotWithEngine(const NetworkManager::WirelessDevice::Ptr &device)
++{
++    auto process = new QProcess(this);
++    process->setProgram(QStringLiteral("pkexec"));
++    process->setArguments({QStringLiteral("/usr/libexec/sparky-stereo-hotspot/pkexec-hotspot"), QStringLiteral("start"), QStringLiteral("--iface"), device->interfaceName()});
++    connect(process, &QProcess::finished, this, [this, process](int exitCode, QProcess::ExitStatus exitStatus) {
++        process->deleteLater();
++        QString activePath;
++        QStringList said;
++        const QStringList lines = QString::fromUtf8(process->readAllStandardOutput()).split(QLatin1Char('\n'));
++        for (const QString &line : lines) {
++            if (line.startsWith(QLatin1String("active="))) {
++                activePath = line.mid(7);
++            } else if (line.startsWith(QLatin1String("uuid="))) {
++                m_hotspotUuid = line.mid(5);
++            } else if (line.startsWith(QLatin1String("say="))) {
++                said << line.mid(4);
++            }
++        }
++        if (exitStatus != QProcess::NormalExit || exitCode != 0 || activePath.isEmpty()) {
++            const QString error = QString::fromUtf8(process->readAllStandardError()).trimmed();
++            KNotification *notification = new KNotification(QStringLiteral("FailedToCreateHotspot"), KNotification::CloseOnTimeout, this);
++            notification->setTitle(i18n("Failed to create hotspot %1", Configuration::self().hotspotName()));
++            notification->setComponentName(QStringLiteral("networkmanagement"));
++            notification->setText(!said.isEmpty() ? said.join(QLatin1Char(' '))
++                                  : !error.isEmpty() ? error
++                                                     : i18n("The hotspot could not start (exit status %1).", exitCode));
++            notification->setIconName(QStringLiteral("dialog-warning"));
++            notification->sendEvent();
++            return;
++        }
++        trackHotspot(activePath);
++    });
++    process->start();
++    process->write(QStringLiteral("ssid=%1\npsk=%2\nchannel=%3\n")
++                       .arg(Configuration::self().hotspotName(), Configuration::self().hotspotPassword(), QString::number(Configuration::self().hotspotChannel()))
++                       .toUtf8());
++    process->closeWriteChannel();
++}
++
++void Handler::trackHotspot(const QString &activeConnectionPath)
++{
++    Configuration::self().setHotspotConnectionPath(activeConnectionPath);
++
++    NetworkManager::ActiveConnection::Ptr hotspot = NetworkManager::findActiveConnection(activeConnectionPath);
++    if (!hotspot) {
++        return;
++    }
++
++    connect(hotspot.data(), &NetworkManager::ActiveConnection::stateChanged, this, [this](NetworkManager::ActiveConnection::State state) {
++        if (state > NetworkManager::ActiveConnection::Activated) {
++            Configuration::self().setHotspotConnectionPath(QString());
++            m_hotspotActive = false;
++            Q_EMIT hotspotActiveChanged(m_hotspotActive);
++        }
++    });
++
++    m_hotspotActive = true;
++    Q_EMIT hotspotActiveChanged(m_hotspotActive);
++}
++
+ void Handler::stopHotspot()
+ {
+     const QString activeConnectionPath = Configuration::self().hotspotConnectionPath();
+diff --git a/libs/handler.h b/libs/handler.h
+index bb5847d..9a31dc7 100644
+--- a/libs/handler.h
++++ b/libs/handler.h
+@@ -151,6 +151,12 @@ private:
+     QCoro::Task<> removeConnectionInternal(const QString &connection);
+     QCoro::Task<> requestScanInternal(const QString &interface = QString());
+     QCoro::Task<> createHotspotInternal();
++    // Sparky Stereo OS (row 1016): the edition's hotspot engine starts the access point (the channel measured, the
++    // password held by NetworkManager so no window ever waits); its profile keeps one UUID per interface, so after a
++    // move to another channel the same hotspot is followed again
++    void startHotspotWithEngine(const NetworkManager::WirelessDevice::Ptr &device);
++    void trackHotspot(const QString &activeConnectionPath);
++    QString m_hotspotUuid;
+ 
+     bool m_hotspotSupported;
+     bool m_hotspotActive;

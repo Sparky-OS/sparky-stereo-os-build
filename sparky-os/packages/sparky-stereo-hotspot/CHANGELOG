@@ -1,0 +1,19 @@
+-------------------------------------------------------------------------------
+  Version 0.1.0 (2026-11-30)
+-------------------------------------------------------------------------------
+  * First version (row 1016). The hotspot's start (sparky-stereo-hotspot start, from the network applet through pkexec
+    and the polkit action org.sparkylinux.sparkystereo.hotspot.start, allowed in an active local session without a
+    window): Wi-Fi switched on when it is off (said), the card's own scan through NetworkManager, the highest channel
+    no other network covers (165 first), as wide as its block stays free, the weakest overlap when every channel is
+    covered (said), 2.4 GHz only when the card cannot serve 5 GHz (said), the person's own channel respected (said when
+    other networks cover it), a volatile access point profile whose password NetworkManager holds itself (psk-flags 0),
+    so no start waits for a password window
+  * The hotspot's life (sparky-stereo-hotspot@IFACE.service, started and stopped by NetworkManager's dispatcher for
+    any access point): Docker's DOCKER-USER chain accepts forwarding from and back to the hotspot's interface for
+    exactly the time it is up, only where Docker made that chain; a firewall of the person's (firewalld, ufw,
+    nftables) is told and never changed; the internet the hotspot cannot share through the same card is told; a device
+    that tries for 20 s and whose join never completes, with nobody joined, moves the hotspot to the next measured
+    channel (said); after the last one a plain sentence says that no device could join, and why
+  * Every sentence in the ten languages through the problems engine (kept for this boot, cleared by the hotspot's own
+    check); choose (the dry run) prints what a start would choose now from the card's own scan
+-------------------------------------------------------------------------------

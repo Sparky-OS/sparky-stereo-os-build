@@ -1,0 +1,112 @@
+#!/bin/bash
+# Helpers of row 1016's proof guest. The air is mac80211_hwsim: phy0's wlan0 is the card NetworkManager manages; the
+# other radios go to network namespaces: "far" holds the other networks (hostapd), "phone" the device that joins
+# (wpa_supplicant). Nothing here names a real network or device; test names and test passphrases only.
+R=/results/${SCEN:?}
+mkdir -p "$R"
+LOG=$R/proof.log
+export R LOG
+say() { echo "$*" | tee -a "$LOG"; }
+check() { # check NAME CONDITION-COMMAND...
+	local name=$1; shift
+	if "$@" >>"$R/checks.out" 2>&1; then say "CHECK PASS $name"; else say "CHECK FAIL $name"; fi
+}
+
+radios() {
+	modprobe mac80211_hwsim || return 1
+	for _ in $(seq 1 100); do [ -e /sys/class/ieee80211/phy5 ] && break; sleep 0.1; done
+	ip netns add far 2>/dev/null || :
+	ip netns add phone 2>/dev/null || :
+	ip netns add isp 2>/dev/null || :
+	for p in 1 2 3 4; do iw phy "phy$p" set netns name far; done
+	iw phy phy5 set netns name phone
+	for _ in $(seq 1 100); do nmcli -t -f DEVICE,STATE device status 2>/dev/null | grep -q '^wlan0:disconnected' && break; sleep 0.2; done
+}
+
+# far_ap N CHANNEL WIDTH [SSID]: an open network on radio wlanN of "far": WIDTH 20, 40 (the channel's pair) or 80
+far_ap() {
+	local n=$1 ch=$2 w=$3 ssid=${4:-other-$1} conf=/run/hs1016-far-$1.conf
+	local mode=a; [ "$ch" -le 14 ] && mode=g
+	{
+		echo "interface=wlan$n"; echo "driver=nl80211"; echo "ssid=$ssid"; echo "hw_mode=$mode"; echo "channel=$ch"
+		echo "country_code=BR"; echo "ieee80211d=1"; echo "ieee80211n=1"; echo "ctrl_interface=/run/hostapd-far"
+		case $w in
+		40) echo "ht_capab=[HT40$(pair_sign "$ch")]" ;;
+		80) echo "ht_capab=[HT40$(pair_sign "$ch")]"; echo "ieee80211ac=1"; echo "vht_oper_chwidth=1"
+		    echo "vht_oper_centr_freq_seg0_idx=$(centre80 "$ch")" ;;
+		esac
+	} >"$conf"
+	ip netns exec far hostapd -B -P "/run/hs1016-far-$n.pid" "$conf" >>"$R/hostapd.out" 2>&1
+}
+far_stop() { [ -f "/run/hs1016-far-$1.pid" ] && kill "$(cat "/run/hs1016-far-$1.pid")" 2>/dev/null; rm -f "/run/hs1016-far-$1.pid"; sleep 0.5; }
+pair_sign() { case $1 in 36|44|52|60|100|108|116|124|132|140|149|157) echo "+" ;; *) echo "-" ;; esac; }
+centre80() { case $1 in 36|40|44|48) echo 42 ;; 149|153|157|161) echo 155 ;; 52|56|60|64) echo 58 ;; *) echo 0 ;; esac; }
+
+# phone_join SSID PSK SECONDS: the device tries to join; prints "joined" when wpa_supplicant completes, else "not joined"
+phone_join() {
+	local conf=/run/hs1016-phone.conf
+	printf 'ctrl_interface=/run/wpa-phone\nnetwork={\n ssid="%s"\n psk="%s"\n key_mgmt=WPA-PSK\n scan_ssid=1\n}\n' "$1" "$2" >"$conf"
+	ip netns exec phone wpa_supplicant -B -i wlan5 -c "$conf" -D nl80211 -P /run/hs1016-phone.pid -f "$R/phone-wpa.log" -t
+	local t=0
+	while [ "$t" -lt "$3" ]; do
+		ip netns exec phone wpa_cli -p /run/wpa-phone -i wlan5 status 2>/dev/null | grep -q '^wpa_state=COMPLETED' && { echo joined; return 0; }
+		sleep 1; t=$((t + 1))
+	done
+	echo "not joined"
+}
+phone_leave() { [ -f /run/hs1016-phone.pid ] && kill "$(cat /run/hs1016-phone.pid)" 2>/dev/null; rm -f /run/hs1016-phone.pid; sleep 0.5; }
+
+# the internet of the guest: a veth pair to the "isp" namespace, 198.51.100.1 there, the default route through it
+uplink() {
+	ip link add up0 type veth peer name isp0
+	ip link set isp0 netns isp
+	ip addr add 198.51.100.2/24 dev up0; ip link set up0 up
+	ip netns exec isp ip addr add 198.51.100.1/24 dev isp0
+	ip netns exec isp ip link set isp0 up; ip netns exec isp ip link set lo up
+	ip route add default via 198.51.100.1 dev up0 2>/dev/null || :
+}
+
+end_guest() { sync; systemctl poweroff --no-block; }
+
+# ---- row 1016's package and the requests that start a hotspot
+install_pkg() {
+	dpkg -i /stage/sparky-stereo-hotspot_*_amd64.deb >"$R/install.txt" 2>&1
+	check "package installed" dpkg-query -W sparky-stereo-hotspot
+}
+# hs_start NAME OUTFILE [CHANNEL]: the network applet's request after row 1016 (the start program, as root)
+hs_start() {
+	printf 'ssid=%s\npsk=%s\nchannel=%s\n' "hs-$SCEN" test-pass-1016 "${3:-0}" | sparky-stereo-hotspot start --iface wlan0 >"$R/$2" 2>&1
+	echo "exit $?" >>"$R/$2"
+}
+# plasma_nm_start FLAGS [BAND]: plasma-nm 6.7.4's own request (libs/handler.cpp createHotspotInternal): a volatile
+# profile, mode ap, ipv4 shared, no band, no channel, the password with psk-flags FLAGS (plasma-nm: 1, AgentOwned)
+plasma_nm_start() {
+	local dev uuid band=""
+	dev=$(nmcli -g GENERAL.DBUS-PATH device show wlan0)
+	uuid=$(cat /proc/sys/kernel/random/uuid)
+	[ -n "${2:-}" ] && band=", 'band': <'$2'>"
+	gdbus call --system --dest org.freedesktop.NetworkManager --object-path /org/freedesktop/NetworkManager \
+		--method org.freedesktop.NetworkManager.AddAndActivateConnection2 \
+		"{'connection': {'id': <'hs-$SCEN'>, 'uuid': <'$uuid'>, 'type': <'802-11-wireless'>, 'autoconnect': <false>}, '802-11-wireless': {'ssid': <b'hs-$SCEN'>, 'mode': <'ap'>$band}, '802-11-wireless-security': {'key-mgmt': <'wpa-psk'>, 'psk': <'test-pass-1016'>, 'psk-flags': <uint32 $1>}, 'ipv4': {'method': <'shared'>}}" \
+		"$dev" "/" "{'persist': <'volatile'>}"
+}
+ap_channel() { iw dev wlan0 info 2>/dev/null | sed -n 's/.*channel \([0-9]*\) .*width: \([0-9]*\) MHz.*/\1 \2/p'; }
+wait_for() { # wait_for SECONDS COMMAND...
+	local s=$1; shift
+	local t=0
+	while [ "$t" -lt "$((s * 4))" ]; do "$@" >/dev/null 2>&1 && return 0; sleep 0.25; t=$((t + 1)); done
+	return 1
+}
+problems() { sparky-stereo-problems list --json sparky-stereo-hotspot 2>/dev/null; }
+has_problem() { problems | python3 -I -c 'import json,sys; k=sys.argv[1]; d=json.load(sys.stdin); sys.exit(0 if any(r.get("key")==k for r in d) else 1)' "$1"; }
+problem_text() { problems | python3 -I -c 'import json,sys; k=sys.argv[1]; d=json.load(sys.stdin); print("".join(r.get("text","") for r in d if r.get("key")==k))' "$1"; }
+docker_rules() { iptables -w -S DOCKER-USER 2>/dev/null | grep -c 'sparky-stereo-hotspot'; }
+phone_ping() { ip netns exec phone ip addr add 10.42.0.50/24 dev wlan5 2>/dev/null; ip netns exec phone ip route add default via 10.42.0.1 2>/dev/null; ip netns exec phone ping -c 3 -W 2 198.51.100.1 >"$R/ping-$1.txt" 2>&1; }
+not() { ! "$@"; }
+is_ap() { iw dev wlan0 info 2>/dev/null | grep -q "type AP"; }
+channel_is() { [ "$(ap_channel | cut -d' ' -f1)" = "$1" ]; }
+ap_is() { [ "$(ap_channel)" = "$1" ]; }
+channel_in() { local c; c=$(ap_channel | cut -d' ' -f1); [ -n "$c" ] && [ "$c" -ge "$1" ] && [ "$c" -le "$2" ]; }
+rules_are() { [ "$(docker_rules)" = "$1" ]; }
+problem_has() { problem_text "$1" | grep -q -- "$2"; }
+unit_active() { systemctl is-active --quiet sparky-stereo-hotspot@wlan0.service; }

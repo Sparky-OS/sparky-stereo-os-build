@@ -1,0 +1,57 @@
+# sparky-stereo-hotspot
+
+The edition's hotspot comes up where devices can join it, shares the computer's internet, and tells the person when it cannot (row 1016).
+The person switches the hotspot on in the network applet, or a program of the edition asks for it, and it works: no channel, band, firewall or password step is theirs.
+
+Daniel, 2026-11-29: "the idea here is that is shares the internet and also connect the pc to the android/iphone for sharing the screen with flatheaset or the VR versions".
+
+## What a start does
+
+`sparky-stereo-hotspot start` (from the network applet through `pkexec /usr/libexec/sparky-stereo-hotspot/pkexec-hotspot start`, the polkit action `org.sparkylinux.sparkystereo.hotspot.start`, allowed without a window in an active local session) reads `ssid=`, `psk=` and `channel=` lines on standard input, then:
+
+1. switches Wi-Fi on when it is off, and says so; a hardware switch that holds it off is said, not overridden;
+2. asks the card for a fresh scan through NetworkManager and reads what it heard (each network's primary channel and width, NetworkManager's AccessPoint `Frequency` and `Bandwidth`), and the card's own channel table through nl80211 (a channel marked disabled, no-IR or radar is never a candidate);
+3. takes the highest channel no other network covers, 165 first (a network covers the 20 MHz channels of its 40, 80 or 160 MHz block, which the 5 GHz band plan fixes); when every channel is covered, the one whose strongest overlapping network is weakest, said; 2.4 GHz only when the card cannot serve 5 GHz, said;
+4. makes it as wide as its block stays free and allowed (20, 40 or 80 MHz);
+5. starts a volatile access point profile in NetworkManager with the internet shared and the password held by NetworkManager itself (`psk-flags 0`), so no start ever waits for a password window;
+6. writes the choice (no secret) to `/run/sparky-stereo-hotspot/IFACE` and prints `channel=`, `width=`, `band=`, `active=` and a `say=` line with the reason, in the person's language.
+
+A channel the person chose in the hotspot's settings (`channel=N`) is respected; when other networks cover it, that is said.
+
+The rule comes from the station's measurements of 2026-11-30 (row 1019): on a 5 GHz channel inside another network's 40 or 80 MHz block, devices saw the card and their requests to join went unanswered; on 165, which no wide block can cover, the phone and a second device joined at once.
+
+## The hotspot's life
+
+NetworkManager's dispatcher (`90-sparky-stereo-hotspot`) starts `sparky-stereo-hotspot@IFACE.service` when any access point comes up, and stops it when it goes down.
+The unit:
+
+- adds two rules to Docker's `DOCKER-USER` chain (in from the interface; out to it for established connections), only where Docker made that chain, and removes them when it ends (`ExecStopPost`, also after a failure). Docker's iptables backend sets the FORWARD policy to drop, so NetworkManager's shared mode passes nothing without them; its nftables backend has no such chain and drops nothing of the hotspot's (Docker's documentation, "Packet filtering and firewalls");
+- tells a firewall of the person's (firewalld, ufw, nftables) and changes nothing in it;
+- tells when the internet cannot be shared because the computer reaches it through the same card;
+- watches the stations (nl80211's `NEW_STATION` and `DEL_STATION`, and each one's authenticated, associated and authorized flags): a device whose join never gets past its authentication for 20 s, with nobody joined, moves the hotspot to the next measured channel, said; after the last one it says that no device could join, and why (other networks cover every channel, or the card's answers did not reach the devices even on free ones); a channel the person chose is not moved, said.
+
+Every sentence goes through the problems engine (`sparky-stereo-problems`), kept for this boot with its severity and cleared by the hotspot's own check (a device joined, the hotspot stopped), in the ten languages.
+
+## Power saving
+
+Daniel, 2026-11-30: power saving makes no sense while the hotspot is up, "so, as long as it's only disabled on the hotspot, that's it".
+That is the driver's work, not this package's: the kernel's mt7921 driver keeps the card's runtime power saving and deep sleep off while an access point beacons (the edition kernel's series group 50).
+On a kernel without it, an MT7921 or MT7922 card keeps its power saving while it serves, which costs beacons (row 1019 measured it); nothing here writes the driver's debugfs switches.
+
+## Commands
+
+- `sparky-stereo-hotspot choose [--iface IF]`: the dry run; what a start would choose now, from the card's own scan, channel by channel; changes nothing.
+- `sparky-stereo-hotspot status [--iface IF]`: the last start's choice and its reason.
+- `sparky-stereo-hotspot stop [--iface IF]`: stops the hotspot this program started.
+
+## Files
+
+- `/usr/bin/sparky-stereo-hotspot`, `/usr/libexec/sparky-stereo-hotspot/pkexec-hotspot` (start and stop only)
+- `/usr/lib/NetworkManager/dispatcher.d/90-sparky-stereo-hotspot`, `/usr/lib/systemd/system/sparky-stereo-hotspot@.service`
+- `/usr/share/polkit-1/actions/org.sparkylinux.sparkystereo.hotspot.policy`, `/usr/lib/tmpfiles.d/sparky-stereo-hotspot.conf`
+- `/usr/lib/systemd/catalog/sparky-stereo-hotspot.*.catalog`: the messages, from `lang/`
+
+## Proof
+
+`zig test src/rule.zig` proves the rule against the measured cases and the band plan.
+The guest proofs (mac80211_hwsim radios, NetworkManager, hostapd's other networks, Docker's chains, a phone that joins or whose replies are lost) are in skill `drivers`, reference "A hotspot that comes up where devices can join it".

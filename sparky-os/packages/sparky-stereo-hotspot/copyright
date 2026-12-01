@@ -1,0 +1,20 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: sparky-stereo-hotspot
+Source: https://sparkylinux.org
+
+Files: *
+Copyright: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+License: GPL-3+
+Comment: Sparky Stereo OS, Daniel Ramos's (Capitain Jack) edition of SparkyLinux (https://sparkylinux.org, by
+ Paweł "pavroo" Pijanowski). It works through what Linux and Debian already have: NetworkManager's access point
+ and shared mode and its D-Bus interface (the NetworkManager authors), the kernel's nl80211 interface (Johannes
+ Berg and the wireless contributors), Docker's DOCKER-USER chain as Docker's documentation describes it, polkit's
+ pkexec (David Zeuthen and the polkit contributors) and the edition's problems engine. The channel rule follows the
+ measurements of row 1019's lane (the MT7922 card on the station, 2026-11-30). No code is copied from them. Built
+ with cgm-zig, Daniel Ramos's fork of Zig (the Zig Software Foundation and contributors).
+
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ License as published by the Free Software Foundation, either version 3, or (at your option) any later version.
+ .
+ On Debian systems the complete GPL version 3 is in /usr/share/common-licenses/GPL-3.

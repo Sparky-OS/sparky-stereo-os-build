@@ -1,0 +1,837 @@
+// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// sparky-stereo-hotspot (row 1016): the edition's hotspot comes up where devices can join it, shares the internet,
+// and tells the person when it cannot.
+//
+// Daniel, 2026-11-29: "the idea here is that is shares the internet and also connect the pc to the android/iphone for
+// sharing the screen with flatheaset or the VR versions"; "see why it must be saved?" (a start must never wait for a
+// password window); 2026-11-30: "keep the channels as high as possible"; power saving off only while the hotspot is up
+// (in the kernel's driver, not here). The rule and its measurements: rule.zig; the card: nl.zig; NetworkManager: nm.zig.
+//
+//   start [--iface IF]      the name, password and the person's channel (0: automatic) come on standard input as
+//                           ssid=, psk=, channel= lines; prints channel=, width=, band=, active=, then say= lines
+//   stop [--iface IF]       the hotspot this program started on IF stops
+//   choose [--iface IF]     the dry run: what a start would choose now, from the card's own scan; changes nothing
+//   status [--iface IF]     the last start's choice and its reason
+//   life IF                 the hotspot's life (sparky-stereo-hotspot@IF.service): Docker's chain, the firewall told,
+//                           the join check, the move to the next measured channel, the sentence at the end
+//   firewall up|down IF     the two DOCKER-USER rules alone (the unit's ExecStopPost)
+//   is-ap IF                exit 0 when IF serves an access point (NetworkManager's dispatcher asks)
+
+const std = @import("std");
+const sys = @import("sys.zig");
+const rule = @import("rule.zig");
+const nl = @import("nl.zig");
+const nm = @import("nm.zig");
+const Allocator = std.mem.Allocator;
+
+const PACKAGE = "sparky-stereo-hotspot";
+const RUN = "/run/sparky-stereo-hotspot";
+const IPTABLES = "/usr/sbin/iptables";
+// A device that tried for this long without its join completing, and nobody joined: the hotspot moves (measured in the
+// guest: a phone whose authentication is never answered retries five times in 35 s, then pauses)
+const TRY_WINDOW_MS: i64 = 20_000;
+const restricted_entry = if (@hasDecl(@import("root"), "pkexec_entry")) @import("root").pkexec_entry else false;
+
+var stop_requested: bool = false;
+
+fn onSignal(_: c_int) callconv(.c) void {
+    @atomicStore(bool, &stop_requested, true, .seq_cst);
+}
+
+fn writeAll(fd: c_int, bytes: []const u8) void {
+    var rest = bytes;
+    while (rest.len > 0) {
+        const n = sys.write(fd, rest.ptr, rest.len);
+        if (n < 0) {
+            if (sys.errno() == sys.EINTR) continue;
+            return;
+        }
+        rest = rest[@intCast(n)..];
+    }
+}
+
+fn out(a: Allocator, comptime fmt: []const u8, args: anytype) void {
+    writeAll(1, std.fmt.allocPrint(a, fmt, args) catch return);
+}
+
+fn errOut(a: Allocator, comptime fmt: []const u8, args: anytype) void {
+    writeAll(2, std.fmt.allocPrint(a, fmt, args) catch return);
+}
+
+fn nowMs(clock: c_int) i64 {
+    var ts: sys.Timespec = undefined;
+    _ = sys.clock_gettime(clock, &ts);
+    return ts.sec * 1000 + @divTrunc(ts.nsec, 1_000_000);
+}
+
+fn sleepMs(ms: u32) void {
+    _ = sys.usleep(ms * 1000);
+}
+
+// ---- messages: the package's own, in the person's language, through the problems engine's library
+
+fn cArgs(a: Allocator, args: []const []const u8) ![]const [*:0]const u8 {
+    var list = try a.alloc([*:0]const u8, args.len);
+    for (args, 0..) |x, i| list[i] = (try a.dupeZ(u8, x)).ptr;
+    return list;
+}
+
+fn render(a: Allocator, key: [*:0]const u8, args: []const []const u8) []const u8 {
+    const ca = cArgs(a, args) catch return "";
+    const raw = sys.ssp_render(PACKAGE, key, if (ca.len > 0) ca.ptr else null, @intCast(ca.len), null) orelse return std.mem.span(key);
+    defer sys.ssp_free(raw);
+    const v = std.json.parseFromSliceLeaky(std.json.Value, a, std.mem.span(raw), .{}) catch return "";
+    if (v != .object) return "";
+    const t = v.object.get("text") orelse return "";
+    return if (t == .string) t.string else "";
+}
+
+// A sentence for whoever started the hotspot (the network applet shows the say= lines)
+fn say(a: Allocator, key: [*:0]const u8, args: []const []const u8) void {
+    out(a, "say={s}\n", .{render(a, key, args)});
+}
+
+fn keep(a: Allocator, key: [*:0]const u8, message: [*:0]const u8, args: []const []const u8, details: []const u8) void {
+    const ca = cArgs(a, args) catch return;
+    const d = a.dupeZ(u8, details) catch return;
+    if (sys.ssp_keep(sys.SSP_BOOT, PACKAGE, key, message, if (ca.len > 0) ca.ptr else null, @intCast(ca.len), d.ptr) != 0)
+        errOut(a, "sparky-stereo-hotspot: the problems engine did not keep {s}: {s}\n", .{ key, if (sys.ssp_error_en()) |e| std.mem.span(e) else "" });
+    // the journal gets the sentence too (standard output of the unit)
+    out(a, "{s}\n", .{render(a, message, args)});
+}
+
+fn clear(key: [*:0]const u8) void {
+    _ = sys.ssp_clear(sys.SSP_BOOT, PACKAGE, key);
+}
+
+// ---- small helpers
+
+fn uuidFor(a: Allocator, iface: []const u8) ![]const u8 {
+    // RFC 9562 version 5 in the URL namespace, as the problems engine names its messages: one stable profile UUID per
+    // interface, so the network applet finds the hotspot again after a move
+    const ns = [16]u8{ 0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8 };
+    var h = std.crypto.hash.Sha1.init(.{});
+    h.update(&ns);
+    h.update("https://sparkylinux.org/hotspot/");
+    h.update(iface);
+    var d: [20]u8 = undefined;
+    h.final(&d);
+    d[6] = (d[6] & 0x0f) | 0x50;
+    d[8] = (d[8] & 0x3f) | 0x80;
+    const x = std.fmt.bytesToHex(d[0..16].*, .lower);
+    return std.fmt.allocPrint(a, "{s}-{s}-{s}-{s}-{s}", .{ x[0..8], x[8..12], x[12..16], x[16..20], x[20..32] });
+}
+
+fn validIface(s: []const u8) bool {
+    if (s.len == 0 or s.len > 15) return false;
+    for (s) |c| if (!(std.ascii.isAlphanumeric(c) or c == '-' or c == '_' or c == '.')) return false;
+    return true;
+}
+
+fn readFile(a: Allocator, path: []const u8, max: usize) ?[]const u8 {
+    const p = a.dupeZ(u8, path) catch return null;
+    const fd = sys.open(p.ptr, sys.O_RDONLY | sys.O_CLOEXEC | sys.O_NOFOLLOW);
+    if (fd < 0) return null;
+    defer _ = sys.close(fd);
+    const buf = a.alloc(u8, max) catch return null;
+    var n: usize = 0;
+    while (n < max) {
+        const r = sys.read(fd, buf[n..].ptr, max - n);
+        if (r <= 0) break;
+        n += @intCast(r);
+    }
+    return buf[0..n];
+}
+
+fn writeFileAtomic(a: Allocator, path: []const u8, data: []const u8) bool {
+    _ = sys.mkdir(RUN, 0o755);
+    const tmp = std.fmt.allocPrintSentinel(a, "{s}.new", .{path}, 0) catch return false;
+    const fin = a.dupeZ(u8, path) catch return false;
+    const fd = sys.open(tmp.ptr, sys.O_WRONLY | sys.O_CREAT | sys.O_TRUNC | sys.O_CLOEXEC | sys.O_NOFOLLOW, @as(c_uint, 0o644));
+    if (fd < 0) return false;
+    writeAll(fd, data);
+    _ = sys.fsync(fd);
+    _ = sys.close(fd);
+    return sys.rename(tmp.ptr, fin.ptr) == 0;
+}
+
+fn field(text: []const u8, key: []const u8) ?[]const u8 {
+    var it = std.mem.splitScalar(u8, text, '\n');
+    while (it.next()) |line| {
+        if (line.len > key.len and std.mem.startsWith(u8, line, key) and line[key.len] == '=') return line[key.len + 1 ..];
+    }
+    return null;
+}
+
+fn statePath(a: Allocator, iface: []const u8) []const u8 {
+    return std.fmt.allocPrint(a, RUN ++ "/{s}", .{iface}) catch "";
+}
+
+fn markerPath(a: Allocator, iface: []const u8) [:0]const u8 {
+    return std.fmt.allocPrintSentinel(a, RUN ++ "/{s}.moving", .{iface}, 0) catch "";
+}
+
+// ---- a program run with its arguments (never a shell line), its exit status
+fn run(a: Allocator, argv: []const []const u8, quiet: bool) c_int {
+    var list = a.alloc(?[*:0]const u8, argv.len + 1) catch return -1;
+    for (argv, 0..) |x, i| list[i] = (a.dupeZ(u8, x) catch return -1).ptr;
+    list[argv.len] = null;
+    var fa = sys.SpawnFileActions{};
+    _ = sys.posix_spawn_file_actions_init(&fa);
+    defer _ = sys.posix_spawn_file_actions_destroy(&fa);
+    if (quiet) {
+        _ = sys.posix_spawn_file_actions_addopen(&fa, 1, "/dev/null", sys.O_WRONLY, 0);
+        _ = sys.posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", sys.O_WRONLY, 0);
+    }
+    var pid: c_int = 0;
+    if (sys.posix_spawn(&pid, list[0].?, &fa, null, @ptrCast(list.ptr), @ptrCast(sys.environ)) != 0) return -1;
+    var status: c_int = 0;
+    while (sys.waitpid(pid, &status, 0) < 0) {
+        if (sys.errno() != sys.EINTR) return -1;
+    }
+    if (status & 0x7f != 0) return -1;
+    return (status >> 8) & 0xff;
+}
+
+// ---- Docker's chain: the two accept rules for exactly the time the hotspot is up, only where Docker made its chain.
+// Docker's documentation ("Packet filtering and firewalls", Docker on a router): Docker sets the FORWARD policy to DROP,
+// and rules a person adds go in DOCKER-USER, which Docker never changes. Measured in the guest: without the rules a
+// device on the hotspot reaches nothing beyond the computer; with them it does.
+
+fn ruleIn(a: Allocator, op: []const u8, iface: []const u8) []const []const u8 {
+    const tag = std.fmt.allocPrint(a, "sparky-stereo-hotspot {s}", .{iface}) catch "";
+    return a.dupe([]const u8, &.{ IPTABLES, "-w", op, "DOCKER-USER", "-i", iface, "-m", "comment", "--comment", tag, "-j", "ACCEPT" }) catch &.{};
+}
+
+fn ruleOut(a: Allocator, op: []const u8, iface: []const u8) []const []const u8 {
+    const tag = std.fmt.allocPrint(a, "sparky-stereo-hotspot {s}", .{iface}) catch "";
+    return a.dupe([]const u8, &.{ IPTABLES, "-w", op, "DOCKER-USER", "-o", iface, "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED", "-m", "comment", "--comment", tag, "-j", "ACCEPT" }) catch &.{};
+}
+
+fn dockerChain(a: Allocator) bool {
+    if (sys.access(IPTABLES, 1) != 0) return false;
+    return run(a, &.{ IPTABLES, "-w", "-n", "-L", "DOCKER-USER" }, true) == 0;
+}
+
+fn firewallUp(a: Allocator, iface: []const u8) bool {
+    if (!dockerChain(a)) return false;
+    if (run(a, ruleIn(a, "-C", iface), true) != 0) _ = run(a, ruleIn(a, "-I", iface), false);
+    if (run(a, ruleOut(a, "-C", iface), true) != 0) _ = run(a, ruleOut(a, "-I", iface), false);
+    out(a, "Docker's DOCKER-USER chain: forwarding from and back to {s} accepted while the hotspot is up\n", .{iface});
+    return true;
+}
+
+fn firewallDown(a: Allocator, iface: []const u8) void {
+    if (!dockerChain(a)) return;
+    var n: usize = 0;
+    while (n < 16 and run(a, ruleIn(a, "-C", iface), true) == 0) : (n += 1) _ = run(a, ruleIn(a, "-D", iface), false);
+    n = 0;
+    while (n < 16 and run(a, ruleOut(a, "-C", iface), true) == 0) : (n += 1) _ = run(a, ruleOut(a, "-D", iface), false);
+    out(a, "Docker's DOCKER-USER chain: the hotspot's rules for {s} removed\n", .{iface});
+}
+
+// A firewall of the person's: read, told, never changed
+fn personsFirewall(a: Allocator, bus: *nm.Bus) ?[]const u8 {
+    if (std.mem.eql(u8, bus.unitState("firewalld.service"), "active")) return "firewalld";
+    if (std.mem.eql(u8, bus.unitState("ufw.service"), "active")) {
+        if (readFile(a, "/etc/ufw/ufw.conf", 8192)) |conf| {
+            if (field(conf, "ENABLED")) |v| if (std.mem.eql(u8, std.mem.trim(u8, v, " \"'"), "yes")) return "ufw";
+        }
+    }
+    if (std.mem.eql(u8, bus.unitState("nftables.service"), "active")) return "nftables";
+    return null;
+}
+
+// ---- measuring: the card's own scan through NetworkManager, the card's own channel table through nl80211
+
+const Measure = struct {
+    table: nl.Table,
+    nets: []rule.Network,
+};
+
+const MeasureError = error{ NoScan, Netlink, Bus, OutOfMemory };
+
+fn measure(a: Allocator, bus: *nm.Bus, dev: []const u8, ifindex: u32) MeasureError!Measure {
+    var link = nl.Nl.open(a) catch return error.Netlink;
+    defer link.close();
+    const info = nl.ifaceInfo(&link, a, ifindex) catch return error.Netlink;
+    const table = nl.channelTable(&link, a, info.wiphy) catch return error.Netlink;
+    const before = bus.getI64(dev, "org.freedesktop.NetworkManager.Device.Wireless", "LastScan") catch -1;
+    const asked = nowMs(sys.CLOCK_BOOTTIME);
+    var fresh_since: i64 = asked;
+    // a scan that starts after this request; NetworkManager refuses one while it scans or right after a scan, so ask
+    // again every 2 s; only when none can start within 20 s, a scan under 30 s old is the measurement (said)
+    var accepted = false;
+    var waited: u32 = 0;
+    while (waited < 20_000) : (waited += 250) {
+        if (!accepted and waited % 2000 == 0) {
+            accepted = scan: {
+                bus.requestScan(dev) catch break :scan false;
+                break :scan true;
+            };
+        }
+        const last = bus.getI64(dev, "org.freedesktop.NetworkManager.Device.Wireless", "LastScan") catch -1;
+        if (last > before and last > asked) break;
+        sleepMs(250);
+    } else {
+        if (before > 0 and asked - before < 30_000) {
+            fresh_since = before - 15_000;
+            out(a, "no new scan could start within 20 s: the scan of {d} s ago is the measurement\n", .{@divTrunc(asked - before, 1000)});
+        } else return error.NoScan;
+    }
+    const heard = try bus.heard(dev);
+    var nets: std.ArrayList(rule.Network) = .empty;
+    for (heard) |h| {
+        // LastSeen is in whole seconds of the boot clock: an entry from before this scan is not counted
+        if (h.last_seen_s < 0 or @as(i64, h.last_seen_s) * 1000 + 1000 < fresh_since) continue;
+        try nets.append(a, h.net);
+    }
+    return .{ .table = table, .nets = nets.items };
+}
+
+// ---- start
+
+const Request = struct { ssid: []const u8 = "", psk: []const u8 = "", channel: u32 = 0, same_card: bool = false };
+
+fn readRequest(a: Allocator) ?Request {
+    const buf = a.alloc(u8, 4096) catch return null;
+    var n: usize = 0;
+    while (n < buf.len) {
+        const r = sys.read(0, buf[n..].ptr, buf.len - n);
+        if (r <= 0) break;
+        n += @intCast(r);
+    }
+    var req = Request{};
+    var it = std.mem.splitScalar(u8, buf[0..n], '\n');
+    while (it.next()) |line| {
+        if (std.mem.startsWith(u8, line, "ssid=")) req.ssid = line[5..];
+        if (std.mem.startsWith(u8, line, "psk=")) req.psk = line[4..];
+        if (std.mem.startsWith(u8, line, "channel=")) req.channel = std.fmt.parseInt(u32, line[8..], 10) catch 0;
+    }
+    return req;
+}
+
+fn validPsk(p: []const u8) bool {
+    if (p.len == 64) {
+        for (p) |c| if (!std.ascii.isHex(c)) return false;
+        return true;
+    }
+    if (p.len < 8 or p.len > 63) return false;
+    for (p) |c| if (c < 0x20 or c > 0x7e) return false;
+    return true;
+}
+
+fn channelList(a: Allocator, chans: []const u32) []const u8 {
+    var s: std.ArrayList(u8) = .empty;
+    for (chans, 0..) |c, i| {
+        if (i > 0) s.appendSlice(a, ", ") catch {};
+        s.appendSlice(a, std.fmt.allocPrint(a, "{d}", .{c}) catch "") catch {};
+    }
+    return s.items;
+}
+
+const Wifi = struct { iface: []const u8, dev: []const u8 };
+
+fn findWifi(a: Allocator, bus: *nm.Bus, wanted: []const u8) ?Wifi {
+    if (wanted.len > 0) {
+        const dev = bus.deviceByIface(wanted) catch return null;
+        return .{ .iface = wanted, .dev = dev };
+    }
+    const devs = bus.getPaths("/org/freedesktop/NetworkManager", nm.NM, "Devices") catch return null;
+    var pick: ?Wifi = null;
+    for (devs) |d| {
+        const kind = bus.getU32(d, "org.freedesktop.NetworkManager.Device", "DeviceType") catch continue;
+        if (kind != 2) continue; // NM_DEVICE_TYPE_WIFI
+        const caps = bus.getU32(d, "org.freedesktop.NetworkManager.Device.Wireless", "WirelessCapabilities") catch 0;
+        if (caps & nm.CAP_AP == 0) continue;
+        const name = bus.getString(nm.NM, d, "org.freedesktop.NetworkManager.Device", "Interface") catch continue;
+        const busy = bus.activeOnDevice(d) != null;
+        if (pick == null or !busy) pick = .{ .iface = a.dupe(u8, name) catch continue, .dev = d };
+        if (!busy) break;
+    }
+    return pick;
+}
+
+// the channel whose start failed last (a move goes on to the next channel), 0 when none
+var last_failed_channel: u32 = 0;
+
+// NMDeviceStateReason names for the reasons an access point's start meets (nm-dbus-interface.h)
+fn reasonName(r: u32) []const u8 {
+    return switch (r) {
+        0 => "none",
+        5 => "ip-config-unavailable",
+        7 => "no-secrets",
+        8 => "supplicant-disconnect",
+        9 => "supplicant-config-failed",
+        10 => "supplicant-failed",
+        11 => "supplicant-timeout",
+        36 => "removed",
+        38 => "connection-removed",
+        39 => "user-requested",
+        else => "other",
+    };
+}
+
+// One activation of the access point; its active connection, or null with the failed device's reason
+fn activate(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req: Request, channel: u32, width: u32, reason: *u32) ?[]const u8 {
+    reason.* = 0;
+    const active = bus.startAp(dev, .{ .iface = iface, .ssid = req.ssid, .psk = req.psk, .uuid = uuidFor(a, iface) catch "", .channel = channel, .width = width }) catch {
+        say(a, "LOCAL14", &.{bus.last_error});
+        return null;
+    };
+    var waited: u32 = 0;
+    while (waited < 45_000) : (waited += 250) {
+        const state = bus.activeState(active);
+        if (state == nm.STATE_ACTIVATED) return active;
+        const dr = bus.deviceStateAndReason(dev);
+        if (dr.state == 120) reason.* = dr.reason; // NM_DEVICE_STATE_FAILED: its reason, before it goes back to disconnected
+        if (state == nm.STATE_DEACTIVATED) return null;
+        sleepMs(250);
+    }
+    bus.deactivate(active) catch {};
+    return null;
+}
+
+const StartResult = struct { channel: u32, width: u32, kind: rule.Kind, active: []const u8 };
+
+// Chooses and starts; `exclude` holds the channels this session already tried. Says why it stops, never silently.
+fn startOnce(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req: Request, exclude: []const u32, quiet: bool) ?StartResult {
+    const ifz = a.dupeZ(u8, iface) catch return null;
+    const ifindex = sys.if_nametoindex(ifz.ptr);
+    if (ifindex == 0) {
+        say(a, "LOCAL15", &.{});
+        return null;
+    }
+    const m = measure(a, bus, dev, ifindex) catch |e| {
+        say(a, "LOCAL23", &.{if (e == error.NoScan) "the scan did not finish" else if (e == error.Netlink) "nl80211" else bus.last_error});
+        return null;
+    };
+    var choice: rule.Choice = undefined;
+    if (req.channel != 0) {
+        var count: u32 = 0;
+        var strongest: u8 = 0;
+        for (m.nets) |n| if (rule.covers(n, req.channel)) {
+            count += 1;
+            strongest = @max(strongest, n.strength);
+        };
+        choice = .{ .channel = req.channel, .width = if (count == 0) rule.widthFor(m.table.channels, m.nets, req.channel, m.table.card_max) else 20, .kind = .chosen_by_person, .strongest = strongest, .count = count };
+    } else {
+        const caps = bus.getU32(dev, "org.freedesktop.NetworkManager.Device.Wireless", "WirelessCapabilities") catch 0;
+        var five = caps & nm.CAP_5GHZ != 0;
+        if (five and rule.choose(m.table.channels, m.nets, true, exclude, m.table.card_max) == null and exclude.len == 0) five = false;
+        choice = rule.choose(m.table.channels, m.nets, five, exclude, m.table.card_max) orelse {
+            say(a, "LOCAL22", &.{});
+            return null;
+        };
+    }
+    const kind_s = switch (choice.kind) {
+        .free => "free",
+        .covered => "covered",
+        .chosen_by_person => "person",
+    };
+    var active: []const u8 = "";
+    var reason: u32 = 0;
+    // the widest start first; a card that does not start the access point that wide gets the same channel at 20 MHz,
+    // said (measured in the guest: 48 at 80 MHz timed out in wpa_supplicant, 40 at 80 MHz came up)
+    var try_width = choice.width;
+    while (true) {
+        // written before the access point starts: NetworkManager's dispatcher starts the hotspot's life as soon as it is up
+        const state_text = std.fmt.allocPrint(a, "channel={d}\nwidth={d}\nkind={s}\nstrongest={d}\ncount={d}\nband={s}\nuuid={s}\nexclude={s}\nfirst={d}\n{s}", .{ choice.channel, try_width, kind_s, choice.strongest, choice.count, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", channelList(a, exclude), if (exclude.len > 0) exclude[0] else choice.channel, if (req.same_card) "uplink=same\n" else "" }) catch "";
+        _ = writeFileAtomic(a, statePath(a, iface), state_text);
+        if (activate(a, bus, iface, dev, req, choice.channel, try_width, &reason)) |ac| {
+            active = ac;
+            break;
+        }
+        if (try_width == 20) {
+            const why = std.fmt.allocPrint(a, "NetworkManager's reason {d} ({s}) on channel {d}", .{ reason, reasonName(reason), choice.channel }) catch "";
+            say(a, "LOCAL14", &.{why});
+            last_failed_channel = choice.channel;
+            return null;
+        }
+        out(a, "the card did not start the access point {d} MHz wide on channel {d} (NetworkManager's reason {d}, {s}): 20 MHz\n", .{ try_width, choice.channel, reason, reasonName(reason) });
+        try_width = 20;
+    }
+    choice.width = try_width;
+    if (!quiet) {
+        out(a, "channel={d}\nwidth={d}\nband={s}\nuuid={s}\nactive={s}\n", .{ choice.channel, choice.width, if (rule.is5GHz(choice.channel)) "a" else "bg", uuidFor(a, iface) catch "", active });
+        sayChoice(a, choice);
+    }
+    return .{ .channel = choice.channel, .width = choice.width, .kind = choice.kind, .active = active };
+}
+
+fn num(a: Allocator, v: anytype) []const u8 {
+    return std.fmt.allocPrint(a, "{d}", .{v}) catch "";
+}
+
+fn sayChoice(a: Allocator, c: rule.Choice) void {
+    switch (c.kind) {
+        .free => if (rule.is5GHz(c.channel)) say(a, "LOCAL1", &.{ num(a, c.channel), num(a, c.width) }) else say(a, "LOCAL5", &.{num(a, c.channel)}),
+        .covered => say(a, "LOCAL2", &.{ num(a, c.channel), num(a, c.strongest), num(a, c.count) }),
+        .chosen_by_person => if (c.count == 0) say(a, "LOCAL3", &.{num(a, c.channel)}) else say(a, "LOCAL4", &.{ num(a, c.channel), num(a, c.count) }),
+    }
+}
+
+fn cmdStart(a: Allocator, wanted: []const u8) u8 {
+    const req = readRequest(a) orelse return 2;
+    if (req.ssid.len == 0 or req.ssid.len > 32) {
+        say(a, "LOCAL16", &.{render(a, "LOCAL24", &.{})});
+        return 2;
+    }
+    // an empty password is an open hotspot, as KDE's hotspot settings allow ("Hotspot password must either be empty or ...")
+    if (req.psk.len > 0 and !validPsk(req.psk)) {
+        say(a, "LOCAL16", &.{render(a, "LOCAL25", &.{})});
+        return 2;
+    }
+    if (req.channel != 0 and !((req.channel >= 1 and req.channel <= 13) or (req.channel >= 36 and req.channel <= 177))) {
+        say(a, "LOCAL16", &.{num(a, req.channel)});
+        return 2;
+    }
+    var bus = nm.Bus.open(a) catch {
+        say(a, "LOCAL14", &.{"NetworkManager is not reachable"});
+        return 1;
+    };
+    defer bus.close();
+    if (!(bus.getBool("/org/freedesktop/NetworkManager", nm.NM, "WirelessHardwareEnabled") catch true)) {
+        say(a, "LOCAL7", &.{});
+        return 1;
+    }
+    if (!(bus.getBool("/org/freedesktop/NetworkManager", nm.NM, "WirelessEnabled") catch true)) {
+        bus.setWirelessEnabled() catch {
+            say(a, "LOCAL14", &.{bus.last_error});
+            return 1;
+        };
+        say(a, "LOCAL6", &.{});
+        sleepMs(3000);
+    }
+    const w = findWifi(a, &bus, wanted) orelse {
+        say(a, "LOCAL15", &.{});
+        return 1;
+    };
+    if (!validIface(w.iface)) return 2;
+    // already up: the same hotspot is not started twice
+    if (bus.activeByUuid(uuidFor(a, w.iface) catch "")) |ac| {
+        if (bus.activeState(ac) == nm.STATE_ACTIVATED) {
+            if (readFile(a, statePath(a, w.iface), 4096)) |st| out(a, "{s}", .{st});
+            out(a, "active={s}\n", .{ac});
+            return 0;
+        }
+    }
+    var waited: u32 = 0;
+    while (waited < 15_000) : (waited += 250) {
+        const st = bus.getU32(w.dev, "org.freedesktop.NetworkManager.Device", "State") catch 0;
+        if (st >= 30) break; // NM_DEVICE_STATE_DISCONNECTED or further: NetworkManager can use the card
+        sleepMs(250);
+    }
+    // the internet this computer reaches through the same card is gone once the card serves: said before, kept after
+    var r = req;
+    r.same_card = bus.uplinkUses(w.dev);
+    _ = startOnce(a, &bus, w.iface, w.dev, r, &.{}, false) orelse return 1;
+    if (r.same_card) say(a, "LOCAL8", &.{});
+    return 0;
+}
+
+fn cmdStop(a: Allocator, wanted: []const u8) u8 {
+    var bus = nm.Bus.open(a) catch return 1;
+    defer bus.close();
+    const w = findWifi(a, &bus, wanted) orelse return 1;
+    const ac = bus.activeByUuid(uuidFor(a, w.iface) catch "") orelse return 0;
+    bus.deactivate(ac) catch {
+        say(a, "LOCAL14", &.{bus.last_error});
+        return 1;
+    };
+    return 0;
+}
+
+// ---- the dry run
+
+fn cmdChoose(a: Allocator, wanted: []const u8) u8 {
+    var bus = nm.Bus.open(a) catch return 1;
+    defer bus.close();
+    const w = findWifi(a, &bus, wanted) orelse {
+        say(a, "LOCAL15", &.{});
+        return 1;
+    };
+    const ifz = a.dupeZ(u8, w.iface) catch return 1;
+    const m = measure(a, &bus, w.dev, sys.if_nametoindex(ifz.ptr)) catch |e| {
+        say(a, "LOCAL23", &.{if (e == error.NoScan) "the scan did not finish" else @errorName(e)});
+        return 1;
+    };
+    out(a, "{s}: {d} networks heard in this scan\n", .{ w.iface, m.nets.len });
+    for (m.table.channels, 0..) |c, i| {
+        // the channels a hotspot could take: 1, 6 and 11, and the 5 GHz band plan's 20 MHz channels (36 to 177)
+        if (!rule.is5GHz(c.number) and c.number != 1 and c.number != 6 and c.number != 11) continue;
+        if (rule.is5GHz(c.number) and (c.number < 36 or c.number > 177 or (c.number < 149 and (c.number - 36) % 4 != 0) or (c.number >= 149 and (c.number - 149) % 4 != 0))) continue;
+        if (!c.usable) {
+            out(a, "{s}\n", .{render(a, "LOCAL20", &.{ num(a, c.number), m.table.reasons[i] })});
+            continue;
+        }
+        var count: u32 = 0;
+        var strongest: u8 = 0;
+        for (m.nets) |n| if (rule.covers(n, c.number)) {
+            count += 1;
+            strongest = @max(strongest, n.strength);
+        };
+        if (count == 0) out(a, "{s}\n", .{render(a, "LOCAL18", &.{num(a, c.number)})}) else out(a, "{s}\n", .{render(a, "LOCAL19", &.{ num(a, c.number), num(a, count), num(a, strongest) })});
+    }
+    const caps = bus.getU32(w.dev, "org.freedesktop.NetworkManager.Device.Wireless", "WirelessCapabilities") catch 0;
+    const c = rule.choose(m.table.channels, m.nets, caps & nm.CAP_5GHZ != 0, &.{}, m.table.card_max) orelse rule.choose(m.table.channels, m.nets, false, &.{}, m.table.card_max) orelse {
+        out(a, "{s}\n", .{render(a, "LOCAL22", &.{})});
+        return 1;
+    };
+    out(a, "{s}\n", .{render(a, "LOCAL21", &.{ num(a, c.channel), num(a, c.width) })});
+    sayChoice(a, c);
+    return 0;
+}
+
+fn cmdStatus(a: Allocator, wanted: []const u8) u8 {
+    var bus = nm.Bus.open(a) catch return 1;
+    defer bus.close();
+    const w = findWifi(a, &bus, wanted) orelse return 1;
+    const st = readFile(a, statePath(a, w.iface), 4096) orelse return 1;
+    out(a, "{s}", .{st});
+    const ch = std.fmt.parseInt(u32, field(st, "channel") orelse "0", 10) catch 0;
+    const kind = field(st, "kind") orelse "";
+    const c = rule.Choice{
+        .channel = ch,
+        .width = std.fmt.parseInt(u32, field(st, "width") orelse "20", 10) catch 20,
+        .kind = if (std.mem.eql(u8, kind, "covered")) .covered else if (std.mem.eql(u8, kind, "person")) .chosen_by_person else .free,
+        .strongest = std.fmt.parseInt(u8, field(st, "strongest") orelse "0", 10) catch 0,
+        .count = std.fmt.parseInt(u32, field(st, "count") orelse "0", 10) catch 0,
+    };
+    sayChoice(a, c);
+    return 0;
+}
+
+// ---- the hotspot's life
+
+const Peer = struct { mac: [6]u8, first: i64, flags: u32 = 0, gone: bool = false, failed_radio: bool = false };
+
+fn cmdLife(base: Allocator, iface: []const u8) u8 {
+    if (!validIface(iface)) return 2;
+    _ = sys.signal(sys.SIGTERM, onSignal);
+    _ = sys.signal(sys.SIGINT, onSignal);
+    var bus = nm.Bus.open(base) catch return 1;
+    defer bus.close();
+    const ifz = base.dupeZ(u8, iface) catch return 1;
+    const ifindex = sys.if_nametoindex(ifz.ptr);
+    if (ifindex == 0) return 1;
+    const dev = bus.deviceByIface(iface) catch return 1;
+    var events = nl.Nl.open(base) catch return 1;
+    defer events.close();
+    nl.joinMlme(&events) catch return 1;
+    var query = nl.Nl.open(base) catch return 1;
+    defer query.close();
+
+    clear("no-join");
+    // Docker's nftables backend (experimental since Docker 29.0.0) has no DOCKER-USER chain and, Docker's documentation
+    // says, neither enables forwarding nor drops another interface's: nothing to add there
+    if (!firewallUp(base, iface) and std.mem.eql(u8, bus.unitState("docker.service"), "active"))
+        out(base, "Docker runs without its DOCKER-USER chain (its nftables backend): it drops nothing of {s}, no rule added\n", .{iface});
+    if (personsFirewall(base, &bus)) |name| keep(base, "firewall", "LOCAL9", &.{ name, iface }, "{\"severity\":\"notice\"}");
+
+    const st0 = readFile(base, statePath(base, iface), 4096) orelse "";
+    const ours = field(st0, "uuid") != null and bus.activeByUuid(field(st0, "uuid").?) != null;
+    var kind = field(st0, "kind") orelse "";
+    var channel = std.fmt.parseInt(u32, field(st0, "channel") orelse "0", 10) catch 0;
+    if (!ours) {
+        kind = "";
+        channel = blk: {
+            const info = nl.ifaceInfo(&query, base, ifindex) catch break :blk 0;
+            break :blk rule.channelOf(info.freq);
+        };
+    }
+    if (std.mem.eql(u8, kind, "covered")) keep(base, "covered", "LOCAL2", &.{ num(base, channel), field(st0, "strongest") orelse "0", field(st0, "count") orelse "0" }, "{\"severity\":\"degraded\"}");
+    if (std.mem.eql(u8, kind, "person") and !std.mem.eql(u8, field(st0, "count") orelse "0", "0")) keep(base, "covered", "LOCAL4", &.{ num(base, channel), field(st0, "count") orelse "0" }, "{\"severity\":\"degraded\"}");
+    if (std.mem.eql(u8, field(st0, "band") orelse "a", "bg")) keep(base, "band24", "LOCAL5", &.{num(base, channel)}, "{\"severity\":\"notice\"}");
+    if (std.mem.eql(u8, field(st0, "uplink") orelse "", "same")) keep(base, "no-uplink", "LOCAL8", &.{}, "{\"severity\":\"degraded\"}");
+
+    var tried: std.ArrayList(u32) = .empty;
+    var tried_free: bool = std.mem.eql(u8, kind, "free");
+    tried.append(base, channel) catch {};
+    var peers: std.ArrayList(Peer) = .empty;
+    var joined_ever = false;
+    var told_end = false;
+    var not_ap_since: i64 = 0;
+    var arena = std.heap.ArenaAllocator.init(std.heap.c_allocator);
+    defer arena.deinit();
+    var last_iface_check: i64 = 0;
+
+    while (!@atomicLoad(bool, &stop_requested, .seq_cst)) {
+        _ = arena.reset(.retain_capacity);
+        const a = arena.allocator();
+        var pfd = [_]sys.Pollfd{.{ .fd = events.fd, .events = sys.POLLIN }};
+        const pr = sys.poll(&pfd, 1, 200);
+        const now = nowMs(sys.CLOCK_MONOTONIC);
+        if (pr > 0) {
+            const evs = nl.readEvents(&events, a) catch &.{};
+            for (evs) |ev| {
+                if (ev.ifindex != ifindex) continue;
+                if (ev.cmd == nl.CMD_NEW_STATION) {
+                    peers.append(base, .{ .mac = ev.mac, .first = now }) catch {};
+                } else {
+                    for (peers.items) |*p| if (std.mem.eql(u8, &p.mac, &ev.mac) and !p.gone) {
+                        p.gone = true;
+                        if (p.flags & nl.FLAG_AUTHENTICATED == 0) p.failed_radio = true;
+                    };
+                }
+            }
+        }
+        for (peers.items) |*p| {
+            if (p.gone) continue;
+            const f = nl.stationFlags(&query, a, ifindex, p.mac) orelse continue;
+            p.flags |= f;
+            if (f & nl.FLAG_AUTHORIZED != 0 and !joined_ever) {
+                joined_ever = true;
+                out(a, "a device joined the hotspot on channel {d}\n", .{channel});
+                clear("moved");
+                clear("no-join");
+            }
+            if (f & nl.FLAG_AUTHENTICATED == 0 and now - p.first >= TRY_WINDOW_MS) p.failed_radio = true;
+        }
+        // the interface still serves an access point? (a stop from elsewhere ends the life)
+        if (now - last_iface_check >= 2000) {
+            last_iface_check = now;
+            const info = nl.ifaceInfo(&query, a, ifindex) catch nl.IfInfo{ .wiphy = 0, .iftype = 0, .freq = 0, .width = 0 };
+            if (info.iftype != nl.IFTYPE_AP) {
+                if (not_ap_since == 0) not_ap_since = now;
+                if (now - not_ap_since > 10_000) break;
+            } else not_ap_since = 0;
+        }
+        if (joined_ever or told_end) continue;
+        var earliest: i64 = 0;
+        var anyone_authorized = false;
+        for (peers.items) |p| {
+            if (p.flags & nl.FLAG_AUTHORIZED != 0) anyone_authorized = true;
+            if (p.failed_radio and (earliest == 0 or p.first < earliest)) earliest = p.first;
+        }
+        if (anyone_authorized or earliest == 0 or now - earliest < TRY_WINDOW_MS) continue;
+        // a device tried and none joined: the next measured channel, said; the person's own channel is kept, said
+        out(a, "no device could join the hotspot on channel {d}: a device tried for {d} s and its join never completed\n", .{ channel, @divTrunc(now - earliest, 1000) });
+        if (!ours or std.mem.eql(u8, kind, "person")) {
+            keep(base, "no-join", "LOCAL13", &.{num(base, channel)}, noJoinDetails(base));
+            told_end = true;
+            continue;
+        }
+        const moved = move(base, &bus, iface, dev, &tried, &tried_free) orelse {
+            const all = channelList(base, tried.items);
+            if (tried_free) keep(base, "no-join", "LOCAL12", &.{all}, noJoinDetails(base)) else keep(base, "no-join", "LOCAL11", &.{all}, noJoinDetails(base));
+            told_end = true;
+            continue;
+        };
+        keep(base, "moved", "LOCAL10", &.{ num(base, channel), num(base, moved) }, "{\"severity\":\"degraded\"}");
+        channel = moved;
+        peers.clearRetainingCapacity();
+        not_ap_since = 0;
+    }
+    for ([_][*:0]const u8{ "covered", "band24", "no-uplink", "firewall", "moved" }) |k| clear(k);
+    return 0;
+}
+
+fn noJoinDetails(a: Allocator) []const u8 {
+    _ = a;
+    return "{\"severity\":\"failed\",\"actions\":[{\"id\":\"settings\",\"label\":[\"LOCAL27\"],\"command\":[\"systemsettings\",\"kcm_networkmanagement\"]}]}";
+}
+
+// Stops the hotspot and starts it again on the next measured channel; null when no channel is left (then it is started
+// again on the first one, so the person's hotspot stays up, and the caller says that no device could join)
+fn move(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, tried: *std.ArrayList(u32), tried_free: *bool) ?u32 {
+    const ac = bus.activeByUuid(uuidFor(a, iface) catch "") orelse {
+        errOut(a, "sparky-stereo-hotspot: no move: NetworkManager has no active hotspot of this program on {s}\n", .{iface});
+        return null;
+    };
+    const creds = bus.ssidAndPsk(ac) catch {
+        errOut(a, "sparky-stereo-hotspot: no move: NetworkManager did not give the hotspot's settings: {s}\n", .{bus.last_error});
+        return null;
+    };
+    const marker = markerPath(a, iface);
+    _ = writeFileAtomic(a, marker, "moving\n");
+    defer _ = sys.unlink(marker.ptr);
+    bus.deactivate(ac) catch {
+        errOut(a, "sparky-stereo-hotspot: no move: NetworkManager did not stop the hotspot: {s}\n", .{bus.last_error});
+        return null;
+    };
+    var waited: u32 = 0;
+    while (waited < 15_000) : (waited += 250) {
+        const st = bus.getU32(dev, "org.freedesktop.NetworkManager.Device", "State") catch 0;
+        if (st == 30) break;
+        sleepMs(250);
+    }
+    const req = Request{ .ssid = creds.ssid, .psk = creds.psk };
+    // a channel whose start fails is passed over (said), and the next measured one is tried
+    var attempts: usize = 0;
+    while (attempts < 16) : (attempts += 1) {
+        last_failed_channel = 0;
+        if (startOnce(a, bus, iface, dev, req, tried.items, true)) |r| {
+            tried.append(a, r.channel) catch {};
+            if (r.kind == .free) tried_free.* = true;
+            return r.channel;
+        }
+        if (last_failed_channel == 0) break; // no channel left, or the channels could not be measured
+        tried.append(a, last_failed_channel) catch break;
+    }
+    // nothing left: back on the first channel of this session
+    _ = startOnce(a, bus, iface, dev, .{ .ssid = creds.ssid, .psk = creds.psk, .channel = tried.items[0] }, &.{}, true);
+    return null;
+}
+
+fn cmdIsAp(a: Allocator, iface: []const u8) u8 {
+    if (!validIface(iface)) return 2;
+    const ifz = a.dupeZ(u8, iface) catch return 2;
+    const idx = sys.if_nametoindex(ifz.ptr);
+    if (idx == 0) return 1;
+    var link = nl.Nl.open(a) catch return 1;
+    defer link.close();
+    const info = nl.ifaceInfo(&link, a, idx) catch return 1;
+    return if (info.iftype == nl.IFTYPE_AP) 0 else 1;
+}
+
+fn usage(a: Allocator) u8 {
+    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status [--iface IF] | life IF | firewall up|down IF | is-ap IF\n", .{});
+    return 2;
+}
+
+fn runMain(a: Allocator, argv: []const []const u8) u8 {
+    if (argv.len < 1) return usage(a);
+    const verb = argv[0];
+    var iface: []const u8 = "";
+    if (argv.len >= 3 and std.mem.eql(u8, argv[1], "--iface")) iface = argv[2];
+    if (iface.len > 0 and !validIface(iface)) return usage(a);
+    if (restricted_entry) {
+        // pkexec's entry: only start and stop, with --iface at most (the polkit action org.sparkylinux.sparkystereo.hotspot.start)
+        if (!(argv.len == 1 or (argv.len == 3 and iface.len > 0))) return usage(a);
+        if (std.mem.eql(u8, verb, "start")) return cmdStart(a, iface);
+        if (std.mem.eql(u8, verb, "stop")) return cmdStop(a, iface);
+        return usage(a);
+    }
+    if (std.mem.eql(u8, verb, "start")) return cmdStart(a, iface);
+    if (std.mem.eql(u8, verb, "stop")) return cmdStop(a, iface);
+    if (std.mem.eql(u8, verb, "choose")) return cmdChoose(a, iface);
+    if (std.mem.eql(u8, verb, "status")) return cmdStatus(a, iface);
+    if (std.mem.eql(u8, verb, "life") and argv.len == 2) return cmdLife(a, argv[1]);
+    if (std.mem.eql(u8, verb, "is-ap") and argv.len == 2) return cmdIsAp(a, argv[1]);
+    if (std.mem.eql(u8, verb, "firewall") and argv.len == 3 and validIface(argv[2])) {
+        if (std.mem.eql(u8, argv[1], "up")) return if (firewallUp(a, argv[2])) 0 else 1;
+        if (std.mem.eql(u8, argv[1], "down")) {
+            firewallDown(a, argv[2]);
+            return 0;
+        }
+    }
+    return usage(a);
+}
+
+pub export fn main(argc: c_int, argv: [*][*:0]u8) callconv(.c) c_int {
+    _ = sys.signal(sys.SIGPIPE, @ptrFromInt(1)); // SIG_IGN: a closed reader is told by write's error, not a signal
+    var arena = std.heap.ArenaAllocator.init(std.heap.c_allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var args = a.alloc([]const u8, @intCast(@max(argc - 1, 0))) catch return 1;
+    var i: usize = 1;
+    while (i < @as(usize, @intCast(argc))) : (i += 1) args[i - 1] = std.mem.span(argv[i]);
+    return runMain(a, args);
+}
+
+test {
+    _ = rule;
+}

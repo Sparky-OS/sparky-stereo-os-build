@@ -1,0 +1,457 @@
+// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// NetworkManager over D-Bus (sd-bus): NetworkManager owns the card, so the hotspot asks it to scan, reads what it
+// heard, and asks it to start and stop the access point. Interfaces and types are those of NetworkManager 1.58.1's
+// introspection files (org.freedesktop.NetworkManager*.xml); a setting's D-Bus form is nm-settings-dbus(5).
+
+const std = @import("std");
+const sys = @import("sys.zig");
+const rule = @import("rule.zig");
+const Allocator = std.mem.Allocator;
+
+pub const NM = "org.freedesktop.NetworkManager";
+const NM_PATH = "/org/freedesktop/NetworkManager";
+const DEV = "org.freedesktop.NetworkManager.Device";
+const WIFI = "org.freedesktop.NetworkManager.Device.Wireless";
+const AP = "org.freedesktop.NetworkManager.AccessPoint";
+const ACTIVE = "org.freedesktop.NetworkManager.Connection.Active";
+const SETTINGS_CONN = "org.freedesktop.NetworkManager.Settings.Connection";
+const PROPS = "org.freedesktop.DBus.Properties";
+pub const CAP_AP: u32 = 0x40;
+pub const CAP_5GHZ: u32 = 0x400;
+pub const STATE_ACTIVATED: u32 = 2;
+pub const STATE_DEACTIVATED: u32 = 4;
+
+pub const Error = error{ Bus, OutOfMemory };
+
+pub const Bus = struct {
+    bus: *anyopaque,
+    a: Allocator,
+    last_error: []const u8 = "",
+
+    pub fn open(a: Allocator) Error!Bus {
+        var b: ?*anyopaque = null;
+        if (sys.sd_bus_open_system(&b) < 0 or b == null) return error.Bus;
+        return .{ .bus = b.?, .a = a };
+    }
+
+    pub fn close(self: *Bus) void {
+        _ = sys.sd_bus_flush_close_unref(self.bus);
+    }
+
+    fn fail(self: *Bus, e: *sys.BusError) error{Bus} {
+        self.last_error = if (e.message) |m| (self.a.dupeZ(u8, std.mem.span(m)) catch "") else "";
+        sys.sd_bus_error_free(e);
+        return error.Bus;
+    }
+
+    fn z(self: *Bus, s: []const u8) Error![:0]const u8 {
+        return self.a.dupeZ(u8, s);
+    }
+
+    pub fn getU32(self: *Bus, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error!u32 {
+        var e = sys.BusError{};
+        var v: u32 = 0;
+        if (sys.sd_bus_get_property_trivial(self.bus, NM, try self.z(path), iface, name, &e, 'u', &v) < 0) return self.fail(&e);
+        return v;
+    }
+
+    pub fn getI64(self: *Bus, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error!i64 {
+        var e = sys.BusError{};
+        var v: i64 = 0;
+        if (sys.sd_bus_get_property_trivial(self.bus, NM, try self.z(path), iface, name, &e, 'x', &v) < 0) return self.fail(&e);
+        return v;
+    }
+
+    pub fn getI32(self: *Bus, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error!i32 {
+        var e = sys.BusError{};
+        var v: i32 = 0;
+        if (sys.sd_bus_get_property_trivial(self.bus, NM, try self.z(path), iface, name, &e, 'i', &v) < 0) return self.fail(&e);
+        return v;
+    }
+
+    pub fn getByte(self: *Bus, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error!u8 {
+        var e = sys.BusError{};
+        var v: u8 = 0;
+        if (sys.sd_bus_get_property_trivial(self.bus, NM, try self.z(path), iface, name, &e, 'y', &v) < 0) return self.fail(&e);
+        return v;
+    }
+
+    pub fn getBool(self: *Bus, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error!bool {
+        var e = sys.BusError{};
+        var v: c_int = 0;
+        if (sys.sd_bus_get_property_trivial(self.bus, NM, try self.z(path), iface, name, &e, 'b', &v) < 0) return self.fail(&e);
+        return v != 0;
+    }
+
+    // A property of type s
+    pub fn getString(self: *Bus, dest: [*:0]const u8, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error![]const u8 {
+        var e = sys.BusError{};
+        var v: ?[*:0]u8 = null;
+        if (sys.sd_bus_get_property_string(self.bus, dest, try self.z(path), iface, name, &e, &v) < 0) return self.fail(&e);
+        defer sys.free(v);
+        return self.a.dupe(u8, std.mem.span(v.?));
+    }
+
+    // A property of type o (sd_bus_get_property_string reads type s only)
+    pub fn getPath(self: *Bus, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error![]const u8 {
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        if (sys.sd_bus_get_property(self.bus, NM, try self.z(path), iface, name, &e, &reply, "o") < 0) return self.fail(&e);
+        defer _ = sys.sd_bus_message_unref(reply);
+        var p: ?[*:0]const u8 = null;
+        if (sys.sd_bus_message_read_basic(reply.?, 'o', @ptrCast(&p)) <= 0) return error.Bus;
+        return self.a.dupe(u8, std.mem.span(p.?));
+    }
+
+    // A property of type ao
+    pub fn getPaths(self: *Bus, path: []const u8, iface: [*:0]const u8, name: [*:0]const u8) Error![][]const u8 {
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        if (sys.sd_bus_get_property(self.bus, NM, try self.z(path), iface, name, &e, &reply, "ao") < 0) return self.fail(&e);
+        defer _ = sys.sd_bus_message_unref(reply);
+        return self.readPaths(reply.?);
+    }
+
+    fn readPaths(self: *Bus, m: *anyopaque) Error![][]const u8 {
+        var out: std.ArrayList([]const u8) = .empty;
+        if (sys.sd_bus_message_enter_container(m, 'a', "o") < 0) return error.Bus;
+        while (true) {
+            var p: ?[*:0]const u8 = null;
+            const r = sys.sd_bus_message_read_basic(m, 'o', @ptrCast(&p));
+            if (r <= 0) break;
+            try out.append(self.a, try self.a.dupe(u8, std.mem.span(p.?)));
+        }
+        _ = sys.sd_bus_message_exit_container(m);
+        return out.items;
+    }
+
+    fn call(self: *Bus, m: *anyopaque, timeout_usec: u64) Error!*anyopaque {
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        if (sys.sd_bus_call(self.bus, m, timeout_usec, &e, &reply) < 0) return self.fail(&e);
+        return reply.?;
+    }
+
+    fn method(self: *Bus, path: []const u8, iface: [*:0]const u8, member: [*:0]const u8) Error!*anyopaque {
+        var m: ?*anyopaque = null;
+        if (sys.sd_bus_message_new_method_call(self.bus, &m, NM, try self.z(path), iface, member) < 0) return error.Bus;
+        return m.?;
+    }
+
+    pub fn deviceByIface(self: *Bus, iface: []const u8) Error![]const u8 {
+        const m = try self.method(NM_PATH, NM, "GetDeviceByIpIface");
+        defer _ = sys.sd_bus_message_unref(m);
+        const name = try self.z(iface);
+        if (sys.sd_bus_message_append_basic(m, 's', name.ptr) < 0) return error.Bus;
+        const r = try self.call(m, 0);
+        defer _ = sys.sd_bus_message_unref(r);
+        var p: ?[*:0]const u8 = null;
+        if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&p)) <= 0) return error.Bus;
+        return self.a.dupe(u8, std.mem.span(p.?));
+    }
+
+    pub fn setWirelessEnabled(self: *Bus) Error!void {
+        var e = sys.BusError{};
+        if (sys.sd_bus_set_property(self.bus, NM, NM_PATH, NM, "WirelessEnabled", &e, "b", @as(c_int, 1)) < 0) return self.fail(&e);
+    }
+
+    pub fn requestScan(self: *Bus, dev: []const u8) Error!void {
+        const m = try self.method(dev, WIFI, "RequestScan");
+        defer _ = sys.sd_bus_message_unref(m);
+        if (sys.sd_bus_message_open_container(m, 'a', "{sv}") < 0 or sys.sd_bus_message_close_container(m) < 0) return error.Bus;
+        const r = try self.call(m, 0);
+        _ = sys.sd_bus_message_unref(r);
+    }
+
+    pub const Heard = struct { net: rule.Network, last_seen_s: i32 };
+
+    // Every network the card heard, with when (seconds of the boot clock, NetworkManager's LastSeen)
+    pub fn heard(self: *Bus, dev: []const u8) Error![]Heard {
+        const m = try self.method(dev, WIFI, "GetAllAccessPoints");
+        defer _ = sys.sd_bus_message_unref(m);
+        const r = try self.call(m, 0);
+        defer _ = sys.sd_bus_message_unref(r);
+        const aps = try self.readPaths(r);
+        var out: std.ArrayList(Heard) = .empty;
+        for (aps) |ap| {
+            const freq = self.getU32(ap, AP, "Frequency") catch continue;
+            const bw = self.getU32(ap, AP, "Bandwidth") catch 20;
+            const st = self.getByte(ap, AP, "Strength") catch 0;
+            const seen = self.getI32(ap, AP, "LastSeen") catch -1;
+            try out.append(self.a, .{ .net = .{ .freq = freq, .width = if (bw == 0) 20 else bw, .strength = st }, .last_seen_s = seen });
+        }
+        return out.items;
+    }
+
+    pub const Ap = struct {
+        iface: []const u8,
+        ssid: []const u8,
+        psk: []const u8,
+        uuid: []const u8,
+        channel: u32,
+        width: u32,
+    };
+
+    // A volatile access point profile (NetworkManager deletes it when it stops): mode ap, the PC's internet shared,
+    // the password system-owned (psk-flags 0) so no agent and no window is ever asked for it, the channel and width
+    // chosen. Returns the active connection's path.
+    pub fn startAp(self: *Bus, dev: []const u8, ap: Ap) Error![]const u8 {
+        const m = try self.method(NM_PATH, NM, "AddAndActivateConnection2");
+        defer _ = sys.sd_bus_message_unref(m);
+        var b = Builder{ .m = m, .a = self.a };
+        try b.open('a', "{sa{sv}}");
+        try b.section("connection");
+        try b.str("id", ap.ssid);
+        try b.str("uuid", ap.uuid);
+        try b.str("type", "802-11-wireless");
+        try b.str("interface-name", ap.iface);
+        try b.boolean("autoconnect", false);
+        try b.end();
+        try b.section("802-11-wireless");
+        try b.bytes("ssid", ap.ssid);
+        try b.str("mode", "ap");
+        try b.str("band", if (rule.is5GHz(ap.channel)) "a" else "bg");
+        try b.uint("channel", ap.channel);
+        if (ap.width != 20 or rule.is5GHz(ap.channel)) try b.int("channel-width", @intCast(ap.width));
+        try b.end();
+        if (ap.psk.len > 0) {
+            try b.section("802-11-wireless-security");
+            try b.str("key-mgmt", "wpa-psk");
+            try b.str("psk", ap.psk);
+            try b.uint("psk-flags", 0);
+            try b.end();
+        }
+        try b.section("ipv4");
+        try b.str("method", "shared");
+        try b.end();
+        try b.close();
+        const devz = try self.z(dev);
+        if (sys.sd_bus_message_append_basic(m, 'o', devz.ptr) < 0) return error.Bus;
+        if (sys.sd_bus_message_append_basic(m, 'o', "/") < 0) return error.Bus;
+        try b.open('a', "{sv}");
+        try b.open('e', "sv");
+        try b.basic('s', "persist");
+        try b.open('v', "s");
+        try b.basic('s', "volatile");
+        try b.close();
+        try b.close();
+        try b.close();
+        const r = try self.call(m, 30_000_000);
+        defer _ = sys.sd_bus_message_unref(r);
+        var conn: ?[*:0]const u8 = null;
+        var active: ?[*:0]const u8 = null;
+        if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&conn)) <= 0) return error.Bus;
+        if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&active)) <= 0) return error.Bus;
+        return self.a.dupe(u8, std.mem.span(active.?));
+    }
+
+    pub fn deactivate(self: *Bus, active: []const u8) Error!void {
+        const m = try self.method(NM_PATH, NM, "DeactivateConnection");
+        defer _ = sys.sd_bus_message_unref(m);
+        const p = try self.z(active);
+        if (sys.sd_bus_message_append_basic(m, 'o', p.ptr) < 0) return error.Bus;
+        const r = try self.call(m, 0);
+        _ = sys.sd_bus_message_unref(r);
+    }
+
+    pub fn activeState(self: *Bus, active: []const u8) u32 {
+        return self.getU32(active, ACTIVE, "State") catch STATE_DEACTIVATED;
+    }
+
+    // The device's state and its reason now (StateReason, (uu))
+    pub fn deviceStateAndReason(self: *Bus, dev: []const u8) struct { state: u32, reason: u32 } {
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        const p = self.z(dev) catch return .{ .state = 0, .reason = 0 };
+        if (sys.sd_bus_get_property(self.bus, NM, p, DEV, "StateReason", &e, &reply, "(uu)") < 0) {
+            sys.sd_bus_error_free(&e);
+            return .{ .state = 0, .reason = 0 };
+        }
+        defer _ = sys.sd_bus_message_unref(reply);
+        var state: u32 = 0;
+        var reason: u32 = 0;
+        if (sys.sd_bus_message_enter_container(reply.?, 'r', "uu") < 0) return .{ .state = 0, .reason = 0 };
+        _ = sys.sd_bus_message_read_basic(reply.?, 'u', &state);
+        _ = sys.sd_bus_message_read_basic(reply.?, 'u', &reason);
+        return .{ .state = state, .reason = reason };
+    }
+
+    // The device's last state reason (NMDeviceStateReason), the second member of StateReason (uu)
+    pub fn deviceReason(self: *Bus, dev: []const u8) u32 {
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        const p = self.z(dev) catch return 0;
+        if (sys.sd_bus_get_property(self.bus, NM, p, DEV, "StateReason", &e, &reply, "(uu)") < 0) {
+            sys.sd_bus_error_free(&e);
+            return 0;
+        }
+        defer _ = sys.sd_bus_message_unref(reply);
+        var state: u32 = 0;
+        var reason: u32 = 0;
+        if (sys.sd_bus_message_enter_container(reply.?, 'r', "uu") < 0) return 0;
+        _ = sys.sd_bus_message_read_basic(reply.?, 'u', &state);
+        _ = sys.sd_bus_message_read_basic(reply.?, 'u', &reason);
+        return reason;
+    }
+
+    // The active connection on this device with this profile UUID, or null
+    pub fn activeByUuid(self: *Bus, uuid: []const u8) ?[]const u8 {
+        const list = self.getPaths(NM_PATH, NM, "ActiveConnections") catch return null;
+        for (list) |ac| {
+            const u = self.getString(NM, ac, ACTIVE, "Uuid") catch continue;
+            if (std.mem.eql(u8, u, uuid)) return ac;
+        }
+        return null;
+    }
+
+    // The active connection on the device (any profile), or null
+    pub fn activeOnDevice(self: *Bus, dev: []const u8) ?[]const u8 {
+        const ac = self.getPath(dev, DEV, "ActiveConnection") catch return null;
+        if (std.mem.eql(u8, ac, "/")) return null;
+        return ac;
+    }
+
+    // Does the connection the computer reaches the internet with use this device?
+    pub fn uplinkUses(self: *Bus, dev: []const u8) bool {
+        const primary = self.getPath(NM_PATH, NM, "PrimaryConnection") catch return false;
+        if (std.mem.eql(u8, primary, "/")) return false;
+        const devs = self.getPaths(primary, ACTIVE, "Devices") catch return false;
+        for (devs) |d| if (std.mem.eql(u8, d, dev)) return true;
+        return false;
+    }
+
+    // The name and password of a running hotspot, from NetworkManager (root only: GetSecrets), for a move
+    pub fn ssidAndPsk(self: *Bus, active: []const u8) Error!struct { ssid: []const u8, psk: []const u8 } {
+        const conn = try self.getPath(active, ACTIVE, "Connection");
+        var ssid: []const u8 = "";
+        var psk: []const u8 = "";
+        {
+            const m = try self.method(conn, SETTINGS_CONN, "GetSettings");
+            defer _ = sys.sd_bus_message_unref(m);
+            const r = try self.call(m, 0);
+            defer _ = sys.sd_bus_message_unref(r);
+            ssid = try self.findValue(r, "802-11-wireless", "ssid");
+        }
+        // an open hotspot has no security setting: NetworkManager answers GetSecrets with an error, and the psk stays ""
+        secrets: {
+            const m = try self.method(conn, SETTINGS_CONN, "GetSecrets");
+            defer _ = sys.sd_bus_message_unref(m);
+            if (sys.sd_bus_message_append_basic(m, 's', "802-11-wireless-security") < 0) return error.Bus;
+            const r = self.call(m, 0) catch break :secrets;
+            defer _ = sys.sd_bus_message_unref(r);
+            psk = self.findValue(r, "802-11-wireless-security", "psk") catch "";
+        }
+        return .{ .ssid = ssid, .psk = psk };
+    }
+
+    // One value (s or ay) of an a{sa{sv}} reply
+    fn findValue(self: *Bus, m: *anyopaque, section: []const u8, key: []const u8) Error![]const u8 {
+        var out: []const u8 = "";
+        if (sys.sd_bus_message_enter_container(m, 'a', "{sa{sv}}") < 0) return error.Bus;
+        while (sys.sd_bus_message_enter_container(m, 'e', "sa{sv}") > 0) {
+            var name: ?[*:0]const u8 = null;
+            _ = sys.sd_bus_message_read_basic(m, 's', @ptrCast(&name));
+            const want_section = std.mem.eql(u8, std.mem.span(name.?), section);
+            if (sys.sd_bus_message_enter_container(m, 'a', "{sv}") < 0) return error.Bus;
+            while (sys.sd_bus_message_enter_container(m, 'e', "sv") > 0) {
+                var k: ?[*:0]const u8 = null;
+                _ = sys.sd_bus_message_read_basic(m, 's', @ptrCast(&k));
+                if (want_section and std.mem.eql(u8, std.mem.span(k.?), key)) {
+                    var t: u8 = 0;
+                    var contents: ?[*:0]const u8 = null;
+                    _ = sys.sd_bus_message_peek_type(m, &t, &contents);
+                    const c = std.mem.span(contents.?);
+                    if (sys.sd_bus_message_enter_container(m, 'v', contents) < 0) return error.Bus;
+                    if (std.mem.eql(u8, c, "s")) {
+                        var v: ?[*:0]const u8 = null;
+                        _ = sys.sd_bus_message_read_basic(m, 's', @ptrCast(&v));
+                        out = try self.a.dupe(u8, std.mem.span(v.?));
+                    } else if (std.mem.eql(u8, c, "ay")) {
+                        var p: ?*const anyopaque = null;
+                        var n: usize = 0;
+                        _ = sys.sd_bus_message_read_array(m, 'y', &p, &n);
+                        out = try self.a.dupe(u8, @as([*]const u8, @ptrCast(p.?))[0..n]);
+                    } else _ = sys.sd_bus_message_skip(m, contents);
+                    _ = sys.sd_bus_message_exit_container(m);
+                } else _ = sys.sd_bus_message_skip(m, "v");
+                _ = sys.sd_bus_message_exit_container(m);
+            }
+            _ = sys.sd_bus_message_exit_container(m);
+            _ = sys.sd_bus_message_exit_container(m);
+        }
+        _ = sys.sd_bus_message_exit_container(m);
+        return out;
+    }
+
+    // A systemd unit's ActiveState ("active", "inactive", ...), "" when it cannot be read
+    pub fn unitState(self: *Bus, unit: []const u8) []const u8 {
+        var path: ?[*:0]u8 = null;
+        const u = self.z(unit) catch return "";
+        if (sys.sd_bus_path_encode("/org/freedesktop/systemd1/unit", u, &path) < 0) return "";
+        defer sys.free(path);
+        return self.getString("org.freedesktop.systemd1", std.mem.span(path.?), "org.freedesktop.systemd1.Unit", "ActiveState") catch "";
+    }
+};
+
+// Writes a{sa{sv}} settings into a method call
+const Builder = struct {
+    m: *anyopaque,
+    a: Allocator,
+
+    fn open(self: *Builder, kind: u8, contents: [*:0]const u8) Error!void {
+        if (sys.sd_bus_message_open_container(self.m, kind, contents) < 0) return error.Bus;
+    }
+    fn close(self: *Builder) Error!void {
+        if (sys.sd_bus_message_close_container(self.m) < 0) return error.Bus;
+    }
+    fn basic(self: *Builder, kind: u8, text: []const u8) Error!void {
+        const zt = try self.a.dupeZ(u8, text);
+        if (sys.sd_bus_message_append_basic(self.m, kind, zt.ptr) < 0) return error.Bus;
+    }
+    fn section(self: *Builder, name: []const u8) Error!void {
+        try self.open('e', "sa{sv}");
+        try self.basic('s', name);
+        try self.open('a', "{sv}");
+    }
+    fn end(self: *Builder) Error!void {
+        try self.close();
+        try self.close();
+    }
+    fn entry(self: *Builder, key: []const u8, sig: [*:0]const u8) Error!void {
+        try self.open('e', "sv");
+        try self.basic('s', key);
+        try self.open('v', sig);
+    }
+    fn done(self: *Builder) Error!void {
+        try self.close();
+        try self.close();
+    }
+    fn str(self: *Builder, key: []const u8, v: []const u8) Error!void {
+        try self.entry(key, "s");
+        try self.basic('s', v);
+        try self.done();
+    }
+    fn boolean(self: *Builder, key: []const u8, v: bool) Error!void {
+        try self.entry(key, "b");
+        const x: c_int = if (v) 1 else 0;
+        if (sys.sd_bus_message_append_basic(self.m, 'b', &x) < 0) return error.Bus;
+        try self.done();
+    }
+    fn uint(self: *Builder, key: []const u8, v: u32) Error!void {
+        try self.entry(key, "u");
+        if (sys.sd_bus_message_append_basic(self.m, 'u', &v) < 0) return error.Bus;
+        try self.done();
+    }
+    fn int(self: *Builder, key: []const u8, v: i32) Error!void {
+        try self.entry(key, "i");
+        if (sys.sd_bus_message_append_basic(self.m, 'i', &v) < 0) return error.Bus;
+        try self.done();
+    }
+    fn bytes(self: *Builder, key: []const u8, v: []const u8) Error!void {
+        try self.entry(key, "ay");
+        if (sys.sd_bus_message_append_array(self.m, 'y', v.ptr, v.len) < 0) return error.Bus;
+        try self.done();
+    }
+};

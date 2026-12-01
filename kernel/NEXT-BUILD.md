@@ -255,3 +255,12 @@ Series group 49 (common to the three flavours: `series.txt`): two linux-7.3.y co
 - Applies strictly: `CHECK=1 apply-series.sh TREE v3` on v7.3.4 gives 246 files applied (with group 48, the regulatory database certificates, before it); no other group touches mt76; the modules of both commits compile against the published 7.3.4-stereo3d18 headers.
 - Check after the build, on the station: the kit's `measure.sh` (10 joins per band) and `ap-test.sh` (5 joins from a second machine) on the new kernel, against the same runs on build 18.
 - Drop the group when the release this kernel moves to is v7.3.6 or later (both commits are in v7.3.6).
+
+## Next build (prepared, row 1016): the card's power saving off while it serves an access point
+
+Series group 50 (common to the three flavours: `series.txt`): one patch of ours, `wifi: mt76: mt7921: no runtime PM and no deep sleep while an access point runs` (row 1019's set c23).
+- What: mt7921 keeps runtime power saving and deep sleep off while an access point beacons (`mt7921_ap_running()`, on the monitor exception's model), and gives them back when the last access point stops; the card as a client keeps both. Daniel, 2026-11-30: "so, as long as it's only disabled on the hotspot, that's it".
+- Why: with the shipped driver the station's MT7922 lets the firmware take the chip after `idle_timeout` while it beacons; the A10 heard the hotspot in 35 of 86 listens with power saving on and 63 of 96 with it off (debugfs, row 1019), 52 of 52 with this patch loaded as a module set, and Daniel's phone and a second device joined at once on channel 165 with it. It does not fix the joins on channels inside other networks' blocks by itself (row 1016's channel rule does that part); a debugfs write is not a product form.
+- Upstream searched by row 1019 (lore linux-wireless, openwrt/mt76's tree and issues, 2026-11-30): no access point exception to carry; the maintainers' view (December 2023 thread) is in-driver logic, no module parameter.
+- Applies strictly on v7.3.4 + groups 01-49: replayed with `git am` on row 1019's mt76 tree after group 49, regenerated, `git apply --check` clean, no offset.
+- Check after the build, on the station: `sparky-stereo-hotspot choose`, then the calm step of row 1019 (`calm-step.py`, morning and evening) with the hotspot started by `sparky-stereo-hotspot start`; the card's debugfs `runtime-pm` reads 0 while the hotspot is up and 1 after it stops.
