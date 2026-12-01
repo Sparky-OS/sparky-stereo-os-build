@@ -6,7 +6,7 @@
 # from the same source: the command and pkexec's restricted entry. Messages are the package's Sparky language files,
 # built into journal catalogs by the problems engine, which also renders them. Needs zig, libsystemd-dev,
 # sparky-stereo-problems (its library and header), dpkg-dev and python3.
-# Last update 2026/11/30
+# Last update 2026/12/01
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPRO="$HERE/../../repo/reproducible.py"
@@ -43,7 +43,7 @@ strip --strip-unneeded "$D/usr/bin/$PACKAGE" "$D/usr/libexec/$PACKAGE/pkexec-hot
 # the messages, in the ten languages, as journal catalogs (the engine renders them in the person's language)
 sparky-stereo-problems catalog $PACKAGE "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL17
 install -m 755 "$HERE/dispatcher/90-sparky-stereo-hotspot" "$D/usr/lib/NetworkManager/dispatcher.d/"
-install -m 644 "$HERE/systemd/sparky-stereo-hotspot@.service" "$D/usr/lib/systemd/system/"
+install -m 644 "$HERE/systemd/sparky-stereo-hotspot@.service" "$HERE/systemd/sparky-stereo-hotspot-return@.service" "$D/usr/lib/systemd/system/"
 install -m 644 "$HERE/tmpfiles/$PACKAGE.conf" "$D/usr/lib/tmpfiles.d/"
 install -m 644 "$HERE/polkit/org.sparkylinux.sparkystereo.hotspot.policy" "$D/usr/share/polkit-1/actions/"
 install -m 644 "$HERE/copyright" "$D/usr/share/doc/$PACKAGE/copyright"
@@ -75,7 +75,9 @@ Description: a hotspot that comes up where devices can join it
   shares the computer's internet also where Docker drops forwarded traffic,
   for exactly the time it is up; it checks itself by a device joining, moves
   to the next measured channel when none can, and says plainly, in the
-  person's language, when it cannot do what it is for.
+  person's language, when it cannot do what it is for. When NetworkManager
+  restarts (its own upgrade does it) a hotspot that was up comes back by
+  itself with the same choice, and says so.
 EOS
 cat >"$D/DEBIAN/postinst" <<'EOS'
 #!/bin/sh
@@ -111,7 +113,7 @@ if [ "$1" = "remove" ]; then
 	[ -d /run/systemd/system ] && systemctl daemon-reload || :
 fi
 if [ "$1" = "purge" ]; then
-	rm -rf /run/sparky-stereo-hotspot
+	rm -rf /run/sparky-stereo-hotspot /var/lib/sparky-stereo-hotspot
 fi
 exit 0
 EOS

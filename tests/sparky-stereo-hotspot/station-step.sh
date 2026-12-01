@@ -16,6 +16,9 @@
 #   station-step.sh look IFACE                while it runs: what the engine says of the hotspot (also one another
 #                                             program started), the life unit, Docker's rules, the stations and their
 #                                             flags, the kept sentences; changes nothing; never stops at a step
+#   station-step.sh restart IFACE             (continuation 6) with a hotspot up and a phone joined: NetworkManager
+#                                             restarted as its upgrade does; before and after, what the engine says, the
+#                                             access point, the life and the kept sentences; waits up to 90 s for it back
 #   station-step.sh stop IFACE                the test hotspot the engine started stops (its rules go with it) and the
 #                                             step's secret is removed; a saved hotspot is stopped with nmcli as usual
 # Run as root. Output names no network of Daniel's, no address and no secret.
@@ -23,7 +26,7 @@ set -uo pipefail
 S=/var/lib/sparky-lanes/hotspot-links-the-phone-1016
 STEP=/run/sparky-stereo-hotspot-step
 TEST_NAME=Sparky-hotspot-test
-cmd=${1:?dry-run, saved, start, peer-lines, look or stop}
+cmd=${1:?dry-run, saved, start, peer-lines, look, restart or stop}
 iface=${2:?the Wi-Fi interface}
 case $iface in *[!A-Za-z0-9._-]*) echo "not an interface name: $iface" >&2; exit 2 ;; esac
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 2; }
@@ -84,6 +87,21 @@ look)
 	sparky-stereo-problems list sparky-stereo-hotspot 2>/dev/null || echo "(none, or the problems engine could not be asked)"
 	echo "== the unit's journal"
 	journalctl -b --no-pager -u "sparky-stereo-hotspot@$iface.service" | tail -n 20
+	;;
+restart)
+	installed
+	ap() { iw dev "$iface" info 2>/dev/null | sed -n 's/.*channel \([0-9]*\) .*width: \([0-9]*\) MHz.*/channel \1, \2 MHz/p'; }
+	echo "== before: NetworkManager $(systemctl show -p MainPID --value NetworkManager.service), access point: $(ap)"
+	sparky-stereo-hotspot status --iface "$iface" | grep -E '^(state|channel|width|kind)=|^say='
+	t0=$(date +%s)
+	systemctl restart NetworkManager.service
+	for _ in $(seq 1 90); do iw dev "$iface" info 2>/dev/null | grep -q "type AP" && break; sleep 1; done
+	sleep 5
+	echo "== after $(( $(date +%s) - t0 )) s: NetworkManager $(systemctl show -p MainPID --value NetworkManager.service), access point: $(ap)"
+	echo "the hotspot's life: $(systemctl is-active "sparky-stereo-hotspot@$iface.service")"
+	sparky-stereo-hotspot status --iface "$iface" | grep -E '^(state|channel|width|kind)=|^say='
+	echo "== the kept sentences"; sparky-stereo-problems list sparky-stereo-hotspot
+	echo "== the return's journal"; journalctl -b --no-pager -u "sparky-stereo-hotspot-return@$iface.service" --since "@$t0" | tail -8
 	;;
 stop)
 	installed

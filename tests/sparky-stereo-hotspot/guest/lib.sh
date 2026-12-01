@@ -163,3 +163,63 @@ nm_ap() {
 	timeout 60 nmcli --wait 45 connection up hs1016-width >/dev/null 2>&1
 }
 ap_off() { nmcli connection down hs1016-width >/dev/null 2>&1 || :; nmcli connection delete hs1016-width >/dev/null 2>&1 || :; wait_for 15 not is_ap; sleep 3; }
+
+# ---- a restart of NetworkManager (continuation 6): what it keeps, what the dispatcher says, what comes back
+# disp_log_on: a dispatcher script that writes every event with NetworkManager's unit state at that moment (no secret:
+# the event, the interface, the profile's UUID and name)
+disp_log_on() {
+	cat >/etc/NetworkManager/dispatcher.d/01-hs1016-log <<'EOS'
+#!/bin/sh
+job=$(systemctl list-jobs --no-legend 2>/dev/null | awk '$2 == "NetworkManager.service" { print $3 }')
+echo "$(date +%s.%N) event=$2 iface=$1 uuid=${CONNECTION_UUID:-} id=${CONNECTION_ID:-} NetworkManager=$(systemctl show -P ActiveState NetworkManager.service) job=${job:-none}" >>/run/hs1016-dispatcher.log
+EOS
+	chmod 0755 /etc/NetworkManager/dispatcher.d/01-hs1016-log
+}
+# probe_unit_on: a unit wanted by NetworkManager.service, to see whether a restart of NetworkManager starts it
+probe_unit_on() {
+	cat >/etc/systemd/system/hs1016-probe.service <<'EOS'
+[Unit]
+After=NetworkManager.service
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo "$(date +%%s.%%N) probe ran, NetworkManager $(systemctl show -P ActiveState NetworkManager.service)" >>/run/hs1016-probe.log'
+EOS
+	mkdir -p /etc/systemd/system/NetworkManager.service.wants
+	ln -sf ../hs1016-probe.service /etc/systemd/system/NetworkManager.service.wants/hs1016-probe.service
+	systemctl daemon-reload
+}
+# nm_profiles TAG: the profiles NetworkManager keeps in /run and /etc: file, UUID, its meta lines, and how many psk=
+# lines it holds (counted, never printed)
+nm_profiles() {
+	local f
+	{
+		echo "== $1 $(date +%s.%N)"
+		for f in /run/NetworkManager/system-connections/* /etc/NetworkManager/system-connections/*; do
+			[ -f "$f" ] || continue
+			echo "$f uuid=$(sed -n 's/^uuid=//p' "$f") psk-lines=$(grep -c '^psk=' "$f") mode=$(stat -c %a "$f") meta=$(sed -n '/^\[\.nmmeta\]/,/^\[/p' "$f" | grep '=' | tr '\n' ' ')"
+		done
+		nmcli -t -f NAME,UUID,TYPE,AUTOCONNECT,ACTIVE,STATE connection show 2>&1 | grep -v loopback
+	} >>"$R/profiles.txt"
+}
+# nm_restart TAG: what a NetworkManager upgrade does (its postinst: deb-systemd-invoke restart), then NetworkManager
+# answering again
+nm_restart() {
+	echo "$(date +%s.%N) restart $1" >>/run/hs1016-dispatcher.log
+	systemctl restart NetworkManager.service
+	wait_for 30 sh -c 'nmcli -t general status >/dev/null 2>&1'
+}
+phone_state() { ip netns exec phone wpa_cli -p /run/wpa-phone -i wlan5 status 2>/dev/null | sed -n 's/^wpa_state=//p'; }
+hotspot_off() { # stops whatever access point is up on wlan0 and forgets the test profiles
+	sparky-stereo-hotspot stop --iface wlan0 >/dev/null 2>&1 || :
+	nmcli -t -f UUID,TYPE connection show --active | grep wireless | cut -d: -f1 | xargs -r -n1 nmcli connection down uuid >/dev/null 2>&1
+	for c in hs-saved-yes hs-saved-no; do nmcli connection delete "$c" >/dev/null 2>&1 || :; done
+	wait_for 15 not is_ap; sleep 3
+}
+# the hotspot's profile file in NetworkManager's memory (/run): exists? (its secret is counted by nm_profiles, never shown)
+run_profile() { grep -lqs "^uuid=$1" /run/NetworkManager/system-connections/* 2>/dev/null; }
+engine_uuid() { sparky-stereo-hotspot status --iface wlan0 2>/dev/null | sed -n 's/^uuid=//p' | head -1; }
+# the phone stays configured for the hotspot's name and rejoins by itself, as a phone that saved the network does
+phone_rejoined() { [ "$(phone_state)" = COMPLETED ]; }
+problem_keys() { problems | python3 -I -c 'import json,sys; print(" ".join(sorted(r.get("key","") for r in json.load(sys.stdin))) or "none")' 2>/dev/null; }
+no_problem() { ! has_problem "$1"; }
+none_kept() { local k; k=$(problem_keys); echo "kept: $k"; [ "$k" = none ]; }

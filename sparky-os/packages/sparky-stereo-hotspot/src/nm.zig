@@ -18,6 +18,8 @@ const AP = "org.freedesktop.NetworkManager.AccessPoint";
 const ACTIVE = "org.freedesktop.NetworkManager.Connection.Active";
 pub const DEVICE = DEV;
 const SETTINGS_CONN = "org.freedesktop.NetworkManager.Settings.Connection";
+const SETTINGS = "org.freedesktop.NetworkManager.Settings";
+const SETTINGS_PATH = "/org/freedesktop/NetworkManager/Settings";
 const PROPS = "org.freedesktop.DBus.Properties";
 pub const CAP_AP: u32 = 0x40;
 pub const CAP_5GHZ: u32 = 0x400;
@@ -193,15 +195,15 @@ pub const Bus = struct {
         uuid: []const u8,
         channel: u32,
         width: u32,
+        // the profile's own password is kept (a move, the return after NetworkManager restarted): the security
+        // setting goes without its psk, and NetworkManager keeps the one it holds (nm-settings-connection.c,
+        // update_complete: "If the new connection has no secrets ... we keep all the existing ones")
+        keep_secret: bool = false,
     };
 
-    // A volatile access point profile (NetworkManager deletes it when it stops): mode ap, the PC's internet shared,
-    // the password system-owned (psk-flags 0) so no agent and no window is ever asked for it, the channel and width
-    // chosen. Returns the active connection's path.
-    pub fn startAp(self: *Bus, dev: []const u8, ap: Ap) Error![]const u8 {
-        const m = try self.method(NM_PATH, NM, "AddAndActivateConnection2");
-        defer _ = sys.sd_bus_message_unref(m);
-        var b = Builder{ .m = m, .a = self.a };
+    // The access point's settings: mode ap, the PC's internet shared, the password system-owned (psk-flags 0) so no
+    // agent and no window is ever asked for it, the channel and width chosen
+    fn apSettings(b: *Builder, ap: Ap) Error!void {
         try b.open('a', "{sa{sv}}");
         try b.section("connection");
         try b.str("id", ap.ssid);
@@ -217,10 +219,10 @@ pub const Bus = struct {
         try b.uint("channel", ap.channel);
         if (ap.width != 20 or rule.is5GHz(ap.channel)) try b.int("channel-width", @intCast(ap.width));
         try b.end();
-        if (ap.psk.len > 0) {
+        if (ap.psk.len > 0 or ap.keep_secret) {
             try b.section("802-11-wireless-security");
             try b.str("key-mgmt", "wpa-psk");
-            try b.str("psk", ap.psk);
+            if (ap.psk.len > 0) try b.str("psk", ap.psk);
             try b.uint("psk-flags", 0);
             try b.end();
         }
@@ -228,6 +230,22 @@ pub const Bus = struct {
         try b.str("method", "shared");
         try b.end();
         try b.close();
+    }
+
+    // Starts the access point; returns the active connection's path. The profile is kept in NetworkManager's memory
+    // (persist "memory": its keyfile in /run/NetworkManager/system-connections, where NetworkManager already keeps a
+    // volatile one while it is up), so a restart of NetworkManager keeps it and its password and the hotspot can come
+    // back; this program deletes it whenever the hotspot ends otherwise (forget in main.zig). A profile of this UUID
+    // that NetworkManager still holds is updated in place and activated.
+    pub fn startAp(self: *Bus, dev: []const u8, ap: Ap) Error![]const u8 {
+        if (self.profileByUuid(ap.uuid)) |conn| {
+            try self.updateProfile(conn, ap);
+            return self.activateProfile(conn, dev);
+        }
+        const m = try self.method(NM_PATH, NM, "AddAndActivateConnection2");
+        defer _ = sys.sd_bus_message_unref(m);
+        var b = Builder{ .m = m, .a = self.a };
+        try apSettings(&b, ap);
         const devz = try self.z(dev);
         if (sys.sd_bus_message_append_basic(m, 'o', devz.ptr) < 0) return error.Bus;
         if (sys.sd_bus_message_append_basic(m, 'o', "/") < 0) return error.Bus;
@@ -235,7 +253,7 @@ pub const Bus = struct {
         try b.open('e', "sv");
         try b.basic('s', "persist");
         try b.open('v', "s");
-        try b.basic('s', "volatile");
+        try b.basic('s', "memory");
         try b.close();
         try b.close();
         try b.close();
@@ -246,6 +264,111 @@ pub const Bus = struct {
         if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&conn)) <= 0) return error.Bus;
         if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&active)) <= 0) return error.Bus;
         return self.a.dupe(u8, std.mem.span(active.?));
+    }
+
+    // Update2 with NM_SETTINGS_UPDATE2_FLAG_IN_MEMORY (0x2): the profile stays in memory
+    fn updateProfile(self: *Bus, conn: []const u8, ap: Ap) Error!void {
+        const m = try self.method(conn, SETTINGS_CONN, "Update2");
+        defer _ = sys.sd_bus_message_unref(m);
+        var b = Builder{ .m = m, .a = self.a };
+        try apSettings(&b, ap);
+        const flags: u32 = 0x2;
+        if (sys.sd_bus_message_append_basic(m, 'u', &flags) < 0) return error.Bus;
+        try b.open('a', "{sv}");
+        try b.close();
+        const r = try self.call(m, 30_000_000);
+        _ = sys.sd_bus_message_unref(r);
+    }
+
+    // A profile NetworkManager holds, activated on the device; the active connection's path
+    pub fn activateProfile(self: *Bus, conn: []const u8, dev: []const u8) Error![]const u8 {
+        const m = try self.method(NM_PATH, NM, "ActivateConnection");
+        defer _ = sys.sd_bus_message_unref(m);
+        const c = try self.z(conn);
+        const d = try self.z(dev);
+        if (sys.sd_bus_message_append_basic(m, 'o', c.ptr) < 0) return error.Bus;
+        if (sys.sd_bus_message_append_basic(m, 'o', d.ptr) < 0) return error.Bus;
+        if (sys.sd_bus_message_append_basic(m, 'o', "/") < 0) return error.Bus;
+        const r = try self.call(m, 30_000_000);
+        defer _ = sys.sd_bus_message_unref(r);
+        var active: ?[*:0]const u8 = null;
+        if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&active)) <= 0) return error.Bus;
+        return self.a.dupe(u8, std.mem.span(active.?));
+    }
+
+    // The profile of this UUID that NetworkManager holds (in memory or on disk), or null
+    pub fn profileByUuid(self: *Bus, uuid: []const u8) ?[]const u8 {
+        const m = self.method(SETTINGS_PATH, SETTINGS, "GetConnectionByUuid") catch return null;
+        defer _ = sys.sd_bus_message_unref(m);
+        const u = self.z(uuid) catch return null;
+        if (sys.sd_bus_message_append_basic(m, 's', u.ptr) < 0) return null;
+        const r = self.call(m, 0) catch return null;
+        defer _ = sys.sd_bus_message_unref(r);
+        var p: ?[*:0]const u8 = null;
+        if (sys.sd_bus_message_read_basic(r, 'o', @ptrCast(&p)) <= 0) return null;
+        return self.a.dupe(u8, std.mem.span(p.?)) catch null;
+    }
+
+    // Deletes a profile (NetworkManager stops it first when it is up): its password leaves NetworkManager with it
+    pub fn deleteProfile(self: *Bus, conn: []const u8) Error!void {
+        const m = try self.method(conn, SETTINGS_CONN, "Delete");
+        defer _ = sys.sd_bus_message_unref(m);
+        const r = try self.call(m, 0);
+        _ = sys.sd_bus_message_unref(r);
+    }
+
+    pub const Facts = struct { ssid: []const u8 = "", secured: bool = false, ap: bool = false, channel: u32 = 0, flags: u32 = 0 };
+
+    // What a profile is, without its secret (GetSettings never returns one): its network name, whether it has a
+    // security setting, whether it is an access point, its channel, and NetworkManager's flags for it (0x8: external)
+    pub fn profileFacts(self: *Bus, conn: []const u8) Error!Facts {
+        var f = Facts{};
+        f.flags = self.getU32(conn, SETTINGS_CONN, "Flags") catch 0;
+        const m = try self.method(conn, SETTINGS_CONN, "GetSettings");
+        defer _ = sys.sd_bus_message_unref(m);
+        const r = try self.call(m, 0);
+        defer _ = sys.sd_bus_message_unref(r);
+        if (sys.sd_bus_message_enter_container(r, 'a', "{sa{sv}}") < 0) return error.Bus;
+        while (sys.sd_bus_message_enter_container(r, 'e', "sa{sv}") > 0) {
+            var name: ?[*:0]const u8 = null;
+            _ = sys.sd_bus_message_read_basic(r, 's', @ptrCast(&name));
+            const sec = std.mem.span(name.?);
+            if (std.mem.eql(u8, sec, "802-11-wireless-security")) f.secured = true;
+            const wifi = std.mem.eql(u8, sec, "802-11-wireless");
+            if (sys.sd_bus_message_enter_container(r, 'a', "{sv}") < 0) return error.Bus;
+            while (sys.sd_bus_message_enter_container(r, 'e', "sv") > 0) {
+                var k: ?[*:0]const u8 = null;
+                _ = sys.sd_bus_message_read_basic(r, 's', @ptrCast(&k));
+                const key = std.mem.span(k.?);
+                var t: u8 = 0;
+                var contents: ?[*:0]const u8 = null;
+                _ = sys.sd_bus_message_peek_type(r, &t, &contents);
+                const c = std.mem.span(contents.?);
+                if (wifi and std.mem.eql(u8, key, "ssid") and std.mem.eql(u8, c, "ay")) {
+                    if (sys.sd_bus_message_enter_container(r, 'v', contents) < 0) return error.Bus;
+                    var p: ?*const anyopaque = null;
+                    var n: usize = 0;
+                    _ = sys.sd_bus_message_read_array(r, 'y', &p, &n);
+                    f.ssid = try self.a.dupe(u8, @as([*]const u8, @ptrCast(p.?))[0..n]);
+                    _ = sys.sd_bus_message_exit_container(r);
+                } else if (wifi and std.mem.eql(u8, key, "mode") and std.mem.eql(u8, c, "s")) {
+                    if (sys.sd_bus_message_enter_container(r, 'v', contents) < 0) return error.Bus;
+                    var v: ?[*:0]const u8 = null;
+                    _ = sys.sd_bus_message_read_basic(r, 's', @ptrCast(&v));
+                    f.ap = std.mem.eql(u8, std.mem.span(v.?), "ap");
+                    _ = sys.sd_bus_message_exit_container(r);
+                } else if (wifi and std.mem.eql(u8, key, "channel") and std.mem.eql(u8, c, "u")) {
+                    if (sys.sd_bus_message_enter_container(r, 'v', contents) < 0) return error.Bus;
+                    _ = sys.sd_bus_message_read_basic(r, 'u', &f.channel);
+                    _ = sys.sd_bus_message_exit_container(r);
+                } else _ = sys.sd_bus_message_skip(r, "v");
+                _ = sys.sd_bus_message_exit_container(r);
+            }
+            _ = sys.sd_bus_message_exit_container(r);
+            _ = sys.sd_bus_message_exit_container(r);
+        }
+        _ = sys.sd_bus_message_exit_container(r);
+        return f;
     }
 
     // A phone's USB network (row 1016, the cable): a volatile wired profile bound to that interface, an address from
@@ -445,67 +568,25 @@ pub const Bus = struct {
         return false;
     }
 
-    // The name and password of a running hotspot, from NetworkManager (root only: GetSecrets), for a move
-    pub fn ssidAndPsk(self: *Bus, active: []const u8) Error!struct { ssid: []const u8, psk: []const u8 } {
-        const conn = try self.getPath(active, ACTIVE, "Connection");
-        var ssid: []const u8 = "";
-        var psk: []const u8 = "";
-        {
-            const m = try self.method(conn, SETTINGS_CONN, "GetSettings");
-            defer _ = sys.sd_bus_message_unref(m);
-            const r = try self.call(m, 0);
-            defer _ = sys.sd_bus_message_unref(r);
-            ssid = try self.findValue(r, "802-11-wireless", "ssid");
+    // A systemd service's main process (0 when it has none, or it cannot be read)
+    pub fn unitMainPid(self: *Bus, unit: []const u8) u32 {
+        var path: ?[*:0]u8 = null;
+        const u = self.z(unit) catch return 0;
+        if (sys.sd_bus_path_encode("/org/freedesktop/systemd1/unit", u, &path) < 0) return 0;
+        defer sys.free(path);
+        var e = sys.BusError{};
+        var v: u32 = 0;
+        if (sys.sd_bus_get_property_trivial(self.bus, "org.freedesktop.systemd1", path.?, "org.freedesktop.systemd1.Service", "MainPID", &e, 'u', &v) < 0) {
+            sys.sd_bus_error_free(&e);
+            return 0;
         }
-        // an open hotspot has no security setting: NetworkManager answers GetSecrets with an error, and the psk stays ""
-        secrets: {
-            const m = try self.method(conn, SETTINGS_CONN, "GetSecrets");
-            defer _ = sys.sd_bus_message_unref(m);
-            if (sys.sd_bus_message_append_basic(m, 's', "802-11-wireless-security") < 0) return error.Bus;
-            const r = self.call(m, 0) catch break :secrets;
-            defer _ = sys.sd_bus_message_unref(r);
-            psk = self.findValue(r, "802-11-wireless-security", "psk") catch "";
-        }
-        return .{ .ssid = ssid, .psk = psk };
+        return v;
     }
 
-    // One value (s or ay) of an a{sa{sv}} reply
-    fn findValue(self: *Bus, m: *anyopaque, section: []const u8, key: []const u8) Error![]const u8 {
-        var out: []const u8 = "";
-        if (sys.sd_bus_message_enter_container(m, 'a', "{sa{sv}}") < 0) return error.Bus;
-        while (sys.sd_bus_message_enter_container(m, 'e', "sa{sv}") > 0) {
-            var name: ?[*:0]const u8 = null;
-            _ = sys.sd_bus_message_read_basic(m, 's', @ptrCast(&name));
-            const want_section = std.mem.eql(u8, std.mem.span(name.?), section);
-            if (sys.sd_bus_message_enter_container(m, 'a', "{sv}") < 0) return error.Bus;
-            while (sys.sd_bus_message_enter_container(m, 'e', "sv") > 0) {
-                var k: ?[*:0]const u8 = null;
-                _ = sys.sd_bus_message_read_basic(m, 's', @ptrCast(&k));
-                if (want_section and std.mem.eql(u8, std.mem.span(k.?), key)) {
-                    var t: u8 = 0;
-                    var contents: ?[*:0]const u8 = null;
-                    _ = sys.sd_bus_message_peek_type(m, &t, &contents);
-                    const c = std.mem.span(contents.?);
-                    if (sys.sd_bus_message_enter_container(m, 'v', contents) < 0) return error.Bus;
-                    if (std.mem.eql(u8, c, "s")) {
-                        var v: ?[*:0]const u8 = null;
-                        _ = sys.sd_bus_message_read_basic(m, 's', @ptrCast(&v));
-                        out = try self.a.dupe(u8, std.mem.span(v.?));
-                    } else if (std.mem.eql(u8, c, "ay")) {
-                        var p: ?*const anyopaque = null;
-                        var n: usize = 0;
-                        _ = sys.sd_bus_message_read_array(m, 'y', &p, &n);
-                        out = try self.a.dupe(u8, @as([*]const u8, @ptrCast(p.?))[0..n]);
-                    } else _ = sys.sd_bus_message_skip(m, contents);
-                    _ = sys.sd_bus_message_exit_container(m);
-                } else _ = sys.sd_bus_message_skip(m, "v");
-                _ = sys.sd_bus_message_exit_container(m);
-            }
-            _ = sys.sd_bus_message_exit_container(m);
-            _ = sys.sd_bus_message_exit_container(m);
-        }
-        _ = sys.sd_bus_message_exit_container(m);
-        return out;
+    // Does NetworkManager answer on the bus now?
+    pub fn nmAnswers(self: *Bus) bool {
+        _ = self.getU32(NM_PATH, NM, "State") catch return false;
+        return true;
     }
 
     // A systemd unit's ActiveState ("active", "inactive", ...), "" when it cannot be read

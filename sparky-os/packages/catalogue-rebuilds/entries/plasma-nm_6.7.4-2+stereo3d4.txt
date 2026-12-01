@@ -1,0 +1,20 @@
+plasma-nm (4:6.7.4-2+stereo3d4) unstable; urgency=medium
+
+  * The hotspot button starts the edition's hotspot engine (sparky-stereo-hotspot,
+    through pkexec): the channel measured at each start, the password held by
+    NetworkManager so no start waits for a password window, the same hotspot
+    followed after a move to another channel; the hotspot's channel in its
+    settings (Automatic, or one of the channels the card may serve here, read
+    from the card) with the last start's reason. (row 1016; first built as
+    +stereo3d3, which was never published)
+  * The hotspot's settings gain "Turn on again after NetworkManager restarts",
+    on by default: a hotspot that was up comes back by itself after
+    NetworkManager restarts (its own upgrade does it), with the same channel
+    choice. The switch is the engine's own setting, set through its pkexec
+    entry, so it holds for every way a hotspot starts; a refused save is shown
+    in the dialog. (row 1016)
+  * The Hotspot button is computed again when devices appear or disappear:
+    after NetworkManager restarted it stayed disabled ("all wireless radios
+    are in use") while nothing used the radio but the hotspot itself. The
+    device recheck of plasma-nm's open merge request 685 by tang yi, carried
+    alone. (row 1016)

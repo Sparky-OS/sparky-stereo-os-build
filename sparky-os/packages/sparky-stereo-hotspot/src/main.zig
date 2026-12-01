@@ -21,8 +21,18 @@
 //                           reason, or the last start of this boot (or none)
 //   life IF                 the hotspot's life (sparky-stereo-hotspot@IF.service): Docker's chain, the firewall told,
 //                           the join check, the move to the next measured channel, the sentence at the end
-//   firewall up|down IF     the two DOCKER-USER rules alone (the unit's ExecStopPost)
+//   firewall up|down IF     the two DOCKER-USER rules alone (the unit's ExecStopPost; down also gives the internet's
+//                           device back the forwarding it had)
 //   is-ap IF                exit 0 when IF serves an access point (NetworkManager's dispatcher asks)
+//   nm-down IF UUID         NetworkManager's dispatcher, an access point gone down: exit 0 when NetworkManager itself
+//                           is going away (a restart, its upgrade) with it up, so it comes back; else it was a stop,
+//                           never undone, and this program's profile is forgotten
+//   forget IF               deletes this program's profile on IF when it is not up (its password leaves
+//                           NetworkManager)
+//   return IF               after NetworkManager restarted (sparky-stereo-hotspot-return@IF.service): the hotspot that
+//                           was up comes back with the same choice and says so, or the person is told why not
+//   settings                the person's settings that live with this program (return=on|off)
+//   set-return on|off       whether a hotspot comes back after NetworkManager restarts (default on)
 
 const std = @import("std");
 const sys = @import("sys.zig");
@@ -331,6 +341,8 @@ const Device = struct { channels: ?[]const u32 = null, band24: bool = false, ban
 const Request = struct {
     ssid: []const u8 = "",
     psk: []const u8 = "",
+    // a move and the return after NetworkManager restarted: the password NetworkManager holds stays, unread
+    keep_secret: bool = false,
     channel: u32 = 0,
     same_card: bool = false,
     devices: []const Device = &.{},
@@ -465,7 +477,7 @@ fn activate(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, req:
     var watch = nm.DeviceWatch{};
     bus.watchDevice(dev, &watch) catch errOut(a, "sparky-stereo-hotspot: no watch of the device's state: {s}\n", .{bus.last_error});
     defer watch.stop();
-    const active = bus.startAp(dev, .{ .iface = iface, .ssid = req.ssid, .psk = req.psk, .uuid = uuidFor(a, iface) catch "", .channel = channel, .width = width }) catch {
+    const active = bus.startAp(dev, .{ .iface = iface, .ssid = req.ssid, .psk = req.psk, .keep_secret = req.keep_secret, .uuid = uuidFor(a, iface) catch "", .channel = channel, .width = width }) catch {
         say(a, "LOCAL14", &.{bus.last_error});
         return null;
     };
@@ -692,9 +704,41 @@ fn cmdStart(a: Allocator, wanted: []const u8) u8 {
         if (rc == 0) {
             const z = a.dupeZ(u8, refusedPath(a, start_iface)) catch return rc;
             _ = sys.unlink(z.ptr);
-        } else recordRefusal(a, start_iface);
+        } else {
+            recordRefusal(a, start_iface);
+            // a start that did not come up leaves no profile, and so no password, in NetworkManager
+            var bus = nm.Bus.open(a) catch return rc;
+            defer bus.close();
+            forget(a, &bus, start_iface);
+        }
     }
     return rc;
+}
+
+// ---- the profile's life in NetworkManager (continuation 6). The profile is kept in NetworkManager's memory, so that a
+// restart of NetworkManager keeps it and its password (nm.zig, startAp); whenever the hotspot ends otherwise (a stop by
+// the person, the network applet or the device that asked; a start that failed) it is deleted, as NetworkManager
+// deleted the volatile profile of 0.1.4 at its end.
+fn forget(a: Allocator, bus: *nm.Bus, iface: []const u8) void {
+    const uuid = uuidFor(a, iface) catch return;
+    const conn = bus.profileByUuid(uuid) orelse return;
+    if (bus.activeByUuid(uuid)) |ac| {
+        const st = bus.activeState(ac);
+        if (st == 1 or st == nm.STATE_ACTIVATED) return; // up or coming up: not this program's to forget now
+    }
+    bus.deleteProfile(conn) catch {
+        errOut(a, "sparky-stereo-hotspot: NetworkManager did not delete the hotspot's profile on {s}: {s}\n", .{ iface, bus.last_error });
+        return;
+    };
+    out(a, "the hotspot's profile on {s} is deleted: NetworkManager holds its password no longer\n", .{iface});
+}
+
+fn cmdForget(a: Allocator, iface: []const u8) u8 {
+    if (!validIface(iface)) return 2;
+    var bus = nm.Bus.open(a) catch return 1;
+    defer bus.close();
+    forget(a, &bus, iface);
+    return 0;
 }
 
 fn startCommand(a: Allocator, wanted: []const u8) u8 {
@@ -762,8 +806,15 @@ fn cmdStop(a: Allocator, wanted: []const u8) u8 {
     var bus = nm.Bus.open(a) catch return 1;
     defer bus.close();
     const w = findWifi(a, &bus, wanted) orelse return 1;
-    const ac = bus.activeByUuid(uuidFor(a, w.iface) catch "") orelse return 0;
-    bus.deactivate(ac) catch {
+    const uuid = uuidFor(a, w.iface) catch "";
+    // a stop by the person or by the device that asked: never undone; the profile goes with it (NetworkManager stops
+    // the hotspot first), and with it the password
+    const conn = bus.profileByUuid(uuid) orelse return 0;
+    if (validIface(w.iface)) {
+        const z = a.dupeZ(u8, returnPath(a, w.iface)) catch "";
+        if (z.len > 0) _ = sys.unlink(z.ptr);
+    }
+    bus.deleteProfile(conn) catch {
         say(a, "LOCAL14", &.{bus.last_error});
         return 1;
     };
@@ -908,6 +959,11 @@ fn cmdLife(base: Allocator, iface: []const u8) u8 {
     defer query.close();
 
     clear("no-join");
+    // a hotspot is up again: what said that one could not come back after NetworkManager restarted is over
+    clear("not-back");
+    clear("stays-off");
+    // NetworkManager's process now: its dispatcher's "down" is told from a stop by it (nm-down)
+    _ = writeFileAtomic(base, nmPidPath(base, iface), std.fmt.allocPrint(base, "{d}\n", .{bus.unitMainPid("NetworkManager.service")}) catch "");
     // Docker's nftables backend (experimental since Docker 29.0.0) has no DOCKER-USER chain and, Docker's documentation
     // says, neither enables forwarding nor drops another interface's: nothing to add there
     const docker_rules = firewallUp(base, iface);
@@ -924,6 +980,7 @@ fn cmdLife(base: Allocator, iface: []const u8) u8 {
         else
             keep(base, "firewall", "LOCAL9", &.{ name, iface }, "{\"severity\":\"notice\"}");
     }
+    internetPath(base, &bus, iface);
 
     const st0 = readFile(base, statePath(base, iface), 4096) orelse "";
     const ours = field(st0, "uuid") != null and bus.activeByUuid(field(st0, "uuid").?) != null;
@@ -1021,8 +1078,371 @@ fn cmdLife(base: Allocator, iface: []const u8) u8 {
         peers.clearRetainingCapacity();
         not_ap_since = 0;
     }
-    for ([_][*:0]const u8{ "covered", "band24", "no-uplink", "firewall", "moved", "above165" }) |k| clear(k);
+    for ([_][*:0]const u8{ "covered", "band24", "no-uplink", "firewall", "moved", "above165", "back", "path" }) |k| clear(k);
+    pathRestore(base, iface);
     return 0;
+}
+
+fn nmPidPath(a: Allocator, iface: []const u8) []const u8 {
+    return std.fmt.allocPrint(a, "{s}/{s}.nm", .{ RUN, iface }) catch "";
+}
+
+fn returnPath(a: Allocator, iface: []const u8) []const u8 {
+    return std.fmt.allocPrint(a, "{s}/{s}.return", .{ RUN, iface }) catch "";
+}
+
+// The devices a hotspot made forward, one line each: "IF DEV" (no secret)
+const PATH_RECORD = RUN ++ "/forwarding";
+
+fn unlinkPath(a: Allocator, path: []const u8) void {
+    const z = a.dupeZ(u8, path) catch return;
+    _ = sys.unlink(z.ptr);
+}
+
+// ---- the internet's path (continuation 6). A device on the hotspot reaches the internet only when the device that
+// carries this computer's internet forwards too: the kernel checks forwarding on the device a packet comes in on, and
+// the answers come in on that one. NetworkManager 1.56 and newer set forwarding per device: on the shared one, and,
+// with ipv4.forwarding auto (its default), on every device it activates while a shared connection is up, never on one
+// it does not manage (_dev_ipforwarding4_start in src/core/devices/nm-device.c; commit 32cbf4c629a3, "ip: shared: stop
+// using the global forwarding", Inigo Huguet: the global switch "affects to all the devices, maybe forcing them to
+// behave in a way different to what the user requested"). Docker's daemon sets forwarding on every device.
+// So: where NetworkManager manages the device, its own rule decides and a refusal there is the person's setting (said);
+// where another manager configures the device (systemd-networkd), its setting decides (said); where nothing manages it
+// (ifupdown, a link made by hand, a VPN's own tool), this program sets what NetworkManager sets for a device it
+// manages, for exactly the time the hotspot is up, and gives the device back the value it had.
+
+// The devices of this computer's IPv4 default routes (/proc/net/route: destination and mask 0)
+fn defaultRouteDevices(a: Allocator) []const []const u8 {
+    var list: std.ArrayList([]const u8) = .empty;
+    const text = readFile(a, "/proc/net/route", 64 << 10) orelse return list.items;
+    var lines = std.mem.splitScalar(u8, text, '\n');
+    _ = lines.next();
+    while (lines.next()) |line| {
+        var cols = std.mem.tokenizeAny(u8, line, " \t");
+        const dev = cols.next() orelse continue;
+        const dest = cols.next() orelse continue;
+        _ = cols.next(); // gateway
+        _ = cols.next(); // flags
+        _ = cols.next(); // refcnt
+        _ = cols.next(); // use
+        _ = cols.next(); // metric
+        const mask = cols.next() orelse continue;
+        if (!std.mem.eql(u8, dest, "00000000") or !std.mem.eql(u8, mask, "00000000") or !validIface(dev)) continue;
+        const seen = for (list.items) |d| {
+            if (std.mem.eql(u8, d, dev)) break true;
+        } else false;
+        if (!seen) list.append(a, dev) catch {};
+    }
+    return list.items;
+}
+
+fn forwardingPath(a: Allocator, dev: []const u8) []const u8 {
+    return std.fmt.allocPrint(a, "/proc/sys/net/ipv4/conf/{s}/forwarding", .{dev}) catch "";
+}
+
+fn forwards(a: Allocator, dev: []const u8) ?bool {
+    const v = readFile(a, forwardingPath(a, dev), 16) orelse return null;
+    return std.mem.startsWith(u8, std.mem.trim(u8, v, " \n"), "1");
+}
+
+fn setForwarding(a: Allocator, dev: []const u8, value: []const u8) bool {
+    const p = a.dupeZ(u8, forwardingPath(a, dev)) catch return false;
+    const fd = sys.open(p.ptr, sys.O_WRONLY | sys.O_CLOEXEC);
+    if (fd < 0) return false;
+    defer _ = sys.close(fd);
+    return sys.write(fd, value.ptr, value.len) == @as(isize, @intCast(value.len));
+}
+
+// Who configures this device: NetworkManager (a profile it activated, not an external one), systemd-networkd (its link
+// state file says it configured it), or nobody
+const Owner = enum { network_manager, networkd, none };
+
+fn ownerOf(a: Allocator, bus: *nm.Bus, dev: []const u8) Owner {
+    nm_owner: {
+        const d = bus.deviceByIface(dev) catch break :nm_owner;
+        if (!(bus.getBool(d, nm.DEVICE, "Managed") catch false)) break :nm_owner;
+        const ac = bus.activeOnDevice(d) orelse break :nm_owner;
+        const conn = bus.getPath(ac, "org.freedesktop.NetworkManager.Connection.Active", "Connection") catch break :nm_owner;
+        const flags = bus.getU32(conn, "org.freedesktop.NetworkManager.Settings.Connection", "Flags") catch break :nm_owner;
+        if (flags & 0x8 != 0) break :nm_owner; // NM_SETTINGS_CONNECTION_FLAG_EXTERNAL: configured by someone else
+        return .network_manager;
+    }
+    const z = a.dupeZ(u8, dev) catch return .none;
+    const idx = sys.if_nametoindex(z.ptr);
+    if (idx != 0) {
+        const p = std.fmt.allocPrint(a, "/run/systemd/netif/links/{d}", .{idx}) catch return .none;
+        if (readFile(a, p, 16 << 10)) |state| {
+            if (field(state, "ADMIN_STATE")) |s| if (std.mem.eql(u8, s, "configured") or std.mem.eql(u8, s, "configuring")) return .networkd;
+        }
+    }
+    return .none;
+}
+
+fn internetPath(a: Allocator, bus: *nm.Bus, iface: []const u8) void {
+    const devs = defaultRouteDevices(a);
+    if (devs.len == 0) {
+        out(a, "the internet's path: this computer has no default route now; nothing to forward to\n", .{});
+        return;
+    }
+    for (devs) |dev| {
+        if (std.mem.eql(u8, dev, iface)) continue;
+        // NetworkManager sets a device it manages as the shared connection comes up: a moment to see it done
+        var waited: u32 = 0;
+        while (waited < 5000 and forwards(a, dev) == false) : (waited += 250) sleepMs(250);
+        const now = forwards(a, dev) orelse continue;
+        if (now) {
+            out(a, "the internet's path: {s} forwards\n", .{dev});
+            continue;
+        }
+        switch (ownerOf(a, bus, dev)) {
+            .network_manager => keep(a, "path", "LOCAL53", &.{ dev, iface }, "{\"severity\":\"degraded\"}"),
+            .networkd => keep(a, "path", "LOCAL54", &.{ dev, iface }, "{\"severity\":\"degraded\"}"),
+            .none => {
+                if (!setForwarding(a, dev, "1\n")) {
+                    keep(a, "path", "LOCAL55", &.{ dev, iface }, "{\"severity\":\"degraded\"}");
+                    continue;
+                }
+                var rec: std.ArrayList(u8) = .empty;
+                rec.appendSlice(a, readFile(a, PATH_RECORD, 16 << 10) orelse "") catch {};
+                rec.print(a, "{s} {s}\n", .{ iface, dev }) catch {};
+                _ = writeFileAtomic(a, PATH_RECORD, rec.items);
+                out(a, "the internet's path: {s} carries this computer's internet and nothing manages it; it forwards while the hotspot on {s} is up, as NetworkManager makes a device it manages forward\n", .{ dev, iface });
+            },
+        }
+    }
+}
+
+// The devices this hotspot made forward get the value they had, unless another hotspot still needs that device
+fn pathRestore(a: Allocator, iface: []const u8) void {
+    const rec = readFile(a, PATH_RECORD, 16 << 10) orelse return;
+    var keep_lines: std.ArrayList(u8) = .empty;
+    var mine: std.ArrayList([]const u8) = .empty;
+    var others: std.ArrayList([]const u8) = .empty;
+    var lines = std.mem.splitScalar(u8, rec, '\n');
+    while (lines.next()) |line| {
+        const sp = std.mem.indexOfScalar(u8, line, ' ') orelse continue;
+        const who = line[0..sp];
+        const dev = line[sp + 1 ..];
+        if (!validIface(who) or !validIface(dev)) continue;
+        if (std.mem.eql(u8, who, iface)) {
+            mine.append(a, dev) catch {};
+        } else {
+            others.append(a, dev) catch {};
+            keep_lines.print(a, "{s}\n", .{line}) catch {};
+        }
+    }
+    for (mine.items) |dev| {
+        const needed = for (others.items) |o| {
+            if (std.mem.eql(u8, o, dev)) break true;
+        } else false;
+        if (needed) continue;
+        if (setForwarding(a, dev, "0\n"))
+            out(a, "the internet's path: {s} has its forwarding as before the hotspot on {s}\n", .{ dev, iface })
+        else
+            errOut(a, "sparky-stereo-hotspot: {s} could not get its forwarding back\n", .{dev});
+    }
+    if (mine.items.len == 0) return;
+    if (keep_lines.items.len == 0) unlinkPath(a, PATH_RECORD) else _ = writeFileAtomic(a, PATH_RECORD, keep_lines.items);
+}
+
+// ---- after a restart of NetworkManager (continuation 6). NetworkManager takes every Wi-Fi device down when it quits
+// ("Wi-Fi devices cannot be assumed and are always taken down", unmanaged_on_quit in nm-device-wifi.c) and tells its
+// dispatcher's "down" then; its upgrade restarts it (the package's postinst). Measured in the guest: during a restart the
+// dispatcher's "down" comes while NetworkManager.service is deactivating, inactive or already activating again; at a
+// stop by a person or a program it is active and its process the same as when the hotspot came up.
+
+fn cmdNmDown(a: Allocator, iface: []const u8, uuid: []const u8) u8 {
+    if (!validIface(iface)) return 2;
+    var bus = nm.Bus.open(a) catch return 1;
+    defer bus.close();
+    const state = bus.unitState("NetworkManager.service");
+    const pid_now = bus.unitMainPid("NetworkManager.service");
+    const pid_then = std.fmt.parseInt(u32, std.mem.trim(u8, readFile(a, nmPidPath(a, iface), 64) orelse "0", " \n"), 10) catch 0;
+    // an unknown state or process never counts: a stop is never undone on a guess
+    const going = (state.len > 0 and !std.mem.eql(u8, state, "active")) or (pid_then != 0 and pid_now != 0 and pid_now != pid_then);
+    const ours = std.mem.eql(u8, uuid, uuidFor(a, iface) catch "");
+    // an access point: this program's profile, or a hotspot whose life runs (the dispatcher starts one for every access
+    // point); any other connection going down (a cable's, a VPN's) is none of this program's
+    const life = bus.unitState(std.fmt.allocPrint(a, "sparky-stereo-hotspot@{s}.service", .{iface}) catch "");
+    const was_ap = ours or std.mem.eql(u8, life, "active") or std.mem.eql(u8, life, "activating") or std.mem.eql(u8, life, "deactivating");
+    if (!was_ap) return 1;
+    if (!going or uuid.len == 0) {
+        // a stop (by the person, the network applet, the last device that asked, another program): never undone
+        unlinkPath(a, returnPath(a, iface));
+        if (ours) forget(a, &bus, iface);
+        return 1;
+    }
+    const ok = writeFileAtomic(a, returnPath(a, iface), std.fmt.allocPrint(a, "uuid={s}\nours={s}\n", .{ uuid, if (ours) "yes" else "no" }) catch "");
+    out(a, "NetworkManager is going away ({s}) with the hotspot on {s} up: it comes back once NetworkManager is there again\n", .{ state, iface });
+    return if (ok) 0 else 1;
+}
+
+const SETTINGS_DIR = "/var/lib/sparky-stereo-hotspot";
+const SETTINGS_FILE = SETTINGS_DIR ++ "/settings";
+
+// Whether a hotspot comes back after NetworkManager restarts: on unless the person set it off (the hotspot's settings,
+// beside its name, password and channel)
+fn returnOn(a: Allocator) bool {
+    const text = readFile(a, SETTINGS_FILE, 4096) orelse return true;
+    const v = field(text, "return") orelse return true;
+    return !std.mem.eql(u8, std.mem.trim(u8, v, " "), "off");
+}
+
+fn cmdSettings(a: Allocator) u8 {
+    out(a, "return={s}\n", .{if (returnOn(a)) "on" else "off"});
+    return 0;
+}
+
+fn cmdSetReturn(a: Allocator, value: []const u8) u8 {
+    if (!std.mem.eql(u8, value, "on") and !std.mem.eql(u8, value, "off")) return usage(a);
+    _ = sys.mkdir(SETTINGS_DIR, 0o755);
+    const tmp = SETTINGS_FILE ++ ".new";
+    const fd = sys.open(tmp, sys.O_WRONLY | sys.O_CREAT | sys.O_TRUNC | sys.O_CLOEXEC | sys.O_NOFOLLOW, @as(c_uint, 0o644));
+    if (fd < 0) {
+        errOut(a, "sparky-stereo-hotspot: the setting could not be written in {s}\n", .{SETTINGS_DIR});
+        return 1;
+    }
+    writeAll(fd, std.fmt.allocPrint(a, "return={s}\n", .{value}) catch "");
+    _ = sys.fsync(fd);
+    _ = sys.close(fd);
+    if (sys.rename(tmp, SETTINGS_FILE) != 0) return 1;
+    out(a, "return={s}\n", .{value});
+    return 0;
+}
+
+// The hotspot comes back after NetworkManager restarted, with the same choice: the person's channel, or Automatic
+// measured again (within the channels the asking devices named); its life and Docker's rules come with it through the
+// dispatcher. Said in one sentence; where it cannot, the person is told at once what happened and the one thing to do,
+// kept until a hotspot is up again.
+fn cmdReturn(a: Allocator, iface: []const u8) u8 {
+    if (!validIface(iface)) return 2;
+    const mark = readFile(a, returnPath(a, iface), 4096) orelse {
+        out(a, "no hotspot on {s} was up when NetworkManager went away: nothing to bring back\n", .{iface});
+        return 0;
+    };
+    defer unlinkPath(a, returnPath(a, iface));
+    const uuid = field(mark, "uuid") orelse "";
+    const ours = std.mem.eql(u8, field(mark, "ours") orelse "", "yes");
+    var bus = nm.Bus.open(a) catch return 1;
+    defer bus.close();
+    // NetworkManager answering again: said after a minute (it has not started again), then waited for
+    var waited: u32 = 0;
+    var told_gone = false;
+    while (!bus.nmAnswers()) : (waited += 1000) {
+        if (waited >= 60_000 and !told_gone) {
+            keep(a, "not-back", "LOCAL51", &.{iface}, "{\"severity\":\"failed\"}");
+            told_gone = true;
+        }
+        sleepMs(1000);
+    }
+    if (told_gone) clear("not-back");
+    // the card, back in NetworkManager's hands
+    var dev: []const u8 = "";
+    waited = 0;
+    while (waited < 30_000) : (waited += 500) {
+        dev = bus.deviceByIface(iface) catch "";
+        if (dev.len > 0 and (bus.getU32(dev, nm.DEVICE, "State") catch 0) >= 30) break;
+        sleepMs(500);
+    }
+    if (dev.len == 0) {
+        keep(a, "not-back", "LOCAL50", &.{}, moreDetails(a, "LOCAL15", &.{}));
+        return 0;
+    }
+    if (!returnOn(a)) {
+        // the person's setting: it stays off, and the profile goes as at a stop (its password with it)
+        if (ours) forget(a, &bus, iface);
+        keep(a, "stays-off", "LOCAL52", &.{}, "{\"severity\":\"notice\",\"actions\":[{\"id\":\"settings\",\"label\":[\"LOCAL27\"],\"command\":[\"systemsettings\",\"kcm_networkmanagement\"]}]}");
+        return 0;
+    }
+    const conn = bus.profileByUuid(uuid) orelse {
+        keep(a, "not-back", "LOCAL49", &.{}, notBackDetails());
+        return 0;
+    };
+    if (ours) {
+        const facts = bus.profileFacts(conn) catch {
+            keep(a, "not-back", "LOCAL49", &.{}, notBackDetails());
+            return 0;
+        };
+        const st = readFile(a, statePath(a, iface), 4096) orelse "";
+        var req = Request{ .ssid = facts.ssid, .keep_secret = facts.secured, .allowed = if (field(st, "allowed")) |v| parseChannels(a, v) else null };
+        if (std.mem.eql(u8, field(st, "kind") orelse "", "person")) req.channel = std.fmt.parseInt(u32, field(st, "channel") orelse "0", 10) catch 0;
+        req.same_card = bus.uplinkUses(dev);
+        const r = startOnce(a, &bus, iface, dev, req, &.{}, false) orelse {
+            // the start said why; that sentence goes with the person's notice, then the profile is forgotten
+            keep(a, "not-back", "LOCAL50", &.{}, moreDetails(a, last_key, last_args));
+            forget(a, &bus, iface);
+            return 0;
+        };
+        clear("no-compatible");
+        keep(a, "back", "LOCAL48", &.{num(a, r.channel)}, "{\"severity\":\"notice\"}");
+        return 0;
+    }
+    // another program's profile, still held by NetworkManager: NetworkManager may bring it up by itself (autoconnect);
+    // otherwise it is brought up as it is (its own channel is that program's choice)
+    var ac: ?[]const u8 = null;
+    waited = 0;
+    while (waited < 10_000) : (waited += 500) {
+        ac = bus.activeByUuid(uuid);
+        if (ac != null) break;
+        sleepMs(500);
+    }
+    if (ac == null) ac = bus.activateProfile(conn, dev) catch {
+        keep(a, "not-back", "LOCAL50", &.{}, moreDetails(a, "LOCAL14", &.{bus.last_error}));
+        return 0;
+    };
+    waited = 0;
+    while (waited < 45_000 and bus.activeState(ac.?) != nm.STATE_ACTIVATED) : (waited += 250) sleepMs(250);
+    if (bus.activeState(ac.?) != nm.STATE_ACTIVATED) {
+        const why = bus.deviceStateAndReason(dev);
+        keep(a, "not-back", "LOCAL50", &.{}, moreDetails(a, "LOCAL14", &.{std.fmt.allocPrint(a, "NetworkManager's reason {d} ({s})", .{ why.reason, reasonName(why.reason) }) catch ""}));
+        return 0;
+    }
+    var channel: u32 = 0;
+    served: {
+        const ifz = a.dupeZ(u8, iface) catch break :served;
+        var link = nl.Nl.open(a) catch break :served;
+        defer link.close();
+        const info = nl.ifaceInfo(&link, a, sys.if_nametoindex(ifz.ptr)) catch break :served;
+        channel = rule.channelOf(info.freq);
+    }
+    keep(a, "back", "LOCAL48", &.{num(a, channel)}, "{\"severity\":\"notice\"}");
+    return 0;
+}
+
+// A kept sentence's details: failed, the network settings as the place to act, and the reason that comes with it (a
+// further sentence of this package, rendered in the reader's language by the problems engine)
+fn moreDetails(a: Allocator, key: []const u8, args: []const []const u8) []const u8 {
+    var b: std.ArrayList(u8) = .empty;
+    b.appendSlice(a, "{\"severity\":\"failed\",\"actions\":[{\"id\":\"settings\",\"label\":[\"LOCAL27\"],\"command\":[\"systemsettings\",\"kcm_networkmanagement\"]}]") catch return "";
+    if (key.len > 0) {
+        b.appendSlice(a, ",\"more\":[[") catch return "";
+        jsonString(a, &b, key);
+        for (args) |x| {
+            b.append(a, ',') catch return "";
+            jsonString(a, &b, x);
+        }
+        b.appendSlice(a, "]]") catch return "";
+    }
+    b.append(a, '}') catch return "";
+    return b.items;
+}
+
+// A JSON string (RFC 8259, section 7): quotes, backslashes and control characters escaped
+fn jsonString(a: Allocator, b: *std.ArrayList(u8), s: []const u8) void {
+    b.append(a, '"') catch return;
+    for (s) |c| {
+        switch (c) {
+            '"' => b.appendSlice(a, "\\\"") catch return,
+            '\\' => b.appendSlice(a, "\\\\") catch return,
+            0...0x1f => b.print(a, "\\u{x:0>4}", .{c}) catch return,
+            else => b.append(a, c) catch return,
+        }
+    }
+    b.append(a, '"') catch return;
+}
+
+fn notBackDetails() []const u8 {
+    return "{\"severity\":\"failed\",\"actions\":[{\"id\":\"settings\",\"label\":[\"LOCAL27\"],\"command\":[\"systemsettings\",\"kcm_networkmanagement\"]}]}";
 }
 
 fn noJoinDetails(a: Allocator) []const u8 {
@@ -1037,7 +1457,12 @@ fn move(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, tried: *
         errOut(a, "sparky-stereo-hotspot: no move: NetworkManager has no active hotspot of this program on {s}\n", .{iface});
         return null;
     };
-    const creds = bus.ssidAndPsk(ac) catch {
+    // the profile's name and whether it is secured; its password stays in NetworkManager, unread (0.1.4 read it back
+    // for the time of the move)
+    const facts = facts: {
+        const conn = bus.getPath(ac, "org.freedesktop.NetworkManager.Connection.Active", "Connection") catch break :facts null;
+        break :facts bus.profileFacts(conn) catch null;
+    } orelse {
         errOut(a, "sparky-stereo-hotspot: no move: NetworkManager did not give the hotspot's settings: {s}\n", .{bus.last_error});
         return null;
     };
@@ -1055,7 +1480,7 @@ fn move(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, tried: *
         sleepMs(250);
     }
     const st = readFile(a, statePath(a, iface), 4096) orelse "";
-    const req = Request{ .ssid = creds.ssid, .psk = creds.psk, .allowed = if (field(st, "allowed")) |v| parseChannels(a, v) else null };
+    const req = Request{ .ssid = facts.ssid, .keep_secret = facts.secured, .allowed = if (field(st, "allowed")) |v| parseChannels(a, v) else null };
     // a channel whose start fails is passed over (said), and the next measured one is tried
     var attempts: usize = 0;
     while (attempts < 16) : (attempts += 1) {
@@ -1069,7 +1494,7 @@ fn move(a: Allocator, bus: *nm.Bus, iface: []const u8, dev: []const u8, tried: *
         tried.append(a, last_failed_channel) catch break;
     }
     // nothing left: back on the first channel of this session
-    _ = startOnce(a, bus, iface, dev, .{ .ssid = creds.ssid, .psk = creds.psk, .channel = tried.items[0] }, &.{}, true);
+    _ = startOnce(a, bus, iface, dev, .{ .ssid = facts.ssid, .keep_secret = facts.secured, .channel = tried.items[0] }, &.{}, true);
     return null;
 }
 
@@ -1247,7 +1672,7 @@ fn cmdCable(a: Allocator, wanted: []const u8, check_only: bool) u8 {
 }
 
 fn usage(a: Allocator) u8 {
-    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status|channels [--iface IF] | cable [check] [--iface IF] | life IF | firewall up|down IF | is-ap IF\n", .{});
+    errOut(a, "usage: sparky-stereo-hotspot start|stop|choose|status|channels [--iface IF] | cable [check] [--iface IF] | life IF | firewall up|down IF | is-ap IF | nm-down IF [UUID] | forget IF | return IF | settings | set-return on|off\n", .{});
     return 2;
 }
 
@@ -1258,7 +1683,9 @@ fn runMain(a: Allocator, argv: []const []const u8) u8 {
     if (argv.len >= 3 and std.mem.eql(u8, argv[1], "--iface")) iface = argv[2];
     if (iface.len > 0 and !validIface(iface)) return usage(a);
     if (restricted_entry) {
-        // pkexec's entry: only start, stop and cable, with --iface at most (the polkit action org.sparkylinux.sparkystereo.hotspot.start)
+        // pkexec's entry: only start, stop and cable, with --iface at most, and the person's switch (set-return on|off)
+        // (the polkit action org.sparkylinux.sparkystereo.hotspot.start)
+        if (argv.len == 2 and std.mem.eql(u8, verb, "set-return")) return cmdSetReturn(a, argv[1]);
         if (!(argv.len == 1 or (argv.len == 3 and iface.len > 0))) return usage(a);
         if (std.mem.eql(u8, verb, "start")) return cmdStart(a, iface);
         if (std.mem.eql(u8, verb, "stop")) return cmdStop(a, iface);
@@ -1276,10 +1703,16 @@ fn runMain(a: Allocator, argv: []const []const u8) u8 {
     }
     if (std.mem.eql(u8, verb, "life") and argv.len == 2) return cmdLife(a, argv[1]);
     if (std.mem.eql(u8, verb, "is-ap") and argv.len == 2) return cmdIsAp(a, argv[1]);
+    if (std.mem.eql(u8, verb, "nm-down") and (argv.len == 2 or argv.len == 3)) return cmdNmDown(a, argv[1], if (argv.len == 3) argv[2] else "");
+    if (std.mem.eql(u8, verb, "forget") and argv.len == 2) return cmdForget(a, argv[1]);
+    if (std.mem.eql(u8, verb, "return") and argv.len == 2) return cmdReturn(a, argv[1]);
+    if (std.mem.eql(u8, verb, "settings") and argv.len == 1) return cmdSettings(a);
+    if (std.mem.eql(u8, verb, "set-return") and argv.len == 2) return cmdSetReturn(a, argv[1]);
     if (std.mem.eql(u8, verb, "firewall") and argv.len == 3 and validIface(argv[2])) {
         if (std.mem.eql(u8, argv[1], "up")) return if (firewallUp(a, argv[2])) 0 else 1;
         if (std.mem.eql(u8, argv[1], "down")) {
             firewallDown(a, argv[2]);
+            pathRestore(a, argv[2]);
             return 0;
         }
     }
