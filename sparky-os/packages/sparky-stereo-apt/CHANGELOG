@@ -1,4 +1,13 @@
 -------------------------------------------------------------------------------
+  Version 20261201.1~sparky9~0 (2026-12-01)
+-------------------------------------------------------------------------------
+  * The round takes the edition's own NetworkManager (row 1016: a hotspot
+    served 40 and 80 MHz wide on every channel pair, channels 169 to 177),
+    built for amd64 and i386: its packages join the edition's only
+    candidates in both architectures, so libnm0 stays at one version beside
+    Steam's 32-bit libraries. No name leaves the policy.
+
+-------------------------------------------------------------------------------
   Version 20261129.3~sparky9~0 (2026-11-29)
 -------------------------------------------------------------------------------
   * The round after r1128a takes row 498's second stage (option b, the main
