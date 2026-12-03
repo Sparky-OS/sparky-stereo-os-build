@@ -11,7 +11,8 @@
 # (the signed published tree, read only, at /repo: the link gate's archive list names file:/repo),
 # SPARKY_LC_ARCHIVE_DIR (mounted at /archive), SPARKY_BUILD_IMAGE, TOOLS_IMAGE; SIBLINGS_DIR (optional); EDITION_SOURCE=1
 # (optional): the published tree is also the guest's apt source, pinned at 1001 as build-dh-lean-inner.sh pins it, so the build
-# dependencies are the edition's own builds (its Qt, KDE Frameworks and Plasma) and not Debian's (row 602).
+# dependencies are the edition's own builds (its Qt, KDE Frameworks and Plasma) and not Debian's, with deb-multimedia beside it
+# as there (the edition's media stack sits on it: its libheif plugin needs deb-multimedia's libx265) (row 602).
 set -euo pipefail
 : "${DOCKER_HOST:?the Docker socket to use}"; export DOCKER_HOST
 PREFIX=${PREFIX:-recipeguest}
@@ -63,6 +64,9 @@ if [ "${EDITION_SOURCE:-}" = 1 ]; then
 	cp /repo/sparky-stereo-repo.asc /usr/share/keyrings/sparky-stereo-repo.asc
 	printf "Types: deb\nURIs: file:/repo\nSuites: mashtabba\nComponents: main\nSigned-By: /usr/share/keyrings/sparky-stereo-repo.asc\n" >/etc/apt/sources.list.d/sparky-stereo.sources
 	printf "Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n" >/etc/apt/preferences.d/sparky-stereo
+	timeout 1200 apt-get $APT -y update >/work/apt-update.log 2>&1 || { tail -20 /work/apt-update.log; exit 1; }
+	timeout 1200 apt-get $APT -y --no-install-recommends install deb-multimedia-keyring >>/work/apt-update.log 2>&1 || { tail -20 /work/apt-update.log; exit 1; }
+	printf "deb [signed-by=/usr/share/keyrings/deb-multimedia-keyring.pgp] https://www.deb-multimedia.org forky main non-free\n" >/etc/apt/sources.list.d/multimedia.list
 fi
 timeout 1200 apt-get $APT -y update >/work/apt-update.log 2>&1 || { tail -20 /work/apt-update.log; exit 1; }
 timeout 3600 apt-get $APT -y --no-install-recommends build-dep "/src/$DSC" >/work/build-dep.log 2>&1 || { tail -40 /work/build-dep.log; exit 1; }
