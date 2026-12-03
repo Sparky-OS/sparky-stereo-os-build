@@ -136,6 +136,9 @@ private:
     bool m_shownLightsOn = false;
     QStringList m_shownNames;
     bool m_restorePending = false; // a new connection: the lights at login are still to be put back
+    // OpenRGB has set colours on this connection (a notice of new colours, or an act of the entry's): only then is black known.
+    // OpenRGB starts every device black (RGBController::SetupColors) and most of its drivers never read the lights' own colours
+    bool m_colorsSet = false;
     bool m_detecting = false;
     OpenRgbSettingsWriter *m_writer = nullptr;
     QString m_openProfileChecked; // what OpenRGB's Load Profile on Open was read (and set) to, for this connection

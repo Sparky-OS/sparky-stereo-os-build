@@ -9,9 +9,14 @@ sparky-stereo-lights (0.2.0) unstable; urgency=medium
     attempt that a person or an event caused, never on the interval alone; an OpenRGB once found is watched through a
     pidfd, which wakes the entry only when that process ends.
   * Lights: "Start it with OpenRGB at login", the lasting switch for OpenRGB's SDK server (sparkystereolightsrc
-    [OpenRGB] Server, on until switched off); with the server off the entry says so and offers to switch it on.
+    [OpenRGB] Server, on until switched off); with the server off the entry says so and offers to switch it on. When an
+    autostart entry of the account's starts OpenRGB (OpenRGB's own Start at Login, or one the person made; the hardware
+    layer then leaves the start to it), the settings page says the switch does not change that start, and the pop-up,
+    with OpenRGB running without its server, says where --server goes: OpenRGB's "Custom Arguments", or that entry's
+    command.
   * Lights at login: as they were when the session ended (the default), or as OpenRGB's own "Load Profile on Open"
-    says.
+    says. Off is put back by the entry whatever colours OpenRGB shows, and kept as the state only once OpenRGB has set
+    colours (it starts every device black, and most of its drivers never read the lights' own colours).
   * Graphics card: the name, temperature, fan, power against the limit and LACT's profiles of each card, read from
     LACT's service socket only; Start LACT's service, and the group to join when the account cannot reach it.
 

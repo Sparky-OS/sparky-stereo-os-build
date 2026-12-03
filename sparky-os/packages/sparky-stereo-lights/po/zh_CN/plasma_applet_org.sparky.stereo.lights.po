@@ -52,6 +52,12 @@ msgstr "OpenRGB 正在运行，但没有开启 SDK 服务器。"
 msgid "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock."
 msgstr "请在 OpenRGB 的“SDK 服务器”标签页中启动服务器，或从时钟旁 OpenRGB 自己的图标打开它。"
 
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB 通过其自身的设置“启用登录时启动”在登录时启动，但不启动其服务器。请在 OpenRGB“设置”标签页“登录时启动”下的“自定义参数”中添加 --server；要立即启动服务器，请使用 OpenRGB“SDK 服务器”标签页中的“启动服务器”。"
+
+msgid "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "它由此帐户的自动启动条目 %1 启动，该条目不启动其服务器。请在该条目的命令中添加 --server（系统设置，自动启动）；要立即启动服务器，请使用 OpenRGB“SDK 服务器”标签页中的“启动服务器”。"
+
 msgid "OpenRGB is running without its SDK server. Open it from its own icon by the clock."
 msgstr "OpenRGB 正在运行，但没有开启 SDK 服务器。请从时钟旁 OpenRGB 自己的图标打开它。"
 
@@ -198,6 +204,12 @@ msgstr "登录时随 OpenRGB 一起启动"
 
 msgid "The Lights entry reaches the lights only through it, on this computer only."
 msgstr "“灯光”条目只能通过它控制灯光，且仅限这台电脑。"
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server)."
+msgstr "OpenRGB 通过其自身的设置“启用登录时启动”启动，因此此开关不会改变它的启动方式：由 OpenRGB 的“自定义参数”决定（--server 会启动服务器）。"
+
+msgid "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server)."
+msgstr "OpenRGB 由此帐户的自动启动条目 %1 启动，因此此开关不会改变它的启动方式：由该条目的命令决定（--server 会启动服务器）。"
 
 msgid "Lights at login:"
 msgstr "登录时的灯光："

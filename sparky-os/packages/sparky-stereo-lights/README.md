@@ -14,8 +14,8 @@ Nothing is read on a timer while the program answers: OpenRGB sends its own noti
 ## Settings (the entry's "Configure…", file `sparkystereolightsrc`)
 
 - `[Entries] OneEntry`: false (one entry for each job) or true (one Hardware entry).
-- `[OpenRGB] Server`: OpenRGB's SDK server at login, true until switched off; `sparky-stereo-hardware`'s `openrgb-session` reads it (OpenRGB keeps no setting of its own for this).
-- `[OpenRGB] LightsAtLogin`: `restore` (the default: the lights come back as they were when the session ended, kept through OpenRGB's own "Load Profile on Open") or `openrgb` (OpenRGB's own setting as the person left it).
+- `[OpenRGB] Server`: OpenRGB's SDK server at login, true until switched off; `sparky-stereo-hardware`'s `openrgb-session` reads it (OpenRGB's own way is `--server` in the "Custom Arguments" of its own "Start at Login"; the edition starts OpenRGB from the hardware layer instead). An autostart entry of the account's that starts OpenRGB is left to start it as it says: OpenRGB's own "Start at Login" (`OpenRGB.desktop`, which OpenRGB rewrites from its settings at every start) or one the person made. The settings page and the pop-up then say which, and where `--server` goes (OpenRGB's "Custom Arguments", or that entry's command), since the switch cannot act on it.
+- `[OpenRGB] LightsAtLogin`: `restore` (the default: the lights come back as they were when the session ended, kept through OpenRGB's own "Load Profile on Open") or `openrgb` (OpenRGB's own setting as the person left it). "Off" is put back by the entry, whatever colours OpenRGB shows, and kept only once OpenRGB has set colours: it starts every device black and most of its drivers never read the lights' own colours.
 
 ## Build and test
 

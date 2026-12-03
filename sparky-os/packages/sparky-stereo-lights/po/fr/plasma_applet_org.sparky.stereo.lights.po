@@ -52,6 +52,12 @@ msgstr "OpenRGB fonctionne sans son SDK serveur."
 msgid "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock."
 msgstr "Démarrez le serveur dans l'onglet SDK serveur d'OpenRGB, ou ouvrez OpenRGB depuis sa propre icône près de l'horloge."
 
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB démarre à l'ouverture de session par son propre réglage « Activer le démarrage à l'ouverture de la session », sans son serveur. Ajoutez --server à « Arguments personnalisés » sous « Démarrer à la connexion », dans l'onglet Paramètres d'OpenRGB ; pour démarrer le serveur maintenant, utilisez Démarrer le serveur dans l'onglet SDK serveur d'OpenRGB."
+
+msgid "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "Il est lancé par une entrée de démarrage automatique de ce compte, %1, qui ne démarre pas son serveur. Ajoutez --server à la commande de cette entrée (Configuration du système, Démarrage automatique) ; pour démarrer le serveur maintenant, utilisez Démarrer le serveur dans l'onglet SDK serveur d'OpenRGB."
+
 msgid "OpenRGB is running without its SDK server. Open it from its own icon by the clock."
 msgstr "OpenRGB fonctionne sans son SDK serveur. Ouvrez-le depuis sa propre icône près de l'horloge."
 
@@ -198,6 +204,12 @@ msgstr "Le démarrer avec OpenRGB à l'ouverture de session"
 
 msgid "The Lights entry reaches the lights only through it, on this computer only."
 msgstr "L'entrée Éclairage n'atteint l'éclairage que par lui, sur cet ordinateur uniquement."
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server)."
+msgstr "OpenRGB démarre à l'ouverture de session par son propre réglage « Activer le démarrage à l'ouverture de la session » : cette case ne change donc pas son démarrage, ce sont ses « Arguments personnalisés » qui décident (--server démarre le serveur)."
+
+msgid "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server)."
+msgstr "OpenRGB est lancé par une entrée de démarrage automatique de ce compte, %1 : cette case ne change donc pas son démarrage, c'est la commande de cette entrée qui décide (--server démarre le serveur)."
 
 msgid "Lights at login:"
 msgstr "Éclairage à l'ouverture de session :"

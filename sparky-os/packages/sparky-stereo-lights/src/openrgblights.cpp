@@ -672,6 +672,7 @@ void OpenRgbLights::signalUpdate(quint32 deviceId, const QByteArray &body)
         controller.id = deviceId;
         m_controllers[index] = controller;
     }
+    m_colorsSet = true;
     shown();
 }
 
@@ -729,6 +730,7 @@ void OpenRgbLights::dropConnection()
     m_fetching = false;
     m_refetch = false;
     m_restorePending = false;
+    m_colorsSet = false;
     m_openProfileChecked.clear();
     m_pendingIds.clear();
     m_incoming.clear();
@@ -765,12 +767,17 @@ void OpenRgbLights::noteState()
     if (!m_handshakeDone || m_restorePending || m_detecting || m_controllers.isEmpty()) {
         return;
     }
-    KConfigGroup group = settings();
-    const QString state = lightsOn() ? QStringLiteral("on") : QStringLiteral("off");
-    if (group.readEntry("LastState", QString()) != state || group.readEntry("LastStateProfile", QString()) != m_activeProfile) {
-        group.writeEntry("LastState", state);
-        group.writeEntry("LastStateProfile", m_activeProfile);
-        group.sync();
+    // Black is kept as "off" only once OpenRGB has set colours on this connection: before that it may be lights showing their
+    // own colours, which OpenRGB never read (m_colorsSet), and "off" would turn them off at the next login
+    const bool on = lightsOn();
+    if (on || m_colorsSet) {
+        KConfigGroup group = settings();
+        const QString state = on ? QStringLiteral("on") : QStringLiteral("off");
+        if (group.readEntry("LastState", QString()) != state || group.readEntry("LastStateProfile", QString()) != m_activeProfile) {
+            group.writeEntry("LastState", state);
+            group.writeEntry("LastStateProfile", m_activeProfile);
+            group.sync();
+        }
     }
     writeOpenProfile();
 }
@@ -808,9 +815,10 @@ void OpenRgbLights::restoreAtLogin()
     }
     if (!already && !instance.isEmpty() && EntrySettings::instance()->lightsAtLogin() == QLatin1String("restore")) {
         // On with a profile comes back through OpenRGB's own Load Profile on Open (writeOpenProfile keeps it set); off is not
-        // a profile, so it is put back here, once per start of OpenRGB, only where nothing has been loaded since.
+        // a profile, so it is put back here, once per start of OpenRGB, only where nothing has been loaded since. Whatever
+        // colours OpenRGB shows: it starts every device black, and lights it never read may be lit.
         const QString last = settings().readEntry("LastState", QString());
-        if (last == QLatin1String("off") && m_activeProfile.isEmpty() && lightsOn()) {
+        if (last == QLatin1String("off") && m_activeProfile.isEmpty()) {
             qCInfo(LIGHTS) << "the lights were off when the last session ended: turning them off";
             setLightsOn(false);
             return; // the colours' notices record the state
@@ -866,6 +874,7 @@ void OpenRgbLights::loadProfile(const QString &name)
     setProblem(QString());
     rememberProfile(name);
     m_restorePending = false;
+    m_colorsSet = true;
     send(0, LoadProfile, cString(name));
     if (m_protocol < 6) {
         // an older server sends no notices: read back what it did
@@ -895,6 +904,7 @@ void OpenRgbLights::setLightsOn(bool on)
         rememberProfile(m_activeProfile);
     }
     m_restorePending = false;
+    m_colorsSet = true;
     // What OpenRGB's own "Lights Off" does (OpenRGBDialog::on_SetAllDevices with black): each device in its custom mode,
     // every LED black, and no profile marked active
     for (const Controller &c : std::as_const(m_controllers)) {

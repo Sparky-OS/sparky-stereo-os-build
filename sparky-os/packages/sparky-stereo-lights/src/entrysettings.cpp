@@ -7,6 +7,8 @@
 #include <KPluginMetaData>
 #include <KSharedConfig>
 
+#include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QStandardPaths>
 
@@ -100,6 +102,38 @@ bool EntrySettings::openRgbAtLogin() const
 {
     // the hardware layer marks a computer whose lights OpenRGB drives (sparky-stereo-hardware's detection), and starts it at login
     return QFileInfo::exists(QStringLiteral("/var/lib/sparky-stereo-hardware/openrgb-session"));
+}
+
+QString EntrySettings::ownOpenRgbAutostart() const
+{
+    // the same test as sparky-stereo-hardware's openrgb-session, which leaves OpenRGB to an autostart entry of the person's
+    // own: one that runs openrgb and is not hidden. Read only when asked (the settings page opens, the pop-up shows "running
+    // without its server"), never on a timer.
+    const QDir dir(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/autostart"));
+    const QFileInfoList entries = dir.entryInfoList({QStringLiteral("*.desktop")}, QDir::Files, QDir::Name);
+    for (const QFileInfo &entry : entries) {
+        if (entry.fileName() == QLatin1String("sparky-stereo-openrgb.desktop")) {
+            continue;
+        }
+        QFile file(entry.filePath());
+        if (!file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        bool runsOpenRgb = false;
+        bool hidden = false;
+        while (!file.atEnd()) {
+            const QByteArray line = file.readLine().toLower();
+            if (line.startsWith("exec=") && line.contains("openrgb")) {
+                runsOpenRgb = true;
+            } else if (line.startsWith("hidden=true")) {
+                hidden = true;
+            }
+        }
+        if (runsOpenRgb && !hidden) {
+            return entry.filePath();
+        }
+    }
+    return {};
 }
 
 bool EntrySettings::lightsEntryInstalled() const

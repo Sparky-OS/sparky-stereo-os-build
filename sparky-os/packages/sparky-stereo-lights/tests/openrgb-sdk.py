@@ -11,6 +11,8 @@ record DIR      write the server's raw replies (controller data at protocol 6 an
 notices DIR     write one controller notice (SignalUpdate) of each kind a colour change causes: a mode change and new colours
 animate S FPS   for S seconds, FPS times a second, every LED a new colour (what an effect does to the server)
 settings        JSON: OpenRGB's ProfileManager settings (its "Load Profile on Open" is open_profile)
+watch S         for S seconds, every controller notice (SignalUpdate) OpenRGB sends, one line each: when, which device, why
+                (0: new colours, else the device's data); a client's act shows even on lights OpenRGB reads as black
 Layout from OpenRGB 1.0's Documentation/OpenRGBSDK.md; it talks only to OpenRGB's server, never to a device."""
 import json
 import socket
@@ -33,13 +35,19 @@ class Sdk:
     def send(self, dev, pid, body=b""):
         self.s.sendall(b"ORGB" + struct.pack("<III", dev, pid, len(body)) + body)
 
+    def more(self):
+        data = self.s.recv(65536)
+        if not data:
+            raise ConnectionError("OpenRGB closed the connection")
+        self.buf += data
+
     def recv(self):
         while len(self.buf) < 16:
-            self.buf += self.s.recv(65536)
+            self.more()
         magic, dev, pid, size = struct.unpack_from("<4sIII", self.buf)
         assert magic == b"ORGB", magic
         while len(self.buf) < 16 + size:
-            self.buf += self.s.recv(65536)
+            self.more()
         body = self.buf[16:16 + size]
         self.buf = self.buf[16 + size:]
         return (dev, pid), body
@@ -259,6 +267,21 @@ def main():
         sdk.send(0, 250, b"ProfileManager\0")
         _, b = sdk.wait(250)
         print(b.split(b"\0")[0].decode())
+    elif cmd == "watch":
+        seconds, start, seen = float(args[1]), time.time(), 0
+        sdk.s.settimeout(0.5)
+        while time.time() - start < seconds:
+            try:
+                h, b = sdk.recv()
+            except socket.timeout:
+                continue  # what was read so far stays in the buffer
+            except ConnectionError:
+                print("%.3f closed" % time.time(), flush=True)
+                break
+            if h[1] == 1150:
+                print("%.3f notice device %d reason %d" % (time.time(), h[0], struct.unpack_from("<I", b, 4)[0]), flush=True)
+                seen += 1
+        print("notices", seen)
     elif cmd == "load":
         sdk.send(0, 152, args[1].encode() + b"\0")
         time.sleep(1.0)

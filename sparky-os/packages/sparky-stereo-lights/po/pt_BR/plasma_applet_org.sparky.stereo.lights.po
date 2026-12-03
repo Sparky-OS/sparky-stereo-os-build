@@ -52,6 +52,12 @@ msgstr "O OpenRGB está em execução sem o Servidor do SDK."
 msgid "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock."
 msgstr "Inicie o servidor na aba Servidor do SDK do OpenRGB, ou abra o OpenRGB pelo próprio ícone dele ao lado do relógio."
 
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "O OpenRGB inicia ao entrar na sessão pela própria configuração “Habilitar início ao fazer login”, sem o servidor dele. Adicione --server a “Argumentos personalizados” em “Iniciar com o usuário”, na aba Configurações do OpenRGB; para iniciar o servidor agora, use Iniciar servidor na aba Servidor do SDK do OpenRGB."
+
+msgid "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "Ele é iniciado por uma entrada de inicialização automática desta conta, %1, que não inicia o servidor dele. Adicione --server ao comando dessa entrada (Configurações do sistema, Iniciar automaticamente); para iniciar o servidor agora, use Iniciar servidor na aba Servidor do SDK do OpenRGB."
+
 msgid "OpenRGB is running without its SDK server. Open it from its own icon by the clock."
 msgstr "O OpenRGB está em execução sem o Servidor do SDK. Abra-o pelo próprio ícone dele ao lado do relógio."
 
@@ -198,6 +204,12 @@ msgstr "Iniciá-lo junto com o OpenRGB ao entrar na sessão"
 
 msgid "The Lights entry reaches the lights only through it, on this computer only."
 msgstr "A entrada Luzes alcança as luzes somente por meio dele, apenas neste computador."
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server)."
+msgstr "O OpenRGB inicia ao entrar na sessão pela própria configuração “Habilitar início ao fazer login”, então esta opção não muda como ele inicia: quem decide são os “Argumentos personalizados” do OpenRGB (--server inicia o servidor)."
+
+msgid "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server)."
+msgstr "O OpenRGB é iniciado por uma entrada de inicialização automática desta conta, %1, então esta opção não muda como ele inicia: quem decide é o comando dessa entrada (--server inicia o servidor)."
 
 msgid "Lights at login:"
 msgstr "Luzes ao entrar na sessão:"

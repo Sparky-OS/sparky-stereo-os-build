@@ -38,6 +38,10 @@ public:
     bool openRgbAtLogin() const;
     bool lightsEntryInstalled() const;
     bool graphicsCardEntryInstalled() const;
+    // an autostart entry of the account's that starts OpenRGB (its path), or empty: OpenRGB's own "Start at Login"
+    // (OpenRGB.desktop, which OpenRGB rewrites from its settings at every start and removes when that is off) or one the person
+    // made; the hardware layer then leaves OpenRGB's start to it, so the switch for the SDK server does not change that start
+    Q_INVOKABLE QString ownOpenRgbAutostart() const;
 
 Q_SIGNALS:
     void changed();

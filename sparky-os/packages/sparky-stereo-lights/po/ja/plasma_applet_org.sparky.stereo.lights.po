@@ -52,6 +52,12 @@ msgstr "OpenRGB は SDKサーバー なしで実行されています。"
 msgid "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock."
 msgstr "OpenRGB の「SDKサーバー」タブでサーバーをスタートするか、時計の横にある OpenRGB 自身のアイコンから開いてください。"
 
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB は自身の設定「ログイン時に起動する」によってログイン時に起動していますが、サーバーは起動しません。OpenRGB の「設定」タブの「ログイン時に起動」にある「カスタム引数」に --server を追加してください。今すぐサーバーを起動するには、OpenRGB の「SDKサーバー」タブで「サーバースタート」を使ってください。"
+
+msgid "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB はこのアカウントの自動起動項目 %1 によって起動されていますが、その項目はサーバーを起動しません。その項目のコマンドに --server を追加してください（KDE システム設定、自動起動）。今すぐサーバーを起動するには、OpenRGB の「SDKサーバー」タブで「サーバースタート」を使ってください。"
+
 msgid "OpenRGB is running without its SDK server. Open it from its own icon by the clock."
 msgstr "OpenRGB は SDKサーバー なしで実行されています。時計の横にある OpenRGB 自身のアイコンから開いてください。"
 
@@ -198,6 +204,12 @@ msgstr "ログイン時に OpenRGB と一緒に起動する"
 
 msgid "The Lights entry reaches the lights only through it, on this computer only."
 msgstr "「照明」項目はこのサーバーを通してのみ、このコンピューター上だけで照明を操作します。"
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server)."
+msgstr "OpenRGB は自身の設定「ログイン時に起動する」によって起動するため、この設定は起動方法を変えません。OpenRGB の「カスタム引数」で決まります（--server でサーバーが起動します）。"
+
+msgid "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server)."
+msgstr "OpenRGB はこのアカウントの自動起動項目 %1 によって起動されるため、この設定は起動方法を変えません。その項目のコマンドで決まります（--server でサーバーが起動します）。"
 
 msgid "Lights at login:"
 msgstr "ログイン時の照明:"

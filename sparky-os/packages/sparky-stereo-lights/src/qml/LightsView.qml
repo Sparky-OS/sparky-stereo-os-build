@@ -14,6 +14,9 @@ ColumnLayout {
 
     required property OpenRgbLights lights
     readonly property bool ready: lights.state === "ready"
+    // read when the state becomes "running without its server" (an event), not on a timer: an autostart entry of the
+    // person's own starts OpenRGB, and the hardware layer leaves the start to it
+    readonly property string ownStart: lights.state === "noServer" ? EntrySettings.ownOpenRgbAutostart() : ""
 
     spacing: Kirigami.Units.largeSpacing
 
@@ -69,7 +72,13 @@ ColumnLayout {
         visible: view.lights.state === "noServer"
         iconName: "org.openrgb.OpenRGB"
         text: i18nd("plasma_applet_org.sparky.stereo.lights", "OpenRGB is running without its SDK server.")
-        explanation: i18nd("plasma_applet_org.sparky.stereo.lights", "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock.")
+        // OpenRGB.desktop is OpenRGB's own "Start at Login": OpenRGB rewrites it from its settings at every start, so the
+        // arguments are changed there, not in the file
+        explanation: view.ownStart === ""
+            ? i18nd("plasma_applet_org.sparky.stereo.lights", "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock.")
+            : view.ownStart.endsWith("/OpenRGB.desktop")
+            ? i18nd("plasma_applet_org.sparky.stereo.lights", "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab.")
+            : i18nd("plasma_applet_org.sparky.stereo.lights", "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab.", view.ownStart)
     }
     ColumnLayout {
         Layout.fillWidth: true

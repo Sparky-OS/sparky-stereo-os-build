@@ -52,6 +52,12 @@ msgstr "OpenRGB działa bez Serwera SDK."
 msgid "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock."
 msgstr "Uruchom serwer na karcie Serwer SDK w OpenRGB albo otwórz OpenRGB z jego własnej ikony przy zegarze."
 
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB uruchamia się przy logowaniu dzięki własnemu ustawieniu „Włącz uruchamianie przy logowaniu”, bez swojego serwera. Dodaj --server do „Własne opcje” w sekcji „Start podczas logowania” na karcie Ustawienia w OpenRGB; aby uruchomić serwer teraz, użyj przycisku Uruchom serwer na karcie Serwer SDK w OpenRGB."
+
+msgid "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "Uruchamia go wpis samouruchamiania tego konta, %1, który nie uruchamia jego serwera. Dodaj --server do polecenia tego wpisu (Ustawienia systemowe, Samouruchamiane); aby uruchomić serwer teraz, użyj przycisku Uruchom serwer na karcie Serwer SDK w OpenRGB."
+
 msgid "OpenRGB is running without its SDK server. Open it from its own icon by the clock."
 msgstr "OpenRGB działa bez Serwera SDK. Otwórz go z jego własnej ikony przy zegarze."
 
@@ -198,6 +204,12 @@ msgstr "Uruchamiaj go razem z OpenRGB przy logowaniu"
 
 msgid "The Lights entry reaches the lights only through it, on this computer only."
 msgstr "Wpis Oświetlenie dociera do oświetlenia tylko przez niego, wyłącznie na tym komputerze."
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server)."
+msgstr "OpenRGB uruchamia się przy logowaniu dzięki własnemu ustawieniu „Włącz uruchamianie przy logowaniu”, więc ten przełącznik nie zmienia sposobu jego uruchamiania: decydują „Własne opcje” OpenRGB (--server uruchamia serwer)."
+
+msgid "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server)."
+msgstr "OpenRGB jest uruchamiany przez wpis samouruchamiania tego konta, %1, więc ten przełącznik nie zmienia sposobu jego uruchamiania: decyduje polecenie tego wpisu (--server uruchamia serwer)."
 
 msgid "Lights at login:"
 msgstr "Oświetlenie przy logowaniu:"

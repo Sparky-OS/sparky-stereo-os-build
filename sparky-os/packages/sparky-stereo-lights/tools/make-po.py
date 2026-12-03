@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """make-po.py PO_DIR: writes po/LANG/plasma_applet_org.sparky.stereo.lights.po for the ten languages from one table.
 
-The names of OpenRGB's own tabs and buttons ("SDK Server", "Start Server", "Profiles") are OpenRGB 1.0's own translations
+The names of OpenRGB's own tabs, buttons and settings ("SDK Server", "Start Server", "Profiles", "Settings", "Start at Login",
+"Enable Start at Login", "Custom Arguments") are OpenRGB 1.0's own translations
 (qt/i18n/OpenRGB_*.ts of the release_1.0 tag), so the panel and OpenRGB's window say the same words; LACT's words
 ("Default" for its profile without a name, temperature, fan) follow LACT 0.10.1's own lact-gui/i18n catalogues.
 check: make-po.py --check PO_DIR POT: every msgid of the template has a translation in every language, every %N of the English
@@ -101,6 +102,26 @@ T = {
         "ko": "OpenRGB의 SDK 서버 탭에서 서버를 시작하거나, 시계 옆에 있는 OpenRGB 자체 아이콘에서 여십시오.",
         "zh_CN": "请在 OpenRGB 的“SDK 服务器”标签页中启动服务器，或从时钟旁 OpenRGB 自己的图标打开它。",
         "zh_TW": "請在 OpenRGB 的「SDK 伺服器」分頁中啟動伺服器，或從時鐘旁 OpenRGB 自己的圖示開啟它。"},
+    "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab.": {
+        "pl": "OpenRGB uruchamia się przy logowaniu dzięki własnemu ustawieniu „Włącz uruchamianie przy logowaniu”, bez swojego serwera. Dodaj --server do „Własne opcje” w sekcji „Start podczas logowania” na karcie Ustawienia w OpenRGB; aby uruchomić serwer teraz, użyj przycisku Uruchom serwer na karcie Serwer SDK w OpenRGB.",
+        "pt_BR": "O OpenRGB inicia ao entrar na sessão pela própria configuração “Habilitar início ao fazer login”, sem o servidor dele. Adicione --server a “Argumentos personalizados” em “Iniciar com o usuário”, na aba Configurações do OpenRGB; para iniciar o servidor agora, use Iniciar servidor na aba Servidor do SDK do OpenRGB.",
+        "fr": "OpenRGB démarre à l'ouverture de session par son propre réglage « Activer le démarrage à l'ouverture de la session », sans son serveur. Ajoutez --server à « Arguments personnalisés » sous « Démarrer à la connexion », dans l'onglet Paramètres d'OpenRGB ; pour démarrer le serveur maintenant, utilisez Démarrer le serveur dans l'onglet SDK serveur d'OpenRGB.",
+        "de": "OpenRGB startet bei der Anmeldung über seine eigene Einstellung „Bei Anmeldung starten“, ohne seinen Server. Fügen Sie --server unter „Bei der Anmeldung starten“ zu „Benutzerdefinierte Argumente“ im Reiter „Einstellungen“ von OpenRGB hinzu; um den Server jetzt zu starten, verwenden Sie „Server starten“ im Reiter „SDK Server“ von OpenRGB.",
+        "es": "OpenRGB se inicia al iniciar sesión por su propio ajuste «Habilitar inicio al iniciar sesión», sin su servidor. Añada --server a «Argumentos personalizados» en «Iniciar OpenRGB al iniciar sesión», en la pestaña Configuración de OpenRGB; para iniciar el servidor ahora, use Iniciar servidor en la pestaña Servidor del SDK de OpenRGB.",
+        "ja": "OpenRGB は自身の設定「ログイン時に起動する」によってログイン時に起動していますが、サーバーは起動しません。OpenRGB の「設定」タブの「ログイン時に起動」にある「カスタム引数」に --server を追加してください。今すぐサーバーを起動するには、OpenRGB の「SDKサーバー」タブで「サーバースタート」を使ってください。",
+        "ko": "OpenRGB는 자체 설정 '로그인 시 시작 활성화'로 로그인할 때 시작되지만 서버는 시작하지 않습니다. OpenRGB의 설정 탭에서 '로그인 시에 시작' 아래의 '사용자 인자'에 --server를 추가하십시오. 지금 서버를 시작하려면 OpenRGB의 SDK 서버 탭에서 서버 시작을 사용하십시오.",
+        "zh_CN": "OpenRGB 通过其自身的设置“启用登录时启动”在登录时启动，但不启动其服务器。请在 OpenRGB“设置”标签页“登录时启动”下的“自定义参数”中添加 --server；要立即启动服务器，请使用 OpenRGB“SDK 服务器”标签页中的“启动服务器”。",
+        "zh_TW": "OpenRGB 透過其自身的設定「启用登录时启动」在登入時啟動，但不啟動其伺服器。請在 OpenRGB「設置」分頁「登錄時開啟」下的「自訂參數」中加入 --server；要立即啟動伺服器，請使用 OpenRGB「SDK 伺服器」分頁中的「啟動伺服器」。"},
+    "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab.": {
+        "pl": "Uruchamia go wpis samouruchamiania tego konta, %1, który nie uruchamia jego serwera. Dodaj --server do polecenia tego wpisu (Ustawienia systemowe, Samouruchamiane); aby uruchomić serwer teraz, użyj przycisku Uruchom serwer na karcie Serwer SDK w OpenRGB.",
+        "pt_BR": "Ele é iniciado por uma entrada de inicialização automática desta conta, %1, que não inicia o servidor dele. Adicione --server ao comando dessa entrada (Configurações do sistema, Iniciar automaticamente); para iniciar o servidor agora, use Iniciar servidor na aba Servidor do SDK do OpenRGB.",
+        "fr": "Il est lancé par une entrée de démarrage automatique de ce compte, %1, qui ne démarre pas son serveur. Ajoutez --server à la commande de cette entrée (Configuration du système, Démarrage automatique) ; pour démarrer le serveur maintenant, utilisez Démarrer le serveur dans l'onglet SDK serveur d'OpenRGB.",
+        "de": "Es wird von einem Autostart-Eintrag dieses Kontos gestartet, %1, der seinen Server nicht startet. Fügen Sie --server zum Befehl dieses Eintrags hinzu (Systemeinstellungen, Autostart); um den Server jetzt zu starten, verwenden Sie „Server starten“ im Reiter „SDK Server“ von OpenRGB.",
+        "es": "Lo inicia una entrada de inicio automático de esta cuenta, %1, que no inicia su servidor. Añada --server a la orden de esa entrada (Preferencias del sistema, Inicio automático); para iniciar el servidor ahora, use Iniciar servidor en la pestaña Servidor del SDK de OpenRGB.",
+        "ja": "OpenRGB はこのアカウントの自動起動項目 %1 によって起動されていますが、その項目はサーバーを起動しません。その項目のコマンドに --server を追加してください（KDE システム設定、自動起動）。今すぐサーバーを起動するには、OpenRGB の「SDKサーバー」タブで「サーバースタート」を使ってください。",
+        "ko": "이 계정의 자동 시작 항목 %1이(가) OpenRGB를 시작하지만 서버는 시작하지 않습니다. 해당 항목의 명령에 --server를 추가하십시오(시스템 설정, 자동 시작). 지금 서버를 시작하려면 OpenRGB의 SDK 서버 탭에서 서버 시작을 사용하십시오.",
+        "zh_CN": "它由此帐户的自动启动条目 %1 启动，该条目不启动其服务器。请在该条目的命令中添加 --server（系统设置，自动启动）；要立即启动服务器，请使用 OpenRGB“SDK 服务器”标签页中的“启动服务器”。",
+        "zh_TW": "它由此帳戶的自動啟動項目 %1 啟動，該項目不啟動其伺服器。請在該項目的指令中加入 --server（系統設定，自動啟動）；要立即啟動伺服器，請使用 OpenRGB「SDK 伺服器」分頁中的「啟動伺服器」。"},
     "OpenRGB is running without its SDK server. Open it from its own icon by the clock.": {
         "pl": "OpenRGB działa bez Serwera SDK. Otwórz go z jego własnej ikony przy zegarze.",
         "pt_BR": "O OpenRGB está em execução sem o Servidor do SDK. Abra-o pelo próprio ícone dele ao lado do relógio.",
@@ -345,6 +366,26 @@ T = {
         "ja": "「照明」項目はこのサーバーを通してのみ、このコンピューター上だけで照明を操作します。",
         "ko": "조명 항목은 이 서버를 통해서만, 이 컴퓨터에서만 조명에 접근합니다.",
         "zh_CN": "“灯光”条目只能通过它控制灯光，且仅限这台电脑。", "zh_TW": "「燈光」項目只能透過它控制燈光，且僅限這台電腦。"},
+    "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server).": {
+        "pl": "OpenRGB uruchamia się przy logowaniu dzięki własnemu ustawieniu „Włącz uruchamianie przy logowaniu”, więc ten przełącznik nie zmienia sposobu jego uruchamiania: decydują „Własne opcje” OpenRGB (--server uruchamia serwer).",
+        "pt_BR": "O OpenRGB inicia ao entrar na sessão pela própria configuração “Habilitar início ao fazer login”, então esta opção não muda como ele inicia: quem decide são os “Argumentos personalizados” do OpenRGB (--server inicia o servidor).",
+        "fr": "OpenRGB démarre à l'ouverture de session par son propre réglage « Activer le démarrage à l'ouverture de la session » : cette case ne change donc pas son démarrage, ce sont ses « Arguments personnalisés » qui décident (--server démarre le serveur).",
+        "de": "OpenRGB startet bei der Anmeldung über seine eigene Einstellung „Bei Anmeldung starten“, daher ändert dieser Schalter nicht, wie es startet: OpenRGBs „Benutzerdefinierte Argumente“ entscheiden (--server startet den Server).",
+        "es": "OpenRGB se inicia al iniciar sesión por su propio ajuste «Habilitar inicio al iniciar sesión», así que esta opción no cambia cómo se inicia: deciden los «Argumentos personalizados» de OpenRGB (--server inicia el servidor).",
+        "ja": "OpenRGB は自身の設定「ログイン時に起動する」によって起動するため、この設定は起動方法を変えません。OpenRGB の「カスタム引数」で決まります（--server でサーバーが起動します）。",
+        "ko": "OpenRGB는 자체 설정 '로그인 시 시작 활성화'로 시작되므로, 이 설정은 시작 방식을 바꾸지 않습니다. OpenRGB의 '사용자 인자'가 결정합니다(--server는 서버를 시작합니다).",
+        "zh_CN": "OpenRGB 通过其自身的设置“启用登录时启动”启动，因此此开关不会改变它的启动方式：由 OpenRGB 的“自定义参数”决定（--server 会启动服务器）。",
+        "zh_TW": "OpenRGB 透過其自身的設定「启用登录时启动」啟動，因此此開關不會改變它的啟動方式：由 OpenRGB 的「自訂參數」決定（--server 會啟動伺服器）。"},
+    "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server).": {
+        "pl": "OpenRGB jest uruchamiany przez wpis samouruchamiania tego konta, %1, więc ten przełącznik nie zmienia sposobu jego uruchamiania: decyduje polecenie tego wpisu (--server uruchamia serwer).",
+        "pt_BR": "O OpenRGB é iniciado por uma entrada de inicialização automática desta conta, %1, então esta opção não muda como ele inicia: quem decide é o comando dessa entrada (--server inicia o servidor).",
+        "fr": "OpenRGB est lancé par une entrée de démarrage automatique de ce compte, %1 : cette case ne change donc pas son démarrage, c'est la commande de cette entrée qui décide (--server démarre le serveur).",
+        "de": "OpenRGB wird von einem Autostart-Eintrag dieses Kontos gestartet, %1, daher ändert dieser Schalter nicht, wie es startet: Der Befehl dieses Eintrags entscheidet (--server startet den Server).",
+        "es": "OpenRGB lo inicia una entrada de inicio automático de esta cuenta, %1, así que esta opción no cambia cómo se inicia: decide la orden de esa entrada (--server inicia el servidor).",
+        "ja": "OpenRGB はこのアカウントの自動起動項目 %1 によって起動されるため、この設定は起動方法を変えません。その項目のコマンドで決まります（--server でサーバーが起動します）。",
+        "ko": "OpenRGB는 이 계정의 자동 시작 항목 %1에 의해 시작되므로, 이 설정은 시작 방식을 바꾸지 않습니다. 해당 항목의 명령이 결정합니다(--server는 서버를 시작합니다).",
+        "zh_CN": "OpenRGB 由此帐户的自动启动条目 %1 启动，因此此开关不会改变它的启动方式：由该条目的命令决定（--server 会启动服务器）。",
+        "zh_TW": "OpenRGB 由此帳戶的自動啟動項目 %1 啟動，因此此開關不會改變它的啟動方式：由該項目的指令決定（--server 會啟動伺服器）。"},
     "Lights at login:": {
         "pl": "Oświetlenie przy logowaniu:", "pt_BR": "Luzes ao entrar na sessão:", "fr": "Éclairage à l'ouverture de session :",
         "de": "Beleuchtung bei der Anmeldung:", "es": "Luces al iniciar sesión:", "ja": "ログイン時の照明:", "ko": "로그인 시 조명:",

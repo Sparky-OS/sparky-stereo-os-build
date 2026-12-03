@@ -17,6 +17,8 @@ KCM.SimpleKCM {
     property bool oneEntry: EntrySettings.oneEntry
     property bool serverAtLogin: EntrySettings.serverAtLogin
     property string lightsAtLogin: EntrySettings.lightsAtLogin
+    // read when the page opens: an autostart entry of the person's own starts OpenRGB, and the hardware layer leaves it alone
+    readonly property string ownStart: EntrySettings.lightsEntryInstalled ? EntrySettings.ownOpenRgbAutostart() : ""
 
     function saveConfig() {
         EntrySettings.oneEntry = page.oneEntry;
@@ -58,6 +60,15 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont
             text: i18nd("plasma_applet_org.sparky.stereo.lights", "The Lights entry reaches the lights only through it, on this computer only.")
+        }
+        QQC2.Label {
+            visible: EntrySettings.lightsEntryInstalled && page.ownStart !== ""
+            Layout.maximumWidth: Kirigami.Units.gridUnit * 22
+            wrapMode: Text.Wrap
+            font: Kirigami.Theme.smallFont
+            text: page.ownStart.endsWith("/OpenRGB.desktop")
+                ? i18nd("plasma_applet_org.sparky.stereo.lights", "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server).")
+                : i18nd("plasma_applet_org.sparky.stereo.lights", "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server).", page.ownStart)
         }
         QQC2.ButtonGroup { id: login }
         QQC2.RadioButton {

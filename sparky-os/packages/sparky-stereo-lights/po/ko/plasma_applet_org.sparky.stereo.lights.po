@@ -52,6 +52,12 @@ msgstr "OpenRGB가 SDK 서버 없이 실행되고 있습니다."
 msgid "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock."
 msgstr "OpenRGB의 SDK 서버 탭에서 서버를 시작하거나, 시계 옆에 있는 OpenRGB 자체 아이콘에서 여십시오."
 
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB는 자체 설정 '로그인 시 시작 활성화'로 로그인할 때 시작되지만 서버는 시작하지 않습니다. OpenRGB의 설정 탭에서 '로그인 시에 시작' 아래의 '사용자 인자'에 --server를 추가하십시오. 지금 서버를 시작하려면 OpenRGB의 SDK 서버 탭에서 서버 시작을 사용하십시오."
+
+msgid "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "이 계정의 자동 시작 항목 %1이(가) OpenRGB를 시작하지만 서버는 시작하지 않습니다. 해당 항목의 명령에 --server를 추가하십시오(시스템 설정, 자동 시작). 지금 서버를 시작하려면 OpenRGB의 SDK 서버 탭에서 서버 시작을 사용하십시오."
+
 msgid "OpenRGB is running without its SDK server. Open it from its own icon by the clock."
 msgstr "OpenRGB가 SDK 서버 없이 실행되고 있습니다. 시계 옆에 있는 OpenRGB 자체 아이콘에서 여십시오."
 
@@ -198,6 +204,12 @@ msgstr "로그인할 때 OpenRGB와 함께 시작"
 
 msgid "The Lights entry reaches the lights only through it, on this computer only."
 msgstr "조명 항목은 이 서버를 통해서만, 이 컴퓨터에서만 조명에 접근합니다."
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server)."
+msgstr "OpenRGB는 자체 설정 '로그인 시 시작 활성화'로 시작되므로, 이 설정은 시작 방식을 바꾸지 않습니다. OpenRGB의 '사용자 인자'가 결정합니다(--server는 서버를 시작합니다)."
+
+msgid "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server)."
+msgstr "OpenRGB는 이 계정의 자동 시작 항목 %1에 의해 시작되므로, 이 설정은 시작 방식을 바꾸지 않습니다. 해당 항목의 명령이 결정합니다(--server는 서버를 시작합니다)."
 
 msgid "Lights at login:"
 msgstr "로그인 시 조명:"

@@ -74,8 +74,12 @@ PlasmoidItem {
         Layout.minimumWidth: Kirigami.Units.gridUnit * 18
         Layout.minimumHeight: Kirigami.Units.gridUnit * 16
         contentItem: QQC2.ScrollView {
+            id: scroll
+            // the sections take the pop-up's width and wrap a long card name, so the pop-up only ever scrolls down: inside a
+            // ScrollView, parent.width is the content's own width, which a long name widens
+            QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
             ColumnLayout {
-                width: parent.width
+                width: scroll.availableWidth
                 spacing: Kirigami.Units.largeSpacing
                 PlasmaExtras.Heading {
                     visible: root.hasLights
