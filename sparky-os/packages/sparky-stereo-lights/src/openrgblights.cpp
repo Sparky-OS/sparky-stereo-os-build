@@ -202,6 +202,10 @@ OpenRgbLights::OpenRgbLights(QObject *parent)
     connect(&m_restoreWait, &QTimer::timeout, this, &OpenRgbLights::restoreAtLogin);
     connect(&m_socket, &QTcpSocket::connected, this, [this] {
         m_refused = false;
+        if (m_startEnded) {
+            m_startEnded = false;
+            setProblem(QString());
+        }
         m_tried = true;
         m_buffer.clear();
         m_restorePending = true;
@@ -309,7 +313,11 @@ void OpenRgbLights::setPopupOpen(bool open)
     }
     m_popupOpen = open;
     if (m_popupOpen) {
-        setProblem(QString());
+        // a problem is the answer to an act and goes when the pop-up opens again, except a start that failed: the pop-up may
+        // have been closed meanwhile (OpenRGB's own window takes the focus), so that stays until the next start or an answer
+        if (!m_startEnded) {
+            setProblem(QString());
+        }
         attempt();
     } else if (m_retry.isActive()) {
         scheduleRetry();
@@ -494,6 +502,13 @@ void OpenRgbLights::watchPid()
     m_pidNotifier = new QSocketNotifier(fd, QSocketNotifier::Read, this);
     connect(m_pidNotifier, &QSocketNotifier::activated, this, [this] {
         const QString before = state();
+        if (starting()) {
+            // the OpenRGB this entry started ended before its server answered: said, not left as "Starting OpenRGB…"
+            qCWarning(LIGHTS) << "OpenRGB ended" << (now() - m_startRequested) << "ms after the entry started it";
+            m_startRequested = 0;
+            m_startEnded = true;
+            setProblem(i18n("OpenRGB ended right after it started."));
+        }
         unwatchPid();
         m_pid = 0;
         m_running = false;
@@ -942,14 +957,34 @@ void OpenRgbLights::startOpenRgb()
     if (!installed() || m_running) {
         return;
     }
-    if (QProcess::startDetached(m_executable, serverArguments(true))) {
-        m_startRequested = now();
+    if (startWatched(serverArguments(true))) {
         setProblem(QString());
         scheduleRetry();
     } else {
         setProblem(i18n("OpenRGB could not be started."));
     }
     Q_EMIT changed();
+}
+
+bool OpenRgbLights::startWatched(const QStringList &arguments)
+{
+    // the pid QProcess gives is OpenRGB's own (it forks twice), so its end is seen through a pidfd as for an OpenRGB found
+    qint64 pid = 0;
+    if (!QProcess::startDetached(m_executable, arguments, QString(), &pid)) {
+        return false;
+    }
+    m_startRequested = now();
+    if (m_startEnded) {
+        m_startEnded = false;
+        setProblem(QString());
+    }
+    if (pid > 0) {
+        m_pid = pid;
+        m_pidSeen = m_startRequested;
+        m_running = true;
+        watchPid();
+    }
+    return true;
 }
 
 void OpenRgbLights::switchServerOn()
@@ -964,8 +999,7 @@ void OpenRgbLights::openOpenRgb()
         return;
     }
     if (!m_running && !m_handshakeDone) {
-        if (QProcess::startDetached(m_executable, serverArguments(false))) {
-            m_startRequested = now();
+        if (startWatched(serverArguments(false))) {
             scheduleRetry();
         } else {
             setProblem(i18n("OpenRGB could not be started."));

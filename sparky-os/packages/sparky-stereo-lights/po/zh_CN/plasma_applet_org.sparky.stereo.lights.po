@@ -181,6 +181,12 @@ msgstr "无法启动 LACT 服务。"
 msgid "LACT could not be started."
 msgstr "无法启动 LACT。"
 
+msgid "LACT's service did not start. If an administrator's password was given, LACT's own log says why: journalctl -b -u lactd.service"
+msgstr "LACT 服务未能启动。如果已输入管理员密码，LACT 自己的日志会说明原因：journalctl -b -u lactd.service"
+
+msgid "OpenRGB ended right after it started."
+msgstr "OpenRGB 启动后随即退出。"
+
 msgid "Hardware"
 msgstr "硬件"
 

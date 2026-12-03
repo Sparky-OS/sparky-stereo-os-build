@@ -85,6 +85,7 @@ private:
     void refused();
     bool openRgbRunning();
     void watchPid();
+    bool startWatched(const QStringList &arguments);
     void unwatchPid();
     int readPort() const;
     void send(quint32 deviceId, quint32 packetId, const QByteArray &body = {});
@@ -118,6 +119,7 @@ private:
     bool m_tried = false; // at least one attempt has ended
     qint64 m_pid = 0; // OpenRGB's process, once /proc showed it
     qint64 m_pidSeen = 0;
+    bool m_startEnded = false; // the OpenRGB the entry started ended before it answered: said until the next start or answer
     int m_pidFd = -1; // a pidfd of m_pid: readable when that process ends
     QSocketNotifier *m_pidNotifier = nullptr;
     bool m_attemptLooked = true; // the attempt under way was caused by a person or an event, not by the interval alone

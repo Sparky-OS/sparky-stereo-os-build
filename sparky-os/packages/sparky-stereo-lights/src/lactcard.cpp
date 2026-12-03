@@ -51,13 +51,21 @@ LactCard::LactCard(QObject *parent)
     connect(&m_refresh, &QTimer::timeout, this, &LactCard::readStats);
     m_serviceWait.setInterval(2000);
     connect(&m_serviceWait, &QTimer::timeout, this, [this] {
-        if (m_state == QLatin1String("ready") || ++m_serviceTries > 15) {
+        if (m_state == QLatin1String("ready") || m_state == QLatin1String("noAccess")) {
             m_serviceWait.stop();
+            return;
+        }
+        if (++m_serviceTries > 15) {
+            // systemd started the unit, yet no socket answered in half a minute: the daemon ended or is stuck, which its log tells
+            m_serviceWait.stop();
+            m_startFailed = true;
+            setProblem(serviceDidNotStart());
             return;
         }
         attempt();
     });
     connect(&m_socket, &QLocalSocket::connected, this, [this] {
+        m_startFailed = false;
         setProblem(QString());
         readAll();
     });
@@ -126,7 +134,10 @@ void LactCard::setPopupOpen(bool open)
     }
     m_popupOpen = open;
     if (m_popupOpen) {
-        setProblem(QString());
+        // a failed start of the service stays said until the next start or an answer: the pop-up may have closed meanwhile
+        if (!m_startFailed) {
+            setProblem(QString());
+        }
         poke();
         if (m_state == QLatin1String("ready")) {
             m_refresh.start();
@@ -364,13 +375,45 @@ void LactCard::setProfile(const QString &name)
 
 void LactCard::startService()
 {
-    // systemd asks for the administrator's password (polkit); the entry then tries LACT's socket for half a minute
-    if (!QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("start"), QStringLiteral("lactd.service")})) {
-        setProblem(i18n("LACT's service could not be started."));
+    // systemctl asks systemd, and polkit asks for an administrator's password through the session's agent; systemctl returns
+    // when the start is done or refused, so its exit code is read: a refused or failed start is said, never left as a wait.
+    // Then the entry tries LACT's socket for half a minute (the daemon makes it after it starts).
+    if (m_serviceStart) {
         return;
     }
-    m_serviceTries = 0;
-    m_serviceWait.start();
+    m_startFailed = false;
+    setProblem(QString());
+    m_serviceWait.stop();
+    m_serviceStart = new QProcess(this);
+    connect(m_serviceStart, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
+        const QByteArray said = m_serviceStart->readAllStandardError().trimmed();
+        m_serviceStart->deleteLater();
+        m_serviceStart = nullptr;
+        if (status != QProcess::NormalExit || code != 0) {
+            qCWarning(GRAPHICSCARD) << "systemctl start lactd.service exited" << code << said;
+            m_startFailed = true;
+            setProblem(serviceDidNotStart());
+            return;
+        }
+        m_serviceTries = 0;
+        m_serviceWait.start();
+        attempt();
+    });
+    connect(m_serviceStart, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            qCWarning(GRAPHICSCARD) << "systemctl:" << m_serviceStart->errorString();
+            m_serviceStart->deleteLater();
+            m_serviceStart = nullptr;
+            m_startFailed = true;
+            setProblem(i18n("LACT's service could not be started."));
+        }
+    });
+    m_serviceStart->start(QStringLiteral("systemctl"), {QStringLiteral("start"), QStringLiteral("lactd.service")});
+}
+
+QString LactCard::serviceDidNotStart()
+{
+    return i18n("LACT's service did not start. If an administrator's password was given, LACT's own log says why: journalctl -b -u lactd.service");
 }
 
 void LactCard::openLact()

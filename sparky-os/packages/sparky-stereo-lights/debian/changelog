@@ -20,5 +20,8 @@ sparky-stereo-lights (0.2.0) unstable; urgency=medium
   * Graphics card: the name, temperature, fan, power against the limit and LACT's profiles of each card, read from
     LACT's service socket only; Start LACT's service, and the group to join when the account cannot reach it. With
     more than one card the tooltip gives each card its name and temperature, since Plasma's tooltip shows eight lines.
+  * A start asked for in a pop-up that does not happen is said, and stays said until the next start or an answer: Start
+    OpenRGB, when the OpenRGB it started ends before its server answers (a pidfd of the process it started); Start
+    LACT's service, when systemctl refuses or fails, or LACT's socket does not answer within half a minute after it.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 03 Dec 2026 15:00:00 -0300

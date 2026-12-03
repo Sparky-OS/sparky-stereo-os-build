@@ -329,6 +329,21 @@ T = {
         "pl": "Nie udało się uruchomić LACT.", "pt_BR": "Não foi possível iniciar o LACT.", "fr": "LACT n'a pas pu être démarré.",
         "de": "LACT konnte nicht gestartet werden.", "es": "No se pudo iniciar LACT.", "ja": "LACT を起動できませんでした。",
         "ko": "LACT를 시작할 수 없습니다.", "zh_CN": "无法启动 LACT。", "zh_TW": "無法啟動 LACT。"},
+    "LACT's service did not start. If an administrator's password was given, LACT's own log says why: journalctl -b -u lactd.service": {
+        "pl": "Usługa LACT nie uruchomiła się. Jeśli podano hasło administratora, przyczynę podaje dziennik LACT: journalctl -b -u lactd.service",
+        "pt_BR": "O serviço do LACT não iniciou. Se a senha de um administrador foi informada, o próprio registro do LACT diz por quê: journalctl -b -u lactd.service",
+        "fr": "Le service de LACT n'a pas démarré. Si le mot de passe d'un administrateur a été saisi, le journal de LACT en donne la raison : journalctl -b -u lactd.service",
+        "de": "Der Dienst von LACT ist nicht gestartet. Wurde das Passwort eines Administrators eingegeben, nennt das Protokoll von LACT den Grund: journalctl -b -u lactd.service",
+        "es": "El servicio de LACT no se inició. Si se dio la contraseña de un administrador, el registro de LACT dice por qué: journalctl -b -u lactd.service",
+        "ja": "LACT のサービスが起動しませんでした。管理者のパスワードを入力した場合は、LACT 自身のログに理由があります: journalctl -b -u lactd.service",
+        "ko": "LACT 서비스가 시작되지 않았습니다. 관리자 암호를 입력했다면 LACT 자체 로그에 이유가 있습니다: journalctl -b -u lactd.service",
+        "zh_CN": "LACT 服务未能启动。如果已输入管理员密码，LACT 自己的日志会说明原因：journalctl -b -u lactd.service",
+        "zh_TW": "LACT 服務未能啟動。如果已輸入管理員密碼，LACT 自己的日誌會說明原因：journalctl -b -u lactd.service"},
+    "OpenRGB ended right after it started.": {
+        "pl": "OpenRGB zakończył działanie zaraz po uruchomieniu.", "pt_BR": "O OpenRGB foi encerrado logo depois de iniciar.",
+        "fr": "OpenRGB s'est arrêté juste après son démarrage.", "de": "OpenRGB wurde gleich nach dem Start beendet.",
+        "es": "OpenRGB se cerró justo después de iniciarse.", "ja": "OpenRGB は起動した直後に終了しました。",
+        "ko": "OpenRGB가 시작한 직후 종료되었습니다.", "zh_CN": "OpenRGB 启动后随即退出。", "zh_TW": "OpenRGB 啟動後隨即結束。"},
     "Hardware": {
         "pl": "Sprzęt", "pt_BR": "Hardware", "fr": "Matériel", "de": "Hardware", "es": "Hardware",
         "ja": "ハードウェア", "ko": "하드웨어", "zh_CN": "硬件", "zh_TW": "硬體"},
