@@ -132,17 +132,12 @@ QString OpenRgbLights::lastProfile() const
 
 bool OpenRgbLights::lightsOn() const
 {
-    bool any = false;
+    // on while any device that could be read has a LED that is not black
     for (const Controller &c : m_controllers) {
-        if (!c.valid) {
-            continue;
-        }
-        any = true;
-        if (!c.allBlack()) {
+        if (c.valid && !c.allBlack()) {
             return true;
         }
     }
-    Q_UNUSED(any)
     return false;
 }
 
@@ -235,7 +230,9 @@ void OpenRgbLights::onReadyRead()
     m_buffer += m_socket.readAll();
     while (m_buffer.size() >= HeaderSize) {
         Header header;
-        if (!readHeader(m_buffer, &header)) {
+        // OpenRGB's largest packet is a controller with its zones and LEDs, far below this; a size above it is not OpenRGB
+        constexpr quint32 MaxPacket = 16 * 1024 * 1024;
+        if (!readHeader(m_buffer, &header) || header.size > MaxPacket) {
             // not OpenRGB's protocol on that port: say so and stop, never guess
             setProblem(i18n("Something other than OpenRGB answers on port %1.", m_port));
             m_socket.abort();
