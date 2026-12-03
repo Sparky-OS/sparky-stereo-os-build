@@ -100,14 +100,15 @@ PlasmaExtras.Representation {
             opacity: 0.7
             text: i18n("Choose a profile to turn the lights on.")
         }
+        // Without lights, saving a profile cannot help: the heading says so already, profiles show only if some exist
         PlasmaExtras.Heading {
             level: 4
-            visible: full.ready
+            visible: full.ready && (full.lights.deviceCount > 0 || full.lights.profiles.length > 0)
             text: i18n("Profiles")
         }
         PlasmaComponents3.Label {
             Layout.fillWidth: true
-            visible: full.ready && full.lights.profiles.length === 0
+            visible: full.ready && full.lights.deviceCount > 0 && full.lights.profiles.length === 0
             wrapMode: Text.Wrap
             opacity: 0.7
             text: i18n("No profiles saved in OpenRGB yet. Save one in OpenRGB to choose it here.")
