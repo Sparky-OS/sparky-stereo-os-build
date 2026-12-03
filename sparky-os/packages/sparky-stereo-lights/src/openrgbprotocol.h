@@ -36,6 +36,7 @@ enum PacketId : quint32 {
     ClearActiveProfile = 161,
     UpdateLeds = 1050,
     SetCustomMode = 1100,
+    SignalUpdate = 1150, // the server's notice that a controller changed (protocol 6)
 };
 
 enum ClientFlag : quint32 {

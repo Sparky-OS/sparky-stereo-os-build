@@ -178,9 +178,13 @@ def pot_ids(pot):
     text = open(pot, encoding="utf-8").read()
     ids = set()
     for block in text.split("\n\n"):
-        m = re.search(r'^msgid "(.*)"$', block, re.M)
-        if m and m.group(1):
-            ids.add(m.group(1).replace('\\"', '"').replace("\\\\", "\\"))
+        # xgettext wraps a long msgid: 'msgid ""' and then one quoted line per piece
+        m = re.search(r'^msgid "(.*)"\n((?:".*"\n?)*)', block, re.M)
+        if not m:
+            continue
+        msgid = m.group(1) + "".join(re.findall(r'^"(.*)"$', m.group(2), re.M))
+        if msgid:
+            ids.add(msgid.replace('\\"', '"').replace("\\\\", "\\"))
     return ids
 
 

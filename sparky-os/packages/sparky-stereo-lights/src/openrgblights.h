@@ -85,6 +85,7 @@ private:
     QList<OpenRgb::Controller> m_controllers;
     QList<OpenRgb::Controller> m_incoming;
     bool m_fetching = false;
+    bool m_refetch = false; // asked while a read was running: read again when it ends
     QStringList m_profiles;
     QString m_activeProfile;
     QString m_lastProfile;

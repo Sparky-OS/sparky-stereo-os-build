@@ -282,6 +282,8 @@ void OpenRgbLights::handle(const Header &header, const QByteArray &body)
         break;
     }
     case DeviceListUpdated:
+    case SignalUpdate:
+        // a device added or gone, or a controller changed (from OpenRGB's own window too): read the state again
         requestControllers();
         break;
     case ProfileList:
@@ -320,7 +322,13 @@ void OpenRgbLights::handle(const Header &header, const QByteArray &body)
 
 void OpenRgbLights::requestControllers()
 {
-    if (!m_handshakeDone || m_fetching) {
+    if (!m_handshakeDone) {
+        return;
+    }
+    if (m_fetching) {
+        // a read already running may have started before OpenRGB applied the change (a profile's "active" notice comes
+        // before its colours): read once more when it ends, so the last state shown is never a stale one
+        m_refetch = true;
         return;
     }
     m_fetching = true;
@@ -334,6 +342,10 @@ void OpenRgbLights::requestNextController()
         m_incoming.clear();
         m_fetching = false;
         Q_EMIT changed();
+        if (m_refetch) {
+            m_refetch = false;
+            requestControllers();
+        }
         return;
     }
     const quint32 id = m_pendingIds.takeFirst();
@@ -356,6 +368,7 @@ void OpenRgbLights::dropConnection()
     const bool hadData = m_handshakeDone || !m_controllers.isEmpty() || !m_profiles.isEmpty();
     m_handshakeDone = false;
     m_fetching = false;
+    m_refetch = false;
     m_pendingIds.clear();
     m_incoming.clear();
     m_controllers.clear();
