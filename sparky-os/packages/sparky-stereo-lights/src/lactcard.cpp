@@ -13,6 +13,9 @@
 #include <QProcess>
 #include <QStandardPaths>
 
+#include <algorithm>
+#include <limits>
+
 Q_LOGGING_CATEGORY(GRAPHICSCARD, "sparky.stereo.graphicscard", QtInfoMsg)
 
 namespace
@@ -240,11 +243,33 @@ void LactCard::onReadyRead()
             setProblem(i18n("LACT's service gave an answer that could not be read."));
             continue;
         }
-        handle(kind, card, reply.object());
+        handle(kind, card, reply.object(), line);
     }
 }
 
-void LactCard::handle(Request kind, const QString &card, const QJsonObject &reply)
+// LACT keeps its profiles in its own order (an IndexMap, the order its window lists them in), and QJsonObject sorts its keys:
+// each name is placed where it first stands in the answer's text after "profiles" (the first member of LACT's ProfilesInfo);
+// a name not found there as written (one LACT escaped differently) goes last, in Qt's order
+static QStringList inTextOrder(const QByteArray &raw, const QStringList &keys)
+{
+    const qsizetype from = raw.indexOf("\"profiles\"");
+    QList<std::pair<qsizetype, QString>> placed;
+    for (const QString &key : keys) {
+        const QByteArray quoted = QJsonDocument(QJsonArray{key}).toJson(QJsonDocument::Compact).mid(1).chopped(1) + ':';
+        const qsizetype at = from < 0 ? -1 : raw.indexOf(quoted, from);
+        placed.append({at < 0 ? std::numeric_limits<qsizetype>::max() : at, key});
+    }
+    std::stable_sort(placed.begin(), placed.end(), [](const auto &a, const auto &b) {
+        return a.first < b.first;
+    });
+    QStringList ordered;
+    for (const auto &entry : placed) {
+        ordered.append(entry.second);
+    }
+    return ordered;
+}
+
+void LactCard::handle(Request kind, const QString &card, const QJsonObject &reply, const QByteArray &raw)
 {
     const QJsonValue data = reply.value(QStringLiteral("data"));
     if (reply.value(QStringLiteral("status")).toString() != QLatin1String("ok")) {
@@ -317,13 +342,7 @@ void LactCard::handle(Request kind, const QString &card, const QJsonObject &repl
     }
     case Request::Profiles: {
         const QJsonObject info = data.toObject();
-        // QJsonObject keeps its keys sorted: LACT's own order (as its window lists them) is not kept by Qt's JSON
-        QStringList ordered;
-        const QJsonObject profiles = info.value(QStringLiteral("profiles")).toObject();
-        for (auto it = profiles.constBegin(); it != profiles.constEnd(); ++it) {
-            ordered.append(it.key());
-        }
-        m_profiles = ordered;
+        m_profiles = inTextOrder(raw, info.value(QStringLiteral("profiles")).toObject().keys());
         m_currentProfile = info.value(QStringLiteral("current_profile")).toString();
         m_autoSwitch = info.value(QStringLiteral("auto_switch")).toBool();
         Q_EMIT changed();

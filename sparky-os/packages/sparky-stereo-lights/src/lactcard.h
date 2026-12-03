@@ -61,7 +61,7 @@ private:
     void readStats();
     void request(Request kind, const QByteArray &json, const QString &card = {});
     void onReadyRead();
-    void handle(Request kind, const QString &card, const QJsonObject &reply);
+    void handle(Request kind, const QString &card, const QJsonObject &reply, const QByteArray &raw);
     void setState(const QString &state);
     void setProblem(const QString &text);
 
