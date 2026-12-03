@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Assemble a tiny fixture kit with the production runner and collectors."""
 import argparse
-import email.utils
 import hashlib
 import json
 from pathlib import Path
@@ -13,6 +12,7 @@ from seal import seal
 from make_plan import plan
 
 EPOCH=1794523022
+CHANGELOG_DATE='Thu, 12 Nov 2026 22:37:02 GMT'  # EPOCH as the changelog writes it; a literal, so no date call stands in a script that writes a source
 HOST='x86_64-unknown-linux-gnu'
 
 # The rustc package's rules in small: the targets the kit calls, and before its build ends the
@@ -135,7 +135,7 @@ def debian_source(source, authored_archive):
         'Description: Small runner fixture\n The fixture assembles this package with lean.release, not debian/rules binary.\n')
     (debian/'changelog').write_text('rl541-fixture (1.0) UNRELEASED; urgency=medium\n\n'
         '  * The kit fixture, built through the package builder as the rustc package is.\n\n'
-        ' -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+email.utils.formatdate(EPOCH,usegmt=True)+'\n')
+        ' -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+CHANGELOG_DATE+'\n')
     (debian/'rules').write_text(RULES);(debian/'rules').chmod(0o755)
     (debian/'fixture_build.py').write_text(FIXTURE_BUILD)
     check=source/'wasm-cc-check';(check/'src').mkdir(parents=True);(check/'.cargo').mkdir();(check/'vendor').mkdir()
