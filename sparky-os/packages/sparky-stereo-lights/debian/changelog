@@ -1,0 +1,17 @@
+sparky-stereo-lights (0.2.0) unstable; urgency=medium
+
+  * First package (queue row 602, milestone 2): the Lights entry for OpenRGB and the Graphics card entry for LACT in
+    Plasma's system tray, one binary each, with their program as a dependency; the shared views, settings page and ten
+    languages in sparky-stereo-lights-common, with the one Hardware entry a person can choose instead of one entry for
+    each job.
+  * Lights: nothing is read on a timer. While OpenRGB's server answers, the entry waits for OpenRGB's own notices; while
+    it does not, one attempt per interval (2 s with the pop-up open, 60 s closed), and /proc is read only after an
+    attempt is refused.
+  * Lights: "Start it with OpenRGB at login", the lasting switch for OpenRGB's SDK server (sparkystereolightsrc
+    [OpenRGB] Server, on until switched off); with the server off the entry says so and offers to switch it on.
+  * Lights at login: as they were when the session ended (the default), or as OpenRGB's own "Load Profile on Open"
+    says.
+  * Graphics card: the name, temperature, fan, power against the limit and LACT's profiles of each card, read from
+    LACT's service socket only; Start LACT's service, and the group to join when the account cannot reach it.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 03 Dec 2026 15:00:00 -0300

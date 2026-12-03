@@ -73,6 +73,144 @@ msgstr "OpenRGB no aceptó el cambio (su respuesta: %1)."
 msgid "OpenRGB could not be started."
 msgstr "No se pudo iniciar OpenRGB."
 
+msgid "OpenRGB's SDK server is switched off."
+msgstr "El Servidor del SDK de OpenRGB está desactivado."
+
+msgid "This entry reaches the lights only through it. Switch it on here and it starts with OpenRGB from then on; to start it now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "Esta entrada llega a las luces solo a través de él. Actívelo aquí y desde entonces se iniciará con OpenRGB; para iniciarlo ahora, use Iniciar servidor en la pestaña Servidor del SDK de OpenRGB."
+
+msgid "Switch the server on"
+msgstr "Activar el servidor"
+
+msgid "The lights at login could not be set in OpenRGB: %1"
+msgstr "No se pudieron configurar en OpenRGB las luces al iniciar sesión: %1"
+
+msgid "OpenRGB did not answer."
+msgstr "OpenRGB no respondió."
+
+msgid "This OpenRGB cannot change its settings through its server."
+msgstr "Esta versión de OpenRGB no puede cambiar su configuración a través de su servidor."
+
+msgid "OpenRGB did not allow this entry to change its settings."
+msgstr "OpenRGB no permitió que esta entrada cambiara su configuración."
+
+msgid "OpenRGB did not keep the change."
+msgstr "OpenRGB no conservó el cambio."
+
+msgid "Graphics card"
+msgstr "Tarjeta gráfica"
+
+msgid "Connecting to LACT's service…"
+msgstr "Conectando con el servicio de LACT…"
+
+msgid "LACT's service is not running."
+msgstr "El servicio de LACT no se está ejecutando."
+
+msgid "Start it to see your graphics card here. The system asks for an administrator's password."
+msgstr "Inícielo para ver su tarjeta gráfica aquí. El sistema pide la contraseña de un administrador."
+
+msgid "Start LACT's service"
+msgstr "Iniciar el servicio de LACT"
+
+msgid "This account cannot reach LACT's service."
+msgstr "Esta cuenta no puede llegar al servicio de LACT."
+
+msgid "LACT's service answers the members of the group %1. An administrator can add this account to that group, or name another group in LACT's settings (/etc/lact/config.yaml, admin_group)."
+msgstr "El servicio de LACT responde a los miembros del grupo %1. Un administrador puede añadir esta cuenta a ese grupo, o indicar otro grupo en la configuración de LACT (/etc/lact/config.yaml, admin_group)."
+
+msgid "LACT found no graphics card."
+msgstr "LACT no encontró ninguna tarjeta gráfica."
+
+msgid "Open LACT"
+msgstr "Abrir LACT"
+
+msgid "Temperature"
+msgstr "Temperatura"
+
+msgid "Fan"
+msgstr "Ventilador"
+
+msgid "Power"
+msgstr "Potencia"
+
+msgid "%1: %2"
+msgstr "%1: %2"
+
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "%1 % (%2 RPM)"
+msgstr "%1 % (%2 RPM)"
+
+msgid "%1 %"
+msgstr "%1 %"
+
+msgid "%1 RPM"
+msgstr "%1 RPM"
+
+msgid "%1 W of %2 W"
+msgstr "%1 W de %2 W"
+
+msgid "%1 W"
+msgstr "%1 W"
+
+msgid "Default"
+msgstr "Predeterminado"
+
+msgid "LACT switches profiles by its own rules. Choosing one here turns that off, as in LACT."
+msgstr "LACT conmuta los perfiles según sus propias reglas. Elegir uno aquí lo desactiva, como en LACT."
+
+msgid "LACT's service refused the request."
+msgstr "El servicio de LACT rechazó la solicitud."
+
+msgid "LACT's service could not be reached."
+msgstr "No se pudo llegar al servicio de LACT."
+
+msgid "LACT's service gave an answer that could not be read."
+msgstr "El servicio de LACT dio una respuesta que no se pudo leer."
+
+msgid "LACT's service could not be started."
+msgstr "No se pudo iniciar el servicio de LACT."
+
+msgid "LACT could not be started."
+msgstr "No se pudo iniciar LACT."
+
+msgid "Hardware"
+msgstr "Hardware"
+
+msgid "General"
+msgstr "General"
+
+msgid "System tray:"
+msgstr "Bandeja del sistema:"
+
+msgid "One entry for each job (Lights, Graphics card)"
+msgstr "Una entrada para cada tarea (Luces, Tarjeta gráfica)"
+
+msgid "One Hardware entry with a section for each job"
+msgstr "Una entrada Hardware con una sección para cada tarea"
+
+msgid "OpenRGB's SDK server:"
+msgstr "Servidor del SDK de OpenRGB:"
+
+msgid "Start it with OpenRGB at login"
+msgstr "Iniciarlo con OpenRGB al iniciar sesión"
+
+msgid "The Lights entry reaches the lights only through it, on this computer only."
+msgstr "La entrada Luces llega a las luces solo a través de él, únicamente en este equipo."
+
+msgid "Lights at login:"
+msgstr "Luces al iniciar sesión:"
+
+msgid "As they were when the session ended"
+msgstr "Como estaban al terminar la sesión"
+
+msgid "As OpenRGB's own setting “%1” says"
+msgstr "Según el ajuste propio de OpenRGB «%1»"
+
+msgid "Load Profile on Open"
+msgstr "Cargar perfil al abrir"
+
 msgid "OpenRGB, %1 device"
 msgid_plural "OpenRGB, %1 devices"
 msgstr[0] "OpenRGB, %1 dispositivo"

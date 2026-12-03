@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+%:
+	dh $@
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DBUILD_TESTING=ON -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+
+# the protocol test reads OpenRGB's own recorded notices (tests/fixtures); no display is needed
+override_dh_auto_test:
+	QT_QPA_PLATFORM=offscreen dh_auto_test

@@ -8,6 +8,9 @@ set RRGGBB      every controller in its custom mode, every LED that colour (what
 save NAME       save the current colours as a profile (asks for local-client status, which OpenRGB grants on 127.0.0.1)
 load NAME       load a profile
 record DIR      write the server's raw replies (controller data at protocol 6 and 4, the profile list) as test fixtures
+notices DIR     write one controller notice (SignalUpdate) of each kind a colour change causes: a mode change and new colours
+animate S FPS   for S seconds, FPS times a second, every LED a new colour (what an effect does to the server)
+settings        JSON: OpenRGB's ProfileManager settings (its "Load Profile on Open" is open_profile)
 Layout from OpenRGB 1.0's Documentation/OpenRGBSDK.md; it talks only to OpenRGB's server, never to a device."""
 import json
 import socket
@@ -220,6 +223,42 @@ def main():
         _, b = sdk.wait(150)
         open(os.path.join(args[1], "profiles.bin"), "wb").write(b)
         print("recorded", len(ids), "controllers")
+    elif cmd == "notices":
+        import os
+        os.makedirs(args[1], exist_ok=True)
+        other = Sdk(port)
+        c = controllers(other)[0]
+        n = len(c["colors"])
+        other.send(c["id"], 1100)
+        other.send(c["id"], 1050, struct.pack("<IH", 6 + 4 * n, n) + struct.pack("<I", 0x00336699) * n)
+        got = {}
+        deadline = time.time() + 5
+        while len(got) < 2 and time.time() < deadline:
+            h, b = sdk.recv()
+            if h[1] == 1150 and h[0] == c["id"]:
+                got.setdefault(struct.unpack_from("<I", b, 4)[0], b)
+        for reason, b in sorted(got.items()):
+            open(os.path.join(args[1], "notice-reason%d-p%d.bin" % (reason, sdk.proto)), "wb").write(b)
+        print("recorded notices", sorted(got), "of", c["name"], "with", n, "LEDs")
+    elif cmd == "animate":
+        seconds, fps = float(args[1]), float(args[2])
+        cs = controllers(sdk)
+        for c in cs:
+            sdk.send(c["id"], 1100)
+        sent, start = 0, time.time()
+        while time.time() - start < seconds:
+            color = (sent * 37) & 0xFFFFFF or 1
+            for c in cs:
+                n = len(c["colors"])
+                sdk.send(c["id"], 1050, struct.pack("<IH", 6 + 4 * n, n) + struct.pack("<I", color) * n)
+            sent += 1
+            time.sleep(max(0.0, start + sent / fps - time.time()))
+        print("animated", sent, "frames")
+    elif cmd == "settings":
+        sdk.send(0, 52, struct.pack("<I", (1 << 4) | (1 << 16)))
+        sdk.send(0, 250, b"ProfileManager\0")
+        _, b = sdk.wait(250)
+        print(b.split(b"\0")[0].decode())
     elif cmd == "load":
         sdk.send(0, 152, args[1].encode() + b"\0")
         time.sleep(1.0)

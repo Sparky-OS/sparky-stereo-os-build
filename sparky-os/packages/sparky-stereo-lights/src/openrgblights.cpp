@@ -2,43 +2,186 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "openrgblights.h"
+#include "entrysettings.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
 #include <KSharedConfig>
 
+#include <QDBusConnection>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLoggingCategory>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QtEndian>
+
+#include <functional>
 
 #include <unistd.h>
 
 using namespace OpenRgb;
 
+Q_LOGGING_CATEGORY(LIGHTS, "sparky.stereo.lights", QtInfoMsg)
+
 namespace
 {
-constexpr int TickMs = 3000;
+constexpr int RetryOpenMs = 2000; // while the person looks at the pop-up
+constexpr int RetrySoonMs = 5000; // OpenRGB just started, or was just asked to start: its server is about to answer
+constexpr int RetryClosedMs = 60000;
+constexpr int JustStartedMs = 60000;
 constexpr int StartGraceMs = 60000; // OpenRGB detects its devices before its server answers
+constexpr int RestoreSettleMs = 3000; // a detection that runs announces itself within this time after the connection
 const QString ClientName = QStringLiteral("Plasma lights entry");
 
 KConfigGroup settings()
 {
     return KSharedConfig::openConfig(QStringLiteral("sparkystereolightsrc"))->group(QStringLiteral("OpenRGB"));
 }
+
+qint64 now()
+{
+    return QDateTime::currentMSecsSinceEpoch();
 }
+
+bool isOpenRgb(const QString &pid, uid_t me)
+{
+    QFile comm(QStringLiteral("/proc/%1/comm").arg(pid));
+    return comm.open(QIODevice::ReadOnly) && comm.readAll().trimmed() == "openrgb"
+        && QFileInfo(QStringLiteral("/proc/%1").arg(pid)).ownerId() == me;
+}
+}
+
+// OpenRGB's own "Load Profile on Open" (its Settings, Profile Manager) set through its server: a short connection of its own,
+// since OpenRGB changes a setting only for a "local client" (OpenRGBSDK.md, SETTINGSMANAGER_MODIFY_SETTINGS), and a local
+// client is sent every line of OpenRGB's log for as long as it stays connected, which the entry's own connection must not be.
+class OpenRgbSettingsWriter : public QObject
+{
+public:
+    explicit OpenRgbSettingsWriter(QObject *parent)
+        : QObject(parent)
+    {
+        m_timeout.setSingleShot(true);
+        m_timeout.setInterval(5000);
+        connect(&m_timeout, &QTimer::timeout, this, [this] {
+            finish(false, NoAnswer);
+        });
+        connect(&m_socket, &QTcpSocket::connected, this, [this] {
+            m_socket.write(packet(0, RequestProtocolVersion, u32(ClientProtocolVersion)));
+        });
+        connect(&m_socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError error) {
+            if (m_busy) {
+                qCWarning(LIGHTS) << "OpenRGB's settings connection:" << error << m_socket.errorString();
+                finish(false, NoAnswer);
+            }
+        });
+        connect(&m_socket, &QTcpSocket::readyRead, this, [this] {
+            m_buffer += m_socket.readAll();
+            Header header;
+            while (readHeader(m_buffer, &header) && m_buffer.size() >= HeaderSize + qsizetype(header.size)) {
+                const QByteArray body = m_buffer.mid(HeaderSize, header.size);
+                m_buffer.remove(0, HeaderSize + header.size);
+                handle(header, body);
+            }
+        });
+    }
+
+    enum Outcome { Written, Unchanged, NoAnswer, OldServer, NotLocal, NotKept };
+    std::function<void(Outcome)> done;
+
+    void write(int port, bool enabled, const QString &name)
+    {
+        if (m_busy) {
+            m_socket.abort();
+        }
+        m_busy = true;
+        m_written = false;
+        m_enabled = enabled;
+        m_name = name;
+        m_buffer.clear();
+        m_timeout.start();
+        m_socket.connectToHost(QStringLiteral("127.0.0.1"), quint16(port));
+    }
+
+private:
+    void handle(const Header &header, const QByteArray &body)
+    {
+        switch (header.packetId) {
+        case RequestProtocolVersion: {
+            const quint32 server = body.size() >= 4 ? qFromLittleEndian<quint32>(body.constData()) : 0;
+            if (server < 6) {
+                finish(false, OldServer);
+                return;
+            }
+            m_socket.write(packet(0, SetClientName, cString(QStringLiteral("Plasma lights entry (Load Profile on Open)"))));
+            m_socket.write(packet(0, SetClientFlags, u32(SupportsSettingsManager | RequestLocalClient)));
+            break;
+        }
+        case SetServerFlags: {
+            const quint32 flags = body.size() >= 4 ? qFromLittleEndian<quint32>(body.constData()) : 0;
+            if (!(flags & LocalClientGranted)) {
+                finish(false, NotLocal);
+                return;
+            }
+            // what OpenRGB holds first: nothing is written when it already says the same
+            m_socket.write(packet(0, GetSettings, cString(QStringLiteral("ProfileManager"))));
+            break;
+        }
+        case GetSettings: {
+            const QJsonObject open = QJsonDocument::fromJson(parseCString(body).toUtf8()).object().value(QStringLiteral("open_profile")).toObject();
+            const bool same = open.value(QStringLiteral("enabled")).toBool() == m_enabled && (!m_enabled || open.value(QStringLiteral("name")).toString() == m_name);
+            if (same) {
+                finish(true, m_written ? Written : Unchanged);
+            } else if (m_written) {
+                // read back after the write: what OpenRGB now holds is the only proof the change was taken
+                qCWarning(LIGHTS) << "OpenRGB holds" << QJsonDocument(open).toJson(QJsonDocument::Compact);
+                finish(false, NotKept);
+            } else {
+                // only open_profile is named: OpenRGB merges it into its ProfileManager settings (SettingsManager::ModifySettings)
+                QJsonObject profile{{QStringLiteral("enabled"), m_enabled}, {QStringLiteral("name"), m_name}};
+                QJsonObject manager{{QStringLiteral("open_profile"), profile}};
+                QJsonObject all{{QStringLiteral("ProfileManager"), manager}};
+                m_socket.write(packet(0, ModifySettings, cString(QString::fromUtf8(QJsonDocument(all).toJson(QJsonDocument::Compact)))));
+                m_socket.write(packet(0, SaveSettings));
+                m_socket.write(packet(0, GetSettings, cString(QStringLiteral("ProfileManager"))));
+                m_written = true;
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+
+    void finish(bool, Outcome outcome)
+    {
+        m_busy = false;
+        m_timeout.stop();
+        m_socket.disconnectFromHost();
+        if (done) {
+            done(outcome);
+        }
+    }
+
+    QTcpSocket m_socket;
+    QTimer m_timeout;
+    QByteArray m_buffer;
+    bool m_busy = false;
+    bool m_written = false;
+    bool m_enabled = false;
+    QString m_name;
+};
 
 OpenRgbLights::OpenRgbLights(QObject *parent)
     : QObject(parent)
 {
     m_lastProfile = settings().readEntry("LastProfile", QString());
-    m_tick.setInterval(TickMs);
-    connect(&m_tick, &QTimer::timeout, this, &OpenRgbLights::tick);
+    m_retry.setSingleShot(true);
+    connect(&m_retry, &QTimer::timeout, this, &OpenRgbLights::attempt);
     m_versionWait.setSingleShot(true);
     m_versionWait.setInterval(2000);
     connect(&m_versionWait, &QTimer::timeout, this, [this] {
@@ -47,28 +190,121 @@ OpenRgbLights::OpenRgbLights(QObject *parent)
         m_handshakeDone = true;
         requestControllers();
     });
+    m_restoreWait.setSingleShot(true);
+    m_restoreWait.setInterval(RestoreSettleMs);
+    connect(&m_restoreWait, &QTimer::timeout, this, &OpenRgbLights::restoreAtLogin);
     connect(&m_socket, &QTcpSocket::connected, this, [this] {
         m_refused = false;
+        m_tried = true;
         m_buffer.clear();
+        m_restorePending = true;
+        m_detecting = false;
         send(0, RequestProtocolVersion, u32(ClientProtocolVersion));
         m_versionWait.start();
         Q_EMIT changed();
     });
     connect(&m_socket, &QTcpSocket::readyRead, this, &OpenRgbLights::onReadyRead);
-    connect(&m_socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
-        m_refused = true;
-        dropConnection();
+    connect(&m_socket, &QTcpSocket::errorOccurred, this, [this](QAbstractSocket::SocketError error) {
+        if (error == QAbstractSocket::RemoteHostClosedError) {
+            return; // the disconnected signal follows
+        }
+        if (m_socket.state() != QAbstractSocket::ConnectedState && !m_handshakeDone) {
+            m_socket.abort();
+            refused();
+        }
     });
     connect(&m_socket, &QTcpSocket::disconnected, this, [this] {
         dropConnection();
+        // OpenRGB closed it: exited, or its server was stopped. One attempt tells which, a moment later (an OpenRGB that is
+        // exiting is still in /proc for that moment)
+        QTimer::singleShot(1000, this, &OpenRgbLights::attempt);
     });
-    m_tick.start();
-    tick();
+    connect(EntrySettings::instance(), &EntrySettings::changed, this, [this] {
+        if (m_handshakeDone) {
+            writeOpenProfile();
+        }
+        Q_EMIT changed();
+    });
+    m_writer = new OpenRgbSettingsWriter(this);
+    m_writer->done = [this](OpenRgbSettingsWriter::Outcome outcome) {
+        QString why;
+        switch (outcome) {
+        case OpenRgbSettingsWriter::Written:
+        case OpenRgbSettingsWriter::Unchanged:
+            qCInfo(LIGHTS) << "OpenRGB's Load Profile on Open:" << m_openProfileChecked << (outcome == OpenRgbSettingsWriter::Written ? "written" : "already so");
+            return;
+        case OpenRgbSettingsWriter::NoAnswer:
+            why = i18n("OpenRGB did not answer.");
+            break;
+        case OpenRgbSettingsWriter::OldServer:
+            why = i18n("This OpenRGB cannot change its settings through its server.");
+            break;
+        case OpenRgbSettingsWriter::NotLocal:
+            why = i18n("OpenRGB did not allow this entry to change its settings.");
+            break;
+        case OpenRgbSettingsWriter::NotKept:
+            why = i18n("OpenRGB did not keep the change.");
+            break;
+        }
+        m_openProfileChecked.clear(); // tried again at the next change
+        qCWarning(LIGHTS) << "OpenRGB's Load Profile on Open could not be set:" << outcome;
+        setProblem(i18n("The lights at login could not be set in OpenRGB: %1", why));
+    };
+    // a tray item that registers may be OpenRGB's own icon at its start: one attempt then, instead of waiting for the interval
+    QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.StatusNotifierWatcher"),
+                                          QStringLiteral("/StatusNotifierWatcher"),
+                                          QStringLiteral("org.kde.StatusNotifierWatcher"),
+                                          QStringLiteral("StatusNotifierItemRegistered"),
+                                          this,
+                                          SLOT(poke()));
 }
 
 OpenRgbLights::~OpenRgbLights()
 {
     m_socket.abort();
+}
+
+bool OpenRgbLights::active() const
+{
+    return m_active;
+}
+
+void OpenRgbLights::setActive(bool active)
+{
+    if (active == m_active) {
+        return;
+    }
+    m_active = active;
+    if (m_active) {
+        m_executable = QStandardPaths::findExecutable(QStringLiteral("openrgb"));
+        attempt();
+    } else {
+        m_retry.stop();
+        m_socket.abort();
+        dropConnection();
+        m_tried = false;
+    }
+    Q_EMIT changed();
+}
+
+bool OpenRgbLights::popupOpen() const
+{
+    return m_popupOpen;
+}
+
+void OpenRgbLights::setPopupOpen(bool open)
+{
+    if (open == m_popupOpen) {
+        return;
+    }
+    m_popupOpen = open;
+    if (m_popupOpen) {
+        setProblem(QString());
+        attempt();
+    } else if (m_retry.isActive()) {
+        scheduleRetry();
+    }
+    Q_EMIT changed();
 }
 
 bool OpenRgbLights::installed() const
@@ -78,7 +314,7 @@ bool OpenRgbLights::installed() const
 
 bool OpenRgbLights::starting() const
 {
-    return m_startRequested > 0 && QDateTime::currentMSecsSinceEpoch() - m_startRequested < StartGraceMs && !m_handshakeDone;
+    return m_startRequested > 0 && now() - m_startRequested < StartGraceMs && !m_handshakeDone;
 }
 
 QString OpenRgbLights::state() const
@@ -92,13 +328,16 @@ QString OpenRgbLights::state() const
     if (starting()) {
         return QStringLiteral("starting");
     }
+    if (!m_tried) {
+        return QStringLiteral("connecting");
+    }
     if (!m_running) {
         return QStringLiteral("notRunning");
     }
-    if (m_refused) {
-        return QStringLiteral("noServer");
+    if (!EntrySettings::instance()->serverAtLogin()) {
+        return QStringLiteral("serverOff");
     }
-    return QStringLiteral("connecting");
+    return QStringLiteral("noServer");
 }
 
 int OpenRgbLights::deviceCount() const
@@ -156,47 +395,66 @@ int OpenRgbLights::port() const
     return m_port;
 }
 
-void OpenRgbLights::tick()
+void OpenRgbLights::poke()
 {
-    const QString executable = QStandardPaths::findExecutable(QStringLiteral("openrgb"));
-    const bool running = openRgbRunning();
-    const bool wasStarting = starting();
-    if (executable != m_executable || running != m_running) {
-        m_executable = executable;
-        m_running = running;
-        Q_EMIT changed();
-    }
-    if (!m_running) {
-        if (m_socket.state() != QAbstractSocket::UnconnectedState) {
-            m_socket.abort();
-        }
-        if (wasStarting != starting()) {
-            Q_EMIT changed();
-        }
-        return;
-    }
-    if (m_socket.state() == QAbstractSocket::UnconnectedState) {
-        m_port = readPort();
-        m_socket.connectToHost(QStringLiteral("127.0.0.1"), quint16(m_port));
+    // the pointer on the entry, its pop-up opened, a tray item registered: if OpenRGB is out of reach, try now
+    if (m_active && installed() && !m_handshakeDone && m_socket.state() == QAbstractSocket::UnconnectedState) {
+        attempt();
     }
 }
 
-bool OpenRgbLights::openRgbRunning() const
+void OpenRgbLights::attempt()
 {
-    // A process named openrgb of this person, read from /proc: nothing is asked of OpenRGB or of a device
+    if (!m_active || !installed() || m_socket.state() != QAbstractSocket::UnconnectedState) {
+        return;
+    }
+    m_retry.stop();
+    m_port = readPort();
+    m_socket.connectToHost(QStringLiteral("127.0.0.1"), quint16(m_port));
+}
+
+void OpenRgbLights::scheduleRetry()
+{
+    if (!m_active || m_handshakeDone) {
+        return;
+    }
+    int interval = RetryClosedMs;
+    if (m_popupOpen) {
+        interval = RetryOpenMs;
+    } else if (starting() || (m_running && now() - m_pidSeen < JustStartedMs)) {
+        interval = RetrySoonMs;
+    }
+    m_retry.start(interval);
+}
+
+void OpenRgbLights::refused()
+{
+    const QString before = state();
+    m_tried = true;
+    m_refused = true;
+    m_running = openRgbRunning();
+    if (state() != before) {
+        Q_EMIT changed();
+    }
+    scheduleRetry();
+}
+
+bool OpenRgbLights::openRgbRunning()
+{
+    // A process named openrgb of this person, read from /proc only after a refused connection: the one known already is
+    // checked first, every process only when there is none. Nothing is asked of OpenRGB or of a device.
     const uid_t me = getuid();
+    if (m_pid > 0 && isOpenRgb(QString::number(m_pid), me)) {
+        return true;
+    }
+    m_pid = 0;
     const QStringList pids = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString &pid : pids) {
         bool number = false;
-        pid.toInt(&number);
-        if (!number) {
-            continue;
-        }
-        QFile comm(QStringLiteral("/proc/%1/comm").arg(pid));
-        if (!comm.open(QIODevice::ReadOnly)) {
-            continue;
-        }
-        if (comm.readAll().trimmed() == "openrgb" && QFileInfo(QStringLiteral("/proc/%1").arg(pid)).ownerId() == me) {
+        const qint64 value = pid.toLongLong(&number);
+        if (number && isOpenRgb(pid, me)) {
+            m_pid = value;
+            m_pidSeen = now();
             return true;
         }
     }
@@ -260,6 +518,7 @@ void OpenRgbLights::handle(const Header &header, const QByteArray &body)
         }
         m_handshakeDone = true;
         m_startRequested = 0;
+        m_retry.stop();
         requestControllers();
         requestProfiles();
         Q_EMIT changed();
@@ -278,10 +537,24 @@ void OpenRgbLights::handle(const Header &header, const QByteArray &body)
         requestNextController();
         break;
     }
-    case DeviceListUpdated:
     case SignalUpdate:
-        // a device added or gone, or a controller changed (from OpenRGB's own window too): read the state again
+        signalUpdate(header.deviceId, body);
+        break;
+    case DeviceListUpdated:
+        // a device added or gone (also while OpenRGB detects its devices): read the list again
         requestControllers();
+        break;
+    case DetectionStarted:
+    case DetectionProgressChanged:
+        m_detecting = true;
+        m_restoreWait.stop();
+        break;
+    case DetectionComplete:
+        m_detecting = false;
+        requestControllers();
+        if (m_restorePending) {
+            m_restoreWait.start();
+        }
         break;
     case ProfileList:
     case ProfileListUpdated:
@@ -290,12 +563,12 @@ void OpenRgbLights::handle(const Header &header, const QByteArray &body)
         break;
     case GetActiveProfile:
     case ActiveProfileChanged:
+        // the colours of a profile, also one loaded from OpenRGB's own window, come as controller notices (protocol 6)
         m_activeProfile = parseCString(body);
         if (!m_activeProfile.isEmpty()) {
             rememberProfile(m_activeProfile);
         }
-        // a profile loaded from OpenRGB's own window changes the colours too
-        requestControllers();
+        noteState();
         Q_EMIT changed();
         break;
     case ProfileAboutToLoad:
@@ -312,9 +585,39 @@ void OpenRgbLights::handle(const Header &header, const QByteArray &body)
         }
         break;
     default:
-        // server names, flags, detection progress and the like: nothing the panel shows
+        // server names, flags and the like: nothing the panel shows
         break;
     }
+}
+
+void OpenRgbLights::signalUpdate(quint32 deviceId, const QByteArray &body)
+{
+    // OpenRGB sends this to every protocol 6 client at each UpdateLEDs of a device: many times a second while an effect runs.
+    // What changed is in the notice itself, so nothing is asked back, and the panel is told only when what it shows changes.
+    qsizetype index = -1;
+    for (qsizetype i = 0; i < m_controllers.size(); ++i) {
+        if (m_controllers.at(i).id == deviceId) {
+            index = i;
+            break;
+        }
+    }
+    if (index < 0) {
+        return; // a device not read yet: the device list notice that announced it brings it
+    }
+    quint32 reason = 0;
+    QList<quint32> colors;
+    Controller controller;
+    if (!parseSignalUpdate(body, m_protocol, &reason, &colors, &controller)) {
+        requestControllers();
+        return;
+    }
+    if (reason == UpdateReasonLeds) {
+        m_controllers[index].colors = colors;
+    } else {
+        controller.id = deviceId;
+        m_controllers[index] = controller;
+    }
+    shown();
 }
 
 void OpenRgbLights::requestControllers()
@@ -323,8 +626,8 @@ void OpenRgbLights::requestControllers()
         return;
     }
     if (m_fetching) {
-        // a read already running may have started before OpenRGB applied the change (a profile's "active" notice comes
-        // before its colours): read once more when it ends, so the last state shown is never a stale one
+        // a read already running may have started before OpenRGB applied the change: read once more when it ends, so the
+        // last state shown is never a stale one
         m_refetch = true;
         return;
     }
@@ -339,9 +642,12 @@ void OpenRgbLights::requestNextController()
         m_incoming.clear();
         m_fetching = false;
         Q_EMIT changed();
+        shown();
         if (m_refetch) {
             m_refetch = false;
             requestControllers();
+        } else if (m_restorePending && !m_detecting && !m_restoreWait.isActive()) {
+            m_restoreWait.start();
         }
         return;
     }
@@ -362,29 +668,120 @@ void OpenRgbLights::requestProfiles()
 void OpenRgbLights::dropConnection()
 {
     m_versionWait.stop();
+    m_restoreWait.stop();
     const bool hadData = m_handshakeDone || !m_controllers.isEmpty() || !m_profiles.isEmpty();
     m_handshakeDone = false;
     m_fetching = false;
     m_refetch = false;
+    m_restorePending = false;
+    m_openProfileChecked.clear();
     m_pendingIds.clear();
     m_incoming.clear();
     m_controllers.clear();
     m_profiles.clear();
     m_activeProfile.clear();
+    m_shownNames.clear();
+    m_shownLightsOn = false;
     if (m_socket.state() != QAbstractSocket::UnconnectedState) {
         m_socket.abort();
     }
-    if (hadData || m_refused) {
+    if (hadData) {
         Q_EMIT changed();
     }
 }
 
-void OpenRgbLights::refresh()
+void OpenRgbLights::shown()
 {
-    setProblem(QString());
-    tick();
-    requestControllers();
-    requestProfiles();
+    const bool on = lightsOn();
+    const QStringList names = deviceNames();
+    if (on == m_shownLightsOn && names == m_shownNames) {
+        return;
+    }
+    m_shownLightsOn = on;
+    m_shownNames = names;
+    noteState();
+    Q_EMIT changed();
+}
+
+void OpenRgbLights::noteState()
+{
+    // The lights at login: what the session shows is kept as it changes, so the next login can put it back. Not before
+    // this connection's own restore is done (a fresh OpenRGB shows the devices' own colours first), and not mid-detection.
+    if (!m_handshakeDone || m_restorePending || m_detecting || m_controllers.isEmpty()) {
+        return;
+    }
+    KConfigGroup group = settings();
+    const QString state = lightsOn() ? QStringLiteral("on") : QStringLiteral("off");
+    if (group.readEntry("LastState", QString()) != state || group.readEntry("LastStateProfile", QString()) != m_activeProfile) {
+        group.writeEntry("LastState", state);
+        group.writeEntry("LastStateProfile", m_activeProfile);
+        group.sync();
+    }
+    writeOpenProfile();
+}
+
+QString OpenRgbLights::openRgbInstance()
+{
+    // this start of OpenRGB: its process and the time it started (/proc/PID/stat, field 22), on this boot
+    if (!openRgbRunning()) {
+        return {};
+    }
+    QFile stat(QStringLiteral("/proc/%1/stat").arg(m_pid));
+    QFile boot(QStringLiteral("/proc/sys/kernel/random/boot_id"));
+    if (!stat.open(QIODevice::ReadOnly) || !boot.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    const QByteArray line = stat.readAll();
+    const QList<QByteArray> fields = line.mid(line.lastIndexOf(')') + 2).split(' ');
+    // fields after the name start at field 3 (state), so field 22 (starttime) is at index 19
+    return fields.size() > 19 ? QString::fromLatin1(boot.readAll().trimmed() + ':' + QByteArray::number(m_pid) + ':' + fields.at(19)) : QString();
+}
+
+void OpenRgbLights::restoreAtLogin()
+{
+    if (!m_restorePending || m_detecting || !m_handshakeDone || m_controllers.isEmpty()) {
+        return;
+    }
+    m_restorePending = false;
+    // once per start of OpenRGB, as its own Load Profile on Open: a panel restarted in the session puts nothing back
+    const QString instance = openRgbInstance();
+    KConfigGroup group = settings();
+    const bool already = !instance.isEmpty() && group.readEntry("RestoredFor", QString()) == instance;
+    if (!instance.isEmpty() && !already) {
+        group.writeEntry("RestoredFor", instance);
+        group.sync();
+    }
+    if (!already && !instance.isEmpty() && EntrySettings::instance()->lightsAtLogin() == QLatin1String("restore")) {
+        // On with a profile comes back through OpenRGB's own Load Profile on Open (writeOpenProfile keeps it set); off is not
+        // a profile, so it is put back here, once per start of OpenRGB, only where nothing has been loaded since.
+        const QString last = settings().readEntry("LastState", QString());
+        if (last == QLatin1String("off") && m_activeProfile.isEmpty() && lightsOn()) {
+            qCInfo(LIGHTS) << "the lights were off when the last session ended: turning them off";
+            setLightsOn(false);
+            return; // the colours' notices record the state
+        }
+    }
+    noteState();
+}
+
+void OpenRgbLights::writeOpenProfile()
+{
+    if (EntrySettings::instance()->lightsAtLogin() != QLatin1String("restore") || m_protocol < 6) {
+        return;
+    }
+    KConfigGroup group = settings();
+    const bool on = group.readEntry("LastState", QString()) == QLatin1String("on");
+    const QString profile = group.readEntry("LastStateProfile", QString());
+    if (on && !profile.isEmpty() && m_profiles.isEmpty()) {
+        return; // the profile list is still on its way
+    }
+    const bool enabled = on && !profile.isEmpty() && m_profiles.contains(profile);
+    const QString wanted = enabled ? QStringLiteral("on:") + profile : QStringLiteral("off");
+    if (m_openProfileChecked == wanted) {
+        return; // already read (and set if needed) for this OpenRGB
+    }
+    m_openProfileChecked = wanted;
+    m_writer->write(m_port, enabled, enabled ? profile : QString());
 }
 
 void OpenRgbLights::rememberProfile(const QString &name)
@@ -413,11 +810,15 @@ void OpenRgbLights::loadProfile(const QString &name)
     }
     setProblem(QString());
     rememberProfile(name);
+    m_restorePending = false;
     send(0, LoadProfile, cString(name));
-    QTimer::singleShot(400, this, [this] {
-        requestControllers();
-        requestProfiles();
-    });
+    if (m_protocol < 6) {
+        // an older server sends no notices: read back what it did
+        QTimer::singleShot(400, this, [this] {
+            requestControllers();
+            requestProfiles();
+        });
+    }
     Q_EMIT changed();
 }
 
@@ -438,6 +839,7 @@ void OpenRgbLights::setLightsOn(bool on)
     if (!m_activeProfile.isEmpty()) {
         rememberProfile(m_activeProfile);
     }
+    m_restorePending = false;
     // What OpenRGB's own "Lights Off" does (OpenRGBDialog::on_SetAllDevices with black): each device in its custom mode,
     // every LED black, and no profile marked active
     for (const Controller &c : std::as_const(m_controllers)) {
@@ -449,11 +851,25 @@ void OpenRgbLights::setLightsOn(bool on)
     }
     if (m_protocol >= 6) {
         send(0, ClearActiveProfile);
+    } else {
+        QTimer::singleShot(400, this, [this] {
+            requestControllers();
+            requestProfiles();
+        });
     }
-    QTimer::singleShot(400, this, [this] {
-        requestControllers();
-        requestProfiles();
-    });
+}
+
+QStringList OpenRgbLights::serverArguments(bool minimized) const
+{
+    // the server as the person set it (Lights settings: OpenRGB's SDK server at login); OpenRGB binds it to 127.0.0.1
+    QStringList arguments;
+    if (minimized) {
+        arguments << QStringLiteral("--startminimized");
+    }
+    if (EntrySettings::instance()->serverAtLogin()) {
+        arguments << QStringLiteral("--server");
+    }
+    return arguments;
 }
 
 void OpenRgbLights::startOpenRgb()
@@ -461,14 +877,20 @@ void OpenRgbLights::startOpenRgb()
     if (!installed() || m_running) {
         return;
     }
-    // minimized, with its server on this computer only (OpenRGB's default host is 127.0.0.1)
-    if (QProcess::startDetached(m_executable, {QStringLiteral("--startminimized"), QStringLiteral("--server")})) {
-        m_startRequested = QDateTime::currentMSecsSinceEpoch();
+    if (QProcess::startDetached(m_executable, serverArguments(true))) {
+        m_startRequested = now();
         setProblem(QString());
+        scheduleRetry();
     } else {
         setProblem(i18n("OpenRGB could not be started."));
     }
     Q_EMIT changed();
+}
+
+void OpenRgbLights::switchServerOn()
+{
+    // the lasting switch; a running OpenRGB starts its server only from its own SDK Server tab, which the pop-up names
+    EntrySettings::instance()->setServerAtLogin(true);
 }
 
 void OpenRgbLights::openOpenRgb()
@@ -476,9 +898,10 @@ void OpenRgbLights::openOpenRgb()
     if (!installed()) {
         return;
     }
-    if (!m_running) {
-        if (QProcess::startDetached(m_executable, {QStringLiteral("--server")})) {
-            m_startRequested = QDateTime::currentMSecsSinceEpoch();
+    if (!m_running && !m_handshakeDone) {
+        if (QProcess::startDetached(m_executable, serverArguments(false))) {
+            m_startRequested = now();
+            scheduleRetry();
         } else {
             setProblem(i18n("OpenRGB could not be started."));
         }

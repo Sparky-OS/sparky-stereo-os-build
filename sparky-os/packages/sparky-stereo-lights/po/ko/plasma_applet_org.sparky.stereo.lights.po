@@ -73,6 +73,144 @@ msgstr "OpenRGB가 변경을 받아들이지 않았습니다(응답: %1)."
 msgid "OpenRGB could not be started."
 msgstr "OpenRGB를 시작할 수 없습니다."
 
+msgid "OpenRGB's SDK server is switched off."
+msgstr "OpenRGB의 SDK 서버가 꺼져 있습니다."
+
+msgid "This entry reaches the lights only through it. Switch it on here and it starts with OpenRGB from then on; to start it now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "이 항목은 SDK 서버를 통해서만 조명에 접근합니다. 여기에서 켜면 이후 OpenRGB와 함께 시작됩니다. 지금 시작하려면 OpenRGB의 SDK 서버 탭에서 서버 시작을 사용하십시오."
+
+msgid "Switch the server on"
+msgstr "서버 켜기"
+
+msgid "The lights at login could not be set in OpenRGB: %1"
+msgstr "로그인 시 조명을 OpenRGB에 설정할 수 없습니다: %1"
+
+msgid "OpenRGB did not answer."
+msgstr "OpenRGB가 응답하지 않았습니다."
+
+msgid "This OpenRGB cannot change its settings through its server."
+msgstr "이 OpenRGB는 서버를 통해 설정을 바꿀 수 없습니다."
+
+msgid "OpenRGB did not allow this entry to change its settings."
+msgstr "OpenRGB가 이 항목의 설정 변경을 허용하지 않았습니다."
+
+msgid "OpenRGB did not keep the change."
+msgstr "OpenRGB가 변경을 유지하지 않았습니다."
+
+msgid "Graphics card"
+msgstr "그래픽 카드"
+
+msgid "Connecting to LACT's service…"
+msgstr "LACT 서비스에 연결하는 중…"
+
+msgid "LACT's service is not running."
+msgstr "LACT 서비스가 실행되고 있지 않습니다."
+
+msgid "Start it to see your graphics card here. The system asks for an administrator's password."
+msgstr "시작하면 여기에서 그래픽 카드를 볼 수 있습니다. 시스템이 관리자 암호를 묻습니다."
+
+msgid "Start LACT's service"
+msgstr "LACT 서비스 시작"
+
+msgid "This account cannot reach LACT's service."
+msgstr "이 계정은 LACT 서비스에 접근할 수 없습니다."
+
+msgid "LACT's service answers the members of the group %1. An administrator can add this account to that group, or name another group in LACT's settings (/etc/lact/config.yaml, admin_group)."
+msgstr "LACT 서비스는 %1 그룹의 구성원에게 응답합니다. 관리자가 이 계정을 그 그룹에 추가하거나, LACT 설정(/etc/lact/config.yaml, admin_group)에서 다른 그룹을 지정할 수 있습니다."
+
+msgid "LACT found no graphics card."
+msgstr "LACT가 그래픽 카드를 찾지 못했습니다."
+
+msgid "Open LACT"
+msgstr "LACT 열기"
+
+msgid "Temperature"
+msgstr "온도"
+
+msgid "Fan"
+msgstr "팬"
+
+msgid "Power"
+msgstr "전력"
+
+msgid "%1: %2"
+msgstr "%1: %2"
+
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "%1 % (%2 RPM)"
+msgstr "%1% (%2 RPM)"
+
+msgid "%1 %"
+msgstr "%1%"
+
+msgid "%1 RPM"
+msgstr "%1 RPM"
+
+msgid "%1 W of %2 W"
+msgstr "%1 W / %2 W"
+
+msgid "%1 W"
+msgstr "%1 W"
+
+msgid "Default"
+msgstr "기본값"
+
+msgid "LACT switches profiles by its own rules. Choosing one here turns that off, as in LACT."
+msgstr "LACT가 자체 규칙에 따라 프로파일을 전환합니다. 여기에서 하나를 고르면 LACT에서처럼 그 전환이 꺼집니다."
+
+msgid "LACT's service refused the request."
+msgstr "LACT 서비스가 요청을 거부했습니다."
+
+msgid "LACT's service could not be reached."
+msgstr "LACT 서비스에 연결할 수 없습니다."
+
+msgid "LACT's service gave an answer that could not be read."
+msgstr "LACT 서비스의 응답을 읽을 수 없습니다."
+
+msgid "LACT's service could not be started."
+msgstr "LACT 서비스를 시작할 수 없습니다."
+
+msgid "LACT could not be started."
+msgstr "LACT를 시작할 수 없습니다."
+
+msgid "Hardware"
+msgstr "하드웨어"
+
+msgid "General"
+msgstr "일반"
+
+msgid "System tray:"
+msgstr "시스템 트레이:"
+
+msgid "One entry for each job (Lights, Graphics card)"
+msgstr "작업마다 한 항목 (조명, 그래픽 카드)"
+
+msgid "One Hardware entry with a section for each job"
+msgstr "작업마다 구역이 있는 하나의 하드웨어 항목"
+
+msgid "OpenRGB's SDK server:"
+msgstr "OpenRGB의 SDK 서버:"
+
+msgid "Start it with OpenRGB at login"
+msgstr "로그인할 때 OpenRGB와 함께 시작"
+
+msgid "The Lights entry reaches the lights only through it, on this computer only."
+msgstr "조명 항목은 이 서버를 통해서만, 이 컴퓨터에서만 조명에 접근합니다."
+
+msgid "Lights at login:"
+msgstr "로그인 시 조명:"
+
+msgid "As they were when the session ended"
+msgstr "세션이 끝났을 때 그대로"
+
+msgid "As OpenRGB's own setting “%1” says"
+msgstr "OpenRGB 자체 설정 “%1”에 따름"
+
+msgid "Load Profile on Open"
+msgstr "열기 시 프로필 불러오기"
+
 msgid "OpenRGB, %1 device"
 msgid_plural "OpenRGB, %1 devices"
 msgstr[0] "OpenRGB, 장치 %1개"

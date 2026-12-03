@@ -1,0 +1,38 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Daniel Ramos (Capitain Jack)"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "The graphics card as LACT reads it: temperature, fan, power and LACT's profiles",
+        "Description[de]": "Die Grafikkarte, wie LACT sie liest: Temperatur, Lüfter, Leistung und die Profile von LACT",
+        "Description[es]": "La tarjeta gráfica tal como la lee LACT: temperatura, ventilador, potencia y los perfiles de LACT",
+        "Description[fr]": "La carte graphique telle que LACT la lit : température, ventilateur, puissance et les profils de LACT",
+        "Description[ja]": "LACT が読み取るグラフィックカード：温度、ファン、電力、LACT のプロファイル",
+        "Description[ko]": "LACT가 읽은 그래픽 카드: 온도, 팬, 전력과 LACT의 프로파일",
+        "Description[pl]": "Karta graficzna odczytywana przez LACT: temperatura, wentylator, moc i profile LACT",
+        "Description[pt_BR]": "A placa de vídeo como o LACT a lê: temperatura, ventoinha, energia e os perfis do LACT",
+        "Description[zh_CN]": "LACT 读取的显卡：温度、风扇、功耗和 LACT 的配置文件",
+        "Description[zh_TW]": "LACT 讀取的顯示卡：溫度、風扇、功耗和 LACT 的配置文件",
+        "EnabledByDefault": true,
+        "Icon": "show-gpu-effects",
+        "License": "GPL-2.0+",
+        "Name": "Graphics card",
+        "Name[de]": "Grafikkarte",
+        "Name[es]": "Tarjeta gráfica",
+        "Name[fr]": "Carte graphique",
+        "Name[ja]": "グラフィックカード",
+        "Name[ko]": "그래픽 카드",
+        "Name[pl]": "Karta graficzna",
+        "Name[pt_BR]": "Placa de vídeo",
+        "Name[zh_CN]": "显卡",
+        "Name[zh_TW]": "顯示卡",
+        "Website": "https://sparkylinux.org"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-KDE-Keywords": "gpu;graphics;card;lact;amd;temperature;fan;"
+}

@@ -2,46 +2,42 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import QtQuick
+import QtQuick.Layouts
 import QtQml
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.extras as PlasmaExtras
 import org.kde.kirigami as Kirigami
 import org.sparky.stereo.lights
 
 PlasmoidItem {
     id: root
 
+    // one entry per job is the default; with the one Hardware entry chosen, this entry stays out of the tray and idle
+    readonly property bool mine: !EntrySettings.oneEntry
+
     OpenRgbLights {
         id: rgb
+        active: root.mine
+        popupOpen: root.expanded
+    }
+    LightsStatus {
+        id: words
+        lights: rgb
     }
 
     readonly property bool ready: rgb.state === "ready"
 
-    // No entry without OpenRGB; in the hidden part when OpenRGB runs and finds no lights; otherwise by the clock, saying its state
-    Plasmoid.status: rgb.state === "absent" ? PlasmaCore.Types.HiddenStatus
-                   : (ready && rgb.deviceCount === 0) ? PlasmaCore.Types.PassiveStatus
-                   : PlasmaCore.Types.ActiveStatus
+    Plasmoid.status: root.mine ? words.plasmoidStatus : PlasmaCore.Types.HiddenStatus
     Plasmoid.icon: "adjustrgb"
-    toolTipMainText: i18n("Lights")
-    toolTipSubText: {
-        switch (rgb.state) {
-        case "notRunning": return i18n("OpenRGB is not running.");
-        case "starting": return i18n("Starting OpenRGB…");
-        case "connecting": return i18n("Connecting to OpenRGB…");
-        case "noServer": return i18n("OpenRGB is running without its SDK server.");
-        }
-        if (rgb.deviceCount === 0) {
-            return i18n("OpenRGB found no lights on this computer.");
-        }
-        if (!rgb.lightsOn) {
-            return i18n("Off");
-        }
-        return rgb.activeProfile.length > 0 ? i18n("On: %1", rgb.activeProfile) : i18n("On");
-    }
+    toolTipMainText: i18nd("plasma_applet_org.sparky.stereo.lights", "Lights")
+    toolTipSubText: words.text
 
     compactRepresentation: MouseArea {
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         hoverEnabled: true
+        // the pointer on the entry: if OpenRGB is out of reach, one attempt now, so the tooltip is current
+        onContainsMouseChanged: if (containsMouse) rgb.poke()
         onClicked: mouse => {
             if (mouse.button === Qt.MiddleButton && root.ready) {
                 rgb.setLightsOn(!rgb.lightsOn);
@@ -58,20 +54,22 @@ PlasmoidItem {
         }
     }
 
-    // the pop-up's own property is called "lights", so the object is passed under another id (a property named like the id it
-    // is bound to would bind to itself)
-    fullRepresentation: FullRepresentation {
-        lights: rgb
+    fullRepresentation: PlasmaExtras.Representation {
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 18
+        Layout.minimumHeight: Kirigami.Units.gridUnit * 12
+        contentItem: LightsView {
+            lights: rgb
+        }
     }
 
     // The entry's menu: the same choices as the pop-up
-    Plasmoid.contextualActions: [lightsAction].concat(profileActions).concat([startAction, openAction])
+    Plasmoid.contextualActions: [lightsAction].concat(profileActions).concat([startAction, serverAction, openAction])
 
     property var profileActions: []
 
     PlasmaCore.Action {
         id: lightsAction
-        text: i18n("Lights on")
+        text: i18nd("plasma_applet_org.sparky.stereo.lights", "Lights on")
         icon.name: "im-light"
         visible: root.ready && rgb.deviceCount > 0
         enabled: rgb.lightsOn || rgb.canTurnOn
@@ -81,14 +79,21 @@ PlasmoidItem {
     }
     PlasmaCore.Action {
         id: startAction
-        text: i18n("Start OpenRGB")
+        text: i18nd("plasma_applet_org.sparky.stereo.lights", "Start OpenRGB")
         icon.name: "media-playback-start"
         visible: rgb.state === "notRunning"
         onTriggered: rgb.startOpenRgb()
     }
     PlasmaCore.Action {
+        id: serverAction
+        text: i18nd("plasma_applet_org.sparky.stereo.lights", "Switch the server on")
+        icon.name: "network-server"
+        visible: rgb.state === "serverOff"
+        onTriggered: rgb.switchServerOn()
+    }
+    PlasmaCore.Action {
         id: openAction
-        text: i18n("Open OpenRGB")
+        text: i18nd("plasma_applet_org.sparky.stereo.lights", "Open OpenRGB")
         icon.name: "org.openrgb.OpenRGB"
         visible: rgb.state === "ready" || rgb.state === "notRunning"
         onTriggered: rgb.openOpenRgb()
@@ -98,7 +103,7 @@ PlasmoidItem {
         model: root.ready ? rgb.profiles : []
         delegate: PlasmaCore.Action {
             required property string modelData
-            text: i18n("Profile: %1", modelData)
+            text: i18nd("plasma_applet_org.sparky.stereo.lights", "Profile: %1", modelData)
             checkable: true
             checked: rgb.activeProfile === modelData
             onTriggered: rgb.loadProfile(modelData)

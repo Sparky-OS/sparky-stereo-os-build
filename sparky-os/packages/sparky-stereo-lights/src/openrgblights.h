@@ -10,13 +10,22 @@
 #include <QTcpSocket>
 #include <QTimer>
 
+class OpenRgbSettingsWriter;
+
 // The lights as OpenRGB has them, read and set through OpenRGB's own SDK server on this computer (127.0.0.1). This object
 // never opens a device: OpenRGB owns them, and only OpenRGB's server is spoken to. The state says plainly when OpenRGB is
 // not installed, not running, or running without its server, so the panel never shows an empty list as if all were well.
+//
+// It does no work while nothing changes: while connected it waits on the socket (OpenRGB's notices and the socket's own
+// disconnect tell it everything); while OpenRGB is out of reach it tries one connection per interval, slower while its
+// pop-up is closed, also at once when a tray item registers on the session bus (OpenRGB's own icon at its start), and it
+// reads /proc only after a refused connection, to tell "not running" from "running without its server".
 class OpenRgbLights : public QObject
 {
     Q_OBJECT
     QML_ELEMENT
+    Q_PROPERTY(bool active READ active WRITE setActive NOTIFY changed)
+    Q_PROPERTY(bool popupOpen READ popupOpen WRITE setPopupOpen NOTIFY changed)
     Q_PROPERTY(bool installed READ installed NOTIFY changed)
     Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(int deviceCount READ deviceCount NOTIFY changed)
@@ -34,6 +43,10 @@ public:
     explicit OpenRgbLights(QObject *parent = nullptr);
     ~OpenRgbLights() override;
 
+    bool active() const;
+    void setActive(bool active);
+    bool popupOpen() const;
+    void setPopupOpen(bool open);
     bool installed() const;
     QString state() const;
     int deviceCount() const;
@@ -47,37 +60,57 @@ public:
     QString problem() const;
     int port() const;
 
-    Q_INVOKABLE void refresh();
     Q_INVOKABLE void loadProfile(const QString &name);
     Q_INVOKABLE void setLightsOn(bool on);
     Q_INVOKABLE void startOpenRgb();
     Q_INVOKABLE void openOpenRgb();
+    Q_INVOKABLE void switchServerOn();
+
+public Q_SLOTS:
+    // the pointer on the entry, its pop-up opened, a tray item registered on the session bus: if OpenRGB is out of reach,
+    // one attempt now
+    void poke();
 
 Q_SIGNALS:
     void changed();
 
 private:
-    void tick();
-    bool openRgbRunning() const;
+    void attempt();
+    void scheduleRetry();
+    void refused();
+    bool openRgbRunning();
     int readPort() const;
     void send(quint32 deviceId, quint32 packetId, const QByteArray &body = {});
     void onReadyRead();
     void handle(const OpenRgb::Header &header, const QByteArray &body);
+    void signalUpdate(quint32 deviceId, const QByteArray &body);
     void requestControllers();
     void requestNextController();
     void requestProfiles();
     void dropConnection();
     void rememberProfile(const QString &name);
     void setProblem(const QString &text);
+    void shown();
+    void noteState();
+    void restoreAtLogin();
+    void writeOpenProfile();
+    QString openRgbInstance();
+    QStringList serverArguments(bool minimized) const;
 
+    bool m_active = false;
+    bool m_popupOpen = false;
     QTcpSocket m_socket;
-    QTimer m_tick;
+    QTimer m_retry;
     QTimer m_versionWait;
+    QTimer m_restoreWait;
     QByteArray m_buffer;
     QString m_executable;
     bool m_running = false;
     bool m_handshakeDone = false;
-    bool m_refused = false; // running, and the connection to its server was refused or failed
+    bool m_refused = false; // the last connection attempt failed
+    bool m_tried = false; // at least one attempt has ended
+    qint64 m_pid = 0; // OpenRGB's process, once /proc showed it
+    qint64 m_pidSeen = 0;
     qint64 m_startRequested = 0;
     quint32 m_protocol = 0;
     int m_port = 6742;
@@ -90,4 +123,10 @@ private:
     QString m_activeProfile;
     QString m_lastProfile;
     QString m_problem;
+    bool m_shownLightsOn = false;
+    QStringList m_shownNames;
+    bool m_restorePending = false; // a new connection: the lights at login are still to be put back
+    bool m_detecting = false;
+    OpenRgbSettingsWriter *m_writer = nullptr;
+    QString m_openProfileChecked; // what OpenRGB's Load Profile on Open was read (and set) to, for this connection
 };

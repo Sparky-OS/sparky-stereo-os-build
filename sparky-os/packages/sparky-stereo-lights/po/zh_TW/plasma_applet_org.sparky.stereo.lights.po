@@ -73,6 +73,144 @@ msgstr "OpenRGB 沒有接受這項變更（回應：%1）。"
 msgid "OpenRGB could not be started."
 msgstr "無法啟動 OpenRGB。"
 
+msgid "OpenRGB's SDK server is switched off."
+msgstr "OpenRGB 的 SDK 伺服器已關閉。"
+
+msgid "This entry reaches the lights only through it. Switch it on here and it starts with OpenRGB from then on; to start it now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "此項目只能透過它控制燈光。在這裡開啟後，它從此隨 OpenRGB 一起啟動；要立即啟動，請使用 OpenRGB「SDK 伺服器」分頁中的「啟動伺服器」。"
+
+msgid "Switch the server on"
+msgstr "開啟伺服器"
+
+msgid "The lights at login could not be set in OpenRGB: %1"
+msgstr "無法在 OpenRGB 中設定登入時的燈光：%1"
+
+msgid "OpenRGB did not answer."
+msgstr "OpenRGB 沒有回應。"
+
+msgid "This OpenRGB cannot change its settings through its server."
+msgstr "此版本的 OpenRGB 無法透過其伺服器變更設定。"
+
+msgid "OpenRGB did not allow this entry to change its settings."
+msgstr "OpenRGB 不允許此項目變更其設定。"
+
+msgid "OpenRGB did not keep the change."
+msgstr "OpenRGB 沒有保留這項變更。"
+
+msgid "Graphics card"
+msgstr "顯示卡"
+
+msgid "Connecting to LACT's service…"
+msgstr "正在連線 LACT 服務…"
+
+msgid "LACT's service is not running."
+msgstr "LACT 服務沒有執行。"
+
+msgid "Start it to see your graphics card here. The system asks for an administrator's password."
+msgstr "啟動它，即可在這裡查看顯示卡。系統會要求輸入管理員密碼。"
+
+msgid "Start LACT's service"
+msgstr "啟動 LACT 服務"
+
+msgid "This account cannot reach LACT's service."
+msgstr "此帳號無法存取 LACT 服務。"
+
+msgid "LACT's service answers the members of the group %1. An administrator can add this account to that group, or name another group in LACT's settings (/etc/lact/config.yaml, admin_group)."
+msgstr "LACT 服務只回應 %1 群組的成員。管理員可以把此帳號加入該群組，或在 LACT 的設定（/etc/lact/config.yaml，admin_group）中指定其他群組。"
+
+msgid "LACT found no graphics card."
+msgstr "LACT 沒有找到顯示卡。"
+
+msgid "Open LACT"
+msgstr "開啟 LACT"
+
+msgid "Temperature"
+msgstr "溫度"
+
+msgid "Fan"
+msgstr "風扇"
+
+msgid "Power"
+msgstr "功耗"
+
+msgid "%1: %2"
+msgstr "%1：%2"
+
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "%1 % (%2 RPM)"
+msgstr "%1%（%2 RPM）"
+
+msgid "%1 %"
+msgstr "%1%"
+
+msgid "%1 RPM"
+msgstr "%1 RPM"
+
+msgid "%1 W of %2 W"
+msgstr "%1 W / %2 W"
+
+msgid "%1 W"
+msgstr "%1 W"
+
+msgid "Default"
+msgstr "預設"
+
+msgid "LACT switches profiles by its own rules. Choosing one here turns that off, as in LACT."
+msgstr "LACT 依其自己的規則切換配置文件。在這裡選擇一個會關閉此功能，與在 LACT 中一樣。"
+
+msgid "LACT's service refused the request."
+msgstr "LACT 服務拒絕了請求。"
+
+msgid "LACT's service could not be reached."
+msgstr "無法連線 LACT 服務。"
+
+msgid "LACT's service gave an answer that could not be read."
+msgstr "無法讀取 LACT 服務的回應。"
+
+msgid "LACT's service could not be started."
+msgstr "無法啟動 LACT 服務。"
+
+msgid "LACT could not be started."
+msgstr "無法啟動 LACT。"
+
+msgid "Hardware"
+msgstr "硬體"
+
+msgid "General"
+msgstr "一般"
+
+msgid "System tray:"
+msgstr "系統匣："
+
+msgid "One entry for each job (Lights, Graphics card)"
+msgstr "每項功能一個項目（燈光、顯示卡）"
+
+msgid "One Hardware entry with a section for each job"
+msgstr "一個「硬體」項目，每項功能一個區段"
+
+msgid "OpenRGB's SDK server:"
+msgstr "OpenRGB 的 SDK 伺服器："
+
+msgid "Start it with OpenRGB at login"
+msgstr "登入時隨 OpenRGB 一起啟動"
+
+msgid "The Lights entry reaches the lights only through it, on this computer only."
+msgstr "「燈光」項目只能透過它控制燈光，且僅限這台電腦。"
+
+msgid "Lights at login:"
+msgstr "登入時的燈光："
+
+msgid "As they were when the session ended"
+msgstr "保持工作階段結束時的狀態"
+
+msgid "As OpenRGB's own setting “%1” says"
+msgstr "依 OpenRGB 自己的設定「%1」"
+
+msgid "Load Profile on Open"
+msgstr "在打开时加载配置文件"
+
 msgid "OpenRGB, %1 device"
 msgid_plural "OpenRGB, %1 devices"
 msgstr[0] "OpenRGB，%1 個裝置"

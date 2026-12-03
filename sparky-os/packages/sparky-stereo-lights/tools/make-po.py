@@ -4,7 +4,8 @@
 """make-po.py PO_DIR: writes po/LANG/plasma_applet_org.sparky.stereo.lights.po for the ten languages from one table.
 
 The names of OpenRGB's own tabs and buttons ("SDK Server", "Start Server", "Profiles") are OpenRGB 1.0's own translations
-(qt/i18n/OpenRGB_*.ts of the release_1.0 tag), so the panel and OpenRGB's window say the same words.
+(qt/i18n/OpenRGB_*.ts of the release_1.0 tag), so the panel and OpenRGB's window say the same words; LACT's words
+("Default" for its profile without a name, temperature, fan) follow LACT 0.10.1's own lact-gui/i18n catalogues.
 check: make-po.py --check PO_DIR POT: every msgid of the template has a translation in every language, every %N of the English
 is in each translation, and no translation is the English text (names that stay the same are listed in SAME)."""
 import os
@@ -25,8 +26,18 @@ PLURAL = {
     "zh_CN": "nplurals=1; plural=0;",
     "zh_TW": "nplurals=1; plural=0;",
 }
-# (language, msgid) pairs whose translation is the English text on purpose; none today
-SAME = {}
+# (language, msgid) pairs whose translation is the English text on purpose: units, the "label: value" form and
+# words those languages take from English (Hardware, General)
+SAME = {(lang, msgid): True for msgid, langs in {
+    "%1: %2": ["pl", "pt_BR", "de", "es", "ko"],
+    "%1 °C": ["pl", "pt_BR", "de", "es", "ja", "ko", "zh_CN", "zh_TW"],
+    "%1 % (%2 RPM)": ["es"],
+    "%1 %": ["de", "es"],
+    "%1 RPM": ["pt_BR", "es", "ja", "ko", "zh_CN", "zh_TW"],
+    "%1 W": ["pl", "pt_BR", "de", "es", "ja", "ko", "zh_CN", "zh_TW"],
+    "Hardware": ["pt_BR", "de", "es"],
+    "General": ["es"],
+}.items() for lang in langs}
 
 T = {
     "Lights": {
@@ -137,8 +148,223 @@ T = {
         "pl": "Nie udało się uruchomić OpenRGB.", "pt_BR": "Não foi possível iniciar o OpenRGB.",
         "fr": "OpenRGB n'a pas pu être démarré.", "de": "OpenRGB konnte nicht gestartet werden.",
         "es": "No se pudo iniciar OpenRGB.", "ja": "OpenRGB を起動できませんでした。", "ko": "OpenRGB를 시작할 수 없습니다.",
-        "zh_CN": "无法启动 OpenRGB。", "zh_TW": "無法啟動 OpenRGB。"},
+        "zh_CN": "无法启动 OpenRGB。", "zh_TW": "無法啟動 OpenRGB。"},    "OpenRGB's SDK server is switched off.": {
+        "pl": "Serwer SDK OpenRGB jest wyłączony.", "pt_BR": "O Servidor do SDK do OpenRGB está desligado.",
+        "fr": "Le SDK serveur d'OpenRGB est désactivé.", "de": "Der SDK Server von OpenRGB ist ausgeschaltet.",
+        "es": "El Servidor del SDK de OpenRGB está desactivado.", "ja": "OpenRGB の SDKサーバー はオフになっています。",
+        "ko": "OpenRGB의 SDK 서버가 꺼져 있습니다.", "zh_CN": "OpenRGB 的 SDK 服务器已关闭。", "zh_TW": "OpenRGB 的 SDK 伺服器已關閉。"},
+    "This entry reaches the lights only through it. Switch it on here and it starts with OpenRGB from then on; to start it now, use Start Server in OpenRGB's SDK Server tab.": {
+        "pl": "Ten wpis dociera do oświetlenia tylko przez niego. Włącz go tutaj, a od tej pory będzie uruchamiany razem z OpenRGB; aby uruchomić go teraz, użyj przycisku Uruchom serwer na karcie Serwer SDK w OpenRGB.",
+        "pt_BR": "Esta entrada alcança as luzes somente por meio dele. Ligue-o aqui e, a partir de então, ele inicia junto com o OpenRGB; para iniciá-lo agora, use Iniciar servidor na aba Servidor do SDK do OpenRGB.",
+        "fr": "Cette entrée n'atteint l'éclairage que par lui. Activez-le ici et il démarrera désormais avec OpenRGB ; pour le démarrer maintenant, utilisez Démarrer le serveur dans l'onglet SDK serveur d'OpenRGB.",
+        "de": "Dieser Eintrag erreicht die Beleuchtung nur über ihn. Schalten Sie ihn hier ein, dann startet er von nun an mit OpenRGB; um ihn jetzt zu starten, verwenden Sie „Server starten“ im Reiter „SDK Server“ von OpenRGB.",
+        "es": "Esta entrada llega a las luces solo a través de él. Actívelo aquí y desde entonces se iniciará con OpenRGB; para iniciarlo ahora, use Iniciar servidor en la pestaña Servidor del SDK de OpenRGB.",
+        "ja": "この項目は SDKサーバー を通してのみ照明を操作します。ここでオンにすると、以後 OpenRGB と一緒に起動します。今すぐ起動するには、OpenRGB の「SDKサーバー」タブで「サーバースタート」を使ってください。",
+        "ko": "이 항목은 SDK 서버를 통해서만 조명에 접근합니다. 여기에서 켜면 이후 OpenRGB와 함께 시작됩니다. 지금 시작하려면 OpenRGB의 SDK 서버 탭에서 서버 시작을 사용하십시오.",
+        "zh_CN": "此条目只能通过它控制灯光。在这里打开后，它从此随 OpenRGB 一起启动；要立即启动，请使用 OpenRGB“SDK 服务器”标签页中的“启动服务器”。",
+        "zh_TW": "此項目只能透過它控制燈光。在這裡開啟後，它從此隨 OpenRGB 一起啟動；要立即啟動，請使用 OpenRGB「SDK 伺服器」分頁中的「啟動伺服器」。"},
+    "Switch the server on": {
+        "pl": "Włącz serwer", "pt_BR": "Ligar o servidor", "fr": "Activer le serveur", "de": "Server einschalten",
+        "es": "Activar el servidor", "ja": "サーバーをオンにする", "ko": "서버 켜기", "zh_CN": "打开服务器", "zh_TW": "開啟伺服器"},
+    "The lights at login could not be set in OpenRGB: %1": {
+        "pl": "Nie udało się ustawić w OpenRGB oświetlenia przy logowaniu: %1",
+        "pt_BR": "Não foi possível definir no OpenRGB as luzes ao entrar na sessão: %1",
+        "fr": "L'éclairage à l'ouverture de session n'a pas pu être réglé dans OpenRGB : %1",
+        "de": "Die Beleuchtung bei der Anmeldung konnte in OpenRGB nicht eingestellt werden: %1",
+        "es": "No se pudieron configurar en OpenRGB las luces al iniciar sesión: %1",
+        "ja": "ログイン時の照明を OpenRGB に設定できませんでした：%1", "ko": "로그인 시 조명을 OpenRGB에 설정할 수 없습니다: %1",
+        "zh_CN": "无法在 OpenRGB 中设置登录时的灯光：%1", "zh_TW": "無法在 OpenRGB 中設定登入時的燈光：%1"},
+    "OpenRGB did not answer.": {
+        "pl": "OpenRGB nie odpowiedział.", "pt_BR": "O OpenRGB não respondeu.", "fr": "OpenRGB n'a pas répondu.",
+        "de": "OpenRGB hat nicht geantwortet.", "es": "OpenRGB no respondió.", "ja": "OpenRGB が応答しませんでした。",
+        "ko": "OpenRGB가 응답하지 않았습니다.", "zh_CN": "OpenRGB 没有应答。", "zh_TW": "OpenRGB 沒有回應。"},
+    "This OpenRGB cannot change its settings through its server.": {
+        "pl": "Ta wersja OpenRGB nie może zmieniać swoich ustawień przez swój serwer.",
+        "pt_BR": "Esta versão do OpenRGB não consegue mudar as configurações dele pelo servidor.",
+        "fr": "Cette version d'OpenRGB ne peut pas modifier ses paramètres par son serveur.",
+        "de": "Diese OpenRGB-Version kann ihre Einstellungen nicht über ihren Server ändern.",
+        "es": "Esta versión de OpenRGB no puede cambiar su configuración a través de su servidor.",
+        "ja": "この OpenRGB はサーバー経由で設定を変更できません。", "ko": "이 OpenRGB는 서버를 통해 설정을 바꿀 수 없습니다.",
+        "zh_CN": "此版本的 OpenRGB 无法通过其服务器更改设置。", "zh_TW": "此版本的 OpenRGB 無法透過其伺服器變更設定。"},
+    "OpenRGB did not allow this entry to change its settings.": {
+        "pl": "OpenRGB nie pozwolił temu wpisowi zmienić swoich ustawień.",
+        "pt_BR": "O OpenRGB não permitiu que esta entrada mudasse as configurações dele.",
+        "fr": "OpenRGB n'a pas permis à cette entrée de modifier ses paramètres.",
+        "de": "OpenRGB hat diesem Eintrag nicht erlaubt, seine Einstellungen zu ändern.",
+        "es": "OpenRGB no permitió que esta entrada cambiara su configuración.",
+        "ja": "OpenRGB はこの項目による設定の変更を許可しませんでした。", "ko": "OpenRGB가 이 항목의 설정 변경을 허용하지 않았습니다.",
+        "zh_CN": "OpenRGB 不允许此条目更改其设置。", "zh_TW": "OpenRGB 不允許此項目變更其設定。"},
+    "OpenRGB did not keep the change.": {
+        "pl": "OpenRGB nie zachował zmiany.", "pt_BR": "O OpenRGB não manteve a mudança.", "fr": "OpenRGB n'a pas conservé le changement.",
+        "de": "OpenRGB hat die Änderung nicht behalten.", "es": "OpenRGB no conservó el cambio.", "ja": "OpenRGB は変更を保持しませんでした。",
+        "ko": "OpenRGB가 변경을 유지하지 않았습니다.", "zh_CN": "OpenRGB 没有保留这项更改。", "zh_TW": "OpenRGB 沒有保留這項變更。"},
+    "Graphics card": {
+        "pl": "Karta graficzna", "pt_BR": "Placa de vídeo", "fr": "Carte graphique", "de": "Grafikkarte", "es": "Tarjeta gráfica",
+        "ja": "グラフィックカード", "ko": "그래픽 카드", "zh_CN": "显卡", "zh_TW": "顯示卡"},
+    "Connecting to LACT's service…": {
+        "pl": "Łączenie z usługą LACT…", "pt_BR": "Conectando ao serviço do LACT…", "fr": "Connexion au service de LACT…",
+        "de": "Verbindung mit dem Dienst von LACT wird hergestellt …", "es": "Conectando con el servicio de LACT…",
+        "ja": "LACT のサービスに接続しています…", "ko": "LACT 서비스에 연결하는 중…", "zh_CN": "正在连接 LACT 服务…", "zh_TW": "正在連線 LACT 服務…"},
+    "LACT's service is not running.": {
+        "pl": "Usługa LACT nie jest uruchomiona.", "pt_BR": "O serviço do LACT não está em execução.", "fr": "Le service de LACT n'est pas lancé.",
+        "de": "Der Dienst von LACT läuft nicht.", "es": "El servicio de LACT no se está ejecutando.", "ja": "LACT のサービスは実行されていません。",
+        "ko": "LACT 서비스가 실행되고 있지 않습니다.", "zh_CN": "LACT 服务没有运行。", "zh_TW": "LACT 服務沒有執行。"},
+    "Start it to see your graphics card here. The system asks for an administrator's password.": {
+        "pl": "Uruchom ją, aby widzieć tutaj kartę graficzną. System poprosi o hasło administratora.",
+        "pt_BR": "Inicie-o para ver sua placa de vídeo aqui. O sistema pede a senha de um administrador.",
+        "fr": "Démarrez-le pour voir votre carte graphique ici. Le système demande le mot de passe d'un administrateur.",
+        "de": "Starten Sie ihn, um Ihre Grafikkarte hier zu sehen. Das System fragt nach dem Passwort eines Administrators.",
+        "es": "Inícielo para ver su tarjeta gráfica aquí. El sistema pide la contraseña de un administrador.",
+        "ja": "起動すると、ここでグラフィックカードを確認できます。システムが管理者のパスワードを求めます。",
+        "ko": "시작하면 여기에서 그래픽 카드를 볼 수 있습니다. 시스템이 관리자 암호를 묻습니다.",
+        "zh_CN": "启动它，即可在这里查看显卡。系统会要求输入管理员密码。", "zh_TW": "啟動它，即可在這裡查看顯示卡。系統會要求輸入管理員密碼。"},
+    "Start LACT's service": {
+        "pl": "Uruchom usługę LACT", "pt_BR": "Iniciar o serviço do LACT", "fr": "Démarrer le service de LACT", "de": "Dienst von LACT starten",
+        "es": "Iniciar el servicio de LACT", "ja": "LACT のサービスを起動", "ko": "LACT 서비스 시작", "zh_CN": "启动 LACT 服务", "zh_TW": "啟動 LACT 服務"},
+    "This account cannot reach LACT's service.": {
+        "pl": "To konto nie ma dostępu do usługi LACT.", "pt_BR": "Esta conta não alcança o serviço do LACT.",
+        "fr": "Ce compte ne peut pas joindre le service de LACT.", "de": "Dieses Konto erreicht den Dienst von LACT nicht.",
+        "es": "Esta cuenta no puede llegar al servicio de LACT.", "ja": "このアカウントは LACT のサービスにアクセスできません。",
+        "ko": "이 계정은 LACT 서비스에 접근할 수 없습니다.", "zh_CN": "此账户无法访问 LACT 服务。", "zh_TW": "此帳號無法存取 LACT 服務。"},
+    "LACT's service answers the members of the group %1. An administrator can add this account to that group, or name another group in LACT's settings (/etc/lact/config.yaml, admin_group).": {
+        "pl": "Usługa LACT odpowiada członkom grupy %1. Administrator może dodać to konto do tej grupy albo wskazać inną grupę w ustawieniach LACT (/etc/lact/config.yaml, admin_group).",
+        "pt_BR": "O serviço do LACT responde aos membros do grupo %1. Um administrador pode adicionar esta conta a esse grupo, ou indicar outro grupo nas configurações do LACT (/etc/lact/config.yaml, admin_group).",
+        "fr": "Le service de LACT répond aux membres du groupe %1. Un administrateur peut ajouter ce compte à ce groupe, ou indiquer un autre groupe dans les paramètres de LACT (/etc/lact/config.yaml, admin_group).",
+        "de": "Der Dienst von LACT antwortet den Mitgliedern der Gruppe %1. Ein Administrator kann dieses Konto zu dieser Gruppe hinzufügen oder in den Einstellungen von LACT eine andere Gruppe angeben (/etc/lact/config.yaml, admin_group).",
+        "es": "El servicio de LACT responde a los miembros del grupo %1. Un administrador puede añadir esta cuenta a ese grupo, o indicar otro grupo en la configuración de LACT (/etc/lact/config.yaml, admin_group).",
+        "ja": "LACT のサービスはグループ %1 のメンバーに応答します。管理者がこのアカウントをそのグループに追加するか、LACT の設定（/etc/lact/config.yaml の admin_group）で別のグループを指定できます。",
+        "ko": "LACT 서비스는 %1 그룹의 구성원에게 응답합니다. 관리자가 이 계정을 그 그룹에 추가하거나, LACT 설정(/etc/lact/config.yaml, admin_group)에서 다른 그룹을 지정할 수 있습니다.",
+        "zh_CN": "LACT 服务只应答 %1 组的成员。管理员可以把此账户加入该组，或在 LACT 的设置（/etc/lact/config.yaml，admin_group）中指定其他组。",
+        "zh_TW": "LACT 服務只回應 %1 群組的成員。管理員可以把此帳號加入該群組，或在 LACT 的設定（/etc/lact/config.yaml，admin_group）中指定其他群組。"},
+    "LACT found no graphics card.": {
+        "pl": "LACT nie znalazł karty graficznej.", "pt_BR": "O LACT não encontrou nenhuma placa de vídeo.",
+        "fr": "LACT n'a trouvé aucune carte graphique.", "de": "LACT hat keine Grafikkarte gefunden.", "es": "LACT no encontró ninguna tarjeta gráfica.",
+        "ja": "LACT はグラフィックカードを見つけませんでした。", "ko": "LACT가 그래픽 카드를 찾지 못했습니다.", "zh_CN": "LACT 没有找到显卡。", "zh_TW": "LACT 沒有找到顯示卡。"},
+    "Open LACT": {
+        "pl": "Otwórz LACT", "pt_BR": "Abrir o LACT", "fr": "Ouvrir LACT", "de": "LACT öffnen", "es": "Abrir LACT",
+        "ja": "LACT を開く", "ko": "LACT 열기", "zh_CN": "打开 LACT", "zh_TW": "開啟 LACT"},
+    "Temperature": {
+        "pl": "Temperatura", "pt_BR": "Temperatura", "fr": "Température", "de": "Temperatur", "es": "Temperatura",
+        "ja": "温度", "ko": "온도", "zh_CN": "温度", "zh_TW": "溫度"},
+    "Fan": {
+        "pl": "Wentylator", "pt_BR": "Ventoinha", "fr": "Ventilateur", "de": "Lüfter", "es": "Ventilador",
+        "ja": "ファン", "ko": "팬", "zh_CN": "风扇", "zh_TW": "風扇"},
+    "Power": {
+        "pl": "Moc", "pt_BR": "Energia", "fr": "Puissance", "de": "Leistung", "es": "Potencia",
+        "ja": "電力", "ko": "전력", "zh_CN": "功耗", "zh_TW": "功耗"},
+    "%1: %2": {
+        "pl": "%1: %2", "pt_BR": "%1: %2", "fr": "%1 : %2", "de": "%1: %2", "es": "%1: %2",
+        "ja": "%1：%2", "ko": "%1: %2", "zh_CN": "%1：%2", "zh_TW": "%1：%2"},
+    "%1 °C": {
+        "pl": "%1 °C", "pt_BR": "%1 °C", "fr": "%1 °C", "de": "%1 °C", "es": "%1 °C",
+        "ja": "%1 °C", "ko": "%1 °C", "zh_CN": "%1 °C", "zh_TW": "%1 °C"},
+    "%1 % (%2 RPM)": {
+        "pl": "%1% (%2 obr./min)", "pt_BR": "%1% (%2 RPM)", "fr": "%1 % (%2 tr/min)", "de": "%1 % (%2 U/min)",
+        "es": "%1 % (%2 RPM)", "ja": "%1%（%2 RPM）", "ko": "%1% (%2 RPM)", "zh_CN": "%1%（%2 RPM）", "zh_TW": "%1%（%2 RPM）"},
+    "%1 %": {
+        "pl": "%1%", "pt_BR": "%1%", "fr": "%1 %", "de": "%1 %", "es": "%1 %",
+        "ja": "%1%", "ko": "%1%", "zh_CN": "%1%", "zh_TW": "%1%"},
+    "%1 RPM": {
+        "pl": "%1 obr./min", "pt_BR": "%1 RPM", "fr": "%1 tr/min", "de": "%1 U/min", "es": "%1 RPM",
+        "ja": "%1 RPM", "ko": "%1 RPM", "zh_CN": "%1 RPM", "zh_TW": "%1 RPM"},
+    "%1 W of %2 W": {
+        "pl": "%1 W z %2 W", "pt_BR": "%1 W de %2 W", "fr": "%1 W sur %2 W", "de": "%1 W von %2 W", "es": "%1 W de %2 W",
+        "ja": "%1 W / %2 W", "ko": "%1 W / %2 W", "zh_CN": "%1 W / %2 W", "zh_TW": "%1 W / %2 W"},
+    "%1 W": {
+        "pl": "%1 W", "pt_BR": "%1 W", "fr": "%1 W", "de": "%1 W", "es": "%1 W",
+        "ja": "%1 W", "ko": "%1 W", "zh_CN": "%1 W", "zh_TW": "%1 W"},
+    "Default": {
+        "pl": "Domyślne", "pt_BR": "Padrão", "fr": "Par défaut", "de": "Standard", "es": "Predeterminado",
+        "ja": "デフォルト", "ko": "기본값", "zh_CN": "默认", "zh_TW": "預設"},
+    "LACT switches profiles by its own rules. Choosing one here turns that off, as in LACT.": {
+        "pl": "LACT przełącza profile według własnych reguł. Wybranie profilu tutaj wyłącza to, tak jak w LACT.",
+        "pt_BR": "O LACT troca os perfis pelas regras dele. Escolher um aqui desliga isso, como no LACT.",
+        "fr": "LACT bascule les profils selon ses propres règles. En choisir un ici désactive cela, comme dans LACT.",
+        "de": "LACT schaltet Profile nach seinen eigenen Regeln um. Wenn Sie hier eines wählen, wird das ausgeschaltet, wie in LACT.",
+        "es": "LACT conmuta los perfiles según sus propias reglas. Elegir uno aquí lo desactiva, como en LACT.",
+        "ja": "LACT は独自のルールでプロファイルを切り替えます。ここで選ぶと、LACT と同じくその切り替えはオフになります。",
+        "ko": "LACT가 자체 규칙에 따라 프로파일을 전환합니다. 여기에서 하나를 고르면 LACT에서처럼 그 전환이 꺼집니다.",
+        "zh_CN": "LACT 按其自己的规则切换配置文件。在这里选择一个会关闭此功能，与在 LACT 中一样。",
+        "zh_TW": "LACT 依其自己的規則切換配置文件。在這裡選擇一個會關閉此功能，與在 LACT 中一樣。"},
+    "LACT's service refused the request.": {
+        "pl": "Usługa LACT odrzuciła żądanie.", "pt_BR": "O serviço do LACT recusou o pedido.", "fr": "Le service de LACT a refusé la demande.",
+        "de": "Der Dienst von LACT hat die Anfrage abgelehnt.", "es": "El servicio de LACT rechazó la solicitud.",
+        "ja": "LACT のサービスが要求を拒否しました。", "ko": "LACT 서비스가 요청을 거부했습니다.", "zh_CN": "LACT 服务拒绝了请求。", "zh_TW": "LACT 服務拒絕了請求。"},
+    "LACT's service could not be reached.": {
+        "pl": "Nie udało się połączyć z usługą LACT.", "pt_BR": "Não foi possível alcançar o serviço do LACT.",
+        "fr": "Le service de LACT n'a pas pu être joint.", "de": "Der Dienst von LACT war nicht erreichbar.", "es": "No se pudo llegar al servicio de LACT.",
+        "ja": "LACT のサービスに接続できませんでした。", "ko": "LACT 서비스에 연결할 수 없습니다.", "zh_CN": "无法连接 LACT 服务。", "zh_TW": "無法連線 LACT 服務。"},
+    "LACT's service gave an answer that could not be read.": {
+        "pl": "Usługa LACT zwróciła odpowiedź, której nie można odczytać.", "pt_BR": "O serviço do LACT deu uma resposta que não pôde ser lida.",
+        "fr": "Le service de LACT a donné une réponse illisible.", "de": "Der Dienst von LACT gab eine Antwort, die nicht gelesen werden konnte.",
+        "es": "El servicio de LACT dio una respuesta que no se pudo leer.", "ja": "LACT のサービスの応答を読み取れませんでした。",
+        "ko": "LACT 서비스의 응답을 읽을 수 없습니다.", "zh_CN": "无法读取 LACT 服务的应答。", "zh_TW": "無法讀取 LACT 服務的回應。"},
+    "LACT's service could not be started.": {
+        "pl": "Nie udało się uruchomić usługi LACT.", "pt_BR": "Não foi possível iniciar o serviço do LACT.",
+        "fr": "Le service de LACT n'a pas pu être démarré.", "de": "Der Dienst von LACT konnte nicht gestartet werden.",
+        "es": "No se pudo iniciar el servicio de LACT.", "ja": "LACT のサービスを起動できませんでした。", "ko": "LACT 서비스를 시작할 수 없습니다.",
+        "zh_CN": "无法启动 LACT 服务。", "zh_TW": "無法啟動 LACT 服務。"},
+    "LACT could not be started.": {
+        "pl": "Nie udało się uruchomić LACT.", "pt_BR": "Não foi possível iniciar o LACT.", "fr": "LACT n'a pas pu être démarré.",
+        "de": "LACT konnte nicht gestartet werden.", "es": "No se pudo iniciar LACT.", "ja": "LACT を起動できませんでした。",
+        "ko": "LACT를 시작할 수 없습니다.", "zh_CN": "无法启动 LACT。", "zh_TW": "無法啟動 LACT。"},
+    "Hardware": {
+        "pl": "Sprzęt", "pt_BR": "Hardware", "fr": "Matériel", "de": "Hardware", "es": "Hardware",
+        "ja": "ハードウェア", "ko": "하드웨어", "zh_CN": "硬件", "zh_TW": "硬體"},
+    "General": {
+        "pl": "Ogólne", "pt_BR": "Geral", "fr": "Général", "de": "Allgemein", "es": "General",
+        "ja": "全般", "ko": "일반", "zh_CN": "常规", "zh_TW": "一般"},
+    "System tray:": {
+        "pl": "Zasobnik systemowy:", "pt_BR": "Bandeja do sistema:", "fr": "Boîte à miniatures :", "de": "Systemabschnitt:",
+        "es": "Bandeja del sistema:", "ja": "システムトレイ:", "ko": "시스템 트레이:", "zh_CN": "系统托盘：", "zh_TW": "系統匣："},
+    "One entry for each job (Lights, Graphics card)": {
+        "pl": "Jeden wpis dla każdego zadania (Oświetlenie, Karta graficzna)", "pt_BR": "Uma entrada para cada função (Luzes, Placa de vídeo)",
+        "fr": "Une entrée par tâche (Éclairage, Carte graphique)", "de": "Ein Eintrag für jede Aufgabe (Beleuchtung, Grafikkarte)",
+        "es": "Una entrada para cada tarea (Luces, Tarjeta gráfica)", "ja": "役割ごとに一つの項目（照明、グラフィックカード）",
+        "ko": "작업마다 한 항목 (조명, 그래픽 카드)", "zh_CN": "每项功能一个条目（灯光、显卡）", "zh_TW": "每項功能一個項目（燈光、顯示卡）"},
+    "One Hardware entry with a section for each job": {
+        "pl": "Jeden wpis Sprzęt z sekcją dla każdego zadania", "pt_BR": "Uma entrada Hardware com uma seção para cada função",
+        "fr": "Une entrée Matériel avec une section par tâche", "de": "Ein Eintrag „Hardware“ mit einem Abschnitt für jede Aufgabe",
+        "es": "Una entrada Hardware con una sección para cada tarea", "ja": "役割ごとのセクションを持つ一つの「ハードウェア」項目",
+        "ko": "작업마다 구역이 있는 하나의 하드웨어 항목", "zh_CN": "一个“硬件”条目，每项功能一个分区", "zh_TW": "一個「硬體」項目，每項功能一個區段"},
+    "OpenRGB's SDK server:": {
+        "pl": "Serwer SDK OpenRGB:", "pt_BR": "Servidor do SDK do OpenRGB:", "fr": "SDK serveur d'OpenRGB :", "de": "SDK Server von OpenRGB:",
+        "es": "Servidor del SDK de OpenRGB:", "ja": "OpenRGB の SDKサーバー:", "ko": "OpenRGB의 SDK 서버:", "zh_CN": "OpenRGB 的 SDK 服务器：",
+        "zh_TW": "OpenRGB 的 SDK 伺服器："},
+    "Start it with OpenRGB at login": {
+        "pl": "Uruchamiaj go razem z OpenRGB przy logowaniu", "pt_BR": "Iniciá-lo junto com o OpenRGB ao entrar na sessão",
+        "fr": "Le démarrer avec OpenRGB à l'ouverture de session", "de": "Bei der Anmeldung mit OpenRGB starten",
+        "es": "Iniciarlo con OpenRGB al iniciar sesión", "ja": "ログイン時に OpenRGB と一緒に起動する", "ko": "로그인할 때 OpenRGB와 함께 시작",
+        "zh_CN": "登录时随 OpenRGB 一起启动", "zh_TW": "登入時隨 OpenRGB 一起啟動"},
+    "The Lights entry reaches the lights only through it, on this computer only.": {
+        "pl": "Wpis Oświetlenie dociera do oświetlenia tylko przez niego, wyłącznie na tym komputerze.",
+        "pt_BR": "A entrada Luzes alcança as luzes somente por meio dele, apenas neste computador.",
+        "fr": "L'entrée Éclairage n'atteint l'éclairage que par lui, sur cet ordinateur uniquement.",
+        "de": "Der Eintrag „Beleuchtung“ erreicht die Beleuchtung nur über ihn, nur auf diesem Computer.",
+        "es": "La entrada Luces llega a las luces solo a través de él, únicamente en este equipo.",
+        "ja": "「照明」項目はこのサーバーを通してのみ、このコンピューター上だけで照明を操作します。",
+        "ko": "조명 항목은 이 서버를 통해서만, 이 컴퓨터에서만 조명에 접근합니다.",
+        "zh_CN": "“灯光”条目只能通过它控制灯光，且仅限这台电脑。", "zh_TW": "「燈光」項目只能透過它控制燈光，且僅限這台電腦。"},
+    "Lights at login:": {
+        "pl": "Oświetlenie przy logowaniu:", "pt_BR": "Luzes ao entrar na sessão:", "fr": "Éclairage à l'ouverture de session :",
+        "de": "Beleuchtung bei der Anmeldung:", "es": "Luces al iniciar sesión:", "ja": "ログイン時の照明:", "ko": "로그인 시 조명:",
+        "zh_CN": "登录时的灯光：", "zh_TW": "登入時的燈光："},
+    "As they were when the session ended": {
+        "pl": "Tak jak przy zakończeniu sesji", "pt_BR": "Como estavam quando a sessão terminou", "fr": "Comme à la fin de la session",
+        "de": "Wie am Ende der Sitzung", "es": "Como estaban al terminar la sesión", "ja": "セッション終了時のまま",
+        "ko": "세션이 끝났을 때 그대로", "zh_CN": "保持会话结束时的状态", "zh_TW": "保持工作階段結束時的狀態"},
+    "As OpenRGB's own setting “%1” says": {
+        "pl": "Zgodnie z ustawieniem OpenRGB „%1”", "pt_BR": "Conforme a configuração do próprio OpenRGB “%1”",
+        "fr": "Selon le paramètre « %1 » d'OpenRGB", "de": "Wie die OpenRGB-Einstellung „%1“ es vorgibt",
+        "es": "Según el ajuste propio de OpenRGB «%1»", "ja": "OpenRGB 自身の設定「%1」に従う", "ko": "OpenRGB 자체 설정 “%1”에 따름",
+        "zh_CN": "按 OpenRGB 自己的设置“%1”", "zh_TW": "依 OpenRGB 自己的設定「%1」"},
+    # OpenRGB 1.0's own translations of its setting (qt/i18n/OpenRGB_*.ts; its zh_TW catalogue has the simplified text)
+    "Load Profile on Open": {
+        "pl": "Wczytaj profil przy otwieraniu", "pt_BR": "Carregar Perfil ao Abrir", "fr": "Charger le profil à l'ouverture",
+        "de": "Profil beim Öffnen laden", "es": "Cargar perfil al abrir", "ja": "開くときにプロファイルを読み込む",
+        "ko": "열기 시 프로필 불러오기", "zh_CN": "在打开时加载配置文件", "zh_TW": "在打开时加载配置文件"},
 }
+
 # plural entries: msgid, msgid_plural, translations per language as a list of forms
 P = {
     ("OpenRGB, %1 device", "OpenRGB, %1 devices"): {

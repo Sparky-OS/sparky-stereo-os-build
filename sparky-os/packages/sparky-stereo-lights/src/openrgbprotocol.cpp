@@ -259,6 +259,27 @@ Controller parseController(const QByteArray &body, quint32 protocol)
     return c;
 }
 
+bool parseSignalUpdate(const QByteArray &body, quint32 protocol, quint32 *reason, QList<quint32> *colors, Controller *controller)
+{
+    Reader r(body);
+    const quint32 size = r.u32();
+    *reason = r.u32();
+    if (r.failed() || size != quint32(body.size())) {
+        return false;
+    }
+    if (*reason == UpdateReasonLeds) {
+        const quint16 count = r.u16();
+        colors->clear();
+        for (int i = 0; i < count && !r.failed(); ++i) {
+            colors->append(r.u32());
+        }
+        return !r.failed() && r.position() == body.size();
+    }
+    // the controller's description, as a controller data reply has it: its own size first
+    *controller = parseController(u32(size - 4) + body.mid(8), protocol);
+    return controller->valid;
+}
+
 QStringList parseProfileList(const QByteArray &body)
 {
     Reader r(body);

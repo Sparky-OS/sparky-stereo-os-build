@@ -26,6 +26,9 @@ enum PacketId : quint32 {
     SetClientFlags = 52,
     SetServerFlags = 53,
     DeviceListUpdated = 100,
+    DetectionStarted = 101,
+    DetectionProgressChanged = 102,
+    DetectionComplete = 103,
     ProfileList = 150,
     LoadProfile = 152,
     GetActiveProfile = 156,
@@ -34,6 +37,9 @@ enum PacketId : quint32 {
     ProfileAboutToLoad = 159,
     ProfileListUpdated = 160,
     ClearActiveProfile = 161,
+    GetSettings = 250,
+    ModifySettings = 252,
+    SaveSettings = 254,
     UpdateLeds = 1050,
     SetCustomMode = 1100,
     SignalUpdate = 1150, // the server's notice that a controller changed (protocol 6)
@@ -42,6 +48,17 @@ enum PacketId : quint32 {
 enum ClientFlag : quint32 {
     SupportsRgbController = 1u << 0,
     SupportsProfileManager = 1u << 2,
+    SupportsSettingsManager = 1u << 4,
+    RequestLocalClient = 1u << 16,
+};
+
+enum ServerFlag : quint32 {
+    LocalClientGranted = 1u << 16,
+};
+
+// RGBController.h's update reasons, the second field of a SignalUpdate notice
+enum UpdateReason : quint32 {
+    UpdateReasonLeds = 0, // UpdateLEDs(): the notice carries the colours only
 };
 
 struct Header {
@@ -66,6 +83,10 @@ QByteArray cString(const QString &text);
 bool readHeader(const QByteArray &buffer, Header *header); // false when the magic is wrong
 QList<quint32> parseControllerIds(const QByteArray &body, quint32 protocol, quint32 *count);
 Controller parseController(const QByteArray &body, quint32 protocol);
+// A SignalUpdate notice (protocol 6): its reason, and the colours (UpdateLEDs) or the whole controller (any other reason),
+// read from the notice itself (RGBController::GetColorDescriptionData, GetDeviceDescriptionData), so a client is told
+// what changed without asking the server again. False when the notice does not read as that layout.
+bool parseSignalUpdate(const QByteArray &body, quint32 protocol, quint32 *reason, QList<quint32> *colors, Controller *controller);
 QStringList parseProfileList(const QByteArray &body);
 QString parseCString(const QByteArray &body);
 QByteArray updateLedsBody(int colorCount, quint32 color);

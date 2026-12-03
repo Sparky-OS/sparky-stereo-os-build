@@ -1,0 +1,381 @@
+// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include "lactcard.h"
+
+#include <KLocalizedString>
+
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLoggingCategory>
+#include <QProcess>
+#include <QStandardPaths>
+
+Q_LOGGING_CATEGORY(GRAPHICSCARD, "sparky.stereo.graphicscard", QtInfoMsg)
+
+namespace
+{
+constexpr int RefreshOpenMs = 2000;
+// LACT's daemon socket; SPARKY_LACT_SOCKET only for a test of the entry against a daemon somewhere else
+QString socketPath()
+{
+    const QByteArray path = qgetenv("SPARKY_LACT_SOCKET");
+    return path.isEmpty() ? QStringLiteral("/run/lactd.sock") : QString::fromLocal8Bit(path);
+}
+
+QJsonValue maybeNull(const QString &text)
+{
+    return text.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(text);
+}
+
+QByteArray command(const char *name, const QJsonObject &args = {})
+{
+    QJsonObject request{{QStringLiteral("command"), QString::fromLatin1(name)}};
+    if (!args.isEmpty()) {
+        request.insert(QStringLiteral("args"), args);
+    }
+    return QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
+}
+}
+
+LactCard::LactCard(QObject *parent)
+    : QObject(parent)
+    , m_socketPath(socketPath())
+{
+    m_refresh.setInterval(RefreshOpenMs);
+    connect(&m_refresh, &QTimer::timeout, this, &LactCard::readStats);
+    m_serviceWait.setInterval(2000);
+    connect(&m_serviceWait, &QTimer::timeout, this, [this] {
+        if (m_state == QLatin1String("ready") || ++m_serviceTries > 15) {
+            m_serviceWait.stop();
+            return;
+        }
+        attempt();
+    });
+    connect(&m_socket, &QLocalSocket::connected, this, [this] {
+        setProblem(QString());
+        readAll();
+    });
+    connect(&m_socket, &QLocalSocket::readyRead, this, &LactCard::onReadyRead);
+    connect(&m_socket, &QLocalSocket::errorOccurred, this, [this](QLocalSocket::LocalSocketError error) {
+        m_pending.clear();
+        m_buffer.clear();
+        if (error == QLocalSocket::SocketAccessError) {
+            // the socket is LACT's daemon's, its group set in /etc/lact/config.yaml (daemon.admin_group; wheel or sudo by default)
+            const QFileInfo socket(m_socketPath);
+            m_socketGroup = socket.group();
+            setState(QStringLiteral("noAccess"));
+        } else if (error == QLocalSocket::ServerNotFoundError || error == QLocalSocket::ConnectionRefusedError) {
+            setState(QStringLiteral("notRunning"));
+        } else if (error != QLocalSocket::PeerClosedError) {
+            qCWarning(GRAPHICSCARD) << "LACT's socket:" << error << m_socket.errorString();
+            setProblem(i18n("LACT's service could not be reached."));
+            setState(QStringLiteral("notRunning"));
+        }
+    });
+    connect(&m_socket, &QLocalSocket::disconnected, this, [this] {
+        m_pending.clear();
+        m_buffer.clear();
+        m_refresh.stop();
+        setState(QStringLiteral("notRunning"));
+    });
+}
+
+LactCard::~LactCard()
+{
+    m_socket.abort();
+}
+
+bool LactCard::active() const
+{
+    return m_active;
+}
+
+void LactCard::setActive(bool active)
+{
+    if (active == m_active) {
+        return;
+    }
+    m_active = active;
+    if (m_active) {
+        m_executable = QStandardPaths::findExecutable(QStringLiteral("lact"));
+        attempt();
+    } else {
+        m_refresh.stop();
+        m_serviceWait.stop();
+        m_socket.abort();
+        m_state = QStringLiteral("connecting");
+    }
+    Q_EMIT changed();
+}
+
+bool LactCard::popupOpen() const
+{
+    return m_popupOpen;
+}
+
+void LactCard::setPopupOpen(bool open)
+{
+    if (open == m_popupOpen) {
+        return;
+    }
+    m_popupOpen = open;
+    if (m_popupOpen) {
+        setProblem(QString());
+        poke();
+        if (m_state == QLatin1String("ready")) {
+            m_refresh.start();
+        }
+    } else {
+        m_refresh.stop();
+    }
+    Q_EMIT changed();
+}
+
+bool LactCard::installed() const
+{
+    return !m_executable.isEmpty();
+}
+
+QString LactCard::state() const
+{
+    return installed() ? m_state : QStringLiteral("absent");
+}
+
+QString LactCard::socketGroup() const
+{
+    return m_socketGroup;
+}
+
+QVariantList LactCard::cards() const
+{
+    QVariantList list;
+    for (const QString &id : m_cardIds) {
+        list.append(m_cards.value(id));
+    }
+    return list;
+}
+
+QStringList LactCard::profiles() const
+{
+    return m_profiles;
+}
+
+QString LactCard::currentProfile() const
+{
+    return m_currentProfile;
+}
+
+bool LactCard::autoSwitch() const
+{
+    return m_autoSwitch;
+}
+
+QString LactCard::problem() const
+{
+    return m_problem;
+}
+
+void LactCard::poke()
+{
+    if (!m_active || !installed()) {
+        return;
+    }
+    if (m_socket.state() == QLocalSocket::ConnectedState) {
+        if (m_pending.isEmpty()) {
+            readStats();
+        }
+    } else {
+        attempt();
+    }
+}
+
+void LactCard::attempt()
+{
+    if (!m_active || !installed() || m_socket.state() != QLocalSocket::UnconnectedState) {
+        return;
+    }
+    m_socket.connectToServer(m_socketPath);
+}
+
+void LactCard::readAll()
+{
+    request(Request::Devices, command("list_devices"));
+    request(Request::Profiles, command("list_profiles", {{QStringLiteral("include_state"), false}}));
+}
+
+void LactCard::readStats()
+{
+    for (const QString &id : std::as_const(m_cardIds)) {
+        request(Request::Stats, command("device_stats", {{QStringLiteral("id"), id}}), id);
+    }
+}
+
+void LactCard::request(Request kind, const QByteArray &json, const QString &card)
+{
+    if (m_socket.state() != QLocalSocket::ConnectedState) {
+        return;
+    }
+    // LACT answers each request with one line, in order
+    m_pending.append({kind, card});
+    m_socket.write(json);
+}
+
+void LactCard::onReadyRead()
+{
+    m_buffer += m_socket.readAll();
+    qsizetype end;
+    while ((end = m_buffer.indexOf('\n')) >= 0) {
+        const QByteArray line = m_buffer.left(end);
+        m_buffer.remove(0, end + 1);
+        if (m_pending.isEmpty()) {
+            continue;
+        }
+        const auto [kind, card] = m_pending.takeFirst();
+        QJsonParseError error;
+        const QJsonDocument reply = QJsonDocument::fromJson(line, &error);
+        if (error.error != QJsonParseError::NoError || !reply.isObject()) {
+            setProblem(i18n("LACT's service gave an answer that could not be read."));
+            continue;
+        }
+        handle(kind, card, reply.object());
+    }
+}
+
+void LactCard::handle(Request kind, const QString &card, const QJsonObject &reply)
+{
+    const QJsonValue data = reply.value(QStringLiteral("data"));
+    if (reply.value(QStringLiteral("status")).toString() != QLatin1String("ok")) {
+        // LACT's own words (English) go to the journal; the pop-up says it in the person's language
+        qCWarning(GRAPHICSCARD) << "LACT refused" << int(kind) << card << data.toString();
+        setProblem(i18n("LACT's service refused the request."));
+        return;
+    }
+    switch (kind) {
+    case Request::Devices: {
+        m_cardIds.clear();
+        QHash<QString, QVariantMap> cards;
+        for (const QJsonValue &entry : data.toArray()) {
+            const QJsonObject device = entry.toObject();
+            const QString id = device.value(QStringLiteral("id")).toString();
+            if (id.isEmpty()) {
+                continue;
+            }
+            QVariantMap map = m_cards.value(id);
+            map.insert(QStringLiteral("id"), id);
+            const QString name = device.value(QStringLiteral("name")).toString();
+            map.insert(QStringLiteral("name"), name.isEmpty() ? id : name);
+            cards.insert(id, map);
+            m_cardIds.append(id);
+        }
+        m_cards = cards;
+        setState(QStringLiteral("ready"));
+        readStats();
+        if (m_popupOpen && !m_refresh.isActive()) {
+            m_refresh.start();
+        }
+        Q_EMIT changed();
+        break;
+    }
+    case Request::Stats: {
+        if (!m_cards.contains(card)) {
+            break;
+        }
+        const QJsonObject stats = data.toObject();
+        QVariantMap map = m_cards.value(card);
+        // the temperature LACT marks as primary, the card's edge sensor first (amdgpu's own name for it)
+        const QJsonObject temps = stats.value(QStringLiteral("temps")).toObject();
+        double temperature = -1;
+        for (const QString &key : {QStringLiteral("edge"), QString()}) {
+            for (auto it = temps.begin(); it != temps.end() && temperature < 0; ++it) {
+                const QJsonObject t = it.value().toObject();
+                if ((key.isEmpty() || it.key() == key) && t.value(QStringLiteral("primary")).toBool(true) && t.value(QStringLiteral("current")).isDouble()) {
+                    temperature = t.value(QStringLiteral("current")).toDouble();
+                }
+            }
+        }
+        map.insert(QStringLiteral("temperature"), temperature);
+        const QJsonObject fan = stats.value(QStringLiteral("fan")).toObject();
+        const double pwm = fan.value(QStringLiteral("pwm_current")).toDouble(-1);
+        const double pwmMax = fan.value(QStringLiteral("pwm_max")).toDouble(255);
+        map.insert(QStringLiteral("fanPercent"), pwm >= 0 && pwmMax > 0 ? qRound(pwm * 100 / pwmMax) : -1);
+        map.insert(QStringLiteral("fanRpm"), fan.value(QStringLiteral("speed_current")).toDouble(-1));
+        const QJsonObject power = stats.value(QStringLiteral("power")).toObject();
+        double watts = power.value(QStringLiteral("current")).toDouble(-1);
+        if (watts < 0) {
+            watts = power.value(QStringLiteral("average")).toDouble(-1);
+        }
+        map.insert(QStringLiteral("power"), watts);
+        map.insert(QStringLiteral("powerCap"), power.value(QStringLiteral("cap_current")).toDouble(-1));
+        if (map != m_cards.value(card)) {
+            m_cards.insert(card, map);
+            Q_EMIT changed();
+        }
+        break;
+    }
+    case Request::Profiles: {
+        const QJsonObject info = data.toObject();
+        // QJsonObject keeps its keys sorted: LACT's own order (as its window lists them) is not kept by Qt's JSON
+        QStringList ordered;
+        const QJsonObject profiles = info.value(QStringLiteral("profiles")).toObject();
+        for (auto it = profiles.constBegin(); it != profiles.constEnd(); ++it) {
+            ordered.append(it.key());
+        }
+        m_profiles = ordered;
+        m_currentProfile = info.value(QStringLiteral("current_profile")).toString();
+        m_autoSwitch = info.value(QStringLiteral("auto_switch")).toBool();
+        Q_EMIT changed();
+        break;
+    }
+    case Request::SetProfile:
+        request(Request::Profiles, command("list_profiles", {{QStringLiteral("include_state"), false}}));
+        readStats();
+        break;
+    }
+}
+
+void LactCard::setProfile(const QString &name)
+{
+    // a profile chosen here is the person's choice: LACT's automatic switching by its rules stops, as in LACT's window
+    setProblem(QString());
+    request(Request::SetProfile, command("set_profile", {{QStringLiteral("name"), maybeNull(name)}, {QStringLiteral("auto_switch"), false}}));
+}
+
+void LactCard::startService()
+{
+    // systemd asks for the administrator's password (polkit); the entry then tries LACT's socket for half a minute
+    if (!QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("start"), QStringLiteral("lactd.service")})) {
+        setProblem(i18n("LACT's service could not be started."));
+        return;
+    }
+    m_serviceTries = 0;
+    m_serviceWait.start();
+}
+
+void LactCard::openLact()
+{
+    if (!installed() || !QProcess::startDetached(m_executable, {QStringLiteral("gui")})) {
+        setProblem(i18n("LACT could not be started."));
+    }
+}
+
+void LactCard::setState(const QString &state)
+{
+    if (state != m_state) {
+        m_state = state;
+        if (m_state != QLatin1String("ready")) {
+            m_refresh.stop();
+        }
+        Q_EMIT changed();
+    }
+}
+
+void LactCard::setProblem(const QString &text)
+{
+    if (text != m_problem) {
+        m_problem = text;
+        Q_EMIT changed();
+    }
+}

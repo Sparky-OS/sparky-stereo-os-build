@@ -9,7 +9,7 @@
 
 using namespace OpenRgb;
 
-// The fixtures are OpenRGB 1.0's own replies, recorded from its server with two debug devices (openrgb-sdk.py record), while the
+// The fixtures are OpenRGB 1.0's own replies, recorded from its server with two debug devices (openrgb-sdk.py record and notices), while the
 // profile "Red" was loaded: every LED is 0x000000FF (RGBColor is 0x00BBGGRR).
 class ProtocolTest : public QObject
 {
@@ -58,6 +58,42 @@ private Q_SLOTS:
         QVERIFY(!parseController(fixture(QStringLiteral("controller-0-p6.bin")).chopped(1), 6).valid);
         QVERIFY(!parseController(fixture(QStringLiteral("controller-0-p6.bin")) + QByteArray(1, '\0'), 6).valid);
         QVERIFY(!parseController(QByteArray(), 6).valid);
+    }
+    // OpenRGB 1.0's own notices, recorded (openrgb-sdk.py notices) after a custom mode and the colour 0x00336699 on the keyboard
+    void signalUpdateColours()
+    {
+        quint32 reason = 99;
+        QList<quint32> colors;
+        Controller c;
+        QVERIFY(parseSignalUpdate(fixture(QStringLiteral("notice-reason0-p6.bin")), 6, &reason, &colors, &c));
+        QCOMPARE(reason, 0u);
+        const Controller keyboard = parseController(fixture(QStringLiteral("controller-0-p6.bin")), 6);
+        QCOMPARE(colors.size(), keyboard.colors.size());
+        for (quint32 color : colors) {
+            QCOMPARE(color, 0x00336699u);
+        }
+    }
+    void signalUpdateDevice()
+    {
+        quint32 reason = 99;
+        QList<quint32> colors;
+        Controller c;
+        QVERIFY(parseSignalUpdate(fixture(QStringLiteral("notice-reason1-p6.bin")), 6, &reason, &colors, &c));
+        QCOMPARE(reason, 1u);
+        QVERIFY(c.valid);
+        QCOMPARE(c.name, QStringLiteral("Debug Keyboard"));
+        QCOMPARE(c.colors.size(), parseController(fixture(QStringLiteral("controller-0-p6.bin")), 6).colors.size());
+    }
+    void signalUpdateRefused()
+    {
+        quint32 reason = 0;
+        QList<quint32> colors;
+        Controller c;
+        const QByteArray leds = fixture(QStringLiteral("notice-reason0-p6.bin"));
+        QVERIFY(!parseSignalUpdate(leds.chopped(1), 6, &reason, &colors, &c));
+        QVERIFY(!parseSignalUpdate(leds + QByteArray(1, '\0'), 6, &reason, &colors, &c));
+        QVERIFY(!parseSignalUpdate(fixture(QStringLiteral("notice-reason1-p6.bin")).chopped(1), 6, &reason, &colors, &c));
+        QVERIFY(!parseSignalUpdate(QByteArray(4, '\0'), 6, &reason, &colors, &c));
     }
     void profiles()
     {
