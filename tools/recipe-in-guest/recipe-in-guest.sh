@@ -9,7 +9,9 @@
 #   exit-status; SOURCE_DIR: the folder of the unmodified .dsc and the files it names; DSC: that .dsc's file name.
 # Settings as catalogue-in-guest.sh: DOCKER_HOST, PREFIX, CONTAINER_IDS, SCRATCH (holding buildguest/), SPARKY_PUBLISHED_TREE
 # (the signed published tree, read only, at /repo: the link gate's archive list names file:/repo),
-# SPARKY_LC_ARCHIVE_DIR (mounted at /archive), SPARKY_BUILD_IMAGE, TOOLS_IMAGE; SIBLINGS_DIR (optional).
+# SPARKY_LC_ARCHIVE_DIR (mounted at /archive), SPARKY_BUILD_IMAGE, TOOLS_IMAGE; SIBLINGS_DIR (optional); EDITION_SOURCE=1
+# (optional): the published tree is also the guest's apt source, pinned at 1001 as build-dh-lean-inner.sh pins it, so the build
+# dependencies are the edition's own builds (its Qt, KDE Frameworks and Plasma) and not Debian's (row 602).
 set -euo pipefail
 : "${DOCKER_HOST:?the Docker socket to use}"; export DOCKER_HOST
 PREFIX=${PREFIX:-recipeguest}
@@ -39,7 +41,8 @@ cp "$T/sparky-os/repo/reproducible.py" "$IN/reproducible.py"
 cp "$T/tools/https-only-apt.sh" "$IN/https-only-apt.sh"
 cp /etc/ssl/certs/ca-certificates.crt "$IN/host-ca.crt"
 {
-	printf 'export %q\n' "DSC=$DSC" "RECIPE_REL=$RECIPE_REL" SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch
+	printf 'export %q\n' "DSC=$DSC" "RECIPE_REL=$RECIPE_REL" SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch \
+		"EDITION_SOURCE=${EDITION_SOURCE:-}"
 	n=${#SPARKY_PROV_ARGS[@]}
 	for ((i = 0; i < n; i++)); do
 		[ "${SPARKY_PROV_ARGS[$i]}" = -e ] && printf 'export %q\n' "${SPARKY_PROV_ARGS[$((i + 1))]}"
@@ -56,6 +59,11 @@ sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1
 # IPv4 only (QEMU's user networking behind Docker's bridge has no IPv6 route, and a mirror's IPv6 address hung the fetch);
 # a stalled fetch ends with its log instead of an idle guest
 APT="-o Acquire::ForceIPv4=true -o Acquire::http::Timeout=60 -o Acquire::https::Timeout=60 -o Acquire::Retries=3"
+if [ "${EDITION_SOURCE:-}" = 1 ]; then
+	cp /repo/sparky-stereo-repo.asc /usr/share/keyrings/sparky-stereo-repo.asc
+	printf "Types: deb\nURIs: file:/repo\nSuites: mashtabba\nComponents: main\nSigned-By: /usr/share/keyrings/sparky-stereo-repo.asc\n" >/etc/apt/sources.list.d/sparky-stereo.sources
+	printf "Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n" >/etc/apt/preferences.d/sparky-stereo
+fi
 timeout 1200 apt-get $APT -y update >/work/apt-update.log 2>&1 || { tail -20 /work/apt-update.log; exit 1; }
 timeout 3600 apt-get $APT -y --no-install-recommends build-dep "/src/$DSC" >/work/build-dep.log 2>&1 || { tail -40 /work/build-dep.log; exit 1; }
 # and what Lean Code's source preparation adds to every source it prepares (lean/debian_prepare.py, its fixed list),
