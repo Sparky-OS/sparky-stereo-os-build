@@ -12,6 +12,7 @@ plan_package_step() {
 		firmware-nvidia-graphics) echo nvidia ;;
 		firmware-creative-stereo) echo creative ;;
 		evdi-dkms|xpadneo-dkms|steam-devices|sparky-sim-hidraw|openrgb|i2c-tools|solaar|ratbagd|piper|liquidctl|g810-led|openrazer-daemon|coolercontrol) echo peripherals ;;
+		sparky-stereo-lights|sparky-stereo-graphics-card) echo peripherals ;;
 		hid-tmff2-dkms|hid-fanatecff-dkms|new-lg4ff-dkms|openrazer-driver-dkms) echo 'peripherals dkms' ;;
 		lact) echo 'peripherals service lactd.service' ;;
 		coolercontrold) echo 'peripherals service coolercontrold.service' ;;

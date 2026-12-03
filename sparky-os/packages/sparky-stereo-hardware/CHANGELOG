@@ -1,4 +1,19 @@
 -------------------------------------------------------------------------------
+  Version 0.1.53 (2026-12-03)
+-------------------------------------------------------------------------------
+  * The entries by the clock come with their programs (queue row 602): where the detection plans OpenRGB (a lights
+    controller it knows, or a desktop board whose lights sit on the SMBus) it plans sparky-stereo-lights with it, the
+    Lights entry in Plasma's system tray; where it plans LACT for an AMD card it plans sparky-stereo-graphics-card, the
+    Graphics card entry. Each entry depends on its program and speaks only to that program's own interface (OpenRGB's
+    SDK server, LACT's service socket); nothing else the detection plans changes, and a CoreCtrl or a LACT the person
+    installed still keeps LACT and its entry out
+  * OpenRGB's start at login (sparky-stereo-openrgb-session) adds --server: OpenRGB's own SDK server, which the Lights
+    entry speaks to (OpenRGB binds it to 127.0.0.1, this computer only, unless the person sets another host in
+    OpenRGB's settings). It is left out when the person switched it off in the entry's settings ("OpenRGB's SDK server:
+    Start it with OpenRGB at login", sparkystereolightsrc [OpenRGB] Server=false, read with kreadconfig6). OpenRGB
+    keeps no setting of its own for starting its server, so the lasting switch is the entry's; on until switched off
+
+-------------------------------------------------------------------------------
   Version 0.1.52 (2026-11-30)
 -------------------------------------------------------------------------------
   * A token whose maker's software is missing is no longer kept with "Repair: sparky-stereo-pkcs11 --apply" (row

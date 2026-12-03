@@ -13,5 +13,9 @@ for entry in "${XDG_CONFIG_HOME:-$HOME/.config}"/autostart/*.desktop; do
 done
 # --server: OpenRGB's own SDK server, which the panel's Lights entry talks to (queue row 602); OpenRGB binds it to 127.0.0.1, this
 # computer only, unless the person sets another host in OpenRGB's settings. Without it the entry can only say that OpenRGB runs
-# without its server.
-exec "${SPARKY_OPENRGB:-/usr/bin/openrgb}" --startminimized --server
+# without its server. OpenRGB keeps no setting of its own for starting its server, so the switch is the Lights entry's (its
+# settings: "OpenRGB's SDK server: Start it with OpenRGB at login"), in the person's sparkystereolightsrc; on until switched off.
+server=--server
+if [ "$(kreadconfig6 --file sparkystereolightsrc --group OpenRGB --key Server --default true 2>/dev/null)" = false ]; then server=; fi
+# shellcheck disable=SC2086
+exec "${SPARKY_OPENRGB:-/usr/bin/openrgb}" --startminimized $server
