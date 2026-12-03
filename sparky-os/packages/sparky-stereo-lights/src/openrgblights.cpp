@@ -17,11 +17,15 @@
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QProcess>
+#include <QSocketNotifier>
 #include <QStandardPaths>
 #include <QtEndian>
 
+#include <cerrno>
+
 #include <functional>
 
+#include <sys/syscall.h>
 #include <unistd.h>
 
 using namespace OpenRgb;
@@ -181,7 +185,10 @@ OpenRgbLights::OpenRgbLights(QObject *parent)
 {
     m_lastProfile = settings().readEntry("LastProfile", QString());
     m_retry.setSingleShot(true);
-    connect(&m_retry, &QTimer::timeout, this, &OpenRgbLights::attempt);
+    // the interval's own attempt: someone looks only while the pop-up is open
+    connect(&m_retry, &QTimer::timeout, this, [this] {
+        attempt(m_popupOpen);
+    });
     m_versionWait.setSingleShot(true);
     m_versionWait.setInterval(2000);
     connect(&m_versionWait, &QTimer::timeout, this, [this] {
@@ -217,7 +224,9 @@ OpenRgbLights::OpenRgbLights(QObject *parent)
         dropConnection();
         // OpenRGB closed it: exited, or its server was stopped. One attempt tells which, a moment later (an OpenRGB that is
         // exiting is still in /proc for that moment)
-        QTimer::singleShot(1000, this, &OpenRgbLights::attempt);
+        QTimer::singleShot(1000, this, [this] {
+            attempt(true);
+        });
     });
     connect(EntrySettings::instance(), &EntrySettings::changed, this, [this] {
         if (m_handshakeDone) {
@@ -262,6 +271,7 @@ OpenRgbLights::OpenRgbLights(QObject *parent)
 OpenRgbLights::~OpenRgbLights()
 {
     m_socket.abort();
+    unwatchPid();
 }
 
 bool OpenRgbLights::active() const
@@ -403,13 +413,16 @@ void OpenRgbLights::poke()
     }
 }
 
-void OpenRgbLights::attempt()
+void OpenRgbLights::attempt(bool looked)
 {
     if (!m_active || !installed() || m_socket.state() != QAbstractSocket::UnconnectedState) {
         return;
     }
     m_retry.stop();
-    m_port = readPort();
+    m_attemptLooked = looked;
+    if (looked) {
+        m_port = readPort(); // the interval's own attempts reuse it: a port changed in OpenRGB is read at the next look
+    }
     m_socket.connectToHost(QStringLiteral("127.0.0.1"), quint16(m_port));
 }
 
@@ -432,7 +445,10 @@ void OpenRgbLights::refused()
     const QString before = state();
     m_tried = true;
     m_refused = true;
-    m_running = openRgbRunning();
+    // Refused while nobody looks and nothing happened: what is known stands. An OpenRGB found earlier is watched (its end
+    // wakes the entry), and a new one shows its own icon by the clock, which is an event (poke). So /proc is never read on
+    // the interval alone, however long OpenRGB stays away (a computer with no lights runs none all session).
+    m_running = m_attemptLooked ? openRgbRunning() : m_pid > 0;
     if (state() != before) {
         Q_EMIT changed();
     }
@@ -448,6 +464,7 @@ bool OpenRgbLights::openRgbRunning()
         return true;
     }
     m_pid = 0;
+    unwatchPid();
     const QStringList pids = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString &pid : pids) {
         bool number = false;
@@ -455,10 +472,48 @@ bool OpenRgbLights::openRgbRunning()
         if (number && isOpenRgb(pid, me)) {
             m_pid = value;
             m_pidSeen = now();
+            watchPid();
             return true;
         }
     }
     return false;
+}
+
+void OpenRgbLights::watchPid()
+{
+    // the kernel makes a pidfd readable when its process ends (pidfd_open(2), Linux 5.3): nothing is read while OpenRGB runs.
+    // The system call itself: glibc's <sys/pidfd.h> declares its wrapper without C linkage for C++ (measured: the link fails)
+    unwatchPid();
+    const int fd = int(syscall(SYS_pidfd_open, pid_t(m_pid), 0U));
+    if (fd < 0) {
+        qCWarning(LIGHTS) << "OpenRGB's process" << m_pid << "cannot be watched:" << qt_error_string(errno)
+                          << "- its end is seen at the next look at the entry";
+        return;
+    }
+    m_pidFd = fd;
+    m_pidNotifier = new QSocketNotifier(fd, QSocketNotifier::Read, this);
+    connect(m_pidNotifier, &QSocketNotifier::activated, this, [this] {
+        const QString before = state();
+        unwatchPid();
+        m_pid = 0;
+        m_running = false;
+        if (state() != before) {
+            Q_EMIT changed();
+        }
+    });
+}
+
+void OpenRgbLights::unwatchPid()
+{
+    if (m_pidNotifier) {
+        m_pidNotifier->setEnabled(false);
+        m_pidNotifier->deleteLater();
+        m_pidNotifier = nullptr;
+    }
+    if (m_pidFd >= 0) {
+        ::close(m_pidFd);
+        m_pidFd = -1;
+    }
 }
 
 int OpenRgbLights::readPort() const

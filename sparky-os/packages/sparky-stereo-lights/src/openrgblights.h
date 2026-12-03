@@ -10,6 +10,8 @@
 #include <QTcpSocket>
 #include <QTimer>
 
+class QSocketNotifier;
+
 class OpenRgbSettingsWriter;
 
 // The lights as OpenRGB has them, read and set through OpenRGB's own SDK server on this computer (127.0.0.1). This object
@@ -18,8 +20,11 @@ class OpenRgbSettingsWriter;
 //
 // It does no work while nothing changes: while connected it waits on the socket (OpenRGB's notices and the socket's own
 // disconnect tell it everything); while OpenRGB is out of reach it tries one connection per interval, slower while its
-// pop-up is closed, also at once when a tray item registers on the session bus (OpenRGB's own icon at its start), and it
-// reads /proc only after a refused connection, to tell "not running" from "running without its server".
+// pop-up is closed, also at once when a tray item registers on the session bus (OpenRGB's own icon at its start). It reads
+// /proc only after a refused connection that a person or an event caused (the pointer on the entry, the pop-up, a tray item
+// registering, OpenRGB closing the connection), to tell "not running" from "running without its server"; a refusal of the
+// timer's own attempt keeps what is known, and an OpenRGB once found is watched through a pidfd, which wakes the entry only
+// when that process ends.
 class OpenRgbLights : public QObject
 {
     Q_OBJECT
@@ -75,10 +80,12 @@ Q_SIGNALS:
     void changed();
 
 private:
-    void attempt();
+    void attempt(bool looked = true);
     void scheduleRetry();
     void refused();
     bool openRgbRunning();
+    void watchPid();
+    void unwatchPid();
     int readPort() const;
     void send(quint32 deviceId, quint32 packetId, const QByteArray &body = {});
     void onReadyRead();
@@ -111,6 +118,9 @@ private:
     bool m_tried = false; // at least one attempt has ended
     qint64 m_pid = 0; // OpenRGB's process, once /proc showed it
     qint64 m_pidSeen = 0;
+    int m_pidFd = -1; // a pidfd of m_pid: readable when that process ends
+    QSocketNotifier *m_pidNotifier = nullptr;
+    bool m_attemptLooked = true; // the attempt under way was caused by a person or an event, not by the interval alone
     qint64 m_startRequested = 0;
     quint32 m_protocol = 0;
     int m_port = 6742;

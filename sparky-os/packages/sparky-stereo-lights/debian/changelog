@@ -5,8 +5,9 @@ sparky-stereo-lights (0.2.0) unstable; urgency=medium
     languages in sparky-stereo-lights-common, with the one Hardware entry a person can choose instead of one entry for
     each job.
   * Lights: nothing is read on a timer. While OpenRGB's server answers, the entry waits for OpenRGB's own notices; while
-    it does not, one attempt per interval (2 s with the pop-up open, 60 s closed), and /proc is read only after an
-    attempt is refused.
+    it does not, one attempt per interval (2 s with the pop-up open, 60 s closed). /proc is read only after a refused
+    attempt that a person or an event caused, never on the interval alone; an OpenRGB once found is watched through a
+    pidfd, which wakes the entry only when that process ends.
   * Lights: "Start it with OpenRGB at login", the lasting switch for OpenRGB's SDK server (sparkystereolightsrc
     [OpenRGB] Server, on until switched off); with the server off the entry says so and offers to switch it on.
   * Lights at login: as they were when the session ended (the default), or as OpenRGB's own "Load Profile on Open"
