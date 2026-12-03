@@ -11,4 +11,7 @@ for entry in "${XDG_CONFIG_HOME:-$HOME/.config}"/autostart/*.desktop; do
 	case "$entry" in */sparky-stereo-openrgb.desktop) continue ;; esac
 	if grep -qis '^Exec=.*openrgb' "$entry" && ! grep -qis '^Hidden=true' "$entry"; then exit 0; fi
 done
-exec "${SPARKY_OPENRGB:-/usr/bin/openrgb}" --startminimized
+# --server: OpenRGB's own SDK server, which the panel's Lights entry talks to (queue row 602); OpenRGB binds it to 127.0.0.1, this
+# computer only, unless the person sets another host in OpenRGB's settings. Without it the entry can only say that OpenRGB runs
+# without its server.
+exec "${SPARKY_OPENRGB:-/usr/bin/openrgb}" --startminimized --server

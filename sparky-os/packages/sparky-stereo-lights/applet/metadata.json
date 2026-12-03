@@ -1,0 +1,38 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Daniel Ramos (Capitain Jack)"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "The lights OpenRGB controls: its profiles, on and off",
+        "Description[de]": "Die Beleuchtung, die OpenRGB steuert: Profile, ein und aus",
+        "Description[es]": "Las luces que controla OpenRGB: sus perfiles, encender y apagar",
+        "Description[fr]": "L'éclairage piloté par OpenRGB : ses profils, allumer et éteindre",
+        "Description[ja]": "OpenRGB が制御する照明：プロファイル、点灯と消灯",
+        "Description[ko]": "OpenRGB가 제어하는 조명: 프로파일, 켜기와 끄기",
+        "Description[pl]": "Oświetlenie sterowane przez OpenRGB: profile, włączanie i wyłączanie",
+        "Description[pt_BR]": "As luzes que o OpenRGB controla: perfis, acender e apagar",
+        "Description[zh_CN]": "由 OpenRGB 控制的灯光：配置文件、开灯和关灯",
+        "Description[zh_TW]": "由 OpenRGB 控制的燈光：配置文件、開燈和關燈",
+        "EnabledByDefault": true,
+        "Icon": "adjustrgb",
+        "License": "GPL-2.0+",
+        "Name": "Lights",
+        "Name[de]": "Beleuchtung",
+        "Name[es]": "Luces",
+        "Name[fr]": "Éclairage",
+        "Name[ja]": "照明",
+        "Name[ko]": "조명",
+        "Name[pl]": "Oświetlenie",
+        "Name[pt_BR]": "Luzes",
+        "Name[zh_CN]": "灯光",
+        "Name[zh_TW]": "燈光",
+        "Website": "https://sparkylinux.org"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-KDE-Keywords": "lights;rgb;openrgb;led;"
+}
