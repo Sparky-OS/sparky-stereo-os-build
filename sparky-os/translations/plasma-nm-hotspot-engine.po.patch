@@ -1,8 +1,8 @@
 diff --git a/po/de/plasmanetworkmanagement-kcm.po b/po/de/plasmanetworkmanagement-kcm.po
-index a25efe2..fc45ea6 100644
+index a25efe2..33a3c93 100644
 --- a/po/de/plasmanetworkmanagement-kcm.po
 +++ b/po/de/plasmanetworkmanagement-kcm.po
-@@ -298,3 +298,25 @@ msgstr "NetworkManager erlauben, Internetzugang und Anmeldeportale zu erkennen."
+@@ -298,3 +298,30 @@ msgstr "NetworkManager erlauben, Internetzugang und Anmeldeportale zu erkennen."
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "Die Verbindungsprüfung konnte nicht geändert werden: %1"
@@ -28,6 +28,11 @@ index a25efe2..fc45ea6 100644
 +msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
 +msgid "Turn on again after NetworkManager restarts"
 +msgstr "Nach einem Neustart von NetworkManager wieder einschalten"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after the computer wakes from sleep"
++msgid "Turn on again after the computer wakes"
++msgstr "Nach dem Aufwachen des Computers wieder einschalten"
 diff --git a/po/de/plasmanetworkmanagement-libs.po b/po/de/plasmanetworkmanagement-libs.po
 index edf611f..8e5df5d 100644
 --- a/po/de/plasmanetworkmanagement-libs.po
@@ -49,10 +54,10 @@ index edf611f..8e5df5d 100644
 +msgid "The setting could not be saved: %1"
 +msgstr "Die Einstellung konnte nicht gespeichert werden: %1"
 diff --git a/po/es/plasmanetworkmanagement-kcm.po b/po/es/plasmanetworkmanagement-kcm.po
-index 9460a16..f90d6db 100644
+index 9460a16..42421cf 100644
 --- a/po/es/plasmanetworkmanagement-kcm.po
 +++ b/po/es/plasmanetworkmanagement-kcm.po
-@@ -264,3 +264,25 @@ msgstr "Permitir que NetworkManager detecte el acceso a internet y los portales
+@@ -264,3 +264,30 @@ msgstr "Permitir que NetworkManager detecte el acceso a internet y los portales
  msgctxt "@option:check"
  msgid "Check internet connectivity"
  msgstr "Comprobar la conectividad a internet"
@@ -78,6 +83,11 @@ index 9460a16..f90d6db 100644
 +msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
 +msgid "Turn on again after NetworkManager restarts"
 +msgstr "Volver a encender tras reiniciarse NetworkManager"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after the computer wakes from sleep"
++msgid "Turn on again after the computer wakes"
++msgstr "Volver a encender cuando el equipo despierte"
 diff --git a/po/es/plasmanetworkmanagement-libs.po b/po/es/plasmanetworkmanagement-libs.po
 index d807112..7f12cac 100644
 --- a/po/es/plasmanetworkmanagement-libs.po
@@ -99,10 +109,10 @@ index d807112..7f12cac 100644
 +msgid "The setting could not be saved: %1"
 +msgstr "No se pudo guardar el ajuste: %1"
 diff --git a/po/fr/plasmanetworkmanagement-kcm.po b/po/fr/plasmanetworkmanagement-kcm.po
-index d8eb87a..bdfc565 100644
+index d8eb87a..e7b8682 100644
 --- a/po/fr/plasmanetworkmanagement-kcm.po
 +++ b/po/fr/plasmanetworkmanagement-kcm.po
-@@ -295,3 +295,25 @@ msgstr "Autoriser NetworkManager à détecter l’accès à Internet et les port
+@@ -295,3 +295,30 @@ msgstr "Autoriser NetworkManager à détecter l’accès à Internet et les port
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "Impossible de modifier la vérification de connectivité : %1"
@@ -128,6 +138,11 @@ index d8eb87a..bdfc565 100644
 +msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
 +msgid "Turn on again after NetworkManager restarts"
 +msgstr "Rallumer après un redémarrage de NetworkManager"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after the computer wakes from sleep"
++msgid "Turn on again after the computer wakes"
++msgstr "Rallumer au réveil de l'ordinateur"
 diff --git a/po/fr/plasmanetworkmanagement-libs.po b/po/fr/plasmanetworkmanagement-libs.po
 index 2d8a291..691ea82 100644
 --- a/po/fr/plasmanetworkmanagement-libs.po
@@ -149,10 +164,10 @@ index 2d8a291..691ea82 100644
 +msgid "The setting could not be saved: %1"
 +msgstr "Le réglage n'a pas pu être enregistré : %1"
 diff --git a/po/ja/plasmanetworkmanagement-kcm.po b/po/ja/plasmanetworkmanagement-kcm.po
-index c1d3bb8..de31c86 100644
+index c1d3bb8..66b86dd 100644
 --- a/po/ja/plasmanetworkmanagement-kcm.po
 +++ b/po/ja/plasmanetworkmanagement-kcm.po
-@@ -268,3 +268,25 @@ msgstr "NetworkManager にインターネット接続とキャプティブポー
+@@ -268,3 +268,30 @@ msgstr "NetworkManager にインターネット接続とキャプティブポー
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "接続確認の設定を変更できませんでした: %1"
@@ -178,6 +193,11 @@ index c1d3bb8..de31c86 100644
 +msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
 +msgid "Turn on again after NetworkManager restarts"
 +msgstr "NetworkManager の再起動後に再びオンにする"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after the computer wakes from sleep"
++msgid "Turn on again after the computer wakes"
++msgstr "コンピューターのスリープ復帰後に再びオンにする"
 diff --git a/po/ja/plasmanetworkmanagement-libs.po b/po/ja/plasmanetworkmanagement-libs.po
 index 4010ead..9ff7ea4 100644
 --- a/po/ja/plasmanetworkmanagement-libs.po
@@ -199,10 +219,10 @@ index 4010ead..9ff7ea4 100644
 +msgid "The setting could not be saved: %1"
 +msgstr "設定を保存できませんでした: %1"
 diff --git a/po/ko/plasmanetworkmanagement-kcm.po b/po/ko/plasmanetworkmanagement-kcm.po
-index 17d0253..3cfd1ed 100644
+index 17d0253..e0283d2 100644
 --- a/po/ko/plasmanetworkmanagement-kcm.po
 +++ b/po/ko/plasmanetworkmanagement-kcm.po
-@@ -289,3 +289,25 @@ msgstr "NetworkManager가 인터넷 접속과 캡티브 포털을 감지하도
+@@ -289,3 +289,30 @@ msgstr "NetworkManager가 인터넷 접속과 캡티브 포털을 감지하도
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "연결 확인 설정을 변경할 수 없습니다: %1"
@@ -228,6 +248,11 @@ index 17d0253..3cfd1ed 100644
 +msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
 +msgid "Turn on again after NetworkManager restarts"
 +msgstr "NetworkManager가 다시 시작된 뒤 다시 켜기"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after the computer wakes from sleep"
++msgid "Turn on again after the computer wakes"
++msgstr "컴퓨터가 절전에서 깨어난 뒤 다시 켜기"
 diff --git a/po/ko/plasmanetworkmanagement-libs.po b/po/ko/plasmanetworkmanagement-libs.po
 index db74902..4f4b8fe 100644
 --- a/po/ko/plasmanetworkmanagement-libs.po
@@ -249,10 +274,10 @@ index db74902..4f4b8fe 100644
 +msgid "The setting could not be saved: %1"
 +msgstr "설정을 저장할 수 없습니다: %1"
 diff --git a/po/pl/plasmanetworkmanagement-kcm.po b/po/pl/plasmanetworkmanagement-kcm.po
-index 4270aa4..474d9e3 100644
+index 4270aa4..bb09017 100644
 --- a/po/pl/plasmanetworkmanagement-kcm.po
 +++ b/po/pl/plasmanetworkmanagement-kcm.po
-@@ -291,3 +291,25 @@ msgstr "Zezwalaj NetworkManagerowi na wykrywanie dostępu do internetu i portali
+@@ -291,3 +291,30 @@ msgstr "Zezwalaj NetworkManagerowi na wykrywanie dostępu do internetu i portali
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "Nie można zmienić sprawdzania połączenia: %1"
@@ -278,6 +303,11 @@ index 4270aa4..474d9e3 100644
 +msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
 +msgid "Turn on again after NetworkManager restarts"
 +msgstr "Włącz ponownie po restarcie NetworkManagera"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after the computer wakes from sleep"
++msgid "Turn on again after the computer wakes"
++msgstr "Włącz ponownie po wybudzeniu komputera"
 diff --git a/po/pl/plasmanetworkmanagement-libs.po b/po/pl/plasmanetworkmanagement-libs.po
 index 80146a5..9219a33 100644
 --- a/po/pl/plasmanetworkmanagement-libs.po
@@ -299,10 +329,10 @@ index 80146a5..9219a33 100644
 +msgid "The setting could not be saved: %1"
 +msgstr "Nie można zapisać ustawienia: %1"
 diff --git a/po/pt_BR/plasmanetworkmanagement-kcm.po b/po/pt_BR/plasmanetworkmanagement-kcm.po
-index 0ab321c..04104a4 100644
+index 0ab321c..bcf1e5d 100644
 --- a/po/pt_BR/plasmanetworkmanagement-kcm.po
 +++ b/po/pt_BR/plasmanetworkmanagement-kcm.po
-@@ -290,3 +290,25 @@ msgstr "Permitir que o NetworkManager detecte acesso à internet e portais de au
+@@ -290,3 +290,30 @@ msgstr "Permitir que o NetworkManager detecte acesso à internet e portais de au
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "Não foi possível alterar a verificação de conectividade: %1"
@@ -328,6 +358,11 @@ index 0ab321c..04104a4 100644
 +msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
 +msgid "Turn on again after NetworkManager restarts"
 +msgstr "Ligar de novo depois que o NetworkManager reiniciar"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after the computer wakes from sleep"
++msgid "Turn on again after the computer wakes"
++msgstr "Ligar de novo quando o computador acordar"
 diff --git a/po/pt_BR/plasmanetworkmanagement-libs.po b/po/pt_BR/plasmanetworkmanagement-libs.po
 index e5b4d37..dd3048f 100644
 --- a/po/pt_BR/plasmanetworkmanagement-libs.po
@@ -349,10 +384,10 @@ index e5b4d37..dd3048f 100644
 +msgid "The setting could not be saved: %1"
 +msgstr "Não foi possível salvar a configuração: %1"
 diff --git a/po/zh_CN/plasmanetworkmanagement-kcm.po b/po/zh_CN/plasmanetworkmanagement-kcm.po
-index fb64a50..d59a2c9 100644
+index fb64a50..840801a 100644
 --- a/po/zh_CN/plasmanetworkmanagement-kcm.po
 +++ b/po/zh_CN/plasmanetworkmanagement-kcm.po
-@@ -265,3 +265,25 @@ msgstr "允许 NetworkManager 检测互联网访问和强制登录门户。"
+@@ -265,3 +265,30 @@ msgstr "允许 NetworkManager 检测互联网访问和强制登录门户。"
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "无法更改连接检查设置：%1"
@@ -378,6 +413,11 @@ index fb64a50..d59a2c9 100644
 +msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
 +msgid "Turn on again after NetworkManager restarts"
 +msgstr "NetworkManager 重启后重新开启"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after the computer wakes from sleep"
++msgid "Turn on again after the computer wakes"
++msgstr "计算机唤醒后重新开启"
 diff --git a/po/zh_CN/plasmanetworkmanagement-libs.po b/po/zh_CN/plasmanetworkmanagement-libs.po
 index 5f5fdc3..ad665d3 100644
 --- a/po/zh_CN/plasmanetworkmanagement-libs.po
@@ -399,10 +439,10 @@ index 5f5fdc3..ad665d3 100644
 +msgid "The setting could not be saved: %1"
 +msgstr "无法保存设置：%1"
 diff --git a/po/zh_TW/plasmanetworkmanagement-kcm.po b/po/zh_TW/plasmanetworkmanagement-kcm.po
-index 392a038..9ae7cf6 100644
+index 392a038..5a0c6b8 100644
 --- a/po/zh_TW/plasmanetworkmanagement-kcm.po
 +++ b/po/zh_TW/plasmanetworkmanagement-kcm.po
-@@ -287,3 +287,25 @@ msgstr "允許 NetworkManager 偵測網際網路存取和強制登入入口網
+@@ -287,3 +287,30 @@ msgstr "允許 NetworkManager 偵測網際網路存取和強制登入入口網
  msgctxt "@info"
  msgid "Could not change connectivity checking: %1"
  msgstr "無法變更連線檢查設定：%1"
@@ -428,6 +468,11 @@ index 392a038..9ae7cf6 100644
 +msgctxt "@option:check The hotspot comes back by itself after NetworkManager restarts"
 +msgid "Turn on again after NetworkManager restarts"
 +msgstr "NetworkManager 重新啟動後重新開啟"
++
++#: kcms/kcm_connections/qml/ConfigurationDialog.qml
++msgctxt "@option:check The hotspot comes back by itself after the computer wakes from sleep"
++msgid "Turn on again after the computer wakes"
++msgstr "電腦喚醒後重新開啟"
 diff --git a/po/zh_TW/plasmanetworkmanagement-libs.po b/po/zh_TW/plasmanetworkmanagement-libs.po
 index 8f59bc2..5dcbdb0 100644
 --- a/po/zh_TW/plasmanetworkmanagement-libs.po

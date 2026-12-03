@@ -1,0 +1,10 @@
+#!/bin/sh
+# Sparky Stereo OS (row 1016): systemd-sleep(8) runs this with "pre" right before the computer sleeps and "post" right
+# after it wakes. NetworkManager takes a hotspot down for the sleep, and its dispatcher may only tell the hotspot's
+# engine after the wake; so before the sleep a hotspot that is up is marked to come back, and after the wake it does,
+# with the same choice, said in one sentence (or the person is told why not).
+case $1 in
+pre) exec /usr/bin/sparky-stereo-hotspot sleep-pre ;;
+post) exec /usr/bin/sparky-stereo-hotspot sleep-post ;;
+esac
+exit 0

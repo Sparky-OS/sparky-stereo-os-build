@@ -32,6 +32,16 @@ The unit:
 
 Every sentence goes through the problems engine (`sparky-stereo-problems`), kept for this boot with its severity and cleared by the hotspot's own check (a device joined, the hotspot stopped), in the ten languages.
 
+## When it goes down without anyone's stop
+
+A hotspot that was up comes back by itself with the same choice, and one sentence says so, after NetworkManager restarts (an update), after the computer wakes from sleep, and after NetworkManager crashed and systemd restarted it; where it cannot, the person is told at once what happened and the one thing to do. A stop by the person, the network applet or the last device that asked is never undone, nor is networking switched off or a shutdown. Each case is told apart where it happens:
+
+- a restart: the dispatcher's `down` while NetworkManager's unit is not active, or runs another process than when the hotspot came up (`nm-down`);
+- a sleep: logind's `PreparingForSleep` at that `down`, or, since the dispatcher may get to the `down` only after the wake, the mark systemd-sleep's hook leaves right before the kernel sleeps (`/usr/lib/systemd/system-sleep/sparky-stereo-hotspot`, `sleep-pre`; after the wake `sleep-post` starts the return);
+- a crash: no `down` comes at all; the drop-in `/usr/lib/systemd/system/NetworkManager.service.d/sparky-stereo-hotspot.conf` runs `nm-stopped` after NetworkManager stops, and it acts only when systemd's `SERVICE_RESULT` is not `success`.
+
+`sparky-stereo-hotspot-return@IFACE.service` brings it back. The person's switches, in the hotspot's settings: "Turn on again after NetworkManager restarts" (`set-return`, which covers a crash) and "Turn on again after the computer wakes" (`set-wake`), both on by default, kept in `/var/lib/sparky-stereo-hotspot/settings`.
+
 ## Power saving
 
 Daniel, 2026-11-30: power saving makes no sense while the hotspot is up, "so, as long as it's only disabled on the hotspot, that's it".
@@ -52,7 +62,8 @@ The width: with the edition's network-manager (its version carries `+stereo3d`, 
 ## Files
 
 - `/usr/bin/sparky-stereo-hotspot`, `/usr/libexec/sparky-stereo-hotspot/pkexec-hotspot` (start, stop and cable only)
-- `/usr/lib/NetworkManager/dispatcher.d/90-sparky-stereo-hotspot`, `/usr/lib/systemd/system/sparky-stereo-hotspot@.service`
+- `/usr/lib/NetworkManager/dispatcher.d/90-sparky-stereo-hotspot`, `/usr/lib/systemd/system/sparky-stereo-hotspot@.service`, `/usr/lib/systemd/system/sparky-stereo-hotspot-return@.service`
+- `/usr/lib/systemd/system/NetworkManager.service.d/sparky-stereo-hotspot.conf`, `/usr/lib/systemd/system-sleep/sparky-stereo-hotspot`
 - `/usr/share/polkit-1/actions/org.sparkylinux.sparkystereo.hotspot.policy`, `/usr/lib/tmpfiles.d/sparky-stereo-hotspot.conf`
 - `/usr/lib/systemd/catalog/sparky-stereo-hotspot.*.catalog`: the messages, from `lang/`
 

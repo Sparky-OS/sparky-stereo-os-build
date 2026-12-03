@@ -18,7 +18,11 @@
 #                                             flags, the kept sentences; changes nothing; never stops at a step
 #   station-step.sh restart IFACE             (continuation 6) with a hotspot up and a phone joined: NetworkManager
 #                                             restarted as its upgrade does; before and after, what the engine says, the
-#                                             access point, the life and the kept sentences; waits up to 90 s for it back
+#                                             access point, the life and the kept sentences; waits up to 120 s for it back
+#   station-step.sh sleep IFACE [SECONDS]     (continuation 7) the same around a suspend through logind, the computer
+#                                             woken by its own clock after SECONDS (default 60)
+#   station-step.sh crash IFACE               (continuation 7) the same around NetworkManager killed (systemd restarts
+#                                             it, as after a crash)
 #   station-step.sh stop IFACE                the test hotspot the engine started stops (its rules go with it) and the
 #                                             step's secret is removed; a saved hotspot is stopped with nmcli as usual
 # Run as root. Output names no network of Daniel's, no address and no secret.
@@ -26,7 +30,7 @@ set -uo pipefail
 S=/var/lib/sparky-lanes/hotspot-links-the-phone-1016
 STEP=/run/sparky-stereo-hotspot-step
 TEST_NAME=Sparky-hotspot-test
-cmd=${1:?dry-run, saved, start, peer-lines, look, restart or stop}
+cmd=${1:?dry-run, saved, start, peer-lines, look, restart, sleep, crash or stop}
 iface=${2:?the Wi-Fi interface}
 case $iface in *[!A-Za-z0-9._-]*) echo "not an interface name: $iface" >&2; exit 2 ;; esac
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 2; }
@@ -88,14 +92,24 @@ look)
 	echo "== the unit's journal"
 	journalctl -b --no-pager -u "sparky-stereo-hotspot@$iface.service" | tail -n 20
 	;;
-restart)
+restart | sleep | crash)
 	installed
 	ap() { iw dev "$iface" info 2>/dev/null | sed -n 's/.*channel \([0-9]*\) .*width: \([0-9]*\) MHz.*/channel \1, \2 MHz/p'; }
 	echo "== before: NetworkManager $(systemctl show -p MainPID --value NetworkManager.service), access point: $(ap)"
 	sparky-stereo-hotspot status --iface "$iface" | grep -E '^(state|channel|width|kind)=|^say='
 	t0=$(date +%s)
-	systemctl restart NetworkManager.service
-	for _ in $(seq 1 90); do iw dev "$iface" info 2>/dev/null | grep -q "type AP" && break; sleep 1; done
+	case $cmd in
+	restart) systemctl restart NetworkManager.service ;;
+	sleep)
+		# a suspend as a person's (through logind), the computer woken by its clock after ${3:-60} s
+		echo 0 >/sys/class/rtc/rtc0/wakealarm; echo "+${3:-60}" >/sys/class/rtc/rtc0/wakealarm
+		n0=$(journalctl -k -b --no-pager | grep -c 'PM: suspend exit')
+		systemctl suspend
+		for _ in $(seq 1 $(( ${3:-60} + 120 ))); do [ "$(journalctl -k -b --no-pager | grep -c 'PM: suspend exit')" -gt "$n0" ] && break; sleep 1; done
+		echo "== woke: $(journalctl -k -b --no-pager | grep -c 'PM: suspend exit') suspend exits since boot" ;;
+	crash) kill -s KILL "$(systemctl show -p MainPID --value NetworkManager.service)" ;;
+	esac
+	for _ in $(seq 1 120); do iw dev "$iface" info 2>/dev/null | grep -q "type AP" && nmcli -t -f DEVICE connection show --active 2>/dev/null | grep -qx "$iface" && break; sleep 1; done
 	sleep 5
 	echo "== after $(( $(date +%s) - t0 )) s: NetworkManager $(systemctl show -p MainPID --value NetworkManager.service), access point: $(ap)"
 	echo "the hotspot's life: $(systemctl is-active "sparky-stereo-hotspot@$iface.service")"

@@ -542,6 +542,36 @@ pub const Bus = struct {
         return reason;
     }
 
+    // NetworkManager's own state (NMState): 10 is asleep, which it is while the computer sleeps and also while a person
+    // has switched networking off; 0 when it cannot be read
+    pub fn managerState(self: *Bus) u32 {
+        return self.getU32(NM_PATH, NM, "State") catch 0;
+    }
+
+    // NetworkManager's NetworkingEnabled: false when a person switched networking off (it stays true while the computer
+    // sleeps); false when it cannot be read
+    pub fn networkingEnabled(self: *Bus) bool {
+        return self.getBool(NM_PATH, NM, "NetworkingEnabled") catch false;
+    }
+
+    // logind's PreparingForSleep or PreparingForShutdown (org.freedesktop.login1.Manager, logind.conf(5) and
+    // org.freedesktop.login1(5)): true from its PrepareForSleep(true) or PrepareForShutdown(true) until the matching
+    // false; null when logind does not answer
+    pub fn logindPreparing(self: *Bus, name: [*:0]const u8) ?bool {
+        var e = sys.BusError{};
+        var v: c_int = 0;
+        if (sys.sd_bus_get_property_trivial(self.bus, "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", name, &e, 'b', &v) < 0) {
+            sys.sd_bus_error_free(&e);
+            return null;
+        }
+        return v != 0;
+    }
+
+    // The profile UUID of an active connection, "" when it cannot be read
+    pub fn activeUuid(self: *Bus, active: []const u8) []const u8 {
+        return self.getString(NM, active, ACTIVE, "Uuid") catch "";
+    }
+
     // The active connection on this device with this profile UUID, or null
     pub fn activeByUuid(self: *Bus, uuid: []const u8) ?[]const u8 {
         const list = self.getPaths(NM_PATH, NM, "ActiveConnections") catch return null;
@@ -581,6 +611,26 @@ pub const Bus = struct {
             return 0;
         }
         return v;
+    }
+
+    // Asks systemd to start or stop a unit without waiting for its job (org.freedesktop.systemd1.Manager StartUnit or
+    // StopUnit, mode "replace"), as systemctl --no-block does
+    pub fn unitJob(self: *Bus, member: [*:0]const u8, unit: []const u8) bool {
+        var m: ?*anyopaque = null;
+        if (sys.sd_bus_message_new_method_call(self.bus, &m, "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", member) < 0 or m == null) return false;
+        defer _ = sys.sd_bus_message_unref(m);
+        const u = self.z(unit) catch return false;
+        if (sys.sd_bus_message_append_basic(m.?, 's', u.ptr) < 0) return false;
+        if (sys.sd_bus_message_append_basic(m.?, 's', "replace") < 0) return false;
+        var e = sys.BusError{};
+        var reply: ?*anyopaque = null;
+        if (sys.sd_bus_call(self.bus, m.?, 10_000_000, &e, &reply) < 0) {
+            self.last_error = if (e.message) |msg| (self.a.dupe(u8, std.mem.span(msg)) catch "") else "";
+            sys.sd_bus_error_free(&e);
+            return false;
+        }
+        _ = sys.sd_bus_message_unref(reply);
+        return true;
     }
 
     // Does NetworkManager answer on the bus now?

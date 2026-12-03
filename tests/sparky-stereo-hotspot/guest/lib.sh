@@ -2,7 +2,10 @@
 # Helpers of row 1016's proof guest. The air is mac80211_hwsim: phy0's wlan0 is the card NetworkManager manages; the
 # other radios go to network namespaces: "far" holds the other networks (hostapd), "phone" the device that joins
 # (wpa_supplicant). Nothing here names a real network or device; test names and test passphrases only.
-R=/results/${SCEN:?}
+# hs1016.local=1 (guest-run.sh with RESULT_DISK=1): the results stay in the guest's memory during the case and go to a
+# second virtio disk at its end, because the 9p share does not survive a suspend (virtio-9p has no restore, and QEMU
+# resets the devices at an S3 wake-up)
+if grep -qw 'hs1016.local=1' /proc/cmdline; then HS1016_LOCAL=1; R=/run/results/${SCEN:?}; else HS1016_LOCAL=; R=/results/${SCEN:?}; fi
 mkdir -p "$R"
 LOG=$R/proof.log
 export R LOG
@@ -66,11 +69,19 @@ uplink() {
 	ip route add default via 198.51.100.1 dev up0 2>/dev/null || :
 }
 
-end_guest() { sync; systemctl poweroff --no-block; }
+end_guest() {
+	if [ "$HS1016_LOCAL" = 1 ]; then
+		tar -c -C /run/results "$SCEN" | dd of=/dev/vdb bs=1M oflag=direct 2>/dev/null
+		echo "results written to the results disk ($(du -sk "$R" | cut -f1) KiB)"
+		# the 9p shares are gone after a suspend and a normal shutdown waits on them for ever: power off at once
+		sync; systemctl poweroff -ff
+	fi
+	sync; systemctl poweroff --no-block
+}
 
 # ---- row 1016's package and the requests that start a hotspot
 install_pkg() {
-	dpkg -i /stage/sparky-stereo-hotspot_*_amd64.deb >"$R/install.txt" 2>&1
+	dpkg -i "${STAGE_DIR:-/stage}"/sparky-stereo-hotspot_*_amd64.deb >"$R/install.txt" 2>&1
 	check "package installed" dpkg-query -W sparky-stereo-hotspot
 }
 # hs_start NAME OUTFILE [CHANNEL]: the network applet's request after row 1016 (the start program, as root)
@@ -176,6 +187,44 @@ EOS
 	chmod 0755 /etc/NetworkManager/dispatcher.d/01-hs1016-log
 }
 # probe_unit_on: a unit wanted by NetworkManager.service, to see whether a restart of NetworkManager starts it
+# continuation 7: the dispatcher's events with what a suspend and a crash leave visible at that moment: NetworkManager's
+# own State (10 is asleep), logind's PreparingForSleep, and the device's state and reason (37 is sleeping)
+disp_log_sleep_on() {
+	cat >/etc/NetworkManager/dispatcher.d/01-hs1016-log <<'EOS'
+job=$(systemctl list-jobs --no-legend 2>/dev/null | awk '$2 == "NetworkManager.service" { print $3 }')
+nmstate=$(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager State 2>/dev/null | cut -d' ' -f2)
+sleeping=$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager PreparingForSleep 2>/dev/null | cut -d' ' -f2)
+dev=$(busctl call org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager GetDeviceByIpIface s "$1" 2>/dev/null | cut -d'"' -f2)
+reason=$([ -n "$dev" ] && busctl get-property org.freedesktop.NetworkManager "$dev" org.freedesktop.NetworkManager.Device StateReason 2>/dev/null | cut -d' ' -f2-)
+echo "$(date +%s.%N) event=$2 iface=$1 uuid=${CONNECTION_UUID:-} id=${CONNECTION_ID:-} NetworkManager=$(systemctl show -P ActiveState NetworkManager.service) pid=$(systemctl show -P MainPID NetworkManager.service) job=${job:-none} nm-state=${nmstate:-?} preparing-for-sleep=${sleeping:-?} device-state-reason=${reason:-?}" >>/run/hs1016-dispatcher.log
+EOS
+	chmod 0755 /etc/NetworkManager/dispatcher.d/01-hs1016-log
+}
+# a suspend as a person's: logind's suspend (so NetworkManager hears PrepareForSleep), woken by the clock after $1 s
+sleep_wake() {
+	local n0 b0 b1
+	n0=$(journalctl -k -b --no-pager | grep -c 'PM: suspend exit')
+	echo "$(date +%s.%N) suspend $2" >>/run/hs1016-dispatcher.log
+	echo 0 >/sys/class/rtc/rtc0/wakealarm 2>/dev/null
+	echo "+$1" >/sys/class/rtc/rtc0/wakealarm
+	b0=$(cut -d' ' -f1 /proc/uptime)
+	systemctl suspend
+	# systemctl returns once the job is queued; the guest is back when the kernel says so once more
+	wait_for $(($1 + 90)) sh -c '[ "$(journalctl -k -b --no-pager | grep -c "PM: suspend exit")" -gt '"$n0"' ]' || :
+	b1=$(cut -d' ' -f1 /proc/uptime)
+	echo "$(date +%s.%N) woke $2 (uptime $b0 -> $b1; suspend exits $n0 -> $(journalctl -k -b --no-pager | grep -c 'PM: suspend exit'))" >>/run/hs1016-dispatcher.log
+	wait_for 30 sh -c 'nmcli -t general status >/dev/null 2>&1'
+}
+# NetworkManager killed (a crash), restarted by systemd as its unit says
+nm_crash() {
+	local pid
+	pid=$(systemctl show -P MainPID NetworkManager.service)
+	echo "$(date +%s.%N) kill -$1 $pid $2 (Restart=$(systemctl show -P Restart NetworkManager.service))" >>/run/hs1016-dispatcher.log
+	kill -s "$1" "$pid"
+	wait_for 60 sh -c '[ "$(systemctl show -P MainPID NetworkManager.service)" != "'"$pid"'" ] && [ "$(systemctl show -P MainPID NetworkManager.service)" != 0 ]'
+	wait_for 30 sh -c 'nmcli -t general status >/dev/null 2>&1'
+	echo "$(date +%s.%N) NetworkManager back as $(systemctl show -P MainPID NetworkManager.service) after $2 (result of the old: $(journalctl -b -u NetworkManager.service --no-pager | grep -o 'Main process exited.*\|Failed with result.*' | tail -2 | tr '\n' ' '))" >>/run/hs1016-dispatcher.log
+}
 probe_unit_on() {
 	cat >/etc/systemd/system/hs1016-probe.service <<'EOS'
 [Unit]
