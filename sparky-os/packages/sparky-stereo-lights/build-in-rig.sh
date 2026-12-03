@@ -3,14 +3,16 @@
 # build-in-rig.sh IMAGE WORK: configure, build, test and install (DESTDIR) the Lights entry in a throwaway container of the rig image
 # (the edition's Qt, KDE Frameworks and Plasma), as the calling user, network off. WORK gets build/, install/ and the logs.
 # The catalogues are made first from tools/make-po.py, and the template extracted from the sources is checked against them.
+# Env: DOCKER_HOST, CONTAINER_IDS (a file the container's ID is added to before it is removed).
 set -euo pipefail
 IMAGE=${1:?rig image}; WORK=${2:?work folder}
+: "${CONTAINER_IDS:?a file to record the container ID in}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$WORK"
 python3 -I "$HERE/tools/make-po.py" "$HERE/po"
 c=tray602-build-$$
-docker run --rm --name "$c" --ulimit core=1 --cpus 4 --network none --user "$(id -u):$(id -g)" -e HOME="$WORK" \
-	-v "$HERE:/srcl:ro" -v "$WORK:$WORK" "$IMAGE" bash -c "
+docker create --name "$c" --ulimit core=1 --cpus 4 --network none --user "$(id -u):$(id -g)" -e HOME="$WORK" \
+	--mount "type=bind,src=$HERE,dst=/srcl,readonly" --mount "type=bind,src=$WORK,dst=$WORK" "$IMAGE" bash -c "
 set -e
 rm -rf '$WORK/build' '$WORK/install'
 cd /srcl && xgettext --from-code=UTF-8 -C --kde -ci18n -ki18n:1 -ki18nc:1c,2 -ki18np:1,2 -ki18ncp:1c,2,3 -kI18N_NOOP:1 \
@@ -22,4 +24,8 @@ grep -c -i 'warning' '$WORK/ninja.log' | sed 's/^/compiler warnings: /'
 QT_QPA_PLATFORM=offscreen ctest --test-dir '$WORK/build' --output-on-failure
 DESTDIR='$WORK/install' ninja -C '$WORK/build' install > '$WORK/install.log'
 find '$WORK/install' -type f | sed 's#^$WORK/install##' | sort > '$WORK/files.txt'
-wc -l < '$WORK/files.txt' | sed 's/^/installed files: /'"
+wc -l < '$WORK/files.txt' | sed 's/^/installed files: /'" > /dev/null
+docker inspect -f '{{.Id}}' "$c" >> "$CONTAINER_IDS"
+status=0; docker start -a "$c" || status=$?
+docker rm -f "$c" > /dev/null
+exit "$status"

@@ -7,7 +7,7 @@ Queue row 602, milestone 1: no Debian packaging yet.
 
 ## Build and test
 
-`build-in-rig.sh IMAGE WORK` configures, builds, runs the tests and installs into `WORK/install` inside a container of the rig image (the edition's Qt, KDE Frameworks and Plasma), after writing the ten catalogues from `tools/make-po.py` and checking every extracted string against them.
+`build-in-rig.sh IMAGE WORK` (with `DOCKER_HOST` and `CONTAINER_IDS`, the file its container's ID is recorded in) configures, builds, runs the tests and installs into `WORK/install` inside a container of the rig image (the edition's Qt, KDE Frameworks and Plasma), after writing the ten catalogues from `tools/make-po.py` and checking every extracted string against them.
 
 - `tests/protocoltest.cpp`: the SDK's packets and OpenRGB 1.0's controller blocks recorded from its server (`tests/fixtures`, protocol 6 and 4).
 - `tests/openrgb-sdk.py`: an independent SDK client (`state`, `set`, `save`, `load`, `record`) used by the proofs to read what OpenRGB holds.
