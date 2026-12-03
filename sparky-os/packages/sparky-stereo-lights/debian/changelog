@@ -18,6 +18,7 @@ sparky-stereo-lights (0.2.0) unstable; urgency=medium
     says. Off is put back by the entry whatever colours OpenRGB shows, and kept as the state only once OpenRGB has set
     colours (it starts every device black, and most of its drivers never read the lights' own colours).
   * Graphics card: the name, temperature, fan, power against the limit and LACT's profiles of each card, read from
-    LACT's service socket only; Start LACT's service, and the group to join when the account cannot reach it.
+    LACT's service socket only; Start LACT's service, and the group to join when the account cannot reach it. With
+    more than one card the tooltip gives each card its name and temperature, since Plasma's tooltip shows eight lines.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 03 Dec 2026 15:00:00 -0300

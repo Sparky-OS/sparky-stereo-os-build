@@ -62,6 +62,12 @@ QtObject {
         if (card.cards.length === 0) {
             return i18nd("plasma_applet_org.sparky.stereo.lights", "LACT found no graphics card.");
         }
+        // Plasma's tooltip shows at most 8 lines of this text (DefaultToolTip.qml, maximumLineCount) and drops the rest without
+        // a sign: with two cards their eight readings and long names do not fit, so each card gets one line, its name and its
+        // temperature; the pop-up has every reading
+        if (card.cards.length > 1) {
+            return card.cards.map(c => temperature(c).length > 0 ? line(c.name, temperature(c)) : c.name).join("\n");
+        }
         let lines = [];
         for (const c of card.cards) {
             lines = lines.concat(cardLines(c));
