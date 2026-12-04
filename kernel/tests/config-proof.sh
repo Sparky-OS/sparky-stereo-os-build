@@ -16,8 +16,8 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 OUT=${1:-${SPARKY_SCRATCH:?}/linux-stereo3d-config-proof}
 [ $# -gt 0 ] && shift
 FLAVOURS=${*:-base v3 rt}
-TAG=${TAG:-v7.3.4}
-TAG_COMMIT=${TAG_COMMIT:-7595a62d45ee1a2297eafa5f2ef5d0a45142d84d}
+TAG=${TAG:-v7.3.7}
+TAG_COMMIT=${TAG_COMMIT:-c75c928bb4af01748aa107d9fb254e7ac79c49a9}
 SERIES=${SERIES:-$HERE/series}
 IMAGE=${IMAGE:-sparky-kernel-build:1}
 docker image inspect "$IMAGE" >/dev/null 2>&1 || "$HERE/../tools/https-only-build.sh" --platform linux/amd64 -t "$IMAGE" "$HERE/docker"
@@ -37,7 +37,7 @@ rc=0
 for f in $FLAVOURS; do
     rm -rf /out/$f; mkdir -p /out/$f
     sh /series/apply-series.sh /tmp/src $( [ "$f" = base ] || echo "$f" ) >/out/$f/series.log
-    case "$f" in rt) B=/kernel/config/debian-7.2.11-rt-amd64.config;; *) B=/kernel/config/debian-7.2.11-amd64.config;; esac
+    case "$f" in rt) B=/kernel/config/debian-7.3.6-rt-amd64.config;; *) B=/kernel/config/debian-7.3.6-amd64.config;; esac
     mkdir -p /out/$f/deb-only && cp "$B" /out/$f/deb-only/.config && make -s O=/out/$f/deb-only olddefconfig
     sh /kernel/configure.sh "$f" /out/$f >/out/$f/configure.log 2>&1 || rc=1
     FR="/kernel/config/sparky-stereo.config"; [ -f /kernel/config/flavour-$f.config ] && FR="$FR /kernel/config/flavour-$f.config"

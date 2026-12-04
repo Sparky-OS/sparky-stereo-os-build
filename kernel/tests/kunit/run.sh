@@ -17,5 +17,13 @@ docker run --rm ${NAME:+--name "$NAME"} --ulimit core=1 --platform linux/amd64 -
 	--device /dev/kvm --group-add "$(getent group kvm | cut -d: -f3)" \
 	-v "$SRC":/src:ro -v "$B":/b -v "$K":/k.kunitconfig:ro -v "$(dirname "$LOG")":/out "${IMAGE:?an image with the kernel build tools and qemu-system-x86}" \
 	sh -c "cd /src && python3 tools/testing/kunit/kunit.py run --arch=x86_64 --build_dir=/b --kunitconfig=/k.kunitconfig \
-		--jobs=${JOBS:-4} --raw_output=kunit > /out/$(basename "$LOG") 2>&1; echo exit=\$? >> /out/$(basename "$LOG")"
-tail -3 "$LOG"
+		--jobs=${JOBS:-4} --raw_output=kunit > /out/$(basename "$LOG") 2>&1; echo exit=\$? >> /out/$(basename "$LOG"); \
+		python3 tools/testing/kunit/kunit.py parse /out/$(basename "$LOG") > /dev/null 2>&1; echo parse=\$? >> /out/$(basename "$LOG")"
+tail -4 "$LOG"
+# With --raw_output, kunit.py's run treats the results as one passing test (parse_tests(): "Treat unparsed results as one passing
+# test"), so its status (exit=N) is the build's and the boot's only; the tree's own parser judges the tests (parse=N, 1 when a case
+# failed or crashed or none ran). Both must be 0; a missing status line counts as a failure.
+rc=$(sed -n 's/^exit=\([0-9][0-9]*\)$/\1/p' "$LOG" | tail -1)
+[ "${rc:-1}" = 0 ] || exit "${rc:-1}"
+prc=$(sed -n 's/^parse=\([0-9][0-9]*\)$/\1/p' "$LOG" | tail -1)
+exit "${prc:-1}"
