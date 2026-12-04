@@ -25,8 +25,22 @@ SOURCE_DATE_RFC2822=$(python3 "$REPRO" rfc2822 "$SOURCE_DATE_EPOCH")
 export SOURCE_DATE_RFC2822
 mkdir /work
 cd /work
-apt-get source --download-only --only-source "pipewire=$DEBV"
-dscverify --keyring /usr/share/keyrings/debian-keyring.gpg "pipewire_$DEBV.dsc"
+DSC=pipewire_${DEBV#*:}.dsc
+if [ -n "${PIPEWIRE_DIR:-}" ]; then
+    # a PipeWire Debian's archive does not carry (the edition's own): its .dsc and the files it names, checksums verified
+    cp "$PIPEWIRE_DIR/$DSC" .
+    sed -n '/^Files:/,/^[^ ]/s/^ [0-9a-f]* [0-9]* //p' "$DSC" | while read -r file; do cp "$PIPEWIRE_DIR/$file" .; done
+    dscverify --no-sig-check "$DSC"
+    # the plugin's exact Depends names that PipeWire's libspa-0.2-bluetooth: the link gate solves it from its packages
+    find "$PIPEWIRE_DIR" -maxdepth 1 \( -name "*_${DEBV#*:}_amd64.deb" ! -name '*-dbgsym_*' -o \
+        -name "*_${DEBV#*:}_all.deb" \) | sort >/work/pipewire-siblings.txt
+    grep -q "/libspa-0.2-bluetooth_${DEBV#*:}_amd64.deb\$" /work/pipewire-siblings.txt
+    export SPARKY_LC_SIBLINGS_FILE=/work/pipewire-siblings.txt
+else
+    apt-get source --download-only --only-source "pipewire=$DEBV"
+    dscverify --keyring /usr/share/keyrings/debian-keyring.gpg "$DSC"
+fi
+sha256sum "$DSC" >/out/pipewire-source.sha256
 mkdir source
 python3 - <<'PY'
 from pathlib import Path
@@ -53,15 +67,15 @@ assert len(pins) == 1 and len(named) == 1, (pins, named)
 text = text.replace(pins[0], f"libspa-0.2-bluetooth (= {os.environ['DEBV']})")
 control.write_text(text.replace(named[0], f'AAC codec plugin for PipeWire {upstream},'))
 shutil.copy2(archive, root / archive.name.replace('pipewire_', 'pipewire-bluez5-codec-aac_', 1))
-shutil.copy2(root / f"pipewire_{os.environ['DEBV']}.dsc",
+shutil.copy2(root / f"pipewire_{os.environ['DEBV'].split(':')[-1]}.dsc",
              root / 'source/debian/upstream-source.dsc')
 PY
 cd source
-if [ "$(dpkg-parsechangelog -S Version)" != "$DEBV+aac2" ]; then
-    dch --date "$SOURCE_DATE_RFC2822" --newversion "$DEBV+aac2" --distribution UNRELEASED \
+if [ "$(dpkg-parsechangelog -S Version)" != "${CODECV:?}" ]; then
+    dch --date "$SOURCE_DATE_RFC2822" --newversion "$CODECV" --distribution UNRELEASED \
         "Rebuild the AAC plugin against PipeWire $DEBV."
 fi
-PYTHONPATH=/toolkit python3 -m lean.debian_prepare . "$DEBV+aac2+lc1" --toolkit /toolkit
+PYTHONPATH=/toolkit python3 -m lean.debian_prepare . "$CODECV+lc1" --toolkit /toolkit
 apt-get -y --no-install-recommends build-dep /work/source
 # the link and start gate of lean.debhelper runs in a bubblewrap root
 apt-get -y --no-install-recommends install bubblewrap
@@ -70,10 +84,12 @@ useradd --create-home --uid 1000 builder
 mkdir -p "${SPARKY_LC_SCRATCH:?}"
 chown -R builder:builder /work
 runuser -u builder -- env SPARKY_LC_ARCHIVE_CONFIG="${SPARKY_LC_ARCHIVE_CONFIG:?}" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
-    ${SPARKY_LC_PREVIOUS_DIR:+SPARKY_LC_PREVIOUS_DIR="$SPARKY_LC_PREVIOUS_DIR"} dpkg-buildpackage -us -uc -j4
+    ${SPARKY_LC_PREVIOUS_DIR:+SPARKY_LC_PREVIOUS_DIR="$SPARKY_LC_PREVIOUS_DIR"} \
+    ${SPARKY_LC_SIBLINGS_FILE:+SPARKY_LC_SIBLINGS_FILE="$SPARKY_LC_SIBLINGS_FILE"} dpkg-buildpackage -us -uc -j4
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_*.deb
 cp .sparky-lc/source.json /out/native-source.json
 tar -cJf /out/native-authored-evidence.tar.xz .sparky-lc
+[ ! -e /work/pipewire-siblings.txt ] || cp /work/pipewire-siblings.txt /out/
 cp /work/pipewire-bluez5-codec-aac_*.dsc /work/pipewire-bluez5-codec-aac_*.tar.* \
     /work/*+lc1_*.deb /work/*+lc1_*.buildinfo /work/*+lc1_*.changes /work/*+lc1_*.sparky-build.json /out/
 chown -R "$HOSTID" /out

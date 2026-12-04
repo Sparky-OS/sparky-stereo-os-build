@@ -3,18 +3,20 @@
 /*
  * Checks the edition's PipeWire AAC codec plugin (pipewire-bluez5-codec-aac) against the PipeWire it is installed with,
  * without a Bluetooth device: PipeWire's own SPA loader loads the plugin as the Bluetooth monitor's codec loader does
- * (spa/plugins/bluez5/codec-loader.c), and the codec's own encode and decode functions carry a test tone.
+ * (spa/plugins/bluez5/codec-loader.c), and the codec's own encode and decode functions carry a test tone. The same
+ * checks run on PipeWire's own SBC and SBC-XQ (libspa-codec-bluez5-sbc), so the edition's whole Bluetooth set is seen.
  *
  * Build against the matching PipeWire source's private codec header, with the SPA_AUDIO_MAX_CHANNELS of its meson.build
  * (128 in 1.6; the plugin clears a struct spa_audio_info of that size, so a smaller one overruns the caller's stack):
  *   cc -O1 -g -DSPA_AUDIO_MAX_CHANNELS=128u codec-check.c -I PIPEWIRE_SOURCE/spa/plugins/bluez5 \
  *      $(pkg-config --cflags --libs libpipewire-0.3) -lm
+ * Usage: codec-check monitor | codec [aac|sbc|sbc_xq] | bounds (the codec defaults to aac)
  * Modes (exit 0 when the mode's own check passes, 1 when it fails, 2 on a usage or set-up error):
  *   monitor  load PipeWire's Bluetooth monitor (api.bluez5.enum.dbus); it loads every codec plugin before it needs a
  *            system bus, so run with PIPEWIRE_DEBUG=spa.bluez5.codecs:4 and read "loaded media codec aac" on stderr
  *   codec    the plugin's interface version against this header's, then 1.5 s of a 1 kHz tone at 48 kHz encoded and
  *            decoded through the codec; passes when both channels are the tone (Goertzel share >= 0.97, level within 5 %)
- *   bounds   one AAC frame decoded into a buffer smaller than the frame (3000 bytes, a frame is 4096) followed by a
+ *   bounds   (AAC only) one AAC frame decoded into a buffer smaller than the frame (3000 bytes, a frame is 4096) followed by a
  *            guard area; prints how many guard bytes changed. Upstream commit 35b4d051d48e (bluez5: avoid heap overflow
  *            in AAC decoder, in 1.6.11) makes the decoder refuse; before it the decoder writes past the buffer.
  *            Passes when the decoder refused and no guard byte changed.
@@ -51,7 +53,7 @@ static struct spa_handle *load(struct pw_context *context, const char *factory, 
 	return pw_context_load_spa_handle(context, factory, &info);
 }
 
-static const struct media_codec *find_aac(struct spa_handle *handle)
+static const struct media_codec *find_codec(struct spa_handle *handle, const char *name)
 {
 	void *iface = NULL;
 	const struct spa_bluez5_codec_a2dp *codecs;
@@ -72,9 +74,9 @@ static const struct media_codec *find_aac(struct spa_handle *handle)
 		printf("codec: %s (%s) endpoint %s\n", codecs->codecs[i]->name, codecs->codecs[i]->description,
 		       codecs->codecs[i]->endpoint_name ? codecs->codecs[i]->endpoint_name : codecs->codecs[i]->name);
 	for (size_t i = 0; codecs->codecs[i]; i++)
-		if (spa_streq(codecs->codecs[i]->name, "aac"))
+		if (spa_streq(codecs->codecs[i]->name, name))
 			return codecs->codecs[i];
-	printf("codec: no codec named aac\n");
+	printf("codec: no codec named %s\n", name);
 	return NULL;
 }
 
@@ -279,11 +281,16 @@ int main(int argc, char *argv[])
 	struct spa_handle *handle;
 	const struct media_codec *codec;
 	int monitor, res = 2;
+	/* the codec and the plugin that carries it: PipeWire's SBC plugin carries both sbc and sbc_xq */
+	const char *name = argc == 3 ? argv[2] : "aac", *plugin;
 
-	if (argc != 2 || (strcmp(argv[1], "monitor") && strcmp(argv[1], "codec") && strcmp(argv[1], "bounds"))) {
-		fprintf(stderr, "usage: %s monitor|codec|bounds\n", argv[0]);
+	if (argc < 2 || argc > 3 || (strcmp(argv[1], "monitor") && strcmp(argv[1], "codec") && strcmp(argv[1], "bounds")) ||
+	    (argc == 3 && strcmp(argv[1], "codec")) ||
+	    (strcmp(name, "aac") && strcmp(name, "sbc") && strcmp(name, "sbc_xq"))) {
+		fprintf(stderr, "usage: %s monitor | codec [aac|sbc|sbc_xq] | bounds\n", argv[0]);
 		return 2;
 	}
+	plugin = spa_streq(name, "aac") ? "aac" : "sbc";
 	monitor = !strcmp(argv[1], "monitor");
 	pw_init(&argc, &argv);
 	setvbuf(stdout, NULL, _IOLBF, 0);
@@ -301,11 +308,14 @@ int main(int argc, char *argv[])
 		printf("monitor: %s\n", handle ? "started" : "stopped after loading its codecs (no system bus here)");
 		res = 0;
 	} else {
-		handle = load(context, MEDIA_CODEC_FACTORY_NAME("aac"), "bluez5/libspa-codec-bluez5-aac");
+		char factory[64], library[64];
+		snprintf(factory, sizeof(factory), "%s%s", MEDIA_CODEC_FACTORY_NAME(""), plugin);
+		snprintf(library, sizeof(library), "bluez5/libspa-codec-bluez5-%s", plugin);
+		handle = load(context, factory, library);
 		if (handle == NULL) {
-			printf("load: %s refused by PipeWire's loader (%s)\n", MEDIA_CODEC_FACTORY_NAME("aac"), strerror(errno));
+			printf("load: %s refused by PipeWire's loader (%s)\n", factory, strerror(errno));
 			res = 1;
-		} else if ((codec = find_aac(handle)) == NULL) {
+		} else if ((codec = find_codec(handle, name)) == NULL) {
 			res = 1;
 		} else {
 			res = !strcmp(argv[1], "codec") ? mode_codec(codec) : mode_bounds(codec);
