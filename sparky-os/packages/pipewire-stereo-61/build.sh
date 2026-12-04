@@ -1,9 +1,14 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
+# The edition's PipeWire: Debian's source as Debian testing ships it, our two patches on top, nothing else changed.
+# Runs inside the build container (build-amd64.sh starts it) as an ordinary user with the build dependencies installed.
+# Versions: versions.sh. SOURCE_INPUT (optional) is a folder holding the Debian .dsc and its archives; without it the
+# source comes from the container's deb-src index. Either way it must match source.sha256.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOOLKIT=$(cd "$HERE/../.." && pwd)
+. "$HERE/versions.sh"
 : "${OUT:?}" "${SOURCE_DATE_EPOCH:?the recipe date from build-provenance.sh}"
 export DEBEMAIL=Capitain_Jack@yahoo.com DEBFULLNAME='Daniel Ramos (Capitain Jack)'
 export DEB_BUILD_OPTIONS=parallel=4
@@ -14,10 +19,10 @@ export APT_CONFIG="$OUT/https-only-apt.conf"
 if [ -n "${SOURCE_INPUT:-}" ]; then
     cp "$SOURCE_INPUT"/*.dsc "$SOURCE_INPUT"/*.tar.* "$OUT/"
 else
-    apt-get source --download-only pipewire=1.6.9-2
+    apt-get source --download-only "pipewire=$DEBIAN_VERSION"
 fi
 sha256sum -c "$HERE/source.sha256"
-dpkg-source -x pipewire_1.6.9-2.dsc source
+dpkg-source -x "pipewire_$DEBIAN_VERSION.dsc" source
 mkdir -p source/debian/patches
 for patch in 0001-gst-multiview-format.patch 0002-installed-jack-examples-runpath.patch; do
     install -m644 "$HERE/patches/$patch" source/debian/patches/
@@ -33,20 +38,21 @@ s = p.read_text()
 old = '\t\t-ppipewire-jack \\\n'
 assert s.count(old) == 1
 s = s.replace(old, old + '\t\t$(if $(filter pipewire-tests,$(built_binaries)),-ppipewire-tests) \\\n')
-s = s.replace('\t\t-Ldebian/pipewire-jack.shlibs.local',
-              '\t\t-Sdebian/pipewire-jack \\\n\t\t-Ldebian/pipewire-jack.shlibs.local')
+local = '\t\t-Ldebian/pipewire-jack.shlibs.local'
+assert s.count(local) == 1
+s = s.replace(local, '\t\t-Sdebian/pipewire-jack \\\n' + local)
 p.write_text(s)
 PYRULES
-TOOLKIT="$TOOLKIT" python3 - source/debian/changelog <<'PY'
+TOOLKIT="$TOOLKIT" VERSION="$VERSION" python3 - source/debian/changelog <<'PY'
 import os,pathlib,sys
 sys.path.insert(0,os.environ['TOOLKIT']+'/repo')
 import reproducible
 p=pathlib.Path(sys.argv[1]);date=reproducible.rfc2822(os.environ['SOURCE_DATE_EPOCH'])
-p.write_text('pipewire (1.6.9-2+stereo3d1) unstable; urgency=medium\n\n  * Preserve negotiated multiview formats in the GStreamer adapter.\n  * Keep installed JACK examples on their exact PipeWire JACK sibling.\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+date+'\n\n'+p.read_text())
+p.write_text('pipewire ('+os.environ['VERSION']+') unstable; urgency=medium\n\n  * Preserve negotiated multiview formats in the GStreamer adapter.\n  * Keep installed JACK examples on their exact PipeWire JACK sibling.\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+date+'\n\n'+p.read_text())
 PY
 cd source
-PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . 1.6.9-2+stereo3d1+lc1
+PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . "$LC_VERSION"
 python3 "$TOOLKIT/repo/reproducible.py" normalize "$SOURCE_DATE_EPOCH" debian
 dpkg-buildpackage -us -uc -sa -j4
 cd "$OUT"
-PYTHONPATH="$TOOLKIT" python3 -m lean.release check-debs ./*1.6.9-2+stereo3d1+lc1*.deb
+PYTHONPATH="$TOOLKIT" python3 -m lean.release check-debs ./*"$LC_VERSION"*.deb

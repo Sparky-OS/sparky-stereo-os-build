@@ -1,27 +1,70 @@
 # PipeWire GStreamer camera formats
 
-The edition rig installs Debian pipewire 1.6.9-2. Its GStreamer adapter drops
-multiview mode, flags and view count in both directions. The owning adapter now
-carries the public mode values (including temporal and separated modes), fixed
-negotiated flags and view count, without changing any pixels or dimensions.
-The public values of both APIs are checked at compile time. Unconstrained flag
-sets do not become a fixed format; partial flag-mask negotiation and temporal
-buffer metadata are not established by the camera's side-by-side tests.
+The edition's PipeWire is Debian testing's pipewire (now 1.6.12-1, versions.sh) with
+two patches on top and nothing else changed: 1.6.12-1+stereo3d1+lc1. Debian's
+GStreamer adapter drops multiview mode, flags and view count in both directions.
+The owning adapter now carries the public mode values (including temporal and
+separated modes), fixed negotiated flags and view count, without changing any
+pixels or dimensions. The public values of both APIs are checked at compile time.
+Unconstrained flag sets do not become a fixed format; partial flag-mask negotiation
+and temporal buffer metadata are not established by the camera's side-by-side tests.
 
-This successor is 1.6.9-2+stereo3d1+lc1. It retains Debian's source packaging and
-applies the ordinary Lean Code preparation and release check. The outer package
-build and source closure are still required; native plugin builds are not a
-packaged successor. Kamoso depends on the new gstreamer1.0-pipewire binary.
+It retains Debian's source packaging and applies the ordinary Lean Code preparation
+and release check. Kamoso depends on its gstreamer1.0-pipewire binary.
 
-Upstream default-branch history, multiview merge requests and issues were read
-on 2026-11-23. The adapter in current main also lacks these fields. The three
-issue matches concern documentation and older generic plugin/buffer failures;
-no matching fix was found. Wim Taymans is the original adapter's author.
+## Building
 
-A native control tests every defined public multiview mode against independent
-SPA parsing and the reverse GStreamer fields. A live source and consumer then
-check the actual plugin boundary. Neither substitutes for buffer-level proof
-of temporal or separated video: Kamoso publishes one complete side-by-side pair.
+- amd64: `SPARKY_LC_ARCHIVE_DIR=... build-amd64.sh WORK [PREVIOUS_DIR]` runs build.sh
+  in a Debian testing container (PREVIOUS_DIR: Debian's amd64 and all build of the
+  same version, for the link gate).
+- i386: `build-i386.sh WORK AMD64_OUT PREVIOUS_DIR` builds every architecture-dependent
+  package from the amd64 build's +lc1 .dsc with `dpkg-buildpackage -B` and ends with
+  check-twins.py. The libraries are Multi-Arch: same and Steam's and Wine's 32-bit
+  sets install them, so the twins ship in the same round as amd64.
+- Upstream's own tests run in both builds (Debian's rules run `meson test`), among
+  them the GStreamer format cases of src/gst/test-gstpipewireformat.c.
+
+## Red and green
+
+- `tests/format-red-green.sh STOCK PATCHED OUT` compiles tests/multiview-format.c
+  and upstream's test-gstpipewireformat.c with each tree's gstpipewireformat.c:
+  multiview-format red on Debian's tree (112 of 112 rows), green on ours, and every
+  upstream case green on both. 108 rows are the twelve public modes with nine flag
+  sets; four rows are the shape of 1.6.12's conversion code (below).
+- A live source and consumer check the actual plugin boundary: a GStreamer
+  pipewiresink that publishes side-by-side caps, read by pipewiresrc and by an
+  independent native PipeWire reader. Neither substitutes for buffer-level proof of
+  temporal or separated video: Kamoso publishes one complete side-by-side pair.
+
+## When Debian moves PipeWire
+
+1. Read Debian's packaging change (debian/ of both sources): build.sh edits
+   debian/rules by exact text and stops when that text is gone.
+2. Search upstream for each patch (below) and diff upstream's two releases on the
+   files each patch touches. "The patch applies" is not "the patch is right".
+3. Set versions.sh, renew source.sha256 from the new source checked with dscverify,
+   refresh the patches, run the red and green, then build amd64 and the i386 twins
+   from one recipe commit.
+
+1.6.9 to 1.6.12, read on 2026-12-04: Debian added libpipewire-0.3-modules-extra and
+libspa-0.2-modules-extra (1.6.11-1) and dh-exec, and left the rules lines build.sh
+edits as they were. Upstream's 1.6 branch rewrote the adapter's format code under
+patch 0001: e98f04b9 (Wim Taymans, resolution bounds), f7623429, 90ddb7e6, 04f0d3ff
+and e5789049 (Viorel Cernateanu: a fraction that does not fit, the preferred value
+of a choice, caps normalized before conversion with a new test, 32-bit modifiers).
+So a list of modes now arrives as one format per mode, a choice of sizes becomes one
+structure per size, a range is given with its preferred value first and a stepped
+range carries its step. The multiview conversion needed no change for that shape;
+the four interaction rows of tests/multiview-format.c prove each case.
+
+## Upstream search
+
+On 2026-11-23 (PipeWire master 9638bb38ced9) and again on 2026-12-04 (master
+4dfae311fd0a, branch 1.6 6e9fde0d9fa0, tag 1.6.12 d3069f761fe7): no commit, merge
+request or issue converts the multiview fields in the GStreamer adapter. Issue
+matches for "multiview" (#3763, #2389, #198) concern documentation and older
+plugin failures. Open merge requests touching gstpipewireformat.c: only !2489
+(BGRA 1010102 mapping). Wim Taymans is the original adapter's author.
 
 ## Installed JACK examples
 
@@ -53,14 +96,14 @@ the targets live in src/meson.build, unchanged since before 1.6.9. MR !2270
 (2025-08-04) concerns video rendering, #3811 (2024-01-25) builds without udev.
 None repairs this installed library selection. The original JACK examples
 and library are by Wim Taymans. The local install-path repair is by
-Daniel Campos Ramos.
+Daniel Campos Ramos. On 2026-12-04 both files are unchanged in 1.6.12 and on
+master since then, apart from a60c4c7f9a91 (Brad Smith, 2026-11-19, include paths,
+master only), and no merge request or issue names the fix.
 
 Starting the installed video example without a connected source exposed its
 second defect: JACK supplies an audio-sized silence buffer, but the example
 reads a complete 640 by 480 float RGBA image from it. GDB placed the out-of-bounds
 read in process(), line 90. The same example patch keeps event handling alive
 but waits for a connected input before reading an image, and checks the buffer
-pointer. Current master has the same callback; its only newer commit on the
-file, a60c4c7f9a91 (2026-11-19), changes include paths. The exact callback history,
-MR and issue searches found no buffer-read fix. This is an example fix, not a
-claim that the JACK video extension's general buffer negotiation is qualified.
+pointer. This is an example fix, not a claim that the JACK video extension's
+general buffer negotiation is qualified.
