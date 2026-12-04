@@ -1,20 +1,46 @@
 diff --git a/src/gallium/frontends/dri/dri_drawable.c b/src/gallium/frontends/dri/dri_drawable.c
-index bb4220a..787bbb2 100644
+index bb4220a..9c63dab 100644
 --- a/src/gallium/frontends/dri/dri_drawable.c
 +++ b/src/gallium/frontends/dri/dri_drawable.c
-@@ -103,6 +103,12 @@ dri_st_framebuffer_validate(struct st_context *st,
+@@ -70,6 +70,8 @@ dri_drawable_update_info(struct dri_drawable *drawable)
+    case DRI_SCREEN_DRI3:
+    case DRI_SCREEN_KMS_SWRAST:
+       dri2_update_drawable_info(drawable);
++      if (drawable->update_drawable_info)
++         drawable->update_drawable_info(drawable);
+       break;
+    case DRI_SCREEN_SWRAST:
+       drisw_update_drawable_info(drawable);
+@@ -103,6 +105,11 @@ dri_st_framebuffer_validate(struct st_context *st,
     for (i = 0; i < count; i++)
        statt_mask |= (1 << statts[i]);
  
 +   /* The loader's event stamp can change before its geometry/attachment stamp.
 +    * Consume those events before deciding that the cached textures are valid.
 +    */
-+   if (drawable->update_drawable_info)
-+      drawable->update_drawable_info(drawable);
++   dri_drawable_update_info(drawable);
 +
     /* record newly allocated textures */
     new_mask = (statt_mask & ~drawable->texture_mask);
  
+diff --git a/src/gallium/frontends/dri/dri_drawable.h b/src/gallium/frontends/dri/dri_drawable.h
+index 2202182..2723d20 100644
+--- a/src/gallium/frontends/dri/dri_drawable.h
++++ b/src/gallium/frontends/dri/dri_drawable.h
+@@ -85,6 +85,13 @@ struct dri_drawable
+     */
+    void *loaderPrivate;
+ 
++   /**
++    * The DRI3 loader's own step before validation: it consumes pending
++    * Present events, so a size change is seen before the first resized
++    * buffer is chosen. Other screens leave it NULL.
++    */
++   void (*update_drawable_info)(struct dri_drawable *drawable);
++
+    /**
+     * Reference count for number of context's currently bound to this
+     * drawable.
 diff --git a/src/gallium/frontends/dri/loader_dri3_helper.c b/src/gallium/frontends/dri/loader_dri3_helper.c
 index b422830..314f065 100644
 --- a/src/gallium/frontends/dri/loader_dri3_helper.c

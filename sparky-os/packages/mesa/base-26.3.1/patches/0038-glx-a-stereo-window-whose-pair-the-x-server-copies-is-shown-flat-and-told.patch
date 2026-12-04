@@ -97,10 +97,10 @@ index 43c04ed..943a53a 100644
     } else if (drawable->textures[statt]) {
        pipe->flush_resource(pipe, drawable->textures[statt]);
 diff --git a/src/gallium/frontends/dri/dri_drawable.c b/src/gallium/frontends/dri/dri_drawable.c
-index f6677ca..de95ff1 100644
+index e422969..e69c030 100644
 --- a/src/gallium/frontends/dri/dri_drawable.c
 +++ b/src/gallium/frontends/dri/dri_drawable.c
-@@ -429,20 +429,21 @@ dri_drawable_bind_images(struct dri_context *ctx,
+@@ -430,20 +430,21 @@ dri_drawable_bind_images(struct dri_context *ctx,
  
  /**
   * dri_drawable_bind_images() for a stereo drawable: the loader's back or
@@ -127,7 +127,7 @@ index f6677ca..de95ff1 100644
        drawable->h = texture->height0;
  
        if (front_views)
-@@ -457,7 +458,7 @@ dri_drawable_bind_stereo_images(struct dri_context *ctx,
+@@ -458,7 +459,7 @@ dri_drawable_bind_stereo_images(struct dri_context *ctx,
                               __DRI_IMAGE_BUFFER_SHARED)) {
        struct pipe_resource *texture = images->back->texture;
  
@@ -136,7 +136,7 @@ index f6677ca..de95ff1 100644
        drawable->h = texture->height0;
  
        pipe_resource_reference(&drawable->stereo_target, texture);
-@@ -574,6 +575,10 @@ dri_pack_stereo(struct pipe_context *pipe, struct dri_drawable *drawable)
+@@ -575,6 +576,10 @@ dri_pack_stereo(struct pipe_context *pipe, struct dri_drawable *drawable)
     blit.dst.box.depth = 1;
     pipe->blit(pipe, &blit);
  
@@ -148,7 +148,7 @@ index f6677ca..de95ff1 100644
     blit.src.format = right->format;
     blit.dst.box.x = left->width0;
 diff --git a/src/gallium/frontends/dri/dri_drawable.h b/src/gallium/frontends/dri/dri_drawable.h
-index 2610b52..5983a7b 100644
+index 65da21e..6c7d4ad 100644
 --- a/src/gallium/frontends/dri/dri_drawable.h
 +++ b/src/gallium/frontends/dri/dri_drawable.h
 @@ -72,6 +72,12 @@ struct dri_drawable
@@ -164,7 +164,7 @@ index 2610b52..5983a7b 100644
     /* The textures were last allocated for two views. */
     bool stereo_buffers;
     unsigned int texture_mask, texture_stamp;
-@@ -164,6 +170,13 @@ dri_drawable_has_stereo_buffers(const struct dri_drawable *drawable)
+@@ -171,6 +177,13 @@ dri_drawable_has_stereo_buffers(const struct dri_drawable *drawable)
             !drawable->stereo_on_demand);
  }
  
@@ -178,7 +178,7 @@ index 2610b52..5983a7b 100644
  /* The width of the buffer that holds a window's views.  A window that stays
   * one eye wide has a buffer twice its width.  Until the window system has
   * doubled a window that became stereo, the buffer is twice the window too, so
-@@ -214,7 +227,7 @@ bool
+@@ -221,7 +234,7 @@ bool
  dri_drawable_bind_stereo_images(struct dri_context *ctx,
                                  struct dri_drawable *drawable,
                                  struct __DRIimageList *images,

@@ -28,7 +28,7 @@ index 3b1267b..8fedc3c 100644
  
      misc_options = [
 diff --git a/src/amd/vulkan/radv_physical_device.c b/src/amd/vulkan/radv_physical_device.c
-index 56d2e23..a4a794b 100644
+index 56d2e23..0dd0a6b 100644
 --- a/src/amd/vulkan/radv_physical_device.c
 +++ b/src/amd/vulkan/radv_physical_device.c
 @@ -877,7 +877,8 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
@@ -37,7 +37,7 @@ index 56d2e23..a4a794b 100644
  #endif
 -      .EXT_image_drm_format_modifier = true,
 +      .EXT_image_drm_format_modifier =
-+         pdev->info.gfx_level >= GFX9 || !instance->drirc.features.disable_drm_format_modifier_gfx6_8,
++         pdev->info.gfx_level >= GFX9 || !pdev->drirc.features.disable_drm_format_modifier_gfx6_8,
        .EXT_image_robustness = true,
        .EXT_image_sliced_view_of_3d = pdev->info.gfx_level >= GFX10,
        .EXT_image_view_min_lod = true,

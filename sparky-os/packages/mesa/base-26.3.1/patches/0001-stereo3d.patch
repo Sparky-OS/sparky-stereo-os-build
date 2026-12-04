@@ -24,18 +24,10 @@ index beb2837..ea53583 100644
    ],
    description : 'List of vulkan layers to build'
 diff --git a/src/egl/drivers/dri2/egl_dri2.c b/src/egl/drivers/dri2/egl_dri2.c
-index 3fab818..1225765 100644
+index 3fab818..cd008b4 100644
 --- a/src/egl/drivers/dri2/egl_dri2.c
 +++ b/src/egl/drivers/dri2/egl_dri2.c
-@@ -47,6 +47,7 @@
- #include <sys/stat.h>
- #include <sys/types.h>
- #include "dri_screen.h"
-+#include "dri_drawable.h"
- 
- #ifdef HAVE_WAYLAND_PLATFORM
- #include "linux-dmabuf-v1-client-protocol.h"
-@@ -232,12 +233,12 @@ static const EGLint dri2_to_egl_attribute_map[__DRI_ATTRIB_MAX] = {
+@@ -232,12 +232,12 @@ static const EGLint dri2_to_egl_attribute_map[__DRI_ATTRIB_MAX] = {
  
  const struct dri_config *
  dri2_get_dri_config(struct dri2_egl_config *conf, EGLint surface_type,
@@ -50,7 +42,7 @@ index 3fab818..1225765 100644
  }
  
  static EGLBoolean
-@@ -293,6 +294,7 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
+@@ -293,6 +293,7 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
     struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
     _EGLConfig base;
     unsigned int attrib, value, double_buffer;
@@ -58,7 +50,7 @@ index 3fab818..1225765 100644
     bool srgb = false;
     EGLint key, bind_to_texture_rgb, bind_to_texture_rgba;
     _EGLConfig *matching_config;
-@@ -344,6 +346,12 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
+@@ -344,6 +345,12 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
           double_buffer = value;
           break;
  
@@ -71,7 +63,7 @@ index 3fab818..1225765 100644
        case __DRI_ATTRIB_RED_SIZE:
           base.RedSize = value;
           break;
-@@ -452,8 +460,8 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
+@@ -452,8 +459,8 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
     if (num_configs == 1) {
        conf = (struct dri2_egl_config *)matching_config;
  
@@ -82,7 +74,7 @@ index 3fab818..1225765 100644
        else
           /* a similar config type is already added (unlikely) => discard */
           return NULL;
-@@ -462,7 +470,7 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
+@@ -462,7 +469,7 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
        if (conf == NULL)
           return NULL;
  
@@ -91,7 +83,7 @@ index 3fab818..1225765 100644
  
        memcpy(&conf->base, &base, sizeof base);
        conf->base.SurfaceType = 0;
-@@ -700,6 +708,15 @@ dri2_setup_screen(_EGLDisplay *disp)
+@@ -700,6 +707,15 @@ dri2_setup_screen(_EGLDisplay *disp)
  
     disp->Extensions.EXT_pixel_format_float = EGL_TRUE;
  
@@ -107,7 +99,7 @@ index 3fab818..1225765 100644
     if (pscreen->is_format_supported(pscreen, PIPE_FORMAT_B8G8R8A8_SRGB,
                                      PIPE_TEXTURE_2D, 0, 0,
                                      PIPE_BIND_RENDER_TARGET)) {
-@@ -1279,10 +1296,15 @@ dri2_create_context(_EGLDisplay *disp, _EGLConfig *conf,
+@@ -1279,10 +1295,15 @@ dri2_create_context(_EGLDisplay *disp, _EGLConfig *conf,
         * doubleBufferMode check in
         * src/mesa/main/context.c:check_compatible()
         */
@@ -126,7 +118,7 @@ index 3fab818..1225765 100644
     } else
        dri_config = NULL;
  
-@@ -1662,6 +1684,7 @@ dri2_flush_drawable_for_swapbuffers_flags(
+@@ -1662,6 +1683,7 @@ dri2_flush_drawable_for_swapbuffers_flags(
     dri_flush(dri2_ctx->dri_context, dri_drawable,
        __DRI2_FLUSH_DRAWABLE | __DRI2_FLUSH_INVALIDATE_ANCILLARY,
        throttle_reason);
@@ -134,7 +126,7 @@ index 3fab818..1225765 100644
  }
  
  void
-@@ -3152,7 +3175,8 @@ dri2_query_supported_compression_rates(_EGLDisplay *disp, _EGLConfig *config,
+@@ -3152,7 +3174,8 @@ dri2_query_supported_compression_rates(_EGLDisplay *disp, _EGLConfig *config,
  
     if (dri2_dpy->has_compression_modifiers) {
        const struct dri_config *dri_conf =

@@ -153,10 +153,10 @@ index 5728596..43c04ed 100644
     }
  
 diff --git a/src/gallium/frontends/dri/dri_drawable.c b/src/gallium/frontends/dri/dri_drawable.c
-index 787bbb2..f6677ca 100644
+index 9c63dab..e422969 100644
 --- a/src/gallium/frontends/dri/dri_drawable.c
 +++ b/src/gallium/frontends/dri/dri_drawable.c
-@@ -270,6 +270,7 @@ dri_destroy_drawable(struct dri_drawable *drawable)
+@@ -271,6 +271,7 @@ dri_destroy_drawable(struct dri_drawable *drawable)
     for (i = 0; i < ST_ATTACHMENT_COUNT; i++)
        pipe_resource_reference(&drawable->msaa_textures[i], NULL);
     pipe_resource_reference(&drawable->stereo_target, NULL);
@@ -164,7 +164,7 @@ index 787bbb2..f6677ca 100644
  
     screen->base.screen->fence_reference(screen->base.screen,
           &drawable->throttle_fence, NULL);
-@@ -430,20 +431,25 @@ dri_drawable_bind_images(struct dri_context *ctx,
+@@ -431,20 +432,25 @@ dri_drawable_bind_images(struct dri_context *ctx,
   * dri_drawable_bind_images() for a stereo drawable: the loader's back or
   * shared image holds both eyes side by side, so it becomes the pack target
   * and the drawable is one eye wide. The eye buffers are the drawable's own.
@@ -195,7 +195,7 @@ index 787bbb2..f6677ca 100644
     }
  
 diff --git a/src/gallium/frontends/dri/dri_drawable.h b/src/gallium/frontends/dri/dri_drawable.h
-index 2202182..2610b52 100644
+index 2723d20..65da21e 100644
 --- a/src/gallium/frontends/dri/dri_drawable.h
 +++ b/src/gallium/frontends/dri/dri_drawable.h
 @@ -59,6 +59,7 @@ struct dri_drawable
@@ -206,7 +206,7 @@ index 2202182..2610b52 100644
     /* The loader holds one view until the first right-eye use. */
     bool stereo_on_demand;
     /* The window system makes a window that became stereo twice as wide
-@@ -212,7 +213,8 @@ dri_drawable_bind_images(struct dri_context *ctx,
+@@ -219,7 +220,8 @@ dri_drawable_bind_images(struct dri_context *ctx,
  bool
  dri_drawable_bind_stereo_images(struct dri_context *ctx,
                                  struct dri_drawable *drawable,
