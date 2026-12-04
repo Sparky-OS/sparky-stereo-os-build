@@ -1,20 +1,27 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/11/21
 # Copyright 2026 under the GNU GPL3 License
-# Inside the builder: deb-multimedia's source, our patches, our provenance, Lean Code, the build.
+# Inside the builder: deb-multimedia's source (named by sum in sources.sha256), our patches, our provenance, Lean Code,
+# the build.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOOLKIT=$(cd "$HERE/../.." && pwd)
-UPSTREAM=1:33.0.1-dmo2
-VERSION=$UPSTREAM+stereo3d3
-# the last version that added exported functions to libobs (patch 0008): the shlibs minimum (Debian Policy 8.6)
-SHLIBS_MIN=$UPSTREAM+stereo3d2
+UPSTREAM=1:33.0.3-dmo2
+# a new upstream version: the edition revision starts again at +stereo3d1 (skill edition-packaging,
+# frameworks-transition.md); it sorts above deb-multimedia's 1:33.0.3-dmo2 and every 1:33.0.1-dmo2+stereo3dN of ours
+VERSION=$UPSTREAM+stereo3d1
+# the last version that added exported functions to libobs (patch 0008): the shlibs minimum (Debian Policy 8.6). OBS
+# 33.0.2 and 33.0.3 change no installed header of libobs but obs-config.h's patch number, so it stays
+SHLIBS_MIN=1:33.0.1-dmo2+stereo3d2
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:?the host passes the date of the recipe: build-provenance.sh}
 export DEBEMAIL=Capitain_Jack@yahoo.com DEBFULLNAME="Daniel Ramos (Capitain Jack)"
 WORK=$(mktemp -d "$OUT/.obs.XXXXXX")
-cp /src/obs-studio-dmo_33.0.1.orig.tar.xz /src/obs-studio-dmo_33.0.1.orig-obs-websocket-5-7-6.tar.xz "$WORK/"
+# deb-multimedia's source as the recipe names it by sum (sources.sha256: the .dsc, which names its three tarballs by
+# sum in turn, and the tarballs), never whatever SRC holds
+(cd /src && sha256sum --strict -c "$HERE/sources.sha256")
+cp /src/obs-studio-dmo_33.0.3.orig.tar.xz /src/obs-studio-dmo_33.0.3.orig-obs-websocket-5-7-6.tar.xz "$WORK/"
 cd "$WORK"
-dpkg-source -x /src/obs-studio-dmo_33.0.1-dmo2.dsc source > dpkg-source.log
+dpkg-source -x /src/obs-studio-dmo_33.0.3-dmo2.dsc source > dpkg-source.log
 cd source
 for p in "$HERE"/patches/*.patch; do
 	cp "$p" debian/patches/
@@ -40,11 +47,26 @@ if n != 1:
 open('debian/control', 'w').write(control)
 entry = f"""obs-studio-dmo ({version}) unstable; urgency=medium
 
+  * Rebase the edition's fourteen patches onto deb-multimedia's 1:33.0.3-dmo2
+    (OBS 33.0.3, built with libdatachannel0.25), whose packaging is taken
+    whole: 1:33.0.1-dmo2+stereo3d1 depends on libdatachannel0.24, which no
+    archive carries any more, so it could not be installed (queue row 1062).
+  * Patch 0008: the three libobs-internal graphics functions (gs_set_swap_view,
+    gs_texrender_new_pass, gs_texrender_pass) are declared in
+    graphics-internal.h, not in the installed graphics.h, so the Python and Lua
+    scripting modules no longer reference symbols libobs does not export.
+  * The other thirteen patches apply as they are, without fuzz.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  {os.environ['SOURCE_DATE_RFC2822']}
+
+"""
+history = """obs-studio-dmo (1:33.0.1-dmo2+stereo3d3) unstable; urgency=medium
+
   * obs-websocket's SetVideoSettings runs the frontend's video reset on the UI
     thread, which resizes the preview and the program view (patch 0014, ORDER
     61, milestone 3, continuation 7).
 
- -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  {os.environ['SOURCE_DATE_RFC2822']}
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 23 Nov 2026 08:52:18 +0000
 
 obs-studio-dmo (1:33.0.1-dmo2+stereo3d2) unstable; urgency=medium
 
@@ -79,7 +101,14 @@ obs-studio-dmo (1:33.0.1-dmo2+stereo3d1) unstable; urgency=medium
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 21 Nov 2026 01:51:21 +0000
 
 """
-open('debian/changelog', 'w').write(entry + open('debian/changelog').read())
+# the edition's history of 33.0.1 goes between deb-multimedia's newer stanzas and its 1:33.0.1-dmo2 stanza, where the
+# versions still sort (1:33.0.2-dmo1 > 1:33.0.1-dmo2+stereo3d3 > ... > 1:33.0.1-dmo2)
+old = open('debian/changelog').read()
+anchor = 'obs-studio-dmo (1:33.0.1-dmo2) unstable;'
+if old.count(anchor) != 1:
+    sys.exit('debian/changelog: no single 1:33.0.1-dmo2 stanza to put the edition history above')
+at = old.index(anchor)
+open('debian/changelog', 'w').write(entry + old[:at] + history + old[at:])
 PY
 python3 "$TOOLKIT/repo/reproducible.py" normalize "$SOURCE_DATE_EPOCH" debian
 PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . "$VERSION+lc1"
