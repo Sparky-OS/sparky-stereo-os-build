@@ -51,7 +51,16 @@ p=pathlib.Path(sys.argv[1]);date=reproducible.rfc2822(os.environ['SOURCE_DATE_EP
 p.write_text('pipewire ('+os.environ['VERSION']+') unstable; urgency=medium\n\n  * Preserve negotiated multiview formats in the GStreamer adapter.\n  * Keep installed JACK examples on their exact PipeWire JACK sibling.\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+date+'\n\n'+p.read_text())
 PY
 cd source
-PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . "$LC_VERSION"
+# Doxygen reads these sources for pipewire-doc (doc/Doxyfile.in, doc/meson.build): projected before the build, the
+# tutorials' code fragments came out empty and the example and header pages showed lean code, unlike Debian's. They are
+# comments read by a generator (LEAN-CODE-POLICY.md), so they stay authored in the build tree; the installed headers are
+# still projected with their HR companion.
+examples='Doxygen reads the examples for pipewire-doc: snippet takes the [title] and [code] markers from their comments and each example page shows the file (doc/Doxyfile.in EXAMPLE_PATH)'
+headers='Doxygen documents these headers for pipewire-doc and shows each one as its source page (doc/Doxyfile.in INPUT)'
+PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . "$LC_VERSION" \
+    --preserve-source 'doc/examples/*.c' "$examples" --preserve-source 'src/examples/*.c' "$examples" \
+    --preserve-source 'spa/examples/*.c' "$examples" --preserve-source 'spa/include/spa/*' "$headers" \
+    --preserve-source 'src/pipewire/*.h' "$headers"
 python3 "$TOOLKIT/repo/reproducible.py" normalize "$SOURCE_DATE_EPOCH" debian
 dpkg-buildpackage -us -uc -sa -j4
 cd "$OUT"

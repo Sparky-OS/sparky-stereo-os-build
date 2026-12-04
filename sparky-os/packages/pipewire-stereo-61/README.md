@@ -12,6 +12,16 @@ and temporal buffer metadata are not established by the camera's side-by-side te
 It retains Debian's source packaging and applies the ordinary Lean Code preparation
 and release check. Kamoso depends on its gstreamer1.0-pipewire binary.
 
+The build-input projection leaves the sources Doxygen reads for pipewire-doc as
+written (build.sh, `--preserve-source`): the examples, whose `[title]` and `[code]`
+comments are the markers of Doxygen's snippets, and the spa and pipewire headers it
+documents and shows as source pages. Projected, they gave tutorials with empty code
+fragments and pages of lean code (the 1.6.9-2+stereo3d1+lc1 stage of 2026-11-23 has
+them); with the plan, pipewire-doc's pages are Debian's. Check: the file-by-file
+comparison with Debian's build of the same version, or
+`grep -c 'pw_init</a>(&amp;argc' usr/share/doc/pipewire/html/page_tutorial1.html` in
+the unpacked pipewire-doc (1, where the empty fragment gives 0).
+
 ## Building
 
 - amd64: `SPARKY_LC_ARCHIVE_DIR=... build-amd64.sh WORK [PREVIOUS_DIR]` runs build.sh
