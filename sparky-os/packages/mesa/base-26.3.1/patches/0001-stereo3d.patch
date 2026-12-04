@@ -1,0 +1,3535 @@
+diff --git a/meson.build b/meson.build
+index 59d30c8..a67a352 100644
+--- a/meson.build
++++ b/meson.build
+@@ -111,6 +111,7 @@ with_vulkan_overlay_layer = get_option('vulkan-layers').contains('overlay')
+ with_vulkan_device_select_layer = get_option('vulkan-layers').contains('device-select')
+ with_vulkan_screenshot_layer = get_option('vulkan-layers').contains('screenshot')
+ with_vulkan_vram_report_limit_layer = get_option('vulkan-layers').contains('vram-report-limit')
++with_vulkan_stereo_layer = get_option('vulkan-layers').contains('stereo')
+ with_tools = get_option('tools')
+ if with_tools.contains('all')
+   with_tools = [
+diff --git a/meson.options b/meson.options
+index beb2837..ea53583 100644
+--- a/meson.options
++++ b/meson.options
+@@ -313,7 +313,7 @@ option(
+   type : 'array',
+   value : [],
+   choices : [
+-    'device-select', 'intel-nullhw', 'overlay', 'screenshot',
++    'device-select', 'intel-nullhw', 'overlay', 'screenshot', 'stereo',
+     'vram-report-limit',
+   ],
+   description : 'List of vulkan layers to build'
+diff --git a/src/egl/drivers/dri2/egl_dri2.c b/src/egl/drivers/dri2/egl_dri2.c
+index 3fab818..1225765 100644
+--- a/src/egl/drivers/dri2/egl_dri2.c
++++ b/src/egl/drivers/dri2/egl_dri2.c
+@@ -47,6 +47,7 @@
+ #include <sys/stat.h>
+ #include <sys/types.h>
+ #include "dri_screen.h"
++#include "dri_drawable.h"
+ 
+ #ifdef HAVE_WAYLAND_PLATFORM
+ #include "linux-dmabuf-v1-client-protocol.h"
+@@ -232,12 +233,12 @@ static const EGLint dri2_to_egl_attribute_map[__DRI_ATTRIB_MAX] = {
+ 
+ const struct dri_config *
+ dri2_get_dri_config(struct dri2_egl_config *conf, EGLint surface_type,
+-                    EGLenum colorspace)
++                    EGLenum colorspace, bool stereo)
+ {
+    const bool double_buffer = surface_type == EGL_WINDOW_BIT;
+    const bool srgb = colorspace == EGL_GL_COLORSPACE_SRGB_KHR;
+ 
+-   return conf->dri_config[double_buffer][srgb];
++   return conf->dri_config[double_buffer][srgb][stereo];
+ }
+ 
+ static EGLBoolean
+@@ -293,6 +294,7 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
+    struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
+    _EGLConfig base;
+    unsigned int attrib, value, double_buffer;
++   bool stereo = false;
+    bool srgb = false;
+    EGLint key, bind_to_texture_rgb, bind_to_texture_rgba;
+    _EGLConfig *matching_config;
+@@ -344,6 +346,12 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
+          double_buffer = value;
+          break;
+ 
++      case __DRI_ATTRIB_STEREO:
++         stereo = value != 0;
++         if (!(surface_type & EGL_WINDOW_BIT))
++            return NULL;
++         break;
++
+       case __DRI_ATTRIB_RED_SIZE:
+          base.RedSize = value;
+          break;
+@@ -452,8 +460,8 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
+    if (num_configs == 1) {
+       conf = (struct dri2_egl_config *)matching_config;
+ 
+-      if (!conf->dri_config[double_buffer][srgb])
+-         conf->dri_config[double_buffer][srgb] = dri_config;
++      if (!conf->dri_config[double_buffer][srgb][stereo])
++         conf->dri_config[double_buffer][srgb][stereo] = dri_config;
+       else
+          /* a similar config type is already added (unlikely) => discard */
+          return NULL;
+@@ -462,7 +470,7 @@ dri2_add_config(_EGLDisplay *disp, const struct dri_config *dri_config,
+       if (conf == NULL)
+          return NULL;
+ 
+-      conf->dri_config[double_buffer][srgb] = dri_config;
++      conf->dri_config[double_buffer][srgb][stereo] = dri_config;
+ 
+       memcpy(&conf->base, &base, sizeof base);
+       conf->base.SurfaceType = 0;
+@@ -700,6 +708,15 @@ dri2_setup_screen(_EGLDisplay *disp)
+ 
+    disp->Extensions.EXT_pixel_format_float = EGL_TRUE;
+ 
++#ifdef HAVE_X11_PLATFORM
++   if (disp->Platform == _EGL_PLATFORM_X11)
++      disp->Extensions.EXT_multiview_window = dri2_x11_stereo_supported(disp);
++#endif
++#ifdef HAVE_WAYLAND_PLATFORM
++   if (disp->Platform == _EGL_PLATFORM_WAYLAND)
++      disp->Extensions.EXT_multiview_window = dri2_wl_stereo_supported(disp);
++#endif
++
+    if (pscreen->is_format_supported(pscreen, PIPE_FORMAT_B8G8R8A8_SRGB,
+                                     PIPE_TEXTURE_2D, 0, 0,
+                                     PIPE_BIND_RENDER_TARGET)) {
+@@ -1279,10 +1296,15 @@ dri2_create_context(_EGLDisplay *disp, _EGLConfig *conf,
+        * doubleBufferMode check in
+        * src/mesa/main/context.c:check_compatible()
+        */
+-      if (dri2_config->dri_config[1][0])
+-         dri_config = dri2_config->dri_config[1][0];
++      /* EGL_EXT_multiview_window has no context-creation attribute.  Keep
++       * the stereo DRI config in the context so it can be bound to a window
++       * surface that requests two views later. */
++      if (dri2_config->dri_config[1][0][1])
++         dri_config = dri2_config->dri_config[1][0][1];
++      else if (dri2_config->dri_config[1][0][0])
++         dri_config = dri2_config->dri_config[1][0][0];
+       else
+-         dri_config = dri2_config->dri_config[0][0];
++         dri_config = dri2_config->dri_config[0][0][0];
+    } else
+       dri_config = NULL;
+ 
+@@ -1662,6 +1684,7 @@ dri2_flush_drawable_for_swapbuffers_flags(
+    dri_flush(dri2_ctx->dri_context, dri_drawable,
+       __DRI2_FLUSH_DRAWABLE | __DRI2_FLUSH_INVALIDATE_ANCILLARY,
+       throttle_reason);
++
+ }
+ 
+ void
+@@ -3152,7 +3175,8 @@ dri2_query_supported_compression_rates(_EGLDisplay *disp, _EGLConfig *config,
+ 
+    if (dri2_dpy->has_compression_modifiers) {
+       const struct dri_config *dri_conf =
+-         dri2_get_dri_config(conf, EGL_WINDOW_BIT, EGL_GL_COLORSPACE_LINEAR);
++         dri2_get_dri_config(conf, EGL_WINDOW_BIT, EGL_GL_COLORSPACE_LINEAR,
++                             false);
+       if (!dri2_query_compression_rates(
+              dri2_dpy->dri_screen_render_gpu, dri_conf, rate_size, dri_rates,
+              num_rate))
+diff --git a/src/egl/drivers/dri2/egl_dri2.h b/src/egl/drivers/dri2/egl_dri2.h
+index 31916f8..35be9bb 100644
+--- a/src/egl/drivers/dri2/egl_dri2.h
++++ b/src/egl/drivers/dri2/egl_dri2.h
+@@ -55,6 +55,7 @@ struct wl_drm;
+ struct wl_registry;
+ struct wl_shm;
+ struct wl_surface;
++struct wl_proxy;
+ struct wl_fixes;
+ struct zwp_linux_dmabuf_v1;
+ struct zwp_linux_dmabuf_feedback_v1;
+@@ -251,6 +252,10 @@ struct dri2_egl_display {
+    bool has_dmabuf_import;
+    bool has_dmabuf_export;
+    bool multibuffers_available;
++#ifdef HAVE_WAYLAND_PLATFORM
++   struct wl_proxy *stereo_manager;
++   struct wl_proxy *stereo_viewporter;
++#endif
+ #ifdef HAVE_X11_PLATFORM
+    xcb_connection_t *conn;
+    xcb_screen_t *screen;
+@@ -302,6 +307,7 @@ struct dri2_egl_context {
+ struct dri2_egl_surface {
+    _EGLSurface base;
+    struct dri_drawable *dri_drawable;
++   bool stereo;
+ 
+ #ifdef HAVE_X11_PLATFORM
+    xcb_drawable_t drawable;
+@@ -328,6 +334,8 @@ struct dri2_egl_surface {
+    int format;
+    bool resized;
+    bool received_dmabuf_feedback;
++   struct wl_proxy *stereo_content;
++   struct wl_proxy *stereo_viewport;
+ #endif
+ 
+ #ifdef HAVE_DRM_PLATFORM
+@@ -390,7 +398,7 @@ struct dri2_egl_surface {
+ 
+ struct dri2_egl_config {
+    _EGLConfig base;
+-   const struct dri_config *dri_config[2][2];
++   const struct dri_config *dri_config[2][2][2];
+ };
+ 
+ struct dri2_egl_image {
+@@ -581,7 +589,16 @@ dri2_flush_drawable_for_swapbuffers(_EGLDisplay *disp, _EGLSurface *draw);
+ 
+ const struct dri_config *
+ dri2_get_dri_config(struct dri2_egl_config *conf, EGLint surface_type,
+-                    EGLenum colorspace);
++                    EGLenum colorspace, bool stereo);
++
++#ifdef HAVE_X11_PLATFORM
++bool dri2_x11_stereo_supported(_EGLDisplay *disp);
++void dri2_x11_declare_stereo(struct dri2_egl_display *dri2_dpy,
++                             xcb_drawable_t drawable, uint16_t width);
++#endif
++#ifdef HAVE_WAYLAND_PLATFORM
++bool dri2_wl_stereo_supported(_EGLDisplay *disp);
++#endif
+ #include "dri_util.h"
+ static inline void
+ dri2_set_WL_bind_wayland_display(_EGLDisplay *disp)
+diff --git a/src/egl/drivers/dri2/platform_android.c b/src/egl/drivers/dri2/platform_android.c
+index 5da2a25..06c2d04 100644
+--- a/src/egl/drivers/dri2/platform_android.c
++++ b/src/egl/drivers/dri2/platform_android.c
+@@ -347,7 +347,8 @@ droid_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
+       }
+    }
+ 
+-   config = dri2_get_dri_config(dri2_conf, type, dri2_surf->base.GLColorspace);
++   config = dri2_get_dri_config(dri2_conf, type, dri2_surf->base.GLColorspace,
++                                false);
+    if (!config) {
+       _eglError(EGL_BAD_MATCH,
+                 "Unsupported surfacetype/colorspace configuration");
+diff --git a/src/egl/drivers/dri2/platform_device.c b/src/egl/drivers/dri2/platform_device.c
+index 8cd6a53..6f69516 100644
+--- a/src/egl/drivers/dri2/platform_device.c
++++ b/src/egl/drivers/dri2/platform_device.c
+@@ -128,7 +128,8 @@ dri2_device_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
+                           false, NULL))
+       goto cleanup_surface;
+ 
+-   config = dri2_get_dri_config(dri2_conf, type, dri2_surf->base.GLColorspace);
++   config = dri2_get_dri_config(dri2_conf, type, dri2_surf->base.GLColorspace,
++                                false);
+ 
+    if (!config) {
+       _eglError(EGL_BAD_MATCH,
+diff --git a/src/egl/drivers/dri2/platform_drm.c b/src/egl/drivers/dri2/platform_drm.c
+index 701d446..2348029 100644
+--- a/src/egl/drivers/dri2/platform_drm.c
++++ b/src/egl/drivers/dri2/platform_drm.c
+@@ -161,7 +161,7 @@ dri2_drm_create_window_surface(_EGLDisplay *disp, _EGLConfig *conf,
+       goto cleanup_surf;
+ 
+    config = dri2_get_dri_config(dri2_conf, EGL_WINDOW_BIT,
+-                                dri2_surf->base.GLColorspace);
++                                dri2_surf->base.GLColorspace, false);
+ 
+    if (!config) {
+       _eglError(EGL_BAD_MATCH,
+diff --git a/src/egl/drivers/dri2/platform_surfaceless.c b/src/egl/drivers/dri2/platform_surfaceless.c
+index 16b4e3d..95d9491 100644
+--- a/src/egl/drivers/dri2/platform_surfaceless.c
++++ b/src/egl/drivers/dri2/platform_surfaceless.c
+@@ -129,7 +129,8 @@ dri2_surfaceless_create_surface(_EGLDisplay *disp, EGLint type,
+                           false, NULL))
+       goto cleanup_surface;
+ 
+-   config = dri2_get_dri_config(dri2_conf, type, dri2_surf->base.GLColorspace);
++   config = dri2_get_dri_config(dri2_conf, type, dri2_surf->base.GLColorspace,
++                                false);
+ 
+    if (!config) {
+       _eglError(EGL_BAD_MATCH,
+diff --git a/src/egl/drivers/dri2/platform_wayland.c b/src/egl/drivers/dri2/platform_wayland.c
+index d33c209..beda163 100644
+--- a/src/egl/drivers/dri2/platform_wayland.c
++++ b/src/egl/drivers/dri2/platform_wayland.c
+@@ -63,6 +63,91 @@
+ #include <wayland-client.h>
+ #include <wayland-egl-backend.h>
+ 
++static const struct wl_interface egl_stereo_content_manager_interface;
++static const struct wl_interface egl_stereo_content_interface;
++static const struct wl_interface egl_stereo_viewporter_interface;
++static const struct wl_interface egl_stereo_viewport_interface;
++
++static const struct wl_interface *egl_stereo_manager_types[] = {
++   NULL, NULL, &egl_stereo_content_interface, &wl_surface_interface,
++};
++static const struct wl_message egl_stereo_manager_requests[] = {
++   { "destroy", "", NULL },
++   { "create", "no", egl_stereo_manager_types + 2 },
++};
++static const struct wl_interface egl_stereo_content_manager_interface = {
++   "kde_stereo_content_manager_v1", 1, 2, egl_stereo_manager_requests, 0, NULL,
++};
++static const struct wl_message egl_stereo_content_requests[] = {
++   { "destroy", "", NULL },
++   { "set_content", "u", NULL },
++};
++static const struct wl_interface egl_stereo_content_interface = {
++   "kde_stereo_content_v1", 1, 2, egl_stereo_content_requests, 0, NULL,
++};
++static const struct wl_interface *egl_stereo_viewporter_types[] = {
++   NULL, NULL, &egl_stereo_viewport_interface, &wl_surface_interface,
++};
++static const struct wl_message egl_stereo_viewporter_requests[] = {
++   { "destroy", "", NULL },
++   { "get_viewport", "no", egl_stereo_viewporter_types + 2 },
++};
++static const struct wl_interface egl_stereo_viewporter_interface = {
++   "wp_viewporter", 1, 2, egl_stereo_viewporter_requests, 0, NULL,
++};
++static const struct wl_message egl_stereo_viewport_requests[] = {
++   { "destroy", "", NULL },
++   { "set_source", "iiii", NULL },
++   { "set_destination", "ii", NULL },
++};
++static const struct wl_interface egl_stereo_viewport_interface = {
++   "wp_viewport", 1, 3, egl_stereo_viewport_requests, 0, NULL,
++};
++
++static struct wl_proxy *
++egl_stereo_content_create(struct wl_proxy *manager, struct wl_surface *surface)
++{
++   return wl_proxy_marshal_flags(manager, 1, &egl_stereo_content_interface,
++                                 wl_proxy_get_version(manager), 0, NULL,
++                                 surface);
++}
++
++static struct wl_proxy *
++egl_stereo_viewport_get(struct wl_proxy *viewporter,
++                        struct wl_surface *surface)
++{
++   return wl_proxy_marshal_flags(viewporter, 1, &egl_stereo_viewport_interface,
++                                 wl_proxy_get_version(viewporter), 0, NULL,
++                                 surface);
++}
++
++static void
++egl_stereo_set_content(struct wl_proxy *content)
++{
++   wl_proxy_marshal_flags(content, 1, NULL, wl_proxy_get_version(content), 0,
++                          3u);
++}
++
++static void
++egl_stereo_set_destination(struct wl_proxy *viewport, int width, int height)
++{
++   wl_proxy_marshal_flags(viewport, 2, NULL, wl_proxy_get_version(viewport), 0,
++                          width, height);
++}
++
++static inline int
++dri2_wl_buffer_width(const struct dri2_egl_surface *surf)
++{
++   return surf->base.Width * (surf->base.MultiviewViewCount > 1 ? 2 : 1);
++}
++
++bool
++dri2_wl_stereo_supported(_EGLDisplay *disp)
++{
++   struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
++   return dri2_dpy->stereo_manager && dri2_dpy->stereo_viewporter;
++}
++
+ /*
+  * The index of entries in this table is used as a bitmask in
+  * dri2_dpy->formats.formats_bitmap, which tracks the formats supported
+@@ -721,7 +806,8 @@ dri2_wl_create_window_surface(_EGLDisplay *disp, _EGLConfig *conf,
+       goto cleanup_surf;
+ 
+    config = dri2_get_dri_config(dri2_conf, EGL_WINDOW_BIT,
+-                                dri2_surf->base.GLColorspace);
++                                dri2_surf->base.GLColorspace,
++                                dri2_surf->base.MultiviewViewCount > 1);
+ 
+    if (!config) {
+       _eglError(EGL_BAD_MATCH,
+@@ -793,6 +879,23 @@ dri2_wl_create_window_surface(_EGLDisplay *disp, _EGLConfig *conf,
+       goto cleanup_dpy_wrapper;
+    }
+ 
++   if (dri2_surf->base.MultiviewViewCount > 1) {
++      dri2_surf->stereo_content = egl_stereo_content_create(
++         dri2_dpy->stereo_manager, dri2_surf->wayland_surface.wrapper);
++      dri2_surf->stereo_viewport = egl_stereo_viewport_get(
++         dri2_dpy->stereo_viewporter, dri2_surf->wayland_surface.wrapper);
++      if (!dri2_surf->stereo_content || !dri2_surf->stereo_viewport) {
++         _eglError(EGL_BAD_MATCH, "dri2_create_surface");
++         goto cleanup_dmabuf_feedback;
++      }
++      wl_proxy_set_queue(dri2_surf->stereo_content, dri2_surf->wl_queue);
++      wl_proxy_set_queue(dri2_surf->stereo_viewport, dri2_surf->wl_queue);
++      egl_stereo_set_content(dri2_surf->stereo_content);
++      egl_stereo_set_destination(dri2_surf->stereo_viewport,
++                                 dri2_surf->base.Width,
++                                 dri2_surf->base.Height);
++   }
++
+    if (dri2_dpy->wp_presentation) {
+       loader_wayland_wrap_presentation(&dri2_surf->wayland_presentation,
+                                        dri2_dpy->wp_presentation,
+@@ -848,6 +951,14 @@ dri2_wl_create_window_surface(_EGLDisplay *disp, _EGLConfig *conf,
+    return &dri2_surf->base;
+ 
+ cleanup_dmabuf_feedback:
++   if (dri2_surf->stereo_viewport)
++      wl_proxy_marshal_flags(dri2_surf->stereo_viewport, 0, NULL,
++                             wl_proxy_get_version(dri2_surf->stereo_viewport),
++                             WL_MARSHAL_FLAG_DESTROY);
++   if (dri2_surf->stereo_content)
++      wl_proxy_marshal_flags(dri2_surf->stereo_content, 0, NULL,
++                             wl_proxy_get_version(dri2_surf->stereo_content),
++                             WL_MARSHAL_FLAG_DESTROY);
+    if (dri2_surf->wl_dmabuf_feedback) {
+       zwp_linux_dmabuf_feedback_v1_destroy(dri2_surf->wl_dmabuf_feedback);
+       dmabuf_feedback_fini(&dri2_surf->dmabuf_feedback);
+@@ -892,7 +1003,7 @@ dri2_wl_create_pbuffer_surface(_EGLDisplay *disp, _EGLConfig *conf,
+       goto cleanup_surface;
+ 
+    config = dri2_get_dri_config(dri2_conf, EGL_PBUFFER_BIT,
+-                                dri2_surf->base.GLColorspace);
++                                dri2_surf->base.GLColorspace, false);
+    if (!config) {
+       _eglError(EGL_BAD_MATCH,
+                 "Unsupported surfacetype/colorspace configuration");
+@@ -953,6 +1064,15 @@ dri2_wl_destroy_surface(_EGLDisplay *disp, _EGLSurface *surf)
+       return EGL_TRUE;
+    }
+ 
++   if (dri2_surf->stereo_viewport)
++      wl_proxy_marshal_flags(dri2_surf->stereo_viewport, 0, NULL,
++                             wl_proxy_get_version(dri2_surf->stereo_viewport),
++                             WL_MARSHAL_FLAG_DESTROY);
++   if (dri2_surf->stereo_content)
++      wl_proxy_marshal_flags(dri2_surf->stereo_content, 0, NULL,
++                             wl_proxy_get_version(dri2_surf->stereo_content),
++                             WL_MARSHAL_FLAG_DESTROY);
++
+    for (int i = 0; i < ARRAY_SIZE(dri2_surf->color_buffers); i++) {
+       if (dri2_surf->color_buffers[i].wayland_buffer.buffer)
+          loader_wayland_buffer_destroy(&dri2_surf->color_buffers[i].wayland_buffer);
+@@ -1194,7 +1314,7 @@ create_dri_image(struct dri2_egl_surface *dri2_surf,
+    }
+ 
+    dri2_surf->back->dri_image = dri_create_image(
+-      dri2_dpy->dri_screen_render_gpu, dri2_surf->base.Width,
++      dri2_dpy->dri_screen_render_gpu, dri2_wl_buffer_width(dri2_surf),
+       dri2_surf->base.Height, pipe_format, modifiers, num_modifiers,
+       use_flags, NULL);
+ 
+@@ -1358,7 +1478,7 @@ get_back_bo(struct dri2_egl_surface *dri2_surf,
+ 
+          linear_copy_display_gpu_image = dri_create_image(
+             dri2_dpy->dri_screen_display_gpu,
+-            dri2_surf->base.Width, dri2_surf->base.Height,
++            dri2_wl_buffer_width(dri2_surf), dri2_surf->base.Height,
+             linear_pipe_format, display_modifiers, display_num_modifiers,
+             use_flags | __DRI_IMAGE_USE_LINEAR, NULL);
+ 
+@@ -1424,7 +1544,7 @@ get_back_bo(struct dri2_egl_surface *dri2_surf,
+             dri2_surf->back->linear_copy =
+                dri2_from_dma_bufs(
+                   dri2_dpy->dri_screen_render_gpu,
+-                  dri2_surf->base.Width, dri2_surf->base.Height,
++               dri2_wl_buffer_width(dri2_surf), dri2_surf->base.Height,
+                   fourcc, linear_mod,
+                   &buffer_fds[0], num_planes, &strides[0], &offsets[0],
+                   __DRI_YUV_COLOR_SPACE_UNDEFINED,
+@@ -1443,7 +1563,7 @@ get_back_bo(struct dri2_egl_surface *dri2_surf,
+       if (!dri2_surf->back->linear_copy) {
+          dri2_surf->back->linear_copy = dri_create_image(
+             dri2_dpy->dri_screen_render_gpu,
+-            dri2_surf->base.Width, dri2_surf->base.Height,
++            dri2_wl_buffer_width(dri2_surf), dri2_surf->base.Height,
+             linear_pipe_format, render_modifiers, render_num_modifiers,
+             use_flags | __DRI_IMAGE_USE_LINEAR, NULL);
+       }
+@@ -1892,8 +2012,12 @@ dri2_wl_swap_buffers(_EGLDisplay *disp, _EGLSurface *draw,
+                      dri2_surf->dx,
+                      dri2_surf->dy);
+ 
+-   dri2_surf->wl_win->attached_width = dri2_surf->base.Width;
++   dri2_surf->wl_win->attached_width = dri2_wl_buffer_width(dri2_surf);
+    dri2_surf->wl_win->attached_height = dri2_surf->base.Height;
++   if (dri2_surf->stereo_viewport)
++      egl_stereo_set_destination(dri2_surf->stereo_viewport,
++                                 dri2_surf->base.Width,
++                                 dri2_surf->base.Height);
+    /* reset resize growing parameters */
+    dri2_surf->dx = 0;
+    dri2_surf->dy = 0;
+@@ -2327,6 +2451,12 @@ registry_handle_global_drm(void *data, struct wl_registry *registry,
+          wl_registry_bind(registry, name, &wp_presentation_interface, 1);
+       wp_presentation_add_listener(dri2_dpy->wp_presentation,
+                                    &presentation_listener, dri2_dpy);
++   } else if (strcmp(interface, egl_stereo_content_manager_interface.name) == 0) {
++      dri2_dpy->stereo_manager = wl_registry_bind(
++         registry, name, &egl_stereo_content_manager_interface, 1);
++   } else if (strcmp(interface, egl_stereo_viewporter_interface.name) == 0) {
++      dri2_dpy->stereo_viewporter = wl_registry_bind(
++         registry, name, &egl_stereo_viewporter_interface, 1);
+ #ifdef MESA_WL_FIXES_VERSION
+    } else if (strcmp(interface, wl_fixes_interface.name) == 0) {
+       dri2_dpy->wl_fixes = wl_registry_bind(registry, name, &wl_fixes_interface,
+@@ -2939,7 +3069,8 @@ swrast_update_buffers(struct dri2_egl_surface *dri2_surf)
+                break;
+ 
+             if (!dri2_wl_swrast_allocate_buffer(
+-                   dri2_surf, dri2_surf->format, dri2_surf->base.Width,
++                   dri2_surf, dri2_surf->format,
++                   dri2_wl_buffer_width(dri2_surf),
+                    dri2_surf->base.Height, &dri2_surf->back->data,
+                    &dri2_surf->back->data_size,
+                    &dri2_surf->back->wayland_buffer.buffer)) {
+@@ -3007,8 +3138,12 @@ dri2_wl_swrast_commit_backbuffer(struct dri2_egl_surface *dri2_surf)
+    struct dri2_egl_display *dri2_dpy =
+       dri2_egl_display(dri2_surf->base.Resource.Display);
+ 
+-   dri2_surf->wl_win->attached_width = dri2_surf->base.Width;
++   dri2_surf->wl_win->attached_width = dri2_wl_buffer_width(dri2_surf);
+    dri2_surf->wl_win->attached_height = dri2_surf->base.Height;
++   if (dri2_surf->stereo_viewport)
++      egl_stereo_set_destination(dri2_surf->stereo_viewport,
++                                 dri2_surf->base.Width,
++                                 dri2_surf->base.Height);
+    /* reset resize growing parameters */
+    dri2_surf->dx = 0;
+    dri2_surf->dy = 0;
+@@ -3038,7 +3173,7 @@ dri2_wl_swrast_get_drawable_info(struct dri_drawable *draw, int *x, int *y, int
+       (void)swrast_update_buffers(dri2_surf);
+    *x = 0;
+    *y = 0;
+-   *w = dri2_surf->base.Width;
++   *w = dri2_wl_buffer_width(dri2_surf);
+    *h = dri2_surf->base.Height;
+ }
+ 
+@@ -3050,7 +3185,7 @@ dri2_wl_swrast_get_image(struct dri_drawable *read, int x, int y, int w, int h,
+    int copy_width = dri2_wl_swrast_get_stride_for_format(dri2_surf->format, w);
+    int x_offset = dri2_wl_swrast_get_stride_for_format(dri2_surf->format, x);
+    int src_stride = dri2_wl_swrast_get_stride_for_format(dri2_surf->format,
+-                                                         dri2_surf->base.Width);
++                                                         dri2_wl_buffer_width(dri2_surf));
+    int dst_stride = copy_width;
+    char *src, *dst;
+ 
+@@ -3087,11 +3222,11 @@ dri2_wl_swrast_put_image2(struct dri_drawable *draw, int op, int x, int y, int w
+ {
+    struct dri2_egl_surface *dri2_surf = loaderPrivate;
+    /* clamp to surface size */
+-   w = MIN2(w, dri2_surf->base.Width);
++   w = MIN2(w, dri2_wl_buffer_width(dri2_surf));
+    h = MIN2(h, dri2_surf->base.Height);
+    int copy_width = dri2_wl_swrast_get_stride_for_format(dri2_surf->format, w);
+    int dst_stride = dri2_wl_swrast_get_stride_for_format(dri2_surf->format,
+-                                                         dri2_surf->base.Width);
++                                                         dri2_wl_buffer_width(dri2_surf));
+    int x_offset = dri2_wl_swrast_get_stride_for_format(dri2_surf->format, x);
+    char *src, *dst;
+ 
+@@ -3214,6 +3349,12 @@ registry_handle_global_swrast(void *data, struct wl_registry *registry,
+          wl_registry_bind(registry, name, &wp_presentation_interface, 1);
+       wp_presentation_add_listener(dri2_dpy->wp_presentation,
+                                    &presentation_listener, dri2_dpy);
++   } else if (strcmp(interface, egl_stereo_content_manager_interface.name) == 0) {
++      dri2_dpy->stereo_manager = wl_registry_bind(
++         registry, name, &egl_stereo_content_manager_interface, 1);
++   } else if (strcmp(interface, egl_stereo_viewporter_interface.name) == 0) {
++      dri2_dpy->stereo_viewporter = wl_registry_bind(
++         registry, name, &egl_stereo_viewporter_interface, 1);
+ #ifdef MESA_WL_FIXES_VERSION
+    } else if (strcmp(interface, wl_fixes_interface.name) == 0) {
+       dri2_dpy->wl_fixes = wl_registry_bind(registry, name, &wl_fixes_interface,
+@@ -3349,6 +3490,14 @@ dri2_teardown_wayland(struct dri2_egl_display *dri2_dpy)
+ {
+    dri2_wl_formats_fini(&dri2_dpy->formats);
+    dmabuf_feedback_fini(&dri2_dpy->dmabuf_feedback);
++   if (dri2_dpy->stereo_manager)
++      wl_proxy_marshal_flags(dri2_dpy->stereo_manager, 0, NULL,
++                             wl_proxy_get_version(dri2_dpy->stereo_manager),
++                             WL_MARSHAL_FLAG_DESTROY);
++   if (dri2_dpy->stereo_viewporter)
++      wl_proxy_marshal_flags(dri2_dpy->stereo_viewporter, 0, NULL,
++                             wl_proxy_get_version(dri2_dpy->stereo_viewporter),
++                             WL_MARSHAL_FLAG_DESTROY);
+    if (dri2_dpy->wp_presentation)
+       wp_presentation_destroy(dri2_dpy->wp_presentation);
+ #ifdef HAVE_BIND_WL_DISPLAY
+diff --git a/src/egl/drivers/dri2/platform_x11.c b/src/egl/drivers/dri2/platform_x11.c
+index 292931c..f4fa370 100644
+--- a/src/egl/drivers/dri2/platform_x11.c
++++ b/src/egl/drivers/dri2/platform_x11.c
+@@ -60,6 +60,68 @@
+ #include "drm-uapi/drm_fourcc.h"
+ #include "dri_util.h"
+ 
++bool
++dri2_x11_stereo_supported(_EGLDisplay *disp)
++{
++   struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
++   xcb_intern_atom_cookie_t atom_cookie = xcb_intern_atom(
++      dri2_dpy->conn, 0, strlen("_KDE_NET_WM_STEREO_CONTENT_SUPPORTED"),
++      "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED");
++   xcb_intern_atom_reply_t *atom =
++      xcb_intern_atom_reply(dri2_dpy->conn, atom_cookie, NULL);
++   if (!atom)
++      return false;
++
++   xcb_get_property_cookie_t property_cookie = xcb_get_property(
++      dri2_dpy->conn, 0, dri2_dpy->screen->root, atom->atom,
++      XCB_ATOM_CARDINAL, 0, 1);
++   free(atom);
++   xcb_get_property_reply_t *property = xcb_get_property_reply(
++      dri2_dpy->conn, property_cookie, NULL);
++   bool supported = property && property->format == 32 &&
++                    xcb_get_property_value_length(property) >= sizeof(uint32_t) &&
++                    *(const uint32_t *)xcb_get_property_value(property) >= 1;
++   free(property);
++   return supported;
++}
++
++static int
++dri2_x11_eye_width(const _EGLSurface *surf, int width)
++{
++   return surf->MultiviewViewCount > 1 ? width / 2 : width;
++}
++
++static int
++dri2_x11_buffer_width(const _EGLSurface *surf)
++{
++   return surf->Width * (surf->MultiviewViewCount > 1 ? 2 : 1);
++}
++
++void
++dri2_x11_declare_stereo(struct dri2_egl_display *dri2_dpy,
++                        xcb_drawable_t drawable, uint16_t width)
++{
++   if (width == 0 || width > UINT16_MAX / 2)
++      return;
++
++   uint32_t packed_width = 2 * width;
++   xcb_configure_window(dri2_dpy->conn, drawable, XCB_CONFIG_WINDOW_WIDTH,
++                        &packed_width);
++
++   xcb_intern_atom_cookie_t cookie = xcb_intern_atom(
++      dri2_dpy->conn, 0, strlen("_KDE_NET_WM_STEREO_CONTENT"),
++      "_KDE_NET_WM_STEREO_CONTENT");
++   xcb_intern_atom_reply_t *atom =
++      xcb_intern_atom_reply(dri2_dpy->conn, cookie, NULL);
++   if (atom) {
++      uint32_t layout = 3;
++      xcb_change_property(dri2_dpy->conn, XCB_PROP_MODE_REPLACE, drawable,
++                          atom->atom, XCB_ATOM_CARDINAL, 32, 1, &layout);
++      free(atom);
++   }
++   xcb_flush(dri2_dpy->conn);
++}
++
+ static void
+ swrastCreateDrawable(struct dri2_egl_display *dri2_dpy,
+                      struct dri2_egl_surface *dri2_surf)
+@@ -133,6 +195,9 @@ x11_get_drawable_info(struct dri_drawable *draw, int *x, int *y, int *w, int *h,
+    } else {
+       *x = reply->x;
+       *y = reply->y;
++      /* The DRI loader receives the physical packed drawable width.  The
++       * swrast frontend halves it for the two-eye drawable, while EGL
++       * reports the logical eye width below. */
+       *w = reply->width;
+       *h = reply->height;
+       ret = true;
+@@ -439,7 +504,8 @@ dri2_x11_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
+       dri2_surf->drawable = (uintptr_t)native_surface;
+    }
+ 
+-   config = dri2_get_dri_config(dri2_conf, type, dri2_surf->base.GLColorspace);
++   config = dri2_get_dri_config(dri2_conf, type, dri2_surf->base.GLColorspace,
++                                dri2_surf->base.MultiviewViewCount > 1);
+ 
+    if (!config) {
+       _eglError(EGL_BAD_MATCH,
+@@ -465,8 +531,13 @@ dri2_x11_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
+          goto cleanup_dri_drawable;
+       }
+ 
+-      dri2_surf->base.Width = reply->width;
++      dri2_surf->base.Width = dri2_x11_eye_width(&dri2_surf->base,
++                                                 reply->width);
+       dri2_surf->base.Height = reply->height;
++      if (type == EGL_WINDOW_BIT &&
++          dri2_surf->base.MultiviewViewCount > 1)
++         dri2_x11_declare_stereo(dri2_dpy, dri2_surf->drawable,
++                                 reply->width);
+       dri2_surf->depth = reply->depth;
+       free(reply);
+    }
+@@ -571,8 +642,9 @@ dri2_query_surface(_EGLDisplay *disp, _EGLSurface *surf, EGLint attribute,
+    case EGL_WIDTH:
+    case EGL_HEIGHT:
+       if (x11_get_drawable_info(drawable, &x, &y, &w, &h, dri2_surf)) {
+-         bool changed = surf->Width != w || surf->Height != h;
+-         surf->Width = w;
++         int eye_width = dri2_x11_eye_width(surf, w);
++         bool changed = surf->Width != eye_width || surf->Height != h;
++         surf->Width = eye_width;
+          surf->Height = h;
+          if (changed && !dri2_dpy->swrast_not_kms)
+             dri_invalidate_drawable(drawable);
+@@ -698,9 +770,10 @@ dri2_x11_kopper_swap_buffers(_EGLDisplay *disp, _EGLSurface *draw,
+     * VK_SUBOPTIMAL_KHR, causing kopper to re-create the swapchain with
+     * a different size.  We need to resize the EGLSurface in that case.
+     */
+-   kopperQuerySurfaceSize(dri2_surf->dri_drawable,
+-                          &dri2_surf->base.Width,
+-                          &dri2_surf->base.Height);
++   int width, height;
++   kopperQuerySurfaceSize(dri2_surf->dri_drawable, &width, &height);
++   dri2_surf->base.Width = dri2_x11_eye_width(&dri2_surf->base, width);
++   dri2_surf->base.Height = height;
+    return EGL_TRUE;
+ }
+ 
+@@ -740,7 +813,8 @@ dri2_x11_copy_buffers(_EGLDisplay *disp, _EGLSurface *surf,
+    gc = xcb_generate_id(dri2_dpy->conn);
+    xcb_create_gc(dri2_dpy->conn, gc, target, 0, NULL);
+    xcb_copy_area(dri2_dpy->conn, dri2_surf->drawable, target, gc, 0, 0, 0, 0,
+-                 dri2_surf->base.Width, dri2_surf->base.Height);
++                 dri2_x11_buffer_width(&dri2_surf->base),
++                 dri2_surf->base.Height);
+    xcb_free_gc(dri2_dpy->conn, gc);
+ 
+    return EGL_TRUE;
+diff --git a/src/egl/drivers/dri2/platform_x11_dri3.c b/src/egl/drivers/dri2/platform_x11_dri3.c
+index 1312510..ec90674 100644
+--- a/src/egl/drivers/dri2/platform_x11_dri3.c
++++ b/src/egl/drivers/dri2/platform_x11_dri3.c
+@@ -56,7 +56,8 @@ egl_dri3_set_drawable_size(struct loader_dri3_drawable *draw, int width,
+ {
+    struct dri3_egl_surface *dri3_surf = loader_drawable_to_egl_surface(draw);
+ 
+-   dri3_surf->surf.base.Width = width;
++   dri3_surf->surf.base.Width =
++      dri3_surf->surf.base.MultiviewViewCount > 1 ? width / 2 : width;
+    dri3_surf->surf.base.Height = height;
+ }
+ 
+@@ -184,7 +185,8 @@ dri3_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
+    }
+ 
+    dri_config =
+-      dri2_get_dri_config(dri2_conf, type, dri3_surf->surf.base.GLColorspace);
++      dri2_get_dri_config(dri2_conf, type, dri3_surf->surf.base.GLColorspace,
++                          dri3_surf->surf.base.MultiviewViewCount > 1);
+ 
+    if (!dri_config) {
+       _eglError(EGL_BAD_MATCH,
+@@ -192,6 +194,20 @@ dri3_create_surface(_EGLDisplay *disp, EGLint type, _EGLConfig *conf,
+       goto cleanup_pixmap;
+    }
+ 
++   if (type == EGL_WINDOW_BIT &&
++       dri3_surf->surf.base.MultiviewViewCount > 1) {
++      xcb_get_geometry_cookie_t geometry_cookie =
++         xcb_get_geometry(dri2_dpy->conn, drawable);
++      xcb_get_geometry_reply_t *geometry = xcb_get_geometry_reply(
++         dri2_dpy->conn, geometry_cookie, NULL);
++      if (!geometry) {
++         _eglError(EGL_BAD_NATIVE_WINDOW, "xcb_get_geometry");
++         goto cleanup_pixmap;
++      }
++      dri2_x11_declare_stereo(dri2_dpy, drawable, geometry->width);
++      free(geometry);
++   }
++
+    if (loader_dri3_drawable_init(
+           dri2_dpy->conn, drawable, egl_to_loader_dri3_drawable_type(type),
+           dri2_dpy->dri_screen_render_gpu, dri2_dpy->dri_screen_display_gpu,
+diff --git a/src/egl/main/eglapi.c b/src/egl/main/eglapi.c
+index a6c6f95..4d20897 100644
+--- a/src/egl/main/eglapi.c
++++ b/src/egl/main/eglapi.c
+@@ -551,6 +551,7 @@ _eglCreateExtensionsString(_EGLDisplay *disp)
+    _EGL_CHECK_EXTENSION(EXT_create_context_robustness);
+    _EGL_CHECK_EXTENSION(EXT_image_dma_buf_import);
+    _EGL_CHECK_EXTENSION(EXT_image_dma_buf_import_modifiers);
++   _EGL_CHECK_EXTENSION(EXT_multiview_window);
+    _EGL_CHECK_EXTENSION(EXT_present_opaque);
+    _EGL_CHECK_EXTENSION(EXT_protected_content);
+    _EGL_CHECK_EXTENSION(EXT_protected_surface);
+diff --git a/src/egl/main/eglcontext.c b/src/egl/main/eglcontext.c
+index cbe0177..f8d0aea 100644
+--- a/src/egl/main/eglcontext.c
++++ b/src/egl/main/eglcontext.c
+@@ -790,6 +790,11 @@ _eglQueryContext(_EGLContext *c, EGLint attribute, EGLint *value)
+    case EGL_RENDER_BUFFER:
+       *value = _eglQueryContextRenderBuffer(c);
+       break;
++   case EGL_MULTIVIEW_VIEW_COUNT_EXT:
++      if (!disp->Extensions.EXT_multiview_window)
++         return _eglError(EGL_BAD_ATTRIBUTE, "eglQueryContext");
++      *value = c->DrawSurface ? c->DrawSurface->MultiviewViewCount : 1;
++      break;
+    case EGL_CONTEXT_PRIORITY_LEVEL_IMG:
+       *value = c->ContextPriority;
+       break;
+diff --git a/src/egl/main/egldisplay.h b/src/egl/main/egldisplay.h
+index 6178140..794708e 100644
+--- a/src/egl/main/egldisplay.h
++++ b/src/egl/main/egldisplay.h
+@@ -106,6 +106,7 @@ struct _egl_extensions {
+    EGLBoolean EXT_create_context_robustness;
+    EGLBoolean EXT_image_dma_buf_import;
+    EGLBoolean EXT_image_dma_buf_import_modifiers;
++   EGLBoolean EXT_multiview_window;
+    EGLBoolean EXT_pixel_format_float;
+    EGLBoolean EXT_present_opaque;
+    EGLBoolean EXT_protected_content;
+diff --git a/src/egl/main/eglsurface.c b/src/egl/main/eglsurface.c
+index 14dc686..f8d4865 100644
+--- a/src/egl/main/eglsurface.c
++++ b/src/egl/main/eglsurface.c
+@@ -241,6 +241,22 @@ _eglParseSurfaceAttribList(_EGLSurface *surf, const EGLint *attrib_list)
+          }
+          surf->CompressionRate = val;
+          break;
++      case EGL_MULTIVIEW_VIEW_COUNT_EXT:
++         if (!disp->Extensions.EXT_multiview_window ||
++             type != EGL_WINDOW_BIT) {
++            err = EGL_BAD_ATTRIBUTE;
++            break;
++         }
++         if (val < 1) {
++            err = EGL_BAD_PARAMETER;
++            break;
++         }
++         if (val > 2) {
++            err = EGL_BAD_MATCH;
++            break;
++         }
++         surf->MultiviewViewCount = val;
++         break;
+       /* pbuffer surface attributes */
+       case EGL_WIDTH:
+          if (type != EGL_PBUFFER_BIT) {
+@@ -407,6 +423,7 @@ _eglInitSurface(_EGLSurface *surf, _EGLDisplay *disp, EGLint type,
+    surf->VGAlphaFormat = EGL_VG_ALPHA_FORMAT_NONPRE;
+    surf->VGColorspace = EGL_VG_COLORSPACE_sRGB;
+    surf->GLColorspace = EGL_GL_COLORSPACE_LINEAR_KHR;
++   surf->MultiviewViewCount = 1;
+    surf->ProtectedContent = EGL_FALSE;
+    surf->PresentOpaque = EGL_FALSE;
+    surf->CompressionRate = EGL_SURFACE_COMPRESSION_FIXED_RATE_NONE_EXT;
+@@ -546,6 +563,12 @@ _eglQuerySurface(_EGLDisplay *disp, _EGLSurface *surface, EGLint attribute,
+ 
+       *value = surface->GLColorspace;
+       break;
++   case EGL_MULTIVIEW_VIEW_COUNT_EXT:
++      if (!disp->Extensions.EXT_multiview_window ||
++          surface->Type != EGL_WINDOW_BIT)
++         return _eglError(EGL_BAD_ATTRIBUTE, "eglQuerySurface");
++      *value = surface->MultiviewViewCount;
++      break;
+    case EGL_BUFFER_AGE_EXT:
+       /* Both EXT_buffer_age and KHR_partial_update accept EGL_BUFFER_AGE_EXT.
+        * To be precise, the KHR one accepts EGL_BUFFER_AGE_KHR which is an
+diff --git a/src/egl/main/eglsurface.h b/src/egl/main/eglsurface.h
+index 1907a17..919caaf 100644
+--- a/src/egl/main/eglsurface.h
++++ b/src/egl/main/eglsurface.h
+@@ -135,6 +135,9 @@ struct _egl_surface {
+    EGLenum VGColorspace;
+    EGLenum GLColorspace;
+ 
++   /* EGL_EXT_multiview_window. */
++   EGLint MultiviewViewCount;
++
+    /* EGL_EXT_surface_compression
+     * Value of EGL_SURFACE_COMPRESSION_EXT attribute selected at creation.
+     */
+diff --git a/src/gallium/frontends/dri/dri2.c b/src/gallium/frontends/dri/dri2.c
+index b8b732c..76fa11b 100644
+--- a/src/gallium/frontends/dri/dri2.c
++++ b/src/gallium/frontends/dri/dri2.c
+@@ -166,6 +166,7 @@ dri2_allocate_textures(struct dri_context *ctx,
+    struct dri_screen *screen = drawable->screen;
+    struct pipe_resource templ;
+    bool alloc_depthstencil = false;
++   const bool stereo = drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK;
+    unsigned i, j;
+    const __DRIimageLoaderExtension *image = screen->loader.image;
+    /* Image specific variables */
+@@ -198,6 +199,11 @@ dri2_allocate_textures(struct dri_context *ctx,
+       if (i == ST_ATTACHMENT_DEPTH_STENCIL && alloc_depthstencil)
+          continue;
+ 
++      /* Keep both eye buffers alive while GL switches between them. */
++      if (stereo && (i == ST_ATTACHMENT_BACK_LEFT ||
++                     i == ST_ATTACHMENT_BACK_RIGHT))
++         continue;
++
+       /* Flush the texture before unreferencing, so that other clients can
+        * see what the driver has rendered.
+        */
+@@ -208,6 +214,7 @@ dri2_allocate_textures(struct dri_context *ctx,
+ 
+       pipe_resource_reference(&drawable->textures[i], NULL);
+    }
++   pipe_resource_reference(&drawable->stereo_target, NULL);
+ 
+    if (drawable->stvis.samples > 1) {
+       for (i = 0; i < ST_ATTACHMENT_COUNT; i++) {
+@@ -236,7 +243,10 @@ dri2_allocate_textures(struct dri_context *ctx,
+    templ.depth0 = 1;
+    templ.array_size = 1;
+ 
+-   ctx->is_shared_buffer_bound = dri_drawable_bind_images(ctx, drawable, &images);
++   if (stereo)
++      ctx->is_shared_buffer_bound = dri_drawable_bind_stereo_images(ctx, drawable, &images);
++   else
++      ctx->is_shared_buffer_bound = dri_drawable_bind_images(ctx, drawable, &images);
+ 
+    /* Note: if there is both a back and a front buffer,
+     * then they have the same size.
+@@ -247,6 +257,35 @@ dri2_allocate_textures(struct dri_context *ctx,
+    dri_drawable_allocate_msaa_textures(ctx, drawable, statts, statts_count,
+                                        &templ);
+ 
++   if (stereo) {
++      const enum st_attachment_type eye_statts[] = {
++         ST_ATTACHMENT_BACK_LEFT,
++         ST_ATTACHMENT_BACK_RIGHT,
++      };
++
++      for (i = 0; i < ARRAY_SIZE(eye_statts); i++) {
++         enum st_attachment_type statt = eye_statts[i];
++         enum pipe_format format;
++         unsigned bind;
++
++         if (drawable->textures[statt] &&
++             (drawable->textures[statt]->width0 != drawable->w ||
++              drawable->textures[statt]->height0 != drawable->h))
++            pipe_resource_reference(&drawable->textures[statt], NULL);
++
++         if (drawable->textures[statt])
++            continue;
++
++         dri_drawable_get_format(drawable, statt, &format, &bind);
++         templ.format = format;
++         templ.bind = bind & ~PIPE_BIND_SHARED;
++         templ.width0 = drawable->w;
++         templ.height0 = drawable->h;
++         drawable->textures[statt] =
++            screen->base.screen->resource_create(screen->base.screen, &templ);
++      }
++   }
++
+    /* Allocate a private depth-stencil buffer. */
+    if (alloc_depthstencil) {
+       enum st_attachment_type statt = ST_ATTACHMENT_DEPTH_STENCIL;
+@@ -359,6 +398,18 @@ dri2_flush_swapbuffers(struct dri_context *ctx,
+ {
+    const __DRIimageLoaderExtension *image = drawable->screen->loader.image;
+ 
++   if (drawable->stereo_target) {
++      if (drawable->stvis.samples > 1) {
++         dri_pipe_blit(ctx->st->pipe,
++                       drawable->textures[ST_ATTACHMENT_BACK_LEFT],
++                       drawable->msaa_textures[ST_ATTACHMENT_BACK_LEFT]);
++         dri_pipe_blit(ctx->st->pipe,
++                       drawable->textures[ST_ATTACHMENT_BACK_RIGHT],
++                       drawable->msaa_textures[ST_ATTACHMENT_BACK_RIGHT]);
++      }
++      dri_pack_stereo(ctx->st->pipe, drawable);
++   }
++
+    if (image && image->flushSwapBuffers) {
+       image->flushSwapBuffers(drawable, drawable->loaderPrivate);
+    }
+diff --git a/src/gallium/frontends/dri/dri_drawable.c b/src/gallium/frontends/dri/dri_drawable.c
+index bdf31f5..3e11134 100644
+--- a/src/gallium/frontends/dri/dri_drawable.c
++++ b/src/gallium/frontends/dri/dri_drawable.c
+@@ -263,6 +263,7 @@ dri_destroy_drawable(struct dri_drawable *drawable)
+       pipe_resource_reference(&drawable->textures[i], NULL);
+    for (i = 0; i < ST_ATTACHMENT_COUNT; i++)
+       pipe_resource_reference(&drawable->msaa_textures[i], NULL);
++   pipe_resource_reference(&drawable->stereo_target, NULL);
+ 
+    screen->base.screen->fence_reference(screen->base.screen,
+          &drawable->throttle_fence, NULL);
+@@ -419,6 +420,41 @@ dri_drawable_bind_images(struct dri_context *ctx,
+    return images->image_mask & __DRI_IMAGE_BUFFER_SHARED;
+ }
+ 
++/**
++ * dri_drawable_bind_images() for a stereo drawable: the loader's back or
++ * shared image holds both eyes side by side, so it becomes the pack target
++ * and the drawable is one eye wide. The eye buffers are the drawable's own.
++ */
++bool
++dri_drawable_bind_stereo_images(struct dri_context *ctx,
++                                struct dri_drawable *drawable,
++                                struct __DRIimageList *images)
++{
++   if (images->image_mask & __DRI_IMAGE_BUFFER_FRONT) {
++      struct pipe_resource *texture = images->front->texture;
++
++      drawable->w = texture->width0;
++      drawable->h = texture->height0;
++
++      pipe_resource_reference(&drawable->textures[ST_ATTACHMENT_FRONT_LEFT],
++                              texture);
++      dri_image_fence_sync(ctx, images->front);
++   }
++
++   if (images->image_mask & (__DRI_IMAGE_BUFFER_BACK |
++                             __DRI_IMAGE_BUFFER_SHARED)) {
++      struct pipe_resource *texture = images->back->texture;
++
++      drawable->w = texture->width0 / 2;
++      drawable->h = texture->height0;
++
++      pipe_resource_reference(&drawable->stereo_target, texture);
++      dri_image_fence_sync(ctx, images->back);
++   }
++
++   return images->image_mask & __DRI_IMAGE_BUFFER_SHARED;
++}
++
+ /**
+  * Get the format and binding of an attachment.
+  */
+@@ -500,6 +536,38 @@ dri_pipe_blit(struct pipe_context *pipe,
+    pipe->blit(pipe, &blit);
+ }
+ 
++void
++dri_pack_stereo(struct pipe_context *pipe, struct dri_drawable *drawable)
++{
++   struct pipe_resource *left = drawable->textures[ST_ATTACHMENT_BACK_LEFT];
++   struct pipe_resource *right = drawable->textures[ST_ATTACHMENT_BACK_RIGHT];
++   struct pipe_resource *target = drawable->stereo_target;
++   struct pipe_blit_info blit;
++
++   if (!left || !right || !target)
++      return;
++
++   memset(&blit, 0, sizeof(blit));
++   blit.mask = PIPE_MASK_RGBA;
++   blit.filter = PIPE_TEX_FILTER_NEAREST;
++   blit.dst.format = target->format;
++   blit.src.format = left->format;
++   blit.src.resource = left;
++   blit.src.box.width = left->width0;
++   blit.src.box.height = left->height0;
++   blit.src.box.depth = 1;
++   blit.dst.resource = target;
++   blit.dst.box.width = left->width0;
++   blit.dst.box.height = left->height0;
++   blit.dst.box.depth = 1;
++   pipe->blit(pipe, &blit);
++
++   blit.src.resource = right;
++   blit.src.format = right->format;
++   blit.dst.box.x = left->width0;
++   pipe->blit(pipe, &blit);
++}
++
+ /**
+  * Allocate the private MSAA color buffers for the color attachments in
+  * \p statts, initialized from the single-sample buffers.
+diff --git a/src/gallium/frontends/dri/dri_drawable.h b/src/gallium/frontends/dri/dri_drawable.h
+index 58be595..4f649d3 100644
+--- a/src/gallium/frontends/dri/dri_drawable.h
++++ b/src/gallium/frontends/dri/dri_drawable.h
+@@ -56,6 +56,7 @@ struct dri_drawable
+ 
+    struct pipe_resource *textures[ST_ATTACHMENT_COUNT];
+    struct pipe_resource *msaa_textures[ST_ATTACHMENT_COUNT];
++   struct pipe_resource *stereo_target;
+    unsigned int texture_mask, texture_stamp;
+    int swap_interval;
+ 
+@@ -131,6 +132,9 @@ dri_drawable_allocate_msaa_textures(struct dri_context *ctx,
+                                     unsigned statts_count,
+                                     const struct pipe_resource *templ);
+ 
++void
++dri_pack_stereo(struct pipe_context *pipe, struct dri_drawable *drawable);
++
+ void
+ dri_flush(struct dri_context *ctx,
+           struct dri_drawable *drawable,
+@@ -150,6 +154,11 @@ dri_drawable_bind_images(struct dri_context *ctx,
+                          struct dri_drawable *drawable,
+                          struct __DRIimageList *images);
+ 
++bool
++dri_drawable_bind_stereo_images(struct dri_context *ctx,
++                                struct dri_drawable *drawable,
++                                struct __DRIimageList *images);
++
+ void
+ dri2_allocate_textures(struct dri_context *ctx,
+                        struct dri_drawable *drawable,
+diff --git a/src/gallium/frontends/dri/dri_screen.c b/src/gallium/frontends/dri/dri_screen.c
+index 5b4fa60..4777357 100644
+--- a/src/gallium/frontends/dri/dri_screen.c
++++ b/src/gallium/frontends/dri/dri_screen.c
+@@ -174,7 +174,12 @@ driCreateConfigs(enum pipe_format format,
+          masks[i] = ((1u << color_bits[i]) - 1) << shifts[i];
+    }
+ 
+-   num_modes = num_zs_formats * num_db_modes * num_accum_bits * num_msaa_modes;
++   /* Keep the stereo variants in the driver list even when the X server does
++    * not expose them.  The GLX frontend filters these variants against the
++    * compositor's declaration.  This keeps config creation independent of
++    * the window system while allowing a later direct-rendering selection to
++    * request the right-eye attachments. */
++   num_modes = num_zs_formats * num_db_modes * num_accum_bits * num_msaa_modes * 2;
+    configs = calloc(num_modes + 1, sizeof *configs);
+    if (configs == NULL)
+        return NULL;
+@@ -198,6 +203,7 @@ driCreateConfigs(enum pipe_format format,
+         for ( i = 0 ; i < num_db_modes ; i++ ) {
+             for ( h = 0 ; h < num_msaa_modes; h++ ) {
+                 for ( j = 0 ; j < num_accum_bits ; j++ ) {
++                   for (unsigned stereo = 0; stereo <= db_modes[i]; stereo++) {
+                     if (color_depth_match &&
+                         (depth_bits || stencil_bits)) {
+                         /* Depth can really only be 0, 16, 24, or 32. A 32-bit
+@@ -249,10 +255,12 @@ driCreateConfigs(enum pipe_format format,
+                     modes->depthBits = depth_bits;
+ 
+                     modes->doubleBufferMode = db_modes[i];
++                    modes->stereoMode = stereo;
+ 
+                     modes->samples = msaa_samples[h];
+ 
+                     modes->sRGBCapable = is_srgb;
++                   }
+                 }
+             }
+         }
+diff --git a/src/gallium/frontends/dri/drisw.c b/src/gallium/frontends/dri/drisw.c
+index 47e5dc1..0417631 100644
+--- a/src/gallium/frontends/dri/drisw.c
++++ b/src/gallium/frontends/dri/drisw.c
+@@ -148,6 +148,8 @@ drisw_update_drawable_info(struct dri_drawable *drawable)
+    int x, y;
+ 
+    get_drawable_info(drawable, &x, &y, &drawable->w, &drawable->h);
++   if (drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK)
++      drawable->w /= 2;
+ }
+ 
+ static void
+@@ -209,6 +211,7 @@ drisw_swap_buffers(struct dri_drawable *drawable, int nrects, const int *rects)
+    struct dri_context *ctx = dri_get_current();
+    struct dri_screen *screen = drawable->screen;
+    struct pipe_resource *ptex;
++   const bool stereo = drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK;
+ 
+    if (!ctx)
+       return;
+@@ -218,7 +221,7 @@ drisw_swap_buffers(struct dri_drawable *drawable, int nrects, const int *rects)
+     */
+    _mesa_glthread_finish(ctx->st->ctx);
+ 
+-   ptex = drawable->textures[ST_ATTACHMENT_BACK_LEFT];
++   ptex = stereo ? drawable->stereo_target : drawable->textures[ST_ATTACHMENT_BACK_LEFT];
+ 
+    if (ptex) {
+       struct pipe_fence_handle *fence = NULL;
+@@ -233,8 +236,15 @@ drisw_swap_buffers(struct dri_drawable *drawable, int nrects, const int *rects)
+          dri_pipe_blit(ctx->st->pipe,
+                        drawable->textures[ST_ATTACHMENT_BACK_LEFT],
+                        drawable->msaa_textures[ST_ATTACHMENT_BACK_LEFT]);
++         if (stereo)
++            dri_pipe_blit(ctx->st->pipe,
++                          drawable->textures[ST_ATTACHMENT_BACK_RIGHT],
++                          drawable->msaa_textures[ST_ATTACHMENT_BACK_RIGHT]);
+       }
+ 
++      if (stereo)
++         dri_pack_stereo(ctx->st->pipe, drawable);
++
+       screen->base.screen->fence_finish(screen->base.screen, ctx->st->pipe,
+                                         fence, OS_TIMEOUT_INFINITE);
+       screen->base.screen->fence_reference(screen->base.screen, &fence, NULL);
+@@ -334,6 +344,8 @@ drisw_allocate_textures(struct dri_context *stctx,
+    unsigned width, height;
+    bool resized;
+    unsigned i;
++   enum pipe_format stereo_format = PIPE_FORMAT_NONE;
++   const bool stereo = drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK;
+    const __DRIimageLoaderExtension *image = screen->loader.image;
+    struct __DRIimageList images;
+    bool imported_buffers = true;
+@@ -362,6 +374,7 @@ drisw_allocate_textures(struct dri_context *stctx,
+          pipe_resource_reference(&drawable->textures[i], NULL);
+          pipe_resource_reference(&drawable->msaa_textures[i], NULL);
+       }
++      pipe_resource_reference(&drawable->stereo_target, NULL);
+       drawable->buffer_age = 0;
+    }
+ 
+@@ -374,7 +387,13 @@ drisw_allocate_textures(struct dri_context *stctx,
+    templ.last_level = 0;
+ 
+    if (imported_buffers && image) {
+-      dri_drawable_bind_images(stctx, drawable, &images);
++      if (stereo) {
++         dri_drawable_bind_stereo_images(stctx, drawable, &images);
++         if (images.image_mask & (__DRI_IMAGE_BUFFER_BACK | __DRI_IMAGE_BUFFER_SHARED))
++            stereo_format = images.back->texture->format;
++      } else {
++         dri_drawable_bind_images(stctx, drawable, &images);
++      }
+ 
+       /* Note: if there is both a back and a front buffer,
+        * then they have the same size.
+@@ -407,6 +426,9 @@ drisw_allocate_textures(struct dri_context *stctx,
+          templ.nr_samples = 0;
+          templ.nr_storage_samples = 0;
+ 
++         if (stereo && statts[i] != ST_ATTACHMENT_DEPTH_STENCIL)
++            stereo_format = format;
++
+          if (statts[i] == ST_ATTACHMENT_FRONT_LEFT &&
+                     screen->base.screen->resource_create_front &&
+                     loader->getImage2) {
+@@ -431,6 +453,37 @@ drisw_allocate_textures(struct dri_context *stctx,
+       }
+    }
+ 
++   if (stereo) {
++      if (imported_buffers && image) {
++         for (i = 0; i < count; i++) {
++            enum pipe_format format;
++            unsigned bind;
++
++            if (statts[i] == ST_ATTACHMENT_DEPTH_STENCIL ||
++                drawable->textures[statts[i]])
++               continue;
++
++            dri_drawable_get_format(drawable, statts[i], &format, &bind);
++            templ.format = format;
++            templ.bind = bind & ~PIPE_BIND_DISPLAY_TARGET;
++            templ.width0 = drawable->w;
++            templ.height0 = drawable->h;
++            drawable->textures[statts[i]] =
++               screen->base.screen->resource_create(screen->base.screen, &templ);
++            stereo_format = format;
++         }
++      }
++
++      if (!drawable->stereo_target && stereo_format != PIPE_FORMAT_NONE) {
++         templ.format = stereo_format;
++         templ.width0 = 2 * drawable->w;
++         templ.height0 = drawable->h;
++         templ.bind = PIPE_BIND_RENDER_TARGET | PIPE_BIND_DISPLAY_TARGET;
++         drawable->stereo_target = screen->base.screen->resource_create(
++            screen->base.screen, &templ);
++      }
++   }
++
+    drawable->old_w = width;
+    drawable->old_h = height;
+ }
+diff --git a/src/glx/dri3_glx.c b/src/glx/dri3_glx.c
+index 058ed81..c679017 100644
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -60,6 +60,7 @@
+ #include <X11/Xlib.h>
+ #include <X11/Xlib-xcb.h>
+ #include <X11/xshmfence.h>
++#include <X11/Xatom.h>
+ #include <xcb/xcb.h>
+ #include <xcb/dri3.h>
+ #include <xcb/present.h>
+@@ -71,6 +72,7 @@
+ #include <sys/types.h>
+ #include <sys/mman.h>
+ #include <sys/time.h>
++#include <limits.h>
+ 
+ #include "dri_common.h"
+ #include "dri3_priv.h"
+@@ -169,6 +171,16 @@ glx_to_loader_dri3_drawable_type(int type)
+    }
+ }
+ 
++static void
++glx_declare_stereo(Display *dpy, Window window)
++{
++   unsigned long layout = 3;
++   Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False);
++
++   XChangeProperty(dpy, window, atom, XA_CARDINAL, 32, PropModeReplace,
++                   (unsigned char *)&layout, 1);
++}
++
+ static __GLXDRIdrawable *
+ dri3_create_drawable(struct glx_screen *base, XID xDrawable,
+                      GLXDrawable drawable, int type,
+@@ -187,6 +199,19 @@ dri3_create_drawable(struct glx_screen *base, XID xDrawable,
+    pdraw->base.xDrawable = xDrawable;
+    pdraw->base.drawable = drawable;
+    pdraw->base.psc = &psc->base;
++   pdraw->base.stereo = config_base->stereoMode && (type & GLX_WINDOW_BIT);
++
++   if (config_base->stereoMode && (type & GLX_WINDOW_BIT)) {
++      XWindowAttributes attributes;
++
++      if (XGetWindowAttributes(base->dpy, xDrawable, &attributes) &&
++          attributes.width > 0 && attributes.width <= INT_MAX / 2) {
++         glx_declare_stereo(base->dpy, xDrawable);
++         XResizeWindow(base->dpy, xDrawable, 2 * attributes.width,
++                       attributes.height);
++         XSync(base->dpy, False);
++      }
++   }
+ 
+    has_multibuffer = base->display->has_multibuffer;
+ 
+diff --git a/src/glx/dri_common.c b/src/glx/dri_common.c
+index f6256ab..a9a7965 100644
+--- a/src/glx/dri_common.c
++++ b/src/glx/dri_common.c
+@@ -304,27 +304,81 @@ createDriMode(struct glx_config *config, const struct dri_config **driConfigs)
+    return &driConfig->base;
+ }
+ 
+-struct glx_config *
+-driConvertConfigs(struct glx_config *configs, const struct dri_config **driConfigs)
++static struct glx_config *
++driConvertConfigsWithStereo(struct glx_config *configs,
++                            const struct dri_config **driConfigs,
++                            bool stereo_supported)
+ {
+    struct glx_config head, *tail, *m;
++   bool have_stereo = false;
+ 
+    tail = &head;
+    head.next = NULL;
++   for (m = configs; m; m = m->next) {
++      if (m->stereoMode) {
++         have_stereo = true;
++         break;
++      }
++   }
+    for (m = configs; m; m = m->next) {
+       tail->next = createDriMode(m, driConfigs);
+-      if (tail->next == NULL) {
+-         /* no matching dri config for m */
++      if (tail->next == NULL)
+          continue;
+-      }
+-
+ 
+       tail = tail->next;
++
++      if (stereo_supported && !have_stereo && !m->stereoMode) {
++         struct glx_config stereo = *m;
++
++         stereo.next = NULL;
++         stereo.stereoMode = GL_TRUE;
++         tail->next = createDriMode(&stereo, driConfigs);
++         if (tail->next)
++            tail = tail->next;
++      }
+    }
+ 
+    return head.next;
+ }
+ 
++static bool
++dri_x11_stereo_supported(struct glx_screen *psc)
++{
++   xcb_connection_t *conn = XGetXCBConnection(psc->dpy);
++   xcb_intern_atom_cookie_t atom_cookie;
++   xcb_intern_atom_reply_t *atom_reply;
++   xcb_get_property_cookie_t property_cookie;
++   xcb_get_property_reply_t *property_reply;
++   xcb_window_t root;
++   bool supported = false;
++
++   root = RootWindow(psc->dpy, psc->scr);
++   atom_cookie = xcb_intern_atom(conn, 0, strlen("_KDE_NET_WM_STEREO_CONTENT_SUPPORTED"),
++                                 "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED");
++   atom_reply = xcb_intern_atom_reply(conn, atom_cookie, NULL);
++   if (!atom_reply)
++      return false;
++
++   property_cookie = xcb_get_property(conn, 0, root, atom_reply->atom,
++                                      XCB_ATOM_CARDINAL, 0, 1);
++   free(atom_reply);
++   property_reply = xcb_get_property_reply(conn, property_cookie, NULL);
++   if (property_reply) {
++      supported = property_reply->format == 32 &&
++                  xcb_get_property_value_length(property_reply) >= sizeof(uint32_t) &&
++                  *(const uint32_t *)xcb_get_property_value(property_reply) >= 2;
++      free(property_reply);
++   }
++
++   return supported;
++}
++
++struct glx_config *
++driConvertConfigs(struct glx_config *configs, const struct dri_config **driConfigs)
++{
++   return driConvertConfigsWithStereo(configs, driConfigs, false);
++}
++
+ static struct glx_config *
+ driInferDrawableConfig(struct glx_screen *psc, GLXDrawable draw)
+ {
+@@ -1029,6 +1083,7 @@ dri_screen_init(struct glx_screen *psc, struct glx_display *priv, int screen, in
+ {
+    const struct dri_config **driver_configs;
+    struct glx_config *configs = NULL, *visuals = NULL;
++   bool stereo_supported;
+ 
+    if (!glx_screen_init(psc, screen, priv))
+       return false;
+@@ -1058,8 +1113,11 @@ dri_screen_init(struct glx_screen *psc, struct glx_display *priv, int screen, in
+       goto handle_error;
+    }
+ 
+-   configs = driConvertConfigs(psc->configs, driver_configs);
+-   visuals = driConvertConfigs(psc->visuals, driver_configs);
++   stereo_supported = dri_x11_stereo_supported(psc);
++   configs = driConvertConfigsWithStereo(psc->configs, driver_configs,
++                                         stereo_supported);
++   visuals = driConvertConfigsWithStereo(psc->visuals, driver_configs,
++                                         stereo_supported);
+ 
+    if (!configs || !visuals) {
+        ErrorMessageF("No matching fbConfigs or visuals found\n");
+diff --git a/src/glx/drisw_glx.c b/src/glx/drisw_glx.c
+index b7baa94..b662134 100644
+--- a/src/glx/drisw_glx.c
++++ b/src/glx/drisw_glx.c
+@@ -28,6 +28,7 @@
+ #include <xcb/shm.h>
+ #include <X11/Xlib.h>
+ #include <X11/Xlib-xcb.h>
++#include <X11/Xatom.h>
+ #include "glxclient.h"
+ #include <dlfcn.h>
+ #include "dri_common.h"
+@@ -37,6 +38,7 @@
+ #endif
+ #include <X11/extensions/shmproto.h>
+ #include <assert.h>
++#include <limits.h>
+ #include <vulkan/vulkan_core.h>
+ #include <vulkan/vulkan_xcb.h>
+ #include "util/u_debug.h"
+@@ -478,13 +480,17 @@ driswCreateDrawable(struct glx_screen *base, XID xDrawable,
+    unsigned depth;
+    struct drisw_screen *psc = (struct drisw_screen *) base;
+    Display *dpy = psc->base.dpy;
++   unsigned drawable_width = 0, drawable_height = 0;
+ 
+    xcb_connection_t *conn = XGetXCBConnection(dpy);
+    xcb_generic_error_t *error;
+    xcb_get_geometry_cookie_t cookie = xcb_get_geometry(conn, xDrawable);
+    xcb_get_geometry_reply_t *reply = xcb_get_geometry_reply(conn, cookie, &error);
+-   if (reply)
++   if (reply) {
+       depth = reply->depth;
++      drawable_width = reply->width;
++      drawable_height = reply->height;
++   }
+    free(reply);
+    if (!reply || error)
+       return NULL;
+@@ -496,6 +502,7 @@ driswCreateDrawable(struct glx_screen *base, XID xDrawable,
+    pdp->base.xDrawable = xDrawable;
+    pdp->base.drawable = drawable;
+    pdp->base.psc = &psc->base;
++   pdp->base.stereo = config->base.stereoMode && (type & GLX_WINDOW_BIT);
+    pdp->config = modes;
+    pdp->gc = XCreateGC(dpy, xDrawable, 0, NULL);
+    pdp->xDepth = 0;
+@@ -521,6 +528,17 @@ driswCreateDrawable(struct glx_screen *base, XID xDrawable,
+       pdp->xDepth = depth;
+    }
+ 
++   if (config->base.stereoMode && (type & GLX_WINDOW_BIT) &&
++       drawable_width > 0 && drawable_width <= INT_MAX / 2) {
++      unsigned long layout = 3;
++      Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False);
++
++      XChangeProperty(dpy, xDrawable, atom, XA_CARDINAL, 32,
++                      PropModeReplace, (unsigned char *)&layout, 1);
++      XResizeWindow(dpy, xDrawable, 2 * drawable_width, drawable_height);
++      XSync(dpy, False);
++   }
++
+    pdp->swapInterval = dri_get_initial_swap_interval(psc->base.frontend_screen);
+    /* Create a new drawable */
+    pdp->base.dri_drawable = dri_create_drawable(psc->base.frontend_screen, config->driConfig, !(type & GLX_WINDOW_BIT), pdp);
+diff --git a/src/glx/glx_pbuffer.c b/src/glx/glx_pbuffer.c
+index 8c09d4b..3bbbee0 100644
+--- a/src/glx/glx_pbuffer.c
++++ b/src/glx/glx_pbuffer.c
+@@ -381,6 +381,11 @@ __glXQueryDrawable(Display * dpy, GLXDrawable drawable,
+             }
+          }
+ 
++#if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
++         if (pdraw != NULL && pdraw->stereo && attribute == GLX_WIDTH)
++            *value /= 2;
++#endif
++
+ #if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+          if (pdraw != NULL) {
+             if (!pdraw->textureTarget)
+diff --git a/src/glx/glxclient.h b/src/glx/glxclient.h
+index 8c4164d..885270c 100644
+--- a/src/glx/glxclient.h
++++ b/src/glx/glxclient.h
+@@ -128,6 +128,7 @@ struct __GLXDRIdrawableRec
+    GLenum textureFormat;        /* EXT_texture_from_pixmap support */
+    unsigned long eventMask;
+    int refcount;
++   bool stereo;
+ 
+    struct dri_drawable *dri_drawable;
+ };
+diff --git a/src/glx/glxext.c b/src/glx/glxext.c
+index 1764f30..f7d3d2c 100644
+--- a/src/glx/glxext.c
++++ b/src/glx/glxext.c
+@@ -21,6 +21,7 @@
+ #include "glxclient.h"
+ #include <X11/extensions/Xext.h>
+ #include <X11/extensions/extutil.h>
++#include <X11/Xatom.h>
+ #ifdef GLX_USE_APPLEGL
+ #include "apple/apple_glx.h"
+ #include "apple/apple_visual.h"
+@@ -95,6 +96,49 @@ int __glXDebug = 0;
+ static const char __glXExtensionName[] = GLX_EXTENSION_NAME;
+ static struct glx_display *glx_displays;
+ 
++static bool
++glx_x11_stereo_supported(Display *dpy, int screen)
++{
++   Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED", False);
++   Atom actual_type = None;
++   int actual_format = 0;
++   unsigned long nitems = 0, bytes_after = 0;
++   unsigned char *data = NULL;
++   bool supported = false;
++
++   if (XGetWindowProperty(dpy, RootWindow(dpy, screen), atom, 0, 1, False,
++                          XA_CARDINAL, &actual_type, &actual_format, &nitems,
++                          &bytes_after, &data) == Success) {
++      supported = actual_type == XA_CARDINAL && actual_format == 32 &&
++                  nitems > 0 && data && *(const unsigned long *)data >= 2;
++   }
++   XFree(data);
++   return supported;
++}
++
++static void
++glx_add_stereo_configs(bool stereo_supported, struct glx_config *modes, int count)
++{
++   struct glx_config *m;
++   bool have_stereo = false;
++
++   if (!stereo_supported)
++      return;
++
++   for (m = modes; m; m = m->next) {
++      if (m->stereoMode)
++         have_stereo = true;
++   }
++   if (have_stereo)
++      return;
++
++   m = modes;
++   for (int i = 0; i < count; i++, m = m->next) {
++      if (m->doubleBufferMode)
++         m->stereoMode = GL_TRUE;
++   }
++}
++
+ static /* const */ char *error_list[] = {
+    "GLXBadContext",
+    "GLXBadContextState",
+@@ -582,7 +626,8 @@ __glXInitializeVisualConfigFromTags(struct glx_config * config, int count,
+ 
+ static struct glx_config *
+ createConfigsFromProperties(Display * dpy, int nvisuals, int nprops,
+-                            int screen, GLboolean tagged_only)
++                            int screen, GLboolean tagged_only,
++                            bool stereo_supported)
+ {
+    INT32 buf[__GLX_TOTAL_CONFIG], *props;
+    unsigned prop_size;
+@@ -628,16 +673,19 @@ createConfigsFromProperties(Display * dpy, int nvisuals, int nprops,
+    if (props != buf)
+       free(props);
+ 
++   glx_add_stereo_configs(stereo_supported, modes, nvisuals);
++
+    return modes;
+ }
+ 
+ static GLboolean
+ getVisualConfigs(struct glx_screen *psc,
+-		  struct glx_display *priv, int screen)
++	struct glx_display *priv, int screen)
+ {
+    xGLXGetVisualConfigsReq *req;
+    xGLXGetVisualConfigsReply reply;
+    Display *dpy = priv->dpy;
++   bool stereo_supported = glx_x11_stereo_supported(dpy, screen);
+ 
+    LockDisplay(dpy);
+ 
+@@ -653,7 +701,8 @@ getVisualConfigs(struct glx_screen *psc,
+    psc->visuals = createConfigsFromProperties(dpy,
+                                               reply.numVisuals,
+                                               reply.numProps,
+-                                              screen, GL_FALSE);
++                                              screen, GL_FALSE,
++                                              stereo_supported);
+ 
+  out:
+    UnlockDisplay(dpy);
+@@ -666,6 +715,7 @@ getFBConfigs(struct glx_screen *psc, struct glx_display *priv, int screen)
+    xGLXGetFBConfigsReq *fb_req;
+    xGLXGetFBConfigsReply reply;
+    Display *dpy = priv->dpy;
++   bool stereo_supported = glx_x11_stereo_supported(dpy, screen);
+ 
+    psc->serverGLXexts = __glXQueryServerString(dpy, screen, GLX_EXTENSIONS);
+ 
+@@ -687,7 +737,8 @@ getFBConfigs(struct glx_screen *psc, struct glx_display *priv, int screen)
+    psc->configs = createConfigsFromProperties(dpy,
+                                               reply.numFBConfigs,
+                                               reply.numAttribs * 2,
+-                                              screen, GL_TRUE);
++                                              screen, GL_TRUE,
++                                              stereo_supported);
+ 
+  out:
+    UnlockDisplay(dpy);
+diff --git a/src/loader/meson.build b/src/loader/meson.build
+index 876ad9f..d0ae279 100644
+--- a/src/loader/meson.build
++++ b/src/loader/meson.build
+@@ -11,7 +11,8 @@ if with_platform_wayland
+     'presentation-time': mod_wl.find_protocol('presentation-time'),
+     'tearing-control-v1': mod_wl.find_protocol('tearing-control', state : 'staging', version : 1),
+     'linux-drm-syncobj-v1': mod_wl.find_protocol('linux-drm-syncobj', state : 'staging', version : 1),
+-    'color-management-v1': mod_wl.find_protocol('color-management', state : 'staging', version : 1)
++    'color-management-v1': mod_wl.find_protocol('color-management', state : 'staging', version : 1),
++    'viewporter': mod_wl.find_protocol('viewporter')
+   }
+   wp_files = {}
+   foreach name, xml : wp_protos
+diff --git a/src/mesa/state_tracker/st_atom_viewport.c b/src/mesa/state_tracker/st_atom_viewport.c
+index a1ebf52..4803223 100644
+--- a/src/mesa/state_tracker/st_atom_viewport.c
++++ b/src/mesa/state_tracker/st_atom_viewport.c
+@@ -57,9 +57,17 @@ st_update_viewport( struct st_context *st )
+    for (i = 0; i < st->state.num_viewports; i++) {
+       float *scale = st->state.viewport[i].scale;
+       float *translate = st->state.viewport[i].translate;
++      bool stereo_window = ctx->DrawBuffer &&
++         ctx->DrawBuffer->Visual.stereoMode && st->state.fb_width &&
++         ctx->ViewportArray[i].Width == 2.0f * st->state.fb_width;
+ 
+       _mesa_get_viewport_xform(ctx, i, scale, translate);
+ 
++      if (stereo_window) {
++         scale[0] *= 0.5f;
++         translate[0] *= 0.5f;
++      }
++
+       /* _NEW_BUFFERS */
+       /* Drawing to a window where the coordinate system is upside down. */
+       if (st->state.fb_orientation == Y_0_TOP) {
+diff --git a/src/vulkan/meson.build b/src/vulkan/meson.build
+index a24d9d3..e4c6b82 100644
+--- a/src/vulkan/meson.build
++++ b/src/vulkan/meson.build
+@@ -98,3 +98,6 @@ endif
+ if with_vulkan_vram_report_limit_layer
+   subdir('vram-report-limit-layer')
+ endif
++if with_vulkan_stereo_layer
++  subdir('stereo-layer')
++endif
+diff --git a/src/vulkan/stereo-layer/VkLayer_MESA_stereo.json.in b/src/vulkan/stereo-layer/VkLayer_MESA_stereo.json.in
+new file mode 100644
+index 0000000..1b8ef41
+--- /dev/null
++++ b/src/vulkan/stereo-layer/VkLayer_MESA_stereo.json.in
+@@ -0,0 +1,17 @@
++{
++   "file_format_version": "1.2.1",
++   "layer": {
++      "name": "VK_LAYER_MESA_stereo",
++      "type": "GLOBAL",
++      "library_path": "@library_path@",
++      "api_version": "1.4.363",
++      "implementation_version": "1",
++      "description": "Full side-by-side Vulkan stereo for window surfaces",
++      "functions": {
++         "vkNegotiateLoaderLayerInterfaceVersion": "vkNegotiateLoaderLayerInterfaceVersion"
++      },
++      "disable_environment": {
++         "DISABLE_LAYER_MESA_STEREO": "1"
++      }
++   }
++}
+diff --git a/src/vulkan/stereo-layer/meson.build b/src/vulkan/stereo-layer/meson.build
+new file mode 100644
+index 0000000..10e6dc4
+--- /dev/null
++++ b/src/vulkan/stereo-layer/meson.build
+@@ -0,0 +1,30 @@
++vklayer_mesa_stereo = shared_library(
++  'VkLayer_MESA_stereo',
++  'stereo_layer.c',
++  c_args : [no_override_init_args, '-DVK_USE_PLATFORM_WAYLAND_KHR',
++            '-DVK_USE_PLATFORM_XCB_KHR', '-DVK_USE_PLATFORM_XLIB_KHR'],
++  gnu_symbol_visibility : 'hidden',
++  dependencies : [
++    dep_wayland_client, dep_xcb, dep_x11, dep_x11_xcb,
++  ],
++  include_directories : [inc_include],
++  link_args : cc.get_supported_link_arguments(['-Wl,-Bsymbolic-functions', '-Wl,-z,relro']),
++  install : true
++)
++
++configure_file(
++  configuration : {'library_path' : 'libVkLayer_MESA_stereo.so'},
++  input : 'VkLayer_MESA_stereo.json.in',
++  output : '@BASENAME@',
++  install : true,
++  install_dir : join_paths(get_option('datadir'), 'vulkan', 'implicit_layer.d'),
++  install_tag : 'runtime',
++)
++
++configure_file(
++  configuration : {'library_path' : vklayer_mesa_stereo.full_path()},
++  input : 'VkLayer_MESA_stereo.json.in',
++  output : '@PLAINNAME@_dev.json',
++)
++
++devenv.append('VK_ADD_IMPLICIT_LAYER_PATH', meson.current_build_dir())
+diff --git a/src/vulkan/stereo-layer/stereo_layer.c b/src/vulkan/stereo-layer/stereo_layer.c
+new file mode 100644
+index 0000000..ba592ea
+--- /dev/null
++++ b/src/vulkan/stereo-layer/stereo_layer.c
+@@ -0,0 +1,1105 @@
++#include <vulkan/vk_layer.h>
++#include <vulkan/vulkan.h>
++#include <wayland-client.h>
++#include <xcb/xcb.h>
++#include <X11/Xatom.h>
++#include <X11/Xlib.h>
++
++#include <stdbool.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++
++#define PUBLIC __attribute__((visibility("default")))
++
++struct instance_data;
++struct device_data;
++
++struct stereo_content_manager;
++struct stereo_content;
++struct stereo_viewporter;
++struct stereo_viewport;
++
++static const struct wl_interface stereo_content_manager_interface;
++static const struct wl_interface stereo_content_interface;
++static const struct wl_interface stereo_viewporter_interface;
++static const struct wl_interface stereo_viewport_interface;
++
++static const struct wl_interface *stereo_manager_types[] = {
++   NULL, NULL, &stereo_content_interface, &wl_surface_interface,
++};
++static const struct wl_message stereo_manager_requests[] = {
++   { "destroy", "", stereo_manager_types + 0 },
++   { "create", "no", stereo_manager_types + 2 },
++};
++static const struct wl_interface stereo_content_manager_interface = {
++   "kde_stereo_content_manager_v1", 1, 2, stereo_manager_requests, 0, NULL,
++};
++static const struct wl_message stereo_content_requests[] = {
++   { "destroy", "", NULL },
++   { "set_content", "u", NULL },
++};
++static const struct wl_interface stereo_content_interface = {
++   "kde_stereo_content_v1", 1, 2, stereo_content_requests, 0, NULL,
++};
++static const struct wl_interface *stereo_viewporter_types[] = {
++   NULL, NULL, &stereo_viewport_interface, &wl_surface_interface,
++};
++static const struct wl_message stereo_viewporter_requests[] = {
++   { "destroy", "", NULL },
++   { "get_viewport", "no", stereo_viewporter_types + 2 },
++};
++static const struct wl_interface stereo_viewporter_interface = {
++   "wp_viewporter", 1, 2, stereo_viewporter_requests, 0, NULL,
++};
++static const struct wl_message stereo_viewport_requests[] = {
++   { "destroy", "", NULL },
++   { "set_source", "iiii", NULL },
++   { "set_destination", "ii", NULL },
++};
++static const struct wl_interface stereo_viewport_interface = {
++   "wp_viewport", 1, 3, stereo_viewport_requests, 0, NULL,
++};
++
++static struct stereo_content *
++stereo_content_create(struct stereo_content_manager *manager,
++                      struct wl_surface *surface)
++{
++   return (struct stereo_content *)wl_proxy_marshal_flags(
++      (struct wl_proxy *)manager, 1, &stereo_content_interface,
++      wl_proxy_get_version((struct wl_proxy *)manager), 0, NULL, surface);
++}
++
++static void
++stereo_content_destroy(struct stereo_content *content)
++{
++   if (content)
++      wl_proxy_marshal_flags((struct wl_proxy *)content, 0, NULL,
++                             wl_proxy_get_version((struct wl_proxy *)content),
++                             WL_MARSHAL_FLAG_DESTROY);
++}
++
++static void
++stereo_content_set(struct stereo_content *content)
++{
++   wl_proxy_marshal_flags((struct wl_proxy *)content, 1, NULL,
++                          wl_proxy_get_version((struct wl_proxy *)content),
++                          0, 3u);
++}
++
++static struct stereo_viewport *
++stereo_viewport_get(struct stereo_viewporter *viewporter,
++                    struct wl_surface *surface)
++{
++   return (struct stereo_viewport *)wl_proxy_marshal_flags(
++      (struct wl_proxy *)viewporter, 1, &stereo_viewport_interface,
++      wl_proxy_get_version((struct wl_proxy *)viewporter), 0, NULL, surface);
++}
++
++static void
++stereo_viewport_destroy(struct stereo_viewport *viewport)
++{
++   if (viewport)
++      wl_proxy_marshal_flags((struct wl_proxy *)viewport, 0, NULL,
++                             wl_proxy_get_version((struct wl_proxy *)viewport),
++                             WL_MARSHAL_FLAG_DESTROY);
++}
++
++static void
++stereo_viewport_set_destination(struct stereo_viewport *viewport,
++                                uint32_t width, uint32_t height)
++{
++   wl_proxy_marshal_flags((struct wl_proxy *)viewport, 2, NULL,
++                          wl_proxy_get_version((struct wl_proxy *)viewport),
++                          0, (int32_t)width, (int32_t)height);
++}
++
++struct surface_data {
++   VkSurfaceKHR surface;
++   struct instance_data *instance;
++   bool wayland;
++   bool xcb;
++   bool xlib;
++   bool enabled;
++   union {
++      struct {
++         struct wl_display *display;
++         struct wl_surface *surface;
++         struct stereo_content_manager *manager;
++         struct stereo_content *content;
++         struct stereo_viewporter *viewporter;
++         struct stereo_viewport *viewport;
++      } wl;
++      struct {
++         xcb_connection_t *connection;
++         xcb_window_t window;
++      } xcb;
++      struct {
++         Display *display;
++         Window window;
++      } xlib;
++   } u;
++   struct surface_data *next;
++};
++
++struct instance_data {
++   VkInstance instance;
++   PFN_vkGetInstanceProcAddr next_gpa;
++   PFN_vkDestroyInstance DestroyInstance;
++   PFN_vkCreateDevice CreateDevice;
++   PFN_vkDestroySurfaceKHR DestroySurfaceKHR;
++   PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR GetSurfaceCapabilities;
++   PFN_vkGetPhysicalDeviceMemoryProperties GetMemoryProperties;
++   struct instance_data *next;
++};
++
++struct queue_data {
++   VkQueue queue;
++   uint32_t family;
++   struct queue_data *next;
++};
++
++struct swapchain_data;
++
++struct device_data {
++   VkDevice device;
++   VkPhysicalDevice physical;
++   struct instance_data *instance;
++   PFN_vkGetDeviceProcAddr next_gpa;
++   PFN_vkDestroyDevice DestroyDevice;
++   PFN_vkGetDeviceQueue GetDeviceQueue;
++   PFN_vkCreateSwapchainKHR CreateSwapchain;
++   PFN_vkDestroySwapchainKHR DestroySwapchain;
++   PFN_vkGetSwapchainImagesKHR GetSwapchainImages;
++   PFN_vkAcquireNextImageKHR AcquireNextImage;
++   PFN_vkQueuePresentKHR QueuePresent;
++   PFN_vkCreateImage CreateImage;
++   PFN_vkDestroyImage DestroyImage;
++   PFN_vkGetImageMemoryRequirements GetImageMemoryRequirements;
++   PFN_vkAllocateMemory AllocateMemory;
++   PFN_vkFreeMemory FreeMemory;
++   PFN_vkBindImageMemory BindImageMemory;
++   PFN_vkCreateCommandPool CreateCommandPool;
++   PFN_vkDestroyCommandPool DestroyCommandPool;
++   PFN_vkResetCommandBuffer ResetCommandBuffer;
++   PFN_vkAllocateCommandBuffers AllocateCommandBuffers;
++   PFN_vkFreeCommandBuffers FreeCommandBuffers;
++   PFN_vkBeginCommandBuffer BeginCommandBuffer;
++   PFN_vkEndCommandBuffer EndCommandBuffer;
++   PFN_vkQueueSubmit QueueSubmit;
++   PFN_vkQueueWaitIdle QueueWaitIdle;
++   PFN_vkCmdPipelineBarrier CmdPipelineBarrier;
++   PFN_vkCmdCopyImage CmdCopyImage;
++   PFN_vkCreateSemaphore CreateSemaphore;
++   PFN_vkDestroySemaphore DestroySemaphore;
++   VkPhysicalDeviceMemoryProperties memory;
++   struct queue_data *queues;
++   VkQueue first_queue;
++   uint32_t first_family;
++   struct device_data *next;
++};
++
++struct swapchain_data {
++   VkSwapchainKHR handle;
++   VkSwapchainKHR downstream;
++   struct device_data *device;
++   struct surface_data *surface;
++   bool stereo;
++   uint32_t width;
++   uint32_t height;
++   uint32_t image_count;
++   VkImage *downstream_images;
++   VkImage *images;
++   VkDeviceMemory *memory;
++   VkSemaphore ready;
++   VkCommandPool pool;
++   VkCommandBuffer command;
++   bool *initialized;
++   struct swapchain_data *next;
++};
++
++static struct instance_data *instances;
++static struct device_data *devices;
++static struct surface_data *surfaces;
++static struct swapchain_data *swapchains;
++static PFN_vkGetInstanceProcAddr global_next_gpa;
++
++static bool
++enabled(void)
++{
++   const char *value = getenv("MESA_VK_STEREO_LAYER");
++   return (value && value[0] && strcmp(value, "0") != 0) ||
++          (getenv("ENABLE_LAYER_MESA_STEREO") != NULL);
++}
++
++static struct instance_data *
++find_instance(VkInstance instance)
++{
++   for (struct instance_data *data = instances; data; data = data->next)
++      if (data->instance == instance)
++         return data;
++   return NULL;
++}
++
++static struct device_data *
++find_device(VkDevice device)
++{
++   for (struct device_data *data = devices; data; data = data->next)
++      if (data->device == device)
++         return data;
++   return NULL;
++}
++
++static struct surface_data *
++find_surface(VkSurfaceKHR surface)
++{
++   for (struct surface_data *data = surfaces; data; data = data->next)
++      if (data->surface == surface)
++         return data;
++   return NULL;
++}
++
++static struct swapchain_data *
++find_swapchain(VkSwapchainKHR swapchain)
++{
++   for (struct swapchain_data *data = swapchains; data; data = data->next)
++      if (data->handle == swapchain)
++         return data;
++   return NULL;
++}
++
++static void
++wayland_global(void *data, struct wl_registry *registry, uint32_t name,
++               const char *interface, uint32_t version)
++{
++   struct surface_data *surface = data;
++   if (!strcmp(interface, stereo_content_manager_interface.name)) {
++      surface->u.wl.manager = wl_registry_bind(
++         registry, name, &stereo_content_manager_interface, version > 1 ? 1 : version);
++   } else if (!strcmp(interface, stereo_viewporter_interface.name)) {
++      surface->u.wl.viewporter = wl_registry_bind(
++         registry, name, &stereo_viewporter_interface, version > 1 ? 1 : version);
++   }
++}
++
++static void
++wayland_global_remove(void *data, struct wl_registry *registry, uint32_t name)
++{
++   (void)data;
++   (void)registry;
++   (void)name;
++}
++
++static const struct wl_registry_listener wayland_listener = {
++   wayland_global,
++   wayland_global_remove,
++};
++
++static bool
++wayland_setup(struct surface_data *surface)
++{
++   struct wl_registry *registry = wl_display_get_registry(surface->u.wl.display);
++   if (!registry)
++      return false;
++   wl_registry_add_listener(registry, &wayland_listener, surface);
++   if (wl_display_roundtrip(surface->u.wl.display) < 0) {
++      wl_registry_destroy(registry);
++      return false;
++   }
++   wl_registry_destroy(registry);
++   if (!surface->u.wl.manager || !surface->u.wl.viewporter)
++      return false;
++   return true;
++}
++
++static bool
++xcb_supported(xcb_connection_t *connection)
++{
++   const xcb_setup_t *setup = xcb_get_setup(connection);
++   xcb_screen_iterator_t iterator = xcb_setup_roots_iterator(setup);
++   xcb_intern_atom_cookie_t cookie = xcb_intern_atom(
++      connection, 1, strlen("_KDE_NET_WM_STEREO_CONTENT_SUPPORTED"),
++      "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED");
++   xcb_intern_atom_reply_t *atom = xcb_intern_atom_reply(connection, cookie, NULL);
++   if (!atom)
++      return false;
++   xcb_get_property_cookie_t property = xcb_get_property(
++      connection, 0, iterator.data->root, atom->atom, XCB_ATOM_CARDINAL, 0, 1);
++   free(atom);
++   xcb_get_property_reply_t *reply = xcb_get_property_reply(connection, property, NULL);
++   bool result = reply && xcb_get_property_value_length(reply) >= (int)sizeof(uint32_t) &&
++                 *(uint32_t *)xcb_get_property_value(reply) >= 1;
++   free(reply);
++   return result;
++}
++
++static bool
++xlib_supported(Display *display)
++{
++   Window root = DefaultRootWindow(display);
++   Atom atom = XInternAtom(display, "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED", False);
++   Atom type = None;
++   int format = 0;
++   unsigned long count = 0, bytes = 0;
++   unsigned char *value = NULL;
++   int result = XGetWindowProperty(display, root, atom, 0, 1, False,
++                                   XA_CARDINAL, &type, &format, &count,
++                                   &bytes, &value);
++   bool supported = result == Success && type == XA_CARDINAL && format == 32 &&
++                    count > 0 && *(unsigned long *)value >= 1;
++   XFree(value);
++   return supported;
++}
++
++static void
++declare_xcb(struct surface_data *surface)
++{
++   xcb_intern_atom_cookie_t cookie = xcb_intern_atom(
++      surface->u.xcb.connection, 1, strlen("_KDE_NET_WM_STEREO_CONTENT"),
++      "_KDE_NET_WM_STEREO_CONTENT");
++   xcb_intern_atom_reply_t *atom = xcb_intern_atom_reply(
++      surface->u.xcb.connection, cookie, NULL);
++   if (atom) {
++      uint32_t layout = 3;
++      xcb_change_property(surface->u.xcb.connection, XCB_PROP_MODE_REPLACE,
++                          surface->u.xcb.window, atom->atom, XCB_ATOM_CARDINAL,
++                          32, 1, &layout);
++      free(atom);
++      xcb_flush(surface->u.xcb.connection);
++   }
++}
++
++static void
++declare_xlib(struct surface_data *surface)
++{
++   Atom atom = XInternAtom(surface->u.xlib.display, "_KDE_NET_WM_STEREO_CONTENT", False);
++   unsigned long layout = 3;
++   XChangeProperty(surface->u.xlib.display, surface->u.xlib.window, atom,
++                   XA_CARDINAL, 32, PropModeReplace,
++                   (unsigned char *)&layout, 1);
++   XFlush(surface->u.xlib.display);
++}
++
++static void
++declare_wayland(struct surface_data *surface, uint32_t width, uint32_t height)
++{
++   surface->u.wl.content = stereo_content_create(surface->u.wl.manager,
++                                                  surface->u.wl.surface);
++   surface->u.wl.viewport = stereo_viewport_get(surface->u.wl.viewporter,
++                                                surface->u.wl.surface);
++   if (!surface->u.wl.content || !surface->u.wl.viewport)
++      return;
++   stereo_content_set(surface->u.wl.content);
++   stereo_viewport_set_destination(surface->u.wl.viewport, width, height);
++   wl_display_flush(surface->u.wl.display);
++}
++
++static void
++destroy_surface_data(struct surface_data *surface)
++{
++   if (surface->wayland) {
++      stereo_content_destroy(surface->u.wl.content);
++      stereo_viewport_destroy(surface->u.wl.viewport);
++      if (surface->u.wl.manager)
++         wl_proxy_marshal_flags((struct wl_proxy *)surface->u.wl.manager, 0,
++                                NULL, wl_proxy_get_version((struct wl_proxy *)surface->u.wl.manager),
++                                WL_MARSHAL_FLAG_DESTROY);
++      if (surface->u.wl.viewporter)
++         wl_proxy_marshal_flags((struct wl_proxy *)surface->u.wl.viewporter, 0,
++                                NULL, wl_proxy_get_version((struct wl_proxy *)surface->u.wl.viewporter),
++                                WL_MARSHAL_FLAG_DESTROY);
++   }
++   free(surface);
++}
++
++static VkResult
++stereo_CreateInstance(const VkInstanceCreateInfo *create_info,
++                       const VkAllocationCallbacks *allocator,
++                       VkInstance *instance)
++{
++   VkLayerInstanceCreateInfo *link = NULL;
++   for (const VkBaseInStructure *item = (const VkBaseInStructure *)create_info->pNext;
++        item; item = item->pNext) {
++      if (item->sType == VK_STRUCTURE_TYPE_LOADER_INSTANCE_CREATE_INFO &&
++          ((const VkLayerInstanceCreateInfo *)item)->function == VK_LAYER_LINK_INFO) {
++         link = (VkLayerInstanceCreateInfo *)item;
++         break;
++      }
++   }
++   if (!link || !link->u.pLayerInfo)
++      return VK_ERROR_INITIALIZATION_FAILED;
++   PFN_vkGetInstanceProcAddr next = link->u.pLayerInfo->pfnNextGetInstanceProcAddr;
++   PFN_vkCreateInstance create = (PFN_vkCreateInstance)next(NULL, "vkCreateInstance");
++   if (!create)
++      return VK_ERROR_INITIALIZATION_FAILED;
++   link->u.pLayerInfo = link->u.pLayerInfo->pNext;
++   VkResult result = create(create_info, allocator, instance);
++   if (result != VK_SUCCESS)
++      return result;
++   struct instance_data *data = calloc(1, sizeof(*data));
++   if (!data)
++      return VK_ERROR_OUT_OF_HOST_MEMORY;
++   data->instance = *instance;
++   data->next_gpa = next;
++   data->DestroyInstance = (PFN_vkDestroyInstance)next(*instance, "vkDestroyInstance");
++   data->CreateDevice = (PFN_vkCreateDevice)next(*instance, "vkCreateDevice");
++   data->DestroySurfaceKHR = (PFN_vkDestroySurfaceKHR)next(*instance, "vkDestroySurfaceKHR");
++   data->GetSurfaceCapabilities = (PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR)
++      next(*instance, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
++   data->GetMemoryProperties = (PFN_vkGetPhysicalDeviceMemoryProperties)
++      next(*instance, "vkGetPhysicalDeviceMemoryProperties");
++   data->next = instances;
++   instances = data;
++   global_next_gpa = next;
++   return VK_SUCCESS;
++}
++
++static void
++stereo_DestroyInstance(VkInstance instance, const VkAllocationCallbacks *allocator)
++{
++   struct instance_data **link = &instances;
++   while (*link && (*link)->instance != instance)
++      link = &(*link)->next;
++   struct instance_data *data = *link;
++   if (!data)
++      return;
++   *link = data->next;
++   data->DestroyInstance(instance, allocator);
++   free(data);
++}
++
++static VkResult
++stereo_CreateWaylandSurfaceKHR(VkInstance instance,
++                               const VkWaylandSurfaceCreateInfoKHR *create_info,
++                               const VkAllocationCallbacks *allocator,
++                               VkSurfaceKHR *surface_handle)
++{
++   struct instance_data *data = find_instance(instance);
++   PFN_vkCreateWaylandSurfaceKHR create = (PFN_vkCreateWaylandSurfaceKHR)
++      data->next_gpa(instance, "vkCreateWaylandSurfaceKHR");
++   VkResult result = create(instance, create_info, allocator, surface_handle);
++   if (result != VK_SUCCESS)
++      return result;
++   struct surface_data *surface = calloc(1, sizeof(*surface));
++   if (!surface)
++      return VK_ERROR_OUT_OF_HOST_MEMORY;
++   surface->surface = *surface_handle;
++   surface->instance = data;
++   surface->wayland = true;
++   surface->u.wl.display = create_info->display;
++   surface->u.wl.surface = create_info->surface;
++   surface->enabled = enabled() && wayland_setup(surface);
++   surface->next = surfaces;
++   surfaces = surface;
++   return VK_SUCCESS;
++}
++
++static VkResult
++stereo_CreateXcbSurfaceKHR(VkInstance instance,
++                            const VkXcbSurfaceCreateInfoKHR *create_info,
++                            const VkAllocationCallbacks *allocator,
++                            VkSurfaceKHR *surface_handle)
++{
++   struct instance_data *data = find_instance(instance);
++   PFN_vkCreateXcbSurfaceKHR create = (PFN_vkCreateXcbSurfaceKHR)
++      data->next_gpa(instance, "vkCreateXcbSurfaceKHR");
++   VkResult result = create(instance, create_info, allocator, surface_handle);
++   if (result != VK_SUCCESS)
++      return result;
++   struct surface_data *surface = calloc(1, sizeof(*surface));
++   if (!surface)
++      return VK_ERROR_OUT_OF_HOST_MEMORY;
++   surface->surface = *surface_handle;
++   surface->instance = data;
++   surface->xcb = true;
++   surface->u.xcb.connection = create_info->connection;
++   surface->u.xcb.window = create_info->window;
++   surface->enabled = enabled() && xcb_supported(create_info->connection);
++   surface->next = surfaces;
++   surfaces = surface;
++   return VK_SUCCESS;
++}
++
++static VkResult
++stereo_CreateXlibSurfaceKHR(VkInstance instance,
++                             const VkXlibSurfaceCreateInfoKHR *create_info,
++                             const VkAllocationCallbacks *allocator,
++                             VkSurfaceKHR *surface_handle)
++{
++   struct instance_data *data = find_instance(instance);
++   PFN_vkCreateXlibSurfaceKHR create = (PFN_vkCreateXlibSurfaceKHR)
++      data->next_gpa(instance, "vkCreateXlibSurfaceKHR");
++   VkResult result = create(instance, create_info, allocator, surface_handle);
++   if (result != VK_SUCCESS)
++      return result;
++   struct surface_data *surface = calloc(1, sizeof(*surface));
++   if (!surface)
++      return VK_ERROR_OUT_OF_HOST_MEMORY;
++   surface->surface = *surface_handle;
++   surface->instance = data;
++   surface->xlib = true;
++   surface->u.xlib.display = create_info->dpy;
++   surface->u.xlib.window = create_info->window;
++   surface->enabled = enabled() && xlib_supported(create_info->dpy);
++   surface->next = surfaces;
++   surfaces = surface;
++   return VK_SUCCESS;
++}
++
++static void
++stereo_DestroySurfaceKHR(VkInstance instance, VkSurfaceKHR surface_handle,
++                         const VkAllocationCallbacks *allocator)
++{
++   struct instance_data *data = find_instance(instance);
++   struct surface_data **link = &surfaces;
++   while (*link && (*link)->surface != surface_handle)
++      link = &(*link)->next;
++   struct surface_data *surface = *link;
++   if (surface) {
++      *link = surface->next;
++      destroy_surface_data(surface);
++   }
++   PFN_vkDestroySurfaceKHR destroy = data->DestroySurfaceKHR;
++   destroy(instance, surface_handle, allocator);
++}
++
++static VkResult
++stereo_GetSurfaceCapabilities(VkPhysicalDevice physical, VkSurfaceKHR surface_handle,
++                              VkSurfaceCapabilitiesKHR *caps)
++{
++   struct surface_data *surface = find_surface(surface_handle);
++   if (surface->xcb)
++      surface->enabled = enabled() && xcb_supported(surface->u.xcb.connection);
++   else if (surface->xlib)
++      surface->enabled = enabled() && xlib_supported(surface->u.xlib.display);
++   VkResult result = surface->instance->GetSurfaceCapabilities(physical, surface_handle, caps);
++   if (result == VK_SUCCESS && surface->enabled && caps->maxImageArrayLayers < 2)
++      caps->maxImageArrayLayers = 2;
++   return result;
++}
++
++static void
++load_device_functions(struct device_data *data)
++{
++#define LOAD(name) data->name = (PFN_vk##name)data->next_gpa(data->device, "vk" #name)
++#define LOAD_TO(field, name) data->field = (PFN_vk##name)data->next_gpa(data->device, "vk" #name)
++   LOAD(DestroyDevice);
++   LOAD(GetDeviceQueue);
++   LOAD_TO(CreateSwapchain, CreateSwapchainKHR);
++   LOAD_TO(DestroySwapchain, DestroySwapchainKHR);
++   LOAD_TO(GetSwapchainImages, GetSwapchainImagesKHR);
++   LOAD_TO(AcquireNextImage, AcquireNextImageKHR);
++   LOAD_TO(QueuePresent, QueuePresentKHR);
++   LOAD(CreateImage);
++   LOAD(DestroyImage);
++   LOAD(GetImageMemoryRequirements);
++   LOAD(AllocateMemory);
++   LOAD(FreeMemory);
++   LOAD(BindImageMemory);
++   LOAD(CreateCommandPool);
++   LOAD(DestroyCommandPool);
++   LOAD(ResetCommandBuffer);
++   LOAD(AllocateCommandBuffers);
++   LOAD(FreeCommandBuffers);
++   LOAD(BeginCommandBuffer);
++   LOAD(EndCommandBuffer);
++   LOAD(QueueSubmit);
++   LOAD(QueueWaitIdle);
++   LOAD(CmdPipelineBarrier);
++   LOAD(CmdCopyImage);
++   LOAD(CreateSemaphore);
++   LOAD(DestroySemaphore);
++#undef LOAD
++#undef LOAD_TO
++}
++
++static VkResult
++stereo_CreateDevice(VkPhysicalDevice physical,
++                    const VkDeviceCreateInfo *create_info,
++                    const VkAllocationCallbacks *allocator,
++                    VkDevice *device_handle)
++{
++   struct instance_data *instance = instances;
++   VkLayerDeviceCreateInfo *link = NULL;
++   for (const VkBaseInStructure *item = (const VkBaseInStructure *)create_info->pNext;
++        item; item = item->pNext) {
++      if (item->sType == VK_STRUCTURE_TYPE_LOADER_DEVICE_CREATE_INFO &&
++          ((const VkLayerDeviceCreateInfo *)item)->function == VK_LAYER_LINK_INFO) {
++         link = (VkLayerDeviceCreateInfo *)item;
++         break;
++      }
++   }
++   if (!link || !link->u.pLayerInfo)
++      return VK_ERROR_INITIALIZATION_FAILED;
++   PFN_vkGetDeviceProcAddr next = link->u.pLayerInfo->pfnNextGetDeviceProcAddr;
++   PFN_vkCreateDevice create = (PFN_vkCreateDevice)
++      instance->next_gpa(instance->instance, "vkCreateDevice");
++   link->u.pLayerInfo = link->u.pLayerInfo->pNext;
++   VkResult result = create(physical, create_info, allocator, device_handle);
++   if (result != VK_SUCCESS)
++      return result;
++   struct device_data *data = calloc(1, sizeof(*data));
++   if (!data)
++      return VK_ERROR_OUT_OF_HOST_MEMORY;
++   data->device = *device_handle;
++   data->physical = physical;
++   data->instance = instance;
++   data->next_gpa = next;
++   load_device_functions(data);
++   instance->GetMemoryProperties(physical, &data->memory);
++   data->next = devices;
++   devices = data;
++   return VK_SUCCESS;
++}
++
++static void
++stereo_DestroyDevice(VkDevice device, const VkAllocationCallbacks *allocator)
++{
++   struct device_data **link = &devices;
++   while (*link && (*link)->device != device)
++      link = &(*link)->next;
++   struct device_data *data = *link;
++   if (!data)
++      return;
++   *link = data->next;
++   while (data->queues) {
++      struct queue_data *queue = data->queues;
++      data->queues = queue->next;
++      free(queue);
++   }
++   data->DestroyDevice(device, allocator);
++   free(data);
++}
++
++static void
++stereo_GetDeviceQueue(VkDevice device, uint32_t family, uint32_t index, VkQueue *queue)
++{
++   struct device_data *data = find_device(device);
++   data->GetDeviceQueue(device, family, index, queue);
++   struct queue_data *entry = calloc(1, sizeof(*entry));
++   if (entry) {
++      entry->queue = *queue;
++      entry->family = family;
++      entry->next = data->queues;
++      data->queues = entry;
++      if (!data->first_queue) {
++         data->first_queue = *queue;
++         data->first_family = family;
++      }
++   }
++}
++
++static uint32_t
++memory_type(struct device_data *data, uint32_t bits)
++{
++   uint32_t fallback = UINT32_MAX;
++   for (uint32_t i = 0; i < data->memory.memoryTypeCount; i++) {
++      if (!(bits & (1u << i)))
++         continue;
++      fallback = i;
++      if (data->memory.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
++         return i;
++   }
++   return fallback;
++}
++
++static VkResult
++create_shadow_images(struct swapchain_data *swapchain,
++                     const VkSwapchainCreateInfoKHR *create_info)
++{
++   struct device_data *data = swapchain->device;
++   swapchain->images = calloc(swapchain->image_count, sizeof(*swapchain->images));
++   swapchain->memory = calloc(swapchain->image_count, sizeof(*swapchain->memory));
++   swapchain->initialized = calloc(swapchain->image_count, sizeof(*swapchain->initialized));
++   if (!swapchain->images || !swapchain->memory || !swapchain->initialized)
++      return VK_ERROR_OUT_OF_HOST_MEMORY;
++   VkImageCreateInfo image_info = {
++      .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
++      .imageType = VK_IMAGE_TYPE_2D,
++      .format = create_info->imageFormat,
++      .extent = { swapchain->width, swapchain->height, 1 },
++      .mipLevels = 1,
++      .arrayLayers = 2,
++      .samples = VK_SAMPLE_COUNT_1_BIT,
++      .tiling = VK_IMAGE_TILING_OPTIMAL,
++      .usage = create_info->imageUsage | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
++      .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
++      .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
++   };
++   for (uint32_t i = 0; i < swapchain->image_count; i++) {
++      VkResult result = data->CreateImage(data->device, &image_info, NULL,
++                                          &swapchain->images[i]);
++      if (result != VK_SUCCESS)
++         return result;
++      VkMemoryRequirements requirements;
++      data->GetImageMemoryRequirements(data->device, swapchain->images[i], &requirements);
++      uint32_t type = memory_type(data, requirements.memoryTypeBits);
++      if (type == UINT32_MAX)
++         return VK_ERROR_FEATURE_NOT_PRESENT;
++      VkMemoryAllocateInfo allocation = {
++         .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
++         .allocationSize = requirements.size,
++         .memoryTypeIndex = type,
++      };
++      result = data->AllocateMemory(data->device, &allocation, NULL,
++                                    &swapchain->memory[i]);
++      if (result != VK_SUCCESS)
++         return result;
++      result = data->BindImageMemory(data->device, swapchain->images[i],
++                                     swapchain->memory[i], 0);
++      if (result != VK_SUCCESS)
++         return result;
++   }
++   return VK_SUCCESS;
++}
++
++static VkResult
++stereo_CreateSwapchain(VkDevice device, const VkSwapchainCreateInfoKHR *create_info,
++                       const VkAllocationCallbacks *allocator,
++                       VkSwapchainKHR *swapchain_handle)
++{
++   struct device_data *data = find_device(device);
++   struct surface_data *surface = find_surface(create_info->surface);
++   VkSurfaceCapabilitiesKHR caps;
++   VkResult result = surface->instance->GetSurfaceCapabilities(
++      data->physical, create_info->surface, &caps);
++   if (result != VK_SUCCESS)
++      return result;
++   bool stereo = enabled() && surface->enabled &&
++                 caps.maxImageArrayLayers < 2 && create_info->imageArrayLayers == 2;
++   VkSwapchainCreateInfoKHR downstream_info = *create_info;
++   if (stereo) {
++      downstream_info.imageArrayLayers = 1;
++      downstream_info.imageExtent.width *= 2;
++   }
++   struct swapchain_data *swapchain = calloc(1, sizeof(*swapchain));
++   VkSwapchainKHR downstream = VK_NULL_HANDLE;
++   if (!swapchain)
++      return VK_ERROR_OUT_OF_HOST_MEMORY;
++   result = data->CreateSwapchain(device, &downstream_info, allocator,
++                                  &swapchain->downstream);
++   if (result != VK_SUCCESS) {
++      free(swapchain);
++      return result;
++   }
++   swapchain->device = data;
++   swapchain->surface = surface;
++   swapchain->stereo = stereo;
++   swapchain->width = create_info->imageExtent.width;
++   swapchain->height = create_info->imageExtent.height;
++   if (stereo) {
++      if (surface->wayland)
++         declare_wayland(surface, swapchain->width, swapchain->height);
++      else if (surface->xcb)
++         declare_xcb(surface);
++      else if (surface->xlib)
++         declare_xlib(surface);
++   }
++   uint32_t count = 0;
++   result = data->GetSwapchainImages(device, swapchain->downstream, &count, NULL);
++   if (result != VK_SUCCESS)
++      goto fail;
++   swapchain->image_count = count;
++   swapchain->downstream_images = calloc(count, sizeof(*swapchain->downstream_images));
++   if (!swapchain->downstream_images) {
++      result = VK_ERROR_OUT_OF_HOST_MEMORY;
++      goto fail;
++   }
++   result = data->GetSwapchainImages(device, swapchain->downstream, &count,
++                                     swapchain->downstream_images);
++   if (result != VK_SUCCESS)
++      goto fail;
++   if (stereo) {
++      result = create_shadow_images(swapchain, create_info);
++      if (result != VK_SUCCESS)
++         goto fail;
++      VkCommandPoolCreateInfo pool_info = {
++         .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
++         .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
++         .queueFamilyIndex = data->first_family,
++      };
++      result = data->CreateCommandPool(device, &pool_info, NULL, &swapchain->pool);
++      if (result != VK_SUCCESS)
++         goto fail;
++      VkCommandBufferAllocateInfo command_info = {
++         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
++         .commandPool = swapchain->pool,
++         .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
++         .commandBufferCount = 1,
++      };
++      result = data->AllocateCommandBuffers(device, &command_info, &swapchain->command);
++      if (result != VK_SUCCESS)
++         goto fail;
++      VkSemaphoreCreateInfo semaphore_info = {
++         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
++      };
++      result = data->CreateSemaphore(device, &semaphore_info, NULL, &swapchain->ready);
++      if (result != VK_SUCCESS)
++         goto fail;
++   }
++   swapchain->handle = (VkSwapchainKHR)(uintptr_t)swapchain;
++   swapchain->next = swapchains;
++   swapchains = swapchain;
++   *swapchain_handle = swapchain->handle;
++   return VK_SUCCESS;
++fail:
++   downstream = swapchain->downstream;
++   if (swapchain->ready)
++      data->DestroySemaphore(device, swapchain->ready, NULL);
++   if (swapchain->command)
++      data->FreeCommandBuffers(device, swapchain->pool, 1, &swapchain->command);
++   if (swapchain->pool)
++      data->DestroyCommandPool(device, swapchain->pool, NULL);
++   if (swapchain->images) {
++      for (uint32_t i = 0; i < swapchain->image_count; i++) {
++         if (swapchain->images[i])
++            data->DestroyImage(device, swapchain->images[i], NULL);
++         if (swapchain->memory[i])
++            data->FreeMemory(device, swapchain->memory[i], NULL);
++      }
++   }
++   free(swapchain->images);
++   free(swapchain->memory);
++   free(swapchain->initialized);
++   free(swapchain->downstream_images);
++   free(swapchain);
++   data->DestroySwapchain(device, downstream, allocator);
++   return result;
++}
++
++static VkResult
++stereo_GetSwapchainImages(VkDevice device, VkSwapchainKHR handle, uint32_t *count,
++                          VkImage *images)
++{
++   struct swapchain_data *swapchain = find_swapchain(handle);
++   if (!swapchain->stereo)
++      return swapchain->device->GetSwapchainImages(device, swapchain->downstream, count, images);
++   if (!images) {
++      *count = swapchain->image_count;
++      return VK_SUCCESS;
++   }
++   uint32_t requested = *count < swapchain->image_count ? *count : swapchain->image_count;
++   for (uint32_t i = 0; i < requested; i++)
++      images[i] = swapchain->images[i];
++   *count = requested;
++   return VK_SUCCESS;
++}
++
++static VkResult
++stereo_AcquireNextImage(VkDevice device, VkSwapchainKHR handle, uint64_t timeout,
++                        VkSemaphore semaphore, VkFence fence, uint32_t *index)
++{
++   struct swapchain_data *swapchain = find_swapchain(handle);
++   return swapchain->device->AcquireNextImage(device, swapchain->downstream,
++                                               timeout, semaphore, fence, index);
++}
++
++static void
++record_pack(struct swapchain_data *swapchain, uint32_t index)
++{
++   struct device_data *data = swapchain->device;
++   data->ResetCommandBuffer(swapchain->command, 0);
++   VkCommandBufferBeginInfo begin = {
++      .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
++   };
++   data->BeginCommandBuffer(swapchain->command, &begin);
++   VkImage downstream_image = swapchain->downstream_images[index];
++   VkImageMemoryBarrier barriers[2] = {
++      {
++         .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
++         .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
++         .oldLayout = swapchain->initialized[index] ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR : VK_IMAGE_LAYOUT_UNDEFINED,
++         .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
++         .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++         .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++         .image = downstream_image,
++         .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
++      },
++      {
++         .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
++         .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
++         .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
++         .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
++         .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
++         .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++         .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++         .image = swapchain->images[index],
++         .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 2 },
++      },
++   };
++   data->CmdPipelineBarrier(swapchain->command, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
++                            VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 2,
++                            barriers);
++   VkImageCopy regions[2] = {
++      {
++         .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
++         .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
++         .extent = { swapchain->width, swapchain->height, 1 },
++      },
++      {
++         .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 1 },
++         .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
++         .dstOffset = { (int32_t)swapchain->width, 0, 0 },
++         .extent = { swapchain->width, swapchain->height, 1 },
++      },
++   };
++   data->CmdCopyImage(swapchain->command, swapchain->images[index],
++                      VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, downstream_image,
++                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 2, regions);
++   barriers[0].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
++   barriers[0].dstAccessMask = 0;
++   barriers[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
++   barriers[0].newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
++   barriers[1].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
++   barriers[1].dstAccessMask = 0;
++   barriers[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
++   barriers[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
++   data->CmdPipelineBarrier(swapchain->command, VK_PIPELINE_STAGE_TRANSFER_BIT,
++                            VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 2,
++                            barriers);
++   data->EndCommandBuffer(swapchain->command);
++   swapchain->initialized[index] = true;
++}
++
++static VkResult
++stereo_QueuePresent(VkQueue queue, const VkPresentInfoKHR *present_info)
++{
++   if (present_info->swapchainCount != 1)
++      return VK_ERROR_FEATURE_NOT_PRESENT;
++   struct swapchain_data *swapchain = find_swapchain(present_info->pSwapchains[0]);
++   if (!swapchain || !swapchain->stereo) {
++      if (!swapchain)
++         return VK_ERROR_INITIALIZATION_FAILED;
++      VkPresentInfoKHR downstream = *present_info;
++      VkSwapchainKHR handle = swapchain ? swapchain->downstream : present_info->pSwapchains[0];
++      downstream.pSwapchains = &handle;
++      return swapchain->device->QueuePresent(queue, &downstream);
++   }
++   struct device_data *data = swapchain->device;
++   record_pack(swapchain, present_info->pImageIndices[0]);
++   VkPipelineStageFlags *stages = calloc(present_info->waitSemaphoreCount,
++                                         sizeof(*stages));
++   for (uint32_t i = 0; i < present_info->waitSemaphoreCount; i++)
++      stages[i] = VK_PIPELINE_STAGE_TRANSFER_BIT;
++   VkSubmitInfo submit = {
++      .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
++      .waitSemaphoreCount = present_info->waitSemaphoreCount,
++      .pWaitSemaphores = present_info->pWaitSemaphores,
++      .pWaitDstStageMask = stages,
++      .commandBufferCount = 1,
++      .pCommandBuffers = &swapchain->command,
++      .signalSemaphoreCount = 1,
++      .pSignalSemaphores = &swapchain->ready,
++   };
++   VkResult result = data->QueueSubmit(queue, 1, &submit, VK_NULL_HANDLE);
++   free(stages);
++   if (result != VK_SUCCESS)
++      return result;
++   VkPresentInfoKHR downstream = *present_info;
++   VkSwapchainKHR handle = swapchain->downstream;
++   downstream.pSwapchains = &handle;
++   downstream.waitSemaphoreCount = 1;
++   downstream.pWaitSemaphores = &swapchain->ready;
++   return data->QueuePresent(queue, &downstream);
++}
++
++static void
++stereo_DestroySwapchain(VkDevice device, VkSwapchainKHR handle,
++                        const VkAllocationCallbacks *allocator)
++{
++   struct swapchain_data **link = &swapchains;
++   while (*link && (*link)->handle != handle)
++      link = &(*link)->next;
++   struct swapchain_data *swapchain = *link;
++   if (!swapchain)
++      return;
++   *link = swapchain->next;
++   struct device_data *data = swapchain->device;
++   if (swapchain->stereo) {
++      data->QueueWaitIdle(data->first_queue);
++      if (swapchain->ready)
++         data->DestroySemaphore(device, swapchain->ready, NULL);
++      if (swapchain->command)
++         data->FreeCommandBuffers(device, swapchain->pool, 1, &swapchain->command);
++      if (swapchain->pool)
++         data->DestroyCommandPool(device, swapchain->pool, NULL);
++      for (uint32_t i = 0; i < swapchain->image_count; i++) {
++         data->DestroyImage(device, swapchain->images[i], NULL);
++         data->FreeMemory(device, swapchain->memory[i], NULL);
++      }
++   }
++   data->DestroySwapchain(device, swapchain->downstream, allocator);
++   free(swapchain->images);
++   free(swapchain->memory);
++   free(swapchain->initialized);
++   free(swapchain->downstream_images);
++   free(swapchain);
++}
++
++static PFN_vkVoidFunction
++stereo_GetInstanceProcAddr(VkInstance instance, const char *name);
++
++static PFN_vkVoidFunction
++stereo_GetDeviceProcAddr(VkDevice device, const char *name)
++{
++   struct device_data *data = find_device(device);
++   if (!strcmp(name, "vkGetDeviceProcAddr"))
++      return (PFN_vkVoidFunction)stereo_GetDeviceProcAddr;
++   if (!strcmp(name, "vkDestroyDevice"))
++      return (PFN_vkVoidFunction)stereo_DestroyDevice;
++   if (!strcmp(name, "vkGetDeviceQueue"))
++      return (PFN_vkVoidFunction)stereo_GetDeviceQueue;
++   if (!strcmp(name, "vkCreateSwapchainKHR"))
++      return (PFN_vkVoidFunction)stereo_CreateSwapchain;
++   if (!strcmp(name, "vkDestroySwapchainKHR"))
++      return (PFN_vkVoidFunction)stereo_DestroySwapchain;
++   if (!strcmp(name, "vkGetSwapchainImagesKHR"))
++      return (PFN_vkVoidFunction)stereo_GetSwapchainImages;
++   if (!strcmp(name, "vkAcquireNextImageKHR"))
++      return (PFN_vkVoidFunction)stereo_AcquireNextImage;
++   if (!strcmp(name, "vkQueuePresentKHR"))
++      return (PFN_vkVoidFunction)stereo_QueuePresent;
++   return data ? data->next_gpa(device, name) : NULL;
++}
++
++static PFN_vkVoidFunction
++stereo_GetInstanceProcAddr(VkInstance instance, const char *name)
++{
++   if (!strcmp(name, "vkGetInstanceProcAddr"))
++      return (PFN_vkVoidFunction)stereo_GetInstanceProcAddr;
++   if (!strcmp(name, "vkCreateInstance"))
++      return (PFN_vkVoidFunction)stereo_CreateInstance;
++   if (!strcmp(name, "vkDestroyInstance"))
++      return (PFN_vkVoidFunction)stereo_DestroyInstance;
++   if (!instance)
++      return global_next_gpa ? global_next_gpa(NULL, name) : NULL;
++   struct instance_data *data = find_instance(instance);
++   if (!data)
++      return NULL;
++   if (!strcmp(name, "vkCreateDevice"))
++      return (PFN_vkVoidFunction)stereo_CreateDevice;
++   if (!strcmp(name, "vkGetDeviceProcAddr"))
++      return (PFN_vkVoidFunction)stereo_GetDeviceProcAddr;
++   if (!strcmp(name, "vkCreateWaylandSurfaceKHR"))
++      return (PFN_vkVoidFunction)stereo_CreateWaylandSurfaceKHR;
++   if (!strcmp(name, "vkCreateXcbSurfaceKHR"))
++      return (PFN_vkVoidFunction)stereo_CreateXcbSurfaceKHR;
++   if (!strcmp(name, "vkCreateXlibSurfaceKHR"))
++      return (PFN_vkVoidFunction)stereo_CreateXlibSurfaceKHR;
++   if (!strcmp(name, "vkDestroySurfaceKHR"))
++      return (PFN_vkVoidFunction)stereo_DestroySurfaceKHR;
++   if (!strcmp(name, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR"))
++      return (PFN_vkVoidFunction)stereo_GetSurfaceCapabilities;
++   return data->next_gpa(instance, name);
++}
++
++PUBLIC VkResult
++vkNegotiateLoaderLayerInterfaceVersion(VkNegotiateLayerInterface *version)
++{
++   if (version->loaderLayerInterfaceVersion < 2)
++      return VK_ERROR_INITIALIZATION_FAILED;
++   version->loaderLayerInterfaceVersion = 2;
++   version->pfnGetInstanceProcAddr = stereo_GetInstanceProcAddr;
++   version->pfnGetDeviceProcAddr = stereo_GetDeviceProcAddr;
++   return VK_SUCCESS;
++}
+diff --git a/src/vulkan/wsi/meson.build b/src/vulkan/wsi/meson.build
+index bc23ebe..9fd1a1f 100644
+--- a/src/vulkan/wsi/meson.build
++++ b/src/vulkan/wsi/meson.build
+@@ -25,6 +25,7 @@ if with_platform_wayland
+   links_vulkan_wsi += libloader_wayland_helper
+   files_vulkan_wsi += wp_files['linux-drm-syncobj-v1']
+   files_vulkan_wsi += wp_files['color-management-v1']
++  files_vulkan_wsi += wp_files['viewporter']
+ endif
+ 
+ if with_platform_windows
+diff --git a/src/vulkan/wsi/wsi_common.c b/src/vulkan/wsi/wsi_common.c
+index f40f078..22143c7 100644
+--- a/src/vulkan/wsi/wsi_common.c
++++ b/src/vulkan/wsi/wsi_common.c
+@@ -507,7 +507,15 @@ wsi_swapchain_init(const struct wsi_device *wsi,
+    chain->wsi = wsi;
+    chain->device = _device;
+    chain->alloc = *pAllocator;
++   chain->stereo = pCreateInfo->imageArrayLayers == 2;
+    chain->blit.type = get_blit_type(wsi, image_params, _device);
++   if (chain->stereo) {
++      /* CPU images need the buffer path so the packed result reaches the
++       * platform's shared-memory presentation buffer. */
++      chain->blit.type = image_params->image_type == WSI_IMAGE_TYPE_CPU ||
++         image_params->image_type == WSI_IMAGE_TYPE_DRM ?
++         WSI_SWAPCHAIN_BUFFER_BLIT : WSI_SWAPCHAIN_IMAGE_BLIT;
++   }
+    chain->present_wait_enabled =
+       device->enabled_features.presentWait ||
+       (pCreateInfo->flags & VK_SWAPCHAIN_CREATE_PRESENT_WAIT_2_BIT_KHR);
+@@ -567,11 +575,31 @@ wsi_swapchain_init(const struct wsi_device *wsi,
+       }
+    }
+ 
+-   result = configure_image(chain, pCreateInfo, image_params,
++   VkSwapchainCreateInfoKHR target_create = *pCreateInfo;
++   if (chain->stereo) {
++      if (target_create.imageExtent.width > UINT32_MAX / 2) {
++         result = VK_ERROR_INITIALIZATION_FAILED;
++         goto fail;
++      }
++      target_create.imageExtent.width *= 2;
++      target_create.imageArrayLayers = 1;
++   }
++
++   result = configure_image(chain, &target_create, image_params,
+                             &chain->image_info);
+    if (result != VK_SUCCESS)
+       goto fail;
+ 
++   if (chain->stereo) {
++      chain->stereo_image_create = chain->image_info.create;
++      chain->stereo_image_create.extent.width = pCreateInfo->imageExtent.width;
++      chain->stereo_image_create.arrayLayers = 2;
++      chain->stereo_image_create.pNext = NULL;
++      chain->stereo_image_create.usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
++      chain->image_info.create.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
++      chain->image_info.finish_create = wsi_finish_create_blit_context;
++   }
++
+ #ifdef HAVE_LIBDRM
+    result = wsi_drm_init_swapchain_implicit_sync(chain);
+    if (result != VK_SUCCESS)
+@@ -904,6 +932,37 @@ wsi_create_image(const struct wsi_swapchain *chain,
+    if (result != VK_SUCCESS)
+       goto fail;
+ 
++   if (chain->stereo) {
++      VkMemoryRequirements reqs;
++      result = wsi->CreateImage(chain->device, &chain->stereo_image_create,
++                                &chain->alloc, &image->stereo_image);
++      if (result != VK_SUCCESS)
++         goto fail;
++
++      wsi->GetImageMemoryRequirements(chain->device, image->stereo_image,
++                                      &reqs);
++      const VkMemoryDedicatedAllocateInfo dedicated = {
++         .sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO,
++         .image = image->stereo_image,
++      };
++      const VkMemoryAllocateInfo alloc_info = {
++         .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
++         .pNext = &dedicated,
++         .allocationSize = reqs.size,
++         .memoryTypeIndex = wsi_select_device_memory_type(wsi,
++                                                           reqs.memoryTypeBits),
++      };
++      result = wsi->AllocateMemory(chain->device, &alloc_info,
++                                   &chain->alloc, &image->stereo_memory);
++      if (result != VK_SUCCESS)
++         goto fail;
++
++      result = wsi->BindImageMemory(chain->device, image->stereo_image,
++                                    image->stereo_memory, 0);
++      if (result != VK_SUCCESS)
++         goto fail;
++   }
++
+    if (info->finish_create) {
+       result = info->finish_create(chain, info, image);
+       if (result != VK_SUCCESS)
+@@ -1065,6 +1124,8 @@ wsi_destroy_image(const struct wsi_swapchain *chain,
+ 
+    wsi->FreeMemory(chain->device, image->memory, &chain->alloc);
+    wsi->DestroyImage(chain->device, image->image, &chain->alloc);
++   wsi->FreeMemory(chain->device, image->stereo_memory, &chain->alloc);
++   wsi->DestroyImage(chain->device, image->stereo_image, &chain->alloc);
+    wsi->DestroyImage(chain->device, image->blit.image, &chain->alloc);
+    wsi->FreeMemory(chain->device, image->blit.memory, &chain->alloc);
+    wsi->DestroyBuffer(chain->device, image->blit.buffer, &chain->alloc);
+@@ -2167,7 +2228,8 @@ wsi_common_get_memory(VkSwapchainKHR _swapchain, uint32_t index)
+ {
+    VK_FROM_HANDLE(wsi_swapchain, swapchain, _swapchain);
+    assert(index < swapchain->image_count);
+-   return swapchain->get_wsi_image(swapchain, index)->memory;
++   struct wsi_image *image = swapchain->get_wsi_image(swapchain, index);
++   return swapchain->stereo ? image->stereo_memory : image->memory;
+ }
+ 
+ VKAPI_ATTR VkResult VKAPI_CALL
+@@ -2182,7 +2244,8 @@ wsi_GetSwapchainImagesKHR(VkDevice device,
+ 
+    for (uint32_t i = 0; i < swapchain->image_count; i++) {
+       vk_outarray_append_typed(VkImage, &images, image) {
+-         *image = swapchain->get_wsi_image(swapchain, i)->image;
++         struct wsi_image *wsi_image = swapchain->get_wsi_image(swapchain, i);
++         *image = swapchain->stereo ? wsi_image->stereo_image : wsi_image->image;
+       }
+    }
+ 
+@@ -2966,9 +3029,11 @@ wsi_common_create_swapchain_image(const struct wsi_device *wsi,
+ 
+    VK_FROM_HANDLE(wsi_swapchain, chain, swapchain_info->swapchain);
+ 
++   const VkImageCreateInfo *swcInfo = chain->stereo ?
++      &chain->stereo_image_create : &chain->image_info.create;
++
+ #ifndef NDEBUG
+    const VkImageUsageFlags2KHR image_usage = vk_image_usage_flags(pCreateInfo);
+-   const VkImageCreateInfo *swcInfo = &chain->image_info.create;
+    assert(pCreateInfo->flags == 0);
+    assert(pCreateInfo->imageType == swcInfo->imageType);
+    assert(pCreateInfo->format == swcInfo->format);
+@@ -3010,7 +3075,7 @@ wsi_common_create_swapchain_image(const struct wsi_device *wsi,
+    }
+ #endif
+ 
+-   return wsi->CreateImage(chain->device, &chain->image_info.create,
++   return wsi->CreateImage(chain->device, swcInfo,
+                            &chain->alloc, pImage);
+ }
+ 
+@@ -3241,13 +3306,14 @@ wsi_cmd_blit_image_to_buffer(VkCommandBuffer cmd_buffer,
+       .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+       .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+       .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+-      .image = image->image,
++      .image = image->stereo_image != VK_NULL_HANDLE ?
++         image->stereo_image : image->image,
+       .subresourceRange = {
+          .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+          .baseMipLevel = 0,
+          .levelCount = 1,
+          .baseArrayLayer = 0,
+-         .layerCount = 1,
++         .layerCount = image->stereo_image != VK_NULL_HANDLE ? 2 : 1,
+       },
+    };
+    wsi->CmdPipelineBarrier(cmd_buffer,
+@@ -3270,13 +3336,31 @@ wsi_cmd_blit_image_to_buffer(VkCommandBuffer cmd_buffer,
+          .layerCount = 1,
+       },
+       .imageOffset = { .x = 0, .y = 0, .z = 0 },
+-      .imageExtent = info->create.extent,
++      .imageExtent = image->stereo_image != VK_NULL_HANDLE ?
++         (VkExtent3D) { info->create.extent.width / 2,
++                        info->create.extent.height, 1 } :
++         info->create.extent,
+    };
+-   wsi->CmdCopyImageToBuffer(cmd_buffer,
+-                             image->image,
+-                             VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+-                             image->blit.buffer,
+-                             1, &buffer_image_copy);
++   if (image->stereo_image != VK_NULL_HANDLE) {
++      VkBufferImageCopy copies[2] = { buffer_image_copy, buffer_image_copy };
++      const uint32_t half_width = info->create.extent.width / 2;
++      const uint32_t cpp = vk_format_get_blocksize(info->create.format);
++      copies[0].bufferRowLength = info->create.extent.width;
++      copies[1].bufferOffset = (VkDeviceSize) half_width * cpp;
++      copies[1].bufferRowLength = info->create.extent.width;
++      copies[1].imageSubresource.baseArrayLayer = 1;
++      wsi->CmdCopyImageToBuffer(cmd_buffer,
++                                image->stereo_image,
++                                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
++                                image->blit.buffer,
++                                2, copies);
++   } else {
++      wsi->CmdCopyImageToBuffer(cmd_buffer,
++                                image->image,
++                                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
++                                image->blit.buffer,
++                                1, &buffer_image_copy);
++   }
+ 
+    img_mem_barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    img_mem_barrier.dstAccessMask = 0;
+@@ -3314,7 +3398,64 @@ wsi_cmd_blit_image_to_image(VkCommandBuffer cmd_buffer,
+                             const struct wsi_image_info *info,
+                             struct wsi_image *image)
+ {
+-   assert(info->image_type == WSI_IMAGE_TYPE_DXGI);
++   assert(info->image_type == WSI_IMAGE_TYPE_DXGI ||
++          info->create.arrayLayers == 1);
++
++   if (image->stereo_image == VK_NULL_HANDLE) {
++      /* The existing DXGI path copies one image to its presentation image. */
++      VkImageMemoryBarrier img_mem_barriers[2] = {
++         {
++            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
++            .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
++            .oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
++            .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
++            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .image = image->image,
++            .subresourceRange = {
++               .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
++               .levelCount = 1, .layerCount = 1,
++            },
++         },
++         {
++            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
++            .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
++            .oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
++            .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
++            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .image = image->blit.image,
++            .subresourceRange = {
++               .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
++               .levelCount = 1, .layerCount = 1,
++            },
++         },
++      };
++      wsi->CmdPipelineBarrier(cmd_buffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
++                              VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0,
++                              NULL, 2, img_mem_barriers);
++      const VkImageCopy copy = {
++         .srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
++         .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
++         .extent = info->create.extent,
++      };
++      wsi->CmdCopyImage(cmd_buffer, image->image,
++                        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
++                        image->blit.image,
++                        VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
++      img_mem_barriers[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
++      img_mem_barriers[0].newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
++      img_mem_barriers[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
++      img_mem_barriers[0].dstAccessMask = 0;
++      img_mem_barriers[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
++      img_mem_barriers[1].newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
++      img_mem_barriers[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
++      img_mem_barriers[1].dstAccessMask = 0;
++      wsi->CmdPipelineBarrier(cmd_buffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
++                              VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0,
++                              NULL, 0, NULL, 2, img_mem_barriers);
++      return;
++   }
+ 
+    VkImageMemoryBarrier img_mem_barriers[2] = {
+       {
+@@ -3326,13 +3467,13 @@ wsi_cmd_blit_image_to_image(VkCommandBuffer cmd_buffer,
+          .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+          .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+          .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+-         .image = image->image,
++         .image = image->stereo_image,
+          .subresourceRange = {
+             .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+             .baseMipLevel = 0,
+             .levelCount = 1,
+             .baseArrayLayer = 0,
+-            .layerCount = 1,
++            .layerCount = 2,
+          },
+       },
+       {
+@@ -3344,7 +3485,7 @@ wsi_cmd_blit_image_to_image(VkCommandBuffer cmd_buffer,
+          .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+          .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+          .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+-         .image = image->blit.image,
++         .image = image->image,
+          .subresourceRange = {
+             .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+             .baseMipLevel = 0,
+@@ -3362,7 +3503,7 @@ wsi_cmd_blit_image_to_image(VkCommandBuffer cmd_buffer,
+                            0, NULL,
+                            2, img_mem_barriers);
+ 
+-   const struct VkImageCopy image_copy = {
++   const VkImageCopy image_copy[2] = {{
+       .srcSubresource = {
+          .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+          .mipLevel = 0,
+@@ -3377,14 +3518,33 @@ wsi_cmd_blit_image_to_image(VkCommandBuffer cmd_buffer,
+          .layerCount = 1,
+       },
+       .dstOffset = { .x = 0, .y = 0, .z = 0 },
+-      .extent = info->create.extent,
+-   };
++      .extent = { info->create.extent.width / 2,
++                  info->create.extent.height, 1 },
++   }, {
++      .srcSubresource = {
++         .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
++         .mipLevel = 0,
++         .baseArrayLayer = 1,
++         .layerCount = 1,
++      },
++      .srcOffset = { .x = 0, .y = 0, .z = 0 },
++      .dstSubresource = {
++         .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
++         .mipLevel = 0,
++         .baseArrayLayer = 0,
++         .layerCount = 1,
++      },
++      .dstOffset = { .x = info->create.extent.width / 2,
++                     .y = 0, .z = 0 },
++      .extent = { info->create.extent.width / 2,
++                  info->create.extent.height, 1 },
++   }};
+    wsi->CmdCopyImage(cmd_buffer,
+-                     image->image,
++                     image->stereo_image,
+                      VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+-                     image->blit.image,
++                     image->image,
+                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+-                     1, &image_copy);
++                     2, image_copy);
+ 
+    img_mem_barriers[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    img_mem_barriers[0].dstAccessMask = 0;
+diff --git a/src/vulkan/wsi/wsi_common_private.h b/src/vulkan/wsi/wsi_common_private.h
+index 3d2cd7d..f5184b2 100644
+--- a/src/vulkan/wsi/wsi_common_private.h
++++ b/src/vulkan/wsi/wsi_common_private.h
+@@ -161,6 +161,8 @@ enum wsi_swapchain_blit_type {
+ struct wsi_image {
+    VkImage image;
+    VkDeviceMemory memory;
++   VkImage stereo_image;
++   VkDeviceMemory stereo_memory;
+ 
+    struct {
+       VkBuffer buffer;
+@@ -252,6 +254,8 @@ struct wsi_swapchain {
+    VkSemaphore dma_buf_semaphore;
+ 
+    struct wsi_image_info image_info;
++   VkImageCreateInfo stereo_image_create;
++   bool stereo;
+    uint32_t image_count;
+ 
+    uint64_t present_serial;
+diff --git a/src/vulkan/wsi/wsi_common_wayland.c b/src/vulkan/wsi/wsi_common_wayland.c
+index 8a1e86f..d407529 100644
+--- a/src/vulkan/wsi/wsi_common_wayland.c
++++ b/src/vulkan/wsi/wsi_common_wayland.c
+@@ -49,6 +49,7 @@
+ #include "linux-drm-syncobj-v1-client-protocol.h"
+ #include "tearing-control-v1-client-protocol.h"
+ #include "color-management-v1-client-protocol.h"
++#include "viewporter-client-protocol.h"
+ 
+ #include <util/cnd_monotonic.h>
+ #include <util/compiler.h>
+@@ -71,6 +72,64 @@
+ 
+ struct wsi_wayland;
+ 
++struct kde_stereo_content_manager_v1;
++struct kde_stereo_content_v1;
++
++static const struct wl_interface kde_stereo_content_manager_v1_interface;
++static const struct wl_interface kde_stereo_content_v1_interface;
++
++static const struct wl_interface *kde_stereo_manager_types[] = {
++   NULL, NULL, &kde_stereo_content_v1_interface, &wl_surface_interface,
++};
++static const struct wl_message kde_stereo_manager_requests[] = {
++   { "destroy", "", kde_stereo_manager_types + 0 },
++   { "create", "no", kde_stereo_manager_types + 2 },
++};
++static const struct wl_interface kde_stereo_content_manager_v1_interface = {
++   "kde_stereo_content_manager_v1", 1, 2, kde_stereo_manager_requests, 0, NULL,
++};
++static const struct wl_message kde_stereo_content_requests[] = {
++   { "destroy", "", NULL },
++   { "set_content", "u", NULL },
++};
++static const struct wl_interface kde_stereo_content_v1_interface = {
++   "kde_stereo_content_v1", 1, 2, kde_stereo_content_requests, 0, NULL,
++};
++
++static struct kde_stereo_content_v1 *
++kde_stereo_content_create(struct kde_stereo_content_manager_v1 *manager,
++                          struct wl_surface *surface)
++{
++   return (struct kde_stereo_content_v1 *)wl_proxy_marshal_flags(
++      (struct wl_proxy *)manager, 1, &kde_stereo_content_v1_interface,
++      wl_proxy_get_version((struct wl_proxy *)manager), 0, NULL, surface);
++}
++
++static void
++kde_stereo_content_destroy(struct kde_stereo_content_v1 *content)
++{
++   wl_proxy_marshal_flags((struct wl_proxy *)content, 0, NULL,
++                          wl_proxy_get_version((struct wl_proxy *)content),
++                          WL_MARSHAL_FLAG_DESTROY);
++}
++
++static void
++kde_stereo_manager_destroy(struct kde_stereo_content_manager_v1 *manager)
++{
++   wl_proxy_marshal_flags((struct wl_proxy *)manager, 0, NULL,
++                          wl_proxy_get_version((struct wl_proxy *)manager),
++                          WL_MARSHAL_FLAG_DESTROY);
++}
++
++static void
++kde_stereo_content_set_content(struct kde_stereo_content_v1 *content,
++                                uint32_t layout)
++{
++   wl_proxy_marshal_flags((struct wl_proxy *)content, 1, NULL,
++                          wl_proxy_get_version((struct wl_proxy *)content),
++                          0, layout);
++}
++
+ struct wsi_wl_format {
+    VkFormat vk_format;
+    uint32_t flags;
+@@ -112,6 +171,8 @@ struct wsi_wl_display {
+    struct zwp_linux_dmabuf_feedback_v1 *wl_dmabuf_feedback;
+    struct wp_tearing_control_manager_v1 *tearing_control_manager;
+    struct wp_linux_drm_syncobj_manager_v1 *wl_syncobj;
++   struct wp_viewporter *viewporter;
++   struct kde_stereo_content_manager_v1 *stereo_manager;
+ 
+    struct wp_color_manager_v1 *color_manager;
+ 
+@@ -193,6 +254,8 @@ struct wsi_wl_swapchain {
+    struct wsi_swapchain base;
+ 
+    struct wsi_wl_surface *wsi_wl_surface;
++   struct wp_viewport *viewport;
++   struct kde_stereo_content_v1 *stereo_content;
+    struct wp_tearing_control_v1 *tearing_control;
+    struct wp_fifo_v1 *fifo;
+    struct wp_commit_timer_v1 *commit_timer;
+@@ -1546,6 +1609,12 @@ registry_handle_global(void *data, struct wl_registry *registry,
+               strcmp(interface, wp_commit_timing_manager_v1_interface.name) == 0) {
+       display->commit_timing_manager =
+          wl_registry_bind(registry, name, &wp_commit_timing_manager_v1_interface, 1);
++   } else if (strcmp(interface, wp_viewporter_interface.name) == 0) {
++      display->viewporter = wl_registry_bind(registry, name,
++                                             &wp_viewporter_interface, 1);
++   } else if (strcmp(interface, kde_stereo_content_manager_v1_interface.name) == 0) {
++      display->stereo_manager = wl_registry_bind(
++         registry, name, &kde_stereo_content_manager_v1_interface, 1);
+    }
+ 
+    if (strcmp(interface, wp_color_manager_v1_interface.name) == 0) {
+@@ -1609,6 +1678,10 @@ wsi_wl_display_finish(struct wsi_wl_display *display)
+       wp_tearing_control_manager_v1_destroy(display->tearing_control_manager);
+    if (display->color_manager)
+       wp_color_manager_v1_destroy(display->color_manager);
++   if (display->viewporter)
++      wp_viewporter_destroy(display->viewporter);
++   if (display->stereo_manager)
++      kde_stereo_manager_destroy(display->stereo_manager);
+    if (display->wl_display_wrapper)
+       wl_proxy_wrapper_destroy(display->wl_display_wrapper);
+    if (display->queue)
+@@ -1936,7 +2009,8 @@ wsi_wl_surface_get_capabilities(VkIcdSurfaceBase *icd_surface,
+ 
+    caps->surfaceCapabilities.supportedTransforms = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    caps->surfaceCapabilities.currentTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+-   caps->surfaceCapabilities.maxImageArrayLayers = 1;
++   caps->surfaceCapabilities.maxImageArrayLayers =
++      display->stereo_manager && display->viewporter ? 2 : 1;
+ 
+    caps->surfaceCapabilities.supportedCompositeAlpha =
+       VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR |
+@@ -3772,6 +3846,10 @@ wsi_wl_swapchain_chain_free(struct wsi_wl_swapchain *chain,
+       wp_linux_drm_syncobj_surface_v1_destroy(chain->wl_syncobj_surface);
+    if (chain->color.color_surface)
+       wp_color_management_surface_v1_destroy(chain->color.color_surface);
++   if (chain->viewport)
++      wp_viewport_destroy(chain->viewport);
++   if (chain->stereo_content)
++      kde_stereo_content_destroy(chain->stereo_content);
+ 
+    /* Only unregister if we are the non-retired swapchain, or
+     * we are a retired swapchain and memory allocation failed,
+@@ -4022,7 +4100,10 @@ wsi_wl_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+    chain->base.present_mode = present_mode;
+    chain->base.image_count = num_images;
+    chain->base.set_hdr_metadata = wsi_wl_swapchain_set_hdr_metadata;
+-   chain->extent = pCreateInfo->imageExtent;
++   chain->extent = (VkExtent2D) {
++      chain->base.image_info.create.extent.width,
++      chain->base.image_info.create.extent.height,
++   };
+    chain->vk_format = pCreateInfo->imageFormat;
+    chain->buffer_type = buffer_type;
+    if (buffer_type == WSI_WL_BUFFER_NATIVE) {
+@@ -4121,6 +4202,20 @@ wsi_wl_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+       }
+    }
+ 
++   if (chain->base.stereo) {
++      chain->stereo_content = kde_stereo_content_create(
++         dpy->stereo_manager, chain->wsi_wl_surface->wayland_surface.wrapper);
++      chain->viewport = wp_viewporter_get_viewport(
++         dpy->viewporter, chain->wsi_wl_surface->wayland_surface.wrapper);
++      if (!chain->stereo_content || !chain->viewport) {
++         result = VK_ERROR_FEATURE_NOT_PRESENT;
++         goto fail_free_wl_chain;
++      }
++      kde_stereo_content_set_content(chain->stereo_content, 3);
++      wp_viewport_set_destination(chain->viewport,
++                                  pCreateInfo->imageExtent.width,
++                                  pCreateInfo->imageExtent.height);
++   }
+    for (uint32_t i = 0; i < chain->base.image_count; i++) {
+       result = wsi_wl_image_init(chain, &chain->images[i],
+                                  pCreateInfo, pAllocator);
+diff --git a/src/vulkan/wsi/wsi_common_x11.c b/src/vulkan/wsi/wsi_common_x11.c
+index a3f7d03..ce4f6d3 100644
+--- a/src/vulkan/wsi/wsi_common_x11.c
++++ b/src/vulkan/wsi/wsi_common_x11.c
+@@ -114,6 +114,29 @@ struct wsi_x11_vk_surface {
+    };
+    bool has_alpha;
+ };
++
++static bool
++x11_stereo_supported(xcb_connection_t *conn, xcb_window_t root)
++{
++   xcb_intern_atom_cookie_t atom_cookie =
++      xcb_intern_atom(conn, 0, strlen("_KDE_NET_WM_STEREO_CONTENT_SUPPORTED"),
++                      "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED");
++   xcb_intern_atom_reply_t *atom =
++      xcb_intern_atom_reply(conn, atom_cookie, NULL);
++   if (!atom)
++      return false;
++
++   xcb_get_property_cookie_t property_cookie =
++      xcb_get_property(conn, 0, root, atom->atom, XCB_ATOM_CARDINAL, 0, 1);
++   free(atom);
++   xcb_get_property_reply_t *property =
++      xcb_get_property_reply(conn, property_cookie, NULL);
++   bool supported = property && property->format == 32 &&
++                    xcb_get_property_value_length(property) >= sizeof(uint32_t) &&
++                    *(const uint32_t *)xcb_get_property_value(property) >= 1;
++   free(property);
++   return supported;
++}
+ #ifdef HAVE_X11_DRM
+ /**
+  * Wrapper around xcb_dri3_open. Returns the opened fd or -1 on error.
+@@ -783,12 +806,14 @@ x11_surface_get_capabilities(VkIcdSurfaceBase *icd_surface,
+    xcb_get_geometry_cookie_t geom_cookie;
+    xcb_generic_error_t *err;
+    xcb_get_geometry_reply_t *geom;
++   xcb_window_t root;
+ 
+    geom_cookie = xcb_get_geometry(conn, window);
+ 
+    geom = xcb_get_geometry_reply(conn, geom_cookie, &err);
+    if (!geom)
+       return VK_ERROR_SURFACE_LOST_KHR;
++   root = geom->root;
+    {
+       VkExtent2D extent = { geom->width, geom->height };
+       caps->surfaceCapabilities.currentExtent = extent;
+@@ -819,7 +844,8 @@ x11_surface_get_capabilities(VkIcdSurfaceBase *icd_surface,
+ 
+    caps->surfaceCapabilities.supportedTransforms = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    caps->surfaceCapabilities.currentTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+-   caps->surfaceCapabilities.maxImageArrayLayers = 1;
++   caps->surfaceCapabilities.maxImageArrayLayers =
++      x11_stereo_supported(conn, root) ? 2 : 1;
+ 
+    VK_FROM_HANDLE(vk_physical_device, pdevice, wsi_device->pdevice);
+    if (pdevice->supported_extensions.EXT_attachment_feedback_loop_layout)
+@@ -2674,7 +2700,7 @@ x11_image_init(VkDevice device_h, struct x11_swapchain *chain,
+                                              image->pixmap,
+                                              chain->window,
+                                              image->base.row_pitches[0] / 4,
+-                                             pCreateInfo->imageExtent.height,
++                                             chain->extent.height,
+                                              chain->depth,
+                                              image->shmseg, 0);
+       xcb_discard_reply(chain->conn, cookie.sequence);
+@@ -2703,8 +2729,8 @@ x11_image_init(VkDevice device_h, struct x11_swapchain *chain,
+                                               image->pixmap,
+                                               chain->window,
+                                               image->base.num_planes,
+-                                              pCreateInfo->imageExtent.width,
+-                                              pCreateInfo->imageExtent.height,
++                                              chain->extent.width,
++                                              chain->extent.height,
+                                               image->base.row_pitches[0],
+                                               image->base.offsets[0],
+                                               image->base.row_pitches[1],
+@@ -2730,8 +2756,8 @@ x11_image_init(VkDevice device_h, struct x11_swapchain *chain,
+                                              image->pixmap,
+                                              chain->window,
+                                              image->base.sizes[0],
+-                                             pCreateInfo->imageExtent.width,
+-                                             pCreateInfo->imageExtent.height,
++                                             chain->extent.width,
++                                             chain->extent.height,
+                                              image->base.row_pitches[0],
+                                              chain->depth, bpp, fd);
+    }
+@@ -3289,7 +3315,10 @@ x11_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+    chain->conn = conn;
+    chain->window = window;
+    chain->depth = bit_depth;
+-   chain->extent = pCreateInfo->imageExtent;
++   chain->extent = (VkExtent2D) {
++      chain->base.image_info.create.extent.width,
++      chain->base.image_info.create.extent.height,
++   };
+    chain->send_sbc = 0;
+    chain->sent_image_count = 0;
+    chain->last_present_msc = 0;
+@@ -3299,6 +3328,20 @@ x11_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+    chain->has_async_may_tear = present_caps & XCB_PRESENT_CAPABILITY_ASYNC_MAY_TEAR;
+    chain->has_reliable_msc = !wsi_conn->is_xwayland;
+ 
++   if (chain->base.stereo) {
++      xcb_intern_atom_reply_t *atom = xcb_intern_atom_reply(
++         chain->conn,
++         xcb_intern_atom(chain->conn, 0,
++                         strlen("_KDE_NET_WM_STEREO_CONTENT"),
++                         "_KDE_NET_WM_STEREO_CONTENT"), NULL);
++      if (atom) {
++         const uint32_t layout = 3;
++         xcb_change_property(chain->conn, XCB_PROP_MODE_REPLACE, chain->window,
++                             atom->atom, XCB_ATOM_CARDINAL, 32, 1, &layout);
++         free(atom);
++      }
++   }
++
+    /* When images in the swapchain don't fit the window, X can still present them, but it won't
+     * happen by flip, only by copy. So this is a suboptimal copy, because if the client would change
+     * the chain extents X may be able to flip

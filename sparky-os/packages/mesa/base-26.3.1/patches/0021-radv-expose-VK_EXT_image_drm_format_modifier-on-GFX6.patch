@@ -1,0 +1,43 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: [PATCH] radv: keep the option that hides VK_EXT_image_drm_format_modifier on GFX6-8
+
+Mesa 26.3 exposes VK_EXT_image_drm_format_modifier on GFX6-8 itself,
+with the tiled modifiers listed ahead of linear ("radv: Support DRM
+format modifiers on GFX6-8", Timur Kristóf), which replaces the
+linear-only support this patch added on Mesa 26.2. The driconf option
+the edition shipped with it, radv_disable_drm_format_modifier_gfx6_8,
+stays: a person who set it still gets the extension hidden on these
+chips, and it remains a way to compare a program with and without
+explicit layouts there.
+
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+---
+
+diff --git a/src/amd/vulkan/radv_drirc_gen.py b/src/amd/vulkan/radv_drirc_gen.py
+index 3b1267b..8fedc3c 100644
+--- a/src/amd/vulkan/radv_drirc_gen.py
++++ b/src/amd/vulkan/radv_drirc_gen.py
+@@ -152,6 +152,9 @@ def declare_options():
+         B("radv_enable_custom_border_on_compute_queue", False,
+           "Force enable custom border color on compute queue.",
+           c_name="enable_custom_border_on_compute_queue"),
++        B("radv_disable_drm_format_modifier_gfx6_8", False,
++          "Hide VK_EXT_image_drm_format_modifier on GFX6-8.",
++          c_name="disable_drm_format_modifier_gfx6_8"),
+     ]
+ 
+     misc_options = [
+diff --git a/src/amd/vulkan/radv_physical_device.c b/src/amd/vulkan/radv_physical_device.c
+index 56d2e23..a4a794b 100644
+--- a/src/amd/vulkan/radv_physical_device.c
++++ b/src/amd/vulkan/radv_physical_device.c
+@@ -877,7 +877,8 @@ radv_physical_device_get_supported_extensions(const struct radv_physical_device
+ #ifdef RADV_USE_WSI_PLATFORM
+       .EXT_image_compression_control_swapchain = radv_compression_control_enabled(pdev),
+ #endif
+-      .EXT_image_drm_format_modifier = true,
++      .EXT_image_drm_format_modifier =
++         pdev->info.gfx_level >= GFX9 || !instance->drirc.features.disable_drm_format_modifier_gfx6_8,
+       .EXT_image_robustness = true,
+       .EXT_image_sliced_view_of_3d = pdev->info.gfx_level >= GFX10,
+       .EXT_image_view_min_lod = true,

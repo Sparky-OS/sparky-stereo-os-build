@@ -1,0 +1,175 @@
+From cd2b66861807fd59c229e9d909ce7f109c8fc1c2 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 16 Oct 2026 12:58:08 -0300
+Subject: [PATCH] glx: keep a stereo child listed while its window lives
+
+A stereo child took itself out of its top-level window's
+_KDE_NET_WM_STEREO_CONTENT_CHILDREN when its GLX drawable was destroyed.
+A native window's drawable is destroyed whenever no context is current
+on it, so a program that draws several windows with one context, as Qt
+does when it flushes a stereo QOpenGLWidget's own window and its 2D
+top level, destroyed and created the child's drawable every frame: the
+child left the list and came back each frame, and KWin took the child's
+own surface and gave it back each time.
+
+List a child once and keep it listed while its X11 window lives; a
+child's own _KDE_NET_WM_STEREO_CONTENT stays as well. Windows that no
+longer exist leave the list when a child is added, and KWin follows a
+child's DestroyNotify.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/glx/dri3_glx.c   |  2 --
+ src/glx/dri_common.c | 76 ++++++++++++++++----------------------------
+ src/glx/dri_common.h |  3 --
+ src/glx/drisw_glx.c  |  2 --
+ 4 files changed, 28 insertions(+), 55 deletions(-)
+
+diff --git a/src/glx/dri3_glx.c b/src/glx/dri3_glx.c
+index 5f78adcd04a..f18b526002c 100644
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -154,8 +154,6 @@ dri3_destroy_drawable(__GLXDRIdrawable *base)
+ {
+    struct dri3_drawable *pdraw = (struct dri3_drawable *) base;
+ 
+-   if (pdraw->stereo_declared)
+-      glx_x11_undeclare_stereo_child(base->psc->dpy, base->xDrawable);
+    loader_dri3_drawable_fini(&pdraw->loader_drawable);
+ 
+    free(pdraw);
+diff --git a/src/glx/dri_common.c b/src/glx/dri_common.c
+index 71611ab453f..d3c26efb59a 100644
+--- a/src/glx/dri_common.c
++++ b/src/glx/dri_common.c
+@@ -71,10 +71,16 @@ glx_x11_top_level_window(xcb_connection_t *conn, xcb_window_t window)
+ }
+ 
+ /* _KDE_NET_WM_STEREO_CONTENT_CHILDREN: WINDOW/32 on the X11 window that
+- * holds a child window with stereo content, the children it holds.
++ * holds a child window with stereo content, the children it holds. A child
++ * stays listed while its X11 window lives, not only while its GLX drawable
++ * does: a native window's drawable is destroyed whenever no context is current
++ * on it (a program that draws several windows with one context, as Qt does,
++ * destroys and creates it every frame), and the compositor would take the
++ * child's own surface and give it back each time. Windows that are gone leave
++ * the list when a child is added.
+  */
+-static void
+-glx_x11_change_stereo_child(Display *dpy, Window window, bool add)
++void
++glx_x11_declare_stereo_child(Display *dpy, Window window)
+ {
+    static const char name[] = "_KDE_NET_WM_STEREO_CONTENT_CHILDREN";
+    xcb_connection_t *conn = XGetXCBConnection(dpy);
+@@ -106,61 +112,35 @@ glx_x11_change_stereo_child(Display *dpy, Window window, bool add)
+    const xcb_window_t *children = xcb_get_property_value(property);
+    const unsigned count = property->type == XCB_NONE ? 0 :
+                           xcb_get_property_value_length(property) / 4;
+-   bool found = false;
+    for (unsigned i = 0; i < count; i++) {
+       if (children[i] == window) {
+-         found = true;
+-         break;
++         free(property);
++         return;
+       }
+    }
+ 
+-   xcb_void_cookie_t cookie = { 0 };
+-   bool changed = false;
+-   if (add && !found) {
+-      xcb_window_t *updated = malloc((count + 1) * sizeof(*updated));
+-      if (updated) {
+-         memcpy(updated, children, count * sizeof(*updated));
+-         updated[count] = window;
+-         cookie = xcb_change_property_checked(conn, XCB_PROP_MODE_REPLACE, top,
+-                                              atom, XCB_ATOM_WINDOW, 32,
+-                                              count + 1, updated);
+-         changed = true;
+-         free(updated);
+-      }
+-   } else if (!add && found) {
+-      xcb_window_t *remaining = malloc(count * sizeof(*remaining));
+-      if (remaining) {
+-         unsigned remaining_count = 0;
+-         for (unsigned i = 0; i < count; i++) {
+-            if (children[i] != window)
+-               remaining[remaining_count++] = children[i];
+-         }
+-         cookie = remaining_count ?
+-            xcb_change_property_checked(conn, XCB_PROP_MODE_REPLACE, top, atom,
+-                                        XCB_ATOM_WINDOW, 32, remaining_count,
+-                                        remaining) :
+-            xcb_delete_property_checked(conn, top, atom);
+-         changed = true;
+-         free(remaining);
++   xcb_window_t *updated = malloc((count + 1) * sizeof(*updated));
++   if (updated) {
++      unsigned updated_count = 0;
++      for (unsigned i = 0; i < count; i++) {
++         xcb_get_window_attributes_reply_t *attributes =
++            xcb_get_window_attributes_reply(conn,
++                                            xcb_get_window_attributes(conn, children[i]),
++                                            NULL);
++         if (attributes)
++            updated[updated_count++] = children[i];
++         free(attributes);
+       }
++      updated[updated_count++] = window;
++      free(xcb_request_check(conn,
++                             xcb_change_property_checked(conn, XCB_PROP_MODE_REPLACE,
++                                                         top, atom, XCB_ATOM_WINDOW,
++                                                         32, updated_count, updated)));
++      free(updated);
+    }
+-   if (changed)
+-      free(xcb_request_check(conn, cookie));
+    free(property);
+ }
+ 
+-void
+-glx_x11_declare_stereo_child(Display *dpy, Window window)
+-{
+-   glx_x11_change_stereo_child(dpy, window, true);
+-}
+-
+-void
+-glx_x11_undeclare_stereo_child(Display *dpy, Window window)
+-{
+-   glx_x11_change_stereo_child(dpy, window, false);
+-}
+-
+ #define __ATTRIB(attrib, field) \
+     { attrib, offsetof(struct glx_config, field) }
+ 
+diff --git a/src/glx/dri_common.h b/src/glx/dri_common.h
+index 3833a112925..569b74d7ec3 100644
+--- a/src/glx/dri_common.h
++++ b/src/glx/dri_common.h
+@@ -117,9 +117,6 @@ dri_screen_init(struct glx_screen *psc, struct glx_display *priv, int screen, in
+ 
+ void
+ glx_x11_declare_stereo_child(Display *dpy, Window window);
+-
+-void
+-glx_x11_undeclare_stereo_child(Display *dpy, Window window);
+ #endif /* GLX_DIRECT_RENDERING */
+ 
+ #endif /* _DRI_COMMON_H */
+diff --git a/src/glx/drisw_glx.c b/src/glx/drisw_glx.c
+index 4114406b968..783b324a663 100644
+--- a/src/glx/drisw_glx.c
++++ b/src/glx/drisw_glx.c
+@@ -502,8 +502,6 @@ driswDestroyDrawable(__GLXDRIdrawable * pdraw)
+ {
+    struct drisw_drawable *pdp = (struct drisw_drawable *) pdraw;
+ 
+-   if (pdp->stereo_declared)
+-      glx_x11_undeclare_stereo_child(pdraw->psc->dpy, pdraw->xDrawable);
+    driDestroyDrawable(pdp->base.dri_drawable);
+ 
+    XDestroyDrawable(pdp, pdraw->psc->dpy, pdraw->drawable);
+-- 
+2.53.0
+

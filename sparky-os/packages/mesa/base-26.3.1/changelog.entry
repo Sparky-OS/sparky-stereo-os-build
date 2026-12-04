@@ -1,0 +1,24 @@
+mesa (@VERSION@) experimental; urgency=medium
+
+  * Not for a round: the series of 26.2.8-2+stereo3d1 on Mesa 26.3.1 and
+    Debian's packaging of 26.3.1-1 (experimental), to follow Mesa 26.3
+    (queue row 607); built for amd64 once and tested on llvmpipe.
+  * Patches 0020 and 0022 are dropped: Mesa 26.3 brings DRM format
+    modifiers on GFX6-8 with the tiled modifiers ahead of linear (MR 41557,
+    Timur Kristóf: "ac/surface: Support DRM format modifiers on GFX6-8",
+    "radv: Support DRM format modifiers on GFX6-8", "radeonsi: Support DRM
+    format modifiers on GFX6-8"), which replaces the linear modifier of
+    0020, and gamescope no longer needs the extension hidden (0022).
+  * Patch 0021 keeps only its driconf option,
+    radv_disable_drm_format_modifier_gfx6_8, which hides the extension on
+    GFX6-8 again; patch 0023 stays for a kernel without modifier support.
+  * Ported where upstream moved the code: the eye buffers of a stereo
+    drawable are bound by dri_drawable_bind_stereo_images(), beside
+    upstream's new dri_drawable_bind_images() (kopper keeps upstream's);
+    the anti-lag layer left upstream; dri_create_image() takes the
+    modifiers; GLX's loader extensions became dri_loader_funcs.
+  * Debian's 26.3.1-1 packaging is taken as it is: it builds OpenGL ES 1
+    off again and does not carry 26.2.7-1's TLSDESC patch, both newer in
+    Debian's 26.2.8-2 than in its 26.3.1-1.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@

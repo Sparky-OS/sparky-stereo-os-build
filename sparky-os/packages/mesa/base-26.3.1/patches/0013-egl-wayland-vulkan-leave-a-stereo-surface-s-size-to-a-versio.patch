@@ -1,0 +1,268 @@
+From 7923fdd4b250514589838941d7fc2e6c46a56fca Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Thu, 15 Oct 2026 17:30:49 -0300
+Subject: [PATCH] egl/wayland, vulkan: leave a stereo surface's size to a
+ version 2 compositor
+
+A two-view surface's buffer holds both eyes side by side, so Mesa mapped it
+onto one eye's size with a wp_viewport of its own. A surface has only one
+viewport, so window libraries had to give up theirs and stereo windows lost
+fractional scaling, and the destination, the buffer's size of one view, made
+a stereo window twice too large at buffer scale 2.
+
+From version 2 of kde_stereo_content_v1 the compositor takes a full
+side-by-side surface's size as one eye. Bind the declaration at version 2
+and set no viewport when the compositor offers it, for EGL window surfaces,
+Vulkan swapchains and the stereo layer; with version 1, keep the viewport.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+diff --git a/src/egl/drivers/dri2/platform_wayland.c b/src/egl/drivers/dri2/platform_wayland.c
+index 7bfff5a..5495e1b 100644
+--- a/src/egl/drivers/dri2/platform_wayland.c
++++ b/src/egl/drivers/dri2/platform_wayland.c
+@@ -77,14 +77,14 @@ static const struct wl_message egl_stereo_manager_requests[] = {
+    { "create", "no", egl_stereo_manager_types + 2 },
+ };
+ static const struct wl_interface egl_stereo_content_manager_interface = {
+-   "kde_stereo_content_manager_v1", 1, 2, egl_stereo_manager_requests, 0, NULL,
++   "kde_stereo_content_manager_v1", 2, 2, egl_stereo_manager_requests, 0, NULL,
+ };
+ static const struct wl_message egl_stereo_content_requests[] = {
+    { "destroy", "", NULL },
+    { "set_content", "u", NULL },
+ };
+ static const struct wl_interface egl_stereo_content_interface = {
+-   "kde_stereo_content_v1", 1, 2, egl_stereo_content_requests, 0, NULL,
++   "kde_stereo_content_v1", 2, 2, egl_stereo_content_requests, 0, NULL,
+ };
+ static const struct wl_interface *egl_stereo_viewporter_types[] = {
+    NULL, NULL, &egl_stereo_viewport_interface, &wl_surface_interface,
+@@ -165,6 +165,17 @@ dri2_wl_update_stereo(struct dri2_egl_surface *dri2_surf)
+    dri2_surf->stereo = stereo;
+ }
+ 
++/* From version 2 of the declaration the compositor takes a full side-by-side
++ * surface's size as one eye, so the window's own viewport, if it has one,
++ * stays its own; before that the two views are mapped onto one with a
++ * viewport here.
++ */
++static bool
++dri2_wl_stereo_one_eye_wide(const struct dri2_egl_display *dri2_dpy)
++{
++   return wl_proxy_get_version(dri2_dpy->stereo_manager) >= 2;
++}
++
+ static void
+ dri2_wl_declare_stereo(struct dri2_egl_surface *dri2_surf)
+ {
+@@ -174,25 +185,31 @@ dri2_wl_declare_stereo(struct dri2_egl_surface *dri2_surf)
+    if (!dri2_surf->stereo)
+       return;
+ 
++   const bool one_eye_wide = dri2_wl_stereo_one_eye_wide(dri2_dpy);
++
+    if (!dri2_surf->stereo_content) {
+       dri2_surf->stereo_content = egl_stereo_content_create(
+          dri2_dpy->stereo_manager, dri2_surf->wayland_surface.wrapper);
+-      dri2_surf->stereo_viewport = egl_stereo_viewport_get(
+-         dri2_dpy->stereo_viewporter, dri2_surf->wayland_surface.wrapper);
+       wl_proxy_set_queue(dri2_surf->stereo_content, dri2_surf->wl_queue);
+-      wl_proxy_set_queue(dri2_surf->stereo_viewport, dri2_surf->wl_queue);
++      if (!one_eye_wide) {
++         dri2_surf->stereo_viewport = egl_stereo_viewport_get(
++            dri2_dpy->stereo_viewporter, dri2_surf->wayland_surface.wrapper);
++         wl_proxy_set_queue(dri2_surf->stereo_viewport, dri2_surf->wl_queue);
++      }
+       egl_stereo_set_content(dri2_surf->stereo_content);
+    }
+ 
+-   egl_stereo_set_destination(dri2_surf->stereo_viewport,
+-                              dri2_surf->base.Width, dri2_surf->base.Height);
++   if (!one_eye_wide)
++      egl_stereo_set_destination(dri2_surf->stereo_viewport,
++                                 dri2_surf->base.Width, dri2_surf->base.Height);
+ }
+ 
+ bool
+ dri2_wl_stereo_supported(_EGLDisplay *disp)
+ {
+    struct dri2_egl_display *dri2_dpy = dri2_egl_display(disp);
+-   return dri2_dpy->stereo_manager && dri2_dpy->stereo_viewporter;
++   return dri2_dpy->stereo_manager &&
++          (dri2_dpy->stereo_viewporter || dri2_wl_stereo_one_eye_wide(dri2_dpy));
+ }
+ 
+ /*
+@@ -2480,7 +2497,8 @@ registry_handle_global_drm(void *data, struct wl_registry *registry,
+                                    &presentation_listener, dri2_dpy);
+    } else if (strcmp(interface, egl_stereo_content_manager_interface.name) == 0) {
+       dri2_dpy->stereo_manager = wl_registry_bind(
+-         registry, name, &egl_stereo_content_manager_interface, 1);
++         registry, name, &egl_stereo_content_manager_interface,
++         MIN2(version, 2));
+    } else if (strcmp(interface, egl_stereo_viewporter_interface.name) == 0) {
+       dri2_dpy->stereo_viewporter = wl_registry_bind(
+          registry, name, &egl_stereo_viewporter_interface, 1);
+@@ -3340,7 +3358,8 @@ registry_handle_global_swrast(void *data, struct wl_registry *registry,
+                                    &presentation_listener, dri2_dpy);
+    } else if (strcmp(interface, egl_stereo_content_manager_interface.name) == 0) {
+       dri2_dpy->stereo_manager = wl_registry_bind(
+-         registry, name, &egl_stereo_content_manager_interface, 1);
++         registry, name, &egl_stereo_content_manager_interface,
++         MIN2(version, 2));
+    } else if (strcmp(interface, egl_stereo_viewporter_interface.name) == 0) {
+       dri2_dpy->stereo_viewporter = wl_registry_bind(
+          registry, name, &egl_stereo_viewporter_interface, 1);
+diff --git a/src/vulkan/stereo-layer/stereo_layer.c b/src/vulkan/stereo-layer/stereo_layer.c
+index 21df28b..561bf8e 100644
+--- a/src/vulkan/stereo-layer/stereo_layer.c
++++ b/src/vulkan/stereo-layer/stereo_layer.c
+@@ -33,14 +33,14 @@ static const struct wl_message stereo_manager_requests[] = {
+    { "create", "no", stereo_manager_types + 2 },
+ };
+ static const struct wl_interface stereo_content_manager_interface = {
+-   "kde_stereo_content_manager_v1", 1, 2, stereo_manager_requests, 0, NULL,
++   "kde_stereo_content_manager_v1", 2, 2, stereo_manager_requests, 0, NULL,
+ };
+ static const struct wl_message stereo_content_requests[] = {
+    { "destroy", "", NULL },
+    { "set_content", "u", NULL },
+ };
+ static const struct wl_interface stereo_content_interface = {
+-   "kde_stereo_content_v1", 1, 2, stereo_content_requests, 0, NULL,
++   "kde_stereo_content_v1", 2, 2, stereo_content_requests, 0, NULL,
+ };
+ static const struct wl_interface *stereo_viewporter_types[] = {
+    NULL, NULL, &stereo_viewport_interface, &wl_surface_interface,
+@@ -271,7 +271,7 @@ wayland_global(void *data, struct wl_registry *registry, uint32_t name,
+    struct surface_data *surface = data;
+    if (!strcmp(interface, stereo_content_manager_interface.name)) {
+       surface->u.wl.manager = wl_registry_bind(
+-         registry, name, &stereo_content_manager_interface, version > 1 ? 1 : version);
++         registry, name, &stereo_content_manager_interface, version > 2 ? 2 : version);
+    } else if (!strcmp(interface, stereo_viewporter_interface.name)) {
+       surface->u.wl.viewporter = wl_registry_bind(
+          registry, name, &stereo_viewporter_interface, version > 1 ? 1 : version);
+@@ -291,6 +291,15 @@ static const struct wl_registry_listener wayland_listener = {
+    wayland_global_remove,
+ };
+ 
++/* From version 2 of the declaration the compositor takes a full side-by-side
++ * surface's size as one eye, so the surface needs no viewport.
++ */
++static bool
++wayland_one_eye_wide(const struct surface_data *surface)
++{
++   return wl_proxy_get_version((struct wl_proxy *)surface->u.wl.manager) >= 2;
++}
++
+ static bool
+ wayland_setup(struct surface_data *surface)
+ {
+@@ -303,7 +312,8 @@ wayland_setup(struct surface_data *surface)
+       return false;
+    }
+    wl_registry_destroy(registry);
+-   if (!surface->u.wl.manager || !surface->u.wl.viewporter)
++   if (!surface->u.wl.manager ||
++       (!surface->u.wl.viewporter && !wayland_one_eye_wide(surface)))
+       return false;
+    return true;
+ }
+@@ -395,6 +405,10 @@ declare_wayland(struct surface_data *surface, uint32_t width, uint32_t height)
+       if (surface->u.wl.content)
+          stereo_content_set(surface->u.wl.content);
+    }
++   if (wayland_one_eye_wide(surface)) {
++      wl_display_flush(surface->u.wl.display);
++      return;
++   }
+    if (!surface->u.wl.viewport)
+       surface->u.wl.viewport = stereo_viewport_get(surface->u.wl.viewporter,
+                                                   surface->u.wl.surface);
+diff --git a/src/vulkan/wsi/wsi_common_wayland.c b/src/vulkan/wsi/wsi_common_wayland.c
+index 59bc4d7..32e8dd1 100644
+--- a/src/vulkan/wsi/wsi_common_wayland.c
++++ b/src/vulkan/wsi/wsi_common_wayland.c
+@@ -86,14 +86,14 @@ static const struct wl_message kde_stereo_manager_requests[] = {
+    { "create", "no", kde_stereo_manager_types + 2 },
+ };
+ static const struct wl_interface kde_stereo_content_manager_v1_interface = {
+-   "kde_stereo_content_manager_v1", 1, 2, kde_stereo_manager_requests, 0, NULL,
++   "kde_stereo_content_manager_v1", 2, 2, kde_stereo_manager_requests, 0, NULL,
+ };
+ static const struct wl_message kde_stereo_content_requests[] = {
+    { "destroy", "", NULL },
+    { "set_content", "u", NULL },
+ };
+ static const struct wl_interface kde_stereo_content_v1_interface = {
+-   "kde_stereo_content_v1", 1, 2, kde_stereo_content_requests, 0, NULL,
++   "kde_stereo_content_v1", 2, 2, kde_stereo_content_requests, 0, NULL,
+ };
+ 
+ static struct kde_stereo_content_v1 *
+@@ -210,6 +210,15 @@ struct wsi_wl_display {
+    } color_features;
+ };
+ 
++/* From version 2 of the declaration the compositor takes a full side-by-side
++ * surface's size as one eye, so a stereo swapchain needs no viewport.
++ */
++static bool
++wsi_wl_stereo_one_eye_wide(const struct wsi_wl_display *display)
++{
++   return wl_proxy_get_version((struct wl_proxy *)display->stereo_manager) >= 2;
++}
++
+ struct wsi_wayland {
+    struct wsi_interface base;
+ 
+@@ -1599,7 +1608,8 @@ registry_handle_global(void *data, struct wl_registry *registry,
+                                              &wp_viewporter_interface, 1);
+    } else if (strcmp(interface, kde_stereo_content_manager_v1_interface.name) == 0) {
+       display->stereo_manager = wl_registry_bind(
+-         registry, name, &kde_stereo_content_manager_v1_interface, 1);
++         registry, name, &kde_stereo_content_manager_v1_interface,
++         MIN2(version, 2));
+    }
+ 
+    if (strcmp(interface, wp_color_manager_v1_interface.name) == 0) {
+@@ -1964,7 +1974,8 @@ wsi_wl_surface_get_capabilities(VkIcdSurfaceBase *icd_surface,
+    caps->surfaceCapabilities.supportedTransforms = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    caps->surfaceCapabilities.currentTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    caps->surfaceCapabilities.maxImageArrayLayers =
+-      display->stereo_manager && display->viewporter ? 2 : 1;
++      display->stereo_manager &&
++      (display->viewporter || wsi_wl_stereo_one_eye_wide(display)) ? 2 : 1;
+ 
+    caps->surfaceCapabilities.supportedCompositeAlpha =
+       VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR |
+@@ -4126,18 +4137,22 @@ wsi_wl_surface_create_swapchain(VkIcdSurfaceBase *icd_surface,
+    }
+ 
+    if (chain->base.stereo) {
++      const bool one_eye_wide = wsi_wl_stereo_one_eye_wide(dpy);
++
+       chain->stereo_content = kde_stereo_content_create(
+          dpy->stereo_manager, chain->wsi_wl_surface->wayland_surface.wrapper);
+-      chain->viewport = wp_viewporter_get_viewport(
+-         dpy->viewporter, chain->wsi_wl_surface->wayland_surface.wrapper);
+-      if (!chain->stereo_content || !chain->viewport) {
++      if (!one_eye_wide)
++         chain->viewport = wp_viewporter_get_viewport(
++            dpy->viewporter, chain->wsi_wl_surface->wayland_surface.wrapper);
++      if (!chain->stereo_content || (!one_eye_wide && !chain->viewport)) {
+          result = VK_ERROR_FEATURE_NOT_PRESENT;
+          goto fail_free_wl_chain;
+       }
+       kde_stereo_content_set_content(chain->stereo_content, 3);
+-      wp_viewport_set_destination(chain->viewport,
+-                                  pCreateInfo->imageExtent.width,
+-                                  pCreateInfo->imageExtent.height);
++      if (!one_eye_wide)
++         wp_viewport_set_destination(chain->viewport,
++                                     pCreateInfo->imageExtent.width,
++                                     pCreateInfo->imageExtent.height);
+    }
+    for (uint32_t i = 0; i < chain->base.image_count; i++) {
+       result = wsi_wl_image_init(chain, &chain->images[i],
