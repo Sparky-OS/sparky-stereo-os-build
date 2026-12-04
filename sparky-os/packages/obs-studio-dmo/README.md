@@ -1,6 +1,15 @@
 # obs-studio-dmo, the edition's OBS Studio
 
-deb-multimedia's `obs-studio-dmo` 1:33.0.1-dmo2 (Christian Marillat) rebuilt as `1:33.0.1-dmo2+stereo3d3+lc1` with the patches in `patches/` (`+stereo3d1` carried 0001 to 0007, `+stereo3d2` 0001 to 0013).
+deb-multimedia's `obs-studio-dmo` 1:33.0.3-dmo2 (Christian Marillat; OBS 33.0.3, built with libdatachannel0.25) rebuilt as `1:33.0.3-dmo2+stereo3d1+lc1` with the patches in `patches/`.
+On 33.0.1-dmo2, `+stereo3d1` carried 0001 to 0007, `+stereo3d2` 0001 to 0013 and `+stereo3d3` 0001 to 0014.
+deb-multimedia's source is named by its sums in `sources.sha256` (the `.dsc` and its three files); `inner.sh` checks them before it unpacks anything.
+
+Moved to 33.0.3 in queue row 1062, because the published `1:33.0.1-dmo2+stereo3d1` depends on libdatachannel0.24, which deb-multimedia replaced by libdatachannel0.25 and no archive carries any more:
+
+- deb-multimedia's packaging is taken whole (the libdatachannel 0.25 build dependency, `-DENABLE_AJA=OFF`, the AJA lines of `obs-plugins.install.amd64` moved).
+- Thirteen patches apply as they are, without fuzz (0009 at offsets of one to three lines, after OBS 33.0.3's `gs_load_indexbuffer` lines in the preview).
+- 0008 changed: its three libobs-internal graphics functions (`gs_set_swap_view`, `gs_texrender_new_pass`, `gs_texrender_pass`) are declared in `graphics-internal.h`, which libobs does not install, instead of `graphics.h`. The scripting modules' SWIG bindings wrap what `graphics.h` declares, so `_obspython.so` and `obslua.so` of `+stereo3d3` referenced three symbols libobs does not export, and the round's link gate refused them.
+- OBS's commits from 33.0.1 to 33.0.3 and on its default branch to 2026-12-03 carry none of our patches' changes; nothing is dropped.
 libobs carries the main canvas's stereo layout (`obs_set_video_stereo3d()`, `obs_get_video_stereo3d()`, `obs_encoder_get_stereo3d()`, new symbols only), and the writers mark what they write while they work:
 
 | Writer | Mark |
