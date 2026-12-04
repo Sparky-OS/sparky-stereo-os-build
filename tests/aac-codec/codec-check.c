@@ -15,7 +15,8 @@
  *   monitor  load PipeWire's Bluetooth monitor (api.bluez5.enum.dbus); it loads every codec plugin before it needs a
  *            system bus, so run with PIPEWIRE_DEBUG=spa.bluez5.codecs:4 and read "loaded media codec aac" on stderr
  *   codec    the plugin's interface version against this header's, then 1.5 s of a 1 kHz tone at 48 kHz encoded and
- *            decoded through the codec; passes when both channels are the tone (Goertzel share >= 0.97, level within 5 %)
+ *            decoded through the codec; passes when both channels are the tone (Goertzel share >= 0.97, level within 5 %);
+ *            a codec without its own endpoint (SBC-XQ shares SBC's) is offered the caps of the codec that owns it
  *   bounds   (AAC only) one AAC frame decoded into a buffer smaller than the frame (3000 bytes, a frame is 4096) followed by a
  *            guard area; prints how many guard bytes changed. Upstream commit 35b4d051d48e (bluez5: avoid heap overflow
  *            in AAC decoder, in 1.6.11) makes the decoder refuse; before it the decoder writes past the buffer.
@@ -53,6 +54,25 @@ static struct spa_handle *load(struct pw_context *context, const char *factory, 
 	return pw_context_load_spa_handle(context, factory, &info);
 }
 
+/* the plugin's whole codec list, for a codec that shares another's endpoint (see endpoint_owner) */
+static const struct media_codec * const *plugin_codecs;
+
+/* "Codecs with fill_caps == NULL share endpoint with another codec, and don't have their own endpoint"
+ * (bluez5-dbus.c, endpoint_should_be_registered): SBC-XQ offers SBC's caps, so its caps come from the codec of the same
+ * plugin that owns the endpoint, as the remote device would see them */
+static const struct media_codec *endpoint_owner(const struct media_codec *codec)
+{
+	const char *ep = codec->endpoint_name ? codec->endpoint_name : codec->name;
+	if (codec->fill_caps)
+		return codec;
+	for (size_t i = 0; plugin_codecs && plugin_codecs[i]; i++) {
+		const struct media_codec *c = plugin_codecs[i];
+		if (c->fill_caps && spa_streq(ep, c->endpoint_name ? c->endpoint_name : c->name))
+			return c;
+	}
+	return NULL;
+}
+
 static const struct media_codec *find_codec(struct spa_handle *handle, const char *name)
 {
 	void *iface = NULL;
@@ -64,6 +84,7 @@ static const struct media_codec *find_codec(struct spa_handle *handle, const cha
 		return NULL;
 	}
 	codecs = iface;
+	plugin_codecs = codecs->codecs;
 	printf("interface: %s version %u, this check's header %d\n", SPA_TYPE_INTERFACE_Bluez5CodecMedia,
 	       codecs->iface.version, SPA_VERSION_BLUEZ5_CODEC_MEDIA);
 	if (codecs->iface.version != SPA_VERSION_BLUEZ5_CODEC_MEDIA) {
@@ -86,8 +107,15 @@ static void *open_codec(const struct media_codec *codec, struct spa_audio_info *
 	struct media_codec_audio_info want = { .rate = RATE, .channels = 2 };
 	void *config_data = NULL;
 	int caps_size, config_size, res;
+	const struct media_codec *owner = endpoint_owner(codec);
 
-	if ((caps_size = codec->fill_caps(codec, 0, NULL, caps)) < 0) {
+	if (owner == NULL) {
+		printf("fill_caps: %s has none and no codec of its plugin owns its endpoint\n", codec->name);
+		return NULL;
+	}
+	if (owner != codec)
+		printf("caps: from %s, the codec that owns the endpoint %s shares\n", owner->name, codec->name);
+	if ((caps_size = owner->fill_caps(owner, 0, NULL, caps)) < 0) {
 		printf("fill_caps: %s\n", spa_strerror(caps_size));
 		return NULL;
 	}
