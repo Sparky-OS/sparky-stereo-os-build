@@ -242,7 +242,7 @@ OpenRgbLights::OpenRgbLights(QObject *parent)
         m_refused = false;
         if (m_startEnded) {
             m_startEnded = false;
-            setProblem(QString());
+            clearProblem();
         }
         m_tried = true;
         m_buffer.clear();
@@ -292,10 +292,12 @@ OpenRgbLights::OpenRgbLights(QObject *parent)
         QString why;
         switch (outcome) {
         case OpenRgbSettingsWriter::Read:
+            setSettingsProblem(QString());
             firstRunRead(m_writer->readEnabled(), m_writer->readName());
             return;
         case OpenRgbSettingsWriter::Written:
         case OpenRgbSettingsWriter::Unchanged:
+            setSettingsProblem(QString());
             qCInfo(LIGHTS) << "OpenRGB's Load Profile on Open:" << (outcome == OpenRgbSettingsWriter::Written ? "written" : "already so");
             return;
         case OpenRgbSettingsWriter::NoAnswer:
@@ -311,15 +313,15 @@ OpenRgbLights::OpenRgbLights(QObject *parent)
             why = i18n("OpenRGB did not keep the change.");
             break;
         }
-        m_writeAfterRead = false;
         if (reading) {
-            // nothing is written to OpenRGB until this read succeeds (tried again at the next connection)
+            // nothing is written to OpenRGB until this read succeeds: it is tried again at the next connection, and an act of
+            // this session waits for it (m_writeAfterRead)
             qCWarning(LIGHTS) << "OpenRGB's Load Profile on Open could not be read:" << outcome;
-            setProblem(i18n("The lights at login could not be read from OpenRGB: %1", why));
+            setSettingsProblem(i18n("The lights at login could not be read from OpenRGB: %1", why));
             return;
         }
         qCWarning(LIGHTS) << "OpenRGB's Load Profile on Open could not be set:" << outcome;
-        setProblem(i18n("The lights at login could not be set in OpenRGB: %1", why));
+        setSettingsProblem(i18n("The lights at login could not be set in OpenRGB: %1", why));
     };
     // a tray item that registers may be OpenRGB's own icon at its start: one attempt then, instead of waiting for the interval
     QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.StatusNotifierWatcher"),
@@ -374,7 +376,7 @@ void OpenRgbLights::setPopupOpen(bool open)
         // a problem is the answer to an act and goes when the pop-up opens again, except a start that failed: the pop-up may
         // have been closed meanwhile (OpenRGB's own window takes the focus), so that stays until the next start or an answer
         if (!m_startEnded) {
-            setProblem(QString());
+            clearProblem();
         }
         attempt();
     } else if (m_retry.isActive()) {
@@ -942,8 +944,12 @@ void OpenRgbLights::followAct(bool on, const QString &profile)
     if (EntrySettings::instance()->lightsAtLogin() != QLatin1String("restore") || m_protocol < 6 || (on && profile.isEmpty())) {
         return;
     }
-    if (m_firstRead) {
-        m_writeAfterRead = true; // after the first run's read, which may hand the setting to OpenRGB
+    if (m_firstRead || !settings().readEntry("FirstRunRead", false)) {
+        // the person's own setting is not known yet: the first run's read is on its way, or it failed and is tried again at
+        // the next connection. Nothing is written until it is known; then an act of this session is followed (the read may
+        // also hand the setting to OpenRGB). An act of an earlier session is never followed: that would be a write before
+        // any act of this one
+        m_writeAfterRead = true;
         return;
     }
     // OpenRGB announces one profile load more than once (ProfileManager::SetActiveProfile sends the notice itself and again
@@ -966,6 +972,7 @@ void OpenRgbLights::firstRun()
     if (EntrySettings::instance()->lightsAtLoginChosen() || group.hasKey("RestoredFor") || group.hasKey("LastState")) {
         group.writeEntry("FirstRunRead", true);
         group.sync();
+        followPendingAct();
         return;
     }
     if (m_protocol < 6 || m_firstRead) {
@@ -984,10 +991,18 @@ void OpenRgbLights::firstRunRead(bool enabled, const QString &name)
         qCInfo(LIGHTS) << "OpenRGB's Load Profile on Open was on before the entry's first run (" << name << "): the lights at login stay OpenRGB's";
         EntrySettings::instance()->setLightsAtLogin(QStringLiteral("openrgb"));
     }
-    if (m_writeAfterRead) {
-        m_writeAfterRead = false;
-        followAct(group.readEntry("LastAct", QString()) == QLatin1String("on"), group.readEntry("LastActProfile", QString()));
+    followPendingAct();
+}
+
+void OpenRgbLights::followPendingAct()
+{
+    // an act of this session that waited for the person's own setting to be known
+    if (!m_writeAfterRead) {
+        return;
     }
+    m_writeAfterRead = false;
+    const KConfigGroup group = settings();
+    followAct(group.readEntry("LastAct", QString()) == QLatin1String("on"), group.readEntry("LastActProfile", QString()));
 }
 
 QString OpenRgbLights::openRgbInstance()
@@ -1044,6 +1059,22 @@ void OpenRgbLights::rememberProfile(const QString &name)
     group.sync();
 }
 
+void OpenRgbLights::clearProblem()
+{
+    // the answer to an act goes; a problem with OpenRGB's own settings stands until a later read or write of them succeeds,
+    // since it comes at login or after an act made in OpenRGB's window, often with the pop-up closed
+    setProblem(m_settingsProblem);
+}
+
+void OpenRgbLights::setSettingsProblem(const QString &text)
+{
+    const bool shown = m_problem == m_settingsProblem;
+    m_settingsProblem = text;
+    if (shown || !text.isEmpty()) {
+        setProblem(text);
+    }
+}
+
 void OpenRgbLights::setProblem(const QString &text)
 {
     if (text != m_problem) {
@@ -1057,7 +1088,7 @@ void OpenRgbLights::loadProfile(const QString &name)
     if (!m_handshakeDone || m_protocol < 2 || name.isEmpty()) {
         return;
     }
-    setProblem(QString());
+    clearProblem();
     rememberProfile(name);
     m_restorePending = false;
     send(0, LoadProfile, cString(name));
@@ -1078,7 +1109,7 @@ void OpenRgbLights::setLightsOn(bool on)
     if (!m_handshakeDone) {
         return;
     }
-    setProblem(QString());
+    clearProblem();
     if (on) {
         if (canTurnOn()) {
             loadProfile(m_lastProfile);
@@ -1168,7 +1199,7 @@ void OpenRgbLights::startOpenRgb()
         return;
     }
     if (startWatched(serverArguments(true))) {
-        setProblem(QString());
+        clearProblem();
         scheduleRetry();
     } else {
         setProblem(i18n("OpenRGB could not be started."));
@@ -1186,7 +1217,7 @@ bool OpenRgbLights::startWatched(const QStringList &arguments)
     m_startRequested = now();
     if (m_startEnded) {
         m_startEnded = false;
-        setProblem(QString());
+        clearProblem();
     }
     if (pid > 0) {
         m_pid = pid;

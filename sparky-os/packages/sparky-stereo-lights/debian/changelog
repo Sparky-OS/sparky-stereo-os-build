@@ -3,12 +3,15 @@ sparky-stereo-lights (0.2.1) unstable; urgency=medium
   * Lights at login (queue row 602, continuation 3): OpenRGB's own "Load Profile on Open" is the person's. Reading it
     changes nothing; with "As they were when the session ended" the entry writes it only to follow an act of a session:
     a profile loaded (on, that profile), the lights turned off by the entry's switch or by OpenRGB's own "Lights Off"
-    (off). The last act is kept under new keys (LastAct, LastActProfile); 0.2.0's LastState, read from colours, is not
-    used. A change of the settings writes nothing. Before, the first login wrote the setting off for a person who had
+    (off); lights turned on without a profile are an act with nothing to write. The last act is kept under new keys
+    (LastAct, LastActProfile); 0.2.0's LastState, read from colours, is not used. A change of the settings writes
+    nothing. Before, the first login wrote the setting off for a person who had
     set it on (the review's case preset-open-dark).
   * An account whose OpenRGB already had "Load Profile on Open" on when the entry first met it starts on "As OpenRGB's
     own setting says", shown so on the settings page; read once through OpenRGB's server (FirstRunRead), and nothing is
-    written to OpenRGB until it is known. Said in ten languages when it cannot be read.
+    written to OpenRGB until it is known: a failed read is tried again at the next connection, and an act of the session
+    waits for it. A setting that could not be read or set stays said in the pop-up until a later read or write succeeds
+    (ten languages); before, opening the pop-up took the sentence away, so a failure at login was never seen.
   * "On" is what a person sees: a device running an effect (a mode with no colours of its own, random colours, or a
     colour of the mode's own) is lit, whatever its per-LED colours read; a mode its driver names as off is dark. The
     modes, the active mode and each zone's own mode (protocol 6) are read whole. Before, lights running Rainbow showed

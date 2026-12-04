@@ -98,6 +98,8 @@ private:
     void dropConnection();
     void rememberProfile(const QString &name);
     void setProblem(const QString &text);
+    void clearProblem();
+    void setSettingsProblem(const QString &text);
     void shown();
     void observe();
     bool allDark() const;
@@ -106,6 +108,7 @@ private:
     void followAct(bool on, const QString &profile);
     void firstRun();
     void firstRunRead(bool enabled, const QString &name);
+    void followPendingAct();
     void turnOff();
     void checkOff();
     void restoreAtLogin();
@@ -142,6 +145,7 @@ private:
     QString m_activeProfile;
     QString m_lastProfile;
     QString m_problem;
+    QString m_settingsProblem; // OpenRGB's Load Profile on Open could not be read or set: said until a later read or write succeeds
     bool m_shownLightsOn = false;
     QStringList m_shownNames;
     bool m_restorePending = false; // a new connection: the lights at login are still to be put back
@@ -158,5 +162,5 @@ private:
     bool m_offCheckPending = false;
     OpenRgbSettingsWriter *m_writer = nullptr;
     bool m_firstRead = false; // OpenRGB's Load Profile on Open is being read for the entry's first run
-    bool m_writeAfterRead = false; // an act came while that read was on its way
+    bool m_writeAfterRead = false; // an act of this session came while OpenRGB's own setting was not known yet
 };
