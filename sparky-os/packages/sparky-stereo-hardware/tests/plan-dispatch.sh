@@ -31,7 +31,7 @@ printf 'firmware-test-published-database\n' >"$FACTS/firmware-packages"
 awk '/^[0-9a-f]{4}:[0-9a-f]{4}/ {printf "Bus 001 Device 003: ID %s\n", $1}' "$here"/share/peripherals/*.ids >"$FACTS/lsusb"
 python3 "$here/lib/detect.py" "$FACTS" "$here/share" >"$work/plan"
 check_plan <"$work/plan"
-for name in lact coolercontrol coolercontrold openlinkhub headsetcontrol sparky-stereo-headset firmware-test-published-database firmware-iwlwifi; do
+for name in lact sparky-stereo-graphics-card openrgb sparky-stereo-lights coolercontrol coolercontrold openlinkhub headsetcontrol sparky-stereo-headset firmware-test-published-database firmware-iwlwifi; do
 	grep -Fx "$(printf 'package\t%s' "$name")" "$work/plan"
 done
 if grep -Fxq $'package\ttask-laptop' "$work/plan"; then exit 1; fi

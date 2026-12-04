@@ -311,7 +311,8 @@ if amd_cards:
         emit("fact", f"peripheral\tlact-not-planned\t{cards}")
         say("note", "personal-tool", "CoreCtrl" if has_corectrl else "LACT")
     else:
-        match("lact", (cards,), "lact")
+        # the Graphics card entry by the clock comes with LACT (queue row 602): it reads LACT's own socket, nothing else
+        match("lact", (cards,), "lact", "sparky-stereo-graphics-card")
         emit("fact", f"peripheral\tlact\t{cards}")
         for address in sorted(amd_slots):
             emit("fact", f"lact-pci\t{address}")
@@ -352,7 +353,8 @@ for ident, row in device_table("owners.tsv").items():
     _, owner, kept_out, label = (row.split("\t") + [""] * 4)[:4]
     owned[ident] = (owner, set(kept_out.split(",")), label)
 openrgb_devices = []
-for tool, name, tool_packages in (("openrgb", "OpenRGB", ("openrgb",)), ("solaar", "Solaar", ("solaar",)),
+# OpenRGB comes with its Lights entry by the clock (queue row 602), which speaks only to OpenRGB's own SDK server
+for tool, name, tool_packages in (("openrgb", "OpenRGB", ("openrgb", "sparky-stereo-lights")), ("solaar", "Solaar", ("solaar",)),
                                   ("ratbag", "libratbag with Piper", ("ratbagd", "piper")), ("liquidctl", "liquidctl", ("liquidctl",)),
                                   ("g810-led", "g810-led", ("g810-led",)), ("openrazer", "OpenRazer", ("openrazer-daemon", "openrazer-driver-dkms")),
                                   ("openlinkhub", "OpenLinkHub", ("openlinkhub",)),
@@ -426,7 +428,7 @@ if cc_devices or cc_fans:
 SMBUS_BOARD_MAKERS = ("asustek", "gigabyte", "micro-star", "asrock", "evga", "biostar")
 board_maker = (board_vendor or "").strip().lower()
 if laptop == "1" and any(board_maker.startswith(maker) for maker in SMBUS_BOARD_MAKERS):
-    match("smbus", (board_vendor.strip(),), "i2c-tools", "openrgb")
+    match("smbus", (board_vendor.strip(),), "i2c-tools", "openrgb", "sparky-stereo-lights")
     # OpenRGB's own SMBusAccess.md (in its package): i2c-tools, the i2c-dev module, and the chipset's driver (i2c-i801 on Intel, i2c-piix4 on AMD)
     smbus = ["i2c-dev"] + (["i2c-i801"] if "GenuineIntel" in vendors else ["i2c-piix4"] if "AuthenticAMD" in vendors else [])
     emit("action", "i2c-dev")

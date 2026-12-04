@@ -1,0 +1,28 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: sparky-stereo-lights
+Upstream-Contact: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+
+Files: *
+Copyright: 2026 Daniel Ramos (Capitain Jack)
+License: GPL-2+
+
+Files: tests/fixtures/*
+Copyright: 2026 Daniel Ramos (Capitain Jack)
+License: GPL-2+
+Comment: two notices recorded from OpenRGB 1.0's own SDK server (Adam Honse and the OpenRGB contributors) with its
+ debug devices; the bytes are OpenRGB's protocol, no OpenRGB code is copied.
+
+License: GPL-2+
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 2 of the License, or (at your option) any later
+ version.
+ .
+ On Debian systems the complete GPL version 2 is in
+ /usr/share/common-licenses/GPL-2.
+ .
+ The Lights entry speaks OpenRGB's SDK protocol as OpenRGB documents and
+ implements it (OpenRGB, Adam Honse and the contributors, GPL-2.0-or-later). The
+ Graphics card entry speaks LACT's service interface as LACT's docs/API.md and
+ lact-schema describe it (LACT, Ilya Zlobintsev and the contributors, MIT). No
+ code of either project is copied.

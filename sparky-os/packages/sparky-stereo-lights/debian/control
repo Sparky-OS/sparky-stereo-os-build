@@ -1,0 +1,39 @@
+Source: sparky-stereo-lights
+Section: kde
+Priority: optional
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Standards-Version: 4.7.4
+Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, gettext, libkf6config-dev, libkf6coreaddons-dev, libkf6i18n-dev, libplasma-dev, pkgconf, qt6-base-dev, qt6-declarative-dev
+Rules-Requires-Root: no
+Homepage: https://sparkylinux.org
+Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
+
+Package: sparky-stereo-lights-common
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, plasma-workspace, plasma-desktoptheme, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtqml, qml6-module-qtqml-models, qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts
+Description: shared parts of the hardware entries by the clock
+ The views, the settings page and the ten languages of the hardware entries in
+ Plasma's system tray (the Lights entry for OpenRGB, the Graphics card entry for
+ LACT), and the one Hardware entry a person can choose in their place.
+ .
+ This package is installed with sparky-stereo-lights or
+ sparky-stereo-graphics-card.
+
+Package: sparky-stereo-lights
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, openrgb, sparky-stereo-lights-common (= ${binary:Version})
+Description: Lights entry by the clock, for OpenRGB
+ An entry in Plasma's system tray for the computer's lights: on and off,
+ OpenRGB's profiles, and Open OpenRGB. It talks only to OpenRGB's own SDK
+ server on this computer and never opens a device itself. It says when
+ OpenRGB is not running or runs without its server, and offers the way back.
+
+Package: sparky-stereo-graphics-card
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, lact, sparky-stereo-lights-common (= ${binary:Version})
+Description: Graphics card entry by the clock, for LACT
+ An entry in Plasma's system tray for each graphics card LACT controls: its
+ name, temperature, fan, power against its limit, LACT's profiles and Open
+ LACT. It reads only LACT's own service socket and never opens a device
+ itself. It says when LACT's service is not running or the account cannot
+ reach it.

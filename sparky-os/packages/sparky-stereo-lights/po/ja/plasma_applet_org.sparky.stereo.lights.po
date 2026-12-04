@@ -1,0 +1,240 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plasma_applet_org.sparky.stereo.lights\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Lights"
+msgstr "照明"
+
+msgid "Lights on"
+msgstr "点灯"
+
+msgid "On"
+msgstr "点灯中"
+
+msgid "On: %1"
+msgstr "点灯中：%1"
+
+msgid "Off"
+msgstr "消灯中"
+
+msgid "Profiles"
+msgstr "プロファイル"
+
+msgid "Profile: %1"
+msgstr "プロファイル：%1"
+
+msgid "Start OpenRGB"
+msgstr "OpenRGB を起動"
+
+msgid "Open OpenRGB"
+msgstr "OpenRGB を開く"
+
+msgid "Starting OpenRGB…"
+msgstr "OpenRGB を起動しています…"
+
+msgid "Connecting to OpenRGB…"
+msgstr "OpenRGB に接続しています…"
+
+msgid "OpenRGB is not running."
+msgstr "OpenRGB は実行されていません。"
+
+msgid "Start it to choose your lights here."
+msgstr "起動すると、ここで照明を選べます。"
+
+msgid "OpenRGB is running without its SDK server."
+msgstr "OpenRGB は SDKサーバー なしで実行されています。"
+
+msgid "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock."
+msgstr "OpenRGB の「SDKサーバー」タブでサーバーをスタートするか、時計の横にある OpenRGB 自身のアイコンから開いてください。"
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB は自身の設定「ログイン時に起動する」によってログイン時に起動していますが、サーバーは起動しません。OpenRGB の「設定」タブの「ログイン時に起動」にある「カスタム引数」に --server を追加してください。今すぐサーバーを起動するには、OpenRGB の「SDKサーバー」タブで「サーバースタート」を使ってください。"
+
+msgid "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB はこのアカウントの自動起動項目 %1 によって起動されていますが、その項目はサーバーを起動しません。その項目のコマンドに --server を追加してください（KDE システム設定、自動起動）。今すぐサーバーを起動するには、OpenRGB の「SDKサーバー」タブで「サーバースタート」を使ってください。"
+
+msgid "OpenRGB is running without its SDK server. Open it from its own icon by the clock."
+msgstr "OpenRGB は SDKサーバー なしで実行されています。時計の横にある OpenRGB 自身のアイコンから開いてください。"
+
+msgid "OpenRGB found no lights on this computer."
+msgstr "OpenRGB はこのコンピューターに照明を見つけませんでした。"
+
+msgid "Choose a profile to turn the lights on."
+msgstr "点灯するにはプロファイルを選んでください。"
+
+msgid "No profiles saved in OpenRGB yet. Save one in OpenRGB to choose it here."
+msgstr "OpenRGB にはまだプロファイルが保存されていません。OpenRGB で保存すると、ここで選べます。"
+
+msgid "Something other than OpenRGB answers on port %1."
+msgstr "ポート %1 で応答しているのは OpenRGB ではありません。"
+
+msgid "OpenRGB did not take the change (its answer: %1)."
+msgstr "OpenRGB は変更を受け付けませんでした（応答：%1）。"
+
+msgid "OpenRGB could not be started."
+msgstr "OpenRGB を起動できませんでした。"
+
+msgid "OpenRGB's SDK server is switched off."
+msgstr "OpenRGB の SDKサーバー はオフになっています。"
+
+msgid "This entry reaches the lights only through it. Switch it on here and it starts with OpenRGB from then on; to start it now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "この項目は SDKサーバー を通してのみ照明を操作します。ここでオンにすると、以後 OpenRGB と一緒に起動します。今すぐ起動するには、OpenRGB の「SDKサーバー」タブで「サーバースタート」を使ってください。"
+
+msgid "Switch the server on"
+msgstr "サーバーをオンにする"
+
+msgid "The lights at login could not be read from OpenRGB: %1"
+msgstr "ログイン時の照明を OpenRGB から読み取れませんでした：%1"
+
+msgid "OpenRGB could not turn off: %1"
+msgstr "OpenRGB が消灯できなかったもの：%1"
+
+msgid "The lights at login could not be set in OpenRGB: %1"
+msgstr "ログイン時の照明を OpenRGB に設定できませんでした：%1"
+
+msgid "OpenRGB did not answer."
+msgstr "OpenRGB が応答しませんでした。"
+
+msgid "This OpenRGB cannot change its settings through its server."
+msgstr "この OpenRGB はサーバー経由で設定を変更できません。"
+
+msgid "OpenRGB did not allow this entry to change its settings."
+msgstr "OpenRGB はこの項目による設定の変更を許可しませんでした。"
+
+msgid "OpenRGB did not keep the change."
+msgstr "OpenRGB は変更を保持しませんでした。"
+
+msgid "Graphics card"
+msgstr "グラフィックカード"
+
+msgid "Connecting to LACT's service…"
+msgstr "LACT のサービスに接続しています…"
+
+msgid "LACT's service is not running."
+msgstr "LACT のサービスは実行されていません。"
+
+msgid "Start it to see your graphics card here. The system asks for an administrator's password."
+msgstr "起動すると、ここでグラフィックカードを確認できます。システムが管理者のパスワードを求めます。"
+
+msgid "Start LACT's service"
+msgstr "LACT のサービスを起動"
+
+msgid "This account cannot reach LACT's service."
+msgstr "このアカウントは LACT のサービスにアクセスできません。"
+
+msgid "LACT's service answers the members of the group %1. An administrator can add this account to that group, or name another group in LACT's settings (/etc/lact/config.yaml, admin_group)."
+msgstr "LACT のサービスはグループ %1 のメンバーに応答します。管理者がこのアカウントをそのグループに追加するか、LACT の設定（/etc/lact/config.yaml の admin_group）で別のグループを指定できます。"
+
+msgid "LACT found no graphics card."
+msgstr "LACT はグラフィックカードを見つけませんでした。"
+
+msgid "Open LACT"
+msgstr "LACT を開く"
+
+msgid "Temperature"
+msgstr "温度"
+
+msgid "Fan"
+msgstr "ファン"
+
+msgid "Power"
+msgstr "電力"
+
+msgid "%1: %2"
+msgstr "%1：%2"
+
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "%1 % (%2 RPM)"
+msgstr "%1%（%2 RPM）"
+
+msgid "%1 %"
+msgstr "%1%"
+
+msgid "%1 RPM"
+msgstr "%1 RPM"
+
+msgid "%1 W of %2 W"
+msgstr "%1 W / %2 W"
+
+msgid "%1 W"
+msgstr "%1 W"
+
+msgid "Default"
+msgstr "デフォルト"
+
+msgid "LACT switches profiles by its own rules. Choosing one here turns that off, as in LACT."
+msgstr "LACT は独自のルールでプロファイルを切り替えます。ここで選ぶと、LACT と同じくその切り替えはオフになります。"
+
+msgid "LACT's service refused the request."
+msgstr "LACT のサービスが要求を拒否しました。"
+
+msgid "LACT's service could not be reached."
+msgstr "LACT のサービスに接続できませんでした。"
+
+msgid "LACT's service gave an answer that could not be read."
+msgstr "LACT のサービスの応答を読み取れませんでした。"
+
+msgid "LACT's service could not be started."
+msgstr "LACT のサービスを起動できませんでした。"
+
+msgid "LACT could not be started."
+msgstr "LACT を起動できませんでした。"
+
+msgid "LACT's service did not start. If an administrator's password was given, LACT's own log says why: journalctl -b -u lactd.service"
+msgstr "LACT のサービスが起動しませんでした。管理者のパスワードを入力した場合は、LACT 自身のログに理由があります: journalctl -b -u lactd.service"
+
+msgid "OpenRGB ended right after it started."
+msgstr "OpenRGB は起動した直後に終了しました。"
+
+msgid "Hardware"
+msgstr "ハードウェア"
+
+msgid "General"
+msgstr "全般"
+
+msgid "System tray:"
+msgstr "システムトレイ:"
+
+msgid "One entry for each job (Lights, Graphics card)"
+msgstr "役割ごとに一つの項目（照明、グラフィックカード）"
+
+msgid "One Hardware entry with a section for each job"
+msgstr "役割ごとのセクションを持つ一つの「ハードウェア」項目"
+
+msgid "OpenRGB's SDK server:"
+msgstr "OpenRGB の SDKサーバー:"
+
+msgid "Start it with OpenRGB at login"
+msgstr "ログイン時に OpenRGB と一緒に起動する"
+
+msgid "The Lights entry reaches the lights only through it, on this computer only."
+msgstr "「照明」項目はこのサーバーを通してのみ、このコンピューター上だけで照明を操作します。"
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server)."
+msgstr "OpenRGB は自身の設定「ログイン時に起動する」によって起動するため、この設定は起動方法を変えません。OpenRGB の「カスタム引数」で決まります（--server でサーバーが起動します）。"
+
+msgid "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server)."
+msgstr "OpenRGB はこのアカウントの自動起動項目 %1 によって起動されるため、この設定は起動方法を変えません。その項目のコマンドで決まります（--server でサーバーが起動します）。"
+
+msgid "Lights at login:"
+msgstr "ログイン時の照明:"
+
+msgid "As they were when the session ended"
+msgstr "セッション終了時のまま"
+
+msgid "As OpenRGB's own setting “%1” says"
+msgstr "OpenRGB 自身の設定「%1」に従う"
+
+msgid "Load Profile on Open"
+msgstr "開くときにプロファイルを読み込む"
+
+msgid "OpenRGB, %1 device"
+msgid_plural "OpenRGB, %1 devices"
+msgstr[0] "OpenRGB、%1 台のデバイス"

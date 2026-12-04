@@ -1,0 +1,52 @@
+sparky-stereo-lights (0.2.1) unstable; urgency=medium
+
+  * Lights at login (queue row 602, continuation 3): OpenRGB's own "Load Profile on Open" is the person's. Reading it
+    changes nothing; with "As they were when the session ended" the entry writes it only to follow an act of a session:
+    a profile loaded (on, that profile), the lights turned off by the entry's switch or by OpenRGB's own "Lights Off"
+    (off); lights turned on without a profile are an act with nothing to write. The last act is kept under new keys
+    (LastAct, LastActProfile); 0.2.0's LastState, read from colours, is not used. A change of the settings writes
+    nothing. Before, the first login wrote the setting off for a person who had
+    set it on (the review's case preset-open-dark).
+  * An account whose OpenRGB already had "Load Profile on Open" on when the entry first met it starts on "As OpenRGB's
+    own setting says", shown so on the settings page; read once through OpenRGB's server (FirstRunRead, written false at
+    the first meeting and true when the read succeeds), and nothing is written to OpenRGB until it is known: a failed read,
+    or an OpenRGB older than 1.0 at the first login, is read again at the next connection, and an act of the session
+    waits for it. A setting that could not be read or set stays said in the pop-up until a later read or write succeeds
+    (ten languages); before, opening the pop-up took the sentence away, so a failure at login was never seen.
+  * "On" is what a person sees: a device running an effect (a mode with no colours of its own, random colours, or a
+    colour of the mode's own) is lit, whatever its per-LED colours read; a mode its driver names as off is dark. The
+    modes, the active mode and each zone's own mode (protocol 6) are read whole. Before, lights running Rainbow showed
+    as off and the switch could not be used.
+  * The switch turns off a custom mode with colours of its own (Static on many coolers) by sending the mode back black,
+    and a device without a custom mode by its own off mode; the lights are read back, and a device still lit is named
+    in ten languages. Off is put back at login only when the last act turned the lights off.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 04 Dec 2026 20:30:00 -0300
+
+sparky-stereo-lights (0.2.0) unstable; urgency=medium
+
+  * First package (queue row 602, milestone 2): the Lights entry for OpenRGB and the Graphics card entry for LACT in
+    Plasma's system tray, one binary each, with their program as a dependency; the shared views, settings page and ten
+    languages in sparky-stereo-lights-common, with the one Hardware entry a person can choose instead of one entry for
+    each job.
+  * Lights: nothing is read on a timer. While OpenRGB's server answers, the entry waits for OpenRGB's own notices; while
+    it does not, one attempt per interval (2 s with the pop-up open, 60 s closed). /proc is read only after a refused
+    attempt that a person or an event caused, never on the interval alone; an OpenRGB once found is watched through a
+    pidfd, which wakes the entry only when that process ends.
+  * Lights: "Start it with OpenRGB at login", the lasting switch for OpenRGB's SDK server (sparkystereolightsrc
+    [OpenRGB] Server, on until switched off); with the server off the entry says so and offers to switch it on. When an
+    autostart entry of the account's starts OpenRGB (OpenRGB's own Start at Login, or one the person made; the hardware
+    layer then leaves the start to it), the settings page says the switch does not change that start, and the pop-up,
+    with OpenRGB running without its server, says where --server goes: OpenRGB's "Custom Arguments", or that entry's
+    command.
+  * Lights at login: as they were when the session ended (the default), or as OpenRGB's own "Load Profile on Open"
+    says. Off is put back by the entry whatever colours OpenRGB shows, and kept as the state only once OpenRGB has set
+    colours (it starts every device black, and most of its drivers never read the lights' own colours).
+  * Graphics card: the name, temperature, fan, power against the limit and LACT's profiles of each card, read from
+    LACT's service socket only; Start LACT's service, and the group to join when the account cannot reach it. With
+    more than one card the tooltip gives each card its name and temperature, since Plasma's tooltip shows eight lines.
+  * A start asked for in a pop-up that does not happen is said, and stays said until the next start or an answer: Start
+    OpenRGB, when the OpenRGB it started ends before its server answers (a pidfd of the process it started); Start
+    LACT's service, when systemctl refuses or fails, or LACT's socket does not answer within half a minute after it.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 03 Dec 2026 15:00:00 -0300

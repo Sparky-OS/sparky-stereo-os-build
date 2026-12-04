@@ -11,7 +11,7 @@ Homepage: https://github.com/ilya-zlobintsev/LACT
 Package: lact
 Architecture: amd64
 Depends: ${shlibs:Depends}, ${misc:Depends}, systemd, polkitd | policykit-1
-Recommends: vulkan-tools, clinfo
+Recommends: vulkan-tools, clinfo, sparky-stereo-graphics-card
 Description: Control, monitor and overclock a graphics card
  LACT reads and sets what the graphics driver exposes: clocks, voltages,
  power limits, fan curves and temperatures, for AMD cards through the amdgpu

@@ -1,0 +1,242 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plasma_applet_org.sparky.stereo.lights\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Lights"
+msgstr "Oświetlenie"
+
+msgid "Lights on"
+msgstr "Oświetlenie włączone"
+
+msgid "On"
+msgstr "Włączone"
+
+msgid "On: %1"
+msgstr "Włączone: %1"
+
+msgid "Off"
+msgstr "Wyłączone"
+
+msgid "Profiles"
+msgstr "Profile"
+
+msgid "Profile: %1"
+msgstr "Profil: %1"
+
+msgid "Start OpenRGB"
+msgstr "Uruchom OpenRGB"
+
+msgid "Open OpenRGB"
+msgstr "Otwórz OpenRGB"
+
+msgid "Starting OpenRGB…"
+msgstr "Uruchamianie OpenRGB…"
+
+msgid "Connecting to OpenRGB…"
+msgstr "Łączenie z OpenRGB…"
+
+msgid "OpenRGB is not running."
+msgstr "OpenRGB nie jest uruchomiony."
+
+msgid "Start it to choose your lights here."
+msgstr "Uruchom go, aby wybierać tutaj oświetlenie."
+
+msgid "OpenRGB is running without its SDK server."
+msgstr "OpenRGB działa bez Serwera SDK."
+
+msgid "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock."
+msgstr "Uruchom serwer na karcie Serwer SDK w OpenRGB albo otwórz OpenRGB z jego własnej ikony przy zegarze."
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB uruchamia się przy logowaniu dzięki własnemu ustawieniu „Włącz uruchamianie przy logowaniu”, bez swojego serwera. Dodaj --server do „Własne opcje” w sekcji „Start podczas logowania” na karcie Ustawienia w OpenRGB; aby uruchomić serwer teraz, użyj przycisku Uruchom serwer na karcie Serwer SDK w OpenRGB."
+
+msgid "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "Uruchamia go wpis samouruchamiania tego konta, %1, który nie uruchamia jego serwera. Dodaj --server do polecenia tego wpisu (Ustawienia systemowe, Samouruchamiane); aby uruchomić serwer teraz, użyj przycisku Uruchom serwer na karcie Serwer SDK w OpenRGB."
+
+msgid "OpenRGB is running without its SDK server. Open it from its own icon by the clock."
+msgstr "OpenRGB działa bez Serwera SDK. Otwórz go z jego własnej ikony przy zegarze."
+
+msgid "OpenRGB found no lights on this computer."
+msgstr "OpenRGB nie znalazł oświetlenia w tym komputerze."
+
+msgid "Choose a profile to turn the lights on."
+msgstr "Wybierz profil, aby włączyć oświetlenie."
+
+msgid "No profiles saved in OpenRGB yet. Save one in OpenRGB to choose it here."
+msgstr "W OpenRGB nie zapisano jeszcze żadnego profilu. Zapisz go w OpenRGB, aby wybrać go tutaj."
+
+msgid "Something other than OpenRGB answers on port %1."
+msgstr "Na porcie %1 odpowiada coś innego niż OpenRGB."
+
+msgid "OpenRGB did not take the change (its answer: %1)."
+msgstr "OpenRGB nie przyjął zmiany (odpowiedź: %1)."
+
+msgid "OpenRGB could not be started."
+msgstr "Nie udało się uruchomić OpenRGB."
+
+msgid "OpenRGB's SDK server is switched off."
+msgstr "Serwer SDK OpenRGB jest wyłączony."
+
+msgid "This entry reaches the lights only through it. Switch it on here and it starts with OpenRGB from then on; to start it now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "Ten wpis dociera do oświetlenia tylko przez niego. Włącz go tutaj, a od tej pory będzie uruchamiany razem z OpenRGB; aby uruchomić go teraz, użyj przycisku Uruchom serwer na karcie Serwer SDK w OpenRGB."
+
+msgid "Switch the server on"
+msgstr "Włącz serwer"
+
+msgid "The lights at login could not be read from OpenRGB: %1"
+msgstr "Nie udało się odczytać z OpenRGB oświetlenia przy logowaniu: %1"
+
+msgid "OpenRGB could not turn off: %1"
+msgstr "OpenRGB nie mógł wyłączyć: %1"
+
+msgid "The lights at login could not be set in OpenRGB: %1"
+msgstr "Nie udało się ustawić w OpenRGB oświetlenia przy logowaniu: %1"
+
+msgid "OpenRGB did not answer."
+msgstr "OpenRGB nie odpowiedział."
+
+msgid "This OpenRGB cannot change its settings through its server."
+msgstr "Ta wersja OpenRGB nie może zmieniać swoich ustawień przez swój serwer."
+
+msgid "OpenRGB did not allow this entry to change its settings."
+msgstr "OpenRGB nie pozwolił temu wpisowi zmienić swoich ustawień."
+
+msgid "OpenRGB did not keep the change."
+msgstr "OpenRGB nie zachował zmiany."
+
+msgid "Graphics card"
+msgstr "Karta graficzna"
+
+msgid "Connecting to LACT's service…"
+msgstr "Łączenie z usługą LACT…"
+
+msgid "LACT's service is not running."
+msgstr "Usługa LACT nie jest uruchomiona."
+
+msgid "Start it to see your graphics card here. The system asks for an administrator's password."
+msgstr "Uruchom ją, aby widzieć tutaj kartę graficzną. System poprosi o hasło administratora."
+
+msgid "Start LACT's service"
+msgstr "Uruchom usługę LACT"
+
+msgid "This account cannot reach LACT's service."
+msgstr "To konto nie ma dostępu do usługi LACT."
+
+msgid "LACT's service answers the members of the group %1. An administrator can add this account to that group, or name another group in LACT's settings (/etc/lact/config.yaml, admin_group)."
+msgstr "Usługa LACT odpowiada członkom grupy %1. Administrator może dodać to konto do tej grupy albo wskazać inną grupę w ustawieniach LACT (/etc/lact/config.yaml, admin_group)."
+
+msgid "LACT found no graphics card."
+msgstr "LACT nie znalazł karty graficznej."
+
+msgid "Open LACT"
+msgstr "Otwórz LACT"
+
+msgid "Temperature"
+msgstr "Temperatura"
+
+msgid "Fan"
+msgstr "Wentylator"
+
+msgid "Power"
+msgstr "Moc"
+
+msgid "%1: %2"
+msgstr "%1: %2"
+
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "%1 % (%2 RPM)"
+msgstr "%1% (%2 obr./min)"
+
+msgid "%1 %"
+msgstr "%1%"
+
+msgid "%1 RPM"
+msgstr "%1 obr./min"
+
+msgid "%1 W of %2 W"
+msgstr "%1 W z %2 W"
+
+msgid "%1 W"
+msgstr "%1 W"
+
+msgid "Default"
+msgstr "Domyślne"
+
+msgid "LACT switches profiles by its own rules. Choosing one here turns that off, as in LACT."
+msgstr "LACT przełącza profile według własnych reguł. Wybranie profilu tutaj wyłącza to, tak jak w LACT."
+
+msgid "LACT's service refused the request."
+msgstr "Usługa LACT odrzuciła żądanie."
+
+msgid "LACT's service could not be reached."
+msgstr "Nie udało się połączyć z usługą LACT."
+
+msgid "LACT's service gave an answer that could not be read."
+msgstr "Usługa LACT zwróciła odpowiedź, której nie można odczytać."
+
+msgid "LACT's service could not be started."
+msgstr "Nie udało się uruchomić usługi LACT."
+
+msgid "LACT could not be started."
+msgstr "Nie udało się uruchomić LACT."
+
+msgid "LACT's service did not start. If an administrator's password was given, LACT's own log says why: journalctl -b -u lactd.service"
+msgstr "Usługa LACT nie uruchomiła się. Jeśli podano hasło administratora, przyczynę podaje dziennik LACT: journalctl -b -u lactd.service"
+
+msgid "OpenRGB ended right after it started."
+msgstr "OpenRGB zakończył działanie zaraz po uruchomieniu."
+
+msgid "Hardware"
+msgstr "Sprzęt"
+
+msgid "General"
+msgstr "Ogólne"
+
+msgid "System tray:"
+msgstr "Zasobnik systemowy:"
+
+msgid "One entry for each job (Lights, Graphics card)"
+msgstr "Jeden wpis dla każdego zadania (Oświetlenie, Karta graficzna)"
+
+msgid "One Hardware entry with a section for each job"
+msgstr "Jeden wpis Sprzęt z sekcją dla każdego zadania"
+
+msgid "OpenRGB's SDK server:"
+msgstr "Serwer SDK OpenRGB:"
+
+msgid "Start it with OpenRGB at login"
+msgstr "Uruchamiaj go razem z OpenRGB przy logowaniu"
+
+msgid "The Lights entry reaches the lights only through it, on this computer only."
+msgstr "Wpis Oświetlenie dociera do oświetlenia tylko przez niego, wyłącznie na tym komputerze."
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server)."
+msgstr "OpenRGB uruchamia się przy logowaniu dzięki własnemu ustawieniu „Włącz uruchamianie przy logowaniu”, więc ten przełącznik nie zmienia sposobu jego uruchamiania: decydują „Własne opcje” OpenRGB (--server uruchamia serwer)."
+
+msgid "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server)."
+msgstr "OpenRGB jest uruchamiany przez wpis samouruchamiania tego konta, %1, więc ten przełącznik nie zmienia sposobu jego uruchamiania: decyduje polecenie tego wpisu (--server uruchamia serwer)."
+
+msgid "Lights at login:"
+msgstr "Oświetlenie przy logowaniu:"
+
+msgid "As they were when the session ended"
+msgstr "Tak jak przy zakończeniu sesji"
+
+msgid "As OpenRGB's own setting “%1” says"
+msgstr "Zgodnie z ustawieniem OpenRGB „%1”"
+
+msgid "Load Profile on Open"
+msgstr "Wczytaj profil przy otwieraniu"
+
+msgid "OpenRGB, %1 device"
+msgid_plural "OpenRGB, %1 devices"
+msgstr[0] "OpenRGB, %1 urządzenie"
+msgstr[1] "OpenRGB, %1 urządzenia"
+msgstr[2] "OpenRGB, %1 urządzeń"

@@ -112,6 +112,10 @@ group('image', 'On the image from first boot (our stereo programs everyone uses)
     'sparky-stereo-browser', 'plasmatube', 'marble', 'stereo3ddemo', 'haruna',
     'krita', 'showfoto', 'kolourpaint',
     'digikam', 'ums', 'kcm-ums', 'openrgb',
+    # OpenRGB's Lights entry by the clock comes wherever OpenRGB is (queue row 602): it speaks only to OpenRGB's own SDK server and
+    # says so when there are no lights; Hardware Setup plans it with OpenRGB for found lights as well (the Graphics card entry
+    # comes only with LACT, which Hardware Setup plans for an AMD card)
+    'sparky-stereo-lights',
     'simple-scan',   # scanning, Daniel 2026-10-31: "simple-scan is a must in our distro"
     'kubrick',
     # ours, for everyone: the Graphics page in System Settings (which GPU each program uses) and the locale tool

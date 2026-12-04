@@ -1,0 +1,240 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: plasma_applet_org.sparky.stereo.lights\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Lights"
+msgstr "灯光"
+
+msgid "Lights on"
+msgstr "开灯"
+
+msgid "On"
+msgstr "已开灯"
+
+msgid "On: %1"
+msgstr "已开灯：%1"
+
+msgid "Off"
+msgstr "已关灯"
+
+msgid "Profiles"
+msgstr "配置文件"
+
+msgid "Profile: %1"
+msgstr "配置文件：%1"
+
+msgid "Start OpenRGB"
+msgstr "启动 OpenRGB"
+
+msgid "Open OpenRGB"
+msgstr "打开 OpenRGB"
+
+msgid "Starting OpenRGB…"
+msgstr "正在启动 OpenRGB…"
+
+msgid "Connecting to OpenRGB…"
+msgstr "正在连接 OpenRGB…"
+
+msgid "OpenRGB is not running."
+msgstr "OpenRGB 没有运行。"
+
+msgid "Start it to choose your lights here."
+msgstr "启动它，即可在这里选择灯光。"
+
+msgid "OpenRGB is running without its SDK server."
+msgstr "OpenRGB 正在运行，但没有开启 SDK 服务器。"
+
+msgid "Start its server in OpenRGB's SDK Server tab, or open OpenRGB from its own icon by the clock."
+msgstr "请在 OpenRGB 的“SDK 服务器”标签页中启动服务器，或从时钟旁 OpenRGB 自己的图标打开它。"
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, without its server. Add --server to “Custom Arguments” under “Start at Login” in OpenRGB's Settings tab; to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "OpenRGB 通过其自身的设置“启用登录时启动”在登录时启动，但不启动其服务器。请在 OpenRGB“设置”标签页“登录时启动”下的“自定义参数”中添加 --server；要立即启动服务器，请使用 OpenRGB“SDK 服务器”标签页中的“启动服务器”。"
+
+msgid "It is started by an autostart entry of this account, %1, which does not start its server. Add --server to that entry's command (System Settings, Autostart); to start the server now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "它由此帐户的自动启动条目 %1 启动，该条目不启动其服务器。请在该条目的命令中添加 --server（系统设置，自动启动）；要立即启动服务器，请使用 OpenRGB“SDK 服务器”标签页中的“启动服务器”。"
+
+msgid "OpenRGB is running without its SDK server. Open it from its own icon by the clock."
+msgstr "OpenRGB 正在运行，但没有开启 SDK 服务器。请从时钟旁 OpenRGB 自己的图标打开它。"
+
+msgid "OpenRGB found no lights on this computer."
+msgstr "OpenRGB 在这台电脑上没有找到灯光。"
+
+msgid "Choose a profile to turn the lights on."
+msgstr "选择一个配置文件即可开灯。"
+
+msgid "No profiles saved in OpenRGB yet. Save one in OpenRGB to choose it here."
+msgstr "OpenRGB 中还没有保存配置文件。在 OpenRGB 中保存一个，即可在这里选择。"
+
+msgid "Something other than OpenRGB answers on port %1."
+msgstr "在端口 %1 上应答的不是 OpenRGB。"
+
+msgid "OpenRGB did not take the change (its answer: %1)."
+msgstr "OpenRGB 没有接受这项更改（应答：%1）。"
+
+msgid "OpenRGB could not be started."
+msgstr "无法启动 OpenRGB。"
+
+msgid "OpenRGB's SDK server is switched off."
+msgstr "OpenRGB 的 SDK 服务器已关闭。"
+
+msgid "This entry reaches the lights only through it. Switch it on here and it starts with OpenRGB from then on; to start it now, use Start Server in OpenRGB's SDK Server tab."
+msgstr "此条目只能通过它控制灯光。在这里打开后，它从此随 OpenRGB 一起启动；要立即启动，请使用 OpenRGB“SDK 服务器”标签页中的“启动服务器”。"
+
+msgid "Switch the server on"
+msgstr "打开服务器"
+
+msgid "The lights at login could not be read from OpenRGB: %1"
+msgstr "无法从 OpenRGB 读取登录时的灯光：%1"
+
+msgid "OpenRGB could not turn off: %1"
+msgstr "OpenRGB 无法关闭：%1"
+
+msgid "The lights at login could not be set in OpenRGB: %1"
+msgstr "无法在 OpenRGB 中设置登录时的灯光：%1"
+
+msgid "OpenRGB did not answer."
+msgstr "OpenRGB 没有应答。"
+
+msgid "This OpenRGB cannot change its settings through its server."
+msgstr "此版本的 OpenRGB 无法通过其服务器更改设置。"
+
+msgid "OpenRGB did not allow this entry to change its settings."
+msgstr "OpenRGB 不允许此条目更改其设置。"
+
+msgid "OpenRGB did not keep the change."
+msgstr "OpenRGB 没有保留这项更改。"
+
+msgid "Graphics card"
+msgstr "显卡"
+
+msgid "Connecting to LACT's service…"
+msgstr "正在连接 LACT 服务…"
+
+msgid "LACT's service is not running."
+msgstr "LACT 服务没有运行。"
+
+msgid "Start it to see your graphics card here. The system asks for an administrator's password."
+msgstr "启动它，即可在这里查看显卡。系统会要求输入管理员密码。"
+
+msgid "Start LACT's service"
+msgstr "启动 LACT 服务"
+
+msgid "This account cannot reach LACT's service."
+msgstr "此账户无法访问 LACT 服务。"
+
+msgid "LACT's service answers the members of the group %1. An administrator can add this account to that group, or name another group in LACT's settings (/etc/lact/config.yaml, admin_group)."
+msgstr "LACT 服务只应答 %1 组的成员。管理员可以把此账户加入该组，或在 LACT 的设置（/etc/lact/config.yaml，admin_group）中指定其他组。"
+
+msgid "LACT found no graphics card."
+msgstr "LACT 没有找到显卡。"
+
+msgid "Open LACT"
+msgstr "打开 LACT"
+
+msgid "Temperature"
+msgstr "温度"
+
+msgid "Fan"
+msgstr "风扇"
+
+msgid "Power"
+msgstr "功耗"
+
+msgid "%1: %2"
+msgstr "%1：%2"
+
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "%1 % (%2 RPM)"
+msgstr "%1%（%2 RPM）"
+
+msgid "%1 %"
+msgstr "%1%"
+
+msgid "%1 RPM"
+msgstr "%1 RPM"
+
+msgid "%1 W of %2 W"
+msgstr "%1 W / %2 W"
+
+msgid "%1 W"
+msgstr "%1 W"
+
+msgid "Default"
+msgstr "默认"
+
+msgid "LACT switches profiles by its own rules. Choosing one here turns that off, as in LACT."
+msgstr "LACT 按其自己的规则切换配置文件。在这里选择一个会关闭此功能，与在 LACT 中一样。"
+
+msgid "LACT's service refused the request."
+msgstr "LACT 服务拒绝了请求。"
+
+msgid "LACT's service could not be reached."
+msgstr "无法连接 LACT 服务。"
+
+msgid "LACT's service gave an answer that could not be read."
+msgstr "无法读取 LACT 服务的应答。"
+
+msgid "LACT's service could not be started."
+msgstr "无法启动 LACT 服务。"
+
+msgid "LACT could not be started."
+msgstr "无法启动 LACT。"
+
+msgid "LACT's service did not start. If an administrator's password was given, LACT's own log says why: journalctl -b -u lactd.service"
+msgstr "LACT 服务未能启动。如果已输入管理员密码，LACT 自己的日志会说明原因：journalctl -b -u lactd.service"
+
+msgid "OpenRGB ended right after it started."
+msgstr "OpenRGB 启动后随即退出。"
+
+msgid "Hardware"
+msgstr "硬件"
+
+msgid "General"
+msgstr "常规"
+
+msgid "System tray:"
+msgstr "系统托盘："
+
+msgid "One entry for each job (Lights, Graphics card)"
+msgstr "每项功能一个条目（灯光、显卡）"
+
+msgid "One Hardware entry with a section for each job"
+msgstr "一个“硬件”条目，每项功能一个分区"
+
+msgid "OpenRGB's SDK server:"
+msgstr "OpenRGB 的 SDK 服务器："
+
+msgid "Start it with OpenRGB at login"
+msgstr "登录时随 OpenRGB 一起启动"
+
+msgid "The Lights entry reaches the lights only through it, on this computer only."
+msgstr "“灯光”条目只能通过它控制灯光，且仅限这台电脑。"
+
+msgid "OpenRGB starts at login by its own setting “Enable Start at Login”, so this switch does not change how it starts: OpenRGB's “Custom Arguments” decide (--server starts the server)."
+msgstr "OpenRGB 通过其自身的设置“启用登录时启动”启动，因此此开关不会改变它的启动方式：由 OpenRGB 的“自定义参数”决定（--server 会启动服务器）。"
+
+msgid "OpenRGB is started by an autostart entry of this account, %1, so this switch does not change how it starts: that entry's command decides (--server starts the server)."
+msgstr "OpenRGB 由此帐户的自动启动条目 %1 启动，因此此开关不会改变它的启动方式：由该条目的命令决定（--server 会启动服务器）。"
+
+msgid "Lights at login:"
+msgstr "登录时的灯光："
+
+msgid "As they were when the session ended"
+msgstr "保持会话结束时的状态"
+
+msgid "As OpenRGB's own setting “%1” says"
+msgstr "按 OpenRGB 自己的设置“%1”"
+
+msgid "Load Profile on Open"
+msgstr "在打开时加载配置文件"
+
+msgid "OpenRGB, %1 device"
+msgid_plural "OpenRGB, %1 devices"
+msgstr[0] "OpenRGB，%1 个设备"

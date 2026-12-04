@@ -28,12 +28,12 @@ INTEL = '00:02.0 VGA compatible controller [0300]: Intel Corporation UHD Graphic
 HUB, PSU_COOLER, WRAITH = '1b1c:0c3f', '1b1c:0c09', '2516:0051'
 cases = [
     # name, changed facts, packages that must be in the plan, packages that must not, lines that must be in it, lines that must not
-    ('no device', {}, set(), {'openrgb', 'solaar', 'piper', 'ratbagd', 'liquidctl', 'g810-led', 'openrazer-daemon', 'i2c-tools'},
+    ('no device', {}, set(), {'openrgb', 'sparky-stereo-lights', 'solaar', 'piper', 'ratbagd', 'liquidctl', 'g810-led', 'openrazer-daemon', 'i2c-tools'},
      [], ['action\topenrgb-session', 'action\ti2c-dev']),
     ('a Logitech Unifying receiver', {'lsusb': usb('046d:c52b')}, set(), {'openrgb', 'piper', 'solaar', 'openlogi'}, ['offer\topenlogi\t046d:c52b'],
      ['action\topenrgb-session']),
     ('a Logitech gaming mouse (libratbag)', {'lsusb': usb('046d:c097')}, {'ratbagd', 'piper'}, {'solaar'}, ['fact\tperipheral\tratbag\t046d:c097'], []),
-    ('an AMD Wraith Prism cooler light', {'lsusb': usb(WRAITH)}, {'openrgb'}, {'liquidctl'}, ['action\topenrgb-session'], ['action\ti2c-dev']),
+    ('an AMD Wraith Prism cooler light', {'lsusb': usb(WRAITH)}, {'openrgb', 'sparky-stereo-lights'}, {'liquidctl'}, ['action\topenrgb-session'], ['action\ti2c-dev']),
     ('a Logitech G810 keyboard', {'lsusb': usb('046d:c337')}, {'g810-led'}, set(), ['fact\tperipheral\tg810-led\t046d:c337'], []),
     ('a Razer keyboard', {'lsusb': usb('1532:0243')}, {'openrazer-daemon', 'openrazer-driver-dkms', 'openrgb'}, set(),
      ['fact\tperipheral\topenrazer\t1532:0243'], []),
@@ -67,24 +67,24 @@ cases = [
     ('a HyperX headset and a HeadsetControl made by upstream\'s makefile', {'lsusb': usb('03f0:018b'), 'headsetcontrol-local': 'yes\n'}, set(), {'headsetcontrol', 'sparky-stereo-headset'},
      ['fact\tperipheral\theadsetcontrol-local\t03f0:018b'], []),
     # LACT (milestone 10): an AMD display controller gets LACT, which owns the card; CoreCtrl is not installed for it
-    ('an AMD Radeon card', {'lspci': AMD}, {'lact'}, {'corectrl', 'openrgb'},
+    ('an AMD Radeon card', {'lspci': AMD}, {'lact', 'sparky-stereo-graphics-card'}, {'corectrl', 'openrgb', 'sparky-stereo-lights'},
      ['fact\tperipheral\tlact\t1002:73bf', 'owner\t1002:73bf\tlact\tnot CoreCtrl\tAMD graphics card'], []),
-    ('an AMD Radeon card and a CoreCtrl the person installed', {'lspci': AMD, 'corectrl': 'yes\n'}, set(), {'lact', 'corectrl'},
+    ('an AMD Radeon card and a CoreCtrl the person installed', {'lspci': AMD, 'corectrl': 'yes\n'}, set(), {'lact', 'corectrl', 'sparky-stereo-graphics-card'},
      ['fact\tperipheral\tlact-not-planned\t1002:73bf'], ['owner\t1002:73bf\tlact\tnot CoreCtrl\tAMD graphics card']),
     ('an AMD Radeon card and a LACT made by upstream\'s makefile', {'lspci': AMD, 'lact-local': 'yes\n'}, set(), {'lact'},
      ['fact\tperipheral\tlact-not-planned\t1002:73bf'], []),
-    ('an Intel graphics controller', {'lspci': INTEL}, set(), {'lact'}, [], []),
+    ('an Intel graphics controller', {'lspci': INTEL}, set(), {'lact', 'sparky-stereo-graphics-card'}, [], []),
     # a device only OpenRGB drives stays OpenRGB's
     ('a Wraith Prism', {'lsusb': usb(WRAITH)}, {'openrgb'}, {'openlinkhub'}, ['action\topenrgb-session'], []),
     # a lights-only controller that OpenRGB and liquidctl both list (liquidctl names it "LED Controller"): OpenRGB's; liquidctl is for coolers and fans
     ('an ASUS Aura LED controller', {'lsusb': usb('0b05:18f3')}, {'openrgb'}, {'liquidctl'},
      ['owner\t0b05:18f3\topenrgb\tnot liquidctl\tASUS Aura LED Controller', 'action\topenrgb-session'], []),
     # the SMBus: a desktop of a board maker OpenRGB's detectors name, per CPU maker (OpenRGB's SMBusAccess.md); never a laptop
-    ('a Gigabyte desktop board, AMD', {'dmi-board-vendor': 'Gigabyte Technology Co., Ltd.\n'}, {'i2c-tools', 'openrgb'}, set(),
+    ('a Gigabyte desktop board, AMD', {'dmi-board-vendor': 'Gigabyte Technology Co., Ltd.\n'}, {'i2c-tools', 'openrgb', 'sparky-stereo-lights'}, set(),
      ['action\ti2c-dev', 'fact\tsmbus-modules\ti2c-dev i2c-piix4', 'action\topenrgb-session'], []),
     ('an MSI desktop board, Intel', {'dmi-board-vendor': 'Micro-Star International Co., Ltd.\n', 'cpuinfo': 'vendor_id : GenuineIntel\n'},
      {'i2c-tools', 'openrgb'}, set(), ['fact\tsmbus-modules\ti2c-dev i2c-i801'], []),
-    ('a Gigabyte laptop board', {'dmi-board-vendor': 'Gigabyte Technology Co., Ltd.\n', 'laptop': '0\n'}, set(), {'i2c-tools', 'openrgb'}, [],
+    ('a Gigabyte laptop board', {'dmi-board-vendor': 'Gigabyte Technology Co., Ltd.\n', 'laptop': '0\n'}, set(), {'i2c-tools', 'openrgb', 'sparky-stereo-lights'}, [],
      ['action\ti2c-dev', 'action\topenrgb-session']),
     # CoolerControl (milestone 13): the board's fan channels read from hwmon (no module loaded, no probing), and the liquid coolers liquidctl drives
     ('a board with seven fan channels', {'hwmon-fans': 'k10temp\t0\nnct6798\t7\n'}, {'coolercontrold', 'coolercontrol'}, {'lact'},
