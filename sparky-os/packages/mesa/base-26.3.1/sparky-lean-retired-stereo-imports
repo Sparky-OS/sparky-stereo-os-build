@@ -1,0 +1,9 @@
+# libgallium functions Mesa 26.3 folded into others (lean/archive.md, "A stereo call retired on purpose"). They count as
+# stereo imports only because Debian names libgallium after the package version. One line for each predecessor this
+# source may be compared with: the published 26.1.6-1+stereo3d29+lc1 and 26.2.8-2+stereo3d1+lc1 (queue row 607).
+driSwapBuffersWithDamage@libgallium-26.1.6-1+stereo3d29+lc1.so Mesa 26.3 folded driSwapBuffersWithDamage() into driSwapBuffers(), which takes the damage rectangles now; EGL calls driSwapBuffers()
+dri_create_image_with_modifiers@libgallium-26.1.6-1+stereo3d29+lc1.so Mesa 26.3 folded dri_create_image_with_modifiers() into dri_create_image(), which takes the modifiers now; EGL and GBM call dri_create_image()
+kopperSwapBuffersWithDamage@libgallium-26.1.6-1+stereo3d29+lc1.so Mesa 26.3 folded kopperSwapBuffersWithDamage() into kopperSwapBuffers(), which takes the damage rectangles now; EGL calls kopperSwapBuffers()
+driSwapBuffersWithDamage@libgallium-26.2.8-2+stereo3d1+lc1.so Mesa 26.3 folded driSwapBuffersWithDamage() into driSwapBuffers(), which takes the damage rectangles now; EGL calls driSwapBuffers()
+dri_create_image_with_modifiers@libgallium-26.2.8-2+stereo3d1+lc1.so Mesa 26.3 folded dri_create_image_with_modifiers() into dri_create_image(), which takes the modifiers now; EGL and GBM call dri_create_image()
+kopperSwapBuffersWithDamage@libgallium-26.2.8-2+stereo3d1+lc1.so Mesa 26.3 folded kopperSwapBuffersWithDamage() into kopperSwapBuffers(), which takes the damage rectangles now; EGL calls kopperSwapBuffers()

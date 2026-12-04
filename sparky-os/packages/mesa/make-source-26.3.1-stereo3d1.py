@@ -18,7 +18,9 @@ lc-successor.py (it keeps the published orig tarball), so this route takes the f
      catalogs of the ten languages; the Vulkan layers of mesa-vulkan-drivers named one by one (no anti-lag layer in 26.3);
   3. the edition's own files of debian/ taken from the published +stereo3d29 as they are (the notices in ten languages,
      the maintainer scripts and the stereo layer's package files, the autopkgtests and their control stanzas); none of
-     them may exist in Debian's tree;
+     them may exist in Debian's tree; and base-26.3.1/sparky-lean-retired-stereo-imports as
+     debian/sparky-lean-retired-stereo-imports: the three libgallium imports Mesa 26.3 folded into other functions, which
+     the link gate counts as stereo because Debian names libgallium after the package version;
   4. the series: Debian's 26.3.1-1 carries none, so the edition's 43 of base-26.3.1/patches (base-26.3.1/patches/series);
   5. the changelog: the +stereo3d1 entry, Debian's stanzas newer than 26.1.6-1 (26.3.1-1 and its 26.2 line), the published
      source's entries down to
@@ -207,6 +209,11 @@ def main():
             shutil.copytree(pub / rel, deb / rel)
         else:
             shutil.copy2(pub / rel, deb / rel)
+    # the libgallium imports Mesa 26.3 folded into other functions, declared to the link gate with their reasons
+    # (base-26.3.1/sparky-lean-retired-stereo-imports; lean/archive.md, "A stereo call retired on purpose")
+    if (deb / 'sparky-lean-retired-stereo-imports').exists():
+        sys.exit("make-source-26.3.1-stereo3d1: Debian's tree already has debian/sparky-lean-retired-stereo-imports")
+    shutil.copy2(RECIPE / 'sparky-lean-retired-stereo-imports', deb / 'sparky-lean-retired-stereo-imports')
     # debian/tests/control: Debian's stanza is the published one's first; the edition's stanzas follow it
     debian_tests, published_tests = (deb / 'tests/control').read_text(), (pub / 'tests/control').read_text()
     if not published_tests.startswith(debian_tests):

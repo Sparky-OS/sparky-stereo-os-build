@@ -24,6 +24,13 @@ mesa (@VERSION@) experimental; urgency=medium
     where upstream dropped the local (0023); EGL no longer includes the
     DRI drawable header, whose new dri2_swap_buffers() clashes with its own
     (0001).
+  * The link gate is told why libEGL and GBM no longer import
+    dri_create_image_with_modifiers(), driSwapBuffersWithDamage() and
+    kopperSwapBuffersWithDamage(): Mesa 26.3 folded them into
+    dri_create_image(), driSwapBuffers() and kopperSwapBuffers(), which
+    take the modifiers or the damage rectangles now; the gate counts them
+    as stereo imports only because libgallium is named after the package
+    version (debian/sparky-lean-retired-stereo-imports).
   * Debian's 26.3.1-1 packaging is taken as it is: it builds OpenGL ES 1
     off again and does not carry 26.2.7-1's TLSDESC patch, both newer in
     Debian's 26.2.8-2 than in its 26.3.1-1.
