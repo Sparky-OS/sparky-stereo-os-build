@@ -44,5 +44,24 @@ class StaticPins(unittest.TestCase):
         self.assertFalse(self.blocked(self.pins("libexample:i386"), _origin="Other"))
 
 
+class MesaOpenclPair(unittest.TestCase):
+    """The designed limit for the OpenCL ICD twins holds for any LLVM version, the same on both sides (row 607)."""
+    versions = {"amd64": "26.2.8-2+stereo3d1+lc1", "i386": "26.2.8-2+stereo3d1+lc1"}
+
+    def reason(self, log, package="mesa-opencl-icd", versions=None):
+        return ci.mesa_opencl_pair_reason("mesa", package, versions or self.versions, log)
+
+    def test_llvm_versions(self):
+        for n in ("21", "22"):
+            self.assertTrue(self.reason(f"libclang-cpp{n}:amd64 Conflicts libclang-cpp{n}:i386"))
+        self.assertTrue(self.reason("libclang-cpp22:amd64 Conflicts libclang-cpp22:i386", "mesa-opencl-icd-dbgsym"))
+
+    def test_not_designed(self):
+        self.assertFalse(self.reason("libclang-cpp21:amd64 Conflicts libclang-cpp22:i386"))
+        self.assertFalse(self.reason("libclc-22 but it is not going to be installed"))
+        self.assertFalse(self.reason("libclang-cpp22:amd64 Conflicts libclang-cpp22:i386",
+                                     versions={"amd64": "26.2.8-2+stereo3d1+lc1", "i386": "26.1.6-1+stereo3d29+lc1"}))
+
+
 if __name__ == "__main__":
     unittest.main()

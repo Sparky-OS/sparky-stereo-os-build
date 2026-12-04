@@ -499,7 +499,8 @@ def glib_native_test_reason(source, package, architecture, solver_log):
 def mesa_opencl_pair_reason(source, package, versions, solver_log):
     if (source == 'mesa' and package in ('mesa-opencl-icd', 'mesa-opencl-icd-dbgsym')
             and set(versions) == {'amd64', 'i386'} and len(set(versions.values())) == 1
-            and 'libclang-cpp21:amd64 Conflicts libclang-cpp21:i386' in solver_log):
+            # any LLVM: Mesa 26.1 linked libclang-cpp21, 26.2 libclang-cpp22 (row 607)
+            and re.search(r'libclang-cpp(\d+):amd64 Conflicts libclang-cpp\1:i386', solver_log)):
         return 'Both OpenCL ICDs install separately. The gaming routes do not require both LLVM OpenCL stacks together.'
     return ''
 
