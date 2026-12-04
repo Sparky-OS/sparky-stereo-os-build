@@ -10,6 +10,8 @@
 #   SIBLINGS names, for the link gate, the edition's packages the build needs that are newer than the published tree
 #   (libstereo-av1 1.23 for media playback), as paths under SIBLINGS_DIR mounted at /siblings.
 #   With the stereo layer 1.24 published (round r1204a) no sibling is needed.
+# Optional: SPARKY_CONTAINER_NAME and SPARKY_CONTAINER_CIDFILE (docker run --name and --cidfile, a file that must not
+#   exist yet), as catalogue-rebuilds/build.sh has them, for a lane whose containers carry its own names.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../.." && pwd)
@@ -24,7 +26,10 @@ if [ -n "${SIBLINGS:-}" ]; then
 	sibling_args=(-e SPARKY_LC_SIBLINGS_FILE=/archive-siblings.txt -v "$SIBLINGS":/archive-siblings.txt:ro)
 fi
 sparky_provenance_init "$IMAGE" "$HERE"
-docker run --rm --pull=never --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" -e HOME="$SCRATCH/home" -e OUT="$OUT" \
+naming=()
+[ -z "${SPARKY_CONTAINER_NAME:-}" ] || naming+=(--name "$SPARKY_CONTAINER_NAME")
+[ -z "${SPARKY_CONTAINER_CIDFILE:-}" ] || naming+=(--cidfile "$SPARKY_CONTAINER_CIDFILE")
+docker run --rm "${naming[@]}" --pull=never --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" -e HOME="$SCRATCH/home" -e OUT="$OUT" \
 	-e DEB_BUILD_OPTIONS=parallel=4 -e JOBS=4 \
 	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH="$SCRATCH/link" \
