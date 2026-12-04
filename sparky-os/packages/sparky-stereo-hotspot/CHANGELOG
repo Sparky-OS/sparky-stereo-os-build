@@ -1,4 +1,12 @@
 -------------------------------------------------------------------------------
+  Version 0.1.7 (2026-12-04)
+-------------------------------------------------------------------------------
+  * The Brazilian Portuguese sentences about the USB cable say "conexão" for the link, as the phone apps do
+    (flat-headset 014b449e, kdeconnect-ios ae618a7). They said "ligação", which in Brazil reads first as a phone
+    call ("O cabo USB leva a ligação"). Six sentences (LOCAL38 to LOCAL41, LOCAL44, LOCAL47); nothing else changes
+    (queue row 1061).
+
+-------------------------------------------------------------------------------
   Version 0.1.6 (2026-12-01)
 -------------------------------------------------------------------------------
   * After the computer wakes from sleep a hotspot that was up comes back by itself, with the same choice, and says
