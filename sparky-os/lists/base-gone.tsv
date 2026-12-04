@@ -5,7 +5,7 @@
 # has a package again (then the row goes) or when a name without a package is not listed here (then it gets a row, or
 # its repository is repaired). One name and one reason per line, separated by a tab. Read on 2026-11-17.
 alsa-base	last in Debian 8; alsa-utils is in the set
-apt-xapian-index	2025-04-11 removal ("RoQA; orphaned, obsolete") was superseded: Debian 0.57 changelog says "Reintroduce package"; 0.59 is in sid, migration blocked by serious open #1145121 (build test failure); ORDER 653 carries 0.59+0stereo3d1+lc1 with Santiago Vila's discovery fix plus current assertions and a living test fixture; this row goes only on publication; https://sources.debian.org/src/apt-xapian-index/0.59/debian/changelog/
+avahi-autoipd	avahi 0.8-21 changelog (Michael Biebl, 2026-12-01; in testing since 2026-12-04): "Stop building autoipd and drop the avahi-autoipd package. NetworkManager, systemd-networkd and dhcpcd all have IPv4LL support builtin natively."; NetworkManager is in the set; read 2026-12-04: only Suggested, by libnss-mdns and avahi-daemon 0.8-20, and nothing of the edition names it
 cryptsetup-run	cryptsetup changelog: "d/control: Drop cryptsetup-run transitional binary package."; cryptsetup is in the set; https://sources.debian.org/src/cryptsetup/2%3A2.8.8-1/debian/changelog/
 db5.1-util	source db removed from unstable on 2015-08-26 (#796881): "ROM; Obsoleted by db5.3"; use db5.3-util for Berkeley DB 5.3 tools, not an obsolete DB 5.1 runtime; https://ftp-master.debian.org/removals-2015.txt
 dnsutils	now bind9-dnsutils, which is in the set
@@ -46,9 +46,6 @@ multiarch-support	glibc changelog: "debian/control.in/main, debian/rules: drop t
 p7zip-full	now 7zip, which is in the set
 perl-modules-5.42	Perl 5.44 is in Debian testing; perl-modules-5.44 comes with perl
 plasma-runner-telepathy-contact	KDE Telepathy: its metapackage was removed from Debian unstable on 2024-11-27: "ROM; Meta package for the KDE Telepathy stack, abandoned upstream"; last in Debian 12
-printer-driver-all	printing-metas 0.20210903 remains in sid; britney: "Depends: printing-metas hplip (not considered)" and "Invalidated by dependency"; no RC bug of its own (normal open #1126396); ORDER 653 carries both metapackages unchanged through Lean Code; this row goes only on publication; https://release.debian.org/britney/update_excuses.html#printing-metas
-printer-driver-hpcups	hplip in unstable is blocked by grave bugs #1148269 and #1153419; ORDER 653 carries HP 3.26.6 security remediation on Debian 3.26.4+dfsg0-4 packaging; this row goes only when the qualified build is published
-printer-driver-postscript-hp	hplip in unstable is blocked by grave bugs #1148269 and #1153419; ORDER 653 carries HP 3.26.6 security remediation on Debian 3.26.4+dfsg0-4 packaging; this row goes only when the qualified build is published
 qml-module-org-kde-people	kpeople (Qt 5) was removed from Debian unstable on 2026-03-02: "ROM; Dead upstream, superseded by kf6-kpeople, no reverse dependencies"; the Qt 6 module comes with Plasma
 qml-module-org-kde-pipewire	kpipewire Debian control in 5.27.5-3 names "Package: qml-module-org-kde-pipewire"; 6.7.4-1 names "Package: qml6-module-org-kde-pipewire" with Qt 6 build dependencies; superseded Qt 5 binary, Plasma uses the Qt 6 module; https://sources.debian.org/src/kpipewire/6.7.4-1/debian/control/
 qml-module-org-kde-telepathy	KDE Telepathy: its metapackage was removed from Debian unstable on 2024-11-27: "ROM; Meta package for the KDE Telepathy stack, abandoned upstream"; last in Debian 12
@@ -62,5 +59,4 @@ telepathy-logger	removed from unstable on 2026-11-12 (#1118545, closed): "RoQA; 
 telepathy-rakia	removed from unstable on 2026-11-12 (#1118550, closed): "RoQA; unmaintained and unused"; https://ftp-master.debian.org/removals.txt
 telepathy-ring	removed from unstable on 2022-12-27 (#1027042): "RoQA; Depends on Python 2"; no supported Python 2 stack is restored; https://ftp-master.debian.org/removals-2022.txt
 vdpau-va-driver	last in Debian 10 (vdpau-video)
-xserver-xorg-video-qxl	in unstable 0.1.6-1.1, blocked by grave Xspice bug #1137518; ORDER 653 fixed candidate built and installed with Frank Heckenbach's patch; this row goes only when published
 xserver-xorg-video-vmware	good reason to stay gone: Debian 1:13.4.0-2 changelog: "control: Drop libxatracker-dev from build-depends, since mesa dropped it."; serious open #1112670 and upstream issue 12 describe the lost XA-dependent KMS/3D path; MR 21 (opened, not merged, read 2026-11-17): "Without XA tracker this driver is largely useless on Linux." and advises distributions with Mesa above 25.0 against shipping it; vmwgfx DRM/KMS serves KWin directly on Wayland and Xorg modesetting on X11; https://gitlab.freedesktop.org/xorg/driver/xf86-video-vmware/-/issues/12 ; https://gitlab.freedesktop.org/xorg/driver/xf86-video-vmware/-/merge_requests/21 ; https://sources.debian.org/src/xserver-xorg-video-vmware/1%3A13.4.0-2/debian/changelog/
