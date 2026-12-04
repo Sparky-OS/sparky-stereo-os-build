@@ -164,7 +164,9 @@ def entries(root):
 
 
 RETIRED = 'retired_stereo_imports'
-RETIRED_SYMBOL = re.compile(r'[A-Za-z0-9_.$@]*stereo[A-Za-z0-9_.$@]*', re.I)
+# a symbol, alone or as `nm -D` prints a versioned import (symbol@version; Mesa's libgallium version is the package's
+# file name, libgallium-26.2.8-2+stereo3d1+lc1.so), mentioning stereo in its name or its version
+RETIRED_SYMBOL = re.compile(r'(?=.*stereo)[A-Za-z0-9_.$]+(?:@@?[A-Za-z0-9_.$+-]+)?', re.I)
 
 
 def retired_imports(value):

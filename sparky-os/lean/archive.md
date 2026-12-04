@@ -138,6 +138,7 @@ Smoke programs also use immediate binding.
 Library-only imports legitimately supplied by their application remain informational without a predecessor.
 Lost stereo imports still block and lost NEEDED entries remain informational when resolution succeeds.
 A stereo call retired on purpose: a source that stopped calling a stereo function by design (the call moved to another function) declares it in `debian/sparky-lean-retired-stereo-imports`, one line a symbol: the name exactly as `nm -D` prints it, white space, the reason.
+An import counted as stereo only for the version it is bound to (Mesa's libgallium is linked with `--default-symver` and named after the package version, so `nm -D` prints `dri_create_image@libgallium-26.2.8-2+stereo3d1+lc1.so`) is declared with that version, as the previous build's `nm -D` printed it; the gate lets through exactly that token or the bare symbol, and a line naming the symbol bound to another version leaves the block (row 607).
 `lean.debhelper` writes the declaration into the lc1 manifest of every archive of the source (`retired_stereo_imports`, a table of symbol and reason), which the control marker binds like the rest of the manifest.
 The link gate never reads the source's file: at the build and at publication alike it asks the archive, notes each recorded import in the log and blocks every other lost import.
 A manifest whose record has a row without a reason, or a name that is no stereo symbol, is refused wherever it is loaded, and a record edited after the build no longer matches its marker.

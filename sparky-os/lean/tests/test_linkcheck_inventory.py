@@ -230,3 +230,87 @@ def test_new_build_readelf_failure_blocks_with_its_reason(stereo_pair, monkeypat
     with pytest.raises(package.Invalid, match=r'cannot verify the NEEDED libraries of /usr/games/demo.*\(this build\)'
                                               r'|\(this build\).*cannot verify the NEEDED libraries'):
         linkcheck.check(before, previous_deb=before, archive_context=context)
+
+
+# Row 607: an import counted as stereo for the version it is bound to. Debian names Mesa's private libgallium after the
+# package version (libgallium-26.2.8-2+stereo3d1+lc1.so, linked with --default-symver, so nm prints each import as
+# dri_create_image@libgallium-...so), and Mesa 26.3 folded three of its functions into others. A record names such an
+# import as nm prints it, as lean/archive.md says, and the gate lets exactly that token through.
+GAL = 'libgal-1+stereo3d1.so'
+GAL_REASON = 'the library folded dri_old into dri_kept, which takes its arguments now'
+
+
+def gal_sources(src):
+    src.mkdir()
+    (src / 'gal.c').write_text('int dri_old(void) { return 3; }\nint dri_kept(void) { return 4; }\n')
+    (src / 'gal.sym').write_text('{\n  global:\n    dri_old;\n    dri_kept;\n  local:\n    *;\n};\n')
+    (src / 'g1.c').write_text('int dri_old(void);\nint dri_kept(void);\n'
+                              'int main(void) { return dri_old() + dri_kept() == 7 ? 0 : 1; }\n')
+    (src / 'g2.c').write_text('int dri_kept(void);\nint main(void) { return dri_kept() == 4 ? 0 : 1; }\n')
+    cc = lambda *args: subprocess.run(['gcc', *args], cwd=src, check=True)
+    cc('-shared', '-fPIC', '-o', GAL, f'-Wl,-soname,{GAL}', '-Wl,--default-symver', '-Wl,--version-script,gal.sym', 'gal.c')
+    return cc
+
+
+@needs_cc
+def test_versioned_import_keeps_its_token(tmp_path):
+    src = tmp_path / 'gsrc'
+    cc = gal_sources(src)
+    cc('-o', 'g1', 'g1.c', '-L.', f'-l:{GAL}')
+    assert linkcheck.stereo_import_tokens(src / 'g1') == {'dri_old': f'dri_old@{GAL}', 'dri_kept': f'dri_kept@{GAL}'}
+    assert linkcheck.stereo_imports(src / 'g1') == {'dri_old', 'dri_kept'}
+
+
+def test_source_declaration_names_a_versioned_import(tmp_path):
+    declared = tmp_path / linkcheck.RETIRED_FILE
+    declared.parent.mkdir()
+    declared.write_text(f'dri_old@{GAL}  {GAL_REASON}\n')
+    assert linkcheck.declared_retirements(tmp_path) == {f'dri_old@{GAL}': GAL_REASON}
+    # the bare name is no stereo symbol; nor is a version without stereo, or a name no linker writes
+    for text in (f'dri_old {GAL_REASON}\n', f'dri_old@libgal-1.so {GAL_REASON}\n', f'dri+old@{GAL} {GAL_REASON}\n'):
+        declared.write_text(text)
+        with pytest.raises(package.Invalid, match='is not the name of a stereo symbol'):
+            linkcheck.declared_retirements(tmp_path)
+
+
+@pytest.fixture
+def gallium_pair(tmp_path):
+    """sgal 1's program calls dri_old and dri_kept from libgal; its rebuild no longer calls dri_old."""
+    src = tmp_path / 'gsrc'
+    cc = gal_sources(src)
+
+    def pack(version, main_c, retired=None):
+        root = tmp_path / f'pkg-g{version}'
+        (root / LIBDIR).mkdir(parents=True)
+        (root / 'usr/games').mkdir()
+        (root / 'DEBIAN').mkdir()
+        shutil.copy(src / GAL, root / LIBDIR / GAL)
+        cc('-o', str(root / 'usr/games/gdemo'), main_c, f'-L{root / LIBDIR}', f'-l:{GAL}',
+           f'-Wl,-rpath-link,{root / LIBDIR}')
+        (root / 'DEBIAN/control').write_text(f'Package: sgal\nVersion: {version}\nArchitecture: amd64\n'
+                                             'Maintainer: t <t@example.org>\nDescription: t\nDepends: libc6\n')
+        if retired is not None:
+            package.prepare(root, tmp_path / f'hr-g{version}', retired=retired)
+        out = tmp_path / f'sgal_{version}_amd64.deb'
+        subprocess.run(['dpkg-deb', '--build', str(root), str(out)], check=True, stdout=subprocess.DEVNULL)
+        return out
+
+    return pack, archive.Archive(signed_archive(tmp_path / 'archive'), tmp_path / 'scratch', 'amd64')
+
+
+@needs_gate
+def test_versioned_import_retired_by_its_token(gallium_pair):
+    """Lost without a record; let through when the record names the previous build's token; still lost when the
+    record names the same symbol bound to another version."""
+    pack, context = gallium_pair
+    before, after = pack('1', 'g1.c'), pack('1+lc1', 'g2.c')
+    assert linkcheck.check(before, previous_deb=before, archive_context=context) == []
+    with pytest.raises(package.Invalid, match='stereo imports lost: dri_old'):
+        linkcheck.check(after, previous_deb=before, archive_context=context)
+    recorded = pack('2+lc1', 'g2.c', retired={f'dri_old@{GAL}': GAL_REASON})
+    notes = linkcheck.check(recorded, previous_deb=before, archive_context=context)
+    assert any(f"stereo import dri_old@{GAL} is no longer called, as the package's lc1 record declares: {GAL_REASON}"
+               in note for note in notes), notes
+    other = pack('3+lc1', 'g2.c', retired={'dri_old@libgal-0+stereo3d1.so': GAL_REASON})
+    with pytest.raises(package.Invalid, match='stereo imports lost: dri_old'):
+        linkcheck.check(other, previous_deb=before, archive_context=context)
