@@ -13,6 +13,9 @@ set -euo pipefail
 : "${DOCKER_HOST:?the Docker socket to use}"; export DOCKER_HOST
 PREFIX=${PREFIX:-recipeguest}
 S=${1:?scratch}; deb=${2:?linux-image deb}; out=${3:-buildguest}
+# a missing file given to docker -v becomes an empty directory made by the daemon (as root) at that path, inside whatever
+# tree holds it (row 602: a published tree gained one), and the build then fails on "cannot read archive magic"
+[ -f "$deb" ] || { echo "buildguest-build.sh: $deb is not a file" >&2; exit 1; }
 CONTAINER_IDS=${CONTAINER_IDS:-/dev/null}
 G=$S/$out
 mkdir -p "$G"
