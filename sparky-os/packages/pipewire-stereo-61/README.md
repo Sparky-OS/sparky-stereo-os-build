@@ -15,12 +15,16 @@ and release check. Kamoso depends on its gstreamer1.0-pipewire binary.
 The build-input projection leaves the sources Doxygen reads for pipewire-doc as
 written (build.sh, `--preserve-source`): the examples, whose `[title]` and `[code]`
 comments are the markers of Doxygen's snippets, and the spa and pipewire headers it
-documents and shows as source pages. Projected, they gave tutorials with empty code
-fragments and pages of lean code (the 1.6.9-2+stereo3d1+lc1 stage of 2026-11-23 has
-them); with the plan, pipewire-doc's pages are Debian's. Check: the file-by-file
-comparison with Debian's build of the same version, or
+documents and shows as source pages, and the nine src/pipewire/*.c files whose
+definitions it names by line ("Definition core.c:410"). Projected, they gave tutorials
+with empty code fragments, pages of lean code (the 1.6.9-2+stereo3d1+lc1 stage of
+2026-11-23 has them) and line references a line or more off in upstream's file; with
+the plan, pipewire-doc's pages are Debian's. Check: the file-by-file comparison with
+Debian's build of the same version, or
 `grep -c 'pw_init</a>(&amp;argc' usr/share/doc/pipewire/html/page_tutorial1.html` in
-the unpacked pipewire-doc (1, where the empty fragment gives 0).
+the unpacked pipewire-doc (1, where the empty fragment gives 0). Doxygen's own 40
+warnings for snippet markers that upstream's examples do not carry stay, as in
+Debian's build.
 
 ## Building
 

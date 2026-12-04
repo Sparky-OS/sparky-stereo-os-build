@@ -57,10 +57,18 @@ cd source
 # still projected with their HR companion.
 examples='Doxygen reads the examples for pipewire-doc: snippet takes the [title] and [code] markers from their comments and each example page shows the file (doc/Doxyfile.in EXAMPLE_PATH)'
 headers='Doxygen documents these headers for pipewire-doc and shows each one as its source page (doc/Doxyfile.in INPUT)'
+# Doxygen also reads src/pipewire/*.c (doc/meson.build pipewire_sources) and names each function's definition as
+# FILE.c:LINE in pipewire-doc. Projected, these nine gave lean line numbers on 47 pages (564 lines; GLib's trap 13 in the
+# edition-packaging skill); the others read there are left whole by the projection or give no such reference.
+definitions='Doxygen names the definitions in this file by line in pipewire-doc (doc/meson.build pipewire_sources in doc/Doxyfile.in INPUT)'
+definition_files=()
+for file in buffers control core impl-core impl-device introspect stream thread timer-queue; do
+    definition_files+=(--preserve-source "src/pipewire/$file.c" "$definitions")
+done
 PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . "$LC_VERSION" \
     --preserve-source 'doc/examples/*.c' "$examples" --preserve-source 'src/examples/*.c' "$examples" \
     --preserve-source 'spa/examples/*.c' "$examples" --preserve-source 'spa/include/spa/*' "$headers" \
-    --preserve-source 'src/pipewire/*.h' "$headers"
+    --preserve-source 'src/pipewire/*.h' "$headers" "${definition_files[@]}"
 python3 "$TOOLKIT/repo/reproducible.py" normalize "$SOURCE_DATE_EPOCH" debian
 dpkg-buildpackage -us -uc -sa -j4
 cd "$OUT"
