@@ -1,0 +1,29 @@
+mesa (@VERSION@) forky; urgency=medium
+
+  * The edition's Mesa moves to Mesa 26.2.8 on Debian's packaging of
+    26.2.8-2 (queue rows 607 and 836), the newest Mesa Debian has in testing
+    or unstable on 2026-12-04. The series of 26.1.6-1+stereo3d29 is carried
+    in the same order; what a program gets from GLX, EGL and Vulkan is
+    unchanged.
+  * Patch 0042 (d3d12: CODEC_DATA1 as an in/out argument) is dropped: Mesa
+    26.2.8 has upstream's commit c963b6c8 by Silvio Vilerino. AMD's winsys
+    fix for the import and destroy race (ee625bbb02, Pierre-Eric
+    Pelloux-Prayer) is in the base since Mesa 26.2.5.
+  * Ported where upstream moved the code: radv declares its driconf options
+    in radv_drirc_gen.py, so radv_disable_drm_format_modifier_gfx6_8 (patch
+    0021) is declared there; the MSAA buffers of a drawable come from
+    dri_drawable_allocate_msaa_textures(), after the eye buffers of patches
+    0001 and 0028; Vulkan surface capabilities are filled through
+    caps->surfaceCapabilities (patches 0001, 0002, 0013, 0041); the
+    radeonsi video file moved to mm/si_video.c (patch 0023); two lines of
+    patch 0027 sit under upstream's shortened GLX direct-rendering guard.
+  * A failed EGL window surface on Wayland releases its wp_presentation
+    wrapper (queue row 837, patch 0048): after the wrapper was made, the
+    error paths of dri2_wl_create_window_surface() destroyed the surface
+    queue with the wrapper still on it, a leak that libwayland reports as
+    "queue 'mesa egl surface queue' destroyed while proxies still
+    attached". tests/egl-wayland-failed-surface.c shows it.
+  * Debian's changes from 26.1.6-1 come with the base (LLVM 22, OpenGL ES 1
+    built again, the drirc defaults of each driver in its own package).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@

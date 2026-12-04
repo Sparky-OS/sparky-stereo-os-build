@@ -1,5 +1,11 @@
 # mesa recipe
 
+26.2.8-2+stereo3d1 (queue rows 607, 836 and 837) is the series of +stereo3d29 on Debian's packaging of Mesa 26.2.8 (26.2.8-2), the newest Mesa in Debian testing or unstable on 2026-12-04.
+A new upstream tarball rules out `lc-successor.py`, so `make-source-26.2.8-stereo3d1.py DEBIAN_DSC PUBLISHED29_DSC OUT` makes the source in the form of ffmpeg-dmo's `make-source-stereo3d18.py`: Debian's tree, the edition's control, rules and install changes applied once each, the edition's own debian/ files carried from the published +stereo3d29, the series of `base-26.2.8/patches` (Debian's four, then ours), the changelog stitched (our entry, Debian's 26.2 stanzas, the published edition entries, Debian's history), and the published preserve plan through `lean.debian_prepare`. Both inputs are checked against `base-26.2.8/sources.sha256`.
+The series was moved with git: the old base (26.1.6 with Debian 26.1.6-1's patches) and the published series as one commit per patch, `git rebase --onto` the new base (26.2.8 with Debian 26.2.8-2's patches), each conflict resolved by hand and every patch file written back from its commit (kept byte for byte where the published file applies to its new parent with no fuzz and gives the same tree). Patch 0042 is dropped (upstream c963b6c8 is in 26.2.8); patch 0048 is new (row 837).
+`build-26.2.8-stereo3d1.sh` and `build-26.2.8-stereo3d1-in-container.sh` build it for one architecture (the +stereo3d29 scripts with the version moved on, 4 CPUs by default); PREVIOUS_DIR is the published +stereo3d29 of that architecture.
+Tests: `tests/egl-wayland-failed-surface.c` (row 837).
+
 +stereo3d29 (ORDER 39) is +stereo3d28 plus patch 0047: a new Vulkan X11 surface starts with no doubled window (the three fields of patch 0041 were left unset, so a surface reported half its window's width when its memory held old bytes; `tests/vk-x11-surface-extent.c` is the test).
 `next-source-stereo3d29.sh PREVIOUS.dsc OUT` makes the source from +stereo3d28+lc1 with `changelog-stereo3d29.txt`; it builds with `build-stereo3d29.sh` (the +stereo3d28 scripts with the version moved on; same arguments).
 

@@ -1,0 +1,175 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 5 Oct 2026 03:17:55 -0300
+Subject: [PATCH] glx: report declared child stereo windows to KWin
+
+A stereo GLX window that is a child of another window, such as the OpenGL
+area of a toolkit window (Tk's Togl in Netgen, a wxGLCanvas), adds itself
+to its top-level window's _KDE_NET_WM_STEREO_CONTENT_CHILDREN (WINDOW/32)
+when it declares its stereo content, and takes itself out when its drawable
+is destroyed, so the compositor can show its surface one view per eye in a
+window that stays 2D.
+
+The fork's commits 0bc34dc12ee, 00d0f3b894b and 160d2280c5e (their code;
+their test program stays in the fork), rebased onto this package's tree,
+which did not carry them.
+
+Assisted-by: gpt-reserve via Codex
+Assisted-by: Claude Opus 5.5 via Claude Code
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -154,6 +154,8 @@ dri3_destroy_drawable(__GLXDRIdrawable *
+ {
+    struct dri3_drawable *pdraw = (struct dri3_drawable *) base;
+ 
++   if (pdraw->stereo_declared)
++      glx_x11_undeclare_stereo_child(base->psc->dpy, base->xDrawable);
+    loader_dri3_drawable_fini(&pdraw->loader_drawable);
+ 
+    free(pdraw);
+@@ -221,6 +223,7 @@ glx_activate_stereo(struct dri3_drawable
+       pdraw->base.dri_drawable->stereo_window_one_eye = true;
+    }
+    glx_declare_stereo(pdraw->base.psc->dpy, pdraw->base.xDrawable);
++   glx_x11_declare_stereo_child(pdraw->base.psc->dpy, pdraw->base.xDrawable);
+    if (version < 3)
+       XResizeWindow(pdraw->base.psc->dpy, pdraw->base.xDrawable,
+                     2 * attributes.width, attributes.height);
+--- a/src/glx/dri_common.c
++++ b/src/glx/dri_common.c
+@@ -42,11 +42,94 @@
+ #include "dri_common.h"
+ #include "loader.h"
+ #include <X11/Xlib-xcb.h>
++#include <X11/Xatom.h>
+ #include <xcb/xproto.h>
+ #include "dri_util.h"
+ #include "pipe-loader/pipe_loader.h"
+ #include "x11/x11_display.h"
+ 
++static Window
++glx_x11_top_level_window(Display *dpy, Window window)
++{
++   Window root, parent, *children;
++   unsigned int nchildren;
++
++   while (XQueryTree(dpy, window, &root, &parent, &children, &nchildren)) {
++      XFree(children);
++      if (parent == root || parent == None)
++         return window;
++      window = parent;
++   }
++
++   return None;
++}
++
++static void
++glx_x11_change_stereo_child(Display *dpy, Window window, bool add)
++{
++   Window top = glx_x11_top_level_window(dpy, window);
++   if (top == None || top == window)
++      return;
++
++   Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT_CHILDREN", False);
++   Atom type;
++   int format;
++   unsigned long count, bytes_after;
++   unsigned char *data = NULL;
++   if (XGetWindowProperty(dpy, top, atom, 0, ~0L, False, XA_WINDOW,
++                          &type, &format, &count, &bytes_after, &data) != Success)
++      return;
++   if (type != None && (type != XA_WINDOW || format != 32)) {
++      XFree(data);
++      return;
++   }
++
++   Window *children = (Window *)data;
++   bool found = false;
++   for (unsigned long i = 0; i < count; i++) {
++      if (children[i] == window) {
++         found = true;
++         break;
++      }
++   }
++
++   if (add && !found) {
++      Window *updated = malloc((count + 1) * sizeof(*updated));
++      if (updated) {
++         memcpy(updated, children, count * sizeof(*updated));
++         updated[count] = window;
++         XChangeProperty(dpy, top, atom, XA_WINDOW, 32, PropModeReplace,
++                         (unsigned char *)updated, count + 1);
++         free(updated);
++      }
++   } else if (!add && found) {
++      unsigned long new_count = 0;
++      for (unsigned long i = 0; i < count; i++) {
++         if (children[i] != window)
++            children[new_count++] = children[i];
++      }
++      if (new_count) {
++         XChangeProperty(dpy, top, atom, XA_WINDOW, 32, PropModeReplace,
++                         (unsigned char *)children, new_count);
++      } else {
++         XDeleteProperty(dpy, top, atom);
++      }
++   }
++   XFree(data);
++}
++
++void
++glx_x11_declare_stereo_child(Display *dpy, Window window)
++{
++   glx_x11_change_stereo_child(dpy, window, true);
++}
++
++void
++glx_x11_undeclare_stereo_child(Display *dpy, Window window)
++{
++   glx_x11_change_stereo_child(dpy, window, false);
++}
++
+ #define __ATTRIB(attrib, field) \
+     { attrib, offsetof(struct glx_config, field) }
+ 
+--- a/src/glx/dri_common.h
++++ b/src/glx/dri_common.h
+@@ -40,6 +40,7 @@
+ 
+ #include "mesa_interface.h"
+ #include <stdbool.h>
++#include <X11/Xlib.h>
+ #include "loader.h"
+ #include "util/macros.h" /* for PRINTFLIKE */
+ 
+@@ -117,6 +118,12 @@ void
+ dri_bind_tex_image(__GLXDRIdrawable *base, int buffer, const int *attrib_list);
+ bool
+ dri_screen_init(struct glx_screen *psc, struct glx_display *priv, int screen, int fd, const __DRIextension **loader_extensions, bool driver_name_is_inferred);
++
++void
++glx_x11_declare_stereo_child(Display *dpy, Window window);
++
++void
++glx_x11_undeclare_stereo_child(Display *dpy, Window window);
+ #endif /* GLX_DIRECT_RENDERING */
+ 
+ #endif /* _DRI_COMMON_H */
+--- a/src/glx/drisw_glx.c
++++ b/src/glx/drisw_glx.c
+@@ -502,6 +502,8 @@ driswDestroyDrawable(__GLXDRIdrawable *
+ {
+    struct drisw_drawable *pdp = (struct drisw_drawable *) pdraw;
+ 
++   if (pdp->stereo_declared)
++      glx_x11_undeclare_stereo_child(pdraw->psc->dpy, pdraw->xDrawable);
+    driDestroyDrawable(pdp->base.dri_drawable);
+ 
+    XDestroyDrawable(pdp, pdraw->psc->dpy, pdraw->drawable);
+@@ -550,6 +552,7 @@ drisw_activate_stereo(struct drisw_drawa
+    Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False);
+    XChangeProperty(dpy, pdraw->base.xDrawable, atom, XA_CARDINAL, 32,
+                    PropModeReplace, (unsigned char *)&layout, 1);
++   glx_x11_declare_stereo_child(dpy, pdraw->base.xDrawable);
+    if (version < 3)
+       XResizeWindow(dpy, pdraw->base.xDrawable, 2 * attributes.width,
+                     attributes.height);

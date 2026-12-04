@@ -1,0 +1,105 @@
+From 542dbd0b803441d0228a4db6632690e0347859a5 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 5 Oct 2026 16:55:29 -0300
+Subject: [PATCH] dri: keep stereo child buffers before activation
+
+Preallocate the two eye buffers from the explicit right-eye attachment and flush the packed image before presenting it. Keep DRI3 render resolution at one view for version three compositors and extend the child capture test.
+
+Assisted-by: gpt-reserve via Codex
+---
+ src/gallium/frontends/dri/dri2.c  |  4 +++-
+ src/gallium/frontends/dri/drisw.c | 10 +++++++---
+ src/glx/dri3_glx.c                |  5 +++--
+ 3 files changed, 13 insertions(+), 6 deletions(-)
+
+diff --git a/src/gallium/frontends/dri/dri2.c b/src/gallium/frontends/dri/dri2.c
+index ba4f79b2f09..fb9e8fe1ce1 100644
+--- a/src/gallium/frontends/dri/dri2.c
++++ b/src/gallium/frontends/dri/dri2.c
+@@ -192,7 +192,8 @@ dri2_allocate_textures(struct dri_context *ctx,
+    struct dri_screen *screen = drawable->screen;
+    struct pipe_resource templ;
+    bool alloc_depthstencil = false;
+-   const bool stereo = drawable->base.stereo_active;
++   const bool stereo = drawable->base.stereo_active ||
++                       (drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK);
+    unsigned i, j;
+    const __DRIimageLoaderExtension *image = screen->image.loader;
+    /* Image specific variables */
+@@ -519,6 +520,7 @@ dri2_flush_swapbuffers(struct dri_context *ctx,
+                        drawable->msaa_textures[ST_ATTACHMENT_BACK_RIGHT]);
+       }
+       dri_pack_stereo(ctx->st->pipe, drawable);
++      ctx->st->pipe->flush(ctx->st->pipe, NULL, 0);
+    }
+ 
+    if (image && image->flushSwapBuffers) {
+diff --git a/src/gallium/frontends/dri/drisw.c b/src/gallium/frontends/dri/drisw.c
+index 8a63a8d0cfc..72e0427d4a9 100644
+--- a/src/gallium/frontends/dri/drisw.c
++++ b/src/gallium/frontends/dri/drisw.c
+@@ -149,7 +149,8 @@ drisw_update_drawable_info(struct dri_drawable *drawable)
+    int x, y;
+ 
+    get_drawable_info(drawable, &x, &y, &drawable->w, &drawable->h);
+-   if (drawable->base.stereo_active)
++   if (drawable->base.stereo_active ||
++       (drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK))
+       drawable->w /= 2;
+ }
+ 
+@@ -271,8 +272,10 @@ drisw_swap_buffers_with_damage(struct dri_drawable *drawable, int nrects, const
+                           drawable->msaa_textures[ST_ATTACHMENT_BACK_RIGHT]);
+       }
+ 
+-      if (stereo)
++      if (stereo) {
+          dri_pack_stereo(ctx->st->pipe, drawable);
++         st_context_flush(ctx->st, 0, &fence, NULL, NULL);
++      }
+ 
+       screen->base.screen->fence_finish(screen->base.screen, ctx->st->pipe,
+                                         fence, OS_TIMEOUT_INFINITE);
+@@ -409,7 +412,8 @@ drisw_allocate_textures(struct dri_context *stctx,
+    bool resized;
+    unsigned i;
+    enum pipe_format stereo_format = PIPE_FORMAT_NONE;
+-   const bool stereo = drawable->base.stereo_active;
++   const bool stereo = drawable->base.stereo_active ||
++                       (drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK);
+    const __DRIimageLoaderExtension *image = screen->image.loader;
+    struct __DRIimageList images;
+    bool imported_buffers = true;
+diff --git a/src/glx/dri3_glx.c b/src/glx/dri3_glx.c
+index daf54b7238b..e04117a9141 100644
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -73,7 +73,6 @@
+ #include <sys/mman.h>
+ #include <sys/time.h>
+ #include <limits.h>
+-
+ #include "dri_common.h"
+ #include "dri3_priv.h"
+ #include "dri_drawable.h"
+@@ -102,7 +101,7 @@ glx_dri3_set_drawable_size(struct loader_dri3_drawable *draw,
+        glx_x11_stereo_support_version(pdraw->base.psc->dpy,
+                                       pdraw->base.psc->scr) >= 3 &&
+        width <= INT_MAX / 2)
+-      draw->width = 2 * width;
++      draw->width = width;
+ }
+ 
+ static bool
+@@ -211,6 +210,8 @@ glx_activate_stereo(struct dri3_drawable *pdraw)
+                                       pdraw->base.psc->scr) < 3)
+       XResizeWindow(pdraw->base.psc->dpy, pdraw->base.xDrawable,
+                     2 * attributes.width, attributes.height);
++   else
++      pdraw->loader_drawable.width = attributes.width;
+    XSync(pdraw->base.psc->dpy, False);
+    pdraw->stereo_declared = true;
+ }
+-- 
+2.53.0
+
