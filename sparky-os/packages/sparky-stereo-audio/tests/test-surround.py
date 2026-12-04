@@ -20,6 +20,16 @@ class Reconcile(unittest.TestCase):
         self.assertFalse(s.headphone({'active_port': 'line', 'ports': [
             {'name': 'front', 'type': 'Headphones'}, {'name': 'line', 'type': 'Line'}]}))
 
+    def test_load_failure_names_the_missing_plugin(self):
+        failed = {'profile': s.KEMAR, 'cause': 'hrtf-load-failed'}
+        self.assertEqual(s.problem_message(failed, False), (59, 'libspa-0.2-modules-extra'))
+        self.assertEqual(s.problem_message(failed, True), (27, s.KEMAR + ': hrtf-load-failed'))
+        wav = {'profile': '/home/a/hrir.WAV', 'cause': 'hrtf-load-failed'}
+        self.assertEqual(s.problem_message(wav, False), (27, '/home/a/hrir.WAV: hrtf-load-failed'))
+        self.assertEqual(s.problem_message({'profile': 'out', 'cause': 'output-type-unknown'}, False), (40, 'out'))
+        self.assertFalse(s.sofa_plugin_present('/nonexistent/*/sofa.so'))
+        self.assertTrue(s.sofa_plugin_present(__file__))
+
     def test_disconnected_and_pcm_only(self):
         text = 'monitor_present 1\neld_valid 1\nsad_count 1\nsad0_coding_type [0x1] LPCM\n'
         self.assertEqual(s.eld_formats(text), [])

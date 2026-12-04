@@ -49,3 +49,4 @@ LOCAL55="El secuenciador ALSA no está disponible. MIDI por PipeWire sigue dispo
 LOCAL56="%s necesita tus propias ROM de control y PCM del MT-32. Añádelas en sus ajustes de ROM; la edición no las proporciona ni descarga."
 LOCAL57="  %s: %s Hz, %s (recordado: esta pantalla no está conectada ahora, estos valores se leyeron de ella cuando lo estaba)"
 LOCAL58="  %s: no hay ninguna pantalla conectada ahora, así que aquí todavía no hay frecuencias; se leen cuando se conecta una pantalla."
+LOCAL59="El sonido envolvente para auriculares no puede iniciarse: el complemento SOFA de PipeWire no está instalado, por lo que el audio multicanal no se procesa para auriculares. Instálelo: sudo apt install %s"

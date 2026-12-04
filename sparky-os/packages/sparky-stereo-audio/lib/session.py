@@ -7,7 +7,7 @@ import json
 import os
 import subprocess
 import time
-from surround import headphone
+from surround import headphone, problem_message, sofa_plugin_present
 
 SETTING = 'sparky.audio.outputs'
 CODECS = {'AC3': 'ac3-iec61937', 'EAC3': 'eac3-iec61937', 'DTS': 'dts-iec61937',
@@ -342,9 +342,7 @@ def monitor(say):
                         previous[key] = value
                         problem_key = 'surround:' + key.removeprefix('sparky.audio.problem.')
                         if value:
-                            detail = '%s: %s' % (value.get('profile', ''), value.get('cause', ''))
-                            number = 40 if value.get('cause') == 'output-type-unknown' else 27
-                            detail = value.get('profile', '') if number == 40 else detail
+                            number, detail = problem_message(value, sofa_plugin_present())
                             print(say(number, detail), flush=True)
                             command = ['sparky-stereo-problems', 'keep', 'sparky-stereo-audio', problem_key, 'LOCAL%d' % number, detail]
                         else:

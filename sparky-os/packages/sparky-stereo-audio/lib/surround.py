@@ -5,6 +5,7 @@
 PipeWire's SOFA spatializer and convolution examples own the processing.
 HeSuVi channel indices follow PipeWire's sink-virtual-surround-7.1-hesuvi.conf.
 """
+import glob
 import re
 
 KEMAR = '/usr/share/libmysofa/MIT_KEMAR_normal_pinna.sofa'
@@ -67,6 +68,24 @@ def headphone(sink):
     if form in ('speaker', 'speakers') or icon == 'audio-speakers':
         return False
     return None
+
+
+SOFA_PLUGIN = '/usr/lib/*/spa-0.2/filter-graph/libspa-filter-graph-plugin-sofa.so'
+
+
+def sofa_plugin_present(pattern=SOFA_PLUGIN):
+    """Debian's PipeWire 1.6.11-1 moved the SOFA plugin to libspa-0.2-modules-extra."""
+    return bool(glob.glob(pattern))
+
+
+def problem_message(value, plugin_present):
+    """The message number and its argument for a problem the WirePlumber script kept."""
+    profile, cause = value.get('profile', ''), value.get('cause', '')
+    if cause == 'output-type-unknown':
+        return 40, profile
+    if cause == 'hrtf-load-failed' and not plugin_present and not profile.lower().endswith('.wav'):
+        return 59, 'libspa-0.2-modules-extra'
+    return 27, '%s: %s' % (profile, cause)
 
 
 def binaural(layout, filename=KEMAR, kind='sofa'):

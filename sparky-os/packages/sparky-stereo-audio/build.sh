@@ -13,7 +13,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-${SPARKY_REPO_DIR:?}}
-VERSION=0.3.1+lc1
+VERSION=0.3.2+lc1
 PKG=sparky-stereo-audio
 W=$(mktemp -d "${TMPDIR:-${SPARKY_SCRATCH:?}}/audio-build.XXXXXX")
 trap 'rm -rf "$W"' EXIT
@@ -91,7 +91,7 @@ Version: $VERSION
 Architecture: all
 Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Installed-Size: $SIZE
-Depends: sparky-stereo-midi (>= 0.1.0), libfluidsynth3 (>= 2.6.1), timgm6mb-soundfont, pipewire-jack, alsa-utils, pipewire (>= 1.6.9), pipewire-bin, pipewire-pulse, pulseaudio-utils, libmysofa-utils, python3, sparky-stereo-problems (>= 0.2.0), systemd, wireplumber (>= 0.5.19)
+Depends: sparky-stereo-midi (>= 0.1.0), libfluidsynth3 (>= 2.6.1), timgm6mb-soundfont, pipewire-jack, alsa-utils, pipewire (>= 1.6.9), libspa-0.2-modules-extra, pipewire-bin, pipewire-pulse, pulseaudio-utils, libmysofa-utils, python3, sparky-stereo-problems (>= 0.2.0), systemd, wireplumber (>= 0.5.19)
 Section: System
 Priority: optional
 Homepage: https://sparkylinux.org
