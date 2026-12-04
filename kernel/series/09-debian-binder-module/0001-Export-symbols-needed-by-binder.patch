@@ -11,7 +11,8 @@ Export the currently un-exported symbols it depends on.
 
 Bug-Debian: https://bugs.debian.org/901492
 
-Debian-patch: debian/patches/debian/export-symbols-needed-by-binder.patch (Debian linux 7.2.9-1, salsa.debian.org/kernel-team/linux tag debian/7.2.9-1)
+Debian-patch: debian/patches/debian/export-symbols-needed-by-binder.patch (Debian linux 7.3.7-1, salsa.debian.org/kernel-team/linux tag debian/7.3.7-1; build 13 to 18 had the form of Debian linux 7.2.9-1)
+[ORDER 606: Debian's own form of linux 7.3.7-1, on v7.3.7: the same changed lines; only the context of mm/mmap_lock.c moved, with stable 1a0b566008 ("mm/vma: avoid spurious write locks when mm->mm_lock_seq overflows", Lorenzo Stoakes, upstream 7135a05838e8, v7.3.6) and e909dc6296 ("fs/proc/task_mmu: fix missed VMAs when reading /proc/PID/maps and friends", Lorenzo Stoakes, upstream ee1afc5539b6, v7.3.6).]
 ---
  fs/file.c               | 1 +
  ipc/msgutil.c           | 1 +
@@ -26,7 +27,7 @@ Debian-patch: debian/patches/debian/export-symbols-needed-by-binder.patch (Debia
  10 files changed, 13 insertions(+)
 
 diff --git a/fs/file.c b/fs/file.c
-index 628ca07dc4b179db98f0ac6e9f6d60dd7f3c5d3b..f4287ef63a12d25d25c1c5a43de871347fe4ffdc 100644
+index 4364cfe38efc6a0a6bbe2b3177e085441b294406..9157da3c79f96e11ba2673cc1a375228618a09e7 100644
 --- a/fs/file.c
 +++ b/fs/file.c
 @@ -886,6 +886,7 @@ struct file *file_close_fd(unsigned int fd)
@@ -38,7 +39,7 @@ index 628ca07dc4b179db98f0ac6e9f6d60dd7f3c5d3b..f4287ef63a12d25d25c1c5a43de87134
  void do_close_on_exec(struct files_struct *files)
  {
 diff --git a/ipc/msgutil.c b/ipc/msgutil.c
-index e28f0cecb2ec942a4f6ee93df8384716bd026011..89a8fae5d90ce74d93cacedc08fe7db797eccd4d 100644
+index 12663a40e9ae60d1db60f2586fc147882c608339..e725acfbaefc0403613230ca15c0af8f87e7e283 100644
 --- a/ipc/msgutil.c
 +++ b/ipc/msgutil.c
 @@ -35,6 +35,7 @@ struct msg_msgseg {
@@ -50,7 +51,7 @@ index e28f0cecb2ec942a4f6ee93df8384716bd026011..89a8fae5d90ce74d93cacedc08fe7db7
  #define DATALEN_MSG	((size_t)PAGE_SIZE-sizeof(struct msg_msg))
  #define DATALEN_SEG	((size_t)PAGE_SIZE-sizeof(struct msg_msgseg))
 diff --git a/ipc/namespace.c b/ipc/namespace.c
-index 1e71353bdb4a330e84b3b35b08a2ba58351faaa5..93dd24802ce140a800f60f30d13d32a5d17dfd80 100644
+index b54d23fd83d701b61bf88b10946b716abe4ad220..98f45e0ca67a09f328e4c2cc972d8b913d153d8b 100644
 --- a/ipc/namespace.c
 +++ b/ipc/namespace.c
 @@ -210,6 +210,7 @@ void put_ipc_ns(struct ipc_namespace *ns)
@@ -62,7 +63,7 @@ index 1e71353bdb4a330e84b3b35b08a2ba58351faaa5..93dd24802ce140a800f60f30d13d32a5
  static struct ns_common *ipcns_get(struct task_struct *task)
  {
 diff --git a/kernel/sched/syscalls.c b/kernel/sched/syscalls.c
-index b215b0ead9a60ba1f8d1b5e7ee45e488e25ec901..cc6028938d0fb1e854b361eb4eb53c2b0d3b77b9 100644
+index 51c35a9158e513d2f70d41991e3246486265d607..b0340aa580b6c77c5c7f489ece891a97d32c832b 100644
 --- a/kernel/sched/syscalls.c
 +++ b/kernel/sched/syscalls.c
 @@ -119,6 +119,7 @@ int can_nice(const struct task_struct *p, const int nice)
@@ -98,7 +99,7 @@ index 0f7519f8e7c93f9a4536c26a341255799c320432..45fd146b85df4eb8bb14db22ccb84ad6
  /**
   * task_work_cancel_match - cancel a pending work added by task_work_add()
 diff --git a/mm/list_lru.c b/mm/list_lru.c
-index 36662d02ff96310bccf7eb1c22cd166d8bc5bcf4..49305202038415a295c20dbe024d3b09368e2998 100644
+index 96d02ea206a886b6058cf1be129061975bb62804..fda0e21397e7850d621dd26291f502ed2ee7e5fa 100644
 --- a/mm/list_lru.c
 +++ b/mm/list_lru.c
 @@ -231,6 +231,7 @@ bool list_lru_add(struct list_lru *lru, struct list_head *item, int nid,
@@ -110,10 +111,10 @@ index 36662d02ff96310bccf7eb1c22cd166d8bc5bcf4..49305202038415a295c20dbe024d3b09
  bool list_lru_add_irq(struct list_lru *lru, struct list_head *item,
  		      int nid, struct mem_cgroup *memcg)
 diff --git a/mm/memory.c b/mm/memory.c
-index 8b0c2c735d3de76617dcf6d47239e92af15acc61..af2cbc54607c454df4ea00a53ee32c20d7e7d489 100644
+index 77e0a9bf6321181f29bf699f866dbd0c4e0c4c83..e58d0f103389c9ba0f1c4f1c5c8f37002f460479 100644
 --- a/mm/memory.c
 +++ b/mm/memory.c
-@@ -2378,6 +2378,7 @@ void zap_vma_range(struct vm_area_struct *vma, unsigned long address,
+@@ -2381,6 +2381,7 @@ void zap_vma_range(struct vm_area_struct *vma, unsigned long address,
  	zap_vma_range_batched(&tlb, vma, address, size, NULL);
  	tlb_finish_mmu(&tlb);
  }
@@ -122,19 +123,19 @@ index 8b0c2c735d3de76617dcf6d47239e92af15acc61..af2cbc54607c454df4ea00a53ee32c20
  /**
   * zap_special_vma_range - zap all page table entries in a special vma range
 diff --git a/mm/mmap_lock.c b/mm/mmap_lock.c
-index 898c2ef1e9580371501b1bbc1ed5267286af2e15..c8ad31e9d7462abb6fd534e2ee222ee0e986bb30 100644
+index 9a77343cfbc9137b292a54cc0283ccb24c39a2db..1fde85aceda943198a39b347d3865aa829a8911e 100644
 --- a/mm/mmap_lock.c
 +++ b/mm/mmap_lock.c
-@@ -431,6 +431,7 @@ struct vm_area_struct *lock_next_vma(struct mm_struct *mm,
- 
- 	return vma;
+@@ -370,6 +370,7 @@ struct vm_area_struct *lock_vma_under_rcu(struct mm_struct *mm,
+ 	count_vm_vma_lock_event(VMA_LOCK_ABORT);
+ 	return NULL;
  }
 +EXPORT_SYMBOL_GPL(lock_vma_under_rcu);
- #endif /* CONFIG_PER_VMA_LOCK */
  
- #ifdef CONFIG_LOCK_MM_AND_FIND_VMA
+ static struct vm_area_struct *lock_next_vma_under_mmap_lock(struct mm_struct *mm,
+ 							    struct vma_iterator *vmi,
 diff --git a/security/security.c b/security/security.c
-index 2ee276ab15c5bcb55662a94fc9e654d9fa55619c..704b5d80377197c3c29cfc263e632cd50e93be8d 100644
+index 208738238e37f527d094accbf2ee5f9713481c54..ab915e1634497b5dd021a55b2face775f3601986 100644
 --- a/security/security.c
 +++ b/security/security.c
 @@ -514,6 +514,7 @@ int security_binder_set_context_mgr(const struct cred *mgr)

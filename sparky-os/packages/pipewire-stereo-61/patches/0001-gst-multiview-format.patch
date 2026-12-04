@@ -1,11 +1,21 @@
 Description: Preserve negotiated multiview camera formats in the GStreamer adapter
+ The adapter converted neither the multiview mode, the multiview flags nor the
+ view count between GStreamer caps and SPA formats, in either direction, so a
+ side-by-side camera reached a PipeWire client as plain video.
+ Rebased on PipeWire 1.6.12, whose format code changed under this patch (Viorel
+ Cernateanu's 04f0d3ff, 90ddb7e6, f7623429 and e5789049, Wim Taymans' e98f04b9 on
+ the 1.6 branch): caps are normalized before conversion, so a list of modes
+ arrives as one format per mode; a choice of sizes becomes one structure per size;
+ a range is given with its preferred value first; a stepped range carries its
+ step. The conversion itself needed no change for that shape: tests/multiview-format.c
+ of the edition's recipe checks each of these four cases besides the 108 rows.
 Author: Daniel Campos Ramos
 Forwarded: no
-Last-Update: 2026-11-23
+Last-Update: 2026-12-04
 
 --- a/src/gst/gstpipewireformat.c
 +++ b/src/gst/gstpipewireformat.c
-@@ -486,6 +486,79 @@
+@@ -471,6 +471,79 @@
    }
  }
  
@@ -85,7 +95,7 @@ Last-Update: 2026-11-23
  static void
  add_video_format (gpointer format_ptr,
                    gpointer modifiers_ptr,
-@@ -543,6 +616,7 @@
+@@ -528,6 +601,7 @@
    }
  
    add_limits (&b, d);
@@ -97,11 +107,11 @@ Last-Update: 2026-11-23
      spa_pod_builder_id(&b.b, d->type->media_subtype);
  
      add_limits (&b, d);
-+  add_multiview (&b.b, d->cs);
++    add_multiview (&b.b, d->cs);
  
      g_ptr_array_add (d->array, spa_pod_builder_pop (&b.b, &f));
    }
-@@ -895,6 +970,11 @@
+@@ -899,6 +974,11 @@
    return gst_video_interlace_mode_to_string(idx);
  }
  
@@ -113,7 +123,7 @@ Last-Update: 2026-11-23
  static const char *audio_id_to_string(uint32_t id)
  {
    int idx;
-@@ -1307,6 +1387,17 @@
+@@ -1419,6 +1499,17 @@
      } else {
        return NULL;
      }
