@@ -11,13 +11,18 @@ Description: libobs: a side by side canvas drawn once per eye, displays with two
  scene space, which scene positions are relative to, never passes through a third size; a stereo canvas reset to
  another size with no layout set for it becomes 2D there. New functions and a flag only; a 2D canvas and a one-view
  display take the code paths they took before.
+ .
+ 2026-12-04 (row 1062, on OBS 33.0.3): the three libobs-internal graphics functions (gs_set_swap_view,
+ gs_texrender_new_pass, gs_texrender_pass) are declared in graphics-internal.h, which libobs does not install,
+ instead of graphics.h: the scripting modules' SWIG bindings wrap what graphics.h declares, and _obspython.so and
+ obslua.so were left with three undefined symbols that libobs does not export. Nothing else changed.
 Author: Daniel Campos Ramos
 Origin: other, Sparky Stereo OS (ORDER 61, milestone 3)
 Forwarded: no, OBS asks for human-written submissions only (CONTRIBUTING.md, AI/Machine Learning Policy)
-Last-Update: 2026-11-22
+Last-Update: 2026-12-04
 ---
 diff --git a/libobs/graphics/graphics-internal.h b/libobs/graphics/graphics-internal.h
-index 88423ad..fa091f7 100644
+index 88423ad..62c4a08 100644
 --- a/libobs/graphics/graphics-internal.h
 +++ b/libobs/graphics/graphics-internal.h
 @@ -303,6 +303,11 @@ struct graphics_subsystem {
@@ -32,6 +37,19 @@ index 88423ad..fa091f7 100644
  
  	DARRAY(struct matrix4) matrix_stack;
  	size_t cur_matrix;
+@@ -333,3 +338,12 @@ struct graphics_subsystem {
+ 
+ 	bool linear_srgb;
+ };
++
++/* Internal to libobs: not exported, and kept out of the installed graphics.h, whose declarations the scripting bindings
++ * wrap. For a swap chain that holds two views side by side (obs_display_set_views): the view at x, cx wide, that
++ * viewports set while the swap chain is the render target are relative to; cx 0 ends it. */
++void gs_set_swap_view(int x, int cx);
++/* A texrender is drawn once until its reset; an eye pass of a stereo canvas or display starts a new pass, in which each
++ * texrender may be drawn once more, so the second eye never reuses the first eye's picture. */
++void gs_texrender_new_pass(void);
++uint32_t gs_texrender_pass(void);
 diff --git a/libobs/graphics/graphics.c b/libobs/graphics/graphics.c
 index 00abe2e..6ae1a3b 100644
 --- a/libobs/graphics/graphics.c
@@ -90,29 +108,19 @@ index 00abe2e..6ae1a3b 100644
  }
  
  void gs_set_scissor_rect(const struct gs_rect *rect)
-diff --git a/libobs/graphics/graphics.h b/libobs/graphics/graphics.h
-index 2b6c515..a5b2200 100644
---- a/libobs/graphics/graphics.h
-+++ b/libobs/graphics/graphics.h
-@@ -592,6 +592,13 @@ EXPORT void gs_draw_cube_backdrop(gs_texture_t *cubetex, const struct quat *rot,
- 
- /** sets the viewport to current swap chain size */
- EXPORT void gs_reset_viewport(void);
-+/* Internal to libobs (not exported). For a swap chain that holds two views side by side (obs_display_set_views): the
-+ * view at x, cx wide, that viewports set while the swap chain is the render target are relative to; cx 0 ends it. */
-+void gs_set_swap_view(int x, int cx);
-+/* Internal to libobs. A texrender is drawn once until its reset; an eye pass of a stereo canvas or display starts a new
-+ * pass, in which each texrender may be drawn once more, so the second eye never reuses the first eye's picture. */
-+void gs_texrender_new_pass(void);
-+uint32_t gs_texrender_pass(void);
- 
- /** sets default screen-sized orthographic mode */
- EXPORT void gs_set_2d_mode(void);
 diff --git a/libobs/graphics/texture-render.c b/libobs/graphics/texture-render.c
-index d467e12..d05f0c2 100644
+index d467e12..69fd6e9 100644
 --- a/libobs/graphics/texture-render.c
 +++ b/libobs/graphics/texture-render.c
-@@ -34,6 +34,7 @@ struct gs_texture_render {
+@@ -22,6 +22,7 @@
+ 
+ #include <assert.h>
+ #include "graphics.h"
++#include "graphics-internal.h"
+ 
+ struct gs_texture_render {
+ 	gs_texture_t *target, *prev_target;
+@@ -34,6 +35,7 @@ struct gs_texture_render {
  	enum gs_zstencil_format zsformat;
  
  	bool rendered;
@@ -120,7 +128,7 @@ index d467e12..d05f0c2 100644
  };
  
  gs_texrender_t *gs_texrender_create(enum gs_color_format format, enum gs_zstencil_format zsformat)
-@@ -92,7 +93,7 @@ bool gs_texrender_begin(gs_texrender_t *texrender, uint32_t cx, uint32_t cy)
+@@ -92,7 +94,7 @@ bool gs_texrender_begin(gs_texrender_t *texrender, uint32_t cx, uint32_t cy)
  
  bool gs_texrender_begin_with_color_space(gs_texrender_t *texrender, uint32_t cx, uint32_t cy, enum gs_color_space space)
  {
@@ -129,7 +137,7 @@ index d467e12..d05f0c2 100644
  		return false;
  
  	if (!cx || !cy)
-@@ -132,6 +133,7 @@ void gs_texrender_end(gs_texrender_t *texrender)
+@@ -132,6 +134,7 @@ void gs_texrender_end(gs_texrender_t *texrender)
  	gs_viewport_pop();
  
  	texrender->rendered = true;
@@ -138,10 +146,18 @@ index d467e12..d05f0c2 100644
  
  void gs_texrender_reset(gs_texrender_t *texrender)
 diff --git a/libobs/obs-display.c b/libobs/obs-display.c
-index c5ddaf5..d34e203 100644
+index c5ddaf5..9e6dfec 100644
 --- a/libobs/obs-display.c
 +++ b/libobs/obs-display.c
-@@ -45,6 +45,8 @@ bool obs_display_init(struct obs_display *display, const struct gs_init_data *gr
+@@ -18,6 +18,7 @@
+ #include "graphics/vec4.h"
+ #include "obs.h"
+ #include "obs-internal.h"
++#include "graphics/graphics-internal.h"
+ 
+ bool obs_display_init(struct obs_display *display, const struct gs_init_data *graphics_data)
+ {
+@@ -45,6 +46,8 @@ bool obs_display_init(struct obs_display *display, const struct gs_init_data *gr
  		display->cy = cy;
  		display->next_cx = cx;
  		display->next_cy = cy;
@@ -150,7 +166,7 @@ index c5ddaf5..d34e203 100644
  	}
  
  	if (pthread_mutex_init(&display->draw_callbacks_mutex, NULL) != 0) {
-@@ -167,16 +169,18 @@ void obs_display_remove_draw_callback(obs_display_t *display, void (*draw)(void
+@@ -167,16 +170,18 @@ void obs_display_remove_draw_callback(obs_display_t *display, void (*draw)(void
  	pthread_mutex_unlock(&display->draw_callbacks_mutex);
  }
  
@@ -172,7 +188,7 @@ index c5ddaf5..d34e203 100644
  	} else if (update_color_space) {
  		gs_update_color_space();
  	}
-@@ -221,8 +225,12 @@ static inline bool render_display_begin(struct obs_display *display, uint32_t cx
+@@ -221,8 +226,12 @@ static inline bool render_display_begin(struct obs_display *display, uint32_t cx
  		if (use_clear_workaround) {
  			gs_effect_t *const solid_effect = obs->video.solid_effect;
  			gs_effect_set_vec4(gs_effect_get_param_by_name(solid_effect, "color"), &clear_color);
@@ -186,7 +202,7 @@ index c5ddaf5..d34e203 100644
  		}
  	}
  
-@@ -236,7 +244,7 @@ static inline void render_display_end()
+@@ -236,7 +245,7 @@ static inline void render_display_end()
  
  void render_display(struct obs_display *display)
  {
@@ -195,7 +211,7 @@ index c5ddaf5..d34e203 100644
  	bool update_color_space;
  
  	if (!display || !display->enabled)
-@@ -248,6 +256,7 @@ void render_display(struct obs_display *display)
+@@ -248,6 +257,7 @@ void render_display(struct obs_display *display)
  
  	cx = display->next_cx;
  	cy = display->next_cy;
@@ -203,7 +219,7 @@ index c5ddaf5..d34e203 100644
  	update_color_space = display->update_color_space;
  
  	display->update_color_space = false;
-@@ -256,16 +265,34 @@ void render_display(struct obs_display *display)
+@@ -256,16 +266,34 @@ void render_display(struct obs_display *display)
  
  	/* -------------------------------------------- */
  
@@ -243,7 +259,7 @@ index c5ddaf5..d34e203 100644
  		}
  
  		pthread_mutex_unlock(&display->draw_callbacks_mutex);
-@@ -295,6 +322,29 @@ void obs_display_set_background_color(obs_display_t *display, uint32_t color)
+@@ -295,6 +323,29 @@ void obs_display_set_background_color(obs_display_t *display, uint32_t color)
  		display->background_color = color;
  }
  
@@ -302,7 +318,7 @@ index 198bba6..c3da2ba 100644
  	pthread_mutex_t task_mutex;
  	struct deque tasks;
 diff --git a/libobs/obs-scene.c b/libobs/obs-scene.c
-index 703b24d..32429a1 100644
+index 2698052..39a9bf1 100644
 --- a/libobs/obs-scene.c
 +++ b/libobs/obs-scene.c
 @@ -340,11 +340,19 @@ static uint32_t scene_getheight(void *data);
@@ -345,10 +361,18 @@ index 703b24d..32429a1 100644
  }
  
 diff --git a/libobs/obs-video.c b/libobs/obs-video.c
-index 77e4b8e..0f2390b 100644
+index 13c22cb..482cb90 100644
 --- a/libobs/obs-video.c
 +++ b/libobs/obs-video.c
-@@ -196,10 +196,28 @@ static inline void render_main_texture(struct obs_core_video_mix *video)
+@@ -20,6 +20,7 @@
+ 
+ #include "obs.h"
+ #include "obs-internal.h"
++#include "graphics/graphics-internal.h"
+ #include "graphics/vec4.h"
+ #include "media-io/format-conversion.h"
+ #include "media-io/video-frame.h"
+@@ -196,10 +197,28 @@ static inline void render_main_texture(struct obs_core_video_mix *video)
  
  	/* In some cases we can reuse a previous mix's texture and save re-rendering everything */
  	size_t reuse_idx;

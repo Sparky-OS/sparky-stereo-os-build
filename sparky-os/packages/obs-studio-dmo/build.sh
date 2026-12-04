@@ -4,10 +4,12 @@
 # OBS Studio as the edition's: deb-multimedia's obs-studio-dmo source with the patches in patches/ (the canvas's stereo
 # layout in libobs, and the encoders and muxers writing the 3D marks from it), built with Lean Code and its link gate.
 # Usage: OUT=DIR SRC=DIR IMAGE=BUILDER SCRATCH=DIR SPARKY_LC_ARCHIVE_DIR=DIR REPO=PUBLISHED_TREE [SIBLINGS_DIR=DIR SIBLINGS=FILE] bash build.sh
-#   SRC holds deb-multimedia's obs-studio-dmo_33.0.1-dmo2.dsc and its tarballs (apt-get source --download-only obs-studio-dmo);
+#   SRC holds deb-multimedia's obs-studio-dmo_33.0.3-dmo2.dsc and its tarballs (apt-get source --download-only
+#   obs-studio-dmo=1:33.0.3-dmo2 through deb-multimedia's signed index), checked against sources.sha256 before use;
 #   IMAGE carries `apt-get build-dep obs-studio-dmo` with the edition's FFmpeg at its pin, and libstereo-av-dev (patch 0011);
 #   SIBLINGS names, for the link gate, the edition's packages the build needs that are newer than the published tree
 #   (libstereo-av1 1.23 for media playback), as paths under SIBLINGS_DIR mounted at /siblings.
+#   With the stereo layer 1.24 published (round r1204a) no sibling is needed.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../.." && pwd)
