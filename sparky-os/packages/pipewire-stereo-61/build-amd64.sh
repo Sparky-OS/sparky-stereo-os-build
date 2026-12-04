@@ -49,7 +49,10 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 	sh /run/https-only-apt.sh
 	sed -i "s/^Types: deb\$/Types: deb deb-src/" /etc/apt/sources.list.d/debian.sources
 	apt-get -qq update --error-on=any
-	apt-get -y --no-install-recommends install build-essential dpkg-dev fakeroot python3 bubblewrap >/work/tools.log 2>&1 ||
+	# devscripts: lean.debian_prepare writes its changelog entry with dch; it also adds the Lean Code checks own build
+	# dependencies (node-acorn, nodejs, perl, python3-yaml) to the prepared source after these are installed
+	apt-get -y --no-install-recommends install build-essential dpkg-dev devscripts fakeroot python3 bubblewrap \
+		node-acorn nodejs perl python3-yaml >/work/tools.log 2>&1 ||
 		{ tail -20 /work/tools.log; exit 1; }
 	apt-get -y --no-install-recommends build-dep "pipewire=$DEBIAN_VERSION" >/work/build-dep.log 2>&1 ||
 		{ tail -40 /work/build-dep.log; exit 1; }
