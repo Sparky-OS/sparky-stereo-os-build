@@ -3,8 +3,16 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """openrgb-sdk.py [--port N] COMMAND: an independent OpenRGB SDK client for the proofs (written apart from the applet's C++).
 
-state           JSON: protocol, controllers (name, LEDs, whether every LED is black, the first colour), profiles, the active one
+state           JSON: protocol, controllers (name, LEDs, whether every LED is black, the first colour, the active mode, its
+                colour mode in OpenRGB's own words, the mode's own colours, each zone's own mode, and "lit": whether the
+                device shows light, read here apart from the applet), profiles, the active one
+devices         JSON: the controllers alone, read as "state" reads them (for a server without profiles: the rig's made-up
+                devices, effect-device.py, asked directly on its own port)
 set RRGGBB      every controller in its custom mode, every LED that colour (what OpenRGB's Quick Colors do)
+mode DEV MODE [RRGGBB]  the device named DEV ("_" for a space) in its mode named MODE, the mode's own colours set to RRGGBB when given (what
+                choosing a mode in OpenRGB's window does; UpdateMode)
+lightsoff       what OpenRGB's own "Lights Off" does (OpenRGBDialog::on_SetAllDevices with black): no active profile, then each
+                device in its custom mode (Direct, Custom or Static) and black, per LED or in the mode's own colours
 save NAME       save the current colours as a profile (asks for local-client status, which OpenRGB grants on 127.0.0.1)
 load NAME       load a profile
 record DIR      write the server's raw replies (controller data at protocol 6 and 4, the profile list) as test fixtures
@@ -85,23 +93,60 @@ class R:
         self.p += n
 
 
+# OpenRGB's colour modes, in the words of RGBController/RGBControllerInterface.h (enum "Mode Color Types")
+COLOR_MODE_WORDS = {0: "Mode has no colors", 1: "Mode has per LED colors selected", 2: "Mode specific colors selected",
+                    3: "Mode has random colors selected"}
+# the names OpenRGB 1.0's own drivers give a mode that switches the lights off (Controllers/*: "Off" 104 times, "Turn Off"
+# 4, "Disabled" and "Dark" once each), every one of them without colours
+OFF_NAMES = {"Off", "Turn Off", "Disabled", "Dark"}
+
+
 def mode(r, v):
-    r.s()
-    if v < 6:
-        r.u32()
-    r.skip(4 * 3)
+    m = {"name": r.s()}
+    m["value"] = r.u32() if v < 6 else 0
+    m["flags"], m["speed_min"], m["speed_max"] = r.u32(), r.u32(), r.u32()
+    m["brightness_min"], m["brightness_max"] = (r.u32(), r.u32()) if v >= 3 else (0, 0)
+    m["colors_min"], m["colors_max"], m["speed"] = r.u32(), r.u32(), r.u32()
+    m["brightness"] = r.u32() if v >= 3 else 0
+    m["direction"], m["color_mode"] = r.u32(), r.u32()
+    m["colors"] = [r.u32() for _ in range(r.u16())]
+    return m
+
+
+def mode_bytes(m, v):
+    def s16(t):
+        b = t.encode() + b"\0"
+        return struct.pack("<H", len(b)) + b
+    out = s16(m["name"]) + (struct.pack("<i", m["value"]) if v < 6 else b"")
+    out += struct.pack("<III", m["flags"], m["speed_min"], m["speed_max"])
     if v >= 3:
-        r.skip(8)
-    r.skip(4 * 3)
+        out += struct.pack("<II", m["brightness_min"], m["brightness_max"])
+    out += struct.pack("<III", m["colors_min"], m["colors_max"], m["speed"])
     if v >= 3:
-        r.skip(4)
-    r.skip(8)
-    r.skip(4 * r.u16())
+        out += struct.pack("<I", m["brightness"])
+    out += struct.pack("<II", m["direction"], m["color_mode"])
+    return out + struct.pack("<H", len(m["colors"])) + b"".join(struct.pack("<I", c) for c in m["colors"])
+
+
+def shows_light(m, colors):
+    # what a person sees, judged apart from the applet: per-LED colours, the mode's own colours, random colours, or an effect
+    # whose colours are its own (no colours to read), which is light unless OpenRGB's drivers name it as the lights' off mode
+    cm = m["color_mode"]
+    if cm == 1:
+        return any(c & 0xFFFFFF for c in colors)
+    if cm == 2:
+        return any(c & 0xFFFFFF for c in m["colors"])
+    if cm == 3:
+        return True
+    if cm == 0:
+        return m["name"] not in OFF_NAMES
+    return None
 
 
 def zone(r, v):
-    r.s()
-    r.skip(16)
+    z = {"name": r.s()}
+    r.skip(12)
+    z["leds"] = r.u32()
     r.skip(r.u16())
     if v >= 4:
         for _ in range(r.u16()):
@@ -112,11 +157,12 @@ def zone(r, v):
                 r.skip(4)
     if v >= 5:
         r.skip(4)
+    z["active_mode"], z["modes"] = -1, []
     if v >= 6:
-        r.skip(4)
-        for _ in range(r.u16()):
-            mode(r, v)
+        z["active_mode"] = struct.unpack("<i", struct.pack("<I", r.u32()))[0]
+        z["modes"] = [mode(r, v) for _ in range(r.u16())]
         r.s()
+    return z
 
 
 def controller(body, v):
@@ -128,11 +174,9 @@ def controller(body, v):
     for _ in range(4):
         r.s()
     nm = r.u16()
-    r.u32()
-    for _ in range(nm):
-        mode(r, v)
-    for _ in range(r.u16()):
-        zone(r, v)
+    c["active_mode"] = r.u32()
+    c["modes"] = [mode(r, v) for _ in range(nm)]
+    c["zones"] = [zone(r, v) for _ in range(r.u16())]
     leds = r.u16()
     for _ in range(leds):
         r.s()
@@ -150,6 +194,14 @@ def controller(body, v):
     c["parsed_whole"] = r.p == size == len(body)
     c["leds"] = leds
     c["colors"] = colors
+    # lit: every zone by its own mode when it has one (protocol 6), else by the device's mode, over that zone's LEDs
+    seen, start = [], 0
+    m = c["modes"][c["active_mode"]] if 0 <= c["active_mode"] < len(c["modes"]) else None
+    for z in c["zones"] or [{"leds": leds, "active_mode": -1, "modes": []}]:
+        zm = z["modes"][z["active_mode"]] if 0 <= z["active_mode"] < len(z["modes"]) else m
+        seen.append(shows_light(zm, colors[start:start + z["leds"]]) if zm else None)
+        start += z["leds"]
+    c["lit"] = True if True in seen else (False if seen and all(x is False for x in seen) else None)
     return c
 
 
@@ -182,6 +234,15 @@ def active(sdk):
     return b.split(b"\0")[0].decode()
 
 
+def hexrgb(x):
+    return "%02x%02x%02x" % (x & 0xFF, (x >> 8) & 0xFF, (x >> 16) & 0xFF)
+
+
+def update_mode(sdk, c, index, m):
+    body = struct.pack("<i", index) + mode_bytes(m, sdk.proto)
+    sdk.send(c["id"], 1101, struct.pack("<I", 4 + len(body)) + body)
+
+
 def main():
     args = sys.argv[1:]
     port = 6742
@@ -190,14 +251,22 @@ def main():
         args = args[2:]
     sdk = Sdk(port)
     cmd = args[0]
-    if cmd == "state":
+    if cmd in ("state", "devices"):
         cs = controllers(sdk)
-        print(json.dumps({
+        out = {
             "protocol": sdk.proto,
             "controllers": [{"id": c["id"], "name": c["name"], "leds": c["leds"], "parsed_whole": c["parsed_whole"],
                              "all_black": all((x & 0xFFFFFF) == 0 for x in c["colors"]),
-                             "first": "%02x%02x%02x" % (c["colors"][0] & 0xFF, (c["colors"][0] >> 8) & 0xFF, (c["colors"][0] >> 16) & 0xFF) if c["colors"] else None} for c in cs],
-            "profiles": profiles(sdk), "active": active(sdk)}, ensure_ascii=False))
+                             "first": "%02x%02x%02x" % (c["colors"][0] & 0xFF, (c["colors"][0] >> 8) & 0xFF, (c["colors"][0] >> 16) & 0xFF) if c["colors"] else None,
+                             "mode": c["modes"][c["active_mode"]]["name"] if 0 <= c["active_mode"] < len(c["modes"]) else None,
+                             "color_mode": c["modes"][c["active_mode"]]["color_mode"] if 0 <= c["active_mode"] < len(c["modes"]) else None,
+                             "color_mode_words": COLOR_MODE_WORDS.get(c["modes"][c["active_mode"]]["color_mode"]) if 0 <= c["active_mode"] < len(c["modes"]) else None,
+                             "mode_colors": [hexrgb(x) for x in c["modes"][c["active_mode"]]["colors"]] if 0 <= c["active_mode"] < len(c["modes"]) else [],
+                             "zone_modes": [z["modes"][z["active_mode"]]["name"] for z in c["zones"] if 0 <= z["active_mode"] < len(z["modes"])],
+                             "lit": c["lit"]} for c in cs]}
+        if cmd == "state":
+            out.update(profiles=profiles(sdk), active=active(sdk))
+        print(json.dumps(out, ensure_ascii=False))
     elif cmd == "set":
         rgb = int(args[1], 16)
         color = (rgb >> 16) | (rgb & 0xFF00) | ((rgb & 0xFF) << 16)  # RGBColor is 0x00BBGGRR
@@ -206,6 +275,32 @@ def main():
             sdk.send(c["id"], 1050, struct.pack("<IH", 6 + 4 * len(c["colors"]), len(c["colors"])) + struct.pack("<I", color) * len(c["colors"]))
         time.sleep(0.5)
         print("set", args[1])
+    elif cmd == "mode":
+        # a name with spaces may come with "_" for each space (the rig's steps are one word)
+        c = [x for x in controllers(sdk) if x["name"] in (args[1], args[1].replace("_", " "))][0]
+        index = [m["name"] for m in c["modes"]].index(args[2])
+        m = c["modes"][index]
+        if len(args) > 3:
+            v = int(args[3], 16)
+            m["colors"] = [(v >> 16) | (v & 0xFF00) | ((v & 0xFF) << 16)] * len(m["colors"])
+        update_mode(sdk, c, index, m)
+        time.sleep(0.5)
+        print("mode", args[1], args[2])
+    elif cmd == "lightsoff":
+        if sdk.proto >= 6:
+            sdk.send(0, 161)  # ProfileManager::ClearActiveProfile
+        for c in controllers(sdk):
+            sdk.send(c["id"], 1100)
+        time.sleep(0.5)
+        for c in controllers(sdk):
+            m = c["modes"][c["active_mode"]]
+            if m["color_mode"] == 1:
+                sdk.send(c["id"], 1050, struct.pack("<IH", 6 + 4 * len(c["colors"]), len(c["colors"])) + struct.pack("<I", 0) * len(c["colors"]))
+            elif m["color_mode"] == 2:
+                m["colors"] = [0] * len(m["colors"])
+                update_mode(sdk, c, c["active_mode"], m)
+        time.sleep(0.5)
+        print("lights off")
     elif cmd == "save":
         sdk.send(0, 52, struct.pack("<I", 1 | 4 | (1 << 16)))
         time.sleep(0.3)

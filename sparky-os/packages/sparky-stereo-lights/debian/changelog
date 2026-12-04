@@ -1,3 +1,24 @@
+sparky-stereo-lights (0.2.1) unstable; urgency=medium
+
+  * Lights at login (queue row 602, continuation 3): OpenRGB's own "Load Profile on Open" is the person's. Reading it
+    changes nothing; with "As they were when the session ended" the entry writes it only to follow an act of a session:
+    a profile loaded (on, that profile), the lights turned off by the entry's switch or by OpenRGB's own "Lights Off"
+    (off). The last act is kept under new keys (LastAct, LastActProfile); 0.2.0's LastState, read from colours, is not
+    used. A change of the settings writes nothing. Before, the first login wrote the setting off for a person who had
+    set it on (the review's case preset-open-dark).
+  * An account whose OpenRGB already had "Load Profile on Open" on when the entry first met it starts on "As OpenRGB's
+    own setting says", shown so on the settings page; read once through OpenRGB's server (FirstRunRead), and nothing is
+    written to OpenRGB until it is known. Said in ten languages when it cannot be read.
+  * "On" is what a person sees: a device running an effect (a mode with no colours of its own, random colours, or a
+    colour of the mode's own) is lit, whatever its per-LED colours read; a mode its driver names as off is dark. The
+    modes, the active mode and each zone's own mode (protocol 6) are read whole. Before, lights running Rainbow showed
+    as off and the switch could not be used.
+  * The switch turns off a custom mode with colours of its own (Static on many coolers) by sending the mode back black,
+    and a device without a custom mode by its own off mode; the lights are read back, and a device still lit is named
+    in ten languages. Off is put back at login only when the last act turned the lights off.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 04 Dec 2026 20:30:00 -0300
+
 sparky-stereo-lights (0.2.0) unstable; urgency=medium
 
   * First package (queue row 602, milestone 2): the Lights entry for OpenRGB and the Graphics card entry for LACT in

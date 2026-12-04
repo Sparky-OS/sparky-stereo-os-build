@@ -16,7 +16,8 @@ class EntrySettings : public QObject
     QML_SINGLETON
     // OpenRGB's SDK server started with OpenRGB at login (the entry talks to OpenRGB only through it)
     Q_PROPERTY(bool serverAtLogin READ serverAtLogin WRITE setServerAtLogin NOTIFY changed)
-    // "restore": the lights come back at login as they were when the session ended; "openrgb": OpenRGB's own settings decide
+    // "restore": the lights come back at login as they were when the session ended; "openrgb": OpenRGB's own settings decide.
+    // An account whose OpenRGB already had "Load Profile on Open" on when the entry first met it starts on "openrgb"
     Q_PROPERTY(QString lightsAtLogin READ lightsAtLogin WRITE setLightsAtLogin NOTIFY changed)
     // false: one entry per job (Lights, Graphics card); true: one Hardware entry with a section per job
     Q_PROPERTY(bool oneEntry READ oneEntry WRITE setOneEntry NOTIFY changed)
@@ -33,6 +34,8 @@ public:
     void setServerAtLogin(bool on);
     QString lightsAtLogin() const;
     void setLightsAtLogin(const QString &mode);
+    // the person has set "Lights at login" on the settings page (the file holds the key): their choice, never changed for them
+    bool lightsAtLoginChosen() const;
     bool oneEntry() const;
     void setOneEntry(bool one);
     bool openRgbAtLogin() const;

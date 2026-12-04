@@ -187,6 +187,19 @@ T = {
     "Switch the server on": {
         "pl": "Włącz serwer", "pt_BR": "Ligar o servidor", "fr": "Activer le serveur", "de": "Server einschalten",
         "es": "Activar el servidor", "ja": "サーバーをオンにする", "ko": "서버 켜기", "zh_CN": "打开服务器", "zh_TW": "開啟伺服器"},
+    "The lights at login could not be read from OpenRGB: %1": {
+        "pl": "Nie udało się odczytać z OpenRGB oświetlenia przy logowaniu: %1",
+        "pt_BR": "Não foi possível ler do OpenRGB as luzes ao entrar na sessão: %1",
+        "fr": "L'éclairage à l'ouverture de session n'a pas pu être lu dans OpenRGB : %1",
+        "de": "Die Beleuchtung bei der Anmeldung konnte nicht aus OpenRGB gelesen werden: %1",
+        "es": "No se pudieron leer de OpenRGB las luces al iniciar sesión: %1",
+        "ja": "ログイン時の照明を OpenRGB から読み取れませんでした：%1", "ko": "로그인 시 조명을 OpenRGB에서 읽을 수 없습니다: %1",
+        "zh_CN": "无法从 OpenRGB 读取登录时的灯光：%1", "zh_TW": "無法從 OpenRGB 讀取登入時的燈光：%1"},
+    "OpenRGB could not turn off: %1": {
+        "pl": "OpenRGB nie mógł wyłączyć: %1", "pt_BR": "O OpenRGB não conseguiu apagar: %1",
+        "fr": "OpenRGB n'a pas pu éteindre : %1", "de": "OpenRGB konnte nicht ausschalten: %1",
+        "es": "OpenRGB no pudo apagar: %1", "ja": "OpenRGB が消灯できなかったもの：%1",
+        "ko": "OpenRGB가 끄지 못한 장치: %1", "zh_CN": "OpenRGB 无法关闭：%1", "zh_TW": "OpenRGB 無法關閉：%1"},
     "The lights at login could not be set in OpenRGB: %1": {
         "pl": "Nie udało się ustawić w OpenRGB oświetlenia przy logowaniu: %1",
         "pt_BR": "Não foi possível definir no OpenRGB as luzes ao entrar na sessão: %1",

@@ -99,9 +99,16 @@ private:
     void rememberProfile(const QString &name);
     void setProblem(const QString &text);
     void shown();
-    void noteState();
+    void observe();
+    bool allDark() const;
+    bool lightsOffState() const;
+    void recordAct(bool on, const QString &profile, const char *what);
+    void followAct(bool on, const QString &profile);
+    void firstRun();
+    void firstRunRead(bool enabled, const QString &name);
+    void turnOff();
+    void checkOff();
     void restoreAtLogin();
-    void writeOpenProfile();
     QString openRgbInstance();
     QStringList serverArguments(bool minimized) const;
 
@@ -138,10 +145,18 @@ private:
     bool m_shownLightsOn = false;
     QStringList m_shownNames;
     bool m_restorePending = false; // a new connection: the lights at login are still to be put back
-    // OpenRGB has set colours on this connection (a notice of new colours, or an act of the entry's): only then is black known.
-    // OpenRGB starts every device black (RGBController::SetupColors) and most of its drivers never read the lights' own colours
-    bool m_colorsSet = false;
     bool m_detecting = false;
+    bool m_profileLoading = false; // between OpenRGB's ProfileAboutToLoad and the active profile it then announces
+    QTimer m_profileLoadingEnd;
+    qint64 m_ownChangeUntil = 0; // the entry's own change of the lights settles until then: its notices are not someone's act
+    // the lights as last seen on this connection, so a change seen in OpenRGB's notices can be told from a first reading
+    bool m_baseValid = false;
+    QList<quint32> m_baseIds;
+    bool m_baseOff = false;
+    bool m_baseDark = false;
+    QTimer m_offCheck; // a moment after the lights were turned off: read them back and say any that stayed lit
+    bool m_offCheckPending = false;
     OpenRgbSettingsWriter *m_writer = nullptr;
-    QString m_openProfileChecked; // what OpenRGB's Load Profile on Open was read (and set) to, for this connection
+    bool m_firstRead = false; // OpenRGB's Load Profile on Open is being read for the entry's first run
+    bool m_writeAfterRead = false; // an act came while that read was on its way
 };

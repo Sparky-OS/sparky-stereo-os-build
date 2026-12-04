@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/03
 # Copyright 2026 under the GNU GPL2+ License
-# Last update 2026/12/03 (0.2.0, queue row 602)
+# Last update 2026/12/04 (0.2.1, queue row 602, continuation 3)
 # A conventional debhelper source, made the edition's way: the authored source (SOURCE_DSC, or the committed recipe copied),
 # lean.debian_prepare adds the Lean Code stages and the +lc1 entry, dpkg-buildpackage builds the source package, the three
 # binaries and their HR companions, lean.release check-debs runs the gate and writes the build record.
@@ -14,7 +14,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOOLKIT=${LEAN_TOOLKIT:-$(cd "$HERE/../.." && pwd)}
 OUT=${OUT:?Set OUT to the workspace output directory}
-VERSION=0.2.0
+VERSION=0.2.1
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:?the host passes the date of the recipe: build-provenance.sh}
 export DEBEMAIL=Capitain_Jack@yahoo.com DEBFULLNAME="Daniel Ramos (Capitain Jack)"
 mkdir -p "$OUT"

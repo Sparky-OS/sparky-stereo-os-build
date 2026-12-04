@@ -82,6 +82,11 @@ void EntrySettings::setLightsAtLogin(const QString &mode)
     Q_EMIT changed();
 }
 
+bool EntrySettings::lightsAtLoginChosen() const
+{
+    return group("OpenRGB").hasKey("LightsAtLogin");
+}
+
 bool EntrySettings::oneEntry() const
 {
     return group("Entries").readEntry("OneEntry", false);
