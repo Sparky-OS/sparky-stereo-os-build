@@ -18,15 +18,16 @@ Signed-off-by: Hijae Song <hijae@naver.com>
 (cherry picked from commit ef764a9fb91f2eefc7a07a4d14aa12e1ce37e984)
 
 OGC-tag: NOT-FOR-UPSTREAM
+[ORDER 606: ported to v7.3.7: stable a7f0b47d4e ("ALSA: hda/realtek: Fix internal mic on Minisforum V3 and V3 SE", Jared Wuerzburger, upstream 72107104d4f5, v7.3.5) wrote the Minisforum V3 (SE) quirk just above the Air 1S line on two lines with a new fixup; only that context line changed, the added lines are the original ones in the same places.]
 ---
  sound/hda/codecs/realtek/alc269.c | 10 ++++++++++
  1 file changed, 10 insertions(+)
 
 diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
-index 65dcde54b3eb00919711f99e1edfad153f294bc1..187c6ca774d1534e96e093903caf7154d63eda20 100644
+index d0435dc3acb91fa53b43492c607a9da7f65a0d56..803a5456c1593697020edd8197fee3c38b792be5 100644
 --- a/sound/hda/codecs/realtek/alc269.c
 +++ b/sound/hda/codecs/realtek/alc269.c
-@@ -4086,6 +4086,7 @@ enum {
+@@ -4137,6 +4137,7 @@ enum {
  	ALC269VB_FIXUP_ASUS_ZENBOOK,
  	ALC269VB_FIXUP_ASUS_ZENBOOK_UX31A,
  	ALC269VB_FIXUP_ASUS_MIC_NO_PRESENCE,
@@ -34,7 +35,7 @@ index 65dcde54b3eb00919711f99e1edfad153f294bc1..187c6ca774d1534e96e093903caf7154
  	ALC269_FIXUP_LIMIT_INT_MIC_BOOST_MUTE_LED,
  	ALC269VB_FIXUP_ORDISSIMO_EVE2,
  	ALC283_FIXUP_CHROME_BOOK,
-@@ -4941,6 +4942,13 @@ static const struct hda_fixup alc269_fixups[] = {
+@@ -5046,6 +5047,13 @@ static const struct hda_fixup alc269_fixups[] = {
  		.chained = true,
  		.chain_id = ALC269_FIXUP_HEADSET_MIC
  	},
@@ -48,15 +49,15 @@ index 65dcde54b3eb00919711f99e1edfad153f294bc1..187c6ca774d1534e96e093903caf7154
  	[ALC269_FIXUP_LIMIT_INT_MIC_BOOST_MUTE_LED] = {
  		.type = HDA_FIXUP_FUNC,
  		.v.func = alc269_fixup_limit_int_mic_boost,
-@@ -8418,6 +8426,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
- 	SND_PCI_QUIRK(0x1f4c, 0xb020, "Minisforum AI X1 Pro",
+@@ -8551,6 +8559,7 @@ static const struct hda_quirk alc269_fixup_tbl[] = {
  		      ALC245_FIXUP_MINISFORUM_JACK_DETECT),
- 	SND_PCI_QUIRK(0x1f4c, 0xe001, "Minisforum V3 (SE)", ALC245_FIXUP_BASS_HP_DAC),
+ 	SND_PCI_QUIRK(0x1f4c, 0xe001, "Minisforum V3 (SE)",
+ 		      ALC245_FIXUP_MINISFORUM_V3_MIC_NO_PRESENCE),
 +	SND_PCI_QUIRK(0x1f66, 0x0103, "AYANEO AIR 1S", ALC269VB_FIXUP_AYANEO_SPKR_PIN_FIX),
  	SND_PCI_QUIRK(0x1f66, 0x0105, "Ayaneo Portable Game Player", ALC287_FIXUP_CS35L41_I2C_2),
  	SND_PCI_QUIRK(0x2014, 0x800a, "Positivo ARN50", ALC269_FIXUP_LIMIT_INT_MIC_BOOST),
  	SND_PCI_QUIRK(0x2039, 0x0001, "Inspur S14-G1", ALC295_FIXUP_CHROME_BOOK),
-@@ -8569,6 +8578,7 @@ static const struct hda_model_fixup alc269_fixup_models[] = {
+@@ -8703,6 +8712,7 @@ static const struct hda_model_fixup alc269_fixup_models[] = {
  	{.id = ALC269VB_FIXUP_ASUS_ZENBOOK, .name = "asus-zenbook"},
  	{.id = ALC269VB_FIXUP_ASUS_ZENBOOK_UX31A, .name = "asus-zenbook-ux31a"},
  	{.id = ALC269VB_FIXUP_ORDISSIMO_EVE2, .name = "ordissimo"},
