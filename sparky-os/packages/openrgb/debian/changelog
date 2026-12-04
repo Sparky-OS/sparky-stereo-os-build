@@ -1,3 +1,16 @@
+openrgb (1.0+ds-1+sparky3) unstable; urgency=medium
+
+  * Recommends sparky-stereo-lights, the Lights entry by Plasma's clock, so
+    that it arrives wherever OpenRGB is: at an upgrade that installs
+    recommended packages (apt full-upgrade, apt-get dist-upgrade, apt upgrade),
+    at a person's own install of OpenRGB with apt or the Stereo AppCenter, and
+    with the image list. An entry the person removed stays removed at later
+    upgrades, and removing it never removes OpenRGB. An upgrade that installs
+    no recommended packages (Sparky's Upgrade, apt-get upgrade) brings no
+    entry. The program is not changed (queue row 602).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 04 Dec 2026 20:00:00 -0300
+
 openrgb (1.0+ds-1+sparky2) unstable; urgency=medium
 
   * Show and retain udev reload and trigger failures with repairs in the shared
