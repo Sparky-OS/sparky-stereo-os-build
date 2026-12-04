@@ -52,18 +52,19 @@ next patch. 2D modes and the HDMI 3D layouts build the same stream and
 plane as before.
 
 Assisted-by: LLM
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed (context): the frame-sequential scaling step follows 7.4's error check of amdgpu_dm_plane_fill_dc_scaling_info() and comes before 7.4's new cache of scaling_info in the plane state, so the update-only-when-changed test sees each eye's rectangle; same changed lines.]
 ---
- .../gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c |  10 ++
- .../display/amdgpu_dm/amdgpu_dm_connector.c   |  17 +++
- .../amd/display/amdgpu_dm/amdgpu_dm_plane.c   | 144 ++++++++++++++++++
- .../amd/display/amdgpu_dm/amdgpu_dm_plane.h   |  11 ++
+ drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c  |  10 ++
+ .../amd/display/amdgpu_dm/amdgpu_dm_connector.c    |  17 +++
+ .../drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c    | 144 +++++++++++++++++++++
+ .../drm/amd/display/amdgpu_dm/amdgpu_dm_plane.h    |  11 ++
  4 files changed, 182 insertions(+)
 
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
-index 4b645e112..d0a5b959e 100644
+index 67bbf95a8c..792c7f1f3f 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
-@@ -3072,6 +3072,8 @@ static int fill_dc_plane_attributes(struct amdgpu_device *adev,
+@@ -3126,6 +3126,8 @@ STATIC_IFN_KUNIT int fill_dc_plane_attributes(struct amdgpu_device *adev,
  	if (ret)
  		return ret;
  
@@ -72,7 +73,7 @@ index 4b645e112..d0a5b959e 100644
  	dc_plane_state->src_rect = scaling_info.src_rect;
  	dc_plane_state->dst_rect = scaling_info.dst_rect;
  	dc_plane_state->clip_rect = scaling_info.clip_rect;
-@@ -3084,6 +3086,9 @@ static int fill_dc_plane_attributes(struct amdgpu_device *adev,
+@@ -3138,6 +3140,9 @@ STATIC_IFN_KUNIT int fill_dc_plane_attributes(struct amdgpu_device *adev,
  	if (ret)
  		return ret;
  
@@ -82,16 +83,16 @@ index 4b645e112..d0a5b959e 100644
  	dc_plane_state->format = plane_info.format;
  	dc_plane_state->color_space = plane_info.color_space;
  	dc_plane_state->format = plane_info.format;
-@@ -3907,6 +3912,8 @@ static void amdgpu_dm_commit_planes(struct drm_atomic_commit *state,
- 
- 		amdgpu_dm_plane_fill_dc_scaling_info(dm->adev, new_plane_state,
- 				     &bundle->scaling_infos[planes_count]);
+@@ -4001,6 +4006,8 @@ static void amdgpu_dm_commit_planes(struct drm_atomic_commit *state,
+ 			planes_count += 1;
+ 			continue;
+ 		}
 +		amdgpu_dm_plane_fill_frame_sequential_scaling(acrtc_state->stream,
 +							      &bundle->scaling_infos[planes_count]);
  
- 		bundle->surface_updates[planes_count].scaling_info =
- 			&bundle->scaling_infos[planes_count];
-@@ -3925,6 +3932,9 @@ static void amdgpu_dm_commit_planes(struct drm_atomic_commit *state,
+ 		/* Cache the newly computed scaling_info in the plane state */
+ 		*dm_new_plane_state->scaling_info =
+@@ -4027,6 +4034,9 @@ static void amdgpu_dm_commit_planes(struct drm_atomic_commit *state,
  			&bundle->plane_infos[planes_count],
  			&bundle->flip_addrs[planes_count].address,
  			afb->tmz_surface);
@@ -99,13 +100,13 @@ index 4b645e112..d0a5b959e 100644
 +			acrtc_state->stream, fb, &bundle->plane_infos[planes_count],
 +			&bundle->flip_addrs[planes_count].address);
  
- 		drm_dbg_state(state->dev, "plane: id=%d dcc_en=%d\n",
- 				 new_plane_state->plane->index,
+ 		bundle->plane_infos[planes_count].color_space = dc_plane->color_space;
+ 
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-index ad2d45272..0d35cdd7a 100644
+index be30e080f8..409c48fdb0 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-@@ -970,6 +970,21 @@ STATIC_IFN_KUNIT void fill_stream_properties_from_drm_display_mode(
+@@ -974,6 +974,21 @@ STATIC_IFN_KUNIT void fill_stream_properties_from_drm_display_mode(
  		}
  	}
  
@@ -127,7 +128,7 @@ index ad2d45272..0d35cdd7a 100644
  	if (aconnector && amdgpu_dm_is_freesync_video_mode(mode_in, aconnector)) {
  		timing_out->h_addressable = mode_in->hdisplay;
  		timing_out->h_total = mode_in->htotal;
-@@ -1568,7 +1583,9 @@ create_stream_for_sink(struct drm_connector *connector,
+@@ -1579,7 +1594,9 @@ create_stream_for_sink(struct drm_connector *connector,
  		 */
  		drm_dbg_driver(dev, "No preferred mode found\n");
  	} else if (aconnector) {
@@ -138,10 +139,10 @@ index ad2d45272..0d35cdd7a 100644
  		if (recalculate_timing) {
  			freesync_mode = amdgpu_dm_get_highest_refresh_rate_mode(aconnector, false);
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
-index a2b8f7033..78c238ea1 100644
+index 91398230d4..74b8ad451f 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.c
-@@ -1506,6 +1506,140 @@ int amdgpu_dm_plane_fill_dc_scaling_info(struct amdgpu_device *adev,
+@@ -1517,6 +1517,140 @@ int amdgpu_dm_plane_fill_dc_scaling_info(struct amdgpu_device *adev,
  }
  EXPORT_IF_KUNIT(amdgpu_dm_plane_fill_dc_scaling_info);
  
@@ -282,7 +283,7 @@ index a2b8f7033..78c238ea1 100644
  STATIC_IFN_KUNIT int amdgpu_dm_plane_atomic_check(struct drm_plane *plane,
  						  struct drm_atomic_commit *state)
  {
-@@ -1522,6 +1656,16 @@ STATIC_IFN_KUNIT int amdgpu_dm_plane_atomic_check(struct drm_plane *plane,
+@@ -1533,6 +1667,16 @@ STATIC_IFN_KUNIT int amdgpu_dm_plane_atomic_check(struct drm_plane *plane,
  
  	dm_plane_state = to_dm_plane_state(new_plane_state);
  
@@ -300,7 +301,7 @@ index a2b8f7033..78c238ea1 100644
  		return 0;
  
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.h b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.h
-index 092ade738..cb36f1954 100644
+index 3469a49d5f..132310cdac 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.h
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_plane.h
 @@ -44,6 +44,17 @@ int amdgpu_dm_plane_fill_dc_scaling_info(struct amdgpu_device *adev,
@@ -321,6 +322,3 @@ index 092ade738..cb36f1954 100644
  int amdgpu_dm_plane_fill_plane_buffer_attributes(struct amdgpu_device *adev,
  				 const struct amdgpu_framebuffer *afb,
  				 const enum surface_pixel_format format,
--- 
-2.53.0
-

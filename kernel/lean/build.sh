@@ -40,7 +40,8 @@ if [ "$SMOKE" != 1 ]; then
     for option in RUST SCHED_CLASS_EXT SCHED_BORE; do
         grep -qx "CONFIG_$option=y" "$obj/.config"
     done
-    grep -qx CONFIG_ANDROID_BINDER_IPC=m "$obj/.config"
+    # Linux 7.4 has only the Rust binder (mainline fd2bc059ed46); sparky-stereo.config pins it as a module (binder_linux)
+    grep -qx CONFIG_ANDROID_BINDER_IPC_RUST=m "$obj/.config" || { echo "binder is not a module: CONFIG_ANDROID_BINDER_IPC_RUST=m is not in the final configuration" >&2; exit 1; }
     if [ "$FLAVOUR" = rt ]; then grep -qx CONFIG_PREEMPT_RT=y "$obj/.config"; fi
     if [ "$FLAVOUR" = v3 ]; then grep -qx CONFIG_X86_64_VERSION=3 "$obj/.config"; fi
 fi

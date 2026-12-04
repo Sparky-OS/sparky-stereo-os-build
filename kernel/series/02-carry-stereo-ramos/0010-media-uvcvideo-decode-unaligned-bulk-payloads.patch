@@ -34,17 +34,18 @@ was measured on hardware; this restricted form still needs that test.
 Link: https://lkml.iu.edu/2004.2/06143.html
 Link: https://lkml.iu.edu/hypermail/linux/kernel/2611.0/04453.html
 Assisted-by: LLM [OpenAI Codex]
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed: 7.4 took UVC_WARN number 3 (UVC_WARN_QUERY_CTRL); our three warnings are 4, 5, 6 (bits of dev->warnings, used by name only).]
 ---
- drivers/media/usb/uvc/uvc_driver.c |  18 ++++
- drivers/media/usb/uvc/uvc_video.c  | 128 ++++++++++++++++++++---------
- drivers/media/usb/uvc/uvcvideo.h   |   4 +
+ drivers/media/usb/uvc/uvc_driver.c |  18 ++++++
+ drivers/media/usb/uvc/uvc_video.c  | 128 +++++++++++++++++++++++++------------
+ drivers/media/usb/uvc/uvcvideo.h   |   4 ++
  3 files changed, 110 insertions(+), 40 deletions(-)
 
 diff --git a/drivers/media/usb/uvc/uvc_driver.c b/drivers/media/usb/uvc/uvc_driver.c
-index e289cc7..361944d 100644
+index cbc1456971..3763d635f5 100644
 --- a/drivers/media/usb/uvc/uvc_driver.c
 +++ b/drivers/media/usb/uvc/uvc_driver.c
-@@ -2887,6 +2887,24 @@ static const struct usb_device_id uvc_ids[] = {
+@@ -2919,6 +2919,24 @@ static const struct usb_device_id uvc_ids[] = {
  	  .bInterfaceSubClass	= 1,
  	  .bInterfaceProtocol	= 0,
  	  .driver_info		= (kernel_ulong_t)&uvc_quirk_probe_minmax },
@@ -70,7 +71,7 @@ index e289cc7..361944d 100644
  	{ .match_flags		= USB_DEVICE_ID_MATCH_DEVICE
  				| USB_DEVICE_ID_MATCH_INT_INFO,
 diff --git a/drivers/media/usb/uvc/uvc_video.c b/drivers/media/usb/uvc/uvc_video.c
-index fc3536a..4d19248 100644
+index a92a986ab7..d614f276e7 100644
 --- a/drivers/media/usb/uvc/uvc_video.c
 +++ b/drivers/media/usb/uvc/uvc_video.c
 @@ -1612,29 +1612,19 @@ static void uvc_video_decode_isoc(struct uvc_urb *uvc_urb,
@@ -240,7 +241,7 @@ index fc3536a..4d19248 100644
  
  static void uvc_video_encode_bulk(struct uvc_urb *uvc_urb,
 diff --git a/drivers/media/usb/uvc/uvcvideo.h b/drivers/media/usb/uvc/uvcvideo.h
-index b6bcee4..f475129 100644
+index af8cef94ff..d996b0f204 100644
 --- a/drivers/media/usb/uvc/uvcvideo.h
 +++ b/drivers/media/usb/uvc/uvcvideo.h
 @@ -81,6 +81,7 @@
@@ -252,15 +253,12 @@ index b6bcee4..f475129 100644
  /* Format flags */
  #define UVC_FMT_FLAG_COMPRESSED		0x00000001
 @@ -661,6 +662,9 @@ static inline struct uvc_fh *to_uvc_fh(struct file *filp)
- #define UVC_WARN_MINMAX		0
  #define UVC_WARN_PROBE_DEF	1
  #define UVC_WARN_XU_GET_RES	2
-+#define UVC_WARN_BULK_UNALIGNED	3
-+#define UVC_WARN_BULK_HEADER	4
-+#define UVC_WARN_BULK_COPY_LIMIT	5
+ #define UVC_WARN_QUERY_CTRL	3
++#define UVC_WARN_BULK_UNALIGNED	4
++#define UVC_WARN_BULK_HEADER	5
++#define UVC_WARN_BULK_COPY_LIMIT	6
  
  extern unsigned int uvc_clock_param;
  extern unsigned int uvc_no_drop_param;
--- 
-2.53.0
-

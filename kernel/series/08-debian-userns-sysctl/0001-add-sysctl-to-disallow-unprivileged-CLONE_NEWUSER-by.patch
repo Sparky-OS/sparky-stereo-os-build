@@ -19,6 +19,7 @@ Debian-patch: debian/patches/debian/add-sysctl-to-disallow-unprivileged-CLONE_NE
  VFS_WARN_ON_ONCE() and before check_unshare_flags(); in kernel/sysctl.c the table entry
  is first in sysctl_subsys_table[] and the guard of the next entry is CONFIG_SYSCTL
  (PROC_SYSCTL no longer exists). The default stays enabled (unprivileged_userns_clone = 1).]
+[ORDER 606, 7.4 branch: Debian's own form in linux 7.4~rc4-1~exp1 (tag debian/7.4_rc4-1_exp1, debian/patches/debian/add-sysctl-to-disallow-unprivileged-CLONE_NEWUSER-by-default.patch), applied unchanged on v7.4-rc5; its changed lines are those of Debian 7.3.7-1's form. The kernel-soul note above is about 7.3.]
 ---
  kernel/fork.c           | 16 ++++++++++++++++
  kernel/sysctl.c         | 13 +++++++++++++
@@ -26,7 +27,7 @@ Debian-patch: debian/patches/debian/add-sysctl-to-disallow-unprivileged-CLONE_NE
  3 files changed, 32 insertions(+)
 
 diff --git a/kernel/fork.c b/kernel/fork.c
-index 10f2d05d816a5f61270901e47aacaaef8dedc230..9beab917f0d086ff406dfba85823cc7ef1909a85 100644
+index d55a7d21a8..7143e06d50 100644
 --- a/kernel/fork.c
 +++ b/kernel/fork.c
 @@ -127,6 +127,12 @@
@@ -42,7 +43,7 @@ index 10f2d05d816a5f61270901e47aacaaef8dedc230..9beab917f0d086ff406dfba85823cc7e
  /*
   * Minimum number of threads to boot the kernel
   */
-@@ -2033,6 +2039,10 @@ __latent_entropy struct task_struct *copy_process(
+@@ -2049,6 +2055,10 @@ __latent_entropy struct task_struct *copy_process(
  	if ((clone_flags & (CLONE_NEWUSER|CLONE_FS)) == (CLONE_NEWUSER|CLONE_FS))
  		return ERR_PTR(-EINVAL);
  
@@ -53,7 +54,7 @@ index 10f2d05d816a5f61270901e47aacaaef8dedc230..9beab917f0d086ff406dfba85823cc7e
  	/*
  	 * Thread groups must share signals as well, and detached threads
  	 * can only be started up within the thread group.
-@@ -3275,6 +3285,12 @@ int ksys_unshare(unsigned long unshare_flags)
+@@ -3299,6 +3309,12 @@ int ksys_unshare(unsigned long unshare_flags)
  	VFS_WARN_ON_ONCE(unshare_flags & (CLONE_NEWNS | CLONE_FS) &&
  			 current->fs != current->real_fs);
  
@@ -67,12 +68,12 @@ index 10f2d05d816a5f61270901e47aacaaef8dedc230..9beab917f0d086ff406dfba85823cc7e
  	if (err)
  		goto bad_unshare_out;
 diff --git a/kernel/sysctl.c b/kernel/sysctl.c
-index 38597f26b34c37ac91bcb1a160c2ee6edaa11ce3..97e68d0b7d32a95ff078d2a261236f8feb6daba7 100644
+index f5145b32f6..2ca195af17 100644
 --- a/kernel/sysctl.c
 +++ b/kernel/sysctl.c
-@@ -35,6 +35,10 @@ EXPORT_SYMBOL_GPL(sysctl_long_vals);
- static const int ngroups_max = NGROUPS_MAX;
- static const int cap_last_cap = CAP_LAST_CAP;
+@@ -29,6 +29,10 @@ EXPORT_SYMBOL(sysctl_vals);
+ const unsigned long sysctl_long_vals[] = { 0, 1, LONG_MAX };
+ EXPORT_SYMBOL_GPL(sysctl_long_vals);
  
 +#ifdef CONFIG_USER_NS
 +extern int unprivileged_userns_clone;
@@ -80,8 +81,8 @@ index 38597f26b34c37ac91bcb1a160c2ee6edaa11ce3..97e68d0b7d32a95ff078d2a261236f8f
 +
  #ifdef CONFIG_SYSCTL
  
- /**
-@@ -1398,6 +1402,15 @@ int proc_do_static_key(const struct ctl_table *table, int dir,
+ /* Constants used for minimum and maximum */
+@@ -1363,6 +1367,15 @@ int proc_do_static_key(const struct ctl_table *table, int dir,
  }
  
  static const struct ctl_table sysctl_subsys_table[] = {
@@ -92,16 +93,16 @@ index 38597f26b34c37ac91bcb1a160c2ee6edaa11ce3..97e68d0b7d32a95ff078d2a261236f8f
 +		.maxlen		= sizeof(int),
 +		.mode		= 0644,
 +		.proc_handler	= proc_dointvec,
-+	},
++       },
 +#endif
- #ifdef CONFIG_SYSCTL
  	{
  		.procname	= "sysctl_writes_strict",
+ 		.data		= &sysctl_writes_strict,
 diff --git a/kernel/user_namespace.c b/kernel/user_namespace.c
-index 0bed462e9b2a2406da03caa02e7a8f5d60485a5e..7c588c15446af2fc4a411c41435698ca73f59a41 100644
+index cd748e1cba..f05225684a 100644
 --- a/kernel/user_namespace.c
 +++ b/kernel/user_namespace.c
-@@ -23,6 +23,9 @@
+@@ -24,6 +24,9 @@
  #include <linux/sort.h>
  #include <linux/nstree.h>
  

@@ -21,18 +21,19 @@ bridges, where the board has HDMI audio on dongles or natively; DVI
 connectors where it has native HDMI audio.
 
 Assisted-by: LLM
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed (context): the surrounding lines differ in 7.4; same changed lines.]
 ---
- .../display/amdgpu_dm/amdgpu_dm_connector.c   | 38 ++++++++++++++++++-
- .../display/amdgpu_dm/amdgpu_dm_connector.h   |  2 +
+ .../amd/display/amdgpu_dm/amdgpu_dm_connector.c    | 38 +++++++++++++++++++++-
+ .../amd/display/amdgpu_dm/amdgpu_dm_connector.h    |  2 ++
  2 files changed, 39 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-index 91ddd315d..ad2d45272 100644
+index b9012205f8..be30e080f8 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-@@ -3290,6 +3290,42 @@ static void hdmi_frl_status_polling_work(struct work_struct *work)
- 			   msecs_to_jiffies(dm->hdmi_frl_status_polling_delay_ms));
+@@ -3318,6 +3318,42 @@ void hdmi_frl_status_polling_work(struct work_struct *work)
  }
+ EXPORT_IF_KUNIT(hdmi_frl_status_polling_work);
  
 +/*
 + * Whether DC can drive an HDMI signal through this connector, as it chooses the
@@ -73,7 +74,7 @@ index 91ddd315d..ad2d45272 100644
  void amdgpu_dm_connector_init_helper(struct amdgpu_display_manager *dm,
  				     struct amdgpu_dm_connector *aconnector,
  				     int connector_type,
-@@ -3373,7 +3409,7 @@ void amdgpu_dm_connector_init_helper(struct amdgpu_display_manager *dm,
+@@ -3401,7 +3437,7 @@ void amdgpu_dm_connector_init_helper(struct amdgpu_display_manager *dm,
  		|| (connector_type == DRM_MODE_CONNECTOR_DisplayPort && !aconnector->mst_root))
  		drm_connector_attach_broadcast_rgb_property(&aconnector->base);
  
@@ -83,10 +84,10 @@ index 91ddd315d..ad2d45272 100644
  		drm_connector_attach_hdmi_3d_metadata_property(&aconnector->base);
  	}
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.h b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.h
-index 566478501..bb739ea26 100644
+index 2abc8abe36..40ff45e471 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.h
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.h
-@@ -180,6 +180,8 @@ int dm_encoder_helper_atomic_check(struct drm_encoder *encoder,
+@@ -182,6 +182,8 @@ int dm_encoder_helper_atomic_check(struct drm_encoder *encoder,
  				   struct drm_connector_state *conn_state);
  enum drm_mode_subconnector get_subconnector_type(struct dc_link *link);
  bool dm_sink_signals_hdmi_3d(const struct dc_sink *sink);
@@ -95,6 +96,3 @@ index 566478501..bb739ea26 100644
  void update_subconnector_property(struct amdgpu_dm_connector *aconnector);
  void amdgpu_dm_fbc_init(struct drm_connector *connector);
  void amdgpu_dm_set_panel_type(struct amdgpu_dm_connector *aconnector);
--- 
-2.53.0
-

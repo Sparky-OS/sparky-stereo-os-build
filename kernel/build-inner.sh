@@ -44,7 +44,7 @@ sh /kernel/configure.sh "$FLAVOUR"
 for o in RUST DEBUG_INFO_BTF SCHED_CLASS_EXT MODULE_SIG_ALL SCHED_BORE; do
     grep -q "^CONFIG_$o=y" .config || fail "CONFIG_$o=y is not in the final configuration"
 done
-grep -q '^CONFIG_ANDROID_BINDER_IPC=m' .config || fail "binder is not a module"
+grep -q '^CONFIG_ANDROID_BINDER_IPC_RUST=m' .config || fail "binder is not a module (Linux 7.4: the Rust binder, CONFIG_ANDROID_BINDER_IPC_RUST)"
 [ "$FLAVOUR" != rt ] || grep -q '^CONFIG_PREEMPT_RT=y' .config || fail "rt flavour without PREEMPT_RT"
 [ "$FLAVOUR" != v3 ] || grep -q '^CONFIG_X86_64_VERSION=3' .config || fail "v3 flavour without ISA level 3"
 cp .config "/out/config-$RELEASE"

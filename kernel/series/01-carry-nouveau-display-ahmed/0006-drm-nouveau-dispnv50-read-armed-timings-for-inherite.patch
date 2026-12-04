@@ -20,13 +20,14 @@ allow the fallback rate without warning about missing sink rates.
 
 Signed-off-by: Mohamed Ahmed <mohamedahmedegypt2001@gmail.com>
 (cherry picked from commit 56746e9a5d29e997fa4240770e8f59acf6ea2c10)
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed (context): the surrounding lines differ in 7.4; same changed lines.]
 ---
- drivers/gpu/drm/nouveau/dispnv50/disp.c       | 130 +++++++++++++++++-
- .../nouveau/nvkm/subdev/gsp/rm/r535/disp.c    |  11 +-
+ drivers/gpu/drm/nouveau/dispnv50/disp.c            | 130 ++++++++++++++++++++-
+ .../gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c |  11 +-
  2 files changed, 133 insertions(+), 8 deletions(-)
 
 diff --git a/drivers/gpu/drm/nouveau/dispnv50/disp.c b/drivers/gpu/drm/nouveau/dispnv50/disp.c
-index e3bca7531fc08073c5bf3bbf99a5260fc26870d3..323d8721ee8c323e273438aa818fffba562643aa 100644
+index d6cd8458a3..03005360d1 100644
 --- a/drivers/gpu/drm/nouveau/dispnv50/disp.c
 +++ b/drivers/gpu/drm/nouveau/dispnv50/disp.c
 @@ -33,11 +33,13 @@
@@ -42,8 +43,8 @@ index e3bca7531fc08073c5bf3bbf99a5260fc26870d3..323d8721ee8c323e273438aa818fffba
 +#include <drm/drm_atomic_uapi.h>
  #include <drm/drm_edid.h>
  #include <drm/drm_eld.h>
- #include <drm/drm_fb_helper.h>
-@@ -2698,6 +2700,114 @@ nv50_display_fini(struct drm_device *dev, bool runtime, bool suspend)
+ #include <drm/drm_fixed.h>
+@@ -2697,6 +2699,114 @@ nv50_display_fini(struct drm_device *dev, bool runtime, bool suspend)
  		cancel_work_sync(&drm->hpd_work);
  }
  
@@ -158,7 +159,7 @@ index e3bca7531fc08073c5bf3bbf99a5260fc26870d3..323d8721ee8c323e273438aa818fffba
  static inline void
  nv50_display_read_hw_or_state(struct drm_device *dev, struct nv50_disp *disp,
  			      struct nouveau_encoder *outp)
-@@ -2706,6 +2816,7 @@ nv50_display_read_hw_or_state(struct drm_device *dev, struct nv50_disp *disp,
+@@ -2705,6 +2815,7 @@ nv50_display_read_hw_or_state(struct drm_device *dev, struct nv50_disp *disp,
  	struct drm_connector_list_iter conn_iter;
  	struct drm_connector *conn;
  	struct nv50_head_atom *armh;
@@ -166,7 +167,7 @@ index e3bca7531fc08073c5bf3bbf99a5260fc26870d3..323d8721ee8c323e273438aa818fffba
  	const u32 encoder_mask = drm_encoder_mask(&outp->base.base);
  	bool found_conn = false, found_head = false;
  	u8 proto;
-@@ -2760,8 +2871,23 @@ nv50_display_read_hw_or_state(struct drm_device *dev, struct nv50_disp *disp,
+@@ -2759,8 +2870,23 @@ nv50_display_read_hw_or_state(struct drm_device *dev, struct nv50_disp *disp,
  	if (drm_WARN_ON(dev, !found_conn))
  		return;
  
@@ -193,7 +194,7 @@ index e3bca7531fc08073c5bf3bbf99a5260fc26870d3..323d8721ee8c323e273438aa818fffba
  	armh->state.enable = true;
  	pm_runtime_get_noresume(dev->dev);
 diff --git a/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c b/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c
-index f5f22173fc2c123cf670ffeab205205d4178bc5a..91006f1ef84df37f6c165155db3c6dac2e9b45a8 100644
+index f5f22173fc..91006f1ef8 100644
 --- a/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c
 +++ b/drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/disp.c
 @@ -1120,12 +1120,11 @@ r535_dp_aux_pwr(struct nvkm_outp *outp, bool pu)

@@ -20,23 +20,24 @@ native HDMI audio, and for the DisplayPort-only links: a USB4 tunnel, an
 external bridge and an MST port.
 
 Assisted-by: LLM
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed (context): KUnit cases listed after 7.4's new mode_valid cases.]
 ---
- .../tests/amdgpu_dm_connector_test.c          | 168 ++++++++++++++++++
+ .../amdgpu_dm/tests/amdgpu_dm_connector_test.c     | 168 +++++++++++++++++++++
  1 file changed, 168 insertions(+)
 
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c b/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c
-index b61771749..f4d294524 100644
+index d7424cbbd7..48833ea51a 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c
-@@ -28,6 +28,7 @@
- #include "amdgpu_dm_connector.h"
- #include "amdgpu_dm_backlight.h"
+@@ -31,6 +31,7 @@
+ #include "amdgpu_dm_hdcp.h"
+ #include "amdgpu_dm_psr.h"
  #include "include/grph_object_id.h"
 +#include "inc/core_types.h"
  #include "amdgpu_dm_kunit_test_helpers.h"
- 
- /* Tests for get_subconnector_type() */
-@@ -5258,6 +5259,168 @@ static void dm_test_mode_valid_dblscan_rejected(struct kunit *test)
+ #include "inc/link_service.h"
+ #include "inc/resource.h"
+@@ -6727,6 +6728,168 @@ static void dm_test_mode_valid_dblscan_rejected(struct kunit *test)
  			MODE_ERROR);
  }
  
@@ -205,10 +206,10 @@ index b61771749..f4d294524 100644
  /**
   * dm_test_hdmi_cec_set_edid_no_notifier - Test the no-notifier no-op path
   * @test: The KUnit test context
-@@ -5854,6 +6017,11 @@ static struct kunit_case amdgpu_dm_connector_tests[] = {
- 	/* amdgpu_dm_connector_mode_valid */
- 	KUNIT_CASE(dm_test_mode_valid_interlace_rejected),
- 	KUNIT_CASE(dm_test_mode_valid_dblscan_rejected),
+@@ -10363,6 +10526,11 @@ static struct kunit_case amdgpu_dm_connector_tests[] = {
+ 	KUNIT_CASE(dm_test_mode_valid_no_dc_sink),
+ 	KUNIT_CASE(dm_test_mode_valid_force_on_no_stream),
+ 	KUNIT_CASE(dm_test_mode_valid_edid_mgmt_forced),
 +	KUNIT_CASE(dm_test_mode_valid_hdmi_3d_needs_hdmi_signal),
 +	/* dm_sink_signals_hdmi_3d */
 +	KUNIT_CASE(dm_test_sink_signals_hdmi_3d),
@@ -217,6 +218,3 @@ index b61771749..f4d294524 100644
  	/* amdgpu_dm_hdmi_cec_set_edid */
  	KUNIT_CASE(dm_test_hdmi_cec_set_edid_no_notifier),
  	/* amdgpu_dm_s3_handle_hdmi_cec */
--- 
-2.53.0
-

@@ -13,8 +13,8 @@ F=${1:?usage: configure.sh base|v3|rt [build-dir]}
 B=${2:-.}
 CFG=${CFG:-$(cd "$(dirname "$0")" && pwd)/config}
 case "$F" in
-    base|v3) BASE=$CFG/debian-7.3.6-amd64.config;;
-    rt) BASE=$CFG/debian-7.3.6-rt-amd64.config;;
+    base|v3) BASE=$CFG/debian-7.4-rc4-amd64.config;;
+    rt) BASE=$CFG/debian-7.4-rc4-rt-amd64.config;;
     *) echo "configure.sh: unknown flavour $F" >&2; exit 2;;
 esac
 FRAGS="$CFG/sparky-stereo.config"

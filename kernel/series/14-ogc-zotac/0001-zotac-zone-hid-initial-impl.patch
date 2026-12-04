@@ -12,35 +12,28 @@ Signed-off-by: Robert Beckett <bob.beckett@collabora.com>
 (cherry picked from commit 2641a60a7f2253a4b399fe280cead6e504ab0070)
 
 OGC-tag: EXTERNALLY-MAINTAINED
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed: 7.4 moved the firmware attributes class helper to drivers/firmware with a public header (mainline 6f3adf358c88, Sean Rhodes), so the driver includes <linux/firmware_attributes.h> in its linux block, as that commit does for the other drivers; the same class and the same calls.]
 ---
- drivers/hid/Kconfig                           |    2 +
- drivers/hid/Makefile                          |    2 +
- drivers/hid/hid-ids.h                         |    4 +
- drivers/hid/zotac-zone-hid/Kconfig            |    8 +
- drivers/hid/zotac-zone-hid/Makefile           |    6 +
- .../zotac-zone-hid/zotac-zone-hid-config.c    | 2231 +++++++++++++++++
- .../hid/zotac-zone-hid/zotac-zone-hid-core.c  |  597 +++++
- .../hid/zotac-zone-hid/zotac-zone-hid-input.c |  522 ++++
- .../hid/zotac-zone-hid/zotac-zone-hid-rgb.c   |  717 ++++++
- drivers/hid/zotac-zone-hid/zotac-zone.h       |  195 ++
- drivers/platform/x86/Kconfig                  |   10 +
- drivers/platform/x86/Makefile                 |    2 +
- drivers/platform/x86/zotac-zone-platform.c    | 1122 +++++++++
- 13 files changed, 5418 insertions(+)
- create mode 100644 drivers/hid/zotac-zone-hid/Kconfig
- create mode 100644 drivers/hid/zotac-zone-hid/Makefile
- create mode 100644 drivers/hid/zotac-zone-hid/zotac-zone-hid-config.c
- create mode 100644 drivers/hid/zotac-zone-hid/zotac-zone-hid-core.c
- create mode 100644 drivers/hid/zotac-zone-hid/zotac-zone-hid-input.c
- create mode 100644 drivers/hid/zotac-zone-hid/zotac-zone-hid-rgb.c
- create mode 100644 drivers/hid/zotac-zone-hid/zotac-zone.h
- create mode 100644 drivers/platform/x86/zotac-zone-platform.c
+ drivers/hid/Kconfig                                |    2 +
+ drivers/hid/Makefile                               |    2 +
+ drivers/hid/hid-ids.h                              |    4 +
+ drivers/hid/zotac-zone-hid/Kconfig                 |    8 +
+ drivers/hid/zotac-zone-hid/Makefile                |    6 +
+ drivers/hid/zotac-zone-hid/zotac-zone-hid-config.c | 2231 ++++++++++++++++++++
+ drivers/hid/zotac-zone-hid/zotac-zone-hid-core.c   |  597 ++++++
+ drivers/hid/zotac-zone-hid/zotac-zone-hid-input.c  |  522 +++++
+ drivers/hid/zotac-zone-hid/zotac-zone-hid-rgb.c    |  717 +++++++
+ drivers/hid/zotac-zone-hid/zotac-zone.h            |  195 ++
+ drivers/platform/x86/Kconfig                       |   10 +
+ drivers/platform/x86/Makefile                      |    2 +
+ drivers/platform/x86/zotac-zone-platform.c         | 1121 ++++++++++
+ 13 files changed, 5417 insertions(+)
 
 diff --git a/drivers/hid/Kconfig b/drivers/hid/Kconfig
-index c43e824428f02ec0b05ed365e7b83b45e8955e5d..f97072f7b3efc550b3fbfd3d54571e58ad506161 100644
+index 2481bc01c4..ce5e6bdb59 100644
 --- a/drivers/hid/Kconfig
 +++ b/drivers/hid/Kconfig
-@@ -1535,6 +1535,8 @@ source "drivers/hid/surface-hid/Kconfig"
+@@ -1553,6 +1553,8 @@ source "drivers/hid/surface-hid/Kconfig"
  
  source "drivers/hid/intel-thc-hid/Kconfig"
  
@@ -50,10 +43,10 @@ index c43e824428f02ec0b05ed365e7b83b45e8955e5d..f97072f7b3efc550b3fbfd3d54571e58
  
  # USB support may be used with HID disabled
 diff --git a/drivers/hid/Makefile b/drivers/hid/Makefile
-index 48a863b245eed3db2da475dd41dead6333e8c481..ae455df3061f1611781b65d5f6ead27dee589238 100644
+index 43a8eb0f38..147d9eb8e7 100644
 --- a/drivers/hid/Makefile
 +++ b/drivers/hid/Makefile
-@@ -181,6 +181,8 @@ obj-$(CONFIG_INTEL_ISH_HID)	+= intel-ish-hid/
+@@ -182,6 +182,8 @@ obj-$(CONFIG_INTEL_ISH_HID)	+= intel-ish-hid/
  
  obj-$(CONFIG_AMD_SFH_HID)       += amd-sfh-hid/
  
@@ -63,10 +56,10 @@ index 48a863b245eed3db2da475dd41dead6333e8c481..ae455df3061f1611781b65d5f6ead27d
  
  obj-$(CONFIG_INTEL_THC_HID)     += intel-thc-hid/
 diff --git a/drivers/hid/hid-ids.h b/drivers/hid/hid-ids.h
-index cb7f16d75fce6c80cbf8c0314ade9af255e74dbe..df92318f8283cff690adaa3743615e50ccfc4eda 100644
+index 85902527f3..46f216b107 100644
 --- a/drivers/hid/hid-ids.h
 +++ b/drivers/hid/hid-ids.h
-@@ -1641,6 +1641,10 @@
+@@ -1669,6 +1669,10 @@
  #define USB_VENDOR_ID_ZYTRONIC		0x14c8
  #define USB_DEVICE_ID_ZYTRONIC_ZXY100	0x0005
  
@@ -79,7 +72,7 @@ index cb7f16d75fce6c80cbf8c0314ade9af255e74dbe..df92318f8283cff690adaa3743615e50
  #define USB_DEVICE_ID_PRIMAX_MOUSE_4E2A	0x4e2a
 diff --git a/drivers/hid/zotac-zone-hid/Kconfig b/drivers/hid/zotac-zone-hid/Kconfig
 new file mode 100644
-index 0000000000000000000000000000000000000000..89fb2ac080bb0f758eeef34770a49db30738831f
+index 0000000000..89fb2ac080
 --- /dev/null
 +++ b/drivers/hid/zotac-zone-hid/Kconfig
 @@ -0,0 +1,8 @@
@@ -93,7 +86,7 @@ index 0000000000000000000000000000000000000000..89fb2ac080bb0f758eeef34770a49db3
 +	Support for the Zotac Zone handheld gaming console.
 diff --git a/drivers/hid/zotac-zone-hid/Makefile b/drivers/hid/zotac-zone-hid/Makefile
 new file mode 100644
-index 0000000000000000000000000000000000000000..2f7053b981ac007d57d3b3b6c21de878a65cc94f
+index 0000000000..2f7053b981
 --- /dev/null
 +++ b/drivers/hid/zotac-zone-hid/Makefile
 @@ -0,0 +1,6 @@
@@ -105,7 +98,7 @@ index 0000000000000000000000000000000000000000..2f7053b981ac007d57d3b3b6c21de878
 +obj-$(CONFIG_ZOTAC_ZONE_HID) := zotac-zone-hid.o
 diff --git a/drivers/hid/zotac-zone-hid/zotac-zone-hid-config.c b/drivers/hid/zotac-zone-hid/zotac-zone-hid-config.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..04961519439286092b5ad62f149aefe6fa849804
+index 0000000000..0496151943
 --- /dev/null
 +++ b/drivers/hid/zotac-zone-hid/zotac-zone-hid-config.c
 @@ -0,0 +1,2231 @@
@@ -2342,7 +2335,7 @@ index 0000000000000000000000000000000000000000..04961519439286092b5ad62f149aefe6
 +}
 diff --git a/drivers/hid/zotac-zone-hid/zotac-zone-hid-core.c b/drivers/hid/zotac-zone-hid/zotac-zone-hid-core.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..6f80ea2f9aad08b0c1aa73419b305ab7821f2755
+index 0000000000..6f80ea2f9a
 --- /dev/null
 +++ b/drivers/hid/zotac-zone-hid/zotac-zone-hid-core.c
 @@ -0,0 +1,597 @@
@@ -2945,7 +2938,7 @@ index 0000000000000000000000000000000000000000..6f80ea2f9aad08b0c1aa73419b305ab7
 +MODULE_LICENSE("GPL");
 diff --git a/drivers/hid/zotac-zone-hid/zotac-zone-hid-input.c b/drivers/hid/zotac-zone-hid/zotac-zone-hid-input.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..571eec2df4462ae9e7a1602ed528192c46c0466f
+index 0000000000..571eec2df4
 --- /dev/null
 +++ b/drivers/hid/zotac-zone-hid/zotac-zone-hid-input.c
 @@ -0,0 +1,522 @@
@@ -3473,7 +3466,7 @@ index 0000000000000000000000000000000000000000..571eec2df4462ae9e7a1602ed528192c
 +}
 diff --git a/drivers/hid/zotac-zone-hid/zotac-zone-hid-rgb.c b/drivers/hid/zotac-zone-hid/zotac-zone-hid-rgb.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..0305de2bd5496023bb734167a0c38a63c4c2d89c
+index 0000000000..0305de2bd5
 --- /dev/null
 +++ b/drivers/hid/zotac-zone-hid/zotac-zone-hid-rgb.c
 @@ -0,0 +1,717 @@
@@ -4196,7 +4189,7 @@ index 0000000000000000000000000000000000000000..0305de2bd5496023bb734167a0c38a63
 +}
 diff --git a/drivers/hid/zotac-zone-hid/zotac-zone.h b/drivers/hid/zotac-zone-hid/zotac-zone.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..07ecd9886098103716b57122d31ff869dc6642a2
+index 0000000000..07ecd98860
 --- /dev/null
 +++ b/drivers/hid/zotac-zone-hid/zotac-zone.h
 @@ -0,0 +1,195 @@
@@ -4396,10 +4389,10 @@ index 0000000000000000000000000000000000000000..07ecd9886098103716b57122d31ff869
 +
 +#endif /* __HID_ZOTAC_ZONE_H */
 diff --git a/drivers/platform/x86/Kconfig b/drivers/platform/x86/Kconfig
-index 957034f39e4e7acd796d62d4083b0b01b7b80c90..35caf4c01f025eb5739454912b4d422aa8f57224 100644
+index 9ce384e047..b1b2d36e74 100644
 --- a/drivers/platform/x86/Kconfig
 +++ b/drivers/platform/x86/Kconfig
-@@ -1062,6 +1062,16 @@ config OXP_EC
+@@ -1059,6 +1059,16 @@ config OXP_EC
  
  source "drivers/platform/x86/tuxedo/Kconfig"
  
@@ -4417,10 +4410,10 @@ index 957034f39e4e7acd796d62d4083b0b01b7b80c90..35caf4c01f025eb5739454912b4d422a
  
  config P2SB
 diff --git a/drivers/platform/x86/Makefile b/drivers/platform/x86/Makefile
-index 872ac3842391f762680fc7db03a02fd0386b4991..5f172304abe5895a087902322629e554616f9e9b 100644
+index 229057234d..fbf8c06df6 100644
 --- a/drivers/platform/x86/Makefile
 +++ b/drivers/platform/x86/Makefile
-@@ -170,3 +170,5 @@ obj-$(CONFIG_SEL3350_PLATFORM)		+= sel3350-platform.o
+@@ -166,3 +166,5 @@ obj-$(CONFIG_SEL3350_PLATFORM)		+= sel3350-platform.o
  
  # OneXPlayer
  obj-$(CONFIG_OXP_EC)			+= oxpec.o
@@ -4428,10 +4421,10 @@ index 872ac3842391f762680fc7db03a02fd0386b4991..5f172304abe5895a087902322629e554
 +obj-$(CONFIG_ZOTAC_ZONE_PLATFORM)		+= zotac-zone-platform.o
 diff --git a/drivers/platform/x86/zotac-zone-platform.c b/drivers/platform/x86/zotac-zone-platform.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..d097f7b9c5a0ca8f653cd3b94c2d49a51118fbc3
+index 0000000000..a17768e3d1
 --- /dev/null
 +++ b/drivers/platform/x86/zotac-zone-platform.c
-@@ -0,0 +1,1122 @@
+@@ -0,0 +1,1121 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Zotac Handheld Platform Driver
@@ -4456,8 +4449,7 @@ index 0000000000000000000000000000000000000000..d097f7b9c5a0ca8f653cd3b94c2d49a5
 +#include <linux/jiffies.h>
 +#include <linux/platform_profile.h>
 +#include <linux/wmi.h>
-+
-+#include "firmware_attributes_class.h"
++#include <linux/firmware_attributes.h>
 +
 +#define DRIVER_NAME "zotac_zone_platform"
 +

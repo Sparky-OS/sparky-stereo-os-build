@@ -32,15 +32,17 @@ Assisted-by: LLM Kimi K3 (Codex CLI)
 Assisted-by: LLM GPT 5.6 Sol (Codex CLI)
 Assisted-by: LLM Claude Opus 5 (Claude Code CLI)
 (cherry picked from commit c7a8fe0965671ad404f2e8f07888787dfeeb347b)
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed: 7.4 brings a KUnit case of its own, dm_test_init_helper_common_defaults, that expects an HDMI connector to start with stereo_allowed false, upstream's default; this commit sets it true, so the commit also sets that expectation to true (the other 19 amdgpu_dm failures of 7.4-rc5 fail without our series too).]
 ---
- .../display/amdgpu_dm/amdgpu_dm_connector.c   | 24 ++++++++++++++++++-
- 1 file changed, 23 insertions(+), 1 deletion(-)
+ .../amd/display/amdgpu_dm/amdgpu_dm_connector.c    | 24 +++++++++++++++++++++-
+ .../amdgpu_dm/tests/amdgpu_dm_connector_test.c     |  2 +-
+ 2 files changed, 24 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-index d386bb1475bb83cf4a16bd5a0ddbb527aa123bfb..587813dc04198e46b1ed8d0f2116151bad26d1d1 100644
+index 8a039ef6e4..8f755579bc 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-@@ -943,6 +943,28 @@ STATIC_IFN_KUNIT void fill_stream_properties_from_drm_display_mode(
+@@ -947,6 +947,28 @@ STATIC_IFN_KUNIT void fill_stream_properties_from_drm_display_mode(
  			drm_warn_once(connector->dev, "Failed to setup vendor infoframe on connector %s: %zd\n",
  				      connector->name, err);
  		timing_out->hdmi_vic = hv_frame.vic;
@@ -69,7 +71,7 @@ index d386bb1475bb83cf4a16bd5a0ddbb527aa123bfb..587813dc04198e46b1ed8d0f2116151b
  	}
  
  	if (aconnector && amdgpu_dm_is_freesync_video_mode(mode_in, aconnector)) {
-@@ -3211,7 +3233,7 @@ void amdgpu_dm_connector_init_helper(struct amdgpu_display_manager *dm,
+@@ -3244,7 +3266,7 @@ void amdgpu_dm_connector_init_helper(struct amdgpu_display_manager *dm,
  	aconnector->dc_link = link;
  	aconnector->base.interlace_allowed = false;
  	aconnector->base.doublescan_allowed = false;
@@ -78,3 +80,16 @@ index d386bb1475bb83cf4a16bd5a0ddbb527aa123bfb..587813dc04198e46b1ed8d0f2116151b
  	aconnector->base.dpms = DRM_MODE_DPMS_OFF;
  	aconnector->hpd.hpd = AMDGPU_HPD_NONE; /* not used */
  	aconnector->audio_inst = -1;
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c b/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c
+index 5988f62f47..d7424cbbd7 100644
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c
+@@ -9103,7 +9103,7 @@ static void dm_test_init_helper_common_defaults(struct kunit *test)
+ 	KUNIT_EXPECT_EQ(test, (int)ctx->aconnector->as_type, (int)ADAPTIVE_SYNC_TYPE_NONE);
+ 	KUNIT_EXPECT_FALSE(test, connector->interlace_allowed);
+ 	KUNIT_EXPECT_FALSE(test, connector->doublescan_allowed);
+-	KUNIT_EXPECT_FALSE(test, connector->stereo_allowed);
++	KUNIT_EXPECT_TRUE(test, connector->stereo_allowed);
+ 	KUNIT_EXPECT_EQ(test, connector->dpms, DRM_MODE_DPMS_OFF);
+ 	KUNIT_EXPECT_EQ(test, (int)ctx->aconnector->hpd.hpd, (int)AMDGPU_HPD_NONE);
+ 	KUNIT_EXPECT_EQ(test, ctx->aconnector->hdmi_hpd_debounce_delay_ms, 0);

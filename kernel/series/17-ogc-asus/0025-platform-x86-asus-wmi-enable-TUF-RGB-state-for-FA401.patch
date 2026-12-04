@@ -27,6 +27,7 @@ Signed-off-by: ido <106871003+idobutidont@users.noreply.github.com>
 (cherry picked from commit 072406ee03f6ee2ab5e3899964cb631437f40491)
 
 OGC-tag: FROM-ML
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed: the TUF RGB state device is ASUS_WMI_DEVID_TUF_RGB_CMD in 7.4 (same id 0x00100057; upstream rename by Bartu Alev, "platform/x86: asus-wmi: rename TUF RGB state DEVID to _CMD"); the FA401 DMI entry follows 7.4's new ProArt PX13 entry.]
 ---
  drivers/platform/x86/asus-nb-wmi.c | 13 +++++++++++++
  drivers/platform/x86/asus-wmi.c    |  4 +++-
@@ -34,10 +35,10 @@ OGC-tag: FROM-ML
  3 files changed, 17 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/platform/x86/asus-nb-wmi.c b/drivers/platform/x86/asus-nb-wmi.c
-index aeb461b1644dd9ec4daf949d94638a23c73c2c7f..47ceb6e46e39c99a10c28a241b2c2fe9f208d2f1 100644
+index 3b0f3346dc..d06f2b406d 100644
 --- a/drivers/platform/x86/asus-nb-wmi.c
 +++ b/drivers/platform/x86/asus-nb-wmi.c
-@@ -155,6 +155,10 @@ static struct quirk_entry quirk_asus_z13 = {
+@@ -159,6 +159,10 @@ static struct quirk_entry quirk_asus_z13 = {
  	.tablet_switch_mode = asus_wmi_kbd_dock_devid,
  };
  
@@ -48,9 +49,9 @@ index aeb461b1644dd9ec4daf949d94638a23c73c2c7f..47ceb6e46e39c99a10c28a241b2c2fe9
  static int dmi_matched(const struct dmi_system_id *dmi)
  {
  	pr_info("Identified laptop model '%s'\n", dmi->ident);
-@@ -562,6 +566,15 @@ static const struct dmi_system_id asus_quirks[] = {
+@@ -585,6 +589,15 @@ static const struct dmi_system_id asus_quirks[] = {
  		},
- 		.driver_data = &quirk_asus_z13,
+ 		.driver_data = &quirk_asus_proart_px13,
  	},
 +	{
 +		.callback = dmi_matched,
@@ -65,22 +66,22 @@ index aeb461b1644dd9ec4daf949d94638a23c73c2c7f..47ceb6e46e39c99a10c28a241b2c2fe9
  };
  
 diff --git a/drivers/platform/x86/asus-wmi.c b/drivers/platform/x86/asus-wmi.c
-index e568cbf47577eecf34d9b64d127d39007d55a9a2..cc1a4d755f96951692a499f0ec7d2ad6a279fd23 100644
+index b33ebdb21a..24bcf83e77 100644
 --- a/drivers/platform/x86/asus-wmi.c
 +++ b/drivers/platform/x86/asus-wmi.c
-@@ -5213,7 +5213,9 @@ static int asus_wmi_add(struct platform_device *pdev)
+@@ -5205,7 +5205,9 @@ static int asus_wmi_add(struct platform_device *pdev)
  
  	asus->egpu_enable_available = asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_EGPU);
  	asus->dgpu_disable_available = asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_DGPU);
--	asus->kbd_rgb_state_available = asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_TUF_RGB_STATE);
+-	asus->kbd_rgb_state_available = asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_TUF_RGB_CMD);
 +	asus->kbd_rgb_state_available =
-+		asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_TUF_RGB_STATE) ||
++		asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_TUF_RGB_CMD) ||
 +		asus->driver->quirks->kbd_rgb_state_available;
  
  	if (asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_MINI_LED_MODE))
  		asus->mini_led_dev_id = ASUS_WMI_DEVID_MINI_LED_MODE;
 diff --git a/drivers/platform/x86/asus-wmi.h b/drivers/platform/x86/asus-wmi.h
-index 5cd4392b964eb816def80c84e396f41cd9cb926d..9bc0b6145fed67065490c8fb486ba12a50f44202 100644
+index b45f81b38a..867d5a1227 100644
 --- a/drivers/platform/x86/asus-wmi.h
 +++ b/drivers/platform/x86/asus-wmi.h
 @@ -52,6 +52,7 @@ struct quirk_entry {

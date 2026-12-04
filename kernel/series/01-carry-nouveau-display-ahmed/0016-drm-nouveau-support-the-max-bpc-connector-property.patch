@@ -20,18 +20,19 @@ Signed-off-by: Mohamed Ahmed <mohamedahmedegypt2001@gmail.com>
 [kernel-soul: rebased on v7.3-rc6 (compile fix found by building the carry). The commit was written against nouveau from drm-misc-next,
  where struct nouveau_connector has a "struct drm_edid *drm_edid"; in v7.3-rc6 the member is "struct edid *edid", so nouveau_dp_min_bpc()
  now gets nv_connector->edid / nouveau_connector(connector)->edid directly (two places: nouveau_connector.c and dispnv50/disp.c).]
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed: the comment it replaces had its typo (particlar) fixed in 7.4; and 7.4 keeps the connector's EDID as struct drm_edid again (as drm-misc-next did when Mohamed Ahmed wrote this commit), so the two minimum-depth reads take drm_edid_raw(...->drm_edid), the reader 7.4's own nouveau_connector.c uses (same EDID bytes, NULL when there is none).]
 ---
- drivers/gpu/drm/nouveau/dispnv50/disp.c     | 50 ++++++++++++++++-----
- drivers/gpu/drm/nouveau/nouveau_connector.c | 18 +++++++-
- drivers/gpu/drm/nouveau/nouveau_dp.c        | 21 ++++++---
- drivers/gpu/drm/nouveau/nouveau_encoder.h   |  4 +-
+ drivers/gpu/drm/nouveau/dispnv50/disp.c     | 50 +++++++++++++++++++++++------
+ drivers/gpu/drm/nouveau/nouveau_connector.c | 18 ++++++++++-
+ drivers/gpu/drm/nouveau/nouveau_dp.c        | 21 +++++++++---
+ drivers/gpu/drm/nouveau/nouveau_encoder.h   |  4 ++-
  4 files changed, 76 insertions(+), 17 deletions(-)
 
 diff --git a/drivers/gpu/drm/nouveau/dispnv50/disp.c b/drivers/gpu/drm/nouveau/dispnv50/disp.c
-index 2a37709bc84af7973d1db6704be97ebdb6d67d1c..ac8d9fb3e5f2236a05c5fbeda61965834d43ff26 100644
+index a368e5f59c..5162e085b0 100644
 --- a/drivers/gpu/drm/nouveau/dispnv50/disp.c
 +++ b/drivers/gpu/drm/nouveau/dispnv50/disp.c
-@@ -407,33 +407,48 @@ nv50_outp_atomic_check_view(struct drm_encoder *encoder,
+@@ -406,33 +406,48 @@ nv50_outp_atomic_check_view(struct drm_encoder *encoder,
  	return 0;
  }
  
@@ -46,7 +47,7 @@ index 2a37709bc84af7973d1db6704be97ebdb6d67d1c..ac8d9fb3e5f2236a05c5fbeda6196583
  	struct drm_display_mode *mode = &asyh->state.adjusted_mode;
  	unsigned int max_rate, mode_rate;
 +	u8 min_bpc;
-+	const struct edid *edid = nouveau_connector(connector)->edid;
++	const struct edid *edid = drm_edid_raw(nouveau_connector(connector)->drm_edid);
  
  	switch (nv_encoder->dcb->type) {
  	case DCB_OUTPUT_DP:
@@ -86,7 +87,7 @@ index 2a37709bc84af7973d1db6704be97ebdb6d67d1c..ac8d9fb3e5f2236a05c5fbeda6196583
  }
  
  static int
-@@ -451,11 +466,21 @@ nv50_outp_atomic_check(struct drm_encoder *encoder,
+@@ -450,11 +465,21 @@ nv50_outp_atomic_check(struct drm_encoder *encoder,
  	if (ret)
  		return ret;
  
@@ -111,7 +112,7 @@ index 2a37709bc84af7973d1db6704be97ebdb6d67d1c..ac8d9fb3e5f2236a05c5fbeda6196583
  
  	return 0;
  }
-@@ -1122,6 +1147,11 @@ nv50_msto_atomic_check(struct drm_encoder *encoder,
+@@ -1121,6 +1146,11 @@ nv50_msto_atomic_check(struct drm_encoder *encoder,
  		const int clock = crtc_state->adjusted_mode.clock;
  
  		asyh->or.bpc = connector->display_info.bpc;
@@ -123,7 +124,7 @@ index 2a37709bc84af7973d1db6704be97ebdb6d67d1c..ac8d9fb3e5f2236a05c5fbeda6196583
  		asyh->dp.pbn = drm_dp_calc_pbn_mode(clock, asyh->or.bpc * 3 << 4);
  	}
  
-@@ -1303,7 +1333,7 @@ nv50_mstc_mode_valid(struct drm_connector *connector,
+@@ -1302,7 +1332,7 @@ nv50_mstc_mode_valid(struct drm_connector *connector,
  	 * MSTB's max possible PBN
  	 */
  
@@ -133,7 +134,7 @@ index 2a37709bc84af7973d1db6704be97ebdb6d67d1c..ac8d9fb3e5f2236a05c5fbeda6196583
  	    !nouveau_display(connector->dev)->disp_imp)
  		return status;
 diff --git a/drivers/gpu/drm/nouveau/nouveau_connector.c b/drivers/gpu/drm/nouveau/nouveau_connector.c
-index 9a62bb3d75e9b1b2eb43d86b5b3ef2a8ee32cf14..58875f2e731b6d01a4ce36b4f6b38c710ab0d5d7 100644
+index 96ef0e0db8..6661c642c7 100644
 --- a/drivers/gpu/drm/nouveau/nouveau_connector.c
 +++ b/drivers/gpu/drm/nouveau/nouveau_connector.c
 @@ -267,6 +267,8 @@ nouveau_conn_reset(struct drm_connector *connector)
@@ -163,13 +164,13 @@ index 9a62bb3d75e9b1b2eb43d86b5b3ef2a8ee32cf14..58875f2e731b6d01a4ce36b4f6b38c71
  	/* Add hue and saturation options. */
  	if (disp->vibrant_hue_property)
  		drm_object_attach_property(&connector->base,
-@@ -1118,8 +1131,11 @@ nouveau_connector_mode_valid(struct drm_connector *connector,
+@@ -1190,8 +1203,11 @@ nouveau_connector_mode_valid(struct drm_connector *connector,
  	case DCB_OUTPUT_TV:
  		return get_encoder_i2c_funcs(encoder)->mode_valid(encoder, mode);
  	case DCB_OUTPUT_DP: {
 +		/* PIOR training always uses 6 bpc. */
 +		const u8 min_bpc = nv_encoder->dcb->location == DCB_LOC_ON_CHIP ?
-+			nouveau_dp_min_bpc(nv_connector->edid) : 6;
++			nouveau_dp_min_bpc(drm_edid_raw(nv_connector->drm_edid)) : 6;
  		enum drm_mode_status status =
 -			nv50_dp_mode_valid(nv_encoder, mode, NULL);
 +			nv50_dp_mode_valid(nv_encoder, mode, min_bpc, NULL);
@@ -177,7 +178,7 @@ index 9a62bb3d75e9b1b2eb43d86b5b3ef2a8ee32cf14..58875f2e731b6d01a4ce36b4f6b38c71
  		if (status != MODE_OK ||
  		    !nouveau_display(connector->dev)->disp_imp)
 diff --git a/drivers/gpu/drm/nouveau/nouveau_dp.c b/drivers/gpu/drm/nouveau/nouveau_dp.c
-index 55691ec44abaa53c84e73358e33df1949bb1e35c..00bbf7a9273bb691beba989f0204c363977adc1c 100644
+index 019af307c6..6903a23117 100644
 --- a/drivers/gpu/drm/nouveau/nouveau_dp.c
 +++ b/drivers/gpu/drm/nouveau/nouveau_dp.c
 @@ -23,6 +23,7 @@
@@ -188,7 +189,7 @@ index 55691ec44abaa53c84e73358e33df1949bb1e35c..00bbf7a9273bb691beba989f0204c363
  
  #include "nouveau_drv.h"
  #include "nouveau_connector.h"
-@@ -523,18 +524,28 @@ nouveau_dp_irq(struct work_struct *work)
+@@ -525,18 +526,28 @@ nouveau_dp_irq(struct work_struct *work)
   * - Validate against the DP caps advertised by the GPU (we don't check these
   *   yet)
   */
@@ -212,7 +213,7 @@ index 55691ec44abaa53c84e73358e33df1949bb1e35c..00bbf7a9273bb691beba989f0204c363
  	const unsigned int min_clock = 25000;
  	unsigned int max_rate, mode_rate, ds_max_dotclock, clock = mode->clock;
 -	/* Check with the minmum bpc always, so we can advertise better modes.
--	 * In particlar not doing this causes modes to be dropped on HDR
+-	 * In particular not doing this causes modes to be dropped on HDR
 -	 * displays as we might check with a bpc of 16 even.
 +	/* Probe at minimum bpc because atomic check can lower the depth to
 +	 * fit the link. Using the sink's maximum would hide usable modes.
@@ -223,7 +224,7 @@ index 55691ec44abaa53c84e73358e33df1949bb1e35c..00bbf7a9273bb691beba989f0204c363
  	if (mode->flags & DRM_MODE_FLAG_INTERLACE && !outp->caps.dp_interlace)
  		return MODE_NO_INTERLACE;
 diff --git a/drivers/gpu/drm/nouveau/nouveau_encoder.h b/drivers/gpu/drm/nouveau/nouveau_encoder.h
-index 6041a127d0cec039c116eecd94891e758d5d3588..8fc03997a043366a4dc5ddac86f10b9d39e3fe60 100644
+index 6041a127d0..8fc03997a0 100644
 --- a/drivers/gpu/drm/nouveau/nouveau_encoder.h
 +++ b/drivers/gpu/drm/nouveau/nouveau_encoder.h
 @@ -160,9 +160,11 @@ bool nouveau_dp_train(struct nouveau_encoder *, bool mst, u32 khz, u8 bpc);

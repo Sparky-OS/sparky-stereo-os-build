@@ -4,16 +4,17 @@ Date: Sun, 7 Dec 2025 14:30:27 +0100
 Subject: Added fixup model
 
 (cherry picked from commit 8c788eb17d5f20f724c2da78b211079939860e24)
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed (context): same changed lines as CachyOS 7.4/snd-codecs 53db829872fb.]
 ---
  sound/hda/codecs/realtek/alc269.c | 2 ++
  1 file changed, 2 insertions(+)
 
 diff --git a/sound/hda/codecs/realtek/alc269.c b/sound/hda/codecs/realtek/alc269.c
-index 004fd718d28c662f31d9bca84df5aff20a50a297..69a1d0feef3b02d890c5e80876c8dbd6277ca187 100644
+index f4eee96e70..9c3508a7df 100644
 --- a/sound/hda/codecs/realtek/alc269.c
 +++ b/sound/hda/codecs/realtek/alc269.c
-@@ -8628,6 +8628,8 @@ static const struct hda_model_fixup alc269_fixup_models[] = {
- 	{.id = ALC298_FIXUP_SAMSUNG_AMP, .name = "alc298-samsung-amp"},
+@@ -9048,6 +9048,8 @@ static const struct hda_model_fixup alc269_fixup_models[] = {
+ 	{.id = ALC298_FIXUP_MSI_GE66_ALC1316_AMP, .name = "alc298-alc1316-amp"},
  	{.id = ALC298_FIXUP_SAMSUNG_AMP_V2_2_AMPS, .name = "alc298-samsung-amp-v2-2-amps"},
  	{.id = ALC298_FIXUP_SAMSUNG_AMP_V2_4_AMPS, .name = "alc298-samsung-amp-v2-4-amps"},
 +	{.id = ALC298_FIXUP_SAMSUNG_AMP_V2_4_AMPS, .name = "alc298-samsung-amp-v2-4-amps"},

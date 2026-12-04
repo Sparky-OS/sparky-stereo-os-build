@@ -25,10 +25,16 @@ Signed-off-by: ido <106871003+idobutidont@users.noreply.github.com>
 
 OGC-tag: FROM-ML
 [ORDER 636: ported to v7.3.4 with 17/0024 as ported: the default state flags use TUF_RGB_STATE_SHUTDOWN, the name upstream b5b3ac5af gave bit 23 (0024 named it TUF_RGB_STATE_KEYBOARD); kbd_rgb_state_store's variable is shutdown, so hunk 4 sits on that context; the other hunks move by 2 to 38 lines (upstream 7fb548304, the WMI method mutex, and b5b3ac5af). Every other changed line is the original one.]
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed: written with 7.4's names since 0024 is dropped: the remembered arg0 is kbd_rgb_state_store's own 0xbd | cmd << 8 | flags << 16, the probe default 0xbd | (TUF_KBD_RGB_STATE_BOOT|AWAKE|SLEEP|SHUTDOWN) << 16 (= 0xaa00bd, as before), the sleep test TUF_KBD_RGB_STATE_SLEEP << 16 (bit 21), the save bit BIT(2) << 8 (bit 10), device ASUS_WMI_DEVID_TUF_RGB_CMD; the LPS0 registration keeps 7.4's form (ignores -ENODEV) with the renamed asus_s2idle_dev_ops; same WMI arguments.]
 ---
+ drivers/platform/x86/asus-wmi.c | 68 +++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 62 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/platform/x86/asus-wmi.c b/drivers/platform/x86/asus-wmi.c
+index 24bcf83e77..83bd5a0c66 100644
 --- a/drivers/platform/x86/asus-wmi.c
 +++ b/drivers/platform/x86/asus-wmi.c
-@@ -259,6 +259,7 @@
+@@ -257,6 +257,7 @@ struct asus_wmi {
  	int tpd_led_wk;
  	struct led_classdev kbd_led;
  	int kbd_led_wk;
@@ -36,7 +42,7 @@ OGC-tag: FROM-ML
  	bool kbd_led_notify;
  	bool kbd_led_avail;
  	bool kbd_led_registered;
-@@ -312,6 +313,7 @@
+@@ -311,6 +312,7 @@ struct asus_wmi {
  
  	u32 kbd_rgb_dev;
  	bool kbd_rgb_state_available;
@@ -44,7 +50,7 @@ OGC-tag: FROM-ML
  	bool oobe_state_available;
  
  	u8 throttle_thermal_policy_mode;
-@@ -346,6 +348,7 @@
+@@ -343,6 +345,7 @@ struct asus_wmi {
  
  /* Global to allow setting externally without requiring driver data */
  static enum asus_ally_mcu_hack use_ally_mcu_hack = ASUS_WMI_ALLY_MCU_HACK_INIT;
@@ -52,16 +58,25 @@ OGC-tag: FROM-ML
  
  #if IS_ENABLED(CONFIG_ASUS_WMI_DEPRECATED_ATTRS)
  static void asus_wmi_show_deprecated(void)
-@@ -1159,6 +1162,8 @@
+@@ -1139,7 +1142,10 @@ static ssize_t kbd_rgb_state_store(struct device *dev,
  				 struct device_attribute *attr,
  				 const char *buf, size_t count)
  {
 +	struct led_classdev *led = dev_get_drvdata(dev);
 +	struct asus_wmi *asus = container_of(led, struct asus_wmi, kbd_led);
- 	u32 cmd, boot, awake, sleep, shutdown;
- 	u32 arg0;
+ 	u32 flags, cmd, boot, awake, sleep, shutdown;
++	u32 arg0;
  	int err;
-@@ -1185,6 +1190,8 @@
+ 
+ 	if (sscanf(buf, "%d %d %d %d %d", &cmd, &boot, &awake, &sleep, &shutdown) != 5)
+@@ -1159,11 +1165,14 @@ static ssize_t kbd_rgb_state_store(struct device *dev,
+ 		flags |= TUF_KBD_RGB_STATE_SHUTDOWN;
+ 
+ 	/* 0xbd is the required default arg0 for the method. Nothing happens otherwise */
++	arg0 = 0xbd | cmd << 8 | (flags << 16);
+ 	err = asus_wmi_evaluate_method3(ASUS_WMI_METHODID_DEVS,
+-			ASUS_WMI_DEVID_TUF_RGB_CMD, 0xbd | cmd << 8 | (flags << 16), 0, NULL);
++			ASUS_WMI_DEVID_TUF_RGB_CMD, arg0, 0, NULL);
  	if (err)
  		return err;
  
@@ -70,7 +85,7 @@ OGC-tag: FROM-ML
  	return count;
  }
  static DEVICE_ATTR_WO(kbd_rgb_state);
-@@ -1957,8 +1964,11 @@
+@@ -1936,8 +1945,11 @@ static void do_kbd_led_set(struct led_classdev *led_cdev, int value)
  
  	asus = container_of(led_cdev, struct asus_wmi, kbd_led);
  
@@ -83,7 +98,7 @@ OGC-tag: FROM-ML
  
  	if (asus->kbd_led_avail)
  		kbd_led_update(asus);
-@@ -2180,6 +2190,7 @@
+@@ -2170,6 +2182,7 @@ static int asus_wmi_led_init(struct asus_wmi *asus)
  
  	if (asus->kbd_led_avail) {
  		asus->kbd_led_wk = led_val;
@@ -91,7 +106,7 @@ OGC-tag: FROM-ML
  		if (num_rgb_groups != 0)
  			asus->kbd_led.groups = kbd_rgb_mode_groups;
  	} else {
-@@ -5216,6 +5227,7 @@
+@@ -5170,6 +5183,7 @@ static int asus_wmi_add(struct platform_device *pdev)
  	asus->platform_device = pdev;
  	wdrv->platform_device = pdev;
  	platform_set_drvdata(asus->platform_device, asus);
@@ -99,22 +114,19 @@ OGC-tag: FROM-ML
  
  	if (wdrv->detect_quirks)
  		wdrv->detect_quirks(asus->driver);
-@@ -5254,6 +5266,14 @@
+@@ -5208,6 +5222,11 @@ static int asus_wmi_add(struct platform_device *pdev)
  	asus->kbd_rgb_state_available =
- 		asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_TUF_RGB_STATE) ||
+ 		asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_TUF_RGB_CMD) ||
  		asus->driver->quirks->kbd_rgb_state_available;
 +	if (asus->kbd_rgb_state_available) {
-+		asus->kbd_rgb_state_flags =
-+			ASUS_WMI_TUF_RGB_STATE_CMD_ID |
-+			FIELD_PREP(TUF_RGB_STATE_BOOT, 1) |
-+			FIELD_PREP(TUF_RGB_STATE_AWAKE, 1) |
-+			FIELD_PREP(TUF_RGB_STATE_SLEEP, 1) |
-+			FIELD_PREP(TUF_RGB_STATE_SHUTDOWN, 1);
++		asus->kbd_rgb_state_flags = 0xbd |
++			(TUF_KBD_RGB_STATE_BOOT | TUF_KBD_RGB_STATE_AWAKE |
++			 TUF_KBD_RGB_STATE_SLEEP | TUF_KBD_RGB_STATE_SHUTDOWN) << 16;
 +	}
  
  	if (asus_wmi_dev_is_present(asus, ASUS_WMI_DEVID_MINI_LED_MODE))
  		asus->mini_led_dev_id = ASUS_WMI_DEVID_MINI_LED_MODE;
-@@ -5394,6 +5414,7 @@
+@@ -5348,6 +5367,7 @@ static void asus_wmi_remove(struct platform_device *device)
  	struct asus_wmi *asus;
  
  	asus = platform_get_drvdata(device);
@@ -122,7 +134,7 @@ OGC-tag: FROM-ML
  	if (asus->driver->i8042_filter)
  		i8042_remove_filter(asus->driver->i8042_filter);
  	wmi_remove_notify_handler(asus->driver->event_guid);
-@@ -5494,17 +5515,54 @@
+@@ -5448,17 +5468,53 @@ static int asus_hotk_restore(struct device *device)
  	return 0;
  }
  
@@ -130,7 +142,7 @@ OGC-tag: FROM-ML
 +{
 +	if (asus && asus->driver->quirks->kbd_rgb_state_available &&
 +	    asus->kbd_rgb_state_available &&
-+	    (asus->kbd_rgb_state_flags & TUF_RGB_STATE_SLEEP)) {
++	    (asus->kbd_rgb_state_flags & (TUF_KBD_RGB_STATE_SLEEP << 16))) {
 +		int level;
 +		u32 arg0;
 +
@@ -145,10 +157,9 @@ OGC-tag: FROM-ML
 +				      0x80 | (level & 0x7f), NULL);
 +
 +		/* Re-assert the last user-configured TUF RGB power state */
-+		arg0 = asus->kbd_rgb_state_flags |
-+		       FIELD_PREP(TUF_RGB_STATE_SAVE, 1);
++		arg0 = asus->kbd_rgb_state_flags | BIT(2) << 8;	/* save, as kbd_rgb_state_store's cmd */
 +		asus_wmi_evaluate_method3(ASUS_WMI_METHODID_DEVS,
-+					  ASUS_WMI_DEVID_TUF_RGB_STATE,
++					  ASUS_WMI_DEVID_TUF_RGB_CMD,
 +					  arg0, 0, NULL);
 +	}
 +}
@@ -177,7 +188,7 @@ OGC-tag: FROM-ML
  static void asus_ally_s2idle_restore(void)
  {
  	if (use_ally_mcu_hack == ASUS_WMI_ALLY_MCU_HACK_ENABLED) {
-@@ -5514,20 +5572,20 @@
+@@ -5468,8 +5524,8 @@ static void asus_ally_s2idle_restore(void)
  	}
  }
  
@@ -188,11 +199,14 @@ OGC-tag: FROM-ML
  	.restore = asus_ally_s2idle_restore,
  };
  
- static void asus_s2idle_check_register(void)
+@@ -5477,14 +5533,14 @@ static void asus_s2idle_check_register(void)
  {
--	if (acpi_register_lps0_dev(&asus_ally_s2idle_dev_ops))
-+	if (acpi_register_lps0_dev(&asus_s2idle_dev_ops))
- 		pr_warn("failed to register LPS0 sleep handler in asus-wmi\n");
+ 	int ret;
+ 
+-	ret = acpi_register_lps0_dev(&asus_ally_s2idle_dev_ops);
++	ret = acpi_register_lps0_dev(&asus_s2idle_dev_ops);
+ 	if (ret && ret != -ENODEV)
+ 		pr_warn("failed to register LPS0 sleep handler: %d\n", ret);
  }
  
  static void asus_s2idle_check_unregister(void)

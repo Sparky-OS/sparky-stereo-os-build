@@ -17,25 +17,26 @@ full modeset when either changes: both are set when the stream is
 created.
 
 Assisted-by: Claude Opus 5.5 via Claude Code
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed (context): the 3D metadata call sits before 7.4's new 'err < 0 && info->has_hdmi_infoframe' warning test (sinks without HDMI InfoFrame support stay silent); same changed lines.]
 ---
- .../display/amdgpu_dm/amdgpu_dm_connector.c   | 34 +++++++++++++++----
+ .../amd/display/amdgpu_dm/amdgpu_dm_connector.c    | 34 ++++++++++++++++++----
  1 file changed, 28 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-index 871037f696..bddcbba2b2 100644
+index 8144c3448f..ec3bc07a60 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
-@@ -939,6 +939,9 @@ STATIC_IFN_KUNIT void fill_stream_properties_from_drm_display_mode(
+@@ -942,6 +942,9 @@ STATIC_IFN_KUNIT void fill_stream_properties_from_drm_display_mode(
  		err = drm_hdmi_vendor_infoframe_from_display_mode(&hv_frame,
  								  (struct drm_connector *)connector,
  								  mode_in);
 +		if (!err)
 +			err = drm_hdmi_vendor_infoframe_set_3d_metadata(&hv_frame,
 +									connector_state);
- 		if (err < 0)
+ 		/* Sinks without HDMI infoframe support make it fail with -EINVAL. */
+ 		if (err < 0 && info->has_hdmi_infoframe)
  			drm_warn_once(connector->dev, "Failed to setup vendor infoframe on connector %s: %zd\n",
- 				      connector->name, err);
-@@ -1587,13 +1590,14 @@ create_stream_for_sink(struct drm_connector *connector,
+@@ -1603,13 +1606,14 @@ create_stream_for_sink(struct drm_connector *connector,
  	}
  
  	/*
@@ -56,7 +57,7 @@ index 871037f696..bddcbba2b2 100644
  		drm_dbg_kms(dev, "expanded HDMI stereo timing to %dx%d total %dx%d clock %d kHz\n",
  			    mode.crtc_hdisplay, mode.crtc_vdisplay,
  			    mode.crtc_htotal, mode.crtc_vtotal, mode.crtc_clock);
-@@ -2723,6 +2727,19 @@ amdgpu_dm_connector_atomic_check(struct drm_connector *conn,
+@@ -2742,6 +2746,19 @@ amdgpu_dm_connector_atomic_check(struct drm_connector *conn,
  			!new_con_state->hdr_output_metadata;
  	}
  
@@ -75,8 +76,8 @@ index 871037f696..bddcbba2b2 100644
 +
  	return 0;
  }
- 
-@@ -3325,6 +3342,11 @@ void amdgpu_dm_connector_init_helper(struct amdgpu_display_manager *dm,
+ EXPORT_IF_KUNIT(amdgpu_dm_connector_atomic_check);
+@@ -3358,6 +3375,11 @@ void amdgpu_dm_connector_init_helper(struct amdgpu_display_manager *dm,
  		|| (connector_type == DRM_MODE_CONNECTOR_DisplayPort && !aconnector->mst_root))
  		drm_connector_attach_broadcast_rgb_property(&aconnector->base);
  
@@ -88,6 +89,3 @@ index 871037f696..bddcbba2b2 100644
  	drm_object_attach_property(&aconnector->base.base,
  				adev->mode_info.underscan_property,
  				UNDERSCAN_OFF);
--- 
-2.53.0
-

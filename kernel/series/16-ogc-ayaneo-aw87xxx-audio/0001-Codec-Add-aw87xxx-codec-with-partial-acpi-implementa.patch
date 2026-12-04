@@ -15,62 +15,40 @@ Signed-off-by: Hijae Song <hijae@naver.com>
 (cherry picked from commit c631680902a277b5ed9337c86628444ecc564752)
 
 OGC-tag: NOT-FOR-UPSTREAM
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed: 7.4 removed gpio_set_value_cansleep() (mainline 39225ea01d82, Andy Shevchenko); the three writes of the reset line call what that helper did, gpiod_set_raw_value_cansleep(gpio_to_desc(...)), so the line behaves as before.]
 ---
- sound/soc/codecs/Kconfig                      |    2 +
- sound/soc/codecs/Makefile                     |    1 +
- sound/soc/codecs/aw87xxx/Kconfig              |    5 +
- sound/soc/codecs/aw87xxx/Makefile             |    4 +
- sound/soc/codecs/aw87xxx/aw87xxx.c            | 1457 +++++
- sound/soc/codecs/aw87xxx/aw87xxx.h            |  121 +
- sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.c    | 1558 +++++
- sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.h    |  191 +
- sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.c  |  515 ++
- sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.h  |   73 +
- sound/soc/codecs/aw87xxx/aw87xxx_device.c     |  977 +++
- sound/soc/codecs/aw87xxx/aw87xxx_device.h     |  149 +
- sound/soc/codecs/aw87xxx/aw87xxx_dsp.c        |  355 ++
- sound/soc/codecs/aw87xxx/aw87xxx_dsp.h        |   65 +
- sound/soc/codecs/aw87xxx/aw87xxx_log.h        |   33 +
- sound/soc/codecs/aw87xxx/aw87xxx_monitor.c    | 1208 ++++
- sound/soc/codecs/aw87xxx/aw87xxx_monitor.h    |   96 +
- sound/soc/codecs/aw87xxx/aw87xxx_pid_18_reg.h | 2315 ++++++++
- sound/soc/codecs/aw87xxx/aw87xxx_pid_39_reg.h |   67 +
- .../codecs/aw87xxx/aw87xxx_pid_59_3x9_reg.h   |   93 +
- .../codecs/aw87xxx/aw87xxx_pid_59_5x9_reg.h   |   94 +
- sound/soc/codecs/aw87xxx/aw87xxx_pid_5a_reg.h | 4124 +++++++++++++
- sound/soc/codecs/aw87xxx/aw87xxx_pid_60_reg.h | 5246 +++++++++++++++++
- sound/soc/codecs/aw87xxx/aw87xxx_pid_76_reg.h | 1205 ++++
- sound/soc/codecs/aw87xxx/aw87xxx_pid_9b_reg.h |   81 +
+ sound/soc/codecs/Kconfig                          |    2 +
+ sound/soc/codecs/Makefile                         |    1 +
+ sound/soc/codecs/aw87xxx/Kconfig                  |    5 +
+ sound/soc/codecs/aw87xxx/Makefile                 |    4 +
+ sound/soc/codecs/aw87xxx/aw87xxx.c                | 1457 ++++++
+ sound/soc/codecs/aw87xxx/aw87xxx.h                |  121 +
+ sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.c        | 1558 ++++++
+ sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.h        |  191 +
+ sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.c      |  515 ++
+ sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.h      |   73 +
+ sound/soc/codecs/aw87xxx/aw87xxx_device.c         |  977 ++++
+ sound/soc/codecs/aw87xxx/aw87xxx_device.h         |  149 +
+ sound/soc/codecs/aw87xxx/aw87xxx_dsp.c            |  355 ++
+ sound/soc/codecs/aw87xxx/aw87xxx_dsp.h            |   65 +
+ sound/soc/codecs/aw87xxx/aw87xxx_log.h            |   33 +
+ sound/soc/codecs/aw87xxx/aw87xxx_monitor.c        | 1208 +++++
+ sound/soc/codecs/aw87xxx/aw87xxx_monitor.h        |   96 +
+ sound/soc/codecs/aw87xxx/aw87xxx_pid_18_reg.h     | 2315 +++++++++
+ sound/soc/codecs/aw87xxx/aw87xxx_pid_39_reg.h     |   67 +
+ sound/soc/codecs/aw87xxx/aw87xxx_pid_59_3x9_reg.h |   93 +
+ sound/soc/codecs/aw87xxx/aw87xxx_pid_59_5x9_reg.h |   94 +
+ sound/soc/codecs/aw87xxx/aw87xxx_pid_5a_reg.h     | 4124 ++++++++++++++++
+ sound/soc/codecs/aw87xxx/aw87xxx_pid_60_reg.h     | 5246 +++++++++++++++++++++
+ sound/soc/codecs/aw87xxx/aw87xxx_pid_76_reg.h     | 1205 +++++
+ sound/soc/codecs/aw87xxx/aw87xxx_pid_9b_reg.h     |   81 +
  25 files changed, 20035 insertions(+)
- create mode 100644 sound/soc/codecs/aw87xxx/Kconfig
- create mode 100644 sound/soc/codecs/aw87xxx/Makefile
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx.c
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.c
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.c
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_device.c
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_device.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_dsp.c
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_dsp.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_log.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_monitor.c
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_monitor.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_pid_18_reg.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_pid_39_reg.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_pid_59_3x9_reg.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_pid_59_5x9_reg.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_pid_5a_reg.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_pid_60_reg.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_pid_76_reg.h
- create mode 100644 sound/soc/codecs/aw87xxx/aw87xxx_pid_9b_reg.h
 
 diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
-index 8e251e1d84b4bcbb2ac7229ed38e4c71c57516e9..b3a729d32df1b46d93d68728025dcff477ce2d1a 100644
+index ba59dabeec..6003cfda90 100644
 --- a/sound/soc/codecs/Kconfig
 +++ b/sound/soc/codecs/Kconfig
-@@ -2949,4 +2949,6 @@ config SND_SOC_LPASS_TX_MACRO
+@@ -2998,4 +2998,6 @@ config SND_SOC_LPASS_TX_MACRO
  	select SND_SOC_LPASS_MACRO_COMMON
  	tristate "Qualcomm TX Macro in LPASS(Low Power Audio SubSystem)"
  
@@ -78,10 +56,10 @@ index 8e251e1d84b4bcbb2ac7229ed38e4c71c57516e9..b3a729d32df1b46d93d68728025dcff4
 +
  endmenu
 diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
-index 3d122ace75adee2d9b4584e2357e49ed2a30037d..640d4169b8f5b6c6e5d9224d879c996e9032fe5a 100644
+index 3826f9e4fc..ba41204940 100644
 --- a/sound/soc/codecs/Makefile
 +++ b/sound/soc/codecs/Makefile
-@@ -885,6 +885,7 @@ obj-$(CONFIG_SND_SOC_WSA885X)	+= snd-soc-wsa885x.o
+@@ -893,6 +893,7 @@ obj-$(CONFIG_SND_SOC_WSA885X)	+= snd-soc-wsa885x.o
  obj-$(CONFIG_SND_SOC_ZL38060)	+= snd-soc-zl38060.o
  
  # Amp
@@ -91,7 +69,7 @@ index 3d122ace75adee2d9b4584e2357e49ed2a30037d..640d4169b8f5b6c6e5d9224d879c996e
  obj-$(CONFIG_SND_SOC_SIMPLE_AMPLIFIER)	+= snd-soc-simple-amplifier.o
 diff --git a/sound/soc/codecs/aw87xxx/Kconfig b/sound/soc/codecs/aw87xxx/Kconfig
 new file mode 100644
-index 0000000000000000000000000000000000000000..bd0f208e2cfedb971b0ed4bfbabdeef8ea9c190e
+index 0000000000..bd0f208e2c
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/Kconfig
 @@ -0,0 +1,5 @@
@@ -102,7 +80,7 @@ index 0000000000000000000000000000000000000000..bd0f208e2cfedb971b0ed4bfbabdeef8
 +	  This option enables support for AW87XXX Smart K PA.
 diff --git a/sound/soc/codecs/aw87xxx/Makefile b/sound/soc/codecs/aw87xxx/Makefile
 new file mode 100644
-index 0000000000000000000000000000000000000000..d32f319a5b01491528c5c4c931766992f2bc1155
+index 0000000000..d32f319a5b
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/Makefile
 @@ -0,0 +1,4 @@
@@ -112,7 +90,7 @@ index 0000000000000000000000000000000000000000..d32f319a5b01491528c5c4c931766992
 +
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx.c b/sound/soc/codecs/aw87xxx/aw87xxx.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..eddb016955e91a6beee4b1f3b0b4a9965c800c25
+index 0000000000..eddb016955
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx.c
 @@ -0,0 +1,1457 @@
@@ -1575,7 +1553,7 @@ index 0000000000000000000000000000000000000000..eddb016955e91a6beee4b1f3b0b4a996
 +MODULE_LICENSE("GPL v2");
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx.h b/sound/soc/codecs/aw87xxx/aw87xxx.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..ed052226a003cea1a728d1be0f1bf7405f471561
+index 0000000000..ed052226a0
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx.h
 @@ -0,0 +1,121 @@
@@ -1702,7 +1680,7 @@ index 0000000000000000000000000000000000000000..ed052226a003cea1a728d1be0f1bf740
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.c b/sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..0de7085cb3456cfbbccb2739d6dde5e68e05be60
+index 0000000000..0de7085cb3
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.c
 @@ -0,0 +1,1558 @@
@@ -3266,7 +3244,7 @@ index 0000000000000000000000000000000000000000..0de7085cb3456cfbbccb2739d6dde5e6
 +
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.h b/sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..3a14d9b8af9bc30f098bf25a3e9d0797ad619222
+index 0000000000..3a14d9b8af
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_acf_bin.h
 @@ -0,0 +1,191 @@
@@ -3463,7 +3441,7 @@ index 0000000000000000000000000000000000000000..3a14d9b8af9bc30f098bf25a3e9d0797
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.c b/sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..c400554602785f92ce3be84976759bbddc2efff2
+index 0000000000..c400554602
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.c
 @@ -0,0 +1,515 @@
@@ -3984,7 +3962,7 @@ index 0000000000000000000000000000000000000000..c400554602785f92ce3be84976759bbd
 +}
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.h b/sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..a99c2409e61338fb4ad6c271925524e7a0465893
+index 0000000000..a99c2409e6
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_bin_parse.h
 @@ -0,0 +1,73 @@
@@ -4063,7 +4041,7 @@ index 0000000000000000000000000000000000000000..a99c2409e61338fb4ad6c271925524e7
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_device.c b/sound/soc/codecs/aw87xxx/aw87xxx_device.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..8d7b7b83d694e001b38d0ea1cfc35a452697752a
+index 0000000000..300b8f2d51
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_device.c
 @@ -0,0 +1,977 @@
@@ -4363,9 +4341,9 @@ index 0000000000000000000000000000000000000000..8d7b7b83d694e001b38d0ea1cfc35a45
 +	}
 +	if (enable) {
 +		if (aw87xxx_dev_gpio_is_valid(aw_dev)) {
-+			gpio_set_value_cansleep(aw_dev->rst_gpio, AW_GPIO_LOW_LEVEL);
++			gpiod_set_raw_value_cansleep(gpio_to_desc(aw_dev->rst_gpio), AW_GPIO_LOW_LEVEL);
 +			mdelay(2);
-+			gpio_set_value_cansleep(aw_dev->rst_gpio, AW_GPIO_HIGHT_LEVEL);
++			gpiod_set_raw_value_cansleep(gpio_to_desc(aw_dev->rst_gpio), AW_GPIO_HIGHT_LEVEL);
 +			mdelay(2);
 +			aw_dev->hwen_status = AW_DEV_HWEN_ON;
 +			AW_DEV_LOGI(aw_dev->dev, "hw power on");
@@ -4374,7 +4352,7 @@ index 0000000000000000000000000000000000000000..8d7b7b83d694e001b38d0ea1cfc35a45
 +		}
 +	} else {
 +		if (aw87xxx_dev_gpio_is_valid(aw_dev)) {
-+			gpio_set_value_cansleep(aw_dev->rst_gpio, AW_GPIO_LOW_LEVEL);
++			gpiod_set_raw_value_cansleep(gpio_to_desc(aw_dev->rst_gpio), AW_GPIO_LOW_LEVEL);
 +			mdelay(2);
 +			aw_dev->hwen_status = AW_DEV_HWEN_OFF;
 +			AW_DEV_LOGI(aw_dev->dev, "hw power off");
@@ -5046,7 +5024,7 @@ index 0000000000000000000000000000000000000000..8d7b7b83d694e001b38d0ea1cfc35a45
 +
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_device.h b/sound/soc/codecs/aw87xxx/aw87xxx_device.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..7c85f80a958e6ffaa41b65e9278ae03750ea3479
+index 0000000000..7c85f80a95
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_device.h
 @@ -0,0 +1,149 @@
@@ -5201,7 +5179,7 @@ index 0000000000000000000000000000000000000000..7c85f80a958e6ffaa41b65e9278ae037
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_dsp.c b/sound/soc/codecs/aw87xxx/aw87xxx_dsp.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..93b02e30122d8214715f700faab56f6da81485b3
+index 0000000000..93b02e3012
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_dsp.c
 @@ -0,0 +1,355 @@
@@ -5562,7 +5540,7 @@ index 0000000000000000000000000000000000000000..93b02e30122d8214715f700faab56f6d
 +
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_dsp.h b/sound/soc/codecs/aw87xxx/aw87xxx_dsp.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..7acc4dc0dfd9ba2bb2096083f47aab1a0aa7f4c6
+index 0000000000..7acc4dc0df
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_dsp.h
 @@ -0,0 +1,65 @@
@@ -5633,7 +5611,7 @@ index 0000000000000000000000000000000000000000..7acc4dc0dfd9ba2bb2096083f47aab1a
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_log.h b/sound/soc/codecs/aw87xxx/aw87xxx_log.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..b3bde38a23c67a797415cfa5ff2034ba48281be0
+index 0000000000..b3bde38a23
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_log.h
 @@ -0,0 +1,33 @@
@@ -5672,7 +5650,7 @@ index 0000000000000000000000000000000000000000..b3bde38a23c67a797415cfa5ff2034ba
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_monitor.c b/sound/soc/codecs/aw87xxx/aw87xxx_monitor.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..f580506b27864e68d030f6988613149685c44cfa
+index 0000000000..f580506b27
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_monitor.c
 @@ -0,0 +1,1208 @@
@@ -6886,7 +6864,7 @@ index 0000000000000000000000000000000000000000..f580506b27864e68d030f69886131496
 +
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_monitor.h b/sound/soc/codecs/aw87xxx/aw87xxx_monitor.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..daf9f2bfa09f542ff99fbf8427236ae2acd7fd60
+index 0000000000..daf9f2bfa0
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_monitor.h
 @@ -0,0 +1,96 @@
@@ -6988,7 +6966,7 @@ index 0000000000000000000000000000000000000000..daf9f2bfa09f542ff99fbf8427236ae2
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_pid_18_reg.h b/sound/soc/codecs/aw87xxx/aw87xxx_pid_18_reg.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..74d6548db91e3435299a7700a85463641cc651a0
+index 0000000000..74d6548db9
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_pid_18_reg.h
 @@ -0,0 +1,2315 @@
@@ -9310,7 +9288,7 @@ index 0000000000000000000000000000000000000000..74d6548db91e3435299a7700a8546364
 \ No newline at end of file
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_pid_39_reg.h b/sound/soc/codecs/aw87xxx/aw87xxx_pid_39_reg.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..0dfd9751c39e583f36dcb44cef746bda6ab8d1a0
+index 0000000000..0dfd9751c3
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_pid_39_reg.h
 @@ -0,0 +1,67 @@
@@ -9383,7 +9361,7 @@ index 0000000000000000000000000000000000000000..0dfd9751c39e583f36dcb44cef746bda
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_pid_59_3x9_reg.h b/sound/soc/codecs/aw87xxx/aw87xxx_pid_59_3x9_reg.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..67f73477b892a3c6386a972e7da5edac7a0db58d
+index 0000000000..67f73477b8
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_pid_59_3x9_reg.h
 @@ -0,0 +1,93 @@
@@ -9482,7 +9460,7 @@ index 0000000000000000000000000000000000000000..67f73477b892a3c6386a972e7da5edac
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_pid_59_5x9_reg.h b/sound/soc/codecs/aw87xxx/aw87xxx_pid_59_5x9_reg.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..6a0cae4c49acc800918778688e3daf953017db4d
+index 0000000000..6a0cae4c49
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_pid_59_5x9_reg.h
 @@ -0,0 +1,94 @@
@@ -9582,7 +9560,7 @@ index 0000000000000000000000000000000000000000..6a0cae4c49acc800918778688e3daf95
 +#endif
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_pid_5a_reg.h b/sound/soc/codecs/aw87xxx/aw87xxx_pid_5a_reg.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..020bf5496d013349bd31c0c6b3d9ccc10e8eff22
+index 0000000000..020bf5496d
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_pid_5a_reg.h
 @@ -0,0 +1,4124 @@
@@ -13713,7 +13691,7 @@ index 0000000000000000000000000000000000000000..020bf5496d013349bd31c0c6b3d9ccc1
 \ No newline at end of file
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_pid_60_reg.h b/sound/soc/codecs/aw87xxx/aw87xxx_pid_60_reg.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..7e0eb0795e0da71708d2435949382980cd7a4ebc
+index 0000000000..7e0eb0795e
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_pid_60_reg.h
 @@ -0,0 +1,5246 @@
@@ -18966,7 +18944,7 @@ index 0000000000000000000000000000000000000000..7e0eb0795e0da71708d2435949382980
 \ No newline at end of file
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_pid_76_reg.h b/sound/soc/codecs/aw87xxx/aw87xxx_pid_76_reg.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..13280cdb5b2efe20dc38b8175b890935d54013c8
+index 0000000000..13280cdb5b
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_pid_76_reg.h
 @@ -0,0 +1,1205 @@
@@ -20178,7 +20156,7 @@ index 0000000000000000000000000000000000000000..13280cdb5b2efe20dc38b8175b890935
 \ No newline at end of file
 diff --git a/sound/soc/codecs/aw87xxx/aw87xxx_pid_9b_reg.h b/sound/soc/codecs/aw87xxx/aw87xxx_pid_9b_reg.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..27baeb96ce7ca1a65ff564058e1ec364cadbdae1
+index 0000000000..27baeb96ce
 --- /dev/null
 +++ b/sound/soc/codecs/aw87xxx/aw87xxx_pid_9b_reg.h
 @@ -0,0 +1,81 @@

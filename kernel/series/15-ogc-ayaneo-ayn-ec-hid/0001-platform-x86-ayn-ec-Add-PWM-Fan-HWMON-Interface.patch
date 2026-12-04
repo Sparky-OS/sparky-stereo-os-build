@@ -24,21 +24,21 @@ Signed-off-by: Derek J. Clark <derekjohn.clark@gmail.com>
 (cherry picked from commit 80bf5f211759f2ec4b70cd389475a322bd839d2a)
 
 OGC-tag: FROM-ML
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed (context): MAINTAINERS entry beside the new AXIADO TSADC entry.]
 ---
  MAINTAINERS                   |   6 +
  drivers/platform/x86/Kconfig  |  12 +
  drivers/platform/x86/Makefile |   3 +
- drivers/platform/x86/ayn-ec.c | 520 ++++++++++++++++++++++++++++++++++
+ drivers/platform/x86/ayn-ec.c | 520 ++++++++++++++++++++++++++++++++++++++++++
  4 files changed, 541 insertions(+)
- create mode 100644 drivers/platform/x86/ayn-ec.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 65e8a4b5c90b1bcc408a975d71fc11d4382dc087..0a1c96f0d7291e6b87e8f4c86976111528029c6f 100644
+index 84cb98ef4c..8d7cbf2e4b 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -4508,6 +4508,12 @@ F:	Documentation/devicetree/bindings/spi/axiado,ax3000-spi.yaml
- F:	drivers/spi/spi-axiado.c
- F:	drivers/spi/spi-axiado.h
+@@ -4661,6 +4661,12 @@ F:	Documentation/devicetree/bindings/hwmon/axiado,ax3000-tsadc.yaml
+ F:	Documentation/hwmon/axiado-tsadc.rst
+ F:	drivers/hwmon/axiado-tsadc.c
  
 +AYN PLATFORM EC DRIVER
 +M:	Derek J. Clark <derekjohn.clark@gmail.com>
@@ -50,7 +50,7 @@ index 65e8a4b5c90b1bcc408a975d71fc11d4382dc087..0a1c96f0d7291e6b87e8f4c869761115
  M:	Antheas Kapenekakis <lkml@antheas.dev>
  L:	platform-driver-x86@vger.kernel.org
 diff --git a/drivers/platform/x86/Kconfig b/drivers/platform/x86/Kconfig
-index 35caf4c01f025eb5739454912b4d422aa8f57224..ea7db43d7745675a6617bbe0eb7bb62fa01a9b56 100644
+index b1b2d36e74..31feb28000 100644
 --- a/drivers/platform/x86/Kconfig
 +++ b/drivers/platform/x86/Kconfig
 @@ -330,6 +330,18 @@ config ASUS_TF103C_DOCK
@@ -73,10 +73,10 @@ index 35caf4c01f025eb5739454912b4d422aa8f57224..ea7db43d7745675a6617bbe0eb7bb62f
  	tristate "Ayaneo EC platform control"
  	depends on DMI
 diff --git a/drivers/platform/x86/Makefile b/drivers/platform/x86/Makefile
-index 5f172304abe5895a087902322629e554616f9e9b..5f8c64d7df14d656ee22bc356ba919c47f337afd 100644
+index fbf8c06df6..685aae223e 100644
 --- a/drivers/platform/x86/Makefile
 +++ b/drivers/platform/x86/Makefile
-@@ -40,6 +40,9 @@ obj-$(CONFIG_ASUS_TF103C_DOCK)	+= asus-tf103c-dock.o
+@@ -38,6 +38,9 @@ obj-$(CONFIG_ASUS_TF103C_DOCK)	+= asus-tf103c-dock.o
  obj-$(CONFIG_EEEPC_LAPTOP)	+= eeepc-laptop.o
  obj-$(CONFIG_EEEPC_WMI)		+= eeepc-wmi.o
  
@@ -88,7 +88,7 @@ index 5f172304abe5895a087902322629e554616f9e9b..5f8c64d7df14d656ee22bc356ba919c4
  
 diff --git a/drivers/platform/x86/ayn-ec.c b/drivers/platform/x86/ayn-ec.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..8bd3ed1c69ebbcc8ea82e6b1fc20c391724bbb5d
+index 0000000000..8bd3ed1c69
 --- /dev/null
 +++ b/drivers/platform/x86/ayn-ec.c
 @@ -0,0 +1,520 @@

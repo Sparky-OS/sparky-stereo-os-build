@@ -45,25 +45,26 @@ Each of these cases fails when the behaviour it tests is taken out
 behind the same functions.
 
 Assisted-by: LLM
+[ORDER 606, 7.4 branch: ported to v7.4-rc5: changed (context): amdgpu_dm_plane_test.c grew in 7.4 (new tests where ours were appended; 7.3's atomic_check cases renamed), so our 295 lines of tests stand before the case array and our six cases after 7.4's dm_test_atomic_check_success; same changed lines.]
 ---
- .../tests/amdgpu_dm_connector_test.c          | 403 ++++++++++++++++++
- .../amdgpu_dm/tests/amdgpu_dm_plane_test.c    | 301 +++++++++++++
+ .../amdgpu_dm/tests/amdgpu_dm_connector_test.c     | 403 +++++++++++++++++++++
+ .../display/amdgpu_dm/tests/amdgpu_dm_plane_test.c | 301 +++++++++++++++
  2 files changed, 704 insertions(+)
 
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c b/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c
-index b853ac866..43eb4aaf2 100644
+index 137db42ddb..58a102c293 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_connector_test.c
-@@ -29,6 +29,8 @@
- #include "amdgpu_dm_backlight.h"
+@@ -32,6 +32,8 @@
+ #include "amdgpu_dm_psr.h"
  #include "include/grph_object_id.h"
  #include "inc/core_types.h"
 +#include "inc/link_service.h"
 +#include "mod_info_packet.h"
  #include "amdgpu_dm_kunit_test_helpers.h"
- 
- /* Tests for get_subconnector_type() */
-@@ -5423,6 +5425,399 @@ static void dm_test_connector_can_carry_hdmi(struct kunit *test)
+ #include "inc/link_service.h"
+ #include "inc/resource.h"
+@@ -6892,6 +6894,399 @@ static void dm_test_connector_can_carry_hdmi(struct kunit *test)
  
  #undef CAN_CARRY_HDMI
  
@@ -463,7 +464,7 @@ index b853ac866..43eb4aaf2 100644
  /**
   * dm_test_hdmi_cec_set_edid_no_notifier - Test the no-notifier no-op path
   * @test: The KUnit test context
-@@ -6024,6 +6419,14 @@ static struct kunit_case amdgpu_dm_connector_tests[] = {
+@@ -10533,6 +10928,14 @@ static struct kunit_case amdgpu_dm_connector_tests[] = {
  	KUNIT_CASE(dm_test_sink_signals_hdmi_3d),
  	/* dm_connector_can_carry_hdmi */
  	KUNIT_CASE(dm_test_connector_can_carry_hdmi),
@@ -479,11 +480,11 @@ index b853ac866..43eb4aaf2 100644
  	KUNIT_CASE(dm_test_hdmi_cec_set_edid_no_notifier),
  	/* amdgpu_dm_s3_handle_hdmi_cec */
 diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_plane_test.c b/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_plane_test.c
-index 23ac8ae41..8c859bee5 100644
+index 1f5ee7a0d7..087c6b1ab5 100644
 --- a/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_plane_test.c
 +++ b/drivers/gpu/drm/amd/display/amdgpu_dm/tests/amdgpu_dm_plane_test.c
-@@ -3024,6 +3024,301 @@ static void dm_test_plane_destroy_state_minimal(struct kunit *test)
- 	amdgpu_dm_plane_drm_plane_destroy_state(plane, &dm_plane_state->base);
+@@ -3238,6 +3238,301 @@ static void dm_test_plane_init_creates_color_pipeline(struct kunit *test)
+ 	KUNIT_EXPECT_NOT_NULL(test, plane->color_pipeline_property);
  }
  
 +/* Frame-sequential stereo: one eye per frame from a side by side frame */
@@ -784,10 +785,10 @@ index 23ac8ae41..8c859bee5 100644
  static struct kunit_case amdgpu_dm_plane_test_cases[] = {
  	/* amdgpu_dm_plane_is_video_format() */
  	KUNIT_CASE(dm_test_plane_is_video_format_known_video),
-@@ -3096,6 +3391,12 @@ static struct kunit_case amdgpu_dm_plane_test_cases[] = {
- 	KUNIT_CASE(dm_test_atomic_check_helper_failure),
- 	KUNIT_CASE(dm_test_atomic_check_color_pipeline_conflict),
- 	KUNIT_CASE(dm_test_atomic_check_scaling_failure),
+@@ -3304,6 +3599,12 @@ static struct kunit_case amdgpu_dm_plane_test_cases[] = {
+ 	KUNIT_CASE(dm_test_atomic_check_missing_crtc_state),
+ 	KUNIT_CASE(dm_test_atomic_check_rejects),
+ 	KUNIT_CASE(dm_test_atomic_check_success),
 +	KUNIT_CASE(dm_test_atomic_check_frame_sequential_cursor),
 +	/* amdgpu_dm_plane_check_frame_sequential() */
 +	KUNIT_CASE(dm_test_plane_check_frame_sequential),
@@ -796,7 +797,4 @@ index 23ac8ae41..8c859bee5 100644
 +	KUNIT_CASE(dm_test_plane_fill_frame_sequential),
  	/* amdgpu_dm_plane_panic_flush() */
  	KUNIT_CASE(dm_test_panic_flush_no_dc_state),
- 	/* amdgpu_dm_plane_drm_plane_reset() */
--- 
-2.53.0
-
+ 	KUNIT_CASE(dm_test_panic_flush_disables_dcc),
