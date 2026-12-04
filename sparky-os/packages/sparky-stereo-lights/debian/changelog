@@ -8,8 +8,9 @@ sparky-stereo-lights (0.2.1) unstable; urgency=medium
     nothing. Before, the first login wrote the setting off for a person who had
     set it on (the review's case preset-open-dark).
   * An account whose OpenRGB already had "Load Profile on Open" on when the entry first met it starts on "As OpenRGB's
-    own setting says", shown so on the settings page; read once through OpenRGB's server (FirstRunRead), and nothing is
-    written to OpenRGB until it is known: a failed read is tried again at the next connection, and an act of the session
+    own setting says", shown so on the settings page; read once through OpenRGB's server (FirstRunRead, written false at
+    the first meeting and true when the read succeeds), and nothing is written to OpenRGB until it is known: a failed read,
+    or an OpenRGB older than 1.0 at the first login, is read again at the next connection, and an act of the session
     waits for it. A setting that could not be read or set stays said in the pop-up until a later read or write succeeds
     (ten languages); before, opening the pop-up took the sentence away, so a failure at login was never seen.
   * "On" is what a person sees: a device running an effect (a mode with no colours of its own, random colours, or a

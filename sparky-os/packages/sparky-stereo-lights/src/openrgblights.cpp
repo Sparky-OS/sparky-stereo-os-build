@@ -964,16 +964,23 @@ void OpenRgbLights::firstRun()
 {
     // The first time the entry meets OpenRGB: a person who had already set OpenRGB's own Load Profile on Open keeps it, and
     // the entry starts on "As OpenRGB's own setting says". Read only, through OpenRGB's server; nothing is written to OpenRGB
-    // until it is known. Not a first run: the person chose on the settings page, or 0.2.0 ran (RestoredFor, LastState).
+    // until it is known. Not a first run: the person chose on the settings page, or 0.2.0 ran (its RestoredFor or LastState in
+    // an account without FirstRunRead). This version writes FirstRunRead, false until the read succeeds, before its own
+    // RestoredFor: a read that got no answer, or an OpenRGB older than 1.0, is read again at the next connection.
     KConfigGroup group = settings();
     if (group.readEntry("FirstRunRead", false)) {
         return;
     }
-    if (EntrySettings::instance()->lightsAtLoginChosen() || group.hasKey("RestoredFor") || group.hasKey("LastState")) {
+    const bool met = group.hasKey("FirstRunRead");
+    if (EntrySettings::instance()->lightsAtLoginChosen() || (!met && (group.hasKey("RestoredFor") || group.hasKey("LastState")))) {
         group.writeEntry("FirstRunRead", true);
         group.sync();
         followPendingAct();
         return;
+    }
+    if (!met) {
+        group.writeEntry("FirstRunRead", false);
+        group.sync();
     }
     if (m_protocol < 6 || m_firstRead) {
         return; // an OpenRGB older than 1.0 has no settings to read; the entry writes nothing to it either
