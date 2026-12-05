@@ -23,7 +23,13 @@ BASE = '11.0~repack-1'
 STEREO = BASE + '+stereo3d1'
 NEXT = STEREO + '+lc1'
 DECLARE = '1.8.0-1'
-PRESERVE = ('*.h', 'WIDL and WRC also preprocess shared headers and reject filename-less line directives; preserve their exact inputs')
+PRESERVE = (
+    '--preserve-source', '*.h',
+    'WIDL and WRC also preprocess shared headers and reject filename-less line directives; preserve their exact inputs',
+    '--preserve-source', 'dlls/user32/tests/sysparams.c',
+    'Wine 11.0 has a comment line inside the TEST_NONCLIENTMETRICS_REG macro; without it GCC records the macro '
+    'body without the space the comment gave, so the lean file is refused (a test; Debian configures --disable-tests)',
+)
 ENTRIES = [
     'Sparky Stereo OS on Debian\'s Wine 11.0: the stereo patches ported to Wine 11.0\'s shared client surfaces '
     '(debian/patches/stereo3d/0001 to 0007): the client window of a window declared full side by side holds both '
@@ -101,7 +107,7 @@ def main():
     for message in ENTRIES[1:]:
         subprocess.run(['dch', '--date', date, '--append', message], cwd=source, env=env, check=True)
     subprocess.run([sys.executable, '-m', 'lean.debian_prepare', str(source), NEXT, '--toolkit', str(toolkit),
-                    '--build-dependency', 'bubblewrap', '--preserve-source', *PRESERVE], env=env, check=True)
+                    '--build-dependency', 'bubblewrap', *PRESERVE], env=env, check=True)
     subprocess.run([sys.executable, str(recipe / 'sync-control.py'), str(source)], env=env, check=True)
     reproducible.normalize_tree(source, stamp)
 
