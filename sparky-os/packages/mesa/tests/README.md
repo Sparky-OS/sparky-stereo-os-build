@@ -150,3 +150,9 @@ Run it under Valgrind's memcheck (`--error-exitcode=99 --undef-value-errors=no`)
 `old` repeats the stereo module's write into the freed display before its repair, `late` withdraws the declaration after Qt dropped the child's sub-surface without that write, `fixed` withdraws on the child window's own Hide event.
 Build with `c++ -fPIC -std=c++17 qt-declared-child-hideshow.cpp $(pkg-config --cflags --libs Qt6Widgets wayland-client wayland-egl egl gl stereo-declare) -lpthread` and run `qt-declared-child-hideshow old|late|fixed CYCLES` with `QT_QPA_PLATFORM=wayland`; it prints `DONE cycles=N declarations=N withdrawals=N freed-writes=N`.
 Qt 6.11 keeps a hidden child's `wl_surface` and destroys only its `wl_subsurface`: read `WAYLAND_DEBUG=client` before saying the surface was destroyed.
+
+## A failed EGL window surface on Wayland (queue row 837, patch 0048)
+
+`egl-wayland-failed-surface.c` makes `eglCreateWindowSurface` fail after Mesa wrapped `wp_presentation` on the surface's queue: it takes Mesa's calls of `wl_proxy_create_wrapper` and `wl_proxy_wrapper_destroy` itself (linked with `-rdynamic`), refuses the `zwp_linux_dmabuf_v1` wrapper during that one call, counts the presentation wrappers made and destroyed and reads libwayland's messages.
+Build with `cc -O2 -Wall -Wextra -Werror -rdynamic egl-wayland-failed-surface.c $(pkg-config --cflags --libs wayland-client wayland-egl egl) -ldl` and run it in a fresh compositor that offers `wp_presentation` (`kwin_wayland --virtual`).
+Exit 0: the failed creation and an ordinary surface each released their wrapper; 1: a wrapper was left (libwayland: "queue 'mesa egl surface queue' destroyed while proxies still attached"); 77: the failure cannot be placed after the wrapper on that driver (the software path binds no `zwp_linux_dmabuf_v1`, so llvmpipe without a render node is 77, never a pass).

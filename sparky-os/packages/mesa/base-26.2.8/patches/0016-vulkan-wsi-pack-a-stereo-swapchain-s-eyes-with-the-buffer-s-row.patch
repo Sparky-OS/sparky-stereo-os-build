@@ -1,0 +1,26 @@
+From 47d1a108f99acb234233509789c6baa35b756284 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Thu, 15 Oct 2026 17:37:22 -0300
+Subject: [PATCH] vulkan/wsi: pack a stereo swapchain's eyes with the buffer's
+ row pitch
+
+The copy of the two eyes into the presentation buffer set the buffer's row
+length to the packed width, but the buffer's rows are as long as its
+linear stride, which can be longer. Each eye then landed on the wrong rows,
+and on RADV the window showed diagonal stripes of both eyes on Wayland and
+on X11. Keep the row length the buffer has.
+
+Fixes: 570745249df ("vulkan/wsi: add compositor-gated stereo swapchains")
+Assisted-by: Claude Opus 5.5 via Claude Code
+--- a/src/vulkan/wsi/wsi_common.c
++++ b/src/vulkan/wsi/wsi_common.c
+@@ -2964,9 +2964,7 @@ wsi_cmd_blit_image_to_buffer(VkCommandBu
+       VkBufferImageCopy copies[2] = { buffer_image_copy, buffer_image_copy };
+       const uint32_t half_width = info->create.extent.width / 2;
+       const uint32_t cpp = vk_format_get_blocksize(info->create.format);
+-      copies[0].bufferRowLength = info->create.extent.width;
+       copies[1].bufferOffset = (VkDeviceSize) half_width * cpp;
+-      copies[1].bufferRowLength = info->create.extent.width;
+       copies[1].imageSubresource.baseArrayLayer = 1;
+       wsi->CmdCopyImageToBuffer(cmd_buffer,
+                                 image->stereo_image,

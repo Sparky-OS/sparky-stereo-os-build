@@ -1,0 +1,123 @@
+diff --git a/src/gallium/frontends/dri/loader_dri3_helper.c b/src/gallium/frontends/dri/loader_dri3_helper.c
+index bca948f2985..a2c65cee114 100644
+--- a/src/gallium/frontends/dri/loader_dri3_helper.c
++++ b/src/gallium/frontends/dri/loader_dri3_helper.c
+@@ -297,6 +297,16 @@ dri3_update_max_num_back(struct loader_dri3_drawable *draw)
+    }
+ }
+ 
++static void
++dri3_set_drawable_size(struct loader_dri3_drawable *draw, int width, int height)
++{
++   draw->geometry_width = width;
++   draw->geometry_height = height;
++   draw->width = width;
++   draw->height = height;
++   draw->vtable->set_drawable_size(draw, width, height);
++}
++
+ void
+ loader_dri3_set_swap_interval(struct loader_dri3_drawable *draw, int interval)
+ {
+@@ -460,6 +470,8 @@ loader_dri3_drawable_init(xcb_connection_t *conn,
+    }
+ 
+    draw->screen = get_screen_for_root(draw->conn, reply->root);
++   draw->geometry_width = reply->width;
++   draw->geometry_height = reply->height;
+    draw->width = reply->width;
+    draw->height = reply->height;
+    draw->depth = reply->depth;
+@@ -494,9 +506,7 @@ dri3_handle_present_event(struct loader_dri3_drawable *draw,
+          return false;
+       }
+ 
+-      draw->width = ce->width;
+-      draw->height = ce->height;
+-      draw->vtable->set_drawable_size(draw, draw->width, draw->height);
++      dri3_set_drawable_size(draw, ce->width, ce->height);
+       dri_invalidate_drawable(draw->dri_drawable);
+       break;
+    }
+@@ -1791,6 +1801,8 @@ dri3_update_drawable(struct loader_dri3_drawable *draw)
+          mtx_unlock(&draw->mtx);
+          return false;
+       }
++      draw->geometry_width = geom_reply->width;
++      draw->geometry_height = geom_reply->height;
+       draw->width = geom_reply->width;
+       draw->height = geom_reply->height;
+       draw->depth = geom_reply->depth;
+@@ -2205,6 +2217,9 @@ loader_dri3_get_buffers(struct dri_drawable *driDrawable,
+    if (!dri3_update_drawable(draw))
+       return false;
+ 
++   draw->vtable->set_drawable_size(draw, draw->geometry_width,
++                                   draw->geometry_height);
++
+    dri3_update_max_num_back(draw);
+ 
+    /* Free no longer needed back buffers */
+@@ -2301,7 +2316,10 @@ loader_dri3_update_drawable_geometry(struct loader_dri3_drawable *draw)
+    geom_reply = xcb_get_geometry_reply(draw->conn, geom_cookie, NULL);
+ 
+    if (geom_reply) {
+-      bool changed = draw->width != geom_reply->width || draw->height != geom_reply->height;
++      bool changed = draw->geometry_width != geom_reply->width ||
++                     draw->geometry_height != geom_reply->height;
++      draw->geometry_width = geom_reply->width;
++      draw->geometry_height = geom_reply->height;
+       draw->width = geom_reply->width;
+       draw->height = geom_reply->height;
+       if (changed) {
+diff --git a/src/gallium/frontends/dri/loader_dri3_helper.h b/src/gallium/frontends/dri/loader_dri3_helper.h
+index 26f138d1b83..7d2559c8db9 100644
+--- a/src/gallium/frontends/dri/loader_dri3_helper.h
++++ b/src/gallium/frontends/dri/loader_dri3_helper.h
+@@ -120,6 +120,8 @@ struct loader_dri3_drawable {
+    xcb_drawable_t drawable;
+    xcb_window_t window;
+    xcb_xfixes_region_t region;
++   int geometry_width;
++   int geometry_height;
+    int width;
+    int height;
+    int depth;
+diff --git a/src/glx/dri3_glx.c b/src/glx/dri3_glx.c
+index 9ebde0d543f..daf54b7238b 100644
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -95,7 +95,14 @@ static void
+ glx_dri3_set_drawable_size(struct loader_dri3_drawable *draw,
+                            int width, int height)
+ {
+-   /* Nothing to do */
++   struct dri3_drawable *pdraw = loader_drawable_to_dri3_drawable(draw);
++
++   if (pdraw->base.stereo && pdraw->base.dri_drawable &&
++       pdraw->base.dri_drawable->base.stereo_active &&
++       glx_x11_stereo_support_version(pdraw->base.psc->dpy,
++                                      pdraw->base.psc->scr) >= 3 &&
++       width <= INT_MAX / 2)
++      draw->width = 2 * width;
+ }
+ 
+ static bool
+@@ -378,6 +385,8 @@ dri3_flush_swap_buffers(struct dri_drawable *driDrawable, void *loaderPrivate)
+ 
+    psc = (struct dri3_screen *) pdraw->base.psc;
+ 
++   glx_activate_stereo(pdraw);
++
+    (void) __glXInitialize(psc->base.dpy);
+    loader_dri3_swapbuffer_barrier(draw);
+ }
+@@ -408,6 +417,8 @@ dri3_swap_buffers(__GLXDRIdrawable *pdraw, int64_t target_msc, int64_t divisor,
+    struct dri3_drawable *priv = (struct dri3_drawable *) pdraw;
+    unsigned flags = __DRI2_FLUSH_DRAWABLE;
+ 
++   glx_activate_stereo(priv);
++
+    if (flush)
+       flags |= __DRI2_FLUSH_CONTEXT;
+ 

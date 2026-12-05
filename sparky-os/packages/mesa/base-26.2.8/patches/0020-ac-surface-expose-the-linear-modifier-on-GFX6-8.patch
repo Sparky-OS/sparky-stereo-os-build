@@ -1,0 +1,211 @@
+From 4d9dc3b2976b0a4f8d232b8a716352c9e39da9d0 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 23 Oct 2026 23:18:17 -0300
+Subject: [PATCH 20/23] ac/surface: expose the linear modifier on GFX6-8
+
+GFX6-8 had no format modifiers at all, so a buffer whose layout is
+linear, such as the video surfaces UVD decodes into, could only be
+shared with DRM_FORMAT_MOD_INVALID. DRM_FORMAT_MOD_LINEAR means the same
+on every generation, so list it, and only it, for these chips, and give
+a surface created with it the linear aligned layout whatever tiling the
+driver asks for. The tiled GFX6-8 modifiers are not added here.
+
+The modifier test skips GFX6-8 in the GFX9+ layout checks and checks
+instead that linear is the only modifier listed and that its layout is
+the one a linear surface without a modifier gets.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/amd/common/ac_surface.c               |  15 ++-
+ src/amd/common/ac_surface_modifier_test.c | 122 ++++++++++++++++++++++
+ 2 files changed, 134 insertions(+), 3 deletions(-)
+
+diff --git a/src/amd/common/ac_surface.c b/src/amd/common/ac_surface.c
+index 77efb8da..bce97f02 100644
+--- a/src/amd/common/ac_surface.c
++++ b/src/amd/common/ac_surface.c
+@@ -281,12 +281,12 @@ bool ac_is_modifier_supported(const struct radeon_info *info,
+        (util_format_get_blocksizebits(format) > 64 && modifier != DRM_FORMAT_MOD_LINEAR))
+       return false;
+ 
+-   if (info->gfx_level < GFX9)
+-      return false;
+-
+    if(modifier == DRM_FORMAT_MOD_LINEAR)
+       return true;
+ 
++   if (info->gfx_level < GFX9)
++      return false;
++
+    /* GFX8 may need a different modifier for each plane */
+    if (info->gfx_level < GFX9 && util_format_get_num_planes(format) > 1)
+       return false;
+@@ -661,6 +661,11 @@ bool ac_get_supported_modifiers(const struct radeon_info *info,
+       ADD_MOD(DRM_FORMAT_MOD_LINEAR)
+       break;
+    }
++   case GFX6:
++   case GFX7:
++   case GFX8:
++      ADD_MOD(DRM_FORMAT_MOD_LINEAR)
++      break;
+    default:
+       break;
+    }
+@@ -1419,6 +1424,10 @@ static int gfx6_compute_surface(struct ac_addrlib *addrlib, const struct radeon_
+ 
+    compressed = surf->blk_w == 4 && surf->blk_h == 4;
+ 
++   /* Linear is the only modifier before GFX9. */
++   if (surf->modifier == DRM_FORMAT_MOD_LINEAR)
++      mode = RADEON_SURF_MODE_LINEAR_ALIGNED;
++
+    /* MSAA requires 2D tiling. */
+    if (config->info.samples > 1)
+       mode = RADEON_SURF_MODE_2D;
+diff --git a/src/amd/common/ac_surface_modifier_test.c b/src/amd/common/ac_surface_modifier_test.c
+index e9dd6867..e22c4f89 100644
+--- a/src/amd/common/ac_surface_modifier_test.c
++++ b/src/amd/common/ac_surface_modifier_test.c
+@@ -482,6 +482,114 @@ static void run_modifier_test(struct u_vector *test_entries, const char *name,
+    ac_addrlib_destroy(addrlib);
+ }
+ 
++static void run_gfx6_modifier_test(const char *name, const struct radeon_info *info)
++{
++   struct ac_addrlib *addrlib = ac_addrlib_create(info, NULL);
++   assert(addrlib);
++
++   const struct ac_modifier_options options = {
++      .dcc = true,
++      .dcc_retile = true,
++   };
++
++   enum pipe_format formats[] = {
++      PIPE_FORMAT_R8_UNORM,
++      PIPE_FORMAT_R8G8_UNORM,
++      PIPE_FORMAT_R16_UNORM,
++      PIPE_FORMAT_R16G16_UNORM,
++      PIPE_FORMAT_B8G8R8A8_UNORM,
++      PIPE_FORMAT_R10G10B10A2_UNORM,
++      PIPE_FORMAT_R16G16B16A16_UNORM,
++      PIPE_FORMAT_R32G32B32A32_FLOAT,
++   };
++   const unsigned dims[][2] = {
++      {1, 1},
++      {960, 540},
++      {1920, 1080},
++      {1366, 768},
++      {3840, 2160},
++      {233, 938},
++   };
++
++   for (unsigned j = 0; j < ARRAY_SIZE(formats); ++j) {
++      uint64_t modifiers[4];
++      unsigned mod_count = ARRAY_SIZE(modifiers);
++
++      /* Linear is the only modifier before GFX9. */
++      ac_get_supported_modifiers(info, &options, formats[j], &mod_count, modifiers);
++      assert(mod_count == 1);
++      assert(modifiers[0] == DRM_FORMAT_MOD_LINEAR);
++      assert(!ac_is_modifier_supported(info, &options, formats[j],
++                                       AMD_FMT_MOD |
++                                       AMD_FMT_MOD_SET(TILE, AMD_FMT_MOD_TILE_GFX9_64K_S) |
++                                       AMD_FMT_MOD_SET(TILE_VERSION, AMD_FMT_MOD_TILE_VER_GFX9)));
++
++      unsigned bpe = util_format_get_blocksize(formats[j]);
++
++      for (unsigned i = 0; i < ARRAY_SIZE(dims); ++i) {
++         struct ac_surf_config config = (struct ac_surf_config) {
++            .info = (struct ac_surf_info) {
++               .width = dims[i][0],
++               .height = dims[i][1],
++               .depth = 1,
++               .samples = 1,
++               .storage_samples = 1,
++               .levels = 1,
++               .num_channels = util_format_get_nr_components(formats[j]),
++               .array_size = 1
++            },
++            .blk_w = 1,
++            .blk_h = 1,
++            .bpe = bpe,
++            .modifier = DRM_FORMAT_MOD_LINEAR,
++         };
++
++         /* A driver asks for the default tiling; the modifier wins. */
++         struct radeon_surf surf;
++         int r = ac_compute_surface(addrlib, info, &config, RADEON_SURF_MODE_2D, &surf);
++         assert(!r);
++
++         assert(surf.is_linear);
++         assert(surf.modifier == DRM_FORMAT_MOD_LINEAR);
++         assert(!surf.meta_size && !surf.num_meta_levels);
++         assert(!surf.cmask_size && !surf.fmask_size);
++         assert(ac_surface_get_nplanes(&surf) == 1);
++
++         /* The same layout as a linear surface without a modifier, such as
++          * the linear video surfaces radeonsi shares. */
++         config.modifier = DRM_FORMAT_MOD_INVALID;
++         struct radeon_surf linear;
++         r = ac_compute_surface(addrlib, info, &config, RADEON_SURF_MODE_LINEAR_ALIGNED, &linear);
++         assert(!r);
++
++         assert(linear.is_linear);
++         assert(surf.surf_size == linear.surf_size);
++         assert(surf.total_size == linear.total_size);
++         assert(surf.alignment_log2 == linear.alignment_log2);
++         assert(surf.u.legacy.level[0].nblk_x == linear.u.legacy.level[0].nblk_x);
++         assert(surf.u.legacy.level[0].nblk_y == linear.u.legacy.level[0].nblk_y);
++         assert(surf.u.legacy.level[0].slice_size_dw == linear.u.legacy.level[0].slice_size_dw);
++         assert(ac_surface_get_plane_stride(info->gfx_level, &surf, 0, 0) ==
++                ac_surface_get_plane_stride(info->gfx_level, &linear, 0, 0));
++
++         /* An importer gives the exporter's pitch back. */
++         assert(ac_surface_override_offset_stride(info, &surf, 1, 1, 0,
++                                                  linear.u.legacy.level[0].nblk_x));
++         assert(surf.u.legacy.level[0].nblk_x == linear.u.legacy.level[0].nblk_x);
++      }
++   }
++
++   /* No modifiers for depth/stencil and compressed formats. */
++   unsigned mod_count = 0;
++   ac_get_supported_modifiers(info, &options, PIPE_FORMAT_Z32_FLOAT, &mod_count, NULL);
++   assert(mod_count == 0);
++   ac_get_supported_modifiers(info, &options, PIPE_FORMAT_DXT1_RGB, &mod_count, NULL);
++   assert(mod_count == 0);
++
++   ac_addrlib_destroy(addrlib);
++   printf("%s: linear modifier OK\n", name);
++}
++
+ static int compare_test_entry(const void *a, const void *b)
+ {
+    return memcmp(a, b, sizeof(struct test_entry));
+@@ -517,9 +625,23 @@ int main()
+ 
+       get_radeon_info(&info, &ac_surface_fake_devices[i]);
+ 
++      if (info.gfx_level < GFX9)
++         continue;
++
+       run_modifier_test(&test_entries, ac_surface_fake_devices[i].name, &info);
+    }
+ 
++   static const char *gfx6_devices[] = {"pitcairn", "bonaire", "stoney", "polaris10", "polaris12"};
++   for (unsigned i = 0; i < ARRAY_SIZE(gfx6_devices); ++i) {
++      struct ac_surface_fake_device dev = {gfx6_devices[i], gfx6_devices[i]};
++      struct radeon_info info = { .drm_major = 0 };
++
++      get_radeon_info(&info, &dev);
++      assert(info.gfx_level < GFX9);
++
++      run_gfx6_modifier_test(gfx6_devices[i], &info);
++   }
++
+    qsort(u_vector_tail(&test_entries),
+          u_vector_length(&test_entries),
+          sizeof(struct test_entry),
+-- 
+2.53.0
+

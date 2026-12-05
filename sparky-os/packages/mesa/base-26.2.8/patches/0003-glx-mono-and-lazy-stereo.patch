@@ -1,0 +1,425 @@
+--- a/src/gallium/frontends/dri/dri2.c
++++ b/src/gallium/frontends/dri/dri2.c
+@@ -192,7 +192,7 @@
+    struct dri_screen *screen = drawable->screen;
+    struct pipe_resource templ;
+    bool alloc_depthstencil = false;
+-   const bool stereo = drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK;
++   const bool stereo = drawable->base.stereo_active;
+    unsigned i, j;
+    const __DRIimageLoaderExtension *image = screen->image.loader;
+    /* Image specific variables */
+@@ -509,7 +509,7 @@
+ {
+    const __DRIimageLoaderExtension *image = drawable->screen->image.loader;
+ 
+-   if (drawable->stereo_target) {
++   if (drawable->base.stereo_active && drawable->stereo_target) {
+       if (drawable->stvis.samples > 1) {
+          dri_pipe_blit(ctx->st->pipe,
+                        drawable->textures[ST_ATTACHMENT_BACK_LEFT],
+--- a/src/gallium/frontends/dri/drisw.c
++++ b/src/gallium/frontends/dri/drisw.c
+@@ -149,7 +149,7 @@
+    int x, y;
+ 
+    get_drawable_info(drawable, &x, &y, &drawable->w, &drawable->h);
+-   if (drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK)
++   if (drawable->base.stereo_active)
+       drawable->w /= 2;
+ }
+ 
+@@ -237,7 +237,7 @@
+    struct dri_context *ctx = dri_get_current();
+    struct dri_screen *screen = drawable->screen;
+    struct pipe_resource *ptex;
+-   const bool stereo = drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK;
++   const bool stereo = drawable->base.stereo_active;
+ 
+    if (!ctx)
+       return;
+@@ -409,7 +409,7 @@
+    bool resized;
+    unsigned i;
+    enum pipe_format stereo_format = PIPE_FORMAT_NONE;
+-   const bool stereo = drawable->stvis.buffer_mask & ST_ATTACHMENT_BACK_RIGHT_MASK;
++   const bool stereo = drawable->base.stereo_active;
+    const __DRIimageLoaderExtension *image = screen->image.loader;
+    struct __DRIimageList images;
+    bool imported_buffers = true;
+--- a/src/gallium/include/frontend/api.h
++++ b/src/gallium/include/frontend/api.h
+@@ -246,6 +246,8 @@
+     */
+    struct pipe_frontend_screen *fscreen;
+ 
++   bool stereo_active;
++
+    /**
+     * The visual of the framebuffer.
+     */
+--- a/src/glx/dri3_glx.c
++++ b/src/glx/dri3_glx.c
+@@ -76,6 +76,7 @@
+ 
+ #include "dri_common.h"
+ #include "dri3_priv.h"
++#include "dri_drawable.h"
+ #include "loader.h"
+ #include "x11_dri3.h"
+ #include "loader_dri_helper.h"
+@@ -180,6 +181,30 @@
+                    (unsigned char *)&layout, 1);
+ }
+ 
++static void
++glx_activate_stereo(struct dri3_drawable *pdraw)
++{
++   XWindowAttributes attributes;
++
++   if (pdraw->stereo_declared || !pdraw->base.dri_drawable ||
++       !pdraw->base.dri_drawable->base.stereo_active ||
++       !pdraw->base.stereo)
++      return;
++
++   if (!XGetWindowAttributes(pdraw->base.psc->dpy, pdraw->base.xDrawable,
++                             &attributes) || attributes.width <= 0 ||
++       attributes.width > INT_MAX / 2)
++      return;
++
++   glx_declare_stereo(pdraw->base.psc->dpy, pdraw->base.xDrawable);
++   if (glx_x11_stereo_support_version(pdraw->base.psc->dpy,
++                                      pdraw->base.psc->scr) < 3)
++      XResizeWindow(pdraw->base.psc->dpy, pdraw->base.xDrawable,
++                    2 * attributes.width, attributes.height);
++   XSync(pdraw->base.psc->dpy, False);
++   pdraw->stereo_declared = true;
++}
++
+ static __GLXDRIdrawable *
+ dri3_create_drawable(struct glx_screen *base, XID xDrawable,
+                      GLXDrawable drawable, int type,
+@@ -200,20 +225,6 @@
+    pdraw->base.psc = &psc->base;
+    pdraw->base.stereo = config_base->stereoMode && (type & GLX_WINDOW_BIT);
+ 
+-   if (config_base->stereoMode && (type & GLX_WINDOW_BIT)) {
+-      XWindowAttributes attributes;
+-
+-      if (XGetWindowAttributes(base->dpy, xDrawable, &attributes) &&
+-          attributes.width > 0 && attributes.width <= INT_MAX / 2) {
+-         glx_declare_stereo(base->dpy, xDrawable);
+-         /* from declaration version 3 the compositor doubles the X11 window */
+-         if (glx_x11_stereo_support_version(base->dpy, base->scr) < 3)
+-            XResizeWindow(base->dpy, xDrawable, 2 * attributes.width,
+-                          attributes.height);
+-         XSync(base->dpy, False);
+-      }
+-   }
+-
+    has_multibuffer = base->display->has_multibuffer;
+ 
+    (void) __glXInitialize(psc->base.dpy);
+@@ -331,6 +342,8 @@
+ 
+    psc = (struct dri3_screen *) pdraw->base.psc;
+ 
++   glx_activate_stereo(pdraw);
++
+    (void) __glXInitialize(psc->base.dpy);
+ 
+    loader_dri3_flush(draw, __DRI2_FLUSH_DRAWABLE, __DRI2_THROTTLE_FLUSHFRONT);
+--- a/src/glx/dri3_priv.h
++++ b/src/glx/dri3_priv.h
+@@ -89,6 +89,7 @@
+ struct dri3_drawable {
+    __GLXDRIdrawable base;
+    struct loader_dri3_drawable loader_drawable;
++   bool stereo_declared;
+ 
+    /* LIBGL_SHOW_FPS support */
+    uint64_t previous_ust;
+--- a/src/glx/dri_common.c
++++ b/src/glx/dri_common.c
+@@ -227,12 +227,6 @@
+       }
+    }
+    for (m = configs; m; m = m->next) {
+-      tail->next = createDriMode(m, driConfigs);
+-      if (tail->next == NULL)
+-         continue;
+-
+-      tail = tail->next;
+-
+       if (stereo_supported && !have_stereo && !m->stereoMode) {
+          struct glx_config stereo = *m;
+ 
+@@ -242,6 +236,12 @@
+          if (tail->next)
+             tail = tail->next;
+       }
++
++      tail->next = createDriMode(m, driConfigs);
++      if (tail->next == NULL)
++         continue;
++
++      tail = tail->next;
+    }
+ 
+    return head.next;
+--- a/src/glx/drisw_glx.c
++++ b/src/glx/drisw_glx.c
+@@ -33,6 +33,7 @@
+ #include <dlfcn.h>
+ #include "dri_common.h"
+ #include "drisw_priv.h"
++#include "dri_drawable.h"
+ #ifdef HAVE_LIBDRM
+ #include "dri3_priv.h"
+ #endif
+@@ -481,6 +482,32 @@
+    free(pdp);
+ }
+ 
++static void
++drisw_activate_stereo(struct drisw_drawable *pdraw)
++{
++   XWindowAttributes attributes;
++   Display *dpy = pdraw->base.psc->dpy;
++
++   if (pdraw->stereo_declared || !pdraw->base.dri_drawable ||
++       !pdraw->base.dri_drawable->base.stereo_active ||
++       !pdraw->base.stereo)
++      return;
++
++   if (!XGetWindowAttributes(dpy, pdraw->base.xDrawable, &attributes) ||
++       attributes.width <= 0 || attributes.width > INT_MAX / 2)
++      return;
++
++   unsigned long layout = 3;
++   Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False);
++   XChangeProperty(dpy, pdraw->base.xDrawable, atom, XA_CARDINAL, 32,
++                   PropModeReplace, (unsigned char *)&layout, 1);
++   if (glx_x11_stereo_support_version(dpy, pdraw->base.psc->scr) < 3)
++      XResizeWindow(dpy, pdraw->base.xDrawable, 2 * attributes.width,
++                    attributes.height);
++   XSync(dpy, False);
++   pdraw->stereo_declared = true;
++}
++
+ static __GLXDRIdrawable *
+ driswCreateDrawable(struct glx_screen *base, XID xDrawable,
+                     GLXDrawable drawable, int type,
+@@ -491,7 +518,6 @@
+    unsigned depth;
+    struct drisw_screen *psc = (struct drisw_screen *) base;
+    Display *dpy = psc->base.dpy;
+-   unsigned drawable_width = 0, drawable_height = 0;
+ 
+    xcb_connection_t *conn = XGetXCBConnection(dpy);
+    xcb_generic_error_t *error;
+@@ -499,8 +525,6 @@
+    xcb_get_geometry_reply_t *reply = xcb_get_geometry_reply(conn, cookie, &error);
+    if (reply) {
+       depth = reply->depth;
+-      drawable_width = reply->width;
+-      drawable_height = reply->height;
+    }
+    free(reply);
+    if (!reply || error)
+@@ -539,19 +563,6 @@
+       pdp->xDepth = depth;
+    }
+ 
+-   if (config->base.stereoMode && (type & GLX_WINDOW_BIT) &&
+-       drawable_width > 0 && drawable_width <= INT_MAX / 2) {
+-      unsigned long layout = 3;
+-      Atom atom = XInternAtom(dpy, "_KDE_NET_WM_STEREO_CONTENT", False);
+-
+-      XChangeProperty(dpy, xDrawable, atom, XA_CARDINAL, 32,
+-                      PropModeReplace, (unsigned char *)&layout, 1);
+-      /* from declaration version 3 the compositor doubles the X11 window */
+-      if (glx_x11_stereo_support_version(dpy, base->scr) < 3)
+-         XResizeWindow(dpy, xDrawable, 2 * drawable_width, drawable_height);
+-      XSync(dpy, False);
+-   }
+-
+    pdp->swapInterval = dri_get_initial_swap_interval(psc->base.frontend_screen);
+    /* Create a new drawable */
+    pdp->base.dri_drawable = dri_create_drawable(psc->base.frontend_screen, config->driConfig, !(type & GLX_WINDOW_BIT), pdp);
+@@ -587,6 +598,7 @@
+       CALL_Flush(GET_DISPATCH(), ());
+    }
+ 
++   drisw_activate_stereo((struct drisw_drawable *)pdraw);
+    driSwapBuffers(pdraw->dri_drawable);
+ 
+    return 0;
+--- a/src/glx/drisw_priv.h
++++ b/src/glx/drisw_priv.h
+@@ -50,6 +50,7 @@
+    XShmSegmentInfo shminfo;
+    int xDepth;
+    int swapInterval;
++   bool stereo_declared;
+ };
+ 
+ #endif
+--- a/src/glx/glx_pbuffer.c
++++ b/src/glx/glx_pbuffer.c
+@@ -37,6 +37,7 @@
+ #include <string.h>
+ #include <limits.h>
+ #include "glxextensions.h"
++#include "dri_drawable.h"
+ 
+ #include <X11/Xlib-xcb.h>
+ #include <xcb/xproto.h>
+@@ -347,7 +348,9 @@
+          }
+ 
+ #if defined(GLX_DIRECT_RENDERING) && !defined(GLX_USE_APPLEGL)
+-         if (pdraw != NULL && pdraw->stereo && attribute == GLX_WIDTH)
++         if (pdraw != NULL && pdraw->stereo && pdraw->dri_drawable &&
++             pdraw->dri_drawable->base.stereo_active &&
++             attribute == GLX_WIDTH)
+             *value /= 2;
+ #endif
+ 
+--- a/src/glx/glxcmds.c
++++ b/src/glx/glxcmds.c
+@@ -845,7 +845,7 @@
+    MATCH_MINIMUM(maxPbufferPixels);
+    MATCH_MINIMUM(samples);
+ 
+-   MATCH_DONT_CARE(stereoMode);
++   MATCH_MINIMUM(stereoMode);
+    MATCH_EXACT(level);
+ 
+    MATCH_MASK(drawableType);
+--- a/src/glx/glxext.c
++++ b/src/glx/glxext.c
+@@ -129,22 +129,24 @@
+ glx_add_stereo_configs(bool stereo_supported, struct glx_config *modes, int count)
+ {
+    struct glx_config *m;
+-   bool have_stereo = false;
+ 
+    if (!stereo_supported)
+       return;
+ 
+-   for (m = modes; m; m = m->next) {
+-      if (m->stereoMode)
+-         have_stereo = true;
+-   }
+-   if (have_stereo)
+-      return;
+-
+    m = modes;
+    for (int i = 0; i < count; i++, m = m->next) {
+-      if (m->doubleBufferMode)
++      if (m->doubleBufferMode && !m->stereoMode) {
++         struct glx_config *stereo = malloc(sizeof(*stereo));
++
++         if (!stereo)
++            continue;
++
++         *stereo = *m;
++         stereo->next = m->next;
+          m->stereoMode = GL_TRUE;
++         m->next = stereo;
++         m = stereo;
++      }
+    }
+ }
+ 
+--- a/src/mesa/main/buffers.c
++++ b/src/mesa/main/buffers.c
+@@ -75,9 +75,12 @@
+       /* A window system framebuffer */
+       mask = BUFFER_BIT_FRONT_LEFT; /* always have this */
+       if (fb->Visual.stereoMode) {
+-         mask |= BUFFER_BIT_FRONT_RIGHT;
+-         if (fb->Visual.doubleBufferMode) {
+-            mask |= BUFFER_BIT_BACK_LEFT | BUFFER_BIT_BACK_RIGHT;
++         if (fb->Visual.doubleBufferMode)
++            mask |= BUFFER_BIT_BACK_LEFT;
++         if (fb->stereo_active) {
++            mask |= BUFFER_BIT_FRONT_RIGHT;
++            if (fb->Visual.doubleBufferMode)
++               mask |= BUFFER_BIT_BACK_RIGHT;
+          }
+       }
+       else if (fb->Visual.doubleBufferMode) {
+@@ -261,6 +264,13 @@
+           (buf >= GL_COLOR_ATTACHMENT0 && buf <= GL_COLOR_ATTACHMENT31);
+ }
+ 
++static bool
++draw_buffer_uses_right_eye(GLenum buffer)
++{
++   return buffer == GL_RIGHT || buffer == GL_FRONT_RIGHT ||
++          buffer == GL_BACK_RIGHT || buffer == GL_FRONT_AND_BACK;
++}
++
+ /**
+  * Called by glDrawBuffer() and glNamedFramebufferDrawBuffer().
+  * Specify which renderbuffer(s) to draw into for the first color output.
+@@ -299,6 +309,9 @@
+       destMask = 0x0;
+    }
+    else {
++      if (fb->Visual.stereoMode && draw_buffer_uses_right_eye(buffer))
++         fb->stereo_active = true;
++
+       const GLbitfield supportedMask
+          = supported_buffer_bitmask(ctx, fb);
+       destMask = draw_buffer_enum_to_bitmask(ctx, buffer);
+@@ -434,6 +447,15 @@
+    GLbitfield usedBufferMask, supportedMask;
+    GLbitfield destMask[MAX_DRAW_BUFFERS];
+ 
++   if (fb->Visual.stereoMode) {
++      for (output = 0; output < n; output++) {
++         if (draw_buffer_uses_right_eye(buffers[output])) {
++            fb->stereo_active = true;
++            break;
++         }
++      }
++   }
++
+    FLUSH_VERTICES(ctx, 0, GL_COLOR_BUFFER_BIT);
+ 
+    if (!no_error) {
+@@ -949,6 +971,9 @@
+       srcBuffer = BUFFER_NONE;
+    }
+    else {
++      if (fb->Visual.stereoMode && draw_buffer_uses_right_eye(buffer))
++         fb->stereo_active = true;
++
+       /* general case / window-system framebuffer */
+       if (!no_error &&_mesa_is_gles3(ctx) &&
+           !is_legal_es3_readbuffer_enum(buffer))
+--- a/src/mesa/main/mtypes.h
++++ b/src/mesa/main/mtypes.h
+@@ -2646,6 +2646,8 @@
+     */
+    struct gl_config Visual;
+ 
++   bool stereo_active;
++
+    /**
+     * Size of frame buffer in pixels. If there are no attachments, then both
+     * of these are 0.
+--- a/src/mesa/state_tracker/st_manager.c
++++ b/src/mesa/state_tracker/st_manager.c
+@@ -1284,6 +1284,8 @@
+    case BUFFER_BACK_LEFT:
+    case BUFFER_FRONT_RIGHT:
+    case BUFFER_BACK_RIGHT:
++      stfb->stereo_active = true;
++      stfb->drawable->stereo_active = true;
+       break;
+    default:
+       return false;
