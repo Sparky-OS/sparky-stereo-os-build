@@ -1,0 +1,26 @@
+# The headset stream at 60 pictures a second: KRdp +stereo3d16 and KPipeWire +stereo3d13 (rows 1034, 1036, 1070, 1072)
+
+The Flat Headset's stream from the desktop (KRdp's headset channel, fed by KWin's screencast through KPipeWire) reached about 40 of 60 pictures a second.
+Row 1034 measured where they went: KPipeWire dropped one frame in three to a whole-millisecond rate limit, and KWin's pacer sent about 55 of 60 (that one is KWin +stereo3d72's, in `../kwin/`).
+
+KPipeWire 6.7.4-1+stereo3d13, on row 192's staged +12 (`kpipewire/`):
+
+- `r1072-0001`: upstream c1ae0bdd ("VAAPI: give scale_vaapi an explicit output colour standard", pStrikeZ 73), backported into the encoder that serves H.264 and HEVC, in place of ORDER 740's HEVC-only standard, which made Mesa's VA frontend convert the desktop's transfer (row 1072);
+- `r1072-0002`: HEVC signals gamma 2.2, the transfer its samples carry (row 1072; the label is the lane's reading, not a recorded design);
+- `r1034-0001`: the maximum frame rate kept in nanoseconds with a frame of credit, so a 60 Hz screencast keeps every frame (row 1034).
+
+KRdp 6.7.4-1+stereo3d16, on the published +15 (`krdp/`):
+
+- `order762-paired-tracking` and `order762-local-pose-recovery`: row 762's pose receiver and its local recovery, unchanged from the unpublished +stereo3d14 (they equal commits 47f570b5 and d7702dba of the joined tree, branch order1034-krdp-successor of row 1034's KRdp clone);
+- `r1070-0001`: the headset channel keeps HEVC when the graphics capabilities arrive after the receiver's answer (row 1070);
+- `r1034-0001`: upstream fe003738 ("VideoStream: Stop waiting for acknowledgements the client suspended", Yury MonZon, BUG 520260, KRdp master), on both of the edition's send paths;
+- krdp Depends `libkpipewirerecord6 (>= 6.7.4-1+stereo3d13)` and Breaks `kwin-common (<< 4:6.7.4-2+stereo3d72)`: the stream needs both for 60 pictures a second ("A dependency a designed feature needs is a Depends").
+
+The joined tree builds and passes KRdp's 14 tests with GCC 16.2.0 (`QT_QPA_PLATFORM=offscreen`); the package build runs with `nocheck`, as row 927's did.
+
+    SOURCE=kpipewire SOURCE_DATE_EPOCH=... next-source.sh ROW192_KPIPEWIRE_STAGE OUT
+    SOURCE=krdp SOURCE_DATE_EPOCH=... next-source.sh R1204B_POOL_KRDP OUT
+    SOURCE=... SPARKY_BUILD_IMAGE=... BUILD_NAME_PREFIX=... build.sh WORK OUT PREVIOUS_DEBS REPO ARCHIVE EXTRA SIBLINGS PREVIOUS_SIBLINGS
+
+SOURCE_DATE_EPOCH is the last commit touching this folder. KPipeWire is built first: KRdp's build installs its +13 from EXTRA and offers it to the link gate as a sibling, with the published +11 as the previous sibling.
+Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738.

@@ -1,0 +1,43 @@
+Description: HEVC: signal the transfer the samples carry, gamma 2.2
+ Both HEVC encoders keep the desktop's own transfer (the VA-API graph names
+ gamma 2.2 as its output transfer, and swscale converts no transfer), but the
+ stream's VUI said BT.709. Signal gamma 2.2 (ITU-T H.273 table 3,
+ TransferCharacteristics 4), so a receiver that manages colour reads the
+ samples as what they are; a receiver that shows the samples as they are is
+ unchanged. Row 1072; the label is the lane's reading, not a recorded design.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 1072)
+Forwarded: no
+Last-Update: 2026-12-05
+Assisted-by: Claude Opus 5.5
+---
+ src/h26xvaapiencoder.cpp | 2 +-
+ src/hevcencoder.cpp      | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/h26xvaapiencoder.cpp b/src/h26xvaapiencoder.cpp
+index a86cb19..8f1a421 100644
+--- a/src/h26xvaapiencoder.cpp
++++ b/src/h26xvaapiencoder.cpp
+@@ -173,7 +173,7 @@ bool H26xVAAPIEncoder::initialize(const QSize &size)
+         m_avCodecContext->profile = 1; // HEVC Main
+         m_avCodecContext->colorspace = AVCOL_SPC_BT709;
+         m_avCodecContext->color_primaries = AVCOL_PRI_BT709;
+-        m_avCodecContext->color_trc = AVCOL_TRC_BT709;
++        m_avCodecContext->color_trc = AVCOL_TRC_GAMMA22; // the desktop's own transfer, kept by the conversion above
+         m_avCodecContext->color_range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+     } else switch (m_profile) {
+     case H264Profile::Baseline:
+diff --git a/src/hevcencoder.cpp b/src/hevcencoder.cpp
+index c94a184..bad8724 100644
+--- a/src/hevcencoder.cpp
++++ b/src/hevcencoder.cpp
+@@ -31,7 +31,7 @@ bool HEVCEncoder::initialize(const QSize &size)
+     m_avCodecContext->pix_fmt = AV_PIX_FMT_YUV420P;
+     m_avCodecContext->colorspace = AVCOL_SPC_BT709;
+     m_avCodecContext->color_primaries = AVCOL_PRI_BT709;
+-    m_avCodecContext->color_trc = AVCOL_TRC_BT709;
++    m_avCodecContext->color_trc = AVCOL_TRC_GAMMA22; // swscale keeps the desktop's gamma 2.2
+     m_avCodecContext->color_range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+     m_avCodecContext->profile = 1; // Main, never advertise SCC without a qualified encoder.
+     m_avCodecContext->time_base = {1, 1000};

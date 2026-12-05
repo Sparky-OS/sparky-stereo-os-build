@@ -1,0 +1,214 @@
+Description: Recover local pose delivery in the still paired RDP session
+Author: Daniel Campos Ramos
+Origin: vendor
+Forwarded: no
+Last-Update: 2026-11-22
+
+diff --git a/autotests/stereotracking/CMakeLists.txt b/autotests/stereotracking/CMakeLists.txt
+index af7c32a..cb34bbe 100644
+--- a/autotests/stereotracking/CMakeLists.txt
++++ b/autotests/stereotracking/CMakeLists.txt
+@@ -22,3 +22,6 @@ add_test(NAME PoseStateTest COMMAND PoseStateTest)
+ add_executable(SessionTest SessionTest.cpp ../../src/stereotracking/Session.cpp ../../src/stereotracking/PoseState.cpp ../../src/stereotracking/ClockSync.cpp ../../src/stereotracking/Geometry.cpp ../../src/stereotracking/Protocol.cpp)
+ target_include_directories(SessionTest PRIVATE ../../src/stereotracking)
+ add_test(NAME SessionTest COMMAND SessionTest)
++add_executable(ConsumerRecoveryTest ConsumerRecoveryTest.cpp ../../src/stereotracking/PoseState.cpp ../../src/stereotracking/ClockSync.cpp ../../src/stereotracking/Geometry.cpp ../../src/stereotracking/Protocol.cpp)
++target_include_directories(ConsumerRecoveryTest PRIVATE ../../src/stereotracking)
++add_test(NAME ConsumerRecoveryTest COMMAND ConsumerRecoveryTest)
+diff --git a/autotests/stereotracking/ConsumerRecoveryTest.cpp b/autotests/stereotracking/ConsumerRecoveryTest.cpp
+new file mode 100644
+index 0000000..fc6ae80
+--- /dev/null
++++ b/autotests/stereotracking/ConsumerRecoveryTest.cpp
+@@ -0,0 +1,75 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: BSD-2-Clause
++#include "PoseState.h"
++#include <bit>
++#include <cstdlib>
++#include <iostream>
++using namespace KRdp;
++using namespace KRdp::StereoTracking;
++static void check(bool value, const char *message)
++{
++    if (!value) { std::cerr << message << '\n'; std::exit(1); }
++}
++struct Consumer : StereoPoseConsumer {
++    bool online = true, connected = false;
++    unsigned registrations = 0, poses = 0;
++    StereoPose last;
++    bool available() const noexcept override { return connected; }
++    TrackingReason unavailableReason() const noexcept override { return TrackingReason::TrackerUnavailable; }
++    bool registerSource(const TrackingSource &) noexcept override { ++registrations; return connected = online; }
++    void submitPose(const StereoPose &pose) noexcept override { check(connected, "delivery while disconnected"); ++poses; last = pose; }
++    void invalidateSource(const TrackingSource &, TrackingReason) noexcept override {}
++    void unregisterSource(const TrackingSource &) noexcept override { connected = false; }
++};
++static TrackingGrant grant()
++{
++    TrackingGrant g;
++    g.peerToken = 7; g.remoteInputApproved = true; g.active = std::make_shared<std::atomic_bool>(true);
++    g.source.source[0] = 1; g.source.session[0] = 2; g.source.lease[0] = 3; g.source.output[0] = 4; g.source.seat = "test";
++    return g;
++}
++static Message pose(uint64_t sequence, uint64_t now, bool turned)
++{
++    Message p{Type::Pose, 7, sequence, now, std::vector<uint8_t>(32)};
++    auto put = [&](size_t off, uint32_t v) { for (int i=0; i<4; ++i) p.payload[off+i] = uint8_t(v >> (i*8)); };
++    const float q[4] = {turned ? .51291716F : .5F, turned ? .48674019F : .5F, turned ? -.48674019F : -.5F, turned ? .51291716F : .5F};
++    for (int i=0;i<4;++i) put(i*4,std::bit_cast<uint32_t>(q[i]));
++    p.payload[16]=15; p.payload[18]=3; put(20,3); put(24,1); put(28,1);
++    return p;
++}
++static ClockSync clockAt(uint64_t now)
++{
++    ClockSync clock;
++    for (int i=0;i<8;++i) check(clock.addExchange(now+i,now+i,now+i,now+i), "clock exchange");
++    return clock;
++}
++int main()
++{
++    Consumer sink; auto g=grant(); PoseState state(g,7,7,15,1,sink);
++    uint64_t now=1000000000,sequence=1;
++    auto clock=clockAt(now);
++    check(state.accept(pose(sequence++,now+10,false),clock,now+10), "initial pose");
++    check(state.accept(pose(sequence++,now+20,true),clock,now+20), "turned pose");
++    const auto orientation=sink.last.orientation;
++    for (unsigned cycle=0;cycle<20;++cycle) {
++        now+=1000000000; sink.online=false; sink.connected=false;
++        state.tick(now);
++        check(state.state()==TrackingState::Unavailable && state.reason()==TrackingReason::TrackerUnavailable, "lost consumer must be unavailable, not terminal or active");
++        check(!state.latest()->orientationValid, "lost consumer must invalidate latest pose");
++        const auto attempts=sink.registrations;
++        for (unsigned i=1;i<1000;++i) state.tick(now+i*1000000ULL);
++        check(sink.registrations==attempts, "reconnect rate exceeds one per second");
++        now+=30000000000ULL; sink.online=true; state.tick(now);
++        check(sink.connected, "local delivery must reconnect automatically");
++        clock=clockAt(now);
++        const auto before=sink.poses;
++        for (unsigned i=1;i<=3;++i) state.accept(pose(sequence++,now+i*1000000,true),clock,now+i*1000000);
++        check(sink.poses==before+1 && state.state()==TrackingState::Active, "three fresh poses recover delivery");
++        check(sink.last.orientation==orientation && sink.last.origin==1, "recovery must preserve recenter basis and origin");
++    }
++    sink.online=false; sink.connected=false; state.tick(++now);
++    g.active->store(false); const auto attempts=sink.registrations;
++    state.tick(now+1000000000); state.tick(now+2000000000);
++    check(state.state()==TrackingState::Stopped && sink.registrations==attempts, "revocation must stop retries");
++    std::cout << "PASS 20 outages, bounded reconnect rate, three fresh samples, unchanged recenter basis, revoke\n";
++}
+diff --git a/autotests/stereotracking/SessionTest.cpp b/autotests/stereotracking/SessionTest.cpp
+index dc9a214..8702b61 100644
+--- a/autotests/stereotracking/SessionTest.cpp
++++ b/autotests/stereotracking/SessionTest.cpp
+@@ -135,6 +135,28 @@ int main()
+     check(!refused.receive(wire, start), "refused source must fail");
+     check(sent.back().type == Type::Status && sent.back().epoch == 0,
+           "rejection before SELECT must use epoch zero so the phone can read its reason");
++    struct ReturningConsumer : Consumer {
++        bool online = false, connected = false;
++        bool available() const noexcept override { return connected; }
++        TrackingReason unavailableReason() const noexcept override { return TrackingReason::TrackerUnavailable; }
++        bool registerSource(const TrackingSource &) noexcept override { ++registered; return connected = online; }
++    } returning;
++    auto recoveryGrant = grant();
++    Session recovery(recoveryGrant, 7, {}, 25, returning, writer, start);
++    check(recovery.receive(wire, start) && !recovery.closed(), "missing runtime must retain the authenticated channel");
++    status.epoch = 25;
++    check(recovery.receive(encode(status), start), "recovery channel acknowledgement");
++    recovery.tick(start);
++    check(!recovery.closed() && recovery.reason() == TrackingReason::TrackerUnavailable, "missing runtime must be reported without closing pose DVC");
++    Message response{Type::ClockResponse, 25, 2, 0, std::vector<uint8_t>(24)};
++    put(response.payload, 0, start, 8); put(response.payload, 8, start, 8); put(response.payload, 16, start, 8);
++    check(recovery.receive(encode(response), start), "clock remains live during local outage");
++    returning.online = true;
++    recovery.tick(start + 1000000000);
++    check(returning.connected && !recovery.closed(), "runtime reconnect must retain pose DVC");
++    recoveryGrant.active->store(false);
++    recovery.tick(start + 1000000001);
++    check(recovery.closed(), "recovery never overrides revocation");
+     Consumer unsupported;
+     Session rate(grant(), 7, {120, 15, 1}, 20, unsupported, writer, start);
+     check(!rate.receive(wire, start) && rate.closed() && unsupported.registered == 0, "unavailable rate must fail without substitution");
+diff --git a/src/stereotracking/PoseState.cpp b/src/stereotracking/PoseState.cpp
+index b5dee62..ab28ccc 100644
+--- a/src/stereotracking/PoseState.cpp
++++ b/src/stereotracking/PoseState.cpp
+@@ -66,6 +66,10 @@ bool PoseState::accept(const Message &message, const ClockSync &clock, uint64_t
+     }
+     if (!m_registered || m_state == TrackingState::Error || m_state == TrackingState::Stopped)
+         return false;
++    if (!m_consumer.available()) {
++        invalidate(TrackingState::Unavailable, TrackingReason::TrackerUnavailable);
++        return false;
++    }
+     const auto pose = decodePose(message);
+     if (!pose || message.epoch != m_epoch || (m_lastSequence && message.sequence <= *m_lastSequence) || pose->sensor != m_sensor
+         || pose->mounting != m_mounting) {
+@@ -129,6 +133,10 @@ bool PoseState::accept(const Message &message, const ClockSync &clock, uint64_t
+     m_reason = TrackingReason::None;
+     m_recovery = 0;
+     m_consumer.submitPose(result);
++    if (!m_consumer.available()) {
++        invalidate(TrackingState::Unavailable, TrackingReason::TrackerUnavailable);
++        return false;
++    }
+     return true;
+ }
+ void PoseState::tick(uint64_t now)
+@@ -137,7 +145,19 @@ void PoseState::tick(uint64_t now)
+         stop(TrackingReason::PermissionDenied);
+         return;
+     }
+-    if (!m_registered || m_state == TrackingState::Stopped || m_state == TrackingState::Error || m_needRecenter || !m_lastCapture)
++    if (m_state == TrackingState::Stopped || m_state == TrackingState::Error)
++        return;
++    if (!m_consumer.available() || (!m_registered && m_reason == TrackingReason::TrackerUnavailable)) {
++        invalidate(TrackingState::Unavailable, TrackingReason::TrackerUnavailable);
++        // Keep the authenticated DVC and recenter basis. Only local delivery is
++        // reopened; no old sample is replayed and revocation still stops retries.
++        if (!m_lastReconnect || now - *m_lastReconnect >= 1000000000ULL) {
++            m_lastReconnect = now;
++            m_registered = m_consumer.registerSource(m_grant.source);
++        }
++        return;
++    }
++    if (!m_registered || m_needRecenter || !m_lastCapture)
+         return;
+     const auto age = now >= *m_lastCapture ? now - *m_lastCapture : 0;
+     if (age >= 250000000)
+diff --git a/src/stereotracking/PoseState.h b/src/stereotracking/PoseState.h
+index e2ec066..6c6af7e 100644
+--- a/src/stereotracking/PoseState.h
++++ b/src/stereotracking/PoseState.h
+@@ -51,5 +51,6 @@ private:
+     std::optional<uint64_t> m_lastCapture;
+     uint64_t m_origin = 1;
+     unsigned m_recovery = 0;
++    std::optional<uint64_t> m_lastReconnect;
+ };
+ }
+diff --git a/src/stereotracking/Session.cpp b/src/stereotracking/Session.cpp
+index 39da509..a13b65f 100644
+--- a/src/stereotracking/Session.cpp
++++ b/src/stereotracking/Session.cpp
+@@ -85,7 +85,8 @@ bool Session::message(const Message &msg, uint64_t now)
+             || (m_options.rate != 30 && m_options.rate != 60 && m_options.rate != 90 && m_options.rate != 120))
+             return fail(TrackingReason::NoSensor, now);
+         m_pose = std::make_unique<PoseState>(m_grant, m_peer, m_epoch, m_options.sensor, m_options.mounting, m_consumer);
+-        if (m_pose->state() != TrackingState::Pending)
++        if (m_pose->state() != TrackingState::Pending
++            && !(m_pose->state() == TrackingState::Unavailable && m_pose->reason() == TrackingReason::TrackerUnavailable))
+             return fail(m_pose->reason(), now);
+         std::vector<uint8_t> p(64);
+         std::copy(m_grant.source.session.begin(), m_grant.source.session.end(), p.begin());
+@@ -145,10 +146,6 @@ void Session::tick(uint64_t now)
+         fail(TrackingReason::PermissionDenied, now);
+         return;
+     }
+-    if (!m_consumer.available()) {
+-        fail(TrackingReason::TrackerUnavailable, now);
+-        return;
+-    }
+     if ((!m_pose || !m_acknowledged) && now - m_started > 5000000000) {
+         fail(TrackingReason::PeerDisconnected, now);
+         return;

@@ -1,0 +1,88 @@
+Description: VideoStream: Stop waiting for acknowledgements the client suspended
+ A client can set queueDepth in RDPGFX_FRAME_ACKNOWLEDGE_PDU to
+ SUSPEND_FRAME_ACKNOWLEDGEMENT to stop acknowledging frames until it sends a
+ regular acknowledgement again. Frames sent after that stayed pending forever,
+ the in-flight window filled up and no more frames were submitted: the picture
+ froze while input kept working. The Windows App on Android does this after
+ about 20 frames.
+ .
+ Do not track sent frames as pending while acknowledgements are suspended.
+ .
+ Backported to the edition's KRdp 6.7.4 (row 1034): the member sits after the
+ edition's frame queue fields, and the edition's sender has two places that
+ track a sent frame (sendFrameH264 and sendFrameProgressive), so both skip the
+ insertion while acknowledgements are suspended; upstream's single sendFrame
+ has one.
+Author: Yury MonZon <yurymonzon@gmail.com>
+Origin: backport, https://invent.kde.org/plasma/krdp/-/commit/fe0037384404b74895bff5a5f4cf411a62f1c712
+Bug-KDE: https://bugs.kde.org/show_bug.cgi?id=520260
+Applied-Upstream: KRdp master, commit fe0037384404b74895bff5a5f4cf411a62f1c712 (in no release tag on 2026-12-05)
+Last-Update: 2026-12-05
+---
+ src/VideoStream.cpp | 18 +++++++++++++++---
+ 1 file changed, 15 insertions(+), 3 deletions(-)
+
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 27813ba7..3b5e4643 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -156,7 +156,7 @@ public:
+     quint64 droppedFrames = 0;
+     bool preferNewest = qEnvironmentVariableIntValue("KRDP_KEEP_LATE_FRAMES") == 0;
+     QSet<uint32_t> pendingFrames;
+-
++    bool frameAcknowledgementSuspended = false;
+     std::mutex pendingFramesMutex;
+ 
+     std::atomic_uint32_t requestedRefreshMilliHz = 60000;
+@@ -467,6 +467,7 @@ void VideoStream::close()
+     {
+         std::lock_guard lock(d->pendingFramesMutex);
+         d->pendingFrames.clear();
++        d->frameAcknowledgementSuspended = false;
+     }
+     {
+         std::lock_guard lock(d->frameQueueMutex);
+@@ -702,6 +703,7 @@ uint32_t VideoStream::onCapsAdvertise(const RDPGFX_CAPS_ADVERTISE_PDU *capsAdver
+         destroySurface();
+         std::lock_guard lock(d->pendingFramesMutex);
+         d->pendingFrames.clear();
++        d->frameAcknowledgementSuspended = false;
+     }
+ 
+     auto capsSets = capsAdvertise->capsSets;
+@@ -804,6 +806,12 @@ uint32_t VideoStream::onFrameAcknowledge(const RDPGFX_FRAME_ACKNOWLEDGE_PDU *fra
+ 
+     std::lock_guard lock(d->pendingFramesMutex);
+ 
++    d->frameAcknowledgementSuspended = frameAcknowledge->queueDepth == SUSPEND_FRAME_ACKNOWLEDGEMENT;
++    if (d->frameAcknowledgementSuspended) {
++        d->pendingFrames.clear();
++        return CHANNEL_RC_OK;
++    }
++
+     auto itr = d->pendingFrames.constFind(id);
+     if (itr == d->pendingFrames.cend()) {
+         qCWarning(KRDP) << "Got frame acknowledge for an unknown frame";
+@@ -1025,7 +1033,9 @@ void VideoStream::sendFrameH264(const VideoFrame &frame)
+ 
+     {
+         std::lock_guard lock(d->pendingFramesMutex);
+-        d->pendingFrames.insert(frameId);
++        if (!d->frameAcknowledgementSuspended) {
++            d->pendingFrames.insert(frameId);
++        }
+     }
+ 
+     RDPGFX_START_FRAME_PDU startFramePdu;
+@@ -1136,7 +1146,9 @@ void VideoStream::sendFrameProgressive(const VideoFrame &frame)
+ 
+     {
+         std::lock_guard lock(d->pendingFramesMutex);
+-        d->pendingFrames.insert(frameId);
++        if (!d->frameAcknowledgementSuspended) {
++            d->pendingFrames.insert(frameId);
++        }
+     }
+ 
+     RDPGFX_START_FRAME_PDU startFramePdu;

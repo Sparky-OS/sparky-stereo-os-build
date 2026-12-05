@@ -1,0 +1,48 @@
+Description: VAAPI: give scale_vaapi an explicit output colour standard
+ The VAAPI filter only sets out_range. Without a colour matrix ffmpeg passes
+ VAProcColorStandardNone to the driver, and Intel's iHD driver then uses its
+ default colour space and ignores the requested range. Use the BT.709 matrix
+ and primaries and gamma 2.2 for the transfer, which is what the desktop
+ content is encoded with; ffmpeg calls it bt470m.
+ .
+ Backported to the edition's KPipeWire 6.7.4 (row 1072): upstream changes the
+ H.264 VA-API encoder; here one encoder serves H.264 and HEVC, and the
+ colour standard replaces the HEVC-only one of the edition's ORDER 740 patch,
+ whose out_color_transfer=bt709 made Mesa's VA frontend convert the
+ desktop's transfer (the background 20,24,28 left the encoder as Y 29 U 131
+ V 126 instead of Y 23 U 130 V 126).
+Author: pStrikeZ 73 <m3te0r7@gmail.com>
+Origin: backport, https://invent.kde.org/plasma/kpipewire/-/commit/c1ae0bddfb2ae677e04d59eb6b8948133a85bea6
+Applied-Upstream: KPipeWire master, commit c1ae0bddfb2ae677e04d59eb6b8948133a85bea6
+Last-Update: 2026-12-05
+---
+ src/h26xvaapiencoder.cpp | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/src/h26xvaapiencoder.cpp b/src/h26xvaapiencoder.cpp
+index 3c5e0ea..a86cb19 100644
+--- a/src/h26xvaapiencoder.cpp
++++ b/src/h26xvaapiencoder.cpp
+@@ -99,8 +99,20 @@ bool H26xVAAPIEncoder::initialize(const QSize &size)
+     outputs->next = nullptr;
+ 
+     const auto colorRange = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? "full"s : "limited"s;
+-    const auto colorSpace = m_hevc ? ":out_color_matrix=bt709:out_color_primaries=bt709:out_color_transfer=bt709"s : ""s;
+-    auto filterGraph = std::format("hwmap=mode=direct:derive_device=vaapi,scale_vaapi=format=nv12:mode=fast:out_range={}{}", colorRange, colorSpace);
++    // Without an explicit colour standard ffmpeg passes VAProcColorStandardNone and drivers
++    // such as iHD ignore out_range. RDP clients decode AVC420 as BT.709.
++    // The transfer stays the desktop's own gamma 2.2: naming another one (bt709) makes Mesa's
++    // VA frontend convert the transfer and lifts the dark tones.
++    auto filterGraph = std::format(
++        "hwmap=mode=direct:"
++        "derive_device=vaapi,scale_vaapi=format=nv12:"
++        "mode=fast:"
++        "out_range={}:"
++        "out_color_matrix=bt709:"
++        "out_color_primaries=bt709:"
++        // ffmpeg's name for gamma 2.2
++        "out_color_transfer=bt470m",
++        colorRange);
+ 
+     if (m_produce->stereoPacking() != PipeWireBaseEncodedStream::StereoPacking::SideBySide) {
+         const bool fullTopBottom = m_produce->stereoPacking() == PipeWireBaseEncodedStream::StereoPacking::TopBottom;
