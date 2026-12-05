@@ -11,5 +11,8 @@ plasma-stereo-vr-home (0.2.0) unstable; urgency=medium
     exclusive, the pointer's finder and limiter, the installed headers).
   * The proof rig's switches (VRH_*) are each named once in KWin's log
     when set, the home reads no other name, and the README lists them.
+  * Build-Depends libdrm-dev: KWin's CMake package (KWinConfig.cmake) finds
+    Libdrm, and kwin-dev +stereo3d71, as Debian's kwin-dev, does not depend
+    on libdrm-dev.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 05 Dec 2026 04:49:34 +0000

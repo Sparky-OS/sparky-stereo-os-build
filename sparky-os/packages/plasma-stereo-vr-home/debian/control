@@ -3,7 +3,7 @@ Section: kde
 Priority: optional
 Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Standards-Version: 4.7.4
-Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, gettext, kwin-dev (>= 4:6.7.4-2+stereo3d71~), kwin-dev (<< 4:6.7.5~), libkf6i18n-dev, ninja-build, pkgconf, qt6-base-dev, qt6-declarative-dev, qt6-quick3d-dev, sparky-stereo-problems (>= 0.2.4)
+Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, gettext, kwin-dev (>= 4:6.7.4-2+stereo3d71~), kwin-dev (<< 4:6.7.5~), libdrm-dev, libkf6i18n-dev, ninja-build, pkgconf, qt6-base-dev, qt6-declarative-dev, qt6-quick3d-dev, sparky-stereo-problems (>= 0.2.4)
 Rules-Requires-Root: no
 Homepage: https://sparkylinux.org
 Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
