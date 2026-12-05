@@ -1,0 +1,140 @@
+From 07835439edc68a485d9d515e5fc61c01827f3886 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 5 Dec 2026 01:11:24 -0300
+Subject: [PATCH] effect: give SceneView's stereo limits the output's display
+ factor
+
+SceneView.stereoSunk and stereoPopped were the person's limits scaled to the view's width
+(StereoDepth::sunkLimit(int)), without the factor StereoDepth gives each display (libstereo-policy's depth of a
+headset panel, a television or an anaglyph output against the reference monitor). Every other layer of the desktop
+on such an output (windows, popups, notifications) keeps the output's limits; a scene effect drawn there read
+another depth. Now they are StereoDepth::sunkLimit(output) and poppedLimit(output), in pixels of one eye's view.
+On an output without a factor (no physical size, no override) the values do not change (testGeometryAndLimits).
+
+testLimitsFollowTheDisplay: a display override of twice and three times the reference depths; the view's limits
+follow it (fails before this change: 10 and 4 scaled to the view instead of 20 and 12).
+
+Found by row 1092 (queue row 1094).
+
+Assisted-by: Claude Opus 5.5
+
+Origin: vendor, Sparky Stereo OS (row 1092, Plasma Stereo VR Home)
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-05
+
+---
+ .../integration/effects/quick_stereo_test.cpp | 36 +++++++++++++++++++
+ src/effect/quickeffect.cpp                    |  6 ++--
+ src/effect/quickeffect.h                      |  6 ++++
+ 3 files changed, 46 insertions(+), 2 deletions(-)
+
+diff --git a/autotests/integration/effects/quick_stereo_test.cpp b/autotests/integration/effects/quick_stereo_test.cpp
+index 6ddab3e..308a7ba 100644
+--- a/autotests/integration/effects/quick_stereo_test.cpp
++++ b/autotests/integration/effects/quick_stereo_test.cpp
+@@ -25,9 +25,11 @@
+ #include "window.h"
+ #include "workspace.h"
+ 
++#include <KConfigGroup>
+ #include <KWayland/Client/surface.h>
+ 
+ #include <QDir>
++#include <QScopeGuard>
+ #include <QQmlComponent>
+ #include <QQuickItem>
+ #include <QQuickWindow>
+@@ -145,6 +147,7 @@ private Q_SLOTS:
+     void testRendering_data();
+     void testRendering();
+     void testGeometryAndLimits();
++    void testLimitsFollowTheDisplay();
+     void testScanout();
+     void testPointer();
+ };
+@@ -343,6 +346,39 @@ void QuickStereoTest::testGeometryAndLimits()
+     QCOMPARE(view.window()->geometry(), QRect(40, 20, 96, 64));
+ }
+ 
++void QuickStereoTest::testLimitsFollowTheDisplay()
++{
++    // a display whose own depth differs from the reference monitor's (a headset panel, a television): the view's
++    // limits are the output's, the person's limits times the display's factor
++    LogicalOutput *output = workspace()->outputs().front();
++    QuickSceneEffect effect;
++    effect.setStereo(true);
++    QuickSceneView view(&effect, output);
++    options->setStereoPoppedLimit(4);
++    options->setStereoSunkLimit(10);
++    KConfigGroup settings(kwinApp()->config(), QStringLiteral("StereoDepth"));
++    KConfigGroup display = settings.group(output->backendOutput()->uuid());
++    const auto restore = qScopeGuard([&display] {
++        display.deleteEntry("SunkLimit");
++        display.deleteEntry("PoppedLimit");
++        options->updateSettings();
++        options->setStereoPoppedLimit(0);
++        options->setStereoSunkLimit(0);
++    });
++    display.writeEntry("SunkLimit", 20.0);
++    display.writeEntry("PoppedLimit", 12.0);
++    options->updateSettings();
++    options->setStereoPoppedLimit(4);
++    options->setStereoSunkLimit(10);
++    QCOMPARE(StereoDepth::sunkFactor(output), 2.0);
++    QCOMPARE(StereoDepth::poppedFactor(output), 3.0);
++    QCOMPARE(StereoDepth::sunkLimit(output), 20.0);
++    QCOMPARE(StereoDepth::poppedLimit(output), 12.0);
++    QCOMPARE(view.size(), s_outputSize);
++    QCOMPARE(view.stereoSunk(), 20.0 * s_outputSize.width() / 1920);
++    QCOMPARE(view.stereoPopped(), 12.0 * s_outputSize.width() / 1920);
++}
++
+ void QuickStereoTest::testScanout()
+ {
+     LogicalOutput *output = workspace()->outputs().front();
+diff --git a/src/effect/quickeffect.cpp b/src/effect/quickeffect.cpp
+index 88f5b04..1ecc533 100644
+--- a/src/effect/quickeffect.cpp
++++ b/src/effect/quickeffect.cpp
+@@ -157,14 +157,16 @@ LogicalOutput *QuickSceneView::screen() const
+     return m_screen;
+ }
+ 
++// The output's limits (the person's limits times the display's factor, pixels of a view 1920 wide) in pixels of
++// this view: a headset panel or a television gets its own depth, as every other layer of the desktop on it does.
+ qreal QuickSceneView::stereoPopped() const
+ {
+-    return StereoDepth::poppedLimit(geometry().width());
++    return StereoDepth::poppedLimit(m_screen) * geometry().width() / 1920.0;
+ }
+ 
+ qreal QuickSceneView::stereoSunk() const
+ {
+-    return StereoDepth::sunkLimit(geometry().width());
++    return StereoDepth::sunkLimit(m_screen) * geometry().width() / 1920.0;
+ }
+ 
+ bool QuickSceneView::isDirty() const
+diff --git a/src/effect/quickeffect.h b/src/effect/quickeffect.h
+index f81529d..2f9e84e 100644
+--- a/src/effect/quickeffect.h
++++ b/src/effect/quickeffect.h
+@@ -83,11 +83,17 @@ class KWIN_EXPORT QuickSceneView : public OffscreenQuickView
+ 
+     /*!
+      * \qmlattachedproperty real SceneView::stereoPopped
++     *
++     * How far in front of the screen the view may show anything, in pixels of one eye's view: the output's popped
++     * limit (the person's limit times the display's factor).
+      */
+     Q_PROPERTY(qreal stereoPopped READ stereoPopped NOTIFY stereoLimitsChanged)
+ 
+     /*!
+      * \qmlattachedproperty real SceneView::stereoSunk
++     *
++     * How far behind the screen the view may show anything, in pixels of one eye's view: the output's sunk limit
++     * (the person's limit times the display's factor).
+      */
+     Q_PROPERTY(qreal stereoSunk READ stereoSunk NOTIFY stereoLimitsChanged)
+ 

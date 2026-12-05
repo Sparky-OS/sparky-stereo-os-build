@@ -1,0 +1,37 @@
+From 156e24fb8dca1947fa4e80c1890db23a19195a9a Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 5 Dec 2026 01:34:11 -0300
+Subject: [PATCH] autotests: build testQuickStereo against libkwin's
+ StereoDepth
+
+The test compiled its own copy of scene/stereodepth.cpp. That copy needs
+libstereo-policy's header ("stereo-policy.h: No such file or directory")
+and LayerShellV1Window's meta-object, which libkwin does not export, so
+the test did not build once tests were built. StereoDepth is exported
+from libkwin (KWIN_EXPORT), so the test uses that one (row 1092, needed
+to run row 1094's test).
+
+Assisted-by: Claude Opus 5.5
+
+Origin: vendor, Sparky Stereo OS (row 1092, Plasma Stereo VR Home)
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-05
+
+---
+ autotests/integration/effects/CMakeLists.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/autotests/integration/effects/CMakeLists.txt b/autotests/integration/effects/CMakeLists.txt
+index 2ed37fe..ee01c69 100644
+--- a/autotests/integration/effects/CMakeLists.txt
++++ b/autotests/integration/effects/CMakeLists.txt
+@@ -6,7 +6,7 @@ integrationTest(NAME testDesktopSwitchingAnimation SRCS desktop_switching_animat
+ integrationTest(NAME testMinimizeAnimation SRCS minimize_animation_test.cpp BUILTIN_EFFECTS)
+ integrationTest(NAME testMaximizeAnimation SRCS maximize_animation_test.cpp BUILTIN_EFFECTS)
+ integrationTest(NAME testQuickScreens SRCS quick_screens_test.cpp)
+-integrationTest(NAME testQuickStereo SRCS quick_stereo_test.cpp ${PROJECT_SOURCE_DIR}/src/scene/stereodepth.cpp LIBS screenshot_test_support)
++integrationTest(NAME testQuickStereo SRCS quick_stereo_test.cpp LIBS screenshot_test_support)
+ integrationTest(NAME testStartupFeedbackStereo SRCS startup_feedback_stereo_test.cpp LIBS screenshot_test_support BUILTIN_EFFECTS)
+ integrationTest(NAME testFallApartStereo SRCS fallapart_stereo_test.cpp LIBS screenshot_test_support BUILTIN_EFFECTS)
+ 

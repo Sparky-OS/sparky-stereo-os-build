@@ -1,0 +1,118 @@
+From d7cbbfe70fd2f6023f7d3256e666a91bf7d341c6 Mon Sep 17 00:00:00 2001
+From: Stanislav Aleksandrov <lightofmysoul@gmail.com>
+Date: Thu, 19 Feb 2026 10:04:56 +0000
+Subject: [PATCH] input: Allow customizing pointer position limiting
+
+Add a settable callback to PointerInputRedirection that allows
+plugins to override pointer position constraints.
+
+Origin: other, https://invent.kde.org/plasma/kwin/-/merge_requests/8671 (commit d65d60abb519aa3d175edda0f7bd068b6699f27a)
+Carried for Plasma Stereo VR Home (row 1092): the laser's hit is the pointer's place.
+Adapted to 6.7.4: the default limiter keeps 6.7.4's interactiveOutputAt() and its early return when no interactive
+output holds the position (the merge request's base used outputAt()).
+
+Author: Stanislav Aleksandrov <lightofmysoul@gmail.com>
+Forwarded: not-needed, upstream's own open merge request
+Applied-Upstream: no, an open merge request
+Last-Update: 2026-12-05
+
+---
+ src/pointer_input.cpp | 40 +++++++++++++++++++++++++++-------------
+ src/pointer_input.h   |  4 ++++
+ 2 files changed, 31 insertions(+), 13 deletions(-)
+
+diff --git a/src/pointer_input.cpp b/src/pointer_input.cpp
+index a95d573..10d80d0 100644
+--- a/src/pointer_input.cpp
++++ b/src/pointer_input.cpp
+@@ -98,6 +98,7 @@ void PointerInputRedirection::init()
+             waylandServer()->seat(), &SeatInterface::setHasPointer);
+ 
+     m_cursor = new CursorImage(this);
++    m_positionLimiter = defaultPositionLimiter();
+     setInited(true);
+     InputDeviceHandler::init();
+ 
+@@ -714,6 +715,11 @@ void PointerInputRedirection::setEnableConstraints(bool set)
+     updatePointerConstraints();
+ }
+ 
++void PointerInputRedirection::setPositionLimiter(PositionLimiter limiter)
++{
++    m_positionLimiter = limiter ? std::move(limiter) : defaultPositionLimiter();
++}
++
+ void PointerInputRedirection::updatePointerConstraints()
+ {
+     if (!focus()) {
+@@ -932,6 +938,25 @@ QPointF PointerInputRedirection::applyEdgeBarrier(const QPointF &pos, const QPoi
+     return newPos;
+ }
+ 
++PointerInputRedirection::PositionLimiter PointerInputRedirection::defaultPositionLimiter()
++{
++    return [this](const QPointF &pos, const QPointF &relativeMotion, std::chrono::microseconds time) {
++        // verify that at least one screen contains the pointer position
++        const LogicalOutput *currentOutput = workspace()->interactiveOutputAt(pos);
++        if (!currentOutput) {
++            return m_pos;
++        }
++        QPointF p = confineToBoundingBox(pos, currentOutput->geometry());
++        p = applyEdgeBarrier(p, relativeMotion, currentOutput, time);
++        p = applyPointerConfinement(p);
++        // verify screen confinement
++        if (!screenContainsPos(p)) {
++            return m_pos;
++        }
++        return p;
++    };
++}
++
+ void PointerInputRedirection::updatePosition(const QPointF &pos, const QPointF &relativeMotion, std::chrono::microseconds time)
+ {
+     m_lastMoveTime = time;
+@@ -939,20 +964,9 @@ void PointerInputRedirection::updatePosition(const QPointF &pos, const QPointF &
+         // locked pointer should not move
+         return;
+     }
+-    // verify that at least one screen contains the pointer position
+-    const LogicalOutput *currentOutput = workspace()->interactiveOutputAt(pos);
+-    if (!currentOutput) {
+-        return;
+-    }
+-    QPointF p = confineToBoundingBox(pos, currentOutput->geometry());
+-    p = applyEdgeBarrier(p, relativeMotion, currentOutput, time);
+-    p = applyPointerConfinement(p);
++
++    QPointF p = m_positionLimiter(pos, relativeMotion, time);
+     if (p == m_pos) {
+-        // didn't change due to confinement
+-        return;
+-    }
+-    // verify screen confinement
+-    if (!screenContainsPos(p)) {
+         return;
+     }
+ 
+diff --git a/src/pointer_input.h b/src/pointer_input.h
+index 8d4320c..5164f52 100644
+--- a/src/pointer_input.h
++++ b/src/pointer_input.h
+@@ -75,6 +75,8 @@ public:
+     void updatePointerConstraints();
+ 
+     void setEnableConstraints(bool set);
++    using PositionLimiter = std::function<QPointF(const QPointF &pos, const QPointF &relativeMotion, std::chrono::microseconds time)>;
++    void setPositionLimiter(PositionLimiter limiter);
+ 
+     bool isConstrained() const
+     {
+@@ -199,6 +201,8 @@ private:
+     bool m_lastOutputWasPlaceholder = true;
+     QPointF m_movementInEdgeBarrier;
+     std::chrono::microseconds m_lastMoveTime = std::chrono::microseconds::zero();
++    PositionLimiter defaultPositionLimiter();
++    PositionLimiter m_positionLimiter;
+     friend class PositionUpdateBlocker;
+     EdgeBarrierType m_lastEdgeBarrierType = EdgeBarrierType::NormalBarrier;
+ };

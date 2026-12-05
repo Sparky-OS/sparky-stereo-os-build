@@ -1,0 +1,559 @@
+From 9be3d48c4b3efe90d076590a76182a9c52d998bf Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 5 Dec 2026 01:08:35 -0300
+Subject: [PATCH] effect: let a QuickSceneEffect draw on chosen outputs and
+ leave input to the desktop
+
+A tracked 3D scene (Plasma Stereo VR Home) is drawn on the output of a headset panel from its connection to its
+disconnection while every other output keeps showing the desktop, and the person keeps using the desktop through
+it: the keyboard goes to the focused window, the pointer is KWin's own.
+
+QuickSceneEffect always drew a view on every output, took the keyboard, intercepted the pointer and made itself the
+active full-screen effect. Two properties, both set before or while the effect runs:
+
+- screens: the outputs the effect draws on. Every output until the list is set (and again after resetScreens()),
+  then exactly the outputs listed. Views are made for outputs that join the list and taken from outputs that leave
+  it or are removed; a removed output leaves the list, so an effect never spreads to the outputs that stay.
+  PAINT_SCREEN_TRANSFORMED is asked only for outputs the effect draws on.
+- exclusive (default true, as before): false starts the effect without the keyboard grab, the pointer interception
+  and the full-screen slot, so another full-screen effect (Overview) can still run beside it.
+
+testQuickScreens: every output by default, the chosen outputs while running, a chosen output removed, and the
+non-exclusive start.
+
+Assisted-by: Claude Opus 5.5
+
+Origin: vendor, Sparky Stereo OS (row 1092, Plasma Stereo VR Home)
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-05
+
+---
+ autotests/integration/effects/CMakeLists.txt  |   1 +
+ .../effects/quick_screens_test.cpp            | 215 ++++++++++++++++++
+ src/effect/quickeffect.cpp                    | 146 ++++++++++--
+ src/effect/quickeffect.h                      |  30 +++
+ 4 files changed, 376 insertions(+), 16 deletions(-)
+ create mode 100644 autotests/integration/effects/quick_screens_test.cpp
+
+diff --git a/autotests/integration/effects/CMakeLists.txt b/autotests/integration/effects/CMakeLists.txt
+index 204fe1d..2ed37fe 100644
+--- a/autotests/integration/effects/CMakeLists.txt
++++ b/autotests/integration/effects/CMakeLists.txt
+@@ -5,6 +5,7 @@ integrationTest(NAME testPopupOpenCloseAnimation SRCS popup_open_close_animation
+ integrationTest(NAME testDesktopSwitchingAnimation SRCS desktop_switching_animation_test.cpp BUILTIN_EFFECTS)
+ integrationTest(NAME testMinimizeAnimation SRCS minimize_animation_test.cpp BUILTIN_EFFECTS)
+ integrationTest(NAME testMaximizeAnimation SRCS maximize_animation_test.cpp BUILTIN_EFFECTS)
++integrationTest(NAME testQuickScreens SRCS quick_screens_test.cpp)
+ integrationTest(NAME testQuickStereo SRCS quick_stereo_test.cpp ${PROJECT_SOURCE_DIR}/src/scene/stereodepth.cpp LIBS screenshot_test_support)
+ integrationTest(NAME testStartupFeedbackStereo SRCS startup_feedback_stereo_test.cpp LIBS screenshot_test_support BUILTIN_EFFECTS)
+ integrationTest(NAME testFallApartStereo SRCS fallapart_stereo_test.cpp LIBS screenshot_test_support BUILTIN_EFFECTS)
+diff --git a/autotests/integration/effects/quick_screens_test.cpp b/autotests/integration/effects/quick_screens_test.cpp
+new file mode 100644
+index 0000000..9dd2cff
+--- /dev/null
++++ b/autotests/integration/effects/quick_screens_test.cpp
+@@ -0,0 +1,215 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++
++#include "kwin_wayland_test.h"
++
++#include "effect/effecthandler.h"
++#include "effect/quickeffect.h"
++#include "wayland_server.h"
++#include "workspace.h"
++
++#include <QQmlComponent>
++#include <QSignalSpy>
++
++namespace KWin
++{
++
++static const QString s_socketName = QStringLiteral("wayland_test_effects_quick_screens-0");
++
++/*
++ * A QuickSceneEffect that draws on chosen outputs, and one that leaves the keyboard and the pointer to the desktop
++ * (a tracked 3D scene shown on one output while the others show the desktop).
++ */
++class QuickScreensTest : public QObject
++{
++    Q_OBJECT
++
++private Q_SLOTS:
++    void initTestCase();
++    void init();
++    void cleanup();
++    void testEveryScreenByDefault();
++    void testChosenScreens();
++    void testChosenScreenRemoved();
++    void testNotExclusive();
++};
++
++static const QByteArray s_sceneQml = R"(
++    import QtQuick
++    Rectangle { color: "green" }
++)";
++
++// The effect is driven through its QML properties, as a scene effect's QML sets them, so the test also runs (and fails)
++// on a KWin without them.
++static bool setScreens(QuickSceneEffect &effect, const QList<LogicalOutput *> &screens)
++{
++    return effect.setProperty("screens", QVariant::fromValue(screens));
++}
++
++static QList<LogicalOutput *> screensOf(const QuickSceneEffect &effect)
++{
++    return effect.property("screens").value<QList<LogicalOutput *>>();
++}
++
++static bool resetScreens(QuickSceneEffect &effect)
++{
++    const int index = effect.metaObject()->indexOfProperty("screens");
++    return index >= 0 && effect.metaObject()->property(index).reset(&effect);
++}
++
++static bool setExclusive(QuickSceneEffect &effect, bool exclusive)
++{
++    return effect.setProperty("exclusive", exclusive);
++}
++
++static bool isExclusive(const QuickSceneEffect &effect)
++{
++    const QVariant exclusive = effect.property("exclusive");
++    return !exclusive.isValid() || exclusive.toBool(); // a KWin without the property: every scene effect is exclusive
++}
++
++void QuickScreensTest::initTestCase()
++{
++    if (!Test::renderNodeAvailable()) {
++        QSKIP("A DRM render node is required for Qt Quick EGL buffers");
++    }
++    qputenv("KWIN_COMPOSE", QByteArrayLiteral("O2"));
++    QVERIFY(waylandServer()->init(s_socketName));
++    kwinApp()->start();
++}
++
++void QuickScreensTest::init()
++{
++    Test::setOutputConfig({
++        Rect(0, 0, 1280, 1024),
++        Rect(1280, 0, 1280, 1024),
++    });
++    QCOMPARE(workspace()->outputs().count(), 2);
++}
++
++void QuickScreensTest::cleanup()
++{
++    QVERIFY(!effects->activeFullScreenEffect());
++}
++
++void QuickScreensTest::testEveryScreenByDefault()
++{
++    QQmlComponent component(effects->qmlEngine());
++    component.setData(s_sceneQml, QUrl());
++    QVERIFY2(component.isReady(), qPrintable(component.errorString()));
++    QuickSceneEffect effect;
++    QVERIFY(isExclusive(effect));
++    QVERIFY(screensOf(effect).isEmpty());
++    effect.setDelegate(&component);
++    effect.setRunning(true);
++    QVERIFY(effect.isRunning());
++    const auto outputs = workspace()->outputs();
++    QTRY_VERIFY(effect.viewForScreen(outputs[0]));
++    QTRY_VERIFY(effect.viewForScreen(outputs[1]));
++    QCOMPARE(effects->activeFullScreenEffect(), &effect);
++    QVERIFY(effects->hasKeyboardGrab());
++    effect.setRunning(false);
++    QVERIFY(!effects->hasKeyboardGrab());
++}
++
++void QuickScreensTest::testChosenScreens()
++{
++    QQmlComponent component(effects->qmlEngine());
++    component.setData(s_sceneQml, QUrl());
++    QVERIFY2(component.isReady(), qPrintable(component.errorString()));
++    const auto outputs = workspace()->outputs();
++    QuickSceneEffect effect;
++    QSignalSpy changed(&effect, SIGNAL(screensChanged()));
++    QVERIFY(changed.isValid());
++    QVERIFY(setScreens(effect, {outputs[1]}));
++    QCOMPARE(changed.count(), 1);
++    effect.setDelegate(&component);
++    effect.setRunning(true);
++    QTRY_VERIFY(effect.viewForScreen(outputs[1]));
++    QVERIFY(!effect.viewForScreen(outputs[0]));
++    QCOMPARE(effect.viewAt(QPoint(100, 100)), nullptr);
++    QCOMPARE(effect.viewAt(QPoint(1380, 100)), effect.viewForScreen(outputs[1]));
++
++    // while it runs, the views follow the list
++    QVERIFY(setScreens(effect, {outputs[0]}));
++    QCOMPARE(changed.count(), 2);
++    QTRY_VERIFY(effect.viewForScreen(outputs[0]));
++    QVERIFY(!effect.viewForScreen(outputs[1]));
++
++    // an empty list that was set draws nowhere; a reset draws everywhere again
++    QVERIFY(setScreens(effect, {}));
++    QVERIFY(!effect.viewForScreen(outputs[0]));
++    QVERIFY(!effect.viewForScreen(outputs[1]));
++    QVERIFY(!effect.isActive());
++    QVERIFY(resetScreens(effect));
++    QTRY_VERIFY(effect.viewForScreen(outputs[0]));
++    QTRY_VERIFY(effect.viewForScreen(outputs[1]));
++    effect.setRunning(false);
++}
++
++void QuickScreensTest::testChosenScreenRemoved()
++{
++    QQmlComponent component(effects->qmlEngine());
++    component.setData(s_sceneQml, QUrl());
++    QVERIFY2(component.isReady(), qPrintable(component.errorString()));
++    const auto outputs = workspace()->outputs();
++    QuickSceneEffect effect;
++    QVERIFY(setScreens(effect, {outputs[1]}));
++    effect.setDelegate(&component);
++    effect.setRunning(true);
++    QTRY_VERIFY(effect.viewForScreen(outputs[1]));
++
++    // the chosen output goes: its view goes, and the effect never spreads to the output that stays
++    QSignalSpy changed(&effect, SIGNAL(screensChanged()));
++    Test::setOutputConfig({Rect(0, 0, 1280, 1024)});
++    QCOMPARE(workspace()->outputs().count(), 1);
++    QCOMPARE(changed.count(), 1);
++    QVERIFY(screensOf(effect).isEmpty());
++    QVERIFY(!effect.viewForScreen(workspace()->outputs().front()));
++    effect.setRunning(false);
++}
++
++void QuickScreensTest::testNotExclusive()
++{
++    QQmlComponent component(effects->qmlEngine());
++    component.setData(s_sceneQml, QUrl());
++    QVERIFY2(component.isReady(), qPrintable(component.errorString()));
++    const auto outputs = workspace()->outputs();
++    QuickSceneEffect effect;
++    QSignalSpy changed(&effect, SIGNAL(exclusiveChanged()));
++    QVERIFY(changed.isValid());
++    QVERIFY(setExclusive(effect, false));
++    QCOMPARE(changed.count(), 1);
++    QVERIFY(setScreens(effect, {outputs[1]}));
++    effect.setDelegate(&component);
++    effect.setRunning(true);
++    QVERIFY(effect.isRunning());
++    QTRY_VERIFY(effect.viewForScreen(outputs[1]));
++
++    // the keyboard and the pointer stay the desktop's, and the effect is not the full-screen one
++    QCOMPARE(effects->activeFullScreenEffect(), nullptr);
++    QVERIFY(!effects->hasKeyboardGrab());
++    QVERIFY(!effects->isMouseInterception());
++
++    // so a second, full-screen effect can still start beside it
++    QuickSceneEffect fullScreen;
++    fullScreen.setDelegate(&component);
++    fullScreen.setRunning(true);
++    QVERIFY(fullScreen.isRunning());
++    QCOMPARE(effects->activeFullScreenEffect(), &fullScreen);
++    fullScreen.setRunning(false);
++    QCOMPARE(effects->activeFullScreenEffect(), nullptr);
++
++    // it cannot be changed while the effect runs
++    setExclusive(effect, true);
++    QVERIFY(!isExclusive(effect));
++    effect.setRunning(false);
++}
++
++} // namespace KWin
++
++WAYLANDTEST_MAIN(KWin::QuickScreensTest)
++#include "quick_screens_test.moc"
+diff --git a/src/effect/quickeffect.cpp b/src/effect/quickeffect.cpp
+index c7424ee..88f5b04 100644
+--- a/src/effect/quickeffect.cpp
++++ b/src/effect/quickeffect.cpp
+@@ -84,6 +84,10 @@ public:
+     bool running = false;
+     bool viewCachingEnabled = false;
+     bool stereo = false;
++    QList<LogicalOutput *> screens;
++    bool screensChosen = false;
++    bool exclusive = true;
++    bool grabbed = false;
+ };
+ 
+ bool QuickSceneEffectPrivate::isItemOnScreen(QQuickItem *item, LogicalOutput *screen) const
+@@ -215,6 +219,14 @@ QuickSceneEffect::QuickSceneEffect(QObject *parent)
+     : Effect(parent)
+     , d(new QuickSceneEffectPrivate)
+ {
++    if (effects) {
++        // a chosen output that goes leaves the list also while the effect is not running
++        connect(effects, &EffectsHandler::screenRemoved, this, [this](LogicalOutput *screen) {
++            if (!d->running && d->screensChosen && d->screens.removeAll(screen)) {
++                Q_EMIT screensChanged();
++            }
++        });
++    }
+ }
+ 
+ QuickSceneEffect::~QuickSceneEffect()
+@@ -295,6 +307,94 @@ void QuickSceneEffect::setStereo(bool stereo)
+     }
+ }
+ 
++QList<LogicalOutput *> QuickSceneEffect::screens() const
++{
++    return d->screens;
++}
++
++void QuickSceneEffect::setScreens(const QList<LogicalOutput *> &screens)
++{
++    if (d->screensChosen && d->screens == screens) {
++        return;
++    }
++    d->screens = screens;
++    d->screensChosen = true;
++    updateScreens();
++    Q_EMIT screensChanged();
++}
++
++void QuickSceneEffect::resetScreens()
++{
++    if (!d->screensChosen) {
++        return;
++    }
++    d->screens.clear();
++    d->screensChosen = false;
++    updateScreens();
++    Q_EMIT screensChanged();
++}
++
++void QuickSceneEffect::updateScreens()
++{
++    if (!d->running) {
++        return;
++    }
++    const QList<LogicalOutput *> wanted = screensDrawnOn();
++    std::vector<LogicalOutput *> leaving;
++    for (const auto &[screen, view] : d->views) {
++        if (!wanted.contains(screen)) {
++            leaving.push_back(screen);
++        }
++    }
++    for (const auto &[screen, incubator] : d->incubators) {
++        if (!wanted.contains(screen) && std::find(leaving.begin(), leaving.end(), screen) == leaving.end()) {
++            leaving.push_back(screen);
++        }
++    }
++    for (LogicalOutput *screen : leaving) {
++        effects->addRepaint(screen->geometry());
++        removeScreen(screen);
++    }
++    for (LogicalOutput *screen : wanted) {
++        if (!d->views.contains(screen) && !d->incubators.contains(screen)) {
++            addScreen(screen);
++        }
++    }
++}
++
++bool QuickSceneEffect::isExclusive() const
++{
++    return d->exclusive;
++}
++
++void QuickSceneEffect::setExclusive(bool exclusive)
++{
++    if (isRunning()) {
++        qWarning() << "Cannot change QuickSceneEffect.exclusive while running";
++        return;
++    }
++    if (d->exclusive != exclusive) {
++        d->exclusive = exclusive;
++        Q_EMIT exclusiveChanged();
++    }
++}
++
++bool QuickSceneEffect::drawsOn(LogicalOutput *screen) const
++{
++    return !d->screensChosen || d->screens.contains(screen);
++}
++
++QList<LogicalOutput *> QuickSceneEffect::screensDrawnOn() const
++{
++    QList<LogicalOutput *> screens;
++    for (LogicalOutput *screen : effects->screens()) {
++        if (drawsOn(screen)) {
++            screens.append(screen);
++        }
++    }
++    return screens;
++}
++
+ void QuickSceneEffect::clearCachedViews()
+ {
+     if (!d->running) {
+@@ -468,9 +568,10 @@ void QuickSceneEffect::setViewCachingEnabled(bool enabled)
+ 
+ void QuickSceneEffect::prePaintScreen(ScreenPrePaintData &data)
+ {
+-    data.mask |= PAINT_SCREEN_TRANSFORMED;
+-
+     const auto it = d->views.find(data.screen);
++    if (it != d->views.end() || !d->screensChosen) {
++        data.mask |= PAINT_SCREEN_TRANSFORMED;
++    }
+     if (it != d->views.end()) {
+         const auto &screenView = it->second;
+         if (screenView->isDirty()) {
+@@ -499,12 +600,17 @@ QVariantMap QuickSceneEffect::initialProperties(LogicalOutput *screen)
+ 
+ void QuickSceneEffect::handleScreenAdded(LogicalOutput *screen)
+ {
+-    addScreen(screen);
++    if (drawsOn(screen)) {
++        addScreen(screen);
++    }
+ }
+ 
+ void QuickSceneEffect::handleScreenRemoved(LogicalOutput *screen)
+ {
+     removeScreen(screen);
++    if (d->screensChosen && d->screens.removeAll(screen)) {
++        Q_EMIT screensChanged();
++    }
+ }
+ 
+ void QuickSceneEffect::addScreen(LogicalOutput *screen)
+@@ -556,7 +662,7 @@ void QuickSceneEffect::removeScreen(LogicalOutput *screen)
+ 
+ void QuickSceneEffect::startInternal()
+ {
+-    if (effects->activeFullScreenEffect()) {
++    if (d->exclusive && effects->activeFullScreenEffect()) {
+         return;
+     }
+ 
+@@ -591,20 +697,25 @@ void QuickSceneEffect::startInternal()
+         return;
+     }
+ 
+-    if (!effects->grabKeyboard(this)) {
+-        return;
+-    }
++    if (d->exclusive) {
++        if (!effects->grabKeyboard(this)) {
++            return;
++        }
+ 
+-    effects->startMouseInterception(this, Qt::ArrowCursor);
++        effects->startMouseInterception(this, Qt::ArrowCursor);
+ 
+-    effects->setActiveFullScreenEffect(this);
++        effects->setActiveFullScreenEffect(this);
++        d->grabbed = true;
++    }
+     d->running = true;
+ 
+     // Install an event filter to monitor cursor shape changes.
+-    qApp->installEventFilter(this);
++    if (d->grabbed) {
++        qApp->installEventFilter(this);
++    }
+ 
+     if (d->viewCachingEnabled && !d->views.empty()) {
+-        const QList<LogicalOutput *> screens = effects->screens();
++        const QList<LogicalOutput *> screens = screensDrawnOn();
+         const QSet<LogicalOutput *> currentScreens(screens.begin(), screens.end());
+ 
+         // Remove cached views for screens that no longer exist
+@@ -629,7 +740,7 @@ void QuickSceneEffect::startInternal()
+         }
+     } else {
+         // If view caching isn't enabled, create for each screen
+-        const QList<LogicalOutput *> screens = effects->screens();
++        const QList<LogicalOutput *> screens = screensDrawnOn();
+         for (LogicalOutput *screen : screens) {
+             addScreen(screen);
+         }
+@@ -665,10 +776,13 @@ void QuickSceneEffect::stopInternal()
+     }
+ 
+     d->running = false;
+-    qApp->removeEventFilter(this);
+-    effects->ungrabKeyboard();
+-    effects->stopMouseInterception(this);
+-    effects->setActiveFullScreenEffect(nullptr);
++    if (d->grabbed) {
++        d->grabbed = false;
++        qApp->removeEventFilter(this);
++        effects->ungrabKeyboard();
++        effects->stopMouseInterception(this);
++        effects->setActiveFullScreenEffect(nullptr);
++    }
+     effects->addRepaintFull();
+ }
+ 
+diff --git a/src/effect/quickeffect.h b/src/effect/quickeffect.h
+index 80bf302..f81529d 100644
+--- a/src/effect/quickeffect.h
++++ b/src/effect/quickeffect.h
+@@ -213,6 +213,24 @@ class KWIN_EXPORT QuickSceneEffect : public Effect
+      */
+     Q_PROPERTY(bool stereo READ isStereo WRITE setStereo NOTIFY stereoChanged)
+ 
++    /*!
++     * \qmlproperty list<Output> QuickSceneEffect::screens
++     *
++     * The outputs the effect draws on: every output until the list is set (and again after it is reset), then
++     * exactly the outputs listed, none when it is empty. The list may change while the effect runs: views are made
++     * for the outputs that join it and taken from the outputs that leave it or are removed.
++     */
++    Q_PROPERTY(QList<KWin::LogicalOutput *> screens READ screens WRITE setScreens RESET resetScreens NOTIFY screensChanged)
++
++    /*!
++     * \qmlproperty bool QuickSceneEffect::exclusive
++     *
++     * Whether the running effect takes the keyboard and the pointer and is the active full-screen effect, the
++     * default. An effect that only draws on its screens and leaves every input to the desktop (a tracked 3D scene
++     * on one output while the others show the desktop) sets it to false before it starts.
++     */
++    Q_PROPERTY(bool exclusive READ isExclusive WRITE setExclusive NOTIFY exclusiveChanged)
++
+ public:
+     /*!
+      * Constructs a QtQuick scene effect with the given \a parent.
+@@ -233,6 +251,13 @@ public:
+     bool isStereo() const;
+     void setStereo(bool stereo);
+ 
++    QList<LogicalOutput *> screens() const;
++    void setScreens(const QList<LogicalOutput *> &screens);
++    void resetScreens();
++
++    bool isExclusive() const;
++    void setExclusive(bool exclusive);
++
+     /*!
+      * Returns the active view. The active view is usually a view that the user interacted with
+      * last time.
+@@ -366,6 +391,8 @@ Q_SIGNALS:
+     void activeViewChanged(KWin::QuickSceneView *view);
+     void delegateChanged();
+     void stereoChanged();
++    void screensChanged();
++    void exclusiveChanged();
+     void activated();
+     void deactivated();
+ 
+@@ -384,6 +411,9 @@ private:
+ 
+     void addScreen(LogicalOutput *screen);
+     void removeScreen(LogicalOutput *screen);
++    bool drawsOn(LogicalOutput *screen) const;
++    QList<LogicalOutput *> screensDrawnOn() const;
++    void updateScreens();
+     void startInternal();
+     void stopInternal();
+     void clearCachedViews();

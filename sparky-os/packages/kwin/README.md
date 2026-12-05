@@ -1,3 +1,15 @@
+## Plasma Stereo VR Home's KWin (+stereo3d71, rows 1001 and 1092)
+
+`prepare-source-71.sh PUBLISHED_70_DIR OUT` takes the published +70 source (its .dsc checked by hash, the orig tarball and its signature beside it), adds row 192's recording patch and its `Provides: kwin-stereo-recording (= 1)` (row 1001), then the eight patches of `vr-home/` (row 1092), made on top of +70 with the recording patch applied:
+- vrhome-0001: `WindowThumbnail.eye` draws one view of a window with two (the home's screens of stereo windows);
+- vrhome-0002: `QuickSceneEffect.screens` (the outputs the effect draws on; every output until set, as before) and `QuickSceneEffect.exclusive` (true as before; false draws without grabbing the keyboard, intercepting the mouse or becoming the active fullscreen effect). Methods, signals and properties only: the class keeps its layout for effects built against +70, such as kdeplasma-addons' Cube;
+- vrhome-0003 and 0004: KWin merge request 8671 by Stanislav Aleksandrov, carried as upstream wrote it (`InputDeviceHandler::setHoveredWindowFinder`, `PointerInputRedirection::setPositionLimiter`; an empty function gives KWin's own behaviour); 0004 keeps 6.7.4's `interactiveOutputAt()` in the default limiter. They add data members to the input classes, which only a plugin built outside KWin's source would see;
+- vrhome-0005: `core/headsetview.h` and `scene/stereodepth.h` are installed with KWin's other headers (row 1093);
+- vrhome-0006: `SceneView`'s stereo limits take the output's display factor, as the surfaces' element limits do since +70 (row 1094);
+- vrhome-0007 and 0008: testQuickStereo builds against libkwin's `StereoDepth`; testPointerHooks tests the finder and the limiter. testQuickScreens (in 0002) tests the outputs and input.
+Measured (row 1092, 2026-12-05) on the built tree against +70 with the same tests: testQuickScreens 6 of 6 (+70: three fail, every output by default passes), testQuickStereo's limits 3 of 3 (+70: testLimitsFollowTheDisplay fails), testPointerHooks 4 of 4 (+70: does not build, no setHoveredWindowFinder or setPositionLimiter), the two headers in `cmake_install.cmake` (+70: neither); the same on AMD and NVIDIA.
+`build-71.sh` is row 1001's (build-70.sh's route for this source). Credits, as the changed files name their authors: QuickSceneEffect and SceneView (effect/quickeffect.cpp: Vlad Zahorodnii), the window thumbnail (scripting/windowthumbnailitem.cpp: Martin Gräßlin, David Edmundson, Vlad Zahorodnii), KWin's input (input.cpp and pointer_input.cpp: Martin Gräßlin, Roman Gilg, Vlad Zahorodnii, Harald Sitter), and Stanislav Aleksandrov's merge request 8671.
+
 ## Known USB-C glasses by their published EDIDs (+stereo3d68)
 
 `prepare-source-68.sh STAGED_67_DIR OUT TOOLKIT` takes the staged +67 source (row 71's stage, its .dsc checked by hash; the orig tarball and its signature beside it) and adds two patches for queue row 132.
