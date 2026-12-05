@@ -18,7 +18,7 @@ qt_add_qml_module(vrhome
     PLUGIN_TARGET vrhome
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/org/sparky/vrhome
     SOURCES headpose.h headpose.cpp vroutput.h vroutput.cpp laser.h laser.cpp homelayout.h homelayout.cpp
-            cylinderpatch.h cylinderpatch.cpp problems.h problems.cpp
+            cylinderpatch.h cylinderpatch.cpp problems.h problems.cpp rigswitches.h rigswitches.cpp
 )
 target_link_libraries(vrhome PRIVATE Qt6::Quick Qt6::Quick3D KWin::kwin)
 # the problems engine's private library, loaded by its path as KWin loads it

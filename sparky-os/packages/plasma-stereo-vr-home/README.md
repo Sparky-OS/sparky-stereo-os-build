@@ -23,6 +23,22 @@ Settings (System Settings, Desktop Effects, Plasma Stereo VR Home):
   A phone's field of view belongs to its lenses and is not set here.
 - The laser's cone, 30 degrees each side of the view by default.
 
+The rig's switches:
+-------------
+The edition's proof rig sets these variables in KWin's environment for its controls; a person sets none of them.
+Each one that is set is named once in KWin's log when the home loads ("the rig's switch NAME=VALUE is set"), and the home reads no other name.
+- VRH_EXCLUSIVE: the home grabs the keyboard and the mouse, as every scene effect did before.
+- VRH_ALL_SCREENS: the home draws on every screen.
+- VRH_NO_BIND: the head pose is not bound to its phone's screen.
+- VRH_NO_POSE: the head pose is not read.
+- VRH_NO_LASER: no laser; the pointer is the mouse's alone.
+- VRH_NO_TOGGLE: the hand's shortcut does nothing.
+- VRH_NO_TRANSIENTS: menus, tooltips and dialogs are left out of the home.
+- VRH_NO_FRONT: the launcher stands at its desktop place.
+- VRH_NO_PROBLEMS: a stopped head pose is not kept by the problems engine.
+- VRH_LAYER_STEP: the step between stacked screens, in cm (0.005 without it).
+- VRH_LOG_STATE: the home's state is written to KWin's log while it shows.
+
 Credits:
 -------------
 KWin's scene effects (QuickSceneEffect, SceneView) and its input; the Cube's way of starting by a shortcut (Vlad Zahorodnii); the hovered-window finder and the pointer position limiter of KWin merge request 8671 (Stanislav Aleksandrov), carried in the edition's KWin; Plasma's KRunner; the problems engine.

@@ -3,6 +3,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 #include "homelayout.h"
+#include "rigswitches.h"
 
 #include <scene/surfaceitem.h>
 #include <scene/windowitem.h>
@@ -32,6 +33,7 @@ qreal wrap(qreal angle)
 HomeLayout::HomeLayout(QObject *parent)
     : QAbstractListModel(parent)
 {
+    RigSwitches::name(); // a set switch is never silent: named once each time the home loads
     m_timer.setSingleShot(true);
     m_timer.setInterval(0);
     connect(&m_timer, &QTimer::timeout, this, &HomeLayout::rebuild);
@@ -398,11 +400,19 @@ bool HomeLayout::declaresTwoViews(KWin::Window *window) const
 
 bool HomeLayout::environment(const QString &name) const
 {
+    if (!RigSwitches::known(name)) {
+        qCWarning(VRHOME_LAYOUT) << "the home asks for" << name << "which is not one of the rig's switches";
+        return false;
+    }
     return qEnvironmentVariableIsSet(name.toLocal8Bit().constData());
 }
 
 qreal HomeLayout::environmentNumber(const QString &name, qreal fallback) const
 {
+    if (!RigSwitches::known(name)) {
+        qCWarning(VRHOME_LAYOUT) << "the home asks for" << name << "which is not one of the rig's switches";
+        return fallback;
+    }
     bool ok = false;
     const qreal value = qEnvironmentVariable(name.toLocal8Bit().constData()).toDouble(&ok);
     return ok ? value : fallback;

@@ -91,9 +91,9 @@ public:
     Q_INVOKABLE QPointF desktopPoint(qreal yaw, qreal tangent) const;
     /// Whether the window's surface declares two views (stereo content).
     Q_INVOKABLE bool declaresTwoViews(KWin::Window *window) const;
-    /// Whether KWin's environment sets @a name (the rig's switches for its red runs).
+    /// Whether KWin's environment sets @a name, one of the rig's switches (rigswitches.h); any other name is refused.
     Q_INVOKABLE bool environment(const QString &name) const;
-    /// The number KWin's environment gives @a name, or @a fallback (the rig's measurements).
+    /// The number KWin's environment gives @a name, one of the rig's switches, or @a fallback.
     Q_INVOKABLE qreal environmentNumber(const QString &name, qreal fallback) const;
     Q_INVOKABLE void log(const QString &line) const;
 
