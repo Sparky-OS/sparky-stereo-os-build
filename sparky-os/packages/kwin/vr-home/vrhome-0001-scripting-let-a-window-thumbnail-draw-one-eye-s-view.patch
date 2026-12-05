@@ -1,0 +1,234 @@
+From 6e3189ab04005b3ccf3d1d4758001317dc315005 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 5 Dec 2026 00:15:27 -0300
+Subject: [PATCH] scripting: let a window thumbnail draw one eye's view
+
+WindowThumbnail renders a window outside the output's eye passes, so a window
+that declares two views (full side by side and the other stereo packings)
+always gives its left view: on a projection screen in a 3D scene both eyes
+then see the left view and the window's own depth is lost.
+
+Add an "eye" property to WindowThumbnail (Flat, LeftEye, RightEye). The
+thumbnail source draws with the renderer set to that eye and puts the
+renderer's eye back afterwards; sources are shared per eye, so a window shown
+to both eyes of a scene is drawn once per eye, and a flat window keeps one
+shared source. Flat is the default and draws what it drew before.
+
+Proved in the VR home rig (row 1092): a declared full side-by-side window
+gives its left view to the left eye and its right view to the right eye on its
+projection screen; with the published libkwin both eyes show the left view.
+
+Assisted-by: Claude Opus 5.5
+
+Origin: vendor, Sparky Stereo OS (row 1092, Plasma Stereo VR Home)
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-05
+
+---
+ src/scripting/windowthumbnailitem.cpp | 52 +++++++++++++++++++++++----
+ src/scripting/windowthumbnailitem.h   | 31 ++++++++++++++--
+ 2 files changed, 75 insertions(+), 8 deletions(-)
+
+diff --git a/src/scripting/windowthumbnailitem.cpp b/src/scripting/windowthumbnailitem.cpp
+index a4d50a2..a763dab 100644
+--- a/src/scripting/windowthumbnailitem.cpp
++++ b/src/scripting/windowthumbnailitem.cpp
+@@ -29,6 +29,8 @@
+ #include <QSGImageNode>
+ #include <QSGTextureProvider>
+ 
++#include <tuple>
++
+ namespace KWin
+ {
+ 
+@@ -38,9 +40,10 @@ static bool useGlThumbnails()
+     return Compositor::self()->backend() && Compositor::self()->backend()->compositingType() == OpenGLCompositing && !qtQuickIsSoftware;
+ }
+ 
+-WindowThumbnailSource::WindowThumbnailSource(QQuickWindow *view, Window *handle)
++WindowThumbnailSource::WindowThumbnailSource(QQuickWindow *view, Window *handle, StereoEye eye)
+     : m_view(view)
+     , m_handle(handle)
++    , m_eye(eye)
+ {
+     connect(handle, &Window::frameGeometryChanged, this, [this]() {
+         m_dirty = true;
+@@ -77,10 +80,10 @@ WindowThumbnailSource::~WindowThumbnailSource()
+     }
+ }
+ 
+-std::shared_ptr<WindowThumbnailSource> WindowThumbnailSource::getOrCreate(QQuickWindow *window, Window *handle)
++std::shared_ptr<WindowThumbnailSource> WindowThumbnailSource::getOrCreate(QQuickWindow *window, Window *handle, StereoEye eye)
+ {
+-    using WindowThumbnailSourceKey = std::pair<QQuickWindow *, Window *>;
+-    const WindowThumbnailSourceKey key{window, handle};
++    using WindowThumbnailSourceKey = std::tuple<QQuickWindow *, Window *, StereoEye>;
++    const WindowThumbnailSourceKey key{window, handle, eye};
+ 
+     static std::map<WindowThumbnailSourceKey, std::weak_ptr<WindowThumbnailSource>> sources;
+     auto &source = sources[key];
+@@ -88,7 +91,7 @@ std::shared_ptr<WindowThumbnailSource> WindowThumbnailSource::getOrCreate(QQuick
+         return source.lock();
+     }
+ 
+-    auto s = std::make_shared<WindowThumbnailSource>(window, handle);
++    auto s = std::make_shared<WindowThumbnailSource>(window, handle, eye);
+     source = s;
+ 
+     QObject::connect(handle, &Window::destroyed, handle, [key]() {
+@@ -138,10 +141,15 @@ void WindowThumbnailSource::update()
+     // frame, which is not ideal, but it is acceptable for things such as thumbnails.
+     const int mask = Scene::PAINT_WINDOW_TRANSFORMED;
+     ItemRenderer *renderer = kwinApp()->scene()->renderer();
++    // a stereo surface gives the view of the renderer's eye (the left one for None): draw this source's eye,
++    // and leave the renderer's eye as it was found
++    const StereoEye previousEye = renderer->stereoEye();
++    renderer->setStereoEye(m_eye);
+     renderer->beginFrame(offscreenRenderTarget, offscreenViewport);
+     renderer->renderBackground(offscreenRenderTarget, offscreenViewport, offscreenRenderTarget.transformedRect());
+     renderer->renderItem(offscreenRenderTarget, offscreenViewport, m_handle->windowItem(), mask, Region::infinite(), WindowPaintData{}, {}, {});
+     renderer->endFrame();
++    renderer->setStereoEye(previousEye);
+ 
+     // The fence is needed to avoid the case where qtquick renderer starts using
+     // the texture while all rendering commands to it haven't completed yet.
+@@ -284,10 +292,26 @@ void WindowThumbnailItem::resetSource()
+     m_source.reset();
+ }
+ 
++static StereoEye stereoEyeOf(WindowThumbnailItem::Eye eye)
++{
++    switch (eye) {
++    case WindowThumbnailItem::LeftEye:
++        return StereoEye::Left;
++    case WindowThumbnailItem::RightEye:
++        return StereoEye::Right;
++    case WindowThumbnailItem::Flat:
++        break;
++    }
++    return StereoEye::None;
++}
++
+ void WindowThumbnailItem::updateSource()
+ {
++    if (m_source) {
++        disconnect(m_source.get(), &WindowThumbnailSource::changed, this, &WindowThumbnailItem::update);
++    }
+     if (useGlThumbnails() && window() && m_client) {
+-        m_source = WindowThumbnailSource::getOrCreate(window(), m_client);
++        m_source = WindowThumbnailSource::getOrCreate(window(), m_client, stereoEyeOf(m_eye));
+         connect(m_source.get(), &WindowThumbnailSource::changed, this, &WindowThumbnailItem::update);
+     } else {
+         m_source.reset();
+@@ -356,6 +380,22 @@ Window *WindowThumbnailItem::client() const
+     return m_client;
+ }
+ 
++WindowThumbnailItem::Eye WindowThumbnailItem::eye() const
++{
++    return m_eye;
++}
++
++void WindowThumbnailItem::setEye(Eye eye)
++{
++    if (m_eye == eye) {
++        return;
++    }
++    m_eye = eye;
++    updateSource();
++    update();
++    Q_EMIT eyeChanged();
++}
++
+ void WindowThumbnailItem::setClient(Window *client)
+ {
+     if (m_client == client) {
+diff --git a/src/scripting/windowthumbnailitem.h b/src/scripting/windowthumbnailitem.h
+index a708dec..2c92e00 100644
+--- a/src/scripting/windowthumbnailitem.h
++++ b/src/scripting/windowthumbnailitem.h
+@@ -7,6 +7,8 @@
+ 
+ #pragma once
+ 
++#include "effect/globals.h"
++
+ #include <QQuickItem>
+ #include <QUuid>
+ 
+@@ -26,10 +28,10 @@ class WindowThumbnailSource : public QObject
+     Q_OBJECT
+ 
+ public:
+-    WindowThumbnailSource(QQuickWindow *view, Window *handle);
++    WindowThumbnailSource(QQuickWindow *view, Window *handle, StereoEye eye = StereoEye::None);
+     ~WindowThumbnailSource() override;
+ 
+-    static std::shared_ptr<WindowThumbnailSource> getOrCreate(QQuickWindow *window, Window *handle);
++    static std::shared_ptr<WindowThumbnailSource> getOrCreate(QQuickWindow *window, Window *handle, StereoEye eye = StereoEye::None);
+ 
+     struct Frame
+     {
+@@ -47,6 +49,9 @@ private:
+ 
+     QPointer<QQuickWindow> m_view;
+     QPointer<Window> m_handle;
++    // the view of a window that declares two (full side by side and the other stereo packings) drawn into
++    // the texture; None draws what an output that shows one picture shows, the left view
++    StereoEye m_eye = StereoEye::None;
+ 
+     std::shared_ptr<GLTexture> m_offscreenTexture;
+     std::unique_ptr<GLFramebuffer> m_offscreenTarget;
+@@ -74,7 +79,24 @@ class WindowThumbnailItem : public QQuickItem
+      */
+     Q_PROPERTY(KWin::Window *client READ client WRITE setClient NOTIFY clientChanged)
+ 
++    /*!
++     * \qmlproperty enumeration WindowThumbnail::eye
++     *
++     * Which view of a window that declares two views (stereo content) the thumbnail shows:
++     * WindowThumbnail.Flat (the default) shows what an output with one picture shows, the left view;
++     * WindowThumbnail.LeftEye and WindowThumbnail.RightEye show that eye's view, so a scene drawn once
++     * per eye can show each eye its own view of the window. A window with one view looks the same in all three.
++     */
++    Q_PROPERTY(Eye eye READ eye WRITE setEye NOTIFY eyeChanged)
++
+ public:
++    enum Eye {
++        Flat,
++        LeftEye,
++        RightEye,
++    };
++    Q_ENUM(Eye)
++
+     explicit WindowThumbnailItem(QQuickItem *parent = nullptr);
+     ~WindowThumbnailItem() override;
+ 
+@@ -84,6 +106,9 @@ public:
+     Window *client() const;
+     void setClient(Window *client);
+ 
++    Eye eye() const;
++    void setEye(Eye eye);
++
+     QSGTextureProvider *textureProvider() const override;
+     bool isTextureProvider() const override;
+     QSGNode *updatePaintNode(QSGNode *oldNode, QQuickItem::UpdatePaintNodeData *) override;
+@@ -95,6 +120,7 @@ protected:
+ Q_SIGNALS:
+     void wIdChanged();
+     void clientChanged();
++    void eyeChanged();
+ 
+ private Q_SLOTS:
+     /**
+@@ -117,6 +143,7 @@ private:
+ 
+     QUuid m_wId;
+     QPointer<Window> m_client;
++    Eye m_eye = Flat;
+ 
+     mutable ThumbnailTextureProvider *m_provider = nullptr;
+     std::shared_ptr<WindowThumbnailSource> m_source;

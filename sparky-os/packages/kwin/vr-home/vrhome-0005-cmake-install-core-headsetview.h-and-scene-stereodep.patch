@@ -1,0 +1,43 @@
+From a3ad6975231951812ff31ec2e625dee7f6fda537 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 5 Dec 2026 01:10:54 -0300
+Subject: [PATCH] cmake: install core/headsetview.h and scene/stereodepth.h
+
+kwin-dev installs core/backendoutput.h, which includes headsetview.h, without headsetview.h, so a plugin built
+outside KWin's tree stops at "headsetview.h: No such file or directory" as soon as it includes an output's header;
+and libkwin exports StereoDepth (the person's depth limits per output) without its header, so such a plugin cannot
+read the limits a tracked 3D scene must keep (Plasma Stereo VR Home). Both go with the other core and scene headers.
+
+Found by row 1092 (queue row 1093). Checked by compiling a consumer of both headers against the installed tree.
+
+Assisted-by: Claude Opus 5.5
+
+Origin: vendor, Sparky Stereo OS (row 1092, Plasma Stereo VR Home)
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-05
+
+---
+ src/CMakeLists.txt | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index f3644f1..3359f79 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -582,6 +582,7 @@ install(FILES
+     core/graphicsbuffer.h
+     core/graphicsbufferallocator.h
+     core/graphicsbufferview.h
++    core/headsetview.h
+     core/iccprofile.h
+     core/inputbackend.h
+     core/inputdevice.h
+@@ -693,6 +694,7 @@ install(FILES
+     scene/rootitem.h
+     scene/scene.h
+     scene/shadowitem.h
++    scene/stereodepth.h
+     scene/surfaceitem.h
+     scene/surfaceitem_internal.h
+     scene/surfaceitem_wayland.h
