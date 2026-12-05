@@ -15,12 +15,19 @@ Description: plugins/screencast: make screencasts smoother
  Measured in row 1034's rig, 1920x1080 at 60 Hz: without it KWin delivers 54.7
  (HEVC) and 56.45 (H.264) frames a second to the stream, a frame two
  refreshes after the one before 161 and 106 times in 30 s.
+ .
+ Carried after cf504925 ("screencast: Timestamp frames at capture time", David
+ Weber), which upstream has before it: with the deadline alone, row 1034's rig
+ took 54.5 (HEVC) and 46.4 (H.264) pictures a second, a frame recorded before
+ the output presented it keeping the previous presentation's time; with both,
+ HEVC took 60.0 a second and KWin delivered 59.96.
 Origin: backport, https://invent.kde.org/plasma/kwin/-/commit/3fad2bbcdcbd087c11a9f3b7848bc2043ccc2341
 Author: fililip s. <team@nitrosubs.live>
 Bug-KDE: https://bugs.kde.org/show_bug.cgi?id=524129
 Applied-Upstream: KWin master and Plasma/6.8, commit 3fad2bbcdcbd087c11a9f3b7848bc2043ccc2341 (merge request 9736)
 Last-Update: 2026-12-05
 ---
+diff --git a/src/plugins/screencast/screencaststream.cpp b/src/plugins/screencast/screencaststream.cpp
 --- a/src/plugins/screencast/screencaststream.cpp
 +++ b/src/plugins/screencast/screencaststream.cpp
 @@ -134,7 +134,7 @@
@@ -63,7 +70,7 @@ Last-Update: 2026-12-05
          }
      }
      m_pendingFrame.setInterval(waitInterval);
-@@ -672,7 +678,14 @@
+@@ -676,7 +682,14 @@
      }
  
      pw_stream_queue_buffer(m_pwStream, pwBuffer);
@@ -79,6 +86,7 @@ Last-Update: 2026-12-05
  
      resize(m_source->textureSize());
  }
+diff --git a/src/plugins/screencast/screencaststream.h b/src/plugins/screencast/screencaststream.h
 --- a/src/plugins/screencast/screencaststream.h
 +++ b/src/plugins/screencast/screencaststream.h
 @@ -103,6 +103,7 @@

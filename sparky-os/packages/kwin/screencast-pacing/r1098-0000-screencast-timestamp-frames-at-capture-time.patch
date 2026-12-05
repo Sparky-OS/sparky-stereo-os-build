@@ -1,0 +1,209 @@
+Description: screencast: Timestamp frames at capture time
+ Window and output screencasts currently use the timestamp of the last
+ physical output presentation as their PipeWire PTS. That timestamp describes
+ a page flip, not the offscreen buffer being produced, and it may be stale
+ when a captured window is occluded.
+ .
+ Region capture already samples monotonic time when rendering. Move that
+ policy into ScreenCastStream so every source uses one timestamp path without
+ source-specific clock state.
+ .
+ Sample monotonic time once per dequeued buffer after preparing the rendering
+ context and before video rendering, readback, or buffer synchronization. Pass
+ the same timestamp to metadata-only cursor buffers. This covers both DMA-BUF
+ and MemFd video paths.
+ .
+ The PTS now describes the current PipeWire recording operation rather than
+ an unrelated physical output presentation.
+ .
+ Backported to the edition's KWin 6.7.4 (row 1098), as the commit that
+ 3fad2bbc ("plugins/screencast: make screencasts smoother") follows upstream:
+ with 3fad2bbc's deadline alone, a frame recorded on damage before the output
+ presented it carried the previous presentation's time, and KPipeWire dropped
+ it as a duplicate (row 1034's rig, 1920x1080 at 60 Hz: 156 such frames in
+ 30 s over HEVC, 376 over H.264, 46.4 pictures a second taken over H.264
+ against 53.7 without the deadline). The edition's output source reads the
+ render loop of the panel's own backend output (backendOutput()), so its
+ clock() and the region source's m_last sample are removed by hand, with the
+ two render-loop includes upstream removes from the output source; the rest
+ applies as upstream has it.
+Author: David Weber <weber.aulendorf@gmail.com>
+Origin: backport, https://invent.kde.org/plasma/kwin/-/commit/cf5049251db3654d317d04631b65b827ef4099ca
+Applied-Upstream: KWin master and Plasma/6.8, commit cf5049251db3654d317d04631b65b827ef4099ca (an ancestor of 3fad2bbc)
+Last-Update: 2026-12-05
+---
+diff --git a/src/plugins/screencast/outputscreencastsource.cpp b/src/plugins/screencast/outputscreencastsource.cpp
+--- a/src/plugins/screencast/outputscreencastsource.cpp
++++ b/src/plugins/screencast/outputscreencastsource.cpp
+@@ -16,8 +16,6 @@
+ #include "core/syncobjtimeline.h"
+ #include "core/output.h"
+ #include "core/outputbackend.h"
+-#include "core/renderbackend.h"
+-#include "core/renderloop.h"
+ #include "cursor.h"
+ #include "opengl/eglbackend.h"
+ #include "opengl/egldisplay.h"
+@@ -540,11 +538,6 @@
+     return Rect(QPoint(), frameSize);
+ }
+ 
+-std::chrono::nanoseconds OutputScreenCastSource::clock() const
+-{
+-    return backendOutput()->renderLoop()->lastPresentationTimestamp();
+-}
+-
+ uint OutputScreenCastSource::refreshRate() const
+ {
+     return m_panel ? m_panel->refreshRate() : m_output->refreshRate();
+diff --git a/src/plugins/screencast/outputscreencastsource.h b/src/plugins/screencast/outputscreencastsource.h
+--- a/src/plugins/screencast/outputscreencastsource.h
++++ b/src/plugins/screencast/outputscreencastsource.h
+@@ -39,7 +39,6 @@
+     void setRenderCursor(bool enable) override;
+     Region render(GLFramebuffer *target, const Region &bufferRepair) override;
+     Region render(QImage *target, const Region &bufferRepair) override;
+-    std::chrono::nanoseconds clock() const override;
+ 
+     void resume() override;
+     void pause() override;
+diff --git a/src/plugins/screencast/regionscreencastsource.cpp b/src/plugins/screencast/regionscreencastsource.cpp
+--- a/src/plugins/screencast/regionscreencastsource.cpp
++++ b/src/plugins/screencast/regionscreencastsource.cpp
+@@ -63,11 +63,6 @@
+     return DRM_FORMAT_ARGB8888;
+ }
+ 
+-std::chrono::nanoseconds RegionScreenCastSource::clock() const
+-{
+-    return m_last;
+-}
+-
+ void RegionScreenCastSource::setRenderCursor(bool enable)
+ {
+     m_renderCursor = enable;
+@@ -78,7 +73,6 @@
+ 
+ Region RegionScreenCastSource::render(GLFramebuffer *target, const Region &bufferRepair)
+ {
+-    m_last = std::chrono::steady_clock::now().time_since_epoch();
+     if (isStereo()) {
+         return renderStereoPair(target, [this](GLFramebuffer *eye) {
+             return renderView(eye, Rect(QPoint(), eye->size()));
+diff --git a/src/plugins/screencast/regionscreencastsource.h b/src/plugins/screencast/regionscreencastsource.h
+--- a/src/plugins/screencast/regionscreencastsource.h
++++ b/src/plugins/screencast/regionscreencastsource.h
+@@ -33,7 +33,6 @@
+     void setRenderCursor(bool enable) override;
+     Region render(GLFramebuffer *target, const Region &bufferRepair) override;
+     Region render(QImage *target, const Region &bufferRepair) override;
+-    std::chrono::nanoseconds clock() const override;
+ 
+     void close();
+     void pause() override;
+@@ -49,7 +48,6 @@
+     const Rect m_region;
+     const qreal m_scale;
+     const std::optional<pid_t> m_pidToHide;
+-    std::chrono::nanoseconds m_last{0};
+     bool m_closed = false;
+     bool m_active = false;
+     bool m_renderCursor = false;
+diff --git a/src/plugins/screencast/screencastsource.h b/src/plugins/screencast/screencastsource.h
+--- a/src/plugins/screencast/screencastsource.h
++++ b/src/plugins/screencast/screencastsource.h
+@@ -39,7 +39,6 @@
+     virtual void setRenderCursor(bool enable) = 0;
+     virtual Region render(GLFramebuffer *target, const Region &bufferRepair) = 0;
+     virtual Region render(QImage *target, const Region &bufferRepair) = 0;
+-    virtual std::chrono::nanoseconds clock() const = 0;
+ 
+     virtual void resume() = 0;
+     virtual void pause() = 0;
+diff --git a/src/plugins/screencast/screencaststream.cpp b/src/plugins/screencast/screencaststream.cpp
+--- a/src/plugins/screencast/screencaststream.cpp
++++ b/src/plugins/screencast/screencaststream.cpp
+@@ -619,6 +619,10 @@
+ 
+     spa_meta_sync_timeline *synctmeta = nullptr;
+ 
++    // Use one timestamp for this record operation. Sample it before video
++    // rendering, readback and buffer synchronization add latency.
++    const auto timestamp = std::chrono::duration_cast<std::chrono::nanoseconds>(
++        std::chrono::steady_clock::now().time_since_epoch());
+     Region damage;
+     if (effectiveContents & Content::Video) {
+         if (auto memfd = dynamic_cast<MemFdScreenCastBuffer *>(buffer)) {
+@@ -662,7 +666,7 @@
+     }
+ 
+     addDamage(spa_buffer, damage);
+-    addHeader(spa_buffer);
++    addHeader(spa_buffer, timestamp);
+ 
+     if (effectiveContents & Content::Video) {
+         spa_data->chunk->flags = SPA_CHUNK_FLAG_NONE;
+@@ -700,14 +704,14 @@
+     pw_stream_update_params(m_pwStream, params.data(), params.count());
+ }
+ 
+-void ScreenCastStream::addHeader(spa_buffer *spaBuffer)
++void ScreenCastStream::addHeader(spa_buffer *spaBuffer, std::chrono::nanoseconds timestamp)
+ {
+     spa_meta_header *spaHeader = (spa_meta_header *)spa_buffer_find_meta_data(spaBuffer, SPA_META_Header, sizeof(spa_meta_header));
+     if (spaHeader) {
+         spaHeader->flags = 0;
+         spaHeader->dts_offset = 0;
+         spaHeader->seq = m_sequential++;
+-        spaHeader->pts = m_source->clock().count();
++        spaHeader->pts = timestamp.count();
+     }
+ }
+ 
+diff --git a/src/plugins/screencast/screencaststream.h b/src/plugins/screencast/screencaststream.h
+--- a/src/plugins/screencast/screencaststream.h
++++ b/src/plugins/screencast/screencaststream.h
+@@ -93,7 +93,7 @@
+     void resize(const QSize &resolution);
+     void coreFailed(const QString &errorMessage);
+     void addCursorMetadata(spa_buffer *spaBuffer, Cursor *cursor);
+-    void addHeader(spa_buffer *spaBuffer);
++    void addHeader(spa_buffer *spaBuffer, std::chrono::nanoseconds timestamp);
+     void corruptHeader(spa_buffer *spaBuffer);
+     void addDamage(spa_buffer *spaBuffer, const Region &damagedRegion);
+     void newStreamParams();
+diff --git a/src/plugins/screencast/windowscreencastsource.cpp b/src/plugins/screencast/windowscreencastsource.cpp
+--- a/src/plugins/screencast/windowscreencastsource.cpp
++++ b/src/plugins/screencast/windowscreencastsource.cpp
+@@ -9,8 +9,6 @@
+ #include "screencastutils.h"
+ 
+ #include "compositor.h"
+-#include "core/backendoutput.h"
+-#include "core/renderloop.h"
+ #include "core/rendertarget.h"
+ #include "core/renderviewport.h"
+ #include "effect/effect.h"
+@@ -150,11 +148,6 @@
+     return Rect(QPoint(), target->size());
+ }
+ 
+-std::chrono::nanoseconds WindowScreenCastSource::clock() const
+-{
+-    return m_windows[0]->output()->backendOutput()->renderLoop()->lastPresentationTimestamp();
+-}
+-
+ uint WindowScreenCastSource::refreshRate() const
+ {
+     return m_windows[0]->output()->refreshRate();
+diff --git a/src/plugins/screencast/windowscreencastsource.h b/src/plugins/screencast/windowscreencastsource.h
+--- a/src/plugins/screencast/windowscreencastsource.h
++++ b/src/plugins/screencast/windowscreencastsource.h
+@@ -31,7 +31,6 @@
+     void setRenderCursor(bool enable) override;
+     Region render(GLFramebuffer *target, const Region &bufferDamage) override;
+     Region render(QImage *target, const Region &bufferDamage) override;
+-    std::chrono::nanoseconds clock() const override;
+ 
+     void resume() override;
+     void pause() override;

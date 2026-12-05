@@ -6,7 +6,9 @@
 # frame interval from the time the last frame finished being sent, exact to the nanosecond since the edition's patch
 # "screencast: render native panel eyes and preserve fractional refresh"). Upstream's 3fad2bbc (fililip s., BUG 524129, merge
 # request 9736, KWin master and Plasma/6.8) counts from a deadline instead; screencast-pacing/ carries it, adapted to the
-# edition's nanosecond interval (its header says how).
+# edition's nanosecond interval (its header says how), after the upstream commit it follows, cf504925 (David Weber, "Timestamp
+# frames at capture time"): with the deadline alone a frame recorded before the output presented it kept the previous
+# presentation's time and KPipeWire dropped it as a duplicate.
 # Row 1097: kwin-dev Depends on extra-cmake-modules and libdrm-dev, which KWinConfig.cmake finds (the same versions as the
 # source's Build-Depends); KWinConfig.cmake finds Qt6Widgets and Qt6DBus, which KWin::kwin links (dev-config/); and
 # stereo-capture.patch gets its DEP-3 header (dev-config/stereo-capture.dep3), its diff unchanged (checked below).
@@ -21,9 +23,10 @@ printf '%s  %s\n' 7a30f6ede3c9063a76baeb3b251eb6274a95c14a08a079ea9e553f8e92d6af
 work=$(mktemp -d "${TMPDIR:-/tmp}/kwin-72.XXXXXXXX")
 trap 'rm -r -- "$work"' EXIT
 dpkg-source --skip-patches -x "$dsc" "$work/base"
+stamps=r1098-0000-screencast-timestamp-frames-at-capture-time.patch
 pacing=r1098-0001-plugins-screencast-make-screencasts-smoother.patch
 config=r1097-0001-cmake-find-Qt6Widgets-and-Qt6DBus-for-KWin-kwin.patch
-for name in "$pacing" "$config"; do
+for name in "$stamps" "$pacing" "$config"; do
     grep -qx "$name" "$work/base/debian/patches/series" && { echo "+71 already carries $name" >&2; exit 1; }
 done
 grep -q '^Description:' "$work/base/debian/patches/stereo-capture.patch" && { echo "+71's stereo-capture.patch already has a description" >&2; exit 1; }
@@ -51,16 +54,16 @@ open(sys.argv[2], 'w').write('\n\n'.join(stanzas))
 PY
 cat "$here/dev-config/stereo-capture.dep3" "$work/base/debian/patches/stereo-capture.patch" > "$overlay/patches/stereo-capture.patch"
 cmp <(tail -n +"$(( $(wc -l < "$here/dev-config/stereo-capture.dep3") + 1 ))" "$overlay/patches/stereo-capture.patch") "$work/base/debian/patches/stereo-capture.patch"
-cp "$here/screencast-pacing/$pacing" "$here/dev-config/$config" "$overlay/patches/"
+cp "$here/screencast-pacing/$stamps" "$here/screencast-pacing/$pacing" "$here/dev-config/$config" "$overlay/patches/"
 cp "$work/base/debian/patches/series" "$overlay/patches/series"
-printf '%s\n' "$config" "$pacing" >> "$overlay/patches/series"
-# the provenance list names our own patches only; 3fad2bbc stays its author's (Origin: backport)
+printf '%s\n' "$config" "$stamps" "$pacing" >> "$overlay/patches/series"
+# the provenance list names our own patches only; cf504925 and 3fad2bbc stay their authors' (Origin: backport)
 cp "$work/base/debian/sparky-provenance-files" "$overlay/"
 printf '%s\n' "debian/patches/$config" >> "$overlay/sparky-provenance-files"
 [ "$(tail -n 1 "$overlay/patches/series")" = "$pacing" ]
 python3 "$toolkit/repo/lc-successor.py" --in-place --reapply-patches \
     --next 4:6.7.4-2+stereo3d72 --source-date-epoch "$stamp" --overlay "$overlay" \
-    --item 'Screencasts are paced from a deadline instead of from the time the last frame finished being sent, so a 60 Hz screencast gets every refresh: upstream 3fad2bbc by fililip s. (BUG 524129), adapted to the nanosecond interval of +70 (row 1098).' \
+    --item 'Screencasts are paced from a deadline instead of from the time the last frame finished being sent, and each frame carries the time it was captured, so a 60 Hz screencast gets every refresh: upstream cf504925 by David Weber and 3fad2bbc by fililip s. (BUG 524129), adapted to the nanosecond interval of +70 (row 1098).' \
     --item 'kwin-dev Depends on extra-cmake-modules and libdrm-dev, and KWinConfig.cmake finds Qt6Widgets and Qt6DBus, so a program that finds only KWin configures (row 1097); stereo-capture.patch has its DEP-3 header.' \
     "$dsc" "$out"
 for archive in kwin_6.7.4.orig.tar.xz kwin_6.7.4.orig.tar.xz.asc; do
