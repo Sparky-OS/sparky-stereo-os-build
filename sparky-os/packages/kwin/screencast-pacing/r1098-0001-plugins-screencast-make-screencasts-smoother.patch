@@ -1,0 +1,100 @@
+Description: plugins/screencast: make screencasts smoother
+ Instead of using the time a frame finished being sent, use a deadline as a
+ reference for when to schedule screencasts. (Upstream's message, which also
+ says: make the relevant calculations use nanoseconds and improve precision for
+ the maxFramerate parameter passed to PipeWire.)
+ .
+ Backported to the edition's KWin 6.7.4 (row 1098): the edition's patch
+ "screencast: render native panel eyes and preserve fractional refresh" had
+ already made the interval nanoseconds with a precise QChronoTimer, offered the
+ maximum frame rate as millihertz over 1000 and made framerate() a fraction, so
+ this carries only the deadline (m_nextDue and frameInterval()). The wait is the
+ deadline less now in nanoseconds, where upstream rounds it up to whole
+ milliseconds for its QTimer.
+ .
+ Measured in row 1034's rig, 1920x1080 at 60 Hz: without it KWin delivers 54.7
+ (HEVC) and 56.45 (H.264) frames a second to the stream, a frame two
+ refreshes after the one before 161 and 106 times in 30 s.
+Origin: backport, https://invent.kde.org/plasma/kwin/-/commit/3fad2bbcdcbd087c11a9f3b7848bc2043ccc2341
+Author: fililip s. <team@nitrosubs.live>
+Bug-KDE: https://bugs.kde.org/show_bug.cgi?id=524129
+Applied-Upstream: KWin master and Plasma/6.8, commit 3fad2bbcdcbd087c11a9f3b7848bc2043ccc2341 (merge request 9736)
+Last-Update: 2026-12-05
+---
+--- a/src/plugins/screencast/screencaststream.cpp
++++ b/src/plugins/screencast/screencaststream.cpp
+@@ -134,7 +134,7 @@
+         m_source->pause();
+         break;
+     case PW_STREAM_STATE_STREAMING:
+-        m_lastSent.reset();
++        m_nextDue.reset();
+         m_source->resume();
+         break;
+     case PW_STREAM_STATE_CONNECTING:
+@@ -399,6 +399,14 @@
+     return SPA_FRACTION(0, 1);
+ }
+ 
++std::chrono::nanoseconds ScreenCastStream::frameInterval() const
++{
++    if (m_videoFormat.max_framerate.num == 0) {
++        return std::chrono::nanoseconds::zero();
++    }
++    return std::chrono::nanoseconds(1'000'000'000ull * m_videoFormat.max_framerate.denom / m_videoFormat.max_framerate.num);
++}
++
+ uint ScreenCastStream::nodeId()
+ {
+     return m_pwNodeId;
+@@ -516,12 +524,10 @@
+         return;
+     }
+     std::chrono::nanoseconds waitInterval{0};
+-    if (m_videoFormat.max_framerate.num != 0 && m_lastSent.has_value()) {
++    if (frameInterval() != std::chrono::nanoseconds::zero() && m_nextDue.has_value()) {
+         const auto now = std::chrono::steady_clock::now();
+-        const auto frameInterval = std::chrono::nanoseconds(1'000'000'000ull * m_videoFormat.max_framerate.denom / m_videoFormat.max_framerate.num);
+-        const auto lastSentAgo = std::chrono::duration_cast<std::chrono::nanoseconds>(now - m_lastSent.value());
+-        if (lastSentAgo < frameInterval) {
+-            waitInterval = frameInterval - lastSentAgo;
++        if (m_nextDue.value() > now) {
++            waitInterval = std::chrono::duration_cast<std::chrono::nanoseconds>(m_nextDue.value() - now);
+         }
+     }
+     m_pendingFrame.setInterval(waitInterval);
+@@ -672,7 +678,14 @@
+     }
+ 
+     pw_stream_queue_buffer(m_pwStream, pwBuffer);
+-    m_lastSent = std::chrono::steady_clock::now();
++
++    const auto now = std::chrono::steady_clock::now();
++    const auto interval = frameInterval();
++    if (!m_nextDue.has_value() || m_nextDue.value() + interval < now) {
++        m_nextDue = now + interval;
++    } else {
++        m_nextDue.value() += interval;
++    }
+ 
+     resize(m_source->textureSize());
+ }
+--- a/src/plugins/screencast/screencaststream.h
++++ b/src/plugins/screencast/screencaststream.h
+@@ -103,6 +103,7 @@
+     pw_buffer *dequeueBuffer();
+     void record(Contents contents);
+     void bumpBufferAge(ScreenCastBuffer *renderedBuffer);
++    std::chrono::nanoseconds frameInterval() const;
+ 
+     std::optional<ScreenCastDmaBufTextureParams> testCreateDmaBuf(const QSize &size, quint32 format, const ModifierList &modifiers);
+ 
+@@ -136,7 +137,7 @@
+     bool m_hasDmaBuf = false;
+     quint32 m_drmFormat = 0;
+ 
+-    std::optional<std::chrono::steady_clock::time_point> m_lastSent;
++    std::optional<std::chrono::steady_clock::time_point> m_nextDue;
+     QChronoTimer m_pendingFrame;
+     Contents m_pendingContents = Content::None;
+     QList<pw_buffer *> m_dequeuedBuffers;

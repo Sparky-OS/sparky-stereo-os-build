@@ -1,3 +1,14 @@
+## Every screencast at the output's rate, and a kwin-dev that configures alone (+stereo3d72, rows 1098 and 1097)
+
+`prepare-source-72.sh STAGED_71_DIR OUT` takes the staged +71 source (row 1092's stage, its .dsc checked by hash, the orig tarball and its signature beside it) and adds, after `vrhome-0008`:
+
+- `dev-config/r1097-0001`: KWinConfig.cmake finds Qt6Widgets and Qt6DBus, which `KWin::kwin` links publicly (row 1097; no upstream commit or merge request exists for these two, searched 2026-12-05);
+- `screencast-pacing/r1098-0001`: upstream 3fad2bbc ("plugins/screencast: make screencasts smoother", fililip s., BUG 524129, merge request 9736, KWin master and Plasma/6.8), adapted: the edition's "preserve fractional refresh" patch already had the nanosecond interval, the precise timer and the millihertz maximum frame rate, so only the deadline (`m_nextDue`, `frameInterval()`) is carried, and the wait is exact in nanoseconds where upstream rounds up to milliseconds.
+
+It also gives kwin-dev the Depends `extra-cmake-modules (>= 6.26.0~)` and `libdrm-dev (>= 2.4.118~)` (the versions the source builds with), and gives `stereo-capture.patch` its DEP-3 header (`dev-config/stereo-capture.dep3`; the script checks the diff below it is +71's, byte for byte).
+Measured by row 1034 before the change (rig, 1920x1080 at 60 Hz, AMD): KWin delivered 54.7 (HEVC) and 56.45 (H.264) frames a second to the stream, with a frame two refreshes after the one before 161 and 106 times in 30 s; KPipeWire took every frame delivered.
+`build-72.sh` is `build-71.sh`'s route for this source. Credits: fililip s. for 3fad2bbc; the screencast stream's own lines name its authors.
+
 ## Plasma Stereo VR Home's KWin (+stereo3d71, rows 1001 and 1092)
 
 `prepare-source-71.sh PUBLISHED_70_DIR OUT` takes the published +70 source (its .dsc checked by hash, the orig tarball and its signature beside it), adds row 192's recording patch and its `Provides: kwin-stereo-recording (= 1)` (row 1001), then the eight patches of `vr-home/` (row 1092), made on top of +70 with the recording patch applied:

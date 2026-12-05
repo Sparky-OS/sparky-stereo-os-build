@@ -1,0 +1,17 @@
+Description: screencast: full side-by-side recording streams for the recorder
+ An output or region screencast of a stereo source can be recorded as one
+ picture of both eyes, packed side by side with the left eye first
+ (ScreenCastSource::renderStereoPair, packedSize), and the stream says so on
+ PipeWire: two views, side-by-side multiview mode, and the property
+ kwin.screencast.stereo-layout "side-by-side-left-first". The screencast
+ protocol's pointer mode gains force_mono (since version 8), and the build takes
+ the in-tree stereo protocol file when the installed plasma-wayland-protocols
+ lacks it. Rows 192 and 773 (Spectacle's full side-by-side recordings); carried
+ since +stereo3d68+recording1 and in +stereo3d71. This header was added in
+ +stereo3d72 (row 1097); the patch below it is unchanged.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (rows 192 and 773)
+Forwarded: no
+Last-Update: 2026-11-28
+Assisted-by: Codex (gpt-6.2-sol)
+---
