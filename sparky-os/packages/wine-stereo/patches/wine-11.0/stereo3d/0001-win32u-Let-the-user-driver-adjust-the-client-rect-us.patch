@@ -1,0 +1,51 @@
+Description: win32u: Let the user driver adjust the client rect used for Vulkan surfaces.
+ A driver whose host surface is larger than the Win32 client window, as the
+ X11 client window of a stereo window declared as full side by side is, needs
+ the surface capabilities and the swapchain size checks to follow it.
+ .
+ Ported to Wine 11.0: win32u's get_surface_rect() serves the surface
+ capabilities, swapchain creation, acquire and present, so the new
+ vulkan_driver_funcs hook p_vulkan_get_client_rect is called there
+ (WINE_VULKAN_DRIVER_VERSION 48).
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-04
+Assisted-by: Claude Sonnet via Claude Code
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/dlls/win32u/vulkan.c b/dlls/win32u/vulkan.c
+index 3c9bc02a..70931149 100644
+--- a/dlls/win32u/vulkan.c
++++ b/dlls/win32u/vulkan.c
+@@ -1576,6 +1576,9 @@ static BOOL get_surface_rect( HWND hwnd, RECT *rect, UINT dpi )
+ {
+     if (!NtUserGetPresentRect( hwnd, rect, dpi ) && !NtUserGetClientRect( hwnd, rect, dpi )) return FALSE;
+     OffsetRect( rect, -rect->left, -rect->top );
++    /* a host surface can be larger than the Win32 client rect, as the X11 client window of
++     * a window declared as full side by side stereo is: let the driver adjust it */
++    if (driver_funcs->p_vulkan_get_client_rect) driver_funcs->p_vulkan_get_client_rect( hwnd, rect );
+     return TRUE;
+ }
+ 
+diff --git a/include/wine/vulkan_driver.h b/include/wine/vulkan_driver.h
+index d2e2db3e..61acbede 100644
+--- a/include/wine/vulkan_driver.h
++++ b/include/wine/vulkan_driver.h
+@@ -89,7 +89,7 @@ struct VkDevice_T
+ #include "wine/list.h"
+ 
+ /* Wine internal vulkan driver version, needs to be bumped upon vulkan_funcs changes. */
+-#define WINE_VULKAN_DRIVER_VERSION 47
++#define WINE_VULKAN_DRIVER_VERSION 48
+ 
+ struct vulkan_object
+ {
+@@ -361,6 +361,8 @@ struct vulkan_driver_funcs
+     VkBool32 (*p_get_physical_device_presentation_support)(struct vulkan_physical_device *, uint32_t);
+     void (*p_map_instance_extensions)( struct vulkan_instance_extensions *extensions );
+     void (*p_map_device_extensions)( struct vulkan_device_extensions *extensions );
++    /* optional: adjust the surface rect, when the host window is larger than the Win32 client rect */
++    void (*p_vulkan_get_client_rect)( HWND hwnd, RECT *rect );
+ };
+ 
+ #endif /* WINE_UNIX_LIB */

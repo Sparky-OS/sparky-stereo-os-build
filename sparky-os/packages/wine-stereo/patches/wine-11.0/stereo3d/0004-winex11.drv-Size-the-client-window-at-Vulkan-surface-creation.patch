@@ -1,0 +1,36 @@
+Description: winex11.drv: Size the client window of a declared stereo window when the Vulkan surface is created.
+ The client window is created at the Win32 client size. When the window was
+ declared as full side by side and doubled by KWin before the program created
+ its Vulkan surface (a game that declares its window from its process tree
+ and whose Direct3D device comes a moment later), the surface recorded the
+ doubled rectangle but the X client window stayed at the program's width: the
+ swap chain was created at the doubled size, the driver returned
+ VK_SUBOPTIMAL_KHR at every present, and only the left eye was shown. Record
+ the Win32 client size and let the same update that follows a later doubling
+ resize the client window now.
+ .
+ Ported to Wine 11.0: x11drv_client_surface_create() runs the geometry update
+ (client_surface_update_geometry) right after the client window is made, for
+ Vulkan surfaces (format 0) only; the offscreen redirection of a child window
+ is left to the first regular update, as before.
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-04
+Assisted-by: Claude Fable 5.1 via Claude Code
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/dlls/winex11.drv/init.c b/dlls/winex11.drv/init.c
+index f68bff28..7b63fc60 100644
+--- a/dlls/winex11.drv/init.c
++++ b/dlls/winex11.drv/init.c
+@@ -495,6 +495,10 @@ Window x11drv_client_surface_create( HWND hwnd, int format, struct client_surfac
+ 
+     if (!get_surface_rect( hwnd, &surface->rect, NtUserGetDpiForWindow( hwnd ) )) goto failed;
+     if (!(surface->window = create_client_window( hwnd, surface->rect, &visual, colormap ))) goto failed;
++    /* The client window is created at the Win32 client size; the Vulkan surface of a window
++     * already declared as full side by side needs the whole window's width now, before the
++     * program sizes its swapchain from the surface capabilities. */
++    if (!format) client_surface_update_geometry( hwnd, surface );
+ 
+     TRACE( "Created %s for client window %lx\n", debugstr_client_surface( &surface->client ), surface->window );
+     *client = &surface->client;

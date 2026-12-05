@@ -1,0 +1,145 @@
+Description: winex11.drv: Size the client window of a full side by side stereo window like the whole window.
+ KWin 6.7 with stereo declaration version 3 makes the X11 window of a program
+ that declares _KDE_NET_WM_STEREO_CONTENT = 3 (full side by side) twice as wide
+ as the program's own window, and sends the program its own size. The client
+ window that Vulkan and OpenGL present into has to hold both views, so it
+ follows the whole window's real size while the Win32 window keeps the
+ program's size.
+ .
+ Ported to Wine 11.0: the adjustment is adjust_client_window_rect() in
+ window.c, called from client_surface_update_geometry() of the shared
+ x11drv_client_surface (OpenGL and Vulkan alike) and given to win32u as the
+ p_vulkan_get_client_rect hook of patch 0001.
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-04
+Assisted-by: Claude Sonnet via Claude Code
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/dlls/winex11.drv/init.c b/dlls/winex11.drv/init.c
+index 09ef2bf8..f68bff28 100644
+--- a/dlls/winex11.drv/init.c
++++ b/dlls/winex11.drv/init.c
+@@ -331,6 +331,7 @@ static void client_surface_update_geometry( HWND hwnd, struct x11drv_client_surf
+                     data->rects.client.top - data->rects.visible.top );
+         release_win_data( data );
+     }
++    adjust_client_window_rect( hwnd, &rect );
+ 
+     changes.x = rect.left;
+     changes.y = rect.top;
+diff --git a/dlls/winex11.drv/vulkan.c b/dlls/winex11.drv/vulkan.c
+index 42197117..d3d671c6 100644
+--- a/dlls/winex11.drv/vulkan.c
++++ b/dlls/winex11.drv/vulkan.c
+@@ -100,6 +100,7 @@ static const struct vulkan_driver_funcs x11drv_vulkan_driver_funcs =
+     .p_get_physical_device_presentation_support = X11DRV_get_physical_device_presentation_support,
+     .p_map_instance_extensions = X11DRV_map_instance_extensions,
+     .p_map_device_extensions = X11DRV_map_device_extensions,
++    .p_vulkan_get_client_rect = adjust_client_window_rect,
+ };
+ 
+ UINT X11DRV_VulkanInit( UINT version, void *vulkan_handle, const struct vulkan_driver_funcs **driver_funcs )
+diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
+index 7ff9b880..5049f536 100644
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -2285,6 +2285,64 @@ static void client_window_events_disable( struct x11drv_win_data *data, Window c
+     XDeleteContext( data->display, client_window, winContext );
+ }
+ 
++/***********************************************************************
++ *		get_cardinal_property
++ */
++static BOOL get_cardinal_property( Window window, Atom atom, long *value )
++{
++    Atom type;
++    int format;
++    unsigned long count, remaining;
++    unsigned char *data;
++    BOOL ret = FALSE;
++
++    if (XGetWindowProperty( gdi_display, window, atom, 0, 1, False, XA_CARDINAL,
++                            &type, &format, &count, &remaining, &data )) return FALSE;
++    if (type == XA_CARDINAL && format == 32 && count == 1)
++    {
++        *value = *(long *)data;
++        ret = TRUE;
++    }
++    XFree( data );
++    return ret;
++}
++
++
++/***********************************************************************
++ *		adjust_client_window_rect
++ *
++ * Adjust the size of the X client window of a window. KWin makes a window
++ * that declares full side by side twice as wide as the Win32 one, and the
++ * client window holds both views.
++ */
++void adjust_client_window_rect( HWND hwnd, RECT *rect )
++{
++    static int support = -1;
++    struct x11drv_win_data *data;
++    Window root, whole_window = 0;
++    unsigned int width, height, border, depth;
++    int x, y, window_width = 0;
++    long value;
++
++    if (support < 0)
++    {
++        if (!get_cardinal_property( root_window, x11drv_atom(_KDE_NET_WM_STEREO_CONTENT_SUPPORTED), &value )) value = 0;
++        support = value;
++    }
++    if (support < 3) return;
++
++    if ((data = get_win_data( hwnd )))
++    {
++        whole_window = data->whole_window;
++        window_width = data->rects.window.right - data->rects.window.left;
++        release_win_data( data );
++    }
++    if (!whole_window || !get_cardinal_property( whole_window, x11drv_atom(_KDE_NET_WM_STEREO_CONTENT), &value ) || value != 3) return;
++    if (XGetGeometry( gdi_display, whole_window, &root, &x, &y, &width, &height, &border, &depth ))
++        rect->right += width - window_width;
++}
++
++
+ /**********************************************************************
+  *		detach_client_window
+  */
+diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
+index 9232988c..33943918 100644
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -508,6 +508,8 @@ enum x11drv_atoms
+     XATOM_DndSelection,
+     XATOM__ICC_PROFILE,
+     XATOM__KDE_NET_WM_STATE_SKIP_SWITCHER,
++    XATOM__KDE_NET_WM_STEREO_CONTENT,
++    XATOM__KDE_NET_WM_STEREO_CONTENT_SUPPORTED,
+     XATOM__MOTIF_WM_HINTS,
+     XATOM__NET_ACTIVE_WINDOW,
+     XATOM__NET_STARTUP_INFO_BEGIN,
+@@ -724,6 +726,7 @@ extern void window_set_user_time( struct x11drv_win_data *data, Time time, BOOL
+ extern UINT get_window_net_wm_state( Display *display, Window window );
+ extern void make_window_embedded( struct x11drv_win_data *data );
+ extern Window create_client_window( HWND hwnd, RECT client_rect, const XVisualInfo *visual, Colormap colormap );
++extern void adjust_client_window_rect( HWND hwnd, RECT *rect );
+ extern void detach_client_window( struct x11drv_win_data *data, Window client_window );
+ extern void attach_client_window( struct x11drv_win_data *data, Window client_window );
+ extern void destroy_client_window( HWND hwnd, Window client_window );
+diff --git a/dlls/winex11.drv/x11drv_main.c b/dlls/winex11.drv/x11drv_main.c
+index 0b8eedad..91a0b1f8 100644
+--- a/dlls/winex11.drv/x11drv_main.c
++++ b/dlls/winex11.drv/x11drv_main.c
+@@ -128,6 +128,8 @@ const char * const X11DRV_atom_names[NB_XATOMS - FIRST_XATOM] =
+     "DndSelection",
+     "_ICC_PROFILE",
+     "_KDE_NET_WM_STATE_SKIP_SWITCHER",
++    "_KDE_NET_WM_STEREO_CONTENT",
++    "_KDE_NET_WM_STEREO_CONTENT_SUPPORTED",
+     "_MOTIF_WM_HINTS",
+     "_NET_ACTIVE_WINDOW",
+     "_NET_STARTUP_INFO_BEGIN",

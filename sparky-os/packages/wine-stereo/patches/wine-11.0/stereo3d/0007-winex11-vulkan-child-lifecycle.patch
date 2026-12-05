@@ -1,0 +1,762 @@
+Description: winex11: Keep stereo Vulkan children attached to their window's lifetime
+ A Vulkan surface whose window carries the stereo request of a full side by
+ side swapchain (the window property __wine_vulkan_stereo_v1_<thread> =
+ 0x10003, set by DXVK) is placed as a native child of its top-level X window
+ and declared there as a stereo child through libstereo-declare (loaded with
+ dlopen), instead of being composited offscreen. The request is acknowledged
+ (0x18003) only when the whole child contract is available. The child keeps
+ its clipping (XShape bounding and input shapes), its membership and its
+ first-paint order across moves, parent changes, ancestor recreation,
+ detach and destruction; a present waits, at most 1 s, until the child is
+ viewable.
+ .
+ Ported to Wine 11.0: the state lives in struct x11drv_client_surface
+ (init.c), which win32u reference-counts; the list of stereo surfaces takes
+ a reference only while the count is not zero and drops it with
+ client_surface_release() outside its lock. win32u_vkQueuePresentKHR() asks
+ the new vulkan_driver_funcs hook p_vulkan_surface_prepare_present
+ (WINE_VULKAN_DRIVER_VERSION 49) before the host present.
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-04
+Assisted-by: GPT-6 (Codex)
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/dlls/win32u/vulkan.c b/dlls/win32u/vulkan.c
+index 70931149..17a67834 100644
+--- a/dlls/win32u/vulkan.c
++++ b/dlls/win32u/vulkan.c
+@@ -1922,6 +1922,7 @@ static VkResult win32u_vkQueuePresentKHR( VkQueue client_queue, const VkPresentI
+     VkPresentInfoKHR *present_info = (VkPresentInfoKHR *)client_present_info; /* cast away const, it has been copied in the thunks */
+     struct vulkan_queue *queue = vulkan_queue_from_handle( client_queue );
+     VkSwapchainKHR swapchains_buffer[16], *swapchains = swapchains_buffer;
++    VkResult prepare_buffer[16], *prepare = prepare_buffer;
+     struct vulkan_device *device = queue->device;
+     const VkSwapchainKHR *client_swapchains;
+     VkResult res;
+@@ -1932,6 +1933,13 @@ static VkResult win32u_vkQueuePresentKHR( VkQueue client_queue, const VkPresentI
+         !(swapchains = malloc( present_info->swapchainCount * sizeof(*swapchains) )))
+         return VK_ERROR_OUT_OF_HOST_MEMORY;
+ 
++    if (present_info->swapchainCount > ARRAY_SIZE(prepare_buffer) &&
++        !(prepare = malloc( present_info->swapchainCount * sizeof(*prepare) )))
++    {
++        if (swapchains != swapchains_buffer) free( swapchains );
++        return VK_ERROR_OUT_OF_HOST_MEMORY;
++    }
++
+     for (uint32_t i = 0; i < present_info->waitSemaphoreCount; i++)
+     {
+         VkSemaphore *semaphores = (VkSemaphore *)present_info->pWaitSemaphores; /* cast away const, it has been copied in the thunks */
+@@ -1953,6 +1961,8 @@ static VkResult win32u_vkQueuePresentKHR( VkQueue client_queue, const VkPresentI
+         struct swapchain *swapchain = swapchain_from_handle( client_swapchains[i] );
+         struct surface *surface = swapchain->surface;
+         client_surface_update( surface->client );
++        prepare[i] = driver_funcs->p_vulkan_surface_prepare_present ?
++            driver_funcs->p_vulkan_surface_prepare_present( surface->hwnd, surface->client ) : VK_SUCCESS;
+     }
+ 
+     res = device->p_vkQueuePresentKHR( queue->host.queue, present_info );
+@@ -1964,6 +1974,14 @@ static VkResult win32u_vkQueuePresentKHR( VkQueue client_queue, const VkPresentI
+         struct surface *surface = swapchain->surface;
+         RECT client_rect;
+ 
++        /* Queue the host operation even on a preparation failure, so the
++         * application's present wait semaphores are consumed normally. */
++        if (swapchain_res >= VK_SUCCESS && prepare[i] < VK_SUCCESS)
++        {
++            swapchain_res = prepare[i];
++            if (present_info->pResults) present_info->pResults[i] = swapchain_res;
++            if (res >= VK_SUCCESS) res = swapchain_res;
++        }
+         client_surface_present( surface->client );
+ 
+         if (swapchain_res < VK_SUCCESS) continue;
+@@ -1984,6 +2002,7 @@ static VkResult win32u_vkQueuePresentKHR( VkQueue client_queue, const VkPresentI
+         }
+     }
+ 
++    if (prepare != prepare_buffer) free( prepare );
+     if (swapchains != swapchains_buffer) free( swapchains );
+ 
+     if (TRACE_ON( fps ))
+diff --git a/dlls/winex11.drv/init.c b/dlls/winex11.drv/init.c
+index a940c834..98f44341 100644
+--- a/dlls/winex11.drv/init.c
++++ b/dlls/winex11.drv/init.c
+@@ -26,12 +26,21 @@
+ 
+ #include <stdarg.h>
+ #include <string.h>
++#include <stdio.h>
++#include <limits.h>
++#include <poll.h>
++#include <dlfcn.h>
++#include <pthread.h>
+ 
+ #include "windef.h"
+ #include "winbase.h"
+ #include "winreg.h"
+ #include "x11drv.h"
+ #include "xcomposite.h"
++#ifdef HAVE_LIBXSHAPE
++#include <X11/extensions/shape.h>
++#endif
++#include <stereo-declare.h>
+ #include "wine/debug.h"
+ 
+ WINE_DEFAULT_DEBUG_CHANNEL(x11drv);
+@@ -277,6 +286,14 @@ struct x11drv_client_surface
+ 
+     HDC hdc_src;
+     HDC hdc_dst;
++
++    /* the native stereo child of a Vulkan surface, see x11drv_client_surface_init_stereo */
++    struct list stereo_entry;
++    HWND stereo_hwnd, owner_hwnd;
++    unsigned int generation, next_update, applied_update;
++    BOOL stereo, visible, present_ready;
++    Window stereo_owner;
++    struct stereo_x11_child_place stereo_place;
+ };
+ 
+ static struct x11drv_client_surface *impl_from_client_surface( struct client_surface *client )
+@@ -284,15 +301,431 @@ static struct x11drv_client_surface *impl_from_client_surface( struct client_sur
+     return CONTAINING_RECORD( client, struct x11drv_client_surface, client );
+ }
+ 
++static int (*p_stereo_declare_x11_child)( Display *, Window, Window, enum stereo_layout,
++                                          enum stereo_class, unsigned, unsigned, unsigned );
++static unsigned (*p_stereo_supported_x11)( Display * );
++static int (*p_stereo_move_x11_child)( Display *, Window, Window, Window );
++static int (*p_stereo_declare_x11_child_place)( Display *, Window, const struct stereo_x11_child_place * );
++static int (*p_stereo_declare_x11_one_view_size)( Display *, Window, unsigned, unsigned );
++static pthread_once_t stereo_once = PTHREAD_ONCE_INIT;
++
++static void load_stereo_declaration(void)
++{
++    void *library = dlopen( "libstereo-declare.so.1", RTLD_NOW | RTLD_LOCAL );
++    if (!library) return;
++    p_stereo_supported_x11 = dlsym( library, "stereo_supported_x11" );
++    p_stereo_declare_x11_child = dlsym( library, "stereo_declare_x11_child" );
++    p_stereo_move_x11_child = dlsym( library, "stereo_move_x11_child" );
++    p_stereo_declare_x11_child_place = dlsym( library, "stereo_declare_x11_child_place" );
++    p_stereo_declare_x11_one_view_size = dlsym( library, "stereo_declare_x11_one_view_size" );
++}
++
++/* The list contains live, attached native stereo surfaces only. Window
++ * callbacks call this after releasing win_data_mutex. Presentation and detach
++ * serialize with those callbacks so an HWND destruction cannot leave a stale
++ * list entry or a placement update using freed surface storage. A surface is
++ * kept alive across an update by a reference of win32u's own count, taken only
++ * while the count is not already zero. */
++static struct list stereo_surfaces = LIST_INIT( stereo_surfaces );
++static pthread_mutex_t stereo_mutex = PTHREAD_MUTEX_INITIALIZER;
++
++static BOOL stereo_surface_try_add_ref( struct x11drv_client_surface *surface )
++{
++    LONG ref = surface->client.ref, prev;
++
++    while (ref > 0)
++    {
++        if ((prev = InterlockedCompareExchange( &surface->client.ref, ref + 1, ref )) == ref) return TRUE;
++        ref = prev;
++    }
++    return FALSE;
++}
++
++struct stereo_update
++{
++    HWND hwnd, owner_hwnd;
++    Window window, owner;
++    unsigned int generation, number;
++    RECT native_rect;
++    struct stereo_x11_child_place place;
++    XRectangle *shape;
++    int shape_count;
++    BOOL visible;
++};
++
++/* No user/GDI or win_data calls are made while stereo_mutex is held. The
++ * window owner can therefore park its native descendants while holding
++ * win_data_mutex, before destroying or replacing their X parent. */
++static BOOL prepare_stereo_update( struct stereo_update *update )
++{
++    struct x11drv_win_data *data;
++    UINT dpi = NtUserGetWinMonitorDpi( update->hwnd, MDT_RAW_DPI );
++    RECT rect, client;
++    HDC hdc;
++    HRGN region;
++    RGNDATA *rd = NULL;
++    DWORD bytes;
++    unsigned int i, eye, count = 0;
++    int width = update->native_rect.right / 2, height = update->native_rect.bottom;
++
++    if (!NtUserGetClientRect( update->hwnd, &client, dpi )) return FALSE;
++    update->owner_hwnd = NtUserGetAncestor( update->hwnd, GA_ROOT );
++    update->owner = X11DRV_get_whole_window( update->owner_hwnd );
++    if (!update->owner) return FALSE;
++    rect = client;
++    NtUserMapWindowPoints( update->hwnd, update->owner_hwnd, (POINT *)&rect, 2, dpi );
++    if ((data = get_win_data( update->owner_hwnd )))
++    {
++        OffsetRect( &rect, data->rects.client.left - data->rects.visible.left,
++                    data->rects.client.top - data->rects.visible.top );
++        release_win_data( data );
++    }
++    update->place = (struct stereo_x11_child_place){rect.left, rect.top,
++        rect.right - rect.left, rect.bottom - rect.top, 0};
++    if (!NtUserIsWindowVisible( update->hwnd ) || IsRectEmpty( &client )) return TRUE;
++    if (width < 1 || height < 1 || update->native_rect.right > 32767 || height > 32767) return TRUE;
++
++#ifdef HAVE_LIBXSHAPE
++    hdc = NtUserGetDCEx( update->hwnd, 0, DCX_CACHE | DCX_USESTYLE );
++    region = hdc ? get_dc_monitor_region( update->hwnd, hdc ) : 0;
++    if (region)
++    {
++        bytes = NtGdiGetRegionData( region, 0, NULL );
++        if (bytes >= offsetof(RGNDATA, Buffer) && (rd = malloc( bytes ))
++            && NtGdiGetRegionData( region, bytes, rd )
++            && rd->rdh.nCount <= (bytes - offsetof(RGNDATA, Buffer)) / sizeof(RECT)
++            && rd->rdh.nCount <= (INT_MAX - 1) / 2
++            && (update->shape = calloc( rd->rdh.nCount * 2 + 1, sizeof(*update->shape) )))
++        {
++            const RECT *rectangles = (const RECT *)rd->Buffer;
++            for (i = 0; i < rd->rdh.nCount; ++i)
++            {
++                RECT clip;
++                int x1, x2, y1, y2;
++                if (!intersect_rect( &clip, &rectangles[i], &client )) continue;
++                x1 = ((ULONGLONG)(clip.left - client.left) * width + update->place.width / 2) / update->place.width;
++                x2 = ((ULONGLONG)(clip.right - client.left) * width + update->place.width / 2) / update->place.width;
++                y1 = ((ULONGLONG)(clip.top - client.top) * height + update->place.height / 2) / update->place.height;
++                y2 = ((ULONGLONG)(clip.bottom - client.top) * height + update->place.height / 2) / update->place.height;
++                if (x2 <= x1 || y2 <= y1) continue;
++                for (eye = 0; eye < 2; ++eye)
++                    update->shape[count++] = (XRectangle){x1 + eye * width, y1, x2 - x1, y2 - y1};
++            }
++            update->shape_count = count;
++            update->visible = TRUE;
++        }
++        free( rd );
++        NtGdiDeleteObjectApp( region );
++    }
++    if (hdc) NtUserReleaseDC( update->hwnd, hdc );
++#endif
++    return TRUE;
++}
++
++static void apply_stereo_update( struct x11drv_client_surface *surface, const struct stereo_update *update )
++{
++    if (!update->owner)
++    {
++        XUnmapWindow( gdi_display, surface->window );
++        surface->visible = FALSE;
++        surface->present_ready = FALSE;
++        return;
++    }
++    if (surface->stereo_owner != update->owner)
++    {
++        ++surface->generation;
++        surface->present_ready = FALSE;
++        XReparentWindow( gdi_display, surface->window, update->owner, update->place.x, update->place.y );
++        if (p_stereo_move_x11_child( gdi_display, surface->stereo_owner, update->owner, surface->window ))
++        {
++            XUnmapWindow( gdi_display, surface->window );
++            surface->visible = FALSE;
++            return;
++        }
++        surface->stereo_owner = update->owner;
++    }
++    else if (surface->stereo_place.x != update->place.x || surface->stereo_place.y != update->place.y)
++        XMoveWindow( gdi_display, surface->window, update->place.x, update->place.y );
++    surface->owner_hwnd = update->owner_hwnd;
++    if (memcmp( &surface->stereo_place, &update->place, sizeof(update->place) ))
++    {
++        p_stereo_declare_x11_child_place( gdi_display, surface->window, &update->place );
++        surface->stereo_place = update->place;
++    }
++#ifdef HAVE_LIBXSHAPE
++    XShapeCombineRectangles( gdi_display, surface->window, ShapeInput, 0, 0, NULL, 0, ShapeSet, Unsorted );
++    XShapeCombineRectangles( gdi_display, surface->window, ShapeBounding, 0, 0,
++                             update->shape, update->shape_count, ShapeSet, Unsorted );
++#endif
++    if (surface->visible != update->visible) ++surface->generation;
++    if (!surface->visible || !update->visible) surface->present_ready = FALSE;
++    surface->visible = update->visible;
++    if (surface->visible) XMapWindow( gdi_display, surface->window );
++    else XUnmapWindow( gdi_display, surface->window );
++    XFlush( gdi_display );
++}
++
++static void refresh_stereo_surface( struct x11drv_client_surface *surface, BOOL resize )
++{
++    struct stereo_update update = {0};
++    RECT rect;
++
++    pthread_mutex_lock( &stereo_mutex );
++    update.hwnd = surface->stereo_hwnd;
++    update.window = surface->window;
++    update.generation = surface->generation;
++    update.number = ++surface->next_update;
++    update.native_rect = surface->rect;
++    pthread_mutex_unlock( &stereo_mutex );
++    if (!update.hwnd || !update.window) return;
++    if (resize && NtUserGetClientRect( update.hwnd, &rect, NtUserGetDpiForWindow( update.hwnd ) ))
++    {
++        adjust_client_window_rect( update.hwnd, &rect );
++        if (rect.right > 0 && rect.bottom > 0) update.native_rect = rect;
++    }
++    prepare_stereo_update( &update );
++    pthread_mutex_lock( &stereo_mutex );
++    if (surface->stereo_hwnd == update.hwnd && surface->window == update.window
++        && surface->generation == update.generation && surface->applied_update < update.number)
++    {
++        if (resize && !EqualRect( &surface->rect, &update.native_rect ))
++        {
++            XResizeWindow( gdi_display, surface->window, min( max( 1, update.native_rect.right ), 65535 ),
++                           min( max( 1, update.native_rect.bottom ), 65535 ) );
++            surface->rect = update.native_rect;
++            p_stereo_declare_x11_one_view_size( gdi_display, surface->window,
++                                                surface->rect.right, surface->rect.bottom );
++        }
++        surface->applied_update = update.number;
++        apply_stereo_update( surface, &update );
++    }
++    pthread_mutex_unlock( &stereo_mutex );
++    free( update.shape );
++}
++
++void sync_vulkan_stereo_surfaces(void)
++{
++    struct x11drv_client_surface *surface, **surfaces;
++    unsigned int count = 0, i = 0, n;
++
++    pthread_mutex_lock( &stereo_mutex );
++    LIST_FOR_EACH_ENTRY( surface, &stereo_surfaces, struct x11drv_client_surface, stereo_entry ) ++count;
++    surfaces = count ? calloc( count, sizeof(*surfaces) ) : NULL;
++    if (surfaces)
++        LIST_FOR_EACH_ENTRY( surface, &stereo_surfaces, struct x11drv_client_surface, stereo_entry )
++            if (stereo_surface_try_add_ref( surface )) surfaces[i++] = surface;
++    pthread_mutex_unlock( &stereo_mutex );
++    for (n = 0; n < i; ++n)
++    {
++        refresh_stereo_surface( surfaces[n], FALSE );
++        client_surface_release( &surfaces[n]->client );
++    }
++    free( surfaces );
++}
++
++void park_vulkan_stereo_owner( Window owner, BOOL destroyed )
++{
++    struct x11drv_client_surface *surface;
++    BOOL moved = FALSE;
++
++    if (!owner) return;
++    pthread_mutex_lock( &stereo_mutex );
++    LIST_FOR_EACH_ENTRY( surface, &stereo_surfaces, struct x11drv_client_surface, stereo_entry )
++    {
++        if (surface->stereo_owner != owner) continue;
++        if (!destroyed)
++        {
++            moved = TRUE;
++            XUnmapWindow( gdi_display, surface->window );
++            p_stereo_move_x11_child( gdi_display, owner, None, surface->window );
++            XReparentWindow( gdi_display, surface->window, get_dummy_parent(), 0, 0 );
++        }
++        else surface->window = None;
++        surface->stereo_owner = None;
++        surface->present_ready = FALSE;
++        ++surface->generation;
++    }
++    /* The parent can be destroyed on a different X connection next. */
++    if (moved) XSync( gdi_display, False );
++    pthread_mutex_unlock( &stereo_mutex );
++}
++
++void restore_vulkan_stereo_owner( HWND hwnd, Window owner, Display *owner_display )
++{
++    struct x11drv_client_surface *surface;
++    BOOL moved = FALSE;
++
++    if (!owner) return;
++    pthread_mutex_lock( &stereo_mutex );
++    LIST_FOR_EACH_ENTRY( surface, &stereo_surfaces, struct x11drv_client_surface, stereo_entry )
++    {
++        if (!surface->window || !surface->stereo_hwnd || surface->owner_hwnd != hwnd || surface->stereo_owner) continue;
++        XSync( owner_display, False );
++        moved = TRUE;
++        XReparentWindow( gdi_display, surface->window, owner, surface->stereo_place.x, surface->stereo_place.y );
++        if (p_stereo_move_x11_child( gdi_display, None, owner, surface->window )) continue;
++        surface->stereo_owner = owner;
++        ++surface->generation;
++        if (surface->visible) XMapWindow( gdi_display, surface->window );
++    }
++    if (moved) XFlush( gdi_display );
++    pthread_mutex_unlock( &stereo_mutex );
++}
++
++/* A mapped child can still be unviewable while its managed ancestor's
++ * MapRequest is pending. Presenting then loses the first image when the WM
++ * maps the owner. Wait only across that transition, without holding Wine's
++ * window/surface locks or taking events from another thread's connection. */
++static int stereo_window_error( Display *display, XErrorEvent *event, void *arg )
++{
++    return event->error_code == BadWindow;
++}
++
++enum stereo_present_status x11drv_client_surface_prepare_present( struct client_surface *client )
++{
++    struct x11drv_client_surface *surface;
++    DWORD start = NtGetTickCount();
++
++    if (!client || client->funcs != &x11drv_client_surface_funcs) return STEREO_PRESENT_READY;
++    surface = impl_from_client_surface( client );
++    if (!surface->stereo) return STEREO_PRESENT_READY;
++    refresh_stereo_surface( surface, FALSE );
++    for (;;)
++    {
++        Window window;
++        unsigned int generation;
++        XWindowAttributes attrs;
++        BOOL queried;
++        int error;
++
++        pthread_mutex_lock( &stereo_mutex );
++        window = surface->window;
++        generation = surface->generation;
++        if (!window || !surface->stereo_hwnd)
++        {
++            pthread_mutex_unlock( &stereo_mutex );
++            return STEREO_PRESENT_LOST;
++        }
++        if (!surface->visible || surface->present_ready)
++        {
++            pthread_mutex_unlock( &stereo_mutex );
++            return STEREO_PRESENT_READY;
++        }
++        pthread_mutex_unlock( &stereo_mutex );
++
++        X11DRV_expect_error( gdi_display, stereo_window_error, NULL );
++        queried = XGetWindowAttributes( gdi_display, window, &attrs );
++        error = X11DRV_check_error();
++        pthread_mutex_lock( &stereo_mutex );
++        if (surface->window == window && surface->generation == generation)
++        {
++            if (queried && !error && attrs.map_state == IsViewable) surface->present_ready = TRUE;
++            if (surface->present_ready)
++            {
++                pthread_mutex_unlock( &stereo_mutex );
++                return STEREO_PRESENT_READY;
++            }
++        }
++        pthread_mutex_unlock( &stereo_mutex );
++        if (error || !queried) return STEREO_PRESENT_LOST;
++        if ((DWORD)(NtGetTickCount() - start) >= 1000)
++        {
++            WARN( "Timed out waiting for stereo surface %#lx to become viewable\n", window );
++            return STEREO_PRESENT_OUT_OF_DATE;
++        }
++        poll( NULL, 0, 1 );
++    }
++}
++
++/* A Vulkan surface whose window carries the stereo request of a full side by
++ * side swapchain (__wine_vulkan_stereo_v1_<thread> = 0x10003, set by DXVK) is
++ * placed as a native child of its top-level X window and declared there as a
++ * stereo child, instead of being composited offscreen. The request is
++ * acknowledged (0x18003) only when the complete child contract is available;
++ * older runtimes and compositors keep the ordinary path. */
++void x11drv_client_surface_init_stereo( HWND hwnd, struct client_surface *client )
++{
++    struct x11drv_client_surface *surface = impl_from_client_surface( client );
++    WCHAR stereo_property[64];
++    char property_name[64];
++    unsigned int i;
++    Window owner;
++    BOOL supported = FALSE;
++#ifdef HAVE_LIBXSHAPE
++    int event, error;
++#endif
++
++    snprintf( property_name, sizeof(property_name), "__wine_vulkan_stereo_v1_%08x", GetCurrentThreadId() );
++    for (i = 0; (stereo_property[i] = property_name[i]); ++i) {}
++    if ((ULONG_PTR)NtUserGetProp( hwnd, stereo_property ) != 0x10003) return;
++
++    pthread_once( &stereo_once, load_stereo_declaration );
++#ifdef HAVE_LIBXSHAPE
++    supported = p_stereo_supported_x11 && p_stereo_supported_x11( gdi_display ) >= 9
++        && XShapeQueryExtension( gdi_display, &event, &error );
++#endif
++    owner = X11DRV_get_whole_window( NtUserGetAncestor( hwnd, GA_ROOT ) );
++    if (supported && p_stereo_declare_x11_child && p_stereo_move_x11_child
++        && p_stereo_declare_x11_child_place && p_stereo_declare_x11_one_view_size && owner
++        && surface->rect.right >= 2 && !(surface->rect.right & 1) && surface->rect.right <= 32767
++        && surface->rect.bottom > 0 && surface->rect.bottom <= 32767)
++    {
++        Window root, parent, *children = NULL;
++        unsigned int count;
++        XWindowAttributes attrs;
++        if (XGetWindowAttributes( gdi_display, surface->window, &attrs )
++            && XQueryTree( gdi_display, surface->window, &root, &parent, &children, &count )
++            && NtUserSetProp( hwnd, stereo_property, (HANDLE)(ULONG_PTR)0x18003 ))
++        {
++            /* Consumers validate ancestry when the owner list changes. */
++            XReparentWindow( gdi_display, surface->window, owner, 0, 0 );
++            if (!p_stereo_declare_x11_child( gdi_display, owner, surface->window,
++                                             STEREO_SBS_FULL, STEREO_CLASS_GAME, STEREO_GAME_3D,
++                                             surface->rect.right, surface->rect.bottom ))
++            {
++                surface->stereo_owner = owner;
++                surface->stereo = TRUE;
++                surface->owner_hwnd = NtUserGetAncestor( hwnd, GA_ROOT );
++            }
++            else
++            {
++                NtUserRemoveProp( hwnd, stereo_property );
++                XReparentWindow( gdi_display, surface->window, parent, attrs.x, attrs.y );
++            }
++        }
++        if (children) XFree( children );
++    }
++
++    if (surface->stereo)
++    {
++        pthread_mutex_lock( &stereo_mutex );
++        surface->stereo_hwnd = hwnd;
++        list_add_tail( &stereo_surfaces, &surface->stereo_entry );
++        pthread_mutex_unlock( &stereo_mutex );
++    }
++}
++
+ static void x11drv_client_surface_destroy( struct client_surface *client )
+ {
+     struct x11drv_client_surface *surface = impl_from_client_surface( client );
+     HWND hwnd = client->hwnd;
++    Window window;
+ 
+     TRACE( "%s\n", debugstr_client_surface( client ) );
+ 
++    pthread_mutex_lock( &stereo_mutex );
++    list_remove( &surface->stereo_entry );
++    list_init( &surface->stereo_entry );
++    window = surface->window;
++    surface->window = None;
++    surface->stereo_hwnd = NULL;
++    ++surface->generation;
++    if (surface->stereo_owner) p_stereo_move_x11_child( gdi_display, surface->stereo_owner, None, window );
++    surface->stereo_owner = None;
++    pthread_mutex_unlock( &stereo_mutex );
++
+     if (surface->colormap != default_colormap) XFreeColormap( gdi_display, surface->colormap );
+-    if (surface->window) destroy_client_window( hwnd, surface->window );
++    if (window) destroy_client_window( hwnd, window );
+     if (surface->hdc_dst) NtGdiDeleteObjectApp( surface->hdc_dst );
+     if (surface->hdc_src) NtGdiDeleteObjectApp( surface->hdc_src );
+ }
+@@ -300,13 +733,28 @@ static void x11drv_client_surface_destroy( struct client_surface *client )
+ static void x11drv_client_surface_detach( struct client_surface *client )
+ {
+     struct x11drv_client_surface *surface = impl_from_client_surface( client );
+-    Window client_window = surface->window;
+     struct x11drv_win_data *data;
+     HWND hwnd = client->hwnd;
++    Window client_window;
+ 
+     TRACE( "%s\n", debugstr_client_surface( client ) );
+ 
+-    if ((data = get_win_data( hwnd )))
++    pthread_mutex_lock( &stereo_mutex );
++    list_remove( &surface->stereo_entry );
++    list_init( &surface->stereo_entry );
++    surface->stereo_hwnd = NULL;
++    ++surface->generation;
++    client_window = surface->window;
++    if (client_window && surface->stereo)
++    {
++        XUnmapWindow( gdi_display, client_window );
++        if (surface->stereo_owner) p_stereo_move_x11_child( gdi_display, surface->stereo_owner, None, client_window );
++        XReparentWindow( gdi_display, client_window, get_dummy_parent(), 0, 0 );
++    }
++    surface->stereo_owner = None;
++    pthread_mutex_unlock( &stereo_mutex );
++
++    if (client_window && (data = get_win_data( hwnd )))
+     {
+         detach_client_window( data, client_window );
+         release_win_data( data );
+@@ -413,6 +861,11 @@ static void x11drv_client_surface_update( struct client_surface *client )
+ 
+     TRACE( "%s\n", debugstr_client_surface( client ) );
+ 
++    if (surface->stereo)
++    {
++        refresh_stereo_surface( surface, TRUE );
++        return;
++    }
+     client_surface_update_geometry( hwnd, surface );
+     client_surface_update_offscreen( hwnd, surface );
+ }
+@@ -428,6 +881,11 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
+ 
+     TRACE( "%s\n", debugstr_client_surface( client ) );
+ 
++    if (surface->stereo)
++    {
++        refresh_stereo_surface( surface, TRUE );
++        return;
++    }
+     client_surface_update_geometry( hwnd, surface );
+     client_surface_update_offscreen( hwnd, surface );
+ 
+@@ -492,6 +950,7 @@ Window x11drv_client_surface_create( HWND hwnd, int format, struct client_surfac
+     if (!colormap) return None;
+ 
+     if (!(surface = client_surface_create( sizeof(*surface), &x11drv_client_surface_funcs, hwnd ))) goto failed;
++    list_init( &surface->stereo_entry );
+     surface->colormap = colormap;
+     surface->one_view = format && pixel_format_is_stereo( format );
+ 
+diff --git a/dlls/winex11.drv/vulkan.c b/dlls/winex11.drv/vulkan.c
+index d3d671c6..0f388e34 100644
+--- a/dlls/winex11.drv/vulkan.c
++++ b/dlls/winex11.drv/vulkan.c
+@@ -65,11 +65,22 @@ static VkResult X11DRV_vulkan_surface_create( HWND hwnd, const struct vulkan_ins
+         client_surface_release( *client );
+         return VK_ERROR_OUT_OF_HOST_MEMORY;
+     }
++    x11drv_client_surface_init_stereo( hwnd, *client );
+ 
+     TRACE( "Created surface 0x%s, client %s\n", wine_dbgstr_longlong( *handle ), debugstr_client_surface( *client ) );
+     return VK_SUCCESS;
+ }
+ 
++static VkResult X11DRV_vulkan_surface_prepare_present( HWND hwnd, struct client_surface *client )
++{
++    switch (x11drv_client_surface_prepare_present( client ))
++    {
++    case STEREO_PRESENT_LOST: return VK_ERROR_SURFACE_LOST_KHR;
++    case STEREO_PRESENT_OUT_OF_DATE: return VK_ERROR_OUT_OF_DATE_KHR;
++    default: return VK_SUCCESS;
++    }
++}
++
+ static VkBool32 X11DRV_get_physical_device_presentation_support( struct vulkan_physical_device *physical_device, uint32_t index )
+ {
+     struct vulkan_instance *instance = physical_device->instance;
+@@ -101,6 +112,7 @@ static const struct vulkan_driver_funcs x11drv_vulkan_driver_funcs =
+     .p_map_instance_extensions = X11DRV_map_instance_extensions,
+     .p_map_device_extensions = X11DRV_map_device_extensions,
+     .p_vulkan_get_client_rect = adjust_client_window_rect,
++    .p_vulkan_surface_prepare_present = X11DRV_vulkan_surface_prepare_present,
+ };
+ 
+ UINT X11DRV_VulkanInit( UINT version, void *vulkan_handle, const struct vulkan_driver_funcs **driver_funcs )
+diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
+index 60f49372..80d55c9d 100644
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -2622,6 +2622,7 @@ static void create_whole_window( struct x11drv_win_data *data )
+     XFlush( data->display );  /* make sure the window exists before we start painting to it */
+ 
+ done:
++    if (data->whole_window) restore_vulkan_stereo_owner( data->hwnd, data->whole_window, data->display );
+     if (win_rgn) NtGdiDeleteObjectApp( win_rgn );
+ }
+ 
+@@ -2633,6 +2634,7 @@ done:
+  */
+ static void destroy_whole_window( struct x11drv_win_data *data, BOOL already_destroyed )
+ {
++    park_vulkan_stereo_owner( data->whole_window, already_destroyed );
+     TRACE( "win %p xwin %lx/%lx\n", data->hwnd, data->whole_window, data->client_window );
+ 
+     if (!data->whole_window)
+@@ -2790,6 +2792,7 @@ void X11DRV_DestroyWindow( HWND hwnd )
+     XDeleteContext( gdi_display, (XID)hwnd, win_data_context );
+     release_win_data( data );
+     free( data );
++    sync_vulkan_stereo_surfaces();
+ }
+ 
+ 
+@@ -3318,6 +3321,7 @@ void X11DRV_SetParent( HWND hwnd, HWND parent, HWND old_parent )
+     }
+ done:
+     release_win_data( data );
++    sync_vulkan_stereo_surfaces();
+ }
+ 
+ 
+@@ -3406,7 +3410,7 @@ static BOOL get_desired_wm_state( DWORD style, const struct window_rects *rects
+ /***********************************************************************
+  *		WindowPosChanged   (X11DRV.@)
+  */
+-void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UINT swp_flags,
++static void window_pos_changed( HWND hwnd, HWND insert_after, HWND owner_hint, UINT swp_flags,
+                               const struct window_rects *new_rects, struct window_surface *surface )
+ {
+     struct x11drv_win_data *data;
+@@ -3488,6 +3492,13 @@ void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UIN
+     if (was_fullscreen) NtUserClipCursor( NULL );
+ }
+ 
++void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UINT swp_flags,
++                              const struct window_rects *new_rects, struct window_surface *surface )
++{
++    window_pos_changed( hwnd, insert_after, owner_hint, swp_flags, new_rects, surface );
++    sync_vulkan_stereo_surfaces();
++}
++
+ /* check if the window icon should be hidden (i.e. moved off-screen) */
+ static BOOL hide_icon( struct x11drv_win_data *data )
+ {
+@@ -3587,6 +3598,7 @@ void X11DRV_SetWindowRgn( HWND hwnd, HRGN hrgn, BOOL redraw )
+     {
+         send_message( hwnd, WM_X11DRV_SET_WIN_REGION, 0, 0 );
+     }
++    sync_vulkan_stereo_surfaces();
+ }
+ 
+ 
+diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
+index 5bafc280..c2cdb42f 100644
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -708,6 +708,14 @@ extern void set_window_parent( struct x11drv_win_data *data, Window parent );
+ extern Window X11DRV_get_whole_window( HWND hwnd );
+ extern Window get_dummy_parent(void);
+ 
++extern void x11drv_client_surface_init_stereo( HWND hwnd, struct client_surface *client );
++/* the stereo child of a Vulkan surface, before a present: 0 ready, 1 lost, 2 out of date */
++enum stereo_present_status { STEREO_PRESENT_READY, STEREO_PRESENT_LOST, STEREO_PRESENT_OUT_OF_DATE };
++extern enum stereo_present_status x11drv_client_surface_prepare_present( struct client_surface *client );
++extern void sync_vulkan_stereo_surfaces(void);
++extern void park_vulkan_stereo_owner( Window owner, BOOL destroyed );
++extern void restore_vulkan_stereo_owner( HWND hwnd, Window owner, Display *owner_display );
++
+ extern BOOL window_is_reparenting( HWND hwnd );
+ extern BOOL window_should_take_focus( HWND hwnd, Time time );
+ extern BOOL window_has_pending_wm_state( HWND hwnd, UINT state );
+diff --git a/include/wine/vulkan_driver.h b/include/wine/vulkan_driver.h
+index 61acbede..19bcb09f 100644
+--- a/include/wine/vulkan_driver.h
++++ b/include/wine/vulkan_driver.h
+@@ -89,7 +89,7 @@ struct VkDevice_T
+ #include "wine/list.h"
+ 
+ /* Wine internal vulkan driver version, needs to be bumped upon vulkan_funcs changes. */
+-#define WINE_VULKAN_DRIVER_VERSION 48
++#define WINE_VULKAN_DRIVER_VERSION 49
+ 
+ struct vulkan_object
+ {
+@@ -363,6 +363,8 @@ struct vulkan_driver_funcs
+     void (*p_map_device_extensions)( struct vulkan_device_extensions *extensions );
+     /* optional: adjust the surface rect, when the host window is larger than the Win32 client rect */
+     void (*p_vulkan_get_client_rect)( HWND hwnd, RECT *rect );
++    /* optional: called before the host present, its failure is returned for the swapchain */
++    VkResult (*p_vulkan_surface_prepare_present)( HWND hwnd, struct client_surface *client );
+ };
+ 
+ #endif /* WINE_UNIX_LIB */

@@ -1,6 +1,6 @@
 # Retained inputs for Wine's native Lean Code build
 
-These helpers supplement the shared `lean.debian_prepare` adapter for the edition's Wine 10 source.
+These helpers supplement the shared `lean.debian_prepare` adapter for the edition's Wine 10 source; Wine 11.0 has its own route ([below](#wine-110-row-609-110repack-1stereo3d1lc1)).
 Keep Wine's `debian/scripts/check-control` enabled.
 
 ## Audit WoW64 before changing the build
@@ -279,6 +279,30 @@ This is a legal bounded concurrency control, not sanitizer coverage or proof of 
 `build-ev-btn.sh source` makes the one source package, `build-ev-btn.sh build` builds an architecture from it with the Lean Code gate.
 Check in a guest whose kernel has the EV_BTN series and joydev built in, with a writable `/run` holding a udev database that tags the fixture's `eventN`, `jsN` and `inputN` as joysticks: the stock package opens `/dev/input/js0` (`+hid` trace: `udev_add_device ... node "/dev/input/js0"`) and logs `err:hid:set_report_from_event TODO` with garbage values; the package with the patches does not open it and logs none, the 128-button fixture shows 128 buttons and all 128 presses through DirectInput.
 Upstream state on 2026-11-07: Wine master has none of the three (no node filter in `udev_add_device`, no EV_BTN, `usages->Usage >= 128` still in `joystick_hid.c`).
+
+## Wine 11.0 (row 609, `11.0~repack-1+stereo3d1+lc1`)
+
+The base is Debian's own `wine 11.0~repack-1` (testing and unstable since 25 November 2026), not the published edition source: Debian's 11.0 packaging already carries what `+stereo3d1` to `+stereo3d6` added to the 10.0 packaging.
+`patches/wine-11.0/` holds the series as it enters `debian/patches/`, with `series` giving its order; each header keeps the 10.0 description and says how the port differs.
+
+| 10.0 change | On 11.0 |
+| --- | --- |
+| stereo3d/0001 to 0007 | Ported to Wine 11.0's `struct client_surface` (win32u reference-counts it; `x11drv_client_surface` in `init.c` serves OpenGL and Vulkan alike). Vulkan driver interface 47 becomes 49 (two hooks: `p_vulkan_get_client_rect`, `p_vulkan_surface_prepare_present`). |
+| stereo3d/0008 (new) | GLX stays the default OpenGL backend: 11.0's EGL backend builds pixel formats with `PFD_SUPPORT_GDI` and `PFD_DOUBLEBUFFER` only, so a quad-buffer program would lose its pair. `UseEGL=Y` under `HKCU\Software\Wine\X11 Driver` (or a program's `AppDefaults` key) still selects EGL. |
+| input/0001 to 0003 | Ported (0001: 11.0 reads the device bits in `lnxev_device_create()`; EV_BTN is used for a device that is not a gamepad, so 11.0's XUSB gamepad layout stays), 0002 unchanged, 0003 the same test. |
+| fixes/temporary-directory-ownership.patch | Dropped: Debian 10.0~repack-12.2 carries the same fix (Closes: #1110936). |
+| wine launcher (`debian/scripts/wine.in`), `/usr/bin/wineserver` | Dropped: Debian's `wine-prefix` selects the loader from the prefix (10.0~repack-12.2, #1122868); Debian restored the public `wineserver` and its alternative (10.0~repack-12.1, #1139260). |
+| trixie pins of unicode-data, unicode-idna, unicode-cldr-core, libldap2-dev, libcapi20 | Dropped: testing has the versions Debian 11.0 asks for (17.0.0-2, 17.0.0-0.1, 48.2-2, 2.6.14+dfsg-2+b1); Debian builds `--without-capi`. |
+| Vulkan registry pin (`pin-vulkan-registry.py`) | Dropped: Debian's 11.0 `make_vulkan` exits 0 on testing's libvulkan-dev 1.4.363.0-1, and `make_opengl` on khronos-api 4.6+git20220505-1 with Debian's `debian/khronos/egl.xml`. |
+| `-Wno-error` | Dropped: Debian 11.0 builds `--enable-werror` with its const backports. Before the full build, compile the modules the series touches in Debian's configured tree (`dh_autoreconf`, `debian/rules override_dh_auto_configure`, then `make dlls/winex11.drv/all dlls/win32u/all dlls/winebus.sys/all dlls/dinput/all dlls/winevulkan/all`): about 15 minutes, against more than an hour for a failed full build. |
+| libstereo-declare-dev (Build-Depends), libstereo-declare1 (libwine Depends), both `>= 1.8.0-1` | Kept. |
+
+Steps, from the build checkout with a clean, committed recipe folder (its last commit dates the source):
+
+1. Fetch Debian's `wine_11.0~repack-1.dsc`, `wine_11.0~repack-1.debian.tar.xz` and `wine_11.0~repack.orig.tar.xz` into an empty folder (`apt-get source --download-only wine=11.0~repack-1` in a testing container) and check the descriptor with `gpgv --keyring /usr/share/keyrings/debian-keyring.gpg` (Boyuan Yang's key).
+2. `build-11.0.sh source WORK DSC` makes one source package in `WORK/source`; run it a second time into another folder and compare the `.dsc` and `.debian.tar.xz` by hash.
+3. Make an archive folder for the link gate: `gate-sources.json` as `sources.json` and the four public keyrings it names under `keyrings/` (Debian's archive keyring, deb-multimedia's, SparkyLinux's and the edition's, each dearmored), then `SPARKY_LC_ARCHIVE_DIR=FOLDER build-11.0.sh build WORK amd64 sparky-lc-migration:20261020 REPO` and the same with `i386` and `sparky-lc-migration:20261020-i386`.
+4. Compare the shared files of the `Multi-Arch: same` packages of both architectures before staging.
 
 ## The link gate's archive list for this source
 

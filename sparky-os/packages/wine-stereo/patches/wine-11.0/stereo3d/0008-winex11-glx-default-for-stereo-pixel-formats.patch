@@ -1,0 +1,31 @@
+Description: Keep GLX as the default OpenGL backend of the X11 driver
+ Wine 11.0 makes EGL the X11 driver's default OpenGL backend. Its pixel
+ formats are built by win32u from the EGL configs with the flags
+ PFD_SUPPORT_GDI and PFD_DOUBLEBUFFER only, so no format carries
+ PFD_STEREO, and a Windows OpenGL program that asks for a quad-buffer
+ stereo format gets none: the pair it drew with Wine 10.0 becomes one
+ picture. The GLX backend still reads GLX_STEREO into PFD_STEREO. Keep GLX
+ as the default; HKCU\Software\Wine\X11 Driver UseEGL=Y (or the program's
+ AppDefaults key) still selects EGL, and Wine still falls back to GLX
+ where EGL is missing.
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-04
+
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/dlls/winex11.drv/x11drv_main.c b/dlls/winex11.drv/x11drv_main.c
+index 369f9bb7..ad856279 100644
+--- a/dlls/winex11.drv/x11drv_main.c
++++ b/dlls/winex11.drv/x11drv_main.c
+@@ -68,7 +68,9 @@ Window root_window;
+ BOOL usexvidmode = TRUE;
+ BOOL usexrandr = TRUE;
+ BOOL usexcomposite = TRUE;
+-BOOL use_egl = TRUE;
++/* GLX by default: the EGL backend offers no stereo pixel format, so a WGL program
++ * asking for PFD_STEREO would lose its pair. UseEGL=Y keeps the EGL backend reachable. */
++BOOL use_egl = FALSE;
+ BOOL use_take_focus = TRUE;
+ BOOL use_primary_selection = FALSE;
+ BOOL use_system_cursors = TRUE;

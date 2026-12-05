@@ -1,0 +1,142 @@
+Description: winex11.drv: Carry the stereo declaration of a client window to the whole window.
+ Mesa writes _KDE_NET_WM_STEREO_CONTENT on the GLX drawable, which is the
+ client window for a Windows OpenGL program that picks a PFD_STEREO pixel
+ format, while KWin reads it on the whole window. Copy it after a swap, so the
+ whole window follows it and the client window gets the whole window's size.
+ .
+ Ported to Wine 11.0: the GLX struct gl_drawable records its HWND and X
+ window; x11drv_surface_swap() calls sync_stereo_declaration() after
+ client_surface_present().
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-04
+Assisted-by: Claude Sonnet via Claude Code
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/dlls/winex11.drv/opengl.c b/dlls/winex11.drv/opengl.c
+index 01eb3b9c..2736e08f 100644
+--- a/dlls/winex11.drv/opengl.c
++++ b/dlls/winex11.drv/opengl.c
+@@ -198,6 +198,8 @@ struct gl_drawable
+ {
+     struct opengl_drawable         base;
+     GLXDrawable                    drawable;     /* drawable for rendering with GL */
++    HWND                           hwnd;         /* window the drawable was created for */
++    Window                         window;       /* client window of the drawable */
+ };
+ 
+ static struct gl_drawable *impl_from_opengl_drawable( struct opengl_drawable *base )
+@@ -976,6 +978,8 @@ static BOOL x11drv_surface_create( HWND hwnd, int format, struct opengl_drawable
+         opengl_drawable_release( &gl->base );
+         return FALSE;
+     }
++    gl->hwnd = hwnd;
++    gl->window = window;
+ 
+     TRACE( "Created drawable %s with client window %lx\n", debugstr_opengl_drawable( &gl->base ), window );
+     XFlush( gdi_display );
+@@ -1481,6 +1485,7 @@ static BOOL x11drv_surface_swap( struct opengl_drawable *base )
+     if (offscreen && !pglXWaitForSbcOML) XFlush( gdi_display );
+ 
+     client_surface_present( base->client );
++    if (gl->window) sync_stereo_declaration( gl->hwnd, gl->window );
+     return TRUE;
+ }
+ 
+diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
+index 5049f536..aff853f9 100644
+--- a/dlls/winex11.drv/window.c
++++ b/dlls/winex11.drv/window.c
+@@ -2308,6 +2308,25 @@ static BOOL get_cardinal_property( Window window, Atom atom, long *value )
+ }
+ 
+ 
++/***********************************************************************
++ *		get_stereo_support
++ *
++ * Get the version of stereo declaration that the window manager supports.
++ */
++static int get_stereo_support(void)
++{
++    static int support = -1;
++    long value;
++
++    if (support < 0)
++    {
++        if (!get_cardinal_property( root_window, x11drv_atom(_KDE_NET_WM_STEREO_CONTENT_SUPPORTED), &value )) value = 0;
++        support = value;
++    }
++    return support;
++}
++
++
+ /***********************************************************************
+  *		adjust_client_window_rect
+  *
+@@ -2317,19 +2336,13 @@ static BOOL get_cardinal_property( Window window, Atom atom, long *value )
+  */
+ void adjust_client_window_rect( HWND hwnd, RECT *rect )
+ {
+-    static int support = -1;
+     struct x11drv_win_data *data;
+     Window root, whole_window = 0;
+     unsigned int width, height, border, depth;
+     int x, y, window_width = 0;
+     long value;
+ 
+-    if (support < 0)
+-    {
+-        if (!get_cardinal_property( root_window, x11drv_atom(_KDE_NET_WM_STEREO_CONTENT_SUPPORTED), &value )) value = 0;
+-        support = value;
+-    }
+-    if (support < 3) return;
++    if (get_stereo_support() < 3) return;
+ 
+     if ((data = get_win_data( hwnd )))
+     {
+@@ -2343,6 +2356,33 @@ void adjust_client_window_rect( HWND hwnd, RECT *rect )
+ }
+ 
+ 
++/***********************************************************************
++ *		sync_stereo_declaration
++ *
++ * Carry the stereo declaration of a client window, which is where Mesa
++ * writes it, to the whole window, which is where KWin reads it.
++ */
++void sync_stereo_declaration( HWND hwnd, Window client_window )
++{
++    struct x11drv_win_data *data;
++    Window whole_window = 0;
++    long value, whole_value;
++
++    if (get_stereo_support() < 3) return;
++    if (!get_cardinal_property( client_window, x11drv_atom(_KDE_NET_WM_STEREO_CONTENT), &value )) return;
++
++    if ((data = get_win_data( hwnd )))
++    {
++        whole_window = data->whole_window;
++        release_win_data( data );
++    }
++    if (!whole_window) return;
++    if (get_cardinal_property( whole_window, x11drv_atom(_KDE_NET_WM_STEREO_CONTENT), &whole_value ) && whole_value == value) return;
++    XChangeProperty( gdi_display, whole_window, x11drv_atom(_KDE_NET_WM_STEREO_CONTENT), XA_CARDINAL, 32,
++                     PropModeReplace, (unsigned char *)&value, 1 );
++}
++
++
+ /**********************************************************************
+  *		detach_client_window
+  */
+diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
+index 33943918..206c5bc3 100644
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -727,6 +727,7 @@ extern UINT get_window_net_wm_state( Display *display, Window window );
+ extern void make_window_embedded( struct x11drv_win_data *data );
+ extern Window create_client_window( HWND hwnd, RECT client_rect, const XVisualInfo *visual, Colormap colormap );
+ extern void adjust_client_window_rect( HWND hwnd, RECT *rect );
++extern void sync_stereo_declaration( HWND hwnd, Window client_window );
+ extern void detach_client_window( struct x11drv_win_data *data, Window client_window );
+ extern void attach_client_window( struct x11drv_win_data *data, Window client_window );
+ extern void destroy_client_window( HWND hwnd, Window client_window );
