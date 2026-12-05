@@ -1,0 +1,21 @@
+Source: plasma-stereo-vr-home
+Section: kde
+Priority: optional
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Standards-Version: 4.7.4
+Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, gettext, kwin-dev (>= 4:6.7.4-2+stereo3d71~), kwin-dev (<< 4:6.7.5~), libkf6i18n-dev, ninja-build, pkgconf, qt6-base-dev, qt6-declarative-dev, qt6-quick3d-dev, sparky-stereo-problems (>= 0.2.4)
+Rules-Requires-Root: no
+Homepage: https://sparkylinux.org
+Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
+
+Package: plasma-stereo-vr-home
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, kwin-common (>= 4:6.7.4-2+stereo3d71~), kwin-common (<< 4:6.7.5~), libkwin6 (>= 4:6.7.4-2+stereo3d71~), libkwin6 (<< 4:6.7.5~), qml6-module-qtquick, qml6-module-qtquick3d, sparky-stereo-problems (>= 0.2.4)
+Description: The desktop's windows around the head, in KWin
+ Plasma Stereo VR Home is a KWin effect. On the panel of a phone connected
+ in VR mode it shows the desktop's windows on a cylinder around the head,
+ for as long as the phone sends where the head looks; the other screens keep
+ showing the desktop. On any other screen it starts and ends by its shortcut.
+ The laser is KWin's own pointer: focus, typing, menus, dialogs and the
+ launcher work as on the desktop. When the phone stops sending, the problems
+ engine says so in the person's language.

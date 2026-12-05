@@ -1,0 +1,13 @@
+plasma-stereo-vr-home (0.2.0) unstable; urgency=medium
+
+  * First package (queue row 1092): the KWin effect "Plasma Stereo VR Home"
+    on the panel of a phone connected in VR mode, from its pose source's
+    registration to its end, and on an untracked screen by Meta+Ctrl+H;
+    the laser as KWin's pointer, two hands (a free laser in a cone, and a
+    fixed hand that turns the body), menus and dialogs at their own place
+    in front of their window, KRunner and applet popups in front of the
+    person, the pose stopping kept by sparky-stereo-problems in ten
+    languages. Needs KWin +stereo3d71 (QuickSceneEffect screens and
+    exclusive, the pointer's finder and limiter, the installed headers).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 05 Dec 2026 04:49:34 +0000

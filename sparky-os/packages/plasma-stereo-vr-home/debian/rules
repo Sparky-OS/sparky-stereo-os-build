@@ -1,0 +1,10 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_auto_configure:
+	dh_auto_configure -- -DKDE_INSTALL_USE_QT_SYS_PATHS=ON
+
+override_dh_auto_install:
+	dh_auto_install
+	sparky-stereo-problems catalog plasma-stereo-vr-home lang debian/plasma-stereo-vr-home/usr/lib/systemd/catalog --subject LOCAL1

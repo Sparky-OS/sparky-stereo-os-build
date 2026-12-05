@@ -1,0 +1,29 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "Capitain_Jack@yahoo.com",
+                "Name": "Daniel Campos Ramos"
+            }
+        ],
+        "Category": "Window Management",
+        "Description": "The desktop's windows around your head on a phone connected in VR mode, or on a screen by its shortcut; the laser is the pointer",
+        "Description[de]": "Die Fenster der Arbeitsfläche um den Kopf auf einem im VR-Modus verbundenen Telefon oder per Kurzbefehl auf einem Bildschirm; der Laser ist der Zeiger",
+        "Description[es]": "Las ventanas del escritorio alrededor de la cabeza en un teléfono conectado en modo VR, o en una pantalla con su atajo; el láser es el puntero",
+        "Description[fr]": "Les fenêtres du bureau autour de la tête sur un téléphone connecté en mode VR, ou sur un écran par son raccourci ; le laser est le pointeur",
+        "Description[ja]": "VR モードで接続したスマートフォン、またはショートカットで画面に、デスクトップのウィンドウを頭のまわりに表示します。レーザーがポインターです",
+        "Description[ko]": "VR 모드로 연결한 휴대폰이나 단축키로 화면에 데스크톱 창을 머리 주위에 보여 줍니다. 레이저가 포인터입니다",
+        "Description[pl]": "Okna pulpitu wokół głowy na telefonie połączonym w trybie VR albo na ekranie po skrócie; laser jest wskaźnikiem",
+        "Description[pt_BR]": "As janelas da área de trabalho ao redor da cabeça num telefone conectado no modo VR, ou numa tela pelo atalho; o laser é o ponteiro",
+        "Description[zh_CN]": "在以 VR 模式连接的手机上，或通过快捷键在屏幕上，把桌面窗口摆在头部周围；激光就是指针",
+        "Description[zh_TW]": "在以 VR 模式連接的手機上，或透過快捷鍵在螢幕上，把桌面視窗擺在頭部周圍；雷射就是指標",
+        "EnabledByDefault": true,
+        "Id": "plasmastereovrhome",
+        "License": "GPL",
+        "Name": "Plasma Stereo VR Home"
+    },
+    "X-KDE-ConfigModule": "kcm_kwin4_genericscripted",
+    "X-KWin-Config-TranslationDomain": "plasma-stereo-vr-home",
+    "X-Plasma-API": "declarativescript"
+}
