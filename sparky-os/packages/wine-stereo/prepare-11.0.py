@@ -44,9 +44,11 @@ ENTRIES = [
 
 
 def add_after(text, anchor, line, what):
-    if text.count(anchor) != 1:
+    """Add line after anchor in the first stanza of text (the stanza a Package: line just opened)."""
+    stanza, separator, rest = text.partition('\n\n')
+    if stanza.count(anchor) != 1:
         raise ValueError('Debian changed ' + what + '; review the anchor')
-    return text.replace(anchor, anchor + line)
+    return stanza.replace(anchor, anchor + line) + separator + rest
 
 
 def main():
