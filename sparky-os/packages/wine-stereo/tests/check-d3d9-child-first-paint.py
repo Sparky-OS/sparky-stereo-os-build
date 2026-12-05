@@ -16,8 +16,8 @@ counts=[tuple(map(int,m)) for m in re.findall(r'phase=(\d+).*presents=(\d+) pain
 assert [p[1] for p in counts]==[12,12,13,14,14,14]
 assert counts[2][2]==counts[1][2]+1
 atoms=json.load(open(root/'atoms.json'));wire=[json.loads(l) for l in (root/'wire.jsonl').read_text().splitlines()]
-content=[t for t in wire if t['opcode']==18 and t.get('atom') in [atoms[n] for n in ('_KDE_NET_WM_STEREO_CONTENT', '_KDE_NET_WM_STEREO_CONTENT_CLASS') if n in atoms]]
-assert len(content)==1 and content[0]['value'][:1]==[3]
+content=[t for t in wire if t['opcode']==18 and t.get('atom')==atoms['_KDE_NET_WM_STEREO_CONTENT']]
+assert len(content)==1 and content[0]['value']==[3]
 child=content[0]['window'];rows=[]
 for p in r['phases']:
  stage=p['phase'];visible=stage in (0,2,3);views=2 if visible else 1
@@ -53,5 +53,5 @@ for p in r['phases']:
  row['present_requests']=sum(t.get('extension')=='Present' and t.get('minor') in (1,5) and t.get('window')==child and previous<t['monotonic']<=p['capture_monotonic'] for t in wire)
  assert row['present_requests']==([12,0,1,1,0,0][stage]),row
  rows.append(row)
-out={'pass':not any(p['raw_wrong'] not in (None,0) or p['capture_wrong'] for p in rows),'counts':counts,'content_writes':1,'content_deletes':sum(t['opcode']==19 and t.get('atom') in [atoms[n] for n in ('_KDE_NET_WM_STEREO_CONTENT', '_KDE_NET_WM_STEREO_CONTENT_CLASS') if n in atoms] for t in wire),'actual_destroy_requests':sum(t['opcode']==4 and t.get('window')==child for t in wire),'rows':rows}
+out={'pass':not any(p['raw_wrong'] not in (None,0) or p['capture_wrong'] for p in rows),'counts':counts,'content_writes':1,'content_deletes':sum(t['opcode']==19 and t.get('atom')==atoms['_KDE_NET_WM_STEREO_CONTENT'] for t in wire),'actual_destroy_requests':sum(t['opcode']==4 and t.get('window')==child for t in wire),'rows':rows}
 print(json.dumps(out,indent=2));raise SystemExit(0 if out['pass'] else 1)

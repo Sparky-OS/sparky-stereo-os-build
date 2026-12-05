@@ -30,7 +30,7 @@ def check(root, stereo):
     assert completed == counts
     atoms = json.loads((root / 'atoms.json').read_text())
     wire = [json.loads(line) for line in (root / 'wire.jsonl').read_text().splitlines()]
-    content = [r for r in wire if r.get('opcode') == 18 and r.get('atom') in [atoms[n] for n in ('_KDE_NET_WM_STEREO_CONTENT', '_KDE_NET_WM_STEREO_CONTENT_CLASS') if n in atoms]]
+    content = [r for r in wire if r.get('opcode') == 18 and r.get('atom') == atoms['_KDE_NET_WM_STEREO_CONTENT']]
     members = [r for r in wire if r.get('opcode') == 18 and r.get('atom') == atoms['_KDE_NET_WM_STEREO_CONTENT_CHILDREN']]
     rows = []
     for phase in result['phases']:

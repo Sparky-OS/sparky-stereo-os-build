@@ -7,13 +7,29 @@ Description: Keep GLX as the default OpenGL backend of the X11 driver
  picture. The GLX backend still reads GLX_STEREO into PFD_STEREO. Keep GLX
  as the default; HKCU\Software\Wine\X11 Driver UseEGL=Y (or the program's
  AppDefaults key) still selects EGL, and Wine still falls back to GLX
- where EGL is missing.
+ where EGL is missing. When the person's UseEGL selects EGL, the X11
+ driver says once per process, on the winediag channel, that a
+ quad-buffer program draws one view there and how to get its pair back.
 Author: Daniel Campos Ramos
 Forwarded: not-needed
-Last-Update: 2026-12-04
+Last-Update: 2026-12-05
 
 Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
 
+diff --git a/dlls/winex11.drv/opengl.c b/dlls/winex11.drv/opengl.c
+index 37bc3c2b..641a646b 100644
+--- a/dlls/winex11.drv/opengl.c
++++ b/dlls/winex11.drv/opengl.c
+@@ -583,6 +583,9 @@ UINT X11DRV_OpenGLInit( UINT version, const struct opengl_funcs *opengl_funcs, c
+     if (use_egl && opengl_funcs->egl_handle)
+     {
+         TRACE( "Using EGL OpenGL backend\n" );
++        ERR_(winediag)( "UseEGL is set (X11 Driver key of HKCU\\Software\\Wine or of the program's AppDefaults): the EGL "
++                        "backend offers no stereo pixel format, so a quad-buffer (PFD_STEREO) program draws one view. "
++                        "Remove UseEGL, or set it to N, for the program's stereo pair.\n" );
+         x11drv_driver_funcs = **driver_funcs;
+         x11drv_driver_funcs.p_init_egl_platform = x11drv_init_egl_platform;
+         x11drv_driver_funcs.p_surface_create = x11drv_egl_surface_create;
 diff --git a/dlls/winex11.drv/x11drv_main.c b/dlls/winex11.drv/x11drv_main.c
 index 369f9bb7..ad856279 100644
 --- a/dlls/winex11.drv/x11drv_main.c

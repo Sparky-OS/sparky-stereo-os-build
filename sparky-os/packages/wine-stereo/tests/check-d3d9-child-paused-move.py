@@ -42,7 +42,7 @@ for p in result['phases']:
    row['capture_wrong']+=int(np.any(actual!=expected,axis=2).sum());row['capture_pixels']+=76800
  rows.append(row)
 atoms=json.load(open(root/'atoms.json'));wire=[json.loads(l) for l in (root/'wire.jsonl').read_text().splitlines()]
-content=[r for r in wire if r['opcode']==18 and r.get('atom') in [atoms[n] for n in ('_KDE_NET_WM_STEREO_CONTENT', '_KDE_NET_WM_STEREO_CONTENT_CLASS') if n in atoms]]
-assert len(content)==1 and content[0]['value'][:1]==[3];child=content[0]['window']
+content=[r for r in wire if r['opcode']==18 and r.get('atom')==atoms['_KDE_NET_WM_STEREO_CONTENT']]
+assert len(content)==1 and content[0]['value']==[3];child=content[0]['window']
 out={'pass':not any(r['raw_wrong'] not in (None,0) or r['capture_wrong'] for r in rows),'rows':rows,'child':child,'content_writes':1,'native_reparents':sum(r['opcode']==7 and r.get('window')==child for r in wire),'native_configures':sum(r['opcode']==12 and r.get('window')==child for r in wire),'native_destroy_requests':sum(r['opcode']==4 and r.get('window')==child for r in wire)}
 print(json.dumps(out,indent=2));raise SystemExit(0 if out['pass'] else 1)

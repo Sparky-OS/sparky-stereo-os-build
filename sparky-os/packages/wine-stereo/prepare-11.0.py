@@ -35,10 +35,11 @@ ENTRIES = [
     '(debian/patches/stereo3d/0001 to 0007): the client window of a window declared full side by side holds both '
     'views for OpenGL and Vulkan, also when the Vulkan surface is made after the doubling; a GLX drawable\'s stereo '
     'declaration is carried to the whole window; quad-buffer drawables keep one view\'s size; popups carry their '
-    'window types and menu parents; a DXVK stereo swapchain\'s surface is a declared native child of its window.',
+    'window types and menu parents; a DXVK stereo swapchain\'s surface is a declared native child of its window, '
+    'gone from the X server when its surface is destroyed.',
     'winex11.drv keeps GLX as the default OpenGL backend (stereo3d/0008): Wine 11.0\'s EGL backend offers no stereo '
     'pixel format, so a quad-buffer program would lose its pair; UseEGL=Y under HKCU\\Software\\Wine\\X11 Driver '
-    'still selects EGL.',
+    'still selects EGL, and Wine\'s log then says that a quad-buffer program draws one view there.',
     'winebus and dinput on Wine 11.0 (input/0001 to 0003): a joystick\'s buttons from the kernel\'s EV_BTN event '
     '(the idea of Wine merge request 9853, Tomasz Pakula), only eventN nodes of the input subsystem, and HID '
     'button 128.',

@@ -22,7 +22,7 @@ def load(root):
     wire = [json.loads(line) for line in (root / 'wire.jsonl').read_text().splitlines()]
     atoms = json.loads((root / 'atoms.json').read_text())
     assert not any(w.get('opcode') == 18 and w.get('atom') in
-                   (*[atoms[n] for n in ('_KDE_NET_WM_STEREO_CONTENT', '_KDE_NET_WM_STEREO_CONTENT_CLASS') if n in atoms], atoms['_KDE_NET_WM_STEREO_CONTENT_CHILDREN']) for w in wire)
+                   (atoms['_KDE_NET_WM_STEREO_CONTENT'], atoms['_KDE_NET_WM_STEREO_CONTENT_CHILDREN']) for w in wire)
     log = (root / 'client.stdout').read_text()
     assert 'input_failures=0' in log and log.count('input target=') == 5
     counts = [(int(a), int(b)) for a, b in re.findall(r'frame=ready presents=(\d+),(\d+)', log)]

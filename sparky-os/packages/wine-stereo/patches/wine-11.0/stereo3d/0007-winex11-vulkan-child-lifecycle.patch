@@ -8,7 +8,8 @@ Description: winex11: Keep stereo Vulkan children attached to their window's lif
  its clipping (XShape bounding and input shapes), its membership and its
  first-paint order across moves, parent changes, ancestor recreation,
  detach and destruction; a present waits, at most 1 s, until the child is
- viewable.
+ viewable. The destroy of a declared child is flushed at once, so the child
+ is gone from the server when vkDestroySurfaceKHR returns.
  .
  Ported to Wine 11.0: the state lives in struct x11drv_client_surface
  (init.c), which win32u reference-counts; the list of stereo surfaces takes
@@ -18,7 +19,7 @@ Description: winex11: Keep stereo Vulkan children attached to their window's lif
  (WINE_VULKAN_DRIVER_VERSION 49) before the host present.
 Author: Daniel Campos Ramos
 Forwarded: not-needed
-Last-Update: 2026-12-04
+Last-Update: 2026-12-05
 Assisted-by: GPT-6 (Codex)
 Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -81,7 +82,7 @@ index 70931149..17a67834 100644
  
      if (TRACE_ON( fps ))
 diff --git a/dlls/winex11.drv/init.c b/dlls/winex11.drv/init.c
-index a940c834..98f44341 100644
+index a940c834..16951345 100644
 --- a/dlls/winex11.drv/init.c
 +++ b/dlls/winex11.drv/init.c
 @@ -26,12 +26,21 @@
@@ -121,7 +122,7 @@ index a940c834..98f44341 100644
  };
  
  static struct x11drv_client_surface *impl_from_client_surface( struct client_surface *client )
-@@ -284,15 +301,431 @@ static struct x11drv_client_surface *impl_from_client_surface( struct client_sur
+@@ -284,15 +301,432 @@ static struct x11drv_client_surface *impl_from_client_surface( struct client_sur
      return CONTAINING_RECORD( client, struct x11drv_client_surface, client );
  }
  
@@ -551,10 +552,11 @@ index a940c834..98f44341 100644
      if (surface->colormap != default_colormap) XFreeColormap( gdi_display, surface->colormap );
 -    if (surface->window) destroy_client_window( hwnd, surface->window );
 +    if (window) destroy_client_window( hwnd, window );
++    if (window && surface->stereo) XFlush( gdi_display ); /* make sure a declared child is gone with its surface */
      if (surface->hdc_dst) NtGdiDeleteObjectApp( surface->hdc_dst );
      if (surface->hdc_src) NtGdiDeleteObjectApp( surface->hdc_src );
  }
-@@ -300,13 +733,28 @@ static void x11drv_client_surface_destroy( struct client_surface *client )
+@@ -300,13 +734,28 @@ static void x11drv_client_surface_destroy( struct client_surface *client )
  static void x11drv_client_surface_detach( struct client_surface *client )
  {
      struct x11drv_client_surface *surface = impl_from_client_surface( client );
@@ -585,7 +587,7 @@ index a940c834..98f44341 100644
      {
          detach_client_window( data, client_window );
          release_win_data( data );
-@@ -413,6 +861,11 @@ static void x11drv_client_surface_update( struct client_surface *client )
+@@ -413,6 +862,11 @@ static void x11drv_client_surface_update( struct client_surface *client )
  
      TRACE( "%s\n", debugstr_client_surface( client ) );
  
@@ -597,7 +599,7 @@ index a940c834..98f44341 100644
      client_surface_update_geometry( hwnd, surface );
      client_surface_update_offscreen( hwnd, surface );
  }
-@@ -428,6 +881,11 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
+@@ -428,6 +882,11 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
  
      TRACE( "%s\n", debugstr_client_surface( client ) );
  
@@ -609,7 +611,7 @@ index a940c834..98f44341 100644
      client_surface_update_geometry( hwnd, surface );
      client_surface_update_offscreen( hwnd, surface );
  
-@@ -492,6 +950,7 @@ Window x11drv_client_surface_create( HWND hwnd, int format, struct client_surfac
+@@ -492,6 +951,7 @@ Window x11drv_client_surface_create( HWND hwnd, int format, struct client_surfac
      if (!colormap) return None;
  
      if (!(surface = client_surface_create( sizeof(*surface), &x11drv_client_surface_funcs, hwnd ))) goto failed;

@@ -306,7 +306,8 @@ Steps, from the build checkout with a clean, committed recipe folder (its last c
    Measured on row 609 at 3 threads: amd64 37.3 min, build tree peak 9,467 MB; i386 25.7 min, peak 5,925 MB (sampled once a minute).
 4. Compare the shared files of the `Multi-Arch: same` packages of both architectures before staging.
 
-The checkers in `tests/` read a declaration made through `_KDE_NET_WM_STEREO_CONTENT_CLASS` as well as `_KDE_NET_WM_STEREO_CONTENT` (libstereo-declare 1.12 writes the class property `[3, 2]`; the checkers compare the first value).
+The checkers in `tests/` read the X requests of a run, recorded through the RECORD extension.
+RECORD may join several requests of one client into one reply, so the recorder walks every request of a reply by its length field; a recorder that reads only the first request of each reply loses the `_KDE_NET_WM_STEREO_CONTENT` write that libstereo-declare sends right after its class property, and loses `DestroyWindow` requests sent in a batch.
 `tests/test-tmpdir-11.py` is the temporary directory test for 11.0: the red is Debian 10.0~repack-12's `include/wine/server_tmpdir.h`, the green the header of this source, both written by `tests/tmpdir-header-from-source.py DEBIAN_TAR_XZ OUT` from the source's own `fixes/temporary-directory.patch`.
 
 ## The link gate's archive list for this source
