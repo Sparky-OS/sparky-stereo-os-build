@@ -303,7 +303,7 @@ Steps, from the build checkout with a clean, committed recipe folder (its last c
 2. `build-11.0.sh source WORK DSC` makes one source package in `WORK/source`; run it a second time into another folder and compare the `.dsc` and `.debian.tar.xz` by hash.
 3. Make an archive folder for the link gate: `gate-sources.json` as `sources.json` and the four public keyrings it names under `keyrings/` (Debian's archive keyring, deb-multimedia's, SparkyLinux's and the edition's, each dearmored), then `SPARKY_LC_ARCHIVE_DIR=FOLDER build-11.0.sh build WORK amd64 sparky-lc-migration:20261020 REPO` and then the same with `i386` and `sparky-lc-migration:20261020-i386`.
    amd64 comes first: Debian's 11.0 makes `libwine` depend on `wine-common (>= its own version)`, `wine-common` is `Architecture: all` and only the amd64 build makes it, so the i386 build hands its link gate the amd64 build's `Architecture: all` packages (`WORK/out-amd64`) as siblings and refuses to start without them.
-   Measured on row 609 at 3 threads: amd64 37.3 min, build tree peak 9,467 MB; i386 25.7 min, peak 5,925 MB (sampled once a minute).
+   Measured on row 609 at 3 threads, for the source of build commit 9d119c45: amd64 36.5 min, build tree peak 9,575 MB; i386 29.3 min, peak 4,415 MB (sampled once a minute, so a peak is a lower bound: the same recipe's earlier i386 build showed 5,925 MB). Keep 10 GB free for the tree.
 4. Compare the shared files of the `Multi-Arch: same` packages of both architectures before staging.
 
 The checkers in `tests/` read the X requests of a run, recorded through the RECORD extension.
