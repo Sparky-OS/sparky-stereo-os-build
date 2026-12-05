@@ -44,7 +44,7 @@ index 01eb3b9c..2736e08f 100644
  }
  
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index 5049f536..aff853f9 100644
+index 35332409..9e809467 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
 @@ -2308,6 +2308,25 @@ static BOOL get_cardinal_property( Window window, Atom atom, long *value )
@@ -73,7 +73,7 @@ index 5049f536..aff853f9 100644
  /***********************************************************************
   *		adjust_client_window_rect
   *
-@@ -2317,19 +2336,13 @@ static BOOL get_cardinal_property( Window window, Atom atom, long *value )
+@@ -2317,7 +2336,6 @@ static BOOL get_cardinal_property( Window window, Atom atom, long *value )
   */
  void adjust_client_window_rect( HWND hwnd, RECT *rect )
  {
@@ -81,7 +81,8 @@ index 5049f536..aff853f9 100644
      struct x11drv_win_data *data;
      Window root, whole_window = 0;
      unsigned int width, height, border, depth;
-     int x, y, window_width = 0;
+@@ -2325,12 +2343,7 @@ void adjust_client_window_rect( HWND hwnd, RECT *rect )
+     BOOL settling = FALSE;
      long value;
  
 -    if (support < 0)
@@ -94,7 +95,7 @@ index 5049f536..aff853f9 100644
  
      if ((data = get_win_data( hwnd )))
      {
-@@ -2343,6 +2356,33 @@ void adjust_client_window_rect( HWND hwnd, RECT *rect )
+@@ -2350,6 +2363,33 @@ void adjust_client_window_rect( HWND hwnd, RECT *rect )
  }
  
  

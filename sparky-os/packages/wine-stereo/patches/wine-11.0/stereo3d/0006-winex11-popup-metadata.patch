@@ -26,7 +26,7 @@ index 0d32c9a3..5af6e0fa 100644
                 * If the combo is a dropdown, we must resize the control
  	       * to fit only the text area and button. To do this,
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index aff853f9..60f49372 100644
+index 9e809467..f4522c3f 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
 @@ -1103,12 +1103,64 @@ static void window_set_net_wm_icon( struct x11drv_win_data *data, const void *ic

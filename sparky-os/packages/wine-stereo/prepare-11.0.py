@@ -33,7 +33,9 @@ PRESERVE = (
 ENTRIES = [
     'Sparky Stereo OS on Debian\'s Wine 11.0: the stereo patches ported to Wine 11.0\'s shared client surfaces '
     '(debian/patches/stereo3d/0001 to 0007): the client window of a window declared full side by side holds both '
-    'views for OpenGL and Vulkan, also when the Vulkan surface is made after the doubling; a GLX drawable\'s stereo '
+    'views for OpenGL and Vulkan, also when the Vulkan surface is made after the doubling, and while Wine\'s own '
+    'resize of the window waits for the window manager (twice the window\'s width, so the first frame after a resize '
+    'is not lost); a GLX drawable\'s stereo '
     'declaration is carried to the whole window; quad-buffer drawables keep one view\'s size; popups carry their '
     'window types and menu parents; a DXVK stereo swapchain\'s surface is a declared native child of its window, '
     'gone from the X server when its surface is destroyed.',

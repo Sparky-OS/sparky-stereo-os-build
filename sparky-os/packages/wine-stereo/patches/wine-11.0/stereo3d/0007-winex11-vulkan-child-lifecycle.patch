@@ -655,10 +655,10 @@ index d3d671c6..0f388e34 100644
  
  UINT X11DRV_VulkanInit( UINT version, void *vulkan_handle, const struct vulkan_driver_funcs **driver_funcs )
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index 60f49372..80d55c9d 100644
+index f4522c3f..93222e22 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
-@@ -2622,6 +2622,7 @@ static void create_whole_window( struct x11drv_win_data *data )
+@@ -2629,6 +2629,7 @@ static void create_whole_window( struct x11drv_win_data *data )
      XFlush( data->display );  /* make sure the window exists before we start painting to it */
  
  done:
@@ -666,7 +666,7 @@ index 60f49372..80d55c9d 100644
      if (win_rgn) NtGdiDeleteObjectApp( win_rgn );
  }
  
-@@ -2633,6 +2634,7 @@ done:
+@@ -2640,6 +2641,7 @@ done:
   */
  static void destroy_whole_window( struct x11drv_win_data *data, BOOL already_destroyed )
  {
@@ -674,7 +674,7 @@ index 60f49372..80d55c9d 100644
      TRACE( "win %p xwin %lx/%lx\n", data->hwnd, data->whole_window, data->client_window );
  
      if (!data->whole_window)
-@@ -2790,6 +2792,7 @@ void X11DRV_DestroyWindow( HWND hwnd )
+@@ -2797,6 +2799,7 @@ void X11DRV_DestroyWindow( HWND hwnd )
      XDeleteContext( gdi_display, (XID)hwnd, win_data_context );
      release_win_data( data );
      free( data );
@@ -682,7 +682,7 @@ index 60f49372..80d55c9d 100644
  }
  
  
-@@ -3318,6 +3321,7 @@ void X11DRV_SetParent( HWND hwnd, HWND parent, HWND old_parent )
+@@ -3325,6 +3328,7 @@ void X11DRV_SetParent( HWND hwnd, HWND parent, HWND old_parent )
      }
  done:
      release_win_data( data );
@@ -690,7 +690,7 @@ index 60f49372..80d55c9d 100644
  }
  
  
-@@ -3406,7 +3410,7 @@ static BOOL get_desired_wm_state( DWORD style, const struct window_rects *rects
+@@ -3413,7 +3417,7 @@ static BOOL get_desired_wm_state( DWORD style, const struct window_rects *rects
  /***********************************************************************
   *		WindowPosChanged   (X11DRV.@)
   */
@@ -699,7 +699,7 @@ index 60f49372..80d55c9d 100644
                                const struct window_rects *new_rects, struct window_surface *surface )
  {
      struct x11drv_win_data *data;
-@@ -3488,6 +3492,13 @@ void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UIN
+@@ -3495,6 +3499,13 @@ void X11DRV_WindowPosChanged( HWND hwnd, HWND insert_after, HWND owner_hint, UIN
      if (was_fullscreen) NtUserClipCursor( NULL );
  }
  
@@ -713,7 +713,7 @@ index 60f49372..80d55c9d 100644
  /* check if the window icon should be hidden (i.e. moved off-screen) */
  static BOOL hide_icon( struct x11drv_win_data *data )
  {
-@@ -3587,6 +3598,7 @@ void X11DRV_SetWindowRgn( HWND hwnd, HRGN hrgn, BOOL redraw )
+@@ -3594,6 +3605,7 @@ void X11DRV_SetWindowRgn( HWND hwnd, HRGN hrgn, BOOL redraw )
      {
          send_message( hwnd, WM_X11DRV_SET_WIN_REGION, 0, 0 );
      }

@@ -10,9 +10,17 @@ Description: winex11.drv: Size the client window of a full side by side stereo w
  window.c, called from client_surface_update_geometry() of the shared
  x11drv_client_surface (OpenGL and Vulkan alike) and given to win32u as the
  p_vulkan_get_client_rect hook of patch 0001.
+ .
+ While Wine's own configure request of the whole window is pending or
+ delayed, the server still has the old size, so the width is taken as twice
+ the Win32 window's width, as KWin makes it, instead of the server's
+ geometry. Wine 11.0 updates client surfaces right after WindowPosChanged,
+ before the window manager has applied the new size; the stale width was put
+ right only at the next present, just before the host present, and NVIDIA's
+ driver then lost that frame.
 Author: Daniel Campos Ramos
 Forwarded: not-needed
-Last-Update: 2026-12-04
+Last-Update: 2026-12-05
 Assisted-by: Claude Sonnet via Claude Code
 Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
 
@@ -41,10 +49,10 @@ index 42197117..d3d671c6 100644
  
  UINT X11DRV_VulkanInit( UINT version, void *vulkan_handle, const struct vulkan_driver_funcs **driver_funcs )
 diff --git a/dlls/winex11.drv/window.c b/dlls/winex11.drv/window.c
-index 7ff9b880..5049f536 100644
+index 7ff9b880..35332409 100644
 --- a/dlls/winex11.drv/window.c
 +++ b/dlls/winex11.drv/window.c
-@@ -2285,6 +2285,64 @@ static void client_window_events_disable( struct x11drv_win_data *data, Window c
+@@ -2285,6 +2285,71 @@ static void client_window_events_disable( struct x11drv_win_data *data, Window c
      XDeleteContext( data->display, client_window, winContext );
  }
  
@@ -85,6 +93,7 @@ index 7ff9b880..5049f536 100644
 +    Window root, whole_window = 0;
 +    unsigned int width, height, border, depth;
 +    int x, y, window_width = 0;
++    BOOL settling = FALSE;
 +    long value;
 +
 +    if (support < 0)
@@ -98,10 +107,16 @@ index 7ff9b880..5049f536 100644
 +    {
 +        whole_window = data->whole_window;
 +        window_width = data->rects.window.right - data->rects.window.left;
++        /* our own configure request of the whole window is pending or delayed */
++        settling = data->configure_serial || !EqualRect( &data->desired_state.rect, &data->pending_state.rect );
 +        release_win_data( data );
 +    }
 +    if (!whole_window || !get_cardinal_property( whole_window, x11drv_atom(_KDE_NET_WM_STEREO_CONTENT), &value ) || value != 3) return;
-+    if (XGetGeometry( gdi_display, whole_window, &root, &x, &y, &width, &height, &border, &depth ))
++    /* Until the window manager has applied that request, the server still has
++     * the old size; the full side by side window will be twice as wide as the
++     * Win32 one. */
++    if (settling) rect->right += window_width;
++    else if (XGetGeometry( gdi_display, whole_window, &root, &x, &y, &width, &height, &border, &depth ))
 +        rect->right += width - window_width;
 +}
 +
