@@ -16,9 +16,10 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
         version=6.7.4-1+stereo3d16
         # row 762's pose receiver and its local recovery (unchanged from the unpublished +14), row 1070's HEVC kept when the
         # graphics capabilities arrive late, and Yury MonZon's fe003738 (Origin: backport, so not in the provenance list)
-        ours=(order762-paired-tracking.patch order762-local-pose-recovery.patch
-              r1070-0001-VideoStream-keep-the-headset-channel-HEVC-when-caps-arrive-late.patch)
-        carried=(r1034-0001-VideoStream-stop-waiting-for-acknowledgements-the-client-suspended.patch)
+        series=(order762-paired-tracking.patch order762-local-pose-recovery.patch
+                r1070-0001-VideoStream-keep-the-headset-channel-HEVC-when-caps-arrive-late.patch
+                r1034-0001-VideoStream-stop-waiting-for-acknowledgements-the-client-suspended.patch)
+        ours=("${series[@]:0:3}")
         # The stream at 60 pictures a second needs KPipeWire +13's frame-rate limit and KWin +72's pacer.
         control=('Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d9), ${misc:Depends},|Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d13), ${misc:Depends},'
                  'Breaks: kwin-common (<< 4:6.7.4-2+stereo3d21),|Breaks: kwin-common (<< 4:6.7.4-2+stereo3d72),')
@@ -30,9 +31,11 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
         dsc="$base/kpipewire_6.7.4-1+stereo3d12.dsc"
         sha=5a0f86df447083c1616b3bb20b32a1c5183703cd946365d0c9892a285721a222
         version=6.7.4-1+stereo3d13
-        ours=(r1072-0002-HEVC-signal-the-transfer-the-samples-carry-gamma-2.2.patch
-              r1034-0001-produce-keep-the-maximum-frame-rate-in-nanoseconds.patch)
-        carried=(r1072-0001-VAAPI-give-scale_vaapi-an-explicit-output-colour-standard.patch)
+        # c1ae0bdd by pStrikeZ 73 (Origin: backport, so not in the provenance list), then ours
+        series=(r1072-0001-VAAPI-give-scale_vaapi-an-explicit-output-colour-standard.patch
+                r1072-0002-HEVC-signal-the-transfer-the-samples-carry-gamma-2.2.patch
+                r1034-0001-produce-keep-the-maximum-frame-rate-in-nanoseconds.patch)
+        ours=("${series[@]:1:2}")
         control=()
         items=('Give the VA-API scaler an explicit output colour standard, the desktop'"'"'s own gamma 2.2: upstream c1ae0bdd by pStrikeZ 73, in the encoder that serves H.264 and HEVC; HEVC signals gamma 2.2 (row 1072).'
                'Keep the maximum frame rate in nanoseconds with a frame of credit, so a 60 Hz screencast keeps every frame (row 1034).')
@@ -47,8 +50,8 @@ overlay="$work/overlay"
 mkdir -p "$overlay/patches"
 cp "$work/base/debian/patches/series" "$overlay/patches/series"
 cp "$work/base/debian/sparky-provenance-files" "$overlay/"
-# the order of the joined tree: ours first where the carried commit was cherry-picked last
-for patch in "${ours[@]}" "${carried[@]}"; do
+# the order of the tested trees' commits (KRdp branch order1034-krdp-successor, KPipeWire order1034-frame-pacing)
+for patch in "${series[@]}"; do
     grep -qx "$patch" "$work/base/debian/patches/series" && { echo "the base already carries $patch" >&2; exit 1; }
     cp "$here/$SOURCE/$patch" "$overlay/patches/"
     printf '%s\n' "$patch" >> "$overlay/patches/series"
