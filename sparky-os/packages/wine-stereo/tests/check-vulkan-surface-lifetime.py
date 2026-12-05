@@ -4,11 +4,11 @@ from pathlib import Path
 p=Path(sys.argv[1]);r=json.load(open(p/'result.json'));assert r['returncode']==r['trace_returncode']==0
 assert [x['phase'] for x in r['phases']]==list(range(6))
 atoms=json.load(open(p/'atoms.json'));wire=[json.loads(l) for l in (p/'wire.jsonl').read_text().splitlines()]
-content=[w for w in wire if w.get('opcode')==18 and w.get('atom')==atoms['_KDE_NET_WM_STEREO_CONTENT']];children=[w['window'] for w in content]
+content=[w for w in wire if w.get('opcode')==18 and w.get('atom') in [atoms[n] for n in ('_KDE_NET_WM_STEREO_CONTENT', '_KDE_NET_WM_STEREO_CONTENT_CLASS') if n in atoms]];children=[w['window'] for w in content]
 assert len(children)==len(set(children))==17
-assert all(w['value']==[3] for w in content)
+assert all(w['value'][:1]==[3] for w in content)
 assert sum(w.get('opcode')==4 and w.get('window') in children for w in wire)==17
-assert not any(w.get('opcode')==19 and w.get('atom')==atoms['_KDE_NET_WM_STEREO_CONTENT'] for w in wire)
+assert not any(w.get('opcode')==19 and w.get('atom') in [atoms[n] for n in ('_KDE_NET_WM_STEREO_CONTENT', '_KDE_NET_WM_STEREO_CONTENT_CLASS') if n in atoms] for w in wire)
 assert not any(w.get('extension')=='Present' and w.get('minor') in (1,5) for w in wire)
 owners=[]
 for stage in r['phases']:

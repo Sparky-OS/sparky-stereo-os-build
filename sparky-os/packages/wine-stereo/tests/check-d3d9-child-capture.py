@@ -27,8 +27,8 @@ assert ('clip_enabled=0' in text) != ('clip_enabled=1' in text)
 clipped = 'clip_enabled=1' in text
 atoms = json.loads((root / 'atoms.json').read_text())
 wire = [json.loads(line) for line in (root / 'wire.jsonl').read_text().splitlines()]
-content = [r for r in wire if r.get('atom') == atoms['_KDE_NET_WM_STEREO_CONTENT'] and r['opcode'] == 18]
-assert len(content) == 1 and content[0]['value'] == [3]
+content = [r for r in wire if r.get('atom') in [atoms[n] for n in ('_KDE_NET_WM_STEREO_CONTENT', '_KDE_NET_WM_STEREO_CONTENT_CLASS') if n in atoms] and r['opcode'] == 18]
+assert len(content) == 1 and content[0]['value'][:1] == [3]
 child = content[0]['window']
 assert any(r['opcode'] == 4 and r.get('window') == child for r in wire)
 rows = []

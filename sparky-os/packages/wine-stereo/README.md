@@ -301,8 +301,13 @@ Steps, from the build checkout with a clean, committed recipe folder (its last c
 
 1. Fetch Debian's `wine_11.0~repack-1.dsc`, `wine_11.0~repack-1.debian.tar.xz` and `wine_11.0~repack.orig.tar.xz` into an empty folder (`apt-get source --download-only wine=11.0~repack-1` in a testing container) and check the descriptor with `gpgv --keyring /usr/share/keyrings/debian-keyring.gpg` (Boyuan Yang's key).
 2. `build-11.0.sh source WORK DSC` makes one source package in `WORK/source`; run it a second time into another folder and compare the `.dsc` and `.debian.tar.xz` by hash.
-3. Make an archive folder for the link gate: `gate-sources.json` as `sources.json` and the four public keyrings it names under `keyrings/` (Debian's archive keyring, deb-multimedia's, SparkyLinux's and the edition's, each dearmored), then `SPARKY_LC_ARCHIVE_DIR=FOLDER build-11.0.sh build WORK amd64 sparky-lc-migration:20261020 REPO` and the same with `i386` and `sparky-lc-migration:20261020-i386`.
+3. Make an archive folder for the link gate: `gate-sources.json` as `sources.json` and the four public keyrings it names under `keyrings/` (Debian's archive keyring, deb-multimedia's, SparkyLinux's and the edition's, each dearmored), then `SPARKY_LC_ARCHIVE_DIR=FOLDER build-11.0.sh build WORK amd64 sparky-lc-migration:20261020 REPO` and then the same with `i386` and `sparky-lc-migration:20261020-i386`.
+   amd64 comes first: Debian's 11.0 makes `libwine` depend on `wine-common (>= its own version)`, `wine-common` is `Architecture: all` and only the amd64 build makes it, so the i386 build hands its link gate the amd64 build's `Architecture: all` packages (`WORK/out-amd64`) as siblings and refuses to start without them.
+   Measured on row 609 at 3 threads: amd64 37.3 min, build tree peak 9,467 MB; i386 25.7 min, peak 5,925 MB (sampled once a minute).
 4. Compare the shared files of the `Multi-Arch: same` packages of both architectures before staging.
+
+The checkers in `tests/` read a declaration made through `_KDE_NET_WM_STEREO_CONTENT_CLASS` as well as `_KDE_NET_WM_STEREO_CONTENT` (libstereo-declare 1.12 writes the class property `[3, 2]`; the checkers compare the first value).
+`tests/test-tmpdir-11.py` is the temporary directory test for 11.0: the red is Debian 10.0~repack-12's `include/wine/server_tmpdir.h`, the green the header of this source, both written by `tests/tmpdir-header-from-source.py DEBIAN_TAR_XZ OUT` from the source's own `fixes/temporary-directory.patch`.
 
 ## The link gate's archive list for this source
 
