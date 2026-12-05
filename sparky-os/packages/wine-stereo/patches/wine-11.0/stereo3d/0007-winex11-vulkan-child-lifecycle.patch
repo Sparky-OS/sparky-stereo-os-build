@@ -16,7 +16,13 @@ Description: winex11: Keep stereo Vulkan children attached to their window's lif
  a reference only while the count is not zero and drops it with
  client_surface_release() outside its lock. win32u_vkQueuePresentKHR() asks
  the new vulkan_driver_funcs hook p_vulkan_surface_prepare_present
- (WINE_VULKAN_DRIVER_VERSION 49) before the host present.
+ (WINE_VULKAN_DRIVER_VERSION 49) before the host present. In 11.0 a client
+ surface is in win32u's list, and updated from other threads, as soon as
+ client_surface_create() returns, before the stereo decision is taken; an
+ update in that time is held and made once it is taken, so the window is never
+ redirected for offscreen rendering while the compositor redirects it as a
+ declared child (Composite allows one client a Manual redirection; another
+ attempt is an Access error, which Wine treats as fatal).
 Author: Daniel Campos Ramos
 Forwarded: not-needed
 Last-Update: 2026-12-05
@@ -82,7 +88,7 @@ index 70931149..17a67834 100644
  
      if (TRACE_ON( fps ))
 diff --git a/dlls/winex11.drv/init.c b/dlls/winex11.drv/init.c
-index a940c834..16951345 100644
+index a940c834..15b58d4e 100644
 --- a/dlls/winex11.drv/init.c
 +++ b/dlls/winex11.drv/init.c
 @@ -26,12 +26,21 @@
@@ -107,7 +113,7 @@ index a940c834..16951345 100644
  #include "wine/debug.h"
  
  WINE_DEFAULT_DEBUG_CHANNEL(x11drv);
-@@ -277,6 +286,14 @@ struct x11drv_client_surface
+@@ -277,6 +286,29 @@ struct x11drv_client_surface
  
      HDC hdc_src;
      HDC hdc_dst;
@@ -119,10 +125,25 @@ index a940c834..16951345 100644
 +    BOOL stereo, visible, present_ready;
 +    Window stereo_owner;
 +    struct stereo_x11_child_place stereo_place;
++    LONG stereo_state;  /* STEREO_STATE_*, zero from client_surface_create() */
++};
++
++/* A client surface is in win32u's list, and updated by other threads, from
++ * client_surface_create() on, before x11drv_client_surface_init_stereo() has
++ * decided whether its window is a declared stereo child. An update in that time
++ * is held and made once the decision is taken: the window of a declared child is
++ * redirected by the compositor, and the Composite extension lets only one client
++ * redirect a window with Manual updates ("another attempt will result in an
++ * Access error"), so it is never redirected for offscreen rendering too. */
++enum
++{
++    STEREO_STATE_UNDECIDED,
++    STEREO_STATE_UPDATE_HELD,
++    STEREO_STATE_DECIDED,
  };
  
  static struct x11drv_client_surface *impl_from_client_surface( struct client_surface *client )
-@@ -284,15 +301,432 @@ static struct x11drv_client_surface *impl_from_client_surface( struct client_sur
+@@ -284,15 +316,436 @@ static struct x11drv_client_surface *impl_from_client_surface( struct client_sur
      return CONTAINING_RECORD( client, struct x11drv_client_surface, client );
  }
  
@@ -482,7 +503,7 @@ index a940c834..16951345 100644
 +
 +    snprintf( property_name, sizeof(property_name), "__wine_vulkan_stereo_v1_%08x", GetCurrentThreadId() );
 +    for (i = 0; (stereo_property[i] = property_name[i]); ++i) {}
-+    if ((ULONG_PTR)NtUserGetProp( hwnd, stereo_property ) != 0x10003) return;
++    if ((ULONG_PTR)NtUserGetProp( hwnd, stereo_property ) != 0x10003) goto done;
 +
 +    pthread_once( &stereo_once, load_stereo_declaration );
 +#ifdef HAVE_LIBXSHAPE
@@ -528,6 +549,10 @@ index a940c834..16951345 100644
 +        list_add_tail( &stereo_surfaces, &surface->stereo_entry );
 +        pthread_mutex_unlock( &stereo_mutex );
 +    }
++
++done:
++    if (InterlockedExchange( &surface->stereo_state, STEREO_STATE_DECIDED ) == STEREO_STATE_UPDATE_HELD)
++        client_surface_update( client );
 +}
 +
  static void x11drv_client_surface_destroy( struct client_surface *client )
@@ -556,7 +581,7 @@ index a940c834..16951345 100644
      if (surface->hdc_dst) NtGdiDeleteObjectApp( surface->hdc_dst );
      if (surface->hdc_src) NtGdiDeleteObjectApp( surface->hdc_src );
  }
-@@ -300,13 +734,28 @@ static void x11drv_client_surface_destroy( struct client_surface *client )
+@@ -300,13 +753,28 @@ static void x11drv_client_surface_destroy( struct client_surface *client )
  static void x11drv_client_surface_detach( struct client_surface *client )
  {
      struct x11drv_client_surface *surface = impl_from_client_surface( client );
@@ -587,10 +612,14 @@ index a940c834..16951345 100644
      {
          detach_client_window( data, client_window );
          release_win_data( data );
-@@ -413,6 +862,11 @@ static void x11drv_client_surface_update( struct client_surface *client )
+@@ -413,6 +881,15 @@ static void x11drv_client_surface_update( struct client_surface *client )
  
      TRACE( "%s\n", debugstr_client_surface( client ) );
  
++    /* held until x11drv_client_surface_init_stereo() has decided, which makes it then */
++    if (InterlockedCompareExchange( &surface->stereo_state, STEREO_STATE_UPDATE_HELD,
++                                    STEREO_STATE_UNDECIDED ) != STEREO_STATE_DECIDED)
++        return;
 +    if (surface->stereo)
 +    {
 +        refresh_stereo_surface( surface, TRUE );
@@ -599,7 +628,7 @@ index a940c834..16951345 100644
      client_surface_update_geometry( hwnd, surface );
      client_surface_update_offscreen( hwnd, surface );
  }
-@@ -428,6 +882,11 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
+@@ -428,6 +905,11 @@ static void X11DRV_client_surface_present( struct client_surface *client, HDC hd
  
      TRACE( "%s\n", debugstr_client_surface( client ) );
  
@@ -611,11 +640,13 @@ index a940c834..16951345 100644
      client_surface_update_geometry( hwnd, surface );
      client_surface_update_offscreen( hwnd, surface );
  
-@@ -492,6 +951,7 @@ Window x11drv_client_surface_create( HWND hwnd, int format, struct client_surfac
+@@ -492,6 +974,9 @@ Window x11drv_client_surface_create( HWND hwnd, int format, struct client_surfac
      if (!colormap) return None;
  
      if (!(surface = client_surface_create( sizeof(*surface), &x11drv_client_surface_funcs, hwnd ))) goto failed;
 +    list_init( &surface->stereo_entry );
++    /* only a Vulkan surface (format 0) waits for x11drv_client_surface_init_stereo() */
++    if (format) InterlockedExchange( &surface->stereo_state, STEREO_STATE_DECIDED );
      surface->colormap = colormap;
      surface->one_view = format && pixel_format_is_stereo( format );
  

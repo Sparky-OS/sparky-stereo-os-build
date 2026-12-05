@@ -38,7 +38,8 @@ ENTRIES = [
     'is not lost); a GLX drawable\'s stereo '
     'declaration is carried to the whole window; quad-buffer drawables keep one view\'s size; popups carry their '
     'window types and menu parents; a DXVK stereo swapchain\'s surface is a declared native child of its window, '
-    'gone from the X server when its surface is destroyed.',
+    'never redirected by Wine while the compositor redirects it, and gone from the X server when its surface is '
+    'destroyed.',
     'winex11.drv keeps GLX as the default OpenGL backend (stereo3d/0008): Wine 11.0\'s EGL backend offers no stereo '
     'pixel format, so a quad-buffer program would lose its pair; UseEGL=Y under HKCU\\Software\\Wine\\X11 Driver '
     'still selects EGL, and Wine\'s log then says that a quad-buffer program draws one view there.',

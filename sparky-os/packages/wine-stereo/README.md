@@ -287,7 +287,7 @@ The base is Debian's own `wine 11.0~repack-1` (testing and unstable since 25 Nov
 
 | 10.0 change | On 11.0 |
 | --- | --- |
-| stereo3d/0001 to 0007 | Ported to Wine 11.0's `struct client_surface` (win32u reference-counts it; `x11drv_client_surface` in `init.c` serves OpenGL and Vulkan alike). Vulkan driver interface 47 becomes 49 (two hooks: `p_vulkan_get_client_rect`, `p_vulkan_surface_prepare_present`). |
+| stereo3d/0001 to 0007 | Ported to Wine 11.0's `struct client_surface` (win32u reference-counts it; `x11drv_client_surface` in `init.c` serves OpenGL and Vulkan alike). Vulkan driver interface 47 becomes 49 (two hooks: `p_vulkan_get_client_rect`, `p_vulkan_surface_prepare_present`). In 11.0 a client surface is in win32u's list, and updated from the window's thread, before 0007 has declared its window, so 0007 holds such an update until the declaration is done: otherwise Wine redirects the child for offscreen rendering while KWin redirects it as a declared child, and Composite gives the second Manual redirection an Access error (KWin's when Wine came first, Wine's own, fatal, when KWin did). |
 | stereo3d/0008 (new) | GLX stays the default OpenGL backend: 11.0's EGL backend builds pixel formats with `PFD_SUPPORT_GDI` and `PFD_DOUBLEBUFFER` only, so a quad-buffer program would lose its pair. `UseEGL=Y` under `HKCU\Software\Wine\X11 Driver` (or a program's `AppDefaults` key) still selects EGL. |
 | input/0001 to 0003 | Ported (0001: 11.0 reads the device bits in `lnxev_device_create()`; EV_BTN is used for a device that is not a gamepad, so 11.0's XUSB gamepad layout stays), 0002 unchanged, 0003 the same test. |
 | fixes/temporary-directory-ownership.patch | Dropped: Debian 10.0~repack-12.2 carries the same fix (Closes: #1110936). |
