@@ -2,6 +2,7 @@
 
 The recipe of `sparky-stereo-video-wallpapers`: the two looping side-by-side 3D clips (particles, waves) and the scripts that make them, by Jeromy Streets, made with Claude (Anthropic), public domain (CC0 1.0), release [v1.0](https://github.com/halverneus/stereo-wallpapers/releases/tag/v1.0) of [halverneus/stereo-wallpapers](https://github.com/halverneus/stereo-wallpapers) (commit `ac2812feb8701b8ee9a438d48f02c31ca08a656e`), packaged unchanged (queue row 635).
 They are the first video wallpapers of the edition, for the video wallpaper and lock screen plugin `org.kde.video` (`qml-module-org-kde-video-wallpaper`, recipe `../video-wallpaper`).
+The package Depends on that plugin: it is the one program on the edition that shows these clips (Plasma's Image wallpaper and Stereo Variety take pictures only), so installing the clips brings it.
 
 - `make-source.sh CLONE WORK [ASSETS]` makes the source from a clone of the repository and the release's files, and refuses any other commit, tree or file: the commit, its tree, the SHA-256 of `git archive` and of each release file are pinned in the script. The clips are fetched by name when the source is made and are never committed to a repository; a folder that already holds the release's files (`ASSETS`) is checked against the same pins.
 - What the package installs:

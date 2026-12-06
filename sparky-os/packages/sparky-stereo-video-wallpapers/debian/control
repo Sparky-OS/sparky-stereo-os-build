@@ -11,8 +11,7 @@ Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
 Package: sparky-stereo-video-wallpapers
 Architecture: all
 Multi-Arch: foreign
-Depends: ${misc:Depends}
-Enhances: qml-module-org-kde-video-wallpaper
+Depends: ${misc:Depends}, qml-module-org-kde-video-wallpaper
 Description: 3D video wallpapers by Jeromy Streets: particles and waves
  Two seamlessly looping stereo 3D clips for the desktop's video wallpaper and
  the lock screen ("Video" in the wallpaper settings of the desktop or in

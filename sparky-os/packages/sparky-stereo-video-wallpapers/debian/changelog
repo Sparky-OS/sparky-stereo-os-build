@@ -9,5 +9,9 @@ sparky-stereo-video-wallpapers (1.0-1) unstable; urgency=medium
     /usr/share/wallpapers/stereo-wallpapers, where KDE keeps the system's
     wallpapers; the scripts and the README go to the documentation as
     examples. The release's two red-cyan previews are not shipped.
+  * Depends on qml-module-org-kde-video-wallpaper, the video wallpaper and
+    lock screen plugin: it is the one program on the edition that shows
+    these clips (Plasma's Image wallpaper and Stereo Variety take pictures
+    only), so it comes with them.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 06 Dec 2026 14:30:00 +0000
