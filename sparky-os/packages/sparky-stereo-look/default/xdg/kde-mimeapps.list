@@ -75,3 +75,10 @@ video/x-ogm=vlc-stereo.desktop
 video/x-ogm+ogg=vlc-stereo.desktop
 video/x-theora=vlc-stereo.desktop
 video/x-theora+ogg=vlc-stereo.desktop
+# Films whose type is not under video/ (queue row 642, measured on a fresh image: MXF and RealMedia opened in mpv): the same
+# 2D default as every other film (Daniel, 2026-10-24: "default for 2D videos is ok", VLC Stereo).
+application/mxf=vlc-stereo.desktop
+application/vnd.rn-realmedia=vlc-stereo.desktop
+# .mk3d, the name the Matroska specification keeps for stereoscopic film (shared-mime-info's video/x-matroska-3d), opened in
+# Haruna; 3D film opens in Bino (Daniel, 2026-10-24: "we should default for 3D and 360/180 videos only to bino").
+video/x-matroska-3d=org.bino3d.bino.desktop

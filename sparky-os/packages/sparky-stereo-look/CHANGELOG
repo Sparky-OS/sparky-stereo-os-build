@@ -1,3 +1,9 @@
+20261206~sparky9~0 (2026-12-06)
+  * Films whose type is not under video/ open in VLC Stereo like every other 2D film: MXF (application/mxf) and
+    RealMedia (application/vnd.rn-realmedia) opened in mpv on a fresh image (queue row 642).
+  * A stereoscopic Matroska film saved as .mk3d (video/x-matroska-3d) opens in Bino, the edition's 3D player
+    (Daniel, 2026-10-24); it opened in Haruna (queue row 642).
+
 20261129~sparky9~0 (2026-11-29)
   * Install the edition credential service with the default Plasma desktop: the look depends on
     sparky-stereo-wallet-session, so KDE Wallet answers a program that saves a password after a graphical login
