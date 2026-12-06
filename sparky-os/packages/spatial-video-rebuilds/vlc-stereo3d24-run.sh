@@ -4,7 +4,10 @@
 # Queue row 642 (continuation 2): run vlc-stereo3d24-build.sh in a container of IMAGE (Debian testing with the edition's repository pinned at
 # 1001 and deb-multimedia as apt sources), with the build's provenance recorded (build-provenance.sh) and apt over HTTPS
 # only (tools/https-only-apt.sh).
-# Usage: SPARKY_LC_ARCHIVE_DIR=DIR VLC_PREV_DIR=DIR vlc-stereo3d24-run.sh IMAGE OUT [REPO]
+# Usage: SPARKY_LC_ARCHIVE_DIR=DIR VLC_PREV_DIR=DIR ROUTE_DIR=DIR vlc-stereo3d24-run.sh IMAGE OUT [REPO]
+#   ROUTE_DIR  the folder that holds libmedia-gpu-route0 and libmedia-gpu-route-dev 0.2.4+lc1 (media_gpu_route_players,
+#              copy-back on by default; staged by row 642): installed before the build dependencies and offered to the
+#              link gate as edition siblings
 #   DIR    the link gate's folder, mounted at /archive: sources.json (Debian forky, deb-multimedia forky and the edition's published tree as file:///repo) and the public keyrings it names
 #   IMAGE  the container image (its apt sources: the edition at pin 1001 over Debian testing and deb-multimedia)
 #   OUT    an empty folder for the build (the packages end in OUT/out/lc)
@@ -21,6 +24,9 @@ image=${1:?image} out=${2:?out folder} repo=$(readlink -f "${3:-/var/tmp/sparky-
 [ -z "$(ls -A "$out" 2>/dev/null)" ] || { echo "$out is not empty" >&2; exit 1; }
 mkdir -p "$out/in" "$out/prev" "$out/out"
 pool=${VLC_PREV_DIR:?the +stereo3d23+lc1 source closure}
+route=${ROUTE_DIR:?the libmedia-gpu-route 0.2.4+lc1 packages}
+mkdir -p "$out/route"
+cp "$route"/libmedia-gpu-route0_0.2.4+lc1_amd64.deb "$route"/libmedia-gpu-route-dev_0.2.4+lc1_amd64.deb "$out/route/"
 cp "$pool"/vlc_3.0.24-1+stereo3d23+lc1.dsc "$pool"/vlc_3.0.24-1+stereo3d23+lc1.debian.tar.xz "$pool"/vlc_3.0.24.orig.tar.xz "$pool"/vlc_3.0.24.orig.tar.xz.asc "$out/in/"
 cp "$pool"/vlc-stereo_3.0.24-1+stereo3d23+lc1_amd64.deb "$pool"/vlc-stereo-plugin-pipewire_3.0.24-1+stereo3d23+lc1_amd64.deb "$pool"/vlc-stereo-lc-hr_3.0.24-1+stereo3d23+lc1_amd64.deb "$out/prev/"
 . "$tree/sparky-os/repo/build-provenance.sh"
@@ -33,6 +39,7 @@ docker run --rm --pull=never --ulimit core=1 --cpus 4 --platform linux/amd64 ${S
 	--mount "type=bind,src=$tree/tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
 	--mount "type=bind,src=$repo,dst=/repo,readonly" --mount "type=bind,src=$tree/sparky-os,dst=/toolkit,readonly" \
 	--mount "type=bind,src=$out/in,dst=/in,readonly" --mount "type=bind,src=$out/prev,dst=/prev,readonly" \
+	--mount "type=bind,src=$out/route,dst=/route,readonly" \
 	--mount "type=bind,src=$out/out,dst=/out" \
 	--mount "type=bind,src=$tree/sparky-os/packages/hardware-decode/patches/vlc,dst=/patches,readonly" \
 	--mount "type=bind,src=$here/vlc-stereo3d24-build.sh,dst=/run/build.sh,readonly" --entrypoint "" "$image" bash /run/build.sh
