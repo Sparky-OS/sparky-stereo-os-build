@@ -31,7 +31,8 @@ dav1d on a computer whose RTX 3060 decodes AV1 (NVDEC), at 13 % of a core.
   shown on the picture once in a VLC session ("decoding-said-once"), as VLC
   Stereo's notices are (Daniel, 2026-11-07: "once per session"; applying it to
   this sentence is the main session's reading); the other reasons stay with
-  each film. A film decoded in software for a choice of the person (copying
+  each film. The interface logs whether it showed a notice or had shown it
+  already in this session. A film decoded in software for a choice of the person (copying
   back or Decode on another GPU turned off) says so with that film, as before.
 - A hardware path the hardware-only decoder took and that does not start
   in get_format (never seen, since the device is opened first) is logged,
@@ -338,7 +339,7 @@ index 16f8988..366422d 100644
      p_sys->pix_fmt = swfmt;
      return swfmt;
 diff --git a/modules/gui/qt/input_manager.cpp b/modules/gui/qt/input_manager.cpp
-index 97fab20..be0dcaa 100644
+index 97fab20..0774ed7 100644
 --- a/modules/gui/qt/input_manager.cpp
 +++ b/modules/gui/qt/input_manager.cpp
 @@ -38,6 +38,7 @@
@@ -368,7 +369,7 @@ index 97fab20..be0dcaa 100644
  void InputManager::TellDecodingSaid()
  {
      if( b_decoding_told || !hasInput() || var_Type( p_input, "decoding-said" ) == 0 )
-@@ -465,7 +475,14 @@ void InputManager::TellDecodingSaid()
+@@ -465,7 +475,17 @@ void InputManager::TellDecodingSaid()
      {
          b_decoding_told = true;
          const QString said = qfu( psz_said );
@@ -379,8 +380,11 @@ index 97fab20..be0dcaa 100644
 +        {
 +            if( once )
 +                DecodingToldThisSession().insert( said );
++            msg_Dbg( p_intf, "decoding notice shown on the picture%s", once ? ", once in this session" : "" );
 +            QTimer::singleShot( 1500, this, [this, said]() { ShowDecodingNotice( said ); } );
 +        }
++        else
++            msg_Dbg( p_intf, "decoding notice already shown in this session, not again" );
      }
      free( psz_said );
  }
