@@ -1,0 +1,26 @@
+Description: cmake: find Qt6Widgets and Qt6DBus in KWin's package configuration
+ KWin::kwin links Qt::DBus and Qt::Widgets publicly (src/CMakeLists.txt), but
+ KWinConfig.cmake finds only Qt6Core, Qt6Gui and Qt6Quick of Qt, so a program
+ that finds nothing but KWin stops at configure time: "The link interface of
+ target "KWin::kwin" contains: Qt6::Widgets but the target was not found"
+ (row 1097, found by the Plasma Stereo VR Home lane with a consumer that names
+ only find_package(KWin)). Upstream added the same kind of line for
+ Wayland::Server, epoxy, Libdrm and Vulkan; none exists for these two (searched
+ 2026-12-05: KWinConfig.cmake.in's history on master and the merge requests).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 1097)
+Forwarded: no
+Last-Update: 2026-12-05
+Assisted-by: Claude Opus 5.5
+---
+--- a/KWinConfig.cmake.in
++++ b/KWinConfig.cmake.in
+@@ -9,6 +9,8 @@
+ find_dependency(Qt6Core "@QT_MIN_VERSION@")
+ find_dependency(Qt6Gui "@QT_MIN_VERSION@")
+ find_dependency(Qt6Quick "@QT_MIN_VERSION@")
++find_dependency(Qt6Widgets "@QT_MIN_VERSION@")
++find_dependency(Qt6DBus "@QT_MIN_VERSION@")
+ find_dependency(KF6Config "@KF6_MIN_VERSION@")
+ find_dependency(KF6CoreAddons "@KF6_MIN_VERSION@")
+ find_dependency(KF6WindowSystem "@KF6_MIN_VERSION@")

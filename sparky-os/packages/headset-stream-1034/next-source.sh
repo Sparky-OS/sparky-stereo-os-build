@@ -1,0 +1,85 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Usage: SOURCE=krdp|kpipewire next-source.sh BASE_DIR OUT; SOURCE_DATE_EPOCH is the recipe's date.
+# KRdp: BASE_DIR holds the published krdp_6.7.4-1+stereo3d15 (round r1204b's pool).
+# KPipeWire: BASE_DIR holds row 192's staged kpipewire_6.7.4-1+stereo3d12.
+set -euo pipefail
+here=$(cd -- "$(dirname -- "$0")" && pwd)
+toolkit=$(cd -- "$here/../.." && pwd)
+base=$(realpath -e "${1:?Usage: next-source.sh BASE_DIR OUT}")
+out=$(realpath -m "${2:?Usage: next-source.sh BASE_DIR OUT}")
+case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
+    krdp)
+        dsc="$base/krdp_6.7.4-1+stereo3d15.dsc"
+        sha=145deb9f2c50d66b64165232e4e7ef4620e7c100254dbad1991ffba37cc37636
+        version=6.7.4-1+stereo3d16
+        # row 762's pose receiver and its local recovery (unchanged from the unpublished +14), row 1070's HEVC kept when the
+        # graphics capabilities arrive late, and Yury MonZon's fe003738 (Origin: backport, so not in the provenance list)
+        series=(order762-paired-tracking.patch order762-local-pose-recovery.patch
+                r1070-0001-VideoStream-keep-the-headset-channel-HEVC-when-caps-arrive-late.patch
+                r1034-0001-VideoStream-stop-waiting-for-acknowledgements-the-client-suspended.patch)
+        ours=("${series[@]:0:3}")
+        # The stream at 60 pictures a second needs KPipeWire +13's frame-rate limit and KWin +72's pacer.
+        control=('Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d9), ${misc:Depends},|Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d13), ${misc:Depends},'
+                 'Breaks: kwin-common (<< 4:6.7.4-2+stereo3d21),|Breaks: kwin-common (<< 4:6.7.4-2+stereo3d72),')
+        items=('Receive the paired headset'"'"'s pose (row 762'"'"'s receiver and its local recovery) and keep the headset channel'"'"'s HEVC when the graphics capabilities arrive late (row 1070).'
+               'Stop waiting for frame acknowledgements a client suspended: upstream fe003738 by Yury MonZon (BUG 520260), on both of the edition'"'"'s send paths.'
+               'Depend on KPipeWire +stereo3d13 and KWin +stereo3d72, which the stream needs for 60 pictures a second (row 1034).')
+        ;;
+    kpipewire)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d12.dsc"
+        sha=5a0f86df447083c1616b3bb20b32a1c5183703cd946365d0c9892a285721a222
+        version=6.7.4-1+stereo3d13
+        # c1ae0bdd by pStrikeZ 73 (Origin: backport, so not in the provenance list), then ours
+        series=(r1072-0001-VAAPI-give-scale_vaapi-an-explicit-output-colour-standard.patch
+                r1072-0002-HEVC-signal-the-transfer-the-samples-carry-gamma-2.2.patch
+                r1034-0001-produce-keep-the-maximum-frame-rate-in-nanoseconds.patch)
+        ours=("${series[@]:1:2}")
+        control=()
+        items=('Give the VA-API scaler an explicit output colour standard, the desktop'"'"'s own gamma 2.2: upstream c1ae0bdd by pStrikeZ 73, in the encoder that serves H.264 and HEVC; HEVC signals gamma 2.2 (row 1072).'
+               'Keep the maximum frame rate in nanoseconds with a frame of credit, so a 60 Hz screencast keeps every frame (row 1034).')
+        ;;
+    *) exit 2 ;;
+esac
+printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
+work=$(mktemp -d "${TMPDIR:-/tmp}/headset-stream-1034.XXXXXXXX")
+trap 'rm -r -- "$work"' EXIT
+dpkg-source --skip-patches -x "$dsc" "$work/base"
+overlay="$work/overlay"
+mkdir -p "$overlay/patches"
+cp "$work/base/debian/patches/series" "$overlay/patches/series"
+cp "$work/base/debian/sparky-provenance-files" "$overlay/"
+# the order of the tested trees' commits (KRdp branch order1034-krdp-successor, KPipeWire order1034-frame-pacing)
+for patch in "${series[@]}"; do
+    grep -qx "$patch" "$work/base/debian/patches/series" && { echo "the base already carries $patch" >&2; exit 1; }
+    cp "$here/$SOURCE/$patch" "$overlay/patches/"
+    printf '%s\n' "$patch" >> "$overlay/patches/series"
+done
+for patch in "${ours[@]}"; do
+    printf 'debian/patches/%s\n' "$patch" >> "$overlay/sparky-provenance-files"
+done
+if (( ${#control[@]} )); then
+    cp "$work/base/debian/control" "$overlay/control"
+    for change in "${control[@]}"; do
+        before=${change%%|*} after=${change#*|}
+        python3 - "$overlay/control" "$before" "$after" <<'PY'
+import sys
+path, before, after = sys.argv[1:]
+text = open(path).read()
+if text.count(before) != 1:
+    sys.exit(f'debian/control has not exactly one {before!r}')
+open(path, 'w').write(text.replace(before, after))
+PY
+    done
+fi
+item_args=()
+for item in "${items[@]}"; do item_args+=(--item "$item"); done
+python3 "$toolkit/repo/lc-successor.py" --in-place --reapply-patches --next "$version" "${item_args[@]}" \
+    --overlay "$overlay" --source-date-epoch "${SOURCE_DATE_EPOCH:?Build clock is required}" \
+    --work "$work" "$dsc" "$out"
+for archive in "$base/${SOURCE}"_6.7.4.orig.tar.xz "$base/${SOURCE}"_6.7.4.orig.tar.xz.asc; do
+    if [[ -f $archive && ! -f $out/${archive##*/} ]]; then
+        cp "$archive" "$out/"
+    fi
+done

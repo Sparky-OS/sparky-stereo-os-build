@@ -1,0 +1,57 @@
+Description: VideoStream: keep the headset channel's HEVC when the graphics capabilities arrive late
+ A receiver that answers the headset channel's offer before the graphics
+ pipeline's CapsAdvertise arrives (the Android arm answers as soon as its
+ decoder starts) made KRdp log "live HEVC Main", after which the capabilities
+ handler set the negotiated H.264 over it: no HEVC frame was sent and the
+ channel fell back after 5 s (row 1070).
+ .
+ The handler now records the negotiated mode and leaves an active HEVC in
+ place; the channel's fallback returns to the negotiated mode, which was
+ always H.264 before, whatever the client could decode. Proposed by the row
+ 762i lane, completed with the negotiated mode for the fallback.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 1070)
+Forwarded: no
+Last-Update: 2026-12-05
+Assisted-by: Claude Opus 5.5
+---
+ src/VideoStream.cpp | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index a779bf3e..27813ba7 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -116,6 +116,9 @@ public:
+ 
+     RdpConnection *session;
+     std::atomic<EncodingMode> activeEncodingMode{EncodingMode::None};
++    // The graphics pipeline's mode from the client's capabilities; the headset channel's
++    // HEVC returns to it. Read and written on the VideoStream thread only.
++    std::optional<EncodingMode> negotiatedMode;
+     HeadsetChannel *headsetChannel = nullptr;
+     quint64 encoderGeneration = 0;
+     std::unique_ptr<PipeWireEncodedStream> encodedStream;
+@@ -764,6 +767,13 @@ uint32_t VideoStream::onCapsAdvertise(const RDPGFX_CAPS_ADVERTISE_PDU *capsAdver
+     QMetaObject::invokeMethod(
+         this,
+         [this, negotiatedMode]() {
++            d->negotiatedMode = negotiatedMode;
++            // The headset channel can go live before the graphics pipeline's capabilities arrive (a receiver
++            // that answers the offer at once): its HEVC stays, and the channel's fallback returns to this mode.
++            if (d->activeEncodingMode == EncodingMode::HEVC) {
++                qCInfo(KRDP) << "Graphics capabilities confirmed while the headset streams HEVC: HEVC kept";
++                return;
++            }
+             setActiveEncodingMode(negotiatedMode);
+         },
+         Qt::BlockingQueuedConnection); // RDP callbacks are on the connection thread, VideoStream operates on the main thread
+@@ -1174,7 +1184,7 @@ void VideoStream::setHeadsetChannel(HeadsetChannel *channel)
+         }
+     }, Qt::QueuedConnection);
+     connect(channel, &HeadsetChannel::hevcRequested, this, [this](bool enabled) {
+-        setActiveEncodingMode(enabled ? EncodingMode::HEVC : EncodingMode::H264);
++        setActiveEncodingMode(enabled ? EncodingMode::HEVC : d->negotiatedMode.value_or(EncodingMode::H264));
+     }, Qt::QueuedConnection);
+ }
+ 

@@ -1,3 +1,16 @@
+## Every screencast at the output's rate, and a kwin-dev that configures alone (+stereo3d72, rows 1098 and 1097)
+
+`prepare-source-72.sh STAGED_71_DIR OUT` takes the staged +71 source (row 1092's stage, its .dsc checked by hash, the orig tarball and its signature beside it) and adds, after `vrhome-0008`:
+
+- `dev-config/r1097-0001`: KWinConfig.cmake finds Qt6Widgets and Qt6DBus, which `KWin::kwin` links publicly (row 1097; no upstream commit or merge request exists for these two, searched 2026-12-05);
+- `screencast-pacing/r1098-0000`: upstream cf504925 ("screencast: Timestamp frames at capture time", David Weber, KWin master and Plasma/6.8, an ancestor of 3fad2bbc): each frame's PipeWire time is taken when it is recorded, not from the output's last presentation; the edition's output source reads the panel's own render loop, so its `clock()` is removed by hand;
+- `screencast-pacing/r1098-0001`: upstream 3fad2bbc ("plugins/screencast: make screencasts smoother", fililip s., BUG 524129, merge request 9736, KWin master and Plasma/6.8), adapted: the edition's "preserve fractional refresh" patch already had the nanosecond interval, the precise timer and the millihertz maximum frame rate, so only the deadline (`m_nextDue`, `frameInterval()`) is carried, and the wait is exact in nanoseconds where upstream rounds up to milliseconds.
+
+It also gives kwin-dev the Depends `extra-cmake-modules (>= 6.26.0~)` and `libdrm-dev (>= 2.4.118~)` (the versions the source builds with), and gives `stereo-capture.patch` its DEP-3 header (`dev-config/stereo-capture.dep3`; the script checks the diff below it is +71's, byte for byte).
+Measured by row 1034 (rig, 1920x1080 at 60 Hz, AMD, the same KRdp and KPipeWire in every row): before the change KWin delivered 54.7 (HEVC) and 56.45 (H.264) frames a second to the stream, with a frame two refreshes after the one before 161 and 106 times in 30 s; KPipeWire took every frame delivered.
+With 3fad2bbc alone, a frame recorded before the output presented it kept the previous presentation's time and KPipeWire dropped it as a duplicate (156 and 376 in 30 s; 54.5 and 46.4 taken a second); with cf504925 before it, HEVC took 60.0 a second (KWin delivered 59.96), and H.264 took the same as without the change (52.3 to 52.8 against 52.5 to 53.7 on a loaded station), held by the rig's receiver, which decodes H.264 in software.
+`build-72.sh` is `build-71.sh`'s route for this source. Credits: David Weber for cf504925, fililip s. for 3fad2bbc; the screencast stream's own lines name its authors.
+
 ## Plasma Stereo VR Home's KWin (+stereo3d71, rows 1001 and 1092)
 
 `prepare-source-71.sh PUBLISHED_70_DIR OUT` takes the published +70 source (its .dsc checked by hash, the orig tarball and its signature beside it), adds row 192's recording patch and its `Provides: kwin-stereo-recording (= 1)` (row 1001), then the eight patches of `vr-home/` (row 1092), made on top of +70 with the recording patch applied:

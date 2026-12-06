@@ -1,0 +1,44 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Row 1034: build KRdp 6.7.4-1+stereo3d16 or KPipeWire 6.7.4-1+stereo3d13 through Lean Code, on KWin build-71.sh's route.
+# Usage: SOURCE=krdp|kpipewire build.sh WORK SOURCE_DIR PREVIOUS_DIR REPO_DIR ARCHIVE_DIR EXTRA_DIR SIBLINGS_FILE PREVIOUS_SIBLINGS_FILE
+#   SOURCE_DIR       what next-source.sh made (the .dsc, its debian.tar.xz and the orig tarball)
+#   PREVIOUS_DIR     the binaries this build replaces (Lean Code's previous cohort)
+#   EXTRA_DIR        edition packages installed before the build dependencies and offered to the link gate as siblings
+#                    (KRdp: KPipeWire +13); may be empty
+#   SIBLINGS_FILE, PREVIOUS_SIBLINGS_FILE   lists of container paths (/extra/..., /repo/pool/...) for the link gate; may be empty
+# Run with the lane's DOCKER_HOST, SPARKY_BUILD_IMAGE and BUILD_NAME_PREFIX; the source date is the recipe's last commit.
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../../repo/build-provenance.sh"
+case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
+    krdp) version=6.7.4-1+stereo3d16 ;;
+    kpipewire) version=6.7.4-1+stereo3d13 ;;
+    *) exit 2 ;;
+esac
+WORK=$(mkdir -p "$1" && cd "$1" && pwd)
+SRC=$(realpath -e "$2")
+PREV=$(realpath -e "$3")
+REPO=$(realpath -e "$4")
+ARCHIVE=$(realpath -e "$5")
+EXTRA=$(realpath -e "$6")
+SIBS=$(realpath -e "$7")
+PSIBS=$(realpath -e "$8")
+: "${SPARKY_BUILD_IMAGE:?an owned build image}" "${BUILD_NAME_PREFIX:?an owned container prefix}"
+[ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
+sparky_provenance_init "$SPARKY_BUILD_IMAGE"
+docker run --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-$SOURCE" --cpus 4 --platform linux/amd64 \
+    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+    "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_MIN_FREE_GIB=1 -e DPKG_DEB_THREADS_MAX=4 -e SOURCE="$SOURCE" -e VERSION="$version" \
+    -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
+    --mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" \
+    --mount "type=bind,src=$SIBS,dst=/siblings.txt,readonly" --mount "type=bind,src=$PSIBS,dst=/previous-siblings.txt,readonly" \
+    --mount "type=bind,src=$WORK,dst=/work" --mount "type=bind,src=$SRC,dst=/src,readonly" \
+    --mount "type=bind,src=$EXTRA,dst=/extra,readonly" --mount "type=bind,src=$REPO,dst=/repo,readonly" \
+    --mount "type=bind,src=$PREV,dst=/prev,readonly" --mount "type=bind,src=$HERE/../..,dst=/toolkit,readonly" \
+    --mount "type=bind,src=$HERE,dst=/tools,readonly" \
+    --mount type=bind,src=/usr/share/keyrings/deb-multimedia-keyring.pgp,dst=/usr/share/keyrings/deb-multimedia-keyring.pgp,readonly \
+    --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
+    --mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
+    "$SPARKY_BUILD_IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh >> /work/build.log 2>&1'

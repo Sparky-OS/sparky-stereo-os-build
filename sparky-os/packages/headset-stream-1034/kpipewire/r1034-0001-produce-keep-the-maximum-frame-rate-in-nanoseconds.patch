@@ -1,0 +1,86 @@
+Description: produce: keep the maximum frame rate in nanoseconds with a frame of credit
+ processFrame dropped a frame whose whole-millisecond pts came less than
+ 1000/fps ms after the last frame taken. At 60 Hz the interval is 16.67 ms,
+ and the presentation times truncated to milliseconds come 16 or 17 ms apart:
+ every 16 ms interval was dropped, one frame in three. A 60 Hz screencast
+ reached the encoder at about 40 frames a second.
+ .
+ The limit is now a credit counted from the presentation times in
+ nanoseconds: each interval adds its share of a frame, at most one frame is
+ banked, a frame taken spends one, and a frame is taken once three quarters
+ of one have built up. A source faster than the limit still gives at most the
+ limit on average (144 Hz at a 60 Hz limit: 60 a second).
+ .
+ Measured in row 1034's rig (1920x1080 at 60 Hz, VA-API on AMD): HEVC 38.2
+ to 53.9 frames taken a second, H.264 38.7 to 42.7; the rest of the gap was
+ KWin's pacer (row 1098). KPipeWire master has the same comparison (searched
+ 2026-12-05, commits on src/pipewireproduce.cpp and merge requests).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 1034)
+Forwarded: no
+Last-Update: 2026-12-05
+Assisted-by: Claude Opus 5.5
+---
+ src/pipewireproduce.cpp | 19 ++++++++++++++++---
+ src/pipewireproduce_p.h |  3 +++
+ 2 files changed, 19 insertions(+), 3 deletions(-)
+
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 8c47499..7b2d036 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -852,6 +852,11 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+     }
+ 
+     auto pts = framePts(frame.presentationTimestamp);
++    // The maximum frame rate is kept as a credit of frames, counted from the presentation times in nanoseconds:
++    // each nanosecond adds 1/interval of a frame (at most one frame banked), each frame taken spends one, and a
++    // frame is taken once three quarters of one have built up. Comparing whole-millisecond pts with the 16.67 ms
++    // interval of 60 Hz dropped every interval that truncated to 16 ms, one frame in three.
++    const int64_t presentedNs = frame.presentationTimestamp ? int64_t(frame.presentationTimestamp->count()) : pts * 1000000;
+     // Always accept the first frame: it carries the initial screen content
+     // and, for a static screen, may be the only frame ever delivered.
+     if (m_previousPts >= 0) {
+@@ -859,10 +864,17 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+             return;
+         }
+ 
+-        auto frameTime = 1000.0 * m_maxFramerate.denominator / m_maxFramerate.numerator;
+-        if ((pts - m_previousPts) < frameTime) {
+-            return;
++        if (m_maxFramerate.numerator > 0) {
++            const double intervalNs = 1e9 * m_maxFramerate.denominator / m_maxFramerate.numerator;
++            m_frameCredit = std::min(1.0, m_frameCredit + double(presentedNs - m_lastPresentedNs) / intervalNs);
++            m_lastPresentedNs = presentedNs;
++            if (m_frameCredit < 0.75) {
++                return;
++            }
+         }
++    } else {
++        m_lastPresentedNs = presentedNs;
++        m_frameCredit = 1.0;
+     }
+ 
+     if (m_pendingFilterFrames + 1 > m_maxPendingFrames) {
+@@ -883,6 +895,7 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+ 
+     m_pendingFilterFrames++;
+     m_previousPts = pts;
++    m_frameCredit -= 1.0;
+ 
+     wakePassthrough();
+ }
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 4aab504..2c1e14e 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -221,6 +221,9 @@ public:
+     std::atomic_bool m_deactivated = false;
+ 
+     int64_t m_previousPts = -1;
++    // The maximum frame rate's credit (processFrame) and the presentation time it was last counted at.
++    double m_frameCredit = 1.0;
++    int64_t m_lastPresentedNs = 0;
+ 
+     std::atomic_int m_pendingFilterFrames = 0;
+     std::atomic_int m_pendingEncodeFrames = 0;
