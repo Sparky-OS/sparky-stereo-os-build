@@ -38,6 +38,11 @@ NVIDIA RTX 3060 beside it):
   Graphics page's "Decode on another GPU": "a video the players' GPU cannot
   decode in hardware goes to the GPU that can, by default, and that is said").
 
+- The interface read the decoder's "decoding-said" only when a video output
+  appeared, and VLC's VDPAU module makes its output before the decoder says
+  why it decodes elsewhere, so that sentence never reached the picture. The
+  interface now also reads it on its position updates while the film plays.
+
 An explicit decoder choice of the person keeps its meaning.
 
 Assisted-by: Claude Opus 5.5
@@ -119,6 +124,67 @@ Assisted-by: Claude Opus 5.5
      if (selected == 0)
      {
          post_mt(p_sys);
+--- a/modules/gui/qt/input_manager.cpp
++++ b/modules/gui/qt/input_manager.cpp
+@@ -448,6 +448,26 @@
+     int64_t i_time = var_GetInteger(  p_input , "time");
+     float f_pos = var_GetFloat(  p_input , "position" );
+     emit positionUpdated( f_pos, i_time, i_length / CLOCK_FREQ );
++    /* a decoder that chose its route after the picture appeared (VLC's VDPAU module, whose output is made before
++     * it says) is told here, while the film plays */
++    if( b_video )
++        TellDecodingSaid();
++}
++
++/* Why the film is decoded in software, or on another GPU than the one chosen for players, goes on the picture
++ * once: the decoder's "decoding-said", libmedia-gpu-route's words in the person's language */
++void InputManager::TellDecodingSaid()
++{
++    if( b_decoding_told || !hasInput() || var_Type( p_input, "decoding-said" ) == 0 )
++        return;
++    char *psz_said = var_GetString( p_input, "decoding-said" );
++    if( psz_said && *psz_said )
++    {
++        b_decoding_told = true;
++        const QString said = qfu( psz_said );
++        QTimer::singleShot( 1500, this, [this, said]() { ShowDecodingNotice( said ); } );
++    }
++    free( psz_said );
+ }
+ 
+ void InputManager::UpdateNavigation()
+@@ -675,19 +695,8 @@
+         QTimer::singleShot( 1500, this, [this]() { ShowNoSoundNotice(); } );
+     }
+ 
+-    /* Why the film is decoded in software, or on another GPU than the one chosen for players, goes on the picture
+-     * once: the decoder's "decoding-said", libmedia-gpu-route's words in the person's language */
+-    if( i_vout > 0 && !b_decoding_told && hasInput() && var_Type( p_input, "decoding-said" ) != 0 )
+-    {
+-        char *psz_said = var_GetString( p_input, "decoding-said" );
+-        if( psz_said && *psz_said )
+-        {
+-            b_decoding_told = true;
+-            const QString said = qfu( psz_said );
+-            QTimer::singleShot( 1500, this, [this, said]() { ShowDecodingNotice( said ); } );
+-        }
+-        free( psz_said );
+-    }
++    if( i_vout > 0 )
++        TellDecodingSaid();
+ 
+     /* Release the vout list */
+     for( size_t i = 0; i < i_vout; i++ )
+--- a/modules/gui/qt/input_manager.hpp
++++ b/modules/gui/qt/input_manager.hpp
+@@ -180,6 +180,7 @@
+     void UpdateNoSound();
+     void ShowNoSoundNotice();
+     void ShowDecodingNotice( const QString & );
++    void TellDecodingSaid();
+     bool NoSoundNow();
+     void UpdateAout();
+     void UpdateStats();
 --- a/modules/video_output/Makefile.am
 +++ b/modules/video_output/Makefile.am
 @@ -103,6 +103,14 @@
