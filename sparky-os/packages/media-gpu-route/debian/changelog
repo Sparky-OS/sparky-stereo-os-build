@@ -1,3 +1,33 @@
+media-gpu-route (0.2.5) unstable; urgency=medium
+
+  * Knowing which GPU players use opens no other GPU (queue row 642, found
+    in review on 2026-12-06): media_gpu_route_players() listed the GPUs
+    through Vulkan, whose device list opens every GPU of the machine, so
+    VLC Stereo +stereo3d24 held the NVIDIA card's /dev/nvidiactl,
+    /dev/nvidia0 and render node at every film it decoded on the AMD card,
+    and a notebook's sleeping GPU would wake for a film it never decodes.
+    The GPUs are now read from the kernel's sysfs through libdrm, which
+    opens no device; the Graphics page names the players' GPU and gives
+    its name (sparky-stereo-gpu-env --print gpu). A GPU chosen at launch
+    is read from the page's own forms (DRI_PRIME=pci-..., the NVIDIA
+    offload with one NVIDIA GPU, MESA_VK_DEVICE_SELECT); only a launch
+    choice that names no single GPU (DRI_PRIME=1) keeps the graphics
+    stack's order. With no launch choice and no page, no GPU is the
+    players' and the caller keeps the window system's own device.
+  * A caller that copies its pictures back asks the players' GPU first and
+    alone; another GPU is opened only when that one cannot decode the
+    video and Decode on another GPU is allowed (Daniel, 2026-10-23, on two
+    GPUs: the efficient path by default). A GPU chosen at launch counts as
+    the players' GPU there too: a decode elsewhere follows the switch and
+    is said.
+  * The two-GPU test (graphics-page.sh) checks with strace that answering
+    opens no other GPU, names the players' GPU as the page does, asks only
+    its own fake page (a page installed on the test machine answered
+    before), and asks for copy-back off where it means it (copying back is
+    on by default since 0.2.4).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 06 Dec 2026 21:40:00 +0000
+
 media-gpu-route (0.2.4) unstable; urgency=medium
 
   * Copying decoded pictures back is allowed by default on every computer

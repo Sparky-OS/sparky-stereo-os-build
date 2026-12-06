@@ -14,6 +14,19 @@ int main(int argc, char **argv)
         snprintf(routes[i].render_node, sizeof(routes[i].render_node), "%s", argv[i + 1]);
     char node[128];
     int status;
+    if (getenv("CARDS")) {
+        /* CARDS=1 page-order-test DOMAIN_BUS_DEV_FN=VENDOR:DEVICE...: the index media_gpu_launch_card gives these GPUs
+         * for the launch choice in the environment (0.2.5) */
+        struct media_gpu_card cards[8];
+        memset(cards, 0, sizeof(cards));
+        for (int i = 0; i < count; i++) {
+            cards[i].pci = sscanf(argv[i + 1], "%x_%x_%x_%x=%x:%x", &cards[i].domain, &cards[i].bus, &cards[i].dev,
+                                  &cards[i].func, &cards[i].route.vendor_id, &cards[i].route.device_id) == 6;
+            snprintf(cards[i].route.render_node, sizeof(cards[i].route.render_node), "/dev/dri/renderD%d", 128 + i);
+        }
+        printf("%d\n", media_gpu_launch_card(cards, count));
+        return 0;
+    }
     if (getenv("PLAYERS")) {
         /* media_gpu_route_players over the same list: the node it answers, or what it said */
         struct media_gpu_route gpu;
