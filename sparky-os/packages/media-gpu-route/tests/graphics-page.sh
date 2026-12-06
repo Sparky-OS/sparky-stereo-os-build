@@ -31,7 +31,7 @@ choice_asked() { cat "$T/asked" 2>/dev/null | grep -c -- '--category players --p
 # read with strace, so these cases are skipped where it is not installed
 STRACE=$(command -v strace || true)
 others_opened() { local node=$1 answer; shift; answer=$(run MEDIA_GPU_ROUTE_COPY_BACK=true "$STRACE" -f -qq -e trace=openat -o "$T/trace" "$@" 2>/dev/null)
-	grep -q -E '^(players|result)=' <<<"$answer" || { echo "no answer"; return; }
+	grep -q -E '^(players|result|gpus)=' <<<"$answer" || { echo "no answer"; return; }
 	grep -v ENOENT "$T/trace" | grep -o -E '"/dev/(nvidia[a-z0-9-]*|dri/renderD[0-9]+)"' | tr -d '"' | sort -u | while read -r f; do
 	if [ "$f" = "$node" ]; then continue; fi
 	case $f in /dev/nvidia*) [ "$(vendor_of "$node")" = 10de ] && continue ;; esac
@@ -65,7 +65,12 @@ for node in $nodes; do
 		check "page names $node: the players' query opens no GPU" "$(others_opened "" "$QUERY" --players | tr -d ' ')" ""
 		check "page names $node: decoding there opens no other GPU" "$(others_opened "$node" "$QUERY" --decoder h264 100 8 1920x1080 copy)" ""
 	fi
-	check "page names $node: an importing caller keeps the renderer's GPU" "$(import)" "$import0"
+	# 0.2.7: an importing caller's renderer is on the players' GPU, so it is asked first, as a copying caller is
+	check "page names $node: an importing caller decodes there, named as the page names it" "$(import)" "named by the page"
+	if [ -n "$STRACE" ]; then
+		check "page names $node: an importing caller opens no other GPU" "$(others_opened "$node" "$QUERY" --decoder h264 100 8 1920x1080 import)" ""
+		check "page names $node: counting the GPUs opens no GPU" "$(others_opened "" "$QUERY" --gpus 0 | tr -d ' ')" ""
+	fi
 	check "page names $node: the default stays the graphics stack's" "$(default)" "$default0"
 done
 last=$(tail -1 <<<"$nodes")
@@ -101,5 +106,9 @@ for assignment in DRI_PRIME=1 MESA_VK_DEVICE_SELECT=1002:1638; do
 	fake "echo $last"
 	check "$assignment set at launch: the page is not asked for the GPU" "$(copydev "$assignment"):$(choice_asked)" "$expected:0"
 done
+rm -rf "$T/bin"
+check "every GPU is counted" "$(run "$QUERY" --gpus 0)" "gpus=$count"
+check "the GPUs of one vendor are counted" "$(run "$QUERY" --gpus "$(vendor_of "$last")" | sed -n 's/^gpus=//p')" "$(grep -c "vendor=$(vendor_of "$last") " <<<"$caps")"
+check "no GPU of an absent vendor" "$(run "$QUERY" --gpus ffff)" "gpus=0"
 echo "graphics-page: $pass passed, $fail failed"
 [ "$fail" = 0 ]

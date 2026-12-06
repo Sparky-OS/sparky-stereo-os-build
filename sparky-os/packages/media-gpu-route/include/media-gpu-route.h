@@ -77,7 +77,9 @@ int media_gpu_route_decoder(const struct media_gpu_video *video, struct media_gp
  * program cannot open; nothing is decoded on another GPU in its place. The 0.2 entry points answer 0
  * (software) then, and write TEXT to stderr, so their callers use no other GPU either. Since 0.2.5 a GPU chosen
  * at launch is the players' GPU in the same way, and the players' GPU is asked first and alone: another GPU is
- * opened only when it cannot decode the video and Decode on another GPU is allowed. */
+ * opened only when it cannot decode the video and Decode on another GPU is allowed. Since 0.2.7 a caller that imports
+ * the decoded surfaces (MEDIA_GPU_FRAMES_IMPORT) is answered the same way: the players' GPU first; another GPU only when
+ * Decode on another GPU and copying back are both allowed (its surfaces reach the players' GPU as a copy), and said. */
 int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media_gpu_frames frames,
                                  struct media_gpu_decoder *decoder, char *text, size_t size);
 /* 0.2.6. As media_gpu_route_decoder_said, and *NO_GPU (when not NULL) is 1 when no GPU of this computer decodes the
@@ -107,6 +109,10 @@ const char *media_gpu_route_copy_back_off_text(void);
  * the page's; only a launch choice that names no single GPU (DRI_PRIME=1) takes the graphics stack's order, which
  * opens every GPU. */
 int media_gpu_route_players(struct media_gpu_route *gpu, char *text, size_t size);
+/* 0.2.7. How many GPUs of this vendor (a PCI vendor id: 0x10de NVIDIA, 0x1002 AMD, 0x8086 Intel; 0 for every vendor)
+ * this program can open, read from the kernel's sysfs: no GPU is opened, so a program that asks which kinds of
+ * hardware decoder it may offer wakes no sleeping GPU. */
+int media_gpu_route_gpus(uint32_t vendor_id);
 /* Whether a Vulkan renderer on this GPU can import decoded surfaces without a
  * copy: dma-buf memory (VK_EXT_external_memory_dma_buf) laid out by DRM format
  * modifiers (VK_EXT_image_drm_format_modifier), which libplacebo requires.
