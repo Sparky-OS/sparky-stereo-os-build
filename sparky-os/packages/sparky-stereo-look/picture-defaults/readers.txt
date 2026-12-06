@@ -1,0 +1,68 @@
+# The MIME types Qt's image readers take on a fresh image, by the MIME database's own names (QImageReader::supportedMimeTypes(): Qt's own plugins and
+# KImageFormats, raw photos through LibRaw included), asked with media-probe --readers (skill stereo-proof-rig,
+# scripts/media-types) in a rig of the published set r1204b, 2026-12-06 (queue row 642). make.py turns it into the picture
+# defaults of default/xdg/kde-mimeapps.list; tests/picture-defaults/check.py fails when the readers of an image list a
+# type this file lacks, or when such a type opens in another program.
+# Made with: media-probe --readers > R; make.py --canonical R /usr/share/mime/aliases /usr/share/mime/types (18 reader types the
+# database does not know, such as image/x-farbfeld and several raw makers' types, are left out: no file is given those).
+application/x-iff
+application/x-krita
+application/x-navi-animation
+image/avif
+image/bmp
+image/gif
+image/heif
+image/jp2
+image/jpeg
+image/jpx
+image/jxl
+image/openraster
+image/png
+image/qoi
+image/svg+xml
+image/svg+xml-compressed
+image/tiff
+image/vnd.adobe.photoshop
+image/vnd.microsoft.icon
+image/vnd.wap.wbmp
+image/vnd.zbrush.pcx
+image/webp
+image/x-adobe-dng
+image/x-canon-cr2
+image/x-canon-cr3
+image/x-canon-crw
+image/x-dds
+image/x-eps
+image/x-exr
+image/x-fuji-raf
+image/x-hdr
+image/x-icns
+image/x-ilbm
+image/x-jp2-codestream
+image/x-jps
+image/x-kodak-dcr
+image/x-kodak-k25
+image/x-kodak-kdc
+image/x-minolta-mrw
+image/x-mpo
+image/x-nikon-nef
+image/x-nikon-nrw
+image/x-olympus-orf
+image/x-panasonic-rw
+image/x-panasonic-rw2
+image/x-pentax-pef
+image/x-pic
+image/x-portable-bitmap
+image/x-portable-graymap
+image/x-portable-pixmap
+image/x-rgb
+image/x-sigma-x3f
+image/x-sony-arw
+image/x-sony-sr2
+image/x-sony-srf
+image/x-sun-raster
+image/x-tga
+image/x-xbitmap
+image/x-xcf
+image/x-xpixmap
+video/x-mng

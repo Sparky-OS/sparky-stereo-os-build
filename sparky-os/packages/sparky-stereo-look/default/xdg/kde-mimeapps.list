@@ -7,6 +7,66 @@
 # JPEG viewer (ImageMagick's display on the A10). Every other viewer stays in Open With.
 
 [Default Applications]
+# BEGIN picture defaults: made by picture-defaults/make.py from picture-defaults/readers.txt; do not edit by hand
+application/x-iff=org.kde.gwenview.desktop
+application/x-krita=org.kde.gwenview.desktop
+application/x-navi-animation=org.kde.gwenview.desktop
+image/avif=org.kde.gwenview.desktop
+image/bmp=org.kde.gwenview.desktop
+image/gif=org.kde.gwenview.desktop
+image/heif=org.kde.gwenview.desktop
+image/jp2=org.kde.gwenview.desktop
+image/jpeg=org.kde.gwenview.desktop
+image/jpx=org.kde.gwenview.desktop
+image/jxl=org.kde.gwenview.desktop
+image/openraster=org.kde.gwenview.desktop
+image/png=org.kde.gwenview.desktop
+image/qoi=org.kde.gwenview.desktop
+image/svg+xml=org.kde.gwenview.desktop
+image/svg+xml-compressed=org.kde.gwenview.desktop
+image/tiff=org.kde.gwenview.desktop
+image/vnd.adobe.photoshop=org.kde.gwenview.desktop
+image/vnd.microsoft.icon=org.kde.gwenview.desktop
+image/vnd.wap.wbmp=org.kde.gwenview.desktop
+image/vnd.zbrush.pcx=org.kde.gwenview.desktop
+image/webp=org.kde.gwenview.desktop
+image/x-adobe-dng=org.kde.gwenview.desktop
+image/x-canon-cr2=org.kde.gwenview.desktop
+image/x-canon-cr3=org.kde.gwenview.desktop
+image/x-canon-crw=org.kde.gwenview.desktop
+image/x-dds=org.kde.gwenview.desktop
+image/x-eps=org.kde.gwenview.desktop
+image/x-exr=org.kde.gwenview.desktop
+image/x-fuji-raf=org.kde.gwenview.desktop
+image/x-hdr=org.kde.gwenview.desktop
+image/x-icns=org.kde.gwenview.desktop
+image/x-ilbm=org.kde.gwenview.desktop
+image/x-jp2-codestream=org.kde.gwenview.desktop
+image/x-kodak-dcr=org.kde.gwenview.desktop
+image/x-kodak-k25=org.kde.gwenview.desktop
+image/x-kodak-kdc=org.kde.gwenview.desktop
+image/x-minolta-mrw=org.kde.gwenview.desktop
+image/x-nikon-nef=org.kde.gwenview.desktop
+image/x-nikon-nrw=org.kde.gwenview.desktop
+image/x-olympus-orf=org.kde.gwenview.desktop
+image/x-panasonic-rw=org.kde.gwenview.desktop
+image/x-panasonic-rw2=org.kde.gwenview.desktop
+image/x-pentax-pef=org.kde.gwenview.desktop
+image/x-pic=org.kde.gwenview.desktop
+image/x-portable-bitmap=org.kde.gwenview.desktop
+image/x-portable-graymap=org.kde.gwenview.desktop
+image/x-portable-pixmap=org.kde.gwenview.desktop
+image/x-rgb=org.kde.gwenview.desktop
+image/x-sigma-x3f=org.kde.gwenview.desktop
+image/x-sony-arw=org.kde.gwenview.desktop
+image/x-sony-sr2=org.kde.gwenview.desktop
+image/x-sony-srf=org.kde.gwenview.desktop
+image/x-sun-raster=org.kde.gwenview.desktop
+image/x-tga=org.kde.gwenview.desktop
+image/x-xbitmap=org.kde.gwenview.desktop
+image/x-xcf=org.kde.gwenview.desktop
+image/x-xpixmap=org.kde.gwenview.desktop
+# END picture defaults
 application/vnd.debian.binary-package=debi-tool.desktop
 application/x-deb=debi-tool.desktop
 image/x-mpo=org.kde.gwenview.desktop
@@ -82,3 +142,67 @@ application/vnd.rn-realmedia=vlc-stereo.desktop
 # .mk3d, the name the Matroska specification keeps for stereoscopic film (shared-mime-info's video/x-matroska-3d), opened in
 # Haruna; 3D film opens in Bino (Daniel, 2026-10-24: "we should default for 3D and 360/180 videos only to bino").
 video/x-matroska-3d=org.bino3d.bino.desktop
+
+# BEGIN picture defaults: made by picture-defaults/make.py from picture-defaults/readers.txt; do not edit by hand
+# Gwenview is added to every picture type its readers show (its desktop file lists 29), so the defaults above
+# name a program that takes the type.
+[Added Associations]
+application/x-iff=org.kde.gwenview.desktop;
+application/x-krita=org.kde.gwenview.desktop;
+application/x-navi-animation=org.kde.gwenview.desktop;
+image/avif=org.kde.gwenview.desktop;
+image/bmp=org.kde.gwenview.desktop;
+image/gif=org.kde.gwenview.desktop;
+image/heif=org.kde.gwenview.desktop;
+image/jp2=org.kde.gwenview.desktop;
+image/jpeg=org.kde.gwenview.desktop;
+image/jpx=org.kde.gwenview.desktop;
+image/jxl=org.kde.gwenview.desktop;
+image/openraster=org.kde.gwenview.desktop;
+image/png=org.kde.gwenview.desktop;
+image/qoi=org.kde.gwenview.desktop;
+image/svg+xml=org.kde.gwenview.desktop;
+image/svg+xml-compressed=org.kde.gwenview.desktop;
+image/tiff=org.kde.gwenview.desktop;
+image/vnd.adobe.photoshop=org.kde.gwenview.desktop;
+image/vnd.microsoft.icon=org.kde.gwenview.desktop;
+image/vnd.wap.wbmp=org.kde.gwenview.desktop;
+image/vnd.zbrush.pcx=org.kde.gwenview.desktop;
+image/webp=org.kde.gwenview.desktop;
+image/x-adobe-dng=org.kde.gwenview.desktop;
+image/x-canon-cr2=org.kde.gwenview.desktop;
+image/x-canon-cr3=org.kde.gwenview.desktop;
+image/x-canon-crw=org.kde.gwenview.desktop;
+image/x-dds=org.kde.gwenview.desktop;
+image/x-eps=org.kde.gwenview.desktop;
+image/x-exr=org.kde.gwenview.desktop;
+image/x-fuji-raf=org.kde.gwenview.desktop;
+image/x-hdr=org.kde.gwenview.desktop;
+image/x-icns=org.kde.gwenview.desktop;
+image/x-ilbm=org.kde.gwenview.desktop;
+image/x-jp2-codestream=org.kde.gwenview.desktop;
+image/x-kodak-dcr=org.kde.gwenview.desktop;
+image/x-kodak-k25=org.kde.gwenview.desktop;
+image/x-kodak-kdc=org.kde.gwenview.desktop;
+image/x-minolta-mrw=org.kde.gwenview.desktop;
+image/x-nikon-nef=org.kde.gwenview.desktop;
+image/x-nikon-nrw=org.kde.gwenview.desktop;
+image/x-olympus-orf=org.kde.gwenview.desktop;
+image/x-panasonic-rw=org.kde.gwenview.desktop;
+image/x-panasonic-rw2=org.kde.gwenview.desktop;
+image/x-pentax-pef=org.kde.gwenview.desktop;
+image/x-pic=org.kde.gwenview.desktop;
+image/x-portable-bitmap=org.kde.gwenview.desktop;
+image/x-portable-graymap=org.kde.gwenview.desktop;
+image/x-portable-pixmap=org.kde.gwenview.desktop;
+image/x-rgb=org.kde.gwenview.desktop;
+image/x-sigma-x3f=org.kde.gwenview.desktop;
+image/x-sony-arw=org.kde.gwenview.desktop;
+image/x-sony-sr2=org.kde.gwenview.desktop;
+image/x-sony-srf=org.kde.gwenview.desktop;
+image/x-sun-raster=org.kde.gwenview.desktop;
+image/x-tga=org.kde.gwenview.desktop;
+image/x-xbitmap=org.kde.gwenview.desktop;
+image/x-xcf=org.kde.gwenview.desktop;
+image/x-xpixmap=org.kde.gwenview.desktop;
+# END picture defaults

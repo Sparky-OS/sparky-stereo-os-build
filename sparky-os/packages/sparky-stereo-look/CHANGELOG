@@ -1,3 +1,13 @@
+20261206.1~sparky9~0 (2026-12-06)
+  * Every still picture type Qt's image readers show opens in Gwenview, raw photos included (queue row 642; the main
+    session's default of 2026-12-06): 58 types, made by picture-defaults/make.py from the readers' own list
+    (picture-defaults/readers.txt, asked of QImageReader on a fresh image); a build stops when the list and the file
+    differ, and tests/picture-defaults/check.py fails on an image where such a type opens in another program. On a
+    fresh image 24 of them opened elsewhere: JPEG 2000 and PCX in PDF Arranger, DDS, OpenEXR, QOI, OpenRaster, WBMP,
+    Sun raster and the animated cursor in GIMP, Radiance HDR in Okular, Canon, Fujifilm, Minolta, Olympus, Panasonic
+    and Sigma raw photos in Showfoto, SGI RGB in ImageMagick's display, PIC in KolourPaint, IFF and ILBM in nothing.
+    Every editor and viewer stays in Open With.
+
 20261206~sparky9~0 (2026-12-06)
   * Films whose type is not under video/ open in VLC Stereo like every other 2D film: MXF (application/mxf) and
     RealMedia (application/vnd.rn-realmedia) opened in mpv on a fresh image (queue row 642).
