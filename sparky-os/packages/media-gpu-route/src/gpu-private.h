@@ -12,8 +12,22 @@ enum media_gpu_page {
 };
 /* Asks the Graphics page which GPU players use and moves that GPU to the front, keeping the others in order. */
 enum media_gpu_page media_gpu_route_prefer_graphics_page(struct media_gpu_route *routes, int count, char node[128], int *status);
-/* media_gpu_route_players over a given list of GPUs, which it reorders as media_gpu_route_prefer_graphics_page does */
+/* media_gpu_route_players over a given list of GPUs, which it reorders as media_gpu_route_prefer_graphics_page does;
+ * with no launch choice and no page installed nothing is chosen (0) */
 int media_gpu_route_players_in(struct media_gpu_route *routes, int count, struct media_gpu_route *gpu, char *text, size_t size);
+/* A GPU as the kernel lists it (0.2.5): its route, and its PCI address when it has one */
+struct media_gpu_card {
+    struct media_gpu_route route;
+    int pci;
+    unsigned domain, bus, dev, func;
+};
+/* Every GPU with a render node this program can open, read from the kernel's sysfs through libdrm: no GPU is opened */
+int media_gpu_cards(struct media_gpu_card **out);
+/* The GPU a launch choice names among CARDS: DRI_PRIME (pci-DOMAIN_BUS_DEV_FN or VENDOR:DEVICE, Mesa's forms),
+ * __NV_PRIME_RENDER_OFFLOAD=1 with one NVIDIA GPU, MESA_VK_DEVICE_SELECT=VENDOR:DEVICE. Its index; -1 when no launch
+ * choice is set; -2 when one is set but names no single GPU here (DRI_PRIME=1, VK_LOADER_DRIVERS_SELECT alone): the
+ * graphics stack's own order decides then. */
+int media_gpu_launch_card(const struct media_gpu_card *cards, int count);
 /* The person's language among the ten (LANGUAGE, LC_ALL, LC_MESSAGES, LANG; the whole name, then the bare
  * language, then English; Chinese keeps its territory). */
 const char *media_gpu_route_language(void);

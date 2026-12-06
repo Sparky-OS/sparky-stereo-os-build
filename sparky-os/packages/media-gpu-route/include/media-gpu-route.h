@@ -75,7 +75,9 @@ int media_gpu_route_decoder(const struct media_gpu_video *video, struct media_gp
  * is not that GPU's hardware decoder. Return -2 when the GPU chosen for players could not be resolved:
  * the Graphics page's command failed (it says why itself), answered nothing, or named a GPU this
  * program cannot open; nothing is decoded on another GPU in its place. The 0.2 entry points answer 0
- * (software) then, and write TEXT to stderr, so their callers use no other GPU either. */
+ * (software) then, and write TEXT to stderr, so their callers use no other GPU either. Since 0.2.5 a GPU chosen
+ * at launch is the players' GPU in the same way, and the players' GPU is asked first and alone: another GPU is
+ * opened only when it cannot decode the video and Decode on another GPU is allowed. */
 int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media_gpu_frames frames,
                                  struct media_gpu_decoder *decoder, char *text, size_t size);
 /* Whether a caller that copies its pictures back may decode on another GPU when the GPU the Graphics
@@ -87,12 +89,15 @@ int media_gpu_route_other_gpu(void);
  * copying them back is turned off (media_gpu_route_copy_back), in the person's language, with how to allow it.
  * A static string. 0.2.2. */
 const char *media_gpu_route_copy_back_off_text(void);
-/* 0.2.4. The GPU players use: one chosen at launch (DRI_PRIME, a Vulkan device selection, an NVIDIA offload: the
- * graphics stack's first), else the one the Graphics page names for players, else the graphics stack's first. For a
- * caller that imports decoded surfaces into a renderer the session started on that GPU (VLC's own VA-API module),
- * so that it opens its decoder there and not on the compositor's GPU. Return 1 with GPU filled, 0 when no hardware
- * GPU is found, -2 when the page failed, answered nothing or named a GPU this program cannot open; TEXT (at most
- * SIZE bytes, in the person's language; empty otherwise) says why. Nothing is written. */
+/* 0.2.4. The GPU players use: one chosen at launch (DRI_PRIME, a Vulkan device selection, an NVIDIA offload), else
+ * the one the Graphics page names for players. For a caller that imports decoded surfaces into a renderer the
+ * session started on that GPU (VLC's own VA-API module), so that it opens its decoder there and not on the
+ * compositor's GPU. Return 1 with GPU filled, 0 when no GPU is chosen (no launch choice and no page: the caller keeps
+ * the window system's own device) or none is found, -2 when the page failed, answered nothing or named a GPU this
+ * program cannot open; TEXT (at most SIZE bytes, in the person's language; empty otherwise) says why. Nothing is
+ * written. Since 0.2.5 no other GPU is opened to answer: the GPUs are read from the kernel's sysfs and GPU->name is
+ * the page's; only a launch choice that names no single GPU (DRI_PRIME=1) takes the graphics stack's order, which
+ * opens every GPU. */
 int media_gpu_route_players(struct media_gpu_route *gpu, char *text, size_t size);
 /* Whether a Vulkan renderer on this GPU can import decoded surfaces without a
  * copy: dma-buf memory (VK_EXT_external_memory_dma_buf) laid out by DRM format
