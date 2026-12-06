@@ -14,15 +14,28 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 pass=0 fail=0
 check() { if [ "$2" = "$3" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL $1: got '$2', expected '$3'"; fi; }
-fake() { # fake HELPER-BODY: a sparky-stereo-gpu-env that answers as the page would, and notes that it was asked
+fake() { # fake HELPER-BODY: a sparky-stereo-gpu-env that answers as the page would, and notes what it was asked; it
+	# names any GPU "named by the page" (--print gpu, 0.2.5), and HELPER-BODY answers which GPU players use
 	mkdir -p "$T/bin"
-	printf '#!/bin/sh\necho asked >>"%s/asked"\n%s\n' "$T" "$1" >"$T/bin/sparky-stereo-gpu-env"
+	printf '#!/bin/sh\necho "$*" >>"%s/asked"\ncase "$*" in *"--print gpu"*) echo "named by the page"; exit 0 ;; esac\n%s\n' "$T" "$1" >"$T/bin/sparky-stereo-gpu-env"
 	chmod +x "$T/bin/sparky-stereo-gpu-env"
 	rm -f "$T/asked"
 }
-run() { env PATH="$T/bin:/usr/bin:/bin" XDG_CONFIG_HOME="$T/none" XDG_CONFIG_DIRS="$T/none" "$@"; }
+# PATH holds only the fake: a page installed in the test machine is never asked (QUERY is an absolute path)
+run() { env PATH="$T/bin" XDG_CONFIG_HOME="$T/none" XDG_CONFIG_DIRS="$T/none" "$@"; }
 copy() { run MEDIA_GPU_ROUTE_COPY_BACK=true "$@" "$QUERY" --decoder h264 100 8 1920x1080 copy | sed -n 's/^result=hardware .* gpu=//p'; }
 import() { run "$@" "$QUERY" --decoder h264 100 8 1920x1080 import | sed -n 's/^result=hardware .* gpu=//p'; }
+copydev() { run MEDIA_GPU_ROUTE_COPY_BACK=true "$@" "$QUERY" --decoder h264 100 8 1920x1080 copy | sed -n 's/^result=hardware .* device=\([^ ]*\) .*/\1/p'; }
+choice_asked() { cat "$T/asked" 2>/dev/null | grep -c -- '--category players --print render-node'; }
+# the GPU files the query opened while it answered that are not NODE's GPU's (0.2.5: answering opens no other GPU);
+# read with strace, so these cases are skipped where it is not installed
+STRACE=$(command -v strace || true)
+others_opened() { local node=$1 answer; shift; answer=$(run MEDIA_GPU_ROUTE_COPY_BACK=true "$STRACE" -f -qq -e trace=openat -o "$T/trace" "$@" 2>/dev/null)
+	grep -q -E '^(players|result)=' <<<"$answer" || { echo "no answer"; return; }
+	grep -v ENOENT "$T/trace" | grep -o -E '"/dev/(nvidia[a-z0-9-]*|dri/renderD[0-9]+)"' | tr -d '"' | sort -u | while read -r f; do
+	if [ "$f" = "$node" ]; then continue; fi
+	case $f in /dev/nvidia*) [ "$(vendor_of "$node")" = 10de ] && continue ;; esac
+	echo "$f"; done | tr '\n' ' '; }
 default() { run "$@" "$QUERY" | sed -n 's/^.* node=\([^ ]*\) .*/\1/p'; }
 rm -rf "$T/bin"
 caps=$(run "$QUERY" --capabilities)
@@ -30,7 +43,9 @@ echo "$caps"
 nodes=$(sed -n 's/^gpu=[0-9]* .* node=\([^ ]*\) .*/\1/p' <<<"$caps")
 count=$(wc -w <<<"$nodes")
 if [ "$count" -lt 2 ]; then echo "SKIP: needs two GPUs"; exit 77; fi
+[ -n "$STRACE" ] || echo "SKIP: no strace, the cases of the GPU files opened"
 name_of() { sed -n "s|^gpu=[0-9]* .* node=$1 .* name=||p" <<<"$caps"; }
+vendor_of() { sed -n "s|^gpu=[0-9]* vendor=\([0-9a-f]*\) .* node=$1 .*|\1|p" <<<"$caps"; }
 copy0=$(copy)
 import0=$(import)
 default0=$(default)
@@ -38,8 +53,18 @@ default0=$(default)
 check "no page: the copy caller decodes on the first GPU" "$copy0" "$(name_of "${nodes%%$'\n'*}")"
 for node in $nodes; do
 	fake "echo $node"
-	check "page names $node: a copy caller decodes there" "$(copy)" "$(name_of "$node")"
-	check "page names $node: the page was asked" "$(cat "$T/asked" 2>/dev/null)" asked
+	check "page names $node: a copy caller decodes there, named as the page names it" "$(copy)" "named by the page"
+	if [ "$(vendor_of "$node")" = 10de ]; then
+		check "page names $node: a copy caller decodes on that GPU (NVDEC)" "$(run MEDIA_GPU_ROUTE_COPY_BACK=true "$QUERY" --decoder h264 100 8 1920x1080 copy | grep -c 'backend=cuda')" 1
+	else
+		check "page names $node: a copy caller decodes on that GPU" "$(copydev)" "$node"
+	fi
+	check "page names $node: the page was asked" "$( [ "$(choice_asked)" -ge 1 ] && echo yes)" yes
+	check "page names $node: the players' query names it" "$(run "$QUERY" --players | sed -n 's/^players=\([^ ]*\) .*/\1/p')" "$node"
+	if [ -n "$STRACE" ]; then
+		check "page names $node: the players' query opens no GPU" "$(others_opened "" "$QUERY" --players | tr -d ' ')" ""
+		check "page names $node: decoding there opens no other GPU" "$(others_opened "$node" "$QUERY" --decoder h264 100 8 1920x1080 copy)" ""
+	fi
 	check "page names $node: an importing caller keeps the renderer's GPU" "$(import)" "$import0"
 	check "page names $node: the default stays the graphics stack's" "$(default)" "$default0"
 done
@@ -67,13 +92,14 @@ if [ "${AV1:-}" = 1 ]; then
 	check "AV1, Decode on another GPU off: said" "$(grep -c 'cannot decode this video in hardware' "$T/av1-err")" 1
 fi
 fake "echo $last"
-check "copying back not allowed: software, and the page is not asked" "$(run "$QUERY" --decoder h264 100 8 1920x1080 copy):$(cat "$T/asked" 2>/dev/null)" "result=software:"
-# a GPU chosen at launch is more specific than the page: Mesa orders the list and the page is not asked
+check "copying back not allowed: software, and the page is not asked" "$(run MEDIA_GPU_ROUTE_COPY_BACK=false "$QUERY" --decoder h264 100 8 1920x1080 copy):$(cat "$T/asked" 2>/dev/null)" "result=software:"
+# a GPU chosen at launch is more specific than the page: the page is not asked which GPU players use (it may be asked
+# for the name, 0.2.5); DRI_PRIME=1 names no single GPU, so Mesa's order decides
 for assignment in DRI_PRIME=1 MESA_VK_DEVICE_SELECT=1002:1638; do
 	rm -rf "$T/bin"
-	expected=$(copy "$assignment")
+	expected=$(copydev "$assignment")
 	fake "echo $last"
-	check "$assignment set at launch: the page is not asked" "$(copy "$assignment"):$(cat "$T/asked" 2>/dev/null)" "$expected:"
+	check "$assignment set at launch: the page is not asked for the GPU" "$(copydev "$assignment"):$(choice_asked)" "$expected:0"
 done
 echo "graphics-page: $pass passed, $fail failed"
 [ "$fail" = 0 ]

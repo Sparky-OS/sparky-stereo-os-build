@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/sysmacros.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -228,6 +229,126 @@ static void say(char *text, size_t size, const char *message)
         snprintf(text, size, "%s", message);
 }
 
+static int launch_choice(void)
+{
+    return getenv("DRI_PRIME") || getenv("MESA_VK_DEVICE_SELECT") || getenv("VK_LOADER_DRIVERS_SELECT")
+        || getenv("__NV_PRIME_RENDER_OFFLOAD");
+}
+
+/* Every GPU with a render node, from the kernel's sysfs (libdrm reads its files and opens no device), so that knowing
+ * which GPU players use wakes no other GPU: a notebook's second GPU sleeps until something opens it, and Vulkan's
+ * device list, which media_gpu_routes() takes, opens every GPU of the machine. */
+int media_gpu_cards(struct media_gpu_card **out)
+{
+    *out = NULL;
+    int total = drmGetDevices2(0, NULL, 0);
+    if (total <= 0)
+        return 0;
+    drmDevicePtr *devices = calloc((size_t)total, sizeof(*devices));
+    struct media_gpu_card *cards = calloc((size_t)total, sizeof(*cards));
+    int found = 0;
+    if (devices && cards && (total = drmGetDevices2(0, devices, total)) > 0) {
+        for (int i = 0; i < total; i++) {
+            const drmDevicePtr device = devices[i];
+            struct stat node_stat;
+            if (!(device->available_nodes & (1 << DRM_NODE_RENDER)))
+                continue;
+            const char *node = device->nodes[DRM_NODE_RENDER];
+            if (stat(node, &node_stat) || !S_ISCHR(node_stat.st_mode) || access(node, R_OK | W_OK))
+                continue;
+            struct media_gpu_card *card = &cards[found++];
+            card->route.drm_device = node_stat.st_rdev;
+            snprintf(card->route.render_node, sizeof(card->route.render_node), "%s", node);
+            if (device->bustype == DRM_BUS_PCI && device->businfo.pci && device->deviceinfo.pci) {
+                card->pci = 1;
+                card->domain = device->businfo.pci->domain;
+                card->bus = device->businfo.pci->bus;
+                card->dev = device->businfo.pci->dev;
+                card->func = device->businfo.pci->func;
+                card->route.vendor_id = device->deviceinfo.pci->vendor_id;
+                card->route.device_id = device->deviceinfo.pci->device_id;
+            }
+        }
+        drmFreeDevices(devices, total);
+    }
+    free(devices);
+    if (!found) {
+        free(cards);
+        return 0;
+    }
+    *out = cards;
+    return found;
+}
+
+/* A GPU named the ways Mesa reads DRI_PRIME and MESA_VK_DEVICE_SELECT: pci-DOMAIN_BUS_DEV_FN or VENDOR:DEVICE, in
+ * hexadecimal, with Mesa's trailing "!" allowed. Its index, or -2. */
+static int card_named(const struct media_gpu_card *cards, int count, const char *value)
+{
+    char tag[64];
+    snprintf(tag, sizeof(tag), "%s", value);
+    tag[strcspn(tag, "!")] = '\0';
+    unsigned domain, bus, dev, func, vendor, device;
+    char end;
+    if (sscanf(tag, "pci-%x_%x_%x_%x%c", &domain, &bus, &dev, &func, &end) == 4) {
+        for (int i = 0; i < count; i++)
+            if (cards[i].pci && cards[i].domain == domain && cards[i].bus == bus && cards[i].dev == dev && cards[i].func == func)
+                return i;
+    } else if (sscanf(tag, "%x:%x%c", &vendor, &device, &end) == 2) {
+        for (int i = 0; i < count; i++)
+            if (cards[i].pci && cards[i].route.vendor_id == vendor && cards[i].route.device_id == device)
+                return i;
+    }
+    return -2;
+}
+
+int media_gpu_launch_card(const struct media_gpu_card *cards, int count)
+{
+    if (!launch_choice())
+        return -1;
+    const char *prime = getenv("DRI_PRIME");
+    if (prime)
+        return card_named(cards, count, prime);
+    const char *offload = getenv("__NV_PRIME_RENDER_OFFLOAD");
+    if (offload) {
+        /* NVIDIA's render offload names its GPU by an X provider; one NVIDIA GPU is the one it means */
+        if (strcmp(offload, "1") || getenv("__NV_PRIME_RENDER_OFFLOAD_PROVIDER"))
+            return -2;
+        int index = -2;
+        for (int i = 0; i < count; i++) {
+            if (cards[i].route.vendor_id != 0x10de)
+                continue;
+            if (index >= 0)
+                return -2;
+            index = i;
+        }
+        return index;
+    }
+    const char *select = getenv("MESA_VK_DEVICE_SELECT");
+    return select ? card_named(cards, count, select) : -2;
+}
+
+/* The GPU's name as the Graphics page shows it (its own words, 10 ms, no GPU opened); without the page, its PCI ids */
+static void name_card(struct media_gpu_card *card)
+{
+    card->route.name[0] = '\0';
+    if (card->pci && page_installed()) {
+        char command[128];
+        snprintf(command, sizeof(command), "sparky-stereo-gpu-env --choice pci-%04x:%02x:%02x.%x --print gpu 2>/dev/null",
+                 card->domain, card->bus, card->dev, card->func);
+        FILE *answer = popen(command, "re");
+        if (answer) {
+            if (!fgets(card->route.name, sizeof(card->route.name), answer))
+                card->route.name[0] = '\0';
+            pclose(answer);
+            card->route.name[strcspn(card->route.name, "\n")] = '\0';
+        }
+    }
+    if (!card->route.name[0] && card->pci)
+        snprintf(card->route.name, sizeof(card->route.name), "PCI %04x:%04x", card->route.vendor_id, card->route.device_id);
+    else if (!card->route.name[0])
+        snprintf(card->route.name, sizeof(card->route.name), "%s", card->route.render_node);
+}
+
 int media_gpu_route_players_in(struct media_gpu_route *routes, int count, struct media_gpu_route *gpu, char *text, size_t size)
 {
     say(text, size, "");
@@ -245,8 +366,45 @@ int media_gpu_route_players_in(struct media_gpu_route *routes, int count, struct
         say(text, size, message);
         return -2;
     }
+    /* nothing chosen at launch and no page: no GPU is the players', the caller keeps the window system's own */
+    if (page == MEDIA_GPU_PAGE_NOT_ASKED && !launch_choice())
+        return 0;
     *gpu = routes[0];
     return 1;
+}
+
+/* The players' GPU among the kernel's list: one a launch choice names, else the page's. Its index in CARDS; -1 when
+ * none is chosen (no page and no launch choice); -2 when the page failed or named a GPU not here (TEXT says it); -3
+ * when a launch choice names no single GPU, so the graphics stack's order decides. */
+static int players_card(struct media_gpu_card *cards, int count, char *text, size_t size)
+{
+    int launched = media_gpu_launch_card(cards, count);
+    if (launched >= 0)
+        return launched;
+    if (launched == -2)
+        return -3;
+    struct media_gpu_route *routes = calloc(count ? (size_t)count : 1, sizeof(*routes));
+    if (!routes)
+        return -1;
+    for (int i = 0; i < count; i++)
+        routes[i] = cards[i].route;
+    char node[128], message[1024];
+    int status;
+    enum media_gpu_page page = media_gpu_route_prefer_graphics_page(routes, count, node, &status);
+    const dev_t chosen = routes[0].drm_device;
+    free(routes);
+    if (page == MEDIA_GPU_PAGE_FAILED || page == MEDIA_GPU_PAGE_NOT_FOUND) {
+        if (page == MEDIA_GPU_PAGE_FAILED)
+            snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_PAGE_FAILED), status);
+        else
+            snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_NOT_FOUND), node);
+        say(text, size, message);
+        return -2;
+    }
+    for (int i = 0; page == MEDIA_GPU_PAGE_NAMED && i < count; i++)
+        if (cards[i].route.drm_device == chosen)
+            return i;
+    return -1;
 }
 
 int media_gpu_route_players(struct media_gpu_route *gpu, char *text, size_t size)
@@ -254,10 +412,25 @@ int media_gpu_route_players(struct media_gpu_route *gpu, char *text, size_t size
     say(text, size, "");
     if (!gpu)
         return 0;
-    struct media_gpu_route *routes = NULL;
-    int count = media_gpu_routes(&routes);
-    int result = media_gpu_route_players_in(routes, count, gpu, text, size);
-    free(routes);
+    memset(gpu, 0, sizeof(*gpu));
+    struct media_gpu_card *cards = NULL;
+    int count = media_gpu_cards(&cards);
+    int index = count ? players_card(cards, count, text, size) : -1;
+    int result;
+    if (index >= 0) {
+        name_card(&cards[index]);
+        *gpu = cards[index].route;
+        result = 1;
+    } else if (index == -3) {
+        /* a launch choice that names no single GPU (DRI_PRIME=1): the graphics stack's own order, which asks every GPU */
+        struct media_gpu_route *routes = NULL;
+        int listed = media_gpu_routes(&routes);
+        result = media_gpu_route_players_in(routes, listed, gpu, text, size);
+        free(routes);
+    } else {
+        result = index == -2 ? -2 : 0;
+    }
+    free(cards);
     return result;
 }
 
@@ -289,24 +462,61 @@ int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media
         return -1;
     if (video->rgb || video->components != 3 || video->bits < 8 || video->bits > 12)
         return 0;
-    struct media_gpu_route *routes = NULL;
-    int count = media_gpu_routes(&routes);
     char message[1024];
-    enum media_gpu_page page = MEDIA_GPU_PAGE_NOT_ASKED;
     if (frames == MEDIA_GPU_FRAMES_COPY) {
-        char node[128];
-        int status;
-        page = media_gpu_route_prefer_graphics_page(routes, count, node, &status);
-        if (page == MEDIA_GPU_PAGE_FAILED || page == MEDIA_GPU_PAGE_NOT_FOUND) {
-            if (page == MEDIA_GPU_PAGE_FAILED)
-                snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_PAGE_FAILED), status);
-            else
-                snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_NOT_FOUND), node);
-            say(text, size, message);
-            free(routes);
+        /* The players' GPU is found without opening any GPU and asked first; another GPU is opened only when it
+         * cannot decode the video and the person allows Decode on another GPU (0.2.5): a film the players' GPU
+         * decodes wakes no other GPU. */
+        struct media_gpu_card *cards = NULL;
+        int count = media_gpu_cards(&cards);
+        int index = players_card(cards, count, text, size);
+        if (index == -2) {
+            free(cards);
             return -2;
         }
+        if (index >= 0) {
+            struct media_gpu_card players = cards[index];
+            free(cards);
+            name_card(&players);
+            struct media_gpu_decoder candidate;
+            memset(&candidate, 0, sizeof(candidate));
+            int supported = supports(video, &players.route, &candidate);
+            if (supported > 0) {
+                *decoder = candidate;
+                return 1;
+            }
+            if (!media_gpu_route_other_gpu()) {
+                snprintf(message, sizeof(message), media_gpu_route_text(supported == 0 ? MEDIA_GPU_TEXT_CANNOT_DECODE : MEDIA_GPU_TEXT_UNKNOWN),
+                         players.route.name);
+                say(text, size, message);
+                /* a driver that does not answer is never taken for "decodes it", nor for another GPU's turn */
+                return supported == 0 ? 0 : -2;
+            }
+            struct media_gpu_route *routes = NULL;
+            int listed = media_gpu_routes(&routes);
+            int unknown = supported < 0;
+            for (int i = 0; i < listed; i++) {
+                if (routes[i].drm_device == players.route.drm_device)
+                    continue;
+                memset(&candidate, 0, sizeof(candidate));
+                int other = supports(video, &routes[i], &candidate);
+                if (other > 0) {
+                    *decoder = candidate;
+                    snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_OTHER_GPU), routes[i].name);
+                    say(text, size, message);
+                    free(routes);
+                    return 1;
+                }
+                unknown |= other < 0;
+            }
+            free(routes);
+            return unknown ? -1 : 0;
+        }
+        free(cards);
+        /* none chosen (no page, no launch choice), or a launch choice Mesa's own order resolves: that order */
     }
+    struct media_gpu_route *routes = NULL;
+    int count = media_gpu_routes(&routes);
     int unknown = 0;
     for (int i = 0; i < count; i++) {
         struct media_gpu_decoder candidate;
@@ -314,23 +524,10 @@ int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media
         int supported = supports(video, &routes[i], &candidate);
         if (supported > 0) {
             *decoder = candidate;
-            if (page == MEDIA_GPU_PAGE_NAMED && i > 0) {
-                snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_OTHER_GPU), routes[i].name);
-                say(text, size, message);
-            }
             free(routes);
             return 1;
         }
         unknown |= supported < 0;
-        /* the players' GPU cannot decode it: another GPU that can, unless the person turned Decode on another GPU off */
-        if (page == MEDIA_GPU_PAGE_NAMED && i == 0 && !media_gpu_route_other_gpu()) {
-            snprintf(message, sizeof(message), media_gpu_route_text(supported == 0 ? MEDIA_GPU_TEXT_CANNOT_DECODE : MEDIA_GPU_TEXT_UNKNOWN),
-                     routes[0].name);
-            say(text, size, message);
-            free(routes);
-            /* a driver that does not answer is never taken for "decodes it", nor for another GPU's turn */
-            return supported == 0 ? 0 : -2;
-        }
     }
     free(routes);
     return unknown || !count ? -1 : 0;

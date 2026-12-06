@@ -44,5 +44,25 @@ check "players: a GPU that is not here is said, none given" "$(players)" "-2  | 
 fake "exit 4"
 check "players: the page fails, said, none given" "$(players)" "-2  | said"
 check "players: no GPU" "$(env PATH="$T/bin" PLAYERS=1 "$TEST" 2>/dev/null)" "0 "
+mkdir -p "$T/none"
+check "players: no page and no launch choice, none chosen (the window system's device)" "$(env PATH="$T/none" PLAYERS=1 "$TEST" /dev/dri/renderD128 /dev/dri/renderD129 2>/dev/null)" "0 "
+# 0.2.5: the GPU a launch choice names, among GPUs read from the kernel (no GPU opened); -2 sends it to the graphics
+# stack's own order, -1 is no launch choice
+unset DRI_PRIME MESA_VK_DEVICE_SELECT VK_LOADER_DRIVERS_SELECT __NV_PRIME_RENDER_OFFLOAD __NV_PRIME_RENDER_OFFLOAD_PROVIDER
+launch() { env CARDS=1 "$@" "$TEST" 0000_0c_00_0=1002:1638 0000_01_00_0=10de:2504 2>/dev/null; }
+check "launch: none" "$(launch)" "-1"
+check "launch: DRI_PRIME names the second by its PCI address" "$(launch DRI_PRIME=pci-0000_01_00_0)" "1"
+check "launch: Mesa's trailing ! kept apart" "$(launch DRI_PRIME=pci-0000_01_00_0!)" "1"
+check "launch: DRI_PRIME names the first" "$(launch DRI_PRIME=pci-0000_0c_00_0)" "0"
+check "launch: DRI_PRIME by vendor and device" "$(launch DRI_PRIME=10de:2504)" "1"
+check "launch: DRI_PRIME=1 names no single GPU" "$(launch DRI_PRIME=1)" "-2"
+check "launch: DRI_PRIME names a GPU not here" "$(launch DRI_PRIME=pci-0000_05_00_0)" "-2"
+check "launch: NVIDIA's offload, one NVIDIA GPU" "$(launch __NV_PRIME_RENDER_OFFLOAD=1)" "1"
+check "launch: the page's NVIDIA set" "$(launch __GLX_VENDOR_LIBRARY_NAME=nvidia __NV_PRIME_RENDER_OFFLOAD=1 __VK_LAYER_NV_optimus=NVIDIA_only 'VK_LOADER_DRIVERS_SELECT=*nvidia*')" "1"
+check "launch: the page's Mesa set" "$(launch DRI_PRIME=pci-0000_0c_00_0 'VK_LOADER_DRIVERS_SELECT=*radeon*')" "0"
+check "launch: NVIDIA's offload to a named provider" "$(launch __NV_PRIME_RENDER_OFFLOAD=1 __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0)" "-2"
+check "launch: NVIDIA's offload, two NVIDIA GPUs" "$(env CARDS=1 __NV_PRIME_RENDER_OFFLOAD=1 "$TEST" 0000_01_00_0=10de:2504 0000_02_00_0=10de:2504 2>/dev/null)" "-2"
+check "launch: a Vulkan device selection" "$(launch MESA_VK_DEVICE_SELECT=1002:1638!)" "0"
+check "launch: a Vulkan driver selection alone names no single GPU" "$(launch 'VK_LOADER_DRIVERS_SELECT=*nvidia*')" "-2"
 echo "page-order: $pass passed, $fail failed"
 [ "$fail" = 0 ]
