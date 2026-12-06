@@ -1,0 +1,86 @@
+Description: Keep native quad-buffer drawables at one view size
+ Mesa packs GLX stereo views at presentation; the packed SBS client size
+ must remain specific to programs that already supply a packed buffer.
+ .
+ Ported to Wine 11.0: pixel_format_is_stereo() reads GLX_STEREO of the
+ format's fbconfig (FALSE under the EGL backend, which has no stereo
+ format); the shared client surface records one_view at creation and then
+ skips adjust_client_window_rect().
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-04
+Assisted-by: Claude Opus 5.5 <noreply@anthropic.com>
+
+diff --git a/dlls/winex11.drv/init.c b/dlls/winex11.drv/init.c
+index 7b63fc60..a940c834 100644
+--- a/dlls/winex11.drv/init.c
++++ b/dlls/winex11.drv/init.c
+@@ -273,6 +273,7 @@ struct x11drv_client_surface
+     Colormap colormap;
+     Window window;
+     RECT rect;
++    BOOL one_view;  /* quad-buffer drawable, one view wide */
+ 
+     HDC hdc_src;
+     HDC hdc_dst;
+@@ -331,7 +332,7 @@ static void client_surface_update_geometry( HWND hwnd, struct x11drv_client_surf
+                     data->rects.client.top - data->rects.visible.top );
+         release_win_data( data );
+     }
+-    adjust_client_window_rect( hwnd, &rect );
++    if (!surface->one_view) adjust_client_window_rect( hwnd, &rect );
+ 
+     changes.x = rect.left;
+     changes.y = rect.top;
+@@ -492,6 +493,7 @@ Window x11drv_client_surface_create( HWND hwnd, int format, struct client_surfac
+ 
+     if (!(surface = client_surface_create( sizeof(*surface), &x11drv_client_surface_funcs, hwnd ))) goto failed;
+     surface->colormap = colormap;
++    surface->one_view = format && pixel_format_is_stereo( format );
+ 
+     if (!get_surface_rect( hwnd, &surface->rect, NtUserGetDpiForWindow( hwnd ) )) goto failed;
+     if (!(surface->window = create_client_window( hwnd, surface->rect, &visual, colormap ))) goto failed;
+diff --git a/dlls/winex11.drv/opengl.c b/dlls/winex11.drv/opengl.c
+index 2736e08f..37bc3c2b 100644
+--- a/dlls/winex11.drv/opengl.c
++++ b/dlls/winex11.drv/opengl.c
+@@ -484,6 +484,17 @@ static struct glx_pixel_format *glx_pixel_format_from_format( int format )
+     return &pixel_formats[format - 1];
+ }
+ 
++/* Mesa packs a quad-buffer drawable after each eye has been rendered: its
++ * client window is one view wide, while a prepacked SBS drawable holds both. */
++BOOL pixel_format_is_stereo( int format )
++{
++    int stereo = 0;
++
++    if (use_egl) return FALSE; /* the EGL backend offers no stereo pixel format */
++    pglXGetFBConfigAttrib( gdi_display, glx_pixel_format_from_format( format )->fbconfig, GLX_STEREO, &stereo );
++    return !!stereo;
++}
++
+ BOOL visual_from_pixel_format( int format, XVisualInfo *visual )
+ {
+     if (use_egl)
+@@ -1582,4 +1593,9 @@ BOOL visual_from_pixel_format( int format, XVisualInfo *visual )
+     return FALSE;
+ }
+ 
++BOOL pixel_format_is_stereo( int format )
++{
++    return FALSE;
++}
++
+ #endif /* defined(SONAME_LIBGL) */
+diff --git a/dlls/winex11.drv/x11drv.h b/dlls/winex11.drv/x11drv.h
+index 206c5bc3..1d24dfe2 100644
+--- a/dlls/winex11.drv/x11drv.h
++++ b/dlls/winex11.drv/x11drv.h
+@@ -728,6 +728,7 @@ extern void make_window_embedded( struct x11drv_win_data *data );
+ extern Window create_client_window( HWND hwnd, RECT client_rect, const XVisualInfo *visual, Colormap colormap );
+ extern void adjust_client_window_rect( HWND hwnd, RECT *rect );
+ extern void sync_stereo_declaration( HWND hwnd, Window client_window );
++extern BOOL pixel_format_is_stereo( int format );
+ extern void detach_client_window( struct x11drv_win_data *data, Window client_window );
+ extern void attach_client_window( struct x11drv_win_data *data, Window client_window );
+ extern void destroy_client_window( HWND hwnd, Window client_window );
