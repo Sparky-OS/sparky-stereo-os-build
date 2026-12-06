@@ -12,3 +12,8 @@ Display Settings (`kcm_kscreen`) is KDE's page; the edition adds the 3D modes, t
 ## The check
 
 `python3 -I sparky-os/tests/translations-shipped.py --only kscreen-spanish-display-settings.po.patch STAGE` fails on any added string the built package's `.mo` lacks. To see what a built package answers in a language, read `usr/share/locale/LL/LC_MESSAGES/kcm_kscreen.mo` with Python's `gettext.GNUTranslations` (see skills `edition-packaging`, adding-a-required-language).
+
+## Automatic and the transmission resolution (+stereo3d17, row 1034)
+
+`prepare-source-17.sh PUBLISHED_16_DIR OUT TOOLKIT` takes the published +16 closure and adds `overlay-stereo3d17/`: the page of a screen the compositor can choose a mode for has Automatic first in its resolution list (the default; any other resolution ends it), and a screen sent over a link has a Transmission resolution beside it (Automatic, or the panel's size at 1, 3/4, 2/3, 1/2 and 1/3, never above the panel), translated in the ten languages by `kscreen-transmission-resolution.po.patch`.
+It Build-Depends on and depends on libkscreen +stereo3d13 and checks `HAVE_KSCREEN_TRANSMISSION_SIZE` at configure time; `build-17.sh` takes libkscreen +13 and the protocol +15 as EXTRA.
