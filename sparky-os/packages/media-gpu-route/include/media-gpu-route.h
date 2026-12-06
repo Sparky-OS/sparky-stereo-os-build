@@ -87,6 +87,13 @@ int media_gpu_route_other_gpu(void);
  * copying them back is turned off (media_gpu_route_copy_back), in the person's language, with how to allow it.
  * A static string. 0.2.2. */
 const char *media_gpu_route_copy_back_off_text(void);
+/* 0.2.4. The GPU players use: one chosen at launch (DRI_PRIME, a Vulkan device selection, an NVIDIA offload: the
+ * graphics stack's first), else the one the Graphics page names for players, else the graphics stack's first. For a
+ * caller that imports decoded surfaces into a renderer the session started on that GPU (VLC's own VA-API module),
+ * so that it opens its decoder there and not on the compositor's GPU. Return 1 with GPU filled, 0 when no hardware
+ * GPU is found, -2 when the page failed, answered nothing or named a GPU this program cannot open; TEXT (at most
+ * SIZE bytes, in the person's language; empty otherwise) says why. Nothing is written. */
+int media_gpu_route_players(struct media_gpu_route *gpu, char *text, size_t size);
 /* Whether a Vulkan renderer on this GPU can import decoded surfaces without a
  * copy: dma-buf memory (VK_EXT_external_memory_dma_buf) laid out by DRM format
  * modifiers (VK_EXT_image_drm_format_modifier), which libplacebo requires.

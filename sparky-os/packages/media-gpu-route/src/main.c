@@ -13,7 +13,7 @@ static const char *const codecs[] = {
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: media-gpu-route-query [--capabilities | --decoder CODEC PROFILE BITS WIDTHxHEIGHT copy|import]\n");
+    fprintf(stderr, "usage: media-gpu-route-query [--capabilities | --players | --decoder CODEC PROFILE BITS WIDTHxHEIGHT copy|import]\n");
     return 2;
 }
 
@@ -67,6 +67,18 @@ int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "--capabilities"))
         return capabilities();
+    if (argc == 2 && !strcmp(argv[1], "--players")) {
+        struct media_gpu_route gpu;
+        char said[1024];
+        int result = media_gpu_route_players(&gpu, said, sizeof(said));
+        if (said[0])
+            fprintf(stderr, "media-gpu-route: %s\n", said);
+        if (result > 0)
+            printf("players=%s vendor=%04x device=%04x name=%s\n", gpu.render_node, gpu.vendor_id, gpu.device_id, gpu.name);
+        else
+            printf("players=%s\n", result == -2 ? "unresolved" : "none");
+        return 0;
+    }
     if (argc == 7 && !strcmp(argv[1], "--decoder"))
         return decoder(argv + 2);
     if (argc != 1)

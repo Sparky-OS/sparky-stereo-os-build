@@ -33,5 +33,15 @@ fake "echo /dev/dri/renderD130"
 for assignment in DRI_PRIME=1 MESA_VK_DEVICE_SELECT=1002:1638 VK_LOADER_DRIVERS_SELECT='*radeon*' __NV_PRIME_RENDER_OFFLOAD=1; do
 	check "$assignment set at launch: unchanged, not asked" "$(run "$assignment")" "/dev/dri/renderD128 /dev/dri/renderD129 /dev/dri/renderD130 | not-asked"
 done
+# media_gpu_route_players over the same list (0.2.4): the page's choice, the launch's, or nothing, said
+players() { env PATH="$T/bin:/usr/bin:/bin" PLAYERS=1 "$@" "$TEST" /dev/dri/renderD128 /dev/dri/renderD129 2>/dev/null; }
+fake "echo /dev/dri/renderD129"
+check "players: the page's GPU" "$(players)" "1 /dev/dri/renderD129"
+check "players: a GPU chosen at launch wins, the page not asked" "$(players DRI_PRIME=1)" "1 /dev/dri/renderD128"
+fake "echo /dev/dri/renderD999"
+check "players: a GPU that is not here is said, none given" "$(players)" "-2  | said"
+fake "exit 4"
+check "players: the page fails, said, none given" "$(players)" "-2  | said"
+check "players: no GPU" "$(env PATH="$T/bin:/usr/bin:/bin" PLAYERS=1 "$TEST" 2>/dev/null)" "0 "
 echo "page-order: $pass passed, $fail failed"
 [ "$fail" = 0 ]

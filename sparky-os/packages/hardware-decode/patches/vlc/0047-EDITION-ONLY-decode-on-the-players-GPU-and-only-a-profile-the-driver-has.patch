@@ -1,7 +1,7 @@
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Date: Sun, 6 Dec 2026 19:40:00 -0300
-Subject: [PATCH] EDITION ONLY: VLC's own hardware modules decode on the GPU this
- output draws on, and only for a profile the driver has
+Date: Sun, 6 Dec 2026 20:00:00 -0300
+Subject: [PATCH] EDITION ONLY: VLC's own hardware modules decode on the GPU
+ chosen for players, and only for a profile the driver has
 
 Three faults of the automatic decoder choice on a computer with two GPUs, measured
 in the edition's rig (queue row 642, 2026-12-06, KWin on an AMD Renoir, an
@@ -11,10 +11,16 @@ NVIDIA RTX 3060 beside it):
   system (vaGetDisplayWl, vaGetDisplay), which is the compositor's GPU. With
   the players' GPU set to the NVIDIA card on the Graphics page, VLC drew on
   NVIDIA and opened its VA-API decoder on the AMD card, whose surfaces NVIDIA's
-  EGL refused ("Can't create Image KHR"). Now the converter opens its VA display
-  on the render node of the GPU its EGL display draws on (EGL_EXT_device_query,
-  EGL_EXT_device_drm_render_node): the one the session started VLC on, the
-  players' GPU. The window system's display stays where EGL does not say.
+  EGL refused ("Can't create Image KHR"); on two Mesa GPUs the import can
+  succeed and the film is decoded on the desktop's GPU, with nothing said.
+  Now the converter opens its VA display on the render node of the GPU
+  libmedia-gpu-route names for players (media_gpu_route_players, 0.2.4: a GPU
+  chosen at launch, else the Graphics page's, else the graphics stack's
+  first), which is the GPU the session started VLC on. A choice that cannot
+  be resolved opens no VA display on another GPU, and the copy path says why.
+  (The EGL display's own device, EGL_EXT_device_query, was tried first: inside
+  VLC, whose video output and Qt interface share one Wayland connection, Mesa
+  answered EGL_NO_DEVICE_EXT.)
 - With FFmpeg's hw_device_ctx API the VA-API module took any film whose codec
   it can name, without asking the driver for the profile: on Mesa, which
   offers no MPEG-4 Part 2, FFmpeg then failed to start its hardware decoder
@@ -120,11 +126,11 @@ Assisted-by: Claude Opus 5.5
  	$(LIBVA_X11_LIBS) $(X_LIBS) $(X_PRE_LIBS) -lX11
  
 +if HAVE_VAAPI_DRM
-+# the Wayland and X11 converters open their VA display on the GPU their EGL display draws on
-+libglconv_vaapi_wl_plugin_la_CFLAGS += -DHAVE_VA_DRM_NODE $(LIBVA_DRM_CFLAGS)
-+libglconv_vaapi_wl_plugin_la_LIBADD += $(LIBVA_DRM_LIBS)
-+libglconv_vaapi_x11_plugin_la_CFLAGS += -DHAVE_VA_DRM_NODE $(LIBVA_DRM_CFLAGS)
-+libglconv_vaapi_x11_plugin_la_LIBADD += $(LIBVA_DRM_LIBS)
++# the Wayland and X11 converters open their VA display on the GPU chosen for players (libmedia-gpu-route)
++libglconv_vaapi_wl_plugin_la_CFLAGS += -DHAVE_VA_DRM_NODE $(LIBVA_DRM_CFLAGS) $(MEDIA_GPU_ROUTE_CFLAGS)
++libglconv_vaapi_wl_plugin_la_LIBADD += $(LIBVA_DRM_LIBS) $(MEDIA_GPU_ROUTE_LIBS)
++libglconv_vaapi_x11_plugin_la_CFLAGS += -DHAVE_VA_DRM_NODE $(LIBVA_DRM_CFLAGS) $(MEDIA_GPU_ROUTE_CFLAGS)
++libglconv_vaapi_x11_plugin_la_LIBADD += $(LIBVA_DRM_LIBS) $(MEDIA_GPU_ROUTE_LIBS)
 +endif
 +
  libglconv_vaapi_drm_plugin_la_SOURCES = $(libglconv_vaapi_wl_plugin_la_SOURCES)
@@ -141,69 +147,45 @@ Assisted-by: Claude Opus 5.5
  # include <va/va_drm.h>
  # include <vlc_fs.h>
  # include <fcntl.h>
-@@ -461,6 +461,41 @@
+@@ -461,6 +461,10 @@
  }
  #endif
  
-+#ifdef HAVE_VA_DRM_NODE
-+#ifndef EGL_DRM_RENDER_NODE_FILE_EXT
-+# define EGL_DRM_RENDER_NODE_FILE_EXT 0x3377
-+#endif
-+/* The render node of the GPU this output's EGL display draws on (EGL_EXT_device_query and
-+ * EGL_EXT_device_drm_render_node), or false when the display does not say. */
-+static bool
-+egl_render_node(opengl_tex_converter_t *tc, char *node, size_t size)
-+{
-+    EGLDisplay (*getCurrentDisplay)(void) =
-+        vlc_gl_GetProcAddress(tc->gl, "eglGetCurrentDisplay");
-+    PFNEGLQUERYDISPLAYATTRIBEXTPROC queryDisplayAttrib =
-+        vlc_gl_GetProcAddress(tc->gl, "eglQueryDisplayAttribEXT");
-+    PFNEGLQUERYDEVICESTRINGEXTPROC queryDeviceString =
-+        vlc_gl_GetProcAddress(tc->gl, "eglQueryDeviceStringEXT");
-+    if (getCurrentDisplay == NULL || queryDisplayAttrib == NULL
-+     || queryDeviceString == NULL)
-+        return false;
-+
-+    EGLDisplay dpy = getCurrentDisplay();
-+    EGLAttrib device = 0;
-+    if (dpy == EGL_NO_DISPLAY
-+     || !queryDisplayAttrib(dpy, EGL_DEVICE_EXT, &device)
-+     || (EGLDeviceEXT) device == EGL_NO_DEVICE_EXT)
-+        return false;
-+
-+    const char *path = queryDeviceString((EGLDeviceEXT) device,
-+                                         EGL_DRM_RENDER_NODE_FILE_EXT);
-+    if (path == NULL || strncmp(path, "/dev/dri/", 9) != 0)
-+        return false;
-+    snprintf(node, size, "%s", path);
-+    return true;
-+}
++#if defined(HAVE_VA_DRM_NODE) && defined(HAVE_MEDIA_GPU_ROUTE)
++# include <media-gpu-route.h>
 +#endif
 +
  #ifdef HAVE_VA_WL
  static int
  wl_init_vaapi_instance(opengl_tex_converter_t *tc, struct priv *priv)
-@@ -525,6 +560,27 @@
+@@ -525,6 +529,34 @@
          goto error;
  
      int ret = VLC_EGENERIC;
-+#ifdef HAVE_VA_DRM_NODE
-+    /* The output imports the decoder's surfaces into its own EGL display, so they are decoded on the GPU that
-+     * display draws on: the one the session started this program on, which is the GPU chosen for players on the
-+     * Graphics page. The window system's VA display is the compositor's GPU, another card on a computer whose
-+     * players' GPU does not draw the desktop. */
-+    char node[128];
-+    if (egl_render_node(tc, node, sizeof (node)))
++#if defined(HAVE_VA_DRM_NODE) && defined(HAVE_MEDIA_GPU_ROUTE)
++    /* The output imports the decoder's surfaces, and the session started this program on the GPU chosen for players
++     * (System Settings, Graphics), so they are decoded on that GPU (libmedia-gpu-route's answer), never on the
++     * compositor's, which the window system's VA display is: another card on a computer whose players' GPU does not
++     * draw the desktop. A choice that cannot be resolved opens no VA display on another GPU: the decoder's copy path
++     * then says why. */
++    struct media_gpu_route players;
++    char said[1024];
++    int named = media_gpu_route_players(&players, said, sizeof (said));
++    if (named < 0)
++        msg_Warn(tc->gl, "%s", said);
++    else if (named > 0)
 +    {
 +        priv->vainst = vlc_vaapi_InitializeInstanceDRM(VLC_OBJECT(tc->gl), vaGetDisplayDRM,
-+                                                       &priv->vadpy, node);
++                                                       &priv->vadpy, players.render_node);
 +        if (priv->vainst != NULL)
 +        {
-+            msg_Dbg(tc->gl, "VA-API display on %s, the GPU this output draws on", node);
++            msg_Dbg(tc->gl, "VA-API display on %s (%s), the GPU chosen for players",
++                    players.render_node, players.name);
 +            ret = VLC_SUCCESS;
 +        }
 +        else
-+            msg_Dbg(tc->gl, "no VA-API display on %s, the GPU this output draws on", node);
++            msg_Dbg(tc->gl, "no VA-API display on %s (%s), the GPU chosen for players",
++                    players.render_node, players.name);
 +    }
 +    else
 +#endif
@@ -211,7 +193,7 @@ Assisted-by: Claude Opus 5.5
  #if defined (HAVE_VA_X11)
      if (tc->gl->surface->type == VOUT_WINDOW_TYPE_XID)
          ret = x11_init_vaapi_instance(tc, priv);
-@@ -536,6 +592,7 @@
+@@ -536,6 +568,7 @@
  #else
  # error need X11/WL/DRM support
  #endif

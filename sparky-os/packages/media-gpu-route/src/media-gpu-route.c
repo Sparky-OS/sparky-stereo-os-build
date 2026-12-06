@@ -228,6 +228,39 @@ static void say(char *text, size_t size, const char *message)
         snprintf(text, size, "%s", message);
 }
 
+int media_gpu_route_players_in(struct media_gpu_route *routes, int count, struct media_gpu_route *gpu, char *text, size_t size)
+{
+    say(text, size, "");
+    memset(gpu, 0, sizeof(*gpu));
+    if (count <= 0)
+        return 0;
+    char node[128], message[1024];
+    int status;
+    enum media_gpu_page page = media_gpu_route_prefer_graphics_page(routes, count, node, &status);
+    if (page == MEDIA_GPU_PAGE_FAILED || page == MEDIA_GPU_PAGE_NOT_FOUND) {
+        if (page == MEDIA_GPU_PAGE_FAILED)
+            snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_PAGE_FAILED), status);
+        else
+            snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_NOT_FOUND), node);
+        say(text, size, message);
+        return -2;
+    }
+    *gpu = routes[0];
+    return 1;
+}
+
+int media_gpu_route_players(struct media_gpu_route *gpu, char *text, size_t size)
+{
+    say(text, size, "");
+    if (!gpu)
+        return 0;
+    struct media_gpu_route *routes = NULL;
+    int count = media_gpu_routes(&routes);
+    int result = media_gpu_route_players_in(routes, count, gpu, text, size);
+    free(routes);
+    return result;
+}
+
 static int supports(const struct media_gpu_video *video, const struct media_gpu_route *route, struct media_gpu_decoder *candidate)
 {
     candidate->gpu = *route;

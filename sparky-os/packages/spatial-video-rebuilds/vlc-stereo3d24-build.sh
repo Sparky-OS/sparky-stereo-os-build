@@ -9,7 +9,7 @@ export SOURCE_DATE_EPOCH SOURCE_DATE_RFC2822
 # tools/https-only-apt.sh at /run/https-only-apt.sh (read-only); a missing helper stops the script
 sh /run/https-only-apt.sh || exit 1
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=4 DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-P=0047-EDITION-ONLY-decode-on-the-GPU-the-output-draws-on.patch
+P=0047-EDITION-ONLY-decode-on-the-players-GPU-and-only-a-profile-the-driver-has.patch
 apt-get -y --error-on=any update >/dev/null 2>&1 </dev/null
 apt-get -y --no-install-recommends install devscripts quilt xz-utils >/dev/null 2>&1 </dev/null
 mkdir -p /out/lc && cd /out/lc && cp /in/* .

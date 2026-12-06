@@ -8,6 +8,11 @@ media-gpu-route (0.2.4) unstable; urgency=medium
     players decoded in software on every unmeasured computer (queue row 642).
   * Spanish (es) in the sentences, the tenth required language (in the
     source since 2026-11-10, not built until now).
+  * media_gpu_route_players(): the GPU players use (a GPU chosen at launch,
+    else the Graphics page's, else the graphics stack's first), for a caller
+    that imports decoded surfaces, so VLC's own VA-API module opens its
+    decoder on that GPU and not on the compositor's; media-gpu-route-query
+    --players. Callers built against 0.2.4 depend on it.
 
  -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 06 Dec 2026 19:45:00 +0000
 

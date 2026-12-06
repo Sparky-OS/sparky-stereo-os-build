@@ -1,6 +1,7 @@
 /* Copyright 2026 Daniel Campos Ramos. SPDX-License-Identifier: MIT */
 #include "gpu-private.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 /* page-order NODE...: the order media_gpu_route_prefer_graphics_page gives these render nodes, and what the page
  * answered (named, not-asked, failed STATUS, not-found NODE). */
@@ -13,6 +14,14 @@ int main(int argc, char **argv)
         snprintf(routes[i].render_node, sizeof(routes[i].render_node), "%s", argv[i + 1]);
     char node[128];
     int status;
+    if (getenv("PLAYERS")) {
+        /* media_gpu_route_players over the same list: the node it answers, or what it said */
+        struct media_gpu_route gpu;
+        char text[1024];
+        int result = media_gpu_route_players_in(routes, count, &gpu, text, sizeof(text));
+        printf("%d %s%s\n", result, gpu.render_node, text[0] ? " | said" : "");
+        return 0;
+    }
     enum media_gpu_page page = media_gpu_route_prefer_graphics_page(routes, count, node, &status);
     for (int i = 0; i < count; i++)
         printf("%s%s", i ? " " : "", routes[i].render_node);
