@@ -10,4 +10,4 @@ The package Depends on that plugin: it is the one program on the edition that sh
   - `README.md` in `/usr/share/doc/sparky-stereo-video-wallpapers/`, and `build.sh`, `make-particles.py`, `make-waves.py` in its `examples/`: the formulas, to copy and render again or change.
 - Not shipped: the release's red-cyan previews (`*-anaglyph.mp4`); a red-cyan screen gets its picture from Stereo KWin's output.
 - The build checks the two clips against the release's own `SHA256SUMS`, carried in the source (`debian/rules`).
-- Build: `release/build-dh-lean.sh WORK source 1.0-1+lc1 REPO`.
+- Build: `release/build-dh-lean.sh WORK source 1.0-1+lc1 REPO`, with `SPARKY_LC_ARCHIVE_DIR` a folder holding `archive-sources.json` as `sources.json` and the three keyrings it names (Debian's, deb-multimedia's from the edition's `deb-multimedia-keyring` package, the edition's repository key). deb-multimedia is there because the plugin the package Depends on reaches Qt Multimedia and the edition's FFmpeg, built on deb-multimedia's; without it the link gate stops at `libavcodec63 ... Depends libaom3 (>= 1:3.15.3)`.
