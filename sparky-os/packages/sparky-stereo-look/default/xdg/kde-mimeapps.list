@@ -8,7 +8,6 @@
 
 [Default Applications]
 # BEGIN picture defaults: made by picture-defaults/make.py from picture-defaults/readers.txt; do not edit by hand
-application/x-iff=org.kde.gwenview.desktop
 application/x-krita=org.kde.gwenview.desktop
 application/x-navi-animation=org.kde.gwenview.desktop
 image/avif=org.kde.gwenview.desktop
@@ -147,7 +146,6 @@ video/x-matroska-3d=org.bino3d.bino.desktop
 # Gwenview is added to every picture type its readers show (its desktop file lists 29), so the defaults above
 # name a program that takes the type.
 [Added Associations]
-application/x-iff=org.kde.gwenview.desktop;
 application/x-krita=org.kde.gwenview.desktop;
 application/x-navi-animation=org.kde.gwenview.desktop;
 image/avif=org.kde.gwenview.desktop;

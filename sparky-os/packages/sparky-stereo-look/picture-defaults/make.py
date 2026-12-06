@@ -8,8 +8,8 @@
 # the drawings of the Stereo Model Viewer). Gwenview's own desktop file lists 29 types only, so each type is added to
 # Gwenview ([Added Associations]) and made its default ([Default Applications]), as the File Associations page writes them.
 # Usage: make.py [--check] [MIMEAPPS] [READERS]   --check: exit 1 when MIMEAPPS is not what READERS gives (nothing written)
-#        make.py --canonical READERS ALIASES TYPES   print READERS (media-probe --readers) by the MIME database's own names,
-#                                                     from the image's /usr/share/mime/aliases and /usr/share/mime/types
+#        make.py --canonical READERS ALIASES TYPES SUBCLASSES   print READERS (media-probe --readers) by the MIME
+#            database's own names, from the image's /usr/share/mime/aliases, types and subclasses
 # Created by Daniel Ramos (Capitain Jack) 2026/12/06
 # Copyright 2026 under the GNU GPL3 License
 import os
@@ -26,9 +26,11 @@ def read_readers(path):
         return sorted({line.strip() for line in f if line.strip() and not line.startswith("#")})
 
 
-def canonical(readers, aliases_path, types_path):
+def canonical(readers, aliases_path, types_path, subclasses_path=None):
     """The reader types by the MIME database's own names (QImageReader also lists aliases such as image/vnd.ms-dds for
-    image/x-dds); a type the database does not know is left out, since no file is given that type."""
+    image/x-dds); a type the database does not know is left out, since no file is given that type, and so is a container
+    type with sub-classes outside image/ (application/x-iff is the parent of AIFF and AIFC sound as well as of ILBM
+    pictures: its picture child is in the list by its own name)."""
     aliases = {}
     with open(aliases_path, encoding="utf-8") as f:
         for line in f:
@@ -38,7 +40,15 @@ def canonical(readers, aliases_path, types_path):
     with open(types_path, encoding="utf-8") as f:
         known = {line.strip() for line in f if line.strip()}
     names = {aliases.get(t, t) for t in readers}
-    return sorted(n for n in names if n in known), sorted(n for n in names if n not in known)
+    containers = set()
+    if subclasses_path:
+        with open(subclasses_path, encoding="utf-8") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) == 2 and not parts[0].startswith("image/") and not parts[1].startswith("image/"):
+                    containers.add(parts[1])
+    return (sorted(n for n in names if n in known and n not in containers),
+            sorted(n for n in names if n not in known) + sorted(n for n in names if n in containers))
 
 
 def own_lines(text):
@@ -87,10 +97,10 @@ def make(text, readers):
 
 def main(argv):
     if argv[:1] == ["--canonical"]:
-        names, unknown = canonical(read_readers(argv[1]), argv[2], argv[3])
+        names, left = canonical(read_readers(argv[1]), argv[2], argv[3], argv[4])
         print("\n".join(names))
-        for n in unknown:
-            print(f"make.py: {n} is not in the MIME database; left out", file=sys.stderr)
+        for n in left:
+            print(f"make.py: {n} is not in the MIME database or has sub-classes outside image/; left out", file=sys.stderr)
         return 0
     check = "--check" in argv
     args = [a for a in argv if a != "--check"]
