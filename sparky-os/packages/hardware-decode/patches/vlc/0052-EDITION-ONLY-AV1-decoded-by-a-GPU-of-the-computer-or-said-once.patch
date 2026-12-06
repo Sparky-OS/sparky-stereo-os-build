@@ -18,9 +18,12 @@ dav1d on a computer whose RTX 3060 decodes AV1 (NVDEC), at 13 % of a core.
   can: with the automatic choice, where libmedia-gpu-route names a GPU's
   decoder for the film (the players' GPU, or another GPU, said, as Decode on
   another GPU allows), or with the person's explicit copying decoder; the
-  device must open first. VLC 3.0's VDPAU module has no AV1, and its VA-API
-  module cannot draw NVIDIA's surfaces (vaDeriveImage), so the RTX 3060
-  decodes AV1 by NVDEC and copies the pictures back (patches 0044 to 0046).
+  device must open first. VLC 3.0's VA-API module cannot draw NVIDIA's
+  surfaces (vaDeriveImage), and its VDPAU module, which takes AV1 through
+  FFmpeg's profile mapping, runs out of pictures ("hardware acceleration
+  picture allocation failed" for every frame, measured on the RTX 3060), so
+  VDPAU is not tried for AV1 and the RTX 3060 decodes AV1 by NVDEC and copies
+  the pictures back (patches 0044 to 0046).
   Copying back is on by default (Daniel, 2026-12-06: "if a10 can do it, so
   do any latter hardware").
 - Where no GPU of the computer decodes the film (libmedia-gpu-route 0.2.6,
@@ -41,7 +44,7 @@ An explicit decoder choice of the person keeps its meaning.
 Assisted-by: Claude Opus 5.5
 ---
 diff --git a/modules/codec/avcodec/video.c b/modules/codec/avcodec/video.c
-index 16f8988..c46d58f 100644
+index 16f8988..366422d 100644
 --- a/modules/codec/avcodec/video.c
 +++ b/modules/codec/avcodec/video.c
 @@ -91,6 +91,7 @@ struct decoder_sys_t
@@ -79,7 +82,17 @@ index 16f8988..c46d58f 100644
      decoder_sys_t *p_sys = calloc(1, sizeof(*p_sys));
      if( unlikely(p_sys == NULL) )
          return VLC_ENOMEM;
-@@ -855,6 +867,11 @@ int InitVideoHwDec( vlc_object_t *obj )
+@@ -850,11 +862,21 @@ int InitVideoHwDec( vlc_object_t *obj )
+ 
+     for( size_t i = 0; hwfmts[i] != AV_PIX_FMT_NONE; i++ )
+     {
++        /* VLC 3.0's VDPAU module takes AV1 through FFmpeg's profile mapping, and its pictures run out ("hardware
++         * acceleration picture allocation failed" for every frame, measured on an RTX 3060): AV1 on NVIDIA goes to
++         * NVDEC with copy-back (HwOnlyCopies) */
++        if (hwfmts[i] == AV_PIX_FMT_VDPAU)
++            continue;
+         if (ffmpeg_OpenVa(p_dec, p_context, hwfmts[i], p_context->sw_pix_fmt, src_desc, NULL) == VLC_SUCCESS)
+             // we have a matching hardware decoder
              return VLC_SUCCESS;
      }
  
@@ -91,7 +104,7 @@ index 16f8988..c46d58f 100644
      EndVideoDec(obj);
      return VLC_EGENERIC;
  failed:
-@@ -1744,11 +1761,16 @@ static picture_t *DecodeBlock( decoder_t *p_dec, block_t **pp_block, bool *error
+@@ -1744,11 +1766,16 @@ static picture_t *DecodeBlock( decoder_t *p_dec, block_t **pp_block, bool *error
  
  static int DecodeVideo( decoder_t *p_dec, block_t *p_block )
  {
@@ -108,7 +121,7 @@ index 16f8988..c46d58f 100644
      return error ? VLCDEC_ECRITICAL : VLCDEC_SUCCESS;
  }
  
-@@ -2016,8 +2038,11 @@ static int lavc_GetFrame(struct AVCodecContext *ctx, AVFrame *frame, int flags)
+@@ -2016,8 +2043,11 @@ static int lavc_GetFrame(struct AVCodecContext *ctx, AVFrame *frame, int flags)
  #ifdef HAVE_MEDIA_GPU_ROUTE
  /* Why this film is not decoded by the hardware decoder of the GPU chosen for players, in the person's language:
   * written to the log and handed to the interface (the input's "decoding-said"), which shows it once on the picture.
@@ -122,7 +135,7 @@ index 16f8988..c46d58f 100644
  {
      decoder_sys_t *sys = dec->p_sys;
      if (text == NULL || text[0] == '\0' || sys->b_decoding_said)
-@@ -2027,6 +2052,8 @@ static void SayDecoding(decoder_t *dec, const char *text)
+@@ -2027,6 +2057,8 @@ static void SayDecoding(decoder_t *dec, const char *text)
      vlc_object_t *input = dec->obj.parent;
      if (input == NULL)
          return;
@@ -131,7 +144,7 @@ index 16f8988..c46d58f 100644
      var_Create(input, "decoding-said", VLC_VAR_STRING);
      var_SetString(input, "decoding-said", text);
  }
-@@ -2034,11 +2061,12 @@ static void SayDecoding(decoder_t *dec, const char *text)
+@@ -2034,11 +2066,12 @@ static void SayDecoding(decoder_t *dec, const char *text)
  /* media_gpu_route_av() with the reason: the same source description (media-gpu-route-ffmpeg.h), asked once through
   * media_gpu_route_decoder_said(), which gives the text media_gpu_route_av() only writes to the standard error. */
  static int RouteDecoder(const AVCodecContext *ctx, enum AVPixelFormat format,
@@ -145,7 +158,7 @@ index 16f8988..c46d58f 100644
      switch (ctx->codec_id)
      {
          case AV_CODEC_ID_H264: video.codec = MEDIA_GPU_CODEC_H264; break;
-@@ -2067,9 +2095,73 @@ static int RouteDecoder(const AVCodecContext *ctx, enum AVPixelFormat format,
+@@ -2067,9 +2100,73 @@ static int RouteDecoder(const AVCodecContext *ctx, enum AVPixelFormat format,
      video.rgb = !!(desc->flags & AV_PIX_FMT_FLAG_RGB);
      video.width = ctx->coded_width;
      video.height = ctx->coded_height;
@@ -220,7 +233,7 @@ index 16f8988..c46d58f 100644
  #endif
  
  /* A copy-back path also works when the output cannot import hardware surfaces. */
-@@ -2230,7 +2322,13 @@ no_reuse:
+@@ -2230,7 +2327,13 @@ no_reuse:
      p_sys->level = p_context->level;
  
      if (!can_hwaccel)
@@ -234,7 +247,7 @@ index 16f8988..c46d58f 100644
  
  #if (LIBAVCODEC_VERSION_MICRO >= 100) && !(LIBAVCODEC_VERSION_CHECK(57, 83, 101))
      if (p_context->active_thread_type)
-@@ -2246,6 +2344,19 @@ no_reuse:
+@@ -2246,6 +2349,19 @@ no_reuse:
       * A later unsupported format uses software until the decoder is reopened. */
      if (p_context->hw_device_ctx)
      {
@@ -254,7 +267,7 @@ index 16f8988..c46d58f 100644
          post_mt(p_sys);
          goto software;
      }
-@@ -2261,6 +2372,7 @@ no_reuse:
+@@ -2261,6 +2377,7 @@ no_reuse:
      char said[512] = "";
      int selected = -1;
      bool route_asked = false;
@@ -262,7 +275,14 @@ index 16f8988..c46d58f 100644
  #endif
      if (any)
          for (size_t i = 0; hwfmts[i] != AV_PIX_FMT_NONE; i++)
-@@ -2277,7 +2389,7 @@ no_reuse:
+@@ -2273,11 +2390,14 @@ no_reuse:
+             /* VLC's VDPAU module decodes on NVIDIA's GPU whatever GPU this output draws on, and in a Wayland window
+              * its pictures are copied back (vdpau_chroma): it is taken only where libmedia-gpu-route names an NVIDIA
+              * GPU's decoder for this film, which is the players' GPU or another GPU said, with copying back allowed */
++            /* not for AV1: see InitVideoHwDec */
++            if (hwfmt == AV_PIX_FMT_VDPAU && p_context->codec_id == AV_CODEC_ID_AV1)
++                continue;
+             if (hwfmt == AV_PIX_FMT_VDPAU)
              {
                  if (!route_asked)
                  {
@@ -271,7 +291,7 @@ index 16f8988..c46d58f 100644
                      route_asked = true;
                  }
                  if (selected <= 0 || selection.backend != MEDIA_GPU_CUDA)
-@@ -2292,7 +2404,7 @@ no_reuse:
+@@ -2292,7 +2412,7 @@ no_reuse:
  #ifdef HAVE_MEDIA_GPU_ROUTE
              /* on another GPU than the one chosen for players: said (the page's "Decode on another GPU") */
              if (hwfmt == AV_PIX_FMT_VDPAU)
@@ -280,7 +300,7 @@ index 16f8988..c46d58f 100644
  #endif
              post_mt(p_sys);
              return hwfmt;
-@@ -2303,13 +2415,14 @@ no_reuse:
+@@ -2303,13 +2423,14 @@ no_reuse:
      unsigned copy_count = ARRAY_SIZE(copy_formats);
  #ifdef HAVE_MEDIA_GPU_ROUTE
      if (any && !route_asked)
@@ -297,7 +317,7 @@ index 16f8988..c46d58f 100644
          goto software;
      }
      if (selected > 0)
-@@ -2321,7 +2434,7 @@ no_reuse:
+@@ -2321,7 +2442,7 @@ no_reuse:
          device_node = selection.device;
          msg_Dbg(p_dec, "Default decoder GPU: %s (%s)", selection.gpu.name, device_node);
          /* another GPU than the one chosen for players: said (the page's "Decode on another GPU") */
@@ -306,7 +326,7 @@ index 16f8988..c46d58f 100644
      }
  #endif
      for (unsigned i = 0; i < copy_count; i++)
-@@ -2356,6 +2469,10 @@ no_reuse:
+@@ -2356,6 +2477,10 @@ no_reuse:
  
      post_mt(p_sys);
  software:
