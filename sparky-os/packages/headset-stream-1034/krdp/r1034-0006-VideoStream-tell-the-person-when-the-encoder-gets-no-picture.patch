@@ -1,0 +1,108 @@
+From 3e0757cbd70ec2de1d0a2e0cfe4a56628182e7c6 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 20:34:54 -0300
+Subject: [PATCH] VideoStream: tell the person when the encoder gets no
+ picture; make the stream again once
+
+KRdp did not listen to KPipeWire's errorFound, so a stream that stopped giving pictures left
+the phone with a still picture and nothing told (row 1034, trap 35: a renegotiated screencast
+whose buffers carried no memory). The stream is now made again once and the person is told
+through the edition's problems engine (LOCAL4); a second stop within 30 s ends the session
+with the reason (LOCAL5), never a still picture.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/VideoStream.cpp | 43 +++++++++++++++++++++++++++++++++++++++++++
+ src/VideoStream.h   |  1 +
+ 2 files changed, 44 insertions(+)
+
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 06cecd29..7c563fa0 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -18,6 +18,10 @@
+ #include <condition_variable>
+ 
+ #include <QDateTime>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QProcess>
++#include <QTime>
+ #include <QQueue>
+ #include <QSet>
+ 
+@@ -121,6 +125,9 @@ public:
+     std::optional<EncodingMode> negotiatedMode;
+     HeadsetChannel *headsetChannel = nullptr;
+     quint64 encoderGeneration = 0;
++    // Row 1034: when the encoder reports that the stream gave it no picture, the stream is made again once; a second stop
++    // within pictureRestartWindow ends the session, so the phone never keeps a still picture. Both are told to the person.
++    QElapsedTimer pictureRestarted;
+     std::unique_ptr<PipeWireEncodedStream> encodedStream;
+     std::unique_ptr<PipeWireSourceStream> sourceStream;
+     DmaBufHandler dmaBufHandler;
+@@ -337,6 +344,11 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+                 d->setSize(this, size);
+             }
+         });
++        connect(d->encodedStream.get(), &PipeWireEncodedStream::errorFound, this, [this, generation, mode](const QString &message) {
++            if (generation == d->encoderGeneration) {
++                onEncoderError(mode, message);
++            }
++        });
+         connect(d->encodedStream.get(), &PipeWireEncodedStream::cursorChanged, this, [this, generation](const auto &cursor) {
+             if (generation == d->encoderGeneration) {
+                 Q_EMIT cursorChanged(cursor);
+@@ -855,6 +867,37 @@ uint32_t VideoStream::onFrameAcknowledge(const RDPGFX_FRAME_ACKNOWLEDGE_PDU *fra
+     return CHANNEL_RC_OK;
+ }
+ 
++void VideoStream::onEncoderError(EncodingMode mode, const QString &message)
++{
++    // The encoder stopped giving pictures (KPipeWire's errorFound: for example a stream whose buffers carry no memory).
++    // Made again once; when it stops again soon after, the session ends with the reason, never a still picture.
++    static constexpr qint64 pictureRestartWindowMs = 30000;
++    const bool again = d->pictureRestarted.isValid() && d->pictureRestarted.elapsed() < pictureRestartWindowMs;
++    const auto when = QTime::currentTime().toString(QStringLiteral("HH:mm:ss"));
++    qCWarning(KRDP).noquote() << QStringLiteral("At %1 the picture stopped: %2; %3").arg(when, message,
++        again ? QStringLiteral("it stopped again within 30 s, so the session ends") : QStringLiteral("the stream is made again"));
++    // Told through the edition's problems engine in the person's language (LOCAL4 and LOCAL5 of
++    // debian/catch-capability-lang); the time is an argument, so a later stop is told again.
++    const auto details = QString::fromUtf8(
++        QJsonDocument(QJsonObject{{QStringLiteral("severity"), QStringLiteral("failed")}, {QStringLiteral("reason"), message}}).toJson(QJsonDocument::Compact));
++    QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
++                            {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--details"), details,
++                             QStringLiteral("krdp"), QStringLiteral("picture-stopped"), again ? QStringLiteral("LOCAL5") : QStringLiteral("LOCAL4"), when});
++    if (again) {
++        d->session->close(RdpConnection::CloseReason::VideoInitFailed);
++        return;
++    }
++    d->pictureRestarted.start();
++    QMetaObject::invokeMethod(
++        this,
++        [this, mode]() {
++            // the same mode again: setActiveEncodingMode makes nothing for the mode already active
++            d->activeEncodingMode = EncodingMode::None;
++            setActiveEncodingMode(mode);
++        },
++        Qt::QueuedConnection);
++}
++
+ void VideoStream::onPacketReceived(const PipeWireEncodedStream::Packet &data)
+ {
+     if (d->activeEncodingMode == EncodingMode::HEVC) {
+diff --git a/src/VideoStream.h b/src/VideoStream.h
+index 5d7404a8..faa8106a 100644
+--- a/src/VideoStream.h
++++ b/src/VideoStream.h
+@@ -104,6 +104,7 @@ private:
+     uint32_t onCapsAdvertise(const RDPGFX_CAPS_ADVERTISE_PDU *capsAdvertise);
+     uint32_t onFrameAcknowledge(const RDPGFX_FRAME_ACKNOWLEDGE_PDU *frameAcknowledge);
+ 
++    void onEncoderError(EncodingMode mode, const QString &message);
+     void onPacketReceived(const PipeWireEncodedStream::Packet &data);
+     void onFrameReceived(const PipeWireFrame &frame);
+     void setActiveEncodingMode(EncodingMode mode);
+-- 
+2.53.0
+
