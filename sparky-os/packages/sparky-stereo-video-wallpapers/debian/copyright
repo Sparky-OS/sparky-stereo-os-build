@@ -1,0 +1,32 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: stereo-wallpapers
+Upstream-Contact: https://github.com/halverneus/stereo-wallpapers
+Source: https://github.com/halverneus/stereo-wallpapers/releases/tag/v1.0
+Comment: The repository at tag v1.0 (commit ac2812feb8701b8ee9a438d48f02c31ca08a656e)
+ and three files of the release v1.0, each taken by name and checked against
+ its SHA-256, unchanged:
+ SHA256SUMS d808e188e381ae0e1323df90a92af4f23f790842d85a80e6b3c3551a736c5b51
+ particles-sbs.mkv 2e1762cf192bf7b1a832407e363fe4f9d8c18f90b09f2f76562bfd5ca211316a
+ waves-sbs.mkv 2df66426707f27998b8be14041993cbd9a99e5e87c676a363e883c8637484d9a
+ Each clip also names its maker, licence, repository, script and commit in its
+ own Matroska tags. The release's red-cyan previews (particles-anaglyph.mp4,
+ waves-anaglyph.mp4) are not part of this source.
+
+Files: *
+Copyright: 2026 Jeromy Streets
+License: CC0-1.0
+Comment: Jeromy Streets, made with Claude (Anthropic).
+
+Files: debian/*
+Copyright: 2026 Daniel Ramos (Capitain Jack)
+License: CC0-1.0
+Comment:
+ Sparky Stereo OS, Daniel Ramos's (Capitain Jack) edition of SparkyLinux
+ (https://sparkylinux.org, by Paweł "pavroo" Pijanowski).
+
+License: CC0-1.0
+ To the extent possible under law, the person who associated CC0 with this
+ work has waived all copyright and related or neighboring rights to this work.
+ .
+ On Debian systems, the complete text of the CC0 1.0 Universal Public Domain
+ Dedication can be found in "/usr/share/common-licenses/CC0-1.0".

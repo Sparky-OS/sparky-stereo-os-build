@@ -1,0 +1,9 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+# The two clips shipped are the release's own files: the build stops unless the release's SHA256SUMS, carried in
+# the source, lists both and both still match it.
+execute_before_dh_install:
+	test "$$(grep -cE '^[0-9a-f]{64}  (particles|waves)-sbs\.mkv$$' SHA256SUMS)" = 2
+	grep -E '  (particles|waves)-sbs\.mkv$$' SHA256SUMS | sha256sum --strict -c -

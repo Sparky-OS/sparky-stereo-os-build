@@ -1,0 +1,27 @@
+Source: sparky-stereo-video-wallpapers
+Section: kde
+Priority: optional
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Standards-Version: 4.7.4
+Build-Depends: debhelper-compat (= 13)
+Rules-Requires-Root: no
+Homepage: https://github.com/halverneus/stereo-wallpapers
+Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
+
+Package: sparky-stereo-video-wallpapers
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}, qml-module-org-kde-video-wallpaper
+Description: 3D video wallpapers by Jeromy Streets: particles and waves
+ Two seamlessly looping stereo 3D clips for the desktop's video wallpaper and
+ the lock screen ("Video" in the wallpaper settings of the desktop or in
+ Screen Locking's appearance): particles, about 420 pale motes drifting
+ slowly through a deep volume, and waves, a dark blue-grey sheet with a soft
+ grid swelling gently in four overlapping waves. Each is full side by side,
+ 1920x1080 per eye, left eye first, marked so in its Matroska file, 30 frames
+ a second and 12 seconds a loop, and everything in it sits behind the screen.
+ .
+ The scripts that make them come as examples, so anyone can render them
+ again, change them or render other sizes.
+ .
+ By Jeromy Streets, made with Claude (Anthropic); public domain (CC0 1.0).
