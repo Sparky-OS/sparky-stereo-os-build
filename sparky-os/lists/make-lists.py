@@ -135,6 +135,10 @@ group('image', 'On the image from first boot (our stereo programs everyone uses)
     # 2026-11-24: "Also missing - our video wallpaper and screen lock plugin in the proper locatiosn as well"): org.kde.video
     # by Jeromy Streets, his Plasma 6 port packaged unchanged under the name SparkyLinux gave it (queue row 96)
     'qml-module-org-kde-video-wallpaper',
+    # the first video wallpapers, Jeromy Streets's 3D loop clips and the scripts that make them, in the folder where KDE
+    # keeps the system's wallpapers (Daniel, 2026-11-16: "we want those formulas and/or videos to be the very first to ship
+    # with the distro, already baked into the default folders for devs (for now) and users (latter)"; queue row 635)
+    'sparky-stereo-video-wallpapers',
 ])
 
 # 1b. Film and visual effects: the studios' own open projects (Daniel, 2026-10-14: "follow those that have repos, orgs
