@@ -29,6 +29,8 @@ PYTHONPATH=/toolkit python3 -m lean.debian_prepare . 3.0.24-1+stereo3d25+lc1 --t
 # libmedia-gpu-route 0.2.6 is staged, not published: installed first, and offered to the link gate as a sibling
 apt-get -y --no-install-recommends install /route/libmedia-gpu-route0_0.2.6+lc1_amd64.deb /route/libmedia-gpu-route-dev_0.2.6+lc1_amd64.deb > /out/route-install.log 2>&1 </dev/null || { tail -20 /out/route-install.log; exit 1; }
 ls /route/libmedia-gpu-route0_0.2.6+lc1_amd64.deb > /out/siblings.txt
+# +stereo3d24, the link gate's previous build, was staged with 0.2.5: offered to the gate beside it
+ls /prevroute/libmedia-gpu-route0_0.2.5+lc1_amd64.deb > /out/previous-siblings.txt
 apt-get -y --no-install-recommends build-dep /out/lc/src > /out/build-dep.log 2>&1 </dev/null || { tail -20 /out/build-dep.log; exit 1; }
 # the link and start gate of lean.debhelper runs the rebuilt programs in a bubblewrap root, against the archives of sources.json
 : "${SPARKY_LC_ARCHIVE_CONFIG:?the signed archive configuration of the link gate (sparky-os/lean/archive.md)}"
@@ -43,7 +45,7 @@ runuser -u "$B" -- bash -c 'cd /out/lc/src && dpkg-buildpackage -S -us -uc -d > 
 cd /out/lc && dpkg-source -x vlc_3.0.24-1+stereo3d25+lc1.dsc src2 >/dev/null 2>&1; chown -R "$B" /out
 cd src2
 rc=0
-runuser -u "$B" -- env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_SIBLINGS_FILE=/out/siblings.txt SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" dpkg-buildpackage -us -uc -b -j4 > /out/build.log 2>&1 || rc=$?
+runuser -u "$B" -- env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/out/previous-siblings.txt SPARKY_LC_SIBLINGS_FILE=/out/siblings.txt SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" dpkg-buildpackage -us -uc -b -j4 > /out/build.log 2>&1 || rc=$?
 echo "dpkg-buildpackage exit $rc" >> /out/build.log
 [ "$rc" = 0 ] || { echo BUILD-FAILED; tail -30 /out/build.log; chown -R 1000:1000 /out; exit "$rc"; }
 cd /out/lc && PYTHONPATH=/toolkit python3 -m lean.release check-debs /out/lc/*+lc1_*.deb

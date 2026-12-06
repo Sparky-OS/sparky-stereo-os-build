@@ -13,6 +13,8 @@
 #   OUT    an empty folder for the build (the packages end in OUT/out/lc)
 #   SPARKY_CONTAINER_NAME, SPARKY_CIDFILE  the container's name and a file its full ID is written to (optional)
 #   REPO   the published repository, a folder (default /var/tmp/sparky-repo-current), mounted at /repo for the link gate
+#   PREV_ROUTE_DIR  the folder that holds libmedia-gpu-route0 0.2.5+lc1, which +stereo3d24 was staged with (it depends
+#              on 0.2.4 or later, which the published tree lacks): the link gate installs the previous build beside it
 #   VLC_PREV_DIR  the folder that holds the +stereo3d24+lc1 source closure (the .dsc, the files it names and the .deb files;
 #                 accepted and staged by row 642, not published yet)
 # The recipe's own folder must be committed: the record then says recipeDirty False.
@@ -25,7 +27,8 @@ image=${1:?image} out=${2:?out folder} repo=$(readlink -f "${3:-/var/tmp/sparky-
 mkdir -p "$out/in" "$out/prev" "$out/out"
 pool=${VLC_PREV_DIR:?the +stereo3d24+lc1 source closure}
 route=${ROUTE_DIR:?the libmedia-gpu-route 0.2.6+lc1 packages}
-mkdir -p "$out/route"
+mkdir -p "$out/route" "$out/prevroute"
+cp "${PREV_ROUTE_DIR:?the libmedia-gpu-route 0.2.5+lc1 packages}"/libmedia-gpu-route0_0.2.5+lc1_amd64.deb "$out/prevroute/"
 cp "$route"/libmedia-gpu-route0_0.2.6+lc1_amd64.deb "$route"/libmedia-gpu-route-dev_0.2.6+lc1_amd64.deb "$out/route/"
 cp "$pool"/vlc_3.0.24-1+stereo3d24+lc1.dsc "$pool"/vlc_3.0.24-1+stereo3d24+lc1.debian.tar.xz "$pool"/vlc_3.0.24.orig.tar.xz "$pool"/vlc_3.0.24.orig.tar.xz.asc "$out/in/"
 cp "$pool"/vlc-stereo_3.0.24-1+stereo3d24+lc1_amd64.deb "$pool"/vlc-stereo-plugin-pipewire_3.0.24-1+stereo3d24+lc1_amd64.deb "$pool"/vlc-stereo-lc-hr_3.0.24-1+stereo3d24+lc1_amd64.deb "$out/prev/"
@@ -39,7 +42,7 @@ docker run --rm --pull=never --ulimit core=1 --cpus 4 --platform linux/amd64 ${S
 	--mount "type=bind,src=$tree/tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
 	--mount "type=bind,src=$repo,dst=/repo,readonly" --mount "type=bind,src=$tree/sparky-os,dst=/toolkit,readonly" \
 	--mount "type=bind,src=$out/in,dst=/in,readonly" --mount "type=bind,src=$out/prev,dst=/prev,readonly" \
-	--mount "type=bind,src=$out/route,dst=/route,readonly" \
+	--mount "type=bind,src=$out/route,dst=/route,readonly" --mount "type=bind,src=$out/prevroute,dst=/prevroute,readonly" \
 	--mount "type=bind,src=$out/out,dst=/out" \
 	--mount "type=bind,src=$tree/sparky-os/packages/hardware-decode/patches/vlc,dst=/patches,readonly" \
 	--mount "type=bind,src=$here/vlc-stereo3d25-build.sh,dst=/run/build.sh,readonly" --entrypoint "" "$image" bash /run/build.sh
