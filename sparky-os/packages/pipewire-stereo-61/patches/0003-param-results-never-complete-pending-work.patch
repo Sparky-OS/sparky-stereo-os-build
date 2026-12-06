@@ -1,0 +1,48 @@
+Description: A node's param results never complete a link's or a node's pending work
+ impl-link and impl-node complete their work queue for every result a node emits
+ with an asynchronous seq, of any type. A param enumeration of a client-node's
+ port is answered through the same node hooks with the seq its caller chose, from
+ a counter of its own; when that number equals the seq of the ping a link waits
+ on (the client's send sequence), the wait completes before the client answered.
+ At a renegotiation of a stream whose producer allocates the buffers
+ (PW_STREAM_FLAG_ALLOC_BUFFERS), the link then hands the input port the skeleton
+ buffers before the producer filled them: their data type is still the
+ negotiated bitmask (8 for DmaBuf), client-node logs "invalid memory type 8" for
+ each, the consumer receives SPA_ID_INVALID for every frame from then on, and the
+ picture stays frozen with nothing told. Measured in a KWin screencast to
+ KPipeWire: the pongs for seqs 1073742024 and 1073742026 came 1.7 ms after
+ param results with the same two seqs had completed the wait.
+ A sync, a command or a buffer use completes with a plain result or an error;
+ a param result never does, so it is no longer taken as one.
+Author: Daniel Campos Ramos
+Origin: vendor, row 1034 of Sparky Stereo OS
+Forwarded: no
+Last-Update: 2026-12-06
+
+--- a/src/pipewire/impl-link.c
++++ b/src/pipewire/impl-link.c
+@@ -1228,7 +1228,10 @@
+ 	if (type == SPA_RESULT_TYPE_NODE_ERROR && info->pending_seq == seq)
+ 		info->result = res;
+ 
+-	if (SPA_RESULT_IS_ASYNC(seq))
++	/* A param result answers an enumeration and carries the seq its caller
++	 * chose, which can be the same number as one of our pending syncs; it never
++	 * completes our work. */
++	if (SPA_RESULT_IS_ASYNC(seq) && type != SPA_RESULT_TYPE_NODE_PARAMS)
+ 		pw_work_queue_complete(impl->work, obj, SPA_RESULT_ASYNC_SEQ(seq), res);
+ }
+ 
+--- a/src/pipewire/impl-node.c
++++ b/src/pipewire/impl-node.c
+@@ -1907,7 +1907,9 @@
+ 	if (res < 0)
+ 		impl->last_error = res;
+ 
+-	if (SPA_RESULT_IS_ASYNC(seq))
++	/* A param result answers an enumeration with its caller's seq, which can be
++	 * the same number as a pending state change; it never completes that work. */
++	if (SPA_RESULT_IS_ASYNC(seq) && type != SPA_RESULT_TYPE_NODE_PARAMS)
+ 	        pw_work_queue_complete(impl->work, &impl->this, SPA_RESULT_ASYNC_SEQ(seq), res);
+ 
+ 	pw_impl_node_emit_result(node, seq, res, type, result);
