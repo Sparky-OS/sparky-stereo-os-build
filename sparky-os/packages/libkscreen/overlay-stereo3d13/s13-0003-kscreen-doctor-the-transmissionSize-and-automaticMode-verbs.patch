@@ -1,0 +1,25 @@
+Description: kscreen-doctor: the transmissionSize and automaticMode verbs
+ Row 1034: output.NAME.transmissionSize.WIDTHxHEIGHT or .automatic, never above
+ the panel, and output.NAME.automaticMode.enable or .disable; a mode given ends
+ automatic mode; -o prints both.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ src/doctor/doctor.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/doctor/doctor.cpp b/src/doctor/doctor.cpp
+index 6ae7917..a061ed5 100644
+--- a/src/doctor/doctor.cpp
++++ b/src/doctor/doctor.cpp
+@@ -685,7 +685,7 @@ void Doctor::parseOutputArgs()
+                     }
+                     QSize size;
+                     if (ops[3] != "automatic") {
+-                        const QStringList parts = QString::fromUtf8(ops[3]).split(QLatin1Char('x'));
++                        const QStringList parts = QString(ops[3]).split(QLatin1Char('x'));
+                         bool okWidth = false;
+                         bool okHeight = false;
+                         if (parts.size() == 2) {

@@ -1,0 +1,175 @@
+Description: wayland: the stereo output protocols at device 32 and configuration 30
+ The copies of plasma-wayland-protocols +stereo3d15 (row 1034): a screen's
+ transmission size and automatic mode. A system protocol without
+ transmission_size is not used, as for the earlier stereo additions.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ CMakeLists.txt                                |  4 +-
+ .../protocols/stereo/kde-output-device-v2.xml | 57 ++++++++++++++++++-
+ .../stereo/kde-output-management-v2.xml       | 30 +++++++++-
+ 3 files changed, 84 insertions(+), 7 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8cc8ca6..e64d478 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -233,8 +233,8 @@ if(EXISTS ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-stereo-content-v1.xml)
+     file(READ ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-stereo-content-v1.xml _kwin_stereo_content_xml)
+ endif()
+ # kde_stereo_depth_v1 came with version 3 of kde-stereo-content-v1; stereo_glasses with version 29 of kde-output-device-v2,
+-# stereo_sequential_displayport with version 30
+-if(NOT _kwin_output_device_xml MATCHES "stereo_l_depth_graphics" OR NOT _kwin_output_device_xml MATCHES "stereo_glasses"
++# stereo_sequential_displayport with version 30; transmission_size and automatic_mode with version 32 (row 1034)
++if(NOT _kwin_output_device_xml MATCHES "stereo_l_depth_graphics" OR NOT _kwin_output_device_xml MATCHES "stereo_glasses" OR NOT _kwin_output_device_xml MATCHES "transmission_size"
+    OR NOT _kwin_output_device_xml MATCHES "name=\"interlaced\" value=\"0x2000000\"" OR NOT _kwin_output_device_xml MATCHES "stereo_sequential_displayport" OR NOT _kwin_stereo_content_xml MATCHES "kde_stereo_depth_v1"
+    OR NOT _kwin_stereo_content_xml MATCHES "set_view_source" OR NOT _kwin_stereo_content_xml MATCHES "name=\"in_front\" type=\"fixed\"")
+     set(KWIN_STEREO_PROTOCOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/wayland/protocols/stereo)
+diff --git a/src/wayland/protocols/stereo/kde-output-device-v2.xml b/src/wayland/protocols/stereo/kde-output-device-v2.xml
+index 69c495c..6f211dc 100644
+--- a/src/wayland/protocols/stereo/kde-output-device-v2.xml
++++ b/src/wayland/protocols/stereo/kde-output-device-v2.xml
+@@ -10,7 +10,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-  <interface name="kde_output_device_registry_v2" version="31">
++  <interface name="kde_output_device_registry_v2" version="32">
+     <description summary="output devices">
+       This interface can be used to list output devices.
+ 
+@@ -52,7 +52,7 @@
+     </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_v2" version="31">
++  <interface name="kde_output_device_v2" version="32">
+     <description summary="output configuration representation">
+       An output device describes a display device available to the compositor.
+       output_device is similar to wl_output, but focuses on output
+@@ -294,6 +294,8 @@
+       <entry name="side_by_side_full_timing" value="0x100000" since="28" summary="the timing of side by side (full) 3D modes can be chosen"/>
+       <entry name="stereo_depth" value="0x200000" since="28" summary="the depth sent with picture and depth 3D modes can be chosen"/>
+       <entry name="stereo_glasses" value="0x400000" since="29" summary="the output can be marked as side by side 3D glasses"/>
++      <entry name="transmission_size" value="0x800000" since="32" summary="the size at which the output's picture is sent over its link can be chosen"/>
++      <entry name="automatic_mode" value="0x1000000" since="32" summary="the compositor can choose the output's mode itself"/>
+     </enum>
+ 
+     <event name="capabilities">
+@@ -707,9 +709,58 @@
+       </description>
+       <arg name="enabled" type="uint" summary="0 off, 1 on"/>
+     </event>
++    <event name="transmission_size" since="32">
++      <description summary="the size at which the output's picture is sent over its link">
++        An output whose picture is sent over a link to another device (a
++        phone or a headset that shows a virtual output) has two sizes: its
++        mode, the size at which the desktop is drawn, and the size at which
++        its picture is sent. The compositor draws the desktop at the mode and
++        resizes the picture once, by the same factor in both directions, to
++        the size it sends. For a mode whose eyes are side by side the size is
++        the whole picture, both eyes, as the mode's size is. A picture whose
++        shape differs from the size sent is centred in it, the rest black: an
++        eye is never stretched or squeezed.
++
++        width and height are the size the user chose, 0 and 0 for automatic.
++        Automatic sends the picture at its own size, both eyes side by side: a
++        mode whose eyes are side by side gives its own size, a plain mode twice
++        its width, since each eye shows the whole desktop. panel_width and
++        panel_height are the largest picture the device at the other end
++        shows, as the client that made the output declared it: nothing larger
++        is sent, and an automatic size larger than that is scaled down, by one
++        factor, to fit in it. sent_width and sent_height are the size sent now,
++        0 and 0 while nothing is sent; when the stream's consumer asks for a
++        size of its own (an application at the other end that takes only one
++        size), the picture is sent at that size and sent_width and sent_height
++        say so. A new mode does not change the size the user chose.
++
++        Sent when the output has the transmission_size capability.
++      </description>
++      <arg name="width" type="uint" summary="the chosen width, 0 for automatic"/>
++      <arg name="height" type="uint" summary="the chosen height, 0 for automatic"/>
++      <arg name="panel_width" type="uint" summary="the largest width the device shows"/>
++      <arg name="panel_height" type="uint" summary="the largest height the device shows"/>
++      <arg name="sent_width" type="uint" summary="the width sent now"/>
++      <arg name="sent_height" type="uint" summary="the height sent now"/>
++    </event>
++    <event name="automatic_mode" since="32">
++      <description summary="the compositor chooses the output's mode">
++        Whether the compositor chooses the output's mode itself. While on,
++        the compositor selects the mode that suits what the output shows and
++        selects another when that changes: for an output sent to a phone or a
++        headset, the mode of the device's own size while it shows its own
++        desktop, and the mode of the source's size while it replicates
++        another output. Off, the mode stays the one the user chose. The
++        current mode is announced as always; the preferred mode keeps its
++        meaning.
++
++        Sent when the output has the automatic_mode capability.
++      </description>
++      <arg name="enabled" type="uint" summary="0 the user's mode, 1 automatic"/>
++    </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_mode_v2" version="31">
++  <interface name="kde_output_device_mode_v2" version="32">
+     <description summary="output mode">
+       This object describes an output mode.
+ 
+diff --git a/src/wayland/protocols/stereo/kde-output-management-v2.xml b/src/wayland/protocols/stereo/kde-output-management-v2.xml
+index 87569e0..3ba7e2a 100644
+--- a/src/wayland/protocols/stereo/kde-output-management-v2.xml
++++ b/src/wayland/protocols/stereo/kde-output-management-v2.xml
+@@ -11,7 +11,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-<interface name="kde_output_management_v2" version="29">
++<interface name="kde_output_management_v2" version="30">
+   <description summary="configuration of server outputs through clients">
+     This interface enables clients to set properties of output devices for screen
+     configuration purposes via the server. To this end output devices are referenced
+@@ -74,7 +74,7 @@
+ 
+ </interface>
+ 
+-<interface name="kde_output_configuration_v2" version="29">
++<interface name="kde_output_configuration_v2" version="30">
+   <description summary="configure single output devices">
+     outputconfiguration is a client-specific resource that can be used to ask
+     the server to apply changes to available output devices.
+@@ -569,6 +569,32 @@
+     <arg name="outputdevice" type="object" interface="kde_output_device_v2"/>
+     <arg name="enabled" type="uint"/>
+   </request>
++  <request name="set_transmission_size" since="30">
++    <description summary="choose the size at which the output's picture is sent over its link">
++      The values have the same meaning as the output device's
++      transmission_size event: the size of the whole picture sent, both eyes
++      for a mode whose eyes are side by side, 0 and 0 for automatic. A width
++      or height larger than the device's panel_width or panel_height, only
++      one of the two 0, or an output without the transmission_size
++      capability fails the configuration.
++    </description>
++    <arg name="outputdevice" type="object" interface="kde_output_device_v2"/>
++    <arg name="width" type="uint"/>
++    <arg name="height" type="uint"/>
++  </request>
++  <request name="set_automatic_mode" since="30">
++    <description summary="let the compositor choose the output's mode">
++      The value has the same meaning as the output device's automatic_mode
++      event: 1 lets the compositor choose the output's mode and follow what
++      the output shows, 0 keeps the current mode, or the mode set in this
++      configuration, as the user's. A mode set in a configuration is the
++      user's choice and ends automatic mode for that output; 1 together with
++      a mode for the same output, a value other than 0 and 1, or an output
++      without the automatic_mode capability fails the configuration.
++    </description>
++    <arg name="outputdevice" type="object" interface="kde_output_device_v2"/>
++    <arg name="enabled" type="uint"/>
++  </request>
+ </interface>
+ 
+ <interface name="kde_mode_list_v2" version="20">

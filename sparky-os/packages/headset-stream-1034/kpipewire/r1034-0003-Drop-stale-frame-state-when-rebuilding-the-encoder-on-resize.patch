@@ -1,0 +1,133 @@
+Description: Drop stale frame state when rebuilding the encoder on resize
+ reconfigureStream() swapped the encoder but left m_lastFrame and the
+ armed frame-repeat timer untouched. If the timer fired after the swap it
+ would push the last frame of the previous size into the freshly built
+ encoder, allocating a hardware surface of the wrong size -- the exact
+ failure the rebuild exists to avoid.
+ .
+ Move the cleanup into a discardFrameState() helper, called while the
+ worker threads are stopped, which stops the repeat timer, clears
+ m_lastFrame, and resets the pending frame counters. Add a regression
+ test covering it.
+ .
+ Backported to the edition's KPipeWire 6.7.4 (row 1034) on top of the
+ previous patch; the code is upstream's.
+Author: Nick Haghiri <nick@haghiri.net>
+Origin: backport, https://invent.kde.org/plasma/kpipewire/-/commit/78bb6a42705d5062e216329ba7f2788be532ba92
+Applied-Upstream: KPipeWire master, commit 78bb6a42705d5062e216329ba7f2788be532ba92
+Last-Update: 2026-12-06
+---
+ autotests/TestEncoder.cpp | 36 ++++++++++++++++++++++++++++++++++++
+ src/pipewireproduce.cpp   | 22 ++++++++++++++++++----
+ src/pipewireproduce_p.h   |  4 ++++
+ 3 files changed, 58 insertions(+), 4 deletions(-)
+
+diff --git a/autotests/TestEncoder.cpp b/autotests/TestEncoder.cpp
+index 1a22c06..0e42987 100644
+--- a/autotests/TestEncoder.cpp
++++ b/autotests/TestEncoder.cpp
+@@ -50,6 +50,28 @@ public:
+     void processPacket([[maybe_unused]] AVPacket *packet) override
+     {
+     }
++
++    // Expose the resize state reset and let the test drive the members it
++    // clears. In production these are set up by initialize(), which needs a live
++    // PipeWire stream we don't have here, so prime them by hand.
++    using PipeWireProduce::discardFrameState;
++
++    void primeFrameState()
++    {
++        m_frameRepeatTimer.reset(new QTimer);
++        m_frameRepeatTimer->start(1000);
++        m_lastFrame = {};
++        m_lastFrame.sequential = 7;
++        m_lastFrame.presentationTimestamp = std::chrono::nanoseconds(42);
++        m_pendingFilterFrames = 3;
++        m_pendingEncodeFrames = 2;
++    }
++
++    bool frameStateCleared() const
++    {
++        return !m_lastFrame.sequential.has_value() && !m_lastFrame.presentationTimestamp.has_value() && (!m_frameRepeatTimer || !m_frameRepeatTimer->isActive())
++            && m_pendingFilterFrames == 0 && m_pendingEncodeFrames == 0;
++    }
+ };
+ 
+ // This is a pretty simple smoke test that verifies all the encoders can
+@@ -812,6 +834,20 @@ private Q_SLOTS:
+         }
+     }
+ 
++    // Regression test: on a mid-stream resize the encoder is swapped while the
++    // repeat timer may still be armed with the last frame of the old size. If
++    // that frame survived the swap it would be fed into the new encoder and
++    // allocate a hardware surface of the wrong size. reconfigureStream() must
++    // discard it (and the queued frame counts) via discardFrameState().
++    void testDiscardFrameStateOnResize()
++    {
++        m_produce->primeFrameState();
++        QVERIFY(!m_produce->frameStateCleared());
++
++        m_produce->discardFrameState();
++        QVERIFY(m_produce->frameStateCleared());
++    }
++
+ private:
+     std::unique_ptr<TestProduce> m_produce;
+ };
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index fe582ad..d400b2d 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -308,10 +308,9 @@ void PipeWireProduce::reconfigureStream()
+     // Stop the worker threads so nothing touches the encoder while we swap it.
+     stopThreads();
+ 
+-    // Frames queued for the old encoder belong to the previous size; drop them
+-    // as the new encoder starts from a fresh keyframe.
+-    m_pendingFilterFrames = 0;
+-    m_pendingEncodeFrames = 0;
++    // Drop every bit of frame state tied to the old encoder before swapping, so
++    // nothing of the previous size can reach the new one.
++    discardFrameState();
+ 
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
+@@ -326,6 +325,21 @@ void PipeWireProduce::reconfigureStream()
+     startThreads();
+ }
+ 
++void PipeWireProduce::discardFrameState()
++{
++    // The repeat timer may be armed with m_lastFrame holding a frame of the
++    // previous size. If it fired after an encoder swap it would push that stale
++    // frame into the new encoder, allocating a hardware surface of the wrong
++    // size — the exact failure the mid-stream rebuild exists to avoid. Stop it
++    // and drop the frame, along with the queue counters for the old encoder.
++    if (m_frameRepeatTimer) {
++        m_frameRepeatTimer->stop();
++    }
++    m_lastFrame = {};
++    m_pendingFilterFrames = 0;
++    m_pendingEncodeFrames = 0;
++}
++
+ void PipeWireProduce::wakePassthrough()
+ {
+     {
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 8267d98..c4c8b78 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -119,6 +119,10 @@ public:
+     // Rebuild the encoder (and its worker threads) to match the current source
+     // size after a mid-stream resize.
+     void reconfigureStream();
++    // Drop all frame state (last frame, repeat timer, queue counters) tied to
++    // the encoder being replaced, so nothing of the previous size reaches the
++    // new encoder. Called from reconfigureStream() while the workers are stopped.
++    void discardFrameState();
+     void initializeAudioStreams();
+     void finishStreamSetup();
+     void audioSetupFailed();

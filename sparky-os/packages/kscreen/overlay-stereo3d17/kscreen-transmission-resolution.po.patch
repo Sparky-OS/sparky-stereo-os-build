@@ -1,0 +1,222 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: [PATCH] Translate the transmission resolution (row 1034)
+
+---
+ po/de/kcm_kscreen.po    | 15 +++++++++++++++
+ po/es/kcm_kscreen.po    | 15 +++++++++++++++
+ po/fr/kcm_kscreen.po    | 15 +++++++++++++++
+ po/ja/kcm_kscreen.po    | 15 +++++++++++++++
+ po/ko/kcm_kscreen.po    | 15 +++++++++++++++
+ po/pl/kcm_kscreen.po    | 15 +++++++++++++++
+ po/pt_BR/kcm_kscreen.po | 15 +++++++++++++++
+ po/zh_CN/kcm_kscreen.po | 15 +++++++++++++++
+ po/zh_TW/kcm_kscreen.po | 15 +++++++++++++++
+ 9 files changed, 135 insertions(+)
+
+diff --git a/po/de/kcm_kscreen.po b/po/de/kcm_kscreen.po
+index a0df1b5..c156559 100644
+--- a/po/de/kcm_kscreen.po
++++ b/po/de/kcm_kscreen.po
+@@ -1354,3 +1354,18 @@ msgstr "3D ist für diesen Bildschirm nicht aktiv."
+ msgctxt "@action:button opens the Screensavers settings page"
+ msgid "Screensavers…"
+ msgstr "Bildschirmschoner…"
++
++msgid "Transmission resolution:"
++msgstr "Übertragungsauflösung:"
++
++msgctxt "@item:inlistbox the size a phone's screen is sent at now, chosen automatically"
++msgid "Automatic (%1 × %2)"
++msgstr "Automatisch (%1 × %2)"
++
++msgctxt "@item:inlistbox a picture of two eyes side by side, and the size of each eye"
++msgid "%1 × %2 (%3 × %4 per eye)"
++msgstr "%1 × %2 (%3 × %4 pro Auge)"
++
++msgctxt "@info"
++msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
++msgstr "Die Größe, in der das Bild dieses Bildschirms an das Telefon oder Headset gesendet wird, beide Augen nebeneinander. Die Auflösung oben ist die des Desktops; diese betrifft nur das, was über die Verbindung geht, und nie mehr, als das Display des Telefons zeigt. Automatisch sendet das Bild in seiner eigenen Größe, nur verkleinert, damit es auf das Display passt."
+diff --git a/po/es/kcm_kscreen.po b/po/es/kcm_kscreen.po
+index c3d842f..ec153b1 100644
+--- a/po/es/kcm_kscreen.po
++++ b/po/es/kcm_kscreen.po
+@@ -1249,3 +1249,18 @@ msgstr "El modo 3D no está activo en esta pantalla."
+ msgctxt "@action:button opens the Screensavers settings page"
+ msgid "Screensavers…"
+ msgstr "Salvapantallas…"
++
++msgid "Transmission resolution:"
++msgstr "Resolución de transmisión:"
++
++msgctxt "@item:inlistbox the size a phone's screen is sent at now, chosen automatically"
++msgid "Automatic (%1 × %2)"
++msgstr "Automática (%1 × %2)"
++
++msgctxt "@item:inlistbox a picture of two eyes side by side, and the size of each eye"
++msgid "%1 × %2 (%3 × %4 per eye)"
++msgstr "%1 × %2 (%3 × %4 por ojo)"
++
++msgctxt "@info"
++msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
++msgstr "El tamaño con el que se envía la imagen de esta pantalla al teléfono o al visor, los dos ojos uno al lado del otro. La resolución de arriba es la del escritorio; esta es solo lo que viaja por la conexión, y nunca más de lo que muestra el panel del teléfono. Automática envía la imagen a su propio tamaño, reducida solo para que quepa en el panel."
+diff --git a/po/fr/kcm_kscreen.po b/po/fr/kcm_kscreen.po
+index 6d64baf..78d0734 100644
+--- a/po/fr/kcm_kscreen.po
++++ b/po/fr/kcm_kscreen.po
+@@ -1504,3 +1504,18 @@ msgstr "La 3D n’est pas active pour cet écran."
+ msgctxt "@action:button opens the Screensavers settings page"
+ msgid "Screensavers…"
+ msgstr "Économiseurs d’écran…"
++
++msgid "Transmission resolution:"
++msgstr "Résolution de transmission :"
++
++msgctxt "@item:inlistbox the size a phone's screen is sent at now, chosen automatically"
++msgid "Automatic (%1 × %2)"
++msgstr "Automatique (%1 × %2)"
++
++msgctxt "@item:inlistbox a picture of two eyes side by side, and the size of each eye"
++msgid "%1 × %2 (%3 × %4 per eye)"
++msgstr "%1 × %2 (%3 × %4 par œil)"
++
++msgctxt "@info"
++msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
++msgstr "La taille à laquelle l'image de cet écran est envoyée au téléphone ou au casque, les deux yeux côte à côte. La résolution ci-dessus est celle du bureau ; celle-ci n'est que ce qui passe par la liaison, et jamais plus que ce que montre l'écran du téléphone. Automatique envoie l'image à sa propre taille, réduite seulement pour tenir dans l'écran."
+diff --git a/po/ja/kcm_kscreen.po b/po/ja/kcm_kscreen.po
+index 209596b..491f513 100644
+--- a/po/ja/kcm_kscreen.po
++++ b/po/ja/kcm_kscreen.po
+@@ -1237,3 +1237,18 @@ msgstr "この画面では 3D が有効になっていません。"
+ msgctxt "@action:button opens the Screensavers settings page"
+ msgid "Screensavers…"
+ msgstr "スクリーンセーバー…"
++
++msgid "Transmission resolution:"
++msgstr "伝送解像度:"
++
++msgctxt "@item:inlistbox the size a phone's screen is sent at now, chosen automatically"
++msgid "Automatic (%1 × %2)"
++msgstr "自動 (%1 × %2)"
++
++msgctxt "@item:inlistbox a picture of two eyes side by side, and the size of each eye"
++msgid "%1 × %2 (%3 × %4 per eye)"
++msgstr "%1 × %2 (片目あたり %3 × %4)"
++
++msgctxt "@info"
++msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
++msgstr "この画面の画像を電話またはヘッドセットに送るときのサイズで、両目を左右に並べたものです。上の解像度はデスクトップのもので、こちらは接続を通って送られるものだけに関わり、電話のパネルが表示できる大きさを超えることはありません。「自動」は画像をそのままの大きさで送り、パネルに収めるときだけ縮小します。"
+diff --git a/po/ko/kcm_kscreen.po b/po/ko/kcm_kscreen.po
+index 31aa528..f397f62 100644
+--- a/po/ko/kcm_kscreen.po
++++ b/po/ko/kcm_kscreen.po
+@@ -1442,3 +1442,18 @@ msgstr "이 화면에서는 3D가 활성화되어 있지 않습니다."
+ msgctxt "@action:button opens the Screensavers settings page"
+ msgid "Screensavers…"
+ msgstr "화면 보호기…"
++
++msgid "Transmission resolution:"
++msgstr "전송 해상도:"
++
++msgctxt "@item:inlistbox the size a phone's screen is sent at now, chosen automatically"
++msgid "Automatic (%1 × %2)"
++msgstr "자동 (%1 × %2)"
++
++msgctxt "@item:inlistbox a picture of two eyes side by side, and the size of each eye"
++msgid "%1 × %2 (%3 × %4 per eye)"
++msgstr "%1 × %2 (한쪽 눈당 %3 × %4)"
++
++msgctxt "@info"
++msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
++msgstr "이 화면의 영상을 휴대폰이나 헤드셋으로 보낼 때의 크기로, 두 눈을 나란히 놓은 것입니다. 위의 해상도는 데스크톱의 해상도이며, 이것은 연결을 통해 보내지는 것에만 해당하고 휴대폰 패널이 표시하는 크기를 넘지 않습니다. '자동'은 영상을 원래 크기로 보내고, 패널에 맞출 때만 줄입니다."
+diff --git a/po/pl/kcm_kscreen.po b/po/pl/kcm_kscreen.po
+index 5dac0c7..38229cf 100644
+--- a/po/pl/kcm_kscreen.po
++++ b/po/pl/kcm_kscreen.po
+@@ -1488,3 +1488,18 @@ msgstr "Tryb 3D nie jest aktywny na tym ekranie."
+ msgctxt "@action:button opens the Screensavers settings page"
+ msgid "Screensavers…"
+ msgstr "Wygaszacze ekranu…"
++
++msgid "Transmission resolution:"
++msgstr "Rozdzielczość transmisji:"
++
++msgctxt "@item:inlistbox the size a phone's screen is sent at now, chosen automatically"
++msgid "Automatic (%1 × %2)"
++msgstr "Sam określ (%1 × %2)"
++
++msgctxt "@item:inlistbox a picture of two eyes side by side, and the size of each eye"
++msgid "%1 × %2 (%3 × %4 per eye)"
++msgstr "%1 × %2 (%3 × %4 na oko)"
++
++msgctxt "@info"
++msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
++msgstr "Rozmiar, w jakim obraz tego ekranu jest wysyłany do telefonu lub gogli, oba oczy obok siebie. Powyższa rozdzielczość dotyczy pulpitu; ta dotyczy tylko tego, co przechodzi przez połączenie, i nigdy nie jest większa niż to, co pokazuje panel telefonu. Ustawienie „Sam określ” wysyła obraz w jego własnym rozmiarze, zmniejszonym tylko po to, by zmieścił się w panelu."
+diff --git a/po/pt_BR/kcm_kscreen.po b/po/pt_BR/kcm_kscreen.po
+index 928c958..83fae48 100644
+--- a/po/pt_BR/kcm_kscreen.po
++++ b/po/pt_BR/kcm_kscreen.po
+@@ -1336,3 +1336,18 @@ msgstr "O modo 3D não está ativo nesta tela."
+ msgctxt "@action:button opens the Screensavers settings page"
+ msgid "Screensavers…"
+ msgstr "Protetores de tela…"
++
++msgid "Transmission resolution:"
++msgstr "Resolução de transmissão:"
++
++msgctxt "@item:inlistbox the size a phone's screen is sent at now, chosen automatically"
++msgid "Automatic (%1 × %2)"
++msgstr "Automático (%1 × %2)"
++
++msgctxt "@item:inlistbox a picture of two eyes side by side, and the size of each eye"
++msgid "%1 × %2 (%3 × %4 per eye)"
++msgstr "%1 × %2 (%3 × %4 por olho)"
++
++msgctxt "@info"
++msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
++msgstr "O tamanho com que a imagem desta tela é enviada ao telefone ou ao headset, os dois olhos lado a lado. A resolução acima é a da área de trabalho; esta é apenas o que passa pela conexão, e nunca mais do que o painel do telefone mostra. Automático envia a imagem no seu próprio tamanho, reduzida apenas para caber no painel."
+diff --git a/po/zh_CN/kcm_kscreen.po b/po/zh_CN/kcm_kscreen.po
+index 4a8fc46..e26b544 100644
+--- a/po/zh_CN/kcm_kscreen.po
++++ b/po/zh_CN/kcm_kscreen.po
+@@ -1209,3 +1209,18 @@ msgstr "此屏幕尚未启用 3D。"
+ msgctxt "@action:button opens the Screensavers settings page"
+ msgid "Screensavers…"
+ msgstr "屏幕保护程序…"
++
++msgid "Transmission resolution:"
++msgstr "传输分辨率："
++
++msgctxt "@item:inlistbox the size a phone's screen is sent at now, chosen automatically"
++msgid "Automatic (%1 × %2)"
++msgstr "自动 (%1 × %2)"
++
++msgctxt "@item:inlistbox a picture of two eyes side by side, and the size of each eye"
++msgid "%1 × %2 (%3 × %4 per eye)"
++msgstr "%1 × %2 (每只眼 %3 × %4)"
++
++msgctxt "@info"
++msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
++msgstr "此屏幕画面发送到手机或头显时的尺寸，两只眼睛左右并排。上面的分辨率是桌面的分辨率；此项只决定通过连接传送的内容，且绝不超过手机面板能显示的尺寸。“自动”按画面自身的尺寸发送，仅在需要适应面板时缩小。"
+diff --git a/po/zh_TW/kcm_kscreen.po b/po/zh_TW/kcm_kscreen.po
+index 63e9d63..2b612aa 100644
+--- a/po/zh_TW/kcm_kscreen.po
++++ b/po/zh_TW/kcm_kscreen.po
+@@ -1308,3 +1308,18 @@ msgstr "此螢幕尚未啟用 3D。"
+ msgctxt "@action:button opens the Screensavers settings page"
+ msgid "Screensavers…"
+ msgstr "螢幕保護程式…"
++
++msgid "Transmission resolution:"
++msgstr "傳輸解析度："
++
++msgctxt "@item:inlistbox the size a phone's screen is sent at now, chosen automatically"
++msgid "Automatic (%1 × %2)"
++msgstr "自動 (%1 × %2)"
++
++msgctxt "@item:inlistbox a picture of two eyes side by side, and the size of each eye"
++msgid "%1 × %2 (%3 × %4 per eye)"
++msgstr "%1 × %2 (每隻眼 %3 × %4)"
++
++msgctxt "@info"
++msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
++msgstr "此螢幕畫面傳送到手機或頭戴裝置時的尺寸，兩眼左右並排。上方的解析度是桌面的解析度；此項只決定透過連線傳送的內容，且絕不超過手機面板能顯示的尺寸。「自動」以畫面本身的尺寸傳送，僅在需要符合面板時縮小。"

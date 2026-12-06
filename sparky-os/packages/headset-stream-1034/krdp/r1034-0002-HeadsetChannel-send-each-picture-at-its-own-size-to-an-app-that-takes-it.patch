@@ -1,0 +1,653 @@
+Description: HeadsetChannel: send each picture at its own size to an app that takes it, and tell every stop
+ The headset channel offered one picture size and kept it for the session:
+ a desktop mode or a transmission size that changed the encoder's picture
+ ended the phone's session ("the decoder changed the picture size").
+ .
+ The offer now carries the flag OfferAnySize (2). An app that answers
+ ReadyAnySize (flags 3) gets every frame with its own picture's size in the
+ header, a new size starting at a key frame; the size is read from the key
+ frame's SPS (ITU-T H.265 (01/2026), 7.3.2.2.1 and 7.3.3, cropped by the
+ conformance window of 7.4.3.2.1). Acknowledgements carry their frame's
+ header and are checked against the size sent with that sequence.
+ .
+ An app that answers Ready (every app before this one ignores the offer's
+ flags and answers 1) keeps the offered size; a picture of another size
+ stops HEVC with the reason and the graphics pipeline's H.264 goes on,
+ never a frame the app refuses. A changed panel size in configure() is
+ logged instead of failing the channel; a changed refresh still stops it.
+ Every fallback now logs its reason, including a stop the phone sends.
+ .
+ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ autotests/CMakeLists.txt          |   1 +
+ autotests/HeadsetPictureSamples.h |  18 +++
+ autotests/HeadsetPictureTest.cpp  |  76 ++++++++++
+ src/CMakeLists.txt                |   1 +
+ src/HeadsetChannel.cpp            |  89 ++++++++----
+ src/HeadsetChannel.h              |   9 +-
+ src/HeadsetPicture.h              | 232 ++++++++++++++++++++++++++++++
+ 7 files changed, 396 insertions(+), 30 deletions(-)
+ create mode 100644 autotests/HeadsetPictureSamples.h
+ create mode 100644 autotests/HeadsetPictureTest.cpp
+ create mode 100644 src/HeadsetPicture.h
+
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index 43f90ef3..98e6a5f0 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -19,6 +19,7 @@ if (BUILD_PLASMA_SESSION)
+ endif()
+ 
+ ecm_add_test(PanelBitrateTest.cpp TEST_NAME PanelBitrateTest LINK_LIBRARIES Qt::Test)
++ecm_add_test(HeadsetPictureTest.cpp TEST_NAME HeadsetPictureTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(InFlightWindowTest.cpp TEST_NAME InFlightWindowTest LINK_LIBRARIES Qt::Test)
+ 
+ ecm_add_test(VideoPriorityTest.cpp TEST_NAME VideoPriorityTest LINK_LIBRARIES Qt::Test)
+diff --git a/autotests/HeadsetPictureSamples.h b/autotests/HeadsetPictureSamples.h
+new file mode 100644
+index 00000000..a7eb95c9
+--- /dev/null
++++ b/autotests/HeadsetPictureSamples.h
+@@ -0,0 +1,18 @@
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++// Parameter sets (VPS, SPS, PPS) of one key frame at each size, encoded with x265 (FFmpeg libx265, testsrc).
++#pragma once
++#include <QByteArray>
++#include <utility>
++#include <vector>
++
++inline std::vector<std::pair<const char *, QByteArray>> headsetPictureSamples()
++{
++    return {
++        {"1920x1080", QByteArray("\x00\x00\x01\x40\x01\x0c\x01\xff\xff\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x7b\x95\x98\x09\x00\x00\x01\x42\x01\x01\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x7b\xa0\x03\xc0\x80\x10\xe5\x96\x56\x69\x24\xca\xf0\x16\x80\x80\x00\x00\x03\x00\x80\x00\x00\x1e\x04\x00\x00\x01\x44\x01\xc1\x72\xb4\x62\x40", 82)},
++        {"3840x1080", QByteArray("\x00\x00\x01\x40\x01\x0c\x01\xff\xff\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x96\x95\x98\x09\x00\x00\x01\x42\x01\x01\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x96\xa0\x01\xe0\x20\x04\x39\x65\x95\x9a\x49\x32\xbc\x05\xa0\x20\x00\x00\x03\x00\x20\x00\x00\x07\x81\x00\x00\x01\x44\x01\xc1\x72\xb4\x62\x40", 82)},
++        {"2560x720", QByteArray("\x00\x00\x01\x40\x01\x0c\x01\xff\xff\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x7b\x95\x98\x09\x00\x00\x01\x42\x01\x01\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x7b\xa0\x01\x40\x20\x0b\x45\x96\x56\x69\x24\xca\xf0\x16\x80\x80\x00\x00\x03\x00\x80\x00\x00\x1e\x04\x00\x00\x01\x44\x01\xc1\x72\xb4\x62\x40", 82)},
++        {"1280x1440", QByteArray("\x00\x00\x01\x40\x01\x0c\x01\xff\xff\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x7b\x95\x98\x09\x00\x00\x01\x42\x01\x01\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x7b\xa0\x02\x80\x80\x16\x85\x96\x56\x69\x24\xca\xf0\x16\x80\x80\x00\x00\x03\x00\x80\x00\x00\x1e\x04\x00\x00\x01\x44\x01\xc1\x72\xb4\x62\x40", 82)},
++        {"1266x1170", QByteArray("\x00\x00\x01\x40\x01\x0c\x01\xff\xff\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x7b\x95\x98\x09\x00\x00\x01\x42\x01\x01\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x7b\xa0\x02\x7c\x80\x12\x67\x24\x99\x65\x66\x92\x4c\xaf\x01\x68\x08\x00\x00\x03\x00\x08\x00\x00\x03\x01\xe0\x40\x00\x00\x01\x44\x01\xc1\x72\xb4\x62\x40", 85)},
++        {"1920x1080-444", QByteArray("\x00\x00\x01\x40\x01\x0c\x01\xff\xff\x04\x08\x00\x00\x03\x00\x9e\x08\x00\x00\x03\x00\x00\x7b\x95\x98\x09\x00\x00\x01\x42\x01\x01\x04\x08\x00\x00\x03\x00\x9e\x08\x00\x00\x03\x00\x00\x7b\x90\x00\x78\x10\x02\x1c\xb2\xca\xcd\x24\x99\x5e\x02\xd0\x10\x00\x00\x03\x00\x10\x00\x00\x03\x03\xc0\x80\x00\x00\x01\x44\x01\xc1\x72\x86\x0c\x46\x24", 83)},
++    };
++}
+diff --git a/autotests/HeadsetPictureTest.cpp b/autotests/HeadsetPictureTest.cpp
+new file mode 100644
+index 00000000..2e1bcd3a
+--- /dev/null
++++ b/autotests/HeadsetPictureTest.cpp
+@@ -0,0 +1,76 @@
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "../src/HeadsetPicture.h"
++#include "HeadsetPictureSamples.h"
++#include <QTest>
++
++using namespace KRdp;
++
++class HeadsetPictureTest : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    void readsTheCroppedSizeOfEachSample()
++    {
++        for (const auto &[name, data] : headsetPictureSamples()) {
++            const QString text = QString::fromLatin1(name).section(QLatin1Char('-'), 0, 0);
++            const QSize expected(text.section(QLatin1Char('x'), 0, 0).toInt(), text.section(QLatin1Char('x'), 1, 1).toInt());
++            const auto size = HevcPictureSize::read(data);
++            QVERIFY2(size.has_value(), name);
++            QCOMPARE(*size, expected);
++        }
++    }
++    void noSpsNoSize()
++    {
++        QVERIFY(!HevcPictureSize::read(QByteArray("\x00\x00\x01\x26\x01\xaf", 6)).has_value()); // an IDR slice only
++        QVERIFY(!HevcPictureSize::read(QByteArray()).has_value());
++        const QByteArray sps = headsetPictureSamples().front().second;
++        const qsizetype at = sps.indexOf(QByteArray("\x00\x00\x01\x42", 4));
++        QVERIFY(at >= 0);
++        QVERIFY(!HevcPictureSize::read(sps.left(at + 8)).has_value()); // cut short: no size, never a guess
++    }
++    void anAppThatTakesAnySizeGetsEachNewSizeAtAKeyFrame()
++    {
++        HeadsetPictures pictures;
++        pictures.offer(QSize(1920, 1080));
++        QVERIFY(pictures.ready(HeadsetPictures::ReadyAnySize));
++        auto next = pictures.next(true, QSize(1920, 1080));
++        QCOMPARE(next.size, QSize(1920, 1080));
++        pictures.sent(1, next.size);
++        next = pictures.next(false, std::nullopt);
++        QCOMPARE(next.size, QSize(1920, 1080));
++        pictures.sent(2, next.size);
++        next = pictures.next(true, QSize(3840, 1080));
++        QVERIFY(next.stop.isEmpty());
++        QCOMPARE(next.size, QSize(3840, 1080));
++        pictures.sent(3, next.size);
++        QVERIFY(pictures.acknowledged(1, QSize(1920, 1080)));
++        QVERIFY(!pictures.acknowledged(2, QSize(3840, 1080))); // an acknowledgement carries its own frame's size
++        QVERIFY(pictures.acknowledged(2, QSize(1920, 1080)));
++        QVERIFY(pictures.acknowledged(3, QSize(3840, 1080)));
++        QVERIFY(!pictures.acknowledged(4, QSize(3840, 1080)));
++        QVERIFY(!pictures.next(false, QSize(1280, 720)).stop.isEmpty()); // a new size outside a key frame stops HEVC
++    }
++    void anOlderAppKeepsTheOfferedSizeOrIsTold()
++    {
++        HeadsetPictures pictures;
++        pictures.offer(QSize(1920, 1080));
++        QVERIFY(pictures.ready(HeadsetPictures::Ready));
++        QVERIFY(!pictures.anySize());
++        QCOMPARE(pictures.next(true, QSize(1920, 1080)).size, QSize(1920, 1080));
++        const auto next = pictures.next(true, QSize(3840, 1080));
++        QVERIFY(next.size.isEmpty());
++        QVERIFY(next.stop.contains(QStringLiteral("3840x1080")));
++        QVERIFY(next.stop.contains(QStringLiteral("1920x1080")));
++    }
++    void readyFlagsNoOfferAllows()
++    {
++        HeadsetPictures pictures;
++        pictures.offer(QSize(1920, 1080));
++        QVERIFY(!pictures.ready(0));
++        QVERIFY(!pictures.ready(2));
++        QVERIFY(!pictures.ready(7));
++    }
++};
++
++QTEST_GUILESS_MAIN(HeadsetPictureTest)
++#include "HeadsetPictureTest.moc"
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 9eb50dde..7368d6f2 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -40,6 +40,7 @@ target_sources(KRdp PRIVATE
+     PortalSession.h
+     HeadsetChannel.cpp
+     HeadsetChannel.h
++    HeadsetPicture.h
+     VideoStream.cpp
+     VideoStream.h
+     Cursor.cpp
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index c8733d3f..846a116e 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -47,17 +47,32 @@ HANDLE HeadsetChannel::event() const
+ void HeadsetChannel::configure(const QSize &pixels, quint32 milliHz)
+ {
+     QMutexLocker lock(&m_mutex);
+-    if (m_state != New && (m_pixels != pixels || m_rate != milliHz)) {
+-        m_failed = true;
++    if (m_state != New && m_state != Disabled && m_rate != milliHz) {
++        failWith(QStringLiteral("the panel's refresh changed from %1 to %2 mHz during the session").arg(m_rate).arg(milliHz));
++    } else if (m_state != New && m_state != Disabled && m_pixels != pixels) {
++        // The pictures' own size is read from each key frame; the panel's new size is the reference of a later offer.
++        qCInfo(KRDP) << "Headset video: the panel's picture size changed from" << m_pixels << "to" << pixels
++                     << (m_pictures.anySize() ? "; the phone takes each new size at a key frame" : "; the phone's app takes only the size it was offered");
+     }
+     m_pixels = pixels;
+     m_rate = milliHz;
+ }
+ 
+-QByteArray HeadsetChannel::message(quint32 kind, quint32 sequence, quint32 flags, const QByteArray &data) const
++void HeadsetChannel::failWith(const QString &reason)
++{
++    if (!m_failed) {
++        m_failReason = reason;
++    }
++    m_failed = true;
++}
++
++QByteArray HeadsetChannel::message(quint32 kind, quint32 sequence, quint32 flags, const QByteArray &data, QSize size) const
+ {
+     QByteArray result(HeaderSize, '\0');
+-    const quint32 words[] = {1, kind, quint32(m_pixels.width()), quint32(m_pixels.height()), m_rate, sequence, flags, quint32(data.size()), 2};
++    if (size.isEmpty()) {
++        size = m_pixels;
++    }
++    const quint32 words[] = {1, kind, quint32(size.width()), quint32(size.height()), m_rate, sequence, flags, quint32(data.size()), 2};
+     for (size_t i = 0; i < std::size(words); ++i) {
+         qToLittleEndian(words[i], result.data() + i * 4);
+     }
+@@ -71,26 +86,26 @@ bool HeadsetChannel::write(const QByteArray &data)
+     return WTSVirtualChannelWrite(m_channel, const_cast<char *>(data.constData()), data.size(), &written) && written == data.size();
+ }
+ 
+-void HeadsetChannel::fallback()
++void HeadsetChannel::fallback(const QString &reason)
+ {
+     if (m_state == Disabled) {
+         return;
+     }
+     if (m_channel) {
+-        write(message(5));
++        write(message(5, 0, 0, {}, m_pictures.current()));
+     }
+     qCDebug(KRDP) << "Headset video counters: sent" << m_sent << "acknowledged" << m_acked << "queued" << m_queue.size();
+     m_state = Disabled;
+     m_queue.clear();
+     m_bytes = 0;
+     Q_EMIT hevcRequested(false);
+-    qCInfo(KRDP) << "Headset video: H.264 fallback";
++    qCInfo(KRDP) << "Headset video: H.264 fallback:" << reason;
+ }
+ 
+ void HeadsetChannel::fail()
+ {
+     QMutexLocker lock(&m_mutex);
+-    m_failed = true;
++    failWith(QStringLiteral("this computer's encoder cannot make HEVC Main"));
+     SetEvent(m_event);
+ }
+ 
+@@ -101,7 +116,7 @@ void HeadsetChannel::enqueue(const PipeWireEncodedStream::Packet &packet)
+         return;
+     }
+     if (packet.data().isEmpty() || packet.data().size() > MaxBytes - m_bytes || m_queue.size() >= 8) {
+-        m_failed = true;
++        failWith(packet.data().isEmpty() ? QStringLiteral("the encoder gave an empty access unit") : QStringLiteral("more than 8 access units or 8 MiB waited for the phone"));
+     } else {
+         m_queue.enqueue(packet);
+         m_bytes += packet.data().size();
+@@ -120,7 +135,7 @@ void HeadsetChannel::pump(HANDLE manager)
+         return;
+     }
+     if (m_failed) {
+-        fallback();
++        fallback(m_failReason);
+         return;
+     }
+     if (m_state == New) {
+@@ -134,14 +149,14 @@ void HeadsetChannel::pump(HANDLE manager)
+         }
+         if (size < sizeof(DWORD)) {
+             WTSFreeMemory(information);
+-            fallback();
++            fallback(QStringLiteral("the RDP session has no identifier"));
+             return;
+         }
+         const DWORD session = *reinterpret_cast<DWORD *>(information);
+         WTSFreeMemory(information);
+         m_channel = WTSVirtualChannelOpenEx(session, ChannelName, WTS_CHANNEL_OPTION_DYNAMIC);
+         if (!m_channel) {
+-            fallback();
++            fallback(QStringLiteral("the phone's app has no headset video channel"));
+             return;
+         }
+         m_state = Opening;
+@@ -156,16 +171,17 @@ void HeadsetChannel::pump(HANDLE manager)
+         }
+         if (!ready) {
+             if (m_deadline.elapsed() > 5000) {
+-                fallback();
++                fallback(QStringLiteral("the headset video channel did not open in 5 s"));
+             }
+             return;
+         }
+         m_state = Offered;
+         m_deadline.restart();
+         // The client sends its ready message only after this geometry/rate offer is
+-        // checked.
+-        if (!write(message(1))) {
+-            fallback();
++        // checked. OfferAnySize: an app that answers ReadyAnySize takes pictures of another size (HeadsetPicture.h).
++        m_pictures.offer(m_pixels);
++        if (!write(message(1, 0, HeadsetPictures::OfferAnySize))) {
++            fallback(QStringLiteral("the offer could not be written"));
+             return;
+         }
+     }
+@@ -175,54 +191,71 @@ void HeadsetChannel::pump(HANDLE manager)
+         auto word = [&](int index) {
+             return qFromLittleEndian<quint32>(buffer + index * 4);
+         };
+-        if (count != HeaderSize || word(0) != 1 || word(2) != quint32(m_pixels.width()) || word(3) != quint32(m_pixels.height()) || word(4) != m_rate || word(7)
+-            || word(8) != 2) {
+-            fallback();
++        const QSize size(int(word(2)), int(word(3)));
++        if (count != HeaderSize || word(0) != 1 || word(4) != m_rate || word(7) || word(8) != 2) {
++            fallback(QStringLiteral("the phone sent a malformed headset video message"));
+             return;
+         }
+         const auto kind = word(1);
+-        if (kind == 2 && m_state == Offered && word(5) == 0 && word(6) == 1) {
++        if (kind == 5) {
++            // The phone stopped HEVC: its app or its decoder could not take this picture (the app tells the person).
++            fallback(QStringLiteral("the phone stopped HEVC at %1x%2").arg(size.width()).arg(size.height()));
++            return;
++        }
++        if (kind == 2 && m_state == Offered && word(5) == 0 && size == m_pictures.offered() && m_pictures.ready(word(6))) {
+             m_state = Streaming;
+             m_deadline.restart();
+             Q_EMIT hevcRequested(true);
+-            qCInfo(KRDP) << "Headset video: live HEVC Main" << m_pixels << m_rate;
+-        } else if (kind == 4 && m_state == Streaming && word(5) == m_acked + 1 && word(5) <= m_sent && word(6) == 0) {
++            qCInfo(KRDP) << "Headset video: live HEVC Main" << m_pixels << m_rate << (m_pictures.anySize() ? "; the phone takes pictures of any size" : "; the phone takes this size only");
++        } else if (kind == 4 && m_state == Streaming && word(5) == m_acked + 1 && word(5) <= m_sent && word(6) == 0 && m_pictures.acknowledged(word(5), size)) {
+             m_acked = word(5);
+             if (m_acked <= 3 || m_acked % 300 == 0) {
+                 qCDebug(KRDP) << "Headset video progress: sent" << m_sent << "acknowledged" << m_acked << "queued" << m_queue.size();
+             }
+             m_deadline.restart();
+         } else {
+-            fallback();
++            fallback(QStringLiteral("an unexpected headset video message (kind %1, %2x%3, sequence %4) in state %5").arg(kind).arg(size.width()).arg(size.height()).arg(word(5)).arg(int(m_state)));
+             return;
+         }
+         count = 0;
+     }
+     if ((m_state == Offered && m_deadline.elapsed() > 5000) || (m_state == Streaming && (m_first || m_sent != m_acked) && m_deadline.elapsed() > (m_acked == 0 ? 5000 : 1000))) {
+-        fallback();
++        fallback(m_state == Offered ? QStringLiteral("the phone did not answer the offer in 5 s")
++                                    : QStringLiteral("the phone acknowledged no frame in %1 s").arg(m_acked == 0 ? 5 : 1));
+         return;
+     }
+     while (m_state == Streaming && m_sent - m_acked < 2 && !m_queue.isEmpty()) {
+         const auto packet = m_queue.dequeue();
+         m_bytes -= packet.data().size();
+         if (m_first && !packet.isKeyFrame()) {
+-            fallback();
++            fallback(QStringLiteral("the first access unit is not a key frame"));
+             return;
+         }
+         if (m_sent == UINT32_MAX) {
+-            fallback();
++            fallback(QStringLiteral("the frame counter is exhausted"));
+             return;
+         }
++        // The picture's own size, from the key frame's SPS: a new size goes to an app that takes it, or stops HEVC.
++        const auto next = m_pictures.next(packet.isKeyFrame(), packet.isKeyFrame() ? HevcPictureSize::read(packet.data()) : std::nullopt);
++        if (!next.stop.isEmpty()) {
++            fallback(next.stop);
++            return;
++        }
++        if (m_first ? next.size != m_pictures.offered() : next.size != m_lastSize) {
++            qCInfo(KRDP) << "Headset video: frame" << m_sent + 1 << "is" << next.size << "for a panel offered at" << m_pictures.offered();
++        }
++        m_lastSize = next.size;
+         if (m_sent == m_acked) {
+             m_deadline.restart();
+         }
+         m_network->startBandwidthMeasure();
+-        const bool sent = write(message(3, ++m_sent, packet.isKeyFrame() ? 1 : 0, packet.data())) && WTSVirtualChannelManagerCheckFileDescriptorEx(manager, FALSE);
++        const bool sent = write(message(3, ++m_sent, packet.isKeyFrame() ? 1 : 0, packet.data(), next.size)) && WTSVirtualChannelManagerCheckFileDescriptorEx(manager, FALSE);
+         m_network->stopBandwidthMeasure();
+         if (!sent) {
+-            fallback();
++            fallback(QStringLiteral("a frame could not be written"));
+             return;
+         }
++        m_pictures.sent(m_sent, next.size);
+         m_first = false;
+     }
+     if (m_state == Streaming && m_queue.isEmpty() && m_sent - m_acked < 2) {
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index 8df5f4bd..d5dc11dc 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #pragma once
+ 
++#include "HeadsetPicture.h"
+ #include <PipeWireEncodedStream>
+ #include <QElapsedTimer>
+ #include <QMutex>
+@@ -30,9 +31,10 @@ Q_SIGNALS:
+     void backpressure(bool paused);
+ 
+ private:
+-    QByteArray message(quint32 kind, quint32 sequence = 0, quint32 flags = 0, const QByteArray &data = {}) const;
++    QByteArray message(quint32 kind, quint32 sequence = 0, quint32 flags = 0, const QByteArray &data = {}, QSize size = {}) const;
+     bool write(const QByteArray &message);
+-    void fallback();
++    void fallback(const QString &reason);
++    void failWith(const QString &reason);
+     NetworkDetection *m_network;
+     QMutex m_mutex;
+     HANDLE m_event;
+@@ -47,6 +49,9 @@ private:
+     quint32 m_acked = 0;
+     QElapsedTimer m_deadline;
+     bool m_failed = false;
++    QString m_failReason;
++    HeadsetPictures m_pictures;
++    QSize m_lastSize;
+     bool m_first = true;
+ };
+ } // namespace KRdp
+diff --git a/src/HeadsetPicture.h b/src/HeadsetPicture.h
+new file mode 100644
+index 00000000..ec151882
+--- /dev/null
++++ b/src/HeadsetPicture.h
+@@ -0,0 +1,232 @@
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++
++#include <QByteArray>
++#include <QPair>
++#include <QQueue>
++#include <QSize>
++#include <QString>
++#include <optional>
++
++namespace KRdp
++{
++namespace HevcPictureSize
++{
++// Reads an RBSP: the emulation prevention bytes (0x000003) are skipped (ITU-T H.265 (01/2026), 7.4.2).
++class Bits
++{
++public:
++    Bits(const char *data, qsizetype size)
++        : m_data(reinterpret_cast<const quint8 *>(data))
++        , m_size(size)
++    {
++    }
++    bool ok() const
++    {
++        return !m_overrun;
++    }
++    quint32 bits(int count)
++    {
++        quint32 value = 0;
++        for (int i = 0; i < count; ++i) {
++            value = (value << 1) | bit();
++        }
++        return value;
++    }
++    void skip(int count)
++    {
++        for (int i = 0; i < count; ++i) {
++            bit();
++        }
++    }
++    // ue(v), 9.2: at most 31 leading zero bits.
++    quint32 ue()
++    {
++        int zeros = 0;
++        while (!bit()) {
++            if (m_overrun || ++zeros > 31) {
++                m_overrun = true;
++                return 0;
++            }
++        }
++        return zeros ? (quint32(1) << zeros) - 1 + bits(zeros) : 0;
++    }
++
++private:
++    quint32 bit()
++    {
++        if (m_bit == 0) {
++            if (m_zeros >= 2 && m_index < m_size && m_data[m_index] == 3) {
++                ++m_index;
++                m_zeros = 0;
++            }
++            if (m_index >= m_size) {
++                m_overrun = true;
++                return 0;
++            }
++            m_byte = m_data[m_index++];
++            m_zeros = m_byte == 0 ? m_zeros + 1 : 0;
++            m_bit = 8;
++        }
++        --m_bit;
++        return (m_byte >> m_bit) & 1;
++    }
++    const quint8 *m_data;
++    qsizetype m_size;
++    qsizetype m_index = 0;
++    int m_zeros = 0;
++    int m_bit = 0;
++    quint8 m_byte = 0;
++    bool m_overrun = false;
++};
++
++// The size of the pictures an access unit's sequence parameter set describes: pic_width_in_luma_samples and
++// pic_height_in_luma_samples less the conformance window (7.3.2.2.1, 7.4.3.2.1, SubWidthC and SubHeightC of
++// table 6-1), which is what a decoder outputs. Empty when the access unit (Annex B byte stream) has no SPS.
++inline std::optional<QSize> read(const QByteArray &accessUnit)
++{
++    const qsizetype size = accessUnit.size();
++    for (qsizetype i = 0; i + 3 < size; ++i) {
++        if (accessUnit[i] != 0 || accessUnit[i + 1] != 0 || accessUnit[i + 2] != 1) {
++            continue;
++        }
++        const qsizetype nal = i + 3;
++        if (nal + 2 >= size || ((quint8(accessUnit[nal]) >> 1) & 0x3f) != 33) { // nal_unit_type 33: SPS_NUT (table 7-1)
++            continue;
++        }
++        qsizetype end = nal + 2;
++        while (end + 2 < size && !(accessUnit[end] == 0 && accessUnit[end + 1] == 0 && (accessUnit[end + 2] == 1 || accessUnit[end + 2] == 0))) {
++            ++end;
++        }
++        if (end + 2 >= size) {
++            end = size;
++        }
++        Bits bits(accessUnit.constData() + nal + 2, end - nal - 2);
++        bits.skip(4); // sps_video_parameter_set_id
++        const quint32 subLayers = bits.bits(3); // sps_max_sub_layers_minus1
++        bits.skip(1); // sps_temporal_id_nesting_flag
++        // profile_tier_level(1, sps_max_sub_layers_minus1), 7.3.3: the general profile (88 bits) and level (8 bits).
++        bits.skip(96);
++        bool profilePresent[8] = {};
++        bool levelPresent[8] = {};
++        for (quint32 j = 0; j < subLayers; ++j) {
++            profilePresent[j] = bits.bits(1);
++            levelPresent[j] = bits.bits(1);
++        }
++        if (subLayers > 0) {
++            bits.skip(2 * (8 - int(subLayers))); // reserved_zero_2bits
++        }
++        for (quint32 j = 0; j < subLayers; ++j) {
++            bits.skip((profilePresent[j] ? 88 : 0) + (levelPresent[j] ? 8 : 0));
++        }
++        bits.ue(); // sps_seq_parameter_set_id
++        const quint32 chroma = bits.ue(); // chroma_format_idc
++        if (chroma == 3) {
++            bits.skip(1); // separate_colour_plane_flag
++        }
++        const quint32 width = bits.ue();
++        const quint32 height = bits.ue();
++        quint32 left = 0, right = 0, top = 0, bottom = 0;
++        if (bits.bits(1)) { // conformance_window_flag
++            left = bits.ue();
++            right = bits.ue();
++            top = bits.ue();
++            bottom = bits.ue();
++        }
++        const quint32 subWidth = (chroma == 1 || chroma == 2) ? 2 : 1;
++        const quint32 subHeight = chroma == 1 ? 2 : 1;
++        const quint64 cropX = quint64(subWidth) * (quint64(left) + right);
++        const quint64 cropY = quint64(subHeight) * (quint64(top) + bottom);
++        if (!bits.ok() || chroma > 3 || !width || !height || width > 16888 || height > 16888 || cropX >= width || cropY >= height) {
++            return std::nullopt;
++        }
++        return QSize(int(width - cropX), int(height - cropY));
++    }
++    return std::nullopt;
++}
++}
++
++// The picture sizes on the headset channel (org.sparky.Headset.Video1). The offer carries the size the computer
++// expects to send; with the offer's flag OfferAnySize an app that answers ReadyAnySize takes pictures of another size,
++// each new size starting at a key frame, and every frame's header carries its own picture's size. An app that answers
++// only Ready keeps the offered size for the whole session: a picture of another size stops HEVC with the reason (the
++// graphics pipeline's H.264 goes on), never a frame the app would refuse.
++class HeadsetPictures
++{
++public:
++    static constexpr quint32 OfferAnySize = 2;
++    static constexpr quint32 Ready = 1;
++    static constexpr quint32 ReadyAnySize = 3;
++
++    void offer(const QSize &size)
++    {
++        m_offered = size;
++        m_current = size;
++        m_anySize = false;
++        m_inFlight.clear();
++    }
++    // The app's ready flags; false for flags no offer allows.
++    bool ready(quint32 flags)
++    {
++        if (flags != Ready && flags != ReadyAnySize) {
++            return false;
++        }
++        m_anySize = flags == ReadyAnySize;
++        return true;
++    }
++    bool anySize() const
++    {
++        return m_anySize;
++    }
++    QSize offered() const
++    {
++        return m_offered;
++    }
++    QSize current() const
++    {
++        return m_current;
++    }
++    struct Next {
++        QSize size; // the size the frame's header carries
++        QString stop; // when not empty: HEVC stops, with this reason
++    };
++    // PICTURE is the size the access unit's own SPS gives (key frames carry one), empty when it has none.
++    Next next(bool keyFrame, const std::optional<QSize> &picture)
++    {
++        if (picture && *picture != m_current) {
++            const QString size = QStringLiteral("%1x%2").arg(picture->width()).arg(picture->height());
++            if (!keyFrame) {
++                return {{}, QStringLiteral("the picture changed to %1 outside a key frame").arg(size)};
++            }
++            if (!m_anySize) {
++                return {{},
++                        QStringLiteral("the picture changed to %1 and the phone's app takes only the %2x%3 it was offered (a newer app takes any size)")
++                            .arg(size)
++                            .arg(m_offered.width())
++                            .arg(m_offered.height())};
++            }
++            m_current = *picture;
++        }
++        return {m_current, {}};
++    }
++    void sent(quint32 sequence, const QSize &size)
++    {
++        m_inFlight.enqueue({sequence, size});
++    }
++    // An acknowledgement carries the header of the frame it acknowledges, its size included.
++    bool acknowledged(quint32 sequence, const QSize &size)
++    {
++        if (m_inFlight.isEmpty() || m_inFlight.head().first != sequence || m_inFlight.head().second != size) {
++            return false;
++        }
++        m_inFlight.dequeue();
++        return true;
++    }
++
++private:
++    QSize m_offered;
++    QSize m_current;
++    bool m_anySize = false;
++    QQueue<QPair<quint32, QSize>> m_inFlight;
++};
++}

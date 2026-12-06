@@ -1,0 +1,134 @@
+Description: HeadsetChannel: read the phone's reason in its stop, and log it
+ An app that takes any size (it answered ReadyAnySize to an offer with
+ OfferAnySize) may carry its reason after the stop's header (kind 5): UTF-8 of
+ at most 1024 bytes, what was asked and what the phone takes. The channel reads
+ messages of up to the header and that reason, accepts a payload on a stop only,
+ turns control characters into spaces and logs "the phone stopped HEVC at WxH:
+ REASON". Before, such a stop was "a malformed headset video message". Every
+ other message is the header alone, as before; an older app's stop is the
+ header alone and is logged as before.
+ .
+ Tests: HeadsetPictureTest (the shape of each message from the phone, the
+ reason as text for the log), GCC 16 and clang 21.
+ .
+ Row 1034, continuation 8.
+ .
+ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ autotests/HeadsetPictureTest.cpp | 27 +++++++++++++++++++++++++++
+ src/HeadsetChannel.cpp           | 12 +++++++++---
+ src/HeadsetPicture.h             | 24 ++++++++++++++++++++++++
+ 3 files changed, 60 insertions(+), 3 deletions(-)
+
+diff --git a/autotests/HeadsetPictureTest.cpp b/autotests/HeadsetPictureTest.cpp
+index 2e1bcd3a..14da698a 100644
+--- a/autotests/HeadsetPictureTest.cpp
++++ b/autotests/HeadsetPictureTest.cpp
+@@ -70,6 +70,33 @@ private Q_SLOTS:
+         QVERIFY(!pictures.ready(2));
+         QVERIFY(!pictures.ready(7));
+     }
++    void aStopMayCarryItsReasonAndNothingElseMay()
++    {
++        // An older app's stop, and every other message: the header alone.
++        QVERIFY(HeadsetPictures::fromPhone(5, 0, 36, 36));
++        QVERIFY(HeadsetPictures::fromPhone(2, 0, 36, 36));
++        QVERIFY(HeadsetPictures::fromPhone(4, 0, 36, 36));
++        // A newer app's stop with its reason.
++        QVERIFY(HeadsetPictures::fromPhone(5, 60, 96, 36));
++        QVERIFY(HeadsetPictures::fromPhone(5, HeadsetPictures::MaxStopReason, 36 + HeadsetPictures::MaxStopReason, 36));
++        // A payload anywhere else, a reason over the limit, or a count that disagrees with the header.
++        QVERIFY(!HeadsetPictures::fromPhone(2, 4, 40, 36));
++        QVERIFY(!HeadsetPictures::fromPhone(4, 4, 40, 36));
++        QVERIFY(!HeadsetPictures::fromPhone(5, HeadsetPictures::MaxStopReason + 1, 37 + HeadsetPictures::MaxStopReason, 36));
++        QVERIFY(!HeadsetPictures::fromPhone(5, 60, 95, 36));
++        QVERIFY(!HeadsetPictures::fromPhone(5, 0, 37, 36));
++        QVERIFY(!HeadsetPictures::fromPhone(5, 10, 30, 36));
++    }
++    void theStopsReasonIsTextForTheLog()
++    {
++        const QByteArray reason("No HEVC Main decoder for 3840x2160 at 60000 mHz; this phone's HEVC decoder takes up to 1920x1088");
++        QCOMPARE(HeadsetPictures::stopReason(reason), QString::fromUtf8(reason));
++        QCOMPARE(HeadsetPictures::stopReason(QByteArray("line\none\r\x1b[2Jtwo\x07")), QStringLiteral("line one [2Jtwo"));
++        QCOMPARE(HeadsetPictures::stopReason(QByteArray()), QString());
++        // Invalid UTF-8 is replaced, never passed on.
++        QVERIFY(HeadsetPictures::stopReason(QByteArray("a\xff\xfe" "b")).startsWith(QLatin1Char('a')));
++        QCOMPARE(HeadsetPictures::stopReason(QByteArray(4000, 'x')).size(), qsizetype(HeadsetPictures::MaxStopReason));
++    }
+ };
+ 
+ QTEST_GUILESS_MAIN(HeadsetPictureTest)
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index 846a116e..9e073b80 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -185,21 +185,27 @@ void HeadsetChannel::pump(HANDLE manager)
+             return;
+         }
+     }
+-    char buffer[HeaderSize + 1];
++    char buffer[HeaderSize + HeadsetPictures::MaxStopReason + 1];
+     ULONG count = 0;
+     while (WTSVirtualChannelRead(m_channel, 0, buffer, sizeof(buffer), &count) && count) {
+         auto word = [&](int index) {
+             return qFromLittleEndian<quint32>(buffer + index * 4);
+         };
+         const QSize size(int(word(2)), int(word(3)));
+-        if (count != HeaderSize || word(0) != 1 || word(4) != m_rate || word(7) || word(8) != 2) {
++        if (count < HeaderSize || word(0) != 1 || word(4) != m_rate || word(8) != 2
++            || !HeadsetPictures::fromPhone(word(1), word(7), qsizetype(count), qsizetype(HeaderSize))) {
+             fallback(QStringLiteral("the phone sent a malformed headset video message"));
+             return;
+         }
+         const auto kind = word(1);
+         if (kind == 5) {
+             // The phone stopped HEVC: its app or its decoder could not take this picture (the app tells the person).
+-            fallback(QStringLiteral("the phone stopped HEVC at %1x%2").arg(size.width()).arg(size.height()));
++            // An app that takes any size says why, with what it takes.
++            const QString reason = HeadsetPictures::stopReason(QByteArray(buffer + HeaderSize, int(count - HeaderSize)));
++            fallback(QStringLiteral("the phone stopped HEVC at %1x%2%3")
++                         .arg(size.width())
++                         .arg(size.height())
++                         .arg(reason.isEmpty() ? QString() : QStringLiteral(": ") + reason));
+             return;
+         }
+         if (kind == 2 && m_state == Offered && word(5) == 0 && size == m_pictures.offered() && m_pictures.ready(word(6))) {
+diff --git a/src/HeadsetPicture.h b/src/HeadsetPicture.h
+index ec151882..a9e90128 100644
+--- a/src/HeadsetPicture.h
++++ b/src/HeadsetPicture.h
+@@ -157,6 +157,30 @@ public:
+     static constexpr quint32 OfferAnySize = 2;
+     static constexpr quint32 Ready = 1;
+     static constexpr quint32 ReadyAnySize = 3;
++    // The phone's stop (kind 5) after an offer with OfferAnySize may carry its reason after the header: UTF-8 text of at
++    // most MaxStopReason bytes, what it was asked and what it takes. Every other message, and every stop of an older
++    // app, is the header alone.
++    static constexpr quint32 MaxStopReason = 1024;
++
++    // Whether a message from the phone of COUNT bytes, whose header names KIND and PAYLOAD bytes, has its shape.
++    static bool fromPhone(quint32 kind, quint32 payload, qsizetype count, qsizetype headerSize)
++    {
++        if (kind == 5 && payload <= MaxStopReason) {
++            return count == headerSize + qsizetype(payload);
++        }
++        return payload == 0 && count == headerSize;
++    }
++    // The phone's reason as the computer's log shows it: control characters dropped, invalid UTF-8 replaced.
++    static QString stopReason(const QByteArray &payload)
++    {
++        QString text = QString::fromUtf8(payload.left(MaxStopReason));
++        for (QChar &c : text) {
++            if (c.category() == QChar::Other_Control || c.category() == QChar::Other_Format) {
++                c = QLatin1Char(' ');
++            }
++        }
++        return text.simplified();
++    }
+ 
+     void offer(const QSize &size)
+     {
