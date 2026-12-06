@@ -17,3 +17,9 @@ Display Settings (`kcm_kscreen`) is KDE's page; the edition adds the 3D modes, t
 
 `prepare-source-17.sh PUBLISHED_16_DIR OUT TOOLKIT` takes the published +16 closure and adds `overlay-stereo3d17/`: the page of a screen the compositor can choose a mode for has Automatic first in its resolution list (the default; any other resolution ends it), and a screen sent over a link has a Transmission resolution beside it (Automatic, or the panel's size at 1, 3/4, 2/3, 1/2 and 1/3, never above the panel), translated in the ten languages by `kscreen-transmission-resolution.po.patch`.
 It Build-Depends on and depends on libkscreen +stereo3d13 and checks `HAVE_KSCREEN_TRANSMISSION_SIZE` at configure time; `build-17.sh` takes libkscreen +13 and the protocol +15 as EXTRA.
+
+## A phone's or headset's labels (+stereo3d18, row 1034)
+
+`prepare-source-18.sh STAGED_17_DIR OUT TOOLKIT` takes the staged +17 closure and adds `overlay-stereo3d18/`: on the page of a screen the compositor chooses a mode for, a resolution whose modes put two eyes side by side reads "3840 × 1080 (1920 × 1080 per eye)", as the transmission resolution does, and a size with a plain mode as well reads "1920 × 1080 (16:9, in 3D 960 × 1080 per eye)"; its split-eye refresh entry reads "60.00 Hz (3D side by side, one eye on each half of the screen)" instead of asking to turn the display's 3D on by hand.
+An ordinary screen keeps its labels (test `headsetlabels`); the two new strings are translated by `kscreen-headset-labels.po.patch`.
+`build-18.sh` takes the staged +17 binaries as PREVIOUS and libkscreen +13 and the protocol +15 as EXTRA.

@@ -1,0 +1,166 @@
+From 10fa555457a34559954c40ae25168af70ece09e9 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 19:10:39 -0300
+Subject: [PATCH] po: a phone's or headset's labels in nine languages (row
+ 1034; carried as the recipe's .po.patch)
+
+Assisted-by: Claude Opus 5.5
+---
+ po/de/kcm_kscreen.po    | 8 ++++++++
+ po/es/kcm_kscreen.po    | 8 ++++++++
+ po/fr/kcm_kscreen.po    | 8 ++++++++
+ po/ja/kcm_kscreen.po    | 8 ++++++++
+ po/ko/kcm_kscreen.po    | 8 ++++++++
+ po/pl/kcm_kscreen.po    | 8 ++++++++
+ po/pt_BR/kcm_kscreen.po | 8 ++++++++
+ po/zh_CN/kcm_kscreen.po | 8 ++++++++
+ po/zh_TW/kcm_kscreen.po | 8 ++++++++
+ 9 files changed, 72 insertions(+)
+
+diff --git a/po/de/kcm_kscreen.po b/po/de/kcm_kscreen.po
+index c156559..3684e1a 100644
+--- a/po/de/kcm_kscreen.po
++++ b/po/de/kcm_kscreen.po
+@@ -1369,3 +1369,11 @@ msgstr "%1 × %2 (%3 × %4 pro Auge)"
+ msgctxt "@info"
+ msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
+ msgstr "Die Größe, in der das Bild dieses Bildschirms an das Telefon oder Headset gesendet wird, beide Augen nebeneinander. Die Auflösung oben ist die des Desktops; diese betrifft nur das, was über die Verbindung geht, und nie mehr, als das Display des Telefons zeigt. Automatisch sendet das Bild in seiner eigenen Größe, nur verkleinert, damit es auf das Display passt."
++
++msgctxt "@item:inlistbox refresh rate of a phone's or headset's 3D mode; %1 is the rate"
++msgid "%1 (3D side by side, one eye on each half of the screen)"
++msgstr "%1 (3D Side-by-Side, ein Auge auf jeder Hälfte des Bildschirms)"
++
++msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
++msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
++msgstr "%1 × %2 (%3:%4, in 3D %5 × %6 pro Auge)"
+diff --git a/po/es/kcm_kscreen.po b/po/es/kcm_kscreen.po
+index ec153b1..1412aeb 100644
+--- a/po/es/kcm_kscreen.po
++++ b/po/es/kcm_kscreen.po
+@@ -1264,3 +1264,11 @@ msgstr "%1 × %2 (%3 × %4 por ojo)"
+ msgctxt "@info"
+ msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
+ msgstr "El tamaño con el que se envía la imagen de esta pantalla al teléfono o al visor, los dos ojos uno al lado del otro. La resolución de arriba es la del escritorio; esta es solo lo que viaja por la conexión, y nunca más de lo que muestra el panel del teléfono. Automática envía la imagen a su propio tamaño, reducida solo para que quepa en el panel."
++
++msgctxt "@item:inlistbox refresh rate of a phone's or headset's 3D mode; %1 is the rate"
++msgid "%1 (3D side by side, one eye on each half of the screen)"
++msgstr "%1 (3D lado a lado, un ojo en cada mitad de la pantalla)"
++
++msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
++msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
++msgstr "%1 × %2 (%3:%4, en 3D %5 × %6 por ojo)"
+diff --git a/po/fr/kcm_kscreen.po b/po/fr/kcm_kscreen.po
+index 78d0734..d567a1e 100644
+--- a/po/fr/kcm_kscreen.po
++++ b/po/fr/kcm_kscreen.po
+@@ -1519,3 +1519,11 @@ msgstr "%1 × %2 (%3 × %4 par œil)"
+ msgctxt "@info"
+ msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
+ msgstr "La taille à laquelle l'image de cet écran est envoyée au téléphone ou au casque, les deux yeux côte à côte. La résolution ci-dessus est celle du bureau ; celle-ci n'est que ce qui passe par la liaison, et jamais plus que ce que montre l'écran du téléphone. Automatique envoie l'image à sa propre taille, réduite seulement pour tenir dans l'écran."
++
++msgctxt "@item:inlistbox refresh rate of a phone's or headset's 3D mode; %1 is the rate"
++msgid "%1 (3D side by side, one eye on each half of the screen)"
++msgstr "%1 (3D côte à côte, un œil sur chaque moitié de l'écran)"
++
++msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
++msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
++msgstr "%1 × %2 (%3:%4, en 3D %5 × %6 par œil)"
+diff --git a/po/ja/kcm_kscreen.po b/po/ja/kcm_kscreen.po
+index 491f513..afe2404 100644
+--- a/po/ja/kcm_kscreen.po
++++ b/po/ja/kcm_kscreen.po
+@@ -1252,3 +1252,11 @@ msgstr "%1 × %2 (片目あたり %3 × %4)"
+ msgctxt "@info"
+ msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
+ msgstr "この画面の画像を電話またはヘッドセットに送るときのサイズで、両目を左右に並べたものです。上の解像度はデスクトップのもので、こちらは接続を通って送られるものだけに関わり、電話のパネルが表示できる大きさを超えることはありません。「自動」は画像をそのままの大きさで送り、パネルに収めるときだけ縮小します。"
++
++msgctxt "@item:inlistbox refresh rate of a phone's or headset's 3D mode; %1 is the rate"
++msgid "%1 (3D side by side, one eye on each half of the screen)"
++msgstr "%1 (3D サイドバイサイド、画面の左右半分に片目ずつ)"
++
++msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
++msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
++msgstr "%1 × %2 (%3:%4、3D では片目あたり %5 × %6)"
+diff --git a/po/ko/kcm_kscreen.po b/po/ko/kcm_kscreen.po
+index f397f62..9411529 100644
+--- a/po/ko/kcm_kscreen.po
++++ b/po/ko/kcm_kscreen.po
+@@ -1457,3 +1457,11 @@ msgstr "%1 × %2 (한쪽 눈당 %3 × %4)"
+ msgctxt "@info"
+ msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
+ msgstr "이 화면의 영상을 휴대폰이나 헤드셋으로 보낼 때의 크기로, 두 눈을 나란히 놓은 것입니다. 위의 해상도는 데스크톱의 해상도이며, 이것은 연결을 통해 보내지는 것에만 해당하고 휴대폰 패널이 표시하는 크기를 넘지 않습니다. '자동'은 영상을 원래 크기로 보내고, 패널에 맞출 때만 줄입니다."
++
++msgctxt "@item:inlistbox refresh rate of a phone's or headset's 3D mode; %1 is the rate"
++msgid "%1 (3D side by side, one eye on each half of the screen)"
++msgstr "%1 (3D 사이드 바이 사이드, 화면 절반마다 한쪽 눈)"
++
++msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
++msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
++msgstr "%1 × %2 (%3:%4, 3D에서는 한쪽 눈당 %5 × %6)"
+diff --git a/po/pl/kcm_kscreen.po b/po/pl/kcm_kscreen.po
+index 38229cf..4a1c752 100644
+--- a/po/pl/kcm_kscreen.po
++++ b/po/pl/kcm_kscreen.po
+@@ -1503,3 +1503,11 @@ msgstr "%1 × %2 (%3 × %4 na oko)"
+ msgctxt "@info"
+ msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
+ msgstr "Rozmiar, w jakim obraz tego ekranu jest wysyłany do telefonu lub gogli, oba oczy obok siebie. Powyższa rozdzielczość dotyczy pulpitu; ta dotyczy tylko tego, co przechodzi przez połączenie, i nigdy nie jest większa niż to, co pokazuje panel telefonu. Ustawienie „Sam określ” wysyła obraz w jego własnym rozmiarze, zmniejszonym tylko po to, by zmieścił się w panelu."
++
++msgctxt "@item:inlistbox refresh rate of a phone's or headset's 3D mode; %1 is the rate"
++msgid "%1 (3D side by side, one eye on each half of the screen)"
++msgstr "%1 (3D obok siebie, jedno oko na każdej połowie ekranu)"
++
++msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
++msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
++msgstr "%1 × %2 (%3:%4, w 3D %5 × %6 na oko)"
+diff --git a/po/pt_BR/kcm_kscreen.po b/po/pt_BR/kcm_kscreen.po
+index 83fae48..33c03b7 100644
+--- a/po/pt_BR/kcm_kscreen.po
++++ b/po/pt_BR/kcm_kscreen.po
+@@ -1351,3 +1351,11 @@ msgstr "%1 × %2 (%3 × %4 por olho)"
+ msgctxt "@info"
+ msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
+ msgstr "O tamanho com que a imagem desta tela é enviada ao telefone ou ao headset, os dois olhos lado a lado. A resolução acima é a da área de trabalho; esta é apenas o que passa pela conexão, e nunca mais do que o painel do telefone mostra. Automático envia a imagem no seu próprio tamanho, reduzida apenas para caber no painel."
++
++msgctxt "@item:inlistbox refresh rate of a phone's or headset's 3D mode; %1 is the rate"
++msgid "%1 (3D side by side, one eye on each half of the screen)"
++msgstr "%1 (3D lado a lado, um olho em cada metade da tela)"
++
++msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
++msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
++msgstr "%1 × %2 (%3:%4, em 3D %5 × %6 por olho)"
+diff --git a/po/zh_CN/kcm_kscreen.po b/po/zh_CN/kcm_kscreen.po
+index e26b544..877d9ef 100644
+--- a/po/zh_CN/kcm_kscreen.po
++++ b/po/zh_CN/kcm_kscreen.po
+@@ -1224,3 +1224,11 @@ msgstr "%1 × %2 (每只眼 %3 × %4)"
+ msgctxt "@info"
+ msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
+ msgstr "此屏幕画面发送到手机或头显时的尺寸，两只眼睛左右并排。上面的分辨率是桌面的分辨率；此项只决定通过连接传送的内容，且绝不超过手机面板能显示的尺寸。“自动”按画面自身的尺寸发送，仅在需要适应面板时缩小。"
++
++msgctxt "@item:inlistbox refresh rate of a phone's or headset's 3D mode; %1 is the rate"
++msgid "%1 (3D side by side, one eye on each half of the screen)"
++msgstr "%1 (3D 并排，屏幕每一半显示一只眼)"
++
++msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
++msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
++msgstr "%1 × %2 (%3:%4，3D 下每只眼 %5 × %6)"
+diff --git a/po/zh_TW/kcm_kscreen.po b/po/zh_TW/kcm_kscreen.po
+index 2b612aa..b64b1ca 100644
+--- a/po/zh_TW/kcm_kscreen.po
++++ b/po/zh_TW/kcm_kscreen.po
+@@ -1323,3 +1323,11 @@ msgstr "%1 × %2 (每隻眼 %3 × %4)"
+ msgctxt "@info"
+ msgid "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel."
+ msgstr "此螢幕畫面傳送到手機或頭戴裝置時的尺寸，兩眼左右並排。上方的解析度是桌面的解析度；此項只決定透過連線傳送的內容，且絕不超過手機面板能顯示的尺寸。「自動」以畫面本身的尺寸傳送，僅在需要符合面板時縮小。"
++
++msgctxt "@item:inlistbox refresh rate of a phone's or headset's 3D mode; %1 is the rate"
++msgid "%1 (3D side by side, one eye on each half of the screen)"
++msgstr "%1 (3D 並排，螢幕每一半顯示一隻眼)"
++
++msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
++msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
++msgstr "%1 × %2 (%3:%4，3D 下每隻眼 %5 × %6)"
+-- 
+2.53.0
+
