@@ -3,7 +3,7 @@
 	dh $@ --buildsystem=cmake
 
 # New entry points in 0.2.2 (media_gpu_route_decoder_said, media_gpu_route_other_gpu,
-# media_gpu_route_copy_back_off_text) and 0.2.4 (media_gpu_route_players; copy-back on by default):
-# callers built against them need this version.
+# media_gpu_route_copy_back_off_text), 0.2.4 (media_gpu_route_players; copy-back on by default) and 0.2.6
+# (media_gpu_route_decoder_told: no GPU of the computer decodes the video): callers built against them need this version.
 override_dh_makeshlibs:
-	dh_makeshlibs -V 'libmedia-gpu-route0 (>= 0.2.4)'
+	dh_makeshlibs -V 'libmedia-gpu-route0 (>= 0.2.6)'

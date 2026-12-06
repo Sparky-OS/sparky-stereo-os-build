@@ -1,3 +1,21 @@
+media-gpu-route (0.2.6) unstable; urgency=medium
+
+  * A video no GPU of this computer can decode in hardware is said,
+    naming its codec, in the edition's ten languages: "No GPU of this
+    computer can decode this AV1 video in hardware, so it is decoded in
+    software." (queue row 642). Before, the answer was software with no
+    text, so a player decoded such a video in software and said nothing
+    (VLC Stereo with an AV1 film on a computer whose GPUs have no AV1
+    decoder). media_gpu_route_decoder_said gives the text; the new
+    media_gpu_route_decoder_told gives the same answer and tells this case
+    apart from a choice the person made, so a player says it once in a
+    session and logs it for every video. media-gpu-route-query --decoder
+    prints "no-gpu" after its software result. Tests: no-gpu-text (the
+    ten languages, the codec names) and no-gpu (a 14-bit H.264 video on
+    every computer, an AV1 video with AV1=1 where no GPU decodes it).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 06 Dec 2026 22:30:00 +0000
+
 media-gpu-route (0.2.5) unstable; urgency=medium
 
   * Knowing which GPU players use opens no other GPU (queue row 642, found

@@ -80,6 +80,14 @@ int media_gpu_route_decoder(const struct media_gpu_video *video, struct media_gp
  * opened only when it cannot decode the video and Decode on another GPU is allowed. */
 int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media_gpu_frames frames,
                                  struct media_gpu_decoder *decoder, char *text, size_t size);
+/* 0.2.6. As media_gpu_route_decoder_said, and *NO_GPU (when not NULL) is 1 when no GPU of this computer decodes the
+ * video in hardware, 0 otherwise. TEXT then says so and names the codec ("No GPU of this computer can decode this AV1
+ * video in hardware, so it is decoded in software."); since 0.2.6 media_gpu_route_decoder_said gives that text too.
+ * It is a fact of the computer, not a choice the person can change, so a player tells it once in a session and logs
+ * it for every video; the other reasons go with each video. A copying caller whose copying back is turned off gets
+ * software with no text and *NO_GPU 0, as before: no GPU was asked. */
+int media_gpu_route_decoder_told(const struct media_gpu_video *video, enum media_gpu_frames frames,
+                                 struct media_gpu_decoder *decoder, char *text, size_t size, int *no_gpu);
 /* Whether a caller that copies its pictures back may decode on another GPU when the GPU the Graphics
  * page names for players cannot decode the video: MEDIA_GPU_ROUTE_OTHER_GPU, else OtherGpu in group
  * [Decoding] of sparky-stereo-graphicsrc (the person's file over the machine's), else not. Return 1
