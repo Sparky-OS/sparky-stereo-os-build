@@ -1,0 +1,280 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 18:40:00 -0300
+Subject: [PATCH] EDITION ONLY: VLC's own hardware modules first, and say why a
+ film is decoded in software
+
+The automatic decoder choice (avcodec-hw "any") asked libmedia-gpu-route for the
+copy-back path first and went straight to software when copying back was not
+allowed, which is the default on every machine without a measured record: VLC's
+own VA-API and VDPAU modules, whose pictures the OpenGL output takes where the
+GPU decoded them, were never tried, and nothing was said. Measured in the
+edition's rig (queue row 642, 2026-12-06, a 3840x2160 HEVC Main 10 film): on
+AMD Renoir (radeonsi) VLC Stereo took 86.6 % of a processor core in software
+and 9.6 % with VLC's own VA-API module and glconv_vaapi_wl.
+
+Now the automatic choice tries VLC's own modules first, then the copy-back path
+where copying back is allowed (the person's choice on the Graphics page or the
+machine's measured record), then software: libmedia-gpu-route's order (import,
+software, copy-back by choice). When hardware formats were offered and the film
+is decoded in software because copying back is off, or on another GPU than the
+one chosen for players, or not on that GPU for a reason the library gives, the
+reason in the person's language (libmedia-gpu-route's words) goes to the log and
+to the input's "decoding-said", and the Qt interface shows it once on the picture
+for eight seconds (Daniel, 2026-11-01: "nothing we do should silently fail or
+have a fall back - either it works or not and the user must know").
+An explicit decoder choice of the person keeps its meaning.
+
+Assisted-by: Claude Opus 5.5
+---
+--- a/modules/codec/avcodec/video.c
++++ b/modules/codec/avcodec/video.c
+@@ -90,6 +90,7 @@
+     /* for direct rendering */
+     bool        b_direct_rendering;
+     bool        b_hw_copy;
++    bool        b_decoding_said;
+     atomic_bool b_dr_failure;
+ 
+     /* Hack to force display of still pictures */
+@@ -2000,6 +2001,65 @@
+     return ret;
+ }
+ 
++#ifdef HAVE_MEDIA_GPU_ROUTE
++/* Why this film is not decoded by the hardware decoder of the GPU chosen for players, in the person's language:
++ * written to the log and handed to the interface (the input's "decoding-said"), which shows it once on the picture.
++ * Nothing changes decoder or GPU without telling (Daniel, 2026-11-01: "either it works or not and the user must know"). */
++static void SayDecoding(decoder_t *dec, const char *text)
++{
++    decoder_sys_t *sys = dec->p_sys;
++    if (text == NULL || text[0] == '\0' || sys->b_decoding_said)
++        return;
++    sys->b_decoding_said = true;
++    msg_Warn(dec, "%s", text);
++    vlc_object_t *input = dec->obj.parent;
++    if (input == NULL)
++        return;
++    var_Create(input, "decoding-said", VLC_VAR_STRING);
++    var_SetString(input, "decoding-said", text);
++}
++
++/* media_gpu_route_av() with the reason: the same source description (media-gpu-route-ffmpeg.h), asked once through
++ * media_gpu_route_decoder_said(), which gives the text media_gpu_route_av() only writes to the standard error. */
++static int RouteDecoder(const AVCodecContext *ctx, enum AVPixelFormat format,
++                        struct media_gpu_decoder *decoder, char *text, size_t size)
++{
++    struct media_gpu_video video;
++    memset(&video, 0, sizeof(video));
++    text[0] = '\0';
++    switch (ctx->codec_id)
++    {
++        case AV_CODEC_ID_H264: video.codec = MEDIA_GPU_CODEC_H264; break;
++        case AV_CODEC_ID_HEVC: video.codec = MEDIA_GPU_CODEC_HEVC; break;
++        case AV_CODEC_ID_VP8: video.codec = MEDIA_GPU_CODEC_VP8; break;
++        case AV_CODEC_ID_VP9: video.codec = MEDIA_GPU_CODEC_VP9; break;
++        case AV_CODEC_ID_AV1: video.codec = MEDIA_GPU_CODEC_AV1; break;
++        case AV_CODEC_ID_MPEG1VIDEO: video.codec = MEDIA_GPU_CODEC_MPEG1; break;
++        case AV_CODEC_ID_MPEG2VIDEO: video.codec = MEDIA_GPU_CODEC_MPEG2; break;
++        case AV_CODEC_ID_MPEG4: video.codec = MEDIA_GPU_CODEC_MPEG4; break;
++        case AV_CODEC_ID_VC1: case AV_CODEC_ID_WMV3: video.codec = MEDIA_GPU_CODEC_VC1; break;
++        case AV_CODEC_ID_MJPEG: video.codec = MEDIA_GPU_CODEC_MJPEG; break;
++        default:
++            if (!media_gpu_route_copy_back())
++                return 0;
++            return -1;
++    }
++    const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(format);
++    if (desc == NULL)
++        return -1;
++    video.profile = ctx->profile;
++    video.bits = desc->comp[0].depth;
++    video.components = desc->nb_components;
++    video.log2_chroma_w = desc->log2_chroma_w;
++    video.log2_chroma_h = desc->log2_chroma_h;
++    video.rgb = !!(desc->flags & AV_PIX_FMT_FLAG_RGB);
++    video.width = ctx->coded_width;
++    video.height = ctx->coded_height;
++    int ret = media_gpu_route_decoder_said(&video, MEDIA_GPU_FRAMES_COPY, decoder, text, size);
++    return ret == -2 ? 0 : ret;
++}
++#endif
++
+ /* A copy-back path also works when the output cannot import hardware surfaces. */
+ static int OpenHardwareCopy(decoder_t *dec, AVCodecContext *context,
+                             enum AVPixelFormat source, enum AVPixelFormat hardware,
+@@ -2177,20 +2237,39 @@
+         post_mt(p_sys);
+         goto software;
+     }
++    const AVPixFmtDescriptor *src_desc = av_pix_fmt_desc_get(swfmt);
++    char *wanted = var_InheritString(p_dec, "avcodec-hw");
++    const bool any = wanted && !strcmp(wanted, "any");
++    free(wanted);
++    /* The automatic choice tries VLC's own hardware modules first: the output takes their pictures where the GPU
++     * decoded them and nothing is copied back. Then the copy-back path, where copying back is allowed (the person's
++     * choice or the machine's measured record), then software (libmedia-gpu-route's order). */
++    if (any)
++        for (size_t i = 0; hwfmts[i] != AV_PIX_FMT_NONE; i++)
++        {
++            enum PixelFormat hwfmt = AV_PIX_FMT_NONE;
++            for (size_t j = 0; hwfmt == AV_PIX_FMT_NONE && pi_fmt[j] != AV_PIX_FMT_NONE; j++)
++                if (hwfmts[i] == pi_fmt[j])
++                    hwfmt = hwfmts[i];
++            if (ffmpeg_OpenVa(p_dec, p_context, hwfmt, swfmt, src_desc, &p_sys->sem_mt) != VLC_SUCCESS)
++                continue;
++            post_mt(p_sys);
++            return hwfmt;
++        }
+     enum AVPixelFormat copy_formats[] = { AV_PIX_FMT_CUDA, AV_PIX_FMT_VAAPI };
+     enum AVHWDeviceType copy_devices[] = { AV_HWDEVICE_TYPE_CUDA, AV_HWDEVICE_TYPE_VAAPI };
+     const char *device_node = NULL;
+     unsigned copy_count = ARRAY_SIZE(copy_formats);
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+     struct media_gpu_decoder selection;
+-    char *wanted = var_InheritString(p_dec, "avcodec-hw");
+-    int selected = wanted && !strcmp(wanted, "any")
+-        ? media_gpu_route_av(p_context->codec_id, p_context->profile, swfmt,
+-                             p_context->coded_width, p_context->coded_height, &selection) : -1;
+-    free(wanted);
++    char said[512] = "";
++    int selected = any ? RouteDecoder(p_context, swfmt, &selection, said, sizeof(said)) : -1;
+     if (selected == 0)
+     {
+         post_mt(p_sys);
++        /* hardware formats were offered and neither VLC's own modules nor a copy took them */
++        if (any)
++            SayDecoding(p_dec, said[0] ? said : !media_gpu_route_copy_back() ? media_gpu_route_copy_back_off_text() : NULL);
+         goto software;
+     }
+     if (selected > 0)
+@@ -2201,6 +2280,8 @@
+         copy_formats[0] = selection.backend == MEDIA_GPU_CUDA ? AV_PIX_FMT_CUDA : AV_PIX_FMT_VAAPI;
+         device_node = selection.device;
+         msg_Dbg(p_dec, "Default decoder GPU: %s (%s)", selection.gpu.name, device_node);
++        /* another GPU than the one chosen for players: said (the page's "Decode on another GPU") */
++        SayDecoding(p_dec, said);
+     }
+ #endif
+     for (unsigned i = 0; i < copy_count; i++)
+@@ -2217,25 +2298,21 @@
+                     goto software;
+                 }
+             }
+-    post_mt(p_sys);
+-
+-    wait_mt(p_sys);
+-
+-    const AVPixFmtDescriptor *src_desc = av_pix_fmt_desc_get(swfmt);
+ 
+-    for( size_t i = 0; hwfmts[i] != AV_PIX_FMT_NONE; i++ )
+-    {
+-        enum PixelFormat hwfmt = AV_PIX_FMT_NONE;
+-        for( size_t j = 0; hwfmt == AV_PIX_FMT_NONE && pi_fmt[j] != AV_PIX_FMT_NONE; j++ )
+-            if( hwfmts[i] == pi_fmt[j] )
+-                hwfmt = hwfmts[i];
++    if (!any)
++        for( size_t i = 0; hwfmts[i] != AV_PIX_FMT_NONE; i++ )
++        {
++            enum PixelFormat hwfmt = AV_PIX_FMT_NONE;
++            for( size_t j = 0; hwfmt == AV_PIX_FMT_NONE && pi_fmt[j] != AV_PIX_FMT_NONE; j++ )
++                if( hwfmts[i] == pi_fmt[j] )
++                    hwfmt = hwfmts[i];
+ 
+-        if (ffmpeg_OpenVa(p_dec, p_context, hwfmt, swfmt, src_desc, &p_sys->sem_mt) != VLC_SUCCESS)
+-            continue;
++            if (ffmpeg_OpenVa(p_dec, p_context, hwfmt, swfmt, src_desc, &p_sys->sem_mt) != VLC_SUCCESS)
++                continue;
+ 
+-        post_mt(p_sys);
+-        return hwfmt;
+-    }
++            post_mt(p_sys);
++            return hwfmt;
++        }
+ 
+     post_mt(p_sys);
+ software:
+--- a/modules/gui/qt/input_manager.cpp
++++ b/modules/gui/qt/input_manager.cpp
+@@ -79,6 +79,7 @@
+     b_video      = false;
+     b_no_sound   = false;
+     b_no_sound_told = false;
++    b_decoding_told = false;
+     timeA        = 0;
+     timeB        = 0;
+     f_cache      = -1.; /* impossible initial value, different from all */
+@@ -190,6 +191,7 @@
+         emit noSoundChanged( false );
+     b_no_sound           = false;
+     b_no_sound_told      = false;
++    b_decoding_told      = false;
+     timeA                = 0;
+     timeB                = 0;
+     f_rate               = 0. ;
+@@ -673,6 +675,20 @@
+         QTimer::singleShot( 1500, this, [this]() { ShowNoSoundNotice(); } );
+     }
+ 
++    /* Why the film is decoded in software, or on another GPU than the one chosen for players, goes on the picture
++     * once: the decoder's "decoding-said", libmedia-gpu-route's words in the person's language */
++    if( i_vout > 0 && !b_decoding_told && hasInput() && var_Type( p_input, "decoding-said" ) != 0 )
++    {
++        char *psz_said = var_GetString( p_input, "decoding-said" );
++        if( psz_said && *psz_said )
++        {
++            b_decoding_told = true;
++            const QString said = qfu( psz_said );
++            QTimer::singleShot( 1500, this, [this, said]() { ShowDecodingNotice( said ); } );
++        }
++        free( psz_said );
++    }
++
+     /* Release the vout list */
+     for( size_t i = 0; i < i_vout; i++ )
+         vlc_object_release( (vlc_object_t*)pp_vout[i] );
+@@ -730,6 +746,26 @@
+     }
+     for( size_t i = 0; i < i_vout; i++ )
+         vlc_object_release( (vlc_object_t*)pp_vout[i] );
++    free( pp_vout );
++}
++
++/* The decoder's reason, at the bottom of the picture on a subpicture channel of its own, for eight seconds: it is
++ * longer than the notice of a film without sound, which stands at the top */
++void InputManager::ShowDecodingNotice( const QString &said )
++{
++    if( !hasInput() )
++        return;
++    size_t i_vout;
++    vout_thread_t **pp_vout;
++    if( input_Control( p_input, INPUT_GET_VOUTS, &pp_vout, &i_vout ) )
++        return;
++    if( i_vout > 0 )
++    {
++        int i_channel = vout_RegisterSubpictureChannel( pp_vout[0] );
++        vout_OSDText( pp_vout[0], i_channel, SUBPICTURE_ALIGN_BOTTOM | SUBPICTURE_ALIGN_LEFT, 8 * CLOCK_FREQ, qtu( said ) );
++    }
++    for( size_t i = 0; i < i_vout; i++ )
++        vlc_object_release( (vlc_object_t*)pp_vout[i] );
+     free( pp_vout );
+ }
+ 
+--- a/modules/gui/qt/input_manager.hpp
++++ b/modules/gui/qt/input_manager.hpp
+@@ -158,6 +158,7 @@
+     bool            b_video;
+     bool            b_no_sound;       /* the film has a picture and no audio track (ORDER 579) */
+     bool            b_no_sound_told;  /* its notice was shown on the picture */
++    bool            b_decoding_told;  /* the decoder's reason was shown on the picture */
+     vlc_tick_t      timeA, timeB;
+ 
+     void customEvent( QEvent * ) override;
+@@ -178,6 +179,7 @@
+     void UpdateVout();
+     void UpdateNoSound();
+     void ShowNoSoundNotice();
++    void ShowDecodingNotice( const QString & );
+     bool NoSoundNow();
+     void UpdateAout();
+     void UpdateStats();
