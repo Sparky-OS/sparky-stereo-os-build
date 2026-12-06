@@ -1,16 +1,17 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Usage: SOURCE=krdp|kpipewire next-source.sh BASE_DIR OUT; SOURCE_DATE_EPOCH is the recipe's date.
-# KRdp: BASE_DIR holds the published krdp_6.7.4-1+stereo3d15 (round r1204b's pool).
-# KPipeWire: BASE_DIR holds row 192's staged kpipewire_6.7.4-1+stereo3d12.
+# Usage: SOURCE=krdp|kpipewire [NEXT=N] next-source.sh BASE_DIR OUT; SOURCE_DATE_EPOCH is the recipe's date.
+# KRdp (+16): BASE_DIR holds the published krdp_6.7.4-1+stereo3d15 (round r1204b's pool).
+# KPipeWire (+13): BASE_DIR holds row 192's staged kpipewire_6.7.4-1+stereo3d12.
+# KPipeWire NEXT=14: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d13.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
 base=$(realpath -e "${1:?Usage: next-source.sh BASE_DIR OUT}")
 out=$(realpath -m "${2:?Usage: next-source.sh BASE_DIR OUT}")
-case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
-    krdp)
+case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
+    krdp: | krdp:16)
         dsc="$base/krdp_6.7.4-1+stereo3d15.dsc"
         sha=145deb9f2c50d66b64165232e4e7ef4620e7c100254dbad1991ffba37cc37636
         version=6.7.4-1+stereo3d16
@@ -27,7 +28,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
                'Stop waiting for frame acknowledgements a client suspended: upstream fe003738 by Yury MonZon (BUG 520260), on both of the edition'"'"'s send paths.'
                'Depend on KPipeWire +stereo3d13 and KWin +stereo3d72, which the stream needs for 60 pictures a second (row 1034).')
         ;;
-    kpipewire)
+    kpipewire: | kpipewire:13)
         dsc="$base/kpipewire_6.7.4-1+stereo3d12.dsc"
         sha=5a0f86df447083c1616b3bb20b32a1c5183703cd946365d0c9892a285721a222
         version=6.7.4-1+stereo3d13
@@ -39,6 +40,17 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
         control=()
         items=('Give the VA-API scaler an explicit output colour standard, the desktop'"'"'s own gamma 2.2: upstream c1ae0bdd by pStrikeZ 73, in the encoder that serves H.264 and HEVC; HEVC signals gamma 2.2 (row 1072).'
                'Keep the maximum frame rate in nanoseconds with a frame of credit, so a 60 Hz screencast keeps every frame (row 1034).')
+        ;;
+    kpipewire:14)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d13.dsc"
+        sha=f6fe9a889bd293b825199616581cfedc5005555cf37d1593fba45605fb8020bb
+        version=6.7.4-1+stereo3d14
+        # upstream b33eaf22 and 78bb6a42 by Nick Haghiri (Origin: backport, so not in the provenance list)
+        series=(r1034-0002-Rebuild-the-encoder-when-the-source-stream-is-resized.patch
+                r1034-0003-Drop-stale-frame-state-when-rebuilding-the-encoder-on-resize.patch)
+        ours=()
+        control=()
+        items=('Rebuild the encoder when the source stream is resized and drop the frames of the old size: upstream b33eaf22 and 78bb6a42 by Nick Haghiri, so a phone'"'"'s or headset'"'"'s virtual screen that changes mode keeps its picture (row 1034).')
         ;;
     *) exit 2 ;;
 esac

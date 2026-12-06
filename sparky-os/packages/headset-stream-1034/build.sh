@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Row 1034: build KRdp 6.7.4-1+stereo3d16 or KPipeWire 6.7.4-1+stereo3d13 through Lean Code, on KWin build-71.sh's route.
-# Usage: SOURCE=krdp|kpipewire build.sh WORK SOURCE_DIR PREVIOUS_DIR REPO_DIR ARCHIVE_DIR EXTRA_DIR SIBLINGS_FILE PREVIOUS_SIBLINGS_FILE
+# Usage: SOURCE=krdp|kpipewire [NEXT=N] build.sh WORK SOURCE_DIR PREVIOUS_DIR REPO_DIR ARCHIVE_DIR EXTRA_DIR SIBLINGS_FILE PREVIOUS_SIBLINGS_FILE
 #   SOURCE_DIR       what next-source.sh made (the .dsc, its debian.tar.xz and the orig tarball)
 #   PREVIOUS_DIR     the binaries this build replaces (Lean Code's previous cohort)
 #   EXTRA_DIR        edition packages installed before the build dependencies and offered to the link gate as siblings
@@ -12,9 +12,10 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../repo/build-provenance.sh"
-case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
-    krdp) version=6.7.4-1+stereo3d16 ;;
-    kpipewire) version=6.7.4-1+stereo3d13 ;;
+case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
+    krdp: | krdp:16) version=6.7.4-1+stereo3d16 ;;
+    kpipewire: | kpipewire:13) version=6.7.4-1+stereo3d13 ;;
+    kpipewire:14) version=6.7.4-1+stereo3d14 ;;
     *) exit 2 ;;
 esac
 WORK=$(mkdir -p "$1" && cd "$1" && pwd)

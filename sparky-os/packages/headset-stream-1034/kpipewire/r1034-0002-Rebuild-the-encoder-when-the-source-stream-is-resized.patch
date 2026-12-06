@@ -1,0 +1,268 @@
+Description: Rebuild the encoder when the source stream is resized
+ setupStream() disconnected streamParametersChanged after the first run,
+ so resizing the source mid-stream fed the new frames into the encoder's
+ old-size filter graph and VAAPI bailed out with "Failed to create
+ surface from DRM object", freezing the stream.
+ .
+ Keep the signal connected and rebuild the encoder on a size change,
+ joining the worker threads around the swap and dropping the frames still
+ queued for the old encoder. Gate it behind supportsResize() so producers
+ that write a fixed container (recording to a file) are left untouched.
+ .
+ Backported to the edition's KPipeWire 6.7.4 (row 1034): the edition's tree
+ already has startThreads() and stopThreads() (row 192's recording work), so
+ only the resize handling, the encoder size, the guards and supportsResize()
+ are added; the test uses the edition's H26xVAAPIEncoder. Without it a
+ phone's virtual screen that changes mode during a session freezes the
+ picture until the mode returns.
+Author: Nick Haghiri <nick@haghiri.net>
+Origin: backport, https://invent.kde.org/plasma/kpipewire/-/commit/b33eaf222e122ac39774f74e496c9ae8582683b4
+Applied-Upstream: KPipeWire master, commit b33eaf222e122ac39774f74e496c9ae8582683b4
+Last-Update: 2026-12-06
+---
+ autotests/TestEncoder.cpp     | 58 +++++++++++++++++++++++++++++++++++++++++++
+ src/pipewireencodedstream_p.h |  6 +++++
+ src/pipewireproduce.cpp       | 53 +++++++++++++++++++++++++++++++++++++--
+ src/pipewireproduce_p.h       | 21 ++++++++++++++++
+ 4 files changed, 136 insertions(+), 2 deletions(-)
+
+diff --git a/autotests/TestEncoder.cpp b/autotests/TestEncoder.cpp
+index b3f4f84..1a22c06 100644
+--- a/autotests/TestEncoder.cpp
++++ b/autotests/TestEncoder.cpp
+@@ -754,6 +754,64 @@ private Q_SLOTS:
+         QVERIFY(encoder->initialize(QSize(512, 512)));
+     }
+ 
++    // A mid-stream source resize is handled by PipeWireProduce::reconfigureStream(),
++    // which discards the encoder and creates a fresh one for the new size. Verify
++    // every encoder sets up cleanly when (re)created at a second, different size.
++    void testReinitializeAtNewSize()
++    {
++        struct Case {
++            const char *name;
++            QByteArray avcodecEncoder;
++            std::function<std::shared_ptr<Encoder>()> make;
++        };
++        const std::vector<Case> cases = {
++            {"x264",
++             "libx264"_ba,
++             [this] {
++                 return std::shared_ptr<Encoder>(new LibX264Encoder(Encoder::H264Profile::Main, m_produce.get()));
++             }},
++            {"openh264",
++             "libopenh264"_ba,
++             [this] {
++                 return std::shared_ptr<Encoder>(new LibOpenH264Encoder(Encoder::H264Profile::Main, m_produce.get()));
++             }},
++            {"vp8",
++             "libvpx"_ba,
++             [this] {
++                 return std::shared_ptr<Encoder>(new LibVpxEncoder(m_produce.get()));
++             }},
++            {"vp9",
++             "libvpx-vp9"_ba,
++             [this] {
++                 return std::shared_ptr<Encoder>(new LibVpxVp9Encoder(m_produce.get()));
++             }},
++            {"h264_vaapi",
++             "h264_vaapi"_ba,
++             [this] {
++                 return std::shared_ptr<Encoder>(new H26xVAAPIEncoder(Encoder::H264Profile::Main, m_produce.get()));
++             }},
++        };
++
++        bool ranAny = false;
++        for (const auto &testCase : cases) {
++            if (!avcodec_find_encoder_by_name(testCase.avcodecEncoder.data())) {
++                continue;
++            }
++            if (testCase.avcodecEncoder.contains("vaapi") && VaapiUtils::instance()->devicePath().isEmpty()) {
++                continue;
++            }
++            // Build at one size, then build a fresh encoder at a different size,
++            // exactly as the mid-stream rebuild does.
++            QVERIFY2(testCase.make()->initialize(QSize(512, 512)), testCase.name);
++            QVERIFY2(testCase.make()->initialize(QSize(1280, 720)), testCase.name);
++            ranAny = true;
++        }
++
++        if (!ranAny) {
++            QSKIP("No usable encoders available to test");
++        }
++    }
++
+ private:
+     std::unique_ptr<TestProduce> m_produce;
+ };
+diff --git a/src/pipewireencodedstream_p.h b/src/pipewireencodedstream_p.h
+index 76c8908..09c58a5 100644
+--- a/src/pipewireencodedstream_p.h
++++ b/src/pipewireencodedstream_p.h
+@@ -22,6 +22,12 @@ public:
+ 
+     void processPacket(AVPacket *packet) override;
+     void processFrame(const PipeWireFrame &frame) override;
++    // A live encoded stream has no fixed container, so it can rebuild the
++    // encoder when the source is resized mid-stream.
++    bool supportsResize() const override
++    {
++        return true;
++    }
+ 
+ Q_SIGNALS:
+     void newPacket(const PipeWireEncodedStream::Packet &packetData);
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 7b2d036..fe582ad 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -116,7 +116,7 @@ void PipeWireProduce::initialize()
+         m_stream.reset(nullptr);
+         return;
+     }
+-    connect(m_stream.get(), &PipeWireSourceStream::streamParametersChanged, this, &PipeWireProduce::setupStream);
++    connect(m_stream.get(), &PipeWireSourceStream::streamParametersChanged, this, &PipeWireProduce::handleStreamParametersChanged);
+ 
+     if (PIPEWIRERECORDFRAMESTATS_LOGGING().isDebugEnabled()) {
+         m_frameStatisticsTimer = std::make_unique<QTimer>();
+@@ -142,6 +142,9 @@ void PipeWireProduce::initialize()
+     // the constant rate may have been set before this timer exists (start() sets it, then queues initialize())
+     m_frameRepeatTimer->setInterval(m_constantFramerate ? frameRepeatInterval() : 100);
+     connect(m_frameRepeatTimer.data(), &QTimer::timeout, this, [this]() {
++        if (!m_encoder) {
++            return;
++        }
+         auto f = m_lastFrame;
+         if (m_constantFramerate) {
+             // A still source: keep the picture coming at the stream's rate. The encoder gives a repeated frame its
+@@ -218,10 +221,25 @@ bool PipeWireProduce::recordsSideBySide() const
+     return m_stereoPacking == StereoPacking::SideBySide && m_stream && m_stream->hasSideBySideViews();
+ }
+ 
++void PipeWireProduce::handleStreamParametersChanged()
++{
++    if (!m_encoder) {
++        // First parameter negotiation: perform the full stream setup.
++        setupStream();
++        return;
++    }
++
++    const auto size = m_stream->size();
++    if (supportsResize() && size.isValid() && !size.isEmpty() && size != m_encoderSize) {
++        // The source was resized while streaming; rebuild the encoder so the
++        // filter graph and hardware frames context match the new size.
++        reconfigureStream();
++    }
++}
++
+ void PipeWireProduce::setupStream()
+ {
+     qCDebug(PIPEWIRERECORD_LOGGING) << "Setting up stream";
+-    disconnect(m_stream.get(), &PipeWireSourceStream::streamParametersChanged, this, &PipeWireProduce::setupStream);
+ 
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
+@@ -231,6 +249,7 @@ void PipeWireProduce::setupStream()
+         }
+         return;
+     }
++    m_encoderSize = m_stream->size();
+ 
+     connect(m_stream.get(), &PipeWireSourceStream::stateChanged, this, &PipeWireProduce::stateChanged);
+     connect(m_stream.data(), &PipeWireSourceStream::frameReceived, this, [this](const PipeWireFrame &frame) {
+@@ -281,6 +300,32 @@ void PipeWireProduce::finishStreamSetup()
+     }
+ }
+ 
++void PipeWireProduce::reconfigureStream()
++{
++    const auto newSize = m_stream->size();
++    qCDebug(PIPEWIRERECORD_LOGGING) << "Source size changed from" << m_encoderSize << "to" << newSize << "- rebuilding encoder";
++
++    // Stop the worker threads so nothing touches the encoder while we swap it.
++    stopThreads();
++
++    // Frames queued for the old encoder belong to the previous size; drop them
++    // as the new encoder starts from a fresh keyframe.
++    m_pendingFilterFrames = 0;
++    m_pendingEncodeFrames = 0;
++
++    m_encoder = makeEncoder();
++    if (!m_encoder) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to recreate encoder after size change";
++        return;
++    }
++    m_encoderSize = newSize;
++
++    // Note: setupFormat() is deliberately not called here. Only the encoder is
++    // rebuilt; the output format is left untouched. This is gated to consumers
++    // that opt in via supportsResize() and do not write a fixed container.
++    startThreads();
++}
++
+ void PipeWireProduce::wakePassthrough()
+ {
+     {
+@@ -829,6 +874,10 @@ void PipeWireProduce::setEncoderPaused(bool paused)
+ 
+ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+ {
++    if (!m_encoder) {
++        return;
++    }
++
+     if (m_encoderPaused) {
+         return;
+     }
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 2c1e14e..8267d98 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -22,6 +22,7 @@ extern "C" {
+ #include <QPoint>
+ #include <QQueue>
+ #include <QRunnable>
++#include <QSize>
+ #include <QThread>
+ #include <QTimer>
+ #include <QWaitCondition>
+@@ -95,12 +96,29 @@ public:
+     {
+         return true;
+     }
++    // Whether this producer can cope with the source changing size while
++    // streaming. Producers that write a container/muxer (e.g. recording to a
++    // file) cannot, since the format is fixed once the header is written, so
++    // they keep the default and ignore size changes. Live consumers that can
++    // re-key the stream override this to opt into mid-stream encoder rebuilds.
++    virtual bool supportsResize() const
++    {
++        return false;
++    }
+     virtual void cleanup()
+     {
+     }
+ 
+     void stateChanged(pw_stream_state state);
+     void setupStream();
++    // Handles the source stream (re)negotiating its parameters. On the first
++    // call it performs the full stream setup; on later calls it rebuilds the
++    // encoder when the source size changed, so a resolution change is handled
++    // mid-stream without tearing down the connection.
++    void handleStreamParametersChanged();
++    // Rebuild the encoder (and its worker threads) to match the current source
++    // size after a mid-stream resize.
++    void reconfigureStream();
+     void initializeAudioStreams();
+     void finishStreamSetup();
+     void audioSetupFailed();
+@@ -142,6 +160,9 @@ public:
+     PipeWireBaseEncodedStream::Encoder m_encoderType;
+     QByteArray m_encoderName;
+     std::unique_ptr<Encoder> m_encoder;
++    // The source size the current encoder was created for, used to detect
++    // mid-stream resizes that require rebuilding the encoder.
++    QSize m_encoderSize;
+ 
+     AudioSources m_audioSources;
+     std::vector<std::unique_ptr<AudioEncoder>> m_audioEncoders;
