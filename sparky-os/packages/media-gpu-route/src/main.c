@@ -52,14 +52,15 @@ static int decoder(char **argv)
         return usage();
     struct media_gpu_decoder choice;
     char said[1024];
-    int result = media_gpu_route_decoder_said(&video, frames, &choice, said, sizeof(said));
+    int none = 0;
+    int result = media_gpu_route_decoder_told(&video, frames, &choice, said, sizeof(said), &none);
     if (said[0])
         fprintf(stderr, "media-gpu-route: %s\n", said);
     if (result > 0)
         printf("result=hardware backend=%s device=%s gpu=%s\n", choice.backend == MEDIA_GPU_CUDA ? "cuda" : "vaapi",
                choice.device, choice.gpu.name);
     else
-        printf("result=%s\n", result == -2 ? "unresolved" : result ? "unknown" : "software");
+        printf("result=%s%s\n", result == -2 ? "unresolved" : result ? "unknown" : "software", none ? " no-gpu" : "");
     return 0;
 }
 
