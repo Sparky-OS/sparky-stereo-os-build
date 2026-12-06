@@ -1,0 +1,119 @@
+From: Wassim Lalaoui <wassim@videolabs.io>
+Date: Mon, 20 Jul 2026 18:07:28 +0200
+Subject: [PATCH] avcodec: fix av1 hardware decoding not being used even when
+ it is available
+Origin: backport, https://code.videolan.org/videolan/vlc/-/commit/903ff61665479c3901e2438c572488ed7c85498e
+Applied-Upstream: master, 903ff61665479c3901e2438c572488ed7c85498e
+Last-Update: 2026-12-06
+
+The hardware-only AV1 decoder asks FFmpeg for a decoder that has hardware
+configurations (FindHwCapableDecoder): with a libavcodec that also carries
+libdav1d, avcodec_find_decoder() names libdav1d, which has none, and the
+hardware decoder was never used. Carried for VLC Stereo with the hardware-only
+decoder enabled on Linux (0052), queue row 642; the code is upstream's, on
+3.0.24's ffmpeg_AllocContext.
+---
+diff --git a/modules/codec/avcodec/audio.c b/modules/codec/avcodec/audio.c
+index 63758aa..cb04097 100644
+--- a/modules/codec/avcodec/audio.c
++++ b/modules/codec/avcodec/audio.c
+@@ -224,7 +224,7 @@ int InitAudioDec( vlc_object_t *obj )
+ {
+     decoder_t *p_dec = (decoder_t *)obj;
+     const AVCodec *codec;
+-    AVCodecContext *avctx = ffmpeg_AllocContext( p_dec, &codec );
++    AVCodecContext *avctx = ffmpeg_AllocContext( p_dec, &codec, false );
+     if( avctx == NULL )
+         return VLC_EGENERIC;
+ 
+diff --git a/modules/codec/avcodec/avcodec.c b/modules/codec/avcodec/avcodec.c
+index d0780e9..593196a 100644
+--- a/modules/codec/avcodec/avcodec.c
++++ b/modules/codec/avcodec/avcodec.c
+@@ -252,8 +252,26 @@ vlc_module_begin ()
+ #endif
+ vlc_module_end ()
+ 
++static const AVCodec *FindHwCapableDecoder(enum AVCodecID codec_id)
++{
++    void *iter = NULL;
++
++    const AVCodec *codec = av_codec_iterate(&iter);
++    while (codec != NULL)
++    {
++        if (codec->id == codec_id && av_codec_is_decoder(codec))
++        {
++            if (avcodec_get_hw_config(codec, 0) != NULL)
++                return codec;
++        }
++        codec = av_codec_iterate(&iter);
++    }
++    return NULL;
++}
++
+ AVCodecContext *ffmpeg_AllocContext( decoder_t *p_dec,
+-                                     const AVCodec **restrict codecp )
++                                     const AVCodec **restrict codecp,
++                                     bool b_require_hw_codec)
+ {
+     unsigned i_codec_id;
+     const char *psz_namecodec;
+@@ -284,7 +302,9 @@ AVCodecContext *ffmpeg_AllocContext( decoder_t *p_dec,
+         }
+         free( psz_decoder );
+     }
+-    if( !p_codec )
++    if( !p_codec && b_require_hw_codec )
++        p_codec = FindHwCapableDecoder( i_codec_id );
++    else if ( !p_codec )
+         p_codec = avcodec_find_decoder( i_codec_id );
+     if( !p_codec )
+     {
+diff --git a/modules/codec/avcodec/avcodec.h b/modules/codec/avcodec/avcodec.h
+index c14170e..7932f63 100644
+--- a/modules/codec/avcodec/avcodec.h
++++ b/modules/codec/avcodec/avcodec.h
+@@ -48,7 +48,7 @@ int InitSubtitleDec( vlc_object_t * );
+ void EndSubtitleDec( vlc_object_t * );
+ 
+ /* Initialize decoder */
+-AVCodecContext *ffmpeg_AllocContext( decoder_t *, const AVCodec ** );
++AVCodecContext *ffmpeg_AllocContext( decoder_t *, const AVCodec **, bool );
+ int ffmpeg_OpenCodec( decoder_t *p_dec, AVCodecContext *, const AVCodec * );
+ 
+ /*****************************************************************************
+diff --git a/modules/codec/avcodec/subtitle.c b/modules/codec/avcodec/subtitle.c
+index 07f4b68..3d156b9 100644
+--- a/modules/codec/avcodec/subtitle.c
++++ b/modules/codec/avcodec/subtitle.c
+@@ -56,7 +56,7 @@ int InitSubtitleDec(vlc_object_t *obj)
+ {
+     decoder_t *dec = (decoder_t *)obj;
+     const AVCodec *codec;
+-    AVCodecContext *context = ffmpeg_AllocContext(dec, &codec);
++    AVCodecContext *context = ffmpeg_AllocContext(dec, &codec, false);
+     if (context == NULL)
+         return VLC_EGENERIC;
+ 
+diff --git a/modules/codec/avcodec/video.c b/modules/codec/avcodec/video.c
+index 6b39eb0..2a3aed8 100644
+--- a/modules/codec/avcodec/video.c
++++ b/modules/codec/avcodec/video.c
+@@ -814,7 +814,7 @@ int InitVideoHwDec( vlc_object_t *obj )
+         return VLC_ENOMEM;
+ 
+     const AVCodec *p_codec;
+-    AVCodecContext *p_context = ffmpeg_AllocContext( p_dec, &p_codec );
++    AVCodecContext *p_context = ffmpeg_AllocContext( p_dec, &p_codec, true );
+     if( unlikely(p_context == NULL) )
+     {
+         free(p_sys);
+@@ -862,7 +862,7 @@ int InitVideoDec( vlc_object_t *obj )
+ {
+     decoder_t *p_dec = (decoder_t *)obj;
+     const AVCodec *p_codec;
+-    AVCodecContext *p_context = ffmpeg_AllocContext( p_dec, &p_codec );
++    AVCodecContext *p_context = ffmpeg_AllocContext( p_dec, &p_codec, false );
+     if( p_context == NULL )
+         return VLC_EGENERIC;
+ 
