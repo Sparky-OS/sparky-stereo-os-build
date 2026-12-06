@@ -475,25 +475,35 @@ void GraphicsKcmTest::copyBackChoice()
 
 void GraphicsKcmTest::copyBackWithoutARecord()
 {
+    // on by default on a computer with no record (Daniel, 2026-12-06: "if a10 can do it, so do any latter hardware")
     auto kcm = page(u"host"_s);
-    QVERIFY(!kcm->copyBack());
+    QVERIFY(kcm->copyBack());
     QVERIFY2(kcm->copyBackMachineText().contains(u"not been measured"_s), qPrintable(kcm->copyBackMachineText()));
-    // a person who turns it off where it is already off writes nothing
-    kcm->setCopyBack(true);
+    QVERIFY2(kcm->copyBackMachineText().contains(u"On unless you turn it off"_s), qPrintable(kcm->copyBackMachineText()));
+    QVERIFY(kcm->representsDefaults());
+    // a person who turns it on where it is already on writes nothing
     kcm->setCopyBack(false);
+    kcm->setCopyBack(true);
     kcm->save();
     QVERIFY(!configText().contains("CopyBack"));
-    // a machine record that turns it on
+    // the person turns it off: written, and read back off
+    auto off = page(u"host"_s);
+    off->setCopyBack(false);
+    off->save();
+    QVERIFY2(configText().contains("[Decoding]\nCopyBack=false"), configText().constData());
+    QVERIFY(!page(u"host"_s)->copyBack());
+    // a machine record measured worse than software turns it off, and the person may turn it on there
+    QFile::remove(configFile());
     QDir().mkpath(m_xdg.path() + u"/etc/xdg"_s);
     QFile f(MachineRecord::systemFile(m_xdg.path()));
     QVERIFY(f.open(QIODevice::WriteOnly));
-    f.write("[Decoding]\nCopyBack=true\n");
+    f.write("[Decoding]\nCopyBack=false\n");
     f.close();
-    auto on = page(u"host"_s);
-    QVERIFY(on->copyBack());
-    on->setCopyBack(false);
-    on->save();
-    QVERIFY(configText().contains("CopyBack=false"));
+    auto measured = page(u"host"_s);
+    QVERIFY(!measured->copyBack());
+    measured->setCopyBack(true);
+    measured->save();
+    QVERIFY(configText().contains("CopyBack=true"));
 }
 
 void GraphicsKcmTest::copyBackSetInTheSessionIsReported()

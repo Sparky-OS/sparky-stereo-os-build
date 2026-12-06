@@ -7,7 +7,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 RECIPE=$HERE
 REPRO="$HERE/../../repo/reproducible.py"
 OUT=${OUT:?Set OUT to the workspace output directory}
-VERSION=0.2.20
+VERSION=0.2.21
 PACKAGE=sparky-stereo-graphics
 mkdir -p "$OUT"
 WORK=$(mktemp -d "$OUT/.graphics.XXXXXX")
@@ -104,10 +104,22 @@ EOS
 cat >"$S/debian/changelog" <<EOS
 $PACKAGE ($VERSION) unstable; urgency=medium
 
+  * Queue row 642: "Copy decoded video back" is on by default on every
+    computer (Daniel, 2026-12-06: "if a10 can do it, so do any latter
+    hardware"); a machine's record turns it off only where it measured worse
+    than software there (the Lenovo ideapad 310-15ABR's, ORDER 234), and the
+    person's choice stays. The page says "On unless you turn it off" for a
+    computer with no record, in the ten languages. With libmedia-gpu-route
+    0.2.4, which reads the same default.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  ${SOURCE_DATE_RFC2822:?}
+
+$PACKAGE (0.2.20) unstable; urgency=medium
+
   * Queue row 121, milestone 2: rebuild against Qt
     6.11.2+dfsg-5+stereo3d26+lc1 for its two directional element steps.
 
- -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  ${SOURCE_DATE_RFC2822:?}
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 26 Nov 2026 21:28:42 +0000
 
 $PACKAGE (0.2.19) unstable; urgency=medium
 

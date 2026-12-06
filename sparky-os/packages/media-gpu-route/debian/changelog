@@ -1,3 +1,21 @@
+media-gpu-route (0.2.4) unstable; urgency=medium
+
+  * Copying decoded pictures back is allowed by default on every computer
+    (Daniel, 2026-12-06: "if a10 can do it, so do any latter hardware"):
+    turned off by the person (Graphics page, CopyBack=false) or by a
+    machine's record where it measured worse than software there; 0.2.3 and
+    earlier allowed it only where the person or a record turned it on, so
+    players decoded in software on every unmeasured computer (queue row 642).
+  * Spanish (es) in the sentences, the tenth required language (in the
+    source since 2026-11-10, not built until now).
+  * media_gpu_route_players(): the GPU players use (a GPU chosen at launch,
+    else the Graphics page's, else the graphics stack's first), for a caller
+    that imports decoded surfaces, so VLC's own VA-API module opens its
+    decoder on that GPU and not on the compositor's; media-gpu-route-query
+    --players. Callers built against 0.2.4 depend on it.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 06 Dec 2026 19:45:00 +0000
+
 media-gpu-route (0.2.3) unstable; urgency=medium
 
   * Correct the test comment: off is its fixture choice; Daniel's default

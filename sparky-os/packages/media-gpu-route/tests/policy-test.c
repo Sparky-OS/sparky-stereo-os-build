@@ -74,13 +74,15 @@ int main(void)
     write_file("machine-no", "[Decoding]\nCopyBack=false\n");
     write_file("person-no", "# The person's own choice\n[Decoding]\nCopyBack=off\n");
     write_file("person-yes", "[Render]\nPlayers=integrated\n[Decoding]\nCopyBack = yes\n");
-    write_file("other-group", "[Render]\nCopyBack=true\n");
-    write_file("marked", "[Decoding][$i]\nCopyBack[$i]=1\n");
-    write_file("commented", "[Decoding]\n# CopyBack=true\nCopyBack[de]=true\n");
+    write_file("other-group", "[Render]\nCopyBack=false\n");
+    write_file("marked", "[Decoding][$i]\nCopyBack[$i]=0\n");
+    write_file("commented", "[Decoding]\n# CopyBack=false\nCopyBack[de]=false\n");
     write_file("unreadable-value", "[Decoding]\nCopyBack=perhaps\n");
 
     dirs(NULL, NULL);
-    expect("nothing recorded: never assumed", 0);
+    expect("nothing recorded: on by default (Daniel, 2026-12-06)", 1);
+    dirs("machine-no", NULL);
+    expect("a machine record measured worse turns it off", 0);
     dirs("machine-yes", NULL);
     expect("machine record allows it", 1);
     dirs("machine-no:machine-yes", NULL);
@@ -92,17 +94,17 @@ int main(void)
     dirs("machine-no", "person-yes");
     expect("the person's choice over the machine record, again", 1);
     dirs(NULL, "other-group");
-    expect("only group [Decoding] counts", 0);
+    expect("only group [Decoding] counts", 1);
     dirs(NULL, "marked");
-    expect("KConfig's [$i] marks are read", 1);
+    expect("KConfig's [$i] marks are read", 0);
     dirs(NULL, "commented");
-    expect("comments and localized keys are not the entry", 0);
-    dirs("machine-yes", "unreadable-value");
-    expect("an unreadable value leaves the machine record", 1);
+    expect("comments and localized keys are not the entry", 1);
+    dirs("machine-no", "unreadable-value");
+    expect("an unreadable value leaves the machine record", 0);
     dirs(NULL, "person-yes");
     setenv("MEDIA_GPU_ROUTE_COPY_BACK", "false", 1);
     expect("the environment over every file", 0);
-    dirs(NULL, NULL);
+    dirs("machine-no", NULL);
     setenv("MEDIA_GPU_ROUTE_COPY_BACK", "1", 1);
     expect("the environment allows it", 1);
     dirs(NULL, "person-no");
@@ -154,19 +156,20 @@ int main(void)
     unsetenv("LANGUAGE");
     unsetenv("LC_ALL");
 
-    /* A caller that copies back keeps software when nobody allowed it, for a
+    /* A caller that copies back keeps software when copying back is turned off, for a
      * profile any GPU decodes and even with no GPU at all. */
     dirs(NULL, NULL);
+    setenv("MEDIA_GPU_ROUTE_COPY_BACK", "false", 1);
     struct media_gpu_video video = { .codec = MEDIA_GPU_CODEC_H264, .profile = 100, .bits = 8,
         .components = 3, .log2_chroma_w = 1, .log2_chroma_h = 1, .width = 1920, .height = 1080 };
     struct media_gpu_decoder decoder;
     memset(&decoder, 0x55, sizeof(decoder));
     int copy = media_gpu_route_decoder(&video, &decoder);
     int clean = decoder.backend == MEDIA_GPU_SOFTWARE && !decoder.device[0];
-    printf("%-58s result=%d %s\n", "copy-back caller, not allowed: software", copy, copy == 0 && clean ? "ok" : "FAIL");
+    printf("%-58s result=%d %s\n", "copy-back caller, turned off: software", copy, copy == 0 && clean ? "ok" : "FAIL");
     failures += copy != 0 || !clean;
     copy = media_gpu_route_decoder_frames(&video, MEDIA_GPU_FRAMES_COPY, &decoder);
-    printf("%-58s result=%d %s\n", "explicit copy frames, not allowed: software", copy, copy == 0 ? "ok" : "FAIL");
+    printf("%-58s result=%d %s\n", "explicit copy frames, turned off: software", copy, copy == 0 ? "ok" : "FAIL");
     failures += copy != 0;
     printf("%s\n", failures ? "FAILED" : "PASSED");
     return failures != 0;

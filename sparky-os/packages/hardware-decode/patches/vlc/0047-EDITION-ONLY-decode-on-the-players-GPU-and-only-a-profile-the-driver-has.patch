@@ -1,0 +1,269 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 20:00:00 -0300
+Subject: [PATCH] EDITION ONLY: VLC's own hardware modules decode on the GPU
+ chosen for players, and only for a profile the driver has
+
+Three faults of the automatic decoder choice on a computer with two GPUs, measured
+in the edition's rig (queue row 642, 2026-12-06, KWin on an AMD Renoir, an
+NVIDIA RTX 3060 beside it):
+
+- The OpenGL output's VA-API converter made its VA display from the window
+  system (vaGetDisplayWl, vaGetDisplay), which is the compositor's GPU. With
+  the players' GPU set to the NVIDIA card on the Graphics page, VLC drew on
+  NVIDIA and opened its VA-API decoder on the AMD card, whose surfaces NVIDIA's
+  EGL refused ("Can't create Image KHR"); on two Mesa GPUs the import can
+  succeed and the film is decoded on the desktop's GPU, with nothing said.
+  Now the converter opens its VA display on the render node of the GPU
+  libmedia-gpu-route names for players (media_gpu_route_players, 0.2.4: a GPU
+  chosen at launch, else the Graphics page's, else the graphics stack's
+  first), which is the GPU the session started VLC on. A choice that cannot
+  be resolved opens no VA display on another GPU, and the copy path says why.
+  (The EGL display's own device, EGL_EXT_device_query, was tried first: inside
+  VLC, whose video output and Qt interface share one Wayland connection, Mesa
+  answered EGL_NO_DEVICE_EXT.)
+- With FFmpeg's hw_device_ctx API the VA-API module took any film whose codec
+  it can name, without asking the driver for the profile: on Mesa, which
+  offers no MPEG-4 Part 2, FFmpeg then failed to start its hardware decoder
+  ("Failed setup for format vaapi") and went to software, with nothing said.
+  Now the module asks the driver for the profile first, as VLC 4 does for AV1
+  (b7519c87c4, "avcodec: vaapi: check AV1 capabilities", Thomas Guillem), and
+  declines when it is missing, so the copy-back path of libmedia-gpu-route
+  decides and says why.
+- VLC's VDPAU module is NVIDIA's decoder whatever GPU the output draws on, and
+  in a Wayland window its pictures are copied back (vdpau_chroma): drawing on
+  the AMD card, VLC decoded an MPEG-4 Part 2 film on the NVIDIA card and said
+  nothing. Now the automatic choice takes VLC's VDPAU module only where
+  libmedia-gpu-route names an NVIDIA GPU's decoder for the film, and says so
+  when that is not the GPU chosen for players (Daniel, 2026-11-02, the
+  Graphics page's "Decode on another GPU": "a video the players' GPU cannot
+  decode in hardware goes to the GPU that can, by default, and that is said").
+
+- The interface read the decoder's "decoding-said" only when a video output
+  appeared, and VLC's VDPAU module makes its output before the decoder says
+  why it decodes elsewhere, so that sentence never reached the picture. The
+  interface now also reads it on its position updates while the film plays.
+
+An explicit decoder choice of the person keeps its meaning.
+
+Assisted-by: Claude Opus 5.5
+---
+--- a/modules/codec/avcodec/vaapi.c
++++ b/modules/codec/avcodec/vaapi.c
+@@ -228,6 +228,15 @@
+ 
+     ctx->hwaccel_context = &sys->hw_ctx;
+ #else
++    /* The driver must decode this profile before the module takes the film: FFmpeg starts its hardware decoder only
++     * afterwards, and when the driver lacks the profile it falls back to software in silence (the check VLC 4 makes for
++     * AV1, b7519c87c4 by Thomas Guillem, made for every profile). */
++    VAConfigID config_id = vlc_vaapi_CreateConfigChecked(o, va_dpy, i_profile,
++                                                         VAEntrypointVLD, i_vlc_chroma);
++    if (config_id == VA_INVALID_ID)
++        goto error;
++    vlc_vaapi_DestroyConfig(o, va_dpy, config_id);
++
+     AVBufferRef *hwdev_ref = av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_VAAPI);
+     if (hwdev_ref == NULL)
+         goto error;
+--- a/modules/codec/avcodec/video.c
++++ b/modules/codec/avcodec/video.c
+@@ -2244,6 +2244,12 @@
+     /* The automatic choice tries VLC's own hardware modules first: the output takes their pictures where the GPU
+      * decoded them and nothing is copied back. Then the copy-back path, where copying back is allowed (the person's
+      * choice or the machine's measured record), then software (libmedia-gpu-route's order). */
++#ifdef HAVE_MEDIA_GPU_ROUTE
++    struct media_gpu_decoder selection;
++    char said[512] = "";
++    int selected = -1;
++    bool route_asked = false;
++#endif
+     if (any)
+         for (size_t i = 0; hwfmts[i] != AV_PIX_FMT_NONE; i++)
+         {
+@@ -2251,8 +2257,31 @@
+             for (size_t j = 0; hwfmt == AV_PIX_FMT_NONE && pi_fmt[j] != AV_PIX_FMT_NONE; j++)
+                 if (hwfmts[i] == pi_fmt[j])
+                     hwfmt = hwfmts[i];
++#ifdef HAVE_MEDIA_GPU_ROUTE
++            /* VLC's VDPAU module decodes on NVIDIA's GPU whatever GPU this output draws on, and in a Wayland window
++             * its pictures are copied back (vdpau_chroma): it is taken only where libmedia-gpu-route names an NVIDIA
++             * GPU's decoder for this film, which is the players' GPU or another GPU said, with copying back allowed */
++            if (hwfmt == AV_PIX_FMT_VDPAU)
++            {
++                if (!route_asked)
++                {
++                    selected = RouteDecoder(p_context, swfmt, &selection, said, sizeof(said));
++                    route_asked = true;
++                }
++                if (selected <= 0 || selection.backend != MEDIA_GPU_CUDA)
++                {
++                    msg_Dbg(p_dec, "VDPAU not taken: the decoder for this film is not an NVIDIA GPU's");
++                    continue;
++                }
++            }
++#endif
+             if (ffmpeg_OpenVa(p_dec, p_context, hwfmt, swfmt, src_desc, &p_sys->sem_mt) != VLC_SUCCESS)
+                 continue;
++#ifdef HAVE_MEDIA_GPU_ROUTE
++            /* on another GPU than the one chosen for players: said (the page's "Decode on another GPU") */
++            if (hwfmt == AV_PIX_FMT_VDPAU)
++                SayDecoding(p_dec, said);
++#endif
+             post_mt(p_sys);
+             return hwfmt;
+         }
+@@ -2261,9 +2290,8 @@
+     const char *device_node = NULL;
+     unsigned copy_count = ARRAY_SIZE(copy_formats);
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+-    struct media_gpu_decoder selection;
+-    char said[512] = "";
+-    int selected = any ? RouteDecoder(p_context, swfmt, &selection, said, sizeof(said)) : -1;
++    if (any && !route_asked)
++        selected = RouteDecoder(p_context, swfmt, &selection, said, sizeof(said));
+     if (selected == 0)
+     {
+         post_mt(p_sys);
+--- a/modules/gui/qt/input_manager.cpp
++++ b/modules/gui/qt/input_manager.cpp
+@@ -448,6 +448,26 @@
+     int64_t i_time = var_GetInteger(  p_input , "time");
+     float f_pos = var_GetFloat(  p_input , "position" );
+     emit positionUpdated( f_pos, i_time, i_length / CLOCK_FREQ );
++    /* a decoder that chose its route after the picture appeared (VLC's VDPAU module, whose output is made before
++     * it says) is told here, while the film plays */
++    if( b_video )
++        TellDecodingSaid();
++}
++
++/* Why the film is decoded in software, or on another GPU than the one chosen for players, goes on the picture
++ * once: the decoder's "decoding-said", libmedia-gpu-route's words in the person's language */
++void InputManager::TellDecodingSaid()
++{
++    if( b_decoding_told || !hasInput() || var_Type( p_input, "decoding-said" ) == 0 )
++        return;
++    char *psz_said = var_GetString( p_input, "decoding-said" );
++    if( psz_said && *psz_said )
++    {
++        b_decoding_told = true;
++        const QString said = qfu( psz_said );
++        QTimer::singleShot( 1500, this, [this, said]() { ShowDecodingNotice( said ); } );
++    }
++    free( psz_said );
+ }
+ 
+ void InputManager::UpdateNavigation()
+@@ -675,19 +695,8 @@
+         QTimer::singleShot( 1500, this, [this]() { ShowNoSoundNotice(); } );
+     }
+ 
+-    /* Why the film is decoded in software, or on another GPU than the one chosen for players, goes on the picture
+-     * once: the decoder's "decoding-said", libmedia-gpu-route's words in the person's language */
+-    if( i_vout > 0 && !b_decoding_told && hasInput() && var_Type( p_input, "decoding-said" ) != 0 )
+-    {
+-        char *psz_said = var_GetString( p_input, "decoding-said" );
+-        if( psz_said && *psz_said )
+-        {
+-            b_decoding_told = true;
+-            const QString said = qfu( psz_said );
+-            QTimer::singleShot( 1500, this, [this, said]() { ShowDecodingNotice( said ); } );
+-        }
+-        free( psz_said );
+-    }
++    if( i_vout > 0 )
++        TellDecodingSaid();
+ 
+     /* Release the vout list */
+     for( size_t i = 0; i < i_vout; i++ )
+--- a/modules/gui/qt/input_manager.hpp
++++ b/modules/gui/qt/input_manager.hpp
+@@ -180,6 +180,7 @@
+     void UpdateNoSound();
+     void ShowNoSoundNotice();
+     void ShowDecodingNotice( const QString & );
++    void TellDecodingSaid();
+     bool NoSoundNow();
+     void UpdateAout();
+     void UpdateStats();
+--- a/modules/video_output/Makefile.am
++++ b/modules/video_output/Makefile.am
+@@ -103,6 +103,14 @@
+ libglconv_vaapi_x11_plugin_la_LIBADD = $(LIBVA_LIBS) $(LIBVA_EGL_LIBS) \
+ 	$(LIBVA_X11_LIBS) $(X_LIBS) $(X_PRE_LIBS) -lX11
+ 
++if HAVE_VAAPI_DRM
++# the Wayland and X11 converters open their VA display on the GPU chosen for players (libmedia-gpu-route)
++libglconv_vaapi_wl_plugin_la_CFLAGS += -DHAVE_VA_DRM_NODE $(LIBVA_DRM_CFLAGS) $(MEDIA_GPU_ROUTE_CFLAGS)
++libglconv_vaapi_wl_plugin_la_LIBADD += $(LIBVA_DRM_LIBS) $(MEDIA_GPU_ROUTE_LIBS)
++libglconv_vaapi_x11_plugin_la_CFLAGS += -DHAVE_VA_DRM_NODE $(LIBVA_DRM_CFLAGS) $(MEDIA_GPU_ROUTE_CFLAGS)
++libglconv_vaapi_x11_plugin_la_LIBADD += $(LIBVA_DRM_LIBS) $(MEDIA_GPU_ROUTE_LIBS)
++endif
++
+ libglconv_vaapi_drm_plugin_la_SOURCES = $(libglconv_vaapi_wl_plugin_la_SOURCES)
+ libglconv_vaapi_drm_plugin_la_CFLAGS = $(AM_CFLAGS) -DHAVE_VA_DRM
+ libglconv_vaapi_drm_plugin_la_LIBADD = $(LIBVA_LIBS) $(LIBVA_EGL_LIBS) \
+--- a/modules/video_output/opengl/converter_vaapi.c
++++ b/modules/video_output/opengl/converter_vaapi.c
+@@ -41,7 +41,7 @@
+ # include <vlc_xlib.h>
+ #endif
+ 
+-#ifdef HAVE_VA_DRM
++#if defined(HAVE_VA_DRM) || defined(HAVE_VA_DRM_NODE)
+ # include <va/va_drm.h>
+ # include <vlc_fs.h>
+ # include <fcntl.h>
+@@ -461,6 +461,10 @@
+ }
+ #endif
+ 
++#if defined(HAVE_VA_DRM_NODE) && defined(HAVE_MEDIA_GPU_ROUTE)
++# include <media-gpu-route.h>
++#endif
++
+ #ifdef HAVE_VA_WL
+ static int
+ wl_init_vaapi_instance(opengl_tex_converter_t *tc, struct priv *priv)
+@@ -525,6 +529,34 @@
+         goto error;
+ 
+     int ret = VLC_EGENERIC;
++#if defined(HAVE_VA_DRM_NODE) && defined(HAVE_MEDIA_GPU_ROUTE)
++    /* The output imports the decoder's surfaces, and the session started this program on the GPU chosen for players
++     * (System Settings, Graphics), so they are decoded on that GPU (libmedia-gpu-route's answer), never on the
++     * compositor's, which the window system's VA display is: another card on a computer whose players' GPU does not
++     * draw the desktop. A choice that cannot be resolved opens no VA display on another GPU: the decoder's copy path
++     * then says why. */
++    struct media_gpu_route players;
++    char said[1024];
++    int named = media_gpu_route_players(&players, said, sizeof (said));
++    if (named < 0)
++        msg_Warn(tc->gl, "%s", said);
++    else if (named > 0)
++    {
++        priv->vainst = vlc_vaapi_InitializeInstanceDRM(VLC_OBJECT(tc->gl), vaGetDisplayDRM,
++                                                       &priv->vadpy, players.render_node);
++        if (priv->vainst != NULL)
++        {
++            msg_Dbg(tc->gl, "VA-API display on %s (%s), the GPU chosen for players",
++                    players.render_node, players.name);
++            ret = VLC_SUCCESS;
++        }
++        else
++            msg_Dbg(tc->gl, "no VA-API display on %s (%s), the GPU chosen for players",
++                    players.render_node, players.name);
++    }
++    else
++#endif
++    {
+ #if defined (HAVE_VA_X11)
+     if (tc->gl->surface->type == VOUT_WINDOW_TYPE_XID)
+         ret = x11_init_vaapi_instance(tc, priv);
+@@ -536,6 +568,7 @@
+ #else
+ # error need X11/WL/DRM support
+ #endif
++    }
+ 
+     if (ret != VLC_SUCCESS)
+         goto error;

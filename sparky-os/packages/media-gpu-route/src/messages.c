@@ -1,6 +1,6 @@
 /* Copyright 2026 Daniel Campos Ramos. SPDX-License-Identifier: MIT */
-/* What the library says when the GPU chosen for players cannot decode a video, in the edition's nine languages
- * (en, pl, pt_BR, fr, de, ja, ko, zh_CN, zh_TW). A library does not own its program's locale, so the language comes
+/* What the library says when the GPU chosen for players cannot decode a video, in the edition's ten languages
+ * (en, pl, pt_BR, fr, de, es, ja, ko, zh_CN, zh_TW). A library does not own its program's locale, so the language comes
  * from the environment, as gettext's does; the table needs no files. Drafted with AI assistance; native review welcome. */
 #include "gpu-private.h"
 #include <stdlib.h>
