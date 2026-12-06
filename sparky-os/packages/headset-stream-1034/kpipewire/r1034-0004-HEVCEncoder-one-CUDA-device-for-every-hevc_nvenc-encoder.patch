@@ -1,0 +1,74 @@
+Description: HEVCEncoder: one CUDA device for every hevc_nvenc encoder of the process
+ Without a device of its own, hevc_nvenc makes a CUDA context at every
+ open. Since the encoder is rebuilt when the stream is resized while
+ streaming (b33eaf22), that context's creation held the stream on the
+ size change: on an RTX 3060, 269 to 274 ms from KPipeWire's rebuild line
+ to KRdp's first frame of the new size, a receiver gap of 262 to 327 ms.
+ With one shared device (FFmpeg's nvenc takes the CUDA context of the
+ codec context's hw_device_ctx), 82 to 125 ms and a receiver gap of 69 to
+ 141 ms at the change (row 1034, four runs).
+ .
+ When CUDA cannot start the device is empty, the warning says so, and
+ each encoder makes its own context as before.
+ .
+ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ src/hevcencoder.cpp | 34 ++++++++++++++++++++++++++++++++--
+ 1 file changed, 32 insertions(+), 2 deletions(-)
+
+diff --git a/src/hevcencoder.cpp b/src/hevcencoder.cpp
+index bad8724..3337e72 100644
+--- a/src/hevcencoder.cpp
++++ b/src/hevcencoder.cpp
+@@ -4,6 +4,31 @@
+ #include <QSize>
+ #include <cmath>
+ 
++extern "C" {
++#include <libavutil/hwcontext.h>
++}
++
++namespace
++{
++// One CUDA device for every hevc_nvenc encoder of the process. Without a device of its own the encoder makes a CUDA
++// context at each open, and a rebuild at a new picture size (the stream resized while streaming) then held the
++// stream for about 240 ms on an RTX 3060 (row 1034). Kept for the process's life; empty when CUDA cannot start, and
++// the encoder then makes its own context as before.
++AVBufferRef *sharedCudaDevice()
++{
++    static AVBufferRef *device = [] {
++        AVBufferRef *made = nullptr;
++        const int result = av_hwdevice_ctx_create(&made, AV_HWDEVICE_TYPE_CUDA, nullptr, nullptr, 0);
++        if (result < 0) {
++            qCWarning(PIPEWIRERECORD_LOGGING) << "No shared CUDA device for hevc_nvenc, each encoder makes its own:" << av_err2str(result);
++            return static_cast<AVBufferRef *>(nullptr);
++        }
++        return made;
++    }();
++    return device;
++}
++}
++
+ HEVCEncoder::HEVCEncoder(const char *name, PipeWireProduce *produce)
+     : SoftwareEncoder(produce)
+     , m_name(name)
+@@ -39,8 +64,13 @@ bool HEVCEncoder::initialize(const QSize &size)
+     m_avCodecContext->framerate = {int(rate.numerator), int(rate.denominator)};
+     m_avCodecContext->max_b_frames = 0;
+     m_avCodecContext->gop_size = 60;
+-    if (QByteArray(m_name) == "hevc_nvenc" && !setCodecStereoLayout()) {
+-        return false;
++    if (QByteArray(m_name) == "hevc_nvenc") {
++        if (!setCodecStereoLayout()) {
++            return false;
++        }
++        if (auto device = sharedCudaDevice()) {
++            m_avCodecContext->hw_device_ctx = av_buffer_ref(device);
++        }
+     }
+     auto options = buildEncodingOptions();
+     const int result = avcodec_open2(m_avCodecContext, codec, &options);

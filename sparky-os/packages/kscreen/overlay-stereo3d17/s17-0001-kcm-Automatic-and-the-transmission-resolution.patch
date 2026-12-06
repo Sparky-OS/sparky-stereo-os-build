@@ -1,0 +1,324 @@
+Description: kcm: Automatic and the transmission resolution of a phone's or headset's screen
+ Row 1034. A screen whose mode the compositor can choose (automatic mode)
+ has Automatic first in its resolution list, chosen by default; any other
+ resolution is the person's and ends it. A screen sent over a link has a
+ Transmission resolution beside it: Automatic, or the panel's own size and
+ its shape at three quarters, two thirds, a half and a third, never above
+ the panel, each with its size per eye.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ CMakeLists.txt         |   9 ++++
+ config-stereo.h.cmake  |   1 +
+ kcm/config_handler.cpp |   4 ++
+ kcm/kcm.cpp            |   5 ++
+ kcm/kcm.h              |   2 +
+ kcm/output_model.cpp   | 111 +++++++++++++++++++++++++++++++++++++++++
+ kcm/output_model.h     |   6 +++
+ kcm/ui/OutputPanel.qml |  18 +++++++
+ 8 files changed, 156 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 3fde4ea..406506c 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -112,6 +112,14 @@ check_cxx_source_compiles("
+ #include <KScreen/Mode>
+ int main() { KScreen::Mode mode; return mode.interlaced(); }
+ " HAVE_KSCREEN_INTERLACED)
++check_cxx_source_compiles("
++#include <KScreen/Output>
++int main()
++{
++    KScreen::Output output;
++    return output.automaticMode() || output.transmissionSize().isEmpty() || (output.capabilities() & KScreen::Output::Capability::TransmissionSize);
++}
++" HAVE_KSCREEN_TRANSMISSION_SIZE)
+ cmake_pop_check_state()
+ option(REQUIRE_KSCREEN_INTERLACED "Require the interlaced mode API" OFF)
+ if(REQUIRE_KSCREEN_INTERLACED AND NOT HAVE_KSCREEN_INTERLACED)
+@@ -121,6 +129,7 @@ configure_file(config-stereo.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-stereo.h
+ add_feature_info(Stereo HAVE_KSCREEN_STEREO "Stereo output settings from libkscreen")
+ add_feature_info(StereoDepth HAVE_KSCREEN_STEREO_DEPTH "Every HDMI 1.4a 3D structure, the side by side (full) timing and the stereo depth settings from libkscreen")
+ add_feature_info(StereoGlasses HAVE_KSCREEN_STEREO_GLASSES "The USB-C 3D glasses setting from libkscreen")
++add_feature_info(TransmissionSize HAVE_KSCREEN_TRANSMISSION_SIZE "A phone's or headset's screen: automatic mode and the transmission resolution from libkscreen")
+ add_feature_info(StereoSwapEyes HAVE_KSCREEN_STEREO_SWAP_EYES "The per-output eye swap from libkscreen")
+ add_feature_info(StereoSequentialDisplayPort HAVE_KSCREEN_STEREO_SEQUENTIAL_DISPLAYPORT "DisplayPort's frame sequential stereo modes from libkscreen")
+ find_package(Plasma ${PROJECT_DEP_VERSION} REQUIRED)
+diff --git a/config-stereo.h.cmake b/config-stereo.h.cmake
+index 6d821a1..827a662 100644
+--- a/config-stereo.h.cmake
++++ b/config-stereo.h.cmake
+@@ -1,6 +1,7 @@
+ #cmakedefine01 HAVE_KSCREEN_STEREO
+ #cmakedefine01 HAVE_KSCREEN_STEREO_DEPTH
+ #cmakedefine01 HAVE_KSCREEN_STEREO_GLASSES
++#cmakedefine01 HAVE_KSCREEN_TRANSMISSION_SIZE
+ #cmakedefine01 HAVE_KSCREEN_STEREO_SWAP_EYES
+ #cmakedefine01 HAVE_KSCREEN_STEREO_SEQUENTIAL_DISPLAYPORT
+ #cmakedefine01 HAVE_KSCREEN_INTERLACED
+diff --git a/kcm/config_handler.cpp b/kcm/config_handler.cpp
+index b60f68b..26789bd 100644
+--- a/kcm/config_handler.cpp
++++ b/kcm/config_handler.cpp
+@@ -194,6 +194,10 @@ bool ConfigHandler::checkSaveandTestCommon(bool isSaveCheck)
+ #if HAVE_KSCREEN_STEREO_GLASSES
+                     || output->stereoGlasses() != config->stereoGlasses()
+ #endif
++#if HAVE_KSCREEN_TRANSMISSION_SIZE
++                    || output->automaticMode() != config->automaticMode()
++                    || output->transmissionSize() != config->transmissionSize()
++#endif
+ #if HAVE_KSCREEN_STEREO_SWAP_EYES
+                     || output->stereoSwapEyes() != config->stereoSwapEyes()
+ #endif
+diff --git a/kcm/kcm.cpp b/kcm/kcm.cpp
+index 8e13222..f850a98 100644
+--- a/kcm/kcm.cpp
++++ b/kcm/kcm.cpp
+@@ -300,6 +300,11 @@ bool KCMKScreen::stereoGlassesSupported() const
+     return HAVE_KSCREEN_STEREO_GLASSES;
+ }
+ 
++bool KCMKScreen::transmissionSizeSupported() const
++{
++    return HAVE_KSCREEN_TRANSMISSION_SIZE;
++}
++
+ bool KCMKScreen::stereoSwapEyesSupported() const
+ {
+     return HAVE_KSCREEN_STEREO_SWAP_EYES;
+diff --git a/kcm/kcm.h b/kcm/kcm.h
+index e3c5772..440d743 100644
+--- a/kcm/kcm.h
++++ b/kcm/kcm.h
+@@ -44,6 +44,7 @@ class KCMKScreen : public KQuickManagedConfigModule
+     Q_PROPERTY(bool stereoSupported READ stereoSupported CONSTANT)
+     Q_PROPERTY(bool stereoDepthSupported READ stereoDepthSupported CONSTANT)
+     Q_PROPERTY(bool stereoGlassesSupported READ stereoGlassesSupported CONSTANT)
++    Q_PROPERTY(bool transmissionSizeSupported READ transmissionSizeSupported CONSTANT)
+     Q_PROPERTY(bool stereoSwapEyesSupported READ stereoSwapEyesSupported CONSTANT)
+     Q_PROPERTY(ScreenContents *screenContents READ screenContents CONSTANT)
+     Q_PROPERTY(ViewOptions *viewOptions READ viewOptions CONSTANT)
+@@ -93,6 +94,7 @@ public:
+     bool stereoSupported() const;
+     bool stereoDepthSupported() const;
+     bool stereoGlassesSupported() const;
++    bool transmissionSizeSupported() const;
+     bool stereoSwapEyesSupported() const;
+ 
+     ScreenContents *screenContents() const;
+diff --git a/kcm/output_model.cpp b/kcm/output_model.cpp
+index dd7cd6d..253ed39 100644
+--- a/kcm/output_model.cpp
++++ b/kcm/output_model.cpp
+@@ -155,8 +155,19 @@ QVariant OutputModel::data(const QModelIndex &index, int role) const
+     case ScaleRole:
+         return output->scale();
+     case ResolutionIndexRole:
++#if HAVE_KSCREEN_TRANSMISSION_SIZE
++        if (offersAutomaticMode(output)) {
++            const int index = resolutionIndex(output);
++            return output->automaticMode() ? 0 : (index < 0 ? -1 : index + 1);
++        }
++#endif
+         return resolutionIndex(output);
+     case ResolutionsRole:
++#if HAVE_KSCREEN_TRANSMISSION_SIZE
++        if (offersAutomaticMode(output)) {
++            return QVariantList{i18n("Automatic")} + resolutionsStrings(output);
++        }
++#endif
+         return resolutionsStrings(output);
+     case ResolutionRole:
+         return resolution(output);
+@@ -364,6 +375,31 @@ QVariant OutputModel::data(const QModelIndex &index, int role) const
+     case StereoGlassesRole:
+         return output->stereoGlasses();
+ #endif
++#if HAVE_KSCREEN_TRANSMISSION_SIZE
++    case TransmissionSizesRole: {
++        if (!(output->capabilities() & KScreen::Output::Capability::TransmissionSize)) {
++            return QVariantList();
++        }
++        QVariantList labels;
++        const QSize sent = output->transmissionSent();
++        labels << (sent.isEmpty() ? i18n("Automatic")
++                                  : i18nc("@item:inlistbox the size a phone's screen is sent at now, chosen automatically", "Automatic (%1 × %2)",
++                                          QString::number(sent.width()), QString::number(sent.height())));
++        const auto sizes = transmissionSizes(output);
++        for (const QSize &size : sizes) {
++            labels << i18nc("@item:inlistbox a picture of two eyes side by side, and the size of each eye", "%1 × %2 (%3 × %4 per eye)",
++                            QString::number(size.width()), QString::number(size.height()), QString::number(size.width() / 2), QString::number(size.height()));
++        }
++        return labels;
++    }
++    case TransmissionSizeIndexRole: {
++        if (output->transmissionSize().isEmpty()) {
++            return 0;
++        }
++        const int at = transmissionSizes(output).indexOf(output->transmissionSize());
++        return at < 0 ? -1 : at + 1;
++    }
++#endif
+ #if HAVE_KSCREEN_STEREO_SWAP_EYES
+     case StereoSwapEyesRole:
+         return output->stereoSwapEyes();
+@@ -507,6 +543,27 @@ bool OutputModel::setData(const QModelIndex &index, const QVariant &value, int r
+         break;
+     case ResolutionIndexRole:
+         if (value.canConvert<int>()) {
++#if HAVE_KSCREEN_TRANSMISSION_SIZE
++            if (offersAutomaticMode(m_outputs[index.row()].ptr)) {
++                // the first entry lets KWin choose the mode; any other is the person's, which ends automatic mode
++                const auto &output = m_outputs[index.row()].ptr;
++                if (value.toInt() == 0) {
++                    if (output->automaticMode()) {
++                        return false;
++                    }
++                    output->setAutomaticMode(true);
++                    Q_EMIT dataChanged(index, index, {ResolutionIndexRole});
++                    return true;
++                }
++                const bool wasAutomatic = output->automaticMode();
++                output->setAutomaticMode(false);
++                const bool set = setResolution(index.row(), value.toInt() - 1);
++                if (!set && wasAutomatic) {
++                    Q_EMIT dataChanged(index, index, {ResolutionIndexRole});
++                }
++                return set || wasAutomatic;
++            }
++#endif
+             return setResolution(index.row(), value.toInt());
+         }
+         break;
+@@ -685,6 +742,23 @@ bool OutputModel::setData(const QModelIndex &index, const QVariant &value, int r
+         Q_EMIT dataChanged(index, index, {role});
+         return true;
+ #endif
++#if HAVE_KSCREEN_TRANSMISSION_SIZE
++    case TransmissionSizeIndexRole: {
++        bool ok = false;
++        const int at = value.toInt(&ok);
++        const auto sizes = transmissionSizes(output.ptr);
++        if (!ok || at < 0 || at > sizes.size()) {
++            return false;
++        }
++        const QSize size = at == 0 ? QSize() : sizes[at - 1];
++        if (output.ptr->transmissionSize() == size) {
++            return false;
++        }
++        output.ptr->setTransmissionSize(size);
++        Q_EMIT dataChanged(index, index, {role});
++        return true;
++    }
++#endif
+ #if HAVE_KSCREEN_STEREO_GLASSES
+     case StereoGlassesRole:
+         output.ptr->setStereoGlasses(value.toBool());
+@@ -813,6 +887,8 @@ QHash<int, QByteArray> OutputModel::roleNames() const
+ #endif
+ #if HAVE_KSCREEN_STEREO_GLASSES
+     roles[StereoGlassesRole] = "stereoGlasses";
++    roles[TransmissionSizesRole] = "transmissionSizes";
++    roles[TransmissionSizeIndexRole] = "transmissionSizeIndex";
+ #endif
+ #if HAVE_KSCREEN_STEREO_SWAP_EYES
+     roles[StereoSwapEyesRole] = "stereoSwapEyes";
+@@ -1249,6 +1325,41 @@ static int greatestCommonDivisor(int a, int b)
+     return greatestCommonDivisor(b, a % b);
+ }
+ 
++bool OutputModel::offersAutomaticMode(const KScreen::OutputPtr &output) const
++{
++#if HAVE_KSCREEN_TRANSMISSION_SIZE
++    return output->capabilities() & KScreen::Output::Capability::AutomaticMode;
++#else
++    Q_UNUSED(output)
++    return false;
++#endif
++}
++
++QList<QSize> OutputModel::transmissionSizes(const KScreen::OutputPtr &output) const
++{
++    QList<QSize> sizes;
++#if HAVE_KSCREEN_TRANSMISSION_SIZE
++    // the panel, and its shape at three quarters, two thirds, a half and a third of it: never above the panel, every
++    // eye whole (an even width)
++    const QSize bound = output->transmissionBound();
++    if (bound.width() < 2 || bound.height() < 1) {
++        return sizes;
++    }
++    for (const auto &[numerator, denominator] : {std::pair{1, 1}, std::pair{3, 4}, std::pair{2, 3}, std::pair{1, 2}, std::pair{1, 3}}) {
++        int width = bound.width() * numerator / denominator;
++        width -= width % 2;
++        const int height = bound.height() * numerator / denominator;
++        const QSize size(width, height);
++        if (width >= 2 && height >= 1 && !sizes.contains(size)) {
++            sizes << size;
++        }
++    }
++#else
++    Q_UNUSED(output)
++#endif
++    return sizes;
++}
++
+ QVariantList OutputModel::resolutionsStrings(const KScreen::OutputPtr &output) const
+ {
+     QVariantList ret;
+diff --git a/kcm/output_model.h b/kcm/output_model.h
+index 8ab5b94..fd80b8f 100644
+--- a/kcm/output_model.h
++++ b/kcm/output_model.h
+@@ -85,6 +85,8 @@ public:
+ #endif
+ #if HAVE_KSCREEN_STEREO_GLASSES
+         StereoGlassesRole,
++        TransmissionSizesRole,
++        TransmissionSizeIndexRole,
+ #endif
+ #if HAVE_KSCREEN_STEREO_SWAP_EYES
+         /** The output exchanges its eyes in every 3D mode. */
+@@ -217,6 +219,10 @@ private:
+     int refreshRateIndex(const KScreen::OutputPtr &output) const;
+     QSize resolution(const KScreen::OutputPtr &output) const;
+     QVariantList resolutionsStrings(const KScreen::OutputPtr &output) const;
++    // Row 1034: a phone's or headset's screen (automatic mode): "Automatic" leads its resolution list
++    bool offersAutomaticMode(const KScreen::OutputPtr &output) const;
++    // Row 1034: the sizes its picture can be sent at over its link, the panel's shape at fractions of the panel
++    QList<QSize> transmissionSizes(const KScreen::OutputPtr &output) const;
+     struct ResolutionEntry {
+         QSize size;
+         bool interlaced = false;
+diff --git a/kcm/ui/OutputPanel.qml b/kcm/ui/OutputPanel.qml
+index 9f39bf0..5a8bc88 100644
+--- a/kcm/ui/OutputPanel.qml
++++ b/kcm/ui/OutputPanel.qml
+@@ -282,6 +282,24 @@ Kirigami.FormLayout {
+         }
+     }
+ 
++    // Row 1034: a phone's or headset's screen is sent over its link at a size of its own, beside its resolution
++    RowLayout {
++        Kirigami.FormData.label: i18n("Transmission resolution:")
++        Kirigami.FormData.buddyFor: transmissionCombobox
++        visible: kcm.transmissionSizeSupported && (element.capabilities & KScreen.Output.Capability.TransmissionSize)
++
++        QQC2.ComboBox {
++            id: transmissionCombobox
++            Layout.minimumWidth: root.comboboxWidth
++            model: element.transmissionSizes || []
++            onActivated: element.transmissionSizeIndex = currentIndex;
++            Component.onCompleted: currentIndex = Qt.binding(() => element.transmissionSizeIndex);
++        }
++        Kirigami.ContextualHelpButton {
++            toolTipText: xi18nc("@info", "The size at which this screen's picture is sent to the phone or headset, both eyes side by side. The resolution above is the desktop's; this one is only what travels over the link, and never more than the phone's panel shows. Automatic sends the picture at its own size, made smaller only to fit the panel.")
++        }
++    }
++
+     QQC2.Label {
+         id: physicalSizeLabel
+         objectName: "physicalSizeLabel"

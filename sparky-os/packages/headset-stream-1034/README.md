@@ -9,6 +9,14 @@ KPipeWire 6.7.4-1+stereo3d13, on row 192's staged +12 (`kpipewire/`):
 - `r1072-0002`: HEVC signals gamma 2.2, the transfer its samples carry (row 1072; the label is the lane's reading, not a recorded design);
 - `r1034-0001`: the maximum frame rate kept in nanoseconds with a frame of credit, so a 60 Hz screencast keeps every frame (row 1034).
 
+KPipeWire 6.7.4-1+stereo3d14, on row 1034's staged +13 (`kpipewire/`, `NEXT=14`):
+
+- `r1034-0002`: upstream b33eaf22 ("Rebuild the encoder when the source stream is resized", Nick Haghiri, KPipeWire master);
+- `r1034-0003`: upstream 78bb6a42 ("Drop stale frame state when rebuilding the encoder on resize", Nick Haghiri, KPipeWire master).
+
+Without them a phone's or headset's virtual screen that changes mode during a session freezes the picture until the mode comes back (row 1034, trap 16 of skill 3d-to-vr's headset-stream-quality.md): the producer took only the first stream parameters.
+Both are upstream's code; the backport only leaves out the two thread helpers the edition's tree already has (row 192) and names the edition's VA-API encoder class in upstream's test.
+
 KRdp 6.7.4-1+stereo3d16, on the published +15 (`krdp/`):
 
 - `order762-paired-tracking` and `order762-local-pose-recovery`: row 762's pose receiver and its local recovery, unchanged from the unpublished +stereo3d14 (they equal commits 47f570b5 and d7702dba of the joined tree, branch order1034-krdp-successor of row 1034's KRdp clone);
@@ -19,8 +27,9 @@ KRdp 6.7.4-1+stereo3d16, on the published +15 (`krdp/`):
 The joined tree builds and passes KRdp's 14 tests with GCC 16.2.0 (`QT_QPA_PLATFORM=offscreen`); the package build runs with `nocheck`, as row 927's did.
 
     SOURCE=kpipewire SOURCE_DATE_EPOCH=... next-source.sh ROW192_KPIPEWIRE_STAGE OUT
+    SOURCE=kpipewire NEXT=14 SOURCE_DATE_EPOCH=... next-source.sh ROW1034_KPIPEWIRE13_STAGE OUT
     SOURCE=krdp SOURCE_DATE_EPOCH=... next-source.sh R1204B_POOL_KRDP OUT
     SOURCE=... SPARKY_BUILD_IMAGE=... BUILD_NAME_PREFIX=... build.sh WORK OUT PREVIOUS_DEBS REPO ARCHIVE EXTRA SIBLINGS PREVIOUS_SIBLINGS
 
 SOURCE_DATE_EPOCH is the last commit touching this folder. KPipeWire is built first: KRdp's build installs its +13 from EXTRA and offers it to the link gate as a sibling, with the published +11 as the previous sibling.
-Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738.
+Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.

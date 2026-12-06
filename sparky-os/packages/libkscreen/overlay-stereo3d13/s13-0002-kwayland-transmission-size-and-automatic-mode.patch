@@ -1,0 +1,25 @@
+Description: kwayland: transmission size and automatic mode, output device 32 and configuration 30
+ Row 1034: the events and capabilities of plasma-wayland-protocols +15; a
+ screen in automatic mode is given no mode (the compositor chooses it and a
+ mode would end automatic mode), and a mode chosen ends it.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ backends/kwayland/waylandoutputdevice.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/backends/kwayland/waylandoutputdevice.cpp b/backends/kwayland/waylandoutputdevice.cpp
+index 0dd4a5a..2a617ad 100644
+--- a/backends/kwayland/waylandoutputdevice.cpp
++++ b/backends/kwayland/waylandoutputdevice.cpp
+@@ -420,7 +420,7 @@ bool WaylandOutputDevice::setWlConfig(WaylandOutputManagement *management,
+     // mode
+     const ModePtr mode = output->currentMode();
+ #ifdef KDE_OUTPUT_CONFIGURATION_V2_SET_AUTOMATIC_MODE_SINCE_VERSION
+-    const bool automaticModeApplies = version >= KDE_OUTPUT_CONFIGURATION_V2_SET_AUTOMATIC_MODE_SINCE_VERSION
++    const bool automaticModeApplies = kde_output_configuration_v2_get_version(wlConfig->object()) >= KDE_OUTPUT_CONFIGURATION_V2_SET_AUTOMATIC_MODE_SINCE_VERSION
+         && (m_capabilities & uint32_t(Output::Capability::AutomaticMode));
+     if (automaticModeApplies && output->automaticMode()) {
+         if (!m_automaticMode) {

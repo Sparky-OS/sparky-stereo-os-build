@@ -1,16 +1,19 @@
 #!/bin/bash
 # SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Usage: SOURCE=krdp|kpipewire next-source.sh BASE_DIR OUT; SOURCE_DATE_EPOCH is the recipe's date.
-# KRdp: BASE_DIR holds the published krdp_6.7.4-1+stereo3d15 (round r1204b's pool).
-# KPipeWire: BASE_DIR holds row 192's staged kpipewire_6.7.4-1+stereo3d12.
+# Usage: SOURCE=krdp|kpipewire [NEXT=N] next-source.sh BASE_DIR OUT; SOURCE_DATE_EPOCH is the recipe's date.
+# KRdp (+16): BASE_DIR holds the published krdp_6.7.4-1+stereo3d15 (round r1204b's pool).
+# KPipeWire (+13): BASE_DIR holds row 192's staged kpipewire_6.7.4-1+stereo3d12.
+# KPipeWire NEXT=14: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d13.
+# KPipeWire NEXT=15: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d14 (stage folder kpipewire14).
+# KRdp NEXT=17: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d16.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
 base=$(realpath -e "${1:?Usage: next-source.sh BASE_DIR OUT}")
 out=$(realpath -m "${2:?Usage: next-source.sh BASE_DIR OUT}")
-case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
-    krdp)
+case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
+    krdp: | krdp:16)
         dsc="$base/krdp_6.7.4-1+stereo3d15.dsc"
         sha=145deb9f2c50d66b64165232e4e7ef4620e7c100254dbad1991ffba37cc37636
         version=6.7.4-1+stereo3d16
@@ -27,7 +30,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
                'Stop waiting for frame acknowledgements a client suspended: upstream fe003738 by Yury MonZon (BUG 520260), on both of the edition'"'"'s send paths.'
                'Depend on KPipeWire +stereo3d13 and KWin +stereo3d72, which the stream needs for 60 pictures a second (row 1034).')
         ;;
-    kpipewire)
+    kpipewire: | kpipewire:13)
         dsc="$base/kpipewire_6.7.4-1+stereo3d12.dsc"
         sha=5a0f86df447083c1616b3bb20b32a1c5183703cd946365d0c9892a285721a222
         version=6.7.4-1+stereo3d13
@@ -39,6 +42,47 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}" in
         control=()
         items=('Give the VA-API scaler an explicit output colour standard, the desktop'"'"'s own gamma 2.2: upstream c1ae0bdd by pStrikeZ 73, in the encoder that serves H.264 and HEVC; HEVC signals gamma 2.2 (row 1072).'
                'Keep the maximum frame rate in nanoseconds with a frame of credit, so a 60 Hz screencast keeps every frame (row 1034).')
+        ;;
+    kpipewire:14)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d13.dsc"
+        sha=f6fe9a889bd293b825199616581cfedc5005555cf37d1593fba45605fb8020bb
+        version=6.7.4-1+stereo3d14
+        # upstream b33eaf22 and 78bb6a42 by Nick Haghiri (Origin: backport, so not in the provenance list)
+        series=(r1034-0002-Rebuild-the-encoder-when-the-source-stream-is-resized.patch
+                r1034-0003-Drop-stale-frame-state-when-rebuilding-the-encoder-on-resize.patch)
+        ours=()
+        control=()
+        items=('Rebuild the encoder when the source stream is resized and drop the frames of the old size: upstream b33eaf22 and 78bb6a42 by Nick Haghiri, so a phone'"'"'s or headset'"'"'s virtual screen that changes mode keeps its picture (row 1034).')
+        ;;
+    kpipewire:15)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d14.dsc"
+        sha=fa66d71450dd73f28065afd1465f8478a832af1391031c5c4ce47f17812588b2
+        version=6.7.4-1+stereo3d15
+        # ours (the shared CUDA device), then upstream 2706ba68 by David Edmundson and 72b3776a by Zhongli Wu
+        # (Origin: backport, so not in the provenance list)
+        series=(r1034-0004-HEVCEncoder-one-CUDA-device-for-every-hevc_nvenc-encoder.patch
+                r1034-0005-Support-size-requests.patch
+                r1034-0006-PipeWireBaseEncodedStream-Apply-a-requested-size-set-before-starting.patch)
+        ours=("${series[@]:0:1}")
+        control=()
+        items=('Make one CUDA device for every hevc_nvenc encoder of the process, so a resized stream'"'"'s rebuilt encoder starts at once (row 1034).'
+               'Ask the stream for a size: upstream 2706ba68 by David Edmundson and 72b3776a by Zhongli Wu, so a phone'"'"'s app that takes one size gets exactly that size (row 1034).')
+        ;;
+    krdp:17)
+        dsc="$base/krdp_6.7.4-1+stereo3d16.dsc"
+        sha=01df394ef08fec7d5c6a69261f157e44c27ebfda4af8475dc99e6c8bbc247a8d
+        version=6.7.4-1+stereo3d17
+        series=(r1034-0002-HeadsetChannel-send-each-picture-at-its-own-size-to-an-app-that-takes-it.patch
+                r1034-0003-VideoStream-ask-the-compositor-for-the-panel-s-size-never-more.patch
+                r1034-0004-HeadsetChannel-read-the-phone-s-reason-in-its-stop-and-log-it.patch
+                r1034-0005-VideoStream-ask-no-size-for-an-app-that-takes-any-size.patch)
+        ours=("${series[@]}")
+        # the size request needs KPipeWire +15, and the stream at the transmission size KWin +73
+        control=('Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d13), ${misc:Depends},|Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d15), ${misc:Depends},'
+                 'Breaks: kwin-common (<< 4:6.7.4-2+stereo3d72),|Breaks: kwin-common (<< 4:6.7.4-2+stereo3d73),')
+        items=('Send the headset channel'"'"'s pictures at their own size to an app that takes any size and tell every stop, with the reason the phone gives (row 1034).'
+               'Ask the stream for the panel'"'"'s size as its canvas for an app that takes one size; for an app that takes any size ask nothing, so the compositor sends the transmission size Display Settings gives the screen, never above the panel (row 1034).'
+               'Depend on KPipeWire +stereo3d15 and KWin +stereo3d73 (row 1034).')
         ;;
     *) exit 2 ;;
 esac

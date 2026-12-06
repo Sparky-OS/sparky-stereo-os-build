@@ -1,0 +1,219 @@
+Description: Support size requests
+ Pipewire supports size negotiation. This is used for virtual outputs to
+ be resized by the client.
+ .
+ KPipewire does not request an initial preferred size by default. This
+ allows the host to pick a preferred size.
+ .
+ Row 1034: KPipeWire 6.7.4-1+stereo3d15 asks the stream for a size (the calls in createFormatsParams adapted to the edition's 6.7.4 by hand).
+Author: David Edmundson <kde@davidedmundson.co.uk>
+Origin: backport, https://invent.kde.org/plasma/kpipewire/-/commit/2706ba687495cb531b23a90c7af3e1861566d935
+Applied-Upstream: KPipeWire master, commit 2706ba687495cb531b23a90c7af3e1861566d935
+Last-Update: 2026-12-06
+---
+ src/pipewirebaseencodedstream.cpp | 22 ++++++++++++++++++++++
+ src/pipewirebaseencodedstream.h   |  3 +++
+ src/pipewireproduce.cpp           | 18 ++++++++++++++++++
+ src/pipewireproduce_p.h           |  4 ++++
+ src/pipewiresourcestream.cpp      | 30 +++++++++++++++++++++++++-----
+ src/pipewiresourcestream.h        |  2 ++
+ 6 files changed, 74 insertions(+), 5 deletions(-)
+
+diff --git a/src/pipewirebaseencodedstream.cpp b/src/pipewirebaseencodedstream.cpp
+index 9111487..8eb6312 100644
+--- a/src/pipewirebaseencodedstream.cpp
++++ b/src/pipewirebaseencodedstream.cpp
+@@ -27,6 +27,7 @@ struct PipeWireEncodedStreamPrivate {
+     quint64 m_objectSerial = quint64(-1);
+     std::optional<uint> m_fd;
+     Fraction m_maxFramerate;
++    QSize m_requestedSize;
+     int m_maxPendingFrames = 50;
+     bool m_constantFramerate = false;
+     bool m_active = false;
+@@ -158,6 +159,27 @@ bool PipeWireBaseEncodedStream::constantFramerate() const
+     return d->m_constantFramerate;
+ }
+ 
++QSize PipeWireBaseEncodedStream::requestedSize() const
++{
++    return d->m_requestedSize;
++}
++
++void PipeWireBaseEncodedStream::setRequestedSize(const QSize &size)
++{
++    if (d->m_requestedSize == size) {
++        return;
++    }
++    d->m_requestedSize = size;
++
++    // produce runs in another thread
++    QMetaObject::invokeMethod(
++        d->m_produce.get(),
++        [produce = d->m_produce.get(), size]() {
++            produce->setRequestedSize(size);
++        },
++        Qt::QueuedConnection);
++}
++
+ void PipeWireBaseEncodedStream::setMaxPendingFrames(int maxPendingFrames)
+ {
+     if (d->m_maxPendingFrames == maxPendingFrames) {
+diff --git a/src/pipewirebaseencodedstream.h b/src/pipewirebaseencodedstream.h
+index 0d21b41..156c669 100644
+--- a/src/pipewirebaseencodedstream.h
++++ b/src/pipewirebaseencodedstream.h
+@@ -64,6 +64,9 @@ public:
+     void setMaxFramerate(const Fraction &framerate);
+     void setMaxFramerate(quint32 numerator, quint32 denominator = 1);
+ 
++    QSize requestedSize() const;
++    void setRequestedSize(const QSize &size);
++
+     /**
+      * Keeps the frame rate constant on a still source. A compositor sends a new frame only when the screen changes;
+      * with this on, the last frame is encoded again once per frame interval of maxFramerate() while no new frame
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index d400b2d..9d576c1 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -94,6 +94,7 @@ void PipeWireProduce::initialize()
+ {
+     m_stream.reset(new PipeWireSourceStream(nullptr));
+     m_stream->setMaxFramerate(m_frameRate);
++    m_stream->setRequestedSize(m_requestedSize);
+ 
+     // The check in supportsHardwareEncoding() is insufficient to fully
+     // determine if we actually support hardware encoding the current stream,
+@@ -237,6 +238,23 @@ void PipeWireProduce::handleStreamParametersChanged()
+     }
+ }
+ 
++QSize PipeWireProduce::requestedSize() const
++{
++    return m_requestedSize;
++}
++
++void PipeWireProduce::setRequestedSize(const QSize &size)
++{
++    if (m_requestedSize == size) {
++        return;
++    }
++    m_requestedSize = size;
++
++    if (m_stream) {
++        m_stream->setRequestedSize(size);
++    }
++}
++
+ void PipeWireProduce::setupStream()
+ {
+     qCDebug(PIPEWIRERECORD_LOGGING) << "Setting up stream";
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index c4c8b78..040fb71 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -82,6 +82,9 @@ public:
+     int maxPendingFrames() const;
+     void setMaxPendingFrames(int newMaxBufferSize);
+ 
++    QSize requestedSize() const;
++    void setRequestedSize(const QSize &size);
++
+     virtual int64_t framePts(const std::optional<std::chrono::nanoseconds> &presentationTimestamp)
+     {
+         return std::chrono::duration_cast<std::chrono::milliseconds>(presentationTimestamp.value()).count();
+@@ -207,6 +210,7 @@ public:
+ 
+     uint m_fd;
+     Fraction m_frameRate;
++    QSize m_requestedSize;
+ 
+     std::optional<quint8> m_quality;
+     quint32 m_targetBitrate = 0;
+diff --git a/src/pipewiresourcestream.cpp b/src/pipewiresourcestream.cpp
+index 82535b3..6aa1bae 100644
+--- a/src/pipewiresourcestream.cpp
++++ b/src/pipewiresourcestream.cpp
+@@ -60,6 +60,7 @@ struct PipeWireSourceStreamPrivate
+ 
+     bool m_withDamage = false;
+     Fraction maxFramerate;
++    QSize requestedSize;
+ 
+     PipeWireSourceStream::UsageHint usageHint = PipeWireSourceStream::UsageHint::Render;
+     bool createStream(uint nodeId, uint64_t objectSerial, int fd, PipeWireSourceStream *q);
+@@ -263,18 +264,26 @@ void PipeWireSourceStream::renegotiateModifierFailed(spa_video_format format, qu
+     pw_loop_signal_event(d->pwCore->loop(), d->m_renegotiateEvent);
+ }
+ 
+-static spa_pod *
+-buildFormat(spa_pod_builder *builder, spa_video_format format, const QList<uint64_t> &modifiers, bool withDontFixate, const Fraction &requestedMaxFramerate)
++static spa_pod *buildFormat(spa_pod_builder *builder,
++                            spa_video_format format,
++                            const QList<uint64_t> &modifiers,
++                            bool withDontFixate,
++                            const Fraction &requestedMaxFramerate,
++                            const QSize &defaultSize)
+ {
+     spa_pod_frame f[2];
+     const spa_rectangle pw_min_screen_bounds{1, 1};
+     const spa_rectangle pw_max_screen_bounds{UINT32_MAX, UINT32_MAX};
++    const spa_rectangle pw_stream_size{static_cast<uint32_t>(defaultSize.width()), static_cast<uint32_t>(defaultSize.height())};
+ 
+     spa_pod_builder_push_object(builder, &f[0], SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat);
+     spa_pod_builder_add(builder, SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video), 0);
+     spa_pod_builder_add(builder, SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw), 0);
+     spa_pod_builder_add(builder, SPA_FORMAT_VIDEO_format, SPA_POD_Id(format), 0);
+-    spa_pod_builder_add(builder, SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(&pw_min_screen_bounds, &pw_min_screen_bounds, &pw_max_screen_bounds), 0);
++    if (defaultSize.isValid()) {
++        spa_pod_builder_add(builder, SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(&pw_stream_size, &pw_min_screen_bounds, &pw_max_screen_bounds), 0);
++    } // else let the server be in complete control and choose a default
++
+     if (requestedMaxFramerate) {
+         auto defFramerate = SPA_FRACTION(0, 1);
+         auto minFramerate = SPA_FRACTION(1, 1);
+@@ -462,6 +471,17 @@ void PipeWireSourceStream::setMaxFramerate(const Fraction &framerate)
+     }
+ }
+ 
++void PipeWireSourceStream::setRequestedSize(const QSize &size)
++{
++    if (d->requestedSize == size) {
++        return;
++    }
++    d->requestedSize = size;
++    if (d->pwStream) {
++        pw_loop_signal_event(d->pwCore->loop(), d->m_renegotiateEvent);
++    }
++}
++
+ uint PipeWireSourceStream::nodeId()
+ {
+     return d->pwNodeId;
+@@ -529,10 +549,10 @@ QList<const spa_pod *> PipeWireSourceStream::createFormatsParams(QByteArray &buf
+         params.clear();
+         for (auto it = d->m_availableModifiers.constBegin(), itEnd = d->m_availableModifiers.constEnd(); it != itEnd; ++it) {
+             if (d->m_allowDmaBuf && !it->isEmpty()) {
+-                params += buildFormat(&podBuilder, it.key(), it.value(), withDontFixate, d->maxFramerate);
++                params += buildFormat(&podBuilder, it.key(), it.value(), withDontFixate, d->maxFramerate, d->requestedSize);
+             }
+ 
+-            params += buildFormat(&podBuilder, it.key(), {}, withDontFixate, d->maxFramerate);
++            params += buildFormat(&podBuilder, it.key(), {}, withDontFixate, d->maxFramerate, d->requestedSize);
+         }
+         if (podBuilder.state.offset <= podBuilder.size) {
+             break;
+diff --git a/src/pipewiresourcestream.h b/src/pipewiresourcestream.h
+index 1584d62..8fc9900 100644
+--- a/src/pipewiresourcestream.h
++++ b/src/pipewiresourcestream.h
+@@ -129,6 +129,8 @@ public:
+     Fraction framerate() const;
+     bool hasSideBySideViews() const;
+     void setMaxFramerate(const Fraction &framerate);
++    void setRequestedSize(const QSize &size);
++
+     uint nodeId();
+     quint64 objectSerial();
+     QString error() const;

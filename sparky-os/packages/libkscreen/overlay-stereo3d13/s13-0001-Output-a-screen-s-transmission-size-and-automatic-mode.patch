@@ -1,0 +1,479 @@
+Description: Output: a screen's transmission size and automatic mode
+ Row 1034: the size a phone's or headset's screen is sent at over its link
+ (empty: automatic), the panel's bound, the size sent now, and automatic
+ mode, kept by clone, apply and the serializer (the backend launcher's D-Bus
+ path), with a test.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ autotests/testconfigserializer.cpp        | 35 +++++++++++
+ backends/kwayland/waylandoutputdevice.cpp | 52 ++++++++++++++++-
+ backends/kwayland/waylandoutputdevice.h   |  8 +++
+ src/configserializer.cpp                  | 12 ++++
+ src/doctor/doctor.cpp                     | 51 ++++++++++++++++
+ src/doctor/main.cpp                       |  4 ++
+ src/output.cpp                            | 71 +++++++++++++++++++++++
+ src/output.h                              | 29 +++++++++
+ 8 files changed, 261 insertions(+), 1 deletion(-)
+
+diff --git a/autotests/testconfigserializer.cpp b/autotests/testconfigserializer.cpp
+index 3392a63..b6247d8 100644
+--- a/autotests/testconfigserializer.cpp
++++ b/autotests/testconfigserializer.cpp
+@@ -240,6 +240,41 @@ private Q_SLOTS:
+         QCOMPARE(glasses.count(), 1);
+     }
+ 
++    void testSerializeTransmissionSize()
++    {
++        // Row 1034: a phone's or headset's screen, its transmission size (empty: automatic), the panel's bound, the size
++        // sent, and automatic mode; through the property system, so the test builds against a library without them
++        KScreen::OutputPtr output(new KScreen::Output);
++        for (const char *name : {"transmissionSize", "transmissionBound", "transmissionSent", "automaticMode"}) {
++            QVERIFY2(output->metaObject()->indexOfProperty(name) >= 0, name);
++        }
++        QVERIFY(output->property("transmissionSize").toSize().isEmpty());
++        QCOMPARE(output->property("automaticMode").toBool(), false);
++        QVERIFY(output->setProperty("transmissionSize", QSize(1280, 720)));
++        QVERIFY(output->setProperty("automaticMode", true));
++        QVERIFY(QMetaObject::invokeMethod(output.data(), "setTransmissionBound", Q_ARG(QSize, QSize(1920, 1080))));
++        QVERIFY(QMetaObject::invokeMethod(output.data(), "setTransmissionSent", Q_ARG(QSize, QSize(1280, 720))));
++        const auto clone = output->clone();
++        QCOMPARE(clone->property("transmissionSize").toSize(), QSize(1280, 720));
++        QCOMPARE(clone->property("transmissionBound").toSize(), QSize(1920, 1080));
++        QCOMPARE(clone->property("transmissionSent").toSize(), QSize(1280, 720));
++        QCOMPARE(clone->property("automaticMode").toBool(), true);
++        const auto json = KScreen::ConfigSerializer::serializeOutput(output);
++        QCOMPARE(json[QStringLiteral("transmissionSize")].toObject()[QStringLiteral("width")].toInt(), 1280);
++        QCOMPARE(json[QStringLiteral("transmissionBound")].toObject()[QStringLiteral("height")].toInt(), 1080);
++        QCOMPARE(json[QStringLiteral("transmissionSent")].toObject()[QStringLiteral("width")].toInt(), 1280);
++        QCOMPARE(json[QStringLiteral("automaticMode")].toBool(), true);
++        KScreen::OutputPtr other(new KScreen::Output);
++        QSignalSpy size(other.data(), SIGNAL(transmissionSizeChanged()));
++        QSignalSpy automatic(other.data(), SIGNAL(automaticModeChanged()));
++        QVERIFY(size.isValid() && automatic.isValid());
++        other->apply(output);
++        QCOMPARE(other->property("transmissionSize").toSize(), QSize(1280, 720));
++        QCOMPARE(other->property("automaticMode").toBool(), true);
++        QVERIFY(size.count() >= 1);
++        QCOMPARE(automatic.count(), 1);
++    }
++
+     void testSerializeStereoSwapEyes()
+     {
+         // the output's own eye order, the one definitive swap (Capability::StereoSwapEyes, the protocol's
+diff --git a/backends/kwayland/waylandoutputdevice.cpp b/backends/kwayland/waylandoutputdevice.cpp
+index f5f20cd..0dd4a5a 100644
+--- a/backends/kwayland/waylandoutputdevice.cpp
++++ b/backends/kwayland/waylandoutputdevice.cpp
+@@ -23,7 +23,9 @@
+ using namespace KScreen;
+ 
+ WaylandOutputDeviceRegistry::WaylandOutputDeviceRegistry()
+-#if defined(KDE_OUTPUT_DEVICE_MODE_V2_FLAGS_INTERLACED_SINCE_VERSION)
++#if defined(KDE_OUTPUT_DEVICE_V2_TRANSMISSION_SIZE_SINCE_VERSION)
++    : QWaylandClientExtensionTemplate<WaylandOutputDeviceRegistry>(32)
++#elif defined(KDE_OUTPUT_DEVICE_MODE_V2_FLAGS_INTERLACED_SINCE_VERSION)
+     : QWaylandClientExtensionTemplate<WaylandOutputDeviceRegistry>(31)
+ #elif defined(KDE_OUTPUT_DEVICE_MODE_V2_FLAGS_STEREO_SEQUENTIAL_DISPLAYPORT_SINCE_VERSION)
+     : QWaylandClientExtensionTemplate<WaylandOutputDeviceRegistry>(30)
+@@ -346,6 +348,11 @@ void WaylandOutputDevice::updateKScreenOutput(OutputPtr &output, const QMap<int,
+     output->setStereoViewingDistance(m_stereoViewingDistance);
+     output->setStereoGlasses(m_stereoGlasses);
+     output->setStereoSwapEyes(m_stereoSwapEyes);
++    // an empty size is automatic; the protocol sends 0 0 for it and for nothing sent
++    output->setTransmissionSize(m_transmissionSize.isEmpty() ? QSize() : m_transmissionSize);
++    output->setTransmissionBound(m_transmissionBound);
++    output->setTransmissionSent(m_transmissionSent.isEmpty() ? QSize() : m_transmissionSent);
++    output->setAutomaticMode(m_automaticMode);
+ 
+     updateKScreenModes(output);
+ 
+@@ -412,10 +419,28 @@ bool WaylandOutputDevice::setWlConfig(WaylandOutputManagement *management,
+ 
+     // mode
+     const ModePtr mode = output->currentMode();
++#ifdef KDE_OUTPUT_CONFIGURATION_V2_SET_AUTOMATIC_MODE_SINCE_VERSION
++    const bool automaticModeApplies = version >= KDE_OUTPUT_CONFIGURATION_V2_SET_AUTOMATIC_MODE_SINCE_VERSION
++        && (m_capabilities & uint32_t(Output::Capability::AutomaticMode));
++    if (automaticModeApplies && output->automaticMode()) {
++        if (!m_automaticMode) {
++            changed = true;
++            wlConfig->set_automatic_mode(object(), 1);
++        }
++    } else if (mode->id() != modeId()) {
++        // the compositor ends automatic mode itself when it is given a mode
++        changed = true;
++        wlConfig->mode(object(), deviceModeFromId(mode->id())->object());
++    } else if (automaticModeApplies && m_automaticMode) {
++        changed = true;
++        wlConfig->set_automatic_mode(object(), 0);
++    }
++#else
+     if (mode->id() != modeId()) {
+         changed = true;
+         wlConfig->mode(object(), deviceModeFromId(mode->id())->object());
+     }
++#endif
+ 
+     // overscan
+     if ((output->capabilities() & Output::Capability::Overscan) && overscan() != output->overscan()) {
+@@ -584,6 +609,14 @@ bool WaylandOutputDevice::setWlConfig(WaylandOutputManagement *management,
+         changed = true;
+     }
+ #endif
++#ifdef KDE_OUTPUT_CONFIGURATION_V2_SET_TRANSMISSION_SIZE_SINCE_VERSION
++    if (version >= KDE_OUTPUT_CONFIGURATION_V2_SET_TRANSMISSION_SIZE_SINCE_VERSION && (m_capabilities & uint32_t(Output::Capability::TransmissionSize))
++        && (m_transmissionSize.isEmpty() ? QSize() : m_transmissionSize) != output->transmissionSize()) {
++        const QSize size = output->transmissionSize().isEmpty() ? QSize(0, 0) : output->transmissionSize();
++        wlConfig->set_transmission_size(object(), size.width(), size.height());
++        changed = true;
++    }
++#endif
+ #ifdef KDE_OUTPUT_CONFIGURATION_V2_SET_STEREO_GLASSES_SINCE_VERSION
+     if (version >= KDE_OUTPUT_CONFIGURATION_V2_SET_STEREO_GLASSES_SINCE_VERSION && m_stereoGlasses != output->stereoGlasses()) {
+         wlConfig->set_stereo_glasses(object(), output->stereoGlasses());
+@@ -669,6 +702,9 @@ void WaylandOutputDevice::kde_output_device_v2_capabilities(uint32_t flags)
+ #ifndef KDE_OUTPUT_DEVICE_V2_STEREO_GLASSES_SINCE_VERSION
+     m_capabilities &= ~uint32_t(Output::Capability::StereoGlasses);
+ #endif
++#ifndef KDE_OUTPUT_DEVICE_V2_TRANSMISSION_SIZE_SINCE_VERSION
++    m_capabilities &= ~(uint32_t(Output::Capability::TransmissionSize) | uint32_t(Output::Capability::AutomaticMode));
++#endif
+ #ifndef KDE_OUTPUT_DEVICE_V2_STEREO_SWAP_EYES_SINCE_VERSION
+     m_capabilities &= ~uint32_t(Output::Capability::StereoSwapEyes);
+ #endif
+@@ -874,6 +910,20 @@ void WaylandOutputDevice::kde_output_device_v2_stereo_glasses(uint32_t enabled)
+ }
+ #endif
+ 
++#ifdef KDE_OUTPUT_DEVICE_V2_TRANSMISSION_SIZE_SINCE_VERSION
++void WaylandOutputDevice::kde_output_device_v2_transmission_size(uint32_t width, uint32_t height, uint32_t panelWidth, uint32_t panelHeight, uint32_t sentWidth, uint32_t sentHeight)
++{
++    m_transmissionSize = QSize(width, height);
++    m_transmissionBound = QSize(panelWidth, panelHeight);
++    m_transmissionSent = QSize(sentWidth, sentHeight);
++}
++
++void WaylandOutputDevice::kde_output_device_v2_automatic_mode(uint32_t enabled)
++{
++    m_automaticMode = enabled == 1;
++}
++#endif
++
+ #ifdef KDE_OUTPUT_DEVICE_V2_STEREO_SWAP_EYES_SINCE_VERSION
+ void WaylandOutputDevice::kde_output_device_v2_stereo_swap_eyes(uint32_t enabled)
+ {
+diff --git a/backends/kwayland/waylandoutputdevice.h b/backends/kwayland/waylandoutputdevice.h
+index ec769eb..660b1e4 100644
+--- a/backends/kwayland/waylandoutputdevice.h
++++ b/backends/kwayland/waylandoutputdevice.h
+@@ -145,6 +145,10 @@ protected:
+ #ifdef KDE_OUTPUT_DEVICE_V2_STEREO_GLASSES_SINCE_VERSION
+     void kde_output_device_v2_stereo_glasses(uint32_t enabled) override;
+ #endif
++#ifdef KDE_OUTPUT_DEVICE_V2_TRANSMISSION_SIZE_SINCE_VERSION
++    void kde_output_device_v2_transmission_size(uint32_t width, uint32_t height, uint32_t panelWidth, uint32_t panelHeight, uint32_t sentWidth, uint32_t sentHeight) override;
++    void kde_output_device_v2_automatic_mode(uint32_t enabled) override;
++#endif
+ #ifdef KDE_OUTPUT_DEVICE_V2_STEREO_SWAP_EYES_SINCE_VERSION
+     void kde_output_device_v2_stereo_swap_eyes(uint32_t enabled) override;
+ #endif
+@@ -217,6 +221,10 @@ private:
+     uint32_t m_stereoViewingDistance = 0;
+     bool m_stereoGlasses = false;
+     bool m_stereoSwapEyes = false;
++    QSize m_transmissionSize;
++    QSize m_transmissionBound;
++    QSize m_transmissionSent;
++    bool m_automaticMode = false;
+ };
+ 
+ }
+diff --git a/src/configserializer.cpp b/src/configserializer.cpp
+index 7207057..a8921ca 100644
+--- a/src/configserializer.cpp
++++ b/src/configserializer.cpp
+@@ -92,6 +92,10 @@ QJsonObject ConfigSerializer::serializeOutput(const OutputPtr &output)
+     obj[QLatin1String("stereoDepthSource")] = static_cast<int>(output->stereoDepthSource());
+     obj[QLatin1String("stereoViewingDistance")] = static_cast<int>(output->stereoViewingDistance());
+     obj[QLatin1String("stereoGlasses")] = output->stereoGlasses();
++    obj[QLatin1String("transmissionSize")] = serializeSize(output->transmissionSize());
++    obj[QLatin1String("transmissionBound")] = serializeSize(output->transmissionBound());
++    obj[QLatin1String("transmissionSent")] = serializeSize(output->transmissionSent());
++    obj[QLatin1String("automaticMode")] = output->automaticMode();
+     obj[QLatin1String("stereoSwapEyes")] = output->stereoSwapEyes();
+     obj[QLatin1String("stereoPairPartner")] = output->stereoPairPartner();
+     obj[QLatin1String("stereoPairMode")] = static_cast<int>(output->stereoPairMode());
+@@ -348,6 +352,14 @@ OutputPtr ConfigSerializer::deserializeOutput(const QDBusArgument &arg)
+             output->setStereoViewingDistance(value.toInt());
+         } else if (key == QLatin1String("stereoGlasses")) {
+             output->setStereoGlasses(value.toBool());
++        } else if (key == QLatin1String("transmissionSize")) {
++            output->setTransmissionSize(deserializeSize(value.value<QDBusArgument>()));
++        } else if (key == QLatin1String("transmissionBound")) {
++            output->setTransmissionBound(deserializeSize(value.value<QDBusArgument>()));
++        } else if (key == QLatin1String("transmissionSent")) {
++            output->setTransmissionSent(deserializeSize(value.value<QDBusArgument>()));
++        } else if (key == QLatin1String("automaticMode")) {
++            output->setAutomaticMode(value.toBool());
+         } else if (key == QLatin1String("stereoSwapEyes")) {
+             output->setStereoSwapEyes(value.toBool());
+         } else if (key == QLatin1String("stereoPairPartner")) {
+diff --git a/src/doctor/doctor.cpp b/src/doctor/doctor.cpp
+index bf66b73..6ae7917 100644
+--- a/src/doctor/doctor.cpp
++++ b/src/doctor/doctor.cpp
+@@ -676,6 +676,43 @@ void Doctor::parseOutputArgs()
+                     }
+                     output->setStereoSwapEyes(ops[3] == "enable");
+                     m_changed = true;
++                } else if (ops.count() == 4 && subcmd == "transmissionSize") {
++                    // the size the screen's picture is sent at over its link: WIDTHxHEIGHT, or automatic
++                    if (!(output->capabilities() & Output::Capability::TransmissionSize)) {
++                        qCWarning(KSCREEN_DOCTOR) << "Output" << output->name() << "is not sent over a link";
++                        qApp->exit(9);
++                        return;
++                    }
++                    QSize size;
++                    if (ops[3] != "automatic") {
++                        const QStringList parts = QString::fromUtf8(ops[3]).split(QLatin1Char('x'));
++                        bool okWidth = false;
++                        bool okHeight = false;
++                        if (parts.size() == 2) {
++                            size = QSize(parts[0].toInt(&okWidth), parts[1].toInt(&okHeight));
++                        }
++                        const QSize bound = output->transmissionBound();
++                        if (!okWidth || !okHeight || size.isEmpty() || size.width() % 2 || size.width() > bound.width() || size.height() > bound.height()) {
++                            qCWarning(KSCREEN_DOCTOR) << "Invalid input: WIDTHxHEIGHT with an even width, at most" << bound << ", or automatic";
++                            qApp->exit(9);
++                            return;
++                        }
++                    }
++                    output->setTransmissionSize(size);
++                    m_changed = true;
++                } else if (ops.count() == 4 && subcmd == "automaticMode") {
++                    if (ops[3] != "enable" && ops[3] != "disable") {
++                        qCWarning(KSCREEN_DOCTOR) << "Invalid input: Only 'enable' and 'disable' are allowed";
++                        qApp->exit(9);
++                        return;
++                    }
++                    if (!(output->capabilities() & Output::Capability::AutomaticMode)) {
++                        qCWarning(KSCREEN_DOCTOR) << "Output" << output->name() << "cannot choose its mode itself";
++                        qApp->exit(9);
++                        return;
++                    }
++                    output->setAutomaticMode(ops[3] == "enable");
++                    m_changed = true;
+                 } else if (ops.count() == 4 && subcmd == "stereoGlasses") {
+                     if (ops[3] != "enable" && ops[3] != "disable") {
+                         qCWarning(KSCREEN_DOCTOR) << "Invalid input: Only 'enable' and 'disable' are allowed";
+@@ -1069,6 +1106,18 @@ void Doctor::showOutputs() const
+         if (output->capabilities() & Output::Capability::StereoGlasses) {
+             cout << yellow << "\tSide by side 3D glasses: " << cr << (output->stereoGlasses() ? "enabled" : "disabled") << endl;
+         }
++        if (output->capabilities() & Output::Capability::AutomaticMode) {
++            cout << yellow << "\tAutomatic mode: " << cr << (output->automaticMode() ? "enabled" : "disabled") << endl;
++        }
++        if (output->capabilities() & Output::Capability::TransmissionSize) {
++            auto text = [](const QSize &size) {
++                return QStringLiteral("%1x%2").arg(size.width()).arg(size.height());
++            };
++            cout << yellow << "\tTransmission size: " << cr
++                 << (output->transmissionSize().isEmpty() ? QStringLiteral("automatic") : text(output->transmissionSize())) << ", panel "
++                 << text(output->transmissionBound()) << ", sent "
++                 << (output->transmissionSent().isEmpty() ? QStringLiteral("nothing") : text(output->transmissionSent())) << endl;
++        }
+         if (output->capabilities() & Output::Capability::StereoSwapEyes) {
+             cout << yellow << "\tSwap left and right eyes: " << cr << (output->stereoSwapEyes() ? "enabled" : "disabled") << endl;
+         }
+@@ -1117,6 +1166,8 @@ bool Doctor::setMode(OutputPtr output, const QString &query)
+         return false;
+     }
+     output->setCurrentModeId(mode->id());
++    // a mode chosen is the person's: it ends the compositor's automatic choice
++    output->setAutomaticMode(false);
+     m_changed = true;
+     return true;
+ }
+diff --git a/src/doctor/main.cpp b/src/doctor/main.cpp
+index 5d1b60f..1159cc2 100644
+--- a/src/doctor/main.cpp
++++ b/src/doctor/main.cpp
+@@ -85,6 +85,10 @@ int main(int argc, char **argv)
+         "   $ kscreen-doctor output.HDMI-A-1.viewingDistance.250\n"
+         "\n   Treat the output as USB-C 3D glasses: a mode two eyes wide comes up in side by side (full) (possible values: enable, disable)\n"
+         "   $ kscreen-doctor output.DP-1.stereoGlasses.enable\n"
++        "\n   Send a phone's or headset's screen at a size of its own over its link, both eyes side by side (WIDTHxHEIGHT, or automatic)\n"
++        "   $ kscreen-doctor output.Virtual-phone.transmissionSize.1280x360\n"
++        "\n   Let the compositor choose a phone's or headset's screen mode itself (possible values: enable, disable; choosing a mode disables it)\n"
++        "   $ kscreen-doctor output.Virtual-phone.automaticMode.enable\n"
+         "\n   Swap left and right eyes in every 3D mode of the output, for a display or glasses that show the eyes reversed (possible values: enable, disable)\n"
+         "   $ kscreen-doctor output.HDMI-A-1.swapEyes.enable");
+     /*
+diff --git a/src/output.cpp b/src/output.cpp
+index 950a880..4bb3695 100644
+--- a/src/output.cpp
++++ b/src/output.cpp
+@@ -103,6 +103,10 @@ public:
+         , stereoViewingDistance(other.stereoViewingDistance)
+         , stereoGlasses(other.stereoGlasses)
+         , stereoSwapEyes(other.stereoSwapEyes)
++        , transmissionSize(other.transmissionSize)
++        , transmissionBound(other.transmissionBound)
++        , transmissionSent(other.transmissionSent)
++        , automaticMode(other.automaticMode)
+     {
+         const auto otherModeList = other.modeList;
+         for (const ModePtr &otherMode : otherModeList) {
+@@ -185,6 +189,10 @@ public:
+     uint stereoViewingDistance = 0;
+     bool stereoGlasses = false;
+     bool stereoSwapEyes = false;
++    QSize transmissionSize;
++    QSize transmissionBound;
++    QSize transmissionSent;
++    bool automaticMode = false;
+ };
+ 
+ bool Output::Private::compareModeList(const ModeList &before, const ModeList &after)
+@@ -1266,6 +1274,58 @@ bool Output::stereoGlasses() const
+     return d->stereoGlasses;
+ }
+ 
++QSize Output::transmissionSize() const
++{
++    return d->transmissionSize;
++}
++
++void Output::setTransmissionSize(const QSize &size)
++{
++    if (d->transmissionSize != size) {
++        d->transmissionSize = size;
++        Q_EMIT transmissionSizeChanged();
++    }
++}
++
++QSize Output::transmissionBound() const
++{
++    return d->transmissionBound;
++}
++
++void Output::setTransmissionBound(const QSize &size)
++{
++    if (d->transmissionBound != size) {
++        d->transmissionBound = size;
++        Q_EMIT transmissionSizeChanged();
++    }
++}
++
++QSize Output::transmissionSent() const
++{
++    return d->transmissionSent;
++}
++
++void Output::setTransmissionSent(const QSize &size)
++{
++    if (d->transmissionSent != size) {
++        d->transmissionSent = size;
++        Q_EMIT transmissionSizeChanged();
++    }
++}
++
++bool Output::automaticMode() const
++{
++    return d->automaticMode;
++}
++
++void Output::setAutomaticMode(bool automatic)
++{
++    if (d->automaticMode != automatic) {
++        d->automaticMode = automatic;
++        Q_EMIT automaticModeChanged();
++    }
++}
++
+ void Output::setStereoGlasses(bool enabled)
+ {
+     if (d->stereoGlasses != enabled) {
+@@ -1511,6 +1571,17 @@ void Output::apply(const OutputPtr &other)
+         changes << &Output::stereoGlassesChanged;
+         setStereoGlasses(other->d->stereoGlasses);
+     }
++    if (d->transmissionSize != other->d->transmissionSize || d->transmissionBound != other->d->transmissionBound
++        || d->transmissionSent != other->d->transmissionSent) {
++        changes << &Output::transmissionSizeChanged;
++        setTransmissionSize(other->d->transmissionSize);
++        setTransmissionBound(other->d->transmissionBound);
++        setTransmissionSent(other->d->transmissionSent);
++    }
++    if (d->automaticMode != other->d->automaticMode) {
++        changes << &Output::automaticModeChanged;
++        setAutomaticMode(other->d->automaticMode);
++    }
+     if (d->stereoSwapEyes != other->d->stereoSwapEyes) {
+         changes << &Output::stereoSwapEyesChanged;
+         setStereoSwapEyes(other->d->stereoSwapEyes);
+diff --git a/src/output.h b/src/output.h
+index f54adc3..4dbf4c0 100755
+--- a/src/output.h
++++ b/src/output.h
+@@ -75,6 +75,10 @@ class KSCREEN_EXPORT Output : public QObject
+     Q_PROPERTY(StereoDepthSource stereoDepthSource READ stereoDepthSource WRITE setStereoDepthSource NOTIFY stereoDepthChanged)
+     Q_PROPERTY(uint stereoViewingDistance READ stereoViewingDistance WRITE setStereoViewingDistance NOTIFY stereoDepthChanged)
+     Q_PROPERTY(bool stereoGlasses READ stereoGlasses WRITE setStereoGlasses NOTIFY stereoGlassesChanged)
++    Q_PROPERTY(QSize transmissionSize READ transmissionSize WRITE setTransmissionSize NOTIFY transmissionSizeChanged)
++    Q_PROPERTY(QSize transmissionBound READ transmissionBound NOTIFY transmissionSizeChanged)
++    Q_PROPERTY(QSize transmissionSent READ transmissionSent NOTIFY transmissionSizeChanged)
++    Q_PROPERTY(bool automaticMode READ automaticMode WRITE setAutomaticMode NOTIFY automaticModeChanged)
+     Q_PROPERTY(bool stereoSwapEyes READ stereoSwapEyes WRITE setStereoSwapEyes NOTIFY stereoSwapEyesChanged)
+     Q_PROPERTY(QString stereoPairPartner READ stereoPairPartner WRITE setStereoPairPartner NOTIFY stereoPairChanged)
+     Q_PROPERTY(StereoPairMode stereoPairMode READ stereoPairMode WRITE setStereoPairMode NOTIFY stereoPairChanged)
+@@ -174,6 +178,8 @@ public:
+         SideBySideFullTiming = 1 << 20,
+         StereoDepth = 1 << 21,
+         StereoGlasses = 1 << 22,
++        TransmissionSize = 1 << 23,
++        AutomaticMode = 1 << 24,
+     };
+     Q_ENUM(Capability)
+     Q_DECLARE_FLAGS(Capabilities, Capability)
+@@ -721,6 +727,27 @@ public:
+     bool stereoGlasses() const;
+     void setStereoGlasses(bool enabled);
+ 
++    /**
++     * The size the output's picture is sent at over its link (a phone's or a headset's split-eye screen,
++     * Capability::TransmissionSize): the whole picture, both eyes side by side; an empty size is automatic,
++     * the picture at its own size within transmissionBound(). Never larger than transmissionBound().
++     */
++    QSize transmissionSize() const;
++    void setTransmissionSize(const QSize &size);
++    /** The largest picture the device at the other end shows. */
++    QSize transmissionBound() const;
++    Q_INVOKABLE void setTransmissionBound(const QSize &size);
++    /** The size sent now; empty while nothing is sent. */
++    QSize transmissionSent() const;
++    Q_INVOKABLE void setTransmissionSent(const QSize &size);
++
++    /**
++     * Whether the compositor chooses the output's mode itself (Capability::AutomaticMode): the device's own size
++     * while it shows its own desktop, a replicated screen's size while it replicates one. Choosing a mode ends it.
++     */
++    bool automaticMode() const;
++    void setAutomaticMode(bool automatic);
++
+     /**
+      * Whether the output exchanges the two eyes: in every 3D mode of the output the right eye goes
+      * where the left one went and the left eye where the right one went, for a display or glasses
+@@ -785,6 +812,8 @@ Q_SIGNALS:
+     void sideBySideFullTimingChanged();
+     void stereoDepthChanged();
+     void stereoGlassesChanged();
++    void transmissionSizeChanged();
++    void automaticModeChanged();
+     void stereoSwapEyesChanged();
+ 
+     /** The mode list changed.
