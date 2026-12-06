@@ -47,18 +47,19 @@ enum media_gpu_frames {
     /* The renderer imports the decoder's surfaces directly, without a copy. */
     MEDIA_GPU_FRAMES_IMPORT,
 };
-/* Whether a hardware path that copies its pictures back may be taken without
- * the person choosing it. Copying back can be slower than software decoding
- * (an AMD A10-9600P drops many more frames that way), so it is never assumed.
- * It is allowed when MEDIA_GPU_ROUTE_COPY_BACK is true, else when CopyBack is
- * true in group [Decoding] of sparky-stereo-graphicsrc: the person's file in
- * $XDG_CONFIG_HOME over the machine's measured record in $XDG_CONFIG_DIRS
- * (/etc/xdg). Return 1 when allowed, 0 otherwise. Nothing is written. */
+/* Whether a hardware path that copies its pictures back may be taken. It is,
+ * by default, on every computer (0.2.4); it is not when MEDIA_GPU_ROUTE_COPY_BACK
+ * is false, else when CopyBack is false in group [Decoding] of
+ * sparky-stereo-graphicsrc: the person's file in $XDG_CONFIG_HOME over the
+ * machine's measured record in $XDG_CONFIG_DIRS (/etc/xdg), which turns it off
+ * only where copying back measured worse than software decoding on that machine
+ * (an AMD A10-9600P drops more frames that way). Return 1 when allowed, 0
+ * otherwise. Nothing is written. */
 int media_gpu_route_copy_back(void);
 /* Prefer the display GPU when it can decode the supplied profile without
  * losing components, chroma or bits, otherwise try the next hardware GPU.
- * A caller whose pictures are copied back gets software (0) unless
- * media_gpu_route_copy_back() allows it; a caller that imports them gets the
+ * A caller whose pictures are copied back gets software (0) when
+ * media_gpu_route_copy_back() does not allow it; a caller that imports them gets the
  * capability answer. Return 1 for a driver-supported choice, 0 for software,
  * -1 if capability information is unavailable. Unknown never means supported. */
 int media_gpu_route_decoder_frames(const struct media_gpu_video *video, enum media_gpu_frames frames,
@@ -83,7 +84,7 @@ int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media
  * when allowed, 0 otherwise. Nothing is written. 0.2.2. */
 int media_gpu_route_other_gpu(void);
 /* What a caller says when it decodes in software because a conversion needs the decoded pictures in memory and
- * copying them back is not allowed (media_gpu_route_copy_back), in the person's language, with how to allow it.
+ * copying them back is turned off (media_gpu_route_copy_back), in the person's language, with how to allow it.
  * A static string. 0.2.2. */
 const char *media_gpu_route_copy_back_off_text(void);
 /* Whether a Vulkan renderer on this GPU can import decoded surfaces without a

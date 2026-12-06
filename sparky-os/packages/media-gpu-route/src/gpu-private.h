@@ -12,7 +12,7 @@ enum media_gpu_page {
 };
 /* Asks the Graphics page which GPU players use and moves that GPU to the front, keeping the others in order. */
 enum media_gpu_page media_gpu_route_prefer_graphics_page(struct media_gpu_route *routes, int count, char node[128], int *status);
-/* The person's language among the nine (LANGUAGE, LC_ALL, LC_MESSAGES, LANG; the whole name, then the bare
+/* The person's language among the ten (LANGUAGE, LC_ALL, LC_MESSAGES, LANG; the whole name, then the bare
  * language, then English; Chinese keeps its territory). */
 const char *media_gpu_route_language(void);
 enum media_gpu_text { MEDIA_GPU_TEXT_PAGE_FAILED, MEDIA_GPU_TEXT_NOT_FOUND, MEDIA_GPU_TEXT_CANNOT_DECODE, MEDIA_GPU_TEXT_OTHER_GPU, MEDIA_GPU_TEXT_UNKNOWN,

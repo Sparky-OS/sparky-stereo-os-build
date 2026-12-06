@@ -18,32 +18,33 @@ Do not change a threaded codec's device from its format callback.
 A renderer may still need to download a hardware surface when its import path cannot use that surface directly.
 The library does not promise zero copy or that one GPU wins on every machine.
 
-## Copying back is a choice
+## Copying back is on by default
 
-The order is: hardware decoding whose pictures the renderer uses where they are first, software decoding next, and hardware decoding that copies every picture back to system memory only by choice.
-Copying back is slower than software decoding on some machines: on an AMD A10-9600P (Carrizo) with its 3D television, Life of Pi 3D dropped 427.7 frames a minute through mpv's vaapi-copy, against 13.7 in software (ORDER 234).
+The order is: hardware decoding whose pictures the renderer uses where they are first, then hardware decoding that copies every picture back to system memory, then software decoding.
+Since 0.2.4 copying back is allowed by default on every computer (Daniel, 2026-12-06, when players decoded in software wherever no measured record allowed it: "that's too conservative, huh? ... if a10 can do it, so do any latter hardware"); the person turns it off on the Graphics page, and a machine's record turns it off only where it measured worse than software on that machine.
+Copying back is slower than software decoding on some machines: on an AMD A10-9600P (Carrizo) with its 3D television, Life of Pi 3D dropped 427.7 frames a minute through mpv's vaapi-copy, against 13.7 in software (ORDER 234), so that machine's record says `CopyBack=false`.
 On Carrizo each copied picture is a blit to a staging copy on the GPU that also composites the desktop, then a read by the CPU.
 
 `media_gpu_route_decoder_frames` takes the caller's frame path.
 `MEDIA_GPU_FRAMES_IMPORT` is for a renderer that imports the decoder's surfaces, and gets the capability answer.
-`MEDIA_GPU_FRAMES_COPY` is for a caller that copies every picture back (MLT, VLC's copy path), and gets software unless copying back is allowed.
+`MEDIA_GPU_FRAMES_COPY` is for a caller that copies every picture back (MLT, VLC's copy path), and gets software when copying back is turned off.
 `media_gpu_route_decoder` and `media_gpu_route_av` keep their 0.1 signatures and are the copy-back caller's choice.
 `media_gpu_route_av_frames` is the FFmpeg adapter with the frame path.
 
 `media_gpu_route_copy_back` says whether copying back is allowed without the person choosing it in the program:
 - `MEDIA_GPU_ROUTE_COPY_BACK` (true or false), for one start;
 - `CopyBack` in group `[Decoding]` of `sparky-stereo-graphicsrc`: the person's file in `$XDG_CONFIG_HOME` (`~/.config`) over the machine's measured record in `$XDG_CONFIG_DIRS` (`/etc/xdg`), the first system directory being the most important, as KConfig reads them;
-- otherwise not allowed.
+- otherwise allowed (0.2.3 and earlier: not allowed).
 A program's own choice of a copying decoder (mpv's `auto-copy` or `vaapi-copy`, VLC's and Kdenlive's explicit decoders) stays the person's choice and is never overridden.
 
 ## The Graphics page
 
 Where players draw is the person's choice on the Graphics page (`sparky-stereo-graphics`); Automatic there is the GPU measured best on the machine for playback, whatever the power profile.
-When `sparky-stereo-gpu-env` is installed and copying back is allowed, a copy-back caller decodes on the render node it names for players (`--category players --print render-node`), asked again at each choice.
+When `sparky-stereo-gpu-env` is installed and copying back is not turned off, a copy-back caller decodes on the render node it names for players (`--category players --print render-node`), asked again at each choice.
 Nothing changes GPU without telling (Daniel, 2026-11-01: "either it works or not and the user must know"):
 - A source that GPU cannot decode in hardware is decoded on another GPU that can, and that is said: the page's "Decode on another GPU", on by default. Turned off (`OtherGpu=false` in group `[Decoding]` of `sparky-stereo-graphicsrc`, the person's file over the machine's, or `MEDIA_GPU_ROUTE_OTHER_GPU=false` for one start), such a source is decoded in software, and that is said.
 - A page that fails (it says why itself, on the same stderr), answers nothing, or names a GPU this program cannot open, and a GPU whose VA-API or NVDEC driver does not answer, are said, and nothing decodes on another GPU in their place.
-- `media_gpu_route_decoder_said` gives the reason in the person's language (the edition's nine, chosen from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG` as gettext does) and returns -2 when the GPU chosen for players cannot be resolved. The 0.2 entry points that MLT and VLC call answer software (0) then, since they take another GPU on -1, and write the reason to stderr.
+- `media_gpu_route_decoder_said` gives the reason in the person's language (the edition's ten, chosen from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG` as gettext does) and returns -2 when the GPU chosen for players cannot be resolved. The 0.2 entry points that MLT and VLC call answer software (0) then, since they take another GPU on -1, and write the reason to stderr.
 A caller that imports decoded surfaces, and `media_gpu_route_default`, keep the graphics stack's order: the renderer draws on the GPU the program was started on, and the decoder must be on that GPU for the import to work; the page's launch environment (`sparky-stereo-gpu-run`, KDE's per-program setting) is what moves such a program.
 A GPU chosen at launch (`DRI_PRIME`, `MESA_VK_DEVICE_SELECT`, `VK_LOADER_DRIVERS_SELECT`, an NVIDIA offload) wins over the page, and the page is then not asked; a computer without the page has nothing to ask.
 `media_gpu_route_copy_back_off_text` is what a player says when a conversion needs the decoded pictures in memory and copying back is off (mpv's 3D conversion).

@@ -18,7 +18,7 @@ static inline int media_gpu_route_av_frames(enum AVCodecID codec, int profile, e
     struct media_gpu_video video;
     memset(&video, 0, sizeof(video));
     /* Software, whatever the codec, when the pictures would be copied back
-     * and nobody allowed that. */
+     * and copying back is turned off. */
     if (frames == MEDIA_GPU_FRAMES_COPY && !media_gpu_route_copy_back()) {
         memset(decoder, 0, sizeof(*decoder));
         return 0;

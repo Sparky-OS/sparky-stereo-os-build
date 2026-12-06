@@ -668,13 +668,15 @@ QString GraphicsKcm::measuredText() const
 
 bool GraphicsKcm::copyBack() const
 {
-    return m_settings.copyBack().value_or(m_record.copyBack.value_or(false));
+    // on unless the person turns it off, or the machine's record measured it worse than software there
+    // (Daniel, 2026-12-06: "if a10 can do it, so do any latter hardware"); libmedia-gpu-route 0.2.4 reads it the same way
+    return m_settings.copyBack().value_or(m_record.copyBack.value_or(true));
 }
 
 void GraphicsKcm::setCopyBack(bool copyBack)
 {
     // the machine's own setting is not written for the person, so a better record later reaches them too
-    const std::optional<bool> value = copyBack == m_record.copyBack.value_or(false) ? std::nullopt : std::optional<bool>(copyBack);
+    const std::optional<bool> value = copyBack == m_record.copyBack.value_or(true) ? std::nullopt : std::optional<bool>(copyBack);
     if (value == m_settings.copyBack()) {
         return;
     }
@@ -686,7 +688,7 @@ void GraphicsKcm::setCopyBack(bool copyBack)
 QString GraphicsKcm::copyBackMachineText() const
 {
     if (!m_record.copyBack.has_value()) {
-        return i18nc("@info", "This computer has not been measured for it, so it is Off unless you turn it on.");
+        return i18nc("@info", "This computer has not been measured for it, so it is On unless you turn it off.");
     }
     return *m_record.copyBack ? i18nc("@info", "This computer's measured setting: On.") : i18nc("@info", "This computer's measured setting: Off.");
 }
