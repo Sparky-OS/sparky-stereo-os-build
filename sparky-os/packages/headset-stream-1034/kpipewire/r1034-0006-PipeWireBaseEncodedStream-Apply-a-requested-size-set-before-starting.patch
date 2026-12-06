@@ -1,0 +1,27 @@
+Description: PipeWireBaseEncodedStream: Apply a requested size set before starting
+ setRequestedSize() only forwarded the size to an existing produce, and
+ start() did not pass it to the one it creates, so a size requested
+ before starting the stream was lost and the stream kept the producer's
+ default size.
+ .
+ Row 1034: KPipeWire 6.7.4-1+stereo3d15 asks the stream for a size.
+Author: Zhongli Wu <wuzhonglijz@gmail.com>
+Origin: backport, https://invent.kde.org/plasma/kpipewire/-/commit/72b3776ac15793bc6394569974f48cfc9e586835
+Applied-Upstream: KPipeWire master, commit 72b3776ac15793bc6394569974f48cfc9e586835
+Last-Update: 2026-12-06
+---
+ src/pipewirebaseencodedstream.cpp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/pipewirebaseencodedstream.cpp b/src/pipewirebaseencodedstream.cpp
+index 8eb6312..2978406 100644
+--- a/src/pipewirebaseencodedstream.cpp
++++ b/src/pipewirebaseencodedstream.cpp
+@@ -254,6 +254,7 @@ void PipeWireBaseEncodedStream::start()
+     d->m_produce->setConstantFramerate(d->m_constantFramerate);
+     d->m_produce->setEncodingPreference(d->m_encodingPreference);
+     d->m_produce->setColorRange(d->m_colorRange);
++    d->m_produce->setRequestedSize(d->m_requestedSize);
+     d->m_produce->moveToThread(d->m_produceThread.get());
+     d->m_produceThread->start();
+     QMetaObject::invokeMethod(d->m_produce.get(), &PipeWireProduce::initialize, Qt::QueuedConnection);

@@ -1,0 +1,282 @@
+Description: screencast: send a phone's screen at its transmission size; tell a size not given
+ Row 1034. The stream of a split-eye panel offers its transmission size as
+ its default: the person's size, or automatically the picture's own size
+ fitted by one factor into the panel. A consumer that asks a size of its own
+ (an app that takes one size) keeps it; any other takes each new size. The
+ size sent is the output device's; a chosen size not sent is told through
+ sparky-stereo-problems (LOCAL8, LOCAL9), cleared when it is sent again.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ .../screencast/outputscreencastsource.cpp     | 37 ++++++++++++++
+ .../screencast/outputscreencastsource.h       |  2 +
+ src/plugins/screencast/screencastsource.h     | 13 +++++
+ src/plugins/screencast/screencaststream.cpp   | 27 +++++++++--
+ src/plugins/screencast/screencaststream.h     |  2 +
+ src/utils/stereoreplicaproblems.cpp           | 48 +++++++++++++++++++
+ src/utils/stereoreplicaproblems.h             |  4 ++
+ 7 files changed, 129 insertions(+), 4 deletions(-)
+
+diff --git a/src/plugins/screencast/outputscreencastsource.cpp b/src/plugins/screencast/outputscreencastsource.cpp
+index b433381..3131460 100644
+--- a/src/plugins/screencast/outputscreencastsource.cpp
++++ b/src/plugins/screencast/outputscreencastsource.cpp
+@@ -85,6 +85,8 @@ OutputScreenCastSource::OutputScreenCastSource(BackendOutput *panel, std::option
+     // a network screen's 3D format and eye order change every pixel of its stream without any damage in the scene
+     connect(panel, &BackendOutput::currentModeChanged, this, &OutputScreenCastSource::repaintWhole);
+     connect(panel, &BackendOutput::stereoSwapEyesChanged, this, &OutputScreenCastSource::repaintWhole);
++    // a new transmission size is taken at the next frame: one is made now, as nothing in the scene is damaged by it
++    connect(panel, &BackendOutput::transmissionSizeChanged, this, &OutputScreenCastSource::repaintWhole);
+     connect(Cursors::self(), &Cursors::positionChanged, this, &OutputScreenCastSource::updateView);
+     connect(workspace(), &Workspace::windowActivated, this, &OutputScreenCastSource::updateView);
+ }
+@@ -200,6 +202,41 @@ bool OutputScreenCastSource::fitsStreamSize() const
+     return m_panel && isSplitEyeCapture(m_panel);
+ }
+ 
++// Row 1034: the whole picture, both eyes side by side, at the size the person chose for sending it, or automatically
++// at its own size; never above the panel the device declared, a larger picture scaled down by one factor to fit it.
++QSize OutputScreenCastSource::streamSize() const
++{
++    if (!fitsStreamSize()) {
++        return textureSize();
++    }
++    const QSize chosen = m_panel->transmissionSize();
++    const QSize wanted = chosen.isEmpty() ? textureSize() : chosen;
++    const QSize bound = m_panel->transmissionBound();
++    if (wanted.isEmpty() || bound.isEmpty() || (wanted.width() <= bound.width() && wanted.height() <= bound.height())) {
++        return wanted;
++    }
++    const qreal factor = std::min(qreal(bound.width()) / wanted.width(), qreal(bound.height()) / wanted.height());
++    int width = std::clamp(int(std::lround(wanted.width() * factor)), 2, bound.width());
++    width -= width % 2;
++    const int height = std::clamp(int(std::lround(wanted.height() * factor)), 1, bound.height());
++    return QSize(width, height);
++}
++
++void OutputScreenCastSource::setStreamSent(const QSize &size)
++{
++    if (!fitsStreamSize()) {
++        return;
++    }
++    m_panel->setTransmissionSent(size);
++    const QSize chosen = m_panel->transmissionSize();
++    if (!chosen.isEmpty() && !size.isEmpty() && size != chosen) {
++        qCWarning(KWIN_SCREENCAST) << m_panel->name() << "is sent at" << size << "and not at the chosen" << chosen;
++        setTransmissionSizeProblem(m_panel, std::make_pair(chosen, size));
++    } else if (!size.isEmpty()) {
++        setTransmissionSizeProblem(m_panel, std::nullopt);
++    }
++}
++
+ // Row 1034: the place of each eye of EYE in a stream buffer of FRAME: its own half, scaled by one factor for both
+ // directions (the smaller of the two that fit), centred, so that the margins on both sides are equal and whole.
+ static std::optional<std::array<Rect, 2>> fitEyes(const QSize &eye, const QSize &frame)
+diff --git a/src/plugins/screencast/outputscreencastsource.h b/src/plugins/screencast/outputscreencastsource.h
+index 5b543d6..258941f 100644
+--- a/src/plugins/screencast/outputscreencastsource.h
++++ b/src/plugins/screencast/outputscreencastsource.h
+@@ -35,6 +35,8 @@ public:
+     uint refreshRate() const override;
+     QSize textureSize() const override;
+     bool fitsStreamSize() const override;
++    QSize streamSize() const override;
++    void setStreamSent(const QSize &size) override;
+     qreal devicePixelRatio() const override;
+     quint32 drmFormat() const override;
+ 
+diff --git a/src/plugins/screencast/screencastsource.h b/src/plugins/screencast/screencastsource.h
+index 00581c2..f4ef349 100644
+--- a/src/plugins/screencast/screencastsource.h
++++ b/src/plugins/screencast/screencastsource.h
+@@ -7,6 +7,7 @@
+ #pragma once
+ 
+ #include <QObject>
++#include <QSize>
+ #include <functional>
+ #include <memory>
+ 
+@@ -40,6 +41,18 @@ public:
+     {
+         return false;
+     }
++    // The size this source wants its stream at: for a split-eye panel the transmission size the person chose, or
++    // automatically the picture's own size within the panel's bound (row 1034); a consumer that asks a size of its
++    // own still gets it (an application at the other end that takes only one size).
++    virtual QSize streamSize() const
++    {
++        return textureSize();
++    }
++    // The size the stream was given; told when it is not the size the person chose.
++    virtual void setStreamSent(const QSize &size)
++    {
++        Q_UNUSED(size)
++    }
+     virtual qreal devicePixelRatio() const = 0;
+ 
+     virtual void setRenderCursor(bool enable) = 0;
+diff --git a/src/plugins/screencast/screencaststream.cpp b/src/plugins/screencast/screencaststream.cpp
+index 5147aa2..73742f8 100644
+--- a/src/plugins/screencast/screencaststream.cpp
++++ b/src/plugins/screencast/screencaststream.cpp
+@@ -241,9 +241,11 @@ void ScreenCastStream::onStreamParamChanged(uint32_t id, const struct spa_pod *f
+         if (!negotiated.isEmpty()) {
+             m_resolution = negotiated;
+         }
+-        m_consumerSized = m_resolution != m_source->textureSize();
++        m_consumerSized = true;
++        const bool asked = m_resolution != m_source->streamSize();
+         qCInfo(KWIN_SCREENCAST) << objectName() << "stream size" << m_resolution << "for an output picture of" << m_source->textureSize()
+-                                << (m_consumerSized ? "(the consumer's size: each eye fitted into it)" : "(the output's own size)");
++                                << (asked ? "(the consumer's own size: each eye fitted into it)" : "(the transmission size: each eye fitted into it)");
++        m_source->setStreamSent(m_resolution);
+     }
+     auto modifierProperty = spa_pod_find_prop(format, nullptr, SPA_FORMAT_VIDEO_modifier);
+     if (modifierProperty) {
+@@ -338,7 +340,7 @@ ScreenCastStream::ScreenCastStream(ScreenCastSource *source, std::shared_ptr<Pip
+     : QObject(parent)
+     , m_pwCore(pwCore)
+     , m_source(source)
+-    , m_resolution(source->textureSize())
++    , m_resolution(source->streamSize())
+ {
+     connect(source, &ScreenCastSource::frame, this, [this]() {
+         scheduleRecord(Content::Video);
+@@ -508,6 +510,9 @@ void ScreenCastStream::close()
+     disconnect(m_cursor.positionChangedConnection);
+     m_cursor.positionChangedConnection = {};
+ 
++    if (m_source) {
++        m_source->setStreamSent(QSize());
++    }
+     m_source.reset();
+ 
+     Q_EMIT closed();
+@@ -705,8 +710,15 @@ void ScreenCastStream::record(Contents contents)
+         m_nextDue.value() += interval;
+     }
+ 
+-    if (!m_consumerSized) {
++    if (!m_source->fitsStreamSize()) {
+         resize(m_source->textureSize());
++    } else if (const QSize wanted = m_source->streamSize(); wanted != m_offeredSize) {
++        // Row 1034: the transmission size changed (the person's choice, or automatically the picture's size at a new
++        // mode): offer it; a consumer that asked a size of its own keeps it, any other takes the new size
++        m_offeredSize = wanted;
++        char buffer[2048];
++        auto params = buildFormats(false, buffer);
++        pw_stream_update_params(m_pwStream, params.data(), params.count());
+     }
+ }
+ 
+@@ -795,6 +807,13 @@ QList<const spa_pod *> ScreenCastStream::buildFormats(bool fixate, char buffer[2
+     spa_fraction maxFramerate = SPA_FRACTION(m_source->refreshRate(), 1000);
+ 
+     spa_rectangle resolution = SPA_RECTANGLE(uint32_t(m_resolution.width()), uint32_t(m_resolution.height()));
++    if (m_source->fitsStreamSize()) {
++        // Row 1034: the default offered is the transmission size, not the size the stream has now
++        if (m_offeredSize.isEmpty()) {
++            m_offeredSize = m_source->streamSize();
++        }
++        resolution = SPA_RECTANGLE(uint32_t(m_offeredSize.width()), uint32_t(m_offeredSize.height()));
++    }
+ 
+     QList<const spa_pod *> params;
+     if (m_hasDmaBuf) {
+diff --git a/src/plugins/screencast/screencaststream.h b/src/plugins/screencast/screencaststream.h
+index b0fd4a4..e2213a2 100644
+--- a/src/plugins/screencast/screencaststream.h
++++ b/src/plugins/screencast/screencaststream.h
+@@ -93,6 +93,8 @@ private:
+     void resize(const QSize &resolution);
+     // Row 1034: the stream has the size its consumer asked for, not the output's; it does not follow the output.
+     bool m_consumerSized = false;
++    // Row 1034: the size last offered as the stream's default, the source's transmission size
++    QSize m_offeredSize;
+     void coreFailed(const QString &errorMessage);
+     void addCursorMetadata(spa_buffer *spaBuffer, Cursor *cursor);
+     void addHeader(spa_buffer *spaBuffer, std::chrono::nanoseconds timestamp);
+diff --git a/src/utils/stereoreplicaproblems.cpp b/src/utils/stereoreplicaproblems.cpp
+index 4b926db..c907220 100644
+--- a/src/utils/stereoreplicaproblems.cpp
++++ b/src/utils/stereoreplicaproblems.cpp
+@@ -78,6 +78,54 @@ void setStereoReplicaConfigurationProblem(BackendOutput *output, std::optional<S
+     reportProblem(output, failure, QStringLiteral("stereo-configuration-"), identity);
+ }
+ 
++void setTransmissionSizeProblem(BackendOutput *output, std::optional<std::pair<QSize, QSize>> chosenAndSent)
++{
++    static QHash<QString, QString> reported;
++    if (!output) {
++        return;
++    }
++    const QString identity = output->uuid().isEmpty() ? output->name() : output->uuid();
++    const QString key = QStringLiteral("transmission-size-") + QString::fromLatin1(QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex());
++    auto text = [](const QSize &size) {
++        return QStringLiteral("%1x%2").arg(size.width()).arg(size.height());
++    };
++    const QString state = chosenAndSent ? text(chosenAndSent->first) + QLatin1Char('/') + text(chosenAndSent->second) : QString();
++    const auto existing = reported.constFind(key);
++    if ((existing != reported.cend() && *existing == state) || (existing == reported.cend() && state.isEmpty())) {
++        return;
++    }
++    reported.insert(key, state);
++    static QLibrary library(QString::fromUtf8(KWIN_SPARKY_STEREO_PROBLEMS_LIBRARY));
++    library.setLoadHints(QLibrary::PreventUnloadHint);
++    using Keep = int (*)(int, const char *, const char *, const char *, const char *const *, int, const char *);
++    using Clear = int (*)(int, const char *, const char *);
++    const auto keep = library.fileName().isEmpty() ? nullptr : reinterpret_cast<Keep>(library.resolve("ssp_keep"));
++    const auto clear = library.fileName().isEmpty() ? nullptr : reinterpret_cast<Clear>(library.resolve("ssp_clear"));
++    const QByteArray id = key.toUtf8();
++    int result;
++    if (chosenAndSent) {
++        const QByteArray name = (output->model().isEmpty() ? output->name() : output->model()).toUtf8();
++        const QByteArray chosen = text(chosenAndSent->first).toUtf8();
++        const QByteArray sent = text(chosenAndSent->second).toUtf8();
++        if (keep) {
++            const char *args[] = {name.constData(), chosen.constData(), sent.constData()};
++            result = keep(2, "kwin-wayland", id.constData(), "LOCAL9", args, 3, nullptr);
++        } else {
++            result = QProcess::execute(QStringLiteral("/usr/bin/sparky-stereo-problems"),
++                                       {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("kwin-wayland"), key,
++                                        QStringLiteral("LOCAL9"), QString::fromUtf8(name), QString::fromUtf8(chosen), QString::fromUtf8(sent)});
++        }
++    } else if (clear) {
++        result = clear(2, "kwin-wayland", id.constData());
++    } else {
++        result = QProcess::execute(QStringLiteral("/usr/bin/sparky-stereo-problems"), {QStringLiteral("clear"), QStringLiteral("--person"), QStringLiteral("kwin-wayland"), key});
++    }
++    if (result != 0) {
++        qCWarning(KWIN_CORE) << "Could not" << (chosenAndSent ? "tell the person that a screen's picture is not sent at the size chosen" : "clear the told transmission size")
++                             << output->name() << result;
++    }
++}
++
+ static const char xwaylandStoppedKey[] = "xwayland-stopped";
+ 
+ void setXwaylandStoppedNotice(const QString &time, const QStringList &programs)
+diff --git a/src/utils/stereoreplicaproblems.h b/src/utils/stereoreplicaproblems.h
+index f0e355b..a585f92 100644
+--- a/src/utils/stereoreplicaproblems.h
++++ b/src/utils/stereoreplicaproblems.h
+@@ -7,6 +7,8 @@
+ #include "kwin_export.h"
+ 
+ #include <optional>
++#include <utility>
++#include <QSize>
+ #include <QString>
+ 
+ namespace KWin
+@@ -20,6 +22,8 @@ enum class StereoReplicaFailure {
+ 
+ KWIN_EXPORT void setStereoReplicaProblem(BackendOutput *output, std::optional<StereoReplicaFailure> failure, bool capture = false);
+ KWIN_EXPORT void setStereoReplicaConfigurationProblem(BackendOutput *output, std::optional<StereoReplicaFailure> failure, const QString &identity);
++// Row 1034: the size chosen for sending a split-eye panel's picture, and the size it is sent at instead; nullopt clears
++KWIN_EXPORT void setTransmissionSizeProblem(BackendOutput *output, std::optional<std::pair<QSize, QSize>> chosenAndSent);
+ 
+ /**
+  * Tells the person, through the edition's problems engine, that Xwayland stopped and the X11 @p programs on it were

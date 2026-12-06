@@ -1,0 +1,241 @@
+Description: screencast: a split-eye panel's stream at the size its consumer asks for
+ A source of a split-eye panel (a phone's virtual screen) offers its stream as a
+ size range with the output's own size as default; the size the consumer asked
+ for (KPipeWire's size request) becomes the stream's canvas, and each eye is drawn
+ into its half by one uniform factor, centred, black around it, with a linear
+ blit from its own eye texture. The output and the desktop are never resized,
+ so a mode change does not change the stream's size. A renegotiation that brings
+ back the same size fixates the modifier again (its format still carries it as a
+ choice). Row 1034, continuation 7. The stream side follows upstream merge
+ request !7932 (David Edmundson); its output resize is not carried.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034; stream side modelled on https://invent.kde.org/plasma/kwin/-/merge_requests/7932
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ .../screencast/outputscreencastsource.cpp     | 52 +++++++++++++++++--
+ .../screencast/outputscreencastsource.h       |  5 ++
+ src/plugins/screencast/screencastsource.h     |  6 +++
+ src/plugins/screencast/screencaststream.cpp   | 29 +++++++++--
+ src/plugins/screencast/screencaststream.h     |  2 +
+ 5 files changed, 87 insertions(+), 7 deletions(-)
+
+diff --git a/src/plugins/screencast/outputscreencastsource.cpp b/src/plugins/screencast/outputscreencastsource.cpp
+index b6a24e5..b433381 100644
+--- a/src/plugins/screencast/outputscreencastsource.cpp
++++ b/src/plugins/screencast/outputscreencastsource.cpp
+@@ -35,6 +35,8 @@
+ 
+ #include <QScopeGuard>
+ #include <algorithm>
++#include <array>
++#include <cmath>
+ #include "workspace.h"
+ #include "window.h"
+ 
+@@ -193,6 +195,31 @@ void OutputScreenCastSource::setRenderCursor(bool enable)
+     }
+ }
+ 
++bool OutputScreenCastSource::fitsStreamSize() const
++{
++    return m_panel && isSplitEyeCapture(m_panel);
++}
++
++// Row 1034: the place of each eye of EYE in a stream buffer of FRAME: its own half, scaled by one factor for both
++// directions (the smaller of the two that fit), centred, so that the margins on both sides are equal and whole.
++static std::optional<std::array<Rect, 2>> fitEyes(const QSize &eye, const QSize &frame)
++{
++    if (eye.isEmpty() || frame.width() < 2 || frame.width() % 2 || frame.height() < 1) {
++        return std::nullopt;
++    }
++    const int half = frame.width() / 2;
++    const qreal scale = std::min(qreal(half) / eye.width(), qreal(frame.height()) / eye.height());
++    int width = std::clamp(int(std::lround(eye.width() * scale)), 1, half);
++    int height = std::clamp(int(std::lround(eye.height() * scale)), 1, frame.height());
++    width -= (half - width) % 2;
++    height -= (frame.height() - height) % 2;
++    if (width < 1 || height < 1) {
++        return std::nullopt;
++    }
++    const int y = (frame.height() - height) / 2;
++    return std::array<Rect, 2>{Rect((half - width) / 2, y, width, height), Rect(half + (half - width) / 2, y, width, height)};
++}
++
+ Region OutputScreenCastSource::render(QImage *target, const Region &bufferRepair)
+ {
+     auto texture = GLTexture::allocate(GL_RGBA8, target->size());
+@@ -293,7 +320,7 @@ bool OutputScreenCastSource::copyStereoEyes(const RenderTarget &target, GLFrameb
+         slot->texture()->render(Rect(QPoint(), eyes->size), Region::infinite(), place.size(), 1);
+         GLFramebuffer::popFramebuffer();
+         GLFramebuffer::pushFramebuffer(destination);
+-        streamTarget->blitFromFramebuffer(Rect(QPoint(), destination->size()), Rect(QPoint(eye * destination->size().width(), 0), destination->size()), GL_NEAREST);
++        streamTarget->blitFromFramebuffer(Rect(QPoint(), destination->size()), m_eyePlace[eye], m_eyeFilter);
+         GLFramebuffer::popFramebuffer();
+     }
+     EGLNativeFence fence(EglContext::currentContext()->displayObject());
+@@ -318,8 +345,19 @@ Region OutputScreenCastSource::renderStereo(GLFramebuffer *target)
+         setStereoReplicaProblem(backendOutput(), StereoReplicaFailure::EyeBuffer, true);
+     });
+     const QSize eyeSize = backendOutput()->viewSize();
+-    if (target->size() != textureSize()) {
+-        return Region{};
++    // A stream of the output's own size gets each eye at 1:1 in its half; a stream of the size its consumer asked for
++    // (row 1034) gets each eye fitted by itself into its half, black around it, and no eye reaches the other's half.
++    const bool fitted = target->size() != textureSize();
++    if (fitted) {
++        const auto places = fitEyes(eyeSize, target->size());
++        if (!places) {
++            return Region{};
++        }
++        m_eyePlace = *places;
++        m_eyeFilter = GL_LINEAR;
++    } else {
++        m_eyePlace = {Rect(QPoint(), eyeSize), Rect(QPoint(eyeSize.width(), 0), eyeSize)};
++        m_eyeFilter = GL_NEAREST;
+     }
+     if (!m_eyeTexture || m_eyeTexture->size() != eyeSize) {
+         m_eyeFramebuffer.reset();
+@@ -352,6 +390,12 @@ Region OutputScreenCastSource::renderStereo(GLFramebuffer *target)
+     renderer->setStereoCapture(true);
+     m_sceneView->prePaint();
+     m_layer->resetRepaints();
++    if (fitted) {
++        GLFramebuffer::pushFramebuffer(target);
++        glClearColor(0, 0, 0, 1);
++        glClear(GL_COLOR_BUFFER_BIT);
++        GLFramebuffer::popFramebuffer();
++    }
+     if (copyStereoEyes(beginInfo->renderTarget, target)) {
+         m_sceneView->postPaint();
+         if (!m_layer->endFrame(eyeDamage, eyeDamage, nullptr)) {
+@@ -366,7 +410,7 @@ Region OutputScreenCastSource::renderStereo(GLFramebuffer *target)
+         renderer->setStereoEye((eye == 0) != backendOutput()->stereoSwapEyes() ? StereoEye::Left : StereoEye::Right);
+         m_sceneView->paint(beginInfo->renderTarget, m_sceneView->renderOffset(), eyeDamage);
+         GLFramebuffer::pushFramebuffer(m_eyeFramebuffer.get());
+-        target->blitFromFramebuffer(Rect(QPoint(), eyeSize), Rect(QPoint(eye * eyeSize.width(), 0), eyeSize), GL_NEAREST);
++        target->blitFromFramebuffer(Rect(QPoint(), eyeSize), m_eyePlace[eye], m_eyeFilter);
+         GLFramebuffer::popFramebuffer();
+     }
+     m_sceneView->postPaint();
+diff --git a/src/plugins/screencast/outputscreencastsource.h b/src/plugins/screencast/outputscreencastsource.h
+index 58f0da8..5b543d6 100644
+--- a/src/plugins/screencast/outputscreencastsource.h
++++ b/src/plugins/screencast/outputscreencastsource.h
+@@ -6,6 +6,7 @@
+ 
+ #pragma once
+ 
++#include <array>
+ #include "screencastsource.h"
+ #include "core/output.h"
+ 
+@@ -33,6 +34,7 @@ public:
+ 
+     uint refreshRate() const override;
+     QSize textureSize() const override;
++    bool fitsStreamSize() const override;
+     qreal devicePixelRatio() const override;
+     quint32 drmFormat() const override;
+ 
+@@ -68,6 +70,9 @@ private:
+     std::unique_ptr<FilteredSceneView> m_sceneView;
+     std::unique_ptr<ItemTreeView> m_cursorView;
+     std::unique_ptr<GLTexture> m_eyeTexture;
++    // Where each eye goes in the stream's buffer, and the filter: the eye's own half at 1:1, or fitted (row 1034).
++    std::array<Rect, 2> m_eyePlace;
++    unsigned int m_eyeFilter = 0x2600; // GL_NEAREST; GL_LINEAR (0x2601) when fitted
+     std::unique_ptr<GLFramebuffer> m_eyeFramebuffer;
+     // the first eye of a network screen's anaglyph, kept while the second eye is drawn
+     std::unique_ptr<GLTexture> m_firstEyeTexture;
+diff --git a/src/plugins/screencast/screencastsource.h b/src/plugins/screencast/screencastsource.h
+index de5d297..00581c2 100644
+--- a/src/plugins/screencast/screencastsource.h
++++ b/src/plugins/screencast/screencastsource.h
+@@ -34,6 +34,12 @@ public:
+     virtual uint refreshRate() const = 0;
+     virtual quint32 drmFormat() const = 0;
+     virtual QSize textureSize() const = 0;
++    // Row 1034: a source that draws its picture into a stream of the size the stream's consumer asked for (KPipeWire's
++    // size request): each eye by one uniform factor, centred in its half, black around it. The output is never resized.
++    virtual bool fitsStreamSize() const
++    {
++        return false;
++    }
+     virtual qreal devicePixelRatio() const = 0;
+ 
+     virtual void setRenderCursor(bool enable) = 0;
+diff --git a/src/plugins/screencast/screencaststream.cpp b/src/plugins/screencast/screencaststream.cpp
+index e9fda69..5147aa2 100644
+--- a/src/plugins/screencast/screencaststream.cpp
++++ b/src/plugins/screencast/screencaststream.cpp
+@@ -234,6 +234,17 @@ void ScreenCastStream::onStreamParamChanged(uint32_t id, const struct spa_pod *f
+     }
+ 
+     spa_format_video_raw_parse(format, &m_videoFormat);
++    if (m_source->fitsStreamSize()) {
++        // Row 1034: the size the consumer asked for (KPipeWire's size request) is the stream's size; the output's
++        // picture is fitted into it (OutputScreenCastSource::renderStereo) and the output itself is never resized.
++        const QSize negotiated(m_videoFormat.size.width, m_videoFormat.size.height);
++        if (!negotiated.isEmpty()) {
++            m_resolution = negotiated;
++        }
++        m_consumerSized = m_resolution != m_source->textureSize();
++        qCInfo(KWIN_SCREENCAST) << objectName() << "stream size" << m_resolution << "for an output picture of" << m_source->textureSize()
++                                << (m_consumerSized ? "(the consumer's size: each eye fitted into it)" : "(the output's own size)");
++    }
+     auto modifierProperty = spa_pod_find_prop(format, nullptr, SPA_FORMAT_VIDEO_modifier);
+     if (modifierProperty) {
+         const uint32_t valueCount = SPA_POD_CHOICE_N_VALUES(&modifierProperty->value);
+@@ -246,7 +257,10 @@ void ScreenCastStream::onStreamParamChanged(uint32_t id, const struct spa_pod *f
+             receivedModifiers.insert(values[i]);
+         }
+ 
+-        if (!m_dmabufParams || m_dmabufParams->width != m_resolution.width() || m_dmabufParams->height != m_resolution.height() || !receivedModifiers.contains(m_dmabufParams->modifier)) {
++        // Row 1034: a renegotiation can bring back the size the stream already has (a consumer that asked for its
++        // size, at a mode change of the output); its modifier is then still a choice and is fixated again.
++        const bool modifierToFixate = modifierProperty->flags & SPA_POD_PROP_FLAG_DONT_FIXATE;
++        if (!m_dmabufParams || modifierToFixate || m_dmabufParams->width != m_resolution.width() || m_dmabufParams->height != m_resolution.height() || !receivedModifiers.contains(m_dmabufParams->modifier)) {
+             // DRM_MOD_INVALID should be used as a last option. Do not just remove it it's the only
+             // item on the list
+             if (receivedModifiers.size() > 1) {
+@@ -691,7 +705,9 @@ void ScreenCastStream::record(Contents contents)
+         m_nextDue.value() += interval;
+     }
+ 
+-    resize(m_source->textureSize());
++    if (!m_consumerSized) {
++        resize(m_source->textureSize());
++    }
+ }
+ 
+ void ScreenCastStream::bumpBufferAge(ScreenCastBuffer *renderedBuffer)
+@@ -799,7 +815,14 @@ spa_pod *ScreenCastStream::buildFormat(struct spa_pod_builder *b, enum spa_video
+     spa_pod_builder_push_object(b, &f[0], SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat);
+     spa_pod_builder_add(b, SPA_FORMAT_mediaType, SPA_POD_Id(SPA_MEDIA_TYPE_video), 0);
+     spa_pod_builder_add(b, SPA_FORMAT_mediaSubtype, SPA_POD_Id(SPA_MEDIA_SUBTYPE_raw), 0);
+-    spa_pod_builder_add(b, SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(resolution), 0);
++    if (m_source->fitsStreamSize()) {
++        // Row 1034: any size the consumer asks for; the output's own size is the default.
++        const spa_rectangle smallest = SPA_RECTANGLE(2, 1);
++        const spa_rectangle largest = SPA_RECTANGLE(16384, 16384);
++        spa_pod_builder_add(b, SPA_FORMAT_VIDEO_size, SPA_POD_CHOICE_RANGE_Rectangle(resolution, &smallest, &largest), 0);
++    } else {
++        spa_pod_builder_add(b, SPA_FORMAT_VIDEO_size, SPA_POD_Rectangle(resolution), 0);
++    }
+     if (m_source->isStereo()) {
+         spa_pod_builder_add(b,
+                             SPA_FORMAT_VIDEO_views, SPA_POD_Int(2),
+diff --git a/src/plugins/screencast/screencaststream.h b/src/plugins/screencast/screencaststream.h
+index f5c530f..b0fd4a4 100644
+--- a/src/plugins/screencast/screencaststream.h
++++ b/src/plugins/screencast/screencaststream.h
+@@ -91,6 +91,8 @@ private:
+     QList<const spa_pod *> buildFormats(bool fixate, char buffer[2048]);
+     void updateParams();
+     void resize(const QSize &resolution);
++    // Row 1034: the stream has the size its consumer asked for, not the output's; it does not follow the output.
++    bool m_consumerSized = false;
+     void coreFailed(const QString &errorMessage);
+     void addCursorMetadata(spa_buffer *spaBuffer, Cursor *cursor);
+     void addHeader(spa_buffer *spaBuffer, std::chrono::nanoseconds timestamp);

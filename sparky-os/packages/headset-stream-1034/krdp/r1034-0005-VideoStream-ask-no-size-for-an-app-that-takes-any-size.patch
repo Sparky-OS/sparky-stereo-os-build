@@ -1,0 +1,62 @@
+Description: VideoStream: ask no size for an app that takes any size; the compositor sends its transmission size
+ Row 1034, continuation 9. An app that takes one size keeps asking the panel's
+ capture size as the stream's canvas. An app that takes any size asks nothing:
+ the compositor (KWin +stereo3d73) sends the transmission size Display
+ Settings gives the phone's screen, never above the panel the screen was made
+ with, which is the bound KRdp declared when it asked for the screen. A size
+ it gives is logged with the bound; one above the bound is marked.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 1034
+Forwarded: not-needed
+Last-Update: 2026-12-06
+---
+ src/VideoStream.cpp | 19 ++++++++++++++-----
+ 1 file changed, 14 insertions(+), 5 deletions(-)
+
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index fd5f2aa8..06cecd29 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -307,9 +307,13 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+         d->encodedStream->setMaxFramerate(d->requestedRefreshMilliHz, 1000);
+         d->encodedStream->setMaxPendingFrames(3);
+         if (d->panelStreamSize.isValid()) {
+-            d->encodedStream->setRequestedSize(d->panelStreamSize);
+-            qCInfo(KRDP).nospace() << "Stream size asked: " << d->panelStreamSize.width() << "x" << d->panelStreamSize.height() << ", the panel's "
+-                                   << (d->panelAnySize ? "bound (the app takes any size up to it)" : "canvas (the app takes exactly this size)");
++            // Row 1034: an app that takes one size asks it as the stream's canvas; for an app that takes any size the
++            // compositor sends the transmission size Display Settings gives the screen, never above the panel the
++            // screen was made with (its bound), so nothing is asked
++            d->encodedStream->setRequestedSize(d->panelAnySize ? QSize() : d->panelStreamSize);
++            qCInfo(KRDP).nospace() << "Stream size: " << d->panelStreamSize.width() << "x" << d->panelStreamSize.height() << ", "
++                                   << (d->panelAnySize ? "the panel's bound; the compositor's transmission size up to it (the app takes any size)"
++                                                       : "asked as the canvas (the app takes exactly this size)");
+         }
+ 
+         const auto generation = d->encoderGeneration;
+@@ -320,10 +324,15 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+         });
+         connect(d->encodedStream.get(), &PipeWireEncodedStream::sizeChanged, this, [this, generation](const QSize &size) {
+             if (generation == d->encoderGeneration) {
+-                if (d->panelStreamSize.isValid() && size != d->panelStreamSize) {
++                if (d->panelStreamSize.isValid() && !d->panelAnySize && size != d->panelStreamSize) {
+                     qCWarning(KRDP).nospace() << "The compositor gives the stream at " << size.width() << "x" << size.height() << ", not the asked "
+                                               << d->panelStreamSize.width() << "x" << d->panelStreamSize.height()
+                                               << ": this compositor does not draw a stream at the size its consumer asks for";
++                } else if (d->panelStreamSize.isValid() && d->panelAnySize) {
++                    const bool within = size.width() <= d->panelStreamSize.width() && size.height() <= d->panelStreamSize.height();
++                    qCInfo(KRDP).nospace() << "The compositor sends the stream at " << size.width() << "x" << size.height()
++                                           << (within ? ", within the panel's " : ", ABOVE the panel's ") << d->panelStreamSize.width() << "x"
++                                           << d->panelStreamSize.height();
+                 }
+                 d->setSize(this, size);
+             }
+@@ -656,7 +665,7 @@ void VideoStream::setPanelDescriptor(const PanelDescriptor &panel)
+     if (panel.splitEye && d->panelStreamSize != panel.capturePixels()) {
+         d->panelStreamSize = panel.capturePixels();
+         if (d->encodedStream) {
+-            d->encodedStream->setRequestedSize(d->panelStreamSize);
++            d->encodedStream->setRequestedSize(d->panelAnySize ? QSize() : d->panelStreamSize);
+         }
+     }
+     d->panelBitrate.setPanel(panel.encodedPixels(), panel.refreshMilliHz);
