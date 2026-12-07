@@ -1,4 +1,4 @@
-From 267fa9f3d9f537a81345c3f2becb3cb289e013dd Mon Sep 17 00:00:00 2001
+From 0c2bdf789967eae819b17f238c6453092a3b416f Mon Sep 17 00:00:00 2001
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Mon, 7 Dec 2026 08:31:09 -0300
 Subject: [PATCH] VideoStream: keep the calibration per paired device and kind
@@ -15,9 +15,11 @@ The kinds, the rule for using a kept result and the wording beyond his sentence 
  autotests/HeadsetCalibrationTest.cpp | 152 +++++++++++++++
  server/main.cpp                      |  23 +++
  src/HeadsetCalibration_p.h           | 266 +++++++++++++++++++++++++++
- src/VideoStream.cpp                  | 168 ++++++++++++++++-
+ src/RdpConnection.cpp                |   5 +
+ src/RdpConnection.h                  |   4 +
+ src/VideoStream.cpp                  | 170 ++++++++++++++++-
  src/VideoStream.h                    |   5 +
- 6 files changed, 611 insertions(+), 4 deletions(-)
+ 8 files changed, 622 insertions(+), 4 deletions(-)
  create mode 100644 autotests/HeadsetCalibrationTest.cpp
  create mode 100644 src/HeadsetCalibration_p.h
 
@@ -511,8 +513,39 @@ index 00000000..d83518d3
 +    KConfig m_config;
 +};
 +}
+diff --git a/src/RdpConnection.cpp b/src/RdpConnection.cpp
+index 7e8a550b..3de10a1b 100644
+--- a/src/RdpConnection.cpp
++++ b/src/RdpConnection.cpp
+@@ -687,6 +687,11 @@ bool RdpConnection::onSuppressOutput(uint8_t allow)
+     return true;
+ }
+ 
++qintptr RdpConnection::socketHandle() const
++{
++    return d->socketHandle;
++}
++
+ freerdp_peer *RdpConnection::rdpPeer() const
+ {
+     return d->peer;
+diff --git a/src/RdpConnection.h b/src/RdpConnection.h
+index 95d8d30f..a9f26cf1 100644
+--- a/src/RdpConnection.h
++++ b/src/RdpConnection.h
+@@ -124,6 +124,10 @@ private:
+     void run(std::stop_token stopToken);
+ 
+     freerdp_peer *rdpPeer() const;
++    /**
++     * The socket this session runs on (row 1034: the interface it arrives on tells the kind of connection).
++     */
++    qintptr socketHandle() const;
+     rdpContext *rdpPeerContext() const;
+ 
+     bool onCapabilities();
 diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
-index 5be2cedb..983589df 100644
+index 5be2cedb..51b9e025 100644
 --- a/src/VideoStream.cpp
 +++ b/src/VideoStream.cpp
 @@ -16,7 +16,9 @@
@@ -624,7 +657,7 @@ index 5be2cedb..983589df 100644
              return;
          }
          d->searchPhaseEndsMs = now + qint64(d->search.leadInSeconds() * 1000);
-@@ -1755,6 +1781,140 @@ void VideoStream::transmissionSearchTick()
+@@ -1755,6 +1781,142 @@ void VideoStream::transmissionSearchTick()
      }
  }
  
@@ -634,9 +667,11 @@ index 5be2cedb..983589df 100644
 +    // device/connection type"): its kept result is used again at the next Catch over the same kind of connection, with
 +    // no calibrating phase, while the person's Transmission resolution is Automatic.
 +    if (!d->connection) {
-+        d->connection = ConnectionKinds::ofSocket(d->session->rdpPeer() ? d->session->rdpPeer()->sockfd : -1);
-+        qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the session arrives on %1 (%2): the kind of connection \"%3\"")
-+                                      .arg(d->connection->interface.isEmpty() ? QStringLiteral("an interface not known") : d->connection->interface, d->connection->how, d->connection->kind);
++        const int socket = int(d->session->socketHandle());
++        d->connection = ConnectionKinds::ofSocket(socket);
++        qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the session arrives on %1 (%2, socket %4): the kind of connection \"%3\"")
++                                      .arg(d->connection->interface.isEmpty() ? QStringLiteral("an interface not known") : d->connection->interface, d->connection->how, d->connection->kind)
++                                      .arg(socket);
 +        watchCalibration();
 +    }
 +    if (d->panelIdentity.isEmpty() || !d->size.isValid()) {

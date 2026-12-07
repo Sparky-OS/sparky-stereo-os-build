@@ -1,4 +1,4 @@
-From da5c86c3d400430ec020d04362f9b257e3ad4b9b Mon Sep 17 00:00:00 2001
+From f3b81c678670cbd9083365430db09670c37863b9 Mon Sep 17 00:00:00 2001
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Mon, 7 Dec 2026 08:31:09 -0300
 Subject: [PATCH] RateSteering: each transmission size its own ceiling, three
@@ -12,11 +12,11 @@ Row 1034, milestone 3 (continuation 18). On KRdp +stereo3d22 installed, a pannin
 Every constant is ours. Assisted-by: Claude Opus 5.5
 ---
  autotests/RateSteeringTest.cpp | 24 ++++++++++++++++++
- src/HeadsetChannel.cpp         | 31 ++++++++++++++++++++---
+ src/HeadsetChannel.cpp         | 32 ++++++++++++++++++++++--
  src/HeadsetChannel.h           |  3 +++
  src/RateSteering_p.h           | 45 +++++++++++++++++++++++++++++++++-
  src/VideoStream.cpp            | 19 ++++++++++++++
- 5 files changed, 118 insertions(+), 4 deletions(-)
+ 5 files changed, 120 insertions(+), 3 deletions(-)
 
 diff --git a/autotests/RateSteeringTest.cpp b/autotests/RateSteeringTest.cpp
 index b9c262e6..22909201 100644
@@ -54,7 +54,7 @@ index b9c262e6..22909201 100644
      {
          RateSteering steering;
 diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
-index f3f36666..a5c7dc2b 100644
+index f3f36666..bed606f6 100644
 --- a/src/HeadsetChannel.cpp
 +++ b/src/HeadsetChannel.cpp
 @@ -228,9 +228,10 @@ void HeadsetChannel::pump(HANDLE manager)
@@ -79,8 +79,8 @@ index f3f36666..a5c7dc2b 100644
 +    // After the first acknowledgement a phone that acknowledges nothing for a second has stopped; but on a slow link the
 +    // frames written and not yet acknowledged may need longer than that on the link alone (a photograph's key frame of
 +    // 400 KB takes about a second at 3 Mbit/s: row c18-s4 fell back to H.264 there). So the deadline is twice the time
-+    // the unacknowledged bytes need at the rate the phone has been acknowledging bytes, at least 1 s and at most the
-+    // first acknowledgement's 5 s. Ours (continuation 18).
++    // the unacknowledged bytes need at the rate the phone acknowledged bytes over the last second that had any, at least
++    // 1 s and at most the first acknowledgement's 5 s. Ours (continuation 18).
 +    quint64 waiting = 0;
 +    for (const quint64 bytes : m_sentBytes) {
 +        waiting += bytes;
@@ -94,24 +94,25 @@ index f3f36666..a5c7dc2b 100644
  void HeadsetChannel::acknowledged(qint64 now)
  {
      if (m_sentAt.isEmpty()) {
-@@ -284,7 +302,14 @@ void HeadsetChannel::acknowledged(qint64 now)
+@@ -333,6 +351,16 @@ void HeadsetChannel::report(qint64 now)
+     if (now - m_reportAt < 1000000000) {
+         return;
      }
-     const double ms = double(now - m_sentAt.dequeue()) / 1e6;
-     if (!m_sentBytes.isEmpty()) {
--        m_acknowledgedBytesTotal.fetch_add(m_sentBytes.dequeue(), std::memory_order_relaxed);
-+        const quint64 bytes = m_sentBytes.dequeue();
-+        m_acknowledgedBytesTotal.fetch_add(bytes, std::memory_order_relaxed);
-+        // the rate the phone acknowledges bytes at, smoothed (RFC 6298's gain of 1/8, as the window's round trip)
-+        if (m_lastAckNs > 0 && now > m_lastAckNs) {
-+            const double sample = double(bytes) / (double(now - m_lastAckNs) / 1e6);
-+            m_ackBytesPerMs = m_ackBytesPerMs > 0 ? m_ackBytesPerMs + (sample - m_ackBytesPerMs) / 8 : sample;
++    {
++        // the rate the phone acknowledged bytes at over this second (the link's, when the link is the limit); a second
++        // without acknowledgements keeps the last one. Single acknowledgements come in bursts after the decoder, so a rate
++        // from their spacing overstates the link (row c18-i-a4: a deadline of 1.2 s while frames needed 2.2 s).
++        const quint64 total = m_acknowledgedBytesTotal.load(std::memory_order_relaxed);
++        if (total > m_reportAckedBytesFrom) {
++            m_ackBytesPerMs = double(total - m_reportAckedBytesFrom) / (double(now - m_reportAt) / 1e6);
 +        }
-+        m_lastAckNs = now;
-     }
-     m_acknowledgedDelayUsTotal.fetch_add(quint64(std::max(0.0, ms) * 1000), std::memory_order_relaxed);
-     m_acknowledgedTotal.fetch_add(1, std::memory_order_relaxed);
++        m_reportAckedBytesFrom = total;
++    }
+     const auto ms = [](double value) {
+         return QString::number(value, 'f', 1);
+     };
 diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
-index 57af468f..581bf4fa 100644
+index 57af468f..e270cff6 100644
 --- a/src/HeadsetChannel.h
 +++ b/src/HeadsetChannel.h
 @@ -49,6 +49,7 @@ private:
@@ -126,7 +127,7 @@ index 57af468f..581bf4fa 100644
      std::atomic<quint64> m_acknowledgedBytesTotal = 0;
      std::atomic<quint64> m_acknowledgedDelayUsTotal = 0;
      QQueue<quint64> m_sentBytes;
-+    qint64 m_lastAckNs = 0;
++    quint64 m_reportAckedBytesFrom = 0;
 +    double m_ackBytesPerMs = 0;
      std::atomic<quint32> m_aimMilliHz = 0;
      std::atomic<bool> m_measuring = false;
