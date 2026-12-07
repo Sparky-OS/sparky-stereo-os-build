@@ -1,0 +1,115 @@
+From a02f57f2559e28afb53644a2152f5172c6362d7a Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 20:34:54 -0300
+Subject: [PATCH] PipeWireSourceStream: report buffers that carry no memory
+ instead of logging every frame
+
+A buffer whose data type is neither MemFd, DmaBuf nor MemPtr (SPA_ID_INVALID when the producer
+never filled it) gave a warning for every frame and no picture, with nothing reported to the
+stream's owner (row 1034: 1193 lines in 20 s while the headset's picture stayed frozen). The
+first is logged, and after about a second (60 buffers) the new signal unreadableBuffers is
+emitted once, forwarded by PipeWireProduce as encodingError (errorFound of the encoded stream).
+
+Assisted-by: Claude Opus 5.5
+---
+ src/pipewireproduce.cpp      |  5 +++++
+ src/pipewiresourcestream.cpp | 32 ++++++++++++++++++++++++++++----
+ src/pipewiresourcestream.h   |  6 ++++++
+ 3 files changed, 39 insertions(+), 4 deletions(-)
+
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 9d576c1..533c2d8 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -270,6 +270,11 @@ void PipeWireProduce::setupStream()
+     m_encoderSize = m_stream->size();
+ 
+     connect(m_stream.get(), &PipeWireSourceStream::stateChanged, this, &PipeWireProduce::stateChanged);
++    connect(m_stream.get(), &PipeWireSourceStream::unreadableBuffers, this, [this](quint32 dataType) {
++        Q_EMIT encodingError(QStringLiteral("The compositor's stream has given buffers without memory to read for a second "
++                                            "(PipeWire data type %1): no picture since")
++                                 .arg(dataType == SPA_ID_INVALID ? QStringLiteral("none") : QString::number(dataType)));
++    });
+     connect(m_stream.data(), &PipeWireSourceStream::frameReceived, this, [this](const PipeWireFrame &frame) {
+         if (m_streamSetupComplete) {
+             processFrame(frame);
+diff --git a/src/pipewiresourcestream.cpp b/src/pipewiresourcestream.cpp
+index 6aa1bae..5c6cf3d 100644
+--- a/src/pipewiresourcestream.cpp
++++ b/src/pipewiresourcestream.cpp
+@@ -54,6 +54,10 @@ struct PipeWireSourceStreamPrivate
+     QString m_error;
+     bool m_allowDmaBuf = true;
+     bool m_usingDmaBuf = false;
++    // Consecutive buffers that carried no memory this stream can read (a data type that is neither MemFd, DmaBuf nor
++    // MemPtr, for example SPA_ID_INVALID when the producer never filled them), and whether that was reported.
++    int m_unreadableBuffers = 0;
++    bool m_unreadableReported = false;
+ 
+     QHash<spa_video_format, QList<uint64_t>> m_availableModifiers;
+     spa_source *m_renegotiateEvent = nullptr;
+@@ -318,6 +322,8 @@ static spa_pod *buildFormat(spa_pod_builder *builder,
+ }
+ 
+ static const int videoDamageRegionCount = 16;
++// About a second of frames at 60 Hz without readable memory before the stream reports it.
++static const int s_unreadableBuffersReported = 60;
+ 
+ void PipeWireSourceStream::onStreamParamChanged(void *data, uint32_t id, const struct spa_pod *format)
+ {
+@@ -732,13 +738,31 @@ void PipeWireSourceStream::handleFrame(struct pw_buffer *buffer)
+                                                                   nullptr);
+         }
+     } else {
+-        if (spaBuffer->datas->type == SPA_ID_INVALID) {
+-            qCWarning(PIPEWIRE_LOGGING) << "invalid buffer type";
+-        } else {
+-            qCWarning(PIPEWIRE_LOGGING) << "unsupported buffer type" << spaBuffer->datas->type;
++        // A buffer without readable memory gives no picture. Say so once when it starts rather than for every frame,
++        // and report it when it lasts, so that the stream's owner can tell the person instead of showing a still
++        // picture (row 1034: a renegotiated screencast whose producer never filled its buffers).
++        if (d->m_unreadableBuffers++ == 0) {
++            if (spaBuffer->datas->type == SPA_ID_INVALID) {
++                qCWarning(PIPEWIRE_LOGGING) << "invalid buffer type: the stream's buffers carry no memory";
++            } else {
++                qCWarning(PIPEWIRE_LOGGING) << "unsupported buffer type" << spaBuffer->datas->type;
++            }
++        }
++        if (d->m_unreadableBuffers == s_unreadableBuffersReported && !d->m_unreadableReported) {
++            d->m_unreadableReported = true;
++            qCWarning(PIPEWIRE_LOGGING) << "the last" << d->m_unreadableBuffers << "buffers carried no memory (data type"
++                                        << spaBuffer->datas->type << "): no picture since";
++            Q_EMIT unreadableBuffers(spaBuffer->datas->type);
+         }
+         frame.dataFrame = {};
+     }
++    if (frame.dataFrame || frame.dmabuf) {
++        if (d->m_unreadableBuffers > 0) {
++            qCWarning(PIPEWIRE_LOGGING) << "buffers carry memory again after" << d->m_unreadableBuffers << "without";
++        }
++        d->m_unreadableBuffers = 0;
++        d->m_unreadableReported = false;
++    }
+ 
+     Q_EMIT frameReceived(frame);
+ }
+diff --git a/src/pipewiresourcestream.h b/src/pipewiresourcestream.h
+index 8fc9900..12921d3 100644
+--- a/src/pipewiresourcestream.h
++++ b/src/pipewiresourcestream.h
+@@ -166,6 +166,12 @@ Q_SIGNALS:
+     void stopStreaming();
+     void streamParametersChanged();
+     void frameReceived(const PipeWireFrame &frame);
++    /**
++     * The stream's buffers have carried no memory this stream can read for about a second (@p dataType is the
++     * data type they carry, SPA_ID_INVALID for none): no picture arrives until the stream is negotiated again.
++     * Emitted once for each such run.
++     */
++    void unreadableBuffers(quint32 dataType);
+     void stateChanged(pw_stream_state state, pw_stream_state oldState);
+ 
+ private:
+-- 
+2.53.0
+

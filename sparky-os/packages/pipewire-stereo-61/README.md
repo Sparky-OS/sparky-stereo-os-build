@@ -1,7 +1,8 @@
 # PipeWire GStreamer camera formats
 
 The edition's PipeWire is Debian testing's pipewire (now 1.6.12-1, versions.sh) with
-two patches on top and nothing else changed: 1.6.12-1+stereo3d1+lc1. Debian's
+three patches on top and nothing else changed: 1.6.12-1+stereo3d2+lc1 (the third since
+row 1034, below). Debian's
 GStreamer adapter drops multiview mode, flags and view count in both directions.
 The owning adapter now carries the public mode values (including temporal and
 separated modes), fixed negotiated flags and view count, without changing any
@@ -121,3 +122,18 @@ read in process(), line 90. The same example patch keeps event handling alive
 but waits for a connected input before reading an image, and checks the buffer
 pointer. This is an example fix, not a claim that the JACK video extension's
 general buffer negotiation is qualified.
+
+## A param result is never a completion (patch 0003, row 1034)
+
+impl-link and impl-node completed their work queue for every result a node emitted with an
+asynchronous seq. A param enumeration of a client-node's port is answered through the same node
+hooks with the seq its caller chose, from a counter of its own. When that number equals the seq of
+the ping a link waits on, the wait ends before the client answered: at the renegotiation of a
+stream whose producer allocates the buffers (KWin's screencast), the link hands the consumer the
+skeleton buffers before the producer filled them. client-node logs "invalid memory type 8" (the
+negotiated DmaBuf bitmask) for each, KPipeWire logs "invalid buffer type" for every frame, and the
+headset's picture stays frozen. Found with the daemon's own log (`PIPEWIRE_DEBUG=2,pw.link:4,
+mod.client-node:4`): the pongs for 1073742024 and 1073742026 came 1.7 ms after param results with
+the same two seqs had completed the wait. A sync, a command or a buffer use completes with a plain
+result or an error, so a param result is no longer taken as one. Upstream (master of 2026-11-20)
+routes results the same way; nothing filed there yet.
