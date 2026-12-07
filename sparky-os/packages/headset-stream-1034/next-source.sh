@@ -233,6 +233,28 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'Keep the calibration'"'"'s result per paired device and kind of connection (wired, Wi-Fi, this computer'"'"'s hotspot, Wi-Fi Direct, USB) and use it again at the next Catch; krdpserver --calibrate-again forgets it (row 1034).'
                'Tell the person when the desktop'"'"'s resolution cannot be sent holding the automatic mode'"'"'s requirements, with Open Display Configuration and Calibrate again (LOCAL9 to LOCAL13, ten languages) (row 1034).')
         ;;
+    krdp:24)
+        dsc="$base/krdp_6.7.4-1+stereo3d23.dsc"
+        sha=7b963b5bdabc03f14611427c3940df1f1a076aa0a39d8f95992dd108b9c38983
+        version=6.7.4-1+stereo3d24
+        series=(r1034-0019-TransmissionSearch-HeadsetChannel-VideoStream-a-full-link-recovers-a-shorter-search-the-ne.patch
+                r1034-0020-HeadsetChannel-VideoStream-frames-go-behind-a-large-picture-only-while-they-add-at-most-ha.patch
+                r1034-0021-VideoStream-after-a-drain-the-lead-in-ends-on-the-new-size-s-first-acknowledged-picture.patch
+                r1034-0022-VideoStream-a-window-climbing-out-of-its-key-frame-is-a-near-miss-no-key-frame-for-a-late.patch
+                r1034-0023-VideoStream-a-window-is-not-ended-at-once-while-it-climbs-out-of-its-key-frame.patch
+                r1034-0024-RateSteering-VideoStream-a-drain-measures-the-link-and-the-new-size-s-target-is-three-quar.patch)
+        ours=("${series[@]}")
+        # no build dependency changes
+        control=()
+        # LOCAL14 (the size and rate nearest the numbers, told), LOCAL15 and its subject LOCAL16 (a calibration that could not
+        # be kept, told once) join the catalogue, in ten languages
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-24
+        catalogue_rules='--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7 --subject LOCAL13=LOCAL9,LOCAL10,LOCAL11,LOCAL12|--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7 --subject LOCAL13=LOCAL9,LOCAL10,LOCAL11,LOCAL12,LOCAL14 --subject LOCAL16=LOCAL15'
+        items=('Let a full link recover: a new transmission size starts on a drained link (the encoder waits until the frames of the size before were acknowledged, at most 4 s) with its target from what the link carried while it drained, and frames go behind a large picture while all they add stays within half its bytes, on HEVC and H.264; a steered headset stream on H.264 no longer drops a late encoded frame for a key frame (row 1034).'
+               'Shorten the transmission search: a window that can no longer come near its number ends at once unless it is still climbing out of its key frame, only a near miss is measured again and with no new bit rate, and a size that delivered under half of 30 a second is not tried at the second numbers (row 1034).'
+               'When no size holds either set of numbers, send the size and rate whose window came nearest its number and tell the person (LOCAL14); a calibration that cannot be kept is told once (LOCAL15, LOCAL16); ten languages (row 1034).')
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check

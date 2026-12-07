@@ -1,0 +1,178 @@
+From b52c456425d3348a9df3b0a931fc60ee6c82e53b Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 10:18:41 -0300
+Subject: [PATCH] VideoStream: a window climbing out of its key frame is a near
+ miss; no key frame for a late frame on a steered headset stream
+
+A window ended at once whose last quarter second already ran within nine
+tenths of its number is measured once more (row c19-t3-n3 cut 960x540 at 60,
+which holds there). On H.264 a frame that waited 100 ms for room dropped the
+queue and asked for a key frame: on a slow link a key frame every 0.6 s
+(row c19-t3-h6). A steered headset stream holds its encoder back before
+encoding, so its encoded frames wait for room, and the overflow rule takes four.
+
+Row 1034, continuation 19.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/TransmissionSearchTest.cpp | 16 +++++++++++++++
+ src/TransmissionSearch_p.h           | 10 +++++++---
+ src/VideoStream.cpp                  | 30 ++++++++++++++++++++++------
+ 3 files changed, 47 insertions(+), 9 deletions(-)
+
+diff --git a/autotests/TransmissionSearchTest.cpp b/autotests/TransmissionSearchTest.cpp
+index 28641112..3f42728a 100644
+--- a/autotests/TransmissionSearchTest.cpp
++++ b/autotests/TransmissionSearchTest.cpp
+@@ -205,6 +205,22 @@ private Q_SLOTS:
+         QVERIFY(search.held());
+     }
+ 
++    void aWindowClimbingOutOfItsKeyFrameIsANearMiss()
++    {
++        // ended at once at 0.6 s with 20 shown, but its last quarter second ran at 56 a second: measured once more
++        TransmissionSearch search;
++        search.start(QSize(1920, 1080), 60);
++        search.judge(TransmissionWindow{0.6, 20, 20, 0}, 56);
++        QVERIFY(search.repeating());
++        QCOMPARE(search.step().size, QSize(1920, 1080));
++        // once only: the same again steps down
++        search.judge(TransmissionWindow{0.6, 20, 20, 0}, 56);
++        QCOMPARE(search.step().size, QSize(1440, 810));
++        // a window whose last part was slow too steps down at once
++        search.judge(TransmissionWindow{0.6, 10, 10, 0}, 20);
++        QCOMPARE(search.step().size, QSize(1280, 720));
++    }
++
+     void aHopelessWindowEndsAtOnce()
+     {
+         const auto first = TransmissionNumbers::ordinary();
+diff --git a/src/TransmissionSearch_p.h b/src/TransmissionSearch_p.h
+index b71db199..bee727bf 100644
+--- a/src/TransmissionSearch_p.h
++++ b/src/TransmissionSearch_p.h
+@@ -227,8 +227,11 @@ public:
+         return m_judged;
+     }
+ 
+-    // The window measured at step(), whole or ended at once (hopeless()). Moves to the next step, or settles.
+-    void judge(const TransmissionWindow &window)
++    // The window measured at step(), whole or ended at once (hopeless()). `recentRate`, when given, is the rate over the
++    // window's last quarter second: a window ended at once whose last part already ran within a near miss of its number was
++    // climbing out of its size's key frame and is a near miss too (ours; row c19-t3-n3 cut a size that holds there).
++    // Moves to the next step, or settles.
++    void judge(const TransmissionWindow &window, double recentRate = -1)
+     {
+         if (!running()) {
+             return;
+@@ -251,7 +254,8 @@ public:
+             m_held = true;
+             return;
+         }
+-        if (!m_retried && near >= NearMiss) {
++        const bool recovering = recentRate >= NearMiss * requiredRate(now.numbers, m_refreshHz, now.rateCap) && (now.numbers.dropsAllowed || window.dropped == 0);
++        if (!m_retried && (near >= NearMiss || recovering)) {
+             // a near miss is measured once more at the same size, with no lead-in: nothing changed on the sender's side
+             m_retried = true;
+             m_leadIn = 0;
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 8b5c7c5a..ab75062e 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -199,7 +199,7 @@ public:
+     QMetaObject::Connection bandwidthConnection;
+     quint8 quality = 100;
+     PanelBitrate panelBitrate;
+-    bool adaptiveBitrate = true;
++    std::atomic_bool adaptiveBitrate = true; // read by the frame submission thread too
+     QElapsedTimer adaptationClock;
+ 
+     // Row 1034, milestone 3: the automatic transmission resolution (TransmissionSearch_p.h). It runs for a split-eye panel
+@@ -247,6 +247,7 @@ public:
+     quint64 drainedShown = 0;
+     qint64 drainedAtMs = 0;
+     qint64 drainedFirstMs = 0;
++    QList<std::pair<qint64, quint64>> windowSamples; // (ms, shown) at each tick of a window, for its last quarter second
+     bool storeFailureTold = false;
+     std::atomic<double> gfxAckedBytesPerSecond = 0;
+     std::atomic_uint64_t encodedPackets = 0;
+@@ -257,7 +258,7 @@ public:
+     // follows the bytes the target acknowledged and how late, once a second, on both codecs; the encoder's quantiser is
+     // held to the line of the numbers in force (TransmissionNumbers::lineQuantizer).
+     RateSteering steering;
+-    bool steeringOn = false;
++    std::atomic_bool steeringOn = false; // read by the frame submission thread too
+     std::unique_ptr<QTimer> steeringTimer;
+     std::atomic_uint64_t encodedBytes = 0;
+     std::atomic_uint64_t gfxAcknowledgedBytes = 0;
+@@ -284,6 +285,10 @@ public:
+     {
+         return steeringClock.isValid() ? steeringClock.nsecsElapsed() : 0;
+     }
++    bool steeredHeadset() const
++    {
++        return steeringOn && adaptiveBitrate;
++    }
+     void notePaused(bool paused)
+     {
+         const qint64 now = steeringNowNs();
+@@ -605,7 +610,10 @@ bool VideoStream::initialize()
+                 if (!d->frameAvailable.wait(lock, token, [this] { return !d->frameQueue.isEmpty(); })) {
+                     break;
+                 }
+-                if (d->preferNewest && d->activeEncodingMode == EncodingMode::H264
++                // A steered headset stream holds its encoder back before encoding (two frames pending), so a frame that waits
++                // for room is not dropped: dropping an encoded frame costs a key frame, which on a slow link makes the next
++                // wait longer (row c19-t3-h6: a key frame every 0.6 s on 6 Mbit/s). Ours, continuation 19.
++                if (d->preferNewest && !d->steeredHeadset() && d->activeEncodingMode == EncodingMode::H264
+                     && clk::steady_clock::now() - d->frameQueue.first().queued > clk::milliseconds(100)) {
+                     d->droppedFrames += d->frameQueue.size();
+                     d->frameQueue.clear();
+@@ -694,7 +702,7 @@ void VideoStream::queueFrame(const KRdp::VideoFrame &frame)
+             ++d->droppedFrames;
+             return;
+         }
+-        if (d->preferNewest && d->frameQueue.size() >= 2) {
++        if (d->preferNewest && d->frameQueue.size() >= (d->steeredHeadset() ? 4 : 2)) {
+             d->droppedFrames += d->frameQueue.size() + 1;
+             d->frameQueue.clear();
+             d->awaitingKeyFrame = true;
+@@ -1801,6 +1809,7 @@ void VideoStream::transmissionSearchTick()
+                                           .arg(sizes.join(QStringLiteral(", ")));
+         }
+         d->windowStart = transmissionCounters();
++        d->windowSamples.clear();
+         d->windowStartMs = now;
+         d->searchPhaseEndsMs = now + qint64(TransmissionSearch::WindowSeconds * 1000);
+         d->searchState = Private::SearchState::Measuring;
+@@ -1816,11 +1825,20 @@ void VideoStream::transmissionSearchTick()
+         const double refreshHz = (d->panelRefreshMilliHz ? *d->panelRefreshMilliHz : d->requestedRefreshMilliHz.load()) / 1000.0;
+         // a window that can no longer come within a near miss of its number ends at once (the main session's review of
+         // continuation 18)
++        d->windowSamples.append({now, counters.shown});
++        while (d->windowSamples.size() > 1 && now - d->windowSamples.at(1).first >= 250) {
++            d->windowSamples.removeFirst();
++        }
+         const bool endedAtOnce = now < d->searchPhaseEndsMs && TransmissionSearch::hopeless(window, step.numbers, refreshHz, step.rateCap);
+         if (now < d->searchPhaseEndsMs && !endedAtOnce) {
+             return;
+         }
+-        d->search.judge(window);
++        double recentRate = -1;
++        if (endedAtOnce && d->windowSamples.size() > 1 && now - d->windowSamples.first().first >= 200) {
++            recentRate = double(counters.shown - d->windowSamples.first().second) * 1000.0 / double(now - d->windowSamples.first().first);
++        }
++        d->windowSamples.clear();
++        d->search.judge(window, recentRate);
+         const bool held = d->search.judged().last().held;
+         qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: %1x%2 sent (the stream is %3x%4) at up to %5 a second, numbers %6: %7 s, %8 encoded, %9 shown (%10 a second), %11 dropped: %12%13")
+                                       .arg(step.size.width())
+@@ -1839,7 +1857,7 @@ void VideoStream::transmissionSearchTick()
+                                                .arg(d->steering.target() / 1e6, 0, 'f', 2)
+                                                .arg(TransmissionNumbers::lineQuantizer(step.numbers, d->activeEncodingMode == EncodingMode::HEVC))
+                                                .arg(d->leadInWaitedMs ? QStringLiteral(", the lead-in waited %1 s for it").arg(d->leadInWaitedMs / 1000.0, 0, 'f', 1) : QString())
+-                                               .arg(QStringLiteral("%1%2").arg(endedAtOnce ? QStringLiteral("; ended at once, it could no longer come near its number") : QString(),
++                                               .arg(QStringLiteral("%1%2").arg(endedAtOnce ? QStringLiteral("; ended at once, it could no longer come near its number (%1 a second in its last quarter second)").arg(recentRate, 0, 'f', 1) : QString(),
+                                                                        !held && d->search.repeating() ? QStringLiteral("; a near miss, measured once more") : QString())));
+         const auto next = d->search.step();
+         const bool desktopsOwn = next.size == d->search.desktop();

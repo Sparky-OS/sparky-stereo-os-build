@@ -1,0 +1,79 @@
+From 9afecb0cb080d736ccb5237a001bfc4f99ba0de7 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 10:25:27 -0300
+Subject: [PATCH] VideoStream: a window is not ended at once while it climbs
+ out of its key frame
+
+After a drain the lead-in runs 0.75 s past the new size's first acknowledged
+picture, a window is not ended at once while its last quarter second still
+climbs above its own rate, and every judgement gets that last quarter's rate
+(row c19-t4-n3 settled at 30 where 960x540 holds 60 a second).
+
+Row 1034, continuation 19.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/TransmissionSearch_p.h |  4 ++--
+ src/VideoStream.cpp        | 17 ++++++++++-------
+ 2 files changed, 12 insertions(+), 9 deletions(-)
+
+diff --git a/src/TransmissionSearch_p.h b/src/TransmissionSearch_p.h
+index bee727bf..76e099e5 100644
+--- a/src/TransmissionSearch_p.h
++++ b/src/TransmissionSearch_p.h
+@@ -228,8 +228,8 @@ public:
+     }
+ 
+     // The window measured at step(), whole or ended at once (hopeless()). `recentRate`, when given, is the rate over the
+-    // window's last quarter second: a window ended at once whose last part already ran within a near miss of its number was
+-    // climbing out of its size's key frame and is a near miss too (ours; row c19-t3-n3 cut a size that holds there).
++    // window's last quarter second: a window whose last part already ran within a near miss of its number was climbing out
++    // of its size's key frame and is a near miss too (ours; row c19-t3-n3 cut a size that holds there).
+     // Moves to the next step, or settles.
+     void judge(const TransmissionWindow &window, double recentRate = -1)
+     {
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index ab75062e..0233e524 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -1770,7 +1770,7 @@ void VideoStream::transmissionSearchTick()
+             return;
+         }
+         if (d->drained) {
+-            static constexpr qint64 AfterFirstMs = 250;
++            static constexpr qint64 AfterFirstMs = 750;
+             static constexpr qint64 AtMostMs = 2000;
+             if (transmissionCounters().shown > d->drainedShown) {
+                 if (!d->drainedFirstMs) {
+@@ -1829,14 +1829,16 @@ void VideoStream::transmissionSearchTick()
+         while (d->windowSamples.size() > 1 && now - d->windowSamples.at(1).first >= 250) {
+             d->windowSamples.removeFirst();
+         }
+-        const bool endedAtOnce = now < d->searchPhaseEndsMs && TransmissionSearch::hopeless(window, step.numbers, refreshHz, step.rateCap);
+-        if (now < d->searchPhaseEndsMs && !endedAtOnce) {
+-            return;
+-        }
+         double recentRate = -1;
+-        if (endedAtOnce && d->windowSamples.size() > 1 && now - d->windowSamples.first().first >= 200) {
++        if (d->windowSamples.size() > 1 && now - d->windowSamples.first().first >= 200) {
+             recentRate = double(counters.shown - d->windowSamples.first().second) * 1000.0 / double(now - d->windowSamples.first().first);
+         }
++        // not while its last quarter second still climbs above the window's own rate (it is coming out of its key frame; ours)
++        const bool climbing = recentRate > 1.15 * double(window.shown) / std::max(0.001, window.seconds);
++        const bool endedAtOnce = now < d->searchPhaseEndsMs && !climbing && TransmissionSearch::hopeless(window, step.numbers, refreshHz, step.rateCap);
++        if (now < d->searchPhaseEndsMs && !endedAtOnce) {
++            return;
++        }
+         d->windowSamples.clear();
+         d->search.judge(window, recentRate);
+         const bool held = d->search.judged().last().held;
+@@ -1857,7 +1859,8 @@ void VideoStream::transmissionSearchTick()
+                                                .arg(d->steering.target() / 1e6, 0, 'f', 2)
+                                                .arg(TransmissionNumbers::lineQuantizer(step.numbers, d->activeEncodingMode == EncodingMode::HEVC))
+                                                .arg(d->leadInWaitedMs ? QStringLiteral(", the lead-in waited %1 s for it").arg(d->leadInWaitedMs / 1000.0, 0, 'f', 1) : QString())
+-                                               .arg(QStringLiteral("%1%2").arg(endedAtOnce ? QStringLiteral("; ended at once, it could no longer come near its number (%1 a second in its last quarter second)").arg(recentRate, 0, 'f', 1) : QString(),
++                                               .arg(QStringLiteral("%1%2").arg(endedAtOnce ? QStringLiteral("; ended at once, it could no longer come near its number (%1 a second in its last quarter second)").arg(recentRate, 0, 'f', 1)
++                                                                                   : QStringLiteral("; %1 a second in its last quarter second").arg(recentRate, 0, 'f', 1),
+                                                                        !held && d->search.repeating() ? QStringLiteral("; a near miss, measured once more") : QString())));
+         const auto next = d->search.step();
+         const bool desktopsOwn = next.size == d->search.desktop();
