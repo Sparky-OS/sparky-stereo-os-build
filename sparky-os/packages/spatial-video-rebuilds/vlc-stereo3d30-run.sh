@@ -44,4 +44,5 @@ docker run --rm --pull=never --ulimit core=1 --cpus 4 --platform linux/amd64 ${S
 	--mount "type=bind,src=$out/route,dst=/route,readonly" --mount "type=bind,src=$out/prevroute,dst=/prevroute,readonly" \
 	--mount "type=bind,src=$out/out,dst=/out" \
 	--mount "type=bind,src=$tree/sparky-os/packages/hardware-decode/patches/vlc,dst=/patches,readonly" \
+	--mount "type=bind,src=$tree/sparky-os/upstream/vlc/vlc-stereo-packaging/patches/pipewire,dst=/pwpatches,readonly" \
 	--mount "type=bind,src=$here/vlc-stereo3d30-build.sh,dst=/run/build.sh,readonly" --entrypoint "" "$image" bash /run/build.sh
