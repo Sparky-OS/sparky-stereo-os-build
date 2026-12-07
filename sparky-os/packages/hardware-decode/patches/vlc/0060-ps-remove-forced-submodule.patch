@@ -1,0 +1,72 @@
+From: Thomas Guillem
+Date: Thu, 9 Apr 2026 04:37:47 +0000
+Subject: [PATCH] ps: remove forced submodule
+Origin: upstream, https://code.videolan.org/videolan/vlc/-/commit/a02b93fd0bb43d7d42c5a9e9486f3486781ae976
+Applied-Upstream: master, a02b93fd0bb43d7d42c5a9e9486f3486781ae976
+Last-Update: 2026-12-07
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+We are still searching for a witness that was able to play a video
+thanks to this forced submodule.
+
+It's better to fail early than trying to parse garbage.
+
+[Carried onto VLC 3.0.24 for VLC Stereo, queue row 642: the remaining
+module keeps 3.0's priority 8, and a demuxer forced by name (--demux ps,
+a DVD) still opens a stream that does not start like one, through
+p_this->obj.force, which master restores in dc839a318b (François
+Cartegnie). Before, a DSDIFF file that FFmpeg's demuxer refused through
+VLC was taken by the forced PS module and played silence, saying
+nothing; now VLC says it cannot open it.]
+---
+ modules/demux/mpeg/ps.c | 16 ++--------------
+ 1 file changed, 2 insertions(+), 14 deletions(-)
+
+diff --git a/modules/demux/mpeg/ps.c b/modules/demux/mpeg/ps.c
+index 95b4b61..01628e2 100644
+--- a/modules/demux/mpeg/ps.c
++++ b/modules/demux/mpeg/ps.c
+@@ -54,7 +54,6 @@
+ /*****************************************************************************
+  * Module descriptor
+  *****************************************************************************/
+-static int  OpenForce( vlc_object_t * );
+ static int  Open   ( vlc_object_t * );
+ static void Close  ( vlc_object_t * );
+ 
+@@ -63,19 +62,13 @@ vlc_module_begin ()
+     set_shortname( N_("PS") )
+     set_category( CAT_INPUT )
+     set_subcategory( SUBCAT_INPUT_DEMUX )
+-    set_capability( "demux", 1 )
+-    set_callbacks( OpenForce, Close )
++    set_capability( "demux", 8 )
++    set_callbacks( Open, Close )
+     add_shortcut( "ps" )
+ 
+     add_bool( "ps-trust-timestamps", true, TIME_TEXT,
+                  TIME_LONGTEXT, true )
+         change_safe ()
+-
+-    add_submodule ()
+-    set_description( N_("MPEG-PS demuxer") )
+-    set_capability( "demux", 8 )
+-    set_callbacks( Open, Close )
+-    add_shortcut( "ps" )
+ vlc_module_end ()
+ 
+ /*****************************************************************************
+@@ -248,11 +241,6 @@ static int OpenCommon( vlc_object_t *p_this, bool b_force )
+     return VLC_SUCCESS;
+ }
+ 
+-static int OpenForce( vlc_object_t *p_this )
+-{
+-    return OpenCommon( p_this, true );
+-}
+-
+ static int Open( vlc_object_t *p_this )
+ {
+     return OpenCommon( p_this, p_this->obj.force );

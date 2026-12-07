@@ -5,6 +5,9 @@
 #        more-sound-samples.sh)
 # Measured not to play in Elisa (its window opens, no sound): Ogg FLAC (.oga), RealAudio, Speex (a 59 Hz noise in Elisa
 # and VLC Stereo alike), DSF, DFF, MIDI, a ProTracker module, raw TrueHD, a CUE sheet, M3U, M3U8, PLS and ASX playlists.
+# TTA left this list on 2026-12-07 (continuation 15): Elisa plays a mono TTA in the left speaker only (deb-multimedia's
+# libvlc takes no channel layout from FFmpeg's TTA decoder), VLC Stereo +stereo3d30 in both; a two-channel TTA plays right
+# in both programs.
 audio/AMR	amr-nb.amr
 audio/AMR-WB	amr-wb.awb
 audio/aac	adts.aac
@@ -25,7 +28,6 @@ audio/x-m4r	ringtone.m4r
 audio/x-matroska	matroska.mka
 audio/x-ms-wma	wma.wma
 audio/x-opus+ogg	opus.opus
-audio/x-tta	tta.tta
 audio/x-voc	voc.voc
 audio/x-vorbis+ogg	vorbis.ogg
 audio/x-wavpack	wavpack.wv

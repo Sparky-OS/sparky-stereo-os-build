@@ -61,12 +61,33 @@ def choices(types, elisa, others, given):
     return out
 
 
+def also():
+    """also.txt: TYPE PROGRAM... that stay in Open With for a type whose default is another program, because their own
+    desktop files do not list it (a default moved away from them must not take them out of Open With). They follow the
+    default on its [Default Applications] line, which KService reads; [Added Associations] of kde-mimeapps.list it does not."""
+    rows = read_list(os.path.join(HERE, "also.txt"))
+    return {r[0]: r[1:] for r in rows}
+
+
 def make(text, types, elisa, others):
     kept, given = pm.own_lines(text, BEGIN, END)
     made = choices(types, elisa, others, given)
+    extra = also()
+    for t in extra:
+        if t not in types:
+            raise SystemExit(f"make.py: also.txt names {t}, which is not in types.txt")
+
+    def line(t, p):
+        return f"{t}=" + "".join(f"{q};" for q in [p] + [x for x in extra.get(t, []) if x != p])
+
     added = ["# Elisa, VLC Stereo and the programs of others.txt are added to the types they open here, so the defaults above",
-             "# name a program that takes the type."] + [f"{t}={p};" for t, p in made]
-    return pm.place(kept, "sound", BEGIN, END, [f"{t}={p}" for t, p in made], added), made
+             "# name a program that takes the type; also.txt keeps programs a default moved away from in Open With."] + \
+            [line(t, p) for t, p in made]
+    # KService reads only [Default Applications] from a $desktop-mimeapps.list such as kde-mimeapps.list
+    # (KMimeAssociations::parseMimeAppsList), and offers every program of a default line in Open With in its order:
+    # so also.txt's programs follow the default on that line
+    defaults = [line(t, p) if extra.get(t) else f"{t}={p}" for t, p in made]
+    return pm.place(kept, "sound", BEGIN, END, defaults, added), made
 
 
 def lists():

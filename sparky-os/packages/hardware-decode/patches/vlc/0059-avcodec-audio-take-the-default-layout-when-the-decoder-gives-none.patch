@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 11:33:38 -0300
+Subject: [PATCH] avcodec: audio: take the default layout when the decoder
+ gives none
+
+With the AVChannelLayout API (FFmpeg 5.1 and later) the output layout is
+read from ch_layout.u.mask alone. A decoder that leaves the order
+unspecified, as FFmpeg's TTA decoder does for a mono file, then gives a
+mask of 0: VLC logs "no channel layout found", sets no physical
+channel, and the audio output maps the one channel by the WAVE order,
+whose first speaker is the left one. A mono TTA file then plays in the
+left speaker only, through the PulseAudio and PipeWire outputs alike.
+
+The older channel_layout path of this function took
+av_get_default_channel_layout() when the decoder gave no layout. Do the
+same with av_channel_layout_default() when the order is unspecified, so a
+mono stream is the front centre one and is heard in both speakers.
+
+Assisted-by: Claude Opus 5.5
+---
+ modules/codec/avcodec/audio.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/modules/codec/avcodec/audio.c b/modules/codec/avcodec/audio.c
+index cb04097..751388a 100644
+--- a/modules/codec/avcodec/audio.c
++++ b/modules/codec/avcodec/audio.c
+@@ -625,6 +625,16 @@ static void SetupOutputFormat( decoder_t *p_dec, bool b_trust )
+ #if API_CHANNEL_LAYOUT_STRUCT
+     channel_layout_mask = p_sys->p_context->ch_layout.u.mask;
+     channel_count = p_sys->p_context->ch_layout.nb_channels;
++    if( p_sys->p_context->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC )
++    {
++        /* No layout from the decoder: its default, as
++         * av_get_default_channel_layout() gave before ch_layout */
++        AVChannelLayout default_layout;
++        av_channel_layout_default( &default_layout, channel_count );
++        channel_layout_mask = default_layout.order == AV_CHANNEL_ORDER_NATIVE ?
++                              default_layout.u.mask : 0;
++        av_channel_layout_uninit( &default_layout );
++    }
+ #elif API_CHANNEL_LAYOUT
+     channel_layout_mask =
+         p_sys->p_context->channel_layout ? p_sys->p_context->channel_layout :

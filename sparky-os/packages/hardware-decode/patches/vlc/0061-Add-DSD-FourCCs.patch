@@ -1,0 +1,71 @@
+From: Marvin Scholz
+Date: Sun, 27 May 2018 02:01:21 +0000
+Subject: [PATCH] Add DSD FourCCs
+Origin: upstream, https://code.videolan.org/videolan/vlc/-/commit/8b1217f8a95a76c99635f0a8b47c797f3ecb59a9
+Applied-Upstream: master, 8b1217f8a95a76c99635f0a8b47c797f3ecb59a9
+Last-Update: 2026-12-07
+
+[Carried onto VLC 3.0.24 for VLC Stereo, queue row 642, unchanged but
+for the context lines. Without it VLC's avformat demuxer reads a DSF
+file and no decoder takes its stream ("could not identify codec");
+FFmpeg's DSD decoders now decode DSF and DFF through VLC's avcodec
+module.]
+---
+ include/vlc_fourcc.h           | 4 ++++
+ modules/codec/avcodec/fourcc.c | 8 ++++++++
+ src/misc/fourcc_list.h         | 8 ++++++++
+ 3 files changed, 20 insertions(+)
+
+diff --git a/include/vlc_fourcc.h b/include/vlc_fourcc.h
+index 070270e..1db1bdd 100644
+--- a/include/vlc_fourcc.h
++++ b/include/vlc_fourcc.h
+@@ -543,6 +543,10 @@
+ #define VLC_CODEC_ADPCM_IMA_EA_SEAD          VLC_FOURCC('S','E','A','D')
+ #define VLC_CODEC_ADPCM_EA_R1                VLC_FOURCC('E','A','R','1')
+ #define VLC_CODEC_ADPCM_IMA_APC              VLC_FOURCC('A','I','P','C')
++#define VLC_CODEC_DSD_LSBF                   VLC_FOURCC('D','S','D','l')
++#define VLC_CODEC_DSD_LSBF_PLANAR            VLC_FOURCC('D','S','F','l')
++#define VLC_CODEC_DSD_MSBF                   VLC_FOURCC('D','S','D',' ')
++#define VLC_CODEC_DSD_MSBF_PLANAR            VLC_FOURCC('D','S','F','m')
+ 
+ /* Subtitle */
+ #define VLC_CODEC_SPU       VLC_FOURCC('s','p','u',' ')
+diff --git a/modules/codec/avcodec/fourcc.c b/modules/codec/avcodec/fourcc.c
+index 1e5ac23..be24c56 100644
+--- a/modules/codec/avcodec/fourcc.c
++++ b/modules/codec/avcodec/fourcc.c
+@@ -469,6 +469,14 @@ static const struct vlc_avcodec_fourcc audio_codecs[] =
+     /* AV_CODEC_ID_PAF_AUDIO */
+     { VLC_CODEC_ON2AVC, AV_CODEC_ID_ON2AVC },
+ 
++    /* DSD (FFmpeg only) */
++#if LIBAVCODEC_VERSION_MICRO >= 100
++    { VLC_CODEC_DSD_LSBF, AV_CODEC_ID_DSD_LSBF },
++    { VLC_CODEC_DSD_MSBF, AV_CODEC_ID_DSD_MSBF },
++    { VLC_CODEC_DSD_LSBF_PLANAR, AV_CODEC_ID_DSD_LSBF_PLANAR },
++    { VLC_CODEC_DSD_MSBF_PLANAR, AV_CODEC_ID_DSD_MSBF_PLANAR },
++#endif
++
+     /* ffmpeg only: AV_CODEC_ID_FFWAVESYNTH */
+     /* ffmpeg only: AV_CODEC_ID_SONIC */
+     /* ffmpeg only: AV_CODEC_ID_SONIC_LS */
+diff --git a/src/misc/fourcc_list.h b/src/misc/fourcc_list.h
+index a8ae883..6bf15d1 100644
+--- a/src/misc/fourcc_list.h
++++ b/src/misc/fourcc_list.h
+@@ -1588,6 +1588,14 @@ static const staticentry_t p_list_audio[] = {
+     B(VLC_CODEC_ADPCM_EA_R1, "ADPCM Electronic Arts R1"),
+ 
+     B(VLC_CODEC_ADPCM_IMA_APC, "ADPCM APC"),
++
++    B(VLC_CODEC_DSD_LSBF, "DSD (Direct Stream Digital) LSB first"),
++
++    B(VLC_CODEC_DSD_MSBF, "DSD (Direct Stream Digital) MSB first"),
++
++    B(VLC_CODEC_DSD_LSBF_PLANAR, "DSD (Direct Stream Digital) LSB first, planar"),
++
++    B(VLC_CODEC_DSD_MSBF_PLANAR, "DSD (Direct Stream Digital) MSB first, planar"),
+ };
+ 
+ static const staticentry_t p_list_spu[] = {
