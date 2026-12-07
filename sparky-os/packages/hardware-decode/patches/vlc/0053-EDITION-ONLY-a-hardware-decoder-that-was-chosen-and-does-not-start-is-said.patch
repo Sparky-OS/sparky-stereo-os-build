@@ -1,0 +1,206 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 21:41:08 -0300
+Subject: [PATCH] EDITION ONLY: a hardware decoder that was chosen and does not
+ start is said on the picture
+
+A film libmedia-gpu-route gives a GPU's decoder for (or the person's own
+copying decoder) whose device then does not open went to software with
+only a debug line, in three places: the copy path of get_format
+(OpenHardwareCopy, av_hwdevice_ctx_create), the hardware-only AV1
+decoder's check (HwOnlyCopies) and its later failure (HwOnlyFailed). And
+where that GPU was another GPU than the players', the picture had already
+said "it is decoded on NAME" before the device was opened, so a device that
+then failed left a false sentence on the picture while software decoded the
+film.
+
+- OpenHardwareCopy tells a device that did not open (-2) apart; the next
+  path is still tried, and a film that ends in software says libmedia-gpu-route
+  0.2.8's sentence, naming the GPU ("The hardware decoder chosen for this
+  video, on NAME, did not start, so it is decoded in software."), every time:
+  a failure, not a fact of the computer. Only a decoder that was chosen
+  counts (the library's, or the person's explicit one), not the probing
+  order the automatic choice keeps where the library could not answer.
+- The other GPU's sentence is said once its decoder has started.
+- HwOnlyCopies says the same when the device of the GPU the library named,
+  or of the person's choice, does not open, and dav1d decodes the film;
+  HwOnlyFailed says it too, unless a reason was said already.
+
+Assisted-by: Claude Opus 5.5
+---
+ modules/codec/avcodec/video.c | 76 +++++++++++++++++++++++++++++------
+ 1 file changed, 64 insertions(+), 12 deletions(-)
+
+diff --git a/modules/codec/avcodec/video.c b/modules/codec/avcodec/video.c
+index 366422d..1a322f2 100644
+--- a/modules/codec/avcodec/video.c
++++ b/modules/codec/avcodec/video.c
+@@ -2063,6 +2063,18 @@ static void SayDecoding(decoder_t *dec, const char *text, bool once)
+     var_SetString(input, "decoding-said", text);
+ }
+ 
++/* The hardware decoder this film was given (libmedia-gpu-route's choice on GPU_NAME, or the person's own choice, NULL)
++ * did not start, so it is decoded in software: said with the film, every time, since it is a failure and not a fact of
++ * the computer (libmedia-gpu-route 0.2.8). */
++static void SayNotStarted(decoder_t *dec, const char *gpu_name, const char *type)
++{
++    char text[512];
++    msg_Err(dec, "%s: the hardware decoder chosen for this film did not start on %s", type,
++            gpu_name != NULL && gpu_name[0] != '\0' ? gpu_name : "its default GPU");
++    media_gpu_route_not_started_text(gpu_name, text, sizeof(text));
++    SayDecoding(dec, text, false);
++}
++
+ /* media_gpu_route_av() with the reason: the same source description (media-gpu-route-ffmpeg.h), asked once through
+  * media_gpu_route_decoder_said(), which gives the text media_gpu_route_av() only writes to the standard error. */
+ static int RouteDecoder(const AVCodecContext *ctx, enum AVPixelFormat format,
+@@ -2115,7 +2127,7 @@ static bool HwOnlyCopies(decoder_t *dec, AVCodecContext *ctx)
+     char *wanted = var_InheritString(dec, "avcodec-hw");
+     enum AVHWDeviceType type = AV_HWDEVICE_TYPE_NONE;
+     struct media_gpu_decoder selection;
+-    const char *node = NULL;
++    const char *node = NULL, *gpu_name = NULL;
+     if (wanted && !strcmp(wanted, "any"))
+     {
+         char said[512];
+@@ -2126,6 +2138,7 @@ static bool HwOnlyCopies(decoder_t *dec, AVCodecContext *ctx)
+             /* said by get_format when it is another GPU than the players' */
+             type = selection.backend == MEDIA_GPU_CUDA ? AV_HWDEVICE_TYPE_CUDA : AV_HWDEVICE_TYPE_VAAPI;
+             node = selection.device;
++            gpu_name = selection.gpu.name;
+         }
+         else if (selected == 0)
+             SayDecoding(dec, said[0] ? said : !media_gpu_route_copy_back() ? media_gpu_route_copy_back_off_text() : NULL,
+@@ -2144,22 +2157,30 @@ static bool HwOnlyCopies(decoder_t *dec, AVCodecContext *ctx)
+     for (int i = 0; !configured && (config = avcodec_get_hw_config(ctx->codec, i)) != NULL; i++)
+         configured = config->device_type == type && (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX);
+     AVBufferRef *device = NULL;
+-    if (!configured || av_hwdevice_ctx_create(&device, type, node, NULL, 0) < 0)
++    if (!configured)
+     {
+         msg_Dbg(dec, "hardware-only decoder: no %s copy path", av_hwdevice_get_type_name(type));
+         return false;
+     }
++    /* the decoder chosen for the film does not start: said, and dav1d decodes it */
++    if (av_hwdevice_ctx_create(&device, type, node, NULL, 0) < 0)
++    {
++        SayNotStarted(dec, gpu_name, av_hwdevice_get_type_name(type));
++        return false;
++    }
+     av_buffer_unref(&device);
+     msg_Dbg(dec, "hardware-only decoder: the film is decoded by %s and copied back", av_hwdevice_get_type_name(type));
+     return true;
+ }
+ 
+-/* The hardware-only decoder took this film for a hardware path that did not start in get_format: never seen, since
+- * HwOnlyCopies opens the device first; FFmpeg's native AV1 decoder has no software path, so the next call asks the
+- * core to load the decoders again, and InitVideoHwDec then declines the film: dav1d takes it from the next block. */
+-static void HwOnlyFailed(decoder_t *dec)
++/* The hardware-only decoder took this film for a hardware path that did not start in get_format: HwOnlyCopies opens
++ * the device first, so only a device that opened there and not here; FFmpeg's native AV1 decoder has no software path,
++ * so the next call asks the core to load the decoders again, and InitVideoHwDec then declines the film: dav1d takes it
++ * from the next block. Said on the picture (GPU_NAME as SayNotStarted's) unless a reason was said for this film. */
++static void HwOnlyFailed(decoder_t *dec, const char *gpu_name)
+ {
+     msg_Err(dec, "the hardware decoder this film was taken for did not start: dav1d decodes it in software");
++    SayNotStarted(dec, gpu_name, "hardware-only decoder");
+     dec->p_sys->b_hw_only_failed = true;
+     vlc_object_t *input = dec->obj.parent;
+     if (input == NULL)
+@@ -2169,7 +2190,9 @@ static void HwOnlyFailed(decoder_t *dec)
+ }
+ #endif
+ 
+-/* A copy-back path also works when the output cannot import hardware surfaces. */
++/* A copy-back path also works when the output cannot import hardware surfaces. Return 1 when taken, 0 when the person's
++ * choice does not include it, -1 when its pictures would lose source precision (software), -2 when its device does not
++ * open (the next path is tried; the film is said if it ends in software). */
+ static int OpenHardwareCopy(decoder_t *dec, AVCodecContext *context,
+                             enum AVPixelFormat source, enum AVPixelFormat hardware,
+                             enum AVHWDeviceType type, const char *device_node)
+@@ -2184,7 +2207,11 @@ static int OpenHardwareCopy(decoder_t *dec, AVCodecContext *context,
+ 
+     AVBufferRef *device = NULL, *parameters = NULL;
+     if (av_hwdevice_ctx_create(&device, type, device_node, NULL, 0) < 0)
+-        return 0;
++    {
++        msg_Warn(dec, "%s copy-back: the device %s did not open", av_hwdevice_get_type_name(type),
++                 device_node != NULL ? device_node : "(default)");
++        return -2;
++    }
+     bool keeps = false;
+     int query = avcodec_get_hw_frames_parameters(context, device, hardware, &parameters);
+     if (query >= 0)
+@@ -2330,7 +2357,7 @@ no_reuse:
+     {
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+         if (p_sys->b_hardware_only)
+-            HwOnlyFailed(p_dec);
++            HwOnlyFailed(p_dec, NULL);
+ #endif
+         return swfmt;
+     }
+@@ -2344,6 +2371,11 @@ no_reuse:
+     }
+ #endif
+ 
++#ifdef HAVE_MEDIA_GPU_ROUTE
++    /* a copy path whose device did not open, said if the film ends in software (libmedia-gpu-route 0.2.8) */
++    bool not_started = false;
++    const char *not_started_gpu = NULL, *not_started_type = NULL;
++#endif
+     wait_mt(p_sys);
+     /* A threaded decoder must not change its hardware device in get_format.
+      * A later unsupported format uses software until the decoder is reopened. */
+@@ -2441,8 +2473,6 @@ no_reuse:
+         copy_formats[0] = selection.backend == MEDIA_GPU_CUDA ? AV_PIX_FMT_CUDA : AV_PIX_FMT_VAAPI;
+         device_node = selection.device;
+         msg_Dbg(p_dec, "Default decoder GPU: %s (%s)", selection.gpu.name, device_node);
+-        /* another GPU than the one chosen for players: said (the page's "Decode on another GPU") */
+-        SayDecoding(p_dec, said, false);
+     }
+ #endif
+     for (unsigned i = 0; i < copy_count; i++)
+@@ -2451,11 +2481,31 @@ no_reuse:
+             {
+                 int copy = OpenHardwareCopy(p_dec, p_context, swfmt, *format, copy_devices[i],
+                                             device_node);
++#ifdef HAVE_MEDIA_GPU_ROUTE
++                /* a decoder that was chosen: the one libmedia-gpu-route named, or the person's own; not the
++                 * probing order the automatic choice keeps where the library could not answer */
++                if (copy == -2 && (!any || selected > 0))
++                {
++                    not_started = true;
++                    not_started_gpu = selected > 0 ? selection.gpu.name : NULL;
++                    not_started_type = av_hwdevice_get_type_name(copy_devices[i]);
++                    continue;
++                }
++#endif
++                if (copy == -2)
++                    continue;
+                 if (copy)
+                 {
+                     post_mt(p_sys);
+                     if (copy > 0)
++                    {
++#ifdef HAVE_MEDIA_GPU_ROUTE
++                        /* another GPU than the one chosen for players: said (the page's "Decode on another GPU"),
++                         * once its decoder has started */
++                        SayDecoding(p_dec, said, false);
++#endif
+                         return *format;
++                    }
+                     goto software;
+                 }
+             }
+@@ -2478,8 +2528,10 @@ no_reuse:
+     post_mt(p_sys);
+ software:
+ #ifdef HAVE_MEDIA_GPU_ROUTE
++    if (not_started)
++        SayNotStarted(p_dec, not_started_gpu, not_started_type);
+     if (p_sys->b_hardware_only)
+-        HwOnlyFailed(p_dec);
++        HwOnlyFailed(p_dec, not_started_gpu);
+ #endif
+     /* Fallback to default behaviour */
+     p_sys->pix_fmt = swfmt;
