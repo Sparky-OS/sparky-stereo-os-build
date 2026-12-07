@@ -207,8 +207,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         sha=937173114cdd018811fe1902291b379341311acfef067ffccaaff065d38c211f
         version=6.7.4-1+stereo3d22
         series=(r1034-0014-RateSteering-the-encoder-s-bit-rate-follows-what-the-phone-acknowledges.patch
-                r1034-0015-VideoStream-steer-the-headset-s-encoder-by-its-acknowledgements-under-the-line.patch
-                r1034-0016-TransmissionSearch-judge-each-size-with-the-steering-settled.patch)
+                r1034-0015-TransmissionSearch-repeat-a-failed-window-keep-the-stream-when-nothing-holds.patch
+                r1034-0016-VideoStream-steer-the-headset-s-encoder-by-its-acknowledgements-under-the-line.patch)
         ours=("${series[@]}")
         # the quantiser ceiling for both codecs is KPipeWire +19's (setMaximumQuantizer)
         control=('               libkpipewire-dev (>= 6.7.4-1+stereo3d7),|               libkpipewire-dev (>= 6.7.4-1+stereo3d19),')

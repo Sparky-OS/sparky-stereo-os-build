@@ -1,0 +1,236 @@
+From 2e229261896b550274fb2a7ef6daf836336eb272 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 04:33:41 -0300
+Subject: [PATCH] TransmissionSearch: repeat a failed window, keep the stream
+ when nothing holds, the line per numbers
+
+A window that fails is measured once more before the search steps down, so one
+bad window does not lower the result; when no size holds either set of numbers
+the stream stays as it was before the search (the picture's own size at the
+panel's refresh), never the smallest size at the lower rate. lineQuantizer()
+gives the encoder's quantiser ceiling that holds each set of numbers' artifact
+line, measured per encoder on four contents (HEVC 23 and 22, H.264 21 and 20:
+the stricter of VA-API's and NVENC's).
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/TransmissionSearchTest.cpp | 57 ++++++++++++++++++++++------
+ src/TransmissionSearch_p.h           | 49 ++++++++++++++++++++++--
+ 2 files changed, 91 insertions(+), 15 deletions(-)
+
+diff --git a/autotests/TransmissionSearchTest.cpp b/autotests/TransmissionSearchTest.cpp
+index 9f6e3f5c..a935bba3 100644
+--- a/autotests/TransmissionSearchTest.cpp
++++ b/autotests/TransmissionSearchTest.cpp
+@@ -19,7 +19,7 @@ struct Link {
+ 
+ static QList<TransmissionSearch::Judged> run(TransmissionSearch &search, const Link &link)
+ {
+-    for (int i = 0; i < 20 && search.running(); ++i) {
++    for (int i = 0; i < 40 && search.running(); ++i) {
+         const auto step = search.step();
+         const double rate = link.shown(step.size, step.rateCap);
+         TransmissionWindow window;
+@@ -105,10 +105,13 @@ private Q_SLOTS:
+                                     const double rate = 60.0 * 1.0e6 / (size.width() * size.height());
+                                     return std::min(cap > 0 ? cap : 60.0, rate);
+                                 }});
+-        QCOMPARE(judged.size(), 3);
++        // each size that fails is measured once more before the search steps down
++        QCOMPARE(judged.size(), 5);
+         QVERIFY(!judged.at(0).held);
+         QVERIFY(!judged.at(1).held);
+-        QVERIFY(judged.at(2).held);
++        QCOMPARE(judged.at(1).step.size, judged.at(0).step.size);
++        QVERIFY(!judged.at(3).held);
++        QVERIFY(judged.at(4).held);
+         QCOMPARE(search.step().size, QSize(1280, 720));
+         QCOMPARE(search.step().numbers.tier, 1);
+         QCOMPARE(search.leadInSeconds(), TransmissionSearch::StepLeadInSeconds);
+@@ -122,13 +125,13 @@ private Q_SLOTS:
+         const auto judged = run(search, {[](QSize, double cap) {
+                                     return std::min(cap > 0 ? cap : 60.0, 40.0);
+                                 }});
+-        QCOMPARE(judged.size(), 6);
+-        for (int i = 0; i < 5; ++i) {
++        QCOMPARE(judged.size(), 11);
++        for (int i = 0; i < 10; ++i) {
+             QCOMPARE(judged.at(i).step.numbers.tier, 1);
+         }
+-        QCOMPARE(judged.at(5).step.numbers.tier, 2);
+-        QCOMPARE(judged.at(5).step.rateCap, 30.0);
+-        QVERIFY(judged.at(5).held);
++        QCOMPARE(judged.at(10).step.numbers.tier, 2);
++        QCOMPARE(judged.at(10).step.rateCap, 30.0);
++        QVERIFY(judged.at(10).held);
+         QCOMPARE(search.step().size, QSize(1920, 1080));
+         QCOMPARE(search.step().numbers.tier, 2);
+     }
+@@ -150,18 +153,48 @@ private Q_SLOTS:
+         QCOMPARE(search.step().numbers.tier, 2);
+     }
+ 
+-    void nothingHoldsTheSmallestIsSentAndNotHeld()
++    void nothingHoldsTheStreamStaysAsBefore()
+     {
++        // the main session's ruling (2026-12-07): never the smallest size at the lower rate; the picture's own size at
++        // the panel's refresh, as before the search, and the person is told
+         TransmissionSearch search;
+         search.start(QSize(1920, 1080), 60);
+         const auto judged = run(search, {[](QSize, double) {
+                                     return 10.0;
+                                 }});
+-        QCOMPARE(judged.size(), 10);
++        QCOMPARE(judged.size(), 20);
+         QVERIFY(search.settled());
+         QVERIFY(!search.held());
+-        QCOMPARE(search.step().size, QSize(640, 360));
+-        QCOMPARE(search.step().numbers.tier, 2);
++        QCOMPARE(search.step().size, QSize(1920, 1080));
++        QCOMPARE(search.step().rateCap, 0.0);
++        QCOMPARE(search.step().numbers.tier, 1);
++    }
++
++    void oneBadWindowDoesNotLowerTheResult()
++    {
++        // a transient: the desktop's size fails its first window and holds the repeat
++        TransmissionSearch search;
++        search.start(QSize(1920, 1080), 60);
++        int windows = 0;
++        const auto judged = run(search, {[&windows](QSize, double) {
++                                    return ++windows == 1 ? 40.0 : 60.0;
++                                }});
++        QCOMPARE(judged.size(), 2);
++        QVERIFY(!judged.at(0).held);
++        QVERIFY(judged.at(1).held);
++        QCOMPARE(search.step().size, QSize(1920, 1080));
++        QCOMPARE(search.step().numbers.tier, 1);
++    }
++
++    void theLineIsPerTier()
++    {
++        // the quantiser line of each set of numbers, for both codecs: the second numbers' line is never coarser
++        for (const bool hevc : {true, false}) {
++            const auto ordinary = TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), hevc);
++            const auto slower = TransmissionNumbers::lineQuantizer(TransmissionNumbers::slowerHardware(), hevc);
++            QVERIFY(ordinary >= 1 && ordinary <= 51);
++            QVERIFY(slower >= 1 && slower <= ordinary);
++        }
+     }
+ 
+     void aSmallerDesktopStartsThere()
+diff --git a/src/TransmissionSearch_p.h b/src/TransmissionSearch_p.h
+index e4a5574c..69ba0d16 100644
+--- a/src/TransmissionSearch_p.h
++++ b/src/TransmissionSearch_p.h
+@@ -31,6 +31,26 @@ struct TransmissionNumbers {
+     {
+         return {2, 30, false, 5};
+     }
++
++    // The encoder's quantiser ceiling that holds the artifact share (the accepted measure, reference/MEASURE.md of row
++    // 1034: 16x16 blocks whose BT.709 luma is off by more than 10 steps, the worst tenth of the pictures) under the line
++    // of these numbers on the four contents (a desktop with text, a photograph, a film, a game picture), panning 4 pixels
++    // a picture at 1920x1080 and 60 a second with the ceiling binding (row 1034, continuation 17's bench). A stand-in for
++    // the measure: it steers only because that table shows it follows the measure. The photograph decides every value.
++    // Per encoder, the highest ceiling that holds the line (photograph p90; the game next): hevc_nvenc 24 (5.9 %) and 23
++    // (1.2 %); hevc_vaapi 23 (9.95 %) and 22 (2.6 %); h264_nvenc 21 (5.1 %) and 20 (1.3 %); h264_vaapi 22 (9.1 %) and 21
++    // (3.7 %). KPipeWire does not say which encoder it opened, so each codec takes the stricter of its two (ours).
++    static quint8 lineQuantizer(const TransmissionNumbers &numbers, bool hevc)
++    {
++        if (hevc) {
++            return numbers.artifactPercent <= 5 ? HevcSlower : HevcOrdinary;
++        }
++        return numbers.artifactPercent <= 5 ? H264Slower : H264Ordinary;
++    }
++    static constexpr quint8 HevcOrdinary = 23;
++    static constexpr quint8 HevcSlower = 22;
++    static constexpr quint8 H264Ordinary = 21;
++    static constexpr quint8 H264Slower = 20;
+ };
+ 
+ // What the target did during one measured window at one transmission size: pictures the encoder made, pictures the
+@@ -51,7 +71,11 @@ struct TransmissionWindow {
+ // Display Settings offers (the whole, three quarters, two thirds, a half, a third: never above the panel) until one holds
+ // the ordinary numbers; when none does, it tries the same sizes again at 30 pictures a second for the second numbers.
+ // Ours, not his words: a size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
+-// window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short.
++// window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short; the
++// encoder's steering (RateSteering_p.h) is at work while a size is measured, and the caller extends a lead-in while it is
++// trying a new bit rate; a window that fails is measured once more before the search steps down (one bad window does not
++// lower the result); when no size holds either set of numbers, the stream stays as it was before the search: the picture's
++// own size at the panel's refresh (the main session's ruling, 2026-12-07: never the smallest size at the lower rate).
+ class TransmissionSearch
+ {
+ public:
+@@ -123,6 +147,7 @@ public:
+         m_judged.clear();
+         m_settled = m_sizes.isEmpty();
+         m_held = false;
++        m_retried = false;
+         m_leadIn = StartLeadInSeconds;
+     }
+ 
+@@ -134,7 +159,8 @@ public:
+     {
+         return m_settled && !m_sizes.isEmpty();
+     }
+-    // Whether the settled size holds its numbers; false when not even the smallest size held the second numbers.
++    // Whether the settled size holds its numbers; false when no size held either set of numbers, and the stream is then
++    // the picture's own size at the panel's refresh, as before the search.
+     bool held() const
+     {
+         return m_held;
+@@ -152,6 +178,9 @@ public:
+         if (m_sizes.isEmpty()) {
+             return {};
+         }
++        if (m_settled && !m_held) {
++            return {m_sizes.first(), 0.0, TransmissionNumbers::ordinary()};
++        }
+         return {m_sizes.at(std::min<qsizetype>(m_index, m_sizes.size() - 1)), m_numbers.tier == 1 ? 0.0 : m_numbers.minimumRate, m_numbers};
+     }
+     const QList<Judged> &judged() const
+@@ -174,6 +203,13 @@ public:
+             m_held = true;
+             return;
+         }
++        if (!m_retried) {
++            // measured once more at the same size, with no lead-in: nothing changed on the sender's side
++            m_retried = true;
++            m_leadIn = 0;
++            return;
++        }
++        m_retried = false;
+         if (m_index + 1 < m_sizes.size()) {
+             ++m_index;
+             return;
+@@ -183,10 +219,16 @@ public:
+             m_index = 0;
+             return;
+         }
+-        // Not even the smallest size holds the second numbers: the smallest is sent, and the person is told.
++        // No size holds either set of numbers: the stream stays as it was before the search (step() gives the picture's
++        // own size at the panel's refresh), and the person is told.
+         m_settled = true;
+         m_held = false;
+     }
++    // Whether the next window repeats a failed one at the same size.
++    bool repeating() const
++    {
++        return m_retried;
++    }
+ 
+ private:
+     QSize m_desktop;
+@@ -197,6 +239,7 @@ private:
+     QList<Judged> m_judged;
+     bool m_settled = true;
+     bool m_held = false;
++    bool m_retried = false;
+     double m_leadIn = StartLeadInSeconds;
+ };
+ }
+-- 
+2.53.0
+
