@@ -1,0 +1,272 @@
+From f3b81c678670cbd9083365430db09670c37863b9 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 08:31:09 -0300
+Subject: [PATCH] RateSteering: each transmission size its own ceiling, three
+ quarters of the link, a deadline the link can meet
+
+Row 1034, milestone 3 (continuation 18). On KRdp +stereo3d22 installed, a panning photograph over 6 Mbit/s and 15 ms read 8 to 13 pictures a second and never settled, and over 3 Mbit/s the stream fell to H.264 after 3 s (rows c18-s2, c18-s4; +20 read 48 and 52):
+- a new transmission size gets its own ceiling (the panel's formula on its own pixels and rate cap) and the link's last carried rate, and is judged afresh (RateSteering::resize); before, a smaller size kept the panel's ceiling, and a variable rate spent it, so the link stayed full at every size;
+- a lowering takes three quarters of what the link delivered (as PanelBitrate took 3/4), not nine tenths;
+- the headset channel's acknowledgement deadline after the first is twice the time the unacknowledged bytes need at the rate the phone acknowledges bytes, between 1 and 5 s (a photograph's key frame takes about a second at 3 Mbit/s);
+- a search window waits, at most 4 s, while frames of the size before still wait on the link.
+Every constant is ours. Assisted-by: Claude Opus 5.5
+---
+ autotests/RateSteeringTest.cpp | 24 ++++++++++++++++++
+ src/HeadsetChannel.cpp         | 32 ++++++++++++++++++++++--
+ src/HeadsetChannel.h           |  3 +++
+ src/RateSteering_p.h           | 45 +++++++++++++++++++++++++++++++++-
+ src/VideoStream.cpp            | 19 ++++++++++++++
+ 5 files changed, 120 insertions(+), 3 deletions(-)
+
+diff --git a/autotests/RateSteeringTest.cpp b/autotests/RateSteeringTest.cpp
+index b9c262e6..22909201 100644
+--- a/autotests/RateSteeringTest.cpp
++++ b/autotests/RateSteeringTest.cpp
+@@ -160,6 +160,30 @@ private Q_SLOTS:
+         }
+     }
+ 
++    void aNewSizeStartsAtItsOwnCeilingUnderTheLink()
++    {
++        // continuation 18 (row c18-s2): a smaller transmission size gets its own ceiling and what the link was found to
++        // carry, and is judged afresh, whatever was undone at the size before
++        RateSteering steering;
++        steering.start(14929920);
++        QCOMPARE(steering.resize(3732480), quint32(3732480)); // nothing known of the link yet: the size's ceiling
++        Model slow;
++        slow.capacity = 6e6;
++        steering.start(14929920);
++        run(steering, slow, 8);
++        QVERIFY2(steering.linkDelivered() > 5e6 && steering.linkDelivered() <= 6.1e6, qPrintable(QString::number(steering.linkDelivered())));
++        QCOMPARE(steering.resize(3732480), quint32(3732480)); // 960x540 at 60: its ceiling is under the link
++        QVERIFY(steering.reason().contains(QLatin1String("a new size")));
++        const quint32 at810 = steering.resize(8398080); // 1440x810 at 60: three quarters of what the link carried
++        QVERIFY2(at810 <= 6.1e6 * RateSteering::LowerTo && at810 >= 5e6 * RateSteering::LowerTo, qPrintable(QString::number(at810)));
++        QVERIFY(steering.busy()); // the key frame's report is not judged
++        // judged afresh: a new lowering is possible at once, no hold carried over
++        Model slower;
++        slower.capacity = 2e6;
++        run(steering, slower, 6);
++        QVERIFY2(steering.target() <= 2e6, qPrintable(QString::number(steering.target())));
++    }
++
+     void neverBelowTheFloor()
+     {
+         RateSteering steering;
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index f3f36666..bed606f6 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -228,9 +228,10 @@ void HeadsetChannel::pump(HANDLE manager)
+         }
+         count = 0;
+     }
+-    if ((m_state == Offered && m_deadline.elapsed() > 5000) || (m_state == Streaming && (m_first || m_sent != m_acked) && m_deadline.elapsed() > (m_acked == 0 ? 5000 : 1000))) {
++    const qint64 laterDeadlineMs = acknowledgementDeadlineMs();
++    if ((m_state == Offered && m_deadline.elapsed() > 5000) || (m_state == Streaming && (m_first || m_sent != m_acked) && m_deadline.elapsed() > (m_acked == 0 ? 5000 : laterDeadlineMs))) {
+         fallback(m_state == Offered ? QStringLiteral("the phone did not answer the offer in 5 s")
+-                                    : QStringLiteral("the phone acknowledged no frame in %1 s").arg(m_acked == 0 ? 5 : 1));
++                                    : QStringLiteral("the phone acknowledged no frame in %1 s").arg(m_acked == 0 ? 5.0 : laterDeadlineMs / 1000.0, 0, 'f', 1));
+         return;
+     }
+     while (m_state == Streaming && m_sent - m_acked < m_allowance && !m_queue.isEmpty()) {
+@@ -277,6 +278,23 @@ void HeadsetChannel::pump(HANDLE manager)
+     }
+ }
+ 
++qint64 HeadsetChannel::acknowledgementDeadlineMs() const
++{
++    // After the first acknowledgement a phone that acknowledges nothing for a second has stopped; but on a slow link the
++    // frames written and not yet acknowledged may need longer than that on the link alone (a photograph's key frame of
++    // 400 KB takes about a second at 3 Mbit/s: row c18-s4 fell back to H.264 there). So the deadline is twice the time
++    // the unacknowledged bytes need at the rate the phone acknowledged bytes over the last second that had any, at least
++    // 1 s and at most the first acknowledgement's 5 s. Ours (continuation 18).
++    quint64 waiting = 0;
++    for (const quint64 bytes : m_sentBytes) {
++        waiting += bytes;
++    }
++    if (m_ackBytesPerMs <= 0 || waiting == 0) {
++        return 1000;
++    }
++    return std::clamp<qint64>(qint64(2 * double(waiting) / m_ackBytesPerMs), 1000, 5000);
++}
++
+ void HeadsetChannel::acknowledged(qint64 now)
+ {
+     if (m_sentAt.isEmpty()) {
+@@ -333,6 +351,16 @@ void HeadsetChannel::report(qint64 now)
+     if (now - m_reportAt < 1000000000) {
+         return;
+     }
++    {
++        // the rate the phone acknowledged bytes at over this second (the link's, when the link is the limit); a second
++        // without acknowledgements keeps the last one. Single acknowledgements come in bursts after the decoder, so a rate
++        // from their spacing overstates the link (row c18-i-a4: a deadline of 1.2 s while frames needed 2.2 s).
++        const quint64 total = m_acknowledgedBytesTotal.load(std::memory_order_relaxed);
++        if (total > m_reportAckedBytesFrom) {
++            m_ackBytesPerMs = double(total - m_reportAckedBytesFrom) / (double(now - m_reportAt) / 1e6);
++        }
++        m_reportAckedBytesFrom = total;
++    }
+     const auto ms = [](double value) {
+         return QString::number(value, 'f', 1);
+     };
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index 57af468f..e270cff6 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -49,6 +49,7 @@ private:
+     void fallback(const QString &reason);
+     void failWith(const QString &reason);
+     void acknowledged(qint64 now);
++    qint64 acknowledgementDeadlineMs() const;
+     void report(qint64 now);
+     NetworkDetection *m_network;
+     QMutex m_mutex;
+@@ -86,6 +87,8 @@ private:
+     std::atomic<quint64> m_acknowledgedBytesTotal = 0;
+     std::atomic<quint64> m_acknowledgedDelayUsTotal = 0;
+     QQueue<quint64> m_sentBytes;
++    quint64 m_reportAckedBytesFrom = 0;
++    double m_ackBytesPerMs = 0;
+     std::atomic<quint32> m_aimMilliHz = 0;
+     std::atomic<bool> m_measuring = false;
+     bool m_wasMeasuring = false;
+diff --git a/src/RateSteering_p.h b/src/RateSteering_p.h
+index 2a1aed1b..3c27d2d3 100644
+--- a/src/RateSteering_p.h
++++ b/src/RateSteering_p.h
+@@ -47,7 +47,10 @@ public:
+     static constexpr int BaseSeconds = 10; // the link's own delay: the least mean delay over this many reports
+     static constexpr int QueuedSecondsToLower = 2;
+     static constexpr int ClearSecondsToRaise = 3;
+-    static constexpr double LowerTo = 0.9; // of the delivered rate
++    // Ours (continuation 18, row c18-s2): three quarters of the delivered rate, as KRdp's PanelBitrate took 3/4 of the
++    // measured delivery; at nine tenths a panning photograph kept the link's queue full and the stream at 8 to 13 pictures
++    // a second, because a variable rate that bursts above the target never lets the queue drain.
++    static constexpr double LowerTo = 0.75; // of the delivered rate
+     static constexpr double RaiseBy = 1.25;
+     static constexpr double MinimumChange = 0.15;
+     static constexpr int RaiseHoldSeconds = 5;
+@@ -61,6 +64,7 @@ public:
+         m_floor = floor;
+         m_target = m_ceiling;
+         m_ages.clear();
++        m_linkDelivered = 0;
+         m_reports = 0;
+         m_queuedRun = 0;
+         m_clearRun = 0;
+@@ -76,6 +80,41 @@ public:
+     {
+         return m_target;
+     }
++
++    // A new transmission size (the search's next step, or a kept calibration used again): the encoder starts again at a key
++    // frame with this size's own ceiling (the panel's formula on the size's pixels and rate cap), lowered at once to what the
++    // link was last found to carry, and is judged afresh: what was undone at another size says nothing of this one. Ours.
++    // Returns the new target.
++    quint32 resize(quint32 ceiling)
++    {
++        m_ceiling = std::max(ceiling, m_floor);
++        m_target = m_linkDelivered > 0 ? quint32(std::clamp<double>(m_linkDelivered * LowerTo, m_floor, m_ceiling)) : m_ceiling;
++        m_reports = std::min(m_reports, WarmUpSeconds - 1);
++        m_queuedRun = 0;
++        m_clearRun = 0;
++        m_try.reset();
++        m_raiseHold = 0;
++        m_raiseHoldLength = RaiseHoldSeconds;
++        m_lowerHold = 0;
++        m_lowerHoldLength = LowerHoldSeconds;
++        m_reason = QStringLiteral("a new size: ceiling %1, target %2%3")
++                       .arg(m_ceiling)
++                       .arg(m_target)
++                       .arg(m_linkDelivered > 0 ? QStringLiteral(" (the link last carried %1 bit/s)").arg(m_linkDelivered, 0, 'f', 0) : QString());
++        return m_target;
++    }
++    // The last report's acknowledgements came well after the link's own delay: frames of an earlier size or target still
++    // wait on the link, so a window measured now would measure them (ours, continuation 18, row c18-t4).
++    bool backedUp() const
++    {
++        const double base = baseAgeMs();
++        return m_lastAge >= 0 && base >= 0 && m_lastAge > base + std::max(50.0, base / 2);
++    }
++    // What the link was last found to carry when it was the limit (bit/s); 0 before.
++    double linkDelivered() const
++    {
++        return m_linkDelivered;
++    }
+     quint32 ceiling() const
+     {
+         return m_ceiling;
+@@ -119,6 +158,7 @@ public:
+     std::optional<quint32> second(const DeliverySecond &report)
+     {
+         ++m_reports;
++        m_lastAge = report.ackedFrames ? report.meanAgeMs : m_lastAge;
+         if (report.ackedFrames >= 3 && report.meanAgeMs >= 0) {
+             m_ages << report.meanAgeMs;
+             while (m_ages.size() > BaseSeconds) {
+@@ -206,6 +246,7 @@ public:
+         if (m_queuedRun >= QueuedSecondsToLower && !m_lowerHold) {
+             const quint32 next = quint32(std::clamp<double>(m_recentDelivered * LowerTo, m_floor, m_ceiling));
+             if (next < m_target * (1 - MinimumChange)) {
++                m_linkDelivered = m_recentDelivered;
+                 m_reason = QStringLiteral("lowering %1 to %2: the encoder held back %3 % of the second, the acknowledgements %4 ms after writing (the link's own %5 ms), and it delivered %6 bit/s")
+                                .arg(m_target)
+                                .arg(next)
+@@ -271,6 +312,8 @@ private:
+     double m_recentRate = 0;
+     double m_recentAge = -1;
+     double m_recentDelivered = 0;
++    double m_linkDelivered = 0;
++    double m_lastAge = -1;
+     std::optional<Try> m_try;
+     int m_raiseHold = 0;
+     int m_raiseHoldLength = RaiseHoldSeconds;
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index d85367a1..5be2cedb 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -208,6 +208,7 @@ public:
+     QElapsedTimer searchClock;
+     qint64 searchPhaseEndsMs = 0;
+     static constexpr qint64 SteeringWaitMs = 6000;
++    static constexpr qint64 DrainWaitMs = 4000;
+     qint64 leadInWaitedMs = 0;
+     qint64 searchStartedMs = 0;
+     qint64 windowStartMs = 0;
+@@ -1543,6 +1544,19 @@ void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMil
+             d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(numbers, d->activeEncodingMode == EncodingMode::HEVC));
+         }
+     }
++    if (d->steeringOn && d->adaptiveBitrate && d->encodedStream && d->panelAnySize) {
++        // each transmission size has its own ceiling, the panel's formula on its own pixels and rate cap, and the steering
++        // judges it afresh (RateSteering::resize; ours, continuation 18)
++        const QSize size = request.isValid() ? request : d->search.desktop().isValid() ? d->search.desktop() : d->size;
++        if (size.isValid()) {
++            const quint32 milliHz = rateCapMilliHz ? std::min(rateCapMilliHz, d->requestedRefreshMilliHz.load()) : d->requestedRefreshMilliHz.load();
++            const auto ceiling = quint32(std::clamp<quint64>(quint64(size.width()) * size.height() * milliHz * 12 / 100000, 256000, 200000000));
++            const quint32 target = d->steering.resize(ceiling);
++            qCInfo(KRDP).noquote() << QStringLiteral("Rate steering: %1 for %2x%3 at %4 a second").arg(d->steering.reason()).arg(size.width()).arg(size.height()).arg(milliHz / 1000.0, 0, 'f', 1);
++            d->lastSteeringReason = d->steering.reason();
++            d->encodedStream->setTargetBitrate(target);
++        }
++    }
+     if (d->encodedStream) {
+         d->encodedStream->setRequestedSize(d->panelAnySize ? request : d->panelStreamSize);
+         d->encodedStream->setMaxFramerate(d->effectiveRefreshMilliHz(), 1000);
+@@ -1652,6 +1666,11 @@ void VideoStream::transmissionSearchTick()
+         if (d->steeringOn && d->adaptiveBitrate && d->steering.busy() && now - d->searchPhaseEndsMs < Private::SteeringWaitMs) {
+             return;
+         }
++        // and while the frames of the size before still wait on the link (ours, continuation 18: a 3 Mbit/s link held a
++        // second of them, and every smaller size's window measured that backlog; row c18-t4)
++        if (d->steeringOn && d->adaptiveBitrate && d->steering.backedUp() && now - d->searchPhaseEndsMs < Private::DrainWaitMs) {
++            return;
++        }
+         d->leadInWaitedMs = std::max<qint64>(0, now - d->searchPhaseEndsMs);
+         if (d->searchNeedsStart) {
+             d->searchNeedsStart = false;
+-- 
+2.53.0
+

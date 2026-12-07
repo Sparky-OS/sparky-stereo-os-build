@@ -1,0 +1,501 @@
+From 4c1e0a567c2389e54e255d568333c25a4a0de3ae Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 04:33:41 -0300
+Subject: [PATCH] VideoStream: steer the headset's encoder by its
+ acknowledgements, under the line
+
+For a headset's panel the steering replaces the RDP bandwidth estimate on both
+codecs: the headset channel counts the bytes and delay of what the phone
+acknowledged, the graphics pipeline the same per FRAME_ACKNOWLEDGE, and the
+stream the time it held the encoder back. The encoder runs variable bitrate under
+the steered target with the line's quantiser as its ceiling (KPipeWire +19), so a
+picture is never sent worse than the line: past it the link backs up and the
+encoder is paused, the frame never encoded. A key frame comes every 30 s instead
+of every 60 or 100 pictures (the channels are reliable and key frames come at
+every start, size change, restart and request). The search waits up to 6 s for a
+try of the steering to be judged before it measures a size.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/HeadsetChannel.cpp |  15 ++++
+ src/HeadsetChannel.h   |   7 ++
+ src/VideoStream.cpp    | 183 ++++++++++++++++++++++++++++++++++++++---
+ src/VideoStream.h      |   4 +-
+ 4 files changed, 197 insertions(+), 12 deletions(-)
+
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index 2041b398..f3f36666 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -265,6 +265,7 @@ void HeadsetChannel::pump(HANDLE manager)
+             return;
+         }
+         m_sentAt.enqueue(m_clock.nsecsElapsed());
++        m_sentBytes.enqueue(quint64(packet.data().size()));
+         m_pictures.sent(m_sent, next.size);
+         m_first = false;
+     }
+@@ -282,6 +283,10 @@ void HeadsetChannel::acknowledged(qint64 now)
+         return;
+     }
+     const double ms = double(now - m_sentAt.dequeue()) / 1e6;
++    if (!m_sentBytes.isEmpty()) {
++        m_acknowledgedBytesTotal.fetch_add(m_sentBytes.dequeue(), std::memory_order_relaxed);
++    }
++    m_acknowledgedDelayUsTotal.fetch_add(quint64(std::max(0.0, ms) * 1000), std::memory_order_relaxed);
+     m_acknowledgedTotal.fetch_add(1, std::memory_order_relaxed);
+     m_window.acknowledged(ms);
+     ++m_reportAcks;
+@@ -294,6 +299,16 @@ quint64 HeadsetChannel::acknowledgedTotal() const
+     return m_acknowledgedTotal.load(std::memory_order_relaxed);
+ }
+ 
++quint64 HeadsetChannel::acknowledgedBytesTotal() const
++{
++    return m_acknowledgedBytesTotal.load(std::memory_order_relaxed);
++}
++
++quint64 HeadsetChannel::acknowledgedDelayMicrosecondsTotal() const
++{
++    return m_acknowledgedDelayUsTotal.load(std::memory_order_relaxed);
++}
++
+ void HeadsetChannel::setWindowAim(quint32 milliHz)
+ {
+     m_aimMilliHz.store(milliHz, std::memory_order_relaxed);
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index 6f009d89..57af468f 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -31,6 +31,10 @@ public:
+     // Row 1034: frames the phone acknowledged since the channel was made (after it decoded and presented them), read by
+     // the transmission search; and the rate the window aims at when the stream is held below the panel's refresh.
+     quint64 acknowledgedTotal() const;
++    // Row 1034, the steering: the bytes of the acknowledged frames and their delay from writing to acknowledgement,
++    // summed since the channel was made, read once a second by the encoder's steering (RateSteering_p.h).
++    quint64 acknowledgedBytesTotal() const;
++    quint64 acknowledgedDelayMicrosecondsTotal() const;
+     void setWindowAim(quint32 milliHz);
+     // While the transmission search measures, the window is the round trip's own size (HeadsetWindow::measuring); when it
+     // ends, the window starts again from its minimum.
+@@ -79,6 +83,9 @@ private:
+     HeadsetWindow m_window;
+     quint32 m_allowance = HeadsetWindow::Minimum;
+     std::atomic<quint64> m_acknowledgedTotal = 0;
++    std::atomic<quint64> m_acknowledgedBytesTotal = 0;
++    std::atomic<quint64> m_acknowledgedDelayUsTotal = 0;
++    QQueue<quint64> m_sentBytes;
+     std::atomic<quint32> m_aimMilliHz = 0;
+     std::atomic<bool> m_measuring = false;
+     bool m_wasMeasuring = false;
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 7adc70e5..d85367a1 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -11,6 +11,7 @@
+ #include "PanelFramePacking_p.h"
+ #include "HeadsetChannel.h"
+ #include "PanelBitrate_p.h"
++#include "RateSteering_p.h"
+ #include "InFlightWindow_p.h"
+ #include "HeadsetOsd.h"
+ #include "TransmissionChoice.h"
+@@ -28,6 +29,7 @@
+ #include <QProcess>
+ #include <QTime>
+ #include <QQueue>
++#include <QHash>
+ #include <QSet>
+ 
+ #include <DmaBufHandler>
+@@ -205,6 +207,8 @@ public:
+     QString searchWhy;
+     QElapsedTimer searchClock;
+     qint64 searchPhaseEndsMs = 0;
++    static constexpr qint64 SteeringWaitMs = 6000;
++    qint64 leadInWaitedMs = 0;
+     qint64 searchStartedMs = 0;
+     qint64 windowStartMs = 0;
+     TransmissionWindow windowStart;
+@@ -220,6 +224,53 @@ public:
+     std::atomic_uint64_t encodedPackets = 0;
+     std::atomic_uint64_t gfxAcknowledged = 0;
+ 
++    // Row 1034, milestone 3, step 1: the steering inside a transmission resolution (RateSteering_p.h). For a headset's
++    // panel it replaces the RDP bandwidth estimate (PanelBitrate::observe, kept for nothing else): the encoder's bit rate
++    // follows the bytes the target acknowledged and how late, once a second, on both codecs; the encoder's quantiser is
++    // held to the line of the numbers in force (TransmissionNumbers::lineQuantizer).
++    RateSteering steering;
++    bool steeringOn = false;
++    std::unique_ptr<QTimer> steeringTimer;
++    std::atomic_uint64_t encodedBytes = 0;
++    std::atomic_uint64_t gfxAcknowledgedBytes = 0;
++    std::atomic_uint64_t gfxAcknowledgedDelayUs = 0;
++    QHash<uint32_t, std::pair<qint64, quint64>> gfxSent; // frame id: written (steady ns), bytes; under pendingFramesMutex
++    struct SteeringTotals {
++        quint64 acked = 0;
++        quint64 ackedBytes = 0;
++        quint64 delayUs = 0;
++        quint64 encodedBytes = 0;
++        quint64 encoded = 0;
++        qint64 pausedNs = 0;
++        qint64 ms = 0;
++        EncodingMode mode = EncodingMode::H264;
++    } steeringLast;
++    QElapsedTimer steeringClock;
++    QString lastSteeringReason;
++    TransmissionNumbers steeringNumbers = TransmissionNumbers::ordinary();
++    // how long the stream held the encoder back (its window or queue full): the steering's direct sign of a link or a phone
++    // that does not take what is made
++    qint64 pausedSinceNs = -1;
++    qint64 pausedTotalNs = 0;
++    qint64 steeringNowNs() const
++    {
++        return steeringClock.isValid() ? steeringClock.nsecsElapsed() : 0;
++    }
++    void notePaused(bool paused)
++    {
++        const qint64 now = steeringNowNs();
++        if (paused && pausedSinceNs < 0) {
++            pausedSinceNs = now;
++        } else if (!paused && pausedSinceNs >= 0) {
++            pausedTotalNs += now - pausedSinceNs;
++            pausedSinceNs = -1;
++        }
++    }
++    qint64 pausedNs(qint64 now) const
++    {
++        return pausedTotalNs + (pausedSinceNs >= 0 ? now - pausedSinceNs : 0);
++    }
++
+     quint32 effectiveRefreshMilliHz() const
+     {
+         const quint32 refresh = requestedRefreshMilliHz.load();
+@@ -237,6 +288,8 @@ public:
+     }
+ };
+ 
++static constexpr int KeyFrameSeconds = 30;
++
+ static QString encodingModeName(VideoStream::EncodingMode mode)
+ {
+     switch (mode) {
+@@ -356,7 +409,15 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+             d->encodedStream->setH264MaximumQuantizer(30);
+         }
+ #endif
+-        d->encodedStream->setTargetBitrate(d->adaptiveBitrate ? d->panelBitrate.target() : 0);
++        if (d->adaptiveBitrate && d->steeringOn) {
++            // a headset's panel: the line of the numbers in force, for both codecs (over the 30 above)
++            d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(d->steeringNumbers, mode == EncodingMode::HEVC));
++            // Ours: a key frame every 30 s instead of every 60 or 100 pictures. The headset's channel and the graphics
++            // pipeline are reliable and a key frame comes at every start, size change and restart, and when one is asked
++            // for (requestKeyFrame); a periodic one is a burst a slow link pays with dropped pictures (trap 49).
++            d->encodedStream->setKeyFrameInterval(int(d->requestedRefreshMilliHz.load() / 1000) * KeyFrameSeconds);
++        }
++        d->encodedStream->setTargetBitrate(d->adaptiveBitrate ? (d->steeringOn ? d->steering.target() : d->panelBitrate.target()) : 0);
+         d->encodedStream->setMaxFramerate(d->effectiveRefreshMilliHz(), 1000);
+         d->encodedStream->setMaxPendingFrames(3);
+         if (d->panelStreamSize.isValid()) {
+@@ -488,7 +549,8 @@ bool VideoStream::initialize()
+     d->rttConnection = connect(d->session->networkDetection(), &NetworkDetection::rttChanged, this, &VideoStream::updateInFlightWindow, Qt::QueuedConnection);
+     d->adaptationClock.start();
+     d->bandwidthConnection = connect(d->session->networkDetection(), &NetworkDetection::bandwidthMeasured, this, [this](quint32 kbps, quint32 bytes) {
+-        if (!d->adaptiveBitrate) {
++        if (!d->adaptiveBitrate || d->steeringOn) {
++            // a headset's panel is steered by what its target acknowledges (steeringTick)
+             return;
+         }
+         if (const auto target = d->panelBitrate.observe(kbps, bytes, d->adaptationClock.elapsed())) {
+@@ -523,6 +585,7 @@ bool VideoStream::initialize()
+                         if (d->encodedStream) {
+                             d->encodedStream->requestKeyFrame();
+                             d->encodedStream->setEncoderPaused(false);
++                            d->notePaused(false);
+                         }
+                     }, Qt::QueuedConnection);
+                     continue;
+@@ -555,6 +618,7 @@ void VideoStream::close()
+     {
+         std::lock_guard lock(d->pendingFramesMutex);
+         d->pendingFrames.clear();
++        d->gfxSent.clear();
+         d->frameAcknowledgementSuspended = false;
+     }
+     {
+@@ -609,6 +673,7 @@ void VideoStream::queueFrame(const KRdp::VideoFrame &frame)
+                 if (d->encodedStream) {
+                     d->encodedStream->requestKeyFrame();
+                     d->encodedStream->setEncoderPaused(false);
++                    d->notePaused(false);
+                 }
+             }, Qt::QueuedConnection);
+             return;
+@@ -644,9 +709,11 @@ void VideoStream::updateBackpressure()
+     if (pending >= 2 && !d->encodedStream->encoderPaused()) {
+         qCDebug(KRDP) << "Pausing encoder for pending send frames" << pending;
+         d->encodedStream->setEncoderPaused(true);
++        d->notePaused(true);
+     } else if (pending == 0 && d->encodedStream->encoderPaused()) {
+         qCDebug(KRDP) << "Resuming encoder after pending send frames drained";
+         d->encodedStream->setEncoderPaused(false);
++        d->notePaused(false);
+     }
+ }
+ 
+@@ -701,7 +768,7 @@ void VideoStream::setAdaptiveBitrateEnabled(bool enabled)
+ {
+     d->adaptiveBitrate = enabled;
+     if (d->encodedStream) {
+-        d->encodedStream->setTargetBitrate(enabled ? d->panelBitrate.target() : 0);
++        d->encodedStream->setTargetBitrate(enabled ? (d->steeringOn ? d->steering.target() : d->panelBitrate.target()) : 0);
+     }
+ }
+ 
+@@ -745,12 +812,78 @@ void VideoStream::setPanelDescriptor(const PanelDescriptor &panel)
+         qCInfo(KRDP) << "Transmission search: not run, the phone's app takes exactly the size it was offered";
+     }
+     d->panelBitrate.setPanel(panel.encodedPixels(), panel.refreshMilliHz);
++    // the steering starts at the panel's ceiling (leaning to quality) and follows what the phone acknowledges
++    d->steering.start(d->panelBitrate.target());
++    d->steeringNumbers = TransmissionNumbers::ordinary();
++    d->steeringOn = d->panelBitrate.target() > 0;
++    if (d->steeringOn && !d->steeringTimer) {
++        d->steeringTimer = std::make_unique<QTimer>();
++        d->steeringTimer->setInterval(1000);
++        connect(d->steeringTimer.get(), &QTimer::timeout, this, &VideoStream::steeringTick);
++        d->steeringTimer->start();
++        d->steeringClock.start();
++    }
+     if (d->encodedStream) {
+-        d->encodedStream->setTargetBitrate(d->adaptiveBitrate ? d->panelBitrate.target() : 0);
++        if (d->adaptiveBitrate && d->steeringOn) {
++            d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(d->steeringNumbers, d->activeEncodingMode == EncodingMode::HEVC));
++        }
++        d->encodedStream->setTargetBitrate(d->adaptiveBitrate ? (d->steeringOn ? d->steering.target() : d->panelBitrate.target()) : 0);
+     }
+     setRequestedRefresh(panel.refreshMilliHz);
+ }
+ 
++void VideoStream::steeringTick()
++{
++    if (!d->steeringOn || !d->adaptiveBitrate || !d->encodedStream) {
++        return;
++    }
++    Private::SteeringTotals now;
++    const qint64 nowNs = d->steeringNowNs();
++    now.ms = nowNs / 1000000;
++    now.pausedNs = d->pausedNs(nowNs);
++    now.mode = d->activeEncodingMode;
++    now.encodedBytes = d->encodedBytes.load(std::memory_order_relaxed);
++    now.encoded = d->encodedPackets.load(std::memory_order_relaxed);
++    if (d->activeEncodingMode == EncodingMode::HEVC && d->headsetChannel) {
++        now.acked = d->headsetChannel->acknowledgedTotal();
++        now.ackedBytes = d->headsetChannel->acknowledgedBytesTotal();
++        now.delayUs = d->headsetChannel->acknowledgedDelayMicrosecondsTotal();
++    } else {
++        now.acked = d->gfxAcknowledged.load(std::memory_order_relaxed);
++        now.ackedBytes = d->gfxAcknowledgedBytes.load(std::memory_order_relaxed);
++        now.delayUs = d->gfxAcknowledgedDelayUs.load(std::memory_order_relaxed);
++    }
++    const auto last = std::exchange(d->steeringLast, now);
++    if (last.ms == 0 || last.mode != now.mode || now.acked < last.acked) {
++        return;
++    }
++    DeliverySecond report;
++    report.seconds = std::max<qint64>(1, now.ms - last.ms) / 1000.0;
++    report.ackedFrames = now.acked - last.acked;
++    report.ackedBytes = now.ackedBytes - last.ackedBytes;
++    report.meanAgeMs = report.ackedFrames ? double(now.delayUs - last.delayUs) / 1000.0 / report.ackedFrames : -1;
++    report.encodedBytes = now.encodedBytes - last.encodedBytes;
++    report.encodedFrames = now.encoded - last.encoded;
++    report.pausedShare = std::clamp(double(now.pausedNs - last.pausedNs) / std::max<qint64>(1, (now.ms - last.ms) * 1000000), 0.0, 1.0);
++    const auto changed = d->steering.second(report);
++    qCDebug(KRDP).noquote() << QStringLiteral("Rate steering second: %1 acknowledged, %2 Mbit/s delivered, %3 ms after writing (the link's own %4 ms), %5 Mbit/s encoded, target %6 Mbit/s, held back %8 %%7")
++                                   .arg(report.ackedFrames)
++                                   .arg(report.ackedBytes * 8 / report.seconds / 1e6, 0, 'f', 2)
++                                   .arg(report.meanAgeMs, 0, 'f', 0)
++                                   .arg(d->steering.baseAgeMs(), 0, 'f', 0)
++                                   .arg(report.encodedBytes * 8 / report.seconds / 1e6, 0, 'f', 2)
++                                   .arg(d->steering.target() / 1e6, 0, 'f', 2)
++                                   .arg(d->steering.busy() ? QStringLiteral(", trying") : QString())
++                                   .arg(report.pausedShare * 100, 0, 'f', 0);
++    if (!d->steering.reason().isEmpty() && d->steering.reason() != d->lastSteeringReason) {
++        d->lastSteeringReason = d->steering.reason();
++        qCInfo(KRDP).noquote() << QStringLiteral("Rate steering: %1").arg(d->steering.reason());
++    }
++    if (changed) {
++        d->encodedStream->setTargetBitrate(*changed);
++    }
++}
++
+ void VideoStream::setRequestedRefresh(quint32 refreshMilliHz)
+ {
+     if (d->panelRefreshMilliHz) {
+@@ -811,6 +944,7 @@ uint32_t VideoStream::onCapsAdvertise(const RDPGFX_CAPS_ADVERTISE_PDU *capsAdver
+         destroySurface();
+         std::lock_guard lock(d->pendingFramesMutex);
+         d->pendingFrames.clear();
++        d->gfxSent.clear();
+         d->frameAcknowledgementSuspended = false;
+     }
+ 
+@@ -917,6 +1051,7 @@ uint32_t VideoStream::onFrameAcknowledge(const RDPGFX_FRAME_ACKNOWLEDGE_PDU *fra
+     d->frameAcknowledgementSuspended = frameAcknowledge->queueDepth == SUSPEND_FRAME_ACKNOWLEDGEMENT;
+     if (d->frameAcknowledgementSuspended) {
+         d->pendingFrames.clear();
++        d->gfxSent.clear();
+         return CHANNEL_RC_OK;
+     }
+ 
+@@ -927,6 +1062,11 @@ uint32_t VideoStream::onFrameAcknowledge(const RDPGFX_FRAME_ACKNOWLEDGE_PDU *fra
+     }
+ 
+     d->pendingFrames.erase(itr);
++    if (const auto sent = d->gfxSent.take(id); sent.second) {
++        const qint64 nowNs = clk::duration_cast<clk::nanoseconds>(clk::steady_clock::now().time_since_epoch()).count();
++        d->gfxAcknowledgedBytes.fetch_add(sent.second, std::memory_order_relaxed);
++        d->gfxAcknowledgedDelayUs.fetch_add(quint64(std::max<qint64>(0, nowNs - sent.first) / 1000), std::memory_order_relaxed);
++    }
+     d->gfxAcknowledged.fetch_add(1, std::memory_order_relaxed);
+ 
+     return CHANNEL_RC_OK;
+@@ -1004,6 +1144,7 @@ void VideoStream::onEncoderError(EncodingMode mode, const QString &message)
+ void VideoStream::onPacketReceived(const PipeWireEncodedStream::Packet &data)
+ {
+     d->encodedPackets.fetch_add(1, std::memory_order_relaxed);
++    d->encodedBytes.fetch_add(quint64(data.data().size()), std::memory_order_relaxed);
+     if (d->activeEncodingMode == EncodingMode::HEVC) {
+         d->headsetChannel->enqueue(data);
+         return;
+@@ -1214,6 +1355,7 @@ void VideoStream::sendFrameH264(const VideoFrame &frame)
+         std::lock_guard lock(d->pendingFramesMutex);
+         if (!d->frameAcknowledgementSuspended) {
+             d->pendingFrames.insert(frameId);
++            d->gfxSent.insert(frameId, {clk::duration_cast<clk::nanoseconds>(clk::steady_clock::now().time_since_epoch()).count(), quint64(frame.data.size())});
+         }
+     }
+ 
+@@ -1372,6 +1514,7 @@ void VideoStream::setHeadsetChannel(HeadsetChannel *channel)
+     connect(channel, &HeadsetChannel::backpressure, this, [this](bool paused) {
+         if (d->activeEncodingMode == EncodingMode::HEVC && d->encodedStream) {
+             d->encodedStream->setEncoderPaused(paused);
++            d->notePaused(paused);
+         }
+     }, Qt::QueuedConnection);
+     connect(channel, &HeadsetChannel::hevcRequested, this, [this](bool enabled) {
+@@ -1390,10 +1533,16 @@ TransmissionWindow VideoStream::transmissionCounters() const
+     return counters;
+ }
+ 
+-void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz)
++void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz, const TransmissionNumbers &numbers)
+ {
+     d->searchRequest = request;
+     d->searchRateCapMilliHz = rateCapMilliHz;
++    if (d->steeringOn && d->steeringNumbers.tier != numbers.tier) {
++        d->steeringNumbers = numbers;
++        if (d->encodedStream && d->adaptiveBitrate) {
++            d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(numbers, d->activeEncodingMode == EncodingMode::HEVC));
++        }
++    }
+     if (d->encodedStream) {
+         d->encodedStream->setRequestedSize(d->panelAnySize ? request : d->panelStreamSize);
+         d->encodedStream->setMaxFramerate(d->effectiveRefreshMilliHz(), 1000);
+@@ -1430,7 +1579,7 @@ void VideoStream::startTransmissionSearch(const QString &why)
+     d->searchStartedMs = d->searchClock.elapsed();
+     d->searchPhaseEndsMs = d->searchStartedMs + qint64(TransmissionSearch::StartLeadInSeconds * 1000);
+     d->lastSearchedMode = d->choice->mode();
+-    applyTransmissionStep(QSize(), 0);
++    applyTransmissionStep(QSize(), 0, TransmissionNumbers::ordinary());
+     if (!d->osd) {
+         d->osd = std::make_unique<HeadsetOsd>();
+         if (QCoreApplication::instance() && d->osd->thread() != QCoreApplication::instance()->thread()) {
+@@ -1448,7 +1597,7 @@ void VideoStream::stopTransmissionSearch(const QString &why)
+ {
+     const bool wasRunning = d->searchState == Private::SearchState::LeadIn || d->searchState == Private::SearchState::Measuring;
+     d->searchState = Private::SearchState::PersonsChoice;
+-    applyTransmissionStep(QSize(), 0);
++    applyTransmissionStep(QSize(), 0, TransmissionNumbers::ordinary());
+     if (d->headsetChannel) {
+         d->headsetChannel->setMeasuring(false);
+     }
+@@ -1498,6 +1647,12 @@ void VideoStream::transmissionSearchTick()
+         if (now < d->searchPhaseEndsMs || !streaming || !d->size.isValid()) {
+             return;
+         }
++        // a window measures the size with the steering settled: while it tries a new bit rate (a judged try takes three
++        // reports) the lead-in goes on, at most SteeringWaitMs (ours)
++        if (d->steeringOn && d->adaptiveBitrate && d->steering.busy() && now - d->searchPhaseEndsMs < Private::SteeringWaitMs) {
++            return;
++        }
++        d->leadInWaitedMs = std::max<qint64>(0, now - d->searchPhaseEndsMs);
+         if (d->searchNeedsStart) {
+             d->searchNeedsStart = false;
+             d->search.start(d->size, (d->panelRefreshMilliHz ? *d->panelRefreshMilliHz : d->requestedRefreshMilliHz.load()) / 1000.0);
+@@ -1528,7 +1683,7 @@ void VideoStream::transmissionSearchTick()
+         const auto step = d->search.step();
+         d->search.judge(window);
+         const bool held = d->search.judged().last().held;
+-        qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: %1x%2 sent (the stream is %3x%4) at up to %5 a second, numbers %6: %7 s, %8 encoded, %9 shown (%10 a second), %11 dropped: %12")
++        qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: %1x%2 sent (the stream is %3x%4) at up to %5 a second, numbers %6: %7 s, %8 encoded, %9 shown (%10 a second), %11 dropped: %12%13")
+                                       .arg(step.size.width())
+                                       .arg(step.size.height())
+                                       .arg(d->size.width())
+@@ -1540,10 +1695,15 @@ void VideoStream::transmissionSearchTick()
+                                       .arg(window.shown)
+                                       .arg(window.shown / std::max(0.001, window.seconds), 0, 'f', 1)
+                                       .arg(window.dropped)
+-                                      .arg(held ? QStringLiteral("held") : QStringLiteral("not held"));
++                                      .arg(held ? QStringLiteral("held") : QStringLiteral("not held"))
++                                      .arg(QStringLiteral("; the steering's target %1 Mbit/s, ceiling QP %2%3%4")
++                                               .arg(d->steering.target() / 1e6, 0, 'f', 2)
++                                               .arg(TransmissionNumbers::lineQuantizer(step.numbers, d->activeEncodingMode == EncodingMode::HEVC))
++                                               .arg(d->leadInWaitedMs ? QStringLiteral(", the lead-in waited %1 s for it").arg(d->leadInWaitedMs / 1000.0, 0, 'f', 1) : QString())
++                                               .arg(!held && d->search.repeating() ? QStringLiteral("; measured once more") : QString()));
+         const auto next = d->search.step();
+         const bool desktopsOwn = next.size == d->search.desktop();
+-        applyTransmissionStep(desktopsOwn ? QSize() : next.size, next.rateCap > 0 ? quint32(next.rateCap * 1000) : 0);
++        applyTransmissionStep(desktopsOwn ? QSize() : next.size, next.rateCap > 0 ? quint32(next.rateCap * 1000) : 0, next.numbers);
+         if (d->search.settled()) {
+             d->searchState = Private::SearchState::Settled;
+             if (d->osd) {
+@@ -1562,7 +1722,8 @@ void VideoStream::transmissionSearchTick()
+                                           .arg(double(now - d->searchStartedMs) / 1000.0, 0, 'f', 1)
+                                           .arg(d->search.desktop().width())
+                                           .arg(d->search.desktop().height())
+-                                          .arg(desktopsOwn && d->search.held() ? QStringLiteral("is sent at its own size") : QStringLiteral("cannot be sent at its own size"));
++                                          .arg(!d->search.held() ? QStringLiteral("cannot be sent holding either set of numbers at any size, so the stream stays as before the search: its own size at the panel's refresh")
++                                               : desktopsOwn ? QStringLiteral("is sent at its own size") : QStringLiteral("cannot be sent at its own size"));
+             return;
+         }
+         d->searchPhaseEndsMs = now + qint64(d->search.leadInSeconds() * 1000);
+diff --git a/src/VideoStream.h b/src/VideoStream.h
+index 13db5fb8..71f40485 100644
+--- a/src/VideoStream.h
++++ b/src/VideoStream.h
+@@ -25,6 +25,7 @@ namespace KRdp
+ class RdpConnection;
+ class HeadsetChannel;
+ struct TransmissionWindow;
++struct TransmissionNumbers;
+ 
+ /**
+  * A class that encapsulates an RdpGfx video stream.
+@@ -120,11 +121,12 @@ private:
+     void updateInFlightWindow();
+     void updateBackpressure();
+     TransmissionWindow transmissionCounters() const;
+-    void applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz);
++    void applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz, const TransmissionNumbers &numbers);
+     void startTransmissionSearch(const QString &why);
+     void stopTransmissionSearch(const QString &why);
+     void onTransmissionChoiceChanged();
+     void transmissionSearchTick();
++    void steeringTick();
+     void setRequestedRefresh(quint32 refreshMilliHz);
+ 
+     class Private;
+-- 
+2.53.0
+
