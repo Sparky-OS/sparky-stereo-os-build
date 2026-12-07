@@ -1,0 +1,99 @@
+From bc8424f6a286f399b09190d235506c18e9ecc0e4 Mon Sep 17 00:00:00 2001
+From: Méven Car
+Date: Thu, 19 Nov 2026 08:54:59 +0000
+Subject: [PATCH] audiocreator: use any FLAC picture when there is no front
+ cover
+
+Only picture blocks of type FrontCover gave a thumbnail. Many taggers
+store the cover with the type Other, and some write it into the Vorbis
+comment as METADATA_BLOCK_PICTURE, so files of one album showed either
+their cover or the generic icon depending on how they were tagged.
+
+The front cover still comes first. Otherwise the first picture that
+loads is used, from the picture blocks and then from the Vorbis
+comment. Ogg files use the same lookup, and a front cover that does
+not load no longer hides the other pictures.
+
+BUG: 460018
+
+Carried unchanged: the hunks are the commit's own, byte for byte
+(compared with KDE GitLab's diff of bc8424f6 on 2026-12-07). Addresses
+are left out of this header; the commit URL carries the full record.
+It must travel with 59b0a050 (the next patch): for a FLAC file TagLib
+calls invalid, FLAC::File::hasXiphComment() is true while xiphComment()
+is null, and this commit's new lookup dereferences it.
+
+Origin: upstream, https://invent.kde.org/network/kio-extras/-/commit/bc8424f6a286f399b09190d235506c18e9ecc0e4
+Author: Méven Car
+Bug-KDE: https://bugs.kde.org/show_bug.cgi?id=460018
+Applied-Upstream: bc8424f6 (master, 2026-11-29); in no release or release branch on 2026-12-07
+Forwarded: not-needed
+Last-Update: 2026-12-07
+
+Assisted-by: Claude:claude-opus-5-5
+---
+ thumbnail/audiocreator.cpp | 33 +++++++++++++++++++++------------
+ 1 file changed, 21 insertions(+), 12 deletions(-)
+
+diff --git a/thumbnail/audiocreator.cpp b/thumbnail/audiocreator.cpp
+index 610e9858e..91e6844e1 100644
+--- a/thumbnail/audiocreator.cpp
++++ b/thumbnail/audiocreator.cpp
+@@ -80,18 +80,21 @@ static KIO::ThumbnailResult parseID3v2Tag(T &file)
+     return okay ? KIO::ThumbnailResult::pass(img) : KIO::ThumbnailResult::fail();
+ }
+ 
+-template<class T>
+-static KIO::ThumbnailResult parseFlacTag(T &file)
++// Prefer the front cover, but use any other picture rather than none:
++// many taggers store the cover with the type "Other".
++static KIO::ThumbnailResult parseFlacPictures(const TagLib::List<TagLib::FLAC::Picture *> &pictureList)
+ {
+-    const auto pictureList = file.pictureList();
+-    for (const auto &picture : pictureList) {
+-        if (picture->type() != TagLib::FLAC::Picture::FrontCover) {
+-            continue;
++    for (const bool frontCover : {true, false}) {
++        for (const auto *picture : pictureList) {
++            if ((picture->type() == TagLib::FLAC::Picture::FrontCover) != frontCover) {
++                continue;
++            }
++            const auto coverData = picture->data();
++            QImage img;
++            if (img.loadFromData(reinterpret_cast<const uchar *>(coverData.data()), coverData.size())) {
++                return KIO::ThumbnailResult::pass(img);
++            }
+         }
+-        const auto coverData = picture->data();
+-        QImage img;
+-        bool okay = img.loadFromData((uchar *)coverData.data(), coverData.size());
+-        return okay ? KIO::ThumbnailResult::pass(img) : KIO::ThumbnailResult::fail();
+     }
+     return KIO::ThumbnailResult::fail();
+ }
+@@ -167,9 +170,15 @@ KIO::ThumbnailResult AudioCreator::create(const KIO::ThumbnailRequest &request)
+     if (type.inherits("audio/x-flac") || type.inherits("audio/flac")) {
+         TagLib::FLAC::File file(fileName);
+ 
+-        if (auto result = parseFlacTag(file); result.isValid()) {
++        if (auto result = parseFlacPictures(file.pictureList()); result.isValid()) {
+             return result;
+         }
++        // Some taggers write the picture into the Vorbis comment as METADATA_BLOCK_PICTURE
++        if (file.hasXiphComment()) {
++            if (auto result = parseFlacPictures(file.xiphComment()->pictureList()); result.isValid()) {
++                return result;
++            }
++        }
+ 
+         return parseID3v2Tag(file);
+     }
+@@ -198,7 +207,7 @@ KIO::ThumbnailResult AudioCreator::create(const KIO::ThumbnailRequest &request)
+         if (!xiphComment || xiphComment->isEmpty()) {
+             return KIO::ThumbnailResult::fail();
+         }
+-        return parseFlacTag(*xiphComment);
++        return parseFlacPictures(xiphComment->pictureList());
+     }
+     if (type.inherits("audio/x-aiff") || type.inherits("audio/x-aifc")) {
+         TagLib::RIFF::AIFF::FileExt file(fileName);
