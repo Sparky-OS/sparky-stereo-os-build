@@ -1,3 +1,21 @@
+media-gpu-route (0.2.9) unstable; urgency=medium
+
+  * media_gpu_route_said_text: the sentences a player says where the
+    outcome was not this library's answer (a hardware decoder that did not
+    start; the players' GPU that could not be asked; a video the player
+    decoded on another GPU of its own accord; a hardware decoder that would
+    give fewer bits per colour than the video has, a new sentence in the
+    ten languages), so that no player keeps a copy of a sentence (queue
+    row 642, Qt Multimedia's players). media_gpu_route_other_gpu_name names
+    such another GPU as the Graphics page does, from sysfs. The new symbols
+    raise the shlibs minimum to 0.2.9.
+  * tests/said-text.c: every kind in every language, the GPU's name in the
+    written text, no text without a name where the sentence needs one, the
+    unnamed fewer-bits form, not-started equal to
+    media_gpu_route_not_started_text, nothing to name without a GPU.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 07 Dec 2026 01:45:00 +0000
+
 media-gpu-route (0.2.8) unstable; urgency=medium
 
   * media_gpu_route_not_started_text: what a player says when the hardware

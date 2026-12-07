@@ -565,6 +565,29 @@ int media_gpu_route_gpus(uint32_t vendor_id)
     return found;
 }
 
+int media_gpu_route_other_gpu_name(uint32_t vendor_id, char *name, size_t size)
+{
+    if (name == NULL || size == 0)
+        return 0;
+    name[0] = '\0';
+    struct media_gpu_card *cards = NULL;
+    int count = media_gpu_cards(&cards);
+    char said[1024];
+    /* the players' GPU, as the decoder's choice asks it (a launch choice, else the Graphics page); none known: any */
+    int players = count > 0 ? players_card(cards, count, said, sizeof(said)) : -1;
+    for (int i = 0; i < count; i++) {
+        if (i == players || (vendor_id && cards[i].route.vendor_id != vendor_id))
+            continue;
+        name_card(&cards[i]);
+        if (cards[i].route.name[0]) {
+            snprintf(name, size, "%s", cards[i].route.name);
+            break;
+        }
+    }
+    free(cards);
+    return name[0] != '\0';
+}
+
 int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media_gpu_frames frames,
                                  struct media_gpu_decoder *decoder, char *text, size_t size)
 {
