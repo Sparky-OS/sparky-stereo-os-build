@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Mon, 27 Jul 2026 16:39:45 +0300
+Subject: Use BottomRight gravity in XdgSurfaceWindow
+
+We want the top-left corner remain static when the size changes. This
+change makes it rather explicit.
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/89fc6ba5d627534b708b47044688cfa6f5d35728
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 89fc6ba5d6 (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/xdgshellwindow.cpp | 2 +-
+ src/xdgshellwindow.h   | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/xdgshellwindow.cpp b/src/xdgshellwindow.cpp
+index 982aa9250c..e679962361 100644
+--- a/src/xdgshellwindow.cpp
++++ b/src/xdgshellwindow.cpp
+@@ -98,7 +98,7 @@ void XdgSurfaceWindow::sendConfigure()
+     configureEvent->scale = m_nextTargetScale;
+ 
+     if (!isInteractiveMoveResize()) {
+-        m_nextGravity = Gravity::None;
++        m_nextGravity = Gravity::BottomRight;
+     }
+ 
+     m_configureEvents.append(configureEvent);
+diff --git a/src/xdgshellwindow.h b/src/xdgshellwindow.h
+index bedb9ef972..5ca8909162 100644
+--- a/src/xdgshellwindow.h
++++ b/src/xdgshellwindow.h
+@@ -81,7 +81,7 @@ protected:
+     QPointer<PlasmaShellSurfaceInterface> m_plasmaShellSurface;
+ 
+     WindowType m_windowType = WindowType::Normal;
+-    Gravity m_nextGravity = Gravity::None;
++    Gravity m_nextGravity = Gravity::BottomRight;
+ 
+ private:
+     void handleConfigureAcknowledged(quint32 serial);

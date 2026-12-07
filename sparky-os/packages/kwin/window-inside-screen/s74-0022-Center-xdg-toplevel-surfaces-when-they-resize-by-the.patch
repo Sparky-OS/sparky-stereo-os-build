@@ -1,0 +1,349 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Thu, 13 Aug 2026 09:42:25 +0300
+Subject: Center xdg-toplevel surfaces when they resize by themselves
+
+This addresses some windows getting partially offscreen after starting.
+For example, one such an example is Firefox.
+
+With this change, if an xdg-toplevel surface is resized by itself,
+without an associated configure event, it will be centered.
+
+Regarding the code, one could implement it by having next and current
+gravities. I tried that but it caused issues where the top-left corner
+doesn't end precisely at the specified position in the configure event
+due to XdgSurfaceConfigure::bounds and the committed window geometry
+sizes being slightly different. As a safer alternative, I chose a design
+where kwin maintains two geometries: one for configure events, and one
+for spontaneous surface resizes. It's a more targeted approach, and
+fingers crossed is that it won't lead to any major regressions.
+
+The configure gravity is bottom-right in most cases unless the window is
+being resized. The spontaneous gravity is center unless there is an
+active configure sequence.
+
+Adapted: its hunk in XdgToplevelWindow::installPlasmaShellSurface() is left out, because that function moved there in upstream's acd1262777, which is not carried (it removes the xdg-popup path the edition's popup border, s44-0001, extends); s74-0026 puts its two lines into installPlasmaShellSurface() where 6.7.4 has it, XdgSurfaceWindow. The rest is upstream's, applied with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/1073df28fe18b6b69cd791472c6ab154e41c7beb
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 1073df28fe (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ autotests/integration/xdgshellwindow_test.cpp | 40 +++++++++----------
+ src/xdgshellwindow.cpp                        | 35 ++++++++++------
+ src/xdgshellwindow.h                          | 10 ++++-
+ src/xxpipv1window.cpp                         | 20 +++-------
+ 4 files changed, 55 insertions(+), 50 deletions(-)
+
+diff --git a/autotests/integration/xdgshellwindow_test.cpp b/autotests/integration/xdgshellwindow_test.cpp
+index bfe5bbce42..84213454e1 100644
+--- a/autotests/integration/xdgshellwindow_test.cpp
++++ b/autotests/integration/xdgshellwindow_test.cpp
+@@ -1172,6 +1172,8 @@ void TestXdgShellWindow::testXdgWindowGeometryIsntSet()
+     // This test verifies that the effective window geometry corresponds to the
+     // bounding rectangle of the main surface and its sub-surfaces if no window
+     // geometry is set by the window.
++    //
++    // Note that when the window geometry changes spontaneously, the window will be centered.
+ 
+     std::unique_ptr<KWayland::Client::Surface> surface(Test::createSurface());
+     std::unique_ptr<Test::XdgToplevel> shellSurface(Test::createXdgToplevelSurface(surface.get()));
+@@ -1180,14 +1182,12 @@ void TestXdgShellWindow::testXdgWindowGeometryIsntSet()
+     QCOMPARE(window->bufferGeometry().size(), QSize(200, 100));
+     QCOMPARE(window->frameGeometry().size(), QSize(200, 100));
+ 
+-    const QPointF oldPosition = window->pos();
+-
+     QSignalSpy frameGeometryChangedSpy(window, &Window::frameGeometryChanged);
+     Test::render(surface.get(), QSize(100, 50), Qt::blue);
+     QVERIFY(frameGeometryChangedSpy.wait());
+-    QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->frameGeometry().topLeft(), QPointF(50, 25));
+     QCOMPARE(window->frameGeometry().size(), QSize(100, 50));
+-    QCOMPARE(window->bufferGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->bufferGeometry().topLeft(), QPointF(50, 25));
+     QCOMPARE(window->bufferGeometry().size(), QSize(100, 50));
+ 
+     std::unique_ptr<KWayland::Client::Surface> childSurface(Test::createSurface());
+@@ -1197,9 +1197,9 @@ void TestXdgShellWindow::testXdgWindowGeometryIsntSet()
+     Test::render(childSurface.get(), QSize(100, 50), Qt::blue);
+     surface->commit(KWayland::Client::Surface::CommitFlag::None);
+     QVERIFY(frameGeometryChangedSpy.wait());
+-    QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->frameGeometry().topLeft(), QPointF(40, 20));
+     QCOMPARE(window->frameGeometry().size(), QSize(120, 60));
+-    QCOMPARE(window->bufferGeometry().topLeft(), oldPosition + QPoint(20, 10));
++    QCOMPARE(window->bufferGeometry().topLeft(), QPointF(40, 20) + QPoint(20, 10));
+     QCOMPARE(window->bufferGeometry().size(), QSize(100, 50));
+ }
+ 
+@@ -1217,33 +1217,31 @@ void TestXdgShellWindow::testXdgWindowGeometryAttachBuffer()
+     QCOMPARE(window->bufferGeometry().size(), QSize(200, 100));
+     QCOMPARE(window->frameGeometry().size(), QSize(200, 100));
+ 
+-    const QPointF oldPosition = window->pos();
+-
+     QSignalSpy frameGeometryChangedSpy(window, &Window::frameGeometryChanged);
+     shellSurface->xdgSurface()->set_window_geometry(10, 10, 180, 80);
+     surface->commit(KWayland::Client::Surface::CommitFlag::None);
+     QVERIFY(frameGeometryChangedSpy.wait());
+     QCOMPARE(frameGeometryChangedSpy.count(), 1);
+-    QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->frameGeometry().topLeft(), QPointF(10, 10));
+     QCOMPARE(window->frameGeometry().size(), QSize(180, 80));
+-    QCOMPARE(window->bufferGeometry().topLeft(), oldPosition - QPoint(10, 10));
++    QCOMPARE(window->bufferGeometry().topLeft(), QPointF(10, 10) - QPoint(10, 10));
+     QCOMPARE(window->bufferGeometry().size(), QSize(200, 100));
+ 
+     Test::render(surface.get(), QSize(100, 50), Qt::blue);
+     QVERIFY(Test::waylandSync());
+     QCOMPARE(frameGeometryChangedSpy.count(), 1);
+-    QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->frameGeometry().topLeft(), QPointF(10, 10));
+     QCOMPARE(window->frameGeometry().size(), QSize(180, 80));
+-    QCOMPARE(window->bufferGeometry().topLeft(), oldPosition - QPoint(10, 10));
++    QCOMPARE(window->bufferGeometry().topLeft(), QPointF(10, 10) - QPoint(10, 10));
+     QCOMPARE(window->bufferGeometry().size(), QSize(100, 50));
+ 
+     shellSurface->xdgSurface()->set_window_geometry(0, 0, 100, 50);
+     surface->commit(KWayland::Client::Surface::CommitFlag::None);
+     QVERIFY(frameGeometryChangedSpy.wait());
+     QCOMPARE(frameGeometryChangedSpy.count(), 2);
+-    QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->frameGeometry().topLeft(), QPointF(50, 25));
+     QCOMPARE(window->frameGeometry().size(), QSize(100, 50));
+-    QCOMPARE(window->bufferGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->bufferGeometry().topLeft(), QPointF(50, 25));
+     QCOMPARE(window->bufferGeometry().size(), QSize(100, 50));
+ 
+     shellSurface.reset();
+@@ -1263,15 +1261,13 @@ void TestXdgShellWindow::testXdgWindowGeometryAttachSubSurface()
+     QCOMPARE(window->bufferGeometry().size(), QSize(200, 100));
+     QCOMPARE(window->frameGeometry().size(), QSize(200, 100));
+ 
+-    const QPointF oldPosition = window->pos();
+-
+     QSignalSpy frameGeometryChangedSpy(window, &Window::frameGeometryChanged);
+     shellSurface->xdgSurface()->set_window_geometry(10, 10, 180, 80);
+     surface->commit(KWayland::Client::Surface::CommitFlag::None);
+     QVERIFY(frameGeometryChangedSpy.wait());
+-    QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->frameGeometry().topLeft(), QPointF(10, 10));
+     QCOMPARE(window->frameGeometry().size(), QSize(180, 80));
+-    QCOMPARE(window->bufferGeometry().topLeft(), oldPosition - QPoint(10, 10));
++    QCOMPARE(window->bufferGeometry().topLeft(), QPointF(10, 10) - QPoint(10, 10));
+     QCOMPARE(window->bufferGeometry().size(), QSize(200, 100));
+ 
+     std::unique_ptr<KWayland::Client::Surface> childSurface(Test::createSurface());
+@@ -1280,17 +1276,17 @@ void TestXdgShellWindow::testXdgWindowGeometryAttachSubSurface()
+     subSurface->setPosition(QPoint(-20, -20));
+     Test::render(childSurface.get(), QSize(100, 50), Qt::blue);
+     surface->commit(KWayland::Client::Surface::CommitFlag::None);
+-    QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->frameGeometry().topLeft(), QPointF(10, 10));
+     QCOMPARE(window->frameGeometry().size(), QSize(180, 80));
+-    QCOMPARE(window->bufferGeometry().topLeft(), oldPosition - QPoint(10, 10));
++    QCOMPARE(window->bufferGeometry().topLeft(), QPointF(10, 10) - QPoint(10, 10));
+     QCOMPARE(window->bufferGeometry().size(), QSize(200, 100));
+ 
+     shellSurface->xdgSurface()->set_window_geometry(-15, -15, 50, 40);
+     surface->commit(KWayland::Client::Surface::CommitFlag::None);
+     QVERIFY(frameGeometryChangedSpy.wait());
+-    QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
++    QCOMPARE(window->frameGeometry().topLeft(), QPointF(75, 30));
+     QCOMPARE(window->frameGeometry().size(), QSize(50, 40));
+-    QCOMPARE(window->bufferGeometry().topLeft(), oldPosition - QPoint(-15, -15));
++    QCOMPARE(window->bufferGeometry().topLeft(), QPointF(75, 30) - QPoint(-15, -15));
+     QCOMPARE(window->bufferGeometry().size(), QSize(200, 100));
+ }
+ 
+diff --git a/src/xdgshellwindow.cpp b/src/xdgshellwindow.cpp
+index fcdbba36f9..d95fdb4ced 100644
+--- a/src/xdgshellwindow.cpp
++++ b/src/xdgshellwindow.cpp
+@@ -147,7 +147,7 @@ void XdgSurfaceWindow::moveResizeInternal(const RectF &rect, MoveResizeMode mode
+         const QSizeF roundedClientSize = surface()->snappedSize(clientSize());
+         if (roundedRequestedClientSize == roundedClientSize) {
+             const RectF snappedRect = RectF(rect.topLeft(), nextClientSizeToFrameSize(snapToPixels(roundedClientSize, nextTargetScale())));
+-            updateGeometry(m_nextGravity.apply(snappedRect, rect));
++            updateGeometry(m_configureGravity.apply(snappedRect, rect));
+         } else {
+             scheduleConfigure();
+         }
+@@ -400,6 +400,9 @@ XdgToplevelWindow::XdgToplevelWindow(XdgToplevelInterface *shellSurface)
+ #endif
+     move(workspace()->activeOutput()->geometry().center());
+ 
++    m_spontaneousGravity = preferredSpontaneousGravity();
++    m_configureGravity = preferredConfigureGravity();
++
+     connect(shellSurface, &XdgToplevelInterface::titleChanged,
+             this, &XdgToplevelWindow::handleWindowTitleChanged);
+     connect(shellSurface, &XdgToplevelInterface::appIdChanged,
+@@ -715,11 +718,11 @@ XdgSurfaceConfigure *XdgToplevelWindow::sendRoleConfigure()
+     configureEvent->decorationState = m_nextDecorationState;
+     configureEvent->serial = serial;
+     configureEvent->tile = m_requestedTile;
+-    configureEvent->gravity = m_nextGravity;
++    configureEvent->gravity = m_configureGravity;
+     configureEvent->scale = m_nextTargetScale;
+ 
+     if (!isInteractiveMoveResize()) {
+-        m_nextGravity = Gravity::BottomRight;
++        m_configureGravity = preferredConfigureGravity();
+     }
+ 
+     return configureEvent;
+@@ -762,7 +765,7 @@ void XdgToplevelWindow::handleRoleCommit()
+                 }
+             }
+         } else if (oldWindowGeometry != m_windowGeometry) {
+-            frameGeometry = m_gravity.apply(frameGeometry, m_frameGeometry);
++            frameGeometry = m_spontaneousGravity.apply(frameGeometry, m_frameGeometry);
+             if (!m_isUnrestricted) {
+                 if (const auto anchor = confineInteractiveMove(frameGeometry)) {
+                     frameGeometry.moveTopLeft(*anchor);
+@@ -781,12 +784,6 @@ void XdgToplevelWindow::handleRoleCommit()
+     if (configureEvent) {
+         handleStatesAcknowledged(configureEvent->states);
+         commitTile(configureEvent->tile);
+-
+-        if (!m_configureEvents.isEmpty()) {
+-            m_gravity = configureEvent->gravity;
+-        } else if (!isInteractiveResize()) {
+-            m_gravity = Gravity::BottomRight;
+-        }
+     }
+ }
+ 
+@@ -875,7 +872,7 @@ bool XdgToplevelWindow::doStartInteractiveMoveResize()
+     m_isUnrestricted = isUnrestrictedInteractiveMoveResize();
+ 
+     if (interactiveMoveResizeGravity() != Gravity::Center) {
+-        m_nextGravity = interactiveMoveResizeGravity();
++        m_configureGravity = interactiveMoveResizeGravity();
+         m_nextStates |= XdgToplevelInterface::State::Resizing;
+         scheduleConfigure();
+     }
+@@ -1497,6 +1494,20 @@ void XdgToplevelWindow::installAppMenu(AppMenuInterface *appMenu)
+     updateMenu(appMenu->address());
+ }
+ 
++Gravity XdgToplevelWindow::preferredConfigureGravity() const
++{
++    return Gravity::BottomRight;
++}
++
++Gravity XdgToplevelWindow::preferredSpontaneousGravity() const
++{
++    if (m_plasmaShellSurface && m_plasmaShellSurface->isPositionSet()) {
++        return Gravity::BottomRight;
++    } else {
++        return Gravity::Center;
++    }
++}
++
+ DecorationMode XdgToplevelWindow::preferredDecorationMode() const
+ {
+     if (!Decoration::DecorationBridge::hasPlugin()) {
+@@ -1993,7 +2004,7 @@ XdgSurfaceConfigure *XdgPopupWindow::sendRoleConfigure()
+     XdgSurfaceConfigure *configureEvent = new XdgSurfaceConfigure();
+     configureEvent->bounds = moveResizeGeometry();
+     configureEvent->serial = serial;
+-    configureEvent->gravity = m_nextGravity;
++    configureEvent->gravity = m_configureGravity;
+     configureEvent->scale = m_nextTargetScale;
+ 
+     return configureEvent;
+diff --git a/src/xdgshellwindow.h b/src/xdgshellwindow.h
+index 86fa16d2be..fdc72185e9 100644
+--- a/src/xdgshellwindow.h
++++ b/src/xdgshellwindow.h
+@@ -83,8 +83,12 @@ protected:
+     QPointer<PlasmaShellSurfaceInterface> m_plasmaShellSurface;
+ 
+     WindowType m_windowType = WindowType::Normal;
+-    Gravity m_gravity = Gravity::BottomRight;
+-    Gravity m_nextGravity = Gravity::BottomRight;
++
++    // The gravity that's applied when the client resizes the surface on its own.
++    Gravity m_spontaneousGravity = Gravity::BottomRight;
++
++    // The gravity that's applied when the geometry changes due to a configure event.
++    Gravity m_configureGravity = Gravity::BottomRight;
+ 
+     XdgSurfaceInterface *m_shellSurface;
+     QTimer *m_configureTimer;
+@@ -231,6 +235,8 @@ private:
+     QString initialShortcut(const std::optional<XdgToplevelSessionData> &session) const;
+     QStringList initialActivities(const std::optional<XdgToplevelSessionData> &session) const;
+     bool initialExcludeFromCapture(const std::optional<XdgToplevelSessionData> &session) const;
++    Gravity preferredConfigureGravity() const;
++    Gravity preferredSpontaneousGravity() const;
+     DecorationMode preferredDecorationMode() const;
+     void configureDecoration();
+     void configureXdgDecoration(DecorationMode decorationMode);
+diff --git a/src/xxpipv1window.cpp b/src/xxpipv1window.cpp
+index 2eb165987f..c168066dbd 100644
+--- a/src/xxpipv1window.cpp
++++ b/src/xxpipv1window.cpp
+@@ -25,8 +25,8 @@ XXPipV1Window::XXPipV1Window(XXPipV1Interface *shellSurface)
+     setOnAllDesktops(true);
+     setOnAllActivities(true);
+ 
+-    m_gravity = Gravity::Center;
+-    m_nextGravity = Gravity::Center;
++    m_spontaneousGravity = Gravity::Center;
++    m_configureGravity = Gravity::Center;
+ 
+     connect(shellSurface, &XXPipV1Interface::initializeRequested,
+             this, &XXPipV1Window::initialize);
+@@ -100,11 +100,11 @@ XdgSurfaceConfigure *XXPipV1Window::sendRoleConfigure()
+     XdgSurfaceConfigure *configureEvent = new XdgSurfaceConfigure();
+     configureEvent->bounds = moveResizeGeometry();
+     configureEvent->serial = m_shellSurface->sendConfigureSize(geometry.size());
+-    configureEvent->gravity = m_nextGravity;
++    configureEvent->gravity = m_configureGravity;
+     configureEvent->scale = m_nextTargetScale;
+ 
+     if (!isInteractiveMoveResize()) {
+-        m_nextGravity = Gravity::Center;
++        m_configureGravity = Gravity::Center;
+     }
+ 
+     return configureEvent;
+@@ -125,7 +125,7 @@ void XXPipV1Window::handleRoleCommit()
+                 frameGeometry.moveTopLeft(*anchor);
+             }
+         } else if (oldWindowGeometry != m_windowGeometry) {
+-            frameGeometry = m_gravity.apply(frameGeometry, m_frameGeometry);
++            frameGeometry = m_spontaneousGravity.apply(frameGeometry, m_frameGeometry);
+             if (const auto anchor = confineInteractiveMove(frameGeometry)) {
+                 frameGeometry.moveTopLeft(*anchor);
+             }
+@@ -172,14 +172,6 @@ void XXPipV1Window::handleRoleCommit()
+     }
+ 
+     updateGeometry(frameGeometry);
+-
+-    if (const auto configureEvent = lastAcknowledgedConfigure()) {
+-        if (!m_configureEvents.isEmpty()) {
+-            m_gravity = configureEvent->gravity;
+-        } else if (!isInteractiveResize()) {
+-            m_gravity = Gravity::Center;
+-        }
+-    }
+ }
+ 
+ void XXPipV1Window::handleRoleDestroyed()
+@@ -256,7 +248,7 @@ void XXPipV1Window::doSetPreferredColorDescription()
+ bool XXPipV1Window::doStartInteractiveMoveResize()
+ {
+     if (interactiveMoveResizeGravity() != Gravity::Center) {
+-        m_nextGravity = interactiveMoveResizeGravity();
++        m_configureGravity = interactiveMoveResizeGravity();
+         scheduleConfigure();
+     }
+ 

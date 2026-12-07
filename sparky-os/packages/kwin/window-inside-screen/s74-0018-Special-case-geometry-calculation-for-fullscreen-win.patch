@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Wed, 12 Aug 2026 11:04:53 +0300
+Subject: Special-case geometry calculation for fullscreen windows
+
+The fullscreen mode for the xdg-toplevel surfaces is special. For
+example, the compositor has to center the surface in the middle of the
+screen. Also, the frame geometry should match the whole screen, not the
+xdg window geometry. This change makes first strokes to handle that.
+
+Another reason behind making this change is to allow kwin confining
+window geometry, but kwin must avoid doing that for fullscreen windows.
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/7ccfa8f0e593d8b400ded176e43d642a43f87931
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 7ccfa8f0e5 (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/xdgshellwindow.cpp | 17 ++++++++++-------
+ 1 file changed, 10 insertions(+), 7 deletions(-)
+
+diff --git a/src/xdgshellwindow.cpp b/src/xdgshellwindow.cpp
+index aee1b7ea1f..7577d47324 100644
+--- a/src/xdgshellwindow.cpp
++++ b/src/xdgshellwindow.cpp
+@@ -741,15 +741,18 @@ void XdgToplevelWindow::handleRoleCommit()
+     const auto oldWindowGeometry = m_windowGeometry;
+     m_windowGeometry = snapToPixels(m_shellSurface->xdgSurface()->windowGeometry(), targetScale());
+ 
++    bool fullscreen = isFullScreen();
++    if (const auto configureEvent = static_cast<XdgToplevelConfigure *>(lastAcknowledgedConfigure())) {
++        fullscreen = configureEvent->states & XdgToplevelInterface::State::FullScreen;
++    }
++
+     RectF frameGeometry(pos(), clientSizeToFrameSize(m_windowGeometry.size()));
+-    if (isInteractiveMove()) {
+-        bool fullscreen = isFullScreen();
+-        if (const auto configureEvent = static_cast<XdgToplevelConfigure *>(lastAcknowledgedConfigure())) {
+-            fullscreen = configureEvent->states & XdgToplevelInterface::State::FullScreen;
+-        }
+-        if (!fullscreen) {
+-            frameGeometry = nextInteractiveMoveGeometry(frameGeometry);
++    if (fullscreen) {
++        if (const XdgSurfaceConfigure *configureEvent = lastAcknowledgedConfigure()) {
++            frameGeometry.moveTopLeft(configureEvent->bounds.topLeft());
+         }
++    } else if (isInteractiveMove()) {
++        frameGeometry = nextInteractiveMoveGeometry(frameGeometry);
+     } else {
+         if (const XdgSurfaceConfigure *configureEvent = lastAcknowledgedConfigure()) {
+             frameGeometry = configureEvent->gravity.apply(frameGeometry, configureEvent->bounds);

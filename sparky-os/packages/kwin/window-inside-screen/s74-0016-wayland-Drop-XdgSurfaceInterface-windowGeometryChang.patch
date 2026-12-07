@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Tue, 4 Aug 2026 14:51:42 +0300
+Subject: wayland: Drop XdgSurfaceInterface::windowGeometryChanged() signal
+
+It's unused.
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/36cdac60ffd91e2f44e8dccefe409db5d466152e
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 36cdac60ff (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/wayland/xdgshell.cpp | 9 ++-------
+ src/wayland/xdgshell.h   | 5 -----
+ 2 files changed, 2 insertions(+), 12 deletions(-)
+
+diff --git a/src/wayland/xdgshell.cpp b/src/wayland/xdgshell.cpp
+index 9abadcc953..cd3f37db86 100644
+--- a/src/wayland/xdgshell.cpp
++++ b/src/wayland/xdgshell.cpp
+@@ -161,14 +161,9 @@ void XdgSurfaceInterfacePrivate::apply(XdgSurfaceCommit *commit)
+         explicitWindowGeometry = commit->windowGeometry;
+     }
+ 
+-    RectF geometry = surface->boundingRect();
++    effectiveWindowGeometry = surface->boundingRect();
+     if (explicitWindowGeometry) {
+-        geometry &= *explicitWindowGeometry;
+-    }
+-
+-    if (effectiveWindowGeometry != geometry) {
+-        effectiveWindowGeometry = geometry;
+-        Q_EMIT q->windowGeometryChanged();
++        effectiveWindowGeometry &= *explicitWindowGeometry;
+     }
+ }
+ 
+diff --git a/src/wayland/xdgshell.h b/src/wayland/xdgshell.h
+index 7d1fd08b6d..0dc56a8b02 100644
+--- a/src/wayland/xdgshell.h
++++ b/src/wayland/xdgshell.h
+@@ -189,11 +189,6 @@ Q_SIGNALS:
+      */
+     void configureAcknowledged(quint32 serial);
+ 
+-    /**
+-     * This signal is emitted when the window geometry has been changed.
+-     */
+-    void windowGeometryChanged();
+-
+     /**
+      * This signal is emitted when the surface has been unmapped and its state has been reset.
+      */

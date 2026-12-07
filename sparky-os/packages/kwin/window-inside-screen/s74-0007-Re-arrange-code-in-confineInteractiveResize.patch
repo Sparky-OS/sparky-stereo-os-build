@@ -1,0 +1,127 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Tue, 2 Jun 2026 00:53:05 +0300
+Subject: Re-arrange code in confineInteractiveResize()
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/ccc5a81e23cd3c670b234bba751913647f05ed49
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), ccc5a81e23 (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/window.cpp | 90 ++++++++++++++++++++++----------------------------
+ 1 file changed, 39 insertions(+), 51 deletions(-)
+
+diff --git a/src/window.cpp b/src/window.cpp
+index 04349daf05..e1338f3a00 100644
+--- a/src/window.cpp
++++ b/src/window.cpp
+@@ -1447,9 +1447,38 @@ static std::optional<QPointF> confineInteractiveResize(const RectF &geometry, Gr
+         Q_UNREACHABLE();
+     }
+ 
+-    const auto clampPoint = [](const RectF &rect, const QPointF &point) {
+-        return QPointF(std::clamp(point.x(), rect.left(), rect.right()),
+-                       std::clamp(point.y(), rect.top(), rect.bottom()));
++    const auto availableArea = workspace()->clientArea(FullArea, workspace()->activeOutput());
++
++    const auto closestAllowedPoint = [&](const RectF &rect, const QPointF &point) {
++        RectF constrainedRect = rect;
++
++        switch (gravity) {
++        case Gravity::Top:
++            // Resizing from the top is handled like moving the window to avoid zero width
++            // rectangles when window width is equal to minVisibleWidth.
++            constrainedRect.setLeft(rect.left() - geometry.width() + minVisibleWidth);
++            break;
++
++        case Gravity::Left:
++        case Gravity::TopLeft:
++        case Gravity::BottomLeft:
++            // Convert top-left of visible titlebar subrect to top-left of the window.
++            constrainedRect.setLeft(availableArea.left());
++            break;
++
++        case Gravity::Right:
++        case Gravity::TopRight:
++        case Gravity::BottomRight:
++            // Convert top-right of visible titlebar subrect to top-right of the window.
++            constrainedRect.setRight(availableArea.right());
++            break;
++
++        default:
++            Q_UNREACHABLE();
++        }
++
++        return QPointF(std::clamp(point.x(), constrainedRect.left(), constrainedRect.right()),
++                       std::clamp(point.y(), constrainedRect.top(), constrainedRect.bottom()));
+     };
+ 
+     // calculate distance, considering movement constraints in the different modes of resizing
+@@ -1478,56 +1507,15 @@ static std::optional<QPointF> confineInteractiveResize(const RectF &geometry, Gr
+ 
+     std::optional<QPointF> candidate;
+     qreal bestScore;
+-    const auto availableArea = workspace()->clientArea(FullArea, workspace()->activeOutput());
+-
+-    switch (gravity) {
+-    case Gravity::Top:
+-        // resizing from the top is handled like moving the window to avoid zero width rectangles when window width is equal to minVisibleWidth
+-        for (RectF rect : visibleSubrectRegion.rects()) {
+-            // convert top-left of visible titlebar subrect to top-left of the window
+-            rect.setLeft(rect.left() - geometry.width() + minVisibleWidth);
+-
+-            const QPointF closest = clampPoint(rect, anchor);
+-            const qreal score = calcDistance(anchor, closest);
+-            if (!candidate || score < bestScore) {
+-                candidate = closest;
+-                bestScore = score;
+-            }
+-        }
+-        break;
+-    case Gravity::Left:
+-    case Gravity::TopLeft:
+-    case Gravity::BottomLeft:
+-        for (RectF rect : visibleSubrectRegion.rects()) {
+-            // convert top-left of visible titlebar subrect to top-left of the window
+-            rect.setLeft(availableArea.left());
+-
+-            const QPointF closest = clampPoint(rect, anchor);
+-            const qreal score = calcDistance(anchor, closest);
+-            if (!candidate || score < bestScore) {
+-                candidate = closest;
+-                bestScore = score;
+-            }
+-        }
+-        break;
+-    case Gravity::Right:
+-    case Gravity::TopRight:
+-    case Gravity::BottomRight:
+-        for (RectF rect : visibleSubrectRegion.rects()) {
+-            // convert top-right of visible titlebar subrect to top-right of the window
+-            rect.setRight(availableArea.right());
+-
+-            const QPointF closest = clampPoint(rect, anchor);
+-            const qreal score = calcDistance(anchor, closest);
+-            if (!candidate || score < bestScore) {
+-                candidate = closest;
+-                bestScore = score;
+-            }
++    for (const RectF &rect : visibleSubrectRegion.rects()) {
++        const QPointF closest = closestAllowedPoint(rect, anchor);
++        const qreal score = calcDistance(anchor, closest);
++        if (!candidate || score < bestScore) {
++            candidate = closest;
++            bestScore = score;
+         }
+-        break;
+-    default:
+-        Q_UNREACHABLE();
+     }
++
+     return candidate;
+ }
+ 

@@ -1,0 +1,103 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Tue, 4 Aug 2026 13:24:55 +0300
+Subject: wayland: Use explicit xdg window geometry as is
+
+According to the spec, the compositor needs to intersect the bounding
+rect of the wl_surface with the explicit window geometry to get the
+effective window geometry. The compositor has to do it only for a commit
+that includes the set_window_geometry request.
+
+kwin deviates from that because some apps that we can't really
+ignore work poorly with the window geometry calculation strategy
+described in the xdg-shell spec. So kwin calculates the effective window
+geometry for every commit.
+
+It was also suggested that the compositor can use the explicit window
+geometry as the effective geometry. We skip the sanitization step, but
+even with the misbehaving apps, that shouldn't matter in practice. This
+simplifies the code, and it reduces the chances of the compositor
+picking up the wrong move resize geometry with chromium-based apps more.
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/17b2f8f865e9f3c0947c932ca3a4235afa9da228
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 17b2f8f865 (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ autotests/integration/xdgshellwindow_test.cpp |  8 ++++----
+ src/wayland/xdgshell.cpp                      | 12 +++++-------
+ src/wayland/xdgshell_p.h                      |  2 +-
+ 3 files changed, 10 insertions(+), 12 deletions(-)
+
+diff --git a/autotests/integration/xdgshellwindow_test.cpp b/autotests/integration/xdgshellwindow_test.cpp
+index 23bbf10c2e..9165783e2e 100644
+--- a/autotests/integration/xdgshellwindow_test.cpp
++++ b/autotests/integration/xdgshellwindow_test.cpp
+@@ -1230,17 +1230,17 @@ void TestXdgShellWindow::testXdgWindowGeometryAttachBuffer()
+     QCOMPARE(window->bufferGeometry().size(), QSize(200, 100));
+ 
+     Test::render(surface.get(), QSize(100, 50), Qt::blue);
+-    QVERIFY(frameGeometryChangedSpy.wait());
+-    QCOMPARE(frameGeometryChangedSpy.count(), 2);
++    QVERIFY(Test::waylandSync());
++    QCOMPARE(frameGeometryChangedSpy.count(), 1);
+     QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
+-    QCOMPARE(window->frameGeometry().size(), QSize(90, 40));
++    QCOMPARE(window->frameGeometry().size(), QSize(180, 80));
+     QCOMPARE(window->bufferGeometry().topLeft(), oldPosition - QPoint(10, 10));
+     QCOMPARE(window->bufferGeometry().size(), QSize(100, 50));
+ 
+     shellSurface->xdgSurface()->set_window_geometry(0, 0, 100, 50);
+     surface->commit(KWayland::Client::Surface::CommitFlag::None);
+     QVERIFY(frameGeometryChangedSpy.wait());
+-    QCOMPARE(frameGeometryChangedSpy.count(), 3);
++    QCOMPARE(frameGeometryChangedSpy.count(), 2);
+     QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
+     QCOMPARE(window->frameGeometry().size(), QSize(100, 50));
+     QCOMPARE(window->bufferGeometry().topLeft(), oldPosition);
+diff --git a/src/wayland/xdgshell.cpp b/src/wayland/xdgshell.cpp
+index cd3f37db86..31e56ee498 100644
+--- a/src/wayland/xdgshell.cpp
++++ b/src/wayland/xdgshell.cpp
+@@ -158,19 +158,17 @@ void XdgSurfaceInterfacePrivate::apply(XdgSurfaceCommit *commit)
+     }
+ 
+     if (commit->windowGeometry.has_value()) {
+-        explicitWindowGeometry = commit->windowGeometry;
+-    }
+-
+-    effectiveWindowGeometry = surface->boundingRect();
+-    if (explicitWindowGeometry) {
+-        effectiveWindowGeometry &= *explicitWindowGeometry;
++        explicitWindowGeometryIsSet = true;
++        effectiveWindowGeometry = *commit->windowGeometry;
++    } else if (!explicitWindowGeometryIsSet) {
++        effectiveWindowGeometry = surface->boundingRect();
+     }
+ }
+ 
+ void XdgSurfaceInterfacePrivate::reset()
+ {
+     effectiveWindowGeometry = RectF();
+-    explicitWindowGeometry = std::nullopt;
++    explicitWindowGeometryIsSet = false;
+     firstBufferAttached = false;
+     isConfigured = false;
+     isInitialized = false;
+diff --git a/src/wayland/xdgshell_p.h b/src/wayland/xdgshell_p.h
+index 6f47eba8b1..b6179c292e 100644
+--- a/src/wayland/xdgshell_p.h
++++ b/src/wayland/xdgshell_p.h
+@@ -124,7 +124,7 @@ public:
+     QPointer<XXPipV1Interface> pip;
+     QPointer<SurfaceInterface> surface;
+     RectF effectiveWindowGeometry;
+-    std::optional<RectF> explicitWindowGeometry;
++    bool explicitWindowGeometryIsSet = false;
+     bool firstBufferAttached = false;
+     bool isConfigured = false;
+     bool isInitialized = false;

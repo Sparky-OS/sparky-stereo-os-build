@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Mon, 3 Aug 2026 12:54:55 +0300
+Subject: autotests: Add missing ack_configure in XdgShellWindowTest
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/6602f26c2c99b76591039d764fbf2ef3a1eae62e
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 6602f26c2c (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ autotests/integration/xdgshellwindow_test.cpp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/autotests/integration/xdgshellwindow_test.cpp b/autotests/integration/xdgshellwindow_test.cpp
+index f54ca40203..e09135ce92 100644
+--- a/autotests/integration/xdgshellwindow_test.cpp
++++ b/autotests/integration/xdgshellwindow_test.cpp
+@@ -1395,6 +1395,7 @@ void TestXdgShellWindow::testXdgWindowGeometryFullScreen()
+     QSignalSpy surfaceConfigureRequestedSpy(shellSurface->xdgSurface(), &Test::XdgSurface::configureRequested);
+     QVERIFY(surfaceConfigureRequestedSpy.wait());
+     QCOMPARE(surfaceConfigureRequestedSpy.count(), 1);
++    shellSurface->xdgSurface()->ack_configure(surfaceConfigureRequestedSpy.last().at(0).value<quint32>());
+ 
+     QSignalSpy frameGeometryChangedSpy(window, &Window::frameGeometryChanged);
+     shellSurface->xdgSurface()->set_window_geometry(10, 10, 180, 80);
+@@ -1450,6 +1451,7 @@ void TestXdgShellWindow::testXdgWindowGeometryMaximize()
+     QSignalSpy surfaceConfigureRequestedSpy(shellSurface->xdgSurface(), &Test::XdgSurface::configureRequested);
+     QVERIFY(surfaceConfigureRequestedSpy.wait());
+     QCOMPARE(surfaceConfigureRequestedSpy.count(), 1);
++    shellSurface->xdgSurface()->ack_configure(surfaceConfigureRequestedSpy.last().at(0).value<quint32>());
+ 
+     QSignalSpy frameGeometryChangedSpy(window, &Window::frameGeometryChanged);
+     shellSurface->xdgSurface()->set_window_geometry(10, 10, 180, 80);

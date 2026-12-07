@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Wed, 8 Jul 2026 12:51:26 +0300
+Subject: Mark some variables const
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/4e852428cd384b15d039c514bb65f66bf0bc62be
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 4e852428cd (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/window.cpp | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/src/window.cpp b/src/window.cpp
+index f927d94915..032c811763 100644
+--- a/src/window.cpp
++++ b/src/window.cpp
+@@ -1609,9 +1609,9 @@ RectF Window::nextInteractiveResizeGeometry(const QPointF &global) const
+ 
+     // these two points limit the geometry rectangle, i.e. if bottomleft resizing is done,
+     // the bottomleft corner should be at is at (topleft.x(), bottomright().y())
+-    RectF orig = initialInteractiveMoveResizeGeometry();
+-    QPointF topleft = global - QPointF(interactiveMoveOffset().x() * orig.width(), interactiveMoveOffset().y() * orig.height());
+-    QPointF bottomright = global + QPointF((1.0 - interactiveMoveOffset().x()) * orig.width(), (1.0 - interactiveMoveOffset().y()) * orig.height());
++    const RectF orig = initialInteractiveMoveResizeGeometry();
++    const QPointF topleft = global - QPointF(interactiveMoveOffset().x() * orig.width(), interactiveMoveOffset().y() * orig.height());
++    const QPointF bottomright = global + QPointF((1.0 - interactiveMoveOffset().x()) * orig.width(), (1.0 - interactiveMoveOffset().y()) * orig.height());
+ 
+     // TODO move whole group when moving its leader or when the leader is not mapped?
+ 
