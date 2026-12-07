@@ -22,7 +22,7 @@ The configure gravity is bottom-right in most cases unless the window is
 being resized. The spontaneous gravity is center unless there is an
 active configure sequence.
 
-Adapted: its hunk in XdgToplevelWindow::installPlasmaShellSurface() is left out, because that function moved there in upstream's acd1262777, which is not carried (it removes the xdg-popup path the edition's popup border, s44-0001, extends); s74-0026 puts its two lines into installPlasmaShellSurface() where 6.7.4 has it, XdgSurfaceWindow. The rest is upstream's, applied with offsets.
+Adapted: its hunk in XdgToplevelWindow::installPlasmaShellSurface() is left out, because that function moved there in upstream's acd1262777, which is not carried (it removes the xdg-popup path the edition's popup border, s44-0001, extends); s74-0028 puts its two lines into installPlasmaShellSurface() where 6.7.4 has it, XdgSurfaceWindow. The rest is upstream's, applied with offsets.
 
 Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/1073df28fe18b6b69cd791472c6ab154e41c7beb
 Author: Vlad Zahorodnii

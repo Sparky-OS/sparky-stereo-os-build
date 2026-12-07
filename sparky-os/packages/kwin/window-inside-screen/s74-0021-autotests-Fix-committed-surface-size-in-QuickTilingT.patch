@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Thu, 13 Aug 2026 08:57:04 +0300
+Subject: autotests: Fix committed surface size in QuickTilingTest
+
+The work area size is 1280x1024.
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/daf8542e7ea6a4affdcb830824b119808201d5e3
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), daf8542e7e (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ autotests/integration/quick_tiling_test.cpp | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/autotests/integration/quick_tiling_test.cpp b/autotests/integration/quick_tiling_test.cpp
+index c2ecfd8c9f..dee66eed12 100644
+--- a/autotests/integration/quick_tiling_test.cpp
++++ b/autotests/integration/quick_tiling_test.cpp
+@@ -2382,14 +2382,14 @@ void QuickTilingTest::testDontCrashWithMaximizeWindowRule()
+ 
+     std::unique_ptr<KWayland::Client::Surface> surface(Test::createSurface());
+     std::unique_ptr<Test::XdgToplevel> shellSurface(Test::createXdgToplevelSurface(surface.get()));
+-    auto window = Test::renderAndWaitForShown(surface.get(), QSize(1280, 800), Qt::blue);
++    auto window = Test::renderAndWaitForShown(surface.get(), QSize(1280, 1024), Qt::blue);
+     QVERIFY(window);
+ 
+     QSignalSpy toplevelConfigureRequestedSpy(shellSurface.get(), &Test::XdgToplevel::configureRequested);
+     QSignalSpy surfaceConfigureRequestedSpy(shellSurface->xdgSurface(), &Test::XdgSurface::configureRequested);
+     QVERIFY(surfaceConfigureRequestedSpy.wait());
+     QCOMPARE(workspace()->activeWindow(), window);
+-    QCOMPARE(window->frameGeometry(), RectF(0, 0, 1280, 800));
++    QCOMPARE(window->frameGeometry(), RectF(0, 0, 1280, 1024));
+     QCOMPARE(window->requestedQuickTileMode(), QuickTileMode(QuickTileFlag::None));
+     QCOMPARE(window->requestedMaximizeMode(), MaximizeMode::MaximizeFull);
+ 

@@ -12,7 +12,7 @@ conflicts.
 The main goal is to be able to get rid of configure flags and simplify
 geometry code.
 
-Adapted: besides upstream's own lines, its hunks in sendConfigure(), maybeUpdateMoveResizeGeometry() and moveResizeInternal() remove the edition's m_configureRequestsSize lines (s49-0001, +stereo3d49, ORDER 459), since upstream removes the function they live in; s74-0026 puts that size request back over upstream's new gate. Upstream's changed lines are otherwise as upstream wrote them.
+Adapted: besides upstream's own lines, its hunks in sendConfigure(), maybeUpdateMoveResizeGeometry() and moveResizeInternal() remove the edition's m_configureRequestsSize lines (s49-0001, +stereo3d49, ORDER 459), since upstream removes the function they live in; s74-0028 puts that size request back over upstream's new gate. Upstream's changed lines are otherwise as upstream wrote them.
 
 Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/287299af11f2af7d432099f2e898ac56aaa76406
 Author: Vlad Zahorodnii

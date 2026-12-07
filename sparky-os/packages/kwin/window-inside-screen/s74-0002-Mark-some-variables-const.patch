@@ -16,10 +16,10 @@ Assisted-by: Claude Opus 5.5 via Claude Code
  1 file changed, 3 insertions(+), 3 deletions(-)
 
 diff --git a/src/window.cpp b/src/window.cpp
-index f927d94915..032c811763 100644
+index 04349daf05..a9f882c58f 100644
 --- a/src/window.cpp
 +++ b/src/window.cpp
-@@ -1609,9 +1609,9 @@ RectF Window::nextInteractiveResizeGeometry(const QPointF &global) const
+@@ -1543,9 +1543,9 @@ RectF Window::nextInteractiveResizeGeometry(const QPointF &global) const
  
      // these two points limit the geometry rectangle, i.e. if bottomleft resizing is done,
      // the bottomleft corner should be at is at (topleft.x(), bottomright().y())

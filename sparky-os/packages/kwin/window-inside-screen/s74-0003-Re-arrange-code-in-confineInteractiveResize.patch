@@ -16,7 +16,7 @@ Assisted-by: Claude Opus 5.5 via Claude Code
  1 file changed, 39 insertions(+), 51 deletions(-)
 
 diff --git a/src/window.cpp b/src/window.cpp
-index 04349daf05..e1338f3a00 100644
+index a9f882c58f..ac14711d27 100644
 --- a/src/window.cpp
 +++ b/src/window.cpp
 @@ -1447,9 +1447,38 @@ static std::optional<QPointF> confineInteractiveResize(const RectF &geometry, Gr

@@ -23,7 +23,7 @@ Assisted-by: Claude Opus 5.5 via Claude Code
  2 files changed, 83 insertions(+), 4 deletions(-)
 
 diff --git a/src/window.cpp b/src/window.cpp
-index e1338f3a00..f927d94915 100644
+index ac14711d27..032c811763 100644
 --- a/src/window.cpp
 +++ b/src/window.cpp
 @@ -1414,7 +1414,7 @@ static std::optional<QPointF> confineInteractiveMove(const RectF &geometry, int
