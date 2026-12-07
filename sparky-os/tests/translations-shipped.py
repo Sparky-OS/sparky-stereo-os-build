@@ -94,6 +94,7 @@ SOURCES = {
     'kubrick-stereo3d.po.patch': ('kubrick', None),
     'kwin-wallpaper-cost.po.patch': ('kwin', None),
     'kwin-keyboard-tablet-mode-only.po.patch': ('kwin', None),
+    'kwin-element-limit.po.patch': ('kwin', None),
     'paraview-stereo.po.patch': ('paraview', 'paraview-stereo'),
     'plasma-desktop-tablet-mode-panels.po.patch': ('plasma-desktop', None),
     'plasma-keyboard-fcitx.po.patch': ('plasma-keyboard', None),
