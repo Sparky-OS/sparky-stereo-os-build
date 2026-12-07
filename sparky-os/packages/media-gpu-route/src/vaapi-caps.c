@@ -18,16 +18,11 @@ static VAProfile profile_for(const struct media_gpu_video *v)
 #if VA_CHECK_VERSION(1, 18, 0)
         case 110: return VAProfileH264High10;
 #endif
-#if VA_CHECK_VERSION(1, 23, 0)
-        case 122: return VAProfileH264High422;
-#endif
-        case 118: return VAProfileH264MultiviewHigh;
-        case 128: return VAProfileH264StereoHigh;
         default: return VAProfileNone;
         }
     case MEDIA_GPU_CODEC_HEVC:
 #if VA_CHECK_VERSION(1, 8, 0)
-        /* Screen content coding has its own profiles (profile_idc 9) */
+        /* screen content coding has its own profiles (profile_idc 9), as FFmpeg's ff_vaapi_parse_hevc_rext_scc_profile maps them */
         if (v->profile == 9) {
             if (v->bits > 10)
                 return VAProfileNone;
@@ -53,18 +48,14 @@ static VAProfile profile_for(const struct media_gpu_video *v)
         }
         return VAProfileNone;
     case MEDIA_GPU_CODEC_AV1:
-        if (v->profile == 0) return VAProfileAV1Profile0;
-        if (v->profile == 1) return VAProfileAV1Profile1;
-#if VA_CHECK_VERSION(1, 23, 0)
-        if (v->profile == 2) return VAProfileAV1Profile2;
-#endif
-        return VAProfileNone;
+        return v->profile == 0 ? VAProfileAV1Profile0 : v->profile == 1 ? VAProfileAV1Profile1 : VAProfileNone;
     case MEDIA_GPU_CODEC_MPEG2:
         return v->profile == 5 ? VAProfileMPEG2Simple : v->profile == 4 ? VAProfileMPEG2Main : VAProfileNone;
     case MEDIA_GPU_CODEC_MPEG4:
         return v->profile == 0 ? VAProfileMPEG4Simple : v->profile == 3 ? VAProfileMPEG4Main : v->profile == 15 ? VAProfileMPEG4AdvancedSimple : VAProfileNone;
     case MEDIA_GPU_CODEC_VC1:
-        return v->profile == 0 ? VAProfileVC1Simple : v->profile == 1 ? VAProfileVC1Main : v->profile == 3 ? VAProfileVC1Advanced : VAProfileNone;
+        /* the Complex profile (2) is decoded through the Advanced one, as FFmpeg's VA-API decoder maps it */
+        return v->profile == 0 ? VAProfileVC1Simple : v->profile == 1 ? VAProfileVC1Main : v->profile == 2 || v->profile == 3 ? VAProfileVC1Advanced : VAProfileNone;
     case MEDIA_GPU_CODEC_MJPEG: return VAProfileJPEGBaseline;
     default: return VAProfileNone;
     }
@@ -97,9 +88,10 @@ int media_gpu_vaapi_supports(const struct media_gpu_video *v, const struct media
 {
     VAProfile profile = profile_for(v);
     unsigned required = rt_format(v);
-    /* VA-API lists no profile or picture format for the video (an MPEG-4 Part 2 Core profile header, MPEG-1, H.264
-     * High 4:4:4): no driver is asked, and no VA-API driver can decode it (0.2.11; 0.2.10 answered -1, which a player
-     * said as a driver that did not answer) */
+    /* No VA-API profile FFmpeg's VA-API decoder uses matches the video (an MPEG-4 Part 2 Core profile header, MPEG-1,
+     * H.264 High 4:2:2 and High 4:4:4): no driver is asked, and the GPU cannot decode it for FFmpeg (0.2.11; 0.2.10
+     * answered -1, which a player said as a driver that did not answer). The map is libavcodec/vaapi_decode.c's: libva
+     * lists more (VAProfileH264High422 and VAProfileAV1Profile2 since 2.23), which FFmpeg does not decode through VA-API. */
     if (!required)
         return MEDIA_GPU_NO_PROFILE;
     if (profile == VAProfileNone)

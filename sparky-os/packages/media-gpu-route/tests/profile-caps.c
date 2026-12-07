@@ -22,9 +22,9 @@ static struct media_gpu_video video(enum media_gpu_codec codec, int profile, int
     return v;
 }
 
-/* An empty render node cannot be opened: a video whose profile VA-API lists is answered 0 (no device) without a
- * driver; one VA-API has no profile for is answered MEDIA_GPU_NO_PROFILE (0.2.11; -1 before, which players said as a
- * driver that did not answer); a video whose profile is not read yet stays -1. NVDEC's refusals before any driver are
+/* An empty render node cannot be opened: a video FFmpeg's VA-API decoder maps to a VA-API profile is answered 0 (no
+ * device) without a driver; one it maps to none is answered MEDIA_GPU_NO_PROFILE (0.2.11; -1 before, which players said
+ * as a driver that did not answer); a video whose profile is not read yet stays -1. NVDEC's refusals before any driver are
  * MEDIA_GPU_NO_PROFILE too, and a 4:2:2 video is 0 there (no 4:2:2 output surface in the installed headers). */
 int main(void)
 {
@@ -33,7 +33,7 @@ int main(void)
     struct media_gpu_video v;
 
     v = video(MEDIA_GPU_CODEC_VC1, 2, 8, 1, 1);
-    expect("VC-1 Complex, VA-API: no profile", media_gpu_vaapi_supports(&v, &gpu), MEDIA_GPU_NO_PROFILE);
+    expect("VC-1 Complex, VA-API: asked as Advanced, as FFmpeg does (no device)", media_gpu_vaapi_supports(&v, &gpu), 0);
     expect("VC-1 Complex, NVDEC: no profile", media_gpu_cuda_supports(&v, &gpu, selector), MEDIA_GPU_NO_PROFILE);
     v.profile = 3;
     expect("VC-1 Advanced, VA-API: asked (no device)", media_gpu_vaapi_supports(&v, &gpu), 0);
@@ -49,29 +49,25 @@ int main(void)
     expect("MPEG-1, VA-API: no profile", media_gpu_vaapi_supports(&v, &gpu), MEDIA_GPU_NO_PROFILE);
 
     v = video(MEDIA_GPU_CODEC_H264, 122, 8, 1, 0);
-#if VA_CHECK_VERSION(1, 23, 0)
-    expect("H.264 High 4:2:2, VA-API: asked (no device)", media_gpu_vaapi_supports(&v, &gpu), 0);
-#else
-    expect("H.264 High 4:2:2, VA-API before 1.23: no profile", media_gpu_vaapi_supports(&v, &gpu), MEDIA_GPU_NO_PROFILE);
-#endif
+    /* libva lists VAProfileH264High422 since 2.23; FFmpeg's VA-API decoder does not use it */
+    expect("H.264 High 4:2:2, VA-API: no profile", media_gpu_vaapi_supports(&v, &gpu), MEDIA_GPU_NO_PROFILE);
     expect("H.264 High 4:2:2, NVDEC: cannot (4:2:2)", media_gpu_cuda_supports(&v, &gpu, selector), 0);
     v = video(MEDIA_GPU_CODEC_H264, 244, 8, 0, 0);
     expect("H.264 High 4:4:4 Predictive, VA-API: no profile", media_gpu_vaapi_supports(&v, &gpu), MEDIA_GPU_NO_PROFILE);
     v = video(MEDIA_GPU_CODEC_H264, 44, 8, 0, 0);
     expect("H.264 CAVLC 4:4:4 Intra, NVDEC: no profile", media_gpu_cuda_supports(&v, &gpu, selector), MEDIA_GPU_NO_PROFILE);
     v = video(MEDIA_GPU_CODEC_H264, 128, 8, 1, 1);
-    expect("H.264 Stereo High, VA-API: asked (no device)", media_gpu_vaapi_supports(&v, &gpu), 0);
-    v.profile = 118;
-    expect("H.264 Multiview High, VA-API: asked (no device)", media_gpu_vaapi_supports(&v, &gpu), 0);
+    expect("H.264 Stereo High, VA-API: no profile", media_gpu_vaapi_supports(&v, &gpu), MEDIA_GPU_NO_PROFILE);
+    v.profile = 110;
+    v.bits = 10;
+    expect("H.264 High 10, VA-API: asked (no device)", media_gpu_vaapi_supports(&v, &gpu), VA_CHECK_VERSION(1, 18, 0) ? 0 : MEDIA_GPU_NO_PROFILE);
+    v.bits = 8;
     v.profile = -99;
     expect("H.264, profile not read, VA-API: unknown", media_gpu_vaapi_supports(&v, &gpu), -1);
 
     v = video(MEDIA_GPU_CODEC_AV1, 2, 12, 1, 0);
-#if VA_CHECK_VERSION(1, 23, 0)
-    expect("AV1 Professional, VA-API: asked (no device)", media_gpu_vaapi_supports(&v, &gpu), 0);
-#else
-    expect("AV1 Professional, VA-API before 1.23: no profile", media_gpu_vaapi_supports(&v, &gpu), MEDIA_GPU_NO_PROFILE);
-#endif
+    /* libva lists VAProfileAV1Profile2 since 2.23; FFmpeg's VA-API decoder does not use it */
+    expect("AV1 Professional, VA-API: no profile", media_gpu_vaapi_supports(&v, &gpu), MEDIA_GPU_NO_PROFILE);
 
     v = video(MEDIA_GPU_CODEC_HEVC, 9, 8, 1, 1);
     expect("HEVC screen content, VA-API: asked (no device)", media_gpu_vaapi_supports(&v, &gpu), 0);
