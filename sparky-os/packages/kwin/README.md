@@ -1,3 +1,13 @@
+## A phone's stream shrunk by area integration (+stereo3d75, rows 1034, 1036 and 1037)
+
+`prepare-source-75.sh STAGED_74_DIR OUT` takes the staged +74 source (rows 642 and 1105's stage, its .dsc checked by hash, the orig tarball and its signature beside it) and adds two patches of `headset-stream/`.
+Symptom it fixes: a phone's stream sent at a smaller transmission size than its desktop took one bilinear sample per sent pixel (the canvas fit of +stereo3d73, `glBlitFramebuffer` with `GL_LINEAR`), so at a third each sent pixel was the middle pixel of a 3x3 block and at two thirds a quarter of a quarter of a lone pixel; a still photograph at 640x360 counted 62.7 % of its blocks off an area-averaged reference.
+Daniel decided on 2026-10-22 ("agreed") that KWin integrates the area for any shrink.
+`r1034-0006` draws an eye that is made smaller through the area filter the scene already draws a declared window's eyes with (`base.frag` `stereoAreaSample`, `ShaderTrait::StereoAreaFilter`, each eye in its own texels): the fitted canvas, a network screen's half formats, and a replicated output's eyes, which now go straight into a fitted stream, scaled once; a picture at 1:1 or enlarged keeps the blit.
+`r1034-0007` is its test (`testPanelTransmissionShrink`: a desktop of one white pixel in every 3x3 block, at its own size, a third, a half, two thirds and enlarged; `KWIN_PHONE_SHRINK_PROOF` keeps the pictures) and the cost case `testStereoDownscale streamShrinkCost`.
+Upstream KWin has no shrink of a screencast into a smaller canvas (master at 020cc30 renders a virtual output at the size its consumer asks, merge request 10190), so both patches are ours; the filter is the edition's own (ORDER 200, lane 501's per-eye weights).
+`build-75.sh` is `build-74.sh`'s route for this source (seven arguments, the staged +74 binaries as PREVIOUS_DIR, an empty EXTRA folder and PREVIOUS_SIBLINGS_FILE).
+
 ## A window that resizes itself stays where the person can reach it (+stereo3d74, rows 642 and 1105)
 
 `prepare-source-74.sh STAGED_73_DIR OUT` takes the staged +73 source (row 1034's stage, its .dsc checked by hash, the orig tarball and its signature beside it) and adds the 29 patches of `window-inside-screen/` in the order of its `series`.
