@@ -1,0 +1,25 @@
+Description: Thumbnails for Radiance HDR pictures
+ KImageFormats reads Radiance HDR (kimg_hdr) and Gwenview shows such a
+ picture, but no thumbnailer listed its type, image/x-hdr (the MIME type
+ the image's database gives a .hdr file, from KDE's kde6.xml), so
+ Dolphin showed no thumbnail for it. The image thumbnailer reads through
+ Qt's readers, which include kimg_hdr, so listing the type is the fix.
+ Searched first on 2026-12-07: kio-extras master's imagethumbnail.json
+ (its last changes: c5adfe96, the DDS type; b8813fa9, translations),
+ its merge requests for "hdr" and "radiance", and KDE's bug tracker for
+ kio-extras; nothing adds this type.
+Author: Daniel Campos Ramos
+Forwarded: no (the edition sends nothing to KDE for now)
+Last-Update: 2026-12-07
+Assisted-by: Claude:claude-opus-5-5
+---
+--- a/thumbnail/imagethumbnail.json
++++ b/thumbnail/imagethumbnail.json
+@@ -28,6 +28,7 @@
+             "image/vnd.adobe.photoshop",
+             "image/qoi",
+             "image/x-dds",
++            "image/x-hdr",
+             "image/tiff"
+         ],
+         "Name": "Images (GIF, PNG, BMP, ...)",

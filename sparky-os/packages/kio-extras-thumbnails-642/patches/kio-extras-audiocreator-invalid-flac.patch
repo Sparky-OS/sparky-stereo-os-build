@@ -1,0 +1,39 @@
+From 59b0a050e4fd06ed1a419a29af4501d83ea714e9 Mon Sep 17 00:00:00 2001
+From: Albert Astals Cid
+Date: Tue, 1 Dec 2026 23:44:52 +0100
+Subject: [PATCH] audio thubmailer: Do not crash on invalid files
+
+Carried unchanged: the hunk is the commit's own, byte for byte (KDE
+GitLab's diff of 59b0a050, fetched on 2026-12-07). Addresses are left
+out of this header; the commit URL carries the full record.
+Why it is carried with bc8424f6: for a FLAC file TagLib 2.3.2 calls
+invalid (a metadata block that runs past the end of the file, after the
+Vorbis comment), FLAC::File::hasXiphComment() answers true and
+xiphComment() answers null, so bc8424f6's lookup would crash the
+thumbnail worker; KIO Extras 26.08.3 never asked for the comment there.
+
+Origin: upstream, https://invent.kde.org/network/kio-extras/-/commit/59b0a050e4fd06ed1a419a29af4501d83ea714e9
+Author: Albert Astals Cid
+Applied-Upstream: 59b0a050 (master, 2026-12-01); in no release or release branch on 2026-12-07
+Forwarded: not-needed
+Last-Update: 2026-12-07
+
+Assisted-by: Claude:claude-opus-5-5
+---
+ thumbnail/audiocreator.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/thumbnail/audiocreator.cpp b/thumbnail/audiocreator.cpp
+--- a/thumbnail/audiocreator.cpp
++++ b/thumbnail/audiocreator.cpp
+@@ -170,6 +170,10 @@ KIO::ThumbnailResult AudioCreator::create(const KIO::ThumbnailRequest &request)
+     if (type.inherits("audio/x-flac") || type.inherits("audio/flac")) {
+         TagLib::FLAC::File file(fileName);
+ 
++        if (!file.isValid()) {
++            return KIO::ThumbnailResult::fail();
++        }
++
+         if (auto result = parseFlacPictures(file.pictureList()); result.isValid()) {
+             return result;
+         }

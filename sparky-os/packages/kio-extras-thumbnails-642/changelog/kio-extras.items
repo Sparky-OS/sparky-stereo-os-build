@@ -1,0 +1,8 @@
+Thumbnails for three kinds a fresh image showed without one (queue row
+642): a FLAC whose picture has the type Other, or whose picture sits in
+its Vorbis comment, gets that picture, by Méven Car's upstream commit
+bc8424f6 (KDE bug 460018), carried unchanged with Albert Astals Cid's
+59b0a050, which stops the new lookup from crashing on a FLAC file TagLib
+calls invalid; and a Radiance HDR picture (image/x-hdr) gets one from
+the image thumbnailer, which reads it through KImageFormats (our line;
+nothing upstream lists the type).

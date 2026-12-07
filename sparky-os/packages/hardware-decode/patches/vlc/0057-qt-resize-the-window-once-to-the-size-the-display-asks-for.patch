@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 08:13:35 -0300
+Subject: [PATCH] qt: resize the window once, to the size the display asks for
+
+getVideoSlot() resized the video widget, and with it the window, to the
+size the video window was created with: the picture's own size, without
+its sample aspect ratio, before it is fitted to the screen. The display
+asks for its real size as soon as it attaches to the window, and
+setVideoSize() fits that one to the screen, about 10 ms later. So a film
+as large as the screen first made a window larger than the screen
+(1920x1190 on a 1920x1080 output, 3840x2270 for a 3840x2160 film) and a
+side by side film with a 1:2 sample aspect ratio one twice as wide as it
+keeps, and then took it back. A window manager that keeps a window which
+resizes itself about where it stood (KWin centres it about its own centre)
+then leaves the fitted window partly below the screen.
+
+Take the size from the display's request only, as the Qt interface of
+VLC 4 does (its video window's enable resizes nothing; the core's resize
+request does, once).
+
+Bug: https://code.videolan.org/videolan/vlc/-/issues/7641
+Assisted-by: Claude Opus 5.5
+---
+ modules/gui/qt/main_interface.cpp | 19 ++++++++-----------
+ 1 file changed, 8 insertions(+), 11 deletions(-)
+
+diff --git a/modules/gui/qt/main_interface.cpp b/modules/gui/qt/main_interface.cpp
+index 9af555c..4524ecd 100644
+--- a/modules/gui/qt/main_interface.cpp
++++ b/modules/gui/qt/main_interface.cpp
+@@ -782,17 +782,14 @@ void MainInterface::getVideoSlot( struct vout_window_t *p_wnd,
+         /* Consider the video active now */
+         showVideo();
+ 
+-        /* Ask videoWidget to resize correctly, if we are in normal mode */
+-        if( b_autoresize ) {
+-#if HAS_QT56
+-            qreal factor = videoWidget->devicePixelRatioF();
+-
+-            i_width = qRound( (qreal) i_width / factor );
+-            i_height = qRound( (qreal) i_height / factor );
+-#endif
+-
+-            videoWidget->setSize( i_width, i_height );
+-        }
++        /* The window is not resized here. The size given here is the
++         * picture's own, before its sample aspect ratio and the screen are
++         * taken into account; the display asks for its size as soon as it
++         * attaches to this window (vout_display_window_Attach), and
++         * setVideoSize() fits that one to the screen. Resizing to this one
++         * first made the window larger than the screen for a moment. */
++        VLC_UNUSED( i_width );
++        VLC_UNUSED( i_height );
+     }
+ }
+ 

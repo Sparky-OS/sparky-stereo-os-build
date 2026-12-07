@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(cr3-preview LANGUAGES CXX)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui)
+find_package(KDcrawQt6 REQUIRED)
+add_executable(cr3-preview main.cpp)
+target_link_libraries(cr3-preview PRIVATE Qt6::Core Qt6::Gui KDcrawQt6)
