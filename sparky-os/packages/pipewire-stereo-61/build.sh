@@ -48,7 +48,7 @@ import os,pathlib,sys
 sys.path.insert(0,os.environ['TOOLKIT']+'/repo')
 import reproducible
 p=pathlib.Path(sys.argv[1]);date=reproducible.rfc2822(os.environ['SOURCE_DATE_EPOCH'])
-p.write_text('pipewire ('+os.environ['VERSION']+') unstable; urgency=medium\n\n  * Preserve negotiated multiview formats in the GStreamer adapter.\n  * Keep installed JACK examples on their exact PipeWire JACK sibling.\n  * Never take a param result as the completion of a link\'s or a node\'s pending work (a frozen screencast after a renegotiation).\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+date+'\n\n'+p.read_text())
+p.write_text('pipewire ('+os.environ['VERSION']+') unstable; urgency=medium\n\n  * Preserve negotiated multiview formats in the GStreamer adapter.\n  * Keep installed JACK examples on their exact PipeWire JACK sibling.\n  * Never take a param result as the completion of a link\'s or a node\'s pending work (a frozen screencast after a renegotiation).\n  * Ship the four files both architectures share as authored (Lean Code payload preservation plan), so the second architecture installs over Debian\'s twin pair (queue row 1119).\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+date+'\n\n'+p.read_text())
 PY
 cd source
 # Doxygen reads these sources for pipewire-doc (doc/Doxyfile.in, doc/meson.build): projected before the build, the
@@ -69,6 +69,20 @@ PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . "$LC_VERSION" \
     --preserve-source 'doc/examples/*.c' "$examples" --preserve-source 'src/examples/*.c' "$examples" \
     --preserve-source 'spa/examples/*.c' "$examples" --preserve-source 'spa/include/spa/*' "$headers" \
     --preserve-source 'src/pipewire/*.h' "$headers" "${definition_files[@]}"
+# Every architecture of these Multi-Arch: same packages ships these four files, and dpkg wants their bytes equal across
+# architectures. On a machine with Debian's twin pair, dpkg-stereo projects them and records the authored original, and
+# the edition dpkg's shared-file check then wants that original from our second architecture: shipped projected, it
+# stopped with "trying to overwrite shared" (queue row 1119; lean/LC-PACKAGES.md, files kept as their authors ship them).
+python3 - debian/sparky-lean-payload-preserve.json <<'PYPLAN'
+import json, sys
+why = ('every architecture of this Multi-Arch: same package ships it and dpkg compares their bytes; as authored it '
+       'matches what dpkg-stereo recorded for Debian\'s twin pair (queue row 1119)')
+plan = {'pipewire': ['/usr/lib/systemd/user/pipewire.service'], 'pipewire-jack': ['/usr/bin/pw-jack'],
+        'pipewire-v4l2': ['/usr/bin/pw-v4l2'], 'libspa-0.2-dev': ['/usr/include/spa-0.2/spa/utils/cleanup.h']}
+with open(sys.argv[1], 'w') as out:
+    json.dump({name: {path: why for path in paths} for name, paths in plan.items()}, out, indent=1, sort_keys=True)
+    out.write('\n')
+PYPLAN
 python3 "$TOOLKIT/repo/reproducible.py" normalize "$SOURCE_DATE_EPOCH" debian
 dpkg-buildpackage -us -uc -sa -j4
 cd "$OUT"

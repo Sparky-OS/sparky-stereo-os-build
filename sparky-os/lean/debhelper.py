@@ -7,6 +7,7 @@ Runtime, automatic dbgsym and generated HR archives all enter debian/files befor
 dpkg-genbuildinfo and dpkg-genchanges calculate their final checksums.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -38,6 +39,30 @@ def link_gate(built):
         raise
 
 
+PAYLOAD_PLAN = 'debian/sparky-lean-payload-preserve.json'
+
+
+def payload_plans(root, names):
+    """The source's payload preservation plans: {binary package: {installed pattern: reason}} in PAYLOAD_PLAN.
+    Each binary package named keeps those payload files exactly as built, with the reason in its lc1 manifest
+    (package.prepare). A Multi-Arch: same package whose file every architecture ships keeps it as authored there, so
+    dpkg compares the same bytes on every architecture (queue row 1119). Every named package must be built here."""
+    path = root / PAYLOAD_PLAN
+    if not path.exists():
+        return {}
+    plans = json.loads(path.read_text())
+    if not isinstance(plans, dict) or not plans or not all(
+            isinstance(name, str) and isinstance(plan, dict) and plan for name, plan in plans.items()):
+        raise ValueError(f'{PAYLOAD_PLAN}: maps binary package names to payload preservation plans '
+                         '({installed pattern: reason})')
+    for plan in plans.values():
+        package.preservation(plan)
+    unknown = sorted(set(plans) - set(names))
+    if unknown:
+        raise ValueError(f'{PAYLOAD_PLAN}: names packages this build does not make: ' + ', '.join(unknown))
+    return plans
+
+
 def build(root, provenance):
     controls = sorted(list((root / 'debian').glob('*/DEBIAN/control')) +
                       list((root / 'debian/.debhelper').glob('*/dbgsym-root/DEBIAN/control')))
@@ -48,6 +73,7 @@ def build(root, provenance):
     source_tree.require_generated(root, [control.parent.parent for control in controls])
     # the stereo imports this source stopped calling on purpose go into every archive's lc1 record, where the gates read them
     retired = linkcheck.declared_retirements(root)
+    plans = payload_plans(root, [package.identity(package.control(control.parent.parent))[0] for control in controls])
     built = []
     for control in controls:
         staging = control.parent.parent
@@ -56,7 +82,8 @@ def build(root, provenance):
         source_tree.restore_payload(root, staging, check_coverage=False)
         subprocess.run(['bash', str(provenance), '--tree', str(staging), '--source', str(root)], check=True)
         before = set(root.parent.glob('*.deb'))
-        release.build_tree(staging, root.parent, retired=None if name.endswith('-dbgsym') else retired)
+        release.build_tree(staging, root.parent, preserve=plans.get(name),
+                           retired=None if name.endswith('-dbgsym') else retired)
         outputs = sorted(set(root.parent.glob('*.deb')) - before)
         built += outputs
         files = root / 'debian/files'
