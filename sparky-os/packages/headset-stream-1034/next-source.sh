@@ -168,7 +168,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         version=6.7.4-1+stereo3d21
         series=(r1034-0010-TransmissionSearch-the-automatic-transmission-resolution-s-rule.patch
                 r1034-0011-VideoStream-calibrate-the-automatic-transmission-resolution-on-the-target.patch
-                r1034-0012-HeadsetChannel-while-the-transmission-search-measures-the-window-is-the-round-trip-s-size.patch)
+                r1034-0012-HeadsetChannel-while-the-transmission-search-measures-the-window-is-the-round-trip-s-size.patch
+                r1034-0013-krdp_headset_osd-keep-the-line-inside-the-headset-screen-s-width.patch)
         ours=("${series[@]}")
         # the person's transmission size is read through libkscreen +13 (its symbols carry the version); the line on the
         # headset's screen is a layer-shell overlay (Debian's layer-shell-qt)

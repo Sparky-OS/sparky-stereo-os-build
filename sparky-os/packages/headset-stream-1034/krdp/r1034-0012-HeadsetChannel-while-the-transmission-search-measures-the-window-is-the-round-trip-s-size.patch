@@ -1,7 +1,7 @@
 From 702a1c0e33d709294ae56cca4059c1c0424841bc Mon Sep 17 00:00:00 2001
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Mon, 7 Dec 2026 03:02:42 -0300
-Subject: [PATCH 3/3] HeadsetChannel: while the transmission search measures,
+Subject: [PATCH 3/4] HeadsetChannel: while the transmission search measures,
  the window is the round trip's size
 
 The headset channel's window starts at two frames and grows only by tries judged
