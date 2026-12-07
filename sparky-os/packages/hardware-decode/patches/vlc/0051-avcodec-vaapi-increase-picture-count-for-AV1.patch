@@ -1,0 +1,46 @@
+From: Thomas Guillem
+Date: Thu, 28 Nov 2024 13:59:31 +0100
+Subject: [PATCH] avcodec: vaapi: increase picture count for AV1
+Origin: backport, https://code.videolan.org/videolan/vlc/-/commit/9a22ccb72f83c144a678dad9b92b8750d7a46f0d
+Applied-Upstream: master, 9a22ccb72f83c144a678dad9b92b8750d7a46f0d
+Last-Update: 2026-12-06
+
+Ten extra pictures avoid a deadlock of the AV1 hardware decoder when playing
+and seeking (upstream's commit message holds the threads' backtraces).
+
+Backported to VLC 3.0.24 for VLC Stereo (queue row 642): VLC 4's VA module
+adds them through its configuration (cfg->extra_pictures); in 3.0 the picture
+pool is made by lavc_UpdateVideoFormat before the VA module opens, so the
+decoder adds the ten pictures for an AV1 film's VA-API format there, and takes
+them back when that format is not taken.
+---
+diff --git a/modules/codec/avcodec/video.c b/modules/codec/avcodec/video.c
+index 9fddc4a..16f8988 100644
+--- a/modules/codec/avcodec/video.c
++++ b/modules/codec/avcodec/video.c
+@@ -696,8 +696,17 @@ static int ffmpeg_OpenVa(decoder_t *p_dec, AVCodecContext *p_context,
+     }
+     const AVPixFmtDescriptor *dsc = av_pix_fmt_desc_get(hwfmt);
+     msg_Dbg(p_dec, "trying format %s", dsc ? dsc->name : "unknown");
++    /* Tested with ffmpeg @2d077f9, and few AV1 samples, 10 extra pictures are
++     * needed to avoid deadlocks when playing and seeking (9a22ccb72f). The
++     * picture pool is made here, before the VA module opens. */
++    const int extra_pictures =
++        hwfmt == AV_PIX_FMT_VAAPI && p_context->codec_id == AV_CODEC_ID_AV1 ? 10 : 0;
++    p_dec->i_extra_picture_buffers += extra_pictures;
+     if (lavc_UpdateVideoFormat(p_dec, p_context, hwfmt, swfmt))
++    {
++        p_dec->i_extra_picture_buffers -= extra_pictures;
+         return VLC_EGENERIC; /* Unsupported brand of hardware acceleration */
++    }
+ 
+     if (open_lock)
+         vlc_sem_post(open_lock);
+@@ -715,6 +724,7 @@ static int ffmpeg_OpenVa(decoder_t *p_dec, AVCodecContext *p_context,
+         picture_Release(test_pic);
+     if (va == NULL)
+     {
++        p_dec->i_extra_picture_buffers -= extra_pictures;
+         return VLC_EGENERIC; /* Unsupported codec profile or such */
+     }
+ 

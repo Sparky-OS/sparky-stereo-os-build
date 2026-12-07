@@ -1,0 +1,390 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 23:00:00 -0300
+Subject: [PATCH] EDITION ONLY: AV1 decoded by a GPU of the computer where one
+ has it, and said once in a session where none has it
+
+VLC 3.0.24 has upstream's hardware-only AV1 decoder (the avcodec submodule
+"ffmpeghw", priority 10001, above dav1d's 10000; Steve Lhomme, cd4d32f71b) but
+builds it for Windows only, so on Linux every AV1 film went to dav1d in
+software and nothing was said. Measured in the edition's rig (queue row 642,
+2026-12-06): a 1920x1080 AV1 film in VLC Stereo +stereo3d24 was decoded by
+dav1d on a computer whose RTX 3060 decodes AV1 (NVDEC), at 13 % of a core.
+
+- The hardware-only decoder is built on Linux too, as VLC 4 builds it
+  everywhere, with upstream's AV1 commits carried before this patch (0048 to
+  0051: Wassim Lalaoui's FindHwCapableDecoder and AV1 profile, Thomas
+  Guillem's VA-API capability check and ten extra pictures).
+- It also takes a film VLC's own modules cannot decode here when a copy path
+  can: with the automatic choice, where libmedia-gpu-route names a GPU's
+  decoder for the film (the players' GPU, or another GPU, said, as Decode on
+  another GPU allows), or with the person's explicit copying decoder; the
+  device must open first. VLC 3.0's VA-API module cannot draw NVIDIA's
+  surfaces (vaDeriveImage), and its VDPAU module, which takes AV1 through
+  FFmpeg's profile mapping, runs out of pictures ("hardware acceleration
+  picture allocation failed" for every frame, measured on the RTX 3060), so
+  VDPAU is not tried for AV1 and the RTX 3060 decodes AV1 by NVDEC and copies
+  the pictures back (patches 0044 to 0046).
+  Copying back is on by default (Daniel, 2026-12-06: "if a10 can do it, so
+  do any latter hardware").
+- Where no GPU of the computer decodes the film (libmedia-gpu-route 0.2.6,
+  media_gpu_route_decoder_told), the reason is logged for every film and
+  shown on the picture once in a VLC session ("decoding-said-once"), as VLC
+  Stereo's notices are (Daniel, 2026-11-07: "once per session"; applying it to
+  this sentence is the main session's reading); the other reasons stay with
+  each film. The interface logs whether it showed a notice or had shown it
+  already in this session. A film decoded in software for a choice of the person (copying
+  back or Decode on another GPU turned off) says so with that film, as before.
+- A hardware path the hardware-only decoder took and that does not start
+  in get_format (never seen, since the device is opened first) is logged,
+  and the decoders are loaded again with that decoder declining the film,
+  so dav1d decodes it: FFmpeg's native AV1 decoder has no software path. A
+  new sequence keeps the copy device of the one-thread hardware-only decoder.
+
+An explicit decoder choice of the person keeps its meaning.
+
+Assisted-by: Claude Opus 5.5
+---
+diff --git a/modules/codec/avcodec/video.c b/modules/codec/avcodec/video.c
+index 16f8988..366422d 100644
+--- a/modules/codec/avcodec/video.c
++++ b/modules/codec/avcodec/video.c
+@@ -91,6 +91,7 @@ struct decoder_sys_t
+     bool        b_direct_rendering;
+     bool        b_hw_copy;
+     bool        b_decoding_said;
++    bool        b_hw_only_failed; /* the hardware-only decoder took the film and its hardware did not start */
+     atomic_bool b_dr_failure;
+ 
+     /* Hack to force display of still pictures */
+@@ -813,14 +814,25 @@ static int ExtractAV1Profile(AVCodecContext *p_context, const es_format_t *fmt_i
+     return VLC_SUCCESS;
+ }
+ 
++#ifdef HAVE_MEDIA_GPU_ROUTE
++static bool HwOnlyCopies(decoder_t *, AVCodecContext *);
++#endif
++
+ int InitVideoHwDec( vlc_object_t *obj )
+ {
+-#ifdef _WIN32
++/* VLC 4 builds it everywhere; 3.0 only for Windows */
++#if defined(_WIN32) || defined(__linux__)
+     decoder_t *p_dec = container_of(obj, decoder_t, obj);
+ 
+     if (p_dec->fmt_in.i_codec != VLC_CODEC_AV1)
+         return VLC_EGENERIC;
+ 
++    /* it took this film once and its hardware did not start (HwOnlyFailed): the next decoder takes it */
++    vlc_object_t *input = p_dec->obj.parent;
++    if (input != NULL && var_Type(input, "avcodec-hw-only-failed") != 0
++     && var_GetBool(input, "avcodec-hw-only-failed"))
++        return VLC_EGENERIC;
++
+     decoder_sys_t *p_sys = calloc(1, sizeof(*p_sys));
+     if( unlikely(p_sys == NULL) )
+         return VLC_ENOMEM;
+@@ -850,11 +862,21 @@ int InitVideoHwDec( vlc_object_t *obj )
+ 
+     for( size_t i = 0; hwfmts[i] != AV_PIX_FMT_NONE; i++ )
+     {
++        /* VLC 3.0's VDPAU module takes AV1 through FFmpeg's profile mapping, and its pictures run out ("hardware
++         * acceleration picture allocation failed" for every frame, measured on an RTX 3060): AV1 on NVIDIA goes to
++         * NVDEC with copy-back (HwOnlyCopies) */
++        if (hwfmts[i] == AV_PIX_FMT_VDPAU)
++            continue;
+         if (ffmpeg_OpenVa(p_dec, p_context, hwfmts[i], p_context->sw_pix_fmt, src_desc, NULL) == VLC_SUCCESS)
+             // we have a matching hardware decoder
+             return VLC_SUCCESS;
+     }
+ 
++#ifdef HAVE_MEDIA_GPU_ROUTE
++    if (HwOnlyCopies(p_dec, p_context))
++        return VLC_SUCCESS;
++#endif
++
+     EndVideoDec(obj);
+     return VLC_EGENERIC;
+ failed:
+@@ -1744,11 +1766,16 @@ static picture_t *DecodeBlock( decoder_t *p_dec, block_t **pp_block, bool *error
+ 
+ static int DecodeVideo( decoder_t *p_dec, block_t *p_block )
+ {
++    /* the block goes to the decoders loaded again, untouched (HwOnlyFailed) */
++    if( p_dec->p_sys->b_hw_only_failed )
++        return VLCDEC_RELOAD;
+     block_t **pp_block = p_block ? &p_block : NULL;
+     picture_t *p_pic;
+     bool error = false;
+     while( ( p_pic = DecodeBlock( p_dec, pp_block, &error ) ) != NULL )
+         decoder_QueueVideo( p_dec, p_pic );
++    if( p_dec->p_sys->b_hw_only_failed )
++        return VLCDEC_SUCCESS;
+     return error ? VLCDEC_ECRITICAL : VLCDEC_SUCCESS;
+ }
+ 
+@@ -2016,8 +2043,11 @@ static int lavc_GetFrame(struct AVCodecContext *ctx, AVFrame *frame, int flags)
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+ /* Why this film is not decoded by the hardware decoder of the GPU chosen for players, in the person's language:
+  * written to the log and handed to the interface (the input's "decoding-said"), which shows it once on the picture.
+- * Nothing changes decoder or GPU without telling (Daniel, 2026-11-01: "either it works or not and the user must know"). */
+-static void SayDecoding(decoder_t *dec, const char *text)
++ * Nothing changes decoder or GPU without telling (Daniel, 2026-11-01: "either it works or not and the user must know").
++ * ONCE: no GPU of this computer decodes the film (libmedia-gpu-route 0.2.6), a fact of the computer and not a choice
++ * the person can change: logged for every film, and the interface shows it once in a VLC session (the input's
++ * "decoding-said-once"), as VLC Stereo's notices are shown. */
++static void SayDecoding(decoder_t *dec, const char *text, bool once)
+ {
+     decoder_sys_t *sys = dec->p_sys;
+     if (text == NULL || text[0] == '\0' || sys->b_decoding_said)
+@@ -2027,6 +2057,8 @@ static void SayDecoding(decoder_t *dec, const char *text)
+     vlc_object_t *input = dec->obj.parent;
+     if (input == NULL)
+         return;
++    var_Create(input, "decoding-said-once", VLC_VAR_BOOL);
++    var_SetBool(input, "decoding-said-once", once);
+     var_Create(input, "decoding-said", VLC_VAR_STRING);
+     var_SetString(input, "decoding-said", text);
+ }
+@@ -2034,11 +2066,12 @@ static void SayDecoding(decoder_t *dec, const char *text)
+ /* media_gpu_route_av() with the reason: the same source description (media-gpu-route-ffmpeg.h), asked once through
+  * media_gpu_route_decoder_said(), which gives the text media_gpu_route_av() only writes to the standard error. */
+ static int RouteDecoder(const AVCodecContext *ctx, enum AVPixelFormat format,
+-                        struct media_gpu_decoder *decoder, char *text, size_t size)
++                        struct media_gpu_decoder *decoder, char *text, size_t size, bool *no_gpu)
+ {
+     struct media_gpu_video video;
+     memset(&video, 0, sizeof(video));
+     text[0] = '\0';
++    *no_gpu = false;
+     switch (ctx->codec_id)
+     {
+         case AV_CODEC_ID_H264: video.codec = MEDIA_GPU_CODEC_H264; break;
+@@ -2067,9 +2100,73 @@ static int RouteDecoder(const AVCodecContext *ctx, enum AVPixelFormat format,
+     video.rgb = !!(desc->flags & AV_PIX_FMT_FLAG_RGB);
+     video.width = ctx->coded_width;
+     video.height = ctx->coded_height;
+-    int ret = media_gpu_route_decoder_said(&video, MEDIA_GPU_FRAMES_COPY, decoder, text, size);
++    int none = 0;
++    int ret = media_gpu_route_decoder_told(&video, MEDIA_GPU_FRAMES_COPY, decoder, text, size, &none);
++    *no_gpu = none != 0;
+     return ret == -2 ? 0 : ret;
+ }
++
++/* The hardware-only decoder (InitVideoHwDec) also takes a film that VLC's own modules cannot decode here but a copy
++ * path can: the automatic choice where libmedia-gpu-route names a GPU's decoder for it (the RTX 3060 decodes AV1 by
++ * NVDEC; VLC 3.0's VDPAU module has no AV1 and its VA-API module cannot draw NVIDIA's surfaces), or the person's
++ * explicit copying decoder; and the device must open. Otherwise it says why, and dav1d decodes the film. */
++static bool HwOnlyCopies(decoder_t *dec, AVCodecContext *ctx)
++{
++    char *wanted = var_InheritString(dec, "avcodec-hw");
++    enum AVHWDeviceType type = AV_HWDEVICE_TYPE_NONE;
++    struct media_gpu_decoder selection;
++    const char *node = NULL;
++    if (wanted && !strcmp(wanted, "any"))
++    {
++        char said[512];
++        bool no_gpu;
++        int selected = RouteDecoder(ctx, ctx->sw_pix_fmt, &selection, said, sizeof(said), &no_gpu);
++        if (selected > 0)
++        {
++            /* said by get_format when it is another GPU than the players' */
++            type = selection.backend == MEDIA_GPU_CUDA ? AV_HWDEVICE_TYPE_CUDA : AV_HWDEVICE_TYPE_VAAPI;
++            node = selection.device;
++        }
++        else if (selected == 0)
++            SayDecoding(dec, said[0] ? said : !media_gpu_route_copy_back() ? media_gpu_route_copy_back_off_text() : NULL,
++                        no_gpu);
++    }
++    else if (wanted && (!strcmp(wanted, "nvdec") || !strcmp(wanted, "cuda")))
++        type = AV_HWDEVICE_TYPE_CUDA;
++    else if (wanted && !strcmp(wanted, "vaapi"))
++        type = AV_HWDEVICE_TYPE_VAAPI;
++    free(wanted);
++    if (type == AV_HWDEVICE_TYPE_NONE)
++        return false;
++
++    bool configured = false;
++    const AVCodecHWConfig *config;
++    for (int i = 0; !configured && (config = avcodec_get_hw_config(ctx->codec, i)) != NULL; i++)
++        configured = config->device_type == type && (config->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX);
++    AVBufferRef *device = NULL;
++    if (!configured || av_hwdevice_ctx_create(&device, type, node, NULL, 0) < 0)
++    {
++        msg_Dbg(dec, "hardware-only decoder: no %s copy path", av_hwdevice_get_type_name(type));
++        return false;
++    }
++    av_buffer_unref(&device);
++    msg_Dbg(dec, "hardware-only decoder: the film is decoded by %s and copied back", av_hwdevice_get_type_name(type));
++    return true;
++}
++
++/* The hardware-only decoder took this film for a hardware path that did not start in get_format: never seen, since
++ * HwOnlyCopies opens the device first; FFmpeg's native AV1 decoder has no software path, so the next call asks the
++ * core to load the decoders again, and InitVideoHwDec then declines the film: dav1d takes it from the next block. */
++static void HwOnlyFailed(decoder_t *dec)
++{
++    msg_Err(dec, "the hardware decoder this film was taken for did not start: dav1d decodes it in software");
++    dec->p_sys->b_hw_only_failed = true;
++    vlc_object_t *input = dec->obj.parent;
++    if (input == NULL)
++        return;
++    var_Create(input, "avcodec-hw-only-failed", VLC_VAR_BOOL);
++    var_SetBool(input, "avcodec-hw-only-failed", true);
++}
+ #endif
+ 
+ /* A copy-back path also works when the output cannot import hardware surfaces. */
+@@ -2230,7 +2327,13 @@ no_reuse:
+     p_sys->level = p_context->level;
+ 
+     if (!can_hwaccel)
++    {
++#ifdef HAVE_MEDIA_GPU_ROUTE
++        if (p_sys->b_hardware_only)
++            HwOnlyFailed(p_dec);
++#endif
+         return swfmt;
++    }
+ 
+ #if (LIBAVCODEC_VERSION_MICRO >= 100) && !(LIBAVCODEC_VERSION_CHECK(57, 83, 101))
+     if (p_context->active_thread_type)
+@@ -2246,6 +2349,19 @@ no_reuse:
+      * A later unsupported format uses software until the decoder is reopened. */
+     if (p_context->hw_device_ctx)
+     {
++#ifdef HAVE_MEDIA_GPU_ROUTE
++        /* the hardware-only decoder (one thread) keeps its copy device for a new sequence: FFmpeg's native AV1
++         * decoder has no software path */
++        if (p_sys->b_hardware_only && p_sys->p_va == NULL
++         && (p_sys->pix_fmt == AV_PIX_FMT_CUDA || p_sys->pix_fmt == AV_PIX_FMT_VAAPI))
++            for (const enum AVPixelFormat *format = pi_fmt; *format != AV_PIX_FMT_NONE; format++)
++                if (*format == p_sys->pix_fmt)
++                {
++                    p_sys->b_hw_copy = true;
++                    post_mt(p_sys);
++                    return *format;
++                }
++#endif
+         post_mt(p_sys);
+         goto software;
+     }
+@@ -2261,6 +2377,7 @@ no_reuse:
+     char said[512] = "";
+     int selected = -1;
+     bool route_asked = false;
++    bool no_gpu = false;
+ #endif
+     if (any)
+         for (size_t i = 0; hwfmts[i] != AV_PIX_FMT_NONE; i++)
+@@ -2273,11 +2390,14 @@ no_reuse:
+             /* VLC's VDPAU module decodes on NVIDIA's GPU whatever GPU this output draws on, and in a Wayland window
+              * its pictures are copied back (vdpau_chroma): it is taken only where libmedia-gpu-route names an NVIDIA
+              * GPU's decoder for this film, which is the players' GPU or another GPU said, with copying back allowed */
++            /* not for AV1: see InitVideoHwDec */
++            if (hwfmt == AV_PIX_FMT_VDPAU && p_context->codec_id == AV_CODEC_ID_AV1)
++                continue;
+             if (hwfmt == AV_PIX_FMT_VDPAU)
+             {
+                 if (!route_asked)
+                 {
+-                    selected = RouteDecoder(p_context, swfmt, &selection, said, sizeof(said));
++                    selected = RouteDecoder(p_context, swfmt, &selection, said, sizeof(said), &no_gpu);
+                     route_asked = true;
+                 }
+                 if (selected <= 0 || selection.backend != MEDIA_GPU_CUDA)
+@@ -2292,7 +2412,7 @@ no_reuse:
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+             /* on another GPU than the one chosen for players: said (the page's "Decode on another GPU") */
+             if (hwfmt == AV_PIX_FMT_VDPAU)
+-                SayDecoding(p_dec, said);
++                SayDecoding(p_dec, said, false);
+ #endif
+             post_mt(p_sys);
+             return hwfmt;
+@@ -2303,13 +2423,14 @@ no_reuse:
+     unsigned copy_count = ARRAY_SIZE(copy_formats);
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+     if (any && !route_asked)
+-        selected = RouteDecoder(p_context, swfmt, &selection, said, sizeof(said));
++        selected = RouteDecoder(p_context, swfmt, &selection, said, sizeof(said), &no_gpu);
+     if (selected == 0)
+     {
+         post_mt(p_sys);
+         /* hardware formats were offered and neither VLC's own modules nor a copy took them */
+         if (any)
+-            SayDecoding(p_dec, said[0] ? said : !media_gpu_route_copy_back() ? media_gpu_route_copy_back_off_text() : NULL);
++            SayDecoding(p_dec, said[0] ? said : !media_gpu_route_copy_back() ? media_gpu_route_copy_back_off_text() : NULL,
++                        no_gpu);
+         goto software;
+     }
+     if (selected > 0)
+@@ -2321,7 +2442,7 @@ no_reuse:
+         device_node = selection.device;
+         msg_Dbg(p_dec, "Default decoder GPU: %s (%s)", selection.gpu.name, device_node);
+         /* another GPU than the one chosen for players: said (the page's "Decode on another GPU") */
+-        SayDecoding(p_dec, said);
++        SayDecoding(p_dec, said, false);
+     }
+ #endif
+     for (unsigned i = 0; i < copy_count; i++)
+@@ -2356,6 +2477,10 @@ no_reuse:
+ 
+     post_mt(p_sys);
+ software:
++#ifdef HAVE_MEDIA_GPU_ROUTE
++    if (p_sys->b_hardware_only)
++        HwOnlyFailed(p_dec);
++#endif
+     /* Fallback to default behaviour */
+     p_sys->pix_fmt = swfmt;
+     return swfmt;
+diff --git a/modules/gui/qt/input_manager.cpp b/modules/gui/qt/input_manager.cpp
+index 97fab20..0774ed7 100644
+--- a/modules/gui/qt/input_manager.cpp
++++ b/modules/gui/qt/input_manager.cpp
+@@ -38,6 +38,7 @@
+ #include <vlc_aout.h>           /* audio_output_t */
+ 
+ #include <QApplication>
++#include <QSet>
+ #include <QTimer>
+ #include <QFile>
+ #include <QDir>
+@@ -454,8 +455,17 @@ void InputManager::UpdatePosition()
+         TellDecodingSaid();
+ }
+ 
++/* The sentences of "decoding-said-once" shown in this VLC session */
++static QSet<QString> &DecodingToldThisSession()
++{
++    static QSet<QString> told;
++    return told;
++}
++
+ /* Why the film is decoded in software, or on another GPU than the one chosen for players, goes on the picture
+- * once: the decoder's "decoding-said", libmedia-gpu-route's words in the person's language */
++ * once: the decoder's "decoding-said", libmedia-gpu-route's words in the person's language. That no GPU of this
++ * computer decodes the film ("decoding-said-once") is shown once in a VLC session, as VLC Stereo's notices are; the
++ * decoder logs it for every film. */
+ void InputManager::TellDecodingSaid()
+ {
+     if( b_decoding_told || !hasInput() || var_Type( p_input, "decoding-said" ) == 0 )
+@@ -465,7 +475,17 @@ void InputManager::TellDecodingSaid()
+     {
+         b_decoding_told = true;
+         const QString said = qfu( psz_said );
+-        QTimer::singleShot( 1500, this, [this, said]() { ShowDecodingNotice( said ); } );
++        const bool once = var_Type( p_input, "decoding-said-once" ) != 0
++                       && var_GetBool( p_input, "decoding-said-once" );
++        if( !once || !DecodingToldThisSession().contains( said ) )
++        {
++            if( once )
++                DecodingToldThisSession().insert( said );
++            msg_Dbg( p_intf, "decoding notice shown on the picture%s", once ? ", once in this session" : "" );
++            QTimer::singleShot( 1500, this, [this, said]() { ShowDecodingNotice( said ); } );
++        }
++        else
++            msg_Dbg( p_intf, "decoding notice already shown in this session, not again" );
+     }
+     free( psz_said );
+ }

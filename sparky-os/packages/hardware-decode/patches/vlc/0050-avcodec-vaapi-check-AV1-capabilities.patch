@@ -1,0 +1,169 @@
+From: Thomas Guillem
+Date: Wed, 11 Dec 2024 16:46:21 +0100
+Subject: [PATCH] avcodec: vaapi: check AV1 capabilities
+Origin: backport, https://code.videolan.org/videolan/vlc/-/commit/b7519c87c4c60b992f4827784d0cf7c242d989da
+Applied-Upstream: master, b7519c87c4c60b992f4827784d0cf7c242d989da
+Last-Update: 2026-12-06
+
+Since the avcodec hw module used for AV1 won't fallback to software, you
+have to make sure vaapi can handle the AV1 profile.
+
+Backported to VLC 3.0.24 for VLC Stereo (queue row 642): CheckCodecConfig is
+upstream's; 3.0 maps every codec's VA profile in GetVaProfile, so AV1's two
+profiles and their depths (the mapping CheckCodecConfig makes) are added
+there, where the module took no AV1 film before; VLC 4's VA_CALL is private to
+vlc_vaapi.c in 3.0, so vaCreateSurfaces and vaDestroySurfaces are called as
+they are; the DRM build of the module, which does not call it, does not build it.
+---
+diff --git a/modules/codec/avcodec/vaapi.c b/modules/codec/avcodec/vaapi.c
+index 5a70868..23d7747 100644
+--- a/modules/codec/avcodec/vaapi.c
++++ b/modules/codec/avcodec/vaapi.c
+@@ -42,6 +42,7 @@
+ # include <va/va_drm.h>
+ #endif
+ #include <libavcodec/avcodec.h>
++#include <libavutil/pixdesc.h>
+ #if FF_API_STRUCT_VAAPI_CONTEXT
+ #include <libavcodec/vaapi.h>
+ #else
+@@ -129,6 +130,25 @@ static int GetVaProfile(AVCodecContext *ctx, const es_format_t *fmt,
+             return VLC_EGENERIC;
+         count = 10;
+         break;
++#if VA_CHECK_VERSION( 1, 8, 0 )
++    case AV_CODEC_ID_AV1:
++    {
++        /* the profiles and depths of b7519c87c4 (CheckCodecConfig below) */
++        const AVPixFmtDescriptor *sw_desc = av_pix_fmt_desc_get(ctx->sw_pix_fmt);
++        if (ctx->profile == AVPROFILE(AV1_MAIN))
++            i_profile = VAProfileAV1Profile0;
++        else if (ctx->profile == AVPROFILE(AV1_HIGH))
++            i_profile = VAProfileAV1Profile1;
++        else
++            return VLC_EGENERIC;
++        if (sw_desc != NULL && sw_desc->comp[0].depth == 10)
++            i_vlc_chroma = VLC_CODEC_VAAPI_420_10BPP;
++        else if (sw_desc == NULL || sw_desc->comp[0].depth != 8)
++            return VLC_EGENERIC;
++        count = 10;
++        break;
++    }
++#endif
+     default:
+         return VLC_EGENERIC;
+     }
+@@ -139,6 +159,92 @@ static int GetVaProfile(AVCodecContext *ctx, const es_format_t *fmt,
+     return VLC_SUCCESS;
+ }
+ 
++#if VA_CHECK_VERSION( 1, 8, 0 ) && !defined(VLC_VA_BACKEND_DRM)
++static int CheckCodecConfig(vlc_va_t *va, AVCodecContext *ctx, VADisplay va_dpy,
++                            const AVPixFmtDescriptor *sw_desc)
++{
++    assert(ctx->codec_id == AV_CODEC_ID_AV1);
++
++    if (sw_desc == NULL || sw_desc->nb_components < 2)
++        return VLC_EGENERIC;
++
++    int va_rt_format, vc_fourcc;
++    switch (sw_desc->comp[0].depth)
++    {
++        case 8:
++            va_rt_format = VA_RT_FORMAT_YUV420;
++            vc_fourcc = VA_FOURCC_NV12;
++            break;
++        case 10:
++            va_rt_format = VA_RT_FORMAT_YUV420_10BPP;
++            vc_fourcc = VA_FOURCC_P010;
++            break;
++        default:
++            return VLC_EGENERIC;
++    }
++
++    VAProfile profile;
++    switch (ctx->profile)
++    {
++        case AVPROFILE(AV1_MAIN):
++            profile = VAProfileAV1Profile0;
++            break;
++        case AVPROFILE(AV1_HIGH):
++            profile = VAProfileAV1Profile1;
++            break;
++        default:
++            return VLC_EGENERIC;
++    }
++
++    VAConfigID config_id = VA_INVALID_ID;
++    VASurfaceID render_target = VA_INVALID_ID;
++    VAContextID context_id = VA_INVALID_ID;
++
++    config_id = vlc_vaapi_CreateConfigChecked(VLC_OBJECT(va), va_dpy, profile,
++                                              VAEntrypointVLD, 0);
++    if (config_id == VA_INVALID_ID)
++        goto error;
++
++    VASurfaceAttrib fourcc_attribs[1] = {
++        {
++            .type = VASurfaceAttribPixelFormat,
++            .flags = VA_SURFACE_ATTRIB_SETTABLE,
++            .value.type    = VAGenericValueTypeInteger,
++            .value.value.i = vc_fourcc,
++        }
++    };
++
++    /* VA_CALL of VLC 4 is private to vlc_vaapi.c in 3.0 */
++    VAStatus status = vaCreateSurfaces(va_dpy, va_rt_format, ctx->coded_width,
++                                       ctx->coded_height, &render_target, 1,
++                                       fourcc_attribs, 1);
++    if (status != VA_STATUS_SUCCESS)
++    {
++        msg_Err(va, "vaCreateSurfaces: %s", vaErrorStr(status));
++        render_target = VA_INVALID_ID;
++        goto error;
++    }
++
++    context_id = vlc_vaapi_CreateContext(VLC_OBJECT(va), va_dpy, config_id,
++                                         ctx->coded_width, ctx->coded_height,
++                                         VA_PROGRESSIVE, &render_target, 1);
++
++error:
++    if (render_target != VA_INVALID_ID)
++        vaDestroySurfaces(va_dpy, &render_target, 1);
++
++    if (config_id != VA_INVALID_ID)
++        vlc_vaapi_DestroyConfig(VLC_OBJECT(va), va_dpy, config_id);
++
++    if (context_id != VA_INVALID_ID)
++    {
++        vlc_vaapi_DestroyContext(VLC_OBJECT(va), va_dpy, context_id);
++        return VLC_SUCCESS;
++    }
++    return VLC_EGENERIC;
++}
++#endif
++
+ #ifndef VLC_VA_BACKEND_DRM
+ 
+ static int Get(vlc_va_t *va, picture_t *pic, uint8_t **data)
+@@ -170,7 +276,6 @@ static int Create(vlc_va_t *va, AVCodecContext *ctx, const AVPixFmtDescriptor *d
+                   enum PixelFormat pix_fmt,
+                   const es_format_t *fmt, picture_sys_t *p_sys)
+ {
+-    VLC_UNUSED(desc);
+     if (pix_fmt != AV_PIX_FMT_VAAPI || p_sys == NULL)
+         return VLC_EGENERIC;
+ 
+@@ -197,6 +302,12 @@ static int Create(vlc_va_t *va, AVCodecContext *ctx, const AVPixFmtDescriptor *d
+     if (GetVaProfile(ctx, fmt, &i_profile, &i_vlc_chroma, &count) != VLC_SUCCESS)
+         goto error;
+ 
++#if VA_CHECK_VERSION( 1, 8, 0 )
++    if (ctx->codec_id == AV_CODEC_ID_AV1
++     && CheckCodecConfig(va, ctx, va_dpy, desc) != VLC_SUCCESS)
++        goto error;
++#endif
++
+     sys = malloc(sizeof *sys);
+     if (unlikely(sys == NULL))
+     {

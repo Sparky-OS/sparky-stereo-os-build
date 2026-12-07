@@ -81,6 +81,18 @@ static const char *const texts[][10] = {
         "正在以软件解码：此视频的转换需要内存中的解码画面，而从 GPU 复制回来的功能已关闭。要改为复制回来，请在“系统设置 > 图形”中打开“将解码的视频复制回来”，或在播放器中选择会复制的解码器。",
         "正在以軟體解碼：此影片的轉換需要記憶體中的解碼畫面，而從 GPU 複製回來的功能已關閉。要改為複製回來，請在「系統設定 > 圖形」中開啟「將解碼的視訊複製回來」，或在播放器中選擇會複製的解碼器。",
     },
+    [MEDIA_GPU_TEXT_NO_GPU] = {
+        "No GPU of this computer can decode this %s video in hardware, so it is decoded in software.",
+        "Żaden procesor graficzny tego komputera nie może sprzętowo dekodować tego wideo %s, więc jest ono dekodowane programowo.",
+        "Nenhuma GPU deste computador consegue decodificar este vídeo %s em hardware, então ele é decodificado em software.",
+        "Aucun GPU de cet ordinateur ne peut décoder matériellement cette vidéo %s : elle est donc décodée par logiciel.",
+        "Keine GPU dieses Computers kann dieses %s-Video in Hardware dekodieren, daher wird es in Software dekodiert.",
+        "Ninguna GPU de este equipo puede decodificar este vídeo %s por hardware, así que se decodifica por software.",
+        "このコンピューターのGPUはどれもこの %s 動画をハードウェアでデコードできないため、ソフトウェアでデコードします。",
+        "이 컴퓨터의 어떤 GPU도 이 %s 동영상을 하드웨어로 디코딩할 수 없어 소프트웨어로 디코딩합니다.",
+        "此计算机没有任何 GPU 能以硬件解码此 %s 视频，因此以软件解码。",
+        "此電腦沒有任何 GPU 能以硬體解碼此 %s 影片，因此以軟體解碼。",
+    },
 };
 
 const char *media_gpu_route_language(void)
@@ -111,6 +123,23 @@ const char *media_gpu_route_language(void)
         return "en";
     }
     return "en";
+}
+
+const char *media_gpu_codec_name(enum media_gpu_codec codec)
+{
+    switch (codec) {
+    case MEDIA_GPU_CODEC_H264: return "H.264";
+    case MEDIA_GPU_CODEC_HEVC: return "HEVC";
+    case MEDIA_GPU_CODEC_VP8: return "VP8";
+    case MEDIA_GPU_CODEC_VP9: return "VP9";
+    case MEDIA_GPU_CODEC_AV1: return "AV1";
+    case MEDIA_GPU_CODEC_MPEG1: return "MPEG-1";
+    case MEDIA_GPU_CODEC_MPEG2: return "MPEG-2";
+    case MEDIA_GPU_CODEC_MPEG4: return "MPEG-4 Part 2";
+    case MEDIA_GPU_CODEC_VC1: return "VC-1";
+    case MEDIA_GPU_CODEC_MJPEG: return "Motion JPEG";
+    default: return "";
+    }
 }
 
 const char *media_gpu_route_copy_back_off_text(void)

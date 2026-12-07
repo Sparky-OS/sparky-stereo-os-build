@@ -13,7 +13,7 @@ static const char *const codecs[] = {
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: media-gpu-route-query [--capabilities | --players | --decoder CODEC PROFILE BITS WIDTHxHEIGHT copy|import]\n");
+    fprintf(stderr, "usage: media-gpu-route-query [--capabilities | --players | --gpus VENDOR | --decoder CODEC PROFILE BITS WIDTHxHEIGHT copy|import]\n");
     return 2;
 }
 
@@ -52,14 +52,15 @@ static int decoder(char **argv)
         return usage();
     struct media_gpu_decoder choice;
     char said[1024];
-    int result = media_gpu_route_decoder_said(&video, frames, &choice, said, sizeof(said));
+    int none = 0;
+    int result = media_gpu_route_decoder_told(&video, frames, &choice, said, sizeof(said), &none);
     if (said[0])
         fprintf(stderr, "media-gpu-route: %s\n", said);
     if (result > 0)
         printf("result=hardware backend=%s device=%s gpu=%s\n", choice.backend == MEDIA_GPU_CUDA ? "cuda" : "vaapi",
                choice.device, choice.gpu.name);
     else
-        printf("result=%s\n", result == -2 ? "unresolved" : result ? "unknown" : "software");
+        printf("result=%s%s\n", result == -2 ? "unresolved" : result ? "unknown" : "software", none ? " no-gpu" : "");
     return 0;
 }
 
@@ -77,6 +78,14 @@ int main(int argc, char **argv)
             printf("players=%s vendor=%04x device=%04x name=%s\n", gpu.render_node, gpu.vendor_id, gpu.device_id, gpu.name);
         else
             printf("players=%s\n", result == -2 ? "unresolved" : "none");
+        return 0;
+    }
+    if (argc == 3 && !strcmp(argv[1], "--gpus")) {
+        char *end;
+        unsigned long vendor = strtoul(argv[2], &end, 16);
+        if (*end || vendor > 0xffff)
+            return usage();
+        printf("gpus=%d\n", media_gpu_route_gpus((uint32_t)vendor));
         return 0;
     }
     if (argc == 7 && !strcmp(argv[1], "--decoder"))

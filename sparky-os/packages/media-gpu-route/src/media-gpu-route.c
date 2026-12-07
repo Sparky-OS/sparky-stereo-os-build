@@ -446,10 +446,23 @@ static int supports(const struct media_gpu_video *video, const struct media_gpu_
     return media_gpu_vaapi_supports(video, route);
 }
 
-int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media_gpu_frames frames,
-                                 struct media_gpu_decoder *decoder, char *text, size_t size)
+/* No GPU of this computer decodes the video in hardware: said, naming its codec (0.2.6) */
+static int no_gpu(const struct media_gpu_video *video, char *text, size_t size, int *none)
+{
+    char message[1024];
+    snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_NO_GPU), media_gpu_codec_name(video->codec));
+    say(text, size, message);
+    if (none)
+        *none = 1;
+    return 0;
+}
+
+static int decoder_said(const struct media_gpu_video *video, enum media_gpu_frames frames,
+                        struct media_gpu_decoder *decoder, char *text, size_t size, int *none)
 {
     say(text, size, "");
+    if (none)
+        *none = 0;
     if (!video || !decoder)
         return -1;
     memset(decoder, 0, sizeof(*decoder));
@@ -461,12 +474,14 @@ int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media
         || video->width <= 0 || video->height <= 0)
         return -1;
     if (video->rgb || video->components != 3 || video->bits < 8 || video->bits > 12)
-        return 0;
+        return no_gpu(video, text, size, none);
     char message[1024];
-    if (frames == MEDIA_GPU_FRAMES_COPY) {
+    {
         /* The players' GPU is found without opening any GPU and asked first; another GPU is opened only when it
          * cannot decode the video and the person allows Decode on another GPU (0.2.5): a film the players' GPU
-         * decodes wakes no other GPU. */
+         * decodes wakes no other GPU. Since 0.2.7 a caller that imports the decoded surfaces asks the same way: its
+         * renderer is on the players' GPU, which the session started it on (Qt Multimedia's players had every GPU
+         * opened through the graphics stack's list, media_gpu_routes). */
         struct media_gpu_card *cards = NULL;
         int count = media_gpu_cards(&cards);
         int index = players_card(cards, count, text, size);
@@ -492,6 +507,12 @@ int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media
                 /* a driver that does not answer is never taken for "decodes it", nor for another GPU's turn */
                 return supported == 0 ? 0 : -2;
             }
+            /* another GPU's surfaces cannot be imported by a renderer on the players' GPU: they are copied, which
+             * the person may have turned off (0.2.7) */
+            if (frames == MEDIA_GPU_FRAMES_IMPORT && !media_gpu_route_copy_back()) {
+                say(text, size, media_gpu_route_copy_back_off_text());
+                return 0;
+            }
             struct media_gpu_route *routes = NULL;
             int listed = media_gpu_routes(&routes);
             int unknown = supported < 0;
@@ -510,7 +531,7 @@ int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media
                 unknown |= other < 0;
             }
             free(routes);
-            return unknown ? -1 : 0;
+            return unknown ? -1 : no_gpu(video, text, size, none);
         }
         free(cards);
         /* none chosen (no page, no launch choice), or a launch choice Mesa's own order resolves: that order */
@@ -530,7 +551,30 @@ int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media
         unknown |= supported < 0;
     }
     free(routes);
-    return unknown || !count ? -1 : 0;
+    return unknown || !count ? -1 : no_gpu(video, text, size, none);
+}
+
+int media_gpu_route_gpus(uint32_t vendor_id)
+{
+    struct media_gpu_card *cards = NULL;
+    int count = media_gpu_cards(&cards);
+    int found = 0;
+    for (int i = 0; i < count; i++)
+        found += !vendor_id || cards[i].route.vendor_id == vendor_id;
+    free(cards);
+    return found;
+}
+
+int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media_gpu_frames frames,
+                                 struct media_gpu_decoder *decoder, char *text, size_t size)
+{
+    return decoder_said(video, frames, decoder, text, size, NULL);
+}
+
+int media_gpu_route_decoder_told(const struct media_gpu_video *video, enum media_gpu_frames frames,
+                                 struct media_gpu_decoder *decoder, char *text, size_t size, int *none)
+{
+    return decoder_said(video, frames, decoder, text, size, none);
 }
 
 int media_gpu_route_decoder_frames(const struct media_gpu_video *video, enum media_gpu_frames frames,

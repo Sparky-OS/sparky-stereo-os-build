@@ -34,7 +34,10 @@ check "in Traditional Chinese" "$(copy LANG=zh_TW.UTF-8 >/dev/null; grep -c '無
 check "a GPU chosen at launch: the page is not asked" "$(copy DRI_PRIME=1)" "result=unknown"
 check "copying back turned off: software, the page not asked" "$(env PATH="$T/bin" XDG_CONFIG_HOME="$T/none" XDG_CONFIG_DIRS="$T/none" MEDIA_GPU_ROUTE_COPY_BACK=false "$QUERY" --decoder h264 100 8 1920x1080 copy 2>/dev/null)" "result=software"
 check "copying back by default: the page is asked" "$(env PATH="$T/bin" XDG_CONFIG_HOME="$T/none" XDG_CONFIG_DIRS="$T/none" "$QUERY" --decoder h264 100 8 1920x1080 copy 2>/dev/null)" "result=unresolved"
-check "an importing caller: the page is not asked" "$(run "$QUERY" --decoder h264 100 8 1920x1080 import 2>/dev/null)" "result=unknown"
+# 0.2.7: an importing caller's renderer is on the players' GPU, so the page is asked for it too, and a choice that
+# cannot be resolved is said and decodes on no other GPU
+check "an importing caller: the page is asked, unresolved" "$(run "$QUERY" --decoder h264 100 8 1920x1080 import 2>"$T/err")" "result=unresolved"
+has "an importing caller, unresolved: said" "$T/err" "could not be resolved"
 # the 0.2 entry point that MLT and VLC call: software, never another GPU (-1 sends them to the default route)
 check "0.2 entry point, unresolved: software" "$(run "$OLDAPI" 2>"$T/err")" "result=0"
 has "0.2 entry point, unresolved: said on stderr" "$T/err" "media-gpu-route: the GPU chosen for players in System Settings, Graphics could not be resolved"

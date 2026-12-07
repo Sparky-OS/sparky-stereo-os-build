@@ -1,3 +1,42 @@
+media-gpu-route (0.2.7) unstable; urgency=medium
+
+  * A caller that imports the decoded surfaces asks the players' GPU first,
+    as a copying caller has since 0.2.5 (queue row 642): before, it listed
+    the GPUs through Vulkan, whose device list opens every GPU, so Qt
+    Multimedia's players (Bino, Dragon Player) held the other card's files
+    for a film decoded on the players' card. Another GPU is asked only when
+    the players' GPU cannot decode the video and both Decode on another GPU
+    and copying back are allowed (its surfaces reach the renderer as a
+    copy), and that is said. With no page and no launch choice the graphics
+    stack's order stays.
+  * media_gpu_route_gpus counts the GPUs of a vendor from the kernel's
+    sysfs, opening none, so a program can ask which kinds of hardware
+    decoder it may offer without waking a sleeping GPU (Qt Multimedia's
+    start-up check); media-gpu-route-query --gpus VENDOR prints it. The new
+    symbol raises the shlibs minimum to 0.2.7.
+  * tests/graphics-page.sh: the importing caller decodes on the GPU the
+    page names and opens no other GPU; counting opens no GPU.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 06 Dec 2026 23:55:00 +0000
+
+media-gpu-route (0.2.6) unstable; urgency=medium
+
+  * A video no GPU of this computer can decode in hardware is said,
+    naming its codec, in the edition's ten languages: "No GPU of this
+    computer can decode this AV1 video in hardware, so it is decoded in
+    software." (queue row 642). Before, the answer was software with no
+    text, so a player decoded such a video in software and said nothing
+    (VLC Stereo with an AV1 film on a computer whose GPUs have no AV1
+    decoder). media_gpu_route_decoder_said gives the text; the new
+    media_gpu_route_decoder_told gives the same answer and tells this case
+    apart from a choice the person made, so a player says it once in a
+    session and logs it for every video. media-gpu-route-query --decoder
+    prints "no-gpu" after its software result. Tests: no-gpu-text (the
+    ten languages, the codec names) and no-gpu (a 14-bit H.264 video on
+    every computer, an AV1 video with AV1=1 where no GPU decodes it).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 06 Dec 2026 22:30:00 +0000
+
 media-gpu-route (0.2.5) unstable; urgency=medium
 
   * Knowing which GPU players use opens no other GPU (queue row 642, found
