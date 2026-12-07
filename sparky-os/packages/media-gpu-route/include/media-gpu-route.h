@@ -119,6 +119,22 @@ int media_gpu_route_gpus(uint32_t vendor_id);
  * GPU's name, struct media_gpu_route's name) or, when GPU_NAME is NULL or empty, no GPU. A failure, not a fact of the
  * computer: a player says it every time it happens. Return the length written; 0 when TEXT is NULL or SIZE 0. */
 int media_gpu_route_not_started_text(const char *gpu_name, char *text, size_t size);
+/* 0.2.9. What a player says about how a video is decoded where the outcome was not this library's answer, so that the
+ * player keeps no copy of a sentence: MEDIA_GPU_SAID_NOT_STARTED, the hardware decoder it was given did not start (as
+ * media_gpu_route_not_started_text); MEDIA_GPU_SAID_NOT_ASKED, the players' GPU (GPU_NAME) could not be asked what it
+ * decodes, so the video is decoded in software, on no other GPU; MEDIA_GPU_SAID_OTHER_GPU, the player decoded it on
+ * another GPU (GPU_NAME, see media_gpu_route_other_gpu_name) of its own accord; MEDIA_GPU_SAID_FEWER_BITS, the hardware
+ * decoder (on GPU_NAME, or unnamed) would give fewer bits per colour than the video has, so it is decoded in software.
+ * Written into TEXT (at most SIZE bytes, in the person's language). A failure or a choice, said with each video.
+ * Return the length written; 0 when TEXT is NULL, SIZE 0, WHAT unknown, or the sentence needs a GPU's name and
+ * GPU_NAME is NULL or empty (NOT_ASKED, OTHER_GPU). */
+enum media_gpu_said { MEDIA_GPU_SAID_NOT_STARTED, MEDIA_GPU_SAID_NOT_ASKED, MEDIA_GPU_SAID_OTHER_GPU, MEDIA_GPU_SAID_FEWER_BITS };
+int media_gpu_route_said_text(enum media_gpu_said what, const char *gpu_name, char *text, size_t size);
+/* 0.2.9. The name (as the Graphics page names it) of the first GPU of this vendor (a PCI vendor id; 0 for any) that is
+ * not the GPU players use, for a decoder a player opened on that vendor's default device of its own accord. Read from
+ * the kernel's sysfs: no GPU is opened. Return 1 with NAME filled (at most SIZE bytes), 0 when there is none or it has
+ * no name. */
+int media_gpu_route_other_gpu_name(uint32_t vendor_id, char *name, size_t size);
 /* Whether a Vulkan renderer on this GPU can import decoded surfaces without a
  * copy: dma-buf memory (VK_EXT_external_memory_dma_buf) laid out by DRM format
  * modifiers (VK_EXT_image_drm_format_modifier), which libplacebo requires.
