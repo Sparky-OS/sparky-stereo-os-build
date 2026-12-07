@@ -7,6 +7,8 @@
 # KPipeWire NEXT=14: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d13.
 # KPipeWire NEXT=15: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d14 (stage folder kpipewire14).
 # KRdp NEXT=17: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d16.
+# KPipeWire NEXT=16: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d15 (stage folder kpipewire15).
+# KRdp NEXT=18: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d17 (stage folder krdp17).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -84,6 +86,28 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'Ask the stream for the panel'"'"'s size as its canvas for an app that takes one size; for an app that takes any size ask nothing, so the compositor sends the transmission size Display Settings gives the screen, never above the panel (row 1034).'
                'Depend on KPipeWire +stereo3d15 and KWin +stereo3d73 (row 1034).')
         ;;
+    kpipewire:16)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d15.dsc"
+        sha=36accb94b9cfd651980bc8f0e562fbdfa629fb4de482599686fef1f3bc7f440d
+        version=6.7.4-1+stereo3d16
+        series=(r1034-0007-PipeWireSourceStream-report-buffers-that-carry-no-memory.patch)
+        ours=("${series[@]}")
+        control=()
+        items=('Report a stream whose buffers carry no memory once, after about a second, instead of a warning for every frame, so its owner can tell the person (row 1034).')
+        ;;
+    krdp:18)
+        dsc="$base/krdp_6.7.4-1+stereo3d17.dsc"
+        sha=64e9256481c4ff044485dcb88a9333cd63bee47877df23c56b80155da3dfa37c
+        version=6.7.4-1+stereo3d18
+        series=(r1034-0006-VideoStream-tell-the-person-when-the-encoder-gets-no-picture.patch)
+        ours=("${series[@]}")
+        # the report of buffers without memory comes from KPipeWire +16
+        control=('Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d15), ${misc:Depends},|Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d16), ${misc:Depends},')
+        # the person is told through the problems engine: LOCAL3 to LOCAL5 join the catalogue, in ten languages
+        catalogue_add=1
+        items=('When the encoder gets no picture, make the stream again once and tell the person; a second stop within 30 s ends the session with the reason, never a still picture (row 1034).'
+               'Depend on KPipeWire +stereo3d16 (row 1034).')
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
@@ -116,6 +140,22 @@ if text.count(before) != 1:
 open(path, 'w').write(text.replace(before, after))
 PY
     done
+fi
+if [[ ${catalogue_add:-0} = 1 ]]; then
+    mkdir -p "$overlay/catch-capability-lang"
+    for lang in "$here/$SOURCE/catch-capability-lang-add"/*; do
+        cat "$work/base/debian/catch-capability-lang/${lang##*/}" "$lang" > "$overlay/catch-capability-lang/${lang##*/}"
+    done
+    cp "$work/base/debian/rules" "$overlay/rules"
+    python3 - "$overlay/rules" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+before = '--subject LOCAL1=LOCAL2\n'
+if text.count(before) != 1:
+    sys.exit('debian/rules has not exactly one catalogue line ending in --subject LOCAL1=LOCAL2')
+open(path, 'w').write(text.replace(before, '--subject LOCAL1=LOCAL2 --subject LOCAL3=LOCAL4,LOCAL5\n'))
+PY
 fi
 item_args=()
 for item in "${items[@]}"; do item_args+=(--item "$item"); done
