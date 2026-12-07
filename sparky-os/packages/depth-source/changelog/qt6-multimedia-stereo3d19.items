@@ -1,0 +1,5 @@
+A video's depth map kept in software is said (queue row 642, patch 0053). A video with an H.265 depth layer is decoded in software when its depth pictures are asked for, since no hardware decoder outputs them, and nothing said so. The format callback now sets libmedia-gpu-route's sentence, shown once in a session as a fact of the computer.
+
+A GPU that did not answer is said (queue row 642, patch 0053). Where the route library could not ask a GPU what it decodes and none of the plugin's own devices then took the video, the plugin said nothing unless a players' GPU was known, and then named that GPU even when another GPU's driver was the one that did not answer. It now says the library's sentence for that answer: the players' GPU could not be asked, another GPU's driver did not answer, or no hardware decoder of this computer took the video.
+
+Build-Depends and Depends on libmedia-gpu-route 0.2.10 (media_gpu_route_unanswered_text, MEDIA_GPU_SAID_DEPTH_MAP).

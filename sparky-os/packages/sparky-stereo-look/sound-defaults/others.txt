@@ -1,0 +1,6 @@
+# Sound types neither Elisa nor VLC Stereo plays that another program with a window on the image does (queue row 642),
+# measured as elisa.txt is: TYPE, the program's desktop file, the samples.
+# DSD: Elisa and VLC Stereo 3.0.24 play nothing (VLC says "could not identify codec" for DSF and nothing for DFF);
+# Haruna plays both with its window; mpv plays them with no window.
+audio/x-dff	org.kde.haruna.desktop	dsd.dff
+audio/x-dsf	org.kde.haruna.desktop	dsd.dsf

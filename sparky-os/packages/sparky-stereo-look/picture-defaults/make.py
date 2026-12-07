@@ -7,6 +7,8 @@
 # are Daniel's, 2026-10-24) and types the file already gives to a program by another recorded line (the stereo types and
 # the drawings of the Stereo Model Viewer). Gwenview's own desktop file lists 29 types only, so each type is added to
 # Gwenview ([Added Associations]) and made its default ([Default Applications]), as the File Associations page writes them.
+# The file holds one made block of each kind (KINDS: these pictures, then sound-defaults/make.py's sounds) in each of the
+# two groups, right after the group's header and in that order, so each script rewrites only its own blocks.
 # Usage: make.py [--check] [MIMEAPPS] [READERS]   --check: exit 1 when MIMEAPPS is not what READERS gives (nothing written)
 #        make.py --canonical READERS ALIASES TYPES SUBCLASSES   print READERS (media-probe --readers) by the MIME
 #            database's own names, from the image's /usr/share/mime/aliases, types and subclasses
@@ -19,6 +21,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VIEWER = "org.kde.gwenview.desktop"
 BEGIN = "# BEGIN picture defaults: made by picture-defaults/make.py from picture-defaults/readers.txt; do not edit by hand"
 END = "# END picture defaults"
+KINDS = ["picture", "sound"]
+DEFAULTS = "[Default Applications]"
+ADDED = "[Added Associations]"
 
 
 def read_readers(path):
@@ -51,14 +56,22 @@ def canonical(readers, aliases_path, types_path, subclasses_path=None):
             sorted(n for n in names if n not in known) + sorted(n for n in names if n in containers))
 
 
-def own_lines(text):
-    """The file without the made blocks, and the types it gives to a program outside them."""
+def block_kind(line):
+    """The kind of a made block a line begins ("# BEGIN sound defaults: ..." gives "sound"), or None."""
+    parts = line.split()
+    if line.startswith("# BEGIN ") and len(parts) > 3 and parts[3].rstrip(":") == "defaults" and parts[2] in KINDS:
+        return parts[2]
+    return None
+
+
+def own_lines(text, begin=BEGIN, end=END):
+    """The file without the made blocks between begin and end, and the types it gives to a program outside them."""
     kept, given, inside = [], {}, False
     for line in text.splitlines():
-        if line == BEGIN:
+        if line == begin:
             inside = True
             continue
-        if line == END:
+        if line == end:
             inside = False
             continue
         if inside:
@@ -69,6 +82,24 @@ def own_lines(text):
     return kept, given
 
 
+def place(kept, kind, begin, end, defaults, added):
+    """kept (a file without this kind's blocks) with its block in each group: after the group's header and after the
+    blocks of the kinds before it in KINDS. The [Added Associations] group is added at the end when the file has none."""
+    out = list(kept)
+    while out and out[-1] == "":
+        out.pop()
+    if ADDED not in out:
+        out += ["", ADDED]
+    for header, lines in ((DEFAULTS, defaults), (ADDED, added)):
+        if header not in out:
+            raise SystemExit(f"make.py: no {header} group in the file")
+        i = out.index(header) + 1
+        while i < len(out) and block_kind(out[i]) and KINDS.index(block_kind(out[i])) < KINDS.index(kind):
+            i = out.index(f"# END {block_kind(out[i])} defaults", i) + 1
+        out[i:i] = [begin] + lines + [end]
+    return "\n".join(out) + "\n"
+
+
 def picture_types(readers, given):
     return [t for t in readers if not t.startswith("video/") and t not in given]
 
@@ -76,23 +107,9 @@ def picture_types(readers, given):
 def make(text, readers):
     kept, given = own_lines(text)
     types = picture_types(readers, given)
-    while kept and kept[-1] == "":
-        kept.pop()
-    out, done = [], False
-    for line in kept:
-        out.append(line)
-        if line == "[Default Applications]" and not done:
-            out.append(BEGIN)
-            out += [f"{t}={VIEWER}" for t in types]
-            out.append(END)
-            done = True
-    if not done:
-        raise SystemExit("make.py: no [Default Applications] group in the file")
-    out += ["", BEGIN, "# Gwenview is added to every picture type its readers show (its desktop file lists 29), so the defaults above",
-            "# name a program that takes the type.", "[Added Associations]"]
-    out += [f"{t}={VIEWER};" for t in types]
-    out.append(END)
-    return "\n".join(out) + "\n", types
+    added = ["# Gwenview is added to every picture type its readers show (its desktop file lists 29), so the defaults above",
+             "# name a program that takes the type."] + [f"{t}={VIEWER};" for t in types]
+    return place(kept, "picture", BEGIN, END, [f"{t}={VIEWER}" for t in types], added), types
 
 
 def main(argv):
@@ -108,8 +125,6 @@ def main(argv):
     readers = args[1] if len(args) > 1 else os.path.join(HERE, "readers.txt")
     with open(mimeapps, encoding="utf-8") as f:
         text = f.read()
-    if "[Added Associations]" in own_lines(text)[0]:
-        raise SystemExit("make.py: the file has an [Added Associations] group of its own; merge it by hand first")
     new, types = make(text, read_readers(readers))
     if check:
         if new != text:

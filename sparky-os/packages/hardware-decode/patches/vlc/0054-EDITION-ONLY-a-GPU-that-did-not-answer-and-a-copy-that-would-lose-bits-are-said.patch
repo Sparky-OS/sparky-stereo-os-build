@@ -1,0 +1,123 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 00:03:26 -0300
+Subject: [PATCH] EDITION ONLY: a GPU that did not answer and a copy that would
+ lose bits are said on the picture
+
+Two outcomes of the decoder's choice still went to software with nothing
+on the picture. Where libmedia-gpu-route could not ask a GPU what it
+decodes (its answer -1), VLC tried its own modules and the copy paths and,
+when none took the film, decoded it in software in silence; the hardware-
+only decoder declined an AV1 film the same way and dav1d decoded it. And a
+copy path whose pictures would have fewer bits per colour than the film
+went to software with only a debug line.
+
+RouteDecoder now tells the library's -1 apart (-3), and a film that then
+ends in software says media_gpu_route_unanswered_text (libmedia-gpu-route
+0.2.10): the players' GPU could not be asked; another GPU's driver did not
+answer and no other hardware decoder took the film; or, with no GPU listed,
+no hardware decoder of this computer took it, a fact of the computer shown
+once in a VLC session. A copy that would lose bits says the library's
+fewer-bits sentence (0.2.9), naming the GPU where it is the library's
+choice. VLC keeps no copy of a sentence.
+
+Assisted-by: Claude Opus 5.5
+---
+ modules/codec/avcodec/video.c | 43 ++++++++++++++++++++++++++++++++++-
+ 1 file changed, 42 insertions(+), 1 deletion(-)
+
+diff --git a/modules/codec/avcodec/video.c b/modules/codec/avcodec/video.c
+index 1a322f2..03af9e9 100644
+--- a/modules/codec/avcodec/video.c
++++ b/modules/codec/avcodec/video.c
+@@ -2082,6 +2082,7 @@ static int RouteDecoder(const AVCodecContext *ctx, enum AVPixelFormat format,
+ {
+     struct media_gpu_video video;
+     memset(&video, 0, sizeof(video));
++    memset(decoder, 0, sizeof(*decoder));
+     text[0] = '\0';
+     *no_gpu = false;
+     switch (ctx->codec_id)
+@@ -2115,7 +2116,29 @@ static int RouteDecoder(const AVCodecContext *ctx, enum AVPixelFormat format,
+     int none = 0;
+     int ret = media_gpu_route_decoder_told(&video, MEDIA_GPU_FRAMES_COPY, decoder, text, size, &none);
+     *no_gpu = none != 0;
+-    return ret == -2 ? 0 : ret;
++    /* -1: a GPU's driver did not answer (DECODER's gpu names it, libmedia-gpu-route 0.2.10) or no GPU is listed;
++     * the caller tries its own decoders and, if the film then ends in software, says SayUnanswered */
++    return ret == -2 ? 0 : ret == -1 ? -3 : ret;
++}
++
++/* libmedia-gpu-route answered -1 (RouteDecoder's -3) and no hardware decoder took the film, so it is decoded in
++ * software: said with the library's sentence for that answer (0.2.10); with no GPU listed it is a fact of the
++ * computer, shown once in a VLC session. Only once it is true: after VLC's own modules and the copy paths. */
++static void SayUnanswered(decoder_t *dec, const struct media_gpu_decoder *answer)
++{
++    char text[512];
++    int once = 0;
++    if (media_gpu_route_unanswered_text(answer, text, sizeof(text), &once) > 0)
++        SayDecoding(dec, text, once != 0);
++}
++
++/* The copy path's pictures would have fewer bits per colour than the film, so it is decoded in software to keep its
++ * depth: said with each film (libmedia-gpu-route 0.2.9's sentence, naming GPU_NAME when it is the library's choice). */
++static void SayFewerBits(decoder_t *dec, const char *gpu_name)
++{
++    char text[512];
++    if (media_gpu_route_said_text(MEDIA_GPU_SAID_FEWER_BITS, gpu_name, text, sizeof(text)) > 0)
++        SayDecoding(dec, text, false);
+ }
+ 
+ /* The hardware-only decoder (InitVideoHwDec) also takes a film that VLC's own modules cannot decode here but a copy
+@@ -2143,6 +2166,9 @@ static bool HwOnlyCopies(decoder_t *dec, AVCodecContext *ctx)
+         else if (selected == 0)
+             SayDecoding(dec, said[0] ? said : !media_gpu_route_copy_back() ? media_gpu_route_copy_back_off_text() : NULL,
+                         no_gpu);
++        /* no hardware decoder takes the film (dav1d does): the answer's sentence */
++        else if (selected == -3)
++            SayUnanswered(dec, &selection);
+     }
+     else if (wanted && (!strcmp(wanted, "nvdec") || !strcmp(wanted, "cuda")))
+         type = AV_HWDEVICE_TYPE_CUDA;
+@@ -2375,6 +2401,10 @@ no_reuse:
+     /* a copy path whose device did not open, said if the film ends in software (libmedia-gpu-route 0.2.8) */
+     bool not_started = false;
+     const char *not_started_gpu = NULL, *not_started_type = NULL;
++    /* libmedia-gpu-route could not ask a GPU (its -1 answer, kept here): said if the film ends in software */
++    bool unanswered = false;
++    struct media_gpu_decoder unanswered_answer;
++    memset(&unanswered_answer, 0, sizeof(unanswered_answer));
+ #endif
+     wait_mt(p_sys);
+     /* A threaded decoder must not change its hardware device in get_format.
+@@ -2456,6 +2486,11 @@ no_reuse:
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+     if (any && !route_asked)
+         selected = RouteDecoder(p_context, swfmt, &selection, said, sizeof(said), &no_gpu);
++    if (any && selected == -3)
++    {
++        unanswered = true;
++        unanswered_answer = selection;
++    }
+     if (selected == 0)
+     {
+         post_mt(p_sys);
+@@ -2506,6 +2541,10 @@ no_reuse:
+ #endif
+                         return *format;
+                     }
++#ifdef HAVE_MEDIA_GPU_ROUTE
++                    /* its pictures would lose bits: software, said */
++                    SayFewerBits(p_dec, selected > 0 ? selection.gpu.name : NULL);
++#endif
+                     goto software;
+                 }
+             }
+@@ -2530,6 +2569,8 @@ software:
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+     if (not_started)
+         SayNotStarted(p_dec, not_started_gpu, not_started_type);
++    else if (unanswered)
++        SayUnanswered(p_dec, &unanswered_answer);
+     if (p_sys->b_hardware_only)
+         HwOnlyFailed(p_dec, not_started_gpu);
+ #endif
