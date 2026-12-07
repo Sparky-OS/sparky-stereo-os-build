@@ -118,6 +118,30 @@ static const char *const texts[][10] = {
         "为此视频选择的硬件解码器未能启动，因此以软件解码。",
         "為此影片選擇的硬體解碼器未能啟動，因此以軟體解碼。",
     },
+    [MEDIA_GPU_TEXT_FEWER_BITS] = {
+        "The hardware decoder on %s would give this video fewer bits per colour than it has, so it is decoded in software to keep its depth.",
+        "Dekoder sprzętowy na %s dałby temu wideo mniej bitów na kolor, niż ono ma, więc jest dekodowane programowo, aby zachować jego głębię.",
+        "O decodificador de hardware em %s daria a este vídeo menos bits por cor do que ele tem, então ele é decodificado em software para manter sua profundidade.",
+        "Le décodeur matériel sur %s donnerait à cette vidéo moins de bits par couleur qu'elle n'en a : elle est donc décodée par logiciel pour garder sa profondeur.",
+        "Der Hardware-Decoder auf %s würde diesem Video weniger Bits pro Farbe geben, als es hat, daher wird es in Software dekodiert, um seine Farbtiefe zu erhalten.",
+        "El decodificador por hardware en %s daría a este vídeo menos bits por color de los que tiene, así que se decodifica por software para conservar su profundidad.",
+        "%s のハードウェアデコーダーではこの動画の色あたりのビット数が減るため、色深度を保つためにソフトウェアでデコードします。",
+        "%s의 하드웨어 디코더는 이 동영상의 색상당 비트 수를 줄이므로, 색 심도를 유지하기 위해 소프트웨어로 디코딩합니다.",
+        "%s 上的硬件解码器会使此视频每种颜色的位数少于其原有位数，因此以软件解码以保留其色深。",
+        "%s 上的硬體解碼器會使此影片每種顏色的位元數少於其原有位元數，因此以軟體解碼以保留其色深。",
+    },
+    [MEDIA_GPU_TEXT_FEWER_BITS_UNNAMED] = {
+        "The hardware decoder would give this video fewer bits per colour than it has, so it is decoded in software to keep its depth.",
+        "Dekoder sprzętowy dałby temu wideo mniej bitów na kolor, niż ono ma, więc jest dekodowane programowo, aby zachować jego głębię.",
+        "O decodificador de hardware daria a este vídeo menos bits por cor do que ele tem, então ele é decodificado em software para manter sua profundidade.",
+        "Le décodeur matériel donnerait à cette vidéo moins de bits par couleur qu'elle n'en a : elle est donc décodée par logiciel pour garder sa profondeur.",
+        "Der Hardware-Decoder würde diesem Video weniger Bits pro Farbe geben, als es hat, daher wird es in Software dekodiert, um seine Farbtiefe zu erhalten.",
+        "El decodificador por hardware daría a este vídeo menos bits por color de los que tiene, así que se decodifica por software para conservar su profundidad.",
+        "ハードウェアデコーダーではこの動画の色あたりのビット数が減るため、色深度を保つためにソフトウェアでデコードします。",
+        "하드웨어 디코더는 이 동영상의 색상당 비트 수를 줄이므로, 색 심도를 유지하기 위해 소프트웨어로 디코딩합니다.",
+        "硬件解码器会使此视频每种颜色的位数少于其原有位数，因此以软件解码以保留其色深。",
+        "硬體解碼器會使此影片每種顏色的位元數少於其原有位元數，因此以軟體解碼以保留其色深。",
+    },
 };
 
 const char *media_gpu_route_language(void)
@@ -180,6 +204,31 @@ int media_gpu_route_not_started_text(const char *gpu_name, char *text, size_t si
         snprintf(text, size, media_gpu_route_text(MEDIA_GPU_TEXT_NOT_STARTED), gpu_name);
     else
         snprintf(text, size, "%s", media_gpu_route_text(MEDIA_GPU_TEXT_NOT_STARTED_UNNAMED));
+    return (int)strlen(text);
+}
+
+int media_gpu_route_said_text(enum media_gpu_said what, const char *gpu_name, char *text, size_t size)
+{
+    if (text == NULL || size == 0)
+        return 0;
+    text[0] = '\0';
+    const int named = gpu_name != NULL && gpu_name[0] != '\0';
+    enum media_gpu_text with_name, without_name;
+    switch (what) {
+    case MEDIA_GPU_SAID_NOT_STARTED:
+        return media_gpu_route_not_started_text(gpu_name, text, size);
+    case MEDIA_GPU_SAID_NOT_ASKED: with_name = without_name = MEDIA_GPU_TEXT_UNKNOWN; break;
+    case MEDIA_GPU_SAID_OTHER_GPU: with_name = without_name = MEDIA_GPU_TEXT_OTHER_GPU; break;
+    case MEDIA_GPU_SAID_FEWER_BITS: with_name = MEDIA_GPU_TEXT_FEWER_BITS; without_name = MEDIA_GPU_TEXT_FEWER_BITS_UNNAMED; break;
+    default: return 0;
+    }
+    /* the sentences of a GPU that could not be asked and of another GPU say which GPU: none without its name */
+    if (!named && with_name == without_name)
+        return 0;
+    if (named)
+        snprintf(text, size, media_gpu_route_text(with_name), gpu_name);
+    else
+        snprintf(text, size, "%s", media_gpu_route_text(without_name));
     return (int)strlen(text);
 }
 

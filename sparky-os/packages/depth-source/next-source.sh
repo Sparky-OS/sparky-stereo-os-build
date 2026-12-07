@@ -29,6 +29,14 @@ qt6-multimedia)
 		depends=()
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d15.items
 		[ -z "$SYM" ] || { echo "the +stereo3d14 symbols are in the published source: no SYMBOLS_ADD" >&2; exit 2; }
+	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d17+lc1' ]; then
+		# a successor of +stereo3d17+lc1 (row 642, continuation 7): patches 0051 (a 3D video's subtitle over the stereo layer) and
+		# 0052 (how a video is decoded said on the picture), which needs libmedia-gpu-route 0.2.9; no new exported symbol
+		NEXT=6.11.2-3+stereo3d18
+		depends=(--depends 'libmedia-gpu-route-dev (>= 0.2.7+lc1),' 'libmedia-gpu-route-dev (>= 0.2.9+lc1),'
+			--depends 'libmedia-gpu-route0 (>= 0.2.7+lc1),' 'libmedia-gpu-route0 (>= 0.2.9+lc1),')
+		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d18.items
+		[ -z "$SYM" ] || { echo "the +stereo3d17 symbols are +stereo3d16's: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d16+lc1' ]; then
 		# a successor of the published +stereo3d16+lc1 (row 642): patch 0050 only, which needs libmedia-gpu-route 0.2.7; symbols are +16's (no new exported symbol)
 		NEXT=6.11.2-3+stereo3d17
