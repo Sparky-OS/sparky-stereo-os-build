@@ -223,6 +223,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         series=(r1034-0017-RateSteering-each-transmission-size-its-own-ceiling-three-quarters-of-the-link.patch
                 r1034-0018-VideoStream-keep-the-calibration-per-paired-device-and-kind-of-connection.patch)
         ours=("${series[@]}")
+        # no build dependency changes
+        control=()
         # LOCAL9 to LOCAL13 (the desktop's resolution not sent, its buttons, their subject) join the catalogue, in ten languages
         catalogue_add=1
         catalogue_dir=catch-capability-lang-add-23
