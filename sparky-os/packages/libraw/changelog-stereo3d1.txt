@@ -1,0 +1,13 @@
+libraw (0.23.0~git20261207.b94e53d-0+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS (queue row 642): LibRaw's master at b94e53da2e (Alex
+    Tutubalin, 2026-12-07), which decodes Nikon's High Efficiency and High
+    Efficiency* raw files (a Nikon Z f's among them), on Debian's
+    0.22.3-2 packaging. LibRaw has published no release with the decoder;
+    its master declares 0.23.0 and library version 27.
+  * The library is libraw27 (libraw.so.27, libraw_r.so.27), beside
+    Debian's libraw25, which stays for the programs built on it;
+    libraw-dev, libraw-bin and libraw-doc follow the new library.
+  * debian/libraw27.symbols: Debian's libraw25.symbols under the new
+    names, updated with pkgkde-symbolshelper batchpatch from this
+    version's build.
