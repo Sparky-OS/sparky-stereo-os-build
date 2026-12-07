@@ -1,0 +1,859 @@
+From 46aa043a3392ec4522d1b9181899e10054ce11eb Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 10:03:21 -0300
+Subject: [PATCH] TransmissionSearch, HeadsetChannel, VideoStream: a full link
+ recovers; a shorter search; the nearest window when nothing holds
+
+A picture after a long pause costs about a key frame (the encoder's motion
+search no longer reaches across it), so a full link stayed full. Now a new
+transmission size starts on a drained link (the encoder waits until the frames
+of the size before are acknowledged, at most 4 s), and frames go behind a
+large picture while it crosses the link (at most a second of frames).
+
+The search: a window that can no longer come within a near miss (nine tenths)
+of its number ends at once; only a near miss is measured again, and with no
+new bit rate; a size that delivered under half the second numbers' rate is not
+tried at them; when nothing holds, the size and rate cap whose window came
+nearest its number is sent and told (LOCAL14). A calibration store that cannot
+be written is told once (LOCAL15).
+
+Row 1034, continuation 19.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/HeadsetWindowTest.cpp      |  13 +++
+ autotests/TransmissionSearchTest.cpp |  86 +++++++++++++------
+ src/HeadsetCalibration_p.h           |   6 ++
+ src/HeadsetChannel.cpp               |  32 +++++++-
+ src/HeadsetChannel.h                 |   5 ++
+ src/HeadsetWindow_p.h                |  20 +++++
+ src/TransmissionSearch_p.h           | 115 ++++++++++++++++++++++----
+ src/VideoStream.cpp                  | 118 +++++++++++++++++++++++----
+ src/VideoStream.h                    |   4 +-
+ 9 files changed, 335 insertions(+), 64 deletions(-)
+
+diff --git a/autotests/HeadsetWindowTest.cpp b/autotests/HeadsetWindowTest.cpp
+index d2244340..73366314 100644
+--- a/autotests/HeadsetWindowTest.cpp
++++ b/autotests/HeadsetWindowTest.cpp
+@@ -32,6 +32,19 @@ class HeadsetWindowTest : public QObject
+ {
+     Q_OBJECT
+ private Q_SLOTS:
++    void aLargePictureLetsTheFramesBehindItGo()
++    {
++        // a 130 KB picture on a link the phone acknowledges at 375 KB a second (3 Mbit/s) needs 0.35 s: 21 frames at 60
++        QCOMPARE(HeadsetWindow::excused(130000, 375000, 60), 21);
++        // a small picture (two frame intervals or less on the link) excuses nothing
++        QCOMPARE(HeadsetWindow::excused(12000, 375000, 60), 0);
++        // never more than a second of frames
++        QCOMPARE(HeadsetWindow::excused(2000000, 375000, 60), 60);
++        // nothing without a measured rate
++        QCOMPARE(HeadsetWindow::excused(130000, 0, 60), 0);
++        QCOMPARE(HeadsetWindow::excused(0, 375000, 60), 0);
++    }
++
+     // The round trip holds the rate: two frames give 2 / round trip (40.8 at 49 ms, 25.3 at 79 ms); the window reaches 60.
+     void roundTripBound_data()
+     {
+diff --git a/autotests/TransmissionSearchTest.cpp b/autotests/TransmissionSearchTest.cpp
+index a935bba3..28641112 100644
+--- a/autotests/TransmissionSearchTest.cpp
++++ b/autotests/TransmissionSearchTest.cpp
+@@ -105,13 +105,12 @@ private Q_SLOTS:
+                                     const double rate = 60.0 * 1.0e6 / (size.width() * size.height());
+                                     return std::min(cap > 0 ? cap : 60.0, rate);
+                                 }});
+-        // each size that fails is measured once more before the search steps down
+-        QCOMPARE(judged.size(), 5);
++        // neither failed size came within a near miss (28.9 and 51.4 a second against 60), so neither is measured again
++        QCOMPARE(judged.size(), 3);
+         QVERIFY(!judged.at(0).held);
+         QVERIFY(!judged.at(1).held);
+-        QCOMPARE(judged.at(1).step.size, judged.at(0).step.size);
+-        QVERIFY(!judged.at(3).held);
+-        QVERIFY(judged.at(4).held);
++        QCOMPARE(judged.at(1).step.size, QSize(1440, 810));
++        QVERIFY(judged.at(2).held);
+         QCOMPARE(search.step().size, QSize(1280, 720));
+         QCOMPARE(search.step().numbers.tier, 1);
+         QCOMPARE(search.leadInSeconds(), TransmissionSearch::StepLeadInSeconds);
+@@ -125,13 +124,13 @@ private Q_SLOTS:
+         const auto judged = run(search, {[](QSize, double cap) {
+                                     return std::min(cap > 0 ? cap : 60.0, 40.0);
+                                 }});
+-        QCOMPARE(judged.size(), 11);
+-        for (int i = 0; i < 10; ++i) {
++        QCOMPARE(judged.size(), 6);
++        for (int i = 0; i < 5; ++i) {
+             QCOMPARE(judged.at(i).step.numbers.tier, 1);
+         }
+-        QCOMPARE(judged.at(10).step.numbers.tier, 2);
+-        QCOMPARE(judged.at(10).step.rateCap, 30.0);
+-        QVERIFY(judged.at(10).held);
++        QCOMPARE(judged.at(5).step.numbers.tier, 2);
++        QCOMPARE(judged.at(5).step.rateCap, 30.0);
++        QVERIFY(judged.at(5).held);
+         QCOMPARE(search.step().size, QSize(1920, 1080));
+         QCOMPARE(search.step().numbers.tier, 2);
+     }
+@@ -153,37 +152,75 @@ private Q_SLOTS:
+         QCOMPARE(search.step().numbers.tier, 2);
+     }
+ 
+-    void nothingHoldsTheStreamStaysAsBefore()
++    void nothingHoldsTheNearestWindowIsTaken()
+     {
+-        // the main session's ruling (2026-12-07): never the smallest size at the lower rate; the picture's own size at
+-        // the panel's refresh, as before the search, and the person is told
++        // The main session's review of continuation 18: when no size holds either set of numbers, the size and rate cap
++        // whose window came nearest its number, and the person is told.
+         TransmissionSearch search;
+         search.start(QSize(1920, 1080), 60);
+-        const auto judged = run(search, {[](QSize, double) {
+-                                    return 10.0;
++        const auto judged = run(search, {[](QSize size, double cap) {
++                                    const double rate = size.width() >= 1920 ? 5 : size.width() >= 1440 ? 8 : size.width() >= 1280 ? 12 : size.width() >= 960 ? 20 : 25;
++                                    return std::min(cap > 0 ? cap : 60.0, rate);
+                                 }});
+-        QCOMPARE(judged.size(), 20);
++        // the first numbers at five sizes; at the second, 1920, 1440 and 1280 delivered under 15 a second and are skipped
++        QCOMPARE(judged.size(), 7);
++        QCOMPARE(judged.at(5).step.size, QSize(960, 540));
++        QCOMPARE(judged.at(5).step.numbers.tier, 2);
+         QVERIFY(search.settled());
+         QVERIFY(!search.held());
+-        QCOMPARE(search.step().size, QSize(1920, 1080));
+-        QCOMPARE(search.step().rateCap, 0.0);
+-        QCOMPARE(search.step().numbers.tier, 1);
++        QVERIFY(search.nearest().has_value());
++        // 640x360 at 30 came nearest: 25 of 30 a second
++        QCOMPARE(search.step().size, QSize(640, 360));
++        QCOMPARE(search.step().rateCap, 30.0);
++        QCOMPARE(search.step().numbers.tier, 2);
++        QVERIFY(qAbs(search.nearestValue() - 25.0 / 30.0) < 0.01);
+     }
+ 
+-    void oneBadWindowDoesNotLowerTheResult()
++    void aNearMissIsMeasuredOnceMore()
+     {
+-        // a transient: the desktop's size fails its first window and holds the repeat
++        // a transient: the desktop's size comes within a near miss in its first window (55 a second) and holds the repeat
+         TransmissionSearch search;
+         search.start(QSize(1920, 1080), 60);
+         int windows = 0;
+         const auto judged = run(search, {[&windows](QSize, double) {
+-                                    return ++windows == 1 ? 40.0 : 60.0;
++                                    return ++windows == 1 ? 55.0 : 60.0;
+                                 }});
+         QCOMPARE(judged.size(), 2);
+         QVERIFY(!judged.at(0).held);
+-        QVERIFY(judged.at(1).held);
++        QVERIFY(search.held());
+         QCOMPARE(search.step().size, QSize(1920, 1080));
+-        QCOMPARE(search.step().numbers.tier, 1);
++    }
++
++    void aFarMissIsNotMeasuredAgain()
++    {
++        // 40 a second is not a near miss: the next size is measured at once
++        TransmissionSearch search;
++        search.start(QSize(1920, 1080), 60);
++        int windows = 0;
++        const auto judged = run(search, {[&windows](QSize, double) {
++                                    return ++windows == 1 ? 40.0 : 60.0;
++                                }});
++        QCOMPARE(judged.size(), 2);
++        QCOMPARE(judged.at(1).step.size, QSize(1440, 810));
++        QVERIFY(search.held());
++    }
++
++    void aHopelessWindowEndsAtOnce()
++    {
++        const auto first = TransmissionNumbers::ordinary();
++        // 2 pictures in half a second: even 60 a second from now on gives 92, under nine tenths of 120
++        QVERIFY(TransmissionSearch::hopeless(TransmissionWindow{0.5, 3, 2, 0}, first, 60, 0));
++        // the first half second is always measured
++        QVERIFY(!TransmissionSearch::hopeless(TransmissionWindow{0.4, 0, 0, 0}, first, 60, 0));
++        // 28 in half a second can still come within a near miss (28 + 90 = 118)
++        QVERIFY(!TransmissionSearch::hopeless(TransmissionWindow{0.5, 30, 28, 0}, first, 60, 0));
++        // 48.5 a second over 1.2 s cannot (58 + 48 = 106 < 108)
++        QVERIFY(TransmissionSearch::hopeless(TransmissionWindow{1.2, 60, 58, 0}, first, 60, 0));
++        // at the second numbers a dropped picture ends the window
++        QVERIFY(TransmissionSearch::hopeless(TransmissionWindow{0.6, 18, 18, 1}, TransmissionNumbers::slowerHardware(), 60, 30));
++        // and the rate cap bounds what can still come
++        QVERIFY(TransmissionSearch::hopeless(TransmissionWindow{1.0, 20, 20, 0}, TransmissionNumbers::slowerHardware(), 60, 30));
++        QVERIFY(!TransmissionSearch::hopeless(TransmissionWindow{1.0, 26, 26, 0}, TransmissionNumbers::slowerHardware(), 60, 30));
+     }
+ 
+     void theLineIsPerTier()
+@@ -219,6 +256,7 @@ private Q_SLOTS:
+         search.start(QSize(1920, 1080), 60);
+         QVERIFY(search.running());
+         QVERIFY(search.judged().isEmpty());
++        QVERIFY(!search.nearest().has_value());
+         QCOMPARE(search.step().numbers.tier, 1);
+         QCOMPARE(search.leadInSeconds(), TransmissionSearch::StartLeadInSeconds);
+     }
+diff --git a/src/HeadsetCalibration_p.h b/src/HeadsetCalibration_p.h
+index d83518d3..f32bf6cd 100644
+--- a/src/HeadsetCalibration_p.h
++++ b/src/HeadsetCalibration_p.h
+@@ -260,6 +260,12 @@ public:
+         return m_config.sync();
+     }
+ 
++    // Where the file is kept, for the sentence that says it could not be written.
++    QString path() const
++    {
++        return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + QLatin1Char('/') + m_config.name();
++    }
++
+ private:
+     KConfig m_config;
+ };
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index bed606f6..e35dbfde 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -121,6 +121,7 @@ void HeadsetChannel::enqueue(const PipeWireEncodedStream::Packet &packet)
+     } else {
+         m_queue.enqueue(packet);
+         m_bytes += packet.data().size();
++        m_waiting.store(m_sent - m_acked + quint32(m_queue.size()), std::memory_order_relaxed);
+         if (m_queue.size() >= 2) {
+             Q_EMIT backpressure(true);
+         }
+@@ -234,7 +235,7 @@ void HeadsetChannel::pump(HANDLE manager)
+                                     : QStringLiteral("the phone acknowledged no frame in %1 s").arg(m_acked == 0 ? 5.0 : laterDeadlineMs / 1000.0, 0, 'f', 1));
+         return;
+     }
+-    while (m_state == Streaming && m_sent - m_acked < m_allowance && !m_queue.isEmpty()) {
++    while (m_state == Streaming && m_sent - m_acked < sendAllowance() && !m_queue.isEmpty()) {
+         const auto packet = m_queue.dequeue();
+         m_bytes -= packet.data().size();
+         if (m_first && !packet.isKeyFrame()) {
+@@ -273,11 +274,32 @@ void HeadsetChannel::pump(HANDLE manager)
+     if (m_state == Streaming) {
+         report(m_clock.nsecsElapsed());
+     }
+-    if (m_state == Streaming && m_queue.isEmpty() && m_sent - m_acked < m_allowance) {
++    m_waiting.store(m_sent - m_acked + quint32(m_queue.size()), std::memory_order_relaxed);
++    if (m_state == Streaming && m_queue.isEmpty() && m_sent - m_acked < sendAllowance()) {
+         Q_EMIT backpressure(false);
+     }
+ }
+ 
++quint32 HeadsetChannel::sendAllowance() const
++{
++    // The window, and beside it the frames that may go behind a large picture while it crosses the link
++    // (HeadsetWindow::excused; ours, continuation 19).
++    quint64 largest = 0;
++    for (const quint64 bytes : m_sentBytes) {
++        largest = std::max(largest, bytes);
++    }
++    const quint32 aim = m_aimMilliHz.load(std::memory_order_relaxed);
++    const double aimHz = (aim && aim < m_rate ? aim : m_rate) / 1000.0;
++    const quint32 excused = quint32(HeadsetWindow::excused(largest, m_ackBytesPerMs * 1000.0, aimHz));
++    m_reportExcusedMax = std::max(m_reportExcusedMax, excused);
++    return m_allowance + excused;
++}
++
++quint32 HeadsetChannel::framesWaiting() const
++{
++    return m_waiting.load(std::memory_order_relaxed);
++}
++
+ qint64 HeadsetChannel::acknowledgementDeadlineMs() const
+ {
+     // After the first acknowledgement a phone that acknowledges nothing for a second has stopped; but on a slow link the
+@@ -377,7 +399,7 @@ void HeadsetChannel::report(qint64 now)
+         m_allowance = quint32(m_window.second(m_reportAcks * 1e9 / double(now - m_reportAt), aimHz));
+     }
+     m_wasMeasuring = measuring;
+-    qCDebug(KRDP).noquote() << QStringLiteral("Headset video window: sent %1 in %2 ms, acknowledged %3 after %4 ms on average (at most %5), oldest unacknowledged at most %6 ms, at most %7 in flight, allowance %8, next %9")
++    qCDebug(KRDP).noquote() << QStringLiteral("Headset video window: sent %1 in %2 ms, acknowledged %3 after %4 ms on average (at most %5), oldest unacknowledged at most %6 ms, at most %7 in flight, allowance %8, next %9, excused at most %10")
+                                    .arg(m_sent - m_reportSentFrom)
+                                    .arg(ms(double(now - m_reportAt) / 1e6))
+                                    .arg(m_reportAcks)
+@@ -386,11 +408,13 @@ void HeadsetChannel::report(qint64 now)
+                                    .arg(ms(m_reportOldestMaxMs))
+                                    .arg(m_reportInFlightMax)
+                                    .arg(inForce)
+-                                   .arg(m_allowance);
++                                   .arg(m_allowance)
++                                   .arg(m_reportExcusedMax);
+     m_reportAt = now;
+     m_reportSentFrom = m_sent;
+     m_reportAcks = 0;
+     m_reportAckSumMs = m_reportAckMaxMs = m_reportOldestMaxMs = 0;
+     m_reportInFlightMax = m_sent - m_acked;
++    m_reportExcusedMax = 0;
+ }
+ } // namespace KRdp
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index e270cff6..36036555 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -31,6 +31,8 @@ public:
+     // Row 1034: frames the phone acknowledged since the channel was made (after it decoded and presented them), read by
+     // the transmission search; and the rate the window aims at when the stream is held below the panel's refresh.
+     quint64 acknowledgedTotal() const;
++    // Frames written and not yet acknowledged, and frames waiting to be written (for a drain before a new size).
++    quint32 framesWaiting() const;
+     // Row 1034, the steering: the bytes of the acknowledged frames and their delay from writing to acknowledgement,
+     // summed since the channel was made, read once a second by the encoder's steering (RateSteering_p.h).
+     quint64 acknowledgedBytesTotal() const;
+@@ -50,6 +52,7 @@ private:
+     void failWith(const QString &reason);
+     void acknowledged(qint64 now);
+     qint64 acknowledgementDeadlineMs() const;
++    quint32 sendAllowance() const;
+     void report(qint64 now);
+     NetworkDetection *m_network;
+     QMutex m_mutex;
+@@ -83,6 +86,8 @@ private:
+     // Frames the channel keeps unacknowledged at most (HeadsetWindow_p.h).
+     HeadsetWindow m_window;
+     quint32 m_allowance = HeadsetWindow::Minimum;
++    mutable quint32 m_reportExcusedMax = 0;
++    std::atomic<quint32> m_waiting = 0;
+     std::atomic<quint64> m_acknowledgedTotal = 0;
+     std::atomic<quint64> m_acknowledgedBytesTotal = 0;
+     std::atomic<quint64> m_acknowledgedDelayUsTotal = 0;
+diff --git a/src/HeadsetWindow_p.h b/src/HeadsetWindow_p.h
+index 336ba710..243a8f9e 100644
+--- a/src/HeadsetWindow_p.h
++++ b/src/HeadsetWindow_p.h
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #pragma once
+ 
++#include <QtGlobal>
+ #include <algorithm>
+ #include <cmath>
+ 
+@@ -128,6 +129,25 @@ public:
+         return m_smoothedMs;
+     }
+ 
++    // Row 1034, continuation 19 (ours): the frames that may go behind a large picture while it crosses the link. A picture
++    // that keeps the encoder waiting long makes the next picture as large as a key frame (the encoder's motion search no
++    // longer reaches across the pause: a panning photograph at 960x540 costs 2.1 KB a picture at 60 a second, 8.3 KB after
++    // 16 pictures held back and 130 KB after 50, on VA-API and on NVENC alike), which holds the encoder back again: a full
++    // link stays full. So while the largest unacknowledged picture needs more than two frame intervals on the link (its
++    // bytes at the rate the phone acknowledges bytes), as many frames as come in that time are let through beside the
++    // window, at most one second of frames: the frames behind it stay small, the link drains, and the delay comes back.
++    static int excused(quint64 largestUnacknowledgedBytes, double acknowledgedBytesPerSecond, double refreshHz)
++    {
++        if (largestUnacknowledgedBytes == 0 || !(acknowledgedBytesPerSecond > 0) || !(refreshHz > 0)) {
++            return 0;
++        }
++        const double frames = refreshHz * double(largestUnacknowledgedBytes) / acknowledgedBytesPerSecond;
++        if (frames <= 2) {
++            return 0;
++        }
++        return std::min(int(std::ceil(frames)), int(std::ceil(refreshHz)));
++    }
++
+ private:
+     enum class Try { None, Grow, Shrink };
+     void hold(int allowance)
+diff --git a/src/TransmissionSearch_p.h b/src/TransmissionSearch_p.h
+index 69ba0d16..b71db199 100644
+--- a/src/TransmissionSearch_p.h
++++ b/src/TransmissionSearch_p.h
+@@ -2,12 +2,14 @@
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #pragma once
+ 
++#include <QHash>
+ #include <QList>
+ #include <QSize>
+ #include <QString>
+ 
+ #include <algorithm>
+ #include <cmath>
++#include <optional>
+ #include <utility>
+ 
+ namespace KRdp
+@@ -73,9 +75,13 @@ struct TransmissionWindow {
+ // Ours, not his words: a size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
+ // window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short; the
+ // encoder's steering (RateSteering_p.h) is at work while a size is measured, and the caller extends a lead-in while it is
+-// trying a new bit rate; a window that fails is measured once more before the search steps down (one bad window does not
+-// lower the result); when no size holds either set of numbers, the stream stays as it was before the search: the picture's
+-// own size at the panel's refresh (the main session's ruling, 2026-12-07: never the smallest size at the lower rate).
++// trying a new bit rate.
++// The search is kept short (the main session's review of continuation 18, 2026-12-07): a window that cannot reach its
++// number any more ends at once (read here as: it can no longer come within a near miss, nine tenths, of its number, so a
++// near miss stays measurable; and at least half a second is measured); only a near miss is measured once more; a size
++// that delivered under half the second numbers' rate is not tried at them. When no size holds either set of numbers, the
++// stream takes the size and rate cap whose window came nearest its number, and that is told (the same review; it replaces
++// the ruling that the stream stays as it was).
+ class TransmissionSearch
+ {
+ public:
+@@ -83,6 +89,9 @@ public:
+     static constexpr double StartLeadInSeconds = 2;
+     static constexpr double StepLeadInSeconds = 1;
+     static constexpr double ShortBy = 2;
++    static constexpr double NearMiss = 0.9; // of the number: a window this near is measured once more (ours)
++    static constexpr double HopelessAfterSeconds = 0.5; // a window is measured at least this long before it ends at once (ours)
++    static constexpr double SkipUnder = 0.5; // of the second numbers' rate: a size that delivered less is not tried at them
+ 
+     struct Step {
+         QSize size;
+@@ -136,6 +145,33 @@ public:
+         return rate && (numbers.dropsAllowed || window.dropped == 0);
+     }
+ 
++    // How near a window came to its number: the pictures shown against the pictures the number asks in that time; for numbers
++    // that allow no dropped picture, a dropped picture counts against it (ours).
++    static double nearness(const TransmissionWindow &window, const TransmissionNumbers &numbers, double refreshHz, double rateCap)
++    {
++        if (window.seconds <= 0) {
++            return 0;
++        }
++        const double asked = requiredRate(numbers, refreshHz, rateCap) * window.seconds;
++        const double counted = double(window.shown) - (numbers.dropsAllowed ? 0.0 : double(window.dropped));
++        return asked > 0 ? std::max(0.0, counted) / asked : 0;
++    }
++
++    // Whether a window measured for `window.seconds` of WindowSeconds can no longer come within a near miss of its number,
++    // even if the target showed every picture the rate cap allows from now on.
++    static bool hopeless(const TransmissionWindow &window, const TransmissionNumbers &numbers, double refreshHz, double rateCap)
++    {
++        if (window.seconds < HopelessAfterSeconds) {
++            return false;
++        }
++        if (!numbers.dropsAllowed && window.dropped > 0) {
++            return true;
++        }
++        const double most = std::min(refreshHz, rateCap > 0 ? rateCap : refreshHz);
++        const double reachable = double(window.shown) + most * std::max(0.0, WindowSeconds - window.seconds);
++        return reachable < NearMiss * requiredRate(numbers, refreshHz, rateCap) * WindowSeconds;
++    }
++
+     // Begins at the picture's own size; the panel's refresh in Hz.
+     void start(const QSize &desktop, double refreshHz)
+     {
+@@ -149,6 +185,9 @@ public:
+         m_held = false;
+         m_retried = false;
+         m_leadIn = StartLeadInSeconds;
++        m_delivered.clear();
++        m_nearest.reset();
++        m_nearestValue = -1;
+     }
+ 
+     bool running() const
+@@ -160,7 +199,7 @@ public:
+         return m_settled && !m_sizes.isEmpty();
+     }
+     // Whether the settled size holds its numbers; false when no size held either set of numbers, and the stream is then
+-    // the picture's own size at the panel's refresh, as before the search.
++    // the size and rate cap whose window came nearest its number (step()).
+     bool held() const
+     {
+         return m_held;
+@@ -179,7 +218,7 @@ public:
+             return {};
+         }
+         if (m_settled && !m_held) {
+-            return {m_sizes.first(), 0.0, TransmissionNumbers::ordinary()};
++            return m_nearest ? m_nearest->step : Step{m_sizes.first(), 0.0, TransmissionNumbers::ordinary()};
+         }
+         return {m_sizes.at(std::min<qsizetype>(m_index, m_sizes.size() - 1)), m_numbers.tier == 1 ? 0.0 : m_numbers.minimumRate, m_numbers};
+     }
+@@ -188,7 +227,7 @@ public:
+         return m_judged;
+     }
+ 
+-    // The window measured at step(). Moves to the next step, or settles.
++    // The window measured at step(), whole or ended at once (hopeless()). Moves to the next step, or settles.
+     void judge(const TransmissionWindow &window)
+     {
+         if (!running()) {
+@@ -196,34 +235,46 @@ public:
+         }
+         const Step now = step();
+         const bool held = holds(window, now.numbers, m_refreshHz, now.rateCap);
++        const double near = nearness(window, now.numbers, m_refreshHz, now.rateCap);
+         m_judged << Judged{now, window, held};
++        if (!m_nearest || near > m_nearestValue || (near == m_nearestValue && now.size.width() > m_nearest->step.size.width())) {
++            m_nearest = Judged{now, window, held};
++            m_nearestValue = near;
++        }
++        if (now.numbers.tier == 1 && window.seconds > 0) {
++            const double rate = double(window.shown) / window.seconds;
++            m_delivered[sizeKey(now.size)] = std::max(m_delivered.value(sizeKey(now.size)), rate);
++        }
+         m_leadIn = StepLeadInSeconds;
+         if (held) {
+             m_settled = true;
+             m_held = true;
+             return;
+         }
+-        if (!m_retried) {
+-            // measured once more at the same size, with no lead-in: nothing changed on the sender's side
++        if (!m_retried && near >= NearMiss) {
++            // a near miss is measured once more at the same size, with no lead-in: nothing changed on the sender's side
+             m_retried = true;
+             m_leadIn = 0;
+             return;
+         }
+         m_retried = false;
+-        if (m_index + 1 < m_sizes.size()) {
+-            ++m_index;
+-            return;
+-        }
+-        if (m_numbers.tier == 1) {
+-            m_numbers = TransmissionNumbers::slowerHardware();
+-            m_index = 0;
++        if (advance()) {
+             return;
+         }
+-        // No size holds either set of numbers: the stream stays as it was before the search (step() gives the picture's
+-        // own size at the panel's refresh), and the person is told.
++        // No size holds either set of numbers: the stream takes the size and rate cap whose window came nearest its number
++        // (step()), and the person is told.
+         m_settled = true;
+         m_held = false;
+     }
++    // The window that came nearest its number, when nothing held.
++    std::optional<Judged> nearest() const
++    {
++        return m_settled && !m_held ? m_nearest : std::nullopt;
++    }
++    double nearestValue() const
++    {
++        return m_nearestValue;
++    }
+     // Whether the next window repeats a failed one at the same size.
+     bool repeating() const
+     {
+@@ -231,6 +282,33 @@ public:
+     }
+ 
+ private:
++    static quint64 sizeKey(const QSize &size)
++    {
++        return (quint64(quint32(size.width())) << 32) | quint32(size.height());
++    }
++    // The next step, down the ladder and then at the second numbers from the top, leaving out at the second numbers each
++    // size that delivered under SkipUnder of their rate at the first. False when no step is left.
++    bool advance()
++    {
++        while (true) {
++            if (m_index + 1 < m_sizes.size()) {
++                ++m_index;
++            } else if (m_numbers.tier == 1) {
++                m_numbers = TransmissionNumbers::slowerHardware();
++                m_index = 0;
++            } else {
++                return false;
++            }
++            if (m_numbers.tier == 1) {
++                return true;
++            }
++            const auto delivered = m_delivered.constFind(sizeKey(m_sizes.at(m_index)));
++            if (delivered == m_delivered.constEnd() || *delivered >= SkipUnder * m_numbers.minimumRate) {
++                return true;
++            }
++        }
++    }
++
+     QSize m_desktop;
+     double m_refreshHz = 60;
+     QList<QSize> m_sizes;
+@@ -241,5 +319,8 @@ private:
+     bool m_held = false;
+     bool m_retried = false;
+     double m_leadIn = StartLeadInSeconds;
++    QHash<quint64, double> m_delivered; // the most pictures a second each size delivered at the first numbers
++    std::optional<Judged> m_nearest;
++    double m_nearestValue = -1;
+ };
+ }
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 51b9e025..566a9b7e 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -24,6 +24,7 @@
+ 
+ #include <algorithm>
+ #include <condition_variable>
++#include <mutex>
+ 
+ #include <QDateTime>
+ #include <QJsonArray>
+@@ -235,6 +236,13 @@ public:
+     std::optional<ConnectionKind> connection;
+     std::unique_ptr<QFileSystemWatcher> calibrationWatch;
+     bool calibrationReused = false;
++    // Row 1034, continuation 19 (ours): before a new transmission size the encoder waits until the frames of the size before
++    // were acknowledged, so the new size starts with its key frame on a drained link (a picture after a long pause costs
++    // about a key frame: the link would stay full); at most DrainWaitMs.
++    bool drainHold = false;
++    qint64 drainHoldSinceMs = 0;
++    bool storeFailureTold = false;
++    std::atomic<double> gfxAckedBytesPerSecond = 0;
+     std::atomic_uint64_t encodedPackets = 0;
+     std::atomic_uint64_t gfxAcknowledged = 0;
+ 
+@@ -726,7 +734,7 @@ void VideoStream::updateBackpressure()
+         qCDebug(KRDP) << "Pausing encoder for pending send frames" << pending;
+         d->encodedStream->setEncoderPaused(true);
+         d->notePaused(true);
+-    } else if (pending == 0 && d->encodedStream->encoderPaused()) {
++    } else if (pending == 0 && d->encodedStream->encoderPaused() && !d->drainHold) {
+         qCDebug(KRDP) << "Resuming encoder after pending send frames drained";
+         d->encodedStream->setEncoderPaused(false);
+         d->notePaused(false);
+@@ -882,6 +890,9 @@ void VideoStream::steeringTick()
+     report.encodedBytes = now.encodedBytes - last.encodedBytes;
+     report.encodedFrames = now.encoded - last.encoded;
+     report.pausedShare = std::clamp(double(now.pausedNs - last.pausedNs) / std::max<qint64>(1, (now.ms - last.ms) * 1000000), 0.0, 1.0);
++    if (now.mode != EncodingMode::HEVC && report.ackedBytes > 0) {
++        d->gfxAckedBytesPerSecond.store(double(report.ackedBytes) / report.seconds, std::memory_order_relaxed);
++    }
+     const auto changed = d->steering.second(report);
+     qCDebug(KRDP).noquote() << QStringLiteral("Rate steering second: %1 acknowledged, %2 Mbit/s delivered, %3 ms after writing (the link's own %4 ms), %5 Mbit/s encoded, target %6 Mbit/s, held back %8 %%7")
+                                    .arg(report.ackedFrames)
+@@ -1330,7 +1341,14 @@ bool VideoStream::hasInFlightCapacity() const
+         return false;
+     }
+     std::lock_guard lock(d->pendingFramesMutex);
+-    return d->pendingFrames.size() < d->maxInFlight.load(std::memory_order_relaxed);
++    // the window, and beside it the frames that may go behind a large picture while it crosses the link (HeadsetWindow::excused;
++    // ours, continuation 19)
++    quint64 largest = 0;
++    for (const auto &sent : std::as_const(d->gfxSent)) {
++        largest = std::max(largest, sent.second);
++    }
++    const int excused = HeadsetWindow::excused(largest, d->gfxAckedBytesPerSecond.load(std::memory_order_relaxed), d->effectiveRefreshMilliHz() / 1000.0);
++    return d->pendingFrames.size() < d->maxInFlight.load(std::memory_order_relaxed) + excused;
+ }
+ 
+ void VideoStream::sendFrame(const VideoFrame &frame)
+@@ -1530,7 +1548,7 @@ void VideoStream::setHeadsetChannel(HeadsetChannel *channel)
+ {
+     d->headsetChannel = channel;
+     connect(channel, &HeadsetChannel::backpressure, this, [this](bool paused) {
+-        if (d->activeEncodingMode == EncodingMode::HEVC && d->encodedStream) {
++        if (d->activeEncodingMode == EncodingMode::HEVC && d->encodedStream && !(d->drainHold && !paused)) {
+             d->encodedStream->setEncoderPaused(paused);
+             d->notePaused(paused);
+         }
+@@ -1553,6 +1571,18 @@ TransmissionWindow VideoStream::transmissionCounters() const
+ 
+ void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz, const TransmissionNumbers &numbers)
+ {
++    if (d->encodedStream && (request != d->searchRequest || rateCapMilliHz != d->searchRateCapMilliHz) && framesInFlight() > 0) {
++        // the new size starts on a drained link: the encoder waits (and its restart for the new bit rate makes no key frame
++        // of the size before), released by transmissionSearchTick
++        if (!d->drainHold) {
++            d->drainHoldSinceMs = d->searchClock.elapsed();
++        }
++        d->drainHold = true;
++        d->encodedStream->setEncoderPaused(true);
++        qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the link drains before %1: %2 frames of the size before wait")
++                                      .arg(request.isValid() ? QStringLiteral("%1x%2").arg(request.width()).arg(request.height()) : QStringLiteral("the desktop's own size"))
++                                      .arg(framesInFlight());
++    }
+     d->searchRequest = request;
+     d->searchRateCapMilliHz = rateCapMilliHz;
+     if (d->steeringOn && d->steeringNumbers.tier != numbers.tier) {
+@@ -1631,6 +1661,9 @@ void VideoStream::stopTransmissionSearch(const QString &why)
+     d->searchState = Private::SearchState::PersonsChoice;
+     d->calibrationReused = false;
+     applyTransmissionStep(QSize(), 0, TransmissionNumbers::ordinary());
++    // the person's size is not measured: it starts at once, as before
++    d->drainHoldSinceMs -= Private::DrainWaitMs;
++    releaseDrainHold(d->searchClock.elapsed());
+     // the person chose the size: nothing is left to tell about the automatic one
+     QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
+                             {QStringLiteral("clear"), QStringLiteral("--person"), QStringLiteral("krdp"), QStringLiteral("transmission-resolution")});
+@@ -1662,9 +1695,38 @@ void VideoStream::onTransmissionChoiceChanged()
+     }
+ }
+ 
++quint32 VideoStream::framesInFlight() const
++{
++    if (d->activeEncodingMode == EncodingMode::HEVC) {
++        return d->headsetChannel ? d->headsetChannel->framesWaiting() : 0;
++    }
++    std::scoped_lock lock(d->pendingFramesMutex, d->frameQueueMutex);
++    return quint32(d->pendingFrames.size() + d->frameQueue.size());
++}
++
++void VideoStream::releaseDrainHold(qint64 now)
++{
++    const quint32 waiting = d->encodedStream ? framesInFlight() : 0;
++    if (!d->drainHold || (waiting > 0 && now - d->drainHoldSinceMs < Private::DrainWaitMs && d->encodedStream)) {
++        return;
++    }
++    d->drainHold = false;
++    if (d->encodedStream) {
++        d->encodedStream->setEncoderPaused(false);
++    }
++    // the next window measures from here: the new size's key frame crosses the drained link in the lead-in
++    if (d->searchState == Private::SearchState::LeadIn) {
++        d->searchPhaseEndsMs = std::max(d->searchPhaseEndsMs, now + qint64(TransmissionSearch::StepLeadInSeconds * 1000));
++    }
++    qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the link %1 in %2 ms")
++                                  .arg(waiting ? QStringLiteral("did NOT drain (%1 frames still wait)").arg(waiting) : QStringLiteral("drained"))
++                                  .arg(now - d->drainHoldSinceMs);
++}
++
+ void VideoStream::transmissionSearchTick()
+ {
+     const qint64 now = d->searchClock.elapsed();
++    releaseDrainHold(now);
+     const bool streaming = d->encodedStream && (d->activeEncodingMode == EncodingMode::H264 || d->activeEncodingMode == EncodingMode::HEVC);
+     switch (d->searchState) {
+     case Private::SearchState::Off:
+@@ -1682,7 +1744,7 @@ void VideoStream::transmissionSearchTick()
+         }
+         return;
+     case Private::SearchState::LeadIn:
+-        if (now < d->searchPhaseEndsMs || !streaming || !d->size.isValid()) {
++        if (now < d->searchPhaseEndsMs || !streaming || !d->size.isValid() || d->drainHold) {
+             return;
+         }
+         // a window measures the size with the steering settled: while it tries a new bit rate (a judged try takes three
+@@ -1714,16 +1776,20 @@ void VideoStream::transmissionSearchTick()
+         d->searchState = Private::SearchState::Measuring;
+         return;
+     case Private::SearchState::Measuring: {
+-        if (now < d->searchPhaseEndsMs) {
+-            return;
+-        }
+         const TransmissionWindow counters = transmissionCounters();
+         TransmissionWindow window;
+-        window.seconds = double(now - d->windowStartMs) / 1000.0;
++        window.seconds = double(std::min(now, d->searchPhaseEndsMs) - d->windowStartMs) / 1000.0;
+         window.encoded = counters.encoded - d->windowStart.encoded;
+         window.shown = counters.shown - d->windowStart.shown;
+         window.dropped = counters.dropped - d->windowStart.dropped;
+         const auto step = d->search.step();
++        const double refreshHz = (d->panelRefreshMilliHz ? *d->panelRefreshMilliHz : d->requestedRefreshMilliHz.load()) / 1000.0;
++        // a window that can no longer come within a near miss of its number ends at once (the main session's review of
++        // continuation 18)
++        const bool endedAtOnce = now < d->searchPhaseEndsMs && TransmissionSearch::hopeless(window, step.numbers, refreshHz, step.rateCap);
++        if (now < d->searchPhaseEndsMs && !endedAtOnce) {
++            return;
++        }
+         d->search.judge(window);
+         const bool held = d->search.judged().last().held;
+         qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: %1x%2 sent (the stream is %3x%4) at up to %5 a second, numbers %6: %7 s, %8 encoded, %9 shown (%10 a second), %11 dropped: %12%13")
+@@ -1743,10 +1809,14 @@ void VideoStream::transmissionSearchTick()
+                                                .arg(d->steering.target() / 1e6, 0, 'f', 2)
+                                                .arg(TransmissionNumbers::lineQuantizer(step.numbers, d->activeEncodingMode == EncodingMode::HEVC))
+                                                .arg(d->leadInWaitedMs ? QStringLiteral(", the lead-in waited %1 s for it").arg(d->leadInWaitedMs / 1000.0, 0, 'f', 1) : QString())
+-                                               .arg(!held && d->search.repeating() ? QStringLiteral("; measured once more") : QString()));
++                                               .arg(QStringLiteral("%1%2").arg(endedAtOnce ? QStringLiteral("; ended at once, it could no longer come near its number") : QString(),
++                                                                       !held && d->search.repeating() ? QStringLiteral("; a near miss, measured once more") : QString())));
+         const auto next = d->search.step();
+         const bool desktopsOwn = next.size == d->search.desktop();
+-        applyTransmissionStep(desktopsOwn ? QSize() : next.size, next.rateCap > 0 ? quint32(next.rateCap * 1000) : 0, next.numbers);
++        // a near miss measured once more keeps the step as it is: no new bit rate, no new key frame
++        if (next.size != step.size || next.rateCap != step.rateCap || next.numbers.tier != step.numbers.tier) {
++            applyTransmissionStep(desktopsOwn ? QSize() : next.size, next.rateCap > 0 ? quint32(next.rateCap * 1000) : 0, next.numbers);
++        }
+         if (d->search.settled()) {
+             d->searchState = Private::SearchState::Settled;
+             if (d->osd) {
+@@ -1765,10 +1835,11 @@ void VideoStream::transmissionSearchTick()
+                                           .arg(double(now - d->searchStartedMs) / 1000.0, 0, 'f', 1)
+                                           .arg(d->search.desktop().width())
+                                           .arg(d->search.desktop().height())
+-                                          .arg(!d->search.held() ? QStringLiteral("cannot be sent holding either set of numbers at any size, so the stream stays as before the search: its own size at the panel's refresh")
++                                          .arg(!d->search.held() ? QStringLiteral("cannot be sent holding either set of numbers at any size, so it is sent at the size and rate whose window came nearest its number (%1 %% of it)")
++                                                                     .arg(d->search.nearestValue() * 100, 0, 'f', 0)
+                                                : desktopsOwn ? QStringLiteral("is sent at its own size") : QStringLiteral("cannot be sent at its own size"));
+             keepCalibration();
+-            tellTransmission(d->search.held(), next.size, d->search.desktop());
++            tellTransmission(d->search.held(), next.size, d->search.desktop(), next.rateCap > 0 ? next.rateCap : d->requestedRefreshMilliHz.load() / 1000.0);
+             return;
+         }
+         d->searchPhaseEndsMs = now + qint64(d->search.leadInSeconds() * 1000);
+@@ -1829,7 +1900,7 @@ bool VideoStream::reuseCalibration()
+                                   .arg(stored->rateCap > 0 ? stored->rateCap : refresh / 1000.0, 0, 'f', 1)
+                                   .arg(stored->tier)
+                                   .arg(stored->held ? QStringLiteral("held") : QStringLiteral("NOT held by any size"));
+-    tellTransmission(stored->held, stored->sent, d->size);
++    tellTransmission(stored->held, stored->sent, d->size, stored->rateCap > 0 ? stored->rateCap : refresh / 1000.0);
+     return true;
+ }
+ 
+@@ -1849,12 +1920,19 @@ void VideoStream::keepCalibration()
+     stored.held = d->search.held();
+     stored.windows = int(d->search.judged().size());
+     const bool kept = d->calibrations.keep(d->panelIdentity, d->connection->kind, stored);
++    if (!kept && !d->storeFailureTold) {
++        // told once (the main session's review of continuation 18: nothing silent), through the problems engine
++        d->storeFailureTold = true;
++        QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
++                                {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--severity"), QStringLiteral("degraded"),
++                                 QStringLiteral("krdp"), QStringLiteral("calibration-store"), QStringLiteral("LOCAL15"), d->calibrations.path()});
++    }
+     qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the result %1 for this phone over \"%2\"%3")
+                                   .arg(kept ? QStringLiteral("is kept") : QStringLiteral("could NOT be kept"), d->connection->kind,
+                                        kept ? QString() : QStringLiteral(": the state file could not be written, so the next Catch calibrates again"));
+ }
+ 
+-void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &desktop)
++void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &desktop, double rate)
+ {
+     // Daniel, 2026-12-04: "When the res can not be transmitted, inform the user that the auto mode answer to some
+     // requirements, and that he's free to change it in the KDE Monitor setings". Told through the edition's problems engine
+@@ -1872,7 +1950,8 @@ void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &de
+                                                                      {QStringLiteral("connection"), d->connection ? d->connection->kind : QString()},
+                                                                      {QStringLiteral("interface"), d->connection ? d->connection->interface : QString()},
+                                                                      {QStringLiteral("desktop"), size(desktop)},
+-                                                                     {QStringLiteral("sent"), size(sent)}})
++                                                                     {QStringLiteral("sent"), size(sent)},
++                                                                     {QStringLiteral("rate"), rate}})
+                                                .toJson(QJsonDocument::Compact));
+     const auto settings = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("id"), QStringLiteral("display-settings")},
+                                                                       {QStringLiteral("label"), QJsonArray{QStringLiteral("LOCAL11")}},
+@@ -1886,15 +1965,18 @@ void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &de
+     QStringList arguments{QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--severity"), QStringLiteral("degraded"),
+                           QStringLiteral("--details"), details, QStringLiteral("--action"), settings, QStringLiteral("--action"), again,
+                           QStringLiteral("krdp"), QStringLiteral("transmission-resolution")};
++    // nothing held: the size and rate whose window came nearest (LOCAL14; LOCAL10, "sent as it is", stays in the catalogue)
++    const QString rateText = QString::number(rate, 'f', 0);
+     if (held) {
+         arguments << QStringLiteral("LOCAL9") << size(desktop) << size(sent);
+     } else {
+-        arguments << QStringLiteral("LOCAL10") << size(desktop);
++        arguments << QStringLiteral("LOCAL14") << size(desktop) << size(sent) << rateText;
+     }
+     QProcess::startDetached(engine, arguments);
+     qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: told the person (%1): the desktop of %2 %3")
+-                                  .arg(held ? QStringLiteral("LOCAL9") : QStringLiteral("LOCAL10"), size(desktop),
+-                                       held ? QStringLiteral("is sent at %1").arg(size(sent)) : QStringLiteral("is sent as it is, below the numbers"));
++                                  .arg(held ? QStringLiteral("LOCAL9") : QStringLiteral("LOCAL14"), size(desktop),
++                                       held ? QStringLiteral("is sent at %1").arg(size(sent))
++                                            : QStringLiteral("is sent at %1 at up to %2 a second, the nearest to the numbers").arg(size(sent), rateText));
+ }
+ 
+ void VideoStream::watchCalibration()
+diff --git a/src/VideoStream.h b/src/VideoStream.h
+index 0954dbe6..d25174c4 100644
+--- a/src/VideoStream.h
++++ b/src/VideoStream.h
+@@ -126,7 +126,9 @@ private:
+     void stopTransmissionSearch(const QString &why);
+     bool reuseCalibration();
+     void keepCalibration();
+-    void tellTransmission(bool held, const QSize &sent, const QSize &desktop);
++    void tellTransmission(bool held, const QSize &sent, const QSize &desktop, double rate);
++    quint32 framesInFlight() const;
++    void releaseDrainHold(qint64 now);
+     void watchCalibration();
+     void onCalibrationStoreChanged();
+     void onTransmissionChoiceChanged();

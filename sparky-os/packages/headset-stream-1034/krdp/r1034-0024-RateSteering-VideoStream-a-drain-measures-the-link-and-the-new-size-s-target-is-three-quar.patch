@@ -1,0 +1,129 @@
+From a594568e0a6c0518c71eef91faee5e1190b8350e Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 10:31:47 -0300
+Subject: [PATCH] RateSteering, VideoStream: a drain measures the link, and the
+ new size's target is three quarters of it
+
+While the stream drains the link before a new size the link is the limit, so
+the bytes acknowledged over a drain of half a second or more are what it
+carries; the new size's target is set from it before the encoder starts again
+(one key frame still). Before, a size started at its own ceiling (8.4 Mbit/s at
+1440x810 on a 3 Mbit/s link, row c19-t5-n3) until a lowering was judged.
+
+Row 1034, continuation 19.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/RateSteeringTest.cpp | 12 ++++++++++++
+ src/RateSteering_p.h           | 10 ++++++++++
+ src/VideoStream.cpp            | 19 +++++++++++++++++++
+ src/VideoStream.h              |  1 +
+ 4 files changed, 42 insertions(+)
+
+diff --git a/autotests/RateSteeringTest.cpp b/autotests/RateSteeringTest.cpp
+index 22909201..d71877ec 100644
+--- a/autotests/RateSteeringTest.cpp
++++ b/autotests/RateSteeringTest.cpp
+@@ -56,6 +56,18 @@ class RateSteeringTest : public QObject
+ {
+     Q_OBJECT
+ private Q_SLOTS:
++    void aDrainMeasuresTheLink()
++    {
++        // a drain before a new size: the link carried 3 Mbit/s, so the size's target is three quarters of it
++        RateSteering steering;
++        steering.resize(3732480);
++        QCOMPARE(steering.target(), quint32(3732480));
++        QCOMPARE(steering.linkMeasured(3000000), quint32(2250000));
++        QCOMPARE(steering.linkDelivered(), 3000000.0);
++        // never above the size's ceiling
++        QCOMPARE(steering.linkMeasured(10000000), quint32(3732480));
++    }
++
+     void startsAtTheCeiling()
+     {
+         RateSteering steering;
+diff --git a/src/RateSteering_p.h b/src/RateSteering_p.h
+index 3c27d2d3..a4fe65fc 100644
+--- a/src/RateSteering_p.h
++++ b/src/RateSteering_p.h
+@@ -103,6 +103,16 @@ public:
+                        .arg(m_linkDelivered > 0 ? QStringLiteral(" (the link last carried %1 bit/s)").arg(m_linkDelivered, 0, 'f', 0) : QString());
+         return m_target;
+     }
++    // What the link carried while the stream drained it before a new size (the acknowledged bytes over the drain, when it
++    // lasted long enough to be the link's rate): kept as what the link was last found to carry, and the current size's
++    // target is set again from it. Ours, continuation 19. Returns the new target.
++    quint32 linkMeasured(double bitsPerSecond)
++    {
++        if (bitsPerSecond > 0) {
++            m_linkDelivered = bitsPerSecond;
++        }
++        return resize(m_ceiling);
++    }
+     // The last report's acknowledgements came well after the link's own delay: frames of an earlier size or target still
+     // wait on the link, so a window measured now would measure them (ours, continuation 18, row c18-t4).
+     bool backedUp() const
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 0233e524..f686a401 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -241,6 +241,7 @@ public:
+     // about a key frame: the link would stay full); at most DrainWaitMs.
+     bool drainHold = false;
+     qint64 drainHoldSinceMs = 0;
++    quint64 drainAckedBytesFrom = 0;
+     // after a drain the lead-in ends once the new size's first picture was acknowledged (and a quarter second more, at most
+     // 2 s): the link held nothing else, so neither the steering's warm-up nor the backlog test has more to wait for (ours)
+     bool drained = false;
+@@ -1594,6 +1595,7 @@ void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMil
+         // of the size before), released by transmissionSearchTick
+         if (!d->drainHold) {
+             d->drainHoldSinceMs = d->searchClock.elapsed();
++            d->drainAckedBytesFrom = ackedBytesTotal();
+         }
+         d->drainHold = true;
+         d->encodedStream->setEncoderPaused(true);
+@@ -1715,6 +1717,14 @@ void VideoStream::onTransmissionChoiceChanged()
+     }
+ }
+ 
++quint64 VideoStream::ackedBytesTotal() const
++{
++    if (d->activeEncodingMode == EncodingMode::HEVC) {
++        return d->headsetChannel ? d->headsetChannel->acknowledgedBytesTotal() : 0;
++    }
++    return d->gfxAcknowledgedBytes.load(std::memory_order_relaxed);
++}
++
+ quint32 VideoStream::framesInFlight() const
+ {
+     if (d->activeEncodingMode == EncodingMode::HEVC) {
+@@ -1731,6 +1741,15 @@ void VideoStream::releaseDrainHold(qint64 now)
+         return;
+     }
+     d->drainHold = false;
++    // while it drained, the link was the limit: what it carried sets the new size's target before the encoder starts again
++    const qint64 spentMs = now - d->drainHoldSinceMs;
++    const quint64 drainedBytes = ackedBytesTotal() - d->drainAckedBytesFrom;
++    if (waiting == 0 && spentMs >= 500 && drainedBytes > 0 && d->steeringOn && d->adaptiveBitrate && d->encodedStream) {
++        const double bits = double(drainedBytes) * 8.0 * 1000.0 / double(spentMs);
++        const quint32 target = d->steering.linkMeasured(bits);
++        qCInfo(KRDP).noquote() << QStringLiteral("Rate steering: the link carried %1 bit/s while it drained, so the target is %2").arg(bits, 0, 'f', 0).arg(target);
++        d->encodedStream->setTargetBitrate(target);
++    }
+     if (d->encodedStream) {
+         d->encodedStream->setEncoderPaused(false);
+     }
+diff --git a/src/VideoStream.h b/src/VideoStream.h
+index d25174c4..ee9ba6f3 100644
+--- a/src/VideoStream.h
++++ b/src/VideoStream.h
+@@ -128,6 +128,7 @@ private:
+     void keepCalibration();
+     void tellTransmission(bool held, const QSize &sent, const QSize &desktop, double rate);
+     quint32 framesInFlight() const;
++    quint64 ackedBytesTotal() const;
+     void releaseDrainHold(qint64 now);
+     void watchCalibration();
+     void onCalibrationStoreChanged();
