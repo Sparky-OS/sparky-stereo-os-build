@@ -1,0 +1,75 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 13:10:00 -0300
+Subject: [PATCH] demux: ogg: a FLAC frame is never a header packet
+
+The first packet of an Ogg FLAC stream gives the number of header packets
+that follow it, and the demuxer took exactly that many packets as headers.
+GStreamer's flacenc counts one more than it writes (the STREAMINFO is
+merged into the first packet and still counted), so the first audio frame
+was taken as a header and dropped.
+
+A header packet holds one metadata block, and the metadata block type 127
+is forbidden to avoid confusion with the frame sync code (RFC 9639, 8.1),
+which every audio packet starts with (10.1, 9.1). So a packet that starts
+with the frame sync code ends the header packets, whatever the count.
+
+Assisted-by: Claude Opus 5.5
+---
+ modules/demux/ogg.c | 24 ++++++++++++++++++++++--
+ 1 file changed, 22 insertions(+), 2 deletions(-)
+
+--- a/modules/demux/ogg.c
++++ b/modules/demux/ogg.c
+@@ -1289,6 +1289,17 @@ static void Ogg_DecodePacket( demux_t *p
+     if( p_stream->fmt.i_codec == VLC_CODEC_SUBT && p_oggpacket->bytes > 0 &&
+         p_oggpacket->packet[0] & PACKET_TYPE_BITS ) return;
+ 
++    /* A FLAC frame is never a header packet, whatever number of header
++     * packets the first packet announced: the audio packets follow the
++     * header packets, and the metadata block type 127 is forbidden to avoid
++     * confusion with the frame sync code (RFC 9639, 10.1 and 8.1) */
++    const bool b_flac_audio = p_stream->b_force_backup &&
++                              p_stream->fmt.i_codec == VLC_CODEC_FLAC &&
++                              !p_stream->special.flac.b_old &&
++                              p_oggpacket->bytes >= 2 &&
++                              p_oggpacket->packet[0] == 0xFF &&
++                              ( p_oggpacket->packet[1] & 0xFE ) == 0xF8;
++
+     /* Check the ES is selected */
+     if ( !p_stream->p_es )
+         b_selected = true;
+@@ -1332,6 +1343,14 @@ static void Ogg_DecodePacket( demux_t *p
+             break;
+ 
+         case VLC_CODEC_FLAC:
++            if( b_flac_audio )
++            {
++                /* the last header was the previous packet */
++                p_stream->i_packets_backup--;
++                p_stream->b_force_backup = false;
++                b_xiph = false;
++                break;
++            }
+             if( p_stream->i_packets_backup == 1 + p_stream->i_extra_headers_packets )
+             {
+                 p_stream->b_force_backup = false;
+@@ -1364,7 +1383,7 @@ static void Ogg_DecodePacket( demux_t *p
+         }
+ 
+         /* Backup the ogg packet (likely an header packet) */
+-        if( !b_xiph && p_oggpacket->bytes > 0 &&
++        if( !b_xiph && !b_flac_audio && p_oggpacket->bytes > 0 &&
+             (size_t)p_oggpacket->bytes < SIZE_MAX - p_stream->i_headers )
+         {
+             p_stream->p_headers = realloc_or_free( p_stream->p_headers,
+@@ -1411,7 +1430,8 @@ static void Ogg_DecodePacket( demux_t *p
+             }
+         }
+ 
+-        b_selected = false; /* Discard the header packet */
++        if( !b_flac_audio )
++            b_selected = false; /* Discard the header packet */
+     }
+     else
+     {
