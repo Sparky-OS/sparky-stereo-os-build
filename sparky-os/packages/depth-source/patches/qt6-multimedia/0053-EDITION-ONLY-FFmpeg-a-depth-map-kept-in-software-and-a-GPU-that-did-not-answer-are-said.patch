@@ -1,0 +1,86 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 03:01:00 +0000
+Subject: [PATCH] EDITION ONLY: FFmpeg: a depth map kept in software and a GPU that did not answer are said
+
+
+Two outcomes still went to software with nothing on the picture. A video
+with an H.265 depth layer is decoded in software when its depth pictures
+are asked for, since no hardware decoder outputs them; and where the route
+library could not ask a GPU what it decodes (its answer -1), the plugin
+tried its own devices and, when none took the video, said nothing unless
+a players' GPU was known, and then named that GPU even when another GPU's
+driver was the one that did not answer.
+
+The format callback now sets libmedia-gpu-route's depth-map sentence
+(0.2.10, MEDIA_GPU_SAID_DEPTH_MAP), a fact of the computer shown once in a
+session. Where the library answered -1 and the video ends in software, the
+plugin says media_gpu_route_unanswered_text (0.2.10): the players' GPU
+could not be asked; another GPU's driver did not answer and no other
+hardware decoder took the video; or, with no GPU listed or chosen, no
+hardware decoder of this computer took the video, once in a session. The
+plugin keeps no copy of a sentence.
+
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ .../multimedia/ffmpeg/qffmpeghwaccel.cpp      | 24 ++++++++++++++-----
+ 1 file changed, 18 insertions(+), 6 deletions(-)
+
+diff --git a/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp b/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
+index 5244e35..770c070 100644
+--- a/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
++++ b/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
+@@ -360,7 +360,8 @@ std::pair<std::optional<Codec>, HWAccelUPtr> HWAccel::findDecoderWithHwAccel(con
+             *said = { text, once };
+     };
+     QString notStarted; // the decoder the library named did not start: told if the video ends in software
+-    bool notAsked = false; // the library could not ask the players' GPU what it decodes
++    bool notAsked = false; // the library could not ask a GPU what it decodes (-1)
++    media_gpu_decoder unanswered{}; // its -1 answer: the GPU whose driver did not answer, or none listed
+     media_gpu_video video;
+     if (!qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES") && routeVideo(parameters, &video)) {
+         media_gpu_decoder selection{};
+@@ -393,6 +394,7 @@ std::pair<std::optional<Codec>, HWAccelUPtr> HWAccel::findDecoderWithHwAccel(con
+             qCWarning(qLHWAccel).noquote() << notStarted;
+         } else {
+             notAsked = true;
++            unanswered = selection;
+         }
+     }
+ #endif
+@@ -476,13 +478,18 @@ std::pair<std::optional<Codec>, HWAccelUPtr> HWAccel::findDecoderWithHwAccel(con
+ 
+     qCDebug(qLHWAccel) << "No hw acceleration found for codec id" << id;
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+-    // software after all: the decoder the library named did not start, or the players' GPU could not be asked
++    // software after all: the decoder the library named did not start, or a GPU could not be asked and none of Qt's
++    // own devices took the video (libmedia-gpu-route 0.2.10 names the GPU whose driver did not answer, the players'
++    // first; with none listed, no hardware decoder of this computer took it, a fact of the computer)
+     if (!notStarted.isEmpty()) {
+         tell(notStarted);
+-    } else if (notAsked && route.vendor_id) {
+-        const QString text = saidText(MEDIA_GPU_SAID_NOT_ASKED, route.name);
+-        qCWarning(qLHWAccel).noquote() << text;
+-        tell(text);
++    } else if (notAsked) {
++        char text[1024];
++        int once = 0;
++        if (media_gpu_route_unanswered_text(&unanswered, text, sizeof(text), &once) > 0) {
++            qCWarning(qLHWAccel).noquote() << text;
++            tell(QString::fromUtf8(text), once != 0);
++        }
+     }
+ #endif
+ 
+@@ -582,6 +589,11 @@ AVPixelFormat getFormat(AVCodecContext *codecContext, const AVPixelFormat *fmt)
+             qCWarning(qLHWAccel) << "Not decoding in hardware: the stream has a depth layer, which "
+                                  "only software decoding outputs";
+             format = std::nullopt;
++#ifdef HAVE_MEDIA_GPU_ROUTE
++            // EDITION ONLY: said, a fact of the computer: no hardware decoder gives the depth map (0.2.10)
++            if (notice)
++                notice->set({ saidText(MEDIA_GPU_SAID_DEPTH_MAP, nullptr), true });
++#endif
+         }
+         if (format && !hwFramesKeepDepth(codecContext, *format)) {
+             format = std::nullopt;

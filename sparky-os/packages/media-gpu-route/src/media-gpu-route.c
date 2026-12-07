@@ -516,6 +516,8 @@ static int decoder_said(const struct media_gpu_video *video, enum media_gpu_fram
             struct media_gpu_route *routes = NULL;
             int listed = media_gpu_routes(&routes);
             int unknown = supported < 0;
+            /* on -1 the answer names the GPU whose driver did not answer, the players' first (0.2.10) */
+            struct media_gpu_route unanswered = players.route;
             for (int i = 0; i < listed; i++) {
                 if (routes[i].drm_device == players.route.drm_device)
                     continue;
@@ -528,10 +530,17 @@ static int decoder_said(const struct media_gpu_video *video, enum media_gpu_fram
                     free(routes);
                     return 1;
                 }
+                if (other < 0 && !unknown)
+                    unanswered = routes[i];
                 unknown |= other < 0;
             }
             free(routes);
-            return unknown ? -1 : no_gpu(video, text, size, none);
+            if (unknown) {
+                memset(decoder, 0, sizeof(*decoder));
+                decoder->gpu = unanswered;
+                return -1;
+            }
+            return no_gpu(video, text, size, none);
         }
         free(cards);
         /* none chosen (no page, no launch choice), or a launch choice Mesa's own order resolves: that order */
@@ -548,10 +557,38 @@ static int decoder_said(const struct media_gpu_video *video, enum media_gpu_fram
             free(routes);
             return 1;
         }
+        /* on -1 the answer names the first GPU whose driver did not answer; none when no GPU is listed (0.2.10) */
+        if (supported < 0 && !unknown)
+            decoder->gpu = routes[i];
         unknown |= supported < 0;
     }
     free(routes);
     return unknown || !count ? -1 : no_gpu(video, text, size, none);
+}
+
+int media_gpu_route_unanswered_text(const struct media_gpu_decoder *answer, char *text, size_t size, int *once)
+{
+    if (once)
+        *once = 0;
+    if (answer == NULL || text == NULL || size == 0)
+        return 0;
+    text[0] = '\0';
+    if (answer->gpu.name[0] == '\0') {
+        snprintf(text, size, "%s", media_gpu_route_text(MEDIA_GPU_TEXT_NO_DECODER));
+        if (once)
+            *once = 1;
+        return (int)strlen(text);
+    }
+    /* the players' GPU, as the decoder's choice asks it (a launch choice, else the Graphics page): its own sentence */
+    struct media_gpu_card *cards = NULL;
+    int count = media_gpu_cards(&cards);
+    char said[1024];
+    int players = count > 0 ? players_card(cards, count, said, sizeof(said)) : -1;
+    int is_players = players >= 0 && cards[players].route.drm_device == answer->gpu.drm_device;
+    free(cards);
+    snprintf(text, size, media_gpu_route_text(is_players ? MEDIA_GPU_TEXT_UNKNOWN : MEDIA_GPU_TEXT_NOT_ANSWERED),
+             answer->gpu.name);
+    return (int)strlen(text);
 }
 
 int media_gpu_route_gpus(uint32_t vendor_id)

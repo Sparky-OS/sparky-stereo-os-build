@@ -1,3 +1,29 @@
+media-gpu-route (0.2.10) unstable; urgency=medium
+
+  * Every sentence of the library starts with a capital letter: the five
+    that started in lower case (the Graphics page could not be resolved; a
+    GPU this program cannot open; the players' GPU cannot decode the video;
+    decoded on another GPU; the players' GPU could not be asked) in the
+    five languages whose script has one (queue row 642, continuation 8).
+  * MEDIA_GPU_SAID_DEPTH_MAP: no hardware decoder of this computer gives a
+    video's depth map, so it is decoded in software to keep it, a new
+    sentence in the ten languages, naming no GPU.
+  * A -1 answer (a GPU's VA-API or NVDEC driver did not answer, or no GPU
+    is listed) now names that GPU in the decoder's gpu, the players' GPU
+    first; media_gpu_route_unanswered_text gives what a player says when
+    its own attempts then end in software: the players' GPU could not be
+    asked, another GPU's driver did not answer and no other hardware
+    decoder took the video (a new sentence), or, with no GPU named, no
+    hardware decoder of this computer took the video (a new sentence, a
+    fact of the computer). The new symbol raises the shlibs minimum to
+    0.2.10.
+  * tests/said-text.c: every sentence of every language starts with a
+    capital letter where the script has one; the depth-map sentence; both
+    forms of the unanswered text. tests/unresolved.sh quotes the
+    capitalised sentences.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 07 Dec 2026 02:57:43 +0000
+
 media-gpu-route (0.2.9) unstable; urgency=medium
 
   * media_gpu_route_said_text: the sentences a player says where the

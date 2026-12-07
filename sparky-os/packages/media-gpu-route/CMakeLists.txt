@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(media-gpu-route VERSION 0.2.9 LANGUAGES C)
+project(media-gpu-route VERSION 0.2.10 LANGUAGES C)
 include(GNUInstallDirs)
 find_package(Vulkan REQUIRED)
 find_package(PkgConfig REQUIRED)
