@@ -1,0 +1,5 @@
+Built against the edition's libraw27 (LibRaw's master at b94e53da2e,
+queue row 642), so the raw reader opens a Nikon High Efficiency raw
+file (a Nikon Z f's among them), which LibRaw 0.22.3 refuses: the
+libraw-dev build dependency is raised to the version that decodes it.
+No code change.

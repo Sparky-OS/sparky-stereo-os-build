@@ -43,6 +43,10 @@ enum media_gpu_text { MEDIA_GPU_TEXT_PAGE_FAILED, MEDIA_GPU_TEXT_NOT_FOUND, MEDI
 const char *media_gpu_route_text(enum media_gpu_text text);
 /* A codec's name as people know it (H.264, AV1, MPEG-4 Part 2), for the sentences */
 const char *media_gpu_codec_name(enum media_gpu_codec codec);
+/* A capability answer beside 1 (decodes it), 0 (cannot) and -1 (the driver did not answer, or the video's profile is
+ * not read yet): no hardware profile of the GPU's interface matches the video (VA-API's profile list, NVDEC's codecs
+ * and the profile tools it decodes), so no driver is asked and the GPU cannot decode it (0.2.11). */
+#define MEDIA_GPU_NO_PROFILE (-3)
 int media_gpu_vaapi_supports(const struct media_gpu_video *, const struct media_gpu_route *);
 int media_gpu_cuda_supports(const struct media_gpu_video *, const struct media_gpu_route *, char device[128]);
 int media_gpu_read_bool(const char *path, const char *group, const char *key, int *value);

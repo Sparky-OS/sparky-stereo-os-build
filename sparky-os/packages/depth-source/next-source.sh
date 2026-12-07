@@ -29,6 +29,14 @@ qt6-multimedia)
 		depends=()
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d15.items
 		[ -z "$SYM" ] || { echo "the +stereo3d14 symbols are in the published source: no SYMBOLS_ADD" >&2; exit 2; }
+	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d19+lc1' ]; then
+		# a successor of +stereo3d19+lc1 (row 642, continuation 14): patch 0054 (a decoding notice beside the device's own
+		# data, never read from it: a video Qt's own VA-API device could not take crashed the player); no library call and
+		# no exported symbol changes, so the dependencies stay +19's
+		NEXT=6.11.2-3+stereo3d20
+		depends=()
+		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d20.items
+		[ -z "$SYM" ] || { echo "the +stereo3d19 symbols are +stereo3d16's: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d18+lc1' ]; then
 		# a successor of +stereo3d18+lc1 (row 642, continuation 8): patch 0053 (a depth map kept in software and a GPU that
 		# did not answer said), which needs libmedia-gpu-route 0.2.10; no new exported symbol

@@ -1,3 +1,30 @@
+media-gpu-route (0.2.11) unstable; urgency=medium
+
+  * A video no hardware profile of a GPU's interface matches (on VA-API,
+    as FFmpeg's VA-API decoder maps profiles: an MPEG-4 Part 2 Core
+    profile header, MPEG-1, H.264 High 4:2:2 and High 4:4:4, AV1's
+    Professional profile; NVDEC's codecs and profile tools) is answered as
+    a GPU that cannot decode it, with no driver asked; with no GPU that
+    decodes it, "No GPU of this computer can decode this ... video in
+    hardware, so it is decoded in software." is said once in a session.
+    0.2.10 answered unknown, and players said that the GPU's VA-API or
+    NVDEC driver did not answer, which had not happened (queue row 642,
+    continuation 14). A video whose profile is not read yet stays unknown.
+  * The VA-API profiles asked are FFmpeg's (libavcodec/vaapi_decode.c):
+    VC-1's Complex profile is asked as Advanced, HEVC's screen content
+    profiles as their own. libva lists H.264 High 4:2:2 and AV1
+    Professional since 2.23, which FFmpeg does not decode through VA-API.
+  * Decode on another GPU asks the other GPUs from the kernel's list
+    (sysfs through libdrm), as the players' GPU is found since 0.2.5, and
+    opens each only when the players' GPU cannot decode the video. Through
+    the graphics stack's list a player started on NVIDIA by the Graphics
+    page (VK_LOADER_DRIVERS_SELECT=*nvidia*) never asked another GPU.
+  * tests/profile-caps.c covers the profile map and the new answer;
+    tests/no-profile.sh says the fact on Mesa's amdgpu drm-shim;
+    tests/graphics-page.sh asks the other GPU for players on NVIDIA.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 07 Dec 2026 13:48:26 +0000
+
 media-gpu-route (0.2.10) unstable; urgency=medium
 
   * Every sentence of the library starts with a capital letter: the five
