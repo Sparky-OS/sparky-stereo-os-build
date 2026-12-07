@@ -1,0 +1,89 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 07 Dec 2026 13:38:32 +0000
+Subject: [PATCH] EDITION ONLY: FFmpeg: a decoding notice beside the device's own data, never read from it
+
+Patch 0052 put the decoder's notice in the hardware device context's
+user_opaque only when that field was empty. FFmpeg's VA-API, VDPAU and
+QSV devices keep their own data there (VAAPIDevicePriv, read by
+vaapi_device_free), so for a device Qt opened itself the format callback
+read FFmpeg's VA-API data as a DecodingNotice. A video Qt's own VA-API
+device opened and could not take (an H.264 High 4:2:2 film on the AMD
+card, after libmedia-gpu-route answered that it could not ask, or with
+QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi) crashed the player in
+DecodingNotice::gpuName under getFormat (queue row 642, continuation 14).
+
+The device's own free and user_opaque are now kept beside the notice and
+given back before the device is freed, as HwFrameContextData::ensure does
+for a frames context.
+
+Assisted-by: Claude:claude-opus-5-5
+---
+ .../multimedia/ffmpeg/qffmpeghwaccel.cpp      | 38 +++++++++++++++++--
+ 1 file changed, 35 insertions(+), 3 deletions(-)
+
+diff --git a/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp b/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
+index 770c070..f2e2f58 100644
+--- a/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
++++ b/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
+@@ -525,6 +525,35 @@ static bool hwFramesKeepDepth(AVCodecContext *codecContext, AVPixelFormat hwForm
+ }
+ 
+ // Used for the AVCodecContext::get_format callback
++// EDITION ONLY: what is told about a video reaches the decoder's format callback through its device context. FFmpeg's
++// VA-API, VDPAU and QSV devices keep their own data in user_opaque, which only their free callback reads, so that data
++// and its free are kept beside the notice and given back before the device is freed, as HwFrameContextData::ensure
++// does for a frames context. The notice had been put there only when user_opaque was empty, and the format callback
++// then read FFmpeg's VA-API data as a notice: a video Qt's own VA-API device opened and could not decode crashed the
++// player.
++struct HwDeviceNoticeData
++{
++    void (*avDeleter)(AVHWDeviceContext *) = nullptr;
++    void *avUserOpaque = nullptr;
++    std::shared_ptr<DecodingNotice> notice;
++};
++
++static void deleteHwDeviceNoticeData(AVHWDeviceContext *context)
++{
++    std::unique_ptr<HwDeviceNoticeData> data(static_cast<HwDeviceNoticeData *>(context->user_opaque));
++    context->user_opaque = data->avUserOpaque;
++    context->free = data->avDeleter;
++    if (context->free)
++        context->free(context);
++}
++
++static DecodingNotice *deviceNotice(const AVHWDeviceContext *context)
++{
++    if (context->free != deleteHwDeviceNoticeData)
++        return nullptr;
++    return static_cast<const HwDeviceNoticeData *>(context->user_opaque)->notice.get();
++}
++
+ AVPixelFormat getFormat(AVCodecContext *codecContext, const AVPixelFormat *fmt)
+ {
+     QSpan<const AVPixelFormat> suggestedFormats = makeSpan(fmt);
+@@ -574,7 +603,7 @@ AVPixelFormat getFormat(AVCodecContext *codecContext, const AVPixelFormat *fmt)
+ 
+         auto format = formatAndScore.value;
+         // EDITION ONLY: the video goes to software after all, and the person is told (the decoder's own notice)
+-        auto *notice = static_cast<DecodingNotice *>(device_ctx->user_opaque);
++        DecodingNotice *notice = deviceNotice(device_ctx);
+         if (!format) {
+             qCWarning(qLHWAccel) << "Not decoding in hardware: none of the formats of the stream "
+                                     "is a hardware format of the device";
+@@ -637,8 +666,11 @@ HWAccelUPtr HWAccel::create(AVHWDeviceType deviceType, const char *device)
+         HWAccelUPtr hw(new HWAccel(std::move(ctx)));
+         // EDITION ONLY: the decoder's format callback reaches what is told about the video through the device
+         auto *deviceContext = reinterpret_cast<AVHWDeviceContext *>(hw->m_hwDeviceContext->data);
+-        if (!deviceContext->user_opaque)
+-            deviceContext->user_opaque = hw->m_notice.get();
++        if (deviceContext->free != deleteHwDeviceNoticeData) {
++            deviceContext->user_opaque =
++                    new HwDeviceNoticeData{ deviceContext->free, deviceContext->user_opaque, hw->m_notice };
++            deviceContext->free = deleteHwDeviceNoticeData;
++        }
+         return hw;
+     }
+     return {};
+-- 
+2.53.0
+
