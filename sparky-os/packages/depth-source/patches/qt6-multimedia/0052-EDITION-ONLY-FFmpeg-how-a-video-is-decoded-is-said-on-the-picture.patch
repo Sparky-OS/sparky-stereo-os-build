@@ -1,0 +1,707 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 01:50:00 +0000
+Subject: [PATCH] EDITION ONLY: FFmpeg: how a video is decoded is said on the picture
+
+A player on Qt Multimedia said why a video was decoded in software, or on
+another GPU than the one chosen for players, only on its standard error,
+where no person reads it (the route library's 0.2 entry points wrote it
+there), and said nothing when a hardware decoder that was chosen did not
+start, when the library could not ask the players' GPU what it decodes, when
+the plugin decoded on another GPU of its own accord, or when the decoder's
+format callback took the software decoder because the hardware frames would
+have fewer bits than the video.
+
+The plugin now asks media_gpu_route_decoder_told (libmedia-gpu-route 0.2.6)
+and takes the sentence of every other outcome from media_gpu_route_said_text
+(0.2.9), so it keeps no copy of a sentence; the library writes them in the
+person's language, in the edition's ten. The sentence is logged for every
+video and kept with the codec (the hardware decoder's device carries it to
+the format callback, which replaces it when it takes the software decoder);
+it is told with the video's first decoded picture, so a sentence about a
+hardware decoder is said only once that decoder has started. The playback
+engine puts it on the sink's subtitle text for 8 seconds, on a line of its
+own under the film's own subtitle line, which stays. A fact of the computer
+(no GPU of it decodes the codec) is shown once in a session; a failure or a
+choice with every video. VideoOutput (and Bino's own overlay) draw the
+sink's subtitle text, so Bino, Dragon Player and Plank Player show it with no
+change of theirs.
+
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+diff --git a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext.cpp b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext.cpp
+index 555219b..0389fac 100644
+--- a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext.cpp
++++ b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext.cpp
+@@ -40,17 +40,24 @@ q23::expected<CodecContext, QString> CodecContext::create(AVStream *stream,
+     if (!stream)
+         return q23::unexpected{ u"Invalid stream"_s };
+ 
++    DecodingSaid said;
+     if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+-        auto hwCodec = create(stream, formatContext, options, Hw);
++        bool hwFound = false;
++        auto hwCodec = create(stream, formatContext, options, Hw, &said, &hwFound);
+         if (hwCodec)
+             return hwCodec;
+ 
+         qCInfo(qLcPlaybackEngineCodec) << hwCodec.error();
++        // EDITION ONLY: a hardware decoder was found and its codec did not open: told, every time
++        if (hwFound)
++            said = HWAccel::notStarted(said.gpuName);
+     }
+ 
+     auto context = create(stream, formatContext, options, Sw);
+     if (!context)
+         qCWarning(qLcPlaybackEngineCodec) << context.error();
++    else
++        context->d->notice->set(std::move(said));
+ 
+     return context;
+ }
+@@ -65,7 +72,8 @@ AVRational CodecContext::pixelAspectRatio(AVFrame *frame) const
+ q23::expected<CodecContext, QString> CodecContext::create(AVStream *stream,
+                                                           AVFormatContext *formatContext,
+                                                           const QPlaybackOptions &options,
+-                                                          VideoCodecCreationPolicy videoCodecPolicy)
++                                                          VideoCodecCreationPolicy videoCodecPolicy,
++                                                          DecodingSaid *said, bool *hwFound)
+ {
+     Q_ASSERT(stream);
+ 
+@@ -75,9 +83,17 @@ q23::expected<CodecContext, QString> CodecContext::create(AVStream *stream,
+     std::optional<Codec> decoder;
+     std::unique_ptr<QFFmpeg::HWAccel> hwAccel;
+ 
+-    if (videoCodecPolicy == Hw)
+-        std::tie(decoder, hwAccel) = HWAccel::findDecoderWithHwAccel(stream->codecpar);
+-    else
++    if (videoCodecPolicy == Hw) {
++        std::tie(decoder, hwAccel) = HWAccel::findDecoderWithHwAccel(stream->codecpar, said);
++        if (hwAccel) {
++            if (hwFound)
++                *hwFound = true;
++            if (said) {
++                said->gpuName = hwAccel->notice()->gpuName();
++                hwAccel->notice()->set(*said);
++            }
++        }
++    } else
+         decoder = QFFmpeg::findAVDecoder(stream->codecpar->codec_id);
+ 
+     if (!decoder)
+@@ -161,7 +177,10 @@ q23::expected<CodecContext, QString> CodecContext::create(AVStream *stream,
+             QStringLiteral("Failed to open FFmpeg codec context: %1").arg(err2str(ret))
+         };
+ 
+-    return CodecContext(new Data(std::move(context), stream, formatContext, std::move(hwAccel), std::move(stereoPair)));
++    auto notice = hwAccel ? hwAccel->notice() : std::make_shared<DecodingNotice>();
++    CodecContext result(new Data(std::move(context), stream, formatContext, std::move(hwAccel), std::move(stereoPair)));
++    result.d->notice = std::move(notice);
++    return result;
+ }
+ 
+ QT_END_NAMESPACE
+diff --git a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext_p.h b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext_p.h
+index 76bb1ab..e72333f 100644
+--- a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext_p.h
++++ b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegcodeccontext_p.h
+@@ -42,6 +42,8 @@ class CodecContext
+         AVFormatContext *formatContext = nullptr;
+         AVRational pixelAspectRatio = { 0, 1 };
+         std::unique_ptr<QFFmpeg::HWAccel> hwAccel;
++        // EDITION ONLY: what the person is told about how this video is decoded (the hardware decoder's, else its own)
++        std::shared_ptr<DecodingNotice> notice;
+     };
+ 
+ public:
+@@ -55,6 +57,8 @@ public:
+     AVStream *stream() const { return d->stream; }
+     uint streamIndex() const { return d->stream->index; }
+     HWAccel *hwAccel() const { return d->hwAccel.get(); }
++    // EDITION ONLY: the sentence about how the video is decoded, once (empty after the first call)
++    DecodingSaid takeDecodingSaid() const { return d->notice ? d->notice->take() : DecodingSaid{}; }
+     TrackDuration toTrackDuration(AVStreamDuration duration) const
+     {
+         return QFFmpeg::toTrackDuration(duration, d->stream);
+@@ -73,7 +77,8 @@ private:
+ 
+     static q23::expected<CodecContext, QString> create(AVStream *stream, AVFormatContext *formatContext,
+                                        const QPlaybackOptions &playbackOptions,
+-                                       VideoCodecCreationPolicy videoCodecPolicy);
++                                       VideoCodecCreationPolicy videoCodecPolicy,
++                                       DecodingSaid *said = nullptr, bool *hwFound = nullptr);
+     CodecContext(Data *data) : d(data) { }
+     QExplicitlySharedDataPointer<Data> d;
+ };
+diff --git a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegstreamdecoder.cpp b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegstreamdecoder.cpp
+index 6f6a084..8de683c 100644
+--- a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegstreamdecoder.cpp
++++ b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegstreamdecoder.cpp
+@@ -152,6 +152,12 @@ void StreamDecoder::onFrameFound(const Frame &frame)
+ 
+     Q_ASSERT(m_sessionCtx.pendingFramesCount >= 0);
+     ++m_sessionCtx.pendingFramesCount;
++    // the decoder has made a picture: what was chosen, or the software decoder the format callback took, is true now
++    if (frame.isValid() && m_trackType == QPlatformMediaPlayer::VideoStream) {
++        const DecodingSaid said = m_codecContext.takeDecodingSaid();
++        if (!said.text.isEmpty())
++            emit decodingSaid(said.text, said.once);
++    }
+     emit requestHandleFrame(frame);
+ }
+ 
+diff --git a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegstreamdecoder_p.h b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegstreamdecoder_p.h
+index d9a3b0f..46e80e2 100644
+--- a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegstreamdecoder_p.h
++++ b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegstreamdecoder_p.h
+@@ -59,6 +59,9 @@ public slots:
+ signals:
+     void requestHandleFrame(Frame frame);
+ 
++    // EDITION ONLY: what the person is told about how the video is decoded, with its first decoded picture
++    void decodingSaid(const QString &text, bool once);
++
+     void packetProcessed(Packet);
+ 
+ protected:
+diff --git a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegsubtitlerenderer.cpp b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegsubtitlerenderer.cpp
+index 5c5926e..b5c5dbd 100644
+--- a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegsubtitlerenderer.cpp
++++ b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegsubtitlerenderer.cpp
+@@ -10,9 +10,35 @@ QT_BEGIN_NAMESPACE
+ 
+ namespace QFFmpeg {
+ 
++void SubtitleLines::setSubtitle(QVideoSink *sink, const QString &text)
++{
++    QMutexLocker locker(&m_mutex);
++    m_subtitle = text;
++    apply(sink);
++}
++
++void SubtitleLines::setNotice(QVideoSink *sink, const QString &text)
++{
++    QMutexLocker locker(&m_mutex);
++    m_notice = text;
++    apply(sink);
++}
++
++void SubtitleLines::apply(QVideoSink *sink)
++{
++    if (!sink)
++        return;
++    if (m_notice.isEmpty())
++        sink->setSubtitleText(m_subtitle);
++    else if (m_subtitle.isEmpty())
++        sink->setSubtitleText(m_notice);
++    else
++        sink->setSubtitleText(m_subtitle + QLatin1Char('\n') + m_notice);
++}
++
+ SubtitleRenderer::SubtitleRenderer(const PlaybackEngineObjectID &id, const TimeController &tc,
+-                                   QVideoSink *sink)
+-    : Renderer(id, tc), m_sink(sink)
++                                   QVideoSink *sink, std::shared_ptr<SubtitleLines> lines)
++    : Renderer(id, tc), m_sink(sink), m_lines(lines ? std::move(lines) : std::make_shared<SubtitleLines>())
+ {
+ }
+ 
+@@ -33,13 +59,13 @@ void SubtitleRenderer::setOutput(QVideoSink *sink, bool cleanPrevSink)
+ SubtitleRenderer::~SubtitleRenderer()
+ {
+     if (m_sink)
+-        m_sink->setSubtitleText({});
++        m_lines->setSubtitle(m_sink, {});
+ }
+ 
+ Renderer::RenderingResult SubtitleRenderer::renderInternal(Frame frame)
+ {
+     if (m_sink)
+-        m_sink->setSubtitleText(frame.isValid() ? frame.text() : QString());
++        m_lines->setSubtitle(m_sink, frame.isValid() ? frame.text() : QString());
+ 
+     return {};
+ }
+diff --git a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegsubtitlerenderer_p.h b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegsubtitlerenderer_p.h
+index e615722..78efc5f 100644
+--- a/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegsubtitlerenderer_p.h
++++ b/src/plugins/multimedia/ffmpeg/playbackengine/qffmpegsubtitlerenderer_p.h
+@@ -16,19 +16,38 @@
+ 
+ #include <QtFFmpegMediaPluginImpl/private/qffmpegrenderer_p.h>
+ 
++#include <QtCore/qmutex.h>
+ #include <QtCore/qpointer.h>
+ 
++#include <memory>
++
+ QT_BEGIN_NAMESPACE
+ 
+ class QVideoSink;
+ 
+ namespace QFFmpeg {
+ 
++// EDITION ONLY: the sink's subtitle text holds the film's own subtitle line and, for its seconds, what the person is
++// told about how the video is decoded, on a line of its own under it: the notice never takes a subtitle's place
++class SubtitleLines
++{
++public:
++    void setSubtitle(QVideoSink *sink, const QString &text);
++    void setNotice(QVideoSink *sink, const QString &text);
++
++private:
++    void apply(QVideoSink *sink);
++    QMutex m_mutex;
++    QString m_subtitle;
++    QString m_notice;
++};
++
+ class SubtitleRenderer : public Renderer
+ {
+     Q_OBJECT
+ public:
+-    SubtitleRenderer(const PlaybackEngineObjectID &id, const TimeController &tc, QVideoSink *sink);
++    SubtitleRenderer(const PlaybackEngineObjectID &id, const TimeController &tc, QVideoSink *sink,
++                     std::shared_ptr<SubtitleLines> lines = {});
+ 
+     ~SubtitleRenderer() override;
+ 
+@@ -39,6 +58,7 @@ protected:
+ 
+ private:
+     QPointer<QVideoSink> m_sink;
++    std::shared_ptr<SubtitleLines> m_lines;
+ };
+ 
+ } // namespace QFFmpeg
+diff --git a/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp b/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
+index 92cf666..5244e35 100644
+--- a/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
++++ b/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
+@@ -195,8 +195,94 @@ static const media_gpu_route &decoderGpuRoute()
+     }();
+     return route;
+ }
++
++// The library's sentence for an outcome it did not answer itself (libmedia-gpu-route 0.2.9)
++static QString saidText(media_gpu_said what, const char *gpuName)
++{
++    char text[1024];
++    return media_gpu_route_said_text(what, gpuName, text, sizeof(text)) > 0 ? QString::fromUtf8(text) : QString();
++}
++
++// The video as the library describes it, as media_gpu_route_av_frames does; false for a codec it does not know
++static bool routeVideo(const AVCodecParameters *parameters, media_gpu_video *video)
++{
++    *video = {};
++    switch (parameters->codec_id) {
++    case AV_CODEC_ID_H264: video->codec = MEDIA_GPU_CODEC_H264; break;
++    case AV_CODEC_ID_HEVC: video->codec = MEDIA_GPU_CODEC_HEVC; break;
++    case AV_CODEC_ID_VP8: video->codec = MEDIA_GPU_CODEC_VP8; break;
++    case AV_CODEC_ID_VP9: video->codec = MEDIA_GPU_CODEC_VP9; break;
++    case AV_CODEC_ID_AV1: video->codec = MEDIA_GPU_CODEC_AV1; break;
++    case AV_CODEC_ID_MPEG1VIDEO: video->codec = MEDIA_GPU_CODEC_MPEG1; break;
++    case AV_CODEC_ID_MPEG2VIDEO: video->codec = MEDIA_GPU_CODEC_MPEG2; break;
++    case AV_CODEC_ID_MPEG4: video->codec = MEDIA_GPU_CODEC_MPEG4; break;
++    case AV_CODEC_ID_VC1: case AV_CODEC_ID_WMV3: video->codec = MEDIA_GPU_CODEC_VC1; break;
++    case AV_CODEC_ID_MJPEG: video->codec = MEDIA_GPU_CODEC_MJPEG; break;
++    default: return false;
++    }
++    const AVPixFmtDescriptor *desc = av_pix_fmt_desc_get(AVPixelFormat(parameters->format));
++    if (!desc)
++        return false;
++    video->profile = parameters->profile;
++    video->bits = desc->comp[0].depth;
++    video->components = desc->nb_components;
++    video->log2_chroma_w = desc->log2_chroma_w;
++    video->log2_chroma_h = desc->log2_chroma_h;
++    video->rgb = !!(desc->flags & AV_PIX_FMT_FLAG_RGB);
++    video->width = parameters->width;
++    video->height = parameters->height;
++    return true;
++}
++
++// The vendor whose GPU a device type of Qt's own list opens by default, for its name
++static uint32_t defaultVendor(AVHWDeviceType type)
++{
++    switch (type) {
++    case AV_HWDEVICE_TYPE_CUDA:
++    case AV_HWDEVICE_TYPE_VDPAU: return 0x10de;
++    case AV_HWDEVICE_TYPE_QSV: return 0x8086;
++    default: return 0;
++    }
++}
+ #endif
+ 
++void DecodingNotice::set(DecodingSaid said)
++{
++    QMutexLocker locker(&m_mutex);
++    m_said = std::move(said);
++}
++
++DecodingSaid DecodingNotice::take()
++{
++    QMutexLocker locker(&m_mutex);
++    if (m_told)
++        return {};
++    m_told = true;
++    return m_said;
++}
++
++void DecodingNotice::setGpuName(QByteArray name)
++{
++    QMutexLocker locker(&m_mutex);
++    m_gpuName = std::move(name);
++}
++
++QByteArray DecodingNotice::gpuName() const
++{
++    QMutexLocker locker(&m_mutex);
++    return m_gpuName;
++}
++
++DecodingSaid HWAccel::notStarted(const QByteArray &gpuName)
++{
++#ifdef HAVE_MEDIA_GPU_ROUTE
++    return { saidText(MEDIA_GPU_SAID_NOT_STARTED, gpuName.constData()) };
++#else
++    Q_UNUSED(gpuName);
++    return {};
++#endif
++}
++
+ static const std::vector<AVHWDeviceType> &deviceTypes()
+ {
+     static const auto types = []() {
+@@ -261,27 +347,52 @@ static std::vector<AVHWDeviceType> deviceTypes(const char *envVarName)
+     return result;
+ }
+ 
+-std::pair<std::optional<Codec>, HWAccelUPtr> HWAccel::findDecoderWithHwAccel(const AVCodecParameters *parameters)
++std::pair<std::optional<Codec>, HWAccelUPtr> HWAccel::findDecoderWithHwAccel(const AVCodecParameters *parameters,
++                                                                         DecodingSaid *said)
+ {
+     const auto id = parameters->codec_id;
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+-    if (!qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES")) {
++    // EDITION ONLY: the route library's answer comes with its sentence, in the person's language (Daniel,
++    // 2026-11-01: "either it works or not and the user must know"): logged for every video and told on the picture
++    // with the video's first decoded picture; a sentence about a hardware decoder only once its device has opened
++    auto tell = [said](const QString &text, bool once = false) {
++        if (said)
++            *said = { text, once };
++    };
++    QString notStarted; // the decoder the library named did not start: told if the video ends in software
++    bool notAsked = false; // the library could not ask the players' GPU what it decodes
++    media_gpu_video video;
++    if (!qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES") && routeVideo(parameters, &video)) {
+         media_gpu_decoder selection{};
++        char text[1024] = "";
++        int noGpu = 0;
+         // The texture converters hand decoded surfaces to the RHI without a copy
+-        const int selected = media_gpu_route_av_frames(id, parameters->profile,
+-                                                       AVPixelFormat(parameters->format),
+-                                                       parameters->width, parameters->height,
+-                                                       MEDIA_GPU_FRAMES_IMPORT, &selection);
+-        if (selected == 0)
++        const int selected = media_gpu_route_decoder_told(&video, MEDIA_GPU_FRAMES_IMPORT, &selection, text,
++                                                          sizeof(text), &noGpu);
++        const QString told = QString::fromUtf8(text);
++        if (!told.isEmpty())
++            qCWarning(qLHWAccel).noquote() << told;
++        // software, and no other GPU in its place where the players' GPU could not be resolved (-2)
++        if (selected == 0 || selected == -2) {
++            tell(told, noGpu != 0);
+             return { std::nullopt, nullptr };
++        }
+         if (selected > 0) {
+             const auto type = selection.backend == MEDIA_GPU_CUDA
+                     ? AV_HWDEVICE_TYPE_CUDA : AV_HWDEVICE_TYPE_VAAPI;
+             const auto codec = findAVDecoder(id, pixelFormatForHwDevice(type));
+             if (codec) {
+-                if (auto hw = create(type, selection.device))
++                if (auto hw = create(type, selection.device)) {
++                    hw->notice()->setGpuName(selection.gpu.name);
++                    // another GPU's sentence is true now that its device has opened; none on the players' GPU
++                    tell(told);
+                     return { codec, std::move(hw) };
++                }
+             }
++            notStarted = saidText(MEDIA_GPU_SAID_NOT_STARTED, selection.gpu.name);
++            qCWarning(qLHWAccel).noquote() << notStarted;
++        } else {
++            notAsked = true;
+         }
+     }
+ #endif
+@@ -328,6 +439,10 @@ std::pair<std::optional<Codec>, HWAccelUPtr> HWAccel::findDecoderWithHwAccel(con
+             continue;
+ 
+         qCDebug(qLHWAccel) << "HW device is OK";
++#ifdef HAVE_MEDIA_GPU_ROUTE
++        hwAccel->notice()->setGpuName(route.name);
++        tell({});
++#endif
+ 
+         return { codec, std::move(hwAccel) };
+     }
+@@ -341,6 +456,14 @@ std::pair<std::optional<Codec>, HWAccelUPtr> HWAccel::findDecoderWithHwAccel(con
+                 qCWarning(qLHWAccel) << "The GPU chosen for players," << route.name
+                                      << "did not take this video in hardware, so it is decoded through" << type
+                                      << "on another GPU, as Decode on another GPU allows";
++                // its device has opened: said, naming that GPU as the Graphics page does
++                char name[256] = "";
++                media_gpu_route_other_gpu_name(defaultVendor(type), name, sizeof(name));
++                hwAccel->notice()->setGpuName(name);
++                const QString other = saidText(MEDIA_GPU_SAID_OTHER_GPU, name);
++                if (other.isEmpty())
++                    qCWarning(qLHWAccel) << "No name for the GPU of" << type << ": the person is not told which GPU";
++                tell(other);
+                 return { codec, std::move(hwAccel) };
+             }
+         }
+@@ -352,6 +475,16 @@ std::pair<std::optional<Codec>, HWAccelUPtr> HWAccel::findDecoderWithHwAccel(con
+ #endif
+ 
+     qCDebug(qLHWAccel) << "No hw acceleration found for codec id" << id;
++#ifdef HAVE_MEDIA_GPU_ROUTE
++    // software after all: the decoder the library named did not start, or the players' GPU could not be asked
++    if (!notStarted.isEmpty()) {
++        tell(notStarted);
++    } else if (notAsked && route.vendor_id) {
++        const QString text = saidText(MEDIA_GPU_SAID_NOT_ASKED, route.name);
++        qCWarning(qLHWAccel).noquote() << text;
++        tell(text);
++    }
++#endif
+ 
+     return { std::nullopt, nullptr };
+ }
+@@ -433,9 +566,14 @@ AVPixelFormat getFormat(AVCodecContext *codecContext, const AVPixelFormat *fmt)
+         }
+ 
+         auto format = formatAndScore.value;
+-        if (!format)
++        // EDITION ONLY: the video goes to software after all, and the person is told (the decoder's own notice)
++        auto *notice = static_cast<DecodingNotice *>(device_ctx->user_opaque);
++        if (!format) {
+             qCWarning(qLHWAccel) << "Not decoding in hardware: none of the formats of the stream "
+                                     "is a hardware format of the device";
++            if (notice)
++                notice->set(HWAccel::notStarted(notice->gpuName()));
++        }
+         // No hardware decoder outputs the depth auxiliary layer of an H.265 stream: a stream that
+         // has one (the decoder says it, depth_available) is decoded in software when its depth
+         // pictures are asked for (depth_output). This comes first, so that no hardware frames are
+@@ -445,8 +583,13 @@ AVPixelFormat getFormat(AVCodecContext *codecContext, const AVPixelFormat *fmt)
+                                  "only software decoding outputs";
+             format = std::nullopt;
+         }
+-        if (format && !hwFramesKeepDepth(codecContext, *format))
++        if (format && !hwFramesKeepDepth(codecContext, *format)) {
+             format = std::nullopt;
++#ifdef HAVE_MEDIA_GPU_ROUTE
++            if (notice)
++                notice->set({ saidText(MEDIA_GPU_SAID_FEWER_BITS, notice->gpuName().constData()) });
++#endif
++        }
+         if (format) {
+             TextureConverter::applyDecoderPreset(*format, *codecContext);
+             qCDebug(qLHWAccel) << "Selected format" << *format << "for hw" << device_ctx->type;
+@@ -478,10 +621,15 @@ HWAccel::~HWAccel() = default;
+ 
+ HWAccelUPtr HWAccel::create(AVHWDeviceType deviceType, const char *device)
+ {
+-    if (auto ctx = loadHWContext(deviceType, device))
+-        return HWAccelUPtr(new HWAccel(std::move(ctx)));
+-    else
+-        return {};
++    if (auto ctx = loadHWContext(deviceType, device)) {
++        HWAccelUPtr hw(new HWAccel(std::move(ctx)));
++        // EDITION ONLY: the decoder's format callback reaches what is told about the video through the device
++        auto *deviceContext = reinterpret_cast<AVHWDeviceContext *>(hw->m_hwDeviceContext->data);
++        if (!deviceContext->user_opaque)
++            deviceContext->user_opaque = hw->m_notice.get();
++        return hw;
++    }
++    return {};
+ }
+ 
+ AVPixelFormat HWAccel::format(AVFrame *frame)
+diff --git a/src/plugins/multimedia/ffmpeg/qffmpeghwaccel_p.h b/src/plugins/multimedia/ffmpeg/qffmpeghwaccel_p.h
+index 4fc1ed7..41700f6 100644
+--- a/src/plugins/multimedia/ffmpeg/qffmpeghwaccel_p.h
++++ b/src/plugins/multimedia/ffmpeg/qffmpeghwaccel_p.h
+@@ -21,6 +21,9 @@
+ #include <QtMultimedia/private/qrhivaluemapper_p.h>
+ 
+ #include <qshareddata.h>
++#include <QtCore/qbytearray.h>
++#include <QtCore/qmutex.h>
++#include <QtCore/qstring.h>
+ #include <memory>
+ #include <functional>
+ #include <mutex>
+@@ -62,9 +65,38 @@ struct HwFrameContextData
+     static HwFrameContextData &ensure(AVFrame &hwFrame);
+ };
+ 
++// EDITION ONLY: what the person is told about how a video is decoded, in libmedia-gpu-route's words (the library
++// keeps every sentence, in the ten languages; nothing here copies one). Set when the decoder is chosen, replaced when
++// the decoder's format callback takes the software decoder after all, and told with the video's first decoded
++// picture, so that a sentence is said only once it is true.
++struct DecodingSaid
++{
++    QString text;
++    bool once = false; // a fact of the computer (no GPU of it decodes the codec): shown once in a session
++    QByteArray gpuName; // the GPU of the hardware decoder found, for a decoder that then does not start
++};
++
++class DecodingNotice
++{
++public:
++    void set(DecodingSaid said);
++    // the sentence, once: empty after the first call
++    DecodingSaid take();
++    void setGpuName(QByteArray name);
++    QByteArray gpuName() const;
++
++private:
++    mutable QMutex m_mutex;
++    DecodingSaid m_said;
++    QByteArray m_gpuName;
++    bool m_told = false;
++};
++
+ class HWAccel
+ {
+     AVBufferUPtr m_hwDeviceContext;
++    // reached from the decoder's format callback through the device context's user_opaque
++    std::shared_ptr<DecodingNotice> m_notice = std::make_shared<DecodingNotice>();
+     AVBufferUPtr m_hwFramesContext;
+ 
+     mutable std::once_flag m_constraintsOnceFlag;
+@@ -75,7 +107,11 @@ public:
+ 
+     static HWAccelUPtr create(AVHWDeviceType deviceType, const char *device = nullptr);
+ 
+-    static std::pair<std::optional<Codec>, HWAccelUPtr> findDecoderWithHwAccel(const AVCodecParameters *parameters);
++    static std::pair<std::optional<Codec>, HWAccelUPtr> findDecoderWithHwAccel(const AVCodecParameters *parameters,
++                                                                               DecodingSaid *said = nullptr);
++    // EDITION ONLY: the sentence for a hardware decoder that was found on GPU_NAME and did not start
++    static DecodingSaid notStarted(const QByteArray &gpuName);
++    const std::shared_ptr<DecodingNotice> &notice() const { return m_notice; }
+ 
+     AVHWDeviceType deviceType() const;
+ 
+diff --git a/src/plugins/multimedia/ffmpeg/qffmpegplaybackengine.cpp b/src/plugins/multimedia/ffmpeg/qffmpegplaybackengine.cpp
+index 320fa3b..802e50f 100644
+--- a/src/plugins/multimedia/ffmpeg/qffmpegplaybackengine.cpp
++++ b/src/plugins/multimedia/ffmpeg/qffmpegplaybackengine.cpp
+@@ -15,6 +15,9 @@
+ #include "playbackengine/qffmpegaudiorenderer_p.h"
+ 
+ #include <qloggingcategory.h>
++#include <QtCore/qmutex.h>
++#include <QtCore/qset.h>
++#include <QtCore/qtimer.h>
+ 
+ QT_BEGIN_NAMESPACE
+ namespace ranges = QtMultimediaPrivate::ranges;
+@@ -38,6 +41,7 @@ PlaybackEngine::PlaybackEngine(const QPlaybackOptions &options)
+       m_renderers(defaultObjectsArray<decltype(m_renderers)>()),
+       m_options{ options }
+ {
++    m_subtitleLines = std::make_shared<SubtitleLines>();
+     qCDebug(qLcPlaybackEngine) << "Create PlaybackEngine";
+     qRegisterMetaType<QFFmpeg::Packet>();
+     qRegisterMetaType<QFFmpeg::Frame>();
+@@ -47,12 +51,36 @@ PlaybackEngine::PlaybackEngine(const QPlaybackOptions &options)
+ 
+ PlaybackEngine::~PlaybackEngine() {
+     qCDebug(qLcPlaybackEngine) << "Delete PlaybackEngine";
++    // a notice of this video does not stay on the sink for the next one
++    m_subtitleLines->setNotice(m_videoSink, {});
+ 
+     finalizeOutputs();
+     forEachExistingObject([](auto &object) { object.reset(); });
+     deleteFreeThreads();
+ }
+ 
++void PlaybackEngine::onDecodingSaid(const QString &text, bool once)
++{
++    // a fact of the computer (no GPU of it decodes the codec) is shown once in a session and logged for every video
++    // (Daniel, 2026-11-07, on VLC Stereo's notices: "once per session"); a failure or a choice with every video
++    static QMutex shownMutex;
++    static QSet<QString> shownOnce;
++    if (once) {
++        QMutexLocker locker(&shownMutex);
++        if (shownOnce.contains(text)) {
++            qCInfo(qLcPlaybackEngine) << "decoding notice already shown in this session, not again";
++            return;
++        }
++        shownOnce.insert(text);
++    }
++    qCInfo(qLcPlaybackEngine).noquote() << "decoding notice shown on the picture:" << text;
++    m_subtitleLines->setNotice(m_videoSink, text);
++    QTimer::singleShot(std::chrono::seconds(8), this, [this, generation = ++m_noticeGeneration] {
++        if (generation == m_noticeGeneration)
++            m_subtitleLines->setNotice(m_videoSink, {});
++    });
++}
++
+ void PlaybackEngine::onRendererFinished(const PlaybackEngineObjectID &id)
+ {
+     if (!hasRenderer(id))
+@@ -215,7 +243,7 @@ PlaybackEngine::createRenderer(QPlatformMediaPlayer::TrackType trackType)
+                 : RendererPtr{ {}, {} };
+     case QPlatformMediaPlayer::SubtitleStream:
+         return m_videoSink
+-                ? createPlaybackEngineObject<SubtitleRenderer>(m_timeController, m_videoSink)
++                ? createPlaybackEngineObject<SubtitleRenderer>(m_timeController, m_videoSink, m_subtitleLines)
+                 : RendererPtr{ {}, {} };
+     default:
+         return { {}, {} };
+@@ -389,6 +417,8 @@ void PlaybackEngine::createStreamAndRenderer(QPlatformMediaPlayer::TrackType tra
+             &Renderer::onFinalFrameReceived);
+     connect(renderer.get(), &Renderer::frameProcessed, stream.get(),
+             &StreamDecoder::onFrameProcessed);
++    if (trackType == QPlatformMediaPlayer::VideoStream)
++        connect(stream.get(), &StreamDecoder::decodingSaid, this, &PlaybackEngine::onDecodingSaid);
+ }
+ 
+ std::optional<CodecContext> PlaybackEngine::codecContextForTrack(QPlatformMediaPlayer::TrackType trackType)
+diff --git a/src/plugins/multimedia/ffmpeg/qffmpegplaybackengine_p.h b/src/plugins/multimedia/ffmpeg/qffmpegplaybackengine_p.h
+index c0beb67..0a04f11 100644
+--- a/src/plugins/multimedia/ffmpeg/qffmpegplaybackengine_p.h
++++ b/src/plugins/multimedia/ffmpeg/qffmpegplaybackengine_p.h
+@@ -69,6 +69,8 @@ class QPlaybackOptions;
+ namespace QFFmpeg
+ {
+ 
++class SubtitleLines;
++
+ class PlaybackEngine : public QObject
+ {
+     Q_OBJECT
+@@ -184,6 +186,9 @@ private:
+ 
+     void onRendererFinished(const PlaybackEngineObjectID &id);
+ 
++    // EDITION ONLY: shown on the picture as the sink's subtitle text for 8 s
++    void onDecodingSaid(const QString &text, bool once);
++
+     void onRendererLoopChanged(const PlaybackEngineObjectID &id, TrackPosition offset,
+                                int loopIndex);
+ 
+@@ -223,6 +228,9 @@ private:
+     bool m_threadsDirty = false;
+ 
+     QPointer<QVideoSink> m_videoSink;
++    // EDITION ONLY: the film's subtitle and the decoding notice share the sink's subtitle text
++    std::shared_ptr<SubtitleLines> m_subtitleLines;
++    quint64 m_noticeGeneration = 0;
+     QPointer<QAudioOutput> m_audioOutput;
+     QPointer<QAudioBufferOutput> m_audioBufferOutput;
+ 

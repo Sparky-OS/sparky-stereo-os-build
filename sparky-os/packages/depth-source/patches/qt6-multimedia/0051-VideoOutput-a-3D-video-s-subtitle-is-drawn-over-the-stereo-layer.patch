@@ -1,0 +1,97 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 01:50:00 +0000
+Subject: [PATCH] VideoOutput: a 3D video's subtitle is drawn over the stereo layer
+
+A 3D video shown through the stereo layer drew no subtitle at all: the item is
+a hole in the window over the layer's own surface (StereoHoleNode), and the
+subtitle text a flat video's QSGVideoNode draws was never drawn there. A
+film's own subtitles, turned on in the player, were lost in 3D (measured in
+Qt Quick's VideoOutput with a full side by side Matroska carrying an SRT line:
+the line shows on the flat film, on neither eye of the 3D one), and so was
+anything the media backend puts on the sink's subtitle text.
+
+The hole node now carries the frame's subtitle text as a flat video's node
+does (the same layout, white on a half transparent black box at the bottom of
+the video's area), drawn in the window's own surface over the hole: the same
+in both eyes, at the screen, as the window's other 2D elements.
+
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+diff --git a/src/multimediaquick/qquickvideooutput.cpp b/src/multimediaquick/qquickvideooutput.cpp
+index 7b4a1b3..5d6316b 100644
+--- a/src/multimediaquick/qquickvideooutput.cpp
++++ b/src/multimediaquick/qquickvideooutput.cpp
+@@ -27,6 +27,9 @@
+ 
+ #include <QtQuick/qsgflatcolormaterial.h>
+ #include <QtQuick/qsgsimplerectnode.h>
++#include <QtQuick/private/qquickitem_p.h>
++#include <QtQuick/private/qsginternaltextnode_p.h>
++#include <QtMultimedia/private/qvideotexturehelper_p.h>
+ #endif
+ 
+ #include <QtQuick/qquickwindow.h>
+@@ -154,6 +157,40 @@ public:
+         // without blending the transparent color replaces what is behind it, with its alpha
+         material()->setFlag(QSGMaterial::Blending, false);
+     }
++
++    // The subtitle of the frame (a film's own, or what the media backend tells the person on the
++    // sink) is drawn as a flat video's is, white on a half transparent black box at the bottom of
++    // the video's area, but in the window's own surface over the hole: in both eyes alike, at the
++    // screen, as the window's other 2D elements are
++    void setSubtitle(QQuickItem *item, const QRectF &area, const QString &text)
++    {
++        const QSize size = area.size().toSize();
++        if (size.isEmpty())
++            return;
++        if (!m_subtitleLayout.update(size, text) && m_subtitleArea == area)
++            return;
++        m_subtitleArea = area;
++        delete m_subtitleTextNode;
++        m_subtitleTextNode = nullptr;
++        if (text.isEmpty())
++            return;
++        QQuickItemPrivate *item_d = QQuickItemPrivate::get(item);
++        m_subtitleTextNode = item_d->sceneGraphContext()->createInternalTextNode(item_d->sceneGraphRenderContext());
++        m_subtitleTextNode->setColor(Qt::white);
++        QColor background = Qt::black;
++        background.setAlpha(128);
++        m_subtitleTextNode->addRectangleNode(m_subtitleLayout.bounds, background);
++        m_subtitleTextNode->addTextLayout(m_subtitleLayout.layout.position(), &m_subtitleLayout.layout);
++        QMatrix4x4 transform;
++        transform.translate(area.x(), area.y());
++        m_subtitleTextNode->setMatrix(transform);
++        appendChildNode(m_subtitleTextNode);
++    }
++
++private:
++    QVideoTextureHelper::SubtitleLayout m_subtitleLayout;
++    QSGInternalTextNode *m_subtitleTextNode = nullptr;
++    QRectF m_subtitleArea;
+ };
+ #endif
+ }
+@@ -1743,6 +1780,9 @@ QSGNode *QQuickVideoOutput::updatePaintNode(QSGNode *oldNode,
+             hole = new StereoHoleNode;
+         }
+         hole->setRect(fillMode() == PreserveAspectCrop ? boundingRect() : m_contentRect);
++        if (m_frameChanged)
++            m_stereoSubtitle = m_frame.subtitleText();
++        hole->setSubtitle(this, m_contentRect, m_stereoSubtitle);
+         m_frameChanged = false;
+         m_frame = QVideoFrame();
+         return hole;
+diff --git a/src/multimediaquick/qquickvideooutput_p.h b/src/multimediaquick/qquickvideooutput_p.h
+index cdbcd0c..d55b5e4 100644
+--- a/src/multimediaquick/qquickvideooutput_p.h
++++ b/src/multimediaquick/qquickvideooutput_p.h
+@@ -445,6 +445,7 @@ private:
+     };
+     StereoState m_stereo;
+     QVideoFrame m_stereoLastFrame;          // to show again when the choices change
++    QString m_stereoSubtitle;               // the subtitle drawn over the stereo layer's hole
+     QVideoFrameFormat m_stereoLastShownFormat; // the format of the frame as it was shown (a depth video: of the drawn views)
+     // draws the views of a picture with its depth map (libstereo-dibr), from the threads of the
+     // video and of the item in turn
