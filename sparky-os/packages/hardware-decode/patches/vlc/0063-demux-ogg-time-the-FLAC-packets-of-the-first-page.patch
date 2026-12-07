@@ -1,0 +1,121 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 13:10:00 -0300
+Subject: [PATCH] demux: ogg: time the FLAC packets of the first page
+
+The packets of an Ogg stream's first data page are timed backwards from
+the page's granule position, packet by packet, with each packet's number
+of samples (the first-page pass). Speex, Opus and Vorbis have their
+count there; FLAC had none, so the first page of an Ogg FLAC stream and
+every packet after it went to the packetizer without a time, except the
+last one of each page. VLC's FLAC packetizer takes a time only from the
+block that follows a frame, and the decoder drops a frame without a
+time, so an Ogg FLAC file written by FFmpeg (one second per page) played
+its last page only: 1.04 s of a 3 s file.
+
+A FLAC packet is one frame (RFC 9639, 10.1), and its header carries its
+number of samples: read it with the packetizer's own FLAC_ParseSyncInfo,
+as the FLAC demuxer does, with the STREAMINFO the first packet holds for
+the frame headers that refer to it. The first page's packets are then
+timed as the others are, from the page's granule, and a stream whose
+first granule is larger than the samples it holds starts later, as
+RFC 9639 allows for a live stream.
+
+Assisted-by: Claude Opus 5.5
+---
+ modules/demux/ogg.c | 28 ++++++++++++++++++++++++++++
+ modules/demux/ogg.h |  4 ++++
+ 2 files changed, 32 insertions(+)
+
+--- a/modules/demux/ogg.c
++++ b/modules/demux/ogg.c
+@@ -125,6 +125,7 @@ static int  Ogg_ReadPage     ( demux_t *
+ static void Ogg_UpdatePCR    ( demux_t *, logical_stream_t *, ogg_packet * );
+ static void Ogg_DecodePacket ( demux_t *, logical_stream_t *, ogg_packet * );
+ static unsigned Ogg_OpusPacketDuration( ogg_packet * );
++static unsigned Ogg_FlacPacketDuration( logical_stream_t *, ogg_packet * );
+ static void Ogg_SendOrQueueBlocks( demux_t *, logical_stream_t *, block_t * );
+ 
+ static void Ogg_CreateES( demux_t *p_demux );
+@@ -456,6 +457,7 @@ static int Demux( demux_t * p_demux )
+             if ( p_stream->fmt.i_codec == VLC_CODEC_OPUS ||
+                  p_stream->fmt.i_codec == VLC_CODEC_VORBIS ||
+                  p_stream->fmt.i_codec == VLC_CODEC_SPEEX ||
++                 p_stream->fmt.i_codec == VLC_CODEC_FLAC ||
+                  p_stream->fmt.i_cat == VIDEO_ES )
+             {
+                 assert( p_stream->prepcr.pp_blocks == NULL );
+@@ -559,6 +561,9 @@ static int Demux( demux_t * p_demux )
+                 case VLC_CODEC_OPUS:
+                     p_block->i_nb_samples = Ogg_OpusPacketDuration( &dumb_packet );
+                     break;
++                case VLC_CODEC_FLAC:
++                    p_block->i_nb_samples = Ogg_FlacPacketDuration( p_stream, &dumb_packet );
++                    break;
+ #ifdef HAVE_LIBVORBIS
+                 case VLC_CODEC_VORBIS:
+                 {
+@@ -589,6 +594,7 @@ static int Demux( demux_t * p_demux )
+                 case VLC_CODEC_SPEEX:
+                 case VLC_CODEC_OPUS:
+                 case VLC_CODEC_VORBIS:
++                case VLC_CODEC_FLAC:
+                     pagestamp -= CLOCK_FREQ * p_block->i_nb_samples / p_stream->f_rate;
+                     if ( pagestamp < 0 )
+                     {
+@@ -1581,6 +1587,22 @@ static unsigned Ogg_OpusPacketDuration(
+     return opus_frame_duration(p_oggpacket->packet, p_oggpacket->bytes);
+ }
+ 
++static unsigned Ogg_FlacPacketDuration( logical_stream_t *p_stream,
++                                        ogg_packet *p_oggpacket )
++{
++    /* A FLAC packet is one frame, whose header carries its number of samples */
++    struct flac_header_info headerinfo;
++    if( p_oggpacket->bytes < FLAC_HEADER_SIZE_MIN ||
++        p_oggpacket->bytes > INT_MAX )
++        return 0;
++    if( FLAC_ParseSyncInfo( p_oggpacket->packet, p_oggpacket->bytes,
++                            p_stream->special.flac.b_stream_info ?
++                            &p_stream->special.flac.stream_info : NULL,
++                            NULL, &headerinfo ) == 0 )
++        return 0;
++    return headerinfo.i_frame_length;
++}
++
+ /****************************************************************************
+  * Ogg_FindLogicalStreams: Find the logical streams embedded in the physical
+  *                         stream and fill p_ogg.
+@@ -2918,6 +2940,12 @@ static bool Ogg_ReadFlacStreamInfo( demu
+ 
+     if( bs_read( &s, 24 ) >= 34 /*size STREAMINFO*/ )
+     {
++        if( p_oggpacket->bytes >= 4 + FLAC_STREAMINFO_SIZE )
++        {
++            FLAC_ParseStreamInfo( &p_oggpacket->packet[4],
++                                  &p_stream->special.flac.stream_info );
++            p_stream->special.flac.b_stream_info = true;
++        }
+         bs_skip( &s, 80 );
+         p_stream->f_rate = p_stream->fmt.audio.i_rate = bs_read( &s, 20 );
+         p_stream->fmt.audio.i_channels = bs_read( &s, 3 ) + 1;
+--- a/modules/demux/ogg.h
++++ b/modules/demux/ogg.h
+@@ -30,6 +30,8 @@
+   #include <vorbis/codec.h>
+ #endif
+ 
++#include "../packetizer/flac.h"
++
+ /*****************************************************************************
+  * Definitions of structures and functions used by this plugin
+  *****************************************************************************/
+@@ -153,6 +155,8 @@ typedef struct logical_stream_s
+         struct
+         {
+             bool b_old;
++            bool b_stream_info;
++            struct flac_stream_info stream_info;
+         } flac;
+     } special;
+ 
