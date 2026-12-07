@@ -96,7 +96,8 @@ for step in $STEPS; do
 	libkdcraw)
 		: "${LIBKDCRAW_PREVIOUS:?the folder holding the source closure of libkdcraw 26.04.0-1+stereo3d1+lc1}"
 		next_source "$step" /previous/libkdcraw_26.04.0-1+stereo3d1+lc1.dsc /previous
-		build "$step" "$W/$step-src" 'libkdcraw libraw' "$LIBKDCRAW_PREVIOUS"
+		# every source built earlier in the round is named, so its published build leaves the candidate's snapshot
+		build "$step" "$W/$step-src" 'libkdcraw libraw kf6-kimageformats' "$LIBKDCRAW_PREVIOUS"
 		;;
 	*) echo "unknown step $step" >&2; exit 2 ;;
 	esac
