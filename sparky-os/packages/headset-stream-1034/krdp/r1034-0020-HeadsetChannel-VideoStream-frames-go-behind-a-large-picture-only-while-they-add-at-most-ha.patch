@@ -1,0 +1,184 @@
+From 95926411bc90b9c5fdd5ff98ae2ced2824090d4e Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 10:05:53 -0300
+Subject: [PATCH] HeadsetChannel, VideoStream: frames go behind a large picture
+ only while they add at most half its bytes
+
+An excuse bounded by frames alone (at most a second of them) let 50 frames
+and 9 s of delay pile up behind a key frame where the frames behind were not
+small (row c19-t1-a3, AMD, 3 Mbit/s): bound it by bytes instead, so the link
+still drains in about the large picture's own time.
+
+Row 1034, continuation 19.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/HeadsetWindowTest.cpp | 19 ++++++++++---------
+ src/HeadsetChannel.cpp          | 20 ++++++++++++--------
+ src/HeadsetChannel.h            |  2 +-
+ src/HeadsetWindow_p.h           | 29 +++++++++++++++--------------
+ src/VideoStream.cpp             | 12 ++++++++----
+ 5 files changed, 46 insertions(+), 36 deletions(-)
+
+diff --git a/autotests/HeadsetWindowTest.cpp b/autotests/HeadsetWindowTest.cpp
+index 73366314..7e5db613 100644
+--- a/autotests/HeadsetWindowTest.cpp
++++ b/autotests/HeadsetWindowTest.cpp
+@@ -34,15 +34,16 @@ class HeadsetWindowTest : public QObject
+ private Q_SLOTS:
+     void aLargePictureLetsTheFramesBehindItGo()
+     {
+-        // a 130 KB picture on a link the phone acknowledges at 375 KB a second (3 Mbit/s) needs 0.35 s: 21 frames at 60
+-        QCOMPARE(HeadsetWindow::excused(130000, 375000, 60), 21);
+-        // a small picture (two frame intervals or less on the link) excuses nothing
+-        QCOMPARE(HeadsetWindow::excused(12000, 375000, 60), 0);
+-        // never more than a second of frames
+-        QCOMPARE(HeadsetWindow::excused(2000000, 375000, 60), 60);
+-        // nothing without a measured rate
+-        QCOMPARE(HeadsetWindow::excused(130000, 0, 60), 0);
+-        QCOMPARE(HeadsetWindow::excused(0, 375000, 60), 0);
++        // a 130 KB picture on a link the phone acknowledges at 375 KB a second (3 Mbit/s) needs 0.35 s, 21 frames at 60:
++        // frames go behind it while all they add stays within half its bytes
++        QVERIFY(HeadsetWindow::mayGoBehind(130000, 0, 9000, 375000, 60));
++        QVERIFY(HeadsetWindow::mayGoBehind(130000, 56000, 9000, 375000, 60));
++        QVERIFY(!HeadsetWindow::mayGoBehind(130000, 60000, 9000, 375000, 60));
++        // a picture that needs two frame intervals or less on the link excuses nothing
++        QVERIFY(!HeadsetWindow::mayGoBehind(12000, 0, 3000, 375000, 60));
++        // nothing without a measured rate or a picture in flight
++        QVERIFY(!HeadsetWindow::mayGoBehind(130000, 0, 9000, 0, 60));
++        QVERIFY(!HeadsetWindow::mayGoBehind(0, 0, 9000, 375000, 60));
+     }
+ 
+     // The round trip holds the rate: two frames give 2 / round trip (40.8 at 49 ms, 25.3 at 79 ms); the window reaches 60.
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index e35dbfde..e065440d 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -235,7 +235,7 @@ void HeadsetChannel::pump(HANDLE manager)
+                                     : QStringLiteral("the phone acknowledged no frame in %1 s").arg(m_acked == 0 ? 5.0 : laterDeadlineMs / 1000.0, 0, 'f', 1));
+         return;
+     }
+-    while (m_state == Streaming && m_sent - m_acked < sendAllowance() && !m_queue.isEmpty()) {
++    while (m_state == Streaming && !m_queue.isEmpty() && (m_sent - m_acked < m_allowance || behindLarge(quint64(m_queue.head().data().size())))) {
+         const auto packet = m_queue.dequeue();
+         m_bytes -= packet.data().size();
+         if (m_first && !packet.isKeyFrame()) {
+@@ -275,24 +275,28 @@ void HeadsetChannel::pump(HANDLE manager)
+         report(m_clock.nsecsElapsed());
+     }
+     m_waiting.store(m_sent - m_acked + quint32(m_queue.size()), std::memory_order_relaxed);
+-    if (m_state == Streaming && m_queue.isEmpty() && m_sent - m_acked < sendAllowance()) {
++    if (m_state == Streaming && m_queue.isEmpty() && (m_sent - m_acked < m_allowance || behindLarge(0))) {
+         Q_EMIT backpressure(false);
+     }
+ }
+ 
+-quint32 HeadsetChannel::sendAllowance() const
++bool HeadsetChannel::behindLarge(quint64 nextBytes) const
+ {
+-    // The window, and beside it the frames that may go behind a large picture while it crosses the link
+-    // (HeadsetWindow::excused; ours, continuation 19).
++    // beside the window, a frame may go behind a large picture while it crosses the link (HeadsetWindow::mayGoBehind;
++    // ours, continuation 19)
+     quint64 largest = 0;
++    quint64 all = 0;
+     for (const quint64 bytes : m_sentBytes) {
+         largest = std::max(largest, bytes);
++        all += bytes;
+     }
+     const quint32 aim = m_aimMilliHz.load(std::memory_order_relaxed);
+     const double aimHz = (aim && aim < m_rate ? aim : m_rate) / 1000.0;
+-    const quint32 excused = quint32(HeadsetWindow::excused(largest, m_ackBytesPerMs * 1000.0, aimHz));
+-    m_reportExcusedMax = std::max(m_reportExcusedMax, excused);
+-    return m_allowance + excused;
++    const bool may = HeadsetWindow::mayGoBehind(largest, all - largest, nextBytes, m_ackBytesPerMs * 1000.0, aimHz);
++    if (may && m_sent - m_acked >= m_allowance) {
++        m_reportExcusedMax = std::max(m_reportExcusedMax, m_sent - m_acked + 1 - m_allowance);
++    }
++    return may;
+ }
+ 
+ quint32 HeadsetChannel::framesWaiting() const
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index 36036555..c9ee6c15 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -52,7 +52,7 @@ private:
+     void failWith(const QString &reason);
+     void acknowledged(qint64 now);
+     qint64 acknowledgementDeadlineMs() const;
+-    quint32 sendAllowance() const;
++    bool behindLarge(quint64 nextBytes) const;
+     void report(qint64 now);
+     NetworkDetection *m_network;
+     QMutex m_mutex;
+diff --git a/src/HeadsetWindow_p.h b/src/HeadsetWindow_p.h
+index 243a8f9e..3b6ac54e 100644
+--- a/src/HeadsetWindow_p.h
++++ b/src/HeadsetWindow_p.h
+@@ -129,23 +129,24 @@ public:
+         return m_smoothedMs;
+     }
+ 
+-    // Row 1034, continuation 19 (ours): the frames that may go behind a large picture while it crosses the link. A picture
+-    // that keeps the encoder waiting long makes the next picture as large as a key frame (the encoder's motion search no
+-    // longer reaches across the pause: a panning photograph at 960x540 costs 2.1 KB a picture at 60 a second, 8.3 KB after
+-    // 16 pictures held back and 130 KB after 50, on VA-API and on NVENC alike), which holds the encoder back again: a full
+-    // link stays full. So while the largest unacknowledged picture needs more than two frame intervals on the link (its
+-    // bytes at the rate the phone acknowledges bytes), as many frames as come in that time are let through beside the
+-    // window, at most one second of frames: the frames behind it stay small, the link drains, and the delay comes back.
+-    static int excused(quint64 largestUnacknowledgedBytes, double acknowledgedBytesPerSecond, double refreshHz)
++    // Row 1034, continuation 19 (ours): whether one more frame may go behind a large picture while it crosses the link,
++    // beside the window. A picture that keeps the encoder waiting long makes the next picture as large as a key frame (the
++    // encoder's motion search no longer reaches across the pause: a panning photograph at 960x540 costs 2.1 KB a picture at
++    // 60 a second, 8.3 KB after 16 pictures held back and 130 KB after 50, on VA-API and NVENC alike), which holds the
++    // encoder back again: a full link stays full. So while the largest unacknowledged picture needs more than two frame
++    // intervals on the link (its bytes at the rate the phone acknowledges bytes), frames go behind it as long as all they add
++    // stays within half its bytes: the frames stay near one another, and the link still drains in about the large picture's
++    // own time (row c19-t1-a3: an excuse bounded by frames alone let 50 frames and 9 s of delay pile up where the frames
++    // behind were not small).
++    static bool mayGoBehind(quint64 largestBytes, quint64 otherBytes, quint64 nextBytes, double acknowledgedBytesPerSecond, double refreshHz)
+     {
+-        if (largestUnacknowledgedBytes == 0 || !(acknowledgedBytesPerSecond > 0) || !(refreshHz > 0)) {
+-            return 0;
++        if (largestBytes == 0 || !(acknowledgedBytesPerSecond > 0) || !(refreshHz > 0)) {
++            return false;
+         }
+-        const double frames = refreshHz * double(largestUnacknowledgedBytes) / acknowledgedBytesPerSecond;
+-        if (frames <= 2) {
+-            return 0;
++        if (refreshHz * double(largestBytes) / acknowledgedBytesPerSecond <= 2) {
++            return false;
+         }
+-        return std::min(int(std::ceil(frames)), int(std::ceil(refreshHz)));
++        return otherBytes + nextBytes <= largestBytes / 2;
+     }
+ 
+ private:
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 566a9b7e..95d17fae 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -1341,14 +1341,18 @@ bool VideoStream::hasInFlightCapacity() const
+         return false;
+     }
+     std::lock_guard lock(d->pendingFramesMutex);
+-    // the window, and beside it the frames that may go behind a large picture while it crosses the link (HeadsetWindow::excused;
+-    // ours, continuation 19)
++    // the window, and beside it a frame may go behind a large picture while it crosses the link (HeadsetWindow::mayGoBehind;
++    // ours, continuation 19; the next frame's bytes are not known here)
++    if (d->pendingFrames.size() < d->maxInFlight.load(std::memory_order_relaxed)) {
++        return true;
++    }
+     quint64 largest = 0;
++    quint64 all = 0;
+     for (const auto &sent : std::as_const(d->gfxSent)) {
+         largest = std::max(largest, sent.second);
++        all += sent.second;
+     }
+-    const int excused = HeadsetWindow::excused(largest, d->gfxAckedBytesPerSecond.load(std::memory_order_relaxed), d->effectiveRefreshMilliHz() / 1000.0);
+-    return d->pendingFrames.size() < d->maxInFlight.load(std::memory_order_relaxed) + excused;
++    return HeadsetWindow::mayGoBehind(largest, all - largest, 0, d->gfxAckedBytesPerSecond.load(std::memory_order_relaxed), d->effectiveRefreshMilliHz() / 1000.0);
+ }
+ 
+ void VideoStream::sendFrame(const VideoFrame &frame)

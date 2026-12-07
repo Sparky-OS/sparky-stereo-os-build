@@ -1,0 +1,99 @@
+From 926a8d21004608a36087c4244ba494cf9f8946ed Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 10:12:01 -0300
+Subject: [PATCH] VideoStream: after a drain the lead-in ends on the new size's
+ first acknowledged picture
+
+The link drained, so the steering's warm-up report and the backlog test have
+nothing more to wait for; they added about 3 s a size on a 3 Mbit/s link
+(row c19-t2-a3). The window starts a quarter second after the new size's first
+picture is acknowledged, at most 2 s after the drain.
+
+Row 1034, continuation 19.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/VideoStream.cpp | 40 +++++++++++++++++++++++++++++++++-------
+ 1 file changed, 33 insertions(+), 7 deletions(-)
+
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 95d17fae..8b5c7c5a 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -241,6 +241,12 @@ public:
+     // about a key frame: the link would stay full); at most DrainWaitMs.
+     bool drainHold = false;
+     qint64 drainHoldSinceMs = 0;
++    // after a drain the lead-in ends once the new size's first picture was acknowledged (and a quarter second more, at most
++    // 2 s): the link held nothing else, so neither the steering's warm-up nor the backlog test has more to wait for (ours)
++    bool drained = false;
++    quint64 drainedShown = 0;
++    qint64 drainedAtMs = 0;
++    qint64 drainedFirstMs = 0;
+     bool storeFailureTold = false;
+     std::atomic<double> gfxAckedBytesPerSecond = 0;
+     std::atomic_uint64_t encodedPackets = 0;
+@@ -1640,6 +1646,8 @@ void VideoStream::startTransmissionSearch(const QString &why)
+     }
+     d->searchWhy = why;
+     d->calibrationReused = false;
++    d->drained = false;
++    d->drainedFirstMs = 0;
+     d->searchState = Private::SearchState::LeadIn;
+     d->searchNeedsStart = true;
+     d->searchStartedMs = d->searchClock.elapsed();
+@@ -1719,8 +1727,10 @@ void VideoStream::releaseDrainHold(qint64 now)
+         d->encodedStream->setEncoderPaused(false);
+     }
+     // the next window measures from here: the new size's key frame crosses the drained link in the lead-in
+-    if (d->searchState == Private::SearchState::LeadIn) {
+-        d->searchPhaseEndsMs = std::max(d->searchPhaseEndsMs, now + qint64(TransmissionSearch::StepLeadInSeconds * 1000));
++    if (d->searchState == Private::SearchState::LeadIn && waiting == 0) {
++        d->drained = true;
++        d->drainedShown = transmissionCounters().shown;
++        d->drainedAtMs = now;
+     }
+     qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the link %1 in %2 ms")
+                                   .arg(waiting ? QStringLiteral("did NOT drain (%1 frames still wait)").arg(waiting) : QStringLiteral("drained"))
+@@ -1748,20 +1758,36 @@ void VideoStream::transmissionSearchTick()
+         }
+         return;
+     case Private::SearchState::LeadIn:
+-        if (now < d->searchPhaseEndsMs || !streaming || !d->size.isValid() || d->drainHold) {
++        if (!streaming || !d->size.isValid() || d->drainHold) {
++            return;
++        }
++        if (d->drained) {
++            static constexpr qint64 AfterFirstMs = 250;
++            static constexpr qint64 AtMostMs = 2000;
++            if (transmissionCounters().shown > d->drainedShown) {
++                if (!d->drainedFirstMs) {
++                    d->drainedFirstMs = now;
++                }
++            }
++            if ((!d->drainedFirstMs || now - d->drainedFirstMs < AfterFirstMs) && now - d->drainedAtMs < AtMostMs) {
++                return;
++            }
++        } else if (now < d->searchPhaseEndsMs) {
+             return;
+         }
+         // a window measures the size with the steering settled: while it tries a new bit rate (a judged try takes three
+-        // reports) the lead-in goes on, at most SteeringWaitMs (ours)
+-        if (d->steeringOn && d->adaptiveBitrate && d->steering.busy() && now - d->searchPhaseEndsMs < Private::SteeringWaitMs) {
++        // reports) the lead-in goes on, at most SteeringWaitMs (ours); not after a drain (above)
++        if (!d->drained && d->steeringOn && d->adaptiveBitrate && d->steering.busy() && now - d->searchPhaseEndsMs < Private::SteeringWaitMs) {
+             return;
+         }
+         // and while the frames of the size before still wait on the link (ours, continuation 18: a 3 Mbit/s link held a
+         // second of them, and every smaller size's window measured that backlog; row c18-t4)
+-        if (d->steeringOn && d->adaptiveBitrate && d->steering.backedUp() && now - d->searchPhaseEndsMs < Private::DrainWaitMs) {
++        if (!d->drained && d->steeringOn && d->adaptiveBitrate && d->steering.backedUp() && now - d->searchPhaseEndsMs < Private::DrainWaitMs) {
+             return;
+         }
+-        d->leadInWaitedMs = std::max<qint64>(0, now - d->searchPhaseEndsMs);
++        d->leadInWaitedMs = d->drained ? 0 : std::max<qint64>(0, now - d->searchPhaseEndsMs);
++        d->drained = false;
++        d->drainedFirstMs = 0;
+         if (d->searchNeedsStart) {
+             d->searchNeedsStart = false;
+             d->search.start(d->size, (d->panelRefreshMilliHz ? *d->panelRefreshMilliHz : d->requestedRefreshMilliHz.load()) / 1000.0);
