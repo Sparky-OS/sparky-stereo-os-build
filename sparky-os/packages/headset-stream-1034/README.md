@@ -43,4 +43,9 @@ Continuation 15 (`NEXT=18` for KPipeWire on the staged +17, `NEXT=20` for KRdp o
 - KPipeWire `r1034-0010`: the conversion is prepared once a process on a thread of its own, the processor converting meanwhile, so no picture waits for the driver to compile `scale_cuda`'s kernels (about 7 s with an empty compile cache); a stream's encoder is made again once it is settled.
 - KRdp `r1034-0009`: the person is told once a session through the problems engine (`krdp picture-conversion`, LOCAL6 and LOCAL7 in `catch-capability-lang-add-20`, ten languages) when the processor converts; the first stream the card converts clears it. Depends on KPipeWire +18.
 
+Continuation 16 (`NEXT=21` for KRdp on the staged +20), milestone 3's search:
+
+- KRdp `r1034-0010`: the rule of the automatic transmission resolution in one header (`TransmissionSearch_p.h`): the numbers (60 a second, a frame dropped before the picture is degraded; 30 a second with no frame dropped), the sizes tried (the shapes Display Settings offers, from the desktop's own size down), a window's judgment on what the phone acknowledged; its test `TransmissionSearchTest`.
+- KRdp `r1034-0011`: the search in the stream: for an app that takes any size, while the person's Transmission resolution is Automatic, the desktop's size for 2 s after the encoder's 2 warm-up seconds, then each smaller size asked through the stream's size request; "Calibrating auto resolution" (LOCAL8 in `catch-capability-lang-add-21`, ten languages) shown on the headset's own screen by `krdp_headset_osd`, a process of its own (KWin leaves a screencast client's own windows out of its stream); the person's own size read through libkscreen +13 and never changed. Build-Depends libkscreen-dev (>= +13) and Debian's liblayershellqtinterface-dev.
+
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.

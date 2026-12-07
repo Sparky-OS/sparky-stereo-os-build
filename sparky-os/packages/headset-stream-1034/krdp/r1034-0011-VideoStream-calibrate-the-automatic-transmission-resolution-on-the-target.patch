@@ -1,0 +1,960 @@
+From d7510b3eeb4b78d2267ee947c808239d32d760e3 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 02:29:34 -0300
+Subject: [PATCH 2/2] VideoStream: calibrate the automatic transmission
+ resolution on the target
+
+For a split-eye panel whose app takes pictures of any size, while the person's
+Transmission resolution on the headset screen's page is Automatic, the stream
+starts at the desktop's own size and is measured on the phone's acknowledgements
+for 2 s, after the encoder's 2 warm-up seconds; then the highest transmission
+size that holds the numbers is asked of the compositor through the stream's size
+request, never above the panel and never by changing the desktop's resolution.
+While it searches, krdp_headset_osd shows "Calibrating auto resolution" on the
+headset's own screen (a process of its own: KWin leaves a screencast client's own
+windows out of its screencast), with a bar that moves each frame so the screen is
+painted at its refresh. The person's own size (read through libkscreen) stops the
+search and is never changed; Automatic, a new mode of the screen, a new stream or
+the card's conversion becoming ready start it again. An app that takes one size
+is not searched. The phone's channel reports its acknowledgements and aims its
+window at a rate held below the refresh.
+
+Row 1034, milestone 3.
+
+Assisted-by: Claude Opus 5.5
+---
+ CMakeLists.txt             |   3 +
+ src/CMakeLists.txt         |  12 ++
+ src/HeadsetChannel.cpp     |  14 +-
+ src/HeadsetChannel.h       |   7 +
+ src/HeadsetOsd.cpp         |  94 +++++++++++++
+ src/HeadsetOsd.h           |  36 +++++
+ src/TransmissionChoice.cpp | 103 +++++++++++++++
+ src/TransmissionChoice.h   |  41 ++++++
+ src/VideoStream.cpp        | 263 ++++++++++++++++++++++++++++++++++++-
+ src/VideoStream.h          |   7 +
+ src/osd/main.cpp           | 128 ++++++++++++++++++
+ 11 files changed, 703 insertions(+), 5 deletions(-)
+ create mode 100644 src/HeadsetOsd.cpp
+ create mode 100644 src/HeadsetOsd.h
+ create mode 100644 src/TransmissionChoice.cpp
+ create mode 100644 src/TransmissionChoice.h
+ create mode 100644 src/osd/main.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fbf7b051..9d73a4fa 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -48,6 +48,9 @@ find_package(FreeRDP 3.1 REQUIRED)
+ find_package(WinPR 3.1 REQUIRED)
+ find_package(FreeRDP-Server 3.1 REQUIRED)
+ find_package(KPipeWire 5.27.80 REQUIRED)
++# Row 1034: the headset screen's settings (the person's transmission size) and a line on that screen
++find_package(KF6Screen REQUIRED)
++find_package(LayerShellQt REQUIRED)
+ include(CheckCXXSourceCompiles)
+ set(CMAKE_REQUIRED_LIBRARIES K::KPipeWireRecord)
+ check_cxx_source_compiles("#include <PipeWireEncodedStream>
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 7368d6f2..32acdd58 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -40,7 +40,12 @@ target_sources(KRdp PRIVATE
+     PortalSession.h
+     HeadsetChannel.cpp
+     HeadsetChannel.h
++    HeadsetOsd.cpp
++    HeadsetOsd.h
+     HeadsetPicture.h
++    TransmissionChoice.cpp
++    TransmissionChoice.h
++    TransmissionSearch_p.h
+     VideoStream.cpp
+     VideoStream.h
+     Cursor.cpp
+@@ -90,7 +95,14 @@ target_link_libraries(KRdp PUBLIC
+     K::KPipeWireRecord
+     K::KPipeWireDmaBuf
+     XKB::XKB
++    KF6::Screen
+ )
++target_compile_definitions(KRdp PRIVATE KRDP_LIBEXECDIR="${KDE_INSTALL_FULL_LIBEXECDIR}")
++
++# Row 1034: the line shown on the headset's screen, in a process of its own (see HeadsetOsd.h)
++add_executable(krdp_headset_osd osd/main.cpp)
++target_link_libraries(krdp_headset_osd PRIVATE Qt::Gui LayerShellQt::Interface)
++install(TARGETS krdp_headset_osd DESTINATION ${KDE_INSTALL_LIBEXECDIR})
+ 
+ set_target_properties(KRdp PROPERTIES
+     VERSION ${PROJECT_VERSION}
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index 4a285a06..b496f9c5 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -282,12 +282,23 @@ void HeadsetChannel::acknowledged(qint64 now)
+         return;
+     }
+     const double ms = double(now - m_sentAt.dequeue()) / 1e6;
++    m_acknowledgedTotal.fetch_add(1, std::memory_order_relaxed);
+     m_window.acknowledged(ms);
+     ++m_reportAcks;
+     m_reportAckSumMs += ms;
+     m_reportAckMaxMs = std::max(m_reportAckMaxMs, ms);
+ }
+ 
++quint64 HeadsetChannel::acknowledgedTotal() const
++{
++    return m_acknowledgedTotal.load(std::memory_order_relaxed);
++}
++
++void HeadsetChannel::setWindowAim(quint32 milliHz)
++{
++    m_aimMilliHz.store(milliHz, std::memory_order_relaxed);
++}
++
+ void HeadsetChannel::report(qint64 now)
+ {
+     m_reportInFlightMax = std::max(m_reportInFlightMax, m_sent - m_acked);
+@@ -306,7 +317,8 @@ void HeadsetChannel::report(qint64 now)
+         return QString::number(value, 'f', 1);
+     };
+     const quint32 inForce = m_allowance;
+-    m_allowance = quint32(m_window.second(m_reportAcks * 1e9 / double(now - m_reportAt), m_rate / 1000.0));
++    const quint32 aim = m_aimMilliHz.load(std::memory_order_relaxed);
++    m_allowance = quint32(m_window.second(m_reportAcks * 1e9 / double(now - m_reportAt), (aim && aim < m_rate ? aim : m_rate) / 1000.0));
+     qCDebug(KRDP).noquote() << QStringLiteral("Headset video window: sent %1 in %2 ms, acknowledged %3 after %4 ms on average (at most %5), oldest unacknowledged at most %6 ms, at most %7 in flight, allowance %8, next %9")
+                                    .arg(m_sent - m_reportSentFrom)
+                                    .arg(ms(double(now - m_reportAt) / 1e6))
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index 359ce7c0..84d351f5 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -9,6 +9,7 @@
+ #include <QObject>
+ #include <QQueue>
+ #include <QSize>
++#include <atomic>
+ #include <winpr/wtsapi.h>
+ 
+ namespace KRdp
+@@ -27,6 +28,10 @@ public:
+     void fail();
+     void close();
+     HANDLE event() const;
++    // Row 1034: frames the phone acknowledged since the channel was made (after it decoded and presented them), read by
++    // the transmission search; and the rate the window aims at when the stream is held below the panel's refresh.
++    quint64 acknowledgedTotal() const;
++    void setWindowAim(quint32 milliHz);
+ Q_SIGNALS:
+     void hevcRequested(bool enabled);
+     void backpressure(bool paused);
+@@ -70,5 +75,7 @@ private:
+     // Frames the channel keeps unacknowledged at most (HeadsetWindow_p.h).
+     HeadsetWindow m_window;
+     quint32 m_allowance = HeadsetWindow::Minimum;
++    std::atomic<quint64> m_acknowledgedTotal = 0;
++    std::atomic<quint32> m_aimMilliHz = 0;
+ };
+ } // namespace KRdp
+diff --git a/src/HeadsetOsd.cpp b/src/HeadsetOsd.cpp
+new file mode 100644
+index 00000000..a8adfef7
+--- /dev/null
++++ b/src/HeadsetOsd.cpp
+@@ -0,0 +1,94 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "HeadsetOsd.h"
++#include "krdp_logging.h"
++
++#include <QCoreApplication>
++#include <QFileInfo>
++#include <QProcess>
++
++#ifndef KRDP_LIBEXECDIR
++#define KRDP_LIBEXECDIR ""
++#endif
++
++namespace KRdp
++{
++HeadsetOsd::HeadsetOsd(QObject *parent)
++    : QObject(parent)
++{
++}
++
++HeadsetOsd::~HeadsetOsd()
++{
++    stop();
++}
++
++QString HeadsetOsd::helperPath()
++{
++    // beside the server first (a build tree), then where the package installs it
++    const QString name = QStringLiteral("krdp_headset_osd");
++    for (const QString &dir : {QCoreApplication::applicationDirPath(), QStringLiteral(KRDP_LIBEXECDIR)}) {
++        const QFileInfo candidate(dir + QLatin1Char('/') + name);
++        if (!dir.isEmpty() && candidate.isExecutable()) {
++            return candidate.filePath();
++        }
++    }
++    return {};
++}
++
++void HeadsetOsd::show(const QString &screenName, const QString &text)
++{
++    QMetaObject::invokeMethod(this, [this, screenName, text]() {
++        if (m_process && m_screenName == screenName && m_text == text) {
++            return;
++        }
++        stop();
++        m_screenName = screenName;
++        m_text = text;
++        const QString helper = helperPath();
++        if (helper.isEmpty()) {
++            qCWarning(KRDP).noquote() << QStringLiteral("\"%1\" cannot be shown on the headset's screen: krdp_headset_osd is not installed").arg(text);
++            return;
++        }
++        m_process = new QProcess(this);
++        m_process->setProcessChannelMode(QProcess::ForwardedErrorChannel);
++        connect(m_process, &QProcess::finished, this, [this, process = m_process.data()](int code, QProcess::ExitStatus status) {
++            if (status == QProcess::NormalExit && code != 0) {
++                qCWarning(KRDP).noquote() << QStringLiteral("\"%1\" could not be shown on the headset's screen %2: krdp_headset_osd ended with %3")
++                                                 .arg(m_text, m_screenName)
++                                                 .arg(code);
++            }
++            process->deleteLater();
++        });
++        m_process->start(helper, {screenName, text});
++        qCInfo(KRDP).noquote() << QStringLiteral("Shown on the headset's screen %1: \"%2\"").arg(screenName, text);
++    });
++}
++
++void HeadsetOsd::hide()
++{
++    QMetaObject::invokeMethod(this, [this]() {
++        if (m_process) {
++            qCInfo(KRDP).noquote() << QStringLiteral("Hidden from the headset's screen %1").arg(m_screenName);
++        }
++        stop();
++    });
++}
++
++void HeadsetOsd::stop()
++{
++    if (m_process) {
++        QProcess *process = m_process.data();
++        m_process.clear();
++        process->disconnect(this);
++        process->terminate();
++        if (!process->waitForFinished(1000)) {
++            process->kill();
++            process->waitForFinished(1000);
++        }
++        process->deleteLater();
++    }
++}
++}
++
++#include "moc_HeadsetOsd.cpp"
+diff --git a/src/HeadsetOsd.h b/src/HeadsetOsd.h
+new file mode 100644
+index 00000000..064a9031
+--- /dev/null
++++ b/src/HeadsetOsd.h
+@@ -0,0 +1,36 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++
++#include <QObject>
++#include <QPointer>
++#include <QString>
++
++class QProcess;
++
++namespace KRdp
++{
++// Row 1034: a line of text shown by this computer on the headset's own screen, over its desktop, so every phone app shows
++// it with no change of its own, in both eyes at the same place. Shown by krdp_headset_osd, a process of its own: the
++// compositor leaves a screencast client's own windows out of its screencast. Lives on the application's thread; the calls
++// may come from any thread.
++class HeadsetOsd : public QObject
++{
++    Q_OBJECT
++public:
++    explicit HeadsetOsd(QObject *parent = nullptr);
++    ~HeadsetOsd() override;
++
++    // The output's name as the compositor gives it (for a headset: "Virtual-" and the panel's identity).
++    void show(const QString &screenName, const QString &text);
++    void hide();
++
++    static QString helperPath();
++
++private:
++    void stop();
++    QPointer<QProcess> m_process;
++    QString m_screenName;
++    QString m_text;
++};
++}
+diff --git a/src/TransmissionChoice.cpp b/src/TransmissionChoice.cpp
+new file mode 100644
+index 00000000..acfead76
+--- /dev/null
++++ b/src/TransmissionChoice.cpp
+@@ -0,0 +1,103 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "TransmissionChoice.h"
++#include "krdp_logging.h"
++
++#include <KScreen/Config>
++#include <KScreen/ConfigMonitor>
++#include <KScreen/GetConfigOperation>
++#include <KScreen/Mode>
++#include <KScreen/Output>
++
++namespace KRdp
++{
++TransmissionChoice::TransmissionChoice(const QString &outputName, QObject *parent)
++    : QObject(parent)
++    , m_outputName(outputName)
++{
++    read();
++}
++
++bool TransmissionChoice::known() const
++{
++    return m_known;
++}
++
++QSize TransmissionChoice::chosen() const
++{
++    return m_chosen;
++}
++
++QString TransmissionChoice::mode() const
++{
++    return m_mode;
++}
++
++QString TransmissionChoice::outputName() const
++{
++    return m_outputName;
++}
++
++void TransmissionChoice::read()
++{
++    if (m_reading) {
++        m_again = true;
++        return;
++    }
++    m_reading = true;
++    qCDebug(KRDP).noquote() << QStringLiteral("Reading the headset screen's settings for %1").arg(m_outputName);
++    auto operation = new KScreen::GetConfigOperation(KScreen::ConfigOperation::NoEDID, this);
++    connect(operation, &KScreen::ConfigOperation::finished, this, [this](KScreen::ConfigOperation *op) {
++        m_reading = false;
++        if (m_again) {
++            // a change came while this read was on its way: read once more after this one
++            m_again = false;
++            QMetaObject::invokeMethod(this, &TransmissionChoice::read, Qt::QueuedConnection);
++        }
++        if (op->hasError()) {
++            qCWarning(KRDP).noquote() << QStringLiteral("The headset screen's settings could not be read from Display Settings' backend: %1").arg(op->errorString());
++            return;
++        }
++        const KScreen::ConfigPtr config = qobject_cast<KScreen::GetConfigOperation *>(op)->config();
++        if (!m_monitored) {
++            // every later change of any screen is read again, the headset's screen appearing among them
++            m_monitored = true;
++            KScreen::ConfigMonitor::instance()->addConfig(config);
++            connect(KScreen::ConfigMonitor::instance(), &KScreen::ConfigMonitor::configurationChanged, this, &TransmissionChoice::read);
++        }
++        QStringList names;
++        for (const KScreen::OutputPtr &output : config->outputs()) {
++            if (output->name() != m_outputName) {
++                names << output->name();
++                continue;
++            }
++            const QSize chosen = output->transmissionSize().isEmpty() ? QSize() : output->transmissionSize();
++            const KScreen::ModePtr current = output->currentMode();
++            const QString mode = current ? QStringLiteral("%1 (%2x%3@%4)")
++                                                 .arg(current->id())
++                                                 .arg(current->size().width())
++                                                 .arg(current->size().height())
++                                                 .arg(current->refreshRate(), 0, 'f', 2)
++                                         : QString();
++            if (m_known && chosen == m_chosen && mode == m_mode) {
++                return;
++            }
++            const bool first = !m_known;
++            m_known = true;
++            m_chosen = chosen;
++            m_mode = mode;
++            qCInfo(KRDP).noquote() << QStringLiteral("%1 the headset's screen %2: mode %3, transmission size %4")
++                                          .arg(first ? QStringLiteral("Display Settings show") : QStringLiteral("Display Settings changed"), m_outputName, mode,
++                                               chosen.isEmpty() ? QStringLiteral("Automatic") : QStringLiteral("%1x%2, the person's").arg(chosen.width()).arg(chosen.height()));
++            Q_EMIT changed();
++            return;
++        }
++        if (!m_known) {
++            qCInfo(KRDP).noquote() << QStringLiteral("Display Settings do not list the headset's screen %1 yet (%2)")
++                                          .arg(m_outputName, names.isEmpty() ? QStringLiteral("no screen") : names.join(QStringLiteral(", ")));
++        }
++    });
++}
++}
++
++#include "moc_TransmissionChoice.cpp"
+diff --git a/src/TransmissionChoice.h b/src/TransmissionChoice.h
+new file mode 100644
+index 00000000..93ad136e
+--- /dev/null
++++ b/src/TransmissionChoice.h
+@@ -0,0 +1,41 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++
++#include <QObject>
++#include <QSize>
++#include <QString>
++
++namespace KRdp
++{
++// Row 1034: what the person set for the headset's screen in Display Settings, read through libkscreen as the page reads
++// it: a transmission size of their own (the search never changes it; Daniel, 2026-12-04: "also a user choice overwrite
++// the auto mode") or Automatic, and the screen's mode (the desktop's resolution; a new one starts the search again).
++class TransmissionChoice : public QObject
++{
++    Q_OBJECT
++public:
++    explicit TransmissionChoice(const QString &outputName, QObject *parent = nullptr);
++
++    // Whether the screen was read; until then the search does not start.
++    bool known() const;
++    // The person's own size, empty for Automatic.
++    QSize chosen() const;
++    // The screen's mode: its id, size and refresh.
++    QString mode() const;
++    QString outputName() const;
++
++Q_SIGNALS:
++    void changed();
++
++private:
++    void read();
++    QString m_outputName;
++    bool m_known = false;
++    bool m_reading = false;
++    bool m_again = false;
++    bool m_monitored = false;
++    QSize m_chosen;
++    QString m_mode;
++};
++}
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index e32aacf5..4de15115 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -12,7 +12,12 @@
+ #include "HeadsetChannel.h"
+ #include "PanelBitrate_p.h"
+ #include "InFlightWindow_p.h"
++#include "HeadsetOsd.h"
++#include "TransmissionChoice.h"
++#include "TransmissionSearch_p.h"
+ #include <QElapsedTimer>
++#include <QCoreApplication>
++#include <QTimer>
+ 
+ #include <algorithm>
+ #include <condition_variable>
+@@ -189,6 +194,38 @@ public:
+     bool adaptiveBitrate = true;
+     QElapsedTimer adaptationClock;
+ 
++    // Row 1034, milestone 3: the automatic transmission resolution (TransmissionSearch_p.h). It runs for a split-eye panel
++    // whose app takes pictures of any size, while the person's Transmission resolution on the headset screen's page is
++    // Automatic; it asks the compositor for a size through the stream (KPipeWire's size request, within the panel's
++    // bound) and never changes the desktop's resolution.
++    enum class SearchState { Off, LeadIn, Measuring, Settled, PersonsChoice };
++    SearchState searchState = SearchState::Off;
++    TransmissionSearch search;
++    bool searchNeedsStart = false;
++    QString searchWhy;
++    QElapsedTimer searchClock;
++    qint64 searchPhaseEndsMs = 0;
++    qint64 searchStartedMs = 0;
++    qint64 windowStartMs = 0;
++    TransmissionWindow windowStart;
++    QSize searchRequest; // asked of the compositor for an app that takes any size; empty: the compositor's own size
++    quint32 searchRateCapMilliHz = 0; // 0: the panel's refresh
++    std::unique_ptr<QTimer> searchTimer;
++    std::unique_ptr<TransmissionChoice> choice;
++    QString lastSearchedMode;
++    std::unique_ptr<HeadsetOsd> osd;
++    QString panelOutputName;
++    QString calibratingText;
++    bool conversionOnCard = false;
++    std::atomic_uint64_t encodedPackets = 0;
++    std::atomic_uint64_t gfxAcknowledged = 0;
++
++    quint32 effectiveRefreshMilliHz() const
++    {
++        const quint32 refresh = requestedRefreshMilliHz.load();
++        return searchRateCapMilliHz && searchRateCapMilliHz < refresh ? searchRateCapMilliHz : refresh;
++    }
++
+     void setSize(VideoStream *q, const QSize &newSize)
+     {
+         if (size == newSize) {
+@@ -286,6 +323,13 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+     }
+ 
+     d->activeEncodingMode = mode;
++    if (d->searchState == Private::SearchState::LeadIn || d->searchState == Private::SearchState::Measuring
++        || d->searchState == Private::SearchState::Settled) {
++        // a new stream (the codec changed, or the stream was made again): the search starts again on it
++        QMetaObject::invokeMethod(this, [this]() {
++            startTransmissionSearch(QStringLiteral("the stream was made again"));
++        }, Qt::QueuedConnection);
++    }
+ 
+     if (d->packing != PipeWireBaseEncodedStream::StereoPacking::SideBySide && mode != EncodingMode::H264 && mode != EncodingMode::HEVC) {
+         d->session->close(RdpConnection::CloseReason::VideoInitFailed);
+@@ -313,13 +357,13 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+         }
+ #endif
+         d->encodedStream->setTargetBitrate(d->adaptiveBitrate ? d->panelBitrate.target() : 0);
+-        d->encodedStream->setMaxFramerate(d->requestedRefreshMilliHz, 1000);
++        d->encodedStream->setMaxFramerate(d->effectiveRefreshMilliHz(), 1000);
+         d->encodedStream->setMaxPendingFrames(3);
+         if (d->panelStreamSize.isValid()) {
+             // Row 1034: an app that takes one size asks it as the stream's canvas; for an app that takes any size the
+             // compositor sends the transmission size Display Settings gives the screen, never above the panel the
+-            // screen was made with (its bound), so nothing is asked
+-            d->encodedStream->setRequestedSize(d->panelAnySize ? QSize() : d->panelStreamSize);
++            // screen was made with (its bound), so nothing is asked, unless the automatic search asks its size
++            d->encodedStream->setRequestedSize(d->panelAnySize ? d->searchRequest : d->panelStreamSize);
+             qCInfo(KRDP).nospace() << "Stream size: " << d->panelStreamSize.width() << "x" << d->panelStreamSize.height() << ", "
+                                    << (d->panelAnySize ? "the panel's bound; the compositor's transmission size up to it (the app takes any size)"
+                                                        : "asked as the canvas (the app takes exactly this size)");
+@@ -687,6 +731,19 @@ void VideoStream::setPanelDescriptor(const PanelDescriptor &panel)
+             d->encodedStream->setRequestedSize(d->panelAnySize ? QSize() : d->panelStreamSize);
+         }
+     }
++    if (panel.splitEye && panel.anySize && !d->choice) {
++        // the compositor names the panel's screen after the identity the stream made it with (KWin: "Virtual-" and it)
++        d->panelOutputName = QStringLiteral("Virtual-") + panel.identity;
++        d->choice = std::make_unique<TransmissionChoice>(d->panelOutputName);
++        connect(d->choice.get(), &TransmissionChoice::changed, this, &VideoStream::onTransmissionChoiceChanged);
++        d->searchTimer = std::make_unique<QTimer>();
++        d->searchTimer->setInterval(100);
++        connect(d->searchTimer.get(), &QTimer::timeout, this, &VideoStream::transmissionSearchTick);
++        d->searchTimer->start();
++        d->searchClock.start();
++    } else if (panel.splitEye && !panel.anySize) {
++        qCInfo(KRDP) << "Transmission search: not run, the phone's app takes exactly the size it was offered";
++    }
+     d->panelBitrate.setPanel(panel.encodedPixels(), panel.refreshMilliHz);
+     if (d->encodedStream) {
+         d->encodedStream->setTargetBitrate(d->adaptiveBitrate ? d->panelBitrate.target() : 0);
+@@ -704,7 +761,7 @@ void VideoStream::setRequestedRefresh(quint32 refreshMilliHz)
+     }
+     d->requestedRefreshMilliHz = refreshMilliHz;
+     if (d->encodedStream) {
+-        d->encodedStream->setMaxFramerate(refreshMilliHz, 1000);
++        d->encodedStream->setMaxFramerate(d->effectiveRefreshMilliHz(), 1000);
+         d->encodedStream->setMaxPendingFrames(3);
+     }
+     if (d->sourceStream) {
+@@ -870,6 +927,7 @@ uint32_t VideoStream::onFrameAcknowledge(const RDPGFX_FRAME_ACKNOWLEDGE_PDU *fra
+     }
+ 
+     d->pendingFrames.erase(itr);
++    d->gfxAcknowledged.fetch_add(1, std::memory_order_relaxed);
+ 
+     return CHANNEL_RC_OK;
+ }
+@@ -882,6 +940,16 @@ void VideoStream::onPictureConversion(bool onCard, const QString &reason)
+     // clears what an earlier one kept.
+     const auto engine = QStringLiteral("/usr/bin/sparky-stereo-problems");
+     if (onCard) {
++        if (!d->conversionOnCard) {
++            d->conversionOnCard = true;
++            if (d->searchState == Private::SearchState::Measuring || d->searchState == Private::SearchState::Settled
++                || (d->searchState == Private::SearchState::LeadIn && !d->searchNeedsStart)) {
++                // KPipeWire prepares the card's conversion once a process (on an NVIDIA card with an empty compile
++                // cache that takes seconds), converting on the processor meanwhile; a size measured on that route says
++                // nothing of the card's, so the search starts again on it
++                startTransmissionSearch(QStringLiteral("the card's conversion is ready"));
++            }
++        }
+         if (!d->pictureConversionCleared) {
+             d->pictureConversionCleared = true;
+             qCInfo(KRDP) << "The headset's picture is converted on the graphics card";
+@@ -935,6 +1003,7 @@ void VideoStream::onEncoderError(EncodingMode mode, const QString &message)
+ 
+ void VideoStream::onPacketReceived(const PipeWireEncodedStream::Packet &data)
+ {
++    d->encodedPackets.fetch_add(1, std::memory_order_relaxed);
+     if (d->activeEncodingMode == EncodingMode::HEVC) {
+         d->headsetChannel->enqueue(data);
+         return;
+@@ -1311,6 +1380,192 @@ void VideoStream::setHeadsetChannel(HeadsetChannel *channel)
+ }
+ 
+ 
++TransmissionWindow VideoStream::transmissionCounters() const
++{
++    TransmissionWindow counters;
++    counters.encoded = d->encodedPackets.load(std::memory_order_relaxed);
++    counters.shown = d->gfxAcknowledged.load(std::memory_order_relaxed) + (d->headsetChannel ? d->headsetChannel->acknowledgedTotal() : 0);
++    std::lock_guard lock(d->frameQueueMutex);
++    counters.dropped = d->droppedFrames;
++    return counters;
++}
++
++void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz)
++{
++    d->searchRequest = request;
++    d->searchRateCapMilliHz = rateCapMilliHz;
++    if (d->encodedStream) {
++        d->encodedStream->setRequestedSize(d->panelAnySize ? request : d->panelStreamSize);
++        d->encodedStream->setMaxFramerate(d->effectiveRefreshMilliHz(), 1000);
++    }
++    if (d->headsetChannel) {
++        d->headsetChannel->setWindowAim(rateCapMilliHz);
++    }
++}
++
++void VideoStream::startTransmissionSearch(const QString &why)
++{
++    if (!d->choice || !d->choice->known() || !d->choice->chosen().isEmpty()) {
++        return;
++    }
++    if (d->calibratingText.isEmpty()) {
++        // "calibrating auto resolution" (Daniel, 2026-12-04), in the person's language from KRdp's catalogue
++        QProcess say;
++        say.start(QStringLiteral("/usr/bin/sparky-stereo-problems"), {QStringLiteral("say"), QStringLiteral("krdp"), QStringLiteral("LOCAL8")});
++        say.waitForFinished(3000);
++        const QString first = QString::fromUtf8(say.readAllStandardError()).section(QLatin1Char('\n'), 0, 0);
++        // the engine says a key it does not know as the key itself
++        if (say.exitStatus() == QProcess::NormalExit && say.exitCode() == 0 && first.startsWith(QLatin1String("krdp: ")) && first != QLatin1String("krdp: LOCAL8")) {
++            d->calibratingText = first.mid(6);
++        } else {
++            d->calibratingText = QStringLiteral("Calibrating auto resolution");
++            qCWarning(KRDP).noquote() << QStringLiteral("The calibration's name could not be read in the person's language (sparky-stereo-problems say krdp LOCAL8: exit %1, \"%2\"), so it is shown in English")
++                                             .arg(say.exitCode())
++                                             .arg(first);
++        }
++    }
++    d->searchWhy = why;
++    d->searchState = Private::SearchState::LeadIn;
++    d->searchNeedsStart = true;
++    d->searchStartedMs = d->searchClock.elapsed();
++    d->searchPhaseEndsMs = d->searchStartedMs + qint64(TransmissionSearch::StartLeadInSeconds * 1000);
++    d->lastSearchedMode = d->choice->mode();
++    applyTransmissionStep(QSize(), 0);
++    if (!d->osd) {
++        d->osd = std::make_unique<HeadsetOsd>();
++        if (QCoreApplication::instance() && d->osd->thread() != QCoreApplication::instance()->thread()) {
++            d->osd->moveToThread(QCoreApplication::instance()->thread());
++        }
++    }
++    d->osd->show(d->panelOutputName, d->calibratingText);
++    qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: calibrating (%1): the desktop's own size first").arg(why);
++}
++
++void VideoStream::stopTransmissionSearch(const QString &why)
++{
++    const bool wasRunning = d->searchState == Private::SearchState::LeadIn || d->searchState == Private::SearchState::Measuring;
++    d->searchState = Private::SearchState::PersonsChoice;
++    applyTransmissionStep(QSize(), 0);
++    if (d->osd) {
++        d->osd->hide();
++    }
++    qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: %1 (%2)").arg(wasRunning ? QStringLiteral("stopped") : QStringLiteral("not run"), why);
++}
++
++void VideoStream::onTransmissionChoiceChanged()
++{
++    if (!d->choice->known()) {
++        return;
++    }
++    const QSize chosen = d->choice->chosen();
++    if (!chosen.isEmpty()) {
++        if (d->searchState != Private::SearchState::PersonsChoice) {
++            stopTransmissionSearch(QStringLiteral("the person chose %1x%2 in Display Settings; the search never changes it").arg(chosen.width()).arg(chosen.height()));
++        }
++        return;
++    }
++    if (d->searchState == Private::SearchState::PersonsChoice) {
++        startTransmissionSearch(QStringLiteral("the person chose Automatic"));
++    } else if (d->searchState != Private::SearchState::Off && d->choice->mode() != d->lastSearchedMode) {
++        startTransmissionSearch(QStringLiteral("the screen's mode changed to %1").arg(d->choice->mode()));
++    }
++}
++
++void VideoStream::transmissionSearchTick()
++{
++    const qint64 now = d->searchClock.elapsed();
++    const bool streaming = d->encodedStream && (d->activeEncodingMode == EncodingMode::H264 || d->activeEncodingMode == EncodingMode::HEVC);
++    switch (d->searchState) {
++    case Private::SearchState::Off:
++        // the search begins once the phone acknowledged a first picture
++        if (streaming && d->choice && d->choice->known() && d->size.isValid() && transmissionCounters().shown > 0) {
++            if (d->choice->chosen().isEmpty()) {
++                startTransmissionSearch(QStringLiteral("the stream started"));
++            } else {
++                stopTransmissionSearch(QStringLiteral("the person chose %1x%2 in Display Settings; the search never changes it")
++                                           .arg(d->choice->chosen().width())
++                                           .arg(d->choice->chosen().height()));
++            }
++        }
++        return;
++    case Private::SearchState::LeadIn:
++        if (now < d->searchPhaseEndsMs || !streaming || !d->size.isValid()) {
++            return;
++        }
++        if (d->searchNeedsStart) {
++            d->searchNeedsStart = false;
++            d->search.start(d->size, (d->panelRefreshMilliHz ? *d->panelRefreshMilliHz : d->requestedRefreshMilliHz.load()) / 1000.0);
++            QStringList sizes;
++            for (const QSize &size : TransmissionSearch::ladder(d->size)) {
++                sizes << QStringLiteral("%1x%2").arg(size.width()).arg(size.height());
++            }
++            qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the desktop's picture is %1x%2; the sizes tried, from the top: %3")
++                                          .arg(d->size.width())
++                                          .arg(d->size.height())
++                                          .arg(sizes.join(QStringLiteral(", ")));
++        }
++        d->windowStart = transmissionCounters();
++        d->windowStartMs = now;
++        d->searchPhaseEndsMs = now + qint64(TransmissionSearch::WindowSeconds * 1000);
++        d->searchState = Private::SearchState::Measuring;
++        return;
++    case Private::SearchState::Measuring: {
++        if (now < d->searchPhaseEndsMs) {
++            return;
++        }
++        const TransmissionWindow counters = transmissionCounters();
++        TransmissionWindow window;
++        window.seconds = double(now - d->windowStartMs) / 1000.0;
++        window.encoded = counters.encoded - d->windowStart.encoded;
++        window.shown = counters.shown - d->windowStart.shown;
++        window.dropped = counters.dropped - d->windowStart.dropped;
++        const auto step = d->search.step();
++        d->search.judge(window);
++        const bool held = d->search.judged().last().held;
++        qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: %1x%2 sent (the stream is %3x%4) at up to %5 a second, numbers %6: %7 s, %8 encoded, %9 shown (%10 a second), %11 dropped: %12")
++                                      .arg(step.size.width())
++                                      .arg(step.size.height())
++                                      .arg(d->size.width())
++                                      .arg(d->size.height())
++                                      .arg(step.rateCap > 0 ? step.rateCap : d->effectiveRefreshMilliHz() / 1000.0, 0, 'f', 1)
++                                      .arg(step.numbers.tier)
++                                      .arg(window.seconds, 0, 'f', 2)
++                                      .arg(window.encoded)
++                                      .arg(window.shown)
++                                      .arg(window.shown / std::max(0.001, window.seconds), 0, 'f', 1)
++                                      .arg(window.dropped)
++                                      .arg(held ? QStringLiteral("held") : QStringLiteral("not held"));
++        const auto next = d->search.step();
++        const bool desktopsOwn = next.size == d->search.desktop();
++        applyTransmissionStep(desktopsOwn ? QSize() : next.size, next.rateCap > 0 ? quint32(next.rateCap * 1000) : 0);
++        if (d->search.settled()) {
++            d->searchState = Private::SearchState::Settled;
++            if (d->osd) {
++                d->osd->hide();
++            }
++            qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: settled at %1x%2 at up to %3 a second (numbers %4, %5) after %6 windows in %7 s; the desktop's picture %8x%9 %10")
++                                          .arg(next.size.width())
++                                          .arg(next.size.height())
++                                          .arg(next.rateCap > 0 ? next.rateCap : d->requestedRefreshMilliHz.load() / 1000.0, 0, 'f', 1)
++                                          .arg(next.numbers.tier)
++                                          .arg(d->search.held() ? QStringLiteral("held") : QStringLiteral("NOT held by any size"))
++                                          .arg(d->search.judged().size())
++                                          .arg(double(now - d->searchStartedMs) / 1000.0, 0, 'f', 1)
++                                          .arg(d->search.desktop().width())
++                                          .arg(d->search.desktop().height())
++                                          .arg(desktopsOwn && d->search.held() ? QStringLiteral("is sent at its own size") : QStringLiteral("cannot be sent at its own size"));
++            return;
++        }
++        d->searchPhaseEndsMs = now + qint64(d->search.leadInSeconds() * 1000);
++        d->searchState = Private::SearchState::LeadIn;
++        return;
++    }
++    case Private::SearchState::Settled:
++    case Private::SearchState::PersonsChoice:
++        return;
++    }
++}
++
+ void VideoStream::updateInFlightWindow()
+ {
+     if (!d->initialized) {
+diff --git a/src/VideoStream.h b/src/VideoStream.h
+index 6508257f..13db5fb8 100644
+--- a/src/VideoStream.h
++++ b/src/VideoStream.h
+@@ -24,6 +24,7 @@ namespace KRdp
+ 
+ class RdpConnection;
+ class HeadsetChannel;
++struct TransmissionWindow;
+ 
+ /**
+  * A class that encapsulates an RdpGfx video stream.
+@@ -118,6 +119,12 @@ private:
+ 
+     void updateInFlightWindow();
+     void updateBackpressure();
++    TransmissionWindow transmissionCounters() const;
++    void applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz);
++    void startTransmissionSearch(const QString &why);
++    void stopTransmissionSearch(const QString &why);
++    void onTransmissionChoiceChanged();
++    void transmissionSearchTick();
+     void setRequestedRefresh(quint32 refreshMilliHz);
+ 
+     class Private;
+diff --git a/src/osd/main.cpp b/src/osd/main.cpp
+new file mode 100644
+index 00000000..ccd83283
+--- /dev/null
++++ b/src/osd/main.cpp
+@@ -0,0 +1,128 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++// krdp_headset_osd SCREEN TEXT: one line of text on the headset's screen, over its desktop, until it is ended (row 1034).
++// A process of its own because the compositor leaves the windows of a screencast's own client out of that screencast
++// (KWin's FilteredSceneView hides the requesting client's process), so a window of krdpserver never reaches the phone.
++#include <LayerShellQt/Window>
++#include <QElapsedTimer>
++#include <QFontMetrics>
++#include <QGuiApplication>
++#include <QPainter>
++#include <QPainterPath>
++#include <QRasterWindow>
++#include <QScreen>
++#include <QTimer>
++
++#include <algorithm>
++#include <csignal>
++#include <cstdio>
++#include <sys/prctl.h>
++
++namespace
++{
++class HeadsetOsdWindow : public QRasterWindow
++{
++public:
++    HeadsetOsdWindow(const QString &text, QScreen *screen)
++        : m_text(text)
++    {
++        setFlag(Qt::FramelessWindowHint);
++        setFlag(Qt::WindowTransparentForInput);
++        setFlag(Qt::WindowDoesNotAcceptFocus);
++        QSurfaceFormat format;
++        format.setAlphaBufferSize(8);
++        setFormat(format);
++        setScreen(screen);
++        m_font = QGuiApplication::font();
++        m_font.setPixelSize(std::max(14, screen->geometry().height() / 24));
++        const QFontMetrics metrics(m_font);
++        const int pad = metrics.height() / 2;
++        resize(metrics.horizontalAdvance(m_text) + 4 * pad, metrics.height() * 2 + 2 * pad);
++        if (auto layer = LayerShellQt::Window::get(this)) {
++            layer->setLayer(LayerShellQt::Window::LayerOverlay);
++            layer->setAnchors(LayerShellQt::Window::AnchorBottom);
++            layer->setMargins(QMargins(0, 0, 0, screen->geometry().height() / 8));
++            layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
++            layer->setExclusiveZone(-1);
++            layer->setScope(QStringLiteral("krdp-headset"));
++            layer->setWantsToBeOnActiveScreen(false);
++            layer->setScreen(screen);
++        }
++        m_clock.start();
++    }
++
++    void setText(const QString &text)
++    {
++        m_text = text;
++        update();
++    }
++
++protected:
++    void paintEvent(QPaintEvent *) override
++    {
++        QPainter painter(this);
++        painter.setRenderHint(QPainter::Antialiasing);
++        painter.setCompositionMode(QPainter::CompositionMode_Source);
++        const QRect whole(0, 0, width(), height());
++        painter.fillRect(whole, Qt::transparent);
++        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
++        const QFontMetrics metrics(m_font);
++        const int pad = metrics.height() / 2;
++        QPainterPath box;
++        box.addRoundedRect(QRectF(whole), pad, pad);
++        painter.fillPath(box, QColor(0, 0, 0, 200));
++        painter.setFont(m_font);
++        painter.setPen(Qt::white);
++        painter.drawText(QRect(0, pad, width(), metrics.height()), Qt::AlignCenter, m_text);
++        // a bar that crosses the box once a second, so the screen is painted at its refresh while this shows
++        const int track = width() - 4 * pad;
++        const int bar = std::max(4, track / 5);
++        const qreal phase = (m_clock.elapsed() % 1000) / 1000.0;
++        const int x = 2 * pad + int((track - bar) * (phase < 0.5 ? 2 * phase : 2 - 2 * phase));
++        const int y = pad + metrics.height() + metrics.height() / 3;
++        painter.fillRect(QRect(2 * pad, y, track, metrics.height() / 4), QColor(255, 255, 255, 60));
++        painter.fillRect(QRect(x, y, bar, metrics.height() / 4), QColor(61, 174, 233));
++        requestUpdate();
++    }
++
++private:
++    QString m_text;
++    QFont m_font;
++    QElapsedTimer m_clock;
++};
++
++}
++
++int main(int argc, char **argv)
++{
++    // ends with the server that started it
++    prctl(PR_SET_PDEATHSIG, SIGTERM);
++    QGuiApplication app(argc, argv);
++    if (argc != 3) {
++        std::fprintf(stderr, "usage: krdp_headset_osd SCREEN TEXT\n");
++        return 2;
++    }
++    const QString name = QString::fromLocal8Bit(argv[1]);
++    const QString text = QString::fromLocal8Bit(argv[2]);
++    HeadsetOsdWindow *window = nullptr;
++    auto showOn = [&](QScreen *screen) {
++        if (!window && screen->name() == name) {
++            window = new HeadsetOsdWindow(text, screen);
++            window->show();
++            std::fprintf(stderr, "krdp_headset_osd: shown on %s\n", qPrintable(name));
++        }
++    };
++    for (QScreen *screen : QGuiApplication::screens()) {
++        showOn(screen);
++    }
++    QObject::connect(&app, &QGuiApplication::screenAdded, &app, showOn);
++    QTimer::singleShot(10000, &app, [&]() {
++        if (!window) {
++            std::fprintf(stderr, "krdp_headset_osd: no screen named %s within 10 s\n", qPrintable(name));
++            QCoreApplication::exit(3);
++        }
++    });
++    // ended by SIGTERM (the server's QProcess::terminate), whose default ends the process; the compositor then takes the
++    // surface away with the connection
++    return app.exec();
++}
+-- 
+2.53.0
+

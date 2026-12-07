@@ -1,0 +1,448 @@
+From 10c65b4dcbedecd634aee2a06d5deec9fac47680 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 02:29:34 -0300
+Subject: [PATCH 1/2] TransmissionSearch: the automatic transmission
+ resolution's rule
+
+The numbers a headset's stream is held to (Daniel, 2026-12-04: at least 60 Hz,
+a frame dropped before the picture is degraded; for slower and older hardware at
+least 30 Hz with no dropped frame), kept in one place; the sizes tried (the shapes
+Display Settings offers, from the desktop's own size down); a window's judgment
+on what the target acknowledged; and the order: the desktop's size first, the
+highest size that holds the first numbers, then the same sizes at 30 a second.
+
+Row 1034, milestone 3.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/CMakeLists.txt             |   1 +
+ autotests/TransmissionSearchTest.cpp | 195 ++++++++++++++++++++++++++
+ src/TransmissionSearch_p.h           | 202 +++++++++++++++++++++++++++
+ 3 files changed, 398 insertions(+)
+ create mode 100644 autotests/TransmissionSearchTest.cpp
+ create mode 100644 src/TransmissionSearch_p.h
+
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index 89f969d2..6124fd58 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -22,6 +22,7 @@ ecm_add_test(PanelBitrateTest.cpp TEST_NAME PanelBitrateTest LINK_LIBRARIES Qt::
+ ecm_add_test(HeadsetPictureTest.cpp TEST_NAME HeadsetPictureTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(InFlightWindowTest.cpp TEST_NAME InFlightWindowTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(HeadsetWindowTest.cpp TEST_NAME HeadsetWindowTest LINK_LIBRARIES Qt::Test)
++ecm_add_test(TransmissionSearchTest.cpp TEST_NAME TransmissionSearchTest LINK_LIBRARIES Qt::Test)
+ 
+ ecm_add_test(VideoPriorityTest.cpp TEST_NAME VideoPriorityTest LINK_LIBRARIES Qt::Test)
+ 
+diff --git a/autotests/TransmissionSearchTest.cpp b/autotests/TransmissionSearchTest.cpp
+new file mode 100644
+index 00000000..9f6e3f5c
+--- /dev/null
++++ b/autotests/TransmissionSearchTest.cpp
+@@ -0,0 +1,195 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "../src/TransmissionSearch_p.h"
++#include <QTest>
++#include <functional>
++
++using KRdp::TransmissionNumbers;
++using KRdp::TransmissionSearch;
++using KRdp::TransmissionWindow;
++
++// A link and a phone as a function of the size sent and the rate cap: the pictures a second the target shows, and the
++// pictures dropped on the way in a window.
++struct Link {
++    std::function<double(QSize, double)> shown;
++    std::function<quint64(QSize, double)> dropped = [](QSize, double) {
++        return quint64(0);
++    };
++};
++
++static QList<TransmissionSearch::Judged> run(TransmissionSearch &search, const Link &link)
++{
++    for (int i = 0; i < 20 && search.running(); ++i) {
++        const auto step = search.step();
++        const double rate = link.shown(step.size, step.rateCap);
++        TransmissionWindow window;
++        window.seconds = TransmissionSearch::WindowSeconds;
++        window.shown = quint64(std::lround(rate * window.seconds));
++        window.encoded = window.shown;
++        window.dropped = link.dropped(step.size, step.rateCap);
++        search.judge(window);
++    }
++    return search.judged();
++}
++
++class TransmissionSearchTest : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    void ladderIsDisplaySettingsShapes()
++    {
++        // the same five shapes as KScreen's Transmission resolution for a 1920x1080 panel
++        QCOMPARE(TransmissionSearch::ladder(QSize(1920, 1080)),
++                 (QList<QSize>{QSize(1920, 1080), QSize(1440, 810), QSize(1280, 720), QSize(960, 540), QSize(640, 360)}));
++        // every eye whole: an even width
++        for (const QSize &size : TransmissionSearch::ladder(QSize(2338, 1080))) {
++            QCOMPARE(size.width() % 2, 0);
++            QVERIFY(size.width() <= 2338 && size.height() <= 1080);
++        }
++        QVERIFY(TransmissionSearch::ladder(QSize(0, 0)).isEmpty());
++    }
++
++    void numbersAreDaniels()
++    {
++        const auto first = TransmissionNumbers::ordinary();
++        QCOMPARE(first.minimumRate, 60.0);
++        QVERIFY(first.dropsAllowed);
++        QCOMPARE(first.artifactPercent, 10.0);
++        const auto second = TransmissionNumbers::slowerHardware();
++        QCOMPARE(second.minimumRate, 30.0);
++        QVERIFY(!second.dropsAllowed);
++        QCOMPARE(second.artifactPercent, 5.0);
++    }
++
++    void holdsIsTheRateOnTheTarget()
++    {
++        TransmissionWindow window{2, 120, 118, 0};
++        QVERIFY(TransmissionSearch::holds(window, TransmissionNumbers::ordinary(), 60, 0));
++        window.shown = 117;
++        QVERIFY(!TransmissionSearch::holds(window, TransmissionNumbers::ordinary(), 60, 0));
++        // a frame dropped is allowed in the first numbers, never in the second
++        window = {2, 60, 60, 1};
++        QVERIFY(!TransmissionSearch::holds(window, TransmissionNumbers::slowerHardware(), 60, 30));
++        window.dropped = 0;
++        QVERIFY(TransmissionSearch::holds(window, TransmissionNumbers::slowerHardware(), 60, 30));
++        // more than 60 a second is welcome, never asked of a 60 Hz panel; a 120 Hz panel is held to 60
++        window = {2, 120, 119, 3};
++        QVERIFY(TransmissionSearch::holds(window, TransmissionNumbers::ordinary(), 120, 0));
++        // an empty window holds nothing
++        QVERIFY(!TransmissionSearch::holds(TransmissionWindow{}, TransmissionNumbers::ordinary(), 60, 0));
++    }
++
++    void theDesktopsSizeWhenTheLinkCarriesIt()
++    {
++        TransmissionSearch search;
++        search.start(QSize(1920, 1080), 60);
++        QCOMPARE(search.step().size, QSize(1920, 1080));
++        QCOMPARE(search.leadInSeconds(), TransmissionSearch::StartLeadInSeconds);
++        const auto judged = run(search, {[](QSize, double) {
++                                    return 60.0;
++                                }});
++        QCOMPARE(judged.size(), 1);
++        QVERIFY(search.settled());
++        QVERIFY(search.held());
++        QCOMPARE(search.step().size, QSize(1920, 1080));
++        QCOMPARE(search.step().numbers.tier, 1);
++        QCOMPARE(search.step().rateCap, 0.0);
++    }
++
++    void theHighestSizeThatHolds()
++    {
++        // a link that carries about a million pixels sixty times a second
++        TransmissionSearch search;
++        search.start(QSize(1920, 1080), 60);
++        const auto judged = run(search, {[](QSize size, double cap) {
++                                    const double rate = 60.0 * 1.0e6 / (size.width() * size.height());
++                                    return std::min(cap > 0 ? cap : 60.0, rate);
++                                }});
++        QCOMPARE(judged.size(), 3);
++        QVERIFY(!judged.at(0).held);
++        QVERIFY(!judged.at(1).held);
++        QVERIFY(judged.at(2).held);
++        QCOMPARE(search.step().size, QSize(1280, 720));
++        QCOMPARE(search.step().numbers.tier, 1);
++        QCOMPARE(search.leadInSeconds(), TransmissionSearch::StepLeadInSeconds);
++    }
++
++    void secondNumbersOnlyWhenNoSizeHoldsTheFirst()
++    {
++        // a phone that never shows more than 40 a second: no size holds 60, so 30 a second with no drop, from the top
++        TransmissionSearch search;
++        search.start(QSize(1920, 1080), 60);
++        const auto judged = run(search, {[](QSize, double cap) {
++                                    return std::min(cap > 0 ? cap : 60.0, 40.0);
++                                }});
++        QCOMPARE(judged.size(), 6);
++        for (int i = 0; i < 5; ++i) {
++            QCOMPARE(judged.at(i).step.numbers.tier, 1);
++        }
++        QCOMPARE(judged.at(5).step.numbers.tier, 2);
++        QCOMPARE(judged.at(5).step.rateCap, 30.0);
++        QVERIFY(judged.at(5).held);
++        QCOMPARE(search.step().size, QSize(1920, 1080));
++        QCOMPARE(search.step().numbers.tier, 2);
++    }
++
++    void aDropFailsTheSecondNumbers()
++    {
++        // 30 a second everywhere, but the largest two sizes drop a frame now and then
++        TransmissionSearch search;
++        search.start(QSize(1920, 1080), 60);
++        Link link{[](QSize, double cap) {
++                      return std::min(cap > 0 ? cap : 60.0, 30.0);
++                  },
++                  [](QSize size, double) {
++                      return quint64(size.width() > 1300 ? 1 : 0);
++                  }};
++        run(search, link);
++        QVERIFY(search.held());
++        QCOMPARE(search.step().size, QSize(1280, 720));
++        QCOMPARE(search.step().numbers.tier, 2);
++    }
++
++    void nothingHoldsTheSmallestIsSentAndNotHeld()
++    {
++        TransmissionSearch search;
++        search.start(QSize(1920, 1080), 60);
++        const auto judged = run(search, {[](QSize, double) {
++                                    return 10.0;
++                                }});
++        QCOMPARE(judged.size(), 10);
++        QVERIFY(search.settled());
++        QVERIFY(!search.held());
++        QCOMPARE(search.step().size, QSize(640, 360));
++        QCOMPARE(search.step().numbers.tier, 2);
++    }
++
++    void aSmallerDesktopStartsThere()
++    {
++        // the plain mode of a 1920x1080 panel's own size: two desktops fitted into 1920x540
++        TransmissionSearch search;
++        search.start(QSize(1920, 540), 60);
++        QCOMPARE(search.step().size, QSize(1920, 540));
++        run(search, {[](QSize, double) {
++            return 60.0;
++        }});
++        QCOMPARE(search.step().size, QSize(1920, 540));
++    }
++
++    void startAgainForgetsTheLastSearch()
++    {
++        TransmissionSearch search;
++        search.start(QSize(1920, 1080), 60);
++        run(search, {[](QSize, double) {
++            return 10.0;
++        }});
++        search.start(QSize(1920, 1080), 60);
++        QVERIFY(search.running());
++        QVERIFY(search.judged().isEmpty());
++        QCOMPARE(search.step().numbers.tier, 1);
++        QCOMPARE(search.leadInSeconds(), TransmissionSearch::StartLeadInSeconds);
++    }
++};
++
++QTEST_GUILESS_MAIN(TransmissionSearchTest)
++#include "TransmissionSearchTest.moc"
+diff --git a/src/TransmissionSearch_p.h b/src/TransmissionSearch_p.h
+new file mode 100644
+index 00000000..e4a5574c
+--- /dev/null
++++ b/src/TransmissionSearch_p.h
+@@ -0,0 +1,202 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++
++#include <QList>
++#include <QSize>
++#include <QString>
++
++#include <algorithm>
++#include <cmath>
++#include <utility>
++
++namespace KRdp
++{
++// The numbers a headset's stream is held to, at any resolution (Daniel, 2026-12-04): "Our target is minimal of 60hz, more
++// when possible ..., 10% compression artifacts max (prefer drop a frame). for slower and older hardware, the acceptance is
++// 30hz minimum with no frame drops at all and 5% compression artifacts max in the screen. these apply to any res."
++// Which of the two a link is held to is read here, in one place, so a correction of his is one change: the second is
++// entered when no transmission size holds the first on that device and connection (the main session's reading).
++struct TransmissionNumbers {
++    int tier = 1;
++    double minimumRate = 60; // pictures a second shown on the target, at least
++    bool dropsAllowed = true; // when one must give, a frame is dropped before the picture is degraded further
++    double artifactPercent = 10; // the accepted measure's share of blocks, at most; held by the encoder's steering
++
++    static TransmissionNumbers ordinary()
++    {
++        return {1, 60, true, 10};
++    }
++    static TransmissionNumbers slowerHardware()
++    {
++        return {2, 30, false, 5};
++    }
++};
++
++// What the target did during one measured window at one transmission size: pictures the encoder made, pictures the
++// phone acknowledged (after it decoded and presented them), and pictures dropped on the way (late or behind a full queue).
++struct TransmissionWindow {
++    double seconds = 0;
++    quint64 encoded = 0;
++    quint64 shown = 0;
++    quint64 dropped = 0;
++};
++
++// The automatic transmission resolution (row 1034, milestone 3; Daniel, 2026-12-04: "in the transmission is where we
++// first try the same res as the desktop for 2 seconds in a "calibrating auto resolution" phase before settling the
++// transmission mode, the thing measure droped frames on the target and final framerate, then, change as needed on the
++// transmission side, not on the desktop/game side"; "the auto mode must find the higher possible one holding those
++// quality numbers").
++// It starts at the picture's own size (the desktop's, as the compositor fits it to the panel), and steps down the shapes
++// Display Settings offers (the whole, three quarters, two thirds, a half, a third: never above the panel) until one holds
++// the ordinary numbers; when none does, it tries the same sizes again at 30 pictures a second for the second numbers.
++// Ours, not his words: a size is measured for 2 s after a lead-in (2 s at the stream's start, the encoder's and the
++// window's warm-up; 1 s after a size change), and the rate is held when the window is at most two pictures short.
++class TransmissionSearch
++{
++public:
++    static constexpr double WindowSeconds = 2;
++    static constexpr double StartLeadInSeconds = 2;
++    static constexpr double StepLeadInSeconds = 1;
++    static constexpr double ShortBy = 2;
++
++    struct Step {
++        QSize size;
++        double rateCap = 0; // pictures a second the encoder is limited to; 0: the panel's refresh
++        TransmissionNumbers numbers;
++    };
++
++    struct Judged {
++        Step step;
++        TransmissionWindow window;
++        bool held = false;
++    };
++
++    // The sizes tried, from the picture's own size down, in the shapes Display Settings offers for a panel.
++    static QList<QSize> ladder(const QSize &start)
++    {
++        QList<QSize> sizes;
++        if (start.width() < 2 || start.height() < 1) {
++            return sizes;
++        }
++        for (const auto &[numerator, denominator] : {std::pair{1, 1}, std::pair{3, 4}, std::pair{2, 3}, std::pair{1, 2}, std::pair{1, 3}}) {
++            int width = start.width() * numerator / denominator;
++            width -= width % 2;
++            const int height = start.height() * numerator / denominator;
++            const QSize size(width, height);
++            if (width >= 2 && height >= 1 && !sizes.contains(size)) {
++                sizes << size;
++            }
++        }
++        return sizes;
++    }
++
++    // The rate the numbers ask of a panel of this refresh: never more than the panel shows (ours: a panel slower than
++    // 60 Hz is held to its own refresh).
++    static double requiredRate(const TransmissionNumbers &numbers, double refreshHz, double rateCap)
++    {
++        double rate = std::min(numbers.minimumRate, refreshHz);
++        if (rateCap > 0) {
++            rate = std::min(rate, rateCap);
++        }
++        return rate;
++    }
++
++    static bool holds(const TransmissionWindow &window, const TransmissionNumbers &numbers, double refreshHz, double rateCap)
++    {
++        if (window.seconds <= 0) {
++            return false;
++        }
++        const double required = requiredRate(numbers, refreshHz, rateCap);
++        const bool rate = double(window.shown) >= required * window.seconds - ShortBy;
++        return rate && (numbers.dropsAllowed || window.dropped == 0);
++    }
++
++    // Begins at the picture's own size; the panel's refresh in Hz.
++    void start(const QSize &desktop, double refreshHz)
++    {
++        m_desktop = desktop;
++        m_refreshHz = refreshHz > 0 ? refreshHz : 60;
++        m_sizes = ladder(desktop);
++        m_index = 0;
++        m_numbers = TransmissionNumbers::ordinary();
++        m_judged.clear();
++        m_settled = m_sizes.isEmpty();
++        m_held = false;
++        m_leadIn = StartLeadInSeconds;
++    }
++
++    bool running() const
++    {
++        return !m_sizes.isEmpty() && !m_settled;
++    }
++    bool settled() const
++    {
++        return m_settled && !m_sizes.isEmpty();
++    }
++    // Whether the settled size holds its numbers; false when not even the smallest size held the second numbers.
++    bool held() const
++    {
++        return m_held;
++    }
++    QSize desktop() const
++    {
++        return m_desktop;
++    }
++    double leadInSeconds() const
++    {
++        return m_leadIn;
++    }
++    Step step() const
++    {
++        if (m_sizes.isEmpty()) {
++            return {};
++        }
++        return {m_sizes.at(std::min<qsizetype>(m_index, m_sizes.size() - 1)), m_numbers.tier == 1 ? 0.0 : m_numbers.minimumRate, m_numbers};
++    }
++    const QList<Judged> &judged() const
++    {
++        return m_judged;
++    }
++
++    // The window measured at step(). Moves to the next step, or settles.
++    void judge(const TransmissionWindow &window)
++    {
++        if (!running()) {
++            return;
++        }
++        const Step now = step();
++        const bool held = holds(window, now.numbers, m_refreshHz, now.rateCap);
++        m_judged << Judged{now, window, held};
++        m_leadIn = StepLeadInSeconds;
++        if (held) {
++            m_settled = true;
++            m_held = true;
++            return;
++        }
++        if (m_index + 1 < m_sizes.size()) {
++            ++m_index;
++            return;
++        }
++        if (m_numbers.tier == 1) {
++            m_numbers = TransmissionNumbers::slowerHardware();
++            m_index = 0;
++            return;
++        }
++        // Not even the smallest size holds the second numbers: the smallest is sent, and the person is told.
++        m_settled = true;
++        m_held = false;
++    }
++
++private:
++    QSize m_desktop;
++    double m_refreshHz = 60;
++    QList<QSize> m_sizes;
++    qsizetype m_index = 0;
++    TransmissionNumbers m_numbers = TransmissionNumbers::ordinary();
++    QList<Judged> m_judged;
++    bool m_settled = true;
++    bool m_held = false;
++    double m_leadIn = StartLeadInSeconds;
++};
++}
+-- 
+2.53.0
+

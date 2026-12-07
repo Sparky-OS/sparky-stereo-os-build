@@ -13,6 +13,7 @@
 # KPipeWire NEXT=17: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d16 (stage folder kpipewire16).
 # KPipeWire NEXT=18: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d17 (stage folder kpipewire17).
 # KRdp NEXT=20: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d19 (stage folder krdp19).
+# KRdp NEXT=21: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d20 (stage folder krdp20).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -160,6 +161,25 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         catalogue_rules='--subject LOCAL3=LOCAL4,LOCAL5|--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7'
         items=('Tell the person once a session when the graphics card cannot convert the headset'"'"'s picture for its encoder and the processor does it, and clear it when the card converts again (row 1034).'
                'Depend on KPipeWire +stereo3d18 (row 1034).')
+        ;;
+    krdp:21)
+        dsc="$base/krdp_6.7.4-1+stereo3d20.dsc"
+        sha=44dbb66a17f98251168cc5434c3e86c02320a7c7bd4b0c2ef361186fe8323526
+        version=6.7.4-1+stereo3d21
+        series=(r1034-0010-TransmissionSearch-the-automatic-transmission-resolution-s-rule.patch
+                r1034-0011-VideoStream-calibrate-the-automatic-transmission-resolution-on-the-target.patch)
+        ours=("${series[@]}")
+        # the person's transmission size is read through libkscreen +13 (its symbols carry the version); the line on the
+        # headset's screen is a layer-shell overlay (Debian's layer-shell-qt)
+        control=('               libkpipewire-dev (>= 6.7.4-1+stereo3d7),|               libkpipewire-dev (>= 6.7.4-1+stereo3d7),
+               libkscreen-dev (>= 4:6.7.4-1+stereo3d13+lc1),
+               liblayershellqtinterface-dev,')
+        # LOCAL8 ("calibrating auto resolution") joins the catalogue, in ten languages
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-21
+        catalogue_rules='--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7|--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7'
+        items=('Calibrate the headset'"'"'s automatic transmission resolution on what the phone acknowledges: the desktop'"'"'s own size for 2 s, then the highest size that holds 60 pictures a second, then the same sizes at 30 with no frame dropped; shown on the headset'"'"'s screen as "Calibrating auto resolution" (row 1034).'
+               'Never change a transmission size the person chose in Display Settings; read it through libkscreen (row 1034).')
         ;;
     *) exit 2 ;;
 esac
