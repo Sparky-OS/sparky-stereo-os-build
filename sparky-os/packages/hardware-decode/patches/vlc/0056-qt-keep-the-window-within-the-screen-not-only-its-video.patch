@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 01:09:04 -0300
+Subject: [PATCH 2/2] qt: keep the window within the screen, not only its video
+
+MainInterface::setVideoSize() compared the video alone with the screen's
+available area. The window adds its menu bar, controls and status bar and
+the window system's frame and title bar, so a video as large as the screen
+(1920x1080 on a 1920x1080 output) opened a window of 1920x1190, taller than
+the screen; and a larger video was given the screen's whole width and the
+height that was left, so it was shown with bars at its sides (#7641).
+
+Compare the window the video makes with the screen the window is on, and
+when it would not fit make the video smaller, keeping its shape, until the
+window fits. The frame is the window system's own where Qt knows it and
+the style's title bar height where it does not (a Wayland client with a
+server-side decoration).
+
+Bug: https://code.videolan.org/videolan/vlc/-/issues/7641
+Assisted-by: Claude Opus 5.5
+---
+ modules/gui/qt/main_interface.cpp | 63 ++++++++++++++++++++-----------
+ 1 file changed, 41 insertions(+), 22 deletions(-)
+
+diff --git a/modules/gui/qt/main_interface.cpp b/modules/gui/qt/main_interface.cpp
+index 48279d0..9af555c 100644
+--- a/modules/gui/qt/main_interface.cpp
++++ b/modules/gui/qt/main_interface.cpp
+@@ -840,39 +840,58 @@ void MainInterface::setVideoSize( unsigned int w, unsigned int h )
+          */
+         if (b_autoresize)
+         {
+-            QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
++            QScreen *windowScreen = windowHandle() ? windowHandle()->screen() : NULL;
++            QRect screen = ( windowScreen ? windowScreen
++                                          : QGuiApplication::primaryScreen() )->availableGeometry();
+ #if HAS_QT56
+             float factor = videoWidget->devicePixelRatioF();
+ #else
+             float factor = 1.0f;
+ #endif
+-            if( (float)h / factor > screen.height()
+-             || (float)w / factor > screen.width() )
++            /* The window is larger than its video: the bars inside it and the
++             * frame and title bar of the window system around it. A Wayland
++             * client with a server-side decoration does not know the latter, so
++             * the style's sizes stand for it there. */
++            int extraW = 2 * style()->pixelMetric(QStyle::PM_DefaultFrameWidth);
++            int extraH = style()->pixelMetric(QStyle::PM_LayoutBottomMargin)
++                       + 2 * style()->pixelMetric(QStyle::PM_DefaultFrameWidth);
++            if( frameGeometry().height() > height() )
+             {
+-                w = screen.width();
+-                h = screen.height();
+-                if( !b_minimalView )
+-                {
+-                    if( menuBar()->isVisible() )
+-                        h -= menuBar()->height();
+-                    if( controls->isVisible() )
+-                        h -= controls->height();
++                extraW += frameGeometry().width() - width();
++                extraH += frameGeometry().height() - height();
++            }
++            else
++                extraH += style()->pixelMetric(QStyle::PM_TitleBarHeight);
++            if( !b_minimalView )
++            {
++                if( menuBar()->isVisible() )
++                    extraH += menuBar()->height();
++                if( controls->isVisible() )
++                    extraH += controls->height();
+ #ifndef QT_NO_STATUSBAR
+-                    if( statusBar()->isVisible() )
+-                        h -= statusBar()->height();
++                if( statusBar()->isVisible() )
++                    extraH += statusBar()->height();
+ #endif
+-                    if( inputC->isVisible() )
+-                        h -= inputC->height();
+-                }
+-                h -= style()->pixelMetric(QStyle::PM_TitleBarHeight);
+-                h -= style()->pixelMetric(QStyle::PM_LayoutBottomMargin);
+-                h -= 2 * style()->pixelMetric(QStyle::PM_DefaultFrameWidth);
++                if( inputC->isVisible() )
++                    extraH += inputC->height();
++            }
++            // The size in logical pixels
++            float vw = (float)w / factor, vh = (float)h / factor;
++            float fit = qMin( ( screen.width() - extraW ) / vw,
++                              ( screen.height() - extraH ) / vh );
++            if( fit < 1.f )
++            {
++                /* The window would be larger than the screen: the video is made
++                 * smaller, keeping its shape, so the window fits. */
++                w = qMax( 1, (int)( vw * fit ) );
++                h = qMax( 1, (int)( vh * fit ) );
++                msg_Dbg( p_intf, "Video size fitted to the screen's %dx%d: %ux%u",
++                         screen.width(), screen.height(), w, h );
+             }
+             else
+             {
+-                // Convert the size in logical pixels
+-                w = qRound( (float)w / factor );
+-                h = qRound( (float)h / factor );
++                w = qRound( vw );
++                h = qRound( vh );
+                 msg_Dbg( p_intf, "Logical video size: %ux%u", w, h );
+             }
+             videoWidget->setSize( w, h );

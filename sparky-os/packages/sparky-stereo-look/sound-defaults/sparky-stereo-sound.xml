@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sparky Stereo OS, queue row 642: sound types shared-mime-info does not have yet (its default branch searched on
+     2026-12-06: no type, merge request or issue for TrueHD). A raw Dolby TrueHD or MLP stream (.thd, .mlp) was
+     application/octet-stream, so no program took it by a double click. IANA's registration of audio/vnd.dolby.mlp
+     (2007): "The value of the MLP Sync Header is either 0xF8726FBA or 0xF8726FBB", file extension .mlp; an access unit
+     starts with 4 bytes before that sync word (measured on FFmpeg's TrueHD and MLP output). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="audio/vnd.dolby.mlp">
+    <comment>Dolby TrueHD or MLP audio</comment>
+    <comment xml:lang="de">Dolby-TrueHD- oder MLP-Audio</comment>
+    <comment xml:lang="es">sonido Dolby TrueHD o MLP</comment>
+    <comment xml:lang="fr">audio Dolby TrueHD ou MLP</comment>
+    <comment xml:lang="ja">Dolby TrueHD または MLP オーディオ</comment>
+    <comment xml:lang="ko">Dolby TrueHD 또는 MLP 오디오</comment>
+    <comment xml:lang="pl">Plik dźwiękowy Dolby TrueHD lub MLP</comment>
+    <comment xml:lang="pt_BR">Áudio Dolby TrueHD ou MLP</comment>
+    <comment xml:lang="zh_CN">Dolby TrueHD 或 MLP 音频</comment>
+    <comment xml:lang="zh_TW">Dolby TrueHD 或 MLP 音訊</comment>
+    <glob pattern="*.thd"/>
+    <glob pattern="*.mlp"/>
+    <magic priority="50">
+      <match type="big32" offset="4" value="0xf8726fba"/>
+      <match type="big32" offset="4" value="0xf8726fbb"/>
+    </magic>
+  </mime-type>
+</mime-info>

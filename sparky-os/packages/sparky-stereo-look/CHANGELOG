@@ -1,3 +1,20 @@
+20261207~sparky9~0 (2026-12-07)
+  * Every sound type opens in a program with a window that plays it (queue row 642; the main session's default of
+    2026-12-06): Elisa for the 24 types it plays, Haruna for DSD (DSF and DFF, which neither Elisa nor VLC Stereo
+    plays), VLC Stereo for the other 39 sound types of the MIME database, among them MIDI, tracker modules, raw TrueHD,
+    CUE sheets and the M3U, M3U8, PLS and ASX playlists, which Elisa opens without playing. Made by
+    sound-defaults/make.py from the measured lists (elisa.txt, others.txt: each sample opened in the program in the rig
+    and its tone recorded) and the MIME database's sound types (types.txt); a build stops when the lists and the file
+    differ, and tests/sound-defaults/check.py fails on an image where such a type opens in another program. On a fresh
+    image 53 of them opened elsewhere: 11 in mpv (AC-3, DTS, WavPack, AIFF and the CUE sheet among them), 8 in Sparky
+    Player (MIDI, which it does not play, among them), 23 in nothing (DSF, DFF, AIFC and VOC among them), 8 in Elisa,
+    which does not play them (the M3U and PLS playlists, Ogg FLAC, RealAudio), and one each in Haruna, sView and VLC
+    Stereo. Every player stays in Open With.
+  * A raw Dolby TrueHD or MLP stream (.thd, .mlp) has a type, audio/vnd.dolby.mlp (IANA's registration: its two sync
+    words at byte 4, the extension .mlp), so it opens in VLC Stereo; before it was application/octet-stream.
+  * The picture defaults' block of [Added Associations] now follows the group's header, so the picture and sound blocks
+    share the group; the picture defaults are unchanged.
+
 20261206.1~sparky9~0 (2026-12-06)
   * Every still picture type Qt's image readers show opens in Gwenview, raw photos included (queue row 642; the main
     session's default of 2026-12-06): 57 types, made by picture-defaults/make.py from the readers' own list

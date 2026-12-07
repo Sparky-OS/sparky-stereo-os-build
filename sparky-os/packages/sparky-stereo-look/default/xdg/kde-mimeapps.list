@@ -1,7 +1,8 @@
 # Sparky Stereo OS: VLC Stereo is the default video player (Daniel Ramos, 2026-10-05). The types are the video
 # types of vlc-stereo.desktop. The file sits between a user's own ~/.config/mimeapps.list, which still wins,
 # and the KDE file of plasma-desktop (/usr/share/applications/kde-mimeapps.list), which names Haruna.
-# Audio files keep the KDE default (Elisa).
+# Sound files open in a program with a window that plays them (queue row 642, the main session's default of 2026-12-06):
+# Elisa for the types it plays, Haruna for DSD, VLC Stereo for every other sound type (sound-defaults/).
 # Stereo pictures open in Gwenview, the edition's stereo photo viewer (Daniel Ramos, 2026-10-24). Their types come
 # from kimageformats-stereo.xml and are sub-classes of JPEG or PNG, so without a line here KDE handed them to any
 # JPEG viewer (ImageMagick's display on the A10). Every other viewer stays in Open With.
@@ -66,6 +67,73 @@ image/x-xbitmap=org.kde.gwenview.desktop
 image/x-xcf=org.kde.gwenview.desktop
 image/x-xpixmap=org.kde.gwenview.desktop
 # END picture defaults
+# BEGIN sound defaults: made by sound-defaults/make.py from sound-defaults/types.txt, elisa.txt and others.txt; do not edit by hand
+application/x-cue=vlc-stereo.desktop
+audio/AMR=org.kde.elisa.desktop
+audio/AMR-WB=org.kde.elisa.desktop
+audio/aac=org.kde.elisa.desktop
+audio/ac3=org.kde.elisa.desktop
+audio/annodex=vlc-stereo.desktop
+audio/basic=org.kde.elisa.desktop
+audio/flac=org.kde.elisa.desktop
+audio/midi=vlc-stereo.desktop
+audio/mobile-xmf=vlc-stereo.desktop
+audio/mp2=org.kde.elisa.desktop
+audio/mp4=org.kde.elisa.desktop
+audio/mpeg=org.kde.elisa.desktop
+audio/ogg=vlc-stereo.desktop
+audio/prs.sid=vlc-stereo.desktop
+audio/usac=org.kde.elisa.desktop
+audio/vnd.audible.aax=vlc-stereo.desktop
+audio/vnd.audible.aaxc=vlc-stereo.desktop
+audio/vnd.dolby.mlp=vlc-stereo.desktop
+audio/vnd.dts=org.kde.elisa.desktop
+audio/vnd.dts.hd=vlc-stereo.desktop
+audio/vnd.rn-realaudio=vlc-stereo.desktop
+audio/vnd.wave=org.kde.elisa.desktop
+audio/webm=vlc-stereo.desktop
+audio/x-adpcm=vlc-stereo.desktop
+audio/x-aifc=org.kde.elisa.desktop
+audio/x-aiff=org.kde.elisa.desktop
+audio/x-amzxml=vlc-stereo.desktop
+audio/x-ape=vlc-stereo.desktop
+audio/x-dff=org.kde.haruna.desktop
+audio/x-dsf=org.kde.haruna.desktop
+audio/x-flac+ogg=vlc-stereo.desktop
+audio/x-gsm=org.kde.elisa.desktop
+audio/x-iriver-pla=vlc-stereo.desktop
+audio/x-it=vlc-stereo.desktop
+audio/x-m4b=org.kde.elisa.desktop
+audio/x-m4r=org.kde.elisa.desktop
+audio/x-matroska=org.kde.elisa.desktop
+audio/x-minipsf=vlc-stereo.desktop
+audio/x-mo3=vlc-stereo.desktop
+audio/x-mod=vlc-stereo.desktop
+audio/x-mpegurl=vlc-stereo.desktop
+audio/x-ms-asx=vlc-stereo.desktop
+audio/x-ms-wma=org.kde.elisa.desktop
+audio/x-musepack=vlc-stereo.desktop
+audio/x-opus+ogg=org.kde.elisa.desktop
+audio/x-pn-audibleaudio=vlc-stereo.desktop
+audio/x-pn-realaudio-plugin=vlc-stereo.desktop
+audio/x-psf=vlc-stereo.desktop
+audio/x-psflib=vlc-stereo.desktop
+audio/x-riff=vlc-stereo.desktop
+audio/x-s3m=vlc-stereo.desktop
+audio/x-scpls=vlc-stereo.desktop
+audio/x-speex=vlc-stereo.desktop
+audio/x-speex+ogg=vlc-stereo.desktop
+audio/x-stm=vlc-stereo.desktop
+audio/x-tak=vlc-stereo.desktop
+audio/x-tta=org.kde.elisa.desktop
+audio/x-voc=org.kde.elisa.desktop
+audio/x-vorbis+ogg=org.kde.elisa.desktop
+audio/x-wavpack=org.kde.elisa.desktop
+audio/x-wavpack-correction=vlc-stereo.desktop
+audio/x-xi=vlc-stereo.desktop
+audio/x-xm=vlc-stereo.desktop
+audio/x-xmf=vlc-stereo.desktop
+# END sound defaults
 application/vnd.debian.binary-package=debi-tool.desktop
 application/x-deb=debi-tool.desktop
 image/x-mpo=org.kde.gwenview.desktop
@@ -142,10 +210,10 @@ application/vnd.rn-realmedia=vlc-stereo.desktop
 # Haruna; 3D film opens in Bino (Daniel, 2026-10-24: "we should default for 3D and 360/180 videos only to bino").
 video/x-matroska-3d=org.bino3d.bino.desktop
 
+[Added Associations]
 # BEGIN picture defaults: made by picture-defaults/make.py from picture-defaults/readers.txt; do not edit by hand
 # Gwenview is added to every picture type its readers show (its desktop file lists 29), so the defaults above
 # name a program that takes the type.
-[Added Associations]
 application/x-krita=org.kde.gwenview.desktop;
 application/x-navi-animation=org.kde.gwenview.desktop;
 image/avif=org.kde.gwenview.desktop;
@@ -204,3 +272,72 @@ image/x-xbitmap=org.kde.gwenview.desktop;
 image/x-xcf=org.kde.gwenview.desktop;
 image/x-xpixmap=org.kde.gwenview.desktop;
 # END picture defaults
+# BEGIN sound defaults: made by sound-defaults/make.py from sound-defaults/types.txt, elisa.txt and others.txt; do not edit by hand
+# Elisa, VLC Stereo and the programs of others.txt are added to the types they open here, so the defaults above
+# name a program that takes the type.
+application/x-cue=vlc-stereo.desktop;
+audio/AMR=org.kde.elisa.desktop;
+audio/AMR-WB=org.kde.elisa.desktop;
+audio/aac=org.kde.elisa.desktop;
+audio/ac3=org.kde.elisa.desktop;
+audio/annodex=vlc-stereo.desktop;
+audio/basic=org.kde.elisa.desktop;
+audio/flac=org.kde.elisa.desktop;
+audio/midi=vlc-stereo.desktop;
+audio/mobile-xmf=vlc-stereo.desktop;
+audio/mp2=org.kde.elisa.desktop;
+audio/mp4=org.kde.elisa.desktop;
+audio/mpeg=org.kde.elisa.desktop;
+audio/ogg=vlc-stereo.desktop;
+audio/prs.sid=vlc-stereo.desktop;
+audio/usac=org.kde.elisa.desktop;
+audio/vnd.audible.aax=vlc-stereo.desktop;
+audio/vnd.audible.aaxc=vlc-stereo.desktop;
+audio/vnd.dolby.mlp=vlc-stereo.desktop;
+audio/vnd.dts=org.kde.elisa.desktop;
+audio/vnd.dts.hd=vlc-stereo.desktop;
+audio/vnd.rn-realaudio=vlc-stereo.desktop;
+audio/vnd.wave=org.kde.elisa.desktop;
+audio/webm=vlc-stereo.desktop;
+audio/x-adpcm=vlc-stereo.desktop;
+audio/x-aifc=org.kde.elisa.desktop;
+audio/x-aiff=org.kde.elisa.desktop;
+audio/x-amzxml=vlc-stereo.desktop;
+audio/x-ape=vlc-stereo.desktop;
+audio/x-dff=org.kde.haruna.desktop;
+audio/x-dsf=org.kde.haruna.desktop;
+audio/x-flac+ogg=vlc-stereo.desktop;
+audio/x-gsm=org.kde.elisa.desktop;
+audio/x-iriver-pla=vlc-stereo.desktop;
+audio/x-it=vlc-stereo.desktop;
+audio/x-m4b=org.kde.elisa.desktop;
+audio/x-m4r=org.kde.elisa.desktop;
+audio/x-matroska=org.kde.elisa.desktop;
+audio/x-minipsf=vlc-stereo.desktop;
+audio/x-mo3=vlc-stereo.desktop;
+audio/x-mod=vlc-stereo.desktop;
+audio/x-mpegurl=vlc-stereo.desktop;
+audio/x-ms-asx=vlc-stereo.desktop;
+audio/x-ms-wma=org.kde.elisa.desktop;
+audio/x-musepack=vlc-stereo.desktop;
+audio/x-opus+ogg=org.kde.elisa.desktop;
+audio/x-pn-audibleaudio=vlc-stereo.desktop;
+audio/x-pn-realaudio-plugin=vlc-stereo.desktop;
+audio/x-psf=vlc-stereo.desktop;
+audio/x-psflib=vlc-stereo.desktop;
+audio/x-riff=vlc-stereo.desktop;
+audio/x-s3m=vlc-stereo.desktop;
+audio/x-scpls=vlc-stereo.desktop;
+audio/x-speex=vlc-stereo.desktop;
+audio/x-speex+ogg=vlc-stereo.desktop;
+audio/x-stm=vlc-stereo.desktop;
+audio/x-tak=vlc-stereo.desktop;
+audio/x-tta=org.kde.elisa.desktop;
+audio/x-voc=org.kde.elisa.desktop;
+audio/x-vorbis+ogg=org.kde.elisa.desktop;
+audio/x-wavpack=org.kde.elisa.desktop;
+audio/x-wavpack-correction=vlc-stereo.desktop;
+audio/x-xi=vlc-stereo.desktop;
+audio/x-xm=vlc-stereo.desktop;
+audio/x-xmf=vlc-stereo.desktop;
+# END sound defaults
