@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 11:34:51 -0300
+Subject: [PATCH] avformat: let libavformat seek to the end of the stream
+
+IOSeek refused a seek to the stream's size itself ("Trying to seek too
+far : EOF?"), which is a valid position: lseek() takes it, and so does
+FFmpeg's own file protocol. libavformat skips a chunk that ends the file
+by seeking to its end; FFmpeg's IFF demuxer does so after the DSD chunk
+of a DSDIFF (.dff) file, then reads the bytes it failed to skip as the
+next chunk header and refuses the file (AVERROR_INVALIDDATA), although
+ffprobe reads the same file. Refuse only a position past the end.
+
+Assisted-by: Claude Opus 5.5
+---
+ modules/demux/avformat/demux.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/modules/demux/avformat/demux.c b/modules/demux/avformat/demux.c
+index 8db8dd2..f9995f9 100644
+--- a/modules/demux/avformat/demux.c
++++ b/modules/demux/avformat/demux.c
+@@ -1283,7 +1283,8 @@ static int64_t IOSeek( void *opaque, int64_t offset, int whence )
+         return -1;
+     }
+ 
+-    if( i_size > 0 && i_absolute >= i_size )
++    /* the end of the stream itself is a position, as lseek() has it */
++    if( i_size > 0 && i_absolute > i_size )
+     {
+         msg_Dbg( p_demux, "Trying to seek too far : EOF?" );
+         return -1;

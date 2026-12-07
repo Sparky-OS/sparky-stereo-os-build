@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 11:33:15 -0300
+Subject: [PATCH] demux: ogg: send the packets queued before the first
+ timestamp
+
+The packets of a stream read before its first timestamp is known are
+queued and flushed once the timestamp is found. The flush released every
+packet whose time was still unknown, under a comment meant for chained
+streams ("Don't send metadata from chained streams"), on streams that
+are not chained too, where they are audio data:
+
+- a Speex, Opus or Vorbis packet that the first page's granule puts
+  before zero is marked as pre-roll (decoded, not played) and then
+  released, so its decoder never sees it. For a Speex file written by
+  FFmpeg's libspeex encoder, whose first packet starts 143 samples
+  before zero, the decoder state is lost and the whole file decodes as a
+  loud noise (FFmpeg's Speex decoders give the same noise for the file
+  without its first packet);
+- an Ogg FLAC stream has no such timing, so its whole first page (one
+  second with FFmpeg's muxer) is released, and VLC's FLAC decoder loses
+  its synchronisation and plays a tenth of a second.
+
+Release them on chained streams only. On the others the first one starts
+the stream at zero, as VLC 4's demuxer truncates the start of a page
+that begins before zero (Ogg_FixupOutputQueue), and the next ones are
+sent with the time they have.
+
+Assisted-by: Claude Opus 5.5
+---
+ modules/demux/ogg.c | 28 ++++++++++++++++++----------
+ 1 file changed, 18 insertions(+), 10 deletions(-)
+
+diff --git a/modules/demux/ogg.c b/modules/demux/ogg.c
+index d4af57f..a606e70 100644
+--- a/modules/demux/ogg.c
++++ b/modules/demux/ogg.c
+@@ -1173,11 +1173,9 @@ static void Ogg_SendOrQueueBlocks( demux_t *p_demux, logical_stream_t *p_stream,
+         if ( p_stream->p_preparse_block )
+         {
+             block_t *temp = p_stream->p_preparse_block;
++            bool b_first = true;
+             while ( temp )
+             {
+-                if ( temp && i_firstpts < VLC_TICK_0 )
+-                    i_firstpts = temp->i_pts;
+-
+                 block_t *tosend = temp;
+                 temp = temp->p_next;
+                 tosend->p_next = NULL;
+@@ -1189,14 +1187,24 @@ static void Ogg_SendOrQueueBlocks( demux_t *p_demux, logical_stream_t *p_stream,
+ 
+                 if( tosend->i_dts < VLC_TICK_0 )
+                 {
+-                    /* Don't send metadata from chained streams */
+-                    block_Release( tosend );
+-                    continue;
+-                }
+-                else if( tosend->i_dts < VLC_TICK_0 )
+-                {
+-                    tosend->i_dts = tosend->i_pts;
++                    if( p_ogg->i_nzpcr_offset > 0 )
++                    {
++                        /* Don't send metadata from chained streams */
++                        block_Release( tosend );
++                        continue;
++                    }
++                    /* Data queued before the stream's first timestamp: a
++                     * pre-roll packet before zero, or a packet whose time
++                     * is not known yet. The decoder needs it: the first
++                     * one starts the stream at zero, as VLC 4 truncates
++                     * the start, and the next ones are timed after it. */
++                    if( b_first )
++                        tosend->i_dts = tosend->i_pts = VLC_TICK_0;
+                 }
++                b_first = false;
++
++                if ( i_firstpts < VLC_TICK_0 )
++                    i_firstpts = tosend->i_pts;
+ 
+                 DemuxDebug( msg_Dbg( p_demux, "block sent from preparse > dts %"PRId64" pts %"PRId64" spcr %"PRId64" pcr %"PRId64,
+                          tosend->i_dts, tosend->i_pts, p_stream->i_pcr, p_ogg->i_pcr ); )

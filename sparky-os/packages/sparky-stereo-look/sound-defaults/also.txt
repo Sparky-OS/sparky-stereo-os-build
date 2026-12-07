@@ -1,0 +1,9 @@
+# Programs that stay in Open With for a sound type whose default is another program (queue row 642), because their own
+# desktop files do not list the type: a default moved away from them must not take them out of Open With.
+# TYPE   PROGRAM...  (desktop file names), each written after the default on the type's [Default Applications] line, the
+#        group KService reads from kde-mimeapps.list (it reads [Added Associations] only from files named mimeapps.list)
+# DSD opened in Haruna until 20261207.1 (VLC Stereo +stereo3d30 plays it now); Haruna plays both with its window.
+audio/x-dff	org.kde.haruna.desktop
+audio/x-dsf	org.kde.haruna.desktop
+# TTA opened in Elisa until 20261207.1 (Elisa plays a mono TTA in the left speaker only); a two-channel TTA plays right there.
+audio/x-tta	org.kde.elisa.desktop

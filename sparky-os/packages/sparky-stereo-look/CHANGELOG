@@ -1,3 +1,11 @@
+20261207.1~sparky9~0 (2026-12-07)
+  * DSD files (DSF and DFF) open in VLC Stereo, which plays them since +stereo3d30 (FFmpeg's DSD decoders through its
+    avcodec module; queue row 642, continuation 15): they opened in Haruna while VLC Stereo played no DSD, by the main
+    session's rule of a program with a window that plays the type, Elisa where it plays it and VLC Stereo for the rest.
+  * TTA files open in VLC Stereo instead of Elisa: Elisa plays a mono TTA in the left speaker only (deb-multimedia's
+    libvlc takes no channel layout from FFmpeg's TTA decoder), VLC Stereo +stereo3d30 in both. Elisa and Haruna stay in
+    Open With.
+
 20261207~sparky9~0 (2026-12-07)
   * Every sound type opens in a program with a window that plays it (queue row 642; the main session's default of
     2026-12-06): Elisa for the 24 types it plays, Haruna for DSD (DSF and DFF, which neither Elisa nor VLC Stereo

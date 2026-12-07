@@ -97,8 +97,8 @@ audio/x-aifc=org.kde.elisa.desktop
 audio/x-aiff=org.kde.elisa.desktop
 audio/x-amzxml=vlc-stereo.desktop
 audio/x-ape=vlc-stereo.desktop
-audio/x-dff=org.kde.haruna.desktop
-audio/x-dsf=org.kde.haruna.desktop
+audio/x-dff=vlc-stereo.desktop;org.kde.haruna.desktop;
+audio/x-dsf=vlc-stereo.desktop;org.kde.haruna.desktop;
 audio/x-flac+ogg=vlc-stereo.desktop
 audio/x-gsm=org.kde.elisa.desktop
 audio/x-iriver-pla=vlc-stereo.desktop
@@ -125,7 +125,7 @@ audio/x-speex=vlc-stereo.desktop
 audio/x-speex+ogg=vlc-stereo.desktop
 audio/x-stm=vlc-stereo.desktop
 audio/x-tak=vlc-stereo.desktop
-audio/x-tta=org.kde.elisa.desktop
+audio/x-tta=vlc-stereo.desktop;org.kde.elisa.desktop;
 audio/x-voc=org.kde.elisa.desktop
 audio/x-vorbis+ogg=org.kde.elisa.desktop
 audio/x-wavpack=org.kde.elisa.desktop
@@ -274,7 +274,7 @@ image/x-xpixmap=org.kde.gwenview.desktop;
 # END picture defaults
 # BEGIN sound defaults: made by sound-defaults/make.py from sound-defaults/types.txt, elisa.txt and others.txt; do not edit by hand
 # Elisa, VLC Stereo and the programs of others.txt are added to the types they open here, so the defaults above
-# name a program that takes the type.
+# name a program that takes the type; also.txt keeps programs a default moved away from in Open With.
 application/x-cue=vlc-stereo.desktop;
 audio/AMR=org.kde.elisa.desktop;
 audio/AMR-WB=org.kde.elisa.desktop;
@@ -304,8 +304,8 @@ audio/x-aifc=org.kde.elisa.desktop;
 audio/x-aiff=org.kde.elisa.desktop;
 audio/x-amzxml=vlc-stereo.desktop;
 audio/x-ape=vlc-stereo.desktop;
-audio/x-dff=org.kde.haruna.desktop;
-audio/x-dsf=org.kde.haruna.desktop;
+audio/x-dff=vlc-stereo.desktop;org.kde.haruna.desktop;
+audio/x-dsf=vlc-stereo.desktop;org.kde.haruna.desktop;
 audio/x-flac+ogg=vlc-stereo.desktop;
 audio/x-gsm=org.kde.elisa.desktop;
 audio/x-iriver-pla=vlc-stereo.desktop;
@@ -332,7 +332,7 @@ audio/x-speex=vlc-stereo.desktop;
 audio/x-speex+ogg=vlc-stereo.desktop;
 audio/x-stm=vlc-stereo.desktop;
 audio/x-tak=vlc-stereo.desktop;
-audio/x-tta=org.kde.elisa.desktop;
+audio/x-tta=vlc-stereo.desktop;org.kde.elisa.desktop;
 audio/x-voc=org.kde.elisa.desktop;
 audio/x-vorbis+ogg=org.kde.elisa.desktop;
 audio/x-wavpack=org.kde.elisa.desktop;
