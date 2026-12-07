@@ -1,0 +1,786 @@
+From 267fa9f3d9f537a81345c3f2becb3cb289e013dd Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 08:31:09 -0300
+Subject: [PATCH] VideoStream: keep the calibration per paired device and kind
+ of connection; tell when the desktop's resolution cannot be sent
+
+Row 1034, milestone 3, step 2 (continuation 18). Daniel, 2026-12-04: "Calibration - once per device/connection type"; "When the res can not be transmitted, inform the user that the auto mode answer to some requirements, and that he's free to change it in the KDE Monitor setings".
+- HeadsetCalibration_p.h: the kind of connection from the interface the session arrives on (wired, wifi, hotspot, wifi-direct, usb, loopback, other: sysfs and NetworkManager's device type and Wi-Fi mode) and CalibrationStore (/krdpheadsetcalibrationrc, a group per panel identity and kind);
+- the search's result is kept when it settles and used again at the next Catch for the same desktop picture size, codec and refresh, with no calibrating phase;
+- the person is told through sparky-stereo-problems (krdp transmission-resolution, LOCAL9 sent smaller, LOCAL10 no size holds) with Open Display Configuration and Calibrate again; cleared when the desktop's size is sent or the person chooses a size;
+- krdpserver --calibrate-again IDENTITY KIND forgets the kept result; a stream that used it calibrates at once (a watch on the state folder).
+The kinds, the rule for using a kept result and the wording beyond his sentence are ours. Assisted-by: Claude Opus 5.5
+---
+ autotests/CMakeLists.txt             |   1 +
+ autotests/HeadsetCalibrationTest.cpp | 152 +++++++++++++++
+ server/main.cpp                      |  23 +++
+ src/HeadsetCalibration_p.h           | 266 +++++++++++++++++++++++++++
+ src/VideoStream.cpp                  | 168 ++++++++++++++++-
+ src/VideoStream.h                    |   5 +
+ 6 files changed, 611 insertions(+), 4 deletions(-)
+ create mode 100644 autotests/HeadsetCalibrationTest.cpp
+ create mode 100644 src/HeadsetCalibration_p.h
+
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index 0a435bfc..fdd2ccd9 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -24,6 +24,7 @@ ecm_add_test(InFlightWindowTest.cpp TEST_NAME InFlightWindowTest LINK_LIBRARIES
+ ecm_add_test(HeadsetWindowTest.cpp TEST_NAME HeadsetWindowTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(TransmissionSearchTest.cpp TEST_NAME TransmissionSearchTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(RateSteeringTest.cpp TEST_NAME RateSteeringTest LINK_LIBRARIES Qt::Test)
++ecm_add_test(HeadsetCalibrationTest.cpp TEST_NAME HeadsetCalibrationTest LINK_LIBRARIES KRdp Qt::Test Qt::Network)
+ 
+ ecm_add_test(VideoPriorityTest.cpp TEST_NAME VideoPriorityTest LINK_LIBRARIES Qt::Test)
+ 
+diff --git a/autotests/HeadsetCalibrationTest.cpp b/autotests/HeadsetCalibrationTest.cpp
+new file mode 100644
+index 00000000..7f48369f
+--- /dev/null
++++ b/autotests/HeadsetCalibrationTest.cpp
+@@ -0,0 +1,152 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++
++#include "../src/HeadsetCalibration_p.h"
++
++#include <QDir>
++#include <QFile>
++#include <QStandardPaths>
++#include <QTcpServer>
++#include <QTcpSocket>
++#include <QTemporaryDir>
++#include <QTest>
++
++using namespace KRdp;
++
++class HeadsetCalibrationTest : public QObject
++{
++    Q_OBJECT
++
++private:
++    QTemporaryDir m_sysfs;
++
++    void makeInterface(const QString &name, const QString &type, bool device, bool wireless = false, const QString &subsystem = {}, const QString &driver = {})
++    {
++        const QString folder = m_sysfs.filePath(name);
++        QVERIFY(QDir().mkpath(folder));
++        QFile file(folder + QStringLiteral("/type"));
++        QVERIFY(file.open(QIODevice::WriteOnly));
++        file.write(type.toUtf8() + '\n');
++        file.close();
++        if (device) {
++            QVERIFY(QDir().mkpath(folder + QStringLiteral("/device")));
++        }
++        if (wireless) {
++            QVERIFY(QDir().mkpath(folder + QStringLiteral("/wireless")));
++        }
++        if (!subsystem.isEmpty()) {
++            QVERIFY(QFile::link(subsystem, folder + QStringLiteral("/device/subsystem")));
++        }
++        if (!driver.isEmpty()) {
++            QVERIFY(QFile::link(driver, folder + QStringLiteral("/device/driver")));
++        }
++    }
++
++private Q_SLOTS:
++    void initTestCase()
++    {
++        QStandardPaths::setTestModeEnabled(true);
++        QVERIFY(m_sysfs.isValid());
++        makeInterface(QStringLiteral("lo"), QStringLiteral("772"), false);
++        makeInterface(QStringLiteral("enp5s0"), QStringLiteral("1"), true);
++        makeInterface(QStringLiteral("wlp6s0"), QStringLiteral("1"), true, true);
++        makeInterface(QStringLiteral("usb0"), QStringLiteral("1"), true, false, QStringLiteral("../../../../bus/usb"), QStringLiteral("../../../../bus/usb/drivers/rndis_host"));
++        makeInterface(QStringLiteral("p2p-wlp6s0-0"), QStringLiteral("1"), false);
++        makeInterface(QStringLiteral("docker0"), QStringLiteral("1"), false);
++    }
++
++    void eachKindOfConnection_data()
++    {
++        QTest::addColumn<QString>("interface");
++        QTest::addColumn<bool>("loopback");
++        QTest::addColumn<int>("nmType");
++        QTest::addColumn<int>("nmMode");
++        QTest::addColumn<QString>("kind");
++        // -1: NetworkManager did not answer
++        QTest::newRow("the router's network on Ethernet") << QStringLiteral("enp5s0") << false << 1 << -1 << QStringLiteral("wired");
++        QTest::newRow("the router's Wi-Fi") << QStringLiteral("wlp6s0") << false << 2 << 2 << QStringLiteral("wifi");
++        QTest::newRow("this computer's hotspot") << QStringLiteral("wlp6s0") << false << 2 << 3 << QStringLiteral("hotspot");
++        QTest::newRow("Wi-Fi without NetworkManager") << QStringLiteral("wlp6s0") << false << -1 << -1 << QStringLiteral("wifi");
++        QTest::newRow("Wi-Fi Direct") << QStringLiteral("p2p-wlp6s0-0") << false << 30 << -1 << QStringLiteral("wifi-direct");
++        QTest::newRow("USB tethering") << QStringLiteral("usb0") << false << -1 << -1 << QStringLiteral("usb");
++        QTest::newRow("loopback by its flag") << QStringLiteral("lo") << true << -1 << -1 << QStringLiteral("loopback");
++        QTest::newRow("loopback by its type") << QStringLiteral("lo") << false << -1 << -1 << QStringLiteral("loopback");
++        QTest::newRow("a bridge") << QStringLiteral("docker0") << false << -1 << -1 << QStringLiteral("other");
++        QTest::newRow("no interface") << QString() << false << -1 << -1 << QStringLiteral("other");
++    }
++
++    void eachKindOfConnection()
++    {
++        QFETCH(QString, interface);
++        QFETCH(bool, loopback);
++        QFETCH(int, nmType);
++        QFETCH(int, nmMode);
++        QFETCH(QString, kind);
++        const auto found = ConnectionKinds::classify(interface, m_sysfs.path(), loopback, nmType < 0 ? std::nullopt : std::optional<uint>(nmType),
++                                                     nmMode < 0 ? std::nullopt : std::optional<uint>(nmMode));
++        QCOMPARE(found.kind, kind);
++        QCOMPARE(found.interface, interface);
++        QVERIFY(!found.how.isEmpty());
++    }
++
++    void aLoopbackSocketIsOnLo()
++    {
++        QTcpServer server;
++        QVERIFY(server.listen(QHostAddress::LocalHost));
++        QTcpSocket client;
++        client.connectToHost(QHostAddress::LocalHost, server.serverPort());
++        QVERIFY(server.waitForNewConnection(5000));
++        QTcpSocket *accepted = server.nextPendingConnection();
++        QVERIFY(accepted);
++        bool loopback = false;
++        const QString interface = ConnectionKinds::interfaceOfSocket(int(accepted->socketDescriptor()), &loopback);
++        QVERIFY(!interface.isEmpty());
++        QVERIFY(loopback);
++        QCOMPARE(ConnectionKinds::ofSocket(int(accepted->socketDescriptor())).kind, QStringLiteral("loopback"));
++        QCOMPARE(ConnectionKinds::interfaceOfSocket(-1, &loopback), QString());
++    }
++
++    void keptPerDeviceAndKindOfConnection()
++    {
++        CalibrationStore store(QStringLiteral("krdpheadsetcalibrationtestrc"));
++        store.forget(QStringLiteral("phone-a"), QStringLiteral("wired"));
++        store.forget(QStringLiteral("phone-a"), QStringLiteral("hotspot"));
++        QVERIFY(!store.find(QStringLiteral("phone-a"), QStringLiteral("wired")));
++
++        StoredCalibration wired{QSize(1920, 1080), QStringLiteral("hevc"), 60000, QSize(1440, 810), 0, 1, true, 4, QString()};
++        QVERIFY(store.keep(QStringLiteral("phone-a"), QStringLiteral("wired"), wired));
++        StoredCalibration hotspot{QSize(1920, 1080), QStringLiteral("hevc"), 60000, QSize(1920, 1080), 30, 2, true, 6, QString()};
++        QVERIFY(store.keep(QStringLiteral("phone-a"), QStringLiteral("hotspot"), hotspot));
++
++        // a new store object reads what the first one wrote: the next Catch
++        CalibrationStore later(QStringLiteral("krdpheadsetcalibrationtestrc"));
++        const auto foundWired = later.find(QStringLiteral("phone-a"), QStringLiteral("wired"));
++        QVERIFY(foundWired);
++        QCOMPARE(foundWired->sent, QSize(1440, 810));
++        QCOMPARE(foundWired->tier, 1);
++        QVERIFY(foundWired->held);
++        QVERIFY(!foundWired->when.isEmpty());
++        QVERIFY(foundWired->fits(QSize(1920, 1080), QStringLiteral("hevc"), 60000));
++        QVERIFY(!foundWired->fits(QSize(1920, 1080), QStringLiteral("h264"), 60000));
++        QVERIFY(!foundWired->fits(QSize(2560, 720), QStringLiteral("hevc"), 60000));
++        QVERIFY(!foundWired->fits(QSize(1920, 1080), QStringLiteral("hevc"), 90000));
++
++        const auto foundHotspot = later.find(QStringLiteral("phone-a"), QStringLiteral("hotspot"));
++        QVERIFY(foundHotspot);
++        QCOMPARE(foundHotspot->rateCap, 30.0);
++        QCOMPARE(foundHotspot->tier, 2);
++        QVERIFY(!later.find(QStringLiteral("phone-b"), QStringLiteral("wired")));
++        QVERIFY(!later.find(QStringLiteral("phone-a"), QStringLiteral("usb")));
++
++        // "Calibrate again" forgets one kind only
++        QVERIFY(later.forget(QStringLiteral("phone-a"), QStringLiteral("wired")));
++        CalibrationStore after(QStringLiteral("krdpheadsetcalibrationtestrc"));
++        QVERIFY(!after.find(QStringLiteral("phone-a"), QStringLiteral("wired")));
++        QVERIFY(after.find(QStringLiteral("phone-a"), QStringLiteral("hotspot")));
++        QVERIFY(after.forget(QStringLiteral("phone-a"), QStringLiteral("hotspot")));
++    }
++};
++
++QTEST_GUILESS_MAIN(HeadsetCalibrationTest)
++
++#include "HeadsetCalibrationTest.moc"
+diff --git a/server/main.cpp b/server/main.cpp
+index 703f15c2..52bc4628 100644
+--- a/server/main.cpp
++++ b/server/main.cpp
+@@ -21,6 +21,7 @@
+ #include "PanelSessionService.h"
+ #include <QDBusConnection>
+ #include "SessionController.h"
++#include "../src/HeadsetCalibration_p.h"
+ #include "krdp_version.h"
+ #include "krdpserversettings.h"
+ 
+@@ -57,6 +58,8 @@ int main(int argc, char **argv)
+         {u"panel-descriptor"_s, u"Create a panel from a versioned JSON descriptor. Requires --plasma."_s, u"file"_s},
+         {u"constant-quality"_s, u"Keep constant quality instead of adapting the panel bitrate to measured delivery."_s},
+         {u"quality"_s, u"Encoding quality of the stream, from 0 (lowest) to 100 (highest)"_s, u"quality"_s},
++        {u"calibrate-again"_s,
++         u"Forget the calibration kept for a headset (arguments: its identity and the kind of connection), so the stream that uses it and the next Catch calibrate again."_s},
+ #ifdef WITH_PLASMA_SESSION
+         {u"plasma"_s, u"Use Plasma protocols instead of XDP"_s},
+ #endif
+@@ -65,6 +68,26 @@ int main(int argc, char **argv)
+     parser.process(application);
+     about.processCommandLine(&parser);
+ 
++    if (parser.isSet(u"calibrate-again"_s)) {
++        // "Calibrate again" of the told problem (row 1034): the running stream watches the person's state file
++        const auto arguments = parser.positionalArguments();
++        if (arguments.size() != 2) {
++            qWarning() << "--calibrate-again takes the headset's identity and the kind of connection";
++            return 2;
++        }
++        KRdp::CalibrationStore store;
++        if (!store.find(arguments.at(0), arguments.at(1))) {
++            qInfo().noquote() << u"No calibration is kept for %1 over \"%2\"; the next Catch calibrates."_s.arg(arguments.at(0), arguments.at(1));
++            return 0;
++        }
++        if (!store.forget(arguments.at(0), arguments.at(1))) {
++            qWarning().noquote() << u"The kept calibration for %1 over \"%2\" could not be forgotten: the state file could not be written."_s.arg(arguments.at(0), arguments.at(1));
++            return 1;
++        }
++        qInfo().noquote() << u"The calibration kept for %1 over \"%2\" is forgotten: a stream that used it calibrates again now, and so does the next Catch."_s.arg(arguments.at(0), arguments.at(1));
++        return 0;
++    }
++
+     signal(SIGINT, [](int) {
+         QCoreApplication::exit(0);
+     });
+diff --git a/src/HeadsetCalibration_p.h b/src/HeadsetCalibration_p.h
+new file mode 100644
+index 00000000..d83518d3
+--- /dev/null
++++ b/src/HeadsetCalibration_p.h
+@@ -0,0 +1,266 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++
++#include <KConfig>
++#include <KConfigGroup>
++
++#include <QDBusConnection>
++#include <QDBusInterface>
++#include <QDBusReply>
++#include <QDBusVariant>
++#include <QDateTime>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QSize>
++#include <QStandardPaths>
++#include <QString>
++
++#include <optional>
++
++#include <arpa/inet.h>
++#include <ifaddrs.h>
++#include <net/if.h>
++#include <netinet/in.h>
++#include <sys/socket.h>
++
++namespace KRdp
++{
++// The kind of connection a headset's session arrives on, as this computer can observe it (row 1034, milestone 3; Daniel,
++// 2026-12-04: "Calibration - once per device/connection type (for example, using by router and ethernet is one
++// calibration, while running with the same machine/phone over "direct wifi" is other)"). The main session's reading: a
++// kind is told by the interface the session arrives on. Ours: the names and how each is read (the interface's own sysfs
++// folder, and NetworkManager for what a Wi-Fi interface is doing):
++// - "wired": an Ethernet interface of this computer (the phone comes through the router);
++// - "wifi": this computer joined a Wi-Fi network (the router's);
++// - "hotspot": this computer's own access point (the phone joined the computer);
++// - "wifi-direct": a Wi-Fi Direct group (peer to peer);
++// - "usb": a network interface over USB (the phone's USB tethering, rndis, cdc_ether, cdc_ncm, ipheth);
++// - "loopback": this computer itself (a relay or a test rig);
++// - "other": anything else (a bridge, a tunnel), with the interface named.
++struct ConnectionKind {
++    QString kind;
++    QString interface;
++    QString how;
++};
++
++namespace ConnectionKinds
++{
++// NetworkManager's numbers (nm-dbus-interface.h): NM_DEVICE_TYPE_WIFI 2, NM_DEVICE_TYPE_WIFI_P2P 30; NM_802_11_MODE_INFRA 2,
++// NM_802_11_MODE_AP 3.
++static constexpr uint DeviceWifi = 2;
++static constexpr uint DeviceWifiP2P = 30;
++static constexpr uint ModeInfrastructure = 2;
++static constexpr uint ModeAccessPoint = 3;
++
++inline QString readLine(const QString &path)
++{
++    QFile file(path);
++    if (!file.open(QIODevice::ReadOnly)) {
++        return {};
++    }
++    return QString::fromUtf8(file.readLine()).trimmed();
++}
++
++// sysfsNet is the folder that holds one folder per interface (/sys/class/net); the two NetworkManager values are given
++// when NetworkManager knows the interface.
++inline ConnectionKind classify(const QString &interface, const QString &sysfsNet, bool loopback, std::optional<uint> nmDeviceType, std::optional<uint> nmWifiMode)
++{
++    if (interface.isEmpty()) {
++        return {QStringLiteral("other"), QString(), QStringLiteral("the session's interface is not known")};
++    }
++    const QString folder = sysfsNet + QLatin1Char('/') + interface;
++    if (loopback || readLine(folder + QStringLiteral("/type")) == QLatin1String("772")) {
++        return {QStringLiteral("loopback"), interface, QStringLiteral("a loopback interface")};
++    }
++    const QString subsystem = QFileInfo(folder + QStringLiteral("/device/subsystem")).symLinkTarget();
++    if (subsystem.endsWith(QLatin1String("/usb"))) {
++        const QString driver = QFileInfo(QFileInfo(folder + QStringLiteral("/device/driver")).symLinkTarget()).fileName();
++        return {QStringLiteral("usb"), interface, QStringLiteral("a network interface on USB (%1)").arg(driver.isEmpty() ? QStringLiteral("driver not known") : driver)};
++    }
++    QFile uevent(folder + QStringLiteral("/uevent"));
++    const bool wireless = QFileInfo::exists(folder + QStringLiteral("/wireless")) || QFileInfo::exists(folder + QStringLiteral("/phy80211"))
++        || (uevent.open(QIODevice::ReadOnly) && uevent.readAll().contains("DEVTYPE=wlan"));
++    if (nmDeviceType == DeviceWifiP2P || interface.startsWith(QLatin1String("p2p-"))) {
++        return {QStringLiteral("wifi-direct"), interface, QStringLiteral("a Wi-Fi Direct group")};
++    }
++    if (wireless || nmDeviceType == DeviceWifi) {
++        if (nmWifiMode == ModeAccessPoint) {
++            return {QStringLiteral("hotspot"), interface, QStringLiteral("this computer's own access point (NetworkManager)")};
++        }
++        if (nmWifiMode == ModeInfrastructure) {
++            return {QStringLiteral("wifi"), interface, QStringLiteral("a Wi-Fi network this computer joined (NetworkManager)")};
++        }
++        return {QStringLiteral("wifi"), interface, QStringLiteral("a Wi-Fi interface whose mode NetworkManager did not give")};
++    }
++    if (readLine(folder + QStringLiteral("/type")) == QLatin1String("1") && QFileInfo::exists(folder + QStringLiteral("/device"))) {
++        return {QStringLiteral("wired"), interface, QStringLiteral("an Ethernet interface")};
++    }
++    return {QStringLiteral("other"), interface, QStringLiteral("an interface of type %1").arg(readLine(folder + QStringLiteral("/type")))};
++}
++
++// The interface a connected socket's own address belongs to.
++inline QString interfaceOfSocket(int fd, bool *loopback)
++{
++    *loopback = false;
++    sockaddr_storage local{};
++    socklen_t length = sizeof(local);
++    if (fd < 0 || getsockname(fd, reinterpret_cast<sockaddr *>(&local), &length) != 0) {
++        return {};
++    }
++    ifaddrs *list = nullptr;
++    if (getifaddrs(&list) != 0) {
++        return {};
++    }
++    QString found;
++    for (ifaddrs *entry = list; entry && found.isEmpty(); entry = entry->ifa_next) {
++        if (!entry->ifa_addr || entry->ifa_addr->sa_family != local.ss_family) {
++            continue;
++        }
++        bool same = false;
++        if (local.ss_family == AF_INET) {
++            same = reinterpret_cast<sockaddr_in *>(entry->ifa_addr)->sin_addr.s_addr == reinterpret_cast<sockaddr_in *>(&local)->sin_addr.s_addr;
++        } else if (local.ss_family == AF_INET6) {
++            const auto *a = reinterpret_cast<sockaddr_in6 *>(entry->ifa_addr);
++            const auto *b = reinterpret_cast<sockaddr_in6 *>(&local);
++            same = memcmp(&a->sin6_addr, &b->sin6_addr, sizeof(in6_addr)) == 0;
++            if (!same && IN6_IS_ADDR_V4MAPPED(&b->sin6_addr)) {
++                // an IPv4 peer on a dual-stack socket: its address is the IPv4 one of an interface
++                continue;
++            }
++        }
++        if (same) {
++            found = QString::fromLocal8Bit(entry->ifa_name);
++            *loopback = entry->ifa_flags & IFF_LOOPBACK;
++        }
++    }
++    if (found.isEmpty() && local.ss_family == AF_INET6 && IN6_IS_ADDR_V4MAPPED(&reinterpret_cast<sockaddr_in6 *>(&local)->sin6_addr)) {
++        in_addr v4{};
++        memcpy(&v4, reinterpret_cast<sockaddr_in6 *>(&local)->sin6_addr.s6_addr + 12, sizeof(v4));
++        for (ifaddrs *entry = list; entry && found.isEmpty(); entry = entry->ifa_next) {
++            if (entry->ifa_addr && entry->ifa_addr->sa_family == AF_INET && reinterpret_cast<sockaddr_in *>(entry->ifa_addr)->sin_addr.s_addr == v4.s_addr) {
++                found = QString::fromLocal8Bit(entry->ifa_name);
++                *loopback = entry->ifa_flags & IFF_LOOPBACK;
++            }
++        }
++    }
++    freeifaddrs(list);
++    return found;
++}
++
++// NetworkManager's type of the interface's device and, for Wi-Fi, its mode; nothing when NetworkManager does not answer.
++inline std::pair<std::optional<uint>, std::optional<uint>> networkManagerDevice(const QString &interface)
++{
++    if (interface.isEmpty() || !QDBusConnection::systemBus().isConnected()) {
++        return {};
++    }
++    const QString service = QStringLiteral("org.freedesktop.NetworkManager");
++    QDBusInterface manager(service, QStringLiteral("/org/freedesktop/NetworkManager"), service, QDBusConnection::systemBus());
++    manager.setTimeout(1000);
++    const QDBusReply<QDBusObjectPath> device = manager.call(QStringLiteral("GetDeviceByIpIface"), interface);
++    if (!device.isValid()) {
++        return {};
++    }
++    QDBusInterface properties(service, device.value().path(), QStringLiteral("org.freedesktop.DBus.Properties"), QDBusConnection::systemBus());
++    properties.setTimeout(1000);
++    const QDBusReply<QDBusVariant> type = properties.call(QStringLiteral("Get"), QStringLiteral("org.freedesktop.NetworkManager.Device"), QStringLiteral("DeviceType"));
++    std::pair<std::optional<uint>, std::optional<uint>> result;
++    if (type.isValid()) {
++        result.first = type.value().variant().toUInt();
++    }
++    if (result.first == DeviceWifi) {
++        const QDBusReply<QDBusVariant> mode =
++            properties.call(QStringLiteral("Get"), QStringLiteral("org.freedesktop.NetworkManager.Device.Wireless"), QStringLiteral("Mode"));
++        if (mode.isValid()) {
++            result.second = mode.value().variant().toUInt();
++        }
++    }
++    return result;
++}
++
++inline ConnectionKind ofSocket(int fd)
++{
++    bool loopback = false;
++    const QString interface = interfaceOfSocket(fd, &loopback);
++    const auto [type, mode] = loopback ? std::pair<std::optional<uint>, std::optional<uint>>{} : networkManagerDevice(interface);
++    return classify(interface, QStringLiteral("/sys/class/net"), loopback, type, mode);
++}
++}
++
++// One calibration's result, kept per paired device and kind of connection (Daniel, 2026-12-04: "Calibration - once per
++// device/connection type"), and what it was measured for. Ours: a kept result is used again only for the same desktop
++// picture size, codec and refresh; anything else is calibrated again and replaces it.
++struct StoredCalibration {
++    QSize desktop;
++    QString codec;
++    quint32 refreshMilliHz = 0;
++    QSize sent;
++    double rateCap = 0;
++    int tier = 1;
++    bool held = false;
++    int windows = 0;
++    QString when;
++
++    bool fits(const QSize &desktopNow, const QString &codecNow, quint32 refreshNow) const
++    {
++        return desktop == desktopNow && codec == codecNow && refreshMilliHz == refreshNow && sent.isValid();
++    }
++};
++
++// Kept with what KRdp keeps per paired device: the panel's identity, which the pairing authenticated
++// (PanelSessionService::acquireApproved), one group each, and in it one group per kind of connection. The file is the
++// person's own state ($XDG_STATE_HOME/krdpheadsetcalibrationrc), never a configuration a person edits.
++class CalibrationStore
++{
++public:
++    explicit CalibrationStore(const QString &fileName = QStringLiteral("krdpheadsetcalibrationrc"))
++        : m_config(fileName, KConfig::SimpleConfig, QStandardPaths::GenericStateLocation)
++    {
++    }
++
++    std::optional<StoredCalibration> find(const QString &identity, const QString &kind)
++    {
++        m_config.reparseConfiguration();
++        const KConfigGroup group = KConfigGroup(&m_config, identity).group(kind);
++        if (!group.exists()) {
++            return std::nullopt;
++        }
++        StoredCalibration stored;
++        stored.desktop = group.readEntry("Desktop", QSize());
++        stored.codec = group.readEntry("Codec", QString());
++        stored.refreshMilliHz = group.readEntry("RefreshMilliHz", 0u);
++        stored.sent = group.readEntry("Sent", QSize());
++        stored.rateCap = group.readEntry("RateCap", 0.0);
++        stored.tier = group.readEntry("Numbers", 1);
++        stored.held = group.readEntry("Held", false);
++        stored.windows = group.readEntry("Windows", 0);
++        stored.when = group.readEntry("When", QString());
++        return stored;
++    }
++
++    bool keep(const QString &identity, const QString &kind, const StoredCalibration &stored)
++    {
++        KConfigGroup group = KConfigGroup(&m_config, identity).group(kind);
++        group.writeEntry("Desktop", stored.desktop);
++        group.writeEntry("Codec", stored.codec);
++        group.writeEntry("RefreshMilliHz", stored.refreshMilliHz);
++        group.writeEntry("Sent", stored.sent);
++        group.writeEntry("RateCap", stored.rateCap);
++        group.writeEntry("Numbers", stored.tier);
++        group.writeEntry("Held", stored.held);
++        group.writeEntry("Windows", stored.windows);
++        group.writeEntry("When", stored.when.isEmpty() ? QDateTime::currentDateTimeUtc().toString(Qt::ISODate) : stored.when);
++        return m_config.sync();
++    }
++
++    bool forget(const QString &identity, const QString &kind)
++    {
++        KConfigGroup(&m_config, identity).group(kind).deleteGroup();
++        return m_config.sync();
++    }
++
++private:
++    KConfig m_config;
++};
++}
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 5be2cedb..983589df 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -16,7 +16,9 @@
+ #include "HeadsetOsd.h"
+ #include "TransmissionChoice.h"
+ #include "TransmissionSearch_p.h"
++#include "HeadsetCalibration_p.h"
+ #include <QElapsedTimer>
++#include <QFileSystemWatcher>
+ #include <QCoreApplication>
+ #include <QTimer>
+ 
+@@ -24,9 +26,12 @@
+ #include <condition_variable>
+ 
+ #include <QDateTime>
++#include <QJsonArray>
+ #include <QJsonDocument>
+ #include <QJsonObject>
+ #include <QProcess>
++#include <QStandardPaths>
++#include <QDir>
+ #include <QTime>
+ #include <QQueue>
+ #include <QHash>
+@@ -222,6 +227,14 @@ public:
+     QString panelOutputName;
+     QString calibratingText;
+     bool conversionOnCard = false;
++    // Row 1034, milestone 3, step 2: the calibration's result kept per paired device and kind of connection
++    // (HeadsetCalibration_p.h) and used again at the next Catch; a new calibration when the person asks (Automatic chosen
++    // again in Display Settings, or "Calibrate again" on the told problem, which forgets the kept result).
++    CalibrationStore calibrations;
++    QString panelIdentity;
++    std::optional<ConnectionKind> connection;
++    std::unique_ptr<QFileSystemWatcher> calibrationWatch;
++    bool calibrationReused = false;
+     std::atomic_uint64_t encodedPackets = 0;
+     std::atomic_uint64_t gfxAcknowledged = 0;
+ 
+@@ -381,7 +394,9 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+         || d->searchState == Private::SearchState::Settled) {
+         // a new stream (the codec changed, or the stream was made again): the search starts again on it
+         QMetaObject::invokeMethod(this, [this]() {
+-            startTransmissionSearch(QStringLiteral("the stream was made again"));
++            if (!d->calibrationReused || !reuseCalibration()) {
++                startTransmissionSearch(QStringLiteral("the stream was made again"));
++            }
+         }, Qt::QueuedConnection);
+     }
+ 
+@@ -783,6 +798,7 @@ void VideoStream::setPanelDescriptor(const PanelDescriptor &panel)
+         d->headsetChannel->configure(panel.encodedPixels(), panel.refreshMilliHz);
+     }
+     d->stereoPanel = panel.splitEye;
++    d->panelIdentity = panel.identity;
+     d->packing = panel.linkFormat == PanelDescriptor::LinkFormat::TopBottom720 ? PipeWireBaseEncodedStream::StereoPacking::TopBottom
+         : panel.linkFormat == PanelDescriptor::LinkFormat::HalfTopBottom720 ? PipeWireBaseEncodedStream::StereoPacking::HalfTopBottom
+         : panel.linkFormat == PanelDescriptor::LinkFormat::HalfSideBySide720 ? PipeWireBaseEncodedStream::StereoPacking::HalfSideBySide
+@@ -1083,8 +1099,9 @@ void VideoStream::onPictureConversion(bool onCard, const QString &reason)
+     if (onCard) {
+         if (!d->conversionOnCard) {
+             d->conversionOnCard = true;
+-            if (d->searchState == Private::SearchState::Measuring || d->searchState == Private::SearchState::Settled
+-                || (d->searchState == Private::SearchState::LeadIn && !d->searchNeedsStart)) {
++            if (!d->calibrationReused
++                && (d->searchState == Private::SearchState::Measuring || d->searchState == Private::SearchState::Settled
++                    || (d->searchState == Private::SearchState::LeadIn && !d->searchNeedsStart))) {
+                 // KPipeWire prepares the card's conversion once a process (on an NVIDIA card with an empty compile
+                 // cache that takes seconds), converting on the processor meanwhile; a size measured on that route says
+                 // nothing of the card's, so the search starts again on it
+@@ -1588,6 +1605,7 @@ void VideoStream::startTransmissionSearch(const QString &why)
+         }
+     }
+     d->searchWhy = why;
++    d->calibrationReused = false;
+     d->searchState = Private::SearchState::LeadIn;
+     d->searchNeedsStart = true;
+     d->searchStartedMs = d->searchClock.elapsed();
+@@ -1611,7 +1629,11 @@ void VideoStream::stopTransmissionSearch(const QString &why)
+ {
+     const bool wasRunning = d->searchState == Private::SearchState::LeadIn || d->searchState == Private::SearchState::Measuring;
+     d->searchState = Private::SearchState::PersonsChoice;
++    d->calibrationReused = false;
+     applyTransmissionStep(QSize(), 0, TransmissionNumbers::ordinary());
++    // the person chose the size: nothing is left to tell about the automatic one
++    QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
++                            {QStringLiteral("clear"), QStringLiteral("--person"), QStringLiteral("krdp"), QStringLiteral("transmission-resolution")});
+     if (d->headsetChannel) {
+         d->headsetChannel->setMeasuring(false);
+     }
+@@ -1649,7 +1671,9 @@ void VideoStream::transmissionSearchTick()
+         // the search begins once the phone acknowledged a first picture
+         if (streaming && d->choice && d->choice->known() && d->size.isValid() && transmissionCounters().shown > 0) {
+             if (d->choice->chosen().isEmpty()) {
+-                startTransmissionSearch(QStringLiteral("the stream started"));
++                if (!reuseCalibration()) {
++                    startTransmissionSearch(QStringLiteral("the stream started"));
++                }
+             } else {
+                 stopTransmissionSearch(QStringLiteral("the person chose %1x%2 in Display Settings; the search never changes it")
+                                            .arg(d->choice->chosen().width())
+@@ -1743,6 +1767,8 @@ void VideoStream::transmissionSearchTick()
+                                           .arg(d->search.desktop().height())
+                                           .arg(!d->search.held() ? QStringLiteral("cannot be sent holding either set of numbers at any size, so the stream stays as before the search: its own size at the panel's refresh")
+                                                : desktopsOwn ? QStringLiteral("is sent at its own size") : QStringLiteral("cannot be sent at its own size"));
++            keepCalibration();
++            tellTransmission(d->search.held(), next.size, d->search.desktop());
+             return;
+         }
+         d->searchPhaseEndsMs = now + qint64(d->search.leadInSeconds() * 1000);
+@@ -1755,6 +1781,140 @@ void VideoStream::transmissionSearchTick()
+     }
+ }
+ 
++bool VideoStream::reuseCalibration()
++{
++    // A calibration is made once per paired device and kind of connection (Daniel, 2026-12-04: "Calibration - once per
++    // device/connection type"): its kept result is used again at the next Catch over the same kind of connection, with
++    // no calibrating phase, while the person's Transmission resolution is Automatic.
++    if (!d->connection) {
++        d->connection = ConnectionKinds::ofSocket(d->session->rdpPeer() ? d->session->rdpPeer()->sockfd : -1);
++        qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the session arrives on %1 (%2): the kind of connection \"%3\"")
++                                      .arg(d->connection->interface.isEmpty() ? QStringLiteral("an interface not known") : d->connection->interface, d->connection->how, d->connection->kind);
++        watchCalibration();
++    }
++    if (d->panelIdentity.isEmpty() || !d->size.isValid()) {
++        return false;
++    }
++    const QString codec = d->activeEncodingMode == EncodingMode::HEVC ? QStringLiteral("hevc") : QStringLiteral("h264");
++    const quint32 refresh = d->panelRefreshMilliHz ? *d->panelRefreshMilliHz : d->requestedRefreshMilliHz.load();
++    const auto stored = d->calibrations.find(d->panelIdentity, d->connection->kind);
++    if (!stored) {
++        return false;
++    }
++    if (!stored->fits(d->size, codec, refresh)) {
++        qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the kept calibration of %1 over \"%2\" was made for a desktop picture of %3x%4, %5, %6 mHz; this stream is %7x%8, %9, %10 mHz, so it is calibrated again")
++                                      .arg(stored->when, d->connection->kind)
++                                      .arg(stored->desktop.width())
++                                      .arg(stored->desktop.height())
++                                      .arg(stored->codec)
++                                      .arg(stored->refreshMilliHz)
++                                      .arg(d->size.width())
++                                      .arg(d->size.height())
++                                      .arg(codec)
++                                      .arg(refresh);
++        return false;
++    }
++    const auto numbers = stored->tier == 2 ? TransmissionNumbers::slowerHardware() : TransmissionNumbers::ordinary();
++    const bool desktopsOwn = stored->sent == d->size;
++    applyTransmissionStep(desktopsOwn ? QSize() : stored->sent, stored->rateCap > 0 ? quint32(stored->rateCap * 1000) : 0, numbers);
++    d->searchState = Private::SearchState::Settled;
++    d->calibrationReused = true;
++    d->lastSearchedMode = d->choice->mode();
++    qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the calibration kept on %1 for this phone over \"%2\" is used again: %3x%4 at up to %5 a second (numbers %6, %7); no calibrating phase")
++                                  .arg(stored->when, d->connection->kind)
++                                  .arg(stored->sent.width())
++                                  .arg(stored->sent.height())
++                                  .arg(stored->rateCap > 0 ? stored->rateCap : refresh / 1000.0, 0, 'f', 1)
++                                  .arg(stored->tier)
++                                  .arg(stored->held ? QStringLiteral("held") : QStringLiteral("NOT held by any size"));
++    tellTransmission(stored->held, stored->sent, d->size);
++    return true;
++}
++
++void VideoStream::keepCalibration()
++{
++    if (d->panelIdentity.isEmpty() || !d->connection || !d->search.settled()) {
++        return;
++    }
++    const auto step = d->search.step();
++    StoredCalibration stored;
++    stored.desktop = d->search.desktop();
++    stored.codec = d->activeEncodingMode == EncodingMode::HEVC ? QStringLiteral("hevc") : QStringLiteral("h264");
++    stored.refreshMilliHz = d->panelRefreshMilliHz ? *d->panelRefreshMilliHz : d->requestedRefreshMilliHz.load();
++    stored.sent = step.size;
++    stored.rateCap = step.rateCap;
++    stored.tier = step.numbers.tier;
++    stored.held = d->search.held();
++    stored.windows = int(d->search.judged().size());
++    const bool kept = d->calibrations.keep(d->panelIdentity, d->connection->kind, stored);
++    qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the result %1 for this phone over \"%2\"%3")
++                                  .arg(kept ? QStringLiteral("is kept") : QStringLiteral("could NOT be kept"), d->connection->kind,
++                                       kept ? QString() : QStringLiteral(": the state file could not be written, so the next Catch calibrates again"));
++}
++
++void VideoStream::tellTransmission(bool held, const QSize &sent, const QSize &desktop)
++{
++    // Daniel, 2026-12-04: "When the res can not be transmitted, inform the user that the auto mode answer to some
++    // requirements, and that he's free to change it in the KDE Monitor setings". Told through the edition's problems engine
++    // in the person's language (LOCAL9 to LOCAL12 of debian/catch-capability-lang), with the way there and a new
++    // calibration; kept again with the same message it keeps its first time and the person's hide, so it is told once.
++    const auto engine = QStringLiteral("/usr/bin/sparky-stereo-problems");
++    if (held && sent == desktop) {
++        QProcess::startDetached(engine, {QStringLiteral("clear"), QStringLiteral("--person"), QStringLiteral("krdp"), QStringLiteral("transmission-resolution")});
++        return;
++    }
++    const auto size = [](const QSize &s) {
++        return QStringLiteral("%1 × %2").arg(s.width()).arg(s.height());
++    };
++    const auto details = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("severity"), QStringLiteral("degraded")},
++                                                                     {QStringLiteral("connection"), d->connection ? d->connection->kind : QString()},
++                                                                     {QStringLiteral("interface"), d->connection ? d->connection->interface : QString()},
++                                                                     {QStringLiteral("desktop"), size(desktop)},
++                                                                     {QStringLiteral("sent"), size(sent)}})
++                                               .toJson(QJsonDocument::Compact));
++    const auto settings = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("id"), QStringLiteral("display-settings")},
++                                                                      {QStringLiteral("label"), QJsonArray{QStringLiteral("LOCAL11")}},
++                                                                      {QStringLiteral("command"), QJsonArray{QStringLiteral("systemsettings"), QStringLiteral("kcm_kscreen")}}})
++                                                .toJson(QJsonDocument::Compact));
++    const auto again = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("id"), QStringLiteral("calibrate-again")},
++                                                                   {QStringLiteral("label"), QJsonArray{QStringLiteral("LOCAL12")}},
++                                                                   {QStringLiteral("command"), QJsonArray{QStringLiteral("/usr/bin/krdpserver"), QStringLiteral("--calibrate-again"), d->panelIdentity,
++                                                                                                          d->connection ? d->connection->kind : QString()}}})
++                                             .toJson(QJsonDocument::Compact));
++    QStringList arguments{QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--severity"), QStringLiteral("degraded"),
++                          QStringLiteral("--details"), details, QStringLiteral("--action"), settings, QStringLiteral("--action"), again,
++                          QStringLiteral("krdp"), QStringLiteral("transmission-resolution")};
++    if (held) {
++        arguments << QStringLiteral("LOCAL9") << size(desktop) << size(sent);
++    } else {
++        arguments << QStringLiteral("LOCAL10") << size(desktop);
++    }
++    QProcess::startDetached(engine, arguments);
++    qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: told the person (%1): the desktop of %2 %3")
++                                  .arg(held ? QStringLiteral("LOCAL9") : QStringLiteral("LOCAL10"), size(desktop),
++                                       held ? QStringLiteral("is sent at %1").arg(size(sent)) : QStringLiteral("is sent as it is, below the numbers"));
++}
++
++void VideoStream::watchCalibration()
++{
++    // "Calibrate again" (krdpserver --calibrate-again) forgets the kept result in the person's state file; a stream that
++    // uses that result calibrates at once
++    const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation);
++    QDir().mkpath(folder);
++    d->calibrationWatch = std::make_unique<QFileSystemWatcher>(QStringList{folder});
++    connect(d->calibrationWatch.get(), &QFileSystemWatcher::directoryChanged, this, &VideoStream::onCalibrationStoreChanged);
++}
++
++void VideoStream::onCalibrationStoreChanged()
++{
++    if (d->searchState != Private::SearchState::Settled || !d->connection || d->panelIdentity.isEmpty()) {
++        return;
++    }
++    if (!d->calibrations.find(d->panelIdentity, d->connection->kind)) {
++        startTransmissionSearch(QStringLiteral("the person asked for a new calibration"));
++    }
++}
++
+ void VideoStream::updateInFlightWindow()
+ {
+     if (!d->initialized) {
+diff --git a/src/VideoStream.h b/src/VideoStream.h
+index 71f40485..0954dbe6 100644
+--- a/src/VideoStream.h
++++ b/src/VideoStream.h
+@@ -124,6 +124,11 @@ private:
+     void applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz, const TransmissionNumbers &numbers);
+     void startTransmissionSearch(const QString &why);
+     void stopTransmissionSearch(const QString &why);
++    bool reuseCalibration();
++    void keepCalibration();
++    void tellTransmission(bool held, const QSize &sent, const QSize &desktop);
++    void watchCalibration();
++    void onCalibrationStoreChanged();
+     void onTransmissionChoiceChanged();
+     void transmissionSearchTick();
+     void steeringTick();
+-- 
+2.53.0
+

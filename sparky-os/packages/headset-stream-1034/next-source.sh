@@ -216,6 +216,21 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'Hold the picture to the line of the numbers in force with the encoder'"'"'s quantiser ceiling (HEVC 23 and H.264 21; 22 and 20 for the second numbers, the stricter of VA-API'"'"'s and NVENC'"'"'s measured lines), so a picture that needs more bits is not sent worse: the link backs up and the encoder is paused, the frame never encoded (row 1034).'
                'Judge each transmission size with the steering settled, measure a failed window once more before stepping down, and when no size holds either set of numbers leave the stream as it was before the search (row 1034).')
         ;;
+    krdp:23)
+        dsc="$base/krdp_6.7.4-1+stereo3d22.dsc"
+        sha=4794bd746dbd820b2348d9143766e0133c6817a83e8447e6b43c3e645bd77945
+        version=6.7.4-1+stereo3d23
+        series=(r1034-0017-RateSteering-each-transmission-size-its-own-ceiling-three-quarters-of-the-link.patch
+                r1034-0018-VideoStream-keep-the-calibration-per-paired-device-and-kind-of-connection.patch)
+        ours=("${series[@]}")
+        # LOCAL9 to LOCAL13 (the desktop's resolution not sent, its buttons, their subject) join the catalogue, in ten languages
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-23
+        catalogue_rules='--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7|--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7 --subject LOCAL13=LOCAL9,LOCAL10,LOCAL11,LOCAL12'
+        items=('Give each transmission size its own bit rate ceiling and three quarters of what the link carried, judge it afresh, wait for the link to drain before measuring a size, and give the phone as long to acknowledge as its link needs for the frames in flight (row 1034).'
+               'Keep the calibration'"'"'s result per paired device and kind of connection (wired, Wi-Fi, this computer'"'"'s hotspot, Wi-Fi Direct, USB) and use it again at the next Catch; krdpserver --calibrate-again forgets it (row 1034).'
+               'Tell the person when the desktop'"'"'s resolution cannot be sent holding the automatic mode'"'"'s requirements, with Open Display Configuration and Calibrate again (LOCAL9 to LOCAL13, ten languages) (row 1034).')
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
