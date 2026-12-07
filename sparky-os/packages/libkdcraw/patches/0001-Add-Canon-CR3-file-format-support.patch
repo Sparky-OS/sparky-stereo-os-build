@@ -1,0 +1,42 @@
+From b5ed7c4e6eaefd0e29e018a5ae562786f2e0c15f Mon Sep 17 00:00:00 2001
+From: Dmytro Melomanych
+Date: Tue, 18 Aug 2026 22:25:11 +0000
+Subject: [PATCH] Add Canon CR3 file format support
+
+Carried unchanged: the hunk is the commit's own, byte for byte (compared
+with KDE GitLab's diff of b5ed7c4e on 2026-12-07). Addresses are left out
+of this header; the commit URL carries the full record.
+KDcraw::loadEmbeddedPreview() refuses a file whose extension is not in
+rawFiles(), so a Canon CR3 photo had no embedded preview and Dolphin
+showed no thumbnail for it (rawthumbnail of kdegraphics-thumbnailers).
+
+Origin: upstream, https://invent.kde.org/graphics/libkdcraw/-/commit/b5ed7c4e6eaefd0e29e018a5ae562786f2e0c15f
+Author: Dmytro Melomanych
+Bug: https://bugs.kde.org/show_bug.cgi?id=489045
+Applied-Upstream: b5ed7c4e (master, committed by Albert Astals Cid), in v26.11.80, v26.11.90 and release/26.12; in no final release on 2026-12-07
+Forwarded: not-needed
+Last-Update: 2026-12-07
+
+Assisted-by: Claude:claude-opus-5-5
+---
+ src/rawfiles.h | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/src/rawfiles.h b/src/rawfiles.h
+index 27a0622..b73cc8f 100644
+--- a/src/rawfiles.h
++++ b/src/rawfiles.h
+@@ -77,9 +77,11 @@ static const char raw_file_extentions[] =
+                                           "*.ptx "  // Pentax Digital Camera Raw Image Format.
+                                           "*.cap "  // Phase One Digital Camera Raw Image Format.
+                                           "*.iiq "  // Phase One Digital Camera Raw Image Format.
+-                                          "*.rwz "; // Rawzor Digital Camera Raw Image Format.
++                                          "*.rwz " // Rawzor Digital Camera Raw Image Format.
+ 
++// NOTE: VERSION 6
++                                          "*.cr3 ";  // Canon Digital Camera RAW Image Format version 3.0.
+ // increment this number whenever you change the above string
+-static const int raw_file_extensions_version = 5;
++static const int raw_file_extensions_version = 6;
+ 
+ #endif // RAW_FILES_H

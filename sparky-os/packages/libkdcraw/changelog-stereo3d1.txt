@@ -1,0 +1,12 @@
+libkdcraw (26.04.0-1+stereo3d1) unstable; urgency=medium
+
+  * Sparky Stereo OS: a Canon CR3 photo gets its thumbnail (queue row 642).
+    KDcraw::loadEmbeddedPreview() refuses a file whose extension is not in
+    rawFiles(), and *.cr3 was not there, so Dolphin's raw thumbnailer gave
+    none for a CR3 while LibRaw reads the file. This carries Dmytro
+    Melomanych's upstream commit b5ed7c4e unchanged (KDE bug 489045):
+    *.cr3 joins the list and raw_file_extensions_version becomes 6.
+    Nothing else changes. Retired when Debian ships a release with it
+    (26.12.0 or later).
+    Test: tests/cr3-embedded-preview (no preview on 26.04.0-1, a preview
+    with the commit).
