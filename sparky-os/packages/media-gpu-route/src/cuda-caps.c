@@ -24,19 +24,21 @@ static int codec_for(enum media_gpu_codec codec)
 
 int media_gpu_cuda_supports(const struct media_gpu_video *v, const struct media_gpu_route *gpu, char selector[128])
 {
+    /* NVDEC reports depth and chroma capabilities, not profile tools: a codec it does not have, VC-1's Complex profile,
+     * an H.264 profile beyond these and an HEVC profile beyond the range extensions are not decoded by it, and no
+     * driver is asked (0.2.11; 0.2.10 answered -1, which a player said as a driver that did not answer) */
     int codec = codec_for(v->codec);
-    if (codec < 0) return -1;
+    if (codec < 0) return MEDIA_GPU_NO_PROFILE;
     if (v->codec == MEDIA_GPU_CODEC_VC1 && v->profile == 2)
-        return -1;
-    /* NVDEC reports depth and chroma capabilities, not these profile tools. */
+        return MEDIA_GPU_NO_PROFILE;
     if (v->codec == MEDIA_GPU_CODEC_H264 && v->profile >= 0
         && (v->profile & 255) != 66 && (v->profile & 255) != 77
         && (v->profile & 255) != 88 && (v->profile & 255) != 100
         && (v->profile & 255) != 110 && (v->profile & 255) != 122
         && (v->profile & 255) != 244)
-        return -1;
+        return MEDIA_GPU_NO_PROFILE;
     if (v->codec == MEDIA_GPU_CODEC_HEVC && v->profile > 4)
-        return -1;
+        return MEDIA_GPU_NO_PROFILE;
     int chroma = v->log2_chroma_w == 1 && v->log2_chroma_h == 1 ? cudaVideoChromaFormat_420
         : v->log2_chroma_w == 1 && v->log2_chroma_h == 0 ? cudaVideoChromaFormat_422
         : !v->log2_chroma_w && !v->log2_chroma_h ? cudaVideoChromaFormat_444 : -1;

@@ -18,9 +18,26 @@ static VAProfile profile_for(const struct media_gpu_video *v)
 #if VA_CHECK_VERSION(1, 18, 0)
         case 110: return VAProfileH264High10;
 #endif
+#if VA_CHECK_VERSION(1, 23, 0)
+        case 122: return VAProfileH264High422;
+#endif
+        case 118: return VAProfileH264MultiviewHigh;
+        case 128: return VAProfileH264StereoHigh;
         default: return VAProfileNone;
         }
     case MEDIA_GPU_CODEC_HEVC:
+#if VA_CHECK_VERSION(1, 8, 0)
+        /* Screen content coding has its own profiles (profile_idc 9) */
+        if (v->profile == 9) {
+            if (v->bits > 10)
+                return VAProfileNone;
+            if (v->log2_chroma_w == 1 && v->log2_chroma_h == 1)
+                return v->bits > 8 ? VAProfileHEVCSccMain10 : VAProfileHEVCSccMain;
+            if (!v->log2_chroma_w && !v->log2_chroma_h)
+                return v->bits > 8 ? VAProfileHEVCSccMain444_10 : VAProfileHEVCSccMain444;
+            return VAProfileNone;
+        }
+#endif
         if (v->log2_chroma_w == 1 && v->log2_chroma_h == 1)
             return v->bits > 10 ? VAProfileHEVCMain12 : v->bits > 8 ? VAProfileHEVCMain10 : VAProfileHEVCMain;
         if (v->log2_chroma_w == 1 && v->log2_chroma_h == 0)
@@ -36,7 +53,12 @@ static VAProfile profile_for(const struct media_gpu_video *v)
         }
         return VAProfileNone;
     case MEDIA_GPU_CODEC_AV1:
-        return v->profile == 0 ? VAProfileAV1Profile0 : v->profile == 1 ? VAProfileAV1Profile1 : VAProfileNone;
+        if (v->profile == 0) return VAProfileAV1Profile0;
+        if (v->profile == 1) return VAProfileAV1Profile1;
+#if VA_CHECK_VERSION(1, 23, 0)
+        if (v->profile == 2) return VAProfileAV1Profile2;
+#endif
+        return VAProfileNone;
     case MEDIA_GPU_CODEC_MPEG2:
         return v->profile == 5 ? VAProfileMPEG2Simple : v->profile == 4 ? VAProfileMPEG2Main : VAProfileNone;
     case MEDIA_GPU_CODEC_MPEG4:
@@ -59,12 +81,29 @@ static unsigned rt_format(const struct media_gpu_video *v)
     return 0;
 }
 
+/* The video's profile is not read yet (its header not seen): what VA-API would answer is not known */
+static int profile_unread(const struct media_gpu_video *v)
+{
+    switch (v->codec) {
+    case MEDIA_GPU_CODEC_H264: case MEDIA_GPU_CODEC_VP9: case MEDIA_GPU_CODEC_AV1:
+    case MEDIA_GPU_CODEC_MPEG2: case MEDIA_GPU_CODEC_MPEG4: case MEDIA_GPU_CODEC_VC1:
+        return v->profile < 0;
+    default:
+        return 0;
+    }
+}
+
 int media_gpu_vaapi_supports(const struct media_gpu_video *v, const struct media_gpu_route *gpu)
 {
     VAProfile profile = profile_for(v);
     unsigned required = rt_format(v);
-    if (profile == VAProfileNone || !required)
-        return -1;
+    /* VA-API lists no profile or picture format for the video (an MPEG-4 Part 2 Core profile header, MPEG-1, H.264
+     * High 4:4:4): no driver is asked, and no VA-API driver can decode it (0.2.11; 0.2.10 answered -1, which a player
+     * said as a driver that did not answer) */
+    if (!required)
+        return MEDIA_GPU_NO_PROFILE;
+    if (profile == VAProfileNone)
+        return profile_unread(v) ? -1 : MEDIA_GPU_NO_PROFILE;
     int fd = open(gpu->render_node, O_RDWR | O_CLOEXEC);
     if (fd < 0) return 0;
     VADisplay display = vaGetDisplayDRM(fd);

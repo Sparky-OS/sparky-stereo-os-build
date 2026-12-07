@@ -437,13 +437,18 @@ int media_gpu_route_players(struct media_gpu_route *gpu, char *text, size_t size
 static int supports(const struct media_gpu_video *video, const struct media_gpu_route *route, struct media_gpu_decoder *candidate)
 {
     candidate->gpu = *route;
+    int answer;
     if (route->vendor_id == 0x10de) {
         candidate->backend = MEDIA_GPU_CUDA;
-        return media_gpu_cuda_supports(video, route, candidate->device);
+        answer = media_gpu_cuda_supports(video, route, candidate->device);
+    } else {
+        candidate->backend = MEDIA_GPU_VAAPI;
+        snprintf(candidate->device, sizeof(candidate->device), "%s", route->render_node);
+        answer = media_gpu_vaapi_supports(video, route);
     }
-    candidate->backend = MEDIA_GPU_VAAPI;
-    snprintf(candidate->device, sizeof(candidate->device), "%s", route->render_node);
-    return media_gpu_vaapi_supports(video, route);
+    /* no hardware profile of the GPU's interface matches the video: it cannot decode it, which is not a driver that
+     * did not answer; with no GPU that decodes it, "No GPU of this computer can decode ..." is said once (0.2.11) */
+    return answer == MEDIA_GPU_NO_PROFILE ? 0 : answer;
 }
 
 /* No GPU of this computer decodes the video in hardware: said, naming its codec (0.2.6) */
@@ -513,28 +518,35 @@ static int decoder_said(const struct media_gpu_video *video, enum media_gpu_fram
                 say(text, size, media_gpu_route_copy_back_off_text());
                 return 0;
             }
-            struct media_gpu_route *routes = NULL;
-            int listed = media_gpu_routes(&routes);
+            /* the other GPUs from the kernel's list too (0.2.11): the graphics stack's list hides them where the launch
+             * environment selects one driver (players on NVIDIA carry VK_LOADER_DRIVERS_SELECT=*nvidia*), so another GPU
+             * that could decode the video was never asked; each is opened only now, when the players' GPU cannot */
+            struct media_gpu_card *others = NULL;
+            int listed = media_gpu_cards(&others);
             int unknown = supported < 0;
             /* on -1 the answer names the GPU whose driver did not answer, the players' first (0.2.10) */
             struct media_gpu_route unanswered = players.route;
             for (int i = 0; i < listed; i++) {
-                if (routes[i].drm_device == players.route.drm_device)
+                if (others[i].route.drm_device == players.route.drm_device)
                     continue;
                 memset(&candidate, 0, sizeof(candidate));
-                int other = supports(video, &routes[i], &candidate);
+                int other = supports(video, &others[i].route, &candidate);
                 if (other > 0) {
+                    name_card(&others[i]);
+                    candidate.gpu = others[i].route;
                     *decoder = candidate;
-                    snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_OTHER_GPU), routes[i].name);
+                    snprintf(message, sizeof(message), media_gpu_route_text(MEDIA_GPU_TEXT_OTHER_GPU), others[i].route.name);
                     say(text, size, message);
-                    free(routes);
+                    free(others);
                     return 1;
                 }
-                if (other < 0 && !unknown)
-                    unanswered = routes[i];
+                if (other < 0 && !unknown) {
+                    name_card(&others[i]);
+                    unanswered = others[i].route;
+                }
                 unknown |= other < 0;
             }
-            free(routes);
+            free(others);
             if (unknown) {
                 memset(decoder, 0, sizeof(*decoder));
                 decoder->gpu = unanswered;
