@@ -1,0 +1,510 @@
+From 959b4a7826efcbe61f16e37fb98ee2316e9d0df3 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 04:33:41 -0300
+Subject: [PATCH] RateSteering: the encoder's bit rate follows what the phone
+ acknowledges
+
+A headset's encoder ran at the panel's ceiling, lowered at most once by one RDP
+auto-detect sample, so on a slow link every transmission size sent the same bits
+a second (row 1034). RateSteering takes, once a second, the bytes the target
+acknowledged, their delay from writing to acknowledgement and the share of the
+second the stream held the encoder back: two late reports lower the target to
+0.9 of what the link delivered, three in time with the encoder using the target
+raise it by a quarter up to the ceiling. Each change is a judged try (the encoder
+restarts at a key frame): a lowering is kept when the pictures rose or the delay
+fell, a raise when nothing came late; an undone try holds the next one, doubling
+to 60 s. Held back with no delay is the sender's own window, not the link.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/CMakeLists.txt       |   1 +
+ autotests/RateSteeringTest.cpp | 175 ++++++++++++++++++++
+ src/RateSteering_p.h           | 282 +++++++++++++++++++++++++++++++++
+ 3 files changed, 458 insertions(+)
+ create mode 100644 autotests/RateSteeringTest.cpp
+ create mode 100644 src/RateSteering_p.h
+
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index 6124fd58..0a435bfc 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -23,6 +23,7 @@ ecm_add_test(HeadsetPictureTest.cpp TEST_NAME HeadsetPictureTest LINK_LIBRARIES
+ ecm_add_test(InFlightWindowTest.cpp TEST_NAME InFlightWindowTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(HeadsetWindowTest.cpp TEST_NAME HeadsetWindowTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(TransmissionSearchTest.cpp TEST_NAME TransmissionSearchTest LINK_LIBRARIES Qt::Test)
++ecm_add_test(RateSteeringTest.cpp TEST_NAME RateSteeringTest LINK_LIBRARIES Qt::Test)
+ 
+ ecm_add_test(VideoPriorityTest.cpp TEST_NAME VideoPriorityTest LINK_LIBRARIES Qt::Test)
+ 
+diff --git a/autotests/RateSteeringTest.cpp b/autotests/RateSteeringTest.cpp
+new file mode 100644
+index 00000000..b9c262e6
+--- /dev/null
++++ b/autotests/RateSteeringTest.cpp
+@@ -0,0 +1,175 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++
++#include "../src/RateSteering_p.h"
++
++#include <QTest>
++
++#include <functional>
++
++using KRdp::DeliverySecond;
++using KRdp::RateSteering;
++
++// One second of a stream at 60 pictures a second through a link of `capacity` bits a second and `delayMs` of its own
++// delay, to a phone that shows at most `phone` pictures a second, from an encoder that makes min(target, demand) bits a
++// second (variable bit rate under the target: an easy picture makes fewer). When the encoder makes more than the link
++// carries, frames wait behind it (the delay grows) and the stream pauses the encoder: fewer pictures, never a worse one.
++struct Model {
++    double capacity = 100e6;
++    double delayMs = 20;
++    double demand = 10e6;
++    double phone = 60;
++    std::function<void(Model &, int)> change = [](Model &, int) { };
++    mutable int congested = 0; // seconds the link has been backing up: its queue, and the delay, grow
++
++    DeliverySecond second(quint32 target) const
++    {
++        const double encoded = std::min<double>(target, demand);
++        const double byLink = encoded > 0 ? 60 * std::min(1.0, capacity / encoded) : 60;
++        const double rate = std::min(byLink, phone);
++        DeliverySecond report;
++        report.encodedFrames = quint64(rate);
++        report.encodedBytes = quint64(encoded / 8 * rate / 60);
++        report.ackedFrames = quint64(rate);
++        report.ackedBytes = report.encodedBytes;
++        const bool linkBound = encoded > capacity;
++        const bool phoneBound = phone < 60 && byLink > phone;
++        congested = linkBound ? congested + 1 : 0;
++        report.meanAgeMs = delayMs + std::min(150, 50 * congested) + (phoneBound ? 80 : 0);
++        report.pausedShare = 1 - rate / 60; // the stream holds the encoder back for the pictures it does not take
++        return report;
++    }
++};
++
++static QList<quint32> run(RateSteering &steering, Model model, int seconds)
++{
++    QList<quint32> targets;
++    for (int i = 0; i < seconds; ++i) {
++        model.change(model, i);
++        steering.second(model.second(steering.target()));
++        targets << steering.target();
++    }
++    return targets;
++}
++
++class RateSteeringTest : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    void startsAtTheCeiling()
++    {
++        RateSteering steering;
++        steering.start(14929920);
++        QCOMPARE(steering.target(), 14929920u);
++        QVERIFY(steering.busy());
++    }
++
++    void warmUpChangesNothing()
++    {
++        RateSteering steering;
++        steering.start(14929920);
++        Model slow;
++        slow.capacity = 6e6;
++        const auto targets = run(steering, slow, RateSteering::WarmUpSeconds);
++        for (const auto target : targets) {
++            QCOMPARE(target, 14929920u);
++        }
++    }
++
++    void aSlowLinkLowersTheTargetToWhatItDelivers()
++    {
++        RateSteering steering;
++        steering.start(14929920);
++        Model slow;
++        slow.capacity = 6e6;
++        const auto targets = run(steering, slow, 8); // two warm-up, two late, one to settle, two judged
++        QVERIFY2(targets.last() <= 6e6 && targets.last() >= 6e6 * 0.6, qPrintable(QString::number(targets.last())));
++        QVERIFY2(steering.reason().contains(QLatin1String("lowered")) && steering.reason().contains(QLatin1String("kept")), qPrintable(steering.reason()));
++        // and it stays there: it tries upward while the acknowledgements come in time, each try above the link is undone,
++        // and the tries come less and less often
++        const auto later = run(steering, slow, 60);
++        QVERIFY(std::count_if(later.cbegin(), later.cend(), [](quint32 t) { return t > 6e6; }) <= 12);
++        QVERIFY(*std::min_element(later.cbegin(), later.cend()) >= 6e6 * 0.6);
++    }
++
++    void aSlowPhoneKeepsTheQuality()
++    {
++        // the phone shows at most 36 a second whatever the bits: lowering the target buys nothing, so it is undone
++        RateSteering steering;
++        steering.start(14929920);
++        Model phone;
++        phone.phone = 36;
++        phone.delayMs = 20;
++        // a base delay measured while the phone kept up, then the phone becomes the limit
++        phone.change = [](Model &m, int second) {
++            m.phone = second < 3 ? 60 : 36;
++        };
++        const auto targets = run(steering, phone, 12);
++        QVERIFY(*std::min_element(targets.cbegin(), targets.cend()) < 14929920u); // it tried
++        QCOMPARE(targets.last(), 14929920u);
++        QVERIFY2(steering.reason().contains(QLatin1String("undone")), qPrintable(steering.reason()));
++        // and it waits longer before the next try: most of the next half minute at the ceiling
++        const auto later = run(steering, phone, 30);
++        QVERIFY(std::count(later.cbegin(), later.cend(), 14929920u) >= 24);
++    }
++
++    void roomOnTheLinkRaisesItAgain()
++    {
++        RateSteering steering;
++        steering.start(14929920);
++        Model link;
++        link.demand = 12e6;
++        link.change = [](Model &m, int second) {
++            m.capacity = second < 12 ? 4e6 : 50e6;
++        };
++        const auto targets = run(steering, link, 60);
++        QVERIFY(*std::min_element(targets.cbegin(), targets.cbegin() + 12) <= 4e6);
++        QVERIFY2(targets.last() >= 12e6, qPrintable(QString::number(targets.last())));
++    }
++
++    void anEasyPictureNeverMovesIt()
++    {
++        // a still desktop needs far less than the ceiling: the link carries it, nothing is late, nothing changes
++        RateSteering steering;
++        steering.start(14929920);
++        Model still;
++        still.capacity = 6e6;
++        still.demand = 0.5e6;
++        const auto targets = run(steering, still, 30);
++        for (const auto target : targets) {
++            QCOMPARE(target, 14929920u);
++        }
++    }
++
++    void theSendersOwnWindowIsNotTheLink()
++    {
++        // held back by the sender's own window (it restarts from two frames when the search settles) with no delay: the
++        // link is not late, so the bits stay
++        RateSteering steering;
++        steering.start(14929920);
++        for (int i = 0; i < 20; ++i) {
++            DeliverySecond report;
++            report.ackedFrames = 32;
++            report.ackedBytes = 32 * 10000;
++            report.encodedFrames = 32;
++            report.encodedBytes = 32 * 10000;
++            report.meanAgeMs = 50;
++            report.pausedShare = 0.5;
++            steering.second(report);
++            QCOMPARE(steering.target(), 14929920u);
++        }
++    }
++
++    void neverBelowTheFloor()
++    {
++        RateSteering steering;
++        steering.start(14929920, 256000);
++        Model thin;
++        thin.capacity = 100e3;
++        const auto targets = run(steering, thin, 60);
++        QVERIFY(targets.last() >= 256000u);
++    }
++};
++
++QTEST_GUILESS_MAIN(RateSteeringTest)
++#include "RateSteeringTest.moc"
+diff --git a/src/RateSteering_p.h b/src/RateSteering_p.h
+new file mode 100644
+index 00000000..2a1aed1b
+--- /dev/null
++++ b/src/RateSteering_p.h
+@@ -0,0 +1,282 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++
++#pragma once
++
++#include <QList>
++#include <QString>
++
++#include <algorithm>
++#include <cmath>
++#include <optional>
++
++namespace KRdp
++{
++
++// What the target did in one report (about a second) of a headset's stream: the bytes and pictures it acknowledged after
++// decoding and presenting them, how long after they were written (the delay a person feels on the sender's side), and
++// what the encoder made in the same time.
++struct DeliverySecond {
++    double seconds = 1;
++    quint64 ackedBytes = 0;
++    quint64 ackedFrames = 0;
++    double meanAgeMs = -1; // write to acknowledgement; negative when nothing was acknowledged
++    quint64 encodedBytes = 0;
++    quint64 encodedFrames = 0;
++    double pausedShare = 0; // the share of the report the stream held the encoder back (its window or queue full)
++};
++
++// The steering inside a transmission resolution (row 1034, milestone 3; Daniel, 2026-11-30: "the transmission codec,
++// it's too conservative, can be more adaptive pending to high quality preserving latency"; 2026-12-04: "every
++// transmission res must be adaptive inside it's range", "10% compression artifacts max (prefer drop a frame)").
++// The encoder's bit rate follows what the target acknowledges: it starts at the panel's ceiling and is lowered to what the
++// link delivered when the stream holds the encoder back or the acknowledgements come later than the link's own delay, and
++// raised again while they come in time and nothing is held back. (A link congested from the first second never shows its
++// own delay, so lateness alone would never be seen there: the held-back share is the direct sign.)
++// The picture is never degraded past the line for this: the encoder runs variable bit rate under the target with the
++// line's quantiser as its ceiling (KPipeWire's setMaximumQuantizer), so a picture that needs more bits than the target at
++// that quantiser is sent whole, the link backs up, and the stream pauses the encoder: that frame is dropped, never encoded.
++// Ours, not his words: every change is a judged try (the encoder restarts at a key frame, so a change that does not pay is
++// undone); a lowered target is kept when the pictures acknowledged rose or the delay fell; a raised one when no delay came.
++class RateSteering
++{
++public:
++    static constexpr int WarmUpSeconds = 2; // the encoder's start
++    static constexpr int SettleSeconds = 1; // the report after a change holds the new key frame
++    static constexpr int JudgeSeconds = 2;
++    static constexpr int BaseSeconds = 10; // the link's own delay: the least mean delay over this many reports
++    static constexpr int QueuedSecondsToLower = 2;
++    static constexpr int ClearSecondsToRaise = 3;
++    static constexpr double LowerTo = 0.9; // of the delivered rate
++    static constexpr double RaiseBy = 1.25;
++    static constexpr double MinimumChange = 0.15;
++    static constexpr int RaiseHoldSeconds = 5;
++    static constexpr int RaiseHoldMaxSeconds = 60;
++    static constexpr int LowerHoldSeconds = 10;
++    static constexpr int LowerHoldMaxSeconds = 60;
++
++    void start(quint32 ceiling, quint32 floor = 256000)
++    {
++        m_ceiling = std::max(ceiling, floor);
++        m_floor = floor;
++        m_target = m_ceiling;
++        m_ages.clear();
++        m_reports = 0;
++        m_queuedRun = 0;
++        m_clearRun = 0;
++        m_try.reset();
++        m_raiseHold = 0;
++        m_raiseHoldLength = RaiseHoldSeconds;
++        m_lowerHold = 0;
++        m_lowerHoldLength = LowerHoldSeconds;
++        m_reason.clear();
++    }
++
++    quint32 target() const
++    {
++        return m_target;
++    }
++    quint32 ceiling() const
++    {
++        return m_ceiling;
++    }
++    // A try is waiting for its judgement: the target is not where it will stay.
++    bool busy() const
++    {
++        return m_try.has_value() || m_reports < WarmUpSeconds;
++    }
++    // The link's own delay as measured: the least mean delay of the recent reports; negative before any.
++    double baseAgeMs() const
++    {
++        if (m_ages.isEmpty()) {
++            return -1;
++        }
++        return *std::min_element(m_ages.cbegin(), m_ages.cend());
++    }
++    const QString &reason() const
++    {
++        return m_reason;
++    }
++
++    static constexpr double HeldBackQueued = 0.1;
++    static constexpr double HeldBackClear = 0.02;
++    // Late: the acknowledgements come later than the link's own delay; or the encoder was held back and they come at least
++    // a little late. Held back with no delay at all is the sender's own window (it restarts from two frames when the search
++    // settles), not the link: lowering the bits would buy nothing (row c17-t2).
++    static bool queued(double ageMs, double baseMs, double pausedShare = 0)
++    {
++        if (ageMs < 0 || baseMs < 0) {
++            return false;
++        }
++        return ageMs > baseMs + std::max(15.0, baseMs / 2) || (pausedShare >= HeldBackQueued && ageMs > baseMs + std::max(5.0, baseMs / 8));
++    }
++    static bool clear(double ageMs, double baseMs, double pausedShare = 0)
++    {
++        return pausedShare < HeldBackClear && ageMs >= 0 && baseMs >= 0 && ageMs <= baseMs + std::max(8.0, baseMs / 4);
++    }
++
++    // One report. Returns the new target when it changes.
++    std::optional<quint32> second(const DeliverySecond &report)
++    {
++        ++m_reports;
++        if (report.ackedFrames >= 3 && report.meanAgeMs >= 0) {
++            m_ages << report.meanAgeMs;
++            while (m_ages.size() > BaseSeconds) {
++                m_ages.removeFirst();
++            }
++        }
++        if (m_reports <= WarmUpSeconds) {
++            return std::nullopt;
++        }
++        m_raiseHold = std::max(0, m_raiseHold - 1);
++        m_lowerHold = std::max(0, m_lowerHold - 1);
++        const double base = baseAgeMs();
++        const double seconds = std::max(report.seconds, 0.001);
++        const double delivered = report.ackedBytes * 8 / seconds;
++        const double encoded = report.encodedBytes * 8 / seconds;
++        const double rate = report.ackedFrames / seconds;
++
++        if (m_try) {
++            auto &t = *m_try;
++            if (t.settle > 0) {
++                --t.settle;
++                return std::nullopt;
++            }
++            t.rate += rate;
++            t.age += report.meanAgeMs >= 0 ? report.meanAgeMs : 0;
++            t.anyQueued = t.anyQueued || queued(report.meanAgeMs, t.baseBefore, report.pausedShare);
++            if (++t.judged < JudgeSeconds) {
++                return std::nullopt;
++            }
++            const double rateAfter = t.rate / JudgeSeconds;
++            const double ageAfter = t.age / JudgeSeconds;
++            bool kept;
++            if (t.lowered) {
++                kept = rateAfter >= t.rateBefore * 1.1 || (t.ageBefore > 0 && ageAfter <= t.ageBefore * 0.75);
++            } else {
++                kept = !t.anyQueued && rateAfter >= t.rateBefore * 0.9;
++            }
++            const quint32 before = t.from;
++            const bool lowered = t.lowered;
++            m_try.reset();
++            m_queuedRun = 0;
++            m_clearRun = 0;
++            if (kept) {
++                if (lowered) {
++                    m_lowerHoldLength = LowerHoldSeconds;
++                } else {
++                    m_raiseHoldLength = RaiseHoldSeconds;
++                }
++                m_reason = QStringLiteral("%1 %2 kept (%3 a second, %4 ms after the change; %5 and %6 ms before)")
++                               .arg(lowered ? QStringLiteral("lowered") : QStringLiteral("raised"))
++                               .arg(m_target)
++                               .arg(rateAfter, 0, 'f', 1)
++                               .arg(ageAfter, 0, 'f', 0)
++                               .arg(t.rateBefore, 0, 'f', 1)
++                               .arg(t.ageBefore, 0, 'f', 0);
++                return std::nullopt;
++            }
++            if (lowered) {
++                m_lowerHold = m_lowerHoldLength;
++                m_lowerHoldLength = std::min(m_lowerHoldLength * 2, LowerHoldMaxSeconds);
++            } else {
++                m_raiseHold = m_raiseHoldLength;
++                m_raiseHoldLength = std::min(m_raiseHoldLength * 2, RaiseHoldMaxSeconds);
++            }
++            m_reason = QStringLiteral("%1 %2 undone, back to %3 (%4 a second, %5 ms after the change; %6 and %7 ms before)")
++                           .arg(lowered ? QStringLiteral("lowered") : QStringLiteral("raised"))
++                           .arg(m_target)
++                           .arg(before)
++                           .arg(rateAfter, 0, 'f', 1)
++                           .arg(ageAfter, 0, 'f', 0)
++                           .arg(t.rateBefore, 0, 'f', 1)
++                           .arg(t.ageBefore, 0, 'f', 0);
++            m_target = before;
++            return m_target;
++        }
++
++        const bool isQueued = queued(report.meanAgeMs, base, report.pausedShare);
++        const bool isClear = clear(report.meanAgeMs, base, report.pausedShare);
++        m_queuedRun = isQueued ? m_queuedRun + 1 : 0;
++        m_clearRun = isClear ? m_clearRun + 1 : 0;
++        m_recentRate = rate;
++        m_recentAge = report.meanAgeMs;
++        m_recentDelivered = m_queuedRun > 1 ? (m_recentDelivered + delivered) / 2 : delivered;
++
++        if (m_queuedRun >= QueuedSecondsToLower && !m_lowerHold) {
++            const quint32 next = quint32(std::clamp<double>(m_recentDelivered * LowerTo, m_floor, m_ceiling));
++            if (next < m_target * (1 - MinimumChange)) {
++                m_reason = QStringLiteral("lowering %1 to %2: the encoder held back %3 % of the second, the acknowledgements %4 ms after writing (the link's own %5 ms), and it delivered %6 bit/s")
++                               .arg(m_target)
++                               .arg(next)
++                               .arg(report.pausedShare * 100, 0, 'f', 0)
++                               .arg(report.meanAgeMs, 0, 'f', 0)
++                               .arg(base, 0, 'f', 0)
++                               .arg(m_recentDelivered, 0, 'f', 0);
++                beginTry(next, true, base);
++                return m_target;
++            }
++        }
++        if (m_clearRun >= ClearSecondsToRaise && !m_raiseHold && m_target < m_ceiling && encoded >= m_target * 0.6) {
++            const quint32 next = quint32(std::min<double>(m_target * RaiseBy, m_ceiling));
++            if (next > m_target * (1 + MinimumChange) || next == m_ceiling) {
++                m_reason = QStringLiteral("raising %1 to %2: the acknowledgements come in time (%3 ms, the link's own %4 ms) and the encoder uses %5 bit/s")
++                               .arg(m_target)
++                               .arg(next)
++                               .arg(report.meanAgeMs, 0, 'f', 0)
++                               .arg(base, 0, 'f', 0)
++                               .arg(encoded, 0, 'f', 0);
++                beginTry(next, false, base);
++                return m_target;
++            }
++        }
++        return std::nullopt;
++    }
++
++private:
++    struct Try {
++        quint32 from = 0;
++        bool lowered = false;
++        double baseBefore = 0;
++        double rateBefore = 0;
++        double ageBefore = 0;
++        int settle = SettleSeconds;
++        int judged = 0;
++        double rate = 0;
++        double age = 0;
++        bool anyQueued = false;
++    };
++
++    void beginTry(quint32 next, bool lowered, double base)
++    {
++        Try t;
++        t.from = m_target;
++        t.lowered = lowered;
++        t.baseBefore = base;
++        t.rateBefore = m_recentRate;
++        t.ageBefore = m_recentAge;
++        m_try = t;
++        m_target = next;
++        m_queuedRun = 0;
++        m_clearRun = 0;
++    }
++
++    quint32 m_ceiling = 0;
++    quint32 m_floor = 256000;
++    quint32 m_target = 0;
++    QList<double> m_ages;
++    int m_reports = 0;
++    int m_queuedRun = 0;
++    int m_clearRun = 0;
++    double m_recentRate = 0;
++    double m_recentAge = -1;
++    double m_recentDelivered = 0;
++    std::optional<Try> m_try;
++    int m_raiseHold = 0;
++    int m_raiseHoldLength = RaiseHoldSeconds;
++    int m_lowerHold = 0;
++    int m_lowerHoldLength = LowerHoldSeconds;
++    QString m_reason;
++};
++
++}
+-- 
+2.53.0
+

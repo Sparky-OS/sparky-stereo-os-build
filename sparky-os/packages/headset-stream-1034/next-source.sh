@@ -14,6 +14,8 @@
 # KPipeWire NEXT=18: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d17 (stage folder kpipewire17).
 # KRdp NEXT=20: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d19 (stage folder krdp19).
 # KRdp NEXT=21: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d20 (stage folder krdp20).
+# KPipeWire NEXT=19 (the quantiser ceiling and the key frame interval): BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d18 (stage folder kpipewire18).
+# KRdp NEXT=22: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d21 (stage folder krdp21).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -147,6 +149,22 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'Prepare the card'"'"'s conversion once a process on a thread of its own, the processor converting meanwhile, so no picture waits about 7 s for the driver to compile it (row 1034).'
                'When the card'"'"'s conversion cannot start, convert on the processor as before and say why through the new pictureConversion() signal (row 1034).')
         ;;
+    kpipewire:19)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d18.dsc"
+        sha=5b26cb844c698529bed32c91d884039d6730a0c92b99e206f90ce3ae11d8f381
+        version=6.7.4-1+stereo3d19
+        series=(r1034-0011-Encoder-a-quantiser-ceiling-for-every-codec-variable-bitrate-under-it.patch
+                r1034-0012-Encoder-a-key-frame-interval-a-consumer-can-set.patch)
+        ours=("${series[@]}")
+        control=()
+        # the new methods, at the version that brings them
+        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream19setMaximumQuantizerESt8optionalIhE@Base 6.7.4-1+stereo3d19'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream16maximumQuantizerEv@Base 6.7.4-1+stereo3d19'
+                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream19setKeyFrameIntervalEi@Base 6.7.4-1+stereo3d19'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream16keyFrameIntervalEv@Base 6.7.4-1+stereo3d19')
+        items=('A quantiser ceiling for every video codec (setMaximumQuantizer), changeable while encoding; with it the VA-API encoders and hevc_nvenc run variable bitrate under the target instead of constant bitrate, so a picture that needs fewer bits sends fewer instead of being padded to the target (row 1034).'
+               'A key frame interval a consumer can set (setKeyFrameInterval), for every encoder with a fixed one; 0 keeps each encoder'"'"'s own (row 1034).')
+        ;;
     krdp:20)
         dsc="$base/krdp_6.7.4-1+stereo3d19.dsc"
         sha=db80fd1925d4f14988d0c088846775e083b8990bc77d4ade7d503ce81d7e2e88
@@ -183,6 +201,37 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         items=('Calibrate the headset'"'"'s automatic transmission resolution on what the phone acknowledges: the desktop'"'"'s own size for 2 s, then the highest size that holds 60 pictures a second, then the same sizes at 30 with no frame dropped; shown on the headset'"'"'s screen as "Calibrating auto resolution" (row 1034).'
                'Never change a transmission size the person chose in Display Settings; read it through libkscreen (row 1034).'
                'While the search measures, the headset channel'"'"'s window is the round trip'"'"'s own size, so the search measures the link and the phone, not the window'"'"'s growth (row 1034).')
+        ;;
+    krdp:22)
+        dsc="$base/krdp_6.7.4-1+stereo3d21.dsc"
+        sha=937173114cdd018811fe1902291b379341311acfef067ffccaaff065d38c211f
+        version=6.7.4-1+stereo3d22
+        series=(r1034-0014-RateSteering-the-encoder-s-bit-rate-follows-what-the-phone-acknowledges.patch
+                r1034-0015-TransmissionSearch-repeat-a-failed-window-keep-the-stream-when-nothing-holds.patch
+                r1034-0016-VideoStream-steer-the-headset-s-encoder-by-its-acknowledgements-under-the-line.patch)
+        ours=("${series[@]}")
+        # the quantiser ceiling for both codecs is KPipeWire +19's (setMaximumQuantizer)
+        control=('               libkpipewire-dev (>= 6.7.4-1+stereo3d7),|               libkpipewire-dev (>= 6.7.4-1+stereo3d19),')
+        items=('Steer a headset'"'"'s encoder by what the phone acknowledges, on both codecs: its bit rate starts at the panel'"'"'s ceiling, is lowered to what the link delivered when the acknowledgements come later than the link'"'"'s own delay, and raised again while they come in time; every change is a judged try that is undone when it does not pay (row 1034).'
+               'Hold the picture to the line of the numbers in force with the encoder'"'"'s quantiser ceiling (HEVC 23 and H.264 21; 22 and 20 for the second numbers, the stricter of VA-API'"'"'s and NVENC'"'"'s measured lines), so a picture that needs more bits is not sent worse: the link backs up and the encoder is paused, the frame never encoded (row 1034).'
+               'Judge each transmission size with the steering settled, measure a failed window once more before stepping down, and when no size holds either set of numbers leave the stream as it was before the search (row 1034).')
+        ;;
+    krdp:23)
+        dsc="$base/krdp_6.7.4-1+stereo3d22.dsc"
+        sha=4794bd746dbd820b2348d9143766e0133c6817a83e8447e6b43c3e645bd77945
+        version=6.7.4-1+stereo3d23
+        series=(r1034-0017-RateSteering-each-transmission-size-its-own-ceiling-three-quarters-of-the-link.patch
+                r1034-0018-VideoStream-keep-the-calibration-per-paired-device-and-kind-of-connection.patch)
+        ours=("${series[@]}")
+        # no build dependency changes
+        control=()
+        # LOCAL9 to LOCAL13 (the desktop's resolution not sent, its buttons, their subject) join the catalogue, in ten languages
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-23
+        catalogue_rules='--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7|--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7 --subject LOCAL13=LOCAL9,LOCAL10,LOCAL11,LOCAL12'
+        items=('Give each transmission size its own bit rate ceiling and three quarters of what the link carried, judge it afresh, wait for the link to drain before measuring a size, and give the phone as long to acknowledge as its link needs for the frames in flight (row 1034).'
+               'Keep the calibration'"'"'s result per paired device and kind of connection (wired, Wi-Fi, this computer'"'"'s hotspot, Wi-Fi Direct, USB) and use it again at the next Catch; krdpserver --calibrate-again forgets it (row 1034).'
+               'Tell the person when the desktop'"'"'s resolution cannot be sent holding the automatic mode'"'"'s requirements, with Open Display Configuration and Calibrate again (LOCAL9 to LOCAL13, ten languages) (row 1034).')
         ;;
     *) exit 2 ;;
 esac

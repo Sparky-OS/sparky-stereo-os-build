@@ -1,0 +1,305 @@
+From 62915b62ec1d74c5575d0001d262e853ff15129c Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 04:19:54 -0300
+Subject: [PATCH] Encoder: a key frame interval a consumer can set
+
+Every video encoder started a key frame every 60 or 100 pictures. Over a reliable
+transport whose consumer asks for a key frame when it needs one, that periodic
+burst only costs: on a 6 Mbit/s link a 1080p key frame every 1.7 s held the
+stream back about 180 ms each time, five pictures lost (row 1034).
+
+setKeyFrameInterval() sets the pictures between periodic key frames for every
+encoder that had a fixed interval (VA-API, NVENC, libx264, libx265, OpenH264);
+0, the default, keeps each encoder's own. Changing it while encoding restarts
+the encoder at a keyframe.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/TestEncoder.cpp         | 10 ++++++++++
+ src/encoder.cpp                   | 11 +++++++++++
+ src/encoder_p.h                   |  4 ++++
+ src/h264nvencencoder.cpp          |  2 +-
+ src/h264vaapiencoder.cpp          |  2 +-
+ src/h26xvaapiencoder.cpp          |  2 +-
+ src/hevcencoder.cpp               |  2 +-
+ src/libopenh264encoder.cpp        |  2 +-
+ src/libx264encoder.cpp            |  2 +-
+ src/pipewirebaseencodedstream.cpp | 22 ++++++++++++++++++++++
+ src/pipewirebaseencodedstream.h   |  7 +++++++
+ src/pipewireproduce.cpp           | 10 ++++++++++
+ src/pipewireproduce_p.h           |  2 ++
+ 13 files changed, 72 insertions(+), 6 deletions(-)
+
+diff --git a/autotests/TestEncoder.cpp b/autotests/TestEncoder.cpp
+index bf79a53..9062ce3 100644
+--- a/autotests/TestEncoder.cpp
++++ b/autotests/TestEncoder.cpp
+@@ -801,6 +801,16 @@ private Q_SLOTS:
+             QCOMPARE(QByteArray(av_dict_get(options, "maxrate", nullptr, 0)->value), "4000000");
+             av_dict_free(&options);
+         }
++        {
++            // the key frame interval: each encoder's own unless a consumer asks for another
++            HEVCEncoder x265("libx265", &produce);
++            QVERIFY(x265.initialize(QSize(640, 360)));
++            QCOMPARE(x265.avCodecContext()->gop_size, 60);
++            HEVCEncoder longer("libx265", &produce);
++            longer.setKeyFrameInterval(1800);
++            QVERIFY(longer.initialize(QSize(640, 360)));
++            QCOMPARE(longer.avCodecContext()->gop_size, 1800);
++        }
+         if (VaapiUtils::instance()->devicePath().isEmpty()) {
+             QSKIP("The VA-API half requires a render node resolved by Qt");
+         }
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index 5572481..70bb538 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -8,6 +8,7 @@
+ 
+ #include "encoder_p.h"
+ 
++#include <algorithm>
+ #include <mutex>
+ #include <thread>
+ #include <fcntl.h>
+@@ -276,6 +277,16 @@ void Encoder::setMaximumQuantizer(std::optional<quint8> maximum)
+     m_maximumQuantizer = maximum;
+ }
+ 
++void Encoder::setKeyFrameInterval(int frames)
++{
++    m_keyFrameInterval = std::max(0, frames);
++}
++
++int Encoder::keyFrameInterval(int encoderDefault) const
++{
++    return m_keyFrameInterval > 0 ? m_keyFrameInterval : encoderDefault;
++}
++
+ bool Encoder::supportsHardwareEncoding()
+ {
+     return !VaapiUtils::instance()->devicePath().isEmpty();
+diff --git a/src/encoder_p.h b/src/encoder_p.h
+index 4ebd76b..9c356a8 100644
+--- a/src/encoder_p.h
++++ b/src/encoder_p.h
+@@ -108,6 +108,9 @@ public:
+     void setQuality(std::optional<quint8> quality);
+     void setTargetBitrate(quint32 bitsPerSecond);
+     void setMaximumQuantizer(std::optional<quint8> maximum);
++    /** Pictures between key frames; 0 keeps the encoder's own interval. */
++    void setKeyFrameInterval(int frames);
++    int keyFrameInterval(int encoderDefault) const;
+ 
+     static bool supportsHardwareEncoding();
+ 
+@@ -170,6 +173,7 @@ protected:
+     std::optional<quint8> m_quality;
+     quint32 m_targetBitrate = 0;
+     std::optional<quint8> m_maximumQuantizer;
++    int m_keyFrameInterval = 0;
+     PipeWireBaseEncodedStream::EncodingPreference m_encodingPreference;
+     PipeWireBaseEncodedStream::ColorRange m_colorRange = PipeWireBaseEncodedStream::ColorRange::Limited;
+ };
+diff --git a/src/h264nvencencoder.cpp b/src/h264nvencencoder.cpp
+index 5a8a13e..8efe7b2 100644
+--- a/src/h264nvencencoder.cpp
++++ b/src/h264nvencencoder.cpp
+@@ -46,7 +46,7 @@ bool H264NVENCEncoder::initialize(const QSize &size)
+     const auto rate = m_produce->maxFramerate();
+     m_avCodecContext->framerate = {int(rate.numerator), int(rate.denominator)};
+     m_avCodecContext->max_b_frames = 0;
+-    m_avCodecContext->gop_size = 100;
++    m_avCodecContext->gop_size = keyFrameInterval(100);
+     if (!setCodecStereoLayout()) {
+         return false;
+     }
+diff --git a/src/h264vaapiencoder.cpp b/src/h264vaapiencoder.cpp
+index b9110e6..6fe88ec 100644
+--- a/src/h264vaapiencoder.cpp
++++ b/src/h264vaapiencoder.cpp
+@@ -132,7 +132,7 @@ bool H264VAAPIEncoder::initialize(const QSize &size)
+     m_avCodecContext->width = size.width();
+     m_avCodecContext->height = size.height();
+     m_avCodecContext->max_b_frames = 0;
+-    m_avCodecContext->gop_size = 100;
++    m_avCodecContext->gop_size = keyFrameInterval(100);
+     m_avCodecContext->pix_fmt = AV_PIX_FMT_VAAPI;
+     m_avCodecContext->time_base = AVRational{1, 1000};
+     const auto rate = m_produce->maxFramerate();
+diff --git a/src/h26xvaapiencoder.cpp b/src/h26xvaapiencoder.cpp
+index 88dee1c..df893ae 100644
+--- a/src/h26xvaapiencoder.cpp
++++ b/src/h26xvaapiencoder.cpp
+@@ -155,7 +155,7 @@ bool H26xVAAPIEncoder::initialize(const QSize &size)
+     m_avCodecContext->width = m_produce->encodedSize(size).width();
+     m_avCodecContext->height = m_produce->encodedSize(size).height();
+     m_avCodecContext->max_b_frames = 0;
+-    m_avCodecContext->gop_size = 100;
++    m_avCodecContext->gop_size = keyFrameInterval(100);
+     m_avCodecContext->pix_fmt = AV_PIX_FMT_VAAPI;
+     m_avCodecContext->time_base = AVRational{1, 1000};
+     const auto rate = m_produce->maxFramerate();
+diff --git a/src/hevcencoder.cpp b/src/hevcencoder.cpp
+index 0f9757b..92999d5 100644
+--- a/src/hevcencoder.cpp
++++ b/src/hevcencoder.cpp
+@@ -50,7 +50,7 @@ bool HEVCEncoder::initialize(const QSize &size)
+     const auto rate = m_produce->maxFramerate();
+     m_avCodecContext->framerate = {int(rate.numerator), int(rate.denominator)};
+     m_avCodecContext->max_b_frames = 0;
+-    m_avCodecContext->gop_size = 60;
++    m_avCodecContext->gop_size = keyFrameInterval(60);
+     if (nvenc) {
+         if (!setCodecStereoLayout()) {
+             return false;
+diff --git a/src/libopenh264encoder.cpp b/src/libopenh264encoder.cpp
+index 9412f42..5241d75 100644
+--- a/src/libopenh264encoder.cpp
++++ b/src/libopenh264encoder.cpp
+@@ -59,7 +59,7 @@ bool LibOpenH264Encoder::initialize(const QSize &size)
+     m_avCodecContext->width = m_produce->encodedSize(size).width();
+     m_avCodecContext->height = m_produce->encodedSize(size).height();
+     m_avCodecContext->max_b_frames = 0;
+-    m_avCodecContext->gop_size = 100;
++    m_avCodecContext->gop_size = keyFrameInterval(100);
+     m_avCodecContext->pix_fmt = AV_PIX_FMT_YUV420P;
+     m_avCodecContext->colorspace = AVCOL_SPC_BT709;
+     m_avCodecContext->color_range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+diff --git a/src/libx264encoder.cpp b/src/libx264encoder.cpp
+index 81d33d0..18a082e 100644
+--- a/src/libx264encoder.cpp
++++ b/src/libx264encoder.cpp
+@@ -67,7 +67,7 @@ bool LibX264Encoder::initialize(const QSize &size)
+     m_avCodecContext->width = std::ceil(m_produce->encodedSize(size).width() / 2.0) * 2;
+     m_avCodecContext->height = std::ceil(m_produce->encodedSize(size).height() / 2.0) * 2;
+     m_avCodecContext->max_b_frames = 0;
+-    m_avCodecContext->gop_size = 100;
++    m_avCodecContext->gop_size = keyFrameInterval(100);
+     m_avCodecContext->pix_fmt = AV_PIX_FMT_YUV420P;
+     m_avCodecContext->colorspace = AVCOL_SPC_BT709;
+     m_avCodecContext->color_range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+diff --git a/src/pipewirebaseencodedstream.cpp b/src/pipewirebaseencodedstream.cpp
+index f4a3933..24f89e4 100644
+--- a/src/pipewirebaseencodedstream.cpp
++++ b/src/pipewirebaseencodedstream.cpp
+@@ -8,6 +8,7 @@
+ 
+ #include <logging_libav.h>
+ #include <logging_record.h>
++#include <algorithm>
+ #include <memory>
+ #include <va/va.h>
+ 
+@@ -37,6 +38,7 @@ struct PipeWireEncodedStreamPrivate {
+     quint32 m_targetBitrate = 0;
+     std::optional<quint8> m_h264MaximumQuantizer;
+     std::optional<quint8> m_maximumQuantizer;
++    int m_keyFrameInterval = 0;
+     PipeWireBaseEncodedStream::StereoPacking m_stereoPacking = PipeWireBaseEncodedStream::StereoPacking::SideBySide;
+     PipeWireBaseEncodedStream::EncodingPreference m_encodingPreference;
+     PipeWireBaseEncodedStream::State m_state = PipeWireBaseEncodedStream::Idle;
+@@ -252,6 +254,7 @@ void PipeWireBaseEncodedStream::start()
+     d->m_produce->setTargetBitrate(d->m_targetBitrate);
+     d->m_produce->m_h264MaximumQuantizer = d->m_h264MaximumQuantizer;
+     d->m_produce->m_maximumQuantizer = d->m_maximumQuantizer;
++    d->m_produce->m_keyFrameInterval = d->m_keyFrameInterval;
+     d->m_produce->setMaxPendingFrames(d->m_maxPendingFrames);
+     d->m_produce->setConstantFramerate(d->m_constantFramerate);
+     d->m_produce->setEncodingPreference(d->m_encodingPreference);
+@@ -380,6 +383,25 @@ std::optional<quint8> PipeWireBaseEncodedStream::maximumQuantizer() const
+     return d->m_maximumQuantizer;
+ }
+ 
++void PipeWireBaseEncodedStream::setKeyFrameInterval(int frames)
++{
++    frames = std::max(0, frames);
++    if (d->m_keyFrameInterval == frames) {
++        return;
++    }
++    d->m_keyFrameInterval = frames;
++    if (d->m_produce) {
++        QMetaObject::invokeMethod(d->m_produce.get(), [produce = d->m_produce.get(), frames] {
++            produce->setKeyFrameInterval(frames);
++        }, Qt::QueuedConnection);
++    }
++}
++
++int PipeWireBaseEncodedStream::keyFrameInterval() const
++{
++    return d->m_keyFrameInterval;
++}
++
+ void PipeWireBaseEncodedStream::requestKeyFrame()
+ {
+     if (d->m_produce) {
+diff --git a/src/pipewirebaseencodedstream.h b/src/pipewirebaseencodedstream.h
+index dd5da21..53fe29d 100644
+--- a/src/pipewirebaseencodedstream.h
++++ b/src/pipewirebaseencodedstream.h
+@@ -172,6 +172,13 @@ public:
+      */
+     bool setMaximumQuantizer(std::optional<quint8> maximum);
+     std::optional<quint8> maximumQuantizer() const;
++    /**
++     * Pictures between the encoder's periodic key frames; 0 (the default) keeps each encoder's own interval. A consumer
++     * that asks for a key frame when it needs one (requestKeyFrame()) over a reliable transport can lengthen it, so the
++     * stream carries no periodic burst through a slow link. Changing it while encoding restarts the encoder at a keyframe.
++     */
++    void setKeyFrameInterval(int frames);
++    int keyFrameInterval() const;
+     /** Request a self-contained keyframe after a consumer drops a GOP, without reopening the encoder. */
+     void requestKeyFrame();
+ 
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 8045b49..6871024 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -888,6 +888,15 @@ void PipeWireProduce::setMaximumQuantizer(std::optional<quint8> maximum)
+     }
+ }
+ 
++void PipeWireProduce::setKeyFrameInterval(int frames)
++{
++    if (m_keyFrameInterval == frames) {
++        return;
++    }
++    m_keyFrameInterval = frames;
++    restartEncoder();
++}
++
+ void PipeWireProduce::setTargetBitrate(quint32 bitsPerSecond)
+ {
+     if (m_targetBitrate == bitsPerSecond) {
+@@ -1186,6 +1195,7 @@ bool PipeWireProduce::setupEncoder(Encoder *encoder, const QSize &size)
+ {
+     encoder->setQuality(m_quality);
+     encoder->setTargetBitrate(m_targetBitrate);
++    encoder->setKeyFrameInterval(m_keyFrameInterval);
+     if (m_maximumQuantizer) {
+         encoder->setMaximumQuantizer(m_maximumQuantizer);
+     } else if (m_encoderType == PipeWireBaseEncodedStream::H264Baseline || m_encoderType == PipeWireBaseEncodedStream::H264Main) {
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index e84d8b0..60d8922 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -149,6 +149,7 @@ public:
+     void setQuality(const std::optional<quint8> &quality);
+     void setTargetBitrate(quint32 bitsPerSecond);
+     void setMaximumQuantizer(std::optional<quint8> maximum);
++    void setKeyFrameInterval(int frames);
+     void restartEncoder();
+     void requestKeyFrame();
+     using StereoPacking = PipeWireBaseEncodedStream::StereoPacking;
+@@ -220,6 +221,7 @@ public:
+     quint32 m_targetBitrate = 0;
+     std::optional<quint8> m_h264MaximumQuantizer;
+     std::optional<quint8> m_maximumQuantizer; // every codec; over m_h264MaximumQuantizer when set
++    int m_keyFrameInterval = 0; // 0: each encoder's own
+     PipeWireBaseEncodedStream::StereoPacking m_stereoPacking = PipeWireBaseEncodedStream::StereoPacking::SideBySide;
+ 
+     PipeWireBaseEncodedStream::EncodingPreference m_encodingPreference;
+-- 
+2.53.0
+
