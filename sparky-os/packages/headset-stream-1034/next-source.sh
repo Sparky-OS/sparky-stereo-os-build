@@ -14,7 +14,7 @@
 # KPipeWire NEXT=18: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d17 (stage folder kpipewire17).
 # KRdp NEXT=20: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d19 (stage folder krdp19).
 # KRdp NEXT=21: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d20 (stage folder krdp20).
-# KPipeWire NEXT=19: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d18 (stage folder kpipewire18).
+# KPipeWire NEXT=19 (the quantiser ceiling and the key frame interval): BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d18 (stage folder kpipewire18).
 # KRdp NEXT=22: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d21 (stage folder krdp21).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -153,13 +153,17 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         dsc="$base/kpipewire_6.7.4-1+stereo3d18.dsc"
         sha=5b26cb844c698529bed32c91d884039d6730a0c92b99e206f90ce3ae11d8f381
         version=6.7.4-1+stereo3d19
-        series=(r1034-0011-Encoder-a-quantiser-ceiling-for-every-codec-variable-bitrate-under-it.patch)
+        series=(r1034-0011-Encoder-a-quantiser-ceiling-for-every-codec-variable-bitrate-under-it.patch
+                r1034-0012-Encoder-a-key-frame-interval-a-consumer-can-set.patch)
         ours=("${series[@]}")
         control=()
         # the new methods, at the version that brings them
         symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream19setMaximumQuantizerESt8optionalIhE@Base 6.7.4-1+stereo3d19'
-                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream16maximumQuantizerEv@Base 6.7.4-1+stereo3d19')
-        items=('A quantiser ceiling for every video codec (setMaximumQuantizer), changeable while encoding; with it the VA-API encoders and hevc_nvenc run variable bitrate under the target instead of constant bitrate, so a picture that needs fewer bits sends fewer instead of being padded to the target (row 1034).')
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream16maximumQuantizerEv@Base 6.7.4-1+stereo3d19'
+                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream19setKeyFrameIntervalEi@Base 6.7.4-1+stereo3d19'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream16keyFrameIntervalEv@Base 6.7.4-1+stereo3d19')
+        items=('A quantiser ceiling for every video codec (setMaximumQuantizer), changeable while encoding; with it the VA-API encoders and hevc_nvenc run variable bitrate under the target instead of constant bitrate, so a picture that needs fewer bits sends fewer instead of being padded to the target (row 1034).'
+               'A key frame interval a consumer can set (setKeyFrameInterval), for every encoder with a fixed one; 0 keeps each encoder'"'"'s own (row 1034).')
         ;;
     krdp:20)
         dsc="$base/krdp_6.7.4-1+stereo3d19.dsc"
