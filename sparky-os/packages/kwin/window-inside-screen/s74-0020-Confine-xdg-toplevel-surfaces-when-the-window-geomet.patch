@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Wed, 12 Aug 2026 11:44:08 +0300
+Subject: Confine xdg-toplevel surfaces when the window geometry changes
+
+The compositor doesn't know about the aspect ratio of the xdg-toplevel
+surface. During interactive resize, it can happen that the window ends
+up completely offscreen after applying aspect ratio constraints.
+
+This change prevents the window from ending up offscreen. It's possible
+to do with unrestricted resize though.
+
+BUG: 479547
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/18b044c2bd244ee3e7a6f734c1e7fb10a97ac7d5
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 18b044c2bd (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/xdgshellwindow.cpp | 12 ++++++++++++
+ src/xdgshellwindow.h   |  1 +
+ 2 files changed, 13 insertions(+)
+
+diff --git a/src/xdgshellwindow.cpp b/src/xdgshellwindow.cpp
+index 7577d47324..8bfb7f5133 100644
+--- a/src/xdgshellwindow.cpp
++++ b/src/xdgshellwindow.cpp
+@@ -756,8 +756,18 @@ void XdgToplevelWindow::handleRoleCommit()
+     } else {
+         if (const XdgSurfaceConfigure *configureEvent = lastAcknowledgedConfigure()) {
+             frameGeometry = configureEvent->gravity.apply(frameGeometry, configureEvent->bounds);
++            if (!m_isUnrestricted) {
++                if (const auto anchor = confineInteractiveMove(frameGeometry, minVisibleArea())) {
++                    frameGeometry.moveTopLeft(*anchor);
++                }
++            }
+         } else if (oldWindowGeometry != m_windowGeometry) {
+             frameGeometry = m_gravity.apply(frameGeometry, m_frameGeometry);
++            if (!m_isUnrestricted) {
++                if (const auto anchor = confineInteractiveMove(frameGeometry, minVisibleArea())) {
++                    frameGeometry.moveTopLeft(*anchor);
++                }
++            }
+         }
+     }
+ 
+@@ -862,6 +872,8 @@ void XdgToplevelWindow::doSetQuickTileMode()
+ 
+ bool XdgToplevelWindow::doStartInteractiveMoveResize()
+ {
++    m_isUnrestricted = isUnrestrictedInteractiveMoveResize();
++
+     if (interactiveMoveResizeGravity() != Gravity::Center) {
+         m_nextGravity = interactiveMoveResizeGravity();
+         m_nextStates |= XdgToplevelInterface::State::Resizing;
+diff --git a/src/xdgshellwindow.h b/src/xdgshellwindow.h
+index b47c27bcb9..86fa16d2be 100644
+--- a/src/xdgshellwindow.h
++++ b/src/xdgshellwindow.h
+@@ -260,6 +260,7 @@ private:
+     bool m_isRequestedFullScreen = false;
+     bool m_isInitialized = false;
+     bool m_isTransient = false;
++    bool m_isUnrestricted = false;
+     QPointer<LogicalOutput> m_fullScreenRequestedOutput;
+     std::shared_ptr<KDecoration3::Decoration> m_nextDecoration;
+     std::shared_ptr<KDecoration3::DecorationState> m_nextDecorationState;

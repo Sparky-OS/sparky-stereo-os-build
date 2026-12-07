@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Thu, 23 Jul 2026 12:57:26 +0300
+Subject: Make top/bottom/left/right gravity center window along orthogonal
+ axis
+
+This makes kwin center windows with aspect ratio along orthogonal axis.
+For example, if you resize a window by dragging the left edge, the
+window will be centered vertically.
+
+I would like kwin to center toplevels if their size changes
+spontaneously, this takes kwin one step closer to that goal. Centering
+the window produces less awkward results in those cases.
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/43e1f4ee28b9e1fc15b98f3c5b76d864ad0dca91
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 43e1f4ee28 (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/utils/gravity.cpp | 18 +++++++++++++++---
+ 1 file changed, 15 insertions(+), 3 deletions(-)
+
+diff --git a/src/utils/gravity.cpp b/src/utils/gravity.cpp
+index f538915273..6334ddbeb0 100644
+--- a/src/utils/gravity.cpp
++++ b/src/utils/gravity.cpp
+@@ -34,22 +34,34 @@ RectF Gravity::apply(const RectF &rect, const RectF &bounds) const
+         geometry.moveBottom(bounds.bottom());
+         break;
+     case Gravity::Top:
++        geometry.moveBottom(bounds.bottom());
++        geometry.moveHorizontalCenter(bounds.horizontalCenter());
++        break;
+     case Gravity::TopRight:
+         geometry.moveLeft(bounds.left());
+         geometry.moveBottom(bounds.bottom());
+         break;
+     case Gravity::Right:
+-    case Gravity::BottomRight:
+-    case Gravity::Bottom:
++        geometry.moveLeft(bounds.left());
++        geometry.moveVerticalCenter(bounds.verticalCenter());
++        break;
+     case Gravity::None:
++    case Gravity::BottomRight:
+         geometry.moveLeft(bounds.left());
+         geometry.moveTop(bounds.top());
+         break;
++    case Gravity::Bottom:
++        geometry.moveHorizontalCenter(bounds.horizontalCenter());
++        geometry.moveTop(bounds.top());
++        break;
+     case Gravity::BottomLeft:
+-    case Gravity::Left:
+         geometry.moveRight(bounds.right());
+         geometry.moveTop(bounds.top());
+         break;
++    case Gravity::Left:
++        geometry.moveRight(bounds.right());
++        geometry.moveVerticalCenter(bounds.verticalCenter());
++        break;
+     }
+ 
+     return geometry;

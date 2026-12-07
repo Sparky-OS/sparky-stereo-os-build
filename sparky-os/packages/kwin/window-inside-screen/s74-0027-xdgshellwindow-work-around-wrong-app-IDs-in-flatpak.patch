@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xaver Hugl
+Date: Mon, 12 Oct 2026 20:13:18 +0200
+Subject: xdgshellwindow: work around wrong app IDs in flatpak apps
+
+This makes activation work with Discord, which sets its app ID to "discord"
+while the desktop file name is "com.discordapp.Discord".
+Applications that have multiple desktop files can still work correctly with
+this workaround, as long as the file name is an extension of the flatpak one.
+
+(cherry picked from commit 84d26c585d11b1598672847197cdf93e129fa1e9)
+
+Co-authored-by: Xaver Hugl
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/b0474eae4c000bc068a1b7ff0641559e1acec00e
+Author: Xaver Hugl
+Applied-Upstream: v6.7.6, b0474eae4c (Plasma/6.7)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/xdgshellwindow.cpp | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/src/xdgshellwindow.cpp b/src/xdgshellwindow.cpp
+index d95fdb4ced..dae345757f 100644
+--- a/src/xdgshellwindow.cpp
++++ b/src/xdgshellwindow.cpp
+@@ -24,6 +24,7 @@
+ #include "tiles/tilemanager.h"
+ #include "virtualdesktops.h"
+ #include "wayland/appmenu.h"
++#include "wayland/clientconnection.h"
+ #include "wayland/output.h"
+ #include "wayland/plasmashell.h"
+ #include "wayland/seat.h"
+@@ -963,7 +964,14 @@ void XdgToplevelWindow::handleWindowTitleChanged()
+ 
+ void XdgToplevelWindow::handleAppIdChanged()
+ {
+-    const QString applicationId = m_shellSurface->appId();
++    QString applicationId = m_shellSurface->appId();
++    const auto sandboxAppId = m_surface->client()->securityContextAppId();
++    if (!sandboxAppId.isEmpty() && !applicationId.startsWith(sandboxAppId)) {
++        // If the app ID isn't the same as, or not an extension of the actual
++        // app id, then the application is almost certainly buggy.
++        // Override it to make at least activation work properly.
++        applicationId = sandboxAppId;
++    }
+     setResourceClass(resourceName(), applicationId);
+     if (shellSurface()->isConfigured()) {
+         evaluateWindowRules();

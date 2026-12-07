@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: zhang shoucheng
+Date: Tue, 4 Aug 2026 16:11:50 +0800
+Subject: tiles: fix null pointer dereference in CustomTile::moveByPixels
+
+The root tile has no parent tile, so parentTile() returns nullptr.
+When the tiles editor drags the root layout tile, e.g. when no tiling
+layout is configured on a desktop, the unchecked dereference of the
+parent tile crashes KWin. Null-check parentTile() before using it,
+consistent with remove() and nextTileAt().
+
+(cherry picked from commit e1c94f5ef9d866ecf27b2278c9e852da0d20ef56)
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/706e4892c62c2d35636dc9bd2193f453d3224635
+Author: zhang shoucheng
+Applied-Upstream: v6.7.5, 706e4892c6 (Plasma/6.7)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/tiles/customtile.cpp | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/src/tiles/customtile.cpp b/src/tiles/customtile.cpp
+index c606acbc12..8a78eec4cc 100644
+--- a/src/tiles/customtile.cpp
++++ b/src/tiles/customtile.cpp
+@@ -258,7 +258,8 @@ QList<CustomTile *> CustomTile::split(KWin::Tile::LayoutDirection newDirection)
+ 
+ void CustomTile::moveByPixels(const QPointF &delta)
+ {
+-    if (static_cast<CustomTile *>(parentTile())->layoutDirection() != LayoutDirection::Floating) {
++    const auto parent = static_cast<CustomTile *>(parentTile());
++    if (!parent || parent->layoutDirection() != LayoutDirection::Floating) {
+         return;
+     }
+ 

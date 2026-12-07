@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 02:47:42 -0300
+Subject: autotests: testOnScreenKeyboardKeepsFieldInView acknowledges the
+ configure it follows
+
+The test's client rendered the size of each configure without acknowledging it. Since upstream's
+1073df28 a size a client commits without an acknowledged configure is its own resize, and the window
+grows or shrinks about its centre (y 150 where the test expects 0). The client now acknowledges the
+configure first, as upstream's 7dce91a6a3 does for MoveResizeWindowTest::testGrowShrink().
+
+Origin: vendor
+Forwarded: no
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ autotests/integration/inputmethod_test.cpp | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/autotests/integration/inputmethod_test.cpp b/autotests/integration/inputmethod_test.cpp
+index 2ecf222460..133729ef9c 100644
+--- a/autotests/integration/inputmethod_test.cpp
++++ b/autotests/integration/inputmethod_test.cpp
+@@ -1175,6 +1175,7 @@ void InputMethodTest::testOnScreenKeyboardKeepsFieldInView()
+         if (!surfaceConfigureRequestedSpy.wait()) {
+             return false;
+         }
++        shellSurface->xdgSurface()->ack_configure(surfaceConfigureRequestedSpy.last()[0].toInt());
+         Test::render(surface.get(), toplevelConfigureRequestedSpy.last().first().value<QSize>(), Qt::red);
+         return frameGeometryChangedSpy.wait();
+     };
