@@ -1,0 +1,552 @@
+From aa6c412d21024e114278b34b940ff9ca0059280b Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 00:47:09 -0300
+Subject: [PATCH] NVENC: convert the picture on the card with the BT.709 matrix
+
+The H.264 and HEVC NVENC encoders converted every picture from RGBA to 4:2:0 with
+swscale on the processor, about two thirds of the producer thread's time (row 1034:
+15.9 of krdpserver's 16.8 processor seconds in 20 s at 1080p60 with H.264). The
+picture is now uploaded to the shared CUDA device once and converted there by
+scale_cuda with the BT.709 matrix in the stream's range (FFmpeg 9.0 and newer,
+9bbe8397e2c0 by Zhao Zhili), padded to even sizes by pad_cuda, and NVENC takes the
+CUDA frames. The colours equal the processor's route: one RGBA picture through
+each encoder's own graph reads Y 75, Cb 138, Cr 173 in full range and 80, 137, 168
+in limited (BT.709 gives 74.9, 137.7, 173.1 and 80.4, 136.5, 167.6).
+
+When the card's conversion cannot start (no CUDA filters in FFmpeg, no CUDA
+device, a graph CUDA refuses), the processor converts with the same matrix as
+before and the stream says why through the new pictureConversion() signal;
+KPIPEWIRE_NVENC_CONVERSION=processor asks for the processor's route. The shared
+CUDA device now serves the H.264 encoder too.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/TestEncoder.cpp         | 125 +++++++++++++++++++++++++++++-
+ src/encoder.cpp                   |  86 ++++++++++++++++++++
+ src/encoder_p.h                   |  32 ++++++++
+ src/h264nvencencoder.cpp          |  10 +--
+ src/h264nvencencoder_p.h          |   2 +-
+ src/hevcencoder.cpp               |  45 ++++-------
+ src/pipewirebaseencodedstream.cpp |   2 +
+ src/pipewirebaseencodedstream.h   |   6 ++
+ src/pipewireproduce.cpp           |   8 +-
+ src/pipewireproduce_p.h           |   2 +
+ 10 files changed, 279 insertions(+), 39 deletions(-)
+
+diff --git a/autotests/TestEncoder.cpp b/autotests/TestEncoder.cpp
+index c261862..9949ca2 100644
+--- a/autotests/TestEncoder.cpp
++++ b/autotests/TestEncoder.cpp
+@@ -19,6 +19,7 @@ extern "C" {
+ #include <libavfilter/buffersrc.h>
+ #include <libavfilter/buffersink.h>
+ #include <libavutil/opt.h>
++#include <libavutil/hwcontext.h>
+ #include <libavutil/hwcontext_drm.h>
+ }
+ 
+@@ -760,13 +761,135 @@ private Q_SLOTS:
+         QCOMPARE(av_cmp_q(context->time_base, AVRational{1, 1000}), 0);
+         // The receivers convert H.264 with full-range BT.709 ([MS-RDPEGFX] 3.3.8.3.1); swscale's default for RGB is BT.601.
+         QVERIFY2(encoder.m_filterGraphToParse.contains(QLatin1String("out_color_matrix=bt709")), qPrintable(encoder.m_filterGraphToParse));
+-        QVERIFY(encoder.m_filterGraphToParse.indexOf(QLatin1String("out_color_matrix")) < encoder.m_filterGraphToParse.indexOf(QLatin1String("format=yuv420p")));
++        if (encoder.cardConversion() && encoder.cardConversion()->isEmpty()) {
++            QVERIFY2(encoder.m_filterGraphToParse.startsWith(QLatin1String("hwupload_cuda,scale_cuda=format=yuv420p:out_color_matrix=bt709")),
++                     qPrintable(encoder.m_filterGraphToParse));
++            QCOMPARE(context->pix_fmt, AV_PIX_FMT_CUDA);
++        } else {
++            QVERIFY(encoder.m_filterGraphToParse.indexOf(QLatin1String("out_color_matrix")) < encoder.m_filterGraphToParse.indexOf(QLatin1String("format=yuv420p")));
++        }
+         QCOMPARE(context->colorspace, AVCOL_SPC_BT709);
+         QCOMPARE(context->color_primaries, AVCOL_PRI_BT709);
+         QCOMPARE(context->color_trc, AVCOL_TRC_GAMMA22);
+         qInfo() << "NVENC device initialization available:" << available;
+     }
+ 
++    void testNvencConversionColours_data()
++    {
++        QTest::addColumn<QByteArray>("codec");
++        QTest::addColumn<bool>("processor");
++        QTest::addColumn<bool>("full");
++        for (const auto codec : {QByteArrayLiteral("h264_nvenc"), QByteArrayLiteral("hevc_nvenc")}) {
++            QTest::addRow("%s card full", codec.constData()) << codec << false << true;
++            QTest::addRow("%s card limited", codec.constData()) << codec << false << false;
++            QTest::addRow("%s processor full", codec.constData()) << codec << true << true;
++        }
++    }
++
++    // One RGBA picture through the NVIDIA encoders' own graph: the card's conversion gives the receivers' BT.709 values,
++    // as the processor's does, at an odd size too; a card's conversion that cannot start says why and the processor
++    // converts with the same matrix.
++    void testNvencConversionColours()
++    {
++        QFETCH(QByteArray, codec);
++        QFETCH(bool, processor);
++        QFETCH(bool, full);
++        if (!avcodec_find_encoder_by_name(codec.constData())) {
++            QSKIP("FFmpeg was built without NVENC");
++        }
++        if (processor) {
++            qputenv("KPIPEWIRE_NVENC_CONVERSION", "processor");
++        }
++        const auto unset = qScopeGuard([] {
++            qunsetenv("KPIPEWIRE_NVENC_CONVERSION");
++        });
++        class InspectableH264 : public H264NVENCEncoder
++        {
++        public:
++            using H264NVENCEncoder::H264NVENCEncoder;
++            using H264NVENCEncoder::m_filterGraphToParse;
++            using H264NVENCEncoder::m_inputFilter;
++            using H264NVENCEncoder::m_outputFilter;
++        };
++        class InspectableHevc : public HEVCEncoder
++        {
++        public:
++            using HEVCEncoder::HEVCEncoder;
++            using HEVCEncoder::m_filterGraphToParse;
++            using HEVCEncoder::m_inputFilter;
++            using HEVCEncoder::m_outputFilter;
++        };
++        TestProduce produce({60, 1});
++        std::unique_ptr<Encoder> owner;
++        AVFilterContext *input = nullptr;
++        AVFilterContext *output = nullptr;
++        QString graph;
++        const QSize size(2399, 1079);
++        if (codec == "h264_nvenc") {
++            auto encoder = new InspectableH264(Encoder::H264Profile::Baseline, &produce);
++            owner.reset(encoder);
++            encoder->setColorRange(full ? PipeWireBaseEncodedStream::ColorRange::Full : PipeWireBaseEncodedStream::ColorRange::Limited);
++            if (!encoder->initialize(size)) {
++                QSKIP("NVENC does not open here");
++            }
++            input = encoder->m_inputFilter;
++            output = encoder->m_outputFilter;
++            graph = encoder->m_filterGraphToParse;
++        } else {
++            auto encoder = new InspectableHevc("hevc_nvenc", &produce);
++            owner.reset(encoder);
++            encoder->setColorRange(full ? PipeWireBaseEncodedStream::ColorRange::Full : PipeWireBaseEncodedStream::ColorRange::Limited);
++            if (!encoder->initialize(size)) {
++                QSKIP("NVENC does not open here");
++            }
++            input = encoder->m_inputFilter;
++            output = encoder->m_outputFilter;
++            graph = encoder->m_filterGraphToParse;
++        }
++        const auto conversion = owner->cardConversion();
++        QVERIFY(conversion.has_value());
++        qInfo().noquote() << codec << "graph:" << graph << "card's conversion:" << (conversion->isEmpty() ? QStringLiteral("yes") : *conversion);
++        QCOMPARE(conversion->isEmpty(), !processor);
++        QCOMPARE(owner->avCodecContext()->pix_fmt, processor ? AV_PIX_FMT_YUV420P : AV_PIX_FMT_CUDA);
++
++        auto frame = av_frame_alloc();
++        frame->format = AV_PIX_FMT_RGBA;
++        frame->width = size.width();
++        frame->height = size.height();
++        frame->pts = 0;
++        QCOMPARE(av_frame_get_buffer(frame, 32), 0);
++        for (int y = 0; y < frame->height; ++y) {
++            for (int x = 0; x < frame->width; ++x) {
++                const uint8_t pixel[4] = {146, 52, 93, 255};
++                std::memcpy(frame->data[0] + y * frame->linesize[0] + x * 4, pixel, 4);
++            }
++        }
++        QCOMPARE(av_buffersrc_add_frame(input, frame), 0);
++        av_frame_free(&frame);
++        auto filtered = av_frame_alloc();
++        QCOMPARE(av_buffersink_get_frame(output, filtered), 0);
++        auto picture = filtered;
++        AVFrame *downloaded = nullptr;
++        if (filtered->format == AV_PIX_FMT_CUDA) {
++            downloaded = av_frame_alloc();
++            QCOMPARE(av_hwframe_transfer_data(downloaded, filtered, 0), 0);
++            picture = downloaded;
++        }
++        QCOMPARE(picture->format, int(AV_PIX_FMT_YUV420P));
++        QCOMPARE(picture->width, 2400);
++        QCOMPARE(picture->height, 1080);
++        const int Y = picture->data[0][540 * picture->linesize[0] + 1200];
++        const int U = picture->data[1][270 * picture->linesize[1] + 600];
++        const int V = picture->data[2][270 * picture->linesize[2] + 600];
++        // BT.709 of 146, 52, 93: Y 74.9, Cb 137.7, Cr 173.1 in full range; 80.4, 136.5, 167.6 in limited (ITU-R BT.709-6).
++        const int expected[2][3] = {{80, 137, 168}, {75, 138, 173}};
++        qInfo() << "Y U V" << Y << U << V;
++        QVERIFY2(std::abs(Y - expected[full][0]) <= 1 && std::abs(U - expected[full][1]) <= 1 && std::abs(V - expected[full][2]) <= 1,
++                 qPrintable(QStringLiteral("%1 %2 %3").arg(Y).arg(U).arg(V)));
++        av_frame_free(&downloaded);
++        av_frame_free(&filtered);
++    }
++
+     void testEncoder()
+     {
+         QFETCH(std::shared_ptr<Encoder>, encoder);
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index 690d5c9..dbddbe4 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -103,6 +103,28 @@ bool Encoder::failed() const
+     return m_failed;
+ }
+ 
++std::optional<QString> Encoder::cardConversion() const
++{
++    return m_cardConversion;
++}
++
++AVBufferRef *Encoder::sharedCudaDevice()
++{
++    // Without a device of its own an NVIDIA encoder makes a CUDA context at each open, and a rebuild at a new picture
++    // size (the stream resized while streaming) then held the stream for about 240 ms on an RTX 3060 (row 1034). Kept
++    // for the process's life; null when CUDA cannot start.
++    static AVBufferRef *device = [] {
++        AVBufferRef *made = nullptr;
++        const int result = av_hwdevice_ctx_create(&made, AV_HWDEVICE_TYPE_CUDA, nullptr, nullptr, 0);
++        if (result < 0) {
++            qCWarning(PIPEWIRERECORD_LOGGING) << "No shared CUDA device for the NVIDIA encoders:" << av_err2str(result);
++            return static_cast<AVBufferRef *>(nullptr);
++        }
++        return made;
++    }();
++    return device;
++}
++
+ std::pair<int, int> Encoder::encodeFrame(int maximumFrames)
+ {
+     std::lock_guard guard(m_filterMutex);
+@@ -430,12 +452,22 @@ bool SoftwareEncoder::createFilterGraph(const QSize &size)
+     }
+     ret = avfilter_graph_parse(m_avFilterGraph, filters.toUtf8().data(), outputs, inputs, NULL);
+     if (ret < 0) {
++        m_filterGraphError = QStringLiteral("the filter graph \"%1\" could not be made: %2").arg(filters, QString::fromUtf8(av_err2str(ret)));
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed creating filter graph";
+         return false;
+     }
+ 
++    if (m_filterDevice) {
++        // Every filter gets the device, as upstream's draft Vulkan encoder gives its own (merge request 246); only the
++        // upload uses it.
++        for (unsigned i = 0; i < m_avFilterGraph->nb_filters; ++i) {
++            m_avFilterGraph->filters[i]->hw_device_ctx = av_buffer_ref(m_filterDevice);
++        }
++    }
++
+     ret = avfilter_graph_config(m_avFilterGraph, nullptr);
+     if (ret < 0) {
++        m_filterGraphError = QStringLiteral("the filter graph \"%1\" could not be configured: %2").arg(filters, QString::fromUtf8(av_err2str(ret)));
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed configuring filter graph";
+         return false;
+     }
+@@ -443,6 +475,60 @@ bool SoftwareEncoder::createFilterGraph(const QSize &size)
+     return true;
+ }
+ 
++bool SoftwareEncoder::createNvencFilterGraph(const QSize &size)
++{
++    const auto range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? QStringLiteral("full") : QStringLiteral("limited");
++    // The BT.709 matrix on both routes: swscale's default for RGB is BT.601, and the receivers convert with BT.709
++    // ([MS-RDPEGFX] 3.3.8.3.1: "full-range BT.709"). Neither route changes the transfer: the desktop's gamma 2.2 stays.
++    const auto processorGraph = QStringLiteral("scale=out_range=%1:out_color_matrix=bt709,format=yuv420p,pad=ceil(iw/2)*2:ceil(ih/2)*2").arg(range);
++
++    QString reason;
++    if (qEnvironmentVariable("KPIPEWIRE_NVENC_CONVERSION") == QLatin1String("processor")) {
++        reason = QStringLiteral("KPIPEWIRE_NVENC_CONVERSION asks for the processor");
++    } else if (!avfilter_get_by_name("hwupload_cuda") || !avfilter_get_by_name("scale_cuda")) {
++        reason = QStringLiteral("this FFmpeg has no hwupload_cuda or scale_cuda filter");
++    } else if (!sharedCudaDevice()) {
++        reason = QStringLiteral("no CUDA device could be made");
++    } else {
++        // scale_cuda converts RGB to YUV with a named matrix since FFmpeg 9.0 (9bbe8397e2c0, Zhao Zhili). pad_cuda takes
++        // no RGB, so an odd size is padded after the conversion.
++        const auto encoded = m_produce->encodedSize(size);
++        m_filterGraphToParse = QStringLiteral("hwupload_cuda,scale_cuda=format=yuv420p:out_color_matrix=bt709:out_range=%1").arg(range);
++        if (encoded.width() % 2 || encoded.height() % 2) {
++            m_filterGraphToParse += QStringLiteral(",pad_cuda=w=ceil(iw/2)*2:h=ceil(ih/2)*2");
++        }
++        m_filterDevice = sharedCudaDevice();
++        if (createFilterGraph(size)) {
++            m_cardConversion = QString();
++            return true;
++        }
++        reason = m_filterGraphError;
++        avfilter_graph_free(&m_avFilterGraph);
++        m_inputFilter = nullptr;
++        m_outputFilter = nullptr;
++        m_filterDevice = nullptr;
++    }
++
++    qCWarning(PIPEWIRERECORD_LOGGING).noquote() << "The picture for NVENC is converted on the processor, not on the card:" << reason;
++    m_cardConversion = reason;
++    m_filterGraphToParse = processorGraph;
++    return createFilterGraph(size);
++}
++
++void SoftwareEncoder::useGraphFrames()
++{
++    if (auto device = sharedCudaDevice()) {
++        m_avCodecContext->hw_device_ctx = av_buffer_ref(device);
++    }
++    if (m_cardConversion && m_cardConversion->isEmpty()) {
++        if (auto frames = av_buffersink_get_hw_frames_ctx(m_outputFilter)) {
++            m_avCodecContext->pix_fmt = AV_PIX_FMT_CUDA;
++            m_avCodecContext->sw_pix_fmt = AV_PIX_FMT_YUV420P;
++            m_avCodecContext->hw_frames_ctx = av_buffer_ref(frames);
++        }
++    }
++}
++
+ HardwareEncoder::HardwareEncoder(PipeWireProduce *produce)
+     : Encoder(produce)
+ {
+diff --git a/src/encoder_p.h b/src/encoder_p.h
+index 1ad2ca5..06e6ecd 100644
+--- a/src/encoder_p.h
++++ b/src/encoder_p.h
+@@ -117,12 +117,26 @@ public:
+ 
+     bool failed() const;
+ 
++    /**
++     * Where the picture is converted to the encoder's format, for an encoder that can convert on the graphics card:
++     * an empty string when the card converts it, the reason when the card's conversion could not start and the
++     * processor converts it instead, no value for an encoder without that choice.
++     */
++    std::optional<QString> cardConversion() const;
++
++    /**
++     * One CUDA device for every NVIDIA encoder of the process and the filters that feed them; null when CUDA cannot start.
++     */
++    static AVBufferRef *sharedCudaDevice();
++
+ Q_SIGNALS:
+     void filterError();
+ 
+ protected:
+     bool setCodecStereoLayout();
+ 
++    std::optional<QString> m_cardConversion;
++
+     std::atomic_bool m_failed = false;
+     std::atomic_bool m_keyFrameRequested = false;
+     bool m_hasSubmittedFrame = false;
+@@ -168,6 +182,21 @@ protected:
+      */
+     bool createFilterGraph(const QSize &size);
+ 
++    /**
++     * Create the graph that feeds an NVIDIA encoder: the picture uploaded to the shared CUDA device once and converted
++     * there to 4:2:0 with the BT.709 matrix in the stream's range (scale_cuda), padded to even sizes on the card.
++     * When the card's conversion cannot start, the reason goes to cardConversion() and the processor's graph is made
++     * instead, with the same matrix and range.
++     *
++     * @return false when no graph could be made at all.
++     */
++    bool createNvencFilterGraph(const QSize &size);
++
++    /**
++     * Give the codec context the graph's CUDA frames as its input, when the graph converts on the card.
++     */
++    void useGraphFrames();
++
+     /**
+      * The filter graph to be passed to FFmpeg to parse.
+      *
+@@ -177,6 +206,9 @@ protected:
+      * Make sure that the output format of the filter graph is yuv420p.
+      */
+     QString m_filterGraphToParse = QStringLiteral("format=pix_fmts=yuv420p");
++    // Given to every filter of the graph (hwupload_cuda takes it); not owned.
++    AVBufferRef *m_filterDevice = nullptr;
++    QString m_filterGraphError;
+     DmaBufHandler m_dmaBufHandler;
+ };
+ 
+diff --git a/src/h264nvencencoder.cpp b/src/h264nvencencoder.cpp
+index ed95508..5a8a13e 100644
+--- a/src/h264nvencencoder.cpp
++++ b/src/h264nvencencoder.cpp
+@@ -26,11 +26,8 @@ bool H264NVENCEncoder::initialize(const QSize &size)
+     if (!codec || size.isEmpty()) {
+         return false;
+     }
+-    const auto range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? u"full"_s : u"limited"_s;
+-    // The BT.709 matrix, as the software H.264 and the HEVC graphs name it: swscale's default for RGB is BT.601, and the
+-    // receivers convert with BT.709 ([MS-RDPEGFX] 3.3.8.3.1: "full-range BT.709"), so every colour arrived shifted.
+-    m_filterGraphToParse = u"scale=out_range=%1:out_color_matrix=bt709,format=yuv420p,pad=ceil(iw/2)*2:ceil(ih/2)*2"_s.arg(range);
+-    if (!createFilterGraph(size)) {
++    // Converted on the card with the BT.709 matrix, or on the processor with the same matrix when the card cannot.
++    if (!createNvencFilterGraph(size)) {
+         return false;
+     }
+     m_avCodecContext = avcodec_alloc_context3(codec);
+@@ -40,9 +37,10 @@ bool H264NVENCEncoder::initialize(const QSize &size)
+     m_avCodecContext->width = (m_produce->encodedSize(size).width() + 1) & ~1;
+     m_avCodecContext->height = (m_produce->encodedSize(size).height() + 1) & ~1;
+     m_avCodecContext->pix_fmt = AV_PIX_FMT_YUV420P;
++    useGraphFrames();
+     m_avCodecContext->colorspace = AVCOL_SPC_BT709;
+     m_avCodecContext->color_primaries = AVCOL_PRI_BT709;
+-    m_avCodecContext->color_trc = AVCOL_TRC_GAMMA22; // swscale keeps the desktop's gamma 2.2
++    m_avCodecContext->color_trc = AVCOL_TRC_GAMMA22; // the conversion keeps the desktop's gamma 2.2
+     m_avCodecContext->color_range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+     m_avCodecContext->time_base = {1, 1000};
+     const auto rate = m_produce->maxFramerate();
+diff --git a/src/h264nvencencoder_p.h b/src/h264nvencencoder_p.h
+index 6fa1302..34cc13f 100644
+--- a/src/h264nvencencoder_p.h
++++ b/src/h264nvencencoder_p.h
+@@ -3,7 +3,7 @@
+ 
+ #include "encoder_p.h"
+ 
+-// NVENC with CPU-prepared YUV input. Encoding runs on the NVIDIA GPU.
++// NVENC fed with 4:2:0 converted on the NVIDIA card (CUDA), or on the processor when the card's conversion cannot start.
+ class H264NVENCEncoder : public SoftwareEncoder
+ {
+ public:
+diff --git a/src/hevcencoder.cpp b/src/hevcencoder.cpp
+index 3337e72..e9b84b0 100644
+--- a/src/hevcencoder.cpp
++++ b/src/hevcencoder.cpp
+@@ -8,27 +8,6 @@ extern "C" {
+ #include <libavutil/hwcontext.h>
+ }
+ 
+-namespace
+-{
+-// One CUDA device for every hevc_nvenc encoder of the process. Without a device of its own the encoder makes a CUDA
+-// context at each open, and a rebuild at a new picture size (the stream resized while streaming) then held the
+-// stream for about 240 ms on an RTX 3060 (row 1034). Kept for the process's life; empty when CUDA cannot start, and
+-// the encoder then makes its own context as before.
+-AVBufferRef *sharedCudaDevice()
+-{
+-    static AVBufferRef *device = [] {
+-        AVBufferRef *made = nullptr;
+-        const int result = av_hwdevice_ctx_create(&made, AV_HWDEVICE_TYPE_CUDA, nullptr, nullptr, 0);
+-        if (result < 0) {
+-            qCWarning(PIPEWIRERECORD_LOGGING) << "No shared CUDA device for hevc_nvenc, each encoder makes its own:" << av_err2str(result);
+-            return static_cast<AVBufferRef *>(nullptr);
+-        }
+-        return made;
+-    }();
+-    return device;
+-}
+-}
+-
+ HEVCEncoder::HEVCEncoder(const char *name, PipeWireProduce *produce)
+     : SoftwareEncoder(produce)
+     , m_name(name)
+@@ -41,10 +20,18 @@ bool HEVCEncoder::initialize(const QSize &size)
+     if (!codec || size.isEmpty()) {
+         return false;
+     }
+-    m_filterGraphToParse = QStringLiteral("scale=out_range=%1:out_color_matrix=bt709,format=yuv420p,pad=ceil(iw/2)*2:ceil(ih/2)*2")
+-                              .arg(m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? QStringLiteral("full") : QStringLiteral("limited"));
+-    if (!createFilterGraph(size)) {
+-        return false;
++    const bool nvenc = QByteArray(m_name) == "hevc_nvenc";
++    if (nvenc) {
++        // Converted on the card with the BT.709 matrix, or on the processor with the same matrix when the card cannot.
++        if (!createNvencFilterGraph(size)) {
++            return false;
++        }
++    } else {
++        m_filterGraphToParse = QStringLiteral("scale=out_range=%1:out_color_matrix=bt709,format=yuv420p,pad=ceil(iw/2)*2:ceil(ih/2)*2")
++                                  .arg(m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? QStringLiteral("full") : QStringLiteral("limited"));
++        if (!createFilterGraph(size)) {
++            return false;
++        }
+     }
+     m_avCodecContext = avcodec_alloc_context3(codec);
+     if (!m_avCodecContext) {
+@@ -56,7 +43,7 @@ bool HEVCEncoder::initialize(const QSize &size)
+     m_avCodecContext->pix_fmt = AV_PIX_FMT_YUV420P;
+     m_avCodecContext->colorspace = AVCOL_SPC_BT709;
+     m_avCodecContext->color_primaries = AVCOL_PRI_BT709;
+-    m_avCodecContext->color_trc = AVCOL_TRC_GAMMA22; // swscale keeps the desktop's gamma 2.2
++    m_avCodecContext->color_trc = AVCOL_TRC_GAMMA22; // the conversion keeps the desktop's gamma 2.2
+     m_avCodecContext->color_range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+     m_avCodecContext->profile = 1; // Main, never advertise SCC without a qualified encoder.
+     m_avCodecContext->time_base = {1, 1000};
+@@ -64,13 +51,11 @@ bool HEVCEncoder::initialize(const QSize &size)
+     m_avCodecContext->framerate = {int(rate.numerator), int(rate.denominator)};
+     m_avCodecContext->max_b_frames = 0;
+     m_avCodecContext->gop_size = 60;
+-    if (QByteArray(m_name) == "hevc_nvenc") {
++    if (nvenc) {
+         if (!setCodecStereoLayout()) {
+             return false;
+         }
+-        if (auto device = sharedCudaDevice()) {
+-            m_avCodecContext->hw_device_ctx = av_buffer_ref(device);
+-        }
++        useGraphFrames();
+     }
+     auto options = buildEncodingOptions();
+     const int result = avcodec_open2(m_avCodecContext, codec, &options);
+diff --git a/src/pipewirebaseencodedstream.cpp b/src/pipewirebaseencodedstream.cpp
+index 2978406..ef3b462 100644
+--- a/src/pipewirebaseencodedstream.cpp
++++ b/src/pipewirebaseencodedstream.cpp
+@@ -277,6 +277,8 @@ void PipeWireBaseEncodedStream::start()
+         Q_EMIT errorFound(message);
+     });
+ 
++    connect(d->m_produce.get(), &PipeWireProduce::pictureConversion, this, &PipeWireBaseEncodedStream::pictureConversion);
++
+     connect(d->m_produceThread.get(), &QThread::finished, this, [this]() {
+         d->m_produce.reset();
+         d->m_produceThread.reset();
+diff --git a/src/pipewirebaseencodedstream.h b/src/pipewirebaseencodedstream.h
+index 156c669..20ba6c2 100644
+--- a/src/pipewirebaseencodedstream.h
++++ b/src/pipewirebaseencodedstream.h
+@@ -211,6 +211,12 @@ Q_SIGNALS:
+     void stateChanged();
+     void encoderChanged();
+     void objectSerialChanged();
++    /**
++     * Where the picture is converted to the encoder's format, said each time an encoder that can convert on the
++     * graphics card (NVENC) starts: @p onCard true when the card converts it; false when the card's conversion could
++     * not start and the processor converts it, with the @p reason. The stream goes on either way.
++     */
++    void pictureConversion(bool onCard, const QString &reason);
+ 
+ protected:
+     virtual std::unique_ptr<PipeWireProduce> makeProduce() = 0;
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 533c2d8..58018d0 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -1159,7 +1159,13 @@ bool PipeWireProduce::setupEncoder(Encoder *encoder, const QSize &size)
+     encoder->setEncodingPreference(m_encodingPreference);
+     encoder->setColorRange(m_colorRange);
+     connect(encoder, &Encoder::filterError, this, &PipeWireProduce::recoverFilter, Qt::QueuedConnection);
+-    return encoder->initialize(size);
++    if (!encoder->initialize(size)) {
++        return false;
++    }
++    if (const auto conversion = encoder->cardConversion()) {
++        Q_EMIT pictureConversion(conversion->isEmpty(), *conversion);
++    }
++    return true;
+ }
+ 
+ #include "moc_pipewireproduce_p.cpp"
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 040fb71..472ab90 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -277,6 +277,8 @@ Q_SIGNALS:
+     // Emitted when the encoder fails to start or stops producing output. Forwarded by
+     // PipeWireBaseEncodedStream as errorFound() so consumers can fall back gracefully.
+     void encodingError(const QString &message);
++    // Forwarded as PipeWireBaseEncodedStream::pictureConversion().
++    void pictureConversion(bool onCard, const QString &reason);
+ 
+ private:
+     friend class TestEncoder;
+-- 
+2.53.0
+

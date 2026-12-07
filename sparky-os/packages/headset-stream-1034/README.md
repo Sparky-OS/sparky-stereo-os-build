@@ -37,4 +37,10 @@ Continuation 14 (`NEXT=17` for KPipeWire on the staged +16, `NEXT=19` for KRdp o
 - KPipeWire `r1034-0008`: NVENC's H.264 graph converts with the BT.709 matrix the receivers use and marks it ([MS-RDPEGFX] 3.3.8.3.1); before, swscale's BT.601 shifted every colour (trap 37 of skill 3d-to-vr's headset-stream-quality.md).
 - KRdp `r1034-0007`: the headset channel logs the acknowledgement's age and the frames in flight once a second; `r1034-0008`: its window aims at the panel's refresh and grows only while it raises the rate (trap 36). Upstream's b1353b8 (Shouvik Kar) was read as the lead; the channel cannot measure the producer upstream of its own window, so the form is ours.
 
+Continuation 15 (`NEXT=18` for KPipeWire on the staged +17, `NEXT=20` for KRdp on the staged +19):
+
+- KPipeWire `r1034-0009`: NVENC's H.264 and HEVC take the picture converted on the graphics card (`hwupload`, `scale_cuda` with the BT.709 matrix in the stream's range, `pad_cuda` for an odd size) on the encoder's own CUDA device, instead of swscale on the processor; the new `pictureConversion()` signal says where it is converted and why the processor does it when the card cannot (trap 39). The new signal's symbol joins `libkpipewirerecord6.symbols` at +18.
+- KPipeWire `r1034-0010`: the conversion is prepared once a process on a thread of its own, the processor converting meanwhile, so no picture waits for the driver to compile `scale_cuda`'s kernels (about 7 s with an empty compile cache); a stream's encoder is made again once it is settled.
+- KRdp `r1034-0009`: the person is told once a session through the problems engine (`krdp picture-conversion`, LOCAL6 and LOCAL7 in `catch-capability-lang-add-20`, ten languages) when the processor converts; the first stream the card converts clears it. Depends on KPipeWire +18.
+
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.

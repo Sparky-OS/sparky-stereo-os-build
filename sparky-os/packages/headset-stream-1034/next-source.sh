@@ -11,6 +11,8 @@
 # KRdp NEXT=18: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d17 (stage folder krdp17).
 # KRdp NEXT=19: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d18 (stage folder krdp18).
 # KPipeWire NEXT=17: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d16 (stage folder kpipewire16).
+# KPipeWire NEXT=18: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d17 (stage folder kpipewire17).
+# KRdp NEXT=20: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d19 (stage folder krdp19).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -130,6 +132,35 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         items=('Keep as many headset frames unacknowledged as raise the rate: a window aimed at the panel'"'"'s refresh, sized from the round trip, kept only while it brings more frames, so a far link holds 60 a second and a slow phone or link is not given frames that only wait (row 1034).'
                'Log the acknowledgement'"'"'s age and the frames in flight once a second (row 1034).')
         ;;
+    kpipewire:18)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d17.dsc"
+        sha=471087d37fae668a027e2ca7b0cceb2c9ef1f034c7b6b967962844d916914d98
+        version=6.7.4-1+stereo3d18
+        series=(r1034-0009-NVENC-convert-the-picture-on-the-card-with-the-BT.709-matrix.patch
+                r1034-0010-NVENC-prepare-the-card-s-conversion-once-a-process.patch)
+        ours=("${series[@]}")
+        control=()
+        # the new signal, at the version that brings it
+        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream17pictureConversionEbRK7QString@Base 6.7.4-1+stereo3d18')
+        items=('Convert the picture for NVENC'"'"'s H.264 and HEVC on the graphics card (scale_cuda, BT.709, the stream'"'"'s range) instead of on the processor, on the encoder'"'"'s own CUDA device; the same colours, about half the producer'"'"'s processor time (row 1034).'
+               'Prepare the card'"'"'s conversion once a process on a thread of its own, the processor converting meanwhile, so no picture waits about 7 s for the driver to compile it (row 1034).'
+               'When the card'"'"'s conversion cannot start, convert on the processor as before and say why through the new pictureConversion() signal (row 1034).')
+        ;;
+    krdp:20)
+        dsc="$base/krdp_6.7.4-1+stereo3d19.dsc"
+        sha=db80fd1925d4f14988d0c088846775e083b8990bc77d4ade7d503ce81d7e2e88
+        version=6.7.4-1+stereo3d20
+        series=(r1034-0009-VideoStream-tell-the-person-when-the-picture-is-converted-on-the-processor.patch)
+        ours=("${series[@]}")
+        # the signal comes from KPipeWire +18
+        control=('Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d16), ${misc:Depends},|Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d18), ${misc:Depends},')
+        # LOCAL6 and LOCAL7 join the catalogue, in ten languages
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-20
+        catalogue_rules='--subject LOCAL3=LOCAL4,LOCAL5|--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7'
+        items=('Tell the person once a session when the graphics card cannot convert the headset'"'"'s picture for its encoder and the processor does it, and clear it when the card converts again (row 1034).'
+               'Depend on KPipeWire +stereo3d18 (row 1034).')
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
@@ -165,20 +196,26 @@ PY
 fi
 if [[ ${catalogue_add:-0} = 1 ]]; then
     mkdir -p "$overlay/catch-capability-lang"
-    for lang in "$here/$SOURCE/catch-capability-lang-add"/*; do
+    for lang in "$here/$SOURCE/${catalogue_dir:-catch-capability-lang-add}"/*; do
         cat "$work/base/debian/catch-capability-lang/${lang##*/}" "$lang" > "$overlay/catch-capability-lang/${lang##*/}"
     done
     cp "$work/base/debian/rules" "$overlay/rules"
-    python3 - "$overlay/rules" <<'PY'
+    python3 - "$overlay/rules" "${catalogue_rules:---subject LOCAL1=LOCAL2|--subject LOCAL1=LOCAL2 --subject LOCAL3=LOCAL4,LOCAL5}" <<'PY'
 import sys
-path = sys.argv[1]
+path, change = sys.argv[1:]
+before, after = (part + '\n' for part in change.split('|'))
 text = open(path).read()
-before = '--subject LOCAL1=LOCAL2\n'
 if text.count(before) != 1:
-    sys.exit('debian/rules has not exactly one catalogue line ending in --subject LOCAL1=LOCAL2')
-open(path, 'w').write(text.replace(before, '--subject LOCAL1=LOCAL2 --subject LOCAL3=LOCAL4,LOCAL5\n'))
+    sys.exit(f'debian/rules has not exactly one catalogue line ending in {before!r}')
+open(path, 'w').write(text.replace(before, after))
 PY
 fi
+for entry in "${symbols[@]+"${symbols[@]}"}"; do
+    package=${entry%%|*} line=${entry#*|}
+    [[ -f $overlay/$package.symbols ]] || cp "$work/base/debian/$package.symbols" "$overlay/$package.symbols"
+    grep -qxF -- "$line" "$overlay/$package.symbols" && { echo "$package.symbols already has $line" >&2; exit 1; }
+    printf '%s\n' "$line" >> "$overlay/$package.symbols"
+done
 item_args=()
 for item in "${items[@]}"; do item_args+=(--item "$item"); done
 python3 "$toolkit/repo/lc-successor.py" --in-place --reapply-patches --next "$version" "${item_args[@]}" \

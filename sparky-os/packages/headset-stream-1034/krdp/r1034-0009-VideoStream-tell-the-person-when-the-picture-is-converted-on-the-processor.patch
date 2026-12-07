@@ -1,0 +1,94 @@
+From a77938c9575118f3ccdf2a0712137bace2752598 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 00:58:19 -0300
+Subject: [PATCH] VideoStream: tell the person when the picture is converted on
+ the processor
+
+KPipeWire converts the picture for the NVIDIA encoder on the graphics card. When
+that cannot start, the processor converts it with the same colours at a cost of
+processor time, and KPipeWire's pictureConversion() says why. KRdp logs the
+reason and tells the person once a session through the edition's problems engine
+(krdp picture-conversion, LOCAL7, severity degraded, the reason in its details);
+the first stream whose card converts clears what an earlier session kept.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/VideoStream.cpp | 35 +++++++++++++++++++++++++++++++++++
+ src/VideoStream.h   |  1 +
+ 2 files changed, 36 insertions(+)
+
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 7c563fa0..e32aacf5 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -128,6 +128,8 @@ public:
+     // Row 1034: when the encoder reports that the stream gave it no picture, the stream is made again once; a second stop
+     // within pictureRestartWindow ends the session, so the phone never keeps a still picture. Both are told to the person.
+     QElapsedTimer pictureRestarted;
++    bool pictureConversionSaid = false;
++    bool pictureConversionCleared = false;
+     std::unique_ptr<PipeWireEncodedStream> encodedStream;
+     std::unique_ptr<PipeWireSourceStream> sourceStream;
+     DmaBufHandler dmaBufHandler;
+@@ -349,6 +351,11 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+                 onEncoderError(mode, message);
+             }
+         });
++        connect(d->encodedStream.get(), &PipeWireEncodedStream::pictureConversion, this, [this, generation](bool onCard, const QString &reason) {
++            if (generation == d->encoderGeneration) {
++                onPictureConversion(onCard, reason);
++            }
++        });
+         connect(d->encodedStream.get(), &PipeWireEncodedStream::cursorChanged, this, [this, generation](const auto &cursor) {
+             if (generation == d->encoderGeneration) {
+                 Q_EMIT cursorChanged(cursor);
+@@ -867,6 +874,34 @@ uint32_t VideoStream::onFrameAcknowledge(const RDPGFX_FRAME_ACKNOWLEDGE_PDU *fra
+     return CHANNEL_RC_OK;
+ }
+ 
++void VideoStream::onPictureConversion(bool onCard, const QString &reason)
++{
++    // KPipeWire converts the picture for the NVIDIA encoder on the graphics card; when that cannot start, the processor
++    // converts it (the same colours, at a cost of processor time) and the person is told once a session through the
++    // edition's problems engine (LOCAL6 and LOCAL7 of debian/catch-capability-lang). A session whose card converts
++    // clears what an earlier one kept.
++    const auto engine = QStringLiteral("/usr/bin/sparky-stereo-problems");
++    if (onCard) {
++        if (!d->pictureConversionCleared) {
++            d->pictureConversionCleared = true;
++            qCInfo(KRDP) << "The headset's picture is converted on the graphics card";
++            QProcess::startDetached(engine, {QStringLiteral("clear"), QStringLiteral("--person"), QStringLiteral("krdp"), QStringLiteral("picture-conversion")});
++        }
++        return;
++    }
++    qCWarning(KRDP).noquote() << QStringLiteral("The headset's picture is converted on the processor, not on the graphics card: %1").arg(reason);
++    if (d->pictureConversionSaid) {
++        return;
++    }
++    d->pictureConversionSaid = true;
++    d->pictureConversionCleared = false;
++    const auto details = QString::fromUtf8(
++        QJsonDocument(QJsonObject{{QStringLiteral("severity"), QStringLiteral("degraded")}, {QStringLiteral("reason"), reason}}).toJson(QJsonDocument::Compact));
++    QProcess::startDetached(engine,
++                            {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--severity"), QStringLiteral("degraded"),
++                             QStringLiteral("--details"), details, QStringLiteral("krdp"), QStringLiteral("picture-conversion"), QStringLiteral("LOCAL7")});
++}
++
+ void VideoStream::onEncoderError(EncodingMode mode, const QString &message)
+ {
+     // The encoder stopped giving pictures (KPipeWire's errorFound: for example a stream whose buffers carry no memory).
+diff --git a/src/VideoStream.h b/src/VideoStream.h
+index faa8106a..6508257f 100644
+--- a/src/VideoStream.h
++++ b/src/VideoStream.h
+@@ -105,6 +105,7 @@ private:
+     uint32_t onFrameAcknowledge(const RDPGFX_FRAME_ACKNOWLEDGE_PDU *frameAcknowledge);
+ 
+     void onEncoderError(EncodingMode mode, const QString &message);
++    void onPictureConversion(bool onCard, const QString &reason);
+     void onPacketReceived(const PipeWireEncodedStream::Packet &data);
+     void onFrameReceived(const PipeWireFrame &frame);
+     void setActiveEncodingMode(EncodingMode mode);
+-- 
+2.53.0
+
