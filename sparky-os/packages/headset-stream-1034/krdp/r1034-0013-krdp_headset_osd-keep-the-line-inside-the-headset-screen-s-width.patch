@@ -1,0 +1,39 @@
+From de31a64c9be8652c8c7f9b9e3aa49e1e3bd6641c Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 03:18:49 -0300
+Subject: [PATCH 4/4] krdp_headset_osd: keep the line inside the headset
+ screen's width
+
+The line's font is a twenty-fourth of the screen's height; a German line, about
+twice the English one, passed a 960-pixel-wide split-eye desktop. The size now
+shrinks until the line and its margins stay within nine tenths of the width.
+
+Row 1034, milestone 3.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/osd/main.cpp | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/src/osd/main.cpp b/src/osd/main.cpp
+index ccd83283..f3c4d557 100644
+--- a/src/osd/main.cpp
++++ b/src/osd/main.cpp
+@@ -34,7 +34,13 @@ public:
+         setFormat(format);
+         setScreen(screen);
+         m_font = QGuiApplication::font();
+-        m_font.setPixelSize(std::max(14, screen->geometry().height() / 24));
++        // a twenty-fourth of the screen's height, smaller when the line and its margins would pass nine tenths of its width
++        // (the German line is about twice the English one)
++        int pixels = std::max(14, screen->geometry().height() / 24);
++        m_font.setPixelSize(pixels);
++        while (pixels > 14 && QFontMetrics(m_font).horizontalAdvance(m_text) + 2 * QFontMetrics(m_font).height() > screen->geometry().width() * 9 / 10) {
++            m_font.setPixelSize(--pixels);
++        }
+         const QFontMetrics metrics(m_font);
+         const int pad = metrics.height() / 2;
+         resize(metrics.horizontalAdvance(m_text) + 4 * pad, metrics.height() * 2 + 2 * pad);
+-- 
+2.53.0
+
