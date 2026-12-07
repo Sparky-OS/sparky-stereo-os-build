@@ -14,6 +14,8 @@
 # KPipeWire NEXT=18: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d17 (stage folder kpipewire17).
 # KRdp NEXT=20: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d19 (stage folder krdp19).
 # KRdp NEXT=21: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d20 (stage folder krdp20).
+# KPipeWire NEXT=19: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d18 (stage folder kpipewire18).
+# KRdp NEXT=22: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d21 (stage folder krdp21).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -147,6 +149,18 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'Prepare the card'"'"'s conversion once a process on a thread of its own, the processor converting meanwhile, so no picture waits about 7 s for the driver to compile it (row 1034).'
                'When the card'"'"'s conversion cannot start, convert on the processor as before and say why through the new pictureConversion() signal (row 1034).')
         ;;
+    kpipewire:19)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d18.dsc"
+        sha=5b26cb844c698529bed32c91d884039d6730a0c92b99e206f90ce3ae11d8f381
+        version=6.7.4-1+stereo3d19
+        series=(r1034-0011-Encoder-a-quantiser-ceiling-for-every-codec-variable-bitrate-under-it.patch)
+        ours=("${series[@]}")
+        control=()
+        # the new methods, at the version that brings them
+        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream19setMaximumQuantizerESt8optionalIhE@Base 6.7.4-1+stereo3d19'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream16maximumQuantizerEv@Base 6.7.4-1+stereo3d19')
+        items=('A quantiser ceiling for every video codec (setMaximumQuantizer), changeable while encoding; with it the VA-API encoders and hevc_nvenc run variable bitrate under the target instead of constant bitrate, so a picture that needs fewer bits sends fewer instead of being padded to the target (row 1034).')
+        ;;
     krdp:20)
         dsc="$base/krdp_6.7.4-1+stereo3d19.dsc"
         sha=db80fd1925d4f14988d0c088846775e083b8990bc77d4ade7d503ce81d7e2e88
@@ -183,6 +197,20 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         items=('Calibrate the headset'"'"'s automatic transmission resolution on what the phone acknowledges: the desktop'"'"'s own size for 2 s, then the highest size that holds 60 pictures a second, then the same sizes at 30 with no frame dropped; shown on the headset'"'"'s screen as "Calibrating auto resolution" (row 1034).'
                'Never change a transmission size the person chose in Display Settings; read it through libkscreen (row 1034).'
                'While the search measures, the headset channel'"'"'s window is the round trip'"'"'s own size, so the search measures the link and the phone, not the window'"'"'s growth (row 1034).')
+        ;;
+    krdp:22)
+        dsc="$base/krdp_6.7.4-1+stereo3d21.dsc"
+        sha=937173114cdd018811fe1902291b379341311acfef067ffccaaff065d38c211f
+        version=6.7.4-1+stereo3d22
+        series=(r1034-0014-RateSteering-the-encoder-s-bit-rate-follows-what-the-phone-acknowledges.patch
+                r1034-0015-VideoStream-steer-the-headset-s-encoder-by-its-acknowledgements-under-the-line.patch
+                r1034-0016-TransmissionSearch-judge-each-size-with-the-steering-settled.patch)
+        ours=("${series[@]}")
+        # the quantiser ceiling for both codecs is KPipeWire +19's (setMaximumQuantizer)
+        control=('               libkpipewire-dev (>= 6.7.4-1+stereo3d7),|               libkpipewire-dev (>= 6.7.4-1+stereo3d19),')
+        items=('Steer a headset'"'"'s encoder by what the phone acknowledges, on both codecs: its bit rate starts at the panel'"'"'s ceiling, is lowered to what the link delivered when the acknowledgements come later than the link'"'"'s own delay, and raised again while they come in time; every change is a judged try that is undone when it does not pay (row 1034).'
+               'Hold the picture to the line of the numbers in force with the encoder'"'"'s quantiser ceiling (HEVC 23 and H.264 21; 22 and 20 for the second numbers, the stricter of VA-API'"'"'s and NVENC'"'"'s measured lines), so a picture that needs more bits is not sent worse: the link backs up and the encoder is paused, the frame never encoded (row 1034).'
+               'Judge each transmission size with the steering settled, measure a failed window once more before stepping down, and when no size holds either set of numbers leave the stream as it was before the search (row 1034).')
         ;;
     *) exit 2 ;;
 esac

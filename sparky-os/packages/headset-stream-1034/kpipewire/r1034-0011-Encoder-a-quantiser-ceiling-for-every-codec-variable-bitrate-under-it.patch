@@ -1,0 +1,261 @@
+From 2015624e00d0d01217a3ac9d3898e4ebeab5dd13 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 03:58:21 -0300
+Subject: [PATCH] Encoder: a quantiser ceiling for every codec, variable
+ bitrate under it
+
+A headset's sender steers the encoder's bitrate by what its receiver
+acknowledges and holds the picture to an artifact line by the encoder's
+quantiser ceiling. Until now the ceiling existed for H.264 only and only
+before start(), and every hardware encoder but NVENC's H.264 ran constant
+bitrate: each picture padded to target / frame rate, so a still desktop or
+a smaller picture sent as many bits as a detailed full-size one, and a
+link that carried less dropped frames at every size alike.
+
+setMaximumQuantizer() bounds H.264 and HEVC alike and may change while
+encoding (the encoder restarts at a keyframe, as a new target does). With
+a ceiling, VA-API runs VBR (max_qp from qmax, VA 1.1) and hevc_nvenc runs
+VBR with qmin 1 (FFmpeg applies NVENC's maximum QP only in VBR with both
+bounds), as h264_nvenc already did. Without one nothing changes.
+setH264MaximumQuantizer() stays as it was.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/TestEncoder.cpp         | 48 +++++++++++++++++++++++++++++++
+ src/h26xvaapiencoder.cpp          |  4 ++-
+ src/hevcencoder.cpp               |  6 +++-
+ src/pipewirebaseencodedstream.cpp | 24 ++++++++++++++++
+ src/pipewirebaseencodedstream.h   | 10 +++++++
+ src/pipewireproduce.cpp           | 20 ++++++++++++-
+ src/pipewireproduce_p.h           |  3 ++
+ 7 files changed, 112 insertions(+), 3 deletions(-)
+
+diff --git a/autotests/TestEncoder.cpp b/autotests/TestEncoder.cpp
+index 5e4ba17..bf79a53 100644
+--- a/autotests/TestEncoder.cpp
++++ b/autotests/TestEncoder.cpp
+@@ -774,6 +774,54 @@ private Q_SLOTS:
+         qInfo() << "NVENC device initialization available:" << available;
+     }
+ 
++    // Row 1034, milestone 3: with a quantiser ceiling the hardware encoders run variable bitrate under the target, so a
++    // picture that needs fewer bits sends fewer instead of being padded to the target; without one they keep constant
++    // bitrate as before.
++    void testCeilingRunsVariableRate()
++    {
++        class InspectableHevc : public HEVCEncoder
++        {
++        public:
++            using HEVCEncoder::buildEncodingOptions;
++            using HEVCEncoder::HEVCEncoder;
++        };
++        TestProduce produce({60000, 1000});
++        {
++            InspectableHevc nvenc("hevc_nvenc", &produce);
++            nvenc.setTargetBitrate(4000000);
++            auto options = nvenc.buildEncodingOptions();
++            QCOMPARE(QByteArray(av_dict_get(options, "rc", nullptr, 0)->value), "cbr");
++            QVERIFY(!av_dict_get(options, "qmax", nullptr, 0));
++            av_dict_free(&options);
++            nvenc.setMaximumQuantizer(27);
++            options = nvenc.buildEncodingOptions();
++            QCOMPARE(QByteArray(av_dict_get(options, "rc", nullptr, 0)->value), "vbr");
++            QCOMPARE(QByteArray(av_dict_get(options, "qmin", nullptr, 0)->value), "1");
++            QCOMPARE(QByteArray(av_dict_get(options, "qmax", nullptr, 0)->value), "27");
++            QCOMPARE(QByteArray(av_dict_get(options, "maxrate", nullptr, 0)->value), "4000000");
++            av_dict_free(&options);
++        }
++        if (VaapiUtils::instance()->devicePath().isEmpty()) {
++            QSKIP("The VA-API half requires a render node resolved by Qt");
++        }
++        for (const bool hevc : {true, false}) {
++            for (const std::optional<quint8> ceiling : {std::optional<quint8>(), std::optional<quint8>(27)}) {
++                H26xVAAPIEncoder encoder(Encoder::H264Profile::Baseline, &produce, hevc);
++                encoder.setEncodingPreference(PipeWireBaseEncodedStream::EncodingPreference::Speed);
++                encoder.setTargetBitrate(4000000);
++                encoder.setMaximumQuantizer(ceiling);
++                QVERIFY(encoder.initialize(QSize(1920, 1080)));
++                const auto context = encoder.avCodecContext();
++                int64_t mode = 0;
++                QCOMPARE(av_opt_get_int(context->priv_data, "rc_mode", 0, &mode), 0);
++                // vaapi_encode.h: RC_MODE_AUTO 0, CQP 1, CBR 2, VBR 3
++                QCOMPARE(mode, ceiling ? 3 : 2);
++                QCOMPARE(context->qmax, ceiling ? 27 : -1);
++                QCOMPARE(context->rc_max_rate, 4000000);
++            }
++        }
++    }
++
+     void testNvencConversionColours_data()
+     {
+         QTest::addColumn<QByteArray>("codec");
+diff --git a/src/h26xvaapiencoder.cpp b/src/h26xvaapiencoder.cpp
+index 8f1a421..88dee1c 100644
+--- a/src/h26xvaapiencoder.cpp
++++ b/src/h26xvaapiencoder.cpp
+@@ -189,7 +189,9 @@ bool H26xVAAPIEncoder::initialize(const QSize &size)
+ 
+     AVDictionary *options = buildEncodingOptions();
+     if (m_targetBitrate) {
+-        av_dict_set(&options, "rc_mode", "CBR", 0);
++        // With a quantiser ceiling the target is a bound, not a size every picture is padded to: a picture that
++        // needs fewer bits sends fewer (VA-API takes max_qp from qmax, VA 1.1).
++        av_dict_set(&options, "rc_mode", m_maximumQuantizer ? "VBR" : "CBR", 0);
+     }
+     if (m_hevc) {
+         av_dict_set(&options, "aud", "1", 0);
+diff --git a/src/hevcencoder.cpp b/src/hevcencoder.cpp
+index e9b84b0..0f9757b 100644
+--- a/src/hevcencoder.cpp
++++ b/src/hevcencoder.cpp
+@@ -86,7 +86,11 @@ AVDictionary *HEVCEncoder::buildEncodingOptions()
+     } else {
+         av_dict_set(&options, "preset", "p1", 0);
+         av_dict_set(&options, "tune", "ull", 0);
+-        av_dict_set(&options, "rc", m_targetBitrate ? "cbr" : "constqp", 0);
++        av_dict_set(&options, "rc", m_targetBitrate ? (m_maximumQuantizer ? "vbr" : "cbr") : "constqp", 0);
++        if (m_targetBitrate && m_maximumQuantizer) {
++            // FFmpeg enables NVENC's maximum QP only in VBR with both bounds set.
++            av_dict_set(&options, "qmin", "1", 0);
++        }
+         av_dict_set(&options, "rc-lookahead", "0", 0);
+         av_dict_set(&options, "zerolatency", "1", 0);
+         av_dict_set(&options, "delay", "0", 0);
+diff --git a/src/pipewirebaseencodedstream.cpp b/src/pipewirebaseencodedstream.cpp
+index ef3b462..f4a3933 100644
+--- a/src/pipewirebaseencodedstream.cpp
++++ b/src/pipewirebaseencodedstream.cpp
+@@ -36,6 +36,7 @@ struct PipeWireEncodedStreamPrivate {
+     std::optional<quint8> m_quality;
+     quint32 m_targetBitrate = 0;
+     std::optional<quint8> m_h264MaximumQuantizer;
++    std::optional<quint8> m_maximumQuantizer;
+     PipeWireBaseEncodedStream::StereoPacking m_stereoPacking = PipeWireBaseEncodedStream::StereoPacking::SideBySide;
+     PipeWireBaseEncodedStream::EncodingPreference m_encodingPreference;
+     PipeWireBaseEncodedStream::State m_state = PipeWireBaseEncodedStream::Idle;
+@@ -250,6 +251,7 @@ void PipeWireBaseEncodedStream::start()
+     d->m_produce->setQuality(d->m_quality);
+     d->m_produce->setTargetBitrate(d->m_targetBitrate);
+     d->m_produce->m_h264MaximumQuantizer = d->m_h264MaximumQuantizer;
++    d->m_produce->m_maximumQuantizer = d->m_maximumQuantizer;
+     d->m_produce->setMaxPendingFrames(d->m_maxPendingFrames);
+     d->m_produce->setConstantFramerate(d->m_constantFramerate);
+     d->m_produce->setEncodingPreference(d->m_encodingPreference);
+@@ -356,6 +358,28 @@ std::optional<quint8> PipeWireBaseEncodedStream::h264MaximumQuantizer() const
+     return d->m_h264MaximumQuantizer;
+ }
+ 
++bool PipeWireBaseEncodedStream::setMaximumQuantizer(std::optional<quint8> maximum)
++{
++    if (maximum && (*maximum < 1 || *maximum > 51)) {
++        return false;
++    }
++    if (d->m_maximumQuantizer == maximum) {
++        return true;
++    }
++    d->m_maximumQuantizer = maximum;
++    if (d->m_produce) {
++        QMetaObject::invokeMethod(d->m_produce.get(), [produce = d->m_produce.get(), maximum] {
++            produce->setMaximumQuantizer(maximum);
++        }, Qt::QueuedConnection);
++    }
++    return true;
++}
++
++std::optional<quint8> PipeWireBaseEncodedStream::maximumQuantizer() const
++{
++    return d->m_maximumQuantizer;
++}
++
+ void PipeWireBaseEncodedStream::requestKeyFrame()
+ {
+     if (d->m_produce) {
+diff --git a/src/pipewirebaseencodedstream.h b/src/pipewirebaseencodedstream.h
+index 20ba6c2..dd5da21 100644
+--- a/src/pipewirebaseencodedstream.h
++++ b/src/pipewirebaseencodedstream.h
+@@ -162,6 +162,16 @@ public:
+      */
+     bool setH264MaximumQuantizer(std::optional<quint8> maximum);
+     std::optional<quint8> h264MaximumQuantizer() const;
++    /**
++     * Bound the quantization of every video encoder while using a bitrate target, H.264 and HEVC alike.
++     * Values 1 through 51 are supported; nullopt keeps setH264MaximumQuantizer()'s bound for H.264 and none for the rest.
++     * With a ceiling the hardware encoders run variable bitrate under the target instead of constant bitrate, so a
++     * picture that needs fewer bits sends fewer; a picture that needs more than the target at the ceiling exceeds it,
++     * and a real-time consumer drops frames (pausing the encoder) rather than lower the picture past the ceiling.
++     * Changing it while encoding restarts the encoder at a keyframe, as a new target does.
++     */
++    bool setMaximumQuantizer(std::optional<quint8> maximum);
++    std::optional<quint8> maximumQuantizer() const;
+     /** Request a self-contained keyframe after a consumer drops a GOP, without reopening the encoder. */
+     void requestKeyFrame();
+ 
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index c2f927c..8045b49 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -877,12 +877,28 @@ void PipeWireProduce::setColorRange(PipeWireBaseEncodedStream::ColorRange colorR
+     }
+ }
+ 
++void PipeWireProduce::setMaximumQuantizer(std::optional<quint8> maximum)
++{
++    if (m_maximumQuantizer == maximum) {
++        return;
++    }
++    m_maximumQuantizer = maximum;
++    if (m_targetBitrate) {
++        restartEncoder();
++    }
++}
++
+ void PipeWireProduce::setTargetBitrate(quint32 bitsPerSecond)
+ {
+     if (m_targetBitrate == bitsPerSecond) {
+         return;
+     }
+     m_targetBitrate = bitsPerSecond;
++    restartEncoder();
++}
++
++void PipeWireProduce::restartEncoder()
++{
+     if (!m_encoder || m_deactivated) {
+         return;
+     }
+@@ -1170,7 +1186,9 @@ bool PipeWireProduce::setupEncoder(Encoder *encoder, const QSize &size)
+ {
+     encoder->setQuality(m_quality);
+     encoder->setTargetBitrate(m_targetBitrate);
+-    if (m_encoderType == PipeWireBaseEncodedStream::H264Baseline || m_encoderType == PipeWireBaseEncodedStream::H264Main) {
++    if (m_maximumQuantizer) {
++        encoder->setMaximumQuantizer(m_maximumQuantizer);
++    } else if (m_encoderType == PipeWireBaseEncodedStream::H264Baseline || m_encoderType == PipeWireBaseEncodedStream::H264Main) {
+         encoder->setMaximumQuantizer(m_h264MaximumQuantizer);
+     }
+     encoder->setEncodingPreference(m_encodingPreference);
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index a1bc652..e84d8b0 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -148,6 +148,8 @@ public:
+ 
+     void setQuality(const std::optional<quint8> &quality);
+     void setTargetBitrate(quint32 bitsPerSecond);
++    void setMaximumQuantizer(std::optional<quint8> maximum);
++    void restartEncoder();
+     void requestKeyFrame();
+     using StereoPacking = PipeWireBaseEncodedStream::StereoPacking;
+     void setStereoPacking(StereoPacking packing) { m_stereoPacking = packing; }
+@@ -217,6 +219,7 @@ public:
+     std::optional<quint8> m_quality;
+     quint32 m_targetBitrate = 0;
+     std::optional<quint8> m_h264MaximumQuantizer;
++    std::optional<quint8> m_maximumQuantizer; // every codec; over m_h264MaximumQuantizer when set
+     PipeWireBaseEncodedStream::StereoPacking m_stereoPacking = PipeWireBaseEncodedStream::StereoPacking::SideBySide;
+ 
+     PipeWireBaseEncodedStream::EncodingPreference m_encodingPreference;
+-- 
+2.53.0
+
