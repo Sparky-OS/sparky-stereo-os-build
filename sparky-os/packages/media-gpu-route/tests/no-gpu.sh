@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # A video no GPU of this computer decodes is said, naming its codec, and told apart from a choice the person made
-# (0.2.6): the query prints "no-gpu" after its software result. QUERY is media-gpu-route-query.
+# (0.2.6): the query prints "no-gpu" after its software result; a hardware decoder that did not start is said (0.2.8,
+# --not-started). QUERY is media-gpu-route-query.
 # Every computer: a 14-bit H.264 video, which no GPU decodes; copying back turned off is a choice, not that fact.
 # With GPUs visible and none of them decoding AV1 (AV1=1): an AV1 video; skipped (77) where a GPU decodes it.
 set -u
@@ -15,6 +16,10 @@ check "14-bit H.264: said, with the codec" "$(grep -c 'No GPU of this computer c
 check "14-bit H.264, an importing caller: the same" "$(q "$QUERY" --decoder h264 100 14 1920x1080 import)" "result=software no-gpu"
 check "copying back turned off: software, a choice, nothing about the computer" "$(q MEDIA_GPU_ROUTE_COPY_BACK=false "$QUERY" --decoder h264 100 14 1920x1080 copy):$(cat "$T/err")" "result=software:"
 check "Polish" "$(q LANGUAGE=pl MEDIA_GPU_ROUTE_COPY_BACK=true "$QUERY" --decoder h264 100 14 1920x1080 copy >/dev/null; grep -c 'Żaden procesor graficzny tego komputera' "$T/err")" 1
+# a hardware decoder that did not start (0.2.8): named, and without a name
+check "not started, named" "$(q "$QUERY" --not-started 'NVIDIA GeForce RTX 3060')" "The hardware decoder chosen for this video, on NVIDIA GeForce RTX 3060, did not start, so it is decoded in software."
+check "not started, no name" "$(q "$QUERY" --not-started)" "The hardware decoder chosen for this video did not start, so it is decoded in software."
+check "not started, German" "$(q LANGUAGE=de "$QUERY" --not-started X | grep -c 'Hardware-Decoder auf X ist nicht gestartet')" 1
 if [ "${AV1:-}" = 1 ]; then
 	answer=$(q MEDIA_GPU_ROUTE_COPY_BACK=true "$QUERY" --decoder av1 0 8 1920x1080 copy)
 	case $answer in

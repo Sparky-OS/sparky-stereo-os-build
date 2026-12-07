@@ -13,7 +13,7 @@ static const char *const codecs[] = {
 
 static int usage(void)
 {
-    fprintf(stderr, "usage: media-gpu-route-query [--capabilities | --players | --gpus VENDOR | --decoder CODEC PROFILE BITS WIDTHxHEIGHT copy|import]\n");
+    fprintf(stderr, "usage: media-gpu-route-query [--capabilities | --players | --gpus VENDOR | --decoder CODEC PROFILE BITS WIDTHxHEIGHT copy|import | --not-started [GPU-NAME]]\n");
     return 2;
 }
 
@@ -86,6 +86,12 @@ int main(int argc, char **argv)
         if (*end || vendor > 0xffff)
             return usage();
         printf("gpus=%d\n", media_gpu_route_gpus((uint32_t)vendor));
+        return 0;
+    }
+    if ((argc == 2 || argc == 3) && !strcmp(argv[1], "--not-started")) {
+        char text[512];
+        media_gpu_route_not_started_text(argc == 3 ? argv[2] : NULL, text, sizeof(text));
+        printf("%s\n", text);
         return 0;
     }
     if (argc == 7 && !strcmp(argv[1], "--decoder"))

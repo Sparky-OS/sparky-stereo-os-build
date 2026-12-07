@@ -32,9 +32,10 @@ int media_gpu_launch_card(const struct media_gpu_card *cards, int count);
  * language, then English; Chinese keeps its territory). */
 const char *media_gpu_route_language(void);
 enum media_gpu_text { MEDIA_GPU_TEXT_PAGE_FAILED, MEDIA_GPU_TEXT_NOT_FOUND, MEDIA_GPU_TEXT_CANNOT_DECODE, MEDIA_GPU_TEXT_OTHER_GPU, MEDIA_GPU_TEXT_UNKNOWN,
-                      MEDIA_GPU_TEXT_COPY_BACK_OFF, MEDIA_GPU_TEXT_NO_GPU };
+                      MEDIA_GPU_TEXT_COPY_BACK_OFF, MEDIA_GPU_TEXT_NO_GPU, MEDIA_GPU_TEXT_NOT_STARTED,
+                      MEDIA_GPU_TEXT_NOT_STARTED_UNNAMED };
 /* The message in the person's language, a printf format with one argument (%d or %s as each says; NO_GPU's is the
- * codec's name, media_gpu_codec_name) */
+ * codec's name, media_gpu_codec_name; NOT_STARTED's the GPU's name), or none (COPY_BACK_OFF, NOT_STARTED_UNNAMED) */
 const char *media_gpu_route_text(enum media_gpu_text text);
 /* A codec's name as people know it (H.264, AV1, MPEG-4 Part 2), for the sentences */
 const char *media_gpu_codec_name(enum media_gpu_codec codec);
