@@ -84,7 +84,7 @@ for step in $STEPS; do
 	if [ -n "$ROUND_EPOCH" ]; then export SOURCE_DATE_EPOCH=$ROUND_EPOCH; else unset SOURCE_DATE_EPOCH; fi
 	case $step in
 	libraw)
-		: "${LIBRAW_DEBS:?the lc folder of ../libraw/build.sh's WORK}"
+		: "${LIBRAW_DEBS:?the lc folder in the WORK of ../libraw/build.sh}"
 		ls "$LIBRAW_DEBS"/libraw27_0.23.0~git20261207.b94e53d-0+stereo3d1+lc1_amd64.deb >/dev/null
 		collect "$LIBRAW_DEBS"
 		;;
@@ -94,7 +94,7 @@ for step in $STEPS; do
 		build "$step" "$W/$step-src" 'kf6-kimageformats libraw'
 		;;
 	libkdcraw)
-		: "${LIBKDCRAW_PREVIOUS:?the folder holding libkdcraw 26.04.0-1+stereo3d1+lc1's source closure}"
+		: "${LIBKDCRAW_PREVIOUS:?the folder holding the source closure of libkdcraw 26.04.0-1+stereo3d1+lc1}"
 		next_source "$step" /previous/libkdcraw_26.04.0-1+stereo3d1+lc1.dsc /previous
 		build "$step" "$W/$step-src" 'libkdcraw libraw' "$LIBKDCRAW_PREVIOUS"
 		;;
