@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 01:00:04 -0300
+Subject: [PATCH 1/2] EDITION ONLY: do not ask the privacy question before the
+ first film
+
+VLC opened its "Privacy and Network Access Policy" window in front of the
+first film a new account plays, and waited for an answer. The edition
+decides that default instead of asking it at the first start: VLC's own
+value stays, no network access for the media's metadata
+("metadata-network-access" is off, as VLC ships it), and stays changeable
+in VLC's preferences (Interface, "Allow metadata network access").
+
+Only the default of "qt-privacy-ask" changes. A person's vlcrc is read as
+before and never written for this: an answer already given is kept, and
+qt-privacy-ask=1 in it, or --qt-privacy-ask on the command line, still
+shows the window.
+
+Assisted-by: Claude Opus 5.5
+---
+ modules/gui/qt/qt.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/modules/gui/qt/qt.cpp b/modules/gui/qt/qt.cpp
+index fe2fd3a..c6f4a2f 100644
+--- a/modules/gui/qt/qt.cpp
++++ b/modules/gui/qt/qt.cpp
+@@ -290,7 +290,7 @@ vlc_module_begin ()
+     add_string( "qt-slider-colours", "153;210;153;20;210;20;255;199;15;245;39;29",
+                 SLIDERCOL_TEXT, SLIDERCOL_LONGTEXT, false )
+ 
+-    add_bool( "qt-privacy-ask", true, PRIVACY_TEXT, PRIVACY_TEXT,
++    add_bool( "qt-privacy-ask", false, PRIVACY_TEXT, PRIVACY_TEXT,
+               false )
+         change_private ()
+ 
