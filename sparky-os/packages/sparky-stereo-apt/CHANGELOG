@@ -1,4 +1,13 @@
 -------------------------------------------------------------------------------
+  Version 20261207.2~sparky9~0 (2026-12-07)
+-------------------------------------------------------------------------------
+  * The round's PipeWire is 1.6.12-1+stereo3d3 (row 1119): its four packages
+    pipewire, pipewire-jack, pipewire-v4l2 and libspa-0.2-dev have no HR
+    companion any more, so pipewire-lc-hr, pipewire-jack-lc-hr,
+    pipewire-v4l2-lc-hr and libspa-0.2-dev-lc-hr leave the names; no other
+    name changes. 20261207.1 was built for the same round and never published.
+
+-------------------------------------------------------------------------------
   Version 20261207.1~sparky9~0 (2026-12-07)
 -------------------------------------------------------------------------------
   * The round after r1204b (row 1120): the edition's own PipeWire 1.6.12
