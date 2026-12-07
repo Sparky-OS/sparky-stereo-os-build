@@ -19,7 +19,7 @@ copy() { run "$@" "$QUERY" --decoder h264 100 8 1920x1080 copy 2>"$T/err"; }
 check "no page installed: nothing to resolve" "$(copy)" "result=unknown"
 fake "echo 'sparky-stereo-gpu-env: the GPU chosen for players is not here' >&2; exit 4"
 check "the chosen GPU cannot be used: unresolved, no other GPU" "$(copy)" "result=unresolved"
-has "the chosen GPU cannot be used: said" "$T/err" "the GPU chosen for players in System Settings, Graphics could not be resolved (sparky-stereo-gpu-env exit status 4). This video is decoded in software, on no other GPU."
+has "the chosen GPU cannot be used: said" "$T/err" "The GPU chosen for players in System Settings, Graphics could not be resolved (sparky-stereo-gpu-env exit status 4). This video is decoded in software, on no other GPU."
 has "the chosen GPU cannot be used: the page's own words too" "$T/err" "sparky-stereo-gpu-env: the GPU chosen for players is not here"
 fake "echo /dev/dri/renderD999"
 check "the page names a GPU this program cannot open: unresolved" "$(copy)" "result=unresolved"
@@ -28,7 +28,7 @@ fake ":"
 check "the page answers nothing: unresolved" "$(copy)" "result=unresolved"
 fake "exit 3"
 check "in German" "$(copy LANG=de_DE.UTF-8 >/dev/null; grep -c 'konnte nicht ermittelt werden (Exit-Status von sparky-stereo-gpu-env 3)' "$T/err")" 1
-check "in Spanish" "$(copy LANG=es_MX.UTF-8 >/dev/null; grep -c 'no se pudo determinar la GPU elegida para los reproductores en Preferencias del sistema, Gráficos (estado de salida de sparky-stereo-gpu-env 3)' "$T/err")" 1
+check "in Spanish" "$(copy LANG=es_MX.UTF-8 >/dev/null; grep -c 'No se pudo determinar la GPU elegida para los reproductores en Preferencias del sistema, Gráficos (estado de salida de sparky-stereo-gpu-env 3)' "$T/err")" 1
 check "in Japanese" "$(copy LANGUAGE=ja >/dev/null; grep -c '特定できませんでした' "$T/err")" 1
 check "in Traditional Chinese" "$(copy LANG=zh_TW.UTF-8 >/dev/null; grep -c '無法確定' "$T/err")" 1
 check "a GPU chosen at launch: the page is not asked" "$(copy DRI_PRIME=1)" "result=unknown"
@@ -40,6 +40,6 @@ check "an importing caller: the page is asked, unresolved" "$(run "$QUERY" --dec
 has "an importing caller, unresolved: said" "$T/err" "could not be resolved"
 # the 0.2 entry point that MLT and VLC call: software, never another GPU (-1 sends them to the default route)
 check "0.2 entry point, unresolved: software" "$(run "$OLDAPI" 2>"$T/err")" "result=0"
-has "0.2 entry point, unresolved: said on stderr" "$T/err" "media-gpu-route: the GPU chosen for players in System Settings, Graphics could not be resolved"
+has "0.2 entry point, unresolved: said on stderr" "$T/err" "media-gpu-route: The GPU chosen for players in System Settings, Graphics could not be resolved"
 echo "unresolved: $pass passed, $fail failed"
 [ "$fail" = 0 ]

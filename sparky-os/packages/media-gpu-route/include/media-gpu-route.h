@@ -128,8 +128,22 @@ int media_gpu_route_not_started_text(const char *gpu_name, char *text, size_t si
  * Written into TEXT (at most SIZE bytes, in the person's language). A failure or a choice, said with each video.
  * Return the length written; 0 when TEXT is NULL, SIZE 0, WHAT unknown, or the sentence needs a GPU's name and
  * GPU_NAME is NULL or empty (NOT_ASKED, OTHER_GPU). */
-enum media_gpu_said { MEDIA_GPU_SAID_NOT_STARTED, MEDIA_GPU_SAID_NOT_ASKED, MEDIA_GPU_SAID_OTHER_GPU, MEDIA_GPU_SAID_FEWER_BITS };
+/* 0.2.10: MEDIA_GPU_SAID_DEPTH_MAP, no hardware decoder of this computer gives the video's depth map (an H.265 depth
+ * layer), so it is decoded in software to keep it; it names no GPU (GPU_NAME is not read). A fact of the computer: a
+ * player may show it once in a session. Every sentence of this library starts with a capital letter (0.2.10). */
+enum media_gpu_said { MEDIA_GPU_SAID_NOT_STARTED, MEDIA_GPU_SAID_NOT_ASKED, MEDIA_GPU_SAID_OTHER_GPU, MEDIA_GPU_SAID_FEWER_BITS,
+                      MEDIA_GPU_SAID_DEPTH_MAP };
 int media_gpu_route_said_text(enum media_gpu_said what, const char *gpu_name, char *text, size_t size);
+/* 0.2.10. What a player says when this library answered -1 for a video (media_gpu_route_decoder_told and the calls
+ * before it) and the player's own attempts then ended in software: since 0.2.10 the -1 answer fills ANSWER's gpu with
+ * the GPU whose VA-API or NVDEC driver did not answer what it decodes (the players' GPU first), and leaves it empty when
+ * no GPU is listed. Written into TEXT (at most SIZE bytes, in the person's language): the players' GPU could not be
+ * asked (as MEDIA_GPU_SAID_NOT_ASKED); another GPU's driver did not answer and no other hardware decoder took the
+ * video; or, with no GPU named, no hardware decoder of this computer took the video, a fact of the computer (*ONCE, when
+ * not NULL, is 1 then: a player may show it once in a session; 0 otherwise). Say it only once the video is decoded in
+ * software: on -1 a player still tries its own hardware decoders. Return the length written; 0 when ANSWER or TEXT is
+ * NULL or SIZE 0. No GPU is opened. */
+int media_gpu_route_unanswered_text(const struct media_gpu_decoder *answer, char *text, size_t size, int *once);
 /* 0.2.9. The name (as the Graphics page names it) of the first GPU of this vendor (a PCI vendor id; 0 for any) that is
  * not the GPU players use, for a decoder a player opened on that vendor's default device of its own accord. Read from
  * the kernel's sysfs: no GPU is opened. Return 1 with NAME filled (at most SIZE bytes), 0 when there is none or it has
