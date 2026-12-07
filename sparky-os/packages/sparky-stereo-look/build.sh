@@ -23,10 +23,12 @@ OUT=$(mkdir -p "${OUT:-${SPARKY_REPO_DIR:?}}" && cd "${OUT:-${SPARKY_REPO_DIR:?}
 IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 sparky_provenance_init "$IMAGE" "$HERE"
 TREE=$(cd "$HERE/../../.." && pwd)
-VERSION=${VERSION:-20261206.1~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
+VERSION=${VERSION:-20261207~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
 case ${1:-all} in all|default) ;; *) echo 'Usage: build.sh [all|default]' >&2; exit 2 ;; esac
 # the picture defaults of default/xdg/kde-mimeapps.list are what picture-defaults/readers.txt gives (queue row 642)
 python3 "$HERE/picture-defaults/make.py" --check
+# and its sound defaults what sound-defaults/types.txt, elisa.txt and others.txt give (queue row 642)
+python3 "$HERE/sound-defaults/make.py" --check
 WORK=$(mktemp -d "${TMPDIR:-${SPARKY_SCRATCH:?}/sparky-os}/look-build.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 RECIPE=$HERE
@@ -117,6 +119,8 @@ cp "$HERE/retained-splash/metadata.json" "$R/"
 cp -a "$HERE/retained-splash/splash" "$HERE/retained-splash/previews" "$R/contents/"
 cp "$HERE/default/xdg/kdeglobals" "$HERE/default/xdg/kwinrc" "$HERE/default/xdg/kde-mimeapps.list" "$HERE/default/xdg/krunnerrc" "$HERE/default/xdg/konsolerc" "$HERE/default/xdg/dolphinrc" "$HERE/default/xdg/ksplashrc" "$HERE/default/xdg/ksmserverrc" "$D/etc/xdg/"
 install -D -m 644 "$HERE/default/xdg/KDE/Sonnet.conf" "$D/etc/xdg/KDE/Sonnet.conf"
+# sound types shared-mime-info lacks (raw Dolby TrueHD and MLP); shared-mime-info's trigger updates the database
+install -D -m 644 "$HERE/sound-defaults/sparky-stereo-sound.xml" "$D/usr/share/mime/packages/sparky-stereo-sound.xml"
 install -D -m 755 "$HERE/default/first-login-desktop-shortcuts" "$D/usr/lib/sparky-stereo-look/first-login-desktop-shortcuts"
 install -D -m 644 "$HERE/default/desktop-shortcuts.json" "$D/usr/share/sparky-stereo-look/desktop-shortcuts.json"
 install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/20-sparky-stereo-desktop-shortcuts.sh" "$D/etc/xdg/plasma-workspace/env/20-sparky-stereo-desktop-shortcuts.sh"
@@ -137,6 +141,8 @@ control "$D" sparky-stereo-look \
 	"Plastik's square, Windows-like window buttons. Also sets the default KWin effects: translucency" \
 	"with Daniel Ramos's values, glide and wobbly windows, and makes VLC Stereo the" \
 	"default video player (/etc/xdg/kde-mimeapps.list; a user's own choice still wins)." \
+	"Pictures open in Gwenview; sound files in Elisa where it plays them, DSD in" \
+	"Haruna and every other sound in VLC Stereo; raw Dolby TrueHD has its type." \
 	"In Dolphin's split view the inactive pane's background is translucent. The colours are" \
 	"Oxygen Dark with every text at 4.5:1 or more on its own backgrounds, in focused and" \
 	"unfocused windows, hues kept (Sparky Stereo Oxygen Dark). Konsole's Breeze colours" \

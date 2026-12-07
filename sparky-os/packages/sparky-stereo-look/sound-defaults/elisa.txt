@@ -1,0 +1,31 @@
+# The sound types Elisa plays (queue row 642), measured in the rig on a fresh image (published set of 2026-12-04, Elisa
+# 26.08.3-1): each sample opened in Elisa as Open With does, in a session with a null sink as the default output, and
+# its 1 kHz tone at -6 dBFS recorded from the sink's monitor (skill kde-desktop-defaults, media-file-types.md).
+# TYPE   the samples that played (written by FFmpeg on the image: stereo-proof-rig's make-samples.sh and
+#        more-sound-samples.sh)
+# Measured not to play in Elisa (its window opens, no sound): Ogg FLAC (.oga), RealAudio, Speex (a 59 Hz noise in Elisa
+# and VLC Stereo alike), DSF, DFF, MIDI, a ProTracker module, raw TrueHD, a CUE sheet, M3U, M3U8, PLS and ASX playlists.
+audio/AMR	amr-nb.amr
+audio/AMR-WB	amr-wb.awb
+audio/aac	adts.aac
+audio/ac3	ac3.ac3 eac3.eac3 eac3-ac3name.ac3
+audio/basic	mulaw.au
+audio/flac	flac.flac flac-cover.flac album.flac
+audio/mp2	mp2.mp2
+audio/mp4	aac.m4a alac.m4a m4a-cover.m4a
+audio/mpeg	mp3.mp3 mp3-cover.mp3
+audio/usac	latm.loas (AAC in LATM; no xHE-AAC writer on the image)
+audio/vnd.dts	dts.dts
+audio/vnd.wave	wav-16bit.wav wav-24bit.wav wav-32bit-float.wav wav-32bit-384k.wav
+audio/x-aifc	aifc.aifc
+audio/x-aiff	aiff.aiff
+audio/x-gsm	gsm.gsm
+audio/x-m4b	audiobook.m4b
+audio/x-m4r	ringtone.m4r
+audio/x-matroska	matroska.mka
+audio/x-ms-wma	wma.wma
+audio/x-opus+ogg	opus.opus
+audio/x-tta	tta.tta
+audio/x-voc	voc.voc
+audio/x-vorbis+ogg	vorbis.ogg
+audio/x-wavpack	wavpack.wv
