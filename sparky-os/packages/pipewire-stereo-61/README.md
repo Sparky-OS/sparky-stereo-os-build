@@ -1,8 +1,11 @@
 # PipeWire GStreamer camera formats
 
 The edition's PipeWire is Debian testing's pipewire (now 1.6.12-1, versions.sh) with
-three patches on top and nothing else changed: 1.6.12-1+stereo3d2+lc1 (the third since
-row 1034, below). Debian's
+three patches on top and nothing else changed: 1.6.12-1+stereo3d3+lc1 (the third since
+row 1034, below; +stereo3d3 ships the four files both architectures share as authored,
+`pipewire.service`, `pw-jack`, `pw-v4l2` and `spa/utils/cleanup.h`, through the Lean Code
+payload preservation plan, so our i386 twins install over Debian's pair: queue row 1119,
+lean/LC-PACKAGES.md). Debian's
 GStreamer adapter drops multiview mode, flags and view count in both directions.
 The owning adapter now carries the public mode values (including temporal and
 separated modes), fixed negotiated flags and view count, without changing any

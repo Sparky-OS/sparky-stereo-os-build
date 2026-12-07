@@ -66,6 +66,8 @@ A vendor's package carried through Lean Code can hold files its licence asks to 
 Every payload file a pattern names stays byte for byte as staged; its manifest row is `left`, with the reason `preserved as authored: REASON`, so `dpkg-stereo --status` says why, and the client, which skips lc1 packages after checking their manifests, never projects it either.
 A pattern that names no payload file stops the build, so a stale plan cannot pass unnoticed; the HR companion takes no plan.
 The files of ours in such a package (its control fields, a README, a changelog entry) are rendered as in every other package.
+A Debian source built through `lean.debhelper` (the dh route) gives its plans in `debian/sparky-lean-payload-preserve.json`, `{binary package: {installed pattern: reason}}`; a package the file names that the build does not make stops the build.
+Multi-Arch: same packages need it for a file every architecture ships (queue row 1119, December 2026): dpkg-stereo projects such a file on a machine with Debian's twin pair and records the authored original, and edition dpkg's shared-file check (`archives.c`, `tarobject_matches`) then wants that original from the second architecture of our build; shipped projected, the second architecture stops with "trying to overwrite shared". PipeWire's `pipewire.service`, `pw-jack`, `pw-v4l2` and `spa/utils/cleanup.h` are kept as authored that way since 1.6.12-1+stereo3d3+lc1.
 
 ## Link and start gate (22 October)
 
