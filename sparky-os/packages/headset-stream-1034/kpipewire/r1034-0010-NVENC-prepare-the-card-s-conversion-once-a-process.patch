@@ -1,0 +1,411 @@
+From 1bcf6aababae9de1fc9635b93f0e183c030c61db Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 01:11:44 -0300
+Subject: [PATCH] NVENC: prepare the card's conversion once a process, never in
+ a stream's way
+
+The first card graph of a process waited about 7 s while the NVIDIA driver
+compiled scale_cuda's kernels (their PTX) on an RTX 3060 with an empty compile
+cache; a headset stream then sent nothing, and on HEVC its sender fell back to
+H.264 after 5 s without an acknowledgement (row 1034). The driver keeps the
+compiled kernels only in its disk cache, never within the process: with the cache
+switched off, two scale_cuda in one process took 14.4 s.
+
+The conversion is now prepared once a process on a thread of its own, loaded
+twice: ready when the second load is fast (12 to 21 ms here), refused with that
+reason when the cache does not keep it (CUDA_CACHE_DISABLE). Until it is settled
+an NVIDIA encoder converts on the processor and says nothing (nothing failed);
+a producer that can remake its encoder (an encoded stream) does so at the next
+frame once it is settled. The graph takes the shared CUDA device through hwupload
+and the segment API (hwupload takes its device at init, which avfilter_graph_parse
+does before a device can be given; hwupload_cuda made a second CUDA context of
+its own for every encoder).
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/TestEncoder.cpp |  30 +++++-
+ src/encoder.cpp           | 186 +++++++++++++++++++++++++++++++++++---
+ src/encoder_p.h           |  12 ++-
+ src/pipewireproduce.cpp   |  17 ++++
+ src/pipewireproduce_p.h   |   2 +
+ 5 files changed, 229 insertions(+), 18 deletions(-)
+
+diff --git a/autotests/TestEncoder.cpp b/autotests/TestEncoder.cpp
+index 9949ca2..b141b20 100644
+--- a/autotests/TestEncoder.cpp
++++ b/autotests/TestEncoder.cpp
+@@ -762,7 +762,7 @@ private Q_SLOTS:
+         // The receivers convert H.264 with full-range BT.709 ([MS-RDPEGFX] 3.3.8.3.1); swscale's default for RGB is BT.601.
+         QVERIFY2(encoder.m_filterGraphToParse.contains(QLatin1String("out_color_matrix=bt709")), qPrintable(encoder.m_filterGraphToParse));
+         if (encoder.cardConversion() && encoder.cardConversion()->isEmpty()) {
+-            QVERIFY2(encoder.m_filterGraphToParse.startsWith(QLatin1String("hwupload_cuda,scale_cuda=format=yuv420p:out_color_matrix=bt709")),
++            QVERIFY2(encoder.m_filterGraphToParse.startsWith(QLatin1String("hwupload,scale_cuda=format=yuv420p:out_color_matrix=bt709")),
+                      qPrintable(encoder.m_filterGraphToParse));
+             QCOMPARE(context->pix_fmt, AV_PIX_FMT_CUDA);
+         } else {
+@@ -797,6 +797,21 @@ private Q_SLOTS:
+         if (!avcodec_find_encoder_by_name(codec.constData())) {
+             QSKIP("FFmpeg was built without NVENC");
+         }
++        if (!processor && !Encoder::cardConversionSettled()) {
++            // The first NVIDIA encoder of a process converts on the processor while the card's conversion is prepared
++            // (no picture waits for the driver's compile), and says nothing: nothing has failed.
++            TestProduce first({60, 1});
++            H264NVENCEncoder encoder(Encoder::H264Profile::Baseline, &first);
++            if (encoder.initialize(QSize(64, 64))) {
++                QVERIFY(encoder.cardConversionPending());
++                QVERIFY(!encoder.cardConversion().has_value());
++                QCOMPARE(encoder.avCodecContext()->pix_fmt, AV_PIX_FMT_YUV420P);
++            }
++            QElapsedTimer prepared;
++            prepared.start();
++            QTRY_VERIFY_WITH_TIMEOUT(Encoder::cardConversionSettled(), 60000);
++            qInfo() << "The card's conversion settled after" << prepared.elapsed() << "ms";
++        }
+         if (processor) {
+             qputenv("KPIPEWIRE_NVENC_CONVERSION", "processor");
+         }
+@@ -849,8 +864,17 @@ private Q_SLOTS:
+         const auto conversion = owner->cardConversion();
+         QVERIFY(conversion.has_value());
+         qInfo().noquote() << codec << "graph:" << graph << "card's conversion:" << (conversion->isEmpty() ? QStringLiteral("yes") : *conversion);
+-        QCOMPARE(conversion->isEmpty(), !processor);
+-        QCOMPARE(owner->avCodecContext()->pix_fmt, processor ? AV_PIX_FMT_YUV420P : AV_PIX_FMT_CUDA);
++        // With the driver's compile cache switched off every stream would wait for the compile: the card's conversion is
++        // refused with that reason and the processor converts, with the same colours.
++        const bool cacheOff = qEnvironmentVariableIntValue("CUDA_CACHE_DISABLE") == 1;
++        if (processor) {
++            QVERIFY(conversion->contains(QLatin1String("KPIPEWIRE_NVENC_CONVERSION")));
++        } else if (cacheOff) {
++            QVERIFY2(conversion->contains(QLatin1String("compile cache")), qPrintable(*conversion));
++        } else {
++            QVERIFY2(conversion->isEmpty(), qPrintable(*conversion));
++        }
++        QCOMPARE(owner->avCodecContext()->pix_fmt, conversion->isEmpty() ? AV_PIX_FMT_CUDA : AV_PIX_FMT_YUV420P);
+ 
+         auto frame = av_frame_alloc();
+         frame->format = AV_PIX_FMT_RGBA;
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index dbddbe4..fcbb028 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -9,7 +9,9 @@
+ #include "encoder_p.h"
+ 
+ #include <mutex>
++#include <thread>
+ #include <fcntl.h>
++#include <QElapsedTimer>
+ #include <unistd.h>
+ 
+ extern "C" {
+@@ -38,6 +40,11 @@ char *av_err2str(int errnum)
+     return av_make_error_string(str, AV_ERROR_MAX_STRING_SIZE, errnum);
+ }
+ 
++namespace
++{
++int parseWithDevice(AVFilterGraph *graph, const QString &filters, AVBufferRef *device, AVFilterInOut *source, AVFilterInOut *sink);
++}
++
+ static AVPixelFormat convertQImageFormatToAVPixelFormat(QImage::Format format)
+ {
+     // Listing those handed by SpaToQImageFormat
+@@ -450,21 +457,17 @@ bool SoftwareEncoder::createFilterGraph(const QSize &size)
+         filters.prepend(QStringLiteral("split[left][right];[left]crop=iw/2:ih:0:0,scale=%1,format=rgba[eye0];"
+             "[right]crop=iw/2:ih:iw/2:0,scale=%1,format=rgba[eye1];[eye0][eye1]%2=inputs=2,").arg(scale, stack));
+     }
+-    ret = avfilter_graph_parse(m_avFilterGraph, filters.toUtf8().data(), outputs, inputs, NULL);
++    if (m_filterDevice) {
++        ret = parseWithDevice(m_avFilterGraph, filters, m_filterDevice, inputs, outputs);
++    } else {
++        ret = avfilter_graph_parse(m_avFilterGraph, filters.toUtf8().data(), outputs, inputs, NULL);
++    }
+     if (ret < 0) {
+         m_filterGraphError = QStringLiteral("the filter graph \"%1\" could not be made: %2").arg(filters, QString::fromUtf8(av_err2str(ret)));
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed creating filter graph";
+         return false;
+     }
+ 
+-    if (m_filterDevice) {
+-        // Every filter gets the device, as upstream's draft Vulkan encoder gives its own (merge request 246); only the
+-        // upload uses it.
+-        for (unsigned i = 0; i < m_avFilterGraph->nb_filters; ++i) {
+-            m_avFilterGraph->filters[i]->hw_device_ctx = av_buffer_ref(m_filterDevice);
+-        }
+-    }
+-
+     ret = avfilter_graph_config(m_avFilterGraph, nullptr);
+     if (ret < 0) {
+         m_filterGraphError = QStringLiteral("the filter graph \"%1\" could not be configured: %2").arg(filters, QString::fromUtf8(av_err2str(ret)));
+@@ -475,6 +478,151 @@ bool SoftwareEncoder::createFilterGraph(const QSize &size)
+     return true;
+ }
+ 
++namespace
++{
++int parseWithDevice(AVFilterGraph *graph, const QString &filters, AVBufferRef *device, AVFilterInOut *source, AVFilterInOut *sink)
++{
++    // The filters are made, given the device, and only then initialized: hwupload takes its device at init, so a
++    // device set after avfilter_graph_parse() comes too late (hwupload_cuda would make a CUDA context of its own instead,
++    // a second one for every encoder). Every filter gets it, as upstream's draft Vulkan encoder gives its own (merge
++    // request 246); only the upload uses it.
++    AVFilterGraphSegment *segment = nullptr;
++    AVFilterInOut *open_inputs = nullptr;
++    AVFilterInOut *open_outputs = nullptr;
++    int ret = avfilter_graph_segment_parse(graph, filters.toUtf8().constData(), 0, &segment);
++    if (ret >= 0) {
++        ret = avfilter_graph_segment_create_filters(segment, 0);
++    }
++    if (ret >= 0) {
++        for (size_t c = 0; c < segment->nb_chains; ++c) {
++            for (size_t f = 0; f < segment->chains[c]->nb_filters; ++f) {
++                if (auto filter = segment->chains[c]->filters[f]->filter) {
++                    filter->hw_device_ctx = av_buffer_ref(device);
++                }
++            }
++        }
++        ret = avfilter_graph_segment_apply_opts(segment, 0);
++    }
++    if (ret >= 0) {
++        ret = avfilter_graph_segment_init(segment, 0);
++    }
++    if (ret >= 0) {
++        ret = avfilter_graph_segment_link(segment, 0, &open_inputs, &open_outputs);
++    }
++    if (ret >= 0) {
++        // One open input and one open output are left: the buffer source goes into the first, the last goes to the sink.
++        if (!open_inputs || open_inputs->next || !open_outputs || open_outputs->next) {
++            ret = AVERROR(EINVAL);
++        } else {
++            ret = avfilter_link(source->filter_ctx, source->pad_idx, open_inputs->filter_ctx, open_inputs->pad_idx);
++            if (ret >= 0) {
++                ret = avfilter_link(open_outputs->filter_ctx, open_outputs->pad_idx, sink->filter_ctx, sink->pad_idx);
++            }
++        }
++    }
++    avfilter_inout_free(&open_inputs);
++    avfilter_inout_free(&open_outputs);
++    avfilter_inout_free(&source);
++    avfilter_inout_free(&sink);
++    avfilter_graph_segment_free(&segment);
++    return ret;
++}
++
++QString cardGraph(const QString &range)
++{
++    // scale_cuda converts RGB to YUV with a named matrix since FFmpeg 9.0 (9bbe8397e2c0, Zhao Zhili).
++    return QStringLiteral("hwupload,scale_cuda=format=yuv420p:out_color_matrix=bt709:out_range=%1").arg(range);
++}
++
++// Configures the card's graph once on a small picture, which loads scale_cuda's kernels: the driver compiles them
++// (their PTX) the first time and keeps the result in its compile cache. Returns why it failed, or nothing.
++QString loadCardGraph(AVBufferRef *device)
++{
++    AVFilterGraph *graph = avfilter_graph_alloc();
++    AVFilterContext *source = nullptr;
++    AVFilterContext *sink = nullptr;
++    int ret = avfilter_graph_create_filter(&source, avfilter_get_by_name("buffer"), "in", "width=64:height=64:pix_fmt=rgba:time_base=1/1000", nullptr, graph);
++    if (ret >= 0) {
++        ret = avfilter_graph_create_filter(&sink, avfilter_get_by_name("buffersink"), "out", nullptr, nullptr, graph);
++    }
++    if (ret >= 0) {
++        auto in = avfilter_inout_alloc();
++        auto out = avfilter_inout_alloc();
++        in->filter_ctx = source;
++        out->filter_ctx = sink;
++        ret = parseWithDevice(graph, cardGraph(QStringLiteral("full")), device, in, out);
++    }
++    if (ret >= 0) {
++        ret = avfilter_graph_config(graph, nullptr);
++    }
++    avfilter_graph_free(&graph);
++    return ret < 0 ? QString::fromUtf8(av_err2str(ret)) : QString();
++}
++
++// The card's conversion of this process: prepared once, on a thread of its own, never in a stream's way.
++struct CardConversion {
++    enum class State { Unknown, Preparing, Ready, Failed };
++    std::atomic<State> state = State::Unknown;
++    std::mutex mutex;
++    QString reason;
++};
++
++CardConversion &processCardConversion()
++{
++    static CardConversion conversion;
++    return conversion;
++}
++
++void prepareCardConversion()
++{
++    auto expected = CardConversion::State::Unknown;
++    if (!processCardConversion().state.compare_exchange_strong(expected, CardConversion::State::Preparing)) {
++        return;
++    }
++    std::thread([] {
++        QString reason;
++        QElapsedTimer first;
++        first.start();
++        reason = loadCardGraph(Encoder::sharedCudaDevice());
++        const qint64 firstMs = first.elapsed();
++        qint64 secondMs = 0;
++        if (reason.isEmpty()) {
++            // A second load shows whether the driver's compile cache keeps the conversion; without it every stream's
++            // start would wait as long as the first (CUDA_CACHE_DISABLE, a compile cache that cannot be written).
++            QElapsedTimer second;
++            second.start();
++            reason = loadCardGraph(Encoder::sharedCudaDevice());
++            secondMs = second.elapsed();
++            if (reason.isEmpty() && secondMs > 1000) {
++                reason = QStringLiteral("the driver's compile cache does not keep the conversion, so every stream would wait %1 ms for it to be compiled again").arg(secondMs);
++            }
++        } else {
++            reason = QStringLiteral("scale_cuda could not be prepared: %1").arg(reason);
++        }
++        {
++            std::lock_guard lock(processCardConversion().mutex);
++            processCardConversion().reason = reason;
++        }
++        processCardConversion().state = reason.isEmpty() ? CardConversion::State::Ready : CardConversion::State::Failed;
++        qCInfo(PIPEWIRERECORD_LOGGING).noquote() << QStringLiteral("The card's conversion for NVENC is %1: prepared in %2 ms, then %3 ms")
++                                                        .arg(reason.isEmpty() ? QStringLiteral("ready") : QStringLiteral("refused (%1)").arg(reason))
++                                                        .arg(firstMs)
++                                                        .arg(secondMs);
++    }).detach();
++}
++}
++
++bool Encoder::cardConversionSettled()
++{
++    const auto state = processCardConversion().state.load();
++    return state == CardConversion::State::Ready || state == CardConversion::State::Failed;
++}
++
++bool Encoder::cardConversionPending() const
++{
++    return m_cardConversionPending;
++}
++
+ bool SoftwareEncoder::createNvencFilterGraph(const QSize &size)
+ {
+     const auto range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? QStringLiteral("full") : QStringLiteral("limited");
+@@ -485,15 +633,25 @@ bool SoftwareEncoder::createNvencFilterGraph(const QSize &size)
+     QString reason;
+     if (qEnvironmentVariable("KPIPEWIRE_NVENC_CONVERSION") == QLatin1String("processor")) {
+         reason = QStringLiteral("KPIPEWIRE_NVENC_CONVERSION asks for the processor");
+-    } else if (!avfilter_get_by_name("hwupload_cuda") || !avfilter_get_by_name("scale_cuda")) {
+-        reason = QStringLiteral("this FFmpeg has no hwupload_cuda or scale_cuda filter");
++    } else if (!avfilter_get_by_name("hwupload") || !avfilter_get_by_name("scale_cuda")) {
++        reason = QStringLiteral("this FFmpeg has no scale_cuda filter");
+     } else if (!sharedCudaDevice()) {
+         reason = QStringLiteral("no CUDA device could be made");
++    } else if (!cardConversionSettled()) {
++        // The conversion is being prepared: this encoder converts on the processor, and its producer makes it again
++        // once the card's conversion is settled. Nothing is told: nothing has failed.
++        prepareCardConversion();
++        qCInfo(PIPEWIRERECORD_LOGGING) << "The card's conversion for NVENC is being prepared; the processor converts meanwhile";
++        m_cardConversionPending = true;
++        m_filterGraphToParse = processorGraph;
++        return createFilterGraph(size);
++    } else if (processCardConversion().state == CardConversion::State::Failed) {
++        std::lock_guard lock(processCardConversion().mutex);
++        reason = processCardConversion().reason;
+     } else {
+-        // scale_cuda converts RGB to YUV with a named matrix since FFmpeg 9.0 (9bbe8397e2c0, Zhao Zhili). pad_cuda takes
+-        // no RGB, so an odd size is padded after the conversion.
++        // pad_cuda takes no RGB, so an odd size is padded after the conversion.
+         const auto encoded = m_produce->encodedSize(size);
+-        m_filterGraphToParse = QStringLiteral("hwupload_cuda,scale_cuda=format=yuv420p:out_color_matrix=bt709:out_range=%1").arg(range);
++        m_filterGraphToParse = cardGraph(range);
+         if (encoded.width() % 2 || encoded.height() % 2) {
+             m_filterGraphToParse += QStringLiteral(",pad_cuda=w=ceil(iw/2)*2:h=ceil(ih/2)*2");
+         }
+diff --git a/src/encoder_p.h b/src/encoder_p.h
+index 06e6ecd..4ebd76b 100644
+--- a/src/encoder_p.h
++++ b/src/encoder_p.h
+@@ -129,6 +129,15 @@ public:
+      */
+     static AVBufferRef *sharedCudaDevice();
+ 
++    /**
++     * Whether this process's conversion on the card is settled: prepared and kept by the driver's compile cache, or
++     * refused with its reason. Until then an NVIDIA encoder converts on the processor (cardConversionPending()), so no
++     * picture waits for the driver to compile the conversion (about 7 s on an RTX 3060 with an empty cache), and its
++     * producer makes it again once the conversion is settled.
++     */
++    static bool cardConversionSettled();
++    bool cardConversionPending() const;
++
+ Q_SIGNALS:
+     void filterError();
+ 
+@@ -136,6 +145,7 @@ protected:
+     bool setCodecStereoLayout();
+ 
+     std::optional<QString> m_cardConversion;
++    bool m_cardConversionPending = false;
+ 
+     std::atomic_bool m_failed = false;
+     std::atomic_bool m_keyFrameRequested = false;
+@@ -206,7 +216,7 @@ protected:
+      * Make sure that the output format of the filter graph is yuv420p.
+      */
+     QString m_filterGraphToParse = QStringLiteral("format=pix_fmts=yuv420p");
+-    // Given to every filter of the graph (hwupload_cuda takes it); not owned.
++    // Given to every filter of the graph before it is initialized (hwupload takes it); not owned.
+     AVBufferRef *m_filterDevice = nullptr;
+     QString m_filterGraphError;
+     DmaBufHandler m_dmaBufHandler;
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 58018d0..c2f927c 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -323,6 +323,19 @@ void PipeWireProduce::finishStreamSetup()
+     }
+ }
+ 
++void PipeWireProduce::remakeEncoder()
++{
++    qCDebug(PIPEWIRERECORD_LOGGING) << "The card's conversion is settled - remaking the encoder";
++    stopThreads();
++    discardFrameState();
++    m_encoder = makeEncoder();
++    if (!m_encoder) {
++        qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to remake the encoder once the card's conversion was settled";
++        return;
++    }
++    startThreads();
++}
++
+ void PipeWireProduce::reconfigureStream()
+ {
+     const auto newSize = m_stream->size();
+@@ -911,6 +924,10 @@ void PipeWireProduce::setEncoderPaused(bool paused)
+ 
+ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+ {
++    if (m_encoder && m_encoder->cardConversionPending() && Encoder::cardConversionSettled() && supportsResize()) {
++        // The card's conversion was being prepared while this encoder converted on the processor; it is settled now.
++        remakeEncoder();
++    }
+     if (!m_encoder) {
+         return;
+     }
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 472ab90..a1bc652 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -122,6 +122,8 @@ public:
+     // Rebuild the encoder (and its worker threads) to match the current source
+     // size after a mid-stream resize.
+     void reconfigureStream();
++    // Make the encoder again at the same size, once the card's conversion an NVIDIA encoder waited for is settled.
++    void remakeEncoder();
+     // Drop all frame state (last frame, repeat timer, queue counters) tied to
+     // the encoder being replaced, so nothing of the previous size reaches the
+     // new encoder. Called from reconfigureStream() while the workers are stopped.
+-- 
+2.53.0
+
