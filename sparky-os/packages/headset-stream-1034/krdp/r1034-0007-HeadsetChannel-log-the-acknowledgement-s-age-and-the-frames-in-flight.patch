@@ -1,0 +1,149 @@
+From 3b504050915e51eb157db4eb559746bdc65ec2db Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 23:06:45 -0300
+Subject: [PATCH] HeadsetChannel: log the acknowledgement's age and the frames
+ in flight
+
+Once a second the headset channel logs how many frames it sent, how long
+the phone took on average and at most to acknowledge a frame after it was
+written, the oldest unacknowledged frame's age, the most frames in flight
+and the channel's allowance. The acknowledgement comes after the phone
+decoded and presented the frame, so its age is the delay a person feels.
+Nothing else changes: the allowance stays at two frames.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/HeadsetChannel.cpp | 55 ++++++++++++++++++++++++++++++++++++++++--
+ src/HeadsetChannel.h   | 15 ++++++++++++
+ 2 files changed, 68 insertions(+), 2 deletions(-)
+
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index 9e073b80..ee497aa9 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -4,6 +4,7 @@
+ #include "krdp_logging.h"
+ #include <QMutexLocker>
+ #include <QtEndian>
++#include <algorithm>
+ #include <freerdp/channels/wtsvc.h>
+ #include <winpr/synch.h>
+ 
+@@ -211,10 +212,12 @@ void HeadsetChannel::pump(HANDLE manager)
+         if (kind == 2 && m_state == Offered && word(5) == 0 && size == m_pictures.offered() && m_pictures.ready(word(6))) {
+             m_state = Streaming;
+             m_deadline.restart();
++            m_clock.start();
+             Q_EMIT hevcRequested(true);
+             qCInfo(KRDP) << "Headset video: live HEVC Main" << m_pixels << m_rate << (m_pictures.anySize() ? "; the phone takes pictures of any size" : "; the phone takes this size only");
+         } else if (kind == 4 && m_state == Streaming && word(5) == m_acked + 1 && word(5) <= m_sent && word(6) == 0 && m_pictures.acknowledged(word(5), size)) {
+             m_acked = word(5);
++            acknowledged(m_clock.nsecsElapsed());
+             if (m_acked <= 3 || m_acked % 300 == 0) {
+                 qCDebug(KRDP) << "Headset video progress: sent" << m_sent << "acknowledged" << m_acked << "queued" << m_queue.size();
+             }
+@@ -230,7 +233,7 @@ void HeadsetChannel::pump(HANDLE manager)
+                                     : QStringLiteral("the phone acknowledged no frame in %1 s").arg(m_acked == 0 ? 5 : 1));
+         return;
+     }
+-    while (m_state == Streaming && m_sent - m_acked < 2 && !m_queue.isEmpty()) {
++    while (m_state == Streaming && m_sent - m_acked < m_allowance && !m_queue.isEmpty()) {
+         const auto packet = m_queue.dequeue();
+         m_bytes -= packet.data().size();
+         if (m_first && !packet.isKeyFrame()) {
+@@ -261,11 +264,59 @@ void HeadsetChannel::pump(HANDLE manager)
+             fallback(QStringLiteral("a frame could not be written"));
+             return;
+         }
++        m_sentAt.enqueue(m_clock.nsecsElapsed());
+         m_pictures.sent(m_sent, next.size);
+         m_first = false;
+     }
+-    if (m_state == Streaming && m_queue.isEmpty() && m_sent - m_acked < 2) {
++    if (m_state == Streaming) {
++        report(m_clock.nsecsElapsed());
++    }
++    if (m_state == Streaming && m_queue.isEmpty() && m_sent - m_acked < m_allowance) {
+         Q_EMIT backpressure(false);
+     }
+ }
++
++void HeadsetChannel::acknowledged(qint64 now)
++{
++    if (m_sentAt.isEmpty()) {
++        return;
++    }
++    const double ms = double(now - m_sentAt.dequeue()) / 1e6;
++    ++m_reportAcks;
++    m_reportAckSumMs += ms;
++    m_reportAckMaxMs = std::max(m_reportAckMaxMs, ms);
++}
++
++void HeadsetChannel::report(qint64 now)
++{
++    m_reportInFlightMax = std::max(m_reportInFlightMax, m_sent - m_acked);
++    if (!m_sentAt.isEmpty()) {
++        m_reportOldestMaxMs = std::max(m_reportOldestMaxMs, double(now - m_sentAt.head()) / 1e6);
++    }
++    if (m_reportAt == 0) {
++        m_reportAt = now;
++        m_reportSentFrom = m_sent;
++        return;
++    }
++    if (now - m_reportAt < 1000000000) {
++        return;
++    }
++    const auto ms = [](double value) {
++        return QString::number(value, 'f', 1);
++    };
++    qCDebug(KRDP).noquote() << QStringLiteral("Headset video window: sent %1 in %2 ms, acknowledged %3 after %4 ms on average (at most %5), oldest unacknowledged at most %6 ms, at most %7 in flight, allowance %8")
++                                   .arg(m_sent - m_reportSentFrom)
++                                   .arg(ms(double(now - m_reportAt) / 1e6))
++                                   .arg(m_reportAcks)
++                                   .arg(ms(m_reportAcks ? m_reportAckSumMs / m_reportAcks : 0))
++                                   .arg(ms(m_reportAckMaxMs))
++                                   .arg(ms(m_reportOldestMaxMs))
++                                   .arg(m_reportInFlightMax)
++                                   .arg(m_allowance);
++    m_reportAt = now;
++    m_reportSentFrom = m_sent;
++    m_reportAcks = 0;
++    m_reportAckSumMs = m_reportAckMaxMs = m_reportOldestMaxMs = 0;
++    m_reportInFlightMax = m_sent - m_acked;
++}
+ } // namespace KRdp
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index d5dc11dc..ab7df423 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -35,6 +35,8 @@ private:
+     bool write(const QByteArray &message);
+     void fallback(const QString &reason);
+     void failWith(const QString &reason);
++    void acknowledged(qint64 now);
++    void report(qint64 now);
+     NetworkDetection *m_network;
+     QMutex m_mutex;
+     HANDLE m_event;
+@@ -53,5 +55,18 @@ private:
+     HeadsetPictures m_pictures;
+     QSize m_lastSize;
+     bool m_first = true;
++    // When each unacknowledged frame was written, in sequence order (the phone acknowledges in order).
++    QElapsedTimer m_clock;
++    QQueue<qint64> m_sentAt;
++    // One second of the stream, logged once a second: the acknowledgement's age is the delay a person feels.
++    qint64 m_reportAt = 0;
++    int m_reportAcks = 0;
++    double m_reportAckSumMs = 0;
++    double m_reportAckMaxMs = 0;
++    double m_reportOldestMaxMs = 0;
++    quint32 m_reportInFlightMax = 0;
++    quint32 m_reportSentFrom = 0;
++    // Frames the channel keeps unacknowledged at most.
++    quint32 m_allowance = 2;
+ };
+ } // namespace KRdp
+-- 
+2.53.0
+

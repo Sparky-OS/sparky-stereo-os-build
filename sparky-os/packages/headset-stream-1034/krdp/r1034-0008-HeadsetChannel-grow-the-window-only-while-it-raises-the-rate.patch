@@ -1,0 +1,447 @@
+From 0bc767b58ec59b56cd75be4e8a985e02214d3795 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 23:39:09 -0300
+Subject: [PATCH] HeadsetChannel: grow the window only while it raises the rate
+
+The headset channel sent a frame only while fewer than two were
+unacknowledged. The phone acknowledges after it decoded and presented a
+frame, so the stream was held to two frames per round trip: about 40 a
+second with 15 ms of delay each way and 24 with 30 ms, on a link that
+carried a fraction of its capacity.
+
+HeadsetWindow aims at the panel's refresh. Once a second, when fewer
+frames were acknowledged than the refresh, it tries a window sized from
+the smoothed round trip of the acknowledgements (RFC 6298's gain, at
+least one frame more, never more than 100 ms of frames) and keeps it
+only when the frames acknowledged rose by a third of what a stream held
+by its round trip gains, and at least three a second; otherwise it goes
+back and holds (5 s, doubled up to 60 s) and the next try is one frame
+less, kept when it carries as much. A phone or a link that carries
+fewer frames than the refresh is not given frames that would only wait
+there: a window sized from the round trip alone doubled the receiver's
+latency on such a row for no picture. The first two seconds, the
+encoder's start, are not judged.
+
+Upstream's b1353b8 (Shouvik Kar) sizes the graphics pipeline's window
+from the producer's measured rate upstream of the window; the headset
+channel pauses the encoder while frames wait, so the frames it receives
+follow its own window and cannot be that measure.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/CMakeLists.txt         |   1 +
+ autotests/HeadsetWindowTest.cpp  | 162 +++++++++++++++++++++++++++++++
+ autotests/InFlightWindowTest.cpp |  31 ++++++
+ src/HeadsetChannel.cpp           |   6 +-
+ src/HeadsetChannel.h             |   6 +-
+ src/HeadsetWindow_p.h            | 121 +++++++++++++++++++++++
+ 6 files changed, 324 insertions(+), 3 deletions(-)
+ create mode 100644 autotests/HeadsetWindowTest.cpp
+ create mode 100644 src/HeadsetWindow_p.h
+
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index 98e6a5f0..89f969d2 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -21,6 +21,7 @@ endif()
+ ecm_add_test(PanelBitrateTest.cpp TEST_NAME PanelBitrateTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(HeadsetPictureTest.cpp TEST_NAME HeadsetPictureTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(InFlightWindowTest.cpp TEST_NAME InFlightWindowTest LINK_LIBRARIES Qt::Test)
++ecm_add_test(HeadsetWindowTest.cpp TEST_NAME HeadsetWindowTest LINK_LIBRARIES Qt::Test)
+ 
+ ecm_add_test(VideoPriorityTest.cpp TEST_NAME VideoPriorityTest LINK_LIBRARIES Qt::Test)
+ 
+diff --git a/autotests/HeadsetWindowTest.cpp b/autotests/HeadsetWindowTest.cpp
+new file mode 100644
+index 00000000..9a82daa8
+--- /dev/null
++++ b/autotests/HeadsetWindowTest.cpp
+@@ -0,0 +1,162 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "../src/HeadsetWindow_p.h"
++#include <QTest>
++#include <algorithm>
++#include <limits>
++
++using KRdp::HeadsetWindow;
++
++// A stream of 60 Hz seconds: with N frames in flight, a round trip of T ms (the phone's decoding and presentation
++// included) and a ceiling the phone or the link sets, the frames acknowledged a second are min(60, N * 1000 / T, ceiling),
++// and each acknowledgement's round trip is T plus the time it waited behind the others when that ceiling holds.
++struct Stream {
++    double roundTripMs;
++    double ceiling;
++    HeadsetWindow window;
++    double second()
++    {
++        const int n = window.allowance();
++        const double acked = std::min({60.0, n * 1000.0 / roundTripMs, ceiling});
++        // Frames wait only behind a phone or a link that carries fewer than the producer makes and the window lets out.
++        const double waited = ceiling < std::min(60.0, n * 1000.0 / roundTripMs) ? n * 1000.0 / ceiling - roundTripMs : 0;
++        for (int i = 0; i < int(acked); ++i) {
++            window.acknowledged(roundTripMs + waited);
++        }
++        window.second(acked, 60.0);
++        return acked;
++    }
++};
++
++class HeadsetWindowTest : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    // The round trip holds the rate: two frames give 2 / round trip (40.8 at 49 ms, 25.3 at 79 ms); the window reaches 60.
++    void roundTripBound_data()
++    {
++        QTest::addColumn<double>("roundTripMs");
++        QTest::addColumn<int>("expected");
++        QTest::newRow("no delay") << 19.0 << 2;
++        QTest::newRow("15 ms each way") << 49.0 << 3;
++        QTest::newRow("30 ms each way") << 79.0 << 5;
++        QTest::newRow("40 ms each way") << 99.0 << 6;
++    }
++    void roundTripBound()
++    {
++        QFETCH(double, roundTripMs);
++        QFETCH(int, expected);
++        Stream stream{roundTripMs, 1e9, {}};
++        double acked = 0;
++        for (int s = 0; s < 10; ++s) {
++            acked = stream.second();
++        }
++        QCOMPARE(stream.window.allowance(), expected);
++        QCOMPARE(acked, 60.0);
++    }
++
++    // Past 100 ms of frames the window stops: the rate falls and the search's answer is due. Once in each held period one
++    // frame less is tried and given back when it carries less.
++    void boundedInTime()
++    {
++        Stream stream{150.0, 1e9, {}};
++        int atCap = 0;
++        int above = 0;
++        for (int s = 0; s < 30; ++s) {
++            stream.second();
++            atCap += s >= 3 && stream.window.allowance() == 6;
++            above += stream.window.allowance() > 6;
++        }
++        QVERIFY2(atCap >= 22, qPrintable(QString::number(atCap)));
++        QCOMPARE(above, 0);
++    }
++
++    // The phone decodes only 36 a second: a larger window cannot raise the rate, only the delay. The window stays at two
++    // frames except one second in each held period, and the held periods grow.
++    void phoneBound()
++    {
++        Stream stream{30.0, 36.0, {}};
++        int atMinimum = 0;
++        for (int s = 0; s < 120; ++s) {
++            stream.second();
++            atMinimum += stream.window.allowance() == HeadsetWindow::Minimum;
++        }
++        QVERIFY2(atMinimum >= 110, qPrintable(QString::number(atMinimum)));
++    }
++
++    // A route that gets longer during the session: the window follows once the rate falls.
++    void longerRoute()
++    {
++        Stream stream{19.0, 1e9, {}};
++        for (int s = 0; s < 5; ++s) {
++            stream.second();
++        }
++        QCOMPARE(stream.window.allowance(), 2);
++        stream.roundTripMs = 79.0;
++        double acked = 0;
++        for (int s = 0; s < 8; ++s) {
++            acked = stream.second();
++        }
++        QCOMPARE(acked, 60.0);
++        QCOMPARE(stream.window.allowance(), 5);
++    }
++
++    // A shorter route: the window comes down to the round trip's own size, so the delay stays low.
++    void shorterRoute()
++    {
++        Stream stream{79.0, 1e9, {}};
++        for (int s = 0; s < 6; ++s) {
++            stream.second();
++        }
++        QCOMPARE(stream.window.allowance(), 5);
++        stream.roundTripMs = 19.0;
++        for (int s = 0; s < 30; ++s) {
++            stream.second();
++        }
++        QCOMPARE(stream.window.allowance(), 2);
++    }
++
++    // Both hold the rate: a 79 ms round trip and a phone that decodes 40 a second. Two frames give 25 a second; a larger
++    // window brings the phone's 40, so it is kept (at least three frames almost always).
++    void roundTripAndPhone()
++    {
++        Stream stream{79.0, 40.0, {}};
++        int larger = 0;
++        double acked = 0;
++        for (int s = 0; s < 60; ++s) {
++            acked = stream.second();
++            larger += s >= 10 && stream.window.allowance() >= 3;
++        }
++        QVERIFY2(larger >= 45, qPrintable(QString::number(larger)));
++        QVERIFY(acked >= 37);
++    }
++
++    // A phone that falls behind later in the session: the window that paid comes back down, one frame at a time.
++    void phoneBoundLater()
++    {
++        Stream stream{79.0, 1e9, {}};
++        for (int s = 0; s < 6; ++s) {
++            stream.second();
++        }
++        QCOMPARE(stream.window.allowance(), 5);
++        stream.ceiling = 36.0;
++        int small = 0;
++        for (int s = 0; s < 60; ++s) {
++            stream.second();
++            small += s >= 30 && stream.window.allowance() <= 3;
++        }
++        QVERIFY2(small >= 27, qPrintable(QString::number(small)));
++    }
++
++    void badMeasurements()
++    {
++        HeadsetWindow window;
++        window.acknowledged(-1);
++        window.acknowledged(std::numeric_limits<double>::quiet_NaN());
++        QCOMPARE(window.second(60, 60), 2);
++        QCOMPARE(window.second(0, 0), 2);
++    }
++};
++
++QTEST_GUILESS_MAIN(HeadsetWindowTest)
++#include "HeadsetWindowTest.moc"
+diff --git a/autotests/InFlightWindowTest.cpp b/autotests/InFlightWindowTest.cpp
+index 8c4787d4..a3fe19c0 100644
+--- a/autotests/InFlightWindowTest.cpp
++++ b/autotests/InFlightWindowTest.cpp
+@@ -87,6 +87,37 @@ private Q_SLOTS:
+         }
+         QCOMPARE(window.observe(start + 60s, 3600, 60000, 10), 2);
+     }
++
++    // The headset channel feeds each acknowledgement's own round trip (written to acknowledged after the phone decoded and
++    // presented the frame), once per frame, at a 60 Hz producer. Two fixed frames give 2 / round trip a second: under 60 above
++    // 33 ms. The allowance keeps 60 a second up to 100 ms of round trip and never holds more than 100 ms of frames.
++    void headsetAcknowledgementRoundTrip_data()
++    {
++        QTest::addColumn<double>("ackMs");
++        QTest::addColumn<int>("expected");
++        QTest::addColumn<bool>("holds60");
++        QTest::newRow("no delay") << 19.0 << 2 << true;
++        QTest::newRow("15 ms each way") << 49.0 << 3 << true;
++        QTest::newRow("30 ms each way") << 79.0 << 5 << true;
++        QTest::newRow("40 ms each way") << 99.0 << 6 << true;
++        QTest::newRow("bounded at 100 ms of frames") << 150.0 << 6 << false;
++    }
++
++    void headsetAcknowledgementRoundTrip()
++    {
++        QFETCH(double, ackMs);
++        QFETCH(int, expected);
++        QFETCH(bool, holds60);
++        InFlightWindow window;
++        const auto start = InFlightWindow::Clock::time_point{};
++        int allowance = 0;
++        for (uint64_t frame = 1; frame <= 120; ++frame) {
++            allowance = window.observe(start + std::chrono::microseconds(frame * 16667), frame, 60000, ackMs);
++        }
++        QCOMPARE(allowance, expected);
++        QCOMPARE(allowance * 1000.0 / ackMs >= 60.0, holds60);
++        QVERIFY(2 * 1000.0 / ackMs < 60.0 || ackMs < 34.0);
++    }
+ };
+ 
+ QTEST_GUILESS_MAIN(InFlightWindowTest)
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index ee497aa9..4a285a06 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -282,6 +282,7 @@ void HeadsetChannel::acknowledged(qint64 now)
+         return;
+     }
+     const double ms = double(now - m_sentAt.dequeue()) / 1e6;
++    m_window.acknowledged(ms);
+     ++m_reportAcks;
+     m_reportAckSumMs += ms;
+     m_reportAckMaxMs = std::max(m_reportAckMaxMs, ms);
+@@ -304,7 +305,9 @@ void HeadsetChannel::report(qint64 now)
+     const auto ms = [](double value) {
+         return QString::number(value, 'f', 1);
+     };
+-    qCDebug(KRDP).noquote() << QStringLiteral("Headset video window: sent %1 in %2 ms, acknowledged %3 after %4 ms on average (at most %5), oldest unacknowledged at most %6 ms, at most %7 in flight, allowance %8")
++    const quint32 inForce = m_allowance;
++    m_allowance = quint32(m_window.second(m_reportAcks * 1e9 / double(now - m_reportAt), m_rate / 1000.0));
++    qCDebug(KRDP).noquote() << QStringLiteral("Headset video window: sent %1 in %2 ms, acknowledged %3 after %4 ms on average (at most %5), oldest unacknowledged at most %6 ms, at most %7 in flight, allowance %8, next %9")
+                                    .arg(m_sent - m_reportSentFrom)
+                                    .arg(ms(double(now - m_reportAt) / 1e6))
+                                    .arg(m_reportAcks)
+@@ -312,6 +315,7 @@ void HeadsetChannel::report(qint64 now)
+                                    .arg(ms(m_reportAckMaxMs))
+                                    .arg(ms(m_reportOldestMaxMs))
+                                    .arg(m_reportInFlightMax)
++                                   .arg(inForce)
+                                    .arg(m_allowance);
+     m_reportAt = now;
+     m_reportSentFrom = m_sent;
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index ab7df423..359ce7c0 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -2,6 +2,7 @@
+ #pragma once
+ 
+ #include "HeadsetPicture.h"
++#include "HeadsetWindow_p.h"
+ #include <PipeWireEncodedStream>
+ #include <QElapsedTimer>
+ #include <QMutex>
+@@ -66,7 +67,8 @@ private:
+     double m_reportOldestMaxMs = 0;
+     quint32 m_reportInFlightMax = 0;
+     quint32 m_reportSentFrom = 0;
+-    // Frames the channel keeps unacknowledged at most.
+-    quint32 m_allowance = 2;
++    // Frames the channel keeps unacknowledged at most (HeadsetWindow_p.h).
++    HeadsetWindow m_window;
++    quint32 m_allowance = HeadsetWindow::Minimum;
+ };
+ } // namespace KRdp
+diff --git a/src/HeadsetWindow_p.h b/src/HeadsetWindow_p.h
+new file mode 100644
+index 00000000..cd96742f
+--- /dev/null
++++ b/src/HeadsetWindow_p.h
+@@ -0,0 +1,121 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++
++#include <algorithm>
++#include <cmath>
++
++namespace KRdp
++{
++// How many frames the headset channel keeps unacknowledged. The phone acknowledges a frame after it decoded and presented
++// it, so with N frames in flight the stream carries at most N per acknowledgement round trip. The window aims at the
++// panel's refresh: a larger window is sized from the smoothed round trip (RFC 6298's gain of 1/8), never more than 100 ms
++// of frames. It only pays when the round trip, not the phone or the link, holds the rate back; when the phone decodes or
++// the link carries fewer frames than the refresh, more frames in flight only wait there and add delay. So a growth is kept
++// only when the frames acknowledged a second rose by at least a third of what a round-trip-bound stream gains; otherwise the
++// window goes back and is held (5 s, doubled at each try that did not pay, up to 60 s), and the next try is one frame
++// less, kept when nothing is lost. While the stream keeps up above the round trip's own size, one frame less is tried the same way. The
++// first two seconds (the encoder's start) are not judged.
++// The producer's rate is not measured here: the channel pauses the encoder while frames wait, so the frames it receives
++// follow the window (upstream's b1353b8 measures them upstream of its window, which the headset channel cannot).
++class HeadsetWindow
++{
++public:
++    static constexpr int Minimum = 2;
++
++    void acknowledged(double roundTripMs)
++    {
++        if (!std::isfinite(roundTripMs) || roundTripMs < 0) {
++            return;
++        }
++        m_smoothedMs = m_smoothedMs > 0 ? 0.875 * m_smoothedMs + 0.125 * roundTripMs : roundTripMs;
++    }
++
++    // Once a second: the frames acknowledged a second and the panel's refresh in Hz. Returns the allowance from now on.
++    int second(double ackedPerSecond, double refreshHz)
++    {
++        refreshHz = std::max(1.0, refreshHz);
++        const int cap = std::max(Minimum, int(std::ceil(refreshHz * 0.1)));
++        const int wish = std::clamp(int(std::ceil(refreshHz * m_smoothedMs / 1000.0)), Minimum, cap);
++        const bool keepingUp = ackedPerSecond >= refreshHz - std::max(2.0, refreshHz * 0.03);
++        if (m_warmup > 0) {
++            // The encoder's first seconds ramp up: no judgement on them.
++            --m_warmup;
++            return m_allowance;
++        }
++        if (m_holdSeconds > 0) {
++            --m_holdSeconds;
++        }
++        const Try tried = m_tried;
++        m_tried = Try::None;
++        if (tried == Try::Grow) {
++            // A round trip that held the rate gives about acked x new / old: a third of that rise, and at least three frames a
++            // second, is the proof (a phone that decodes fewer frames than the refresh shares the limit with the round trip).
++            const double expected = std::min(refreshHz, m_ackedBefore * m_allowance / std::max(1, m_allowanceBefore));
++            if (!keepingUp && ackedPerSecond < m_ackedBefore + std::max(3.0, (expected - m_ackedBefore) / 3.0)) {
++                hold(m_allowanceBefore);
++                m_growDidNotPay = true;
++                return m_allowance;
++            }
++            m_growDidNotPay = false;
++            m_holdNext = 5;
++        } else if (tried == Try::Shrink) {
++            if (ackedPerSecond < m_ackedBefore - std::max(2.0, m_ackedBefore * 0.05)) {
++                hold(m_allowanceBefore);
++                m_growDidNotPay = false;
++                return m_allowance;
++            }
++            // One frame less carried as much: kept, and the next is tried a second later.
++            m_holdSeconds = 1;
++        }
++        if (keepingUp) {
++            // The smallest window that keeps up: above the round trip's own size, one frame less is tried.
++            if (m_holdSeconds == 0 && m_allowance > std::max(wish, int(Minimum))) {
++                m_allowanceBefore = m_allowance;
++                m_ackedBefore = ackedPerSecond;
++                m_allowance -= 1;
++                m_tried = Try::Shrink;
++            }
++        } else if (m_holdSeconds == 0) {
++            m_allowanceBefore = m_allowance;
++            m_ackedBefore = ackedPerSecond;
++            if ((m_growDidNotPay || m_allowance >= cap) && m_allowance > Minimum) {
++                m_allowance -= 1;
++                m_tried = Try::Shrink;
++            } else if (m_allowance < cap) {
++                m_allowance = std::min(cap, std::max(m_allowance + 1, wish));
++                m_tried = Try::Grow;
++            }
++        }
++        return m_allowance;
++    }
++
++    int allowance() const
++    {
++        return m_allowance;
++    }
++
++    double smoothedMs() const
++    {
++        return m_smoothedMs;
++    }
++
++private:
++    enum class Try { None, Grow, Shrink };
++    void hold(int allowance)
++    {
++        m_allowance = allowance;
++        m_holdSeconds = m_holdNext;
++        m_holdNext = std::min(m_holdNext * 2, 60);
++    }
++    double m_smoothedMs = 0;
++    int m_allowance = Minimum;
++    int m_allowanceBefore = Minimum;
++    double m_ackedBefore = 0;
++    Try m_tried = Try::None;
++    bool m_growDidNotPay = false;
++    int m_warmup = 2;
++    int m_holdSeconds = 0;
++    int m_holdNext = 5;
++};
++}
+-- 
+2.53.0
+
