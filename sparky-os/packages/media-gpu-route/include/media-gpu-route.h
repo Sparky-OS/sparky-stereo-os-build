@@ -113,6 +113,12 @@ int media_gpu_route_players(struct media_gpu_route *gpu, char *text, size_t size
  * this program can open, read from the kernel's sysfs: no GPU is opened, so a program that asks which kinds of
  * hardware decoder it may offer wakes no sleeping GPU. */
 int media_gpu_route_gpus(uint32_t vendor_id);
+/* 0.2.8. What a player says when the hardware decoder it was given for a video (the decoder this library named, or the
+ * person's own choice) does not start, so the video is decoded in software (Daniel, 2026-11-01: "either it works or not
+ * and the user must know"): written into TEXT (at most SIZE bytes, in the person's language), naming GPU_NAME (the
+ * GPU's name, struct media_gpu_route's name) or, when GPU_NAME is NULL or empty, no GPU. A failure, not a fact of the
+ * computer: a player says it every time it happens. Return the length written; 0 when TEXT is NULL or SIZE 0. */
+int media_gpu_route_not_started_text(const char *gpu_name, char *text, size_t size);
 /* Whether a Vulkan renderer on this GPU can import decoded surfaces without a
  * copy: dma-buf memory (VK_EXT_external_memory_dma_buf) laid out by DRM format
  * modifiers (VK_EXT_image_drm_format_modifier), which libplacebo requires.

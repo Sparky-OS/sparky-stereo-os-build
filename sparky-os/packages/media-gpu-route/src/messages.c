@@ -3,6 +3,7 @@
  * (en, pl, pt_BR, fr, de, es, ja, ko, zh_CN, zh_TW). A library does not own its program's locale, so the language comes
  * from the environment, as gettext's does; the table needs no files. Drafted with AI assistance; native review welcome. */
 #include "gpu-private.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -93,6 +94,30 @@ static const char *const texts[][10] = {
         "此计算机没有任何 GPU 能以硬件解码此 %s 视频，因此以软件解码。",
         "此電腦沒有任何 GPU 能以硬體解碼此 %s 影片，因此以軟體解碼。",
     },
+    [MEDIA_GPU_TEXT_NOT_STARTED] = {
+        "The hardware decoder chosen for this video, on %s, did not start, so it is decoded in software.",
+        "Dekoder sprzętowy wybrany dla tego wideo, na %s, nie uruchomił się, więc jest ono dekodowane programowo.",
+        "O decodificador de hardware escolhido para este vídeo, em %s, não iniciou, então ele é decodificado em software.",
+        "Le décodeur matériel choisi pour cette vidéo, sur %s, n'a pas démarré : elle est donc décodée par logiciel.",
+        "Der für dieses Video gewählte Hardware-Decoder auf %s ist nicht gestartet, daher wird es in Software dekodiert.",
+        "El decodificador por hardware elegido para este vídeo, en %s, no se inició, así que se decodifica por software.",
+        "この動画用に選んだ %s のハードウェアデコーダーが起動しなかったため、ソフトウェアでデコードします。",
+        "이 동영상용으로 선택한 %s의 하드웨어 디코더가 시작되지 않아 소프트웨어로 디코딩합니다.",
+        "为此视频选择的 %s 上的硬件解码器未能启动，因此以软件解码。",
+        "為此影片選擇的 %s 上的硬體解碼器未能啟動，因此以軟體解碼。",
+    },
+    [MEDIA_GPU_TEXT_NOT_STARTED_UNNAMED] = {
+        "The hardware decoder chosen for this video did not start, so it is decoded in software.",
+        "Dekoder sprzętowy wybrany dla tego wideo nie uruchomił się, więc jest ono dekodowane programowo.",
+        "O decodificador de hardware escolhido para este vídeo não iniciou, então ele é decodificado em software.",
+        "Le décodeur matériel choisi pour cette vidéo n'a pas démarré : elle est donc décodée par logiciel.",
+        "Der für dieses Video gewählte Hardware-Decoder ist nicht gestartet, daher wird es in Software dekodiert.",
+        "El decodificador por hardware elegido para este vídeo no se inició, así que se decodifica por software.",
+        "この動画用に選んだハードウェアデコーダーが起動しなかったため、ソフトウェアでデコードします。",
+        "이 동영상용으로 선택한 하드웨어 디코더가 시작되지 않아 소프트웨어로 디코딩합니다.",
+        "为此视频选择的硬件解码器未能启动，因此以软件解码。",
+        "為此影片選擇的硬體解碼器未能啟動，因此以軟體解碼。",
+    },
 };
 
 const char *media_gpu_route_language(void)
@@ -145,6 +170,17 @@ const char *media_gpu_codec_name(enum media_gpu_codec codec)
 const char *media_gpu_route_copy_back_off_text(void)
 {
     return media_gpu_route_text(MEDIA_GPU_TEXT_COPY_BACK_OFF);
+}
+
+int media_gpu_route_not_started_text(const char *gpu_name, char *text, size_t size)
+{
+    if (text == NULL || size == 0)
+        return 0;
+    if (gpu_name != NULL && gpu_name[0] != '\0')
+        snprintf(text, size, media_gpu_route_text(MEDIA_GPU_TEXT_NOT_STARTED), gpu_name);
+    else
+        snprintf(text, size, "%s", media_gpu_route_text(MEDIA_GPU_TEXT_NOT_STARTED_UNNAMED));
+    return (int)strlen(text);
 }
 
 const char *media_gpu_route_text(enum media_gpu_text text)

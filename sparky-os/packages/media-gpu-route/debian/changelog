@@ -1,3 +1,19 @@
+media-gpu-route (0.2.8) unstable; urgency=medium
+
+  * media_gpu_route_not_started_text: what a player says when the hardware
+    decoder it was given for a video (the decoder this library named, or the
+    person's own choice) does not start, so the video is decoded in
+    software, naming the GPU, in the ten languages (queue row 642). Before,
+    such a failure was only logged (VLC Stereo's copy path, its
+    hardware-only AV1 decoder): nothing a person reads. It is a failure,
+    not a fact of the computer, so a player says it every time it happens.
+    media-gpu-route-query --not-started [GPU-NAME] prints it. The new
+    symbol raises the shlibs minimum to 0.2.8.
+  * tests/not-started-text.c: both forms in every language, the GPU's name
+    in the written text, a short buffer cut and ended.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 07 Dec 2026 00:38:01 +0000
+
 media-gpu-route (0.2.7) unstable; urgency=medium
 
   * A caller that imports the decoded surfaces asks the players' GPU first,
