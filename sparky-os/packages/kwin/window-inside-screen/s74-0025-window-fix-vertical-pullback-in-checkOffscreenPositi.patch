@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: zhang shoucheng
+Date: Wed, 5 Aug 2026 11:12:39 +0800
+Subject: window: fix vertical pullback in checkOffscreenPosition using width
+
+When a window ended up entirely above the screen, the fallback position
+used screenArea.width() / 4 instead of height() / 4, pulling the window
+back by the wrong amount on non-square screens. Use height() for the
+vertical branch to match the other three directions.
+
+(cherry picked from commit f239b672cd9df21e444287993c1ed118faa832c4)
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/17b4440514fb6ddc7d47286677737e478dc3f95e
+Author: zhang shoucheng
+Applied-Upstream: v6.7.5, 17b4440514 (Plasma/6.7)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/window.cpp | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/window.cpp b/src/window.cpp
+index 8277e81f80..f439301e4f 100644
+--- a/src/window.cpp
++++ b/src/window.cpp
+@@ -4232,7 +4232,7 @@ void Window::checkOffscreenPosition(RectF *geom, const RectF &screenArea)
+     if (geom->top() > screenArea.bottom()) {
+         geom->moveTop(screenArea.bottom() - screenArea.height() / 4);
+     } else if (geom->bottom() < screenArea.top()) {
+-        geom->moveBottom(screenArea.top() + screenArea.width() / 4);
++        geom->moveBottom(screenArea.top() + screenArea.height() / 4);
+     }
+ }
+ 

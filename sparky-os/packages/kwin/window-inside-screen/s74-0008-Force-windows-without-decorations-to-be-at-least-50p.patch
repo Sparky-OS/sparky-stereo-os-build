@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Mon, 27 Jul 2026 12:58:19 +0300
+Subject: Force windows without decorations to be at least 50px in the work
+ area vertically
+
+This makes it harder to move Firefox with client side decorations
+completely behind the panel.
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/c414af37587d54ae5d98dc39d8b34bd4bd74b792
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), c414af3758 (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/window.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/window.cpp b/src/window.cpp
+index b522e773e5..4340d92f01 100644
+--- a/src/window.cpp
++++ b/src/window.cpp
+@@ -1301,6 +1301,10 @@ QSizeF Window::minVisibleArea() const
+         break;
+     }
+ 
++    if (!minVisibleHeight) {
++        minVisibleHeight = 50;
++    }
++
+     return QSizeF(minVisibleWidth, minVisibleHeight);
+ }
+ 

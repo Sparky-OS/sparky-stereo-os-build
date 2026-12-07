@@ -1,0 +1,160 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Wed, 22 Jul 2026 15:04:08 +0300
+Subject: Simplify move resize geometry tracking in XdgSurfaceWindow
+
+It's less technically correct but it's also relevant only in a case
+where both the compositor and the client actively update the geometry.
+In practice, it doesn't happen that often. Even with the
+ConfigurePosition flag, it is still possible to encounter geometry
+conflicts.
+
+The main goal is to be able to get rid of configure flags and simplify
+geometry code.
+
+Adapted: besides upstream's own lines, its hunks in sendConfigure(), maybeUpdateMoveResizeGeometry() and moveResizeInternal() remove the edition's m_configureRequestsSize lines (s49-0001, +stereo3d49, ORDER 459), since upstream removes the function they live in; s74-0028 puts that size request back over upstream's new gate. Upstream's changed lines are otherwise as upstream wrote them.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/287299af11f2af7d432099f2e898ac56aaa76406
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 287299af11 (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/xdgshellwindow.cpp | 47 +++++++-----------------------------------
+ src/xdgshellwindow.h   | 11 ----------
+ 2 files changed, 8 insertions(+), 50 deletions(-)
+
+diff --git a/src/xdgshellwindow.cpp b/src/xdgshellwindow.cpp
+index 88d1d58dc6..982aa9250c 100644
+--- a/src/xdgshellwindow.cpp
++++ b/src/xdgshellwindow.cpp
+@@ -94,17 +94,9 @@ void XdgSurfaceWindow::sendConfigure()
+ {
+     XdgSurfaceConfigure *configureEvent = sendRoleConfigure();
+ 
+-    // The configure event inherits configure flags from the previous event.
+-    if (!m_configureEvents.isEmpty()) {
+-        const XdgSurfaceConfigure *previousEvent = m_configureEvents.constLast();
+-        configureEvent->flags = previousEvent->flags;
+-    }
+-
+     configureEvent->gravity = m_nextGravity;
+-    configureEvent->flags |= m_configureFlags;
+     configureEvent->scale = m_nextTargetScale;
+-    m_configureFlags = {};
+-    m_configureRequestsSize = false;
++
+     if (!isInteractiveMoveResize()) {
+         m_nextGravity = Gravity::None;
+     }
+@@ -158,28 +150,6 @@ void XdgSurfaceWindow::handleRoleCommit()
+ {
+ }
+ 
+-void XdgSurfaceWindow::maybeUpdateMoveResizeGeometry(const RectF &rect)
+-{
+-    // We are about to send a configure event that asks for a size, ignore the committed window geometry.
+-    // A configure that only changes states (a window activated again after its popup closed, say) asks for
+-    // none: the client's own size stays the size, or the configure would send it back to the old one.
+-    // A move after the request clears ConfigurePosition but leaves the request standing.
+-    if (m_configureTimer->isActive() && m_configureRequestsSize) {
+-        return;
+-    }
+-
+-    // If there are unacknowledged configure events that change the geometry, don't sync
+-    // the move resize geometry in order to avoid rolling back to old state. When the last
+-    // configure event is acknowledged, the move resize geometry will be synchronized.
+-    for (int i = m_configureEvents.count() - 1; i >= 0; --i) {
+-        if (m_configureEvents[i]->flags & XdgSurfaceConfigure::ConfigurePosition) {
+-            return;
+-        }
+-    }
+-
+-    setMoveResizeGeometry(rect);
+-}
+-
+ void XdgSurfaceWindow::handleNextWindowGeometry()
+ {
+     if (const XdgSurfaceConfigure *configureEvent = lastAcknowledgedConfigure()) {
+@@ -190,9 +160,7 @@ void XdgSurfaceWindow::handleNextWindowGeometry()
+ 
+     RectF frameGeometry(pos(), clientSizeToFrameSize(m_windowGeometry.size()));
+     if (const XdgSurfaceConfigure *configureEvent = lastAcknowledgedConfigure()) {
+-        if (configureEvent->flags & XdgSurfaceConfigure::ConfigurePosition) {
+-            frameGeometry = configureEvent->gravity.apply(frameGeometry, configureEvent->bounds);
+-        }
++        frameGeometry = configureEvent->gravity.apply(frameGeometry, configureEvent->bounds);
+     }
+ 
+     if (isInteractiveMove()) {
+@@ -205,7 +173,10 @@ void XdgSurfaceWindow::handleNextWindowGeometry()
+         }
+     }
+ 
+-    maybeUpdateMoveResizeGeometry(frameGeometry);
++    if (!m_configureTimer->isActive() && m_configureEvents.isEmpty()) {
++        setMoveResizeGeometry(frameGeometry);
++    }
++
+     updateGeometry(frameGeometry);
+ }
+ 
+@@ -240,16 +211,14 @@ void XdgSurfaceWindow::moveResizeInternal(const RectF &rect, MoveResizeMode mode
+             const RectF snappedRect = RectF(rect.topLeft(), nextClientSizeToFrameSize(snapToPixels(roundedClientSize, nextTargetScale())));
+             updateGeometry(m_nextGravity.apply(snappedRect, rect));
+         } else {
+-            m_configureFlags |= XdgSurfaceConfigure::ConfigurePosition;
+-            m_configureRequestsSize = true;
+             scheduleConfigure();
+         }
+     } else {
+         // If the window is moved, cancel any queued window position updates.
+         for (XdgSurfaceConfigure *configureEvent : std::as_const(m_configureEvents)) {
+-            configureEvent->flags.setFlag(XdgSurfaceConfigure::ConfigurePosition, false);
++            configureEvent->bounds.moveTopLeft(rect.topLeft());
++            configureEvent->gravity = Gravity::BottomRight;
+         }
+-        m_configureFlags.setFlag(XdgSurfaceConfigure::ConfigurePosition, false);
+         updateGeometry(RectF(rect.topLeft(), size()));
+     }
+ }
+diff --git a/src/xdgshellwindow.h b/src/xdgshellwindow.h
+index 4ff8de8f6a..bedb9ef972 100644
+--- a/src/xdgshellwindow.h
++++ b/src/xdgshellwindow.h
+@@ -46,15 +46,9 @@ public:
+     {
+     }
+ 
+-    enum ConfigureFlag {
+-        ConfigurePosition = 0x1,
+-    };
+-    Q_DECLARE_FLAGS(ConfigureFlags, ConfigureFlag)
+-
+     RectF bounds;
+     Gravity gravity;
+     qreal serial;
+-    ConfigureFlags flags;
+     double scale;
+ };
+ 
+@@ -96,12 +90,9 @@ private:
+     bool haveNextWindowGeometry() const;
+     void setHaveNextWindowGeometry();
+     void resetHaveNextWindowGeometry();
+-    void maybeUpdateMoveResizeGeometry(const RectF &rect);
+ 
+     XdgSurfaceInterface *m_shellSurface;
+     QTimer *m_configureTimer;
+-    XdgSurfaceConfigure::ConfigureFlags m_configureFlags;
+-    bool m_configureRequestsSize = false;
+     QQueue<XdgSurfaceConfigure *> m_configureEvents;
+     std::unique_ptr<XdgSurfaceConfigure> m_lastAcknowledgedConfigure;
+     std::optional<quint32> m_lastAcknowledgedConfigureSerial;
+@@ -326,5 +317,3 @@ private:
+ };
+ 
+ } // namespace KWin
+-
+-Q_DECLARE_OPERATORS_FOR_FLAGS(KWin::XdgSurfaceConfigure::ConfigureFlags)

@@ -1,0 +1,195 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Thu, 24 Aug 2023 21:18:06 +0300
+Subject: wayland: Make window geometry handling spec compliant
+
+The effective window geometry should be computed at the commit time
+after set_window_geometry request has been called only once.
+
+Currently kwin computes the window geometry after every commit because
+of ambiguities in the spec that had existed at the time, and also Qt
+prior to version 6.9 not adhering to the spec.
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/6f25aac2720cd933fe76646cbc3c2efe54f6d015
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), 6f25aac272 (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ autotests/integration/xdgshellwindow_test.cpp | 10 ++---
+ src/wayland/xdgshell.cpp                      | 19 +++++++--
+ src/wayland/xdgshell.h                        |  2 +-
+ src/wayland/xdgshell_p.h                      |  3 +-
+ src/xdgshellwindow.cpp                        | 42 +------------------
+ 5 files changed, 22 insertions(+), 54 deletions(-)
+
+diff --git a/autotests/integration/xdgshellwindow_test.cpp b/autotests/integration/xdgshellwindow_test.cpp
+index 6790f550e4..f54ca40203 100644
+--- a/autotests/integration/xdgshellwindow_test.cpp
++++ b/autotests/integration/xdgshellwindow_test.cpp
+@@ -1230,17 +1230,13 @@ void TestXdgShellWindow::testXdgWindowGeometryAttachBuffer()
+     QCOMPARE(window->bufferGeometry().size(), QSize(200, 100));
+ 
+     Test::render(surface.get(), QSize(100, 50), Qt::blue);
+-    QVERIFY(frameGeometryChangedSpy.wait());
+-    QCOMPARE(frameGeometryChangedSpy.count(), 2);
+-    QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
+-    QCOMPARE(window->frameGeometry().size(), QSize(90, 40));
+-    QCOMPARE(window->bufferGeometry().topLeft(), oldPosition - QPoint(10, 10));
+-    QCOMPARE(window->bufferGeometry().size(), QSize(100, 50));
++    QVERIFY(Test::waylandSync());
++    QCOMPARE(frameGeometryChangedSpy.count(), 1);
+ 
+     shellSurface->xdgSurface()->set_window_geometry(0, 0, 100, 50);
+     surface->commit(KWayland::Client::Surface::CommitFlag::None);
+     QVERIFY(frameGeometryChangedSpy.wait());
+-    QCOMPARE(frameGeometryChangedSpy.count(), 3);
++    QCOMPARE(frameGeometryChangedSpy.count(), 2);
+     QCOMPARE(window->frameGeometry().topLeft(), oldPosition);
+     QCOMPARE(window->frameGeometry().size(), QSize(100, 50));
+     QCOMPARE(window->bufferGeometry().topLeft(), oldPosition);
+diff --git a/src/wayland/xdgshell.cpp b/src/wayland/xdgshell.cpp
+index fc84ffc7ec..b2c46e3b14 100644
+--- a/src/wayland/xdgshell.cpp
++++ b/src/wayland/xdgshell.cpp
+@@ -158,17 +158,28 @@ void XdgSurfaceInterfacePrivate::apply(XdgSurfaceCommit *commit)
+     }
+ 
+     if (commit->windowGeometry.has_value()) {
+-        windowGeometry = commit->windowGeometry.value();
+-        Q_EMIT q->windowGeometryChanged(windowGeometry);
++        explicitWindowGeometry = true;
++        const RectF geometry = commit->windowGeometry.value() & surface->boundingRect();
++        if (effectiveWindowGeometry != geometry) {
++            effectiveWindowGeometry = geometry;
++            Q_EMIT q->windowGeometryChanged();
++        }
++    } else if (!explicitWindowGeometry) {
++        const RectF geometry = surface->boundingRect();
++        if (effectiveWindowGeometry != geometry) {
++            effectiveWindowGeometry = geometry;
++            Q_EMIT q->windowGeometryChanged();
++        }
+     }
+ }
+ 
+ void XdgSurfaceInterfacePrivate::reset()
+ {
++    effectiveWindowGeometry = RectF();
++    explicitWindowGeometry = false;
+     firstBufferAttached = false;
+     isConfigured = false;
+     isInitialized = false;
+-    windowGeometry = Rect();
+     Q_EMIT q->resetOccurred();
+ }
+ 
+@@ -319,7 +330,7 @@ bool XdgSurfaceInterface::isConfigured() const
+ 
+ RectF XdgSurfaceInterface::windowGeometry() const
+ {
+-    return d->windowGeometry;
++    return d->effectiveWindowGeometry;
+ }
+ 
+ XdgSurfaceInterface *XdgSurfaceInterface::get(::wl_resource *resource)
+diff --git a/src/wayland/xdgshell.h b/src/wayland/xdgshell.h
+index 7e89a12b24..7d1fd08b6d 100644
+--- a/src/wayland/xdgshell.h
++++ b/src/wayland/xdgshell.h
+@@ -192,7 +192,7 @@ Q_SIGNALS:
+     /**
+      * This signal is emitted when the window geometry has been changed.
+      */
+-    void windowGeometryChanged(const RectF &rect);
++    void windowGeometryChanged();
+ 
+     /**
+      * This signal is emitted when the surface has been unmapped and its state has been reset.
+diff --git a/src/wayland/xdgshell_p.h b/src/wayland/xdgshell_p.h
+index 40113cfcf8..10a5987aa2 100644
+--- a/src/wayland/xdgshell_p.h
++++ b/src/wayland/xdgshell_p.h
+@@ -123,7 +123,8 @@ public:
+     QPointer<XdgPopupInterface> popup;
+     QPointer<XXPipV1Interface> pip;
+     QPointer<SurfaceInterface> surface;
+-    RectF windowGeometry;
++    RectF effectiveWindowGeometry;
++    bool explicitWindowGeometry = false;
+     bool firstBufferAttached = false;
+     bool isConfigured = false;
+     bool isInitialized = false;
+diff --git a/src/xdgshellwindow.cpp b/src/xdgshellwindow.cpp
+index f8b7ddf7aa..88d1d58dc6 100644
+--- a/src/xdgshellwindow.cpp
++++ b/src/xdgshellwindow.cpp
+@@ -22,7 +22,6 @@
+ #include "placement.h"
+ #include "scene/stereodepth.h"
+ #include "tiles/tilemanager.h"
+-#include "utils/subsurfacemonitor.h"
+ #include "virtualdesktops.h"
+ #include "wayland/appmenu.h"
+ #include "wayland/output.h"
+@@ -59,29 +58,8 @@ XdgSurfaceWindow::XdgSurfaceWindow(XdgSurfaceInterface *shellSurface)
+             this, &XdgSurfaceWindow::destroyWindow);
+     connect(shellSurface->surface(), &SurfaceInterface::aboutToBeDestroyed,
+             this, &XdgSurfaceWindow::destroyWindow);
+-
+-    // The effective window geometry is determined by two things: (a) the rectangle that bounds
+-    // the main surface and all of its sub-surfaces, (b) the client-specified window geometry, if
+-    // any. If the client hasn't provided the window geometry, we fallback to the bounding sub-
+-    // surface rectangle. If the client has provided the window geometry, we intersect it with
+-    // the bounding rectangle and that will be the effective window geometry. It's worth to point
+-    // out that geometry updates do not occur that frequently, so we don't need to recompute the
+-    // bounding geometry every time the client commits the surface.
+-
+-    SubSurfaceMonitor *treeMonitor = new SubSurfaceMonitor(surface(), this);
+-
+-    connect(treeMonitor, &SubSurfaceMonitor::subSurfaceAdded,
+-            this, &XdgSurfaceWindow::setHaveNextWindowGeometry);
+-    connect(treeMonitor, &SubSurfaceMonitor::subSurfaceRemoved,
+-            this, &XdgSurfaceWindow::setHaveNextWindowGeometry);
+-    connect(treeMonitor, &SubSurfaceMonitor::subSurfaceMoved,
+-            this, &XdgSurfaceWindow::setHaveNextWindowGeometry);
+-    connect(treeMonitor, &SubSurfaceMonitor::subSurfaceResized,
+-            this, &XdgSurfaceWindow::setHaveNextWindowGeometry);
+     connect(shellSurface, &XdgSurfaceInterface::windowGeometryChanged,
+             this, &XdgSurfaceWindow::setHaveNextWindowGeometry);
+-    connect(surface(), &SurfaceInterface::sizeChanged,
+-            this, &XdgSurfaceWindow::setHaveNextWindowGeometry);
+ 
+     // Configure events are not sent immediately, but rather scheduled to be sent when the event
+     // loop is about to be idle. By doing this, we can avoid sending configure events that do
+@@ -207,26 +185,8 @@ void XdgSurfaceWindow::handleNextWindowGeometry()
+     if (const XdgSurfaceConfigure *configureEvent = lastAcknowledgedConfigure()) {
+         setTargetScale(configureEvent->scale);
+     }
+-    const RectF boundingGeometry = surface()->boundingRect();
+-
+-    // The effective window geometry is defined as the intersection of the window geometry
+-    // and the rectangle that bounds the main surface and all of its sub-surfaces. If the
+-    // client hasn't specified the window geometry, we must fallback to the bounding geometry.
+-    // Note that the xdg-shell spec is not clear about when exactly we have to clamp the
+-    // window geometry.
+ 
+-    m_windowGeometry = m_shellSurface->windowGeometry();
+-    if (m_windowGeometry.isValid()) {
+-        m_windowGeometry &= boundingGeometry;
+-    } else {
+-        m_windowGeometry = boundingGeometry;
+-    }
+-
+-    if (m_windowGeometry.isEmpty()) {
+-        qCWarning(KWIN_CORE) << "Committed empty window geometry, dealing with a buggy client!";
+-    } else {
+-        m_windowGeometry = snapToPixels(m_windowGeometry, targetScale());
+-    }
++    m_windowGeometry = snapToPixels(m_shellSurface->windowGeometry(), targetScale());
+ 
+     RectF frameGeometry(pos(), clientSizeToFrameSize(m_windowGeometry.size()));
+     if (const XdgSurfaceConfigure *configureEvent = lastAcknowledgedConfigure()) {

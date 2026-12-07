@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vlad Zahorodnii
+Date: Thu, 16 Jul 2026 09:17:43 +0300
+Subject: Fix geometry confining when resizing window by bottom-left corner
+
+The confining algorithm picks an anchor either in the top-left or the
+top-right corner. So, the geometry constraining code has to do the same.
+
+    case Gravity::BottomLeft:
+    case Gravity::Bottom:
+    case Gravity::BottomRight:
+        constrainedRect.setTop(std::max(constrainedRect.top(), geometry.top() + minFrameSize.height()));
+        constrainedRect.setBottom(std::min(constrainedRect.bottom(), geometry.top() + maxFrameSize.height()));
+        break;
+
+is rather for the case where the anchor lies at the bottom edge of the
+window. It is a copy paste error.
+
+This should fix issues such as a window getting unexpectedly shrunk or
+grown when resizing by dragging the bottom-left or the bottom-right
+corner.
+
+Carried unchanged: its changed lines are upstream's, applied to the edition's tree with offsets.
+
+Origin: upstream, https://invent.kde.org/plasma/kwin/-/commit/ca4bd9d09f99e10093a87d4edc61110b155c0051
+Author: Vlad Zahorodnii
+Applied-Upstream: v6.8.0 (first in v6.7.90), ca4bd9d09f (master, Plasma/6.8)
+Last-Update: 2026-12-07
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/window.cpp | 10 +++-------
+ 1 file changed, 3 insertions(+), 7 deletions(-)
+
+diff --git a/src/window.cpp b/src/window.cpp
+index 032c811763..b3cdfc6d5a 100644
+--- a/src/window.cpp
++++ b/src/window.cpp
+@@ -1493,6 +1493,9 @@ std::optional<QPointF> Window::confineInteractiveResize(const RectF &geometry, G
+         case Gravity::TopLeft:
+         case Gravity::Top:
+         case Gravity::TopRight:
++        case Gravity::BottomLeft:
++        case Gravity::Bottom:
++        case Gravity::BottomRight:
+             constrainedRect.setBottom(std::min(constrainedRect.bottom(), geometry.bottom() - minFrameSize.height()));
+             constrainedRect.setTop(std::max(constrainedRect.top(), geometry.bottom() - maxFrameSize.height()));
+             break;
+@@ -1501,13 +1504,6 @@ std::optional<QPointF> Window::confineInteractiveResize(const RectF &geometry, G
+         case Gravity::Right:
+             break;
+ 
+-        case Gravity::BottomLeft:
+-        case Gravity::Bottom:
+-        case Gravity::BottomRight:
+-            constrainedRect.setTop(std::max(constrainedRect.top(), geometry.top() + minFrameSize.height()));
+-            constrainedRect.setBottom(std::min(constrainedRect.bottom(), geometry.top() + maxFrameSize.height()));
+-            break;
+-
+         case Gravity::None:
+             Q_UNREACHABLE();
+         }
