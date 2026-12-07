@@ -255,6 +255,17 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'Shorten the transmission search: a window that can no longer come near its number ends at once unless it is still climbing out of its key frame, only a near miss is measured again and with no new bit rate, and a size that delivered under half of 30 a second is not tried at the second numbers (row 1034).'
                'When no size holds either set of numbers, send the size and rate whose window came nearest its number and tell the person (LOCAL14); a calibration that cannot be kept is told once (LOCAL15, LOCAL16); ten languages (row 1034).')
         ;;
+    krdp:25)
+        dsc="$base/krdp_6.7.4-1+stereo3d24.dsc"
+        sha=dccd1796e3f32bfe182755f0f2ff62630311860134ab274cf691f5bec605f25f
+        version=6.7.4-1+stereo3d25
+        series=(r1034-0025-VideoStream-a-link-format-chosen-on-the-phone-is-the-transmission-s-size-and-packing.patch)
+        ours=("${series[@]}")
+        # no build dependency changes, no catalogue change
+        control=()
+        items=('A link format chosen on the phone (sbs-720, tb-720, tb-half-720, sbs-half-720) is the transmission'"'"'s size and packing: for an app that takes pictures of any size its canvas is asked of the compositor from the start and the automatic search does not run, as for a size chosen in Display Settings; the desktop keeps the screen'"'"'s mode; a size the person chooses on the headset screen'"'"'s page is sent in the format'"'"'s packing and Automatic gives the format back; an older app is unchanged (row 1034).'
+               'The steering'"'"'s ceiling is taken on the packed picture, and the person'"'"'s size and the phone'"'"'s format start without a drain hold (row 1034).')
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check

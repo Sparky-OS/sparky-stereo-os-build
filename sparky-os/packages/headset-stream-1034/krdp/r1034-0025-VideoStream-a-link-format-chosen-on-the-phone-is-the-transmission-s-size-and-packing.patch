@@ -1,0 +1,246 @@
+From 993b6dfc2ab65c3ec66952a51728546184244f84 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 11:38:26 -0300
+Subject: [PATCH] VideoStream: a link format chosen on the phone is the
+ transmission's size and packing
+
+Row 1034, continuation 20 (the main session's reading of a link format, told to
+Daniel on 2026-12-06): when the phone's app takes pictures of any size and names a
+link format, the format's canvas is asked of the compositor from the start and the
+automatic search does not run, as for a size the person chose in Display Settings;
+nothing is calibrated, kept or reused for it. The screen is still made at the
+format's capture size, so the desktop keeps the screen's mode and a new mode is
+drawn into the same canvas by one factor. A size the person chooses on the
+headset screen's page is sent as chosen, in the format's packing; Automatic gives
+the format back. An older app (one size) is unchanged.
+
+The steering's ceiling is taken on the packed picture (a half format's canvas
+is encoded at half its pixels), and the person's size and the phone's format
+start without a drain hold (they are not measured), so no "did NOT drain" line
+is logged for them.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/VideoStream.cpp | 110 +++++++++++++++++++++++++++++++++++++++-----
+ src/VideoStream.h   |   3 +-
+ 2 files changed, 101 insertions(+), 12 deletions(-)
+
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index f686a401..6ca57661 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -206,8 +206,13 @@ public:
+     // whose app takes pictures of any size, while the person's Transmission resolution on the headset screen's page is
+     // Automatic; it asks the compositor for a size through the stream (KPipeWire's size request, within the panel's
+     // bound) and never changes the desktop's resolution.
+-    enum class SearchState { Off, LeadIn, Measuring, Settled, PersonsChoice };
++    // PhonesFormat: the phone's app chose a link format (row 1034, continuation 20; the main session's reading, not Daniel's
++    // words): the format is the transmission's size and packing, asked of the compositor as the canvas, and the search
++    // does not run, as for a size the person chose in Display Settings; the desktop keeps the screen's mode.
++    enum class SearchState { Off, LeadIn, Measuring, Settled, PersonsChoice, PhonesFormat };
+     SearchState searchState = SearchState::Off;
++    bool phoneFormat = false; // the panel descriptor names a link format (version 2) and its app takes any size
++    QString phoneFormatName;
+     TransmissionSearch search;
+     bool searchNeedsStart = false;
+     QString searchWhy;
+@@ -324,6 +329,33 @@ public:
+ 
+ static constexpr int KeyFrameSeconds = 30;
+ 
++// the link format's name as the phone's panel descriptor writes it (PanelDescriptor::toJson)
++static QString linkFormatName(PanelDescriptor::LinkFormat format)
++{
++    switch (format) {
++    case PanelDescriptor::LinkFormat::Native:
++        return QStringLiteral("native");
++    case PanelDescriptor::LinkFormat::SideBySide720:
++        return QStringLiteral("sbs-720");
++    case PanelDescriptor::LinkFormat::HalfTopBottom720:
++        return QStringLiteral("tb-half-720");
++    case PanelDescriptor::LinkFormat::HalfSideBySide720:
++        return QStringLiteral("sbs-half-720");
++    case PanelDescriptor::LinkFormat::TopBottom720:
++        return QStringLiteral("tb-720");
++    }
++    return QString();
++}
++
++// the size the encoder makes of a side-by-side canvas in PACKING (KPipeWire's PipeWireProduce::encodedSize)
++static QSize packedSize(const QSize &canvas, PipeWireBaseEncodedStream::StereoPacking packing)
++{
++    if (packing == PipeWireBaseEncodedStream::StereoPacking::SideBySide || !canvas.isValid()) {
++        return canvas;
++    }
++    return QSize(canvas.width() / 2, canvas.height() * (packing == PipeWireBaseEncodedStream::StereoPacking::TopBottom ? 2 : 1));
++}
++
+ static QString encodingModeName(VideoStream::EncodingMode mode)
+ {
+     switch (mode) {
+@@ -461,9 +493,11 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+             // compositor sends the transmission size Display Settings gives the screen, never above the panel the
+             // screen was made with (its bound), so nothing is asked, unless the automatic search asks its size
+             d->encodedStream->setRequestedSize(d->panelAnySize ? d->searchRequest : d->panelStreamSize);
+-            qCInfo(KRDP).nospace() << "Stream size: " << d->panelStreamSize.width() << "x" << d->panelStreamSize.height() << ", "
+-                                   << (d->panelAnySize ? "the panel's bound; the compositor's transmission size up to it (the app takes any size)"
+-                                                       : "asked as the canvas (the app takes exactly this size)");
++            qCInfo(KRDP).nospace().noquote() << "Stream size: " << d->panelStreamSize.width() << "x" << d->panelStreamSize.height() << ", "
++                                   << (d->phoneFormat && d->searchState != Private::SearchState::PersonsChoice
++                                           ? QStringLiteral("asked as the canvas of the link format the phone chose (%1), packed as it says").arg(d->phoneFormatName)
++                                           : d->panelAnySize ? QStringLiteral("the panel's bound; the compositor's transmission size up to it (the app takes any size)")
++                                                             : QStringLiteral("asked as the canvas (the app takes exactly this size)"));
+         }
+ 
+         const auto generation = d->encoderGeneration;
+@@ -832,10 +866,16 @@ void VideoStream::setPanelDescriptor(const PanelDescriptor &panel)
+     }
+     d->panelRefreshMilliHz = panel.refreshMilliHz;
+     d->panelAnySize = panel.anySize;
++    // a link format chosen on the phone is the transmission's size and packing (row 1034, continuation 20): the
++    // screen is still made at the format's capture size, as for an older app, and the desktop keeps the screen's mode
++    d->phoneFormat = panel.splitEye && panel.anySize && panel.linkFormat != PanelDescriptor::LinkFormat::Native;
++    d->phoneFormatName = linkFormatName(panel.linkFormat);
+     if (panel.splitEye && d->panelStreamSize != panel.capturePixels()) {
+         d->panelStreamSize = panel.capturePixels();
++        // the phone's format is asked from the start; for an app that takes any size otherwise nothing is asked
++        d->searchRequest = d->phoneFormat ? d->panelStreamSize : QSize();
+         if (d->encodedStream) {
+-            d->encodedStream->setRequestedSize(d->panelAnySize ? QSize() : d->panelStreamSize);
++            d->encodedStream->setRequestedSize(d->panelAnySize ? d->searchRequest : d->panelStreamSize);
+         }
+     }
+     if (panel.splitEye && panel.anySize && !d->choice) {
+@@ -1588,9 +1628,11 @@ TransmissionWindow VideoStream::transmissionCounters() const
+     return counters;
+ }
+ 
+-void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz, const TransmissionNumbers &numbers)
++void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz, const TransmissionNumbers &numbers, bool drainFirst)
+ {
+-    if (d->encodedStream && (request != d->searchRequest || rateCapMilliHz != d->searchRateCapMilliHz) && framesInFlight() > 0) {
++    // a size the search measures starts on a drained link; the person's size and the phone's format are not measured and
++    // start at once (drainFirst false)
++    if (drainFirst && d->encodedStream && (request != d->searchRequest || rateCapMilliHz != d->searchRateCapMilliHz) && framesInFlight() > 0) {
+         // the new size starts on a drained link: the encoder waits (and its restart for the new bit rate makes no key frame
+         // of the size before), released by transmissionSearchTick
+         if (!d->drainHold) {
+@@ -1614,7 +1656,8 @@ void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMil
+     if (d->steeringOn && d->adaptiveBitrate && d->encodedStream && d->panelAnySize) {
+         // each transmission size has its own ceiling, the panel's formula on its own pixels and rate cap, and the steering
+         // judges it afresh (RateSteering::resize; ours, continuation 18)
+-        const QSize size = request.isValid() ? request : d->search.desktop().isValid() ? d->search.desktop() : d->size;
++        // on the picture the encoder makes: a half format's canvas is packed to half its pixels
++        const QSize size = packedSize(request.isValid() ? request : d->search.desktop().isValid() ? d->search.desktop() : d->size, d->packing);
+         if (size.isValid()) {
+             const quint32 milliHz = rateCapMilliHz ? std::min(rateCapMilliHz, d->requestedRefreshMilliHz.load()) : d->requestedRefreshMilliHz.load();
+             const auto ceiling = quint32(std::clamp<quint64>(quint64(size.width()) * size.height() * milliHz * 12 / 100000, 256000, 200000000));
+@@ -1638,6 +1681,10 @@ void VideoStream::startTransmissionSearch(const QString &why)
+     if (!d->choice || !d->choice->known() || !d->choice->chosen().isEmpty()) {
+         return;
+     }
++    if (d->phoneFormat) {
++        usePhoneFormat(why);
++        return;
++    }
+     if (d->calibratingText.isEmpty()) {
+         // "calibrating auto resolution" (Daniel, 2026-12-04), in the person's language from KRdp's catalogue
+         QProcess say;
+@@ -1682,8 +1729,8 @@ void VideoStream::stopTransmissionSearch(const QString &why)
+     const bool wasRunning = d->searchState == Private::SearchState::LeadIn || d->searchState == Private::SearchState::Measuring;
+     d->searchState = Private::SearchState::PersonsChoice;
+     d->calibrationReused = false;
+-    applyTransmissionStep(QSize(), 0, TransmissionNumbers::ordinary());
+-    // the person's size is not measured: it starts at once, as before
++    // the person's size is not measured: it starts at once, as before (a drain a search step began is released)
++    applyTransmissionStep(QSize(), 0, TransmissionNumbers::ordinary(), false);
+     d->drainHoldSinceMs -= Private::DrainWaitMs;
+     releaseDrainHold(d->searchClock.elapsed());
+     // the person chose the size: nothing is left to tell about the automatic one
+@@ -1698,6 +1745,41 @@ void VideoStream::stopTransmissionSearch(const QString &why)
+     qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: %1 (%2)").arg(wasRunning ? QStringLiteral("stopped") : QStringLiteral("not run"), why);
+ }
+ 
++// Row 1034, continuation 20 (the main session's reading, told to Daniel on 2026-12-06, not his words): a link format chosen
++// on the phone is the transmission's size and packing. It stops the search as a size the person chose in Display Settings
++// does; nothing is calibrated, kept or reused for it. The compositor draws the screen's mode into the format's canvas by
++// one factor (the desktop keeps its own resolution) and KPipeWire packs it as the format says. A size the person then
++// chooses on the headset screen's page is sent as they chose it, in the format's packing; Automatic gives the format back.
++void VideoStream::usePhoneFormat(const QString &why)
++{
++    const bool wasSearching = d->searchState == Private::SearchState::LeadIn || d->searchState == Private::SearchState::Measuring
++        || d->searchState == Private::SearchState::Settled;
++    d->searchState = Private::SearchState::PhonesFormat;
++    d->calibrationReused = false;
++    if (d->searchRequest != d->panelStreamSize || d->searchRateCapMilliHz != 0) {
++        applyTransmissionStep(d->panelStreamSize, 0, TransmissionNumbers::ordinary(), false);
++    }
++    // the phone's choice is not measured: it starts at once (a drain a search step began is released)
++    d->drainHoldSinceMs -= Private::DrainWaitMs;
++    releaseDrainHold(d->searchClock.elapsed());
++    // nothing is left to tell about an automatic size
++    QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
++                            {QStringLiteral("clear"), QStringLiteral("--person"), QStringLiteral("krdp"), QStringLiteral("transmission-resolution")});
++    if (d->headsetChannel) {
++        d->headsetChannel->setMeasuring(false);
++    }
++    if (d->osd) {
++        d->osd->hide();
++    }
++    const QSize sent = packedSize(d->panelStreamSize, d->packing);
++    qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: %1 (%2): the phone chose the link format %3, so the transmission is its %4x%5 canvas sent as %6x%7, and the desktop keeps the screen's mode")
++                                  .arg(wasSearching ? QStringLiteral("stopped") : QStringLiteral("not run"), why, d->phoneFormatName)
++                                  .arg(d->panelStreamSize.width())
++                                  .arg(d->panelStreamSize.height())
++                                  .arg(sent.width())
++                                  .arg(sent.height());
++}
++
+ void VideoStream::onTransmissionChoiceChanged()
+ {
+     if (!d->choice->known()) {
+@@ -1712,6 +1794,9 @@ void VideoStream::onTransmissionChoiceChanged()
+     }
+     if (d->searchState == Private::SearchState::PersonsChoice) {
+         startTransmissionSearch(QStringLiteral("the person chose Automatic"));
++    } else if (d->searchState == Private::SearchState::PhonesFormat) {
++        // a new mode of the screen is drawn into the same canvas: the format stays
++        return;
+     } else if (d->searchState != Private::SearchState::Off && d->choice->mode() != d->lastSearchedMode) {
+         startTransmissionSearch(QStringLiteral("the screen's mode changed to %1").arg(d->choice->mode()));
+     }
+@@ -1773,7 +1858,9 @@ void VideoStream::transmissionSearchTick()
+     case Private::SearchState::Off:
+         // the search begins once the phone acknowledged a first picture
+         if (streaming && d->choice && d->choice->known() && d->size.isValid() && transmissionCounters().shown > 0) {
+-            if (d->choice->chosen().isEmpty()) {
++            if (d->choice->chosen().isEmpty() && d->phoneFormat) {
++                usePhoneFormat(QStringLiteral("the stream started"));
++            } else if (d->choice->chosen().isEmpty()) {
+                 if (!reuseCalibration()) {
+                     startTransmissionSearch(QStringLiteral("the stream started"));
+                 }
+@@ -1918,6 +2005,7 @@ void VideoStream::transmissionSearchTick()
+     }
+     case Private::SearchState::Settled:
+     case Private::SearchState::PersonsChoice:
++    case Private::SearchState::PhonesFormat:
+         return;
+     }
+ }
+diff --git a/src/VideoStream.h b/src/VideoStream.h
+index ee9ba6f3..47cf2d36 100644
+--- a/src/VideoStream.h
++++ b/src/VideoStream.h
+@@ -121,9 +121,10 @@ private:
+     void updateInFlightWindow();
+     void updateBackpressure();
+     TransmissionWindow transmissionCounters() const;
+-    void applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz, const TransmissionNumbers &numbers);
++    void applyTransmissionStep(const QSize &request, quint32 rateCapMilliHz, const TransmissionNumbers &numbers, bool drainFirst = true);
+     void startTransmissionSearch(const QString &why);
+     void stopTransmissionSearch(const QString &why);
++    void usePhoneFormat(const QString &why);
+     bool reuseCalibration();
+     void keepCalibration();
+     void tellTransmission(bool held, const QSize &sent, const QSize &desktop, double rate);
