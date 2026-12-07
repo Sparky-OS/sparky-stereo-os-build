@@ -49,3 +49,4 @@ LOCAL55="ALSA 音序器不可用。PipeWire MIDI 仍然可用；仅使用 ALSA �
 LOCAL56="%s 需要您自己的 MT-32 控制 ROM 和 PCM ROM。请在其 ROM 设置中添加；本发行版不提供或下载这些 ROM。"
 LOCAL57="  %s：%s Hz，%s（已记住：这台显示器现在没有连接，这些值是在它连接时读取的）"
 LOCAL58="  %s：现在没有连接显示器，所以这里还没有采样率；连接显示器后会读取。"
+LOCAL59="耳机环绕声无法启动：未安装 PipeWire 的 SOFA 插件，因此多声道音频不会为耳机渲染。请安装：sudo apt install %s"
