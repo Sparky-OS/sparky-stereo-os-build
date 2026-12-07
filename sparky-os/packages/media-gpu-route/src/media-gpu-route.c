@@ -476,10 +476,12 @@ static int decoder_said(const struct media_gpu_video *video, enum media_gpu_fram
     if (video->rgb || video->components != 3 || video->bits < 8 || video->bits > 12)
         return no_gpu(video, text, size, none);
     char message[1024];
-    if (frames == MEDIA_GPU_FRAMES_COPY) {
+    {
         /* The players' GPU is found without opening any GPU and asked first; another GPU is opened only when it
          * cannot decode the video and the person allows Decode on another GPU (0.2.5): a film the players' GPU
-         * decodes wakes no other GPU. */
+         * decodes wakes no other GPU. Since 0.2.7 a caller that imports the decoded surfaces asks the same way: its
+         * renderer is on the players' GPU, which the session started it on (Qt Multimedia's players had every GPU
+         * opened through the graphics stack's list, media_gpu_routes). */
         struct media_gpu_card *cards = NULL;
         int count = media_gpu_cards(&cards);
         int index = players_card(cards, count, text, size);
@@ -504,6 +506,12 @@ static int decoder_said(const struct media_gpu_video *video, enum media_gpu_fram
                 say(text, size, message);
                 /* a driver that does not answer is never taken for "decodes it", nor for another GPU's turn */
                 return supported == 0 ? 0 : -2;
+            }
+            /* another GPU's surfaces cannot be imported by a renderer on the players' GPU: they are copied, which
+             * the person may have turned off (0.2.7) */
+            if (frames == MEDIA_GPU_FRAMES_IMPORT && !media_gpu_route_copy_back()) {
+                say(text, size, media_gpu_route_copy_back_off_text());
+                return 0;
             }
             struct media_gpu_route *routes = NULL;
             int listed = media_gpu_routes(&routes);
@@ -544,6 +552,17 @@ static int decoder_said(const struct media_gpu_video *video, enum media_gpu_fram
     }
     free(routes);
     return unknown || !count ? -1 : no_gpu(video, text, size, none);
+}
+
+int media_gpu_route_gpus(uint32_t vendor_id)
+{
+    struct media_gpu_card *cards = NULL;
+    int count = media_gpu_cards(&cards);
+    int found = 0;
+    for (int i = 0; i < count; i++)
+        found += !vendor_id || cards[i].route.vendor_id == vendor_id;
+    free(cards);
+    return found;
 }
 
 int media_gpu_route_decoder_said(const struct media_gpu_video *video, enum media_gpu_frames frames,

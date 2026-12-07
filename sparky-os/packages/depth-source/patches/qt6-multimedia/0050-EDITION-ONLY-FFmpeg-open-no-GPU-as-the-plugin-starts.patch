@@ -1,0 +1,187 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 23:59:00 +0000
+Subject: [PATCH] EDITION ONLY: FFmpeg: open no GPU as the plugin starts; decode on the players' GPU
+
+On a computer with two GPUs, a player on Qt Multimedia held the other GPU's
+device files from its start, also for a video it decoded on the GPU chosen
+for players, and kept that GPU awake (a notebook's second GPU sleeps until
+something opens it). The plugin's list of hardware device types created a
+device of each type to check it (CUDA and VDPAU on the NVIDIA GPU, Vulkan on
+every GPU), which QTBUG-130591 reported in 2024 (closed as out of scope).
+
+Where media-gpu-route is present, the check answers from the GPUs the kernel
+lists, which the library reads from sysfs without opening any
+(media_gpu_route_gpus, 0.2.7); types it does not know keep Qt's own check.
+A device is created when a video needs it: the route library's answer first
+(since 0.2.7 the players' GPU first for a caller that imports the surfaces);
+otherwise each type on the GPU players use (VA-API and DRM on its render
+node, CUDA and VDPAU when it is NVIDIA), and a type that cannot be put there
+only where Decode on another GPU and copying back are both allowed, which is
+logged. The GPU players use is asked when the first video is opened, from
+media_gpu_route_players (sysfs and the Graphics page) instead of
+media_gpu_route_default (Vulkan's list, which opens every GPU). With no GPU
+chosen (no page, no launch choice) Qt's own devices stay. A person's
+QT_FFMPEG_DECODING_HW_DEVICE_TYPES is kept as given. Encoders keep every type.
+
+Bug: https://bugreports.qt.io/browse/QTBUG-130591
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+--- a/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
++++ b/src/plugins/multimedia/ffmpeg/qffmpeghwaccel.cpp
+@@ -116,6 +116,30 @@
+     return true;
+ }
+ 
++#if defined(Q_OS_LINUX) && defined(HAVE_MEDIA_GPU_ROUTE)
++// EDITION ONLY: whether a GPU of this computer drives a device of this type, from the GPUs the kernel lists
++// (media-gpu-route reads them from sysfs and opens none). Creating a device of each type to check it, as
++// checkHwType() does, opens the NVIDIA GPU for CUDA and VDPAU and every GPU for Vulkan as the plugin starts,
++// and keeps a GPU the player never uses awake (QTBUG-130591). The device is created when a video or a
++// recording needs it, on the GPU media-gpu-route names for players. Other types keep Qt's own check.
++static std::optional<bool> gpuDrivesHwType(AVHWDeviceType type)
++{
++    switch (type) {
++    case AV_HWDEVICE_TYPE_CUDA:
++    case AV_HWDEVICE_TYPE_VDPAU: // libvdpau under Xwayland loads NVIDIA's driver
++        return media_gpu_route_gpus(0x10de) > 0;
++    case AV_HWDEVICE_TYPE_QSV:
++        return media_gpu_route_gpus(0x8086) > 0;
++    case AV_HWDEVICE_TYPE_VAAPI:
++    case AV_HWDEVICE_TYPE_DRM:
++    case AV_HWDEVICE_TYPE_VULKAN:
++        return media_gpu_route_gpus(0) > 0;
++    default:
++        return std::nullopt;
++    }
++}
++#endif
++
+ static bool checkHwType(AVHWDeviceType type)
+ {
+     const auto deviceName = av_hwdevice_get_type_name(type);
+@@ -143,6 +167,11 @@
+         type == AV_HWDEVICE_TYPE_DXVA2)
+         return true; // Don't waste time; it's expected to work fine if the precheck is OK
+ 
++#if defined(Q_OS_LINUX) && defined(HAVE_MEDIA_GPU_ROUTE)
++    if (const auto driven = gpuDrivesHwType(type))
++        return *driven;
++#endif
++
+     QScopedValueRollback rollback(FFmpegLogsEnabledInThread);
+     FFmpegLogsEnabledInThread = false;
+ 
+@@ -150,11 +179,18 @@
+ }
+ 
+ #ifdef HAVE_MEDIA_GPU_ROUTE
++// EDITION ONLY: the GPU players use (one chosen at launch, else the Graphics page's), found without opening
++// any GPU; none chosen keeps the window system's own devices. Asked when the first video is opened, not as
++// the plugin starts.
+ static const media_gpu_route &decoderGpuRoute()
+ {
+     static const auto route = [] {
+         media_gpu_route result{};
+-        media_gpu_route_default(&result);
++        char text[1024];
++        if (media_gpu_route_players(&result, text, sizeof(text)) <= 0)
++            result = {};
++        if (text[0])
++            qCWarning(qLHWAccel) << text;
+         return result;
+     }();
+     return route;
+@@ -249,7 +285,22 @@
+         }
+     }
+ #endif
+-    for (auto type : decodingDeviceTypes()) {
++    auto types = decodingDeviceTypes();
++#ifdef HAVE_MEDIA_GPU_ROUTE
++    // EDITION ONLY: each device on the GPU players use; a type that cannot be put there is tried after them,
++    // on its own default GPU, only where the person allows decoding on another GPU and copying back (its
++    // pictures reach the players' GPU as a copy), and that is said. A person's own list of types is kept as given.
++    const auto &route = decoderGpuRoute();
++    const bool personsTypes = qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES");
++    if (route.vendor_id && !personsTypes) {
++        const auto preferred = route.vendor_id == 0x10de ? AV_HWDEVICE_TYPE_CUDA : AV_HWDEVICE_TYPE_VAAPI;
++        auto found = std::find(types.begin(), types.end(), preferred);
++        if (found != types.end())
++            std::rotate(types.begin(), found, std::next(found));
++    }
++    std::vector<AVHWDeviceType> elsewhere;
++#endif
++    for (auto type : types) {
+         const std::optional<Codec> codec = findAVDecoder(id, pixelFormatForHwDevice(type));
+ 
+         if (!codec)
+@@ -260,9 +311,16 @@
+ 
+         const char *device = nullptr;
+ #ifdef HAVE_MEDIA_GPU_ROUTE
+-        const auto &route = decoderGpuRoute();
+-        if (type == AV_HWDEVICE_TYPE_VAAPI && route.vendor_id && route.vendor_id != 0x10de)
+-            device = route.render_node;
++        if (route.vendor_id) {
++            const bool nvidia = route.vendor_id == 0x10de;
++            if (type == AV_HWDEVICE_TYPE_VAAPI || type == AV_HWDEVICE_TYPE_DRM) {
++                device = route.render_node;
++            } else if (!((type == AV_HWDEVICE_TYPE_CUDA || type == AV_HWDEVICE_TYPE_VDPAU) && nvidia)
++                       && !personsTypes) {
++                elsewhere.push_back(type);
++                continue;
++            }
++        }
+ #endif
+         HWAccelUPtr hwAccel = create(type, device);
+ 
+@@ -273,6 +331,25 @@
+ 
+         return { codec, std::move(hwAccel) };
+     }
++#ifdef HAVE_MEDIA_GPU_ROUTE
++    if (!elsewhere.empty() && media_gpu_route_other_gpu() && media_gpu_route_copy_back()) {
++        for (auto type : elsewhere) {
++            const std::optional<Codec> codec = findAVDecoder(id, pixelFormatForHwDevice(type));
++            if (!codec)
++                continue;
++            if (HWAccelUPtr hwAccel = create(type)) {
++                qCWarning(qLHWAccel) << "The GPU chosen for players," << route.name
++                                     << "did not take this video in hardware, so it is decoded through" << type
++                                     << "on another GPU, as Decode on another GPU allows";
++                return { codec, std::move(hwAccel) };
++            }
++        }
++    } else if (!elsewhere.empty()) {
++        qCWarning(qLHWAccel) << "Not decoding through" << elsewhere.size()
++                             << "hardware device types of another GPU than the one chosen for players,"
++                             << route.name << ": Decode on another GPU or copying back is turned off";
++    }
++#endif
+ 
+     qCDebug(qLHWAccel) << "No hw acceleration found for codec id" << id;
+ 
+@@ -425,19 +502,9 @@
+ 
+ const std::vector<AVHWDeviceType> &HWAccel::decodingDeviceTypes()
+ {
+-    static const auto result = [] {
+-        auto types = deviceTypes("QT_FFMPEG_DECODING_HW_DEVICE_TYPES");
+-#ifdef HAVE_MEDIA_GPU_ROUTE
+-        if (!qEnvironmentVariableIsSet("QT_FFMPEG_DECODING_HW_DEVICE_TYPES")) {
+-            const auto &route = decoderGpuRoute();
+-            const auto preferred = route.vendor_id == 0x10de ? AV_HWDEVICE_TYPE_CUDA : AV_HWDEVICE_TYPE_VAAPI;
+-            auto found = std::find(types.begin(), types.end(), preferred);
+-            if (route.vendor_id && found != types.end())
+-                std::rotate(types.begin(), found, std::next(found));
+-        }
+-#endif
+-        return types;
+-    }();
++    // EDITION ONLY: the GPU players use orders the types when a video is opened (findDecoderWithHwAccel),
++    // not here, which runs as the plugin starts
++    static const auto result = deviceTypes("QT_FFMPEG_DECODING_HW_DEVICE_TYPES");
+     return result;
+ }
+ 
