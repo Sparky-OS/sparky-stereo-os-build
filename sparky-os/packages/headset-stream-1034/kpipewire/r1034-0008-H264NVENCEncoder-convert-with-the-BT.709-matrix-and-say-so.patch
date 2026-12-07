@@ -1,0 +1,80 @@
+From da9896c5b204905a135b64626f0b0e3719e05c89 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 6 Dec 2026 23:52:33 -0300
+Subject: [PATCH] H264NVENCEncoder: convert with the BT.709 matrix and say so
+
+The NVENC H.264 graph converted the desktop with swscale's default matrix
+for RGB, BT.601, and marked no colour in the stream, while the
+receivers convert H.264 with full-range BT.709 ([MS-RDPEGFX] 3.3.8.3.1:
+"The forward transformation from ARGB to AYUV is based on full-range
+BT.709"; FreeRDP's YUV2R, YUV2G and YUV2B). Every coloured pixel arrived
+shifted: a source pixel 146, 52, 93 came out 152, 64, 92, and the
+accepted artifact measure counted 23.5 % of a panning desktop's blocks,
+and of a still one, at any profile or rate control.
+
+The graph is now the one the software H.264 and the HEVC encoders use,
+scale with out_color_matrix=bt709 before the format, and the stream says
+BT.709 with the desktop's gamma 2.2 and the asked range, as the HEVC
+encoder does. With the same Baseline, VBR, quantiser ceiling of 30 and
+bit rate the desktop scores 0.02 %, film 0 %, a game picture 0.6 %.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/TestEncoder.cpp | 7 +++++++
+ src/h264nvencencoder.cpp  | 8 +++++++-
+ 2 files changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/autotests/TestEncoder.cpp b/autotests/TestEncoder.cpp
+index 0e42987..c261862 100644
+--- a/autotests/TestEncoder.cpp
++++ b/autotests/TestEncoder.cpp
+@@ -733,6 +733,7 @@ private Q_SLOTS:
+         public:
+             using H264NVENCEncoder::H264NVENCEncoder;
+             using H264NVENCEncoder::buildEncodingOptions;
++            using H264NVENCEncoder::m_filterGraphToParse;
+         };
+         TestProduce produce({59940, 1000});
+         InspectableNvenc encoder(Encoder::H264Profile::Baseline, &produce);
+@@ -757,6 +758,12 @@ private Q_SLOTS:
+         QCOMPARE(context->max_b_frames, 0);
+         QCOMPARE(av_cmp_q(context->framerate, AVRational{2997, 50}), 0);
+         QCOMPARE(av_cmp_q(context->time_base, AVRational{1, 1000}), 0);
++        // The receivers convert H.264 with full-range BT.709 ([MS-RDPEGFX] 3.3.8.3.1); swscale's default for RGB is BT.601.
++        QVERIFY2(encoder.m_filterGraphToParse.contains(QLatin1String("out_color_matrix=bt709")), qPrintable(encoder.m_filterGraphToParse));
++        QVERIFY(encoder.m_filterGraphToParse.indexOf(QLatin1String("out_color_matrix")) < encoder.m_filterGraphToParse.indexOf(QLatin1String("format=yuv420p")));
++        QCOMPARE(context->colorspace, AVCOL_SPC_BT709);
++        QCOMPARE(context->color_primaries, AVCOL_PRI_BT709);
++        QCOMPARE(context->color_trc, AVCOL_TRC_GAMMA22);
+         qInfo() << "NVENC device initialization available:" << available;
+     }
+ 
+diff --git a/src/h264nvencencoder.cpp b/src/h264nvencencoder.cpp
+index 361f898..ed95508 100644
+--- a/src/h264nvencencoder.cpp
++++ b/src/h264nvencencoder.cpp
+@@ -27,7 +27,9 @@ bool H264NVENCEncoder::initialize(const QSize &size)
+         return false;
+     }
+     const auto range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? u"full"_s : u"limited"_s;
+-    m_filterGraphToParse = u"format=yuv420p,pad=ceil(iw/2)*2:ceil(ih/2)*2,scale=out_range=%1"_s.arg(range);
++    // The BT.709 matrix, as the software H.264 and the HEVC graphs name it: swscale's default for RGB is BT.601, and the
++    // receivers convert with BT.709 ([MS-RDPEGFX] 3.3.8.3.1: "full-range BT.709"), so every colour arrived shifted.
++    m_filterGraphToParse = u"scale=out_range=%1:out_color_matrix=bt709,format=yuv420p,pad=ceil(iw/2)*2:ceil(ih/2)*2"_s.arg(range);
+     if (!createFilterGraph(size)) {
+         return false;
+     }
+@@ -38,6 +40,10 @@ bool H264NVENCEncoder::initialize(const QSize &size)
+     m_avCodecContext->width = (m_produce->encodedSize(size).width() + 1) & ~1;
+     m_avCodecContext->height = (m_produce->encodedSize(size).height() + 1) & ~1;
+     m_avCodecContext->pix_fmt = AV_PIX_FMT_YUV420P;
++    m_avCodecContext->colorspace = AVCOL_SPC_BT709;
++    m_avCodecContext->color_primaries = AVCOL_PRI_BT709;
++    m_avCodecContext->color_trc = AVCOL_TRC_GAMMA22; // swscale keeps the desktop's gamma 2.2
++    m_avCodecContext->color_range = m_colorRange == PipeWireBaseEncodedStream::ColorRange::Full ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+     m_avCodecContext->time_base = {1, 1000};
+     const auto rate = m_produce->maxFramerate();
+     m_avCodecContext->framerate = {int(rate.numerator), int(rate.denominator)};
+-- 
+2.53.0
+
