@@ -32,4 +32,9 @@ The joined tree builds and passes KRdp's 14 tests with GCC 16.2.0 (`QT_QPA_PLATF
     SOURCE=... SPARKY_BUILD_IMAGE=... BUILD_NAME_PREFIX=... build.sh WORK OUT PREVIOUS_DEBS REPO ARCHIVE EXTRA SIBLINGS PREVIOUS_SIBLINGS
 
 SOURCE_DATE_EPOCH is the last commit touching this folder. KPipeWire is built first: KRdp's build installs its +13 from EXTRA and offers it to the link gate as a sibling, with the published +11 as the previous sibling.
+Continuation 14 (`NEXT=17` for KPipeWire on the staged +16, `NEXT=19` for KRdp on the staged +18):
+
+- KPipeWire `r1034-0008`: NVENC's H.264 graph converts with the BT.709 matrix the receivers use and marks it ([MS-RDPEGFX] 3.3.8.3.1); before, swscale's BT.601 shifted every colour (trap 37 of skill 3d-to-vr's headset-stream-quality.md).
+- KRdp `r1034-0007`: the headset channel logs the acknowledgement's age and the frames in flight once a second; `r1034-0008`: its window aims at the panel's refresh and grows only while it raises the rate (trap 36). Upstream's b1353b8 (Shouvik Kar) was read as the lead; the channel cannot measure the producer upstream of its own window, so the form is ours.
+
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.

@@ -9,6 +9,8 @@
 # KRdp NEXT=17: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d16.
 # KPipeWire NEXT=16: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d15 (stage folder kpipewire15).
 # KRdp NEXT=18: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d17 (stage folder krdp17).
+# KRdp NEXT=19: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d18 (stage folder krdp18).
+# KPipeWire NEXT=17: BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d16 (stage folder kpipewire16).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -107,6 +109,26 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         catalogue_add=1
         items=('When the encoder gets no picture, make the stream again once and tell the person; a second stop within 30 s ends the session with the reason, never a still picture (row 1034).'
                'Depend on KPipeWire +stereo3d16 (row 1034).')
+        ;;
+    kpipewire:17)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d16.dsc"
+        sha=8d3b1f2606d7e2fb8ef015e60899af49e38c5db27e6c48eacc0e3e9d1bfda9ca
+        version=6.7.4-1+stereo3d17
+        series=(r1034-0008-H264NVENCEncoder-convert-with-the-BT.709-matrix-and-say-so.patch)
+        ours=("${series[@]}")
+        control=()
+        items=('Convert the desktop for NVENC'"'"'s H.264 with the BT.709 matrix the receivers use ([MS-RDPEGFX] 3.3.8.3.1) and mark it in the stream; with swscale'"'"'s BT.601 every colour arrived shifted (row 1034).')
+        ;;
+    krdp:19)
+        dsc="$base/krdp_6.7.4-1+stereo3d18.dsc"
+        sha=772b348d84603c630ad3ecc65e9c296b8132361cd0942a5a6200927fcec58954
+        version=6.7.4-1+stereo3d19
+        series=(r1034-0007-HeadsetChannel-log-the-acknowledgement-s-age-and-the-frames-in-flight.patch
+                r1034-0008-HeadsetChannel-grow-the-window-only-while-it-raises-the-rate.patch)
+        ours=("${series[@]}")
+        control=()
+        items=('Keep as many headset frames unacknowledged as raise the rate: a window aimed at the panel'"'"'s refresh, sized from the round trip, kept only while it brings more frames, so a far link holds 60 a second and a slow phone or link is not given frames that only wait (row 1034).'
+               'Log the acknowledgement'"'"'s age and the frames in flight once a second (row 1034).')
         ;;
     *) exit 2 ;;
 esac
