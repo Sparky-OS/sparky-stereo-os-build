@@ -96,6 +96,30 @@ if [ "${AV1:-}" = 1 ]; then
 	check "AV1, Decode on another GPU off: software" "$(av1 MEDIA_GPU_ROUTE_OTHER_GPU=false)" "result=software"
 	check "AV1, Decode on another GPU off: said" "$(grep -c 'cannot decode this video in hardware' "$T/av1-err")" 1
 fi
+# Players on NVIDIA as the page launches them (0.2.11): the launch environment selects NVIDIA's Vulkan driver alone, so
+# the graphics stack's list holds no other GPU, and the other GPUs come from the kernel's list. A video the NVIDIA GPU
+# cannot decode opens the other GPU to ask it (0.2.10 never asked it); one it decodes opens no other GPU.
+nv= other=
+for node in $nodes; do if [ "$(vendor_of "$node")" = 10de ]; then nv=$node; else other=$node; fi; done
+if [ -n "$nv" ] && [ -n "$other" ] && [ -n "$STRACE" ]; then
+	launched=(/usr/bin/env 'VK_LOADER_DRIVERS_SELECT=*nvidia*' __NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia)
+	rm -rf "$T/bin"
+	fake "echo $nv"
+	unable=
+	for video in "h264 110 10" "hevc 1 12" "vp9 2 12"; do
+		if [ "$(run MEDIA_GPU_ROUTE_COPY_BACK=true MEDIA_GPU_ROUTE_OTHER_GPU=false "${launched[@]}" "$QUERY" --decoder $video 1920x1080 copy 2>/dev/null)" = result=software ]; then
+			unable=$video
+			break
+		fi
+	done
+	check "players on NVIDIA as launched: a video it decodes opens no other GPU" "$(others_opened "$nv" "${launched[@]}" "$QUERY" --decoder h264 100 8 1920x1080 copy)" ""
+	if [ -n "$unable" ]; then
+		check "players on NVIDIA as launched: a video it cannot decode ($unable) asks $other" "$(others_opened "$nv" "${launched[@]}" "$QUERY" --decoder $unable 1920x1080 copy)" "$other "
+		check "players on NVIDIA as launched: that video is answered, never unknown" "$(run MEDIA_GPU_ROUTE_COPY_BACK=true "${launched[@]}" "$QUERY" --decoder $unable 1920x1080 copy 2>/dev/null | grep -c -E '^result=(software no-gpu|hardware .*)$')" 1
+	else
+		echo "SKIP: no video the NVIDIA GPU here cannot decode among the cases"
+	fi
+fi
 fake "echo $last"
 check "copying back not allowed: software, and the page is not asked" "$(run MEDIA_GPU_ROUTE_COPY_BACK=false "$QUERY" --decoder h264 100 8 1920x1080 copy):$(cat "$T/asked" 2>/dev/null)" "result=software:"
 # a GPU chosen at launch is more specific than the page: the page is not asked which GPU players use (it may be asked
