@@ -1,0 +1,190 @@
+From 702a1c0e33d709294ae56cca4059c1c0424841bc Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 03:02:42 -0300
+Subject: [PATCH 3/3] HeadsetChannel: while the transmission search measures,
+ the window is the round trip's size
+
+The headset channel's window starts at two frames and grows only by tries judged
+once a second (trap 36), so a 2 s calibration window right after the stream's
+start, or after a size change, measured the window's own ramp: two frames over a
+round trip of about 35 ms hold the stream near 57 a second whatever the link
+carries. While KRdp's search measures, the window is the smoothed round trip's
+own size and one frame more (never more than 100 ms of frames); when the search
+settles or stops it starts again from its minimum and is judged as before.
+
+Row 1034, milestone 3.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/HeadsetWindowTest.cpp | 21 +++++++++++++++++++++
+ src/HeadsetChannel.cpp          | 17 ++++++++++++++++-
+ src/HeadsetChannel.h            |  5 +++++
+ src/HeadsetWindow_p.h           | 28 ++++++++++++++++++++++++++++
+ src/VideoStream.cpp             |  9 +++++++++
+ 5 files changed, 79 insertions(+), 1 deletion(-)
+
+diff --git a/autotests/HeadsetWindowTest.cpp b/autotests/HeadsetWindowTest.cpp
+index 9a82daa8..d2244340 100644
+--- a/autotests/HeadsetWindowTest.cpp
++++ b/autotests/HeadsetWindowTest.cpp
+@@ -156,6 +156,27 @@ private Q_SLOTS:
+         QCOMPARE(window.second(60, 60), 2);
+         QCOMPARE(window.second(0, 0), 2);
+     }
++
++    void measuringIsTheRoundTripsOwnSize()
++    {
++        // row 1034, milestone 3: while the search measures, the round trip's own size and one frame more, from the start
++        HeadsetWindow window;
++        QCOMPARE(window.measuring(60), HeadsetWindow::Minimum + 1);
++        for (int i = 0; i < 20; ++i) {
++            window.acknowledged(35);
++        }
++        QCOMPARE(window.measuring(60), 4); // ceil(60 x 0.035) + 1
++        for (int i = 0; i < 60; ++i) {
++            window.acknowledged(200);
++        }
++        QCOMPARE(window.measuring(60), 6); // never more than 100 ms of frames
++        QCOMPARE(window.measuring(30), HeadsetWindow::Minimum + 1); // a 30 Hz stream: 3 frames is the cap's floor
++        window.restart();
++        QCOMPARE(window.allowance(), HeadsetWindow::Minimum);
++        // judged as before after the restart: its first two seconds are not
++        QCOMPARE(window.second(20, 60), HeadsetWindow::Minimum);
++        QCOMPARE(window.second(20, 60), HeadsetWindow::Minimum);
++    }
+ };
+ 
+ QTEST_GUILESS_MAIN(HeadsetWindowTest)
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index b496f9c5..2041b398 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -299,6 +299,11 @@ void HeadsetChannel::setWindowAim(quint32 milliHz)
+     m_aimMilliHz.store(milliHz, std::memory_order_relaxed);
+ }
+ 
++void HeadsetChannel::setMeasuring(bool measuring)
++{
++    m_measuring.store(measuring, std::memory_order_relaxed);
++}
++
+ void HeadsetChannel::report(qint64 now)
+ {
+     m_reportInFlightMax = std::max(m_reportInFlightMax, m_sent - m_acked);
+@@ -318,7 +323,17 @@ void HeadsetChannel::report(qint64 now)
+     };
+     const quint32 inForce = m_allowance;
+     const quint32 aim = m_aimMilliHz.load(std::memory_order_relaxed);
+-    m_allowance = quint32(m_window.second(m_reportAcks * 1e9 / double(now - m_reportAt), (aim && aim < m_rate ? aim : m_rate) / 1000.0));
++    const double aimHz = (aim && aim < m_rate ? aim : m_rate) / 1000.0;
++    const bool measuring = m_measuring.load(std::memory_order_relaxed);
++    if (measuring) {
++        m_allowance = quint32(m_window.measuring(aimHz));
++    } else {
++        if (m_wasMeasuring) {
++            m_window.restart();
++        }
++        m_allowance = quint32(m_window.second(m_reportAcks * 1e9 / double(now - m_reportAt), aimHz));
++    }
++    m_wasMeasuring = measuring;
+     qCDebug(KRDP).noquote() << QStringLiteral("Headset video window: sent %1 in %2 ms, acknowledged %3 after %4 ms on average (at most %5), oldest unacknowledged at most %6 ms, at most %7 in flight, allowance %8, next %9")
+                                    .arg(m_sent - m_reportSentFrom)
+                                    .arg(ms(double(now - m_reportAt) / 1e6))
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index 84d351f5..6f009d89 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -32,6 +32,9 @@ public:
+     // the transmission search; and the rate the window aims at when the stream is held below the panel's refresh.
+     quint64 acknowledgedTotal() const;
+     void setWindowAim(quint32 milliHz);
++    // While the transmission search measures, the window is the round trip's own size (HeadsetWindow::measuring); when it
++    // ends, the window starts again from its minimum.
++    void setMeasuring(bool measuring);
+ Q_SIGNALS:
+     void hevcRequested(bool enabled);
+     void backpressure(bool paused);
+@@ -77,5 +80,7 @@ private:
+     quint32 m_allowance = HeadsetWindow::Minimum;
+     std::atomic<quint64> m_acknowledgedTotal = 0;
+     std::atomic<quint32> m_aimMilliHz = 0;
++    std::atomic<bool> m_measuring = false;
++    bool m_wasMeasuring = false;
+ };
+ } // namespace KRdp
+diff --git a/src/HeadsetWindow_p.h b/src/HeadsetWindow_p.h
+index cd96742f..336ba710 100644
+--- a/src/HeadsetWindow_p.h
++++ b/src/HeadsetWindow_p.h
+@@ -95,6 +95,34 @@ public:
+         return m_allowance;
+     }
+ 
++    // Row 1034, milestone 3: while the transmission search measures a size, the window is the round trip's own size and one
++    // frame more, so the search measures the link and the phone rather than this window's growth from its minimum (a
++    // window of two frames over a round trip of 35 ms holds a stream near 57 a second whatever the link carries). Ours, not
++    // Daniel's words. Called once a second while it measures.
++    int measuring(double refreshHz)
++    {
++        refreshHz = std::max(1.0, refreshHz);
++        const int cap = std::max(Minimum + 1, int(std::ceil(refreshHz * 0.1)));
++        m_allowance = std::clamp(int(std::ceil(refreshHz * m_smoothedMs / 1000.0)) + 1, Minimum + 1, cap);
++        m_tried = Try::None;
++        m_holdSeconds = 0;
++        m_holdNext = 5;
++        m_growDidNotPay = false;
++        m_warmup = 0;
++        return m_allowance;
++    }
++
++    // After the search: the window starts again from its minimum and is judged as before (the first two seconds not).
++    void restart()
++    {
++        m_allowance = Minimum;
++        m_tried = Try::None;
++        m_holdSeconds = 0;
++        m_holdNext = 5;
++        m_growDidNotPay = false;
++        m_warmup = 2;
++    }
++
+     double smoothedMs() const
+     {
+         return m_smoothedMs;
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 4de15115..7adc70e5 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -1438,6 +1438,9 @@ void VideoStream::startTransmissionSearch(const QString &why)
+         }
+     }
+     d->osd->show(d->panelOutputName, d->calibratingText);
++    if (d->headsetChannel) {
++        d->headsetChannel->setMeasuring(true);
++    }
+     qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: calibrating (%1): the desktop's own size first").arg(why);
+ }
+ 
+@@ -1446,6 +1449,9 @@ void VideoStream::stopTransmissionSearch(const QString &why)
+     const bool wasRunning = d->searchState == Private::SearchState::LeadIn || d->searchState == Private::SearchState::Measuring;
+     d->searchState = Private::SearchState::PersonsChoice;
+     applyTransmissionStep(QSize(), 0);
++    if (d->headsetChannel) {
++        d->headsetChannel->setMeasuring(false);
++    }
+     if (d->osd) {
+         d->osd->hide();
+     }
+@@ -1543,6 +1549,9 @@ void VideoStream::transmissionSearchTick()
+             if (d->osd) {
+                 d->osd->hide();
+             }
++            if (d->headsetChannel) {
++                d->headsetChannel->setMeasuring(false);
++            }
+             qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: settled at %1x%2 at up to %3 a second (numbers %4, %5) after %6 windows in %7 s; the desktop's picture %8x%9 %10")
+                                           .arg(next.size.width())
+                                           .arg(next.size.height())
+-- 
+2.53.0
+

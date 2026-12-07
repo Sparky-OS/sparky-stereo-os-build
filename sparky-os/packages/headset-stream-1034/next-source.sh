@@ -167,7 +167,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         sha=44dbb66a17f98251168cc5434c3e86c02320a7c7bd4b0c2ef361186fe8323526
         version=6.7.4-1+stereo3d21
         series=(r1034-0010-TransmissionSearch-the-automatic-transmission-resolution-s-rule.patch
-                r1034-0011-VideoStream-calibrate-the-automatic-transmission-resolution-on-the-target.patch)
+                r1034-0011-VideoStream-calibrate-the-automatic-transmission-resolution-on-the-target.patch
+                r1034-0012-HeadsetChannel-while-the-transmission-search-measures-the-window-is-the-round-trip-s-size.patch)
         ours=("${series[@]}")
         # the person's transmission size is read through libkscreen +13 (its symbols carry the version); the line on the
         # headset's screen is a layer-shell overlay (Debian's layer-shell-qt)
@@ -179,7 +180,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         catalogue_dir=catch-capability-lang-add-21
         catalogue_rules='--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7|--subject LOCAL3=LOCAL4,LOCAL5 --subject LOCAL6=LOCAL7'
         items=('Calibrate the headset'"'"'s automatic transmission resolution on what the phone acknowledges: the desktop'"'"'s own size for 2 s, then the highest size that holds 60 pictures a second, then the same sizes at 30 with no frame dropped; shown on the headset'"'"'s screen as "Calibrating auto resolution" (row 1034).'
-               'Never change a transmission size the person chose in Display Settings; read it through libkscreen (row 1034).')
+               'Never change a transmission size the person chose in Display Settings; read it through libkscreen (row 1034).'
+               'While the search measures, the headset channel'"'"'s window is the round trip'"'"'s own size, so the search measures the link and the phone, not the window'"'"'s growth (row 1034).')
         ;;
     *) exit 2 ;;
 esac
