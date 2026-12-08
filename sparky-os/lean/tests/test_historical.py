@@ -232,7 +232,7 @@ def test_missing_or_changed_search_evidence_blocks(tmp_path):
         release.check_link(**args)
 
 
-def absent_fixture(tmp_path, provider_in=None, dated_available=False):
+def absent_fixture(tmp_path, provider_in=None, dated_available=False, first=''):
     provider = deb(tmp_path/'provider', 'external-runtime', '2', extra='Provides: runtime-abi-2\n')
     old_provider = deb(tmp_path/'old-provider', 'external-runtime', '1', extra='Provides: runtime-abi-1\n')
     def keep_old(text):
@@ -244,7 +244,7 @@ def absent_fixture(tmp_path, provider_in=None, dated_available=False):
     old = signed_archive(tmp_path/'archive', additional=[provider, old_provider],
                          transform=keep_old if dated_available else keep_new,
                          variants=[('current', keep_new, 'Wed, 28 Oct 2026 00:00:00 UTC')])
-    before = deb(tmp_path/'before', 'edition-binding', '1', depends='runtime-abi-1')
+    before = deb(tmp_path/'before', 'edition-binding', '1', depends=first + 'runtime-abi-1')
     after = deb(tmp_path/'after', 'edition-binding', '2', depends='runtime-abi-2')
     previous, candidates = [before], [after]
     if provider_in:
@@ -274,6 +274,21 @@ def test_published_missing_external_provider_has_no_baseline(tmp_path, capsys):
     assert absent['successor_dependencies']['runtime-abi-2'][0]['identity'] == ['external-runtime', '2', 'amd64']
     assert records[0]['failure_in_candidate_view'][0]['lines']
     assert records[0]['failure_in_publication_view'][0]['lines']
+
+
+def test_r1208a_missing_external_provider_named_on_a_later_row_has_no_baseline(tmp_path, capsys):
+    # round r1208a (obs-studio 33.0.1 and libdatachannel0.24): the relation nothing provides is not the predecessor's
+    # first one. (Which of its two diagnostics APT prints is its own choice; the classic block, where only the first
+    # row names the owner, is read in test_historical_terminal.py from the form the round met.)
+    args = absent_fixture(tmp_path, first='external-runtime (>= 1), ')
+    release.check_link(**args)
+    output = capsys.readouterr().out
+    assert 'predecessor view=uninstallable-at-publication' in output
+    assert 'published predecessor not installable at its publication: 1 inputs' in output
+    records = json.loads((tmp_path/'scratch/uninstallable-predecessors.json').read_text())
+    assert [row['name'] for row in records[0]['missing_relations']] == ['runtime-abi-1']
+    assert any(historical.names_missing(row['lines'], 'edition-binding', 'runtime-abi-1')
+               for row in records[0]['failure_in_candidate_view'])
 
 
 @pytest.mark.parametrize('which', ['candidate', 'previous'])

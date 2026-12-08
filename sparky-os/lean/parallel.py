@@ -40,10 +40,15 @@ def _worker():
                                   exitpriority=0)
 
 
-def ordered(function, items):
-    """function(item) for each item, in the items' order; with one processor, in this process."""
+def ordered(function, items, width=None):
+    """function(item) for each item, in the items' order; with one processor, in this process.
+
+    width, when given, is the most items worked on side by side (never more than the processors); 1 is this process.
+    """
     items = list(items)
     workers = min(processors(), len(items))
+    if width is not None:
+        workers = min(workers, max(int(width), 1))
     if workers < 2:
         yield from map(function, items)
         return

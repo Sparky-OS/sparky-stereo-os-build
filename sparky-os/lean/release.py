@@ -263,7 +263,7 @@ def check_link(debs, previous_dir=None, smoke_table=None, archive_config=None, s
     native = subprocess.run(['dpkg', '--print-architecture'], capture_output=True, text=True, check=True).stdout.strip()
     # each package as the loop of one process checked it, its notes printed and its refusal raised in this order;
     # a refusal before a package's check comes after the checks of the packages before it (ORDER 638)
-    _LINK.update(contexts=contexts, smoke=smoke_table, plan=[], private={})
+    _LINK.update(contexts=contexts, smoke=smoke_table, plan=[], private={}, parent=os.getpid())
     stop = None
     dated_count = mixed_count = 0
     eligibility_stops, unusable, unavailable = [], [], []
@@ -295,19 +295,11 @@ def check_link(debs, previous_dir=None, smoke_table=None, archive_config=None, s
             _LINK['plan'].append((deb, arch, same_arch, old_arch, previous))
     except Exception as exc:
         stop = exc
+    results = None
     try:
-        results = parallel.ordered(_linked, range(len(_LINK['plan'])))
-        side_by_side = min(parallel.processors(), len(_LINK['plan'])) > 1
+        results = _link_results(len(_LINK['plan']))
         for index in range(len(_LINK['plan'])):
             notes, error, predecessor = next(results)
-            if isinstance(error, package.NoSpace) and side_by_side:
-                side_by_side = False
-                # side by side the packages share their disks: from this one on, one at a time, as a single process
-                results.close()
-                print(f'lc1: a disk floor was reached with packages checked side by side; {Path(_LINK["plan"][index][0]).name}'
-                      ' and the packages after it are checked one at a time')
-                results = map(_linked, range(index, len(_LINK['plan'])))
-                notes, error, predecessor = next(results)
             sys.stdout.write(notes)
             if previous_archive_config:
                 view = predecessor.get('view', 'none')
@@ -336,7 +328,11 @@ def check_link(debs, previous_dir=None, smoke_table=None, archive_config=None, s
                     print('lc1: predecessor eligibility STOP: ' + json.dumps(entry, sort_keys=True))
                 else:
                     raise error
+            # each package's lines reach the log when its check ends: a log written in blocks is not a clock (r1208a)
+            sys.stdout.flush()
     finally:
+        if results is not None:
+            results.close()
         if collect_predecessor_stops:
             Path(scratch).mkdir(parents=True, exist_ok=True)
             (Path(scratch) / 'predecessor-stops.json').write_text(json.dumps(eligibility_stops, indent=2) + '\n')
@@ -358,6 +354,41 @@ def check_link(debs, previous_dir=None, smoke_table=None, archive_config=None, s
 
 
 _LINK = {}
+# seconds a worker rests after a disk floor stopped its package, while the others end (see _linked)
+_FLOOR_PAUSE = 120
+
+
+def _link_results(count):
+    """Each planned package's (notes, refusal, predecessor record), in the plan's order.
+
+    Side by side the packages share their disks. One that meets a disk floor there is not refused: it is checked
+    again once the others of its pass have ended, with half as many side by side, and so on down to one at a time,
+    where a floor is the refusal it always was. The packages that fitted keep their results, and no package after a
+    floor waits for a single process (round r1208a: 70 metapackages one at a time, 3 h 54 min, on a disk that held
+    three of them side by side). A package's result is handed on only when every package before it has one.
+    """
+    width = min(parallel.processors(), count)
+    pending, held, following = list(range(count)), {}, 0
+    while pending:
+        again = []
+        results = parallel.ordered(_linked, pending, width)
+        try:
+            for index, result in zip(pending, results):
+                if isinstance(result[1], package.NoSpace) and width > 1:
+                    again.append(index)
+                    continue
+                held[index] = result
+                while following in held:
+                    yield held.pop(following)
+                    following += 1
+        finally:
+            results.close()
+        if again:
+            width = max(min(width // 2, len(again)), 1)
+            pace = 'one at a time' if width == 1 else f'{width} at a time'
+            print(f'lc1: a disk floor was reached with packages checked side by side; {len(again)} of them, from '
+                  f'{Path(_LINK["plan"][again[0]][0]).name} on, are checked again {pace}', flush=True)
+        pending = again
 
 
 def _linked(index):
@@ -373,6 +404,10 @@ def _linked(index):
             linkcheck.check(deb, previous_deb=previous, smoke_table=_LINK['smoke'],
                             archive_context=_LINK['private'][arch], siblings=same_arch, previous_siblings=old_arch)
     except Exception as exc:
+        if isinstance(exc, package.NoSpace) and os.getpid() != _LINK.get('parent'):
+            # side by side, the room this package just gave back goes to the packages still being checked: this worker
+            # takes no other package before they had time to end (it would fill the disk again and stop them too)
+            time.sleep(_FLOOR_PAUSE)
         return out.getvalue(), exc, context.predecessor_result
     return out.getvalue(), None, context.predecessor_result
 
