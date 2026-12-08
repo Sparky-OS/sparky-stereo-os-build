@@ -1,3 +1,10 @@
+sparky-stereo-audio 0.3.2 (2026-12-04)
+  * Queue row 1067: headphone surround needs PipeWire's SOFA plugin, which Debian's PipeWire 1.6.11-1 moved from
+    libspa-0.2-modules into the new libspa-0.2-modules-extra, only Suggested there. Nothing installed it, so the
+    binaural graph for 5.1 and 7.1 on headphones could not load. The package now depends on libspa-0.2-modules-extra.
+  * When the graph cannot load and the plugin's file is not on the system, the person is told that, with the package
+    to install, in the ten languages; before, the message named the head profile file.
+
 sparky-stereo-audio 0.3.1 (2026-11-19)
   * ORDER 757: a graphics card's HDMI or DisplayPort sound is no longer "could not be read" when no sound is playing.
     The reader took an HDA output only when the kernel printed a Device line for it, and for an HDMI codec the kernel
