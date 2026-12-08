@@ -182,6 +182,44 @@ def failure_owners(text):
                       r'(?:PreDepends|Pre-Depends|Depends|Conflicts|Breaks):', text, re.M)
 
 
+def classic_rows(text):
+    """(owner, field, relation text) of every row of APT's classic unmet-dependency blocks.
+
+    APT names a block's owner once, on its first row, and aligns that package's other unmet relations under it:
+
+     obs-studio : Depends: obs-plugins (= 1:33.0.1) but it is not going to be installed
+                  Depends: libdatachannel0.24 (>= 1:0.24.6) but it is not installable
+
+    A further alternative of a relation continues its row without a field name and is not a row of its own. Any
+    other line ends the block, so nothing after it is given to that owner.
+    """
+    rows, owner = [], None
+    for line in text.splitlines():
+        first = re.match(r' ([a-z0-9][a-z0-9+.-]*)(?::[a-z0-9-]+)? : '
+                         r'(PreDepends|Pre-Depends|Depends|Recommends|Conflicts|Breaks): (.*)', line)
+        if first:
+            owner = first.group(1)
+            rows.append((owner, first.group(2), first.group(3)))
+            continue
+        more = re.match(r' {3,}(PreDepends|Pre-Depends|Depends|Recommends|Conflicts|Breaks): (.*)', line) if owner else None
+        if more:
+            rows.append((owner, more.group(1), more.group(2)))
+        elif not (owner and re.match(r' {3,}[a-z0-9]', line)):
+            owner = None
+    return rows
+
+
+def names_missing(lines, owner, name):
+    """Whether a solver attempt names owner's mandatory relation on name as the one it could not meet."""
+    if re.search(r'\b' + re.escape(owner) + r'(?::[a-z0-9-]+)?(?: :)? '
+                 r'(?:PreDepends|Pre-Depends|Depends):?\s+' + re.escape(name) + r'(?![a-z0-9+.-])', lines):
+        return True
+    # a later row of the owner's classic block counts only as APT's plain statement that nothing provides the name
+    return any(row_owner == owner and field in ('PreDepends', 'Pre-Depends', 'Depends')
+               and re.match(re.escape(name) + r'(?![a-z0-9+.-])(?::[a-z0-9-]+)?(?: \([^)]*\))? but it is not installable$', rest)
+               for row_owner, field, rest in classic_rows(lines))
+
+
 class EligibilityStop(package.Invalid):
     """A recorded predecessor refusal; collection mode may continue, but never pass it."""
 
@@ -354,9 +392,7 @@ class PreviousView:
                         continue
                     # At least one real solver attempt must identify this missing
                     # relation. Other policy attempts may terminate at a policy conflict.
-                    if not any(re.search(r'\b' + re.escape(owner) + r'(?::[a-z0-9-]+)?(?: :)? '
-                               r'(?:PreDepends|Pre-Depends|Depends):?\s+' + re.escape(name) + r'(?![a-z0-9+.-])',
-                               a['lines']) for a in logs):
+                    if not any(names_missing(a['lines'], owner, name) for a in logs):
                         continue
                     successor = candidate_by_name.get(owner)
                     if not successor:

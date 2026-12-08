@@ -96,11 +96,48 @@ def test_order_638_a_floor_reached_side_by_side_rechecks_one_at_a_time(sources, 
         if os.getpid() != parent:
             raise package.NoSpace('/: free space 1 is below root floor 1073741824')
         return real(*args, **kwargs)
-    with patch.object(parallel, 'processors', return_value=2), patch.object(linkcheck, 'check', check):
+    with patch.object(parallel, 'processors', return_value=2), patch.object(linkcheck, 'check', check), \
+            patch.object(release, '_FLOOR_PAUSE', 0):
         release.check_link([programs[1], libraries[1]], archive_config=sources, scratch=tmp_path / 'scratch', siblings=[common])
     out = capsys.readouterr().out
-    assert 'and the packages after it are checked one at a time' in out
+    assert '2 of them, from edition-consumer_2_amd64.deb on, are checked again one at a time' in out
     assert out.endswith('lc1: archive-qualified link check passed for 2 packages\n')
+
+
+def test_r1208a_only_the_package_that_met_the_floor_is_checked_again(sources, tmp_path, capsys):
+    # round r1208a: the first floor sent every later package to one process, 70 metapackages one at a time; the
+    # packages that fit side by side keep their results, and the one that did not is checked again after them
+    programs, libraries, common = edition(tmp_path / 'build')
+    parent, real = os.getpid(), linkcheck.check
+
+    def check(deb, *args, **kwargs):
+        if os.getpid() != parent and Path(deb) == Path(programs[1]):
+            raise package.NoSpace('/: free space 1 is below root floor 1073741824')
+        return real(deb, *args, **kwargs)
+    with patch.object(parallel, 'processors', return_value=2), patch.object(linkcheck, 'check', check), \
+            patch.object(release, '_FLOOR_PAUSE', 0):
+        release.check_link([programs[1], libraries[1]], archive_config=sources, scratch=tmp_path / 'scratch', siblings=[common])
+    out = capsys.readouterr().out
+    assert '1 of them, from edition-consumer_2_amd64.deb on, are checked again one at a time' in out
+    assert out.endswith('lc1: archive-qualified link check passed for 2 packages\n')
+    assert len(resolutions(tmp_path / 'scratch')) >= 2
+
+
+def test_r1208a_a_floor_met_one_at_a_time_is_still_the_refusal(sources, tmp_path):
+    programs, libraries, common = edition(tmp_path / 'build')
+
+    def check(*args, **kwargs):
+        raise package.NoSpace('/: free space 1 is below root floor 1073741824')
+    with patch.object(parallel, 'processors', return_value=2), patch.object(linkcheck, 'check', check), \
+            patch.object(release, '_FLOOR_PAUSE', 0), pytest.raises(package.NoSpace, match='below root floor'):
+        release.check_link([programs[1], libraries[1]], archive_config=sources, scratch=tmp_path / 'scratch', siblings=[common])
+
+
+def test_r1208a_width_of_the_worker_pool():
+    with patch.object(parallel, 'processors', return_value=4):
+        assert list(parallel.ordered(abs, [-1, -2, -3], 1)) == [1, 2, 3]
+        assert list(parallel.ordered(abs, [-1, -2, -3], 2)) == [1, 2, 3]
+        assert list(parallel.ordered(abs, [-1, -2, -3])) == [1, 2, 3]
 
 
 def test_direct_upgrade_with_explicit_previous_siblings(sources, tmp_path):

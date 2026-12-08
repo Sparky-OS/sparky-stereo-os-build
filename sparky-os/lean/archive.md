@@ -286,6 +286,15 @@ A candidate link failure, space refusal or initialization failure still stops no
 Without the option the gate still stops at its first refusal.
 The signed offline controls cover default-mode refusal, absent external-provider success, both edition-owned provider refusals, dated provider success using a real baseline, continuation after an uncovered stop, and a real missing-library candidate regression that still fails without a baseline.
 
+APT's classic unmet-dependency block names its owner once, on its first row, and aligns that package's other unmet relations under it.
+A later row supports the required path only when it is a mandatory relation of that owner and APT says of it `but it is not installable`, its plain statement that nothing provides the name.
+A row that is merely `not going to be installed`, a further alternative, a recommendation, another package's row and anything after the block do not.
+
+Symptom (round r1208a, row 1127): `release blocked: 1 uncovered predecessor eligibility stops after 185 inputs`, the input `obs-studio 1:33.0.3`, `predecessor does not solve in the dated/mixed view`, after 184 passes and eight hours.
+Cause: the published `obs-studio 1:33.0.1` Depends on `libdatachannel0.24 (>= 1:0.24.6)`, a name deb-multimedia had replaced by `libdatachannel0.25` before the previous round, so it was absent from every provider set in both views; APT listed it on the ninth row of the block, and only a block's first row was read, so the absence rule never applied.
+How it was found: the stop's own record in `predecessor-stops.json` (every attempt's lines), then the name searched in both views' signed `Packages` files.
+A rehearsal's count of passes must come from each input's `predecessor view=` line: with `--collect-predecessor-stops` a stop is printed and the run goes on, so "no `release blocked` after it" is not a pass (the same stop stood in the lane's rehearsal log and was counted as passed).
+
 Symptom: a published Perl binding requires an ABI name that neither the current nor its own publication-time signed indexes provides, while the successor depends on the ABI those indexes actually provide.
 Cause: the old binding was already uninstallable when published; its relation owner having a successor does not make the absent external ABI an edition package.
 Fix: establish the absence in both complete views, retain every solver attempt and qualify the candidate with no usable baseline.
@@ -302,6 +311,19 @@ The candidate receives no inherited-failure allowance: it must independently ins
 This is distinct from proof that a predecessor was already uninstallable at publication, which requires both views to exist.
 Without the option, the earlier refusal is unchanged.
 The controls include a candidate with a real unresolved library, which still fails in this mode.
+
+## A disk floor met with packages checked side by side
+
+The packages of one invocation are checked side by side, one worker a processor, and share the scratch disk; each worker holds at most two unpacked roots.
+A package that meets a disk floor there is not refused.
+Its worker rests two minutes, so the room it gave back goes to the packages still being checked, and the package is checked again once the others of its pass have ended, with half as many side by side; this repeats down to one at a time, where a floor is the refusal it always was.
+The packages that fitted keep their results, and results are still printed in the plan's order, each when every package before it has one.
+The log says `a disk floor was reached with packages checked side by side; N of them, from NAME on, are checked again M at a time`.
+
+Symptom (round r1208a): the first floor sent every later package to a single process, 70 metapackages one at a time for 3 h 54 min on an idle machine, on a disk that held three of them side by side.
+Cause: the switch was all or nothing, and twelve metapackages side by side need about 56 GB of scratch (a metapackage's closure is 520 to 1560 packages, unpacked twice).
+The real remedy is still room: give the scratch a solid-state disk whose free space covers the side-by-side peak before the gate starts.
+Each package's lines are flushed when its check ends, so the log's last line is the gate's clock.
 
 ## Bound reuse after a gate rule changes
 
