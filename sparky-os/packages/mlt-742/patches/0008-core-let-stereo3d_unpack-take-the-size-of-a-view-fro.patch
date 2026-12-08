@@ -1,0 +1,105 @@
+From 6a53cd8efb0879b4611328b2f4f643b5c0e13461 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Wed, 14 Oct 2026 20:18:46 -0300
+Subject: [PATCH 2/2] core: let stereo3d_unpack take the size of a view from
+ the shared rule
+
+The filter took the views of a frame for full size when a side by side
+frame was 2.5 times as wide as high or a top and bottom frame 1.2 times
+as wide, a private guess that two other players held a copy of. It now
+reads meta.media.stereo3d.views from the producer, and where the producer
+did not say judges the frame with the stereo policy library, the sample
+aspect ratio applied. Without the library the views are taken for half
+size.
+
+Assisted-by: Claude Sonnet via Claude Code
+---
+diff --git a/src/modules/core/CMakeLists.txt b/src/modules/core/CMakeLists.txt
+index edae4333e9cdb1f5f48542bf85365b4a9ba3f0dc..1c473492ee710a1fc6bb885e7fc2a4fc9914868a 100644
+--- a/src/modules/core/CMakeLists.txt
++++ b/src/modules/core/CMakeLists.txt
+@@ -72,6 +72,11 @@ if(WIN32)
+   target_include_directories(mltcore PRIVATE ../../win32)
+ endif()
+ 
++if(STEREO_POLICY_FOUND)
++  target_compile_definitions(mltcore PRIVATE HAVE_STEREO_POLICY)
++  target_link_libraries(mltcore PRIVATE PkgConfig::STEREO_POLICY)
++endif()
++
+ if(CPU_SSE)
+   target_compile_definitions(mltcore PRIVATE USE_SSE)
+ endif()
+diff --git a/src/modules/core/filter_stereo3d_unpack.c b/src/modules/core/filter_stereo3d_unpack.c
+index 3d81b9d1cad9b5ab7524cc9bc13c65bcf9dd95d4..eaffd192f65a86d35b8f294874c5e23ebdd72547 100644
+--- a/src/modules/core/filter_stereo3d_unpack.c
++++ b/src/modules/core/filter_stereo3d_unpack.c
+@@ -24,6 +24,10 @@
+ #include <framework/mlt_pool.h>
+ #include <framework/mlt_producer.h>
+ 
++#ifdef HAVE_STEREO_POLICY
++#include <stereo-policy.h>
++#endif
++
+ #include <pthread.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -83,18 +87,40 @@ typedef struct
+     char *partner_resource;
+ } private_data;
+ 
+-// The stream does not say whether the views of a side by side or top and bottom frame are half or full size, so the
+-// shape of the frame decides: a side by side frame at least 2.5 times as wide as high, or a top and bottom frame at
+-// most 1.2 times as wide as high, holds full size views. The views of the other packings are shown at the frame's size.
+-static void view_size(packing_t packing, int width, int height, int *view_width, int *view_height)
++// Whether the views of a side by side or top and bottom frame are half or full size: the producer says when it can
++// (meta.media.stereo3d.views, from what the stream says: a Matroska track's plane size, then the shape), else the
++// edition's shared rule judges the frame as it is (the stereo policy library). The views of the other packings are shown
++// at the frame's size. Without the library, views are taken for half size.
++static int full_views(mlt_frame frame, packing_t packing, int width, int height)
++{
++    mlt_producer original = mlt_frame_get_original_producer(frame);
++    const char *views = original ? mlt_properties_get(MLT_PRODUCER_PROPERTIES(original), "meta.media.stereo3d.views") : NULL;
++    if (views)
++        return !strcmp(views, "full");
++#ifdef HAVE_STEREO_POLICY
++    int layout = packing == packing_side_by_side ? STEREO_POLICY_LAYOUT_SIDE_BY_SIDE
++                 : packing == packing_top_and_bottom ? STEREO_POLICY_LAYOUT_TOP_AND_BOTTOM
++                                                     : STEREO_POLICY_LAYOUT_SIDE_BY_SIDE_QUINCUNX;
++    double sar = mlt_frame_get_aspect_ratio(frame);
++    int sar_num = sar > 0 ? (int) (sar * 10000 + 0.5) : 0;
++    return stereo_policy_video_views(width, height, sar_num, 10000, 0, 0, STEREO_POLICY_UPSAMPLED_UNKNOWN, layout, NULL) == 1;
++#else
++    return 0;
++#endif
++}
++
++static void view_size(mlt_frame frame, packing_t packing, int width, int height, int *view_width, int *view_height)
+ {
+-    double aspect = height > 0 ? (double) width / height : 1.0;
+     *view_width = width;
+     *view_height = height;
+-    if ((packing == packing_side_by_side || packing == packing_side_by_side_quincunx) && aspect >= 2.5)
+-        *view_width = width / 2;
+-    else if (packing == packing_top_and_bottom && aspect <= 1.2)
++    if (packing != packing_side_by_side && packing != packing_side_by_side_quincunx && packing != packing_top_and_bottom)
++        return;
++    if (!full_views(frame, packing, width, height))
++        return;
++    if (packing == packing_top_and_bottom)
+         *view_height = height / 2;
++    else
++        *view_width = width / 2;
+ }
+ 
+ // The samples one view has in the frame, slot 0 being the first view of the packing and 1 the second. The first view
+@@ -189,7 +215,7 @@ static int filter_get_image(mlt_frame frame,
+     const int sw = *width;
+     const int sh = *height;
+     int vw, vh;
+-    view_size(packing, sw, sh, &vw, &vh);
++    view_size(frame, packing, sw, sh, &vw, &vh);
+ 
+     // The views, left and right
+     uint8_t *eyes[2] = {NULL, NULL};
