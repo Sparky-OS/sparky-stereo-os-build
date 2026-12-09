@@ -1,10 +1,11 @@
 Description: Index the commands in /usr/games too
- Debian installs the programs of games in /usr/games, which is on every person's
- PATH (Debian Policy 10.1 names it beside the other program folders) and which
- the lookup already searches (CommandNotFound.py lists /usr/games among its
- prefixes). The Contents parser that use-contents.patch brings in keeps only the
- paths under usr/bin, usr/sbin, bin and sbin, so a game's command was never in
- the index: "fgfs" (flightgear) and every other game's command answered only
+ Debian installs the programs of games in /usr/games (Debian Policy 11.11),
+ which is on the default PATH (Policy 10.1 counts it among those folders) and
+ which the lookup already searches (CommandNotFound.py lists /usr/games among its
+ prefixes). The Contents parser of creator.py, which the index is made with
+ since use-contents.patch points the update hook at the Contents files, keeps
+ only the paths under usr/bin, usr/sbin, bin and sbin, so a game's command was
+ never in the index: "fgfs" (flightgear) and every other game's command answered only
  "command not found". Lines under usr/games are now read like the others.
  .
  The index is made again only when its inputs change (the metadata file next to
@@ -13,6 +14,9 @@ Description: Index the commands in /usr/games too
  parser indexes, and an index made with other folders is made again at the next
  update. Two tests: a game's program in a Contents file is indexed, and an index
  whose metadata lacks the folders is made again.
+ .
+ command-not-found is by Zygmunt Krynicki and Michael Vogt; use-contents.patch
+ is Julian Andres Klode's (2023-01-20).
 Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Forwarded: no
 Last-Update: 2026-12-09
