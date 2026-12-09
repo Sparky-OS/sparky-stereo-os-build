@@ -17,9 +17,11 @@
     or another panel, or when run as root; sets it on the panel with kscreen-doctor (ICC), says it only once Display
     Configuration shows it, and says how to go back (sRGB, or "sparky-stereo-fetch-colour-profile remove", which also
     deletes the file). When no browser opens, the review's address is shown to copy. The language is the session's
-    (LC_ALL, LC_MESSAGES, LANG), then the system's. Depends: libkscreen-bin (kscreen-doctor). Test:
-    tests/fetch-colour-profile.py (the record by KWin's keys, the strings, every refusal and the set and remove paths
-    on fixtures with doubles; never the real file).
+    (LC_ALL, LC_MESSAGES, LANG), then the system's. The first window's Cancel is button 4, because yad also exits 1
+    when its window cannot open at all: that case prints the text and the address and exits 1, never read as Cancel.
+    Depends: libkscreen-bin (kscreen-doctor). Test: tests/fetch-colour-profile.py (the record by KWin's keys, the
+    strings, every refusal, the first window's buttons, a window that cannot open, and the set and remove paths on
+    fixtures with doubles; never the real file).
 -------------------------------------------------------------------------------
   Version 0.1.54 (2026-12-09)
 -------------------------------------------------------------------------------
