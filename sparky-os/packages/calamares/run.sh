@@ -44,7 +44,10 @@ docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTA
 	printf "Types: deb\nURIs: file:/repo\nSuites: mashtabba\nComponents: main\nSigned-By: /usr/share/keyrings/sparky-stereo-repo.asc\n" > /etc/apt/sources.list.d/sparky.sources
 	printf "Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n" > /etc/apt/preferences.d/sparky
 	apt-get -y -qq update >/dev/null
-	apt-get -y -qq --no-install-recommends install build-essential debhelper devscripts dpkg-dev python3 bubblewrap >/dev/null
+	apt-get -y -qq --no-install-recommends install build-essential debhelper devscripts dpkg-dev python3 deb-multimedia-keyring bubblewrap >/dev/null
+	# the edition'"'"'s libraries reach deb-multimedia (libheif-plugin-x265 needs its x265), as build-from-lc-dsc.sh has it
+	printf "deb [signed-by=/usr/share/keyrings/deb-multimedia-keyring.pgp] https://www.deb-multimedia.org forky main non-free\n" > /etc/apt/sources.list.d/multimedia.list
+	apt-get -y -qq update >/dev/null
 	id builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 	mkdir -p /work/deps /work/out /work/link-scratch && chown -R builder:builder /work
 	base=$(sed -n "s/^base=//p" /sparky-os/packages/calamares/build.sh)
