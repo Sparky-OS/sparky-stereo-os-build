@@ -1,0 +1,22 @@
+Description: Index the commands in /usr/games too
+ Debian installs the programs of games in /usr/games, which is on every person's
+ PATH (Debian Policy 10.1 names it beside the other program folders) and which
+ the lookup already searches (CommandNotFound.py lists /usr/games among its
+ prefixes). The Contents parser that use-contents.patch brings in keeps only the
+ paths under usr/bin, usr/sbin, bin and sbin, so a game's command was never in
+ the index: "fgfs" (flightgear) and every other game's command answered only
+ "command not found". Lines under usr/games are now read like the others.
+Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-09
+---
+--- a/CommandNotFound/db/creator.py
++++ b/CommandNotFound/db/creator.py
+@@ -240,6 +240,7 @@
+         for l in fp:
+             l = l.decode("utf-8")
+             if not (l.startswith('usr/sbin') or l.startswith('usr/bin') or
++                    l.startswith('usr/games') or
+                     l.startswith('bin') or l.startswith('sbin')):
+                 continue
+             try:

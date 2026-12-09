@@ -1,0 +1,6 @@
+command-not-found (23.04.0-3+sparky3) unstable; urgency=medium
+
+  * Index the commands in /usr/games too (row 667): the Contents parser kept
+    only bin and sbin paths, so a game's command, such as fgfs of flightgear,
+    was never offered although the lookup searches /usr/games
+    (sparky-games-commands.patch).
