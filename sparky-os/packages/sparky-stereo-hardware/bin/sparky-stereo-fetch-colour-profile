@@ -73,9 +73,17 @@ refuse() { say error "$1"; exit 1; }
 
 if [[ $(id -u) == 0 ]]; then refuse "$LOCAL242"; fi
 
-# the built-in panel's output name in Display Configuration (eDP or LVDS), or nothing
+# read_doctor: Display Configuration's outputs into DOCTOR; when it cannot be read (no desktop session: kscreen-doctor
+# aborts), a refusal with its answer, never "no built-in screen"
+read_doctor() {
+	if ! DOCTOR=$(kscreen-doctor -o 2>&1); then
+		refuse "$(printf "$LOCAL247" "$(printf '%s' "$DOCTOR" | sed 's/\x1b\[[0-9;]*m//g' | grep -v '^$' | tail -2 | tr '\n' ' ')")"
+	fi
+	DOCTOR=$(printf '%s\n' "$DOCTOR" | sed 's/\x1b\[[0-9;]*m//g')
+}
+# the built-in panel's output name in DOCTOR (eDP or LVDS), or nothing
 panel_output() {
-	kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '/^Output:/ && ($3 ~ /^(LVDS|eDP)/) {print $3; exit}'
+	printf '%s\n' "$DOCTOR" | awk '/^Output:/ && ($3 ~ /^(LVDS|eDP)/) {print $3; exit}'
 }
 # panel_id OUTPUT: "APP 9CC3", the maker and product code of that output's EDID (bytes 8 to 11), or nothing
 panel_id() {
@@ -97,6 +105,7 @@ check_machine() {
 		refuse "$(printf "$LOCAL233" "$SYSFS/class/dmi/id/product_name")"
 	fi
 	[[ $model == "$MODEL" ]] || refuse "$(printf "$LOCAL232" "$model")"
+	read_doctor
 	OUT=$(panel_output)
 	[[ -n $OUT ]] || refuse "$LOCAL234"
 	id=$(panel_id "$OUT")
@@ -156,6 +165,7 @@ install_file() {
 
 remove_profile() {
 	local out answer
+	read_doctor
 	out=$(panel_output)
 	if [[ -n $out ]]; then
 		answer=$(kscreen-doctor "output.$out.colorProfileSource.sRGB" 2>&1) ||

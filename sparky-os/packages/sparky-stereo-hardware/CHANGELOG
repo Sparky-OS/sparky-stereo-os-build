@@ -19,9 +19,11 @@
     deletes the file). When no browser opens, the review's address is shown to copy. The language is the session's
     (LC_ALL, LC_MESSAGES, LANG), then the system's. The first window's Cancel is button 4, because yad also exits 1
     when its window cannot open at all: that case prints the text and the address and exits 1, never read as Cancel.
+    When Display Configuration cannot be read (no desktop session: kscreen-doctor aborts), the program says that, with
+    kscreen-doctor's answer (LOCAL247), never "no built-in screen", and `remove` keeps the file KWin may still use.
     Depends: libkscreen-bin (kscreen-doctor). Test: tests/fetch-colour-profile.py (the record by KWin's keys, the
-    strings, every refusal, the first window's buttons, a window that cannot open, and the set and remove paths on
-    fixtures with doubles; never the real file).
+    strings, every refusal, no desktop session, the first window's buttons, a window that cannot open, and the set and
+    remove paths on fixtures with doubles; never the real file).
 -------------------------------------------------------------------------------
   Version 0.1.54 (2026-12-09)
 -------------------------------------------------------------------------------

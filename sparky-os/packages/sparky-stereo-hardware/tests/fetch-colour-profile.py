@@ -119,6 +119,13 @@ DOCTOR = r'''#!/bin/bash
 # kscreen-doctor's double: -o prints the outputs from $KSD/outputs and each output's settings; a setting is kept
 state=$KSD
 echo "$*" >> "$state/calls"
+# no desktop session: kscreen-doctor's own answer (Qt finds no platform and aborts, 134), measured in a container
+if [[ -e $state/nosession ]]; then
+	printf '%s\n' 'qt.qpa.xcb: could not connect to display ' \
+		'This application failed to start because no Qt platform plugin could be initialized. Reinstalling the application may fix this problem.' \
+		'' 'Aborted' >&2
+	exit 134
+fi
 if [[ ${1:-} == -o ]]; then
 	while read -r id name; do
 		printf 'Output: %s %s enabled connected priority 1 Panel\n' "$id" "$name"
@@ -295,6 +302,26 @@ def installed(w, home, ksd):
 r, calls, kept, _ = run(['remove'], setup=installed)
 check(r.returncode == 0 and 'eDP-1 is back on the standard sRGB colours' in r.stdout and 'output.eDP-1.colorProfileSource.sRGB' in calls
       and kept == [], 'remove: back on sRGB and the file removed, said')
+
+def no_session(w, home, ksd):
+    installed(w, home, ksd)
+    (ksd / 'nosession').write_text('')
+
+
+def no_session_saved(w, home, ksd):
+    (ksd / 'nosession').write_text('')
+    save('Monitor_21.07.2012_1.icc', made)(w, home, ksd)
+
+
+r, calls, kept, _ = run(['install', '@W/given'], setup=no_session_saved, program_path=patched)
+check(r.returncode == 1 and say('en', 247, '').split(' Its answer:')[0] in r.stderr and 'Aborted' in r.stderr
+      and say('en', 234) not in r.stderr and no_set(calls) and kept == [],
+      'install with no desktop session (kscreen-doctor aborts): said as that, with its answer, never as "no built-in screen"; nothing set')
+
+r, calls, kept, _ = run(['remove'], setup=no_session)
+check(r.returncode == 1 and 'Aborted' in r.stderr and 'sRGB' not in calls
+      and kept == ['MacBookPro9-2-Notebookcheck-LP133WX3-TLA4-2012-07-21.icc'],
+      'remove with no desktop session: refused with the answer, the file KWin may use is kept')
 
 r, calls, kept, opened = run(['open'], browser=False)
 check(r.returncode == 0 and say('en', 227) in r.stderr and REVIEW in r.stderr and REVIEW in opened,
