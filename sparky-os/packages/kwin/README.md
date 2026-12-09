@@ -1,3 +1,13 @@
+## A screen's first colour profile: its own colours, then a saved profile, then sRGB (+stereo3d76, row 688)
+
+`prepare-source-76.sh PUBLISHED_75_DIR OUT` takes the published +75 source (round r1208a, its .dsc checked by hash) and adds the three patches of `overlay-stereo3d76/patches/` with the messages LOCAL10 to LOCAL16 of `stereo-replica-lang` and their subjects in `rules`.
+Symptom it fixes: every new screen started on KDE's sRGB, also a screen whose EDID declares its colours (the iMac14,1's panel: red 0.6533 0.3339, green 0.2998 0.6201, blue 0.1464 0.0498, white 0.3125 0.3291), so its built-in profile had to be chosen by hand in Display Configuration.
+Daniel, 2026-11-18: "the color profile, in our defaults, should always be the internal for the ones that declare it"; "no, search for saved scripts/profiles and then left to kde".
+`r688-0001` is Xaver Hugl's upstream change (master 8de14844, merge request 10234, 2026-10-27, not in Plasma/6.7 or 6.8), adapted: only an output with no saved colour profile source, only when the EDID's own chromaticity passes KWin's `Colorimetry::isReal()` (`Edid::hasDeclaredColorimetry()`; the sRGB flag's stand-in primaries do not count), and without upstream's exception for software rendering.
+`r688-0002`: a screen that declares none gets the profile a record of the hardware layer saved for it (`sparky-stereo-hardware/display-profiles/*.json` in the configuration folders, then the data folders, first match wins; the format is in `src/utils/displayprofilerecords.h`); a record whose profile needs the person's action is offered through the problems engine with its command, never run; a profile that is missing or unreadable keeps sRGB and is said there.
+`r688-0003` is the test (`testMockDrmColourProfile`, on the mock DRM GPU with made EDIDs: the kinds of colour data, a saved source kept, a known output in a new setup, the records).
+`build-76.sh` is `build-75.sh`'s route for this source (seven arguments, the published +75 binaries as PREVIOUS_DIR, an empty EXTRA folder and PREVIOUS_SIBLINGS_FILE).
+
 ## A phone's stream shrunk by area integration (+stereo3d75, rows 1034, 1036 and 1037)
 
 `prepare-source-75.sh STAGED_74_DIR OUT` takes the staged +74 source (rows 642 and 1105's stage, its .dsc checked by hash, the orig tarball and its signature beside it) and adds two patches of `headset-stream/`.
