@@ -67,7 +67,7 @@ rows:0)
 	echo "edit B: $(nmcli connection modify "$ub" ipv4.dns 10.0.2.3 2>&1; echo "exit $?")"
 	echo "Manual C: $(nmcli connection modify "$uc" 802-3-ethernet.auto-negotiate no 802-3-ethernet.speed 100 802-3-ethernet.duplex full 2>&1; echo "exit $?")"
 	nmcli connection up "$uc" >/dev/null 2>&1; dev_wait "$C" 90
-	for c in A B C V; do row "published $c" "${!c}"; done
+	for c in A B C V; do row "published $c" "${!c}"; linkcount "${!c}"; done
 	check "published A: Ignore, stored in /run (made by NetworkManager)" "$(an "$A") $(where "$A")" "no /run"
 	check "published B: the person's saved profile, Ignore, in /etc" "$(an "$B") $(where "$B")" "no /etc"
 	check "published C: Manual, in /etc" "$(an "$C") $(sp "$C") $(where "$C")" "no 100 full /etc"
@@ -85,7 +85,7 @@ rows:0)
 	systemctl reboot
 	;;
 rows:1)
-	for c in A B C V; do dev_wait "${!c}" 90; row "after reboot $c" "${!c}"; done
+	for c in A B C V; do dev_wait "${!c}" 90; row "after reboot $c" "${!c}"; linkcount "${!c}"; done
 	check "rebooted A: NetworkManager made the automatic profile again, Automatic" "$(an "$A") $(where "$A")" "yes /run"
 	check "rebooted A: the card that came up without negotiation negotiates" "$(el "$A")" on
 	check "rebooted A: the link is up and configured" "$(nmstate "$A")" 100
@@ -94,7 +94,7 @@ rows:1)
 	check "rebooted V: the virtio card's automatic profile is Automatic" "$(an "$V")" yes
 	check "rebooted V: the virtio card is connected although its driver refuses negotiation" "$(nmstate "$V")" 100
 	echo "V's journal: $(journalctl -b -u NetworkManager --no-pager | grep -F "($V)" | grep -F 'set-link' | tr '\n' '|')"
-	bring_d; dev_wait "$D" 90; row "new card D" "$D"
+	bring_d; dev_wait "$D" 90; row "new card D" "$D"; linkcount "$D"
 	check "new D: a new card's automatic profile is Automatic" "$(an "$D")" yes
 	check "new D: the new card negotiates" "$(el "$D")" on
 	check "new D: the link is up and configured" "$(nmstate "$D")" 100
@@ -125,7 +125,7 @@ rows:2)
 	sleep 5
 	check "deleted A: NetworkManager keeps the person's deletion (no profile by itself)" "[$(prof_uuid "$A")]" "[]"
 	echo "nmcli device connect $A: $(nmcli device connect "$A" 2>&1; echo "exit $?")"
-	dev_wait "$A" 90; row "A made again" "$A"
+	dev_wait "$A" 90; row "A made again" "$A"; linkcount "$A"
 	check "made again A: Automatic" "$(an "$A")" yes
 	check "made again A: negotiates" "$(el "$A")" on
 	check "made again A: connected" "$(nmstate "$A")" 100

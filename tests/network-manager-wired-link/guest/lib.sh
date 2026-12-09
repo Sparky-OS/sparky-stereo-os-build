@@ -62,6 +62,18 @@ row() {
 	journalctl -b -u NetworkManager --no-pager -o short-iso-precise 2>/dev/null | grep -F "($i)" | grep -E 'set-link|default wired' | tail -4
 }
 
+# linkcount IF: what an activation cost the link in this boot: the driver's link-down and link-up lines (e1000e's
+# "NIC Link is Down/Up"; virtio-net prints none) and NetworkManager's first activation start and success, in seconds
+# after the boot (journal's monotonic time)
+linkcount() {
+	local i=$1 j st ok
+	j=$(journalctl -b -u NetworkManager -o short-monotonic --no-pager 2>/dev/null)
+	st=$(printf '%s\n' "$j" | grep -F "device ($i): Activation: starting" | head -n1 | sed 's/^\[ *\([0-9.]*\)\].*/\1/')
+	ok=$(printf '%s\n' "$j" | grep -F "device ($i): Activation: successful" | head -n1 | sed 's/^\[ *\([0-9.]*\)\].*/\1/')
+	echo "LINK $i: driver link down $(dmesg | grep -c "$i: NIC Link is Down"), up $(dmesg | grep -c "$i: NIC Link is Up");" \
+		"activation starting ${st:-none} s, successful ${ok:-none} s after boot"
+}
+
 check() {
 	if [ "$2" = "$3" ]; then echo "CHECK PASS $1 (got [$2]) $(date -u +%T)"; else echo "CHECK FAIL $1 (got [$2], want [$3]) $(date -u +%T)"; fi
 }
