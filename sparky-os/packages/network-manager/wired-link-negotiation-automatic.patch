@@ -1,0 +1,144 @@
+Description: the profiles NetworkManager makes by itself negotiate the link (Automatic)
+ The automatic profile of a new wired card ("Wired connection N", new_default_connection()) is
+ made with no ethernet setting, so it takes the property's default: auto-negotiate no with speed
+ and duplex unset, which NetworkManager reads as "ignore link negotiation" (link_negotiation_set():
+ "set-link: ignore link negotiation"). A card that came up without negotiation, set so by its
+ firmware or another tool, stays that way, and Plasma shows Link negotiation: Ignore. The default
+ has been FALSE since 12b9d30ae6 ("ifcfg-rh: add support to 802-3.[auto-negotiate,speed,duplex]
+ properties", NetworkManager 1.6, merged as e0c50a9703), when NetworkManager began applying these
+ properties (173819b73d); before that the property was TRUE and never applied.
+ The automatic profile, and the profile completed for a card connected with no profile and no
+ ethernet setting asked for (AddAndActivateConnection, as "nmcli device connect" sends it), now
+ carry auto-negotiate yes with speed and duplex unset: NetworkManager enables negotiation and
+ advertises every mode the card supports. The property's own default is unchanged, so a stored
+ profile without the key, and every profile a person makes or edits, keeps its value; Ignore and
+ Manual stay selectable and are honoured. A driver that refuses negotiation (virtio_net answers
+ EINVAL) is logged as before ("set-link: failure to set link negotiation") and the connection
+ comes up. NetworkManager.conf's [connection] defaults cannot set this property: for ethernet
+ they cover only cloned-mac-address, generate-mac-address-mask, mtu and wake-on-lan.
+ Test: /defname/default_wired_setting in src/core/tests/test-wired-defname.c.
+ Credits: the link negotiation properties and their application are Francesco Giudici's
+ (NetworkManager 1.6), their later fixes Thomas Haller's and Beniamino Galvani's; the automatic
+ wired profile is the work of Thomas Haller, Lubomir Rintel, Francesco Giudici and Íñigo Huguet;
+ Debian's packaging is the Utopia Maintenance Team's, uploaded by Michael Biebl.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 671)
+Bug: none found: new_default_connection() is unchanged on NetworkManager main (dd36b36b3e, 2026-12-03) and on nm-1-58; no GitLab issue or merge request asks for it (searched auto-negotiate, autoneg, link negotiation, negotiation, 2026-12-09); no Debian bug among network-manager's 1014
+Forwarded: no
+Last-Update: 2026-12-09
+Assisted-by: Claude Opus 5.5 via Claude Code
+
+--- a/src/core/devices/nm-device-ethernet-utils.c
++++ b/src/core/devices/nm-device-ethernet-utils.c
+@@ -8,6 +8,23 @@
+ #include "nm-device-ethernet-utils.h"
+ 
+ #include "settings/nm-settings-connection.h"
++#include "nm-setting-wired.h"
++
++/* The ethernet setting of a profile that NetworkManager makes by itself: the automatic
++ * "Wired connection N" profile of a new card, and the profile completed for a card that is
++ * connected with no profile and no ethernet setting asked for. Link negotiation is Automatic
++ * (auto-negotiate yes, speed and duplex unset): the card advertises every mode it supports.
++ * The property's own default stays FALSE ("ignore"), so a stored profile without the key, and
++ * every profile a person makes or edits, keeps its own value, Ignore and Manual included. */
++NMSetting *
++nm_device_ethernet_utils_new_default_wired_setting(void)
++{
++    NMSetting *setting;
++
++    setting = nm_setting_wired_new();
++    g_object_set(setting, NM_SETTING_WIRED_AUTO_NEGOTIATE, TRUE, NULL);
++    return setting;
++}
+ 
+ char *
+ nm_device_ethernet_utils_get_default_wired_name(GHashTable *existing_ids)
+--- a/src/core/devices/nm-device-ethernet-utils.h
++++ b/src/core/devices/nm-device-ethernet-utils.h
+@@ -8,4 +8,6 @@
+ 
+ char *nm_device_ethernet_utils_get_default_wired_name(GHashTable *existing_ids);
+ 
++NMSetting *nm_device_ethernet_utils_new_default_wired_setting(void);
++
+ #endif /* NETWORKMANAGER_DEVICE_ETHERNET_UTILS_H */
+--- a/src/core/devices/nm-device-ethernet.c
++++ b/src/core/devices/nm-device-ethernet.c
+@@ -1705,6 +1705,11 @@ complete_connection(NMDevice            *device,
+     if (s_pppoe && !nm_setting_verify(NM_SETTING(s_pppoe), NULL, error))
+         return FALSE;
+ 
++    /* No ethernet setting was asked for (as with "nmcli device connect" on a card that has
++     * no profile): the profile gets the link negotiation of the automatic profile. */
++    if (!s_pppoe && !nm_connection_get_setting_wired(connection))
++        nm_connection_add_setting(connection, nm_device_ethernet_utils_new_default_wired_setting());
++
+     s_wired = _nm_connection_ensure_setting(connection, NM_TYPE_SETTING_WIRED);
+ 
+     /* Default to an ethernet-only connection, but if a PPPoE setting was given
+@@ -1777,6 +1782,8 @@ new_default_connection(NMDevice *self)
+                  iface,
+                  NULL);
+ 
++    nm_connection_add_setting(connection, nm_device_ethernet_utils_new_default_wired_setting());
++
+     return connection;
+ }
+ 
+--- a/src/core/tests/test-wired-defname.c
++++ b/src/core/tests/test-wired-defname.c
+@@ -7,6 +7,7 @@
+ 
+ #include "nm-simple-connection.h"
+ #include "nm-setting-connection.h"
++#include "nm-setting-wired.h"
+ #include "devices/nm-device-ethernet-utils.h"
+ 
+ #include "nm-test-utils-core.h"
+@@ -110,6 +111,37 @@ test_defname_multiple_conflicts(void)
+ 
+ /*****************************************************************************/
+ 
++static void
++test_default_wired_setting(void)
++{
++    gs_unref_object NMConnection *connection = NULL;
++    gs_unref_object NMSetting    *s_plain    = NULL;
++    gs_free_error GError         *error      = NULL;
++    NMSettingWired               *s_wired;
++
++    /* a profile NetworkManager makes by itself negotiates the link (Automatic) */
++    connection = _new_connection("Wired connection 1");
++    g_object_set(nm_connection_get_setting_connection(connection),
++                 NM_SETTING_CONNECTION_TYPE,
++                 NM_SETTING_WIRED_SETTING_NAME,
++                 NULL);
++    nm_connection_add_setting(connection, nm_device_ethernet_utils_new_default_wired_setting());
++    g_assert(nm_connection_normalize(connection, NULL, NULL, &error));
++    g_assert_no_error(error);
++
++    s_wired = nm_connection_get_setting_wired(connection);
++    g_assert(s_wired);
++    g_assert(nm_setting_wired_get_auto_negotiate(s_wired));
++    g_assert_cmpuint(nm_setting_wired_get_speed(s_wired), ==, 0);
++    g_assert_cmpstr(nm_setting_wired_get_duplex(s_wired), ==, NULL);
++
++    /* the property's own default is unchanged: a profile without the key stays "ignore" */
++    s_plain = nm_setting_wired_new();
++    g_assert(!nm_setting_wired_get_auto_negotiate(NM_SETTING_WIRED(s_plain)));
++}
++
++/*****************************************************************************/
++
+ NMTST_DEFINE();
+ 
+ int
+@@ -121,6 +153,7 @@ main(int argc, char **argv)
+     g_test_add_func("/defname/no_conflict", test_defname_no_conflict);
+     g_test_add_func("/defname/conflict", test_defname_conflict);
+     g_test_add_func("/defname/multiple_conflicts", test_defname_multiple_conflicts);
++    g_test_add_func("/defname/default_wired_setting", test_default_wired_setting);
+ 
+     return g_test_run();
+ }
