@@ -1,3 +1,16 @@
+-------------------------------------------------------------------------------
+  Version 0.1.6 (2026-12-09)
+-------------------------------------------------------------------------------
+  * The problem "suggestions" (LOCAL17: the index of command-not-found was empty after the refresh) ends when the index
+    is filled (row 667). The postinst keeps it when the package is configured while the index is empty, and the image
+    build installs the package before it fills the index (cnf-update-db), so every image and every machine installed from
+    one carried the problem although its index was full. /etc/apt/apt.conf.d/60sparky-stereo-integration runs
+    /usr/lib/sparky-stereo/integration-suggestions after every successful apt update, after command-not-found's own hook
+    (50command-not-found) has filled the index: when the index has its commands the engine clears the problem; an index
+    still empty leaves it kept with its Repair. Machines that carry it lose it at their next apt update.
+  * Test: tests/suggestions-filled.sh (the problem kept with an empty index, kept after an update that leaves the index
+    empty, cleared after an update that fills it, a person's own problems untouched). Red on 0.1.5.
+
 0.1.5: per-user initialization when installed programs or packs appear, at login and before actions.
 -------------------------------------------------------------------------------
   Version 0.1.4 (2026-11-04)

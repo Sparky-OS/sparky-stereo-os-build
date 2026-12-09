@@ -1,0 +1,12 @@
+#!/bin/sh
+# Created by Daniel Ramos (Capitain Jack) 2026/12/09
+# Copyright 2026 under the GNU GPL3 License
+# Run by apt after every successful update (/etc/apt/apt.conf.d/60sparky-stereo-integration), after command-not-found's
+# own hook has filled its index: when the index has its commands, the problem "suggestions" (LOCAL17, kept by the
+# postinst while the index was empty) is over, and the engine clears it (row 667). An index still empty changes nothing:
+# the problem stays with its Repair. Never fails an apt run.
+db=/var/lib/command-not-found/commands.db
+[ -s "$db" ] || exit 0
+command -v sparky-stereo-problems >/dev/null 2>&1 || exit 0
+sparky-stereo-problems clear --machine sparky-stereo-integration suggestions >/dev/null 2>&1 || true
+exit 0

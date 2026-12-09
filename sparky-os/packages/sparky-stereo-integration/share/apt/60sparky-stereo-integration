@@ -1,0 +1,8 @@
+// Created by Daniel Ramos (Capitain Jack) 2026/12/09
+// Copyright 2026 under the GNU GPL3 License
+// After an apt update, command-not-found's own hook (50command-not-found, read before this file) fills its index; when
+// the index has its commands, the problem the package kept while it was empty is over (row 667). The image build fills
+// the index after this package is installed, so the problem stayed in every image and on every machine installed from one.
+APT::Update::Post-Invoke-Success {
+    "if [ -x /usr/lib/sparky-stereo/integration-suggestions ]; then /usr/lib/sparky-stereo/integration-suggestions; fi";
+};
