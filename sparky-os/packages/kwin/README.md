@@ -1,3 +1,10 @@
+## The notice for a profile the person fetches says it plainly (+stereo3d77, row 688, continuation 1)
+
+`prepare-source-77.sh STAGED_76_DIR OUT` takes the staged +76 source (its .dsc checked by hash) and replaces `debian/stereo-replica-lang` with `overlay-stereo3d77/stereo-replica-lang`, where only LOCAL11 differs, in the ten languages; no patch, no code.
+Symptom it fixes: the notice read "A colour profile measured for this screen is known, and getting it needs you: Get the profile starts it." (pt_BR "obtê-lo depende de você: Obter o perfil começa."), which reads badly.
+Now: "%s declares no colours of its own, so it shows the standard sRGB colours. A colour profile measured for this screen is known, but you have to fetch it: press Get the profile to start."; each translation names the button exactly as LOCAL12 has it in that language.
+`build-77.sh` is `build-76.sh`'s route for this source, with the staged +76 binaries as PREVIOUS_DIR.
+
 ## A screen's first colour profile: its own colours, then a saved profile, then sRGB (+stereo3d76, row 688)
 
 `prepare-source-76.sh PUBLISHED_75_DIR OUT` takes the published +75 source (round r1208a, its .dsc checked by hash) and adds the three patches of `overlay-stereo3d76/patches/` with the messages LOCAL10 to LOCAL16 of `stereo-replica-lang` and their subjects in `rules`.
