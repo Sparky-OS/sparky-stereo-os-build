@@ -29,10 +29,10 @@ index 13d6854..fbde085 100644
  add_test(NAME kwin-testMockDrmEyeOrder COMMAND testMockDrmEyeOrder)
 diff --git a/autotests/drm/mockColourProfileTest.cpp b/autotests/drm/mockColourProfileTest.cpp
 new file mode 100644
-index 0000000..e318722
+index 0000000..da560c5
 --- /dev/null
 +++ b/autotests/drm/mockColourProfileTest.cpp
-@@ -0,0 +1,387 @@
+@@ -0,0 +1,388 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 +    SPDX-License-Identifier: GPL-2.0-or-later
@@ -97,7 +97,8 @@ index 0000000..e318722
 +    return nullptr;
 +}
 +
-+// red x, y, green x, y, blue x, y, white x, y, as the EDID's ten-bit fractions hold them (VESA E-EDID 1.4, 3.7)
++// red x, y, green x, y, blue x, y, white x, y, as the base block holds them in ten-bit fractions at bytes 0x19 to 0x22
++// (libdisplay-info, edid.c parse_chromaticity_coords)
 +using Chromaticity = std::array<double, 8>;
 +Q_DECLARE_METATYPE(Chromaticity)
 +
