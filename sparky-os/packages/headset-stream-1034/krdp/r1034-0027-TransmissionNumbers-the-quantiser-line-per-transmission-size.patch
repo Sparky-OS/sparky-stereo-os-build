@@ -1,0 +1,221 @@
+From cdaf447f0655a91d7a68c3c57a265579db8cac68 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 14:28:16 -0300
+Subject: [PATCH] TransmissionNumbers: the quantiser line per transmission size
+
+A picture sent below the desktop's size is the desktop shrunk by area integration and
+enlarged again by the phone, so one quantiser step costs it more than at the desktop's
+own size, and a slow scroll moves it by a fraction of a sent pixel, which an encoder
+predicts worse. The line of 23 (HEVC) and 21 (H.264) was measured at 1920x1080 only;
+the VA-API HEVC line was past 10 % there already (14.5 and 33.6 % in the worst tenth
+on the router and the hotspot links).
+
+Each size of the search's ladder now has its own line (TransmissionNumbers::Lines),
+measured with the content panning 4 and 1 desktop pixels a picture (and 3 at 3/4),
+the lowest ceiling over both encoders of the codec and every motion; the line follows
+the size each step sends (applyTransmissionStep), and a size between two rows takes
+the stricter of the two (ours). VA-API HEVC at 3/4 counts 11 to 12 % at 20 with a
+quarter-pixel motion, so its line there is 19.
+
+Row 1034, continuations 21 and 22.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/TransmissionSearchTest.cpp | 32 +++++++++++++
+ src/TransmissionSearch_p.h           | 72 +++++++++++++++++++++++++---
+ src/VideoStream.cpp                  | 20 ++++++--
+ 3 files changed, 112 insertions(+), 12 deletions(-)
+
+diff --git a/autotests/TransmissionSearchTest.cpp b/autotests/TransmissionSearchTest.cpp
+index 3f42728a..64dbd53c 100644
+--- a/autotests/TransmissionSearchTest.cpp
++++ b/autotests/TransmissionSearchTest.cpp
+@@ -250,6 +250,38 @@ private Q_SLOTS:
+         }
+     }
+ 
++    void theLineIsPerSize()
++    {
++        // continuations 21 and 22: each size of the ladder has its own line, the second numbers' never coarser than the
++        // first's; a share between two sizes takes the stricter of the two rows around it
++        const double shares[] = {1.0, 0.75, 2.0 / 3, 0.5, 1.0 / 3};
++        for (const double share : shares) {
++            QCOMPARE(TransmissionNumbers::lineFor(share).share, share);
++            for (const bool hevc : {true, false}) {
++                const auto ordinary = TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), hevc, share);
++                const auto slower = TransmissionNumbers::lineQuantizer(TransmissionNumbers::slowerHardware(), hevc, share);
++                QVERIFY(ordinary >= 1 && ordinary <= 51);
++                QVERIFY(slower >= 1 && slower <= ordinary);
++            }
++        }
++        // the measured values (VA-API HEVC at 3/4 is the strictest: a quarter-pixel motion counts 11 % at 20)
++        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), true, 1.0), quint8(21));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), true, 0.75), quint8(19));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), false, 0.5), quint8(26));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::slowerHardware(), true, 1.0 / 3), quint8(19));
++        // between two rows: the nearer row's share, the stricter row's value
++        QCOMPARE(TransmissionNumbers::lineFor(0.55).share, 0.5);
++        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), true, 0.55), quint8(22));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), false, 0.55), quint8(24));
++        QCOMPARE(TransmissionNumbers::lineFor(0.9).share, 1.0);
++        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), true, 0.9), quint8(19));
++        // outside the ladder: the end rows
++        QCOMPARE(TransmissionNumbers::lineFor(0.2).share, 1.0 / 3);
++        QCOMPARE(TransmissionNumbers::lineFor(1.5).share, 1.0);
++        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), true), TransmissionNumbers::HevcOrdinary);
++        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), false), TransmissionNumbers::H264Ordinary);
++    }
++
+     void aSmallerDesktopStartsThere()
+     {
+         // the plain mode of a 1920x1080 panel's own size: two desktops fitted into 1920x540
+diff --git a/src/TransmissionSearch_p.h b/src/TransmissionSearch_p.h
+index 76e099e5..6e4d8b0f 100644
+--- a/src/TransmissionSearch_p.h
++++ b/src/TransmissionSearch_p.h
+@@ -42,17 +42,75 @@ struct TransmissionNumbers {
+     // Per encoder, the highest ceiling that holds the line (photograph p90; the game next): hevc_nvenc 24 (5.9 %) and 23
+     // (1.2 %); hevc_vaapi 23 (9.95 %) and 22 (2.6 %); h264_nvenc 21 (5.1 %) and 20 (1.3 %); h264_vaapi 22 (9.1 %) and 21
+     // (3.7 %). KPipeWire does not say which encoder it opened, so each codec takes the stricter of its two (ours).
+-    static quint8 lineQuantizer(const TransmissionNumbers &numbers, bool hevc)
++    //
++    // Row 1034, continuations 21 and 22: the line per transmission size. A picture sent below the desktop's size is the
++    // desktop shrunk by area integration (KWin +stereo3d75) and enlarged again by the phone, so a quantiser step costs it
++    // more than at the desktop's own size (the bench below: at 640x360 VA-API HEVC holds 10 % only up to 21), and the VA-API HEVC
++    // line of 23 was past the 10 % at 1920x1080 itself (14.5 and 33.6 % in the worst tenth on the router and the hotspot).
++    // Measured per size of the search's ladder (a share of the desktop's picture width) with the bench qbench-sized.py:
++    // each eye of the canvas the area mean of the panning photograph, encoded with the ceiling binding, the decoded eye
++    // enlarged to the panel's as the receiver does, the accepted measure there; each size with the content panning 4
++    // desktop pixels a picture and 1 pixel (a slow scroll: 0.75 and 0.5 of a sent pixel at 3/4 and 1/2, fractions the
++    // encoder predicts worse), and 3 pixels at 3/4. The photograph decides every value (the desktop, the film and the
++    // game hold at them: continuation 22's check). The lowest ceiling over both encoders and every motion; per encoder
++    // (10 % / 5 %):
++    //   1:   hevc_vaapi 21/21, hevc_nvenc 24/24, h264_vaapi 21/20, h264_nvenc 20/20
++    //   3/4: hevc_vaapi 19/19 (at 20 a quarter-pixel motion counts 11 to 12 %), hevc_nvenc 26/24, h264_vaapi 25/24,
++    //        h264_nvenc 24/23
++    //   2/3: hevc_vaapi 22/21, hevc_nvenc 24/24, h264_vaapi 25/24, h264_nvenc 24/23
++    //   1/2: hevc_vaapi 25/23, hevc_nvenc 26/26, h264_vaapi 26/25, h264_nvenc 26/26
++    //   1/3: hevc_vaapi 21/19, hevc_nvenc 22/22, h264_vaapi 22/21, h264_nvenc 22/21
++    struct Line {
++        double share; // the sent picture's width against the desktop's picture
++        quint8 hevcOrdinary, hevcSlower, h264Ordinary, h264Slower;
++    };
++    static constexpr Line Lines[] = {
++        {1.0, 21, 21, 20, 20},
++        {0.75, 19, 19, 24, 23},
++        {2.0 / 3, 22, 21, 24, 23},
++        {0.5, 25, 23, 26, 25},
++        {1.0 / 3, 21, 19, 22, 21},
++    };
++    // The line at a share: the ladder's row when the share is one of the ladder's sizes; a size between two rows (a size
++    // of the person's, a desktop of another shape) takes the stricter of the two rows around it, since no motion was
++    // measured there; above the first row the first, below the last the last (ours, continuation 22).
++    static Line lineFor(double share)
++    {
++        const Line *above = nullptr;
++        const Line *below = nullptr;
++        for (const Line &line : Lines) {
++            if (std::abs(line.share - share) < 0.005) {
++                return line;
++            }
++            if (line.share > share && (!above || line.share < above->share)) {
++                above = &line;
++            }
++            if (line.share < share && (!below || line.share > below->share)) {
++                below = &line;
++            }
++        }
++        if (!above || !below) {
++            return above ? *above : *below;
++        }
++        const Line &nearer = share - below->share < above->share - share ? *below : *above;
++        return {nearer.share,
++                std::min(above->hevcOrdinary, below->hevcOrdinary),
++                std::min(above->hevcSlower, below->hevcSlower),
++                std::min(above->h264Ordinary, below->h264Ordinary),
++                std::min(above->h264Slower, below->h264Slower)};
++    }
++    static quint8 lineQuantizer(const TransmissionNumbers &numbers, bool hevc, double share = 1)
+     {
++        const Line line = lineFor(share);
+         if (hevc) {
+-            return numbers.artifactPercent <= 5 ? HevcSlower : HevcOrdinary;
++            return numbers.artifactPercent <= 5 ? line.hevcSlower : line.hevcOrdinary;
+         }
+-        return numbers.artifactPercent <= 5 ? H264Slower : H264Ordinary;
++        return numbers.artifactPercent <= 5 ? line.h264Slower : line.h264Ordinary;
+     }
+-    static constexpr quint8 HevcOrdinary = 23;
+-    static constexpr quint8 HevcSlower = 22;
+-    static constexpr quint8 H264Ordinary = 21;
+-    static constexpr quint8 H264Slower = 20;
++    static constexpr quint8 HevcOrdinary = Lines[0].hevcOrdinary;
++    static constexpr quint8 HevcSlower = Lines[0].hevcSlower;
++    static constexpr quint8 H264Ordinary = Lines[0].h264Ordinary;
++    static constexpr quint8 H264Slower = Lines[0].h264Slower;
+ };
+ 
+ // What the target did during one measured window at one transmission size: pictures the encoder made, pictures the
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 6ca57661..b3b82eee 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -219,6 +219,8 @@ public:
+     QElapsedTimer searchClock;
+     qint64 searchPhaseEndsMs = 0;
+     static constexpr qint64 SteeringWaitMs = 6000;
++    // the sent picture's width against the desktop's picture: the encoder's line is the line of that size (continuation 21)
++    double lineShare = 1;
+     static constexpr qint64 DrainWaitMs = 4000;
+     qint64 leadInWaitedMs = 0;
+     qint64 searchStartedMs = 0;
+@@ -479,7 +481,7 @@ void VideoStream::setActiveEncodingMode(EncodingMode mode)
+ #endif
+         if (d->adaptiveBitrate && d->steeringOn) {
+             // a headset's panel: the line of the numbers in force, for both codecs (over the 30 above)
+-            d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(d->steeringNumbers, mode == EncodingMode::HEVC));
++            d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(d->steeringNumbers, mode == EncodingMode::HEVC, d->lineShare));
+             // Ours: a key frame every 30 s instead of every 60 or 100 pictures. The headset's channel and the graphics
+             // pipeline are reliable and a key frame comes at every start, size change and restart, and when one is asked
+             // for (requestKeyFrame); a periodic one is a burst a slow link pays with dropped pictures (trap 49).
+@@ -905,7 +907,7 @@ void VideoStream::setPanelDescriptor(const PanelDescriptor &panel)
+     }
+     if (d->encodedStream) {
+         if (d->adaptiveBitrate && d->steeringOn) {
+-            d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(d->steeringNumbers, d->activeEncodingMode == EncodingMode::HEVC));
++            d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(d->steeringNumbers, d->activeEncodingMode == EncodingMode::HEVC, d->lineShare));
+         }
+         d->encodedStream->setTargetBitrate(d->adaptiveBitrate ? (d->steeringOn ? d->steering.target() : d->panelBitrate.target()) : 0);
+     }
+@@ -1647,12 +1649,20 @@ void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMil
+     }
+     d->searchRequest = request;
+     d->searchRateCapMilliHz = rateCapMilliHz;
+-    if (d->steeringOn && d->steeringNumbers.tier != numbers.tier) {
++    // the line of the numbers in force at the size sent (continuation 21: a picture below the desktop's size takes its own)
++    const QSize desktopPicture = d->search.desktop().isValid() ? d->search.desktop() : d->size;
++    const double share = request.isValid() && desktopPicture.width() > 0 ? double(request.width()) / desktopPicture.width() : 1.0;
++    const bool hevcLine = d->activeEncodingMode == EncodingMode::HEVC;
++    if (d->steeringOn
++        && (d->steeringNumbers.tier != numbers.tier
++            || TransmissionNumbers::lineQuantizer(numbers, hevcLine, share) != TransmissionNumbers::lineQuantizer(d->steeringNumbers, hevcLine, d->lineShare))) {
+         d->steeringNumbers = numbers;
++        d->lineShare = share;
+         if (d->encodedStream && d->adaptiveBitrate) {
+-            d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(numbers, d->activeEncodingMode == EncodingMode::HEVC));
++            d->encodedStream->setMaximumQuantizer(TransmissionNumbers::lineQuantizer(numbers, hevcLine, share));
+         }
+     }
++    d->lineShare = share;
+     if (d->steeringOn && d->adaptiveBitrate && d->encodedStream && d->panelAnySize) {
+         // each transmission size has its own ceiling, the panel's formula on its own pixels and rate cap, and the steering
+         // judges it afresh (RateSteering::resize; ours, continuation 18)
+@@ -1963,7 +1973,7 @@ void VideoStream::transmissionSearchTick()
+                                       .arg(held ? QStringLiteral("held") : QStringLiteral("not held"))
+                                       .arg(QStringLiteral("; the steering's target %1 Mbit/s, ceiling QP %2%3%4")
+                                                .arg(d->steering.target() / 1e6, 0, 'f', 2)
+-                                               .arg(TransmissionNumbers::lineQuantizer(step.numbers, d->activeEncodingMode == EncodingMode::HEVC))
++                                               .arg(TransmissionNumbers::lineQuantizer(step.numbers, d->activeEncodingMode == EncodingMode::HEVC, d->lineShare))
+                                                .arg(d->leadInWaitedMs ? QStringLiteral(", the lead-in waited %1 s for it").arg(d->leadInWaitedMs / 1000.0, 0, 'f', 1) : QString())
+                                                .arg(QStringLiteral("%1%2").arg(endedAtOnce ? QStringLiteral("; ended at once, it could no longer come near its number (%1 a second in its last quarter second)").arg(recentRate, 0, 'f', 1)
+                                                                                    : QStringLiteral("; %1 a second in its last quarter second").arg(recentRate, 0, 'f', 1),

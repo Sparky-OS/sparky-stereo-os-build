@@ -1,0 +1,270 @@
+From 1f15f2ed3c1f225a543121b799b0d59eb70524c6 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 7 Dec 2026 13:29:47 -0300
+Subject: [PATCH] PanelDescriptor: a link format the app only guessed is set
+ aside, and the computer calibrates
+
+Row 1034, continuation 21. The Android app's own Automatic link format is a guess on the
+phone from the Wi-Fi link's rates; KRdp took it for a format the person chose, so the
+calibration Daniel asked for (2026-12-04: measured on the target) never ran. The app now
+marks its guess ("linkFormatAutomatic": true). For an app that takes any size and sends the
+mark, the descriptor is taken as on the native link where the confirmed descriptor reaches
+the phone (this server's own discovery, ssdp and usb, and a descriptor file), and the
+confirmed descriptor keeps the mark, so the app shows the stream as native. KDE Connect's
+plugin answers the phone with the phone's own descriptor, so over it the guess stays the
+format, as before. Without the mark, a format is the person's and nothing changes.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/PanelDescriptorTest.cpp  | 34 +++++++++++++++++++
+ autotests/PanelSessionDBusTest.cpp | 54 ++++++++++++++++++++++++++++++
+ server/PanelSessionService.cpp     | 20 ++++++++++-
+ server/main.cpp                    |  8 ++++-
+ src/PanelDescriptor.cpp            | 16 ++++++++-
+ src/PanelDescriptor.h              | 10 ++++++
+ 6 files changed, 139 insertions(+), 3 deletions(-)
+
+diff --git a/autotests/PanelDescriptorTest.cpp b/autotests/PanelDescriptorTest.cpp
+index c2ff9694..e91c4286 100644
+--- a/autotests/PanelDescriptorTest.cpp
++++ b/autotests/PanelDescriptorTest.cpp
+@@ -61,6 +61,39 @@ private Q_SLOTS:
+         QCOMPARE(parsed->toJson(), newer);
+         QCOMPARE(parsed->capturePixels(), QSize(2400, 1080));
+     }
++    void phonesOwnGuess()
++    {
++        // Row 1034, continuation 21: the app's own Automatic link format is marked; the computer then calibrates, as on
++        // the native link. A format without the mark is the person's, and an older app's (no "anySize") is kept too.
++        KRdp::PanelDescriptor panel{.identity = QStringLiteral("phone"), .name = QStringLiteral("Phone"), .pixels = {2400, 1080}, .millimeters = {150, 68},
++                                    .linkFormat = KRdp::PanelDescriptor::LinkFormat::HalfTopBottom720};
++        auto chosen = panel.toJson();
++        QVERIFY(!chosen.contains(QStringLiteral("linkFormatAutomatic")));
++        chosen[QStringLiteral("anySize")] = true;
++        const auto person = KRdp::PanelDescriptor::fromJson(chosen);
++        QVERIFY(person && !person->linkFormatAutomatic);
++        QCOMPARE(person->calibratedByTheComputer(), *person);
++        auto guessed = chosen;
++        guessed[QStringLiteral("linkFormatAutomatic")] = true;
++        const auto phone = KRdp::PanelDescriptor::fromJson(guessed);
++        QVERIFY(phone && phone->linkFormatAutomatic);
++        QCOMPARE(phone->toJson(), guessed);
++        const auto calibrated = phone->calibratedByTheComputer();
++        QCOMPARE(calibrated.linkFormat, KRdp::PanelDescriptor::LinkFormat::Native);
++        QCOMPARE(calibrated.capturePixels(), QSize(2400, 1080));
++        QCOMPARE(calibrated.encodedPixels(), QSize(2400, 1080));
++        // what the app reads back: the native link, its mark kept
++        const auto confirmed = calibrated.toJson();
++        QCOMPARE(confirmed.value(QStringLiteral("version")).toInt(), 1);
++        QVERIFY(!confirmed.contains(QStringLiteral("linkFormat")));
++        QCOMPARE(confirmed.value(QStringLiteral("linkFormatAutomatic")).toBool(), true);
++        QVERIFY(KRdp::PanelDescriptor::fromJson(confirmed));
++        auto older = guessed;
++        older.remove(QStringLiteral("anySize"));
++        const auto olderApp = KRdp::PanelDescriptor::fromJson(older);
++        QVERIFY(olderApp);
++        QCOMPARE(olderApp->calibratedByTheComputer().linkFormat, KRdp::PanelDescriptor::LinkFormat::HalfTopBottom720);
++    }
+     void rejects_data()
+     {
+         QTest::addColumn<QString>("key");
+@@ -78,6 +111,7 @@ private Q_SLOTS:
+         QTest::newRow("zero-scale") << QStringLiteral("scale") << QJsonValue(0);
+         QTest::newRow("non-bool") << QStringLiteral("splitEye") << QJsonValue(1);
+         QTest::newRow("non-bool-any-size") << QStringLiteral("anySize") << QJsonValue(1);
++        QTest::newRow("non-bool-automatic") << QStringLiteral("linkFormatAutomatic") << QJsonValue(QStringLiteral("yes"));
+     }
+     void rejects()
+     {
+diff --git a/autotests/PanelSessionDBusTest.cpp b/autotests/PanelSessionDBusTest.cpp
+index b44d5677..fc1aafdd 100644
+--- a/autotests/PanelSessionDBusTest.cpp
++++ b/autotests/PanelSessionDBusTest.cpp
+@@ -40,6 +40,60 @@ private Q_SLOTS:
+         server.terminate();
+         QVERIFY(server.waitForFinished());
+     }
++    void phonesOwnGuess_data()
++    {
++        // Row 1034, continuation 21: what the phone reads back. Through this server's own discovery a guessed link format
++        // is set aside (the native link, the mark kept); through KDE Connect, whose plugin gives the phone its own
++        // descriptor back, and for a format the person chose, the format stays.
++        QTest::addColumn<QString>("transport");
++        QTest::addColumn<bool>("marked");
++        QTest::addColumn<bool>("native");
++        QTest::newRow("ssdp, the app's guess") << QStringLiteral("ssdp") << true << true;
++        QTest::newRow("usb, the app's guess") << QStringLiteral("usb") << true << true;
++        QTest::newRow("kdeconnect, the app's guess") << QStringLiteral("kdeconnect") << true << false;
++        QTest::newRow("ssdp, the person's format") << QStringLiteral("ssdp") << false << false;
++    }
++    void phonesOwnGuess()
++    {
++        QFETCH(QString, transport);
++        QFETCH(bool, marked);
++        QFETCH(bool, native);
++        QProcess server;
++        server.start(QCoreApplication::applicationDirPath() + QStringLiteral("/krdpserver"), {QStringLiteral("--panel-service")});
++        QVERIFY(server.waitForStarted());
++        QTRY_VERIFY(QDBusConnection::sessionBus().interface()->isServiceRegistered(QStringLiteral("org.kde.krdp.PanelSessions")).value());
++        QJsonObject panel{{QStringLiteral("version"), 2}, {QStringLiteral("identity"), QStringLiteral("guess-test")},
++                          {QStringLiteral("name"), QStringLiteral("Test panel")}, {QStringLiteral("width"), 2340},
++                          {QStringLiteral("height"), 1080}, {QStringLiteral("refreshMilliHz"), 60000}, {QStringLiteral("scale"), 1},
++                          {QStringLiteral("widthMm"), 0}, {QStringLiteral("heightMm"), 0}, {QStringLiteral("splitEye"), true},
++                          {QStringLiteral("lensProfile"), QString()}, {QStringLiteral("anySize"), true},
++                          {QStringLiteral("linkFormat"), QStringLiteral("tb-half-720")}};
++        if (marked) {
++            panel.insert(QStringLiteral("linkFormatAutomatic"), true);
++        }
++        QDBusInterface owner(QStringLiteral("org.kde.krdp.PanelSessions"), QStringLiteral("/PanelSessions"), QStringLiteral("org.kde.krdp.PanelSessions1"));
++        QDBusPendingReply<QVariantMap> reply = owner.asyncCall(QStringLiteral("acquireApproved"), QJsonDocument(panel).toJson(QJsonDocument::Compact),
++                                                              transport, QStringLiteral("guess-test"));
++        reply.waitForFinished();
++        QVERIFY2(!reply.isError(), qPrintable(reply.error().message()));
++        const auto returned = QJsonObject::fromVariantMap(qdbus_cast<QVariantMap>(reply.value().value(QStringLiteral("panel"))));
++        if (native) {
++            QCOMPARE(returned.value(QStringLiteral("version")).toInt(), 1);
++            QVERIFY(!returned.contains(QStringLiteral("linkFormat")));
++            QCOMPARE(returned.value(QStringLiteral("linkFormatAutomatic")).toBool(), true);
++            auto expected = panel;
++            expected[QStringLiteral("version")] = 1;
++            expected.remove(QStringLiteral("linkFormat"));
++            QCOMPARE(returned, expected);
++        } else {
++            QCOMPARE(returned, panel);
++        }
++        QDBusPendingReply<bool> released = owner.asyncCall(QStringLiteral("release"), QStringLiteral("guess-test"), reply.value().value(QStringLiteral("lease")));
++        released.waitForFinished();
++        QVERIFY(!released.isError());
++        server.terminate();
++        QVERIFY(server.waitForFinished());
++    }
+ };
+ QTEST_GUILESS_MAIN(PanelSessionDBusTest)
+ #include "PanelSessionDBusTest.moc"
+diff --git a/server/PanelSessionService.cpp b/server/PanelSessionService.cpp
+index 24c21d60..edb1feec 100644
+--- a/server/PanelSessionService.cpp
++++ b/server/PanelSessionService.cpp
+@@ -46,7 +46,7 @@ PanelSessionService::~PanelSessionService() = default;
+ QVariantMap PanelSessionService::acquireApproved(const QByteArray &descriptor, const QString &transport, const QString &authenticatedIdentity)
+ {
+     const auto object = descriptor.size() <= 16384 ? QJsonDocument::fromJson(descriptor).object() : QJsonObject();
+-    const auto panel = KRdp::PanelDescriptor::fromJson(object);
++    auto panel = KRdp::PanelDescriptor::fromJson(object);
+     const bool headTracking = object.value(QStringLiteral("tracking")).toString() == QStringLiteral("orientation");
+     if (object.contains(QStringLiteral("tracking")) && !headTracking) {
+         sendErrorReply(QDBusError::InvalidArgs, QStringLiteral("Unsupported headset tracking request"));
+@@ -61,6 +61,24 @@ QVariantMap PanelSessionService::acquireApproved(const QByteArray &descriptor, c
+         sendErrorReply(QDBusError::AccessDenied, QStringLiteral("StereoDroidVR requires KDE Connect pairing"));
+         return {};
+     }
++    // Row 1034: a link format the app only guessed (its own Automatic) is set aside and the computer calibrates, where the
++    // descriptor confirmed here reaches the phone (this server's own discovery, "ssdp" and "usb", writes it into the phone's
++    // connect message), so the app learns it and shows the stream as on the native link. KDE Connect's plugin answers the
++    // phone with the phone's own descriptor ("The descriptor is confirmed unchanged in the connection reply"), so there
++    // the guess stays the stream's format, as before (ours).
++    if (transport != QStringLiteral("kdeconnect")) {
++        const auto calibrated = panel->calibratedByTheComputer();
++        if (calibrated.linkFormat != panel->linkFormat) {
++            qInfo().noquote() << QStringLiteral("Panel %1: the phone guessed its link format %2 itself (its Automatic), so the computer calibrates "
++                                                "the transmission instead, as on the native link (%3)")
++                                     .arg(panel->identity.left(12), object.value(QStringLiteral("linkFormat")).toString(), transport);
++            panel = calibrated;
++        }
++    } else if (panel->linkFormatAutomatic && panel->linkFormat != KRdp::PanelDescriptor::LinkFormat::Native) {
++        qInfo().noquote() << QStringLiteral("Panel %1: the phone guessed its link format %2 itself; it stays the transmission's format over KDE "
++                                            "Connect, whose reply gives the phone its own descriptor back")
++                                 .arg(panel->identity.left(12), object.value(QStringLiteral("linkFormat")).toString());
++    }
+     const QString caller = message().service();
+     auto found = m_entries.find(panel->identity);
+     if (found != m_entries.end() && (found->second->panel != *panel || found->second->headTracking != headTracking)) {
+diff --git a/server/main.cpp b/server/main.cpp
+index 52bc4628..27ab452c 100644
+--- a/server/main.cpp
++++ b/server/main.cpp
+@@ -190,7 +190,13 @@ int main(int argc, char **argv)
+             qWarning() << "Invalid panel descriptor";
+             return 1;
+         }
+-        controller.setVirtualMonitor({panel->identity, panel->pixels, panel->scale, panel});
++        // Row 1034: a descriptor file is read as this server's own discovery reads a phone's: a link format the app only
++        // guessed is set aside and the computer calibrates (PanelSessionService for the transports).
++        const auto calibrated = panel->calibratedByTheComputer();
++        if (calibrated.linkFormat != panel->linkFormat) {
++            qInfo() << "The panel descriptor's link format is the app's own guess: the computer calibrates the transmission, as on the native link";
++        }
++        controller.setVirtualMonitor({calibrated.identity, calibrated.pixels, calibrated.scale, calibrated});
+     } else if (parser.isSet(u"virtual-monitor"_s)) {
+         const QString vmData = parser.value(u"virtual-monitor"_s);
+         const QRegularExpression rx(uR"((\d+)x(\d+)@([\d.]+))"_s);
+diff --git a/src/PanelDescriptor.cpp b/src/PanelDescriptor.cpp
+index d9f020cb..3021cb9d 100644
+--- a/src/PanelDescriptor.cpp
++++ b/src/PanelDescriptor.cpp
+@@ -29,6 +29,15 @@ bool PanelDescriptor::isValid() const
+         && millimeters.width() <= 10000 && millimeters.height() <= 10000 && lensProfile.size() <= 4096;
+ }
+ 
++PanelDescriptor PanelDescriptor::calibratedByTheComputer() const
++{
++    PanelDescriptor result = *this;
++    if (anySize && linkFormatAutomatic) {
++        result.linkFormat = LinkFormat::Native;
++    }
++    return result;
++}
++
+ std::optional<PanelDescriptor> PanelDescriptor::fromJson(const QJsonObject &object)
+ {
+     const QStringList integers{QStringLiteral("width"), QStringLiteral("height"), QStringLiteral("refreshMilliHz"),
+@@ -44,7 +53,8 @@ std::optional<PanelDescriptor> PanelDescriptor::fromJson(const QJsonObject &obje
+         || (version == 2 && link != QStringLiteral("sbs-720") && link != QStringLiteral("tb-half-720") && link != QStringLiteral("sbs-half-720") && link != QStringLiteral("tb-720"))
+         || !object[QStringLiteral("splitEye")].isBool()
+         || !object[QStringLiteral("scale")].isDouble()
+-        || (object.contains(QStringLiteral("anySize")) && !object[QStringLiteral("anySize")].isBool())) {
++        || (object.contains(QStringLiteral("anySize")) && !object[QStringLiteral("anySize")].isBool())
++        || (object.contains(QStringLiteral("linkFormatAutomatic")) && !object[QStringLiteral("linkFormatAutomatic")].isBool())) {
+         return std::nullopt;
+     }
+     PanelDescriptor panel{
+@@ -59,6 +69,7 @@ std::optional<PanelDescriptor> PanelDescriptor::fromJson(const QJsonObject &obje
+         .linkFormat = version == 1 ? LinkFormat::Native : link == QStringLiteral("tb-720") ? LinkFormat::TopBottom720 : link == QStringLiteral("sbs-720") ? LinkFormat::SideBySide720 : link == QStringLiteral("tb-half-720") ? LinkFormat::HalfTopBottom720 : LinkFormat::HalfSideBySide720,
+     };
+     panel.anySize = object[QStringLiteral("anySize")].toBool(false);
++    panel.linkFormatAutomatic = object[QStringLiteral("linkFormatAutomatic")].toBool(false);
+     return panel.isValid() ? std::optional(panel) : std::nullopt;
+ }
+ 
+@@ -72,6 +83,9 @@ QJsonObject PanelDescriptor::toJson() const
+     if (anySize) {
+         result.insert(QStringLiteral("anySize"), true);
+     }
++    if (linkFormatAutomatic) {
++        result.insert(QStringLiteral("linkFormatAutomatic"), true);
++    }
+     if (linkFormat != LinkFormat::Native) {
+         result.insert(QStringLiteral("linkFormat"), linkFormat == LinkFormat::TopBottom720 ? QStringLiteral("tb-720") : linkFormat == LinkFormat::SideBySide720 ? QStringLiteral("sbs-720") : linkFormat == LinkFormat::HalfTopBottom720 ? QStringLiteral("tb-half-720") : QStringLiteral("sbs-half-720"));
+     }
+diff --git a/src/PanelDescriptor.h b/src/PanelDescriptor.h
+index aa07f83d..c4427f5e 100644
+--- a/src/PanelDescriptor.h
++++ b/src/PanelDescriptor.h
+@@ -23,7 +23,17 @@ struct KRDP_EXPORT PanelDescriptor {
+     // Row 1034: the phone's app takes a picture of any size up to its panel on every codec (descriptor key "anySize",
+     // optional; an older app sends none and takes exactly the size it was offered).
+     bool anySize = false;
++    // Row 1034: the link format is the app's own guess (its "Automatic" link format, chosen on the phone from the Wi-Fi
++    // link's rates), not a format the person chose (descriptor key "linkFormatAutomatic", optional; an older app sends
++    // none, and a format it names is the person's).
++    bool linkFormatAutomatic = false;
+     QSize capturePixels() const;
++    // The descriptor a server that measures the link itself works with (Daniel, 2026-12-04: the transmission resolution is
++    // calibrated on the target): an app that takes any size and only guessed its link format is taken as on the native
++    // link, so the computer calibrates; a format the person chose, and an older app's, stay as they are. The mark stays,
++    // so the confirmed descriptor tells the app its guess was set aside (row 1034, continuation 21; the reading is the
++    // main session's).
++    PanelDescriptor calibratedByTheComputer() const;
+     QSize encodedPixels() const;
+ 
+     bool isValid() const;
