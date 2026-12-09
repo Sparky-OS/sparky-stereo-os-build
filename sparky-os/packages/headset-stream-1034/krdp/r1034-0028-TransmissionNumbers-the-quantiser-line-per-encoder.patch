@@ -1,4 +1,4 @@
-From feb517010ca0f41bdf7bcbca05993c99e2ae02b6 Mon Sep 17 00:00:00 2001
+From b0a1be9d80ddfcde096ad3b6b8d00a78c634317f Mon Sep 17 00:00:00 2001
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Wed, 9 Dec 2026 12:33:19 -0300
 Subject: [PATCH] TransmissionNumbers: the quantiser line per encoder
@@ -12,15 +12,22 @@ up to 24 and 26, and H.264 on the AMD card to NVENC's.
 KPipeWire now takes a ceiling per encoder (setEncoderMaximumQuantizers) and
 says which opened (encoderOpened). Each measured encoder (hevc_vaapi,
 hevc_nvenc, h264_vaapi, h264_nvenc) has its own row per size, measured on the
-panning photograph with the area shrink and the receiver's enlargement. At
-the desktop's own size no encoder's line is coarser than the published
-generation's (HEVC 23 and 22, H.264 21 and 20): there the ceiling binds only
-after the steering lowered the target, and rows on the router and hotspot
-links show a coarser ceiling then degrades the picture where a dropped frame
-would have spared it (at 23 the share climbs to 20 to 37 % within seconds of
-a lowering, at 21 to 5 to 9 %). So hevc_nvenc takes 23 and 22 there, not its
-24. An encoder no row measured (libx264, libx265, libopenh264) keeps the
-published line at every size. The log names the encoder and its ceiling.
+panning photograph with the area shrink and the receiver's enlargement, and
+at no size is an encoder's line coarser than the published generation's
+(HEVC 23 and 22, H.264 21 and 20): the bench's values stay as measured and
+the published line caps them. Rows against the published generation show
+why: the ceiling binds only after the steering lowered the target, where a
+coarser ceiling degrades the picture a dropped frame would have spared (at
+23 the share climbs to 20 to 37 % within seconds of a lowering, at 21 to 5
+to 9 %); and on the 6 and 3 Mbit/s links, where the search settles at
+960x540, the bench's coarser values there (HEVC 25 and 26, H.264 26) read a
+worse worst tenth than the published line (VA-API HEVC over 6 Mbit/s 8.2 %
+against 3.3 to 3.6 %, with fewer pictures). The finer values the bench
+measured are kept: VA-API HEVC 21 at the desktop's size, 19 at three
+quarters, 22 at two thirds and 21 at a third; NVENC HEVC 22 at a third;
+NVENC H.264 20 at the desktop's size. An encoder no row measured (libx264,
+libx265, libopenh264) keeps the published line at every size. The log names
+the encoder and its ceiling.
 
 The comment's reason for 21 is corrected: continuation 21's 14.5 and 33.6 %
 at 23 were rows whose steering had lowered the target.
@@ -28,13 +35,13 @@ at 23 were rows whose steering had lowered the target.
 Assisted-by: Claude Opus 5.5
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- autotests/TransmissionSearchTest.cpp | 61 ++++++++++++++------
- src/TransmissionSearch_p.h           | 86 ++++++++++++++++++++--------
- src/VideoStream.cpp                  | 27 ++++++++-
- 3 files changed, 131 insertions(+), 43 deletions(-)
+ autotests/TransmissionSearchTest.cpp | 68 +++++++++++++++-----
+ src/TransmissionSearch_p.h           | 93 ++++++++++++++++++++--------
+ src/VideoStream.cpp                  | 27 +++++++-
+ 3 files changed, 144 insertions(+), 44 deletions(-)
 
 diff --git a/autotests/TransmissionSearchTest.cpp b/autotests/TransmissionSearchTest.cpp
-index 64dbd53c..28c954f7 100644
+index 64dbd53c..b5d37a6f 100644
 --- a/autotests/TransmissionSearchTest.cpp
 +++ b/autotests/TransmissionSearchTest.cpp
 @@ -7,6 +7,7 @@
@@ -45,7 +52,7 @@ index 64dbd53c..28c954f7 100644
  
  // A link and a phone as a function of the size sent and the rate cap: the pictures a second the target shows, and the
  // pictures dropped on the way in a window.
-@@ -252,34 +253,62 @@ private Q_SLOTS:
+@@ -252,34 +253,69 @@ private Q_SLOTS:
  
      void theLineIsPerSize()
      {
@@ -74,16 +81,19 @@ index 64dbd53c..28c954f7 100644
 -        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), false, 0.5), quint8(26));
 -        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::slowerHardware(), true, 1.0 / 3), quint8(19));
 -        // between two rows: the nearer row's share, the stricter row's value
-+        // at the desktop's own size no encoder's line is coarser than the published generation's (continuation 23)
-+        for (const QString &encoder : encoders) {
-+            const bool hevc = encoder.startsWith(u"hevc");
-+            QVERIFY(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), hevc, 1.0, encoder)
-+                    <= (hevc ? TransmissionNumbers::PublishedHevcOrdinary : TransmissionNumbers::PublishedH264Ordinary));
-+            QVERIFY(TransmissionNumbers::lineQuantizer(TransmissionNumbers::slowerHardware(), hevc, 1.0, encoder)
-+                    <= (hevc ? TransmissionNumbers::PublishedHevcSlower : TransmissionNumbers::PublishedH264Slower));
++        // at no size is an encoder's line coarser than the published generation's (continuation 23)
++        for (const double share : {1.0, 0.9, 0.75, 0.7, 2.0 / 3, 0.55, 0.5, 0.4, 1.0 / 3, 0.2}) {
++            for (const QString &encoder : encoders) {
++                const bool hevc = encoder.startsWith(u"hevc");
++                QVERIFY(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), hevc, share, encoder)
++                        <= (hevc ? TransmissionNumbers::PublishedHevcOrdinary : TransmissionNumbers::PublishedH264Ordinary));
++                QVERIFY(TransmissionNumbers::lineQuantizer(TransmissionNumbers::slowerHardware(), hevc, share, encoder)
++                        <= (hevc ? TransmissionNumbers::PublishedHevcSlower : TransmissionNumbers::PublishedH264Slower));
++            }
 +        }
-+        // the measured values, each encoder its own (VA-API HEVC at 3/4 is the strictest: a quarter-pixel motion counts
-+        // 11 % at 20); NVENC's HEVC at full size held to the published 23 and 22, not its 24
++        // the measured values, each encoder its own, a finer one kept (VA-API HEVC at 3/4 is the strictest: a
++        // quarter-pixel motion counts 11 % at 20); a coarser one capped by the published line (NVENC's HEVC at full size
++        // 24 measured, 23 and 22 taken; at 1/2 every encoder's measured value is coarser, so the published line)
 +        const auto ordinary = TransmissionNumbers::ordinary();
 +        const auto slower = TransmissionNumbers::slowerHardware();
 +        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, true, 1.0, u"hevc_vaapi"), quint8(21));
@@ -92,16 +102,20 @@ index 64dbd53c..28c954f7 100644
 +        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, false, 1.0, u"h264_vaapi"), quint8(21));
 +        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, false, 1.0, u"h264_nvenc"), quint8(20));
 +        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, true, 0.75, u"hevc_vaapi"), quint8(19));
-+        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, true, 0.75, u"hevc_nvenc"), quint8(26));
-+        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, false, 0.5, u"h264_vaapi"), quint8(26));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, true, 0.75, u"hevc_nvenc"), quint8(23));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, true, 2.0 / 3, u"hevc_vaapi"), quint8(22));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, true, 0.5, u"hevc_vaapi"), quint8(23));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(slower, true, 0.5, u"hevc_nvenc"), quint8(22));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, false, 0.5, u"h264_vaapi"), quint8(21));
 +        QCOMPARE(TransmissionNumbers::lineQuantizer(slower, true, 1.0 / 3, u"hevc_vaapi"), quint8(19));
-+        // between two rows: the nearer row's share, the stricter row's value, encoder by encoder
++        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, true, 1.0 / 3, u"hevc_nvenc"), quint8(22));
++        // between two rows: the nearer row's share, the stricter row's value, encoder by encoder, capped as above
          QCOMPARE(TransmissionNumbers::lineFor(0.55).share, 0.5);
 -        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), true, 0.55), quint8(22));
 -        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), false, 0.55), quint8(24));
 +        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, true, 0.55, u"hevc_vaapi"), quint8(22));
-+        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, false, 0.55, u"h264_vaapi"), quint8(25));
-+        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, false, 0.55, u"h264_nvenc"), quint8(24));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, false, 0.55, u"h264_vaapi"), quint8(21));
++        QCOMPARE(TransmissionNumbers::lineQuantizer(slower, false, 0.55, u"h264_nvenc"), quint8(20));
          QCOMPARE(TransmissionNumbers::lineFor(0.9).share, 1.0);
 -        QCOMPARE(TransmissionNumbers::lineQuantizer(TransmissionNumbers::ordinary(), true, 0.9), quint8(19));
 +        QCOMPARE(TransmissionNumbers::lineQuantizer(ordinary, true, 0.9, u"hevc_vaapi"), quint8(19));
@@ -119,13 +133,13 @@ index 64dbd53c..28c954f7 100644
 +        // KPipeWire's table: the codec's measured encoders only
 +        const QHash<QString, quint8> hevcFull{{u"hevc_vaapi"_s, quint8(21)}, {u"hevc_nvenc"_s, quint8(23)}};
 +        QCOMPARE(TransmissionNumbers::encoderLines(ordinary, true, 1.0), hevcFull);
-+        const QHash<QString, quint8> h264Half{{u"h264_vaapi"_s, quint8(25)}, {u"h264_nvenc"_s, quint8(26)}};
++        const QHash<QString, quint8> h264Half{{u"h264_vaapi"_s, quint8(20)}, {u"h264_nvenc"_s, quint8(20)}};
 +        QCOMPARE(TransmissionNumbers::encoderLines(slower, false, 0.5), h264Half);
      }
  
      void aSmallerDesktopStartsThere()
 diff --git a/src/TransmissionSearch_p.h b/src/TransmissionSearch_p.h
-index 6e4d8b0f..57bdad68 100644
+index 6e4d8b0f..aa32fc75 100644
 --- a/src/TransmissionSearch_p.h
 +++ b/src/TransmissionSearch_p.h
 @@ -41,12 +41,15 @@ struct TransmissionNumbers {
@@ -146,19 +160,22 @@ index 6e4d8b0f..57bdad68 100644
      // Measured per size of the search's ladder (a share of the desktop's picture width) with the bench qbench-sized.py:
      // each eye of the canvas the area mean of the panning photograph, encoded with the ceiling binding, the decoded eye
      // enlarged to the panel's as the receiver does, the accepted measure there; each size with the content panning 4
-@@ -60,20 +63,39 @@ struct TransmissionNumbers {
+@@ -60,20 +63,46 @@ struct TransmissionNumbers {
      //   2/3: hevc_vaapi 22/21, hevc_nvenc 24/24, h264_vaapi 25/24, h264_nvenc 24/23
      //   1/2: hevc_vaapi 25/23, hevc_nvenc 26/26, h264_vaapi 26/25, h264_nvenc 26/26
      //   1/3: hevc_vaapi 21/19, hevc_nvenc 22/22, h264_vaapi 22/21, h264_nvenc 22/21
 +    //
 +    // Row 1034, continuation 23: the line per encoder. KPipeWire opens the encoder (VA-API first, then NVENC, then
 +    // software) and takes a ceiling per encoder (setEncoderMaximumQuantizers), so each measured encoder has its own row
-+    // above instead of the stricter of the two. At the desktop's own size an encoder's line is never coarser than the
-+    // published generation's (+25: HEVC 23 and 22, H.264 21 and 20): rows on the router and the hotspot show the
-+    // ceiling binds there only after the steering lowered the target, where a coarser ceiling degrades the picture a
-+    // dropped frame would have spared (continuation 23's rows: at 23 the share climbs to 20 to 37 % within seconds of
-+    // a lowering, at 21 to 5 to 9 %); so hevc_nvenc takes 23 and 22 there, not its 24. An encoder the bench did not
-+    // measure (libx264, libx265, libopenh264) keeps the published line at every size (ours, continuation 23).
++    // below instead of the stricter of the two. At no size is an encoder's line coarser than the published generation's
++    // (+25: HEVC 23 and 22, H.264 21 and 20, every size): the ceiling binds only after the steering lowered the target,
++    // and there a coarser ceiling degrades the picture a dropped frame would have spared (continuation 23's rows: at 23
++    // the share climbs to 20 to 37 % within seconds of a lowering, at 21 to 5 to 9 %); and on the 6 and 3 Mbit/s links,
++    // where the search settles at 960x540, the bench's coarser values there (HEVC 25 and 26, H.264 26) read a worse
++    // worst tenth than +25's line (VA-API HEVC over 6 Mbit/s 8.2 % against 3.3 to 3.6 %, and fewer pictures). So the
++    // bench's values below stay as measured and the published line caps them (publishedLine); a finer value of the
++    // bench is kept. An encoder the bench did not measure (libx264, libx265, libopenh264) keeps the published line at
++    // every size (ours, continuation 23).
 +    struct EncoderLine {
 +        const char *encoder; // FFmpeg's name
 +        bool hevc;
@@ -175,7 +192,7 @@ index 6e4d8b0f..57bdad68 100644
 -        {2.0 / 3, 22, 21, 24, 23},
 -        {0.5, 25, 23, 26, 25},
 -        {1.0 / 3, 21, 19, 22, 21},
-+        {1.0, {{"hevc_vaapi", true, 21, 21}, {"hevc_nvenc", true, 23, 22}, {"h264_vaapi", false, 21, 20}, {"h264_nvenc", false, 20, 20}}},
++        {1.0, {{"hevc_vaapi", true, 21, 21}, {"hevc_nvenc", true, 24, 24}, {"h264_vaapi", false, 21, 20}, {"h264_nvenc", false, 20, 20}}},
 +        {0.75, {{"hevc_vaapi", true, 19, 19}, {"hevc_nvenc", true, 26, 24}, {"h264_vaapi", false, 25, 24}, {"h264_nvenc", false, 24, 23}}},
 +        {2.0 / 3, {{"hevc_vaapi", true, 22, 21}, {"hevc_nvenc", true, 24, 24}, {"h264_vaapi", false, 25, 24}, {"h264_nvenc", false, 24, 23}}},
 +        {0.5, {{"hevc_vaapi", true, 25, 23}, {"hevc_nvenc", true, 26, 26}, {"h264_vaapi", false, 26, 25}, {"h264_nvenc", false, 26, 26}}},
@@ -186,6 +203,10 @@ index 6e4d8b0f..57bdad68 100644
 +    static constexpr quint8 PublishedHevcSlower = 22;
 +    static constexpr quint8 PublishedH264Ordinary = 21;
 +    static constexpr quint8 PublishedH264Slower = 20;
++    static constexpr quint8 publishedLine(bool hevc, bool slower)
++    {
++        return hevc ? (slower ? PublishedHevcSlower : PublishedHevcOrdinary) : (slower ? PublishedH264Slower : PublishedH264Ordinary);
++    }
      // The line at a share: the ladder's row when the share is one of the ladder's sizes; a size between two rows (a size
 -    // of the person's, a desktop of another shape) takes the stricter of the two rows around it, since no motion was
 -    // measured there; above the first row the first, below the last the last (ours, continuation 22).
@@ -194,7 +215,7 @@ index 6e4d8b0f..57bdad68 100644
      static Line lineFor(double share)
      {
          const Line *above = nullptr;
-@@ -92,25 +114,41 @@ struct TransmissionNumbers {
+@@ -92,25 +121,39 @@ struct TransmissionNumbers {
          if (!above || !below) {
              return above ? *above : *below;
          }
@@ -212,24 +233,22 @@ index 6e4d8b0f..57bdad68 100644
 +        return stricter;
      }
 -    static quint8 lineQuantizer(const TransmissionNumbers &numbers, bool hevc, double share = 1)
-+    // The ceiling of one encoder (FFmpeg's name) at a share; an encoder without a row, or none named, takes the published
-+    // line of its codec.
++    // The ceiling of one encoder (FFmpeg's name) at a share: its row's value, never coarser than the published line of its
++    // codec; an encoder without a row, or none named, takes the published line.
 +    static quint8 lineQuantizer(const TransmissionNumbers &numbers, bool hevc, double share = 1, QStringView encoder = {})
      {
 -        const Line line = lineFor(share);
+-        if (hevc) {
+-            return numbers.artifactPercent <= 5 ? line.hevcSlower : line.hevcOrdinary;
 +        const bool slower = numbers.artifactPercent <= 5;
 +        if (!encoder.isEmpty()) {
 +            for (const EncoderLine &own : lineFor(share).encoders) {
 +                if (encoder == QLatin1StringView(own.encoder)) {
-+                    return slower ? own.slower : own.ordinary;
++                    return std::min(slower ? own.slower : own.ordinary, publishedLine(hevc, slower));
 +                }
 +            }
 +        }
-         if (hevc) {
--            return numbers.artifactPercent <= 5 ? line.hevcSlower : line.hevcOrdinary;
-+            return slower ? PublishedHevcSlower : PublishedHevcOrdinary;
-+        }
-+        return slower ? PublishedH264Slower : PublishedH264Ordinary;
++        return publishedLine(hevc, slower);
 +    }
 +    // Every measured encoder's ceiling of one codec at a share, for KPipeWire's setEncoderMaximumQuantizers().
 +    static QHash<QString, quint8> encoderLines(const TransmissionNumbers &numbers, bool hevc, double share = 1)
@@ -237,7 +256,8 @@ index 6e4d8b0f..57bdad68 100644
 +        QHash<QString, quint8> lines;
 +        for (const EncoderLine &own : lineFor(share).encoders) {
 +            if (own.hevc == hevc) {
-+                lines.insert(QString::fromLatin1(own.encoder), numbers.artifactPercent <= 5 ? own.slower : own.ordinary);
++                const bool slower = numbers.artifactPercent <= 5;
++                lines.insert(QString::fromLatin1(own.encoder), std::min(slower ? own.slower : own.ordinary, publishedLine(hevc, slower)));
 +            }
          }
 -        return numbers.artifactPercent <= 5 ? line.h264Slower : line.h264Ordinary;

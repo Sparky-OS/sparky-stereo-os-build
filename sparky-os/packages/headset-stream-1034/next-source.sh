@@ -302,7 +302,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         # the per-encoder ceilings come from KPipeWire +20
         control=('               libkpipewire-dev (>= 6.7.4-1+stereo3d19),|               libkpipewire-dev (>= 6.7.4-1+stereo3d20),'
                  'Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d18), ${misc:Depends},|Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d20), ${misc:Depends},')
-        items=('The encoder'"'"'s quantiser line is taken per encoder as well as per size (TransmissionNumbers::Lines; KPipeWire +20 applies it to the encoder that opens): NVIDIA'"'"'s HEVC and AMD'"'"'s H.264 are no longer held to the other card'"'"'s stricter line below the desktop'"'"'s size; at the desktop'"'"'s size no encoder'"'"'s line is coarser than +25'"'"'s; an encoder the bench did not measure keeps +25'"'"'s line; the log names the encoder and its ceiling (row 1034).'
+        items=('The encoder'"'"'s quantiser line is taken per encoder as well as per size (TransmissionNumbers::Lines; KPipeWire +20 applies it to the encoder that opens), at no size coarser than +25'"'"'s line: the finer values the bench measured are kept (VA-API HEVC 21 at the desktop'"'"'s size, 19 at three quarters, 22 at two thirds, 21 at a third), so NVIDIA'"'"'s HEVC is no longer held to VA-API'"'"'s line; an encoder the bench did not measure keeps +25'"'"'s line; the log names the encoder and its ceiling (row 1034).'
                'Depend on KPipeWire +stereo3d20 (row 1034).')
         ;;
     *) exit 2 ;;

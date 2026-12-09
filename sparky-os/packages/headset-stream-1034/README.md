@@ -58,6 +58,6 @@ Continuation 22 (`NEXT=26` for KRdp on the published +25):
 Continuation 23 (`NEXT=20` for KPipeWire on the published +19, `NEXT=27` for KRdp on the staged +26, which round r1208a did not take):
 
 - KPipeWire `r1034-0013`: a quantiser ceiling per encoder (`setEncoderMaximumQuantizers`, by FFmpeg's name of the encoder), taken by the encoder that opens from its first picture, an encoder without an entry keeping `setMaximumQuantizer`'s; `encoderOpened` says which encoder opened, at the start and at every restart.
-- KRdp `r1034-0028`: the quantiser line per encoder and per size; at the desktop's size no encoder's line is coarser than +25's (rows on the router and hotspot links: the ceiling binds there only after the steering lowered the target); an encoder no row measured keeps +25's line.
+- KRdp `r1034-0028`: the quantiser line per encoder and per size, at no size coarser than +25's (the bench's values capped by it: the ceiling binds only after the steering lowered the target, and the bench's coarser values at 960x540 read a worse worst tenth than +25 on the 6 and 3 Mbit/s links); an encoder no row measured keeps +25's line.
 
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.
