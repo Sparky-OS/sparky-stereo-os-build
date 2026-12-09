@@ -1,0 +1,57 @@
+From 46e9771018575418a7db8621753d02ca65b66ac1 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Wed, 9 Dec 2026 20:16:17 -0300
+Subject: [PATCH 31/32] headset: a phone that stops while the search drains
+ again and again (red)
+
+The first build of +stereo3d28 excused each drain hold anew. With the
+phone stopped every window of the transmission search fails and the
+next drain holds the encoder 0.5 s after the last hold ended, so the
+deadline never ran out: in the rig the H.264 fallback came 28 s after
+the phone stopped (c24-t69-stopdrain6-r28-1). The test asks for at most
+5 s after the last acknowledgement and the drain's 4 s once.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/HeadsetDeadlineTest.cpp | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/autotests/HeadsetDeadlineTest.cpp b/autotests/HeadsetDeadlineTest.cpp
+index d19a1ae3..30c25150 100644
+--- a/autotests/HeadsetDeadlineTest.cpp
++++ b/autotests/HeadsetDeadlineTest.cpp
+@@ -120,6 +120,31 @@ private Q_SLOTS:
+         QVERIFY(slowExpiry <= 1600 + qint64(onTheLink(3000000)) + HeadsetAckDeadline::FloorMs + 1);
+     }
+ 
++    // c24-t69-stopdrain6-r28-1 (the first build of KRdp +stereo3d28): the phone stopped as the search began a drain; with
++    // nothing acknowledged each window failed, and the search held the encoder for the next size's drain 0.5 s after the
++    // last hold ended, again and again. Each hold excused the deadline anew, and the H.264 fallback came 28 s after the
++    // phone stopped. The drain's 4 s are excused once after the last acknowledgement, however many holds follow.
++    void aPhoneThatStopsInTheSearchIsNoticed()
++    {
++        HeadsetAckDeadline deadline;
++        steadySecond(deadline);
++        deadline.written(1000 * ms, 20000); // then the phone stops, and the search drains
++        qint64 expiry = -1;
++        for (qint64 hold = 1000; hold < 40000 && expiry < 0; hold += 4500) {
++            deadline.setDrainHeld(true, hold * ms);
++            expiry = firstExpiry(deadline, hold, hold + HeadsetAckDeadline::DrainHoldMs);
++            if (expiry >= 0) {
++                break;
++            }
++            deadline.setDrainHeld(false, (hold + HeadsetAckDeadline::DrainHoldMs) * ms);
++            deadline.written((hold + HeadsetAckDeadline::DrainHoldMs + 16) * ms, 40000); // the next size's first pictures
++            deadline.written((hold + HeadsetAckDeadline::DrainHoldMs + 32) * ms, 20000);
++            expiry = firstExpiry(deadline, hold + HeadsetAckDeadline::DrainHoldMs, hold + 4499);
++        }
++        QVERIFY2(expiry > 0, "a phone that stopped in the search was never noticed");
++        QVERIFY(expiry - lastAck <= HeadsetAckDeadline::CeilingMs + HeadsetAckDeadline::DrainHoldMs + 1);
++    }
++
+     // A still stretch of small pictures, acknowledged after the round trip, measures the round trip, not the link: it does
+     // not lower the rate a key frame measured, so the next key frame is given the time it needs.
+     void aStillStretchDoesNotLowerTheLink()
+-- 
+2.53.0
+

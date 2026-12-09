@@ -305,6 +305,20 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         items=('The encoder'"'"'s quantiser line is taken per encoder as well as per size (TransmissionNumbers::Lines; KPipeWire +20 applies it to the encoder that opens), at no size coarser than +25'"'"'s line: the finer values the bench measured are kept (VA-API HEVC 21 at the desktop'"'"'s size, 19 at three quarters, 22 at two thirds, 21 at a third), so NVIDIA'"'"'s HEVC is no longer held to VA-API'"'"'s line; an encoder the bench did not measure keeps +25'"'"'s line; the log names the encoder and its ceiling (row 1034).'
                'Depend on KPipeWire +stereo3d20 (row 1034).')
         ;;
+    krdp:28)
+        dsc="$base/krdp_6.7.4-1+stereo3d27.dsc"
+        sha=4d6ce65b4f591606803c1634b3c2930938da6683b9a7bc50c997d2a782aa8583
+        version=6.7.4-1+stereo3d28
+        series=(r1034-0029-headset-the-acknowledgement-deadline-as-a-model-with-the-measured-cases-red.patch
+                r1034-0030-headset-a-deadline-that-counts-the-bytes-on-the-link-and-excuses-a-drain.patch
+                r1034-0031-headset-a-phone-that-stops-while-the-search-drains-again-and-again-red.patch
+                r1034-0032-headset-excuse-the-drain-s-wait-once-after-the-last-acknowledgement.patch)
+        ours=("${series[@]}")
+        # no build dependency changes, no catalogue change
+        control=()
+        items=('The headset channel no longer takes a phone whose pictures are still crossing a slow link for a phone that stopped: after the first acknowledgement its deadline is twice the time the unacknowledged bytes need at the link'"'"'s measured rate (a delivery rate as TCP'"'"'s BBR measures it, the highest of the last 10 s), 1 to 5 s, never less than that time and 1 s more, and it does not run while the encoder is held for a drain before a new size (at most the drain'"'"'s 4 s once after the last acknowledgement, however many drains follow); a phone that stops is noticed at the latest 5 s after its last acknowledgement, or the bytes'"'"' time and 1 s more when longer, plus at most those 4 s; the stream stayed HEVC where it fell back to H.264 with the phone acknowledging (row 1034, trap 69).'
+               'The bytes the link carried while it drained are read on the counter they started on, and not used when the codec changed during the drain (logged), where an H.264 fallback in the drain was taken for 6.4e19 bit/s (row 1034, trap 69).')
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
