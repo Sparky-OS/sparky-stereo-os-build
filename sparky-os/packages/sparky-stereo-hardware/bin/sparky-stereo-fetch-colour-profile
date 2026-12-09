@@ -180,13 +180,14 @@ main_window() {
 		answer=0
 		yad --title="$LOCAL220" --window-icon=preferences-desktop-display-color --image=preferences-desktop-display-color \
 			--width=640 --text="$(markup "$text")" \
-			--button="$LOCAL225:2" --button="$LOCAL226:0" --button="$LOCAL2:1" >/dev/null 2>&1 || answer=$?
+			--button="$LOCAL225:2" --button="$LOCAL226:0" --button="$LOCAL2:4" >/dev/null 2>&1 || answer=$?
+		# Cancel is 4, not 1: yad exits 1 when its window cannot open at all, and that must not read as Cancel
 		case $answer in
 			2) open_review ;;
 			# a refusal is said, then this window again; the person can try another file
 			0) src=$(saved_file) || continue; (install_file "$src") && return 0 ;;
-			1|252) return 0 ;;
-			*) printf '%s\n' "$text" >&2; return 1 ;;
+			4|252) return 0 ;;
+			*) printf '%s\n%s\n' "$text" "$REVIEW" >&2; return 1 ;;
 		esac
 	done
 }

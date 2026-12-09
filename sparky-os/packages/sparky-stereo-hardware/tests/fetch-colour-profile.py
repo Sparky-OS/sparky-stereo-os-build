@@ -139,7 +139,7 @@ done
 
 
 def run(args, *, model='MacBookPro9,2', outputs='1 eDP-1', panel=('APP', 0x9CC3), uid=1000, lang='en_US.UTF-8',
-        locale_file=None, program_path=None, setup=None, browser=True, edid_readable=True):
+        locale_file=None, program_path=None, setup=None, browser=True, edid_readable=True, yad=None):
     with tempfile.TemporaryDirectory() as work:
         w = pathlib.Path(work)
         sysfs, bindir, ksd, home = w / 'sys', w / 'bin', w / 'ksd', w / 'home'
@@ -160,11 +160,17 @@ def run(args, *, model='MacBookPro9,2', outputs='1 eDP-1', panel=('APP', 0x9CC3)
             'xdg-open': '#!/bin/sh\necho "$@" >> "$KSD/opened"\n' + ('exit 0\n' if browser else 'exit 3\n'),
             'xdg-user-dir': '#!/bin/sh\necho "$HOME/Downloads"\n',
         }
+        if yad is not None:
+            # yad's double: its arguments kept, each ended by \x1f, and the exit code given (a button's number, 252 for
+            # a closed window, 1 when GTK cannot open the display)
+            doubles['yad'] = '#!/bin/bash\nprintf "%%s\\x1f" "$@" >> "$KSD/yad"\nexit %d\n' % yad
         for name, body in doubles.items():
             (bindir / name).write_text(body)
             (bindir / name).chmod(0o755)
         env = {'PATH': f'{bindir}:/usr/bin:/bin', 'HOME': str(home), 'KSD': str(ksd), 'LANG': lang,
                'SPARKY_STEREO_SYSFS': str(sysfs), 'SPARKY_STEREO_HARDWARE_SHARE': str(recipe / 'lang')}
+        if yad is not None:
+            env['WAYLAND_DISPLAY'] = 'wayland-test'
         if locale_file is not None:
             (w / 'locale').write_text(locale_file)
             env['LOCALE_FILE'] = str(w / 'locale')
@@ -176,6 +182,8 @@ def run(args, *, model='MacBookPro9,2', outputs='1 eDP-1', panel=('APP', 0x9CC3)
         icc_dir = home / '.local/share/icc'
         kept = sorted(p.name for p in icc_dir.iterdir()) if icc_dir.exists() else []
         opened = (ksd / 'opened').read_text() if (ksd / 'opened').exists() else ''
+        if yad is not None:
+            opened = (ksd / 'yad').read_text() if (ksd / 'yad').exists() else ''
         return result, calls, kept, opened
 
 
@@ -295,6 +303,16 @@ check(r.returncode == 0 and say('en', 227) in r.stderr and REVIEW in r.stderr an
 r, calls, kept, _ = run([])
 check(r.returncode == 0 and 'eDP-1, the built-in screen of this MacBook Pro' in r.stdout and REVIEW in r.stdout and no_set(calls),
       'no display: the explanation and the address printed, nothing set')
+
+r, calls, kept, windows = run([], yad=4)
+first = windows.split('\x1f')
+check(r.returncode == 0 and windows.count('--title=') == 1 and '--button=%s:2' % say('en', 225) in first and '--button=%s:0' % say('en', 226) in first
+      and '--button=%s:4' % say('en', 2) in first and any('eDP-1, the built-in screen of this MacBook Pro' in a for a in first) and no_set(calls),
+      'with a display: one window with Open the review, Use the saved file and Cancel; Cancel ends it, nothing set')
+
+r, calls, kept, windows = run([], yad=1)
+check(r.returncode == 1 and 'eDP-1, the built-in screen of this MacBook Pro' in r.stderr and REVIEW in r.stderr and no_set(calls),
+      'a window that cannot open (yad exits 1) is not taken for Cancel: the text and the address said, exit 1')
 
 print('%d failing' % failures)
 raise SystemExit(1 if failures else 0)
