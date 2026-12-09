@@ -23,6 +23,8 @@ if [ "$1" = configure ]; then
 	deb-systemd-helper enable sparky-stereo-hardware-broadcom-wl.service >/dev/null || true
 	# NVIDIA's driver only where an NVIDIA card is (0.1.43, ORDER 675): at every start, and now for this machine
 	deb-systemd-helper enable sparky-stereo-hardware-nvidia-card.service >/dev/null || true
+	# thermald on an Intel machine, once per installed system, without Hardware Setup (0.1.54, row 667)
+	deb-systemd-helper enable sparky-stereo-hardware-thermald-first.service >/dev/null || true
 	# the system's PKCS#11 library, chosen from the tokens and readers (row 498): at every start, and now
 	deb-systemd-helper unmask sparky-stereo-hardware-pkcs11.service >/dev/null || true
 	deb-systemd-helper enable sparky-stereo-hardware-pkcs11.service >/dev/null || true
@@ -38,6 +40,8 @@ if [ "$1" = configure ]; then
 		if [ ! -e /sys/module/nvidia ]; then systemctl reset-failed nvidia-persistenced.service nvidia-powerd.service >/dev/null 2>&1 || true; fi
 		# thermald from an earlier image: kept on Intel, removed on other CPUs where it is unused and automatic, once, after this apt run
 		/usr/lib/sparky-stereo-hardware/thermald-manual check || true
+		# thermald for an Intel machine that never had it, once, after this apt run (the step waits for dpkg's locks)
+		systemctl --no-block start sparky-stereo-hardware-thermald-first.service || true
 		# the PKCS#11 library for the tokens and readers connected now, and pkcs11-daemon's start decided again (row 498)
 		systemctl --no-block start sparky-stereo-hardware-pkcs11.service || true
 		# a Bluetooth adapter that cannot carry voice is told now, not at the next boot

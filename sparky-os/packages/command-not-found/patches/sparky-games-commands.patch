@@ -1,0 +1,115 @@
+Description: Index the commands in /usr/games too
+ Debian installs the programs of games in /usr/games (Debian Policy 11.11),
+ which is on the default PATH (Policy 10.1 counts it among those folders) and
+ which the lookup already searches (CommandNotFound.py lists /usr/games among its
+ prefixes). The Contents parser of creator.py, which the index is made with
+ since use-contents.patch points the update hook at the Contents files, keeps
+ only the paths under usr/bin, usr/sbin, bin and sbin, so a game's command was
+ never in the index: "fgfs" (flightgear) and every other game's command answered only
+ "command not found". Lines under usr/games are now read like the others.
+ .
+ The index is made again only when its inputs change (the metadata file next to
+ it), so on a machine that already had an index the games would have come only
+ with the next change of a Contents file. The metadata now names the folders the
+ parser indexes, and an index made with other folders is made again at the next
+ update. Two tests: a game's program in a Contents file is indexed, and an index
+ whose metadata lacks the folders is made again.
+ .
+ command-not-found is by Zygmunt Krynicki and Michael Vogt; use-contents.patch
+ is Julian Andres Klode's (2023-01-20).
+Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-09
+---
+--- a/CommandNotFound/db/creator.py
++++ b/CommandNotFound/db/creator.py
+@@ -70,6 +70,11 @@
+         self.stats[self.what] += time.time() - self.now
+ 
+ 
++# The folders whose programs are indexed. The metadata names them too, so an index made
++# with other folders is made again at the next update, as when an input changes.
++COMMAND_FOLDERS = ('usr/sbin', 'usr/bin', 'usr/games', 'bin', 'sbin')
++
++
+ def rm_f(path):
+     try:
+         os.remove(path)
+@@ -122,7 +127,7 @@
+             logging.warning("cannot read %s: %s", metadata_file, e)
+             return True
+     def _calc_input_metadata(self):
+-        meta = {}
++        meta = {'command-folders': list(COMMAND_FOLDERS)}
+         for p in self.files:
+             st = os.stat(p)
+             meta[p] = {
+@@ -239,8 +244,7 @@
+ 
+         for l in fp:
+             l = l.decode("utf-8")
+-            if not (l.startswith('usr/sbin') or l.startswith('usr/bin') or
+-                    l.startswith('bin') or l.startswith('sbin')):
++            if not l.startswith(COMMAND_FOLDERS):
+                 continue
+             try:
+                 command, pkgnames = l.split(None, 1)
+--- a/CommandNotFound/db/tests/test_db.py
++++ b/CommandNotFound/db/tests/test_db.py
+@@ -1,5 +1,6 @@
+ #!/usr/bin/python
+ 
++import json
+ import os
+ import shutil
+ import tempfile
+@@ -75,6 +76,11 @@
+ commands: bzr
+ """
+ 
++mock_contents_testing = """usr/bin/script                                          utils/bsdutils
++usr/games/fgfs                                          games/flightgear
++usr/share/doc/flightgear/README                         games/flightgear
++"""
++
+ class DbTestCase(unittest.TestCase):
+ 
+     def setUp(self):
+@@ -230,3 +236,37 @@
+         self.assertEqual(
+             db.lookup("foo-cmd"), [("foo", "3.0", "main")])
+         self.assertEqual(db.lookup("igore-me"), [])
++
++    def test_contents_games_folder(self):
++        # a game's program in usr/games is indexed like one in usr/bin; other paths are not
++        path = os.path.join(self.tmpdir, "deb.debian.org_debian_dists_testing_main_Contents-amd64")
++        with open(path, "w") as fp:
++            fp.write(mock_contents_testing)
++        cre = DbCreator([path])
++        dbpath = os.path.join(self.tmpdir, "test.db")
++        cre.create(dbpath)
++        db = SqliteDatabase(dbpath)
++        self.assertEqual([r[0] for r in db.lookup("fgfs")], ["flightgear"])
++        self.assertEqual([r[0] for r in db.lookup("script")], ["bsdutils"])
++        self.assertEqual(db.lookup("README"), [])
++
++    def test_index_made_with_other_folders_is_made_again(self):
++        # an index whose metadata does not name this parser's folders (one made before
++        # usr/games was indexed) is made again at the next run, though no input changed
++        mock_commands_file = self.make_mock_commands_file(
++            "bionic_main", mock_commands_bionic)
++        cre = DbCreator([mock_commands_file])
++        dbpath = os.path.join(self.tmpdir, "test.db")
++        cre.create(dbpath)
++        with open(dbpath+".metadata") as fp:
++            meta = json.load(fp)
++        self.assertEqual(meta["command-folders"],
++                         ["usr/sbin", "usr/bin", "usr/games", "bin", "sbin"])
++        del meta["command-folders"]
++        with open(dbpath+".metadata", "w") as fp:
++            json.dump(meta, fp)
++        os.utime(dbpath, (0, 0))
++        cre.create(dbpath)
++        self.assertNotEqual(os.stat(dbpath).st_mtime, 0)
++        with open(dbpath+".metadata") as fp:
++            self.assertIn("command-folders", json.load(fp))

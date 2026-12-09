@@ -14,10 +14,21 @@
 #            starts sparky-stereo-hardware-thermald-manual.service without waiting (systemctl --no-block).
 #   auto     the unit's step: waits until no apt or dpkg run holds dpkg's locks (apt-get check with DPkg::Lock::Timeout=-1),
 #            settles, writes the stamp and says so in the journal. It never runs again: a later choice of the person stays.
+# The other direction, once per installed system (row 667): an Intel machine gets thermald without anyone opening Hardware
+# Setup (Daniel, 2026-10-08: "the default being set not waiting for the user"). Before, only Hardware Setup's plan installed
+# it, so a machine whose owner never pressed that button ran without it.
+#   first    sparky-stereo-hardware-thermald-first.service, at the first start (and right after the package is installed or
+#            upgraded): on an Intel CPU where thermald was never installed, it is downloaded and installed; on a metered
+#            connection nothing is downloaded and the problem is kept with its Repair; a failed installation is kept with
+#            its output and its Repair. A thermald that was installed and then removed (dpkg keeps its configuration:
+#            "config-files") was removed by someone and is left out. Any other CPU: nothing. The stamp makes it run once.
+#   install  the Repair: the same installation, now, also on a metered connection (the person asked for it).
 set -u
 STAMP=/var/lib/sparky-stereo-hardware/thermald-manual
+FIRST=/var/lib/sparky-stereo-hardware/thermald-first
 UNIT=sparky-stereo-hardware-thermald-manual.service
 TAG=sparky-stereo-hardware
+REPAIR='["/usr/lib/sparky-stereo-hardware/thermald-manual","install"]'
 intel() { grep -qs '^vendor_id[[:space:]]*:[[:space:]]*GenuineIntel' /proc/cpuinfo; }
 installed() { [[ $(dpkg-query -W -f='${db:Status-Status}' thermald 2>/dev/null) == installed ]]; }
 automatic() { [[ -n $(apt-mark showauto thermald 2>/dev/null) ]]; }
@@ -36,6 +47,51 @@ decide() {
 	installed || { echo none; return; }
 	if ! automatic; then stamp; echo none; return; fi
 	if intel; then echo mark; elif alone; then echo remove; else echo none; fi
+}
+# the connection is metered (NetworkManager's Metered: 1 yes, 3 guess-yes); at an early start NetworkManager has not said
+# yet what the connection is: wait for it, a minute at most (as the NVIDIA card's step does)
+metered() {
+	local value
+	if command -v nm-online >/dev/null 2>&1; then nm-online -q -t 60 >/dev/null 2>&1 || true; fi
+	value=$(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null) || return 1
+	[[ $value == 'u 1' || $value == 'u 3' ]]
+}
+# the installation the engine runs: the package lists of the machine first (an installed system's lists are the image's,
+# which can name a version the archive no longer has), then thermald itself, marked manually installed by apt
+fetch() {
+	export DEBIAN_FRONTEND=noninteractive
+	apt-get -q -o DPkg::Lock::Timeout=-1 update && apt-get -y -q -o DPkg::Lock::Timeout=-1 install thermald
+}
+install_now() {
+	if sparky-stereo-problems run --repair "$REPAIR" "$TAG" thermald LOCAL215 -- "$0" fetch; then
+		say 'thermald installed (Intel CPU): it keeps the processor within its temperature limits'
+		return 0
+	fi
+	say 'thermald could not be installed; the problem is kept with its output and its Repair (sparky-stereo-problems list)'
+	return 1
+}
+first() {
+	[[ -e $FIRST ]] && return 0
+	mkdir -p "${FIRST%/*}" || return 1
+	local status
+	status=$(dpkg-query -W -f='${db:Status-Status}' thermald 2>/dev/null)
+	if ! intel; then
+		: >"$FIRST"; return 0
+	fi
+	case $status in
+	installed) : >"$FIRST"; return 0 ;;
+	config-files)
+		say 'thermald was removed from this Intel machine before (its configuration is kept), so it is not installed again by itself'
+		: >"$FIRST"; return 0 ;;
+	esac
+	apt-get -q -o DPkg::Lock::Timeout=-1 check >/dev/null 2>&1
+	if metered; then
+		sparky-stereo-problems keep --repair "$REPAIR" "$TAG" thermald LOCAL216 >/dev/null 2>&1 || true
+		say 'thermald is not downloaded by itself on a metered connection; the problem is kept with its Repair'
+		: >"$FIRST"; return 0
+	fi
+	install_now
+	: >"$FIRST"
 }
 case ${1:-} in
 check)
@@ -65,5 +121,11 @@ auto)
 		fi ;;
 	esac
 	;;
-*) echo "usage: ${0##*/} check|auto" >&2; exit 2 ;;
+first) first ;;
+install)
+	if ! intel; then say 'thermald runs on Intel processors only; this one is not Intel, so nothing is installed'; exit 0; fi
+	apt-get -q -o DPkg::Lock::Timeout=-1 check >/dev/null 2>&1
+	install_now ;;
+fetch) fetch ;;
+*) echo "usage: ${0##*/} check|auto|first|install" >&2; exit 2 ;;
 esac

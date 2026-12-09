@@ -3,11 +3,11 @@
 # Copyright 2026 under the GNU GPL3 License
 # Builds sparky-stereo-integration (hand-assembled .deb, Paweł's formula): the runner of the edition's integration packs,
 # with the pack generator's source (make-pack.py) retained in the source package for the packs that follow its format.
-# Last update 2026/11/04 (0.1.4: Depends on sparky-stereo-integration-catalogue, the package that holds integrations.map)
+# Last update 2026/12/09 (0.1.6: the problem kept while command-not-found's index was empty ends when an apt update fills it)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:?Set OUT to the output directory}
-VERSION=0.1.5+lc1
+VERSION=0.1.6+lc1
 PKG=sparky-stereo-integration
 mkdir -p "$OUT"
 W=$(mktemp -d "$OUT/.$PKG.XXXXXX")
@@ -22,6 +22,9 @@ D=$W/$PKG
 mkdir -p "$D/DEBIAN" "$D/usr/bin" "$D/etc/xdg/autostart" "$D/usr/share/sparky/$PKG" "$D/usr/share/sparky-stereo/integrations.d" "$D/usr/share/doc/$PKG" "$D/usr/lib/sparky-stereo" "$D/usr/share/krunner/dbusplugins" "$D/usr/share/dbus-1/services"
 install -m755 "$HERE/bin/sparky-stereo-integration" "$D/usr/bin/"
 install -m755 "$HERE/krunner/missing-program" "$D/usr/lib/sparky-stereo/krunner-missing-program"
+# the problem kept while command-not-found's index was empty ends when an apt update fills it (row 667)
+install -m755 "$HERE/bin/sparky-stereo-integration-suggestions" "$D/usr/lib/sparky-stereo/integration-suggestions"
+install -D -m644 "$HERE/share/apt/60sparky-stereo-integration" "$D/etc/apt/apt.conf.d/60sparky-stereo-integration"
 install -m644 "$HERE/share/sparky-stereo-missing-program.desktop" "$D/usr/share/krunner/dbusplugins/"
 install -m644 "$HERE/share/org.sparky.stereo.MissingProgram.service" "$D/usr/share/dbus-1/services/"
 mkdir -p "$D/usr/lib/systemd/user/default.target.wants"
@@ -37,6 +40,7 @@ sparky-stereo-problems catalog "$PKG" "$HERE/lang" "$D/usr/lib/systemd/catalog" 
 install -m644 "$HERE/copyright" "$D/usr/share/doc/$PKG/copyright"
 echo /etc/xdg/sparky-stereo-integrationrc >"$D/DEBIAN/conffiles"
 echo /etc/xdg/autostart/sparky-stereo-integration-sync.desktop >>"$D/DEBIAN/conffiles"
+echo /etc/apt/apt.conf.d/60sparky-stereo-integration >>"$D/DEBIAN/conffiles"
 cat >"$D/DEBIAN/postinst" <<'X'
 #!/bin/sh
 # command-not-found's index is filled by its own apt update hook (/etc/apt/apt.conf.d/50command-not-found); here it is
