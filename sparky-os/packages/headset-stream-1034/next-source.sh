@@ -16,6 +16,8 @@
 # KRdp NEXT=21: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d20 (stage folder krdp20).
 # KPipeWire NEXT=19 (the quantiser ceiling and the key frame interval): BASE_DIR holds row 1034's staged kpipewire_6.7.4-1+stereo3d18 (stage folder kpipewire18).
 # KRdp NEXT=22: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d21 (stage folder krdp21).
+# KPipeWire NEXT=20 (a ceiling per encoder): BASE_DIR holds the published kpipewire_6.7.4-1+stereo3d19 (stage folder kpipewire19).
+# KRdp NEXT=27 (the line per encoder): BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d26 (stage folder krdp26), which round r1208a did not take.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -277,6 +279,31 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         control=()
         items=('A link format the Android app only guessed (its own Automatic, marked linkFormatAutomatic) is set aside where this server'"'"'s confirmed descriptor reaches the phone (its own discovery over ssdp and usb, a descriptor file): the computer calibrates the transmission as on the native link; over KDE Connect, whose reply gives the phone its own descriptor, the guess stays the format; a format the person chose and an older app are unchanged (row 1034).'
                'The encoder'"'"'s quantiser line is taken per transmission size (TransmissionNumbers::Lines, measured per size with the area shrink and the receiver'"'"'s enlargement), so a picture sent below the desktop'"'"'s size holds the 10 % and 5 % artifact numbers too (row 1034).')
+        ;;
+    kpipewire:20)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d19.dsc"
+        sha=8e2e8635a4711ebb19719d273e589c3161ee98d7862f7a44aaab32762a21e836
+        version=6.7.4-1+stereo3d20
+        series=(r1034-0013-Encoder-a-quantiser-ceiling-per-encoder-and-which-encoder-opened.patch)
+        ours=("${series[@]}")
+        control=()
+        # the new methods and signal, at the version that brings them
+        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream27setEncoderMaximumQuantizersERK5QHashI7QStringhE@Base 6.7.4-1+stereo3d20'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream24encoderMaximumQuantizersEv@Base 6.7.4-1+stereo3d20'
+                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream13encoderOpenedERK7QString@Base 6.7.4-1+stereo3d20')
+        items=('A quantiser ceiling per encoder (setEncoderMaximumQuantizers, by FFmpeg'"'"'s name of the encoder), taken by the encoder that opens from its first picture, and a signal that says which encoder opened (encoderOpened); a consumer that sets none sees no change (row 1034).')
+        ;;
+    krdp:27)
+        dsc="$base/krdp_6.7.4-1+stereo3d26.dsc"
+        sha=30133aa41b26221fc5e431a8fb3ce2bc064f5ab3b3d1707677e9a2b59577b071
+        version=6.7.4-1+stereo3d27
+        series=(r1034-0028-TransmissionNumbers-the-quantiser-line-per-encoder.patch)
+        ours=("${series[@]}")
+        # the per-encoder ceilings come from KPipeWire +20
+        control=('               libkpipewire-dev (>= 6.7.4-1+stereo3d19),|               libkpipewire-dev (>= 6.7.4-1+stereo3d20),'
+                 'Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d18), ${misc:Depends},|Depends: libkpipewirerecord6 (>= 6.7.4-1+stereo3d20), ${misc:Depends},')
+        items=('The encoder'"'"'s quantiser line is taken per encoder as well as per size (TransmissionNumbers::Lines; KPipeWire +20 applies it to the encoder that opens): NVIDIA'"'"'s HEVC and AMD'"'"'s H.264 are no longer held to the other card'"'"'s stricter line below the desktop'"'"'s size; at the desktop'"'"'s size no encoder'"'"'s line is coarser than +25'"'"'s; an encoder the bench did not measure keeps +25'"'"'s line; the log names the encoder and its ceiling (row 1034).'
+               'Depend on KPipeWire +stereo3d20 (row 1034).')
         ;;
     *) exit 2 ;;
 esac

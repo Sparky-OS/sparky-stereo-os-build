@@ -1,0 +1,438 @@
+From 80ba9947f208747aafec33e2b1c1bdceff359b39 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Wed, 9 Dec 2026 12:30:31 -0300
+Subject: [PATCH] Encoder: a quantiser ceiling per encoder, and which encoder
+ opened
+
+A headset's sender holds the picture to an artifact line by the encoder's
+quantiser ceiling, and the line is the encoder's own: measured on a panning
+photograph, VA-API's HEVC holds the line at a lower ceiling than NVENC's,
+and VA-API's H.264 at a higher one than NVENC's H.264. The stream chooses the
+encoder (VA-API first, then NVENC, then software), so a consumer could set
+one ceiling per codec only, the strictest of the encoders it might get.
+
+setEncoderMaximumQuantizers() takes a ceiling per encoder, by FFmpeg's name
+of it (hevc_vaapi, hevc_nvenc, h264_vaapi, h264_nvenc, libx264, libx265,
+libopenh264). The encoder that opens takes its own entry from its first
+picture; one without an entry takes setMaximumQuantizer()'s ceiling, as
+before. A change restarts the encoder at a keyframe only when it moves the
+open encoder's ceiling. encoderOpened() says which encoder opened, at the
+start and at every restart. Each H.264 and HEVC encoder names itself before
+it opens (Encoder::name()).
+
+Nothing changes for a consumer that sets no per-encoder ceiling.
+
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ autotests/TestEncoder.cpp         | 49 +++++++++++++++++++++++++++++++
+ src/encoder.cpp                   |  5 ++++
+ src/encoder_p.h                   |  6 ++++
+ src/h264nvencencoder_p.h          |  4 +++
+ src/h264vaapiencoder_p.h          |  4 +++
+ src/h26xvaapiencoder_p.h          |  4 +++
+ src/hevcencoder_p.h               |  4 +++
+ src/libopenh264encoder_p.h        |  4 +++
+ src/libx264encoder_p.h            |  4 +++
+ src/pipewirebaseencodedstream.cpp | 27 +++++++++++++++++
+ src/pipewirebaseencodedstream.h   | 15 ++++++++++
+ src/pipewireproduce.cpp           | 42 ++++++++++++++++++++++----
+ src/pipewireproduce_p.h           |  7 +++++
+ 13 files changed, 170 insertions(+), 5 deletions(-)
+
+diff --git a/autotests/TestEncoder.cpp b/autotests/TestEncoder.cpp
+index 9062ce3..097f579 100644
+--- a/autotests/TestEncoder.cpp
++++ b/autotests/TestEncoder.cpp
+@@ -832,6 +832,55 @@ private Q_SLOTS:
+         }
+     }
+ 
++    void testEncoderCeilings()
++    {
++        // each H.264 and HEVC encoder names itself before it opens, so its own ceiling reaches its options
++        TestProduce produce({60000, 1000});
++        QCOMPARE(H26xVAAPIEncoder(Encoder::H264Profile::Main, &produce, true).name(), "hevc_vaapi"_ba);
++        QCOMPARE(H26xVAAPIEncoder(Encoder::H264Profile::Main, &produce, false).name(), "h264_vaapi"_ba);
++        QCOMPARE(H264NVENCEncoder(Encoder::H264Profile::Main, &produce).name(), "h264_nvenc"_ba);
++        QCOMPARE(HEVCEncoder("hevc_nvenc", &produce).name(), "hevc_nvenc"_ba);
++        QCOMPARE(LibX264Encoder(Encoder::H264Profile::Main, &produce).name(), "libx264"_ba);
++        QCOMPARE(LibOpenH264Encoder(Encoder::H264Profile::Main, &produce).name(), "libopenh264"_ba);
++        QVERIFY(GifEncoder(&produce).name().isEmpty());
++
++        // an encoder's own entry, else the ceiling for every encoder, else none
++        QCOMPARE(produce.maximumQuantizerFor("libx265"), std::nullopt);
++        produce.m_maximumQuantizer = 23;
++        produce.m_encoderMaximumQuantizers = {{u"libx265"_s, quint8(21)}, {u"hevc_nvenc"_s, quint8(24)}};
++        QCOMPARE(produce.maximumQuantizerFor("libx265"), std::optional<quint8>(21));
++        QCOMPARE(produce.maximumQuantizerFor("hevc_vaapi"), std::optional<quint8>(23));
++        QCOMPARE(produce.maximumQuantizerFor(QByteArray()), std::optional<quint8>(23));
++
++        // the encoder that opens takes its own ceiling and says which it is
++        QSignalSpy opened(&produce, &PipeWireProduce::encoderOpened);
++        produce.m_targetBitrate = 4000000;
++        HEVCEncoder x265("libx265", &produce);
++        QVERIFY(produce.setupEncoder(&x265, QSize(640, 360)));
++        QCOMPARE(x265.avCodecContext()->qmax, 21);
++        QCOMPARE(opened.count(), 1);
++        QCOMPARE(opened.first().first().toString(), u"libx265"_s);
++        LibX264Encoder x264(Encoder::H264Profile::Main, &produce);
++        QVERIFY(produce.setupEncoder(&x264, QSize(640, 360)));
++        QCOMPARE(x264.avCodecContext()->qmax, 23);
++        QCOMPARE(opened.last().first().toString(), u"libx264"_s);
++
++        // the public setter refuses a value outside 1 to 51 and keeps what it had
++        class Stream : public PipeWireBaseEncodedStream
++        {
++        protected:
++            std::unique_ptr<PipeWireProduce> makeProduce() override
++            {
++                return nullptr;
++            }
++        } stream;
++        QVERIFY(stream.setEncoderMaximumQuantizers({{u"hevc_vaapi"_s, quint8(21)}}));
++        QVERIFY(!stream.setEncoderMaximumQuantizers({{u"hevc_vaapi"_s, quint8(52)}}));
++        QVERIFY(!stream.setEncoderMaximumQuantizers({{u"h264_vaapi"_s, quint8(0)}}));
++        QCOMPARE(stream.encoderMaximumQuantizers().value(u"hevc_vaapi"_s), quint8(21));
++        QCOMPARE(stream.encoderMaximumQuantizers().size(), 1);
++    }
++
+     void testNvencConversionColours_data()
+     {
+         QTest::addColumn<QByteArray>("codec");
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index 70bb538..d97c30b 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -254,6 +254,11 @@ AVCodecContext *Encoder::avCodecContext() const
+     return m_avCodecContext;
+ }
+ 
++QByteArray Encoder::name() const
++{
++    return {};
++}
++
+ bool Encoder::supportsAudio() const
+ {
+     return true;
+diff --git a/src/encoder_p.h b/src/encoder_p.h
+index 9c356a8..9e85730 100644
+--- a/src/encoder_p.h
++++ b/src/encoder_p.h
+@@ -92,6 +92,12 @@ public:
+      */
+     AVCodecContext *avCodecContext() const;
+ 
++    /**
++     * FFmpeg's name of the encoder this object opens (hevc_vaapi, h264_nvenc, libx264, ...), known before initialize();
++     * empty for an encoder without a quantiser ceiling of its own (PipeWireBaseEncodedStream::setEncoderMaximumQuantizers()).
++     */
++    virtual QByteArray name() const;
++
+     /**
+      * Whether the format produced by this encoder can carry an audio track.
+      *
+diff --git a/src/h264nvencencoder_p.h b/src/h264nvencencoder_p.h
+index 34cc13f..d75e443 100644
+--- a/src/h264nvencencoder_p.h
++++ b/src/h264nvencencoder_p.h
+@@ -9,6 +9,10 @@ class H264NVENCEncoder : public SoftwareEncoder
+ public:
+     H264NVENCEncoder(H264Profile profile, PipeWireProduce *produce);
+     bool initialize(const QSize &size) override;
++    QByteArray name() const override
++    {
++        return QByteArrayLiteral("h264_nvenc");
++    }
+ 
+ protected:
+     int percentageToAbsoluteQuality(const std::optional<quint8> &quality) override;
+diff --git a/src/h264vaapiencoder_p.h b/src/h264vaapiencoder_p.h
+index 3b02b33..578c6ab 100644
+--- a/src/h264vaapiencoder_p.h
++++ b/src/h264vaapiencoder_p.h
+@@ -17,6 +17,10 @@ public:
+     H264VAAPIEncoder(H264Profile profile, PipeWireProduce *produce);
+ 
+     bool initialize(const QSize &size) override;
++    QByteArray name() const override
++    {
++        return QByteArrayLiteral("h264_vaapi");
++    }
+ 
+ protected:
+     int percentageToAbsoluteQuality(const std::optional<quint8> &quality) override;
+diff --git a/src/h26xvaapiencoder_p.h b/src/h26xvaapiencoder_p.h
+index 63a3d9f..49c5f15 100644
+--- a/src/h26xvaapiencoder_p.h
++++ b/src/h26xvaapiencoder_p.h
+@@ -17,6 +17,10 @@ public:
+     H26xVAAPIEncoder(H264Profile profile, PipeWireProduce *produce, bool hevc = false);
+ 
+     bool initialize(const QSize &size) override;
++    QByteArray name() const override
++    {
++        return m_hevc ? QByteArrayLiteral("hevc_vaapi") : QByteArrayLiteral("h264_vaapi");
++    }
+ 
+ protected:
+     int percentageToAbsoluteQuality(const std::optional<quint8> &quality) override;
+diff --git a/src/hevcencoder_p.h b/src/hevcencoder_p.h
+index 1e69c66..edcaa4e 100644
+--- a/src/hevcencoder_p.h
++++ b/src/hevcencoder_p.h
+@@ -8,6 +8,10 @@ class HEVCEncoder : public SoftwareEncoder
+ public:
+     HEVCEncoder(const char *name, PipeWireProduce *produce);
+     bool initialize(const QSize &size) override;
++    QByteArray name() const override
++    {
++        return QByteArray(m_name);
++    }
+ 
+ protected:
+     int percentageToAbsoluteQuality(const std::optional<quint8> &quality) override;
+diff --git a/src/libopenh264encoder_p.h b/src/libopenh264encoder_p.h
+index 64fb884..d32db1b 100644
+--- a/src/libopenh264encoder_p.h
++++ b/src/libopenh264encoder_p.h
+@@ -18,6 +18,10 @@ public:
+     LibOpenH264Encoder(H264Profile profile, PipeWireProduce *produce);
+ 
+     bool initialize(const QSize &size) override;
++    QByteArray name() const override
++    {
++        return QByteArrayLiteral("libopenh264");
++    }
+ 
+ protected:
+     int percentageToAbsoluteQuality(const std::optional<quint8> &quality) override;
+diff --git a/src/libx264encoder_p.h b/src/libx264encoder_p.h
+index 0a80075..2eb5d5b 100644
+--- a/src/libx264encoder_p.h
++++ b/src/libx264encoder_p.h
+@@ -17,6 +17,10 @@ public:
+     LibX264Encoder(H264Profile profile, PipeWireProduce *produce);
+ 
+     bool initialize(const QSize &size) override;
++    QByteArray name() const override
++    {
++        return QByteArrayLiteral("libx264");
++    }
+ 
+ protected:
+     int percentageToAbsoluteQuality(const std::optional<quint8> &quality) override;
+diff --git a/src/pipewirebaseencodedstream.cpp b/src/pipewirebaseencodedstream.cpp
+index 24f89e4..9d9d960 100644
+--- a/src/pipewirebaseencodedstream.cpp
++++ b/src/pipewirebaseencodedstream.cpp
+@@ -38,6 +38,7 @@ struct PipeWireEncodedStreamPrivate {
+     quint32 m_targetBitrate = 0;
+     std::optional<quint8> m_h264MaximumQuantizer;
+     std::optional<quint8> m_maximumQuantizer;
++    QHash<QString, quint8> m_encoderMaximumQuantizers;
+     int m_keyFrameInterval = 0;
+     PipeWireBaseEncodedStream::StereoPacking m_stereoPacking = PipeWireBaseEncodedStream::StereoPacking::SideBySide;
+     PipeWireBaseEncodedStream::EncodingPreference m_encodingPreference;
+@@ -254,6 +255,7 @@ void PipeWireBaseEncodedStream::start()
+     d->m_produce->setTargetBitrate(d->m_targetBitrate);
+     d->m_produce->m_h264MaximumQuantizer = d->m_h264MaximumQuantizer;
+     d->m_produce->m_maximumQuantizer = d->m_maximumQuantizer;
++    d->m_produce->m_encoderMaximumQuantizers = d->m_encoderMaximumQuantizers;
+     d->m_produce->m_keyFrameInterval = d->m_keyFrameInterval;
+     d->m_produce->setMaxPendingFrames(d->m_maxPendingFrames);
+     d->m_produce->setConstantFramerate(d->m_constantFramerate);
+@@ -283,6 +285,7 @@ void PipeWireBaseEncodedStream::start()
+     });
+ 
+     connect(d->m_produce.get(), &PipeWireProduce::pictureConversion, this, &PipeWireBaseEncodedStream::pictureConversion);
++    connect(d->m_produce.get(), &PipeWireProduce::encoderOpened, this, &PipeWireBaseEncodedStream::encoderOpened);
+ 
+     connect(d->m_produceThread.get(), &QThread::finished, this, [this]() {
+         d->m_produce.reset();
+@@ -383,6 +386,30 @@ std::optional<quint8> PipeWireBaseEncodedStream::maximumQuantizer() const
+     return d->m_maximumQuantizer;
+ }
+ 
++bool PipeWireBaseEncodedStream::setEncoderMaximumQuantizers(const QHash<QString, quint8> &ceilings)
++{
++    for (const auto ceiling : ceilings) {
++        if (ceiling < 1 || ceiling > 51) {
++            return false;
++        }
++    }
++    if (d->m_encoderMaximumQuantizers == ceilings) {
++        return true;
++    }
++    d->m_encoderMaximumQuantizers = ceilings;
++    if (d->m_produce) {
++        QMetaObject::invokeMethod(d->m_produce.get(), [produce = d->m_produce.get(), ceilings] {
++            produce->setEncoderMaximumQuantizers(ceilings);
++        }, Qt::QueuedConnection);
++    }
++    return true;
++}
++
++QHash<QString, quint8> PipeWireBaseEncodedStream::encoderMaximumQuantizers() const
++{
++    return d->m_encoderMaximumQuantizers;
++}
++
+ void PipeWireBaseEncodedStream::setKeyFrameInterval(int frames)
+ {
+     frames = std::max(0, frames);
+diff --git a/src/pipewirebaseencodedstream.h b/src/pipewirebaseencodedstream.h
+index 53fe29d..7b2e5c4 100644
+--- a/src/pipewirebaseencodedstream.h
++++ b/src/pipewirebaseencodedstream.h
+@@ -6,6 +6,7 @@
+ 
+ #pragma once
+ 
++#include <QHash>
+ #include <QObject>
+ 
+ #include <kpipewire_export.h>
+@@ -172,6 +173,15 @@ public:
+      */
+     bool setMaximumQuantizer(std::optional<quint8> maximum);
+     std::optional<quint8> maximumQuantizer() const;
++    /**
++     * Quantiser ceilings per encoder, by FFmpeg's name of the encoder (hevc_vaapi, hevc_nvenc, h264_vaapi, h264_nvenc,
++     * libx264, libx265, libopenh264): the encoder that opens takes its own entry, and an encoder without one takes
++     * setMaximumQuantizer()'s ceiling. Each value from 1 to 51, else nothing changes and false is returned. A change that
++     * moves the open encoder's ceiling restarts it at a keyframe, as setMaximumQuantizer() does; one that does not
++     * restarts nothing. encoderOpened() says which encoder opened.
++     */
++    bool setEncoderMaximumQuantizers(const QHash<QString, quint8> &ceilings);
++    QHash<QString, quint8> encoderMaximumQuantizers() const;
+     /**
+      * Pictures between the encoder's periodic key frames; 0 (the default) keeps each encoder's own interval. A consumer
+      * that asks for a key frame when it needs one (requestKeyFrame()) over a reliable transport can lengthen it, so the
+@@ -234,6 +244,11 @@ Q_SIGNALS:
+      * not start and the processor converts it, with the @p reason. The stream goes on either way.
+      */
+     void pictureConversion(bool onCard, const QString &reason);
++    /**
++     * Emitted each time an H.264 or HEVC encoder opens (the start, and every restart: a new size, target or ceiling),
++     * with FFmpeg's name of it (hevc_vaapi, hevc_nvenc, h264_vaapi, h264_nvenc, libx264, libx265, libopenh264).
++     */
++    void encoderOpened(const QString &name);
+ 
+ protected:
+     virtual std::unique_ptr<PipeWireProduce> makeProduce() = 0;
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 6871024..cada982 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -882,12 +882,43 @@ void PipeWireProduce::setMaximumQuantizer(std::optional<quint8> maximum)
+     if (m_maximumQuantizer == maximum) {
+         return;
+     }
++    const auto before = m_encoder ? maximumQuantizerFor(m_encoder->name()) : std::nullopt;
+     m_maximumQuantizer = maximum;
+-    if (m_targetBitrate) {
++    // an encoder with a ceiling of its own keeps it: nothing to restart
++    if (m_targetBitrate && (!m_encoder || maximumQuantizerFor(m_encoder->name()) != before)) {
+         restartEncoder();
+     }
+ }
+ 
++void PipeWireProduce::setEncoderMaximumQuantizers(const QHash<QString, quint8> &ceilings)
++{
++    if (m_encoderMaximumQuantizers == ceilings) {
++        return;
++    }
++    const auto before = m_encoder ? maximumQuantizerFor(m_encoder->name()) : std::nullopt;
++    m_encoderMaximumQuantizers = ceilings;
++    if (m_targetBitrate && m_encoder && maximumQuantizerFor(m_encoder->name()) != before) {
++        restartEncoder();
++    }
++}
++
++std::optional<quint8> PipeWireProduce::maximumQuantizerFor(const QByteArray &encoderName) const
++{
++    if (!encoderName.isEmpty()) {
++        const auto own = m_encoderMaximumQuantizers.constFind(QString::fromLatin1(encoderName));
++        if (own != m_encoderMaximumQuantizers.cend()) {
++            return *own;
++        }
++    }
++    if (m_maximumQuantizer) {
++        return m_maximumQuantizer;
++    }
++    if (m_encoderType == PipeWireBaseEncodedStream::H264Baseline || m_encoderType == PipeWireBaseEncodedStream::H264Main) {
++        return m_h264MaximumQuantizer;
++    }
++    return std::nullopt;
++}
++
+ void PipeWireProduce::setKeyFrameInterval(int frames)
+ {
+     if (m_keyFrameInterval == frames) {
+@@ -1196,10 +1227,8 @@ bool PipeWireProduce::setupEncoder(Encoder *encoder, const QSize &size)
+     encoder->setQuality(m_quality);
+     encoder->setTargetBitrate(m_targetBitrate);
+     encoder->setKeyFrameInterval(m_keyFrameInterval);
+-    if (m_maximumQuantizer) {
+-        encoder->setMaximumQuantizer(m_maximumQuantizer);
+-    } else if (m_encoderType == PipeWireBaseEncodedStream::H264Baseline || m_encoderType == PipeWireBaseEncodedStream::H264Main) {
+-        encoder->setMaximumQuantizer(m_h264MaximumQuantizer);
++    if (const auto ceiling = maximumQuantizerFor(encoder->name())) {
++        encoder->setMaximumQuantizer(ceiling);
+     }
+     encoder->setEncodingPreference(m_encodingPreference);
+     encoder->setColorRange(m_colorRange);
+@@ -1210,6 +1239,9 @@ bool PipeWireProduce::setupEncoder(Encoder *encoder, const QSize &size)
+     if (const auto conversion = encoder->cardConversion()) {
+         Q_EMIT pictureConversion(conversion->isEmpty(), *conversion);
+     }
++    if (!encoder->name().isEmpty()) {
++        Q_EMIT encoderOpened(QString::fromLatin1(encoder->name()));
++    }
+     return true;
+ }
+ 
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 60d8922..5295089 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -17,6 +17,7 @@ extern "C" {
+ }
+ 
+ #include <QFile>
++#include <QHash>
+ #include <QImage>
+ #include <QMutex>
+ #include <QPoint>
+@@ -149,6 +150,9 @@ public:
+     void setQuality(const std::optional<quint8> &quality);
+     void setTargetBitrate(quint32 bitsPerSecond);
+     void setMaximumQuantizer(std::optional<quint8> maximum);
++    void setEncoderMaximumQuantizers(const QHash<QString, quint8> &ceilings);
++    // The ceiling an encoder of this FFmpeg name takes: its own entry, else m_maximumQuantizer, else (H.264) m_h264MaximumQuantizer.
++    std::optional<quint8> maximumQuantizerFor(const QByteArray &encoderName) const;
+     void setKeyFrameInterval(int frames);
+     void restartEncoder();
+     void requestKeyFrame();
+@@ -221,6 +225,7 @@ public:
+     quint32 m_targetBitrate = 0;
+     std::optional<quint8> m_h264MaximumQuantizer;
+     std::optional<quint8> m_maximumQuantizer; // every codec; over m_h264MaximumQuantizer when set
++    QHash<QString, quint8> m_encoderMaximumQuantizers; // per encoder (FFmpeg's name); over m_maximumQuantizer for that encoder
+     int m_keyFrameInterval = 0; // 0: each encoder's own
+     PipeWireBaseEncodedStream::StereoPacking m_stereoPacking = PipeWireBaseEncodedStream::StereoPacking::SideBySide;
+ 
+@@ -286,6 +291,8 @@ Q_SIGNALS:
+     void encodingError(const QString &message);
+     // Forwarded as PipeWireBaseEncodedStream::pictureConversion().
+     void pictureConversion(bool onCard, const QString &reason);
++    // Forwarded as PipeWireBaseEncodedStream::encoderOpened().
++    void encoderOpened(const QString &name);
+ 
+ private:
+     friend class TestEncoder;
+-- 
+2.53.0
+

@@ -55,4 +55,9 @@ Continuation 22 (`NEXT=26` for KRdp on the published +25):
 - KRdp `r1034-0026`: a link format the Android app only guessed (its Automatic, descriptor key `linkFormatAutomatic`) is set aside where this server's confirmed descriptor reaches the phone (its own discovery over `ssdp` and `usb`, a descriptor file), and the computer calibrates the transmission as on the native link; over `kdeconnect`, whose reply gives the phone its own descriptor, the guess stays the format; a format the person chose and an older app are unchanged.
 - KRdp `r1034-0027`: the encoder's quantiser line per transmission size (`TransmissionNumbers::Lines`), measured per size of the search's ladder with the area shrink and the receiver's enlargement, with a 4-pixel and a 1-pixel pan (and 3 at 3/4), the lowest ceiling over both encoders of the codec; a size between two rows takes the stricter of the two.
 
+Continuation 23 (`NEXT=20` for KPipeWire on the published +19, `NEXT=27` for KRdp on the staged +26, which round r1208a did not take):
+
+- KPipeWire `r1034-0013`: a quantiser ceiling per encoder (`setEncoderMaximumQuantizers`, by FFmpeg's name of the encoder), taken by the encoder that opens from its first picture, an encoder without an entry keeping `setMaximumQuantizer`'s; `encoderOpened` says which encoder opened, at the start and at every restart.
+- KRdp `r1034-0028`: the quantiser line per encoder and per size; at the desktop's size no encoder's line is coarser than +25's (rows on the router and hotspot links: the ceiling binds there only after the steering lowered the target); an encoder no row measured keeps +25's line.
+
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.
