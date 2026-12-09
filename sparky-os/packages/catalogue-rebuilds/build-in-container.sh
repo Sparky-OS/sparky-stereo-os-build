@@ -63,6 +63,14 @@ else:
 p.write_text('\n\n'.join(stanzas))
 CONTROL
 fi
+# a file of the code half that only the packaging can place (INSTALL_PACKAGE, INSTALL_ADD: dh_install lines separated by
+# ";", appended to debian/INSTALL_PACKAGE.install), such as an entry under /etc, which a patch of the series cannot install
+if [ -n "${INSTALL_ADD:-}" ]; then
+	: "${INSTALL_PACKAGE:?INSTALL_ADD needs INSTALL_PACKAGE}"
+	install_file=t/debian/$INSTALL_PACKAGE.install
+	[ ! -s "$install_file" ] || [ -z "$(tail -c1 "$install_file")" ] || echo >> "$install_file"
+	printf '%s\n' "$INSTALL_ADD" | tr ';' '\n' >> "$install_file"
+fi
 # the translations, last in the series
 if [ "$PATCH" != - ]; then
 	cp "/toolkit/translations/$PATCH" t/debian/patches/
