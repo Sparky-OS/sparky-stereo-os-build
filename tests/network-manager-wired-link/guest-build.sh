@@ -45,6 +45,13 @@ printf "Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n" >/etc
 apt-get update -q >/dev/null
 DEBIAN_FRONTEND=noninteractive apt-get -y -q install --no-install-recommends network-manager >>/var/tmp/apt.log 2>&1 \
   || { tail -20 /var/tmp/apt.log; exit 1; }
+# the published set as a person has it: every package the edition builds is the edition'"'"'s (the pin of 1001 asks
+# for it, also where Debian'"'"'s is newer, as Debian'"'"'s GLib 2.90.2-1 was beside the edition'"'"'s 2.90.1-2+stereo3d1+lc1);
+# without this the rows'"'"' upgrade plan carries those downgrades and apt-get -y refuses the whole upgrade (exit 100)
+DEBIAN_FRONTEND=noninteractive apt-get -y -q --allow-downgrades full-upgrade >>/var/tmp/apt.log 2>&1 \
+  || { tail -20 /var/tmp/apt.log; exit 1; }
+left=$(apt-get -s full-upgrade | grep -c "^Inst" || true)
+[ "$left" = 0 ] || { apt-get -s full-upgrade | grep "^Inst"; echo "the guest is not on the published set: $left packages left"; exit 1; }
 mkdir -p /var/tmp/img /usr/lib/modules
 dpkg-deb -x /run/image.deb /var/tmp/img
 cp -a /var/tmp/img/lib/modules/. /usr/lib/modules/ 2>/dev/null || cp -a /var/tmp/img/usr/lib/modules/. /usr/lib/modules/
@@ -53,7 +60,7 @@ rm -rf /var/tmp/img
 rel=$(ls /usr/lib/modules | sort -V | tail -n1)
 depmod -a "$rel"
 echo "$rel" >/boot/WL671-REL
-dpkg-query -W -f="\${Package}:\${Architecture} \${Version}\n" network-manager libnm0 systemd udev ethtool dbus >/boot/WL671-PACKAGES
+dpkg-query -W -f="\${Package}:\${Architecture} \${Version}\n" network-manager libnm0 systemd udev ethtool dbus base-files dpkg libglib2.0-0t64 >/boot/WL671-PACKAGES
 # offline from here: Debian'"'"'s sources are set aside so apt reads only the file sources the rows add
 mv /etc/apt/sources.list.d/debian.sources /etc/apt/debian.sources.offline
 apt-get clean; rm -rf /var/lib/apt/lists/*
