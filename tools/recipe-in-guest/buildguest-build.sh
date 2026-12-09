@@ -23,7 +23,7 @@ uid=$(id -u); gid=$(id -g)
 note_id() { docker inspect -f '{{.Id}}' "$1" >>"$CONTAINER_IDS"; }
 
 docker rm -f ${PREFIX}-bgroot >/dev/null 2>&1 || true
-docker run -d --name ${PREFIX}-bgroot --ulimit core=1 --cpus 4 --platform "${PLATFORM:-linux/amd64}" \
+docker run -d --name ${PREFIX}-bgroot --pull=never --ulimit core=1 --cpus 4 --platform "${PLATFORM:-linux/amd64}" \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$(cd "$(dirname "$0")/.." && pwd)/https-only-apt.sh":/run/https-only-apt.sh:ro \
 	-v "$deb":/run/image.deb:ro -v "$(cd "$(dirname "$0")" && pwd)/buildguest-init.sh":/run/buildguest-init.sh:ro ${BUILD_IMAGE:?a debian:testing image with build-essential and python3} sh -c '
 set -e
@@ -60,7 +60,7 @@ docker rm ${PREFIX}-bgroot >/dev/null
 docker rm -f ${PREFIX}-bgimg >/dev/null 2>&1 || true
 PG=()
 [ -z "${INITRD_DIR:-}" ] || PG=(-v "$INITRD_DIR":/pg:ro)
-docker run -d --name ${PREFIX}-bgimg --ulimit core=1 --network none -v "$G":/g "${PG[@]}" -v "$(cd "$(dirname "$0")" && pwd)/buildguest-initramfs.sh":/run/initramfs.sh:ro \
+docker run -d --name ${PREFIX}-bgimg --pull=never --ulimit core=1 --network none -v "$G":/g "${PG[@]}" -v "$(cd "$(dirname "$0")" && pwd)/buildguest-initramfs.sh":/run/initramfs.sh:ro \
 	${TOOLS_IMAGE:?an image with qemu-system-x86, e2fsprogs and tar} sh -c "
 set -e
 mkdir /r && tar -xf /g/root.tar -C /r
