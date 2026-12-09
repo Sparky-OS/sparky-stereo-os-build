@@ -1,4 +1,26 @@
 -------------------------------------------------------------------------------
+  Version 0.1.55 (2026-12-09)
+-------------------------------------------------------------------------------
+  * The MacBookPro9,2's built-in panel gets the colour profile measured for it, with the person (row 688; Daniel,
+    2026-11-18: "no, search for saved scripts/profiles and then left to kde"; "we can't ship, but we can install it ...,
+    right? and make a script for it's download?"). The panel (LG LP133WX3-TLA3, EDID APP 9CC3; the -TLA4, APP 9CC5,
+    is the unit Notebookcheck measured) declares no colours of its own, so Stereo KWin (+stereo3d76) showed it on sRGB.
+    /usr/share/sparky-stereo-hardware/display-profiles/macbookpro9-2.json is the record KWin reads for a screen that
+    declares none: those two panels, on a built-in connector (eDP, LVDS, DSI) of a machine whose DMI product is
+    MacBookPro9,2, are offered the new program /usr/bin/sparky-stereo-fetch-colour-profile through the problems
+    engine's notice and its button "Get the profile"; KWin never runs it by itself. No profile file is shipped: the
+    profile is Notebookcheck's (copyright LOGO GmbH, Steinfurt). The program says in windows (yad), in the ten
+    languages (LOCAL220 to LOCAL246): what the profile is and that it was measured on another unit (the grey balance may
+    differ), to save the review's link "Download ICC File (X-Rite i1Display 2)", then takes the newest saved copy from
+    Downloads or the one chosen, refuses it with its reason when it is not a colour profile ("acsp" at byte 36) or
+    not the published file (SHA-256 9611d2c6...), when the computer is another model, when there is no built-in screen
+    or another panel, or when run as root; sets it on the panel with kscreen-doctor (ICC), says it only once Display
+    Configuration shows it, and says how to go back (sRGB, or "sparky-stereo-fetch-colour-profile remove", which also
+    deletes the file). When no browser opens, the review's address is shown to copy. The language is the session's
+    (LC_ALL, LC_MESSAGES, LANG), then the system's. Depends: libkscreen-bin (kscreen-doctor). Test:
+    tests/fetch-colour-profile.py (the record by KWin's keys, the strings, every refusal and the set and remove paths
+    on fixtures with doubles; never the real file).
+-------------------------------------------------------------------------------
   Version 0.1.54 (2026-12-09)
 -------------------------------------------------------------------------------
   * thermald comes to an Intel machine by itself (row 667; Daniel, 2026-10-08: "the default being set not waiting for
