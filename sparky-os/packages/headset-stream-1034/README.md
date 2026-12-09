@@ -50,4 +50,9 @@ Continuation 16 (`NEXT=21` for KRdp on the staged +20), milestone 3's search:
 - KRdp `r1034-0012`: while the search measures, the headset channel's window is the smoothed round trip's own size and one frame more (at most 100 ms of frames), so a 2 s window measures the link and the phone, not the window's growth from two frames; afterwards it starts again from two and is judged as before.
 - KRdp `r1034-0013`: the line's font shrinks until the line stays within nine tenths of the headset screen's width (the German line passed a 960-pixel split-eye desktop).
 
+Continuation 22 (`NEXT=26` for KRdp on the published +25):
+
+- KRdp `r1034-0026`: a link format the Android app only guessed (its Automatic, descriptor key `linkFormatAutomatic`) is set aside where this server's confirmed descriptor reaches the phone (its own discovery over `ssdp` and `usb`, a descriptor file), and the computer calibrates the transmission as on the native link; over `kdeconnect`, whose reply gives the phone its own descriptor, the guess stays the format; a format the person chose and an older app are unchanged.
+- KRdp `r1034-0027`: the encoder's quantiser line per transmission size (`TransmissionNumbers::Lines`), measured per size of the search's ladder with the area shrink and the receiver's enlargement, with a 4-pixel and a 1-pixel pan (and 3 at 3/4), the lowest ceiling over both encoders of the codec; a size between two rows takes the stricter of the two.
+
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.

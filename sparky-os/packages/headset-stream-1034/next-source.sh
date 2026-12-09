@@ -266,6 +266,18 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         items=('A link format chosen on the phone (sbs-720, tb-720, tb-half-720, sbs-half-720) is the transmission'"'"'s size and packing: for an app that takes pictures of any size its canvas is asked of the compositor from the start and the automatic search does not run, as for a size chosen in Display Settings; the desktop keeps the screen'"'"'s mode; a size the person chooses on the headset screen'"'"'s page is sent in the format'"'"'s packing and Automatic gives the format back; an older app is unchanged (row 1034).'
                'The steering'"'"'s ceiling is taken on the packed picture, and the person'"'"'s size and the phone'"'"'s format start without a drain hold (row 1034).')
         ;;
+    krdp:26)
+        dsc="$base/krdp_6.7.4-1+stereo3d25.dsc"
+        sha=9665748e561849bd81f706219e8ca31f2e8bcb8f55908d8ccbc4c5492907a8c4
+        version=6.7.4-1+stereo3d26
+        series=(r1034-0026-PanelDescriptor-a-link-format-the-app-only-guessed-is-set-aside-and-the-computer-calibrate.patch
+                r1034-0027-TransmissionNumbers-the-quantiser-line-per-transmission-size.patch)
+        ours=("${series[@]}")
+        # no build dependency changes, no catalogue change
+        control=()
+        items=('A link format the Android app only guessed (its own Automatic, marked linkFormatAutomatic) is set aside where this server'"'"'s confirmed descriptor reaches the phone (its own discovery over ssdp and usb, a descriptor file): the computer calibrates the transmission as on the native link; over KDE Connect, whose reply gives the phone its own descriptor, the guess stays the format; a format the person chose and an older app are unchanged (row 1034).'
+               'The encoder'"'"'s quantiser line is taken per transmission size (TransmissionNumbers::Lines, measured per size with the area shrink and the receiver'"'"'s enlargement), so a picture sent below the desktop'"'"'s size holds the 10 % and 5 % artifact numbers too (row 1034).')
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
