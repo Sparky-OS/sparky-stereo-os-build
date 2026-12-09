@@ -12,6 +12,11 @@ install -Dm644 "$HERE/share/dpkg/sparky-stereo-hardware" "$D/etc/dpkg/dpkg.cfg.d
 # thermald stays on an Intel machine that has it from an earlier image (ORDER 43): marked manual once, after the apt run
 install -Dm755 "$HERE/bin/sparky-stereo-thermald-manual" "$D/usr/lib/sparky-stereo-hardware/thermald-manual"
 install -Dm644 "$HERE/share/systemd/sparky-stereo-hardware-thermald-manual.service" "$D/usr/lib/systemd/system/sparky-stereo-hardware-thermald-manual.service"
+# and an Intel machine gets thermald at its first start, without Hardware Setup (row 667); the step keeps its own
+# failures in the engine, so no second, generic record
+install -Dm644 "$HERE/share/systemd/sparky-stereo-hardware-thermald-first.service" "$D/usr/lib/systemd/system/sparky-stereo-hardware-thermald-first.service"
+mkdir -p "$D/usr/lib/systemd/system/sparky-stereo-hardware-thermald-first.service.d"
+ln -s /dev/null "$D/usr/lib/systemd/system/sparky-stereo-hardware-thermald-first.service.d/50-sparky-stereo-problems.conf"
 # the unit the hook starts inside an apt run: it installs them once that run has ended, under the engine
 install -Dm644 "$HERE/share/systemd/sparky-stereo-hardware-nvidia-i386.service" "$D/usr/lib/systemd/system/sparky-stereo-hardware-nvidia-i386.service"
 # told once: the unit's own step keeps its failure in the engine (with apt's output and the Repair), so the engine's

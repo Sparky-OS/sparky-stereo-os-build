@@ -1,4 +1,23 @@
 -------------------------------------------------------------------------------
+  Version 0.1.54 (2026-12-09)
+-------------------------------------------------------------------------------
+  * thermald comes to an Intel machine by itself (row 667; Daniel, 2026-10-08: "the default being set not waiting for
+    the user"). Until now only Hardware Setup's plan installed it, so an Intel machine whose owner never opened Hardware
+    Setup ran without it (seen on a MacBookPro9,2 installed on 2026-11-17). sparky-stereo-hardware-thermald-first.service
+    runs /usr/lib/sparky-stereo-hardware/thermald-manual first once per installed system, at its first start and right
+    after this package is installed or upgraded (after the apt run has ended): on an Intel CPU where thermald was never
+    installed it refreshes the package lists and installs thermald, under the problem engine; a failure is kept with
+    its output and "Repair runs the installation again" (LOCAL215); on a metered connection nothing is downloaded and the
+    problem is kept with its Repair (LOCAL216). A thermald that was installed and later removed (dpkg keeps its
+    configuration) was removed by someone and is not installed again; any other CPU gets nothing; a thermald already
+    there is left as it is (ORDER 43's settling still marks an automatic one manual). Not in a live session or a
+    container; the start and the login do not wait for it. The stamp /var/lib/sparky-stereo-hardware/thermald-first
+    makes it run once; the Repair is thermald-manual install.
+  * Two sentences in the ten languages (LOCAL215 and LOCAL216 of problems-lang/).
+  * Tests: tests/thermald-first.sh (Intel never installed, installed, removed with its configuration kept, another
+    CPU, a metered connection, a failed download, the Repair, a second run). Red on 0.1.53: no first-start step.
+
+-------------------------------------------------------------------------------
   Version 0.1.53 (2026-12-03)
 -------------------------------------------------------------------------------
   * The entries by the clock come with their programs (queue row 602): where the detection plans OpenRGB (a lights

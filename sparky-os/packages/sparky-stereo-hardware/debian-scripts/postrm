@@ -12,6 +12,7 @@ if [ "$1" = remove ] && command -v deb-systemd-helper > /dev/null; then
 	deb-systemd-helper disable sparky-stereo-hardware-bt-voice.service >/dev/null || true
 	deb-systemd-helper disable sparky-stereo-hardware-broadcom-wl.service >/dev/null || true
 	deb-systemd-helper disable sparky-stereo-hardware-nvidia-card.service >/dev/null || true
+	deb-systemd-helper disable sparky-stereo-hardware-thermald-first.service >/dev/null || true
 	deb-systemd-helper disable sparky-stereo-hardware-pkcs11.service >/dev/null || true
 fi
 # a known machine's kernel option leaves GRUB's menu with the package (the boot option file adds it only while the
@@ -34,6 +35,7 @@ if [ "$1" = purge ]; then
 		deb-systemd-helper purge sparky-stereo-hardware-bt-voice.service >/dev/null || true
 		deb-systemd-helper purge sparky-stereo-hardware-broadcom-wl.service >/dev/null || true
 		deb-systemd-helper purge sparky-stereo-hardware-nvidia-card.service >/dev/null || true
+		deb-systemd-helper purge sparky-stereo-hardware-thermald-first.service >/dev/null || true
 		deb-systemd-helper purge sparky-stereo-hardware-pkcs11.service >/dev/null || true
 	fi
 	# the PKCS#11 choice (row 498): the person's choice and the state go; our p11-kit module file only when it is still
@@ -53,6 +55,7 @@ if [ "$1" = purge ]; then
 	fi
 	rm -f "$receipt" /var/lib/sparky-stereo-hardware/weather-default.lock
 	rm -f /var/lib/sparky-stereo-hardware/broadcom-wl-cards
+	rm -f /var/lib/sparky-stereo-hardware/thermald-first
 	rm -f /var/lib/sparky-stereo-hardware/nvidia-card-settled /var/lib/sparky-stereo-hardware/nvidia-cards-seen /var/lib/sparky-stereo-hardware/nvidia-choice
 	rm -rf /var/lib/sparky-stereo-hardware/known-machines-boot-images
 	rm -f /etc/sparky-stereo-hardware/known-machines.off
