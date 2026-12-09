@@ -300,6 +300,30 @@ On a machine without the card it was installed for nothing, its kernel module wa
 Every other plan the package runs is read the same way (since 0.1.45): the setup's purge of the previous driver branch's lock and of a switch's leftovers may install nothing, the driver's own plan may remove only NVIDIA's packages, the 32-bit libraries' plan may remove nothing (and their installation runs with `--no-remove`), and thermald leaves a processor that is not Intel's only when removing it brings nothing in.
 `nvidia-detect` is no longer a dependency: the plan never read its answer (which driver a card gets comes from NVIDIA's own tables, `share/nvidia-open.ids` and `share/nvidia-legacy-580xx.ids`), and with NVIDIA's package gone the dependency brought Debian's 550 edition, which recommends a driver the edition does not ship. Its report is still printed when the tool is there.
 
+## A known screen's colour profile (row 688)
+
+Stereo KWin (+stereo3d76) starts a screen that declares no colours of its own on what the edition saved for it, before
+KDE's sRGB: a record in `sparky-stereo-hardware/display-profiles/*.json` of the configuration folders, then of the data
+folders (the format is KWin's, `src/utils/displayprofilerecords.h` in its source). This package ships
+`/usr/share/sparky-stereo-hardware/display-profiles/macbookpro9-2.json`: the MacBookPro9,2's panels LG LP133WX3-TLA3
+(EDID `APP`, product code 40131 = 0x9CC3) and -TLA4 (40133 = 0x9CC5), only on a built-in connector (`"internal": true`)
+of a machine whose `/sys/class/dmi/id/product_name` is `MacBookPro9,2`. KWin accepts the keys `id`, `match`, `icc` and
+`offer` in a record, and `eisa_id`, `product_code`, `monitor_name`, `serial`, `edid_hash`, `dmi_product_name` and
+`internal` in a match (one of the first five at least); any other key makes it skip the record.
+The record has no `icc`: the measured profile is Notebookcheck's (review "Review Apple MacBook Pro 13 2.5 GHz Mid 2012
+Notebook", 2012-08-08; the file says: copyright by LOGO GmbH, Steinfurt) and is never shipped, mirrored or fetched by a
+tool. It has an `offer`, `/usr/bin/sparky-stereo-fetch-colour-profile`, which KWin shows through the problems engine
+with the button "Get the profile" and never runs itself. The program, in windows and in the ten languages: what the
+profile is and that it was measured on another unit of the model; "Open the review" (`xdg-open`; when no browser
+opens, a window with the address to copy); "Use the saved file" (the newest `Monitor_21.07.2012_1*.icc` in Downloads,
+or a file chooser); each refusal with its reason (root, another model, no built-in screen, another panel, not a colour
+profile, not the published file by its SHA-256); then `kscreen-doctor output.NAME.iccprofile.FILE
+output.NAME.colorProfileSource.ICC`, said only once `kscreen-doctor -o` shows that file and the source ICC. The file is
+kept as `~/.local/share/icc/MacBookPro9-2-Notebookcheck-LP133WX3-TLA4-2012-07-21.icc`. `... open`, `... install
+[FILE]` and `... remove` do one step each (`remove`: sRGB again and the file deleted). Without a display the sentences
+are printed. Test: `tests/fetch-colour-profile.py` (python3, bash and coreutils; doubles for kscreen-doctor, id,
+xdg-open and xdg-user-dir; the set path runs a copy of the program that names a made header's hash).
+
 ## Known machines
 
 `sparky-stereo-known-machines --list` prints the matching entries as JSON, and each correction with its state (on or off, in effect in the running system).

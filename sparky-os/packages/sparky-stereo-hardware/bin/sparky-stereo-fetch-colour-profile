@@ -1,0 +1,215 @@
+#!/bin/bash
+# Created by Daniel Ramos (Capitain Jack) 2026/11/18, packaged 2026/12/09 (0.1.55, row 688)
+# Copyright 2026 under the GNU GPL3 License
+# Last update 2026/12/09
+# MacBookPro9,2 (13 inch, mid 2012): a measured colour profile for the built-in panel, from its publisher, set on this
+# screen with the person. Daniel, 2026-11-18: "we can't ship, but we can install it ..., right? and make a script for
+# it's download?"
+# The panel (LG LP133WX3-TLA3) declares no colours of its own and LG's specification leaves them "TBD", so the desktop
+# has nothing to build a profile from. Notebookcheck measured another unit of this model (panel LP133WX3-TLA4) for their
+# review and publish the profile; it is theirs (the file says: copyright by LOGO GmbH, Steinfurt), so it comes from them
+# and is never shipped, mirrored or fetched by us. It describes their unit: this one may differ, above all in its grey
+# balance (the file carries their unit's calibration curves). No tool of ours fetches it or pretends to be a browser:
+# the person saves it in a browser, from the review's link "Download ICC File (X-Rite i1Display 2)" (Notebookcheck,
+# "Review Apple MacBook Pro 13 2.5 GHz Mid 2012 Notebook", 2012-08-08), and the program takes only the file whose
+# SHA-256 it names.
+# Stereo KWin offers it: the record /usr/share/sparky-stereo-hardware/display-profiles/macbookpro9-2.json matches the
+# panel (EDID APP 9CC3 or 9CC5, a built-in connector, DMI product MacBookPro9,2) and the problems engine's notice runs
+# this program, with no terminal, when the person presses "Get the profile". So every step is said in a window, in the
+# person's language: what the profile is, what to do, each refusal with its reason, the result and how to go back.
+# Without a display (a terminal), the same sentences are printed.
+#   sparky-stereo-fetch-colour-profile            the window that explains it, with Open the review and Use the saved file
+#   sparky-stereo-fetch-colour-profile open       open the review in the browser
+#   sparky-stereo-fetch-colour-profile install [FILE]   set the saved file (the newest saved copy in Downloads by default)
+#   sparky-stereo-fetch-colour-profile remove     back to the standard sRGB colours, the file removed
+set -u
+SHARE=${SPARKY_STEREO_HARDWARE_SHARE:-/usr/share/sparky/sparky-stereo-hardware}
+SYSFS=${SPARKY_STEREO_SYSFS:-/sys}
+REVIEW=https://www.notebookcheck.net/Review-Apple-MacBook-Pro-13-2-5-GHz-Mid-2012-Notebook.79640.0.html
+SHA256=9611d2c61ea5a1afeb1a3fce7433939661f114cab38ec38b32444b624ec24039
+SAVED_NAME=Monitor_21.07.2012_1.icc
+MODEL=MacBookPro9,2
+# the panels the record names: LG LP133WX3-TLA3 (judged on the real screen with this profile) and -TLA4 (measured)
+PANELS='APP 9CC3|APP 9CC5'
+DIR=${XDG_DATA_HOME:-$HOME/.local/share}/icc
+FILE=$DIR/MacBookPro9-2-Notebookcheck-LP133WX3-TLA4-2012-07-21.icc
+
+# the strings in the person's language: the session's own (this runs in their session), then the system's, as
+# Hardware Setup reads it; English otherwise
+load_strings() {
+	local code
+	source "$SHARE/en"
+	code=${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}
+	case $code in ''|C|C.*|POSIX) code=$(sed -nE 's/^LANG=["\x27]?([a-z]{2}_[A-Z]{2})(\.[^"\x27]*)?["\x27]?$/\1/p' "${LOCALE_FILE:-/etc/default/locale}" 2>/dev/null || true) ;; esac
+	case $code in
+		pl*) source "$SHARE/pl" ;;
+		pt_BR*) source "$SHARE/pt_BR" ;;
+		zh_CN*|zh_SG*) source "$SHARE/zh_CN" ;;
+		zh_TW*|zh_HK*) source "$SHARE/zh_TW" ;;
+		fr*) source "$SHARE/fr" ;;
+		de*) source "$SHARE/de" ;;
+		es*) source "$SHARE/es" ;;
+		ja*) source "$SHARE/ja" ;;
+		ko*) source "$SHARE/ko" ;;
+	esac
+}
+load_strings
+
+windows=false
+if [[ -n ${WAYLAND_DISPLAY:-} || -n ${DISPLAY:-} ]] && command -v yad >/dev/null; then windows=true; fi
+# Pango markup: a file name or a command's answer is text, never markup
+markup() { local t=${1//&/&amp;}; t=${t//</&lt;}; printf '%s' "${t//>/&gt;}"; }
+# say KIND TEXT: in a window when the session has a display, printed otherwise (refusals and failures on stderr)
+say() {
+	local kind=$1 text=$2 image=dialog-information
+	[[ $kind == error ]] && image=dialog-error
+	if $windows; then
+		yad --title="$LOCAL220" --window-icon=preferences-desktop-display-color --image="$image" --width=620 \
+			--text="$(markup "$text")" --button="$LOCAL7:0" >/dev/null 2>&1 && return 0
+	fi
+	if [[ $kind == error ]]; then printf '%s\n' "$text" >&2; else printf '%s\n' "$text"; fi
+}
+refuse() { say error "$1"; exit 1; }
+
+if [[ $(id -u) == 0 ]]; then refuse "$LOCAL242"; fi
+
+# read_doctor: Display Configuration's outputs into DOCTOR; when it cannot be read (no desktop session: kscreen-doctor
+# aborts), a refusal with its answer, never "no built-in screen"
+read_doctor() {
+	if ! DOCTOR=$(kscreen-doctor -o 2>&1); then
+		refuse "$(printf "$LOCAL247" "$(printf '%s' "$DOCTOR" | sed 's/\x1b\[[0-9;]*m//g' | grep -v '^$' | tail -2 | tr '\n' ' ')")"
+	fi
+	DOCTOR=$(printf '%s\n' "$DOCTOR" | sed 's/\x1b\[[0-9;]*m//g')
+}
+# the built-in panel's output name in DOCTOR (eDP or LVDS), or nothing
+panel_output() {
+	printf '%s\n' "$DOCTOR" | awk '/^Output:/ && ($3 ~ /^(LVDS|eDP)/) {print $3; exit}'
+}
+# panel_id OUTPUT: "APP 9CC3", the maker and product code of that output's EDID (bytes 8 to 11), or nothing
+panel_id() {
+	local edid b
+	for edid in "$SYSFS"/class/drm/card*-"$1"/edid; do
+		[[ -r $edid ]] || continue
+		read -r -a b < <(od -An -tu1 -j8 -N4 "$edid" 2>/dev/null)
+		((${#b[@]} == 4)) || continue
+		local m=$((b[0] << 8 | b[1]))
+		printf '%b%b%b %02X%02X\n' "\\x$(printf %x $(((m >> 10 & 31) + 64)))" "\\x$(printf %x $(((m >> 5 & 31) + 64)))" \
+			"\\x$(printf %x $((( m & 31) + 64)))" "${b[3]}" "${b[2]}"
+		return 0
+	done
+}
+# check_machine: this model, a built-in panel, one of the two panels measured or judged; sets OUT
+check_machine() {
+	local model id
+	if ! model=$(cat "$SYSFS/class/dmi/id/product_name" 2>/dev/null); then
+		refuse "$(printf "$LOCAL233" "$SYSFS/class/dmi/id/product_name")"
+	fi
+	[[ $model == "$MODEL" ]] || refuse "$(printf "$LOCAL232" "$model")"
+	read_doctor
+	OUT=$(panel_output)
+	[[ -n $OUT ]] || refuse "$LOCAL234"
+	id=$(panel_id "$OUT")
+	[[ -n $id ]] || refuse "$(printf "$LOCAL245" "$OUT" "$SYSFS/class/drm/card*-$OUT/edid")"
+	[[ "|$PANELS|" == *"|$id|"* ]] || refuse "$(printf "$LOCAL235" "$OUT" "$id")"
+}
+
+open_review() {
+	if command -v xdg-open >/dev/null && xdg-open "$REVIEW" >/dev/null 2>&1; then return 0; fi
+	if $windows && yad --title="$LOCAL220" --window-icon=preferences-desktop-display-color --image=dialog-warning --width=620 \
+		--text="$(markup "$LOCAL227")" --entry --entry-text="$REVIEW" --button="$LOCAL7:0" >/dev/null 2>&1; then
+		return 0
+	fi
+	printf '%s\n%s\n' "$LOCAL227" "$REVIEW" >&2
+}
+
+# saved_file: the newest copy of the review's file in the Downloads folder, or the one the person chooses (3: they
+# closed the chooser)
+saved_file() {
+	local dl src
+	dl=$(xdg-user-dir DOWNLOAD 2>/dev/null || true)
+	[[ -n $dl && -d $dl ]] || dl=$HOME/Downloads
+	src=$(ls -t "$dl"/"${SAVED_NAME%.icc}"*.icc 2>/dev/null | head -1)
+	if [[ -z $src ]] && $windows; then
+		src=$(yad --file --title="$(printf "$LOCAL229" "$SAVED_NAME")" --window-icon=preferences-desktop-display-color \
+			--filename="$dl/" --file-filter="ICC | *.icc *.icm *.ICC *.ICM" --width=760 --height=520 2>/dev/null) || exit 3
+	fi
+	[[ -n $src ]] || refuse "$(printf "$LOCAL228" "$SAVED_NAME" "$dl")"
+	printf '%s\n' "$src"
+}
+
+# install_file FILE: after check_machine, the file's checks (a web page saved in place of the link is the likelier
+# mistake, so that is said first), then the profile set
+install_file() {
+	local src=$1 got answer
+	[[ -r $src && -f $src ]] || refuse "$(printf "$LOCAL243" "$src")"
+	# a colour profile says "acsp" at byte 36 of its header (ICC.1, 7.2: profile file signature); a web page saved in
+	# place of the link does not
+	[[ $(dd if="$src" bs=1 skip=36 count=4 2>/dev/null) == acsp ]] || refuse "$(printf "$LOCAL230" "$src")"
+	got=$(sha256sum "$src" | cut -d' ' -f1)
+	[[ $got == "$SHA256" ]] || refuse "$(printf "$LOCAL231" "$src" "$got" "$SHA256")"
+	mkdir -p "$DIR" && cp "$src" "$FILE" || refuse "$(printf "$LOCAL246" "$FILE")"
+	if ! answer=$(kscreen-doctor "output.$OUT.iccprofile.$FILE" "output.$OUT.colorProfileSource.ICC" 2>&1); then
+		refuse "$(printf "$LOCAL238" "$FILE" "$(printf '%s' "$answer" | sed 's/\x1b\[[0-9;]*m//g' | tail -3 | tr '\n' ' ')")"
+	fi
+	# said only once it is true: Display Configuration shows that file and the source ICC on that output ("HDR ICC
+	# profile:" is another line)
+	if ! kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk -v o="$OUT" -v f="$FILE" '
+		/^Output:/ {on = ($3 == o)}
+		on && /^[ \t]+ICC profile: / {sub(/^[ \t]+ICC profile: /, ""); file = ($0 == f)}
+		on && /^[ \t]+Color profile source: / {sub(/^[ \t]+Color profile source: /, ""); icc = ($0 == "ICC")}
+		END {exit !(file && icc)}'; then
+		refuse "$(printf "$LOCAL239" "$OUT" "$FILE")"
+	fi
+	say info "$(printf "$LOCAL236" "$OUT" "$FILE")"$'\n\n'"$LOCAL237"
+}
+
+remove_profile() {
+	local out answer
+	read_doctor
+	out=$(panel_output)
+	if [[ -n $out ]]; then
+		answer=$(kscreen-doctor "output.$out.colorProfileSource.sRGB" 2>&1) ||
+			refuse "$(printf "$LOCAL244" "$(printf '%s' "$answer" | sed 's/\x1b\[[0-9;]*m//g' | tail -3 | tr '\n' ' ')")"
+		rm -f "$FILE"
+		say info "$(printf "$LOCAL240" "$out" "$FILE")"
+	else
+		rm -f "$FILE"
+		say info "$(printf "$LOCAL241" "$FILE")"
+	fi
+}
+
+main_window() {
+	local text answer src
+	check_machine
+	text="$(printf "$LOCAL221" "$OUT")"$'\n\n'"$LOCAL222"$'\n\n'"$(printf "$LOCAL223" "$SAVED_NAME")"$'\n'"$LOCAL224"
+	if ! $windows; then
+		printf '%s\n%s\n' "$text" "$REVIEW"
+		return 0
+	fi
+	while :; do
+		answer=0
+		yad --title="$LOCAL220" --window-icon=preferences-desktop-display-color --image=preferences-desktop-display-color \
+			--width=640 --text="$(markup "$text")" \
+			--button="$LOCAL225:2" --button="$LOCAL226:0" --button="$LOCAL2:4" >/dev/null 2>&1 || answer=$?
+		# Cancel is 4, not 1: yad exits 1 when its window cannot open at all, and that must not read as Cancel
+		case $answer in
+			2) open_review ;;
+			# a refusal is said, then this window again; the person can try another file
+			0) src=$(saved_file) || continue; (install_file "$src") && return 0 ;;
+			4|252) return 0 ;;
+			*) printf '%s\n%s\n' "$text" "$REVIEW" >&2; return 1 ;;
+		esac
+	done
+}
+
+case ${1:-} in
+	'') main_window ;;
+	open) open_review ;;
+	install)
+		check_machine
+		if [[ -n ${2:-} ]]; then src=$2; else src=$(saved_file); rc=$?; ((rc == 3)) && exit 0; ((rc == 0)) || exit 1; fi
+		install_file "$src" ;;
+	remove) remove_profile ;;
+	-h|--help) printf 'Usage: %s [open|install [FILE]|remove]\n' "${0##*/}" ;;
+	*) printf 'Usage: %s [open|install [FILE]|remove]\n' "${0##*/}" >&2; exit 2 ;;
+esac

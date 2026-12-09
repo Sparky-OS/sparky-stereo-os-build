@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/03
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/25
+# Last update 2026/12/09
 set -euo pipefail
 # Both system units name this installed documentation.
 install -Dm644 "$HERE/README.md" "$D/usr/share/doc/sparky-stereo-hardware/README.md"
@@ -107,6 +107,11 @@ install -Dm644 "$HERE/share/systemd/displaylink-driver.service.d/40-sparky-stere
 # This unit records its own invocation; avoid a second generic failure record.
 ln -s /dev/null "$D/usr/lib/systemd/system/displaylink-driver.service.d/50-sparky-stereo-problems.conf"
 install -Dm755 "$HERE/bin/sparky-stereo-known-machines" "$D/usr/bin/sparky-stereo-known-machines"
+# a screen that declares no colours gets what the edition saved for it (row 688): the MacBookPro9,2 panel's record, read
+# by Stereo KWin from the data folders (sparky-stereo-hardware/display-profiles), offers the program that sets the
+# profile Notebookcheck measured, which the person saves from their review; no profile file of theirs is shipped
+install -Dm755 "$HERE/bin/sparky-stereo-fetch-colour-profile" "$D/usr/bin/sparky-stereo-fetch-colour-profile"
+install -Dm644 "$HERE/share/display-profiles/macbookpro9-2.json" "$D/usr/share/sparky-stereo-hardware/display-profiles/macbookpro9-2.json"
 install -Dm644 "$HERE/share/known-machines.json" "$D/usr/share/sparky/sparky-stereo-hardware/known-machines.json"
 # a known machine's corrections (ORDER 665, 669): its firmware table, compiled here from the source beside it and put
 # into the boot images by the hook; its kernel option through the package's own boot option file
