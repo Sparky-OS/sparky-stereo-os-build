@@ -1,0 +1,103 @@
+From: Xaver Hugl
+Subject: outputconfigurationstore: default to the built-in color profile
+
+This makes colors more accurate out of the box. This is only applied for
+devices with hardware-accelerated rendering, since color transformations can
+cause severe slowdowns with software rendering.
+
+(adapted from commit 8de14844cf34f9a41358107d203801a2fa1070db)
+Adapted for 6.7.4 and the edition (Sparky Stereo OS row 688):
+- applied only to an output that has no colour profile source saved yet, so a
+  saved source (an earlier generation's sRGB, the person's own choice) is kept;
+  upstream sets it whenever a new setup is generated;
+- applied only when the base block's chromaticity coordinates are real colours
+  (KWin's own Colorimetry::isReal, recorded by the new
+  Edid::hasDeclaredColorimetry), not when the primaries libdisplay-info gives for
+  the EDID's sRGB flag stand in for them;
+- not excepted for software rendering: the edition's design starts every screen
+  that declares its colours on them; upstream's Parameters struct is not carried.
+The flag is Edid's last member, in the padding after m_isValid, so Edid and the
+types that hold it (BackendOutput) keep their size and offsets for code built
+against the +75 headers (abidiff of libkwin.so.6.7.4 with its debug symbols).
+
+Origin: backport, https://invent.kde.org/plasma/kwin/-/commit/8de14844cf34f9a41358107d203801a2fa1070db
+Author: Xaver Hugl
+Applied-Upstream: 8de14844cf (master), merge request 10234
+Last-Update: 2026-12-09
+
+Assisted-by: Claude Opus 5.5
+---
+diff --git a/src/outputconfigurationstore.cpp b/src/outputconfigurationstore.cpp
+index c55c938..cf83183 100644
+--- a/src/outputconfigurationstore.cpp
++++ b/src/outputconfigurationstore.cpp
+@@ -880,6 +880,12 @@ OutputConfiguration OutputConfigurationStore::generateConfig(const QList<Backend
+             .stereoGlasses = stereoGlasses,
+         };
+         restoreSplitEyePanel(output, modeline, existingData.automaticMode, existingData.mode, existingData.transmissionSize, *changeset);
++        // An output that has no colour profile source of its own yet starts on the colours its EDID declares, when they
++        // are real colours (the base block's chromaticity, not the default colorimetry KWin puts in their place); a
++        // source the person or an earlier generation saved is kept.
++        if (!existingData.colorProfileSource && (output->capabilities() & BackendOutput::Capability::BuiltInColorProfile) && output->edid().hasDeclaredColorimetry()) {
++            changeset->colorProfileSource = BackendOutput::ColorProfileSource::EDID;
++        }
+         if (setupState) {
+             priority = std::max(setupState->priority + 1, priority);
+         } else {
+diff --git a/src/utils/edid.cpp b/src/utils/edid.cpp
+index 9bce922..4ee2ac6 100644
+--- a/src/utils/edid.cpp
++++ b/src/utils/edid.cpp
+@@ -256,6 +256,7 @@ Edid::Edid(QByteArrayView data)
+         }
+     }
+     m_nativeColorimetry.reset();
++    m_declaredColorimetry = false;
+     if (const auto chromaticity = di_edid_get_chromaticity_coords(edid)) {
+         const xy red{chromaticity->red_x, chromaticity->red_y};
+         const xy green{chromaticity->green_x, chromaticity->green_y};
+@@ -268,6 +269,7 @@ Edid::Edid(QByteArrayView data)
+                 blue,
+                 white,
+             };
++            m_declaredColorimetry = true;
+         } else {
+             qCWarning(KWIN_CORE) << "EDID colorimetry" << red << green << blue << white << "is invalid";
+         }
+@@ -468,6 +470,11 @@ std::optional<Colorimetry> Edid::nativeColorimetry() const
+     return m_nativeColorimetry;
+ }
+ 
++bool Edid::hasDeclaredColorimetry() const
++{
++    return m_declaredColorimetry;
++}
++
+ double Edid::desiredMinLuminance() const
+ {
+     return m_hdrMetadata ? m_hdrMetadata->desiredContentMinLuminance : 0;
+diff --git a/src/utils/edid.h b/src/utils/edid.h
+index ece7f4c..d5edb86 100644
+--- a/src/utils/edid.h
++++ b/src/utils/edid.h
+@@ -86,6 +86,11 @@ public:
+ 
+     std::optional<Colorimetry> defaultColorimetry() const;
+     std::optional<Colorimetry> nativeColorimetry() const;
++    /**
++     * @returns whether the base block's own chromaticity coordinates are real colours (Colorimetry::isReal), the
++     * screen's declared colours; false when nativeColorimetry() only holds the default colorimetry in their place
++     */
++    bool hasDeclaredColorimetry() const;
+ 
+     double desiredMinLuminance() const;
+     std::optional<double> desiredMaxFrameAverageLuminance() const;
+@@ -144,6 +149,8 @@ private:
+     QList<std::pair<QSize, uint32_t>> m_ycbcr420OnlyModes;
+     QByteArray m_raw;
+     bool m_isValid = false;
++    // last, in the padding after m_isValid: the class keeps its size and its members their offsets
++    bool m_declaredColorimetry = false;
+ };
+ 
+ } // namespace KWin

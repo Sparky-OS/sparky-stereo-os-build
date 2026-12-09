@@ -1,0 +1,430 @@
+Description: outputconfigurationstore: a screen that declares no colours gets the profile the edition saved for it
+ The second step of an output's first colour profile (Sparky Stereo OS row 688):
+ when the EDID declares no real colours, the first record of the hardware layer
+ that matches the screen (sparky-stereo-hardware/display-profiles/*.json in the
+ configuration and data folders; format in src/utils/displayprofilerecords.h)
+ gives its ICC file; a record whose file needs the person (an offer) is told
+ through the problems engine with a "Get the profile" button running the
+ record's command in their session, never run by KWin; a saved file that cannot
+ be used is told too. Meanwhile, and with no record, KDE's sRGB stays. A colour
+ profile the person then has ends both notices. Only the engine's library is
+ called, since this runs at KWin's start.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 688
+Forwarded: not-needed
+Last-Update: 2026-12-09
+---
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 3359f79..dc6098d 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -43,6 +43,7 @@ target_sources(kwin PRIVATE
+     client_machine.cpp
+     compositor.cpp
+     utils/stereoreplicaproblems.cpp
++    utils/displayprofilerecords.cpp
+     core/backendoutput.cpp
+     core/colorlut3d.cpp
+     core/colorpipeline.cpp
+diff --git a/src/outputconfigurationstore.cpp b/src/outputconfigurationstore.cpp
+index cf83183..de149b4 100644
+--- a/src/outputconfigurationstore.cpp
++++ b/src/outputconfigurationstore.cpp
+@@ -15,7 +15,9 @@
+ #include "input_event.h"
+ #include "kscreenintegration.h"
+ #include "outputconfiglogging.h"
++#include "utils/displayprofilerecords.h"
+ #include "utils/orientationsensor.h"
++#include "utils/stereoreplicaproblems.h"
+ #include "workspace.h"
+ 
+ #include <QDir>
+@@ -424,8 +426,47 @@ std::optional<size_t> OutputConfigurationStore::findOutputIndex(BackendOutput *o
+     }
+ }
+ 
++// The second step of an output's first colour profile, for a screen that declares no colours of its own: the profile
++// the edition saved for that screen, a record of the hardware layer (utils/displayprofilerecords.h). With no record the
++// changeset keeps KDE's own default, sRGB. A saved file that cannot be used, and a profile that needs the person to get
++// it, are told through the problems engine; the screen keeps working on sRGB meanwhile.
++static void applySavedDisplayProfile(BackendOutput *output, OutputChangeSet &changeset)
++{
++    const auto record = findDisplayProfileRecord(output);
++    if (!record) {
++        return;
++    }
++    qCDebug(KWIN_OUTPUT_CONFIG) << "Display profile record" << record->recordFile << record->id << "matches" << output->name();
++    if (!record->iccPath || !QFile::exists(*record->iccPath)) {
++        if (!record->offerCommand.isEmpty()) {
++            setColourProfileOffer(output, record->offerCommand);
++        } else {
++            setColourProfileFailure(output, record->iccPath.value_or(QString()), ColourProfileFailure::Missing);
++        }
++        return;
++    }
++    auto profile = IccProfile::load(*record->iccPath);
++    if (!profile) {
++        qCWarning(KWIN_OUTPUT_CONFIG) << "The colour profile" << *record->iccPath << "saved for" << output->name() << "could not be read:" << profile.error();
++        setColourProfileFailure(output, *record->iccPath, ColourProfileFailure::Unreadable);
++        return;
++    }
++    changeset.colorProfileSource = BackendOutput::ColorProfileSource::ICC;
++    changeset.iccProfilePath = *record->iccPath;
++    changeset.iccProfile = std::shared_ptr<IccProfile>(std::move(*profile));
++    setColourProfileFailure(output, *record->iccPath, std::nullopt);
++    setColourProfileOffer(output, {});
++}
++
+ void OutputConfigurationStore::storeConfig(const QList<BackendOutput *> &allOutputs, bool isLidClosed)
+ {
++    // a colour profile the person now has (through an offer's command or by their own hand) ends the notices about it
++    for (BackendOutput *output : allOutputs) {
++        if (output->colorProfileSource() == BackendOutput::ColorProfileSource::ICC && output->iccProfile()) {
++            setColourProfileOffer(output, {});
++            setColourProfileFailure(output, QString(), std::nullopt);
++        }
++    }
+     QList<BackendOutput *> relevantOutputs;
+     std::copy_if(allOutputs.begin(), allOutputs.end(), std::back_inserter(relevantOutputs), [](BackendOutput *output) {
+         return !output->isNonDesktop() && !output->isPlaceholder();
+@@ -885,6 +926,8 @@ OutputConfiguration OutputConfigurationStore::generateConfig(const QList<Backend
+         // source the person or an earlier generation saved is kept.
+         if (!existingData.colorProfileSource && (output->capabilities() & BackendOutput::Capability::BuiltInColorProfile) && output->edid().hasDeclaredColorimetry()) {
+             changeset->colorProfileSource = BackendOutput::ColorProfileSource::EDID;
++        } else if (!existingData.colorProfileSource) {
++            applySavedDisplayProfile(output, *changeset);
+         }
+         if (setupState) {
+             priority = std::max(setupState->priority + 1, priority);
+diff --git a/src/utils/displayprofilerecords.cpp b/src/utils/displayprofilerecords.cpp
+new file mode 100644
+index 0000000..0c1e757
+--- /dev/null
++++ b/src/utils/displayprofilerecords.cpp
+@@ -0,0 +1,146 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#include "displayprofilerecords.h"
++#include "core/backendoutput.h"
++#include "utils/common.h"
++#include "utils/edid.h"
++#include <QDir>
++#include <algorithm>
++#include <QFile>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QStandardPaths>
++
++namespace KWin
++{
++
++static const QString s_recordFolder = QStringLiteral("sparky-stereo-hardware/display-profiles");
++
++QStringList displayProfileRecordDirectories()
++{
++    QStringList dirs = QStandardPaths::locateAll(QStandardPaths::GenericConfigLocation, s_recordFolder, QStandardPaths::LocateDirectory);
++    dirs += QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, s_recordFolder, QStandardPaths::LocateDirectory);
++    return dirs;
++}
++
++static QString dmiProductName()
++{
++    static const QString name = [] {
++        QFile file(QStringLiteral("/sys/class/dmi/id/product_name"));
++        return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).trimmed() : QString();
++    }();
++    return name;
++}
++
++static std::optional<bool> recordMatches(const QJsonObject &match, const BackendOutput *output, const QString &where)
++{
++    static const QStringList edidKeys = {QStringLiteral("eisa_id"), QStringLiteral("product_code"), QStringLiteral("monitor_name"), QStringLiteral("serial"), QStringLiteral("edid_hash")};
++    static const QStringList otherKeys = {QStringLiteral("dmi_product_name"), QStringLiteral("internal")};
++    bool namesScreen = false;
++    for (auto it = match.begin(); it != match.end(); ++it) {
++        if (edidKeys.contains(it.key())) {
++            namesScreen = true;
++        } else if (!otherKeys.contains(it.key())) {
++            qCWarning(KWIN_CORE) << "Display profile record" << where << "has an unknown match key" << it.key() << "and is skipped";
++            return std::nullopt;
++        }
++    }
++    if (!namesScreen) {
++        qCWarning(KWIN_CORE) << "Display profile record" << where << "names no screen (eisa_id, product_code, monitor_name, serial or edid_hash) and is skipped";
++        return std::nullopt;
++    }
++    const Edid &edid = output->edid();
++    if (!edid.isValid()) {
++        return false;
++    }
++    if (match.contains(QLatin1String("eisa_id")) && match.value(QLatin1String("eisa_id")).toString().toLatin1() != edid.eisaId()) {
++        return false;
++    }
++    if (match.contains(QLatin1String("product_code")) && match.value(QLatin1String("product_code")).toInteger(-1) != edid.productCode()) {
++        return false;
++    }
++    if (match.contains(QLatin1String("monitor_name")) && match.value(QLatin1String("monitor_name")).toString().toUtf8() != edid.monitorName()) {
++        return false;
++    }
++    if (match.contains(QLatin1String("serial")) && match.value(QLatin1String("serial")).toString().toUtf8() != edid.serialNumber()) {
++        return false;
++    }
++    if (match.contains(QLatin1String("edid_hash")) && match.value(QLatin1String("edid_hash")).toString() != edid.hash()) {
++        return false;
++    }
++    if (match.contains(QLatin1String("internal")) && match.value(QLatin1String("internal")).toBool() != output->isInternal()) {
++        return false;
++    }
++    if (match.contains(QLatin1String("dmi_product_name"))) {
++        const QJsonArray names = match.value(QLatin1String("dmi_product_name")).toArray();
++        const QString product = dmiProductName();
++        if (product.isEmpty() || std::ranges::none_of(names, [&product](const QJsonValue &name) {
++                return name.toString() == product;
++            })) {
++            return false;
++        }
++    }
++    return true;
++}
++
++std::optional<DisplayProfileRecord> findDisplayProfileRecord(const BackendOutput *output)
++{
++    if (!output) {
++        return std::nullopt;
++    }
++    const QStringList dirs = displayProfileRecordDirectories();
++    for (const QString &dirPath : dirs) {
++        const QDir dir(dirPath);
++        const QStringList files = dir.entryList({QStringLiteral("*.json")}, QDir::Files | QDir::Readable, QDir::Name);
++        for (const QString &fileName : files) {
++            const QString path = dir.absoluteFilePath(fileName);
++            QFile file(path);
++            if (!file.open(QIODevice::ReadOnly)) {
++                continue;
++            }
++            QJsonParseError error;
++            const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &error);
++            if (error.error != QJsonParseError::NoError || !document.isObject() || document.object().value(QLatin1String("version")).toInt() != 1) {
++                qCWarning(KWIN_CORE) << "Display profile records" << path << "are not version 1 JSON and are skipped:" << error.errorString();
++                continue;
++            }
++            const QJsonArray displays = document.object().value(QLatin1String("displays")).toArray();
++            for (const QJsonValue &value : displays) {
++                const QJsonObject record = value.toObject();
++                const QString id = record.value(QLatin1String("id")).toString();
++                const QString where = path + QLatin1Char('#') + id;
++                static const QStringList recordKeys = {QStringLiteral("id"), QStringLiteral("match"), QStringLiteral("icc"), QStringLiteral("offer")};
++                if (std::ranges::any_of(record.keys(), [](const QString &key) {
++                        return !recordKeys.contains(key);
++                    })) {
++                    qCWarning(KWIN_CORE) << "Display profile record" << where << "has an unknown key and is skipped";
++                    continue;
++                }
++                const QString icc = record.value(QLatin1String("icc")).toString();
++                QStringList command;
++                for (const QJsonValue &argument : record.value(QLatin1String("offer")).toObject().value(QLatin1String("command")).toArray()) {
++                    command.append(argument.toString());
++                }
++                if (icc.isEmpty() && command.isEmpty()) {
++                    qCWarning(KWIN_CORE) << "Display profile record" << where << "has neither an icc file nor an offer and is skipped";
++                    continue;
++                }
++                const auto matches = recordMatches(record.value(QLatin1String("match")).toObject(), output, where);
++                if (!matches.value_or(false)) {
++                    continue;
++                }
++                return DisplayProfileRecord{
++                    .id = id,
++                    .recordFile = path,
++                    .iccPath = icc.isEmpty() ? std::nullopt : std::make_optional(dir.absoluteFilePath(icc)),
++                    .offerCommand = command,
++                };
++            }
++        }
++    }
++    return std::nullopt;
++}
++}
+diff --git a/src/utils/displayprofilerecords.h b/src/utils/displayprofilerecords.h
+new file mode 100644
+index 0000000..c2bab83
+--- /dev/null
++++ b/src/utils/displayprofilerecords.h
+@@ -0,0 +1,43 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#pragma once
++#include "kwin_export.h"
++#include <optional>
++#include <QString>
++#include <QStringList>
++
++namespace KWin
++{
++class BackendOutput;
++
++/**
++ * A colour profile the edition saved for a screen that declares no colours of its own: a record of Sparky Stereo OS's
++ * hardware layer, read from sparky-stereo-hardware/display-profiles/*.json in the configuration folders and then the
++ * data folders (QStandardPaths: ~/.config, /etc/xdg, ~/.local/share, /usr/local/share, /usr/share), each folder's files
++ * in name order; the first record that matches the screen wins.
++ *
++ * A file is {"version": 1, "displays": [RECORD, ...]}. A RECORD is
++ *   {"id": "NAME",
++ *    "match": {"eisa_id": "APP", "product_code": 40131, "monitor_name": "Color LCD", "serial": "...",
++ *              "edid_hash": "...", "dmi_product_name": ["MacBookPro9,2"], "internal": true},
++ *    "icc": "FILE.icc",
++ *    "offer": {"command": ["PROGRAM", "ARG", ...]}}
++ * Every key of "match" that is given must match (eisa_id, product_code, monitor_name and serial are the EDID's, edid_hash
++ * is KWin's hash of the whole EDID, dmi_product_name is any of /sys/class/dmi/id/product_name, internal is a built-in
++ * panel), and at least one EDID key is given. "icc" is a file, absolute or next to the record file. "offer" is what gets
++ * the profile with the person: a command run in their session only when they press "Get the profile" on the notice.
++ * A record with another key, or with neither "icc" nor "offer", is skipped and said in KWin's log.
++ */
++struct DisplayProfileRecord
++{
++    QString id;
++    QString recordFile;
++    std::optional<QString> iccPath;
++    QStringList offerCommand;
++};
++
++KWIN_EXPORT QStringList displayProfileRecordDirectories();
++KWIN_EXPORT std::optional<DisplayProfileRecord> findDisplayProfileRecord(const BackendOutput *output);
++}
+diff --git a/src/utils/stereoreplicaproblems.cpp b/src/utils/stereoreplicaproblems.cpp
+index c907220..c6994bc 100644
+--- a/src/utils/stereoreplicaproblems.cpp
++++ b/src/utils/stereoreplicaproblems.cpp
+@@ -6,9 +6,13 @@
+ 
+ #include "core/backendoutput.h"
+ #include "utils/common.h"
++#include "utils/edid.h"
+ 
+ #include <QCryptographicHash>
+ #include <QHash>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QJsonObject>
+ #include <QLibrary>
+ #include <QProcess>
+ 
+@@ -155,4 +159,77 @@ void setXwaylandStoppedNotice(const QString &time, const QStringList &programs)
+     }
+ }
+ 
++// The colour profile notices are kept and cleared through the engine's library only: they are reported while KWin makes
++// its first output configuration, at its start, where starting a process is avoided (see setXwaylandStoppedNotice).
++static void keepOrClearColourProfileNotice(BackendOutput *output, const QString &prefix, const char *message, const QList<QByteArray> &arguments, const QByteArray &details)
++{
++    static QHash<QString, QByteArray> reported;
++    if (!output) {
++        return;
++    }
++    const QByteArray hash = output->edid().hash().toUtf8();
++    const QString identity = hash.isEmpty() ? output->name() : QString::fromUtf8(hash);
++    const QString key = prefix + QString::fromLatin1(QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).toHex());
++    QByteArray state = message ? QByteArray(message) : QByteArray();
++    for (const QByteArray &argument : arguments) {
++        state += '\n' + argument;
++    }
++    state += '\n' + details;
++    const auto existing = reported.constFind(key);
++    if (existing != reported.cend() && *existing == state) {
++        return;
++    }
++    static QLibrary library(QString::fromUtf8(KWIN_SPARKY_STEREO_PROBLEMS_LIBRARY));
++    library.setLoadHints(QLibrary::PreventUnloadHint);
++    using Keep = int (*)(int, const char *, const char *, const char *, const char *const *, int, const char *);
++    using Clear = int (*)(int, const char *, const char *);
++    const auto keep = library.fileName().isEmpty() ? nullptr : reinterpret_cast<Keep>(library.resolve("ssp_keep"));
++    const auto clear = library.fileName().isEmpty() ? nullptr : reinterpret_cast<Clear>(library.resolve("ssp_clear"));
++    const QByteArray id = key.toUtf8();
++    int result = -1;
++    if (message && keep) {
++        QList<const char *> args;
++        for (const QByteArray &argument : arguments) {
++            args.append(argument.constData());
++        }
++        result = keep(2, "kwin-wayland", id.constData(), message, args.constData(), args.size(), details.isEmpty() ? nullptr : details.constData());
++    } else if (!message && clear) {
++        result = clear(2, "kwin-wayland", id.constData());
++    }
++    if (result != 0) {
++        qCWarning(KWIN_CORE) << "Could not" << (message ? "tell the person" : "clear the told") << prefix << "for" << output->name() << result;
++        return;
++    }
++    reported.insert(key, state);
++}
++
++void setColourProfileOffer(BackendOutput *output, const QStringList &command)
++{
++    if (command.isEmpty()) {
++        keepOrClearColourProfileNotice(output, QStringLiteral("colour-profile-offer-"), nullptr, {}, {});
++        return;
++    }
++    const QByteArray name = (output && !output->model().isEmpty() ? output->model() : output ? output->name() : QString()).toUtf8();
++    const QJsonObject action{
++        {QStringLiteral("id"), QStringLiteral("get-profile")},
++        {QStringLiteral("label"), QJsonArray{QStringLiteral("LOCAL12")}},
++        {QStringLiteral("command"), QJsonArray::fromStringList(command)},
++    };
++    const QJsonObject details{
++        {QStringLiteral("severity"), QStringLiteral("notice")},
++        {QStringLiteral("actions"), QJsonArray{action}},
++    };
++    keepOrClearColourProfileNotice(output, QStringLiteral("colour-profile-offer-"), "LOCAL11", {name}, QJsonDocument(details).toJson(QJsonDocument::Compact));
++}
++
++void setColourProfileFailure(BackendOutput *output, const QString &path, std::optional<ColourProfileFailure> failure)
++{
++    if (!failure) {
++        keepOrClearColourProfileNotice(output, QStringLiteral("colour-profile-failure-"), nullptr, {}, {});
++        return;
++    }
++    const QByteArray name = (output && !output->model().isEmpty() ? output->model() : output ? output->name() : QString()).toUtf8();
++    const QByteArray reason = *failure == ColourProfileFailure::Missing ? QByteArrayLiteral("@LOCAL15") : QByteArrayLiteral("@LOCAL16");
++    keepOrClearColourProfileNotice(output, QStringLiteral("colour-profile-failure-"), "LOCAL14", {name, path.toUtf8(), reason}, {});
++}
+ }
+diff --git a/src/utils/stereoreplicaproblems.h b/src/utils/stereoreplicaproblems.h
+index a585f92..71cb2d2 100644
+--- a/src/utils/stereoreplicaproblems.h
++++ b/src/utils/stereoreplicaproblems.h
+@@ -10,6 +10,7 @@
+ #include <utility>
+ #include <QSize>
+ #include <QString>
++#include <QStringList>
+ 
+ namespace KWin
+ {
+@@ -31,4 +32,21 @@ KWIN_EXPORT void setTransmissionSizeProblem(BackendOutput *output, std::optional
+  * until the person dismisses it; a later stop replaces it.
+  */
+ KWIN_EXPORT void setXwaylandStoppedNotice(const QString &time, const QStringList &programs);
++
++enum class ColourProfileFailure {
++    Missing,
++    Unreadable,
++};
++/**
++ * Tells the person, through the edition's problems engine, that a colour profile measured for @p output's screen is known
++ * and getting it needs them: the notice carries a "Get the profile" button that runs @p command in their session. An
++ * empty @p command clears the notice. Only the engine's library is called (no process is started), since this runs while
++ * KWin makes its first output configuration.
++ */
++KWIN_EXPORT void setColourProfileOffer(BackendOutput *output, const QStringList &command);
++/**
++ * Tells the person that the colour profile @p path saved for @p output's screen could not be used (@p failure), so the
++ * screen shows sRGB; std::nullopt clears it. Only the engine's library is called.
++ */
++KWIN_EXPORT void setColourProfileFailure(BackendOutput *output, const QString &path, std::optional<ColourProfileFailure> failure);
+ }
