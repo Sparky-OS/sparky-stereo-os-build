@@ -56,7 +56,7 @@ mkdir -p "$RUN/no-siblings"
 kvm_gid=$(stat -c %g /dev/kvm)
 name=${PREFIX}-twinguest
 docker rm -f "$name" >/dev/null 2>&1 || true
-docker run -d --name "$name" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" --group-add "$kvm_gid" --device /dev/kvm \
+docker run -d --name "$name" --pull=never --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" --group-add "$kvm_gid" --device /dev/kvm \
 	-v "$BG":/g:ro -v "$RUN":/r -v "$IN":/in:ro -v "$WORK":/out -v "$AMD64/source":/src:ro -v "$PREV":/prev:ro \
 	-v "$T/sparky-os":/toolkit:ro -v "$RECIPE":/tools:ro -v "$(readlink -f "$SPARKY_LC_ARCHIVE_DIR")":/archive:ro \
 	-v "$(readlink -f "$SPARKY_PUBLISHED_TREE")":/repo:ro -v "$RUN/no-siblings":/siblings:ro \
