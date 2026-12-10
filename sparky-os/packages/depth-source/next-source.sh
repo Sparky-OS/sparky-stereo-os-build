@@ -29,6 +29,13 @@ qt6-multimedia)
 		depends=()
 		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d15.items
 		[ -z "$SYM" ] || { echo "the +stereo3d14 symbols are in the published source: no SYMBOLS_ADD" >&2; exit 2; }
+	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d20+lc1' ]; then
+		# a successor of +stereo3d20+lc1 (row 682): patch 0055 (a program that asks for no format takes the mode the camera holds,
+		# at the rate it holds); no library call and no exported symbol changes, so the dependencies stay +20's
+		NEXT=6.11.2-3+stereo3d21
+		depends=()
+		ITEMS=$HERE/changelog/qt6-multimedia-stereo3d21.items
+		[ -z "$SYM" ] || { echo "the +stereo3d20 symbols are +stereo3d16's: no SYMBOLS_ADD" >&2; exit 2; }
 	elif [ "$PUBLISHED_VERSION" = '6.11.2-3+stereo3d19+lc1' ]; then
 		# a successor of +stereo3d19+lc1 (row 642, continuation 14): patch 0054 (a decoding notice beside the device's own
 		# data, never read from it: a video Qt's own VA-API device could not take crashed the player); no library call and

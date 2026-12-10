@@ -1,0 +1,5 @@
+V4L2 cameras: a program that asks for no format takes the mode the camera
+holds, which the Camera page sets (the person's choice, or the camera's best
+mode), at the frame rate it holds, instead of a format of Qt's own choice at
+its highest rate; a program that chooses a format keeps it (patch 0055,
+queue row 682).
