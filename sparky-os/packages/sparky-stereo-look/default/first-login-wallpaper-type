@@ -69,10 +69,16 @@ def move(text):
     moving = set()
     for ident, path, start, end in groups:
         if path == '':
+            keys = {}
             for at in range(start + 1, end):
                 key, sep, value = lines[at].rstrip('\n').partition('=')
-                if sep and key.strip() == 'wallpaperplugin' and value.strip() == IMAGE:
-                    moving.add(ident)
+                if sep:
+                    keys[key.strip()] = value.strip()
+            # a desktop, not a panel: Plasma keeps a wallpaperplugin key for panels too (formfactor 2 or 3, on a screen
+            # edge, locations 3 to 6), where no wallpaper is drawn; a panel is not the person's desktop and is left
+            panel = keys.get('formfactor') in ('2', '3') or keys.get('location') in ('3', '4', '5', '6')
+            if keys.get('wallpaperplugin') == IMAGE and not panel:
+                moving.add(ident)
     if not moving:
         return text, 0
     old = '[Wallpaper][%s]' % IMAGE

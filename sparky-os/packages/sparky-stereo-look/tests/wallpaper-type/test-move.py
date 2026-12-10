@@ -37,7 +37,9 @@ SlidePaths=/usr/share/wallpapers/
 [Containments][2]
 activityId=
 formfactor=2
+location=4
 plugin=org.kde.panel
+wallpaperplugin=org.kde.image
 
 [Containments][2][Applets][3]
 immutability=1
@@ -99,7 +101,8 @@ class Move(unittest.TestCase):
         self.assertEqual(after['[Containments][1][Wallpaper][org.sparky.stereoimage][General]']['FillMode'], '1')
         self.assertEqual(after['[Containments][1][Wallpaper][org.sparky.stereoimage][General]']['Image'],
                          'file:///home/person/Pictures/own picture.jpg')
-        # every other group as it was: the panel, its widget, the Slideshow desktop, the groups that are not containments
+        # every other group as it was: the panel (Plasma 6.7 writes wallpaperplugin=org.kde.image for a panel too, as
+        # the account rows read; no wallpaper is drawn there), its widget, the Slideshow desktop, the other groups
         before = groups(IMAGE_DESKTOP)
         for name, keys in before.items():
             if name != '[Containments][1]':
