@@ -4,7 +4,8 @@
 # The once-per-account move of a desktop on Plasma's Image to Stereo Image (queue rows 676 and 677), on the account's
 # own files: an Image desktop moves with every setting of the type; Slideshow and any other type are left; a desktop
 # already on Stereo Image and a second login change nothing; a new account (no file yet) is only marked; a file that
-# cannot be written is a kept problem, not silence; KConfig reads the moved file as the program wrote it.
+# cannot be written is a kept problem, not silence; KConfig reads the moved file as the program wrote it. The target is
+# the type the global theme's defaults name (the one place it is named), found through XDG_DATA_DIRS as KDE finds it.
 # Run: python3 -m unittest -v tests/wallpaper-type/test-move.py (from the recipe folder; kreadconfig6 for the last test)
 from importlib.machinery import SourceFileLoader
 import os, pathlib, shutil, subprocess, tempfile, unittest
@@ -84,8 +85,13 @@ class Move(unittest.TestCase):
         problems.chmod(0o755)
         (self.home / '.config').mkdir()
         self.rc = self.home / '.config' / 'plasma-org.kde.plasma.desktop-appletsrc'
+        # the recipe's global theme, where an installed system has it (share/plasma/look-and-feel/NAME)
+        self.share = self.home / 'share'
+        (self.share / 'plasma/look-and-feel').mkdir(parents=True)
+        (self.share / 'plasma/look-and-feel/org.sparkystereo.desktop').symlink_to(RECIPE / 'default/org.sparkystereo.desktop')
         self.env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / '.config'),
-                        XDG_STATE_HOME=str(self.home / '.local/state'), PATH='%s:%s' % (self.bin, os.environ['PATH']))
+                        XDG_STATE_HOME=str(self.home / '.local/state'), PATH='%s:%s' % (self.bin, os.environ['PATH']),
+                        XDG_DATA_DIRS=str(self.share))
 
     def run_login(self):
         return subprocess.run([str(RECIPE / 'default' / 'first-login-wallpaper-type')], env=self.env,
@@ -153,6 +159,30 @@ class Move(unittest.TestCase):
         self.assertEqual(self.rc.read_text(), IMAGE_DESKTOP)
         self.assertFalse((self.home / '.local/state/sparky-stereo-look/wallpaper-type-v1').exists())
 
+    def other_look(self, defaults):
+        look = self.home / 'other' / 'plasma/look-and-feel/org.sparkystereo.desktop/contents'
+        look.mkdir(parents=True)
+        (look / 'defaults').write_text(defaults)
+        self.env['XDG_DATA_DIRS'] = '%s:%s' % (self.home / 'other', self.share)
+
+    def test_the_target_is_the_type_the_global_theme_names(self):
+        self.other_look('[Wallpaper]\nImage=SparkyOSOxygen\n\n[Desktop][org.kde.plasma.desktop]\nWallpaperPlugin=org.example.named\n')
+        self.rc.write_text(IMAGE_DESKTOP)
+        self.assertEqual(self.run_login().returncode, 0)
+        after = groups(self.rc.read_text())
+        self.assertEqual(after['[Containments][1]']['wallpaperplugin'], 'org.example.named')
+        self.assertIn('[Containments][1][Wallpaper][org.example.named][General]', after)
+
+    def test_a_global_theme_that_names_no_type_is_kept_and_said(self):
+        self.other_look('[Wallpaper]\nImage=SparkyOSOxygen\n')
+        self.rc.write_text(IMAGE_DESKTOP)
+        result = self.run_login()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('names no wallpaper type', result.stderr)
+        self.assertTrue(self.calls.read_text().startswith('keep --repair '))
+        self.assertEqual(self.rc.read_text(), IMAGE_DESKTOP)
+        self.assertFalse((self.home / '.local/state/sparky-stereo-look/wallpaper-type-v1').exists())
+
     @unittest.skipUnless(shutil.which('kreadconfig6'), 'kreadconfig6 (libkf6config-bin)')
     def test_kconfig_reads_the_moved_file(self):
         self.rc.write_text(IMAGE_DESKTOP)
@@ -173,12 +203,18 @@ class Pieces(unittest.TestCase):
     def test_the_types_share_their_settings(self):
         # every key the Image type keeps is a key of Stereo Image (plasma-stereo-wallpaper's main.xml has the same
         # entries as plasma-workspace's wallpapers/image/imagepackage/contents/config/main.xml), so nothing is lost
-        self.assertIn('org.sparky.stereoimage', mover.REPAIR_SCRIPT)
-        self.assertEqual(mover.move('[Containments][1]\nwallpaperplugin=org.kde.color\n')[1], 0)
+        self.assertIn('d.wallpaperPlugin = "org.sparky.stereoimage"', mover.repair_script('org.sparky.stereoimage'))
+        self.assertEqual(mover.move('[Containments][1]\nwallpaperplugin=org.kde.color\n', 'org.sparky.stereoimage')[1], 0)
 
-    def test_layout_gives_a_new_account_stereo_image(self):
+    def test_the_type_is_named_once_in_the_global_theme(self):
+        # Plasma's shell (plasma-workspace +stereo3d15) reads [Desktop][org.kde.plasma.desktop] WallpaperPlugin for every
+        # desktop it creates, a new account's first ones included: the layout script and this move name no type
+        defaults = (RECIPE / 'default/org.sparkystereo.desktop/contents/defaults').read_text()
+        self.assertEqual(defaults.count('[Desktop][org.kde.plasma.desktop]\nWallpaperPlugin=org.sparky.stereoimage\n'), 1)
         layout = (RECIPE / 'default/org.sparkystereo.desktop/contents/layouts/org.kde.plasma.desktop-layout.js').read_text()
-        self.assertEqual(layout.count('wallpaperPlugin = "org.sparky.stereoimage"'), 1)
+        self.assertNotIn('wallpaperPlugin =', layout)
+        code = (RECIPE / 'default/first-login-wallpaper-type').read_text().split('"""', 2)[2]  # after the module's text
+        self.assertNotIn('org.sparky.stereoimage', code)
 
     def test_env_script_runs_the_move(self):
         env = (RECIPE / 'default/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh').read_text()
