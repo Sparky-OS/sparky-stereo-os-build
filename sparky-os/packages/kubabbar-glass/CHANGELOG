@@ -1,3 +1,19 @@
+sparky-stereo-look-kubabbar-glass-9 20261210.685.1~sparky9~0 (2026-12-10)
+  * The default layout makes each panel translucent (queue row 685; Daniel, 2026-11-18: "the taskbar is not transparent
+    enought"): the look had no layout of its own, so Plasma took KDE's Breeze layout through its fallback, whose panel
+    is Adaptive; the new layout is that same layout (KDE's default panel, the desktops on Plasma's Image) with
+    panel.opacity "translucent". The menu bar layout already made its bar and dock translucent.
+  * The Plasma style offers the panel's opacity (plasmarc [AdaptiveTransparency] enabled=true): libplasma 6.7.4 takes a
+    style without that group as one that does not support opacity options, so every panel was always translucent and
+    the panel settings' Opacity box was disabled, whatever the person chose. Opaque now draws the style's solid panel
+    (the family's 91 %, glass_levels.py); the glass levels are unchanged. Accounts whose panel opacity was never set
+    become translucent once, through sparky-stereo-look's update of Plasma's desktop shell.
+
+sparky-stereo-look-kubabbar-glass 20261210.685.1~sparky9~0 (2026-12-10)
+  * The default layout makes each panel translucent and the Plasma style offers the panel's opacity, as in
+    sparky-stereo-look-kubabbar-glass-9 20261210.685.1 above (queue row 685). The menu bar package is unchanged and keeps
+    its own version (package-versions.sh MENUBAR_VERSION).
+
 sparky-stereo-look-kubabbar-glass-9 20261127.2~sparky9~0 (2026-11-27)
   * Apply the independent language review of the Kubabbar Glass 9 texts (row 951).
     Use Plasma and SDDM terminology in the look, login and helper texts, and correct meaning,

@@ -10,6 +10,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 dest=${DEST:-${SPARKY_STAGING_DIR:?}/classic-look/glass9}
 . "$repo/package-versions.sh"
+look_min=${LOOK_MIN_VERSION:?package-versions.sh must define LOOK_MIN_VERSION}
 version=${GLASS9_VERSION:?package-versions.sh must define GLASS9_VERSION}
 kvantum=${KVANTUM_MIN_VERSION:?package-versions.sh must define KVANTUM_MIN_VERSION}
 gtk9=${GTK9_MIN_VERSION:?package-versions.sh must define GTK9_MIN_VERSION}
@@ -121,7 +122,7 @@ echo /etc/xdg/autostart/kubabbar-glass-9-sync.desktop > "$k/DEBIAN/conffiles"
 	# list (plasma-widgets-addons); the loading screen imports QtQuick.Effects, org.kde.coreaddons (KOSRelease) and
 	# org.sparky.stereo (StereoDepth), the login screen QtQuick.Controls and org.sparky.stereo; GTK 4's scroll arrows need
 	# the edition's GTK 4, whose scrollbars have steppers a theme can turn on
-	echo "Depends: sparky-stereo-look-kubabbar-glass (>= 20261014.6~sparky9~0), sparky-stereo-look-kubabbar-glass-menubar (>= $menubar), sparky-stereo-look, sparky-stereo-gtk (>= $gtk9), qt-style-kvantum (>= $kvantum), libgtk-4-1 (>= $gtk4), kwin-style-aurorae, qml6-module-org-kde-ksvg, qml6-module-qtquick, qml6-module-qtquick-effects, qml6-module-qtquick-controls, qml6-module-org-kde-coreaddons, libstereo-layer1 (>= 1.20.0), plasma-widgets-addons, libkf6config-bin, dbus-bin, fontconfig, fonts-noto-core, fonts-dejavu-core, fonts-inconsolata, sparky-stereo-problems"
+	echo "Depends: sparky-stereo-look-kubabbar-glass (>= 20261014.6~sparky9~0), sparky-stereo-look-kubabbar-glass-menubar (>= $menubar), sparky-stereo-look (>= $look_min), sparky-stereo-gtk (>= $gtk9), qt-style-kvantum (>= $kvantum), libgtk-4-1 (>= $gtk4), kwin-style-aurorae, qml6-module-org-kde-ksvg, qml6-module-qtquick, qml6-module-qtquick-effects, qml6-module-qtquick-controls, qml6-module-org-kde-coreaddons, libstereo-layer1 (>= 1.20.0), plasma-widgets-addons, libkf6config-bin, dbus-bin, fontconfig, fonts-noto-core, fonts-dejavu-core, fonts-inconsolata, sparky-stereo-problems"
 	# the Sparky logo of the loading screen; SDDM, for the person who chooses it as the login manager
 	echo "Recommends: sparkyos-artwork, sddm"
 	echo "Section: Themes"

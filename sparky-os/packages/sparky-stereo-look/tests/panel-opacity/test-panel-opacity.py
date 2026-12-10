@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# Created by Daniel Ramos (Capitain Jack) 2026/12/10
+# Copyright 2026 under the GNU GPL3 License
+"""The panel's opacity (queue row 685): every default layout of the edition's two looks makes its panels translucent,
+the one-time update of Plasma's desktop shell sets translucent only where a panel's opacity was never set, and each
+look's Plasma style lets the person choose the panel's opacity in its settings.
+
+The update script runs under Node with stand-ins for Plasma's scripting (plasma-workspace 6.7.4,
+shell/scripting/scriptengine_v1.cpp panels() and configFile(), shell/scripting/configgroup.cpp): ConfigFile(file,
+group), ConfigFile(parent, group), keyList, writeEntry, and panels() with each panel's containment id. Run it in the
+build image (it has nodejs): python3 tests/panel-opacity/test-panel-opacity.py [RECIPE_DIR] [KUBABBAR_DIR]."""
+import configparser
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+RECIPE = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE.parents[1]
+KUBABBAR = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else RECIPE.parent / 'kubabbar-glass'
+UPDATE = RECIPE / 'default/shell-updates/sparky-stereo-panel-translucent.js'
+LAYOUTS = {
+    'Sparky Stereo Oxygen': RECIPE / 'default/org.sparkystereo.desktop/contents/layouts/org.kde.plasma.desktop-layout.js',
+    'Kubabbar Glass': KUBABBAR / 'share/plasma/look-and-feel/kubabbar-glass/contents/layouts/org.kde.plasma.desktop-layout.js',
+    'Kubabbar Glass, menu bar': KUBABBAR / 'share/plasma/look-and-feel/kubabbar-glass-menubar/contents/layouts/org.kde.plasma.desktop-layout.js',
+    'Kubabbar Glass 9': KUBABBAR / 'share/plasma/look-and-feel/kubabbar-glass-9/contents/layouts/org.kde.plasma.desktop-layout.js',
+    'Kubabbar Glass 9, menu bar': KUBABBAR / 'share/plasma/look-and-feel/kubabbar-glass-9-menubar/contents/layouts/org.kde.plasma.desktop-layout.js',
+}
+STYLES = {
+    'Sparky Stereo Oxygen': RECIPE / 'default/desktoptheme/sparky-stereo-oxygen/plasmarc',
+    'Kubabbar Glass': KUBABBAR / 'share/plasma/desktoptheme/kubabbar-glass/plasmarc',
+    'Kubabbar Glass 9': KUBABBAR / 'share/plasma/desktoptheme/kubabbar-glass-9/plasmarc',
+}
+
+# Plasma's scripting, as far as the update script uses it; the account's plasmashellrc is a dict of group paths
+HARNESS = r'''
+const fs = require("fs");
+const [script, state] = process.argv.slice(2);
+const st = JSON.parse(fs.readFileSync(state, "utf8"));
+const rc = st.plasmashellrc;  // {"PlasmaViews/Panel 2": {"panelOpacity": "0", ...}}
+const written = [];
+function ConfigFile(parent, group) {
+    const path = typeof parent === "string" ? group : parent.__path + "/" + group;
+    if (typeof parent === "string" && parent !== "plasmashellrc") throw new Error("unexpected file " + parent);
+    return {
+        __path: path,
+        get keyList() { return Object.keys(rc[path] || {}); },
+        readEntry(key) { return (rc[path] || {})[key]; },
+        writeEntry(key, value) { (rc[path] = rc[path] || {})[key] = String(value); written.push([path, key, String(value)]); return true; },
+    };
+}
+function panels() { return st.panels.map((id) => ({ id: id })); }
+eval(fs.readFileSync(script, "utf8"));
+process.stdout.write(JSON.stringify({ plasmashellrc: rc, written: written }));
+'''
+
+
+def run_update(script, panels, rc):
+    node = shutil.which('node') or shutil.which('nodejs')
+    if not node:
+        raise RuntimeError('Node is needed to run the update script (the build image has nodejs)')
+    with tempfile.TemporaryDirectory() as tmp:
+        harness, state = Path(tmp, 'harness.js'), Path(tmp, 'state.json')
+        harness.write_text(HARNESS)
+        state.write_text(json.dumps({'panels': panels, 'plasmashellrc': rc}))
+        out = subprocess.run([node, str(harness), str(script), str(state)], check=True, capture_output=True, text=True)
+    return json.loads(out.stdout)
+
+
+class UpdateScript(unittest.TestCase):
+    def test_never_set_becomes_translucent(self):
+        # an account made before this update: Plasma wrote the panel's sizes but never panelOpacity (Adaptive)
+        r = run_update(UPDATE, [2], {'PlasmaViews/Panel 2': {'floating': '1', 'panelLengthMode': '0'}})
+        self.assertEqual(r['plasmashellrc']['PlasmaViews/Panel 2']['panelOpacity'], '2')
+        self.assertEqual(r['plasmashellrc']['PlasmaViews/Panel 2']['floating'], '1')
+
+    def test_a_panel_with_no_group_yet(self):
+        r = run_update(UPDATE, [5], {})
+        self.assertEqual(r['written'], [['PlasmaViews/Panel 5', 'panelOpacity', '2']])
+
+    def test_the_persons_choice_stays(self):
+        for value in ('0', '1', '2'):  # Adaptive, Opaque, Translucent, each chosen
+            r = run_update(UPDATE, [2], {'PlasmaViews/Panel 2': {'panelOpacity': value}})
+            self.assertEqual(r['written'], [], value)
+            self.assertEqual(r['plasmashellrc']['PlasmaViews/Panel 2']['panelOpacity'], value)
+
+    def test_each_panel_on_its_own(self):
+        # Kubabbar Glass' menu bar (chosen Opaque) and its dock (never set), a desktop's group untouched
+        r = run_update(UPDATE, [3, 7], {'PlasmaViews/Panel 3': {'panelOpacity': '1'}, 'PlasmaViews/Panel 7': {'thickness': '64'}})
+        self.assertEqual(r['written'], [['PlasmaViews/Panel 7', 'panelOpacity', '2']])
+
+    def test_no_panels(self):
+        self.assertEqual(run_update(UPDATE, [], {})['written'], [])
+
+    def test_the_control_without_the_check_fails(self):
+        # the red side: a script that sets every panel would overwrite the person's Opaque
+        with tempfile.TemporaryDirectory() as tmp:
+            naive = Path(tmp, 'naive.js')
+            naive.write_text(re.sub(r'if \(view\.keyList\.indexOf\("panelOpacity"\) === -1\) \{', 'if (true) {', UPDATE.read_text()))
+            self.assertNotEqual(naive.read_text(), UPDATE.read_text())
+            r = run_update(naive, [2], {'PlasmaViews/Panel 2': {'panelOpacity': '1'}})
+            self.assertEqual(r['plasmashellrc']['PlasmaViews/Panel 2']['panelOpacity'], '2')
+
+
+class Layouts(unittest.TestCase):
+    def test_every_layout_makes_its_panels_translucent(self):
+        for name, path in LAYOUTS.items():
+            js = path.read_text()
+            made = re.findall(r'var (\w+) = new Panel', js)
+            if 'loadTemplate(' in js:
+                # a template's panels are set through panels() after it is loaded
+                self.assertRegex(js, r'loadTemplate\([^)]*\)[\s\S]*panels\(\)[\s\S]*\.opacity = "translucent"', name)
+            self.assertTrue(made or 'loadTemplate(' in js, name)
+            for var in made:
+                self.assertIn(f'{var}.opacity = "translucent"', js, f'{name}: {var}')
+            self.assertNotRegex(js, r'\.opacity = "(adaptive|opaque)"', name)
+
+
+class Styles(unittest.TestCase):
+    def test_the_person_can_choose_the_opacity(self):
+        # libplasma 6.7.4 (src/plasma/private/theme_p.cpp, processAdaptiveTransparencySettings) reads the style's plasmarc:
+        # without [AdaptiveTransparency] enabled=true the panel is always translucent and its settings' Opacity is off
+        for name, path in STYLES.items():
+            cp = configparser.ConfigParser(interpolation=None)
+            cp.read_string(path.read_text())
+            self.assertEqual(cp.get('AdaptiveTransparency', 'enabled', fallback='false'), 'true', name)
+
+
+if __name__ == '__main__':
+    unittest.main(argv=[sys.argv[0], '-v'])

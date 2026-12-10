@@ -7,7 +7,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 dest=${DEST:-${SPARKY_STAGING_DIR:?}/classic-look/m3}
 . "$repo/package-versions.sh"
-version=${GLASS_VERSION:?package-versions.sh must define GLASS_VERSION}
+version=${MENUBAR_VERSION:?package-versions.sh must define MENUBAR_VERSION}
 base=$version
 work=$(mktemp -d "${TMPDIR:-${SPARKY_SCRATCH:?}}/kubabbar-m3-pkg.XXXXXX")
 trap 'rm -rf "$work"' EXIT

@@ -23,7 +23,7 @@ OUT=$(mkdir -p "${OUT:-${SPARKY_REPO_DIR:?}}" && cd "${OUT:-${SPARKY_REPO_DIR:?}
 IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 sparky_provenance_init "$IMAGE" "$HERE"
 TREE=$(cd "$HERE/../../.." && pwd)
-VERSION=${VERSION:-20261210.679.6~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
+VERSION=${VERSION:-20261210.685.1~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
 case ${1:-all} in all|default) ;; *) echo 'Usage: build.sh [all|default]' >&2; exit 2 ;; esac
 # the picture defaults of default/xdg/kde-mimeapps.list are what picture-defaults/readers.txt gives (queue row 642)
 python3 "$HERE/picture-defaults/make.py" --check
@@ -104,6 +104,12 @@ build() { # dir package [build dependency]: the Lean Code package and its source
 		sh "$1" "$OUT" "$RECIPE" "$2" "$VERSION" "${3:-}"
 }
 
+# and the panels' opacity does what its tests say (queue row 685): the update script runs under Node, a package program,
+# so the test runs in the build image
+drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}panel-opacity-test" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
+	--user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -v "$RECIPE/..":"$RECIPE/..":ro "$IMAGE" \
+	python3 "$RECIPE/tests/panel-opacity/test-panel-opacity.py" "$RECIPE" "$RECIPE/../kubabbar-glass"
+
 # 1. The default look.
 D=$WORK/sparky-stereo-look
 T=$D/$LNF/org.sparkystereo.desktop
@@ -149,6 +155,10 @@ install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/30-sparky-stereo-wallp
 drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}catalog-sparky-stereo-look" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
 	--user "$(id -u):$(id -g)" -e HOME=/tmp -v "$HERE/problems-lang":/lang:ro -v "$D":"$D" "$IMAGE" \
 	sparky-stereo-problems catalog sparky-stereo-look /lang "$D/usr/lib/systemd/catalog" --subject LOCAL1
+# every panel of an account whose panel opacity was never set becomes translucent, once per account, through Plasma's
+# own update scripts for the desktop shell (queue row 685); a new account's panels are made translucent by the layout
+install -D -m 644 "$HERE/default/shell-updates/sparky-stereo-panel-translucent.js" \
+	"$D/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/sparky-stereo-panel-translucent.js"
 install -D -m 755 "$HERE/default/first-login-input-method" "$D/usr/lib/sparky-stereo-look/first-login-input-method"
 install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/10-sparky-stereo-input-method.sh" \
 	"$D/etc/xdg/plasma-workspace/env/10-sparky-stereo-input-method.sh"
@@ -189,7 +199,10 @@ control "$D" sparky-stereo-look \
 	"The desktop's wallpaper type is Stereo Image: a flat picture as on Plasma's Image," \
 	"a stereo pair in 3D on a 3D screen and as its left view on a 2D one. A new" \
 	"account starts on it; a desktop on Plasma's Image moves to it once, at the first" \
-	"login after this update, with its picture and settings; any other type is left."
+	"login after this update, with its picture and settings; any other type is left." \
+	"Panels are translucent: a new account's panels, and once, at the first login after" \
+	"this update, every panel whose opacity was never set. A panel set to Adaptive or" \
+	"Opaque keeps it, and the panel's settings change it."
 printf '%s\n' /etc/xdg/kdeglobals /etc/xdg/kwinrc /etc/xdg/kde-mimeapps.list /etc/xdg/krunnerrc /etc/xdg/konsolerc /etc/xdg/dolphinrc /etc/xdg/ksplashrc /etc/xdg/ksmserverrc \
 	/etc/xdg/plasma-workspace/env/10-sparky-stereo-input-method.sh /etc/xdg/plasma-workspace/env/20-sparky-stereo-desktop-shortcuts.sh /etc/xdg/KDE/Sonnet.conf \
 	/etc/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh \

@@ -8,6 +8,7 @@ set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 dest=${DEST:-${SPARKY_STAGING_DIR:?}/classic-look/m2}
 . "$repo/package-versions.sh"
+look_min=${LOOK_MIN_VERSION:?package-versions.sh must define LOOK_MIN_VERSION}
 version=${GTK_VERSION:?package-versions.sh must define GTK_VERSION}
 look_version=${GLASS_VERSION:?package-versions.sh must define GLASS_VERSION}
 gtk_min=${GTK_MIN_VERSION:?package-versions.sh must define GTK_MIN_VERSION}
@@ -196,7 +197,7 @@ cp "$repo/README.md" "$repo/ABOUT.md" "$k/usr/share/doc/sparky-stereo-look-kubab
 # The splash imports QtQuick, QtQuick.Effects (the logo drawn in the window's text colour), org.kde.coreaddons (KOSRelease,
 # the system's name) and org.sparky.stereo (StereoDepth); a module that fails to load makes KSplash show nothing of it.
 # The Sparky logo is the artwork package's and is shown only where it is installed: a Recommends (queue row 125).
-control "$k" sparky-stereo-look-kubabbar-glass "dbus-bin, kde-style-breeze, kwin-style-aurorae, libkf6config-bin, oxygen-icon-theme, sparky-stereo-gtk (>= $gtk_min), sparky-stereo-look, sparky-stereo-problems, qml6-module-qtquick, qml6-module-qtquick-effects, qml6-module-org-kde-coreaddons, libstereo-layer1 (>= 1.20.0)" \
+control "$k" sparky-stereo-look-kubabbar-glass "dbus-bin, kde-style-breeze, kwin-style-aurorae, libkf6config-bin, oxygen-icon-theme, sparky-stereo-gtk (>= $gtk_min), sparky-stereo-look (>= $look_min), sparky-stereo-problems, qml6-module-qtquick, qml6-module-qtquick-effects, qml6-module-org-kde-coreaddons, libstereo-layer1 (>= 1.20.0)" \
 	"kde-style-oxygen-qt6, qt6-style-kvantum, qt5-style-kvantum, sddm, sparkyos-artwork" "" \
 	"Kubabbar Glass, the classic Sparky Stereo OS look" \
 	"Kubabbar Glass is our own name for this look, chosen by Daniel Ramos on 14 October 2026." \
