@@ -80,20 +80,26 @@ function ConfigFile(parent, group) {
         writeEntry(key, value) { (rc[path] = rc[path] || {})[key] = String(value); written.push([path, key, String(value)]); return true; },
     };
 }
-function panels() { return st.panels.map((id) => ({ id: id })); }
+const names = ["adaptive", "opaque", "translucent"];
+function panels() {
+    return st.panels.map((id) => {
+        const own = (rc["PlasmaViews/Panel " + id] || {}).panelOpacity;
+        return { id: id, opacity: own !== undefined ? names[Number(own)] : (st.lookDefault || "adaptive") };
+    });
+}
 eval(fs.readFileSync(script, "utf8"));
 process.stdout.write(JSON.stringify({ plasmashellrc: rc, written: written }));
 '''
 
 
-def run_update(script, panels, rc):
+def run_update(script, panels, rc, look='translucent'):
     node = shutil.which('node') or shutil.which('nodejs')
     if not node:
         raise RuntimeError('Node is needed to run the update script (the build image has nodejs)')
     with tempfile.TemporaryDirectory() as tmp:
         harness, state = Path(tmp, 'harness.js'), Path(tmp, 'state.json')
         harness.write_text(HARNESS)
-        state.write_text(json.dumps({'panels': panels, 'plasmashellrc': rc}))
+        state.write_text(json.dumps({'panels': panels, 'plasmashellrc': rc, 'lookDefault': look}))
         out = subprocess.run([node, str(harness), str(script), str(state)], check=True, capture_output=True, text=True)
     return json.loads(out.stdout)
 
@@ -120,6 +126,16 @@ class UpdateScript(unittest.TestCase):
         r = run_update(UPDATE, [3, 7], {'PlasmaViews/Panel 3': {'panelOpacity': '1'}, 'PlasmaViews/Panel 7': {'thickness': '64'}})
         self.assertEqual(r['written'], [['PlasmaViews/Panel 7', 'panelOpacity', '2']])
 
+    def test_a_look_that_names_none_keeps_plasmas_own(self):
+        # Breeze names no panel default: scripting reports adaptive for a panel never set, and nothing is written
+        r = run_update(UPDATE, [2], {'PlasmaViews/Panel 2': {'floating': '1'}}, look=None)
+        self.assertEqual(r['written'], [])
+        self.assertNotIn('panelOpacity', r['plasmashellrc']['PlasmaViews/Panel 2'])
+
+    def test_a_look_that_names_opaque(self):
+        r = run_update(UPDATE, [2], {}, look='opaque')
+        self.assertEqual(r['written'], [['PlasmaViews/Panel 2', 'panelOpacity', '1']])
+
     def test_no_panels(self):
         self.assertEqual(run_update(UPDATE, [], {})['written'], [])
 
@@ -127,7 +143,8 @@ class UpdateScript(unittest.TestCase):
         # the red side: a script that sets every panel would overwrite the person's Opaque
         with tempfile.TemporaryDirectory() as tmp:
             naive = Path(tmp, 'naive.js')
-            naive.write_text(re.sub(r'if \(view\.keyList\.indexOf\("panelOpacity"\) === -1\) \{', 'if (true) {', UPDATE.read_text()))
+            naive.write_text(re.sub(r'if \(view\.keyList\.indexOf\("panelOpacity"\) === -1\) \{\s*var mode = all\[i\]\.opacity;',
+                                    'if (true) { var mode = "translucent";', UPDATE.read_text()))
             self.assertNotEqual(naive.read_text(), UPDATE.read_text())
             r = run_update(naive, [2], {'PlasmaViews/Panel 2': {'panelOpacity': '1'}})
             self.assertEqual(r['plasmashellrc']['PlasmaViews/Panel 2']['panelOpacity'], '2')
@@ -165,6 +182,54 @@ class Defaults(unittest.TestCase):
         # the defaults name it once; a layout that names one undoes it for that look (Breeze's named Plasma's Image)
         for name, path in LAYOUTS.items():
             self.assertNotRegex(path.read_text(), r'\.wallpaperPlugin\s*=', name)
+
+
+class SerializedLayout(unittest.TestCase):
+    # Sparky black's layout is serialized; Plasma's loader writes Adaptive for a panel that names no opacity
+    FIXTURE = '''var plasma = getApiVersion(1);
+
+var layout = {
+    "desktops": [
+        {
+            "config": {
+            },
+            "wallpaperPlugin": "org.kde.slideshow"
+        }
+    ],
+    "panels": [
+        {
+            "alignment": "left",
+            "applets": [
+                {
+                    "config": {
+                    },
+                    "plugin": "org.kde.plasma.kickoff"
+                }
+            ],
+            "hiding": "normal",
+            "location": "bottom",
+            "offset": 0
+        }
+    ],
+    "serializationFormatVersion": "1"
+}
+;
+
+plasma.loadSerializedLayout(layout);
+'''
+
+    def test_the_panel_names_the_looks_opacity(self):
+        helper = RECIPE / 'sparkyblack/layout-panel-opacity.py'
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp, 'layout.js')
+            f.write_text(self.FIXTURE)
+            subprocess.run([sys.executable, str(helper), str(f)], check=True, capture_output=True)
+            out = f.read_text()
+            removed = [l for l in self.FIXTURE.splitlines() if l not in out.splitlines()]
+            self.assertEqual(removed, ['            "offset": 0'])
+            self.assertIn('            "offset": 0,\n            "opacity": "translucent"\n        }', out)
+            subprocess.run([sys.executable, str(helper), str(f)], check=True, capture_output=True)
+            self.assertEqual(f.read_text(), out)
 
 
 class Styles(unittest.TestCase):

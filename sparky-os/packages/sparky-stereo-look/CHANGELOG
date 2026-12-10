@@ -1,3 +1,15 @@
+20261210.685.3~sparky9~0 (2026-12-10)
+  * The one-time update follows the look (queue row 685, continuation 1): a panel never set gets the global theme's
+    default for panels written once (scripting's panel.opacity reports it in plasma-workspace 4:6.7.4-2+stereo3d17);
+    under a look that names none (Breeze) nothing is written and Plasma's Adaptive stays. 20261210.685.2 wrote
+    translucent whatever the look, also over a new Breeze account's first panel.
+  * Sparky black's layout names its panel's opacity (translucent), added at build time by
+    sparkyblack/layout-panel-opacity.py: Plasma's serialized-layout loader writes Adaptive for a panel that names none,
+    so a new Sparky black account's panel was Adaptive and fully opaque beside a maximized window (its style has no
+    solid/ panel; the fallback style's is opaque). Daniel's layout is otherwise unchanged, byte for byte.
+  * Supersedes 20261210.685.2~sparky9~0 (staged in the lane, never accepted), with sparky-stereo-look-sparkyblack and
+    sparky-stereo-look-qplatinum of the same version.
+
 20261210.685.2~sparky9~0 (2026-12-10)
   * A panel whose opacity was never set (one the person adds) is translucent in every look of the edition (queue row
     685, continuation 1): this global theme's defaults, and Sparky black's and QPlatinum's, name
