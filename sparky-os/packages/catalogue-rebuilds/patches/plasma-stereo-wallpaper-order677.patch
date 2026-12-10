@@ -10,7 +10,7 @@ Description: Find a package's pair at any size, read Stereo Variety's word, carr
  read with the stereo layer's vocabulary (stereo_policy_read_mark of libstereo-policy) and given to StereoPicture as
  its packing; the layer applies it only where the file has no mark of its own (sTER, the JPS descriptor and MPO still
  decide). Variety's "mono" (a picture of a source it knows to be flat) is shown as the file is, unless the person chose
- the file's 3D Input Format.
+ the file's 3D Input Format or the file declares a pair of its own (a correction saved into it later).
  .
  Stereo Image shows media, so it carries the stereo layer's options of such a program, from the layer's own QML forms:
  "Enable 3D" for what the desktop shows (setting Enable3D, on by default; off, every picture as the file is) and the
@@ -24,7 +24,7 @@ Forwarded: not-needed
 Last-Update: 2026-12-10
 
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 89473d6..02fb006 100644
+index 89473d6..d7dd036 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -5,8 +5,47 @@ find_package(ECM 6.0 REQUIRED NO_MODULE)
@@ -60,7 +60,7 @@ index 89473d6..02fb006 100644
 +add_library(stereodecisioncore STATIC src/stereodecision.cpp)
 +set_target_properties(stereodecisioncore PROPERTIES POSITION_INDEPENDENT_CODE ON)
 +target_include_directories(stereodecisioncore PUBLIC src)
-+target_link_libraries(stereodecisioncore PUBLIC Qt6::Core Qt6::Gui Stereo::Layer)
++target_link_libraries(stereodecisioncore PUBLIC Qt6::Core Qt6::Gui Stereo::Layer stereofilescore PkgConfig::StereoPolicy)
 +add_executable(stereo-decision src/stereodecisiontool.cpp)
 +target_link_libraries(stereo-decision PRIVATE stereodecisioncore)
 +install(TARGETS stereo-decision DESTINATION libexec/plasma-stereo-wallpaper)
@@ -102,10 +102,10 @@ index e84c9bd..a5edd37 100644
  
 diff --git a/autotests/stereodecisiontest.cpp b/autotests/stereodecisiontest.cpp
 new file mode 100644
-index 0000000..7cdc664
+index 0000000..ef44b31
 --- /dev/null
 +++ b/autotests/stereodecisiontest.cpp
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,171 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
 +
@@ -114,7 +114,8 @@ index 0000000..7cdc664
 +// What the stereo layer decides for the pictures the look's move meets (rows 677 and 676, continuation 5): an unmarked
 +// picture inside the shape band is a pair by its shape, an unmarked 16:9 one is flat, a marked pair (PNG sTER) is a pair
 +// by its mark, the person's per-file "side by side" makes a pair of any picture, a file that is not a picture is said;
-+// and whether the settings page says the picture is shown as a pair (Variety's packing, the person's "Not 3D").
++// whether the settings page says the picture is shown as a pair (Variety's packing, the person's "Not 3D"), and
++// Stereo Variety's "mono" after the file's own mark and the person's choice.
 +#include "stereodecision.h"
 +
 +#include <stereo-policy/stereo-policy.h>
@@ -218,6 +219,42 @@ index 0000000..7cdc664
 +        text.close();
 +        QCOMPARE(StereoDecision::decide(text.fileName()), QString());
 +        QVERIFY(!StereoDecision::showsAsPair(text.fileName(), 0, 0, 0));
++    }
++
++    // the layer's answer before any pixel: a mark or a format of the file's own
++    void declaresPair()
++    {
++        QVERIFY(StereoDecision::declaresPair(withSter(picture(QStringLiteral("declared-source.png"), 3840, 1080), QStringLiteral("declared.pns"))));
++        QVERIFY(!StereoDecision::declaresPair(picture(QStringLiteral("declared-ultrawide.png"), 3440, 1440)));
++        QVERIFY(!StereoDecision::declaresPair(picture(QStringLiteral("declared-wide.png"), 1920, 1080)));
++        QVERIFY(!StereoDecision::declaresPair(m_dir.filePath(QStringLiteral("missing.png"))));
++    }
++
++    // Stereo Variety's word "mono" (its sidecar here): the file's own mark first, the person's choice over the word
++    void varietyWord()
++    {
++        const auto withWord = [](const QString &file) {
++            QFile sidecar(file + QStringLiteral(".metadata.json"));
++            if (!sidecar.open(QIODevice::WriteOnly) || sidecar.write("{\"stereo\": \"mono\"}") < 0) {
++                qFatal("cannot write the sidecar of %s", qPrintable(file));
++            }
++            return file;
++        };
++        const QString flat = withWord(picture(QStringLiteral("bing-ultrawide.png"), 3440, 1440));
++        QVERIFY(StereoDecision::varietySaysFlat(flat));
++        QVERIFY(!StereoDecision::shownAsPairOnDesktop(flat, true));
++        // a correction the person saved into the file (a mark of its own) is shown, whatever Variety's word
++        const QString saved = withWord(withSter(picture(QStringLiteral("saved-source.png"), 3840, 1080), QStringLiteral("saved.pns")));
++        QVERIFY(!StereoDecision::varietySaysFlat(saved));
++        QVERIFY(StereoDecision::shownAsPairOnDesktop(saved, true));
++        QVERIFY(!StereoDecision::shownAsPairOnDesktop(saved, false));
++        // the person's per-file choice over the word
++        const QString chosen = withWord(picture(QStringLiteral("bing-chosen.png"), 3440, 1440));
++        struct stereo_policy_file_choice choice{};
++        choice.layout = STEREO_POLICY_LAYOUT_SIDE_BY_SIDE;
++        QCOMPARE(stereo_policy_set_file_choice(QFile::encodeName(chosen).constData(), &choice), 0);
++        QVERIFY(!StereoDecision::varietySaysFlat(chosen));
++        QVERIFY(StereoDecision::shownAsPairOnDesktop(chosen, true));
 +    }
 +
 +    // what the settings page tells the layer's menu: shown as a pair on a screen that shows two eyes
@@ -650,20 +687,24 @@ index 3a8cc34..4b6cfb3 100644
              if (!stereo || stereoImageComponent.fillMode !== Image.PreserveAspectCrop
 diff --git a/src/stereodecision.cpp b/src/stereodecision.cpp
 new file mode 100644
-index 0000000..042cced
+index 0000000..4b669fd
 --- /dev/null
 +++ b/src/stereodecision.cpp
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,82 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
 +
 +    SPDX-License-Identifier: GPL-2.0-or-later
 +*/
 +#include "stereodecision.h"
++#include "stereofilescore.h"
 +
 +#include <picture.h>
++#include <stereo-policy/stereo-policy.h>
 +
++#include <QFile>
 +#include <QFileInfo>
++#include <QSize>
 +
 +bool StereoDecision::showsAsPair(const QString &file, int inputLayout, int inputOrder, int anaglyph)
 +{
@@ -701,12 +742,43 @@ index 0000000..042cced
 +    const QString by = source >= 0 && source < int(std::size(sources)) ? QString::fromLatin1(sources[source]) : QStringLiteral("none");
 +    return (picture.isStereo() ? QStringLiteral("pair ") : QStringLiteral("flat ")) + by;
 +}
++
++bool StereoDecision::declaresPair(const QString &file)
++{
++    if (!QFileInfo(file).isFile()) {
++        return false;
++    }
++    const Stereo::Picture picture = Stereo::Picture::loadPair(file, QSize(64, 64), Stereo::Picture::Options{});
++    return picture.isStereo() && (picture.source == Stereo::Picture::Source::FileMark || picture.source == Stereo::Picture::Source::Format);
++}
++
++bool StereoDecision::varietySaysFlat(const QString &file)
++{
++    return StereoFilesCore::varietySaysFlat(file) && !declaresPair(file);
++}
++
++bool StereoDecision::shownAsPairOnDesktop(const QString &file, bool enable3D)
++{
++    if (!enable3D || varietySaysFlat(file)) {
++        return false;
++    }
++    const StereoFilesCore::VarietyMark mark = StereoFilesCore::varietyMark(file);
++    int layout = STEREO_POLICY_LAYOUT_NONE;
++    int order = STEREO_POLICY_LEFT_FIRST;
++    int anaglyph = STEREO_POLICY_ANAGLYPH_NONE;
++    if (mark.word.isEmpty() || stereo_policy_read_mark(mark.word.toUtf8().constData(), &layout, &order, &anaglyph) != 1) {
++        layout = STEREO_POLICY_LAYOUT_NONE;
++        order = STEREO_POLICY_LEFT_FIRST;
++        anaglyph = STEREO_POLICY_ANAGLYPH_NONE;
++    }
++    return showsAsPair(file, layout, order, anaglyph);
++}
 diff --git a/src/stereodecision.h b/src/stereodecision.h
 new file mode 100644
-index 0000000..45be73f
+index 0000000..0ed849f
 --- /dev/null
 +++ b/src/stereodecision.h
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,33 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
 +
@@ -729,6 +801,16 @@ index 0000000..45be73f
 +// layer. False when the file cannot be read. The settings page says this to the layer's FileChoice (shownAsPair), so
 +// "Swap left and right eyes" is offered for a picture the desktop shows in 3D.
 +bool showsAsPair(const QString &file, int inputLayout, int inputOrder, int anaglyph);
++// Whether the file declares itself a pair by its own mark or format (the layer's decision before any pixel: Source
++// FileMark or Format), read as the layer reads a thumbnail (Picture::loadPair: the marks, then a small decode).
++bool declaresPair(const QString &file);
++// Stereo Variety says the file is flat and nothing else speaks for it: Variety's word "mono" with no per-file choice
++// (StereoFilesCore::varietySaysFlat), and no mark or format of the file's own that makes it a pair (declaresPair): the
++// file's mark comes before a program's word, so a correction the person saved into the file is shown.
++bool varietySaysFlat(const QString &file);
++// What the settings page tells the layer's menu (shownAsPair): with "Enable 3D" on and Variety not saying flat, whether
++// the desktop shows the file as a pair (showsAsPair with Variety's word as the packing, as the wallpaper passes it).
++bool shownAsPairOnDesktop(const QString &file, bool enable3D);
 +}
 diff --git a/src/stereodecisiontool.cpp b/src/stereodecisiontool.cpp
 new file mode 100644
@@ -768,10 +850,10 @@ index 0000000..c174354
 +}
 diff --git a/src/stereofiles.cpp b/src/stereofiles.cpp
 new file mode 100644
-index 0000000..be270af
+index 0000000..a37cd3a
 --- /dev/null
 +++ b/src/stereofiles.cpp
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,48 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
 +
@@ -813,24 +895,16 @@ index 0000000..be270af
 +
 +bool StereoFiles::varietySaysFlat(const QUrl &file) const
 +{
-+    return file.isLocalFile() && StereoFilesCore::varietySaysFlat(file.toLocalFile());
++    return file.isLocalFile() && StereoDecision::varietySaysFlat(file.toLocalFile());
 +}
 +
 +bool StereoFiles::showsAsPair(const QUrl &file, bool enable3D) const
 +{
-+    if (!enable3D || !file.isLocalFile() || varietySaysFlat(file)) {
-+        return false;
-+    }
-+    const QVariantMap mark = varietyMark(file);
-+    const bool known = mark.value(QStringLiteral("known")).toBool();
-+    return StereoDecision::showsAsPair(file.toLocalFile(),
-+                                       known ? mark.value(QStringLiteral("layout")).toInt() : 0,
-+                                       known ? mark.value(QStringLiteral("order")).toInt() : 0,
-+                                       known ? mark.value(QStringLiteral("anaglyph")).toInt() : 0);
++    return file.isLocalFile() && StereoDecision::shownAsPairOnDesktop(file.toLocalFile(), enable3D);
 +}
 diff --git a/src/stereofiles.h b/src/stereofiles.h
 new file mode 100644
-index 0000000..7546374
+index 0000000..8d649de
 --- /dev/null
 +++ b/src/stereofiles.h
 @@ -0,0 +1,36 @@
@@ -863,11 +937,11 @@ index 0000000..7546374
 +    // {known, word, from, layout, order, anaglyph}: layout, order and anaglyph as the stereo layer's StereoPicture
 +    // inputLayout, inputOrder and anaglyph (stereo_policy_read_mark of libstereo-policy)
 +    Q_INVOKABLE QVariantMap varietyMark(const QUrl &file) const;
-+    // Stereo Variety says the file is flat and the person chose nothing for it (StereoFilesCore::varietySaysFlat)
++    // Stereo Variety says the file is flat, the person chose nothing for it and the file declares no pair of its own
++    // (StereoDecision::varietySaysFlat)
 +    Q_INVOKABLE bool varietySaysFlat(const QUrl &file) const;
-+    // Whether the desktop shows the picture as a pair on a screen that shows two eyes, with "Enable 3D" as given: off,
-+    // or Stereo Variety saying flat, it is shown as the file is; else the layer decides with Variety's packing
-+    // (StereoDecision::showsAsPair). For the settings page's FileChoice (shownAsPair).
++    // Whether the desktop shows the picture as a pair on a screen that shows two eyes, with "Enable 3D" as given
++    // (StereoDecision::shownAsPairOnDesktop). For the settings page's FileChoice (shownAsPair).
 +    Q_INVOKABLE bool showsAsPair(const QUrl &file, bool enable3D) const;
 +};
 diff --git a/src/stereofilescore.cpp b/src/stereofilescore.cpp
