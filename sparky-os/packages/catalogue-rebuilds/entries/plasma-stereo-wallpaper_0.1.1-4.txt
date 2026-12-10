@@ -1,0 +1,13 @@
+plasma-stereo-wallpaper (0.1.1-4) unstable; urgency=medium
+
+  * Stereo Image carries the stereo layer's options of a program that shows media, and a flat picture stays flat
+    where the person did not ask for 3D (rows 677 and 676, continuation 5), patch plasma-stereo-wallpaper-order677.patch,
+    branch order677-flat-stays-flat of Sparky-OS/plasma-stereo-wallpaper:
+    - the settings page has the layer's "Enable 3D" for the desktop (setting Enable3D, on by default; off, every
+      picture is shown as the file is) and the chosen picture's "3D Input Format" (the layer's FileChoiceMenu, the
+      person's per-file choice in the layer's shared store, never in the picture); a change reads the picture again;
+    - Stereo Variety's word "mono", for a picture of a source it knows to be flat, shows the file as it is, unless
+      the person chose the file's 3D Input Format;
+    - /usr/libexec/plasma-stereo-wallpaper/stereo-decision FILE prints the stereo layer's decision for a picture, for
+      sparky-stereo-look's move of a desktop from Plasma's Image;
+    - unit tests for the word and the decision (ctest); builds against libstereo-layer-dev (>= 1.24.0).
