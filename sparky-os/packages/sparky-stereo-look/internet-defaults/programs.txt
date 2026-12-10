@@ -1,0 +1,15 @@
+# Sparky Stereo OS, queue rows 679 and 680: the program each web and torrent type opens in, as KDE, xdg-utils and GIO read it
+# (internet-defaults/make.py writes these into default/xdg/kde-mimeapps.list; tests/internet-defaults/check.py proves them).
+# TYPE                        PROGRAM
+# The Stereo Browser (Daniel, 2026-11-18: "remove konqueror completely from our package selections - the user can install it,
+# but we default to stereo browser"): the links KIO opens (https, then http), KDE's own browser setting (Plasma's Default
+# Applications page reads and writes x-scheme-handler/http and https; xdg-utils reads http first, then kdeglobals
+# BrowserApplication), and the html types xdg-settings checks beside them.
+x-scheme-handler/http         sparky-stereo-browser.desktop
+x-scheme-handler/https        sparky-stereo-browser.desktop
+text/html                     sparky-stereo-browser.desktop
+application/xhtml+xml         sparky-stereo-browser.desktop
+# qBittorrent (Daniel, 2026-11-18: "another piece of software that I prefer is qbittorrent instead of the kde tool for it, so
+# that's our default as well"): .torrent files and magnet links.
+application/x-bittorrent      org.qbittorrent.qBittorrent.desktop
+x-scheme-handler/magnet       org.qbittorrent.qBittorrent.desktop

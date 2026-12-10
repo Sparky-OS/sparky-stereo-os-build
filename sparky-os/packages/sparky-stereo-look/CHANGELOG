@@ -1,3 +1,19 @@
+20261210~sparky9~0 (2026-12-10)
+  * Links and web pages open in the Stereo Browser, .torrent files and magnet links in qBittorrent (queue rows 679 and
+    680; Daniel, 2026-11-18: "we default to stereo browser"; "qbittorrent instead of the kde tool for it, so that's our
+    default as well"): x-scheme-handler/http and https, text/html and application/xhtml+xml name
+    sparky-stereo-browser.desktop, application/x-bittorrent and x-scheme-handler/magnet name
+    org.qbittorrent.qBittorrent.desktop, in /etc/xdg/kde-mimeapps.list, made by internet-defaults/make.py from
+    internet-defaults/programs.txt; a build stops when the list and the file differ, and tests/internet-defaults/check.py
+    fails on an image where KDE, xdg-mime or xdg-settings give another program. Before, a new account's links and web
+    pages opened in firefox-esr (plasma-desktop's list names Falkon, which the image does not install), HTML files in
+    Activity-aware Firefox (its InitialPreference), .torrent files in KGet and magnet links in KTorrent. A browser or
+    torrent program installed later is offered in Open With and does not become the default; a person's own choice in
+    System Settings stays theirs.
+  * The panel pins the Stereo Browser where it pinned firefox.desktop, and no longer pins steam.desktop: neither program
+    is on the image (firefox-esr's entry is firefox-esr.desktop; Steam comes with the gamer role), and both pins showed
+    the "unknown" icon on a new account.
+
 20261207.1~sparky9~0 (2026-12-07)
   * DSD files (DSF and DFF) open in VLC Stereo, which plays them since +stereo3d30 (FFmpeg's DSD decoders through its
     avcodec module; queue row 642, continuation 15): they opened in Haruna while VLC Stereo played no DSD, by the main

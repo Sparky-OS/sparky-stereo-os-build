@@ -23,12 +23,14 @@ OUT=$(mkdir -p "${OUT:-${SPARKY_REPO_DIR:?}}" && cd "${OUT:-${SPARKY_REPO_DIR:?}
 IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 sparky_provenance_init "$IMAGE" "$HERE"
 TREE=$(cd "$HERE/../../.." && pwd)
-VERSION=${VERSION:-20261207.1~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
+VERSION=${VERSION:-20261210~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
 case ${1:-all} in all|default) ;; *) echo 'Usage: build.sh [all|default]' >&2; exit 2 ;; esac
 # the picture defaults of default/xdg/kde-mimeapps.list are what picture-defaults/readers.txt gives (queue row 642)
 python3 "$HERE/picture-defaults/make.py" --check
 # and its sound defaults what sound-defaults/types.txt, elisa.txt and others.txt give (queue row 642)
 python3 "$HERE/sound-defaults/make.py" --check
+# and its web and torrent defaults what internet-defaults/programs.txt gives (queue rows 679 and 680)
+python3 "$HERE/internet-defaults/make.py" --check
 WORK=$(mktemp -d "${TMPDIR:-${SPARKY_SCRATCH:?}/sparky-os}/look-build.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 RECIPE=$HERE
@@ -143,6 +145,8 @@ control "$D" sparky-stereo-look \
 	"default video player (/etc/xdg/kde-mimeapps.list; a user's own choice still wins)." \
 	"Pictures open in Gwenview; sound files in Elisa where it plays them, DSD in" \
 	"Haruna and every other sound in VLC Stereo; raw Dolby TrueHD has its type." \
+	"Links and web pages open in the Stereo Browser, .torrent files and magnet" \
+	"links in qBittorrent; the panel pins the Stereo Browser." \
 	"In Dolphin's split view the inactive pane's background is translucent. The colours are" \
 	"Oxygen Dark with every text at 4.5:1 or more on its own backgrounds, in focused and" \
 	"unfocused windows, hues kept (Sparky Stereo Oxygen Dark). Konsole's Breeze colours" \
