@@ -4,10 +4,12 @@
 """Move a desktop still on Plasma's Image to the edition's Stereo Image, once per account, with its settings.
 
 Queue rows 676 and 677: Stereo Image (org.sparky.stereoimage) is the edition's wallpaper type; it draws a flat picture
-as Plasma's Image does and a stereo pair in 3D on a 3D screen, its left view on a 2D one. A desktop on Plasma's Image
-(org.kde.image) gets Stereo Image at the first login after the upgrade, with every setting of the Image type carried
-(the picture, the fill mode, the colour and the rest: both types read the same configuration keys). Any other type is
-the person's and is left as it is. A new account has no desktop yet: its layout gives it Stereo Image, and nothing is
+as Plasma's Image does and a stereo pair in 3D on a 3D screen, its left view on a 2D one. The type is named once, in
+the global theme's defaults ([Desktop][org.kde.plasma.desktop] WallpaperPlugin), where Plasma's shell reads it for
+every desktop it creates; this move takes its target from there too. A desktop on Plasma's Image (org.kde.image) gets
+that type at the first login after the upgrade, with every setting of the Image type carried (the picture, the fill
+mode, the colour and the rest: Stereo Image reads the same configuration keys). Any other type is the person's and is
+left as it is. A new account has no desktop yet: Plasma gives the desktops it creates the named type, and nothing is
 moved. Runs from /etc/xdg/plasma-workspace/env before plasmashell reads the file; a move that cannot be made is kept
 in sparky-stereo-problems, with Repair making it in the running session through Plasma's own scripting.
 """
@@ -20,13 +22,13 @@ import sys
 import tempfile
 
 IMAGE = 'org.kde.image'
-STEREO_IMAGE = 'org.sparky.stereoimage'
+LOOK_DEFAULTS = 'plasma/look-and-feel/org.sparkystereo.desktop/contents/defaults'
 PACKAGE = 'sparky-stereo-look'
 PROBLEM = 'wallpaper-type'
 STATE = 'wallpaper-type-v1'
 GROUP = re.compile(r'^\[Containments\]\[([^\]]+)\]((?:\[[^\]]*\])*)\s*$')
 # The repair, in a running session: the same move through Plasma's scripting (plasma-workspace shell/scripting).
-REPAIR_SCRIPT = '''
+REPAIR_SCRIPT_FORM = '''
 desktops().forEach(function (d) {
     if (d.wallpaperPlugin !== "%(old)s") return;
     var groups = [];
@@ -45,7 +47,29 @@ desktops().forEach(function (d) {
     });
     d.wallpaperPlugin = "%(new)s";
 });
-''' % {'old': IMAGE, 'new': STEREO_IMAGE}
+'''
+
+
+def repair_script(target):
+    return REPAIR_SCRIPT_FORM % {'old': IMAGE, 'new': target}
+
+
+def edition_type():
+    """The wallpaper type the global theme's defaults name for the desktops Plasma creates, found the way KDE finds the
+    global theme (the first data folder of XDG_DATA_DIRS that has it), or None."""
+    for folder in (os.environ.get('XDG_DATA_DIRS') or '/usr/local/share:/usr/share').split(':'):
+        defaults = Path(folder or '.') / LOOK_DEFAULTS
+        if not folder or not defaults.is_file():
+            continue
+        group = None
+        for line in defaults.read_text(encoding='utf-8').splitlines():
+            line = line.strip()
+            if line.startswith('['):
+                group = line
+            elif group == '[Desktop][org.kde.plasma.desktop]' and line.partition('=')[0].strip() == 'WallpaperPlugin':
+                return line.partition('=')[2].strip() or None
+        return None
+    return None
 
 
 def home(variable, default):
@@ -53,8 +77,8 @@ def home(variable, default):
     return Path(value) if value else Path.home() / default
 
 
-def move(text):
-    """The file's text with every desktop on Image moved; the number of desktops moved."""
+def move(text, target):
+    """The file's text with every desktop on Image moved to TARGET; the number of desktops moved."""
     lines = text.splitlines(keepends=True)
     # every part of the file in order: (containment id, its subgroup path, first line, end); the lines before the first
     # group and every group that is not a containment's have the id None and are written back as they are
@@ -82,7 +106,7 @@ def move(text):
     if not moving:
         return text, 0
     old = '[Wallpaper][%s]' % IMAGE
-    new = '[Wallpaper][%s]' % STEREO_IMAGE
+    new = '[Wallpaper][%s]' % target
     # Stereo Image's own groups of a moving desktop are replaced by the Image groups the person uses now
     replaced = {(ident, path) for ident, path, _, _ in groups if ident in moving and path.startswith(new)}
     out = []
@@ -95,7 +119,7 @@ def move(text):
         if (ident, path) in replaced:
             continue
         if ident in moving and path == '':
-            block = [re.sub(r'^(\s*wallpaperplugin\s*=\s*)' + re.escape(IMAGE) + r'(\s*)$', r'\g<1>' + STEREO_IMAGE + r'\2', l)
+            block = [re.sub(r'^(\s*wallpaperplugin\s*=\s*)' + re.escape(IMAGE) + r'(\s*)$', r'\g<1>' + target + r'\2', l)
                      if l.lstrip().startswith('wallpaperplugin') else l for l in block]
         out += block
         if ident in moving and path.startswith(old):
@@ -125,9 +149,12 @@ def login():
         return 0
     rc = home('XDG_CONFIG_HOME', '.config') / 'plasma-org.kde.plasma.desktop-appletsrc'
     try:
+        target = edition_type()
+        if not target:
+            raise OSError('the global theme org.sparkystereo.desktop names no wallpaper type in its defaults')
         if rc.exists():
             text = rc.read_text(encoding='utf-8')
-            moved, count = move(text)
+            moved, count = move(text, target)
             if count:
                 with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=rc.parent, prefix='.' + rc.name + '.',
                                                  delete=False) as stream:
@@ -135,7 +162,7 @@ def login():
                     temporary = Path(stream.name)
                 os.chmod(temporary, rc.stat().st_mode & 0o7777)
                 os.replace(temporary, rc)
-                print('Moved %d desktop(s) from %s to %s, with their settings' % (count, IMAGE, STEREO_IMAGE), file=sys.stderr)
+                print('Moved %d desktop(s) from %s to %s, with their settings' % (count, IMAGE, target), file=sys.stderr)
         state.parent.mkdir(parents=True, exist_ok=True)
         state.write_text('1\n')
     except (OSError, UnicodeError) as error:
@@ -148,8 +175,12 @@ def login():
 
 def repair():
     """In the running session: the same move through plasmashell, then the account is marked."""
+    target = edition_type()
+    if not target:
+        print('The global theme org.sparkystereo.desktop names no wallpaper type in its defaults', file=sys.stderr)
+        return 1
     result = subprocess.run(['qdbus6', 'org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell.evaluateScript',
-                             REPAIR_SCRIPT], capture_output=True, text=True)
+                             repair_script(target)], capture_output=True, text=True)
     if result.returncode:
         print('Plasma did not take the move (%d): %s' % (result.returncode, result.stderr.strip()), file=sys.stderr)
         return result.returncode

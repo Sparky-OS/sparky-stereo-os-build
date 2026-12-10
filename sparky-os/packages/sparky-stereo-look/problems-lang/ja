@@ -1,5 +1,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# The problem the wallpaper type move keeps through sparky-stereo-problems (queue rows 676 and 677).
+# The problems of the desktop's wallpaper type kept through sparky-stereo-problems (queue rows 676 and 677): the move
+# (LOCAL2), and a type the global theme names that is not installed, told by Plasma's shell (LOCAL3).
 LOCAL1="デスクトップの壁紙の種類"
 LOCAL2="デスクトップはまだ Plasma の「画像」壁紙を使っています。「ステレオ画像」に移せなかったためです: %s。修復すると、画像と設定ごと今すぐ移します。"
+LOCAL3="新しいデスクトップには Plasma の「画像」壁紙が使われます。種類 %s（グローバルテーマ %s が新しいデスクトップに指定するもの）がインストールされていないためです。それを提供するパッケージをインストールしてください。以後、新しいデスクトップはその種類になり、この通知は消えます。"

@@ -73,3 +73,26 @@ with the two patches of `overlay-stereo3d15`, from the edition's plasma-workspac
 
 No new string and no new exported symbol. SIBLINGS holds the edition packages apt takes from our repository when Debian's
 come first (Qt, KDE Frameworks, KWin, the screensavers and their family).
+
+## A desktop Plasma creates (row 677, continuations 3 and 4)
+
+`LATER_VERSION=V LATER_PREDECESSOR=DSC LATER_PREDECESSOR_SHA256=SUM build-later-desktops.sh WORK PREDECESSOR SIBLINGS
+PREVIOUS` builds V+lc1 on the source closure in PREDECESSOR (DSC, checked against SUM), adding
+`overlay-later-desktops/later-desktops-wallpaper-type.patch` after its series. PREVIOUS holds the predecessor's binaries
+for the link gate; SIBLINGS may be empty. Continuation 3 measured the first form of the patch as +stereo3d15 on the
+published +stereo3d14 (recipe 98ada8e3, never shipped: the +stereo3d15 above is lane 679's); continuation 4 builds the
+second as 4:6.7.4-2+stereo3d16 on lane 679's +stereo3d15, its two patches first, then this one.
+
+The patch makes a desktop Plasma creates (a new account's, a screen connected later, the desktops of a new activity)
+take the wallpaper type the global theme names in its defaults, `[Desktop][org.kde.plasma.desktop] WallpaperPlugin`,
+where it would otherwise get libplasma's built-in `org.kde.image` (`ContainmentPrivate::defaultWallpaperPlugin`, read in
+`Containment::restore`), whatever the account's other desktops are on, and the settings the defaults name for it as its
+own `[General]` group (`[Desktop][org.kde.plasma.desktop][General]`, written through its configuration scheme as
+Plasma's scripting writes them: sparky-stereo-look names `arrangement=1`). ShellCorona does it on `containmentCreated`
+(emitted for a new containment only), on desktops only; a desktop loaded from the configuration and panels are left. A
+named type that is not installed is not set: the log says so and the person is told through the problems engine
+(`sparky-stereo-look`, key `wallpaper-type-not-installed`, message LOCAL3, cleared once the type is installed);
+the engine's library is loaded from `PLASMA_SPARKY_STEREO_PROBLEMS_LIBRARY` (CMake, default the edition's path).
+sparky-stereo-look names the type and the settings there, their one place. The source of the patch is the edition's
+plasma-workspace tree of row 677 (branch `order677-later-desktops`, on the published +stereo3d14 source with its series
+applied); test: shelltest's four `testNewDesktop*` functions (Debian's build does not run the tests).
