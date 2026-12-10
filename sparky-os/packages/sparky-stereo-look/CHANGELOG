@@ -1,3 +1,14 @@
+20261210.679.3~sparky9~0 (2026-12-10)
+  * The move once per account keeps how a desktop looked (queue rows 677 and 676, continuation 5): Plasma's Image
+    showed every picture whole, and the stereo layer that Stereo Image draws through makes a pair of a picture with no
+    mark and no per-file choice when its shape (2:1 to 3.6:1, such as a 3440x1440 ultrawide picture) or its colours say
+    so. A desktop whose own picture the layer would show as a pair only for those reasons is moved with Stereo Image's
+    "Enable 3D" off (Enable3D=false), so it shows the whole picture as before; the person turns it on in the
+    wallpaper's settings. A picture with a mark of its own, or with the person's per-file choice, is moved with 3D on;
+    nothing is written into the per-file store or the picture. The layer's decision is read with
+    plasma-stereo-wallpaper's /usr/libexec/plasma-stereo-wallpaper/stereo-decision (Depends >= 0.1.1-4+lc1); a decision
+    that cannot be read for a picture that is there keeps the move undone and said, as any move that cannot be made.
+
 20261210.679.2~sparky9~0 (2026-12-10)
   * The successor of the merged 20261210.679.1 (queue rows 677 and 676, continuations 3 and 4; built after lane 679's
     work entered build main, merged into the rows' branch with a merge commit). Its changes were measured as

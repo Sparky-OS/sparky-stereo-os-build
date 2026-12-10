@@ -6,6 +6,8 @@
 # already on Stereo Image and a second login change nothing; a new account (no file yet) is only marked; a file that
 # cannot be written is a kept problem, not silence; KConfig reads the moved file as the program wrote it. The target is
 # the type the global theme's defaults name (the one place it is named), found through XDG_DATA_DIRS as KDE finds it.
+# The move keeps a desktop's flat look where the stereo layer would make a pair of its own picture only by the picture's
+# shape or colours (continuation 5): FlatLook, with a stand-in for plasma-stereo-wallpaper's stereo-decision.
 # Run: python3 -m unittest -v tests/wallpaper-type/test-move.py (from the recipe folder; kreadconfig6 for the last test)
 from importlib.machinery import SourceFileLoader
 import os, pathlib, shutil, subprocess, tempfile, unittest
@@ -197,6 +199,89 @@ class Move(unittest.TestCase):
         self.assertEqual(read('Containments', '1', 'Wallpaper', 'org.sparky.stereoimage', 'General', 'FillMode'), '1')
         self.assertEqual(read('Containments', '1', 'Wallpaper', 'org.sparky.stereoimage', 'General', 'Color'), '30,40,50')
         self.assertEqual(read('Containments', '4', 'wallpaperplugin'), 'org.kde.slideshow')
+
+
+class FlatLook(unittest.TestCase):
+    """The move keeps how the desktop looked (rows 677 and 676, continuation 5): the layer's decision for the desktop's
+    own picture, read with plasma-stereo-wallpaper's stereo-decision (a stand-in here, which answers by the file's name
+    as the layer answers for such a picture), says whether Stereo Image is moved with Enable 3D off."""
+    run_login = Move.run_login
+
+    def setUp(self):
+        Move.setUp(self)
+        decision = self.bin / 'stereo-decision'
+        decision.write_text('#!/bin/sh\n'
+                            'case "$1" in\n'
+                            '  *unmarked-ultrawide*) echo "pair shape" ;;\n'
+                            '  *anaglyph-colours*) echo "pair detection" ;;\n'
+                            '  *marked-pair*) echo "pair file-mark" ;;\n'
+                            '  *chosen*) echo "pair user" ;;\n'
+                            '  *unreadable*) echo "stereo-decision: $1 cannot be read as a picture" >&2; exit 2 ;;\n'
+                            '  *) echo "flat none" ;;\n'
+                            'esac\n')
+        decision.chmod(0o755)
+        self.env['SPARKY_STEREO_DECISION'] = str(decision)
+        (self.home / 'Pictures').mkdir()
+
+    def moved_with(self, name):
+        picture = self.home / 'Pictures' / name
+        picture.write_bytes(b'a picture')
+        self.rc.write_text(IMAGE_DESKTOP.replace('file:///home/person/Pictures/own picture.jpg', 'file://%s' % picture))
+        result = self.run_login()
+        return result, groups(self.rc.read_text())
+
+    def stereo_general(self, after):
+        return after['[Containments][1][Wallpaper][org.sparky.stereoimage][General]']
+
+    def test_unmarked_picture_in_the_band_keeps_its_flat_look(self):
+        result, after = self.moved_with('unmarked-ultrawide 3440x1440.jpg')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(after['[Containments][1]']['wallpaperplugin'], 'org.sparky.stereoimage')
+        self.assertEqual(self.stereo_general(after)['Enable3D'], 'false')
+        # the Image group as it was, the picture and every other setting carried
+        self.assertNotIn('Enable3D', after['[Containments][1][Wallpaper][org.kde.image][General]'])
+        self.assertEqual(self.stereo_general(after)['FillMode'], '1')
+
+    def test_anaglyph_colours_keep_the_flat_look(self):
+        result, after = self.moved_with('anaglyph-colours.png')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.stereo_general(after)['Enable3D'], 'false')
+
+    def test_marked_pair_moves_with_3d_on(self):
+        result, after = self.moved_with('marked-pair.pns')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('Enable3D', self.stereo_general(after))
+
+    def test_unmarked_16_9_picture_has_nothing_to_keep_flat(self):
+        result, after = self.moved_with('holiday 1920x1080.jpg')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('Enable3D', self.stereo_general(after))
+
+    def test_a_per_file_choice_moves_with_3d_on(self):
+        result, after = self.moved_with('chosen as side by side.jpg')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('Enable3D', self.stereo_general(after))
+
+    def test_a_picture_that_is_gone_moves_with_3d_on(self):
+        self.rc.write_text(IMAGE_DESKTOP)
+        self.assertEqual(self.run_login().returncode, 0)
+        self.assertNotIn('Enable3D', self.stereo_general(groups(self.rc.read_text())))
+
+    def test_a_decision_that_cannot_be_read_is_kept_and_said(self):
+        result, after = self.moved_with('unreadable.jpg')
+        self.assertEqual(result.returncode, 1)
+        # nothing moved, nothing marked: tried again at the next login, the problem kept with the layer's reason
+        self.assertEqual(after['[Containments][1]']['wallpaperplugin'], 'org.kde.image')
+        self.assertFalse((self.home / '.local/state/sparky-stereo-look/wallpaper-type-v1').exists())
+        kept = self.calls.read_text()
+        self.assertIn('keep', kept)
+        self.assertIn('cannot be read as a picture', kept)
+
+    def test_the_repair_turns_3d_off_for_the_desktops_it_names(self):
+        script = mover.repair_script('org.sparky.stereoimage', ['1'])
+        self.assertIn('["1"].indexOf(String(d.id))', script)
+        self.assertIn('d.writeConfig("Enable3D", false)', script)
+        self.assertIn('[].indexOf', mover.repair_script('org.sparky.stereoimage'))
 
 
 class Pieces(unittest.TestCase):

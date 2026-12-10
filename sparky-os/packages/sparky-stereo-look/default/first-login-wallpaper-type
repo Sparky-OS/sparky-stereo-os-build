@@ -12,6 +12,14 @@ mode, the colour and the rest: Stereo Image reads the same configuration keys). 
 left as it is. A new account has no desktop yet: Plasma gives the desktops it creates the named type, and nothing is
 moved. Runs from /etc/xdg/plasma-workspace/env before plasmashell reads the file; a move that cannot be made is kept
 in sparky-stereo-problems, with Repair making it in the running session through Plasma's own scripting.
+
+The move keeps how the desktop looked (continuation 5 of the rows): Plasma's Image showed every picture whole, and the
+stereo layer, which Stereo Image draws through, makes a pair of a picture with no mark and no choice of the person's
+when its shape (2:1 to 3.6:1) or its colours (an anaglyph's) say so. A desktop whose own picture the layer would show
+as a pair only for those reasons (the layer's own decision, read with plasma-stereo-wallpaper's stereo-decision) is
+moved with Stereo Image's "Enable 3D" off (Enable3D=false), so it shows the whole picture as before; the person turns
+it on in the wallpaper's settings. A picture with a mark of its own, or with the person's per-file choice, is moved
+with 3D on, and nothing is written into the per-file store or the picture.
 """
 import json
 import os
@@ -20,8 +28,13 @@ import re
 import subprocess
 import sys
 import tempfile
+from urllib.parse import unquote
 
 IMAGE = 'org.kde.image'
+# what the stereo layer decides for a picture (plasma-stereo-wallpaper); SPARKY_STEREO_DECISION names another for tests
+DECISION = '/usr/libexec/plasma-stereo-wallpaper/stereo-decision'
+# the decisions of the layer made from a picture's pixels alone: the desktop keeps its flat look
+BY_PIXELS = ('pair shape', 'pair detection')
 LOOK_DEFAULTS = 'plasma/look-and-feel/org.sparkystereo.desktop/contents/defaults'
 PACKAGE = 'sparky-stereo-look'
 PROBLEM = 'wallpaper-type'
@@ -46,12 +59,52 @@ desktops().forEach(function (d) {
         keys.forEach(function (k) { d.writeConfig(k, values[k]); });
     });
     d.wallpaperPlugin = "%(new)s";
+    if (%(flat)s.indexOf(String(d.id)) >= 0) {
+        d.currentConfigGroup = ["Wallpaper", "%(new)s", "General"];
+        d.writeConfig("Enable3D", false);
+    }
+});
+'''
+# Repair first asks the running session for each Image desktop's picture
+PICTURES_SCRIPT = '''
+desktops().forEach(function (d) {
+    if (d.wallpaperPlugin !== "%(old)s") return;
+    d.currentConfigGroup = ["Wallpaper", "%(old)s", "General"];
+    print(d.id + "\\t" + d.readConfig("Image") + "\\n");
 });
 '''
 
 
-def repair_script(target):
-    return REPAIR_SCRIPT_FORM % {'old': IMAGE, 'new': target}
+def repair_script(target, flat=()):
+    return REPAIR_SCRIPT_FORM % {'old': IMAGE, 'new': target, 'flat': json.dumps([str(i) for i in flat])}
+
+
+def picture_file(value):
+    """The local file a desktop's Image setting names (file:// URL or path), or None: a wallpaper package (a folder), a
+    picture that is gone and anything that is not a local file have nothing for the layer to decide."""
+    value = (value or '').strip()
+    if value.startswith('file://'):
+        value = unquote(value[len('file://'):])
+    if not value.startswith('/'):
+        return None
+    path = Path(value)
+    return path if path.is_file() else None
+
+
+def keeps_flat_look(picture):
+    """Whether the stereo layer would show PICTURE as a pair only by its shape or colours (Stereo Image then moves with
+    3D off). Raises OSError when the layer's decision cannot be read for a file that is there."""
+    path = picture_file(picture)
+    if path is None:
+        return False
+    program = os.environ.get('SPARKY_STEREO_DECISION') or DECISION
+    try:
+        result = subprocess.run([program, str(path)], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise OSError('the stereo layer could not say what it shows of %s: %s' % (path, error))
+    if result.returncode:
+        raise OSError('the stereo layer could not say what it shows of %s: %s' % (path, (result.stderr.strip() or result.returncode)))
+    return result.stdout.strip() in BY_PIXELS
 
 
 def edition_type():
@@ -107,6 +160,14 @@ def move(text, target):
         return text, 0
     old = '[Wallpaper][%s]' % IMAGE
     new = '[Wallpaper][%s]' % target
+    # the desktops whose own picture the layer would show as a pair only by its pixels keep their flat look
+    flat = set()
+    for ident, path, start, end in groups:
+        if ident in moving and path == old + '[General]':
+            for at in range(start + 1, end):
+                key, sep, value = lines[at].rstrip('\n').partition('=')
+                if sep and key.strip() == 'Image' and keeps_flat_look(value):
+                    flat.add(ident)
     # Stereo Image's own groups of a moving desktop are replaced by the Image groups the person uses now
     replaced = {(ident, path) for ident, path, _, _ in groups if ident in moving and path.startswith(new)}
     out = []
@@ -124,6 +185,12 @@ def move(text, target):
         out += block
         if ident in moving and path.startswith(old):
             copy = ['[Containments][%s]%s\n' % (ident, new + path[len(old):])] + block[1:]
+            if ident in flat and path == old + '[General]':
+                while copy and not copy[-1].strip():
+                    copy.pop()
+                if not copy[-1].endswith('\n'):
+                    copy[-1] += '\n'
+                copy.append('Enable3D=false\n')
             appended.append(copy)
     for copy in appended:
         if out and not out[-1].endswith('\n'):
@@ -179,8 +246,22 @@ def repair():
     if not target:
         print('The global theme org.sparkystereo.desktop names no wallpaper type in its defaults', file=sys.stderr)
         return 1
+    pictures = subprocess.run(['qdbus6', 'org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell.evaluateScript',
+                               PICTURES_SCRIPT % {'old': IMAGE}], capture_output=True, text=True)
+    if pictures.returncode:
+        print('Plasma did not say the desktops\' pictures (%d): %s' % (pictures.returncode, pictures.stderr.strip()), file=sys.stderr)
+        return pictures.returncode
+    flat = []
+    try:
+        for line in pictures.stdout.splitlines():
+            ident, sep, picture = line.partition('\t')
+            if sep and keeps_flat_look(picture):
+                flat.append(ident.strip())
+    except OSError as error:
+        print(error, file=sys.stderr)
+        return 1
     result = subprocess.run(['qdbus6', 'org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell.evaluateScript',
-                             repair_script(target)], capture_output=True, text=True)
+                             repair_script(target, flat)], capture_output=True, text=True)
     if result.returncode:
         print('Plasma did not take the move (%d): %s' % (result.returncode, result.stderr.strip()), file=sys.stderr)
         return result.returncode
