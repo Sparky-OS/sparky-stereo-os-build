@@ -34,7 +34,34 @@ STYLES = {
     'Sparky Stereo Oxygen': RECIPE / 'default/desktoptheme/sparky-stereo-oxygen/plasmarc',
     'Kubabbar Glass': KUBABBAR / 'share/plasma/desktoptheme/kubabbar-glass/plasmarc',
     'Kubabbar Glass 9': KUBABBAR / 'share/plasma/desktoptheme/kubabbar-glass-9/plasmarc',
+    'Sparky black': RECIPE / 'sparkyblack/desktoptheme/plasmarc',
+    'QPlatinum': RECIPE / 'qplatinum/desktoptheme/plasmarc',
 }
+# each global theme's defaults: the default for a panel whose opacity was never set, read by plasma-workspace
+# 4:6.7.4-2+stereo3d17 ([Desktop][org.kde.plasma.desktop][Panel] Opacity); the Kubabbar looks also name the edition's
+# desktop type and icon arrangement, as the main look does (rows 677 and 676)
+KUBABBAR_LNF = {name: KUBABBAR / f'share/plasma/look-and-feel/{name}/contents/defaults'
+                for name in ('kubabbar-glass', 'kubabbar-glass-menubar', 'kubabbar-glass-9', 'kubabbar-glass-9-menubar')}
+DEFAULTS = {
+    'Sparky Stereo Oxygen': RECIPE / 'default/org.sparkystereo.desktop/contents/defaults',
+    'Sparky black': RECIPE / 'sparkyblack/defaults',
+    'QPlatinum': RECIPE / 'qplatinum/org.sparkystereo.qplatinum/contents/defaults',
+    **KUBABBAR_LNF,
+}
+
+
+def groups(path):
+    """A KDE configuration file's groups ('[A][B]' as 'A][B'), each a dict of its keys."""
+    out, group = {}, None
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line.startswith('[') and line.endswith(']'):
+            group = line[1:-1]
+            out.setdefault(group, {})
+        elif group is not None and '=' in line and not line.startswith('#'):
+            k, v = line.split('=', 1)
+            out[group][k.strip()] = v.strip()
+    return out
 
 # Plasma's scripting, as far as the update script uses it; the account's plasmashellrc is a dict of group paths
 HARNESS = r'''
@@ -118,6 +145,26 @@ class Layouts(unittest.TestCase):
             for var in made:
                 self.assertIn(f'{var}.opacity = "translucent"', js, f'{name}: {var}')
             self.assertNotRegex(js, r'\.opacity = "(adaptive|opaque)"', name)
+
+
+class Defaults(unittest.TestCase):
+    def test_every_look_names_the_panel_default(self):
+        for name, path in DEFAULTS.items():
+            self.assertEqual(groups(path).get('Desktop][org.kde.plasma.desktop][Panel', {}).get('Opacity'), 'translucent', name)
+
+    def test_kubabbar_desktops_as_the_main_look(self):
+        main = groups(DEFAULTS['Sparky Stereo Oxygen'])
+        for name, path in KUBABBAR_LNF.items():
+            g = groups(path)
+            self.assertEqual(g.get('Desktop][org.kde.plasma.desktop', {}).get('WallpaperPlugin'),
+                             main['Desktop][org.kde.plasma.desktop']['WallpaperPlugin'], name)
+            self.assertEqual(g.get('Desktop][org.kde.plasma.desktop][General', {}).get('arrangement'),
+                             main['Desktop][org.kde.plasma.desktop][General']['arrangement'], name)
+
+    def test_no_layout_names_a_wallpaper_type(self):
+        # the defaults name it once; a layout that names one undoes it for that look (Breeze's named Plasma's Image)
+        for name, path in LAYOUTS.items():
+            self.assertNotRegex(path.read_text(), r'\.wallpaperPlugin\s*=', name)
 
 
 class Styles(unittest.TestCase):

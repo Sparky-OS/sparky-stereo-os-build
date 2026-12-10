@@ -1,3 +1,16 @@
+20261210.685.2~sparky9~0 (2026-12-10)
+  * A panel whose opacity was never set (one the person adds) is translucent in every look of the edition (queue row
+    685, continuation 1): this global theme's defaults, and Sparky black's and QPlatinum's, name
+    [Desktop][org.kde.plasma.desktop][Panel] Opacity=translucent, which plasma-workspace 4:6.7.4-2+stereo3d17 reads
+    (Depends); a look that names none keeps Plasma's Adaptive. Before, now that the styles offer the choice, a panel the
+    person added took Plasma's Adaptive (opaque beside a maximized window).
+  * Sparky black's and QPlatinum's Plasma styles offer the panel's opacity too (a plasmarc with [AdaptiveTransparency]
+    enabled=true; their metadata.desktop holds only [Desktop Entry]), so every look of the edition behaves alike. Neither
+    style has a solid/ panel, so a person's Opaque draws its translucent panel (KSvg's fallback).
+  * Their art may be taken from another copy than the build host's (SB, SB_STYLE, SB_ICONS, SB_PLYMOUTH, SB_GRUB, QP,
+    QPDECO); these successors are built from the tree/ of the published 20261129 sources.
+  * Builds sparky-stereo-look-sparkyblack and sparky-stereo-look-qplatinum at this version (20261129 before).
+
 20261210.685.1~sparky9~0 (2026-12-10)
   * Panels are translucent, as on Daniel's station (queue row 685; Daniel, 2026-11-18: "the taskbar is not
     transparent enought"; 2026-11-26, his station against the test laptop: "a10 is black and barely transparent - not

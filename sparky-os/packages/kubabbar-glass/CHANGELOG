@@ -1,3 +1,18 @@
+sparky-stereo-look-kubabbar-glass-9 20261210.685.2~sparky9~0 (2026-12-10)
+  * The desktops are on the edition's Stereo Image, as in the main look (queue row 685, continuation 1; rows 677 and
+    676): the look's defaults name [Desktop][org.kde.plasma.desktop] WallpaperPlugin=org.sparky.stereoimage and the
+    icons' arrangement=1, which Plasma's shell gives every desktop it creates; both layouts (the default and the menu
+    bar) name no type (they put the desktops on Plasma's Image).
+  * A panel whose opacity was never set (one the person adds) is translucent: the defaults name
+    [Desktop][org.kde.plasma.desktop][Panel] Opacity=translucent, which plasma-workspace 4:6.7.4-2+stereo3d17 reads
+    (through sparky-stereo-look 20261210.685.2, a dependency).
+
+sparky-stereo-look-kubabbar-glass 20261210.685.2~sparky9~0 (2026-12-10)
+  * As sparky-stereo-look-kubabbar-glass-9 20261210.685.2 above, for Kubabbar Glass's default layout and defaults.
+
+sparky-stereo-look-kubabbar-glass-menubar 20261210.685.2~sparky9~0 (2026-12-10)
+  * As sparky-stereo-look-kubabbar-glass-9 20261210.685.2 above, for the menu bar layout and its defaults.
+
 sparky-stereo-look-kubabbar-glass-9 20261210.685.1~sparky9~0 (2026-12-10)
   * The default layout makes each panel translucent (queue row 685; Daniel, 2026-11-18: "the taskbar is not transparent
     enought"): the look had no layout of its own, so Plasma took KDE's Breeze layout through its fallback, whose panel

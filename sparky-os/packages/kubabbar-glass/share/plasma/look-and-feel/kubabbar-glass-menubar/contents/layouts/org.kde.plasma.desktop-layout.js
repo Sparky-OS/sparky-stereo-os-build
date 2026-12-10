@@ -34,10 +34,8 @@ tasks.writeConfig("launchers", ["applications:sparky-aptus-stereo-appcenter.desk
 dock.addWidget("org.kde.plasma.marginsseparator")
 dock.addWidget("org.kde.plasma.trash")
 
-var desktops = desktopsForActivity(currentActivity())
-for (var i = 0; i < desktops.length; i++) {
-    desktops[i].wallpaperPlugin = "org.kde.image"
-}
+// The desktops' type and icons are the look's defaults' ([Desktop][org.kde.plasma.desktop]), which Plasma's shell gives
+// every desktop it creates: this layout names none.
 
 // Plasma does not apply KWin effect keys from a Look and Feel, so the layout turns Magic Lamp on and Squash off in kwinrc;
 // KWin reloads its effects when the file changes. kubabbar-glass-minimize squash goes back.
