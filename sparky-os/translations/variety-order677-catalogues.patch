@@ -1,0 +1,338 @@
+Description: Stereo Variety's catalogues for rows 677, 676 and 980
+ The new notices (downloads held on a metered connection, the Plasma wallpaper type offer, the wallpaper type change
+ failure) in pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW, and the template; pt_BR's "Change wallpaper every " read
+ "Troque o papel de parede todo dia" (every day, before a number and a unit) and becomes "... a cada "; zh_TW gains the
+ interval label and the "Filtering too strict?" notice it lacked. The other seven languages' interval label was read and
+ is right. Translations are the edition's drafts. Made by the lane's rig/catalogues.py on the published patched tree.
+Author: Daniel Ramos (Capitain Jack)
+Forwarded: not-needed
+Last-Update: 2026-12-09
+---
+diff -ruN a/po/de.po b/po/de.po
+--- a/po/de.po	2026-12-09 20:46:18.962339525 -0300
++++ b/po/de.po	2026-12-09 20:46:34.849597901 -0300
+@@ -2339,3 +2339,27 @@
+ 
+ msgid "Wikimedia Commons Stereo Photos"
+ msgstr "Stereofotos von Wikimedia Commons"
++
++msgid "Downloads held"
++msgstr "Downloads angehalten"
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr "Die Verbindung ist getaktet, daher lädt Variety nichts herunter. Das Hintergrundbild wechselt weiter mit Bildern aus Ihren Ordnern und den bereits gespeicherten (Downloaded, Fetched, Favorites). Die Downloads beginnen von selbst wieder, sobald die Verbindung nicht mehr getaktet ist."
++
++msgid "Wallpaper type"
++msgstr "Hintergrundbildtyp"
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety kann das Hintergrundbild nur dort wechseln, wo der Hintergrundbildtyp %(image)s ist, und der Hintergrundbildtyp dieser Arbeitsfläche ist %(current)s."
++
++#, python-format
++msgid "Use %s"
++msgstr "%s verwenden"
++
++#, python-format
++msgid "Keep %s"
++msgstr "%s behalten"
++
++msgid "The wallpaper type could not be changed."
++msgstr "Der Hintergrundbildtyp konnte nicht geändert werden."
+diff -ruN a/po/es.po b/po/es.po
+--- a/po/es.po	2026-12-09 20:46:18.963667756 -0300
++++ b/po/es.po	2026-12-09 20:46:34.851580752 -0300
+@@ -2215,3 +2215,27 @@
+ 
+ msgid "Wikimedia Commons Stereo Photos"
+ msgstr "Fotos estéreo de Wikimedia Commons"
++
++msgid "Downloads held"
++msgstr "Descargas en pausa"
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr "La conexión es de uso medido, así que Variety no descarga nada. El fondo de pantalla sigue cambiando con imágenes de sus carpetas y de las ya guardadas (Downloaded, Fetched, Favorites). Las descargas vuelven a empezar por sí solas cuando la conexión deja de ser de uso medido."
++
++msgid "Wallpaper type"
++msgstr "Tipo de fondo de pantalla"
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety solo puede cambiar el fondo de pantalla donde el tipo de fondo de pantalla es %(image)s, y el tipo de fondo de pantalla de este escritorio es %(current)s."
++
++#, python-format
++msgid "Use %s"
++msgstr "Usar %s"
++
++#, python-format
++msgid "Keep %s"
++msgstr "Mantener %s"
++
++msgid "The wallpaper type could not be changed."
++msgstr "No se pudo cambiar el tipo de fondo de pantalla."
+diff -ruN a/po/fr.po b/po/fr.po
+--- a/po/fr.po	2026-12-09 20:46:18.853570498 -0300
++++ b/po/fr.po	2026-12-09 20:46:34.847540339 -0300
+@@ -2047,3 +2047,27 @@
+ #, python-format
+ msgid "Author: %s (%s)"
+ msgstr "Auteur : %s (%s)"
++
++msgid "Downloads held"
++msgstr "Téléchargements suspendus"
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr "La connexion est limitée, donc Variety ne télécharge rien. Le fond d'écran continue de changer avec les images de vos dossiers et celles déjà enregistrées (Downloaded, Fetched, Favorites). Les téléchargements reprennent d'eux-mêmes quand la connexion n'est plus limitée."
++
++msgid "Wallpaper type"
++msgstr "Type de fond d'écran"
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety ne peut changer le fond d'écran que là où le type de fond d'écran est %(image)s, et le type de fond d'écran de ce bureau est %(current)s."
++
++#, python-format
++msgid "Use %s"
++msgstr "Utiliser %s"
++
++#, python-format
++msgid "Keep %s"
++msgstr "Garder %s"
++
++msgid "The wallpaper type could not be changed."
++msgstr "Le type de fond d'écran n'a pas pu être changé."
+diff -ruN a/po/ja.po b/po/ja.po
+--- a/po/ja.po	2026-12-09 20:46:18.853760059 -0300
++++ b/po/ja.po	2026-12-09 20:46:34.853767225 -0300
+@@ -1891,3 +1891,27 @@
+ #, python-format
+ msgid "Author: %s (%s)"
+ msgstr "作者: %s (%s)"
++
++msgid "Downloads held"
++msgstr "ダウンロードを保留中"
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr "従量制課金接続のため、Variety は何もダウンロードしません。壁紙はフォルダー内の画像と保存済みの画像 (Downloaded, Fetched, Favorites) で引き続き変わります。従量制課金接続でなくなると、ダウンロードは自動的に再開します。"
++
++msgid "Wallpaper type"
++msgstr "壁紙の種類"
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety が壁紙を変更できるのは壁紙の種類が %(image)s の場合だけで、このデスクトップの壁紙の種類は %(current)s です。"
++
++#, python-format
++msgid "Use %s"
++msgstr "%s を使う"
++
++#, python-format
++msgid "Keep %s"
++msgstr "%s のままにする"
++
++msgid "The wallpaper type could not be changed."
++msgstr "壁紙の種類を変更できませんでした。"
+diff -ruN a/po/ko.po b/po/ko.po
+--- a/po/ko.po	2026-12-09 20:46:18.853926030 -0300
++++ b/po/ko.po	2026-12-09 20:46:34.855455094 -0300
+@@ -1899,3 +1899,27 @@
+ #, python-format
+ msgid "Author: %s (%s)"
+ msgstr "저자: %s (%s)"
++
++msgid "Downloads held"
++msgstr "다운로드 보류"
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr "종량제 연결이므로 Variety는 아무것도 다운로드하지 않습니다. 배경화면은 폴더의 그림과 이미 저장된 그림(Downloaded, Fetched, Favorites)으로 계속 바뀝니다. 연결이 더 이상 종량제가 아니면 다운로드가 저절로 다시 시작됩니다."
++
++msgid "Wallpaper type"
++msgstr "배경화면 종류"
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety는 배경화면 종류가 %(image)s인 곳에서만 배경화면을 바꿀 수 있으며, 이 데스크톱의 배경화면 종류는 %(current)s입니다."
++
++#, python-format
++msgid "Use %s"
++msgstr "%s 사용"
++
++#, python-format
++msgid "Keep %s"
++msgstr "%s 유지"
++
++msgid "The wallpaper type could not be changed."
++msgstr "배경화면 종류를 바꾸지 못했습니다."
+diff -ruN a/po/pl.po b/po/pl.po
+--- a/po/pl.po	2026-12-09 20:46:18.854100391 -0300
++++ b/po/pl.po	2026-12-09 20:46:34.841422539 -0300
+@@ -1920,3 +1920,27 @@
+ #, python-format
+ msgid "Author: %s (%s)"
+ msgstr "Autor: %s (%s)"
++
++msgid "Downloads held"
++msgstr "Pobieranie wstrzymane"
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr "Połączenie jest taryfowe, więc Variety niczego nie pobiera. Tapeta nadal się zmienia, korzystając z obrazów z Twoich folderów i tych już zapisanych (Downloaded, Fetched, Favorites). Pobieranie wznowi się samo, gdy połączenie przestanie być taryfowe."
++
++msgid "Wallpaper type"
++msgstr "Typ tapety"
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety może zmieniać tapetę tylko tam, gdzie typ tapety to %(image)s, a typ tapety tego pulpitu to %(current)s."
++
++#, python-format
++msgid "Use %s"
++msgstr "Użyj: %s"
++
++#, python-format
++msgid "Keep %s"
++msgstr "Zachowaj: %s"
++
++msgid "The wallpaper type could not be changed."
++msgstr "Nie udało się zmienić typu tapety."
+diff -ruN a/po/pt_BR.po b/po/pt_BR.po
+--- a/po/pt_BR.po	2026-12-09 20:46:18.854284122 -0300
++++ b/po/pt_BR.po	2026-12-09 20:46:34.845537908 -0300
+@@ -1231,7 +1231,7 @@
+ 
+ #: ../data/ui/PreferencesVarietyDialog.ui:236
+ msgid "Change wallpaper every "
+-msgstr "Troque o papel de parede todo dia"
++msgstr "Troque o papel de parede a cada "
+ 
+ #: ../data/ui/PreferencesVarietyDialog.ui:257
+ #: ../data/ui/PreferencesVarietyDialog.ui:258
+@@ -2033,3 +2033,27 @@
+ #, python-format
+ msgid "Author: %s (%s)"
+ msgstr "Autor: %s (%s)"
++
++msgid "Downloads held"
++msgstr "Downloads em espera"
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr "A conexão é limitada, então o Variety não baixa nada. O papel de parede continua mudando com imagens das suas pastas e das que já foram salvas (Downloaded, Fetched, Favorites). Os downloads voltam sozinhos quando a conexão deixar de ser limitada."
++
++msgid "Wallpaper type"
++msgstr "Tipo de papel de parede"
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr "O Variety só consegue trocar o papel de parede onde o tipo de papel de parede é %(image)s, e o tipo de papel de parede desta área de trabalho é %(current)s."
++
++#, python-format
++msgid "Use %s"
++msgstr "Usar %s"
++
++#, python-format
++msgid "Keep %s"
++msgstr "Manter %s"
++
++msgid "The wallpaper type could not be changed."
++msgstr "Não foi possível mudar o tipo de papel de parede."
+diff -ruN a/po/variety.pot b/po/variety.pot
+--- a/po/variety.pot	2026-12-09 20:46:18.854467673 -0300
++++ b/po/variety.pot	2026-12-09 20:46:34.859076705 -0300
+@@ -1989,3 +1989,27 @@
+ #, python-format
+ msgid "Author: %s (%s)"
+ msgstr ""
++
++msgid "Downloads held"
++msgstr ""
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr ""
++
++msgid "Wallpaper type"
++msgstr ""
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr ""
++
++#, python-format
++msgid "Use %s"
++msgstr ""
++
++#, python-format
++msgid "Keep %s"
++msgstr ""
++
++msgid "The wallpaper type could not be changed."
++msgstr ""
+diff -ruN a/po/zh_CN.po b/po/zh_CN.po
+--- a/po/zh_CN.po	2026-12-09 20:46:18.854634884 -0300
++++ b/po/zh_CN.po	2026-12-09 20:46:34.857231944 -0300
+@@ -1826,3 +1826,27 @@
+ #, python-format
+ msgid "Author: %s (%s)"
+ msgstr "作者：%s (%s)"
++
++msgid "Downloads held"
++msgstr "下载已暂停"
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr "当前为按流量计费的连接，因此 Variety 不下载任何内容。壁纸会继续使用您文件夹中的图片和已保存的图片（Downloaded、Fetched、Favorites）更换。连接不再按流量计费时，下载会自动恢复。"
++
++msgid "Wallpaper type"
++msgstr "壁纸类型"
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety 只能在壁纸类型为 %(image)s 的地方更换壁纸，而此桌面的壁纸类型为 %(current)s。"
++
++#, python-format
++msgid "Use %s"
++msgstr "使用 %s"
++
++#, python-format
++msgid "Keep %s"
++msgstr "保留 %s"
++
++msgid "The wallpaper type could not be changed."
++msgstr "无法更改壁纸类型。"
+diff -ruN a/po/zh_TW.po b/po/zh_TW.po
+--- a/po/zh_TW.po	2026-12-09 20:46:18.854748015 -0300
++++ b/po/zh_TW.po	2026-12-09 20:46:34.857524696 -0300
+@@ -23,3 +23,36 @@
+ #, python-format
+ msgid "Author: %s (%s)"
+ msgstr "作者：%s (%s)"
++
++msgid "Downloads held"
++msgstr "下載已暫停"
++
++msgid "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again by themselves when the connection is no longer metered."
++msgstr "目前為計量付費連線，因此 Variety 不會下載任何內容。桌布會繼續使用您資料夾中的圖片和已儲存的圖片（Downloaded、Fetched、Favorites）更換。連線不再計量付費時，下載會自動恢復。"
++
++msgid "Wallpaper type"
++msgstr "桌布類型"
++
++#, python-format
++msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety 只能在桌布類型為 %(image)s 的地方更換桌布，而此桌面的桌布類型為 %(current)s。"
++
++#, python-format
++msgid "Use %s"
++msgstr "使用 %s"
++
++#, python-format
++msgid "Keep %s"
++msgstr "保留 %s"
++
++msgid "The wallpaper type could not be changed."
++msgstr "無法變更桌布類型。"
++
++msgid "Change wallpaper every "
++msgstr "更換桌布，每隔 "
++
++msgid "Filtering too strict?"
++msgstr "篩選條件太嚴格？"
++
++msgid "Variety is finding too few images that match your image filtering criteria. Please check if the settings in \"Filtering\" are correct."
++msgstr "Variety 找到的符合您圖片篩選條件的圖片太少。請檢查「篩選」中的設定是否正確。"

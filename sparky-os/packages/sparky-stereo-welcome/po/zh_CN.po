@@ -84,8 +84,8 @@ msgid "A Wallpaper That Changes by Itself"
 msgstr "自动更换的壁纸"
 
 msgctxt "@info:usagetip"
-msgid "Stereo Variety changes the wallpaper by itself while it runs, every five minutes. Open it with the button below: the first time, it greets you and asks whether it may use the internet, and from then on it starts at every login.<nl/><nl/>It shows the pictures of the sources ticked in its Preferences. At first only folders on this computer are ticked; an online source downloads only once you tick it. Variety does not tell a metered connection from any other, so on a metered connection keep the online sources unticked.<nl/><nl/>To keep the picture you have, untick “Change wallpaper every” in its Preferences. To stop Variety, untick “Start Variety when the computer starts” there too: it does not start again at the next login."
-msgstr "Stereo Variety 运行时会每五分钟自动更换一次壁纸。请用下面的按钮打开它：第一次打开时，它会向您问好并询问能否使用互联网，此后每次登录都会自动启动。<nl/><nl/>它显示其“首选项”中已勾选的来源里的图片。一开始只勾选了这台计算机上的文件夹；在线来源只有在您勾选后才会下载。Variety 不会区分按流量计费的连接和其他连接，所以在按流量计费的连接上，请让在线来源保持未勾选。<nl/><nl/>要保留当前的图片，请在“首选项”中取消勾选“切换壁纸每”。要停止 Variety，也请在那里取消勾选“启动时同时启动Variety”：下次登录时它就不会再启动。"
+msgid "Stereo Variety changes the wallpaper by itself, every three minutes, and starts by itself at every login. The first time, it asks nothing: its online sources are already ticked in its Preferences, beside the folders of this computer where wallpapers are kept.<nl/><nl/>On a metered connection it downloads nothing: it keeps changing with the pictures of this computer and the ones it already saved, and downloads again by itself once the connection is no longer metered.<nl/><nl/>To keep the picture you have, untick “Change wallpaper every” in its Preferences. To stop Variety, untick “Start Variety when the computer starts” there too: it does not start again at the next login."
+msgstr "Stereo Variety 每三分钟自动更换一次壁纸，并在每次登录时自动启动。第一次启动时它不会询问任何问题：它的在线来源已在其“首选项”中勾选，与这台计算机上存放壁纸的文件夹并列。<nl/><nl/>在按流量计费的连接上，它不下载任何内容：它会继续使用这台计算机上的图片和已保存的图片更换壁纸，连接不再按流量计费时会自动恢复下载。<nl/><nl/>要保留当前的图片，请在“首选项”中取消勾选“切换壁纸每”。要停止 Variety，也请在那里取消勾选“启动时同时启动Variety”：下次登录时它就不会再启动。"
 
 msgctxt "@action:button"
 msgid "Open Variety's Preferences"

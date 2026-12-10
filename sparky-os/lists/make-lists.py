@@ -149,6 +149,11 @@ group('image', 'On the image from first boot (our stereo programs everyone uses)
     # keeps the system's wallpapers (Daniel, 2026-11-16: "we want those formulas and/or videos to be the very first to ship
     # with the distro, already baked into the default folders for devs (for now) and users (latter)"; queue row 635)
     'sparky-stereo-video-wallpapers',
+    # the desktop's own wallpaper type, Stereo Image (org.sparky.stereoimage): a flat picture as on Plasma's Image, a pair
+    # in 3D on a 3D screen and as its left view on a 2D one. It was on no list until 2026-12-10, so no image had it and
+    # every pair on the desktop showed as two half pictures (queue rows 676 and 677); sparky-stereo-look Depends on it too,
+    # because its layout gives a new account this type and moves a desktop on Plasma's Image to it once
+    'plasma-wallpaper-stereo-image',
 ])
 
 # 1b. Film and visual effects: the studios' own open projects (Daniel, 2026-10-14: "follow those that have repos, orgs

@@ -1,4 +1,7 @@
-20261210.1~sparky9~0 (2026-12-10)
+20261210.679.1~sparky9~0 (2026-12-10)
+  * One generation of two lanes' changes, both built on 20261207.1~sparky9~0: 20261210.677.1 of queue rows 676 and
+    677 (build main 9d6f9cdf5; its entries follow below) and 20261210.1 of queue rows 679 and 680 (never published;
+    its changes are the entries of this version), merged with a merge commit of build main into the rows' branch.
   * Links and web pages open in the Stereo Browser, .torrent files and magnet links in qBittorrent (queue rows 679 and
     680; Daniel, 2026-11-18: "we default to stereo browser"; "qbittorrent instead of the kde tool for it, so that's our
     default as well"): x-scheme-handler/http and https, text/html and application/xhtml+xml name
@@ -18,6 +21,29 @@
   * The panel pins the Stereo Browser where it pinned firefox.desktop, and no longer pins steam.desktop: neither program
     is on the image (firefox-esr's entry is firefox-esr.desktop; Steam comes with the gamer role), and both pins showed
     the "unknown" icon on a new account.
+
+20261210.677.1~sparky9~0 (2026-12-10)
+  * The move once per account leaves panels: Plasma keeps a wallpaperplugin key for a panel too (formfactor 2 or 3,
+    on a screen edge), and 20261210.677 moved a panel's key along with the desktop's (no wallpaper is drawn there, but
+    it is not the person's desktop). Found by the lane's account rows; the move's test has the panel as Plasma writes it.
+
+20261210.677~sparky9~0 (2026-12-10)
+  * Built on 20261207.1~sparky9~0 (build main c200b5029) by the lane of queue rows 676 and 677; the ".677" marks that
+    lane's generation.
+  * The desktop's wallpaper type is the edition's Stereo Image (org.sparky.stereoimage, plasma-wallpaper-stereo-image,
+    now a Depends): a flat picture as on Plasma's Image, a stereo pair in 3D on a 3D screen and as its left view on a 2D
+    one. The published image had no Stereo Image at all (the package was on no image list) and a new account got
+    Plasma's Image, which draws every stereo pair as two half pictures in both eyes.
+  * A new account starts on Stereo Image: the layout's desktops get it, with the global theme's default picture.
+  * A desktop still on Plasma's Image moves to Stereo Image once, at the first login after this update, before
+    plasmashell starts (/etc/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh runs
+    /usr/lib/sparky-stereo-look/first-login-wallpaper-type; the account is marked in
+    $XDG_STATE_HOME/sparky-stereo-look/wallpaper-type-v1). Every setting of the Image type goes with it (the picture, the
+    fill mode, the colour, the blur and the rest: both types read the same keys). Slideshow, Picture of the Day and
+    every other type are the person's and are left; a person who chooses Plasma's Image again after the move keeps it.
+  * A move that cannot be made (the desktop's file cannot be read or written) is kept in sparky-stereo-problems
+    (sparky-stereo-look/wallpaper-type, in the ten languages) with Repair, which makes the same move in the running
+    session through Plasma's own scripting; the desktop stays as it was meanwhile.
 
 20261207.1~sparky9~0 (2026-12-07)
   * DSD files (DSF and DFF) open in VLC Stereo, which plays them since +stereo3d30 (FFmpeg's DSD decoders through its

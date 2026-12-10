@@ -1,0 +1,13 @@
+plasma-stereo-wallpaper (0.1.1-3) unstable; urgency=medium
+
+  * Stereo Image finds a wallpaper package's pair at any size and reads Stereo Variety's layout word (rows 677,
+    676 and 980, continuation 2), patch plasma-stereo-wallpaper-order677.patch, branch order677 of
+    Sparky-OS/plasma-stereo-wallpaper:
+    - a package's picture leads to the pair among contents/stereo/*.pns whose view is nearest the screen, by Plasma's
+      own rule for a package's pictures (packagefinder.cpp by Paolo Capriotti and Fushan Wen); the edition's
+      packages, which ship one 7680x2160 pair, show in 3D at every screen size;
+    - a picture with no mark of its own gets Stereo Variety's word (Xmp.variety.stereo in the file, or its sidecar
+      .metadata.json), applied by the stereo layer only where the file has no mark: a cross-eye pair keeps its eyes,
+      and a 2D screen gets its left view;
+    - a C++ QML module (org.sparky.wallpapers.stereoimage) with its unit test, so the package is architecture
+      dependent and builds with Qt 6 and libstereo-policy.

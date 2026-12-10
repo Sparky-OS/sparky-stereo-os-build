@@ -6,6 +6,8 @@
 # lists, or an integration. On 2026-10-31 our browser, Marble and the KDAB demonstrator were in the
 # repository and in no list, so no image or task installed them (Daniel: "are you kidding we're not
 # shipping our stereo software?").
+# A Plasma wallpaper type counts as a program too: it has no desktop entry, so until 2026-12-10 this check never saw one,
+# and the edition's own Stereo Image (plasma-wallpaper-stereo-image) was on no list and on no image (queue rows 676, 677).
 # Usage: check-programs-placed.py [--metas <make-meta.py output dir>] [--image <the image's dpkg -l>] <repository Contents files>...
 # Placed: what the image installs (its dpkg -l, dependencies included), the KDE edition's base names, what any meta or
 # task names, the lists, roles.tsv, integrations.tsv, and
@@ -64,6 +66,11 @@ def placed(meta_dir=None, image=None):
             have |= set(l.rstrip('\n').split('\t')[:2])
     return have
 
+def is_wallpaper_type(file):
+    # a Plasma wallpaper plugin's package: usr/share/plasma/wallpapers/<plugin id>/metadata.json
+    parts = file.split('/')
+    return len(parts) == 6 and parts[:4] == ['usr', 'share', 'plasma', 'wallpapers'] and parts[5] == 'metadata.json'
+
 def programs(paths):
     found = {}
     for path in paths:
@@ -74,7 +81,7 @@ def programs(paths):
                 if len(parts) != 2:
                     continue
                 file, owners = parts
-                if file.startswith('usr/share/applications/') and file.endswith('.desktop'):
+                if (file.startswith('usr/share/applications/') and file.endswith('.desktop')) or is_wallpaper_type(file):
                     for o in owners.split(','):
                         found.setdefault(o.rsplit('/', 1)[-1], file)
     return found

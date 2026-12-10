@@ -1,0 +1,591 @@
+Description: Find a package's pair at any size and read Stereo Variety's layout word
+ A package's flat picture led to its stereo pair only when a pair of exactly twice its width existed, so the
+ edition's wallpaper packages, which ship one 7680x2160 pair, showed flat on every screen but 3840x2160. The pair is
+ now chosen among contents/stereo/*.pns by Plasma's own rule for a package's pictures (plasma-workspace
+ wallpapers/image/plugin/finder/packagefinder.cpp, distance() and resSize(), by Paolo Capriotti and Fushan Wen),
+ applied to each pair's view (half its width).
+ .
+ A picture with no mark of its own gets Stereo Variety's layout word, Xmp.variety.stereo in the file's XMP (JPEG APP1,
+ PNG iTXt) or the "stereo" key of the sidecar FILE.metadata.json Variety writes when it cannot write into the file,
+ read with the stereo layer's vocabulary (stereo_policy_read_mark of libstereo-policy) and given to StereoPicture as
+ its packing; the layer applies it only where the file has no mark of its own (sTER, the JPS descriptor and MPO still
+ decide). Both are the C++ QML module org.sparky.wallpapers.stereoimage, with its unit test (ctest).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/plasma-stereo-wallpaper/tree/order677
+Forwarded: not-needed
+Last-Update: 2026-12-10
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 89473d6..1f76e68 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -5,8 +5,31 @@ find_package(ECM 6.0 REQUIRED NO_MODULE)
+ set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+ include(KDEInstallDirs6)
+ include(KDECMakeSettings)
++include(KDECompilerSettings NO_POLICY_SCOPE)
++include(ECMQmlModule)
++find_package(Qt6 6.8 REQUIRED COMPONENTS Core Qml Test)
+ find_package(Plasma REQUIRED)
+ find_package(KF6I18n REQUIRED)
++find_package(PkgConfig REQUIRED)
++# the stereo layer's mark words (stereo_policy_read_mark), so Stereo Variety's word means what it means everywhere
++pkg_check_modules(StereoPolicy REQUIRED IMPORTED_TARGET stereo-policy>=1.14.0)
+ plasma_install_package(package org.sparky.stereoimage wallpapers wallpaper)
+ # The wallpaper's own messages, in the nine languages (catalog plasma_wallpaper_org.sparky.stereoimage).
+ ki18n_install(po)
++
++# org.sparky.wallpapers.stereoimage: the pair of a package's picture at any size, and Stereo Variety's layout word of a file
++add_library(stereofilescore STATIC src/stereofilescore.cpp)
++set_target_properties(stereofilescore PROPERTIES POSITION_INDEPENDENT_CODE ON)
++target_include_directories(stereofilescore PUBLIC src)
++target_link_libraries(stereofilescore PUBLIC Qt6::Core)
++ecm_add_qml_module(stereoimageplugin URI "org.sparky.wallpapers.stereoimage" GENERATE_PLUGIN_SOURCE DEPENDENCIES QtQml)
++target_sources(stereoimageplugin PRIVATE src/stereofiles.cpp src/stereofiles.h)
++target_link_libraries(stereoimageplugin PRIVATE stereofilescore Qt6::Qml PkgConfig::StereoPolicy)
++ecm_finalize_qml_module(stereoimageplugin DESTINATION ${KDE_INSTALL_QMLDIR})
++
++if(BUILD_TESTING)
++    enable_testing()
++    add_executable(stereofilestest autotests/stereofilestest.cpp)
++    target_link_libraries(stereofilestest PRIVATE stereofilescore Qt6::Test)
++    add_test(NAME stereofiles COMMAND stereofilestest)
++endif()
+diff --git a/README.md b/README.md
+index e84c9bd..a5edd37 100644
+--- a/README.md
++++ b/README.md
+@@ -8,7 +8,10 @@ A pair gets its own surface below the desktop's, declared full side by side, lef
+ On a 2D screen the pair's left view is drawn and nothing is declared.
+ An ordinary picture is drawn by the same image item as the Image wallpaper, so for it nothing changes.
+ 
+-The picture of a wallpaper package comes from `contents/images/<w>x<h>.<ext>` as in every Plasma wallpaper; its stereo pair, when the package has one, sits beside it as `contents/stereo/<2w>x<h>.pns` (the shape of the edition's own stereo wallpapers).
++The picture of a wallpaper package comes from `contents/images/<w>x<h>.<ext>` as in every Plasma wallpaper; its stereo pairs, when the package has them, sit beside it as `contents/stereo/<2w>x<h>.pns` (the shape of the edition's own stereo wallpapers), one or many, at any size.
++Of a package's pairs the one whose view (half the pair's width) is nearest the screen is shown, by the rule Plasma's Image wallpaper uses to choose a package's picture (plasma-workspace, `wallpapers/image/plugin/finder/packagefinder.cpp`, `distance()` and `resSize()`, by Paolo Capriotti and Fushan Wen): the aspect first, then the width, a smaller picture counted twice; Stereo KWin scales it once, at the output.
++A picture that carries no mark of its own gets Stereo Variety's layout word, `Xmp.variety.stereo` in the file's XMP (a JPEG's APP1, a PNG's iTXt) or, when Variety could not write into the file, the `stereo` key of its `<file>.metadata.json`; the word is read with the stereo layer's own vocabulary (`stereo_policy_read_mark`), and the layer applies it only where the file has no mark (the PNG `sTER` chunk, the JPS descriptor and MPO decide first).
++Both are the small C++ module `org.sparky.wallpapers.stereoimage` (`src/`), tested by `autotests/stereofilestest.cpp` (`ctest`).
+ Pictures chosen as files (`.mpo`, `.jps`, `.pns`, a marked `.jpg` or `.png`) are their own source.
+ The configuration page, the slideshow folders, the fill modes and the colour are the Image wallpaper's; "Scaled and cropped" fills the area with each view, the other modes fit each view inside it.
+ 
+@@ -22,7 +25,7 @@ cmake --build build
+ cmake --install build
+ ```
+ 
+-Needs extra-cmake-modules and libplasma's CMake macros to build; at run time plasma-workspace (the `org.kde.plasma.wallpapers.image` module), libstereo-layer 1.4.2 or later (the `stereo` and `pictureSize` properties of `StereoPicture`), and the edition's KImageFormats for MPO, JPS and PNS.
++Needs extra-cmake-modules, Qt 6 (Core, Qml, Test), libplasma's CMake macros and libstereo-policy 1.14 or later (pkg-config `stereo-policy`) to build; at run time plasma-workspace (the `org.kde.plasma.wallpapers.image` module), libstereo-layer 1.4.2 or later (the `stereo` and `pictureSize` properties of `StereoPicture`), and the edition's KImageFormats for MPO, JPS and PNS.
+ 
+ ## Where this comes from
+ 
+diff --git a/autotests/stereofilestest.cpp b/autotests/stereofilestest.cpp
+new file mode 100644
+index 0000000..b68ec2a
+--- /dev/null
++++ b/autotests/stereofilestest.cpp
+@@ -0,0 +1,160 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#include "stereofilescore.h"
++
++#include <QDir>
++#include <QFile>
++#include <QTemporaryDir>
++#include <QTest>
++#include <QtEndian>
++
++class StereoFilesTest : public QObject
++{
++    Q_OBJECT
++
++    QTemporaryDir m_dir;
++
++    QString touch(const QString &relative, const QByteArray &data = QByteArray("x"))
++    {
++        const QString path = m_dir.filePath(relative);
++        QDir().mkpath(QFileInfo(path).path());
++        QFile f(path);
++        if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size()) {
++            qFatal("cannot write %s", qPrintable(path));
++        }
++        return path;
++    }
++
++    static QByteArray xmp(const QString &body)
++    {
++        return QStringLiteral("<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\">"
++                              "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">%1</rdf:RDF></x:xmpmeta>"
++                              "<?xpacket end=\"w\"?>")
++            .arg(body)
++            .toUtf8();
++    }
++
++    static QByteArray jpegWithApp1(const QByteArray &packet)
++    {
++        QByteArray app0 = QByteArray("\xff\xe0", 2);
++        const QByteArray jfif("JFIF\0\x01\x01\0\0\x01\0\x01\0\0", 14);
++        app0 += QByteArray(1, '\0');
++        app0 += char(2 + jfif.size());
++        app0 += jfif;
++        const QByteArray payload = QByteArray("http://ns.adobe.com/xap/1.0/", 29) + packet;
++        QByteArray app1("\xff\xe1", 2);
++        char length[2];
++        qToBigEndian<quint16>(quint16(2 + payload.size()), length);
++        app1 += QByteArray(length, 2) + payload;
++        return QByteArray("\xff\xd8", 2) + app0 + app1 + QByteArray("\xff\xda\0\x02\xff\xd9", 6);
++    }
++
++    static QByteArray pngChunk(const QByteArray &type, const QByteArray &data)
++    {
++        char length[4];
++        qToBigEndian<quint32>(quint32(data.size()), length);
++        return QByteArray(length, 4) + type + data + QByteArray(4, '\0');
++    }
++
++    static QByteArray pngWithItxt(const QByteArray &packet)
++    {
++        const QByteArray itxt = QByteArray("XML:com.adobe.xmp\0\0\0\0\0", 22) + packet;
++        return QByteArray("\x89PNG\r\n\x1a\n", 8) + pngChunk("IHDR", QByteArray(13, '\0')) + pngChunk("iTXt", itxt)
++            + pngChunk("IDAT", QByteArray(4, '\0')) + pngChunk("IEND", QByteArray());
++    }
++
++private Q_SLOTS:
++    void initTestCase()
++    {
++        QVERIFY(m_dir.isValid());
++    }
++
++    // Plasma's own choice among a package's pictures, applied to each pair's view (half the pair's width)
++    void pairAtAnySize_data()
++    {
++        QTest::addColumn<QStringList>("pairs");
++        QTest::addColumn<QString>("picture");
++        QTest::addColumn<QSize>("target");
++        QTest::addColumn<QString>("expected");
++
++        const QStringList one{QStringLiteral("7680x2160.pns")};
++        const QStringList many{QStringLiteral("3840x1080.pns"), QStringLiteral("5120x1440.pns"), QStringLiteral("7680x2160.pns"),
++                               QStringLiteral("2732x768.pns"), QStringLiteral("notasize.pns"), QStringLiteral("3841x1080.pns")};
++        // the edition's packages ship one pair: every screen size finds it (before, only 3840x2160 pictures did)
++        QTest::newRow("one pair, 1920x1080 picture") << one << QStringLiteral("images/1920x1080.png") << QSize(1920, 1080) << QStringLiteral("7680x2160.pns");
++        QTest::newRow("one pair, 1280x720 picture") << one << QStringLiteral("images/1280x720.png") << QSize(1366, 768) << QStringLiteral("7680x2160.pns");
++        QTest::newRow("one pair, dark picture") << one << QStringLiteral("images_dark/1920x1080.png") << QSize(1920, 1080) << QStringLiteral("7680x2160.pns");
++        // several pairs: the view nearest the screen, larger before smaller, aspect first
++        QTest::newRow("many, full HD screen") << many << QStringLiteral("images/1920x1080.png") << QSize(1920, 1080) << QStringLiteral("3840x1080.pns");
++        QTest::newRow("many, 1366x768 screen") << many << QStringLiteral("images/1366x768.png") << QSize(1366, 768) << QStringLiteral("2732x768.pns");
++        QTest::newRow("many, 2560x1440 screen") << many << QStringLiteral("images/2560x1440.png") << QSize(2560, 1440) << QStringLiteral("5120x1440.pns");
++        QTest::newRow("many, 4K screen") << many << QStringLiteral("images/3840x2160.png") << QSize(3840, 2160) << QStringLiteral("7680x2160.pns");
++        QTest::newRow("many, no size given") << many << QStringLiteral("images/1920x1080.png") << QSize() << QStringLiteral("3840x1080.pns");
++        QTest::newRow("no pair") << QStringList() << QStringLiteral("images/1920x1080.png") << QSize(1920, 1080) << QString();
++        QTest::newRow("not in a package") << one << QStringLiteral("loose/1920x1080.png") << QSize(1920, 1080) << QString();
++    }
++    void pairAtAnySize()
++    {
++        QFETCH(QStringList, pairs);
++        QFETCH(QString, picture);
++        QFETCH(QSize, target);
++        QFETCH(QString, expected);
++        const QString package = QStringLiteral("pkg-%1").arg(QTest::currentDataTag()).replace(QLatin1Char(' '), QLatin1Char('-')).remove(QLatin1Char(','));
++        for (const QString &pair : pairs) {
++            touch(package + QStringLiteral("/contents/stereo/") + pair);
++        }
++        const QString flat = picture.startsWith(QLatin1String("loose/")) ? touch(package + QLatin1Char('/') + picture)
++                                                                         : touch(package + QStringLiteral("/contents/") + picture);
++        const QString found = StereoFilesCore::pairForPackagePicture(flat, target);
++        QCOMPARE(found, expected.isEmpty() ? QString() : m_dir.filePath(package + QStringLiteral("/contents/stereo/") + expected));
++    }
++
++    void varietyMark_data()
++    {
++        QTest::addColumn<QByteArray>("data");
++        QTest::addColumn<QByteArray>("sidecar");
++        QTest::addColumn<QString>("word");
++        QTest::addColumn<QString>("from");
++
++        const QString attribute = QStringLiteral("<rdf:Description rdf:about=\"\" xmlns:variety=\"https://launchpad.net/variety/\" variety:stereo=\"%1\"/>");
++        const QString element = QStringLiteral("<rdf:Description rdf:about=\"\" xmlns:v=\"https://launchpad.net/variety/\"><v:stereo>%1</v:stereo></rdf:Description>");
++        const QString other = QStringLiteral("<rdf:Description rdf:about=\"\" xmlns:o=\"https://example.org/other/\" o:stereo=\"sideBySideLeftFirst\"/>");
++        QTest::newRow("JPEG, attribute") << jpegWithApp1(xmp(attribute.arg(QStringLiteral("sideBySideRightFirst")))) << QByteArray()
++                                         << QStringLiteral("sideBySideRightFirst") << QStringLiteral("xmp");
++        QTest::newRow("JPEG, element") << jpegWithApp1(xmp(element.arg(QStringLiteral("topBottomLeftFirst")))) << QByteArray()
++                                       << QStringLiteral("topBottomLeftFirst") << QStringLiteral("xmp");
++        QTest::newRow("PNG, iTXt") << pngWithItxt(xmp(attribute.arg(QStringLiteral("sideBySideLeftFirst")))) << QByteArray()
++                                   << QStringLiteral("sideBySideLeftFirst") << QStringLiteral("xmp");
++        // the file's own word wins over a sidecar (Variety writes the sidecar only when it cannot write into the file)
++        QTest::newRow("JPEG and sidecar") << jpegWithApp1(xmp(attribute.arg(QStringLiteral("sideBySideRightFirst"))))
++                                          << QByteArray("{\"stereo\": \"sideBySideLeftFirst\"}") << QStringLiteral("sideBySideRightFirst")
++                                          << QStringLiteral("xmp");
++        QTest::newRow("sidecar only") << jpegWithApp1(QByteArray()) << QByteArray("{\"headline\": \"x\", \"stereo\": \"sideBySideRightFirst\"}")
++                                      << QStringLiteral("sideBySideRightFirst") << QStringLiteral("sidecar");
++        QTest::newRow("another namespace") << jpegWithApp1(xmp(other)) << QByteArray() << QString() << QString();
++        QTest::newRow("no metadata") << QByteArray("\xff\xd8\xff\xd9", 4) << QByteArray() << QString() << QString();
++        QTest::newRow("sidecar without stereo") << QByteArray("\xff\xd8\xff\xd9", 4) << QByteArray("{\"headline\": \"x\"}") << QString() << QString();
++        QTest::newRow("broken sidecar") << QByteArray("\xff\xd8\xff\xd9", 4) << QByteArray("{not json") << QString() << QString();
++    }
++    void varietyMark()
++    {
++        QFETCH(QByteArray, data);
++        QFETCH(QByteArray, sidecar);
++        QFETCH(QString, word);
++        QFETCH(QString, from);
++        const QString name = QStringLiteral("marks/%1.jpg").arg(QString::fromLatin1(QTest::currentDataTag()).replace(QLatin1Char(' '), QLatin1Char('-')).remove(QLatin1Char(',')));
++        const QString file = touch(name, data);
++        if (!sidecar.isEmpty()) {
++            touch(name + QStringLiteral(".metadata.json"), sidecar);
++        }
++        const StereoFilesCore::VarietyMark mark = StereoFilesCore::varietyMark(file);
++        QCOMPARE(mark.word, word);
++        QCOMPARE(mark.from, from);
++    }
++};
++
++QTEST_GUILESS_MAIN(StereoFilesTest)
++#include "stereofilestest.moc"
+diff --git a/package/contents/ui/mediacomponent/StereoImageComponent.qml b/package/contents/ui/mediacomponent/StereoImageComponent.qml
+index 3a8cc34..4be2921 100644
+--- a/package/contents/ui/mediacomponent/StereoImageComponent.qml
++++ b/package/contents/ui/mediacomponent/StereoImageComponent.qml
+@@ -11,12 +11,14 @@ pragma ComponentBehavior: Bound
+ import QtQuick
+ import org.kde.plasma.wallpapers.image as Wallpaper
+ import org.sparky.stereo as Stereo
++import org.sparky.wallpapers.stereoimage as StereoImage
+ 
+ /**
+  * A still picture that may be a stereo pair.
+  *
+  * The shared policy (org.sparky.stereo, libstereo-layer) decides whether the file is a pair:
+- * its mark (MPO, JPS, PNG sTER, a marked JPEG), its format, and for an unmarked picture its content.
++ * its mark (MPO, JPS, PNG sTER, a marked JPEG), then Stereo Variety's layout word, its format, and for an unmarked
++ * picture its content.
+  * A pair gets its own surface below the desktop, declared full side by side, on a screen that shows two eyes;
+  * on a 2D screen it draws its left view and declares nothing. Icons and widgets stay on the desktop's surface.
+  * An ordinary picture is drawn by the same image item as the Image wallpaper, so nothing changes for it.
+@@ -29,17 +31,20 @@ BaseMediaComponent {
+     blurSource: blurLoader.item
+ 
+     /**
+-     * A wallpaper package ships its stereo pair beside the flat picture: contents/stereo/<2w>x<h>.pns
+-     * for contents/images/<w>x<h>.<ext>. A plain file is its own source.
++     * A wallpaper package ships its stereo pairs beside its flat pictures: contents/stereo/<2w>x<h>.pns, any number
++     * of them at any size. For a package's picture the pair whose view is nearest the screen is taken, as the Image
++     * wallpaper takes the package's picture nearest the screen. A plain file is its own source.
+      */
+     function stereoSource(source: url): url {
+-        const match = /^(.*)\/contents\/images\/(\d+)x(\d+)\.[^./]+$/.exec(source.toString());
+-        if (match) {
+-            return match[1] + "/contents/stereo/" + (2 * Number(match[2])) + "x" + match[3] + ".pns";
+-        }
+-        return source;
++        const pair = StereoImage.StereoFiles.pairForPackagePicture(source, stereoImageComponent.sourceSize);
++        return pair.toString() !== "" ? pair : source;
+     }
+ 
++    // Stereo Variety's own layout word (Xmp.variety.stereo in the file, or its sidecar file when it could not write
++    // into the file), as the layer's packing: the layer applies it only where the file has no mark of its own, so
++    // sTER, the JPS descriptor and MPO still decide.
++    readonly property var varietyMark: StereoImage.StereoFiles.varietyMark(stereoPicture.source)
++
+     Wallpaper.TransientImage {
+         id: mainImage
+         anchors.fill: parent
+@@ -55,6 +60,9 @@ BaseMediaComponent {
+         visible: stereo
+ 
+         source: stereoImageComponent.stereoSource(stereoImageComponent.source)
++        inputLayout: stereoImageComponent.varietyMark.known ? stereoImageComponent.varietyMark.layout : 0
++        inputOrder: stereoImageComponent.varietyMark.known ? stereoImageComponent.varietyMark.order : 0
++        anaglyph: stereoImageComponent.varietyMark.known ? stereoImageComponent.varietyMark.anaglyph : 0
+         // The library fits one view inside the item; "Scaled and cropped" asks for the zoom that fills it.
+         zoom: {
+             if (!stereo || stereoImageComponent.fillMode !== Image.PreserveAspectCrop
+diff --git a/src/stereofiles.cpp b/src/stereofiles.cpp
+new file mode 100644
+index 0000000..90686b4
+--- /dev/null
++++ b/src/stereofiles.cpp
+@@ -0,0 +1,37 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#include "stereofiles.h"
++
++#include <stereo-policy/stereo-policy.h>
++
++QUrl StereoFiles::pairForPackagePicture(const QUrl &picture, const QSize &target) const
++{
++    if (!picture.isLocalFile()) {
++        return {};
++    }
++    const QString pair = StereoFilesCore::pairForPackagePicture(picture.toLocalFile(), target);
++    return pair.isEmpty() ? QUrl() : QUrl::fromLocalFile(pair);
++}
++
++QVariantMap StereoFiles::varietyMark(const QUrl &file) const
++{
++    QVariantMap result{{QStringLiteral("known"), false}};
++    if (!file.isLocalFile()) {
++        return result;
++    }
++    const StereoFilesCore::VarietyMark mark = StereoFilesCore::varietyMark(file.toLocalFile());
++    int layout = STEREO_POLICY_LAYOUT_NONE;
++    int order = STEREO_POLICY_LEFT_FIRST;
++    int anaglyph = STEREO_POLICY_ANAGLYPH_NONE;
++    const bool known = !mark.word.isEmpty() && stereo_policy_read_mark(mark.word.toUtf8().constData(), &layout, &order, &anaglyph) == 1;
++    result.insert(QStringLiteral("word"), mark.word);
++    result.insert(QStringLiteral("from"), mark.from);
++    result.insert(QStringLiteral("known"), known);
++    result.insert(QStringLiteral("layout"), known ? layout : int(STEREO_POLICY_LAYOUT_NONE));
++    result.insert(QStringLiteral("order"), known ? order : int(STEREO_POLICY_LEFT_FIRST));
++    result.insert(QStringLiteral("anaglyph"), known ? anaglyph : int(STEREO_POLICY_ANAGLYPH_NONE));
++    return result;
++}
+diff --git a/src/stereofiles.h b/src/stereofiles.h
+new file mode 100644
+index 0000000..58ed70a
+--- /dev/null
++++ b/src/stereofiles.h
+@@ -0,0 +1,30 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#pragma once
++
++#include "stereofilescore.h"
++
++#include <QObject>
++#include <QQmlEngine>
++#include <QUrl>
++#include <QVariantMap>
++
++// For the wallpaper's QML: the pair of a package's picture at any size, and Stereo Variety's own layout word as the
++// stereo layer's packing, which the layer applies only where the file carries no mark of its own.
++class StereoFiles : public QObject
++{
++    Q_OBJECT
++    QML_ELEMENT
++    QML_SINGLETON
++
++public:
++    using QObject::QObject;
++
++    Q_INVOKABLE QUrl pairForPackagePicture(const QUrl &picture, const QSize &target) const;
++    // {known, word, from, layout, order, anaglyph}: layout, order and anaglyph as the stereo layer's StereoPicture
++    // inputLayout, inputOrder and anaglyph (stereo_policy_read_mark of libstereo-policy)
++    Q_INVOKABLE QVariantMap varietyMark(const QUrl &file) const;
++};
+diff --git a/src/stereofilescore.cpp b/src/stereofilescore.cpp
+new file mode 100644
+index 0000000..891dec0
+--- /dev/null
++++ b/src/stereofilescore.cpp
+@@ -0,0 +1,172 @@
++/*
++    SPDX-FileCopyrightText: 2007 Paolo Capriotti <p.capriotti@gmail.com>
++    SPDX-FileCopyrightText: 2022 Fushan Wen <qydwhotmail@gmail.com>
++    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#include "stereofilescore.h"
++
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QRegularExpression>
++#include <QXmlStreamReader>
++#include <QtEndian>
++
++#include <cmath>
++#include <limits>
++
++
++namespace
++{
++// distance() and resSize() are plasma-workspace's (wallpapers/image/plugin/finder/packagefinder.cpp, by Paolo Capriotti
++// and Fushan Wen), so a pair is chosen exactly as the Image wallpaper chooses a package's picture.
++double distance(const QSize &size, const QSize &desired)
++{
++    const double desiredAspectRatio = (desired.height() > 0) ? desired.width() / static_cast<double>(desired.height()) : 0;
++    const double candidateAspectRatio = (size.height() > 0) ? size.width() / static_cast<double>(size.height()) : std::numeric_limits<double>::max();
++
++    double delta = size.width() - desired.width();
++    delta = delta >= 0.0 ? delta : -delta * 2; // Penalize for scaling up
++
++    return std::abs(candidateAspectRatio - desiredAspectRatio) * 25000 + delta;
++}
++
++QSize resSize(QStringView str)
++{
++    const int index = str.indexOf(QLatin1Char('x'));
++
++    if (index != -1) {
++        return {str.left(index).toInt(), str.mid(index + 1).toInt()};
++    }
++
++    return {};
++}
++
++const QString varietyNamespace = QStringLiteral("https://launchpad.net/variety/");
++
++QString stereoFromXmp(const QByteArray &packet)
++{
++    QXmlStreamReader xml(packet);
++    while (!xml.atEnd()) {
++        if (xml.readNext() != QXmlStreamReader::StartElement) {
++            continue;
++        }
++        for (const QXmlStreamAttribute &attribute : xml.attributes()) {
++            if (attribute.namespaceUri() == varietyNamespace && attribute.name() == QLatin1String("stereo")) {
++                return attribute.value().toString().trimmed();
++            }
++        }
++        if (xml.namespaceUri() == varietyNamespace && xml.name() == QLatin1String("stereo")) {
++            return xml.readElementText(QXmlStreamReader::SkipChildElements).trimmed();
++        }
++    }
++    return {};
++}
++
++// The XMP packet of a JPEG (APP1 "http://ns.adobe.com/xap/1.0/\0", Adobe XMP Specification Part 3, 1.1.3) or of a PNG
++// (iTXt "XML:com.adobe.xmp", the same part, 1.1.5); exiv2, which Variety writes through, stores the PNG one uncompressed.
++QByteArray xmpPacket(const QString &file)
++{
++    QFile f(file);
++    if (!f.open(QIODevice::ReadOnly)) {
++        return {};
++    }
++    const QByteArray data = f.read(8 * 1024 * 1024);
++    static const QByteArray pngSignature("\x89PNG\r\n\x1a\n", 8);
++    if (data.startsWith("\xff\xd8")) {
++        static const QByteArray xap("http://ns.adobe.com/xap/1.0/", 29);
++        qsizetype at = 2;
++        while (at + 4 <= data.size() && uchar(data[at]) == 0xff) {
++            const uchar marker = uchar(data[at + 1]);
++            if (marker == 0xd8 || marker == 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
++                at += 2;
++                continue;
++            }
++            if (marker == 0xda || marker == 0xd9) {
++                break;
++            }
++            const int length = qFromBigEndian<quint16>(data.constData() + at + 2);
++            if (length < 2 || at + 2 + length > data.size()) {
++                break;
++            }
++            const QByteArray payload = data.mid(at + 4, length - 2);
++            if (marker == 0xe1 && payload.startsWith(xap)) {
++                return payload.mid(xap.size());
++            }
++            at += 2 + length;
++        }
++    } else if (data.startsWith(pngSignature)) {
++        qsizetype at = pngSignature.size();
++        while (at + 8 <= data.size()) {
++            const quint32 length = qFromBigEndian<quint32>(data.constData() + at);
++            const QByteArray type = data.mid(at + 4, 4);
++            if (at + 12 + qsizetype(length) > data.size() || type == "IDAT" || type == "IEND") {
++                break;
++            }
++            if (type == "iTXt") {
++                const QByteArray chunk = data.mid(at + 8, length);
++                const qsizetype keywordEnd = chunk.indexOf('\0');
++                if (keywordEnd > 0 && chunk.left(keywordEnd) == "XML:com.adobe.xmp" && keywordEnd + 2 < chunk.size()
++                    && chunk[keywordEnd + 1] == '\0') {
++                    // compression flag 0, method, then the language tag and the translated keyword, each ending in a zero
++                    qsizetype text = chunk.indexOf('\0', keywordEnd + 3);
++                    text = text < 0 ? -1 : chunk.indexOf('\0', text + 1);
++                    if (text > 0) {
++                        return chunk.mid(text + 1);
++                    }
++                }
++            }
++            at += 12 + length;
++        }
++    }
++    return {};
++}
++}
++
++QString StereoFilesCore::pairForPackagePicture(const QString &picture, const QSize &target)
++{
++    static const QRegularExpression packagePicture(QStringLiteral("^(.*)/contents/images(?:_dark)?/[^/]+$"));
++    const QRegularExpressionMatch match = packagePicture.match(picture);
++    if (!match.hasMatch()) {
++        return {};
++    }
++    const QSize tSize = target.isEmpty() ? QSize(1920, 1080) : target;
++    const QDir stereo(match.captured(1) + QStringLiteral("/contents/stereo"));
++    QString preferred;
++    double best = std::numeric_limits<double>::max();
++    const QStringList pairs = stereo.entryList({QStringLiteral("*.pns")}, QDir::Files | QDir::Readable, QDir::Name);
++    for (const QString &entry : pairs) {
++        const QSize whole = resSize(QFileInfo(entry).baseName());
++        // the name is the whole picture's size, two views side by side: each view is half of it
++        if (whole.isEmpty() || whole.width() % 2) {
++            continue;
++        }
++        const double dist = distance(QSize(whole.width() / 2, whole.height()), tSize);
++        if (preferred.isEmpty() || dist < best) {
++            preferred = entry;
++            best = dist;
++        }
++    }
++    return preferred.isEmpty() ? QString() : stereo.filePath(preferred);
++}
++
++StereoFilesCore::VarietyMark StereoFilesCore::varietyMark(const QString &file)
++{
++    const QString fromXmp = stereoFromXmp(xmpPacket(file));
++    if (!fromXmp.isEmpty()) {
++        return {fromXmp, QStringLiteral("xmp")};
++    }
++    QFile sidecar(file + QStringLiteral(".metadata.json"));
++    if (sidecar.open(QIODevice::ReadOnly)) {
++        const QJsonValue stereo = QJsonDocument::fromJson(sidecar.read(1024 * 1024)).object().value(QStringLiteral("stereo"));
++        if (stereo.isString() && !stereo.toString().trimmed().isEmpty()) {
++            return {stereo.toString().trimmed(), QStringLiteral("sidecar")};
++        }
++    }
++    return {};
++}
++
+diff --git a/src/stereofilescore.h b/src/stereofilescore.h
+new file mode 100644
+index 0000000..ce4f304
+--- /dev/null
++++ b/src/stereofilescore.h
+@@ -0,0 +1,26 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#pragma once
++
++#include <QSize>
++#include <QString>
++
++namespace StereoFilesCore
++{
++// The stereo pair of a wallpaper package for its picture contents/images/<w>x<h>.<ext> (or images_dark): among the
++// package's contents/stereo/<2w>x<h>.pns, the one whose view is nearest to target, chosen as Plasma's Image wallpaper
++// chooses among a package's pictures. Empty when the picture is not in a package or the package has no pair.
++QString pairForPackagePicture(const QString &picture, const QSize &target);
++
++// Stereo Variety's layout word for a file: Xmp.variety.stereo in the file's XMP packet (a JPEG's APP1, a PNG's
++// uncompressed iTXt "XML:com.adobe.xmp"), else the "stereo" key of the sidecar <file>.metadata.json that Variety writes
++// when it cannot write into the file. Empty when neither says.
++struct VarietyMark {
++    QString word;
++    QString from; // "xmp" or "sidecar"
++};
++VarietyMark varietyMark(const QString &file);
++}
