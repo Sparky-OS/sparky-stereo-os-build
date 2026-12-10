@@ -1,20 +1,24 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# Builds the successor of the published plasma-workspace +stereo3d14 (row 190) in which a desktop Plasma creates takes
-# the wallpaper type the global theme names (row 677, continuation 3).
+# Builds a successor of plasma-workspace in which a desktop Plasma creates takes the wallpaper type and the settings the
+# global theme names, and a named type that is not installed is said (row 677, continuations 3 and 4). The predecessor
+# and the version come from build-later-desktops.sh: LATER_VERSION, LATER_PREDECESSOR (its .dsc in /predecessor) and
+# LATER_PREDECESSOR_SHA256; the patch is overlay-later-desktops/, added after the predecessor's own series.
+# Last update 2026/12/10 (continuation 4: the type without condition, the settings, the problem said)
 set -euo pipefail
 trap 'chown -R 1000:1000 /work' EXIT
 : "${SOURCE_DATE_EPOCH:?}" "${SOURCE_DATE_RFC2822:?}"
+: "${LATER_VERSION:?}" "${LATER_PREDECESSOR:?}" "${LATER_PREDECESSOR_SHA256:?}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=4
 export DEBEMAIL=Capitain_Jack@yahoo.com DEBFULLNAME='Daniel Ramos (Capitain Jack)'
 
-version=4:6.7.4-2+stereo3d15
-descriptor=plasma-workspace_6.7.4-2+stereo3d14+lc1.dsc
-overlay=/toolkit/packages/plasma-workspace/overlay-stereo3d15
+version=$LATER_VERSION
+descriptor=$LATER_PREDECESSOR
+overlay=/toolkit/packages/plasma-workspace/overlay-later-desktops
 
 cd /work
-printf '%s  %s\n' 2e34e53d46bf63d4c83f1534001c12bf18e9dc95ea537674bbac09ef13e219fe "/predecessor/$descriptor" | sha256sum -c
+printf '%s  %s\n' "$LATER_PREDECESSOR_SHA256" "/predecessor/$descriptor" | sha256sum -c
 python3 - "/predecessor/$descriptor" <<'PY'
 import hashlib
 from pathlib import Path
@@ -44,7 +48,7 @@ printf '%s\n' later-desktops-wallpaper-type.patch >>source/debian/patches/series
     cd source
     dpkg-source --before-build .
     dch --date "$SOURCE_DATE_RFC2822" --newversion "$version" --distribution unstable \
-        'A desktop Plasma creates takes the wallpaper type the global theme names (row 677).'
+        'A desktop Plasma creates takes the wallpaper type and the settings the global theme names; a named type that is not installed is said (row 677).'
     cp debian/sparky-provenance-files /work/previous-provenance
     python3 /toolkit/repo/provenance-files.py . '*later-desktops*'
     while IFS= read -r line; do
