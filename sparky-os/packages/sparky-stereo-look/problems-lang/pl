@@ -1,5 +1,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# The problem the wallpaper type move keeps through sparky-stereo-problems (queue rows 676 and 677).
+# The problems of the desktop's wallpaper type kept through sparky-stereo-problems (queue rows 676 and 677): the move
+# (LOCAL2), and a type the global theme names that is not installed, told by Plasma's shell (LOCAL3).
 LOCAL1="Rodzaj tapety pulpitu"
 LOCAL2="Pulpit nadal używa rodzaju tapety Obraz z Plasmy, ponieważ nie można go było przenieść na Obraz stereo: %s. Napraw przenosi go teraz, wraz z obrazem i ustawieniami."
+LOCAL3="Nowe pulpity dostają rodzaj tapety Obraz z Plasmy, ponieważ rodzaj %s, który motyw globalny %s dla nich wskazuje, nie jest zainstalowany. Zainstaluj pakiet, który go dostarcza: od tej chwili nowe pulpity go dostaną, a to powiadomienie zniknie."

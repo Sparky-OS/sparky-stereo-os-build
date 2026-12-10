@@ -35,13 +35,6 @@ if (panels().length === 0) {
     panel.addWidget("org.kde.plasma.showdesktop");
 }
 
-// Folder View arrangement 1: the desktop's icons start at the top left and stack down the first column, then fill the next column
-// (System Settings lists the value as "In Rows"; the default 0 lays them along the first line). Fresh layout only: an account that
-// already has a desktop keeps its own arrangement.
-var desktopContainments = desktopsForActivity(currentActivity());
-for (var i = 0; i < desktopContainments.length; i++) {
-    desktopContainments[i].currentConfigGroup = ["General"];
-    desktopContainments[i].writeConfig("arrangement", 1);
-}
-// The wallpaper type of every desktop Plasma makes, this account's first ones included, is named once, in this global
-// theme's defaults ([Desktop][org.kde.plasma.desktop] WallpaperPlugin), and Plasma's shell sets it as it creates them.
+// The wallpaper type and the icons' arrangement of every desktop Plasma makes, this account's first ones included, are named
+// once, in this global theme's defaults ([Desktop][org.kde.plasma.desktop] WallpaperPlugin, and its [General] group:
+// arrangement 1, the icons down the left edge), and Plasma's shell sets them as it creates each desktop.

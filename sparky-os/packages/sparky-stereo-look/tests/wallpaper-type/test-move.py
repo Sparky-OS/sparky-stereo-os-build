@@ -207,12 +207,15 @@ class Pieces(unittest.TestCase):
         self.assertEqual(mover.move('[Containments][1]\nwallpaperplugin=org.kde.color\n', 'org.sparky.stereoimage')[1], 0)
 
     def test_the_type_is_named_once_in_the_global_theme(self):
-        # Plasma's shell (plasma-workspace +stereo3d15) reads [Desktop][org.kde.plasma.desktop] WallpaperPlugin for every
+        # Plasma's shell (plasma-workspace with the later-desktops patch) reads [Desktop][org.kde.plasma.desktop] WallpaperPlugin for every
         # desktop it creates, a new account's first ones included: the layout script and this move name no type
         defaults = (RECIPE / 'default/org.sparkystereo.desktop/contents/defaults').read_text()
         self.assertEqual(defaults.count('[Desktop][org.kde.plasma.desktop]\nWallpaperPlugin=org.sparky.stereoimage\n'), 1)
         layout = (RECIPE / 'default/org.sparkystereo.desktop/contents/layouts/org.kde.plasma.desktop-layout.js').read_text()
         self.assertNotIn('wallpaperPlugin =', layout)
+        # the icons' arrangement too: the theme's [General] group for every desktop the shell creates, none in the layout
+        self.assertEqual(defaults.count('[Desktop][org.kde.plasma.desktop][General]\narrangement=1\n'), 1)
+        self.assertNotIn('arrangement', layout.replace('arrangement 1, the icons down the left edge', ''))
         code = (RECIPE / 'default/first-login-wallpaper-type').read_text().split('"""', 2)[2]  # after the module's text
         self.assertNotIn('org.sparky.stereoimage', code)
 

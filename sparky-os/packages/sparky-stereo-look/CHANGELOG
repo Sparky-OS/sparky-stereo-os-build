@@ -1,3 +1,12 @@
+20261210.677.3~sparky9~0 (2026-12-10)
+  * Measured generation of row 677's continuation 4, never shipped (the shipping look follows lane 679's merged one).
+  * Every desktop Plasma creates gets the wallpaper type the global theme names whatever the account's other desktops
+    are on, and the icons' arrangement too: [Desktop][org.kde.plasma.desktop][General] arrangement=1 (the icons down
+    the left edge, Daniel's default of 2026-11-18), read by plasma-workspace's shell for each desktop it creates (the
+    Depends is now the plasma-workspace that carries it, >= 4:6.7.4-2+stereo3d16~). The layout script no longer sets
+    the arrangement, so a second screen and a new activity get it as the first desktop does.
+  * LOCAL3: the problem Plasma's shell keeps when the wallpaper type named here is not installed, in ten languages.
+
 20261210.677.2~sparky9~0 (2026-12-10)
   * The edition's wallpaper type is named once, in the global theme's defaults ([Desktop][org.kde.plasma.desktop]
     WallpaperPlugin=org.sparky.stereoimage), and Plasma's shell gives it to every desktop it creates (plasma-workspace
