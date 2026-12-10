@@ -29,7 +29,8 @@ Description: The edition's slideshow settings, start at a new account's first lo
   - a picture of a source of flat pictures (Bing, NASA's picture of the day, Earth View, Unsplash, Wallhaven,
     ArtStation) is saved with the word "mono" (Xmp.variety.stereo, or its sidecar), so a viewer that reads the word
     shows it as one picture before guessing a pair from its shape; a file with a mark of its own and a stereo source's
-    layout are left, a source that does not know writes nothing (continuation 5).
+    layout are left, a source that does not know writes nothing (continuation 5); its earlier downloads from those
+    sources get the word once, at the first start after the upgrade, where each file's record is (continuation 6).
  The fork's tests come with it, as in stereo-wallpapers.patch: tests/TestWallpaperType.py (the rule by wallpaper
  type, the mark deciding the eye order, the left view, the notice's sentence in the nine languages), tests/TestFlatWord.py (the word of a flat source), tests/TestShippedDefaults.py (the shipped values, the
  notices kept, the metered hold, the folder rule, metadata in the picture) and test_mark_side_by_side following the
@@ -64,10 +65,10 @@ index 0000000..2ca9fe1
 +StartupWMClass=Variety
 diff --git a/tests/TestFlatWord.py b/tests/TestFlatWord.py
 new file mode 100644
-index 0000000..69ecdea
+index 0000000..101b09f
 --- /dev/null
 +++ b/tests/TestFlatWord.py
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,202 @@
 +#!/usr/bin/python3
 +# Created by Daniel Ramos (Capitain Jack) 2026/12/10
 +# Copyright 2026 under the GNU GPL3 License
@@ -76,7 +77,8 @@ index 0000000..69ecdea
 +file's own metadata (Xmp.variety.stereo) or, where Variety cannot write into the file, its sidecar; a file with a mark of
 +its own and a stereo source's layout are left as they are, and a source that does not know (a feed) writes no word.
 +Each picture is saved by the source's own code (DefaultDownloader.save_locally) with Util.request answering from a
-+local picture: no network."""
++local picture: no network. Continuation 6: the word, once, for the pictures Variety downloaded from those sources before
++it wrote the word (Stereo.write_flat_words)."""
 +import io
 +import os
 +import shutil
@@ -87,7 +89,13 @@ index 0000000..69ecdea
 +
 +from PIL import Image
 +
-+from variety.Stereo import MONO, get_stereo_layout, sidecar_stereo_word
++import importlib
++import inspect
++import json
++import pkgutil
++
++import variety.plugins.builtin.downloaders as builtin_downloaders
++from variety.Stereo import FLAT_SOURCE_TYPES, MONO, get_stereo_layout, sidecar_stereo_word, write_flat_words
 +from variety.Util import Util
 +from variety.plugins.builtin.downloaders.BingDownloader import BingDownloader
 +from variety.plugins.builtin.downloaders.EarthviewDownloader import EarthviewDownloader
@@ -177,6 +185,88 @@ index 0000000..69ecdea
 +
 +        path = self.save(Feed())
 +        self.assertIsNone(self.word(path))
++
++
++
++MARKER = ".variety_download_folder"  # VarietyWindow.DL_FOLDER_FILE
++
++
++class TestFlatWordForEarlierDownloads(unittest.TestCase):
++    """Variety's earlier downloads from its flat sources get the word once (rows 677 and 676, continuation 6), by the
++    rule new downloads follow, where each file's record is: the sidecar Variety 0.9.2-1+stereo3d2 wrote (its XMP write
++    failed), or the file's own metadata."""
++
++    def setUp(self):
++        self.dir = tempfile.mkdtemp()
++        self.addCleanup(shutil.rmtree, self.dir)
++        with open(os.path.join(self.dir, MARKER), "w") as f:
++            f.write("2026-11-01 10:00:00")
++
++    def download(self, folder, name, data, sidecar=None, xmp=None):
++        os.makedirs(os.path.join(self.dir, folder), exist_ok=True)
++        path = os.path.join(self.dir, folder, name)
++        with open(path, "wb") as f:
++            f.write(data)
++        if sidecar is not None:
++            with open(path + ".metadata.json", "w", encoding="utf8") as f:
++                json.dump(sidecar, f)
++        if xmp is not None:
++            self.assertTrue(Util.write_metadata(path, xmp))
++        return path
++
++    def sidecar(self, path):
++        with open(path + ".metadata.json", encoding="utf8") as f:
++            return json.load(f)
++
++    def test_the_flat_source_types_are_the_flat_downloaders(self):
++        # every downloader with flat_source = True records one of FLAT_SOURCE_TYPES, and nothing else is in it
++        from variety.plugins.builtin.downloaders.ArtStationSource import ArtStationSource
++        from variety.plugins.builtin.downloaders.WallhavenSource import WallhavenSource
++
++        sources_of = {"WallhavenDownloader": WallhavenSource, "WallhavenLegacyDownloader": WallhavenSource,
++                      "ArtStationDownloader": ArtStationSource}
++        found = set()
++        for info in pkgutil.iter_modules(builtin_downloaders.__path__):
++            module = importlib.import_module(builtin_downloaders.__name__ + "." + info.name)
++            for name, cls in inspect.getmembers(module, inspect.isclass):
++                if cls.__module__ != module.__name__ or not getattr(cls, "flat_source", False):
++                    continue
++                source = sources_of[name]() if name in sources_of else cls()
++                found.add(source.get_source_type())
++        self.assertEqual(found, set(FLAT_SOURCE_TYPES))
++
++    def test_earlier_downloads_get_the_word_where_their_record_is(self):
++        record = {"sourceType": "bing", "sourceName": "Bing", "sourceURL": "https://www.bing.com/x", "imageURL": "u"}
++        in_sidecar = self.download("Bing", "Old_3440x1440.jpg", jpeg(), sidecar=record)
++        before = open(in_sidecar, "rb").read()
++        in_xmp = self.download("nasa_apod", "Old_apod.jpg", jpeg(), xmp={"sourceType": "apod", "sourceName": "APOD"})
++        feed = self.download("reddit_x", "Feed.jpg", jpeg(), sidecar={"sourceType": "reddit"})
++        stereo = self.download("Bing", "Said_pair.jpg", jpeg(3840, 1080), sidecar=dict(record, stereo="sideBySideLeftFirst"))
++        marked = self.download("Bing", "Own_mark.pns", png_with_ster(), sidecar=record)
++        unknown = self.download("Bing", "No_record.jpg", jpeg())
++        looked, written = write_flat_words(self.dir, MARKER)
++        self.assertEqual((looked, written), (6, 2))
++        # the sidecar that holds the record gets the word, every other key kept; the picture is not touched
++        self.assertEqual(self.sidecar(in_sidecar), dict(record, stereo=MONO))
++        self.assertEqual(open(in_sidecar, "rb").read(), before)
++        # a record in the file's own metadata gets it there
++        self.assertEqual((Util.read_metadata(in_xmp) or {}).get("stereo"), MONO)
++        self.assertFalse(os.path.exists(in_xmp + ".metadata.json"))
++        # a source that does not know, a stereo source's word, a file's own mark, a file with no record: left
++        self.assertNotIn("stereo", self.sidecar(feed))
++        self.assertEqual(self.sidecar(stereo)["stereo"], "sideBySideLeftFirst")
++        self.assertNotIn("stereo", self.sidecar(marked))
++        self.assertFalse(os.path.exists(unknown + ".metadata.json"))
++        self.assertNotIn("stereo", Util.read_metadata(unknown) or {})
++        # a second run finds every word in place
++        self.assertEqual(write_flat_words(self.dir, MARKER), (6, 0))
++
++    def test_a_folder_variety_did_not_make_is_not_read(self):
++        path = self.download("Bing", "Old.jpg", jpeg(), sidecar={"sourceType": "bing"})
++        os.unlink(os.path.join(self.dir, MARKER))
++        self.assertEqual(write_flat_words(self.dir, MARKER), (0, 0))
++        self.assertNotIn("stereo", self.sidecar(path))
++        self.assertEqual(write_flat_words(os.path.join(self.dir, "missing"), MARKER), (0, 0))
 +
 +
 +if __name__ == "__main__":
@@ -1198,10 +1288,10 @@ index 0000000..73fbf47
 +
 +exit 0
 diff --git a/variety/Options.py b/variety/Options.py
-index ad1fb76..4856608 100644
+index ad1fb76..36e9751 100644
 --- a/variety/Options.py
 +++ b/variety/Options.py
-@@ -283,6 +283,28 @@ class Options:
+@@ -283,6 +283,33 @@ class Options:
              except Exception:
                  pass
  
@@ -1221,6 +1311,11 @@ index ad1fb76..4856608 100644
 +                pass
 +
 +            try:
++                self.flat_word_written = config["flat_word_written"].lower() in TRUTH_VALUES
++            except Exception:
++                pass
++
++            try:
 +                self.wallpaper_type_notice_shown = (
 +                    config["wallpaper_type_notice_shown"].lower() in TRUTH_VALUES
 +                )
@@ -1230,18 +1325,19 @@ index ad1fb76..4856608 100644
              try:
                  self.smart_enabled = config["smart_enabled"].lower() in TRUTH_VALUES
              except Exception:
-@@ -688,6 +710,10 @@ class Options:
+@@ -688,6 +715,11 @@ class Options:
          self.smart_notice_shown = False
          self.smart_register_shown = False
          self.stats_notice_shown = False
 +        self.first_run_dialogs = True
 +        self.metered_notice_shown = False
 +        self.filters_notice_shown = False
++        self.flat_word_written = False
 +        self.wallpaper_type_notice_shown = False
  
          self.smart_enabled = False
          self.sync_enabled = False
-@@ -805,6 +831,18 @@ class Options:
+@@ -805,6 +837,22 @@ class Options:
              config["smart_notice_shown"] = str(self.smart_notice_shown)
              config["smart_register_shown"] = str(self.smart_register_shown)
              config["stats_notice_shown"] = str(self.stats_notice_shown)
@@ -1252,6 +1348,10 @@ index ad1fb76..4856608 100644
 +            )
 +            config["filters_notice_shown"] = str(
 +                self.filters_notice_shown or str(config.get("filters_notice_shown", "")).lower() in TRUTH_VALUES
++            )
++            # the word for earlier downloads is written once per account (VarietyWindow.flat_word_thread)
++            config["flat_word_written"] = str(
++                self.flat_word_written or str(config.get("flat_word_written", "")).lower() in TRUTH_VALUES
 +            )
 +            config["wallpaper_type_notice_shown"] = str(
 +                self.wallpaper_type_notice_shown
@@ -1285,7 +1385,7 @@ index ccd0022..d8fd10c 100644
  
      @on_gtk
 diff --git a/variety/Stereo.py b/variety/Stereo.py
-index c0ad23f..907cf9a 100644
+index c0ad23f..b804e42 100644
 --- a/variety/Stereo.py
 +++ b/variety/Stereo.py
 @@ -14,6 +14,7 @@
@@ -1328,7 +1428,7 @@ index c0ad23f..907cf9a 100644
  _EXT_LAYOUT = {
      ".jps": SBS_RIGHT_FIRST,
      ".pns": SBS_RIGHT_FIRST,
-@@ -171,22 +179,125 @@ def _correlation_gray(a, b):
+@@ -171,22 +179,197 @@ def _correlation_gray(a, b):
      return cov / denom
  
  
@@ -1416,6 +1516,78 @@ index c0ad23f..907cf9a 100644
 +    return bool(detect_stereo_layout(name or path) or detect_stereo_layout(path))
 +
 +
++# The source types Variety records for a download (Xmp.variety.sourceType, as save_locally writes it) of its sources of
++# flat pictures, the downloaders with flat_source = True; tests/TestFlatWord.py ties the two.
++FLAT_SOURCE_TYPES = frozenset({"apod", "bing", "earthview", "unsplash", "wallhaven", "artstation"})
++
++
++def _sidecar(path):
++    return path + ".metadata.json"
++
++
++def _read_sidecar(path):
++    try:
++        with open(_sidecar(path), encoding="utf8") as f:
++            data = json.load(f)
++        return data if isinstance(data, dict) else {}
++    except (OSError, ValueError):
++        return {}
++
++
++def recorded_metadata(path):
++    """Variety's record of a file: its XMP, and the sidecar FILE.metadata.json for every key the XMP lacks (Variety
++    0.9.2-1+stereo3d2 kept its records in sidecars, its XMP write having failed)."""
++    info = dict(Util.read_metadata(path) or {})
++    for key, value in _read_sidecar(path).items():
++        info.setdefault(key, value)
++    return info
++
++
++def write_flat_word(path):
++    """The word "mono" for one of Variety's earlier downloads from a flat source, by the rule new downloads follow: only
++    where its recorded source is one of FLAT_SOURCE_TYPES, never where a word already is (a stereo source's layout), never
++    over the file's own mark. Written where the file's record is: its sidecar when the sidecar holds the record, else the
++    file's own metadata. Returns True when the word was written."""
++    info = recorded_metadata(path)
++    if info.get("sourceType") not in FLAT_SOURCE_TYPES or "stereo" in info or has_own_stereo_mark(path):
++        return False
++    sidecar = _read_sidecar(path)
++    if sidecar.get("sourceType") in FLAT_SOURCE_TYPES:
++        sidecar["stereo"] = MONO
++        fd, partial = tempfile.mkstemp(prefix=".variety-", dir=os.path.dirname(path))
++        try:
++            with os.fdopen(fd, "w", encoding="utf8") as f:
++                f.write(json.dumps(sidecar, indent=4, ensure_ascii=False, sort_keys=True))
++            os.replace(partial, _sidecar(path))
++        except Exception:
++            Util.safe_unlink(partial)
++            raise
++        return True
++    return bool(Util.write_metadata(path, {"stereo": MONO}))
++
++
++def write_flat_words(download_folder, marker):
++    """Once per account, at the first start after the upgrade: the word "mono" for Variety's earlier downloads from its
++    flat sources (write_flat_word), the files directly in the per-source folders of its download folder. Only a folder
++    Variety made, the one that carries its MARKER file, is read. Returns (files looked at, words written)."""
++    looked = written = 0
++    if not download_folder or not os.path.isfile(os.path.join(download_folder, marker)):
++        return looked, written
++    for entry in sorted(os.scandir(download_folder), key=lambda e: e.name):
++        if not entry.is_dir(follow_symlinks=False):
++            continue
++        for item in sorted(os.scandir(entry.path), key=lambda e: e.name):
++            if not item.is_file(follow_symlinks=False) or not Util.is_image(item.path):
++                continue
++            looked += 1
++            try:
++                if write_flat_word(item.path):
++                    written += 1
++            except Exception:
++                logger.exception(lambda: "Could not write the flat word for " + item.path)
++    return looked, written
++
++
  def get_stereo_layout(path):
 -    """Return the stereo layout from XMP metadata or certain extension, or None.
 +    """Return the stereo layout of a file, or None.
@@ -1459,7 +1631,7 @@ index c0ad23f..907cf9a 100644
  
  
  def is_stereo_packed(layout):
-@@ -208,7 +319,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
+@@ -208,7 +391,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
      """
      if layout in (SBS_LEFT_FIRST, SBS_RIGHT_FIRST):
          tile, append = "2x1@", "+append"
@@ -1468,7 +1640,7 @@ index c0ad23f..907cf9a 100644
          tile, append = "1x2@", "-append"
      elif layout == MPO:
          # Each frame is a separate eye; no crop needed.
-@@ -224,7 +335,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
+@@ -224,7 +407,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
  
      # The output is always left view first: a cross-view picture holds the left
      # view in its second tile, so its tiles change places.
@@ -1477,7 +1649,7 @@ index c0ad23f..907cf9a 100644
      args = []
      # Left eye: clone, reset gravity, crop into tiles, keep its tile.
      args.extend(["(", "-clone", "0", "+gravity", "-crop", tile, "+repage", "-delete", right_tile])
-@@ -402,3 +513,38 @@ def stereo_cmd_string(layout, per_eye_args, filename=None):
+@@ -402,3 +585,38 @@ def stereo_cmd_string(layout, per_eye_args, filename=None):
          return shlex.quote(frame2) + " " + " ".join(shlex.quote(str(a)) for a in args)
      args = build_stereo_imagemagick_args(layout, per_eye_args)
      return " ".join(shlex.quote(str(a)) for a in args)
@@ -1572,7 +1744,7 @@ index fe3fdda..76b9d3a 100644
          logger.debug("Request URL: %s" % url)
  
 diff --git a/variety/VarietyWindow.py b/variety/VarietyWindow.py
-index fbfd4df..64452c6 100644
+index fbfd4df..836b582 100644
 --- a/variety/VarietyWindow.py
 +++ b/variety/VarietyWindow.py
 @@ -15,6 +15,7 @@
@@ -1583,15 +1755,17 @@ index fbfd4df..64452c6 100644
  import json
  import logging
  import os
-@@ -62,6 +63,7 @@ from variety.Stereo import (
+@@ -62,7 +63,9 @@ from variety.Stereo import (
      finish_stereo_command,
      get_stereo_layout,
      needs_per_eye_processing,
 +    save_left_view,
      stereo_cmd_string,
++    write_flat_words,
  )
  from variety.ThumbsManager import ThumbsManager
-@@ -74,7 +76,7 @@ from variety_lib import varietyconfig
+ from variety.Util import Util, _, debounce, on_gtk, throttle
+@@ -74,7 +77,7 @@ from variety_lib import varietyconfig
  import gi  # isort:skip
  
  gi.require_version("Notify", "0.7")
@@ -1600,7 +1774,7 @@ index fbfd4df..64452c6 100644
  Notify.init("Variety")
  # fmt: on
  
-@@ -127,7 +129,15 @@ class VarietyWindow(Gtk.Window):
+@@ -127,7 +130,15 @@ class VarietyWindow(Gtk.Window):
          first_run = not os.path.exists(fr_file)
  
          first_run_internet_enabled = None
@@ -1617,7 +1791,7 @@ index fbfd4df..64452c6 100644
              self.show_welcome_dialog()
              first_run_internet_enabled = self.show_privacy_dialog()
  
-@@ -171,6 +181,7 @@ class VarietyWindow(Gtk.Window):
+@@ -171,6 +182,7 @@ class VarietyWindow(Gtk.Window):
          self.load_downloader_plugins()
          self.create_downloaders_cache()
          self.reload_config(is_on_start=True, first_run_internet_enabled=first_run_internet_enabled)
@@ -1625,7 +1799,7 @@ index fbfd4df..64452c6 100644
          self.load_banned()
          self.load_last_change_time()
          self.update_indicator(auto_changed=False)
-@@ -251,8 +262,64 @@ class VarietyWindow(Gtk.Window):
+@@ -251,8 +263,64 @@ class VarietyWindow(Gtk.Window):
  
          self.preferences_dialog.present()
  
@@ -1690,7 +1864,7 @@ index fbfd4df..64452c6 100644
          if not os.path.exists(os.path.join(self.scripts_folder, script)):
              logger.info(
                  lambda: "Missing %s file, copying it from %s"
-@@ -544,7 +611,6 @@ class VarietyWindow(Gtk.Window):
+@@ -544,7 +612,6 @@ class VarietyWindow(Gtk.Window):
                  e.set()
  
      def clear_prepared_queue(self):
@@ -1698,7 +1872,35 @@ index fbfd4df..64452c6 100644
          logger.info(lambda: "Clearing prepared queue")
          with self.prepared_lock:
              self.prepared_cleared = True
-@@ -1038,8 +1104,10 @@ class VarietyWindow(Gtk.Window):
+@@ -691,6 +758,27 @@ class VarietyWindow(Gtk.Window):
+         server_options_thread.daemon = True
+         server_options_thread.start()
+ 
++        if not self.options.flat_word_written:
++            flat_word_thread = threading.Thread(target=self.flat_word_thread)
++            flat_word_thread.daemon = True
++            flat_word_thread.start()
++
++    def flat_word_thread(self):
++        """Once per account, beside the start (which does not wait for it): the word "mono" for the pictures Variety
++        downloaded from its flat sources before it wrote the word for new downloads (Stereo.write_flat_words). Marked
++        once it ran through; a start that ends before then runs it again, and a file that has its word is passed."""
++        try:
++            started = time.time()
++            looked, written = write_flat_words(self.real_download_folder, DL_FOLDER_FILE)
++            logger.info(
++                lambda: "The flat word for earlier downloads: %d pictures read, %d words written, %.1f s"
++                % (looked, written, time.time() - started)
++            )
++            self.options.flat_word_written = True
++            Options.set_options([("flat_word_written", "True")])
++        except Exception:
++            logger.exception(lambda: "Could not write the flat word for earlier downloads; tried again at the next start")
++
+     def is_in_favorites(self, file):
+         filename = os.path.basename(file)
+         return os.path.exists(os.path.join(self.options.favorites_folder, filename))
+@@ -1038,8 +1126,10 @@ class VarietyWindow(Gtk.Window):
                  lambda: "Too few images found: %d out of %d. "
                  "Please check the settings in 'Filtering'." % (len(found), len(images))
              )
@@ -1711,7 +1913,7 @@ index fbfd4df..64452c6 100644
                  self.show_notification(
                      _("Filtering too strict?"),
                      _(
-@@ -1080,6 +1148,9 @@ class VarietyWindow(Gtk.Window):
+@@ -1080,6 +1170,9 @@ class VarietyWindow(Gtk.Window):
              if not self.options.internet_enabled:
                  time.sleep(3600)
                  continue
@@ -1721,7 +1923,7 @@ index fbfd4df..64452c6 100644
  
              try:
                  attempts += 1
-@@ -1137,7 +1208,7 @@ class VarietyWindow(Gtk.Window):
+@@ -1137,7 +1230,7 @@ class VarietyWindow(Gtk.Window):
                  logger.exception(lambda: "Exception in download_thread:")
  
      def _available_downloaders(self):
@@ -1730,7 +1932,7 @@ index fbfd4df..64452c6 100644
              return []
  
          now = time.time()
-@@ -1149,6 +1220,44 @@ class VarietyWindow(Gtk.Window):
+@@ -1149,6 +1242,44 @@ class VarietyWindow(Gtk.Window):
              and len(self._unseen_downloads(dl.state)) <= VarietyWindow.MAX_UNSEEN_PER_DOWNLOADER
          ]
  
@@ -1775,7 +1977,7 @@ index fbfd4df..64452c6 100644
      def trigger_download(self):
          logger.info(lambda: "Triggering download thread to check if download needed and possible")
          if getattr(self, "dl_event"):
-@@ -1582,7 +1691,9 @@ class VarietyWindow(Gtk.Window):
+@@ -1582,7 +1713,9 @@ class VarietyWindow(Gtk.Window):
                  else:
                      should_apply_effects = False
  
@@ -1786,7 +1988,7 @@ index fbfd4df..64452c6 100644
                  to_set = self.apply_auto_rotate(to_set)
  
                  if should_apply_effects:
-@@ -1623,9 +1734,185 @@ class VarietyWindow(Gtk.Window):
+@@ -1623,9 +1756,185 @@ class VarietyWindow(Gtk.Window):
              except Exception:
                  logger.exception(lambda: "Error while setting wallpaper")
  
@@ -1974,7 +2176,7 @@ index fbfd4df..64452c6 100644
          )
          self.image_count = len(all_images)
  
-@@ -2299,7 +2586,10 @@ class VarietyWindow(Gtk.Window):
+@@ -2299,7 +2608,10 @@ class VarietyWindow(Gtk.Window):
              f.write(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
  
          self.create_autostart_entry()
@@ -1986,7 +2188,7 @@ index fbfd4df..64452c6 100644
  
      def write_current_version(self):
          current_version = varietyconfig.get_version()
-@@ -2819,9 +3109,13 @@ class VarietyWindow(Gtk.Window):
+@@ -2819,9 +3131,13 @@ class VarietyWindow(Gtk.Window):
                  lambda: "Running set_wallpaper script with parameters: %s, %s, %s, %s"
                  % (wallpaper, auto, original_file, display_mode)
              )
@@ -2001,7 +2203,7 @@ index fbfd4df..64452c6 100644
                  )
              except subprocess.TimeoutExpired:
                  logger.error(lambda: "Timeout while running set_wallpaper script, killed")
-@@ -2835,6 +3129,146 @@ class VarietyWindow(Gtk.Window):
+@@ -2835,6 +3151,146 @@ class VarietyWindow(Gtk.Window):
                  self.gsettings.set_string("picture-uri", "file://" + wallpaper)
                  self.gsettings.apply()
  
