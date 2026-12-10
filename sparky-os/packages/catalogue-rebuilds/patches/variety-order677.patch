@@ -25,9 +25,13 @@ Description: The edition's slideshow settings, start at a new account's first lo
     first by its name, so the edition's sTER mode 1 pairs were repacked with their eyes swapped by the effects);
     over and under with the right view first is read and processed too;
   - the notice of a desktop whose wallpaper type Variety cannot set names every type Variety can set that is installed
-    ("Stereo Image or Image" on the edition) and offers Stereo Image where it is installed (continuation 3).
+    ("Stereo Image or Image" on the edition) and offers Stereo Image where it is installed (continuation 3);
+  - a picture of a source of flat pictures (Bing, NASA's picture of the day, Earth View, Unsplash, Wallhaven,
+    ArtStation) is saved with the word "mono" (Xmp.variety.stereo, or its sidecar), so a viewer that reads the word
+    shows it as one picture before guessing a pair from its shape; a file with a mark of its own and a stereo source's
+    layout are left, a source that does not know writes nothing (continuation 5).
  The fork's tests come with it, as in stereo-wallpapers.patch: tests/TestWallpaperType.py (the rule by wallpaper
- type, the mark deciding the eye order, the left view, the notice's sentence in the nine languages), tests/TestShippedDefaults.py (the shipped values, the
+ type, the mark deciding the eye order, the left view, the notice's sentence in the nine languages), tests/TestFlatWord.py (the word of a flat source), tests/TestShippedDefaults.py (the shipped values, the
  notices kept, the metered hold, the folder rule, metadata in the picture) and test_mark_side_by_side following the
  metadata now written into the picture. Debian's build runs none of them (override_dh_auto_test).
  Variety is by Peter Levi and James Lu with its contributors (AUTHORS, pyproject.toml). Upstream (varietywalls/variety
@@ -37,7 +41,7 @@ Description: The edition's slideshow settings, start at a new account's first lo
  #611 (Plasma's wallpaper type, merged 2023-10-18, which this keeps). Flickr stays off: upstream's 8c78688 (James Lu)
  removed its downloader in 0.9.0. Nothing is offered upstream from this lane.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: vendor, https://github.com/Sparky-OS/variety/commits/order677-later-desktops
+Origin: vendor, https://github.com/Sparky-OS/variety/commits/order677-settings-revert
 Forwarded: not-needed
 Last-Update: 2026-12-10
 ---
@@ -58,6 +62,125 @@ index 0000000..2ca9fe1
 +StartupNotify=false
 +Keywords=Wallpaper;Changer;Change;Download;Downloader;Variety;
 +StartupWMClass=Variety
+diff --git a/tests/TestFlatWord.py b/tests/TestFlatWord.py
+new file mode 100644
+index 0000000..69ecdea
+--- /dev/null
++++ b/tests/TestFlatWord.py
+@@ -0,0 +1,113 @@
++#!/usr/bin/python3
++# Created by Daniel Ramos (Capitain Jack) 2026/12/10
++# Copyright 2026 under the GNU GPL3 License
++"""Variety's word for a picture of a flat source (rows 677 and 676, continuation 5): a source of flat pictures (Bing,
++NASA's picture of the day, Earth View, Unsplash, Wallhaven, ArtStation) saves its downloads with the word "mono", in the
++file's own metadata (Xmp.variety.stereo) or, where Variety cannot write into the file, its sidecar; a file with a mark of
++its own and a stereo source's layout are left as they are, and a source that does not know (a feed) writes no word.
++Each picture is saved by the source's own code (DefaultDownloader.save_locally) with Util.request answering from a
++local picture: no network."""
++import io
++import os
++import shutil
++import struct
++import tempfile
++import unittest
++import zlib
++
++from PIL import Image
++
++from variety.Stereo import MONO, get_stereo_layout, sidecar_stereo_word
++from variety.Util import Util
++from variety.plugins.builtin.downloaders.BingDownloader import BingDownloader
++from variety.plugins.builtin.downloaders.EarthviewDownloader import EarthviewDownloader
++from variety.plugins.builtin.downloaders.WikimediaCommonsStereoDownloader import WikimediaCommonsStereoDownloader
++from variety.plugins.downloaders.DefaultDownloader import DefaultDownloader
++
++
++def jpeg(width=3440, height=1440):
++    buf = io.BytesIO()
++    Image.new("RGB", (width, height), (120, 130, 140)).save(buf, "JPEG", quality=80)
++    return buf.getvalue()
++
++
++def png_with_ster(width=3840, height=1080):
++    buf = io.BytesIO()
++    Image.new("RGB", (width, height), (120, 130, 140)).save(buf, "PNG")
++    data = buf.getvalue()
++    body = b"sTER" + b"\x01"
++    chunk = struct.pack(">I", 1) + body + struct.pack(">I", zlib.crc32(body) & 0xFFFFFFFF)
++    return data[:33] + chunk + data[33:]  # after the signature and IHDR
++
++
++class Response:
++    def __init__(self, data):
++        self.data = data
++
++    def iter_content(self, n):
++        for i in range(0, len(self.data), n):
++            yield self.data[i : i + n]
++
++
++class TestFlatWord(unittest.TestCase):
++    def setUp(self):
++        self.dir = tempfile.mkdtemp()
++        self.addCleanup(shutil.rmtree, self.dir)
++        self.served = jpeg()
++        self.request = Util.request
++        Util.request = staticmethod(lambda url, **kw: Response(self.served))
++        self.addCleanup(setattr, Util, "request", self.request)
++
++    def save(self, source, name="Flat_3440x1440.jpg", extra=None):
++        source.target_folder = self.dir
++        return source.save_locally("https://example.org/page", "https://example.org/" + name, local_filename=name,
++                                   force_download=True, extra_metadata=extra)
++
++    def word(self, path):
++        meta = Util.read_metadata(path) or {}
++        return meta.get("stereo") or sidecar_stereo_word(path)
++
++    def test_a_flat_source_says_mono(self):
++        for source in (BingDownloader(), EarthviewDownloader()):
++            path = self.save(source)
++            self.assertEqual(self.word(path), MONO, type(source).__name__)
++            # the word says one picture: Variety's own processing sees no layout
++            self.assertIsNone(get_stereo_layout(path))
++
++    def test_where_the_file_cannot_hold_it_the_sidecar_does(self):
++        write = Util.write_metadata
++
++        def refuse(filename, info):
++            # as Util.write_metadata does when the file cannot be written: the sidecar JSON
++            with open(filename + ".metadata.json", "w", encoding="utf8") as f:
++                import json
++                json.dump(info, f)
++            return False
++
++        Util.write_metadata = staticmethod(refuse)
++        self.addCleanup(setattr, Util, "write_metadata", write)
++        path = self.save(BingDownloader())
++        self.assertEqual(sidecar_stereo_word(path), MONO)
++
++    def test_a_file_with_its_own_mark_keeps_deciding(self):
++        self.served = png_with_ster()
++        path = self.save(BingDownloader(), name="Pair_3840x1080.pns")
++        self.assertNotEqual(self.word(path), MONO)
++        self.assertIsNotNone(get_stereo_layout(path))
++
++    def test_a_stereo_source_keeps_its_layout(self):
++        path = self.save(WikimediaCommonsStereoDownloader(), name="Pair.jpg", extra={"stereo": "sideBySideRightFirst"})
++        self.assertEqual(self.word(path), "sideBySideRightFirst")
++
++    def test_a_source_that_does_not_know_writes_no_word(self):
++        self.assertFalse(DefaultDownloader.flat_source)
++
++        class Feed(BingDownloader):
++            flat_source = False
++
++        path = self.save(Feed())
++        self.assertIsNone(self.word(path))
++
++
++if __name__ == "__main__":
++    unittest.main()
 diff --git a/tests/TestShippedDefaults.py b/tests/TestShippedDefaults.py
 new file mode 100644
 index 0000000..e5c619a
@@ -1162,7 +1285,7 @@ index ccd0022..d8fd10c 100644
  
      @on_gtk
 diff --git a/variety/Stereo.py b/variety/Stereo.py
-index c0ad23f..88b4d42 100644
+index c0ad23f..907cf9a 100644
 --- a/variety/Stereo.py
 +++ b/variety/Stereo.py
 @@ -14,6 +14,7 @@
@@ -1182,7 +1305,7 @@ index c0ad23f..88b4d42 100644
  # source or detected when the source does not say.  The values are the
  # Stereo3DLayout words shared by the stereo picture libraries (the packings of
  # H.264/H.265 Table D-8 and the Matroska StereoMode of RFC 9559, section
-@@ -35,13 +36,16 @@ logger = logging.getLogger("variety")
+@@ -35,13 +36,20 @@ logger = logging.getLogger("variety")
  SBS_LEFT_FIRST = "sideBySideLeftFirst"
  SBS_RIGHT_FIRST = "sideBySideRightFirst"
  TOP_BOTTOM = "topBottomLeftFirst"
@@ -1192,6 +1315,10 @@ index c0ad23f..88b4d42 100644
  
 -STEREO_LAYOUTS = (SBS_LEFT_FIRST, SBS_RIGHT_FIRST, TOP_BOTTOM, MPO, ANAGLYPH_RED_CYAN)
 +STEREO_LAYOUTS = (SBS_LEFT_FIRST, SBS_RIGHT_FIRST, TOP_BOTTOM, TOP_BOTTOM_RIGHT_FIRST, MPO, ANAGLYPH_RED_CYAN)
++
++# Variety's word for a picture of a source it knows to be flat: the Stereo3DLayout word for one picture, which the
++# stereo layer reads as "not a pair" (stereo_policy_read_mark). Not a layout: get_stereo_layout ignores it.
++MONO = "mono"
  
  # Extensions that unambiguously indicate a stereo file.  JPS and PNS follow
 -# the cross-view convention: the right eye is on the left half.
@@ -1201,7 +1328,7 @@ index c0ad23f..88b4d42 100644
  _EXT_LAYOUT = {
      ".jps": SBS_RIGHT_FIRST,
      ".pns": SBS_RIGHT_FIRST,
-@@ -171,22 +175,117 @@ def _correlation_gray(a, b):
+@@ -171,22 +179,125 @@ def _correlation_gray(a, b):
      return cov / denom
  
  
@@ -1281,6 +1408,14 @@ index c0ad23f..88b4d42 100644
 +    return None
 +
 +
++def has_own_stereo_mark(path, name=None):
++    """Whether the file says itself that it is a pair: its own mark (sTER, the JPS descriptor), or an extension whose
++    convention is a pair (.jps, .pns, .mpo) in NAME (the file's final name) or PATH."""
++    if file_mark_layout(path):
++        return True
++    return bool(detect_stereo_layout(name or path) or detect_stereo_layout(path))
++
++
  def get_stereo_layout(path):
 -    """Return the stereo layout from XMP metadata or certain extension, or None.
 +    """Return the stereo layout of a file, or None.
@@ -1324,7 +1459,7 @@ index c0ad23f..88b4d42 100644
  
  
  def is_stereo_packed(layout):
-@@ -208,7 +307,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
+@@ -208,7 +319,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
      """
      if layout in (SBS_LEFT_FIRST, SBS_RIGHT_FIRST):
          tile, append = "2x1@", "+append"
@@ -1333,7 +1468,7 @@ index c0ad23f..88b4d42 100644
          tile, append = "1x2@", "-append"
      elif layout == MPO:
          # Each frame is a separate eye; no crop needed.
-@@ -224,7 +323,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
+@@ -224,7 +335,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
  
      # The output is always left view first: a cross-view picture holds the left
      # view in its second tile, so its tiles change places.
@@ -1342,7 +1477,7 @@ index c0ad23f..88b4d42 100644
      args = []
      # Left eye: clone, reset gravity, crop into tiles, keep its tile.
      args.extend(["(", "-clone", "0", "+gravity", "-crop", tile, "+repage", "-delete", right_tile])
-@@ -402,3 +501,38 @@ def stereo_cmd_string(layout, per_eye_args, filename=None):
+@@ -402,3 +513,38 @@ def stereo_cmd_string(layout, per_eye_args, filename=None):
          return shlex.quote(frame2) + " " + " ".join(shlex.quote(str(a)) for a in args)
      args = build_stereo_imagemagick_args(layout, per_eye_args)
      return " ".join(shlex.quote(str(a)) for a in args)
@@ -2106,3 +2241,130 @@ index 73fbf47..958d0ff 100755
          kdialog --title "Variety: unsupported wallpaper plugin" --passivepopup "Unsupported plugin detected: $unsupported_plugins\n----\nTry adding it to the supportedPlugins list in the kde section of $SCRIPT_PATH" --icon variety 30
      elif [[ "$dbus_exitcode" -ne 0 && "${KDE_SESSION_VERSION}" -eq '5' ]]; then
          kdialog --title "Variety: cannot change Plasma wallpaper" --passivepopup "Could not change the Plasma 5 wallpaper; \
+diff --git a/variety/plugins/builtin/downloaders/APODDownloader.py b/variety/plugins/builtin/downloaders/APODDownloader.py
+index 0dc915d..39efa33 100644
+--- a/variety/plugins/builtin/downloaders/APODDownloader.py
++++ b/variety/plugins/builtin/downloaders/APODDownloader.py
+@@ -26,6 +26,8 @@ random.seed()
+ 
+ 
+ class APODDownloader(SimpleDownloader):
++    flat_source = True  # its pictures are flat: Variety's word says "mono"
++
+     DESCRIPTION = _("NASA Astro Pic of the Day")
+     ROOT_URL = "https://apod.nasa.gov/apod/"
+ 
+diff --git a/variety/plugins/builtin/downloaders/ArtStationDownloader.py b/variety/plugins/builtin/downloaders/ArtStationDownloader.py
+index e8dd4c4..0bf1193 100644
+--- a/variety/plugins/builtin/downloaders/ArtStationDownloader.py
++++ b/variety/plugins/builtin/downloaders/ArtStationDownloader.py
+@@ -23,6 +23,8 @@ logger = logging.getLogger("variety")
+ 
+ 
+ class ArtStationDownloader(DefaultDownloader):
++    flat_source = True  # its pictures are flat: Variety's word says "mono"
++
+     def __init__(self, source, url):
+         DefaultDownloader.__init__(self, source=source, config=url)
+ 
+diff --git a/variety/plugins/builtin/downloaders/BingDownloader.py b/variety/plugins/builtin/downloaders/BingDownloader.py
+index 87162b3..066054b 100644
+--- a/variety/plugins/builtin/downloaders/BingDownloader.py
++++ b/variety/plugins/builtin/downloaders/BingDownloader.py
+@@ -27,6 +27,8 @@ random.seed()
+ 
+ 
+ class BingDownloader(SimpleDownloader):
++    flat_source = True  # its pictures are flat: Variety's word says "mono"
++
+     DESCRIPTION = _("Bing Photo of the Day")
+     BING_JSON_URL = (
+         "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=100&mkt=en-US"
+diff --git a/variety/plugins/builtin/downloaders/EarthviewDownloader.py b/variety/plugins/builtin/downloaders/EarthviewDownloader.py
+index c2527d6..e8f5f32 100644
+--- a/variety/plugins/builtin/downloaders/EarthviewDownloader.py
++++ b/variety/plugins/builtin/downloaders/EarthviewDownloader.py
+@@ -29,6 +29,8 @@ random.seed()
+ 
+ 
+ class EarthviewDownloader(SimpleDownloader):
++    flat_source = True  # its pictures are flat: Variety's word says "mono"
++
+     DESCRIPTION = _("Google Earth View Wallpapers")
+     ROOT_URL = "https://new-images-preview-dot-earth-viewer.appspot.com/"
+ 
+diff --git a/variety/plugins/builtin/downloaders/UnsplashDownloader.py b/variety/plugins/builtin/downloaders/UnsplashDownloader.py
+index 1b20f54..050af72 100644
+--- a/variety/plugins/builtin/downloaders/UnsplashDownloader.py
++++ b/variety/plugins/builtin/downloaders/UnsplashDownloader.py
+@@ -47,6 +47,8 @@ class UnsplashDownloader(SimpleDownloader):
+             "version": "0.1",
+         }
+ 
++    flat_source = True  # its pictures are flat: Variety's word says "mono"
++
+     def get_source_type(self):
+         return "unsplash"
+ 
+diff --git a/variety/plugins/builtin/downloaders/WallhavenDownloader.py b/variety/plugins/builtin/downloaders/WallhavenDownloader.py
+index 1a46fc8..5ae2377 100644
+--- a/variety/plugins/builtin/downloaders/WallhavenDownloader.py
++++ b/variety/plugins/builtin/downloaders/WallhavenDownloader.py
+@@ -40,6 +40,8 @@ class BadApiKeyException(Exception):
+ 
+ 
+ class WallhavenDownloader(DefaultDownloader):
++    flat_source = True  # its pictures are flat: Variety's word says "mono"
++
+     def __init__(self, source, location, api_key):
+         DefaultDownloader.__init__(self, source=source, config=location)
+         self.api_key = api_key
+diff --git a/variety/plugins/builtin/downloaders/WallhavenLegacyDownloader.py b/variety/plugins/builtin/downloaders/WallhavenLegacyDownloader.py
+index db26c35..29ecf11 100644
+--- a/variety/plugins/builtin/downloaders/WallhavenLegacyDownloader.py
++++ b/variety/plugins/builtin/downloaders/WallhavenLegacyDownloader.py
+@@ -30,6 +30,8 @@ random.seed()
+ 
+ 
+ class WallhavenLegacyDownloader(DefaultDownloader):
++    flat_source = True  # its pictures are flat: Variety's word says "mono"
++
+     def __init__(self, source, location):
+         DefaultDownloader.__init__(self, source=source, config=location)
+         self.parse_location()
+diff --git a/variety/plugins/downloaders/DefaultDownloader.py b/variety/plugins/downloaders/DefaultDownloader.py
+index 9b08321..c05c3c5 100644
+--- a/variety/plugins/downloaders/DefaultDownloader.py
++++ b/variety/plugins/downloaders/DefaultDownloader.py
+@@ -20,6 +20,7 @@ import os
+ 
+ from variety.plugins.downloaders.Downloader import Downloader
+ from variety.Util import Util
++from variety.Stereo import MONO, has_own_stereo_mark
+ 
+ logger = logging.getLogger("variety")
+ 
+@@ -77,6 +78,11 @@ SAFE_MODE_BLACKLIST = {
+ 
+ 
+ class DefaultDownloader(Downloader, metaclass=abc.ABCMeta):
++    # A source of flat pictures (photographs, paintings, satellite views: Bing, NASA's picture of the day, Earth View,
++    # Unsplash, Wallhaven, ArtStation): its downloads get Variety's word "mono". A source that knows a picture's stereo
++    # layout writes the layout instead, and a source that does not know (a feed, a subreddit) writes nothing.
++    flat_source = False
++
+     def __init__(self, source, config=None):
+         super().__init__(source, config)
+         self.queue = []
+@@ -256,6 +262,11 @@ class DefaultDownloader(Downloader, metaclass=abc.ABCMeta):
+             "imageURL": image_url,
+         }
+         metadata.update(extra_metadata or {})
++        if self.flat_source and "stereo" not in metadata and not has_own_stereo_mark(local_filepath_partial, local_filepath):
++            # Variety knows where the picture came from: a source of flat pictures. Its word says so, as it says a
++            # stereo source's layout, so a viewer that reads the word shows it as one picture before guessing a pair
++            # from its shape (rows 677 and 676). A file with a mark of its own keeps deciding for itself.
++            metadata["stereo"] = MONO
+         Util.write_metadata(local_filepath_partial, metadata)
+ 
+         # rename the file to its final intended filename
