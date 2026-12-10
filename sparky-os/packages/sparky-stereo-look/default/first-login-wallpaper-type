@@ -35,6 +35,7 @@ IMAGE = 'org.kde.image'
 DECISION = '/usr/libexec/plasma-stereo-wallpaper/stereo-decision'
 # the decisions of the layer made from a picture's pixels alone: the desktop keeps its flat look
 BY_PIXELS = ('pair shape', 'pair detection')
+UNREADABLE = 2  # stereo-decision's exit status when the layer cannot read the file as a picture
 LOOK_DEFAULTS = 'plasma/look-and-feel/org.sparkystereo.desktop/contents/defaults'
 PACKAGE = 'sparky-stereo-look'
 PROBLEM = 'wallpaper-type'
@@ -93,7 +94,8 @@ def picture_file(value):
 
 def keeps_flat_look(picture):
     """Whether the stereo layer would show PICTURE as a pair only by its shape or colours (Stereo Image then moves with
-    3D off). Raises OSError when the layer's decision cannot be read for a file that is there."""
+    3D off). A file the layer cannot read as a picture has nothing to keep flat. Raises OSError when the layer's
+    decision cannot be had (the program missing, failing or not answering)."""
     path = picture_file(picture)
     if path is None:
         return False
@@ -102,6 +104,9 @@ def keeps_flat_look(picture):
         result = subprocess.run([program, str(path)], capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError) as error:
         raise OSError('the stereo layer could not say what it shows of %s: %s' % (path, error))
+    if result.returncode == UNREADABLE:
+        # the layer reads no picture there, so Stereo Image shows no pair of it either: nothing to keep flat
+        return False
     if result.returncode:
         raise OSError('the stereo layer could not say what it shows of %s: %s' % (path, (result.stderr.strip() or result.returncode)))
     return result.stdout.strip() in BY_PIXELS

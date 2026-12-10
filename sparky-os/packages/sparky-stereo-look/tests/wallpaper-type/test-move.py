@@ -217,6 +217,7 @@ class FlatLook(unittest.TestCase):
                             '  *marked-pair*) echo "pair file-mark" ;;\n'
                             '  *chosen*) echo "pair user" ;;\n'
                             '  *unreadable*) echo "stereo-decision: $1 cannot be read as a picture" >&2; exit 2 ;;\n'
+                            '  *crashing*) echo "Segmentation fault" >&2; exit 139 ;;\n'
                             '  *) echo "flat none" ;;\n'
                             'esac\n')
         decision.chmod(0o755)
@@ -267,15 +268,29 @@ class FlatLook(unittest.TestCase):
         self.assertEqual(self.run_login().returncode, 0)
         self.assertNotIn('Enable3D', self.stereo_general(groups(self.rc.read_text())))
 
-    def test_a_decision_that_cannot_be_read_is_kept_and_said(self):
+    def test_a_picture_the_layer_cannot_read_has_nothing_to_keep_flat(self):
+        # a damaged file: the layer shows no pair of it on either type, so the desktop moves with 3D on
         result, after = self.moved_with('unreadable.jpg')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(after['[Containments][1]']['wallpaperplugin'], 'org.sparky.stereoimage')
+        self.assertNotIn('Enable3D', self.stereo_general(after))
+
+    def test_a_decision_that_cannot_be_had_is_kept_and_said(self):
+        result, after = self.moved_with('crashing.jpg')
         self.assertEqual(result.returncode, 1)
         # nothing moved, nothing marked: tried again at the next login, the problem kept with the layer's reason
         self.assertEqual(after['[Containments][1]']['wallpaperplugin'], 'org.kde.image')
         self.assertFalse((self.home / '.local/state/sparky-stereo-look/wallpaper-type-v1').exists())
         kept = self.calls.read_text()
         self.assertIn('keep', kept)
-        self.assertIn('cannot be read as a picture', kept)
+        self.assertIn('Segmentation fault', kept)
+
+    def test_a_missing_decision_program_is_kept_and_said(self):
+        self.env['SPARKY_STEREO_DECISION'] = str(self.bin / 'no-such-program')
+        result, after = self.moved_with('holiday 1920x1080.jpg')
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(after['[Containments][1]']['wallpaperplugin'], 'org.kde.image')
+        self.assertIn('could not say what it shows', self.calls.read_text())
 
     def test_the_repair_turns_3d_off_for_the_desktops_it_names(self):
         script = mover.repair_script('org.sparky.stereoimage', ['1'])
