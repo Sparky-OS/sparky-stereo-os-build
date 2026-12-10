@@ -1,3 +1,18 @@
+20261210.679.2~sparky9~0 (2026-12-10)
+  * The successor of the merged 20261210.679.1 (queue rows 677 and 676, continuations 3 and 4; built after lane 679's
+    work entered build main, merged into the rows' branch with a merge commit). Its changes were measured as
+    20261210.677.2 and 20261210.677.3, never shipped.
+  * Every desktop Plasma creates (a new account's, a screen connected after the first login, the desktops of a new
+    activity) gets the wallpaper type and the icons' arrangement named once, in this global theme's defaults:
+    [Desktop][org.kde.plasma.desktop] WallpaperPlugin=org.sparky.stereoimage and its [General] group, arrangement=1
+    (the icons down the left edge, Daniel's default of 2026-11-18). plasma-workspace's shell sets them as it creates
+    each desktop, whatever type the account's other desktops are on (the main session's reading, REVIEW-c3); before, a
+    second screen and a new activity got Plasma's own Image and the icons along the first line. The layout script sets
+    neither now, and the move once per account takes its target from the same WallpaperPlugin line.
+  * LOCAL3: the problem Plasma's shell keeps through sparky-stereo-problems when the type named here is not installed,
+    in ten languages (the lane's drafts).
+  * Depends on plasma-workspace (>= 4:6.7.4-2+stereo3d16+lc1), the shell that reads these defaults.
+
 20261210.679.1~sparky9~0 (2026-12-10)
   * One generation of two lanes' changes, both built on 20261207.1~sparky9~0: 20261210.677.1 of queue rows 676 and
     677 (build main 9d6f9cdf5; its entries follow below) and 20261210.1 of queue rows 679 and 680 (never published;

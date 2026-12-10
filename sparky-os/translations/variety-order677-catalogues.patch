@@ -1,17 +1,18 @@
 Description: Stereo Variety's catalogues for rows 677, 676 and 980
- The new notices (downloads held on a metered connection, the Plasma wallpaper type offer, the wallpaper type change
- failure) in pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW, and the template; pt_BR's "Change wallpaper every " read
+ The new notices (downloads held on a metered connection, the Plasma wallpaper type offer naming every type Variety can
+ set, joined as alternatives in each language, the wallpaper type change failure) in pl, pt_BR, fr, de, es, ja, ko,
+ zh_CN and zh_TW, and the template; pt_BR's "Change wallpaper every " read
  "Troque o papel de parede todo dia" (every day, before a number and a unit) and becomes "... a cada "; zh_TW gains the
  interval label and the "Filtering too strict?" notice it lacked. The other seven languages' interval label was read and
  is right. Translations are the edition's drafts. Made by the lane's rig/catalogues.py on the published patched tree.
 Author: Daniel Ramos (Capitain Jack)
 Forwarded: not-needed
-Last-Update: 2026-12-09
+Last-Update: 2026-12-10
 ---
 diff -ruN a/po/de.po b/po/de.po
---- a/po/de.po	2026-12-09 20:46:18.962339525 -0300
-+++ b/po/de.po	2026-12-09 20:46:34.849597901 -0300
-@@ -2339,3 +2339,27 @@
+--- a/po/de.po	2026-12-10 02:08:51.435290974 -0300
++++ b/po/de.po	2026-12-10 02:08:51.668051698 -0300
+@@ -2339,3 +2339,35 @@
  
  msgid "Wikimedia Commons Stereo Photos"
  msgstr "Stereofotos von Wikimedia Commons"
@@ -26,8 +27,8 @@ diff -ruN a/po/de.po b/po/de.po
 +msgstr "Hintergrundbildtyp"
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
-+msgstr "Variety kann das Hintergrundbild nur dort wechseln, wo der Hintergrundbildtyp %(image)s ist, und der Hintergrundbildtyp dieser Arbeitsfläche ist %(current)s."
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety kann das Hintergrundbild nur dort wechseln, wo der Hintergrundbildtyp %(types)s ist, und der Hintergrundbildtyp dieser Arbeitsfläche ist %(current)s."
 +
 +#, python-format
 +msgid "Use %s"
@@ -39,10 +40,18 @@ diff -ruN a/po/de.po b/po/de.po
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr "Der Hintergrundbildtyp konnte nicht geändert werden."
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr "%(first)s oder %(second)s"
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr "%(first)s, %(rest)s"
 diff -ruN a/po/es.po b/po/es.po
---- a/po/es.po	2026-12-09 20:46:18.963667756 -0300
-+++ b/po/es.po	2026-12-09 20:46:34.851580752 -0300
-@@ -2215,3 +2215,27 @@
+--- a/po/es.po	2026-12-10 02:08:51.435394585 -0300
++++ b/po/es.po	2026-12-10 02:08:51.670508213 -0300
+@@ -2215,3 +2215,35 @@
  
  msgid "Wikimedia Commons Stereo Photos"
  msgstr "Fotos estéreo de Wikimedia Commons"
@@ -57,8 +66,8 @@ diff -ruN a/po/es.po b/po/es.po
 +msgstr "Tipo de fondo de pantalla"
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
-+msgstr "Variety solo puede cambiar el fondo de pantalla donde el tipo de fondo de pantalla es %(image)s, y el tipo de fondo de pantalla de este escritorio es %(current)s."
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety solo puede cambiar el fondo de pantalla donde el tipo de fondo de pantalla es %(types)s, y el tipo de fondo de pantalla de este escritorio es %(current)s."
 +
 +#, python-format
 +msgid "Use %s"
@@ -70,10 +79,18 @@ diff -ruN a/po/es.po b/po/es.po
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr "No se pudo cambiar el tipo de fondo de pantalla."
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr "%(first)s o %(second)s"
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr "%(first)s, %(rest)s"
 diff -ruN a/po/fr.po b/po/fr.po
---- a/po/fr.po	2026-12-09 20:46:18.853570498 -0300
-+++ b/po/fr.po	2026-12-09 20:46:34.847540339 -0300
-@@ -2047,3 +2047,27 @@
+--- a/po/fr.po	2026-12-10 02:08:51.434712131 -0300
++++ b/po/fr.po	2026-12-10 02:08:51.665668333 -0300
+@@ -2047,3 +2047,35 @@
  #, python-format
  msgid "Author: %s (%s)"
  msgstr "Auteur : %s (%s)"
@@ -88,8 +105,8 @@ diff -ruN a/po/fr.po b/po/fr.po
 +msgstr "Type de fond d'écran"
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
-+msgstr "Variety ne peut changer le fond d'écran que là où le type de fond d'écran est %(image)s, et le type de fond d'écran de ce bureau est %(current)s."
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety ne peut changer le fond d'écran que là où le type de fond d'écran est %(types)s, et le type de fond d'écran de ce bureau est %(current)s."
 +
 +#, python-format
 +msgid "Use %s"
@@ -101,10 +118,18 @@ diff -ruN a/po/fr.po b/po/fr.po
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr "Le type de fond d'écran n'a pas pu être changé."
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr "%(first)s ou %(second)s"
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr "%(first)s, %(rest)s"
 diff -ruN a/po/ja.po b/po/ja.po
---- a/po/ja.po	2026-12-09 20:46:18.853760059 -0300
-+++ b/po/ja.po	2026-12-09 20:46:34.853767225 -0300
-@@ -1891,3 +1891,27 @@
+--- a/po/ja.po	2026-12-10 02:08:51.434786591 -0300
++++ b/po/ja.po	2026-12-10 02:08:51.672693776 -0300
+@@ -1891,3 +1891,35 @@
  #, python-format
  msgid "Author: %s (%s)"
  msgstr "作者: %s (%s)"
@@ -119,8 +144,8 @@ diff -ruN a/po/ja.po b/po/ja.po
 +msgstr "壁紙の種類"
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
-+msgstr "Variety が壁紙を変更できるのは壁紙の種類が %(image)s の場合だけで、このデスクトップの壁紙の種類は %(current)s です。"
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety が壁紙を変更できるのは壁紙の種類が %(types)s の場合だけで、このデスクトップの壁紙の種類は %(current)s です。"
 +
 +#, python-format
 +msgid "Use %s"
@@ -132,10 +157,18 @@ diff -ruN a/po/ja.po b/po/ja.po
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr "壁紙の種類を変更できませんでした。"
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr "%(first)s または %(second)s"
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr "%(first)s、%(rest)s"
 diff -ruN a/po/ko.po b/po/ko.po
---- a/po/ko.po	2026-12-09 20:46:18.853926030 -0300
-+++ b/po/ko.po	2026-12-09 20:46:34.855455094 -0300
-@@ -1899,3 +1899,27 @@
+--- a/po/ko.po	2026-12-10 02:08:51.434867822 -0300
++++ b/po/ko.po	2026-12-10 02:08:51.674508107 -0300
+@@ -1899,3 +1899,35 @@
  #, python-format
  msgid "Author: %s (%s)"
  msgstr "저자: %s (%s)"
@@ -150,8 +183,8 @@ diff -ruN a/po/ko.po b/po/ko.po
 +msgstr "배경화면 종류"
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
-+msgstr "Variety는 배경화면 종류가 %(image)s인 곳에서만 배경화면을 바꿀 수 있으며, 이 데스크톱의 배경화면 종류는 %(current)s입니다."
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety는 배경화면 종류가 %(types)s인 곳에서만 배경화면을 바꿀 수 있으며, 이 데스크톱의 배경화면 종류는 %(current)s입니다."
 +
 +#, python-format
 +msgid "Use %s"
@@ -163,10 +196,18 @@ diff -ruN a/po/ko.po b/po/ko.po
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr "배경화면 종류를 바꾸지 못했습니다."
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr "%(first)s 또는 %(second)s"
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr "%(first)s, %(rest)s"
 diff -ruN a/po/pl.po b/po/pl.po
---- a/po/pl.po	2026-12-09 20:46:18.854100391 -0300
-+++ b/po/pl.po	2026-12-09 20:46:34.841422539 -0300
-@@ -1920,3 +1920,27 @@
+--- a/po/pl.po	2026-12-10 02:08:51.434943912 -0300
++++ b/po/pl.po	2026-12-10 02:08:51.658870222 -0300
+@@ -1920,3 +1920,35 @@
  #, python-format
  msgid "Author: %s (%s)"
  msgstr "Autor: %s (%s)"
@@ -181,8 +222,8 @@ diff -ruN a/po/pl.po b/po/pl.po
 +msgstr "Typ tapety"
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
-+msgstr "Variety może zmieniać tapetę tylko tam, gdzie typ tapety to %(image)s, a typ tapety tego pulpitu to %(current)s."
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety może zmieniać tapetę tylko tam, gdzie typ tapety to %(types)s, a typ tapety tego pulpitu to %(current)s."
 +
 +#, python-format
 +msgid "Use %s"
@@ -194,9 +235,17 @@ diff -ruN a/po/pl.po b/po/pl.po
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr "Nie udało się zmienić typu tapety."
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr "%(first)s lub %(second)s"
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr "%(first)s, %(rest)s"
 diff -ruN a/po/pt_BR.po b/po/pt_BR.po
---- a/po/pt_BR.po	2026-12-09 20:46:18.854284122 -0300
-+++ b/po/pt_BR.po	2026-12-09 20:46:34.845537908 -0300
+--- a/po/pt_BR.po	2026-12-10 02:08:51.435025922 -0300
++++ b/po/pt_BR.po	2026-12-10 02:08:51.663144013 -0300
 @@ -1231,7 +1231,7 @@
  
  #: ../data/ui/PreferencesVarietyDialog.ui:236
@@ -206,7 +255,7 @@ diff -ruN a/po/pt_BR.po b/po/pt_BR.po
  
  #: ../data/ui/PreferencesVarietyDialog.ui:257
  #: ../data/ui/PreferencesVarietyDialog.ui:258
-@@ -2033,3 +2033,27 @@
+@@ -2033,3 +2033,35 @@
  #, python-format
  msgid "Author: %s (%s)"
  msgstr "Autor: %s (%s)"
@@ -221,8 +270,8 @@ diff -ruN a/po/pt_BR.po b/po/pt_BR.po
 +msgstr "Tipo de papel de parede"
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
-+msgstr "O Variety só consegue trocar o papel de parede onde o tipo de papel de parede é %(image)s, e o tipo de papel de parede desta área de trabalho é %(current)s."
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
++msgstr "O Variety só consegue trocar o papel de parede onde o tipo de papel de parede é %(types)s, e o tipo de papel de parede desta área de trabalho é %(current)s."
 +
 +#, python-format
 +msgid "Use %s"
@@ -234,10 +283,18 @@ diff -ruN a/po/pt_BR.po b/po/pt_BR.po
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr "Não foi possível mudar o tipo de papel de parede."
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr "%(first)s ou %(second)s"
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr "%(first)s, %(rest)s"
 diff -ruN a/po/variety.pot b/po/variety.pot
---- a/po/variety.pot	2026-12-09 20:46:18.854467673 -0300
-+++ b/po/variety.pot	2026-12-09 20:46:34.859076705 -0300
-@@ -1989,3 +1989,27 @@
+--- a/po/variety.pot	2026-12-10 02:08:51.435113813 -0300
++++ b/po/variety.pot	2026-12-10 02:08:51.678644662 -0300
+@@ -1989,3 +1989,35 @@
  #, python-format
  msgid "Author: %s (%s)"
  msgstr ""
@@ -252,7 +309,7 @@ diff -ruN a/po/variety.pot b/po/variety.pot
 +msgstr ""
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
 +msgstr ""
 +
 +#, python-format
@@ -265,10 +322,18 @@ diff -ruN a/po/variety.pot b/po/variety.pot
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr ""
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr ""
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr ""
 diff -ruN a/po/zh_CN.po b/po/zh_CN.po
---- a/po/zh_CN.po	2026-12-09 20:46:18.854634884 -0300
-+++ b/po/zh_CN.po	2026-12-09 20:46:34.857231944 -0300
-@@ -1826,3 +1826,27 @@
+--- a/po/zh_CN.po	2026-12-10 02:08:51.435184663 -0300
++++ b/po/zh_CN.po	2026-12-10 02:08:51.676587719 -0300
+@@ -1826,3 +1826,35 @@
  #, python-format
  msgid "Author: %s (%s)"
  msgstr "作者：%s (%s)"
@@ -283,8 +348,8 @@ diff -ruN a/po/zh_CN.po b/po/zh_CN.po
 +msgstr "壁纸类型"
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
-+msgstr "Variety 只能在壁纸类型为 %(image)s 的地方更换壁纸，而此桌面的壁纸类型为 %(current)s。"
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety 只能在壁纸类型为 %(types)s 的地方更换壁纸，而此桌面的壁纸类型为 %(current)s。"
 +
 +#, python-format
 +msgid "Use %s"
@@ -296,10 +361,18 @@ diff -ruN a/po/zh_CN.po b/po/zh_CN.po
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr "无法更改壁纸类型。"
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr "%(first)s或%(second)s"
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr "%(first)s、%(rest)s"
 diff -ruN a/po/zh_TW.po b/po/zh_TW.po
---- a/po/zh_TW.po	2026-12-09 20:46:18.854748015 -0300
-+++ b/po/zh_TW.po	2026-12-09 20:46:34.857524696 -0300
-@@ -23,3 +23,36 @@
+--- a/po/zh_TW.po	2026-12-10 02:08:51.435251924 -0300
++++ b/po/zh_TW.po	2026-12-10 02:08:51.676978532 -0300
+@@ -23,3 +23,44 @@
  #, python-format
  msgid "Author: %s (%s)"
  msgstr "作者：%s (%s)"
@@ -314,8 +387,8 @@ diff -ruN a/po/zh_TW.po b/po/zh_TW.po
 +msgstr "桌布類型"
 +
 +#, python-format
-+msgid "Variety can change the wallpaper only where the wallpaper type is %(image)s, and this desktop's wallpaper type is %(current)s."
-+msgstr "Variety 只能在桌布類型為 %(image)s 的地方更換桌布，而此桌面的桌布類型為 %(current)s。"
++msgid "Variety can change the wallpaper only where the wallpaper type is %(types)s, and this desktop's wallpaper type is %(current)s."
++msgstr "Variety 只能在桌布類型為 %(types)s 的地方更換桌布，而此桌面的桌布類型為 %(current)s。"
 +
 +#, python-format
 +msgid "Use %s"
@@ -327,6 +400,14 @@ diff -ruN a/po/zh_TW.po b/po/zh_TW.po
 +
 +msgid "The wallpaper type could not be changed."
 +msgstr "無法變更桌布類型。"
++
++#, python-format
++msgid "%(first)s or %(second)s"
++msgstr "%(first)s或%(second)s"
++
++#, python-format
++msgid "%(first)s, %(rest)s"
++msgstr "%(first)s、%(rest)s"
 +
 +msgid "Change wallpaper every "
 +msgstr "更換桌布，每隔 "

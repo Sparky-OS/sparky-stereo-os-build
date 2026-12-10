@@ -1,5 +1,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# The problem the wallpaper type move keeps through sparky-stereo-problems (queue rows 676 and 677).
+# The problems of the desktop's wallpaper type kept through sparky-stereo-problems (queue rows 676 and 677): the move
+# (LOCAL2), and a type the global theme names that is not installed, told by Plasma's shell (LOCAL3).
 LOCAL1="桌面壁纸类型"
 LOCAL2="桌面仍在使用 Plasma 的“图像”壁纸类型，因为无法将其改为“立体图像”：%s。修复会立即改用，并保留图片和设置。"
+LOCAL3="新桌面使用 Plasma 的“图像”壁纸类型，因为类型 %s（全局主题 %s 为新桌面指定的类型）未安装。请安装提供它的软件包：之后新桌面将使用它，此通知也会消失。"

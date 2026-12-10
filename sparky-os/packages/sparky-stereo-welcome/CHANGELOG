@@ -1,4 +1,11 @@
 -------------------------------------------------------------------------------
+  Version 20261210~sparky9~0 (2026-12-10)
+-------------------------------------------------------------------------------
+  * Built as a source closure (queue row 677): build.sh runs build-job.sh in the build image with the host's
+    provenance facts, the source is built again with dpkg-buildpackage and the gate writes the build record, so the
+    package comes with its buildinfo, changes and build record. 20261209 was packed without them and never published.
+    The pages, pictures and translations are 20261209's, unchanged.
+-------------------------------------------------------------------------------
   Version 20261209~sparky9~0 (2026-12-09)
 -------------------------------------------------------------------------------
   * The page A Wallpaper That Changes by Itself says what Stereo Variety 0.9.2-1+stereo3d3 does (rows 677, 676 and

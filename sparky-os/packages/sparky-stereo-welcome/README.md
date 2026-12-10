@@ -51,7 +51,7 @@ A 2D screen shows the pages as they are, flat.
 
 Build
 -------------
-OUT=/path/to/output ./build.sh (inside a container with python3, python3-pil, dpkg-dev and node-acorn; the pictures are cut from sparky-stereo-calamares-branding's slides by tools/make-pictures.py)
+OUT=/path/to/output SPARKY_BUILD_IMAGE=IMAGE ./build.sh, on the host: build-job.sh runs in the image (python3, python3-pil, gettext, dpkg-dev, debhelper, git and node-acorn) and writes a source closure, the package with its source, buildinfo, changes and build record (the pictures are cut from sparky-stereo-calamares-branding's slides by tools/make-pictures.py)
 
 Credits
 -------------

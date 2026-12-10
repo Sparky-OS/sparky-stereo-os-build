@@ -1,5 +1,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# The problem the wallpaper type move keeps through sparky-stereo-problems (queue rows 676 and 677).
+# The problems of the desktop's wallpaper type kept through sparky-stereo-problems (queue rows 676 and 677): the move
+# (LOCAL2), and a type the global theme names that is not installed, told by Plasma's shell (LOCAL3).
 LOCAL1="Type de fond d'écran du bureau"
 LOCAL2="Le bureau utilise encore le type de fond d'écran Image de Plasma, car il n'a pas pu passer à Image stéréo : %s. Réparer le fait passer maintenant, avec son image et ses réglages."
+LOCAL3="Les nouveaux bureaux reçoivent le type de fond d'écran Image de Plasma, car le type %s que le thème global %s leur attribue n'est pas installé. Installez le paquet qui le fournit : les nouveaux bureaux le recevront dès lors, et cet avis disparaîtra."

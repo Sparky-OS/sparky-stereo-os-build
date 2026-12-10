@@ -1,5 +1,7 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# The problem the wallpaper type move keeps through sparky-stereo-problems (queue rows 676 and 677).
+# The problems of the desktop's wallpaper type kept through sparky-stereo-problems (queue rows 676 and 677): the move
+# (LOCAL2), and a type the global theme names that is not installed, told by Plasma's shell (LOCAL3).
 LOCAL1="Tipo de papel de parede da área de trabalho"
 LOCAL2="A área de trabalho ainda usa o tipo de papel de parede Imagem do Plasma, porque não foi possível passá-la para Imagem estéreo: %s. Reparar a passa agora, com a imagem e as configurações."
+LOCAL3="Novas áreas de trabalho recebem o tipo de papel de parede Imagem do Plasma, porque o tipo %s que o tema global %s indica para elas não está instalado. Instale o pacote que o fornece: a partir daí as novas áreas de trabalho o recebem, e este aviso some."
