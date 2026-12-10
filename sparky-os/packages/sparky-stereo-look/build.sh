@@ -31,6 +31,8 @@ python3 "$HERE/picture-defaults/make.py" --check
 python3 "$HERE/sound-defaults/make.py" --check
 # and its web and torrent defaults what internet-defaults/programs.txt gives (queue rows 679 and 680)
 python3 "$HERE/internet-defaults/make.py" --check
+# and the once-per-account move to Stereo Image does what its tests say (queue rows 676 and 677)
+(cd "$HERE" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q tests/wallpaper-type/test-move.py)
 WORK=$(mktemp -d "${TMPDIR:-${SPARKY_SCRATCH:?}/sparky-os}/look-build.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 RECIPE=$HERE
