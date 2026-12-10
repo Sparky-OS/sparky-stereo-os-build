@@ -1,0 +1,34 @@
+plasma-stereo-wallpaper (0.1.1-7) unstable; urgency=medium
+
+  * Stereo Image finds a wallpaper package's pair at any size and reads Stereo Variety's layout word (rows 677,
+    676 and 980, continuation 2), patch plasma-stereo-wallpaper-order677.patch, branch order677 of
+    Sparky-OS/plasma-stereo-wallpaper:
+    - a package's picture leads to the pair among contents/stereo/*.pns whose view is nearest the screen, by Plasma's
+      own rule for a package's pictures (packagefinder.cpp by Paolo Capriotti and Fushan Wen); the edition's
+      packages, which ship one 7680x2160 pair, show in 3D at every screen size;
+    - a picture with no mark of its own gets Stereo Variety's word (Xmp.variety.stereo in the file, or its sidecar
+      .metadata.json), applied by the stereo layer only where the file has no mark: a cross-eye pair keeps its eyes,
+      and a 2D screen gets its left view;
+    - a C++ QML module (org.sparky.wallpapers.stereoimage) with its unit test, so the package is architecture
+      dependent and builds with Qt 6 and libstereo-policy.
+  * Stereo Image carries the stereo layer's options of a program that shows media, and a flat picture stays flat
+    where the person did not ask for 3D (rows 677 and 676, continuation 5), patch plasma-stereo-wallpaper-order677.patch,
+    branch order677-flat-stays-flat of Sparky-OS/plasma-stereo-wallpaper:
+    - the settings page has the layer's "Enable 3D" for the desktop (setting Enable3D, on by default; off, every
+      picture is shown as the file is) and the chosen picture's "3D Input Format" (the layer's FileChoiceMenu, the
+      person's per-file choice in the layer's shared store, never in the picture); a change reads the picture again;
+      the page tells the menu whether the desktop shows the picture as a pair, so "Swap left and right eyes" is
+      offered for a picture shown in 3D;
+    - the picture sparky-stereo-look's move kept as it looked (setting KeepFlatPicture) is shown as the file is while
+      it is the wallpaper; any other picture, set by the person, by Variety or by a slideshow, follows Enable 3D, so
+      the slideshow's stereo pairs keep their depth on a moved desktop; the person's own untick holds for every
+      picture (continuation 6);
+    - Stereo Variety's word "mono", for a picture of a source it knows to be flat, shows the file as it is, unless
+      the person chose the file's 3D Input Format or the file declares a pair of its own (a correction saved into it);
+    - /usr/libexec/plasma-stereo-wallpaper/stereo-decision FILE prints the stereo layer's decision for a picture, for
+      sparky-stereo-look's move of a desktop from Plasma's Image;
+    - unit tests for the word and the decision (ctest); builds against libstereo-layer-dev (>= 1.24.0).
+  * Supersedes 0.1.1-3 and 0.1.1-6 (staged, never published), 0.1.1-4 and 0.1.1-5 (built and measured in the lane,
+    never handed back: 0.1.1-4's settings page said no picture was shown as a pair, so the menu never offered the
+    swap; both showed a picture with Variety's "mono" flat even when a correction saved into the file had given it a
+    mark).
