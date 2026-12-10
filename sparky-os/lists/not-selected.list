@@ -1,0 +1,6 @@
+# Out of the selections, still installable: never installed while the image is built, whatever recommends them
+# (iso-build/rootfs.sh pins them away; pack.sh drops the pin), kept on systems that have them
+konqueror
+konqueror-data
+ktorrent
+ktorrent-data

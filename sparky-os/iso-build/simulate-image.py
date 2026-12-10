@@ -78,6 +78,7 @@ def main():
     parser.add_argument('--recipe', type=Path, required=True)
     parser.add_argument('--status', type=Path, required=True)
     parser.add_argument('--allow-remove', type=Path)
+    parser.add_argument('--not-selected', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     apt_pkg.init()
@@ -87,6 +88,13 @@ def main():
     (out / 'preferences.d' / 'beta-build-no-debian-kernel').write_text(
         'Package: /^linux-(image|headers|binary|modules|signed|base)-.*amd64(-unsigned)?$/\n'
         'Pin: release o=Debian\nPin-Priority: -1\n')
+    # rootfs.sh's pin of the programs out of the selections (lists/not-selected.list), in force for every install
+    not_selected = [line.strip() for line in args.not_selected.read_text().splitlines()
+                    if line.strip() and not line.startswith('#')]
+    if not not_selected:
+        raise ValueError(f'{args.not_selected} names no package')
+    (out / 'preferences.d' / 'beta-build-not-selected').write_text(
+        'Package: ' + ' '.join(not_selected) + '\nPin: version *\nPin-Priority: -1\n')
     # rootfs.sh removes this obsolete pin before explicitly installing ZFS.
     (out / 'preferences.d' / 'beta-build-no-zfs').unlink(missing_ok=True)
     installed = {identity(p): str(p) for p in paragraphs(args.status.read_text())

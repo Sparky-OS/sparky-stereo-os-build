@@ -54,15 +54,34 @@ The default belongs to startkde/session-shortcuts/main.cpp, which registers the 
 Saved assignments win, and System Settings’ Reset to defaults restores the edition’s assignment.
 The patch is committed in the edition’s plasma-workspace fork on order359-time-shortcuts.
 
+## 4:6.7.4-2+stereo3d15 (rows 679 and 680)
+
+`build-launchers.sh WORK PREDECESSOR SIBLINGS PREVIOUS` builds the successor of the published +stereo3d14+lc1 (row 190)
+with the two patches of `overlay-stereo3d15`, from the edition's plasma-workspace fork, branch `order679` on v6.7.4:
+
+- `launchers-of-missing-programs.patch`: the task manager hides a pinned launcher whose program is not installed (its
+  `applications:` entry is in no menu, or its desktop file is gone), where Plasma showed the "unknown" icon; the launcher
+  stays in the list and shows again in its place when the program is installed (a KSycoca change refilters the model).
+  KDE's bug 438611 asks for this and is open; upstream's master keeps showing such a launcher with fallback data
+  (1a9cf89a). Kicker's favourites already leave an uninstalled program out (plasma-desktop !6586). Test:
+  `tasksmodeltest` (`test_hideLaunchersOfMissingPrograms`), built by `test-job-launchers.sh` from the same tree at the
+  end of the job, since Debian builds with `BUILD_TESTING=OFF`; it runs on Xvfb with openbox, because on Qt's offscreen
+  platform no launcher row reaches the model and without a window manager upstream's `test_moveBug444816` fails on the
+  original model too. `test-launchers.sh WORK` runs the tests alone on a finished WORK.
+- `browser-default-stereo-browser.patch`: the Default Applications page's Defaults selects sparky-stereo-browser.desktop,
+  the browser sparky-stereo-look's /etc/xdg/kde-mimeapps.list names, where it selected Falkon when Falkon was installed.
+
+No new string and no new exported symbol. SIBLINGS holds the edition packages apt takes from our repository when Debian's
+come first (Qt, KDE Frameworks, KWin, the screensavers and their family).
+
 ## A desktop Plasma creates (row 677, continuations 3 and 4)
 
 `LATER_VERSION=V LATER_PREDECESSOR=DSC LATER_PREDECESSOR_SHA256=SUM build-later-desktops.sh WORK PREDECESSOR SIBLINGS
 PREVIOUS` builds V+lc1 on the source closure in PREDECESSOR (DSC, checked against SUM), adding
 `overlay-later-desktops/later-desktops-wallpaper-type.patch` after its series. PREVIOUS holds the predecessor's binaries
 for the link gate; SIBLINGS may be empty. Continuation 3 measured the first form of the patch as +stereo3d15 on the
-published +stereo3d14 (recipe 98ada8e3, never shipped: lane 679's change is +stereo3d15); continuation 4 measures the
-second as 4:6.7.4-2+stereo3d16~measured1 on the same base, and the shipping build is 4:6.7.4-2+stereo3d16 on lane 679's
-+stereo3d15.
+published +stereo3d14 (recipe 98ada8e3, never shipped: the +stereo3d15 above is lane 679's); continuation 4 builds the
+second as 4:6.7.4-2+stereo3d16 on lane 679's +stereo3d15, its two patches first, then this one.
 
 The patch makes a desktop Plasma creates (a new account's, a screen connected later, the desktops of a new activity)
 take the wallpaper type the global theme names in its defaults, `[Desktop][org.kde.plasma.desktop] WallpaperPlugin`,

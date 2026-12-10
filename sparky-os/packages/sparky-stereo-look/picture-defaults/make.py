@@ -7,8 +7,9 @@
 # are Daniel's, 2026-10-24) and types the file already gives to a program by another recorded line (the stereo types and
 # the drawings of the Stereo Model Viewer). Gwenview's own desktop file lists 29 types only, so each type is added to
 # Gwenview ([Added Associations]) and made its default ([Default Applications]), as the File Associations page writes them.
-# The file holds one made block of each kind (KINDS: these pictures, then sound-defaults/make.py's sounds) in each of the
-# two groups, right after the group's header and in that order, so each script rewrites only its own blocks.
+# The file holds one made block of each kind (KINDS: these pictures, then sound-defaults/make.py's sounds, then
+# internet-defaults/make.py's browser and torrent types) in each of the two groups, right after the group's header and in
+# that order, so each script rewrites only its own blocks.
 # Usage: make.py [--check] [MIMEAPPS] [READERS]   --check: exit 1 when MIMEAPPS is not what READERS gives (nothing written)
 #        make.py --canonical READERS ALIASES TYPES SUBCLASSES   print READERS (media-probe --readers) by the MIME
 #            database's own names, from the image's /usr/share/mime/aliases, types and subclasses
@@ -21,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VIEWER = "org.kde.gwenview.desktop"
 BEGIN = "# BEGIN picture defaults: made by picture-defaults/make.py from picture-defaults/readers.txt; do not edit by hand"
 END = "# END picture defaults"
-KINDS = ["picture", "sound"]
+KINDS = ["picture", "sound", "internet"]
 DEFAULTS = "[Default Applications]"
 ADDED = "[Added Associations]"
 

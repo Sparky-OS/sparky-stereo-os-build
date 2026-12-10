@@ -1,5 +1,6 @@
 # Packages of the KDE edition the dedup replaced (Thunderbird by Kontact, Skanlite by Skanpage, Blueman by Bluedevil),
-# systemd-timesyncd (the edition keeps time with chrony) and the regular VLC player (VLC Stereo is the edition's VLC)
+# systemd-timesyncd (the edition keeps time with chrony), the regular VLC player (VLC Stereo is the edition's VLC)
+# and the programs out of the selections (not-selected.list: Konqueror and KTorrent)
 thunderbird
 skanlite
 blueman
@@ -8,3 +9,7 @@ vlc
 vlc-bin
 vlc-plugin-qt
 vlc-plugin-skins2
+konqueror
+konqueror-data
+ktorrent
+ktorrent-data

@@ -23,4 +23,5 @@ fi
 [ -s "$OUT.base.names" ] || { echo 'size-probe: empty base list' >&2; exit 1; }
 exec python3 "$HERE/simulate-image.py" --base "$OUT.base.names" \
 	--recipe "${RECIPE:-$HERE/rootfs.sh}" --status "${STATUS:-/var/lib/dpkg/status}" \
-	--allow-remove "${REMOVE:-/edition-lists/base-remove.list}" --out "$OUT"
+	--allow-remove "${REMOVE:-/edition-lists/base-remove.list}" \
+	--not-selected "${NOT_SELECTED:-/edition-lists/not-selected.list}" --out "$OUT"

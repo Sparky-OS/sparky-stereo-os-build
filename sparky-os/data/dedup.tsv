@@ -79,7 +79,7 @@ anydesk	aptus	krdc	closed; KRDC and KRfb for open remote desktop
 avahi-discover	drop	-	debugging tool
 discord	aptus	-	closed
 element-desktop	drop	neochat	Matrix: KDE's NeoChat
-qbittorrent	drop	ktorrent	torrents: KTorrent, on the KDE edition
+ktorrent	drop	qbittorrent	torrents: qBittorrent (Daniel, 2026-11-18: "another piece of software that I prefer is qbittorrent instead of the kde tool for it, so that's our default as well"; until then KTorrent, on the KDE edition); KTorrent stays installable
 wpagui	drop	plasma-nm	Wi-Fi
 nvidia-settings	hardware	-	with the NVIDIA driver, when an NVIDIA card is found
 acetoneiso	drop	dolphin	Dolphin mounts ISO images
