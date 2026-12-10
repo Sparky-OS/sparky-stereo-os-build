@@ -1,3 +1,31 @@
+20261210.679.1~sparky9~0 (2026-12-10)
+  * One generation of two lanes' changes, both built on 20261207.1~sparky9~0: 20261210.677.1 of queue rows 676 and
+    677 (build main 9d6f9cdf5; its entries follow below) and 20261210.1 of queue rows 679 and 680 (never published;
+    its changes are the entries of this version), merged with a merge commit of build main into the rows' branch.
+  * Links and web pages open in the Stereo Browser, .torrent files and magnet links in qBittorrent (queue rows 679 and
+    680; Daniel, 2026-11-18: "we default to stereo browser"; "qbittorrent instead of the kde tool for it, so that's our
+    default as well"): x-scheme-handler/http and https, text/html and application/xhtml+xml name
+    sparky-stereo-browser.desktop, application/x-bittorrent and x-scheme-handler/magnet name
+    org.qbittorrent.qBittorrent.desktop, in /etc/xdg/kde-mimeapps.list, made by internet-defaults/make.py from
+    internet-defaults/programs.txt; a build stops when the list and the file differ, and tests/internet-defaults/check.py
+    fails on an image where KDE, xdg-mime or xdg-settings give another program. Before, a new account's links and web
+    pages opened in firefox-esr (plasma-desktop's list names Falkon, which the image does not install), HTML files in
+    Activity-aware Firefox (its InitialPreference), .torrent files in KGet and magnet links in KTorrent. A browser or
+    torrent program installed later is offered in Open With and does not become the default; a person's own choice in
+    System Settings stays theirs.
+  * KDE's browser key, /etc/xdg/kdeglobals [General] BrowserApplication, names sparky-stereo-browser.desktop: KIO and
+    xdg-utils read it when no program handles http, and a new account read firefox-esr.desktop there from Debian's
+    desktop-base (/usr/share/desktop-base/kf5-settings/kdeglobals, which comes after /etc/xdg). A browser's own "make
+    default" (xdg-settings set) writes the person's own key, which stays theirs. internet-defaults/make.py --check stops a
+    build when the key and the list's x-scheme-handler/http differ.
+  * The panel pins the Stereo Browser where it pinned firefox.desktop (firefox-esr's entry is firefox-esr.desktop, so that
+    pin showed the "unknown" icon on a new account). The Steam pin stays in its place after the browser (the main
+    session's decision in review): Steam comes with the gamer role, and until it is installed its pin is hidden by the
+    task manager instead of showing the "unknown" icon.
+  * Depends on libtaskmanager6 (>= 4:6.7.4-2+stereo3d15+lc1), the task manager that hides a pinned launcher whose program
+    is not installed and shows it again once the program is installed (plasma-workspace +stereo3d15), so the "unknown"
+    pin cannot come back with an older library.
+
 20261210.677.1~sparky9~0 (2026-12-10)
   * The move once per account leaves panels: Plasma keeps a wallpaperplugin key for a panel too (formfactor 2 or 3,
     on a screen edge), and 20261210.677 moved a panel's key along with the desktop's (no wallpaper is drawn there, but

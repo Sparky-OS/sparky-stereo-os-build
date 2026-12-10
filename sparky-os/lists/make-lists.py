@@ -63,7 +63,14 @@ for l in open(os.path.join(DATA, 'dedup.tsv')):
 # vlc, vlc-bin, vlc-plugin-qt, vlc-plugin-skins2: the regular player; VLC Stereo (Provides: vlc) is the edition's VLC
 #   (Daniel, 2026-10-16: "swap current vlc for the stereo version"); libvlc5, libvlccore9 and the plugins stay for
 #   the programs that use them (Phonon's VLC backends, kalarm, freetuxtv)
-base_remove = ['thunderbird', 'skanlite', 'blueman', 'systemd-timesyncd', 'vlc', 'vlc-bin', 'vlc-plugin-qt', 'vlc-plugin-skins2'] + sorted(p for p in base if p.startswith('thunderbird-l10n-'))
+# Out of the selections and still installable (queue rows 679 and 680): Konqueror (Daniel, 2026-11-18: "remove konqueror
+#   completely from our package selections - the user can install it, but we default to stereo browser") and KTorrent
+#   (Daniel, 2026-11-18: "another piece of software that I prefer is qbittorrent instead of the kde tool for it, so that's
+#   our default as well"). They leave the KDE edition's names here, and not-selected.list keeps them out of every install
+#   step of the image build (kde-baseapps recommends Konqueror; iso-build/rootfs.sh pins them away while the tree is built,
+#   pack.sh drops the pin); a system that has them keeps them, and apt installs them on a finished system.
+not_selected = ['konqueror', 'konqueror-data', 'ktorrent', 'ktorrent-data']
+base_remove = ['thunderbird', 'skanlite', 'blueman', 'systemd-timesyncd', 'vlc', 'vlc-bin', 'vlc-plugin-qt', 'vlc-plugin-skins2'] + sorted(p for p in base if p.startswith('thunderbird-l10n-')) + not_selected
 
 # 1. Applications beyond the KDE edition, chosen from Daniel's system: those from Debian or
 # Sparky (vendor and local ones go through APTus), deduplicated, plus the KDE tools the dedup
@@ -95,6 +102,9 @@ group('apps', "Applications beyond the KDE edition (Daniel's, deduplicated)", ap
     'stereophotoview', 'sview', 'blender', 'freecad', 'paraview', 'hugin-tools', 'libimage-exiftool-perl',
     'showfoto',   # digiKam's photo editor, stereo (2026-10-10); the digikam package does not pull it in
     'handbrake',   # the video transcoder (Daniel, 2026-10-11: "it will be included, of course"); deb-multimedia's, stereo version planned
+    # torrents: qBittorrent in KTorrent's place (Daniel, 2026-11-18: "another piece of software that I prefer is qbittorrent
+    # instead of the kde tool for it, so that's our default as well"; queue row 680); KTorrent stays installable
+    'qbittorrent',
 ])
 
 # 1a. On the image from first boot, whatever their roles say: our stereo builds of the programs everyone uses
@@ -447,8 +457,13 @@ with open(os.path.join(HERE, 'MISSING.md'), 'w') as f:
         f.write('- **' + name + ':** ' + ', '.join(pkgs) + '\n')
 with open(os.path.join(HERE, 'base-remove.list'), 'w') as f:
     f.write('# Packages of the KDE edition the dedup replaced (Thunderbird by Kontact, Skanlite by Skanpage, Blueman by Bluedevil),\n'
-            '# systemd-timesyncd (the edition keeps time with chrony) and the regular VLC player (VLC Stereo is the edition\'s VLC)\n')
+            '# systemd-timesyncd (the edition keeps time with chrony), the regular VLC player (VLC Stereo is the edition\'s VLC)\n'
+            '# and the programs out of the selections (not-selected.list: Konqueror and KTorrent)\n')
     f.write('\n'.join(base_remove) + '\n')
+with open(os.path.join(HERE, 'not-selected.list'), 'w') as f:
+    f.write('# Out of the selections, still installable: never installed while the image is built, whatever recommends them\n'
+            '# (iso-build/rootfs.sh pins them away; pack.sh drops the pin), kept on systems that have them\n')
+    f.write('\n'.join(not_selected) + '\n')
 with open(os.path.join(HERE, 'aptus.list'), 'w') as f:
     f.write('# Closed programs from Daniel\'s system: offered in APTus, not installed\n')
     f.write('\n'.join(sorted(p for p, (a, _, _) in dedup.items() if a == 'aptus')) + '\n')

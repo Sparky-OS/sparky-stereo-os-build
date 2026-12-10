@@ -134,6 +134,14 @@ audio/x-xi=vlc-stereo.desktop
 audio/x-xm=vlc-stereo.desktop
 audio/x-xmf=vlc-stereo.desktop
 # END sound defaults
+# BEGIN internet defaults: made by internet-defaults/make.py from internet-defaults/programs.txt; do not edit by hand
+x-scheme-handler/http=sparky-stereo-browser.desktop
+x-scheme-handler/https=sparky-stereo-browser.desktop
+text/html=sparky-stereo-browser.desktop
+application/xhtml+xml=sparky-stereo-browser.desktop
+application/x-bittorrent=org.qbittorrent.qBittorrent.desktop
+x-scheme-handler/magnet=org.qbittorrent.qBittorrent.desktop
+# END internet defaults
 application/vnd.debian.binary-package=debi-tool.desktop
 application/x-deb=debi-tool.desktop
 image/x-mpo=org.kde.gwenview.desktop
@@ -341,3 +349,12 @@ audio/x-xi=vlc-stereo.desktop;
 audio/x-xm=vlc-stereo.desktop;
 audio/x-xmf=vlc-stereo.desktop;
 # END sound defaults
+# BEGIN internet defaults: made by internet-defaults/make.py from internet-defaults/programs.txt; do not edit by hand
+# The Stereo Browser and qBittorrent are added to the types they open here, as the File Associations page writes them.
+x-scheme-handler/http=sparky-stereo-browser.desktop;
+x-scheme-handler/https=sparky-stereo-browser.desktop;
+text/html=sparky-stereo-browser.desktop;
+application/xhtml+xml=sparky-stereo-browser.desktop;
+application/x-bittorrent=org.qbittorrent.qBittorrent.desktop;
+x-scheme-handler/magnet=org.qbittorrent.qBittorrent.desktop;
+# END internet defaults

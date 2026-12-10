@@ -5,3 +5,9 @@ DefaultLightLookAndFeel=kubabbar-glass
 
 [Sounds]
 Theme=oxygen
+
+# KDE's browser key, the same program as kde-mimeapps.list's x-scheme-handler/http (internet-defaults/make.py --check
+# keeps them equal): KIO and xdg-utils read the scheme handler first and this key when none is set, and Debian's
+# desktop-base names firefox-esr.desktop in it (/usr/share/desktop-base/kf5-settings/kdeglobals, after /etc/xdg).
+[General]
+BrowserApplication=sparky-stereo-browser.desktop
