@@ -53,3 +53,20 @@ Ctrl+Esc and Ctrl+Shift+Esc continue to open System Monitor, and Meta+Ctrl+Esc k
 The default belongs to startkde/session-shortcuts/main.cpp, which registers the existing ksmserver/Log Out action with KGlobalAccel.
 Saved assignments win, and System Settings’ Reset to defaults restores the edition’s assignment.
 The patch is committed in the edition’s plasma-workspace fork on order359-time-shortcuts.
+
+## 4:6.7.4-2+stereo3d15 (row 677, continuation 3)
+
+`build-later-desktops.sh WORK PREDECESSOR SIBLINGS PREVIOUS` builds 4:6.7.4-2+stereo3d15+lc1 on the published
++stereo3d14+lc1 source (r1208a, descriptor sha256 2e34e53d...), adding `overlay-stereo3d15/later-desktops-wallpaper-type.patch`
+to its series. PREVIOUS holds the +stereo3d14 binaries for the link gate; SIBLINGS may be empty.
+
+The patch makes a desktop Plasma creates after the first login (a screen connected later, the desktops of a new activity)
+take the wallpaper type the global theme names in its defaults, `[Desktop][org.kde.plasma.desktop] WallpaperPlugin`,
+where it would otherwise get libplasma's built-in `org.kde.image` (`ContainmentPrivate::defaultWallpaperPlugin`, read in
+`Containment::restore`). ShellCorona sets it on `containmentCreated` (emitted for a new containment only), on desktops
+only, and only while every other desktop of the account is on that type; a desktop loaded from the configuration keeps
+its type, and a type that is not installed is not set (the log says so). sparky-stereo-look names
+`org.sparky.stereoimage` there, its one place. The source of the patch is the edition's plasma-workspace tree of row
+677 (branch `order677-later-desktops`, on the published +stereo3d14 source with its series applied); test: shelltest's
+three `testNewDesktop*` functions (fail 2 of 3 on the unchanged shell, pass with the patch; Debian's build does not run
+the tests).

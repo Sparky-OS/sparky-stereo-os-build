@@ -1,0 +1,354 @@
+From acf0e06bb9c9c718f506990bf9f668533583ae4b Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Thu, 10 Dec 2026 01:43:31 -0300
+Subject: [PATCH] shell: Give a desktop Plasma creates the wallpaper type the
+ global theme names
+
+Every desktop Plasma creates after an account's layout exists (one for a screen
+connected later, the desktops of a new activity) gets libplasma's built-in
+wallpaper type, org.kde.image: ContainmentPrivate::defaultWallpaperPlugin, read
+in Containment::restore. A distribution's global theme can name the desktop's
+containment ([Desktop][org.kde.plasma.desktop] Containment, read by
+defaultContainmentPlugin) but not its wallpaper type, and a layout script runs
+only for a fresh layout, so a type it sets reaches the first desktops only.
+
+Read WallpaperPlugin from the same group of the global theme's defaults (the
+shell package's [Desktop] group after it, as for Containment) and set it on a
+Desktop containment when Plasma creates it (containmentCreated, emitted for a
+new containment only), before the global theme's own setup scripts run. A
+desktop loaded from the configuration keeps its type, panels are left, and while
+another desktop of the account is on a type other than the named one (the
+person chose it) a new desktop keeps Plasma's own type, as before. A named type
+that is not installed is not set: the desktop keeps Plasma's own and the log
+says so.
+
+Test: shelltest's testNewDesktopTakesTheLookAndFeelWallpaper,
+testNewDesktopKeepsPlasmaWallpaperBesideAnotherType and
+testNewDesktopKeepsPlasmaWallpaperWhenNotInstalled, with a test global theme, a
+test desktop containment and a test wallpaper package. The shell tests now
+depend on the global theme package structure (plasma_lookandfeel), without
+which no global theme loads when plasma-workspace is not installed.
+
+Assisted-by: Claude Opus 5.5
+---
+ shell/autotests/CMakeLists.txt                |  2 +
+ .../data/testdesktop/contents/ui/main.qml     | 13 +++
+ .../autotests/data/testdesktop/metadata.json  | 13 +++
+ .../data/testlookandfeel/contents/defaults    |  2 +
+ .../data/testlookandfeel/metadata.json        |  8 ++
+ .../data/testwallpaper/contents/ui/main.qml   | 10 +++
+ .../data/testwallpaper/metadata.json          |  9 ++
+ shell/autotests/shelltest.cpp                 | 82 +++++++++++++++++++
+ shell/shellcorona.cpp                         | 41 ++++++++++
+ shell/shellcorona.h                           |  8 ++
+ 10 files changed, 188 insertions(+)
+ create mode 100644 shell/autotests/data/testdesktop/contents/ui/main.qml
+ create mode 100644 shell/autotests/data/testdesktop/metadata.json
+ create mode 100644 shell/autotests/data/testlookandfeel/contents/defaults
+ create mode 100644 shell/autotests/data/testlookandfeel/metadata.json
+ create mode 100644 shell/autotests/data/testwallpaper/contents/ui/main.qml
+ create mode 100644 shell/autotests/data/testwallpaper/metadata.json
+
+diff --git a/shell/autotests/CMakeLists.txt b/shell/autotests/CMakeLists.txt
+index 1d17a7b..6737dbf 100644
+--- a/shell/autotests/CMakeLists.txt
++++ b/shell/autotests/CMakeLists.txt
+@@ -70,6 +70,8 @@ MACRO(PLASMASHELL_UNIT_TESTS)
+                if(PROJECT_VERSION_PATCH GREATER_EQUAL 80 OR PROJECT_VERSION_MINOR GREATER_EQUAL 80)
+                    target_link_libraries(${_testname} KF6::KIOGui)
+                endif()
++               # The tests load a global theme, through the package structure built here
++               add_dependencies(${_testname} plasma_lookandfeel)
+                add_test(NAME ${_testname} COMMAND ${_testname})
+                ecm_mark_as_test(${_testname})
+        ENDFOREACH(_testname)
+diff --git a/shell/autotests/data/testdesktop/contents/ui/main.qml b/shell/autotests/data/testdesktop/contents/ui/main.qml
+new file mode 100644
+index 0000000..21b97e5
+--- /dev/null
++++ b/shell/autotests/data/testdesktop/contents/ui/main.qml
+@@ -0,0 +1,13 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++
++import QtQuick
++import org.kde.plasma.plasmoid
++
++ContainmentItem {
++    width: 640
++    height: 480
++}
+diff --git a/shell/autotests/data/testdesktop/metadata.json b/shell/autotests/data/testdesktop/metadata.json
+new file mode 100644
+index 0000000..409711a
+--- /dev/null
++++ b/shell/autotests/data/testdesktop/metadata.json
+@@ -0,0 +1,13 @@
++{
++    "KPackageStructure": "Plasma/Applet",
++    "KPlugin": {
++        "Category": "",
++        "Id": "org.kde.plasma.testdesktop",
++        "License": "GPL-2.0+",
++        "Name": "Test Desktop"
++    },
++    "Keywords": "",
++    "NoDisplay": true,
++    "X-Plasma-API-Minimum-Version": "6.0",
++    "X-Plasma-ContainmentType": "Desktop"
++}
+diff --git a/shell/autotests/data/testlookandfeel/contents/defaults b/shell/autotests/data/testlookandfeel/contents/defaults
+new file mode 100644
+index 0000000..e5e14bb
+--- /dev/null
++++ b/shell/autotests/data/testlookandfeel/contents/defaults
+@@ -0,0 +1,2 @@
++[Desktop][org.kde.plasma.desktop]
++WallpaperPlugin=org.kde.plasma.testwallpaper
+diff --git a/shell/autotests/data/testlookandfeel/metadata.json b/shell/autotests/data/testlookandfeel/metadata.json
+new file mode 100644
+index 0000000..de3eab1
+--- /dev/null
++++ b/shell/autotests/data/testlookandfeel/metadata.json
+@@ -0,0 +1,8 @@
++{
++    "KPackageStructure": "Plasma/LookAndFeel",
++    "KPlugin": {
++        "Id": "org.kde.plasma.testlookandfeel",
++        "License": "GPL-2.0+",
++        "Name": "Test Global Theme"
++    }
++}
+diff --git a/shell/autotests/data/testwallpaper/contents/ui/main.qml b/shell/autotests/data/testwallpaper/contents/ui/main.qml
+new file mode 100644
+index 0000000..a563eff
+--- /dev/null
++++ b/shell/autotests/data/testwallpaper/contents/ui/main.qml
+@@ -0,0 +1,10 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++
++import org.kde.plasma.plasmoid
++
++WallpaperItem {
++}
+diff --git a/shell/autotests/data/testwallpaper/metadata.json b/shell/autotests/data/testwallpaper/metadata.json
+new file mode 100644
+index 0000000..76d126e
+--- /dev/null
++++ b/shell/autotests/data/testwallpaper/metadata.json
+@@ -0,0 +1,9 @@
++{
++    "KPackageStructure": "Plasma/Wallpaper",
++    "KPlugin": {
++        "Id": "org.kde.plasma.testwallpaper",
++        "License": "GPL-2.0+",
++        "Name": "Test Wallpaper"
++    },
++    "X-Plasma-API-Minimum-Version": "6.0"
++}
+diff --git a/shell/autotests/shelltest.cpp b/shell/autotests/shelltest.cpp
+index a280edb..a81b06b 100644
+--- a/shell/autotests/shelltest.cpp
++++ b/shell/autotests/shelltest.cpp
+@@ -5,6 +5,8 @@
+ */
+ 
+ #include <QObject>
++#include <QRegularExpression>
++#include <QScopeGuard>
+ 
+ #include <QDir>
+ #include <QScreen>
+@@ -68,6 +70,9 @@ private Q_SLOTS:
+     void testReorderContainments();
+     void testPanelSizeModes();
+     void testOutputOrderChanged();
++    void testNewDesktopTakesTheLookAndFeelWallpaper();
++    void testNewDesktopKeepsPlasmaWallpaperBesideAnotherType();
++    void testNewDesktopKeepsPlasmaWallpaperWhenNotInstalled();
+ 
+ private:
+     ShellCorona *m_corona;
+@@ -181,6 +186,15 @@ void ShellTest::initTestCase()
+     m_plasmaDir.removeRecursively();
+ 
+     copyDirectory(QFINDTESTDATA("data/testpanel"), m_plasmaDir.absolutePath() + u"/plasmoids/org.kde.plasma.testpanel");
++    // A global theme whose defaults name the wallpaper type of a desktop Plasma creates, that type, and a desktop
++    // containment for the tests that create desktops
++    copyDirectory(QFINDTESTDATA("data/testdesktop"), m_plasmaDir.absolutePath() + u"/plasmoids/org.kde.plasma.testdesktop");
++    copyDirectory(QFINDTESTDATA("data/testlookandfeel"), m_plasmaDir.absolutePath() + u"/look-and-feel/org.kde.plasma.testlookandfeel");
++    copyDirectory(QFINDTESTDATA("data/testwallpaper"), m_plasmaDir.absolutePath() + u"/wallpapers/org.kde.plasma.testwallpaper");
++    // Through the application's own configuration, which ShellCorona reads and which may already be open
++    KConfigGroup globals(KSharedConfig::openConfig(), u"KDE"_s);
++    globals.writeEntry("LookAndFeelPackage", u"org.kde.plasma.testlookandfeel"_s, KConfig::Global);
++    globals.sync();
+ 
+     KConfigGroup cg(KSharedConfig::openConfig(), QStringLiteral("ScreenConnectors"));
+     cg.deleteGroup();
+@@ -845,6 +859,74 @@ void ShellTest::testOutputOrderChanged()
+     QCOMPARE(m_corona->m_screenPool->screenForId(0)->name(), u"WL-1"_s);
+ }
+ 
++// The desktops the next tests create are of a test desktop containment the global theme names for them (no real
++// desktop containment is installed for the shell tests); the first screen's desktop stays as the other tests have it.
++
++// The desktops made for screens connected later take the type the global theme names while the account's desktops
++// are on it
++void ShellTest::testNewDesktopTakesTheLookAndFeelWallpaper()
++{
++    m_corona->m_lnfDefaultsConfig.writeEntry("Containment", u"org.kde.plasma.testdesktop"_s);
++    const auto restore = qScopeGuard([this] {
++        m_corona->m_lnfDefaultsConfig.deleteEntry("Containment");
++    });
++
++    insertScreen(QRect(1920, 0, 1920, 1080), QStringLiteral("DP-1"));
++    setScreenOrder({u"WL-1"_s, u"DP-1"_s}, true);
++    auto *cont1 = m_corona->m_desktopViewForScreen[1]->containment();
++    QCOMPARE(cont1->pluginMetaData().pluginId(), u"org.kde.plasma.testdesktop"_s);
++    QCOMPARE(cont1->containmentType(), Plasma::Containment::Desktop);
++    QCOMPARE(cont1->wallpaperPlugin(), u"org.kde.plasma.testwallpaper"_s);
++    QCOMPARE(cont1->config().readEntry("wallpaperplugin", QString()), u"org.kde.plasma.testwallpaper"_s);
++
++    insertScreen(QRect(3840, 0, 1920, 1080), QStringLiteral("DP-2"));
++    setScreenOrder({u"WL-1"_s, u"DP-1"_s, u"DP-2"_s}, true);
++    auto *cont2 = m_corona->m_desktopViewForScreen[2]->containment();
++    QVERIFY(cont2 != cont1);
++    QCOMPARE(cont2->wallpaperPlugin(), u"org.kde.plasma.testwallpaper"_s);
++}
++
++// While a desktop is on a type the person chose, a new desktop keeps Plasma's own type, as before
++void ShellTest::testNewDesktopKeepsPlasmaWallpaperBesideAnotherType()
++{
++    m_corona->m_lnfDefaultsConfig.writeEntry("Containment", u"org.kde.plasma.testdesktop"_s);
++    const auto restore = qScopeGuard([this] {
++        m_corona->m_lnfDefaultsConfig.deleteEntry("Containment");
++    });
++
++    insertScreen(QRect(1920, 0, 1920, 1080), QStringLiteral("DP-1"));
++    setScreenOrder({u"WL-1"_s, u"DP-1"_s}, true);
++    auto *cont1 = m_corona->m_desktopViewForScreen[1]->containment();
++    QCOMPARE(cont1->containmentType(), Plasma::Containment::Desktop);
++    cont1->setWallpaperPlugin(u"org.kde.slideshow"_s);
++
++    insertScreen(QRect(3840, 0, 1920, 1080), QStringLiteral("DP-2"));
++    setScreenOrder({u"WL-1"_s, u"DP-1"_s, u"DP-2"_s}, true);
++    auto *cont2 = m_corona->m_desktopViewForScreen[2]->containment();
++    QVERIFY(cont2 != cont1);
++    QCOMPARE(cont2->containmentType(), Plasma::Containment::Desktop);
++    QCOMPARE(cont2->wallpaperPlugin(), u"org.kde.image"_s);
++    QCOMPARE(cont1->wallpaperPlugin(), u"org.kde.slideshow"_s);
++}
++
++// A type the global theme names that is not installed is not set: the desktop keeps Plasma's own and the log says why
++void ShellTest::testNewDesktopKeepsPlasmaWallpaperWhenNotInstalled()
++{
++    m_corona->m_lnfDefaultsConfig.writeEntry("Containment", u"org.kde.plasma.testdesktop"_s);
++    m_corona->m_lnfDefaultsConfig.writeEntry("WallpaperPlugin", u"org.kde.plasma.notinstalled"_s);
++    const auto restore = qScopeGuard([this] {
++        m_corona->m_lnfDefaultsConfig.deleteEntry("Containment");
++        m_corona->m_lnfDefaultsConfig.writeEntry("WallpaperPlugin", u"org.kde.plasma.testwallpaper"_s);
++    });
++
++    QTest::ignoreMessage(QtWarningMsg, QRegularExpression(u"named for a new desktop is not installed"_s));
++    insertScreen(QRect(1920, 0, 1920, 1080), QStringLiteral("DP-1"));
++    setScreenOrder({u"WL-1"_s, u"DP-1"_s}, true);
++    auto *cont1 = m_corona->m_desktopViewForScreen[1]->containment();
++    QCOMPARE(cont1->containmentType(), Plasma::Containment::Desktop);
++    QCOMPARE(cont1->wallpaperPlugin(), u"org.kde.image"_s);
++}
++
+ QCOMPOSITOR_TEST_MAIN(ShellTest)
+ 
+ #include "shelltest.moc"
+diff --git a/shell/shellcorona.cpp b/shell/shellcorona.cpp
+index 365f996..b4b6230 100644
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -129,6 +129,8 @@ ShellCorona::ShellCorona(QObject *parent)
+ 
+ void ShellCorona::init()
+ {
++    // Before the look-and-feel package's setup scripts, which may set a wallpaper of their own
++    connect(this, &Plasma::Corona::containmentCreated, this, &ShellCorona::setDefaultWallpaperPlugin);
+ #if USE_SCRIPTING
+     connect(this, &Plasma::Corona::containmentCreated, this, [this](Plasma::Containment *c) {
+         executeSetupPlasmoidScript(c, c);
+@@ -3003,6 +3005,45 @@ QString ShellCorona::defaultContainmentPlugin() const
+     return plugin;
+ }
+ 
++QString ShellCorona::defaultWallpaperPlugin() const
++{
++    QString plugin = m_lnfDefaultsConfig.readEntry("WallpaperPlugin", QString());
++    if (plugin.isEmpty()) {
++        plugin = m_desktopDefaultsConfig.readEntry("WallpaperPlugin", QString());
++    }
++    return plugin;
++}
++
++void ShellCorona::setDefaultWallpaperPlugin(Plasma::Containment *containment)
++{
++    // Only a desktop Plasma has just created: the first one of an account, one for a screen connected later, one for
++    // a new activity. A desktop loaded from the configuration keeps its type, and panels have no wallpaper to show.
++    if (containment->containmentType() != Plasma::Containment::Desktop) {
++        return;
++    }
++    const QString plugin = defaultWallpaperPlugin();
++    if (plugin.isEmpty() || plugin == containment->wallpaperPlugin()) {
++        return;
++    }
++    // While another desktop of the account is on a type other than the named one (the person chose it), a new desktop
++    // keeps Plasma's own type, as before
++    const auto all = containments();
++    for (const Plasma::Containment *other : all) {
++        if (other != containment && !other->destroyed() && other->containmentType() == Plasma::Containment::Desktop
++            && other->wallpaperPlugin() != plugin) {
++            return;
++        }
++    }
++    KPackage::Package package = KPackage::PackageLoader::self()->loadPackage(QStringLiteral("Plasma/Wallpaper"));
++    package.setPath(plugin);
++    if (!package.isValid()) {
++        qCWarning(PLASMASHELL) << "The wallpaper type" << plugin << "named for a new desktop is not installed; the desktop keeps"
++                               << containment->wallpaperPlugin();
++        return;
++    }
++    containment->setWallpaperPlugin(plugin);
++}
++
+ void ShellCorona::updateStruts()
+ {
+     for (PanelView *view : std::as_const(m_panelViews)) {
+diff --git a/shell/shellcorona.h b/shell/shellcorona.h
+index 8127edc..2937911 100644
+--- a/shell/shellcorona.h
++++ b/shell/shellcorona.h
+@@ -109,6 +109,13 @@ public:
+ 
+     QString defaultContainmentPlugin() const;
+ 
++    /**
++     * @returns the wallpaper type for a desktop Plasma creates, as the look-and-feel package's defaults name it
++     * ([Desktop][org.kde.plasma.desktop] WallpaperPlugin), else the shell package's ([Desktop] WallpaperPlugin);
++     * empty when neither names one, and Plasma's own default stays.
++     */
++    QString defaultWallpaperPlugin() const;
++
+     static QString defaultShell();
+ 
+     // Set all Desktop containments (for all activities) associated to a given screen to this new screen.
+@@ -295,6 +302,7 @@ private:
+     DesktopView *desktopForScreen(QScreen *screen) const;
+     void setupWaylandIntegration();
+     void executeSetupPlasmoidScript(Plasma::Containment *containment, Plasma::Applet *applet);
++    void setDefaultWallpaperPlugin(Plasma::Containment *containment);
+     void checkAllDesktopsUiReady();
+     void activateLauncherMenu(const QString &screenName);
+ 
