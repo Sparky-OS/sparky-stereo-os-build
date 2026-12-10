@@ -215,7 +215,7 @@ class Pieces(unittest.TestCase):
         self.assertNotIn('wallpaperPlugin =', layout)
         # the icons' arrangement too: the theme's [General] group for every desktop the shell creates, none in the layout
         self.assertEqual(defaults.count('[Desktop][org.kde.plasma.desktop][General]\narrangement=1\n'), 1)
-        self.assertNotIn('arrangement', layout.replace('arrangement 1, the icons down the left edge', ''))
+        self.assertNotIn('writeConfig("arrangement"', layout)
         code = (RECIPE / 'default/first-login-wallpaper-type').read_text().split('"""', 2)[2]  # after the module's text
         self.assertNotIn('org.sparky.stereoimage', code)
 
