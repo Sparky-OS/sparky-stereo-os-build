@@ -686,10 +686,10 @@ index 0000000..aaa0f27
 +#include "adminhelpertest.moc"
 diff --git a/mountfolder/kio-mount-folder-admin@.service.in b/mountfolder/kio-mount-folder-admin@.service.in
 new file mode 100644
-index 0000000..95cd5b6
+index 0000000..09249d9
 --- /dev/null
 +++ b/mountfolder/kio-mount-folder-admin@.service.in
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,21 @@
 +# The network folder mounted by the kernel at %f ("Mount this folder..." in Dolphin, NFS or Samba by the administrator's
 +# route); kept in kio-mountfolderrc. The kernel's mount outlives the session, so this unit only makes it at login when it
 +# is not there; its unmount is the action's "Unmount" (kio-mount-folder-admin through pkexec), never the session's end,
@@ -701,6 +701,9 @@ index 0000000..95cd5b6
 +[Service]
 +Type=oneshot
 +RemainAfterExit=yes
++# the launcher's status text (STATUS=) is what the dialog shows when the mount fails; without this systemd drops it
++# (measured: the dialog said "the mount stopped without saying why" for the helper's own refusal)
++NotifyAccess=main
 +ExecStart=@KDE_INSTALL_FULL_LIBEXECDIR@/kio-mount-folder %f
 +# the administrator's password and KIO's password dialog may wait for the person
 +TimeoutStartSec=infinity
@@ -732,10 +735,10 @@ index 0000000..50cef95
 +WantedBy=graphical-session.target
 diff --git a/mountfolder/launcher.cpp b/mountfolder/launcher.cpp
 new file mode 100644
-index 0000000..0749dcd
+index 0000000..ef4ca64
 --- /dev/null
 +++ b/mountfolder/launcher.cpp
-@@ -0,0 +1,625 @@
+@@ -0,0 +1,641 @@
 +/*
 +    SPDX-License-Identifier: GPL-2.0-or-later
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
@@ -816,9 +819,25 @@ index 0000000..0749dcd
 +    close(fd);
 +}
 +
++// a sentence made with xi18n is rich text ("<html>...<tt>...</tt>"); the unit's status text, which the dialog puts
++// inside a sentence of its own, is plain (measured: the dialog showed the tags)
++QString plain(QString text)
++{
++    if (!text.startsWith(QLatin1String("<html>"))) {
++        return text;
++    }
++    text.replace(QRegularExpression(QStringLiteral("<br\\s*/?>")), QStringLiteral(" "));
++    text.remove(QRegularExpression(QStringLiteral("<[^>]*>")));
++    return text.replace(QLatin1String("&lt;"), QLatin1String("<"))
++        .replace(QLatin1String("&gt;"), QLatin1String(">"))
++        .replace(QLatin1String("&quot;"), QLatin1String("\""))
++        .replace(QLatin1String("&apos;"), QLatin1String("'"))
++        .replace(QLatin1String("&amp;"), QLatin1String("&"));
++}
++
 +void status(const QString &text)
 +{
-+    notify("STATUS=" + text.simplified().toUtf8());
++    notify("STATUS=" + plain(text).simplified().toUtf8());
 +}
 +
 +// a desktop notification (the Desktop Notifications Specification's Notify), for what happens while no window is open;
@@ -843,7 +862,7 @@ index 0000000..0749dcd
 +    if (s_tellOnFail) {
 +        tellPerson(message);
 +    }
-+    fprintf(stderr, "%s\n", qPrintable(message));
++    fprintf(stderr, "%s\n", qPrintable(plain(message)));
 +    exit(1);
 +}
 +
@@ -1256,7 +1275,7 @@ index 0000000..0749dcd
 +    case 15:
 +        return xi18nc("@info", "This computer's kernel cannot name a mount uniquely, which the safe unmount of a mount by the system needs, so <filename>%1</filename> was not mounted.", shown);
 +    case 22:
-+        return xi18nc("@info", "<filename>%1</filename> was mounted, but the system could not keep its record of the mount, without which it could not unmount it again; so the mount was undone. %2", shown, detail);
++        return xi18nc("@info", "<filename>%1</filename> was mounted, but the system could not keep its record of the mount, without which it could not unmount it again; so the mount was undone.", shown);
 +    default:
 +        return xi18nc("@info", "The kernel could not mount <filename>%1</filename>: %2", shown, detail);
 +    }

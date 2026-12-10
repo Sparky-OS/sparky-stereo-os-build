@@ -69,11 +69,13 @@ P sh -c 'ssh-keyscan -t ed25519 fileserver 2>/dev/null >> /home/person/.ssh/know
 bash /kit/guest/kind-row.sh public smb://fileserver/public /home/person/Network/public /srv/samba/public
 bash /kit/guest/kind-row.sh sftp sftp://fileserver/srv/samba/docs /home/person/Network/sftp /srv/samba/docs
 CMD
-for k in public sftp; do
-	row "kind $k: mounted" "start rc=0" "$(grep -o "\[$k\] start rc=[0-9]*" "$OUT/kind-rows.txt" | sed 's/.*\] //')"
-	row "kind $k: the write reached the server" "written-by-$k" "$(sed -n "s/.*\[$k\] on the server: \(.*\)$/\1/p" "$OUT/kind-rows.txt")"
-	row "kind $k: unmounted" "still mounted: 0" "$(grep -o "\[$k\] unmount rc=0 .*still mounted: [0-9]*" "$OUT/kind-rows.txt" | grep -o 'still mounted: [0-9]*')"
-done
+# Samba's open share is read only for a guest: it mounts and lists, and a save there is refused by the server and said
+row "kind public (Samba, rclone, as guest): mounted" "start rc=0" "$(grep -o "\[public\] start rc=[0-9]*" "$OUT/kind-rows.txt" | sed 's/.*\] //')"
+row "kind public: lists the share" "welcome.txt" "$(sed -n 's/.*\[public\] list: \([^ ]*\) .*/\1/p' "$OUT/kind-rows.txt")"
+row "kind public: unmounted" "still mounted: 0" "$(grep -o "\[public\] unmount rc=0 .*still mounted: [0-9]*" "$OUT/kind-rows.txt" | grep -o 'still mounted: [0-9]*')"
+row "kind sftp (rclone, the agent's key): mounted" "start rc=0" "$(grep -o "\[sftp\] start rc=[0-9]*" "$OUT/kind-rows.txt" | sed 's/.*\] //')"
+row "kind sftp: the write reached the server" "written-by-sftp" "$(sed -n 's/.*\[sftp\] on the server: \(.*\)$/\1/p' "$OUT/kind-rows.txt")"
+row "kind sftp: unmounted" "still mounted: 0" "$(grep -o "\[sftp\] unmount rc=0 .*still mounted: [0-9]*" "$OUT/kind-rows.txt" | grep -o 'still mounted: [0-9]*')"
 $Q shot /q/end.png
 cp "$RUN/q/desktop.png" "$RUN/q/end.png" "$OUT/" 2>/dev/null || true
 "$K/guest-run.sh" stop
