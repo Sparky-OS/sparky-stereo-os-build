@@ -1,0 +1,9 @@
+"Mount this folder…" on a Samba share or a folder in one, and "Unmount" on a
+mounted one (queue row 681): a KFileItemAction plugin with its dialog (the
+mount point proposed under ~/Network and created when missing, "Mount again at
+login"), the user unit kio-mount-folder@.service and its helper, which reaches
+the share through KIO, takes the password through KIO's password server (KDE
+Wallet; KIO's own dialog asks when the wallet has none) and runs rclone's FUSE
+mount with the password in rclone's environment only; every failure is said in
+the dialog or as a notification. New Depends: rclone, fuse3. Translations in
+the nine languages the edition adds (catalogue kio-extras_mountfolder).

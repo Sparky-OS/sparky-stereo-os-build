@@ -1,0 +1,1163 @@
+Description: "Mount this folder…" on a Samba share Dolphin shows (rclone at a chosen folder)
+ A KFileItemAction plugin offers "Mount this folder…" on a share or a folder in a
+ share and "Unmount" on a mounted one; the user unit kio-mount-folder@.service runs
+ the helper kio-mount-folder, which reaches the share through KIO, takes the
+ password through KIO's password server (KDE Wallet), and runs rclone's FUSE mount
+ with the password in rclone's environment only. Edition only (queue row 681).
+Author: Daniel Campos Ramos
+Origin: vendor, https://github.com/Sparky-OS/sparky-stereo-os-build/tree/main/sparky-os/packages/mount-this-folder-681
+Forwarded: not-needed
+Last-Update: 2026-12-10
+---
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 1f4c509..c47481b 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -232,6 +232,10 @@ if(SAMBA_FOUND AND USE_DBUS)
+     add_subdirectory(smb)
+ endif()
+ 
++if(USE_DBUS AND NOT WIN32 AND NOT APPLE)
++    add_subdirectory(mountfolder)
++endif()
++
+ if(IMobileDevice_FOUND AND PList_FOUND)
+     add_subdirectory(afc)
+ endif()
+diff --git a/mountfolder/CMakeLists.txt b/mountfolder/CMakeLists.txt
+new file mode 100644
+index 0000000..e11c55b
+--- /dev/null
++++ b/mountfolder/CMakeLists.txt
+@@ -0,0 +1,26 @@
++# SPDX-License-Identifier: BSD-3-Clause
++# SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++# "Mount this folder..." on a network folder Dolphin shows (rclone's FUSE mount at a folder the person chose).
++
++add_definitions(-DTRANSLATION_DOMAIN=\"kio-extras_mountfolder\")
++
++add_library(mountfolder_static STATIC mountfolder.cpp)
++set_property(TARGET mountfolder_static PROPERTY POSITION_INDEPENDENT_CODE ON)
++target_link_libraries(mountfolder_static PUBLIC Qt6::Core KF6::ConfigCore)
++
++kcoreaddons_add_plugin(mountfolderplugin SOURCES mountfolderplugin.cpp INSTALL_NAMESPACE "kf6/kfileitemaction")
++target_link_libraries(mountfolderplugin mountfolder_static KF6::KIOWidgets KF6::KIOCore KF6::I18n KF6::WidgetsAddons Qt6::DBus Qt6::Widgets)
++
++add_executable(kio-mount-folder launcher.cpp)
++target_link_libraries(kio-mount-folder mountfolder_static KF6::KIOCore KF6::I18n Qt6::Core Qt6::DBus)
++install(TARGETS kio-mount-folder DESTINATION ${KDE_INSTALL_LIBEXECDIR})
++
++configure_file(kio-mount-folder@.service.in ${CMAKE_CURRENT_BINARY_DIR}/kio-mount-folder@.service @ONLY)
++install(FILES ${CMAKE_CURRENT_BINARY_DIR}/kio-mount-folder@.service DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
++
++if(BUILD_TESTING)
++    find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Test)
++    add_executable(mountfoldertest mountfoldertest.cpp)
++    target_link_libraries(mountfoldertest mountfolder_static Qt6::Test)
++    add_test(NAME mountfoldertest COMMAND mountfoldertest)
++endif()
+diff --git a/mountfolder/Messages.sh b/mountfolder/Messages.sh
+new file mode 100644
+index 0000000..8197e0d
+--- /dev/null
++++ b/mountfolder/Messages.sh
+@@ -0,0 +1,4 @@
++#! /usr/bin/env bash
++# SPDX-License-Identifier: BSD-3-Clause
++# SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++$XGETTEXT `find . -name "*.cpp"` -o $podir/kio-extras_mountfolder.pot
+diff --git a/mountfolder/kio-mount-folder@.service.in b/mountfolder/kio-mount-folder@.service.in
+new file mode 100644
+index 0000000..50cef95
+--- /dev/null
++++ b/mountfolder/kio-mount-folder@.service.in
+@@ -0,0 +1,16 @@
++# The network folder mounted at %f ("Mount this folder..." in Dolphin); kept in kio-mountfolderrc.
++[Unit]
++Description=Network folder mounted at %f
++After=graphical-session.target
++PartOf=graphical-session.target
++
++[Service]
++Type=notify
++NotifyAccess=main
++ExecStart=@KDE_INSTALL_FULL_LIBEXECDIR@/kio-mount-folder %f
++# KIO's password dialog may wait for the person
++TimeoutStartSec=infinity
++Slice=background.slice
++
++[Install]
++WantedBy=graphical-session.target
+diff --git a/mountfolder/launcher.cpp b/mountfolder/launcher.cpp
+new file mode 100644
+index 0000000..e055b69
+--- /dev/null
++++ b/mountfolder/launcher.cpp
+@@ -0,0 +1,292 @@
++/*
++    SPDX-License-Identifier: GPL-2.0-or-later
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++*/
++
++// kio-mount-folder MOUNT_POINT: run by the user unit kio-mount-folder@.service, at "Mount this folder..." and at login.
++// 1. Reaches the network folder through KIO, which asks for the password in its own dialog when KDE Wallet has none
++//    and keeps it there when the person ticks "Remember password".
++// 2. Takes the user name and the password KIO used from KIO's password server (KDE Wallet behind it).
++// 3. Runs rclone's mount with the password in rclone's environment only (obscured, as rclone takes it): never in a
++//    file, on a command line, in a unit or in a log.
++// 4. Tells systemd it is ready only once the folder is mounted and can be read; every failure is the unit's status text,
++//    in the person's language, which the dialog shows.
++
++#include "mountfolder.h"
++
++#include <KIO/StatJob>
++#include <KLocalizedString>
++#include <kio/authinfo.h>
++#include <kpasswdserverclient.h>
++
++#include <QCoreApplication>
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDateTime>
++#include <QDir>
++#include <QProcess>
++#include <QThread>
++
++#include <cerrno>
++#include <csignal>
++#include <cstring>
++#include <dirent.h>
++#include <future>
++#include <stddef.h>
++#include <sys/socket.h>
++#include <sys/un.h>
++#include <unistd.h>
++
++namespace
++{
++// set when systemd stops the unit (Unmount, logout): rclone gets the same signal and its end is then no failure
++volatile sig_atomic_t s_stopping = 0;
++void onTerm(int)
++{
++    s_stopping = 1;
++}
++
++// sd_notify(3)'s protocol: one datagram to $NOTIFY_SOCKET (a path, or an abstract name after '@')
++void notify(const QByteArray &message)
++{
++    const QByteArray path = qgetenv("NOTIFY_SOCKET");
++    if (path.isEmpty() || path.size() >= int(sizeof(sockaddr_un::sun_path))) {
++        return;
++    }
++    const int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0);
++    if (fd < 0) {
++        return;
++    }
++    sockaddr_un sa{};
++    sa.sun_family = AF_UNIX;
++    memcpy(sa.sun_path, path.constData(), path.size());
++    if (sa.sun_path[0] == '@') {
++        sa.sun_path[0] = 0;
++    }
++    sendto(fd, message.constData(), message.size(), MSG_NOSIGNAL, reinterpret_cast<sockaddr *>(&sa), offsetof(sockaddr_un, sun_path) + path.size());
++    close(fd);
++}
++
++// a desktop notification (the Desktop Notifications Specification's Notify), for what happens while no window is open
++void tellPerson(const QString &summary, const QString &body)
++{
++    QDBusMessage m = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("/org/freedesktop/Notifications"),
++                                                    QStringLiteral("org.freedesktop.Notifications"), QStringLiteral("Notify"));
++    QVariantMap hints;
++    hints.insert(QStringLiteral("desktop-entry"), QStringLiteral("org.kde.dolphin"));
++    m.setArguments({i18nc("@title", "Network folders"), uint(0), QStringLiteral("folder-remote"), summary, body, QStringList(), hints, int(0)});
++    QDBusConnection::sessionBus().call(m, QDBus::Block, 5000);
++}
++
++[[noreturn]] void fail(const QString &message)
++{
++    notify("STATUS=" + message.simplified().toUtf8());
++    fprintf(stderr, "%s\n", qPrintable(message));
++    exit(1);
++}
++
++// a listing of the mounted folder, given SECONDS to answer: rclone mounts even when the server refuses the password, and
++// only a read through the mount shows it
++int readable(const QString &path, int seconds)
++{
++    auto result = std::async(std::launch::async, [path]() -> int {
++        DIR *d = opendir(QFile::encodeName(path).constData());
++        if (!d) {
++            return errno;
++        }
++        errno = 0;
++        while (readdir(d)) { }
++        const int e = errno;
++        closedir(d);
++        return e;
++    });
++    if (result.wait_for(std::chrono::seconds(seconds)) != std::future_status::ready) {
++        return ETIMEDOUT;
++    }
++    return result.get();
++}
++}
++
++int main(int argc, char **argv)
++{
++    QCoreApplication app(argc, argv);
++    // KIO's jobs and the password server's client hold QEventLoopLockers; the last one released would end this event
++    // loop at once and take the mount with it (measured: the unit stopped 0 s after READY)
++    QCoreApplication::setQuitLockEnabled(false);
++    KLocalizedString::setApplicationDomain(QByteArrayLiteral("kio-extras_mountfolder"));
++    if (argc != 2) {
++        fail(QStringLiteral("usage: kio-mount-folder MOUNT_POINT"));
++    }
++    const QString mountPoint = QDir::cleanPath(QFile::decodeName(argv[1]));
++    const auto entry = MountFolder::entryForMountPoint(mountPoint);
++    if (!entry) {
++        fail(i18nc("@info", "No network folder is set to be mounted at %1.", mountPoint));
++    }
++    const QUrl url = entry->url;
++    const QString shown = url.toDisplayString(QUrl::RemovePassword);
++    const auto remote = MountFolder::remoteFor(url);
++    if (!remote) {
++        fail(i18nc("@info", "%1 is not a kind of network folder that can be mounted yet.", shown));
++    }
++    if (MountFolder::isStaleMount(mountPoint)) {
++        // a mount whose rclone was killed stays behind as "Transport endpoint is not connected"
++        QProcess::execute(QStringLiteral("fusermount3"), {QStringLiteral("-u"), QStringLiteral("-z"), mountPoint});
++    }
++    if (MountFolder::isMountPoint(mountPoint)) {
++        fail(i18nc("@info", "%1 is already a mount point.", mountPoint));
++    }
++    if (!QDir().mkpath(mountPoint)) {
++        fail(i18nc("@info", "The folder %1 could not be created.", mountPoint));
++    }
++    notify("STATUS=" + i18nc("@info", "Connecting to %1", shown).toUtf8());
++
++    // 1. the name and password KIO keeps for this share (the smb worker keeps them under smb://host/share, and KIO's
++    //    password server keeps them in KDE Wallet when "Remember password" was ticked)
++    KIO::AuthInfo info;
++    info.url = QUrl(QStringLiteral("smb:///"));
++    info.url.setHost(url.host());
++    info.url.setPath(QLatin1Char('/') + url.path().section(QLatin1Char('/'), 1, 1, QString::SectionSkipEmpty));
++    info.username = url.userName();
++    info.verifyPath = true;
++    info.keepPassword = true;
++    info.prompt = xi18nc("@info", "Please enter the user name and password for <filename>%1</filename>.", shown);
++    KPasswdServerClient passwordServer;
++    bool known = passwordServer.checkAuthInfo(&info, 0, 0);
++
++    // 2. KIO reaches the folder; when it is refused, KIO's own password dialog asks (a new password is kept in the
++    //    wallet when the person ticks "Remember password"), up to three times
++    QString refusedWhy;
++    for (int attempt = 0;; ++attempt) {
++        auto *stat = KIO::stat(url, KIO::StatJob::SourceSide, KIO::StatBasic, KIO::HideProgressInfo);
++        if (stat->exec()) {
++            break;
++        }
++        refusedWhy = stat->errorString();
++        const bool refused = stat->error() == KIO::ERR_ACCESS_DENIED || stat->error() == KIO::ERR_CANNOT_AUTHENTICATE
++            || stat->error() == KIO::ERR_CANNOT_LOGIN || stat->error() == KIO::ERR_WRITE_ACCESS_DENIED;
++        if (!refused || attempt == 3) {
++            fail(i18nc("@info", "%1 could not be reached: %2", shown, refusedWhy));
++        }
++        notify("STATUS=" + i18nc("@info", "Waiting for the password of %1", shown).toUtf8());
++        const int answer = passwordServer.queryAuthInfo(&info, known ? refusedWhy : QString(), 0, 0);
++        if (answer != KJob::NoError || info.username.isEmpty()) {
++            fail(i18nc("@info", "%1 could not be reached: no password was given.", shown));
++        }
++        known = true;
++    }
++    if (!known) {
++        known = passwordServer.checkAuthInfo(&info, 0, 0);
++    }
++
++    QStringList environment = QProcess::systemEnvironment();
++    environment.removeIf([](const QString &v) {
++        return v.startsWith(QLatin1String("NOTIFY_SOCKET=")) || v.startsWith(QLatin1String("RCLONE_"));
++    });
++    environment += remote->environment;
++    if (known && !info.username.isEmpty()) {
++        QUrl withUser = url;
++        withUser.setUserName(info.username);
++        environment.removeIf([](const QString &v) {
++            return v.startsWith(QLatin1String("RCLONE_SMB_USER=")) || v.startsWith(QLatin1String("RCLONE_SMB_DOMAIN="));
++        });
++        const auto withUserRemote = MountFolder::remoteFor(withUser);
++        for (const QString &v : withUserRemote->environment) {
++            if (v.startsWith(QLatin1String("RCLONE_SMB_USER=")) || v.startsWith(QLatin1String("RCLONE_SMB_DOMAIN="))) {
++                environment << v;
++            }
++        }
++    }
++    if (known && !info.password.isEmpty()) {
++        // rclone takes a password only in its obscured form; "rclone obscure -" reads it from standard input
++        QProcess obscure;
++        obscure.start(QStringLiteral("rclone"), {QStringLiteral("obscure"), QStringLiteral("-")});
++        if (!obscure.waitForStarted()) {
++            fail(i18nc("@info", "rclone, which mounts the folder, could not be started: %1", obscure.errorString()));
++        }
++        obscure.write(info.password.toUtf8());
++        obscure.closeWriteChannel();
++        obscure.waitForFinished();
++        const QByteArray obscured = obscure.readAllStandardOutput().trimmed();
++        if (obscure.exitCode() != 0 || obscured.isEmpty()) {
++            fail(i18nc("@info", "rclone, which mounts the folder, could not take the password."));
++        }
++        environment << remote->passwordVariable + QLatin1Char('=') + QString::fromLatin1(obscured);
++    }
++
++    // 3. rclone's mount, in the foreground of this unit
++    QProcess rclone;
++    rclone.setEnvironment(environment);
++    rclone.setProcessChannelMode(QProcess::SeparateChannels);
++    rclone.start(QStringLiteral("rclone"),
++                 {QStringLiteral("mount"), remote->spec, mountPoint, QStringLiteral("--vfs-cache-mode"), QStringLiteral("writes"),
++                  QStringLiteral("--contimeout"), QStringLiteral("10s"), QStringLiteral("--timeout"), QStringLiteral("10s"),
++                  QStringLiteral("--low-level-retries"), QStringLiteral("2")});
++    if (!rclone.waitForStarted()) {
++        fail(i18nc("@info", "rclone, which mounts the folder, could not be started: %1", rclone.errorString()));
++    }
++    auto lastError = [&rclone] {
++        const QList<QByteArray> lines = rclone.readAllStandardError().trimmed().split('\n');
++        return QString::fromUtf8(lines.isEmpty() ? QByteArray() : lines.last());
++    };
++    int waited = 0;
++    while (!MountFolder::isMountPoint(mountPoint)) {
++        if (rclone.waitForFinished(100)) {
++            fail(i18nc("@info", "rclone stopped: %1", lastError()));
++        }
++        if (++waited > 300) {
++            rclone.terminate();
++            rclone.waitForFinished(10000);
++            fail(i18nc("@info", "The folder did not appear at %1 within 30 seconds.", mountPoint));
++        }
++    }
++
++    // 4. ready only once the mount answers
++    if (const int e = readable(mountPoint, 20); e != 0) {
++        rclone.terminate();
++        rclone.waitForFinished(10000);
++        fail(i18nc("@info", "%1 was mounted but could not be read: %2", shown, QString::fromLocal8Bit(strerror(e))));
++    }
++    signal(SIGTERM, onTerm);
++    notify("READY=1\nSTATUS=" + i18nc("@info", "%1 is mounted at %2", shown, mountPoint).toUtf8());
++
++    // while mounted: rclone's messages go to the journal; an error (the server away, a refused file) is told to the
++    // person once, and told again only after a minute without errors
++    QString lastLine;
++    QDateTime lastErrorTime;
++    QObject::connect(&rclone, &QProcess::readyReadStandardError, &app, [&] {
++        while (rclone.canReadLine()) {
++            const QString line = QString::fromUtf8(rclone.readLine()).trimmed();
++            if (line.isEmpty()) {
++                continue;
++            }
++            fprintf(stderr, "%s\n", qPrintable(line));
++            lastLine = line;
++            if (!line.contains(QLatin1String("ERROR"))) {
++                continue;
++            }
++            const QDateTime now = QDateTime::currentDateTimeUtc();
++            const bool tell = !lastErrorTime.isValid() || lastErrorTime.secsTo(now) > 60;
++            lastErrorTime = now;
++            if (tell) {
++                const QString detail = line.section(QLatin1String("ERROR : "), 1).trimmed();
++                tellPerson(i18nc("@title", "Network folder"),
++                           xi18nc("@info", "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2", mountPoint,
++                                  detail.isEmpty() ? line : detail));
++            }
++        }
++    });
++    rclone.setReadChannel(QProcess::StandardError);
++    QObject::connect(&rclone, &QProcess::finished, &app, [&](int code, QProcess::ExitStatus status) {
++        if (s_stopping || (status == QProcess::NormalExit && code == 0)) {
++            app.exit(0);
++            return;
++        }
++        if (lastLine.isEmpty()) {
++            lastLine = i18nc("@info", "rclone ended without a message.");
++        }
++        notify("STATUS=" + i18nc("@info", "rclone stopped: %1", lastLine).simplified().toUtf8());
++        tellPerson(i18nc("@title", "Network folder"), xi18nc("@info", "<filename>%1</filename> is no longer mounted: %2", mountPoint, lastLine));
++        app.exit(1);
++    });
++    return app.exec();
++}
+diff --git a/mountfolder/mountfolder.cpp b/mountfolder/mountfolder.cpp
+new file mode 100644
+index 0000000..a22749b
+--- /dev/null
++++ b/mountfolder/mountfolder.cpp
+@@ -0,0 +1,237 @@
++/*
++    SPDX-License-Identifier: GPL-2.0-or-later
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++*/
++
++#include "mountfolder.h"
++
++#include <KConfig>
++#include <KConfigGroup>
++#include <KSharedConfig>
++
++#include <QDir>
++#include <QFile>
++#include <QRegularExpression>
++
++#include <cerrno>
++#include <sys/stat.h>
++
++namespace MountFolder
++{
++namespace
++{
++const QString s_configName = QStringLiteral("kio-mountfolderrc");
++
++KSharedConfig::Ptr config()
++{
++    auto c = KSharedConfig::openConfig(s_configName, KConfig::SimpleConfig);
++    c->reparseConfiguration();
++    return c;
++}
++
++QString cleanPath(const QString &path)
++{
++    QString p = QDir::cleanPath(path);
++    if (p.size() > 1 && p.endsWith(QLatin1Char('/'))) {
++        p.chop(1);
++    }
++    return p;
++}
++
++// The share is the first element of an smb URL's path: smb://host/share/folder
++QString smbShare(const QUrl &url)
++{
++    const QStringList parts = url.path().split(QLatin1Char('/'), Qt::SkipEmptyParts);
++    return parts.isEmpty() ? QString() : parts.first();
++}
++
++// /proc/self/mountinfo escapes a space, a tab, a newline and a backslash as \040, \011, \012 and \134 (proc(5))
++QString unescapeMountinfo(const QByteArray &field)
++{
++    QByteArray out;
++    for (int i = 0; i < field.size(); ++i) {
++        if (field[i] == '\\' && i + 3 < field.size()) {
++            bool ok = false;
++            const int c = field.mid(i + 1, 3).toInt(&ok, 8);
++            if (ok) {
++                out.append(char(c));
++                i += 3;
++                continue;
++            }
++        }
++        out.append(field[i]);
++    }
++    return QString::fromUtf8(out);
++}
++}
++
++bool isMountableUrl(const QUrl &url)
++{
++    if (url.scheme() == QLatin1String("smb") || url.scheme() == QLatin1String("cifs")) {
++        // the network itself (smb:/) and a computer (smb://host) are not folders that can be mounted; a share is
++        return !url.host().isEmpty() && !smbShare(url).isEmpty();
++    }
++    return false;
++}
++
++QString proposedMountPoint(const QUrl &url)
++{
++    QString name = url.adjusted(QUrl::StripTrailingSlash).fileName();
++    if (name.isEmpty()) {
++        name = url.host();
++    }
++    name.replace(QLatin1Char('/'), QLatin1Char('_'));
++    return QDir::homePath() + QStringLiteral("/Network/") + name;
++}
++
++QString escapePath(const QString &path)
++{
++    const QString clean = cleanPath(path);
++    if (clean == QLatin1String("/") || clean.isEmpty()) {
++        return QStringLiteral("-");
++    }
++    const QByteArray in = clean.mid(1).toUtf8();
++    static const QByteArray valid("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:_.");
++    QString out;
++    for (int i = 0; i < in.size(); ++i) {
++        const char c = in[i];
++        if (c == '/') {
++            out += QLatin1Char('-');
++        } else if ((i == 0 && c == '.') || !valid.contains(c)) {
++            out += QStringLiteral("\\x%1").arg(uint(uchar(c)), 2, 16, QLatin1Char('0'));
++        } else {
++            out += QLatin1Char(c);
++        }
++    }
++    return out;
++}
++
++QString unitName(const QString &mountPoint)
++{
++    return QStringLiteral("kio-mount-folder@%1.service").arg(escapePath(mountPoint));
++}
++
++QList<Entry> entries()
++{
++    QList<Entry> list;
++    const auto c = config();
++    for (const QString &group : c->groupList()) {
++        const KConfigGroup g = c->group(group);
++        Entry e;
++        e.mountPoint = group;
++        e.url = QUrl(g.readEntry("Url", QString()));
++        e.atLogin = g.readEntry("AtLogin", true);
++        if (e.url.isValid() && QDir::isAbsolutePath(e.mountPoint)) {
++            list.append(e);
++        }
++    }
++    return list;
++}
++
++std::optional<Entry> entryForMountPoint(const QString &mountPoint)
++{
++    const QString clean = cleanPath(mountPoint);
++    for (const Entry &e : entries()) {
++        if (cleanPath(e.mountPoint) == clean) {
++            return e;
++        }
++    }
++    return std::nullopt;
++}
++
++std::optional<Entry> entryForUrl(const QUrl &url)
++{
++    QUrl want = url.adjusted(QUrl::StripTrailingSlash | QUrl::RemoveUserInfo);
++    for (const Entry &e : entries()) {
++        if (e.url.adjusted(QUrl::StripTrailingSlash | QUrl::RemoveUserInfo) == want) {
++            return e;
++        }
++    }
++    return std::nullopt;
++}
++
++void saveEntry(const Entry &entry)
++{
++    auto c = config();
++    KConfigGroup g = c->group(cleanPath(entry.mountPoint));
++    QUrl url = entry.url;
++    url.setPassword(QString()); // never a password in a file
++    g.writeEntry("Url", url.toString());
++    g.writeEntry("AtLogin", entry.atLogin);
++    c->sync();
++}
++
++void removeEntry(const QString &mountPoint)
++{
++    auto c = config();
++    c->deleteGroup(cleanPath(mountPoint));
++    c->sync();
++}
++
++// the file system type of the mount at PATH ("" when PATH is no mount point): proc(5), the field after " - "
++static QString mountType(const QString &path)
++{
++    const QString clean = cleanPath(path);
++    QFile f(QStringLiteral("/proc/self/mountinfo"));
++    if (!f.open(QIODevice::ReadOnly)) {
++        return QString();
++    }
++    QString type;
++    const QList<QByteArray> lines = f.readAll().split('\n');
++    for (const QByteArray &line : lines) {
++        const QList<QByteArray> fields = line.split(' ');
++        if (fields.size() > 4 && unescapeMountinfo(fields.at(4)) == clean) {
++            const int dash = fields.indexOf("-");
++            type = dash > 0 && dash + 1 < fields.size() ? QString::fromUtf8(fields.at(dash + 1)) : QStringLiteral("?");
++        }
++    }
++    return type;
++}
++
++bool isMountPoint(const QString &path)
++{
++    return !mountType(path).isEmpty();
++}
++
++bool isStaleMount(const QString &path)
++{
++    // only rclone's own mounts are touched: a stat on another network mount could wait for its server
++    if (mountType(path) != QLatin1String("fuse.rclone")) {
++        return false;
++    }
++    struct stat st;
++    return ::stat(QFile::encodeName(cleanPath(path)).constData(), &st) != 0 && errno == ENOTCONN;
++}
++
++std::optional<Remote> remoteFor(const QUrl &url)
++{
++    if (!isMountableUrl(url)) {
++        return std::nullopt;
++    }
++    Remote r;
++    // rclone's smb backend: the share and the path under it; the server, the port, the user and the domain from the
++    // environment (rclone.org/smb: RCLONE_SMB_HOST, _PORT, _USER, _DOMAIN, _PASS, the last obscured)
++    const QString path = url.adjusted(QUrl::StripTrailingSlash).path();
++    r.spec = QStringLiteral(":smb:") + path.mid(path.startsWith(QLatin1Char('/')) ? 1 : 0);
++    r.environment << QStringLiteral("RCLONE_SMB_HOST=") + url.host();
++    if (url.port() > 0) {
++        r.environment << QStringLiteral("RCLONE_SMB_PORT=") + QString::number(url.port());
++    }
++    // KIO writes a domain user as DOMAIN/user or DOMAIN\user, or user@domain (kio-extras smb, smbauthenticator.cpp)
++    QString user = url.userName();
++    QString domain;
++    const int sep = user.indexOf(QRegularExpression(QStringLiteral("[/\\\\]")));
++    if (sep > 0) {
++        domain = user.left(sep);
++        user = user.mid(sep + 1);
++    }
++    if (!user.isEmpty()) {
++        r.environment << QStringLiteral("RCLONE_SMB_USER=") + user;
++    }
++    if (!domain.isEmpty()) {
++        r.environment << QStringLiteral("RCLONE_SMB_DOMAIN=") + domain;
++    }
++    r.passwordVariable = QStringLiteral("RCLONE_SMB_PASS");
++    return r;
++}
++}
+diff --git a/mountfolder/mountfolder.h b/mountfolder/mountfolder.h
+new file mode 100644
+index 0000000..db1950c
+--- /dev/null
++++ b/mountfolder/mountfolder.h
+@@ -0,0 +1,56 @@
++/*
++    SPDX-License-Identifier: GPL-2.0-or-later
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++*/
++
++#pragma once
++
++#include <QString>
++#include <QStringList>
++#include <QUrl>
++
++#include <optional>
++
++// "Mount this folder...": a network folder Dolphin shows, mounted at a folder the person chose, so that every program
++// opens it as a local folder. The mount is rclone's (a FUSE mount the person makes without the administrator), started
++// by the user unit kio-mount-folder@.service; the password stays in KDE Wallet and reaches rclone only through the
++// environment of the process that runs it (see launcher.cpp).
++namespace MountFolder
++{
++// The protocols this build mounts (rclone backends that the launcher knows how to address).
++bool isMountableUrl(const QUrl &url);
++
++// The folder the dialog proposes for a network folder: ~/Network/<name of the share or of the folder>.
++QString proposedMountPoint(const QUrl &url);
++
++// systemd's path escaping (systemd.unit(5), "String Escaping for Inclusion in Unit Names"; systemd-escape --path).
++QString escapePath(const QString &path);
++QString unitName(const QString &mountPoint);
++
++// The mounts the person made, kept in kio-mountfolderrc: one group per mount point, with Url and AtLogin.
++struct Entry {
++    QString mountPoint;
++    QUrl url;
++    bool atLogin = true;
++};
++QList<Entry> entries();
++std::optional<Entry> entryForMountPoint(const QString &mountPoint);
++std::optional<Entry> entryForUrl(const QUrl &url);
++void saveEntry(const Entry &entry);
++void removeEntry(const QString &mountPoint);
++
++// Whether a path is a mount point now, read from the kernel's table (/proc/self/mountinfo), never by touching the path:
++// a stat on a mount whose server is away would wait for the server.
++bool isMountPoint(const QString &path);
++
++// A FUSE mount whose program is gone ("Transport endpoint is not connected"): it answers at once, so a stat is safe.
++bool isStaleMount(const QString &path);
++
++// The rclone remote for a URL (":smb:share/path") and the environment that names the server and the user.
++struct Remote {
++    QString spec;
++    QStringList environment; // NAME=value, the obscured password added by the launcher
++    QString passwordVariable; // the variable that takes the obscured password
++};
++std::optional<Remote> remoteFor(const QUrl &url);
++}
+diff --git a/mountfolder/mountfolderplugin.cpp b/mountfolder/mountfolderplugin.cpp
+new file mode 100644
+index 0000000..fe8d335
+--- /dev/null
++++ b/mountfolder/mountfolderplugin.cpp
+@@ -0,0 +1,338 @@
++/*
++    SPDX-License-Identifier: GPL-2.0-or-later
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++*/
++
++// "Mount this folder..." on a network folder Dolphin shows, and "Unmount" on a mounted one (KFileItemAction plugin).
++
++#include "mountfolder.h"
++
++#include <KAbstractFileItemActionPlugin>
++#include <KFileItem>
++#include <KFileItemListProperties>
++#include <KLocalizedString>
++#include <KMessageWidget>
++#include <KPluginFactory>
++#include <KUrlRequester>
++
++#include <QAction>
++#include <QCheckBox>
++#include <QDBusConnection>
++#include <QDBusInterface>
++#include <QDBusMessage>
++#include <QDBusObjectPath>
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
++#include <QDBusReply>
++#include <QDBusVariant>
++#include <QDialog>
++#include <QDialogButtonBox>
++#include <QDir>
++#include <QFileInfo>
++#include <QFormLayout>
++#include <QLabel>
++#include <QPointer>
++#include <QPushButton>
++#include <QVBoxLayout>
++
++namespace
++{
++const QString s_systemd = QStringLiteral("org.freedesktop.systemd1");
++const QString s_systemdPath = QStringLiteral("/org/freedesktop/systemd1");
++const QString s_manager = QStringLiteral("org.freedesktop.systemd1.Manager");
++
++QDBusMessage managerCall(const QString &method, const QVariantList &args)
++{
++    QDBusMessage m = QDBusMessage::createMethodCall(s_systemd, s_systemdPath, s_manager, method);
++    m.setArguments(args);
++    return m;
++}
++
++// Starts or stops the person's unit for a mount point and reports the end of the job: the job's result and, for a
++// failure, what the launcher said (the unit's status text).
++class UnitJob : public QObject
++{
++    Q_OBJECT
++public:
++    UnitJob(const QString &unit, bool start, QObject *parent)
++        : QObject(parent)
++        , m_unit(unit)
++        , m_start(start)
++    {
++    }
++
++    void run()
++    {
++        auto bus = QDBusConnection::sessionBus();
++        bus.connect(s_systemd, s_systemdPath, s_manager, QStringLiteral("JobRemoved"), this, SLOT(jobRemoved(uint, QDBusObjectPath, QString, QString)));
++        bus.call(managerCall(QStringLiteral("Subscribe"), {}));
++        // a unit that failed before keeps its failure until it is reset
++        bus.call(managerCall(QStringLiteral("ResetFailedUnit"), {m_unit}));
++        auto *w = new QDBusPendingCallWatcher(
++            bus.asyncCall(managerCall(m_start ? QStringLiteral("StartUnit") : QStringLiteral("StopUnit"), {m_unit, QStringLiteral("replace")})),
++            this);
++        connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
++            QDBusPendingReply<QDBusObjectPath> reply = *w;
++            w->deleteLater();
++            if (reply.isError()) {
++                finish(false, reply.error().message());
++                return;
++            }
++            m_job = reply.value().path();
++        });
++    }
++
++Q_SIGNALS:
++    void finished(bool ok, const QString &message);
++
++private Q_SLOTS:
++    void jobRemoved(uint, const QDBusObjectPath &job, const QString &unit, const QString &result)
++    {
++        if (unit != m_unit || (!m_job.isEmpty() && job.path() != m_job)) {
++            return;
++        }
++        if (result == QLatin1String("done")) {
++            finish(true, QString());
++            return;
++        }
++        finish(false, statusText());
++    }
++
++private:
++    QString statusText() const
++    {
++        auto bus = QDBusConnection::sessionBus();
++        QDBusReply<QDBusObjectPath> unitPath = bus.call(managerCall(QStringLiteral("GetUnit"), {m_unit}));
++        if (!unitPath.isValid()) {
++            return QString();
++        }
++        QDBusMessage get = QDBusMessage::createMethodCall(s_systemd, unitPath.value().path(), QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
++        get.setArguments({QStringLiteral("org.freedesktop.systemd1.Service"), QStringLiteral("StatusText")});
++        QDBusReply<QDBusVariant> text = bus.call(get);
++        return text.isValid() ? text.value().variant().toString() : QString();
++    }
++
++    void finish(bool ok, const QString &message)
++    {
++        QDBusConnection::sessionBus().disconnect(s_systemd, s_systemdPath, s_manager, QStringLiteral("JobRemoved"), this,
++                                                 SLOT(jobRemoved(uint, QDBusObjectPath, QString, QString)));
++        Q_EMIT finished(ok, message);
++        deleteLater();
++    }
++
++    QString m_unit;
++    bool m_start;
++    QString m_job;
++};
++
++void setAtLogin(const QString &unit, bool atLogin)
++{
++    auto bus = QDBusConnection::sessionBus();
++    if (atLogin) {
++        bus.call(managerCall(QStringLiteral("EnableUnitFiles"), {QStringList{unit}, false, true}));
++    } else {
++        bus.call(managerCall(QStringLiteral("DisableUnitFiles"), {QStringList{unit}, false}));
++    }
++    bus.call(managerCall(QStringLiteral("Reload"), {}));
++}
++
++class MountDialog : public QDialog
++{
++    Q_OBJECT
++public:
++    MountDialog(const QUrl &url, QWidget *parent)
++        : QDialog(parent)
++        , m_url(url)
++    {
++        setWindowTitle(i18nc("@title:window", "Mount this folder"));
++        setAttribute(Qt::WA_DeleteOnClose);
++        auto *layout = new QVBoxLayout(this);
++        m_message = new KMessageWidget(this);
++        m_message->setWordWrap(true);
++        m_message->setCloseButtonVisible(false);
++        m_message->hide();
++        layout->addWidget(m_message);
++        auto *intro = new QLabel(xi18nc("@info", "Mount <filename>%1</filename> as a folder that every program can open.", url.toDisplayString(QUrl::RemovePassword)), this);
++        intro->setWordWrap(true);
++        layout->addWidget(intro);
++        auto *form = new QFormLayout;
++        m_folder = new KUrlRequester(QUrl::fromLocalFile(MountFolder::proposedMountPoint(url)), this);
++        m_folder->setMode(KFile::Directory | KFile::LocalOnly);
++        form->addRow(i18nc("@label:chooser", "Mount point:"), m_folder);
++        m_created = new QLabel(this);
++        form->addRow(QString(), m_created);
++        m_atLogin = new QCheckBox(i18nc("@option:check", "Mount again at login"), this);
++        m_atLogin->setChecked(true);
++        form->addRow(QString(), m_atLogin);
++        layout->addLayout(form);
++        m_buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
++        m_buttons->button(QDialogButtonBox::Ok)->setText(i18nc("@action:button", "Mount"));
++        layout->addWidget(m_buttons);
++        setMinimumWidth(fontMetrics().averageCharWidth() * 70);
++        connect(m_buttons, &QDialogButtonBox::accepted, this, &MountDialog::mount);
++        connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
++        connect(m_folder, &KUrlRequester::textChanged, this, &MountDialog::updateCreated);
++        updateCreated();
++    }
++
++private:
++    QString mountPoint() const
++    {
++        return QDir::cleanPath(m_folder->url().toLocalFile());
++    }
++
++    void updateCreated()
++    {
++        const QString path = mountPoint();
++        m_created->setText(!path.isEmpty() && !QFileInfo::exists(path) ? i18nc("@info", "The folder will be created.") : QString());
++    }
++
++    void showError(const QString &text)
++    {
++        m_message->setMessageType(KMessageWidget::Error);
++        m_message->setText(text);
++        m_message->animatedShow();
++        setBusy(false);
++    }
++
++    void setBusy(bool busy)
++    {
++        m_folder->setEnabled(!busy);
++        m_atLogin->setEnabled(!busy);
++        m_buttons->button(QDialogButtonBox::Ok)->setEnabled(!busy);
++        if (busy) {
++            m_message->setMessageType(KMessageWidget::Information);
++            m_message->setText(i18nc("@info", "Mounting…"));
++            m_message->animatedShow();
++        }
++    }
++
++    void mount()
++    {
++        const QString path = mountPoint();
++        if (path.isEmpty() || !QDir::isAbsolutePath(path)) {
++            showError(i18nc("@info", "Choose a folder on this computer as the mount point."));
++            return;
++        }
++        if (MountFolder::isMountPoint(path) && !MountFolder::isStaleMount(path)) {
++            showError(xi18nc("@info", "<filename>%1</filename> is already a mount point.", path));
++            return;
++        }
++        QDir dir(path);
++        if (dir.exists() && !dir.isEmpty(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)) {
++            showError(xi18nc("@info", "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted.", path));
++            return;
++        }
++        if (!dir.exists() && !QDir().mkpath(path)) {
++            showError(xi18nc("@info", "The folder <filename>%1</filename> could not be created.", path));
++            return;
++        }
++        setBusy(true);
++        MountFolder::Entry entry{path, m_url, m_atLogin->isChecked()};
++        MountFolder::saveEntry(entry);
++        const QString unit = MountFolder::unitName(path);
++        setAtLogin(unit, entry.atLogin);
++        auto *job = new UnitJob(unit, true, this);
++        connect(job, &UnitJob::finished, this, [this, path, unit](bool ok, const QString &message) {
++            if (ok) {
++                accept();
++                return;
++            }
++            // nothing is kept for a mount that did not happen: no entry, nothing at login
++            setAtLogin(unit, false);
++            MountFolder::removeEntry(path);
++            showError(xi18nc("@info", "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3",
++                             m_url.toDisplayString(QUrl::RemovePassword), path,
++                             message.isEmpty() ? i18nc("@info", "the mount stopped without saying why.") : message));
++        });
++        job->run();
++    }
++
++    QUrl m_url;
++    KMessageWidget *m_message;
++    KUrlRequester *m_folder;
++    QLabel *m_created;
++    QCheckBox *m_atLogin;
++    QDialogButtonBox *m_buttons;
++};
++
++void unmount(const MountFolder::Entry &entry, QWidget *parent)
++{
++    const QString unit = MountFolder::unitName(entry.mountPoint);
++    auto *job = new UnitJob(unit, false, parent);
++    QPointer<QWidget> window(parent);
++    QObject::connect(job, &UnitJob::finished, job->parent(), [entry, unit, window](bool ok, const QString &message) {
++        if (!ok || MountFolder::isMountPoint(entry.mountPoint)) {
++            QDialog *d = new QDialog(window);
++            d->setAttribute(Qt::WA_DeleteOnClose);
++            d->setWindowTitle(i18nc("@title:window", "Unmount"));
++            auto *l = new QVBoxLayout(d);
++            auto *w = new KMessageWidget(xi18nc("@info", "<filename>%1</filename> could not be unmounted: %2", entry.mountPoint,
++                                                message.isEmpty() ? i18nc("@info", "a program may still be using it.") : message),
++                                         d);
++            w->setMessageType(KMessageWidget::Error);
++            w->setWordWrap(true);
++            w->setCloseButtonVisible(false);
++            l->addWidget(w);
++            auto *b = new QDialogButtonBox(QDialogButtonBox::Close, d);
++            QObject::connect(b, &QDialogButtonBox::rejected, d, &QDialog::reject);
++            l->addWidget(b);
++            d->show();
++            return;
++        }
++        setAtLogin(unit, false);
++        MountFolder::removeEntry(entry.mountPoint);
++    });
++    job->run();
++}
++}
++
++class MountFolderPlugin : public KAbstractFileItemActionPlugin
++{
++    Q_OBJECT
++public:
++    MountFolderPlugin(QObject *parent, const QVariantList &)
++        : KAbstractFileItemActionPlugin(parent)
++    {
++    }
++
++    QList<QAction *> actions(const KFileItemListProperties &props, QWidget *parentWidget) override
++    {
++        if (props.items().count() != 1) {
++            return {};
++        }
++        const KFileItem item = props.items().first();
++        const QUrl url = item.url();
++
++        std::optional<MountFolder::Entry> entry;
++        if (url.isLocalFile()) {
++            entry = MountFolder::entryForMountPoint(url.toLocalFile());
++        } else if (MountFolder::isMountableUrl(url)) {
++            entry = MountFolder::entryForUrl(url);
++        } else {
++            return {};
++        }
++
++        if (entry) {
++            auto *action = new QAction(QIcon::fromTheme(QStringLiteral("media-eject")), i18nc("@action:inmenu", "Unmount"), parentWidget);
++            const MountFolder::Entry e = *entry;
++            connect(action, &QAction::triggered, this, [e, parentWidget] {
++                unmount(e, parentWidget);
++            });
++            return {action};
++        }
++        if (url.isLocalFile() || !item.isDir()) {
++            return {};
++        }
++        auto *action = new QAction(QIcon::fromTheme(QStringLiteral("folder-remote")), i18nc("@action:inmenu", "Mount this folder…"), parentWidget);
++        connect(action, &QAction::triggered, this, [url, parentWidget] {
++            auto *dialog = new MountDialog(url, parentWidget);
++            dialog->show();
++        });
++        return {action};
++    }
++};
++
++K_PLUGIN_CLASS_WITH_JSON(MountFolderPlugin, "mountfolderplugin.json")
++
++#include "mountfolderplugin.moc"
+diff --git a/mountfolder/mountfolderplugin.json b/mountfolder/mountfolderplugin.json
+new file mode 100644
+index 0000000..f2ffecb
+--- /dev/null
++++ b/mountfolder/mountfolderplugin.json
+@@ -0,0 +1,29 @@
++{
++    "KPlugin": {
++        "Description": "Mount a network folder at a folder of this computer, so that every program can open it",
++        "Description[de]": "Hängt einen Netzwerkordner in einen Ordner dieses Rechners ein, damit jedes Programm ihn öffnen kann",
++        "Description[es]": "Monta una carpeta de red en una carpeta de este equipo, para que cualquier programa pueda abrirla",
++        "Description[fr]": "Monte un dossier réseau dans un dossier de cet ordinateur, pour que chaque programme puisse l’ouvrir",
++        "Description[ja]": "ネットワークフォルダーをこのコンピューターのフォルダーにマウントし、どのプログラムからも開けるようにします",
++        "Description[ko]": "네트워크 폴더를 이 컴퓨터의 폴더에 마운트하여 모든 프로그램에서 열 수 있게 합니다",
++        "Description[pl]": "Montuje katalog sieciowy w katalogu tego komputera, aby każdy program mógł go otworzyć",
++        "Description[pt_BR]": "Monta uma pasta de rede em uma pasta deste computador, para que todo programa possa abri-la",
++        "Description[zh_CN]": "将网络文件夹挂载到本计算机的一个文件夹，使每个程序都能打开它",
++        "Description[zh_TW]": "將網路資料夾掛載到這台電腦的資料夾，讓每個程式都能開啟它",
++        "Icon": "folder-remote",
++        "MimeTypes": [
++            "inode/directory"
++        ],
++        "Name": "Mount this folder",
++        "Name[de]": "Diesen Ordner einhängen",
++        "Name[es]": "Montar esta carpeta",
++        "Name[fr]": "Monter ce dossier",
++        "Name[ja]": "このフォルダーをマウント",
++        "Name[ko]": "이 폴더 마운트",
++        "Name[pl]": "Zamontuj ten katalog",
++        "Name[pt_BR]": "Montar esta pasta",
++        "Name[zh_CN]": "挂载此文件夹",
++        "Name[zh_TW]": "掛載此資料夾"
++    },
++    "X-KDE-Show-In-Submenu": false
++}
+diff --git a/mountfolder/mountfoldertest.cpp b/mountfolder/mountfoldertest.cpp
+new file mode 100644
+index 0000000..a236a2e
+--- /dev/null
++++ b/mountfolder/mountfoldertest.cpp
+@@ -0,0 +1,85 @@
++/*
++    SPDX-License-Identifier: GPL-2.0-or-later
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++*/
++
++#include "mountfolder.h"
++
++#include <QDir>
++#include <QTest>
++
++class MountFolderTest : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    void escape_data()
++    {
++        QTest::addColumn<QString>("path");
++        QTest::addColumn<QString>("unit");
++        // the expected names are systemd-escape --path's own output (systemd 262)
++        QTest::newRow("plain") << QStringLiteral("/home/person/Network/docs") << QStringLiteral("home-person-Network-docs");
++        QTest::newRow("dash") << QStringLiteral("/home/person/Network/my-docs") << QStringLiteral("home-person-Network-my\\x2ddocs");
++        QTest::newRow("space") << QStringLiteral("/home/person/Network/a b") << QStringLiteral("home-person-Network-a\\x20b");
++        QTest::newRow("trailing slash") << QStringLiteral("/home/person/Network/docs/") << QStringLiteral("home-person-Network-docs");
++        QTest::newRow("leading dot") << QStringLiteral("/.hidden/x") << QStringLiteral("\\x2ehidden-x");
++        QTest::newRow("utf8") << QStringLiteral("/home/person/Rede/Ação") << QStringLiteral("home-person-Rede-A\\xc3\\xa7\\xc3\\xa3o");
++        QTest::newRow("root") << QStringLiteral("/") << QStringLiteral("-");
++    }
++    void escape()
++    {
++        QFETCH(QString, path);
++        QFETCH(QString, unit);
++        QCOMPARE(MountFolder::escapePath(path), unit);
++    }
++
++    void mountable_data()
++    {
++        QTest::addColumn<QString>("url");
++        QTest::addColumn<bool>("mountable");
++        QTest::addColumn<QString>("spec");
++        QTest::newRow("network") << QStringLiteral("smb:/") << false << QString();
++        QTest::newRow("computer") << QStringLiteral("smb://fileserver") << false << QString();
++        QTest::newRow("share") << QStringLiteral("smb://fileserver/docs") << true << QStringLiteral(":smb:docs");
++        QTest::newRow("folder in a share") << QStringLiteral("smb://person@fileserver/docs/Projects/2026/") << true << QStringLiteral(":smb:docs/Projects/2026");
++        QTest::newRow("sftp, not yet") << QStringLiteral("sftp://fileserver/srv") << false << QString();
++        QTest::newRow("local") << QStringLiteral("file:///home") << false << QString();
++    }
++    void mountable()
++    {
++        QFETCH(QString, url);
++        QFETCH(bool, mountable);
++        QFETCH(QString, spec);
++        QCOMPARE(MountFolder::isMountableUrl(QUrl(url)), mountable);
++        const auto r = MountFolder::remoteFor(QUrl(url));
++        QCOMPARE(bool(r), mountable);
++        if (r) {
++            QCOMPARE(r->spec, spec);
++            QVERIFY(r->environment.contains(QStringLiteral("RCLONE_SMB_HOST=fileserver")));
++        }
++    }
++
++    void domainUser()
++    {
++        QUrl url(QStringLiteral("smb://fileserver/docs"));
++        url.setUserName(QStringLiteral("WORKGROUP/person"));
++        const auto r = MountFolder::remoteFor(url);
++        QVERIFY(r->environment.contains(QStringLiteral("RCLONE_SMB_USER=person")));
++        QVERIFY(r->environment.contains(QStringLiteral("RCLONE_SMB_DOMAIN=WORKGROUP")));
++    }
++
++    void proposed()
++    {
++        QCOMPARE(MountFolder::proposedMountPoint(QUrl(QStringLiteral("smb://fileserver/docs"))), QDir::homePath() + QStringLiteral("/Network/docs"));
++        QCOMPARE(MountFolder::proposedMountPoint(QUrl(QStringLiteral("smb://fileserver/docs/Projects/"))), QDir::homePath() + QStringLiteral("/Network/Projects"));
++    }
++
++    void mountInfo()
++    {
++        QVERIFY(MountFolder::isMountPoint(QStringLiteral("/proc")));
++        QVERIFY(!MountFolder::isMountPoint(QStringLiteral("/proc/self")));
++    }
++};
++
++QTEST_GUILESS_MAIN(MountFolderTest)
++
++#include "mountfoldertest.moc"
