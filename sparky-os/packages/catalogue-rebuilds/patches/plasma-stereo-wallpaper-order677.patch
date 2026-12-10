@@ -281,10 +281,10 @@ index 0000000..ef44b31
 +#include "stereodecisiontest.moc"
 diff --git a/autotests/stereofilestest.cpp b/autotests/stereofilestest.cpp
 new file mode 100644
-index 0000000..a59ac5e
+index 0000000..2dcca96
 --- /dev/null
 +++ b/autotests/stereofilestest.cpp
-@@ -0,0 +1,219 @@
+@@ -0,0 +1,221 @@
 +/*
 +    SPDX-FileCopyrightText: 2026 Daniel Ramos <Capitain_Jack@yahoo.com>
 +
@@ -470,9 +470,11 @@ index 0000000..a59ac5e
 +    void samePicture()
 +    {
 +        const QString file = touch(QStringLiteral("same/a wide picture.jpg"), QByteArray("\xff\xd8\xff\xd9", 4));
-+        const QString url = QUrl::fromLocalFile(file).toString(); // spaces encoded as %20
++        // a URL with its spaces encoded (as a script may write it) and as Qt shows it
++        const QString url = QString::fromUtf8(QUrl::fromLocalFile(file).toEncoded());
 +        QVERIFY(url.contains(QLatin1String("%20")));
 +        QVERIFY(StereoFilesCore::samePicture(url, file));
++        QVERIFY(StereoFilesCore::samePicture(QUrl::fromLocalFile(file).toString(), url));
 +        QVERIFY(StereoFilesCore::samePicture(file, QStringLiteral("file://") + file));
 +        // through a link to its folder
 +        QVERIFY(QFile::link(m_dir.filePath(QStringLiteral("same")), m_dir.filePath(QStringLiteral("linked"))));
