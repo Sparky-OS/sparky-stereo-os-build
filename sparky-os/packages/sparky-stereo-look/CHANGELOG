@@ -1,4 +1,4 @@
-20261210~sparky9~0 (2026-12-10)
+20261210.1~sparky9~0 (2026-12-10)
   * Links and web pages open in the Stereo Browser, .torrent files and magnet links in qBittorrent (queue rows 679 and
     680; Daniel, 2026-11-18: "we default to stereo browser"; "qbittorrent instead of the kde tool for it, so that's our
     default as well"): x-scheme-handler/http and https, text/html and application/xhtml+xml name
@@ -10,6 +10,11 @@
     Activity-aware Firefox (its InitialPreference), .torrent files in KGet and magnet links in KTorrent. A browser or
     torrent program installed later is offered in Open With and does not become the default; a person's own choice in
     System Settings stays theirs.
+  * KDE's browser key, /etc/xdg/kdeglobals [General] BrowserApplication, names sparky-stereo-browser.desktop: KIO and
+    xdg-utils read it when no program handles http, and a new account read firefox-esr.desktop there from Debian's
+    desktop-base (/usr/share/desktop-base/kf5-settings/kdeglobals, which comes after /etc/xdg). A browser's own "make
+    default" (xdg-settings set) writes the person's own key, which stays theirs. internet-defaults/make.py --check stops a
+    build when the key and the list's x-scheme-handler/http differ.
   * The panel pins the Stereo Browser where it pinned firefox.desktop, and no longer pins steam.desktop: neither program
     is on the image (firefox-esr's entry is firefox-esr.desktop; Steam comes with the gamer role), and both pins showed
     the "unknown" icon on a new account.

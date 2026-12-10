@@ -40,6 +40,19 @@ def programs():
     return rows
 
 
+def browser_key(kdeglobals):
+    """[General] BrowserApplication of a kdeglobals file, or ''."""
+    group, value = "", ""
+    with open(kdeglobals, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith("[") and line.endswith("]"):
+                group = line[1:-1]
+            elif group == "General" and line.startswith("BrowserApplication="):
+                value = line.split("=", 1)[1].strip()
+    return value
+
+
 def make(text, rows):
     kept, given = pm.own_lines(text, BEGIN, END)
     for t, _ in rows:
@@ -62,6 +75,13 @@ def main(argv):
     if check:
         if new != text:
             print(f"{mimeapps}: not what internet-defaults/programs.txt gives; run internet-defaults/make.py", file=sys.stderr)
+            return 1
+        # KDE's browser key in default/xdg/kdeglobals names the program of x-scheme-handler/http (written by hand there)
+        http = dict(rows).get("x-scheme-handler/http")
+        key = browser_key(os.path.join(HERE, "..", "default", "xdg", "kdeglobals"))
+        if http and key != http:
+            print(f"default/xdg/kdeglobals: [General] BrowserApplication is {key or 'not set'}, not {http} as programs.txt gives",
+                  file=sys.stderr)
             return 1
         print(f"{mimeapps}: {len(rows)} web and torrent types open as programs.txt gives ({said})")
         return 0
