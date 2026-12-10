@@ -83,6 +83,13 @@ if [ "$STEP" = packages ] || [ "$STEP" = all ]; then
 		inr dpkg-divert --list "$f" | grep -q . || inr dpkg-divert --local --rename --add "$f"
 		printf '#!/bin/sh\nexit 0\n' > "$R$f"; chmod 755 "$R$f"
 	done
+	# The programs out of the edition's selections (lists/not-selected.list: Konqueror and KTorrent, queue rows 679 and 680)
+	# never come in while the tree is built, whatever recommends them (kde-baseapps recommends Konqueror): apt skips a
+	# recommendation it cannot install, and stops on a package that depends on one of them. pack.sh drops the pin with the
+	# build's others, so a finished system installs them when the person asks; written on resumed trees too.
+	ns=$(grep -v '^#' /edition-lists/not-selected.list | grep . | tr '\n' ' ')
+	[ -n "$ns" ] || { echo "rootfs: lists/not-selected.list names no package" >&2; exit 1; }
+	printf 'Package: %s\nPin: version *\nPin-Priority: -1\n' "${ns% }" > $R/etc/apt/preferences.d/beta-build-not-selected
 	# The edition's ZFS carries upstream Linux 7.3 support. Remove the old build exclusion
 	# on resumed trees too, then upgrade/install ZFS before configuring pending kernels.
 	rm -f $R/etc/apt/preferences.d/beta-build-no-zfs

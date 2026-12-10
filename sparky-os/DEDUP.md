@@ -56,6 +56,7 @@ One tool per task, KDE's where it covers the task (Daniel, 2026-10-02). Leftover
 | konsolekalendar | korganizer | calendar |
 | kronometer | kclock | stopwatch |
 | ktimer | kclock | timers |
+| ktorrent | qbittorrent | torrents: qBittorrent (Daniel, 2026-11-18: "another piece of software that I prefer is qbittorrent instead of the kde tool for it, so that's our default as well"; until then KTorrent, on the KDE edition); KTorrent stays installable |
 | lios | gimagereader-qt | OCR |
 | lshw-gtk | kinfocenter | hardware information |
 | malcontent-gui |  | GNOME parental controls, came with GNOME's task |
@@ -73,7 +74,6 @@ One tool per task, KDE's where it covers the task (Daniel, 2026-10-02). Leftover
 | plasma-phonebook | kaddressbook | mobile version |
 | qasconfig | qasmixer | ALSA tools: one |
 | qashctl | qasmixer | ALSA tools: one |
-| qbittorrent | ktorrent | torrents: KTorrent, on the KDE edition |
 | qjackctl | qpwgraph | audio connections: PipeWire's graph |
 | remmina | krdc | remote desktop client |
 | reportbug-gtk |  | DrKonqi reports crashes; reportbug on the command line stays |
@@ -157,4 +157,4 @@ One tool per task, KDE's where it covers the task (Daniel, 2026-10-02). Leftover
 
 ## Replaced on the KDE edition
 
-thunderbird, skanlite, blueman, systemd-timesyncd, vlc, vlc-bin, vlc-plugin-qt, vlc-plugin-skins2
+thunderbird, skanlite, blueman, systemd-timesyncd, vlc, vlc-bin, vlc-plugin-qt, vlc-plugin-skins2, konqueror, konqueror-data, ktorrent, ktorrent-data
