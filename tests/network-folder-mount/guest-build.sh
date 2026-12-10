@@ -2,7 +2,7 @@
 # Row 681: the QEMU guest for network-folder mount rows. A Debian testing root with the edition's published tree pinned
 # first (Pin: release o=Sparky Stereo OS, 1001), Debian testing and deb-multimedia beside it, so Plasma, KWin, Dolphin, KIO
 # and kio-extras are the edition's; Debian's kio-fuse, Smb4K, cifs-utils, sshfs, nfs-common, davfs2 and rclone as a person
-# would install them; the servers (Samba, OpenSSH, an NFS server, rclone's WebDAV and FTP) for the guest's own network
+# would install them; the servers (Samba, OpenSSH, an NFS server, rclone's WebDAV, vsftpd) for the guest's own network
 # namespace "srv"; SDDM with a real password login (pam_kwallet opens KDE Wallet with it). No secret is in the image: the
 # person's password and the servers' are set at each boot from the run's secrets folder (guest/setup.sh).
 # Adapted from row 1016's tests/sparky-stereo-hotspot/plasma/plasmaguest-build.sh.
@@ -54,7 +54,7 @@ DEBIAN_FRONTEND=noninteractive apt-get -y -q install --no-install-recommends \
   polkit-kde-agent-1 xwayland breeze fonts-noto-core fonts-noto-cjk mesa-utils libegl-mesa0 libgl1-mesa-dri \
   kwalletmanager kwallet6 libpam-kwallet5 sparky-stereo-wallet-session sparky-stereo-problems kdenetwork-filesharing \
   smb4k cifs-utils sshfs nfs-common davfs2 rclone smbclient \
-  samba openssh-server nfs-kernel-server \
+  samba openssh-server nfs-kernel-server vsftpd rpcbind pkexec openssl \
   >/var/tmp/apt.log 2>&1 || { tail -40 /var/tmp/apt.log; exit 1; }
 rm -f /etc/apt/sources.list.d/sparky-stereo.sources
 for l in en_US pl_PL pt_BR fr_FR de_DE es_ES ja_JP ko_KR zh_CN zh_TW; do localedef -i "$l" -f UTF-8 "$l.UTF-8"; done
@@ -71,7 +71,8 @@ printf "virtio_pci\nvirtio_blk\next4\n" >>/etc/initramfs-tools/modules
 update-initramfs -c -k "$rel" >/var/tmp/initramfs.log 2>&1 || { tail -20 /var/tmp/initramfs.log; exit 1; }
 dpkg-query -W -f="\${Package} \${Version}\n" dolphin kio-extras kio6 libkf6kiocore6 kio-fuse smb4k cifs-utils sshfs nfs-common \
   davfs2 rclone samba smbclient kwin-wayland plasma-workspace plasma-desktop kwallet6 libpam-kwallet5 sddm \
-  sparky-stereo-wallet-session sparky-stereo-problems kdenetwork-filesharing libkf6solid6 fuse3 >/boot/MF681-PACKAGES
+  sparky-stereo-wallet-session sparky-stereo-problems kdenetwork-filesharing libkf6solid6 fuse3 vsftpd pkexec polkitd \
+  polkit-kde-agent-1 >/boot/MF681-PACKAGES
 rm -f /etc/apt/sources.list.d/edition.sources /etc/apt/sources.list.d/multimedia.sources
 apt-get clean; rm -rf /var/lib/apt/lists/*
 useradd -m -u 1000 -s /bin/bash -c Person person
@@ -88,7 +89,7 @@ ln -sf /etc/systemd/system/mf681-setup.service /etc/systemd/system/multi-user.ta
 ln -sf /lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service
 ln -sf /lib/systemd/system/graphical.target /etc/systemd/system/default.target
 for u in apt-daily.timer apt-daily-upgrade.timer e2scrub_all.timer fstrim.timer smbd.service nmbd.service samba-ad-dc.service \
-  ssh.service ssh.socket nfs-server.service nfs-kernel-server.service rpcbind.service rpcbind.socket; do ln -sf /dev/null /etc/systemd/system/$u; done
+  ssh.service ssh.socket vsftpd.service nfs-server.service nfs-kernel-server.service rpcbind.service rpcbind.socket; do ln -sf /dev/null /etc/systemd/system/$u; done
 # /etc/hosts and /etc/hostname are bind-mounted by Docker and not exported: setup.sh writes the name at each boot
 : >/etc/machine-id
 echo MF681-ROOT-OK' 2>&1 | tail -5

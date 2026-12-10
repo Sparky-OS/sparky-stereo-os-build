@@ -50,7 +50,7 @@ Vcs-Git: https://salsa.debian.org/qt-kde-team/kde/kio-extras.git
 Package: kio-extras
 Architecture: any
 Depends: python3:any, libstereo-layer1 (>= 1.18.0), kio-extras-data (= ${source:Version}),
-         rclone, fuse3,
+         rclone, fuse3, pkexec, cifs-utils, nfs-common,
 Recommends: libkf6kcmutils-bin,
             systemsettings,
 Breaks: kio (<< 5.115.0-7~),
