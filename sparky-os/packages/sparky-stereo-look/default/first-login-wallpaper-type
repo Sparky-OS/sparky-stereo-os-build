@@ -1,0 +1,157 @@
+#!/usr/bin/python3
+# Created by Daniel Ramos (Capitain Jack) 2026/12/10
+# Copyright 2026 under the GNU GPL3 License
+"""Move a desktop still on Plasma's Image to the edition's Stereo Image, once per account, with its settings.
+
+Queue rows 676 and 677: Stereo Image (org.sparky.stereoimage) is the edition's wallpaper type; it draws a flat picture
+as Plasma's Image does and a stereo pair in 3D on a 3D screen, its left view on a 2D one. A desktop on Plasma's Image
+(org.kde.image) gets Stereo Image at the first login after the upgrade, with every setting of the Image type carried
+(the picture, the fill mode, the colour and the rest: both types read the same configuration keys). Any other type is
+the person's and is left as it is. A new account has no desktop yet: its layout gives it Stereo Image, and nothing is
+moved. Runs from /etc/xdg/plasma-workspace/env before plasmashell reads the file; a move that cannot be made is kept
+in sparky-stereo-problems, with Repair making it in the running session through Plasma's own scripting.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+IMAGE = 'org.kde.image'
+STEREO_IMAGE = 'org.sparky.stereoimage'
+PACKAGE = 'sparky-stereo-look'
+PROBLEM = 'wallpaper-type'
+STATE = 'wallpaper-type-v1'
+GROUP = re.compile(r'^\[Containments\]\[([^\]]+)\]((?:\[[^\]]*\])*)\s*$')
+# The repair, in a running session: the same move through Plasma's scripting (plasma-workspace shell/scripting).
+REPAIR_SCRIPT = '''
+desktops().forEach(function (d) {
+    if (d.wallpaperPlugin !== "%(old)s") return;
+    var groups = [];
+    function walk(path) {
+        d.currentConfigGroup = path;
+        groups.push(path.slice());
+        d.configGroups.forEach(function (g) { walk(path.concat([g])); });
+    }
+    walk(["Wallpaper", "%(old)s"]);
+    groups.forEach(function (path) {
+        d.currentConfigGroup = path;
+        var keys = d.configKeys, values = {};
+        keys.forEach(function (k) { values[k] = d.readConfig(k); });
+        d.currentConfigGroup = ["Wallpaper", "%(new)s"].concat(path.slice(2));
+        keys.forEach(function (k) { d.writeConfig(k, values[k]); });
+    });
+    d.wallpaperPlugin = "%(new)s";
+});
+''' % {'old': IMAGE, 'new': STEREO_IMAGE}
+
+
+def home(variable, default):
+    value = os.environ.get(variable)
+    return Path(value) if value else Path.home() / default
+
+
+def move(text):
+    """The file's text with every desktop on Image moved; the number of desktops moved."""
+    lines = text.splitlines(keepends=True)
+    # every part of the file in order: (containment id, its subgroup path, first line, end); the lines before the first
+    # group and every group that is not a containment's have the id None and are written back as they are
+    groups = []
+    current = (None, None, 0)
+    for number, line in enumerate(lines):
+        if line.startswith('['):
+            groups.append((*current, number))
+            match = GROUP.match(line.rstrip('\r\n'))
+            current = (match.group(1), match.group(2), number) if match else (None, None, number)
+    groups.append((*current, len(lines)))
+    moving = set()
+    for ident, path, start, end in groups:
+        if path == '':
+            for at in range(start + 1, end):
+                key, sep, value = lines[at].rstrip('\n').partition('=')
+                if sep and key.strip() == 'wallpaperplugin' and value.strip() == IMAGE:
+                    moving.add(ident)
+    if not moving:
+        return text, 0
+    old = '[Wallpaper][%s]' % IMAGE
+    new = '[Wallpaper][%s]' % STEREO_IMAGE
+    # Stereo Image's own groups of a moving desktop are replaced by the Image groups the person uses now
+    replaced = {(ident, path) for ident, path, _, _ in groups if ident in moving and path.startswith(new)}
+    out = []
+    appended = []
+    for ident, path, start, end in groups:
+        block = lines[start:end]
+        if ident is None:
+            out += block
+            continue
+        if (ident, path) in replaced:
+            continue
+        if ident in moving and path == '':
+            block = [re.sub(r'^(\s*wallpaperplugin\s*=\s*)' + re.escape(IMAGE) + r'(\s*)$', r'\g<1>' + STEREO_IMAGE + r'\2', l)
+                     if l.lstrip().startswith('wallpaperplugin') else l for l in block]
+        out += block
+        if ident in moving and path.startswith(old):
+            copy = ['[Containments][%s]%s\n' % (ident, new + path[len(old):])] + block[1:]
+            appended.append(copy)
+    for copy in appended:
+        if out and not out[-1].endswith('\n'):
+            out[-1] += '\n'
+        if out and out[-1].strip():
+            out.append('\n')
+        out += copy
+    return ''.join(out), len(moving)
+
+
+def keep_problem(reason):
+    subprocess.run(['sparky-stereo-problems', 'keep', '--repair', json.dumps([str(Path(sys.argv[0]).resolve()), '--repair']),
+                    PACKAGE, PROBLEM, 'LOCAL2', reason], check=False)
+
+
+def clear_problem():
+    subprocess.run(['sparky-stereo-problems', 'clear', PACKAGE, PROBLEM], check=False, capture_output=True)
+
+
+def login():
+    state = home('XDG_STATE_HOME', '.local/state') / PACKAGE / STATE
+    if state.exists():
+        return 0
+    rc = home('XDG_CONFIG_HOME', '.config') / 'plasma-org.kde.plasma.desktop-appletsrc'
+    try:
+        if rc.exists():
+            text = rc.read_text(encoding='utf-8')
+            moved, count = move(text)
+            if count:
+                with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=rc.parent, prefix='.' + rc.name + '.',
+                                                 delete=False) as stream:
+                    stream.write(moved)
+                    temporary = Path(stream.name)
+                os.chmod(temporary, rc.stat().st_mode & 0o7777)
+                os.replace(temporary, rc)
+                print('Moved %d desktop(s) from %s to %s, with their settings' % (count, IMAGE, STEREO_IMAGE), file=sys.stderr)
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text('1\n')
+    except (OSError, UnicodeError) as error:
+        keep_problem(str(error))
+        print('Wallpaper type move failed: %s' % error, file=sys.stderr)
+        return 1
+    clear_problem()
+    return 0
+
+
+def repair():
+    """In the running session: the same move through plasmashell, then the account is marked."""
+    result = subprocess.run(['qdbus6', 'org.kde.plasmashell', '/PlasmaShell', 'org.kde.PlasmaShell.evaluateScript',
+                             REPAIR_SCRIPT], capture_output=True, text=True)
+    if result.returncode:
+        print('Plasma did not take the move (%d): %s' % (result.returncode, result.stderr.strip()), file=sys.stderr)
+        return result.returncode
+    state = home('XDG_STATE_HOME', '.local/state') / PACKAGE / STATE
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text('1\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(repair() if sys.argv[1:] == ['--repair'] else login())

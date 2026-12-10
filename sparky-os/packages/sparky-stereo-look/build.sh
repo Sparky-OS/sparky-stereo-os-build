@@ -23,7 +23,7 @@ OUT=$(mkdir -p "${OUT:-${SPARKY_REPO_DIR:?}}" && cd "${OUT:-${SPARKY_REPO_DIR:?}
 IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 sparky_provenance_init "$IMAGE" "$HERE"
 TREE=$(cd "$HERE/../../.." && pwd)
-VERSION=${VERSION:-20261207.1~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
+VERSION=${VERSION:-20261210.677~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
 case ${1:-all} in all|default) ;; *) echo 'Usage: build.sh [all|default]' >&2; exit 2 ;; esac
 # the picture defaults of default/xdg/kde-mimeapps.list are what picture-defaults/readers.txt gives (queue row 642)
 python3 "$HERE/picture-defaults/make.py" --check
@@ -38,7 +38,8 @@ mkdir -p "$WORK/authoring/build-tools"
 cp "$COPY" "$WORK/authoring/build-tools/"
 HERE=$WORK/authoring
 LNF=usr/share/plasma/look-and-feel
-OXYGEN=/usr/share/plasma/look-and-feel/org.kde.oxygen
+# OXYGEN may name another copy of KDE's Oxygen global theme (its contents/previews are all that is taken from it)
+OXYGEN=${OXYGEN:-/usr/share/plasma/look-and-feel/org.kde.oxygen}
 SB=/usr/share/plasma/look-and-feel/org.kde.sparkyblack.desktop
 QP=$HOME/.local/share/plasma/desktoptheme/QPlatinum
 QPDECO=$HOME/.local/share/aurorae/themes/QPlatinum22p
@@ -78,15 +79,25 @@ lines[1:end] = [f'{key}={value}\n' for key, value in fields.items()] + [
 target.write_text(''.join(lines))
 PYTHON
 }
-build() { # dir package: the Lean Code package and its source, then the gate that writes the build record, in the build image
+# docker run, with each container's full ID appended to the file CONTAINER_IDS names when it is set (a partner lane's record)
+drun() {
+	if [ -z "${CONTAINER_IDS:-}" ]; then docker run "$@"; return; fi
+	local cid rc=0
+	cid=$(mktemp -u "${TMPDIR:-/tmp}/look-cid.XXXXXX")
+	docker run --cidfile "$cid" "$@" || rc=$?
+	[ ! -s "$cid" ] || { cat "$cid"; echo; } >>"$CONTAINER_IDS"
+	rm -f "$cid"
+	return $rc
+}
+build() { # dir package [build dependency]: the Lean Code package and its source, then the gate that writes the build record, in the build image
 	find "$1" -name '*.qmlc' -delete
 	chmod -R go-w "$1"
-	docker run --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lean-standalone-$2" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
+	drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lean-standalone-$2" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
 		--user "$(id -u):$(id -g)" "${SPARKY_PROV_ARGS[@]}" -e HOME=/tmp -e PYTHONPATH="$TREE/sparky-os" \
 		-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
 		-v "$TREE":"$TREE":ro -v "$1":"$1" -v "$OUT":"$OUT" "$IMAGE" \
-		sh -c 'python3 -m lean.standalone "$1" "$2" --authoring "$3" && python3 "$PYTHONPATH/repo/rebuild-script-source.py" "$2/$4_$5.dsc" && cd "$2" && python3 -m lean.release check-debs "./$4_$5_all.deb" "./$4-lc-hr_$5_all.deb"' \
-		sh "$1" "$OUT" "$RECIPE" "$2" "$VERSION"
+		sh -c 'python3 -m lean.standalone "$1" "$2" --authoring "$3" ${6:+--build-dependency "$6"} && python3 "$PYTHONPATH/repo/rebuild-script-source.py" "$2/$4_$5.dsc" && cd "$2" && python3 -m lean.release check-debs "./$4_$5_all.deb" "./$4-lc-hr_$5_all.deb"' \
+		sh "$1" "$OUT" "$RECIPE" "$2" "$VERSION" "${3:-}"
 }
 
 # 1. The default look.
@@ -124,13 +135,23 @@ install -D -m 644 "$HERE/sound-defaults/sparky-stereo-sound.xml" "$D/usr/share/m
 install -D -m 755 "$HERE/default/first-login-desktop-shortcuts" "$D/usr/lib/sparky-stereo-look/first-login-desktop-shortcuts"
 install -D -m 644 "$HERE/default/desktop-shortcuts.json" "$D/usr/share/sparky-stereo-look/desktop-shortcuts.json"
 install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/20-sparky-stereo-desktop-shortcuts.sh" "$D/etc/xdg/plasma-workspace/env/20-sparky-stereo-desktop-shortcuts.sh"
+# the edition's wallpaper type, Stereo Image: a desktop still on Plasma's Image is moved to it once per account, with its
+# settings, before plasmashell starts (queue rows 676 and 677); a move that cannot be made is kept in sparky-stereo-problems
+install -D -m 755 "$HERE/default/first-login-wallpaper-type" "$D/usr/lib/sparky-stereo-look/first-login-wallpaper-type"
+install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh" \
+	"$D/etc/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh"
+# that problem's sentences in the ten languages, as journal catalogues for the edition's one engine (the engine runs in the
+# build image: it is a package program)
+drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}catalog-sparky-stereo-look" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
+	--user "$(id -u):$(id -g)" -e HOME=/tmp -v "$HERE/problems-lang":/lang:ro -v "$D":"$D" "$IMAGE" \
+	sparky-stereo-problems catalog sparky-stereo-look /lang "$D/usr/lib/systemd/catalog" --subject LOCAL1
 install -D -m 755 "$HERE/default/first-login-input-method" "$D/usr/lib/sparky-stereo-look/first-login-input-method"
 install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/10-sparky-stereo-input-method.sh" \
 	"$D/etc/xdg/plasma-workspace/env/10-sparky-stereo-input-method.sh"
 install -D -m 644 "$HERE/default/needrestart.conf" "$D/etc/needrestart/conf.d/90-sparky-stereo.conf"
 install -D -m 644 "$HERE/default/flathub.flatpakrepo" "$D/usr/share/flatpak/remotes.d/flathub.flatpakrepo"
 control "$D" sparky-stereo-look \
-	"plasma-workspace (>= 4:6.7.4-2+stereo3d6), plasma-theme-oxygen, oxygen-sounds, oxygen-icon-theme, oxygencursors, kde-style-oxygen-qt6, kwin-decoration-oxygen, kwin-style-aurorae, python3, xdg-user-dirs, libkf6config-bin, plasma-runners-addons (>= 4:6.7.4-1+stereo3d1), plasma-systemmonitor, sparky-stereo-gtk (>= 20261125~sparky9~0+lc1), kde-style-oxygen-qt5, plasma5-integration, fonts-oxygen, qml6-module-qtquick, libstereo-layer1 (>= 1.22.0), sparky-stereo-wallet-session (>= 0.2.7~dev1+lc1)" \
+	"plasma-workspace (>= 4:6.7.4-2+stereo3d6), plasma-theme-oxygen, oxygen-sounds, oxygen-icon-theme, oxygencursors, kde-style-oxygen-qt6, kwin-decoration-oxygen, kwin-style-aurorae, python3, xdg-user-dirs, libkf6config-bin, plasma-runners-addons (>= 4:6.7.4-1+stereo3d1), plasma-systemmonitor, sparky-stereo-gtk (>= 20261125~sparky9~0+lc1), kde-style-oxygen-qt5, plasma5-integration, fonts-oxygen, qml6-module-qtquick, libstereo-layer1 (>= 1.22.0), sparky-stereo-wallet-session (>= 0.2.7~dev1+lc1), plasma-wallpaper-stereo-image (>= 0.1.1-3+lc1), sparky-stereo-problems (>= 0.2.4), qdbus-qt6" \
 	"sparkyos-artwork, sparky-stereo-look-kubabbar-glass" \
 	"Sparky Stereo OS default look: Oxygen dark" \
 	"The edition's default global theme: Oxygen, whole, in its dark colours:" \
@@ -158,9 +179,14 @@ control "$D" sparky-stereo-look \
 	"the background is sunk, the box and progress bar at the popped limit," \
 	"and the original logo at twice that limit. On a 2D screen it is plain." \
 	"The former boot-picture splash remains selectable. /etc/xdg/ksplashrc" \
-	"names the default; a person who chose another splash keeps it."
+	"names the default; a person who chose another splash keeps it." \
+	"The desktop's wallpaper type is Stereo Image: a flat picture as on Plasma's Image," \
+	"a stereo pair in 3D on a 3D screen and as its left view on a 2D one. A new" \
+	"account starts on it; a desktop on Plasma's Image moves to it once, at the first" \
+	"login after this update, with its picture and settings; any other type is left."
 printf '%s\n' /etc/xdg/kdeglobals /etc/xdg/kwinrc /etc/xdg/kde-mimeapps.list /etc/xdg/krunnerrc /etc/xdg/konsolerc /etc/xdg/dolphinrc /etc/xdg/ksplashrc /etc/xdg/ksmserverrc \
 	/etc/xdg/plasma-workspace/env/10-sparky-stereo-input-method.sh /etc/xdg/plasma-workspace/env/20-sparky-stereo-desktop-shortcuts.sh /etc/xdg/KDE/Sonnet.conf \
+	/etc/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh \
 	/etc/needrestart/conf.d/90-sparky-stereo.conf >"$D/DEBIAN/conffiles"
 cat >"$D/usr/share/doc/sparky-stereo-look/copyright" <<'EOF'
 Sparky Stereo OS default look.
@@ -191,7 +217,7 @@ On Debian systems the GPL is in /usr/share/common-licenses/GPL-2.
 EOF
 install -m 644 "$HERE/README.md" "$D/usr/share/doc/sparky-stereo-look/README"
 install -m 644 "$HERE/ATTRIBUTIONS.md" "$D/usr/share/doc/sparky-stereo-look/ATTRIBUTIONS.md"
-build "$D" sparky-stereo-look
+build "$D" sparky-stereo-look sparky-stereo-problems
 [ "${1:-all}" != default ] || exit 0
 
 # 2. Sparky black, fixed.

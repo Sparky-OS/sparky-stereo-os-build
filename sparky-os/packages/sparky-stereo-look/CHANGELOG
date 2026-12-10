@@ -1,3 +1,21 @@
+20261210.677~sparky9~0 (2026-12-10)
+  * Built on 20261207.1~sparky9~0 (build main c200b5029) by the lane of queue rows 676 and 677; the ".677" marks that
+    lane's generation.
+  * The desktop's wallpaper type is the edition's Stereo Image (org.sparky.stereoimage, plasma-wallpaper-stereo-image,
+    now a Depends): a flat picture as on Plasma's Image, a stereo pair in 3D on a 3D screen and as its left view on a 2D
+    one. The published image had no Stereo Image at all (the package was on no image list) and a new account got
+    Plasma's Image, which draws every stereo pair as two half pictures in both eyes.
+  * A new account starts on Stereo Image: the layout's desktops get it, with the global theme's default picture.
+  * A desktop still on Plasma's Image moves to Stereo Image once, at the first login after this update, before
+    plasmashell starts (/etc/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh runs
+    /usr/lib/sparky-stereo-look/first-login-wallpaper-type; the account is marked in
+    $XDG_STATE_HOME/sparky-stereo-look/wallpaper-type-v1). Every setting of the Image type goes with it (the picture, the
+    fill mode, the colour, the blur and the rest: both types read the same keys). Slideshow, Picture of the Day and
+    every other type are the person's and are left; a person who chooses Plasma's Image again after the move keeps it.
+  * A move that cannot be made (the desktop's file cannot be read or written) is kept in sparky-stereo-problems
+    (sparky-stereo-look/wallpaper-type, in the ten languages) with Repair, which makes the same move in the running
+    session through Plasma's own scripting; the desktop stays as it was meanwhile.
+
 20261207.1~sparky9~0 (2026-12-07)
   * DSD files (DSF and DFF) open in VLC Stereo, which plays them since +stereo3d30 (FFmpeg's DSD decoders through its
     avcodec module; queue row 642, continuation 15): they opened in Haruna while VLC Stereo played no DSD, by the main
