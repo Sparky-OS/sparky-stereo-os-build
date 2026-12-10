@@ -17,9 +17,11 @@ The move keeps how the desktop looked (continuation 5 of the rows): Plasma's Ima
 stereo layer, which Stereo Image draws through, makes a pair of a picture with no mark and no choice of the person's
 when its shape (2:1 to 3.6:1) or its colours (an anaglyph's) say so. A desktop whose own picture the layer would show
 as a pair only for those reasons (the layer's own decision, read with plasma-stereo-wallpaper's stereo-decision) is
-moved with Stereo Image's "Enable 3D" off (Enable3D=false), so it shows the whole picture as before; the person turns
-it on in the wallpaper's settings. A picture with a mark of its own, or with the person's per-file choice, is moved
-with 3D on, and nothing is written into the per-file store or the picture.
+moved with that picture named in Stereo Image's KeepFlatPicture, so it shows the whole picture as before while it is
+the wallpaper; any later picture (the person's, Stereo Variety's) follows Stereo Image's "Enable 3D", so the
+slideshow's stereo pairs keep their depth (continuation 6), and the person's own "Enable 3D" stays theirs. A picture
+with a mark of its own, or with the person's per-file choice, is moved with 3D on, and nothing is written into the
+per-file store or the picture.
 """
 import json
 import os
@@ -62,7 +64,7 @@ desktops().forEach(function (d) {
     d.wallpaperPlugin = "%(new)s";
     if (%(flat)s.indexOf(String(d.id)) >= 0) {
         d.currentConfigGroup = ["Wallpaper", "%(new)s", "General"];
-        d.writeConfig("Enable3D", false);
+        d.writeConfig("KeepFlatPicture", d.readConfig("Image"));
     }
 });
 '''
@@ -165,14 +167,15 @@ def move(text, target):
         return text, 0
     old = '[Wallpaper][%s]' % IMAGE
     new = '[Wallpaper][%s]' % target
-    # the desktops whose own picture the layer would show as a pair only by its pixels keep their flat look
-    flat = set()
+    # the desktops whose own picture the layer would show as a pair only by its pixels keep their flat look, for that
+    # picture: its Image value, as written, is named in KeepFlatPicture
+    flat = {}
     for ident, path, start, end in groups:
         if ident in moving and path == old + '[General]':
             for at in range(start + 1, end):
                 key, sep, value = lines[at].rstrip('\n').partition('=')
                 if sep and key.strip() == 'Image' and keeps_flat_look(value):
-                    flat.add(ident)
+                    flat[ident] = value.strip()
     # Stereo Image's own groups of a moving desktop are replaced by the Image groups the person uses now
     replaced = {(ident, path) for ident, path, _, _ in groups if ident in moving and path.startswith(new)}
     out = []
@@ -195,7 +198,7 @@ def move(text, target):
                     copy.pop()
                 if not copy[-1].endswith('\n'):
                     copy[-1] += '\n'
-                copy.append('Enable3D=false\n')
+                copy.append('KeepFlatPicture=%s\n' % flat[ident])
             appended.append(copy)
     for copy in appended:
         if out and not out[-1].endswith('\n'):

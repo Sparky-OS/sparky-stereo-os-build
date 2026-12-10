@@ -1,3 +1,13 @@
+20261210.679.5~sparky9~0 (2026-12-10)
+  * The move's flat look holds for the picture it carried only (queue rows 677 and 676, continuation 6; the main
+    session's decision): where 20261210.679.4 moved such a desktop with Stereo Image's "Enable 3D" off, so every later
+    picture was shown as the file is and the stereo pairs Stereo Variety sets there stayed flat, the move now names
+    that picture in Stereo Image's KeepFlatPicture (its Image value as written). Stereo Image shows it as the file is
+    while it is the wallpaper; any other picture follows "Enable 3D", which the move never writes and which stays the
+    person's. Repair does the same through Plasma's scripting. Depends on plasma-wallpaper-stereo-image
+    (>= 0.1.1-7+lc1), which reads the setting.
+  * Supersedes 20261210.679.4~sparky9~0 (staged, never published).
+
 20261210.679.4~sparky9~0 (2026-12-10)
   * The move once per account keeps how a desktop looked (queue rows 677 and 676, continuation 5): Plasma's Image
     showed every picture whole, and the stereo layer that Stereo Image draws through makes a pair of a picture with no
