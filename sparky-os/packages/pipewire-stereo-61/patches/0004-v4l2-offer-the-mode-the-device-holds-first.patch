@@ -1,0 +1,209 @@
+Description: V4L2 source: offer the mode the device holds first
+ A client that expresses no preference of its own gets the first entry of a
+ camera's format enumeration, which is the driver's order: the smallest size of
+ the first pixel format on most UVC cameras (YUYV 640x480). The order of that
+ enumeration "has no special meaning" (VIDIOC_ENUM_FRAMESIZES), while the device
+ keeps the mode it was last set to: "drivers must provide a default and the
+ selection persists across closing and reopening a device" (V4L2, Data Format
+ Negotiation). So the mode the device holds (VIDIOC_G_FMT) is offered first, with
+ the frame rate it holds (VIDIOC_G_PARM) as the default of that entry's rate
+ choice and the size's other rates beside it, filtered by the client's filter
+ like any other entry; the enumeration follows unchanged, so a client that asks
+ for another mode still gets what it asked for.
+ .
+ Sparky Stereo OS sets the mode a person chose for a camera (or the camera's
+ best mode) on the device at plug-in and again when the camera is released, so a
+ PipeWire program that asks for no mode follows that choice (queue row 682).
+ The principle is upstream's own (3b1857f3, "offer the frame size a source
+ natively produces": "A client that expresses no size of its own gets the
+ default"); upstream issue 32 asks for a better default than the smallest mode.
+Author: Daniel Campos Ramos
+Origin: vendor, row 682 of Sparky Stereo OS
+Bug: https://gitlab.freedesktop.org/pipewire/pipewire/-/issues/32
+Forwarded: no
+Last-Update: 2026-12-10
+
+diff --git a/spa/plugins/v4l2/v4l2-source.c b/spa/plugins/v4l2/v4l2-source.c
+index b68ff8a..ba52cab 100644
+--- a/spa/plugins/v4l2/v4l2-source.c
++++ b/spa/plugins/v4l2/v4l2-source.c
+@@ -84,6 +84,7 @@ struct port {
+ 	bool warned_unqueued;
+ 	uint32_t max_buffers;
+ 
++	bool next_current;
+ 	bool next_fmtdesc;
+ 	struct v4l2_fmtdesc fmtdesc;
+ 	bool next_frmsize;
+diff --git a/spa/plugins/v4l2/v4l2-utils.c b/spa/plugins/v4l2/v4l2-utils.c
+index 252deca..b8577a9 100644
+--- a/spa/plugins/v4l2/v4l2-utils.c
++++ b/spa/plugins/v4l2/v4l2-utils.c
+@@ -687,6 +687,145 @@ static void spa_v4l2_native_size(struct spa_v4l2_device *dev,
+ 	*height = s->min_height + (sel.r.height - s->min_height) / sh * sh;
+ }
+ 
++/* The device keeps its format and frame interval across closing and reopening
++ * ("drivers must provide a default and the selection persists across closing and
++ * reopening a device", V4L2, Data Format Negotiation), while the order of the
++ * enumeration "has no special meaning" (VIDIOC_ENUM_FRAMESIZES). So the mode the
++ * device holds is offered first, at the frame rate it holds, and a client that
++ * expresses no preference of its own gets it; the enumeration follows unchanged,
++ * so a client that asks for another mode still gets what it asked for. */
++static void
++emit_current_format(struct impl *this, int seq, struct spa_result_node_params *result,
++		    const struct spa_pod *filter, bool with_modifier,
++		    uint32_t *count, uint32_t num)
++{
++	struct port *port = &this->out_ports[0];
++	struct spa_v4l2_device *dev = &port->dev;
++	struct v4l2_format fmt;
++	struct v4l2_streamparm parm;
++	struct v4l2_frmivalenum ival;
++	const struct format_info *info;
++	struct spa_video_colorimetry colorimetry;
++	struct spa_pod_frame f[2];
++	struct spa_pod_choice *choice;
++	struct spa_pod *param, *pod;
++	uint8_t buffer[1024], fbuffer[1024], cbuffer[1024];
++	struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
++	struct spa_pod_builder fb, cb;
++	uint32_t n_fractions = 0, cur_num = 0, cur_denom = 0, passes, pass;
++	bool have_cur_in_list = false;
++
++	spa_zero(fmt);
++	fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
++	if (xioctl(dev->fd, VIDIOC_G_FMT, &fmt) < 0)
++		return;
++	if (fmt.fmt.pix.width == 0 || fmt.fmt.pix.height == 0)
++		return;
++	if ((info = fourcc_to_format_info(fmt.fmt.pix.pixelformat)) == NULL)
++		return;
++
++	spa_zero(parm);
++	parm.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
++	if (xioctl(dev->fd, VIDIOC_G_PARM, &parm) == 0 &&
++	    (parm.parm.capture.capability & V4L2_CAP_TIMEPERFRAME) &&
++	    parm.parm.capture.timeperframe.numerator != 0 &&
++	    parm.parm.capture.timeperframe.denominator != 0) {
++		cur_num = parm.parm.capture.timeperframe.numerator;
++		cur_denom = parm.parm.capture.timeperframe.denominator;
++	}
++
++	spa_log_debug(this->log, "'%s' current mode %.4s %ux%u at %u/%u s",
++			this->props.device, (char*)&fmt.fmt.pix.pixelformat,
++			fmt.fmt.pix.width, fmt.fmt.pix.height, cur_num, cur_denom);
++
++	spa_pod_builder_push_object(&b, &f[0], SPA_TYPE_OBJECT_Format, SPA_PARAM_EnumFormat);
++	spa_pod_builder_add(&b,
++			SPA_FORMAT_mediaType,    SPA_POD_Id(info->media_type),
++			SPA_FORMAT_mediaSubtype, SPA_POD_Id(info->media_subtype),
++			0);
++	if (info->media_subtype == SPA_MEDIA_SUBTYPE_raw) {
++		spa_pod_builder_prop(&b, SPA_FORMAT_VIDEO_format, 0);
++		spa_pod_builder_id(&b, info->format);
++		if (with_modifier) {
++			spa_pod_builder_prop(&b, SPA_FORMAT_VIDEO_modifier, SPA_POD_PROP_FLAG_MANDATORY);
++			spa_pod_builder_long(&b, 0L);
++		}
++	}
++	spa_pod_builder_prop(&b, SPA_FORMAT_VIDEO_size, 0);
++	spa_pod_builder_rectangle(&b, fmt.fmt.pix.width, fmt.fmt.pix.height);
++	if (parse_colorimetry(this, &fmt.fmt.pix, spa_format_video_is_rgb(info->format), &colorimetry))
++		spa_pod_builder_add(&b,
++			SPA_FORMAT_VIDEO_colorRange, SPA_POD_Id(colorimetry.range),
++			SPA_FORMAT_VIDEO_colorMatrix, SPA_POD_Id(colorimetry.matrix),
++			SPA_FORMAT_VIDEO_transferFunction, SPA_POD_Id(colorimetry.transfer),
++			SPA_FORMAT_VIDEO_colorPrimaries, SPA_POD_Id(colorimetry.primaries), 0);
++
++	spa_pod_builder_prop(&b, SPA_FORMAT_VIDEO_framerate, 0);
++	spa_pod_builder_push_choice(&b, &f[1], SPA_CHOICE_Enum, 0);
++	choice = (struct spa_pod_choice*)spa_pod_builder_frame(&b, &f[1]);
++	if (cur_num != 0) {
++		/* the default: the frame rate the device holds */
++		spa_pod_builder_fraction(&b, cur_denom, cur_num);
++		n_fractions++;
++	}
++	spa_zero(ival);
++	ival.pixel_format = fmt.fmt.pix.pixelformat;
++	ival.width = fmt.fmt.pix.width;
++	ival.height = fmt.fmt.pix.height;
++	for (ival.index = 0; xioctl(dev->fd, VIDIOC_ENUM_FRAMEINTERVALS, &ival) == 0; ival.index++) {
++		if (ival.type != V4L2_FRMIVAL_TYPE_DISCRETE)
++			break;
++		if (n_fractions == 0) {
++			spa_pod_builder_fraction(&b, ival.discrete.denominator, ival.discrete.numerator);
++			n_fractions++;
++		}
++		if ((uint64_t)ival.discrete.numerator * cur_denom ==
++		    (uint64_t)ival.discrete.denominator * cur_num)
++			have_cur_in_list = true;
++		spa_pod_builder_fraction(&b, ival.discrete.denominator, ival.discrete.numerator);
++		n_fractions++;
++	}
++	if (cur_num != 0 && !have_cur_in_list) {
++		spa_pod_builder_fraction(&b, cur_denom, cur_num);
++		n_fractions++;
++	}
++	if (n_fractions == 0)
++		return;
++	if (n_fractions <= 2)
++		choice->body.type = SPA_CHOICE_None;
++	spa_pod_builder_pop(&b, &f[1]);
++	param = spa_pod_builder_pop(&b, &f[0]);
++
++	passes = (with_modifier && info->media_subtype == SPA_MEDIA_SUBTYPE_raw) ? 2 : 1;
++	for (pass = 0; pass < passes; pass++) {
++		pod = param;
++		if (pass == 1) {
++			/* the same mode without a modifier, as the enumeration below offers it */
++			struct spa_pod_object *op = (struct spa_pod_object *) param;
++			const struct spa_pod_prop *p;
++			struct spa_pod_frame cf;
++
++			spa_pod_builder_init(&cb, cbuffer, sizeof(cbuffer));
++			spa_pod_builder_push_object(&cb, &cf, op->body.type, op->body.id);
++			SPA_POD_OBJECT_FOREACH(op, p) {
++				if (p->key != SPA_FORMAT_VIDEO_modifier)
++					spa_pod_builder_raw_padded(&cb, p, SPA_POD_PROP_SIZE(p));
++			}
++			pod = spa_pod_builder_pop(&cb, &cf);
++		}
++		if (filter) {
++			spa_pod_builder_init(&fb, fbuffer, sizeof(fbuffer));
++			if (spa_pod_filter(&fb, &pod, pod, filter) < 0)
++				continue;
++		}
++		result->index = result->next++;
++		result->param = pod;
++		spa_node_emit_result(&this->hooks, seq, 0, SPA_RESULT_TYPE_NODE_PARAMS, result);
++		if (++(*count) == num)
++			break;
++	}
++}
++
+ static int
+ spa_v4l2_enum_format(struct impl *this, int seq,
+ 		     uint32_t start, uint32_t num,
+@@ -725,6 +864,7 @@ spa_v4l2_enum_format(struct impl *this, int seq,
+ 		spa_zero(port->frmsize);
+ 		port->next_frmsize = true;
+ 		spa_zero(port->frmival);
++		port->next_current = true;
+ 	}
+ 
+ 	if (filter) {
+@@ -733,6 +873,13 @@ spa_v4l2_enum_format(struct impl *this, int seq,
+ 	}
+ 	with_modifier = !filter || spa_pod_find_prop(filter, NULL, SPA_FORMAT_VIDEO_modifier);
+ 
++	if (port->next_current) {
++		port->next_current = false;
++		emit_current_format(this, seq, &result, filter, with_modifier, &count, num);
++		if (count == num)
++			goto enum_end;
++	}
++
+ 	if (false) {
+ 	      next_fmtdesc:
+ 		port->fmtdesc.index++;
