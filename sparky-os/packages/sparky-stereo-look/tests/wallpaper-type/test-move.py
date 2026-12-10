@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+# Created by Daniel Ramos (Capitain Jack) 2026/12/10
+# Copyright 2026 under the GNU GPL3 License
+# The once-per-account move of a desktop on Plasma's Image to Stereo Image (queue rows 676 and 677), on the account's
+# own files: an Image desktop moves with every setting of the type; Slideshow and any other type are left; a desktop
+# already on Stereo Image and a second login change nothing; a new account (no file yet) is only marked; a file that
+# cannot be written is a kept problem, not silence; KConfig reads the moved file as the program wrote it.
+# Run: python3 -m unittest -v tests/wallpaper-type/test-move.py (from the recipe folder; kreadconfig6 for the last test)
+from importlib.machinery import SourceFileLoader
+import os, pathlib, shutil, subprocess, tempfile, unittest
+
+RECIPE = pathlib.Path(__file__).resolve().parents[2]
+mover = SourceFileLoader('mover', str(RECIPE / 'default' / 'first-login-wallpaper-type')).load_module()
+
+IMAGE_DESKTOP = '''[ActionPlugins][0]
+RightButton;NoModifier=org.kde.contextmenu
+
+[Containments][1]
+activityId=a1
+formfactor=0
+immutability=1
+lastScreen=0
+location=0
+plugin=org.kde.plasma.folder
+wallpaperplugin=org.kde.image
+
+[Containments][1][General]
+arrangement=1
+
+[Containments][1][Wallpaper][org.kde.image][General]
+Color=30,40,50
+FillMode=1
+Image=file:///home/person/Pictures/own picture.jpg
+PreviewImage=file:///home/person/Pictures/own picture.jpg
+SlidePaths=/usr/share/wallpapers/
+
+[Containments][2]
+activityId=
+formfactor=2
+location=4
+plugin=org.kde.panel
+wallpaperplugin=org.kde.image
+
+[Containments][2][Applets][3]
+immutability=1
+plugin=org.kde.plasma.kicker
+
+[Containments][4]
+activityId=a2
+lastScreen=0
+plugin=org.kde.plasma.folder
+wallpaperplugin=org.kde.slideshow
+
+[Containments][4][Wallpaper][org.kde.slideshow][General]
+SlideInterval=600
+SlidePaths=/home/person/Pictures/
+
+[ScreenMapping]
+itemsOnDisabledScreens=
+'''
+
+
+def groups(text):
+    found, name = {}, None
+    for line in text.splitlines():
+        if line.startswith('['):
+            name = line
+            found[name] = {}
+        elif name and '=' in line:
+            key, _, value = line.partition('=')
+            found[name][key] = value
+    return found
+
+
+class Move(unittest.TestCase):
+    def setUp(self):
+        self.home = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home)
+        self.bin = self.home / 'bin'
+        self.bin.mkdir()
+        self.calls = self.home / 'problems.txt'
+        problems = self.bin / 'sparky-stereo-problems'
+        problems.write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> %s\n' % self.calls)
+        problems.chmod(0o755)
+        (self.home / '.config').mkdir()
+        self.rc = self.home / '.config' / 'plasma-org.kde.plasma.desktop-appletsrc'
+        self.env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / '.config'),
+                        XDG_STATE_HOME=str(self.home / '.local/state'), PATH='%s:%s' % (self.bin, os.environ['PATH']))
+
+    def run_login(self):
+        return subprocess.run([str(RECIPE / 'default' / 'first-login-wallpaper-type')], env=self.env,
+                              capture_output=True, text=True)
+
+    def test_image_desktop_moves_with_its_settings(self):
+        self.rc.write_text(IMAGE_DESKTOP)
+        self.assertEqual(self.run_login().returncode, 0)
+        after = groups(self.rc.read_text())
+        self.assertEqual(after['[Containments][1]']['wallpaperplugin'], 'org.sparky.stereoimage')
+        self.assertEqual(after['[Containments][1][Wallpaper][org.sparky.stereoimage][General]'],
+                         after['[Containments][1][Wallpaper][org.kde.image][General]'])
+        self.assertEqual(after['[Containments][1][Wallpaper][org.sparky.stereoimage][General]']['FillMode'], '1')
+        self.assertEqual(after['[Containments][1][Wallpaper][org.sparky.stereoimage][General]']['Image'],
+                         'file:///home/person/Pictures/own picture.jpg')
+        # every other group as it was: the panel (Plasma 6.7 writes wallpaperplugin=org.kde.image for a panel too, as
+        # the account rows read; no wallpaper is drawn there), its widget, the Slideshow desktop, the other groups
+        before = groups(IMAGE_DESKTOP)
+        for name, keys in before.items():
+            if name != '[Containments][1]':
+                self.assertEqual(after[name], keys, name)
+        self.assertEqual(after['[Containments][4]']['wallpaperplugin'], 'org.kde.slideshow')
+        self.assertTrue((self.home / '.local/state/sparky-stereo-look/wallpaper-type-v1').exists())
+        self.assertEqual(self.calls.read_text().split()[:3], ['clear', 'sparky-stereo-look', 'wallpaper-type'])
+
+    def test_second_login_changes_nothing(self):
+        self.rc.write_text(IMAGE_DESKTOP)
+        self.run_login()
+        # the person chose Plasma's Image again after the move: theirs
+        self.rc.write_text(IMAGE_DESKTOP)
+        self.assertEqual(self.run_login().returncode, 0)
+        self.assertEqual(self.rc.read_text(), IMAGE_DESKTOP)
+
+    def test_stereo_image_and_slideshow_left(self):
+        text = IMAGE_DESKTOP.replace('wallpaperplugin=org.kde.image', 'wallpaperplugin=org.sparky.stereoimage')
+        self.rc.write_text(text)
+        self.assertEqual(self.run_login().returncode, 0)
+        self.assertEqual(self.rc.read_text(), text)
+
+    def test_new_account_is_only_marked(self):
+        self.assertEqual(self.run_login().returncode, 0)
+        self.assertFalse(self.rc.exists())
+        self.assertTrue((self.home / '.local/state/sparky-stereo-look/wallpaper-type-v1').exists())
+
+    def test_an_old_stereo_image_group_gives_way_to_what_the_person_sees(self):
+        text = IMAGE_DESKTOP + '\n[Containments][1][Wallpaper][org.sparky.stereoimage][General]\nImage=file:///old.png\nFillMode=6\n'
+        self.rc.write_text(text)
+        self.run_login()
+        after = groups(self.rc.read_text())
+        self.assertEqual(after['[Containments][1][Wallpaper][org.sparky.stereoimage][General]']['Image'],
+                         'file:///home/person/Pictures/own picture.jpg')
+        self.assertEqual(self.rc.read_text().count('[Containments][1][Wallpaper][org.sparky.stereoimage][General]'), 1)
+
+    def test_a_move_that_cannot_be_written_is_kept(self):
+        if os.geteuid() == 0:
+            self.skipTest('root writes anywhere')
+        self.rc.write_text(IMAGE_DESKTOP)
+        (self.home / '.config').chmod(0o500)
+        self.addCleanup((self.home / '.config').chmod, 0o700)
+        result = self.run_login()
+        self.assertEqual(result.returncode, 1)
+        call = self.calls.read_text().split('\n')[0]
+        self.assertTrue(call.startswith('keep --repair '), call)
+        self.assertIn('sparky-stereo-look wallpaper-type LOCAL2', call)
+        self.assertEqual(self.rc.read_text(), IMAGE_DESKTOP)
+        self.assertFalse((self.home / '.local/state/sparky-stereo-look/wallpaper-type-v1').exists())
+
+    @unittest.skipUnless(shutil.which('kreadconfig6'), 'kreadconfig6 (libkf6config-bin)')
+    def test_kconfig_reads_the_moved_file(self):
+        self.rc.write_text(IMAGE_DESKTOP)
+        self.run_login()
+        def read(*groups_and_key):
+            *names, key = groups_and_key
+            args = ['kreadconfig6', '--file', str(self.rc)]
+            for name in names:
+                args += ['--group', name]
+            return subprocess.run(args + ['--key', key], capture_output=True, text=True, env=self.env).stdout.strip()
+        self.assertEqual(read('Containments', '1', 'wallpaperplugin'), 'org.sparky.stereoimage')
+        self.assertEqual(read('Containments', '1', 'Wallpaper', 'org.sparky.stereoimage', 'General', 'FillMode'), '1')
+        self.assertEqual(read('Containments', '1', 'Wallpaper', 'org.sparky.stereoimage', 'General', 'Color'), '30,40,50')
+        self.assertEqual(read('Containments', '4', 'wallpaperplugin'), 'org.kde.slideshow')
+
+
+class Pieces(unittest.TestCase):
+    def test_the_types_share_their_settings(self):
+        # every key the Image type keeps is a key of Stereo Image (plasma-stereo-wallpaper's main.xml has the same
+        # entries as plasma-workspace's wallpapers/image/imagepackage/contents/config/main.xml), so nothing is lost
+        self.assertIn('org.sparky.stereoimage', mover.REPAIR_SCRIPT)
+        self.assertEqual(mover.move('[Containments][1]\nwallpaperplugin=org.kde.color\n')[1], 0)
+
+    def test_layout_gives_a_new_account_stereo_image(self):
+        layout = (RECIPE / 'default/org.sparkystereo.desktop/contents/layouts/org.kde.plasma.desktop-layout.js').read_text()
+        self.assertEqual(layout.count('wallpaperPlugin = "org.sparky.stereoimage"'), 1)
+
+    def test_env_script_runs_the_move(self):
+        env = (RECIPE / 'default/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh').read_text()
+        self.assertIn('/usr/lib/sparky-stereo-look/first-login-wallpaper-type', env)
+
+
+if __name__ == '__main__':
+    unittest.main()

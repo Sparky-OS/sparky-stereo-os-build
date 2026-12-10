@@ -1,0 +1,1933 @@
+Description: The edition's slideshow settings, start at a new account's first login, metered connection, notices once, metadata write
+ Stereo Variety as the edition's wallpaper slideshow that comes enabled (rows 677, 676 and 980 of Sparky Stereo OS):
+  - the shipped settings (variety/data/config/variety.conf): change at start and every 180 s, the tray icon shows the
+    current wallpaper, only pictures at least as large as the screen, internet on, every online source that needs no
+    setting on, and folder sources for /usr/share/wallpapers, /usr/share/backgrounds, /usr/share/desktop-base and
+    /usr/share/images/desktop-base;
+  - first_run_dialogs = False: the first start asks nothing and writes its autostart entry; skel/autostart/variety.desktop
+    is installed to /etc/skel/.config/autostart, so a new account starts it at its first login;
+  - from those four folders only wallpaper pictures: no login, lock screen, boot menu, boot splash or logo art, no
+    package preview, no KDE package's stereo pair, one size of each KDE package's picture, a linked picture once;
+  - while NetworkManager says the connection is metered (GLib's GNetworkMonitor network-metered) nothing is downloaded,
+    the rotation keeps the folders and the saved pictures, the person is told once; downloads resume by themselves;
+  - "Filtering too strict?" is shown once per account, kept across starts (filters_notice_shown);
+  - a Plasma desktop whose wallpaper type is not Image is told once, with "Use Image" and "Keep", until answered (the set_wallpaper
+    script's kdialog at every change is no longer shown); an account's set_wallpaper that an earlier package installed and
+    the person never changed, as written or in its Lean Code form, is refreshed at upgrade;
+  - metadata is written into the picture again with GExiv2 0.16, which has no Python override any more (the steps of
+    GExiv2's former override GExiv2.py done in VarietyMetadata).
+  - the rule by wallpaper type: where every desktop is on Stereo Image a KDE wallpaper package gives its stereo pair
+    (contents/stereo) and not its flat copy; on any other type its flat copy, and a pair set there gives way to its
+    package's flat copy or, with none (a Wikimedia Commons pair, a JPS, an MPO), to its left view; one picture per
+    package, one size each, as Plasma's Image chooses (a pair by its view);
+  - a pair's eye order from the file's own mark first: a PNG's sTER chunk (PNG Extensions 1.4.0, 3.6), a JPEG's JPS
+    descriptor, then Xmp.variety.stereo or its sidecar, then the extension's convention (every .pns was right view
+    first by its name, so the edition's sTER mode 1 pairs were repacked with their eyes swapped by the effects);
+    over and under with the right view first is read and processed too;
+  - the notice of a desktop whose wallpaper type Variety cannot set offers Stereo Image where it is installed.
+ The fork's tests come with it, as in stereo-wallpapers.patch: tests/TestWallpaperType.py (the rule by wallpaper
+ type, the mark deciding the eye order, the left view), tests/TestShippedDefaults.py (the shipped values, the
+ notices kept, the metered hold, the folder rule, metadata in the picture) and test_mark_side_by_side following the
+ metadata now written into the picture. Debian's build runs none of them (override_dh_auto_test).
+ Variety is by Peter Levi and James Lu with its contributors (AUTHORS, pyproject.toml). Upstream (varietywalls/variety
+ master 7c86c89, searched 2026-12-09) has no commit for these subjects; related records: issue #760 (metered networks,
+ open), #374 (offline mode, closed), #480 ("Filtering too strict?" popup, closed), #193 (the GExiv2 TypeError, open; upstream's
+ 14abab1 by Martin Gansser, in our base, loads GExiv2 0.16 but does not replace its removed override), pull request
+ #611 (Plasma's wallpaper type, merged 2023-10-18, which this keeps). Flickr stays off: upstream's 8c78688 (James Lu)
+ removed its downloader in 0.9.0. Nothing is offered upstream from this lane.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, https://github.com/Sparky-OS/variety/commits/order677
+Forwarded: not-needed
+Last-Update: 2026-12-10
+---
+diff --git a/skel/autostart/variety.desktop b/skel/autostart/variety.desktop
+new file mode 100644
+index 0000000..2ca9fe1
+--- /dev/null
++++ b/skel/autostart/variety.desktop
+@@ -0,0 +1,11 @@
++[Desktop Entry]
++Name=Variety
++Comment=Variety Wallpaper Changer
++Categories=GNOME;GTK;Utility;
++Exec=/bin/bash -c "sleep 20 && /usr/bin/variety"
++Icon=variety
++Terminal=false
++Type=Application
++StartupNotify=false
++Keywords=Wallpaper;Changer;Change;Download;Downloader;Variety;
++StartupWMClass=Variety
+diff --git a/tests/TestShippedDefaults.py b/tests/TestShippedDefaults.py
+new file mode 100644
+index 0000000..e5c619a
+--- /dev/null
++++ b/tests/TestShippedDefaults.py
+@@ -0,0 +1,184 @@
++#!/usr/bin/python3
++# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
++### BEGIN LICENSE
++# This program is free software: you can redistribute it and/or modify it
++# under the terms of the GNU General Public License version 3, as published
++# by the Free Software Foundation.
++#
++# This program is distributed in the hope that it will be useful, but
++# WITHOUT ANY WARRANTY; without even the implied warranties of
++# MERCHANTABILITY, SATISFACTORY QUALITY, or FITNESS FOR A PARTICULAR
++# PURPOSE.  See the GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License along
++# with this program.  If not, see <http://www.gnu.org/licenses/>.
++### END LICENSE
++"""The settings a new account takes from the shipped variety.conf, the notices kept across starts, the hold on
++downloads while the connection is metered, the folder rule for the places Debian and KDE put wallpapers, and metadata
++written into the picture itself. No network and no display are needed."""
++
++import os
++import shutil
++import tempfile
++import unittest
++
++from variety import profile
++from variety.Options import Options
++from variety.Util import Util
++from variety.VarietyWindow import VarietyWindow
++from variety_lib import varietyconfig
++
++FOLDERS = ["/usr/share/wallpapers", "/usr/share/backgrounds", "/usr/share/desktop-base", "/usr/share/images/desktop-base"]
++ONLINE = ["apod", "bing", "earthview", "unsplash", "wikicommons-stereo"]
++
++
++class TestShippedDefaults(unittest.TestCase):
++    def setUp(self):
++        self.profile = tempfile.mkdtemp()
++        self.old_profile = profile.get_profile_path(expanded=False)
++        profile.set_profile_path(self.profile)
++
++    def tearDown(self):
++        profile.set_profile_path(self.old_profile)
++        shutil.rmtree(self.profile)
++
++    def first_start(self):
++        """What a first start does: the shipped file copied into the profile, then read."""
++        shutil.copy(varietyconfig.get_data_file("config", "variety.conf"), os.path.join(self.profile, "variety.conf"))
++        options = Options()
++        options.read()
++        return options
++
++    def test_shipped_values(self):
++        o = self.first_start()
++        self.assertTrue(o.change_on_start)
++        self.assertEqual(180, o.change_interval)
++        self.assertEqual("Current", o.icon)
++        self.assertTrue(o.min_size_enabled)
++        self.assertEqual(100, o.min_size)
++        self.assertTrue(o.internet_enabled)
++        self.assertFalse(o.first_run_dialogs)
++
++    def test_shipped_sources(self):
++        o = self.first_start()
++        folders = [s[2] for s in o.sources if s[1] == "folder" and s[0]]
++        for folder in FOLDERS:
++            self.assertIn(folder, folders)
++        on = [s[1] for s in o.sources if s[0]]
++        for source in ONLINE:
++            self.assertIn(source, on)
++
++    def test_notices_kept_across_starts(self):
++        o = self.first_start()
++        for key in ("metered_notice_shown", "filters_notice_shown", "wallpaper_type_notice_shown"):
++            self.assertFalse(getattr(o, key))
++            Options.set_options([(key, "True")])
++            again = Options()
++            again.read()
++            self.assertTrue(getattr(again, key), key)
++
++
++class TestMeteredHold(unittest.TestCase):
++    def test_request_refused_while_metered(self):
++        from variety.Util import MeteredConnectionError
++
++        old = Util.internet_enabled, Util.metered
++        try:
++            Util.internet_enabled, Util.metered = True, True
++            with self.assertRaises(MeteredConnectionError):
++                Util.request("https://example.invalid/")
++        finally:
++            Util.internet_enabled, Util.metered = old
++
++
++class TestWallpaperFolders(unittest.TestCase):
++    def window(self):
++        w = VarietyWindow.__new__(VarietyWindow)
++        w.folders = list(FOLDERS)
++        return w
++
++    def test_wallpaper_pictures_only(self):
++        w = self.window()
++        taken = [
++            "/usr/share/wallpapers/TestPackage/contents/images/1920x1080.jpg",
++            "/usr/share/wallpapers/TestPackage/contents/images_dark/1920x1080.png",
++            "/usr/share/desktop-base/test-theme/wallpaper/contents/images/1920x1080.svg",
++            "/usr/share/backgrounds/test.jpg",
++            "/home/person/Pictures/login/own.jpg",
++            # listed; one_picture_per_package keeps the pair or the flat copy by the wallpaper type
++            "/usr/share/wallpapers/TestPackage/contents/stereo/3840x1080.pns",
++        ]
++        left = [
++            "/usr/share/wallpapers/TestPackage/contents/screenshot.png",
++            "/usr/share/desktop-base/test-theme/login/background.svg",
++            "/usr/share/desktop-base/test-theme/lockscreen/contents/images/1920x1080.svg",
++            "/usr/share/desktop-base/test-theme/grub/grub-16x9.png",
++            "/usr/share/desktop-base/test-theme/plymouth/debian.png",
++            "/usr/share/desktop-base/debian-logos/logo.png",
++            "/usr/share/images/desktop-base/desktop-grub.png",
++            "/usr/share/images/desktop-base/login-background.svg",
++        ]
++        for path in taken:
++            self.assertTrue(w.is_wallpaper_picture(path), path)
++        for path in left:
++            self.assertFalse(w.is_wallpaper_picture(path), path)
++
++    def test_one_size_per_picture(self):
++        sizes = ["1280x720.jpg", "1920x1080.jpg", "3840x2160.jpg"]
++        images = ["/usr/share/wallpapers/TestPackage/contents/images/" + s for s in sizes]
++        images.append("/home/person/Pictures/3840x2160.jpg")
++        kept = VarietyWindow.one_picture_per_package(images, False)
++        self.assertEqual(2, len(kept))
++        self.assertIn("/home/person/Pictures/3840x2160.jpg", kept)
++
++
++class TestMetadataInPicture(unittest.TestCase):
++    def test_written_into_the_picture(self):
++        folder = tempfile.mkdtemp()
++        try:
++            picture = os.path.join(folder, "picture.jpg")
++            shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test.jpg"), picture)
++            info = {"sourceName": "a", "sourceType": "folder", "author": "b"}
++            self.assertTrue(Util.write_metadata(picture, info))
++            self.assertFalse(os.path.exists(picture + ".metadata.json"), "written beside the picture, not into it")
++            self.assertEqual("a", Util.read_metadata(picture)["sourceName"])
++            Util.set_rating(picture, 3)
++            self.assertEqual(3, Util.get_rating(picture))
++            self.assertFalse(os.path.exists(picture + ".metadata.json"))
++        finally:
++            shutil.rmtree(folder)
++
++
++class TestScriptRefresh(unittest.TestCase):
++    """An account's copy of set_wallpaper is refreshed only when an earlier package installed it and the person never
++    changed it: the earlier script itself, or its Lean Code form (fixtures/set_wallpaper-0.9.2-1+stereo3d2 is that
++    package's script as written; the edition's +lc1 package installed it without comments, after a "# Lean Code:" line)."""
++
++    LEAN_HEADER = b"#!/usr/bin/env bash\n# Lean Code: HR in /usr/share/doc/variety/hr/, repo.sparkyos.org/lean-code\n"
++
++    def setUp(self):
++        fixture = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "set_wallpaper-0.9.2-1+stereo3d2")
++        self.written = open(fixture, "rb").read()
++        code = [l for l in self.written.split(b"\n") if l.strip() and not l.lstrip().startswith(b"#")]
++        self.lean = self.LEAN_HEADER + b"\n".join(code) + b"\n"
++
++    def test_earlier_script_as_written(self):
++        self.assertTrue(VarietyWindow.is_unchanged_copy("set_wallpaper", self.written))
++
++    def test_earlier_script_in_lean_form(self):
++        self.assertTrue(VarietyWindow.is_unchanged_copy("set_wallpaper", self.lean))
++
++    def test_a_comment_of_the_person(self):
++        self.assertFalse(VarietyWindow.is_unchanged_copy("set_wallpaper", self.lean + b"# mine\n"))
++
++    def test_code_of_the_person(self):
++        self.assertFalse(VarietyWindow.is_unchanged_copy("set_wallpaper", self.lean + b"echo mine\n"))
++        self.assertFalse(VarietyWindow.is_unchanged_copy("set_wallpaper", self.written + b"echo mine\n"))
++
++    def test_the_current_script_is_not_refreshed(self):
++        current = open(varietyconfig.get_data_file("scripts", "set_wallpaper"), "rb").read()
++        self.assertFalse(VarietyWindow.is_unchanged_copy("set_wallpaper", current))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/TestStereo.py b/tests/TestStereo.py
+index 9bab185..8609942 100644
+--- a/tests/TestStereo.py
++++ b/tests/TestStereo.py
+@@ -129,7 +129,14 @@ class TestStereo(unittest.TestCase):
+         from variety.Stereo import STEREO_LAYOUTS
+ 
+         self.assertEqual(
+-            ("sideBySideLeftFirst", "sideBySideRightFirst", "topBottomLeftFirst", "multiView", "anaglyphCyanRed"),
++            (
++                "sideBySideLeftFirst",
++                "sideBySideRightFirst",
++                "topBottomLeftFirst",
++                "topBottomRightFirst",
++                "multiView",
++                "anaglyphCyanRed",
++            ),
+             STEREO_LAYOUTS,
+         )
+ 
+diff --git a/tests/TestStereoDisplayModes.py b/tests/TestStereoDisplayModes.py
+index c9db632..39c0bac 100644
+--- a/tests/TestStereoDisplayModes.py
++++ b/tests/TestStereoDisplayModes.py
+@@ -740,8 +740,11 @@ class TestStereoPixelLevel(unittest.TestCase):
+         self.assertTrue(has_side_by_side_mark(out))
+         with open(out, "rb") as f:
+             data = f.read()
+-        segments = list(_jpeg_segments(data))
+-        self.assertEqual([0xE0, 0xE3], [m for m, _o, _l in segments][:2])
++        # after the JFIF and Exif segments: since the layout is written into the picture's XMP (an APP1 segment
++        # Exiv2 places after JFIF), the descriptor is the first segment after APP0 and APP1
++        markers = [m for m, _o, _l in _jpeg_segments(data)]
++        self.assertEqual(0xE0, markers[0])
++        self.assertEqual(0xE3, next(m for m in markers if m not in (0xE0, 0xE1)))
+         self.assertEqual(0, _mean_abs_diff(before, Image.open(out).convert("RGB")))
+         self.assertEqual(SBS_LEFT_FIRST, get_stereo_layout(out))
+         self.assertTrue(mark_side_by_side(out), "marking twice adds nothing")
+diff --git a/tests/TestWallpaperType.py b/tests/TestWallpaperType.py
+new file mode 100644
+index 0000000..bb43f9b
+--- /dev/null
++++ b/tests/TestWallpaperType.py
+@@ -0,0 +1,260 @@
++#!/usr/bin/python3
++# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
++### BEGIN LICENSE
++# Copyright (c) 2026, Daniel Ramos <Capitain_Jack@yahoo.com>
++# This program is free software: you can redistribute it and/or modify it
++# under the terms of the GNU General Public License version 3, as published
++# by the Free Software Foundation.
++#
++# This program is distributed in the hope that it will be useful, but
++# WITHOUT ANY WARRANTY; without even the implied warranties of
++# MERCHANTABILITY, SATISFACTORY QUALITY, or FITNESS FOR A PARTICULAR
++# PURPOSE.  See the GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License along
++# with this program.  If not, see <http://www.gnu.org/licenses/>.
++### END LICENSE
++
++# The rule by wallpaper type (rows 677 and 676): a pair only to a type that shows pairs, one picture per package, the
++# left view of a pair with no flat copy; and the file's own mark deciding a pair's eye order.
++
++import os
++import shutil
++import struct
++import tempfile
++import unittest
++import zlib
++
++from PIL import Image
++
++from variety.Stereo import (
++    SBS_LEFT_FIRST,
++    SBS_RIGHT_FIRST,
++    TOP_BOTTOM,
++    TOP_BOTTOM_RIGHT_FIRST,
++    JPS_DESCRIPTOR,
++    get_stereo_layout,
++    save_left_view,
++)
++from variety.VarietyWindow import VarietyWindow
++
++RED, GREEN = (255, 0, 0), (0, 255, 0)
++
++
++def pair_png(path, left_first, ster=None):
++    """A 400x100 side-by-side pair: the left view red, the right view green, in the order asked; with an sTER chunk of
++    the mode given (0 cross-fuse, 1 diverging-fuse) right after IHDR."""
++    im = Image.new("RGB", (400, 100), GREEN if left_first else RED)
++    im.paste(Image.new("RGB", (200, 100), RED if left_first else GREEN), (0, 0))
++    im.save(path, "PNG")
++    if ster is not None:
++        with open(path, "rb") as f:
++            data = f.read()
++        chunk = b"sTER" + bytes([ster])
++        sTER = struct.pack(">I", 1) + chunk + struct.pack(">I", zlib.crc32(chunk) & 0xFFFFFFFF)
++        end_of_ihdr = 8 + 8 + 13 + 4
++        with open(path, "wb") as f:
++            f.write(data[:end_of_ihdr] + sTER + data[end_of_ihdr:])
++
++
++def jpeg_with_descriptor(path, descriptor):
++    im = Image.new("RGB", (400, 100), RED)
++    im.save(path, "JPEG")
++    with open(path, "rb") as f:
++        data = f.read()
++    segment = b"\xff\xe3" + struct.pack(">H", len(descriptor) + 2) + descriptor
++    with open(path, "wb") as f:
++        f.write(data[:2] + segment + data[2:])
++
++
++def colour_at(path, x, y):
++    with Image.open(path) as im:
++        return im.convert("RGB").getpixel((x, y))
++
++
++class TestMarkDecides(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.mkdtemp()
++
++    def tearDown(self):
++        shutil.rmtree(self.tmp)
++
++    def test_ster_diverging_fuse_is_left_first(self):
++        p = os.path.join(self.tmp, "pair.pns")
++        pair_png(p, left_first=True, ster=1)
++        self.assertEqual(SBS_LEFT_FIRST, get_stereo_layout(p))
++
++    def test_ster_cross_fuse_is_right_first(self):
++        p = os.path.join(self.tmp, "pair.pns")
++        pair_png(p, left_first=False, ster=0)
++        self.assertEqual(SBS_RIGHT_FIRST, get_stereo_layout(p))
++
++    def test_ster_in_a_png_named_png(self):
++        p = os.path.join(self.tmp, "pair.png")
++        pair_png(p, left_first=True, ster=1)
++        self.assertEqual(SBS_LEFT_FIRST, get_stereo_layout(p))
++
++    def test_pns_without_ster_keeps_the_convention(self):
++        p = os.path.join(self.tmp, "pair.pns")
++        pair_png(p, left_first=False)
++        self.assertEqual(SBS_RIGHT_FIRST, get_stereo_layout(p))
++
++    def test_ster_wins_over_a_sidecar_word(self):
++        p = os.path.join(self.tmp, "pair.pns")
++        pair_png(p, left_first=True, ster=1)
++        with open(p + ".metadata.json", "w") as f:
++            f.write('{"stereo": "%s"}' % SBS_RIGHT_FIRST)
++        self.assertEqual(SBS_LEFT_FIRST, get_stereo_layout(p))
++
++    def test_jps_descriptor_left_first(self):
++        p = os.path.join(self.tmp, "pair.jps")
++        jpeg_with_descriptor(p, JPS_DESCRIPTOR)
++        self.assertEqual(SBS_LEFT_FIRST, get_stereo_layout(p))
++
++    def test_jps_descriptor_right_first(self):
++        p = os.path.join(self.tmp, "pair.jpg")
++        jpeg_with_descriptor(p, b"_JPSJPS_" + struct.pack(">H", 4) + bytes([0, 0, 2, 1]) + struct.pack(">H", 0))
++        self.assertEqual(SBS_RIGHT_FIRST, get_stereo_layout(p))
++
++    def test_jps_descriptor_over_and_under(self):
++        p = os.path.join(self.tmp, "pair.jps")
++        jpeg_with_descriptor(p, b"_JPSJPS_" + struct.pack(">H", 4) + bytes([0, 0x04, 3, 1]) + struct.pack(">H", 0))
++        self.assertEqual(TOP_BOTTOM, get_stereo_layout(p))
++        jpeg_with_descriptor(p, b"_JPSJPS_" + struct.pack(">H", 4) + bytes([0, 0, 3, 1]) + struct.pack(">H", 0))
++        self.assertEqual(TOP_BOTTOM_RIGHT_FIRST, get_stereo_layout(p))
++
++    def test_jps_monoscopic_descriptor_is_no_pair_by_the_mark(self):
++        p = os.path.join(self.tmp, "flat.jpg")
++        jpeg_with_descriptor(p, b"_JPSJPS_" + struct.pack(">H", 4) + bytes([0, 0, 0, 0]) + struct.pack(">H", 0))
++        self.assertIsNone(get_stereo_layout(p))
++
++    def test_left_view_of_each_order(self):
++        for left_first, layout in ((True, SBS_LEFT_FIRST), (False, SBS_RIGHT_FIRST)):
++            p = os.path.join(self.tmp, "pair.png")
++            pair_png(p, left_first)
++            out = os.path.join(self.tmp, "left.png")
++            self.assertTrue(save_left_view(p, layout, out))
++            with Image.open(out) as im:
++                self.assertEqual((200, 100), im.size)
++            self.assertEqual(RED, colour_at(out, 100, 50))
++
++
++PACKAGE = "/usr/share/wallpapers/SparkyStereoTest/contents/"
++SIZES = ["1280x720.png", "1920x1080.png", "2560x1440.png", "3840x2160.png"]
++
++
++class TestOnePicturePerPackage(unittest.TestCase):
++    def listing(self, stereo=True, dark=False, light=True):
++        images = [PACKAGE + "images/" + s for s in SIZES] if light else []
++        if dark:
++            images += [PACKAGE + "images_dark/" + s for s in SIZES]
++        if stereo:
++            images.append(PACKAGE + "stereo/7680x2160.pns")
++        images += ["/usr/share/backgrounds/flat.jpg", "/home/person/Pictures/pair.jps"]
++        return images
++
++    def test_stereo_image_takes_the_pair_and_leaves_the_flat_copy(self):
++        kept = VarietyWindow.one_picture_per_package(self.listing(dark=True), True, (1920, 1080))
++        self.assertIn(PACKAGE + "stereo/7680x2160.pns", kept)
++        self.assertFalse([k for k in kept if k.startswith(PACKAGE + "images")])
++
++    def test_image_takes_the_flat_copy_and_leaves_the_pair(self):
++        kept = VarietyWindow.one_picture_per_package(self.listing(dark=True), False, (1920, 1080))
++        self.assertIn(PACKAGE + "images/1920x1080.png", kept)
++        self.assertEqual(1, len([k for k in kept if k.startswith(PACKAGE)]))
++
++    def test_one_picture_per_package_never_two(self):
++        for shows_pairs in (True, False):
++            for stereo in (True, False):
++                kept = VarietyWindow.one_picture_per_package(self.listing(stereo=stereo, dark=True), shows_pairs, (1920, 1080))
++                self.assertEqual(1, len([k for k in kept if k.startswith(PACKAGE)]), (shows_pairs, stereo))
++
++    def test_a_package_with_only_its_dark_picture(self):
++        kept = VarietyWindow.one_picture_per_package(self.listing(stereo=False, dark=True, light=False), False, (1920, 1080))
++        self.assertIn(PACKAGE + "images_dark/1920x1080.png", kept)
++
++    def test_a_package_with_only_a_pair_on_image(self):
++        kept = VarietyWindow.one_picture_per_package(self.listing(light=False), False, (1920, 1080))
++        self.assertIn(PACKAGE + "stereo/7680x2160.pns", kept)
++
++    def test_the_pair_chosen_by_its_view_size(self):
++        images = [PACKAGE + "stereo/" + s for s in ("3840x1080.pns", "5120x1440.pns", "7680x2160.pns")]
++        kept = VarietyWindow.one_picture_per_package(images, True, (1920, 1080))
++        self.assertEqual([PACKAGE + "stereo/3840x1080.pns"], kept)
++        kept = VarietyWindow.one_picture_per_package(images, True, (2560, 1440))
++        self.assertEqual([PACKAGE + "stereo/5120x1440.pns"], kept)
++
++    def test_pictures_outside_packages_are_kept(self):
++        kept = VarietyWindow.one_picture_per_package(self.listing(), True, (1920, 1080))
++        self.assertIn("/usr/share/backgrounds/flat.jpg", kept)
++        self.assertIn("/home/person/Pictures/pair.jps", kept)
++
++
++class TestPictureForWallpaperType(unittest.TestCase):
++    def setUp(self):
++        self.tmp = tempfile.mkdtemp()
++        self.window = VarietyWindow.__new__(VarietyWindow)
++        self.window.wallpaper_folder = os.path.join(self.tmp, "wallpaper")
++        os.makedirs(self.window.wallpaper_folder)
++
++    def tearDown(self):
++        shutil.rmtree(self.tmp)
++
++    def package(self):
++        root = os.path.join(self.tmp, "usr/share/wallpapers/SparkyStereoTest/contents")
++        os.makedirs(os.path.join(root, "images"))
++        os.makedirs(os.path.join(root, "stereo"))
++        Image.new("RGB", (200, 100), RED).save(os.path.join(root, "images", "200x100.png"))
++        pair = os.path.join(root, "stereo", "400x100.pns")
++        pair_png(pair, left_first=True, ster=1)
++        return root, pair
++
++    def test_a_pair_on_stereo_image_is_set_as_it_is(self):
++        root, pair = self.package()
++        self.assertEqual(pair, self.window.picture_for_wallpaper_type(pair, shows_pairs=True))
++
++    def test_a_package_pair_on_image_gives_its_flat_copy(self):
++        root, pair = self.package()
++        self.assertEqual(
++            os.path.join(root, "images", "200x100.png"), self.window.picture_for_wallpaper_type(pair, shows_pairs=False)
++        )
++
++    def test_a_commons_pair_on_image_gives_its_left_view(self):
++        for left_first, word in ((True, SBS_LEFT_FIRST), (False, SBS_RIGHT_FIRST)):
++            src = os.path.join(self.tmp, "commons-%s.png" % word)
++            pair_png(src, left_first)
++            with open(src + ".metadata.json", "w") as f:
++                f.write('{"stereo": "%s"}' % word)
++            out = self.window.picture_for_wallpaper_type(src, shows_pairs=False)
++            self.assertTrue(out.startswith(os.path.join(self.window.wallpaper_folder, "wallpaper-left-view-")), out)
++            with Image.open(out) as im:
++                self.assertEqual((200, 100), im.size)
++            self.assertEqual(RED, colour_at(out, 100, 50), word)
++
++    def test_a_flat_picture_is_set_as_it_is(self):
++        src = os.path.join(self.tmp, "flat.png")
++        Image.new("RGB", (200, 100), RED).save(src)
++        for shows_pairs in (True, False):
++            self.assertEqual(src, self.window.picture_for_wallpaper_type(src, shows_pairs=shows_pairs))
++
++    def test_offered_type_is_stereo_image_where_installed(self):
++        data = os.path.join(self.tmp, "share")
++        os.makedirs(os.path.join(data, "plasma", "wallpapers", "org.sparky.stereoimage"))
++        old = os.environ.get("XDG_DATA_DIRS"), os.environ.get("XDG_DATA_HOME")
++        try:
++            os.environ["XDG_DATA_HOME"] = os.path.join(self.tmp, "home-share")
++            os.environ["XDG_DATA_DIRS"] = data
++            self.assertEqual("org.kde.image", VarietyWindow.offered_wallpaper_type())
++            with open(os.path.join(data, "plasma", "wallpapers", "org.sparky.stereoimage", "metadata.json"), "w") as f:
++                f.write("{}")
++            self.assertEqual("org.sparky.stereoimage", VarietyWindow.offered_wallpaper_type())
++        finally:
++            for key, value in zip(("XDG_DATA_DIRS", "XDG_DATA_HOME"), old):
++                if value is None:
++                    os.environ.pop(key, None)
++                else:
++                    os.environ[key] = value
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tests/fixtures/set_wallpaper-0.9.2-1+stereo3d2 b/tests/fixtures/set_wallpaper-0.9.2-1+stereo3d2
+new file mode 100644
+index 0000000..73fbf47
+--- /dev/null
++++ b/tests/fixtures/set_wallpaper-0.9.2-1+stereo3d2
+@@ -0,0 +1,364 @@
++#!/usr/bin/env bash
++#
++# This script is run by Variety when a new wallpaper is set. You can use Bash, Python or whatever suits you best.
++# Here you can put custom commands for setting the wallpaper on your specific desktop environment,
++# or run commands like notify-send that notify you of the change. You can also add commands to theme your browser,
++# login screen or whatever you desire.
++#
++# Occasionally new versions of this script are released to bring support for new desktops. To apply them, you
++# should either delete this copy (in ~/.config/variety/scripts/) and restart Variety, or merge in the changes yourself.
++# Bug fixes are automatically applied by Variety **only if** the local copy was never changed by the user. If there
++# were user-made changes to it, Variety would assume the existing script works for the user and would not overwrite it
++# on upgrade.
++#
++# PARAMETERS:
++# $1: The first passed parameter is the absolute path to the wallpaper image to be set as wallpaper
++# (after effects, clock, etc. are applied).
++#
++# $2: The second passed parameter is "auto" when the wallpaper is changed automatically (i.e. regular change), "manual"
++# when the user has triggered the change, or "refresh" when the change is triggered by a change in quotes, clock, etc.
++#
++# $3: The third passed parameter is the absolute path to the original wallpaper image (before effects, clock, etc.)
++#
++# $4: Fourth parameter comes from the display mode setting: "os" means that set_wallpaper should try to
++# leave the OS setting unchanged. "zoom" means to try to fill the screen fully with the provided image.
++# Other parameters that could be passed are the scaling modes used by GNOME:
++# "centered", "scaled", "stretched", "zoom", "spanned", "wallpaper"
++# TODO: Ideally all sections below for different DEs would take this setting into account
++#
++# EXAMPLE:
++# echo "$1" # /home/username/.config/variety/wallpaper/wallpaper-clock-fac0eef772f9b03bd9c0f82a79d72506.jpg
++# echo "$2" # auto
++# echo "$3" # /home/username/Pictures/Wallpapers/Nature/green-tunnel-1920x1080-wallpaper-861.jpg
++
++# Here you may apply some additional custom operations on the wallpaper before it is applied.
++# In the end put the path to the actual final wallpaper image file in the WP variable.
++# The default is to simply set WP=$1.
++WP=$1
++SCRIPT_PATH="$(readlink -f "$0")"
++
++detect_desktop() {
++    if [ -n "$XDG_CURRENT_DESKTOP" ]; then
++        case "${XDG_CURRENT_DESKTOP,,}" in
++        *"gnome"*) echo "gnome" ;;
++        *"unity"*) echo "unity" ;;
++        *"budgie"*) echo "budgie" ;;
++        *"kde"*) echo "kde" ;;
++        *"xfce"*) echo "xfce" ;;
++        *"lxde"*) echo "lxde" ;;
++        *"lxqt"*) echo "lxqt" ;;
++        *"mate"*) echo "mate" ;;
++        *"cinnamon"*) echo "cinnamon" ;;
++        *"lingmo"*) echo "lingmo" ;;
++        *"deepin"*) echo "deepin" ;;
++        *"trinity"*) echo "trinity" ;;
++        *"fluxbox"*) echo "fluxbox" ;;
++        *"sway"*) echo "sway" ;;
++        *"hyprland"*) echo "hyprland" ;;
++        *"enlightenment"* | *"moksha"*) echo "enlightenment" ;;
++        *) echo "$XDG_CURRENT_DESKTOP" | tr '[:upper:]' '[:lower:]' ;;
++        esac
++        return
++    fi
++    if [[ "$XDG_SESSION_DESKTOP $DESKTOP_STARTUP_ID" == *"awesome"* ]]; then
++        echo "awesome"
++        return
++    fi
++    echo "unknown"
++}
++
++wlroots_set() {
++    if pgrep wpaperd --quiet; then
++        wpaperctl set "$WP"
++    elif pgrep awww-daemon --quiet; then
++        awww img "$WP"
++    elif command -v "swaybg" >/dev/null 2>&1; then
++        # Grey background flicker is prevented by killing old swaybg process after new one.
++        # See https://github.com/swaywm/swaybg/issues/17#issuecomment-851680720
++        PID=$(pidof swaybg)
++        swaybg -i "$WP" -m fill &
++        if [ -n "$PID" ]; then
++            sleep 1
++            read -r -a PID <<< "$PID"
++            for each_pid in "${PID[@]}"; do
++                kill "$each_pid" 2>/dev/null
++            done
++        fi
++    else
++        return 1
++    fi
++    return 0
++}
++
++DE=$(detect_desktop)
++
++if [ "$DE" == "enlightenment" ]; then
++    # Enlightenment
++    # Needs Modules/System/DBus Extension loaded to work
++    OUTPUT_DIR="$HOME/.e/e/backgrounds"
++
++    TEMPLATE='
++    images { image: "@IMAGE@" USER; }
++    collections {
++      group {
++      name: "e/desktop/background";
++      data { item: "style" "4"; item: "noanimation" "1"; }
++      max: @WIDTH@ @HEIGHT@;
++      parts {
++        part {
++        name: "bg";
++        mouse_events: 0;
++        description {
++          state: "default" 0.0;
++          aspect: @ASPECT@ @ASPECT@;
++          aspect_preference: NONE;
++          image { normal: "@IMAGE@"; scale_hint: STATIC; }
++        }
++        }
++      }
++      }
++    }
++    '
++
++    OFILE="$OUTPUT_DIR/variety_wallpaper_$RANDOM"
++
++    DIMENSION="$(identify -format "%w/%h" "$WP")"
++
++    if [ -n "$DIMENSION" ]; then
++        WIDTH="$(echo "$DIMENSION" | cut -d/ -f1)"
++        HEIGHT="$(echo "$DIMENSION" | cut -d/ -f2)"
++        IMAGE="$(echo "$WP" | sed 's/[^[:alnum:]_-]/\\&/g')"
++
++        if [ -z "$HEIGHT" ] || [ "$HEIGHT" = "0" ]; then
++            ASPECT="0.0"
++        else
++            ASPECT="$(echo "scale=9; $DIMENSION" | bc)"
++        fi
++    fi
++
++    printf "%s" "$TEMPLATE" | \
++    sed "s/@ASPECT@/$ASPECT/g; s/@WIDTH@/$WIDTH/g; s/@HEIGHT@/$HEIGHT/g; s|@IMAGE@|$IMAGE|g" > "$OFILE.edc"
++    edje_cc "$OFILE.edc" "$OFILE.edj" 2>/dev/null
++    rm "$OFILE.edc"
++
++    ## Get the current number of virtual desktops
++    desk_x_count=$(enlightenment_remote -desktops-get | awk '{print $1}')
++    desk_y_count=$(enlightenment_remote -desktops-get | awk '{print $2}')
++
++    ## Get the current number of screens
++    screen_count=1
++    # If xrandr is available use it to get screen desk_x_count
++    if command -v xrandr >/dev/null 2>&1; then
++        screen_count=$(xrandr -q | grep -c ' connected')
++    fi
++
++    ## Set the wallpaper for each virtual desktop
++    for ((x=0; x<desk_x_count; x++)); do
++        for ((y=0; y<desk_y_count; y++)); do
++            for ((z=0; z<screen_count; z++)); do
++                # -desktop-bg-add OPT1 OPT2 OPT3 OPT4 OPT5 Add a desktop bg definition.
++                # OPT1 = ContainerNo OPT2 = ZoneNo OPT3 = Desk_x. OPT4 = Desk_y. OPT5 = bg file path
++                enlightenment_remote -desktop-bg-add 0 "$z" "$x" "$y" "$OFILE.edj"&
++            done
++        done
++    done
++
++    # Remove all Variety wallpapers, but the current one and the previous one
++    #   as we are calling enlightenment_remote asynchronously, if the previous wallpaper hasn't been
++    #   replaced yet then the wallpaper will get set back to the theme one causing ugly artifacts
++    LAST_WALLPAPER_FILE="$HOME/.config/variety/.enlightenment_last_wallpaper.txt"
++
++    if [ -e "$LAST_WALLPAPER_FILE" ]; then
++        find "$OUTPUT_DIR" -name "variety_wallpaper*.*" | grep -v "$OFILE.edj" | grep -v "$(cat "$LAST_WALLPAPER_FILE")" | xargs rm
++    else
++        find "$OUTPUT_DIR" -name "variety_wallpaper*.*" | grep -v "$OFILE.edj" | xargs rm
++    fi
++    echo "$OFILE.edj" > "$LAST_WALLPAPER_FILE"
++
++elif [ "$DE" == "kde" ]; then
++    plasma_qdbus_script="
++        let supportedPlugins = Array('org.kde.image', 'a2n.blur', 'org.sparky.stereoimage');
++        let unsupportedPlugins = [];
++        let allDesktops = desktops();
++        for (let d of allDesktops) {
++            if (supportedPlugins.includes(d.wallpaperPlugin)) {
++                d.currentConfigGroup = Array('Wallpaper', d.wallpaperPlugin, 'General');
++                d.writeConfig('Image', 'file://""$WP""');
++            }
++            else if (!unsupportedPlugins.includes(d.wallpaperPlugin)) {
++                unsupportedPlugins.push(d.wallpaperPlugin);
++            }
++        }
++        print(unsupportedPlugins);
++    "
++
++    plasma_qdbus_raw_result=$(dbus-send --print-reply --type=method_call --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript string:"$plasma_qdbus_script")
++    unsupported_plugins=$(echo "$plasma_qdbus_raw_result" | grep -oP '(?<=string ")[^"]*')
++    dbus_exitcode="$?"
++
++    if [[ -n "$unsupported_plugins" ]]; then
++        kdialog --title "Variety: unsupported wallpaper plugin" --passivepopup "Unsupported plugin detected: $unsupported_plugins\n----\nTry adding it to the supportedPlugins list in the kde section of $SCRIPT_PATH" --icon variety 30
++    elif [[ "$dbus_exitcode" -ne 0 && "${KDE_SESSION_VERSION}" -eq '5' ]]; then
++        kdialog --title "Variety: cannot change Plasma wallpaper" --passivepopup "Could not change the Plasma 5 wallpaper; \
++            make sure that you're using Plasma 5.7+ and have widgets unlocked.\n----\n \
++            Due to Plasma limitations, external programs cannot automatically change the wallpaper when the widgets are locked.\n \
++            See https://git.io/vprpM for more information." --icon variety 10
++    fi
++    exit "$dbus_exitcode"
++
++elif [ "$DE" == "gnome" ] || [ "$DE" == "unity" ] || [ "$DE" == "budgie" ]; then
++    # Gnome 3, Unity
++    gsettings set org.gnome.desktop.background picture-uri "file://$WP" 2>/dev/null
++    gsettings set org.gnome.desktop.background picture-uri-dark "file://$WP" 2>/dev/null
++    if [[ "$4" =~ ^(wallpaper|centered|scaled|stretched|zoom|spanned)$ ]]; then
++        gsettings set org.gnome.desktop.background picture-options "$4"
++    fi
++    if [ "$(gsettings get org.gnome.desktop.background picture-options)" == "'none'" ]; then
++        gsettings set org.gnome.desktop.background picture-options 'zoom'
++    fi
++
++elif [ "$DE" == "deepin" ]; then
++    # Deepin
++    if [ "$(gsettings list-schemas | grep -c com.deepin.wrap.gnome.desktop.background)" -ge 1 ]; then
++        gsettings set com.deepin.wrap.gnome.desktop.background picture-uri "file://$WP"
++        if [[ "$4" =~ ^(wallpaper|centered|scaled|stretched|zoom|spanned)$ ]]; then
++            gsettings set com.deepin.wrap.gnome.desktop.background picture-options "$4"
++        fi
++        if [ "$(gsettings get com.deepin.wrap.gnome.desktop.background picture-options)" == "'none'" ]; then
++            gsettings set com.deepin.wrap.gnome.desktop.background picture-options 'zoom'
++        fi
++    fi
++
++elif [ "$DE" == "xfce" ]; then
++    # XFCE
++    command -v xfconf-query >/dev/null 2>&1
++    rc=$?
++    if [[ $rc = 0 ]]; then
++        # First, try existing properties
++        existing_props=$(xfconf-query -c xfce4-desktop -p /backdrop -l 2>/dev/null | grep -E -e "screen.*/monitor.*image-path$" -e "screen.*/monitor.*/last-image$")
++
++        if [ -n "$existing_props" ]; then
++            # Set wallpaper on existing properties
++            for i in $existing_props; do
++                xfconf-query -c xfce4-desktop -p "$i" -n -t string -s "" 2>/dev/null
++                xfconf-query -c xfce4-desktop -p "$i" -s "" 2>/dev/null
++                xfconf-query -c xfce4-desktop -p "$i" -s "$WP" 2>/dev/null
++            done
++        else
++            # No existing properties - create them for each connected monitor
++            # This handles fresh XFCE installs where backdrop properties don't exist yet
++            # See: https://github.com/varietywalls/variety/issues/164
++            if command -v xrandr >/dev/null 2>&1; then
++                for monitor in $(xrandr --query | grep " connected" | cut -d' ' -f1); do
++                    prop="/backdrop/screen0/monitor${monitor}/workspace0/last-image"
++                    style_prop="/backdrop/screen0/monitor${monitor}/workspace0/image-style"
++                    # Create and set the wallpaper property
++                    xfconf-query -c xfce4-desktop -p "$prop" -n -t string -s "$WP" 2>/dev/null
++                    # Set image style to 5 (zoomed) if not already set
++                    xfconf-query -c xfce4-desktop -p "$style_prop" -n -t int -s 5 2>/dev/null
++                done
++            else
++                # Fallback: try common property path with --create flag
++                xfconf-query -c xfce4-desktop -p "/backdrop/screen0/monitor0/workspace0/last-image" -n -t string -s "$WP" 2>/dev/null
++            fi
++        fi
++    fi
++
++elif [ "$DE" == "lingmo" ]; then
++    # Lingmo OS
++    qdbus com.lingmo.Settings /Theme com.lingmo.Theme.setWallpaper "$WP" 2>/dev/null
++
++elif [ "$DE" == "lxde" ]; then
++    # LXDE/PCmanFM
++    pcmanfm --set-wallpaper "$WP" 2>/dev/null
++
++elif [ "$DE" == "lxqt" ]; then
++    # LXQt/PCmanFM-qt
++    pcmanfm-qt --set-wallpaper "$WP" 2>/dev/null
++
++elif [ "$DE" == "fluxbox" ]; then
++    # Fluxbox
++    fbsetbg "$WP" 2>/dev/null
++    ## fix ~/.fluxbox/lastwallpaper to using latest wallpaper when relogin fluxbox
++    mkdir -p ~/.fluxbox
++    echo '$''full ''$'"full|$WP||:0.0" >~/.fluxbox/lastwallpaper
++
++elif [ "$DE" == "sway" ]; then
++    # If wallpaper changing tool is available, use it as prevents system freeze.
++    # See https://github.com/swaywm/sway/issues/5606
++    if ! wlroots_set; then
++        swaymsg output "*" bg "$WP" fill 2>/dev/null
++    fi
++
++elif [ "$DE" == "hyprland" ]; then
++    # Detect wallpaper changing program
++    if ! wlroots_set; then
++        if pgrep hyprpaper --quiet; then
++            MONITOR_IDS=($(hyprctl monitors all -j | jq '.[].name' -r))
++            # set bg for all monitors
++            BG_EXIT=0
++            for id in "${MONITOR_IDS[@]}"; do
++                (hyprctl hyprpaper wallpaper "$id","$WP")
++                BG_EXIT=$?
++            done
++            # check if background change has failed
++            if [ $BG_EXIT != 0 ]; then
++                hyprctl notify 3 10000 0 "Variety could not communicate with hyprpaper, even though it is running. Is IPC of hyprpaper active?"
++            fi
++        else
++            hyprctl notify 3 10000 0 "Variety could not detect a program to change the background"
++        fi
++    fi
++
++elif [ "$DE" == "trinity" ]; then
++    # trinity
++    # The 4 refers to display mode 4; valid ones are 1-8
++    dcop kdesktop KBackgroundIface setWallpaper "$WP" 4 2>/dev/null
++
++elif [ "$DE" == "mate" ]; then
++    # MATE after 1.6
++    gsettings set org.mate.background picture-filename "$WP" 2>/dev/null
++    if [ "$(gsettings get org.mate.desktop.background picture-options 2>/dev/null)" == "'none'" ]; then
++        gsettings set org.mate.desktop.background picture-options 'zoom'
++    fi
++    if [[ "$4" =~ ^(wallpaper|centered|scaled|stretched|zoom|spanned)$ ]]; then
++        gsettings set org.mate.desktop.background picture-options "$4"
++    fi
++
++elif [ "$DE" == "cinnamon" ]; then
++    # Cinnamon after 2.0
++    gsettings set org.cinnamon.desktop.background picture-uri "file://$WP" 2>/dev/null
++    if [ "$(gsettings get org.cinnamon.desktop.background picture-options 2>/dev/null)" == "'none'" ]; then
++        gsettings set org.cinnamon.desktop.background picture-options 'zoom'
++    fi
++    if [[ "$4" =~ ^(wallpaper|centered|scaled|stretched|zoom|spanned)$ ]]; then
++        gsettings set org.cinnamon.desktop.background picture-options "$4"
++    fi
++
++elif [ "$DE" == "awesome" ]; then
++    # Awesome Window Manager
++    # Be sure to start variety when you start awesome, such as by adding it to ~/.xinitrc
++    # NOTE: This config will change the wallpaper after your current awesome theme sets it.
++    # As such, the theme's wallpaper will briefly appear before being replaced with Variety's wallpaper.
++    echo "for s in screen do require(\"gears\").wallpaper.maximized(\"$1\", s) end" | awesome-client
++
++elif [[ "$XDG_CURRENT_DESKTOP" == "COSMIC" ]]; then
++    # $WP includes clock/quotes overlays; $3 is the original image without them.
++    # Also replace Color(...) so solid-color backgrounds become an image path.
++    COSMIC_BG="$HOME/.config/cosmic/com.system76.CosmicBackground/v1/all"
++    sed -r --in-place \
++        -e 's,source: Path\(".+"\),source: Path("'"$WP"'"),gm' \
++        -e 's,source: Color\(.+\),source: Path("'"$WP"'"),gm' \
++        "$COSMIC_BG"
++
++else
++    # For simple WMs, use either feh or nitrogen
++    # TODO: These should take the scaling parameter $4 into account and use other options than --bg-fill
++    if command -v "feh" >/dev/null 2>&1; then
++        feh --bg-fill "$WP" 2>/dev/null
++    elif command -v "nitrogen" >/dev/null 2>&1; then
++        nitrogen --set-zoom-fill --save "$WP" 2>/dev/null
++    fi
++fi
++
++exit 0
+diff --git a/variety/Options.py b/variety/Options.py
+index ad1fb76..4856608 100644
+--- a/variety/Options.py
++++ b/variety/Options.py
+@@ -283,6 +283,28 @@ class Options:
+             except Exception:
+                 pass
+ 
++            try:
++                self.first_run_dialogs = config["first_run_dialogs"].lower() in TRUTH_VALUES
++            except Exception:
++                pass
++
++            try:
++                self.metered_notice_shown = config["metered_notice_shown"].lower() in TRUTH_VALUES
++            except Exception:
++                pass
++
++            try:
++                self.filters_notice_shown = config["filters_notice_shown"].lower() in TRUTH_VALUES
++            except Exception:
++                pass
++
++            try:
++                self.wallpaper_type_notice_shown = (
++                    config["wallpaper_type_notice_shown"].lower() in TRUTH_VALUES
++                )
++            except Exception:
++                pass
++
+             try:
+                 self.smart_enabled = config["smart_enabled"].lower() in TRUTH_VALUES
+             except Exception:
+@@ -688,6 +710,10 @@ class Options:
+         self.smart_notice_shown = False
+         self.smart_register_shown = False
+         self.stats_notice_shown = False
++        self.first_run_dialogs = True
++        self.metered_notice_shown = False
++        self.filters_notice_shown = False
++        self.wallpaper_type_notice_shown = False
+ 
+         self.smart_enabled = False
+         self.sync_enabled = False
+@@ -805,6 +831,18 @@ class Options:
+             config["smart_notice_shown"] = str(self.smart_notice_shown)
+             config["smart_register_shown"] = str(self.smart_register_shown)
+             config["stats_notice_shown"] = str(self.stats_notice_shown)
++            config["first_run_dialogs"] = str(self.first_run_dialogs)
++            # a notice shown once stays shown: a Preferences window read before it was shown never writes it back
++            config["metered_notice_shown"] = str(
++                self.metered_notice_shown or str(config.get("metered_notice_shown", "")).lower() in TRUTH_VALUES
++            )
++            config["filters_notice_shown"] = str(
++                self.filters_notice_shown or str(config.get("filters_notice_shown", "")).lower() in TRUTH_VALUES
++            )
++            config["wallpaper_type_notice_shown"] = str(
++                self.wallpaper_type_notice_shown
++                or str(config.get("wallpaper_type_notice_shown", "")).lower() in TRUTH_VALUES
++            )
+ 
+             config["smart_enabled"] = str(self.smart_enabled)
+             config["sync_enabled"] = str(self.sync_enabled)
+diff --git a/variety/PreferencesVarietyDialog.py b/variety/PreferencesVarietyDialog.py
+index ccd0022..d8fd10c 100644
+--- a/variety/PreferencesVarietyDialog.py
++++ b/variety/PreferencesVarietyDialog.py
+@@ -23,7 +23,7 @@ import stat
+ import subprocess
+ import threading
+ 
+-from gi.repository import Gdk, GdkPixbuf, GObject, Gtk  # pylint: disable=E0611
++from gi.repository import Gdk, GdkPixbuf, GLib, GObject, Gtk  # pylint: disable=E0611
+ 
+ from variety import Texts
+ from variety.AddConfigurableDialog import AddConfigurableDialog
+@@ -114,6 +114,10 @@ class PreferencesVarietyDialog(PreferencesDialog):
+                 logger.exception(lambda: "Could not parse status message")
+                 msg = ""
+ 
++        if Util.metered:
++            held = GLib.markup_escape_text(self.parent.metered_message())
++            msg = held + ("\n\n" + msg if msg else "")
++
+         self.set_status_message(msg)
+ 
+     @on_gtk
+diff --git a/variety/Stereo.py b/variety/Stereo.py
+index c0ad23f..88b4d42 100644
+--- a/variety/Stereo.py
++++ b/variety/Stereo.py
+@@ -14,6 +14,7 @@
+ # with this program.  If not, see <http://www.gnu.org/licenses/>.
+ ### END LICENSE
+ 
++import json
+ import logging
+ import os
+ import re
+@@ -27,7 +28,7 @@ from variety.Util import Util
+ 
+ logger = logging.getLogger("variety")
+ 
+-# The five stereo layout values written to Xmp.variety.stereo, set by the
++# The stereo layout values written to Xmp.variety.stereo, set by the
+ # source or detected when the source does not say.  The values are the
+ # Stereo3DLayout words shared by the stereo picture libraries (the packings of
+ # H.264/H.265 Table D-8 and the Matroska StereoMode of RFC 9559, section
+@@ -35,13 +36,16 @@ logger = logging.getLogger("variety")
+ SBS_LEFT_FIRST = "sideBySideLeftFirst"
+ SBS_RIGHT_FIRST = "sideBySideRightFirst"
+ TOP_BOTTOM = "topBottomLeftFirst"
++TOP_BOTTOM_RIGHT_FIRST = "topBottomRightFirst"
+ MPO = "multiView"
+ ANAGLYPH_RED_CYAN = "anaglyphCyanRed"
+ 
+-STEREO_LAYOUTS = (SBS_LEFT_FIRST, SBS_RIGHT_FIRST, TOP_BOTTOM, MPO, ANAGLYPH_RED_CYAN)
++STEREO_LAYOUTS = (SBS_LEFT_FIRST, SBS_RIGHT_FIRST, TOP_BOTTOM, TOP_BOTTOM_RIGHT_FIRST, MPO, ANAGLYPH_RED_CYAN)
+ 
+ # Extensions that unambiguously indicate a stereo file.  JPS and PNS follow
+-# the cross-view convention: the right eye is on the left half.
++# the cross-view convention: the right eye is on the left half.  The file's own
++# mark comes first (file_mark_layout): a PNS's sTER chunk and a JPS's descriptor
++# say which view is on the left; the convention is for a file without one.
+ _EXT_LAYOUT = {
+     ".jps": SBS_RIGHT_FIRST,
+     ".pns": SBS_RIGHT_FIRST,
+@@ -171,22 +175,117 @@ def _correlation_gray(a, b):
+     return cov / denom
+ 
+ 
++PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
++
++
++def png_ster_layout(path):
++    """The layout a PNG's sTER chunk states, or None when it has none.
++
++    PNG Extensions 1.4.0, section 3.6 (sTER): the chunk holds one byte, mode 0
++    "cross-fuse layout" (the right-eye view on the left) or mode 1
++    "diverging-fuse layout" (the left-eye view on the left), and comes before
++    the first IDAT chunk.
++    """
++    with open(path, "rb") as f:
++        if f.read(8) != PNG_SIGNATURE:
++            return None
++        while True:
++            head = f.read(8)
++            if len(head) < 8:
++                return None
++            length, kind = struct.unpack(">I4s", head)
++            if kind == b"sTER":
++                data = f.read(length)
++                if length == 1 and data[0] in (0, 1):
++                    return SBS_RIGHT_FIRST if data[0] == 0 else SBS_LEFT_FIRST
++                return None
++            if kind in (b"IDAT", b"IEND"):
++                return None
++            f.seek(length + 4, 1)
++
++
++def jps_descriptor_layout(path):
++    """The layout a JPEG's JPS stereoscopic descriptor states, or None.
++
++    The descriptor is an APP3 segment "_JPSJPS_", a 16-bit block length and a
++    32-bit big-endian value: bits 0-7 the media type (1 stereoscopic), bits
++    8-15 the layout (1 interleaved, 2 side by side, 3 over and under, 4
++    anaglyph), bits 16-23 flags (0x04: the left view first; without it the JPS
++    convention, the right view first).  Interleaved and anaglyph layouts have
++    no two pictures Variety can split, so they give None.
++    """
++    with open(path, "rb") as f:
++        data = f.read(65536)
++    if data[:2] != b"\xff\xd8":
++        return None
++    for marker, offset, length in _jpeg_segments(data):
++        if marker == 0xE3 and data[offset + 4 : offset + 12] == b"_JPSJPS_":
++            block = data[offset + 12 : offset + 18]
++            if len(block) < 6 or struct.unpack(">H", block[:2])[0] < 4:
++                return None
++            value = struct.unpack(">I", block[2:6])[0]
++            media, packing, flags = value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF
++            if media != 1:
++                return None
++            left_first = bool(flags & 0x04)
++            if packing == 2:
++                return SBS_LEFT_FIRST if left_first else SBS_RIGHT_FIRST
++            if packing == 3:
++                return TOP_BOTTOM if left_first else TOP_BOTTOM_RIGHT_FIRST
++            return None
++    return None
++
++
++def file_mark_layout(path):
++    """The layout the file's own mark states (a PNG's sTER chunk, a JPEG's JPS
++    descriptor), whatever its name, or None when it carries no such mark."""
++    try:
++        with open(path, "rb") as f:
++            magic = f.read(8)
++        if magic == PNG_SIGNATURE:
++            return png_ster_layout(path)
++        if magic[:2] == b"\xff\xd8":
++            return jps_descriptor_layout(path)
++    except (OSError, struct.error):
++        logger.exception(lambda: "Could not read the stereo mark of %s" % path)
++    return None
++
++
+ def get_stereo_layout(path):
+-    """Return the stereo layout from XMP metadata or certain extension, or None.
++    """Return the stereo layout of a file, or None.
+ 
+-    Only certain signals drive processing.  Filename tokens and pixel
+-    measurement are not used here; they are available via
+-    suggest_stereo_layout.
++    The mark decides: first the file's own mark (sTER, the JPS descriptor),
++    then Variety's own word (Xmp.variety.stereo, or its sidecar), then the
++    extension's convention (.jps and .pns right view first, .mpo).  Only
++    certain signals drive processing.  Filename tokens and pixel measurement
++    are not used here; they are available via suggest_stereo_layout.
+     """
++    mark = file_mark_layout(path)
++    if mark:
++        return mark
+     meta = Util.read_metadata(path)
+     if meta and meta.get("stereo") in STEREO_LAYOUTS:
+         return meta["stereo"]
++    word = sidecar_stereo_word(path)
++    if word in STEREO_LAYOUTS:
++        return word
+     return detect_stereo_layout(path)
+ 
+ 
++def sidecar_stereo_word(path):
++    """The stereo word of the sidecar FILE.metadata.json Variety writes when it cannot write into the file.
++    Util.read_metadata reads the sidecar only when the file's own metadata cannot be read at all, so a file whose XMP
++    reads but holds no word (the write into it failed, as with GExiv2 0.16 before +stereo3d3) still has its word."""
++    try:
++        with open(path + ".metadata.json", encoding="utf8") as f:
++            return json.load(f).get("stereo")
++    except (OSError, ValueError, AttributeError):
++        return None
++
++
+ def needs_per_eye_processing(layout):
+     """True if the layout requires splitting and per-eye processing."""
+-    return layout in (SBS_LEFT_FIRST, SBS_RIGHT_FIRST, TOP_BOTTOM, MPO)
++    return layout in (SBS_LEFT_FIRST, SBS_RIGHT_FIRST, TOP_BOTTOM, TOP_BOTTOM_RIGHT_FIRST, MPO)
+ 
+ 
+ def is_stereo_packed(layout):
+@@ -208,7 +307,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
+     """
+     if layout in (SBS_LEFT_FIRST, SBS_RIGHT_FIRST):
+         tile, append = "2x1@", "+append"
+-    elif layout == TOP_BOTTOM:
++    elif layout in (TOP_BOTTOM, TOP_BOTTOM_RIGHT_FIRST):
+         tile, append = "1x2@", "-append"
+     elif layout == MPO:
+         # Each frame is a separate eye; no crop needed.
+@@ -224,7 +323,7 @@ def build_stereo_imagemagick_args(layout, per_eye_args):
+ 
+     # The output is always left view first: a cross-view picture holds the left
+     # view in its second tile, so its tiles change places.
+-    left_tile, right_tile = ("1", "0") if layout == SBS_RIGHT_FIRST else ("0", "1")
++    left_tile, right_tile = ("1", "0") if layout in (SBS_RIGHT_FIRST, TOP_BOTTOM_RIGHT_FIRST) else ("0", "1")
+     args = []
+     # Left eye: clone, reset gravity, crop into tiles, keep its tile.
+     args.extend(["(", "-clone", "0", "+gravity", "-crop", tile, "+repage", "-delete", right_tile])
+@@ -402,3 +501,38 @@ def stereo_cmd_string(layout, per_eye_args, filename=None):
+         return shlex.quote(frame2) + " " + " ".join(shlex.quote(str(a)) for a in args)
+     args = build_stereo_imagemagick_args(layout, per_eye_args)
+     return " ".join(shlex.quote(str(a)) for a in args)
++
++
++def save_left_view(path, layout, target):
++    """Save the left view of a pair to target, for a wallpaper type that cannot
++    show a pair (a 2D screen and Plasma's Image type get the left view).
++
++    Side by side and over and under take the tile the layout names as the left
++    view; an MPO takes its first image (CIPA DC-007: a stereo pair's
++    individual images are numbered from the leftmost viewpoint).  The view
++    keeps its own size: nothing is stretched.  Returns True when saved.
++    """
++    try:
++        with Image.open(path) as im:
++            if layout == MPO:
++                im.seek(0)
++                view = im.copy()
++            else:
++                w, h = im.size
++                boxes = {
++                    SBS_LEFT_FIRST: (0, 0, w // 2, h),
++                    SBS_RIGHT_FIRST: (w - w // 2, 0, w, h),
++                    TOP_BOTTOM: (0, 0, w, h // 2),
++                    TOP_BOTTOM_RIGHT_FIRST: (0, h - h // 2, w, h),
++                }
++                if layout not in boxes:
++                    return False
++                view = im.crop(boxes[layout])
++            if target.lower().endswith(".png"):
++                view.save(target, "PNG")
++            else:
++                view.convert("RGB").save(target, "JPEG", quality=95)
++        return True
++    except Exception:
++        logger.exception(lambda: "Could not save the left view of %s" % path)
++        return False
+diff --git a/variety/Util.py b/variety/Util.py
+index fe3fdda..76b9d3a 100644
+--- a/variety/Util.py
++++ b/variety/Util.py
+@@ -188,10 +188,25 @@ class VarietyMetadata(GExiv2.Metadata):
+         "Exif.Image.RatingPercent",
+     }
+ 
++    # GExiv2 0.16 has no Python override any more: Metadata(path=...), save_file() without a path, "in" and "del" came
++    # from the override of 0.10 to 0.14 (GExiv2.py). The same steps here work with every GExiv2 version.
+     def __init__(self, path):
+-        super(VarietyMetadata, self).__init__(path=path)
++        super(VarietyMetadata, self).__init__()
++        self.open_path(path)
++        self._path = path
+         self.register_xmp_namespace("https://launchpad.net/variety/", "variety")
+ 
++    def save_file(self, path=None):
++        return super(VarietyMetadata, self).save_file(path or self._path)
++
++    def __contains__(self, key):
++        return self.has_tag(key)
++
++    def __delitem__(self, key):
++        if not self.has_tag(key):
++            raise KeyError("%s: Unknown tag" % key)
++        self.clear_tag(key)
++
+     def __getitem__(self, key):
+         if self.has_tag(key):
+             if key in self.MULTIPLES:
+@@ -340,8 +355,14 @@ class InternetDisabledError(Exception):
+     pass
+ 
+ 
++class MeteredConnectionError(InternetDisabledError):
++    pass
++
++
+ class Util:
+     internet_enabled = True
++    # True while NetworkManager says the connection is metered (VarietyWindow.on_metered_changed): nothing is downloaded
++    metered = False
+ 
+     @staticmethod
+     def sanitize_filename(filename):
+@@ -672,6 +693,8 @@ class Util:
+     def request(url, data=None, stream=False, method=None, timeout=30, headers=None):
+         if not Util.internet_enabled:
+             raise InternetDisabledError("Internet access in Variety is currently disabled")
++        if Util.metered:
++            raise MeteredConnectionError("The connection is metered: Variety downloads nothing until it is not")
+ 
+         logger.debug("Request URL: %s" % url)
+ 
+diff --git a/variety/VarietyWindow.py b/variety/VarietyWindow.py
+index fbfd4df..fea19c0 100644
+--- a/variety/VarietyWindow.py
++++ b/variety/VarietyWindow.py
+@@ -15,6 +15,7 @@
+ # with this program.  If not, see <http://www.gnu.org/licenses/>.
+ ### END LICENSE
+ import functools
++import hashlib
+ import json
+ import logging
+ import os
+@@ -62,6 +63,7 @@ from variety.Stereo import (
+     finish_stereo_command,
+     get_stereo_layout,
+     needs_per_eye_processing,
++    save_left_view,
+     stereo_cmd_string,
+ )
+ from variety.ThumbsManager import ThumbsManager
+@@ -74,7 +76,7 @@ from variety_lib import varietyconfig
+ import gi  # isort:skip
+ 
+ gi.require_version("Notify", "0.7")
+-from gi.repository import Gdk, Gio, GObject, Gtk, Notify  # isort:skip
++from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Notify  # isort:skip
+ Notify.init("Variety")
+ # fmt: on
+ 
+@@ -127,7 +129,15 @@ class VarietyWindow(Gtk.Window):
+         first_run = not os.path.exists(fr_file)
+ 
+         first_run_internet_enabled = None
+-        if first_run:  # Make setup dialogs block so that privacy notice appears
++        # A configuration with first_run_dialogs = False (the edition's shipped one) has its choices made already: the first
++        # start asks nothing and opens no window. A new account's autostart entry comes from /etc/skel, so Variety starts at
++        # its first login by itself.
++        self.first_run_dialogs = True
++        if first_run:
++            first_run_options = Options()
++            first_run_options.read()
++            self.first_run_dialogs = first_run_options.first_run_dialogs
++        if first_run and self.first_run_dialogs:  # Make setup dialogs block so that privacy notice appears
+             self.show_welcome_dialog()
+             first_run_internet_enabled = self.show_privacy_dialog()
+ 
+@@ -171,6 +181,7 @@ class VarietyWindow(Gtk.Window):
+         self.load_downloader_plugins()
+         self.create_downloaders_cache()
+         self.reload_config(is_on_start=True, first_run_internet_enabled=first_run_internet_enabled)
++        self.watch_metered()
+         self.load_banned()
+         self.load_last_change_time()
+         self.update_indicator(auto_changed=False)
+@@ -251,8 +262,64 @@ class VarietyWindow(Gtk.Window):
+ 
+         self.preferences_dialog.present()
+ 
++    # sha256 of set_wallpaper as earlier packages shipped it: Variety 0.9.2, and Stereo Variety 0.9.2-1+stereo3d1 and
++    # +stereo3d2 (the supportedPlugins line). A copy still equal to one of them was never changed by the person and is
++    # refreshed, as the script's own header promises for bug fixes.
++    EARLIER_SCRIPTS = {
++        "set_wallpaper": {
++            "a45e995045c21d4c8a1461273818eacad6ba1cb7ad8e8c97ecc57d70906a603c",
++            "b411559b1469467771cd9b8c31746141213a75182996be1523684c20b407398a",
++        }
++    }
++
++    # sha256 of the same scripts' code: their lines without the comment lines and the blank ones. The edition's Lean Code
++    # packages (+lc1) install a script in that form, after one "# Lean Code:" line, so an account's copy taken from them
++    # differs from every hash above and is recognised by its code.
++    EARLIER_SCRIPTS_CODE = {
++        "set_wallpaper": {
++            "f02941721fcf8e6468466413fc20d856676be5b5f271832c8b4db839c812221a",
++            "a2e0786c2782ebe85b524614ed31424267a2f5fed22fbd447588cc7bae6df26f",
++        }
++    }
++
++    @staticmethod
++    def is_unchanged_copy(script, content):
++        """Whether CONTENT (with the profile path written as $HOME/.config/variety) is a copy of SCRIPT as an earlier
++        package installed it, never changed by the person: one of the earlier scripts byte for byte, or the Lean Code
++        form of one, whose only comments are the first line's interpreter and the "# Lean Code:" line. A copy with any
++        other comment, or any other code, is the person's and is left as it is."""
++        if hashlib.sha256(content).hexdigest() in VarietyWindow.EARLIER_SCRIPTS.get(script, ()):
++            return True
++        lines = content.split(b"\n")
++        comments = [(n, l) for n, l in enumerate(lines) if l.lstrip().startswith(b"#")]
++        if not any(l.startswith(b"# Lean Code:") for _n, l in comments):
++            return False
++        if any(not (n == 0 and l.startswith(b"#!")) and not l.startswith(b"# Lean Code:") for n, l in comments):
++            return False
++        code = b"\n".join(l for l in lines if l.strip() and not l.lstrip().startswith(b"#"))
++        return hashlib.sha256(code).hexdigest() in VarietyWindow.EARLIER_SCRIPTS_CODE.get(script, ())
++
++    def _refresh_unchanged_script(self, script):
++        path = os.path.join(self.scripts_folder, script)
++        try:
++            with open(path, "rb") as f:
++                content = f.read()
++        except OSError:
++            return
++        content = content.replace(
++            get_profile_path(expanded=True).encode(), DEFAULT_PROFILE_PATH.replace("~", "$HOME").encode()
++        )
++        if VarietyWindow.is_unchanged_copy(script, content):
++            logger.info(lambda: "Refreshing %s, an unchanged copy of an earlier version" % path)
++            Util.copy_with_replace(
++                varietyconfig.get_data_file("scripts", script),
++                path,
++                {DEFAULT_PROFILE_PATH.replace("~", "$HOME"): get_profile_path(expanded=True)},
++            )
++
+     def _maybe_copy_script(self, script):
+         """Copy a script, if missing, to the Variety profile path."""
++        self._refresh_unchanged_script(script)
+         if not os.path.exists(os.path.join(self.scripts_folder, script)):
+             logger.info(
+                 lambda: "Missing %s file, copying it from %s"
+@@ -544,7 +611,6 @@ class VarietyWindow(Gtk.Window):
+                 e.set()
+ 
+     def clear_prepared_queue(self):
+-        self.filters_warning_shown = False
+         logger.info(lambda: "Clearing prepared queue")
+         with self.prepared_lock:
+             self.prepared_cleared = True
+@@ -1038,8 +1104,10 @@ class VarietyWindow(Gtk.Window):
+                 lambda: "Too few images found: %d out of %d. "
+                 "Please check the settings in 'Filtering'." % (len(found), len(images))
+             )
+-            if not hasattr(self, "filters_warning_shown") or not self.filters_warning_shown:
+-                self.filters_warning_shown = True
++            # shown once per account (filters_notice_shown), not once per start
++            if not self.options.filters_notice_shown:
++                self.options.filters_notice_shown = True
++                Options.set_options([("filters_notice_shown", "True")])
+                 self.show_notification(
+                     _("Filtering too strict?"),
+                     _(
+@@ -1080,6 +1148,9 @@ class VarietyWindow(Gtk.Window):
+             if not self.options.internet_enabled:
+                 time.sleep(3600)
+                 continue
++            if Util.metered:
++                time.sleep(60)
++                continue
+ 
+             try:
+                 attempts += 1
+@@ -1137,7 +1208,7 @@ class VarietyWindow(Gtk.Window):
+                 logger.exception(lambda: "Exception in download_thread:")
+ 
+     def _available_downloaders(self):
+-        if not self.options.internet_enabled:
++        if not self.options.internet_enabled or Util.metered:
+             return []
+ 
+         now = time.time()
+@@ -1149,6 +1220,44 @@ class VarietyWindow(Gtk.Window):
+             and len(self._unseen_downloads(dl.state)) <= VarietyWindow.MAX_UNSEEN_PER_DOWNLOADER
+         ]
+ 
++    def watch_metered(self):
++        """Hold every download while the connection is metered, and download again by itself afterwards.
++
++        The metered state is NetworkManager's, read through GLib's network monitor: gio/gnetworkmonitornm.c counts
++        NetworkManager's "yes" and "guess-yes" as metered and "no", "guess-no" and "unknown" as not, the same reading
++        as Qt's NetworkManager backend (qnetworkmanagernetworkinformationbackend.cpp), which KDE's own programs use.
++        """
++        try:
++            self.network_monitor = Gio.NetworkMonitor.get_default()
++            self.network_monitor.connect("notify::network-metered", lambda *args: self.on_metered_changed())
++        except Exception:
++            logger.exception(lambda: "Cannot read the connection's metered state; downloads are not held")
++            self.network_monitor = None
++            return
++        self.on_metered_changed()
++
++    def on_metered_changed(self):
++        metered = bool(self.network_monitor and self.network_monitor.get_network_metered())
++        was_metered = Util.metered
++        Util.metered = metered
++        logger.info(lambda: "Connection metered: %s" % metered)
++        if self.preferences_dialog:
++            self.preferences_dialog.update_status_message()
++        if metered and not self.options.metered_notice_shown:
++            self.options.metered_notice_shown = True
++            Options.set_options([("metered_notice_shown", "True")])
++            self.show_notification(_("Downloads held"), self.metered_message(), important=True)
++        if was_metered and not metered:
++            self.trigger_download()
++
++    @staticmethod
++    def metered_message():
++        return _(
++            "The connection is metered, so Variety downloads nothing. The wallpaper keeps changing with pictures "
++            "from your folders and the ones already saved (Downloaded, Fetched, Favorites). Downloads start again "
++            "by themselves when the connection is no longer metered."
++        )
++
+     def trigger_download(self):
+         logger.info(lambda: "Triggering download thread to check if download needed and possible")
+         if getattr(self, "dl_event"):
+@@ -1582,7 +1691,9 @@ class VarietyWindow(Gtk.Window):
+                 else:
+                     should_apply_effects = False
+ 
+-                to_set = filename
++                to_set = self.picture_for_wallpaper_type(filename)
++                if to_set is None:
++                    return
+                 to_set = self.apply_auto_rotate(to_set)
+ 
+                 if should_apply_effects:
+@@ -1623,9 +1734,185 @@ class VarietyWindow(Gtk.Window):
+             except Exception:
+                 logger.exception(lambda: "Error while setting wallpaper")
+ 
++    # The places Debian and KDE put wallpapers, shipped as folder sources. desktop-base keeps beside each theme's wallpaper
++    # (wallpaper/, wallpaper-withlogo/) its login screen (login/), lock screen (lockscreen/), boot menu (grub/) and boot
++    # splash (plymouth/) art, and its logos (debian-logos/); /usr/share/images/desktop-base names the boot menu's and the
++    # login's pictures (desktop-grub.png, login-background.svg); a KDE wallpaper package has a preview
++    # (contents/screenshot.png) beside its pictures (contents/images, images_dark, and the edition's contents/stereo).
++    SYSTEM_WALLPAPER_ROOTS = (
++        "/usr/share/wallpapers",
++        "/usr/share/backgrounds",
++        "/usr/share/desktop-base",
++        "/usr/share/images/desktop-base",
++    )
++    NOT_WALLPAPER_FOLDERS = {"login", "lockscreen", "grub", "plymouth", "debian-logos"}
++    NOT_WALLPAPER_NAMES = ("screenshot.", "desktop-grub", "login-background")
++    SIZED_NAME = re.compile(r"^(\d+)x(\d+)\.[^.]+$")
++
++    @staticmethod
++    def system_wallpaper_root(path):
++        for root in VarietyWindow.SYSTEM_WALLPAPER_ROOTS:
++            if path == root or path.startswith(root + "/"):
++                return root
++        return None
++
++    def is_wallpaper_picture(self, path):
++        """In the places Debian and KDE put wallpapers, only wallpaper pictures: not the login, lock screen, boot menu,
++        boot splash or logo art kept beside them, not a package's preview, and a picture reached through a link
++        (desktop-base's active-theme, its /usr/share/wallpapers/THEME links, desktop-background) only by its own path
++        when that path is listed too, so that no picture comes twice. A package's stereo pair (contents/stereo) is
++        listed with its flat pictures; one_picture_per_package keeps one of them by the desktop's wallpaper type.
++        Folders of the person's own are not filtered."""
++        if not Util.is_image(path):
++            return False
++        path = os.path.normpath(path)
++        root = VarietyWindow.system_wallpaper_root(path)
++        if root is None:
++            return True
++        parts = os.path.relpath(path, root).split(os.sep)
++        if any(p in VarietyWindow.NOT_WALLPAPER_FOLDERS for p in parts[:-1]):
++            return False
++        if parts[-1].lower().startswith(VarietyWindow.NOT_WALLPAPER_NAMES):
++            return False
++        real = os.path.realpath(path)
++        if real != path:
++            real_root = VarietyWindow.system_wallpaper_root(real)
++            if real_root and any(os.path.normpath(f) == real_root for f in self.folders):
++                return False
++        return True
++
++    PACKAGE_PICTURE = re.compile(r"^(.*)/contents/(images|images_dark|stereo)/(\d+)x(\d+)\.[^./]+$")
++
++    @staticmethod
++    def screen_size():
++        try:
++            screen = Gdk.Screen.get_default()
++            return screen.get_width(), screen.get_height()
++        except Exception:
++            return 0, 0
++
++    @staticmethod
++    def one_size(sizes, sw, sh):
++        """Of (width, height, path) pictures of one picture, the smallest at least as large as the screen, else the
++        largest, as Plasma's own Image wallpaper chooses among a package's sizes."""
++        large = [s for s in sizes if s[0] >= sw and s[1] >= sh]
++        return min(large)[2] if large else max(sizes)[2]
++
++    @staticmethod
++    def one_picture_per_package(images, shows_pairs, screen=(0, 0)):
++        """In the places Debian and KDE put wallpapers, one picture per KDE wallpaper package, never two (the rule by
++        wallpaper type of rows 677 and 676): where every desktop shows pairs (Stereo Image) the package's stereo pair
++        (contents/stereo, its view the size that is compared) and not its flat copy; on any other type the flat copy
++        (contents/images, or images_dark for a package with no light one), and the pair only for a package that has
++        no flat copy (set as its left view, picture_for_wallpaper_type). One size each, as Plasma's Image chooses.
++        Other pictures named WIDTHxHEIGHT keep one size per folder; every other picture is kept."""
++        sw, sh = screen
++        packages = {}
++        folders = {}
++        kept = []
++        for image in images:
++            normal = os.path.normpath(image)
++            if not VarietyWindow.system_wallpaper_root(normal):
++                kept.append(image)
++                continue
++            m = VarietyWindow.PACKAGE_PICTURE.match(normal)
++            if m:
++                w, h = int(m.group(3)), int(m.group(4))
++                packages.setdefault(m.group(1), {}).setdefault(m.group(2), []).append((w, h, image))
++                continue
++            m = VarietyWindow.SIZED_NAME.match(os.path.basename(normal))
++            if m:
++                folders.setdefault(os.path.dirname(normal), []).append((int(m.group(1)), int(m.group(2)), image))
++            else:
++                kept.append(image)
++        for folder in packages.values():
++            pairs = [(w // 2, h, path) for w, h, path in folder.get("stereo", []) if w % 2 == 0]
++            flat = folder.get("images") or folder.get("images_dark")
++            if pairs and (shows_pairs or not flat):
++                kept.append(VarietyWindow.one_size(pairs, sw, sh))
++            elif flat:
++                kept.append(VarietyWindow.one_size(flat, sw, sh))
++        for sizes in folders.values():
++            kept.append(VarietyWindow.one_size(sizes, sw, sh))
++        return kept
++
++    STEREO_IMAGE_TYPE = "org.sparky.stereoimage"
++
++    def plasma_desktop_types(self):
++        """The wallpaper types of the Plasma desktops Variety sets (its set_wallpaper script's supportedPlugins), or an
++        empty list outside Plasma."""
++        if "kde" not in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
++            return []
++        listed = self.plasma_script(
++            "print(desktops().map(d => d.wallpaperPlugin).filter(p => %s.includes(p)).join(','))"
++            % json.dumps(list(VarietyWindow.PLASMA_IMAGE_TYPES))
++        )
++        return [p for p in listed.split(",") if p]
++
++    def desktop_shows_pairs(self):
++        """True when every desktop Variety sets is on the Stereo Image type, which shows a pair in 3D on a 3D output
++        and its left view on a 2D one. Any other type (Plasma's Image, another desktop than Plasma) would draw a pair
++        as two half pictures, so it gets flat pictures; when Plasma cannot be asked, flat pictures too (never a
++        doubled picture), and the reason is logged."""
++        try:
++            types = self.plasma_desktop_types()
++        except Exception:
++            logger.exception(lambda: "Could not read the Plasma desktops' wallpaper types; setting flat pictures")
++            return False
++        return bool(types) and all(t == VarietyWindow.STEREO_IMAGE_TYPE for t in types)
++
++    @staticmethod
++    def package_flat_copy(path, screen=(0, 0)):
++        """For a pair in a KDE wallpaper package (contents/stereo), the package's flat copy at the size Plasma's Image
++        would choose, or None."""
++        m = VarietyWindow.PACKAGE_PICTURE.match(os.path.normpath(path))
++        if not m or m.group(2) != "stereo":
++            return None
++        for name in ("images", "images_dark"):
++            folder = os.path.join(m.group(1), "contents", name)
++            try:
++                files = os.listdir(folder)
++            except OSError:
++                continue
++            sizes = []
++            for f in files:
++                s = VarietyWindow.SIZED_NAME.match(f)
++                if s and Util.is_image(f):
++                    sizes.append((int(s.group(1)), int(s.group(2)), os.path.join(folder, f)))
++            if sizes:
++                return VarietyWindow.one_size(sizes, *screen)
++        return None
++
++    def picture_for_wallpaper_type(self, filename, shows_pairs=None):
++        """Variety never hands a pair to a wallpaper type that cannot show one (rows 677 and 676): on Stereo Image a
++        pair is set as it is; on any other type a package's pair gives way to the package's flat copy, and a pair
++        with no flat copy (a Wikimedia Commons pair, a saved JPS or MPO) to its left view, saved beside the other
++        wallpapers Variety makes. Returns the file to set, or None when the left view could not be made (then nothing
++        is set: a doubled picture is never set instead)."""
++        if shows_pairs is None:
++            shows_pairs = self.desktop_shows_pairs()
++        if shows_pairs:
++            return filename
++        layout = get_stereo_layout(filename)
++        if not needs_per_eye_processing(layout):
++            return filename
++        flat = self.package_flat_copy(filename, self.screen_size())
++        if flat:
++            logger.info(lambda: "Wallpaper type shows no pairs: the package's flat copy %s for %s" % (flat, filename))
++            return flat
++        ext = ".png" if os.path.splitext(filename)[1].lower() in (".png", ".pns") else ".jpg"
++        target = os.path.join(self.wallpaper_folder, "wallpaper-left-view-%s%s" % (Util.random_hash(), ext))
++        if save_left_view(filename, layout, target):
++            logger.info(lambda: "Wallpaper type shows no pairs: the left view of %s (%s)" % (filename, layout))
++            return target
++        logger.error(lambda: "The left view of %s could not be made; it is not set" % filename)
++        return None
++
+     def select_random_images(self, count):
+-        all_images = list(
+-            Util.list_files(self.individual_images, self.folders, Util.is_image, max_files=10000)
++        all_images = self.one_picture_per_package(
++            list(Util.list_files(self.individual_images, self.folders, self.is_wallpaper_picture, max_files=10000)),
++            self.desktop_shows_pairs(),
++            self.screen_size(),
+         )
+         self.image_count = len(all_images)
+ 
+@@ -2299,7 +2586,10 @@ class VarietyWindow(Gtk.Window):
+             f.write(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
+ 
+         self.create_autostart_entry()
+-        self.on_mnu_preferences_activate()
++        if self.first_run_dialogs:
++            self.on_mnu_preferences_activate()
++        else:
++            logger.info(lambda: "First run without dialogs: the shipped settings are taken as chosen")
+ 
+     def write_current_version(self):
+         current_version = varietyconfig.get_version()
+@@ -2819,9 +3109,13 @@ class VarietyWindow(Gtk.Window):
+                 lambda: "Running set_wallpaper script with parameters: %s, %s, %s, %s"
+                 % (wallpaper, auto, original_file, display_mode)
+             )
++            if not lock_screen:
++                self.check_plasma_wallpaper_type()
+             try:
+                 subprocess.check_call(
+-                    [script, wallpaper, auto, original_file, display_mode], timeout=10
++                    [script, wallpaper, auto, original_file, display_mode],
++                    timeout=10,
++                    env=dict(os.environ, VARIETY_WALLPAPER_TYPE_NOTICE="1"),
+                 )
+             except subprocess.TimeoutExpired:
+                 logger.error(lambda: "Timeout while running set_wallpaper script, killed")
+@@ -2835,6 +3129,124 @@ class VarietyWindow(Gtk.Window):
+                 self.gsettings.set_string("picture-uri", "file://" + wallpaper)
+                 self.gsettings.apply()
+ 
++    # Plasma wallpaper types whose image the set_wallpaper script can set (its supportedPlugins)
++    PLASMA_IMAGE_TYPES = ("org.kde.image", "a2n.blur", "org.sparky.stereoimage")
++
++    @staticmethod
++    def plasma_script(script):
++        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
++        reply = bus.call_sync(
++            "org.kde.plasmashell",
++            "/PlasmaShell",
++            "org.kde.PlasmaShell",
++            "evaluateScript",
++            GLib.Variant("(s)", (script,)),
++            GLib.VariantType("(s)"),
++            Gio.DBusCallFlags.NONE,
++            10000,
++            None,
++        )
++        return reply.unpack()[0].strip()
++
++    @staticmethod
++    def plasma_wallpaper_type_name(plugin):
++        """The wallpaper type's name as Plasma shows it, in the person's language (its package's metadata.json)."""
++        codes = []
++        for var in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
++            value = os.environ.get(var)
++            if value:
++                for part in value.split(":"):
++                    code = part.split(".")[0].split("@")[0]
++                    if code and code not in ("C", "POSIX"):
++                        codes += [code, code.split("_")[0]]
++                break
++        dirs = [os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")]
++        dirs += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
++        for d in dirs:
++            try:
++                with open(os.path.join(d, "plasma", "wallpapers", plugin, "metadata.json"), encoding="utf8") as f:
++                    kplugin = json.load(f).get("KPlugin", {})
++            except (OSError, ValueError):
++                continue
++            for code in codes:
++                if kplugin.get("Name[%s]" % code):
++                    return kplugin["Name[%s]" % code]
++            return kplugin.get("Name") or plugin
++        return plugin
++
++    @staticmethod
++    def plasma_wallpaper_type_installed(plugin):
++        dirs = [os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")]
++        dirs += (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")
++        return any(os.path.isfile(os.path.join(d, "plasma", "wallpapers", plugin, "metadata.json")) for d in dirs if d)
++
++    @staticmethod
++    def offered_wallpaper_type():
++        """The type the notice of row 676 offers: Stereo Image where it is installed (the edition's type for a desktop,
++        which shows flat pictures as Image does and a pair in 3D), else Plasma's Image."""
++        if VarietyWindow.plasma_wallpaper_type_installed(VarietyWindow.STEREO_IMAGE_TYPE):
++            return VarietyWindow.STEREO_IMAGE_TYPE
++        return "org.kde.image"
++
++    def check_plasma_wallpaper_type(self):
++        """Row 676: when a Plasma desktop's wallpaper type is one Variety cannot set (Slideshow, say), say so once, in the
++        person's language, and offer to set it to the type offered_wallpaper_type names. Nothing changes unless the
++        person chooses it."""
++        if self.options.wallpaper_type_notice_shown:
++            return
++        if "kde" not in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
++            return
++        try:
++            listed = self.plasma_script(
++                "print(desktops().map(d => d.wallpaperPlugin).filter(p => !%s.includes(p)).join(','))"
++                % json.dumps(list(VarietyWindow.PLASMA_IMAGE_TYPES))
++            )
++        except Exception:
++            logger.exception(lambda: "Could not read the Plasma desktops' wallpaper types")
++            return
++        others = sorted(set(p for p in listed.split(",") if p))
++        if not others:
++            return
++        self.options.wallpaper_type_notice_shown = True
++        Options.set_options([("wallpaper_type_notice_shown", "True")])
++        Util.add_mainloop_task(self.offer_image_wallpaper_type, others)
++
++    def offer_image_wallpaper_type(self, others):
++        image = self.plasma_wallpaper_type_name(self.offered_wallpaper_type())
++        current = ", ".join(self.plasma_wallpaper_type_name(p) for p in others)
++        notification = Notify.Notification.new(
++            _("Wallpaper type"),
++            _(
++                "Variety can change the wallpaper only where the wallpaper type is %(image)s, "
++                "and this desktop's wallpaper type is %(current)s."
++            )
++            % {"image": image, "current": current},
++            varietyconfig.get_data_file("media", "variety.svg"),
++        )
++        notification.add_action("image", _("Use %s") % image, self.on_use_image_wallpaper_type, others)
++        notification.add_action("keep", _("Keep %s") % current, lambda *args: None, None)
++        notification.set_urgency(Notify.Urgency.NORMAL)
++        # asked once per account, so it stays until the person answers or closes it (expire_timeout 0, never)
++        notification.set_timeout(Notify.EXPIRES_NEVER)
++        self.wallpaper_type_notification = notification  # a reference, so that its buttons reach us
++        notification.show()
++
++    def on_use_image_wallpaper_type(self, notification, action, others):
++        offered = self.offered_wallpaper_type()
++        try:
++            self.plasma_script(
++                "for (let d of desktops()) { if (%s.includes(d.wallpaperPlugin)) d.wallpaperPlugin = %s; }"
++                % (json.dumps(others), json.dumps(offered))
++            )
++        except Exception:
++            logger.exception(lambda: "Could not set the Plasma wallpaper type to Image")
++            self.show_notification(
++                _("Wallpaper type"), _("The wallpaper type could not be changed."), important=True
++            )
++            return
++        logger.info(lambda: "Wallpaper type set to %s for %s, on the person's choice" % (offered, others))
++        self.refresh_wallpaper()
++
+     def show_hide_history(self, widget=None):
+         if self.thumbs_manager.is_showing("history"):
+             self.thumbs_manager.hide(force=True)
+diff --git a/variety/data/config/variety.conf b/variety/data/config/variety.conf
+index 6c0e61d..0bc45b5 100644
+--- a/variety/data/config/variety.conf
++++ b/variety/data/config/variety.conf
+@@ -1,11 +1,11 @@
+ # change_on_start = <True or False>
+-change_on_start = False
++change_on_start = True
+ 
+ # change_enabled = <True or False>
+ change_enabled = True
+ 
+ # change_interval = <interval in seconds - not less than 5>
+-change_interval = 300
++change_interval = 180
+ 
+ # internet_enabled = <True or False>
+ internet_enabled = True
+@@ -74,7 +74,7 @@ clipboard_hosts = "wallhaven.cc,wallpapers.net,flickr.com,imgur.com,deviantart.c
+ 
+ # Icon settings
+ # icon = <Light, Dark, Current, 1, 2, 3, 4, None, or a full path to an image file>
+-icon = Light
++icon = Current
+ 
+ # Prefer only images with this color:
+ # desired_color_enabled = <True or False>
+@@ -86,8 +86,8 @@ desired_color = None
+ # Minimum size of images to use, as a percentage of the screen resolution
+ # min_size_enabled = <True or False>
+ # min_size = <Percentage>
+-min_size_enabled = False
+-min_size = 80
++min_size_enabled = True
++min_size = 100
+ 
+ # Should we use only landscape-oriented images?
+ # use_landscape_enabled = <True or False>
+@@ -111,6 +111,24 @@ min_rating = 4
+ name_regex_enabled = False
+ name_regex = .*
+ 
++# Should the first start ask its questions (welcome, privacy notice) and open Preferences?
++# With False the choices of this file are taken as made, and the start at login comes with the account
++# (/etc/skel/.config/autostart/variety.desktop); Preferences can still change everything.
++# first_run_dialogs = <True or False>
++first_run_dialogs = False
++
++# Has the person been told once that downloads are held while the connection is metered?
++# metered_notice_shown = <True or False>
++metered_notice_shown = False
++
++# Has the "Filtering too strict?" notice been shown? It is shown once per account, not at every start.
++# filters_notice_shown = <True or False>
++filters_notice_shown = False
++
++# Has the person been told once that a Plasma desktop's wallpaper type is not one Variety can set?
++# wallpaper_type_notice_shown = <True or False>
++wallpaper_type_notice_shown = False
++
+ # What parts of the initial wizard have we covered
+ smart_notice_shown = False
+ smart_register_shown = False
+@@ -226,7 +244,15 @@ slideshow_pan = 0.05
+ [sources]
+ src1 = True|favorites|The Favorites folder
+ src2 = True|fetched|The Fetched folder
++src3 = True|folder|/usr/share/wallpapers
+ src5 = True|folder|/usr/share/backgrounds
++src6 = True|folder|/usr/share/desktop-base
++src7 = True|folder|/usr/share/images/desktop-base
++src8 = True|apod|NASA Astro Pic of the Day
++src9 = True|bing|Bing Photo of the Day
++src10 = True|earthview|Google Earth View Wallpapers
++src12 = True|unsplash|High-resolution photos from Unsplash.com
++src13 = True|wikicommons-stereo|Wikimedia Commons Stereo Photos
+ src11 = False|flickr|user:www.flickr.com/photos/peter-levi/;user_id:93647178@N00;
+ 
+ # Image filters to apply randomly to every wallpaper (ImageMagick is used for this)
+diff --git a/variety/data/scripts/set_wallpaper b/variety/data/scripts/set_wallpaper
+index 73fbf47..958d0ff 100755
+--- a/variety/data/scripts/set_wallpaper
++++ b/variety/data/scripts/set_wallpaper
+@@ -196,7 +196,8 @@ elif [ "$DE" == "kde" ]; then
+     unsupported_plugins=$(echo "$plasma_qdbus_raw_result" | grep -oP '(?<=string ")[^"]*')
+     dbus_exitcode="$?"
+ 
+-    if [[ -n "$unsupported_plugins" ]]; then
++    # VARIETY_WALLPAPER_TYPE_NOTICE: Variety itself says this once, in the person's language, and offers the Image type
++    if [[ -n "$unsupported_plugins" && -z "${VARIETY_WALLPAPER_TYPE_NOTICE:-}" ]]; then
+         kdialog --title "Variety: unsupported wallpaper plugin" --passivepopup "Unsupported plugin detected: $unsupported_plugins\n----\nTry adding it to the supportedPlugins list in the kde section of $SCRIPT_PATH" --icon variety 30
+     elif [[ "$dbus_exitcode" -ne 0 && "${KDE_SESSION_VERSION}" -eq '5' ]]; then
+         kdialog --title "Variety: cannot change Plasma wallpaper" --passivepopup "Could not change the Plasma 5 wallpaper; \

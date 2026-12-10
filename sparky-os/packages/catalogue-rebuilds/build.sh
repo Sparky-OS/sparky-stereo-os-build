@@ -19,6 +19,10 @@
 #   appended there, for a lane's crash check; not together with SPARKY_CONTAINER_NAME),
 #   CONTROL_PACKAGE, CONTROL_FIELD (Depends or Recommends) and CONTROL_ADD (a package added first to that field of that binary
 #   package: the dependency the code half needs).
+#   INSTALL_PACKAGE and INSTALL_ADD (dh_install lines separated by ";", appended to that binary package's
+#   debian/PACKAGE.install: a file of the code half that only the packaging can place, such as an entry under /etc/skel).
+#   BUILD_DEPENDS_ADD (build dependencies added to the source, separated by ","), ARCH_PACKAGE and ARCH_SET (any: that binary
+#   package becomes architecture dependent, with ${shlibs:Depends}): a code half that compiles in a package that did not.
 #   SIBLINGS_DIR (a folder of edition .deb files that the code half's dependency needs and no archive of the link gate
 #   carries yet, such as a package of the same round: mounted at /siblings and given to the gate as its siblings).
 # Settings: SPARKY_PUBLISHED_TREE (the signed published tree, read only), SPARKY_LC_ARCHIVE_DIR (mounted at /archive:
@@ -84,7 +88,8 @@ if [ -n "${CONTAINER_IDS:-}" ]; then
 fi
 docker run --ulimit core=1 "${keep[@]}" --cpus 4 --platform linux/amd64 "${NAMING[@]}" "${SPARKY_PROV_ARGS[@]}" \
 	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
-	-e DSC="$DSC" -e DSC_SHA256="$DSC_SHA256" -e PLAIN_OPTIONS="$PLAIN_OPTIONS" -e PATCH="$PATCH" -e CODE_PATCH="${CODE_PATCH:-}" -e CONTROL_PACKAGE="${CONTROL_PACKAGE:-}" -e CONTROL_FIELD="${CONTROL_FIELD:-}" -e CONTROL_ADD="${CONTROL_ADD:-}" \
+	-e DSC="$DSC" -e DSC_SHA256="$DSC_SHA256" -e PLAIN_OPTIONS="$PLAIN_OPTIONS" -e PATCH="$PATCH" -e CODE_PATCH="${CODE_PATCH:-}" -e CONTROL_PACKAGE="${CONTROL_PACKAGE:-}" -e CONTROL_FIELD="${CONTROL_FIELD:-}" -e CONTROL_ADD="${CONTROL_ADD:-}" -e INSTALL_PACKAGE="${INSTALL_PACKAGE:-}" -e INSTALL_ADD="${INSTALL_ADD:-}" \
+	-e BUILD_DEPENDS_ADD="${BUILD_DEPENDS_ADD:-}" -e ARCH_PACKAGE="${ARCH_PACKAGE:-}" -e ARCH_SET="${ARCH_SET:-}" \
 	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_PUBLISHED_TREE":/repo:ro \
 	-v "$WORK":/work -v "$SRC":/src:ro -v "$PREV":/prev:ro -v "$ENTRY":/entry:ro \

@@ -42,4 +42,8 @@ var desktopContainments = desktopsForActivity(currentActivity());
 for (var i = 0; i < desktopContainments.length; i++) {
     desktopContainments[i].currentConfigGroup = ["General"];
     desktopContainments[i].writeConfig("arrangement", 1);
+    // The edition's wallpaper type, Stereo Image (plasma-wallpaper-stereo-image): a flat picture as on Plasma's Image, a
+    // stereo pair in 3D on a 3D screen and as its left view on a 2D one (queue rows 676 and 677). The picture stays the
+    // global theme's default; a desktop that already exists is moved once by first-login-wallpaper-type instead.
+    desktopContainments[i].wallpaperPlugin = "org.sparky.stereoimage";
 }
