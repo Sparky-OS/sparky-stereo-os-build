@@ -76,17 +76,20 @@ rm -f /etc/apt/sources.list.d/edition.sources /etc/apt/sources.list.d/multimedia
 apt-get clean; rm -rf /var/lib/apt/lists/*
 useradd -m -u 1000 -s /bin/bash -c Person person
 mkdir -p /kit /stage /results /secrets /srv/samba/docs /srv/samba/public /srv/nfs /srv/dav /srv/ftp
-install -m 755 /run/kit/setup.sh /usr/local/sbin/mf681-setup
+install -m 755 /run/kit/setup.sh /usr/local/sbin/mf681-setup.image
+# the kit's own setup.sh runs when the kit is shared (a fix there needs no new image), else the copy of the image
+printf "#!/bin/sh\n[ -x /kit/guest/setup.sh ] && exec /kit/guest/setup.sh\nexec /usr/local/sbin/mf681-setup.image\n" >/usr/local/sbin/mf681-setup
+chmod 755 /usr/local/sbin/mf681-setup
 install -m 755 /run/kit/mounts.sh /usr/local/sbin/mf681-mounts
 install -m 644 /run/kit/smb.conf /etc/samba/smb.conf
+install -D -m 644 /run/kit/sddm-wayland.conf /etc/sddm.conf.d/mf681-wayland.conf
 install -m 644 /run/kit/mf681-setup.service /etc/systemd/system/mf681-setup.service
 ln -sf /etc/systemd/system/mf681-setup.service /etc/systemd/system/multi-user.target.wants/mf681-setup.service
 ln -sf /lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service
 ln -sf /lib/systemd/system/graphical.target /etc/systemd/system/default.target
 for u in apt-daily.timer apt-daily-upgrade.timer e2scrub_all.timer fstrim.timer smbd.service nmbd.service samba-ad-dc.service \
   ssh.service ssh.socket nfs-server.service nfs-kernel-server.service rpcbind.service rpcbind.socket; do ln -sf /dev/null /etc/systemd/system/$u; done
-echo "10.68.1.2 fileserver" >>/etc/hosts
-echo guest >/etc/hostname
+# /etc/hosts and /etc/hostname are bind-mounted by Docker and not exported: setup.sh writes the name at each boot
 : >/etc/machine-id
 echo MF681-ROOT-OK' 2>&1 | tail -5
 docker logs mf681-gbroot 2>&1 | grep -q MF681-ROOT-OK || { echo "guest root build failed"; exit 1; }
