@@ -18,9 +18,13 @@
     desktop-base (/usr/share/desktop-base/kf5-settings/kdeglobals, which comes after /etc/xdg). A browser's own "make
     default" (xdg-settings set) writes the person's own key, which stays theirs. internet-defaults/make.py --check stops a
     build when the key and the list's x-scheme-handler/http differ.
-  * The panel pins the Stereo Browser where it pinned firefox.desktop, and no longer pins steam.desktop: neither program
-    is on the image (firefox-esr's entry is firefox-esr.desktop; Steam comes with the gamer role), and both pins showed
-    the "unknown" icon on a new account.
+  * The panel pins the Stereo Browser where it pinned firefox.desktop (firefox-esr's entry is firefox-esr.desktop, so that
+    pin showed the "unknown" icon on a new account). The Steam pin stays in its place after the browser (the main
+    session's decision in review): Steam comes with the gamer role, and until it is installed its pin is hidden by the
+    task manager instead of showing the "unknown" icon.
+  * Depends on libtaskmanager6 (>= 4:6.7.4-2+stereo3d15+lc1), the task manager that hides a pinned launcher whose program
+    is not installed and shows it again once the program is installed (plasma-workspace +stereo3d15), so the "unknown"
+    pin cannot come back with an older library.
 
 20261210.677.1~sparky9~0 (2026-12-10)
   * The move once per account leaves panels: Plasma keeps a wallpaperplugin key for a panel too (formfactor 2 or 3,

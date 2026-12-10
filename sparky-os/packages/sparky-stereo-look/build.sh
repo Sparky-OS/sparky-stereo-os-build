@@ -153,7 +153,7 @@ install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/10-sparky-stereo-input
 install -D -m 644 "$HERE/default/needrestart.conf" "$D/etc/needrestart/conf.d/90-sparky-stereo.conf"
 install -D -m 644 "$HERE/default/flathub.flatpakrepo" "$D/usr/share/flatpak/remotes.d/flathub.flatpakrepo"
 control "$D" sparky-stereo-look \
-	"plasma-workspace (>= 4:6.7.4-2+stereo3d6), plasma-theme-oxygen, oxygen-sounds, oxygen-icon-theme, oxygencursors, kde-style-oxygen-qt6, kwin-decoration-oxygen, kwin-style-aurorae, python3, xdg-user-dirs, libkf6config-bin, plasma-runners-addons (>= 4:6.7.4-1+stereo3d1), plasma-systemmonitor, sparky-stereo-gtk (>= 20261125~sparky9~0+lc1), kde-style-oxygen-qt5, plasma5-integration, fonts-oxygen, qml6-module-qtquick, libstereo-layer1 (>= 1.22.0), sparky-stereo-wallet-session (>= 0.2.7~dev1+lc1), plasma-wallpaper-stereo-image (>= 0.1.1-3+lc1), sparky-stereo-problems (>= 0.2.4), qdbus-qt6" \
+	"plasma-workspace (>= 4:6.7.4-2+stereo3d6), libtaskmanager6 (>= 4:6.7.4-2+stereo3d15+lc1), plasma-theme-oxygen, oxygen-sounds, oxygen-icon-theme, oxygencursors, kde-style-oxygen-qt6, kwin-decoration-oxygen, kwin-style-aurorae, python3, xdg-user-dirs, libkf6config-bin, plasma-runners-addons (>= 4:6.7.4-1+stereo3d1), plasma-systemmonitor, sparky-stereo-gtk (>= 20261125~sparky9~0+lc1), kde-style-oxygen-qt5, plasma5-integration, fonts-oxygen, qml6-module-qtquick, libstereo-layer1 (>= 1.22.0), sparky-stereo-wallet-session (>= 0.2.7~dev1+lc1), plasma-wallpaper-stereo-image (>= 0.1.1-3+lc1), sparky-stereo-problems (>= 0.2.4), qdbus-qt6" \
 	"sparkyos-artwork, sparky-stereo-look-kubabbar-glass" \
 	"Sparky Stereo OS default look: Oxygen dark" \
 	"The edition's default global theme: Oxygen, whole, in its dark colours:" \
