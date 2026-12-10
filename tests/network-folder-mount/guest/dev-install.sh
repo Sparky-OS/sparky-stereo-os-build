@@ -11,7 +11,7 @@ install -D -m 755 "$D/kio-mount-folder-admin" "$libexec/kio-mount-folder-admin"
 install -D -m 644 "$D/mountfolderplugin.so" "$plugins/mountfolderplugin.so"
 install -D -m 644 "$D/kio-mount-folder@.service" /usr/lib/systemd/user/kio-mount-folder@.service
 install -D -m 644 "$D/kio-mount-folder-admin@.service" /usr/lib/systemd/user/kio-mount-folder-admin@.service
-install -D -m 644 "$D/org.kde.kio.mountfolder.admin.policy" /usr/share/polkit-1/actions/org.kde.kio.mountfolder.admin.policy
+install -D -m 644 "$D/org.sparkylinux.sparkystereo.mountfolder.admin.policy" /usr/share/polkit-1/actions/org.sparkylinux.sparkystereo.mountfolder.admin.policy
 for mo in "$D"/locale/*/kio-extras_mountfolder.mo; do
 	[ -e "$mo" ] || continue
 	l=$(basename "$(dirname "$mo")")

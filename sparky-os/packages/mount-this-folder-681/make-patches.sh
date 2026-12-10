@@ -24,7 +24,7 @@ Description: "Mount this folder…" on every network folder Dolphin shows
  through KIO's password server and KDE Wallet, and gives rclone its remote in a
  configuration read from a pipe). NFS, and Samba when the person chooses it, are
  mounted by the kernel through kio-mount-folder-admin, run by pkexec with the
- polkit action org.kde.kio.mountfolder.admin (auth_admin), which checks the
+ polkit action org.sparkylinux.sparkystereo.mountfolder.admin (auth_admin), which checks the
  source, the target and its own fixed options itself. fish, and any kind with no
  safe mounter, is said as not mountable. Edition only (queue row 681).
 Author: Daniel Campos Ramos

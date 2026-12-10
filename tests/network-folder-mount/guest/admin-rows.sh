@@ -3,7 +3,7 @@
 # PKEXEC_UID naming the person), green and red. Each row prints its exit code and what the kernel's table holds after it.
 # The polkit side (the administrator's password asked in the session) is proved separately, through the action.
 set -u
-H=$(sed -n 's#.*exec.path">\(.*\)</annotate>.*#\1#p' /usr/share/polkit-1/actions/org.kde.kio.mountfolder.admin.policy)
+H=$(sed -n 's#.*exec.path">\(.*\)</annotate>.*#\1#p' /usr/share/polkit-1/actions/org.sparkylinux.sparkystereo.mountfolder.admin.policy)
 N=/home/person/Network
 row() { # NAME EXPECTED_CODE UID ARGS... (standard input from $IN)
 	local name=$1 want=$2 uid=$3; shift 3
@@ -28,7 +28,7 @@ echo "   record: $(cat /run/kio-mount-folder/* 2>/dev/null | tr '\n' ' ')"
 IN="person\n\n$(head -n1 /secrets/smb)\n" row cifs-mount 0 1000 mount cifs //fileserver/docs "$N/smb-green"
 echo "   table: $(mounted "$N/smb-green")"
 echo "   owner seen by the person: $(stat -c %U "$N/smb-green/readme.txt"); writes: $(runuser -u person -- sh -c "echo w > $N/smb-green/admin-row.txt" && echo ok)"
-echo "   the Samba password in any process environment: $(grep -l -a -F -f /secrets/smb /proc/[0-9]*/environ 2>/dev/null | wc -l), in the journal: $(journalctl --no-pager -o cat | grep -c -F -f /secrets/smb), in /run: $(grep -r -l -F -f /secrets/smb /run 2>/dev/null | tr "\n" " ")(the test servers' own /run/mf681-rclone.env expected)"
+echo "   the Samba password in any process environment but the test WebDAV servers' own (srv-dav, srv-davs): $(for f in $(grep -l -a -F -f /secrets/smb /proc/[0-9]*/environ 2>/dev/null); do grep -q srv-dav "${f%environ}cgroup" || echo "$f"; done | wc -l), in the journal: $(journalctl --no-pager -o cat | grep -c -F -f /secrets/smb), in /run: $(grep -r -l -F -f /secrets/smb /run 2>/dev/null | tr "\n" " ")(the test servers' own /run/mf681-rclone.env expected)"
 echo "== red"
 row no-pkexec-uid 3 "" mount nfs fileserver:/srv/nfs/shared "$N/real"
 err=$(runuser -u person -- env PKEXEC_UID=1000 "$H" mount nfs fileserver:/srv/nfs/shared "$N/real" 2>&1); rc=$?

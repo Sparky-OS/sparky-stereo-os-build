@@ -1,7 +1,7 @@
 #!/bin/bash
 # Row 681 (after row 1016's): run a script (standard input) in the guest through its command channel, as root; wait up to
 # SECONDS (default 60) for it to end, then print its output and its exit status. usage: gcmd.sh NAME [SECONDS] < script
-C=${SCRATCH:?scratch}/results/cmd
+C=${RUN:-${SCRATCH:?scratch}}/results/cmd
 n=${1:?name}; t=${2:-60}
 mkdir -p "$C"; rm -f "$C/$n.sh" "$C/$n.out" "$C/$n.rc"
 cat >"$C/$n.tmp" && mv "$C/$n.tmp" "$C/$n.sh"

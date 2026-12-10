@@ -6,7 +6,7 @@ Description: "Mount this folder…" on every network folder Dolphin shows
  through KIO's password server and KDE Wallet, and gives rclone its remote in a
  configuration read from a pipe). NFS, and Samba when the person chooses it, are
  mounted by the kernel through kio-mount-folder-admin, run by pkexec with the
- polkit action org.kde.kio.mountfolder.admin (auth_admin), which checks the
+ polkit action org.sparkylinux.sparkystereo.mountfolder.admin (auth_admin), which checks the
  source, the target and its own fixed options itself. fish, and any kind with no
  safe mounter, is said as not mountable. Edition only (queue row 681).
 Author: Daniel Campos Ramos
@@ -31,10 +31,10 @@ index 1f4c509..c47481b 100644
  endif()
 diff --git a/mountfolder/CMakeLists.txt b/mountfolder/CMakeLists.txt
 new file mode 100644
-index 0000000..198098c
+index 0000000..a3b2578
 --- /dev/null
 +++ b/mountfolder/CMakeLists.txt
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,39 @@
 +# SPDX-License-Identifier: BSD-3-Clause
 +# SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 +# "Mount this folder..." on a network folder Dolphin shows: rclone's FUSE mount at a folder the person chose (Samba,
@@ -57,8 +57,8 @@ index 0000000..198098c
 +# runs as root through pkexec: no Qt, no KDE library, only the C library
 +add_executable(kio-mount-folder-admin adminhelper.cpp)
 +install(TARGETS kio-mount-folder-admin DESTINATION ${KDE_INSTALL_LIBEXECDIR})
-+configure_file(org.kde.kio.mountfolder.admin.policy.in ${CMAKE_CURRENT_BINARY_DIR}/org.kde.kio.mountfolder.admin.policy @ONLY)
-+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.kde.kio.mountfolder.admin.policy DESTINATION ${KDE_INSTALL_DATAROOTDIR}/polkit-1/actions)
++configure_file(org.sparkylinux.sparkystereo.mountfolder.admin.policy.in ${CMAKE_CURRENT_BINARY_DIR}/org.sparkylinux.sparkystereo.mountfolder.admin.policy @ONLY)
++install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.sparkylinux.sparkystereo.mountfolder.admin.policy DESTINATION ${KDE_INSTALL_DATAROOTDIR}/polkit-1/actions)
 +
 +foreach(unit kio-mount-folder@.service kio-mount-folder-admin@.service)
 +    configure_file(${unit}.in ${CMAKE_CURRENT_BINARY_DIR}/${unit} @ONLY)
@@ -70,6 +70,9 @@ index 0000000..198098c
 +    add_executable(mountfoldertest mountfoldertest.cpp)
 +    target_link_libraries(mountfoldertest mountfolder_static Qt6::Test)
 +    add_test(NAME mountfoldertest COMMAND mountfoldertest)
++    add_executable(adminhelpertest adminhelpertest.cpp)
++    target_link_libraries(adminhelpertest Qt6::Test)
++    add_test(NAME adminhelpertest COMMAND adminhelpertest)
 +endif()
 diff --git a/mountfolder/Messages.sh b/mountfolder/Messages.sh
 new file mode 100644
@@ -83,17 +86,17 @@ index 0000000..8197e0d
 +$XGETTEXT `find . -name "*.cpp"` -o $podir/kio-extras_mountfolder.pot
 diff --git a/mountfolder/adminhelper.cpp b/mountfolder/adminhelper.cpp
 new file mode 100644
-index 0000000..2c430dc
+index 0000000..1462867
 --- /dev/null
 +++ b/mountfolder/adminhelper.cpp
-@@ -0,0 +1,465 @@
+@@ -0,0 +1,430 @@
 +/*
 +    SPDX-License-Identifier: GPL-2.0-or-later
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 +*/
 +
 +// kio-mount-folder-admin: mounts a network folder by the kernel (NFS, or Samba through mount.cifs) at a folder of the
-+// person who asked, and unmounts it again. Run only through pkexec, whose polkit action org.kde.kio.mountfolder.admin asks
++// person who asked, and unmounts it again. Run only through pkexec, whose polkit action org.sparkylinux.sparkystereo.mountfolder.admin asks
 +// for the administrator's password every time (auth_admin, never kept); PKEXEC_UID names the person.
 +//
 +//   kio-mount-folder-admin mount nfs HOST:/PATH TARGET
@@ -132,14 +135,12 @@ index 0000000..2c430dc
 +#include <unistd.h>
 +#include <vector>
 +
-+#ifndef STATX_MNT_ID_UNIQUE
-+#define STATX_MNT_ID_UNIQUE 0x00004000U
-+#endif
++#include "adminhelpercheck.h"
++
++using namespace AdminHelperCheck;
 +
 +namespace
 +{
-+typedef unsigned char uchar;
-+
 +// exit codes the caller turns into sentences in the person's language (pkexec itself uses 126 and 127)
 +enum Exit {
 +    Usage = 2,
@@ -149,8 +150,10 @@ index 0000000..2c430dc
 +    NotOwner = 12,
 +    NotEmpty = 13,
 +    AlreadyMounted = 14,
++    NoUniqueId = 15,
 +    MountFailed = 20,
 +    MoveFailed = 21,
++    RecordFailed = 22,
 +    NotOurs = 30,
 +    Busy = 31,
 +    UnmountFailed = 32,
@@ -166,51 +169,6 @@ index 0000000..2c430dc
 +{
 +    fprintf(stderr, "kio-mount-folder-admin: %s\n", what.c_str());
 +    exit(code);
-+}
-+
-+bool validHost(const std::string &h)
-+{
-+    if (h.empty() || h.size() > 253) {
-+        return false;
-+    }
-+    if (h.front() == '[') { // an IPv6 address
-+        if (h.back() != ']' || h.size() < 4) {
-+            return false;
-+        }
-+        for (size_t i = 1; i + 1 < h.size(); ++i) {
-+            if (!isxdigit(uchar(h[i])) && h[i] != ':' && h[i] != '.') {
-+                return false;
-+            }
-+        }
-+        return true;
-+    }
-+    if (h.front() == '-' || h.front() == '.') {
-+        return false;
-+    }
-+    for (char c : h) {
-+        if (!isalnum(uchar(c)) && c != '-' && c != '.') {
-+            return false;
-+        }
-+    }
-+    return true;
-+}
-+
-+// a path on the server: from its root, nothing a mount program could read as an option or a second field
-+bool validRemotePath(const std::string &p, bool mayBeEmpty)
-+{
-+    if (p.empty()) {
-+        return mayBeEmpty;
-+    }
-+    if (p.front() != '/' || p.size() > 1024) {
-+        return false;
-+    }
-+    for (char c : p) {
-+        const auto u = uchar(c);
-+        if (u < 0x20 || u == 0x7f || c == ',' || c == '\\') {
-+            return false;
-+        }
-+    }
-+    return true;
 +}
 +
 +std::string checkSource(const std::string &kind, const std::string &source)
@@ -283,16 +241,23 @@ index 0000000..2c430dc
 +    return fd;
 +}
 +
++// The kernel's unique id of the mount at FD (statx, STATX_MNT_ID_UNIQUE): the key of the helper's records. The older
++// STATX_MNT_ID is reused by later mounts, and a record outlives a mount that left another way (until the next start),
++// so a reused id could name someone else's mount: without the unique id the helper refuses.
 +uint64_t mountId(int fd, bool *isMountRoot)
 +{
 +    struct statx sx;
-+    if (statx(fd, "", AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, STATX_MNT_ID_UNIQUE | STATX_MNT_ID, &sx) != 0 || !(sx.stx_mask & (STATX_MNT_ID_UNIQUE | STATX_MNT_ID))) {
++    if (statx(fd, "", AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, STATX_MNT_ID_UNIQUE, &sx) != 0) {
 +        die(BadTarget, "the target cannot be examined: " + std::string(strerror(errno)));
++    }
++    uint64_t id = 0;
++    if (!uniqueMountId(sx, &id)) {
++        die(NoUniqueId, "the kernel gives no unique mount id (statx STATX_MNT_ID_UNIQUE), which the helper's record of a mount needs");
 +    }
 +    if (isMountRoot) {
 +        *isMountRoot = (sx.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) && (sx.stx_attributes & STATX_ATTR_MOUNT_ROOT);
 +    }
-+    return sx.stx_mnt_id;
++    return id;
 +}
 +
 +bool isEmptyFolder(int pathFd)
@@ -328,16 +293,6 @@ index 0000000..2c430dc
 +        }
 +    }
 +    return line;
-+}
-+
-+bool validName(const std::string &n)
-+{
-+    for (char c : n) {
-+        if (!isalnum(uchar(c)) && c != '.' && c != '_' && c != '-' && c != '@' && c != '$' && c != ' ') {
-+            return false;
-+        }
-+    }
-+    return n.size() <= 256;
 +}
 +
 +int run(const std::vector<std::string> &argv, const std::vector<std::string> &env, int keepFd)
@@ -486,16 +441,29 @@ index 0000000..2c430dc
 +        die(MoveFailed, "the mount could not be moved onto the target: " + why);
 +    }
 +    const uint64_t id = mountId(tree, nullptr);
-+    close(tree);
 +    if (umount2(stage.c_str(), MNT_DETACH) != 0 || rmdir(stage.c_str()) != 0) {
 +        fprintf(stderr, "kio-mount-folder-admin: the staging folder %s stays: %s\n", stage.c_str(), strerror(errno));
 +    }
-+    const int rec = open(recordPath(id).c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
++    // the record is written, and checked, before success is reported: a mount without its record could never be
++    // unmounted by this program, so when the record cannot be written the mount is undone and the failure said
++    const std::string record = recordPath(id);
++    const std::string line = std::to_string(uid) + "\n";
++    const int rec = open(record.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
++    bool written = rec >= 0 && write(rec, line.data(), line.size()) == ssize_t(line.size());
++    const int why = errno;
 +    if (rec >= 0) {
-+        const std::string line = std::to_string(uid) + "\n";
-+        if (write(rec, line.data(), line.size()) < 0) { }
-+        close(rec);
++        written = fsync(rec) == 0 && written;
++        written = close(rec) == 0 && written;
 +    }
++    if (!written) {
++        unlink(record.c_str());
++        // the moved mount itself, by the descriptor of its tree: detached at once (no program has used it yet)
++        const std::string self = "/proc/self/fd/" + std::to_string(tree);
++        const bool undone = umount2(self.c_str(), MNT_DETACH) == 0;
++        die(RecordFailed, std::string("the record of the mount could not be written (") + strerror(why ? why : EIO) + "); "
++                + (undone ? "the mount was undone" : "the mount could not be undone either"));
++    }
++    close(tree);
 +    return 0;
 +}
 +
@@ -552,6 +520,170 @@ index 0000000..2c430dc
 +    }
 +    die(Usage, "usage: kio-mount-folder-admin mount nfs|cifs SOURCE TARGET | unmount TARGET");
 +}
+diff --git a/mountfolder/adminhelpercheck.h b/mountfolder/adminhelpercheck.h
+new file mode 100644
+index 0000000..60021c3
+--- /dev/null
++++ b/mountfolder/adminhelpercheck.h
+@@ -0,0 +1,88 @@
++/*
++    SPDX-License-Identifier: GPL-2.0-or-later
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++*/
++
++// The checks of kio-mount-folder-admin that need no root and no system call, apart so that a unit test can run them:
++// what a server's name, a path on a server and a Samba user or domain may hold, and the unique mount id.
++
++#pragma once
++
++#include <cctype>
++#include <cstdint>
++#include <string>
++#include <sys/stat.h>
++
++#ifndef STATX_MNT_ID_UNIQUE
++#define STATX_MNT_ID_UNIQUE 0x00004000U
++#endif
++
++namespace AdminHelperCheck
++{
++typedef unsigned char uchar;
++
++inline bool validHost(const std::string &h)
++{
++    if (h.empty() || h.size() > 253) {
++        return false;
++    }
++    if (h.front() == '[') { // an IPv6 address
++        if (h.back() != ']' || h.size() < 4) {
++            return false;
++        }
++        for (size_t i = 1; i + 1 < h.size(); ++i) {
++            if (!isxdigit(uchar(h[i])) && h[i] != ':' && h[i] != '.') {
++                return false;
++            }
++        }
++        return true;
++    }
++    if (h.front() == '-' || h.front() == '.') {
++        return false;
++    }
++    for (char c : h) {
++        if (!isalnum(uchar(c)) && c != '-' && c != '.') {
++            return false;
++        }
++    }
++    return true;
++}
++
++// a path on the server: from its root, nothing a mount program could read as an option or a second field
++inline bool validRemotePath(const std::string &p, bool mayBeEmpty)
++{
++    if (p.empty()) {
++        return mayBeEmpty;
++    }
++    if (p.front() != '/' || p.size() > 1024) {
++        return false;
++    }
++    for (char c : p) {
++        const auto u = uchar(c);
++        if (u < 0x20 || u == 0x7f || c == ',' || c == '\\') {
++            return false;
++        }
++    }
++    return true;
++}
++
++inline bool validName(const std::string &n)
++{
++    for (char c : n) {
++        if (!isalnum(uchar(c)) && c != '.' && c != '_' && c != '-' && c != '@' && c != '$' && c != ' ') {
++            return false;
++        }
++    }
++    return n.size() <= 256;
++}
++
++// The unique id statx answered, or false when the kernel did not give it (only the reusable STATX_MNT_ID, or nothing).
++inline bool uniqueMountId(const struct statx &sx, uint64_t *id)
++{
++    if (!(sx.stx_mask & STATX_MNT_ID_UNIQUE)) {
++        return false;
++    }
++    *id = sx.stx_mnt_id;
++    return true;
++}
++}
+diff --git a/mountfolder/adminhelpertest.cpp b/mountfolder/adminhelpertest.cpp
+new file mode 100644
+index 0000000..aaa0f27
+--- /dev/null
++++ b/mountfolder/adminhelpertest.cpp
+@@ -0,0 +1,64 @@
++/*
++    SPDX-License-Identifier: GPL-2.0-or-later
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++*/
++
++// The checks of kio-mount-folder-admin that run without root (adminhelpercheck.h). What needs root and a kernel (the
++// walk of the target, the mount, the move, the record) is proved by the guest's rows (tests/network-folder-mount).
++
++#include "adminhelpercheck.h"
++
++#include <QTest>
++
++using namespace AdminHelperCheck;
++
++class AdminHelperTest : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    void uniqueId()
++    {
++        struct statx sx = {};
++        uint64_t id = 7;
++        sx.stx_mnt_id = 2147485287;
++        sx.stx_mask = STATX_MNT_ID; // only the reusable id, as an older kernel answers
++        QVERIFY(!uniqueMountId(sx, &id));
++        QCOMPARE(id, uint64_t(7));
++        sx.stx_mask = 0; // nothing
++        QVERIFY(!uniqueMountId(sx, &id));
++        sx.stx_mask = STATX_MNT_ID_UNIQUE;
++        QVERIFY(uniqueMountId(sx, &id));
++        QCOMPARE(id, uint64_t(2147485287));
++    }
++    void hosts()
++    {
++        QVERIFY(validHost("fileserver"));
++        QVERIFY(validHost("nas.example.org"));
++        QVERIFY(validHost("[fe80::1]"));
++        QVERIFY(!validHost("fileserver,port=139"));
++        QVERIFY(!validHost("-o"));
++        QVERIFY(!validHost(""));
++        QVERIFY(!validHost("[fe80::1,x]"));
++    }
++    void paths()
++    {
++        QVERIFY(validRemotePath("/srv/nfs/shared", false));
++        QVERIFY(validRemotePath("", true));
++        QVERIFY(!validRemotePath("", false));
++        QVERIFY(!validRemotePath("/srv/nfs/shared,suid", false));
++        QVERIFY(!validRemotePath("/a\\b", false));
++        QVERIFY(!validRemotePath("/a\nb", false));
++        QVERIFY(!validRemotePath("relative", false));
++    }
++    void names()
++    {
++        QVERIFY(validName("person"));
++        QVERIFY(validName("John Smith"));
++        QVERIFY(!validName("person,uid=0"));
++        QVERIFY(!validName("WG\nx"));
++    }
++};
++
++QTEST_GUILESS_MAIN(AdminHelperTest)
++
++#include "adminhelpertest.moc"
 diff --git a/mountfolder/kio-mount-folder-admin@.service.in b/mountfolder/kio-mount-folder-admin@.service.in
 new file mode 100644
 index 0000000..95cd5b6
@@ -600,10 +732,10 @@ index 0000000..50cef95
 +WantedBy=graphical-session.target
 diff --git a/mountfolder/launcher.cpp b/mountfolder/launcher.cpp
 new file mode 100644
-index 0000000..269621a
+index 0000000..0749dcd
 --- /dev/null
 +++ b/mountfolder/launcher.cpp
-@@ -0,0 +1,597 @@
+@@ -0,0 +1,625 @@
 +/*
 +    SPDX-License-Identifier: GPL-2.0-or-later
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
@@ -636,6 +768,8 @@ index 0000000..269621a
 +#include <QDir>
 +#include <QElapsedTimer>
 +#include <QProcess>
++#include <QRegularExpression>
++#include <QSet>
 +#include <QThread>
 +#include <QTimer>
 +
@@ -943,6 +1077,12 @@ index 0000000..269621a
 +        // KIO's ftp worker logs in as "anonymous" when the address names nobody
 +        login = {QStringLiteral("anonymous"), QStringLiteral("anonymous@")};
 +    }
++    if (login.user.isEmpty() && MountFolder::kindOf(url) == MountFolder::Kind::Smb) {
++        // KIO reached an open share with no name; rclone with no name logs in as the person's own account name, which a
++        // server that knows that name refuses ("The attempted logon is invalid"), so it asks as "guest" (measured: the
++        // guest's open share listed as guest and as anonymous, refused with no name)
++        login.user = QStringLiteral("guest");
++    }
 +    MountFolder::setUser(*remote, login.user);
 +    const QByteArray config = MountFolder::configText(*remote, login.password.isEmpty() ? QString() : obscured(login.password));
 +    if (config.isEmpty()) {
@@ -1023,6 +1163,7 @@ index 0000000..269621a
 +    QDateTime lastErrorTime;
 +    uint notification = 0;
 +    bool watchingWaiting = false;
++    QSet<QString> refusedFiles;
 +    QTimer waitingCheck;
 +    waitingCheck.setInterval(10000);
 +    QObject::connect(&waitingCheck, &QTimer::timeout, &app, [&] {
@@ -1044,6 +1185,21 @@ index 0000000..269621a
 +            fprintf(stderr, "%s\n", qPrintable(line));
 +            lastLine = line;
 +            if (!line.contains(QLatin1String("ERROR"))) {
++                continue;
++            }
++            // a server that answers and refuses a file saved there (a read-only share, a folder the person may not write
++            // in): the save went into rclone's cache and can never be sent, which is said once per file (measured on
++            // the guest's open share: "Failed to copy: ... permission denied")
++            static const QRegularExpression refusedUpload(
++                QStringLiteral("ERROR : (.+?): (?:Failed to copy|vfs cache: failed to upload).*?(permission denied|access denied|read-only file system|operation not permitted)"),
++                QRegularExpression::CaseInsensitiveOption);
++            if (const auto m = refusedUpload.match(line); m.hasMatch()) {
++                if (!refusedFiles.contains(m.captured(1))) {
++                    refusedFiles.insert(m.captured(1));
++                    tellPerson(xi18nc("@info",
++                                      "<filename>%1</filename> does not let you save <filename>%2</filename> there (%3). The file stays on this computer, in <filename>%4</filename>, and is not sent.",
++                                      shown, m.captured(1), m.captured(2), MountFolder::cacheDir(entry)));
++                }
 +                continue;
 +            }
 +            const QDateTime now = QDateTime::currentDateTimeUtc();
@@ -1097,6 +1253,10 @@ index 0000000..269621a
 +        return xi18nc("@info", "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted.", mountPoint);
 +    case 14:
 +        return xi18nc("@info", "<filename>%1</filename> is already a mount point.", mountPoint);
++    case 15:
++        return xi18nc("@info", "This computer's kernel cannot name a mount uniquely, which the safe unmount of a mount by the system needs, so <filename>%1</filename> was not mounted.", shown);
++    case 22:
++        return xi18nc("@info", "<filename>%1</filename> was mounted, but the system could not keep its record of the mount, without which it could not unmount it again; so the mount was undone. %2", shown, detail);
 +    default:
 +        return xi18nc("@info", "The kernel could not mount <filename>%1</filename>: %2", shown, detail);
 +    }
@@ -2464,12 +2624,12 @@ index 0000000..af6850a
 +QTEST_GUILESS_MAIN(MountFolderTest)
 +
 +#include "mountfoldertest.moc"
-diff --git a/mountfolder/org.kde.kio.mountfolder.admin.policy.in b/mountfolder/org.kde.kio.mountfolder.admin.policy.in
+diff --git a/mountfolder/org.sparkylinux.sparkystereo.mountfolder.admin.policy.in b/mountfolder/org.sparkylinux.sparkystereo.mountfolder.admin.policy.in
 new file mode 100644
-index 0000000..4fb2c68
+index 0000000..5b17b16
 --- /dev/null
-+++ b/mountfolder/org.kde.kio.mountfolder.admin.policy.in
-@@ -0,0 +1,42 @@
++++ b/mountfolder/org.sparkylinux.sparkystereo.mountfolder.admin.policy.in
+@@ -0,0 +1,43 @@
 +<?xml version="1.0" encoding="UTF-8"?>
 +<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
 + "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
@@ -2477,13 +2637,14 @@ index 0000000..4fb2c68
 +SPDX-License-Identifier: BSD-3-Clause
 +SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 +"Mount this folder..." by the kernel (NFS, and Samba when the person chooses it): the administrator's password every
-+time (auth_admin, not auth_admin_keep), only from an active local session.
++time (auth_admin, not auth_admin_keep), only from an active local session. The edition's own action and vendor (Sparky
++Stereo OS adds this action to kio-extras; KDE does not ship it), in the family of the edition's other actions.
 +-->
 +<policyconfig>
-+  <vendor>KDE</vendor>
-+  <vendor_url>https://kde.org</vendor_url>
++  <vendor>Sparky Stereo OS</vendor>
++  <vendor_url>https://sparkylinux.org</vendor_url>
 +  <icon_name>folder-remote</icon_name>
-+  <action id="org.kde.kio.mountfolder.admin">
++  <action id="org.sparkylinux.sparkystereo.mountfolder.admin">
 +    <description>Mount or unmount a network folder by the kernel</description>
 +    <description xml:lang="pt_BR">Montar ou desmontar uma pasta de rede pelo kernel</description>
 +    <description xml:lang="es">Montar o desmontar una carpeta de red mediante el núcleo</description>

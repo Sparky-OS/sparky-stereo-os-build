@@ -54,7 +54,7 @@ DEBIAN_FRONTEND=noninteractive apt-get -y -q install --no-install-recommends \
   polkit-kde-agent-1 xwayland breeze fonts-noto-core fonts-noto-cjk mesa-utils libegl-mesa0 libgl1-mesa-dri \
   kwalletmanager kwallet6 libpam-kwallet5 sparky-stereo-wallet-session sparky-stereo-problems kdenetwork-filesharing \
   smb4k cifs-utils sshfs nfs-common davfs2 rclone smbclient \
-  samba openssh-server nfs-kernel-server vsftpd rpcbind pkexec openssl \
+  samba openssh-server nfs-kernel-server vsftpd rpcbind pkexec openssl gdb \
   >/var/tmp/apt.log 2>&1 || { tail -40 /var/tmp/apt.log; exit 1; }
 rm -f /etc/apt/sources.list.d/sparky-stereo.sources
 for l in en_US pl_PL pt_BR fr_FR de_DE es_ES ja_JP ko_KR zh_CN zh_TW; do localedef -i "$l" -f UTF-8 "$l.UTF-8"; done

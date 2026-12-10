@@ -1,6 +1,6 @@
 # "Mount this folder…" on every network folder Dolphin shows (queue row 681)
 
-kio-extras 4:26.08.3-1+stereo3d4+lc1, from the published +stereo3d2+lc1 (the newest generation on 2026-12-10: published in round r1208a; +stereo3d3, milestone 1's Samba-only build, was staged and never published, and this one generation carries all of it).
+kio-extras 4:26.08.3-1+stereo3d5+lc1, from the published +stereo3d2+lc1 (the newest generation on 2026-12-10: published in round r1208a; +stereo3d3 and +stereo3d4, the staged builds of milestone 1 and continuation 1, were never published, and this one generation carries all of them).
 
 A right-click on a network folder offers "Mount this folder…"; the dialog proposes `~/Network/<name>` (created when missing) and "Mount again at login". Samba, SFTP, WebDAV and FTP are mounted there by rclone without the administrator; NFS, and Samba when the person picks "Faster, needs the administrator", are mounted by the kernel after the administrator's password (polkit, `auth_admin`). Every program then opens the folder as a local folder; Places lists it; "Unmount" on the network folder or on the mount folder takes it away. A fish folder, and any other kind with no safe mounter, says why it cannot be mounted.
 
@@ -15,7 +15,7 @@ A right-click on a network folder offers "Mount this folder…"; the dialog prop
 
 ## Files
 
-- `patches/kio-extras-mount-this-folder.patch`: the code (kio-extras' `mountfolder/`: the KFileItemAction plugin and its dialog, the launcher `kio-mount-folder`, the user units `kio-mount-folder@.service` and `kio-mount-folder-admin@.service`, the administrator's helper `kio-mount-folder-admin` with its polkit action `org.kde.kio.mountfolder.admin`, a unit test); development history on the lane's kio-extras branch `order681`. `make-patches.sh KIO_EXTRAS_TREE` writes both patches from that branch.
+- `patches/kio-extras-mount-this-folder.patch`: the code (kio-extras' `mountfolder/`: the KFileItemAction plugin and its dialog, the launcher `kio-mount-folder`, the user units `kio-mount-folder@.service` and `kio-mount-folder-admin@.service`, the administrator's helper `kio-mount-folder-admin` with its polkit action `org.sparkylinux.sparkystereo.mountfolder.admin`, a unit test); development history on the lane's kio-extras branch `order681`. `make-patches.sh KIO_EXTRAS_TREE` writes both patches from that branch.
 - `patches/kio-extras-mount-this-folder.po.patch` (a copy of `../../translations/kio-extras-mount-this-folder.po.patch`): the catalogue `kio-extras_mountfolder` in pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW, made by `translations.py` from the template of the sources (`msgfmt -c --check-format` passes for all nine).
 - `overlay/control`: the published control with `rclone, fuse3, pkexec, cifs-utils, nfs-common` added to kio-extras' Depends.
 - `overlay/kio-extras.install`: the published install file with `usr/share/polkit-1/actions/` added (the helper's polkit action).

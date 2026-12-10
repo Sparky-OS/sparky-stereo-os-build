@@ -18,7 +18,7 @@ export SOURCE_DATE_EPOCH
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 PUBLISHED_VERSION=$(sed -n 's/^Version: //p' "$DSC")
 [ "${PUBLISHED_VERSION#*:}" = '26.08.3-1+stereo3d2+lc1' ] || { echo "kio-extras: the successor is made from +stereo3d2+lc1, not $PUBLISHED_VERSION" >&2; exit 2; }
-NEXT=4:26.08.3-1+stereo3d4
+NEXT=4:26.08.3-1+stereo3d5
 PATCHES=(kio-extras-mount-this-folder.patch kio-extras-mount-this-folder.po.patch)
 W=$(mktemp -d "${TMPDIR:-/tmp}/mount-this-folder-681-XXXXXX")
 trap 'rm -rf "$W"' EXIT

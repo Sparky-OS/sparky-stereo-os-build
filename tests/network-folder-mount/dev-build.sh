@@ -40,7 +40,7 @@ docker run --name mf681-devbuild --pull=never --ulimit core=1 --cpus 4 --network
 	-v "$out":/w mf681-build:forky bash -c '
 set -euo pipefail
 cmake -S /w/src -B /w/build -G Ninja -DBUILD_TESTING=ON -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=RelWithDebInfo >/w/cmake.log 2>&1 || { tail -30 /w/cmake.log; exit 1; }
-ninja -C /w/build -j4 mountfolderplugin kio-mount-folder kio-mount-folder-admin mountfoldertest >/w/ninja.log 2>&1 || { grep -B2 -A12 "error" /w/ninja.log | head -60; exit 1; }
-cd /w/build && ./bin/mountfoldertest 2>&1 | tail -4' || rc=$?
+ninja -C /w/build -j4 mountfolderplugin kio-mount-folder kio-mount-folder-admin mountfoldertest adminhelpertest >/w/ninja.log 2>&1 || { grep -B2 -A12 "error" /w/ninja.log | head -60; exit 1; }
+cd /w/build && ./bin/mountfoldertest 2>&1 | tail -2 && ./bin/adminhelpertest 2>&1 | tail -2' || rc=$?
 note_id mf681-devbuild; docker rm mf681-devbuild >/dev/null
 exit $rc
