@@ -1,0 +1,26 @@
+"Mount this folder…" on every network folder Dolphin shows, and "Unmount" on
+a mounted one (queue row 681): a KFileItemAction plugin with its dialog (the
+mount point proposed under ~/Network and created when missing, "Mount again at
+login"). Samba, SFTP, WebDAV and FTP are mounted by rclone at the chosen
+folder through the user unit kio-mount-folder@.service, which reaches the
+folder through KIO, takes the password through KIO's password server (KDE
+Wallet; KIO's own dialog asks when the wallet has none) and gives it to rclone
+in a configuration read from a pipe; an SFTP key the person's agent holds is
+used through the agent. A sleeping NAS is waited for; a server that does not
+answer is said; files saved meanwhile wait in rclone's cache and are sent when
+it answers or at the next mount, and their sending is said; a file a server
+refuses to keep is said with where it stays. An open Samba share is asked as
+guest.
+
+NFS, and Samba when the person chooses "Faster, needs the administrator", are
+mounted by the kernel through kio-mount-folder-admin, run by pkexec with the
+edition's polkit action org.sparkylinux.sparkystereo.mountfolder.admin (the
+administrator's password every time, active sessions only): it checks the
+source, the target folder (the caller's own, empty, no symbolic link) and its
+own fixed options, mounts at a folder only root reaches and moves the mount
+onto the checked folder by its descriptor; its record of the mount, keyed by
+the kernel's unique mount id, is written before it reports success, or the
+mount is undone and said; Samba's password travels by mount.cifs's PASSWD_FD. A fish
+folder, and any other kind with no safe mounter, says so and mounts nothing.
+New Depends: rclone, fuse3, pkexec, cifs-utils, nfs-common. Translations in
+the nine languages the edition adds (catalogue kio-extras_mountfolder).

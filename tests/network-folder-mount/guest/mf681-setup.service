@@ -1,0 +1,12 @@
+[Unit]
+Description=Row 681: shared folders, the person's password, the file servers in namespace srv, the command channel
+After=systemd-modules-load.service local-fs.target dbus.service
+Before=display-manager.service
+[Service]
+Type=simple
+ExecStartPre=/usr/local/sbin/mf681-mounts
+ExecStart=/usr/local/sbin/mf681-setup
+StandardOutput=journal+console
+StandardError=journal+console
+[Install]
+WantedBy=multi-user.target

@@ -38,6 +38,8 @@ Upstream, the same strings go to each language's KDE translation team once the f
 [ORDER 46 infrastructure recipes and source versions](../packages/catalogue-rebuilds/order46b.md) identify the recipient builds for the order46b overlays.
 - `freecad-3d-view-stereo.ts.patch` (row 50, step 5): FreeCAD's stereo 3D view, its twelve sentences (View, Stereo, Enable 3D and 3D Display Settings with their tooltips, the seven sentences told in the report view, and the Python API's refusal of the program's own stereo outputs) in Polish, Brazilian Portuguese, French, German, Spanish (es-ES and es-AR), Japanese, Korean and Chinese (Simplified and Traditional), added to FreeCAD's own `src/Gui/Language/FreeCAD_*.ts` catalogues, which its build compiles into the GUI library. The seven told sentences are OpenSCAD's (`openscad-3d-view-stereo.po.patch`) word for word; the menu entries follow the edition's "Enable 3D" and "3D display settings..." with FreeCAD's accelerators. Every catalogue is well-formed XML and compiles with lrelease. A first draft with AI assistance, pending review by native speakers. Carried last in freecad's series by `sparky-os/packages/freecad/build.sh`; code half is that recipe's `patches/0001-*`.
 
+- `kio-extras-mount-this-folder.po.patch` (queue row 681): the 70 sentences of "Mount this folder…" (the right-click entries, the dialog with its two Samba routes, the fish notice, the launcher's status texts, errors and notifications, the administrator helper's refusals) in pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW, as new catalogues `po/<lang>/kio-extras_mountfolder.po` of kio-extras; made by `sparky-os/packages/mount-this-folder-681/translations.py`; code half is that recipe's `patches/kio-extras-mount-this-folder.patch`. Every catalog passes `msgfmt -c --check-format`. A first draft with AI assistance, pending review by native speakers (pt_BR for Daniel's). Carried last in kio-extras' series by that recipe.
+
 ## Which package carries each patch (ORDER 391)
 
 A patch ships only when a build names it last in the package's `debian/patches/series` (dpkg-source(1): the series "lists all patches that have to be applied"; a patch no series names never ships).
@@ -58,6 +60,7 @@ Six of these patches were made "for the next package" and no build applied them.
 | `powerdevil-graphics-link.po.patch` | powerdevil | 4:6.7.4-1+stereo3d2 (with the code half graphics-page-link.patch) |
 | `vlc-spatial-video.po.patch` | vlc (binary vlc-stereo) | 3.0.24-1+stereo3d16, already: debian/patches/vlc-spatial-video-translations.patch, catalogues in /usr/share/vlc-stereo/locale |
 | `kf6-kio-gpu-launch.po.patch` | kf6-kio | 6.30.0-1+stereo3d9 |
+| `kio-extras-mount-this-folder.po.patch` | kio-extras | 4:26.08.3-1+stereo3d5 (with the code half kio-extras-mount-this-folder.patch) |
 | `dragon-3d-video.po.patch` | dragon | 4:26.04.0-1+stereo3d7 |
 | `plasma-desktop-tablet-mode-panels.po.patch` | plasma-desktop | 4:6.7.4-1+stereo3d4 |
 | `kwin-keyboard-tablet-mode-only.po.patch` | kwin | 4:6.7.4-2+stereo3d57 |
