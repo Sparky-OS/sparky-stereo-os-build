@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 681: builds kio-extras 4:26.08.3-1+stereo3d3+lc1, which adds "Mount this folder…" for Samba
-# shares, through Lean Code with the link and start gate (../depth-source/build.sh), after ../kio-extras-thumbnails-642/round.sh:
+# Sparky Stereo OS, queue row 681: builds kio-extras 4:26.08.3-1+stereo3d4+lc1, which adds "Mount this folder…" on every
+# network folder Dolphin shows, through Lean Code with the link and start gate (../depth-source/build.sh), after ../kio-extras-thumbnails-642/round.sh:
 #   1. kio-extras (next-source.sh from the published +stereo3d2+lc1), built against the published stereo layer
 # Usage: round.sh WORK PUBLISHED_TREE ARCHIVE_DIR [STEP...]
 #   WORK: the round's folder; a step that left its .done file is not run again

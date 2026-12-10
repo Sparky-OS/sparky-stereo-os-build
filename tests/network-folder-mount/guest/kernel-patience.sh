@@ -14,11 +14,11 @@ for o in "$@"; do
 	if [ $kind = nfs ]; then out=$(mount.nfs $src $t -o "$opts" 2>&1); else out=$(PASSWD_FD=3 USER=person mount.cifs $src $t -o "$opts" 2>&1 3</secrets/smb); fi
 	rc=$?; echo "$(now) $kind $o: mount rc=$rc $(secs "$t0")s ${out:0:80}"
 	[ $rc -eq 0 ] || continue
-	asleep; t0=$(date +%s.%N); out=$(timeout 200 cat $t/readme.txt 2>&1); echo "$(now) $kind $o: read after asleep rc=$? $(secs "$t0")s ${out:0:40}"
+	asleep; t0=$(date +%s.%N); out=$(timeout 200 cat $t/readme.txt 2>&1); rc=$?; echo "$(now) $kind $o: read after asleep rc=$rc $(secs "$t0")s ${out:0:40}"
 	ip netns exec srv nft add table inet mf681away && ip netns exec srv nft add chain inet mf681away incoming '{ type filter hook input priority 0; policy drop; }'
 	for f in Projects/eight-mebibytes.bin readme.txt; do
-		t0=$(date +%s.%N); out=$(timeout 200 dd if=$t/$f of=/dev/null bs=64k count=1 skip=$((RANDOM % 100)) 2>&1); echo "$(now) $kind $o: read while away rc=$? $(secs "$t0")s ${out:0:60}" | tr '\n' ' '; echo
-		t0=$(date +%s.%N); out=$(timeout 200 ls $t/Projects/2026 2>&1); echo "$(now) $kind $o: listing while away rc=$? $(secs "$t0")s ${out:0:60}"
+		t0=$(date +%s.%N); out=$(timeout 200 dd if=$t/$f of=/dev/null bs=64k count=1 skip=$((RANDOM % 100)) 2>&1); rc=$?; echo "$(now) $kind $o: read while away rc=$rc $(secs "$t0")s ${out:0:60}" | tr '\n' ' '; echo
+		t0=$(date +%s.%N); out=$(timeout 200 ls $t/Projects/2026 2>&1); rc=$?; echo "$(now) $kind $o: listing while away rc=$rc $(secs "$t0")s ${out:0:60}"
 	done
 	ip netns exec srv nft delete table inet mf681away
 	sleep 5; t0=$(date +%s.%N); umount $t; echo "$(now) $kind $o: unmount rc=$? $(secs "$t0")s"

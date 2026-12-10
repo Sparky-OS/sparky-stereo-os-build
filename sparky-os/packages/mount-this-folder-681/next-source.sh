@@ -1,8 +1,8 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/10
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, queue row 681: the next +lc1 source of kio-extras, which adds "Mount this folder…" for Samba shares
-# (this folder's code patch and translations patch) and Depends on rclone and fuse3 (overlay/control), after the way of
+# Sparky Stereo OS, queue row 681: the next +lc1 source of kio-extras, which adds "Mount this folder…" on every network folder
+# (this folder's code patch and translations patch) and Depends on rclone, fuse3, pkexec, cifs-utils and nfs-common (overlay/control), after the way of
 # ../kio-extras-thumbnails-642/next-source.sh: the published +lc1 source unpacked; this folder's patches appended to its
 # series; overlay/control in place of debian/control; the plain entry, then the Lean Code entry, on top of the
 # published history (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix.

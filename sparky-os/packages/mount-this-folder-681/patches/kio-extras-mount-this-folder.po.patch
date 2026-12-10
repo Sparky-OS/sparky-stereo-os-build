@@ -7,7 +7,7 @@ Last-Update: 2026-12-10
 ---
 --- /dev/null
 +++ b/po/pl/kio-extras_mountfolder.po
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,419 @@
 +# Sparky Stereo OS: "Mount this folder..." in kio-extras (queue row 681).
 +# A first draft with AI assistance, pending review by native speakers.
 +msgid ""
@@ -22,229 +22,406 @@ Last-Update: 2026-12-10
 +"Content-Transfer-Encoding: 8bit\n"
 +"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 +
-+#: launcher.cpp:77
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folders"
 +msgstr "Katalogi sieciowe"
 +
-+#: launcher.cpp:123
-+#, kde-format
-+msgctxt "@info"
-+msgid "No network folder is set to be mounted at %1."
-+msgstr "Żaden katalog sieciowy nie jest ustawiony do zamontowania w %1."
-+
-+#: launcher.cpp:129
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is not a kind of network folder that can be mounted yet."
-+msgstr "%1 to rodzaj katalogu sieciowego, którego nie można jeszcze zamontować."
-+
-+#: launcher.cpp:136
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is already a mount point."
-+msgstr "%1 jest już punktem montowania."
-+
-+#: launcher.cpp:139
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder %1 could not be created."
-+msgstr "Nie można utworzyć katalogu %1."
-+
-+#: launcher.cpp:141
-+#, kde-format
-+msgctxt "@info"
-+msgid "Connecting to %1"
-+msgstr "Łączenie z %1"
-+
-+#: launcher.cpp:152
-+#, kde-kuit-format
-+msgctxt "@info"
-+msgid "Please enter the user name and password for <filename>%1</filename>."
-+msgstr "Podaj nazwę użytkownika i hasło do <filename>%1</filename>."
-+
-+#: launcher.cpp:168
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: %2"
-+msgstr "Nie można połączyć się z %1: %2"
-+
-+#: launcher.cpp:170
-+#, kde-format
-+msgctxt "@info"
-+msgid "Waiting for the password of %1"
-+msgstr "Oczekiwanie na hasło do %1"
-+
-+#: launcher.cpp:173
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: no password was given."
-+msgstr "Nie można połączyć się z %1: nie podano hasła."
-+
-+#: launcher.cpp:204 launcher.cpp:225
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not be started: %1"
-+msgstr "Nie można uruchomić programu rclone, który montuje katalog: %1"
-+
-+#: launcher.cpp:211
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not take the password."
-+msgstr "Program rclone, który montuje katalog, nie mógł przyjąć hasła."
-+
-+#: launcher.cpp:234 launcher.cpp:287
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone stopped: %1"
-+msgstr "Program rclone zatrzymał się: %1"
-+
-+#: launcher.cpp:239
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder did not appear at %1 within 30 seconds."
-+msgstr "Katalog nie pojawił się w %1 w ciągu 30 sekund."
-+
-+#: launcher.cpp:247
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 was mounted but could not be read: %2"
-+msgstr "Katalog %1 został zamontowany, ale nie można go odczytać: %2"
-+
-+#: launcher.cpp:250
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is mounted at %2"
-+msgstr "%1 jest zamontowany w %2"
-+
-+#: launcher.cpp:272 launcher.cpp:288
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folder"
 +msgstr "Katalog sieciowy"
 +
-+#: launcher.cpp:273
++#: launcher.cpp:184
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer"
++msgstr "Oczekiwanie na odpowiedź %1"
++
++#: launcher.cpp:185
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2"
-+msgstr "Katalog sieciowy w <filename>%1</filename> nie odpowiada, więc jego plików nie można otwierać ani zapisywać, dopóki znowu nie odpowie.<nl/>%2"
++msgid "<filename>%1</filename> is not mounted yet because <filename>%2</filename> does not answer. It will be mounted when it answers."
++msgstr "<filename>%1</filename> nie jest jeszcze zamontowany, bo <filename>%2</filename> nie odpowiada. Zostanie zamontowany, gdy odpowie."
 +
-+#: launcher.cpp:285
++#: launcher.cpp:222
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Please enter the user name and password for <filename>%1</filename>."
++msgstr "Podaj nazwę użytkownika i hasło do <filename>%1</filename>."
++
++#: launcher.cpp:240 launcher.cpp:274
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: %2"
++msgstr "Nie można połączyć się z %1: %2"
++
++#: launcher.cpp:242
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the password of %1"
++msgstr "Oczekiwanie na hasło do %1"
++
++#: launcher.cpp:245
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: no password was given."
++msgstr "Nie można połączyć się z %1: nie podano hasła."
++
++#: launcher.cpp:253
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for KDE Wallet to be opened"
++msgstr "Oczekiwanie na otwarcie Portfela KDE"
++
++#: launcher.cpp:260
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> asks a question that only a window can answer, such as whether to trust the server's key. Open it once in Dolphin, answer there, and mount it again."
++msgstr "<filename>%1</filename> zadaje pytanie, na które może odpowiedzieć tylko okno, na przykład czy ufać kluczowi serwera. Otwórz go raz w Dolphinie, odpowiedz tam i zamontuj ponownie."
++
++#: launcher.cpp:277
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer. A server that was asleep can take a minute to wake up."
++msgstr "Oczekiwanie na odpowiedź %1. Uśpiony serwer może potrzebować minuty, aby się obudzić."
++
++#: launcher.cpp:282
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer: %2"
++msgstr "%1 nie odpowiada: %2"
++
++#: launcher.cpp:299 launcher.cpp:360
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not be started: %1"
++msgstr "Nie można uruchomić programu rclone, który montuje katalog: %1"
++
++#: launcher.cpp:306
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not take the password."
++msgstr "Program rclone, który montuje katalog, nie mógł przyjąć hasła."
++
++#: launcher.cpp:317
++#, kde-format
++msgctxt "@info"
++msgid "%1 is not a kind of network folder that rclone mounts."
++msgstr "%1 to rodzaj katalogu sieciowego, którego rclone nie montuje."
++
++#: launcher.cpp:324 launcher.cpp:510
++#, kde-format
++msgctxt "@info"
++msgid "%1 is already a mount point."
++msgstr "%1 jest już punktem montowania."
++
++#: launcher.cpp:327 launcher.cpp:513
++#, kde-format
++msgctxt "@info"
++msgid "The folder %1 could not be created."
++msgstr "Nie można utworzyć katalogu %1."
++
++#: launcher.cpp:329 launcher.cpp:519 launcher.cpp:537
++#, kde-format
++msgctxt "@info"
++msgid "Connecting to %1"
++msgstr "Łączenie z %1"
++
++#: launcher.cpp:333
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The key of <filename>%1</filename> is not in this computer's list of known servers, so its identity cannot be checked. Open the folder in Dolphin once, accept the key it shows, and mount it again."
++msgstr "Klucza <filename>%1</filename> nie ma na liście znanych serwerów tego komputera, więc nie da się sprawdzić jego tożsamości. Otwórz raz katalog w Dolphinie, zaakceptuj pokazany klucz i zamontuj go ponownie."
++
++#: launcher.cpp:343
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: the user name has a line break."
++msgstr "Nie udało się połączyć z %1: nazwa użytkownika zawiera podział wiersza."
++
++#: launcher.cpp:371 launcher.cpp:468
++#, kde-format
++msgctxt "@info"
++msgid "rclone stopped: %1"
++msgstr "Program rclone zatrzymał się: %1"
++
++#: launcher.cpp:376
++#, kde-format
++msgctxt "@info"
++msgid "The folder did not appear at %1 within a minute."
++msgstr "Katalog nie pojawił się w %1 w ciągu minuty."
++
++#: launcher.cpp:384 launcher.cpp:569
++#, kde-format
++msgctxt "@info"
++msgid "%1 was mounted but could not be read: %2"
++msgstr "Katalog %1 został zamontowany, ale nie można go odczytać: %2"
++
++#: launcher.cpp:387 launcher.cpp:506 launcher.cpp:571
++#, kde-format
++msgctxt "@info"
++msgid "%1 is mounted at %2"
++msgstr "%1 jest zamontowany w %2"
++
++#: launcher.cpp:426
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> answers again, and the files saved while it did not answer have been sent to it."
++msgstr "<filename>%1</filename> znowu odpowiada, a pliki zapisane, gdy nie odpowiadał, zostały do niego wysłane."
++
++#: launcher.cpp:448
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> does not answer. Its files cannot be opened until it answers again.<nl/>A file saved in <filename>%2</filename> meanwhile is kept on this computer and sent when it answers, or the next time the folder is mounted. A save that cannot be kept ends with an error in the program that saves it."
++msgstr "<filename>%1</filename> nie odpowiada. Jego plików nie można otworzyć, dopóki znowu nie odpowie.<nl/>Plik zapisany w tym czasie w <filename>%2</filename> zostaje na tym komputerze i jest wysyłany, gdy serwer odpowie, albo przy następnym zamontowaniu katalogu. Zapis, którego nie da się zachować, kończy się błędem w programie, który zapisuje."
++
++#: launcher.cpp:466
 +#, kde-format
 +msgctxt "@info"
 +msgid "rclone ended without a message."
 +msgstr "Program rclone zakończył działanie bez komunikatu."
 +
-+#: launcher.cpp:288
++#: launcher.cpp:469
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is no longer mounted: %2"
 +msgstr "<filename>%1</filename> nie jest już zamontowany: %2"
 +
-+#: mountfolderplugin.cpp:147
-+#, kde-format
-+msgctxt "@title:window"
-+msgid "Mount this folder"
-+msgstr "Zamontuj ten katalog"
-+
-+#: mountfolderplugin.cpp:155
++#: launcher.cpp:480
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "Mount <filename>%1</filename> as a folder that every program can open."
-+msgstr "Zamontuj <filename>%1</filename> jako katalog, który może otworzyć każdy program."
++msgid "The administrator's password was not given, so <filename>%1</filename> was not mounted."
++msgstr "Nie podano hasła administratora, więc <filename>%1</filename> nie został zamontowany."
 +
-+#: mountfolderplugin.cpp:161
-+#, kde-format
-+msgctxt "@label:chooser"
-+msgid "Mount point:"
-+msgstr "Punkt montowania:"
-+
-+#: mountfolderplugin.cpp:164
-+#, kde-format
-+msgctxt "@option:check"
-+msgid "Mount again at login"
-+msgstr "Zamontuj ponownie po zalogowaniu"
-+
-+#: mountfolderplugin.cpp:169
-+#, kde-format
-+msgctxt "@action:button"
-+msgid "Mount"
-+msgstr "Zamontuj"
-+
-+#: mountfolderplugin.cpp:187
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder will be created."
-+msgstr "Katalog zostanie utworzony."
-+
-+#: mountfolderplugin.cpp:205
-+#, kde-format
-+msgctxt "@info"
-+msgid "Mounting…"
-+msgstr "Montowanie…"
-+
-+#: mountfolderplugin.cpp:214
-+#, kde-format
-+msgctxt "@info"
-+msgid "Choose a folder on this computer as the mount point."
-+msgstr "Wybierz katalog na tym komputerze jako punkt montowania."
-+
-+#: mountfolderplugin.cpp:218
++#: launcher.cpp:483
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "<filename>%1</filename> is already a mount point."
-+msgstr "<filename>%1</filename> jest już punktem montowania."
++msgid "The helper that mounts by the kernel could not run: %1"
++msgstr "Nie udało się uruchomić programu pomocniczego, który montuje przez jądro: %1"
 +
-+#: mountfolderplugin.cpp:223
++#: launcher.cpp:485
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The address <filename>%1</filename> has a character the kernel's mount cannot take safely (a comma or a backslash), so it was not mounted."
++msgstr "Adres <filename>%1</filename> zawiera znak, którego montowanie przez jądro nie przyjmie bezpiecznie (przecinek lub ukośnik wsteczny), więc nie został zamontowany."
++
++#: launcher.cpp:487
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it must be a folder reached without symbolic links."
++msgstr "<filename>%1</filename> nie może być punktem montowania: musi to być katalog osiągany bez dowiązań symbolicznych."
++
++#: launcher.cpp:489
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it is not your own folder."
++msgstr "<filename>%1</filename> nie może być punktem montowania: to nie jest Twój katalog."
++
++#: launcher.cpp:491 mountfolderplugin.cpp:267
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted."
 +msgstr "<filename>%1</filename> nie jest pusty. Punkt montowania musi być pustym katalogiem, aby nic w nim nie zostało ukryte, gdy katalog sieciowy jest zamontowany."
 +
-+#: mountfolderplugin.cpp:227
++#: launcher.cpp:493 mountfolderplugin.cpp:262
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> is already a mount point."
++msgstr "<filename>%1</filename> jest już punktem montowania."
++
++#: launcher.cpp:495
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The kernel could not mount <filename>%1</filename>: %2"
++msgstr "Jądro nie mogło zamontować <filename>%1</filename>: %2"
++
++#: launcher.cpp:525
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer."
++msgstr "%1 nie odpowiada."
++
++#: launcher.cpp:535
++#, kde-format
++msgctxt "@info"
++msgid "%1 uses another port than Samba's own, which the kernel's mount is not given."
++msgstr "%1 używa innego portu niż port Samby, a montowanie przez jądro go nie otrzymuje."
++
++#: launcher.cpp:550
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the administrator's password"
++msgstr "Oczekiwanie na hasło administratora"
++
++#: launcher.cpp:589
++#, kde-format
++msgctxt "@info"
++msgid "No network folder is set to be mounted at %1."
++msgstr "Żaden katalog sieciowy nie jest ustawiony do zamontowania w %1."
++
++#: mountfolder.cpp:184
++#, kde-kuit-format
++msgctxt "@info"
++msgid "A fish folder is reached by running commands in a shell on the other computer, and no program on this computer can turn that into a folder for every program without freezing the file manager while the computer does not answer. So it cannot be mounted.<nl/>If the other computer offers SFTP, which it usually does, open the same folder as <filename>%1</filename> and mount that."
++msgstr "Do katalogu fish dociera się, uruchamiając polecenia w powłoce na drugim komputerze, a żaden program na tym komputerze nie zamieni tego w katalog dla wszystkich programów bez zamrażania menedżera plików, gdy tamten komputer nie odpowiada. Dlatego nie można go zamontować.<nl/>Jeśli drugi komputer oferuje SFTP, co zwykle robi, otwórz ten sam katalog jako <filename>%1</filename> i zamontuj go."
++
++#: mountfolder.cpp:189
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Folders reached through %1 cannot be mounted: no program on this computer mounts them as a folder that every program can open."
++msgstr "Katalogów osiąganych przez %1 nie można zamontować: żaden program na tym komputerze nie montuje ich jako katalogu, który może otworzyć każdy program."
++
++#: mountfolderplugin.cpp:159 mountfolderplugin.cpp:408
++#, kde-format
++msgctxt "@title:window"
++msgid "Mount this folder"
++msgstr "Zamontuj ten katalog"
++
++#: mountfolderplugin.cpp:167
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Mount <filename>%1</filename> as a folder that every program can open."
++msgstr "Zamontuj <filename>%1</filename> jako katalog, który może otworzyć każdy program."
++
++#: mountfolderplugin.cpp:174
++#, kde-format
++msgctxt "@option:radio"
++msgid "Without the administrator's password"
++msgstr "Bez hasła administratora"
++
++#: mountfolderplugin.cpp:176
++#, kde-format
++msgctxt "@info"
++msgid "A server that stops answering never freezes the file manager or the desktop."
++msgstr "Serwer, który przestaje odpowiadać, nigdy nie zamraża menedżera plików ani pulpitu."
++
++#: mountfolderplugin.cpp:177
++#, kde-format
++msgctxt "@option:radio"
++msgid "Faster, needs the administrator"
++msgstr "Szybciej, wymaga administratora"
++
++#: mountfolderplugin.cpp:178
++#, kde-format
++msgctxt "@info"
++msgid "Mounted by the system itself, which reads files faster. Asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Montowany przez sam system, który szybciej czyta pliki. Pyta o hasło administratora przy montowaniu i odmontowywaniu oraz przy pierwszym logowaniu po uruchomieniu komputera."
++
++#: mountfolderplugin.cpp:188
++#, kde-format
++msgctxt "@info"
++msgid "This kind of folder is mounted by the system itself, which asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Ten rodzaj katalogu montuje sam system, który pyta o hasło administratora przy montowaniu i odmontowywaniu oraz przy pierwszym logowaniu po uruchomieniu komputera."
++
++#: mountfolderplugin.cpp:195
++#, kde-format
++msgctxt "@label:chooser"
++msgid "Mount point:"
++msgstr "Punkt montowania:"
++
++#: mountfolderplugin.cpp:198
++#, kde-format
++msgctxt "@option:check"
++msgid "Mount again at login"
++msgstr "Zamontuj ponownie po zalogowaniu"
++
++#: mountfolderplugin.cpp:203
++#, kde-format
++msgctxt "@action:button"
++msgid "Mount"
++msgstr "Zamontuj"
++
++#: mountfolderplugin.cpp:226
++#, kde-format
++msgctxt "@info"
++msgid "The folder will be created."
++msgstr "Katalog zostanie utworzony."
++
++#: mountfolderplugin.cpp:249 mountfolderplugin.cpp:287
++#, kde-format
++msgctxt "@info"
++msgid "Mounting…"
++msgstr "Montowanie…"
++
++#: mountfolderplugin.cpp:258
++#, kde-format
++msgctxt "@info"
++msgid "Choose a folder on this computer as the mount point."
++msgstr "Wybierz katalog na tym komputerze jako punkt montowania."
++
++#: mountfolderplugin.cpp:272
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "The folder <filename>%1</filename> could not be created."
 +msgstr "Nie można utworzyć katalogu <filename>%1</filename>."
 +
-+#: mountfolderplugin.cpp:246
++#: mountfolderplugin.cpp:306
 +#, kde-format
 +msgctxt "@info"
 +msgid "the mount stopped without saying why."
 +msgstr "montowanie zatrzymało się bez podania przyczyny."
 +
-+#: mountfolderplugin.cpp:244
++#: mountfolderplugin.cpp:304
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3"
 +msgstr "Nie można zamontować <filename>%1</filename> w <filename>%2</filename>: %3"
 +
-+#: mountfolderplugin.cpp:268
++#: mountfolderplugin.cpp:326 mountfolderplugin.cpp:366
 +#, kde-format
 +msgctxt "@title:window"
 +msgid "Unmount"
 +msgstr "Odmontuj"
 +
-+#: mountfolderplugin.cpp:271
-+#, kde-format
-+msgctxt "@info"
-+msgid "a program may still be using it."
-+msgstr "być może jakiś program nadal go używa."
-+
-+#: mountfolderplugin.cpp:270
++#: mountfolderplugin.cpp:328
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be unmounted: %2"
 +msgstr "Nie można odmontować <filename>%1</filename>: %2"
 +
-+#: mountfolderplugin.cpp:317
++#: mountfolderplugin.cpp:346 mountfolderplugin.cpp:390
++#, kde-format
++msgctxt "@info"
++msgid "a program may still be using it."
++msgstr "być może jakiś program nadal go używa."
++
++#: mountfolderplugin.cpp:363
++#, kde-kuit-format
++msgctxt "@info"
++msgid "One file saved in <filename>%2</filename> has not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the file stays on this computer and is sent the next time the folder is mounted."
++msgid_plural "%1 files saved in <filename>%2</filename> have not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the files stay on this computer and are sent the next time the folder is mounted."
++msgstr[0] "%1 plik zapisany w <filename>%2</filename> nie został jeszcze wysłany do <filename>%3</filename>, bo nie odpowiadał. Jeśli odmontujesz teraz, plik zostanie na tym komputerze i zostanie wysłany przy następnym zamontowaniu katalogu."
++msgstr[1] "%1 pliki zapisane w <filename>%2</filename> nie zostały jeszcze wysłane do <filename>%3</filename>, bo nie odpowiadał. Jeśli odmontujesz teraz, pliki zostaną na tym komputerze i zostaną wysłane przy następnym zamontowaniu katalogu."
++msgstr[2] "%1 plików zapisanych w <filename>%2</filename> nie zostało jeszcze wysłanych do <filename>%3</filename>, bo nie odpowiadał. Jeśli odmontujesz teraz, pliki zostaną na tym komputerze i zostaną wysłane przy następnym zamontowaniu katalogu."
++
++#: mountfolderplugin.cpp:366
++#, kde-format
++msgctxt "@action:button"
++msgid "Unmount"
++msgstr "Odmontuj"
++
++#: mountfolderplugin.cpp:387
++#, kde-format
++msgctxt "@info"
++msgid "the administrator's password was not given."
++msgstr "nie podano hasła administratora."
++
++#: mountfolderplugin.cpp:393
++#, kde-format
++msgctxt "@info"
++msgid "it was not mounted by this action for you."
++msgstr "nie został zamontowany przez tę czynność dla Ciebie."
++
++#: mountfolderplugin.cpp:439
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Unmount"
 +msgstr "Odmontuj"
 +
-+#: mountfolderplugin.cpp:327
++#: mountfolderplugin.cpp:449
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Mount this folder…"
@@ -252,7 +429,7 @@ Last-Update: 2026-12-10
 +
 --- /dev/null
 +++ b/po/pt_BR/kio-extras_mountfolder.po
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,418 @@
 +# Sparky Stereo OS: "Mount this folder..." in kio-extras (queue row 681).
 +# A first draft with AI assistance, pending review by native speakers.
 +msgid ""
@@ -267,229 +444,405 @@ Last-Update: 2026-12-10
 +"Content-Transfer-Encoding: 8bit\n"
 +"Plural-Forms: nplurals=2; plural=(n > 1);\n"
 +
-+#: launcher.cpp:77
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folders"
 +msgstr "Pastas de rede"
 +
-+#: launcher.cpp:123
-+#, kde-format
-+msgctxt "@info"
-+msgid "No network folder is set to be mounted at %1."
-+msgstr "Nenhuma pasta de rede está definida para ser montada em %1."
-+
-+#: launcher.cpp:129
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is not a kind of network folder that can be mounted yet."
-+msgstr "%1 é um tipo de pasta de rede que ainda não pode ser montado."
-+
-+#: launcher.cpp:136
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is already a mount point."
-+msgstr "%1 já é um ponto de montagem."
-+
-+#: launcher.cpp:139
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder %1 could not be created."
-+msgstr "Não foi possível criar a pasta %1."
-+
-+#: launcher.cpp:141
-+#, kde-format
-+msgctxt "@info"
-+msgid "Connecting to %1"
-+msgstr "Conectando a %1"
-+
-+#: launcher.cpp:152
-+#, kde-kuit-format
-+msgctxt "@info"
-+msgid "Please enter the user name and password for <filename>%1</filename>."
-+msgstr "Digite o nome de usuário e a senha de <filename>%1</filename>."
-+
-+#: launcher.cpp:168
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: %2"
-+msgstr "Não foi possível alcançar %1: %2"
-+
-+#: launcher.cpp:170
-+#, kde-format
-+msgctxt "@info"
-+msgid "Waiting for the password of %1"
-+msgstr "Aguardando a senha de %1"
-+
-+#: launcher.cpp:173
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: no password was given."
-+msgstr "Não foi possível alcançar %1: nenhuma senha foi informada."
-+
-+#: launcher.cpp:204 launcher.cpp:225
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not be started: %1"
-+msgstr "Não foi possível iniciar o rclone, que monta a pasta: %1"
-+
-+#: launcher.cpp:211
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not take the password."
-+msgstr "O rclone, que monta a pasta, não conseguiu receber a senha."
-+
-+#: launcher.cpp:234 launcher.cpp:287
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone stopped: %1"
-+msgstr "O rclone parou: %1"
-+
-+#: launcher.cpp:239
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder did not appear at %1 within 30 seconds."
-+msgstr "A pasta não apareceu em %1 em 30 segundos."
-+
-+#: launcher.cpp:247
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 was mounted but could not be read: %2"
-+msgstr "%1 foi montada, mas não pôde ser lida: %2"
-+
-+#: launcher.cpp:250
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is mounted at %2"
-+msgstr "%1 está montada em %2"
-+
-+#: launcher.cpp:272 launcher.cpp:288
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folder"
 +msgstr "Pasta de rede"
 +
-+#: launcher.cpp:273
++#: launcher.cpp:184
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer"
++msgstr "Aguardando resposta de %1"
++
++#: launcher.cpp:185
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2"
-+msgstr "A pasta de rede em <filename>%1</filename> não responde, então seus arquivos não podem ser abertos nem salvos até que ela volte a responder.<nl/>%2"
++msgid "<filename>%1</filename> is not mounted yet because <filename>%2</filename> does not answer. It will be mounted when it answers."
++msgstr "<filename>%1</filename> ainda não está montada porque <filename>%2</filename> não responde. Será montada quando responder."
 +
-+#: launcher.cpp:285
++#: launcher.cpp:222
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Please enter the user name and password for <filename>%1</filename>."
++msgstr "Digite o nome de usuário e a senha de <filename>%1</filename>."
++
++#: launcher.cpp:240 launcher.cpp:274
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: %2"
++msgstr "Não foi possível alcançar %1: %2"
++
++#: launcher.cpp:242
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the password of %1"
++msgstr "Aguardando a senha de %1"
++
++#: launcher.cpp:245
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: no password was given."
++msgstr "Não foi possível alcançar %1: nenhuma senha foi informada."
++
++#: launcher.cpp:253
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for KDE Wallet to be opened"
++msgstr "Aguardando a abertura da Carteira do KDE"
++
++#: launcher.cpp:260
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> asks a question that only a window can answer, such as whether to trust the server's key. Open it once in Dolphin, answer there, and mount it again."
++msgstr "<filename>%1</filename> faz uma pergunta que só uma janela pode responder, como confiar ou não na chave do servidor. Abra-a uma vez no Dolphin, responda lá e monte de novo."
++
++#: launcher.cpp:277
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer. A server that was asleep can take a minute to wake up."
++msgstr "Aguardando resposta de %1. Um servidor que estava em repouso pode levar um minuto para despertar."
++
++#: launcher.cpp:282
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer: %2"
++msgstr "%1 não responde: %2"
++
++#: launcher.cpp:299 launcher.cpp:360
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not be started: %1"
++msgstr "Não foi possível iniciar o rclone, que monta a pasta: %1"
++
++#: launcher.cpp:306
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not take the password."
++msgstr "O rclone, que monta a pasta, não conseguiu receber a senha."
++
++#: launcher.cpp:317
++#, kde-format
++msgctxt "@info"
++msgid "%1 is not a kind of network folder that rclone mounts."
++msgstr "%1 é um tipo de pasta de rede que o rclone não monta."
++
++#: launcher.cpp:324 launcher.cpp:510
++#, kde-format
++msgctxt "@info"
++msgid "%1 is already a mount point."
++msgstr "%1 já é um ponto de montagem."
++
++#: launcher.cpp:327 launcher.cpp:513
++#, kde-format
++msgctxt "@info"
++msgid "The folder %1 could not be created."
++msgstr "Não foi possível criar a pasta %1."
++
++#: launcher.cpp:329 launcher.cpp:519 launcher.cpp:537
++#, kde-format
++msgctxt "@info"
++msgid "Connecting to %1"
++msgstr "Conectando a %1"
++
++#: launcher.cpp:333
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The key of <filename>%1</filename> is not in this computer's list of known servers, so its identity cannot be checked. Open the folder in Dolphin once, accept the key it shows, and mount it again."
++msgstr "A chave de <filename>%1</filename> não está na lista de servidores conhecidos deste computador, então sua identidade não pode ser verificada. Abra a pasta no Dolphin uma vez, aceite a chave que ele mostra e monte de novo."
++
++#: launcher.cpp:343
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: the user name has a line break."
++msgstr "Não foi possível acessar %1: o nome de usuário tem uma quebra de linha."
++
++#: launcher.cpp:371 launcher.cpp:468
++#, kde-format
++msgctxt "@info"
++msgid "rclone stopped: %1"
++msgstr "O rclone parou: %1"
++
++#: launcher.cpp:376
++#, kde-format
++msgctxt "@info"
++msgid "The folder did not appear at %1 within a minute."
++msgstr "A pasta não apareceu em %1 em um minuto."
++
++#: launcher.cpp:384 launcher.cpp:569
++#, kde-format
++msgctxt "@info"
++msgid "%1 was mounted but could not be read: %2"
++msgstr "%1 foi montada, mas não pôde ser lida: %2"
++
++#: launcher.cpp:387 launcher.cpp:506 launcher.cpp:571
++#, kde-format
++msgctxt "@info"
++msgid "%1 is mounted at %2"
++msgstr "%1 está montada em %2"
++
++#: launcher.cpp:426
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> answers again, and the files saved while it did not answer have been sent to it."
++msgstr "<filename>%1</filename> voltou a responder, e os arquivos salvos enquanto não respondia foram enviados a ele."
++
++#: launcher.cpp:448
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> does not answer. Its files cannot be opened until it answers again.<nl/>A file saved in <filename>%2</filename> meanwhile is kept on this computer and sent when it answers, or the next time the folder is mounted. A save that cannot be kept ends with an error in the program that saves it."
++msgstr "<filename>%1</filename> não responde. Seus arquivos não podem ser abertos até que volte a responder.<nl/>Um arquivo salvo em <filename>%2</filename> nesse meio-tempo fica guardado neste computador e é enviado quando ele responder, ou na próxima vez que a pasta for montada. Um salvamento que não pode ser guardado termina com um erro no programa que salva."
++
++#: launcher.cpp:466
 +#, kde-format
 +msgctxt "@info"
 +msgid "rclone ended without a message."
 +msgstr "O rclone terminou sem mensagem."
 +
-+#: launcher.cpp:288
++#: launcher.cpp:469
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is no longer mounted: %2"
 +msgstr "<filename>%1</filename> não está mais montada: %2"
 +
-+#: mountfolderplugin.cpp:147
-+#, kde-format
-+msgctxt "@title:window"
-+msgid "Mount this folder"
-+msgstr "Montar esta pasta"
-+
-+#: mountfolderplugin.cpp:155
++#: launcher.cpp:480
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "Mount <filename>%1</filename> as a folder that every program can open."
-+msgstr "Montar <filename>%1</filename> como uma pasta que todo programa pode abrir."
++msgid "The administrator's password was not given, so <filename>%1</filename> was not mounted."
++msgstr "A senha do administrador não foi informada, então <filename>%1</filename> não foi montada."
 +
-+#: mountfolderplugin.cpp:161
-+#, kde-format
-+msgctxt "@label:chooser"
-+msgid "Mount point:"
-+msgstr "Ponto de montagem:"
-+
-+#: mountfolderplugin.cpp:164
-+#, kde-format
-+msgctxt "@option:check"
-+msgid "Mount again at login"
-+msgstr "Montar de novo ao entrar"
-+
-+#: mountfolderplugin.cpp:169
-+#, kde-format
-+msgctxt "@action:button"
-+msgid "Mount"
-+msgstr "Montar"
-+
-+#: mountfolderplugin.cpp:187
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder will be created."
-+msgstr "A pasta será criada."
-+
-+#: mountfolderplugin.cpp:205
-+#, kde-format
-+msgctxt "@info"
-+msgid "Mounting…"
-+msgstr "Montando…"
-+
-+#: mountfolderplugin.cpp:214
-+#, kde-format
-+msgctxt "@info"
-+msgid "Choose a folder on this computer as the mount point."
-+msgstr "Escolha uma pasta deste computador como ponto de montagem."
-+
-+#: mountfolderplugin.cpp:218
++#: launcher.cpp:483
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "<filename>%1</filename> is already a mount point."
-+msgstr "<filename>%1</filename> já é um ponto de montagem."
++msgid "The helper that mounts by the kernel could not run: %1"
++msgstr "O auxiliar que monta pelo kernel não pôde ser executado: %1"
 +
-+#: mountfolderplugin.cpp:223
++#: launcher.cpp:485
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The address <filename>%1</filename> has a character the kernel's mount cannot take safely (a comma or a backslash), so it was not mounted."
++msgstr "O endereço <filename>%1</filename> tem um caractere que a montagem do kernel não aceita com segurança (uma vírgula ou uma barra invertida), então não foi montado."
++
++#: launcher.cpp:487
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it must be a folder reached without symbolic links."
++msgstr "<filename>%1</filename> não pode ser o ponto de montagem: deve ser uma pasta alcançada sem links simbólicos."
++
++#: launcher.cpp:489
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it is not your own folder."
++msgstr "<filename>%1</filename> não pode ser o ponto de montagem: não é uma pasta sua."
++
++#: launcher.cpp:491 mountfolderplugin.cpp:267
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted."
 +msgstr "<filename>%1</filename> não está vazia. Um ponto de montagem precisa ser uma pasta vazia, para que nada nela fique escondido enquanto a pasta de rede estiver montada."
 +
-+#: mountfolderplugin.cpp:227
++#: launcher.cpp:493 mountfolderplugin.cpp:262
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> is already a mount point."
++msgstr "<filename>%1</filename> já é um ponto de montagem."
++
++#: launcher.cpp:495
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The kernel could not mount <filename>%1</filename>: %2"
++msgstr "O kernel não conseguiu montar <filename>%1</filename>: %2"
++
++#: launcher.cpp:525
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer."
++msgstr "%1 não responde."
++
++#: launcher.cpp:535
++#, kde-format
++msgctxt "@info"
++msgid "%1 uses another port than Samba's own, which the kernel's mount is not given."
++msgstr "%1 usa outra porta que não a do Samba, e a montagem do kernel não a recebe."
++
++#: launcher.cpp:550
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the administrator's password"
++msgstr "Aguardando a senha do administrador"
++
++#: launcher.cpp:589
++#, kde-format
++msgctxt "@info"
++msgid "No network folder is set to be mounted at %1."
++msgstr "Nenhuma pasta de rede está definida para ser montada em %1."
++
++#: mountfolder.cpp:184
++#, kde-kuit-format
++msgctxt "@info"
++msgid "A fish folder is reached by running commands in a shell on the other computer, and no program on this computer can turn that into a folder for every program without freezing the file manager while the computer does not answer. So it cannot be mounted.<nl/>If the other computer offers SFTP, which it usually does, open the same folder as <filename>%1</filename> and mount that."
++msgstr "Uma pasta fish é acessada executando comandos num shell do outro computador, e nenhum programa deste computador consegue transformar isso numa pasta para todos os programas sem congelar o gerenciador de arquivos enquanto o computador não responde. Por isso ela não pode ser montada.<nl/>Se o outro computador oferece SFTP, o que costuma fazer, abra a mesma pasta como <filename>%1</filename> e monte essa."
++
++#: mountfolder.cpp:189
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Folders reached through %1 cannot be mounted: no program on this computer mounts them as a folder that every program can open."
++msgstr "Pastas acessadas por %1 não podem ser montadas: nenhum programa deste computador as monta como uma pasta que todo programa possa abrir."
++
++#: mountfolderplugin.cpp:159 mountfolderplugin.cpp:408
++#, kde-format
++msgctxt "@title:window"
++msgid "Mount this folder"
++msgstr "Montar esta pasta"
++
++#: mountfolderplugin.cpp:167
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Mount <filename>%1</filename> as a folder that every program can open."
++msgstr "Montar <filename>%1</filename> como uma pasta que todo programa pode abrir."
++
++#: mountfolderplugin.cpp:174
++#, kde-format
++msgctxt "@option:radio"
++msgid "Without the administrator's password"
++msgstr "Sem a senha do administrador"
++
++#: mountfolderplugin.cpp:176
++#, kde-format
++msgctxt "@info"
++msgid "A server that stops answering never freezes the file manager or the desktop."
++msgstr "Um servidor que para de responder nunca congela o gerenciador de arquivos nem a área de trabalho."
++
++#: mountfolderplugin.cpp:177
++#, kde-format
++msgctxt "@option:radio"
++msgid "Faster, needs the administrator"
++msgstr "Mais rápido, exige o administrador"
++
++#: mountfolderplugin.cpp:178
++#, kde-format
++msgctxt "@info"
++msgid "Mounted by the system itself, which reads files faster. Asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Montada pelo próprio sistema, que lê os arquivos mais rápido. Pede a senha do administrador para montar e desmontar, e no primeiro login depois que o computador liga."
++
++#: mountfolderplugin.cpp:188
++#, kde-format
++msgctxt "@info"
++msgid "This kind of folder is mounted by the system itself, which asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Este tipo de pasta é montado pelo próprio sistema, que pede a senha do administrador para montar e desmontar, e no primeiro login depois que o computador liga."
++
++#: mountfolderplugin.cpp:195
++#, kde-format
++msgctxt "@label:chooser"
++msgid "Mount point:"
++msgstr "Ponto de montagem:"
++
++#: mountfolderplugin.cpp:198
++#, kde-format
++msgctxt "@option:check"
++msgid "Mount again at login"
++msgstr "Montar de novo ao entrar"
++
++#: mountfolderplugin.cpp:203
++#, kde-format
++msgctxt "@action:button"
++msgid "Mount"
++msgstr "Montar"
++
++#: mountfolderplugin.cpp:226
++#, kde-format
++msgctxt "@info"
++msgid "The folder will be created."
++msgstr "A pasta será criada."
++
++#: mountfolderplugin.cpp:249 mountfolderplugin.cpp:287
++#, kde-format
++msgctxt "@info"
++msgid "Mounting…"
++msgstr "Montando…"
++
++#: mountfolderplugin.cpp:258
++#, kde-format
++msgctxt "@info"
++msgid "Choose a folder on this computer as the mount point."
++msgstr "Escolha uma pasta deste computador como ponto de montagem."
++
++#: mountfolderplugin.cpp:272
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "The folder <filename>%1</filename> could not be created."
 +msgstr "Não foi possível criar a pasta <filename>%1</filename>."
 +
-+#: mountfolderplugin.cpp:246
++#: mountfolderplugin.cpp:306
 +#, kde-format
 +msgctxt "@info"
 +msgid "the mount stopped without saying why."
 +msgstr "a montagem parou sem dizer por quê."
 +
-+#: mountfolderplugin.cpp:244
++#: mountfolderplugin.cpp:304
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3"
 +msgstr "Não foi possível montar <filename>%1</filename> em <filename>%2</filename>: %3"
 +
-+#: mountfolderplugin.cpp:268
++#: mountfolderplugin.cpp:326 mountfolderplugin.cpp:366
 +#, kde-format
 +msgctxt "@title:window"
 +msgid "Unmount"
 +msgstr "Desmontar"
 +
-+#: mountfolderplugin.cpp:271
-+#, kde-format
-+msgctxt "@info"
-+msgid "a program may still be using it."
-+msgstr "talvez algum programa ainda a esteja usando."
-+
-+#: mountfolderplugin.cpp:270
++#: mountfolderplugin.cpp:328
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be unmounted: %2"
 +msgstr "Não foi possível desmontar <filename>%1</filename>: %2"
 +
-+#: mountfolderplugin.cpp:317
++#: mountfolderplugin.cpp:346 mountfolderplugin.cpp:390
++#, kde-format
++msgctxt "@info"
++msgid "a program may still be using it."
++msgstr "talvez algum programa ainda a esteja usando."
++
++#: mountfolderplugin.cpp:363
++#, kde-kuit-format
++msgctxt "@info"
++msgid "One file saved in <filename>%2</filename> has not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the file stays on this computer and is sent the next time the folder is mounted."
++msgid_plural "%1 files saved in <filename>%2</filename> have not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the files stay on this computer and are sent the next time the folder is mounted."
++msgstr[0] "%1 arquivo salvo em <filename>%2</filename> ainda não foi enviado a <filename>%3</filename>, porque ele não respondia. Se desmontar agora, o arquivo fica neste computador e é enviado na próxima vez que a pasta for montada."
++msgstr[1] "%1 arquivos salvos em <filename>%2</filename> ainda não foram enviados a <filename>%3</filename>, porque ele não respondia. Se desmontar agora, os arquivos ficam neste computador e são enviados na próxima vez que a pasta for montada."
++
++#: mountfolderplugin.cpp:366
++#, kde-format
++msgctxt "@action:button"
++msgid "Unmount"
++msgstr "Desmontar"
++
++#: mountfolderplugin.cpp:387
++#, kde-format
++msgctxt "@info"
++msgid "the administrator's password was not given."
++msgstr "a senha do administrador não foi informada."
++
++#: mountfolderplugin.cpp:393
++#, kde-format
++msgctxt "@info"
++msgid "it was not mounted by this action for you."
++msgstr "ela não foi montada por esta ação para você."
++
++#: mountfolderplugin.cpp:439
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Unmount"
 +msgstr "Desmontar"
 +
-+#: mountfolderplugin.cpp:327
++#: mountfolderplugin.cpp:449
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Mount this folder…"
@@ -497,7 +850,7 @@ Last-Update: 2026-12-10
 +
 --- /dev/null
 +++ b/po/fr/kio-extras_mountfolder.po
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,418 @@
 +# Sparky Stereo OS: "Mount this folder..." in kio-extras (queue row 681).
 +# A first draft with AI assistance, pending review by native speakers.
 +msgid ""
@@ -512,229 +865,405 @@ Last-Update: 2026-12-10
 +"Content-Transfer-Encoding: 8bit\n"
 +"Plural-Forms: nplurals=2; plural=(n > 1);\n"
 +
-+#: launcher.cpp:77
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folders"
 +msgstr "Dossiers réseau"
 +
-+#: launcher.cpp:123
-+#, kde-format
-+msgctxt "@info"
-+msgid "No network folder is set to be mounted at %1."
-+msgstr "Aucun dossier réseau n’est prévu pour être monté sur %1."
-+
-+#: launcher.cpp:129
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is not a kind of network folder that can be mounted yet."
-+msgstr "%1 est un type de dossier réseau qui ne peut pas encore être monté."
-+
-+#: launcher.cpp:136
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is already a mount point."
-+msgstr "%1 est déjà un point de montage."
-+
-+#: launcher.cpp:139
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder %1 could not be created."
-+msgstr "Impossible de créer le dossier %1."
-+
-+#: launcher.cpp:141
-+#, kde-format
-+msgctxt "@info"
-+msgid "Connecting to %1"
-+msgstr "Connexion à %1"
-+
-+#: launcher.cpp:152
-+#, kde-kuit-format
-+msgctxt "@info"
-+msgid "Please enter the user name and password for <filename>%1</filename>."
-+msgstr "Saisissez le nom d’utilisateur et le mot de passe de <filename>%1</filename>."
-+
-+#: launcher.cpp:168
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: %2"
-+msgstr "Impossible d’atteindre %1 : %2"
-+
-+#: launcher.cpp:170
-+#, kde-format
-+msgctxt "@info"
-+msgid "Waiting for the password of %1"
-+msgstr "En attente du mot de passe de %1"
-+
-+#: launcher.cpp:173
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: no password was given."
-+msgstr "Impossible d’atteindre %1 : aucun mot de passe n’a été donné."
-+
-+#: launcher.cpp:204 launcher.cpp:225
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not be started: %1"
-+msgstr "Impossible de démarrer rclone, qui monte le dossier : %1"
-+
-+#: launcher.cpp:211
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not take the password."
-+msgstr "rclone, qui monte le dossier, n’a pas pu recevoir le mot de passe."
-+
-+#: launcher.cpp:234 launcher.cpp:287
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone stopped: %1"
-+msgstr "rclone s’est arrêté : %1"
-+
-+#: launcher.cpp:239
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder did not appear at %1 within 30 seconds."
-+msgstr "Le dossier n’est pas apparu sur %1 dans les 30 secondes."
-+
-+#: launcher.cpp:247
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 was mounted but could not be read: %2"
-+msgstr "%1 a été monté mais n’a pas pu être lu : %2"
-+
-+#: launcher.cpp:250
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is mounted at %2"
-+msgstr "%1 est monté sur %2"
-+
-+#: launcher.cpp:272 launcher.cpp:288
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folder"
 +msgstr "Dossier réseau"
 +
-+#: launcher.cpp:273
++#: launcher.cpp:184
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer"
++msgstr "En attente d’une réponse de %1"
++
++#: launcher.cpp:185
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2"
-+msgstr "Le dossier réseau sur <filename>%1</filename> ne répond pas : ses fichiers ne peuvent être ni ouverts ni enregistrés tant qu’il ne répond pas à nouveau.<nl/>%2"
++msgid "<filename>%1</filename> is not mounted yet because <filename>%2</filename> does not answer. It will be mounted when it answers."
++msgstr "<filename>%1</filename> n’est pas encore monté, car <filename>%2</filename> ne répond pas. Il sera monté dès qu’il répondra."
 +
-+#: launcher.cpp:285
++#: launcher.cpp:222
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Please enter the user name and password for <filename>%1</filename>."
++msgstr "Saisissez le nom d’utilisateur et le mot de passe de <filename>%1</filename>."
++
++#: launcher.cpp:240 launcher.cpp:274
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: %2"
++msgstr "Impossible d’atteindre %1 : %2"
++
++#: launcher.cpp:242
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the password of %1"
++msgstr "En attente du mot de passe de %1"
++
++#: launcher.cpp:245
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: no password was given."
++msgstr "Impossible d’atteindre %1 : aucun mot de passe n’a été donné."
++
++#: launcher.cpp:253
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for KDE Wallet to be opened"
++msgstr "En attente de l’ouverture du portefeuille KDE"
++
++#: launcher.cpp:260
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> asks a question that only a window can answer, such as whether to trust the server's key. Open it once in Dolphin, answer there, and mount it again."
++msgstr "<filename>%1</filename> pose une question à laquelle seule une fenêtre peut répondre, par exemple s’il faut faire confiance à la clé du serveur. Ouvrez-le une fois dans Dolphin, répondez-y, puis montez-le de nouveau."
++
++#: launcher.cpp:277
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer. A server that was asleep can take a minute to wake up."
++msgstr "En attente d’une réponse de %1. Un serveur en veille peut mettre une minute à se réveiller."
++
++#: launcher.cpp:282
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer: %2"
++msgstr "%1 ne répond pas : %2"
++
++#: launcher.cpp:299 launcher.cpp:360
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not be started: %1"
++msgstr "Impossible de démarrer rclone, qui monte le dossier : %1"
++
++#: launcher.cpp:306
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not take the password."
++msgstr "rclone, qui monte le dossier, n’a pas pu recevoir le mot de passe."
++
++#: launcher.cpp:317
++#, kde-format
++msgctxt "@info"
++msgid "%1 is not a kind of network folder that rclone mounts."
++msgstr "%1 est un type de dossier réseau que rclone ne monte pas."
++
++#: launcher.cpp:324 launcher.cpp:510
++#, kde-format
++msgctxt "@info"
++msgid "%1 is already a mount point."
++msgstr "%1 est déjà un point de montage."
++
++#: launcher.cpp:327 launcher.cpp:513
++#, kde-format
++msgctxt "@info"
++msgid "The folder %1 could not be created."
++msgstr "Impossible de créer le dossier %1."
++
++#: launcher.cpp:329 launcher.cpp:519 launcher.cpp:537
++#, kde-format
++msgctxt "@info"
++msgid "Connecting to %1"
++msgstr "Connexion à %1"
++
++#: launcher.cpp:333
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The key of <filename>%1</filename> is not in this computer's list of known servers, so its identity cannot be checked. Open the folder in Dolphin once, accept the key it shows, and mount it again."
++msgstr "La clé de <filename>%1</filename> ne figure pas dans la liste des serveurs connus de cet ordinateur, son identité ne peut donc pas être vérifiée. Ouvrez une fois le dossier dans Dolphin, acceptez la clé affichée, puis montez-le de nouveau."
++
++#: launcher.cpp:343
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: the user name has a line break."
++msgstr "Impossible d’atteindre %1 : le nom d’utilisateur contient un saut de ligne."
++
++#: launcher.cpp:371 launcher.cpp:468
++#, kde-format
++msgctxt "@info"
++msgid "rclone stopped: %1"
++msgstr "rclone s’est arrêté : %1"
++
++#: launcher.cpp:376
++#, kde-format
++msgctxt "@info"
++msgid "The folder did not appear at %1 within a minute."
++msgstr "Le dossier n’est pas apparu sur %1 en une minute."
++
++#: launcher.cpp:384 launcher.cpp:569
++#, kde-format
++msgctxt "@info"
++msgid "%1 was mounted but could not be read: %2"
++msgstr "%1 a été monté mais n’a pas pu être lu : %2"
++
++#: launcher.cpp:387 launcher.cpp:506 launcher.cpp:571
++#, kde-format
++msgctxt "@info"
++msgid "%1 is mounted at %2"
++msgstr "%1 est monté sur %2"
++
++#: launcher.cpp:426
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> answers again, and the files saved while it did not answer have been sent to it."
++msgstr "<filename>%1</filename> répond de nouveau, et les fichiers enregistrés pendant qu’il ne répondait pas lui ont été envoyés."
++
++#: launcher.cpp:448
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> does not answer. Its files cannot be opened until it answers again.<nl/>A file saved in <filename>%2</filename> meanwhile is kept on this computer and sent when it answers, or the next time the folder is mounted. A save that cannot be kept ends with an error in the program that saves it."
++msgstr "<filename>%1</filename> ne répond pas. Ses fichiers ne peuvent pas être ouverts tant qu’il ne répond pas.<nl/>Un fichier enregistré entre-temps dans <filename>%2</filename> est gardé sur cet ordinateur et envoyé dès qu’il répond, ou au prochain montage du dossier. Un enregistrement qui ne peut pas être gardé se termine par une erreur dans le programme qui enregistre."
++
++#: launcher.cpp:466
 +#, kde-format
 +msgctxt "@info"
 +msgid "rclone ended without a message."
 +msgstr "rclone s’est terminé sans message."
 +
-+#: launcher.cpp:288
++#: launcher.cpp:469
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is no longer mounted: %2"
 +msgstr "<filename>%1</filename> n’est plus monté : %2"
 +
-+#: mountfolderplugin.cpp:147
-+#, kde-format
-+msgctxt "@title:window"
-+msgid "Mount this folder"
-+msgstr "Monter ce dossier"
-+
-+#: mountfolderplugin.cpp:155
++#: launcher.cpp:480
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "Mount <filename>%1</filename> as a folder that every program can open."
-+msgstr "Monter <filename>%1</filename> comme un dossier que chaque programme peut ouvrir."
++msgid "The administrator's password was not given, so <filename>%1</filename> was not mounted."
++msgstr "Le mot de passe de l’administrateur n’a pas été saisi, <filename>%1</filename> n’a donc pas été monté."
 +
-+#: mountfolderplugin.cpp:161
-+#, kde-format
-+msgctxt "@label:chooser"
-+msgid "Mount point:"
-+msgstr "Point de montage :"
-+
-+#: mountfolderplugin.cpp:164
-+#, kde-format
-+msgctxt "@option:check"
-+msgid "Mount again at login"
-+msgstr "Remonter à la connexion"
-+
-+#: mountfolderplugin.cpp:169
-+#, kde-format
-+msgctxt "@action:button"
-+msgid "Mount"
-+msgstr "Monter"
-+
-+#: mountfolderplugin.cpp:187
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder will be created."
-+msgstr "Le dossier sera créé."
-+
-+#: mountfolderplugin.cpp:205
-+#, kde-format
-+msgctxt "@info"
-+msgid "Mounting…"
-+msgstr "Montage…"
-+
-+#: mountfolderplugin.cpp:214
-+#, kde-format
-+msgctxt "@info"
-+msgid "Choose a folder on this computer as the mount point."
-+msgstr "Choisissez un dossier de cet ordinateur comme point de montage."
-+
-+#: mountfolderplugin.cpp:218
++#: launcher.cpp:483
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "<filename>%1</filename> is already a mount point."
-+msgstr "<filename>%1</filename> est déjà un point de montage."
++msgid "The helper that mounts by the kernel could not run: %1"
++msgstr "L’assistant qui monte par le noyau n’a pas pu être lancé : %1"
 +
-+#: mountfolderplugin.cpp:223
++#: launcher.cpp:485
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The address <filename>%1</filename> has a character the kernel's mount cannot take safely (a comma or a backslash), so it was not mounted."
++msgstr "L’adresse <filename>%1</filename> contient un caractère que le montage par le noyau ne peut pas accepter sans risque (une virgule ou une barre oblique inverse), elle n’a donc pas été montée."
++
++#: launcher.cpp:487
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it must be a folder reached without symbolic links."
++msgstr "<filename>%1</filename> ne peut pas être le point de montage : ce doit être un dossier atteint sans lien symbolique."
++
++#: launcher.cpp:489
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it is not your own folder."
++msgstr "<filename>%1</filename> ne peut pas être le point de montage : ce n’est pas votre propre dossier."
++
++#: launcher.cpp:491 mountfolderplugin.cpp:267
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted."
 +msgstr "<filename>%1</filename> n’est pas vide. Un point de montage doit être un dossier vide, pour que rien de ce qu’il contient ne soit caché pendant que le dossier réseau est monté."
 +
-+#: mountfolderplugin.cpp:227
++#: launcher.cpp:493 mountfolderplugin.cpp:262
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> is already a mount point."
++msgstr "<filename>%1</filename> est déjà un point de montage."
++
++#: launcher.cpp:495
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The kernel could not mount <filename>%1</filename>: %2"
++msgstr "Le noyau n’a pas pu monter <filename>%1</filename> : %2"
++
++#: launcher.cpp:525
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer."
++msgstr "%1 ne répond pas."
++
++#: launcher.cpp:535
++#, kde-format
++msgctxt "@info"
++msgid "%1 uses another port than Samba's own, which the kernel's mount is not given."
++msgstr "%1 utilise un autre port que celui de Samba, et le montage par le noyau ne le reçoit pas."
++
++#: launcher.cpp:550
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the administrator's password"
++msgstr "En attente du mot de passe de l’administrateur"
++
++#: launcher.cpp:589
++#, kde-format
++msgctxt "@info"
++msgid "No network folder is set to be mounted at %1."
++msgstr "Aucun dossier réseau n’est prévu pour être monté sur %1."
++
++#: mountfolder.cpp:184
++#, kde-kuit-format
++msgctxt "@info"
++msgid "A fish folder is reached by running commands in a shell on the other computer, and no program on this computer can turn that into a folder for every program without freezing the file manager while the computer does not answer. So it cannot be mounted.<nl/>If the other computer offers SFTP, which it usually does, open the same folder as <filename>%1</filename> and mount that."
++msgstr "Un dossier fish est atteint en exécutant des commandes dans un shell de l’autre ordinateur, et aucun programme de cet ordinateur ne peut en faire un dossier pour tous les programmes sans figer le gestionnaire de fichiers lorsque l’autre ordinateur ne répond pas. Il ne peut donc pas être monté.<nl/>Si l’autre ordinateur propose SFTP, ce qui est généralement le cas, ouvrez le même dossier en tant que <filename>%1</filename> et montez celui-ci."
++
++#: mountfolder.cpp:189
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Folders reached through %1 cannot be mounted: no program on this computer mounts them as a folder that every program can open."
++msgstr "Les dossiers atteints par %1 ne peuvent pas être montés : aucun programme de cet ordinateur ne les monte comme un dossier que tout programme peut ouvrir."
++
++#: mountfolderplugin.cpp:159 mountfolderplugin.cpp:408
++#, kde-format
++msgctxt "@title:window"
++msgid "Mount this folder"
++msgstr "Monter ce dossier"
++
++#: mountfolderplugin.cpp:167
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Mount <filename>%1</filename> as a folder that every program can open."
++msgstr "Monter <filename>%1</filename> comme un dossier que chaque programme peut ouvrir."
++
++#: mountfolderplugin.cpp:174
++#, kde-format
++msgctxt "@option:radio"
++msgid "Without the administrator's password"
++msgstr "Sans le mot de passe de l’administrateur"
++
++#: mountfolderplugin.cpp:176
++#, kde-format
++msgctxt "@info"
++msgid "A server that stops answering never freezes the file manager or the desktop."
++msgstr "Un serveur qui cesse de répondre ne fige jamais le gestionnaire de fichiers ni le bureau."
++
++#: mountfolderplugin.cpp:177
++#, kde-format
++msgctxt "@option:radio"
++msgid "Faster, needs the administrator"
++msgstr "Plus rapide, nécessite l’administrateur"
++
++#: mountfolderplugin.cpp:178
++#, kde-format
++msgctxt "@info"
++msgid "Mounted by the system itself, which reads files faster. Asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Monté par le système lui-même, qui lit les fichiers plus vite. Demande le mot de passe de l’administrateur pour le monter et le démonter, et à la première connexion après le démarrage de l’ordinateur."
++
++#: mountfolderplugin.cpp:188
++#, kde-format
++msgctxt "@info"
++msgid "This kind of folder is mounted by the system itself, which asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Ce type de dossier est monté par le système lui-même, qui demande le mot de passe de l’administrateur pour le monter et le démonter, et à la première connexion après le démarrage de l’ordinateur."
++
++#: mountfolderplugin.cpp:195
++#, kde-format
++msgctxt "@label:chooser"
++msgid "Mount point:"
++msgstr "Point de montage :"
++
++#: mountfolderplugin.cpp:198
++#, kde-format
++msgctxt "@option:check"
++msgid "Mount again at login"
++msgstr "Remonter à la connexion"
++
++#: mountfolderplugin.cpp:203
++#, kde-format
++msgctxt "@action:button"
++msgid "Mount"
++msgstr "Monter"
++
++#: mountfolderplugin.cpp:226
++#, kde-format
++msgctxt "@info"
++msgid "The folder will be created."
++msgstr "Le dossier sera créé."
++
++#: mountfolderplugin.cpp:249 mountfolderplugin.cpp:287
++#, kde-format
++msgctxt "@info"
++msgid "Mounting…"
++msgstr "Montage…"
++
++#: mountfolderplugin.cpp:258
++#, kde-format
++msgctxt "@info"
++msgid "Choose a folder on this computer as the mount point."
++msgstr "Choisissez un dossier de cet ordinateur comme point de montage."
++
++#: mountfolderplugin.cpp:272
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "The folder <filename>%1</filename> could not be created."
 +msgstr "Impossible de créer le dossier <filename>%1</filename>."
 +
-+#: mountfolderplugin.cpp:246
++#: mountfolderplugin.cpp:306
 +#, kde-format
 +msgctxt "@info"
 +msgid "the mount stopped without saying why."
 +msgstr "le montage s’est arrêté sans dire pourquoi."
 +
-+#: mountfolderplugin.cpp:244
++#: mountfolderplugin.cpp:304
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3"
 +msgstr "Impossible de monter <filename>%1</filename> sur <filename>%2</filename> : %3"
 +
-+#: mountfolderplugin.cpp:268
++#: mountfolderplugin.cpp:326 mountfolderplugin.cpp:366
 +#, kde-format
 +msgctxt "@title:window"
 +msgid "Unmount"
 +msgstr "Démonter"
 +
-+#: mountfolderplugin.cpp:271
-+#, kde-format
-+msgctxt "@info"
-+msgid "a program may still be using it."
-+msgstr "un programme l’utilise peut-être encore."
-+
-+#: mountfolderplugin.cpp:270
++#: mountfolderplugin.cpp:328
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be unmounted: %2"
 +msgstr "Impossible de démonter <filename>%1</filename> : %2"
 +
-+#: mountfolderplugin.cpp:317
++#: mountfolderplugin.cpp:346 mountfolderplugin.cpp:390
++#, kde-format
++msgctxt "@info"
++msgid "a program may still be using it."
++msgstr "un programme l’utilise peut-être encore."
++
++#: mountfolderplugin.cpp:363
++#, kde-kuit-format
++msgctxt "@info"
++msgid "One file saved in <filename>%2</filename> has not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the file stays on this computer and is sent the next time the folder is mounted."
++msgid_plural "%1 files saved in <filename>%2</filename> have not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the files stay on this computer and are sent the next time the folder is mounted."
++msgstr[0] "%1 fichier enregistré dans <filename>%2</filename> n’a pas encore été envoyé à <filename>%3</filename>, car il ne répondait pas. Si vous démontez maintenant, le fichier reste sur cet ordinateur et sera envoyé au prochain montage du dossier."
++msgstr[1] "%1 fichiers enregistrés dans <filename>%2</filename> n’ont pas encore été envoyés à <filename>%3</filename>, car il ne répondait pas. Si vous démontez maintenant, les fichiers restent sur cet ordinateur et seront envoyés au prochain montage du dossier."
++
++#: mountfolderplugin.cpp:366
++#, kde-format
++msgctxt "@action:button"
++msgid "Unmount"
++msgstr "Démonter"
++
++#: mountfolderplugin.cpp:387
++#, kde-format
++msgctxt "@info"
++msgid "the administrator's password was not given."
++msgstr "le mot de passe de l’administrateur n’a pas été saisi."
++
++#: mountfolderplugin.cpp:393
++#, kde-format
++msgctxt "@info"
++msgid "it was not mounted by this action for you."
++msgstr "il n’a pas été monté par cette action pour vous."
++
++#: mountfolderplugin.cpp:439
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Unmount"
 +msgstr "Démonter"
 +
-+#: mountfolderplugin.cpp:327
++#: mountfolderplugin.cpp:449
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Mount this folder…"
@@ -742,7 +1271,7 @@ Last-Update: 2026-12-10
 +
 --- /dev/null
 +++ b/po/de/kio-extras_mountfolder.po
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,418 @@
 +# Sparky Stereo OS: "Mount this folder..." in kio-extras (queue row 681).
 +# A first draft with AI assistance, pending review by native speakers.
 +msgid ""
@@ -757,229 +1286,405 @@ Last-Update: 2026-12-10
 +"Content-Transfer-Encoding: 8bit\n"
 +"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 +
-+#: launcher.cpp:77
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folders"
 +msgstr "Netzwerkordner"
 +
-+#: launcher.cpp:123
-+#, kde-format
-+msgctxt "@info"
-+msgid "No network folder is set to be mounted at %1."
-+msgstr "Für %1 ist kein Netzwerkordner zum Einhängen eingestellt."
-+
-+#: launcher.cpp:129
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is not a kind of network folder that can be mounted yet."
-+msgstr "%1 ist eine Art Netzwerkordner, die noch nicht eingehängt werden kann."
-+
-+#: launcher.cpp:136
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is already a mount point."
-+msgstr "%1 ist bereits ein Einhängepunkt."
-+
-+#: launcher.cpp:139
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder %1 could not be created."
-+msgstr "Der Ordner %1 konnte nicht erstellt werden."
-+
-+#: launcher.cpp:141
-+#, kde-format
-+msgctxt "@info"
-+msgid "Connecting to %1"
-+msgstr "Verbindung zu %1 wird hergestellt"
-+
-+#: launcher.cpp:152
-+#, kde-kuit-format
-+msgctxt "@info"
-+msgid "Please enter the user name and password for <filename>%1</filename>."
-+msgstr "Bitte geben Sie den Benutzernamen und das Passwort für <filename>%1</filename> ein."
-+
-+#: launcher.cpp:168
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: %2"
-+msgstr "%1 konnte nicht erreicht werden: %2"
-+
-+#: launcher.cpp:170
-+#, kde-format
-+msgctxt "@info"
-+msgid "Waiting for the password of %1"
-+msgstr "Warten auf das Passwort für %1"
-+
-+#: launcher.cpp:173
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: no password was given."
-+msgstr "%1 konnte nicht erreicht werden: Es wurde kein Passwort angegeben."
-+
-+#: launcher.cpp:204 launcher.cpp:225
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not be started: %1"
-+msgstr "rclone, das den Ordner einhängt, konnte nicht gestartet werden: %1"
-+
-+#: launcher.cpp:211
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not take the password."
-+msgstr "rclone, das den Ordner einhängt, konnte das Passwort nicht übernehmen."
-+
-+#: launcher.cpp:234 launcher.cpp:287
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone stopped: %1"
-+msgstr "rclone wurde beendet: %1"
-+
-+#: launcher.cpp:239
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder did not appear at %1 within 30 seconds."
-+msgstr "Der Ordner ist nicht innerhalb von 30 Sekunden unter %1 erschienen."
-+
-+#: launcher.cpp:247
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 was mounted but could not be read: %2"
-+msgstr "%1 wurde eingehängt, konnte aber nicht gelesen werden: %2"
-+
-+#: launcher.cpp:250
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is mounted at %2"
-+msgstr "%1 ist unter %2 eingehängt"
-+
-+#: launcher.cpp:272 launcher.cpp:288
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folder"
 +msgstr "Netzwerkordner"
 +
-+#: launcher.cpp:273
++#: launcher.cpp:184
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer"
++msgstr "Warten auf eine Antwort von %1"
++
++#: launcher.cpp:185
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2"
-+msgstr "Der Netzwerkordner unter <filename>%1</filename> antwortet nicht. Seine Dateien können erst wieder geöffnet oder gespeichert werden, wenn er wieder antwortet.<nl/>%2"
++msgid "<filename>%1</filename> is not mounted yet because <filename>%2</filename> does not answer. It will be mounted when it answers."
++msgstr "<filename>%1</filename> ist noch nicht eingehängt, weil <filename>%2</filename> nicht antwortet. Er wird eingehängt, sobald er antwortet."
 +
-+#: launcher.cpp:285
++#: launcher.cpp:222
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Please enter the user name and password for <filename>%1</filename>."
++msgstr "Bitte geben Sie den Benutzernamen und das Passwort für <filename>%1</filename> ein."
++
++#: launcher.cpp:240 launcher.cpp:274
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: %2"
++msgstr "%1 konnte nicht erreicht werden: %2"
++
++#: launcher.cpp:242
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the password of %1"
++msgstr "Warten auf das Passwort für %1"
++
++#: launcher.cpp:245
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: no password was given."
++msgstr "%1 konnte nicht erreicht werden: Es wurde kein Passwort angegeben."
++
++#: launcher.cpp:253
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for KDE Wallet to be opened"
++msgstr "Warten auf das Öffnen der KDE-Brieftasche"
++
++#: launcher.cpp:260
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> asks a question that only a window can answer, such as whether to trust the server's key. Open it once in Dolphin, answer there, and mount it again."
++msgstr "<filename>%1</filename> stellt eine Frage, die nur ein Fenster beantworten kann, etwa ob dem Schlüssel des Servers vertraut werden soll. Öffnen Sie ihn einmal in Dolphin, antworten Sie dort und hängen Sie ihn erneut ein."
++
++#: launcher.cpp:277
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer. A server that was asleep can take a minute to wake up."
++msgstr "Warten auf eine Antwort von %1. Ein Server im Ruhezustand kann eine Minute zum Aufwachen brauchen."
++
++#: launcher.cpp:282
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer: %2"
++msgstr "%1 antwortet nicht: %2"
++
++#: launcher.cpp:299 launcher.cpp:360
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not be started: %1"
++msgstr "rclone, das den Ordner einhängt, konnte nicht gestartet werden: %1"
++
++#: launcher.cpp:306
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not take the password."
++msgstr "rclone, das den Ordner einhängt, konnte das Passwort nicht übernehmen."
++
++#: launcher.cpp:317
++#, kde-format
++msgctxt "@info"
++msgid "%1 is not a kind of network folder that rclone mounts."
++msgstr "%1 ist eine Art Netzwerkordner, die rclone nicht einhängt."
++
++#: launcher.cpp:324 launcher.cpp:510
++#, kde-format
++msgctxt "@info"
++msgid "%1 is already a mount point."
++msgstr "%1 ist bereits ein Einhängepunkt."
++
++#: launcher.cpp:327 launcher.cpp:513
++#, kde-format
++msgctxt "@info"
++msgid "The folder %1 could not be created."
++msgstr "Der Ordner %1 konnte nicht erstellt werden."
++
++#: launcher.cpp:329 launcher.cpp:519 launcher.cpp:537
++#, kde-format
++msgctxt "@info"
++msgid "Connecting to %1"
++msgstr "Verbindung zu %1 wird hergestellt"
++
++#: launcher.cpp:333
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The key of <filename>%1</filename> is not in this computer's list of known servers, so its identity cannot be checked. Open the folder in Dolphin once, accept the key it shows, and mount it again."
++msgstr "Der Schlüssel von <filename>%1</filename> steht nicht in der Liste der bekannten Server dieses Computers, daher lässt sich seine Identität nicht prüfen. Öffnen Sie den Ordner einmal in Dolphin, akzeptieren Sie den angezeigten Schlüssel und hängen Sie ihn erneut ein."
++
++#: launcher.cpp:343
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: the user name has a line break."
++msgstr "%1 war nicht erreichbar: Der Benutzername enthält einen Zeilenumbruch."
++
++#: launcher.cpp:371 launcher.cpp:468
++#, kde-format
++msgctxt "@info"
++msgid "rclone stopped: %1"
++msgstr "rclone wurde beendet: %1"
++
++#: launcher.cpp:376
++#, kde-format
++msgctxt "@info"
++msgid "The folder did not appear at %1 within a minute."
++msgstr "Der Ordner ist innerhalb einer Minute nicht unter %1 erschienen."
++
++#: launcher.cpp:384 launcher.cpp:569
++#, kde-format
++msgctxt "@info"
++msgid "%1 was mounted but could not be read: %2"
++msgstr "%1 wurde eingehängt, konnte aber nicht gelesen werden: %2"
++
++#: launcher.cpp:387 launcher.cpp:506 launcher.cpp:571
++#, kde-format
++msgctxt "@info"
++msgid "%1 is mounted at %2"
++msgstr "%1 ist unter %2 eingehängt"
++
++#: launcher.cpp:426
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> answers again, and the files saved while it did not answer have been sent to it."
++msgstr "<filename>%1</filename> antwortet wieder, und die Dateien, die gespeichert wurden, während er nicht antwortete, wurden an ihn gesendet."
++
++#: launcher.cpp:448
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> does not answer. Its files cannot be opened until it answers again.<nl/>A file saved in <filename>%2</filename> meanwhile is kept on this computer and sent when it answers, or the next time the folder is mounted. A save that cannot be kept ends with an error in the program that saves it."
++msgstr "<filename>%1</filename> antwortet nicht. Seine Dateien lassen sich erst öffnen, wenn er wieder antwortet.<nl/>Eine Datei, die inzwischen in <filename>%2</filename> gespeichert wird, bleibt auf diesem Computer und wird gesendet, sobald er antwortet, oder beim nächsten Einhängen des Ordners. Ein Speichern, das nicht behalten werden kann, endet mit einem Fehler im speichernden Programm."
++
++#: launcher.cpp:466
 +#, kde-format
 +msgctxt "@info"
 +msgid "rclone ended without a message."
 +msgstr "rclone wurde ohne Meldung beendet."
 +
-+#: launcher.cpp:288
++#: launcher.cpp:469
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is no longer mounted: %2"
 +msgstr "<filename>%1</filename> ist nicht mehr eingehängt: %2"
 +
-+#: mountfolderplugin.cpp:147
-+#, kde-format
-+msgctxt "@title:window"
-+msgid "Mount this folder"
-+msgstr "Diesen Ordner einhängen"
-+
-+#: mountfolderplugin.cpp:155
++#: launcher.cpp:480
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "Mount <filename>%1</filename> as a folder that every program can open."
-+msgstr "<filename>%1</filename> als Ordner einhängen, den jedes Programm öffnen kann."
++msgid "The administrator's password was not given, so <filename>%1</filename> was not mounted."
++msgstr "Das Passwort des Administrators wurde nicht eingegeben, daher wurde <filename>%1</filename> nicht eingehängt."
 +
-+#: mountfolderplugin.cpp:161
-+#, kde-format
-+msgctxt "@label:chooser"
-+msgid "Mount point:"
-+msgstr "Einhängepunkt:"
-+
-+#: mountfolderplugin.cpp:164
-+#, kde-format
-+msgctxt "@option:check"
-+msgid "Mount again at login"
-+msgstr "Bei der Anmeldung erneut einhängen"
-+
-+#: mountfolderplugin.cpp:169
-+#, kde-format
-+msgctxt "@action:button"
-+msgid "Mount"
-+msgstr "Einhängen"
-+
-+#: mountfolderplugin.cpp:187
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder will be created."
-+msgstr "Der Ordner wird erstellt."
-+
-+#: mountfolderplugin.cpp:205
-+#, kde-format
-+msgctxt "@info"
-+msgid "Mounting…"
-+msgstr "Wird eingehängt …"
-+
-+#: mountfolderplugin.cpp:214
-+#, kde-format
-+msgctxt "@info"
-+msgid "Choose a folder on this computer as the mount point."
-+msgstr "Wählen Sie einen Ordner auf diesem Rechner als Einhängepunkt."
-+
-+#: mountfolderplugin.cpp:218
++#: launcher.cpp:483
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "<filename>%1</filename> is already a mount point."
-+msgstr "<filename>%1</filename> ist bereits ein Einhängepunkt."
++msgid "The helper that mounts by the kernel could not run: %1"
++msgstr "Das Hilfsprogramm, das über den Kernel einhängt, konnte nicht ausgeführt werden: %1"
 +
-+#: mountfolderplugin.cpp:223
++#: launcher.cpp:485
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The address <filename>%1</filename> has a character the kernel's mount cannot take safely (a comma or a backslash), so it was not mounted."
++msgstr "Die Adresse <filename>%1</filename> enthält ein Zeichen, das das Einhängen über den Kernel nicht sicher annehmen kann (ein Komma oder einen Rückstrich), daher wurde sie nicht eingehängt."
++
++#: launcher.cpp:487
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it must be a folder reached without symbolic links."
++msgstr "<filename>%1</filename> kann nicht der Einhängepunkt sein: Es muss ein Ordner sein, der ohne symbolische Verknüpfungen erreicht wird."
++
++#: launcher.cpp:489
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it is not your own folder."
++msgstr "<filename>%1</filename> kann nicht der Einhängepunkt sein: Es ist nicht Ihr eigener Ordner."
++
++#: launcher.cpp:491 mountfolderplugin.cpp:267
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted."
 +msgstr "<filename>%1</filename> ist nicht leer. Ein Einhängepunkt muss ein leerer Ordner sein, damit nichts darin verdeckt wird, solange der Netzwerkordner eingehängt ist."
 +
-+#: mountfolderplugin.cpp:227
++#: launcher.cpp:493 mountfolderplugin.cpp:262
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> is already a mount point."
++msgstr "<filename>%1</filename> ist bereits ein Einhängepunkt."
++
++#: launcher.cpp:495
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The kernel could not mount <filename>%1</filename>: %2"
++msgstr "Der Kernel konnte <filename>%1</filename> nicht einhängen: %2"
++
++#: launcher.cpp:525
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer."
++msgstr "%1 antwortet nicht."
++
++#: launcher.cpp:535
++#, kde-format
++msgctxt "@info"
++msgid "%1 uses another port than Samba's own, which the kernel's mount is not given."
++msgstr "%1 verwendet einen anderen Port als den von Samba, und das Einhängen über den Kernel erhält ihn nicht."
++
++#: launcher.cpp:550
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the administrator's password"
++msgstr "Warten auf das Passwort des Administrators"
++
++#: launcher.cpp:589
++#, kde-format
++msgctxt "@info"
++msgid "No network folder is set to be mounted at %1."
++msgstr "Für %1 ist kein Netzwerkordner zum Einhängen eingestellt."
++
++#: mountfolder.cpp:184
++#, kde-kuit-format
++msgctxt "@info"
++msgid "A fish folder is reached by running commands in a shell on the other computer, and no program on this computer can turn that into a folder for every program without freezing the file manager while the computer does not answer. So it cannot be mounted.<nl/>If the other computer offers SFTP, which it usually does, open the same folder as <filename>%1</filename> and mount that."
++msgstr "Ein fish-Ordner wird erreicht, indem Befehle in einer Shell auf dem anderen Computer ausgeführt werden, und kein Programm auf diesem Computer kann daraus einen Ordner für alle Programme machen, ohne die Dateiverwaltung einzufrieren, während der Computer nicht antwortet. Deshalb kann er nicht eingehängt werden.<nl/>Wenn der andere Computer SFTP anbietet, was meistens der Fall ist, öffnen Sie denselben Ordner als <filename>%1</filename> und hängen Sie diesen ein."
++
++#: mountfolder.cpp:189
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Folders reached through %1 cannot be mounted: no program on this computer mounts them as a folder that every program can open."
++msgstr "Über %1 erreichte Ordner können nicht eingehängt werden: Kein Programm auf diesem Computer hängt sie als Ordner ein, den jedes Programm öffnen kann."
++
++#: mountfolderplugin.cpp:159 mountfolderplugin.cpp:408
++#, kde-format
++msgctxt "@title:window"
++msgid "Mount this folder"
++msgstr "Diesen Ordner einhängen"
++
++#: mountfolderplugin.cpp:167
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Mount <filename>%1</filename> as a folder that every program can open."
++msgstr "<filename>%1</filename> als Ordner einhängen, den jedes Programm öffnen kann."
++
++#: mountfolderplugin.cpp:174
++#, kde-format
++msgctxt "@option:radio"
++msgid "Without the administrator's password"
++msgstr "Ohne das Passwort des Administrators"
++
++#: mountfolderplugin.cpp:176
++#, kde-format
++msgctxt "@info"
++msgid "A server that stops answering never freezes the file manager or the desktop."
++msgstr "Ein Server, der nicht mehr antwortet, friert weder die Dateiverwaltung noch die Arbeitsfläche ein."
++
++#: mountfolderplugin.cpp:177
++#, kde-format
++msgctxt "@option:radio"
++msgid "Faster, needs the administrator"
++msgstr "Schneller, erfordert den Administrator"
++
++#: mountfolderplugin.cpp:178
++#, kde-format
++msgctxt "@info"
++msgid "Mounted by the system itself, which reads files faster. Asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Vom System selbst eingehängt, das Dateien schneller liest. Fragt nach dem Passwort des Administrators beim Ein- und Aushängen sowie bei der ersten Anmeldung nach dem Start des Computers."
++
++#: mountfolderplugin.cpp:188
++#, kde-format
++msgctxt "@info"
++msgid "This kind of folder is mounted by the system itself, which asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Diese Art Ordner wird vom System selbst eingehängt, das beim Ein- und Aushängen sowie bei der ersten Anmeldung nach dem Start des Computers nach dem Passwort des Administrators fragt."
++
++#: mountfolderplugin.cpp:195
++#, kde-format
++msgctxt "@label:chooser"
++msgid "Mount point:"
++msgstr "Einhängepunkt:"
++
++#: mountfolderplugin.cpp:198
++#, kde-format
++msgctxt "@option:check"
++msgid "Mount again at login"
++msgstr "Bei der Anmeldung erneut einhängen"
++
++#: mountfolderplugin.cpp:203
++#, kde-format
++msgctxt "@action:button"
++msgid "Mount"
++msgstr "Einhängen"
++
++#: mountfolderplugin.cpp:226
++#, kde-format
++msgctxt "@info"
++msgid "The folder will be created."
++msgstr "Der Ordner wird erstellt."
++
++#: mountfolderplugin.cpp:249 mountfolderplugin.cpp:287
++#, kde-format
++msgctxt "@info"
++msgid "Mounting…"
++msgstr "Wird eingehängt …"
++
++#: mountfolderplugin.cpp:258
++#, kde-format
++msgctxt "@info"
++msgid "Choose a folder on this computer as the mount point."
++msgstr "Wählen Sie einen Ordner auf diesem Rechner als Einhängepunkt."
++
++#: mountfolderplugin.cpp:272
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "The folder <filename>%1</filename> could not be created."
 +msgstr "Der Ordner <filename>%1</filename> konnte nicht erstellt werden."
 +
-+#: mountfolderplugin.cpp:246
++#: mountfolderplugin.cpp:306
 +#, kde-format
 +msgctxt "@info"
 +msgid "the mount stopped without saying why."
 +msgstr "das Einhängen wurde ohne Angabe eines Grundes beendet."
 +
-+#: mountfolderplugin.cpp:244
++#: mountfolderplugin.cpp:304
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3"
 +msgstr "<filename>%1</filename> konnte nicht unter <filename>%2</filename> eingehängt werden: %3"
 +
-+#: mountfolderplugin.cpp:268
++#: mountfolderplugin.cpp:326 mountfolderplugin.cpp:366
 +#, kde-format
 +msgctxt "@title:window"
 +msgid "Unmount"
 +msgstr "Aushängen"
 +
-+#: mountfolderplugin.cpp:271
-+#, kde-format
-+msgctxt "@info"
-+msgid "a program may still be using it."
-+msgstr "möglicherweise wird er noch von einem Programm verwendet."
-+
-+#: mountfolderplugin.cpp:270
++#: mountfolderplugin.cpp:328
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be unmounted: %2"
 +msgstr "<filename>%1</filename> konnte nicht ausgehängt werden: %2"
 +
-+#: mountfolderplugin.cpp:317
++#: mountfolderplugin.cpp:346 mountfolderplugin.cpp:390
++#, kde-format
++msgctxt "@info"
++msgid "a program may still be using it."
++msgstr "möglicherweise wird er noch von einem Programm verwendet."
++
++#: mountfolderplugin.cpp:363
++#, kde-kuit-format
++msgctxt "@info"
++msgid "One file saved in <filename>%2</filename> has not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the file stays on this computer and is sent the next time the folder is mounted."
++msgid_plural "%1 files saved in <filename>%2</filename> have not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the files stay on this computer and are sent the next time the folder is mounted."
++msgstr[0] "%1 in <filename>%2</filename> gespeicherte Datei wurde noch nicht an <filename>%3</filename> gesendet, weil er nicht antwortete. Wenn Sie jetzt aushängen, bleibt die Datei auf diesem Computer und wird beim nächsten Einhängen des Ordners gesendet."
++msgstr[1] "%1 in <filename>%2</filename> gespeicherte Dateien wurden noch nicht an <filename>%3</filename> gesendet, weil er nicht antwortete. Wenn Sie jetzt aushängen, bleiben die Dateien auf diesem Computer und werden beim nächsten Einhängen des Ordners gesendet."
++
++#: mountfolderplugin.cpp:366
++#, kde-format
++msgctxt "@action:button"
++msgid "Unmount"
++msgstr "Aushängen"
++
++#: mountfolderplugin.cpp:387
++#, kde-format
++msgctxt "@info"
++msgid "the administrator's password was not given."
++msgstr "das Passwort des Administrators wurde nicht eingegeben."
++
++#: mountfolderplugin.cpp:393
++#, kde-format
++msgctxt "@info"
++msgid "it was not mounted by this action for you."
++msgstr "er wurde nicht durch diese Aktion für Sie eingehängt."
++
++#: mountfolderplugin.cpp:439
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Unmount"
 +msgstr "Aushängen"
 +
-+#: mountfolderplugin.cpp:327
++#: mountfolderplugin.cpp:449
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Mount this folder…"
@@ -987,7 +1692,7 @@ Last-Update: 2026-12-10
 +
 --- /dev/null
 +++ b/po/es/kio-extras_mountfolder.po
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,418 @@
 +# Sparky Stereo OS: "Mount this folder..." in kio-extras (queue row 681).
 +# A first draft with AI assistance, pending review by native speakers.
 +msgid ""
@@ -1002,229 +1707,405 @@ Last-Update: 2026-12-10
 +"Content-Transfer-Encoding: 8bit\n"
 +"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 +
-+#: launcher.cpp:77
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folders"
 +msgstr "Carpetas de red"
 +
-+#: launcher.cpp:123
-+#, kde-format
-+msgctxt "@info"
-+msgid "No network folder is set to be mounted at %1."
-+msgstr "No hay ninguna carpeta de red configurada para montarse en %1."
-+
-+#: launcher.cpp:129
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is not a kind of network folder that can be mounted yet."
-+msgstr "%1 es un tipo de carpeta de red que todavía no se puede montar."
-+
-+#: launcher.cpp:136
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is already a mount point."
-+msgstr "%1 ya es un punto de montaje."
-+
-+#: launcher.cpp:139
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder %1 could not be created."
-+msgstr "No se ha podido crear la carpeta %1."
-+
-+#: launcher.cpp:141
-+#, kde-format
-+msgctxt "@info"
-+msgid "Connecting to %1"
-+msgstr "Conectando con %1"
-+
-+#: launcher.cpp:152
-+#, kde-kuit-format
-+msgctxt "@info"
-+msgid "Please enter the user name and password for <filename>%1</filename>."
-+msgstr "Introduzca el nombre de usuario y la contraseña de <filename>%1</filename>."
-+
-+#: launcher.cpp:168
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: %2"
-+msgstr "No se ha podido acceder a %1: %2"
-+
-+#: launcher.cpp:170
-+#, kde-format
-+msgctxt "@info"
-+msgid "Waiting for the password of %1"
-+msgstr "Esperando la contraseña de %1"
-+
-+#: launcher.cpp:173
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: no password was given."
-+msgstr "No se ha podido acceder a %1: no se ha introducido ninguna contraseña."
-+
-+#: launcher.cpp:204 launcher.cpp:225
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not be started: %1"
-+msgstr "No se ha podido iniciar rclone, que monta la carpeta: %1"
-+
-+#: launcher.cpp:211
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not take the password."
-+msgstr "rclone, que monta la carpeta, no ha podido recibir la contraseña."
-+
-+#: launcher.cpp:234 launcher.cpp:287
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone stopped: %1"
-+msgstr "rclone se ha detenido: %1"
-+
-+#: launcher.cpp:239
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder did not appear at %1 within 30 seconds."
-+msgstr "La carpeta no ha aparecido en %1 en 30 segundos."
-+
-+#: launcher.cpp:247
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 was mounted but could not be read: %2"
-+msgstr "%1 se ha montado, pero no se ha podido leer: %2"
-+
-+#: launcher.cpp:250
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is mounted at %2"
-+msgstr "%1 está montada en %2"
-+
-+#: launcher.cpp:272 launcher.cpp:288
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folder"
 +msgstr "Carpeta de red"
 +
-+#: launcher.cpp:273
++#: launcher.cpp:184
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer"
++msgstr "Esperando respuesta de %1"
++
++#: launcher.cpp:185
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2"
-+msgstr "La carpeta de red en <filename>%1</filename> no responde, así que sus archivos no se pueden abrir ni guardar hasta que vuelva a responder.<nl/>%2"
++msgid "<filename>%1</filename> is not mounted yet because <filename>%2</filename> does not answer. It will be mounted when it answers."
++msgstr "<filename>%1</filename> aún no está montada porque <filename>%2</filename> no responde. Se montará cuando responda."
 +
-+#: launcher.cpp:285
++#: launcher.cpp:222
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Please enter the user name and password for <filename>%1</filename>."
++msgstr "Introduzca el nombre de usuario y la contraseña de <filename>%1</filename>."
++
++#: launcher.cpp:240 launcher.cpp:274
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: %2"
++msgstr "No se ha podido acceder a %1: %2"
++
++#: launcher.cpp:242
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the password of %1"
++msgstr "Esperando la contraseña de %1"
++
++#: launcher.cpp:245
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: no password was given."
++msgstr "No se ha podido acceder a %1: no se ha introducido ninguna contraseña."
++
++#: launcher.cpp:253
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for KDE Wallet to be opened"
++msgstr "Esperando a que se abra la cartera de KDE"
++
++#: launcher.cpp:260
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> asks a question that only a window can answer, such as whether to trust the server's key. Open it once in Dolphin, answer there, and mount it again."
++msgstr "<filename>%1</filename> hace una pregunta que solo una ventana puede responder, como si confiar en la clave del servidor. Ábrala una vez en Dolphin, responda allí y vuelva a montarla."
++
++#: launcher.cpp:277
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer. A server that was asleep can take a minute to wake up."
++msgstr "Esperando respuesta de %1. Un servidor en reposo puede tardar un minuto en despertar."
++
++#: launcher.cpp:282
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer: %2"
++msgstr "%1 no responde: %2"
++
++#: launcher.cpp:299 launcher.cpp:360
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not be started: %1"
++msgstr "No se ha podido iniciar rclone, que monta la carpeta: %1"
++
++#: launcher.cpp:306
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not take the password."
++msgstr "rclone, que monta la carpeta, no ha podido recibir la contraseña."
++
++#: launcher.cpp:317
++#, kde-format
++msgctxt "@info"
++msgid "%1 is not a kind of network folder that rclone mounts."
++msgstr "%1 es un tipo de carpeta de red que rclone no monta."
++
++#: launcher.cpp:324 launcher.cpp:510
++#, kde-format
++msgctxt "@info"
++msgid "%1 is already a mount point."
++msgstr "%1 ya es un punto de montaje."
++
++#: launcher.cpp:327 launcher.cpp:513
++#, kde-format
++msgctxt "@info"
++msgid "The folder %1 could not be created."
++msgstr "No se ha podido crear la carpeta %1."
++
++#: launcher.cpp:329 launcher.cpp:519 launcher.cpp:537
++#, kde-format
++msgctxt "@info"
++msgid "Connecting to %1"
++msgstr "Conectando con %1"
++
++#: launcher.cpp:333
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The key of <filename>%1</filename> is not in this computer's list of known servers, so its identity cannot be checked. Open the folder in Dolphin once, accept the key it shows, and mount it again."
++msgstr "La clave de <filename>%1</filename> no está en la lista de servidores conocidos de este equipo, así que no se puede comprobar su identidad. Abra la carpeta una vez en Dolphin, acepte la clave que muestra y vuelva a montarla."
++
++#: launcher.cpp:343
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: the user name has a line break."
++msgstr "No se pudo acceder a %1: el nombre de usuario contiene un salto de línea."
++
++#: launcher.cpp:371 launcher.cpp:468
++#, kde-format
++msgctxt "@info"
++msgid "rclone stopped: %1"
++msgstr "rclone se ha detenido: %1"
++
++#: launcher.cpp:376
++#, kde-format
++msgctxt "@info"
++msgid "The folder did not appear at %1 within a minute."
++msgstr "La carpeta no apareció en %1 en un minuto."
++
++#: launcher.cpp:384 launcher.cpp:569
++#, kde-format
++msgctxt "@info"
++msgid "%1 was mounted but could not be read: %2"
++msgstr "%1 se ha montado, pero no se ha podido leer: %2"
++
++#: launcher.cpp:387 launcher.cpp:506 launcher.cpp:571
++#, kde-format
++msgctxt "@info"
++msgid "%1 is mounted at %2"
++msgstr "%1 está montada en %2"
++
++#: launcher.cpp:426
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> answers again, and the files saved while it did not answer have been sent to it."
++msgstr "<filename>%1</filename> vuelve a responder, y los archivos guardados mientras no respondía se le han enviado."
++
++#: launcher.cpp:448
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> does not answer. Its files cannot be opened until it answers again.<nl/>A file saved in <filename>%2</filename> meanwhile is kept on this computer and sent when it answers, or the next time the folder is mounted. A save that cannot be kept ends with an error in the program that saves it."
++msgstr "<filename>%1</filename> no responde. Sus archivos no se pueden abrir hasta que vuelva a responder.<nl/>Un archivo guardado mientras tanto en <filename>%2</filename> se conserva en este equipo y se envía cuando responda, o la próxima vez que se monte la carpeta. Un guardado que no se puede conservar termina con un error en el programa que guarda."
++
++#: launcher.cpp:466
 +#, kde-format
 +msgctxt "@info"
 +msgid "rclone ended without a message."
 +msgstr "rclone ha terminado sin ningún mensaje."
 +
-+#: launcher.cpp:288
++#: launcher.cpp:469
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is no longer mounted: %2"
 +msgstr "<filename>%1</filename> ya no está montada: %2"
 +
-+#: mountfolderplugin.cpp:147
-+#, kde-format
-+msgctxt "@title:window"
-+msgid "Mount this folder"
-+msgstr "Montar esta carpeta"
-+
-+#: mountfolderplugin.cpp:155
++#: launcher.cpp:480
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "Mount <filename>%1</filename> as a folder that every program can open."
-+msgstr "Montar <filename>%1</filename> como una carpeta que cualquier programa puede abrir."
++msgid "The administrator's password was not given, so <filename>%1</filename> was not mounted."
++msgstr "No se indicó la contraseña del administrador, así que <filename>%1</filename> no se montó."
 +
-+#: mountfolderplugin.cpp:161
-+#, kde-format
-+msgctxt "@label:chooser"
-+msgid "Mount point:"
-+msgstr "Punto de montaje:"
-+
-+#: mountfolderplugin.cpp:164
-+#, kde-format
-+msgctxt "@option:check"
-+msgid "Mount again at login"
-+msgstr "Volver a montar al iniciar sesión"
-+
-+#: mountfolderplugin.cpp:169
-+#, kde-format
-+msgctxt "@action:button"
-+msgid "Mount"
-+msgstr "Montar"
-+
-+#: mountfolderplugin.cpp:187
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder will be created."
-+msgstr "Se creará la carpeta."
-+
-+#: mountfolderplugin.cpp:205
-+#, kde-format
-+msgctxt "@info"
-+msgid "Mounting…"
-+msgstr "Montando…"
-+
-+#: mountfolderplugin.cpp:214
-+#, kde-format
-+msgctxt "@info"
-+msgid "Choose a folder on this computer as the mount point."
-+msgstr "Elija una carpeta de este equipo como punto de montaje."
-+
-+#: mountfolderplugin.cpp:218
++#: launcher.cpp:483
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "<filename>%1</filename> is already a mount point."
-+msgstr "<filename>%1</filename> ya es un punto de montaje."
++msgid "The helper that mounts by the kernel could not run: %1"
++msgstr "No se pudo ejecutar el auxiliar que monta mediante el núcleo: %1"
 +
-+#: mountfolderplugin.cpp:223
++#: launcher.cpp:485
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The address <filename>%1</filename> has a character the kernel's mount cannot take safely (a comma or a backslash), so it was not mounted."
++msgstr "La dirección <filename>%1</filename> tiene un carácter que el montaje del núcleo no puede aceptar con seguridad (una coma o una barra invertida), así que no se montó."
++
++#: launcher.cpp:487
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it must be a folder reached without symbolic links."
++msgstr "<filename>%1</filename> no puede ser el punto de montaje: debe ser una carpeta a la que se llegue sin enlaces simbólicos."
++
++#: launcher.cpp:489
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it is not your own folder."
++msgstr "<filename>%1</filename> no puede ser el punto de montaje: no es una carpeta suya."
++
++#: launcher.cpp:491 mountfolderplugin.cpp:267
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted."
 +msgstr "<filename>%1</filename> no está vacía. Un punto de montaje debe ser una carpeta vacía, para que nada de su contenido quede oculto mientras la carpeta de red está montada."
 +
-+#: mountfolderplugin.cpp:227
++#: launcher.cpp:493 mountfolderplugin.cpp:262
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> is already a mount point."
++msgstr "<filename>%1</filename> ya es un punto de montaje."
++
++#: launcher.cpp:495
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The kernel could not mount <filename>%1</filename>: %2"
++msgstr "El núcleo no pudo montar <filename>%1</filename>: %2"
++
++#: launcher.cpp:525
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer."
++msgstr "%1 no responde."
++
++#: launcher.cpp:535
++#, kde-format
++msgctxt "@info"
++msgid "%1 uses another port than Samba's own, which the kernel's mount is not given."
++msgstr "%1 usa otro puerto que no es el de Samba, y el montaje del núcleo no lo recibe."
++
++#: launcher.cpp:550
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the administrator's password"
++msgstr "Esperando la contraseña del administrador"
++
++#: launcher.cpp:589
++#, kde-format
++msgctxt "@info"
++msgid "No network folder is set to be mounted at %1."
++msgstr "No hay ninguna carpeta de red configurada para montarse en %1."
++
++#: mountfolder.cpp:184
++#, kde-kuit-format
++msgctxt "@info"
++msgid "A fish folder is reached by running commands in a shell on the other computer, and no program on this computer can turn that into a folder for every program without freezing the file manager while the computer does not answer. So it cannot be mounted.<nl/>If the other computer offers SFTP, which it usually does, open the same folder as <filename>%1</filename> and mount that."
++msgstr "A una carpeta fish se llega ejecutando órdenes en un intérprete del otro equipo, y ningún programa de este equipo puede convertir eso en una carpeta para todos los programas sin congelar el gestor de archivos mientras el equipo no responde. Por eso no se puede montar.<nl/>Si el otro equipo ofrece SFTP, como suele hacer, abra la misma carpeta como <filename>%1</filename> y monte esa."
++
++#: mountfolder.cpp:189
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Folders reached through %1 cannot be mounted: no program on this computer mounts them as a folder that every program can open."
++msgstr "Las carpetas a las que se llega mediante %1 no se pueden montar: ningún programa de este equipo las monta como una carpeta que cualquier programa pueda abrir."
++
++#: mountfolderplugin.cpp:159 mountfolderplugin.cpp:408
++#, kde-format
++msgctxt "@title:window"
++msgid "Mount this folder"
++msgstr "Montar esta carpeta"
++
++#: mountfolderplugin.cpp:167
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Mount <filename>%1</filename> as a folder that every program can open."
++msgstr "Montar <filename>%1</filename> como una carpeta que cualquier programa puede abrir."
++
++#: mountfolderplugin.cpp:174
++#, kde-format
++msgctxt "@option:radio"
++msgid "Without the administrator's password"
++msgstr "Sin la contraseña del administrador"
++
++#: mountfolderplugin.cpp:176
++#, kde-format
++msgctxt "@info"
++msgid "A server that stops answering never freezes the file manager or the desktop."
++msgstr "Un servidor que deja de responder nunca congela el gestor de archivos ni el escritorio."
++
++#: mountfolderplugin.cpp:177
++#, kde-format
++msgctxt "@option:radio"
++msgid "Faster, needs the administrator"
++msgstr "Más rápido, requiere al administrador"
++
++#: mountfolderplugin.cpp:178
++#, kde-format
++msgctxt "@info"
++msgid "Mounted by the system itself, which reads files faster. Asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Montada por el propio sistema, que lee los archivos más rápido. Pide la contraseña del administrador para montarla y desmontarla, y en el primer inicio de sesión tras encender el equipo."
++
++#: mountfolderplugin.cpp:188
++#, kde-format
++msgctxt "@info"
++msgid "This kind of folder is mounted by the system itself, which asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "Este tipo de carpeta lo monta el propio sistema, que pide la contraseña del administrador para montarla y desmontarla, y en el primer inicio de sesión tras encender el equipo."
++
++#: mountfolderplugin.cpp:195
++#, kde-format
++msgctxt "@label:chooser"
++msgid "Mount point:"
++msgstr "Punto de montaje:"
++
++#: mountfolderplugin.cpp:198
++#, kde-format
++msgctxt "@option:check"
++msgid "Mount again at login"
++msgstr "Volver a montar al iniciar sesión"
++
++#: mountfolderplugin.cpp:203
++#, kde-format
++msgctxt "@action:button"
++msgid "Mount"
++msgstr "Montar"
++
++#: mountfolderplugin.cpp:226
++#, kde-format
++msgctxt "@info"
++msgid "The folder will be created."
++msgstr "Se creará la carpeta."
++
++#: mountfolderplugin.cpp:249 mountfolderplugin.cpp:287
++#, kde-format
++msgctxt "@info"
++msgid "Mounting…"
++msgstr "Montando…"
++
++#: mountfolderplugin.cpp:258
++#, kde-format
++msgctxt "@info"
++msgid "Choose a folder on this computer as the mount point."
++msgstr "Elija una carpeta de este equipo como punto de montaje."
++
++#: mountfolderplugin.cpp:272
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "The folder <filename>%1</filename> could not be created."
 +msgstr "No se ha podido crear la carpeta <filename>%1</filename>."
 +
-+#: mountfolderplugin.cpp:246
++#: mountfolderplugin.cpp:306
 +#, kde-format
 +msgctxt "@info"
 +msgid "the mount stopped without saying why."
 +msgstr "el montaje se ha detenido sin decir por qué."
 +
-+#: mountfolderplugin.cpp:244
++#: mountfolderplugin.cpp:304
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3"
 +msgstr "No se ha podido montar <filename>%1</filename> en <filename>%2</filename>: %3"
 +
-+#: mountfolderplugin.cpp:268
++#: mountfolderplugin.cpp:326 mountfolderplugin.cpp:366
 +#, kde-format
 +msgctxt "@title:window"
 +msgid "Unmount"
 +msgstr "Desmontar"
 +
-+#: mountfolderplugin.cpp:271
-+#, kde-format
-+msgctxt "@info"
-+msgid "a program may still be using it."
-+msgstr "puede que algún programa todavía la esté usando."
-+
-+#: mountfolderplugin.cpp:270
++#: mountfolderplugin.cpp:328
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be unmounted: %2"
 +msgstr "No se ha podido desmontar <filename>%1</filename>: %2"
 +
-+#: mountfolderplugin.cpp:317
++#: mountfolderplugin.cpp:346 mountfolderplugin.cpp:390
++#, kde-format
++msgctxt "@info"
++msgid "a program may still be using it."
++msgstr "puede que algún programa todavía la esté usando."
++
++#: mountfolderplugin.cpp:363
++#, kde-kuit-format
++msgctxt "@info"
++msgid "One file saved in <filename>%2</filename> has not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the file stays on this computer and is sent the next time the folder is mounted."
++msgid_plural "%1 files saved in <filename>%2</filename> have not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the files stay on this computer and are sent the next time the folder is mounted."
++msgstr[0] "%1 archivo guardado en <filename>%2</filename> aún no se ha enviado a <filename>%3</filename>, porque no respondía. Si desmonta ahora, el archivo se queda en este equipo y se envía la próxima vez que se monte la carpeta."
++msgstr[1] "%1 archivos guardados en <filename>%2</filename> aún no se han enviado a <filename>%3</filename>, porque no respondía. Si desmonta ahora, los archivos se quedan en este equipo y se envían la próxima vez que se monte la carpeta."
++
++#: mountfolderplugin.cpp:366
++#, kde-format
++msgctxt "@action:button"
++msgid "Unmount"
++msgstr "Desmontar"
++
++#: mountfolderplugin.cpp:387
++#, kde-format
++msgctxt "@info"
++msgid "the administrator's password was not given."
++msgstr "no se indicó la contraseña del administrador."
++
++#: mountfolderplugin.cpp:393
++#, kde-format
++msgctxt "@info"
++msgid "it was not mounted by this action for you."
++msgstr "no la montó esta acción para usted."
++
++#: mountfolderplugin.cpp:439
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Unmount"
 +msgstr "Desmontar"
 +
-+#: mountfolderplugin.cpp:327
++#: mountfolderplugin.cpp:449
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Mount this folder…"
@@ -1232,7 +2113,7 @@ Last-Update: 2026-12-10
 +
 --- /dev/null
 +++ b/po/ja/kio-extras_mountfolder.po
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,417 @@
 +# Sparky Stereo OS: "Mount this folder..." in kio-extras (queue row 681).
 +# A first draft with AI assistance, pending review by native speakers.
 +msgid ""
@@ -1247,229 +2128,404 @@ Last-Update: 2026-12-10
 +"Content-Transfer-Encoding: 8bit\n"
 +"Plural-Forms: nplurals=1; plural=0;\n"
 +
-+#: launcher.cpp:77
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folders"
 +msgstr "ネットワークフォルダー"
 +
-+#: launcher.cpp:123
-+#, kde-format
-+msgctxt "@info"
-+msgid "No network folder is set to be mounted at %1."
-+msgstr "%1 にマウントするネットワークフォルダーが設定されていません。"
-+
-+#: launcher.cpp:129
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is not a kind of network folder that can be mounted yet."
-+msgstr "%1 はまだマウントできない種類のネットワークフォルダーです。"
-+
-+#: launcher.cpp:136
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is already a mount point."
-+msgstr "%1 はすでにマウントポイントです。"
-+
-+#: launcher.cpp:139
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder %1 could not be created."
-+msgstr "フォルダー %1 を作成できませんでした。"
-+
-+#: launcher.cpp:141
-+#, kde-format
-+msgctxt "@info"
-+msgid "Connecting to %1"
-+msgstr "%1 に接続しています"
-+
-+#: launcher.cpp:152
-+#, kde-kuit-format
-+msgctxt "@info"
-+msgid "Please enter the user name and password for <filename>%1</filename>."
-+msgstr "<filename>%1</filename> のユーザー名とパスワードを入力してください。"
-+
-+#: launcher.cpp:168
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: %2"
-+msgstr "%1 に到達できませんでした: %2"
-+
-+#: launcher.cpp:170
-+#, kde-format
-+msgctxt "@info"
-+msgid "Waiting for the password of %1"
-+msgstr "%1 のパスワードを待っています"
-+
-+#: launcher.cpp:173
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: no password was given."
-+msgstr "%1 に到達できませんでした: パスワードが入力されませんでした。"
-+
-+#: launcher.cpp:204 launcher.cpp:225
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not be started: %1"
-+msgstr "フォルダーをマウントする rclone を起動できませんでした: %1"
-+
-+#: launcher.cpp:211
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not take the password."
-+msgstr "フォルダーをマウントする rclone がパスワードを受け取れませんでした。"
-+
-+#: launcher.cpp:234 launcher.cpp:287
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone stopped: %1"
-+msgstr "rclone が停止しました: %1"
-+
-+#: launcher.cpp:239
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder did not appear at %1 within 30 seconds."
-+msgstr "30 秒以内に %1 にフォルダーが現れませんでした。"
-+
-+#: launcher.cpp:247
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 was mounted but could not be read: %2"
-+msgstr "%1 はマウントされましたが、読み取れませんでした: %2"
-+
-+#: launcher.cpp:250
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is mounted at %2"
-+msgstr "%1 は %2 にマウントされています"
-+
-+#: launcher.cpp:272 launcher.cpp:288
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folder"
 +msgstr "ネットワークフォルダー"
 +
-+#: launcher.cpp:273
++#: launcher.cpp:184
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer"
++msgstr "%1 の応答を待っています"
++
++#: launcher.cpp:185
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2"
-+msgstr "<filename>%1</filename> のネットワークフォルダーが応答しないため、再び応答するまでファイルを開くことも保存することもできません。<nl/>%2"
++msgid "<filename>%1</filename> is not mounted yet because <filename>%2</filename> does not answer. It will be mounted when it answers."
++msgstr "<filename>%2</filename> が応答しないため、<filename>%1</filename> はまだマウントされていません。応答したらマウントされます。"
 +
-+#: launcher.cpp:285
++#: launcher.cpp:222
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Please enter the user name and password for <filename>%1</filename>."
++msgstr "<filename>%1</filename> のユーザー名とパスワードを入力してください。"
++
++#: launcher.cpp:240 launcher.cpp:274
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: %2"
++msgstr "%1 に到達できませんでした: %2"
++
++#: launcher.cpp:242
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the password of %1"
++msgstr "%1 のパスワードを待っています"
++
++#: launcher.cpp:245
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: no password was given."
++msgstr "%1 に到達できませんでした: パスワードが入力されませんでした。"
++
++#: launcher.cpp:253
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for KDE Wallet to be opened"
++msgstr "KDE ウォレットが開かれるのを待っています"
++
++#: launcher.cpp:260
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> asks a question that only a window can answer, such as whether to trust the server's key. Open it once in Dolphin, answer there, and mount it again."
++msgstr "<filename>%1</filename> は、サーバーの鍵を信頼するかどうかなど、ウィンドウでしか答えられない質問をしています。Dolphin で一度開いてそこで答え、もう一度マウントしてください。"
++
++#: launcher.cpp:277
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer. A server that was asleep can take a minute to wake up."
++msgstr "%1 の応答を待っています。スリープしていたサーバーは起動に 1 分ほどかかることがあります。"
++
++#: launcher.cpp:282
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer: %2"
++msgstr "%1 が応答しません: %2"
++
++#: launcher.cpp:299 launcher.cpp:360
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not be started: %1"
++msgstr "フォルダーをマウントする rclone を起動できませんでした: %1"
++
++#: launcher.cpp:306
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not take the password."
++msgstr "フォルダーをマウントする rclone がパスワードを受け取れませんでした。"
++
++#: launcher.cpp:317
++#, kde-format
++msgctxt "@info"
++msgid "%1 is not a kind of network folder that rclone mounts."
++msgstr "%1 は rclone がマウントしない種類のネットワークフォルダーです。"
++
++#: launcher.cpp:324 launcher.cpp:510
++#, kde-format
++msgctxt "@info"
++msgid "%1 is already a mount point."
++msgstr "%1 はすでにマウントポイントです。"
++
++#: launcher.cpp:327 launcher.cpp:513
++#, kde-format
++msgctxt "@info"
++msgid "The folder %1 could not be created."
++msgstr "フォルダー %1 を作成できませんでした。"
++
++#: launcher.cpp:329 launcher.cpp:519 launcher.cpp:537
++#, kde-format
++msgctxt "@info"
++msgid "Connecting to %1"
++msgstr "%1 に接続しています"
++
++#: launcher.cpp:333
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The key of <filename>%1</filename> is not in this computer's list of known servers, so its identity cannot be checked. Open the folder in Dolphin once, accept the key it shows, and mount it again."
++msgstr "<filename>%1</filename> の鍵がこのコンピューターの既知のサーバー一覧にないため、その正当性を確認できません。Dolphin でフォルダーを一度開き、表示される鍵を受け入れてから、もう一度マウントしてください。"
++
++#: launcher.cpp:343
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: the user name has a line break."
++msgstr "%1 に接続できませんでした: ユーザー名に改行が含まれています。"
++
++#: launcher.cpp:371 launcher.cpp:468
++#, kde-format
++msgctxt "@info"
++msgid "rclone stopped: %1"
++msgstr "rclone が停止しました: %1"
++
++#: launcher.cpp:376
++#, kde-format
++msgctxt "@info"
++msgid "The folder did not appear at %1 within a minute."
++msgstr "1 分以内に %1 にフォルダーが現れませんでした。"
++
++#: launcher.cpp:384 launcher.cpp:569
++#, kde-format
++msgctxt "@info"
++msgid "%1 was mounted but could not be read: %2"
++msgstr "%1 はマウントされましたが、読み取れませんでした: %2"
++
++#: launcher.cpp:387 launcher.cpp:506 launcher.cpp:571
++#, kde-format
++msgctxt "@info"
++msgid "%1 is mounted at %2"
++msgstr "%1 は %2 にマウントされています"
++
++#: launcher.cpp:426
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> answers again, and the files saved while it did not answer have been sent to it."
++msgstr "<filename>%1</filename> が再び応答し、応答しなかった間に保存されたファイルは送信されました。"
++
++#: launcher.cpp:448
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> does not answer. Its files cannot be opened until it answers again.<nl/>A file saved in <filename>%2</filename> meanwhile is kept on this computer and sent when it answers, or the next time the folder is mounted. A save that cannot be kept ends with an error in the program that saves it."
++msgstr "<filename>%1</filename> が応答しません。再び応答するまで、そのファイルは開けません。<nl/>その間に <filename>%2</filename> に保存したファイルはこのコンピューターに保持され、応答したとき、またはフォルダーを次にマウントしたときに送信されます。保持できない保存は、保存するプログラムでエラーになります。"
++
++#: launcher.cpp:466
 +#, kde-format
 +msgctxt "@info"
 +msgid "rclone ended without a message."
 +msgstr "rclone がメッセージなしで終了しました。"
 +
-+#: launcher.cpp:288
++#: launcher.cpp:469
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is no longer mounted: %2"
 +msgstr "<filename>%1</filename> はもうマウントされていません: %2"
 +
-+#: mountfolderplugin.cpp:147
-+#, kde-format
-+msgctxt "@title:window"
-+msgid "Mount this folder"
-+msgstr "このフォルダーをマウント"
-+
-+#: mountfolderplugin.cpp:155
++#: launcher.cpp:480
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "Mount <filename>%1</filename> as a folder that every program can open."
-+msgstr "<filename>%1</filename> を、どのプログラムからも開けるフォルダーとしてマウントします。"
++msgid "The administrator's password was not given, so <filename>%1</filename> was not mounted."
++msgstr "管理者のパスワードが入力されなかったため、<filename>%1</filename> はマウントされませんでした。"
 +
-+#: mountfolderplugin.cpp:161
-+#, kde-format
-+msgctxt "@label:chooser"
-+msgid "Mount point:"
-+msgstr "マウントポイント:"
-+
-+#: mountfolderplugin.cpp:164
-+#, kde-format
-+msgctxt "@option:check"
-+msgid "Mount again at login"
-+msgstr "ログイン時に再びマウント"
-+
-+#: mountfolderplugin.cpp:169
-+#, kde-format
-+msgctxt "@action:button"
-+msgid "Mount"
-+msgstr "マウント"
-+
-+#: mountfolderplugin.cpp:187
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder will be created."
-+msgstr "フォルダーが作成されます。"
-+
-+#: mountfolderplugin.cpp:205
-+#, kde-format
-+msgctxt "@info"
-+msgid "Mounting…"
-+msgstr "マウントしています…"
-+
-+#: mountfolderplugin.cpp:214
-+#, kde-format
-+msgctxt "@info"
-+msgid "Choose a folder on this computer as the mount point."
-+msgstr "このコンピューターのフォルダーをマウントポイントとして選んでください。"
-+
-+#: mountfolderplugin.cpp:218
++#: launcher.cpp:483
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "<filename>%1</filename> is already a mount point."
-+msgstr "<filename>%1</filename> はすでにマウントポイントです。"
++msgid "The helper that mounts by the kernel could not run: %1"
++msgstr "カーネルでマウントするヘルパーを実行できませんでした: %1"
 +
-+#: mountfolderplugin.cpp:223
++#: launcher.cpp:485
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The address <filename>%1</filename> has a character the kernel's mount cannot take safely (a comma or a backslash), so it was not mounted."
++msgstr "アドレス <filename>%1</filename> には、カーネルのマウントが安全に受け取れない文字 (カンマまたはバックスラッシュ) が含まれているため、マウントされませんでした。"
++
++#: launcher.cpp:487
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it must be a folder reached without symbolic links."
++msgstr "<filename>%1</filename> はマウントポイントにできません: シンボリックリンクを経由せずにたどれるフォルダーである必要があります。"
++
++#: launcher.cpp:489
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it is not your own folder."
++msgstr "<filename>%1</filename> はマウントポイントにできません: あなた自身のフォルダーではありません。"
++
++#: launcher.cpp:491 mountfolderplugin.cpp:267
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted."
 +msgstr "<filename>%1</filename> は空ではありません。ネットワークフォルダーをマウントしている間に中身が隠れないよう、マウントポイントは空のフォルダーである必要があります。"
 +
-+#: mountfolderplugin.cpp:227
++#: launcher.cpp:493 mountfolderplugin.cpp:262
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> is already a mount point."
++msgstr "<filename>%1</filename> はすでにマウントポイントです。"
++
++#: launcher.cpp:495
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The kernel could not mount <filename>%1</filename>: %2"
++msgstr "カーネルは <filename>%1</filename> をマウントできませんでした: %2"
++
++#: launcher.cpp:525
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer."
++msgstr "%1 が応答しません。"
++
++#: launcher.cpp:535
++#, kde-format
++msgctxt "@info"
++msgid "%1 uses another port than Samba's own, which the kernel's mount is not given."
++msgstr "%1 は Samba 本来のポートとは別のポートを使っており、カーネルのマウントにはそのポートは渡されません。"
++
++#: launcher.cpp:550
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the administrator's password"
++msgstr "管理者のパスワードを待っています"
++
++#: launcher.cpp:589
++#, kde-format
++msgctxt "@info"
++msgid "No network folder is set to be mounted at %1."
++msgstr "%1 にマウントするネットワークフォルダーが設定されていません。"
++
++#: mountfolder.cpp:184
++#, kde-kuit-format
++msgctxt "@info"
++msgid "A fish folder is reached by running commands in a shell on the other computer, and no program on this computer can turn that into a folder for every program without freezing the file manager while the computer does not answer. So it cannot be mounted.<nl/>If the other computer offers SFTP, which it usually does, open the same folder as <filename>%1</filename> and mount that."
++msgstr "fish フォルダーは相手のコンピューターのシェルでコマンドを実行してアクセスするもので、相手が応答しない間にファイルマネージャーを固まらせずに、それをすべてのプログラム用のフォルダーにできるプログラムはこのコンピューターにありません。そのためマウントできません。<nl/>相手のコンピューターが SFTP を提供していれば (通常は提供しています)、同じフォルダーを <filename>%1</filename> として開き、そちらをマウントしてください。"
++
++#: mountfolder.cpp:189
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Folders reached through %1 cannot be mounted: no program on this computer mounts them as a folder that every program can open."
++msgstr "%1 でアクセスするフォルダーはマウントできません: このコンピューターには、それをどのプログラムでも開けるフォルダーとしてマウントするプログラムがありません。"
++
++#: mountfolderplugin.cpp:159 mountfolderplugin.cpp:408
++#, kde-format
++msgctxt "@title:window"
++msgid "Mount this folder"
++msgstr "このフォルダーをマウント"
++
++#: mountfolderplugin.cpp:167
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Mount <filename>%1</filename> as a folder that every program can open."
++msgstr "<filename>%1</filename> を、どのプログラムからも開けるフォルダーとしてマウントします。"
++
++#: mountfolderplugin.cpp:174
++#, kde-format
++msgctxt "@option:radio"
++msgid "Without the administrator's password"
++msgstr "管理者のパスワードなし"
++
++#: mountfolderplugin.cpp:176
++#, kde-format
++msgctxt "@info"
++msgid "A server that stops answering never freezes the file manager or the desktop."
++msgstr "応答しなくなったサーバーが、ファイルマネージャーやデスクトップを固まらせることはありません。"
++
++#: mountfolderplugin.cpp:177
++#, kde-format
++msgctxt "@option:radio"
++msgid "Faster, needs the administrator"
++msgstr "高速、管理者が必要"
++
++#: mountfolderplugin.cpp:178
++#, kde-format
++msgctxt "@info"
++msgid "Mounted by the system itself, which reads files faster. Asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "システム自体がマウントし、ファイルの読み込みが速くなります。マウントとアンマウントのとき、そしてコンピューター起動後の最初のログイン時に管理者のパスワードを求めます。"
++
++#: mountfolderplugin.cpp:188
++#, kde-format
++msgctxt "@info"
++msgid "This kind of folder is mounted by the system itself, which asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "この種類のフォルダーはシステム自体がマウントし、マウントとアンマウントのとき、そしてコンピューター起動後の最初のログイン時に管理者のパスワードを求めます。"
++
++#: mountfolderplugin.cpp:195
++#, kde-format
++msgctxt "@label:chooser"
++msgid "Mount point:"
++msgstr "マウントポイント:"
++
++#: mountfolderplugin.cpp:198
++#, kde-format
++msgctxt "@option:check"
++msgid "Mount again at login"
++msgstr "ログイン時に再びマウント"
++
++#: mountfolderplugin.cpp:203
++#, kde-format
++msgctxt "@action:button"
++msgid "Mount"
++msgstr "マウント"
++
++#: mountfolderplugin.cpp:226
++#, kde-format
++msgctxt "@info"
++msgid "The folder will be created."
++msgstr "フォルダーが作成されます。"
++
++#: mountfolderplugin.cpp:249 mountfolderplugin.cpp:287
++#, kde-format
++msgctxt "@info"
++msgid "Mounting…"
++msgstr "マウントしています…"
++
++#: mountfolderplugin.cpp:258
++#, kde-format
++msgctxt "@info"
++msgid "Choose a folder on this computer as the mount point."
++msgstr "このコンピューターのフォルダーをマウントポイントとして選んでください。"
++
++#: mountfolderplugin.cpp:272
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "The folder <filename>%1</filename> could not be created."
 +msgstr "フォルダー <filename>%1</filename> を作成できませんでした。"
 +
-+#: mountfolderplugin.cpp:246
++#: mountfolderplugin.cpp:306
 +#, kde-format
 +msgctxt "@info"
 +msgid "the mount stopped without saying why."
 +msgstr "マウントが理由を示さずに停止しました。"
 +
-+#: mountfolderplugin.cpp:244
++#: mountfolderplugin.cpp:304
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3"
 +msgstr "<filename>%1</filename> を <filename>%2</filename> にマウントできませんでした: %3"
 +
-+#: mountfolderplugin.cpp:268
++#: mountfolderplugin.cpp:326 mountfolderplugin.cpp:366
 +#, kde-format
 +msgctxt "@title:window"
 +msgid "Unmount"
 +msgstr "アンマウント"
 +
-+#: mountfolderplugin.cpp:271
-+#, kde-format
-+msgctxt "@info"
-+msgid "a program may still be using it."
-+msgstr "まだプログラムが使用している可能性があります。"
-+
-+#: mountfolderplugin.cpp:270
++#: mountfolderplugin.cpp:328
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be unmounted: %2"
 +msgstr "<filename>%1</filename> をアンマウントできませんでした: %2"
 +
-+#: mountfolderplugin.cpp:317
++#: mountfolderplugin.cpp:346 mountfolderplugin.cpp:390
++#, kde-format
++msgctxt "@info"
++msgid "a program may still be using it."
++msgstr "まだプログラムが使用している可能性があります。"
++
++#: mountfolderplugin.cpp:363
++#, kde-kuit-format
++msgctxt "@info"
++msgid "One file saved in <filename>%2</filename> has not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the file stays on this computer and is sent the next time the folder is mounted."
++msgid_plural "%1 files saved in <filename>%2</filename> have not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the files stay on this computer and are sent the next time the folder is mounted."
++msgstr[0] "<filename>%2</filename> に保存した %1 個のファイルは、<filename>%3</filename> が応答しなかったため、まだ送信されていません。今アンマウントすると、ファイルはこのコンピューターに残り、次にフォルダーをマウントしたときに送信されます。"
++
++#: mountfolderplugin.cpp:366
++#, kde-format
++msgctxt "@action:button"
++msgid "Unmount"
++msgstr "アンマウント"
++
++#: mountfolderplugin.cpp:387
++#, kde-format
++msgctxt "@info"
++msgid "the administrator's password was not given."
++msgstr "管理者のパスワードが入力されませんでした。"
++
++#: mountfolderplugin.cpp:393
++#, kde-format
++msgctxt "@info"
++msgid "it was not mounted by this action for you."
++msgstr "この操作であなたのためにマウントされたものではありません。"
++
++#: mountfolderplugin.cpp:439
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Unmount"
 +msgstr "アンマウント"
 +
-+#: mountfolderplugin.cpp:327
++#: mountfolderplugin.cpp:449
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Mount this folder…"
@@ -1477,7 +2533,7 @@ Last-Update: 2026-12-10
 +
 --- /dev/null
 +++ b/po/ko/kio-extras_mountfolder.po
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,417 @@
 +# Sparky Stereo OS: "Mount this folder..." in kio-extras (queue row 681).
 +# A first draft with AI assistance, pending review by native speakers.
 +msgid ""
@@ -1492,229 +2548,404 @@ Last-Update: 2026-12-10
 +"Content-Transfer-Encoding: 8bit\n"
 +"Plural-Forms: nplurals=1; plural=0;\n"
 +
-+#: launcher.cpp:77
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folders"
 +msgstr "네트워크 폴더"
 +
-+#: launcher.cpp:123
-+#, kde-format
-+msgctxt "@info"
-+msgid "No network folder is set to be mounted at %1."
-+msgstr "%1에 마운트할 네트워크 폴더가 설정되어 있지 않습니다."
-+
-+#: launcher.cpp:129
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is not a kind of network folder that can be mounted yet."
-+msgstr "%1은(는) 아직 마운트할 수 없는 종류의 네트워크 폴더입니다."
-+
-+#: launcher.cpp:136
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is already a mount point."
-+msgstr "%1은(는) 이미 마운트 지점입니다."
-+
-+#: launcher.cpp:139
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder %1 could not be created."
-+msgstr "폴더 %1을(를) 만들 수 없습니다."
-+
-+#: launcher.cpp:141
-+#, kde-format
-+msgctxt "@info"
-+msgid "Connecting to %1"
-+msgstr "%1에 연결하는 중"
-+
-+#: launcher.cpp:152
-+#, kde-kuit-format
-+msgctxt "@info"
-+msgid "Please enter the user name and password for <filename>%1</filename>."
-+msgstr "<filename>%1</filename>의 사용자 이름과 암호를 입력하십시오."
-+
-+#: launcher.cpp:168
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: %2"
-+msgstr "%1에 연결할 수 없습니다: %2"
-+
-+#: launcher.cpp:170
-+#, kde-format
-+msgctxt "@info"
-+msgid "Waiting for the password of %1"
-+msgstr "%1의 암호를 기다리는 중"
-+
-+#: launcher.cpp:173
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: no password was given."
-+msgstr "%1에 연결할 수 없습니다: 암호가 입력되지 않았습니다."
-+
-+#: launcher.cpp:204 launcher.cpp:225
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not be started: %1"
-+msgstr "폴더를 마운트하는 rclone을 시작할 수 없습니다: %1"
-+
-+#: launcher.cpp:211
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not take the password."
-+msgstr "폴더를 마운트하는 rclone이 암호를 받을 수 없습니다."
-+
-+#: launcher.cpp:234 launcher.cpp:287
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone stopped: %1"
-+msgstr "rclone이 멈췄습니다: %1"
-+
-+#: launcher.cpp:239
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder did not appear at %1 within 30 seconds."
-+msgstr "30초 안에 %1에 폴더가 나타나지 않았습니다."
-+
-+#: launcher.cpp:247
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 was mounted but could not be read: %2"
-+msgstr "%1이(가) 마운트되었지만 읽을 수 없습니다: %2"
-+
-+#: launcher.cpp:250
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is mounted at %2"
-+msgstr "%1이(가) %2에 마운트되었습니다"
-+
-+#: launcher.cpp:272 launcher.cpp:288
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folder"
 +msgstr "네트워크 폴더"
 +
-+#: launcher.cpp:273
++#: launcher.cpp:184
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer"
++msgstr "%1의 응답을 기다리는 중"
++
++#: launcher.cpp:185
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2"
-+msgstr "<filename>%1</filename>의 네트워크 폴더가 응답하지 않아, 다시 응답할 때까지 파일을 열거나 저장할 수 없습니다.<nl/>%2"
++msgid "<filename>%1</filename> is not mounted yet because <filename>%2</filename> does not answer. It will be mounted when it answers."
++msgstr "<filename>%2</filename>이(가) 응답하지 않아 <filename>%1</filename>이(가) 아직 마운트되지 않았습니다. 응답하면 마운트됩니다."
 +
-+#: launcher.cpp:285
++#: launcher.cpp:222
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Please enter the user name and password for <filename>%1</filename>."
++msgstr "<filename>%1</filename>의 사용자 이름과 암호를 입력하십시오."
++
++#: launcher.cpp:240 launcher.cpp:274
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: %2"
++msgstr "%1에 연결할 수 없습니다: %2"
++
++#: launcher.cpp:242
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the password of %1"
++msgstr "%1의 암호를 기다리는 중"
++
++#: launcher.cpp:245
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: no password was given."
++msgstr "%1에 연결할 수 없습니다: 암호가 입력되지 않았습니다."
++
++#: launcher.cpp:253
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for KDE Wallet to be opened"
++msgstr "KDE 지갑이 열리기를 기다리는 중"
++
++#: launcher.cpp:260
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> asks a question that only a window can answer, such as whether to trust the server's key. Open it once in Dolphin, answer there, and mount it again."
++msgstr "<filename>%1</filename>이(가) 서버 키를 신뢰할지 등 창에서만 답할 수 있는 질문을 합니다. Dolphin에서 한 번 열어 그곳에서 답한 뒤 다시 마운트하십시오."
++
++#: launcher.cpp:277
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer. A server that was asleep can take a minute to wake up."
++msgstr "%1의 응답을 기다리는 중입니다. 절전 상태였던 서버는 깨어나는 데 1분 정도 걸릴 수 있습니다."
++
++#: launcher.cpp:282
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer: %2"
++msgstr "%1이(가) 응답하지 않습니다: %2"
++
++#: launcher.cpp:299 launcher.cpp:360
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not be started: %1"
++msgstr "폴더를 마운트하는 rclone을 시작할 수 없습니다: %1"
++
++#: launcher.cpp:306
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not take the password."
++msgstr "폴더를 마운트하는 rclone이 암호를 받을 수 없습니다."
++
++#: launcher.cpp:317
++#, kde-format
++msgctxt "@info"
++msgid "%1 is not a kind of network folder that rclone mounts."
++msgstr "%1은(는) rclone이 마운트하지 않는 종류의 네트워크 폴더입니다."
++
++#: launcher.cpp:324 launcher.cpp:510
++#, kde-format
++msgctxt "@info"
++msgid "%1 is already a mount point."
++msgstr "%1은(는) 이미 마운트 지점입니다."
++
++#: launcher.cpp:327 launcher.cpp:513
++#, kde-format
++msgctxt "@info"
++msgid "The folder %1 could not be created."
++msgstr "폴더 %1을(를) 만들 수 없습니다."
++
++#: launcher.cpp:329 launcher.cpp:519 launcher.cpp:537
++#, kde-format
++msgctxt "@info"
++msgid "Connecting to %1"
++msgstr "%1에 연결하는 중"
++
++#: launcher.cpp:333
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The key of <filename>%1</filename> is not in this computer's list of known servers, so its identity cannot be checked. Open the folder in Dolphin once, accept the key it shows, and mount it again."
++msgstr "<filename>%1</filename>의 키가 이 컴퓨터의 알려진 서버 목록에 없어 신원을 확인할 수 없습니다. Dolphin에서 폴더를 한 번 열어 표시되는 키를 수락한 뒤 다시 마운트하십시오."
++
++#: launcher.cpp:343
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: the user name has a line break."
++msgstr "%1에 연결할 수 없습니다: 사용자 이름에 줄 바꿈이 있습니다."
++
++#: launcher.cpp:371 launcher.cpp:468
++#, kde-format
++msgctxt "@info"
++msgid "rclone stopped: %1"
++msgstr "rclone이 멈췄습니다: %1"
++
++#: launcher.cpp:376
++#, kde-format
++msgctxt "@info"
++msgid "The folder did not appear at %1 within a minute."
++msgstr "1분 안에 %1에 폴더가 나타나지 않았습니다."
++
++#: launcher.cpp:384 launcher.cpp:569
++#, kde-format
++msgctxt "@info"
++msgid "%1 was mounted but could not be read: %2"
++msgstr "%1이(가) 마운트되었지만 읽을 수 없습니다: %2"
++
++#: launcher.cpp:387 launcher.cpp:506 launcher.cpp:571
++#, kde-format
++msgctxt "@info"
++msgid "%1 is mounted at %2"
++msgstr "%1이(가) %2에 마운트되었습니다"
++
++#: launcher.cpp:426
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> answers again, and the files saved while it did not answer have been sent to it."
++msgstr "<filename>%1</filename>이(가) 다시 응답하며, 응답하지 않는 동안 저장된 파일을 보냈습니다."
++
++#: launcher.cpp:448
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> does not answer. Its files cannot be opened until it answers again.<nl/>A file saved in <filename>%2</filename> meanwhile is kept on this computer and sent when it answers, or the next time the folder is mounted. A save that cannot be kept ends with an error in the program that saves it."
++msgstr "<filename>%1</filename>이(가) 응답하지 않습니다. 다시 응답할 때까지 그 파일을 열 수 없습니다.<nl/>그동안 <filename>%2</filename>에 저장한 파일은 이 컴퓨터에 보관되었다가 응답하면, 또는 다음에 폴더를 마운트할 때 전송됩니다. 보관할 수 없는 저장은 저장하는 프로그램에서 오류로 끝납니다."
++
++#: launcher.cpp:466
 +#, kde-format
 +msgctxt "@info"
 +msgid "rclone ended without a message."
 +msgstr "rclone이 메시지 없이 종료되었습니다."
 +
-+#: launcher.cpp:288
++#: launcher.cpp:469
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is no longer mounted: %2"
 +msgstr "<filename>%1</filename>이(가) 더 이상 마운트되어 있지 않습니다: %2"
 +
-+#: mountfolderplugin.cpp:147
-+#, kde-format
-+msgctxt "@title:window"
-+msgid "Mount this folder"
-+msgstr "이 폴더 마운트"
-+
-+#: mountfolderplugin.cpp:155
++#: launcher.cpp:480
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "Mount <filename>%1</filename> as a folder that every program can open."
-+msgstr "<filename>%1</filename>을(를) 모든 프로그램에서 열 수 있는 폴더로 마운트합니다."
++msgid "The administrator's password was not given, so <filename>%1</filename> was not mounted."
++msgstr "관리자 암호를 입력하지 않아 <filename>%1</filename>을(를) 마운트하지 않았습니다."
 +
-+#: mountfolderplugin.cpp:161
-+#, kde-format
-+msgctxt "@label:chooser"
-+msgid "Mount point:"
-+msgstr "마운트 지점:"
-+
-+#: mountfolderplugin.cpp:164
-+#, kde-format
-+msgctxt "@option:check"
-+msgid "Mount again at login"
-+msgstr "로그인할 때 다시 마운트"
-+
-+#: mountfolderplugin.cpp:169
-+#, kde-format
-+msgctxt "@action:button"
-+msgid "Mount"
-+msgstr "마운트"
-+
-+#: mountfolderplugin.cpp:187
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder will be created."
-+msgstr "폴더가 만들어집니다."
-+
-+#: mountfolderplugin.cpp:205
-+#, kde-format
-+msgctxt "@info"
-+msgid "Mounting…"
-+msgstr "마운트하는 중…"
-+
-+#: mountfolderplugin.cpp:214
-+#, kde-format
-+msgctxt "@info"
-+msgid "Choose a folder on this computer as the mount point."
-+msgstr "이 컴퓨터의 폴더를 마운트 지점으로 선택하십시오."
-+
-+#: mountfolderplugin.cpp:218
++#: launcher.cpp:483
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "<filename>%1</filename> is already a mount point."
-+msgstr "<filename>%1</filename>은(는) 이미 마운트 지점입니다."
++msgid "The helper that mounts by the kernel could not run: %1"
++msgstr "커널로 마운트하는 도우미를 실행할 수 없습니다: %1"
 +
-+#: mountfolderplugin.cpp:223
++#: launcher.cpp:485
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The address <filename>%1</filename> has a character the kernel's mount cannot take safely (a comma or a backslash), so it was not mounted."
++msgstr "주소 <filename>%1</filename>에 커널 마운트가 안전하게 받을 수 없는 문자(쉼표 또는 백슬래시)가 있어 마운트하지 않았습니다."
++
++#: launcher.cpp:487
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it must be a folder reached without symbolic links."
++msgstr "<filename>%1</filename>은(는) 마운트 지점이 될 수 없습니다: 심볼릭 링크 없이 도달하는 폴더여야 합니다."
++
++#: launcher.cpp:489
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it is not your own folder."
++msgstr "<filename>%1</filename>은(는) 마운트 지점이 될 수 없습니다: 본인의 폴더가 아닙니다."
++
++#: launcher.cpp:491 mountfolderplugin.cpp:267
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted."
 +msgstr "<filename>%1</filename>이(가) 비어 있지 않습니다. 네트워크 폴더가 마운트된 동안 안의 내용이 가려지지 않도록 마운트 지점은 빈 폴더여야 합니다."
 +
-+#: mountfolderplugin.cpp:227
++#: launcher.cpp:493 mountfolderplugin.cpp:262
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> is already a mount point."
++msgstr "<filename>%1</filename>은(는) 이미 마운트 지점입니다."
++
++#: launcher.cpp:495
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The kernel could not mount <filename>%1</filename>: %2"
++msgstr "커널이 <filename>%1</filename>을(를) 마운트할 수 없습니다: %2"
++
++#: launcher.cpp:525
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer."
++msgstr "%1이(가) 응답하지 않습니다."
++
++#: launcher.cpp:535
++#, kde-format
++msgctxt "@info"
++msgid "%1 uses another port than Samba's own, which the kernel's mount is not given."
++msgstr "%1은(는) Samba 고유 포트가 아닌 다른 포트를 사용하며, 커널 마운트에는 그 포트가 전달되지 않습니다."
++
++#: launcher.cpp:550
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the administrator's password"
++msgstr "관리자 암호를 기다리는 중"
++
++#: launcher.cpp:589
++#, kde-format
++msgctxt "@info"
++msgid "No network folder is set to be mounted at %1."
++msgstr "%1에 마운트할 네트워크 폴더가 설정되어 있지 않습니다."
++
++#: mountfolder.cpp:184
++#, kde-kuit-format
++msgctxt "@info"
++msgid "A fish folder is reached by running commands in a shell on the other computer, and no program on this computer can turn that into a folder for every program without freezing the file manager while the computer does not answer. So it cannot be mounted.<nl/>If the other computer offers SFTP, which it usually does, open the same folder as <filename>%1</filename> and mount that."
++msgstr "fish 폴더는 상대 컴퓨터의 셸에서 명령을 실행하여 접근하며, 상대가 응답하지 않는 동안 파일 관리자를 멈추지 않고 이를 모든 프로그램용 폴더로 만들 수 있는 프로그램이 이 컴퓨터에는 없습니다. 그래서 마운트할 수 없습니다.<nl/>상대 컴퓨터가 SFTP를 제공한다면(보통 제공합니다) 같은 폴더를 <filename>%1</filename>(으)로 열어 그것을 마운트하십시오."
++
++#: mountfolder.cpp:189
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Folders reached through %1 cannot be mounted: no program on this computer mounts them as a folder that every program can open."
++msgstr "%1(으)로 접근하는 폴더는 마운트할 수 없습니다: 이 컴퓨터에는 그것을 모든 프로그램이 열 수 있는 폴더로 마운트하는 프로그램이 없습니다."
++
++#: mountfolderplugin.cpp:159 mountfolderplugin.cpp:408
++#, kde-format
++msgctxt "@title:window"
++msgid "Mount this folder"
++msgstr "이 폴더 마운트"
++
++#: mountfolderplugin.cpp:167
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Mount <filename>%1</filename> as a folder that every program can open."
++msgstr "<filename>%1</filename>을(를) 모든 프로그램에서 열 수 있는 폴더로 마운트합니다."
++
++#: mountfolderplugin.cpp:174
++#, kde-format
++msgctxt "@option:radio"
++msgid "Without the administrator's password"
++msgstr "관리자 암호 없이"
++
++#: mountfolderplugin.cpp:176
++#, kde-format
++msgctxt "@info"
++msgid "A server that stops answering never freezes the file manager or the desktop."
++msgstr "응답을 멈춘 서버가 파일 관리자나 데스크톱을 멈추게 하는 일은 없습니다."
++
++#: mountfolderplugin.cpp:177
++#, kde-format
++msgctxt "@option:radio"
++msgid "Faster, needs the administrator"
++msgstr "더 빠름, 관리자 필요"
++
++#: mountfolderplugin.cpp:178
++#, kde-format
++msgctxt "@info"
++msgid "Mounted by the system itself, which reads files faster. Asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "시스템이 직접 마운트하며 파일을 더 빨리 읽습니다. 마운트하고 마운트 해제할 때, 그리고 컴퓨터를 켠 뒤 처음 로그인할 때 관리자 암호를 묻습니다."
++
++#: mountfolderplugin.cpp:188
++#, kde-format
++msgctxt "@info"
++msgid "This kind of folder is mounted by the system itself, which asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "이 종류의 폴더는 시스템이 직접 마운트하며, 마운트하고 마운트 해제할 때, 그리고 컴퓨터를 켠 뒤 처음 로그인할 때 관리자 암호를 묻습니다."
++
++#: mountfolderplugin.cpp:195
++#, kde-format
++msgctxt "@label:chooser"
++msgid "Mount point:"
++msgstr "마운트 지점:"
++
++#: mountfolderplugin.cpp:198
++#, kde-format
++msgctxt "@option:check"
++msgid "Mount again at login"
++msgstr "로그인할 때 다시 마운트"
++
++#: mountfolderplugin.cpp:203
++#, kde-format
++msgctxt "@action:button"
++msgid "Mount"
++msgstr "마운트"
++
++#: mountfolderplugin.cpp:226
++#, kde-format
++msgctxt "@info"
++msgid "The folder will be created."
++msgstr "폴더가 만들어집니다."
++
++#: mountfolderplugin.cpp:249 mountfolderplugin.cpp:287
++#, kde-format
++msgctxt "@info"
++msgid "Mounting…"
++msgstr "마운트하는 중…"
++
++#: mountfolderplugin.cpp:258
++#, kde-format
++msgctxt "@info"
++msgid "Choose a folder on this computer as the mount point."
++msgstr "이 컴퓨터의 폴더를 마운트 지점으로 선택하십시오."
++
++#: mountfolderplugin.cpp:272
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "The folder <filename>%1</filename> could not be created."
 +msgstr "폴더 <filename>%1</filename>을(를) 만들 수 없습니다."
 +
-+#: mountfolderplugin.cpp:246
++#: mountfolderplugin.cpp:306
 +#, kde-format
 +msgctxt "@info"
 +msgid "the mount stopped without saying why."
 +msgstr "마운트가 이유를 알리지 않고 멈췄습니다."
 +
-+#: mountfolderplugin.cpp:244
++#: mountfolderplugin.cpp:304
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3"
 +msgstr "<filename>%1</filename>을(를) <filename>%2</filename>에 마운트할 수 없습니다: %3"
 +
-+#: mountfolderplugin.cpp:268
++#: mountfolderplugin.cpp:326 mountfolderplugin.cpp:366
 +#, kde-format
 +msgctxt "@title:window"
 +msgid "Unmount"
 +msgstr "마운트 해제"
 +
-+#: mountfolderplugin.cpp:271
-+#, kde-format
-+msgctxt "@info"
-+msgid "a program may still be using it."
-+msgstr "프로그램이 아직 사용 중일 수 있습니다."
-+
-+#: mountfolderplugin.cpp:270
++#: mountfolderplugin.cpp:328
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be unmounted: %2"
 +msgstr "<filename>%1</filename>의 마운트를 해제할 수 없습니다: %2"
 +
-+#: mountfolderplugin.cpp:317
++#: mountfolderplugin.cpp:346 mountfolderplugin.cpp:390
++#, kde-format
++msgctxt "@info"
++msgid "a program may still be using it."
++msgstr "프로그램이 아직 사용 중일 수 있습니다."
++
++#: mountfolderplugin.cpp:363
++#, kde-kuit-format
++msgctxt "@info"
++msgid "One file saved in <filename>%2</filename> has not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the file stays on this computer and is sent the next time the folder is mounted."
++msgid_plural "%1 files saved in <filename>%2</filename> have not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the files stay on this computer and are sent the next time the folder is mounted."
++msgstr[0] "<filename>%2</filename>에 저장한 파일 %1개를 <filename>%3</filename>이(가) 응답하지 않아 아직 보내지 못했습니다. 지금 마운트 해제하면 파일은 이 컴퓨터에 남아 있다가 다음에 폴더를 마운트할 때 전송됩니다."
++
++#: mountfolderplugin.cpp:366
++#, kde-format
++msgctxt "@action:button"
++msgid "Unmount"
++msgstr "마운트 해제"
++
++#: mountfolderplugin.cpp:387
++#, kde-format
++msgctxt "@info"
++msgid "the administrator's password was not given."
++msgstr "관리자 암호를 입력하지 않았습니다."
++
++#: mountfolderplugin.cpp:393
++#, kde-format
++msgctxt "@info"
++msgid "it was not mounted by this action for you."
++msgstr "이 작업으로 사용자를 위해 마운트된 것이 아닙니다."
++
++#: mountfolderplugin.cpp:439
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Unmount"
 +msgstr "마운트 해제"
 +
-+#: mountfolderplugin.cpp:327
++#: mountfolderplugin.cpp:449
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Mount this folder…"
@@ -1722,7 +2953,7 @@ Last-Update: 2026-12-10
 +
 --- /dev/null
 +++ b/po/zh_CN/kio-extras_mountfolder.po
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,417 @@
 +# Sparky Stereo OS: "Mount this folder..." in kio-extras (queue row 681).
 +# A first draft with AI assistance, pending review by native speakers.
 +msgid ""
@@ -1737,229 +2968,404 @@ Last-Update: 2026-12-10
 +"Content-Transfer-Encoding: 8bit\n"
 +"Plural-Forms: nplurals=1; plural=0;\n"
 +
-+#: launcher.cpp:77
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folders"
 +msgstr "网络文件夹"
 +
-+#: launcher.cpp:123
-+#, kde-format
-+msgctxt "@info"
-+msgid "No network folder is set to be mounted at %1."
-+msgstr "没有设置要挂载到 %1 的网络文件夹。"
-+
-+#: launcher.cpp:129
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is not a kind of network folder that can be mounted yet."
-+msgstr "%1 是一种暂时还不能挂载的网络文件夹。"
-+
-+#: launcher.cpp:136
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is already a mount point."
-+msgstr "%1 已经是一个挂载点。"
-+
-+#: launcher.cpp:139
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder %1 could not be created."
-+msgstr "无法创建文件夹 %1。"
-+
-+#: launcher.cpp:141
-+#, kde-format
-+msgctxt "@info"
-+msgid "Connecting to %1"
-+msgstr "正在连接到 %1"
-+
-+#: launcher.cpp:152
-+#, kde-kuit-format
-+msgctxt "@info"
-+msgid "Please enter the user name and password for <filename>%1</filename>."
-+msgstr "请输入 <filename>%1</filename> 的用户名和密码。"
-+
-+#: launcher.cpp:168
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: %2"
-+msgstr "无法访问 %1：%2"
-+
-+#: launcher.cpp:170
-+#, kde-format
-+msgctxt "@info"
-+msgid "Waiting for the password of %1"
-+msgstr "正在等待 %1 的密码"
-+
-+#: launcher.cpp:173
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: no password was given."
-+msgstr "无法访问 %1：没有提供密码。"
-+
-+#: launcher.cpp:204 launcher.cpp:225
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not be started: %1"
-+msgstr "无法启动用于挂载文件夹的 rclone：%1"
-+
-+#: launcher.cpp:211
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not take the password."
-+msgstr "用于挂载文件夹的 rclone 无法接收密码。"
-+
-+#: launcher.cpp:234 launcher.cpp:287
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone stopped: %1"
-+msgstr "rclone 已停止：%1"
-+
-+#: launcher.cpp:239
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder did not appear at %1 within 30 seconds."
-+msgstr "文件夹未在 30 秒内出现在 %1。"
-+
-+#: launcher.cpp:247
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 was mounted but could not be read: %2"
-+msgstr "%1 已挂载，但无法读取：%2"
-+
-+#: launcher.cpp:250
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is mounted at %2"
-+msgstr "%1 已挂载到 %2"
-+
-+#: launcher.cpp:272 launcher.cpp:288
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folder"
 +msgstr "网络文件夹"
 +
-+#: launcher.cpp:273
++#: launcher.cpp:184
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer"
++msgstr "正在等待 %1 响应"
++
++#: launcher.cpp:185
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2"
-+msgstr "<filename>%1</filename> 处的网络文件夹没有响应，在它再次响应之前无法打开或保存其中的文件。<nl/>%2"
++msgid "<filename>%1</filename> is not mounted yet because <filename>%2</filename> does not answer. It will be mounted when it answers."
++msgstr "由于 <filename>%2</filename> 没有响应，<filename>%1</filename> 尚未挂载。它响应后即会挂载。"
 +
-+#: launcher.cpp:285
++#: launcher.cpp:222
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Please enter the user name and password for <filename>%1</filename>."
++msgstr "请输入 <filename>%1</filename> 的用户名和密码。"
++
++#: launcher.cpp:240 launcher.cpp:274
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: %2"
++msgstr "无法访问 %1：%2"
++
++#: launcher.cpp:242
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the password of %1"
++msgstr "正在等待 %1 的密码"
++
++#: launcher.cpp:245
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: no password was given."
++msgstr "无法访问 %1：没有提供密码。"
++
++#: launcher.cpp:253
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for KDE Wallet to be opened"
++msgstr "正在等待打开 KDE 钱包"
++
++#: launcher.cpp:260
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> asks a question that only a window can answer, such as whether to trust the server's key. Open it once in Dolphin, answer there, and mount it again."
++msgstr "<filename>%1</filename> 提出了一个只能在窗口中回答的问题，例如是否信任服务器的密钥。请在 Dolphin 中打开一次，在那里回答，然后重新挂载。"
++
++#: launcher.cpp:277
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer. A server that was asleep can take a minute to wake up."
++msgstr "正在等待 %1 响应。处于休眠的服务器可能需要一分钟才能唤醒。"
++
++#: launcher.cpp:282
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer: %2"
++msgstr "%1 没有响应：%2"
++
++#: launcher.cpp:299 launcher.cpp:360
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not be started: %1"
++msgstr "无法启动用于挂载文件夹的 rclone：%1"
++
++#: launcher.cpp:306
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not take the password."
++msgstr "用于挂载文件夹的 rclone 无法接收密码。"
++
++#: launcher.cpp:317
++#, kde-format
++msgctxt "@info"
++msgid "%1 is not a kind of network folder that rclone mounts."
++msgstr "%1 是 rclone 不挂载的网络文件夹类型。"
++
++#: launcher.cpp:324 launcher.cpp:510
++#, kde-format
++msgctxt "@info"
++msgid "%1 is already a mount point."
++msgstr "%1 已经是一个挂载点。"
++
++#: launcher.cpp:327 launcher.cpp:513
++#, kde-format
++msgctxt "@info"
++msgid "The folder %1 could not be created."
++msgstr "无法创建文件夹 %1。"
++
++#: launcher.cpp:329 launcher.cpp:519 launcher.cpp:537
++#, kde-format
++msgctxt "@info"
++msgid "Connecting to %1"
++msgstr "正在连接到 %1"
++
++#: launcher.cpp:333
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The key of <filename>%1</filename> is not in this computer's list of known servers, so its identity cannot be checked. Open the folder in Dolphin once, accept the key it shows, and mount it again."
++msgstr "<filename>%1</filename> 的密钥不在这台计算机的已知服务器列表中，因此无法验证其身份。请在 Dolphin 中打开一次该文件夹，接受它显示的密钥，然后重新挂载。"
++
++#: launcher.cpp:343
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: the user name has a line break."
++msgstr "无法访问 %1：用户名中含有换行符。"
++
++#: launcher.cpp:371 launcher.cpp:468
++#, kde-format
++msgctxt "@info"
++msgid "rclone stopped: %1"
++msgstr "rclone 已停止：%1"
++
++#: launcher.cpp:376
++#, kde-format
++msgctxt "@info"
++msgid "The folder did not appear at %1 within a minute."
++msgstr "一分钟内文件夹没有出现在 %1。"
++
++#: launcher.cpp:384 launcher.cpp:569
++#, kde-format
++msgctxt "@info"
++msgid "%1 was mounted but could not be read: %2"
++msgstr "%1 已挂载，但无法读取：%2"
++
++#: launcher.cpp:387 launcher.cpp:506 launcher.cpp:571
++#, kde-format
++msgctxt "@info"
++msgid "%1 is mounted at %2"
++msgstr "%1 已挂载到 %2"
++
++#: launcher.cpp:426
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> answers again, and the files saved while it did not answer have been sent to it."
++msgstr "<filename>%1</filename> 再次响应，它未响应期间保存的文件已发送给它。"
++
++#: launcher.cpp:448
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> does not answer. Its files cannot be opened until it answers again.<nl/>A file saved in <filename>%2</filename> meanwhile is kept on this computer and sent when it answers, or the next time the folder is mounted. A save that cannot be kept ends with an error in the program that saves it."
++msgstr "<filename>%1</filename> 没有响应。在它再次响应之前，无法打开其中的文件。<nl/>在此期间保存到 <filename>%2</filename> 的文件会保留在这台计算机上，并在它响应时或下次挂载该文件夹时发送。无法保留的保存会在执行保存的程序中以错误结束。"
++
++#: launcher.cpp:466
 +#, kde-format
 +msgctxt "@info"
 +msgid "rclone ended without a message."
 +msgstr "rclone 已结束，没有给出消息。"
 +
-+#: launcher.cpp:288
++#: launcher.cpp:469
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is no longer mounted: %2"
 +msgstr "<filename>%1</filename> 已不再挂载：%2"
 +
-+#: mountfolderplugin.cpp:147
-+#, kde-format
-+msgctxt "@title:window"
-+msgid "Mount this folder"
-+msgstr "挂载此文件夹"
-+
-+#: mountfolderplugin.cpp:155
++#: launcher.cpp:480
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "Mount <filename>%1</filename> as a folder that every program can open."
-+msgstr "将 <filename>%1</filename> 挂载为每个程序都能打开的文件夹。"
++msgid "The administrator's password was not given, so <filename>%1</filename> was not mounted."
++msgstr "未输入管理员密码，因此没有挂载 <filename>%1</filename>。"
 +
-+#: mountfolderplugin.cpp:161
-+#, kde-format
-+msgctxt "@label:chooser"
-+msgid "Mount point:"
-+msgstr "挂载点："
-+
-+#: mountfolderplugin.cpp:164
-+#, kde-format
-+msgctxt "@option:check"
-+msgid "Mount again at login"
-+msgstr "登录时再次挂载"
-+
-+#: mountfolderplugin.cpp:169
-+#, kde-format
-+msgctxt "@action:button"
-+msgid "Mount"
-+msgstr "挂载"
-+
-+#: mountfolderplugin.cpp:187
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder will be created."
-+msgstr "将创建该文件夹。"
-+
-+#: mountfolderplugin.cpp:205
-+#, kde-format
-+msgctxt "@info"
-+msgid "Mounting…"
-+msgstr "正在挂载…"
-+
-+#: mountfolderplugin.cpp:214
-+#, kde-format
-+msgctxt "@info"
-+msgid "Choose a folder on this computer as the mount point."
-+msgstr "请选择本计算机上的一个文件夹作为挂载点。"
-+
-+#: mountfolderplugin.cpp:218
++#: launcher.cpp:483
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "<filename>%1</filename> is already a mount point."
-+msgstr "<filename>%1</filename> 已经是一个挂载点。"
++msgid "The helper that mounts by the kernel could not run: %1"
++msgstr "无法运行通过内核挂载的辅助程序：%1"
 +
-+#: mountfolderplugin.cpp:223
++#: launcher.cpp:485
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The address <filename>%1</filename> has a character the kernel's mount cannot take safely (a comma or a backslash), so it was not mounted."
++msgstr "地址 <filename>%1</filename> 中有内核挂载无法安全接受的字符（逗号或反斜杠），因此没有挂载。"
++
++#: launcher.cpp:487
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it must be a folder reached without symbolic links."
++msgstr "<filename>%1</filename> 不能作为挂载点：它必须是不经过符号链接即可到达的文件夹。"
++
++#: launcher.cpp:489
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it is not your own folder."
++msgstr "<filename>%1</filename> 不能作为挂载点：它不是您自己的文件夹。"
++
++#: launcher.cpp:491 mountfolderplugin.cpp:267
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted."
 +msgstr "<filename>%1</filename> 不是空的。挂载点必须是空文件夹，这样在挂载网络文件夹期间，其中的内容不会被隐藏。"
 +
-+#: mountfolderplugin.cpp:227
++#: launcher.cpp:493 mountfolderplugin.cpp:262
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> is already a mount point."
++msgstr "<filename>%1</filename> 已经是一个挂载点。"
++
++#: launcher.cpp:495
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The kernel could not mount <filename>%1</filename>: %2"
++msgstr "内核无法挂载 <filename>%1</filename>：%2"
++
++#: launcher.cpp:525
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer."
++msgstr "%1 没有响应。"
++
++#: launcher.cpp:535
++#, kde-format
++msgctxt "@info"
++msgid "%1 uses another port than Samba's own, which the kernel's mount is not given."
++msgstr "%1 使用的不是 Samba 自己的端口，而内核挂载不会获得该端口。"
++
++#: launcher.cpp:550
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the administrator's password"
++msgstr "正在等待管理员密码"
++
++#: launcher.cpp:589
++#, kde-format
++msgctxt "@info"
++msgid "No network folder is set to be mounted at %1."
++msgstr "没有设置要挂载到 %1 的网络文件夹。"
++
++#: mountfolder.cpp:184
++#, kde-kuit-format
++msgctxt "@info"
++msgid "A fish folder is reached by running commands in a shell on the other computer, and no program on this computer can turn that into a folder for every program without freezing the file manager while the computer does not answer. So it cannot be mounted.<nl/>If the other computer offers SFTP, which it usually does, open the same folder as <filename>%1</filename> and mount that."
++msgstr "fish 文件夹通过在另一台计算机的 shell 中运行命令来访问，而这台计算机上没有任何程序能把它变成供所有程序使用的文件夹，又不在那台计算机不响应时冻结文件管理器。因此它无法挂载。<nl/>如果另一台计算机提供 SFTP（通常都会），请以 <filename>%1</filename> 打开同一个文件夹并挂载它。"
++
++#: mountfolder.cpp:189
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Folders reached through %1 cannot be mounted: no program on this computer mounts them as a folder that every program can open."
++msgstr "通过 %1 访问的文件夹无法挂载：这台计算机上没有程序能把它们挂载为所有程序都能打开的文件夹。"
++
++#: mountfolderplugin.cpp:159 mountfolderplugin.cpp:408
++#, kde-format
++msgctxt "@title:window"
++msgid "Mount this folder"
++msgstr "挂载此文件夹"
++
++#: mountfolderplugin.cpp:167
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Mount <filename>%1</filename> as a folder that every program can open."
++msgstr "将 <filename>%1</filename> 挂载为每个程序都能打开的文件夹。"
++
++#: mountfolderplugin.cpp:174
++#, kde-format
++msgctxt "@option:radio"
++msgid "Without the administrator's password"
++msgstr "无需管理员密码"
++
++#: mountfolderplugin.cpp:176
++#, kde-format
++msgctxt "@info"
++msgid "A server that stops answering never freezes the file manager or the desktop."
++msgstr "停止响应的服务器绝不会冻结文件管理器或桌面。"
++
++#: mountfolderplugin.cpp:177
++#, kde-format
++msgctxt "@option:radio"
++msgid "Faster, needs the administrator"
++msgstr "更快，需要管理员"
++
++#: mountfolderplugin.cpp:178
++#, kde-format
++msgctxt "@info"
++msgid "Mounted by the system itself, which reads files faster. Asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "由系统本身挂载，读取文件更快。挂载和卸载时，以及计算机启动后首次登录时，会要求输入管理员密码。"
++
++#: mountfolderplugin.cpp:188
++#, kde-format
++msgctxt "@info"
++msgid "This kind of folder is mounted by the system itself, which asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "此类文件夹由系统本身挂载，挂载和卸载时以及计算机启动后首次登录时会要求输入管理员密码。"
++
++#: mountfolderplugin.cpp:195
++#, kde-format
++msgctxt "@label:chooser"
++msgid "Mount point:"
++msgstr "挂载点："
++
++#: mountfolderplugin.cpp:198
++#, kde-format
++msgctxt "@option:check"
++msgid "Mount again at login"
++msgstr "登录时再次挂载"
++
++#: mountfolderplugin.cpp:203
++#, kde-format
++msgctxt "@action:button"
++msgid "Mount"
++msgstr "挂载"
++
++#: mountfolderplugin.cpp:226
++#, kde-format
++msgctxt "@info"
++msgid "The folder will be created."
++msgstr "将创建该文件夹。"
++
++#: mountfolderplugin.cpp:249 mountfolderplugin.cpp:287
++#, kde-format
++msgctxt "@info"
++msgid "Mounting…"
++msgstr "正在挂载…"
++
++#: mountfolderplugin.cpp:258
++#, kde-format
++msgctxt "@info"
++msgid "Choose a folder on this computer as the mount point."
++msgstr "请选择本计算机上的一个文件夹作为挂载点。"
++
++#: mountfolderplugin.cpp:272
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "The folder <filename>%1</filename> could not be created."
 +msgstr "无法创建文件夹 <filename>%1</filename>。"
 +
-+#: mountfolderplugin.cpp:246
++#: mountfolderplugin.cpp:306
 +#, kde-format
 +msgctxt "@info"
 +msgid "the mount stopped without saying why."
 +msgstr "挂载已停止，但没有说明原因。"
 +
-+#: mountfolderplugin.cpp:244
++#: mountfolderplugin.cpp:304
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3"
 +msgstr "无法将 <filename>%1</filename> 挂载到 <filename>%2</filename>：%3"
 +
-+#: mountfolderplugin.cpp:268
++#: mountfolderplugin.cpp:326 mountfolderplugin.cpp:366
 +#, kde-format
 +msgctxt "@title:window"
 +msgid "Unmount"
 +msgstr "卸载"
 +
-+#: mountfolderplugin.cpp:271
-+#, kde-format
-+msgctxt "@info"
-+msgid "a program may still be using it."
-+msgstr "可能仍有程序在使用它。"
-+
-+#: mountfolderplugin.cpp:270
++#: mountfolderplugin.cpp:328
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be unmounted: %2"
 +msgstr "无法卸载 <filename>%1</filename>：%2"
 +
-+#: mountfolderplugin.cpp:317
++#: mountfolderplugin.cpp:346 mountfolderplugin.cpp:390
++#, kde-format
++msgctxt "@info"
++msgid "a program may still be using it."
++msgstr "可能仍有程序在使用它。"
++
++#: mountfolderplugin.cpp:363
++#, kde-kuit-format
++msgctxt "@info"
++msgid "One file saved in <filename>%2</filename> has not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the file stays on this computer and is sent the next time the folder is mounted."
++msgid_plural "%1 files saved in <filename>%2</filename> have not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the files stay on this computer and are sent the next time the folder is mounted."
++msgstr[0] "保存在 <filename>%2</filename> 中的 %1 个文件由于 <filename>%3</filename> 没有响应，尚未发送给它。如果现在卸载，这些文件会留在这台计算机上，并在下次挂载该文件夹时发送。"
++
++#: mountfolderplugin.cpp:366
++#, kde-format
++msgctxt "@action:button"
++msgid "Unmount"
++msgstr "卸载"
++
++#: mountfolderplugin.cpp:387
++#, kde-format
++msgctxt "@info"
++msgid "the administrator's password was not given."
++msgstr "未输入管理员密码。"
++
++#: mountfolderplugin.cpp:393
++#, kde-format
++msgctxt "@info"
++msgid "it was not mounted by this action for you."
++msgstr "它不是由此操作为您挂载的。"
++
++#: mountfolderplugin.cpp:439
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Unmount"
 +msgstr "卸载"
 +
-+#: mountfolderplugin.cpp:327
++#: mountfolderplugin.cpp:449
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Mount this folder…"
@@ -1967,7 +3373,7 @@ Last-Update: 2026-12-10
 +
 --- /dev/null
 +++ b/po/zh_TW/kio-extras_mountfolder.po
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,417 @@
 +# Sparky Stereo OS: "Mount this folder..." in kio-extras (queue row 681).
 +# A first draft with AI assistance, pending review by native speakers.
 +msgid ""
@@ -1982,229 +3388,404 @@ Last-Update: 2026-12-10
 +"Content-Transfer-Encoding: 8bit\n"
 +"Plural-Forms: nplurals=1; plural=0;\n"
 +
-+#: launcher.cpp:77
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folders"
 +msgstr "網路資料夾"
 +
-+#: launcher.cpp:123
-+#, kde-format
-+msgctxt "@info"
-+msgid "No network folder is set to be mounted at %1."
-+msgstr "沒有設定要掛載到 %1 的網路資料夾。"
-+
-+#: launcher.cpp:129
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is not a kind of network folder that can be mounted yet."
-+msgstr "%1 是一種暫時還不能掛載的網路資料夾。"
-+
-+#: launcher.cpp:136
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is already a mount point."
-+msgstr "%1 已經是一個掛載點。"
-+
-+#: launcher.cpp:139
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder %1 could not be created."
-+msgstr "無法建立資料夾 %1。"
-+
-+#: launcher.cpp:141
-+#, kde-format
-+msgctxt "@info"
-+msgid "Connecting to %1"
-+msgstr "正在連線到 %1"
-+
-+#: launcher.cpp:152
-+#, kde-kuit-format
-+msgctxt "@info"
-+msgid "Please enter the user name and password for <filename>%1</filename>."
-+msgstr "請輸入 <filename>%1</filename> 的使用者名稱和密碼。"
-+
-+#: launcher.cpp:168
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: %2"
-+msgstr "無法存取 %1：%2"
-+
-+#: launcher.cpp:170
-+#, kde-format
-+msgctxt "@info"
-+msgid "Waiting for the password of %1"
-+msgstr "正在等待 %1 的密碼"
-+
-+#: launcher.cpp:173
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 could not be reached: no password was given."
-+msgstr "無法存取 %1：沒有提供密碼。"
-+
-+#: launcher.cpp:204 launcher.cpp:225
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not be started: %1"
-+msgstr "無法啟動用來掛載資料夾的 rclone：%1"
-+
-+#: launcher.cpp:211
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone, which mounts the folder, could not take the password."
-+msgstr "用來掛載資料夾的 rclone 無法接收密碼。"
-+
-+#: launcher.cpp:234 launcher.cpp:287
-+#, kde-format
-+msgctxt "@info"
-+msgid "rclone stopped: %1"
-+msgstr "rclone 已停止：%1"
-+
-+#: launcher.cpp:239
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder did not appear at %1 within 30 seconds."
-+msgstr "資料夾未在 30 秒內出現在 %1。"
-+
-+#: launcher.cpp:247
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 was mounted but could not be read: %2"
-+msgstr "%1 已掛載，但無法讀取：%2"
-+
-+#: launcher.cpp:250
-+#, kde-format
-+msgctxt "@info"
-+msgid "%1 is mounted at %2"
-+msgstr "%1 已掛載到 %2"
-+
-+#: launcher.cpp:272 launcher.cpp:288
++#: launcher.cpp:92
 +#, kde-format
 +msgctxt "@title"
 +msgid "Network folder"
 +msgstr "網路資料夾"
 +
-+#: launcher.cpp:273
++#: launcher.cpp:184
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer"
++msgstr "正在等待 %1 回應"
++
++#: launcher.cpp:185
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "The network folder at <filename>%1</filename> does not answer, so its files cannot be opened or saved until it answers again.<nl/>%2"
-+msgstr "<filename>%1</filename> 處的網路資料夾沒有回應，在它再次回應之前無法開啟或儲存其中的檔案。<nl/>%2"
++msgid "<filename>%1</filename> is not mounted yet because <filename>%2</filename> does not answer. It will be mounted when it answers."
++msgstr "由於 <filename>%2</filename> 沒有回應，<filename>%1</filename> 尚未掛載。它回應後就會掛載。"
 +
-+#: launcher.cpp:285
++#: launcher.cpp:222
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Please enter the user name and password for <filename>%1</filename>."
++msgstr "請輸入 <filename>%1</filename> 的使用者名稱和密碼。"
++
++#: launcher.cpp:240 launcher.cpp:274
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: %2"
++msgstr "無法存取 %1：%2"
++
++#: launcher.cpp:242
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the password of %1"
++msgstr "正在等待 %1 的密碼"
++
++#: launcher.cpp:245
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: no password was given."
++msgstr "無法存取 %1：沒有提供密碼。"
++
++#: launcher.cpp:253
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for KDE Wallet to be opened"
++msgstr "正在等待開啟 KDE 錢包"
++
++#: launcher.cpp:260
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> asks a question that only a window can answer, such as whether to trust the server's key. Open it once in Dolphin, answer there, and mount it again."
++msgstr "<filename>%1</filename> 提出了一個只能在視窗中回答的問題，例如是否信任伺服器的金鑰。請在 Dolphin 中開啟一次，在那裡回答，然後重新掛載。"
++
++#: launcher.cpp:277
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for %1 to answer. A server that was asleep can take a minute to wake up."
++msgstr "正在等待 %1 回應。處於休眠的伺服器可能需要一分鐘才能喚醒。"
++
++#: launcher.cpp:282
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer: %2"
++msgstr "%1 沒有回應：%2"
++
++#: launcher.cpp:299 launcher.cpp:360
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not be started: %1"
++msgstr "無法啟動用來掛載資料夾的 rclone：%1"
++
++#: launcher.cpp:306
++#, kde-format
++msgctxt "@info"
++msgid "rclone, which mounts the folder, could not take the password."
++msgstr "用來掛載資料夾的 rclone 無法接收密碼。"
++
++#: launcher.cpp:317
++#, kde-format
++msgctxt "@info"
++msgid "%1 is not a kind of network folder that rclone mounts."
++msgstr "%1 是 rclone 不掛載的網路資料夾類型。"
++
++#: launcher.cpp:324 launcher.cpp:510
++#, kde-format
++msgctxt "@info"
++msgid "%1 is already a mount point."
++msgstr "%1 已經是一個掛載點。"
++
++#: launcher.cpp:327 launcher.cpp:513
++#, kde-format
++msgctxt "@info"
++msgid "The folder %1 could not be created."
++msgstr "無法建立資料夾 %1。"
++
++#: launcher.cpp:329 launcher.cpp:519 launcher.cpp:537
++#, kde-format
++msgctxt "@info"
++msgid "Connecting to %1"
++msgstr "正在連線到 %1"
++
++#: launcher.cpp:333
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The key of <filename>%1</filename> is not in this computer's list of known servers, so its identity cannot be checked. Open the folder in Dolphin once, accept the key it shows, and mount it again."
++msgstr "<filename>%1</filename> 的金鑰不在這台電腦的已知伺服器清單中，因此無法驗證其身分。請在 Dolphin 中開啟一次該資料夾，接受它顯示的金鑰，然後重新掛載。"
++
++#: launcher.cpp:343
++#, kde-format
++msgctxt "@info"
++msgid "%1 could not be reached: the user name has a line break."
++msgstr "無法存取 %1：使用者名稱中含有換行字元。"
++
++#: launcher.cpp:371 launcher.cpp:468
++#, kde-format
++msgctxt "@info"
++msgid "rclone stopped: %1"
++msgstr "rclone 已停止：%1"
++
++#: launcher.cpp:376
++#, kde-format
++msgctxt "@info"
++msgid "The folder did not appear at %1 within a minute."
++msgstr "一分鐘內資料夾沒有出現在 %1。"
++
++#: launcher.cpp:384 launcher.cpp:569
++#, kde-format
++msgctxt "@info"
++msgid "%1 was mounted but could not be read: %2"
++msgstr "%1 已掛載，但無法讀取：%2"
++
++#: launcher.cpp:387 launcher.cpp:506 launcher.cpp:571
++#, kde-format
++msgctxt "@info"
++msgid "%1 is mounted at %2"
++msgstr "%1 已掛載到 %2"
++
++#: launcher.cpp:426
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> answers again, and the files saved while it did not answer have been sent to it."
++msgstr "<filename>%1</filename> 再次回應，它未回應期間儲存的檔案已傳送給它。"
++
++#: launcher.cpp:448
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> does not answer. Its files cannot be opened until it answers again.<nl/>A file saved in <filename>%2</filename> meanwhile is kept on this computer and sent when it answers, or the next time the folder is mounted. A save that cannot be kept ends with an error in the program that saves it."
++msgstr "<filename>%1</filename> 沒有回應。在它再次回應之前，無法開啟其中的檔案。<nl/>在此期間儲存到 <filename>%2</filename> 的檔案會保留在這台電腦上，並在它回應時或下次掛載該資料夾時傳送。無法保留的儲存會在執行儲存的程式中以錯誤結束。"
++
++#: launcher.cpp:466
 +#, kde-format
 +msgctxt "@info"
 +msgid "rclone ended without a message."
 +msgstr "rclone 已結束，沒有給出訊息。"
 +
-+#: launcher.cpp:288
++#: launcher.cpp:469
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is no longer mounted: %2"
 +msgstr "<filename>%1</filename> 已不再掛載：%2"
 +
-+#: mountfolderplugin.cpp:147
-+#, kde-format
-+msgctxt "@title:window"
-+msgid "Mount this folder"
-+msgstr "掛載此資料夾"
-+
-+#: mountfolderplugin.cpp:155
++#: launcher.cpp:480
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "Mount <filename>%1</filename> as a folder that every program can open."
-+msgstr "將 <filename>%1</filename> 掛載為每個程式都能開啟的資料夾。"
++msgid "The administrator's password was not given, so <filename>%1</filename> was not mounted."
++msgstr "未輸入管理員密碼，因此沒有掛載 <filename>%1</filename>。"
 +
-+#: mountfolderplugin.cpp:161
-+#, kde-format
-+msgctxt "@label:chooser"
-+msgid "Mount point:"
-+msgstr "掛載點："
-+
-+#: mountfolderplugin.cpp:164
-+#, kde-format
-+msgctxt "@option:check"
-+msgid "Mount again at login"
-+msgstr "登入時再次掛載"
-+
-+#: mountfolderplugin.cpp:169
-+#, kde-format
-+msgctxt "@action:button"
-+msgid "Mount"
-+msgstr "掛載"
-+
-+#: mountfolderplugin.cpp:187
-+#, kde-format
-+msgctxt "@info"
-+msgid "The folder will be created."
-+msgstr "將建立該資料夾。"
-+
-+#: mountfolderplugin.cpp:205
-+#, kde-format
-+msgctxt "@info"
-+msgid "Mounting…"
-+msgstr "正在掛載…"
-+
-+#: mountfolderplugin.cpp:214
-+#, kde-format
-+msgctxt "@info"
-+msgid "Choose a folder on this computer as the mount point."
-+msgstr "請選擇這台電腦上的一個資料夾作為掛載點。"
-+
-+#: mountfolderplugin.cpp:218
++#: launcher.cpp:483
 +#, kde-kuit-format
 +msgctxt "@info"
-+msgid "<filename>%1</filename> is already a mount point."
-+msgstr "<filename>%1</filename> 已經是一個掛載點。"
++msgid "The helper that mounts by the kernel could not run: %1"
++msgstr "無法執行透過核心掛載的輔助程式：%1"
 +
-+#: mountfolderplugin.cpp:223
++#: launcher.cpp:485
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The address <filename>%1</filename> has a character the kernel's mount cannot take safely (a comma or a backslash), so it was not mounted."
++msgstr "位址 <filename>%1</filename> 中有核心掛載無法安全接受的字元（逗號或反斜線），因此沒有掛載。"
++
++#: launcher.cpp:487
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it must be a folder reached without symbolic links."
++msgstr "<filename>%1</filename> 不能作為掛載點：它必須是不經過符號連結即可到達的資料夾。"
++
++#: launcher.cpp:489
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> cannot be the mount point: it is not your own folder."
++msgstr "<filename>%1</filename> 不能作為掛載點：它不是您自己的資料夾。"
++
++#: launcher.cpp:491 mountfolderplugin.cpp:267
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> is not empty. A mount point must be an empty folder, so that nothing in it is hidden while the network folder is mounted."
 +msgstr "<filename>%1</filename> 不是空的。掛載點必須是空資料夾，這樣在掛載網路資料夾期間，其中的內容不會被隱藏。"
 +
-+#: mountfolderplugin.cpp:227
++#: launcher.cpp:493 mountfolderplugin.cpp:262
++#, kde-kuit-format
++msgctxt "@info"
++msgid "<filename>%1</filename> is already a mount point."
++msgstr "<filename>%1</filename> 已經是一個掛載點。"
++
++#: launcher.cpp:495
++#, kde-kuit-format
++msgctxt "@info"
++msgid "The kernel could not mount <filename>%1</filename>: %2"
++msgstr "核心無法掛載 <filename>%1</filename>：%2"
++
++#: launcher.cpp:525
++#, kde-format
++msgctxt "@info"
++msgid "%1 does not answer."
++msgstr "%1 沒有回應。"
++
++#: launcher.cpp:535
++#, kde-format
++msgctxt "@info"
++msgid "%1 uses another port than Samba's own, which the kernel's mount is not given."
++msgstr "%1 使用的不是 Samba 自己的連接埠，而核心掛載不會取得該連接埠。"
++
++#: launcher.cpp:550
++#, kde-format
++msgctxt "@info"
++msgid "Waiting for the administrator's password"
++msgstr "正在等待管理員密碼"
++
++#: launcher.cpp:589
++#, kde-format
++msgctxt "@info"
++msgid "No network folder is set to be mounted at %1."
++msgstr "沒有設定要掛載到 %1 的網路資料夾。"
++
++#: mountfolder.cpp:184
++#, kde-kuit-format
++msgctxt "@info"
++msgid "A fish folder is reached by running commands in a shell on the other computer, and no program on this computer can turn that into a folder for every program without freezing the file manager while the computer does not answer. So it cannot be mounted.<nl/>If the other computer offers SFTP, which it usually does, open the same folder as <filename>%1</filename> and mount that."
++msgstr "fish 資料夾是透過在另一台電腦的 shell 中執行指令來存取，而這台電腦上沒有任何程式能把它變成供所有程式使用的資料夾，又不在那台電腦不回應時凍結檔案管理員。因此它無法掛載。<nl/>如果另一台電腦提供 SFTP（通常都會），請以 <filename>%1</filename> 開啟同一個資料夾並掛載它。"
++
++#: mountfolder.cpp:189
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Folders reached through %1 cannot be mounted: no program on this computer mounts them as a folder that every program can open."
++msgstr "透過 %1 存取的資料夾無法掛載：這台電腦上沒有程式能把它們掛載為所有程式都能開啟的資料夾。"
++
++#: mountfolderplugin.cpp:159 mountfolderplugin.cpp:408
++#, kde-format
++msgctxt "@title:window"
++msgid "Mount this folder"
++msgstr "掛載此資料夾"
++
++#: mountfolderplugin.cpp:167
++#, kde-kuit-format
++msgctxt "@info"
++msgid "Mount <filename>%1</filename> as a folder that every program can open."
++msgstr "將 <filename>%1</filename> 掛載為每個程式都能開啟的資料夾。"
++
++#: mountfolderplugin.cpp:174
++#, kde-format
++msgctxt "@option:radio"
++msgid "Without the administrator's password"
++msgstr "無需管理員密碼"
++
++#: mountfolderplugin.cpp:176
++#, kde-format
++msgctxt "@info"
++msgid "A server that stops answering never freezes the file manager or the desktop."
++msgstr "停止回應的伺服器絕不會凍結檔案管理員或桌面。"
++
++#: mountfolderplugin.cpp:177
++#, kde-format
++msgctxt "@option:radio"
++msgid "Faster, needs the administrator"
++msgstr "更快，需要管理員"
++
++#: mountfolderplugin.cpp:178
++#, kde-format
++msgctxt "@info"
++msgid "Mounted by the system itself, which reads files faster. Asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "由系統本身掛載，讀取檔案更快。掛載和卸載時，以及電腦啟動後首次登入時，會要求輸入管理員密碼。"
++
++#: mountfolderplugin.cpp:188
++#, kde-format
++msgctxt "@info"
++msgid "This kind of folder is mounted by the system itself, which asks for the administrator's password to mount and to unmount it, and at the first login after the computer starts."
++msgstr "此類資料夾由系統本身掛載，掛載和卸載時以及電腦啟動後首次登入時會要求輸入管理員密碼。"
++
++#: mountfolderplugin.cpp:195
++#, kde-format
++msgctxt "@label:chooser"
++msgid "Mount point:"
++msgstr "掛載點："
++
++#: mountfolderplugin.cpp:198
++#, kde-format
++msgctxt "@option:check"
++msgid "Mount again at login"
++msgstr "登入時再次掛載"
++
++#: mountfolderplugin.cpp:203
++#, kde-format
++msgctxt "@action:button"
++msgid "Mount"
++msgstr "掛載"
++
++#: mountfolderplugin.cpp:226
++#, kde-format
++msgctxt "@info"
++msgid "The folder will be created."
++msgstr "將建立該資料夾。"
++
++#: mountfolderplugin.cpp:249 mountfolderplugin.cpp:287
++#, kde-format
++msgctxt "@info"
++msgid "Mounting…"
++msgstr "正在掛載…"
++
++#: mountfolderplugin.cpp:258
++#, kde-format
++msgctxt "@info"
++msgid "Choose a folder on this computer as the mount point."
++msgstr "請選擇這台電腦上的一個資料夾作為掛載點。"
++
++#: mountfolderplugin.cpp:272
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "The folder <filename>%1</filename> could not be created."
 +msgstr "無法建立資料夾 <filename>%1</filename>。"
 +
-+#: mountfolderplugin.cpp:246
++#: mountfolderplugin.cpp:306
 +#, kde-format
 +msgctxt "@info"
 +msgid "the mount stopped without saying why."
 +msgstr "掛載已停止，但沒有說明原因。"
 +
-+#: mountfolderplugin.cpp:244
++#: mountfolderplugin.cpp:304
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be mounted at <filename>%2</filename>: %3"
 +msgstr "無法將 <filename>%1</filename> 掛載到 <filename>%2</filename>：%3"
 +
-+#: mountfolderplugin.cpp:268
++#: mountfolderplugin.cpp:326 mountfolderplugin.cpp:366
 +#, kde-format
 +msgctxt "@title:window"
 +msgid "Unmount"
 +msgstr "卸載"
 +
-+#: mountfolderplugin.cpp:271
-+#, kde-format
-+msgctxt "@info"
-+msgid "a program may still be using it."
-+msgstr "可能仍有程式在使用它。"
-+
-+#: mountfolderplugin.cpp:270
++#: mountfolderplugin.cpp:328
 +#, kde-kuit-format
 +msgctxt "@info"
 +msgid "<filename>%1</filename> could not be unmounted: %2"
 +msgstr "無法卸載 <filename>%1</filename>：%2"
 +
-+#: mountfolderplugin.cpp:317
++#: mountfolderplugin.cpp:346 mountfolderplugin.cpp:390
++#, kde-format
++msgctxt "@info"
++msgid "a program may still be using it."
++msgstr "可能仍有程式在使用它。"
++
++#: mountfolderplugin.cpp:363
++#, kde-kuit-format
++msgctxt "@info"
++msgid "One file saved in <filename>%2</filename> has not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the file stays on this computer and is sent the next time the folder is mounted."
++msgid_plural "%1 files saved in <filename>%2</filename> have not been sent to <filename>%3</filename> yet, because it did not answer. If you unmount now, the files stay on this computer and are sent the next time the folder is mounted."
++msgstr[0] "儲存在 <filename>%2</filename> 中的 %1 個檔案由於 <filename>%3</filename> 沒有回應，尚未傳送給它。如果現在卸載，這些檔案會留在這台電腦上，並在下次掛載該資料夾時傳送。"
++
++#: mountfolderplugin.cpp:366
++#, kde-format
++msgctxt "@action:button"
++msgid "Unmount"
++msgstr "卸載"
++
++#: mountfolderplugin.cpp:387
++#, kde-format
++msgctxt "@info"
++msgid "the administrator's password was not given."
++msgstr "未輸入管理員密碼。"
++
++#: mountfolderplugin.cpp:393
++#, kde-format
++msgctxt "@info"
++msgid "it was not mounted by this action for you."
++msgstr "它不是由此操作為您掛載的。"
++
++#: mountfolderplugin.cpp:439
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Unmount"
 +msgstr "卸載"
 +
-+#: mountfolderplugin.cpp:327
++#: mountfolderplugin.cpp:449
 +#, kde-format
 +msgctxt "@action:inmenu"
 +msgid "Mount this folder…"

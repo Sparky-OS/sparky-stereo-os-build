@@ -54,7 +54,7 @@ row unmount-second-callers 30 1000 unmount /home/visitor/Network/v
 echo "   visitor's mount still there: $(mounted /home/visitor/Network/v)"
 row visitor-unmounts 0 1001 unmount /home/visitor/Network/v
 echo "== unmount"
-runuser -u person -- sh -c "cd $N/nfs-green && sleep 3" &
+runuser -u person -- sh -c "cd $N/nfs-green && sleep 8" &
 sleep 1
 row unmount-busy 31 1000 unmount "$N/nfs-green"
 wait
