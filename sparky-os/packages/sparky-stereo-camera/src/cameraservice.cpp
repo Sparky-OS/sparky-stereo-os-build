@@ -558,6 +558,11 @@ QString modeWords(const Mode &m)
 }
 }
 
+bool Sparky::Camera::deviceHeld(const QString &v4l2Path)
+{
+    return !directUsers(v4l2Path).isEmpty();
+}
+
 QStringList Sparky::Camera::useLines(const CameraInfo &camera)
 {
     if (camera.node.v4l2Path.isEmpty()) {
