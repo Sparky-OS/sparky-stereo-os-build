@@ -78,24 +78,5 @@ runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR=/previous SPARKY_LC_ARCHIVE_CON
     SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/work/siblings.txt dpkg-buildpackage -us -uc -j4 >/work/build.log 2>&1
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_*.deb
 
-# libtaskmanager's tests, from the patched tree the packages were built from (Debian builds with BUILD_TESTING=OFF);
-# dpkg-buildpackage's --after-build may have unapplied the patches, so they are applied again and the two changes checked
-apt-get -y --no-install-recommends install xauth xvfb >>/work/build-dep.log 2>&1
-(cd /work/source && runuser -u builder -- dpkg-source --before-build . >/work/test-patches.log 2>&1)
-grep -q launcherProgramMissing /work/source/libtaskmanager/tasksmodel.cpp
-grep -q test_hideLaunchersOfMissingPrograms /work/source/libtaskmanager/autotests/tasksmodeltest.cpp
-grep -q sparky-stereo-browser.desktop /work/source/kcms/componentchooser/components/componentchooserbrowser.cpp
-runuser -u builder -- cmake -S /work/source -B /work/test-build -DBUILD_TESTING=ON -DWITH_X11=ON -DQT_QML_NO_CACHEGEN=ON \
-    >/work/test-configure.log 2>&1
-runuser -u builder -- cmake --build /work/test-build -j4 --target tasksmodeltest launchertasksmodeltest tasktoolstest \
-    >/work/test-build.log 2>&1
-cd /work/test-build
-# each test's exit status in tests.tsv; the job's own status is tasksmodeltest's, which holds the hidden-launcher test
-for t in tasksmodeltest launchertasksmodeltest tasktoolstest; do
-    set +e
-    runuser -u builder -- env QT_QPA_PLATFORM=offscreen "bin/$t" >"/work/$t.log" 2>&1
-    printf '%s\t%s\n' "$t" "$?" >>/work/tests.tsv
-    set -e
-done
-cat /work/tests.tsv
-grep -qx $'tasksmodeltest\t0' /work/tests.tsv
+# libtaskmanager's tests from the same patched tree (test-job-launchers.sh; Debian builds with BUILD_TESTING=OFF)
+bash /toolkit/packages/plasma-workspace/test-job-launchers.sh
