@@ -70,12 +70,21 @@ printf '%s\n' /siblings/*.deb >/work/siblings.txt
 chown -R builder:builder /work
 python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" /work/source
 cd /work/source
+# the predecessor (+stereo3d14, published in r1208a) is qualified against the same edition set it was published with: without
+# SPARKY_LC_PREVIOUS_SIBLINGS_FILE the gate qualifies it with no sibling at all, and its Depends on sparky-stereo-screensavers
+# has no choice (measured on the first run of this job, 2026-12-10)
 runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR=/previous SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json \
-    SPARKY_LC_SCRATCH=/work/link-scratch SPARKY_LC_SIBLINGS_FILE=/work/siblings.txt dpkg-buildpackage -us -uc -j4 >/work/build.log 2>&1
+    SPARKY_LC_SCRATCH=/work/link-scratch SPARKY_LC_SIBLINGS_FILE=/work/siblings.txt \
+    SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/work/siblings.txt dpkg-buildpackage -us -uc -j4 >/work/build.log 2>&1
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_*.deb
 
-# libtaskmanager's tests, from the patched tree the packages were built from (Debian builds with BUILD_TESTING=OFF)
+# libtaskmanager's tests, from the patched tree the packages were built from (Debian builds with BUILD_TESTING=OFF);
+# dpkg-buildpackage's --after-build may have unapplied the patches, so they are applied again and the two changes checked
 apt-get -y --no-install-recommends install xauth xvfb >>/work/build-dep.log 2>&1
+(cd /work/source && runuser -u builder -- dpkg-source --before-build . >/work/test-patches.log 2>&1)
+grep -q launcherProgramMissing /work/source/libtaskmanager/tasksmodel.cpp
+grep -q test_hideLaunchersOfMissingPrograms /work/source/libtaskmanager/autotests/tasksmodeltest.cpp
+grep -q sparky-stereo-browser.desktop /work/source/kcms/componentchooser/components/componentchooserbrowser.cpp
 runuser -u builder -- cmake -S /work/source -B /work/test-build -DBUILD_TESTING=ON -DWITH_X11=ON -DQT_QML_NO_CACHEGEN=ON \
     >/work/test-configure.log 2>&1
 runuser -u builder -- cmake --build /work/test-build -j4 --target tasksmodeltest launchertasksmodeltest tasktoolstest \
