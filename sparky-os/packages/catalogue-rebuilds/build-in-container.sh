@@ -63,6 +63,36 @@ else:
 p.write_text('\n\n'.join(stanzas))
 CONTROL
 fi
+# a code half that compiles (a C++ part added to a package that was all QML or scripts): build dependencies added to the
+# source (BUILD_DEPENDS_ADD, separated by ","), and one binary package turned architecture dependent (ARCH_PACKAGE with
+# ARCH_SET any: its Architecture, and ${shlibs:Depends} first in its Depends)
+if [ -n "${BUILD_DEPENDS_ADD:-}${ARCH_SET:-}" ]; then
+    python3 - "${BUILD_DEPENDS_ADD:-}" "${ARCH_PACKAGE:-}" "${ARCH_SET:-}" <<'CONTROLARCH'
+import re, sys
+from pathlib import Path
+adds, pkg, arch = sys.argv[1:]
+p = Path('t/debian/control')
+stanzas = p.read_text().split('\n\n')
+if adds:
+    src = stanzas[0]
+    assert src.startswith('Source: ') and src.count('\nBuild-Depends: ') == 1, src
+    line = re.search(r'^Build-Depends: .*(?:\n .*)*', src, re.M).group(0)
+    stanzas[0] = src.replace(line, line + ', ' + ', '.join(a.strip() for a in adds.split(',') if a.strip()), 1)
+if arch:
+    assert arch in ('any', 'amd64'), arch
+    for i, st in enumerate(stanzas):
+        if re.search(r'^Package: ' + re.escape(pkg) + r'$', st, re.M):
+            assert st.count('\nArchitecture: ') == 1 and st.count('\nDepends: ') == 1, st
+            st = re.sub(r'^Architecture: .*$', 'Architecture: ' + arch, st, count=1, flags=re.M)
+            if '${shlibs:Depends}' not in st:
+                st = st.replace('\nDepends: ', '\nDepends: ${shlibs:Depends}, ', 1)
+            stanzas[i] = st
+            break
+    else:
+        sys.exit('no binary package ' + pkg)
+p.write_text('\n\n'.join(stanzas))
+CONTROLARCH
+fi
 # a file of the code half that only the packaging can place (INSTALL_PACKAGE, INSTALL_ADD: dh_install lines separated by
 # ";", appended to debian/INSTALL_PACKAGE.install), such as an entry under /etc, which a patch of the series cannot install
 if [ -n "${INSTALL_ADD:-}" ]; then
