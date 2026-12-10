@@ -1,4 +1,4 @@
-From 2d4fbb063ae9ace6771d20929b5285727736faed Mon Sep 17 00:00:00 2001
+From fad69bc77ce383620249d31e78dbda6a78874946 Mon Sep 17 00:00:00 2001
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Wed, 9 Dec 2026 23:19:17 -0300
 Subject: [PATCH 1/2] libtaskmanager: hide a pinned launcher whose program is
@@ -17,12 +17,12 @@ Sparky Stereo OS rows 679 and 680.
 Assisted-by: Claude Opus 5.5
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- libtaskmanager/autotests/tasksmodeltest.cpp | 24 +++++++++++
+ libtaskmanager/autotests/tasksmodeltest.cpp | 26 +++++++++++
  libtaskmanager/tasksmodel.cpp               | 48 ++++++++++++++++++++-
- 2 files changed, 71 insertions(+), 1 deletion(-)
+ 2 files changed, 73 insertions(+), 1 deletion(-)
 
 diff --git a/libtaskmanager/autotests/tasksmodeltest.cpp b/libtaskmanager/autotests/tasksmodeltest.cpp
-index 2e074ae..5c10db5 100644
+index 2e074ae..716be13 100644
 --- a/libtaskmanager/autotests/tasksmodeltest.cpp
 +++ b/libtaskmanager/autotests/tasksmodeltest.cpp
 @@ -42,6 +42,11 @@ private Q_SLOTS:
@@ -37,13 +37,15 @@ index 2e074ae..5c10db5 100644
  };
  
  void TasksModelTest::initTestCase()
-@@ -194,6 +199,25 @@ void TasksModelTest::test_filterOutInvalidPreferredLaunchers()
+@@ -194,6 +199,27 @@ void TasksModelTest::test_filterOutInvalidPreferredLaunchers()
      QCOMPARE(model.launcherList().size(), 1);
  }
  
 +void TasksModelTest::test_hideLaunchersOfMissingPrograms()
 +{
 +    TasksModel model;
++    // The model takes its source models from a zero-time timer (as QML's componentComplete would), so let it run first
++    QCoreApplication::processEvents();
 +    const int rowCount = model.rowCount();
 +
 +    const QUrl launcherUrl = QUrl::fromLocalFile(QFINDTESTDATA("data/applications/GammaRay.desktop"));

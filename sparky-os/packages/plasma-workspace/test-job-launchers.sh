@@ -19,7 +19,8 @@ if [ "${STANDALONE:-0}" = 1 ]; then
     id -u builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 fi
 # BUILD_TESTING=ON also configures the shell's mock Wayland server, which needs wayland-protocols (not a build dependency)
-apt-get -y --no-install-recommends install xauth xvfb wayland-protocols >>/work/test-deps.log 2>&1
+# and test_moveBug444816 makes two windows, which an X11 tasks model sees only through a window manager's client list
+apt-get -y --no-install-recommends install xauth xvfb wayland-protocols openbox >>/work/test-deps.log 2>&1
 # dpkg-buildpackage's after-build step unapplies the patches: apply them again and check the three changed places
 (cd /work/source && runuser -u builder -- dpkg-source --before-build . >/work/test-patches.log 2>&1)
 grep -q launcherProgramMissing /work/source/libtaskmanager/tasksmodel.cpp
@@ -31,9 +32,13 @@ runuser -u builder -- cmake --build /work/test-build -j4 --target tasksmodeltest
     >/work/test-build.log 2>&1
 cd /work/test-build
 : >/work/tests.tsv
+# On Qt's offscreen platform TasksModel makes no window model (windowtasksmodel.cpp asks for X11 or Wayland), so no
+# launcher row reaches it and upstream's own tests fail with the original model too (measured 2026-12-10); they run on
+# Xvfb with openbox as the window manager (without one, test_moveBug444816 fails on the original model as well)
 for t in tasksmodeltest launchertasksmodeltest tasktoolstest; do
     set +e
-    runuser -u builder -- env QT_QPA_PLATFORM=offscreen "bin/$t" >"/work/$t.log" 2>&1
+    runuser -u builder -- env QT_QPA_PLATFORM=xcb xvfb-run -a -s '-screen 0 1280x1024x24' \
+        sh -c 'openbox >/dev/null 2>&1 & sleep 2; exec "$0"' "bin/$t" >"/work/$t.log" 2>&1
     printf '%s\t%s\n' "$t" "$?" >>/work/tests.tsv
     set -e
 done

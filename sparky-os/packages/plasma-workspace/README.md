@@ -64,8 +64,10 @@ with the two patches of `overlay-stereo3d15`, from the edition's plasma-workspac
   stays in the list and shows again in its place when the program is installed (a KSycoca change refilters the model).
   KDE's bug 438611 asks for this and is open; upstream's master keeps showing such a launcher with fallback data
   (1a9cf89a). Kicker's favourites already leave an uninstalled program out (plasma-desktop !6586). Test:
-  `tasksmodeltest` (`test_hideLaunchersOfMissingPrograms`), built by the job from the same tree, since Debian builds
-  with `BUILD_TESTING=OFF`.
+  `tasksmodeltest` (`test_hideLaunchersOfMissingPrograms`), built by `test-job-launchers.sh` from the same tree at the
+  end of the job, since Debian builds with `BUILD_TESTING=OFF`; it runs on Xvfb with openbox, because on Qt's offscreen
+  platform no launcher row reaches the model and without a window manager upstream's `test_moveBug444816` fails on the
+  original model too. `test-launchers.sh WORK` runs the tests alone on a finished WORK.
 - `browser-default-stereo-browser.patch`: the Default Applications page's Defaults selects sparky-stereo-browser.desktop,
   the browser sparky-stereo-look's /etc/xdg/kde-mimeapps.list names, where it selected Falkon when Falkon was installed.
 
