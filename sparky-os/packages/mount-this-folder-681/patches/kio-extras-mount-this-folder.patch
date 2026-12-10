@@ -90,10 +90,10 @@ index 0000000..50cef95
 +WantedBy=graphical-session.target
 diff --git a/mountfolder/launcher.cpp b/mountfolder/launcher.cpp
 new file mode 100644
-index 0000000..e055b69
+index 0000000..e221725
 --- /dev/null
 +++ b/mountfolder/launcher.cpp
-@@ -0,0 +1,292 @@
+@@ -0,0 +1,299 @@
 +/*
 +    SPDX-License-Identifier: GPL-2.0-or-later
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
@@ -174,9 +174,15 @@ index 0000000..e055b69
 +    QDBusConnection::sessionBus().call(m, QDBus::Block, 5000);
 +}
 +
++// a start that no dialog watches (at login, or by systemctl) tells its failure to the person itself
++bool s_tellOnFail = true;
++
 +[[noreturn]] void fail(const QString &message)
 +{
 +    notify("STATUS=" + message.simplified().toUtf8());
++    if (s_tellOnFail) {
++        tellPerson(i18nc("@title", "Network folder"), message);
++    }
 +    fprintf(stderr, "%s\n", qPrintable(message));
 +    exit(1);
 +}
@@ -218,6 +224,7 @@ index 0000000..e055b69
 +    if (!entry) {
 +        fail(i18nc("@info", "No network folder is set to be mounted at %1.", mountPoint));
 +    }
++    s_tellOnFail = !entry->startedByDialog.isValid() || entry->startedByDialog.secsTo(QDateTime::currentDateTimeUtc()) > 120;
 +    const QUrl url = entry->url;
 +    const QString shown = url.toDisplayString(QUrl::RemovePassword);
 +    const auto remote = MountFolder::remoteFor(url);
@@ -388,10 +395,10 @@ index 0000000..e055b69
 +}
 diff --git a/mountfolder/mountfolder.cpp b/mountfolder/mountfolder.cpp
 new file mode 100644
-index 0000000..a22749b
+index 0000000..279a874
 --- /dev/null
 +++ b/mountfolder/mountfolder.cpp
-@@ -0,0 +1,237 @@
+@@ -0,0 +1,243 @@
 +/*
 +    SPDX-License-Identifier: GPL-2.0-or-later
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
@@ -515,6 +522,7 @@ index 0000000..a22749b
 +        e.mountPoint = group;
 +        e.url = QUrl(g.readEntry("Url", QString()));
 +        e.atLogin = g.readEntry("AtLogin", true);
++        e.startedByDialog = g.readEntry("StartedByDialog", QDateTime());
 +        if (e.url.isValid() && QDir::isAbsolutePath(e.mountPoint)) {
 +            list.append(e);
 +        }
@@ -552,6 +560,11 @@ index 0000000..a22749b
 +    url.setPassword(QString()); // never a password in a file
 +    g.writeEntry("Url", url.toString());
 +    g.writeEntry("AtLogin", entry.atLogin);
++    if (entry.startedByDialog.isValid()) {
++        g.writeEntry("StartedByDialog", entry.startedByDialog);
++    } else {
++        g.deleteEntry("StartedByDialog");
++    }
 +    c->sync();
 +}
 +
@@ -631,10 +644,10 @@ index 0000000..a22749b
 +}
 diff --git a/mountfolder/mountfolder.h b/mountfolder/mountfolder.h
 new file mode 100644
-index 0000000..db1950c
+index 0000000..78e837c
 --- /dev/null
 +++ b/mountfolder/mountfolder.h
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,59 @@
 +/*
 +    SPDX-License-Identifier: GPL-2.0-or-later
 +    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
@@ -642,6 +655,7 @@ index 0000000..db1950c
 +
 +#pragma once
 +
++#include <QDateTime>
 +#include <QString>
 +#include <QStringList>
 +#include <QUrl>
@@ -669,6 +683,8 @@ index 0000000..db1950c
 +    QString mountPoint;
 +    QUrl url;
 +    bool atLogin = true;
++    // when the dialog started the mount (the dialog then says a failure itself); empty for a start at login
++    QDateTime startedByDialog;
 +};
 +QList<Entry> entries();
 +std::optional<Entry> entryForMountPoint(const QString &mountPoint);
@@ -693,7 +709,7 @@ index 0000000..db1950c
 +}
 diff --git a/mountfolder/mountfolderplugin.cpp b/mountfolder/mountfolderplugin.cpp
 new file mode 100644
-index 0000000..fe8d335
+index 0000000..d0dec78
 --- /dev/null
 +++ b/mountfolder/mountfolderplugin.cpp
 @@ -0,0 +1,338 @@
@@ -927,7 +943,7 @@ index 0000000..fe8d335
 +            return;
 +        }
 +        setBusy(true);
-+        MountFolder::Entry entry{path, m_url, m_atLogin->isChecked()};
++        MountFolder::Entry entry{path, m_url, m_atLogin->isChecked(), QDateTime::currentDateTimeUtc()};
 +        MountFolder::saveEntry(entry);
 +        const QString unit = MountFolder::unitName(path);
 +        setAtLogin(unit, entry.atLogin);
