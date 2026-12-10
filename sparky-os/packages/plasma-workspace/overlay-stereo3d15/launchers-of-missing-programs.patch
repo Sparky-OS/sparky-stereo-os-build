@@ -1,0 +1,170 @@
+From 2d4fbb063ae9ace6771d20929b5285727736faed Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Wed, 9 Dec 2026 23:19:17 -0300
+Subject: [PATCH 1/2] libtaskmanager: hide a pinned launcher whose program is
+ not installed
+
+A launcher whose applications: entry is in no menu, or whose desktop file
+is gone, showed the "unknown" icon in the task manager (BUG: 438611). It is
+now hidden and kept in the launcher list, so the pin shows again in its
+place when the program is installed: a KSycoca change refilters the model.
+Kicker's favourites already leave an uninstalled program out (plasma-desktop
+!6586). With launch-in-place sorting the barrier between launchers and
+tasks no longer counts the hidden launchers.
+
+Sparky Stereo OS rows 679 and 680.
+
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ libtaskmanager/autotests/tasksmodeltest.cpp | 24 +++++++++++
+ libtaskmanager/tasksmodel.cpp               | 48 ++++++++++++++++++++-
+ 2 files changed, 71 insertions(+), 1 deletion(-)
+
+diff --git a/libtaskmanager/autotests/tasksmodeltest.cpp b/libtaskmanager/autotests/tasksmodeltest.cpp
+index 2e074ae..5c10db5 100644
+--- a/libtaskmanager/autotests/tasksmodeltest.cpp
++++ b/libtaskmanager/autotests/tasksmodeltest.cpp
+@@ -42,6 +42,11 @@ private Q_SLOTS:
+      * @see https://bugs.kde.org/436667
+      */
+     void test_filterOutInvalidPreferredLaunchers();
++
++    /**
++     * A pinned launcher whose program is not installed is hidden and stays pinned
++     */
++    void test_hideLaunchersOfMissingPrograms();
+ };
+ 
+ void TasksModelTest::initTestCase()
+@@ -194,6 +199,25 @@ void TasksModelTest::test_filterOutInvalidPreferredLaunchers()
+     QCOMPARE(model.launcherList().size(), 1);
+ }
+ 
++void TasksModelTest::test_hideLaunchersOfMissingPrograms()
++{
++    TasksModel model;
++    const int rowCount = model.rowCount();
++
++    const QUrl launcherUrl = QUrl::fromLocalFile(QFINDTESTDATA("data/applications/GammaRay.desktop"));
++    model.setLauncherList(QStringList{
++        u"applications:org.example.not-installed.desktop"_s,
++        launcherUrl.toString(),
++        QUrl::fromLocalFile(u"/nonexistent/org.example.gone.desktop"_s).toString(),
++    });
++
++    // All three stay pinned, only the installed program shows
++    QCOMPARE(model.launcherList().size(), 3);
++    QCOMPARE(model.rowCount(), rowCount + 1);
++    QCOMPARE(model.launcherCount(), 1);
++    QCOMPARE(model.index(0, 0).data(Qt::DisplayRole).toString(), QStringLiteral("GammaRay"));
++}
++
+ QTEST_MAIN(TasksModelTest)
+ 
+ #include "tasksmodeltest.moc"
+diff --git a/libtaskmanager/tasksmodel.cpp b/libtaskmanager/tasksmodel.cpp
+index 9229642..091e8c9 100644
+--- a/libtaskmanager/tasksmodel.cpp
++++ b/libtaskmanager/tasksmodel.cpp
+@@ -19,7 +19,11 @@
+ 
+ #include "launchertasksmodel_p.h"
+ 
++#include <KService>
++#include <KSycoca>
++
+ #include <QDateTime>
++#include <QFileInfo>
+ #include <QGuiApplication>
+ #include <QList>
+ #include <QTimer>
+@@ -31,6 +35,19 @@
+ 
+ namespace TaskManager
+ {
++// A pinned launcher whose program is not installed: its applications: entry is in no menu, or its desktop file is gone.
++// Such a launcher is hidden, never removed, so the pin shows again in its place when the program is installed.
++static bool launcherProgramMissing(const QUrl &url)
++{
++    if (url.scheme() == QLatin1String("applications")) {
++        return !KService::serviceByMenuId(url.path());
++    }
++    if (url.isLocalFile()) {
++        return !QFileInfo::exists(url.toLocalFile());
++    }
++    return false;
++}
++
+ class Q_DECL_HIDDEN TasksModel::Private
+ {
+ public:
+@@ -74,6 +91,7 @@ public:
+ 
+     void initModels();
+     void initLauncherTasksModel();
++    int missingLaunchers(const QString &activity) const;
+     void updateAnyTaskDemandsAttention();
+     void updateManualSortMap();
+     void consolidateManualSortMapForGroup(const QModelIndex &groupingProxyIndex);
+@@ -416,6 +434,24 @@ void TasksModel::Private::initModels()
+     });
+ }
+ 
++int TasksModel::Private::missingLaunchers(const QString &activity) const
++{
++    // The hidden launchers of the activity, as LauncherTasksModel::rowCountForActivity counts launchers
++    int count = 0;
++
++    for (int i = 0; i < launcherTasksModel->rowCount(); ++i) {
++        const QModelIndex &idx = launcherTasksModel->index(i, 0);
++        const QStringList &activities = idx.data(AbstractTasksModel::Activities).toStringList();
++
++        if ((activity.isEmpty() || activity == NULL_UUID || activities.contains(NULL_UUID) || activities.contains(activity))
++            && launcherProgramMissing(idx.data(AbstractTasksModel::LauncherUrlWithoutIcon).toUrl())) {
++            ++count;
++        }
++    }
++
++    return count;
++}
++
+ void TasksModel::Private::updateAnyTaskDemandsAttention()
+ {
+     bool taskFound = false;
+@@ -441,6 +477,10 @@ void TasksModel::Private::initLauncherTasksModel()
+ 
+     launcherTasksModel = new LauncherTasksModel(q);
+     QObject::connect(launcherTasksModel, &LauncherTasksModel::launcherListChanged, q, &TasksModel::launcherListChanged);
++    // A program installed or removed shows or hides its pinned launcher (filterAcceptsRow)
++    QObject::connect(KSycoca::self(), &KSycoca::databaseChanged, q, [this]() {
++        q->invalidateFilter();
++    });
+     QObject::connect(launcherTasksModel, &LauncherTasksModel::launcherListChanged, q, &TasksModel::updateLauncherCount);
+ 
+     // TODO: On the assumptions that adding/removing launchers is a rare event and
+@@ -1690,7 +1730,7 @@ bool TasksModel::move(int row, int newPos, const QModelIndex &parent)
+         int firstTask = 0;
+         if (d->launcherTasksModel) {
+             if (d->launchInPlace) {
+-                firstTask = d->launcherTasksModel->rowCountForActivity(activity());
++                firstTask = d->launcherTasksModel->rowCountForActivity(activity()) - d->missingLaunchers(activity());
+             } else {
+                 firstTask = launcherCount();
+             }
+@@ -2028,6 +2068,12 @@ bool TasksModel::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent
+         return false;
+     }
+ 
++    // Hide a pinned launcher whose program is not installed (it stays in the launcher list).
++    if (sourceIndex.data(AbstractTasksModel::IsLauncher).toBool()
++        && launcherProgramMissing(sourceIndex.data(AbstractTasksModel::LauncherUrlWithoutIcon).toUrl())) {
++        return false;
++    }
++
+     const QString &appId = sourceIndex.data(AbstractTasksModel::AppId).toString();
+     const QString &appName = sourceIndex.data(AbstractTasksModel::AppName).toString();
+ 
+-- 
+2.53.0
+

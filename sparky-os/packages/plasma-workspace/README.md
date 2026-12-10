@@ -53,3 +53,21 @@ Ctrl+Esc and Ctrl+Shift+Esc continue to open System Monitor, and Meta+Ctrl+Esc k
 The default belongs to startkde/session-shortcuts/main.cpp, which registers the existing ksmserver/Log Out action with KGlobalAccel.
 Saved assignments win, and System Settings’ Reset to defaults restores the edition’s assignment.
 The patch is committed in the edition’s plasma-workspace fork on order359-time-shortcuts.
+
+## 4:6.7.4-2+stereo3d15 (rows 679 and 680)
+
+`build-launchers.sh WORK PREDECESSOR SIBLINGS PREVIOUS` builds the successor of the published +stereo3d14+lc1 (row 190)
+with the two patches of `overlay-stereo3d15`, from the edition's plasma-workspace fork, branch `order679` on v6.7.4:
+
+- `launchers-of-missing-programs.patch`: the task manager hides a pinned launcher whose program is not installed (its
+  `applications:` entry is in no menu, or its desktop file is gone), where Plasma showed the "unknown" icon; the launcher
+  stays in the list and shows again in its place when the program is installed (a KSycoca change refilters the model).
+  KDE's bug 438611 asks for this and is open; upstream's master keeps showing such a launcher with fallback data
+  (1a9cf89a). Kicker's favourites already leave an uninstalled program out (plasma-desktop !6586). Test:
+  `tasksmodeltest` (`test_hideLaunchersOfMissingPrograms`), built by the job from the same tree, since Debian builds
+  with `BUILD_TESTING=OFF`.
+- `browser-default-stereo-browser.patch`: the Default Applications page's Defaults selects sparky-stereo-browser.desktop,
+  the browser sparky-stereo-look's /etc/xdg/kde-mimeapps.list names, where it selected Falkon when Falkon was installed.
+
+No new string and no new exported symbol. SIBLINGS holds the edition packages apt takes from our repository when Debian's
+come first (Qt, KDE Frameworks, KWin, the screensavers and their family).
