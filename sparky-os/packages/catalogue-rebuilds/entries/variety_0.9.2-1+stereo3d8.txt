@@ -1,0 +1,43 @@
+variety (0.9.2-1+stereo3d8) unstable; urgency=medium
+
+  * Stereo Variety is the edition's wallpaper slideshow and comes enabled (rows 677, 676, 980), patch
+    variety-order677.patch, fork Sparky-OS/variety branch order677:
+    - shipped settings: changes the wallpaper at start and every 180 s, the tray icon shows the current
+      wallpaper, only pictures at least as large as the screen, internet on with no first-start question,
+      every online source that needs no setting on, folder sources /usr/share/wallpapers,
+      /usr/share/backgrounds, /usr/share/desktop-base and /usr/share/images/desktop-base;
+    - a new account starts it at its first login: /etc/skel/.config/autostart/variety.desktop; an account
+      that exists keeps what it has;
+    - from those folders only wallpaper pictures, one size each, none twice;
+    - on a metered connection (NetworkManager, through GLib's network monitor) nothing is downloaded, the
+      person is told once, downloads resume by themselves afterwards;
+    - "Filtering too strict?" once per account;
+    - a Plasma desktop whose wallpaper type is not Image is told once, with "Use Image" and "Keep", until answered;
+      an account's set_wallpaper an earlier package installed unchanged (also in its Lean Code form) is
+      refreshed, so the old script's popup goes;
+    - metadata is written into the picture again with GExiv2 0.16 (upstream issue #193).
+    - each wallpaper type gets what it can show (continuation 2): on Stereo Image a KDE wallpaper
+      package's stereo pair, on any other type its flat copy, and a pair with no flat copy (a Wikimedia
+      Commons pair, a JPS, an MPO) as its left view; one picture per package, never two;
+    - a pair's eye order comes from the file's own mark first (a PNG's sTER chunk, a JPEG's JPS
+      descriptor), then Variety's own word: the edition's .pns pairs are no longer swapped by the effects;
+    - the wallpaper type notice names every type Variety can set that is installed ("Stereo Image or
+      Image" on the edition) and offers Stereo Image where it is installed; its two buttons stay
+      (continuation 3, fork branch order677-later-desktops);
+    - a picture of a source of flat pictures (Bing, NASA's picture of the day, Earth View, Unsplash,
+      Wallhaven, ArtStation) is saved with Variety's word "mono" (in the file, or its sidecar), so Stereo
+      Image shows it as one picture before guessing a pair from its shape; a file with a mark of its own
+      and a stereo source's layout are left, a source that does not know writes nothing (continuation 5,
+      fork branch order677-flat-stays-flat);
+    - its earlier downloads from those sources get the word once per account, at the first start after the
+      upgrade and without holding the start up, by the same rule, where each file's record is (its sidecar, or
+      the file's own metadata); continuation 6;
+    - a refresh never puts an earlier picture back or cancels a change (refreshes have their own throttle and
+      re-apply the picture current when they run; the start reads the desktop after a set in progress): a picture
+      set while Variety started is no longer undone a second later (continuation 7);
+    - the fork's tests come with the patch: tests/TestWallpaperType.py, tests/TestFlatWord.py,
+      tests/TestShippedDefaults.py, and
+      test_mark_side_by_side following the metadata written into the picture.
+  * Supersedes 0.9.2-1+stereo3d3 to 0.9.2-1+stereo3d7, which were staged and never published.
+  * The new notices in nine languages, the wallpaper type notice's list of types joined in each;
+    pt_BR "Change wallpaper every " and zh_TW's missing labels (variety-order677-catalogues.patch).
