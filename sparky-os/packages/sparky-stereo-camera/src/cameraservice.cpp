@@ -553,7 +553,8 @@ QString takesWords(const QStringList &takes)
 QString modeWords(const Mode &m)
 {
     return i18nc("a camera's mode: format, width, height, frame rate", "%1 %2×%3 at %4 frames a second", m.fourcc == QLatin1String("MJPG") ? i18n("Motion-JPEG") : m.fourcc.trimmed(),
-                 m.size.width, m.size.height, QString::number(m.fps, 'g', 4));
+                 // a size is not a quantity: no group separator in any language (2592, never 2.592)
+                 QString::number(m.size.width), QString::number(m.size.height), QString::number(m.fps, 'g', 4));
 }
 }
 

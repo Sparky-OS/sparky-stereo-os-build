@@ -5,7 +5,7 @@ Description: The viewfinder takes the camera's compressed mode
  UVC cameras), never the camera's best mode, which is most often Motion-JPEG,
  nor the mode the person chose on the Camera page.
  .
- The camera's element is now followed by decodebin in one bin with a ghost pad:
+ The camera's element is now followed by decodebin and videoconvert in one bin, whose pad is videoconvert's:
  the source asks for no format of its own, takes the mode the session set on
  the camera (with the edition's PipeWire, which offers that mode first), and a
  compressed picture is decoded before the viewfinder; an uncompressed one passes
@@ -26,14 +26,16 @@ Last-Update: 2026-12-10
  #include <KConfigGroup>
  #include <QDebug>
  
-@@ -74,7 +75,39 @@
+@@ -74,7 +75,48 @@
      Q_EMIT filtersChanged(newFilters);
  }
  
-+static void decoderPadAdded(GstElement *, GstPad *pad, gpointer ghost)
++static void decoderPadAdded(GstElement *, GstPad *pad, gpointer convert)
 +{
-+    if (!gst_ghost_pad_set_target(GST_GHOST_PAD(ghost), pad))
++    GstPad *sink = gst_element_get_static_pad(GST_ELEMENT(convert), "sink");
++    if (!gst_pad_is_linked(sink) && GST_PAD_LINK_FAILED(gst_pad_link(pad, sink)))
 +        qWarning() << "The camera's decoder could not be connected to the viewfinder";
++    gst_object_unref(sink);
 +}
 +
  GstElement* Device::createElement()
@@ -45,16 +47,22 @@ Last-Update: 2026-12-10
 +    // A camera's best mode is most often Motion-JPEG, and the session sets the mode a camera starts at. The viewfinder takes
 +    // uncompressed pictures only, so the source is followed by a decoder: it takes the camera's compressed or uncompressed
 +    // pictures as they come, the source asks the camera for no format of its own, and Kamoso shows the mode the person chose
-+    // on the Camera page, or the camera's best mode. decodebin passes uncompressed video through as it is.
++    // on the Camera page, or the camera's best mode. decodebin passes uncompressed video through as it is; its pad appears
++    // once the stream is known, so the bin's pad is videoconvert's, which is there from the start.
 +    GstElement *decoder = gst_element_factory_make("decodebin", nullptr);
-+    if (!decoder) {
-+        qWarning() << "GStreamer's decodebin is missing: the camera is read in its uncompressed formats only,"
++    GstElement *convert = gst_element_factory_make("videoconvert", nullptr);
++    if (!decoder || !convert) {
++        qWarning() << "GStreamer's decodebin or videoconvert is missing: the camera is read in its uncompressed formats only,"
 +                   << "which may not be the mode set for it";
++        if (decoder)
++            gst_object_unref(decoder);
++        if (convert)
++            gst_object_unref(convert);
 +        return source;
 +    }
 +    GstElement *bin = gst_bin_new(nullptr);
 +    gst_object_ref_sink(source);
-+    gst_bin_add_many(GST_BIN(bin), source, decoder, nullptr);
++    gst_bin_add_many(GST_BIN(bin), source, decoder, convert, nullptr);
 +    if (!gst_element_link(source, decoder)) {
 +        qWarning() << "The camera could not be linked to its decoder: the camera is read in its uncompressed formats only";
 +        gst_bin_remove(GST_BIN(bin), source);
@@ -62,8 +70,9 @@ Last-Update: 2026-12-10
 +        return source;
 +    }
 +    gst_object_unref(source);
-+    GstPad *ghost = gst_ghost_pad_new_no_target("src", GST_PAD_SRC);
-+    gst_element_add_pad(bin, ghost);
-+    g_signal_connect(decoder, "pad-added", G_CALLBACK(decoderPadAdded), ghost);
++    g_signal_connect(decoder, "pad-added", G_CALLBACK(decoderPadAdded), convert);
++    GstPad *target = gst_element_get_static_pad(convert, "src");
++    gst_element_add_pad(bin, gst_ghost_pad_new("src", target));
++    gst_object_unref(target);
 +    return bin;
  }
