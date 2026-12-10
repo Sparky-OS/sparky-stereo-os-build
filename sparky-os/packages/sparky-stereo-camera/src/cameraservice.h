@@ -59,7 +59,7 @@ struct BestModeChoice {
 };
 BestModeChoice bestModeFor(V4l2Camera &device);
 
-// After the last program let go of a camera (its PipeWire node went from running to suspended, which closes the device), the
+// After the last program let go of a camera (its PipeWire node went from idle or running to suspended, which closes the device), the
 // session's mode is set on it again: the saved mode, else the best mode. The mode only; never while the node runs. A camera
 // another program holds (EBUSY) is a journal line, not a problem: the person changed nothing. Returns journal lines.
 QStringList restoreSessionMode(const CameraInfo &camera);
