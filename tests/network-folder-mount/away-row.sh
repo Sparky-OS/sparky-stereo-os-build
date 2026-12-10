@@ -19,9 +19,11 @@ for s in $(seq 5 5 $((T + 100))); do
 	[ $((s % 20)) -eq 0 ] && $Q shot "/q/away-$L/t$(printf %03d "$s").png"
 done
 for _ in $(seq 1 60); do
-	"$K/gcmd.sh" "away-$L-end" 5 <<CMD | grep -q 'probes ended' && break
+	out=$("$K/gcmd.sh" "away-$L-end" 5 <<CMD
 cat /tmp/away-$L/timeline.txt
 CMD
+)
+	case $out in *'probes ended'*) break ;; esac
 	sleep 5
 done
 end=$(date -u +%FT%TZ)

@@ -61,7 +61,8 @@ class Qmp:
         self.cmd('send-key', keys=[{'type': 'qcode', 'data': n} for n in names])
 
 
-QCODES = {' ': 'spc', '-': 'minus', '.': 'dot', '/': 'slash', '_': ('shift', 'minus'), ':': ('shift', 'semicolon')}
+QCODES = {' ': 'spc', '-': 'minus', '.': 'dot', '/': 'slash', '_': ('shift', 'minus'), ':': ('shift', 'semicolon'),
+          '@': ('shift', '2'), '=': 'equal', ',': 'comma', '~': ('shift', 'grave_accent')}
 
 
 def main(argv):
