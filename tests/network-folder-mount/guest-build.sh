@@ -77,7 +77,7 @@ apt-get clean; rm -rf /var/lib/apt/lists/*
 useradd -m -u 1000 -s /bin/bash -c Person person
 mkdir -p /kit /stage /results /secrets /srv/samba/docs /srv/samba/public /srv/nfs /srv/dav /srv/ftp
 install -m 755 /run/kit/setup.sh /usr/local/sbin/mf681-setup.image
-# the kit's own setup.sh runs when the kit is shared (a fix there needs no new image), else the copy of the image
+# the setup.sh of the kit runs when the kit is shared, so a fix there needs no new image; else the copy of the image
 printf "#!/bin/sh\n[ -x /kit/guest/setup.sh ] && exec /kit/guest/setup.sh\nexec /usr/local/sbin/mf681-setup.image\n" >/usr/local/sbin/mf681-setup
 chmod 755 /usr/local/sbin/mf681-setup
 install -m 755 /run/kit/mounts.sh /usr/local/sbin/mf681-mounts
