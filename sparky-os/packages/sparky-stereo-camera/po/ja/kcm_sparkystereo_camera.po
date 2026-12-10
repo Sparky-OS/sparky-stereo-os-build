@@ -237,8 +237,8 @@ msgctxt "V4L2_CID_POWER_LINE_FREQUENCY"
 msgid "Power Line Frequency"
 msgstr "電源周波数"
 
-msgid "Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera; they choose their own picture size and frame rate. A program in which you chose a camera keeps your choice."
-msgstr "Qt Multimedia を使うプログラムと、PipeWire にカメラを求めるプログラムは、この既定のカメラに従います。画像のサイズと毎秒フレーム数はプログラムが自分で選びます。プログラム内でカメラを選んだ場合は、その選択が保たれます。"
+msgid "Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera and start it at the mode set for it below. A program in which you chose a camera, or a mode, keeps your choice."
+msgstr "Qt Multimedia を使うプログラムと、PipeWire にカメラを求めるプログラムは、この既定のカメラに従い、下でこのカメラに設定したモードで開始します。プログラム内でカメラやモードを選んだ場合は、その選択が保たれます。"
 
 msgid "Programs that ask for a camera without choosing one get this camera."
 msgstr "カメラを指定せずに要求したプログラムには、このカメラが使われます。"
@@ -374,3 +374,30 @@ msgctxt "V4L2_CID_ZOOM_ABSOLUTE"
 msgid "Zoom, Absolute"
 msgstr "ズーム（絶対値）"
 
+msgctxt "a camera's mode: format, width, height, frame rate"
+msgid "%1 %2×%3 at %4 frames a second"
+msgstr "%1 %2×%3、毎秒 %4 フレーム"
+
+msgid "%1 is in use by %2."
+msgstr "%1 は %2 が使用中です。"
+
+msgid "%1 is in use by %2 at %3."
+msgstr "%1 は %2 が %3 で使用中です。"
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4."
+msgstr "%1 は %2 が %3 で使用中で、このカメラに設定したモード（%4）ではありません。"
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program asked for a mode of its own."
+msgstr "%1 は %2 が %3 で使用中で、このカメラに設定したモード（%4）ではありません。プログラムが独自のモードを求めました。"
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program takes only %5."
+msgstr "%1 は %2 が %3 で使用中で、このカメラに設定したモード（%4）ではありません。このプログラムが受け付けるのは %5 だけです。"
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program opened the camera itself and set this mode."
+msgstr "%1 は %2 が %3 で使用中で、このカメラに設定したモード（%4）ではありません。プログラムがカメラを直接開いて、このモードを設定しました。"
+
+msgid "uncompressed video"
+msgstr "非圧縮の映像"
+
+msgid "Motion-JPEG"
+msgstr "Motion-JPEG"

@@ -15,6 +15,8 @@
 #include <QSet>
 #include <QThread>
 
+#include <unistd.h>
+
 #include <cmath>
 #include <linux/videodev2.h>
 
@@ -413,4 +415,207 @@ QStringList Sparky::Camera::knownMachineNotes()
     }
     notes.removeDuplicates();
     return notes;
+}
+
+QStringList Sparky::Camera::restoreSessionMode(const CameraInfo &camera)
+{
+    QStringList log;
+    if (camera.key.isEmpty()) {
+        return log;
+    }
+    V4l2Camera device(camera.node.v4l2Path);
+    if (!device.isOpen()) {
+        return {QStringLiteral("camera %1: released; its device did not open: %2").arg(camera.node.name).arg(device.openError())};
+    }
+    const CameraChoice choice = loadChoice(camera.key);
+    std::optional<Mode> mode;
+    QString which;
+    if (choice.hasMode) {
+        mode = choice.mode;
+        which = QStringLiteral("the saved mode");
+    } else {
+        const BestModeChoice best = bestModeFor(device);
+        mode = best.mode;
+        which = QStringLiteral("the best mode");
+        if (!mode) {
+            return {QStringLiteral("camera %1: released; no best mode: %2").arg(camera.node.name, best.note)};
+        }
+    }
+    const Mode now = device.currentMode();
+    if (device.lastError()) {
+        return {QStringLiteral("camera %1: released; its mode could not be read: %2").arg(camera.node.name).arg(device.lastError())};
+    }
+    if (sameMode(now, *mode)) {
+        return log;
+    }
+    const Result r = device.setMode(*mode);
+    log << (r.ok ? QStringLiteral("camera %1: released at %2; %3 %4 set again").arg(camera.node.name, modeText(now), which, modeText(*mode))
+                 : QStringLiteral("camera %1: released at %2; %3 %4 was not set: %5")
+                       .arg(camera.node.name, modeText(now), which, modeText(*mode), V4l2Camera::explain(r, camera.node.description)));
+    return log;
+}
+
+namespace
+{
+// A program that opened the camera's device itself: its pid and name, read from /proc (the person's own processes only)
+struct DirectUser {
+    qint64 pid = 0;
+    QString program;
+};
+
+QList<DirectUser> directUsers(const QString &devicePath)
+{
+    QList<DirectUser> users;
+    const QString device = QFileInfo(devicePath).canonicalFilePath().isEmpty() ? devicePath : QFileInfo(devicePath).canonicalFilePath();
+    const qint64 self = getpid();
+    const QStringList pids = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &p : pids) {
+        bool number = false;
+        const qint64 pid = p.toLongLong(&number);
+        if (!number || pid == self) {
+            continue;
+        }
+        const QString fdDir = QStringLiteral("/proc/%1/fd").arg(p);
+        bool holds = false;
+        for (const QString &fd : QDir(fdDir).entryList(QDir::System | QDir::NoDotAndDotDot)) {
+            const QString target = QFile::symLinkTarget(fdDir + QLatin1Char('/') + fd);
+            if (target == device || target == devicePath) {
+                holds = true;
+                break;
+            }
+        }
+        if (!holds) {
+            continue;
+        }
+        QFile comm(QStringLiteral("/proc/%1/comm").arg(p));
+        const QString name = comm.open(QIODevice::ReadOnly) ? QString::fromLocal8Bit(comm.readAll()).trimmed() : QString();
+        // the daemon holds the device for its node, whose users are the links; WirePlumber only asks the device what it is
+        if (name == QLatin1String("pipewire") || name == QLatin1String("wireplumber")) {
+            continue;
+        }
+        const QString exe = QFileInfo(QFile::symLinkTarget(QStringLiteral("/proc/%1/exe").arg(p))).fileName();
+        users.append({pid, exe.isEmpty() ? name : exe});
+    }
+    return users;
+}
+
+// The V4L2 pixel format as PipeWire's raw format names it (spa/param/video/raw.h), for the formats a camera sends uncompressed
+QString spaRawName(const QString &fourcc)
+{
+    static const QHash<QString, QString> names = {
+        {QStringLiteral("YUYV"), QStringLiteral("YUY2")}, {QStringLiteral("UYVY"), QStringLiteral("UYVY")}, {QStringLiteral("YVYU"), QStringLiteral("YVYU")},
+        {QStringLiteral("VYUY"), QStringLiteral("VYUY")}, {QStringLiteral("NV12"), QStringLiteral("NV12")}, {QStringLiteral("NV21"), QStringLiteral("NV21")},
+        {QStringLiteral("NV16"), QStringLiteral("NV16")}, {QStringLiteral("YU12"), QStringLiteral("I420")}, {QStringLiteral("YV12"), QStringLiteral("YV12")},
+        {QStringLiteral("GREY"), QStringLiteral("GRAY8")}, {QStringLiteral("Y16 "), QStringLiteral("GRAY16_LE")}, {QStringLiteral("RGB3"), QStringLiteral("RGB")},
+        {QStringLiteral("BGR3"), QStringLiteral("BGR")}, {QStringLiteral("RGBP"), QStringLiteral("RGB16")}, {QStringLiteral("BGR4"), QStringLiteral("BGRx")}};
+    return names.value(fourcc);
+}
+
+// The compressed formats as PipeWire's media subtypes name them
+QString spaSubtype(const QString &fourcc)
+{
+    static const QHash<QString, QString> names = {{QStringLiteral("MJPG"), QStringLiteral("mjpg")}, {QStringLiteral("JPEG"), QStringLiteral("mjpg")},
+                                                  {QStringLiteral("H264"), QStringLiteral("h264")}, {QStringLiteral("HEVC"), QStringLiteral("h265")},
+                                                  {QStringLiteral("VP80"), QStringLiteral("vp8")}, {QStringLiteral("VP90"), QStringLiteral("vp9")}};
+    return names.value(fourcc);
+}
+
+// Whether a program whose port lists these formats can take the mode's format; unknown names count as taken
+bool takesMode(const QStringList &takes, const Mode &mode)
+{
+    const QString subtype = spaSubtype(mode.fourcc);
+    if (!subtype.isEmpty()) {
+        return takes.contains(subtype);
+    }
+    const QString raw = spaRawName(mode.fourcc);
+    return takes.contains(QStringLiteral("raw")) || (raw.isEmpty() ? std::any_of(takes.cbegin(), takes.cend(), [](const QString &t) {
+                                                                        return t.startsWith(QLatin1String("raw:"));
+                                                                    })
+                                                                   : takes.contains(QStringLiteral("raw:") + raw));
+}
+
+QString takesWords(const QStringList &takes)
+{
+    QStringList words;
+    for (const QString &t : takes) {
+        const QString w = t.startsWith(QLatin1String("raw")) ? i18n("uncompressed video")
+            : t == QLatin1String("mjpg")                       ? i18n("Motion-JPEG")
+            : t == QLatin1String("h264")                       ? QStringLiteral("H.264")
+            : t == QLatin1String("h265")                       ? QStringLiteral("H.265")
+                                                               : t;
+        if (!words.contains(w)) {
+            words << w;
+        }
+    }
+    return words.join(QStringLiteral(", "));
+}
+
+QString modeWords(const Mode &m)
+{
+    return i18nc("a camera's mode: format, width, height, frame rate", "%1 %2×%3 at %4 frames a second", m.fourcc == QLatin1String("MJPG") ? i18n("Motion-JPEG") : m.fourcc.trimmed(),
+                 m.size.width, m.size.height, QString::number(m.fps, 'g', 4));
+}
+}
+
+QStringList Sparky::Camera::useLines(const CameraInfo &camera)
+{
+    if (camera.node.v4l2Path.isEmpty()) {
+        return {};
+    }
+    struct User {
+        QString program;
+        bool direct = false;
+        bool formatsKnown = false;
+        QStringList takes;
+    };
+    QList<User> users;
+    QSet<qint64> pids;
+    const qint64 self = getpid();
+    for (const NodeUser &u : camera.node.users) {
+        if (u.pid == self) {
+            continue; // the page's own preview
+        }
+        pids.insert(u.pid);
+        users.append({u.program, false, u.formatsKnown, u.takes});
+    }
+    for (const DirectUser &d : directUsers(camera.node.v4l2Path)) {
+        if (!pids.contains(d.pid)) {
+            users.append({d.program, true, false, {}});
+        }
+    }
+    if (users.isEmpty()) {
+        return {};
+    }
+    const QString name = camera.node.description;
+    V4l2Camera device(camera.node.v4l2Path);
+    std::optional<Mode> now;
+    std::optional<Mode> session;
+    if (device.isOpen()) {
+        const Mode m = device.currentMode();
+        if (!device.lastError()) {
+            now = m;
+        }
+        const CameraChoice choice = camera.key.isEmpty() ? CameraChoice() : loadChoice(camera.key);
+        session = choice.hasMode ? std::optional<Mode>(choice.mode) : bestModeFor(device).mode;
+    }
+    QStringList lines;
+    for (const User &u : std::as_const(users)) {
+        if (!now) {
+            lines << i18n("%1 is in use by %2.", name, u.program);
+        } else if (!session || sameMode(*now, *session)) {
+            lines << i18n("%1 is in use by %2 at %3.", name, u.program, modeWords(*now));
+        } else if (u.direct) {
+            lines << i18n("%1 is in use by %2 at %3, not at the mode set for it, %4: the program opened the camera itself and set this mode.", name, u.program,
+                          modeWords(*now), modeWords(*session));
+        } else if (u.formatsKnown && !takesMode(u.takes, *session)) {
+            lines << i18n("%1 is in use by %2 at %3, not at the mode set for it, %4: the program takes only %5.", name, u.program, modeWords(*now),
+                          modeWords(*session), takesWords(u.takes));
+        } else if (u.formatsKnown) {
+            lines << i18n("%1 is in use by %2 at %3, not at the mode set for it, %4: the program asked for a mode of its own.", name, u.program,
+                          modeWords(*now), modeWords(*session));
+        } else {
+            lines << i18n("%1 is in use by %2 at %3, not at the mode set for it, %4.", name, u.program, modeWords(*now), modeWords(*session));
+        }
+    }
+    return lines;
 }

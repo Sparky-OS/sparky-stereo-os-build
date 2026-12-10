@@ -144,9 +144,13 @@ int main(int argc, char **argv)
         // Apply the saved choices to every camera now and again whenever the set of cameras changes (a plug-in). A camera is done
         // once its device was reached; one that PipeWire lists while its device does not open or answer yet (being plugged in,
         // going away, starting up) is tried again at every pass until it answers, and that is said once.
+        // A camera whose node ran (a program streamed from it) and is suspended again (PipeWire closed the device after its last
+        // program) gets the session's mode back: a program that asked for a mode of its own leaves it on the device otherwise
+        // (row 682). The mode only, at that change of state only: never while the node runs, never at every pass.
         QSet<QString> seen;
         QSet<QString> told;
-        auto pass = [&seen, &told]() {
+        QSet<QString> streamed;
+        auto pass = [&seen, &told, &streamed]() {
             QString error;
             const QList<CameraInfo> cams = listCameras(&error);
             if (!error.isEmpty()) {
@@ -155,9 +159,18 @@ int main(int argc, char **argv)
             }
             QSet<QString> now;
             QSet<QString> waiting;
+            QSet<QString> present;
             for (const CameraInfo &c : cams) {
                 // a camera unplugged and plugged in again between two passes can get its old id back, never its old serial
                 const QString sig = c.node.name + QLatin1Char('@') + QString::number(c.node.serial ? c.node.serial : c.node.id);
+                present.insert(sig);
+                if (c.node.state == QLatin1String("running")) {
+                    streamed.insert(sig);
+                } else if (c.node.state == QLatin1String("suspended") && streamed.remove(sig)) {
+                    for (const QString &l : restoreSessionMode(c)) {
+                        qInfo().noquote() << l;
+                    }
+                }
                 if (seen.contains(sig)) {
                     now.insert(sig);
                     continue;
@@ -184,6 +197,7 @@ int main(int argc, char **argv)
             }
             seen = now;
             told = waiting;
+            streamed.intersect(present);
         };
         pass();
         QTimer t;

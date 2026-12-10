@@ -84,7 +84,20 @@ KCM.SimpleKCM {
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 28
                 wrapMode: Text.WordWrap
                 opacity: 0.7
-                text: i18n("Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera; they choose their own picture size and frame rate. A program in which you chose a camera keeps your choice.")
+                text: i18n("Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera and start it at the mode set for it below. A program in which you chose a camera, or a mode, keeps your choice.")
+            }
+            // One line per camera in use: which program has it, at which mode, and why that is not the mode set for it (row 682)
+            Repeater {
+                model: kcm.cameras
+                delegate: QQC2.Label {
+                    required property var modelData
+                    objectName: "inUse"
+                    Kirigami.FormData.label: ""
+                    visible: modelData.use.length > 0
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 28
+                    wrapMode: Text.WordWrap
+                    text: modelData.use
+                }
             }
         }
 

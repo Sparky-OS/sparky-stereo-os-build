@@ -237,8 +237,8 @@ msgctxt "V4L2_CID_POWER_LINE_FREQUENCY"
 msgid "Power Line Frequency"
 msgstr "Netzfrequenz"
 
-msgid "Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera; they choose their own picture size and frame rate. A program in which you chose a camera keeps your choice."
-msgstr "Programme mit Qt Multimedia und Programme, die PipeWire nach einer Kamera fragen, folgen dieser Standardkamera; Bildgröße und Bilder pro Sekunde wählen sie selbst. Ein Programm, in dem Sie eine Kamera gewählt haben, behält Ihre Wahl."
+msgid "Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera and start it at the mode set for it below. A program in which you chose a camera, or a mode, keeps your choice."
+msgstr "Programme mit Qt Multimedia und Programme, die PipeWire nach einer Kamera fragen, folgen dieser Standardkamera und starten sie in dem unten für sie eingestellten Modus. Ein Programm, in dem Sie eine Kamera oder einen Modus gewählt haben, behält Ihre Wahl."
 
 msgid "Programs that ask for a camera without choosing one get this camera."
 msgstr "Programme, die eine Kamera anfordern, ohne eine zu wählen, bekommen diese Kamera."
@@ -374,3 +374,30 @@ msgctxt "V4L2_CID_ZOOM_ABSOLUTE"
 msgid "Zoom, Absolute"
 msgstr "Zoom (absolut)"
 
+msgctxt "a camera's mode: format, width, height, frame rate"
+msgid "%1 %2×%3 at %4 frames a second"
+msgstr "%1 %2×%3 mit %4 Bildern pro Sekunde"
+
+msgid "%1 is in use by %2."
+msgstr "%1 wird von %2 verwendet."
+
+msgid "%1 is in use by %2 at %3."
+msgstr "%1 wird von %2 verwendet, mit %3."
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4."
+msgstr "%1 wird von %2 mit %3 verwendet, nicht mit dem für sie eingestellten Modus %4."
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program asked for a mode of its own."
+msgstr "%1 wird von %2 mit %3 verwendet, nicht mit dem für sie eingestellten Modus %4: Das Programm hat einen eigenen Modus angefordert."
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program takes only %5."
+msgstr "%1 wird von %2 mit %3 verwendet, nicht mit dem für sie eingestellten Modus %4: Das Programm nimmt nur %5 an."
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program opened the camera itself and set this mode."
+msgstr "%1 wird von %2 mit %3 verwendet, nicht mit dem für sie eingestellten Modus %4: Das Programm hat die Kamera selbst geöffnet und diesen Modus eingestellt."
+
+msgid "uncompressed video"
+msgstr "unkomprimiertes Video"
+
+msgid "Motion-JPEG"
+msgstr "Motion-JPEG"

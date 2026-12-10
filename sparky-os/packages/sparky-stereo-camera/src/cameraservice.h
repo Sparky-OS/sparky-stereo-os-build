@@ -59,6 +59,18 @@ struct BestModeChoice {
 };
 BestModeChoice bestModeFor(V4l2Camera &device);
 
+// After the last program let go of a camera (its PipeWire node went from running to suspended, which closes the device), the
+// session's mode is set on it again: the saved mode, else the best mode. The mode only; never while the node runs. A camera
+// another program holds (EBUSY) is a journal line, not a problem: the person changed nothing. Returns journal lines.
+QStringList restoreSessionMode(const CameraInfo &camera);
+
+// The page's lines for a camera in use: which program has it and at which mode, and, where that is not the camera's mode set on
+// this page, whether the program asked for a mode of its own, cannot take the camera's mode (and what it takes), or opened the
+// camera itself (translated). Empty when no program uses the camera. A program uses a camera through PipeWire (a link to its
+// node) or by opening the device itself (a descriptor of /dev/videoN in /proc); the PipeWire daemon, WirePlumber and the page's
+// own process are not users.
+QStringList useLines(const CameraInfo &camera);
+
 // The USB vendor:product of a V4L2 device ("0bda:5722"), from sysfs; empty for a camera that is not on USB
 QString usbIdOf(const QString &v4l2Path);
 // The references of the known machines that match this computer (sparky-stereo-hardware's table, sparky-stereo-known-machines --list)

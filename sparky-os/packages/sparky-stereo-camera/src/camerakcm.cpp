@@ -66,7 +66,7 @@ void CameraKcm::refresh()
     for (const CameraInfo &c : infos) {
         list.append(QVariantMap{{QStringLiteral("name"), c.node.name}, {QStringLiteral("description"), c.node.description}, {QStringLiteral("isDefault"), c.node.isDefault},
                                 {QStringLiteral("api"), c.node.api}, {QStringLiteral("note"), c.note}, {QStringLiteral("nodeId"), c.node.id},
-                                {QStringLiteral("serial"), c.node.serial}});
+                                {QStringLiteral("serial"), c.node.serial}, {QStringLiteral("use"), useLines(c).join(QLatin1Char('\n'))}});
         if (c.node.isDefault) {
             now = c.node.name;
         }

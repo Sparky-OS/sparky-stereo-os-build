@@ -7,7 +7,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QHash>
 #include <QProcess>
+#include <QSet>
 
 using namespace Sparky::Camera;
 
@@ -34,6 +36,22 @@ bool run(const QString &program, const QStringList &arguments, QByteArray *out, 
     }
     *out = p.readAllStandardOutput();
     return true;
+}
+
+// A value of pw-dump's EnumFormat: a plain value, or a choice printed as {"default": V, "alt1": V, ...}
+QStringList choiceValues(const QJsonValue &v)
+{
+    QStringList out;
+    if (v.isObject()) {
+        for (const QJsonValue &x : v.toObject()) {
+            if (x.isString() && !out.contains(x.toString())) {
+                out << x.toString();
+            }
+        }
+    } else if (v.isString()) {
+        out << v.toString();
+    }
+    return out;
 }
 
 QString valueName(const QJsonValue &v)
@@ -72,6 +90,74 @@ NodeList Sparky::Camera::listCameraNodes()
             }
         }
     }
+    // Who is linked to which camera: the links' input nodes, their clients and their input ports' formats
+    QHash<int, QJsonObject> nodeProps;
+    QHash<int, QJsonObject> clientProps;
+    QHash<int, QJsonArray> portFormats;
+    QList<QJsonObject> links;
+    for (const QJsonValue &v : doc.array()) {
+        const QJsonObject o = v.toObject();
+        const QString type = o.value(QStringLiteral("type")).toString();
+        const QJsonObject info = o.value(QStringLiteral("info")).toObject();
+        const int id = o.value(QStringLiteral("id")).toInt();
+        if (type == QLatin1String("PipeWire:Interface:Node")) {
+            nodeProps.insert(id, info.value(QStringLiteral("props")).toObject());
+        } else if (type == QLatin1String("PipeWire:Interface:Client")) {
+            clientProps.insert(id, info.value(QStringLiteral("props")).toObject());
+        } else if (type == QLatin1String("PipeWire:Interface:Port")) {
+            portFormats.insert(id, info.value(QStringLiteral("params")).toObject().value(QStringLiteral("EnumFormat")).toArray());
+        } else if (type == QLatin1String("PipeWire:Interface:Link")) {
+            links.append(info);
+        }
+    }
+    const auto usersOf = [&](int cameraId) {
+        QList<NodeUser> users;
+        QSet<int> done;
+        for (const QJsonObject &l : std::as_const(links)) {
+            const int input = l.value(QStringLiteral("input-node-id")).toInt();
+            if (l.value(QStringLiteral("output-node-id")).toInt() != cameraId || done.contains(input)) {
+                continue;
+            }
+            done.insert(input);
+            const QJsonObject node = nodeProps.value(input);
+            const QJsonObject client = clientProps.value(node.value(QStringLiteral("client.id")).toVariant().toInt());
+            NodeUser u;
+            for (const QJsonObject &props : {node, client}) {
+                for (const char *key : {"application.name", "application.process.binary"}) {
+                    if (u.program.isEmpty()) {
+                        u.program = props.value(QLatin1String(key)).toString();
+                    }
+                }
+                if (!u.pid) {
+                    u.pid = props.value(QStringLiteral("application.process.id")).toVariant().toLongLong();
+                }
+            }
+            if (u.program.isEmpty()) {
+                u.program = node.value(QStringLiteral("node.name")).toString();
+            }
+            const QJsonArray formats = portFormats.value(l.value(QStringLiteral("input-port-id")).toInt());
+            u.formatsKnown = !formats.isEmpty();
+            for (const QJsonValue &f : formats) {
+                const QJsonObject e = f.toObject();
+                for (const QString &subtype : choiceValues(e.value(QStringLiteral("mediaSubtype")))) {
+                    if (subtype != QLatin1String("raw")) {
+                        u.takes << subtype;
+                        continue;
+                    }
+                    const QStringList raw = choiceValues(e.value(QStringLiteral("format")));
+                    if (raw.isEmpty()) {
+                        u.takes << QStringLiteral("raw");
+                    }
+                    for (const QString &r : raw) {
+                        u.takes << QStringLiteral("raw:") + r;
+                    }
+                }
+            }
+            u.takes.removeDuplicates();
+            users.append(u);
+        }
+        return users;
+    };
     for (const QJsonValue &v : doc.array()) {
         const QJsonObject o = v.toObject();
         if (o.value(QStringLiteral("type")).toString() != QLatin1String("PipeWire:Interface:Node")) {
@@ -105,6 +191,7 @@ NodeList Sparky::Camera::listCameraNodes()
             : QStringLiteral("other");
         n.isDefault = !n.name.isEmpty() && n.name == current;
         n.isConfigured = !n.name.isEmpty() && n.name == configured;
+        n.users = usersOf(n.id);
         result.cameras.append(n);
     }
     return result;
