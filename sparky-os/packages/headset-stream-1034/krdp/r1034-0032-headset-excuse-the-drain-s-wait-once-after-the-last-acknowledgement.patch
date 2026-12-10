@@ -1,0 +1,107 @@
+From 852bdf0d66d168ae202146cece8308f69d1e061a Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Wed, 9 Dec 2026 20:17:21 -0300
+Subject: [PATCH 32/32] headset: excuse the drain's wait once after the last
+ acknowledgement
+
+The time the encoder is held for a drain is counted since the last
+acknowledgement, and at most the drain's own 4 s of it excuse the
+phone, however many holds follow. A phone that stops is noticed at the
+latest 5 s after its last acknowledgement, or the time the written
+bytes need at the measured rate and 1 s more when that is longer, plus
+at most 4 s, also when the transmission search drains again before
+each size.
+
+Assisted-by: Claude Opus 5.5
+---
+ src/HeadsetDeadline_p.h | 36 ++++++++++++++++++++----------------
+ 1 file changed, 20 insertions(+), 16 deletions(-)
+
+diff --git a/src/HeadsetDeadline_p.h b/src/HeadsetDeadline_p.h
+index 040c3504..008ded4f 100644
+--- a/src/HeadsetDeadline_p.h
++++ b/src/HeadsetDeadline_p.h
+@@ -26,9 +26,10 @@ namespace KRdp
+ // The deadline, after the last acknowledgement (or the write that found nothing unacknowledged): twice the time the
+ // unacknowledged bytes need at that rate, at least 1 s and at most 5 s, and never less than that time and 1 s more (the
+ // round trip, the phone's decoding and presenting). While the encoder is held for a drain before a new size
+-// (VideoStream's transmission search) the deadline does not run, for at most the drain's own wait; it starts again when the
+-// hold ends. So a phone that stops is noticed at the latest 5 s after its last acknowledgement, or the time the bytes
+-// already written need at the measured rate and 1 s more when that is longer, plus at most the drain's 4 s.
++// (VideoStream's transmission search) the deadline does not run, for at most the drain's own wait counted once after the
++// last acknowledgement, however many holds follow (a stopped phone fails every window of the search, which then drains
++// again before each size). So a phone that stops is noticed at the latest 5 s after its last acknowledgement, or the time
++// the bytes already written need at the measured rate and 1 s more when that is longer, plus at most the drain's 4 s.
+ class HeadsetAckDeadline
+ {
+ public:
+@@ -42,7 +43,7 @@ public:
+     void written(qint64 now, quint64 bytes)
+     {
+         if (m_written.isEmpty()) {
+-            m_since = now;
++            restart(now);
+             // with nothing in flight the delivery clock starts again at this write (BBR)
+             m_firstSentAt = now;
+             m_deliveredAt = now;
+@@ -60,7 +61,7 @@ public:
+         m_delivered += frame.bytes;
+         m_deliveredAt = now;
+         m_firstSentAt = frame.at;
+-        m_since = now;
++        restart(now);
+         const qint64 interval = std::max(frame.at - frame.firstSentAt, now - frame.deliveredAt);
+         const quint64 bytes = m_delivered - frame.delivered;
+         if (interval > 0) {
+@@ -77,8 +78,8 @@ public:
+         m_held = held;
+         if (held) {
+             m_heldSince = now;
+-        } else if (!m_written.isEmpty()) {
+-            m_since = std::max(m_since, std::min(now, m_heldSince + DrainHoldMs * 1000000));
++        } else {
++            m_heldNs += now - std::max(m_heldSince, m_since);
+         }
+     }
+ 
+@@ -120,18 +121,20 @@ public:
+         if (m_written.isEmpty()) {
+             return false;
+         }
+-        qint64 from = m_since;
+-        if (m_held) {
+-            const qint64 heldUntil = m_heldSince + DrainHoldMs * 1000000;
+-            if (now <= heldUntil) {
+-                return false;
+-            }
+-            from = std::max(from, heldUntil); // a hold longer than the drain's own wait no longer excuses the phone
+-        }
+-        return double(now - from) / 1e6 > double(deadlineMs());
++        // the time held since the last acknowledgement, of which at most the drain's own wait excuses the phone
++        const qint64 held = m_heldNs + (m_held ? now - std::max(m_heldSince, m_since) : 0);
++        const qint64 excused = std::min(held, DrainHoldMs * 1000000);
++        return double(now - m_since - excused) / 1e6 > double(deadlineMs());
+     }
+ 
+ private:
++    // the wait starts again: an acknowledgement, or a write with nothing unacknowledged
++    void restart(qint64 now)
++    {
++        m_since = now;
++        m_heldNs = 0;
++    }
++
+     void sample(qint64 now, double bytesPerMs, bool link)
+     {
+         if (!std::isfinite(bytesPerMs) || bytesPerMs <= 0) {
+@@ -159,6 +162,7 @@ private:
+     qint64 m_rateAt = 0;
+     bool m_held = false;
+     qint64 m_heldSince = 0;
++    qint64 m_heldNs = 0; // held since m_since, holds that ended
+ };
+ 
+ // The bytes acknowledged while the link drained before a new size, read from one counter at both ends. The graphics
+-- 
+2.53.0
+

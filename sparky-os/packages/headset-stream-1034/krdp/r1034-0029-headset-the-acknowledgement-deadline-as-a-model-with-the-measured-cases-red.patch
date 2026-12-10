@@ -1,0 +1,460 @@
+From c803e81420faad4aeb8de8c757847535abe5d87f Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Wed, 9 Dec 2026 19:38:03 -0300
+Subject: [PATCH 29/30] headset: the acknowledgement deadline as a model, with
+ the measured cases (red)
+
+Row 1034, trap 69 (ours). The headset channel's deadline after the first
+acknowledgement moves, unchanged, into HeadsetAckDeadline
+(HeadsetDeadline_p.h), and the search's drain reads its acknowledged
+bytes through DrainMeasure; the channel is told when the encoder is held
+for a drain. HeadsetDeadlineTest holds the cases measured in
+continuation 23's rows: the first key frame that needs 1.5 s to cross
+3 Mbit/s against a deadline of 1.0 s (KRdp +stereo3d25), a drain of
+2318 ms against 1.5 s after a burst of acknowledgements (+stereo3d27),
+the drained bytes read across a codec change, and a phone that stops.
+The first three fail on this rule.
+
+Assisted-by: Claude Opus 5.5
+---
+ autotests/CMakeLists.txt          |   1 +
+ autotests/HeadsetDeadlineTest.cpp | 126 ++++++++++++++++++++++++++++++
+ src/HeadsetChannel.cpp            |  36 +++++----
+ src/HeadsetChannel.h              |   8 +-
+ src/HeadsetDeadline_p.h           | 111 ++++++++++++++++++++++++++
+ src/VideoStream.cpp               |  15 +++-
+ 6 files changed, 276 insertions(+), 21 deletions(-)
+ create mode 100644 autotests/HeadsetDeadlineTest.cpp
+ create mode 100644 src/HeadsetDeadline_p.h
+
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index fdd2ccd9..b2c26c66 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -22,6 +22,7 @@ ecm_add_test(PanelBitrateTest.cpp TEST_NAME PanelBitrateTest LINK_LIBRARIES Qt::
+ ecm_add_test(HeadsetPictureTest.cpp TEST_NAME HeadsetPictureTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(InFlightWindowTest.cpp TEST_NAME InFlightWindowTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(HeadsetWindowTest.cpp TEST_NAME HeadsetWindowTest LINK_LIBRARIES Qt::Test)
++ecm_add_test(HeadsetDeadlineTest.cpp TEST_NAME HeadsetDeadlineTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(TransmissionSearchTest.cpp TEST_NAME TransmissionSearchTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(RateSteeringTest.cpp TEST_NAME RateSteeringTest LINK_LIBRARIES Qt::Test)
+ ecm_add_test(HeadsetCalibrationTest.cpp TEST_NAME HeadsetCalibrationTest LINK_LIBRARIES KRdp Qt::Test Qt::Network)
+diff --git a/autotests/HeadsetDeadlineTest.cpp b/autotests/HeadsetDeadlineTest.cpp
+new file mode 100644
+index 00000000..167cda61
+--- /dev/null
++++ b/autotests/HeadsetDeadlineTest.cpp
+@@ -0,0 +1,126 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "../src/HeadsetDeadline_p.h"
++#include <QTest>
++
++using KRdp::DrainMeasure;
++using KRdp::HeadsetAckDeadline;
++
++// Row 1034, trap 69: the cases measured in continuation 23's rows, on the link they ran on (3 Mbit/s, 375 bytes a ms).
++namespace
++{
++constexpr qint64 ms = 1000000; // nanoseconds
++constexpr double linkBytesPerMs = 3e6 / 8 / 1000;
++// the time BYTES need on that link alone, in ms
++double onTheLink(quint64 bytes)
++{
++    return double(bytes) / linkBytesPerMs;
++}
++// the first moment at or after FROM (ms) when the deadline has run out, checked every ms up to UNTIL (ms); -1 if never
++qint64 firstExpiry(const HeadsetAckDeadline &deadline, qint64 from, qint64 until)
++{
++    for (qint64 t = from; t <= until; ++t) {
++        if (deadline.expired(t * ms)) {
++            return t;
++        }
++    }
++    return -1;
++}
++}
++
++class HeadsetDeadlineTest : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    // c23-v-3M-nvidia-hevc-2-k75 (KRdp +stereo3d25): the first key frame at 1920x1080 needed 1.5 s to cross; the channel's
++    // reports had seen no acknowledgement yet, so right after it the deadline was 1.0 s, while the next frame (a key frame
++    // again: the encoder is remade once the card's conversion settles) needed longer: "the phone acknowledged no frame in
++    // 1.0 s" and H.264.
++    void firstKeyFrameOnASlowLink()
++    {
++        HeadsetAckDeadline deadline;
++        const quint64 first = 562500; // 1.5 s on the link
++        const quint64 second = 450000; // 1.2 s on the link
++        deadline.written(0, first);
++        deadline.written(16 * ms, second);
++        deadline.second(1000 * ms, 0); // a report with no acknowledgement in its second
++        deadline.acknowledged(1531 * ms);
++        // the next report is due, but the channel checks its deadline before it reports in the same pass
++        QVERIFY2(!deadline.expired(2538 * ms), "the deadline ran out while the second frame was still crossing the link");
++        QVERIFY(double(deadline.deadlineMs()) >= onTheLink(second));
++        deadline.acknowledged(qint64(1531 + onTheLink(second)) * ms);
++        QVERIFY(!deadline.expired(5000 * ms)); // nothing waits
++    }
++
++    // c23-t-3M-amd-hevc-1-k75r27 (KRdp +stereo3d27): six frames acknowledged in one burst (6.04 Mbit/s "delivered" on a
++    // 3 Mbit/s link), then the encoder held for a drain before a smaller size while two frames still crossed: the rate of
++    // the burst gave a deadline of 1.5 s; the drain took 2318 ms.
++    void drainAfterABurstOfAcknowledgements()
++    {
++        HeadsetAckDeadline deadline;
++        for (int i = 0; i < 6; ++i) {
++            deadline.written(i * 20 * ms, 125833);
++        }
++        deadline.written(150 * ms, 283000);
++        deadline.written(170 * ms, 283000);
++        deadline.second(1500 * ms, 500 * ms);
++        for (int i = 0; i < 6; ++i) {
++            deadline.acknowledged((2400 + i * 10) * ms); // the burst
++        }
++        deadline.second(2500 * ms, 1500 * ms); // 755 kB in that second: 6.04 Mbit/s
++        deadline.setDrainHeld(true, 2460 * ms);
++        const qint64 nextAck = 2450 + 2318;
++        QCOMPARE(firstExpiry(deadline, 2451, nextAck), qint64(-1));
++        deadline.acknowledged(nextAck * ms);
++        deadline.setDrainHeld(false, (nextAck + 5) * ms);
++        deadline.acknowledged((nextAck + 760) * ms);
++        QVERIFY(!deadline.expired((nextAck + 6000) * ms)); // nothing waits
++    }
++
++    // A phone that really stops is still noticed: 5 s after its last acknowledgement, or the time the bytes already
++    // written need at the measured rate when that is longer, plus at most the drain's own wait (4 s) while the encoder is
++    // held. Outside a drain, on a link that carries what was written within 5 s: 5 s at most.
++    void aPhoneThatStopsIsNoticed()
++    {
++        HeadsetAckDeadline deadline;
++        for (int i = 0; i < 60; ++i) { // a second at 60 a second, 20 kB each, acknowledged 40 ms after writing
++            deadline.written(i * 16 * ms, 20000);
++            deadline.acknowledged((i * 16 + 40) * ms);
++        }
++        deadline.second(1000 * ms, 0);
++        deadline.written(1000 * ms, 20000);
++        deadline.written(1016 * ms, 20000); // then the phone stops
++        const qint64 expiry = firstExpiry(deadline, 1000, 20000);
++        QVERIFY(expiry > 1000);
++        QVERIFY(expiry - 984 <= HeadsetAckDeadline::CeilingMs + 1); // from its last acknowledgement (at 984 ms)
++
++        HeadsetAckDeadline held;
++        for (int i = 0; i < 60; ++i) {
++            held.written(i * 16 * ms, 20000);
++            held.acknowledged((i * 16 + 40) * ms);
++        }
++        held.second(1000 * ms, 0);
++        held.written(1000 * ms, 20000);
++        held.setDrainHeld(true, 1010 * ms); // held for a drain, and never released
++        const qint64 heldExpiry = firstExpiry(held, 1000, 20000);
++        QVERIFY(heldExpiry > 1000);
++        QVERIFY(heldExpiry - 984 <= HeadsetAckDeadline::CeilingMs + 4000 + 1);
++    }
++
++    // The search's drain measures what the link carried from the acknowledged bytes; after an H.264 fallback during the
++    // drain the reading came from the graphics pipeline's counter against a start on the headset channel's: an unsigned
++    // difference below zero, logged as 6.4e19 bit/s (c23-t-3M-amd-hevc-1-k75r27).
++    void drainedBytesAcrossACodecChange()
++    {
++        const int hevc = 2;
++        const int h264 = 0;
++        DrainMeasure measure;
++        measure.start(hevc, 5000000);
++        QCOMPARE(measure.drained(h264, 120000), std::optional<quint64>());
++        QCOMPARE(measure.drained(hevc, 4000000), std::optional<quint64>()); // a counter that went back
++        QCOMPARE(measure.drained(hevc, 5400000), std::optional<quint64>(400000));
++    }
++};
++
++QTEST_GUILESS_MAIN(HeadsetDeadlineTest)
++#include "HeadsetDeadlineTest.moc"
+diff --git a/src/HeadsetChannel.cpp b/src/HeadsetChannel.cpp
+index e065440d..df6cc57c 100644
+--- a/src/HeadsetChannel.cpp
++++ b/src/HeadsetChannel.cpp
+@@ -229,10 +229,21 @@ void HeadsetChannel::pump(HANDLE manager)
+         }
+         count = 0;
+     }
+-    const qint64 laterDeadlineMs = acknowledgementDeadlineMs();
+-    if ((m_state == Offered && m_deadline.elapsed() > 5000) || (m_state == Streaming && (m_first || m_sent != m_acked) && m_deadline.elapsed() > (m_acked == 0 ? 5000 : laterDeadlineMs))) {
++    // After the first acknowledgement the deadline is HeadsetAckDeadline's (HeadsetDeadline_p.h), told when the encoder
++    // is held for a drain before a new size (row 1034, trap 69).
++    const qint64 checkedAt = m_state == Streaming ? m_clock.nsecsElapsed() : 0;
++    if (m_state == Streaming) {
++        const bool held = m_drainHeld.load(std::memory_order_relaxed);
++        if (held != m_wasDrainHeld) {
++            m_ackDeadline.setDrainHeld(held, checkedAt);
++            m_wasDrainHeld = held;
++        }
++    }
++    if ((m_state == Offered && m_deadline.elapsed() > 5000)
++        || (m_state == Streaming && m_acked == 0 && (m_first || m_sent != m_acked) && m_deadline.elapsed() > 5000)
++        || (m_state == Streaming && m_acked > 0 && m_ackDeadline.expired(checkedAt))) {
+         fallback(m_state == Offered ? QStringLiteral("the phone did not answer the offer in 5 s")
+-                                    : QStringLiteral("the phone acknowledged no frame in %1 s").arg(m_acked == 0 ? 5.0 : laterDeadlineMs / 1000.0, 0, 'f', 1));
++                                    : QStringLiteral("the phone acknowledged no frame in %1 s").arg(m_acked == 0 ? 5.0 : m_ackDeadline.deadlineMs() / 1000.0, 0, 'f', 1));
+         return;
+     }
+     while (m_state == Streaming && !m_queue.isEmpty() && (m_sent - m_acked < m_allowance || behindLarge(quint64(m_queue.head().data().size())))) {
+@@ -268,6 +279,7 @@ void HeadsetChannel::pump(HANDLE manager)
+         }
+         m_sentAt.enqueue(m_clock.nsecsElapsed());
+         m_sentBytes.enqueue(quint64(packet.data().size()));
++        m_ackDeadline.written(m_sentAt.back(), quint64(packet.data().size()));
+         m_pictures.sent(m_sent, next.size);
+         m_first = false;
+     }
+@@ -304,21 +316,9 @@ quint32 HeadsetChannel::framesWaiting() const
+     return m_waiting.load(std::memory_order_relaxed);
+ }
+ 
+-qint64 HeadsetChannel::acknowledgementDeadlineMs() const
++void HeadsetChannel::setDrainHeld(bool held)
+ {
+-    // After the first acknowledgement a phone that acknowledges nothing for a second has stopped; but on a slow link the
+-    // frames written and not yet acknowledged may need longer than that on the link alone (a photograph's key frame of
+-    // 400 KB takes about a second at 3 Mbit/s: row c18-s4 fell back to H.264 there). So the deadline is twice the time
+-    // the unacknowledged bytes need at the rate the phone acknowledged bytes over the last second that had any, at least
+-    // 1 s and at most the first acknowledgement's 5 s. Ours (continuation 18).
+-    quint64 waiting = 0;
+-    for (const quint64 bytes : m_sentBytes) {
+-        waiting += bytes;
+-    }
+-    if (m_ackBytesPerMs <= 0 || waiting == 0) {
+-        return 1000;
+-    }
+-    return std::clamp<qint64>(qint64(2 * double(waiting) / m_ackBytesPerMs), 1000, 5000);
++    m_drainHeld.store(held, std::memory_order_relaxed);
+ }
+ 
+ void HeadsetChannel::acknowledged(qint64 now)
+@@ -327,6 +327,7 @@ void HeadsetChannel::acknowledged(qint64 now)
+         return;
+     }
+     const double ms = double(now - m_sentAt.dequeue()) / 1e6;
++    m_ackDeadline.acknowledged(now);
+     if (!m_sentBytes.isEmpty()) {
+         m_acknowledgedBytesTotal.fetch_add(m_sentBytes.dequeue(), std::memory_order_relaxed);
+     }
+@@ -386,6 +387,7 @@ void HeadsetChannel::report(qint64 now)
+             m_ackBytesPerMs = double(total - m_reportAckedBytesFrom) / (double(now - m_reportAt) / 1e6);
+         }
+         m_reportAckedBytesFrom = total;
++        m_ackDeadline.second(now, m_reportAt);
+     }
+     const auto ms = [](double value) {
+         return QString::number(value, 'f', 1);
+diff --git a/src/HeadsetChannel.h b/src/HeadsetChannel.h
+index c9ee6c15..0deb5f97 100644
+--- a/src/HeadsetChannel.h
++++ b/src/HeadsetChannel.h
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #pragma once
+ 
++#include "HeadsetDeadline_p.h"
+ #include "HeadsetPicture.h"
+ #include "HeadsetWindow_p.h"
+ #include <PipeWireEncodedStream>
+@@ -41,6 +42,9 @@ public:
+     // While the transmission search measures, the window is the round trip's own size (HeadsetWindow::measuring); when it
+     // ends, the window starts again from its minimum.
+     void setMeasuring(bool measuring);
++    // Row 1034, trap 69: while the encoder is held for a drain before a new size, the phone's silence is the drain's, not a
++    // phone that stopped (HeadsetAckDeadline::setDrainHeld).
++    void setDrainHeld(bool held);
+ Q_SIGNALS:
+     void hevcRequested(bool enabled);
+     void backpressure(bool paused);
+@@ -51,7 +55,6 @@ private:
+     void fallback(const QString &reason);
+     void failWith(const QString &reason);
+     void acknowledged(qint64 now);
+-    qint64 acknowledgementDeadlineMs() const;
+     bool behindLarge(quint64 nextBytes) const;
+     void report(qint64 now);
+     NetworkDetection *m_network;
+@@ -97,5 +100,8 @@ private:
+     std::atomic<quint32> m_aimMilliHz = 0;
+     std::atomic<bool> m_measuring = false;
+     bool m_wasMeasuring = false;
++    HeadsetAckDeadline m_ackDeadline;
++    std::atomic<bool> m_drainHeld = false;
++    bool m_wasDrainHeld = false;
+ };
+ } // namespace KRdp
+diff --git a/src/HeadsetDeadline_p.h b/src/HeadsetDeadline_p.h
+new file mode 100644
+index 00000000..a4ac7cb2
+--- /dev/null
++++ b/src/HeadsetDeadline_p.h
+@@ -0,0 +1,111 @@
++// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++
++#include <QQueue>
++#include <QtGlobal>
++#include <algorithm>
++#include <optional>
++
++namespace KRdp
++{
++// When the headset channel takes a phone that acknowledges nothing for a phone that stopped, after the phone's first
++// acknowledgement (before it, the channel waits 5 s). Times are nanoseconds of the channel's clock.
++// The rule of continuation 18 (ours): twice the time the unacknowledged bytes need at the rate the phone acknowledged
++// bytes over the last second that had any, at least 1 s and at most 5 s; 1 s while no such second was measured.
++class HeadsetAckDeadline
++{
++public:
++    static constexpr qint64 FloorMs = 1000;
++    static constexpr qint64 CeilingMs = 5000;
++
++    // A frame of BYTES written: the wait starts when a frame goes out with none unacknowledged.
++    void written(qint64 now, quint64 bytes)
++    {
++        if (m_written.isEmpty()) {
++            m_since = now;
++        }
++        m_written.enqueue({now, bytes});
++    }
++
++    // The oldest unacknowledged frame acknowledged (the phone acknowledges in order).
++    void acknowledged(qint64 now)
++    {
++        if (m_written.isEmpty()) {
++            return;
++        }
++        m_ackedBytesTotal += m_written.dequeue().bytes;
++        m_since = now;
++    }
++
++    // Once a second (the channel's report), the second that began at SINCE.
++    void second(qint64 now, qint64 since)
++    {
++        if (m_ackedBytesTotal > m_secondFrom && now > since) {
++            m_ackBytesPerMs = double(m_ackedBytesTotal - m_secondFrom) / (double(now - since) / 1e6);
++        }
++        m_secondFrom = m_ackedBytesTotal;
++    }
++
++    // The encoder is held for a drain before a new size (VideoStream::applyTransmissionStep).
++    void setDrainHeld(bool held, qint64 now)
++    {
++        Q_UNUSED(held)
++        Q_UNUSED(now)
++    }
++
++    quint64 waitingBytes() const
++    {
++        quint64 waiting = 0;
++        for (const auto &frame : m_written) {
++            waiting += frame.bytes;
++        }
++        return waiting;
++    }
++
++    qint64 deadlineMs() const
++    {
++        const quint64 waiting = waitingBytes();
++        if (m_ackBytesPerMs <= 0 || waiting == 0) {
++            return FloorMs;
++        }
++        return std::clamp<qint64>(qint64(2 * double(waiting) / m_ackBytesPerMs), FloorMs, CeilingMs);
++    }
++
++    bool expired(qint64 now) const
++    {
++        return !m_written.isEmpty() && double(now - m_since) / 1e6 > double(deadlineMs());
++    }
++
++private:
++    struct Frame {
++        qint64 at;
++        quint64 bytes;
++    };
++    QQueue<Frame> m_written;
++    qint64 m_since = 0;
++    quint64 m_ackedBytesTotal = 0;
++    quint64 m_secondFrom = 0;
++    double m_ackBytesPerMs = 0;
++};
++
++// The bytes acknowledged while the link drained before a new size, read from one counter at both ends. The graphics
++// pipeline (H.264) and the headset channel (HEVC) count apart: a value read on another counter than the first, a counter
++// that went back, is no measure.
++struct DrainMeasure {
++    int counter = -1;
++    quint64 from = 0;
++
++    void start(int counterNow, quint64 value)
++    {
++        counter = counterNow;
++        from = value;
++    }
++
++    std::optional<quint64> drained(int counterNow, quint64 value) const
++    {
++        Q_UNUSED(counterNow)
++        return value - from;
++    }
++};
++}
+diff --git a/src/VideoStream.cpp b/src/VideoStream.cpp
+index 46cb9c80..15027e94 100644
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -10,6 +10,7 @@
+ #include "VideoStream.h"
+ #include "PanelFramePacking_p.h"
+ #include "HeadsetChannel.h"
++#include "HeadsetDeadline_p.h"
+ #include "PanelBitrate_p.h"
+ #include "RateSteering_p.h"
+ #include "InFlightWindow_p.h"
+@@ -250,7 +251,8 @@ public:
+     // about a key frame: the link would stay full); at most DrainWaitMs.
+     bool drainHold = false;
+     qint64 drainHoldSinceMs = 0;
+-    quint64 drainAckedBytesFrom = 0;
++    // the acknowledged bytes when the drain began, and on which counter (the codec's: HeadsetDeadline_p.h)
++    DrainMeasure drainAcked;
+     // after a drain the lead-in ends once the new size's first picture was acknowledged (and a quarter second more, at most
+     // 2 s): the link held nothing else, so neither the steering's warm-up nor the backlog test has more to wait for (ours)
+     bool drained = false;
+@@ -1656,9 +1658,12 @@ void VideoStream::applyTransmissionStep(const QSize &request, quint32 rateCapMil
+         // of the size before), released by transmissionSearchTick
+         if (!d->drainHold) {
+             d->drainHoldSinceMs = d->searchClock.elapsed();
+-            d->drainAckedBytesFrom = ackedBytesTotal();
++            d->drainAcked.start(int(d->activeEncodingMode.load()), ackedBytesTotal());
+         }
+         d->drainHold = true;
++        if (d->headsetChannel) {
++            d->headsetChannel->setDrainHeld(true);
++        }
+         d->encodedStream->setEncoderPaused(true);
+         qCInfo(KRDP).noquote() << QStringLiteral("Transmission search: the link drains before %1: %2 frames of the size before wait")
+                                       .arg(request.isValid() ? QStringLiteral("%1x%2").arg(request.width()).arg(request.height()) : QStringLiteral("the desktop's own size"))
+@@ -1857,9 +1862,13 @@ void VideoStream::releaseDrainHold(qint64 now)
+         return;
+     }
+     d->drainHold = false;
++    if (d->headsetChannel) {
++        d->headsetChannel->setDrainHeld(false);
++    }
+     // while it drained, the link was the limit: what it carried sets the new size's target before the encoder starts again
+     const qint64 spentMs = now - d->drainHoldSinceMs;
+-    const quint64 drainedBytes = ackedBytesTotal() - d->drainAckedBytesFrom;
++    const auto drained = d->drainAcked.drained(int(d->activeEncodingMode.load()), ackedBytesTotal());
++    const quint64 drainedBytes = drained.value_or(0);
+     if (waiting == 0 && spentMs >= 500 && drainedBytes > 0 && d->steeringOn && d->adaptiveBitrate && d->encodedStream) {
+         const double bits = double(drainedBytes) * 8.0 * 1000.0 / double(spentMs);
+         const quint32 target = d->steering.linkMeasured(bits);
+-- 
+2.53.0
+
