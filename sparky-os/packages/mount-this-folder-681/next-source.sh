@@ -26,6 +26,8 @@ dpkg-source --skip-patches -x "$DSC" "$W/published" >/dev/null
 mkdir -p "$W/overlay/patches"
 cp "$W/published/debian/patches/series" "$W/overlay/patches/series"
 cp "$HERE/overlay/control" "$W/overlay/control"
+# the polkit action of the administrator's helper is a new installed file (dh_missing refuses one no install file names)
+cp "$HERE/overlay/kio-extras.install" "$W/overlay/kio-extras.install"
 [ "$(tail -c1 "$W/overlay/patches/series" | od -An -tx1 | tr -d ' ')" = 0a ] || echo >> "$W/overlay/patches/series"
 for p in "${PATCHES[@]}"; do
 	cp "$HERE/patches/$p" "$W/overlay/patches/"
