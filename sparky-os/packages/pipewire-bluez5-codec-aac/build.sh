@@ -10,6 +10,10 @@
 #   and its amd64 and all packages are the link gate's siblings, because the plugin's exact Depends names them. Without
 #   PIPEWIRE_DIR the source comes from Debian's archive and dscverify checks it against Debian's keyring; the edition's
 #   own version without PIPEWIRE_DIR stops here.
+# SPARKY_EDITION_REPO (needed when the gate's sources.json names the edition's tree, file:/repo, as the archive folder of
+# PipeWire's own build does): the edition's published tree, mounted read only at /repo. Since PipeWire +stereo3d5 the
+# amd64 libspa-0.2-modules links the edition's FFmpeg, which only that tree carries, and the codec's exact Depends brings
+# libspa-0.2-modules into the closure the gate installs.
 # SPARKY_BUILD_IMAGE (default debian:testing, amd64) is the build container's image, as in ../pipewire-stereo-61 (a lane
 # names its own tag of the same image); SPARKY_BUILD_CONTAINER names the build container (a lane gives its own prefix);
 # SPARKY_CONTAINER_IDS (optional) is a file that receives the container's full ID before it is removed.
@@ -43,6 +47,13 @@ PREV_ARGS=()
 if [ -n "${SPARKY_LC_PREVIOUS_DIR:-}" ]; then
     PREV_ARGS=(--mount "type=bind,src=$(cd "$SPARKY_LC_PREVIOUS_DIR" && pwd),dst=/prev,readonly" -e SPARKY_LC_PREVIOUS_DIR=/prev)
 fi
+EDITION_ARGS=()
+if [ -n "${SPARKY_EDITION_REPO:-}" ]; then
+    EDITION_ARGS=(--mount "type=bind,src=$(cd "$SPARKY_EDITION_REPO" && pwd -P),dst=/repo,readonly")
+elif grep -q '"file:/repo"' "$ARCHIVE/sources.json"; then
+    echo "$ARCHIVE/sources.json names the edition's tree (file:/repo): name it in SPARKY_EDITION_REPO" >&2
+    exit 2
+fi
 PIPEWIRE_ARGS=()
 if [ -n "${PIPEWIRE_DIR:-}" ]; then
     PIPEWIRE_DIR=$(cd "$PIPEWIRE_DIR" && pwd)
@@ -64,7 +75,7 @@ name=${SPARKY_BUILD_CONTAINER:-pipewire-bluez5-codec-aac-$$}
 status=0
 docker run --name "$name" --pull=never --ulimit core=1 --cpus "${CPUS:-4}" \
     --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
-    "${SPARKY_PROV_ARGS[@]}" "${PREV_ARGS[@]}" "${PIPEWIRE_ARGS[@]}" \
+    "${SPARKY_PROV_ARGS[@]}" "${PREV_ARGS[@]}" "${PIPEWIRE_ARGS[@]}" "${EDITION_ARGS[@]}" \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
     --mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$OUT,dst=/out" \
     --mount "type=bind,src=$HERE,dst=/recipe,readonly" --mount "type=bind,src=$HERE/../..,dst=/toolkit,readonly" \
