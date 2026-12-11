@@ -1,12 +1,10 @@
 sparky-stereo-camera (0.1.8) unstable; urgency=medium
 
   * A camera stops streaming and closes when its last program ends (queue
-    row 682), as a camera made without PipeWire's video adapter does: the
-    WirePlumber hook makes the camera's node with PipeWire's own
-    node.suspend-on-idle (a rule's own value is kept). Through the adapter
-    the camera streamed for five seconds after its last program, until
-    WirePlumber's suspend. Its next program negotiates the camera again,
-    so it opens with the mode set on this page.
+    row 682), as a camera made without PipeWire's video adapter does:
+    PipeWire +stereo3d10's adapter stops its follower when its last link
+    goes, where it streamed for five seconds more, until WirePlumber's
+    suspend. Depends on that PipeWire.
   * The session's mode is set again as soon as the last program let go of
     the camera: at a close of its device the unit reads the node's state
     anew and acts when nothing holds the device, PipeWire included; a
