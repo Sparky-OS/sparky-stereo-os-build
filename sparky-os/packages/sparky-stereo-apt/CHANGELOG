@@ -1,4 +1,16 @@
 -------------------------------------------------------------------------------
+  Version 20261212.1~sparky9~0 (2026-12-12)
+-------------------------------------------------------------------------------
+  * The pins over the round after r1211a (queue row 1178): DreamChess and
+    Speed Dreams are the edition's builds now, so Debian's and
+    deb-multimedia's builds of dreamchess, dreamchess-data, speed-dreams,
+    speed-dreams-data and their companions are blocked, and the two data
+    packages rank at 100 on the architectures their sources are not built
+    for. Everything of 20261211.705.1 (Debian's source in the deb822 format
+    on installed machines, row 705) is carried unchanged; 20261211.705.1 was
+    the proof's build and is never published.
+
+-------------------------------------------------------------------------------
   Version 20261211.705.1~sparky9~0 (2026-12-11)
 -------------------------------------------------------------------------------
   * Debian's source in the deb822 format on installed machines too (queue row
