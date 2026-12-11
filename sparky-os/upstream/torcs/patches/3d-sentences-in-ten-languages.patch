@@ -1,0 +1,462 @@
+Description: The 3D sentences drawn in the person's language
+ The game's fonts hold ASCII only, and a byte above 127 indexed outside the glyph table. The font
+ renderer reads its text as UTF-8 (a byte that starts no sequence stays its Latin-1 character),
+ draws a character no glyph has as '?', and takes the glyphs of the person's language beyond ASCII
+ from data/fonts/FONT-LANGUAGE.glfx, made at build time by make-glyphs.py from the sentences of
+ stereotext.h: DejaVu Sans Bold for Latin, the language's regional face of Noto Sans CJK Bold for
+ Japanese, Korean and Chinese.
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-11
+
+diff --git a/data/data/fonts/Makefile b/data/data/fonts/Makefile
+index 17a77a3..380c227 100644
+--- a/data/data/fonts/Makefile
++++ b/data/data/fonts/Makefile
+@@ -18,7 +18,8 @@
+ 
+ DATADIR   = data/fonts
+ 
+-DATA      = $(shell find *.glf -maxdepth 0 -type f -print)
++# the glyphs of the 3D sentences beyond ASCII, made at build time by src/libs/tgfclient/make-glyphs.py
++DATA      = $(wildcard *.glf *.glfx)
+ 
+ data_PKGFILES	= $(DATA)
+ 
+diff --git a/src/libs/tgfclient/guifont.cpp b/src/libs/tgfclient/guifont.cpp
+index b47364a..0ff1165 100644
+--- a/src/libs/tgfclient/guifont.cpp
++++ b/src/libs/tgfclient/guifont.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <string.h>
+ 
+ #ifdef WIN32
+ #include <windows.h>
+@@ -101,6 +102,118 @@ void gfuiLoadFonts(void)
+ }
+ 
+ 
++/* A code point of the UTF-8 text at *p, which then points past it; a byte that starts no UTF-8
++   sequence stays the Latin-1 character it was. */
++static unsigned int
++nextCodePoint(const unsigned char **p)
++{
++	const unsigned char *s = *p;
++	unsigned int c = s[0];
++	int extra;
++	if (c >= 0xF0 && c <= 0xF4) {
++		c &= 0x07;
++		extra = 3;
++	} else if (c >= 0xE0 && c <= 0xEF) {
++		c &= 0x0F;
++		extra = 2;
++	} else if (c >= 0xC2 && c <= 0xDF) {
++		c &= 0x1F;
++		extra = 1;
++	} else {
++		*p = s + 1;
++		return c;
++	}
++	for (int i = 1; i <= extra; i++) {
++		if ((s[i] & 0xC0) != 0x80) {
++			*p = s + 1;
++			return s[0];
++		}
++	}
++	for (int i = 1; i <= extra; i++) {
++		c = (c << 6) | (s[i] & 0x3F);
++	}
++	*p = s + extra + 1;
++	return c;
++}
++
++/* The glyphs of the person's language beyond the font's own range, made at build time from DejaVu Sans
++   and Noto Sans CJK (data/fonts/FONT-LANGUAGE.glfx): "TGFGLFX1", width, height and count (int32), then for
++   each glyph its code point (uint32) and its GLFONTCHAR, sorted by code point, then the texture
++   (luminance and alpha, the format of the font's own texture). */
++void
++GfuiFontClass::loadExtra(const char *fontFile)
++{
++	char name[1024];
++	const char *lang = GfStereoLanguage();
++	const char *dot = strrchr(fontFile, '.');
++	int stem = dot ? (int)(dot - fontFile) : (int)strlen(fontFile);
++	snprintf(name, sizeof(name), "%.*s-%s.glfx", stem, fontFile, lang);
++	FILE *input = fopen(name, "rb");
++	if (input == NULL) {
++		return;
++	}
++	char magic[8];
++	int header[3];
++	if (fread(magic, 1, 8, input) != 8 || memcmp(magic, "TGFGLFX1", 8) || fread(header, sizeof(int), 3, input) != 3
++	    || header[0] <= 0 || header[1] <= 0 || header[2] <= 0 || header[0] > 4096 || header[1] > 4096 || header[2] > 65536) {
++		fprintf(stderr, "%s: not a glyph file of this game\n", name);
++		fclose(input);
++		return;
++	}
++	GLFONTEXTRA *glyphs = (GLFONTEXTRA *)malloc(sizeof(GLFONTEXTRA) * header[2]);
++	char *bytes = (char *)malloc((size_t)header[0] * header[1] * 2);
++	bool ok = glyphs && bytes;
++	for (int i = 0; ok && i < header[2]; i++) {
++		ok = fread(&glyphs[i].code, 4, 1, input) == 1 && fread(&glyphs[i].ch, sizeof(GLFONTCHAR), 1, input) == 1;
++	}
++	ok = ok && fread(bytes, 2, (size_t)header[0] * header[1], input) == (size_t)header[0] * header[1];
++	fclose(input);
++	if (!ok) {
++		fprintf(stderr, "%s: the glyph file is short\n", name);
++		free(glyphs);
++		free(bytes);
++		return;
++	}
++	glGenTextures(1, &extraTex);
++	glBindTexture(GL_TEXTURE_2D, extraTex);
++	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
++	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
++	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++	glTexImage2D(GL_TEXTURE_2D, 0, 2, header[0], header[1], 0, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, (void *)bytes);
++	free(bytes);
++	extra = glyphs;
++	extraCount = header[2];
++}
++
++/* The glyph of a code point and the texture it is in; a character no glyph has is drawn as '?'. */
++const GLFONTCHAR *
++GfuiFontClass::glyph(unsigned int code, unsigned int *tex) const
++{
++	if ((int)code >= font->IntStart && (int)code <= font->IntEnd) {
++		*tex = font->Tex;
++		return &font->Char[code - font->IntStart];
++	}
++	int low = 0, high = extraCount - 1;
++	while (low <= high) {
++		int mid = (low + high) / 2;
++		if (extra[mid].code == code) {
++			*tex = extraTex;
++			return &extra[mid].ch;
++		}
++		if (extra[mid].code < code) {
++			low = mid + 1;
++		} else {
++			high = mid - 1;
++		}
++	}
++	*tex = font->Tex;
++	if ('?' >= font->IntStart && '?' <= font->IntEnd) {
++		return &font->Char['?' - font->IntStart];
++	}
++	return &font->Char[0];
++}
++
+ GfuiFontClass::GfuiFontClass(char *FileName)
+ {
+ 	FILE *Input;
+@@ -110,6 +223,9 @@ GfuiFontClass::GfuiFontClass(char *FileName)
+ 
+ 	font = NULL;
+ 	size = 8.0;
++	extra = NULL;
++	extraCount = 0;
++	extraTex = 0;
+ 
+ 	//Open font file
+ 	if ((Input = fopen(FileName, "rb")) == NULL) {
+@@ -184,6 +300,8 @@ GfuiFontClass::GfuiFontClass(char *FileName)
+ 	//Clean up
+ 	free(TexBytes);
+ 
++	loadExtra(FileName);
++
+ 	//Return pointer to new font
+ 	return;
+ }
+@@ -196,6 +314,10 @@ GfuiFontClass::~GfuiFontClass()
+ 		free(font->Char);
+ 		free(font);
+ 	}
++	if (extra) {
++		glDeleteTextures(1, &extraTex);
++		free(extra);
++	}
+ }
+ 
+ 
+@@ -207,24 +329,19 @@ void GfuiFontClass::create(int point_size)
+ 
+ int GfuiFontClass::getWidth(const char* text)
+ {
+-	int Length, i;
+-	GLFONTCHAR *Char;
+ 	float width = 0;
+ 
+ 	if (font == NULL) {
+ 		return 0;
+ 	}
+ 
+-	//Get length of string
+-	Length = strlen(text);
+-
+-	//Loop through characters
+-	for (i = 0; i < Length; i++) {
+-		//Get pointer to glFont character
+-		Char = &font->Char[(int)text[i] - font->IntStart];
+-		float w2 = Char->dx * size;
++	//Loop through characters (UTF-8)
++	const unsigned char *p = (const unsigned char *)text;
++	while (*p) {
++		unsigned int tex;
++		const GLFONTCHAR *c = glyph(nextCodePoint(&p), &tex);
++		float w2 = c->dx * size;
+ 		width = width + w2;
+-		//width += Char->dx * size;
+ 	}
+ 
+ 	return (int)width;
+@@ -248,26 +365,29 @@ int GfuiFontClass::getDescender() const
+ 
+ void GfuiFontClass::output(int X, int Y, const char* text)
+ {
+-	int		Length, i;
+-	GLFONTCHAR	*Char;
+ 	float	x = (float)X;
+ 	float	y = (float)Y;
+ 
+ 	//Return if we don't have a valid glFont
+ 	if (font == NULL) return;
+ 
+-	//Get length of string
+-	Length = strlen(text);
+-
+ 	//Begin rendering quads
+-	glBindTexture(GL_TEXTURE_2D, font->Tex);
++	unsigned int bound = font->Tex;
++	glBindTexture(GL_TEXTURE_2D, bound);
+ 	glBegin(GL_QUADS);
+ 
+-	//Loop through characters
+-	for (i = 0; i < Length; i++)
++	//Loop through characters (UTF-8); a glyph of another texture ends the quads of this one
++	const unsigned char *p = (const unsigned char *)text;
++	while (*p)
+ 	{
+-		//Get pointer to glFont character
+-		Char = &font->Char[(int)text[i] - font->IntStart];
++		unsigned int tex;
++		const GLFONTCHAR *Char = glyph(nextCodePoint(&p), &tex);
++		if (tex != bound) {
++			glEnd();
++			bound = tex;
++			glBindTexture(GL_TEXTURE_2D, bound);
++			glBegin(GL_QUADS);
++		}
+ 
+ 		//Specify vertices and texture coordinates
+ 		glTexCoord2f(Char->tx1, Char->ty1);
+diff --git a/src/libs/tgfclient/guifont.h b/src/libs/tgfclient/guifont.h
+index 9c0f437..8f8b666 100644
+--- a/src/libs/tgfclient/guifont.h
++++ b/src/libs/tgfclient/guifont.h
+@@ -36,11 +36,23 @@ typedef struct
+     GLFONTCHAR *Char;
+ } GLFONT;
+ 
++/* A glyph of the person's language beyond the font's own range (Sparky Stereo OS). */
++typedef struct
++{
++    unsigned int code;
++    GLFONTCHAR ch;
++} GLFONTEXTRA;
++
+ class GfuiFontClass
+ {
+ protected:
+     GLFONT	*font;
+     float	size;
++    GLFONTEXTRA	*extra;
++    int		extraCount;
++    unsigned int	extraTex;
++    void loadExtra(const char *fontFile);
++    const GLFONTCHAR *glyph(unsigned int code, unsigned int *tex) const;
+ 
+ public:
+   GfuiFontClass(char *font);
+diff --git a/src/libs/tgfclient/make-glyphs.py b/src/libs/tgfclient/make-glyphs.py
+new file mode 100644
+index 0000000..1288e54
+--- /dev/null
++++ b/src/libs/tgfclient/make-glyphs.py
+@@ -0,0 +1,134 @@
++#!/usr/bin/python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++# Copyright 2026 Daniel Campos Ramos
++"""make-glyphs.py STEREOTEXT.h FONTDIR: the glyphs of the edition's 3D sentences beyond ASCII, for each
++language and each game font that has the ASCII range, in data/fonts/FONT-LANGUAGE.glfx (read by guifont.cpp).
++
++The game's fonts (glf) hold ASCII 32 to 127 only. For each language of the sentence table in stereotext.h this
++draws the characters its sentences use beyond that range, in cells as tall as the font's own, on its baseline,
++white with the coverage in alpha (the fonts' own form): DejaVu Sans Bold for Latin, the language's regional face of
++Noto Sans CJK Bold for Japanese, Korean and Chinese (JP, KR, SC, TC by name).
++"""
++import re
++import struct
++import sys
++from pathlib import Path
++
++from PIL import Image, ImageDraw, ImageFont
++
++DEJAVU = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
++NOTO_CJK = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
++REGIONAL = {'ja': 'Noto Sans CJK JP', 'ko': 'Noto Sans CJK KR', 'zh_CN': 'Noto Sans CJK SC', 'zh_TW': 'Noto Sans CJK TC'}
++
++
++def sentences(source):
++    """The languages and their sentences, in the order of the table in stereotext.h."""
++    text = Path(source).read_text(encoding='utf-8')
++    langs = re.search(r'gfStereoLanguages\[\]\s*=\s*\{([^}]*)\}', text)
++    names = re.findall(r'"([^"]+)"', langs.group(1))
++    table = re.search(r'gfStereoTexts\[GF_STEREO_LANGUAGES\]\[GF_STEREO_T_COUNT\]\s*=\s*\{(.*?)\n\};', text, re.S).group(1)
++    rows = re.findall(r'\{((?:\s*"(?:[^"\\]|\\.)*"\s*,?)+)\}', table)
++    if len(rows) != len(names):
++        raise SystemExit('make-glyphs: %d languages, %d rows of sentences' % (len(names), len(rows)))
++    return {name: re.findall(r'"((?:[^"\\]|\\.)*)"', row) for name, row in zip(names, rows)}
++
++
++def cjk_face(name):
++    """The index of a face of the Noto Sans CJK collection by its family name."""
++    for index in range(32):
++        try:
++            face = ImageFont.truetype(NOTO_CJK, 32, index=index)
++        except OSError:
++            break
++        if face.getname()[0] == name:
++            return index
++    raise SystemExit('make-glyphs: no face %s in %s' % (name, NOTO_CJK))
++
++
++def glf_metrics(path):
++    """The cell height of a glf font in its units and in pixels of its texture."""
++    data = Path(path).read_bytes()
++    tex, width, height, start, end, chars = struct.unpack('<iiiiii', data[:24])
++    if start > 32 or end < 127:
++        return None
++    a = struct.unpack('<6f', data[24 + (ord('A') - start) * 24:48 + (ord('A') - start) * 24])
++    dx, dy, tx1, ty1, tx2, ty2 = a
++    cell_px = (ty2 - ty1) * height
++    return dy, cell_px
++
++
++def make(lang, chars, font_path, out):
++    metrics = glf_metrics(font_path)
++    if metrics is None:
++        return False
++    dy, cell_px = metrics
++    unit_px = cell_px / dy
++    cell = int(round(cell_px))
++    if lang in REGIONAL:
++        face = ImageFont.truetype(NOTO_CJK, 64, index=cjk_face(REGIONAL[lang]))
++    else:
++        face = ImageFont.truetype(DEJAVU, 64)
++    # a font size whose ascent and descent fill the cell
++    ascent, descent = face.getmetrics()
++    size = max(6, int(cell * 64 / (ascent + descent)))
++    face = face.font_variant(size=size)
++    ascent, descent = face.getmetrics()
++    glyphs = []
++    for ch in chars:
++        advance = face.getlength(ch)
++        glyphs.append((ord(ch), max(1, int(round(advance)))))
++    pad = 2
++    tex_w = 64
++    while True:
++        x = y = 0
++        places = []
++        for code, w in glyphs:
++            if x + w + pad > tex_w:
++                x, y = 0, y + cell + pad
++            places.append((x, y))
++            x += w + pad
++        if y + cell <= tex_w:
++            break
++        tex_w *= 2
++    tex_h = tex_w
++    while tex_h // 2 >= y + cell:
++        tex_h //= 2
++    alpha = Image.new('L', (tex_w, tex_h), 0)
++    draw = ImageDraw.Draw(alpha)
++    records = []
++    for (code, w), (x, y) in zip(glyphs, places):
++        draw.text((x, y + (cell - ascent - descent) // 2), chr(code), font=face, fill=255)
++        records.append((code, w / unit_px, dy, x / tex_w, y / tex_h, (x + w) / tex_w, (y + cell) / tex_h))
++    records.sort()
++    lum = bytes(255 for _ in range(tex_w * tex_h))
++    pixels = bytearray(tex_w * tex_h * 2)
++    pixels[0::2] = lum
++    pixels[1::2] = alpha.tobytes()
++    with open(out, 'wb') as f:
++        f.write(b'TGFGLFX1')
++        f.write(struct.pack('<iii', tex_w, tex_h, len(records)))
++        for r in records:
++            f.write(struct.pack('<I6f', *r))
++        f.write(bytes(pixels))
++    return True
++
++
++def main():
++    source, fontdir = sys.argv[1], Path(sys.argv[2])
++    table = sentences(source)
++    made = 0
++    for lang, texts in table.items():
++        chars = sorted({c for t in texts for c in t if ord(c) > 127})
++        if not chars:
++            continue
++        for glf in sorted(fontdir.glob('*.glf')):
++            out = fontdir / ('%s-%s.glfx' % (glf.stem, lang))
++            if make(lang, chars, glf, out):
++                made += 1
++                print('make-glyphs: %s, %d glyphs for %s' % (out.name, len(chars), lang))
++    if made == 0:
++        raise SystemExit('make-glyphs: no glyph file made')
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/src/libs/tgfclient/stereotext.cpp b/src/libs/tgfclient/stereotext.cpp
+index bd6858e..c9fea99 100644
+--- a/src/libs/tgfclient/stereotext.cpp
++++ b/src/libs/tgfclient/stereotext.cpp
+@@ -23,6 +23,20 @@
+ 
+ #include <stereotext.h>
+ 
++/** The person's language among the edition's ten ("en", "pl", "pt_BR", ...): the glyphs of its sentences
++    beyond ASCII are in data/fonts/FONT-LANGUAGE.glfx, made at build time.
++    @ingroup	screen
++*/
++const char *
++GfStereoLanguage(void)
++{
++	static int language = -1;
++	if (language < 0) {
++		language = gfStereoFindLanguage();
++	}
++	return gfStereoLanguages[language];
++}
++
+ /** One of the 3D sentences in the person's language (UTF-8).
+     @ingroup	screen
+     @param	id	GF_STEREO_T_...
+diff --git a/src/libs/tgfclient/tgfclient.h b/src/libs/tgfclient/tgfclient.h
+index 9b30a4d..4287172 100644
+--- a/src/libs/tgfclient/tgfclient.h
++++ b/src/libs/tgfclient/tgfclient.h
+@@ -65,6 +65,7 @@ enum {
+ 	GF_STEREO_T_COUNT
+ };
+ extern const char *GfStereoText(int id);
++extern const char *GfStereoLanguage(void);
+ 
+ 
+ /*****************************

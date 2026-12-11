@@ -1,0 +1,54 @@
+Description: Keep the person's screen.xml and graph.xml through updates
+ setup_linux.sh copied every shipped configuration file over the account's own copy whenever the
+ shipped file was newer, keeping the person's as FILE.old: an update of the package replaced the
+ display mode and the graphic options the person had saved. The files a module names in
+ CONFIG_KEEP (screen.xml, graph.xml) are now copied only into an account that has none; the
+ game's code has a value for every setting a kept file lacks.
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-11
+
+diff --git a/Make-default.mk b/Make-default.mk
+index c295181..9bf4ae2 100644
+--- a/Make-default.mk
++++ b/Make-default.mk
+@@ -767,7 +767,10 @@ ifdef CONFIG
+ 
+ installconf:
+ 	@for C in ${CONFIG} ; \
+-	do echo "if [ ! -e  \$$1/${SHIPDIR}/$$C ] || [ ${SHIPDIR}/$$C -nt \$$1/${SHIPDIR}/$$C ]" >> ${SETUP_LINUX} ; \
++	do if echo " ${CONFIG_KEEP} " | grep -q " $$C " ; \
++	then echo "if [ ! -e  \$$1/${SHIPDIR}/$$C ]" >> ${SETUP_LINUX} ; \
++	else echo "if [ ! -e  \$$1/${SHIPDIR}/$$C ] || [ ${SHIPDIR}/$$C -nt \$$1/${SHIPDIR}/$$C ]" >> ${SETUP_LINUX} ; \
++	fi ; \
+ 	echo "then" >> ${SETUP_LINUX} ; \
+ 	echo "    if [ -e \$$1/${SHIPDIR}/$$C ]" >> ${SETUP_LINUX} ; \
+ 	echo "    then" >> ${SETUP_LINUX} ; \
+diff --git a/src/libs/tgfclient/Makefile b/src/libs/tgfclient/Makefile
+index f07f194..7c57d22 100644
+--- a/src/libs/tgfclient/Makefile
++++ b/src/libs/tgfclient/Makefile
+@@ -51,6 +51,9 @@ CONFIGCREATEDIRS = config
+ 
+ CONFIG    = screen.xml
+ 
++# kept as the person saved it: copied only into an account that has none
++CONFIG_KEEP = screen.xml
++
+ LIBS      = -lplibjs -lglut -lGLU -lGL -lpng -lXrandr -lX11
+ 
+ src_PKGFILES	= $(shell find * -maxdepth 0 -type f -print)
+diff --git a/src/modules/graphic/ssggraph/Makefile b/src/modules/graphic/ssggraph/Makefile
+index b5e96ef..d9d5f07 100644
+--- a/src/modules/graphic/ssggraph/Makefile
++++ b/src/modules/graphic/ssggraph/Makefile
+@@ -34,6 +34,9 @@ CONFIGCREATEDIRS = ${SHIPDIR}
+ 
+ CONFIG    = $(SHIP)
+ 
++# kept as the person saved it: copied only into an account that has none
++CONFIG_KEEP = graph.xml
++
+ src_PKGFILES	= $(shell find * -maxdepth 0 -type f -print)
+ 
+ src_PKGDIR	= ${PACKAGE}-${VERSION}/$(subst ${TORCS_BASE},,$(shell pwd))
