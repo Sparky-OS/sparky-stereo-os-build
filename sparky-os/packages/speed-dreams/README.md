@@ -26,7 +26,10 @@ The game's fonts and settings are upstream's; nothing of the game's art or defau
 4. tgfclient: the 3D options' sentences in ten languages (`stereotext.h`, the same wording as TORCS's), a Noto Sans CJK face where the game's fonts cannot draw them, Display Settings opened in a process of its own.
 5. displayconfig: Enable 3D and 3D display settings... in Options, Display.
 6. osggraph: the race in two eyes, OpenSceneGraph's own quad-buffer pair fitted each frame to the person's depth limits; the HUD once for both eyes; failures said on the picture.
-7. speed-dreams-data: the shipped `screen.xml` names no size and has Enable 3D on; the Display page's rows.
+7. filesetup: Enable 3D is carried only from a file written under a build that offers it (1.24 and later).
+8. stereotext: the game's English (saved by its first start for everyone, and its fallback for the languages it lacks) takes the session's language; the game's French and Spanish decide.
+9. tgfclient: the CJK face at the line height in pixels of the font it stands in for.
+10. speed-dreams-data: the shipped `screen.xml` names no size and has Enable 3D on; the Display page's rows.
 
 ## Design followed
 

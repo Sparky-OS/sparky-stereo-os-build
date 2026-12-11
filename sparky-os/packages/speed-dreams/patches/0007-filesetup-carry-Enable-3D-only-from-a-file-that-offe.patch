@@ -1,0 +1,50 @@
+From 4ab84715c5121798d7d484919f4cfb815d572a4a Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 18:51:57 -0300
+Subject: [PATCH 7/9] filesetup: carry Enable 3D only from a file that offered
+ it
+
+stereo-vision became a choice of Options, Display with screen.xml 1.24; in
+an older file it is the value the game shipped, which nobody chose, so the
+updated file's own value stands.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/libs/tgf/filesetup.cpp | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/src/libs/tgf/filesetup.cpp b/src/libs/tgf/filesetup.cpp
+index 20a02bcfb..667dd3466 100644
+--- a/src/libs/tgf/filesetup.cpp
++++ b/src/libs/tgf/filesetup.cpp
+@@ -119,14 +119,19 @@ struct savedchoice
+     bool isnum;
+ };
+ 
+-static void readchoices(void *h, std::vector<savedchoice> &choices)
++static void readchoices(void *h, const struct version &v, std::vector<savedchoice> &choices)
+ {
++    // stereo-vision became a choice of Options, Display ("Enable 3D") with screen.xml 1.24; in an older file it is
++    // the value the game shipped, which nobody chose, so the new file's own value stands.
++    const bool stereoChosen = v.major > 1 || (v.major == 1 && v.minor >= 24);
++
+     for (const char *key : screenNumKeys)
+         if (GfParmExistsParam(h, screenSection, key))
+             choices.push_back({key, "", GfParmGetNum(h, screenSection, key, nullptr, 0), true});
+ 
+     for (const char *key : screenStrKeys)
+-        if (GfParmExistsParam(h, screenSection, key))
++        if (GfParmExistsParam(h, screenSection, key)
++            && (stereoChosen || std::string(key) != "stereo-vision"))
+             choices.push_back({key, GfParmGetStr(h, screenSection, key, ""), 0, false});
+ }
+ 
+@@ -198,7 +203,7 @@ static int process(const std::string &file)
+         {
+             // Read the person's choices, then close the old file: an open handle would be returned again
+             // in place of the updated file.
+-            readchoices(dst, choices);
++            readchoices(dst, dstv, choices);
+             GfParmReleaseHandle(dst);
+             dst = nullptr;
+         }

@@ -1,0 +1,70 @@
+From 1b225f233a80e322740ca1ab68202cf91aed8c10 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 18:55:40 -0300
+Subject: [PATCH 9/9] tgfclient: the CJK face at the line height of the font it
+ stands in for
+
+GfuiFontClass::getHeight() is in the menus' units (half the face's pixels);
+the face for Chinese, Japanese and Korean is sized from the face's own line
+height, so its sentences are as tall as the game's.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/libs/tgfclient/guifont.cpp    | 5 +++++
+ src/libs/tgfclient/guifont.h      | 2 ++
+ src/libs/tgfclient/stereotext.cpp | 6 +++---
+ 3 files changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/src/libs/tgfclient/guifont.cpp b/src/libs/tgfclient/guifont.cpp
+index 2053aed1d..0fa772064 100644
+--- a/src/libs/tgfclient/guifont.cpp
++++ b/src/libs/tgfclient/guifont.cpp
+@@ -172,6 +172,11 @@ int GfuiFontClass::getHeight() const
+ 	return h / scale_factor;
+ }
+ 
++int GfuiFontClass::getLineHeight() const
++{
++	return TTF_FontHeight(font);
++}
++
+ int GfuiFontClass::getWidth(const char* text) const
+ {
+ 	int w, h;
+diff --git a/src/libs/tgfclient/guifont.h b/src/libs/tgfclient/guifont.h
+index d6085bbfb..3ba3fdcd8 100644
+--- a/src/libs/tgfclient/guifont.h
++++ b/src/libs/tgfclient/guifont.h
+@@ -34,6 +34,8 @@ public:
+   int drawString(int x, int y, const char* text, const float *color = nullptr)
+     const;
+   int getHeight() const;
++  // The face's own line height in pixels (getHeight() is in the menus' units).
++  int getLineHeight() const;
+   int getWidth(const char* text) const;
+ };
+ 
+diff --git a/src/libs/tgfclient/stereotext.cpp b/src/libs/tgfclient/stereotext.cpp
+index 06945fcda..73a7add5a 100644
+--- a/src/libs/tgfclient/stereotext.cpp
++++ b/src/libs/tgfclient/stereotext.cpp
+@@ -57,8 +57,8 @@ const char *GfStereoText(int id)
+ 	return gfStereoTexts[GfStereoLanguage()][id];
+ }
+ 
+-/* Noto Sans CJK Bold (fonts-noto-cjk), the face of the language's region, at the height of the font it
+-   stands in for; one per height. */
++/* Noto Sans CJK Bold (fonts-noto-cjk), the face of the language's region, at the line height in pixels of the
++   font it stands in for; one per height. */
+ static GfuiFontClass *gfStereoCJKFont(int height)
+ {
+ 	static std::map<int, GfuiFontClass *> fonts;
+@@ -150,7 +150,7 @@ void GfuiStereoUseFont(void *scr, int id)
+ 	}
+ 	if (!label->font)
+ 		return;
+-	GfuiFontClass *cjk = gfStereoCJKFont(label->font->getHeight());
++	GfuiFontClass *cjk = gfStereoCJKFont(label->font->getLineHeight());
+ 	if (cjk)
+ 		label->font = cjk;
+ }

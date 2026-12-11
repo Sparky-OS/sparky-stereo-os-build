@@ -1,0 +1,45 @@
+From 8ceeef127d2370778c1f52e387af272e010e4ed2 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 18:54:04 -0300
+Subject: [PATCH 8/9] stereotext: the game's English takes the session's
+ language
+
+The game's first start saves English for everyone who accepts it, and its
+English is also what it shows for the languages it lacks; only its French
+and Spanish, which are among the edition's ten, decide the 3D sentences.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/libs/tgfclient/stereotext.h | 12 +++++-------
+ 1 file changed, 5 insertions(+), 7 deletions(-)
+
+diff --git a/src/libs/tgfclient/stereotext.h b/src/libs/tgfclient/stereotext.h
+index aa7d60196..70c963a9f 100644
+--- a/src/libs/tgfclient/stereotext.h
++++ b/src/libs/tgfclient/stereotext.h
+@@ -115,10 +115,11 @@ gfStereoSessionLanguage(void)
+ 	return GF_STEREO_LANGUAGE_EN;
+ }
+ 
+-/* The person's language for these sentences. The game has a language of its own (Options, Language, kept in
+-   config/language.xml with the game's codes): French and Spanish are among the edition's ten, so they are
+-   taken; English chosen in the game is English. Any other choice of the game, or none, takes the session's
+-   language, as the edition's other programs do. */
++/* The person's language for these sentences. The game has a language of its own (its first start and Options,
++   Language, kept in config/language.xml with the game's codes): French and Spanish are among the edition's ten,
++   so they are taken. The game's English is also what it shows for every language it lacks (its first start
++   saves it for everyone who accepts the screen), so English, any other choice of the game, or none, takes the
++   session's language, as the edition's other programs do. */
+ static inline int
+ gfStereoFindLanguage(const char *gameLanguage)
+ {
+@@ -129,9 +130,6 @@ gfStereoFindLanguage(const char *gameLanguage)
+ 		if (!strcmp(gameLanguage, "spa")) {
+ 			return GF_STEREO_LANGUAGE_ES;
+ 		}
+-		if (!strcmp(gameLanguage, "eng")) {
+-			return GF_STEREO_LANGUAGE_EN;
+-		}
+ 	}
+ 	return gfStereoSessionLanguage();
+ }
