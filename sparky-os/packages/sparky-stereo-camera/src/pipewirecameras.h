@@ -17,6 +17,7 @@ struct NodeUser {
     qint64 pid = 0; // application.process.id, 0 when PipeWire does not know it
     QStringList takes; // the formats the program's port lists: "mjpg", "h264", "raw:YUY2", "raw" (any uncompressed format)
     bool formatsKnown = false; // the port listed its formats (EnumFormat)
+    QString negotiated; // the media subtype its port negotiated (Format): "raw", "mjpg"...; empty when not known
 };
 
 struct CameraNode {
@@ -30,6 +31,8 @@ struct CameraNode {
     bool isDefault = false; // WirePlumber's current default.video.source
     bool isConfigured = false; // the person's choice (default.configured.video.source)
     QList<NodeUser> users; // the programs linked to this node now
+    QString converter; // sparky.camera.converter: the converter PipeWire's video adapter has for this camera (row 682)
+    QString converterError; // sparky.camera.converter.error: why the camera was made without it
 };
 
 struct NodeList {

@@ -94,6 +94,7 @@ NodeList Sparky::Camera::listCameraNodes()
     QHash<int, QJsonObject> nodeProps;
     QHash<int, QJsonObject> clientProps;
     QHash<int, QJsonArray> portFormats;
+    QHash<int, QJsonArray> portFormat;
     QList<QJsonObject> links;
     for (const QJsonValue &v : doc.array()) {
         const QJsonObject o = v.toObject();
@@ -106,6 +107,7 @@ NodeList Sparky::Camera::listCameraNodes()
             clientProps.insert(id, info.value(QStringLiteral("props")).toObject());
         } else if (type == QLatin1String("PipeWire:Interface:Port")) {
             portFormats.insert(id, info.value(QStringLiteral("params")).toObject().value(QStringLiteral("EnumFormat")).toArray());
+            portFormat.insert(id, info.value(QStringLiteral("params")).toObject().value(QStringLiteral("Format")).toArray());
         } else if (type == QLatin1String("PipeWire:Interface:Link")) {
             links.append(info);
         }
@@ -154,6 +156,11 @@ NodeList Sparky::Camera::listCameraNodes()
                 }
             }
             u.takes.removeDuplicates();
+            const QJsonArray format = portFormat.value(l.value(QStringLiteral("input-port-id")).toInt());
+            if (!format.isEmpty()) {
+                const QStringList subtype = choiceValues(format.first().toObject().value(QStringLiteral("mediaSubtype")));
+                u.negotiated = subtype.isEmpty() ? QString() : subtype.first();
+            }
             users.append(u);
         }
         return users;
@@ -192,6 +199,8 @@ NodeList Sparky::Camera::listCameraNodes()
         n.isDefault = !n.name.isEmpty() && n.name == current;
         n.isConfigured = !n.name.isEmpty() && n.name == configured;
         n.users = usersOf(n.id);
+        n.converter = props.value(QStringLiteral("sparky.camera.converter")).toString();
+        n.converterError = props.value(QStringLiteral("sparky.camera.converter.error")).toString();
         result.cameras.append(n);
     }
     return result;
