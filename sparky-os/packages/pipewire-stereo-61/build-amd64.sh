@@ -61,7 +61,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 		{ tail -20 /work/tools.log; exit 1; }
 	apt-get -y --no-install-recommends build-dep "pipewire=$DEBIAN_VERSION" >/work/build-dep.log 2>&1 ||
 		{ tail -40 /work/build-dep.log; exit 1; }
-	# the FFmpeg the converter links: the edition's development packages (edition-sources.sh), not in Debian's build-dep
+	# the FFmpeg the converter links: the development packages of the edition (edition-sources.sh), not in the build-dep of Debian
 	if [ -d /edition/dists ]; then
 		apt-get -y --no-install-recommends install libavcodec-dev libavfilter-dev libavutil-dev libswscale-dev >>/work/build-dep.log 2>&1 ||
 			{ tail -40 /work/build-dep.log; exit 1; }
