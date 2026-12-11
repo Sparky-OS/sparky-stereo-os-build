@@ -49,8 +49,8 @@ FORMS=("deb https://deb.debian.org/debian testing main contrib non-free non-free
 	"deb http://deb.debian.org/debian testing main contrib non-free non-free-firmware")
 # what the engine says is passed on; a failure of the engine itself is said in English, never swallowed
 engine() { local out rc; out=$("$PROBLEMS" "$@" 2>&1); rc=$?; [[ -z $out ]] || printf '%s\n' "$out" >&2; return $rc; }
-say() { engine say "$PKG" "$@" || echo "$PKG: $* (sparky-stereo-problems could not say it)" >&2; }
-keep() { engine keep --machine "$PKG" "$@" || echo "$PKG: $* (sparky-stereo-problems could not keep it)" >&2; }
+say() { engine say "$PKG" "$@" && return 0; echo "$PKG: $* (sparky-stereo-problems could not say it)" >&2; return 1; }
+keep() { engine keep --machine "$PKG" "$@" && return 0; echo "$PKG: $* (sparky-stereo-problems could not keep it)" >&2; return 1; }
 clear_key() { "$PROBLEMS" clear --machine "$PKG" "$1" >/dev/null 2>&1 || true; }
 print_sources() {
 	local k
@@ -97,10 +97,11 @@ migrate() {
 	left-edited | left-both)
 		rm -f "$NEW"; clear_key sources-list-move
 		[[ -e $TOLD ]] && return 0
+		# told once: remembered only once the engine has kept it, so a notice the engine could not keep is tried again
 		if [[ $how == left-edited ]]; then
-			keep sources-list-left LOCAL10 "$S" "$D" "$S"
+			keep sources-list-left LOCAL10 "$S" "$D" "$S" || return 0
 		else
-			keep sources-list-left LOCAL11 "$S" "$D" "$D" "$S" "$D" "$S" "$D"
+			keep sources-list-left LOCAL11 "$S" "$D" "$D" "$S" "$D" "$S" "$D" || return 0
 		fi
 		{ mkdir -p "$STATE" && : >"$TOLD"; } || echo "$PKG: $TOLD could not be written, so this is said again at the next upgrade" >&2
 		return 0 ;;
@@ -145,7 +146,7 @@ leftover() {
 		rm -f "$DMO_TOLD"
 		say LOCAL13 "$parked"
 	elif [[ ! -e $DMO_TOLD ]]; then
-		say LOCAL14 "$parked"
+		say LOCAL14 "$parked" || return 0
 		{ mkdir -p "$STATE" && : >"$DMO_TOLD"; } || echo "$PKG: $DMO_TOLD could not be written, so this is said again at the next upgrade" >&2
 	fi
 	return 0
