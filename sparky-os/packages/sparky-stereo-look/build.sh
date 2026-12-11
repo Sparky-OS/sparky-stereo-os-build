@@ -89,12 +89,13 @@ lines[1:end] = [f'{key}={value}\n' for key, value in fields.items()] + [
 target.write_text(''.join(lines))
 PYTHON
 }
-# docker run, with each container's full ID appended to the file CONTAINER_IDS names when it is set (a partner lane's record)
+# docker run, with each container's full ID appended to the file CONTAINER_IDS names when it is set (a partner lane's record);
+# the core limit of exactly 1 is set here, for every container the recipe starts (tests/supply-chain/check-container-core.py)
 drun() {
-	if [ -z "${CONTAINER_IDS:-}" ]; then docker run "$@"; return; fi
+	if [ -z "${CONTAINER_IDS:-}" ]; then docker run --ulimit core=1 "$@"; return; fi
 	local cid rc=0
 	cid=$(mktemp -u "${TMPDIR:-/tmp}/look-cid.XXXXXX")
-	docker run --cidfile "$cid" "$@" || rc=$?
+	docker run --ulimit core=1 --cidfile "$cid" "$@" || rc=$?
 	[ ! -s "$cid" ] || { cat "$cid"; echo; } >>"$CONTAINER_IDS"
 	rm -f "$cid"
 	return $rc
@@ -102,7 +103,7 @@ drun() {
 build() { # dir package [build dependency]: the Lean Code package and its source, then the gate that writes the build record, in the build image
 	find "$1" -name '*.qmlc' -delete
 	chmod -R go-w "$1"
-	drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lean-standalone-$2" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
+	drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lean-standalone-$2" --cpus 4 --network none --platform linux/amd64 \
 		--user "$(id -u):$(id -g)" "${SPARKY_PROV_ARGS[@]}" -e HOME=/tmp -e PYTHONPATH="$TREE/sparky-os" \
 		-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
 		-v "$TREE":"$TREE":ro -v "$1":"$1" -v "$OUT":"$OUT" "$IMAGE" \
@@ -112,7 +113,7 @@ build() { # dir package [build dependency]: the Lean Code package and its source
 
 # and the panels' opacity does what its tests say (queue row 685): the update script runs under Node, a package program,
 # so the test runs in the build image
-drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}panel-opacity-test" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
+drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}panel-opacity-test" --cpus 4 --network none --platform linux/amd64 \
 	--user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -v "$RECIPE/..":"$RECIPE/..":ro "$IMAGE" \
 	python3 "$RECIPE/tests/panel-opacity/test-panel-opacity.py" "$RECIPE" "$RECIPE/../kubabbar-glass"
 
@@ -158,7 +159,7 @@ install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/30-sparky-stereo-wallp
 	"$D/etc/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh"
 # that problem's sentences in the ten languages, as journal catalogues for the edition's one engine (the engine runs in the
 # build image: it is a package program)
-drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}catalog-sparky-stereo-look" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
+drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}catalog-sparky-stereo-look" --cpus 4 --network none --platform linux/amd64 \
 	--user "$(id -u):$(id -g)" -e HOME=/tmp -v "$HERE/problems-lang":/lang:ro -v "$D":"$D" "$IMAGE" \
 	sparky-stereo-problems catalog sparky-stereo-look /lang "$D/usr/lib/systemd/catalog" --subject LOCAL1
 # every panel of an account whose panel opacity was never set becomes translucent, once per account, through Plasma's
