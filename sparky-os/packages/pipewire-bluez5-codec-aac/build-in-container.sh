@@ -6,7 +6,13 @@ REPRO=/run/reproducible.py
 export SOURCE_DATE_EPOCH
 export DEBIAN_FRONTEND=noninteractive
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-export DEB_BUILD_OPTIONS=parallel=4
+# nocheck: PipeWire's test suite is not run in this build (row 682, continuation 9). It compiles Debian's PipeWire source
+# without the edition's patch 0005 (pwtest's core limit of 1), so each run of the suite left three SIGABRT records of
+# test-spa's expected aborts in the build host's crash list. The plugin is the one file this package ships, and its
+# function is proved by tests/aac-codec/run.sh: PipeWire's Bluetooth monitor loads it beside the PipeWire it is pinned to,
+# a 1 kHz tone survives its encode and decode, and its decoder refuses a buffer smaller than a frame. PipeWire's own
+# recipe (../pipewire-stereo-61) still runs the suite, with patch 0005.
+export DEB_BUILD_OPTIONS='parallel=4 nocheck'
 
 sed -i 's/^Types: deb$/Types: deb deb-src/; s/^Components: main$/Components: main contrib non-free non-free-firmware/' \
     /etc/apt/sources.list.d/debian.sources
