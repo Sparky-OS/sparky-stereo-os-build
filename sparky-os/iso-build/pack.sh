@@ -237,12 +237,20 @@ if [ "$STEP" = configure ] || [ "$STEP" = all ]; then
 	apt_in clean
 	echo "== $(date -u +%T) the image's apt sources: the build's own sources go; Debian, SparkyLinux (sparky-apt), deb-multimedia and NVIDIA's CUDA repository (sparky-stereo-cuda-repo) stay"
 	rm -f $R/etc/apt/sources.list.d/beta-build-*.sources $R/etc/apt/sources.list.d/sparky-stereo-build.sources $R/etc/apt/preferences.d/beta-build-*
-	# Debian's source in the format apt asks for (ORDER 660): the bootstrap leaves the one-line /etc/apt/sources.list, and apt
-	# on the image says "some sources can be modernized". The same suite and components, as a deb822 file; no line stays.
-	DK=/usr/share/keyrings/debian-archive-keyring.pgp; [ -s $R$DK ] || DK=/usr/share/keyrings/debian-archive-keyring.gpg
-	[ -s $R$DK ] || { echo "!! Debian's archive keyring is not in the image, so its source cannot be written. Check that debian-archive-keyring is installed." >&2; exit 1; }
-	printf 'Types: deb\nURIs: https://deb.debian.org/debian\nSuites: testing\nComponents: main contrib non-free non-free-firmware\nSigned-By: %s\n' $DK > $R/etc/apt/sources.list.d/debian.sources
-	rm -f $R/etc/apt/sources.list
+	# Debian's source in the format apt asks for (ORDER 660): apt says "some sources can be modernized" while the bootstrap's
+	# one-line /etc/apt/sources.list is there. sparky-stereo-apt moves it when it is installed on it, here as on installed
+	# machines (queue row 705): /etc/apt/sources.list.d/debian.sources, the same suite and components in the deb822 format. The
+	# package is the one writer; the image takes its file, checked against the package's own (debian-source print), and
+	# stops when the package left the old file or wrote another one. The copy the package kept of the build's file goes: it
+	# records this build, not the machine the image is installed on.
+	inr /usr/lib/sparky-stereo-apt/debian-source print > $R/tmp/debian.sources.expected || {
+		echo "!! sparky-stereo-apt's debian-source cannot say Debian's source (see above): the image needs sparky-stereo-apt 20261211.705.1 or later and debian-archive-keyring." >&2; exit 1; }
+	[ ! -e $R/etc/apt/sources.list ] || {
+		echo "!! /etc/apt/sources.list is still in the image: sparky-stereo-apt moves the bootstrap's file when it is installed (its postinst said why it did not, in the build log)." >&2; exit 1; }
+	cmp -s $R/tmp/debian.sources.expected $R/etc/apt/sources.list.d/debian.sources || {
+		echo "!! /etc/apt/sources.list.d/debian.sources is missing or is not sparky-stereo-apt's (debian-source print): the image must carry the file installed machines get." >&2; exit 1; }
+	rm -f $R/tmp/debian.sources.expected $R/var/backups/sparky-stereo-apt/*/etc/apt/sources.list
+	[ ! -d $R/var/backups/sparky-stereo-apt ] || find $R/var/backups/sparky-stereo-apt -depth -type d -empty -delete
 	# a source file of a package that dpkg parked beside the build's hand-written one (FILE.dpkg-dist) becomes the file, so
 	# the image carries the package's own and nothing is left beside it
 	for f in $R/etc/apt/sources.list.d/*.dpkg-dist; do

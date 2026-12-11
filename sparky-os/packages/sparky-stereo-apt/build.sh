@@ -5,7 +5,8 @@
 # Builds sparky-stereo-apt: the apt source and the pin of the Sparky Stereo OS repository,
 # the way SparkyLinux's sparky-apt ships its own. It installs
 #   /etc/apt/sources.list.d/sparky-stereo.sources   (deb822, Signed-By the key of sparky-stereo-keyring)
-#   /etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources   (deb-multimedia, forky: the edition's FFmpeg, mpv, x264 and
+#   /etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources   (../../apt/sparky-stereo-deb-multimedia.sources, its one source;
+#                                                     deb-multimedia, forky: the edition's FFmpeg, mpv, x264 and
 #                                                     x265 are built on its packages; Signed-By the keyring of its own
 #                                                     package, deb-multimedia-keyring, which the Sparky Stereo OS
 #                                                     repository carries as deb-multimedia ships it, plus Lean Code's
@@ -27,6 +28,10 @@
 #                                                     make-only-ours.py), /etc/dpkg/dpkg.cfg.d/sparky-stereo-apt (its post-invoke hook) and
 #                                                     sparky-stereo-apt-shadowed.service: deb-multimedia's packages that ship files of ours under
 #                                                     another name are pinned out in sparky-stereo-only-ours and settled where apt put one (ORDER 458)
+#   /usr/lib/sparky-stereo-apt/debian-source        (queue row 705: the bootstrap's one-line /etc/apt/sources.list of an image
+#                                                     built before 2026-11-17 becomes /etc/apt/sources.list.d/debian.sources,
+#                                                     the deb822 file new images carry; run by the postinst; `print` gives the
+#                                                     file, which iso-build/pack.sh checks the image against; LOCAL8 to LOCAL14)
 # The plain-HTTP block of 20261104.2 to 20261104.3 (/etc/apt/apt.conf.d/00sparky-block-plain-http, ORDER 400) is gone: apt 3.3.6,
 # the fix for CVE-2026-109518, is in Debian testing, so this version Depends on it and removes the file (dpkg-maintscript-helper
 # rm_conffile in preinst, postinst and postrm, ORDER 413). The conversion of http:// sources to https:// stays (postinst).
@@ -47,12 +52,12 @@
 # Needs dpkg-deb, python3 and sparky-stereo-problems (its catalog command builds the journal catalogs of shadowed-by-dmo's messages).
 # REPO names what make-only-ours.py reads: a flat repository, a published tree (its dists) or a Packages file.
 # Usage: build.sh   (output goes to $OUT, default the current folder)
-# Last update 2026/11/16 (ORDER 108)
+# Last update 2026/12/11 (queue row 705)
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-$PWD}
-VERSION=${VERSION:-20261211.2~sparky9~0+lc1}
+VERSION=${VERSION:-20261211.705.1~sparky9~0+lc1}
 # the oldest sparky-stereo-keyring with the repository's one key (the key has not changed since; 20261016 is published)
 KEYRING_VERSION=${KEYRING_VERSION:-20261008.1~sparky9~0+lc1}
 PKG=sparky-stereo-apt
@@ -77,6 +82,7 @@ install -m644 "$HERE/install-downloads/models/templates" "$D/DEBIAN/templates"
 ln -s ../lib/$PKG/model-profilectl "$D/usr/bin/sparky-install-models"
 ln -s "../lib/$PKG/install-downloads" "$D/usr/bin/sparky-install-downloads"
 install -m755 "$HERE/lib/shadowed-by-dmo" "$D/usr/lib/$PKG/shadowed-by-dmo"
+install -m755 "$HERE/lib/debian-source" "$D/usr/lib/$PKG/debian-source"
 install -Dm644 "$HERE/../../apt/shadowed-by-dmo.tsv" "$D/usr/share/$PKG/shadowed-by-dmo.tsv"
 install -Dm644 "$HERE/systemd/sparky-stereo-apt-shadowed.service" "$D/usr/lib/systemd/system/sparky-stereo-apt-shadowed.service"
 install -Dm644 "$HERE/dpkg/sparky-stereo-apt" "$D/etc/dpkg/dpkg.cfg.d/sparky-stereo-apt"
@@ -88,16 +94,8 @@ Suites: mashtabba
 Components: main
 Signed-By: /etc/apt/trusted.gpg.d/sparky-stereo-repo.asc
 EOS
-cat >"$D/etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources" <<'EOS'
-# deb-multimedia (https://www.deb-multimedia.org/): the multimedia libraries and players the edition builds on. Our FFmpeg
-# and mpv are built on its source packages (ffmpeg-dmo, mpv-dmo) and its x264 and x265 are the ones they use. Its builds of
-# the packages we ship are blocked by sparky-stereo-only-ours; the rest of it is there for the edition's other programs.
-Types: deb
-URIs: https://www.deb-multimedia.org
-Suites: forky
-Components: main non-free
-Signed-By: /usr/share/keyrings/deb-multimedia-keyring.pgp
-EOS
+# its one source, which the image build writes too, byte for byte, so dpkg never sets this conffile aside (queue row 705)
+install -m644 "$HERE/../../apt/sparky-stereo-deb-multimedia.sources" "$D/etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources"
 cp "$HERE/../../apt/sparky-stereo" "$D/etc/apt/preferences.d/sparky-stereo"
 # Debian's and deb-multimedia's builds of our packages, and Debian's tasks, are blocked (generated from the repository index)
 # KEEP_ONLY_OURS=1 keeps the file as it is in the tree (a rebuild for a change that does not touch the block list, ORDER 399b);
@@ -109,9 +107,10 @@ cp "$HERE/../../apt/sparky-stereo-only-ours" "$D/etc/apt/preferences.d/sparky-st
 chmod 644 "$D/etc/apt/sources.list.d/sparky-stereo.sources" "$D/etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources" \
 	"$D/etc/apt/preferences.d/sparky-stereo" "$D/etc/apt/preferences.d/sparky-stereo-only-ours"
 
-# the messages of shadowed-by-dmo, word for word, as journal catalogs the engine reads in the person's language
+# the messages of shadowed-by-dmo and debian-source, word for word, as journal catalogs the engine reads in the person's language
 mkdir -p "$D/usr/lib/systemd/catalog"
-sparky-stereo-problems catalog "$PKG" "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL1
+sparky-stereo-problems catalog "$PKG" "$HERE/lang" "$D/usr/lib/systemd/catalog" --subject LOCAL1 \
+	--subject LOCAL8=LOCAL8,LOCAL9,LOCAL10,LOCAL11,LOCAL12,LOCAL13,LOCAL14
 install -d "$D/usr/share/sparky/$PKG"
 install -m644 "$HERE"/lang/* "$D/usr/share/sparky/$PKG/"
 

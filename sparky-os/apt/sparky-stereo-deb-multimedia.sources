@@ -1,0 +1,8 @@
+# deb-multimedia (https://www.deb-multimedia.org/): the multimedia libraries and players the edition builds on. Our FFmpeg
+# and mpv are built on its source packages (ffmpeg-dmo, mpv-dmo) and its x264 and x265 are the ones they use. Its builds of
+# the packages we ship are blocked by sparky-stereo-only-ours; the rest of it is there for the edition's other programs.
+Types: deb
+URIs: https://www.deb-multimedia.org
+Suites: forky
+Components: main non-free
+Signed-By: /usr/share/keyrings/deb-multimedia-keyring.pgp

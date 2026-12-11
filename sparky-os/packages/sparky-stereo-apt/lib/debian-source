@@ -1,0 +1,160 @@
+#!/bin/bash
+# Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/12/11
+# Copyright 2026 under the GNU GPL3 License
+# Debian's apt source in the deb822 format on every machine (queue row 705; Daniel, 2026-11-18: "also missing - debian is
+# complaining some sources could be modernized - we should do it"). apt 3 prints "Some sources can be modernized" while a
+# one-line source without signed-by is configured (apt 3.3.7, apt-private/private-update.cc). An installed edition from an
+# image built before 2026-11-17 has one: the bootstrap's /etc/apt/sources.list (mmdebstrap's line, owned by no package).
+# This moves that file, and only that file, to /etc/apt/sources.list.d/debian.sources: the same archive, suite and
+# components, the file every new image carries (sparky-os/iso-build/pack.sh checks the image's against `print`).
+#   print     the debian.sources the edition writes, on standard output (Signed-By: Debian's keyring under its canonical
+#             .pgp name, or the .gpg name where only that one exists, as the pack step chose since 2026-11-17)
+#   state     what migrate would do, one word: none | migrate | finish | left-edited | left-both
+#   migrate   the step of the postinst (and the Repair of a failed move):
+#             none         no /etc/apt/sources.list with a source line in it (a new image, a machine apt modernize-sources
+#                          converted): nothing is changed; a notice of this package about the file ends.
+#             migrate      the file holds exactly the bootstrap's one source line (comments and blank lines aside, the line's
+#                          words as mmdebstrap wrote them: http:// before 2026-11-04, https:// after) and there is no
+#                          debian.sources: the file is copied to /var/backups/sparky-stereo-apt/STAMP/etc/apt/sources.list,
+#                          debian.sources is written, apt must read its sources, then the old file goes; said once.
+#             finish       the same file, and debian.sources is already byte for byte the edition's (a run stopped between
+#                          its last two steps, or a person wrote it): the copy, then the old file goes; said once.
+#             left-edited  the file differs from the bootstrap's: it is the person's, left as it is and told once, with how
+#                          to convert it (sparky-stereo-problems keeps the notice until the file is gone).
+#             left-both    debian.sources exists and is not the edition's, or sits beside a changed file: both are left and
+#                          told once, and the notice says not to run apt modernize-sources there: apt appends its own copy of
+#                          Debian's source to an existing debian.sources (measured with apt 3.3.7: with two Signed-By values
+#                          for one source apt stops reading its sources).
+#             A step that fails (the new file, the copy, apt reading the sources, the removal) undoes what was done, so apt
+#             reads the file it had; the failure is said and kept by sparky-stereo-problems with this step as its Repair.
+#   leftover  deb-multimedia's source that dpkg set aside as .dpkg-dist when an image before 2026-11-17 was built (the build's
+#             hand-written source sat at the path of this package's conffile): removed when it is byte for byte the file
+#             this package ships (its md5sums), and said; any other copy is the person's: left, and said once.
+# Messages: the package's language files, through sparky-stereo-problems (LOCAL8 to LOCAL14). SPARKY_PROBLEMS is for the tests.
+set -u
+PKG=sparky-stereo-apt
+SELF=/usr/lib/sparky-stereo-apt/debian-source
+PROBLEMS=${SPARKY_PROBLEMS:-sparky-stereo-problems}
+S=/etc/apt/sources.list
+D=/etc/apt/sources.list.d/debian.sources
+# a name apt never reads (apt's Dir::Ignore-Files-Silently: "~$"), on the file system of debian.sources, so the rename is atomic
+NEW=/etc/apt/sources.list.d/.debian.sources.sparky-stereo-apt~
+BACKUPS=/var/backups/sparky-stereo-apt
+STATE=/var/lib/sparky-stereo-apt
+TOLD=$STATE/sources-list-told
+DMO=/etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources
+DMO_TOLD=$STATE/dmo-leftover-told
+# the bootstrap's line, word for word: mmdebstrap 1.7.0 with sparky-os/iso-build/rootfs.sh's mirror and components
+FORMS=("deb https://deb.debian.org/debian testing main contrib non-free non-free-firmware"
+	"deb http://deb.debian.org/debian testing main contrib non-free non-free-firmware")
+# what the engine says is passed on; a failure of the engine itself is said in English, never swallowed
+engine() { local out rc; out=$("$PROBLEMS" "$@" 2>&1); rc=$?; [[ -z $out ]] || printf '%s\n' "$out" >&2; return $rc; }
+say() { engine say "$PKG" "$@" && return 0; echo "$PKG: $* (sparky-stereo-problems could not say it)" >&2; return 1; }
+keep() { engine keep --machine "$PKG" "$@" && return 0; echo "$PKG: $* (sparky-stereo-problems could not keep it)" >&2; return 1; }
+clear_key() { "$PROBLEMS" clear --machine "$PKG" "$1" >/dev/null 2>&1 || true; }
+print_sources() {
+	local k
+	for k in /usr/share/keyrings/debian-archive-keyring.pgp /usr/share/keyrings/debian-archive-keyring.gpg ''; do
+		[[ -z $k || -s $k ]] && break
+	done
+	[[ -n $k ]] || { echo "neither /usr/share/keyrings/debian-archive-keyring.pgp nor .gpg exists (debian-archive-keyring)" >&2; return 1; }
+	printf 'Types: deb\nURIs: https://deb.debian.org/debian\nSuites: testing\nComponents: main contrib non-free non-free-firmware\nSigned-By: %s\n' "$k"
+}
+# the words of every line apt reads in sources.list: a comment runs from # to the end of the line (sources.list(5))
+lines() { sed -e 's/#.*//' -e 's/[[:space:]][[:space:]]*/ /g' -e 's/^ //' -e 's/ $//' -e '/^$/d' "$1"; }
+bootstrap() {
+	local got f
+	[[ -f $S && ! -L $S ]] || return 1
+	got=$(lines "$S") || return 1
+	for f in "${FORMS[@]}"; do [[ $got == "$f" ]] && return 0; done
+	return 1
+}
+ours() { [[ -f $D && ! -L $D ]] && cmp -s "$D" <(print_sources 2>/dev/null); }
+state() {
+	if { [[ ! -f $S ]] && [[ ! -L $S ]]; } || [[ -z $(lines "$S" 2>/dev/null) ]]; then echo none; return; fi
+	if [[ -e $D || -L $D ]]; then
+		if bootstrap && ours; then echo finish; else echo left-both; fi
+	elif bootstrap; then
+		echo migrate
+	else
+		echo left-edited
+	fi
+}
+ERR=
+trap 'rm -f "$ERR"' EXIT
+# a failed step, after the caller has undone what it did: said and kept, with this step as the Repair
+failed() {
+	keep --repair "[\"$SELF\",\"migrate\"]" sources-list-move LOCAL12 "$S" "$1" "$S"
+	return 1
+}
+why() { tr '\n' ' ' <"$ERR" | sed 's/ *$//'; }
+migrate() {
+	local how copy
+	how=$(state)
+	case $how in
+	none)
+		rm -f "$NEW" "$TOLD"; clear_key sources-list-left; clear_key sources-list-move; return 0 ;;
+	left-edited | left-both)
+		rm -f "$NEW"; clear_key sources-list-move
+		[[ -e $TOLD ]] && return 0
+		# told once: remembered only once the engine has kept it, so a notice the engine could not keep is tried again
+		if [[ $how == left-edited ]]; then
+			keep sources-list-left LOCAL10 "$S" "$D" "$S" || return 0
+		else
+			keep sources-list-left LOCAL11 "$S" "$D" "$D" "$S" "$D" "$S" "$D" || return 0
+		fi
+		{ mkdir -p "$STATE" && : >"$TOLD"; } || echo "$PKG: $TOLD could not be written, so this is said again at the next upgrade" >&2
+		return 0 ;;
+	esac
+	ERR=$(mktemp) || { failed "mktemp"; return 1; }
+	rm -f "$NEW"
+	if [[ $how == migrate ]]; then
+		if ! { print_sources >"$NEW" && chmod 644 "$NEW"; } 2>"$ERR"; then
+			rm -f "$NEW"; failed "$(why)"; return 1
+		fi
+	fi
+	copy=$BACKUPS/$(date -u +%Y%m%dT%H%M%SZ)$S
+	if ! { mkdir -p "${copy%/*}" && cp -p "$S" "$copy"; } 2>"$ERR"; then
+		rm -f "$NEW" "$copy"; failed "cp -p $S $copy: $(why)"; return 1
+	fi
+	if [[ $how == migrate ]] && ! mv -f "$NEW" "$D" 2>"$ERR"; then
+		rm -f "$NEW" "$copy"; failed "mv $NEW $D: $(why)"; return 1
+	fi
+	# both files are read at this moment (apt warns that each list is configured twice, and reads them); apt must read its
+	# sources with the new file, or it goes again
+	if ! apt-get -q indextargets >/dev/null 2>"$ERR"; then
+		[[ $how == migrate ]] && rm -f "$D"
+		rm -f "$copy"; failed "apt-get indextargets: $(why)"; return 1
+	fi
+	if ! rm "$S" 2>"$ERR"; then
+		[[ $how == migrate ]] && rm -f "$D"
+		rm -f "$copy"; failed "rm $S: $(why)"; return 1
+	fi
+	rm -f "$TOLD"; clear_key sources-list-left; clear_key sources-list-move
+	say LOCAL9 "$S" "$D" "$copy"
+	return 0
+}
+leftover() {
+	local parked=$DMO.dpkg-dist sums shipped
+	if [[ ! -f $parked ]]; then rm -f "$DMO_TOLD"; return 0; fi
+	if ! sums=$(dpkg-query --control-path "$PKG" md5sums 2>/dev/null) || [[ ! -f $sums ]]; then
+		echo "$PKG: the md5sums of $PKG cannot be read, so $parked is left as it is" >&2; return 1
+	fi
+	shipped=$(awk -v path="${DMO#/}" '$2 == path { print $1 }' "$sums")
+	if [[ -n $shipped && $(md5sum <"$parked" | cut -d' ' -f1) == "$shipped" ]]; then
+		rm "$parked" || return 1
+		rm -f "$DMO_TOLD"
+		say LOCAL13 "$parked"
+	elif [[ ! -e $DMO_TOLD ]]; then
+		say LOCAL14 "$parked" || return 0
+		{ mkdir -p "$STATE" && : >"$DMO_TOLD"; } || echo "$PKG: $DMO_TOLD could not be written, so this is said again at the next upgrade" >&2
+	fi
+	return 0
+}
+case ${1:-} in
+print) print_sources ;;
+state) state ;;
+migrate) migrate ;;
+leftover) leftover ;;
+*) echo "usage: ${0##*/} print|state|migrate|leftover" >&2; exit 2 ;;
+esac

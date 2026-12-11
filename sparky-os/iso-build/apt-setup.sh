@@ -16,7 +16,7 @@ SPARKY_FPR=2517567C137975AC92300A385CA76B26C40956B8
 EDITION_URI=https://repo.sparkyos.org/
 EDITION_FPR=10DFD38DAD1E4808BC688E5A945E5D079A2A0B9C
 W=$(mktemp -d)
-mkdir -p "$R/etc/apt/sources.list.d" "$R/etc/apt/preferences.d" "$R/etc/apt/keyrings" "$R/etc/apt/trusted.gpg.d"
+mkdir -p "$R/etc/apt/sources.list.d" "$R/etc/apt/preferences.d" "$R/etc/apt/keyrings" "$R/etc/apt/trusted.gpg.d" "$R/usr/share/keyrings"
 
 curl -fsSL https://repo.sparkylinux.org/sparky-repo.asc -o "$W/sparky.asc"
 got=$(gpg --show-keys --with-colons "$W/sparky.asc" | awk -F: '$1=="fpr"{print $10; exit}')
@@ -41,10 +41,10 @@ EOF
 	# deb-multimedia's keyring as the edition's repository carries it, checked by that repository's signed index
 	apt-get update -qq
 	(cd "$W" && apt-get download -qq deb-multimedia-keyring)
-	dpkg-deb --fsys-tarfile "$W"/deb-multimedia-keyring_*.deb | tar -xO ./usr/share/keyrings/deb-multimedia-keyring.pgp > "$R/etc/apt/keyrings/deb-multimedia-keyring.pgp"
+	dpkg-deb --fsys-tarfile "$W"/deb-multimedia-keyring_*.deb | tar -xO ./usr/share/keyrings/deb-multimedia-keyring.pgp > "$R/usr/share/keyrings/deb-multimedia-keyring.pgp"
 	;;
 flat)
-	dpkg-deb --fsys-tarfile /repo/carried/deb-multimedia-keyring_2024.9.1_all.deb | tar -xO ./usr/share/keyrings/deb-multimedia-keyring.pgp > "$R/etc/apt/keyrings/deb-multimedia-keyring.pgp"
+	dpkg-deb --fsys-tarfile /repo/carried/deb-multimedia-keyring_2024.9.1_all.deb | tar -xO ./usr/share/keyrings/deb-multimedia-keyring.pgp > "$R/usr/share/keyrings/deb-multimedia-keyring.pgp"
 	;;
 *) echo "apt-setup: EDITION_REPO must be live or flat" >&2; exit 1 ;;
 esac
@@ -63,13 +63,11 @@ Suites: core tiamat
 Components: main
 Signed-By: /etc/apt/trusted.gpg.d/sparky-repo.asc
 EOF
-cat > "$R/etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources" <<'EOF'
-Types: deb
-URIs: https://www.deb-multimedia.org
-Suites: forky
-Components: main non-free
-Signed-By: /etc/apt/keyrings/deb-multimedia-keyring.pgp
-EOF
+# deb-multimedia's source as sparky-stereo-apt ships it, byte for byte (sparky-os/apt, its one source), with the key where
+# deb-multimedia-keyring puts it: dpkg finds that conffile unchanged when the package is installed and sets nothing aside
+# (queue row 705; before, the build wrote its own copy naming /etc/apt/keyrings, dpkg kept it and parked the package's file as
+# .dpkg-dist, and installed machines carried both)
+cp /edition-apt/sparky-stereo-deb-multimedia.sources "$R/etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources"
 if [ "$EDITION_REPO" = flat ]; then
 	cat > "$R/etc/apt/sources.list.d/sparky-stereo-build.sources" <<'EOF'
 Types: deb

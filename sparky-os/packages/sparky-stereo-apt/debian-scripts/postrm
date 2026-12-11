@@ -1,7 +1,7 @@
 #!/bin/sh
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/31
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/09 (ORDER 458)
+# Last update 2026/12/11 (queue row 705)
 # When the upgrade that makes the /etc files conffiles stops, the files preinst moved aside go back; dpkg itself removes
 # the conffiles at purge.
 set -e
@@ -29,5 +29,10 @@ purge)
 	for f in $FILES; do
 		rm -f "$f.dpkg-remove"
 	done
+	# what debian-source remembered (that a changed sources.list was told), and its new file if a run stopped before the rename
+	# (queue row 705). /etc/apt/sources.list.d/debian.sources stays: it is the machine's Debian source now, as on a new image,
+	# and removing it would leave apt without Debian; the copies in /var/backups/sparky-stereo-apt stay, like the earlier ones.
+	rm -rf /var/lib/sparky-stereo-apt
+	rm -f /etc/apt/sources.list.d/.debian.sources.sparky-stereo-apt~
 	;;
 esac

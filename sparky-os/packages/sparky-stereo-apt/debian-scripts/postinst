@@ -1,7 +1,7 @@
 #!/bin/sh
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/31
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/09 (ORDER 458)
+# Last update 2026/12/11 (queue row 705)
 # The first upgrade that made the /etc files conffiles moved the unchanged ones aside (preinst); dpkg has installed the
 # new ones now, so the old copies go.
 # Plain http:// sources become https:// (Daniel, 2026-11-04: "change them to https"): apt 3.3.5's retries let an attacker on the
@@ -20,6 +20,16 @@ dpkg-maintscript-helper rm_conffile /etc/apt/apt.conf.d/00sparky-block-plain-htt
 FILES="/etc/apt/sources.list.d/sparky-stereo.sources /etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources
 /etc/apt/preferences.d/sparky-stereo /etc/apt/preferences.d/sparky-stereo-only-ours"
 BACKUPS=/var/backups/sparky-stereo-apt
+# Debian's source in the deb822 format on installed machines too (queue row 705; Daniel, 2026-11-18: "debian is complaining some
+# sources could be modernized - we should do it"): the bootstrap's one-line /etc/apt/sources.list, still as the image wrote
+# it, becomes /etc/apt/sources.list.d/debian.sources, the file new images carry; a copy goes to $BACKUPS and one line is said.
+# A file a person changed is left and told once; a failed step leaves the source the machine had and is kept with a Repair
+# (sparky-stereo-problems). It runs before the http:// conversion below, so the copy is the file as the image wrote it.
+# The deb-multimedia copy that dpkg set aside when an older image was built goes when it is this package's own file.
+if [ "$1" = configure ] && [ -x /usr/lib/sparky-stereo-apt/debian-source ]; then
+	/usr/lib/sparky-stereo-apt/debian-source migrate || true
+	/usr/lib/sparky-stereo-apt/debian-source leftover || true
+fi
 if [ "$1" = configure ]; then
 	for f in $FILES; do
 		rm -f "$f.dpkg-remove"

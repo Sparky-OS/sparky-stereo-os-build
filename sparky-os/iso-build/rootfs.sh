@@ -46,7 +46,7 @@ if [ "$STEP" = base ] || [ "$STEP" = all ]; then
 	mounts
 	# the build's own apt sources (removed before packing), keys and the edition's pins
 	cp /build/apt-setup.sh $R/tmp/
-	mkdir -p $R/edition-apt && cp /edition-apt/sparky-stereo /edition-apt/sparky-stereo-only-ours $R/edition-apt/
+	mkdir -p $R/edition-apt && cp /edition-apt/sparky-stereo /edition-apt/sparky-stereo-only-ours /edition-apt/sparky-stereo-deb-multimedia.sources $R/edition-apt/
 	inr env EDITION_REPO=$EDITION_REPO sh /tmp/apt-setup.sh /
 	rm -rf $R/edition-apt $R/tmp/apt-setup.sh $R/etc/apt/sources.list.d/debian.sources
 	mv $R/etc/apt/sources.list.d/sparky.sources $R/etc/apt/sources.list.d/beta-build-sparky.sources
