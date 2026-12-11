@@ -29,7 +29,8 @@ The game's fonts and settings are upstream's; nothing of the game's art or defau
 7. filesetup: Enable 3D is carried only from a file written under a build that offers it (1.24 and later).
 8. stereotext: the game's English (saved by its first start for everyone, and its fallback for the languages it lacks) takes the session's language; the game's French and Spanish decide.
 9. tgfclient: the CJK face at the line height in pixels of the font it stands in for.
-10. speed-dreams-data: the shipped `screen.xml` names no size and has Enable 3D on; the Display page's rows.
+10. osggraph: the limits read on SDL's Wayland surface too (SDL takes Wayland on a Plasma session, a two-view EGL window there), after `stereo_declare_wayland_init` on SDL's display; "not offered" said only after two seconds (the first answers can come before the compositor's globals).
+11. speed-dreams-data: the shipped `screen.xml` names no size and has Enable 3D on; the Display page's rows.
 
 ## Design followed
 

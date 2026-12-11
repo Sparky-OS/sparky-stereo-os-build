@@ -1,8 +1,8 @@
 From 1b225f233a80e322740ca1ab68202cf91aed8c10 Mon Sep 17 00:00:00 2001
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Fri, 11 Dec 2026 18:55:40 -0300
-Subject: [PATCH 9/9] tgfclient: the CJK face at the line height of the font it
- stands in for
+Subject: [PATCH 09/10] tgfclient: the CJK face at the line height of the font
+ it stands in for
 
 GfuiFontClass::getHeight() is in the menus' units (half the face's pixels);
 the face for Chinese, Japanese and Korean is sized from the face's own line

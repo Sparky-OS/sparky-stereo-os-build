@@ -1,8 +1,8 @@
 From 7470611d8455b5f1df60acb1d9cc6bb046a4f6ac Mon Sep 17 00:00:00 2001
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Fri, 11 Dec 2026 18:18:12 -0300
-Subject: [PATCH 2/9] filesetup: keep the saved display choices when screen.xml
- is updated
+Subject: [PATCH 02/10] filesetup: keep the saved display choices when
+ screen.xml is updated
 
 A shipped config/screen.xml whose version is newer replaces the account's
 copy. Read the person's window size, full-screen, stereo and video mode
