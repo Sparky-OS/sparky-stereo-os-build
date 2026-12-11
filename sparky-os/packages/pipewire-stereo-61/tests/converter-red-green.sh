@@ -13,7 +13,12 @@
 #         size once the inside port has its buffers), a frame that fits arrives whole and one larger than the buffer is
 #         not passed on (converter-frame-size.c). Red: one byte a pixel in the adapter's order, or the larger frame
 #         passed on.
+#   0009: the frame the copy dropped is put on the converter's node properties (sparky.video.frame-dropped, with its
+#         size and the buffer's), for the video adapter to pass on to the camera's node (converter-frame-size.c's last
+#         line). Red: nothing on the node's properties (+stereo3d8 said it in its log only).
 # Usage: converter-red-green.sh STOCK_V4L2 PATCHED_V4L2 STOCK_VIDEOCONVERT PATCHED_VIDEOCONVERT WORK [SPA_INCLUDE_DIR]
+#   (STOCK_VIDEOCONVERT is the converter without 0008 and 0009; for 0009 alone, the frame size rows of +stereo3d8's
+#   converter pass and its told row fails: run converter-frame-size against it by hand)
 #   (in a container with gcc; never on a desktop)
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -62,5 +67,9 @@ for v in stock patched; do
 	fi
 	if [ $v = stock ]; then [ $good = no ] && ok=yes || ok=no; else ok=$good; fi
 	verdict "converter-frame-size-$v" $ok "$( [ $good = yes ] && echo 'buffers that hold the camera'"'"'s largest frame; a larger frame not passed on' || echo 'buffers of one byte a pixel in the adapter'"'"'s order, or a larger frame passed on' )"
+	told=no
+	echo "$out" | grep -qx 'node: sparky.video.frame-dropped = 2000000 bytes, the buffer holds 1000000' && told=yes
+	if [ $v = stock ]; then [ $told = no ] && ok=yes || ok=no; else ok=$told; fi
+	verdict "converter-frame-dropped-told-$v" $ok "$( [ $told = yes ] && echo 'the dropped frame on the node'"'"'s properties, with its size' || echo 'nothing on the node'"'"'s properties' )"
 done
 exit $failed

@@ -1,0 +1,226 @@
+Description: videoconvert: a frame the copy drops is put on the node's properties
+ Patch 0008's copy of a compressed frame drops a frame larger than the buffer
+ the link allocated, so a broken picture is never passed on, and said so in
+ its log only, which nobody reads. The FFmpeg converter now also puts that
+ frame on its node's properties once per format:
+ sparky.video.frame-dropped = "SIZE bytes, the buffer holds MAXSIZE". The
+ data loop hands the two sizes to the main loop (spa_loop_invoke, not
+ blocking), where the node's info is emitted; a converter being cleared runs
+ what is queued without telling anything. The video adapter passes its
+ converter's sparky.* properties on to its own node's properties, so they
+ reach the PipeWire node of a camera made through the adapter, where the
+ edition's Camera page reads them and says it to the person (on the page and
+ through the problems engine).
+ .
+ Measured with tests/converter-frame-size.c: after a frame of 2000000 bytes
+ into buffers of 1000000 the converter's node info carries
+ sparky.video.frame-dropped = "2000000 bytes, the buffer holds 1000000";
+ with +stereo3d8's converter it carries nothing.
+Author: Daniel Campos Ramos
+Forwarded: no
+Last-Update: 2026-12-11
+---
+diff --git a/spa/plugins/videoconvert/videoadapter.c b/spa/plugins/videoconvert/videoadapter.c
+index 61fe909..6be0546 100644
+--- a/spa/plugins/videoconvert/videoadapter.c
++++ b/spa/plugins/videoconvert/videoadapter.c
+@@ -99,6 +99,11 @@ struct impl {
+ 	unsigned int have_format:1;
+ 	unsigned int recheck_format:1;
+ 	struct spa_pod *last_peer_formats;	/* the follower formats last given to the converter */
++	/* the converter's own sparky.* node properties (a frame its copy dropped), passed on to the node's properties */
++#define MAX_CONVERT_PROPS	4
++	char *convert_prop_key[MAX_CONVERT_PROPS];
++	char *convert_prop_value[MAX_CONVERT_PROPS];
++	uint32_t n_convert_props;
+ 	unsigned int started:1;
+ 	unsigned int ready:1;
+ 	unsigned int async:1;
+@@ -359,11 +364,14 @@ static void emit_node_info(struct impl *this, bool full)
+ 
+ 		if (this->info.props)
+ 			n_items = this->info.props->n_items;
+-		items = alloca((n_items + 2) * sizeof(struct spa_dict_item));
++		items = alloca((n_items + 2 + this->n_convert_props) * sizeof(struct spa_dict_item));
+ 		for (i = 0; i < n_items; i++)
+ 			items[i] = this->info.props->items[i];
+ 		items[n_items++] = SPA_DICT_ITEM_INIT("adapter.auto-port-config", NULL);
+ 		items[n_items++] = SPA_DICT_ITEM_INIT("video.adapt.follower", NULL);
++		for (i = 0; i < this->n_convert_props; i++)
++			items[n_items++] = SPA_DICT_ITEM_INIT(this->convert_prop_key[i],
++					this->convert_prop_value[i]);
+ 		this->info.props = &SPA_DICT_INIT(items, n_items);
+ 
+ 		if (this->info.change_mask & SPA_NODE_CHANGE_MASK_PARAMS) {
+@@ -1188,6 +1196,38 @@ static int impl_node_send_command(void *object, const struct spa_command *comman
+ 	return res;
+ }
+ 
++/* keep one of the converter's own sparky.* properties for the node's properties (a new value replaces the old) */
++static bool set_convert_prop(struct impl *this, const char *key, const char *value)
++{
++	uint32_t i;
++	char *v;
++
++	for (i = 0; i < this->n_convert_props; i++) {
++		if (!spa_streq(this->convert_prop_key[i], key))
++			continue;
++		if (spa_streq(this->convert_prop_value[i], value))
++			return false;
++		if ((v = strdup(value)) == NULL)
++			return false;
++		free(this->convert_prop_value[i]);
++		this->convert_prop_value[i] = v;
++		return true;
++	}
++	if (this->n_convert_props >= MAX_CONVERT_PROPS) {
++		spa_log_warn(this->log, "%p: the converter's property %s=%s is not passed on: %u kept already",
++				this, key, value, this->n_convert_props);
++		return false;
++	}
++	if ((this->convert_prop_key[i] = strdup(key)) == NULL)
++		return false;
++	if ((this->convert_prop_value[i] = strdup(value)) == NULL) {
++		free(this->convert_prop_key[i]);
++		return false;
++	}
++	this->n_convert_props++;
++	return true;
++}
++
+ static void convert_node_info(void *data, const struct spa_node_info *info)
+ {
+ 	struct impl *this = data;
+@@ -1233,6 +1273,18 @@ static void convert_node_info(void *data, const struct spa_node_info *info)
+ 			spa_log_debug(this->log, "param %d changed", info->params[i].id);
+ 		}
+ 	}
++	/* the converter's own sparky.* properties (sparky.video.frame-dropped: a frame its copy left out) reach the node's
++	 * properties, where the session manager's hook or a settings page reads them to say it (row 682) */
++	if ((info->change_mask & SPA_NODE_CHANGE_MASK_PROPS) && info->props != NULL) {
++		const struct spa_dict_item *it;
++
++		spa_dict_for_each(it, info->props) {
++			if (it->value == NULL || !spa_strstartswith(it->key, "sparky."))
++				continue;
++			if (set_convert_prop(this, it->key, it->value))
++				this->info.change_mask |= SPA_NODE_CHANGE_MASK_PROPS;
++		}
++	}
+ 	emit_node_info(this, false);
+ }
+ 
+@@ -1999,6 +2051,11 @@ static int impl_clear(struct spa_handle *handle)
+ 	}
+ 	free(this->last_peer_formats);
+ 	this->last_peer_formats = NULL;
++	while (this->n_convert_props > 0) {
++		this->n_convert_props--;
++		free(this->convert_prop_key[this->n_convert_props]);
++		free(this->convert_prop_value[this->n_convert_props]);
++	}
+ 
+ 	clear_buffers(this);
+ 	return 0;
+diff --git a/spa/plugins/videoconvert/videoconvert-ffmpeg.c b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
+index e95e5f4..fdf03cc 100644
+--- a/spa/plugins/videoconvert/videoconvert-ffmpeg.c
++++ b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
+@@ -143,6 +143,7 @@ struct impl {
+ 	struct spa_log *log;
+ 	struct spa_cpu *cpu;
+ 	struct spa_loop *data_loop;
++	struct spa_loop *main_loop;	/* where the node's properties are told (a dropped frame) */
+ 
+ 	uint32_t cpu_flags;
+ 	uint32_t max_align;
+@@ -176,6 +177,7 @@ struct impl {
+ 	unsigned int fmt_passthrough:1;
+ 	unsigned int copy_compressed:1;	/* the same compressed format on both sides */
+ 	unsigned int frame_drop_said:1;	/* a compressed frame larger than the buffer was dropped and said */
++	unsigned int clearing:1;	/* the handle is being cleared: nothing more is told */
+ 	unsigned int drained:1;
+ 	unsigned int port_ignore_latency:1;
+ 	unsigned int monitor_passthrough:1;
+@@ -226,6 +228,41 @@ static void emit_node_info(struct impl *this, bool full)
+ 	this->info.change_mask = old;
+ }
+ 
++/* A compressed frame the copy dropped (larger than the buffer the link allocated), as data_loop hands it to the main loop */
++struct frame_drop {
++	uint32_t size;
++	uint32_t maxsize;
++};
++
++#define FRAME_DROPPED_KEY "sparky.video.frame-dropped"
++
++/* On the main loop: the dropped frame is put on the node's properties, so whoever made the node can say it to the person
++ * (row 682: the Camera page reads sparky.video.frame-dropped from the camera's node); a log line is not said to anyone. */
++static int do_tell_frame_drop(struct spa_loop *loop, bool async, uint32_t seq,
++		const void *data, size_t size, void *user_data)
++{
++	struct impl *this = user_data;
++	const struct frame_drop *d = data;
++	struct spa_dict_item items[1];
++	char text[96];
++
++	if (this->clearing || d == NULL || size < sizeof(*d))
++		return 0;
++	snprintf(text, sizeof(text), "%u bytes, the buffer holds %u", d->size, d->maxsize);
++	items[0] = SPA_DICT_ITEM_INIT(FRAME_DROPPED_KEY, text);
++	this->info.change_mask |= SPA_NODE_CHANGE_MASK_PROPS;
++	this->info.props = &SPA_DICT_INIT_ARRAY(items);
++	emit_node_info(this, false);
++	this->info.props = NULL;
++	return 0;
++}
++
++static int do_nothing(struct spa_loop *loop, bool async, uint32_t seq,
++		const void *data, size_t size, void *user_data)
++{
++	return 0;
++}
++
+ static void emit_port_info(struct impl *this, struct port *port, bool full)
+ {
+ 	uint64_t old = full ? port->info.change_mask : 0;
+@@ -2457,10 +2494,16 @@ static int impl_node_process(void *object)
+ 
+ 		if (size > dd->maxsize) {
+ 			/* a cut frame would be a broken picture nobody is told about: the frame is
+-			 * dropped, the buffer stays queued, and it is said once for this format */
+-			if (!this->frame_drop_said)
++			 * dropped, the buffer stays queued, and it is said once for this format, in
++			 * the log and on the node's properties (from the main loop) */
++			if (!this->frame_drop_said) {
++				struct frame_drop d = { size, dd->maxsize };
+ 				spa_log_warn(this->log, "%p: a frame of %u bytes does not fit the buffer's %u: "
+ 						"dropped (said once for this format)", this, size, dd->maxsize);
++				if (this->main_loop)
++					spa_loop_invoke(this->main_loop, do_tell_frame_drop, 0,
++							&d, sizeof(d), false, this);
++			}
+ 			this->frame_drop_said = true;
+ 			return SPA_STATUS_NEED_DATA;
+ 		}
+@@ -2635,6 +2678,12 @@ static int impl_clear(struct spa_handle *handle)
+ 
+ 	this = (struct impl *) handle;
+ 
++	/* a dropped frame told from data_loop and not yet run on the main loop is run now, and tells nothing: never
++	 * after the handle is gone, never to listeners being removed */
++	this->clearing = true;
++	if (this->main_loop)
++		spa_loop_invoke(this->main_loop, do_nothing, 0, NULL, 0, true, this);
++
+ 	free_decoder(this);
+ 	free_encoder(this);
+ 	av_frame_free(&this->decoder.frame);
+@@ -2671,6 +2720,7 @@ impl_init(const struct spa_handle_factory *factory,
+ 	this = (struct impl *) handle;
+ 
+ 	this->data_loop = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_DataLoop);
++	this->main_loop = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_Loop);
+ 	this->log = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_Log);
+ 	spa_log_topic_init(this->log, &log_topic);
+ 
