@@ -141,11 +141,16 @@ the same two seqs had completed the wait. A sync, a command or a buffer use comp
 result or an error, so a param result is no longer taken as one. Upstream (master of 2026-11-20)
 routes results the same way; nothing filed there yet.
 
-## Cameras through the video adapter (row 682, +stereo3d4 to +stereo3d6)
+## Cameras through the video adapter (row 682, +stereo3d4 to +stereo3d8)
 
 - Patch 0004: the V4L2 source offers the mode the device holds first (`tests/held-mode-red-green.sh`).
 - `-Dffmpeg=enabled` (+stereo3d5): PipeWire's own FFmpeg converter, against the edition's FFmpeg; patch 0005 keeps pwtest's
-  intended aborts from the build host's crash collector.
+  intended aborts from the build host's crash collector. On amd64 only since +stereo3d7 (and in +stereo3d8): `debian/rules` chooses it from
+  `DEB_HOST_ARCH` (one source and one version for both architectures, as Multi-Arch: same needs; the FFmpeg
+  Build-Depends carry `[amd64]`, and the FFmpeg plugins are installed by an `override_dh_install` only where they are
+  built). The camera's converter is part of the camera's node inside the 64-bit service and a 32-bit program is a client of
+  that node, so the i386 twins are built without FFmpeg, as Debian's are; built with it, every system with PipeWire's
+  32-bit library installed 181 more i386 packages.
 - Patch 0006: a caller that asks for one format at a time (the video adapter asking its follower) gets each raw format
   with and without a modifier, as a caller asking for all at once does.
 - Patch 0007: the adapter reads the follower's formats again before a client negotiates and gives the converter the list
@@ -153,9 +158,15 @@ routes results the same way; nothing filed there yet.
 - Patch 0008: the converter offers the held mode first, as it is when compressed, then converted; the same format on both
   sides is copied into buffers the link allocates; converted formats carry no modifier; once the follower's formats are
   known the list ends after them, with no raw format of any size (a link tries a client's preferred values first, and a
-  GStreamer size range prefers 1x1: Kamoso was given RGBA 1x1).
+  GStreamer size range prefers 1x1: Kamoso was given RGBA 1x1). Since +stereo3d8 the outside port with a compressed
+  format asks buffers that hold the camera's largest frame (two bytes a pixel, or the follower's own buffer size when the
+  other port already has its buffers; the port's own size for Motion-JPEG is one byte a pixel), from its own format alone:
+  the video adapter sets the outside port's format and the link allocates its buffers before the adapter negotiates its
+  follower, so +stereo3d7, which sized them only once both formats were set, left them at one byte a pixel on a real
+  camera. A frame that still does not fit is dropped and said once, never passed on cut.
 - `tests/converter-red-green.sh STOCK_V4L2 PATCHED_V4L2 STOCK_VIDEOCONVERT PATCHED_VIDEOCONVERT WORK [SPA_INCLUDE]` runs
-  `one-at-a-time.c` (0006) and `converter-held-format.c` (0008) on plugins built with and without the patches; red on
-  the stock plugins, green on the patched ones (the plugins come from the rig's `pw-plugin-build.sh`).
+  `one-at-a-time.c` (0006), `converter-held-format.c` and `converter-frame-size.c` (0008) on plugins built with and
+  without the patches; red on the stock plugins, green on the patched ones (the plugins come from the rig's
+  `pw-plugin-build.sh`, or from the packages: +stereo3d6's videoconvert plugin is the stock one for the frame size check).
 - The Camera page 0.1.7 makes cameras through the adapter with this converter; the rows are the real-driver rig's
   (skill stereo-proof-rig, uvc-gadget-guest).

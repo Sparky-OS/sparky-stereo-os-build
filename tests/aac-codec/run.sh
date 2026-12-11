@@ -11,7 +11,9 @@
 #   leaves it: its amd64 and all packages are offered from a local index and win by version, and its .dsc gives the codec
 #   header; without it Debian testing's PipeWire is installed), NAME_PREFIX (containers and the image, default
 #   aac-codec-check-), BASE (default debian:testing), CONTAINER_IDS (a file each container's id is appended to before it
-#   is removed).
+#   is removed), EDITION_REPO and EDITION_KEYRING (the edition's published tree and the key its Release is signed with:
+#   needed with a PipeWire built with its FFmpeg converter, +stereo3d5 and later, whose libspa-0.2-modules links the
+#   edition's FFmpeg; the tree is an apt source of the preparation, below the PipeWire under test).
 # Exit 0 only when every check of NEW and of SBC and SBC-XQ passes; the predecessor's rows are facts for the reader, never
 # the verdict.
 set -euo pipefail
@@ -24,6 +26,11 @@ PREFIX=${NAME_PREFIX:-aac-codec-check-}
 BASE=${BASE:-debian:testing}
 DMO_KEYRING=$(realpath "${DMO_KEYRING:?the public keyring of deb-multimedia (deb-multimedia-keyring.pgp)}")
 [[ $PREFIX =~ ^[a-z0-9][a-z0-9_.-]*$ ]] || { echo "NAME_PREFIX must be a plain container name prefix" >&2; exit 2; }
+edition=()
+if [ -n "${EDITION_REPO:-}" ]; then
+	edition=(--mount "type=bind,src=$(realpath "$EDITION_REPO"),dst=/repo,readonly"
+		--mount "type=bind,src=$(realpath "${EDITION_KEYRING:?the key that signs the edition tree}"),dst=/run/edition-keyring.gpg,readonly")
+fi
 pipewire=()
 if [ -n "${PIPEWIRE_DIR:-}" ]; then
 	PIPEWIRE_DIR=$(realpath "$PIPEWIRE_DIR")
@@ -48,7 +55,7 @@ date -u +%FT%TZ >"$OUT/started.txt"
 docker run --name "$prep" --pull=never --ulimit core=1 --cpus 4 --platform linux/amd64 \
 	--mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
 	--mount "type=bind,src=$tree/tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
-	--mount "type=bind,src=$DMO_KEYRING,dst=/run/deb-multimedia-keyring.pgp,readonly" "${pipewire[@]}" \
+	--mount "type=bind,src=$DMO_KEYRING,dst=/run/deb-multimedia-keyring.pgp,readonly" "${pipewire[@]}" "${edition[@]}" \
 	--mount "type=bind,src=$here,dst=/check,readonly" --mount "type=bind,src=$OUT,dst=/out" \
 	-e HOSTID="$(id -u):$(id -g)" "$BASE" bash -c '
 set -euo pipefail
@@ -61,6 +68,15 @@ printf "Types: deb\nURIs: https://www.deb-multimedia.org\nSuites: forky\nCompone
 	>/etc/apt/sources.list.d/deb-multimedia.sources
 printf "Package: *\nPin: origin www.deb-multimedia.org\nPin-Priority: 100\n\nPackage: fdk-aac libfdk-aac-dev libfdk-aac2\nPin: origin www.deb-multimedia.org\nPin-Priority: 990\n" \
 	>/etc/apt/preferences.d/fdk-aac-from-deb-multimedia
+if [ -d /repo/dists ]; then
+	# the edition'"'"'s tree, for the FFmpeg that PipeWire'"'"'s converter links (+stereo3d5 and later), pinned as an installed
+	# edition pins it (1001); deb-multimedia then at its default, as on an installed edition, since the edition'"'"'s FFmpeg
+	# links deb-multimedia'"'"'s libraries (libaom3 1:3.15.3-dmo1); fdk-aac still from deb-multimedia only
+	printf "Types: deb\nURIs: file:/repo\nSuites: mashtabba\nComponents: main\nSigned-By: /run/edition-keyring.gpg\n" \
+		>/etc/apt/sources.list.d/edition.sources
+	printf "Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n\nPackage: fdk-aac libfdk-aac-dev libfdk-aac2\nPin: origin www.deb-multimedia.org\nPin-Priority: 990\n" \
+		>/etc/apt/preferences.d/fdk-aac-from-deb-multimedia
+fi
 apt-get -q update >/out/prep-update.log 2>&1
 grep -h -E "^(Date|Valid-Until):" /var/lib/apt/lists/*_dists_testing_InRelease >/out/debian-index.txt || true
 if [ -d /pipewire ]; then
@@ -72,6 +88,8 @@ if [ -d /pipewire ]; then
 	done
 	(cd /opt/pipewire-repo && dpkg-scanpackages --multiversion . >Packages 2>>/out/prep-pipewire.log)
 	printf "Types: deb\nURIs: file:/opt/pipewire-repo\nSuites: ./\nTrusted: yes\n" >/etc/apt/sources.list.d/pipewire-under-test.sources
+	# above the edition'"'"'s pinned tree, which carries an earlier PipeWire
+	[ ! -d /repo/dists ] || printf "Package: *\nPin: origin \"\"\nPin-Priority: 1002\n" >/etc/apt/preferences.d/pipewire-under-test
 	apt-get -q update >>/out/prep-update.log 2>&1
 fi
 apt-get -y -q --no-install-recommends install pipewire libspa-0.2-bluetooth libpipewire-0.3-dev gcc libc6-dev pkgconf \

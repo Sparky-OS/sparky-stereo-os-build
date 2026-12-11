@@ -46,33 +46,53 @@ local = '\t\t-Ldebian/pipewire-jack.shlibs.local'
 assert s.count(local) == 1
 s = s.replace(local, '\t\t-Sdebian/pipewire-jack \\\n' + local)
 # Row 682: PipeWire's own FFmpeg converter (videoconvert-ffmpeg.c) is built, linked to the edition's FFmpeg, so a camera
-# node made through the video adapter can decode its held Motion-JPEG mode for a program that takes only uncompressed video
+# node made through the video adapter can decode its held Motion-JPEG mode for a program that takes only uncompressed video.
+# On amd64 only, chosen by debian/rules from the host architecture (one source, one version for both architectures, as
+# Multi-Arch: same needs): the converter is part of the camera's node inside the 64-bit PipeWire service, and a 32-bit
+# program is a client of that node, so it needs none of it. Built on i386 too, libspa-0.2-modules:i386 depended on the
+# FFmpeg i386 libraries, and every system with PipeWire's 32-bit library installed 181 more i386 packages (REVIEW-c7).
 old = '\t\t-Dffmpeg=disabled \\\n'
 assert s.count(old) == 1
-s = s.replace(old, '\t\t-Dffmpeg=enabled \\\n')
+s = s.replace(old, '\t\t-Dffmpeg=$(SPARKY_FFMPEG) \\\n')
+anchor = 'override_dh_auto_configure:\n'
+assert s.count(anchor) == 1
+s = s.replace(anchor, '''# Row 682 (the edition): PipeWire's FFmpeg converter and plugins on amd64 only; the camera's converter runs in the
+# 64-bit service, so the i386 twins are built without FFmpeg, as Debian builds both
+ifeq ($(DEB_HOST_ARCH),amd64)
+SPARKY_FFMPEG = enabled
+else
+SPARKY_FFMPEG = disabled
+endif
+
+# the FFmpeg plugins -Dffmpeg adds (the codec nodes and the filter graph's FFmpeg plugin; the converter is inside
+# videoconvert), installed where they are built
+override_dh_install:
+\tdh_install
+ifeq ($(SPARKY_FFMPEG),enabled)
+\tdh_install -plibspa-0.2-modules --autodest usr/lib/$(DEB_HOST_MULTIARCH)/spa-0.2/ffmpeg \\
+\t\tusr/lib/$(DEB_HOST_MULTIARCH)/spa-0.2/filter-graph/libspa-filter-graph-plugin-ffmpeg.so
+endif
+
+''' + anchor)
 p.write_text(s)
 PYRULES
-python3 - source/debian/control source/debian/libspa-0.2-modules.install <<'PYCONTROL'
+python3 - source/debian/control <<'PYCONTROL'
 import pathlib, sys
 c = pathlib.Path(sys.argv[1])
 s = c.read_text()
 old = 'Build-Depends: '
 assert s.count(old) == 1
-# the edition's FFmpeg (epoch 10, deb-multimedia's numbering): Debian's older FFmpeg never satisfies these
-s = s.replace(old, old + 'libavcodec-dev (>= 10:9.1), libavfilter-dev (>= 10:9.1), libavutil-dev (>= 10:9.1), libswscale-dev (>= 10:9.1),\n               ', 1)
+# the edition's FFmpeg (epoch 10, deb-multimedia's numbering): Debian's older FFmpeg never satisfies these; amd64 only, as
+# debian/rules builds the converter (the i386 twins are built without it)
+s = s.replace(old, old + 'libavcodec-dev (>= 10:9.1) [amd64], libavfilter-dev (>= 10:9.1) [amd64], libavutil-dev (>= 10:9.1) [amd64], libswscale-dev (>= 10:9.1) [amd64],\n               ', 1)
 c.write_text(s)
-i = pathlib.Path(sys.argv[2])
-t = i.read_text()
-# the FFmpeg plugins -Dffmpeg adds: the codec nodes and the filter graph's FFmpeg plugin (the converter is inside videoconvert)
-t += 'usr/lib/*/spa-0.2/ffmpeg\nusr/lib/*/spa-0.2/filter-graph/libspa-filter-graph-plugin-ffmpeg.so\n'
-i.write_text(t)
 PYCONTROL
 TOOLKIT="$TOOLKIT" VERSION="$VERSION" python3 - source/debian/changelog <<'PY'
 import os,pathlib,sys
 sys.path.insert(0,os.environ['TOOLKIT']+'/repo')
 import reproducible
 p=pathlib.Path(sys.argv[1]);date=reproducible.rfc2822(os.environ['SOURCE_DATE_EPOCH'])
-p.write_text('pipewire ('+os.environ['VERSION']+') unstable; urgency=medium\n\n  * Preserve negotiated multiview formats in the GStreamer adapter.\n  * Keep installed JACK examples on their exact PipeWire JACK sibling.\n  * Never take a param result as the completion of a link\'s or a node\'s pending work (a frozen screencast after a renegotiation).\n  * Ship the four files both architectures share as authored (Lean Code payload preservation plan), so the second architecture installs over Debian\'s twin pair (queue row 1119).\n  * Offer the mode a camera holds first in the V4L2 source, at the rate it holds, so a program that asks for no mode gets the mode the person chose on the Camera page, or the camera\'s best mode (queue row 682).\n  * Build PipeWire\'s own FFmpeg converter against the edition\'s FFmpeg, so a camera node made through the video adapter decodes its held Motion-JPEG mode for a program that takes only uncompressed video (queue row 682).\n  * pwtest: a core limit of 1, so the tests that abort on purpose start no crash collector on the build host.\n  * The V4L2 source offers each raw format with and without a modifier also to a caller that asks for one format at a time, as the video adapter asks its follower (queue row 682).\n  * The video adapter reads its follower\'s formats again before a client negotiates, so its converter starts from the mode a camera holds, and gives the converter the list only when it changed (queue row 682).\n  * The FFmpeg video converter offers a camera\'s held mode first, as it is when compressed, then converted; the same format on both sides is copied into buffers the link allocates; converted formats carry no modifier; once the follower\'s formats are known no raw format of any size follows them (queue row 682).\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+date+'\n\n'+p.read_text())
+p.write_text('pipewire ('+os.environ['VERSION']+') unstable; urgency=medium\n\n  * Preserve negotiated multiview formats in the GStreamer adapter.\n  * Keep installed JACK examples on their exact PipeWire JACK sibling.\n  * Never take a param result as the completion of a link\'s or a node\'s pending work (a frozen screencast after a renegotiation).\n  * Ship the four files both architectures share as authored (Lean Code payload preservation plan), so the second architecture installs over Debian\'s twin pair (queue row 1119).\n  * Offer the mode a camera holds first in the V4L2 source, at the rate it holds, so a program that asks for no mode gets the mode the person chose on the Camera page, or the camera\'s best mode (queue row 682).\n  * Build PipeWire\'s own FFmpeg converter against the edition\'s FFmpeg, so a camera node made through the video adapter decodes its held Motion-JPEG mode for a program that takes only uncompressed video (queue row 682). On amd64 only: the converter runs in the camera\'s node inside the 64-bit service, so the i386 twins are built without FFmpeg, as Debian builds them, and a system with PipeWire\'s 32-bit library installs no 32-bit FFmpeg.\n  * pwtest: a core limit of 1, so the tests that abort on purpose start no crash collector on the build host.\n  * The V4L2 source offers each raw format with and without a modifier also to a caller that asks for one format at a time, as the video adapter asks its follower (queue row 682).\n  * The video adapter reads its follower\'s formats again before a client negotiates, so its converter starts from the mode a camera holds, and gives the converter the list only when it changed (queue row 682).\n  * The FFmpeg video converter offers a camera\'s held mode first, as it is when compressed, then converted; the same format on both sides is copied into buffers the link allocates; converted formats carry no modifier; once the follower\'s formats are known no raw format of any size follows them (queue row 682).\n  * The FFmpeg video converter\'s outside port asks buffers that hold the camera\'s largest frame for a compressed format (two bytes a pixel, or the follower\'s own buffer size when the other port already has its buffers), from its own format alone, as the video adapter sets it before negotiating its follower; a frame that still does not fit is dropped and said once, never passed on cut (queue row 682).\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+date+'\n\n'+p.read_text())
 PY
 cd source
 # Doxygen reads these sources for pipewire-doc (doc/Doxyfile.in, doc/meson.build): projected before the build, the
