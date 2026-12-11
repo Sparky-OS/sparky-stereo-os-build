@@ -1,0 +1,472 @@
+From db6605fe9a5234fd8bd466134248056873904428 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 18:18:12 -0300
+Subject: [PATCH 4/6] tgfclient: the 3D options' sentences in ten languages
+
+Enable 3D, Yes, No, 3D display settings... and the depth limits'
+sentences in en, pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW: the
+game's French and Spanish when chosen, else the session's language. A
+Noto Sans CJK face draws them where the game's fonts cannot, and the
+desktop's Display Settings open in a process of their own.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/libs/tgfclient/CMakeLists.txt |   3 +-
+ src/libs/tgfclient/guifont.cpp    |   9 ++
+ src/libs/tgfclient/guifont.h      |   2 +
+ src/libs/tgfclient/stereotext.cpp | 201 ++++++++++++++++++++++++++++++
+ src/libs/tgfclient/stereotext.h   | 154 +++++++++++++++++++++++
+ src/libs/tgfclient/tgfclient.h    |  24 ++++
+ 6 files changed, 392 insertions(+), 1 deletion(-)
+ create mode 100644 src/libs/tgfclient/stereotext.cpp
+ create mode 100644 src/libs/tgfclient/stereotext.h
+
+diff --git a/src/libs/tgfclient/CMakeLists.txt b/src/libs/tgfclient/CMakeLists.txt
+index eaaf061d9..979c6c9bb 100644
+--- a/src/libs/tgfclient/CMakeLists.txt
++++ b/src/libs/tgfclient/CMakeLists.txt
+@@ -29,7 +29,8 @@ SET(_SOURCES control.cpp glfeatures.cpp guibutton.cpp guifont.cpp
+             forcefeedback.cpp forcefeedback.h
+             guimenusfx.cpp guimenusfx.h
+             webserver.cpp webserver.h
+-            tgfclient_api.h translation.h)
++            tgfclient_api.h translation.h
++            stereotext.cpp stereotext.h)
+ 
+ SET(_OTHER_SOURCES guimenutest.xml)
+ 
+diff --git a/src/libs/tgfclient/guifont.cpp b/src/libs/tgfclient/guifont.cpp
+index d54acd27a..2053aed1d 100644
+--- a/src/libs/tgfclient/guifont.cpp
++++ b/src/libs/tgfclient/guifont.cpp
+@@ -148,6 +148,15 @@ GfuiFontClass::GfuiFontClass(const char *FileName, int size) :
+ 	TTF_SetFontKerning(font, 1);
+ }
+ 
++GfuiFontClass::GfuiFontClass(TTF_Font *face) :
++	font(face)
++{
++	if (!font)
++		throw std::runtime_error("GfuiFontClass: no face");
++
++	TTF_SetFontKerning(font, 1);
++}
++
+ GfuiFontClass::~GfuiFontClass()
+ {
+ 	TTF_CloseFont(font);
+diff --git a/src/libs/tgfclient/guifont.h b/src/libs/tgfclient/guifont.h
+index 20159258b..d6085bbfb 100644
+--- a/src/libs/tgfclient/guifont.h
++++ b/src/libs/tgfclient/guifont.h
+@@ -28,6 +28,8 @@ protected:
+ 
+ public:
+   GfuiFontClass(const char *font, int size);
++  // A face already opened by the caller (the font then owns it).
++  explicit GfuiFontClass(TTF_Font *face);
+   ~GfuiFontClass();
+   int drawString(int x, int y, const char* text, const float *color = nullptr)
+     const;
+diff --git a/src/libs/tgfclient/stereotext.cpp b/src/libs/tgfclient/stereotext.cpp
+new file mode 100644
+index 000000000..06945fcda
+--- /dev/null
++++ b/src/libs/tgfclient/stereotext.cpp
+@@ -0,0 +1,201 @@
++/***************************************************************************
++
++    file                 : stereotext.cpp
++    created              : 2026-12-11
++    copyright            : (C) 2026 Daniel Campos Ramos
++
++ ***************************************************************************/
++
++/***************************************************************************
++ *                                                                         *
++ *   This program is free software; you can redistribute it and/or modify  *
++ *   it under the terms of the GNU General Public License as published by  *
++ *   the Free Software Foundation; either version 2 of the License, or     *
++ *   (at your option) any later version.                                   *
++ *                                                                         *
++ ***************************************************************************/
++
++/** @file
++    The 3D options' sentences in the person's language, a face that draws them when the game's fonts
++    cannot (Chinese, Japanese and Korean), and the desktop's Display Settings opened from the game.
++*/
++
++#include <map>
++#include <string>
++
++#ifndef _WIN32
++#include <spawn.h>
++#include <sys/wait.h>
++#include <unistd.h>
++extern char **environ;
++#endif
++
++#include "tgfclient.h"
++#include "gui.h"
++#include "guifont.h"
++#include "stereotext.h"
++
++static int gfStereoLanguageIndex = -1;
++
++int GfStereoLanguage(void)
++{
++	if (gfStereoLanguageIndex < 0)
++	{
++		void *param = GfParmReadFileLocal("config/language" PARAMEXT, GFPARM_RMODE_STD);
++		const char *game = param ? GfParmGetStr(param, "Language", "language", nullptr) : nullptr;
++		gfStereoLanguageIndex = gfStereoFindLanguage(game);
++		if (param)
++			GfParmReleaseHandle(param);
++	}
++	return gfStereoLanguageIndex;
++}
++
++const char *GfStereoText(int id)
++{
++	if (id < 0 || id >= GF_STEREO_T_COUNT)
++		return "";
++	return gfStereoTexts[GfStereoLanguage()][id];
++}
++
++/* Noto Sans CJK Bold (fonts-noto-cjk), the face of the language's region, at the height of the font it
++   stands in for; one per height. */
++static GfuiFontClass *gfStereoCJKFont(int height)
++{
++	static std::map<int, GfuiFontClass *> fonts;
++	std::map<int, GfuiFontClass *>::iterator found = fonts.find(height);
++	if (found != fonts.end())
++		return found->second;
++
++	static const char *files[] = {
++		"/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
++		"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"};
++	const std::string family = std::string("Noto Sans CJK ") + gfStereoCJKFace(GfStereoLanguage());
++	GfuiFontClass *font = nullptr;
++	for (unsigned f = 0; f < sizeof(files) / sizeof(files[0]) && !font; f++)
++	{
++		for (long index = 0; index < 16 && !font; index++)
++		{
++			TTF_Font *probe = TTF_OpenFontIndex(files[f], height, index);
++			if (!probe)
++				break;
++			const char *name = TTF_FontFaceFamilyName(probe);
++			if (!name || family != name)
++			{
++				TTF_CloseFont(probe);
++				continue;
++			}
++			// The same line height as the game's font.
++			const int probeHeight = TTF_FontHeight(probe);
++			TTF_CloseFont(probe);
++			const int size = probeHeight > 0 ? height * height / probeHeight : height;
++			TTF_Font *face = TTF_OpenFontIndex(files[f], size > 0 ? size : height, index);
++			if (face)
++				font = new GfuiFontClass(face);
++		}
++	}
++	if (!font)
++		GfLogError("3D options: no %s face in %s to draw the sentences of this language\n",
++				   family.c_str(), files[0]);
++	fonts[height] = font;
++	return font;
++}
++
++const char *GfStereoCJKFontFile(int *index)
++{
++	if (!gfStereoLanguageIsCJK(GfStereoLanguage()))
++		return nullptr;
++
++	static const char *files[] = {
++		"/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
++		"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"};
++	const std::string family = std::string("Noto Sans CJK ") + gfStereoCJKFace(GfStereoLanguage());
++	for (unsigned f = 0; f < sizeof(files) / sizeof(files[0]); f++)
++	{
++		for (long i = 0; i < 16; i++)
++		{
++			TTF_Font *probe = TTF_OpenFontIndex(files[f], 12, i);
++			if (!probe)
++				break;
++			const char *name = TTF_FontFaceFamilyName(probe);
++			const bool match = name && family == name;
++			TTF_CloseFont(probe);
++			if (match)
++			{
++				*index = (int)i;
++				return files[f];
++			}
++		}
++	}
++	GfLogError("3D options: no %s face in %s to draw the sentences of this language\n",
++			   family.c_str(), files[0]);
++	return nullptr;
++}
++
++void GfuiStereoUseFont(void *scr, int id)
++{
++	if (!gfStereoLanguageIsCJK(GfStereoLanguage()))
++		return;
++
++	tGfuiObject *object = gfuiGetObject(scr, id);
++	if (!object)
++		return;
++
++	tGfuiLabel *label = nullptr;
++	switch (object->widget)
++	{
++		case GFUI_LABEL: label = &object->u.label; break;
++		case GFUI_BUTTON: label = &object->u.button.label; break;
++		case GFUI_COMBOBOX: label = &object->u.combobox.label; break;
++		default: return;
++	}
++	if (!label->font)
++		return;
++	GfuiFontClass *cjk = gfStereoCJKFont(label->font->getHeight());
++	if (cjk)
++		label->font = cjk;
++}
++
++bool GfStereoOpenDisplaySettings(void)
++{
++#ifndef _WIN32
++	// "3D display settings...": the desktop's Display Settings, where the screen's 3D modes and depth are,
++	// in a process of its own (two forks, so no child is left for the game to wait for).
++	static const char *programs[] = {"systemsettings", "kcmshell6"};
++	for (unsigned p = 0; p < sizeof(programs) / sizeof(programs[0]); p++)
++	{
++		char *argv[] = {(char *)programs[p], (char *)"kcm_kscreen", nullptr};
++		int fds[2], started = 0;
++		if (pipe(fds))
++			return false;
++		pid_t child = fork();
++		if (child < 0)
++		{
++			close(fds[0]);
++			close(fds[1]);
++			return false;
++		}
++		if (child == 0)
++		{
++			pid_t grandchild;
++			close(fds[0]);
++			setsid();
++			int ok = posix_spawnp(&grandchild, programs[p], nullptr, nullptr, argv, environ) == 0;
++			if (write(fds[1], &ok, sizeof(ok)) != sizeof(ok))
++				_exit(1);
++			_exit(0);
++		}
++		close(fds[1]);
++		if (read(fds[0], &started, sizeof(started)) != sizeof(started))
++			started = 0;
++		close(fds[0]);
++		waitpid(child, nullptr, 0);
++		if (started)
++		{
++			GfLogInfo("3D options: opened %s kcm_kscreen\n", programs[p]);
++			return true;
++		}
++	}
++	GfLogError("3D options: neither systemsettings nor kcmshell6 could be started\n");
++#endif
++	return false;
++}
+diff --git a/src/libs/tgfclient/stereotext.h b/src/libs/tgfclient/stereotext.h
+new file mode 100644
+index 000000000..aa7d60196
+--- /dev/null
++++ b/src/libs/tgfclient/stereotext.h
+@@ -0,0 +1,154 @@
++/***************************************************************************
++
++    file                 : stereotext.h
++    created              : 2026-12-11
++    copyright            : (C) 2026 Daniel Campos Ramos
++
++ ***************************************************************************/
++
++/***************************************************************************
++ *                                                                         *
++ *   This program is free software; you can redistribute it and/or modify  *
++ *   it under the terms of the GNU General Public License as published by  *
++ *   the Free Software Foundation; either version 2 of the License, or     *
++ *   (at your option) any later version.                                   *
++ *                                                                         *
++ ***************************************************************************/
++
++/** @file
++    The sentences of the 3D options and of the depth limits, in the ten languages of Sparky Stereo OS.
++    "Enable 3D" is the stereo layer's wording; the display settings and the depth limits are the
++    wording the edition's other stereo programs use (TORCS, DreamChess, KiCad, GRASS).
++*/
++
++#ifndef _STEREOTEXT_H_
++#define _STEREOTEXT_H_
++
++#include <stdlib.h>
++#include <string.h>
++
++#include <tgfclient.h>
++
++/* One table for the game and its modules: each that includes this file has its own copy, so a module
++   needs no new symbol of libtgfclient for it. */
++static const char *gfStereoLanguages[] = {"en", "pl", "pt_BR", "fr", "de", "es", "ja", "ko", "zh_CN", "zh_TW"};
++#define GF_STEREO_LANGUAGES ((int)(sizeof(gfStereoLanguages) / sizeof(gfStereoLanguages[0])))
++#define GF_STEREO_LANGUAGE_EN 0
++#define GF_STEREO_LANGUAGE_FR 3
++#define GF_STEREO_LANGUAGE_ES 5
++
++static const char *gfStereoTexts[GF_STEREO_LANGUAGES][GF_STEREO_T_COUNT] = {
++	{"Enable 3D", "Yes", "No", "3D display settings...", "Display Settings could not be opened.",
++	 "3D depth: this desktop offers no depth limits, so both eyes show the same picture",
++	 "3D depth: the desktop has not delivered the depth limits yet, both eyes show the same picture for now",
++	 "3D depth: this window cannot read the desktop's depth limits, so both eyes show the same picture"},
++	{"Włącz 3D", "Tak", "Nie", "Ustawienia wyświetlacza 3D...", "Nie udało się otworzyć ustawień wyświetlacza.",
++	 "Głębia 3D: ten pulpit nie podaje limitów głębi, więc oba oczy widzą ten sam obraz",
++	 "Głębia 3D: pulpit nie przekazał jeszcze limitów głębi, na razie oba oczy widzą ten sam obraz",
++	 "Głębia 3D: to okno nie może odczytać limitów głębi pulpitu, więc oba oczy widzą ten sam obraz"},
++	{"Ativar 3D", "Sim", "Não", "Configurações da tela 3D...", "Não foi possível abrir as Configurações de tela.",
++	 "Profundidade 3D: este desktop não oferece limites de profundidade, então os dois olhos veem a mesma imagem",
++	 "Profundidade 3D: o desktop ainda não entregou os limites de profundidade, por enquanto os dois olhos veem a mesma imagem",
++	 "Profundidade 3D: esta janela não consegue ler os limites de profundidade do desktop, então os dois olhos veem a mesma imagem"},
++	{"Activer la 3D", "Oui", "Non", "Réglages de l'écran 3D...", "Impossible d'ouvrir les Réglages de l'écran.",
++	 "Profondeur 3D : ce bureau n'offre pas de limites de profondeur, les deux yeux voient donc la même image",
++	 "Profondeur 3D : le bureau n'a pas encore transmis les limites de profondeur, les deux yeux voient la même image pour l'instant",
++	 "Profondeur 3D : cette fenêtre ne peut pas lire les limites de profondeur du bureau, les deux yeux voient donc la même image"},
++	{"3D aktivieren", "Ja", "Nein", "3D-Anzeigeeinstellungen ...", "Die Anzeigeeinstellungen konnten nicht geöffnet werden.",
++	 "3D-Tiefe: Dieser Desktop bietet keine Tiefengrenzen, deshalb sehen beide Augen dasselbe Bild",
++	 "3D-Tiefe: Der Desktop hat die Tiefengrenzen noch nicht geliefert, beide Augen sehen vorerst dasselbe Bild",
++	 "3D-Tiefe: Dieses Fenster kann die Tiefengrenzen des Desktops nicht lesen, deshalb sehen beide Augen dasselbe Bild"},
++	{"Activar 3D", "Sí", "No", "Ajustes de la pantalla 3D...", "No se pudieron abrir los Ajustes de pantalla.",
++	 "Profundidad 3D: este escritorio no ofrece límites de profundidad, así que los dos ojos ven la misma imagen",
++	 "Profundidad 3D: el escritorio aún no ha entregado los límites de profundidad, por ahora los dos ojos ven la misma imagen",
++	 "Profundidad 3D: esta ventana no puede leer los límites de profundidad del escritorio, así que los dos ojos ven la misma imagen"},
++	{"3D を有効にする", "はい", "いいえ", "3D ディスプレイの設定...", "ディスプレイ設定を開けませんでした。",
++	 "3D奥行き: このデスクトップは奥行きの上限を提供しないため、両目に同じ画像を表示します",
++	 "3D奥行き: デスクトップがまだ奥行きの上限を渡していないため、今は両目に同じ画像を表示します",
++	 "3D奥行き: このウィンドウはデスクトップの奥行きの上限を読み取れないため、両目に同じ画像を表示します"},
++	{"3D 사용", "예", "아니요", "3D 디스플레이 설정...", "디스플레이 설정을 열 수 없습니다.",
++	 "3D 깊이: 이 데스크톱은 깊이 한계를 제공하지 않아 두 눈에 같은 화면을 보여 줍니다",
++	 "3D 깊이: 데스크톱이 아직 깊이 한계를 전달하지 않아 지금은 두 눈에 같은 화면을 보여 줍니다",
++	 "3D 깊이: 이 창은 데스크톱의 깊이 한계를 읽을 수 없어 두 눈에 같은 화면을 보여 줍니다"},
++	{"启用 3D", "是", "否", "3D 显示设置...", "无法打开显示设置。",
++	 "3D 深度：此桌面未提供深度限制，因此两眼显示相同的画面",
++	 "3D 深度：桌面尚未提供深度限制，暂时两眼显示相同的画面",
++	 "3D 深度：此窗口无法读取桌面的深度限制，因此两眼显示相同的画面"},
++	{"啟用 3D", "是", "否", "3D 顯示設定...", "無法開啟顯示設定。",
++	 "3D 深度：此桌面未提供深度限制，因此兩眼顯示相同的畫面",
++	 "3D 深度：桌面尚未提供深度限制，暫時兩眼顯示相同的畫面",
++	 "3D 深度：此視窗無法讀取桌面的深度限制，因此兩眼顯示相同的畫面"},
++};
++
++/* The session's language: the first entry of LANGUAGE, then LC_ALL, LC_MESSAGES and LANG; for each the whole
++   language and territory, then the bare language, then English (the edition's lookup order). */
++static inline int
++gfStereoSessionLanguage(void)
++{
++	const char *names[] = {getenv("LANGUAGE"), getenv("LC_ALL"), getenv("LC_MESSAGES"), getenv("LANG")};
++	for (unsigned n = 0; n < sizeof(names) / sizeof(names[0]); n++) {
++		const char *name = names[n];
++		if (name == NULL || name[0] == '\0' || !strcmp(name, "C") || !strncmp(name, "C.", 2) || !strcmp(name, "POSIX")) {
++			continue;
++		}
++		char tag[16];
++		size_t len = strcspn(name, ":.@");
++		if (len == 0 || len >= sizeof(tag)) {
++			continue;
++		}
++		memcpy(tag, name, len);
++		tag[len] = '\0';
++		for (int i = 0; i < GF_STEREO_LANGUAGES; i++) {
++			if (!strcmp(tag, gfStereoLanguages[i])) {
++				return i;
++			}
++		}
++		size_t bare = strcspn(tag, "_");
++		for (int i = 0; i < GF_STEREO_LANGUAGES; i++) {
++			if (strlen(gfStereoLanguages[i]) >= bare && !strncmp(tag, gfStereoLanguages[i], bare)
++			    && (gfStereoLanguages[i][bare] == '\0' || gfStereoLanguages[i][bare] == '_')) {
++				return i;
++			}
++		}
++		return GF_STEREO_LANGUAGE_EN;
++	}
++	return GF_STEREO_LANGUAGE_EN;
++}
++
++/* The person's language for these sentences. The game has a language of its own (Options, Language, kept in
++   config/language.xml with the game's codes): French and Spanish are among the edition's ten, so they are
++   taken; English chosen in the game is English. Any other choice of the game, or none, takes the session's
++   language, as the edition's other programs do. */
++static inline int
++gfStereoFindLanguage(const char *gameLanguage)
++{
++	if (gameLanguage != NULL) {
++		if (!strcmp(gameLanguage, "fra")) {
++			return GF_STEREO_LANGUAGE_FR;
++		}
++		if (!strcmp(gameLanguage, "spa")) {
++			return GF_STEREO_LANGUAGE_ES;
++		}
++		if (!strcmp(gameLanguage, "eng")) {
++			return GF_STEREO_LANGUAGE_EN;
++		}
++	}
++	return gfStereoSessionLanguage();
++}
++
++/* True for the languages whose sentences need a CJK face (the game's fonts hold Latin and Cyrillic only). */
++static inline bool
++gfStereoLanguageIsCJK(int language)
++{
++	return language >= 6;
++}
++
++/* The face of Noto Sans CJK (fonts-noto-cjk) that draws the language in its own regional forms. */
++static inline const char *
++gfStereoCJKFace(int language)
++{
++	static const char *faces[] = {"JP", "KR", "SC", "TC"};
++	return language >= 6 && language < GF_STEREO_LANGUAGES ? faces[language - 6] : "JP";
++}
++
++#endif /* _STEREOTEXT_H_ */
+diff --git a/src/libs/tgfclient/tgfclient.h b/src/libs/tgfclient/tgfclient.h
+index 19ef4f4f7..caeeadbd8 100644
+--- a/src/libs/tgfclient/tgfclient.h
++++ b/src/libs/tgfclient/tgfclient.h
+@@ -72,6 +72,30 @@ TGFCLIENT_API SDL_Window* GfScrGetMainWindow();//{return GfuiWindow;};
+ TGFCLIENT_API bool GfScrInit(int nWinWidth = -1, int nWinHeight = -1, int nFullScreen = -1);
+ TGFCLIENT_API void GfScrShutdown(void);
+ TGFCLIENT_API void GfScrGetSize(int *scrW, int *scrH, int *viewW, int *viewH);
++
++/* The sentences of the 3D options and of the depth limits (stereotext.h has them in ten languages). */
++enum {
++	GF_STEREO_T_ENABLE_3D,
++	GF_STEREO_T_YES,
++	GF_STEREO_T_NO,
++	GF_STEREO_T_DISPLAY_SETTINGS,
++	GF_STEREO_T_DISPLAY_SETTINGS_FAILED,
++	GF_STEREO_T_LIMITS_NOT_OFFERED,
++	GF_STEREO_T_LIMITS_NOT_DELIVERED,
++	GF_STEREO_T_LIMITS_UNREADABLE,
++	GF_STEREO_T_COUNT
++};
++
++/* The 3D options: their sentences in the person's language (UTF-8, ids GF_STEREO_T_* above),
++   the face that draws them where the game's fonts cannot (applied to a label, button or combo box),
++   and the desktop's Display Settings, true when they were started. */
++TGFCLIENT_API int GfStereoLanguage(void);
++TGFCLIENT_API const char *GfStereoText(int id);
++TGFCLIENT_API void GfuiStereoUseFont(void *scr, int id);
++TGFCLIENT_API bool GfStereoOpenDisplaySettings(void);
++/* The Noto Sans CJK file and face index for the person's language when it is Chinese, Japanese or
++   Korean (the game's fonts cannot draw it), else NULL. */
++TGFCLIENT_API const char *GfStereoCJKFontFile(int *index);
+ TGFCLIENT_API bool GfScrToggleFullScreen();
+ TGFCLIENT_API unsigned char* GfScrCaptureAsImage(int* viewW, int *viewH);
+ TGFCLIENT_API int GfScrCaptureAsPNG(const char *filename);

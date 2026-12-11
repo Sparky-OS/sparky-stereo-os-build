@@ -1,0 +1,65 @@
+Source: speed-dreams
+Section: games
+Priority: optional
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Build-Depends:
+    debhelper-compat (= 13),
+    cmake,
+    ninja-build,
+    pkgconf,
+    libopenscenegraph-dev,
+    libplib-dev,
+    libsdl2-dev,
+    libsdl2-mixer-dev,
+    libsdl2-ttf-dev,
+    libutf8proc-dev,
+    libopenal-dev,
+    libogg-dev,
+    libvorbis-dev,
+    libenet-dev,
+    libexpat1-dev,
+    libcurl4-gnutls-dev,
+    libpng-dev,
+    libjpeg-dev,
+    zlib1g-dev,
+    libcjson-dev,
+    libminizip-dev,
+    librhash-dev,
+    libsqlite3-dev,
+    libgl-dev,
+    libglu1-mesa-dev,
+    libstereo-declare-dev (>= 1.12.2)
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+Homepage: https://sparkylinux.org
+Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
+
+Package: speed-dreams
+Architecture: any
+Depends:
+    ${shlibs:Depends},
+    ${misc:Depends},
+    speed-dreams-data (= ${source:Version}),
+    fonts-noto-cjk
+Description: open motorsport simulator, in stereo 3D
+ Speed Dreams is a free and open source motorsport simulator, a fork of TORCS,
+ with realistic physics, cars and tracks, human and robot drivers.
+ .
+ This build starts in stereo 3D: "Enable 3D" in Options, Display is on by
+ default and is its off switch. The race is drawn for two eyes by
+ OpenSceneGraph and handed to the desktop as a declared pair, its depth fitted
+ to the depth limits set in the desktop's 3D settings; the HUD and the mirror
+ are the same picture in both eyes. On a screen with no 3D mode it shows one
+ view. A new account starts at the screen's current mode, full screen.
+
+Package: speed-dreams-data
+Architecture: all
+Multi-Arch: foreign
+Depends:
+    ${misc:Depends}
+Description: open motorsport simulator, in stereo 3D (data)
+ Speed Dreams is a free and open source motorsport simulator, a fork of TORCS.
+ .
+ This package holds the game's base data as upstream's data repository has
+ it: a car, a track, the robot drivers' setups, menus, fonts, music and
+ sounds.

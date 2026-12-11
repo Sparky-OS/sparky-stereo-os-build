@@ -1,0 +1,30 @@
+#!/usr/bin/make -f
+# Speed Dreams from upstream's main with its data and FreeSOLID (in-tree build), the edition's stereo patches.
+
+include /usr/share/dpkg/architecture.mk
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+GAMELIB := usr/lib/$(DEB_HOST_MULTIARCH)/games/speed-dreams-2/lib
+
+%:
+	dh $@ --buildsystem=cmake+ninja
+
+# The track editor (Java) is not built. FreeSOLID is always the bundled submodule (an installed libsolid must
+# not silently become an undeclared dependency); CMake 4 needs the policy floor for FreeSOLID's old minimum.
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DOPTION_TRACKEDITOR=OFF \
+		-DCMAKE_DISABLE_FIND_PACKAGE_SOLID=ON \
+		-DCMAKE_POLICY_VERSION_MINIMUM=3.5
+
+execute_after_dh_auto_install:
+	# FreeSOLID's unversioned libraries go to the game's own folder, which every RUNPATH of the game names;
+	# its headers and CMake files are not shipped (a private copy, not a library of the system).
+	mv debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/libsolid.so debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/libbroad.so \
+		debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/libmoto.so debian/tmp/$(GAMELIB)/
+	rm -rf debian/tmp/usr/include/3D debian/tmp/usr/include/SOLID debian/tmp/usr/lib/$(DEB_HOST_MULTIARCH)/cmake/SOLID
+	# The menu entry names the installed icon: an in-tree build writes the source tree's path there.
+	sed -i 's|^Icon=.*|Icon=/usr/share/games/speed-dreams-2/data/icons/icon.png|' \
+		debian/tmp/usr/share/applications/speed-dreams.desktop
+	grep -qx 'Icon=/usr/share/games/speed-dreams-2/data/icons/icon.png' debian/tmp/usr/share/applications/speed-dreams.desktop
+	test -f debian/tmp/usr/share/games/speed-dreams-2/data/icons/icon.png

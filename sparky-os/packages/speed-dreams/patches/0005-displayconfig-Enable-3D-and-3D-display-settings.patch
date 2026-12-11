@@ -1,0 +1,172 @@
+From be313595a854eb7cc9f5230f31c0a3023d23afdf Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 18:18:12 -0300
+Subject: [PATCH 5/6] displayconfig: Enable 3D and 3D display settings
+
+Enable 3D (Yes by default) is kept in screen.xml and applied by the
+restart Apply already does. 3D display settings... opens the desktop's
+Display Settings and says on the page when they cannot be opened. With
+no size saved the page shows the screen's mode, full screen.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ .../legacymenu/confscreens/displayconfig.cpp  | 65 +++++++++++++++++--
+ .../legacymenu/confscreens/displayconfig.h    |  8 +++
+ 2 files changed, 69 insertions(+), 4 deletions(-)
+
+diff --git a/src/modules/userinterface/legacymenu/confscreens/displayconfig.cpp b/src/modules/userinterface/legacymenu/confscreens/displayconfig.cpp
+index 8ac3a8ab7..0995fd447 100644
+--- a/src/modules/userinterface/legacymenu/confscreens/displayconfig.cpp
++++ b/src/modules/userinterface/legacymenu/confscreens/displayconfig.cpp
+@@ -145,6 +145,23 @@ void DisplayMenu::onChangeMenuDisplay(tComboBoxInfo *pInfo)
+ 	pMenu->setMenuDisplay(pInfo->nPos);
+ }
+ 
++// "Enable 3D": Yes (index 0) or No (index 1).
++void DisplayMenu::onChangeStereo(tComboBoxInfo *pInfo)
++{
++	DisplayMenu* pMenu = static_cast<DisplayMenu*>(pInfo->userData);
++
++	pMenu->_bStereo = pInfo->nPos == 0;
++}
++
++// "3D display settings...": the desktop's Display Settings; said on the page when they cannot be opened.
++void DisplayMenu::onDisplaySettings(void *pDisplayMenu)
++{
++	DisplayMenu* pMenu = static_cast<DisplayMenu*>(pDisplayMenu);
++
++	GfuiLabelSetText(pMenu->getMenuHandle(), pMenu->_nStereoMessageId,
++					 GfStereoOpenDisplaySettings() ? "" : GfStereoText(GF_STEREO_T_DISPLAY_SETTINGS_FAILED));
++}
++
+ void DisplayMenu::onChangeMaxRefreshRate(tComboBoxInfo *pInfo)
+ {
+  	// Get the DisplayMenu instance from call-back user data.
+@@ -192,7 +209,8 @@ bool DisplayMenu::restartNeeded()
+ 						|| (_nScreenWidth !=_nOriginalScreenWidth)
+ 						|| (_nScreenHeight != _nOriginalScreenHeight)
+ 						|| (_nOriginalMenuDisplay != _nMenuDisplay))
+-						|| (_nOriginalMaxRefreshRate != _nMaxRefreshRate);
++						|| (_nOriginalMaxRefreshRate != _nMaxRefreshRate)
++						|| (_bOriginalStereo != _bStereo);
+ 
+ 	if(GfScrUsingResizableWindow() && (_eDisplayMode == eResizable))
+ 		needRestart = false;
+@@ -262,6 +280,9 @@ void DisplayMenu::updateControls()
+ 			break;
+ 		}
+ 	GfuiComboboxSetSelectedIndex(getMenuHandle(), nControlId, nMaxRefRateIndex);
++
++	GfuiComboboxSetSelectedIndex(getMenuHandle(), _nStereoComboId, _bStereo ? 0 : 1);
++	GfuiLabelSetText(getMenuHandle(), _nStereoMessageId, "");
+ }
+ 
+ void DisplayMenu::loadSettings()
+@@ -276,14 +297,28 @@ void DisplayMenu::loadSettings()
+ 		GfParmExistsSection(hScrConfParams, GFSCR_SECT_INTESTPROPS)
+ 		? GFSCR_SECT_INTESTPROPS : GFSCR_SECT_VALIDPROPS;
+ 
++	// With no size saved, the game runs at the screen's current mode, full screen: show that.
++	const bool bSizeSaved = GfParmExistsParam(hScrConfParams, pszScrPropSec, GFSCR_ATT_WIN_X)
++		|| GfParmExistsParam(hScrConfParams, pszScrPropSec, GFSCR_ATT_WIN_Y);
++	int nCurrentWidth = 800, nCurrentHeight = 600;
++	if (!bSizeSaved)
++	{
++		int nScrW, nScrH;
++		GfScrGetSize(&nScrW, &nScrH, &nCurrentWidth, &nCurrentHeight);
++	}
++
+ 	// Display mode : Full-screen or Windowed.
+ 	const char *pszFullScreen =
+-		GfParmGetStr(hScrConfParams, pszScrPropSec, GFSCR_ATT_FSCR, GFSCR_VAL_NO);
++		GfParmGetStr(hScrConfParams, pszScrPropSec, GFSCR_ATT_FSCR, bSizeSaved ? GFSCR_VAL_NO : GFSCR_VAL_YES);
+ 	_eOriginalDisplayMode = _eDisplayMode = strcmp(pszFullScreen, GFSCR_VAL_YES) ? eWindowed : eFullScreen;
+ 
+ 	// Screen / window size.
+-	_nOriginalScreenWidth =_nScreenWidth = (int)GfParmGetNum(hScrConfParams, pszScrPropSec, GFSCR_ATT_WIN_X, NULL, 800);
+-	_nOriginalScreenHeight = _nScreenHeight = (int)GfParmGetNum(hScrConfParams, pszScrPropSec, GFSCR_ATT_WIN_Y, NULL, 600);
++	_nOriginalScreenWidth =_nScreenWidth = (int)GfParmGetNum(hScrConfParams, pszScrPropSec, GFSCR_ATT_WIN_X, NULL, nCurrentWidth);
++	_nOriginalScreenHeight = _nScreenHeight = (int)GfParmGetNum(hScrConfParams, pszScrPropSec, GFSCR_ATT_WIN_Y, NULL, nCurrentHeight);
++
++	// "Enable 3D" (yes unless the person chose no).
++	_bOriginalStereo = _bStereo =
++		!strcmp(GfParmGetStr(hScrConfParams, pszScrPropSec, GFSCR_ATT_STEREOVISION, GFSCR_VAL_YES), GFSCR_VAL_YES);
+ 
+ 
+ 	_nOriginalMenuDisplay = _nMenuDisplay = (int)GfParmGetNum(hScrConfParams, pszScrPropSec, GFSCR_ATT_STARTUPDISPLAY, NULL, 0);
+@@ -322,6 +357,9 @@ void DisplayMenu::storeSettings() const
+ 		(_eDisplayMode == eFullScreen) ? GFSCR_VAL_YES : GFSCR_VAL_NO;
+ 	GfParmSetStr(hScrConfParams, GFSCR_SECT_INTESTPROPS, GFSCR_ATT_FSCR, pszDisplMode);
+ 
++	GfParmSetStr(hScrConfParams, GFSCR_SECT_INTESTPROPS, GFSCR_ATT_STEREOVISION,
++				 _bStereo ? GFSCR_VAL_YES : GFSCR_VAL_NO);
++
+ 	// Write and release screen config params file.
+ 	GfParmWriteFile(NULL, hScrConfParams, "Screen");
+ 	GfParmReleaseHandle(hScrConfParams);
+@@ -420,6 +458,9 @@ void DisplayMenu::storeWindowSettings() const
+ 	void* hScrConfParams = GfParmReadFileLocal(GFSCR_CONF_FILE, GFPARM_RMODE_STD | GFPARM_RMODE_CREAT);
+ 
+ 	GfParmSetNum(hScrConfParams, GFSCR_SECT_VALIDPROPS, GFSCR_ATT_MAXREFRESH, NULL, _nMaxRefreshRate);
++	if (_eDisplayMode == eResizable)
++		GfParmSetStr(hScrConfParams, GFSCR_SECT_VALIDPROPS, GFSCR_ATT_STEREOVISION,
++					 _bStereo ? GFSCR_VAL_YES : GFSCR_VAL_NO);
+ 
+ 	if(_eDisplayMode == eResizable)
+ 		GfParmSetStr(hScrConfParams, GFSCR_SECT_WINDOWPROPS, GFSCR_ATT_RESIZABLE, GFSCR_VAL_YES);
+@@ -587,6 +628,8 @@ DisplayMenu::DisplayMenu()
+ 	_nOriginalMenuDisplay = 0;
+ 	_eOriginalDisplayMode = eWindowed;
+ 	_nMaxRefreshRate = 50;
++	_bStereo = _bOriginalStereo = true;
++	_nStereoComboId = _nStereoMessageId = -1;
+ }
+ 
+ bool DisplayMenu::initialize(void *pPreviousMenu)
+@@ -654,6 +697,20 @@ bool DisplayMenu::initialize(void *pPreviousMenu)
+ 	for (int index = 0; index < NbSpansplitValues; index++)
+ 		GfuiComboboxAddText(getMenuHandle(), nSpanSplitsComboId, SpansplitValues[index]);
+ 
++	// The 3D options: "Enable 3D" and "3D display settings..." (the edition's wording, in the person's language).
++	const int nStereoLabelId = createLabelControl("Stereo3DLabel");
++	GfuiLabelSetText(getMenuHandle(), nStereoLabelId, GfStereoText(GF_STEREO_T_ENABLE_3D));
++	GfuiStereoUseFont(getMenuHandle(), nStereoLabelId);
++	_nStereoComboId = createComboboxControl("Stereo3DCombo", this, onChangeStereo);
++	GfuiComboboxAddText(getMenuHandle(), _nStereoComboId, GfStereoText(GF_STEREO_T_YES));
++	GfuiComboboxAddText(getMenuHandle(), _nStereoComboId, GfStereoText(GF_STEREO_T_NO));
++	GfuiStereoUseFont(getMenuHandle(), _nStereoComboId);
++	const int nStereoButtonId = createTextButtonControl("Stereo3DSettingsButton", this, onDisplaySettings, NULL, NULL, NULL);
++	GfuiButtonSetText(getMenuHandle(), nStereoButtonId, GfStereoText(GF_STEREO_T_DISPLAY_SETTINGS));
++	GfuiStereoUseFont(getMenuHandle(), nStereoButtonId);
++	_nStereoMessageId = createLabelControl("Stereo3DMessage");
++	GfuiStereoUseFont(getMenuHandle(), _nStereoMessageId);
++
+ 	_nBezelCompID = createEditControl("bezelcompedit", this, NULL, onChangeBezelComp);
+ 	_nScreenDistId = createEditControl("screendistedit", this, NULL, onChangeScreenDist);
+ 	_nArcRatioID = createEditControl("arcratioedit", this, NULL, onChangeArcRatio);
+diff --git a/src/modules/userinterface/legacymenu/confscreens/displayconfig.h b/src/modules/userinterface/legacymenu/confscreens/displayconfig.h
+index af7043167..06bbc0a2b 100644
+--- a/src/modules/userinterface/legacymenu/confscreens/displayconfig.h
++++ b/src/modules/userinterface/legacymenu/confscreens/displayconfig.h
+@@ -72,6 +72,8 @@ protected:
+ 	static void onChangeArcRatio(void *pDisplayMenu);
+ 	static void onChangeMenuDisplay(tComboBoxInfo *pInfo);
+ 	static void onChangeMaxRefreshRate(tComboBoxInfo *pInfo);
++	static void onChangeStereo(tComboBoxInfo *pInfo);
++	static void onDisplaySettings(void *pDisplayMenu);
+ 
+ 	static void onAccept(void *pDisplayMenu);
+ 	static void onCancel(void *pDisplayMenu);
+@@ -109,6 +111,12 @@ private:
+ 	//! Currently selected max. refresh rate (Hz).
+ 	int	_nMaxRefreshRate;
+ 	int _nOriginalMaxRefreshRate;
++
++	//! "Enable 3D": the game asks for a stereo drawable (yes unless the person chose no).
++	bool _bStereo;
++	bool _bOriginalStereo;
++	int _nStereoComboId;
++	int _nStereoMessageId;
+ };
+ 
+ extern void* DisplayMenuInit(void* pPreviousMenu);

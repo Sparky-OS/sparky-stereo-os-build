@@ -1,0 +1,651 @@
+From cc3869abe53b1db05f7bf8604742fecc58ea0bc7 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 18:18:12 -0300
+Subject: [PATCH 6/6] osggraph: the race in two eyes fitted to the depth limits
+
+When the window has a stereo drawable, OpenSceneGraph draws its
+quad-buffer pair with parallel cameras. The eye separation and the
+screen plane come each frame from the person's depth limits (read
+through libstereo-declare) and the depth of the frame drawn: the nearest
+pixel on the popped limit, the farthest or the sky on the sunk limit.
+The HUD is drawn once for both eyes; the rear-view mirror is the same in
+both. Limits not offered, not delivered or unreadable are said on the
+picture for eight seconds.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ src/modules/graphic/osggraph/CMakeLists.txt   |   8 +
+ .../graphic/osggraph/Viewer/OsgScreens.cpp    |   5 +
+ .../graphic/osggraph/Viewer/OsgScreens.h      |   4 +
+ .../graphic/osggraph/Viewer/OsgStereo.cpp     | 413 ++++++++++++++++++
+ .../graphic/osggraph/Viewer/OsgStereo.h       |  63 +++
+ .../osggraph/Viewer/OsgStereoLimits.cpp       |  54 +++
+ 6 files changed, 547 insertions(+)
+ create mode 100644 src/modules/graphic/osggraph/Viewer/OsgStereo.cpp
+ create mode 100644 src/modules/graphic/osggraph/Viewer/OsgStereo.h
+ create mode 100644 src/modules/graphic/osggraph/Viewer/OsgStereoLimits.cpp
+
+diff --git a/src/modules/graphic/osggraph/CMakeLists.txt b/src/modules/graphic/osggraph/CMakeLists.txt
+index d1dc2e3c8..ed87ce642 100644
+--- a/src/modules/graphic/osggraph/CMakeLists.txt
++++ b/src/modules/graphic/osggraph/CMakeLists.txt
+@@ -33,6 +33,7 @@ SET(OSGGRAPH_HEADERS Utils/OsgVectorArrayAdapter.h
+                      Viewer/OsgHUD.h
+                      Viewer/OsgDebugHUD.h
+                      Viewer/OsgGraphicsWindow.h
++                     Viewer/OsgStereo.h
+ 
+                      Car/OsgCar.h
+                      Car/OsgCarLight.h
+@@ -75,6 +76,8 @@ SET(OSGGRAPH_SOURCES Utils/OsgLightTransform.cpp
+                      Viewer/OsgHUD.cpp
+                      Viewer/OsgDebugHUD.cpp
+                      Viewer/OsgGraphicsWindow.cpp
++                     Viewer/OsgStereo.cpp
++                     Viewer/OsgStereoLimits.cpp
+ 
+                      Car/OsgCar.cpp
+                      Car/OsgCarLight.cpp
+@@ -130,4 +133,9 @@ ADD_OPENGL_LIBRARY(osggraph)
+ 
+ ADD_SDLIB_LIBRARY(osggraph tgf tgfclient tgfdata robottools)
+ 
++# The person's depth limits for the race in two eyes (Sparky Stereo OS).
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(STEREO_DECLARE REQUIRED IMPORTED_TARGET stereo-declare)
++target_link_libraries(osggraph PkgConfig::STEREO_DECLARE)
++
+ SD_INSTALL_FILES(LIB modules/graphic TARGETS osggraph)
+diff --git a/src/modules/graphic/osggraph/Viewer/OsgScreens.cpp b/src/modules/graphic/osggraph/Viewer/OsgScreens.cpp
+index d69c91dc0..9fa9b128b 100644
+--- a/src/modules/graphic/osggraph/Viewer/OsgScreens.cpp
++++ b/src/modules/graphic/osggraph/Viewer/OsgScreens.cpp
+@@ -143,6 +143,9 @@ void SDScreens::Init(int x,int y, int width, int height, osg::ref_ptr<osg::Node>
+     hud->camera->setViewport(0,0, width, height);
+     viewer->addSlave(hud->camera, false);
+ 
++    // Two eyes when the window has a stereo drawable; the HUD the same in both.
++    stereo.init(viewer.get(), hud->camera.get(), width, height);
++
+ 
+     //viewer->setSceneData(root.get());
+     viewer->realize();
+@@ -213,6 +216,8 @@ void SDScreens::update(tSituation * s, SDFrameInfo* fi,osg::Vec4f(colorfog))
+ 
+     this->debugHUD->setTexture(cars->getCar(c)->getReflectionMap()->getReflectionMap());
+ 
++    stereo.update(this->getActiveView()->getOsgMirrorCam());
++
+     if (!viewer->done())
+         viewer->frame();
+ }
+diff --git a/src/modules/graphic/osggraph/Viewer/OsgScreens.h b/src/modules/graphic/osggraph/Viewer/OsgScreens.h
+index fdf52330a..0876bf074 100644
+--- a/src/modules/graphic/osggraph/Viewer/OsgScreens.h
++++ b/src/modules/graphic/osggraph/Viewer/OsgScreens.h
+@@ -23,6 +23,7 @@
+ #include <osg/Group>
+ 
+ #include "OsgView.h"
++#include "OsgStereo.h"
+ 
+ struct Situation;
+ typedef struct Situation tSituation;
+@@ -48,6 +49,9 @@ protected:
+     bool m_SpanSplit;
+     int  m_CurrentScreenIndex;
+ 
++    // the race in two eyes when the window has a stereo drawable ("Enable 3D")
++    ::SDStereo stereo;
++
+ public:
+     SDScreens();
+     ~SDScreens();
+diff --git a/src/modules/graphic/osggraph/Viewer/OsgStereo.cpp b/src/modules/graphic/osggraph/Viewer/OsgStereo.cpp
+new file mode 100644
+index 000000000..7625425fb
+--- /dev/null
++++ b/src/modules/graphic/osggraph/Viewer/OsgStereo.cpp
+@@ -0,0 +1,413 @@
++/***************************************************************************
++
++    file                 : OsgStereo.cpp
++    created              : 2026-12-11
++    copyright            : (C) 2026 Daniel Campos Ramos
++
++ ***************************************************************************/
++
++/***************************************************************************
++ *                                                                         *
++ *   This program is free software; you can redistribute it and/or modify  *
++ *   it under the terms of the GNU General Public License as published by  *
++ *   the Free Software Foundation; either version 2 of the License, or     *
++ *   (at your option) any later version.                                   *
++ *                                                                         *
++ ***************************************************************************/
++
++#include <cerrno>
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <mutex>
++#include <string>
++#include <vector>
++
++#include <osg/BufferObject>
++#include <osg/FrameBufferObject>
++#include <osg/DisplaySettings>
++#include <osg/GLExtensions>
++#include <osg/Geode>
++#include <osg/State>
++#include <osg/Viewport>
++#include <osgDB/Options>
++#include <osgText/Font>
++#include <osgText/Text>
++#include <osgViewer/Viewer>
++
++#include <tgfclient.h>
++
++#include "OsgStereo.h"
++
++extern int sdStereoReadLimits(int width, double *sunk, double *popped);
++
++enum { SD_LIMITS_WAITING, SD_LIMITS_READ, SD_LIMITS_NOT_OFFERED, SD_LIMITS_UNREADABLE };
++
++static const bool sdStereoTrace = getenv("SPEED_DREAMS_STEREO3D_TRACE") != NULL;
++
++/* What the last drawn frame's depth says, for the next frame's fit. */
++struct SDStereo::Fit
++{
++    std::mutex lock;
++    bool fresh = false;
++    int scene = 0, sky = 0;
++    double nearest = 0.0, farthest = 0.0;
++    double P00 = 0.0, width = 0.0;
++
++    // the rear-view mirror's rectangle, whose depth is its own camera's, not the scene's
++    bool mirror = false;
++    int mx = 0, my = 0, mw = 0, mh = 0;
++
++    // the depth of the frame before is read back through two pixel buffers, so the read never waits
++    GLuint pbo[2] = {0, 0};
++    bool pboFilled[2] = {false, false};
++    double pboA[2], pboB[2], pboP00[2], pboE[2], pboC[2], pboSunk[2], pboPopped[2];
++    int pboW[2], pboH[2];
++    unsigned frame = 0;
++    bool pboTried = false, pboOk = false;
++    std::vector<float> depth;
++    double sunk = 0.0, popped = 0.0;
++};
++
++/* After the last eye of the main camera: its depth, the scene's distance in each pixel
++   (D = B / ((2d - 1) + A) from the projection), the nearest and the farthest; a pixel left at depth 1
++   shows the sky or the clear colour, at infinity. */
++class SDStereoDepthCallback : public osg::Camera::DrawCallback
++{
++public:
++    explicit SDStereoDepthCallback(SDStereo::Fit *fit) : _fit(fit) {}
++
++    virtual void operator()(osg::RenderInfo &renderInfo) const
++    {
++        GLint drawBuffer = GL_BACK;
++        glGetIntegerv(GL_DRAW_BUFFER, &drawBuffer);
++        if (drawBuffer == GL_BACK_LEFT)
++            return; // the right eye is drawn next; its depth is read then
++
++        const osg::Camera *camera = renderInfo.getCurrentCamera();
++        const osg::Viewport *viewport = camera ? camera->getViewport() : NULL;
++        if (!viewport || viewport->width() < 1 || viewport->height() < 1)
++            return;
++        const int x = (int)viewport->x(), y = (int)viewport->y();
++        const int w = (int)viewport->width(), h = (int)viewport->height();
++        const osg::Matrixd &P = camera->getProjectionMatrix();
++        const osg::DisplaySettings *ds = osg::DisplaySettings::instance().get();
++
++        osg::GLExtensions *ext = renderInfo.getState()->get<osg::GLExtensions>();
++        Fit_ &f = *_fit;
++        std::lock_guard<std::mutex> guard(f.lock);
++        if (!f.pboTried)
++        {
++            f.pboTried = true;
++            f.pboOk = ext && ext->isPBOSupported && ext->glGenBuffers && ext->glMapBuffer;
++            if (f.pboOk)
++                ext->glGenBuffers(2, f.pbo);
++            else
++                GfLogInfo("3D: no pixel buffer objects, the depth is read directly\n");
++        }
++
++        GLint readFramebuffer = 0;
++        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING_EXT, &readFramebuffer);
++        if (readFramebuffer != 0 && ext && ext->glBindFramebuffer)
++            ext->glBindFramebuffer(GL_READ_FRAMEBUFFER_EXT, 0);
++        glPixelStorei(GL_PACK_ALIGNMENT, 4);
++
++        const unsigned slot = f.frame % 2;
++        const double values[7] = {P(2, 2), P(3, 2), P(0, 0), ds->getEyeSeparation(), ds->getScreenDistance(),
++                                  f.sunk, f.popped};
++        if (f.pboOk)
++        {
++            // this frame's depth into one buffer, the frame before's out of the other
++            ext->glBindBuffer(GL_PIXEL_PACK_BUFFER_ARB, f.pbo[slot]);
++            ext->glBufferData(GL_PIXEL_PACK_BUFFER_ARB, (GLsizeiptr)w * h * sizeof(float), NULL, GL_STREAM_READ_ARB);
++            glReadPixels(x, y, w, h, GL_DEPTH_COMPONENT, GL_FLOAT, 0);
++            f.pboFilled[slot] = true;
++            f.pboA[slot] = values[0]; f.pboB[slot] = values[1]; f.pboP00[slot] = values[2];
++            f.pboE[slot] = values[3]; f.pboC[slot] = values[4]; f.pboSunk[slot] = values[5]; f.pboPopped[slot] = values[6];
++            f.pboW[slot] = w; f.pboH[slot] = h;
++            const unsigned other = 1 - slot;
++            if (f.pboFilled[other])
++            {
++                ext->glBindBuffer(GL_PIXEL_PACK_BUFFER_ARB, f.pbo[other]);
++                const float *depth = (const float *)ext->glMapBuffer(GL_PIXEL_PACK_BUFFER_ARB, GL_READ_ONLY_ARB);
++                if (depth)
++                {
++                    const double v[7] = {f.pboA[other], f.pboB[other], f.pboP00[other], f.pboE[other],
++                                         f.pboC[other], f.pboSunk[other], f.pboPopped[other]};
++                    measure(depth, f.pboW[other], f.pboH[other], v);
++                    ext->glUnmapBuffer(GL_PIXEL_PACK_BUFFER_ARB);
++                }
++            }
++            ext->glBindBuffer(GL_PIXEL_PACK_BUFFER_ARB, 0);
++        }
++        else
++        {
++            f.depth.resize((size_t)w * h);
++            glReadPixels(x, y, w, h, GL_DEPTH_COMPONENT, GL_FLOAT, f.depth.data());
++            measure(f.depth.data(), w, h, values);
++        }
++        f.frame++;
++
++        if (readFramebuffer != 0 && ext && ext->glBindFramebuffer)
++            ext->glBindFramebuffer(GL_READ_FRAMEBUFFER_EXT, readFramebuffer);
++    }
++
++private:
++    typedef SDStereo::Fit Fit_;
++
++    /* values: A, B, P00 of the projection the depth was drawn with, and the eye separation, screen plane
++       and limits the eyes were drawn with (for the dump). */
++    void measure(const float *depth, int w, int h, const double *values) const
++    {
++        Fit_ &f = *_fit;
++        const double A = values[0], B = values[1];
++        int scene = 0, sky = 0;
++        double nearest = 0.0, farthest = 0.0;
++        for (int row = 0; row < h; row++)
++        {
++            for (int col = 0; col < w; col++)
++            {
++                if (f.mirror && col >= f.mx && col < f.mx + f.mw && row >= f.my && row < f.my + f.mh)
++                    continue;
++                const float d = depth[(size_t)row * w + col];
++                if (d >= 1.0f)
++                {
++                    sky++;
++                    continue;
++                }
++                const double D = B / ((2.0 * d - 1.0) + A);
++                if (!(D > 0.0))
++                    continue;
++                if (scene == 0 || D < nearest)
++                    nearest = D;
++                if (scene == 0 || D > farthest)
++                    farthest = D;
++                scene++;
++            }
++        }
++        f.scene = scene;
++        f.sky = sky;
++        f.nearest = nearest;
++        f.farthest = farthest;
++        f.P00 = values[2];
++        f.width = w;
++        f.fresh = true;
++
++        // SPEED_DREAMS_STEREO3D_DUMP=FILE: once a second, this frame's depth (bottom row first) after twelve
++        // float64: its width and height, f, the eye separation e and the screen plane C it was drawn with,
++        // A, B, the limits, and the mirror's rectangle (x, y, width), for a measurement that predicts every
++        // block's disparity f e (1/C - 1/D) in closed form.
++        static const char *dumpPath = getenv("SPEED_DREAMS_STEREO3D_DUMP");
++        static double dumpedAt = -1.0;
++        if (dumpPath && GfTimeClock() - dumpedAt >= 1.0)
++        {
++            dumpedAt = GfTimeClock();
++            std::string temp = std::string(dumpPath) + ".part";
++            FILE *out = fopen(temp.c_str(), "wb");
++            if (out)
++            {
++                const double head[12] = {(double)w, (double)h, 0.5 * w * values[2], values[3], values[4], A, B,
++                                         values[5], values[6], f.mirror ? (double)f.mx : -1.0,
++                                         f.mirror ? (double)f.my : -1.0, f.mirror ? (double)f.mw : 0.0};
++                bool ok = fwrite(head, sizeof(double), 12, out) == 12
++                    && fwrite(depth, sizeof(float), (size_t)w * h, out) == (size_t)w * h;
++                ok = fclose(out) == 0 && ok;
++                if (ok)
++                    rename(temp.c_str(), dumpPath);
++            }
++        }
++    }
++
++    SDStereo::Fit *_fit;
++};
++
++SDStereo::SDStereo()
++    : _active(false), _width(0), _height(0), _viewer(NULL), _message(NULL), _messageAt(-100.0),
++      _limitsState(SD_LIMITS_WAITING), _limitsReadAt(-1.0), _since(-1.0), _toldWaiting(false),
++      _sunk(0.0), _popped(0.0), _fit(new Fit)
++{
++}
++
++SDStereo::~SDStereo()
++{
++    if (_message)
++        _message->unref();
++    delete _fit;
++}
++
++void SDStereo::init(osgViewer::Viewer *viewer, osg::Camera *hudCamera, int width, int height)
++{
++    _viewer = viewer;
++    _width = width;
++    _height = height;
++
++    // The window has a stereo drawable when the game asked for one ("Enable 3D") and the display offered it.
++    GLboolean stereo = GL_FALSE;
++    glGetBooleanv(GL_STEREO, &stereo);
++    _active = stereo == GL_TRUE;
++    GfLogInfo("3D: %s\n", _active ? "the window has a stereo drawable, the race is drawn for two eyes"
++                                  : "the window has no stereo drawable, one view");
++
++    osg::DisplaySettings *ds = osg::DisplaySettings::instance().get();
++    if (!_active)
++    {
++        ds->setStereo(false);
++        return;
++    }
++
++    // OpenSceneGraph's quad-buffer pair; the separation and the screen plane are set each frame from the
++    // person's limits (none of OSG's environment variables decides them), until then the same picture.
++    ds->setStereo(true);
++    ds->setStereoMode(osg::DisplaySettings::QUAD_BUFFER);
++    ds->setDisplayType(osg::DisplaySettings::MONITOR);
++    ds->setEyeSeparation(0.0f);
++    ds->setScreenDistance(1.0f);
++
++    // The HUD is drawn once, into both back buffers: the same picture in both eyes.
++    if (hudCamera)
++    {
++        osg::ref_ptr<osg::DisplaySettings> mono = new osg::DisplaySettings(*ds);
++        mono->setStereo(false);
++        hudCamera->setDisplaySettings(mono.get());
++
++        // What the 3D view could not do, on the picture for eight seconds, in the person's language.
++        _message = new osgText::Text;
++        _message->ref();
++        int index = 0;
++        const char *cjk = GfStereoCJKFontFile(&index);
++        if (cjk)
++        {
++            osg::ref_ptr<osgDB::Options> options = new osgDB::Options("index=" + std::to_string(index));
++            _message->setFont(osgText::readRefFontFile(cjk, options.get()));
++        }
++        else
++            _message->setFont(std::string(GfDataDir()) + "data/fonts/DejaVuLGCSans.ttf");
++        _message->setFontResolution(64, 64);
++        _message->setCharacterSize(height / 30.0f);
++        _message->setAlignment(osgText::Text::CENTER_BOTTOM_BASE_LINE);
++        _message->setPosition(osg::Vec3(width / 2.0f, height * 0.12f, 0.0f));
++        _message->setColor(osg::Vec4(1.0f, 1.0f, 1.0f, 1.0f));
++        _message->setBackdropType(osgText::Text::OUTLINE);
++        _message->setDataVariance(osg::Object::DYNAMIC);
++        _message->setNodeMask(0);
++        osg::Geode *geode = new osg::Geode;
++        geode->addDrawable(_message);
++        geode->getOrCreateStateSet()->setMode(GL_LIGHTING, osg::StateAttribute::OFF);
++        hudCamera->addChild(geode);
++    }
++
++    viewer->getCamera()->setFinalDrawCallback(new SDStereoDepthCallback(_fit));
++}
++
++void SDStereo::tell(int text)
++{
++    GfLogInfo("3D: %s\n", GfStereoText(text));
++    if (_message)
++    {
++        _message->setText(GfStereoText(text), osgText::String::ENCODING_UTF8);
++        _message->setNodeMask(~0u);
++    }
++    _messageAt = GfTimeClock();
++}
++
++void SDStereo::update(osg::Camera *mirror)
++{
++    if (!_active)
++        return;
++
++    const double now = GfTimeClock();
++    if (_message && _message->getNodeMask() && now - _messageAt >= 8.0)
++        _message->setNodeMask(0);
++
++    // The limits in the pixels of one eye (the window's width), four times a second, so a change of the
++    // desktop's 3D Depth reaches the next frames.
++    if (_since < 0.0)
++        _since = now;
++    if ((_limitsState == SD_LIMITS_WAITING || _limitsState == SD_LIMITS_READ)
++        && (_limitsReadAt < 0.0 || now - _limitsReadAt >= 0.25))
++    {
++        _limitsReadAt = now;
++        double sunk = 0.0, popped = 0.0;
++        const int r = sdStereoReadLimits(_width, &sunk, &popped);
++        if (r == 0)
++        {
++            if (sdStereoTrace && (_limitsState != SD_LIMITS_READ || sunk != _sunk || popped != _popped))
++                fprintf(stderr, "speed-dreams stereo3d: depth limits %.3f sunk, %.3f popped (eye %d px)\n",
++                        sunk, popped, _width);
++            _sunk = sunk;
++            _popped = popped;
++            _limitsState = SD_LIMITS_READ;
++        }
++        else if (r == -ENODATA)
++        {
++            if (_limitsState == SD_LIMITS_WAITING && !_toldWaiting && now - _since > 2.0)
++            {
++                _toldWaiting = true;
++                tell(GF_STEREO_T_LIMITS_NOT_DELIVERED);
++            }
++        }
++        else if (r == -ENOTSUP)
++        {
++            _limitsState = SD_LIMITS_NOT_OFFERED;
++            tell(GF_STEREO_T_LIMITS_NOT_OFFERED);
++        }
++        else
++        {
++            _limitsState = SD_LIMITS_UNREADABLE;
++            tell(GF_STEREO_T_LIMITS_UNREADABLE);
++        }
++    }
++
++    double e = 0.0, C = 1.0;
++    {
++        std::lock_guard<std::mutex> guard(_fit->lock);
++        _fit->sunk = _sunk;
++        _fit->popped = _popped;
++        _fit->mirror = false;
++        if (mirror && mirror->getNodeMask() != 0 && mirror->getViewport())
++        {
++            const osg::Viewport *vp = mirror->getViewport();
++            _fit->mirror = true;
++            _fit->mx = (int)vp->x();
++            _fit->my = (int)vp->y();
++            _fit->mw = (int)vp->width();
++            _fit->mh = (int)vp->height();
++        }
++
++        // The fit (Daniel, 2026-11-18: the camera offset is the largest for which every pixel stays inside
++        // the person's limits). A point at distance D has the disparity f e (1/C - 1/D), right eye minus
++        // left eye, positive behind the screen; the sky is at infinity, f e / C. With the screen plane free
++        // too, the largest e puts the nearest pixel on the popped limit and the farthest (or the sky) on
++        // the sunk limit: e = (sunk + popped) / (f (1/Dnear - 1/Dfar)), 1/C = 1/Dfar + sunk / (f e).
++        // No number of the game's own; the same picture until the limits and a depth are there.
++        const double f = 0.5 * _fit->width * _fit->P00;
++        if (_limitsState == SD_LIMITS_READ && _fit->fresh && _fit->scene > 0 && f > 0.0)
++        {
++            const double farInv = _fit->sky > 0 ? 0.0 : 1.0 / _fit->farthest;
++            const double span = 1.0 / _fit->nearest - farInv;
++            if (span > 1.0e-12 && _sunk + _popped > 0.0)
++            {
++                e = (_sunk + _popped) / (f * span);
++                C = 1.0 / (farInv + _sunk / (f * e));
++            }
++            else
++            {
++                e = 0.0;
++                C = _fit->nearest;
++            }
++            if (sdStereoTrace)
++            {
++                static int frames = 0;
++                if (frames++ % 60 == 0)
++                    fprintf(stderr, "speed-dreams stereo3d: fit eye %.0f px f %.3f nearest %.4f farthest %.4f "
++                            "sky %d scene %d, limits %.3f/%.3f, separation %.6f, screen plane %.4f\n",
++                            _fit->width, f, _fit->nearest, _fit->farthest, _fit->sky, _fit->scene,
++                            _sunk, _popped, e, C);
++            }
++        }
++    }
++
++    osg::DisplaySettings *ds = osg::DisplaySettings::instance().get();
++    ds->setEyeSeparation((float)e);
++    ds->setScreenDistance((float)C);
++}
+diff --git a/src/modules/graphic/osggraph/Viewer/OsgStereo.h b/src/modules/graphic/osggraph/Viewer/OsgStereo.h
+new file mode 100644
+index 000000000..716d6e362
+--- /dev/null
++++ b/src/modules/graphic/osggraph/Viewer/OsgStereo.h
+@@ -0,0 +1,63 @@
++/***************************************************************************
++
++    file                 : OsgStereo.h
++    created              : 2026-12-11
++    copyright            : (C) 2026 Daniel Campos Ramos
++
++ ***************************************************************************/
++
++/***************************************************************************
++ *                                                                         *
++ *   This program is free software; you can redistribute it and/or modify  *
++ *   it under the terms of the GNU General Public License as published by  *
++ *   the Free Software Foundation; either version 2 of the License, or     *
++ *   (at your option) any later version.                                   *
++ *                                                                         *
++ ***************************************************************************/
++
++#ifndef _OSGSTEREO_H_
++#define _OSGSTEREO_H_
++
++// Declarations only: osgText's headers would meet car.h's member macros (_normal) in the car module.
++namespace osg { class Camera; }
++namespace osgText { class Text; }
++namespace osgViewer { class Viewer; }
++
++/* The race in two eyes when the game's window has a stereo drawable ("Enable 3D" in Options, Display):
++   OpenSceneGraph's own quad-buffer pair (parallel cameras, an off-axis projection), its eye separation and
++   screen plane fitted each frame to the person's depth limits, read through libstereo-declare on the
++   game's X11 window. The 2D parts (the HUD, the rear-view mirror) are the same picture in both eyes. */
++class SDStereo
++{
++public:
++    SDStereo();
++    ~SDStereo();
++
++    /* After the viewer and its cameras are made, before realize(). */
++    void init(osgViewer::Viewer *viewer, osg::Camera *hudCamera, int width, int height);
++
++    /* Before each frame: the limits (four times a second), the fit from the last frame's depth, the told
++       sentence; mirror is the rear-view mirror's camera (its pixels are not the scene's depth). */
++    void update(osg::Camera *mirror);
++
++    bool active() const { return _active; }
++
++    struct Fit;
++
++private:
++    void tell(int text);
++
++    bool _active;
++    int _width, _height;
++    osgViewer::Viewer *_viewer;
++    osgText::Text *_message; // referenced while held
++    double _messageAt;
++    int _limitsState;
++    double _limitsReadAt;
++    double _since;
++    bool _toldWaiting;
++    double _sunk, _popped;
++    Fit *_fit;
++};
++
++#endif /* _OSGSTEREO_H_ */
+diff --git a/src/modules/graphic/osggraph/Viewer/OsgStereoLimits.cpp b/src/modules/graphic/osggraph/Viewer/OsgStereoLimits.cpp
+new file mode 100644
+index 000000000..aabd0d071
+--- /dev/null
++++ b/src/modules/graphic/osggraph/Viewer/OsgStereoLimits.cpp
+@@ -0,0 +1,54 @@
++/***************************************************************************
++
++    file                 : OsgStereoLimits.cpp
++    created              : 2026-12-11
++    copyright            : (C) 2026 Daniel Campos Ramos
++
++ ***************************************************************************/
++
++/***************************************************************************
++ *                                                                         *
++ *   This program is free software; you can redistribute it and/or modify  *
++ *   it under the terms of the GNU General Public License as published by  *
++ *   the Free Software Foundation; either version 2 of the License, or     *
++ *   (at your option) any later version.                                   *
++ *                                                                         *
++ ***************************************************************************/
++
++/* The person's depth limits for the game's window, through libstereo-declare. Kept apart from the
++   renderer: Xlib, which the library's header includes, defines macros (Status, None, Bool) that clash
++   with other headers. */
++
++#include <cerrno>
++
++#include <SDL.h>
++#include <SDL_syswm.h>
++
++#include <tgfclient.h>
++
++#include <stereo-declare.h>
++
++/* 0 and the limits in pixels of a buffer of the given width shown at that width; -ENODATA while the
++   desktop has not delivered them, -ENOTSUP when it does not offer them, another negative errno when the
++   window cannot be read (not an X11 window, for example). */
++int sdStereoReadLimits(int width, double *sunk, double *popped)
++{
++    SDL_Window *window = GfScrGetMainWindow();
++    if (!window)
++        return -EBADF;
++
++    SDL_SysWMinfo info;
++    SDL_VERSION(&info.version);
++    if (!SDL_GetWindowWMInfo(window, &info) || info.subsystem != SDL_SYSWM_X11)
++        return -EBADF;
++
++    struct stereo_depth_limits limits;
++    int r = stereo_depth_x11_get_buffer_limits(info.info.x11.display, info.info.x11.window,
++                                               width, width, &limits);
++    if (r == 0)
++    {
++        *sunk = limits.sunk;
++        *popped = limits.popped;
++    }
++    return r;
++}

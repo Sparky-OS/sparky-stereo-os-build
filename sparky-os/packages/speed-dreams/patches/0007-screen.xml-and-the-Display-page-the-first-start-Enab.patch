@@ -1,0 +1,97 @@
+From 49d8ddcbae184cc1a1faf8c638a67034ee31bd5d Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 18:18:16 -0300
+Subject: [PATCH] screen.xml and the Display page: the first start, Enable 3D
+
+The shipped screen.xml names no window size and no full-screen value, so
+the game starts at the screen's current mode, full screen, until the
+person saves a choice; stereo-vision (Enable 3D) is yes. The Display page
+gets the Enable 3D row, the 3D display settings... button and a line for
+what could not be opened.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ data/config/screen.xml               |  8 ++---
+ data/data/menu/displayconfigmenu.xml | 49 ++++++++++++++++++++++++++++
+ 2 files changed, 53 insertions(+), 4 deletions(-)
+
+diff --git a/speed-dreams-data/data/config/screen.xml b/speed-dreams-data/data/config/screen.xml
+index d44461e..47c4349 100644
+--- a/speed-dreams-data/data/config/screen.xml
++++ b/speed-dreams-data/data/config/screen.xml
+@@ -17,11 +17,11 @@
+ <params name="Screen" version="1.24">
+ 
+ 	<section name="Validated Screen Properties">
+-		<attnum name="window width" val="1024"/>
+-		<attnum name="window height" val="600"/>
++		<!-- No window size and no full-screen value: the game starts at the screen's current mode,
++		     full screen, until the person saves a choice in Options, Display. -->
+ 		<attnum name="bpp" val="32"/>
+-		<attstr name="full-screen" in="yes,no" val="no"/>
+-		<attstr name="stereo-vision" in="yes,no" val="no"/>
++		<!-- "Enable 3D" in Options, Display. -->
++		<attstr name="stereo-vision" in="yes,no" val="yes"/>
+ 		<attstr name="alpha channel" in="yes,no" val="yes"/>
+ 		<attnum name="gamma" val="1"/>
+ 		<attstr name="video mode detect" in="auto,manual" val="auto"/>
+diff --git a/speed-dreams-data/data/data/menu/displayconfigmenu.xml b/speed-dreams-data/data/data/menu/displayconfigmenu.xml
+index 083d107..e6b96bd 100644
+--- a/speed-dreams-data/data/data/menu/displayconfigmenu.xml
++++ b/speed-dreams-data/data/data/menu/displayconfigmenu.xml
+@@ -177,6 +177,55 @@
+ 		<attstr name="font" val="medium"/>
+ 	</section>
+ 
++    <section name="Stereo3DLabel">
++      <attstr name="type" val="label"/>
++      <attstr name="text" val="Enable 3D"/>
++      <attnum name="max len" val="64"/>
++      <attnum name="x" val="20"/>
++      <attnum name="y" val="82"/>
++      <attstr name="h align" val="right"/>
++      <attnum name="width" val="220"/>
++      <attstr name="font" val="small_t"/>
++      <attstr name="color" val="0xa6a6a6"/>
++    </section>
++    <section name="Stereo3DCombo">
++      <attstr name="type" val="combo box"/>
++      <attnum name="max len" val="32"/>
++      <attnum name="x" val="270"/>
++      <attnum name="y" val="78"/>
++      <attnum name="width" val="220"/>
++      <attnum name="arrows width" val="24"/>
++      <attnum name="arrows height" val="24"/>
++      <attstr name="color" val="0xFFFFFF"/>
++      <attstr name="focused color" val="0xFFFFFF"/>
++      <attstr name="pushed color" val="0xFFCC00"/>
++      <attstr name="font" val="medium"/>
++    </section>
++    <section name="Stereo3DSettingsButton">
++      <attstr name="type" val="text button"/>
++      <attstr name="show box" val="no"/>
++      <attstr name="text" val="3D display settings..."/>
++      <attnum name="max len" val="64"/>
++      <attstr name="h align" val="left"/>
++      <attnum name="x" val="20"/>
++      <attnum name="y" val="48"/>
++      <attnum name="width" val="300"/>
++      <attstr name="font" val="small_t"/>
++      <attstr name="color" val="0xa6a6a6"/>
++      <attstr name="focused color" val="0xFFFFFF"/>
++      <attstr name="pushed color" val="0xFFCC00"/>
++    </section>
++    <section name="Stereo3DMessage">
++      <attstr name="type" val="label"/>
++      <attstr name="text" val=""/>
++      <attnum name="max len" val="200"/>
++      <attnum name="x" val="20"/>
++      <attnum name="y" val="20"/>
++      <attstr name="h align" val="left"/>
++      <attnum name="width" val="600"/>
++      <attstr name="font" val="small_t"/>
++      <attstr name="color" val="0xFFCC00"/>
++    </section>
+     <section name="CancelButton">
+       <attstr name="type" val="image button"/>
+       <attstr name="tip" val="Cancel changes"/>

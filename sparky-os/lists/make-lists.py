@@ -179,6 +179,8 @@ group('games', 'Games', [
     # Daniel's, from his applications (the dedup sent them here)
     'flightgear', 'torcs', 'ufoai', 'd1x-rebirth', 'd2x-rebirth', 'quake3',
     'game-data-packager-runtime',
+    # the edition's own build of Speed Dreams, the race as a declared pair (queue row 706; beside TORCS)
+    'speed-dreams',
 ])
 
 # 3. Gaming tools (Steam Gaming Mode and gamescope come from the stereo package).
