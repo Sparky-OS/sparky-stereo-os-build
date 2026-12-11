@@ -1,0 +1,660 @@
+Description: Enable 3D and 3D display settings in the Display options; the first start takes the screen's mode
+ Display options: "Enable 3D" (Yes, the default, or No), kept in the account's screen.xml and
+ applied with Apply, which restarts the game; it decides whether the game asks for a stereo drawable
+ (PLIB_SSG_STEREO set by hand in the environment still decides that one run, and the launcher no
+ longer sets it). "3D display settings..." opens the desktop's Display Settings (systemsettings
+ kcm_kscreen, else kcmshell6 kcm_kscreen) and says so on the page when neither starts. The sentences
+ are the edition's wording in its ten languages: one table in the exported header stereotext.h,
+ compiled into libtgfclient and into each module that says a sentence, so a module needs no new
+ symbol of libtgfclient.
+ .
+ With no saved choice (a new account: the shipped screen.xml names no size) the game starts at the
+ screen's current mode (the primary RandR monitor, else the first, else the X screen), full screen,
+ without changing the mode; the Display options show that mode, added to the list when the list
+ lacks it. A size the person saved is kept; a saved full screen at the screen's own size takes the
+ same managed window (GLUT's game mode makes an unmanaged window, which Stereo KWin does not take
+ as a declared one, and the screen's mode is the desktop's to set).
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+Last-Update: 2026-12-11
+
+diff --git a/src/libs/tgfclient/Makefile b/src/libs/tgfclient/Makefile
+index 7c57d22..ec2743d 100644
+--- a/src/libs/tgfclient/Makefile
++++ b/src/libs/tgfclient/Makefile
+@@ -36,12 +36,13 @@ SOURCES   = 	guimenu.cpp \
+ 		control.cpp \
+ 		fg_gm.cpp \
+ 		tgfclient.cpp \
+-		glfeatures.cpp
++		glfeatures.cpp \
++		stereotext.cpp
+ 
+ 
+ EXPDIR  = include
+ 
+-EXPORTS = tgfclient.h screen_properties.h glfeatures.h
++EXPORTS = tgfclient.h screen_properties.h glfeatures.h stereotext.h
+ 
+ SHIPDIR = config
+ 
+diff --git a/src/libs/tgfclient/screen.cpp b/src/libs/tgfclient/screen.cpp
+index 9da2807..08d9070 100644
+--- a/src/libs/tgfclient/screen.cpp
++++ b/src/libs/tgfclient/screen.cpp
+@@ -23,6 +23,8 @@
+ */
+ 
+ #include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
+ #ifdef WIN32
+ #include <windows.h>
+ #endif
+@@ -43,6 +45,14 @@
+ #include "fg_gm.h"
+ #include "glfeatures.h"
+ 
++#ifndef WIN32
++#include <spawn.h>
++#include <sys/wait.h>
++#include <X11/Xlib.h>
++#include <X11/extensions/Xrandr.h>
++extern char **environ;
++#endif
++
+ //#ifndef WIN32
+ //#define USE_RANDR_EXT
+ //#endif // WIN32
+@@ -92,6 +102,9 @@ static int	curDepth = 0;
+ static int curVInit = 0;
+ 
+ static int	curMaxFreq = 75;
++static int	curStereo = 0;		// 0: Enable 3D yes, 1: no
++static char	ResExtra[32] = "";	// the screen's or the saved mode when the list lacks it
++static int	stereoFromSetting = 0;	// PLIB_SSG_STEREO was set by the game from its setting
+ #ifdef WIN32
+ static int	MaxFreqId;
+ #endif
+@@ -100,9 +113,71 @@ static int	ResLabelId;
+ static int	DepthLabelId;
+ static int	ModeLabelId;
+ static int VInitLabelId;
++static int StereoLabelId;
++static int SettingsMsgId;
+ 
+ static float LabelColor[] = {1.0, 0.0, 1.0, 1.0};
+ 
++static int
++resCount(void)
++{
++	return nbRes + (ResExtra[0] ? 1 : 0);
++}
++
++static const char *
++resName(int i)
++{
++	return i < nbRes ? Res[i] : ResExtra;
++}
++
++/* The mode the screen shows now: the primary RandR monitor (else the first), else the X screen.
++   With no saved choice the game starts at this size, full screen, without changing the mode. */
++static bool
++gfScrCurrentMode(int *width, int *height)
++{
++#ifndef WIN32
++	Display *display = XOpenDisplay(NULL);
++	if (display == NULL) {
++		return false;
++	}
++	int count = 0;
++	bool found = false;
++	XRRMonitorInfo *monitors = XRRGetMonitors(display, DefaultRootWindow(display), True, &count);
++	for (int i = 0; i < count && !found; i++) {
++		if (monitors[i].primary) {
++			*width = monitors[i].width;
++			*height = monitors[i].height;
++			found = true;
++		}
++	}
++	if (!found && count > 0) {
++		*width = monitors[0].width;
++		*height = monitors[0].height;
++		found = true;
++	}
++	if (monitors != NULL) {
++		XRRFreeMonitors(monitors);
++	}
++	if (!found) {
++		*width = DisplayWidth(display, DefaultScreen(display));
++		*height = DisplayHeight(display, DefaultScreen(display));
++		found = *width > 0 && *height > 0;
++	}
++	XCloseDisplay(display);
++	return found;
++#else
++	return false;
++#endif
++}
++
++/* A person's saved display choice is a size in screen.xml; a new account's file names none. */
++static bool
++gfScrSavedMode(void *handle)
++{
++	return GfParmGetNum(handle, GFSCR_SECT_PROP, GFSCR_ATT_X, (char*)NULL, 0) > 0
++		&& GfParmGetNum(handle, GFSCR_SECT_PROP, GFSCR_ATT_Y, (char*)NULL, 0) > 0;
++}
++
+ 
+ void
+ gfScreenInit(void)
+@@ -251,8 +326,21 @@ void GfScrInit(int argc, char *argv[])
+ 	handle = GfParmReadFile(buf, GFPARM_RMODE_STD | GFPARM_RMODE_CREAT);
+ 	xw = (int)GfParmGetNum(handle, GFSCR_SECT_PROP, GFSCR_ATT_X, (char*)NULL, 640);
+ 	yw = (int)GfParmGetNum(handle, GFSCR_SECT_PROP, GFSCR_ATT_Y, (char*)NULL, 480);
++	// With no saved choice the game takes the screen's current mode, full screen; a saved choice is kept.
++	int screenW = 0, screenH = 0;
++	const bool haveScreen = gfScrCurrentMode(&screenW, &screenH);
++	const bool screenMode = !gfScrSavedMode(handle) && haveScreen;
++	if (screenMode) {
++		xw = screenW;
++		yw = screenH;
++	}
+ 	winX = (int)GfParmGetNum(handle, GFSCR_SECT_PROP, GFSCR_ATT_WIN_X, (char*)NULL, xw);
+ 	winY = (int)GfParmGetNum(handle, GFSCR_SECT_PROP, GFSCR_ATT_WIN_Y, (char*)NULL, yw);
++	if (screenMode) {
++		winX = xw;
++		winY = yw;
++		GfOut("No saved display choice: the screen's mode %dx%d, full screen\n", xw, yw);
++	}
+ 	depth = (int)GfParmGetNum(handle, GFSCR_SECT_PROP, GFSCR_ATT_BPP, (char*)NULL, 32);
+ 	maxfreq = (int)GfParmGetNum(handle, GFSCR_SECT_PROP, GFSCR_ATT_MAXREFRESH, (char*)NULL, 160);
+ 	GfViewWidth = xw;
+@@ -261,8 +349,16 @@ void GfScrInit(int argc, char *argv[])
+ 	GfScrCenY = yw / 2;
+ 
+ 	// The fullscreen hack must be run before glutInit, such that glut gets the right screen size, etc.
+-	const char* fscr = GfParmGetStr(handle, GFSCR_SECT_PROP, GFSCR_ATT_FSCR, GFSCR_VAL_NO);
++	const char* fscr = screenMode ? GFSCR_VAL_YES : GfParmGetStr(handle, GFSCR_SECT_PROP, GFSCR_ATT_FSCR, GFSCR_VAL_NO);
+ 	fullscreen = 0;
++
++	// "Enable 3D" in the Display options, on by default, decides whether the game asks for a stereo
++	// drawable; PLIB_SSG_STEREO set in the environment by hand still decides that one run.
++	if (getenv("PLIB_SSG_STEREO") == NULL) {
++		const char *enable3d = GfParmGetStr(handle, GFSCR_SECT_PROP, GFSCR_ATT_STEREO, GFSCR_VAL_YES);
++		setenv("PLIB_SSG_STEREO", strcmp(enable3d, GFSCR_VAL_NO) == 0 ? "OFF" : "ON", 1);
++		stereoFromSetting = 1;
++	}
+ #if !defined(FREEGLUT) && !defined(WIN32)
+ 	if (strcmp(fscr, GFSCR_VAL_YES) == 0) {	// Resize the screen
+ 		GfOut ("Freeglut not detected...\n");
+@@ -386,7 +482,10 @@ void GfScrInit(int argc, char *argv[])
+ 		glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH | GLUT_STEREO);
+ 	}
+ 
+-	if (strcmp(fscr, GFSCR_VAL_YES) == 0) {
++	// Full screen at the screen's own size changes no mode: the managed window the first start uses.
++	// GLUT's game mode makes an unmanaged window, which Stereo KWin does not take as a declared one.
++	const bool sameMode = screenMode || (haveScreen && winX == screenW && winY == screenH);
++	if (strcmp(fscr, GFSCR_VAL_YES) == 0 && !sameMode) {
+ 		for (i = maxfreq; i > 59; i--) {
+ 			snprintf(buf, BUFSIZE, "%dx%d:%d@%d", winX, winY, depth, i);
+ 			glutGameModeString(buf);
+@@ -476,7 +575,7 @@ saveParams(void)
+ {
+ 	int x, y, bpp;
+ 	
+-	sscanf(Res[curRes], "%dx%d", &x, &y);
++	sscanf(resName(curRes), "%dx%d", &x, &y);
+ 	sscanf(Depthlist[curDepth], "%d", &bpp);
+ 
+ 	const int BUFSIZE = 1024;
+@@ -492,6 +591,7 @@ saveParams(void)
+ 	GfParmSetNum(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_MAXREFRESH, (char*)NULL, curMaxFreq);
+ 
+ 	GfParmSetStr(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_VINIT, VInit[curVInit]);
++	GfParmSetStr(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_STEREO, curStereo == 0 ? GFSCR_VAL_YES : GFSCR_VAL_NO);
+ 
+ 	if (curMode == 0) {
+ 		GfParmSetStr(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_FSCR, "yes");
+@@ -539,6 +639,10 @@ GfScrReinit(void * /* dummy */)
+ 	retcode = execlp(cmd, cmdarg, (const char *)NULL);
+ #else
+ 	GfScrShutdown();
++	// the restarted game reads the setting again
++	if (stereoFromSetting) {
++		unsetenv("PLIB_SSG_STEREO");
++	}
+ 	
+ 	snprintf (cmd, CMDSIZE, "%storcs-bin", GetLibDir ());
+ 	memset (arg, 0, sizeof (arg));
+@@ -603,7 +707,8 @@ GfScrReinit(void * /* dummy */)
+ static void
+ updateLabelText(void)
+ {
+-    GfuiLabelSetText (scrHandle, ResLabelId, Res[curRes]);
++    GfuiLabelSetText (scrHandle, ResLabelId, resName(curRes));
++    GfuiLabelSetText (scrHandle, StereoLabelId, GfStereoText(curStereo == 0 ? GF_STEREO_T_YES : GF_STEREO_T_NO));
+     GfuiLabelSetText (scrHandle, DepthLabelId, Depthlist[curDepth]);
+     GfuiLabelSetText (scrHandle, ModeLabelId, Mode[curMode]);
+ #ifdef WIN32
+@@ -622,9 +727,9 @@ ResPrevNext(void *vdelta)
+     long delta = (long)vdelta;
+     curRes += (int)delta;
+     if (curRes < 0) {
+-	curRes = nbRes - 1;
++	curRes = resCount() - 1;
+     } else {
+-	if (curRes >= nbRes) {
++	if (curRes >= resCount()) {
+ 	    curRes = 0;
+ 	}
+     }
+@@ -681,6 +786,62 @@ VInitPrevNext(void *vdelta)
+ }
+ 
+ 
++static void
++StereoPrevNext(void * /* vdelta */)
++{
++	curStereo = 1 - curStereo;
++	updateLabelText();
++}
++
++#ifndef WIN32
++/* A program in a process of its own (two forks, so no child is left for the game to wait for);
++   true when it was started. */
++static bool
++spawnDetached(const char *program)
++{
++	char *argv[] = {(char *)program, (char *)"kcm_kscreen", NULL};
++	int started = 0, fds[2];
++	if (pipe(fds)) {
++		return false;
++	}
++	pid_t child = fork();
++	if (child < 0) {
++		close(fds[0]);
++		close(fds[1]);
++		return false;
++	}
++	if (child == 0) {
++		pid_t grandchild;
++		close(fds[0]);
++		int ok = posix_spawnp(&grandchild, program, NULL, NULL, argv, environ) == 0;
++		if (write(fds[1], &ok, sizeof(ok)) != sizeof(ok)) {
++			_exit(1);
++		}
++		_exit(0);
++	}
++	close(fds[1]);
++	if (read(fds[0], &started, sizeof(started)) != sizeof(started)) {
++		started = 0;
++	}
++	close(fds[0]);
++	waitpid(child, NULL, 0);
++	return started != 0;
++}
++#endif
++
++/* "3D display settings...": the desktop's Display Settings, where the screen's 3D modes and depth are. */
++static void
++openDisplaySettings(void * /* dummy */)
++{
++#ifndef WIN32
++	if (spawnDetached("systemsettings") || spawnDetached("kcmshell6")) {
++		GfuiLabelSetText(scrHandle, SettingsMsgId, "");
++		return;
++	}
++#endif
++	GfuiLabelSetText(scrHandle, SettingsMsgId, GfStereoText(GF_STEREO_T_DISPLAY_SETTINGS_FAILED));
++}
++
+ static void
+ initFromConf(void)
+ {
+@@ -694,16 +855,23 @@ initFromConf(void)
+ 
+ 	x = (int)GfParmGetNum(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_X, NULL, 640);
+ 	y = (int)GfParmGetNum(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_Y, NULL, 480);
++	// No saved choice: the menu shows what the game started with, the screen's mode, full screen.
++	const bool screenMode = !gfScrSavedMode(paramHdle) && gfScrCurrentMode(&x, &y);
+ 
+ 	snprintf(buf, BUFSIZE, "%dx%d", x, y);
++	ResExtra[0] = '\0';
++	curRes = nbRes;
+ 	for (i = 0; i < nbRes; i++) {
+ 		if (!strcmp(buf, Res[i])) {
+ 			curRes = i;
+ 			break;
+ 		}
+ 	}
++	if (curRes == nbRes) {
++		snprintf(ResExtra, sizeof(ResExtra), "%dx%d", x, y);
++	}
+ 
+-	if (!strcmp("yes", GfParmGetStr(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_FSCR, "yes"))) {
++	if (screenMode || !strcmp("yes", GfParmGetStr(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_FSCR, "yes"))) {
+ 		curMode = 0;
+ 	} else {
+ 		curMode = 1;
+@@ -728,6 +896,7 @@ initFromConf(void)
+ 	}
+ 
+ 	curMaxFreq = (int)GfParmGetNum(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_MAXREFRESH, NULL, curMaxFreq);
++	curStereo = strcmp(GfParmGetStr(paramHdle, GFSCR_SECT_PROP, GFSCR_ATT_STEREO, GFSCR_VAL_YES), GFSCR_VAL_NO) == 0 ? 1 : 0;
+ 	GfParmReleaseHandle(paramHdle);
+ }
+ 
+@@ -764,7 +933,7 @@ GfScrMenuInit(void *precMenu)
+     int		y, x1, x2;
+ 	
+ #ifndef WIN32
+-	const int yoffset1 = 30, yoffset2 = 60;
++	const int yoffset1 = 24, yoffset2 = 38;
+ #else // WIN32
+ 	const int yoffset1 = 30, yoffset2 = 40;
+ #endif // WIN32
+@@ -777,7 +946,7 @@ GfScrMenuInit(void *precMenu)
+ 
+     x1 = 200;
+     x2 = 440;
+-    y = 400;
++    y = 410;
+     GfuiLabelCreate(scrHandle,
+ 		    "Screen Resolution",
+ 		    GFUI_FONT_LARGE,
+@@ -923,6 +1092,44 @@ GfScrMenuInit(void *precMenu)
+ 		       NULL, (tfuiCallback)NULL, (tfuiCallback)NULL);
+ 
+ 
++    y -= yoffset2;
++    GfuiLabelCreate(scrHandle,
++		    GfStereoText(GF_STEREO_T_ENABLE_3D),
++		    GFUI_FONT_LARGE,
++		    320, y, GFUI_ALIGN_HC_VB,
++		    0);
++
++    y -= yoffset1;
++    GfuiGrButtonCreate(scrHandle,
++		       "data/img/arrow-left.png",
++		       "data/img/arrow-left.png",
++		       "data/img/arrow-left.png",
++		       "data/img/arrow-left-pushed.png",
++		       x1, y, GFUI_ALIGN_HC_VB, 0,
++		       (void*)-1, StereoPrevNext,
++		       NULL, (tfuiCallback)NULL, (tfuiCallback)NULL);
++
++    StereoLabelId = GfuiLabelCreate(scrHandle,
++				    "",
++				    GFUI_FONT_LARGE_C,
++				    320, y, GFUI_ALIGN_HC_VB,
++				    30);
++    GfuiLabelSetColor(scrHandle, StereoLabelId, LabelColor);
++
++    GfuiGrButtonCreate(scrHandle,
++		       "data/img/arrow-right.png",
++		       "data/img/arrow-right.png",
++		       "data/img/arrow-right.png",
++		       "data/img/arrow-right-pushed.png",
++		       x2, y, GFUI_ALIGN_HC_VB, 0,
++		       (void*)1, StereoPrevNext,
++		       NULL, (tfuiCallback)NULL, (tfuiCallback)NULL);
++    GfuiAddKey(scrHandle, '3', GfStereoText(GF_STEREO_T_ENABLE_3D), (void*)1, StereoPrevNext, NULL);
++
++    GfuiButtonCreate(scrHandle, GfStereoText(GF_STEREO_T_DISPLAY_SETTINGS), GFUI_FONT_MEDIUM, 320, 98, 360,
++		     GFUI_ALIGN_HC_VB, GFUI_MOUSE_UP, NULL, openDisplaySettings, NULL, (tfuiCallback)NULL, (tfuiCallback)NULL);
++    SettingsMsgId = GfuiLabelCreate(scrHandle, "", GFUI_FONT_SMALL_C, 320, 76, GFUI_ALIGN_HC_VB, 200);
++
+     GfuiAddKey(scrHandle, 13, "Apply Mode", NULL, GfScrReinit, NULL);
+     GfuiButtonCreate(scrHandle, "Apply", GFUI_FONT_LARGE, 210, 40, 150, GFUI_ALIGN_HC_VB, GFUI_MOUSE_UP,
+ 		     NULL, GfScrReinit, NULL, (tfuiCallback)NULL, (tfuiCallback)NULL);
+diff --git a/src/libs/tgfclient/screen.xml b/src/libs/tgfclient/screen.xml
+index 9c17de2..782c388 100644
+--- a/src/libs/tgfclient/screen.xml
++++ b/src/libs/tgfclient/screen.xml
+@@ -18,11 +18,11 @@
+ <params name="screen" type="params" mode="mw">
+ 
+   <section name="Screen Properties">
+-    <attnum name="x" val="640"/>
+-    <attnum name="y" val="480"/>
++    <!-- No size here: a new account starts at the screen's current mode, full screen;
++         the Display options save the person's choice. -->
+     <attnum name="bpp" val="24"/>
+-    <attstr name="fullscreen" in="yes,no" val="no"/>
+     <attnum name="gamma" val="2.0"/>
++    <attstr name="enable 3d" in="yes,no" val="yes"/>
+   </section>
+ 
+   <section name="Menu Font">
+diff --git a/src/libs/tgfclient/screen_properties.h b/src/libs/tgfclient/screen_properties.h
+index 1c894d3..7b7ec1b 100644
+--- a/src/libs/tgfclient/screen_properties.h
++++ b/src/libs/tgfclient/screen_properties.h
+@@ -40,6 +40,7 @@
+ #define GFSCR_VAL_YES		"yes"
+ #define GFSCR_VAL_NO		"no"
+ #define GFSCR_ATT_GAMMA		"gamma"
++#define GFSCR_ATT_STEREO	"enable 3d"
+ 
+ #define GFSCR_ATT_VINIT				"video mode init"
+ #define GFSCR_VAL_VINIT_COMPATIBLE	"compatible"
+diff --git a/src/libs/tgfclient/stereotext.cpp b/src/libs/tgfclient/stereotext.cpp
+new file mode 100644
+index 0000000..bd6858e
+--- /dev/null
++++ b/src/libs/tgfclient/stereotext.cpp
+@@ -0,0 +1,34 @@
++/***************************************************************************
++
++    file                 : stereotext.cpp
++    created              : 2026-12-11
++    copyright            : (C) 2026 Daniel Campos Ramos
++
++ ***************************************************************************/
++
++/***************************************************************************
++ *                                                                         *
++ *   This program is free software; you can redistribute it and/or modify  *
++ *   it under the terms of the GNU General Public License as published by  *
++ *   the Free Software Foundation; either version 2 of the License, or     *
++ *   (at your option) any later version.                                   *
++ *                                                                         *
++ ***************************************************************************/
++
++/** @file
++    The sentences of the 3D options and of the depth limits, in the ten languages of Sparky Stereo OS.
++    "Enable 3D" is the stereo layer's wording; the display settings and the depth limits are the
++    wording the edition's other stereo programs use (DreamChess, KiCad, GRASS).
++*/
++
++#include <stereotext.h>
++
++/** One of the 3D sentences in the person's language (UTF-8).
++    @ingroup	screen
++    @param	id	GF_STEREO_T_...
++*/
++const char *
++GfStereoText(int id)
++{
++	return gfStereoText(id);
++}
+diff --git a/src/libs/tgfclient/stereotext.h b/src/libs/tgfclient/stereotext.h
+new file mode 100644
+index 0000000..00d3c5e
+--- /dev/null
++++ b/src/libs/tgfclient/stereotext.h
+@@ -0,0 +1,131 @@
++/***************************************************************************
++
++    file                 : stereotext.h
++    created              : 2026-12-11
++    copyright            : (C) 2026 Daniel Campos Ramos
++
++ ***************************************************************************/
++
++/***************************************************************************
++ *                                                                         *
++ *   This program is free software; you can redistribute it and/or modify  *
++ *   it under the terms of the GNU General Public License as published by  *
++ *   the Free Software Foundation; either version 2 of the License, or     *
++ *   (at your option) any later version.                                   *
++ *                                                                         *
++ ***************************************************************************/
++
++/** @file
++    The sentences of the 3D options and of the depth limits, in the ten languages of Sparky Stereo OS.
++    "Enable 3D" is the stereo layer's wording; the display settings and the depth limits are the
++    wording the edition's other stereo programs use (DreamChess, KiCad, GRASS).
++*/
++
++#ifndef _STEREOTEXT_H_
++#define _STEREOTEXT_H_
++
++#include <stdlib.h>
++#include <string.h>
++
++#include <tgfclient.h>
++
++/* One table for the game and its modules: each that includes this file has its own copy, so a module
++   needs no symbol of libtgfclient for it. */
++static const char *gfStereoLanguages[] = {"en", "pl", "pt_BR", "fr", "de", "es", "ja", "ko", "zh_CN", "zh_TW"};
++#define GF_STEREO_LANGUAGES ((int)(sizeof(gfStereoLanguages) / sizeof(gfStereoLanguages[0])))
++
++static const char *gfStereoTexts[GF_STEREO_LANGUAGES][GF_STEREO_T_COUNT] = {
++	{"Enable 3D", "Yes", "No", "3D display settings...", "Display Settings could not be opened.",
++	 "3D depth: this desktop offers no depth limits, so both eyes show the same picture",
++	 "3D depth: the desktop has not delivered the depth limits yet, both eyes show the same picture for now",
++	 "3D depth: this window cannot read the desktop's depth limits, so both eyes show the same picture"},
++	{"Włącz 3D", "Tak", "Nie", "Ustawienia wyświetlacza 3D...", "Nie udało się otworzyć ustawień wyświetlacza.",
++	 "Głębia 3D: ten pulpit nie podaje limitów głębi, więc oba oczy widzą ten sam obraz",
++	 "Głębia 3D: pulpit nie przekazał jeszcze limitów głębi, na razie oba oczy widzą ten sam obraz",
++	 "Głębia 3D: to okno nie może odczytać limitów głębi pulpitu, więc oba oczy widzą ten sam obraz"},
++	{"Ativar 3D", "Sim", "Não", "Configurações da tela 3D...", "Não foi possível abrir as Configurações de tela.",
++	 "Profundidade 3D: este desktop não oferece limites de profundidade, então os dois olhos veem a mesma imagem",
++	 "Profundidade 3D: o desktop ainda não entregou os limites de profundidade, por enquanto os dois olhos veem a mesma imagem",
++	 "Profundidade 3D: esta janela não consegue ler os limites de profundidade do desktop, então os dois olhos veem a mesma imagem"},
++	{"Activer la 3D", "Oui", "Non", "Réglages de l'écran 3D...", "Impossible d'ouvrir les Réglages de l'écran.",
++	 "Profondeur 3D : ce bureau n'offre pas de limites de profondeur, les deux yeux voient donc la même image",
++	 "Profondeur 3D : le bureau n'a pas encore transmis les limites de profondeur, les deux yeux voient la même image pour l'instant",
++	 "Profondeur 3D : cette fenêtre ne peut pas lire les limites de profondeur du bureau, les deux yeux voient donc la même image"},
++	{"3D aktivieren", "Ja", "Nein", "3D-Anzeigeeinstellungen ...", "Die Anzeigeeinstellungen konnten nicht geöffnet werden.",
++	 "3D-Tiefe: Dieser Desktop bietet keine Tiefengrenzen, deshalb sehen beide Augen dasselbe Bild",
++	 "3D-Tiefe: Der Desktop hat die Tiefengrenzen noch nicht geliefert, beide Augen sehen vorerst dasselbe Bild",
++	 "3D-Tiefe: Dieses Fenster kann die Tiefengrenzen des Desktops nicht lesen, deshalb sehen beide Augen dasselbe Bild"},
++	{"Activar 3D", "Sí", "No", "Ajustes de la pantalla 3D...", "No se pudieron abrir los Ajustes de pantalla.",
++	 "Profundidad 3D: este escritorio no ofrece límites de profundidad, así que los dos ojos ven la misma imagen",
++	 "Profundidad 3D: el escritorio aún no ha entregado los límites de profundidad, por ahora los dos ojos ven la misma imagen",
++	 "Profundidad 3D: esta ventana no puede leer los límites de profundidad del escritorio, así que los dos ojos ven la misma imagen"},
++	{"3D を有効にする", "はい", "いいえ", "3D ディスプレイの設定...", "ディスプレイ設定を開けませんでした。",
++	 "3D奥行き: このデスクトップは奥行きの上限を提供しないため、両目に同じ画像を表示します",
++	 "3D奥行き: デスクトップがまだ奥行きの上限を渡していないため、今は両目に同じ画像を表示します",
++	 "3D奥行き: このウィンドウはデスクトップの奥行きの上限を読み取れないため、両目に同じ画像を表示します"},
++	{"3D 사용", "예", "아니요", "3D 디스플레이 설정...", "디스플레이 설정을 열 수 없습니다.",
++	 "3D 깊이: 이 데스크톱은 깊이 한계를 제공하지 않아 두 눈에 같은 화면을 보여 줍니다",
++	 "3D 깊이: 데스크톱이 아직 깊이 한계를 전달하지 않아 지금은 두 눈에 같은 화면을 보여 줍니다",
++	 "3D 깊이: 이 창은 데스크톱의 깊이 한계를 읽을 수 없어 두 눈에 같은 화면을 보여 줍니다"},
++	{"启用 3D", "是", "否", "3D 显示设置...", "无法打开显示设置。",
++	 "3D 深度：此桌面未提供深度限制，因此两眼显示相同的画面",
++	 "3D 深度：桌面尚未提供深度限制，暂时两眼显示相同的画面",
++	 "3D 深度：此窗口无法读取桌面的深度限制，因此两眼显示相同的画面"},
++	{"啟用 3D", "是", "否", "3D 顯示設定...", "無法開啟顯示設定。",
++	 "3D 深度：此桌面未提供深度限制，因此兩眼顯示相同的畫面",
++	 "3D 深度：桌面尚未提供深度限制，暫時兩眼顯示相同的畫面",
++	 "3D 深度：此視窗無法讀取桌面的深度限制，因此兩眼顯示相同的畫面"},
++};
++
++
++
++/* The person's language: the first entry of LANGUAGE, then LC_ALL, LC_MESSAGES and LANG; for each the whole
++   language and territory, then the bare language, then English (the edition's lookup order). */
++static inline int
++gfStereoFindLanguage(void)
++{
++	const char *names[] = {getenv("LANGUAGE"), getenv("LC_ALL"), getenv("LC_MESSAGES"), getenv("LANG")};
++	for (unsigned n = 0; n < sizeof(names) / sizeof(names[0]); n++) {
++		const char *name = names[n];
++		if (name == NULL || name[0] == '\0' || !strcmp(name, "C") || !strncmp(name, "C.", 2) || !strcmp(name, "POSIX")) {
++			continue;
++		}
++		char tag[16];
++		size_t len = strcspn(name, ":.@");
++		if (len == 0 || len >= sizeof(tag)) {
++			continue;
++		}
++		memcpy(tag, name, len);
++		tag[len] = '\0';
++		for (int i = 0; i < GF_STEREO_LANGUAGES; i++) {
++			if (!strcmp(tag, gfStereoLanguages[i])) {
++				return i;
++			}
++		}
++		size_t bare = strcspn(tag, "_");
++		for (int i = 0; i < GF_STEREO_LANGUAGES; i++) {
++			if (strlen(gfStereoLanguages[i]) >= bare && !strncmp(tag, gfStereoLanguages[i], bare)
++			    && (gfStereoLanguages[i][bare] == '\0' || gfStereoLanguages[i][bare] == '_')) {
++				return i;
++			}
++		}
++		return 0;
++	}
++	return 0;
++}
++
++/* The sentence in the person's language (UTF-8), from this copy of the table. */
++static inline const char *
++gfStereoText(int id)
++{
++	static int language = -1;
++	if (language < 0) {
++		language = gfStereoFindLanguage();
++	}
++	if (id < 0 || id >= GF_STEREO_T_COUNT) {
++		return "";
++	}
++	return gfStereoTexts[language][id];
++}
++
++#endif /* _STEREOTEXT_H_ */
+diff --git a/src/libs/tgfclient/tgfclient.h b/src/libs/tgfclient/tgfclient.h
+index ee27236..9b30a4d 100644
+--- a/src/libs/tgfclient/tgfclient.h
++++ b/src/libs/tgfclient/tgfclient.h
+@@ -52,6 +52,20 @@ extern void GfTime2Str(char *result, int resultSize, tdble sec, int sgn);
+ extern void GfScrGetSize(int *ScrW, int *ScrH, int *ViewW, int *ViewH);
+ extern void GfScrReinit(void*);
+ 
++/* The 3D options and the depth limits: their sentences in the person's language (UTF-8). */
++enum {
++	GF_STEREO_T_ENABLE_3D,
++	GF_STEREO_T_YES,
++	GF_STEREO_T_NO,
++	GF_STEREO_T_DISPLAY_SETTINGS,
++	GF_STEREO_T_DISPLAY_SETTINGS_FAILED,
++	GF_STEREO_T_LIMITS_NOT_OFFERED,
++	GF_STEREO_T_LIMITS_NOT_DELIVERED,
++	GF_STEREO_T_LIMITS_UNREADABLE,
++	GF_STEREO_T_COUNT
++};
++extern const char *GfStereoText(int id);
++
+ 
+ /*****************************
+  * GUI interface (low-level) *
+diff --git a/src/linux/torcs.in b/src/linux/torcs.in
+index 6739179..565f2fe 100644
+--- a/src/linux/torcs.in
++++ b/src/linux/torcs.in
+@@ -29,11 +29,6 @@ VARDIR=@localstatedir@/games/torcs
+ 
+ LOCAL_CONF=$HOME/.torcs
+ 
+-# Sparky Stereo OS: the game starts in stereo. PLIB_SSG_STEREO=OFF in the
+-# environment starts it in 2D; a value the person set is kept.
+-: "${PLIB_SSG_STEREO:=ON}"
+-export PLIB_SSG_STEREO
+-
+ if [ -d $DATADIR ]
+ then
+     if [ ! -d $LOCAL_CONF ]
