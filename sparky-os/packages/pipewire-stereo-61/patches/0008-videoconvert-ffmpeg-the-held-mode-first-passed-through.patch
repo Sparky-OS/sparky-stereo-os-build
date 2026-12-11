@@ -1,0 +1,209 @@
+Description: FFmpeg video converter: the held mode first, passed through when a client takes it
+ The converter offered a client the camera's formats turned raw, sorted raw
+ first, so a camera holding Motion-JPEG offered its first raw mode (640x480)
+ first and a client that takes the camera's own format got nothing: the
+ outside port never listed compressed formats, and the same format on both
+ sides shared the follower's buffers, which needs this port to allocate them,
+ which it cannot ("error alloc buffers: Operation not supported").
+ .
+ Now the follower's first format stays first (a camera offers the mode it
+ holds first, patch 0004). It is offered as it is when compressed, then every
+ format converted, then the follower's other compressed formats as they are.
+ The same format on both sides is copied into buffers the link allocates from
+ this port's Buffers param: a compressed frame as it is, a raw picture plane by
+ plane. Converted formats carry no modifier: the converter's pictures are in
+ memory, never a DMA-BUF.
+ .
+ Measured with tests/converter-held-format.c: a camera holding MJPG 2592x1944
+ at 15 is offered first as MJPG 2592x1944 at 15, then I420 at that size; one
+ holding YUYV 1280x720 at 10 as YUYV 1280x720 at 10 without a modifier. Before:
+ YUYV 640x480 at 30 with a modifier, and YUYV 1280x720 at 10 with one.
+Author: Daniel Campos Ramos
+Forwarded: no
+Last-Update: 2026-12-11
+---
+diff --git a/spa/plugins/videoconvert/videoconvert-ffmpeg.c b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
+index 42e9894..785b702 100644
+--- a/spa/plugins/videoconvert/videoconvert-ffmpeg.c
++++ b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
+@@ -174,6 +174,7 @@ struct impl {
+ 	unsigned int started:1;
+ 	unsigned int setup:1;
+ 	unsigned int fmt_passthrough:1;
++	unsigned int copy_compressed:1;	/* the same compressed format on both sides */
+ 	unsigned int drained:1;
+ 	unsigned int port_ignore_latency:1;
+ 	unsigned int monitor_passthrough:1;
+@@ -982,7 +983,8 @@ static int setup_convert(struct impl *this)
+ 		return -ENOTSUP;
+ 	}
+ 
+-	if (in->pix_fmt == AV_PIX_FMT_NONE || out->pix_fmt == AV_PIX_FMT_NONE) {
++	if (!this->copy_compressed &&
++	    (in->pix_fmt == AV_PIX_FMT_NONE || out->pix_fmt == AV_PIX_FMT_NONE)) {
+ 		spa_log_warn(this->log, "%p: unsupported pixel format", this);
+ 		return -ENOTSUP;
+ 	}
+@@ -1228,6 +1230,10 @@ static struct spa_pod *transform_format(struct impl *this, struct port *port, co
+ 			add_video_formats(b, id_vals, n_vals, port->is_dsp);
+ 			break;
+ 		}
++		case SPA_FORMAT_VIDEO_modifier:
++			/* the converter's pictures are in memory, never a DMA-BUF of the
++			 * follower's modifier; a peer that took the modifier got nothing */
++			break;
+ 		default:
+ 			spa_pod_builder_raw_padded(b, prop, SPA_POD_PROP_SIZE(prop));
+ 			break;
+@@ -1431,6 +1437,31 @@ static int all_formats(struct impl *this, struct port *port, uint32_t id,
+ 	return 1;
+ }
+ 
++/* a compressed format of the follower (a camera's Motion-JPEG or H.264) */
++static bool format_is_compressed(const struct spa_pod *format)
++{
++	uint32_t media_type = 0, media_subtype = 0;
++
++	if (spa_format_parse(format, &media_type, &media_subtype) < 0 ||
++	    media_type != SPA_MEDIA_TYPE_video)
++		return false;
++	return media_subtype == SPA_MEDIA_SUBTYPE_mjpg || media_subtype == SPA_MEDIA_SUBTYPE_h264;
++}
++
++/* the follower's format as it offers it, under the enumerated id */
++static struct spa_pod *copy_format(const struct spa_pod *format, uint32_t id,
++		struct spa_pod_builder *b)
++{
++	const struct spa_pod_object *obj = (const struct spa_pod_object*)format;
++	const struct spa_pod_prop *prop;
++	struct spa_pod_frame f;
++
++	spa_pod_builder_push_object(b, &f, obj->body.type, id);
++	SPA_POD_OBJECT_FOREACH(obj, prop)
++		spa_pod_builder_raw_padded(b, prop, SPA_POD_PROP_SIZE(prop));
++	return spa_pod_builder_pop(b, &f);
++}
++
+ static int port_param_enum_format(struct impl *this, struct port *port, uint32_t id,
+ 		uint32_t index, const struct spa_pod **param, struct spa_pod_builder *b)
+ {
+@@ -1459,14 +1490,24 @@ static int port_param_enum_format(struct impl *this, struct port *port, uint32_t
+ 		return 1;
+ 	} else if (this->direction != port->direction) {
+ 		struct port *oport = GET_PORT(this, SPA_DIRECTION_REVERSE(port->direction), port->id);
+-		if (oport != NULL && oport->valid &&
+-		    index - 1 < oport->n_peer_formats) {
+-			const struct spa_pod *p = oport->peer_formats[index-1];
++		uint32_t n_peer = (oport != NULL && oport->valid) ? oport->n_peer_formats : 0;
++		/* the follower's first format (a camera's held mode) as it is,
++		 * when it is compressed, so a peer that takes it gets it unconverted; then the
++		 * converted formats; then the follower's other compressed formats as they are */
++		uint32_t n_first = (n_peer > 0 && format_is_compressed(oport->peer_formats[0])) ? 1 : 0;
++		uint32_t i = index - 1;
++
++		if (i < n_first) {
++			*param = copy_format(oport->peer_formats[0], id, b);
++		} else if (i - n_first < n_peer) {
++			const struct spa_pod *p = oport->peer_formats[i - n_first];
+ 			*param = transform_format(this, port, p, id, b);
++		} else if (i - n_first - n_peer < n_peer) {
++			const struct spa_pod *p = oport->peer_formats[i - n_first - n_peer];
++			if (i - n_first - n_peer >= n_first && format_is_compressed(p))
++				*param = copy_format(p, id, b);
+ 		} else {
+-			return all_formats(this, port, id, index - 1 -
+-					(oport ? oport->n_peer_formats : 0), param, b);
+-
++			return all_formats(this, port, id, i - n_first - 2 * n_peer, param, b);
+ 		}
+ 	} else if (index == 1) {
+ 		const struct spa_pod *best = NULL;
+@@ -1862,6 +1903,7 @@ static int port_set_format(void *object,
+ 		port->have_format = false;
+ 		this->setup = false;
+ 		this->fmt_passthrough = false;
++		this->copy_compressed = false;
+ 		clear_buffers(this, port);
+ 	} else {
+ 		struct dir *dir = &this->dir[direction];
+@@ -1957,8 +1999,16 @@ static int port_set_format(void *object,
+ 			dir->format = info;
+ 			dir->have_format = true;
+ 			if (odir->have_format) {
+-				this->fmt_passthrough =
+-					(memcmp(&odir->format, &dir->format, sizeof(dir->format)) == 0);
++				bool same = memcmp(&odir->format, &dir->format, sizeof(dir->format)) == 0;
++				bool compressed = dir->format.media_subtype == SPA_MEDIA_SUBTYPE_mjpg ||
++					dir->format.media_subtype == SPA_MEDIA_SUBTYPE_h264;
++				/* the same format on both sides is copied into buffers
++				 * the link allocates from this port's Buffers param (a compressed frame as
++				 * it is, a raw picture through the plane copy below); sharing the
++				 * follower's buffers (fmt_passthrough) needs this port to allocate, which
++				 * it cannot: "error alloc buffers: Operation not supported" */
++				this->fmt_passthrough = false;
++				this->copy_compressed = same && compressed;
+ 			}
+ 		}
+ 		port->format = info;
+@@ -2033,11 +2083,28 @@ static int port_set_peer_enum_format(void *object,
+ 			}
+ 		}
+ 		port->peer_formats = calloc(count, sizeof(struct spa_pod *));
++		/* the follower's first format (a camera offers the mode it holds
++		 * first) stays first; the others follow sorted by subtype as before */
++		const struct spa_pod *first = NULL;
++		state = NULL;
++		if (count > 0 &&
++		    spa_peer_param_parse(port->peer_format_pod, &info, sizeof(info), &state) > 0) {
++			uint32_t media_type, media_subtype;
++			if (spa_format_parse(info.param, &media_type, &media_subtype) &&
++			    media_type == SPA_MEDIA_TYPE_video &&
++			    (media_subtype == SPA_MEDIA_SUBTYPE_raw ||
++			     media_subtype == SPA_MEDIA_SUBTYPE_mjpg ||
++			     media_subtype == SPA_MEDIA_SUBTYPE_h264)) {
++				first = info.param;
++				port->peer_formats[port->n_peer_formats++] = first;
++			}
++		}
+ 		for (i = 0; i < SPA_N_ELEMENTS(subtypes); i++) {
+ 			state = NULL;
+ 			while (spa_peer_param_parse(port->peer_format_pod, &info, sizeof(info), &state) > 0) {
+ 				uint32_t media_type, media_subtype;
+-				if (!spa_format_parse(info.param, &media_type, &media_subtype) ||
++				if (info.param == first ||
++				    !spa_format_parse(info.param, &media_type, &media_subtype) ||
+ 				    media_type != SPA_MEDIA_TYPE_video ||
+ 				    media_subtype != subtypes[i])
+ 					continue;
+@@ -2341,6 +2408,31 @@ static int impl_node_process(void *object)
+ 			dbuf->buf->datas[0].chunk, sbuf->buf->datas[0].chunk->size,
+ 			sbuf->id, dbuf->id);
+ 
++	/* the same compressed format on both sides: the frame is copied as it is */
++	if (this->copy_compressed) {
++		struct spa_data *sd = &sbuf->buf->datas[0], *dd = &dbuf->buf->datas[0];
++		uint32_t offs = SPA_MIN(sd->chunk->offset, sd->maxsize);
++		uint32_t size = SPA_MIN(sd->chunk->size, sd->maxsize - offs);
++
++		if (size > dd->maxsize) {
++			spa_log_warn(this->log, "%p: a frame of %u bytes cut to the buffer's %u",
++					this, size, dd->maxsize);
++			size = dd->maxsize;
++		}
++		if (dbuf->datas[0] != NULL && sbuf->datas[0] != NULL)
++			memcpy(dbuf->datas[0], SPA_PTROFF(sbuf->datas[0], offs, void), size);
++		dd->chunk->offset = 0;
++		dd->chunk->size = size;
++		dd->chunk->stride = 0;
++		dd->chunk->flags = sd->chunk->flags;
++		dequeue_buffer(this, out_port, dbuf);
++		if (sbuf->h && dbuf->h)
++			*dbuf->h = *sbuf->h;
++		output->buffer_id = dbuf->id;
++		output->status = SPA_STATUS_HAVE_DATA;
++		return SPA_STATUS_HAVE_DATA;
++	}
++
+ 	/* do decoding */
+ 	if (this->decoder.context) {
+ 		this->decoder.packet->data = sbuf->datas[0];

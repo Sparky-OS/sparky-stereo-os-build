@@ -1,0 +1,78 @@
+Description: video adapter: read the follower's formats again before a negotiation
+ The adapter gives its converter the follower's formats (PeerEnumFormat) when
+ the node is made and again only when the follower announces new formats. A
+ camera announces none when its mode is set from outside (the Camera page sets
+ the session's mode at plug-in and after each program), so the converter
+ offered clients the formats of the camera's plug-in default. Before a peer
+ enumerates the converter's outside port, and while the adapter has no format,
+ the follower's formats are read again, as the device offers them now (patch
+ 0004: the mode it holds first).
+ .
+ The converter is given the list only when it changed: giving it the same list
+ again announces new formats on its outside port, and the next enumeration
+ read them again without end (measured: PipeWire took 11 s of processor time
+ in 40 s and no client linked).
+Author: Daniel Campos Ramos
+Forwarded: no
+Last-Update: 2026-12-11
+---
+diff --git a/spa/plugins/videoconvert/videoadapter.c b/spa/plugins/videoconvert/videoadapter.c
+index 071c5e7..61fe909 100644
+--- a/spa/plugins/videoconvert/videoadapter.c
++++ b/spa/plugins/videoconvert/videoadapter.c
+@@ -98,6 +98,7 @@ struct impl {
+ 	unsigned int have_rate_match:1;
+ 	unsigned int have_format:1;
+ 	unsigned int recheck_format:1;
++	struct spa_pod *last_peer_formats;	/* the follower formats last given to the converter */
+ 	unsigned int started:1;
+ 	unsigned int ready:1;
+ 	unsigned int async:1;
+@@ -964,9 +965,21 @@ static int update_param_peer_formats(struct impl *impl)
+ 
+ 	spa_debug_log_pod(impl->log, SPA_LOG_LEVEL_DEBUG, 0, NULL, param);
+ 
+-	res = spa_node_port_set_param(impl->target,
++	/* the converter is given the follower's formats only when they changed:
++	 * giving it the same list again announces new formats, and the next enumeration would read
++	 * them again, without end */
++	if (impl->last_peer_formats != NULL &&
++	    SPA_POD_SIZE(impl->last_peer_formats) == SPA_POD_SIZE(param) &&
++	    memcmp(impl->last_peer_formats, param, SPA_POD_SIZE(param)) == 0) {
++		res = 0;
++		spa_log_debug(impl->log, "peer formats unchanged");
++	} else {
++		res = spa_node_port_set_param(impl->target,
+ 				   SPA_DIRECTION_REVERSE(impl->direction), 0,
+ 				   SPA_PARAM_PeerEnumFormat, 0, param);
++		free(impl->last_peer_formats);
++		impl->last_peer_formats = spa_pod_copy(param);
++	}
+ 
+ 	free(str);
+ 	impl->recheck_format = false;
+@@ -1705,6 +1718,15 @@ impl_node_port_enum_params(void *object, int seq,
+ 
+ 	spa_log_debug(this->log, "%p: %d %u %u %u", this, seq, id, start, num);
+ 
++	/* before a peer negotiates the converter's outside port, read the
++	 * follower's formats again as the device offers them now (a camera offers the mode it
++	 * holds first), not as they were when the node was made */
++	if (id == SPA_PARAM_EnumFormat && start == 0 && direction == this->direction &&
++	    this->convert != NULL && this->target == this->convert && !this->have_format) {
++		this->recheck_format = true;
++		update_param_peer_formats(this);
++	}
++
+ 	return spa_node_port_enum_params(this->target, seq, direction, port_id, id,
+ 				start, num, filter);
+ }
+@@ -1975,6 +1997,8 @@ static int impl_clear(struct spa_handle *handle)
+ 		spa_plugin_loader_unload(this->ploader, this->hnd_convert);
+ 		free(this->convertname);
+ 	}
++	free(this->last_peer_formats);
++	this->last_peer_formats = NULL;
+ 
+ 	clear_buffers(this);
+ 	return 0;
