@@ -35,7 +35,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g --p
 	--mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$WORK,dst=/work" \
 	--mount "type=bind,src=$AMD64,dst=/src,readonly" --mount "type=bind,src=$PREV,dst=/prev,readonly" \
 	--mount "type=bind,src=$HERE/../..,dst=/toolkit,readonly" --mount "type=bind,src=$HERE,dst=/tools,readonly" \
-	${SPARKY_EDITION_REPO:+--mount "type=bind,src=$SPARKY_EDITION_REPO,dst=/edition,readonly"} \
+	${SPARKY_EDITION_REPO:+--mount "type=bind,src=$SPARKY_EDITION_REPO,dst=/repo,readonly"} \
 	--mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
 	--mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
 	"$IMAGE" bash -c 'trap "chown -R \"$OWNER\" /work" EXIT; sh /run/https-only-apt.sh && sh /tools/edition-sources.sh && bash /tools/build-i386-in-container.sh' \

@@ -34,7 +34,7 @@ if [ -n "${SOURCE_INPUT:-}" ]; then
 fi
 # SPARKY_EDITION_REPO: the edition's published tree, for the FFmpeg the converter links (edition-sources.sh)
 if [ -n "${SPARKY_EDITION_REPO:-}" ]; then
-	extra+=(--mount "type=bind,src=$(cd "$SPARKY_EDITION_REPO" && pwd -P),dst=/edition,readonly")
+	extra+=(--mount "type=bind,src=$(cd "$SPARKY_EDITION_REPO" && pwd -P),dst=/repo,readonly")
 fi
 sparky_provenance_init "$IMAGE"
 printf '%s\n' "$SOURCE_DATE_EPOCH" >"$WORK/source-date-epoch.txt"
@@ -62,7 +62,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 	apt-get -y --no-install-recommends build-dep "pipewire=$DEBIAN_VERSION" >/work/build-dep.log 2>&1 ||
 		{ tail -40 /work/build-dep.log; exit 1; }
 	# the FFmpeg the converter links: the development packages of the edition (edition-sources.sh), not in the build-dep of Debian
-	if [ -d /edition/dists ]; then
+	if [ -d /repo/dists ]; then
 		apt-get -y --no-install-recommends install libavcodec-dev libavfilter-dev libavutil-dev libswscale-dev >>/work/build-dep.log 2>&1 ||
 			{ tail -40 /work/build-dep.log; exit 1; }
 	fi
