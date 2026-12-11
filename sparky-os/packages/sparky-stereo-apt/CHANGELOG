@@ -1,4 +1,23 @@
 -------------------------------------------------------------------------------
+  Version 20261211.2~sparky9~0 (2026-12-11)
+-------------------------------------------------------------------------------
+  * The pins over the round after r1208a once publish-tree keeps one side of a
+    package moved between Architecture: all and amd64 (row 1159): the published
+    all build of plasma-wallpaper-stereo-image leaves the tree, so its names are
+    only the amd64 ones, blocked for i386 too like every name shipped for amd64
+    only, and none ranks at 100 on another architecture. 20261211.1 was built
+    for the same round and never published.
+
+-------------------------------------------------------------------------------
+  Version 20261211.1~sparky9~0 (2026-12-11)
+-------------------------------------------------------------------------------
+  * The pins over the round after r1208a (row 1159): plasma-wallpaper-stereo-image
+    is built for amd64 since 0.1.1-8 (it was Architecture: all), so its names carry
+    the architecture now (plasma-wallpaper-stereo-image:amd64, its -lc-hr and
+    -dbgsym), and the published Architecture: all build that stays in the tree for
+    the other architectures ranks at 100 there; no other name changes.
+
+-------------------------------------------------------------------------------
   Version 20261207.2~sparky9~0 (2026-12-07)
 -------------------------------------------------------------------------------
   * The round's PipeWire is 1.6.12-1+stereo3d3 (row 1119): its four packages

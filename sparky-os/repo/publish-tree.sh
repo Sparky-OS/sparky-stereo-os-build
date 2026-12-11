@@ -118,6 +118,7 @@ PYTHONPATH="$HERE:$HERE/../packages/sparky-stereo-apt/install-downloads${PYTHONP
     python3 - "$SRC" "$W/selection.tsv" "$W/leftout.txt" "${EXTRA[@]}" <<'PY'
 import hashlib, os, re, sys, subprocess
 from install_download_cohort import CONTROL_FIELDS, check_install_downloads
+import functools
 
 src, out_sel, out_left = sys.argv[1:4]
 extra = sys.argv[4:]
@@ -215,6 +216,29 @@ for path, nested in debs:
     if cur is None or vercmp(ver, cur[0]) > 0 or (vercmp(ver, cur[0]) == 0 and cur[3] and not nested):
         best[key] = (ver, path, srcname, nested, srcver)
 
+# A package whose builds moved between Architecture: all and a native architecture (row 1159: plasma-wallpaper-stereo-image
+# was all up to 0.1.1-2 and is amd64 from 0.1.1-8, since it carries a compiled plugin): newest per (package, architecture)
+# would keep both, the tree would offer two versions of one name, and the link gate refuses the round's siblings
+# ("conflicting supplied package: NAME; provide one authoritative edition snapshot"). Only the newer side stays: an all
+# build older than a native build of the same name leaves, and so does a native build older than an all one. Different
+# versions on two native architectures (an older arm64 build) are not touched here. The source of a dropped build is no
+# longer needed by it, so the pool step below removes it with the rest of what nothing selected.
+moved = {}
+for pkg in sorted({k[0] for k in best}):
+    keys = [k for k in best if k[0] == pkg and k[1] in ('amd64', 'i386', 'arm64', 'all')]
+    if ('all' not in [k[1] for k in keys]) or len(keys) < 2:
+        continue
+    all_ver = best[(pkg, 'all')][0]
+    natives = [k for k in keys if k[1] != 'all']
+    newest = max((best[k][0] for k in natives), key=functools.cmp_to_key(vercmp))
+    if vercmp(all_ver, newest) < 0:
+        drop = [(pkg, 'all')]
+    else:
+        drop = [k for k in natives if vercmp(best[k][0], all_ver) < 0]
+    for k in drop:
+        winner = max(((best[x][0], x[1]) for x in keys if x not in drop), key=functools.cmp_to_key(lambda a, b: vercmp(a[0], b[0])))
+        moved[k] = (best[k][0], winner)
+        del best[k]
 # The fonts helper selects its provider at install time; normal APT Depends
 # would install it in the live image and fetch the licensed data too early.
 chosen = {(name, arch): (entry[0], download_fields[name, entry[0], arch])
@@ -266,6 +290,11 @@ with open(out_left + '.nosource', 'w') as o:
             o.write('%s %s (binaries: %s)\n' % (name, sv, ' '.join(sorted(pk))))
 with open(out_left, 'w') as o:
     for (pkg, arch), vs in sorted(allv.items()):
+        if (pkg, arch) in moved:
+            ver, (wver, warch) = moved[(pkg, arch)]
+            for v, fn in sorted(vs):
+                o.write('%s:%s (%s) left out: the package is built for %s at %s now\n' % (pkg, arch, v, warch, wver))
+            continue
         keep = best[(pkg, arch)][0]
         for ver, fn in sorted(vs):
             if ver != keep:
