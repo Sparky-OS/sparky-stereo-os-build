@@ -8,8 +8,13 @@ sparky-stereo-camera (0.1.7) unstable; urgency=medium
     hook, never in its place: when the hook cannot load, or the adapter or
     its converter cannot be made, the camera is made as it is today, and
     the reason is kept on its node.
-  * The page says when a program's picture is decoded for it, and why the
-    converter did not start when it could not. Ten languages.
+  * The page says when a program's picture is decoded for it, and when the
+    converter did not start, with WirePlumber's log holding the reason.
+    Ten languages.
+  * The hook's script is named monitors/sparky-stereo-camera/create-node.lua,
+    as WirePlumber names its monitor hooks: named otherwise, WirePlumber's
+    own component rules ordered it both before and after the event source
+    and WirePlumber did not start.
 
 sparky-stereo-camera (0.1.6) unstable; urgency=medium
 

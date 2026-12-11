@@ -612,7 +612,7 @@ QStringList Sparky::Camera::useLines(const CameraInfo &camera)
         // the camera was made without the converter: a program that takes only uncompressed video cannot follow a compressed mode
         const QString noConverter = !camera.node.converterError.isEmpty() && session && !spaSubtype(session->fourcc).isEmpty()
                 && u.formatsKnown && !takesMode(u.takes, *session)
-            ? QLatin1Char(' ') + i18n("The converter that would decode the camera's mode for it did not start: %1.", camera.node.converterError)
+            ? QLatin1Char(' ') + i18n("The converter that would decode the camera's mode for it did not start; WirePlumber's log says why.")
             : QString();
         if (!now) {
             lines << i18n("%1 is in use by %2.", name, u.program);
