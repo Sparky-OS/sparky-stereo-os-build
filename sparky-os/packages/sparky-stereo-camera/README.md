@@ -15,6 +15,14 @@ What it does:
 - What the person chose is kept in ~/.config/sparky-stereo-camera/cameras.ini, and the user service sparky-stereo-camera.service applies it again when the camera is plugged in (a camera starts at its own defaults).
 - A refused value, a camera held by another program, a camera that went away, no camera at all and a preview that cannot start are each said on the page; a saved value the camera refuses at plug-in is kept by sparky-stereo-problems once, and cleared when it applies again.
 
+Cameras through PipeWire's video adapter (0.1.7, row 682):
+-------------
+- wireplumber/wireplumber.conf.d/60-sparky-stereo-camera.conf adds the hook monitors/sparky-stereo-camera/create-node.lua as its own WirePlumber component, which WirePlumber's V4L2 monitor only wants (a component rule's merge): when the script cannot load, WirePlumber says so and makes every camera as before.
+- The hook runs before WirePlumber's own V4L2 node hook and makes the camera through PipeWire's video adapter with PipeWire's FFmpeg converter (video.adapt.converter=video.convert.ffmpeg, from libspa-0.2-modules +stereo3d6). A program that takes only uncompressed video gets the camera's mode decoded for it; a program that takes the camera's format gets it as the camera sends it; a program that asks for its own mode keeps it.
+- When the adapter or the converter cannot be made, the hook puts the reason on the node (sparky.camera.converter.error) and in WirePlumber's log, and WirePlumber's own hook makes the camera; the page then says the converter did not start. A rule in monitor.v4l2.rules with sparky.camera.converter = false keeps a camera out of the converter.
+- The script's name starts with monitors/ on purpose: WirePlumber's own component rules load every other hook before the standard event source, and a hook the V4L2 monitor wants would then close a circle that stops WirePlumber at start.
+- Proved on the real-driver rig (skill stereo-proof-rig, scripts/uvc-gadget-guest: rows wpfallback, page, convert, kamosocap, unplug).
+
 What is kept (0.1.3, ORDER 678):
 -------------
 Only a setting is saved: a control that has a range (or is a menu or a boolean), that the camera both takes and reports, and that is active when it is read. One rule (keepRule, src/v4l2camera.cpp) answers for the page, the command and the apply step. Each flag of the V4L2 API (VIDIOC_QUERYCTRL, "Control Flags", Documentation/userspace-api/media/v4l/vidioc-queryctrl.rst) and each kind:
