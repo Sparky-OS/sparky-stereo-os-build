@@ -9,5 +9,6 @@ set -eu
 [ -d /edition/dists ] || exit 0
 printf 'deb [signed-by=/archive/sparky-stereo-repo.gpg] file:/edition mashtabba main\n' >/etc/apt/sources.list.d/edition.list
 printf 'deb [signed-by=/archive/deb-multimedia-keyring.pgp] https://www.deb-multimedia.org forky main non-free\n' >/etc/apt/sources.list.d/dmo.list
-printf 'Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n' >/etc/apt/preferences.d/edition
-echo "edition-sources: the edition's tree and deb-multimedia added (the edition first)"
+# no pin: the edition's FFmpeg (epoch 10) sorts above Debian's by itself, and a pin of the whole tree would take the build
+# environment's own tools (dpkg) down to the edition's older builds
+echo "edition-sources: the edition's tree and deb-multimedia added"
