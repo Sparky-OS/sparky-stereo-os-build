@@ -8,6 +8,10 @@
 #         the held size converted, and no raw format of any size; the same format on both sides is answered with a Buffers
 #         param and the port does not ask to allocate (converter-held-format.c). Red: the first format is the camera's first
 #         raw mode, the held size is not first, a modifier is offered, and a format of any size ends the list.
+#   0008, the frame size: the same Motion-JPEG on both sides asks for buffers that hold the camera's largest frame (two
+#         bytes a pixel before the follower's buffers are known, the follower's own size after), a frame that fits arrives
+#         whole and one larger than the buffer is not passed on (converter-frame-size.c). Red: one byte a pixel both
+#         times, and the larger frame arrives cut.
 # Usage: converter-red-green.sh STOCK_V4L2 PATCHED_V4L2 STOCK_VIDEOCONVERT PATCHED_VIDEOCONVERT WORK [SPA_INCLUDE_DIR]
 #   (in a container with gcc; never on a desktop)
 set -euo pipefail
@@ -21,6 +25,7 @@ if [ -n "${6:-}" ]; then INC=(-I"$6"); else read -r -a INC <<<"$(pkg-config --cf
 cc -shared -fPIC -Wall -Werror -o "$WORK/fake-v4l2.so" "$HERE/fake-v4l2.c" -ldl
 cc -Wall -Werror -o "$WORK/one-at-a-time" "$HERE/one-at-a-time.c" "${INC[@]}" -ldl
 cc -Wall -Werror -o "$WORK/converter-held-format" "$HERE/converter-held-format.c" "${INC[@]}" -ldl
+cc -Wall -Werror -o "$WORK/converter-frame-size" "$HERE/converter-frame-size.c" "${INC[@]}" -ldl
 failed=0
 verdict() { # verdict NAME EXPECT_OK OUTPUT
 	if [ "$2" = yes ]; then echo "PASS $1: $3"; else echo "FAIL $1: $3"; failed=1; fi
@@ -44,5 +49,17 @@ for v in stock patched; do
 	[ "$mj" != bad ] && [ "$yu" != bad ] && good=yes
 	if [ $v = stock ]; then [ $good = no ] && ok=yes || ok=no; else ok=$good; fi
 	verdict "converter-held-format-$v" $ok "$( [ $good = yes ] && echo 'the held mode first, as it is or without a modifier, then the held size, no format of any size; buffers the link allocates' || echo 'not the held mode first, a modifier offered, a format of any size offered, or the port asks to allocate' )"
+done
+for v in stock patched; do
+	[ $v = stock ] && lib=$SC || lib=$PC
+	out=$("$WORK/converter-frame-size" "$lib" 2>"$WORK/frame-$v.err") || true
+	echo "$out" | sed "s/^/   $v: /"
+	good=no
+	if echo "$out" | grep -qx "buffers: 10077696 bytes before the follower's buffers, 12000000 after (two bytes a pixel 10077696, the follower's 12000000)" &&
+		echo "$out" | grep -q '^frames: 400000 bytes into 1000000: arrived, 400000 bytes; 2000000 bytes into 1000000: not passed on'; then
+		good=yes
+	fi
+	if [ $v = stock ]; then [ $good = no ] && ok=yes || ok=no; else ok=$good; fi
+	verdict "converter-frame-size-$v" $ok "$( [ $good = yes ] && echo 'buffers that hold the camera'"'"'s largest frame; a larger frame not passed on' || echo 'buffers of one byte a pixel, or a larger frame passed on cut' )"
 done
 exit $failed
