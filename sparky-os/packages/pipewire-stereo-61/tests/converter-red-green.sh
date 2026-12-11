@@ -5,9 +5,9 @@
 #   0006: the V4L2 source asked for one format at a time offers what it offers all at once (one-at-a-time.c, on
 #         fake-v4l2.c's camera holding YUYV 1280x720 at 10). Red: the raw formats without a modifier are missing.
 #   0008: the converter offers a camera's held mode first, as it is when compressed and without a modifier when raw, then
-#         the held size converted; the same format on both sides is answered with a Buffers param and the port does not
-#         ask to allocate (converter-held-format.c). Red: the first format is the camera's first raw mode, the held size
-#         is not first, a modifier is offered, and the port asks to allocate.
+#         the held size converted, and no raw format of any size; the same format on both sides is answered with a Buffers
+#         param and the port does not ask to allocate (converter-held-format.c). Red: the first format is the camera's first
+#         raw mode, the held size is not first, a modifier is offered, and a format of any size ends the list.
 # Usage: converter-red-green.sh STOCK_V4L2 PATCHED_V4L2 STOCK_VIDEOCONVERT PATCHED_VIDEOCONVERT WORK [SPA_INCLUDE_DIR]
 #   (in a container with gcc; never on a desktop)
 set -euo pipefail
@@ -39,8 +39,8 @@ for v in stock patched; do
 	mj=$(echo "$out" | grep '^held MJPG')
 	yu=$(echo "$out" | grep '^held YUYV')
 	good=no
-	case "$mj" in "held MJPG: offers MJPG 2592x1944 15, then I420 2592x1944 15; set on both ports: Buffers param answered, asks to allocate no") ;; *) mj=bad ;; esac
-	case "$yu" in "held YUYV: offers YUYV 1280x720 10, then YUYV 1280x720 10; set on both ports: Buffers param answered, asks to allocate no") ;; *) yu=bad ;; esac
+	case "$mj" in "held MJPG: offers MJPG 2592x1944 15, then I420 2592x1944 15; 0 formats of any size; set on both ports: Buffers param answered, asks to allocate no") ;; *) mj=bad ;; esac
+	case "$yu" in "held YUYV: offers YUYV 1280x720 10, then YUYV 1280x720 10; 0 formats of any size; set on both ports: Buffers param answered, asks to allocate no") ;; *) yu=bad ;; esac
 	[ "$mj" != bad ] && [ "$yu" != bad ] && good=yes
 	if [ $v = stock ]; then [ $good = no ] && ok=yes || ok=no; else ok=$good; fi
 	verdict "converter-held-format-$v" $ok "$( [ $good = yes ] && echo 'the held mode first, as it is or without a modifier, then the held size; buffers the link allocates' || echo 'not the held mode first, a modifier offered or the port asks to allocate' )"

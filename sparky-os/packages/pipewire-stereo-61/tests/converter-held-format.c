@@ -5,7 +5,8 @@
 // converter set up as the adapter sets it up for a source (convert.direction input, PortConfig convert), and two cameras
 // are given: one holding MJPG 2592x1944 at 15, one holding YUYV 1280x720 at 10 (each with its other modes after it, raw ones
 // with and without a modifier, as the V4L2 source offers them). For each the program prints the first two formats offered
-// ("MJPG 2592x1944 15 ..." or "YUYV ... mod" when a modifier is offered), then sets the first on both ports, as a link of a
+// ("MJPG 2592x1944 15 ..." or "YUYV ... mod" when a modifier is offered) and how many formats of any size it offers after
+// the camera's (a GStreamer client prefers 1x1 first, which such a format matches), then sets the first on both ports, as a link of a
 // client that takes the held format does, and prints whether the outside port answers a Buffers param and whether it asks
 // to be the one to allocate them (the shared buffers a link could never get from it).
 // Build: cc -o converter-held-format converter-held-format.c $(pkg-config --cflags libspa-0.2) -ldl
@@ -155,7 +156,21 @@ static int camera(const struct spa_handle_factory *factory, struct spa_support *
             memcpy(first, param, SPA_POD_SIZE(param));
         }
     }
-    printf("%s: offers %s, then %s;", held_mjpg ? "held MJPG" : "held YUYV", text[0], text[1]);
+    // the rest: a raw format of any size (no size property) would match the 1x1 a GStreamer client prefers first
+    {
+        unsigned sizeless = 0, n = 2;
+        for (;;) {
+            uint8_t ebuf[4096];
+            struct spa_pod_builder eb = SPA_POD_BUILDER_INIT(ebuf, sizeof(ebuf));
+            param = NULL;
+            if (spa_node_port_enum_params_sync(node, SPA_DIRECTION_OUTPUT, 0, SPA_PARAM_EnumFormat, &state, NULL, &param, &eb) != 1 ||
+                ++n > 200)
+                break;
+            if (!spa_pod_find_prop(param, NULL, SPA_FORMAT_VIDEO_size))
+                sizeless++;
+        }
+        printf("%s: offers %s, then %s; %u formats of any size;", held_mjpg ? "held MJPG" : "held YUYV", text[0], text[1], sizeless);
+    }
 
     // a client that takes the first: the same format on both sides, as a link and the adapter set it
     buffers = -1;
