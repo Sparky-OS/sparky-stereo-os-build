@@ -1,0 +1,83 @@
+From bc03127b47de52d2604420d7778fded60addf52d Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 19:16:46 -0300
+Subject: [PATCH 10/10] osggraph: read the depth limits on SDL's Wayland
+ surface too
+
+SDL takes Wayland on a Plasma session (the game loads libX11 only with its
+renderer), and there the window is a two-view EGL window: initialise
+libstereo-declare on SDL's wl_display once and read the limits on its
+wl_surface; on Wayland the first answers can be "not offered" until the
+compositor's globals are known, so that is said only after two seconds.
+
+Assisted-by: Claude Opus 5.5 via Claude Code
+---
+ .../graphic/osggraph/Viewer/OsgStereo.cpp     |  8 +++++--
+ .../osggraph/Viewer/OsgStereoLimits.cpp       | 24 ++++++++++++++++---
+ 2 files changed, 27 insertions(+), 5 deletions(-)
+
+diff --git a/src/modules/graphic/osggraph/Viewer/OsgStereo.cpp b/src/modules/graphic/osggraph/Viewer/OsgStereo.cpp
+index 7625425fb..ab2c54442 100644
+--- a/src/modules/graphic/osggraph/Viewer/OsgStereo.cpp
++++ b/src/modules/graphic/osggraph/Viewer/OsgStereo.cpp
+@@ -348,8 +348,12 @@ void SDStereo::update(osg::Camera *mirror)
+         }
+         else if (r == -ENOTSUP)
+         {
+-            _limitsState = SD_LIMITS_NOT_OFFERED;
+-            tell(GF_STEREO_T_LIMITS_NOT_OFFERED);
++            // On Wayland the first answers can be "not offered" until the compositor's globals are known.
++            if (_limitsState == SD_LIMITS_WAITING && now - _since > 2.0)
++            {
++                _limitsState = SD_LIMITS_NOT_OFFERED;
++                tell(GF_STEREO_T_LIMITS_NOT_OFFERED);
++            }
+         }
+         else
+         {
+diff --git a/src/modules/graphic/osggraph/Viewer/OsgStereoLimits.cpp b/src/modules/graphic/osggraph/Viewer/OsgStereoLimits.cpp
+index aabd0d071..0ea88c37d 100644
+--- a/src/modules/graphic/osggraph/Viewer/OsgStereoLimits.cpp
++++ b/src/modules/graphic/osggraph/Viewer/OsgStereoLimits.cpp
+@@ -17,7 +17,7 @@
+ 
+ /* The person's depth limits for the game's window, through libstereo-declare. Kept apart from the
+    renderer: Xlib, which the library's header includes, defines macros (Status, None, Bool) that clash
+-   with other headers. */
++   with other headers. The game's window is SDL's: a Wayland surface or an X11 window. */
+ 
+ #include <cerrno>
+ 
+@@ -39,12 +39,30 @@ int sdStereoReadLimits(int width, double *sunk, double *popped)
+ 
+     SDL_SysWMinfo info;
+     SDL_VERSION(&info.version);
+-    if (!SDL_GetWindowWMInfo(window, &info) || info.subsystem != SDL_SYSWM_X11)
++    if (!SDL_GetWindowWMInfo(window, &info))
+         return -EBADF;
+ 
++    // SDL takes Wayland where the session has it (a two-view EGL window there), else X11 (a GLX stereo visual).
+     struct stereo_depth_limits limits;
+-    int r = stereo_depth_x11_get_buffer_limits(info.info.x11.display, info.info.x11.window,
++    int r;
++    if (info.subsystem == SDL_SYSWM_WAYLAND)
++    {
++        // The library's objects go on the program's default queue, which SDL dispatches; until the
++        // compositor's globals have been dispatched the answer can be "not offered".
++        static struct wl_display *initialized = NULL;
++        if (initialized != info.info.wl.display)
++        {
++            if (stereo_declare_wayland_init(info.info.wl.display, NULL) != 0)
++                return -EBADF;
++            initialized = info.info.wl.display;
++        }
++        r = stereo_depth_wayland_get_buffer_limits(info.info.wl.surface, width, width, &limits);
++    }
++    else if (info.subsystem == SDL_SYSWM_X11)
++        r = stereo_depth_x11_get_buffer_limits(info.info.x11.display, info.info.x11.window,
+                                                width, width, &limits);
++    else
++        return -EBADF;
+     if (r == 0)
+     {
+         *sunk = limits.sunk;
