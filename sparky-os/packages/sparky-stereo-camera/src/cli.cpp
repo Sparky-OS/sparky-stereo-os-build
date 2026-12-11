@@ -5,6 +5,7 @@
 // choices when a camera is plugged in.
 
 #include "cameraservice.h"
+#include "closewatch.h"
 #include "packings.h"
 
 #include <KLocalizedString>
@@ -21,12 +22,8 @@
 #include <QSocketNotifier>
 #include <QTimer>
 
-#include <algorithm>
 #include <memory>
 #include <utility>
-
-#include <sys/inotify.h>
-#include <unistd.h>
 
 using namespace Sparky::Camera;
 
@@ -165,28 +162,16 @@ int main(int argc, char **argv)
         // a descriptor of the device is closed (inotify, IN_CLOSE_*): then, if the camera's node is not awake and no process holds
         // the device, the session's mode is set again (row 682, continuation 2). The unit's own opens are closes too: their
         // events are read and dropped right after its own work, so only another process's close is acted on.
-        const int closes = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-        QHash<int, QString> watched; // inotify watch -> device path
+        // A camera plugged in again has a new node; the watch follows it (CloseWatch, row 682, continuation 6).
+        CloseWatch watch;
+        const int closes = watch.fd();
         QHash<QString, CameraInfo> byPath; // the cameras of the last pass
         QSet<QString> closed; // device paths another process closed since the last check
         QTimer check;
         check.setSingleShot(true);
         check.setInterval(300);
-        const auto drain = [closes, &watched, &closed](bool keep) {
-            alignas(inotify_event) char buffer[4096];
-            for (;;) {
-                const ssize_t n = closes < 0 ? -1 : read(closes, buffer, sizeof buffer);
-                if (n <= 0) {
-                    return;
-                }
-                for (ssize_t i = 0; i < n;) {
-                    const auto *e = reinterpret_cast<const inotify_event *>(buffer + i);
-                    if (keep && watched.contains(e->wd)) {
-                        closed.insert(watched.value(e->wd));
-                    }
-                    i += ssize_t(sizeof(inotify_event)) + e->len;
-                }
-            }
+        const auto drain = [&watch, &closed](bool keep) {
+            closed.unite(watch.drain(keep));
         };
         QObject::connect(&check, &QTimer::timeout, [&]() {
             const QSet<QString> paths = std::exchange(closed, {});
@@ -211,9 +196,9 @@ int main(int argc, char **argv)
                 }
             });
         } else {
-            qWarning().noquote() << QStringLiteral("the device closes of programs that open a camera themselves are not watched: inotify: %1").arg(qt_error_string(errno));
+            qWarning().noquote() << QStringLiteral("the device closes of programs that open a camera themselves are not watched: inotify: %1").arg(qt_error_string(watch.error()));
         }
-        auto pass = [&seen, &told, &streamed, closes, &watched, &byPath, &drain]() {
+        auto pass = [&seen, &told, &streamed, &watch, &byPath, &drain]() {
             QString error;
             const QList<CameraInfo> cams = listCameras(&error);
             if (!error.isEmpty()) {
@@ -268,12 +253,7 @@ int main(int argc, char **argv)
                     continue;
                 }
                 byPath.insert(c.node.v4l2Path, c);
-                if (closes >= 0 && std::find(watched.cbegin(), watched.cend(), c.node.v4l2Path) == watched.cend()) {
-                    const int wd = inotify_add_watch(closes, QFile::encodeName(c.node.v4l2Path).constData(), IN_CLOSE_WRITE | IN_CLOSE_NOWRITE);
-                    if (wd >= 0) {
-                        watched.insert(wd, c.node.v4l2Path);
-                    }
-                }
+                watch.follow(c.node.v4l2Path);
             }
             drain(false);
         };

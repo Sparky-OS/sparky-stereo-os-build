@@ -6,7 +6,8 @@ add_library(sparkystereocamera STATIC
     camerastore.cpp camerastore.h
     packings.cpp packings.h
     standardnames.cpp standardnames.h
-    cameraservice.cpp cameraservice.h)
+    cameraservice.cpp cameraservice.h
+    closewatch.cpp closewatch.h)
 set_target_properties(sparkystereocamera PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(sparkystereocamera PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(sparkystereocamera PUBLIC Qt6::Core KF6::I18n PkgConfig::STEREOPOLICY)

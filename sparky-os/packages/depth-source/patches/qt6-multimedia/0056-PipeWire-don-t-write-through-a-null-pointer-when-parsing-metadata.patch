@@ -1,0 +1,206 @@
+From 5d5bb219c326e8ea796643e405ab6ae0a05483e6 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sun, 15 Nov 2026 21:08:47 -0300
+Subject: [PATCH] PipeWire: don't write through a null pointer when parsing
+ metadata
+
+jsonParseObjectName() reads the "name" member of the JSON object that
+WirePlumber stores as the value of default.audio.source and
+default.audio.sink in PipeWire's "default" metadata. It skips every
+other member by calling spa_json_next(&it, nullptr).
+
+spa_json_next() stores the start of the value it scans in *value
+before it looks at anything else, so a null second argument is written
+through, and the process crashes with SIGSEGV when the object has a
+member in front of "name".
+
+Pass the address of a variable instead.
+
+Make the function reachable from the unit test, so that it can be
+tested without a PipeWire server: declare it in
+qpipewire_audiocontextmanager_p.h instead of keeping it in an anonymous
+namespace, and add a data driven test with members of every JSON type
+before and after "name".
+
+AI was leveraged.
+
+Fixes: QTBUG-152298
+Pick-to: 6.12
+Change-Id: I058fed960aff795668a4951ce509830afbaf94c0
+Reviewed-by: Tim Blechmann <tim.blechmann@qt.io>
+
+Description: PipeWire: don't write through a null pointer when parsing metadata
+Origin: upstream, https://code.qt.io/cgit/qt/qtmultimedia.git/commit/?id=5d5bb219c326e8ea796643e405ab6ae0a05483e6 (dev, Gerrit change 788991; mirror https://github.com/qt/qtmultimedia/commit/5d5bb219c326e8ea796643e405ab6ae0a05483e6)
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Reviewed-by: Tim Blechmann <tim.blechmann@qt.io>
+Bug: https://qt-project.atlassian.net/browse/QTBUG-152298
+Applied-Upstream: 6.12.2, https://code.qt.io/cgit/qt/qtmultimedia.git/commit/?id=8938a41643c525b02f4d4dc3f7d41141ee060365 (the 6.12 branch's pick, after v6.12.1)
+Last-Update: 2026-12-11
+Forwarded: not-needed
+
+Adapted to 6.11.2 only where the tree differs: the declaration goes after
+"namespace QtPipeWire {" in 6.11.2's header, whose first lines differ from
+dev's; 6.11.2 has no tests/auto/unit/multimedia/pipewire (dev added it in
+7f5137921d, "pipewire: add unit tests", after 6.11), so the test is a new
+tst_qpipewiresupport holding upstream's jsonParseObjectName test unchanged,
+built with qt_internal_add_test (6.11.2 has no
+qt_internal_multimedia_add_test) and listed beside patch 0049's
+qpipewiredefaultcamera. The source change is upstream's, line for line.
+---
+diff --git a/src/multimedia/pipewire/qpipewire_audiocontextmanager.cpp b/src/multimedia/pipewire/qpipewire_audiocontextmanager.cpp
+index 7a1a23b..1bdfff5 100644
+--- a/src/multimedia/pipewire/qpipewire_audiocontextmanager.cpp
++++ b/src/multimedia/pipewire/qpipewire_audiocontextmanager.cpp
+@@ -320,8 +320,6 @@ void QAudioContextManager::stopListenDefaultMetadataObject()
+     });
+ }
+ 
+-namespace {
+-
+ // parse json object with one "name" member
+ std::optional<QByteArray> jsonParseObjectName(const char *json_str)
+ {
+@@ -340,7 +338,9 @@ std::optional<QByteArray> jsonParseObjectName(const char *json_str)
+                 if (spa_json_get_string(&it, value, sizeof(value)) >= 0)
+                     return QByteArray{ value };
+             } else {
+-                spa_json_next(&it, nullptr);
++                // skip the value of any other member
++                const char *ignoredValue = nullptr;
++                spa_json_next(&it, &ignoredValue);
+             }
+         }
+     }
+@@ -365,8 +365,6 @@ std::optional<QByteArray> jsonParseObjectName(const char *json_str)
+ #endif
+ }
+ 
+-} // namespace
+-
+ int QAudioContextManager::handleDefaultMetadataObjectEvent(ObjectId subject,
+                                                            const MetadataRecord &record)
+ {
+diff --git a/src/multimedia/pipewire/qpipewire_audiocontextmanager_p.h b/src/multimedia/pipewire/qpipewire_audiocontextmanager_p.h
+index c88459b..b2dd358 100644
+--- a/src/multimedia/pipewire/qpipewire_audiocontextmanager_p.h
++++ b/src/multimedia/pipewire/qpipewire_audiocontextmanager_p.h
+@@ -22,10 +22,16 @@
+ 
+ #include <pipewire/pipewire.h>
+ 
++#include <optional>
++
+ QT_BEGIN_NAMESPACE
+ 
+ namespace QtPipeWire {
+ 
++// returns the value of the "name" member of a JSON object, as found in the values of the
++// "default" metadata object, e.g. {"name": "alsa_output.pci-0000_00_1f.3.analog-stereo"}
++Q_MULTIMEDIA_EXPORT std::optional<QByteArray> jsonParseObjectName(const char *json);
++
+ class QPipeWireInstance;
+ struct QPipewireAudioStream;
+ 
+diff --git a/tests/auto/unit/multimedia/CMakeLists.txt b/tests/auto/unit/multimedia/CMakeLists.txt
+index 7a8110e..97799ec 100644
+--- a/tests/auto/unit/multimedia/CMakeLists.txt
++++ b/tests/auto/unit/multimedia/CMakeLists.txt
+@@ -45,6 +45,7 @@ add_subdirectory(qvideotransformation)
+ add_subdirectory(qrhivaluemapper)
+ if(QT_FEATURE_pipewire)
+     add_subdirectory(qpipewiredefaultcamera)
++    add_subdirectory(pipewire)
+ endif()
+ 
+ if(WIN32)
+diff --git a/tests/auto/unit/multimedia/pipewire/CMakeLists.txt b/tests/auto/unit/multimedia/pipewire/CMakeLists.txt
+new file mode 100644
+index 0000000..788d2d1
+--- /dev/null
++++ b/tests/auto/unit/multimedia/pipewire/CMakeLists.txt
+@@ -0,0 +1,10 @@
++# Copyright (C) 2026 The Qt Company Ltd.
++# SPDX-License-Identifier: BSD-3-Clause
++
++qt_internal_add_test(tst_qpipewiresupport
++    SOURCES
++        tst_qpipewiresupport.cpp
++    LIBRARIES
++        Qt::MultimediaPrivate
++        PipeWire::PipeWire
++)
+diff --git a/tests/auto/unit/multimedia/pipewire/tst_qpipewiresupport.cpp b/tests/auto/unit/multimedia/pipewire/tst_qpipewiresupport.cpp
+new file mode 100644
+index 0000000..6de8cf1
+--- /dev/null
++++ b/tests/auto/unit/multimedia/pipewire/tst_qpipewiresupport.cpp
+@@ -0,0 +1,69 @@
++// Copyright (C) 2026 The Qt Company Ltd.
++// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only
++
++#include <QtTest/qtest.h>
++#include <QtMultimedia/private/qpipewire_audiocontextmanager_p.h>
++
++#include <optional>
++
++QT_USE_NAMESPACE
++using namespace QtPipeWire;
++
++// NOLINTBEGIN(readability-convert-member-functions-to-static)
++
++class tst_QPipeWireSupport : public QObject
++{
++    Q_OBJECT
++
++private slots:
++    // qpipewire_audiocontextmanager_p.h
++    void jsonParseObjectName_data();
++    void jsonParseObjectName();
++};
++
++void tst_QPipeWireSupport::jsonParseObjectName_data()
++{
++    QTest::addColumn<QByteArray>("json");
++    QTest::addColumn<std::optional<QByteArray>>("expected");
++
++    using Name = std::optional<QByteArray>;
++
++    // the form that WirePlumber stores in the "default" metadata
++    QTest::newRow("name only") << QByteArray(R"({"name":"alsa_output.pci-0000_00_1f.3.analog-stereo"})")
++                               << Name{ "alsa_output.pci-0000_00_1f.3.analog-stereo" };
++    QTest::newRow("name with spaces")
++            << QByteArray(R"({ "name": "alsa_input.usb-camera.mono-fallback" })")
++            << Name{ "alsa_input.usb-camera.mono-fallback" };
++
++    // members around the name are skipped, whatever type their value has
++    QTest::newRow("member after name") << QByteArray(R"({"name":"sink","other":1})") << Name{ "sink" };
++    QTest::newRow("string member before name")
++            << QByteArray(R"({"other":"text","name":"sink"})") << Name{ "sink" };
++    QTest::newRow("number member before name")
++            << QByteArray(R"({"other":1,"name":"sink"})") << Name{ "sink" };
++    QTest::newRow("boolean member before name")
++            << QByteArray(R"({"other":true,"name":"sink"})") << Name{ "sink" };
++    QTest::newRow("object member before name")
++            << QByteArray(R"({"other":{"a":1,"b":[1,2]},"name":"sink"})") << Name{ "sink" };
++    QTest::newRow("array member before name")
++            << QByteArray(R"({"other":[1,"two",{"three":3}],"name":"sink"})") << Name{ "sink" };
++    QTest::newRow("several members before name")
++            << QByteArray(R"({"a":1,"b":"x","c":[],"name":"sink"})") << Name{ "sink" };
++
++    QTest::newRow("empty object") << QByteArray("{}") << Name{};
++    QTest::newRow("no name") << QByteArray(R"({"other":1,"another":"x"})") << Name{};
++}
++
++void tst_QPipeWireSupport::jsonParseObjectName()
++{
++    QFETCH(const QByteArray, json);
++    QFETCH(const std::optional<QByteArray>, expected);
++
++    QCOMPARE(QtPipeWire::jsonParseObjectName(json.constData()), expected);
++}
++
++QTEST_APPLESS_MAIN(tst_QPipeWireSupport)
++
++#include "tst_qpipewiresupport.moc"
++
++// NOLINTEND(readability-convert-member-functions-to-static)
