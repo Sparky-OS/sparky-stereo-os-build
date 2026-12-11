@@ -64,9 +64,9 @@ export PYTHONPATH=/recipe/sparky-os
 python3 -m lean.debian_prepare "$PWD" "$UPSTREAM-0+stereo3d1+lc1" --toolkit /recipe/sparky-os
 python3 /recipe/sparky-os/repo/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" "$PWD"
 apt-get -y --no-install-recommends build-dep "$PWD"
-chown -R builder:builder /work
 mkdir -p /work/link-scratch
 : > /work/siblings.list
+chown -R builder:builder /work
 runuser -u builder -- env PYTHONPATH=/recipe/sparky-os DEB_BUILD_OPTIONS="parallel=4 nocheck" \
   SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch SPARKY_LC_SIBLINGS_FILE=/work/siblings.list \
   dpkg-buildpackage -us -uc -sa -j4
