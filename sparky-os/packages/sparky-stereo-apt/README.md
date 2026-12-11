@@ -59,6 +59,21 @@ A pin does not remove what is installed, so after an upgrade (and after any late
 To use one of them on purpose, name its version: apt-get install libmlt7-data=1:7.42.0-dmo1 (a pin of -1 stops apt from choosing the package, not you from naming it; measured with apt 3.3.6). It is then manual, and stays yours.
 Finding a new pair is find-shadowing.py in the build tree (the two repositories' Contents files; it exits 1 for a pair that apt/shadowed.py does not list); run it before a publication round.
 
+Debian's source in the deb822 format (20261211.705.1, queue row 705):
+-------------
+apt 3.3.7 says "Some sources can be modernized. Run 'apt modernize-sources' to do so." at apt update, on a terminal, while a source in the old one-line format without signed-by is configured.
+An edition installed from an image built before 2026-11-17 has one: /etc/apt/sources.list, which the image's bootstrap wrote and no package owns, with Debian's line.
+Daniel, 2026-11-18: "also missing - debian is complaining some sources could be modernized - we should do it".
+At every install and upgrade the postinst runs /usr/lib/sparky-stereo-apt/debian-source migrate:
+- /etc/apt/sources.list holds exactly the bootstrap's line, `deb https://deb.debian.org/debian testing main contrib non-free non-free-firmware` (or the same with http://, images before 2026-11-04), comments and blank lines aside, and there is no /etc/apt/sources.list.d/debian.sources: the file is copied to /var/backups/sparky-stereo-apt/<UTC date and time>/etc/apt/sources.list, /etc/apt/sources.list.d/debian.sources is written with the same archive, suite and components and Debian's keyring (debian-source print shows it; it is the file every new image carries), apt must read its sources with it, and then /etc/apt/sources.list goes. One line says so in your language.
+- The same, with /etc/apt/sources.list.d/debian.sources already exactly the edition's file: only /etc/apt/sources.list goes, with its copy.
+- /etc/apt/sources.list was changed: it is yours, and stays as it is. You are told once, by a notice that stays in the Problems page until the file is gone or you dismiss it, how to convert it yourself: sudo apt modernize-sources, answering no first to see what it would write (apt keeps your file as sources.list.bak; it carries no option but signed-by and trusted, so arch= and the like must be moved by hand).
+- /etc/apt/sources.list.d/debian.sources exists and is not the edition's (or sits beside a changed sources.list): neither file is changed, and the notice says to move what you need into debian.sources yourself. Do not run apt modernize-sources then: it appends its own copy of Debian's source to debian.sources, and with two keyrings named for one source apt stops reading its sources ("Conflicting values set for option Signed-By").
+- No /etc/apt/sources.list, or one without a source line (a new image, or a machine where you ran apt modernize-sources): nothing is changed.
+- A step that fails (no room for the copy, the new file, apt not reading its sources, the removal) undoes what it did: apt reads the file it had, nothing is lost, and the failure is said and kept with a Repair that runs the step again.
+Removing or purging this package leaves /etc/apt/sources.list.d/debian.sources: it is your machine's Debian source then, as on a new image, and removing it would leave apt without Debian. The copies in /var/backups/sparky-stereo-apt stay too.
+An image built before 2026-11-17 also left /etc/apt/sources.list.d/sparky-stereo-deb-multimedia.sources.dpkg-dist: the build had written its own copy of the deb-multimedia source at this package's conffile path, so dpkg kept that one and set the package's file aside. When the .dpkg-dist copy is byte for byte this package's file it is removed and that is said; another copy may hold your changes and is left, said once. apt never reads a .dpkg-dist file. The image build now writes this package's own file there, so nothing is set aside.
+
 Keep your own pins in your own file:
 -------------
 The block list, sparky-stereo-only-ours, changes whenever the repository gains or drops a package, so a change made in it means a question at every such upgrade, and your copy no longer follows the repository.

@@ -1,4 +1,34 @@
 -------------------------------------------------------------------------------
+  Version 20261211.705.1~sparky9~0 (2026-12-11)
+-------------------------------------------------------------------------------
+  * Debian's source in the deb822 format on installed machines too (queue row
+    705; Daniel, 2026-11-18: "debian is complaining some sources could be
+    modernized - we should do it"). apt 3.3.7 says "Some sources can be
+    modernized" while a one-line source without signed-by is configured; an
+    edition installed from an image built before 2026-11-17 has one, the
+    bootstrap's /etc/apt/sources.list. The postinst moves that file, when it
+    still holds exactly the bootstrap's line (https://, or http:// for images
+    before 2026-11-04; comments and blank lines aside), to
+    /etc/apt/sources.list.d/debian.sources, the file new images carry, with
+    the same archive, suite and components; a copy goes to
+    /var/backups/sparky-stereo-apt and one line is said, in ten languages.
+    A changed file is left and told once (sparky-stereo-problems), with how
+    to convert it; beside an existing debian.sources that is not the
+    edition's, both are left and the notice says not to run apt
+    modernize-sources there (apt appends to debian.sources). A machine with
+    no sources.list is not touched. A failed step leaves the source the
+    machine had, said and kept with a Repair. /usr/lib/sparky-stereo-apt/
+    debian-source print is the file the image build checks its own against.
+  * The deb-multimedia source an image before 2026-11-17 left beside this
+    package's conffile (sparky-stereo-deb-multimedia.sources.dpkg-dist) is
+    removed when it is byte for byte this package's file, and said; any
+    other copy is left and said once. Its cause, the build's own copy of the
+    source at the conffile's path, is gone: the image build writes this
+    package's file (sparky-os/apt/sparky-stereo-deb-multimedia.sources, now
+    the one source of both).
+  * No change to the pins: the block list is the one of 20261211.2.
+
+-------------------------------------------------------------------------------
   Version 20261211.2~sparky9~0 (2026-12-11)
 -------------------------------------------------------------------------------
   * The pins over the round after r1208a once publish-tree keeps one side of a
