@@ -1,0 +1,57 @@
+Description: opengl: a grey stays exactly as it is under the output intensity
+ A colour whose Oklab chroma is below 2e-5 (a hundredth of the smallest
+ difference people see) is a grey up to the rounding of the conversions before
+ the intensity: it is returned as it is, so an ICC profile's pass, whose greys
+ arrive with such a tint, keeps them bit for bit (measured: 8758 grey pixels one
+ 16-bit level apart before).
+ .
+ Assisted-by: Claude Opus 5.5
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit cd2c372)
+Forwarded: not-needed
+Last-Update: 2026-12-10
+---
+ autotests/test_output_intensity.cpp | 6 ++++++
+ src/opengl/colormanagement.glsl     | 5 +++++
+ 2 files changed, 11 insertions(+)
+
+diff --git a/autotests/test_output_intensity.cpp b/autotests/test_output_intensity.cpp
+index 7118300..6caa55e 100644
+--- a/autotests/test_output_intensity.cpp
++++ b/autotests/test_output_intensity.cpp
+@@ -158,6 +158,9 @@ struct Intensity
+             return false;
+         }
+         const Vec l = lab(rel);
++        if (l[1] * l[1] + l[2] * l[2] < 4.0e-10) {
++            return false;
++        }
+         const Vec base = relative(l);
+         const Vec scaled = relative({l[0], l[1] * scale, l[2] * scale});
+         return !inside(Vec{rel[0] + scaled[0] - base[0], rel[1] + scaled[1] - base[1], rel[2] + scaled[2] - base[2]});
+@@ -165,6 +168,9 @@ struct Intensity
+     Vec apply(const Vec &rel) const
+     {
+         const Vec l = lab(rel);
++        if (l[1] * l[1] + l[2] * l[2] < 4.0e-10) {
++            return rel;
++        }
+         const Vec base = relative(l);
+         const auto at = [&](double f) {
+             const Vec scaled = relative({l[0], l[1] * f, l[2] * f});
+diff --git a/src/opengl/colormanagement.glsl b/src/opengl/colormanagement.glsl
+index 3505855..1de3fe4 100644
+--- a/src/opengl/colormanagement.glsl
++++ b/src/opengl/colormanagement.glsl
+@@ -197,6 +197,11 @@ vec4 applyOutputIntensity(vec4 color) {
+     vec3 rel = (color.rgb / alpha - vec3(outputIntensityRange.x)) / outputIntensityRange.y;
+     vec3 lms = (outputIntensityToLms * vec4(rel, 0.0)).rgb;
+     vec3 lab = lmsToOklab * (sign(lms) * pow(abs(lms), vec3(1.0 / 3.0)));
++    // a grey, up to the rounding of the conversions before this one (an Oklab chroma of 2e-5, a hundredth of the
++    // smallest difference people see), stays exactly as it is
++    if (dot(lab.yz, lab.yz) < 4.0e-10) {
++        return color;
++    }
+     // only the change of chroma is added to the colour, so the round trip's own error never reaches it
+     vec3 base = relativeFromOklab(lab);
+     float scale = outputIntensity;

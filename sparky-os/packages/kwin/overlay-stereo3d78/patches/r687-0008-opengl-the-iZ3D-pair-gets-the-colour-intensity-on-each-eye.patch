@@ -1,0 +1,226 @@
+Description: opengl: the iZ3D pair gets the colour intensity on each eye
+ Row 687: ized3d.frag decodes each eye's shadow buffer from the blending space's own encoding, applies the output's
+ colour intensity and encodes it again before iZ3D's panel formula, so the back panel shows the mean of the two
+ stepped eyes and the front panel their share; at 1 nothing is decoded and the panels are the same bits as before.
+ testOutputIntensity's ized3d() checks both panels against each eye stepped alone by the output pass.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 3027782)
+Forwarded: not-needed
+Last-Update: 2026-12-11
+---
+ autotests/test_output_intensity.cpp        | 120 +++++++++++++++++++++++++++++
+ src/backends/drm/drm_egl_layer_surface.cpp |   4 +
+ src/opengl/ized3d.frag                     |  19 ++++-
+ 3 files changed, 140 insertions(+), 3 deletions(-)
+
+diff --git a/autotests/test_output_intensity.cpp b/autotests/test_output_intensity.cpp
+index a3baaf6..258b517 100644
+--- a/autotests/test_output_intensity.cpp
++++ b/autotests/test_output_intensity.cpp
+@@ -22,8 +22,10 @@
+ #include "opengl/gltexture.h"
+ #include "opengl/outputintensity.h"
+ 
++#include <algorithm>
+ #include <array>
+ #include <cmath>
++#include <optional>
+ #include <set>
+ #include <time.h>
+ 
+@@ -325,6 +327,7 @@ private Q_SLOTS:
+     void initTestCase();
+     void chart_data();
+     void chart();
++    void ized3d();
+     void cost();
+     void cleanupTestCase();
+ };
+@@ -467,6 +470,123 @@ void OutputIntensityTest::chart()
+     }
+ }
+ 
++// The iZ3D pair (ized3d.frag): the intensity on each eye's picture alike, then the panel formula. Formula 0 (CF) with the
++// linear transfer: the back panel is the mean of the two eyes, the front panel the right eye's share of their sum, per
++// channel. Each eye stepped alone by the output pass is the prediction; at 1 the panels are the published ones.
++void OutputIntensityTest::ized3d()
++{
++    QVERIFY(s_context->makeCurrent());
++    const auto blending = blendingSpace(QStringLiteral("srgb"));
++    const QList<Sample> left = samples(blending->containerColorimetry());
++    QList<Sample> right = left;
++    std::reverse(right.begin(), right.end());
++    const auto leftTexture = upload(left);
++    const auto rightTexture = upload(right);
++    QVERIFY(leftTexture && rightTexture);
++    const QSize size = leftTexture->size();
++    GLTexture *second = rightTexture.get();
++    const auto draw = [&](GLShader *shader, int panel, std::optional<double> intensity) {
++        const auto target = GLTexture::allocate(GL_RGBA16, size);
++        GLFramebuffer framebuffer(target.get());
++        ShaderBinder binder(shader);
++        QMatrix4x4 projection;
++        projection.scale(1, -1);
++        projection.ortho(QRectF(QPointF(), size));
++        shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, projection);
++        if (intensity) {
++            shader->setColorspaceUniforms(blending, blending, RenderingIntent::AbsoluteColorimetricNoAdaptation);
++            setOutputIntensityUniforms(shader, blending, *intensity);
++        }
++        shader->setUniform("leftEye", 0);
++        shader->setUniform("rightEye", 1);
++        shader->setUniform("panel", panel);
++        shader->setUniform("formula", 0);
++        shader->setUniform("transfer", 1);
++        s_context->pushFramebuffer(&framebuffer);
++        glDisable(GL_BLEND);
++        glActiveTexture(GL_TEXTURE1);
++        second->bind();
++        glActiveTexture(GL_TEXTURE0);
++        leftTexture->render(size);
++        glActiveTexture(GL_TEXTURE1);
++        second->unbind();
++        glActiveTexture(GL_TEXTURE0);
++        QList<std::array<uint16_t, 4>> ret(size.width() * size.height());
++        glReadPixels(0, 0, size.width(), size.height(), GL_RGBA, GL_UNSIGNED_SHORT, ret.data());
++        s_context->popFramebuffer();
++        return ret;
++    };
++    const auto published = ShaderManager::instance()->generateShaderFromFile(ShaderTrait::MapTexture, QString(), QStringLiteral(":/opengl/ized3d.frag"));
++    const auto shader = ShaderManager::instance()->generateShaderFromFile(ShaderTrait::MapTexture, QString(), QStringLiteral(":/opengl/ized3d.frag"));
++    QVERIFY(published && shader);
++    for (int panel : {0, 1}) {
++        // at 1, the same bits as a shader given no colour uniforms at all (the published pass)
++        const auto atOne = draw(shader.get(), panel, 1.0);
++        const auto plain = draw(published.get(), panel, std::nullopt);
++        int differ = 0;
++        int largest = 0;
++        for (int i = 0; i < atOne.size(); ++i) {
++            for (int c = 0; c < 4; ++c) {
++                largest = std::max(largest, std::abs(int(atOne[i][c]) - int(plain[i][c])));
++            }
++            differ += atOne[i] != plain[i];
++        }
++        qInfo("ized3d panel %d at 1: %d pixels differ from the pass without colour uniforms, by up to %d levels", panel, differ, largest);
++        QCOMPARE(differ, 0);
++    }
++    for (double intensity : {0.5, 1.5}) {
++        const auto leftStepped = render(leftTexture.get(), GL_RGBA16, blending, intensity);
++        const auto rightStepped = render(rightTexture.get(), GL_RGBA16, blending, intensity);
++        const auto back = draw(shader.get(), 0, intensity);
++        const auto front = draw(shader.get(), 1, intensity);
++        // both eyes the same picture: the front panel is the same at any intensity
++        second = leftTexture.get();
++        const auto sameEyes = draw(shader.get(), 1, intensity);
++        const auto sameEyesAtOne = draw(shader.get(), 1, 1.0);
++        // the share of two equal values is a half up to the division's own rounding (one level)
++        int frontMoved = 0;
++        for (int i = 0; i < sameEyes.size(); ++i) {
++            for (int c = 0; c < 3; ++c) {
++                frontMoved += std::abs(int(sameEyes[i][c]) - int(sameEyesAtOne[i][c])) > 1;
++            }
++        }
++        second = rightTexture.get();
++        // where the screen's range stops the scale the bisection may end a step apart in the two passes (as chart() allows)
++        const Intensity model(blending->containerColorimetry(), intensity);
++        const auto input = [](const Sample &sample) {
++            return Vec{std::pow(encode16(sample.rel[0]) / 65535.0, 2.2), std::pow(encode16(sample.rel[1]) / 65535.0, 2.2), std::pow(encode16(sample.rel[2]) / 65535.0, 2.2)};
++        };
++        double worstBack = 0;
++        double worstFront = 0;
++        double worstLimited = 0;
++        for (int i = 0; i < left.size(); ++i) {
++            const bool limited = model.limited(input(left[i])) || model.limited(input(right[i]));
++            for (int c = 0; c < 3; ++c) {
++                if (limited) {
++                    const double l = leftStepped[i][c] / 65535.0;
++                    const double r = rightStepped[i][c] / 65535.0;
++                    worstLimited = std::max(worstLimited, std::abs(std::pow(back[i][c] / 65535.0, 2.2) - std::pow((l + r) / 2, 2.2)));
++                    continue;
++                }
++                const double l = leftStepped[i][c] / 65535.0;
++                const double r = rightStepped[i][c] / 65535.0;
++                worstBack = std::max(worstBack, std::abs(back[i][c] / 65535.0 - (l + r) / 2) * 65535);
++                if (l + r > 0.05) {
++                    worstFront = std::max(worstFront, std::abs(front[i][c] / 65535.0 - r / (l + r)) * 65535);
++                }
++            }
++        }
++        qInfo("ized3d intensity %.1f: back panel %.2f levels from the mean of the eyes stepped alone, front panel %.2f levels from their share "
++              "(where the screen's range stops neither eye's scale; %.6f of white in linear light where it does); "
++              "front panel with both eyes the same picture: %d channels moved by more than one level",
++              intensity, worstBack, worstFront, worstLimited, frontMoved);
++        QVERIFY(worstBack <= 1.0);
++        QVERIFY(worstFront <= 2.0);
++        QVERIFY(worstLimited <= 1e-3);
++        QCOMPARE(frontMoved, 0);
++    }
++}
++
+ void OutputIntensityTest::cost()
+ {
+     QVERIFY(s_context->makeCurrent());
+diff --git a/src/backends/drm/drm_egl_layer_surface.cpp b/src/backends/drm/drm_egl_layer_surface.cpp
+index 932636d..c51d197 100644
+--- a/src/backends/drm/drm_egl_layer_surface.cpp
++++ b/src/backends/drm/drm_egl_layer_surface.cpp
+@@ -511,6 +511,10 @@ bool EglGbmLayerSurface::drawIzed3d(const QSize &fboSize, const Region &repaint)
+     }
+     ShaderBinder binder(m_surface->ized3dShader.get());
+     GLShader *shader = binder.shader();
++    // row 687: the colour intensity on each eye in the blending space, so the shader decodes and encodes the shadow
++    // buffers' own encoding
++    shader->setColorspaceUniforms(m_surface->blendingColor, m_surface->blendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
++    setOutputIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
+     shader->setUniform("leftEye", m_stereoSwapEyes ? 1 : 0);
+     shader->setUniform("rightEye", m_stereoSwapEyes ? 0 : 1);
+     shader->setUniform("panel", m_stereoPairRole == StereoPairRole::Front ? 1 : 0);
+diff --git a/src/opengl/ized3d.frag b/src/opengl/ized3d.frag
+index e91f328..94bbf88 100644
+--- a/src/opengl/ized3d.frag
++++ b/src/opengl/ized3d.frag
+@@ -1,7 +1,9 @@
+ #version 140
+ // SPDX-FileCopyrightText: 2002-2010 iZ3D Inc.
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+ // SPDX-License-Identifier: MIT
+ // Analytic panel formulas from iZ3D, preserved in effcol's wiz3D.
++#include "colormanagement.glsl"
+ 
+ in vec2 texcoord0;
+ out vec4 fragColor;
+@@ -29,11 +31,22 @@ vec3 encode(vec3 value)
+     return mix(1.055 * pow(value, vec3(1.0 / 2.4)) - 0.055, 12.92 * value, lessThanEqual(value, vec3(0.0031308)));
+ }
+ 
++// the output's colour intensity (row 687), on each eye's picture alike before the panel formula; the shadow buffers hold
++// the blending space's encoding, which the source transfer function uniforms describe
++vec3 intensified(vec3 encoded)
++{
++    if (outputIntensityEnabled == 0) {
++        return encoded;
++    }
++    vec4 nits = encodingToNits(vec4(encoded, 1.0), sourceNamedTransferFunction, sourceTransferFunctionParams.x, sourceTransferFunctionParams.y);
++    return nitsToEncoding(applyOutputIntensity(nits), sourceNamedTransferFunction, sourceTransferFunctionParams.x, sourceTransferFunctionParams.y).rgb;
++}
++
+ vec3 sampleEye(bool right, ivec2 pixel)
+ {
+     ivec2 size = textureSize(leftEye, 0);
+     pixel = (pixel + size) % size;
+-    return decode(right ? texelFetch(rightEye, pixel, 0).rgb : texelFetch(leftEye, pixel, 0).rgb);
++    return decode(intensified(right ? texelFetch(rightEye, pixel, 0).rgb : texelFetch(leftEye, pixel, 0).rgb));
+ }
+ 
+ void main()
+@@ -54,8 +67,8 @@ void main()
+         return;
+     }
+ 
+-    vec3 left = decode(texture(leftEye, texcoord0).rgb);
+-    vec3 right = decode(texture(rightEye, texcoord0).rgb);
++    vec3 left = decode(intensified(texture(leftEye, texcoord0).rgb));
++    vec3 right = decode(intensified(texture(rightEye, texcoord0).rgb));
+     if (formula == 2) {
+         const vec3 weights = vec3(0.2989, 0.5870, 0.1140);
+         left = vec3(dot(left, weights));

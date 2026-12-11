@@ -1,0 +1,130 @@
+Description: backends/drm: offer the colour intensity where OpenGL draws the output; one value for a stereo pair
+ Row 687: a DRM output has the ColorIntensity capability unless the software (QPainter) renderer draws it, since
+ the step is the OpenGL pass from the shadow buffer to the scanout buffer; the outputs that exist when the renderer
+ is set are told again. The two outputs of a stereo pair (two outputs of one eye each, or iZ3D's back and front
+ panels) keep one value, so each eye is changed alike: a value changed on one is set on both, and two values that
+ differ otherwise take the left or back output's.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 466ae34)
+Forwarded: not-needed
+Last-Update: 2026-12-11
+---
+ src/backends/drm/drm_backend.cpp |  6 ++++++
+ src/backends/drm/drm_output.cpp  | 15 +++++++++++++++
+ src/backends/drm/drm_output.h    |  5 +++++
+ src/workspace.cpp                | 29 +++++++++++++++++++++++++++++
+ 4 files changed, 55 insertions(+)
+
+diff --git a/src/backends/drm/drm_backend.cpp b/src/backends/drm/drm_backend.cpp
+index 93d42c6..b8ead5e 100644
+--- a/src/backends/drm/drm_backend.cpp
++++ b/src/backends/drm/drm_backend.cpp
+@@ -439,6 +439,12 @@ OutputConfigurationError DrmBackend::applyOutputChanges(const OutputConfiguratio
+ void DrmBackend::setRenderBackend(DrmRenderBackend *backend)
+ {
+     m_renderBackend = backend;
++    // the outputs that exist already say what this renderer draws (row 687: the colour intensity)
++    for (DrmAbstractOutput *output : std::as_const(m_outputs)) {
++        if (auto drmOutput = qobject_cast<DrmOutput *>(output)) {
++            drmOutput->updateCapabilities();
++        }
++    }
+ }
+ 
+ DrmRenderBackend *DrmBackend::renderBackend() const
+diff --git a/src/backends/drm/drm_output.cpp b/src/backends/drm/drm_output.cpp
+index 1c47ba0..1436134 100644
+--- a/src/backends/drm/drm_output.cpp
++++ b/src/backends/drm/drm_output.cpp
+@@ -12,6 +12,7 @@
+ #include "drm_crtc.h"
+ #include "drm_gpu.h"
+ #include "drm_pipeline.h"
++#include "drm_qpainter_backend.h"
+ #include "drm_stereo_pair.h"
+ 
+ #include "core/brightnessdevice.h"
+@@ -227,6 +228,15 @@ DrmPlane::Transformations outputToPlaneTransform(OutputTransform transform)
+     }
+ }
+ 
++void DrmOutput::updateCapabilities()
++{
++    Information next = m_information;
++    next.capabilities = computeCapabilities();
++    if (next.capabilities != m_information.capabilities) {
++        setInformation(next);
++    }
++}
++
+ void DrmOutput::updateConnectorProperties()
+ {
+     updateInformation();
+@@ -285,6 +295,11 @@ BackendOutput::Capabilities DrmOutput::computeCapabilities() const
+     if (m_connector->overscan.isValid() || m_connector->underscan.isValid()) {
+         capabilities |= Capability::Overscan;
+     }
++    // row 687: the colour intensity is drawn in the OpenGL pass from the shadow buffer to the scanout buffer; the
++    // software (QPainter) renderer has no such pass, so an output drawn by it does not offer it
++    if (!dynamic_cast<DrmQPainterBackend *>(m_gpu->platform()->renderBackend())) {
++        capabilities |= Capability::ColorIntensity;
++    }
+     if (m_connector->vrrCapable.isValid() && m_connector->vrrCapable.value()) {
+         capabilities |= Capability::Vrr;
+     }
+diff --git a/src/backends/drm/drm_output.h b/src/backends/drm/drm_output.h
+index 1474cae..a4f08e4 100644
+--- a/src/backends/drm/drm_output.h
++++ b/src/backends/drm/drm_output.h
+@@ -66,6 +66,11 @@ public:
+ 
+     void setChannelFactors(const QVector3D &rgb) override;
+     void updateConnectorProperties();
++    /**
++     * The capabilities again, for a change of renderer: the colour intensity is drawn by the OpenGL output
++     * pass only (row 687).
++     */
++    void updateCapabilities();
+ 
+     /**
+      * @returns whether or not the renderer should apply channel factors
+diff --git a/src/workspace.cpp b/src/workspace.cpp
+index 9464489..c42c780 100644
+--- a/src/workspace.cpp
++++ b/src/workspace.cpp
+@@ -573,6 +573,35 @@ OutputConfigurationError Workspace::applyOutputConfiguration(OutputConfiguration
+             return OutputConfigurationError::Unknown;
+         }
+     }
++    // row 687: the two outputs of a stereo pair show one colour intensity, so each eye is changed alike: a value changed
++    // on one is set on both; two values that differ otherwise take the left or back output's
++    for (BackendOutput *output : outputs) {
++        const auto change = config.changeSet(output);
++        const auto role = change->stereoPairRole.value_or(output->stereoPairRole());
++        if (change->stereoPairMode.value_or(output->stereoPairMode()) == StereoPairMode::None
++            || (role != StereoPairRole::Left && role != StereoPairRole::Back)) {
++            continue;
++        }
++        const QString partnerUuid = effectivePartner(output);
++        const auto partnerIt = std::ranges::find_if(outputs, [&](BackendOutput *candidate) {
++            return candidate != output && effectiveUuid(candidate) == partnerUuid;
++        });
++        if (partnerIt == outputs.end()) {
++            continue;
++        }
++        BackendOutput *partner = *partnerIt;
++        const auto partnerChange = config.changeSet(partner);
++        const float mine = change->colorIntensity.value_or(output->colorIntensity());
++        const float theirs = partnerChange->colorIntensity.value_or(partner->colorIntensity());
++        if (mine == theirs) {
++            continue;
++        }
++        const bool mineMoved = change->colorIntensity && float(*change->colorIntensity) != float(output->colorIntensity());
++        const bool theirsMoved = partnerChange->colorIntensity && float(*partnerChange->colorIntensity) != float(partner->colorIntensity());
++        const double value = theirsMoved && !mineMoved ? *partnerChange->colorIntensity : change->colorIntensity.value_or(output->colorIntensity());
++        change->colorIntensity = value;
++        partnerChange->colorIntensity = value;
++    }
+     assignBrightnessDevices(config);
+     const auto backendOutputs = outputs;
+     if (config.source == OutputConfiguration::Source::User) {
