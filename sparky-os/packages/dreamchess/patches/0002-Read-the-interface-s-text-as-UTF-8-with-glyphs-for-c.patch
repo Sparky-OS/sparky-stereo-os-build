@@ -1,0 +1,639 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 11:58:05 -0300
+Subject: [PATCH] Read the interface's text as UTF-8, with glyphs for
+ characters past Latin-1
+Forwarded: no
+Last-Update: 2026-12-11
+
+The game's font holds the 256 Latin-1 characters, so a sentence in Polish,
+Japanese, Korean or Chinese could not be shown. The widget library and the
+text routines now read their strings as UTF-8 (a byte that starts no UTF-8
+sequence is still the Latin-1 character it was), and a character the font
+lacks is drawn from a small table of glyphs made for the sentences of the
+current language when the game is built (stereo3d/make-glyphs.py: DejaVu
+Sans, the family of the font's own Latin-1 glyphs, and Noto Sans CJK in each
+language's regional face), in cells as tall as the font's, on its baseline,
+with the same shadow.
+
+The sentences are the ones Sparky Stereo OS adds (the 3D options and what
+the game tells about them), in its ten languages: en, pl, pt_BR, fr, de, es,
+ja, ko, zh_CN and zh_TW, chosen from LANGUAGE, LC_ALL, LC_MESSAGES and LANG,
+the whole name first, then the bare language, then English.
+---
+ dreamchess/src/CMakeLists.txt       |   2 +
+ dreamchess/src/gamegui/system.c     |  38 ++++-
+ dreamchess/src/gui/gamegui_driver.c |  12 +-
+ dreamchess/src/gui/stereo3d_text.c  | 221 ++++++++++++++++++++++++++++
+ dreamchess/src/gui/stereo3d_text.h  |  48 ++++++
+ dreamchess/src/gui/text.c           |  35 +++--
+ dreamchess/src/gui/ui_sdlgl.c       |   1 +
+ dreamchess/src/gui/ui_sdlgl.h       |   2 +
+ dreamchess/stereo3d/make-glyphs.py  | 102 +++++++++++++
+ 9 files changed, 436 insertions(+), 25 deletions(-)
+ create mode 100644 dreamchess/src/gui/stereo3d_text.c
+ create mode 100644 dreamchess/src/gui/stereo3d_text.h
+ create mode 100644 dreamchess/stereo3d/make-glyphs.py
+
+diff --git a/dreamchess/src/CMakeLists.txt b/dreamchess/src/CMakeLists.txt
+index 122a0a8..038f3b5 100644
+--- a/dreamchess/src/CMakeLists.txt
++++ b/dreamchess/src/CMakeLists.txt
+@@ -176,6 +176,8 @@ target_sources(dreamchess
+     gui/load_data.c
+     gui/promote_dialog.c
+     gui/saveload_dialog.c
++    gui/stereo3d_text.c
++    gui/stereo3d_text.h
+     gui/system.c
+     gui/text.c
+     gui/texture.c
+diff --git a/dreamchess/src/gamegui/system.c b/dreamchess/src/gamegui/system.c
+index bf4d96b..368b826 100644
+--- a/dreamchess/src/gamegui/system.c
++++ b/dreamchess/src/gamegui/system.c
+@@ -193,17 +193,43 @@ void gg_system_get_char_size(int c, int *width, int *height) {
+ 	driver->get_char_size(c, width, height);
+ }
+ 
++/* The next character of a UTF-8 string; a byte that starts no UTF-8 sequence is
++ * taken as the Latin-1 character it is. */
++static unsigned int next_char(const char **text) {
++	const unsigned char *s = (const unsigned char *)*text;
++	unsigned int c = s[0], n = 0, i;
++
++	if (c >= 0xc2 && c <= 0xdf)
++		n = 1;
++	else if (c >= 0xe0 && c <= 0xef)
++		n = 2;
++	else if (c >= 0xf0 && c <= 0xf4)
++		n = 3;
++	for (i = 1; i <= n; i++)
++		if ((s[i] & 0xc0) != 0x80)
++			n = 0;
++	if (!n) {
++		*text += 1;
++		return c;
++	}
++	c &= 0x3f >> n;
++	for (i = 1; i <= n; i++)
++		c = (c << 6) | (s[i] & 0x3f);
++	*text += n + 1;
++	return c;
++}
++
+ void gg_system_get_string_size(char *s, int *width, int *height) {
+-	int i;
++	const char *p = s;
+ 
+ 	if (width)
+ 		*width = 0;
+ 	if (height)
+ 		*height = 0;
+ 
+-	for (i = 0; i < strlen(s); i++) {
++	while (*p) {
+ 		int c_width, c_height;
+-		driver->get_char_size(s[i], &c_width, &c_height);
++		driver->get_char_size(next_char(&p), &c_width, &c_height);
+ 
+ 		if (width)
+ 			*width += c_width;
+@@ -213,7 +239,7 @@ void gg_system_get_string_size(char *s, int *width, int *height) {
+ }
+ 
+ void gg_system_draw_string(char *s, int x, int y, gg_colour_t *colour, int bounce, float align) {
+-	int i;
++	const char *p = s;
+ 	unsigned int ticks = gg_system_get_ticks();
+ 	gg_rect_t rect_d;
+ 	rect_d.x = x;
+@@ -226,9 +252,9 @@ void gg_system_draw_string(char *s, int x, int y, gg_colour_t *colour, int bounc
+ 		rect_d.x -= width * align;
+ 	}
+ 
+-	for (i = 0; i < strlen((char *)s); i++) {
++	while (*p) {
+ 		int y_off = 0;
+-		void *image = driver->get_char_image(s[i]);
++		void *image = driver->get_char_image(next_char(&p));
+ 		gg_rect_t rect_s = {0, 0};
+ 		gg_colour_t col_black = {0.0f, 0.0f, 0.0f, 1.0f};
+ 
+diff --git a/dreamchess/src/gui/gamegui_driver.c b/dreamchess/src/gui/gamegui_driver.c
+index f1e8789..b768c4e 100644
+--- a/dreamchess/src/gui/gamegui_driver.c
++++ b/dreamchess/src/gui/gamegui_driver.c
+@@ -158,6 +158,11 @@ static void *get_char_image(int c) {
+ 	if (c < 0)
+ 		c += 256;
+ 
++	if (c > 255) {
++		void *glyph = stereo3d_glyph(c);
++		return glyph ? glyph : get_text_character('?');
++	}
++
+ 	return get_text_character(c);
+ 	/*    return &text_characters[c];*/
+ }
+@@ -177,14 +182,13 @@ static void get_image_size(void *image, int *width, int *height) {
+ }
+ 
+ static void get_char_size(int c, int *width, int *height) {
+-	if (c < 0)
+-		c += 256;
++	texture_t *texture = get_char_image(c);
+ 
+ 	if (width)
+-		*width = get_text_character(c)->width;
++		*width = texture->width;
+ 
+ 	if (height)
+-		*height = get_text_character(c)->height;
++		*height = texture->height;
+ }
+ 
+ static unsigned int get_ticks(void) {
+diff --git a/dreamchess/src/gui/stereo3d_text.c b/dreamchess/src/gui/stereo3d_text.c
+new file mode 100644
+index 0000000..6f1fbb5
+--- /dev/null
++++ b/dreamchess/src/gui/stereo3d_text.c
+@@ -0,0 +1,221 @@
++/*  DreamChess
++**
++**  DreamChess is the legal property of its developers, whose names are too
++**  numerous to list here. Please refer to the AUTHORS.txt file distributed
++**  with this source distribution.
++**
++**  This program is free software: you can redistribute it and/or modify
++**  it under the terms of the GNU General Public License as published by
++**  the Free Software Foundation, either version 3 of the License, or
++**  (at your option) any later version.
++**
++**  This program is distributed in the hope that it will be useful,
++**  but WITHOUT ANY WARRANTY; without even the implied warranty of
++**  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++**  GNU General Public License for more details.
++**
++**  You should have received a copy of the GNU General Public License
++**  along with this program.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#include "ui_sdlgl.h"
++#include "stereo3d_text.h"
++
++/* The sentences, in the ten languages of the edition. "Enable 3D" is the stereo
++ * layer's wording; the display settings, the depth limits and the refused
++ * window are the wording KiCad's and PyMOL's 3D views use. */
++static const char *languages[] = {"en", "pl", "pt_BR", "fr", "de", "es", "ja", "ko", "zh_CN", "zh_TW"};
++#define LANGUAGES (sizeof(languages) / sizeof(languages[0]))
++
++static const char *texts[LANGUAGES][STEREO3D_T_COUNT] = {
++	{"Enable 3D", "3D display settings...", "Enable 3D applies when DreamChess starts again.",
++	 "This screen offers no quad buffer, so DreamChess stays 2D. Stereo KWin offers one only on a screen in a 3D mode.",
++	 "Display Settings could not be opened.",
++	 "3D depth: this desktop offers no depth limits, so both eyes show the same picture",
++	 "3D depth: the desktop has not delivered the depth limits yet, both eyes show the same picture for now",
++	 "3D depth: this window cannot read the desktop's depth limits, so both eyes show the same picture"},
++	{"Włącz 3D", "Ustawienia wyświetlacza 3D...", "Ustawienie „Włącz 3D” zacznie działać po ponownym uruchomieniu DreamChess.",
++	 "Ten ekran nie udostępnia bufora quad, więc DreamChess pozostaje w 2D. Stereo KWin udostępnia go tylko na ekranie w trybie 3D.",
++	 "Nie udało się otworzyć ustawień wyświetlacza.",
++	 "Głębia 3D: ten pulpit nie podaje limitów głębi, więc oba oczy widzą ten sam obraz",
++	 "Głębia 3D: pulpit nie przekazał jeszcze limitów głębi, na razie oba oczy widzą ten sam obraz",
++	 "Głębia 3D: to okno nie może odczytać limitów głębi pulpitu, więc oba oczy widzą ten sam obraz"},
++	{"Ativar 3D", "Configurações da tela 3D...", "“Ativar 3D” passa a valer quando o DreamChess for aberto de novo.",
++	 "Esta tela não oferece quad buffer, então o DreamChess fica em 2D. O Stereo KWin só oferece um em uma tela em modo 3D.",
++	 "Não foi possível abrir as Configurações de tela.",
++	 "Profundidade 3D: este desktop não oferece limites de profundidade, então os dois olhos veem a mesma imagem",
++	 "Profundidade 3D: o desktop ainda não entregou os limites de profundidade, por enquanto os dois olhos veem a mesma imagem",
++	 "Profundidade 3D: esta janela não consegue ler os limites de profundidade do desktop, então os dois olhos veem a mesma imagem"},
++	{"Activer la 3D", "Réglages de l'écran 3D...", "« Activer la 3D » prend effet au prochain démarrage de DreamChess.",
++	 "Cet écran n'offre pas de quad buffer : DreamChess reste en 2D. Stereo KWin n'en offre un que sur un écran en mode 3D.",
++	 "Impossible d'ouvrir les Réglages de l'écran.",
++	 "Profondeur 3D : ce bureau n’offre pas de limites de profondeur, les deux yeux voient donc la même image",
++	 "Profondeur 3D : le bureau n’a pas encore transmis les limites de profondeur, les deux yeux voient la même image pour l’instant",
++	 "Profondeur 3D : cette fenêtre ne peut pas lire les limites de profondeur du bureau, les deux yeux voient donc la même image"},
++	{"3D aktivieren", "3D-Anzeigeeinstellungen ...", "„3D aktivieren“ gilt ab dem nächsten Start von DreamChess.",
++	 "Dieser Bildschirm bietet keinen Quad-Buffer, deshalb bleibt DreamChess 2D. Stereo KWin bietet ihn nur auf einem Bildschirm im 3D-Modus.",
++	 "Die Anzeigeeinstellungen konnten nicht geöffnet werden.",
++	 "3D-Tiefe: Dieser Desktop bietet keine Tiefengrenzen, deshalb sehen beide Augen dasselbe Bild",
++	 "3D-Tiefe: Der Desktop hat die Tiefengrenzen noch nicht geliefert, beide Augen sehen vorerst dasselbe Bild",
++	 "3D-Tiefe: Dieses Fenster kann die Tiefengrenzen des Desktops nicht lesen, deshalb sehen beide Augen dasselbe Bild"},
++	{"Activar 3D", "Ajustes de la pantalla 3D...", "«Activar 3D» se aplica al volver a abrir DreamChess.",
++	 "Esta pantalla no ofrece quad buffer, así que DreamChess sigue en 2D. Stereo KWin solo ofrece uno en una pantalla en modo 3D.",
++	 "No se pudieron abrir los Ajustes de pantalla.",
++	 "Profundidad 3D: este escritorio no ofrece límites de profundidad, así que los dos ojos ven la misma imagen",
++	 "Profundidad 3D: el escritorio aún no ha entregado los límites de profundidad, por ahora los dos ojos ven la misma imagen",
++	 "Profundidad 3D: esta ventana no puede leer los límites de profundidad del escritorio, así que los dos ojos ven la misma imagen"},
++	{"3D を有効にする", "3D ディスプレイの設定...", "「3D を有効にする」は DreamChess を次に起動したときに反映されます。",
++	 "この画面には quad buffer がないため、DreamChess は 2D のままです。Stereo KWin は 3D モードの画面にだけ quad buffer を提供します。",
++	 "ディスプレイ設定を開けませんでした。",
++	 "3D奥行き: このデスクトップは奥行きの上限を提供しないため、両目に同じ画像を表示します",
++	 "3D奥行き: デスクトップがまだ奥行きの上限を渡していないため、今は両目に同じ画像を表示します",
++	 "3D奥行き: このウィンドウはデスクトップの奥行きの上限を読み取れないため、両目に同じ画像を表示します"},
++	{"3D 사용", "3D 디스플레이 설정...", "'3D 사용' 설정은 DreamChess를 다시 시작하면 적용됩니다.",
++	 "이 화면에는 quad buffer가 없어 DreamChess는 2D로 유지됩니다. Stereo KWin은 3D 모드의 화면에서만 quad buffer를 제공합니다.",
++	 "디스플레이 설정을 열 수 없습니다.",
++	 "3D 깊이: 이 데스크톱은 깊이 한계를 제공하지 않아 두 눈에 같은 화면을 보여 줍니다",
++	 "3D 깊이: 데스크톱이 아직 깊이 한계를 전달하지 않아 지금은 두 눈에 같은 화면을 보여 줍니다",
++	 "3D 깊이: 이 창은 데스크톱의 깊이 한계를 읽을 수 없어 두 눈에 같은 화면을 보여 줍니다"},
++	{"启用 3D", "3D 显示设置...", "“启用 3D”将在下次启动 DreamChess 时生效。",
++	 "此屏幕不提供 quad buffer，因此 DreamChess 保持 2D。Stereo KWin 只在处于 3D 模式的屏幕上提供 quad buffer。",
++	 "无法打开显示设置。",
++	 "3D 深度：此桌面未提供深度限制，因此两眼显示相同的画面",
++	 "3D 深度：桌面尚未提供深度限制，暂时两眼显示相同的画面",
++	 "3D 深度：此窗口无法读取桌面的深度限制，因此两眼显示相同的画面"},
++	{"啟用 3D", "3D 顯示設定...", "「啟用 3D」將在下次啟動 DreamChess 時生效。",
++	 "此螢幕不提供 quad buffer，因此 DreamChess 維持 2D。Stereo KWin 只在處於 3D 模式的螢幕上提供 quad buffer。",
++	 "無法開啟顯示設定。",
++	 "3D 深度：此桌面未提供深度限制，因此兩眼顯示相同的畫面",
++	 "3D 深度：桌面尚未提供深度限制，暫時兩眼顯示相同的畫面",
++	 "3D 深度：此視窗無法讀取桌面的深度限制，因此兩眼顯示相同的畫面"},
++};
++
++static int language = -1;
++
++/* The language of the person: the whole LANGUAGE entry or locale, then the bare
++ * language, then English (the edition's lookup order). */
++static int find_language(void) {
++	const char *names[] = {getenv("LANGUAGE"), getenv("LC_ALL"), getenv("LC_MESSAGES"), getenv("LANG")};
++	int n;
++
++	for (n = 0; n < 4; n++) {
++		char name[32];
++		size_t len;
++		unsigned int i;
++
++		if (!names[n] || !*names[n])
++			continue;
++		if (n == 0 && (!getenv("LANG") || !strcmp(getenv("LANG"), "C") || !strcmp(getenv("LANG"), "POSIX")) &&
++			!getenv("LC_ALL") && !getenv("LC_MESSAGES"))
++			continue; /* gettext ignores LANGUAGE in the C locale */
++		len = strcspn(names[n], ":.@");
++		if (len >= sizeof(name))
++			continue;
++		memcpy(name, names[n], len);
++		name[len] = 0;
++		if (!strcmp(name, "C") || !strcmp(name, "POSIX"))
++			return 0;
++		for (i = 0; i < LANGUAGES; i++)
++			if (!strcmp(name, languages[i]))
++				return i;
++		name[strcspn(name, "_")] = 0;
++		for (i = 0; i < LANGUAGES; i++)
++			if (!strcmp(name, languages[i]))
++				return i;
++		return 0;
++	}
++	return 0;
++}
++
++const char *stereo3d_text(enum stereo3d_text text) {
++	if (language < 0)
++		language = find_language();
++	return texts[language][text];
++}
++
++unsigned int stereo3d_next_char(const char **text) {
++	const unsigned char *s = (const unsigned char *)*text;
++	unsigned int c = s[0], n = 0, i;
++
++	if (c >= 0xc2 && c <= 0xdf)
++		n = 1;
++	else if (c >= 0xe0 && c <= 0xef)
++		n = 2;
++	else if (c >= 0xf0 && c <= 0xf4)
++		n = 3;
++	for (i = 1; i <= n; i++)
++		if ((s[i] & 0xc0) != 0x80)
++			n = 0;
++	if (!n) {
++		*text += 1;
++		return c;
++	}
++	c &= 0x3f >> n;
++	for (i = 1; i <= n; i++)
++		c = (c << 6) | (s[i] & 0x3f);
++	*text += n + 1;
++	return c;
++}
++
++/* The glyphs the game's Latin-1 font lacks, drawn for each language's sentences
++ * when the package is built (stereo3d/make-glyphs.py): glyphs-LANG.png and a
++ * table of "codepoint x y width height" in its pixels. */
++struct glyph {
++	unsigned int codepoint;
++	texture_t texture;
++};
++static struct glyph *glyphs;
++static int glyph_count;
++
++void stereo3d_load_glyphs(void) {
++	char name[64];
++	texture_t atlas;
++	FILE *f;
++	unsigned int c;
++	int x, y, w, h, size_w, size_h;
++
++	if (language < 0)
++		language = find_language();
++	if (language == 0)
++		return;
++	ch_datadir();
++	snprintf(name, sizeof(name), "stereo3d/glyphs-%s.txt", languages[language]);
++	f = fopen(name, "r");
++	if (!f) {
++		DBG_ERROR("Missing the glyph table %s: the edition's sentences in this language show question marks", name);
++		return;
++	}
++	if (fscanf(f, "%d %d", &size_w, &size_h) != 2) {
++		fclose(f);
++		return;
++	}
++	snprintf(name, sizeof(name), "stereo3d/glyphs-%s.png", languages[language]);
++	load_texture_png(&atlas, name, 1, 1);
++	while (fscanf(f, "%u %d %d %d %d", &c, &x, &y, &w, &h) == 5) {
++		struct glyph *more = realloc(glyphs, (glyph_count + 1) * sizeof(*glyphs));
++
++		if (!more)
++			break;
++		glyphs = more;
++		glyphs[glyph_count].codepoint = c;
++		glyphs[glyph_count].texture.id = atlas.id;
++		glyphs[glyph_count].texture.u1 = x / (float)size_w;
++		glyphs[glyph_count].texture.v1 = y / (float)size_h;
++		glyphs[glyph_count].texture.u2 = (x + w) / (float)size_w;
++		glyphs[glyph_count].texture.v2 = (y + h) / (float)size_h;
++		/* Scaled back to 480 lines, as the game's own font (text.c). */
++		glyphs[glyph_count].texture.width = w / 3;
++		glyphs[glyph_count].texture.height = h / 3;
++		glyph_count++;
++	}
++	fclose(f);
++}
++
++void *stereo3d_glyph(unsigned int codepoint) {
++	int i;
++
++	for (i = 0; i < glyph_count; i++)
++		if (glyphs[i].codepoint == codepoint)
++			return &glyphs[i].texture;
++	return NULL;
++}
+diff --git a/dreamchess/src/gui/stereo3d_text.h b/dreamchess/src/gui/stereo3d_text.h
+new file mode 100644
+index 0000000..eb21ffa
+--- /dev/null
++++ b/dreamchess/src/gui/stereo3d_text.h
+@@ -0,0 +1,48 @@
++/*  DreamChess
++**
++**  DreamChess is the legal property of its developers, whose names are too
++**  numerous to list here. Please refer to the AUTHORS.txt file distributed
++**  with this source distribution.
++**
++**  This program is free software: you can redistribute it and/or modify
++**  it under the terms of the GNU General Public License as published by
++**  the Free Software Foundation, either version 3 of the License, or
++**  (at your option) any later version.
++**
++**  This program is distributed in the hope that it will be useful,
++**  but WITHOUT ANY WARRANTY; without even the implied warranty of
++**  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++**  GNU General Public License for more details.
++**
++**  You should have received a copy of the GNU General Public License
++**  along with this program.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++/* The sentences Sparky Stereo OS adds to DreamChess, in the edition's ten
++ * languages, and the glyphs of the characters the game's font lacks. */
++
++#ifndef GUI_STEREO3D_TEXT_H
++#define GUI_STEREO3D_TEXT_H
++
++/* The sentences of the edition, in the person's language. */
++enum stereo3d_text {
++	STEREO3D_T_ENABLE,
++	STEREO3D_T_DISPLAY_SETTINGS,
++	STEREO3D_T_APPLIES_AT_START,
++	STEREO3D_T_NO_QUAD_BUFFER,
++	STEREO3D_T_DISPLAY_SETTINGS_FAILED,
++	STEREO3D_T_LIMITS_NOT_OFFERED,
++	STEREO3D_T_LIMITS_NOT_DELIVERED,
++	STEREO3D_T_LIMITS_UNREADABLE,
++	STEREO3D_T_COUNT
++};
++
++const char *stereo3d_text(enum stereo3d_text text);
++/* Glyphs for the characters of the sentences that the game's font lacks. */
++void stereo3d_load_glyphs(void);
++void *stereo3d_glyph(unsigned int codepoint);
++/* The next character of a UTF-8 string; a byte that starts no UTF-8 sequence is
++ * taken as the Latin-1 character it is (the game's own font). */
++unsigned int stereo3d_next_char(const char **text);
++
++#endif
+diff --git a/dreamchess/src/gui/text.c b/dreamchess/src/gui/text.c
+index 9c100b6..e78fb7d 100644
+--- a/dreamchess/src/gui/text.c
++++ b/dreamchess/src/gui/text.c
+@@ -39,6 +39,8 @@ int text_draw_char(float xpos, float ypos, float scale, int character, gg_colour
+ 	int index, offset;
+ 	gg_colour_t black = *get_col(COL_BLACK);
+ 
++	texture_t *texture;
++
+ 	black.a = col->a;
+ 	offset = 0;
+ 	index = character;
+@@ -46,13 +48,18 @@ int text_draw_char(float xpos, float ypos, float scale, int character, gg_colour
+ 	if (index < 0)
+ 		index += 256;
+ 
+-	draw_texture(&text_characters[index], xpos + 1, ypos - 1, text_characters[index].width * scale,
+-				 text_characters[index].height * scale, 1.0f, &black);
++	if (index > 255) {
++		texture = stereo3d_glyph(index);
++		if (!texture)
++			texture = &text_characters['?'];
++	} else
++		texture = &text_characters[index];
++
++	draw_texture(texture, xpos + 1, ypos - 1, texture->width * scale, texture->height * scale, 1.0f, &black);
+ 
+-	draw_texture(&text_characters[index], xpos, ypos, text_characters[index].width * scale,
+-				 text_characters[index].height * scale, 1.0f, col);
++	draw_texture(texture, xpos, ypos, texture->width * scale, texture->height * scale, 1.0f, col);
+ 
+-	return text_characters[index].width * scale;
++	return texture->width * scale;
+ }
+ 
+ /** @brief Renders a latin1 string.
+@@ -64,23 +71,21 @@ int text_draw_char(float xpos, float ypos, float scale, int character, gg_colour
+  *  @param col The colour to render with.
+  */
+ void text_draw_string(float xpos, float ypos, const char *text, float scale, gg_colour_t *col) {
+-	int i;
+ 	int xposition = xpos;
+ 
+-	for (i = 0; i < strlen(text); i++)
+-		xposition += text_draw_char(xposition, ypos, scale, text[i], col);
++	while (*text)
++		xposition += text_draw_char(xposition, ypos, scale, stereo3d_next_char(&text), col);
+ }
+ 
+ static int text_width_n(const char *text, int n) {
+-	int retval = 0, i;
+-
+-	for (i = 0; i < n; i++) {
+-		int index = text[i];
++	int retval = 0;
++	const char *end = text + n;
+ 
+-		if (index < 0)
+-			index += 256;
++	while (text < end) {
++		unsigned int index = stereo3d_next_char(&text);
++		texture_t *texture = index > 255 ? stereo3d_glyph(index) : &text_characters[index];
+ 
+-		retval += text_characters[index].width;
++		retval += texture ? texture->width : text_characters['?'].width;
+ 	}
+ 
+ 	return retval;
+diff --git a/dreamchess/src/gui/ui_sdlgl.c b/dreamchess/src/gui/ui_sdlgl.c
+index 519d38a..afd2aa6 100644
+--- a/dreamchess/src/gui/ui_sdlgl.c
++++ b/dreamchess/src/gui/ui_sdlgl.c
+@@ -541,6 +541,7 @@ static int create_window(int width, int height, int fullscreen, int ms) {
+ 
+ 	init_gl();
+ 	load_menu_tex();
++	stereo3d_load_glyphs();
+ 
+ 	SDL_ShowCursor(SDL_DISABLE);
+ 
+diff --git a/dreamchess/src/gui/ui_sdlgl.h b/dreamchess/src/gui/ui_sdlgl.h
+index d1dc40b..0c14b41 100644
+--- a/dreamchess/src/gui/ui_sdlgl.h
++++ b/dreamchess/src/gui/ui_sdlgl.h
+@@ -51,6 +51,8 @@
+ #include "ui_sdlgl_3d.h"
+ #include <gamegui.h>
+ 
++#include "stereo3d_text.h"
++
+ #define GAME_TYPE_HUMAN_VS_CPU 0
+ #define GAME_TYPE_CPU_VS_HUMAN 1
+ #define GAME_TYPE_HUMAN_VS_HUMAN 2
+diff --git a/dreamchess/stereo3d/make-glyphs.py b/dreamchess/stereo3d/make-glyphs.py
+new file mode 100644
+index 0000000..47ac70e
+--- /dev/null
++++ b/dreamchess/stereo3d/make-glyphs.py
+@@ -0,0 +1,102 @@
++#!/usr/bin/env python3
++# Sparky Stereo OS: the glyphs of the edition's sentences that DreamChess's own font (Latin-1, data/font.png) lacks.
++# Reads the sentences of src/gui/stereo3d_text.c and writes, for each language that needs one, data/stereo3d/glyphs-LANG.png
++# (white glyphs on transparent, in cells as tall as the game's font cells, the baseline where its baseline is) and
++# glyphs-LANG.txt ("ATLAS_WIDTH ATLAS_HEIGHT", then "CODEPOINT X Y WIDTH HEIGHT" per glyph, in atlas pixels).
++# Latin glyphs come from DejaVu Sans (Bitstream Vera's family, whose Latin-1 glyphs the game's font was made from);
++# Japanese, Korean and Chinese from Noto Sans CJK in each language's own regional face.
++#   make-glyphs.py SOURCE_DIR OUT_DIR
++import re
++import sys
++from pathlib import Path
++
++from PIL import Image, ImageDraw, ImageFont
++
++CELL = 57          # data/font.png: 16 rows of 58 pixels, one of them spacing
++BASELINE = 45      # the bottom of 'H' is row 44 of its cell
++SIZE = 48          # DejaVu Sans's cap height at 48 px is the game's 35 px
++FONTS = {
++    'latin': ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 0),
++    # NotoSansCJK-Regular.ttc: the faces in the order JP, KR, SC, TC, HK (checked by name below)
++    'ja': ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', 'Noto Sans CJK JP'),
++    'ko': ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', 'Noto Sans CJK KR'),
++    'zh_CN': ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', 'Noto Sans CJK SC'),
++    'zh_TW': ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc', 'Noto Sans CJK TC'),
++}
++
++
++def unescape(s):
++    return s.encode('latin-1', 'backslashreplace').decode('unicode_escape').encode('latin-1').decode('utf-8') \
++        if '\\' in s else s
++
++
++def sentences(source):
++    text = Path(source, 'src/gui/stereo3d_text.c').read_text(encoding='utf-8')
++    langs = re.search(r'languages\[\] = \{([^}]*)\}', text).group(1)
++    langs = re.findall(r'"([^"]*)"', langs)
++    table = text[text.index('static const char *texts['):]
++    table = table[:table.index('\n};')]
++    rows = re.split(r'\n\t\{', table)[1:]
++    if len(rows) != len(langs):
++        raise SystemExit(f'{len(rows)} rows of sentences for {len(langs)} languages')
++    out = {}
++    for lang, row in zip(langs, rows):
++        strings = re.findall(r'"((?:[^"\\]|\\.)*)"', row)
++        out[lang] = [unescape(s) for s in strings]
++    return out
++
++
++def face(lang):
++    path, which = FONTS.get(lang, FONTS['latin'])
++    if isinstance(which, int):
++        return ImageFont.truetype(path, SIZE, index=which)
++    for index in range(10):
++        try:
++            f = ImageFont.truetype(path, SIZE, index=index)
++        except OSError:
++            break
++        if f.getname()[0] == which:
++            return f
++    raise SystemExit(f'{which} is not in {path}')
++
++
++def main(source, out):
++    out = Path(out)
++    out.mkdir(parents=True, exist_ok=True)
++    for lang, strings in sentences(source).items():
++        chars = sorted({c for s in strings for c in s if ord(c) > 255})
++        if not chars:
++            continue
++        font = face(lang)
++        cells = []
++        for c in chars:
++            advance = max(1, round(font.getlength(c)))
++            cells.append((c, advance))
++        width = 1024
++        x = y = 0
++        places = []
++        for c, advance in cells:
++            if x + advance > width:
++                x = 0
++                y += CELL + 1
++            places.append((c, x, y, advance))
++            x += advance + 4
++        height = 1
++        while height < y + CELL:
++            height *= 2
++        atlas = Image.new('LA', (width, height), (255, 0))
++        ink = Image.new('L', (width, height), 0)
++        draw = ImageDraw.Draw(ink)
++        for c, x, y, advance in places:
++            draw.text((x, y + BASELINE), c, font=font, fill=255, anchor='ls')
++        atlas.putalpha(ink)
++        atlas.convert('RGBA').save(out / f'glyphs-{lang}.png', optimize=False)
++        with open(out / f'glyphs-{lang}.txt', 'w', encoding='ascii') as f:
++            f.write(f'{width} {height}\n')
++            for c, x, y, advance in places:
++                f.write(f'{ord(c)} {x} {y} {advance} {CELL}\n')
++        print(f'{lang}: {len(places)} glyphs, {width}x{height}')
++
++
++if __name__ == '__main__':
++    main(*sys.argv[1:3])

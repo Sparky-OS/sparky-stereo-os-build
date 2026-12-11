@@ -1,0 +1,111 @@
+Description: Keep colourpicking FBO same size as window
+ Upstream's commit, after the 0.3.0 release; closes upstream issue 52.
+Author: Walter van Niftrik
+Origin: backport, https://github.com/dreamchess/dreamchess/commit/c80bc8782019ca51dd606d3264eeb3028eb727fc
+Applied-Upstream: c80bc8782019ca51dd606d3264eeb3028eb727fc (after 0.3.0; the Unicode font calls of upstream's version left out, 0.3.0 has no Unicode font)
+Bug: https://github.com/dreamchess/dreamchess/issues/52
+Last-Update: 2026-12-11
+
+---
+ dreamchess/src/gui/ui_sdlgl.c    |  6 ++++--
+ dreamchess/src/gui/ui_sdlgl_3d.c | 17 +++++++++--------
+ dreamchess/src/gui/ui_sdlgl_3d.h |  5 +++--
+ 3 files changed, 16 insertions(+), 12 deletions(-)
+
+diff --git a/dreamchess/src/gui/ui_sdlgl.c b/dreamchess/src/gui/ui_sdlgl.c
+index 161aadb..519d38a 100644
+--- a/dreamchess/src/gui/ui_sdlgl.c
++++ b/dreamchess/src/gui/ui_sdlgl.c
+@@ -470,6 +470,8 @@ static int resize(int width, int height, int fullscreen, int ms) {
+ 	screen_ms = ms;
+ 	resize_window(screen_width, screen_height);
+ 
++	resize_colourpicking_fbo(screen_width, screen_height);
++
+ 	return 0;
+ }
+ 
+@@ -527,7 +529,6 @@ static int create_window(int width, int height, int fullscreen, int ms) {
+ 	}
+ 
+ 	glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
+-	init_fbo();
+ 
+ 	if (ms > max_samples) {
+ 		SDL_DestroyWindow(sdl_window);
+@@ -536,6 +537,7 @@ static int create_window(int width, int height, int fullscreen, int ms) {
+ 	}
+ 
+ 	init_screen_fbo(width, height, ms);
++	init_colourpicking_fbo(width, height);
+ 
+ 	init_gl();
+ 	load_menu_tex();
+@@ -628,7 +630,7 @@ static int sdlgl_exit(void) {
+ 
+ 	gg_system_exit();
+ 	free_menu_tex();
+-	deinit_fbo();
++	deinit_colourpicking_fbo();
+ 
+ 	SDL_Quit();
+ 	return 0;
+diff --git a/dreamchess/src/gui/ui_sdlgl_3d.c b/dreamchess/src/gui/ui_sdlgl_3d.c
+index 131ca63..dc9d57c 100644
+--- a/dreamchess/src/gui/ui_sdlgl_3d.c
++++ b/dreamchess/src/gui/ui_sdlgl_3d.c
+@@ -156,21 +156,22 @@ static float piece_moving_dest_ypos;
+ static float piece_moving_xpos;
+ static float piece_moving_ypos;
+ 
+-void init_fbo(void) {
+-	const int width = 1920;
+-	const int height = 1080;
+-
++void init_colourpicking_fbo(int width, int height) {
+ 	glGenTextures(1, &colourpicking_tex);
++	glGenFramebuffers(1, &fb);
++	glGenRenderbuffers(1, &depth_rb);
++
++	resize_colourpicking_fbo(width, height);
++}
++
++void resize_colourpicking_fbo(int width, int height) {
+ 	glBindTexture(GL_TEXTURE_2D, colourpicking_tex);
+ 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+ 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+ 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_BGRA, GL_UNSIGNED_BYTE, NULL);
+ 
+-	glGenFramebuffers(1, &fb);
+ 	glBindFramebuffer(GL_FRAMEBUFFER, fb);
+ 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colourpicking_tex, 0);
+-
+-	glGenRenderbuffers(1, &depth_rb);
+ 	glBindRenderbuffer(GL_RENDERBUFFER, depth_rb);
+ 	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT, width, height);
+ 	glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth_rb);
+@@ -183,7 +184,7 @@ void init_fbo(void) {
+ 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+ }
+ 
+-void deinit_fbo(void) {
++void deinit_colourpicking_fbo(void) {
+ 	glDeleteTextures(1, &colourpicking_tex);
+ 	glDeleteRenderbuffers(1, &depth_rb);
+ 	glDeleteFramebuffers(1, &fb);
+diff --git a/dreamchess/src/gui/ui_sdlgl_3d.h b/dreamchess/src/gui/ui_sdlgl_3d.h
+index ad431f5..66df868 100644
+--- a/dreamchess/src/gui/ui_sdlgl_3d.h
++++ b/dreamchess/src/gui/ui_sdlgl_3d.h
+@@ -40,8 +40,9 @@ void select_piece(int square);
+ void reset_3d(int flip);
+ void loadmodels(char *filename);
+ void load_board(char *dcm_name, char *texture_name);
+-void init_fbo(void);
+-void deinit_fbo(void);
++void init_colourpicking_fbo(int width, int height);
++void resize_colourpicking_fbo(int width, int height);
++void deinit_colourpicking_fbo(void);
+ int find_square(int x, int y);
+ void freemodels(void);
+ 

@@ -1,0 +1,1008 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 11 Dec 2026 11:58:23 -0300
+Subject: [PATCH] Draw the board in stereo on a screen in a 3D mode
+Forwarded: no
+Last-Update: 2026-12-11
+
+With "Enable 3D" on (the new setting in Configuration, on by default) the
+window asks for a quad buffer; on Sparky Stereo OS the desktop's Mesa offers
+one only on a screen in a 3D mode and hands the two back buffers to the
+compositor as one full side-by-side picture. A screen with no 3D mode
+offers none and the game shows one view, as before, and says nothing.
+
+Each in-game frame first draws the colour-picking pass from the camera
+between the eyes, now with the board's frame and the pieces as drawn adding
+their depth (not their colour), so the square under the pointer is the one
+the eyes see under it and the depth of every pixel of the scene is known.
+Then each eye is drawn into the game's framebuffer and blitted into its back
+buffer: the cameras are parallel, moved sideways by half the eyes' distance,
+each frustum moved back so that the plane through the board's centre stands
+at the screen in both eyes; the stars of the backdrop take the parallax of
+infinity; the menus, panels, texts and the pointer are drawn the same in
+both eyes. Both eyes of a frame are drawn at one moment (SDL_GetTicks is
+held for the frame), so animations agree.
+
+The eyes' distance is the largest for which every pixel stays inside the
+person's depth limits, read from the desktop through libstereo-declare on
+the window four times a second, so a change in the desktop's 3D Depth
+settings reaches the next frames; the game has no setting of its own for
+it. When the limits are not offered, not delivered within two seconds or
+cannot be read, both eyes show the same picture and the game says so once.
+Configuration also has a button to the desktop's 3D display settings.
+
+DREAMCHESS_STEREO3D_TRACE=1 prints the limits and each new fit to stderr;
+DREAMCHESS_STEREO3D_DUMP=FILE writes the depth the fit read, once a second,
+for a proof that predicts every pixel's disparity.
+---
+ dreamchess/src/CMakeLists.txt          |   8 +
+ dreamchess/src/dialogs/configuration.c |  36 +++
+ dreamchess/src/gui/draw_scene.c        |  60 +++-
+ dreamchess/src/gui/ingame_ui.c         |  15 +
+ dreamchess/src/gui/stereo3d.c          | 425 +++++++++++++++++++++++++
+ dreamchess/src/gui/stereo3d.h          |  68 ++++
+ dreamchess/src/gui/system.c            |  13 +-
+ dreamchess/src/gui/ui_sdlgl.c          |  38 ++-
+ dreamchess/src/gui/ui_sdlgl.h          |   5 +
+ dreamchess/src/gui/ui_sdlgl_3d.c       |  30 +-
+ dreamchess/src/gui/ui_sdlgl_3d.h       |   2 +
+ dreamchess/src/system_config.c         |   6 +
+ 12 files changed, 688 insertions(+), 18 deletions(-)
+ create mode 100644 dreamchess/src/gui/stereo3d.c
+ create mode 100644 dreamchess/src/gui/stereo3d.h
+
+diff --git a/dreamchess/src/CMakeLists.txt b/dreamchess/src/CMakeLists.txt
+index 038f3b5..83e997d 100644
+--- a/dreamchess/src/CMakeLists.txt
++++ b/dreamchess/src/CMakeLists.txt
+@@ -14,6 +14,10 @@ find_package(SDL2_mixer REQUIRED)
+ find_package(OpenGL REQUIRED)
+ find_package(GLEW REQUIRED)
+ find_package(EXPAT REQUIRED)
++# Sparky Stereo OS: the person's depth limits through libstereo-declare, on the window's X11 handles.
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(STEREO_DECLARE REQUIRED IMPORTED_TARGET stereo-declare>=1.11)
++find_package(X11 REQUIRED)
+ 
+ BISON_TARGET(PgnParser pgn_parser.y ${CMAKE_CURRENT_BINARY_DIR}/pgn_parser.c)
+ FLEX_TARGET(PgnScanner pgn_scanner.l ${CMAKE_CURRENT_BINARY_DIR}/pgn_scanner.c)
+@@ -176,6 +180,8 @@ target_sources(dreamchess
+     gui/load_data.c
+     gui/promote_dialog.c
+     gui/saveload_dialog.c
++    gui/stereo3d.c
++    gui/stereo3d.h
+     gui/stereo3d_text.c
+     gui/stereo3d_text.h
+     gui/system.c
+@@ -221,6 +227,8 @@ target_link_libraries(dreamchess
+     ${SDL2_LIBRARY}
+     ${OPENGL_LIBRARY}
+     ${EXPAT_LIBRARY}
++    PkgConfig::STEREO_DECLARE
++    ${X11_LIBRARIES}
+ )
+ 
+ if(VCPKG_TOOLCHAIN)
+diff --git a/dreamchess/src/dialogs/configuration.c b/dreamchess/src/dialogs/configuration.c
+index 8f496ed..e8484fd 100644
+--- a/dreamchess/src/dialogs/configuration.c
++++ b/dreamchess/src/dialogs/configuration.c
+@@ -26,8 +26,11 @@
+ #include "dreamchess.h"
+ #include "options.h"
+ #include "system_config.h"
++#include "gui/stereo3d.h"
++#include "gui/stereo3d_text.h"
+ 
+ static gg_widget_t *entry;
++static char enable_3d_label[64];
+ 
+ static int dialog_close_cb(gg_widget_t *widget, gg_widget_t *emitter, void *data, void *extra_data) {
+ 	option_t *option = config_get_option("first_engine");
+@@ -63,6 +66,24 @@ static int dialog_title_sound_vol(gg_widget_t *widget, gg_widget_t *emitter, voi
+ 	return 1;
+ }
+ 
++static int dialog_title_enable_3d(gg_widget_t *widget, gg_widget_t *emitter, void *data, void *extra_data) {
++	option_t *option = config_get_option("enable_3d");
++	option_select_value_by_index(option, gg_option_get_selected(GG_OPTION(widget)));
++
++	/* The quad buffer is chosen when the window is made. */
++	if (option->selected->index == 1 && !stereo3d_screen_offers_quad_buffer())
++		stereo3d_show_message(stereo3d_text(STEREO3D_T_NO_QUAD_BUFFER));
++	else
++		stereo3d_show_message(stereo3d_text(STEREO3D_T_APPLIES_AT_START));
++
++	return 1;
++}
++
++static int dialog_title_display_settings(gg_widget_t *widget, gg_widget_t *emitter, void *data, void *extra_data) {
++	stereo3d_open_display_settings();
++	return 1;
++}
++
+ static int dialog_title_resolution_load(gg_widget_t *widget, gg_widget_t *emitter, void *data, void *extra_data) {
+ 	gg_dialog_open(dialog_resolution_create(gg_widget_find_dialog(widget)));
+ 	return 1;
+@@ -103,6 +124,11 @@ gg_dialog_t *dialog_systemopts_create(gg_dialog_t *parent) {
+ 	gg_align_set_alignment(GG_ALIGN(widget), 0.0f, 0.0f);
+ 	gg_container_append(GG_CONTAINER(vbox2), widget);
+ 
++	snprintf(enable_3d_label, sizeof(enable_3d_label), "%s:", stereo3d_text(STEREO3D_T_ENABLE));
++	widget = gg_label_create(enable_3d_label);
++	gg_align_set_alignment(GG_ALIGN(widget), 0.0f, 0.0f);
++	gg_container_append(GG_CONTAINER(vbox2), widget);
++
+ 	hbox = gg_hbox_create(20);
+ 	gg_container_append(GG_CONTAINER(hbox), vbox2);
+ 	vbox2 = gg_vbox_create(2);
+@@ -130,6 +156,12 @@ gg_dialog_t *dialog_systemopts_create(gg_dialog_t *parent) {
+ 	gg_widget_subscribe_signal_name(widget, widget->id, "option_changed", dialog_title_sound_vol, NULL);
+ 	gg_container_append(GG_CONTAINER(vbox2), widget);
+ 
++	option = config_get_option("enable_3d");
++	widget = gg_option_create();
++	create_option_values(GG_OPTION(widget), option);
++	gg_widget_subscribe_signal_name(widget, widget->id, "option_changed", dialog_title_enable_3d, NULL);
++	gg_container_append(GG_CONTAINER(vbox2), widget);
++
+ 	gg_container_append(GG_CONTAINER(hbox), vbox2);
+ 	gg_container_append(GG_CONTAINER(vbox), hbox);
+ 
+@@ -137,6 +169,10 @@ gg_dialog_t *dialog_systemopts_create(gg_dialog_t *parent) {
+ 	gg_widget_subscribe_signal_name(widget, widget->id, "action_pressed", dialog_title_resolution_load, NULL);
+ 	gg_container_append(GG_CONTAINER(vbox), widget);
+ 
++	widget = gg_action_create_with_label((char *)stereo3d_text(STEREO3D_T_DISPLAY_SETTINGS), 0.0f, 0.0f);
++	gg_widget_subscribe_signal_name(widget, widget->id, "action_pressed", dialog_title_display_settings, NULL);
++	gg_container_append(GG_CONTAINER(vbox), widget);
++
+ 	widget = gg_action_create_with_label("OK", 0.5f, 0.0f);
+ 	gg_widget_subscribe_signal_name(widget, widget->id, "action_pressed", dialog_close_cb, NULL);
+ 	gg_container_append(GG_CONTAINER(vbox), widget);
+diff --git a/dreamchess/src/gui/draw_scene.c b/dreamchess/src/gui/draw_scene.c
+index 6078fb0..336554d 100644
+--- a/dreamchess/src/gui/draw_scene.c
++++ b/dreamchess/src/gui/draw_scene.c
+@@ -26,21 +26,14 @@ float get_mouse_square(void) {
+ 	return mouse_square;
+ }
+ 
+-/** @brief Main in-game rendering routine.
+- *
+- *  @param b Board configuration to render.
+- */
+-void draw_scene(board_t *b, GLuint fb, int reflections) {
++/* One view of the game: the camera between the eyes, or one eye. */
++static void draw_view(board_t *b, GLuint fb, int reflections) {
+ 	char temp[80];
+ 	int clock_seconds = 0;
+ 	int clock_minutes = 0;
+ 
+ 	glBindFramebuffer(GL_FRAMEBUFFER, fb);
+ 
+-	transition_update();
+-
+-	gg_dialog_cleanup();
+-
+ 	glDisable(GL_BLEND);
+ 	glDepthFunc(GL_ALWAYS);
+ 
+@@ -50,9 +43,11 @@ void draw_scene(board_t *b, GLuint fb, int reflections) {
+ 	glDepthFunc(GL_LEQUAL);
+ 
+ 	go_3d(get_screen_width(), get_screen_height());
++	stereo3d_eye_projection(view_centre_distance());
+ 
+ 	render_scene_3d(b, fb, reflections);
+-	mouse_square = find_square(get_true_mouse_x(), get_true_mouse_y());
++	if (stereo3d_eye() == STEREO3D_MONO)
++		mouse_square = find_square(get_true_mouse_x(), get_true_mouse_y());
+ 
+ 	glBindFramebuffer(GL_FRAMEBUFFER, fb);
+ 	resize_window(get_screen_width(), get_screen_height());
+@@ -90,3 +85,48 @@ void draw_scene(board_t *b, GLuint fb, int reflections) {
+ 	/* Draw mouse cursor.. */
+ 	draw_texture(get_mouse_cursor(), get_mouse_x(), (479 - get_mouse_y() - 32), 32, 32, 1.0f, get_col(COL_WHITE));
+ }
++
++/** @brief Main in-game rendering routine.
++ *
++ *  On a screen in a 3D mode the board is drawn once per eye: first the pass from
++ *  the camera between the eyes, which picks the square under the pointer and
++ *  gives the depth the separation is fitted to, then each eye, with the 2D parts
++ *  drawn the same in both.
++ *
++ *  @param b Board configuration to render.
++ */
++void draw_scene(board_t *b, GLuint fb, int reflections) {
++	int eye;
++
++	glBindFramebuffer(GL_FRAMEBUFFER, fb);
++
++	transition_update();
++
++	gg_dialog_cleanup();
++
++	if (!stereo3d_active()) {
++		draw_view(b, fb, reflections);
++		return;
++	}
++
++	stereo3d_poll();
++	stereo3d_frame_begin();
++
++	go_3d(get_screen_width(), get_screen_height());
++	render_picking_3d(b, 1);
++	stereo3d_fit(get_screen_width(), get_screen_height(), view_centre_distance());
++	mouse_square = find_square(get_true_mouse_x(), get_true_mouse_y());
++
++	for (eye = STEREO3D_LEFT; eye <= STEREO3D_RIGHT; eye++) {
++		stereo3d_set_eye(eye);
++		/* Each eye starts as a mono frame starts: the 2D projection the last
++		 * frame's interface left, so the backdrop resets the whole depth buffer. */
++		resize_window(get_screen_width(), get_screen_height());
++		draw_view(b, fb, reflections);
++		draw_fps();
++		blit_fbo_buffer(eye == STEREO3D_LEFT ? GL_BACK_LEFT : GL_BACK_RIGHT);
++	}
++
++	stereo3d_frame_end();
++	stereo3d_eyes_blitted();
++}
+diff --git a/dreamchess/src/gui/ingame_ui.c b/dreamchess/src/gui/ingame_ui.c
+index 91f5c0e..2de68c4 100644
+--- a/dreamchess/src/gui/ingame_ui.c
++++ b/dreamchess/src/gui/ingame_ui.c
+@@ -237,7 +237,22 @@ void draw_ui_elements(void) {
+ 
+ /** @brief Renders the in-game backdrop. */
+ void draw_backdrop(void) {
++	/* The stars stand at infinity: in each eye they move by half the parallax of
++	 * infinity, and the picture is widened by as much on both sides so that it
++	 * still fills the window (the same in both eyes). */
++	float shift = stereo3d_infinity_shift() * get_gl_width() / get_screen_width();
++
++	if (shift == 0.0f) {
++		draw_texture_fullscreen(get_backdrop(), -1.0f);
++		return;
++	}
++
++	glPushMatrix();
++	glTranslatef(shift + get_gl_width() / 2, 0, 0);
++	glScalef((get_gl_width() + 2 * fabsf(shift)) / get_gl_width(), 1.0f, 1.0f);
++	glTranslatef(-get_gl_width() / 2, 0, 0);
+ 	draw_texture_fullscreen(get_backdrop(), -1.0f);
++	glPopMatrix();
+ }
+ 
+ /** @brief Renders the move list.
+diff --git a/dreamchess/src/gui/stereo3d.c b/dreamchess/src/gui/stereo3d.c
+new file mode 100644
+index 0000000..bb9b448
+--- /dev/null
++++ b/dreamchess/src/gui/stereo3d.c
+@@ -0,0 +1,425 @@
++/*  DreamChess
++**
++**  DreamChess is the legal property of its developers, whose names are too
++**  numerous to list here. Please refer to the AUTHORS.txt file distributed
++**  with this source distribution.
++**
++**  This program is free software: you can redistribute it and/or modify
++**  it under the terms of the GNU General Public License as published by
++**  the Free Software Foundation, either version 3 of the License, or
++**  (at your option) any later version.
++**
++**  This program is distributed in the hope that it will be useful,
++**  but WITHOUT ANY WARRANTY; without even the implied warranty of
++**  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++**  GNU General Public License for more details.
++**
++**  You should have received a copy of the GNU General Public License
++**  along with this program.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++#include <errno.h>
++#include <math.h>
++#include <spawn.h>
++#include <sys/wait.h>
++#include <unistd.h>
++
++#include "ui_sdlgl.h"
++#include "stereo3d.h"
++#include "stereo3d_text.h"
++#include "system_config.h"
++
++#include <GL/glx.h>
++#include <SDL_syswm.h>
++#include <stereo-declare.h>
++
++#undef SDL_GetTicks
++
++extern char **environ;
++
++/* The window and the person's depth limits. */
++enum limits_state { LIMITS_NONE, LIMITS_WAITING, LIMITS_READ, LIMITS_NOT_OFFERED, LIMITS_UNREADABLE };
++
++static int asked, refused, window_stereo;
++static Display *x11_display;
++static Window x11_window;
++static enum limits_state limits_state;
++static struct stereo_depth_limits limits;
++static Uint32 first_frame, last_poll;
++static int told_limits, told_waiting;
++static int eye = STEREO3D_MONO;
++static int in_frame;
++static Uint32 frame_ticks;
++static double separation; /* the eyes' distance as a fraction of the distance of the board's centre */
++static double half_width_k; /* half the view's width in pixels times the projection's x scale */
++static int trace;
++static char *pending_message;
++
++void stereo3d_before_window(void) {
++	option_t *option = config_get_option("enable_3d");
++
++	trace = getenv("DREAMCHESS_STEREO3D_TRACE") != NULL;
++	asked = option && option->selected && option->selected->index == 1;
++	refused = 0;
++	SDL_GL_SetAttribute(SDL_GL_STEREO, asked);
++}
++
++int stereo3d_retry_without(void) {
++	if (!asked || refused)
++		return 0;
++	/* A screen with no 3D mode offers no quad buffer: one view, nothing said. */
++	refused = 1;
++	SDL_GL_SetAttribute(SDL_GL_STEREO, 0);
++	if (trace)
++		fprintf(stderr, "dreamchess stereo3d: no quad buffer offered, one view\n");
++	return 1;
++}
++
++void stereo3d_after_window(SDL_Window *window) {
++	GLboolean stereo = GL_FALSE;
++	SDL_SysWMinfo info;
++
++	glGetBooleanv(GL_STEREO, &stereo);
++	window_stereo = asked && !refused && stereo;
++	limits_state = window_stereo ? LIMITS_WAITING : LIMITS_NONE;
++	SDL_VERSION(&info.version);
++	if (SDL_GetWindowWMInfo(window, &info) && info.subsystem == SDL_SYSWM_X11) {
++		x11_display = info.info.x11.display;
++		x11_window = info.info.x11.window;
++	} else if (window_stereo) {
++		limits_state = LIMITS_UNREADABLE;
++	}
++	if (trace)
++		fprintf(stderr, "dreamchess stereo3d: asked %d, quad buffer %d, X11 window 0x%lx\n", asked, window_stereo,
++				(unsigned long)x11_window);
++}
++
++int stereo3d_active(void) {
++	return window_stereo;
++}
++
++int stereo3d_screen_offers_quad_buffer(void) {
++	int attributes[] = {GLX_RGBA, GLX_DOUBLEBUFFER, GLX_STEREO, None};
++	XVisualInfo *visual;
++
++	if (window_stereo)
++		return 1;
++	if (!x11_display)
++		return 0;
++	visual = glXChooseVisual(x11_display, DefaultScreen(x11_display), attributes);
++	if (!visual)
++		return 0;
++	XFree(visual);
++	return 1;
++}
++
++static void tell(const char *message) {
++	free(pending_message);
++	pending_message = strdup(message);
++}
++
++static void read_limits(void) {
++	struct stereo_depth_limits now;
++	int r;
++
++	if (!x11_display || limits_state == LIMITS_NOT_OFFERED || limits_state == LIMITS_UNREADABLE)
++		return;
++	r = stereo_depth_x11_get_buffer_limits(x11_display, x11_window, get_screen_width(), get_screen_width(), &now);
++	if (r == 0) {
++		if (limits_state != LIMITS_READ || now.sunk != limits.sunk || now.popped != limits.popped) {
++			if (trace)
++				fprintf(stderr, "dreamchess stereo3d: depth limits %.3f sunk, %.3f popped (view %d px)\n", now.sunk,
++						now.popped, get_screen_width());
++		}
++		limits = now;
++		limits_state = LIMITS_READ;
++	} else if (r == -ENOTSUP) {
++		limits_state = LIMITS_NOT_OFFERED;
++	} else if (r != -ENODATA) {
++		limits_state = LIMITS_UNREADABLE;
++	}
++}
++
++void stereo3d_poll(void) {
++	Uint32 now = SDL_GetTicks();
++
++	if (!window_stereo)
++		return;
++	if (!first_frame)
++		first_frame = now ? now : 1;
++	if (!last_poll || now - last_poll >= 250) {
++		last_poll = now;
++		read_limits();
++	}
++	if (!told_limits && limits_state == LIMITS_NOT_OFFERED) {
++		told_limits = 1;
++		tell(stereo3d_text(STEREO3D_T_LIMITS_NOT_OFFERED));
++	} else if (!told_limits && limits_state == LIMITS_UNREADABLE) {
++		told_limits = 1;
++		tell(stereo3d_text(STEREO3D_T_LIMITS_UNREADABLE));
++	} else if (!told_waiting && !told_limits && limits_state == LIMITS_WAITING && now - first_frame > 2000) {
++		told_waiting = 1;
++		tell(stereo3d_text(STEREO3D_T_LIMITS_NOT_DELIVERED));
++	}
++	if (pending_message && !gg_dialog_get_active()) {
++		stereo3d_show_message(pending_message);
++		free(pending_message);
++		pending_message = NULL;
++	}
++}
++
++void stereo3d_frame_begin(void) {
++	frame_ticks = SDL_GetTicks();
++	in_frame = 1;
++}
++
++void stereo3d_frame_end(void) {
++	in_frame = 0;
++	eye = STEREO3D_MONO;
++}
++
++static int eyes_done;
++
++void stereo3d_eyes_blitted(void) {
++	eyes_done = 1;
++}
++
++int stereo3d_eyes_done(void) {
++	return eyes_done;
++}
++
++int stereo3d_take_eyes_done(void) {
++	int done = eyes_done;
++
++	eyes_done = 0;
++	return done;
++}
++
++Uint32 stereo3d_ticks(void) {
++	return in_frame ? frame_ticks : SDL_GetTicks();
++}
++
++void stereo3d_set_eye(int which) {
++	eye = which;
++}
++
++int stereo3d_eye(void) {
++	return eye;
++}
++
++void stereo3d_eye_projection(float centre_distance) {
++	GLfloat p[16], shear[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
++	GLint mode;
++	double offset;
++
++	if (eye == STEREO3D_MONO || separation <= 0)
++		return;
++	/* Parallel cameras, each moved sideways by half the eyes' distance; the window
++	 * of each frustum is moved back so that the plane at the board's centre stands
++	 * at the screen in both eyes (no toe-in). */
++	offset = (eye == STEREO3D_LEFT ? -0.5 : 0.5) * separation * centre_distance;
++	glGetIntegerv(GL_MATRIX_MODE, &mode);
++	glMatrixMode(GL_PROJECTION);
++	glGetFloatv(GL_PROJECTION_MATRIX, p);
++	shear[12] = p[0] * offset / centre_distance;
++	glLoadMatrixf(shear);
++	glMultMatrixf(p);
++	glTranslatef(-offset, 0, 0);
++	glMatrixMode(mode);
++}
++
++float stereo3d_infinity_shift(void) {
++	if (eye == STEREO3D_MONO || separation <= 0)
++		return 0;
++	return (eye == STEREO3D_LEFT ? -0.5f : 0.5f) * half_width_k * separation;
++}
++
++/* DREAMCHESS_STEREO3D_DUMP=FILE writes the last fit's depth from the camera between the eyes, once a second, for a proof
++ * that predicts every pixel's disparity: "DCS3", width and height (int32), separation, k, the board's centre distance,
++ * the sunk and popped limits and the projection's A and B (float64), then the window depths (float32, bottom row first). */
++static void dump_depth(int width, int height, float centre_distance, const float *depth) {
++	static Uint32 last;
++	const char *path = getenv("DREAMCHESS_STEREO3D_DUMP");
++	char tmp[4096];
++	GLfloat p[16];
++	double values[7];
++	int size[2] = {width, height}, ok;
++	FILE *f;
++
++	if (!path || (last && SDL_GetTicks() - last < 1000) || snprintf(tmp, sizeof(tmp), "%s.tmp", path) >= (int)sizeof(tmp))
++		return;
++	last = SDL_GetTicks();
++	glGetFloatv(GL_PROJECTION_MATRIX, p);
++	values[0] = separation;
++	values[1] = half_width_k;
++	values[2] = centre_distance;
++	values[3] = limits.sunk;
++	values[4] = limits.popped;
++	values[5] = p[10];
++	values[6] = p[14];
++	f = fopen(tmp, "wb");
++	if (!f)
++		return;
++	ok = fwrite("DCS3", 1, 4, f) == 4 && fwrite(size, sizeof(int), 2, f) == 2 && fwrite(values, sizeof(double), 7, f) == 7 &&
++		 fwrite(depth, sizeof(float), (size_t)width * height, f) == (size_t)width * height;
++	if (fclose(f) == 0 && ok)
++		rename(tmp, path);
++}
++
++void stereo3d_fit(int width, int height, float centre_distance) {
++	static float *depth;
++	static int depth_size;
++	GLfloat p[16];
++	double nearest = INFINITY, farthest = 0, a, b, best = INFINITY;
++	int i, background = 0;
++
++	if (!window_stereo)
++		return;
++	if (limits_state != LIMITS_READ) {
++		separation = 0;
++		return;
++	}
++	if (width * height > depth_size) {
++		float *more = realloc(depth, sizeof(float) * width * height);
++
++		if (!more)
++			return;
++		depth = more;
++		depth_size = width * height;
++	}
++	glGetFloatv(GL_PROJECTION_MATRIX, p);
++	glPixelStorei(GL_PACK_ALIGNMENT, 4);
++	glReadPixels(0, 0, width, height, GL_DEPTH_COMPONENT, GL_FLOAT, depth);
++	a = p[10];
++	b = p[14];
++	for (i = 0; i < width * height; i++) {
++		double d;
++
++		if (depth[i] >= 1.0f) {
++			background = 1; /* the backdrop: the stars, at infinity */
++			continue;
++		}
++		d = b / ((2.0 * depth[i] - 1.0) + a);
++		if (d < nearest)
++			nearest = d;
++		if (d > farthest)
++			farthest = d;
++	}
++	/* A point at distance D stands k t (1 - C / D) pixels behind the screen (in
++	 * front when negative); the separation is the largest that keeps every pixel
++	 * inside the person's limits (Daniel, 2026-11-18). */
++	half_width_k = width / 2.0 * p[0];
++	if (background)
++		best = limits.sunk / half_width_k;
++	else if (farthest > centre_distance)
++		best = limits.sunk / (half_width_k * (1.0 - centre_distance / farthest));
++	if (nearest < centre_distance) {
++		double popped = limits.popped / (half_width_k * (centre_distance / nearest - 1.0));
++
++		if (popped < best)
++			best = popped;
++	}
++	if (!isfinite(best))
++		best = limits.sunk / half_width_k;
++	if (trace && fabs(best - separation) > 1e-9)
++		fprintf(stderr,
++				"dreamchess stereo3d: fit view %dx%d, limits %.3f/%.3f, centre %.4f, nearest %.4f, farthest %.4f%s, "
++				"k %.4f, separation %.8f, nearest %.3f px, infinity %.3f px\n",
++				width, height, limits.sunk, limits.popped, centre_distance, nearest, farthest,
++				background ? " (backdrop at infinity)" : "", half_width_k, best,
++				isfinite(nearest) ? half_width_k * best * (1.0 - centre_distance / nearest) : 0.0, half_width_k * best);
++	separation = best;
++	dump_depth(width, height, centre_distance, depth);
++}
++
++/* The desktop's 3D display settings, in a process of its own (two forks, so no
++ * child is left for the game to wait for). */
++static int spawn(const char *program) {
++	char *argv[] = {(char *)program, "kcm_kscreen", NULL};
++	int status = 0, fds[2];
++	pid_t child;
++
++	if (pipe(fds))
++		return 0;
++	child = fork();
++	if (child < 0) {
++		close(fds[0]);
++		close(fds[1]);
++		return 0;
++	}
++	if (child == 0) {
++		pid_t grandchild;
++		int ok;
++
++		close(fds[0]);
++		ok = posix_spawnp(&grandchild, program, NULL, NULL, argv, environ) == 0;
++		if (write(fds[1], &ok, sizeof(ok)) != sizeof(ok))
++			_exit(1);
++		_exit(0);
++	}
++	close(fds[1]);
++	if (read(fds[0], &status, sizeof(status)) != sizeof(status))
++		status = 0;
++	close(fds[0]);
++	waitpid(child, NULL, 0);
++	return status;
++}
++
++void stereo3d_open_display_settings(void) {
++	if (!spawn("systemsettings") && !spawn("kcmshell6"))
++		stereo3d_show_message(stereo3d_text(STEREO3D_T_DISPLAY_SETTINGS_FAILED));
++}
++
++static int dialog_close_cb(gg_widget_t *widget, gg_widget_t *emitter, void *data, void *extra_data) {
++	gg_dialog_close();
++	return 1;
++}
++
++/* A message in lines that fit the screen: broken at a space, or between two
++ * characters where a line has no space (Japanese, Korean, Chinese). */
++void stereo3d_show_message(const char *message) {
++	gg_widget_t *vbox = gg_vbox_create(0), *widget, *dialog;
++	int max_width = gg_system_get_screen_width() * 4 / 5;
++	const char *line = message;
++
++	while (*line) {
++		const char *s = line, *space = NULL, *end = line;
++		char buf[512];
++		int width = 0;
++
++		while (*s) {
++			const char *here = s;
++			unsigned int c = stereo3d_next_char(&s);
++			int w;
++
++			gg_system_get_char_size(c, &w, NULL);
++			if (width + w > max_width && end > line) {
++				if (space)
++					end = space;
++				break;
++			}
++			if (c == ' ')
++				space = here;
++			width += w;
++			end = s;
++		}
++		if (!*s)
++			end = s;
++		if (end - line >= (int)sizeof(buf))
++			end = line + sizeof(buf) - 1;
++		memcpy(buf, line, end - line);
++		buf[end - line] = 0;
++		gg_container_append(GG_CONTAINER(vbox), gg_label_create(buf));
++		line = end;
++		while (*line == ' ')
++			line++;
++	}
++	gg_container_append(GG_CONTAINER(vbox), gg_label_create(""));
++	widget = gg_action_create_with_label("Ok", 0.5f, 0.5f);
++	gg_widget_subscribe_signal_name(widget, widget->id, "action_pressed", dialog_close_cb, NULL);
++	gg_container_append(GG_CONTAINER(vbox), widget);
++	dialog = gg_dialog_create(vbox, NULL, NULL, 0);
++	gg_dialog_set_modal(GG_DIALOG(dialog), 1);
++	gg_dialog_set_style(GG_DIALOG(dialog), get_ingame_style());
++	gg_dialog_open(GG_DIALOG(dialog));
++}
+diff --git a/dreamchess/src/gui/stereo3d.h b/dreamchess/src/gui/stereo3d.h
+new file mode 100644
+index 0000000..abed977
+--- /dev/null
++++ b/dreamchess/src/gui/stereo3d.h
+@@ -0,0 +1,68 @@
++/*  DreamChess
++**
++**  DreamChess is the legal property of its developers, whose names are too
++**  numerous to list here. Please refer to the AUTHORS.txt file distributed
++**  with this source distribution.
++**
++**  This program is free software: you can redistribute it and/or modify
++**  it under the terms of the GNU General Public License as published by
++**  the Free Software Foundation, either version 3 of the License, or
++**  (at your option) any later version.
++**
++**  This program is distributed in the hope that it will be useful,
++**  but WITHOUT ANY WARRANTY; without even the implied warranty of
++**  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++**  GNU General Public License for more details.
++**
++**  You should have received a copy of the GNU General Public License
++**  along with this program.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++/* Stereo 3D on Sparky Stereo OS: the window asks for a quad buffer, which the
++ * desktop's Mesa hands to the compositor as one full side-by-side picture; the
++ * board is drawn once per eye from two parallel cameras whose separation is
++ * the largest that keeps every pixel inside the person's depth limits; the 2D
++ * parts are drawn the same in both eyes. */
++
++#ifndef GUI_STEREO3D_H
++#define GUI_STEREO3D_H
++
++#include <GL/glew.h>
++#include <SDL.h>
++
++#define STEREO3D_MONO -1
++#define STEREO3D_LEFT 0
++#define STEREO3D_RIGHT 1
++
++/* Before the window is made: ask for a quad buffer when Enable 3D is on. */
++void stereo3d_before_window(void);
++/* The window could not be made with a quad buffer: try again without one. */
++int stereo3d_retry_without(void);
++/* After the context is current. */
++void stereo3d_after_window(SDL_Window *window);
++int stereo3d_active(void);
++int stereo3d_screen_offers_quad_buffer(void);
++
++/* One frame of the board in stereo. */
++void stereo3d_frame_begin(void);
++void stereo3d_frame_end(void);
++/* The eyes of the frame are in their back buffers: the swap blits nothing. */
++void stereo3d_eyes_blitted(void);
++int stereo3d_eyes_done(void);
++int stereo3d_take_eyes_done(void);
++void stereo3d_set_eye(int eye);
++int stereo3d_eye(void);
++Uint32 stereo3d_ticks(void);
++/* Multiplies the current eye's camera into the projection matrix that
++ * gluPerspective has just made; nothing for the camera between the eyes. */
++void stereo3d_eye_projection(float centre_distance);
++/* The horizontal shift of a thing at infinity in this eye, in window pixels. */
++float stereo3d_infinity_shift(void);
++/* The fit, from the depth of the pass drawn from the camera between the eyes. */
++void stereo3d_fit(int width, int height, float centre_distance);
++
++void stereo3d_open_display_settings(void);
++void stereo3d_show_message(const char *message);
++void stereo3d_poll(void);
++
++#endif
+diff --git a/dreamchess/src/gui/system.c b/dreamchess/src/gui/system.c
+index e7c9c8e..fb50377 100644
+--- a/dreamchess/src/gui/system.c
++++ b/dreamchess/src/gui/system.c
+@@ -148,16 +148,21 @@ float get_gl_height() {
+ 
+ /** @brief Swaps the OpenGL buffer.
+  */
+-void gl_swap(void) {
+-	static Uint32 last = 0;
+-	Uint32 now;
+-
++void draw_fps(void) {
+ 	if (fps_enabled) {
+ 		char fps_s[16];
+ 
+ 		snprintf(fps_s, 16, "FPS: %.2f", fps);
+ 		text_draw_string(10, 10, fps_s, 1, get_col(COL_RED));
+ 	}
++}
++
++void gl_swap(void) {
++	static Uint32 last = 0;
++	Uint32 now;
++
++	if (!stereo3d_eyes_done())
++		draw_fps();
+ 
+ 	blit_fbo();
+ 
+diff --git a/dreamchess/src/gui/ui_sdlgl.c b/dreamchess/src/gui/ui_sdlgl.c
+index afd2aa6..716736f 100644
+--- a/dreamchess/src/gui/ui_sdlgl.c
++++ b/dreamchess/src/gui/ui_sdlgl.c
+@@ -244,7 +244,7 @@ static void init_screen_fbo(int width, int height, int ms) {
+ 	glBindFramebuffer(GL_FRAMEBUFFER, screen_fb);
+ }
+ 
+-void blit_fbo() {
++void blit_fbo_buffer(GLenum buffer) {
+ 	int width, height;
+ 	SDL_GetWindowSize(sdl_window, &width, &height);
+ 
+@@ -274,9 +274,25 @@ void blit_fbo() {
+ 	}
+ 
+ 	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
++	glDrawBuffer(buffer);
+ 	glClear(GL_COLOR_BUFFER_BIT);
+ 	glBlitFramebuffer(0, 0, fbo_width, fbo_height, start_x, start_y, new_width + start_x, new_height + start_y,
+ 					  GL_COLOR_BUFFER_BIT, GL_LINEAR);
++	glDrawBuffer(GL_BACK);
++
++	glBindFramebuffer(GL_FRAMEBUFFER, screen_fb);
++}
++
++void blit_fbo() {
++	/* A frame drawn once per eye is in the eyes' buffers already; any other frame
++	 * (the menus) is the same picture in both eyes, at the screen. */
++	if (!stereo3d_take_eyes_done()) {
++		if (stereo3d_active()) {
++			blit_fbo_buffer(GL_BACK_LEFT);
++			blit_fbo_buffer(GL_BACK_RIGHT);
++		} else
++			blit_fbo_buffer(GL_BACK);
++	}
+ 
+ 	SDL_GL_SwapWindow(sdl_window);
+ 
+@@ -494,10 +510,15 @@ static int create_window(int width, int height, int fullscreen, int ms) {
+ 
+ 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+ 	SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 1);
++	stereo3d_before_window();
+ 
+ 	sdl_window =
+ 		SDL_CreateWindow("DreamChess", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height, video_flags);
+ 
++	if (!sdl_window && stereo3d_retry_without())
++		sdl_window = SDL_CreateWindow("DreamChess", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height,
++									  video_flags);
++
+ 	if (!sdl_window) {
+ 		DBG_ERROR("Failed to set video mode: %ix%i; fullscreen %s; %ix multisampling: %s", width, height,
+ 				  fullscreen ? "on" : "off", ms, SDL_GetError());
+@@ -505,7 +526,19 @@ static int create_window(int width, int height, int fullscreen, int ms) {
+ 		return 1;
+ 	}
+ 
+-	if (!SDL_GL_CreateContext(sdl_window)) {
++	if (!SDL_GL_CreateContext(sdl_window) && stereo3d_retry_without()) {
++		SDL_DestroyWindow(sdl_window);
++		sdl_window = SDL_CreateWindow("DreamChess", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height,
++									  video_flags);
++		if (sdl_window && !SDL_GL_CreateContext(sdl_window)) {
++			DBG_ERROR("Failed to create GL context: %s", SDL_GetError());
++			SDL_DestroyWindow(sdl_window);
++			mode_set_failed = 1;
++			return 1;
++		}
++	}
++
++	if (!sdl_window || !SDL_GL_GetCurrentContext()) {
+ 		DBG_ERROR("Failed to create GL context: %s", SDL_GetError());
+ 		SDL_DestroyWindow(sdl_window);
+ 		mode_set_failed = 1;
+@@ -529,6 +562,7 @@ static int create_window(int width, int height, int fullscreen, int ms) {
+ 	}
+ 
+ 	glGetIntegerv(GL_MAX_SAMPLES, &max_samples);
++	stereo3d_after_window(sdl_window);
+ 
+ 	if (ms > max_samples) {
+ 		SDL_DestroyWindow(sdl_window);
+diff --git a/dreamchess/src/gui/ui_sdlgl.h b/dreamchess/src/gui/ui_sdlgl.h
+index 0c14b41..9c8f0dc 100644
+--- a/dreamchess/src/gui/ui_sdlgl.h
++++ b/dreamchess/src/gui/ui_sdlgl.h
+@@ -51,7 +51,10 @@
+ #include "ui_sdlgl_3d.h"
+ #include <gamegui.h>
+ 
++#include "stereo3d.h"
+ #include "stereo3d_text.h"
++/* Both eyes of a frame are drawn at the same moment (stereo3d.c). */
++#define SDL_GetTicks() stereo3d_ticks()
+ 
+ #define GAME_TYPE_HUMAN_VS_CPU 0
+ #define GAME_TYPE_CPU_VS_HUMAN 1
+@@ -184,6 +187,8 @@ int get_move(void);
+ int get_fading_out(void);
+ void set_fading_out(int fade);
+ void blit_fbo(void);
++void blit_fbo_buffer(GLenum buffer);
++void draw_fps(void);
+ 
+ /* ingame_ui.c */
+ void draw_name_dialog(float xpos, float ypos, char *name, int left, int white);
+diff --git a/dreamchess/src/gui/ui_sdlgl_3d.c b/dreamchess/src/gui/ui_sdlgl_3d.c
+index dc9d57c..2fc71e5 100644
+--- a/dreamchess/src/gui/ui_sdlgl_3d.c
++++ b/dreamchess/src/gui/ui_sdlgl_3d.c
+@@ -190,6 +190,12 @@ void deinit_colourpicking_fbo(void) {
+ 	glDeleteFramebuffers(1, &fb);
+ }
+ 
++/* The distance from the camera to the board's centre, along its view: the plane
++ * through it stands at the screen in both eyes. */
++float view_centre_distance(void) {
++	return 12.0f + get_ui_trans_pos() / 20;
++}
++
+ static void setup_view(void) {
+ 	glLoadIdentity();
+ 
+@@ -1000,7 +1006,18 @@ void render_scene_3d(board_t *board, GLuint target_fb, int reflections) {
+ 	else if (ticks < selector_hide_time + 1000)
+ 		draw_selector(1.0f - ((ticks - selector_hide_time) / 1000.0f));
+ 
+-	/* Render FBO for colour picking */
++	if (stereo3d_eye() == STEREO3D_MONO) {
++		render_picking_3d(board, 0);
++		glBindFramebuffer(GL_FRAMEBUFFER, target_fb);
++	}
++}
++
++/** Renders the FBO for colour picking, from the camera between the eyes. With
++ *  measure set, the board's frame and the pieces as they are drawn (the moving
++ *  one too) add their depth, not their colour, so the depth buffer holds the
++ *  nearest surface of every pixel of the scene for the stereo fit; the colours,
++ *  and so the picking, stay as they were. The framebuffer stays bound. */
++void render_picking_3d(board_t *board, int measure) {
+ 	glDisable(GL_BLEND);
+ 	glEnable(GL_CULL_FACE);
+ 	glBindFramebuffer(GL_FRAMEBUFFER, fb);
+@@ -1010,7 +1027,16 @@ void render_scene_3d(board_t *board, GLuint target_fb, int reflections) {
+ 	if (!is_2d)
+ 		draw_pieces_cp(board);
+ 
+-	glBindFramebuffer(GL_FRAMEBUFFER, target_fb);
++	if (measure) {
++		glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
++		glEnable(GL_LIGHTING);
++		glCullFace(GL_BACK);
++		draw_board(0);
++		draw_pieces(board, 0);
++		glDisable(GL_LIGHTING);
++		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
++	}
++
+ 	glDisable(GL_CULL_FACE);
+ 	glEnable(GL_BLEND);
+ }
+diff --git a/dreamchess/src/gui/ui_sdlgl_3d.h b/dreamchess/src/gui/ui_sdlgl_3d.h
+index 66df868..c57547c 100644
+--- a/dreamchess/src/gui/ui_sdlgl_3d.h
++++ b/dreamchess/src/gui/ui_sdlgl_3d.h
+@@ -34,6 +34,8 @@ typedef struct coord3 {
+ 
+ void move_camera(float x, float z);
+ void render_scene_3d(board_t *board, GLuint target_fb, int reflections);
++void render_picking_3d(board_t *board, int measure);
++float view_centre_distance(void);
+ void move_selector(int direction);
+ int get_selector(void);
+ void select_piece(int square);
+diff --git a/dreamchess/src/system_config.c b/dreamchess/src/system_config.c
+index 12a715e..44dd6a9 100644
+--- a/dreamchess/src/system_config.c
++++ b/dreamchess/src/system_config.c
+@@ -122,6 +122,12 @@ void config_init(void) {
+ 	option = option_group_add_int(config, "custom_resolution_height");
+ 	option->value = 480;
+ 
++	/* Sparky Stereo OS: the board in stereo on a screen in a 3D mode. */
++	option = option_group_add_option(config, "enable_3d");
++	option_add_value(option, "Off", NULL);
++	option_add_value(option, "On", NULL);
++	option_select_value_by_name(option, "On");
++
+ 	option = option_group_add_option(config, "multisampling");
+ 	option_add_value(option, "Off", NULL);
+ 	option_add_value(option, "2x", NULL);
