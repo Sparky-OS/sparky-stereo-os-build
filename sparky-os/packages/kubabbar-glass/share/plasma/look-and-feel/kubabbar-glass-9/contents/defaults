@@ -25,3 +25,12 @@ cursorTheme=kubabbar-glass-cursors
 [ksplashrc][KSplash]
 Engine=KSplashQML
 Theme=kubabbar-glass-9
+
+[Desktop][org.kde.plasma.desktop]
+WallpaperPlugin=org.sparky.stereoimage
+
+[Desktop][org.kde.plasma.desktop][General]
+arrangement=1
+
+[Desktop][org.kde.plasma.desktop][Panel]
+Opacity=translucent

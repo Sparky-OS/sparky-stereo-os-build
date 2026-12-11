@@ -1,0 +1,22 @@
+Description: shell/scripting: fix setOpacity calling wrong method
+ Plasma's scripting set a panel's opacity through QWindow::setOpacity with the mode's number when the panel already had
+ a window, so panel.opacity = "translucent" changed no mode (and "adaptive" would have made the window invisible);
+ it now calls PanelView::setOpacityMode. Carried unchanged from upstream's master, after the 6.7.4 base.
+Author: Luis Bocanegra
+Origin: upstream, https://invent.kde.org/plasma/plasma-workspace/-/commit/0c85cad8a88e2bdbaf08ee10f4e1ec844cc9519f
+Applied-Upstream: https://invent.kde.org/plasma/plasma-workspace/-/merge_requests/6938
+Last-Update: 2026-12-10
+---
+diff --git a/shell/scripting/panel.cpp b/shell/scripting/panel.cpp
+index c14a0e5..26a81e3 100644
+--- a/shell/scripting/panel.cpp
++++ b/shell/scripting/panel.cpp
+@@ -391,7 +391,7 @@ void Panel::setOpacity(const QString &mode)
+     }
+ 
+     if (panel()) {
+-        panel()->setOpacity(opacityMode);
++        panel()->setOpacityMode(opacityMode);
+     } else {
+         panelConfig().parent().writeEntry("panelOpacity", (int)opacityMode);
+     }

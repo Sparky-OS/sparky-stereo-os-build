@@ -96,3 +96,21 @@ the engine's library is loaded from `PLASMA_SPARKY_STEREO_PROBLEMS_LIBRARY` (CMa
 sparky-stereo-look names the type and the settings there, their one place. The source of the patch is the edition's
 plasma-workspace tree of row 677 (branch `order677-later-desktops`, on the published +stereo3d14 source with its series
 applied); test: shelltest's four `testNewDesktop*` functions (Debian's build does not run the tests).
+
+## A panel whose opacity was never set (row 685, continuation 1)
+
+`PANEL_VERSION=V PANEL_PREDECESSOR=DSC PANEL_PREDECESSOR_SHA256=SUM build-panel-default.sh WORK PREDECESSOR SIBLINGS
+PREVIOUS` builds V+lc1 on the source closure in PREDECESSOR (rows 677 and 676's accepted 4:6.7.4-2+stereo3d16), adding
+`overlay-panel-default/`'s two patches after its series, as 4:6.7.4-2+stereo3d17:
+
+- `upstream-scripting-setopacitymode.patch`: upstream's 0c85cad8 by Luis Bocanegra (merge request 6938, after the 6.7.4
+  base): Plasma's scripting set a panel's opacity through `QWindow::setOpacity` with the mode's number when the panel had a
+  window, so a layout's `panel.opacity = "translucent"` set no mode in a running session.
+- `panel-opacity-from-look.patch`: a panel whose opacity was never set (one the person adds, one a layout made without
+  naming it) takes the global theme's default for panels, `[Desktop][org.kde.plasma.desktop][Panel] Opacity=adaptive|
+  opaque|translucent` in its `contents/defaults` (else the shell package's `[Desktop][Panel] Opacity`), read by
+  `ShellCorona::defaultPanelOpacity()` beside the wallpaper type above and used by `PanelView::defaultOpacityMode()` and by
+  scripting's `panel.opacity` before the panel has a window. A theme that names none keeps Plasma's Adaptive; a value
+  that is none of the three is logged and not used; a panel's own value always wins. The edition's looks name
+  translucent (sparky-stereo-look and the Kubabbar looks from 20261210.685.2). PanelView writes the default it took into
+  the panel's own `panelOpacity` at its first setup, as Plasma does for any default that differs from Adaptive.

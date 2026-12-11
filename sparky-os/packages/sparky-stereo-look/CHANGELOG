@@ -1,3 +1,46 @@
+20261210.685.3~sparky9~0 (2026-12-10)
+  * The one-time update follows the look (queue row 685, continuation 1): a panel never set gets the global theme's
+    default for panels written once (scripting's panel.opacity reports it in plasma-workspace 4:6.7.4-2+stereo3d17);
+    under a look that names none (Breeze) nothing is written and Plasma's Adaptive stays. 20261210.685.2 wrote
+    translucent whatever the look, also over a new Breeze account's first panel.
+  * Sparky black's layout names its panel's opacity (translucent), added at build time by
+    sparkyblack/layout-panel-opacity.py: Plasma's serialized-layout loader writes Adaptive for a panel that names none,
+    so a new Sparky black account's panel was Adaptive and fully opaque beside a maximized window (its style has no
+    solid/ panel; the fallback style's is opaque). Daniel's layout is otherwise unchanged, byte for byte.
+  * Supersedes 20261210.685.2~sparky9~0 (staged in the lane, never accepted), with sparky-stereo-look-sparkyblack and
+    sparky-stereo-look-qplatinum of the same version.
+
+20261210.685.2~sparky9~0 (2026-12-10)
+  * A panel whose opacity was never set (one the person adds) is translucent in every look of the edition (queue row
+    685, continuation 1): this global theme's defaults, and Sparky black's and QPlatinum's, name
+    [Desktop][org.kde.plasma.desktop][Panel] Opacity=translucent, which plasma-workspace 4:6.7.4-2+stereo3d17 reads
+    (Depends); a look that names none keeps Plasma's Adaptive. Before, now that the styles offer the choice, a panel the
+    person added took Plasma's Adaptive (opaque beside a maximized window).
+  * Sparky black's and QPlatinum's Plasma styles offer the panel's opacity too (a plasmarc with [AdaptiveTransparency]
+    enabled=true; their metadata.desktop holds only [Desktop Entry]), so every look of the edition behaves alike. Neither
+    style has a solid/ panel, so a person's Opaque draws its translucent panel (KSvg's fallback).
+  * Their art may be taken from another copy than the build host's (SB, SB_STYLE, SB_ICONS, SB_PLYMOUTH, SB_GRUB, QP,
+    QPDECO); these successors are built from the tree/ of the published 20261129 sources.
+  * Builds sparky-stereo-look-sparkyblack and sparky-stereo-look-qplatinum at this version (20261129 before).
+
+20261210.685.1~sparky9~0 (2026-12-10)
+  * Panels are translucent, as on Daniel's station (queue row 685; Daniel, 2026-11-18: "the taskbar is not
+    transparent enought"; 2026-11-26, his station against the test laptop: "a10 is black and barely transparent - not
+    good, here is excelent"). The layout makes a new account's panel translucent (panel.opacity "translucent"), and a
+    one-time update of Plasma's desktop shell
+    (/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/sparky-stereo-panel-translucent.js, run once per
+    account at the first start of the desktop after this update and recorded in plasmashellrc [Updates] performed) sets
+    panelOpacity=2 in plasmashellrc [PlasmaViews][Panel ID] for every panel whose opacity was never set. A panel whose
+    opacity the person chose (Adaptive, Opaque or Translucent: the key present) is left as it is.
+  * Sparky Stereo Oxygen offers the panel's opacity (plasmarc [AdaptiveTransparency] enabled=true, was false since
+    20261014): with it off, libplasma 6.7.4 drew every panel translucent whatever the person chose and the panel
+    settings' Opacity box was disabled ("The current Plasma style does not support opacity options"). Opaque, and
+    Adaptive beside a maximized window, draw the style's solid panel (91 %, as since 20261126); the translucent level is
+    Sparky Black's, unchanged. The panel looks as before unless the person chooses otherwise.
+  * tests/panel-opacity/test-panel-opacity.py, run by build.sh in the build image: the update script under Node with
+    stand-ins for Plasma's scripting (never set becomes translucent, each chosen value stays, the control without the
+    check overwrites a chosen Opaque), every layout of both looks, each style's opacity choice.
+
 20261210.679.6~sparky9~0 (2026-12-10)
   * 20261210.679.5's content built again from a recipe branch none of whose commits carries a key-like literal (queue
     rows 677 and 676, continuation 7); no change of its own.

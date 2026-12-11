@@ -23,7 +23,7 @@ OUT=$(mkdir -p "${OUT:-${SPARKY_REPO_DIR:?}}" && cd "${OUT:-${SPARKY_REPO_DIR:?}
 IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 sparky_provenance_init "$IMAGE" "$HERE"
 TREE=$(cd "$HERE/../../.." && pwd)
-VERSION=${VERSION:-20261210.679.6~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
+VERSION=${VERSION:-20261210.685.3~sparky9~0+lc1}   # generation-tied (skill); sorts above the first 1.0~dev1 builds
 case ${1:-all} in all|default) ;; *) echo 'Usage: build.sh [all|default]' >&2; exit 2 ;; esac
 # the picture defaults of default/xdg/kde-mimeapps.list are what picture-defaults/readers.txt gives (queue row 642)
 python3 "$HERE/picture-defaults/make.py" --check
@@ -44,9 +44,15 @@ HERE=$WORK/authoring
 LNF=usr/share/plasma/look-and-feel
 # OXYGEN may name another copy of KDE's Oxygen global theme (its contents/previews are all that is taken from it)
 OXYGEN=${OXYGEN:-/usr/share/plasma/look-and-feel/org.kde.oxygen}
-SB=/usr/share/plasma/look-and-feel/org.kde.sparkyblack.desktop
-QP=$HOME/.local/share/plasma/desktoptheme/QPlatinum
-QPDECO=$HOME/.local/share/aurorae/themes/QPlatinum22p
+# Sparky black's and QPlatinum's art: where it is installed on the build host by default; each variable may name another
+# copy, such as the tree/ of the published packages' sources (the authored files they were built from, queue row 685)
+SB=${SB:-/usr/share/plasma/look-and-feel/org.kde.sparkyblack.desktop}
+SB_STYLE=${SB_STYLE:-/usr/share/plasma/desktoptheme/sparkyblack}
+SB_ICONS=${SB_ICONS:-/usr/share/icons/sparkyblack}
+SB_PLYMOUTH=${SB_PLYMOUTH:-/usr/share/plymouth/themes/sparky-lines}
+SB_GRUB=${SB_GRUB:-/opt/artwork/sparky-black.png}
+QP=${QP:-$HOME/.local/share/plasma/desktoptheme/QPlatinum}
+QPDECO=${QPDECO:-$HOME/.local/share/aurorae/themes/QPlatinum22p}
 mkdir -p "$OUT"
 
 control() { # dir package depends recommends description...
@@ -104,6 +110,12 @@ build() { # dir package [build dependency]: the Lean Code package and its source
 		sh "$1" "$OUT" "$RECIPE" "$2" "$VERSION" "${3:-}"
 }
 
+# and the panels' opacity does what its tests say (queue row 685): the update script runs under Node, a package program,
+# so the test runs in the build image
+drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}panel-opacity-test" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
+	--user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 -v "$RECIPE/..":"$RECIPE/..":ro "$IMAGE" \
+	python3 "$RECIPE/tests/panel-opacity/test-panel-opacity.py" "$RECIPE" "$RECIPE/../kubabbar-glass"
+
 # 1. The default look.
 D=$WORK/sparky-stereo-look
 T=$D/$LNF/org.sparkystereo.desktop
@@ -149,13 +161,17 @@ install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/30-sparky-stereo-wallp
 drun --rm --pull="${SPARKY_BUILD_PULL:-missing}" --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}catalog-sparky-stereo-look" --ulimit core=1 --cpus 4 --network none --platform linux/amd64 \
 	--user "$(id -u):$(id -g)" -e HOME=/tmp -v "$HERE/problems-lang":/lang:ro -v "$D":"$D" "$IMAGE" \
 	sparky-stereo-problems catalog sparky-stereo-look /lang "$D/usr/lib/systemd/catalog" --subject LOCAL1
+# every panel of an account whose panel opacity was never set becomes translucent, once per account, through Plasma's
+# own update scripts for the desktop shell (queue row 685); a new account's panels are made translucent by the layout
+install -D -m 644 "$HERE/default/shell-updates/sparky-stereo-panel-translucent.js" \
+	"$D/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/sparky-stereo-panel-translucent.js"
 install -D -m 755 "$HERE/default/first-login-input-method" "$D/usr/lib/sparky-stereo-look/first-login-input-method"
 install -D -m 644 "$HERE/default/xdg/plasma-workspace/env/10-sparky-stereo-input-method.sh" \
 	"$D/etc/xdg/plasma-workspace/env/10-sparky-stereo-input-method.sh"
 install -D -m 644 "$HERE/default/needrestart.conf" "$D/etc/needrestart/conf.d/90-sparky-stereo.conf"
 install -D -m 644 "$HERE/default/flathub.flatpakrepo" "$D/usr/share/flatpak/remotes.d/flathub.flatpakrepo"
 control "$D" sparky-stereo-look \
-	"plasma-workspace (>= 4:6.7.4-2+stereo3d16+lc1), libtaskmanager6 (>= 4:6.7.4-2+stereo3d15+lc1), plasma-theme-oxygen, oxygen-sounds, oxygen-icon-theme, oxygencursors, kde-style-oxygen-qt6, kwin-decoration-oxygen, kwin-style-aurorae, python3, xdg-user-dirs, libkf6config-bin, plasma-runners-addons (>= 4:6.7.4-1+stereo3d1), plasma-systemmonitor, sparky-stereo-gtk (>= 20261125~sparky9~0+lc1), kde-style-oxygen-qt5, plasma5-integration, fonts-oxygen, qml6-module-qtquick, libstereo-layer1 (>= 1.22.0), sparky-stereo-wallet-session (>= 0.2.7~dev1+lc1), plasma-wallpaper-stereo-image (>= 0.1.1-7+lc1), sparky-stereo-problems (>= 0.2.4), qdbus-qt6" \
+	"plasma-workspace (>= 4:6.7.4-2+stereo3d17+lc1), libtaskmanager6 (>= 4:6.7.4-2+stereo3d15+lc1), plasma-theme-oxygen, oxygen-sounds, oxygen-icon-theme, oxygencursors, kde-style-oxygen-qt6, kwin-decoration-oxygen, kwin-style-aurorae, python3, xdg-user-dirs, libkf6config-bin, plasma-runners-addons (>= 4:6.7.4-1+stereo3d1), plasma-systemmonitor, sparky-stereo-gtk (>= 20261125~sparky9~0+lc1), kde-style-oxygen-qt5, plasma5-integration, fonts-oxygen, qml6-module-qtquick, libstereo-layer1 (>= 1.22.0), sparky-stereo-wallet-session (>= 0.2.7~dev1+lc1), plasma-wallpaper-stereo-image (>= 0.1.1-7+lc1), sparky-stereo-problems (>= 0.2.4), qdbus-qt6" \
 	"sparkyos-artwork, sparky-stereo-look-kubabbar-glass" \
 	"Sparky Stereo OS default look: Oxygen dark" \
 	"The edition's default global theme: Oxygen, whole, in its dark colours:" \
@@ -189,7 +205,10 @@ control "$D" sparky-stereo-look \
 	"The desktop's wallpaper type is Stereo Image: a flat picture as on Plasma's Image," \
 	"a stereo pair in 3D on a 3D screen and as its left view on a 2D one. A new" \
 	"account starts on it; a desktop on Plasma's Image moves to it once, at the first" \
-	"login after this update, with its picture and settings; any other type is left."
+	"login after this update, with its picture and settings; any other type is left." \
+	"Panels are translucent: a new account's panels, a panel added later, and once, at the" \
+	"first login after this update, every panel whose opacity was never set. A panel set to" \
+	"Adaptive or Opaque keeps it, and the panel's settings change it."
 printf '%s\n' /etc/xdg/kdeglobals /etc/xdg/kwinrc /etc/xdg/kde-mimeapps.list /etc/xdg/krunnerrc /etc/xdg/konsolerc /etc/xdg/dolphinrc /etc/xdg/ksplashrc /etc/xdg/ksmserverrc \
 	/etc/xdg/plasma-workspace/env/10-sparky-stereo-input-method.sh /etc/xdg/plasma-workspace/env/20-sparky-stereo-desktop-shortcuts.sh /etc/xdg/KDE/Sonnet.conf \
 	/etc/xdg/plasma-workspace/env/30-sparky-stereo-wallpaper-type.sh \
@@ -230,24 +249,30 @@ build "$D" sparky-stereo-look sparky-stereo-problems
 D=$WORK/sparky-stereo-look-sparkyblack
 mkdir -p "$D/$LNF" "$D/usr/share/plasma/desktoptheme" "$D/usr/share/icons" \
 	"$D/usr/share/plymouth/themes" "$D/usr/share/sddm/themes" "$D/usr/share/sparky-stereo/grub"
-cp -a "$SB" "$D/$LNF/"
+cp -a "$SB" "$D/$LNF/org.kde.sparkyblack.desktop"
 rm -f "$D/$LNF/org.kde.sparkyblack.desktop/metadata.desktop"
 cp "$HERE/sparkyblack/splash/Splash.qml" "$D/$LNF/org.kde.sparkyblack.desktop/contents/splash/Splash.qml"   # bottomRect fix
 cp "$HERE/sparkyblack/metadata.json" "$D/$LNF/org.kde.sparkyblack.desktop/"
 cp "$HERE/sparkyblack/defaults" "$D/$LNF/org.kde.sparkyblack.desktop/contents/defaults"
+# its serialized layout names no panel opacity, and Plasma's loader then writes Adaptive over the look's default: name it
+# there, as the edition's other layouts do (queue row 685)
+python3 "$HERE/sparkyblack/layout-panel-opacity.py" "$D/$LNF/org.kde.sparkyblack.desktop/contents/layouts/org.kde.plasma.desktop-layout.js"
 # Sparky Stereo Oxygen: Debian's KDE Oxygen colours with every text at 4.5:1 or more, under its own name; Debian's Oxygen
 # stays selectable (queue row 68)
 install -D -m 644 "$HERE/sparkyblack/color-schemes/SparkyStereoOxygen.colors" "$D/usr/share/color-schemes/SparkyStereoOxygen.colors"
-cp -a /usr/share/plasma/desktoptheme/sparkyblack "$D/usr/share/plasma/desktoptheme/"
+cp -a "$SB_STYLE" "$D/usr/share/plasma/desktoptheme/sparkyblack"
+# the panel's opacity is the person's choice in its settings, as in every look of the edition (queue row 685): libplasma
+# reads the style's plasmarc, whose [AdaptiveTransparency] enabled=true lets Plasma's Opacity choice work
+install -m 644 "$HERE/sparkyblack/desktoptheme/plasmarc" "$D/usr/share/plasma/desktoptheme/sparkyblack/plasmarc"
 # the Plasma style's own colours with every text at 4.5:1 or more on its backgrounds (queue row 68)
 install -m 644 "$HERE/sparkyblack/desktoptheme/colors" "$D/usr/share/plasma/desktoptheme/sparkyblack/colors"
 localize_theme "$D/usr/share/plasma/desktoptheme/sparkyblack/metadata.desktop" "$HERE/sparkyblack/plasma-style-l10n.ini"
-rsync -a --no-owner --no-group --exclude=.directory /usr/share/icons/sparkyblack "$D/usr/share/icons/"   # .directory: a root-only folder-view file
+rsync -a --no-owner --no-group --exclude=.directory "$SB_ICONS/" "$D/usr/share/icons/sparkyblack/"   # .directory: a root-only folder-view file
 localize_theme "$D/usr/share/icons/sparkyblack/index.theme" "$HERE/sparkyblack/icon-theme-l10n.ini"
-cp -a /usr/share/plymouth/themes/sparky-lines "$D/usr/share/plymouth/themes/"
+cp -a "$SB_PLYMOUTH" "$D/usr/share/plymouth/themes/sparky-lines"
 # Our own Qt 6 port of Pawel's sparky-black SDDM theme, under our own name (his is never modified)
 cp -a "$HERE/sparkyblack/sddm/sparky-stereo-black" "$D/usr/share/sddm/themes/"
-cp /opt/artwork/sparky-black.png "$D/usr/share/sparky-stereo/grub/"
+cp "$SB_GRUB" "$D/usr/share/sparky-stereo/grub/sparky-black.png"
 control "$D" sparky-stereo-look-sparkyblack "sparky-stereo-look, kwin-style-aurorae, qt6ct" "plymouth, sddm" \
 	"Sparky black look, end to end" \
 	"Daniel Ramos's Sparky black: the global theme (fixed: it sets its" \
@@ -279,8 +304,10 @@ cp "$HERE/qplatinum/org.sparkystereo.qplatinum/metadata.json" "$T/"
 cp "$HERE/qplatinum/org.sparkystereo.qplatinum/contents/defaults" "$T/contents/"
 cp -a "$SB/contents/splash" "$T/contents/"
 cp "$HERE/sparkyblack/splash/Splash.qml" "$T/contents/splash/Splash.qml"   # bottomRect fix
-cp -a "$QP" "$D/usr/share/plasma/desktoptheme/"
-cp -a "$QPDECO" "$D/usr/share/aurorae/themes/"
+cp -a "$QP" "$D/usr/share/plasma/desktoptheme/QPlatinum"
+# the panel's opacity is the person's choice in its settings, as in every look of the edition (queue row 685)
+install -m 644 "$HERE/qplatinum/desktoptheme/plasmarc" "$D/usr/share/plasma/desktoptheme/QPlatinum/plasmarc"
+cp -a "$QPDECO" "$D/usr/share/aurorae/themes/QPlatinum22p"
 # Zinjanthr0pus's four colour schemes with every text at 4.5:1 or more (queue row 68), from this recipe, the look's default;
 # and beside them each as its author made it, under its own name ("... (zinjanthr0pus's original colours)") (Daniel,
 # 2026-11-25: "on qplatinum - offer both, our is default")

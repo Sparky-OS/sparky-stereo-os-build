@@ -106,7 +106,7 @@ def main():
     meta = {"KPlugin": {"Id": "sparky-stereo-oxygen", "Name": "Sparky Stereo Oxygen", "Description": "Oxygen with Sparky Black's translucency", "Authors": [{"Name": "The Oxygen Project"}, {"Name": "Daniel Ramos and EchoSystems AI studios"}], "License": "GPL", "Version": "20261126.1"}, "X-Plasma-API": "5.0"}
     (TARGET / "metadata.json").write_text(json.dumps(meta, indent=2) + "\n")
     (TARGET / "colors").write_bytes((SOURCE / "colors").read_bytes())
-    (TARGET / "plasmarc").write_text("[Settings]\nFallbackTheme=oxygen\n[BlurBehindEffect]\nenabled=false\n[ContrastEffect]\nenabled=false\n[AdaptiveTransparency]\nenabled=false\n")
+    (TARGET / "plasmarc").write_text("[Settings]\nFallbackTheme=oxygen\n[BlurBehindEffect]\nenabled=false\n[ContrastEffect]\nenabled=false\n[AdaptiveTransparency]\nenabled=true\n")
     (ROOT / "study/oxygen-derivation.json").write_text(json.dumps(records, indent=2) + "\n")
 
 

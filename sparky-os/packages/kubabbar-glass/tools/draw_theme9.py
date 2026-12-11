@@ -161,7 +161,7 @@ def main():
     style_meta = {"KPlugin": dict(Id=ID, **names, **localized("Description", STYLE_DESCRIPTION), Version="0.1",
                                   License="GPL-3.0-only", Authors=AUTHORS), "X-Plasma-API": "5.0"}
     save(PLASMA / "metadata.json", json.dumps(style_meta, indent=2, ensure_ascii=False) + "\n")
-    save(PLASMA / "plasmarc", "[Settings]\nFallbackTheme=default\n[BlurBehindEffect]\nenabled=false\n[ContrastEffect]\nenabled=false\n")
+    save(PLASMA / "plasmarc", "[Settings]\nFallbackTheme=default\n[BlurBehindEffect]\nenabled=false\n[ContrastEffect]\nenabled=false\n[AdaptiveTransparency]\nenabled=true\n")
 
     # the wallpaper: an original woven pattern in a light periwinkle, light enough for dark text through the glass
     base = hexa(WALLPAPER)

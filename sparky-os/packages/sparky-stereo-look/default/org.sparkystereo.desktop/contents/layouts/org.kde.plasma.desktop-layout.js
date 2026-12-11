@@ -9,6 +9,9 @@ if (panels().length === 0) {
     var panel = new Panel;
     var panelScreen = panel.screen;
     panel.height = 2 * Math.ceil(gridUnit * 2.5 / 2);
+    // Always translucent, as on Daniel's station (queue row 685; Daniel, 2026-11-18: "the taskbar is not transparent
+    // enought"); the person changes it in the panel's settings.
+    panel.opacity = "translucent";
     const maximumAspectRatio = 21 / 9;
     if (panel.formFactor === "horizontal") {
         const geo = screenGeometry(panelScreen);

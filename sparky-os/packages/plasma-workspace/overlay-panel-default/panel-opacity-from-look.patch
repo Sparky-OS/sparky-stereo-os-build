@@ -1,0 +1,103 @@
+Description: shell: a panel whose opacity was never set takes the global theme's default for panels
+ A panel the person adds, or one a layout made without naming its opacity, took Plasma's compiled default, Adaptive
+ (opaque beside a maximized window), whatever the global theme. PanelView's default opacity is now the one the
+ look-and-feel package's defaults name, [Desktop][org.kde.plasma.desktop][Panel] Opacity=adaptive|opaque|translucent
+ (else the shell package's [Desktop][Panel] Opacity), read by ShellCorona beside the wallpaper type of a desktop it
+ creates; a theme that names none keeps Plasma's own default, and a value that is none of the three is logged and not
+ used. A panel's own value, once set (by the person, a layout or a one-time update), always wins. Scripting's
+ panel.opacity, read before the panel has a window, follows the same rule. The edition's looks name translucent
+ (queue row 685).
+Author: Daniel Ramos (Capitain Jack)
+Forwarded: not-needed
+Last-Update: 2026-12-10
+---
+diff --git a/shell/panelview.cpp b/shell/panelview.cpp
+index 12ad106..b73dda9 100644
+--- a/shell/panelview.cpp
++++ b/shell/panelview.cpp
+@@ -178,7 +178,13 @@ bool PanelView::defaultFloating() const
+ 
+ PanelView::OpacityMode PanelView::defaultOpacityMode() const
+ {
+-    return isUnsupportedEnvironment() ? PanelView::OpacityMode::Translucent : PanelView::OpacityMode::Adaptive;
++    if (isUnsupportedEnvironment()) {
++        return PanelView::OpacityMode::Translucent;
++    }
++    // A panel whose opacity was never set (one the person adds, one a layout made without naming it) takes the global
++    // theme's default for panels; Plasma's own when the theme names none
++    const int themed = m_corona ? m_corona->defaultPanelOpacity() : -1;
++    return themed >= 0 ? static_cast<PanelView::OpacityMode>(themed) : PanelView::OpacityMode::Adaptive;
+ }
+ 
+ KConfigGroup PanelView::panelConfig(ShellCorona *corona, Plasma::Containment *containment, QScreen *screen)
+diff --git a/shell/scripting/panel.cpp b/shell/scripting/panel.cpp
+index 26a81e3..626449f 100644
+--- a/shell/scripting/panel.cpp
++++ b/shell/scripting/panel.cpp
+@@ -363,7 +363,9 @@ QString Panel::opacity() const
+     if (panel()) {
+         opacity = panel()->opacityMode();
+     } else {
+-        opacity = panelConfig().parent().readEntry("panelOpacity", 0);
++        // a panel without a window yet: its own value, else the global theme's default for panels, else Plasma's own
++        const int themed = corona() ? corona()->defaultPanelOpacity() : -1;
++        opacity = panelConfig().parent().readEntry("panelOpacity", themed >= 0 ? themed : 0);
+     }
+ 
+     switch (opacity) {
+diff --git a/shell/shellcorona.cpp b/shell/shellcorona.cpp
+index c9b165c..1a64962 100644
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -3057,6 +3057,32 @@ QString ShellCorona::defaultWallpaperPlugin() const
+     return plugin;
+ }
+ 
++int ShellCorona::defaultPanelOpacity() const
++{
++    for (const KConfigGroup &defaults : {m_lnfDefaultsConfig, m_desktopDefaultsConfig}) {
++        if (!defaults.isValid()) {
++            continue;
++        }
++        const KConfigGroup panel(&defaults, u"Panel"_s);
++        const QString mode = panel.readEntry("Opacity", QString()).trimmed();
++        if (mode.isEmpty()) {
++            continue;
++        }
++        if (mode.compare(u"adaptive", Qt::CaseInsensitive) == 0) {
++            return 0;
++        }
++        if (mode.compare(u"opaque", Qt::CaseInsensitive) == 0) {
++            return 1;
++        }
++        if (mode.compare(u"translucent", Qt::CaseInsensitive) == 0) {
++            return 2;
++        }
++        qCWarning(PLASMASHELL) << "The panel opacity" << mode << "named in" << defaults.config()->name()
++                               << "is not adaptive, opaque or translucent; it is not used";
++    }
++    return -1;
++}
++
+ KConfigGroup ShellCorona::defaultDesktopSettings() const
+ {
+     for (const KConfigGroup &defaults : {m_lnfDefaultsConfig, m_desktopDefaultsConfig}) {
+diff --git a/shell/shellcorona.h b/shell/shellcorona.h
+index 19b99ca..6a46231 100644
+--- a/shell/shellcorona.h
++++ b/shell/shellcorona.h
+@@ -124,6 +124,14 @@ public:
+      */
+     KConfigGroup defaultDesktopSettings() const;
+ 
++    /**
++     * @returns the opacity mode of a panel whose own was never set (PanelView::OpacityMode: 0 adaptive, 1 opaque,
++     * 2 translucent), as the look-and-feel package's defaults name it ([Desktop][org.kde.plasma.desktop][Panel]
++     * Opacity=adaptive|opaque|translucent), else the shell package's ([Desktop][Panel] Opacity); -1 when neither names
++     * one, and Plasma's own default stays.
++     */
++    int defaultPanelOpacity() const;
++
+     static QString defaultShell();
+ 
+     // Set all Desktop containments (for all activities) associated to a given screen to this new screen.
