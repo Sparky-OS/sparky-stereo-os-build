@@ -1,4 +1,14 @@
 -------------------------------------------------------------------------------
+  Version 20261211.2~sparky9~0 (2026-12-11)
+-------------------------------------------------------------------------------
+  * The pins over the round after r1208a once publish-tree keeps one side of a
+    package moved between Architecture: all and amd64 (row 1159): the published
+    all build of plasma-wallpaper-stereo-image leaves the tree, so its names are
+    only the amd64 ones, blocked for i386 too like every name shipped for amd64
+    only, and none ranks at 100 on another architecture. 20261211.1 was built
+    for the same round and never published.
+
+-------------------------------------------------------------------------------
   Version 20261211.1~sparky9~0 (2026-12-11)
 -------------------------------------------------------------------------------
   * The pins over the round after r1208a (row 1159): plasma-wallpaper-stereo-image
