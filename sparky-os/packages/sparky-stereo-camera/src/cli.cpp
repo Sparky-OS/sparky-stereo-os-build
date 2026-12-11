@@ -11,12 +11,22 @@
 
 #include <QCoreApplication>
 #include <QDebug>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSet>
 #include <QTextStream>
+#include <QHash>
+#include <QSocketNotifier>
 #include <QTimer>
+
+#include <algorithm>
+#include <memory>
+#include <utility>
+
+#include <sys/inotify.h>
+#include <unistd.h>
 
 using namespace Sparky::Camera;
 
@@ -144,9 +154,66 @@ int main(int argc, char **argv)
         // Apply the saved choices to every camera now and again whenever the set of cameras changes (a plug-in). A camera is done
         // once its device was reached; one that PipeWire lists while its device does not open or answer yet (being plugged in,
         // going away, starting up) is tried again at every pass until it answers, and that is said once.
+        // A camera whose node was awake (a program linked to it: idle or running) and is suspended again (PipeWire closed the
+        // device after its last program; WirePlumber suspends a node some seconds after it went idle, so a pass every two seconds
+        // sees it awake) gets the session's mode back: a program that asked for a mode of its own leaves it on the device
+        // otherwise (row 682). The mode only, at that change of state only: never while the node is awake, never at every pass.
         QSet<QString> seen;
         QSet<QString> told;
-        auto pass = [&seen, &told]() {
+        QSet<QString> streamed;
+        // A program that opened the device itself (not through PipeWire) leaves its mode on the camera too. The kernel says when
+        // a descriptor of the device is closed (inotify, IN_CLOSE_*): then, if the camera's node is not awake and no process holds
+        // the device, the session's mode is set again (row 682, continuation 2). The unit's own opens are closes too: their
+        // events are read and dropped right after its own work, so only another process's close is acted on.
+        const int closes = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+        QHash<int, QString> watched; // inotify watch -> device path
+        QHash<QString, CameraInfo> byPath; // the cameras of the last pass
+        QSet<QString> closed; // device paths another process closed since the last check
+        QTimer check;
+        check.setSingleShot(true);
+        check.setInterval(300);
+        const auto drain = [closes, &watched, &closed](bool keep) {
+            alignas(inotify_event) char buffer[4096];
+            for (;;) {
+                const ssize_t n = closes < 0 ? -1 : read(closes, buffer, sizeof buffer);
+                if (n <= 0) {
+                    return;
+                }
+                for (ssize_t i = 0; i < n;) {
+                    const auto *e = reinterpret_cast<const inotify_event *>(buffer + i);
+                    if (keep && watched.contains(e->wd)) {
+                        closed.insert(watched.value(e->wd));
+                    }
+                    i += ssize_t(sizeof(inotify_event)) + e->len;
+                }
+            }
+        };
+        QObject::connect(&check, &QTimer::timeout, [&]() {
+            const QSet<QString> paths = std::exchange(closed, {});
+            for (const QString &path : paths) {
+                const CameraInfo c = byPath.value(path);
+                if (c.key.isEmpty() || c.node.state == QLatin1String("idle") || c.node.state == QLatin1String("running") || deviceHeld(path)) {
+                    continue; // PipeWire or another program still has it: never while a holder remains
+                }
+                for (const QString &l : restoreSessionMode(c)) {
+                    qInfo().noquote() << l;
+                }
+            }
+            drain(false);
+        });
+        std::unique_ptr<QSocketNotifier> closeNotifier;
+        if (closes >= 0) {
+            closeNotifier = std::make_unique<QSocketNotifier>(closes, QSocketNotifier::Read);
+            QObject::connect(closeNotifier.get(), &QSocketNotifier::activated, [&]() {
+                drain(true);
+                if (!closed.isEmpty()) {
+                    check.start();
+                }
+            });
+        } else {
+            qWarning().noquote() << QStringLiteral("the device closes of programs that open a camera themselves are not watched: inotify: %1").arg(qt_error_string(errno));
+        }
+        auto pass = [&seen, &told, &streamed, closes, &watched, &byPath, &drain]() {
             QString error;
             const QList<CameraInfo> cams = listCameras(&error);
             if (!error.isEmpty()) {
@@ -155,9 +222,18 @@ int main(int argc, char **argv)
             }
             QSet<QString> now;
             QSet<QString> waiting;
+            QSet<QString> present;
             for (const CameraInfo &c : cams) {
                 // a camera unplugged and plugged in again between two passes can get its old id back, never its old serial
                 const QString sig = c.node.name + QLatin1Char('@') + QString::number(c.node.serial ? c.node.serial : c.node.id);
+                present.insert(sig);
+                if (c.node.state == QLatin1String("idle") || c.node.state == QLatin1String("running")) {
+                    streamed.insert(sig);
+                } else if (c.node.state == QLatin1String("suspended") && streamed.remove(sig)) {
+                    for (const QString &l : restoreSessionMode(c)) {
+                        qInfo().noquote() << l;
+                    }
+                }
                 if (seen.contains(sig)) {
                     now.insert(sig);
                     continue;
@@ -184,6 +260,22 @@ int main(int argc, char **argv)
             }
             seen = now;
             told = waiting;
+            streamed.intersect(present);
+            // the close watch follows the cameras present; the pass's own opens of the devices are dropped
+            byPath.clear();
+            for (const CameraInfo &c : cams) {
+                if (c.node.v4l2Path.isEmpty()) {
+                    continue;
+                }
+                byPath.insert(c.node.v4l2Path, c);
+                if (closes >= 0 && std::find(watched.cbegin(), watched.cend(), c.node.v4l2Path) == watched.cend()) {
+                    const int wd = inotify_add_watch(closes, QFile::encodeName(c.node.v4l2Path).constData(), IN_CLOSE_WRITE | IN_CLOSE_NOWRITE);
+                    if (wd >= 0) {
+                        watched.insert(wd, c.node.v4l2Path);
+                    }
+                }
+            }
+            drain(false);
         };
         pass();
         QTimer t;

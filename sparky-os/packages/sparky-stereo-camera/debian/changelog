@@ -1,3 +1,23 @@
+sparky-stereo-camera (0.1.4) unstable; urgency=medium
+
+  * Put the session's mode back on a camera after the last program let go
+    of it (queue row 682): when its PipeWire node goes from awake (idle or
+    running) to suspended, the unit sets the saved mode, or the best mode,
+    again; the mode only, never while the node is awake. A program that
+    opened the device itself leaves its mode too: when the kernel says a
+    descriptor of the device was closed (inotify) and no process holds it
+    and its node is not awake, the unit sets the session's mode again. A program that asked for a
+    mode of its own no longer leaves it for the next one.
+  * The page says, for each camera in use, which program has it and at
+    which mode, and where that is not the mode set for it, whether the
+    program asked for a mode of its own, takes only other formats, or
+    opened the camera itself. Ten languages; no notification.
+  * The default camera's sentence says that programs start the camera at
+    the mode set for it.
+  * Build on the published stereo layer 1.24.0.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Thu, 10 Dec 2026 23:00:00 +0000
+
 sparky-stereo-camera (0.1.3) unstable; urgency=medium
 
   * Save only what is a setting (ORDER 678): no inactive, read-only,

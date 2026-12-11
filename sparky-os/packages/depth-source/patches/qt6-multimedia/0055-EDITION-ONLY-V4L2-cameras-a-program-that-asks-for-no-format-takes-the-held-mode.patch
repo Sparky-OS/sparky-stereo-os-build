@@ -1,0 +1,140 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Thu, 10 Dec 2026 20:00:00 -0300
+Subject: [PATCH] EDITION ONLY: V4L2 cameras: a program that asks for no format takes the
+ mode the camera holds
+
+A QCamera that was given no QCameraFormat started at a format of Qt's own
+choice (QPlatformCamera::findBestCameraFormat: at least 29 frames a second,
+then the largest picture), and at that format's highest frame rate, whatever
+mode the camera was set to: MJPG 1920x1080 at 30 for a camera held at MJPG
+2592x1944 at 15, or at YUYV 1280x720 at 10.
+
+A V4L2 device keeps its format and frame interval across closing and
+reopening ("drivers must provide a default and the selection persists across
+closing and reopening a device", V4L2, Data Format Negotiation), and the
+edition's Camera page sets on the device the mode the person chose for that
+camera, or the camera's best mode. So when the program chose no format, the
+V4L2 camera takes the camera's format of the pixel format and size the device
+holds (VIDIOC_G_FMT), reads it again when it starts, and asks for the frame
+rate the device holds (VIDIOC_G_PARM) instead of the format's highest. A
+program that chooses a format keeps it, at that format's highest rate as
+before. When the held mode is not among the formats Qt lists for the camera,
+Qt chooses one itself as before and says so in
+qt.multimedia.ffmpeg.v4l2camera.
+
+EDITION ONLY: the rule rests on the session setting the camera's mode (queue
+row 682); Qt's own default format is QTBUG-132368's matter.
+---
+--- a/src/plugins/multimedia/ffmpeg/qv4l2camera.cpp
++++ b/src/plugins/multimedia/ffmpeg/qv4l2camera.cpp
+@@ -89,7 +89,8 @@
+     if (m_cameraDevice.isNull() && active)
+         return;
+ 
+-    if (m_cameraFormat.isNull())
++    // a format the camera held when the program asked for none is read again at the start: the mode may have been set since
++    if (m_cameraFormat.isNull() || (active && m_formatFromDevice))
+         resolveCameraFormat({});
+ 
+     m_active = active;
+@@ -139,14 +140,65 @@
+     return true;
+ }
+ 
++// The mode the camera holds now (VIDIOC_G_FMT, VIDIOC_G_PARM) as one of its formats. A V4L2 device keeps its format and frame
++// interval across closing and reopening ("the selection persists across closing and reopening a device", V4L2, Data Format
++// Negotiation), and the edition's Camera page sets the mode the person chose, or the camera's best mode, on the device; so a
++// program that asks for no format takes that mode, not one of Qt's own choice. Null when the held mode is not among the formats
++// Qt lists for this camera.
++QCameraFormat QV4L2Camera::heldCameraFormat(float *frameRate) const
++{
++    *frameRate = 0;
++    const QByteArray deviceName = m_cameraDevice.id();
++    if (deviceName.isEmpty())
++        return {};
++    const int descriptor = qt_safe_open(deviceName.constData(), O_RDWR | O_NONBLOCK);
++    if (descriptor == -1) {
++        qCDebug(qLcV4L2Camera) << "the held mode of" << deviceName << "could not be read:" << qt_error_string(errno);
++        return {};
++    }
++    QV4L2FileDescriptor device(descriptor);
++    v4l2_format fmt = {};
++    fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
++    v4l2_streamparm parm = {};
++    parm.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
++    if (!device.call(VIDIOC_G_FMT, &fmt))
++        return {};
++    float rate = 0;
++    if (device.call(VIDIOC_G_PARM, &parm) && (parm.parm.capture.capability & V4L2_CAP_TIMEPERFRAME)
++        && parm.parm.capture.timeperframe.numerator && parm.parm.capture.timeperframe.denominator)
++        rate = float(parm.parm.capture.timeperframe.denominator) / parm.parm.capture.timeperframe.numerator;
++
++    const auto pixelFormat = formatForV4L2Format(fmt.fmt.pix.pixelformat);
++    const QSize resolution(int(fmt.fmt.pix.width), int(fmt.fmt.pix.height));
++    for (const QCameraFormat &format : m_cameraDevice.videoFormats()) {
++        if (format.pixelFormat() != pixelFormat || format.resolution() != resolution)
++            continue;
++        // a rate outside what the format lists is not the camera's: its highest is taken, as for a chosen format
++        *frameRate = rate >= format.minFrameRate() - 0.01f && rate <= format.maxFrameRate() + 0.01f ? rate : 0;
++        return format;
++    }
++    qCInfo(qLcV4L2Camera) << "the mode" << deviceName << "holds" << resolution << "in the V4L2 format"
++                          << QByteArray(reinterpret_cast<const char *>(&fmt.fmt.pix.pixelformat), 4)
++                          << "is not among the formats Qt takes from this camera, so Qt chooses one itself";
++    return {};
++}
++
+ bool QV4L2Camera::resolveCameraFormat(const QCameraFormat &format)
+ {
+     auto fmt = format;
+-    if (fmt.isNull())
+-        fmt = findBestCameraFormat(m_cameraDevice);
++    float heldRate = 0;
++    m_formatFromDevice = false;
++    if (fmt.isNull()) {
++        fmt = heldCameraFormat(&heldRate);
++        m_formatFromDevice = !fmt.isNull();
++        if (fmt.isNull())
++            fmt = findBestCameraFormat(m_cameraDevice);
++    }
++    const bool rateChanged = heldRate != m_heldFrameRate;
++    m_heldFrameRate = heldRate;
+ 
+     if (fmt == m_cameraFormat)
+-        return false;
++        return rateChanged;
+ 
+     m_cameraFormat = fmt;
+     return true;
+@@ -620,7 +672,8 @@
+     streamParam.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+ 
+     streamParam.parm.capture.capability = V4L2_CAP_TIMEPERFRAME;
+-    auto [num, den] = qRealToFraction(1./m_cameraFormat.maxFrameRate());
++    // the rate the camera held when the program asked for no format, else the format's highest
++    auto [num, den] = qRealToFraction(1. / (m_heldFrameRate > 0 ? m_heldFrameRate : m_cameraFormat.maxFrameRate()));
+     streamParam.parm.capture.timeperframe = { (uint)num, (uint)den };
+     m_v4l2FileDescriptor->call(VIDIOC_S_PARM, &streamParam);
+ 
+--- a/src/plugins/multimedia/ffmpeg/qv4l2camera_p.h
++++ b/src/plugins/multimedia/ffmpeg/qv4l2camera_p.h
+@@ -105,6 +105,7 @@
+     bool setV4L2Parameter(quint32 id, qint32 value);
+     int getV4L2Parameter(quint32 id) const;
+ 
++    QCameraFormat heldCameraFormat(float *frameRate) const;
+     void setV4L2CameraFormat();
+     void initV4L2MemoryTransfer();
+     void startCapturing();
+@@ -126,6 +127,10 @@
+     QVideoFrameFormat::ColorSpace m_colorSpace = QVideoFrameFormat::ColorSpace_Undefined;
+     qint64 m_frameDuration = -1;
+     bool m_cameraBusy = false;
++    // The program chose no format and the camera's held mode was taken: the rate the camera held, kept when the stream starts
++    // (0 when the program chose a format, or the held mode was not among the camera's formats)
++    float m_heldFrameRate = 0;
++    bool m_formatFromDevice = false;
+ };
+ 
+ QT_END_NAMESPACE

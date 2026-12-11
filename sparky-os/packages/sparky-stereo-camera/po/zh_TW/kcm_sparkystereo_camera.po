@@ -237,8 +237,8 @@ msgctxt "V4L2_CID_POWER_LINE_FREQUENCY"
 msgid "Power Line Frequency"
 msgstr "電源頻率"
 
-msgid "Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera; they choose their own picture size and frame rate. A program in which you chose a camera keeps your choice."
-msgstr "以 Qt Multimedia 為基礎的程式，以及向 PipeWire 要求相機的程式，會遵循此預設相機；畫面尺寸與每秒幀數由程式自行選擇。在某個程式中選擇過相機時，該程式會保留您的選擇。"
+msgid "Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera and start it at the mode set for it below. A program in which you chose a camera, or a mode, keeps your choice."
+msgstr "以 Qt Multimedia 為基礎的程式，以及向 PipeWire 要求相機的程式，會遵循此預設相機，並以下方為它設定的模式啟動。在某個程式中選擇過相機或模式時，該程式會保留您的選擇。"
 
 msgid "Programs that ask for a camera without choosing one get this camera."
 msgstr "未指定相機就請求相機的程式會使用這個相機。"
@@ -374,3 +374,30 @@ msgctxt "V4L2_CID_ZOOM_ABSOLUTE"
 msgid "Zoom, Absolute"
 msgstr "變焦（絕對值）"
 
+msgctxt "a camera's mode: format, width, height, frame rate"
+msgid "%1 %2×%3 at %4 frames a second"
+msgstr "%1 %2×%3，每秒 %4 幀"
+
+msgid "%1 is in use by %2."
+msgstr "%1 正由 %2 使用。"
+
+msgid "%1 is in use by %2 at %3."
+msgstr "%1 正由 %2 以 %3 使用。"
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4."
+msgstr "%1 正由 %2 以 %3 使用，而不是為它設定的模式 %4。"
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program asked for a mode of its own."
+msgstr "%1 正由 %2 以 %3 使用，而不是為它設定的模式 %4：該程式要求了自己的模式。"
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program takes only %5."
+msgstr "%1 正由 %2 以 %3 使用，而不是為它設定的模式 %4：該程式只接受 %5。"
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program opened the camera itself and set this mode."
+msgstr "%1 正由 %2 以 %3 使用，而不是為它設定的模式 %4：該程式自行開啟了相機並設定了此模式。"
+
+msgid "uncompressed video"
+msgstr "未壓縮的視訊"
+
+msgid "Motion-JPEG"
+msgstr "Motion-JPEG"

@@ -11,6 +11,14 @@
 // by WirePlumber across restarts, default.video.source is the node every program that asks PipeWire gets).
 namespace Sparky::Camera
 {
+// A program linked to a camera node: its client node's input port, and what that port accepts
+struct NodeUser {
+    QString program; // application.name, else the binary, else the node's name
+    qint64 pid = 0; // application.process.id, 0 when PipeWire does not know it
+    QStringList takes; // the formats the program's port lists: "mjpg", "h264", "raw:YUY2", "raw" (any uncompressed format)
+    bool formatsKnown = false; // the port listed its formats (EnumFormat)
+};
+
 struct CameraNode {
     int id = 0;
     qint64 serial = 0; // object.serial: unique for the session's life, so a camera plugged in again is a new node even with a reused id
@@ -21,6 +29,7 @@ struct CameraNode {
     QString state;
     bool isDefault = false; // WirePlumber's current default.video.source
     bool isConfigured = false; // the person's choice (default.configured.video.source)
+    QList<NodeUser> users; // the programs linked to this node now
 };
 
 struct NodeList {

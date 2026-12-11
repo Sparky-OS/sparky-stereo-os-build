@@ -237,8 +237,8 @@ msgctxt "V4L2_CID_POWER_LINE_FREQUENCY"
 msgid "Power Line Frequency"
 msgstr "전원 주파수"
 
-msgid "Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera; they choose their own picture size and frame rate. A program in which you chose a camera keeps your choice."
-msgstr "Qt Multimedia를 쓰는 프로그램과 PipeWire에 카메라를 요청하는 프로그램은 이 기본 카메라를 따릅니다. 화면 크기와 초당 프레임 수는 프로그램이 직접 고릅니다. 프로그램에서 직접 카메라를 고른 경우 그 선택이 유지됩니다."
+msgid "Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera and start it at the mode set for it below. A program in which you chose a camera, or a mode, keeps your choice."
+msgstr "Qt Multimedia를 쓰는 프로그램과 PipeWire에 카메라를 요청하는 프로그램은 이 기본 카메라를 따르며, 아래에서 이 카메라에 설정한 모드로 시작합니다. 프로그램에서 직접 카메라나 모드를 고른 경우 그 선택이 유지됩니다."
 
 msgid "Programs that ask for a camera without choosing one get this camera."
 msgstr "카메라를 고르지 않고 요청하는 프로그램은 이 카메라를 받습니다."
@@ -374,3 +374,30 @@ msgctxt "V4L2_CID_ZOOM_ABSOLUTE"
 msgid "Zoom, Absolute"
 msgstr "줌(절대값)"
 
+msgctxt "a camera's mode: format, width, height, frame rate"
+msgid "%1 %2×%3 at %4 frames a second"
+msgstr "%1 %2×%3, 초당 %4프레임"
+
+msgid "%1 is in use by %2."
+msgstr "%1을(를) %2에서 사용 중입니다."
+
+msgid "%1 is in use by %2 at %3."
+msgstr "%1을(를) %2에서 %3(으)로 사용 중입니다."
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4."
+msgstr "%1을(를) %2에서 %3(으)로 사용 중이며, 이 카메라에 설정한 모드(%4)가 아닙니다."
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program asked for a mode of its own."
+msgstr "%1을(를) %2에서 %3(으)로 사용 중이며, 이 카메라에 설정한 모드(%4)가 아닙니다. 프로그램이 자체 모드를 요청했습니다."
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program takes only %5."
+msgstr "%1을(를) %2에서 %3(으)로 사용 중이며, 이 카메라에 설정한 모드(%4)가 아닙니다. 이 프로그램은 %5만 받습니다."
+
+msgid "%1 is in use by %2 at %3, not at the mode set for it, %4: the program opened the camera itself and set this mode."
+msgstr "%1을(를) %2에서 %3(으)로 사용 중이며, 이 카메라에 설정한 모드(%4)가 아닙니다. 프로그램이 카메라를 직접 열고 이 모드로 설정했습니다."
+
+msgid "uncompressed video"
+msgstr "압축되지 않은 영상"
+
+msgid "Motion-JPEG"
+msgstr "Motion-JPEG"

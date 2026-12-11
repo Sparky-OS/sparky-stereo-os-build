@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright 2026 Daniel Campos Ramos
-# The edition's PipeWire: Debian's source as Debian testing ships it, our two patches on top, nothing else changed.
+# The edition's PipeWire: Debian's source as Debian testing ships it, our four patches on top, nothing else changed.
 # Runs inside the build container (build-amd64.sh starts it) as an ordinary user with the build dependencies installed.
 # Versions: versions.sh. SOURCE_INPUT (optional) is a folder holding the Debian .dsc and its archives; without it the
 # source comes from the container's deb-src index. Either way it must match source.sha256.
@@ -24,7 +24,8 @@ fi
 sha256sum -c "$HERE/source.sha256"
 dpkg-source -x "pipewire_$DEBIAN_VERSION.dsc" source
 mkdir -p source/debian/patches
-for patch in 0001-gst-multiview-format.patch 0002-installed-jack-examples-runpath.patch 0003-param-results-never-complete-pending-work.patch; do
+for patch in 0001-gst-multiview-format.patch 0002-installed-jack-examples-runpath.patch 0003-param-results-never-complete-pending-work.patch \
+    0004-v4l2-offer-the-mode-the-device-holds-first.patch; do
     install -m644 "$HERE/patches/$patch" source/debian/patches/
     printf '%s\n' "$patch" >>source/debian/patches/series
 done
@@ -48,7 +49,7 @@ import os,pathlib,sys
 sys.path.insert(0,os.environ['TOOLKIT']+'/repo')
 import reproducible
 p=pathlib.Path(sys.argv[1]);date=reproducible.rfc2822(os.environ['SOURCE_DATE_EPOCH'])
-p.write_text('pipewire ('+os.environ['VERSION']+') unstable; urgency=medium\n\n  * Preserve negotiated multiview formats in the GStreamer adapter.\n  * Keep installed JACK examples on their exact PipeWire JACK sibling.\n  * Never take a param result as the completion of a link\'s or a node\'s pending work (a frozen screencast after a renegotiation).\n  * Ship the four files both architectures share as authored (Lean Code payload preservation plan), so the second architecture installs over Debian\'s twin pair (queue row 1119).\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+date+'\n\n'+p.read_text())
+p.write_text('pipewire ('+os.environ['VERSION']+') unstable; urgency=medium\n\n  * Preserve negotiated multiview formats in the GStreamer adapter.\n  * Keep installed JACK examples on their exact PipeWire JACK sibling.\n  * Never take a param result as the completion of a link\'s or a node\'s pending work (a frozen screencast after a renegotiation).\n  * Ship the four files both architectures share as authored (Lean Code payload preservation plan), so the second architecture installs over Debian\'s twin pair (queue row 1119).\n  * Offer the mode a camera holds first in the V4L2 source, at the rate it holds, so a program that asks for no mode gets the mode the person chose on the Camera page, or the camera\'s best mode (queue row 682).\n\n -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  '+date+'\n\n'+p.read_text())
 PY
 cd source
 # Doxygen reads these sources for pipewire-doc (doc/Doxyfile.in, doc/meson.build): projected before the build, the
