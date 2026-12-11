@@ -30,6 +30,7 @@ struct CameraChoice {
 
 QString cameraKey(const QString &busInfo, const QString &card);
 CameraChoice loadChoice(const QString &key);
-void saveChoice(const QString &key, const CameraChoice &choice);
+// Writes the choice; the sentence that says it could not be written (translated, with the file), empty on success
+QString saveChoice(const QString &key, const CameraChoice &choice);
 void forgetChoice(const QString &key);
 }

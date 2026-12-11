@@ -23,6 +23,13 @@ Cameras through PipeWire's video adapter (0.1.7, row 682):
 - The script's name starts with monitors/ on purpose: WirePlumber's own component rules load every other hook before the standard event source, and a hook the V4L2 monitor wants would then close a circle that stops WirePlumber at start.
 - Proved on the real-driver rig (skill stereo-proof-rig, scripts/uvc-gadget-guest: rows wpfallback, page, convert, kamosocap, unplug).
 
+When the last program ends (0.1.8, row 682):
+-------------
+- The hook makes the camera's node with PipeWire's own node.suspend-on-idle = true (unless a rule set it): PipeWire suspends the node when it goes from running to idle, the video adapter's Suspend stops and unconfigures the camera, and the next program's Start negotiates it again with the mode the camera holds. Without it the camera streamed until WirePlumber's suspend, five seconds later, because WirePlumber makes V4L2 nodes with node.pause-on-idle = false and the adapter keeps its follower running when its outside port loses its format (rig rows streamoff and quickrestart).
+- The unit sets the session's mode again at a close of the device once the node does not run and no process holds the device, the PipeWire daemon included (it reads the node's state at that moment, not the last pass's).
+- sparky.video.frame-dropped on a camera's node (PipeWire +stereo3d10: its converter left out a frame larger than the buffer the link allocated) is said on the page under the camera's lines and kept by sparky-stereo-problems (LOCAL5) until the camera is applied again.
+- A store that cannot be written is said: the command exits 1 with the file's name, the page shows it under the default camera.
+
 What is kept (0.1.3, ORDER 678):
 -------------
 Only a setting is saved: a control that has a range (or is a menu or a boolean), that the camera both takes and reports, and that is active when it is read. One rule (keepRule, src/v4l2camera.cpp) answers for the page, the command and the apply step. Each flag of the V4L2 API (VIDIOC_QUERYCTRL, "Control Flags", Documentation/userspace-api/media/v4l/vidioc-queryctrl.rst) and each kind:

@@ -61,6 +61,16 @@ AsyncEventHook {
         for k, v in pairs (p) do a [k] = v end
         a ["video.adapt.converter"] = CONVERTER
         a ["sparky.camera.converter"] = CONVERTER
+        -- The camera stops when its last program ends, as a camera made without the adapter does (row 682, continuation 9).
+        -- WirePlumber makes V4L2 nodes with node.pause-on-idle = false, so nothing reaches the node when it goes idle; a node
+        -- made without the adapter stops anyway, because PipeWire clears its port's format at its last link's release, but
+        -- through the adapter that clear reaches only the converter, and the camera streamed until WirePlumber's suspend,
+        -- five seconds later. PipeWire's own node.suspend-on-idle suspends the node when it goes from running to idle: the
+        -- adapter's Suspend stops and unconfigures the camera, and its next Start negotiates the camera again, so the camera
+        -- opens with the mode the Camera page set. A rule's own value is kept.
+        if a ["node.suspend-on-idle"] == nil then
+          a ["node.suspend-on-idle"] = "true"
+        end
         local node = Node ("adapter", a)
         if node == nil then
           without ("the adapter factory made no node")

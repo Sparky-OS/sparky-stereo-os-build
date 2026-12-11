@@ -33,6 +33,7 @@ struct CameraNode {
     QList<NodeUser> users; // the programs linked to this node now
     QString converter; // sparky.camera.converter: the converter PipeWire's video adapter has for this camera (row 682)
     QString converterError; // sparky.camera.converter.error: why the camera was made without it
+    QString frameDropped; // sparky.video.frame-dropped: PipeWire's converter left out a frame larger than its buffer (row 682)
 };
 
 struct NodeList {

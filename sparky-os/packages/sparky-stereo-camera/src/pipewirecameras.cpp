@@ -201,6 +201,7 @@ NodeList Sparky::Camera::listCameraNodes()
         n.users = usersOf(n.id);
         n.converter = props.value(QStringLiteral("sparky.camera.converter")).toString();
         n.converterError = props.value(QStringLiteral("sparky.camera.converter.error")).toString();
+        n.frameDropped = props.value(QStringLiteral("sparky.video.frame-dropped")).toString();
         result.cameras.append(n);
     }
     return result;

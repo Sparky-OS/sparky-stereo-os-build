@@ -3,6 +3,7 @@
 
 #include "camerastore.h"
 
+#include <KLocalizedString>
 #include <QSettings>
 #include <QStandardPaths>
 
@@ -56,7 +57,7 @@ CameraChoice Sparky::Camera::loadChoice(const QString &key)
     return c;
 }
 
-void Sparky::Camera::saveChoice(const QString &key, const CameraChoice &c)
+QString Sparky::Camera::saveChoice(const QString &key, const CameraChoice &c)
 {
     QSettings s = settings();
     s.remove(key);
@@ -77,6 +78,11 @@ void Sparky::Camera::saveChoice(const QString &key, const CameraChoice &c)
     }
     s.endGroup();
     s.sync();
+    // a store that cannot be written (a ~/.config the person does not own) is said, never taken as saved (row 682, continuation 9)
+    if (s.status() != QSettings::NoError) {
+        return i18n("The camera's settings could not be saved in %1.", s.fileName());
+    }
+    return {};
 }
 
 void Sparky::Camera::forgetChoice(const QString &key)

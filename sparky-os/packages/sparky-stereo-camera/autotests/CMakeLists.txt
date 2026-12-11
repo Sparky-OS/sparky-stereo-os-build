@@ -15,3 +15,7 @@ target_link_libraries(preview-refusal-test PRIVATE sparkystereocamera Qt6::Test 
 target_compile_definitions(preview-refusal-test PRIVATE CAMERA_QML_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../src/ui/main.qml")
 # This executable needs the isolated PipeWire camera fixture; the ordinary
 # build's ctest never opens a camera on the build host.
+
+add_executable(store-save-test store-save-test.cpp)
+target_link_libraries(store-save-test PRIVATE sparkystereocamera Qt6::Test)
+add_test(NAME store-save COMMAND store-save-test)

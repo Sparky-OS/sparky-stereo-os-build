@@ -34,7 +34,8 @@ public:
     CameraKcm(QObject *parent, const KPluginMetaData &data);
 
     QVariantList cameras() const { return m_cameraList; }
-    QString engineError() const { return m_engineError; }
+    // PipeWire's answer, and a choice the page could not save (row 682, continuation 9), one under the other
+    QString engineError() const { return m_saveError.isEmpty() ? m_engineError : m_engineError.isEmpty() ? m_saveError : m_engineError + QLatin1Char('\n') + m_saveError; }
     QString current() const { return m_current; }
     void setCurrent(const QString &name);
     QString defaultCamera() const { return m_defaultChoice; }
@@ -78,6 +79,7 @@ private:
     QList<Sparky::Camera::CameraInfo> m_infos;
     QVariantList m_cameraList;
     QString m_engineError;
+    QString m_saveError; // the store could not be written at the last save; cleared by a save that writes it
     QString m_current;
     QString m_defaultChoice;
     QString m_defaultInStore; // what WirePlumber holds now

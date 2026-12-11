@@ -157,6 +157,8 @@ ApplyReport Sparky::Camera::applyChoice(const CameraInfo &camera)
     }
     report.reached = true;
     const QString name = camera.node.description;
+    // a frame left out belongs to the node that dropped it: a camera applied again (plugged in, a new session) starts without it
+    clearProblem(problemKey(QStringLiteral("frame-dropped"), camera.key));
     const bool oldEntry = choice.exists && choice.version < StoreVersion;
     bool refused = false;
     bool cleaned = false;
@@ -273,7 +275,10 @@ ApplyReport Sparky::Camera::applyChoice(const CameraInfo &camera)
                           .arg(choice.controls.value(id));
     }
     if (cleaned && choice.exists) {
-        saveChoice(camera.key, choice);
+        const QString e = saveChoice(camera.key, choice);
+        if (!e.isEmpty()) {
+            report.messages << e;
+        }
     }
     return report;
 }
@@ -463,7 +468,7 @@ struct DirectUser {
     QString program;
 };
 
-QList<DirectUser> directUsers(const QString &devicePath)
+QList<DirectUser> directUsers(const QString &devicePath, bool withSession = false)
 {
     QList<DirectUser> users;
     const QString device = QFileInfo(devicePath).canonicalFilePath().isEmpty() ? devicePath : QFileInfo(devicePath).canonicalFilePath();
@@ -490,7 +495,7 @@ QList<DirectUser> directUsers(const QString &devicePath)
         QFile comm(QStringLiteral("/proc/%1/comm").arg(p));
         const QString name = comm.open(QIODevice::ReadOnly) ? QString::fromLocal8Bit(comm.readAll()).trimmed() : QString();
         // the daemon holds the device for its node, whose users are the links; WirePlumber only asks the device what it is
-        if (name == QLatin1String("pipewire") || name == QLatin1String("wireplumber")) {
+        if (!withSession && (name == QLatin1String("pipewire") || name == QLatin1String("wireplumber"))) {
             continue;
         }
         const QString exe = QFileInfo(QFile::symLinkTarget(QStringLiteral("/proc/%1/exe").arg(p))).fileName();
@@ -561,6 +566,29 @@ QString modeWords(const Mode &m)
 bool Sparky::Camera::deviceHeld(const QString &v4l2Path)
 {
     return !directUsers(v4l2Path).isEmpty();
+}
+
+bool Sparky::Camera::deviceOpenAnywhere(const QString &v4l2Path)
+{
+    return !directUsers(v4l2Path, true).isEmpty();
+}
+
+QString Sparky::Camera::frameDroppedSentence(const CameraInfo &camera)
+{
+    if (camera.node.frameDropped.isEmpty()) {
+        return {};
+    }
+    return i18n("%1: the camera sent a picture larger than expected, and it was left out.", camera.node.description);
+}
+
+QStringList Sparky::Camera::keepFrameDropped(const CameraInfo &camera)
+{
+    if (camera.node.frameDropped.isEmpty() || camera.key.isEmpty()) {
+        return {};
+    }
+    keepProblem(problemKey(QStringLiteral("frame-dropped"), camera.key), QStringLiteral("LOCAL5"), {camera.node.description});
+    return {QStringLiteral("camera %1: PipeWire's converter left out a frame larger than its buffer (%2); kept as a problem")
+                .arg(camera.node.name, camera.node.frameDropped)};
 }
 
 QStringList Sparky::Camera::useLines(const CameraInfo &camera)

@@ -86,7 +86,8 @@ KCM.SimpleKCM {
                 opacity: 0.7
                 text: i18n("Programs built on Qt Multimedia, and programs that ask PipeWire for a camera, follow this default camera and start it at the mode set for it below. A program in which you chose a camera, or a mode, keeps your choice.")
             }
-            // One line per camera in use: which program has it, at which mode, and why that is not the mode set for it (row 682)
+            // One line per camera in use: which program has it, at which mode, and why that is not the mode set for it (row 682);
+            // and a frame PipeWire's converter left out for the camera (row 682, continuation 9)
             Repeater {
                 model: kcm.cameras
                 delegate: QQC2.Label {

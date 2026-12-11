@@ -24,6 +24,14 @@ T = {
  "%1: Die gespeicherte Größe und das Format wurden nicht angewendet. ", "%1: no se aplicaron el tamaño y el formato guardados. ", "%1 : la taille et le format enregistrés n’ont pas été appliqués. ",
  "%1: 保存したサイズと形式は適用されませんでした。", "%1: 저장된 크기와 형식을 적용하지 못했습니다. ", "%1: zapisany rozmiar i format nie zostały zastosowane. ",
  "%1: o tamanho e o formato salvos não foram aplicados. ", "%1：未能应用已保存的尺寸和格式。", "%1：未能套用已儲存的尺寸與格式。"),
+"%1: the camera sent a picture larger than expected, and it was left out.": (
+ "%1: Die Kamera hat ein Bild gesendet, das größer war als erwartet; es wurde ausgelassen.", "%1: la cámara envió una imagen más grande de lo esperado y se omitió.", "%1 : la caméra a envoyé une image plus grande que prévu, et elle a été écartée.",
+ "%1: カメラから想定より大きな画像が送られてきたため、その画像は使われませんでした。", "%1: 카메라가 예상보다 큰 이미지를 보내서 그 이미지는 제외되었습니다.", "%1: kamera wysłała obraz większy, niż oczekiwano, i został on pominięty.",
+ "%1: a câmera enviou uma imagem maior que o esperado, e ela foi deixada de fora.", "%1：摄像头发送的画面大于预期，该画面已被略去。", "%1：相機傳送的畫面大於預期，該畫面已略過。"),
+"The camera's settings could not be saved in %1.": (
+ "Die Einstellungen der Kamera konnten nicht in %1 gespeichert werden.", "No se pudieron guardar los ajustes de la cámara en %1.", "Les réglages de la caméra n’ont pas pu être enregistrés dans %1.",
+ "カメラの設定を %1 に保存できませんでした。", "카메라 설정을 %1에 저장하지 못했습니다.", "Nie udało się zapisać ustawień kamery w %1.",
+ "Não foi possível salvar as configurações da câmera em %1.", "无法将摄像头的设置保存到 %1。", "無法將相機的設定儲存到 %1。"),
 "%1: the camera no longer lists the control %2.": (
  "%1: Die Kamera führt den Regler %2 nicht mehr auf.", "%1: la cámara ya no lista el control %2.", "%1 : la caméra n’indique plus le réglage %2.",
  "%1: カメラの調整項目一覧に %2 がなくなりました。", "%1: 카메라가 더 이상 조절 항목 %2을(를) 제공하지 않습니다.", "%1: kamera nie podaje już regulacji %2.",
