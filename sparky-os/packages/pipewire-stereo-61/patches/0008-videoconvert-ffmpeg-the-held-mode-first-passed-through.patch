@@ -27,25 +27,32 @@ Description: FFmpeg video converter: the held mode first, passed through when a 
  A compressed frame copied as it is gets a buffer that holds it. The port's
  own size for Motion-JPEG and H.264 is one byte a pixel, and a larger frame
  used to be copied cut with a log line: a broken picture nobody is told
- about. The outside port's Buffers param now asks for the follower's own
- buffer size when the other port has its buffers (the video adapter
- negotiates them when the format is set, before a client's link asks this
- port), else two bytes a pixel, the bound a UVC camera declares for an
- uncompressed 4:2:2 picture and commonly for its Motion-JPEG frames
- (dwMaxVideoFrameSize). A frame that still does not fit is dropped, the
- buffer stays queued, and it is said once for the format.
+ about. The outside port with a compressed format now asks for two bytes a
+ pixel, the bound a UVC camera declares for an uncompressed 4:2:2 picture
+ and commonly for its Motion-JPEG frames (dwMaxVideoFrameSize), or for the
+ follower's own buffer size when the other port already has its buffers.
+ It asks from its own format alone, because the video adapter sets the
+ outside port's format and the link allocates its buffers before the
+ adapter negotiates its follower (the converter's debug log on a camera of
+ the real-driver rig: use_buffers on port 1, then on port 0), so for a
+ camera's first link two bytes a pixel is the bound in use. A frame that
+ still does not fit is dropped, the buffer stays queued, and it is said
+ once for the format.
  .
  Measured with tests/converter-frame-size.c: MJPG 2592x1944 asks for
- 10077696 bytes before the follower's buffers are known and for the
- follower's 12000000 once they are (5038848 both times before), and a frame
- larger than the buffer is not passed on (before: passed cut to the
- buffer's size).
+ 10077696 bytes with only the outside port's format (the adapter's order)
+ and with both, and for the follower's 12000000 once the inside port has
+ its buffers (5038848 every time before), and a frame larger than the
+ buffer is not passed on (before: passed cut to the buffer's size). On
+ the real-driver rig an image/jpeg client of a camera held at MJPG
+ 2592x1944 gets buffers of 10077696 bytes (5038848 with the first form of
+ this change, which sized them only once both formats were set).
 Author: Daniel Campos Ramos
 Forwarded: no
 Last-Update: 2026-12-11
 ---
 diff --git a/spa/plugins/videoconvert/videoconvert-ffmpeg.c b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
-index 42e9894..7bd28b6 100644
+index 42e9894..e95e5f4 100644
 --- a/spa/plugins/videoconvert/videoconvert-ffmpeg.c
 +++ b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
 @@ -174,6 +174,8 @@ struct impl {
@@ -147,14 +154,15 @@ index 42e9894..7bd28b6 100644
  		}
  	} else if (index == 1) {
  		const struct spa_pod *best = NULL;
-@@ -1518,6 +1566,29 @@ static int port_param_format(struct impl *this, struct port *port, uint32_t id,
+@@ -1518,6 +1566,30 @@ static int port_param_format(struct impl *this, struct port *port, uint32_t id,
  	return 1;
  }
  
 +/* the largest frame a compressed format can carry on this port: the follower's own buffers when the
-+ * other port has them (the video adapter negotiates the follower's buffers when the format is set, before a
-+ * client's link asks this port), else two bytes a pixel, the bound a UVC camera declares for an uncompressed
-+ * 4:2:2 picture and commonly for its Motion-JPEG frames too (dwMaxVideoFrameSize) */
++ * other port already has them (a link made again while the follower's buffers stay), else two bytes a
++ * pixel, the bound a UVC camera declares for an uncompressed 4:2:2 picture and commonly for its Motion-JPEG
++ * frames too (dwMaxVideoFrameSize); for a camera's first link the video adapter allocates this port's
++ * buffers before its follower's, so two bytes a pixel is the bound in use */
 +static uint32_t compressed_frame_bound(struct port *port, struct port *other)
 +{
 +	uint32_t i, bound = 0;
@@ -177,7 +185,7 @@ index 42e9894..7bd28b6 100644
  static int port_param_buffers(struct impl *this, struct port *port, uint32_t id,
  		uint32_t index, const struct spa_pod **param, struct spa_pod_builder *b)
  {
-@@ -1529,13 +1600,17 @@ static int port_param_buffers(struct impl *this, struct port *port, uint32_t id,
+@@ -1529,13 +1601,22 @@ static int port_param_buffers(struct impl *this, struct port *port, uint32_t id,
  	if (index != 0)
  		return 0;
  
@@ -190,14 +198,19 @@ index 42e9894..7bd28b6 100644
  	}
 -
 -	other = GET_PORT(this, SPA_DIRECTION_REVERSE(port->direction), port->id);
-+	/* the same compressed format on both sides is copied as it is: every frame the camera sends must fit,
-+	 * never be cut (one byte a pixel, port->size, is not a camera's bound) */
-+	if (this->copy_compressed && port->direction == SPA_DIRECTION_OUTPUT)
++	/* a compressed frame on the outside port, copied as it is from the follower (or encoded), must fit whole:
++	 * one byte a pixel (port->size) is not a camera's bound. The video adapter sets this port's format and the
++	 * link allocates its buffers before the adapter negotiates its follower, so whether the frame will be
++	 * copied, and the follower's own buffer size, are not known yet when this is asked (the converter's log on
++	 * a real camera: the outside port's buffers are made first); the bound is the port's own format's */
++	if (port->direction == SPA_DIRECTION_OUTPUT &&
++	    (port->format.media_subtype == SPA_MEDIA_SUBTYPE_mjpg ||
++	     port->format.media_subtype == SPA_MEDIA_SUBTYPE_h264))
 +		size = SPA_MAX(size, compressed_frame_bound(port, other));
  	if (other->n_buffers > 0) {
  		min = other->n_buffers;
  	} else {
-@@ -1862,6 +1937,7 @@ static int port_set_format(void *object,
+@@ -1862,6 +1943,7 @@ static int port_set_format(void *object,
  		port->have_format = false;
  		this->setup = false;
  		this->fmt_passthrough = false;
@@ -205,7 +218,7 @@ index 42e9894..7bd28b6 100644
  		clear_buffers(this, port);
  	} else {
  		struct dir *dir = &this->dir[direction];
-@@ -1957,8 +2033,17 @@ static int port_set_format(void *object,
+@@ -1957,8 +2039,17 @@ static int port_set_format(void *object,
  			dir->format = info;
  			dir->have_format = true;
  			if (odir->have_format) {
@@ -225,7 +238,7 @@ index 42e9894..7bd28b6 100644
  			}
  		}
  		port->format = info;
-@@ -2033,11 +2118,28 @@ static int port_set_peer_enum_format(void *object,
+@@ -2033,11 +2124,28 @@ static int port_set_peer_enum_format(void *object,
  			}
  		}
  		port->peer_formats = calloc(count, sizeof(struct spa_pod *));
@@ -255,7 +268,7 @@ index 42e9894..7bd28b6 100644
  				    media_type != SPA_MEDIA_TYPE_video ||
  				    media_subtype != subtypes[i])
  					continue;
-@@ -2341,6 +2443,35 @@ static int impl_node_process(void *object)
+@@ -2341,6 +2449,35 @@ static int impl_node_process(void *object)
  			dbuf->buf->datas[0].chunk, sbuf->buf->datas[0].chunk->size,
  			sbuf->id, dbuf->id);
  

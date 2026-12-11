@@ -3,9 +3,11 @@
 // Patch 0008's frame size check (row 682): the FFmpeg video converter set up as the video adapter sets it up for a camera
 // (convert.direction input, PortConfig convert), with the same compressed format on both ports (MJPG 2592x1944 at 15, the
 // case where the frame is copied as it is). It prints:
-//   - the outside port's Buffers size before the inside port has buffers (a camera's bound is two bytes a pixel:
-//     10077696 bytes; one byte a pixel, 5038848, cannot hold a UVC camera's largest Motion-JPEG frame);
-//   - the same after the inside port was given the follower's buffers of 12000000 bytes (the follower's own bound);
+//   - the outside port's Buffers size with only the outside port's format set: the order the video adapter uses, which
+//     sets the outside port's format and lets the link allocate its buffers before it negotiates its follower (a
+//     camera's bound is two bytes a pixel: 10077696 bytes; one byte a pixel, 5038848, cannot hold a UVC camera's
+//     largest Motion-JPEG frame);
+//   - the same with both formats set, and after the inside port was given the follower's buffers of 12000000 bytes;
 //   - what reaches the outside port for a frame that fits its buffers (400000 bytes into buffers of 1000000) and for one
 //     that does not (2000000 bytes): the first must arrive whole; the second must not arrive cut.
 // Build: cc -o converter-frame-size converter-frame-size.c $(pkg-config --cflags libspa-0.2) -ldl
@@ -108,7 +110,7 @@ int main(int argc, char *argv[])
     struct spa_support support[3];
     const struct spa_handle_factory *factory = NULL;
     spa_handle_factory_enum_func_t enum_func;
-    uint32_t index = 0, before = 0, after = 0;
+    uint32_t index = 0, alone = 0, before = 0, after = 0;
     void *lib, *iface;
     int res;
     static const struct spa_dict_item items[] = { { "convert.direction", "input" } };
@@ -157,11 +159,19 @@ int main(int argc, char *argv[])
         fprintf(stderr, "PortConfig: %s\n", spa_strerror(res));
         return 2;
     }
-    // the same Motion-JPEG on both ports: the client's link sets the outside port, the adapter the inside one
+    // the same Motion-JPEG on both ports: the client's link sets the outside port and asks its buffers first, the
+    // adapter then sets the inside one
     spa_pod_builder_init(&b, buffer, sizeof(buffer));
     format = spa_format_video_mjpg_build(&b, SPA_PARAM_Format, &mj);
-    if ((res = spa_node_port_set_param(node, SPA_DIRECTION_OUTPUT, 0, SPA_PARAM_Format, 0, format)) < 0 ||
-        (res = spa_node_port_set_param(node, SPA_DIRECTION_INPUT, 0, SPA_PARAM_Format, 0, format)) < 0) {
+    if ((res = spa_node_port_set_param(node, SPA_DIRECTION_OUTPUT, 0, SPA_PARAM_Format, 0, format)) < 0) {
+        fprintf(stderr, "Format: %s\n", spa_strerror(res));
+        return 2;
+    }
+    if (buffers_size(node, &alone) < 0) {
+        fprintf(stderr, "no Buffers param on the outside port\n");
+        return 2;
+    }
+    if ((res = spa_node_port_set_param(node, SPA_DIRECTION_INPUT, 0, SPA_PARAM_Format, 0, format)) < 0) {
         fprintf(stderr, "Format: %s\n", spa_strerror(res));
         return 2;
     }
@@ -179,8 +189,8 @@ int main(int argc, char *argv[])
         fprintf(stderr, "no Buffers param on the outside port after the inside buffers\n");
         return 2;
     }
-    printf("buffers: %u bytes before the follower's buffers, %u after (two bytes a pixel %u, the follower's %u)\n",
-           before, after, W * H * 2, FOLLOWER_SIZE);
+    printf("buffers: %u bytes with only the outside port's format (the adapter's order), %u with both, %u after the "
+           "follower's buffers (two bytes a pixel %u, the follower's %u)\n", alone, before, after, W * H * 2, FOLLOWER_SIZE);
 
     // a link that allocated smaller buffers than that (the case the drop is for)
     make_buffers(outb, outp, 2, OUT_SIZE);
@@ -209,8 +219,10 @@ int main(int argc, char *argv[])
     in_io.status = SPA_STATUS_HAVE_DATA;
     in_io.buffer_id = 1;
     res = spa_node_process(node);
-    if (out_io.status == SPA_STATUS_HAVE_DATA && out_io.buffer_id < 2)
+    if (out_io.status == SPA_STATUS_HAVE_DATA && out_io.buffer_id < 2 && outb[out_io.buffer_id].c.size < 2000000)
         snprintf(large, sizeof(large), "arrived cut to %u bytes", outb[out_io.buffer_id].c.size);
+    else if (out_io.status == SPA_STATUS_HAVE_DATA && out_io.buffer_id < 2)
+        snprintf(large, sizeof(large), "arrived as %u bytes, more than the buffer holds", outb[out_io.buffer_id].c.size);
     else
         snprintf(large, sizeof(large), "not passed on (process %d, input %s)", res,
                  in_io.status == SPA_STATUS_NEED_DATA ? "taken" : "left");
