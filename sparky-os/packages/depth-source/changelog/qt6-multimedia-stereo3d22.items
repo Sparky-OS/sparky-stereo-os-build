@@ -1,0 +1,5 @@
+PipeWire: a program on Qt Multimedia's PipeWire audio backend no longer
+crashes when the session's default audio device is stored as a JSON object
+with another member in front of "name": Qt's own fix 5d5bb219c3 by Daniel
+Campos Ramos, reviewed by Tim Blechmann (QTBUG-152298, in Qt 6.12.2),
+carried with its test (patch 0056, queue row 1155).
