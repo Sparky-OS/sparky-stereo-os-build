@@ -1,0 +1,134 @@
+Description: V4L2 source: a format asked for one at a time is not lost
+ The source offers each raw format twice, with a modifier and without one
+ (2417, "v4l2: allow negotiation with modifier"). When the caller asks for one
+ format at a time, as spa_node_port_enum_params_sync() does and as the video
+ adapter enumerates its follower, the enumeration stopped after the variant with
+ the modifier and the one without it was never offered: through the adapter a
+ camera's raw modes were DMA-BUF formats only, GStreamer's device monitor gave a
+ program that lists system-memory video (Kamoso) no camera, and the mode the
+ camera holds never reached a client that takes it in memory.
+ .
+ The variant left over is kept on the port and the next call emits it first,
+ for the mode the device holds (patch 0004) and for every other raw mode.
+ Measured with tests/one-at-a-time.c on fake-v4l2.c's camera: asked all at once,
+ 8 formats (3 raw with a modifier, 3 without); one at a time, 5 (3 and 0) before
+ and 8 (3 and 3) after.
+Author: Daniel Campos Ramos
+Forwarded: no
+Last-Update: 2026-12-11
+---
+diff --git a/spa/plugins/v4l2/v4l2-source.c b/spa/plugins/v4l2/v4l2-source.c
+index ba52cab..e5f5c20 100644
+--- a/spa/plugins/v4l2/v4l2-source.c
++++ b/spa/plugins/v4l2/v4l2-source.c
+@@ -85,6 +85,10 @@ struct port {
+ 	uint32_t max_buffers;
+ 
+ 	bool next_current;
++	/* the variant of a raw format without its modifier, when the caller asked for no more
++	 * formats after the one with it: emitted first by the next call */
++	uint8_t pending[1024];
++	uint32_t pending_size;
+ 	bool next_fmtdesc;
+ 	struct v4l2_fmtdesc fmtdesc;
+ 	bool next_frmsize;
+diff --git a/spa/plugins/v4l2/v4l2-utils.c b/spa/plugins/v4l2/v4l2-utils.c
+index b8577a9..b63035c 100644
+--- a/spa/plugins/v4l2/v4l2-utils.c
++++ b/spa/plugins/v4l2/v4l2-utils.c
+@@ -694,6 +694,20 @@ static void spa_v4l2_native_size(struct spa_v4l2_device *dev,
+  * device holds is offered first, at the frame rate it holds, and a client that
+  * expresses no preference of its own gets it; the enumeration follows unchanged,
+  * so a client that asks for another mode still gets what it asked for. */
++/* Each raw format is offered twice, with a modifier and without one. A caller that asks for one
++ * format at a time (spa_node_port_enum_params_sync, as the video adapter enumerates its follower)
++ * stopped the enumeration after the first and never got the second: the variant left is kept here
++ * and the next call emits it first. */
++static void keep_pending(struct port *port, const struct spa_pod *pod)
++{
++	if (pod == NULL || SPA_POD_SIZE(pod) > sizeof(port->pending)) {
++		port->pending_size = 0;
++		return;
++	}
++	memcpy(port->pending, pod, SPA_POD_SIZE(pod));
++	port->pending_size = SPA_POD_SIZE(pod);
++}
++
+ static void
+ emit_current_format(struct impl *this, int seq, struct spa_result_node_params *result,
+ 		    const struct spa_pod *filter, bool with_modifier,
+@@ -821,8 +835,30 @@ emit_current_format(struct impl *this, int seq, struct spa_result_node_params *r
+ 		result->index = result->next++;
+ 		result->param = pod;
+ 		spa_node_emit_result(&this->hooks, seq, 0, SPA_RESULT_TYPE_NODE_PARAMS, result);
+-		if (++(*count) == num)
++		if (++(*count) == num) {
++			if (pass + 1 < passes) {
++				/* the same mode without a modifier, for the next call */
++				struct spa_pod_object *op = (struct spa_pod_object *) param;
++				const struct spa_pod_prop *p;
++				struct spa_pod_frame cf;
++
++				spa_pod_builder_init(&cb, cbuffer, sizeof(cbuffer));
++				spa_pod_builder_push_object(&cb, &cf, op->body.type, op->body.id);
++				SPA_POD_OBJECT_FOREACH(op, p) {
++					if (p->key != SPA_FORMAT_VIDEO_modifier)
++						spa_pod_builder_raw_padded(&cb, p, SPA_POD_PROP_SIZE(p));
++				}
++				pod = spa_pod_builder_pop(&cb, &cf);
++				if (filter) {
++					spa_pod_builder_init(&fb, fbuffer, sizeof(fbuffer));
++					if (spa_pod_filter(&fb, &pod, pod, filter) < 0)
++						pod = NULL;
++				}
++				if (pod != NULL)
++					keep_pending(&this->out_ports[0], pod);
++			}
+ 			break;
++		}
+ 	}
+ }
+ 
+@@ -865,6 +901,16 @@ spa_v4l2_enum_format(struct impl *this, int seq,
+ 		port->next_frmsize = true;
+ 		spa_zero(port->frmival);
+ 		port->next_current = true;
++		port->pending_size = 0;
++	}
++
++	if (port->pending_size > 0) {
++		result.index = result.next++;
++		result.param = (struct spa_pod *) port->pending;
++		spa_node_emit_result(&this->hooks, seq, 0, SPA_RESULT_TYPE_NODE_PARAMS, &result);
++		port->pending_size = 0;
++		if (++count == num)
++			goto enum_end;
+ 	}
+ 
+ 	if (filter) {
+@@ -1290,8 +1336,24 @@ do_frminterval_filter:
+ 
+ 	spa_node_emit_result(&this->hooks, seq, 0, SPA_RESULT_TYPE_NODE_PARAMS, &result);
+ 
+-	if (++count == num)
++	if (++count == num) {
++		if (with_modifier && info->media_subtype == SPA_MEDIA_SUBTYPE_raw) {
++			/* the variant without the modifier, for the next call */
++			struct spa_pod_object *op = (struct spa_pod_object *) result.param;
++			const struct spa_pod_prop *p;
++			uint8_t pbuffer[1024];
++			struct spa_pod_builder pb = SPA_POD_BUILDER_INIT(pbuffer, sizeof(pbuffer));
++			struct spa_pod_frame pf;
++
++			spa_pod_builder_push_object(&pb, &pf, op->body.type, op->body.id);
++			SPA_POD_OBJECT_FOREACH(op, p) {
++				if (p->key != SPA_FORMAT_VIDEO_modifier)
++					spa_pod_builder_raw_padded(&pb, p, SPA_POD_PROP_SIZE(p));
++			}
++			keep_pending(port, spa_pod_builder_pop(&pb, &pf));
++		}
+ 		goto enum_end;
++	}
+ 
+ 	if (with_modifier && info->media_subtype == SPA_MEDIA_SUBTYPE_raw) {
+ 		struct spa_pod_object *op = (struct spa_pod_object *) result.param;

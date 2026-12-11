@@ -573,6 +573,7 @@ QStringList Sparky::Camera::useLines(const CameraInfo &camera)
         bool direct = false;
         bool formatsKnown = false;
         QStringList takes;
+        QString negotiated;
     };
     QList<User> users;
     QSet<qint64> pids;
@@ -582,11 +583,11 @@ QStringList Sparky::Camera::useLines(const CameraInfo &camera)
             continue; // the page's own preview
         }
         pids.insert(u.pid);
-        users.append({u.program, false, u.formatsKnown, u.takes});
+        users.append({u.program, false, u.formatsKnown, u.takes, u.negotiated});
     }
     for (const DirectUser &d : directUsers(camera.node.v4l2Path)) {
         if (!pids.contains(d.pid)) {
-            users.append({d.program, true, false, {}});
+            users.append({d.program, true, false, {}, {}});
         }
     }
     if (users.isEmpty()) {
@@ -606,8 +607,17 @@ QStringList Sparky::Camera::useLines(const CameraInfo &camera)
     }
     QStringList lines;
     for (const User &u : std::as_const(users)) {
+        // PipeWire's converter decodes the camera's compressed mode for a program that takes uncompressed video (row 682)
+        const bool decoded = now && !u.direct && u.negotiated == QLatin1String("raw") && !spaSubtype(now->fourcc).isEmpty();
+        // the camera was made without the converter: a program that takes only uncompressed video cannot follow a compressed mode
+        const QString noConverter = !camera.node.converterError.isEmpty() && session && !spaSubtype(session->fourcc).isEmpty()
+                && u.formatsKnown && !takesMode(u.takes, *session)
+            ? QLatin1Char(' ') + i18n("The converter that would decode the camera's mode for it did not start; WirePlumber's log says why.")
+            : QString();
         if (!now) {
             lines << i18n("%1 is in use by %2.", name, u.program);
+        } else if (decoded && (!session || sameMode(*now, *session))) {
+            lines << i18n("%1 is in use by %2 at %3, decoded for it into uncompressed video.", name, u.program, modeWords(*now));
         } else if (!session || sameMode(*now, *session)) {
             lines << i18n("%1 is in use by %2 at %3.", name, u.program, modeWords(*now));
         } else if (u.direct) {
@@ -615,7 +625,8 @@ QStringList Sparky::Camera::useLines(const CameraInfo &camera)
                           modeWords(*now), modeWords(*session));
         } else if (u.formatsKnown && !takesMode(u.takes, *session)) {
             lines << i18n("%1 is in use by %2 at %3, not at the mode set for it, %4: the program takes only %5.", name, u.program, modeWords(*now),
-                          modeWords(*session), takesWords(u.takes));
+                          modeWords(*session), takesWords(u.takes))
+                    + noConverter;
         } else if (u.formatsKnown) {
             lines << i18n("%1 is in use by %2 at %3, not at the mode set for it, %4: the program asked for a mode of its own.", name, u.program,
                           modeWords(*now), modeWords(*session));

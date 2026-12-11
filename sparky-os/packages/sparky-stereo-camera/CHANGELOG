@@ -1,3 +1,8 @@
+sparky-stereo-camera 0.1.7 (2026-12-11)
+  * Cameras are made through PipeWire's video adapter with its FFmpeg converter (row 682): a program that takes only uncompressed video gets the camera's mode decoded for it, a program that takes the camera's own format gets it as the camera sends it. The WirePlumber hook runs beside WirePlumber's own V4L2 node hook, never in its place: when it cannot load, or the adapter or its converter cannot be made, the camera is made as before, with the reason on its node.
+  * The page says when a program's picture is decoded for it, and when the converter did not start, with WirePlumber's log holding the reason; ten languages.
+  * The hook's script is named monitors/sparky-stereo-camera/create-node.lua, as WirePlumber names its monitor hooks: named otherwise, WirePlumber's own component rules ordered it both before and after the event source and WirePlumber did not start.
+
 sparky-stereo-camera 0.1.6 (2026-12-11)
   * The close watch follows a camera that was unplugged and plugged in again (row 682): the ended watch of the old device node is forgotten (IN_IGNORED) and the next pass watches the new node, so a program that opened the replugged camera itself no longer leaves its own mode on it. The watch is its own class with a unit test. Built from 0.1.4; 0.1.5 was a held build that was never released.
 

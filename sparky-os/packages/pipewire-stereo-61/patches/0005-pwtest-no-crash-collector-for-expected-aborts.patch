@@ -1,0 +1,24 @@
+Description: pwtest: a core limit of 1, so expected aborts reach no crash collector
+ pwtest sets RLIMIT_CORE to 0 before it runs the tests, two of which abort on
+ purpose (PWTEST_ARG_SIGNAL, SIGABRT in test/test-spa-utils.c). With a pipe in
+ core_pattern (systemd-coredump) a limit of 0 does not stop the kernel from
+ starting the collector, which keeps a record of each abort on the build host.
+ A limit of 1 is the kernel's own value for "no core and no collector"
+ (fs/coredump.c: "we use cprm.limit of 1 here as a special value"). The tests
+ and their results are unchanged.
+Author: Daniel Campos Ramos
+Origin: vendor, row 682 of Sparky Stereo OS
+Forwarded: no
+Last-Update: 2026-12-11
+
+--- a/test/pwtest.c
++++ b/test/pwtest.c
+@@ -1434,7 +1434,7 @@
+ 		list_tests(ctx);
+ 		break;
+ 	case MODE_TEST:
+-		setrlimit(RLIMIT_CORE, &((struct rlimit){0, 0}));
++		setrlimit(RLIMIT_CORE, &((struct rlimit){1, 1}));
+ 		signal(SIGTERM, sigterm_handler);
+ 		signal(SIGINT, sigterm_handler);
+ 		r = run_tests(ctx);

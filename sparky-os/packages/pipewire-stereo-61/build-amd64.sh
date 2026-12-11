@@ -32,6 +32,10 @@ fi
 if [ -n "${SOURCE_INPUT:-}" ]; then
 	extra+=(--mount "type=bind,src=$(cd "$SOURCE_INPUT" && pwd -P),dst=/source-input,readonly"); inner_env+=(SOURCE_INPUT=/source-input)
 fi
+# SPARKY_EDITION_REPO: the edition's published tree, for the FFmpeg the converter links (edition-sources.sh)
+if [ -n "${SPARKY_EDITION_REPO:-}" ]; then
+	extra+=(--mount "type=bind,src=$(cd "$SPARKY_EDITION_REPO" && pwd -P),dst=/repo,readonly")
+fi
 sparky_provenance_init "$IMAGE"
 printf '%s\n' "$SOURCE_DATE_EPOCH" >"$WORK/source-date-epoch.txt"
 docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
@@ -47,6 +51,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 	trap "chown -R \"$OWNER\" /work" EXIT
 	export DEBIAN_FRONTEND=noninteractive
 	sh /run/https-only-apt.sh
+	sh /toolkit/packages/pipewire-stereo-61/edition-sources.sh
 	sed -i "s/^Types: deb\$/Types: deb deb-src/" /etc/apt/sources.list.d/debian.sources
 	apt-get -qq update --error-on=any
 	# devscripts: lean.debian_prepare writes its changelog entry with dch; it also adds the Lean Code checks own build
@@ -56,6 +61,11 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 		{ tail -20 /work/tools.log; exit 1; }
 	apt-get -y --no-install-recommends build-dep "pipewire=$DEBIAN_VERSION" >/work/build-dep.log 2>&1 ||
 		{ tail -40 /work/build-dep.log; exit 1; }
+	# the FFmpeg the converter links: the development packages of the edition (edition-sources.sh), not in the build-dep of Debian
+	if [ -d /repo/dists ]; then
+		apt-get -y --no-install-recommends install libavcodec-dev libavfilter-dev libavutil-dev libswscale-dev >>/work/build-dep.log 2>&1 ||
+			{ tail -40 /work/build-dep.log; exit 1; }
+	fi
 	dpkg-query -W -f="\${Package}\t\${Version}\t\${Architecture}\n" >/work/build-environment.tsv
 	id -u builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 	mkdir -p /work/out /work/link-scratch
@@ -64,7 +74,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 	runuser -u builder -- env OUT=/work/out SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch \
 		$INNER_ENV bash /toolkit/packages/pipewire-stereo-61/build.sh >/work/build.log 2>&1 || { tail -60 /work/build.log; exit 1; }
 	rm -rf /work/out/source /work/link-scratch' || status=$?
-[ -z "${SPARKY_CONTAINER_IDS:-}" ] || docker inspect --format '{{.Id}} {{.Name}}' "$name" >>"$SPARKY_CONTAINER_IDS"
+[ -z "${SPARKY_CONTAINER_IDS:-}" ] || docker inspect --format '{{.Id}}' "$name" >>"$SPARKY_CONTAINER_IDS"
 docker rm "$name" >/dev/null
 [ "${status:-0}" = 0 ] || { echo "the build failed (exit $status): $WORK/build.log" >&2; exit 1; }
 echo "pipewire $LC_VERSION amd64: $(ls "$WORK/out"/*.deb | wc -l) packages in $WORK/out"

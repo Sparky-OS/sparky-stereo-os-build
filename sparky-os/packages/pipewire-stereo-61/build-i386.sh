@@ -35,11 +35,12 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g --p
 	--mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$WORK,dst=/work" \
 	--mount "type=bind,src=$AMD64,dst=/src,readonly" --mount "type=bind,src=$PREV,dst=/prev,readonly" \
 	--mount "type=bind,src=$HERE/../..,dst=/toolkit,readonly" --mount "type=bind,src=$HERE,dst=/tools,readonly" \
+	${SPARKY_EDITION_REPO:+--mount "type=bind,src=$SPARKY_EDITION_REPO,dst=/repo,readonly"} \
 	--mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
 	--mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
-	"$IMAGE" bash -c 'trap "chown -R \"$OWNER\" /work" EXIT; sh /run/https-only-apt.sh && bash /tools/build-i386-in-container.sh' \
+	"$IMAGE" bash -c 'trap "chown -R \"$OWNER\" /work" EXIT; sh /run/https-only-apt.sh && sh /tools/edition-sources.sh && bash /tools/build-i386-in-container.sh' \
 	>"$WORK/container.log" 2>&1 || status=$?
-[ -z "${SPARKY_CONTAINER_IDS:-}" ] || docker inspect --format '{{.Id}} {{.Name}}' "$name" >>"$SPARKY_CONTAINER_IDS"
+[ -z "${SPARKY_CONTAINER_IDS:-}" ] || docker inspect --format '{{.Id}}' "$name" >>"$SPARKY_CONTAINER_IDS"
 docker rm "$name" >/dev/null
 [ "$status" = 0 ] || { tail -40 "$WORK/container.log"; echo "the build failed (exit $status): $WORK/container.log, $WORK/build.log" >&2; exit 1; }
 python3 "$HERE/check-twins.py" "$AMD64" "$WORK"
