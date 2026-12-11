@@ -1,0 +1,57 @@
+Description: kscreen-doctor: the colorIntensity verb and line
+ Row 687: output.NAME.colorIntensity.PERCENT (0 to 200, 100 as the colours
+ are) for an output with the capability, and the line Color intensity: N%
+ in the output list.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687
+Forwarded: not-needed
+Last-Update: 2026-12-11
+---
+diff -ruN a/src/doctor/doctor.cpp b/src/doctor/doctor.cpp
+--- a/src/doctor/doctor.cpp
++++ b/src/doctor/doctor.cpp
+@@ -700,6 +700,22 @@
+                     }
+                     output->setTransmissionSize(size);
+                     m_changed = true;
++                } else if (ops.count() == 4 && subcmd == "colorIntensity") {
++                    // row 687: how intense the output's colours are, in percent: 100 as they are, 0 grey, up to 200
++                    bool ok = false;
++                    const uint percent = ops[3].toUInt(&ok);
++                    if (!ok || percent > 200) {
++                        qCWarning(KSCREEN_DOCTOR) << "Wrong input: Allowed range for the colour intensity is 0 to 200 (percent)";
++                        qApp->exit(9);
++                        return;
++                    }
++                    if (!(output->capabilities() & Output::Capability::ColorIntensity)) {
++                        qCWarning(KSCREEN_DOCTOR) << "Output" << output->name() << "cannot change how intense its colours are";
++                        qApp->exit(9);
++                        return;
++                    }
++                    output->setColorIntensity(percent / 100.0);
++                    m_changed = true;
+                 } else if (ops.count() == 4 && subcmd == "automaticMode") {
+                     if (ops[3] != "enable" && ops[3] != "disable") {
+                         qCWarning(KSCREEN_DOCTOR) << "Invalid input: Only 'enable' and 'disable' are allowed";
+@@ -1012,6 +1028,9 @@
+         } else {
+             cout << cr << "incapable" << endl;
+         }
++        if (output->capabilities() & Output::Capability::ColorIntensity) {
++            cout << yellow << "\tColor intensity: " << cr << std::round(output->colorIntensity() * 100) << "%" << endl;
++        }
+         cout << yellow << "\tBrightness control: ";
+         if (output->capabilities() & Output::Capability::BrightnessControl) {
+             cout << cr << "supported, set to " << std::round(output->brightness() * 100) << "%"
+diff -ruN a/src/doctor/main.cpp b/src/doctor/main.cpp
+--- a/src/doctor/main.cpp
++++ b/src/doctor/main.cpp
+@@ -65,6 +65,8 @@
+         "   $ kscreen-doctor output.HDMI-2.iccprofile.\"/path/to/profile.icc\"\n"
+         "\n   Set color profile source for SDR mode (possible values: sRGB, ICC, EDID)\n"
+         "   $ kscreen-doctor output.HDMI-2.colorProfileSource.ICC\n"
++        "\n   Set how intense the colours are, in percent (100 as they are, 0 grey, up to 200)\n"
++        "   $ kscreen-doctor output.HDMI-2.colorIntensity.120\n"
+         "\n   Set ICC profile path for HDR mode\n"
+         "   $ kscreen-doctor output.HDMI-2.hdrIccProfile.\"/path/to/profile.icc\"\n"
+         "\n   Set color profile source for HDR mode (possible values: ICC, EDID)\n"
