@@ -151,7 +151,9 @@ routes results the same way; nothing filed there yet.
 - Patch 0007: the adapter reads the follower's formats again before a client negotiates and gives the converter the list
   only when it changed (the same list again announced new formats without end).
 - Patch 0008: the converter offers the held mode first, as it is when compressed, then converted; the same format on both
-  sides is copied into buffers the link allocates; converted formats carry no modifier.
+  sides is copied into buffers the link allocates; converted formats carry no modifier; once the follower's formats are
+  known the list ends after them, with no raw format of any size (a link tries a client's preferred values first, and a
+  GStreamer size range prefers 1x1: Kamoso was given RGBA 1x1).
 - `tests/converter-red-green.sh STOCK_V4L2 PATCHED_V4L2 STOCK_VIDEOCONVERT PATCHED_VIDEOCONVERT WORK [SPA_INCLUDE]` runs
   `one-at-a-time.c` (0006) and `converter-held-format.c` (0008) on plugins built with and without the patches; red on
   the stock plugins, green on the patched ones (the plugins come from the rig's `pw-plugin-build.sh`).
