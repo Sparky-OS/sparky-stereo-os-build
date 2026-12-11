@@ -14,7 +14,7 @@ deb() {
     local name=$1 version=$2 arch=$3 dir
     dir=$(mktemp -d "$work/pkg.XXXX")
     mkdir -p "$dir/DEBIAN"
-    printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>\nDescription: selection fixture\n' \
+    printf 'Package: %s\nVersion: %s\nArchitecture: %s\nMaintainer: selection fixture <fixture@example.invalid>\nDescription: selection fixture\n' \
         "$name" "$version" "$arch" >"$dir/DEBIAN/control"
     dpkg-deb --root-owner-group --build "$dir" "$work/input/${name}_${version}_${arch}.deb" >/dev/null
 }
