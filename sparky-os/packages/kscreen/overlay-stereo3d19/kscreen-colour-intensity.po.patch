@@ -1,0 +1,253 @@
+Description: po: Color intensity and Stretch sRGB colors in nine languages
+ Row 687: the row's label (KDE's own words for "sRGB color intensity"
+ without "sRGB"), its percentage, its tooltip, and the new label and tooltip
+ of KWin's sRGB setting, in pl, pt_BR, fr, de, es, ja, ko, zh_CN and zh_TW
+ (carried as the recipe's .po.patch).
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687
+Forwarded: not-needed
+Last-Update: 2026-12-11
+---
+diff -ruN a/po/de/kcm_kscreen.po b/po/de/kcm_kscreen.po
+--- a/po/de/kcm_kscreen.po
++++ b/po/de/kcm_kscreen.po
+@@ -1377,3 +1377,23 @@
+ msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
+ msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
+ msgstr "%1 × %2 (%3:%4, in 3D %5 × %6 pro Auge)"
++
++msgctxt "@label"
++msgid "Color intensity:"
++msgstr "Farbintensität:"
++
++msgctxt "Color intensity expressed in percentage form"
++msgid "%1%"
++msgstr "%1 %"
++
++msgctxt "@info:tooltip"
++msgid "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance."
++msgstr "Wie intensiv die Farben von allem auf diesem Bildschirm sind: bei 100 % werden sie so gezeigt, wie sie sind, bei 0 % in Grau, und über 100 % sind sie lebhafter. Helligkeit und Farbton bleiben gleich. Grafiktreiber nennen dies „Digital Vibrance“."
++
++msgctxt "@label how far sRGB content is stretched towards the screen's own colors"
++msgid "Stretch sRGB colors:"
++msgstr "sRGB-Farben erweitern:"
++
++msgctxt "@info:tooltip"
++msgid "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed."
++msgstr "Erweitert die Farben von sRGB-Inhalten in Richtung der Farben, die dieser Bildschirm zeigen kann: bei 0 % werden sie genau gezeigt, bei 100 % nutzen sie alle Farben des Bildschirms. Andere Inhalte bleiben unverändert."
+diff -ruN a/po/es/kcm_kscreen.po b/po/es/kcm_kscreen.po
+--- a/po/es/kcm_kscreen.po
++++ b/po/es/kcm_kscreen.po
+@@ -1272,3 +1272,23 @@
+ msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
+ msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
+ msgstr "%1 × %2 (%3:%4, en 3D %5 × %6 por ojo)"
++
++msgctxt "@label"
++msgid "Color intensity:"
++msgstr "Intensidad de color:"
++
++msgctxt "Color intensity expressed in percentage form"
++msgid "%1%"
++msgstr "%1 %"
++
++msgctxt "@info:tooltip"
++msgid "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance."
++msgstr "Qué tan intensos son los colores de todo lo que muestra esta pantalla: al 100 % se ven como son, al 0 % en gris y por encima del 100 % son más vivos. La luminosidad y el tono no cambian. Los controladores gráficos lo llaman «digital vibrance»."
++
++msgctxt "@label how far sRGB content is stretched towards the screen's own colors"
++msgid "Stretch sRGB colors:"
++msgstr "Expandir los colores sRGB:"
++
++msgctxt "@info:tooltip"
++msgid "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed."
++msgstr "Expande los colores del contenido sRGB hacia los colores que esta pantalla puede mostrar: al 0 % se muestran con precisión, al 100 % usan todos los colores de la pantalla. El resto del contenido no cambia."
+diff -ruN a/po/fr/kcm_kscreen.po b/po/fr/kcm_kscreen.po
+--- a/po/fr/kcm_kscreen.po
++++ b/po/fr/kcm_kscreen.po
+@@ -1527,3 +1527,23 @@
+ msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
+ msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
+ msgstr "%1 × %2 (%3:%4, en 3D %5 × %6 par œil)"
++
++msgctxt "@label"
++msgid "Color intensity:"
++msgstr "Intensité des couleurs :"
++
++msgctxt "Color intensity expressed in percentage form"
++msgid "%1%"
++msgstr "%1 %"
++
++msgctxt "@info:tooltip"
++msgid "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance."
++msgstr "L'intensité des couleurs de tout ce qu'affiche cet écran : à 100 % elles sont affichées telles quelles, à 0 % en gris, et au-delà de 100 % elles sont plus vives. La luminosité et la teinte ne changent pas. Les pilotes graphiques appellent ce réglage « digital vibrance »."
++
++msgctxt "@label how far sRGB content is stretched towards the screen's own colors"
++msgid "Stretch sRGB colors:"
++msgstr "Étendre les couleurs sRVB :"
++
++msgctxt "@info:tooltip"
++msgid "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed."
++msgstr "Étend les couleurs des contenus « sRGB » vers les couleurs que cet écran peut afficher : à 0 % elles sont affichées fidèlement, à 100 % elles utilisent toutes les couleurs de l'écran. Les autres contenus ne changent pas."
+diff -ruN a/po/ja/kcm_kscreen.po b/po/ja/kcm_kscreen.po
+--- a/po/ja/kcm_kscreen.po
++++ b/po/ja/kcm_kscreen.po
+@@ -1260,3 +1260,23 @@
+ msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
+ msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
+ msgstr "%1 × %2 (%3:%4、3D では片目あたり %5 × %6)"
++
++msgctxt "@label"
++msgid "Color intensity:"
++msgstr "彩度:"
++
++msgctxt "Color intensity expressed in percentage form"
++msgid "%1%"
++msgstr "%1%"
++
++msgctxt "@info:tooltip"
++msgid "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance."
++msgstr "この画面に表示されるすべての色の鮮やかさです。100% ではそのままの色、0% ではグレー、100% を超えるとより鮮やかになります。明るさと色相は変わりません。グラフィックドライバーではこれを「デジタル バイブランス」(digital vibrance) と呼びます。"
++
++msgctxt "@label how far sRGB content is stretched towards the screen's own colors"
++msgid "Stretch sRGB colors:"
++msgstr "sRGB の色を広げる:"
++
++msgctxt "@info:tooltip"
++msgid "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed."
++msgstr "sRGB コンテンツの色を、この画面が表示できる色の範囲まで広げます。0% では正確に表示され、100% では画面のすべての色を使います。その他のコンテンツは変わりません。"
+diff -ruN a/po/ko/kcm_kscreen.po b/po/ko/kcm_kscreen.po
+--- a/po/ko/kcm_kscreen.po
++++ b/po/ko/kcm_kscreen.po
+@@ -1465,3 +1465,23 @@
+ msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
+ msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
+ msgstr "%1 × %2 (%3:%4, 3D에서는 한쪽 눈당 %5 × %6)"
++
++msgctxt "@label"
++msgid "Color intensity:"
++msgstr "색상 강도:"
++
++msgctxt "Color intensity expressed in percentage form"
++msgid "%1%"
++msgstr "%1%"
++
++msgctxt "@info:tooltip"
++msgid "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance."
++msgstr "이 화면에 표시되는 모든 것의 색상 강도입니다. 100%에서는 원래 색상 그대로, 0%에서는 회색으로 표시되며, 100%를 넘으면 더 선명해집니다. 밝기와 색조는 그대로 유지됩니다. 그래픽 드라이버에서는 이를 \"디지털 바이브런스\"(digital vibrance)라고 부릅니다."
++
++msgctxt "@label how far sRGB content is stretched towards the screen's own colors"
++msgid "Stretch sRGB colors:"
++msgstr "sRGB 색상 확장:"
++
++msgctxt "@info:tooltip"
++msgid "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed."
++msgstr "sRGB 콘텐츠의 색상을 이 화면이 표시할 수 있는 색상 쪽으로 확장합니다. 0%에서는 정확하게 표시되고, 100%에서는 화면의 모든 색상을 사용합니다. 다른 콘텐츠는 바뀌지 않습니다."
+diff -ruN a/po/pl/kcm_kscreen.po b/po/pl/kcm_kscreen.po
+--- a/po/pl/kcm_kscreen.po
++++ b/po/pl/kcm_kscreen.po
+@@ -1511,3 +1511,23 @@
+ msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
+ msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
+ msgstr "%1 × %2 (%3:%4, w 3D %5 × %6 na oko)"
++
++msgctxt "@label"
++msgid "Color intensity:"
++msgstr "Natężenie barwy:"
++
++msgctxt "Color intensity expressed in percentage form"
++msgid "%1%"
++msgstr "%1%"
++
++msgctxt "@info:tooltip"
++msgid "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance."
++msgstr "Jak intensywne są barwy wszystkiego na tym ekranie: przy 100% są pokazywane takie, jakie są, przy 0% w szarości, a powyżej 100% są żywsze. Jasność i odcień się nie zmieniają. Sterowniki graficzne nazywają to „digital vibrance”."
++
++msgctxt "@label how far sRGB content is stretched towards the screen's own colors"
++msgid "Stretch sRGB colors:"
++msgstr "Rozciągnij barwy sRGB:"
++
++msgctxt "@info:tooltip"
++msgid "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed."
++msgstr "Rozciąga barwy treści sRGB w stronę barw, które ten ekran potrafi pokazać: przy 0% są pokazywane wiernie, przy 100% wykorzystują wszystkie barwy ekranu. Inne treści się nie zmieniają."
+diff -ruN a/po/pt_BR/kcm_kscreen.po b/po/pt_BR/kcm_kscreen.po
+--- a/po/pt_BR/kcm_kscreen.po
++++ b/po/pt_BR/kcm_kscreen.po
+@@ -1359,3 +1359,23 @@
+ msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
+ msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
+ msgstr "%1 × %2 (%3:%4, em 3D %5 × %6 por olho)"
++
++msgctxt "@label"
++msgid "Color intensity:"
++msgstr "Intensidade de cor:"
++
++msgctxt "Color intensity expressed in percentage form"
++msgid "%1%"
++msgstr "%1%"
++
++msgctxt "@info:tooltip"
++msgid "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance."
++msgstr "Quão intensas são as cores de tudo nesta tela: em 100% elas aparecem como são, em 0% em cinza, e acima de 100% ficam mais vivas. A luminosidade e o matiz não mudam. Os drivers de vídeo chamam isto de \"digital vibrance\"."
++
++msgctxt "@label how far sRGB content is stretched towards the screen's own colors"
++msgid "Stretch sRGB colors:"
++msgstr "Expandir cores sRGB:"
++
++msgctxt "@info:tooltip"
++msgid "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed."
++msgstr "Expande as cores do conteúdo sRGB em direção às cores que esta tela consegue mostrar: em 0% elas aparecem com precisão, em 100% usam todas as cores da tela. Outros conteúdos não mudam."
+diff -ruN a/po/zh_CN/kcm_kscreen.po b/po/zh_CN/kcm_kscreen.po
+--- a/po/zh_CN/kcm_kscreen.po
++++ b/po/zh_CN/kcm_kscreen.po
+@@ -1232,3 +1232,23 @@
+ msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
+ msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
+ msgstr "%1 × %2 (%3:%4，3D 下每只眼 %5 × %6)"
++
++msgctxt "@label"
++msgid "Color intensity:"
++msgstr "色彩鲜艳度："
++
++msgctxt "Color intensity expressed in percentage form"
++msgid "%1%"
++msgstr "%1%"
++
++msgctxt "@info:tooltip"
++msgid "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance."
++msgstr "此屏幕上所有内容的色彩鲜艳程度：100% 时按原样显示，0% 时显示为灰色，高于 100% 时更加鲜艳。亮度和色相保持不变。显卡驱动将此称为“digital vibrance”。"
++
++msgctxt "@label how far sRGB content is stretched towards the screen's own colors"
++msgid "Stretch sRGB colors:"
++msgstr "扩展 sRGB 色彩："
++
++msgctxt "@info:tooltip"
++msgid "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed."
++msgstr "将 sRGB 内容的色彩向此屏幕能够显示的色彩扩展：0% 时准确显示，100% 时使用屏幕的全部色彩。其他内容不受影响。"
+diff -ruN a/po/zh_TW/kcm_kscreen.po b/po/zh_TW/kcm_kscreen.po
+--- a/po/zh_TW/kcm_kscreen.po
++++ b/po/zh_TW/kcm_kscreen.po
+@@ -1331,3 +1331,23 @@
+ msgctxt "@item:inlistbox a size shown in 2D or as two eyes side by side: width x height (aspect ratio), and each eye in 3D"
+ msgid "%1 × %2 (%3:%4, in 3D %5 × %6 per eye)"
+ msgstr "%1 × %2 (%3:%4，3D 下每隻眼 %5 × %6)"
++
++msgctxt "@label"
++msgid "Color intensity:"
++msgstr "色彩強度："
++
++msgctxt "Color intensity expressed in percentage form"
++msgid "%1%"
++msgstr "%1%"
++
++msgctxt "@info:tooltip"
++msgid "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance."
++msgstr "此螢幕上所有內容的色彩強度：100% 時按原樣顯示，0% 時顯示為灰色，高於 100% 時更加鮮豔。亮度與色相保持不變。顯示卡驅動程式將此稱為「digital vibrance」。"
++
++msgctxt "@label how far sRGB content is stretched towards the screen's own colors"
++msgid "Stretch sRGB colors:"
++msgstr "擴展 sRGB 色彩："
++
++msgctxt "@info:tooltip"
++msgid "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed."
++msgstr "將 sRGB 內容的色彩朝此螢幕能夠顯示的色彩擴展：0% 時準確顯示，100% 時使用螢幕的全部色彩。其他內容不受影響。"

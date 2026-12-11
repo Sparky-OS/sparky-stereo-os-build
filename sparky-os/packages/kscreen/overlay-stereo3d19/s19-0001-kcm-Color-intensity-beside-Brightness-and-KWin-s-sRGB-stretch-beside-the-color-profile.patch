@@ -1,0 +1,320 @@
+Description: kcm: Color intensity beside Brightness, KWin's sRGB stretch beside the color profile
+ Row 687: every screen whose compositor applies it (libkscreen's
+ ColorIntensity capability) gets a Color intensity row below Brightness:
+ a slider from 0 to 200 % in steps of 10, a spin box in steps of 5, 100 %
+ the picture as it is, and a tooltip that names the graphics drivers' word,
+ digital vibrance, once. KWin's own setting that stretches sRGB content
+ towards the screen's gamut (sdrGamutWideness, upstream's "sRGB color
+ intensity") stays, shown where it does something, beside the color
+ profile, as "Stretch sRGB colors" with a tooltip that says what it does;
+ only one control is called intensity. The value is saved with the
+ configuration and, like the sRGB setting, needs no revert countdown.
+ HAVE_KSCREEN_COLOR_INTENSITY is checked at configure time.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687
+Forwarded: not-needed
+Last-Update: 2026-12-11
+---
+diff -ruN a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -120,6 +120,14 @@
+     return output.automaticMode() || output.transmissionSize().isEmpty() || (output.capabilities() & KScreen::Output::Capability::TransmissionSize);
+ }
+ " HAVE_KSCREEN_TRANSMISSION_SIZE)
++check_cxx_source_compiles("
++#include <KScreen/Output>
++int main()
++{
++    KScreen::Output output;
++    return output.colorIntensity() != 1.0 || (output.capabilities() & KScreen::Output::Capability::ColorIntensity);
++}
++" HAVE_KSCREEN_COLOR_INTENSITY)
+ cmake_pop_check_state()
+ option(REQUIRE_KSCREEN_INTERLACED "Require the interlaced mode API" OFF)
+ if(REQUIRE_KSCREEN_INTERLACED AND NOT HAVE_KSCREEN_INTERLACED)
+@@ -129,6 +137,7 @@
+ add_feature_info(Stereo HAVE_KSCREEN_STEREO "Stereo output settings from libkscreen")
+ add_feature_info(StereoDepth HAVE_KSCREEN_STEREO_DEPTH "Every HDMI 1.4a 3D structure, the side by side (full) timing and the stereo depth settings from libkscreen")
+ add_feature_info(StereoGlasses HAVE_KSCREEN_STEREO_GLASSES "The USB-C 3D glasses setting from libkscreen")
++add_feature_info(ColorIntensity HAVE_KSCREEN_COLOR_INTENSITY "How intense each screen's colours are, from libkscreen")
+ add_feature_info(TransmissionSize HAVE_KSCREEN_TRANSMISSION_SIZE "A phone's or headset's screen: automatic mode and the transmission resolution from libkscreen")
+ add_feature_info(StereoSwapEyes HAVE_KSCREEN_STEREO_SWAP_EYES "The per-output eye swap from libkscreen")
+ add_feature_info(StereoSequentialDisplayPort HAVE_KSCREEN_STEREO_SEQUENTIAL_DISPLAYPORT "DisplayPort's frame sequential stereo modes from libkscreen")
+diff -ruN a/config-stereo.h.cmake b/config-stereo.h.cmake
+--- a/config-stereo.h.cmake
++++ b/config-stereo.h.cmake
+@@ -5,3 +5,4 @@
+ #cmakedefine01 HAVE_KSCREEN_STEREO_SWAP_EYES
+ #cmakedefine01 HAVE_KSCREEN_STEREO_SEQUENTIAL_DISPLAYPORT
+ #cmakedefine01 HAVE_KSCREEN_INTERLACED
++#cmakedefine01 HAVE_KSCREEN_COLOR_INTENSITY
+diff -ruN a/kcm/config_handler.cpp b/kcm/config_handler.cpp
+--- a/kcm/config_handler.cpp
++++ b/kcm/config_handler.cpp
+@@ -201,6 +201,10 @@
+ #if HAVE_KSCREEN_STEREO_SWAP_EYES
+                     || output->stereoSwapEyes() != config->stereoSwapEyes()
+ #endif
++#if HAVE_KSCREEN_COLOR_INTENSITY
++                    // a picture setting, like the sRGB gamut: saved, never put through the revert countdown
++                    || (isSaveCheck && output->colorIntensity() != config->colorIntensity())
++#endif
+                     || output->customModes() != config->customModes()
+                     || output->abmLevel() != config->abmLevel()) {
+                         return true;
+diff -ruN a/kcm/kcm.cpp b/kcm/kcm.cpp
+--- a/kcm/kcm.cpp
++++ b/kcm/kcm.cpp
+@@ -305,6 +305,11 @@
+     return HAVE_KSCREEN_TRANSMISSION_SIZE;
+ }
+ 
++bool KCMKScreen::colorIntensitySupported() const
++{
++    return HAVE_KSCREEN_COLOR_INTENSITY;
++}
++
+ bool KCMKScreen::stereoSwapEyesSupported() const
+ {
+     return HAVE_KSCREEN_STEREO_SWAP_EYES;
+diff -ruN a/kcm/kcm.h b/kcm/kcm.h
+--- a/kcm/kcm.h
++++ b/kcm/kcm.h
+@@ -45,6 +45,7 @@
+     Q_PROPERTY(bool stereoDepthSupported READ stereoDepthSupported CONSTANT)
+     Q_PROPERTY(bool stereoGlassesSupported READ stereoGlassesSupported CONSTANT)
+     Q_PROPERTY(bool transmissionSizeSupported READ transmissionSizeSupported CONSTANT)
++    Q_PROPERTY(bool colorIntensitySupported READ colorIntensitySupported CONSTANT)
+     Q_PROPERTY(bool stereoSwapEyesSupported READ stereoSwapEyesSupported CONSTANT)
+     Q_PROPERTY(ScreenContents *screenContents READ screenContents CONSTANT)
+     Q_PROPERTY(ViewOptions *viewOptions READ viewOptions CONSTANT)
+@@ -95,6 +96,7 @@
+     bool stereoDepthSupported() const;
+     bool stereoGlassesSupported() const;
+     bool transmissionSizeSupported() const;
++    bool colorIntensitySupported() const;
+     bool stereoSwapEyesSupported() const;
+ 
+     ScreenContents *screenContents() const;
+diff -ruN a/kcm/output_model.cpp b/kcm/output_model.cpp
+--- a/kcm/output_model.cpp
++++ b/kcm/output_model.cpp
+@@ -410,6 +410,10 @@
+         return at < 0 ? -1 : at + 1;
+     }
+ #endif
++#if HAVE_KSCREEN_COLOR_INTENSITY
++    case ColorIntensityRole:
++        return output->colorIntensity();
++#endif
+ #if HAVE_KSCREEN_STEREO_SWAP_EYES
+     case StereoSwapEyesRole:
+         return output->stereoSwapEyes();
+@@ -781,6 +785,12 @@
+         Q_EMIT dataChanged(index, index, {role});
+         return true;
+ #endif
++#if HAVE_KSCREEN_COLOR_INTENSITY
++    case ColorIntensityRole:
++        output.ptr->setColorIntensity(std::clamp(value.toDouble(), 0.0, 2.0));
++        Q_EMIT dataChanged(index, index, {role});
++        return true;
++#endif
+ #if HAVE_KSCREEN_STEREO
+     case AnaglyphRole:
+         output.ptr->setAnaglyph(value.toBool());
+@@ -900,6 +910,9 @@
+     roles[TransmissionSizesRole] = "transmissionSizes";
+     roles[TransmissionSizeIndexRole] = "transmissionSizeIndex";
+ #endif
++#if HAVE_KSCREEN_COLOR_INTENSITY
++    roles[ColorIntensityRole] = "colorIntensity";
++#endif
+ #if HAVE_KSCREEN_STEREO_SWAP_EYES
+     roles[StereoSwapEyesRole] = "stereoSwapEyes";
+     roles[StereoModesRole] = "stereoModes";
+diff -ruN a/kcm/output_model.h b/kcm/output_model.h
+--- a/kcm/output_model.h
++++ b/kcm/output_model.h
+@@ -88,6 +88,10 @@
+         TransmissionSizesRole,
+         TransmissionSizeIndexRole,
+ #endif
++#if HAVE_KSCREEN_COLOR_INTENSITY
++        /** How intense the output's colours are: 1 as they are, 0 grey, up to 2 (row 687). */
++        ColorIntensityRole,
++#endif
+ #if HAVE_KSCREEN_STEREO_SWAP_EYES
+         /** The output exchanges its eyes in every 3D mode. */
+         StereoSwapEyesRole,
+diff -ruN a/kcm/ui/OutputPanel.qml b/kcm/ui/OutputPanel.qml
+--- a/kcm/ui/OutputPanel.qml
++++ b/kcm/ui/OutputPanel.qml
+@@ -655,6 +655,60 @@
+     }
+ 
+     RowLayout {
++        Layout.fillWidth: true
++        // Set the same limit as the device ComboBox
++        Layout.maximumWidth: Kirigami.Units.gridUnit * 14
++        spacing: Kirigami.Units.smallSpacing
++
++        visible: root.hdrActive || (element.colorProfileSource != KScreen.Output.ColorProfileSource.sRGB)
++        // KWin's own setting (sdrGamutWideness): sRGB content stretched towards the screen's own gamut. Kept where it does
++        // something, beside the colour profile, under a name that says that; "Color intensity" is the row below
++        // Brightness (Sparky Stereo OS row 687)
++        Kirigami.FormData.label: i18nc("@label how far sRGB content is stretched towards the screen's own colors", "Stretch sRGB colors:")
++        Kirigami.FormData.buddyFor: sdrGamutSlider
++
++        QQC2.Slider {
++            id: sdrGamutSlider
++            Kirigami.StyleHints.tickMarkStepSize: stepSize
++            Layout.fillWidth: true
++            Layout.minimumWidth: root.sliderWidth
++            from: 0
++            to: 100
++            stepSize: 10
++            live: true
++            value: element.sdrGamutWideness * 100
++            onMoved: element.sdrGamutWideness = value / 100.0
++        }
++        QQC2.SpinBox {
++            // Because QQC2 SpinBox doesn't natively support decimal step
++            // sizes: https://bugreports.qt.io/browse/QTBUG-67349
++            readonly property real factor: 20.0
++            readonly property real realValue: value / factor
++
++            Layout.maximumWidth: root.maxSpinboxWidth
++
++            from: 0
++            to: 1.0 * factor
++            stepSize: 1
++            value: element.sdrGamutWideness * factor
++            validator: DoubleValidator {
++                bottom: Math.min(spinbox.from, spinbox.to) * spinbox.factor
++                top:  Math.max(spinbox.from, spinbox.to) * spinbox.factor
++            }
++            textFromValue: (value, locale) =>
++            i18nc("Color intensity factor expressed in percentage form", "%1%",
++                  parseFloat(value * 1.0 / factor * 100.0))
++            valueFromText: (text, locale) =>
++            Number.fromLocaleString(locale, text.replace("%", "")) * factor / 100.0
++
++            onValueModified: element.sdrGamutWideness = realValue
++        }
++        Kirigami.ContextualHelpButton {
++            toolTipText: i18nc("@info:tooltip", "Stretches the colors of sRGB content towards the colors this screen can show: at 0% they are shown accurately, at 100% they use every color the screen has. Other content is not changed.")
++        }
++    }
++
++    RowLayout {
+         // Set the same limit as the device ComboBox
+         Layout.maximumWidth: Kirigami.Units.gridUnit * 14
+         Kirigami.FormData.label: i18nc("@label", "High Dynamic Range:")
+@@ -803,57 +857,6 @@
+         Layout.maximumWidth: Kirigami.Units.gridUnit * 14
+         spacing: Kirigami.Units.smallSpacing
+ 
+-        visible: root.hdrActive || (element.colorProfileSource != KScreen.Output.ColorProfileSource.sRGB)
+-        Kirigami.FormData.label: i18nc("@label", "sRGB color intensity:")
+-        Kirigami.FormData.buddyFor: sdrGamutSlider
+-
+-        QQC2.Slider {
+-            id: sdrGamutSlider
+-            Kirigami.StyleHints.tickMarkStepSize: stepSize
+-            Layout.fillWidth: true
+-            Layout.minimumWidth: root.sliderWidth
+-            from: 0
+-            to: 100
+-            stepSize: 10
+-            live: true
+-            value: element.sdrGamutWideness * 100
+-            onMoved: element.sdrGamutWideness = value / 100.0
+-        }
+-        QQC2.SpinBox {
+-            // Because QQC2 SpinBox doesn't natively support decimal step
+-            // sizes: https://bugreports.qt.io/browse/QTBUG-67349
+-            readonly property real factor: 20.0
+-            readonly property real realValue: value / factor
+-
+-            Layout.maximumWidth: root.maxSpinboxWidth
+-
+-            from: 0
+-            to: 1.0 * factor
+-            stepSize: 1
+-            value: element.sdrGamutWideness * factor
+-            validator: DoubleValidator {
+-                bottom: Math.min(spinbox.from, spinbox.to) * spinbox.factor
+-                top:  Math.max(spinbox.from, spinbox.to) * spinbox.factor
+-            }
+-            textFromValue: (value, locale) =>
+-            i18nc("Color intensity factor expressed in percentage form", "%1%",
+-                  parseFloat(value * 1.0 / factor * 100.0))
+-            valueFromText: (text, locale) =>
+-            Number.fromLocaleString(locale, text.replace("%", "")) * factor / 100.0
+-
+-            onValueModified: element.sdrGamutWideness = realValue
+-        }
+-        Kirigami.ContextualHelpButton {
+-            toolTipText: i18nc("@info:tooltip", "Increases the intensity of sRGB content on the screen.")
+-        }
+-    }
+-
+-    RowLayout {
+-        Layout.fillWidth: true
+-        // Set the same limit as the device ComboBox
+-        Layout.maximumWidth: Kirigami.Units.gridUnit * 14
+-        spacing: Kirigami.Units.smallSpacing
+-
+         visible: (element.capabilities & KScreen.Output.Capability.AbmLevel)
+               && element.colorPowerPreference == KScreen.Output.ColorPowerTradeoff.PreferEfficiency
+         Kirigami.FormData.label: i18nc("@label", "Adaptive Backlight Modulation:")
+@@ -958,6 +961,47 @@
+         }
+     }
+ 
++    // How intense the colours of everything on the screen are (Sparky Stereo OS row 687): applied by KWin once, after
++    // composing, to each eye alike; 100 % shows the picture as it is
++    RowLayout {
++        id: colorIntensityRow
++        Layout.fillWidth: true
++        // Set the same limit as the device ComboBox
++        Layout.maximumWidth: Kirigami.Units.gridUnit * 14
++        spacing: Kirigami.Units.smallSpacing
++
++        visible: kcm.colorIntensitySupported && (element.capabilities & KScreen.Output.Capability.ColorIntensity)
++        Kirigami.FormData.label: i18nc("@label", "Color intensity:")
++        Kirigami.FormData.buddyFor: colorIntensitySlider
++
++        QQC2.Slider {
++            id: colorIntensitySlider
++            Kirigami.StyleHints.tickMarkStepSize: stepSize
++            Layout.fillWidth: true
++            Layout.minimumWidth: root.sliderWidth
++            from: 0
++            to: 200
++            stepSize: 10
++            live: true
++            value: Math.round(element.colorIntensity * 100.0)
++            onMoved: element.colorIntensity = value / 100.0
++        }
++        QQC2.SpinBox {
++            Layout.maximumWidth: root.maxSpinboxWidth
++
++            from: 0
++            to: 200
++            stepSize: 5
++            value: Math.round(element.colorIntensity * 100.0)
++            onValueModified: element.colorIntensity = value / 100.0
++            textFromValue: (value, locale) => i18nc("Color intensity expressed in percentage form", "%1%", value)
++            valueFromText: (text, locale) => Number.fromLocaleString(locale, text.replace("%", ""))
++        }
++        Kirigami.ContextualHelpButton {
++            toolTipText: i18nc("@info:tooltip", "How intense the colors of everything on this screen are: at 100% they are shown as they are, at 0% in gray, and above 100% they are more vivid. Lightness and hue stay the same. Graphics drivers call this digital vibrance.")
++        }
++    }
++
+     /* Sharpness Slider and Spinbox */
+     RowLayout {
+         Layout.fillWidth: true

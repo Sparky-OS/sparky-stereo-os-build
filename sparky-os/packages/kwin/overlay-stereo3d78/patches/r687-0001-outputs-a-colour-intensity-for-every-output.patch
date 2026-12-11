@@ -1,0 +1,460 @@
+Description: outputs: a colour intensity for every output
+ A per-output setting, colorIntensity (1 the picture as it is, 0 grey, up to 2
+ more intense), kept in kwinoutputconfig.json with the output's other settings
+ (Sparky Stereo OS row 687, milestone 1 probe). DrmOutput applies it once, when
+ the shadow buffer is drawn into the scanout buffer: the chroma of each colour,
+ in Oklab (Bjorn Ottosson, 2020), is scaled in the blending colour space, so
+ lightness, hue and greys stay and the blending white (night light's too) stays
+ white; above 1 the largest scale that keeps the colour inside the screen's
+ range is taken instead of clipping a channel. It is applied to each eye before
+ any 3D output filter (side by side, top and bottom, frame packing, anaglyph,
+ rows, columns, checkerboard, line alternative, the picture of picture and
+ depth; never to depth samples), in the ICC pass too. With a value other than 1
+ the output uses its shadow buffer and its primary plane only, so the cursor and
+ overlays go through it; at 1 nothing changes.
+ .
+ Assisted-by: Claude Opus 5.5
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 1916f4e)
+Forwarded: not-needed
+Last-Update: 2026-12-10
+---
+ src/backends/drm/drm_egl_layer.cpp         |  1 +
+ src/backends/drm/drm_egl_layer_surface.cpp | 49 ++++++++++++++++++++++++
+ src/backends/drm/drm_egl_layer_surface.h   |  6 +++
+ src/backends/drm/drm_output.cpp            | 15 ++++++--
+ src/core/backendoutput.cpp                 |  9 +++++
+ src/core/backendoutput.h                   |  8 ++++
+ src/core/outputconfiguration.h             |  2 +
+ src/opengl/base.frag                       |  1 +
+ src/opengl/colormanagement.glsl            | 60 ++++++++++++++++++++++++++++++
+ src/opengl/icc.frag                        |  1 +
+ src/outputconfigurationstore.cpp           | 10 +++++
+ src/outputconfigurationstore.h             |  2 +
+ 12 files changed, 160 insertions(+), 4 deletions(-)
+
+diff --git a/src/backends/drm/drm_egl_layer.cpp b/src/backends/drm/drm_egl_layer.cpp
+index ca9a58d..9c10e1d 100644
+--- a/src/backends/drm/drm_egl_layer.cpp
++++ b/src/backends/drm/drm_egl_layer.cpp
+@@ -84,6 +84,7 @@ std::optional<OutputLayerBeginFrameInfo> EglGbmLayer::doBeginFrame()
+     m_surface.setStereoSwapEyes(drmOutput()->stereoSwapEyes()
+                                && (!drmOutput()->isStereoPair() || drmOutput()->stereoPairMode() == StereoPairMode::Ized3d));
+     m_surface.setIzed3dOptions(drmOutput()->ized3dMode(), drmOutput()->ized3dTransfer());
++    m_surface.setColorIntensity(drmOutput()->colorIntensity());
+     return m_surface.startRendering(scanoutSize(),
+                                     drmOutput()->transform().combine(OutputTransform::FlipY),
+                                     supportedDrmFormats(),
+diff --git a/src/backends/drm/drm_egl_layer_surface.cpp b/src/backends/drm/drm_egl_layer_surface.cpp
+index 89dfa6b..842f429 100644
+--- a/src/backends/drm/drm_egl_layer_surface.cpp
++++ b/src/backends/drm/drm_egl_layer_surface.cpp
+@@ -293,6 +293,46 @@ static GLVertexBuffer *uploadStereoGeometry(std::span<const RectF> eyes)
+     return vbo;
+ }
+ 
++// Row 687: the output's colour intensity. A chroma scale in Oklab (Bjorn Ottosson, 2020,
++// https://bottosson.github.io/posts/oklab/) of the blending colour space's linear values, so lightness,
++// hue and greys stay; the blending space's own white (night light's too) is Oklab's neutral. The shader
++// side is applyOutputIntensity() in colormanagement.glsl; 1 sets nothing and costs nothing.
++static void setColorIntensityUniforms(GLShader *shader, const std::shared_ptr<ColorDescription> &blending, double intensity)
++{
++    if (std::abs(intensity - 1.0) < 1e-6) {
++        shader->setUniform("outputIntensityEnabled", 0);
++        return;
++    }
++    // Oklab's M1: XYZ (D65) to LMS
++    static const QMatrix4x4 xyzToLms(0.8189330101, 0.3618667424, -0.1288597137, 0,
++                                     0.0329845436, 0.9293118715, 0.0361456387, 0,
++                                     0.0482003018, 0.2643662691, 0.6338517070, 0,
++                                     0, 0, 0, 1);
++    QMatrix4x4 toLms = xyzToLms * Colorimetry::BT709.toXYZ() * blending->containerColorimetry().relativeColorimetricTo(Colorimetry::BT709);
++    // the blending white goes to equal LMS, so a grey has no chroma at all
++    const QVector3D white = toLms.map(QVector3D(1, 1, 1));
++    QMatrix4x4 equalWhite;
++    equalWhite.scale(1.0 / white.x(), 1.0 / white.y(), 1.0 / white.z());
++    toLms = equalWhite * toLms;
++    const TransferFunction &tf = blending->transferFunction();
++    shader->setUniform("outputIntensityEnabled", 1);
++    shader->setUniform("outputIntensity", float(intensity));
++    shader->setUniform("outputIntensityToLms", toLms);
++    shader->setUniform("outputIntensityFromLms", toLms.inverted());
++    shader->setUniform("outputIntensityRange", QVector2D(tf.minLuminance, tf.maxLuminance - tf.minLuminance));
++}
++
++void EglGbmLayerSurface::setColorIntensity(double intensity)
++{
++    if (m_colorIntensity != intensity) {
++        m_colorIntensity = intensity;
++        if (m_surface) {
++            m_surface->shadowDamageJournal.clear();
++            m_surface->damageJournal.clear();
++        }
++    }
++}
++
+ static QMatrix4x4 duboisMatrix(StereoLayout layout, bool leftEye)
+ {
+     return duboisAnaglyphMatrix(layout == StereoLayout::AnaglyphModern, leftEye);
+@@ -313,6 +353,7 @@ bool EglGbmLayerSurface::drawAnaglyph(const QSize &fboSize, const Region &repain
+     ShaderBinder binder(m_surface->anaglyphShader.get());
+     GLShader *shader = binder.shader();
+     shader->setColorspaceUniforms(m_surface->blendingColor, m_surface->layerBlendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
++    setColorIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
+     // the right eye's own picture when the scene was rendered once per eye, else the one desktop
+     const std::shared_ptr<GLTexture> rightEye = m_surface->currentRightShadowSlot ? m_surface->currentRightShadowSlot->texture() : nullptr;
+     shader->setUniform("leftEye", m_stereoSwapEyes && rightEye ? 1 : 0);
+@@ -356,6 +397,7 @@ bool EglGbmLayerSurface::drawStereoPattern(const QSize &fboSize, const Region &r
+     ShaderBinder binder(m_surface->stereoPatternShader.get());
+     GLShader *shader = binder.shader();
+     shader->setColorspaceUniforms(m_surface->blendingColor, m_surface->layerBlendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
++    setColorIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
+     // the right eye's own picture when the scene was rendered once per eye, else the one desktop
+     const std::shared_ptr<GLTexture> rightEye = m_surface->currentRightShadowSlot ? m_surface->currentRightShadowSlot->texture() : nullptr;
+     shader->setUniform("leftEye", m_stereoSwapEyes && rightEye ? 1 : 0);
+@@ -402,6 +444,7 @@ bool EglGbmLayerSurface::drawLineAlternative(const QSize &fboSize, const Region
+     ShaderBinder binder(m_surface->stereoPatternShader.get());
+     GLShader *shader = binder.shader();
+     shader->setColorspaceUniforms(m_surface->blendingColor, m_surface->layerBlendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
++    setColorIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
+     const std::shared_ptr<GLTexture> rightEye = m_surface->currentRightShadowSlot ? m_surface->currentRightShadowSlot->texture() : nullptr;
+     shader->setUniform("leftEye", m_stereoSwapEyes && rightEye ? 1 : 0);
+     shader->setUniform("rightEye", !m_stereoSwapEyes && rightEye ? 1 : 0);
+@@ -639,6 +682,7 @@ bool EglGbmLayerSurface::endRendering(const Region &damagedDeviceRegion, OutputF
+         } else {
+             binder.shader()->setColorspaceUniforms(m_surface->blendingColor, m_surface->layerBlendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
+         }
++        setColorIntensityUniforms(binder.shader(), m_surface->blendingColor, m_colorIntensity);
+         QMatrix4x4 mat;
+         mat.scale(1, -1);
+         mat.ortho(QRectF(QPointF(), fbo->size()));
+@@ -718,6 +762,11 @@ bool EglGbmLayerSurface::endRendering(const Region &damagedDeviceRegion, OutputF
+         } else {
+             m_composedEyes.reset();
+         }
++        if (!m_surface->iccShader) {
++            // the scene's windows use the same shader program, without the intensity
++            ShaderBinder sharedShader(ShaderTrait::MapTexture | ShaderTrait::TransformColorspace);
++            sharedShader.shader()->setUniform("outputIntensityEnabled", 0);
++        }
+         EGLNativeFence fence(m_surface->context->displayObject());
+         if (m_surface->currentRightShadowSlot) {
+             m_surface->rightShadowSwapchain->release(m_surface->currentRightShadowSlot, fence.fileDescriptor().duplicate());
+diff --git a/src/backends/drm/drm_egl_layer_surface.h b/src/backends/drm/drm_egl_layer_surface.h
+index f7101f9..82d2107 100644
+--- a/src/backends/drm/drm_egl_layer_surface.h
++++ b/src/backends/drm/drm_egl_layer_surface.h
+@@ -71,6 +71,11 @@ public:
+     void setStereoPair(StereoPairMode mode, StereoPairRole role);
+     void setStereoSwapEyes(bool swap);
+     void setIzed3dOptions(Ized3dMode mode, Ized3dTransfer transfer);
++    /**
++     * The output's colour intensity (row 687), applied in the blending colour space when the shadow
++     * buffer is drawn into the scanout buffer, in each eye alike; 1 leaves the picture as it is.
++     */
++    void setColorIntensity(double intensity);
+     /**
+      * With stereo content the scene is rendered once per eye: the shadow buffer from
+      * startRendering() holds the left eye, this one the right eye. Call it between
+@@ -192,6 +197,7 @@ private:
+     bool m_stereoSwapEyes = false;
+     Ized3dMode m_ized3dMode = Ized3dMode::CF;
+     Ized3dTransfer m_ized3dTransfer = Ized3dTransfer::Linear;
++    double m_colorIntensity = 1.0;
+     const BufferTarget m_requestedBufferTarget;
+ };
+ 
+diff --git a/src/backends/drm/drm_output.cpp b/src/backends/drm/drm_output.cpp
+index da577f9..1c47ba0 100644
+--- a/src/backends/drm/drm_output.cpp
++++ b/src/backends/drm/drm_output.cpp
+@@ -113,9 +113,11 @@ bool DrmOutput::shouldDisableNonPrimaryPlanes() const
+     // The kernel rejects async commits that change anything but the primary plane FB_ID
+     // This disables the hardware cursor, so it doesn't interfere with that
+     // In 3D every plane would reach only one eye, so only the primary plane is used and
+-    // the cursor is drawn into the desktop, which goes to both
++    // the cursor is drawn into the desktop, which goes to both.
++    // A colour intensity is applied when the shadow buffer is copied to the scanout buffer, so
++    // the cursor and every other plane go through it too (row 687)
+     return m_desiredPresentationMode == PresentationMode::Async || m_desiredPresentationMode == PresentationMode::AdaptiveAsync
+-        || activeStereoLayout() != StereoLayout::None || replicatesEyes();
++        || activeStereoLayout() != StereoLayout::None || replicatesEyes() || colorIntensity() != 1.0;
+ }
+ 
+ std::optional<StereoDepthCoding> DrmOutput::stereoDepthCoding(const State &state) const
+@@ -654,6 +656,7 @@ bool DrmOutput::queueChanges(const std::shared_ptr<OutputChangeSet> &props)
+     m_nextState->maxAverageBrightnessOverride = props->maxAverageBrightnessOverride.value_or(m_state.maxAverageBrightnessOverride);
+     m_nextState->minBrightnessOverride = props->minBrightnessOverride.value_or(m_state.minBrightnessOverride);
+     m_nextState->sdrGamutWideness = props->sdrGamutWideness.value_or(m_state.sdrGamutWideness);
++    m_nextState->colorIntensity = props->colorIntensity.value_or(m_state.colorIntensity);
+     m_nextState->iccProfilePath = props->iccProfilePath.value_or(m_state.iccProfilePath);
+     m_nextState->iccProfile = props->iccProfile.value_or(m_state.iccProfile);
+     m_nextState->hdrIccProfilePath = props->hdrIccProfilePath.value_or(m_state.hdrIccProfilePath);
+@@ -904,7 +907,10 @@ void DrmOutput::tryKmsColorOffloading(State &next)
+     const auto &iccProfile = hdr ? next.hdrIccProfile : next.iccProfile;
+     const ColorProfileSource profileSource = hdr ? next.hdrColorProfileSource : next.colorProfileSource;
+     const bool usesICC = profileSource == ColorProfileSource::ICC && iccProfile;
+-    if (next.colorPowerTradeoff == ColorPowerTradeoff::PreferAccuracy) {
++    // row 687: the colour intensity is a chroma scale in Oklab, not a matrix: no CRTC pipeline
++    // takes it, so the shadow buffer does it
++    const bool intensity = next.colorIntensity != 1.0f;
++    if (next.colorPowerTradeoff == ColorPowerTradeoff::PreferAccuracy || intensity) {
+         next.layerBlendingColor = encoding;
+         m_pipeline->setCrtcColorPipeline(ColorPipeline{});
+         m_pipeline->applyPendingChanges();
+@@ -917,7 +923,7 @@ void DrmOutput::tryKmsColorOffloading(State &next)
+                        || std::holds_alternative<InverseColorTransferFunction>(op.operation)
+                        || std::holds_alternative<ColorClamp>(op.operation);
+                });
+-        m_needsShadowBuffer = usesICC
++        m_needsShadowBuffer = usesICC || intensity
+             || next.colorDescription->transferFunction().type != blendingSpace
+             || (!colorPipeline.isIdentity() && !onlyClamps);
+         return;
+@@ -975,6 +981,7 @@ void DrmOutput::maybeScheduleRepaints(const State &next)
+ {
+     // TODO move the output layers to BackendOutput, and have it take care of this when updating State
+     if (next.blendingColor != m_state.blendingColor || next.layerBlendingColor != m_state.layerBlendingColor
++        || next.colorIntensity != m_state.colorIntensity
+         || next.stereoSwapEyes != m_state.stereoSwapEyes
+         || next.ized3dMode != m_state.ized3dMode || next.ized3dTransfer != m_state.ized3dTransfer
+         || next.stereoDepthSource != m_state.stereoDepthSource || next.stereoViewingDistance != m_state.stereoViewingDistance) {
+diff --git a/src/core/backendoutput.cpp b/src/core/backendoutput.cpp
+index 7bc9f0a..ea51c34 100644
+--- a/src/core/backendoutput.cpp
++++ b/src/core/backendoutput.cpp
+@@ -551,6 +551,7 @@ void BackendOutput::applyChanges(const OutputConfiguration &config)
+     next.headsetView = props->headsetView.value_or(m_state.headsetView);
+     next.transmissionSize = props->transmissionSize.value_or(m_state.transmissionSize);
+     next.automaticMode = props->automaticMode.value_or(m_state.automaticMode);
++    next.colorIntensity = props->colorIntensity.value_or(m_state.colorIntensity);
+ 
+     setState(next);
+ 
+@@ -728,6 +729,9 @@ void BackendOutput::setState(const State &state)
+     if (oldState.automaticMode != state.automaticMode) {
+         Q_EMIT automaticModeChanged();
+     }
++    if (oldState.colorIntensity != state.colorIntensity) {
++        Q_EMIT colorIntensityChanged();
++    }
+     if (oldState.abmLevel != state.abmLevel) {
+         Q_EMIT abmLevelChanged();
+     }
+@@ -1173,6 +1177,11 @@ bool BackendOutput::automaticMode() const
+     return m_state.automaticMode;
+ }
+ 
++double BackendOutput::colorIntensity() const
++{
++    return m_state.colorIntensity;
++}
++
+ std::shared_ptr<OutputMode> BackendOutput::automaticVirtualMode(QList<std::shared_ptr<OutputMode>> &modes, const QList<BackendOutput *> &outputs, const QString &replicationSource,
+                                                                 const HeadsetView &view) const
+ {
+diff --git a/src/core/backendoutput.h b/src/core/backendoutput.h
+index bb37db0..dcf65c7 100644
+--- a/src/core/backendoutput.h
++++ b/src/core/backendoutput.h
+@@ -436,6 +436,11 @@ public:
+     std::shared_ptr<OutputMode> automaticVirtualMode(QList<std::shared_ptr<OutputMode>> &modes, const QList<BackendOutput *> &outputs, const QString &replicationSource,
+                                                      const HeadsetView &view) const;
+     uint32_t abmLevel() const;
++    /**
++     * How intense the colours of everything shown on this output are: 1 is the picture as it is, 0 grey, above 1
++     * more intense. Applied once at the output, after the scene, in each eye alike; greys, hue and lightness are kept.
++     */
++    double colorIntensity() const;
+ 
+ Q_SIGNALS:
+     /**
+@@ -519,6 +524,7 @@ Q_SIGNALS:
+     void transmissionSentChanged();
+     void automaticModeChanged();
+     void abmLevelChanged();
++    void colorIntensityChanged();
+ 
+ protected:
+     bool m_replicatesEyes = false;
+@@ -627,6 +633,8 @@ protected:
+         HeadsetView headsetView;
+         QSize transmissionSize;
+         bool automaticMode = false;
++        // row 687: a float, in the tail padding after automaticMode, so State keeps its size
++        float colorIntensity = 1.0f;
+     };
+ 
+     void setInformation(const Information &information);
+diff --git a/src/core/outputconfiguration.h b/src/core/outputconfiguration.h
+index fc45a2f..d5a3494 100644
+--- a/src/core/outputconfiguration.h
++++ b/src/core/outputconfiguration.h
+@@ -89,6 +89,8 @@ public:
+     // Row 1034: the size a split-eye panel's picture is sent at (empty: automatic), and automatic mode
+     std::optional<QSize> transmissionSize;
+     std::optional<bool> automaticMode;
++    // row 687: how intense the output's colours are, 1 as they are
++    std::optional<double> colorIntensity;
+ };
+ 
+ class KWIN_EXPORT OutputConfiguration
+diff --git a/src/opengl/base.frag b/src/opengl/base.frag
+index 2123fda..7926eaf 100644
+--- a/src/opengl/base.frag
++++ b/src/opengl/base.frag
+@@ -164,6 +164,7 @@ void main(void)
+ 
+ #if TRAIT_TRANSFORM_COLORSPACE
+     result = encodingToNits(result, sourceNamedTransferFunction, sourceTransferFunctionParams.x, sourceTransferFunctionParams.y);
++    result = applyOutputIntensity(result);
+     result.rgb = (colorimetryTransform * vec4(result.rgb, 1.0)).rgb;
+ #endif
+ 
+diff --git a/src/opengl/colormanagement.glsl b/src/opengl/colormanagement.glsl
+index d0a87e0..3505855 100644
+--- a/src/opengl/colormanagement.glsl
++++ b/src/opengl/colormanagement.glsl
+@@ -158,8 +158,68 @@ vec4 encodingToNits(vec4 color, int sourceTransferFunction, float luminanceOffse
+     return color;
+ }
+ 
++// Row 687: an output's colour intensity, set only by the output pass (outputIntensityEnabled is 0 everywhere else).
++// The colour's chroma in Oklab (Bjorn Ottosson, 2020) is scaled by outputIntensity, its lightness and hue kept; the
++// blending space's white is Oklab's neutral (outputIntensityToLms makes it equal LMS), so greys stay as they are.
++// Above 1 the largest scale that keeps the colour inside the screen's range is taken, never a clipped channel.
++uniform int outputIntensityEnabled;
++uniform float outputIntensity;
++uniform mat4 outputIntensityToLms;
++uniform mat4 outputIntensityFromLms;
++// x: min luminance, y: max luminance - min luminance of the blending space, in nits
++uniform vec2 outputIntensityRange;
++
++const mat3 lmsToOklab = mat3(
++    0.2104542553, 1.9779984951, 0.0259040371,
++    0.7936177850, -2.4285922050, 0.7827717662,
++    -0.0040720468, 0.4505937099, -0.8086757660
++);
++const mat3 oklabToLms = mat3(
++    1.0, 1.0, 1.0,
++    0.3963377774, -0.1055613458, -0.0894841775,
++    0.2158037573, -0.0638541728, -1.2914855480
++);
++
++vec3 relativeFromOklab(vec3 lab) {
++    vec3 lms = oklabToLms * lab;
++    return (outputIntensityFromLms * vec4(lms * lms * lms, 0.0)).rgb;
++}
++
++bool insideOutputRange(vec3 rgb) {
++    return all(greaterThanEqual(rgb, vec3(-0.00001))) && all(lessThanEqual(rgb, vec3(1.00001)));
++}
++
++vec4 applyOutputIntensity(vec4 color) {
++    if (outputIntensityEnabled == 0) {
++        return color;
++    }
++    float alpha = max(color.a, 0.001);
++    vec3 rel = (color.rgb / alpha - vec3(outputIntensityRange.x)) / outputIntensityRange.y;
++    vec3 lms = (outputIntensityToLms * vec4(rel, 0.0)).rgb;
++    vec3 lab = lmsToOklab * (sign(lms) * pow(abs(lms), vec3(1.0 / 3.0)));
++    // only the change of chroma is added to the colour, so the round trip's own error never reaches it
++    vec3 base = relativeFromOklab(lab);
++    float scale = outputIntensity;
++    vec3 result = rel + relativeFromOklab(vec3(lab.x, lab.yz * scale)) - base;
++    if (scale > 1.0 && !insideOutputRange(result)) {
++        float inside = 1.0;
++        float outside = scale;
++        for (int i = 0; i < 10; i++) {
++            float mid = 0.5 * (inside + outside);
++            if (insideOutputRange(rel + relativeFromOklab(vec3(lab.x, lab.yz * mid)) - base)) {
++                inside = mid;
++            } else {
++                outside = mid;
++            }
++        }
++        result = rel + relativeFromOklab(vec3(lab.x, lab.yz * inside)) - base;
++    }
++    return vec4((result * outputIntensityRange.y + vec3(outputIntensityRange.x)) * color.a, color.a);
++}
++
+ vec4 sourceEncodingToNitsInDestinationColorspace(vec4 color) {
+     color = encodingToNits(color, sourceNamedTransferFunction, sourceTransferFunctionParams.x, sourceTransferFunctionParams.y);
++    color = applyOutputIntensity(color);
+     color.rgb = (colorimetryTransform * vec4(color.rgb, 1.0)).rgb;
+     return vec4(doTonemapping(color.rgb), color.a);
+ }
+diff --git a/src/opengl/icc.frag b/src/opengl/icc.frag
+index aa3c079..1f5ae5e 100644
+--- a/src/opengl/icc.frag
++++ b/src/opengl/icc.frag
+@@ -38,6 +38,7 @@ void main()
+ {
+     vec4 tex = texture(src, texcoord0);
+     tex = encodingToNits(tex, sourceNamedTransferFunction, sourceTransferFunctionParams.x, sourceTransferFunctionParams.y);
++    tex = applyOutputIntensity(tex);
+     tex.rgb /= max(tex.a, 0.001);
+     tex.rgb /= maxDestinationLuminance;
+     tex.rgb = (toXYZD50 * vec4(tex.rgb, 1.0)).rgb;
+diff --git a/src/outputconfigurationstore.cpp b/src/outputconfigurationstore.cpp
+index de149b4..d20b8af 100644
+--- a/src/outputconfigurationstore.cpp
++++ b/src/outputconfigurationstore.cpp
+@@ -554,6 +554,7 @@ void OutputConfigurationStore::storeConfig(const QList<BackendOutput *> &allOutp
+             .headsetView = output->isSplitEyeDisplay() ? std::make_optional(output->headsetView()) : std::nullopt,
+             .automaticMode = output->capabilities().testFlag(BackendOutput::Capability::AutomaticMode) ? std::make_optional(output->automaticMode()) : std::nullopt,
+             .transmissionSize = output->capabilities().testFlag(BackendOutput::Capability::TransmissionSize) ? std::make_optional(output->transmissionSize()) : std::nullopt,
++            .colorIntensity = output->colorIntensity(),
+         };
+         *outputIt = SetupState{
+             .outputIndex = *outputIndex,
+@@ -718,6 +719,7 @@ OutputConfiguration OutputConfigurationStore::setupToConfig(Setup *setup, const
+             .otherStereoFormats = output->initialVirtualMode() && !output->offersNetworkFormats() ? output->isSplitEyeDisplay() : (glassesTwinChosen ? std::optional<bool>(true) : state.otherStereoFormats),
+             .stereoGlasses = stereoGlasses,
+             .headsetView = state.headsetView,
++            .colorIntensity = state.colorIntensity.value_or(1.0),
+         };
+         restoreSplitEyePanel(output, effectiveMode, state.automaticMode, state.mode, state.transmissionSize, *ret.changeSet(output));
+     }
+@@ -919,6 +921,7 @@ OutputConfiguration OutputConfigurationStore::generateConfig(const QList<Backend
+             .anaglyph = existingData.anaglyph.value_or(false),
+             .otherStereoFormats = output->initialVirtualMode() && !output->offersNetworkFormats() ? output->isSplitEyeDisplay() : (glassesTwinChosen || existingData.otherStereoFormats.value_or(output->otherStereoFormats())),
+             .stereoGlasses = stereoGlasses,
++            .colorIntensity = existingData.colorIntensity.value_or(1.0),
+         };
+         restoreSplitEyePanel(output, modeline, existingData.automaticMode, existingData.mode, existingData.transmissionSize, *changeset);
+         // An output that has no colour profile source of its own yet starts on the colours its EDID declares, when they
+@@ -1583,6 +1586,10 @@ void OutputConfigurationStore::load()
+         if (data.value("automaticMode").isBool()) {
+             state.automaticMode = data.value("automaticMode").toBool();
+         }
++        // row 687: kept only inside the range the setting has
++        if (const auto it = data.find("colorIntensity"); it != data.end() && it->isDouble() && it->toDouble() >= 0 && it->toDouble() <= 2) {
++            state.colorIntensity = it->toDouble();
++        }
+         if (const QJsonObject size = data.value("transmissionSize").toObject(); size.value("width").isDouble() && size.value("height").isDouble()) {
+             state.transmissionSize = QSize(size.value("width").toInt(), size.value("height").toInt());
+         }
+@@ -1953,6 +1960,9 @@ void OutputConfigurationStore::save()
+         if (output.stereoGlasses) {
+             o["stereoGlasses"] = *output.stereoGlasses;
+         }
++        if (output.colorIntensity) {
++            o["colorIntensity"] = *output.colorIntensity;
++        }
+         if (output.automaticMode) {
+             o["automaticMode"] = *output.automaticMode;
+         }
+diff --git a/src/outputconfigurationstore.h b/src/outputconfigurationstore.h
+index 59b3e90..15a4f98 100644
+--- a/src/outputconfigurationstore.h
++++ b/src/outputconfigurationstore.h
+@@ -111,6 +111,8 @@ private:
+         // Row 1034: a split-eye panel's automatic mode and the size its picture is sent at (empty: automatic)
+         std::optional<bool> automaticMode;
+         std::optional<QSize> transmissionSize;
++        // row 687: the output's colour intensity, 1 when never set
++        std::optional<double> colorIntensity;
+     };
+     struct SetupState
+     {

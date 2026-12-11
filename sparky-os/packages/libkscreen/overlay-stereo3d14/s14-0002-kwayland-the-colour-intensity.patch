@@ -1,0 +1,94 @@
+Description: kwayland: the colour intensity of kde_output_device_v2 33
+ Row 687: the registry is bound at version 33 when the protocol has the
+ color_intensity event; the output's value comes from that event (10000 as
+ the colours are) and is set with kde_output_configuration_v2's
+ set_color_intensity (version 31) when the output has the capability.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687
+Forwarded: not-needed
+Last-Update: 2026-12-11
+---
+diff -ruN a/backends/kwayland/waylandoutputdevice.cpp b/backends/kwayland/waylandoutputdevice.cpp
+--- a/backends/kwayland/waylandoutputdevice.cpp
++++ b/backends/kwayland/waylandoutputdevice.cpp
+@@ -23,7 +23,9 @@
+ using namespace KScreen;
+ 
+ WaylandOutputDeviceRegistry::WaylandOutputDeviceRegistry()
+-#if defined(KDE_OUTPUT_DEVICE_V2_TRANSMISSION_SIZE_SINCE_VERSION)
++#if defined(KDE_OUTPUT_DEVICE_V2_COLOR_INTENSITY_SINCE_VERSION)
++    : QWaylandClientExtensionTemplate<WaylandOutputDeviceRegistry>(33)
++#elif defined(KDE_OUTPUT_DEVICE_V2_TRANSMISSION_SIZE_SINCE_VERSION)
+     : QWaylandClientExtensionTemplate<WaylandOutputDeviceRegistry>(32)
+ #elif defined(KDE_OUTPUT_DEVICE_MODE_V2_FLAGS_INTERLACED_SINCE_VERSION)
+     : QWaylandClientExtensionTemplate<WaylandOutputDeviceRegistry>(31)
+@@ -353,6 +355,7 @@
+     output->setTransmissionBound(m_transmissionBound);
+     output->setTransmissionSent(m_transmissionSent.isEmpty() ? QSize() : m_transmissionSent);
+     output->setAutomaticMode(m_automaticMode);
++    output->setColorIntensity(m_colorIntensity / 10'000.0);
+ 
+     updateKScreenModes(output);
+ 
+@@ -629,6 +632,15 @@
+         changed = true;
+     }
+ #endif
++#ifdef KDE_OUTPUT_CONFIGURATION_V2_SET_COLOR_INTENSITY_SINCE_VERSION
++    // row 687: 0 to 20000, 10000 the colours as they are
++    if (const uint32_t intensity = std::clamp<uint32_t>(std::lround(output->colorIntensity() * 10'000), 0, 20'000);
++        version >= KDE_OUTPUT_CONFIGURATION_V2_SET_COLOR_INTENSITY_SINCE_VERSION && (m_capabilities & uint32_t(Output::Capability::ColorIntensity))
++        && intensity != m_colorIntensity) {
++        wlConfig->set_color_intensity(object(), intensity);
++        changed = true;
++    }
++#endif
+ 
+     return changed;
+ }
+@@ -708,6 +720,9 @@
+ #ifndef KDE_OUTPUT_DEVICE_V2_STEREO_SWAP_EYES_SINCE_VERSION
+     m_capabilities &= ~uint32_t(Output::Capability::StereoSwapEyes);
+ #endif
++#ifndef KDE_OUTPUT_DEVICE_V2_COLOR_INTENSITY_SINCE_VERSION
++    m_capabilities &= ~uint32_t(Output::Capability::ColorIntensity);
++#endif
+ }
+ 
+ void WaylandOutputDevice::kde_output_device_v2_overscan(uint32_t overscan)
+@@ -924,6 +939,13 @@
+ }
+ #endif
+ 
++#ifdef KDE_OUTPUT_DEVICE_V2_COLOR_INTENSITY_SINCE_VERSION
++void WaylandOutputDevice::kde_output_device_v2_color_intensity(uint32_t intensity)
++{
++    m_colorIntensity = intensity;
++}
++#endif
++
+ #ifdef KDE_OUTPUT_DEVICE_V2_STEREO_SWAP_EYES_SINCE_VERSION
+ void WaylandOutputDevice::kde_output_device_v2_stereo_swap_eyes(uint32_t enabled)
+ {
+diff -ruN a/backends/kwayland/waylandoutputdevice.h b/backends/kwayland/waylandoutputdevice.h
+--- a/backends/kwayland/waylandoutputdevice.h
++++ b/backends/kwayland/waylandoutputdevice.h
+@@ -152,6 +152,9 @@
+ #ifdef KDE_OUTPUT_DEVICE_V2_STEREO_SWAP_EYES_SINCE_VERSION
+     void kde_output_device_v2_stereo_swap_eyes(uint32_t enabled) override;
+ #endif
++#ifdef KDE_OUTPUT_DEVICE_V2_COLOR_INTENSITY_SINCE_VERSION
++    void kde_output_device_v2_color_intensity(uint32_t intensity) override;
++#endif
+ 
+ private:
+     QString modeName(const WaylandOutputDeviceMode *m) const;
+@@ -225,6 +228,8 @@
+     QSize m_transmissionBound;
+     QSize m_transmissionSent;
+     bool m_automaticMode = false;
++    // 10000 the colours as they are
++    uint32_t m_colorIntensity = 10'000;
+ };
+ 
+ }

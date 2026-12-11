@@ -1,0 +1,65 @@
+Description: autotests: the output intensity at 12 bits too
+ Deep colour is the whole standard: the test draws into 12-bit targets as well
+ (GL_RGBA12), and counts a ramp's levels at the target's own depth, since the
+ three drivers measured (llvmpipe, radeonsi, NVIDIA 615) keep GL_RGBA12 in 16
+ bits.
+ .
+ Assisted-by: Claude Opus 5.5
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 6cacf25)
+Forwarded: not-needed
+Last-Update: 2026-12-10
+---
+ autotests/test_output_intensity.cpp | 16 +++++++++-------
+ 1 file changed, 9 insertions(+), 7 deletions(-)
+
+diff --git a/autotests/test_output_intensity.cpp b/autotests/test_output_intensity.cpp
+index 6caa55e..a3baaf6 100644
+--- a/autotests/test_output_intensity.cpp
++++ b/autotests/test_output_intensity.cpp
+@@ -8,7 +8,7 @@
+ */
+ // An output's colour intensity (Sparky Stereo OS row 687) as the DRM output pass applies it: the scanout pass's shader
+ // (MapTexture | TransformColorspace) with setOutputIntensityUniforms(), on the GPU the test runs on, into
+-// targets of 8, 10 and 16 bits per channel. Every value is compared with the same arithmetic done here in double; greys
++// targets of 8, 10, 12 and 16 bits per channel. Every value is compared with the same arithmetic done here in double; greys
+ // must not move at all, Oklab lightness and hue must stay, chroma must scale, a ramp must keep the levels its target
+ // carries. cost() prints what the pass costs on this GPU (information, not a check).
+ #include <QTest>
+@@ -348,7 +348,8 @@ void OutputIntensityTest::chart_data()
+     QTest::addColumn<int>("bits");
+     for (const QString &space : {QStringLiteral("srgb"), QStringLiteral("p3"), QStringLiteral("nightlight")}) {
+         for (double intensity : {0.0, 0.5, 0.8, 1.2, 1.5, 2.0}) {
+-            for (const auto &[format, bits] : {std::pair{GL_RGBA8, 8}, std::pair{GL_RGB10_A2, 10}, std::pair{GL_RGBA16, 16}}) {
++            // 12 bits too: deep colour is the whole standard (10, 12 and 16 bits per channel)
++            for (const auto &[format, bits] : {std::pair{GL_RGBA8, 8}, std::pair{GL_RGB10_A2, 10}, std::pair{GL_RGBA12, 12}, std::pair{GL_RGBA16, 16}}) {
+                 QTest::addRow("%s-%.1f-%d", qPrintable(space), intensity, bits) << space << intensity << int(format) << bits;
+             }
+         }
+@@ -419,12 +420,13 @@ void OutputIntensityTest::chart()
+             }
+         }
+         if (sample.kind == QLatin1String("grey ramp")) {
+-            greyLevels.insert(measured[i][0]);
+-            greyLevelsUnchanged.insert(unchanged[i][0]);
++            // levels of the target itself: a driver may keep a 12-bit target in 16 bits
++            greyLevels.insert(uint16_t(std::lround(measured[i][0] / 65535.0 * ((1 << bits) - 1))));
++            greyLevelsUnchanged.insert(uint16_t(std::lround(unchanged[i][0] / 65535.0 * ((1 << bits) - 1))));
+         }
+         if (sample.kind == QLatin1String("red ramp")) {
+-            redLevels.insert(measured[i][0]);
+-            redLevelsPredicted.insert(uint16_t(std::lround(quantized(std::pow(std::max(predicted[0], 0.0), 1 / 2.2), bits) * 65535)));
++            redLevels.insert(uint16_t(std::lround(measured[i][0] / 65535.0 * ((1 << bits) - 1))));
++            redLevelsPredicted.insert(uint16_t(std::lround(quantized(std::pow(std::max(predicted[0], 0.0), 1 / 2.2), bits) * ((1 << bits) - 1))));
+         }
+         // lightness and hue in Oklab, at 16 bits where the rounding does not hide them
+         if (bits == 16 && !grey && (sample.kind == QLatin1String("chart") || sample.kind == QLatin1String("primary"))) {
+@@ -457,7 +459,7 @@ void OutputIntensityTest::chart()
+     QCOMPARE(greyLevels.size(), greyLevelsUnchanged.size());
+     // at 8 and 10 bits a ramp has as many levels as predicted (one more or less where a value sits on a rounding
+     // tie); at 16 bits single precision moves a few ties (within 1 %)
+-    const int rampTolerance = bits == 16 ? std::max(2, int(redLevelsPredicted.size() / 100)) : 1;
++    const int rampTolerance = bits >= 12 ? std::max(2, int(redLevelsPredicted.size() / 100)) : 1;
+     QVERIFY(std::abs(int(redLevels.size()) - int(redLevelsPredicted.size())) <= rampTolerance);
+     if (bits == 16) {
+         QVERIFY(worstLightness < 0.002);

@@ -1,0 +1,154 @@
+Description: Output: how intense a screen's colours are
+ Row 687: the colour intensity, a factor on the chroma of everything the
+ output shows (1 as the colours are, 0 grey, up to 2), with its capability
+ (the protocol's color_intensity, 0x2000000), kept by clone, apply and the
+ serializer (the backend launcher's D-Bus path), with a test.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687
+Forwarded: not-needed
+Last-Update: 2026-12-11
+---
+diff -ruN a/autotests/testconfigserializer.cpp b/autotests/testconfigserializer.cpp
+--- a/autotests/testconfigserializer.cpp
++++ b/autotests/testconfigserializer.cpp
+@@ -297,6 +297,27 @@
+         QCOMPARE(QMetaEnum::fromType<KScreen::Output::Capability>().keyToValue("StereoSwapEyes"), 0x40000);
+     }
+ 
++    void testSerializeColorIntensity()
++    {
++        // row 687: how intense the output's colours are (Capability::ColorIntensity, the protocol's color_intensity
++        // 0x2000000): 1 by default, kept by the clone, the serializer and apply(); through the property system, so the
++        // test builds against a library without it and fails there
++        KScreen::OutputPtr output(new KScreen::Output);
++        QVERIFY(output->metaObject()->indexOfProperty("colorIntensity") >= 0);
++        QCOMPARE(output->property("colorIntensity").toDouble(), 1.0);
++        QVERIFY(output->setProperty("colorIntensity", 1.35));
++        QCOMPARE(output->clone()->property("colorIntensity").toDouble(), 1.35);
++        const auto json = KScreen::ConfigSerializer::serializeOutput(output);
++        QCOMPARE(json[QStringLiteral("colorIntensity")].toDouble(), 1.35);
++        KScreen::OutputPtr other(new KScreen::Output);
++        QSignalSpy changed(other.data(), SIGNAL(colorIntensityChanged()));
++        QVERIFY(changed.isValid());
++        other->apply(output);
++        QCOMPARE(other->property("colorIntensity").toDouble(), 1.35);
++        QCOMPARE(changed.count(), 1);
++        QCOMPARE(QMetaEnum::fromType<KScreen::Output::Capability>().keyToValue("ColorIntensity"), 0x2000000);
++    }
++
+     void testSerializeViewport()
+     {
+         KScreen::ModePtr mode(new KScreen::Mode);
+diff -ruN a/src/configserializer.cpp b/src/configserializer.cpp
+--- a/src/configserializer.cpp
++++ b/src/configserializer.cpp
+@@ -96,6 +96,7 @@
+     obj[QLatin1String("transmissionBound")] = serializeSize(output->transmissionBound());
+     obj[QLatin1String("transmissionSent")] = serializeSize(output->transmissionSent());
+     obj[QLatin1String("automaticMode")] = output->automaticMode();
++    obj[QLatin1String("colorIntensity")] = output->colorIntensity();
+     obj[QLatin1String("stereoSwapEyes")] = output->stereoSwapEyes();
+     obj[QLatin1String("stereoPairPartner")] = output->stereoPairPartner();
+     obj[QLatin1String("stereoPairMode")] = static_cast<int>(output->stereoPairMode());
+@@ -360,6 +361,8 @@
+             output->setTransmissionSent(deserializeSize(value.value<QDBusArgument>()));
+         } else if (key == QLatin1String("automaticMode")) {
+             output->setAutomaticMode(value.toBool());
++        } else if (key == QLatin1String("colorIntensity")) {
++            output->setColorIntensity(value.toDouble());
+         } else if (key == QLatin1String("stereoSwapEyes")) {
+             output->setStereoSwapEyes(value.toBool());
+         } else if (key == QLatin1String("stereoPairPartner")) {
+diff -ruN a/src/output.cpp b/src/output.cpp
+--- a/src/output.cpp
++++ b/src/output.cpp
+@@ -107,6 +107,7 @@
+         , transmissionBound(other.transmissionBound)
+         , transmissionSent(other.transmissionSent)
+         , automaticMode(other.automaticMode)
++        , colorIntensity(other.colorIntensity)
+     {
+         const auto otherModeList = other.modeList;
+         for (const ModePtr &otherMode : otherModeList) {
+@@ -193,6 +194,7 @@
+     QSize transmissionBound;
+     QSize transmissionSent;
+     bool automaticMode = false;
++    double colorIntensity = 1.0;
+ };
+ 
+ bool Output::Private::compareModeList(const ModeList &before, const ModeList &after)
+@@ -1326,6 +1328,19 @@
+     }
+ }
+ 
++double Output::colorIntensity() const
++{
++    return d->colorIntensity;
++}
++
++void Output::setColorIntensity(double intensity)
++{
++    if (d->colorIntensity != intensity) {
++        d->colorIntensity = intensity;
++        Q_EMIT colorIntensityChanged();
++    }
++}
++
+ void Output::setStereoGlasses(bool enabled)
+ {
+     if (d->stereoGlasses != enabled) {
+@@ -1582,6 +1597,10 @@
+         changes << &Output::automaticModeChanged;
+         setAutomaticMode(other->d->automaticMode);
+     }
++    if (d->colorIntensity != other->d->colorIntensity) {
++        changes << &Output::colorIntensityChanged;
++        setColorIntensity(other->d->colorIntensity);
++    }
+     if (d->stereoSwapEyes != other->d->stereoSwapEyes) {
+         changes << &Output::stereoSwapEyesChanged;
+         setStereoSwapEyes(other->d->stereoSwapEyes);
+diff -ruN a/src/output.h b/src/output.h
+--- a/src/output.h
++++ b/src/output.h
+@@ -79,6 +79,7 @@
+     Q_PROPERTY(QSize transmissionBound READ transmissionBound NOTIFY transmissionSizeChanged)
+     Q_PROPERTY(QSize transmissionSent READ transmissionSent NOTIFY transmissionSizeChanged)
+     Q_PROPERTY(bool automaticMode READ automaticMode WRITE setAutomaticMode NOTIFY automaticModeChanged)
++    Q_PROPERTY(double colorIntensity READ colorIntensity WRITE setColorIntensity NOTIFY colorIntensityChanged)
+     Q_PROPERTY(bool stereoSwapEyes READ stereoSwapEyes WRITE setStereoSwapEyes NOTIFY stereoSwapEyesChanged)
+     Q_PROPERTY(QString stereoPairPartner READ stereoPairPartner WRITE setStereoPairPartner NOTIFY stereoPairChanged)
+     Q_PROPERTY(StereoPairMode stereoPairMode READ stereoPairMode WRITE setStereoPairMode NOTIFY stereoPairChanged)
+@@ -180,6 +181,7 @@
+         StereoGlasses = 1 << 22,
+         TransmissionSize = 1 << 23,
+         AutomaticMode = 1 << 24,
++        ColorIntensity = 1 << 25,
+     };
+     Q_ENUM(Capability)
+     Q_DECLARE_FLAGS(Capabilities, Capability)
+@@ -749,6 +751,15 @@
+     void setAutomaticMode(bool automatic);
+ 
+     /**
++     * How intense the output's colours are (Capability::ColorIntensity), as a factor on their chroma: 1 shows them
++     * as they are, 0 grey, up to 2, twice the chroma; lightness and hue stay. The compositor applies it once to the
++     * output's whole picture, each eye of a 3D output alike, and gives the two outputs of a stereo pair one value.
++     * @since 6.7.4 (Sparky Stereo OS row 687)
++     */
++    double colorIntensity() const;
++    void setColorIntensity(double intensity);
++
++    /**
+      * Whether the output exchanges the two eyes: in every 3D mode of the output the right eye goes
+      * where the left one went and the left eye where the right one went, for a display or glasses
+      * that show the eyes reversed; a 2D mode then shows the right eye of stereo content. This is the
+@@ -815,6 +826,7 @@
+     void transmissionSizeChanged();
+     void automaticModeChanged();
+     void stereoSwapEyesChanged();
++    void colorIntensityChanged();
+ 
+     /** The mode list changed.
+      *

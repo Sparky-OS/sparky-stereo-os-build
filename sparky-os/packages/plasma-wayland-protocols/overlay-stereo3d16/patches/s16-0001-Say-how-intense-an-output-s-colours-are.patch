@@ -1,0 +1,186 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Subject: [PATCH] Say how intense an output's colours are, and let a client choose it
+
+kde_output_device_v2 version 33 and kde_output_configuration_v2 version 31,
+numbered after upstream's highest (v1.23.0: device 26, configuration 22) and
+after the edition's own (device 32, configuration 30).
+
+An output gets a colour intensity: a factor on the chroma of everything it
+shows, 10000 as the colours are, 0 grey, up to 20000 (twice the chroma),
+which graphics drivers call digital vibrance. The color_intensity capability
+and event, and the set_color_intensity request. The compositor applies it once,
+after composing, to each eye alike, and keeps greys, lightness and hue; the two
+outputs of a stereo pair share one value.
+Row 687 (queue row 687), Sparky Stereo OS.
+
+Assisted-by: Claude Opus 5.5
+Origin: other, Sparky-OS row 687
+Forwarded: not-needed
+Last-Update: 2026-12-11
+
+diff -ruN a/src/protocols/kde-output-device-v2.xml b/src/protocols/kde-output-device-v2.xml
+--- a/src/protocols/kde-output-device-v2.xml
++++ b/src/protocols/kde-output-device-v2.xml
+@@ -10,7 +10,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-  <interface name="kde_output_device_registry_v2" version="32">
++  <interface name="kde_output_device_registry_v2" version="33">
+     <description summary="output devices">
+       This interface can be used to list output devices.
+ 
+@@ -52,7 +52,7 @@
+     </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_v2" version="32">
++  <interface name="kde_output_device_v2" version="33">
+     <description summary="output configuration representation">
+       An output device describes a display device available to the compositor.
+       output_device is similar to wl_output, but focuses on output
+@@ -296,6 +296,7 @@
+       <entry name="stereo_glasses" value="0x400000" since="29" summary="the output can be marked as side by side 3D glasses"/>
+       <entry name="transmission_size" value="0x800000" since="32" summary="the size at which the output's picture is sent over its link can be chosen"/>
+       <entry name="automatic_mode" value="0x1000000" since="32" summary="the compositor can choose the output's mode itself"/>
++      <entry name="color_intensity" value="0x2000000" since="33" summary="how intense the output's colours are can be chosen"/>
+     </enum>
+ 
+     <event name="capabilities">
+@@ -758,9 +759,29 @@
+       </description>
+       <arg name="enabled" type="uint" summary="0 the user's mode, 1 automatic"/>
+     </event>
++    <event name="color_intensity" since="33">
++      <description summary="how intense the output's colours are">
++        How intense the colours of everything the output shows are, as a
++        factor on their chroma: 10000 shows them as they are, 0 shows each
++        colour as the grey of its own lightness, and a value above 10000
++        makes them more intense, up to 20000, twice the chroma. Graphics
++        drivers call this setting digital vibrance.
++
++        The compositor changes the colours once, after it has composed the
++        output's picture, and keeps their lightness and hue; greys stay as
++        they are, and a colour that would leave the range the output shows
++        is made as intense as fits. Each eye of a 3D output is changed
++        alike; samples that are not colours, such as the depth of a picture
++        and depth mode, are sent as they are. The two outputs of a stereo
++        pair have one value: a change to one is made to both.
++
++        Sent when the output has the color_intensity capability.
++      </description>
++      <arg name="intensity" type="uint" summary="0 grey, 10000 as they are, 20000 twice the chroma"/>
++    </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_mode_v2" version="32">
++  <interface name="kde_output_device_mode_v2" version="33">
+     <description summary="output mode">
+       This object describes an output mode.
+ 
+diff -ruN a/src/protocols/kde-output-management-v2.xml b/src/protocols/kde-output-management-v2.xml
+--- a/src/protocols/kde-output-management-v2.xml
++++ b/src/protocols/kde-output-management-v2.xml
+@@ -11,7 +11,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-<interface name="kde_output_management_v2" version="30">
++<interface name="kde_output_management_v2" version="31">
+   <description summary="configuration of server outputs through clients">
+     This interface enables clients to set properties of output devices for screen
+     configuration purposes via the server. To this end output devices are referenced
+@@ -74,7 +74,7 @@
+ 
+ </interface>
+ 
+-<interface name="kde_output_configuration_v2" version="30">
++<interface name="kde_output_configuration_v2" version="31">
+   <description summary="configure single output devices">
+     outputconfiguration is a client-specific resource that can be used to ask
+     the server to apply changes to available output devices.
+@@ -595,6 +595,18 @@
+     <arg name="outputdevice" type="object" interface="kde_output_device_v2"/>
+     <arg name="enabled" type="uint"/>
+   </request>
++
++  <request name="set_color_intensity" since="31">
++    <description summary="how intense the output's colours are">
++      The value has the same meaning as the output device's color_intensity
++      event, from 0 to 20000; 10000 shows the colours as they are. For an
++      output of a stereo pair the value is set on both outputs of the pair.
++      A value above 20000, or an output without the color_intensity
++      capability, fails the configuration.
++    </description>
++    <arg name="outputdevice" type="object" interface="kde_output_device_v2"/>
++    <arg name="intensity" type="uint" summary="0 grey, 10000 as they are, 20000 twice the chroma"/>
++  </request>
+ </interface>
+ 
+ <interface name="kde_mode_list_v2" version="20">
+diff -ruN a/tests/virtual-stereo-contract.py b/tests/virtual-stereo-contract.py
+--- a/tests/virtual-stereo-contract.py
++++ b/tests/virtual-stereo-contract.py
+@@ -53,7 +53,7 @@
+     def test_device(self):
+         protocol = ET.parse(ROOT / 'kde-output-device-v2.xml')
+         for name in ('kde_output_device_registry_v2', 'kde_output_device_v2', 'kde_output_device_mode_v2'):
+-            self.assertEqual(protocol.find(f"interface[@name='{name}']").get('version'), '32')
++            self.assertEqual(protocol.find(f"interface[@name='{name}']").get('version'), '33')
+         capability = protocol.find("interface[@name='kde_output_device_v2']/enum[@name='capability']/entry[@name='virtual_stereo']")
+         self.assertEqual(int(capability.get('value'), 0), 0x20000)
+         self.assertEqual(capability.get('since'), '24')
+@@ -178,8 +178,8 @@
+         automatic = device.find("interface[@name='kde_output_device_v2']/event[@name='automatic_mode']")
+         self.assertEqual(automatic.get('since'), '32')
+         self.assertEqual([(a.get('name'), a.get('type')) for a in automatic.findall('arg')], [('enabled', 'uint')])
+-        # an event's opcode is its place: the two new events are the last two
+-        self.assertEqual([e.get('name') for e in device.findall("interface[@name='kde_output_device_v2']/event")][-3:],
++        # an event's opcode is its place: the two events of version 32 follow stereo_glasses (version 33's after them)
++        self.assertEqual([e.get('name') for e in device.findall("interface[@name='kde_output_device_v2']/event")][-4:-1],
+                          ['stereo_glasses', 'transmission_size', 'automatic_mode'])
+         management = ET.parse(ROOT / 'kde-output-management-v2.xml')
+         configuration = management.find("interface[@name='kde_output_configuration_v2']")
+@@ -193,9 +193,32 @@
+                          [('outputdevice', 'object'), ('enabled', 'uint')])
+         for request in (size, automatic):
+             self.assertEqual(request.find('arg').get('interface'), 'kde_output_device_v2')
+-        self.assertEqual([r.get('name') for r in configuration.findall('request')][-3:],
++        self.assertEqual([r.get('name') for r in configuration.findall('request')][-4:-1],
+                          ['set_stereo_glasses', 'set_transmission_size', 'set_automatic_mode'])
+ 
++    def test_color_intensity(self):
++        # device version 33, configuration version 31: how intense an output's colours are, 10000 as they are (row 687)
++        device = ET.parse(ROOT / 'kde-output-device-v2.xml')
++        entries = device.findall("interface[@name='kde_output_device_v2']/enum[@name='capability']/entry")
++        capabilities = {entry.get('name'): (int(entry.get('value'), 0), entry.get('since')) for entry in entries}
++        self.assertEqual(capabilities['color_intensity'], (0x2000000, '33'))
++        # every capability is its own bit
++        values = [value for value, _ in capabilities.values()]
++        self.assertEqual(len(values), len(set(values)))
++        self.assertTrue(all(value & (value - 1) == 0 for value in values))
++        event = device.find("interface[@name='kde_output_device_v2']/event[@name='color_intensity']")
++        self.assertEqual(event.get('since'), '33')
++        self.assertEqual([(a.get('name'), a.get('type')) for a in event.findall('arg')], [('intensity', 'uint')])
++        # an event's opcode is its place: the new event is the last one
++        self.assertEqual([e.get('name') for e in device.findall("interface[@name='kde_output_device_v2']/event")][-1], 'color_intensity')
++        configuration = ET.parse(ROOT / 'kde-output-management-v2.xml').find("interface[@name='kde_output_configuration_v2']")
++        request = configuration.find("request[@name='set_color_intensity']")
++        self.assertEqual(request.get('since'), '31')
++        self.assertEqual([(a.get('name'), a.get('type')) for a in request.findall('arg')],
++                         [('outputdevice', 'object'), ('intensity', 'uint')])
++        self.assertEqual(request.find('arg').get('interface'), 'kde_output_device_v2')
++        self.assertEqual([r.get('name') for r in configuration.findall('request')][-1], 'set_color_intensity')
++
+     def test_native_viewport(self):
+         protocol = ET.parse(ROOT / 'kde-output-device-v2.xml')
+         event = protocol.find("interface[@name='kde_output_device_mode_v2']/event[@name='view_size']")
+@@ -206,7 +229,7 @@
+     def test_management(self):
+         protocol = ET.parse(ROOT / 'kde-output-management-v2.xml')
+         for name in ('kde_output_management_v2', 'kde_output_configuration_v2'):
+-            self.assertEqual(protocol.find(f"interface[@name='{name}']").get('version'), '30')
++            self.assertEqual(protocol.find(f"interface[@name='{name}']").get('version'), '31')
+         request = protocol.find("interface[@name='kde_output_configuration_v2']/request[@name='set_stereo_formats']")
+         self.assertEqual(request.get('since'), '24')
+         self.assertEqual([(a.get('name'), a.get('type')) for a in request.findall('arg')],

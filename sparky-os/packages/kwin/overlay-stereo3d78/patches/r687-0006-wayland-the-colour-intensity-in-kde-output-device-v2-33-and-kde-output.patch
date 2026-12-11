@@ -1,0 +1,278 @@
+Description: wayland: the colour intensity in kde_output_device_v2 33 and kde_output_configuration_v2 31
+ The output's colour intensity (row 687) reaches clients: capability color_intensity, the color_intensity event
+ (10000 as the colours are, sent rounded since the setting is kept as a float) and the set_color_intensity request
+ (0 to 20000; above it, or on an output without the capability, the configuration fails). The output management
+ global is advertised at version 31. The in-tree copies of the two protocols follow plasma-wayland-protocols
+ +stereo3d16, and the top CMakeLists.txt takes them while the installed protocol has no color_intensity.
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 8f5e4ec)
+Forwarded: not-needed
+Last-Update: 2026-12-11
+---
+ CMakeLists.txt                                     |  4 +++-
+ src/core/backendoutput.h                           |  2 ++
+ src/wayland/outputdevice_v2.cpp                    | 24 +++++++++++++++++++
+ src/wayland/outputdevice_v2.h                      |  1 +
+ src/wayland/outputmanagement_v2.cpp                | 27 +++++++++++++++++++++-
+ .../protocols/stereo/kde-output-device-v2.xml      | 27 +++++++++++++++++++---
+ .../protocols/stereo/kde-output-management-v2.xml  | 16 +++++++++++--
+ 7 files changed, 94 insertions(+), 7 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index e64d478..41f4d82 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -233,8 +233,10 @@ if(EXISTS ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-stereo-content-v1.xml)
+     file(READ ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-stereo-content-v1.xml _kwin_stereo_content_xml)
+ endif()
+ # kde_stereo_depth_v1 came with version 3 of kde-stereo-content-v1; stereo_glasses with version 29 of kde-output-device-v2,
+-# stereo_sequential_displayport with version 30; transmission_size and automatic_mode with version 32 (row 1034)
++# stereo_sequential_displayport with version 30; transmission_size and automatic_mode with version 32 (row 1034); color_intensity
++# with version 33 (row 687)
+ if(NOT _kwin_output_device_xml MATCHES "stereo_l_depth_graphics" OR NOT _kwin_output_device_xml MATCHES "stereo_glasses" OR NOT _kwin_output_device_xml MATCHES "transmission_size"
++   OR NOT _kwin_output_device_xml MATCHES "color_intensity"
+    OR NOT _kwin_output_device_xml MATCHES "name=\"interlaced\" value=\"0x2000000\"" OR NOT _kwin_output_device_xml MATCHES "stereo_sequential_displayport" OR NOT _kwin_stereo_content_xml MATCHES "kde_stereo_depth_v1"
+    OR NOT _kwin_stereo_content_xml MATCHES "set_view_source" OR NOT _kwin_stereo_content_xml MATCHES "name=\"in_front\" type=\"fixed\"")
+     set(KWIN_STEREO_PROTOCOLS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src/wayland/protocols/stereo)
+diff --git a/src/core/backendoutput.h b/src/core/backendoutput.h
+index dcf65c7..273bc60 100644
+--- a/src/core/backendoutput.h
++++ b/src/core/backendoutput.h
+@@ -92,6 +92,8 @@ public:
+         StereoGlasses = 1 << 24,
+         TransmissionSize = 1 << 25,
+         AutomaticMode = 1 << 26,
++        // row 687: KWin applies the output's colour intensity (its OpenGL output pass)
++        ColorIntensity = 1 << 27,
+     };
+     Q_DECLARE_FLAGS(Capabilities, Capability)
+ 
+diff --git a/src/wayland/outputdevice_v2.cpp b/src/wayland/outputdevice_v2.cpp
+index 3883919..b7b7c29 100644
+--- a/src/wayland/outputdevice_v2.cpp
++++ b/src/wayland/outputdevice_v2.cpp
+@@ -169,6 +169,9 @@ static uint32_t kwinCapabilitiesToOutputDeviceCapabilities(BackendOutput::Capabi
+     if (caps & BackendOutput::Capability::AutomaticMode) {
+         ret |= QtWaylandServer::kde_output_device_v2::capability_automatic_mode;
+     }
++    if (caps & BackendOutput::Capability::ColorIntensity) {
++        ret |= QtWaylandServer::kde_output_device_v2::capability_color_intensity;
++    }
+     if (caps & BackendOutput::Capability::VirtualStereo) {
+         ret |= QtWaylandServer::kde_output_device_v2::capability_virtual_stereo;
+     }
+@@ -249,6 +252,7 @@ public:
+     void sendStereoGlasses(Resource *resource);
+     void sendTransmissionSize(Resource *resource);
+     void sendAutomaticMode(Resource *resource);
++    void sendColorIntensity(Resource *resource);
+     void sendAbmLevel(Resource *resource);
+ 
+     OutputDeviceV2Interface *q;
+@@ -449,6 +453,7 @@ OutputDeviceV2Interface::OutputDeviceV2Interface(BackendOutput *handle)
+     connect(handle, &BackendOutput::transmissionSizeChanged, this, &OutputDeviceV2Interface::updateTransmissionSize);
+     connect(handle, &BackendOutput::transmissionSentChanged, this, &OutputDeviceV2Interface::updateTransmissionSize);
+     connect(handle, &BackendOutput::automaticModeChanged, this, &OutputDeviceV2Interface::updateAutomaticMode);
++    connect(handle, &BackendOutput::colorIntensityChanged, this, &OutputDeviceV2Interface::updateColorIntensity);
+     connect(handle, &BackendOutput::abmLevelChanged, this, &OutputDeviceV2Interface::updateAbmLevel);
+ 
+     // Delay the done event to batch property updates.
+@@ -555,6 +560,7 @@ void OutputDeviceV2InterfacePrivate::kde_output_device_v2_bind_resource(Resource
+     sendStereoGlasses(resource);
+     sendTransmissionSize(resource);
+     sendAutomaticMode(resource);
++    sendColorIntensity(resource);
+     if (!m_uuid.isEmpty()) {
+         sendDone(resource);
+     }
+@@ -1444,6 +1450,24 @@ void OutputDeviceV2Interface::updateAutomaticMode()
+     scheduleDone();
+ }
+ 
++// row 687: 10000 the colours as they are; the stored value is a float, so it is sent rounded
++void OutputDeviceV2InterfacePrivate::sendColorIntensity(Resource *resource)
++{
++    if (resource->version() >= KDE_OUTPUT_DEVICE_V2_COLOR_INTENSITY_SINCE_VERSION
++        && m_handle->capabilities().testFlag(BackendOutput::Capability::ColorIntensity)) {
++        send_color_intensity(resource->handle, uint32_t(std::clamp<long>(std::lround(m_handle->colorIntensity() * 10'000), 0, 20'000)));
++    }
++}
++
++void OutputDeviceV2Interface::updateColorIntensity()
++{
++    const auto resources = d->resourceMap();
++    for (const auto &resource : resources) {
++        d->sendColorIntensity(resource);
++    }
++    scheduleDone();
++}
++
+ void OutputDeviceV2InterfacePrivate::sendStereoSwapEyes(Resource *resource)
+ {
+     if (resource->version() >= KDE_OUTPUT_DEVICE_V2_STEREO_SWAP_EYES_SINCE_VERSION) {
+diff --git a/src/wayland/outputdevice_v2.h b/src/wayland/outputdevice_v2.h
+index 1c88efe..1242847 100644
+--- a/src/wayland/outputdevice_v2.h
++++ b/src/wayland/outputdevice_v2.h
+@@ -117,6 +117,7 @@ private:
+     void updateStereoGlasses();
+     void updateTransmissionSize();
+     void updateAutomaticMode();
++    void updateColorIntensity();
+ 
+     void scheduleDone();
+ 
+diff --git a/src/wayland/outputmanagement_v2.cpp b/src/wayland/outputmanagement_v2.cpp
+index e751529..67de17a 100644
+--- a/src/wayland/outputmanagement_v2.cpp
++++ b/src/wayland/outputmanagement_v2.cpp
+@@ -27,7 +27,7 @@
+ namespace KWin
+ {
+ 
+-static const quint32 s_version = 30;
++static const quint32 s_version = 31;
+ 
+ class OutputManagementV2InterfacePrivate : public QtWaylandServer::kde_output_management_v2
+ {
+@@ -96,6 +96,7 @@ protected:
+     void kde_output_configuration_v2_set_stereo_glasses(Resource *resource, wl_resource *outputdevice, uint32_t enabled) override;
+     void kde_output_configuration_v2_set_transmission_size(Resource *resource, wl_resource *outputdevice, uint32_t width, uint32_t height) override;
+     void kde_output_configuration_v2_set_automatic_mode(Resource *resource, wl_resource *outputdevice, uint32_t enabled) override;
++    void kde_output_configuration_v2_set_color_intensity(Resource *resource, wl_resource *outputdevice, uint32_t intensity) override;
+     void kde_output_configuration_v2_set_stereo_pair(Resource *resource, wl_resource *outputdevice, wl_resource *partner, uint32_t mode, uint32_t role, uint32_t reflection) override;
+     void kde_output_configuration_v2_set_abm_level(Resource *resource, ::wl_resource *outputdevice, uint32_t level) override;
+ 
+@@ -715,6 +716,30 @@ void OutputConfigurationV2Interface::kde_output_configuration_v2_set_automatic_m
+     config.changeSet(handle)->automaticMode = bool(enabled);
+ }
+ 
++// row 687: 0 grey, 10000 the colours as they are, 20000 twice their chroma; a stereo pair's partner follows in
++// Workspace::applyOutputConfiguration
++void OutputConfigurationV2Interface::kde_output_configuration_v2_set_color_intensity(Resource *resource, wl_resource *outputdevice, uint32_t intensity)
++{
++    if (invalid) {
++        return;
++    }
++    auto output = OutputDeviceV2Interface::get(outputdevice);
++    if (!output) {
++        invalid = true;
++        return;
++    }
++    BackendOutput *handle = output->handle();
++    if (intensity > 20'000) {
++        failureReason = QStringLiteral("Invalid colour intensity %1 (0 to 20000)").arg(intensity);
++        return;
++    }
++    if (!handle->capabilities().testFlag(BackendOutput::Capability::ColorIntensity)) {
++        failureReason = QStringLiteral("%1 cannot change how intense its colours are").arg(handle->name());
++        return;
++    }
++    config.changeSet(handle)->colorIntensity = intensity / 10'000.0;
++}
++
+ void OutputConfigurationV2Interface::kde_output_configuration_v2_set_stereo_glasses(Resource *resource, wl_resource *outputdevice, uint32_t enabled)
+ {
+     if (invalid) {
+diff --git a/src/wayland/protocols/stereo/kde-output-device-v2.xml b/src/wayland/protocols/stereo/kde-output-device-v2.xml
+index 6f211dc..241f6a3 100644
+--- a/src/wayland/protocols/stereo/kde-output-device-v2.xml
++++ b/src/wayland/protocols/stereo/kde-output-device-v2.xml
+@@ -10,7 +10,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-  <interface name="kde_output_device_registry_v2" version="32">
++  <interface name="kde_output_device_registry_v2" version="33">
+     <description summary="output devices">
+       This interface can be used to list output devices.
+ 
+@@ -52,7 +52,7 @@
+     </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_v2" version="32">
++  <interface name="kde_output_device_v2" version="33">
+     <description summary="output configuration representation">
+       An output device describes a display device available to the compositor.
+       output_device is similar to wl_output, but focuses on output
+@@ -296,6 +296,7 @@
+       <entry name="stereo_glasses" value="0x400000" since="29" summary="the output can be marked as side by side 3D glasses"/>
+       <entry name="transmission_size" value="0x800000" since="32" summary="the size at which the output's picture is sent over its link can be chosen"/>
+       <entry name="automatic_mode" value="0x1000000" since="32" summary="the compositor can choose the output's mode itself"/>
++      <entry name="color_intensity" value="0x2000000" since="33" summary="how intense the output's colours are can be chosen"/>
+     </enum>
+ 
+     <event name="capabilities">
+@@ -758,9 +759,29 @@
+       </description>
+       <arg name="enabled" type="uint" summary="0 the user's mode, 1 automatic"/>
+     </event>
++    <event name="color_intensity" since="33">
++      <description summary="how intense the output's colours are">
++        How intense the colours of everything the output shows are, as a
++        factor on their chroma: 10000 shows them as they are, 0 shows each
++        colour as the grey of its own lightness, and a value above 10000
++        makes them more intense, up to 20000, twice the chroma. Graphics
++        drivers call this setting digital vibrance.
++
++        The compositor changes the colours once, after it has composed the
++        output's picture, and keeps their lightness and hue; greys stay as
++        they are, and a colour that would leave the range the output shows
++        is made as intense as fits. Each eye of a 3D output is changed
++        alike; samples that are not colours, such as the depth of a picture
++        and depth mode, are sent as they are. The two outputs of a stereo
++        pair have one value: a change to one is made to both.
++
++        Sent when the output has the color_intensity capability.
++      </description>
++      <arg name="intensity" type="uint" summary="0 grey, 10000 as they are, 20000 twice the chroma"/>
++    </event>
+   </interface>
+ 
+-  <interface name="kde_output_device_mode_v2" version="32">
++  <interface name="kde_output_device_mode_v2" version="33">
+     <description summary="output mode">
+       This object describes an output mode.
+ 
+diff --git a/src/wayland/protocols/stereo/kde-output-management-v2.xml b/src/wayland/protocols/stereo/kde-output-management-v2.xml
+index 3ba7e2a..6d6dfbd 100644
+--- a/src/wayland/protocols/stereo/kde-output-management-v2.xml
++++ b/src/wayland/protocols/stereo/kde-output-management-v2.xml
+@@ -11,7 +11,7 @@
+     SPDX-License-Identifier: MIT-CMU
+     ]]></copyright>
+ 
+-<interface name="kde_output_management_v2" version="30">
++<interface name="kde_output_management_v2" version="31">
+   <description summary="configuration of server outputs through clients">
+     This interface enables clients to set properties of output devices for screen
+     configuration purposes via the server. To this end output devices are referenced
+@@ -74,7 +74,7 @@
+ 
+ </interface>
+ 
+-<interface name="kde_output_configuration_v2" version="30">
++<interface name="kde_output_configuration_v2" version="31">
+   <description summary="configure single output devices">
+     outputconfiguration is a client-specific resource that can be used to ask
+     the server to apply changes to available output devices.
+@@ -595,6 +595,18 @@
+     <arg name="outputdevice" type="object" interface="kde_output_device_v2"/>
+     <arg name="enabled" type="uint"/>
+   </request>
++
++  <request name="set_color_intensity" since="31">
++    <description summary="how intense the output's colours are">
++      The value has the same meaning as the output device's color_intensity
++      event, from 0 to 20000; 10000 shows the colours as they are. For an
++      output of a stereo pair the value is set on both outputs of the pair.
++      A value above 20000, or an output without the color_intensity
++      capability, fails the configuration.
++    </description>
++    <arg name="outputdevice" type="object" interface="kde_output_device_v2"/>
++    <arg name="intensity" type="uint" summary="0 grey, 10000 as they are, 20000 twice the chroma"/>
++  </request>
+ </interface>
+ 
+ <interface name="kde_mode_list_v2" version="20">

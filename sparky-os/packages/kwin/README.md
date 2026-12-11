@@ -1,3 +1,15 @@
+## How intense a screen's colours are (+stereo3d78, row 687)
+
+`prepare-source-78.sh STAGED_77_DIR OUT` takes the staged +77 source (row 688's stage, its .dsc checked by hash) and adds the nine patches of `overlay-stereo3d78/patches/`, made from the lane's KWin branch `order687-colour-intensity` (bundle in the lane folder) and checked to rebuild it from the +77 tree.
+Daniel, 2026-11-18, on a MacBook's Display Settings page: what he missed was "digital vibrance".
+r687-0001 to r687-0005 (milestone 1's accepted probe): a per-output `colorIntensity` (1 as the picture is, 0 grey, up to 2) applied once when the shadow buffer is drawn into the scanout buffer, the chroma of each colour scaled in Oklab (Björn Ottosson) in the blending space, lightness, hue and greys kept (an Oklab chroma under 2e-5 is left as it is), above 1 the largest scale that keeps the colour inside the screen's range (ten bisection steps); in every 3D layout's output shader before the eyes are mixed or woven, never on depth samples; the deepest shadow buffer and the primary plane only while it is not 1; `testOutputIntensity` compares it with the same arithmetic in double at 8, 10, 12 and 16 bits.
+r687-0006: `kde_output_device_v2` 33 (capability, event `color_intensity`, sent rounded) and `kde_output_configuration_v2` 31 (`set_color_intensity`, 0 to 20000), the in-tree copies following plasma-wayland-protocols +stereo3d16 and the feature string `color_intensity` in the top CMakeLists.txt; the management global at 31.
+r687-0007: a DRM output offers it unless the software (QPainter) renderer draws it; the two outputs of a stereo pair keep one value (a value changed on one is set on both; otherwise the left or back output's).
+r687-0008: the iZ3D pair gets it on each eye before the panel formula (`ized3d.frag` decodes and encodes the blending space's own encoding); `testOutputIntensity ized3d()` checks both panels.
+r687-0009: `kwinoutputconfig.json` keeps the value rounded to four decimals (the setting is a float).
+A step looked up in a 3D table was measured against the shader and not taken (the lane's report: the 16-bit ramp collapses to 257 levels on both cards, up to 52 8-bit levels and 1.8 degrees of hue off above 100 %, and no cheaper on llvmpipe at or below 100 %).
+`build-78.sh` is `build-77.sh`'s route for this source (seven arguments, the staged +77 binaries as PREVIOUS_DIR).
+
 ## The notice for a profile the person fetches says it plainly (+stereo3d77, row 688, continuation 1)
 
 `prepare-source-77.sh STAGED_76_DIR OUT` takes the staged +76 source (its .dsc checked by hash) and replaces `debian/stereo-replica-lang` with `overlay-stereo3d77/stereo-replica-lang`, where only LOCAL11 differs, in the ten languages; no patch, no code.

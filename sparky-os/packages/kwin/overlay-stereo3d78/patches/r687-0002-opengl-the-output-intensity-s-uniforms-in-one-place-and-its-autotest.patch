@@ -1,0 +1,782 @@
+Description: opengl: the output intensity's uniforms in one place, and its autotest
+ setOutputIntensityUniforms() (opengl/outputintensity.h) sets what
+ applyOutputIntensity() in colormanagement.glsl needs, for the DRM output pass
+ and for the test. With an intensity other than 1 the shadow buffer takes the
+ deepest format also when efficiency is preferred, so the step reads every bit
+ the scene has. testOutputIntensity draws the ColorChecker Classic, greys,
+ primaries and two ramps through the scanout pass's shader into 8, 10 and 16-bit
+ targets on the GPU it runs on, for sRGB, a P3 container and a night-light
+ white, and compares every value with the same arithmetic in double: greys do
+ not move, Oklab lightness and hue stay, chroma scales (or stops at the screen's
+ range), and a ramp keeps the levels its target carries. cost() prints the
+ pass's processor and GPU time.
+ .
+ Assisted-by: Claude Opus 5.5
+Author: Daniel Campos Ramos
+Origin: other, Sparky-OS row 687 (lane bundle kwin-order687.bundle, commit 4c0a3c9)
+Forwarded: not-needed
+Last-Update: 2026-12-10
+---
+ autotests/CMakeLists.txt                   |   5 +
+ autotests/test_output_intensity.cpp        | 521 +++++++++++++++++++++++++++++
+ src/CMakeLists.txt                         |   1 +
+ src/backends/drm/drm_egl_layer_surface.cpp |  58 ++--
+ src/opengl/outputintensity.cpp             |  44 +++
+ src/opengl/outputintensity.h               |  30 ++
+ 6 files changed, 621 insertions(+), 38 deletions(-)
+
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index f5fd4c8..aac60b5 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -381,6 +381,11 @@ target_link_libraries(testStereoPattern Qt::Test kwin)
+ add_test(NAME kwin-testStereoPattern COMMAND testStereoPattern)
+ ecm_mark_as_test(testStereoPattern)
+ 
++add_executable(testOutputIntensity test_output_intensity.cpp)
++target_link_libraries(testOutputIntensity Qt::Test kwin)
++add_test(NAME kwin-testOutputIntensity COMMAND testOutputIntensity)
++ecm_mark_as_test(testOutputIntensity)
++
+ add_executable(testStereoDepthCoding test_stereo_depth_coding.cpp)
+ target_link_libraries(testStereoDepthCoding Qt::Test kwin)
+ add_test(NAME kwin-testStereoDepthCoding COMMAND testStereoDepthCoding)
+diff --git a/autotests/test_output_intensity.cpp b/autotests/test_output_intensity.cpp
+new file mode 100644
+index 0000000..88d041b
+--- /dev/null
++++ b/autotests/test_output_intensity.cpp
+@@ -0,0 +1,521 @@
++/*
++    KWin - the KDE window manager
++    This file is part of the KDE project.
++
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++// An output's colour intensity (Sparky Stereo OS row 687) as the DRM output pass applies it: the scanout pass's shader
++// (MapTexture | TransformColorspace) with setOutputIntensityUniforms(), on the GPU the test runs on, into
++// targets of 8, 10 and 16 bits per channel. Every value is compared with the same arithmetic done here in double; greys
++// must not move at all, Oklab lightness and hue must stay, chroma must scale, a ramp must keep the levels its target
++// carries. cost() prints what the pass costs on this GPU (information, not a check).
++#include <QTest>
++
++#include "core/colorspace.h"
++#include "opengl/eglcontext.h"
++#include "opengl/egldisplay.h"
++#include "opengl/glframebuffer.h"
++#include "opengl/glshader.h"
++#include "opengl/glshadermanager.h"
++#include "opengl/gltexture.h"
++#include "opengl/outputintensity.h"
++
++#include <array>
++#include <cmath>
++#include <set>
++#include <time.h>
++
++using namespace KWin;
++
++namespace
++{
++
++using Vec = std::array<double, 3>;
++using Mat = std::array<Vec, 3>;
++
++Mat fromQMatrix(const QMatrix4x4 &m)
++{
++    Mat r;
++    for (int i = 0; i < 3; ++i) {
++        for (int j = 0; j < 3; ++j) {
++            r[i][j] = m(i, j);
++        }
++    }
++    return r;
++}
++
++Vec mul(const Mat &m, const Vec &v)
++{
++    return {m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
++            m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
++            m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2]};
++}
++
++Mat mul(const Mat &a, const Mat &b)
++{
++    Mat r{};
++    for (int i = 0; i < 3; ++i) {
++        for (int j = 0; j < 3; ++j) {
++            for (int k = 0; k < 3; ++k) {
++                r[i][j] += a[i][k] * b[k][j];
++            }
++        }
++    }
++    return r;
++}
++
++Mat inverse(const Mat &m)
++{
++    const double det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
++    Mat r;
++    r[0][0] = (m[1][1] * m[2][2] - m[1][2] * m[2][1]) / det;
++    r[0][1] = (m[0][2] * m[2][1] - m[0][1] * m[2][2]) / det;
++    r[0][2] = (m[0][1] * m[1][2] - m[0][2] * m[1][1]) / det;
++    r[1][0] = (m[1][2] * m[2][0] - m[1][0] * m[2][2]) / det;
++    r[1][1] = (m[0][0] * m[2][2] - m[0][2] * m[2][0]) / det;
++    r[1][2] = (m[0][2] * m[1][0] - m[0][0] * m[1][2]) / det;
++    r[2][0] = (m[1][0] * m[2][1] - m[1][1] * m[2][0]) / det;
++    r[2][1] = (m[0][1] * m[2][0] - m[0][0] * m[2][1]) / det;
++    r[2][2] = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) / det;
++    return r;
++}
++
++// Oklab (Bjorn Ottosson, 2020, https://bottosson.github.io/posts/oklab/)
++const Mat xyzToLms{{{0.8189330101, 0.3618667424, -0.1288597137}, {0.0329845436, 0.9293118715, 0.0361456387}, {0.0482003018, 0.2643662691, 0.6338517070}}};
++const Mat lmsToLab{{{0.2104542553, 0.7936177850, -0.0040720468}, {1.9779984951, -2.4285922050, 0.4505937099}, {0.0259040371, 0.7827717662, -0.8086757660}}};
++const Mat labToLms{{{1.0, 0.3963377774, 0.2158037573}, {1.0, -0.1055613458, -0.0638541728}, {1.0, -0.0894841775, -1.2914855480}}};
++
++// the ColorChecker Classic after November 2014, CIELAB D50 (X-Rite, 2016, as colour-science 0.4 ships it)
++const double s_chartLabD50[24][3] = {
++    {37.54, 14.37, 14.92}, {64.66, 19.27, 17.5}, {49.32, -3.82, -22.54}, {43.46, -12.74, 22.72}, {54.94, 9.61, -24.79}, {70.48, -32.26, -0.37},
++    {62.73, 35.83, 56.5}, {39.43, 10.75, -45.17}, {50.57, 48.64, 16.67}, {30.1, 22.54, -20.87}, {71.77, -24.13, 58.19}, {71.51, 18.24, 67.37},
++    {28.37, 15.42, -49.8}, {54.38, -39.72, 32.27}, {42.43, 51.05, 28.62}, {81.8, 2.67, 80.41}, {50.63, 51.28, -14.12}, {49.57, -29.71, -28.32},
++    {95.19, -1.03, 2.93}, {81.29, -0.57, 0.44}, {66.89, -0.75, -0.06}, {50.76, -0.13, 0.14}, {35.63, -0.46, -0.48}, {20.64, 0.07, -0.46}};
++
++Vec labD50ToXyz(const double *lab)
++{
++    const double eps = 216.0 / 24389.0;
++    const double kappa = 24389.0 / 27.0;
++    const double fy = (lab[0] + 16) / 116;
++    const double fx = fy + lab[1] / 500;
++    const double fz = fy - lab[2] / 200;
++    const auto finv = [&](double f) {
++        return f * f * f > eps ? f * f * f : (116 * f - 16) / kappa;
++    };
++    const double yr = lab[0] > kappa * eps ? fy * fy * fy : lab[0] / kappa;
++    const XYZ white = xy{0.3457, 0.3585}.toXYZ();
++    return {finv(fx) * white.X, yr * white.Y, finv(fz) * white.Z};
++}
++
++// What the output pass does, in double: the same steps as applyOutputIntensity()
++struct Intensity
++{
++    Mat toLms;
++    Mat fromLms;
++    double scale;
++
++    Intensity(const Colorimetry &container, double s)
++        : scale(s)
++    {
++        Mat m = mul(xyzToLms, mul(fromQMatrix(Colorimetry::BT709.toXYZ()), fromQMatrix(container.relativeColorimetricTo(Colorimetry::BT709))));
++        const Vec white = mul(m, Vec{1, 1, 1});
++        for (int i = 0; i < 3; ++i) {
++            for (int j = 0; j < 3; ++j) {
++                m[i][j] /= white[i];
++            }
++        }
++        toLms = m;
++        fromLms = inverse(m);
++    }
++    Vec lab(const Vec &rel) const
++    {
++        Vec lms = mul(toLms, rel);
++        for (double &c : lms) {
++            c = std::cbrt(c);
++        }
++        return mul(lmsToLab, lms);
++    }
++    Vec relative(const Vec &lab) const
++    {
++        Vec lms = mul(labToLms, lab);
++        for (double &c : lms) {
++            c = c * c * c;
++        }
++        return mul(fromLms, lms);
++    }
++    static bool inside(const Vec &v)
++    {
++        return std::ranges::all_of(v, [](double c) {
++            return c >= -0.00001 && c <= 1.00001;
++        });
++    }
++    // the screen's range stops the scale before the intensity
++    bool limited(const Vec &rel) const
++    {
++        if (scale <= 1) {
++            return false;
++        }
++        const Vec l = lab(rel);
++        const Vec base = relative(l);
++        const Vec scaled = relative({l[0], l[1] * scale, l[2] * scale});
++        return !inside(Vec{rel[0] + scaled[0] - base[0], rel[1] + scaled[1] - base[1], rel[2] + scaled[2] - base[2]});
++    }
++    Vec apply(const Vec &rel) const
++    {
++        const Vec l = lab(rel);
++        const Vec base = relative(l);
++        const auto at = [&](double f) {
++            const Vec scaled = relative({l[0], l[1] * f, l[2] * f});
++            return Vec{rel[0] + scaled[0] - base[0], rel[1] + scaled[1] - base[1], rel[2] + scaled[2] - base[2]};
++        };
++        Vec result = at(scale);
++        if (scale > 1 && !inside(result)) {
++            double in = 1;
++            double out = scale;
++            for (int i = 0; i < 10; ++i) {
++                const double mid = 0.5 * (in + out);
++                (inside(at(mid)) ? in : out) = mid;
++            }
++            result = at(in);
++        }
++        return result;
++    }
++};
++
++struct Target
++{
++    GLenum internalFormat;
++    int bits;
++};
++
++std::unique_ptr<EglDisplay> s_display;
++std::shared_ptr<EglContext> s_context;
++
++std::shared_ptr<ColorDescription> blendingSpace(const QString &name)
++{
++    // as DrmOutput::createColorDescription() makes an SDR output's description: gamma 2.2 from 0.01 to 200 nits
++    const TransferFunction tf(TransferFunction::gamma22, 0.01, 200);
++    if (name == QLatin1String("srgb")) {
++        return std::make_shared<ColorDescription>(Colorimetry::BT709, tf, 200, 0.01, 200, 200);
++    } else if (name == QLatin1String("p3")) {
++        const Colorimetry p3(xy{0.680, 0.320}, xy{0.265, 0.690}, xy{0.150, 0.060}, xy{0.3127, 0.3290});
++        return std::make_shared<ColorDescription>(p3, tf, 200, 0.01, 200, 200);
++    } else {
++        // night light at about 4500 K moves the blending white
++        return std::make_shared<ColorDescription>(Colorimetry::BT709, tf, 200, 0.01, 200, 200)->withWhitepoint(xyY{0.3608, 0.3635, 1.0});
++    }
++}
++
++// the test colours of a blending space, as its relative linear values (0 to 1)
++struct Sample
++{
++    QString kind;
++    Vec rel;
++};
++
++QList<Sample> samples(const Colorimetry &container)
++{
++    QList<Sample> ret;
++    const Mat fromXyz = fromQMatrix(container.fromXYZ());
++    const Mat adapt = fromQMatrix(Colorimetry::chromaticAdaptationMatrix(xy{0.3457, 0.3585}.toXYZ(), container.white()));
++    for (int i = 0; i < 24; ++i) {
++        Vec rgb = mul(fromXyz, mul(adapt, labD50ToXyz(s_chartLabD50[i])));
++        for (double &c : rgb) {
++            c = std::clamp(c, 0.0, 1.0);
++        }
++        ret.push_back({i < 18 ? QStringLiteral("chart") : QStringLiteral("neutral"), rgb});
++    }
++    for (int i = 0; i <= 10; ++i) {
++        const double v = std::pow(i / 10.0, 2.2);
++        ret.push_back({QStringLiteral("grey"), {v, v, v}});
++    }
++    for (const Vec &p : {Vec{1, 0, 0}, Vec{0, 1, 0}, Vec{0, 0, 1}, Vec{0, 1, 1}, Vec{1, 0, 1}, Vec{1, 1, 0}}) {
++        ret.push_back({QStringLiteral("primary"), p});
++        ret.push_back({QStringLiteral("primary"), {p[0] * 0.2176, p[1] * 0.2176, p[2] * 0.2176}});
++    }
++    for (int i = 0; i < 1024; ++i) {
++        const double v = std::pow((0x8000 + i) / 65535.0, 2.2);
++        ret.push_back({QStringLiteral("grey ramp"), {v, v, v}});
++    }
++    for (int i = 0; i < 1024; ++i) {
++        ret.push_back({QStringLiteral("red ramp"), {std::pow((0x8000 + i) / 65535.0, 2.2), std::pow(0x4000 / 65535.0, 2.2), std::pow(0x2000 / 65535.0, 2.2)}});
++    }
++    return ret;
++}
++
++uint16_t encode16(double rel)
++{
++    return uint16_t(std::lround(std::pow(std::clamp(rel, 0.0, 1.0), 1 / 2.2) * 65535));
++}
++
++// the samples as a texture of one line: the 16 bits the shadow buffer holds
++std::unique_ptr<GLTexture> upload(const QList<Sample> &list)
++{
++    QImage image(list.size(), 1, QImage::Format_RGBX64);
++    auto *line = reinterpret_cast<QRgba64 *>(image.scanLine(0));
++    for (int i = 0; i < list.size(); ++i) {
++        line[i] = QRgba64::fromRgba64(encode16(list[i].rel[0]), encode16(list[i].rel[1]), encode16(list[i].rel[2]), 0xffff);
++    }
++    auto texture = GLTexture::upload(image);
++    if (texture) {
++        texture->setFilter(GL_NEAREST);
++    }
++    return texture;
++}
++
++// the output pass into a target of that format, read back as 16 bits per channel
++QList<std::array<uint16_t, 4>> render(GLTexture *texture, GLenum internalFormat, const std::shared_ptr<ColorDescription> &blending, double intensity)
++{
++    const QSize size = texture->size();
++    const auto target = GLTexture::allocate(internalFormat, size);
++    if (!target) {
++        return {};
++    }
++    GLFramebuffer framebuffer(target.get());
++    if (!framebuffer.valid()) {
++        return {};
++    }
++    ShaderBinder binder(ShaderTrait::MapTexture | ShaderTrait::TransformColorspace);
++    QMatrix4x4 projection;
++    projection.scale(1, -1);
++    projection.ortho(QRectF(QPointF(), size));
++    binder.shader()->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, projection);
++    binder.shader()->setColorspaceUniforms(blending, blending, RenderingIntent::AbsoluteColorimetricNoAdaptation);
++    setOutputIntensityUniforms(binder.shader(), blending, intensity);
++    s_context->pushFramebuffer(&framebuffer);
++    glDisable(GL_BLEND);
++    texture->render(size);
++    QList<std::array<uint16_t, 4>> ret(size.width() * size.height());
++    glReadPixels(0, 0, size.width(), size.height(), GL_RGBA, GL_UNSIGNED_SHORT, ret.data());
++    s_context->popFramebuffer();
++    setOutputIntensityUniforms(binder.shader(), blending, 1.0);
++    return ret;
++}
++
++double quantized(double encoded, int bits)
++{
++    const double max = (1 << bits) - 1;
++    return std::round(std::clamp(encoded, 0.0, 1.0) * max) / max;
++}
++
++double hueDegrees(const Vec &lab)
++{
++    return std::atan2(lab[2], lab[1]) * 180 / M_PI;
++}
++
++double hueDifference(double a, double b)
++{
++    return std::remainder(b - a, 360.0);
++}
++
++}
++
++class OutputIntensityTest : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    void initTestCase();
++    void chart_data();
++    void chart();
++    void cost();
++};
++
++void OutputIntensityTest::initTestCase()
++{
++    s_display = EglDisplay::create(eglGetDisplay(EGL_DEFAULT_DISPLAY), nullptr);
++    QVERIFY(s_display);
++    s_context = EglContext::create(s_display.get(), EGL_NO_CONFIG_KHR, nullptr);
++    QVERIFY(s_context);
++    QVERIFY(s_context->makeCurrent());
++    qInfo("GL_RENDERER %s", reinterpret_cast<const char *>(glGetString(GL_RENDERER)));
++    qInfo("GL_VERSION %s", reinterpret_cast<const char *>(glGetString(GL_VERSION)));
++}
++
++void OutputIntensityTest::chart_data()
++{
++    QTest::addColumn<QString>("space");
++    QTest::addColumn<double>("intensity");
++    QTest::addColumn<int>("format");
++    QTest::addColumn<int>("bits");
++    for (const QString &space : {QStringLiteral("srgb"), QStringLiteral("p3"), QStringLiteral("nightlight")}) {
++        for (double intensity : {0.0, 0.5, 0.8, 1.2, 1.5, 2.0}) {
++            for (const auto &[format, bits] : {std::pair{GL_RGBA8, 8}, std::pair{GL_RGB10_A2, 10}, std::pair{GL_RGBA16, 16}}) {
++                QTest::addRow("%s-%.1f-%d", qPrintable(space), intensity, bits) << space << intensity << int(format) << bits;
++            }
++        }
++    }
++}
++
++void OutputIntensityTest::chart()
++{
++    QFETCH(QString, space);
++    QFETCH(double, intensity);
++    QFETCH(int, format);
++    QFETCH(int, bits);
++    QVERIFY(s_context->makeCurrent());
++    const auto blending = blendingSpace(space);
++    const Colorimetry &container = blending->containerColorimetry();
++    const QList<Sample> list = samples(container);
++    const auto texture = upload(list);
++    QVERIFY(texture);
++    const auto measured = render(texture.get(), format, blending, intensity);
++    const auto unchanged = render(texture.get(), format, blending, 1.0);
++    QCOMPARE(measured.size(), list.size());
++    QCOMPARE(unchanged.size(), list.size());
++
++    const Intensity model(container, intensity);
++    const Intensity neutral(container, 1.0);
++    const double lsb = 1.0 / ((1 << bits) - 1);
++    // the arithmetic of the GPU is single precision: a value may round to the next level at 8 and 10 bits, and stay
++    // within a few levels at 16
++    const double tolerance = bits == 16 ? 8 * lsb : lsb;
++    double worst = 0;
++    double worstHue = 0;
++    double worstLightness = 0;
++    double worstChroma = 0;
++    int greysMoved = 0;
++    std::set<uint16_t> redLevels;
++    std::set<uint16_t> redLevelsPredicted;
++    std::set<uint16_t> greyLevels;
++    std::set<uint16_t> greyLevelsUnchanged;
++    for (int i = 0; i < list.size(); ++i) {
++        const Sample &sample = list[i];
++        // the input is what the texture holds
++        const Vec in{std::pow(encode16(sample.rel[0]) / 65535.0, 2.2), std::pow(encode16(sample.rel[1]) / 65535.0, 2.2), std::pow(encode16(sample.rel[2]) / 65535.0, 2.2)};
++        const Vec predicted = model.apply(in);
++        Vec got;
++        for (int c = 0; c < 3; ++c) {
++            const double encoded = measured[i][c] / 65535.0;
++            const double expected = quantized(std::pow(std::max(predicted[c], 0.0), 1 / 2.2), bits);
++            worst = std::max(worst, std::abs(encoded - expected) / lsb);
++            QVERIFY2(std::abs(encoded - expected) <= tolerance + 1e-9,
++                     qPrintable(QStringLiteral("%1 %2 channel %3: %4 levels from the prediction").arg(sample.kind).arg(i).arg(c).arg(std::abs(encoded - expected) / lsb)));
++            got[c] = std::pow(encoded, 2.2);
++        }
++        const bool grey = in[0] == in[1] && in[1] == in[2];
++        if (grey) {
++            // a grey is never changed: the same bits as the pass without intensity
++            if (measured[i] != unchanged[i]) {
++                greysMoved++;
++            }
++        }
++        if (sample.kind == QLatin1String("grey ramp")) {
++            greyLevels.insert(measured[i][0]);
++            greyLevelsUnchanged.insert(unchanged[i][0]);
++        }
++        if (sample.kind == QLatin1String("red ramp")) {
++            redLevels.insert(measured[i][0]);
++            redLevelsPredicted.insert(uint16_t(std::lround(quantized(std::pow(std::max(predicted[0], 0.0), 1 / 2.2), bits) * 65535)));
++        }
++        // lightness and hue in Oklab, at 16 bits where the rounding does not hide them
++        if (bits == 16 && !grey && (sample.kind == QLatin1String("chart") || sample.kind == QLatin1String("primary"))) {
++            const Vec before = neutral.lab(in);
++            const Vec after = neutral.lab(got);
++            const double chromaBefore = std::hypot(before[1], before[2]);
++            const double chromaAfter = std::hypot(after[1], after[2]);
++            worstLightness = std::max(worstLightness, std::abs(after[0] - before[0]));
++            if (intensity > 0 && chromaBefore > 0.02) {
++                worstHue = std::max(worstHue, std::abs(hueDifference(hueDegrees(before), hueDegrees(after))));
++            }
++            // chroma: scaled by the intensity, or less where the screen's range stops it (never more)
++            if (chromaBefore > 0.02) {
++                const double ratio = chromaAfter / chromaBefore;
++                if (!model.limited(in)) {
++                    worstChroma = std::max(worstChroma, std::abs(ratio - intensity));
++                }
++                QVERIFY(ratio <= intensity + 0.01);
++                if (intensity > 1) {
++                    QVERIFY(ratio >= 1 - 0.001);
++                }
++            }
++        }
++    }
++    qInfo("%s intensity %.1f, %d bits: worst %.2f levels from the prediction; greys moved %d; Oklab lightness %.5f, hue %.3f deg, "
++          "chroma off the intensity %.4f where not limited by the screen; grey ramp %zu levels (%zu unchanged), red ramp %zu levels (%zu predicted)",
++          qPrintable(space), intensity, bits, worst, greysMoved, worstLightness, worstHue, worstChroma, greyLevels.size(), greyLevelsUnchanged.size(),
++          redLevels.size(), redLevelsPredicted.size());
++    QCOMPARE(greysMoved, 0);
++    QCOMPARE(greyLevels.size(), greyLevelsUnchanged.size());
++    QVERIFY(std::abs(int(redLevels.size()) - int(redLevelsPredicted.size())) <= 1);
++    if (bits == 16) {
++        QVERIFY(worstLightness < 0.002);
++        QVERIFY(worstHue < 0.2);
++    }
++}
++
++void OutputIntensityTest::cost()
++{
++    QVERIFY(s_context->makeCurrent());
++    const QSize size(1920, 1080);
++    QImage image(size, QImage::Format_RGBX64);
++    for (int y = 0; y < size.height(); ++y) {
++        auto *line = reinterpret_cast<QRgba64 *>(image.scanLine(y));
++        for (int x = 0; x < size.width(); ++x) {
++            line[x] = QRgba64::fromRgba64(x * 65535 / (size.width() - 1), y * 65535 / (size.height() - 1), 0x8000, 0xffff);
++        }
++    }
++    const auto texture = GLTexture::upload(image);
++    QVERIFY(texture);
++    const auto blending = blendingSpace(QStringLiteral("srgb"));
++    const bool timer = !s_context->isOpenGLES() && s_context->hasOpenglExtension(QByteArrayLiteral("GL_ARB_timer_query"));
++    for (const auto &[format, bits] : {std::pair{GL_RGBA16, 16}, std::pair{GL_RGBA8, 8}}) {
++        const auto target = GLTexture::allocate(format, size);
++        QVERIFY(target);
++        GLFramebuffer framebuffer(target.get());
++        QVERIFY(framebuffer.valid());
++        for (double intensity : {1.0, 0.5, 1.5, 2.0}) {
++            ShaderBinder binder(ShaderTrait::MapTexture | ShaderTrait::TransformColorspace);
++            QMatrix4x4 projection;
++            projection.scale(1, -1);
++            projection.ortho(QRectF(QPointF(), size));
++            binder.shader()->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, projection);
++            binder.shader()->setColorspaceUniforms(blending, blending, RenderingIntent::AbsoluteColorimetricNoAdaptation);
++            setOutputIntensityUniforms(binder.shader(), blending, intensity);
++            s_context->pushFramebuffer(&framebuffer);
++            glDisable(GL_BLEND);
++            texture->render(size);
++            glFinish();
++            const int frames = 60;
++            GLuint query = 0;
++            if (timer) {
++                glGenQueries(1, &query);
++            }
++            quint64 gpuNanoseconds = 0;
++            timespec cpuStart;
++            timespec wallStart;
++            clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &cpuStart);
++            clock_gettime(CLOCK_MONOTONIC, &wallStart);
++            for (int i = 0; i < frames; ++i) {
++                if (timer) {
++                    glBeginQuery(GL_TIME_ELAPSED, query);
++                }
++                texture->render(size);
++                if (timer) {
++                    glEndQuery(GL_TIME_ELAPSED);
++                    GLuint64 elapsed = 0;
++                    glGetQueryObjectui64v(query, GL_QUERY_RESULT, &elapsed);
++                    gpuNanoseconds += elapsed;
++                }
++                glFinish();
++            }
++            timespec cpuEnd;
++            timespec wallEnd;
++            clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &cpuEnd);
++            clock_gettime(CLOCK_MONOTONIC, &wallEnd);
++            if (timer) {
++                glDeleteQueries(1, &query);
++            }
++            s_context->popFramebuffer();
++            setOutputIntensityUniforms(binder.shader(), blending, 1.0);
++            const double cpu = ((cpuEnd.tv_sec - cpuStart.tv_sec) * 1e3 + (cpuEnd.tv_nsec - cpuStart.tv_nsec) / 1e6) / frames;
++            const double wall = ((wallEnd.tv_sec - wallStart.tv_sec) * 1e3 + (wallEnd.tv_nsec - wallStart.tv_nsec) / 1e6) / frames;
++            qInfo("cost: 1920x1080 into %d bits, intensity %.1f: processor %.3f ms, wall %.3f ms, GPU %s ms per pass", bits, intensity, cpu, wall,
++                  timer ? qPrintable(QString::number(gpuNanoseconds / 1e6 / frames, 'f', 3)) : "(no timer query)");
++        }
++    }
++}
++
++QTEST_GUILESS_MAIN(OutputIntensityTest)
++#include "test_output_intensity.moc"
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index dc6098d..9b781ae 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -147,6 +147,7 @@ target_sources(kwin PRIVATE
+     opengl/glplatform.cpp
+     opengl/glrendertimequery.cpp
+     opengl/glshader.cpp
++    opengl/outputintensity.cpp
+     opengl/glshadermanager.cpp
+     opengl/gltexture.cpp
+     opengl/glutils.cpp
+diff --git a/src/backends/drm/drm_egl_layer_surface.cpp b/src/backends/drm/drm_egl_layer_surface.cpp
+index 842f429..932636d 100644
+--- a/src/backends/drm/drm_egl_layer_surface.cpp
++++ b/src/backends/drm/drm_egl_layer_surface.cpp
+@@ -25,6 +25,7 @@
+ #include "opengl/gllut.h"
+ #include "opengl/glrendertimequery.h"
+ #include "opengl/icc_shader.h"
++#include "opengl/outputintensity.h"
+ #include "qpainter/qpainterswapchain.h"
+ #include "utils/envvar.h"
+ 
+@@ -166,7 +167,10 @@ std::optional<OutputLayerBeginFrameInfo> EglGbmLayerSurface::startRendering(cons
+         const QSize shadowSize = isFullFrameStereo(m_stereoLayout) ? m_eyeSize : m_surface->gbmSwapchain->size();
+         if (!m_surface->shadowSwapchain || m_surface->shadowSwapchain->size() != shadowSize) {
+             const auto formats = m_eglBackend->eglDisplayObject()->nonExternalOnlySupportedDrmFormats();
+-            const QList<FormatInfo> sortedFormats = OutputLayer::filterAndSortFormats(formats, requiredAlphaBits, tradeoff);
++            // row 687: with a colour intensity the shadow buffer is the deepest format, also when efficiency is
++            // preferred, so the intensity reads every bit the scene has
++            const auto shadowTradeoff = m_colorIntensity != 1.0 ? BackendOutput::ColorPowerTradeoff::PreferAccuracy : tradeoff;
++            const QList<FormatInfo> sortedFormats = OutputLayer::filterAndSortFormats(formats, requiredAlphaBits, shadowTradeoff);
+             for (const auto format : sortedFormats) {
+                 auto modifiers = formats[format.drmFormat];
+                 if (format.floatingPoint && m_eglBackend->gpu()->drmDevice()->isAmdgpu() && qEnvironmentVariableIntValue("KWIN_DRM_NO_DCC_WORKAROUND") == 0) {
+@@ -293,42 +297,20 @@ static GLVertexBuffer *uploadStereoGeometry(std::span<const RectF> eyes)
+     return vbo;
+ }
+ 
+-// Row 687: the output's colour intensity. A chroma scale in Oklab (Bjorn Ottosson, 2020,
+-// https://bottosson.github.io/posts/oklab/) of the blending colour space's linear values, so lightness,
+-// hue and greys stay; the blending space's own white (night light's too) is Oklab's neutral. The shader
+-// side is applyOutputIntensity() in colormanagement.glsl; 1 sets nothing and costs nothing.
+-static void setColorIntensityUniforms(GLShader *shader, const std::shared_ptr<ColorDescription> &blending, double intensity)
++void EglGbmLayerSurface::setColorIntensity(double intensity)
+ {
+-    if (std::abs(intensity - 1.0) < 1e-6) {
+-        shader->setUniform("outputIntensityEnabled", 0);
++    if (m_colorIntensity == intensity) {
+         return;
+     }
+-    // Oklab's M1: XYZ (D65) to LMS
+-    static const QMatrix4x4 xyzToLms(0.8189330101, 0.3618667424, -0.1288597137, 0,
+-                                     0.0329845436, 0.9293118715, 0.0361456387, 0,
+-                                     0.0482003018, 0.2643662691, 0.6338517070, 0,
+-                                     0, 0, 0, 1);
+-    QMatrix4x4 toLms = xyzToLms * Colorimetry::BT709.toXYZ() * blending->containerColorimetry().relativeColorimetricTo(Colorimetry::BT709);
+-    // the blending white goes to equal LMS, so a grey has no chroma at all
+-    const QVector3D white = toLms.map(QVector3D(1, 1, 1));
+-    QMatrix4x4 equalWhite;
+-    equalWhite.scale(1.0 / white.x(), 1.0 / white.y(), 1.0 / white.z());
+-    toLms = equalWhite * toLms;
+-    const TransferFunction &tf = blending->transferFunction();
+-    shader->setUniform("outputIntensityEnabled", 1);
+-    shader->setUniform("outputIntensity", float(intensity));
+-    shader->setUniform("outputIntensityToLms", toLms);
+-    shader->setUniform("outputIntensityFromLms", toLms.inverted());
+-    shader->setUniform("outputIntensityRange", QVector2D(tf.minLuminance, tf.maxLuminance - tf.minLuminance));
+-}
+-
+-void EglGbmLayerSurface::setColorIntensity(double intensity)
+-{
+-    if (m_colorIntensity != intensity) {
+-        m_colorIntensity = intensity;
+-        if (m_surface) {
+-            m_surface->shadowDamageJournal.clear();
+-            m_surface->damageJournal.clear();
++    const bool deepShadowChanged = (m_colorIntensity != 1.0) != (intensity != 1.0);
++    m_colorIntensity = intensity;
++    if (m_surface) {
++        m_surface->shadowDamageJournal.clear();
++        m_surface->damageJournal.clear();
++        if (deepShadowChanged && m_surface->tradeoff == BackendOutput::ColorPowerTradeoff::PreferEfficiency) {
++            // the shadow buffer's format follows the intensity (the deepest one while it is not 1)
++            m_surface->shadowSwapchain.reset();
++            m_surface->rightShadowSwapchain.reset();
+         }
+     }
+ }
+@@ -353,7 +335,7 @@ bool EglGbmLayerSurface::drawAnaglyph(const QSize &fboSize, const Region &repain
+     ShaderBinder binder(m_surface->anaglyphShader.get());
+     GLShader *shader = binder.shader();
+     shader->setColorspaceUniforms(m_surface->blendingColor, m_surface->layerBlendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
+-    setColorIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
++    setOutputIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
+     // the right eye's own picture when the scene was rendered once per eye, else the one desktop
+     const std::shared_ptr<GLTexture> rightEye = m_surface->currentRightShadowSlot ? m_surface->currentRightShadowSlot->texture() : nullptr;
+     shader->setUniform("leftEye", m_stereoSwapEyes && rightEye ? 1 : 0);
+@@ -397,7 +379,7 @@ bool EglGbmLayerSurface::drawStereoPattern(const QSize &fboSize, const Region &r
+     ShaderBinder binder(m_surface->stereoPatternShader.get());
+     GLShader *shader = binder.shader();
+     shader->setColorspaceUniforms(m_surface->blendingColor, m_surface->layerBlendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
+-    setColorIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
++    setOutputIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
+     // the right eye's own picture when the scene was rendered once per eye, else the one desktop
+     const std::shared_ptr<GLTexture> rightEye = m_surface->currentRightShadowSlot ? m_surface->currentRightShadowSlot->texture() : nullptr;
+     shader->setUniform("leftEye", m_stereoSwapEyes && rightEye ? 1 : 0);
+@@ -444,7 +426,7 @@ bool EglGbmLayerSurface::drawLineAlternative(const QSize &fboSize, const Region
+     ShaderBinder binder(m_surface->stereoPatternShader.get());
+     GLShader *shader = binder.shader();
+     shader->setColorspaceUniforms(m_surface->blendingColor, m_surface->layerBlendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
+-    setColorIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
++    setOutputIntensityUniforms(shader, m_surface->blendingColor, m_colorIntensity);
+     const std::shared_ptr<GLTexture> rightEye = m_surface->currentRightShadowSlot ? m_surface->currentRightShadowSlot->texture() : nullptr;
+     shader->setUniform("leftEye", m_stereoSwapEyes && rightEye ? 1 : 0);
+     shader->setUniform("rightEye", !m_stereoSwapEyes && rightEye ? 1 : 0);
+@@ -682,7 +664,7 @@ bool EglGbmLayerSurface::endRendering(const Region &damagedDeviceRegion, OutputF
+         } else {
+             binder.shader()->setColorspaceUniforms(m_surface->blendingColor, m_surface->layerBlendingColor, RenderingIntent::AbsoluteColorimetricNoAdaptation);
+         }
+-        setColorIntensityUniforms(binder.shader(), m_surface->blendingColor, m_colorIntensity);
++        setOutputIntensityUniforms(binder.shader(), m_surface->blendingColor, m_colorIntensity);
+         QMatrix4x4 mat;
+         mat.scale(1, -1);
+         mat.ortho(QRectF(QPointF(), fbo->size()));
+diff --git a/src/opengl/outputintensity.cpp b/src/opengl/outputintensity.cpp
+new file mode 100644
+index 0000000..f7af229
+--- /dev/null
++++ b/src/opengl/outputintensity.cpp
+@@ -0,0 +1,44 @@
++/*
++    KWin - the KDE window manager
++    This file is part of the KDE project.
++
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#include "opengl/outputintensity.h"
++#include "core/colorspace.h"
++#include "opengl/glshader.h"
++
++#include <QVector2D>
++#include <cmath>
++
++namespace KWin
++{
++
++void setOutputIntensityUniforms(GLShader *shader, const std::shared_ptr<ColorDescription> &blending, double intensity)
++{
++    if (std::abs(intensity - 1.0) < 1e-6) {
++        shader->setUniform("outputIntensityEnabled", 0);
++        return;
++    }
++    // Oklab's M1: XYZ (D65) to LMS
++    static const QMatrix4x4 xyzToLms(0.8189330101, 0.3618667424, -0.1288597137, 0,
++                                     0.0329845436, 0.9293118715, 0.0361456387, 0,
++                                     0.0482003018, 0.2643662691, 0.6338517070, 0,
++                                     0, 0, 0, 1);
++    QMatrix4x4 toLms = xyzToLms * Colorimetry::BT709.toXYZ() * blending->containerColorimetry().relativeColorimetricTo(Colorimetry::BT709);
++    // the blending white goes to equal LMS, so a grey has no chroma at all
++    const QVector3D white = toLms.map(QVector3D(1, 1, 1));
++    QMatrix4x4 equalWhite;
++    equalWhite.scale(1.0 / white.x(), 1.0 / white.y(), 1.0 / white.z());
++    toLms = equalWhite * toLms;
++    const TransferFunction &tf = blending->transferFunction();
++    shader->setUniform("outputIntensityEnabled", 1);
++    shader->setUniform("outputIntensity", float(intensity));
++    shader->setUniform("outputIntensityToLms", toLms);
++    shader->setUniform("outputIntensityFromLms", toLms.inverted());
++    shader->setUniform("outputIntensityRange", QVector2D(tf.minLuminance, tf.maxLuminance - tf.minLuminance));
++}
++
++}
+diff --git a/src/opengl/outputintensity.h b/src/opengl/outputintensity.h
+new file mode 100644
+index 0000000..26e563b
+--- /dev/null
++++ b/src/opengl/outputintensity.h
+@@ -0,0 +1,30 @@
++/*
++    KWin - the KDE window manager
++    This file is part of the KDE project.
++
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: GPL-2.0-or-later
++*/
++#pragma once
++
++#include "kwin_export.h"
++
++#include <memory>
++
++namespace KWin
++{
++
++class ColorDescription;
++class GLShader;
++
++/**
++ * An output's colour intensity (Sparky Stereo OS row 687), for applyOutputIntensity() in colormanagement.glsl: the
++ * chroma of the blending colour space's linear values scaled in Oklab (Bjorn Ottosson, 2020), lightness and hue kept,
++ * the blending space's own white (night light's too) taken as Oklab's neutral so greys stay; above 1 the largest scale
++ * that keeps a colour inside the screen's range. @p intensity 1 sets the step off. Set by the output pass only, on the
++ * shader it draws the shadow buffer with; a shader the scene shares must be set back to 1 afterwards.
++ */
++KWIN_EXPORT void setOutputIntensityUniforms(GLShader *shader, const std::shared_ptr<ColorDescription> &blending, double intensity);
++
++}
