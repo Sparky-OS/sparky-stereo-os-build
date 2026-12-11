@@ -43,6 +43,6 @@ for v in stock patched; do
 	case "$yu" in "held YUYV: offers YUYV 1280x720 10, then YUYV 1280x720 10; 0 formats of any size; set on both ports: Buffers param answered, asks to allocate no") ;; *) yu=bad ;; esac
 	[ "$mj" != bad ] && [ "$yu" != bad ] && good=yes
 	if [ $v = stock ]; then [ $good = no ] && ok=yes || ok=no; else ok=$good; fi
-	verdict "converter-held-format-$v" $ok "$( [ $good = yes ] && echo 'the held mode first, as it is or without a modifier, then the held size; buffers the link allocates' || echo 'not the held mode first, a modifier offered or the port asks to allocate' )"
+	verdict "converter-held-format-$v" $ok "$( [ $good = yes ] && echo 'the held mode first, as it is or without a modifier, then the held size, no format of any size; buffers the link allocates' || echo 'not the held mode first, a modifier offered, a format of any size offered, or the port asks to allocate' )"
 done
 exit $failed
