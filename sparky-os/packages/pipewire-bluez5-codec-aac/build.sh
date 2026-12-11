@@ -10,8 +10,9 @@
 #   and its amd64 and all packages are the link gate's siblings, because the plugin's exact Depends names them. Without
 #   PIPEWIRE_DIR the source comes from Debian's archive and dscverify checks it against Debian's keyring; the edition's
 #   own version without PIPEWIRE_DIR stops here.
-# SPARKY_BUILD_CONTAINER names the build container (a lane gives its own prefix); SPARKY_CONTAINER_IDS (optional) is a
-# file that receives the container's full ID before it is removed.
+# SPARKY_BUILD_IMAGE (default debian:testing, amd64) is the build container's image, as in ../pipewire-stereo-61 (a lane
+# names its own tag of the same image); SPARKY_BUILD_CONTAINER names the build container (a lane gives its own prefix);
+# SPARKY_CONTAINER_IDS (optional) is a file that receives the container's full ID before it is removed.
 # SPARKY_LC_ARCHIVE_DIR (required) is the link gate's folder, mounted at /archive: sources.json naming Debian forky's main
 # and non-free and deb-multimedia's forky main and non-free, with the public keyrings it names (sparky-os/lean/archive.md),
 # among them deb-multimedia-keyring.pgp: the plugin links the edition's FDK AAC, deb-multimedia's libfdk-aac2, as the
@@ -57,7 +58,8 @@ mkdir -p "$OUT"
 OUT=$(realpath "$OUT")
 [ ! -e "$OUT/pipewire-bluez5-codec-aac_${CODECV#*:}+lc1_amd64.deb" ] ||
     { echo "Use a fresh output directory; this version already exists" >&2; exit 2; }
-sparky_provenance_init debian:testing
+IMAGE=${SPARKY_BUILD_IMAGE:-debian:testing}
+sparky_provenance_init "$IMAGE"
 name=${SPARKY_BUILD_CONTAINER:-pipewire-bluez5-codec-aac-$$}
 status=0
 docker run --name "$name" --pull=never --ulimit core=1 --cpus "${CPUS:-4}" \
@@ -69,7 +71,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus "${CPUS:-4}" \
     --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
     --mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
     -e PWV="$PWV" -e DEBV="$DEBV" -e CODECV="$CODECV" -e HOSTID="$(id -u):$(id -g)" \
-    debian:testing bash -c 'sh /run/https-only-apt.sh && bash /recipe/build-in-container.sh' || status=$?
+    "$IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /recipe/build-in-container.sh' || status=$?
 [ -z "${SPARKY_CONTAINER_IDS:-}" ] || docker inspect --format '{{.Id}} {{.Name}}' "$name" >>"$SPARKY_CONTAINER_IDS"
 docker rm "$name" >/dev/null
 [ "$status" = 0 ] || { echo "the build failed (exit $status)" >&2; exit 1; }
