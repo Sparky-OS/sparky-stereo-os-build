@@ -24,14 +24,24 @@ Forwarded: not-needed
 +#include <QPainter>
 
  // own
-@@ -62,4 +68,19 @@
+@@ -62,4 +68,29 @@
      // Choose a background color
      scene->setBackgroundBrush(QColor(0, 0, 128));
 +    KGameGraphicsViewRenderer::attachBoard(this, {
 +        [](const QGraphicsItem *item) {
 +            return dynamic_cast<const PieceSprite *>(item) || dynamic_cast<const IntroSprite *>(item);
 +        },
-+        [scene](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), scene->backgroundBrush()); },
++        [scene](QPainter *p, const QRectF &r) {
++            const auto brush = scene->backgroundBrush();
++            const auto clip = p->clipBoundingRect();
++            p->fillRect(r, brush);
++            // Continue the scene-sized artwork beyond the exposed edge.
++            if (clip.left() < r.left() || clip.right() > r.right()) {
++                p->translate(2 * (clip.left() < r.left() ? r.left() : r.right()), 0);
++                p->scale(-1, 1);
++                p->fillRect(r, brush);
++            }
++        },
 +    }, [](const QGraphicsItem *item) {
 +        if (dynamic_cast<const ButtonSprite *>(item) || dynamic_cast<const ScoreSprite *>(item))
 +            return true;
