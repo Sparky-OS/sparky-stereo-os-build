@@ -15,11 +15,13 @@ cd "$work"
 cp "$inputs/extremetuxracer_0.8.4.orig.tar.xz" .
 dpkg-source --skip-patches -x "$dsc" source
 cd source
-cp "$toolkit/packages/extremetuxracer/patches/0001-stereo-course.patch" debian/patches/
-echo 0001-stereo-course.patch >>debian/patches/series
+for patch in "$toolkit/packages/extremetuxracer/patches/"*.patch; do
+    cp "$patch" debian/patches/
+    basename "$patch" >>debian/patches/series
+done
 sed -i '/^Build-Depends:$/a\ libgl-dev, libglx-dev, libx11-dev, libkscreen-dev (>= 4:6.7.4-1+stereo3d12+lc1),\n libstereo-declare-dev (>= 1.12.2), qt6-base-dev,
  /extremetuxracer-data (>=/a\ kscreen, libkf6kcmutils-bin,' debian/control
-PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . 0.8.4-2+stereo3d1+lc1 --toolkit "$toolkit"
+PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . 0.8.4-2+stereo3d2+lc1 --toolkit "$toolkit"
 dpkg-source --before-build .
 python3 "$toolkit/repo/reproducible.py" normalize-tree "$SOURCE_DATE_EPOCH" .
 dpkg-buildpackage -S -d -nc -us -uc -sa
