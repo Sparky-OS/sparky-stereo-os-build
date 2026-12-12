@@ -1,0 +1,46 @@
+Description: Separate counters from the board and its reflection while keeping scores and actions at the screen
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/thememanager.h
++++ b/src/thememanager.h
+@@ -51,5 +51,5 @@
+      * @return The ID.
+      */
+-    QString id()
++    QString id() const
+     {
+         return mId;
+--- a/src/kwin4view.cpp
++++ b/src/kwin4view.cpp
+@@ -7,4 +7,10 @@
+
+ #include "kwin4view.h"
++#include "buttonsprite.h"
++#include "introsprite.h"
++#include "piecesprite.h"
++#include "scoresprite.h"
++#include <KGameGraphicsViewRenderer>
++#include <QPainter>
+
+ // own
+@@ -62,4 +68,19 @@
+     // Choose a background color
+     scene->setBackgroundBrush(QColor(0, 0, 128));
++    KGameGraphicsViewRenderer::attachBoard(this, {
++        [](const QGraphicsItem *item) {
++            return dynamic_cast<const PieceSprite *>(item) || dynamic_cast<const IntroSprite *>(item);
++        },
++        [scene](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), scene->backgroundBrush()); },
++    }, [](const QGraphicsItem *item) {
++        if (dynamic_cast<const ButtonSprite *>(item) || dynamic_cast<const ScoreSprite *>(item))
++            return true;
++        const auto *sprite = dynamic_cast<const PixmapSprite *>(item);
++        if (!sprite)
++            return false;
++        const QString id = sprite->id();
++        return id == QStringLiteral("quicklaunch") || id == QStringLiteral("hint")
++            || id == QStringLiteral("arrow") || id == QStringLiteral("star");
++    });
+
+     mTimer = new QTimer(this);

@@ -32,6 +32,7 @@ case "$pkg" in
   ktuberling) base=26.08.3-1; revision=1; sha=d99dd7985e8e2452831889cf0b1e689480ef8a7f2f8e14f75e00cd75a4cbeec2 ;;
   kigo) base=26.08.2-1; revision=1; sha=41b5f2fd4011daa076888140454e5d4ac2daaeec162fea9855c13777b2b08760 ;;
   konquest) base=26.08.3-1; revision=1; sha=b82de584cc0d69b7741034d0ac5f5f3862aa42651699bf597ecd4406b67e2fac ;;
+  kfourinline) base=26.08.2-1; revision=1; sha=1fb7d616fc544db62ae6235eef96f8b8c17df711beb72b4fa9a57a1c837f59db ;;
   *) echo "Unknown source $pkg" >&2; exit 2 ;;
 esac
 dsc="$inputs/${pkg}_$base.dsc"
@@ -80,6 +81,7 @@ else
         ktuberling) abi=6 ;;
         kigo) abi=6 ;;
         konquest) abi=6 ;;
+        kfourinline) abi=6 ;;
         *) abi=3 ;;
     esac
     python3 - "$abi" <<'PYABI'
