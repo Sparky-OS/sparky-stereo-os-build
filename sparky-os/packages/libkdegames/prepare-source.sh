@@ -20,6 +20,8 @@ case "$pkg" in
   kapman) base=26.08.3-1; revision=1; sha=22edd28bd7b0865579002f4fc8908a04a093da1596e8367bb401134e26b299d3 ;;
   bovo) base=26.08.3-1; revision=1; sha=8a6565ef80d2f32afd8c28f330a5972b3565dc60297f250882600069bda25be3 ;;
   skladnik) epoch=''; base=26.08.3-1; revision=1; sha=a20eba107fddbe7154ec879d4b8ec1b9231f73b80a08cc479e5eeb815899f75b ;;
+  kgoldrunner) base=26.08.2-1; revision=1; sha=4924fc92017a14e4e4641f799bfb5156ed51d175952e2d0386dbe4c2c0c08096 ;;
+  granatier) base=26.08.2-1; revision=1; sha=ffe5758ac6ab9a385705bc518f663daa28233acc48eb1f5fac45a64863620437 ;;
   *) echo "Unknown source $pkg" >&2; exit 2 ;;
 esac
 dsc="$inputs/${pkg}_$base.dsc"
@@ -63,6 +65,8 @@ else
     fi
     case "$pkg" in
         katomic|klines|killbots|kapman|bovo|skladnik) abi=4 ;;
+        kgoldrunner) abi=5 ;;
+        granatier) abi=5 ;;
         *) abi=3 ;;
     esac
     python3 - "$abi" <<'PYABI'

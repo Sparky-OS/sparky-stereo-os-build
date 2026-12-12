@@ -1,0 +1,36 @@
+Description: Lift the elements from the arena while keeping the time, scores and messages stationary
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/mainwindow.cpp
++++ b/src/mainwindow.cpp
+@@ -9,6 +9,12 @@
+ #include "mainwindow.h"
+ #include "game.h"
+ #include "gameview.h"
++#include "elementitem.h"
++#include "bombexplosionitem.h"
++#include <KGameGraphicsViewRenderer>
++#include <QGraphicsTextItem>
++#include <QGraphicsRectItem>
++#include <QPainter>
+ #include "gamescene.h"
+ #include "settings.h"
+ #include "config/arenaselector.h"
+@@ -115,6 +121,16 @@
+     m_view = new GameView(m_scene, m_game);
+     m_view->setBackgroundBrush(Qt::black);
+     setCentralWidget(m_view);
++    KGameGraphicsViewRenderer::attachBoard(m_view, {
++        [](const QGraphicsItem *item) {
++            return dynamic_cast<const ElementItem *>(item) || dynamic_cast<const BombExplosionItem *>(item);
++        },
++        [this](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), m_view->backgroundBrush()); },
++    }, [](const QGraphicsItem *item) {
++        const auto *rendered = dynamic_cast<const KGameRenderedItem *>(item);
++        return dynamic_cast<const QGraphicsTextItem *>(item) || dynamic_cast<const QGraphicsRectItem *>(item)
++            || (rendered && rendered->spriteKey().startsWith(QStringLiteral("score_star_")));
++    });
+     m_game->setGameScene(dynamic_cast <GameScene*> (m_view->scene()));
+ 
+     this->setFocusProxy(m_view);
