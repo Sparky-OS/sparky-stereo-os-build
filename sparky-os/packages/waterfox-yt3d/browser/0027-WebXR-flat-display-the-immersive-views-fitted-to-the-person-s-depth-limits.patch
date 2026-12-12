@@ -11,8 +11,11 @@ Description: WebXR flat display: an immersive session's views fitted to the pers
  come from the views' own projection, every pixel of every presented frame is read (a pixel at the far plane at infinity), and
  the session fits e = (sunk + popped) / (F (1/nearest - 1/farthest)) and 1/C = 1/farthest + sunk / (F e) once a frame with the
  window's limits from the compositor (nsDisplayStereoDepth::LimitsFor). A page that draws without a depth buffer stays flat
- and the session's bar says so. A headset's views and an inline session are unchanged.
-Origin: vendor, https://github.com/Sparky-OS/waterfox/commit/5e96c6543bca9ef489d53dcf095037cf87455d1f
+ and the session's bar says so. The views change with every fit, so a frame updates its pooled views with XRView::UpdateFlat,
+ which remakes the page's copy of a changed projection (XRView::Update assigns the matrix before comparing it, so a pooled
+ view kept its first projection: every 16 frames two frames had no off-axis shift). A headset's views (XRView::Update) and an
+ inline session are unchanged.
+Origin: vendor, https://github.com/Sparky-OS/waterfox/commit/5e96c6543bca9ef489d53dcf095037cf87455d1f and https://github.com/Sparky-OS/waterfox/commit/750c8c14837342be6feef0f9a240debc45bc9017
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed
 Assisted-by: Claude Opus 5.5
@@ -567,6 +570,28 @@ index 54e4b91217..f1365621f6 100644
  struct SwapChainOptions final {
    layers::RemoteTextureId remoteTextureId;
    layers::RemoteTextureOwnerId remoteTextureOwnerId;
+diff --git a/dom/vr/XRFrame.cpp b/dom/vr/XRFrame.cpp
+index 978f88bead..4c4eb1c9e9 100644
+--- a/dom/vr/XRFrame.cpp
++++ b/dom/vr/XRFrame.cpp
+@@ -121,8 +121,15 @@ already_AddRefed<XRViewerPose> XRFrame::GetViewerPose(
+                                          : displayInfo.mDisplayState.eyeFOV[eye];
+       gfx::Matrix4x4 projection =
+           fov.ConstructProjectionMatrix(depthNear, depthFar, true);
+-      viewerPose->GetEye(viewIndex)->Update(eyePosition, eyeRotation,
+-                                            projection);
++      if (flat) {
++        // Each frame's views are fitted (XRSession::FlatFit): the page's
++        // copy of a pooled view's projection is remade when it changes.
++        viewerPose->GetEye(viewIndex)->UpdateFlat(eyePosition, eyeRotation,
++                                                  projection);
++      } else {
++        viewerPose->GetEye(viewIndex)->Update(eyePosition, eyeRotation,
++                                              projection);
++      }
+     };
+ 
+     updateEye(0, gfx::VRDisplayState::Eye_Left);
 diff --git a/dom/vr/XRSession.cpp b/dom/vr/XRSession.cpp
 index 3f8f8b6de8..345931d687 100644
 --- a/dom/vr/XRSession.cpp
@@ -838,3 +863,43 @@ index 5a72dbd51d..9c31f44ba6 100644
    void AskFlatDepth(int32_t aKind, int32_t aWidthMm, int32_t aHeightMm,
                      uint32_t aStrength, uint64_t aKey) const;
    // Tells the page's document (the browser's own UI listens) that the flat
+diff --git a/dom/vr/XRView.cpp b/dom/vr/XRView.cpp
+index 8a33d19707..083c0032d7 100644
+--- a/dom/vr/XRView.cpp
++++ b/dom/vr/XRView.cpp
+@@ -45,6 +45,16 @@ void XRView::Update(const gfx::PointDouble3D& aPosition,
+   }
+ }
+ 
++void XRView::UpdateFlat(const gfx::PointDouble3D& aPosition,
++                        const gfx::QuaternionDouble& aOrientation,
++                        const gfx::Matrix4x4& aProjectionMatrix) {
++  const bool changed = aProjectionMatrix != mProjectionMatrix;
++  Update(aPosition, aOrientation, aProjectionMatrix);
++  if (changed) {
++    mProjectionNeedsUpdate = true;
++  }
++}
++
+ XREye XRView::Eye() const { return mEye; }
+ 
+ void XRView::GetProjectionMatrix(JSContext* aCx,
+diff --git a/dom/vr/XRView.h b/dom/vr/XRView.h
+index d60de68dcc..c3242a6672 100644
+--- a/dom/vr/XRView.h
++++ b/dom/vr/XRView.h
+@@ -24,6 +24,14 @@ class XRView final : public nsWrapperCache {
+   void Update(const gfx::PointDouble3D& aPosition,
+               const gfx::QuaternionDouble& aOrientation,
+               const gfx::Matrix4x4& aProjectionMatrix);
++  // The flat stereo display fits its views to every frame, so a pooled view's
++  // projection changes from one use to the next: this marks the page's copy
++  // of the matrix to be remade when it does. Update() assigns the matrix
++  // before comparing it, so it never marks a change (a headset's views keep
++  // that behaviour unchanged).
++  void UpdateFlat(const gfx::PointDouble3D& aPosition,
++                  const gfx::QuaternionDouble& aOrientation,
++                  const gfx::Matrix4x4& aProjectionMatrix);
+   // WebIDL Boilerplate
+   nsISupports* GetParentObject() const { return mParent; }
+   JSObject* WrapObject(JSContext* aCx,
