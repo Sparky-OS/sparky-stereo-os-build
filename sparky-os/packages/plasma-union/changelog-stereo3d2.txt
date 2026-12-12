@@ -1,0 +1,14 @@
+plasma-union (6.8.80~git20261022.2163195c-0+stereo3d2) unstable; urgency=medium
+
+  * Sparky Stereo OS, queue row 753 (s1-0013): the menus, popups, tooltips
+    and dialogs Union draws inside a window take the depth limits Stereo
+    KWin gives the window for the screen it is on, the person's limits built
+    on that screen's display (libstereo-policy's display depth), through
+    libstereo-declare (kde_stereo_depth_v1.depth_limits), so they stand at the
+    same depth as the menus Stereo KWin pops on that screen. Union no longer
+    reads SunkLimit and PoppedLimit from kwinrc and keeps no defaults of its
+    own for them: until a window's limits are known the window is drawn
+    flat, and a compositor that sends none is said once in the log
+    (union.platform.plasma). The element limit is read as before.
+  * Build-Depends: libstereo-declare-dev (>= 1.10.0~), the first library that
+    hands a surface its depth limits.

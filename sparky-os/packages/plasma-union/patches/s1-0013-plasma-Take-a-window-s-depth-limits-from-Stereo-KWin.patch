@@ -1,0 +1,603 @@
+Description: plasma: Take a window's depth limits from Stereo KWin, for its screen
+ .
+ The Plasma platform read the person's SunkLimit and PoppedLimit from
+ kwinrc itself, with KWin's defaults of 10 and 4 baked in. Stereo KWin
+ does not apply those numbers as they are: it builds each output's limits
+ on that output's display (its kind and physical size, libstereo-policy's
+ stereo_policy_display_depth), so on a screen whose display factor is not
+ 1 a menu or tooltip Union drew inside a window stood at another depth
+ than a menu Stereo KWin pops on the same screen.
+ .
+ The limits are now a window's own (PlatformPlugin::depthLimits(QWindow
+ *)): the Plasma platform follows them for each window's surface through
+ libstereo-declare (kde_stereo_depth_v1.depth_limits, protocol version 5),
+ the ones Stereo KWin gives the screen the window is on, and hears every
+ change: the person's settings, the screen's mode or kind, a move to
+ another screen. Until a window's limits are known it has no depth, and a
+ compositor that sends none is said once in the log (union.platform.plasma)
+ while every window is drawn flat. No number of Union's own stands in.
+ .
+ The element limit (ElementLimit) is still read from the settings as
+ before.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: https://invent.kde.org/danielcamposramos/union/-/commit/f4e0734cc17298e7bb5f4e63136e186eaf1166ce
+Forwarded: no
+Last-Update: 2026-12-12
+Assisted-by: Claude Opus 5.5
+---
+ autotests/output/quick/TestQuickDepth.cpp      |  2 +-
+ autotests/output/widgets/TestWidgetsDepth.cpp  |  2 +-
+ autotests/platform/DepthTestPlatformPlugin.cpp |  2 +-
+ autotests/platform/DepthTestPlatformPlugin.h   |  2 +-
+ autotests/platform/TestPlasmaDepth.cpp         | 37 ++++++---------
+ src/Depth.h                                    |  7 +--
+ src/PlatformPlugin.cpp                         |  2 +-
+ src/PlatformPlugin.h                           | 16 ++++---
+ src/output/qtquick/plugin/DepthWindow.cpp      |  2 +-
+ src/output/qtwidgets/WidgetDepth.cpp           | 13 +++---
+ src/output/qtwidgets/WidgetDepth.h             |  2 +
+ src/platform/plasma/CMakeLists.txt             |  7 +++
+ src/platform/plasma/PlasmaDepthExchange.cpp    | 58 +++++++++++++++++++++++-
+ src/platform/plasma/PlasmaDepthExchange.h      | 22 +++++++--
+ src/platform/plasma/PlasmaPlatformPlugin.cpp   | 44 ++++++++++--------
+ src/platform/plasma/PlasmaPlatformPlugin.h     |  6 +--
+ 16 files changed, 152 insertions(+), 72 deletions(-)
+
+diff --git a/autotests/output/quick/TestQuickDepth.cpp b/autotests/output/quick/TestQuickDepth.cpp
+index 65c0d3d5..8a48f5cd 100644
+--- a/autotests/output/quick/TestQuickDepth.cpp
++++ b/autotests/output/quick/TestQuickDepth.cpp
+@@ -165,7 +165,7 @@ class TestQuickDepth : public QObject
+ 
+     Depth::Limits limits() const
+     {
+-        return StyleRegistry::instance()->platform()->depthLimits();
++        return StyleRegistry::instance()->platform()->depthLimits(m_window.get());
+     }
+ 
+     // How far an element's picture moves in an eye, in device pixels: Qt Quick moves it by half
+diff --git a/autotests/output/widgets/TestWidgetsDepth.cpp b/autotests/output/widgets/TestWidgetsDepth.cpp
+index 1d27e8fa..036c1a3e 100644
+--- a/autotests/output/widgets/TestWidgetsDepth.cpp
++++ b/autotests/output/widgets/TestWidgetsDepth.cpp
+@@ -49,7 +49,7 @@ class TestWidgetsDepth : public QObject
+     // The parallax of an element at `level` of the element range on the window.
+     int parallax(qreal level) const
+     {
+-        const auto limits = Union::StyleRegistry::instance()->platform()->depthLimits();
++        const auto limits = Union::StyleRegistry::instance()->platform()->depthLimits(m_window->windowHandle());
+         return Depth::parallax(Depth::referenceDepth({.desktop = 0.0, .element = level}, limits), viewWidth());
+     }
+ 
+diff --git a/autotests/platform/DepthTestPlatformPlugin.cpp b/autotests/platform/DepthTestPlatformPlugin.cpp
+index 165ab5c1..6867ebd3 100644
+--- a/autotests/platform/DepthTestPlatformPlugin.cpp
++++ b/autotests/platform/DepthTestPlatformPlugin.cpp
+@@ -26,7 +26,7 @@ qreal DepthTestPlatformPlugin::animationSpeedMultiplier()
+     return 0.0;
+ }
+ 
+-Union::Depth::Limits DepthTestPlatformPlugin::depthLimits()
++Union::Depth::Limits DepthTestPlatformPlugin::depthLimits([[maybe_unused]] QWindow *window)
+ {
+     const auto values = qEnvironmentVariable("UNION_TEST_DEPTH_LIMITS", u"10,4,1"_s).split(u',');
+     return Union::Depth::Limits{.sunk = values.value(0).toDouble(), .popped = values.value(1).toDouble(), .element = values.value(2, u"1"_s).toDouble()};
+diff --git a/autotests/platform/DepthTestPlatformPlugin.h b/autotests/platform/DepthTestPlatformPlugin.h
+index 74af2c09..d4d63f75 100644
+--- a/autotests/platform/DepthTestPlatformPlugin.h
++++ b/autotests/platform/DepthTestPlatformPlugin.h
+@@ -24,6 +24,6 @@ public:
+     QString defaultStyleName() override;
+     QList<std::filesystem::path> stylePackagePaths() override;
+     qreal animationSpeedMultiplier() override;
+-    Union::Depth::Limits depthLimits() override;
++    Union::Depth::Limits depthLimits(QWindow *window) override;
+     bool depthEnabled(QWindow *window) override;
+ };
+diff --git a/autotests/platform/TestPlasmaDepth.cpp b/autotests/platform/TestPlasmaDepth.cpp
+index db723fc1..133b5d8d 100644
+--- a/autotests/platform/TestPlasmaDepth.cpp
++++ b/autotests/platform/TestPlasmaDepth.cpp
+@@ -46,9 +46,8 @@ private Q_SLOTS:
+         qRegisterMetaType<QWindow *>();
+     }
+ 
+-    void testDefaults()
++    void testNoLimitsWithoutTheCompositor()
+     {
+-        // Without settings the limits are Stereo KWin's defaults (kwin.kcfg, StereoDepth).
+         QPluginLoader loader(QCoreApplication::applicationDirPath() + u"/union/union-platform-plasma.so"_s);
+         auto instance = loader.instance();
+         QVERIFY2(instance, qPrintable(loader.errorString()));
+@@ -56,38 +55,28 @@ private Q_SLOTS:
+         // As PluginRegistry does: platform plugins do not declare Q_INTERFACES.
+         m_plugin = static_cast<PlatformPlugin *>(instance);
+ 
+-        // The elements inside a window: one pixel each way (Daniel, 2026-10-23).
+-        QCOMPARE(m_plugin->depthLimits(), (Depth::Limits{.sunk = 10.0, .popped = 4.0, .element = 1.0}));
+-
+-        // Nothing tells a window it may show depth yet, so every window is drawn as on a 2D output.
++        // A window's limits are those Stereo KWin gives its screen. Here no compositor gives any, so
++        // the window has none and is drawn as on a 2D output: no limits of the plugin's own.
+         QWindow window;
++        QCOMPARE(m_plugin->depthLimits(&window), Depth::Limits{});
++        QVERIFY(!m_plugin->depthLimits(&window).isEnabled());
+         QVERIFY(!m_plugin->depthEnabled(&window));
+     }
+ 
+-    void testUserLimits()
++    void testSettingsAreNotTheLimits()
+     {
+         QVERIFY(m_plugin);
+ 
+-        // The user's limits from System Settings' 3D Depth page.
++        // The person's settings on System Settings' 3D Depth page are not a screen's limits: Stereo KWin
++        // builds those on the screen's display. The plugin does not read SunkLimit and PoppedLimit.
+         QSignalSpy spy(m_plugin, &PlatformPlugin::depthChanged);
+-        writeLimits(16.0, 6.0);
+-        QTRY_COMPARE(m_plugin->depthLimits(), (Depth::Limits{.sunk = 16.0, .popped = 6.0, .element = 1.0}));
+-        QVERIFY(spy.count() >= 1);
+-        QVERIFY(spy.last().at(0).isValid());
++        writeLimits(16.0, 6.0, 0.5);
++        QTRY_VERIFY(spy.count() >= 1);
+         QCOMPARE(spy.last().at(0).value<QWindow *>(), nullptr);
+ 
+-        // The element limit is the user's too.
+-        writeLimits(std::nullopt, std::nullopt, 0.5);
+-        QTRY_COMPARE(m_plugin->depthLimits(), (Depth::Limits{.sunk = 16.0, .popped = 6.0, .element = 0.5}));
+-
+-        // Every limit at zero switches depth off.
+-        writeLimits(0.0, 0.0, 0.0);
+-        QTRY_COMPARE(m_plugin->depthLimits(), (Depth::Limits{.sunk = 0.0, .popped = 0.0, .element = 0.0}));
+-        QVERIFY(!m_plugin->depthLimits().isEnabled());
+-
+-        // Below zero is not a limit.
+-        writeLimits(-5.0, 3.0, -1.0);
+-        QTRY_COMPARE(m_plugin->depthLimits(), (Depth::Limits{.sunk = 0.0, .popped = 3.0, .element = 0.0}));
++        QWindow window;
++        QCOMPARE(m_plugin->depthLimits(&window), Depth::Limits{});
++        QVERIFY(!m_plugin->depthEnabled(&window));
+     }
+ };
+ 
+diff --git a/src/Depth.h b/src/Depth.h
+index 2e59b73f..0b863f41 100644
+--- a/src/Depth.h
++++ b/src/Depth.h
+@@ -35,9 +35,10 @@ class ShadowPropertyGroup;
+  *
+  * \list
+  * \li Desktop elements, the menus, popups, tooltips and dialogs a window draws
+- *     inside itself, use the user's own limits, the ones Stereo KWin gives the
+- *     desktop's surfaces (SunkLimit and PoppedLimit in kwinrc's [StereoDepth]
+- *     group, 10 and 4 pixels by default).
++ *     inside itself, use the limits Stereo KWin gives the window for the screen
++ *     it is on: the user's sunk and popped limits built on that screen's
++ *     display, the ones it applies to the desktop's surfaces there, so a menu
++ *     drawn inside the window and a menu Stereo KWin pops lie at the same depth.
+  * \li The elements inside a window or a popup, its buttons, fields, tabs and
+  *     rows, use the element range: a small fraction of a pixel to a pixel each
+  *     way (ElementLimit, 1 pixel by default), relative to the surface they lie
+diff --git a/src/PlatformPlugin.cpp b/src/PlatformPlugin.cpp
+index 4702a940..85a3a678 100644
+--- a/src/PlatformPlugin.cpp
++++ b/src/PlatformPlugin.cpp
+@@ -51,7 +51,7 @@ qreal PlatformPlugin::animationSpeedMultiplier()
+     return 1.0;
+ }
+ 
+-Depth::Limits PlatformPlugin::depthLimits()
++Depth::Limits PlatformPlugin::depthLimits([[maybe_unused]] QWindow *window)
+ {
+     return Depth::Limits{};
+ }
+diff --git a/src/PlatformPlugin.h b/src/PlatformPlugin.h
+index 28454391..36f65210 100644
+--- a/src/PlatformPlugin.h
++++ b/src/PlatformPlugin.h
+@@ -82,12 +82,16 @@ public:
+      */
+     Q_SIGNAL void animationSpeedMultiplierChanged();
+     /*!
+-     * Returns the user's depth limits for stereo outputs, in pixels of a view
+-     * 1920 pixels wide.
++     * Returns the depth limits of the elements inside \a window, in pixels of a
++     * view 1920 pixels wide of the screen the window is on: the limits the
++     * compositor gives that screen, as it applies them to its own surfaces there.
++     * A platform takes them from the compositor and never computes or assumes
++     * them itself.
+      *
+-     * By default both limits are zero and no element has depth.
++     * By default, and as long as the limits of \a window are not known, every
++     * limit is zero and no element of the window has depth.
+      */
+-    virtual Depth::Limits depthLimits();
++    virtual Depth::Limits depthLimits(QWindow *window);
+     /*!
+      * Returns whether the elements inside \a window may be shown in depth now:
+      * the window is on a stereo output and awake, not one of the windows lying
+@@ -105,8 +109,8 @@ public:
+      */
+     virtual Qt::Edges depthOutputEdges(QWindow *window);
+     /*!
+-     * Emitted when the depth limits change, or when what \a window may show in
+-     * depth changes. \a window is null when every window is concerned.
++     * Emitted when the depth limits of \a window change, or what it may show in
++     * depth. \a window is null when every window is concerned.
+      */
+     Q_SIGNAL void depthChanged(QWindow *window);
+ 
+diff --git a/src/output/qtquick/plugin/DepthWindow.cpp b/src/output/qtquick/plugin/DepthWindow.cpp
+index 2c1c077a..a9665473 100644
+--- a/src/output/qtquick/plugin/DepthWindow.cpp
++++ b/src/output/qtquick/plugin/DepthWindow.cpp
+@@ -222,7 +222,7 @@ void DepthWindow::refresh()
+ 
+     auto platform = StyleRegistry::instance()->platform();
+     m_platformEnabled = platform->depthEnabled(m_renderWindow);
+-    m_limits = platform->depthLimits();
++    m_limits = platform->depthLimits(m_renderWindow);
+     m_outputEdges = platform->depthOutputEdges(m_renderWindow);
+ 
+     // The width of one view of the output, in device pixels: the unit of a parallax.
+diff --git a/src/output/qtwidgets/WidgetDepth.cpp b/src/output/qtwidgets/WidgetDepth.cpp
+index 7f5f5bc3..c8edd477 100644
+--- a/src/output/qtwidgets/WidgetDepth.cpp
++++ b/src/output/qtwidgets/WidgetDepth.cpp
+@@ -173,9 +173,8 @@ void WidgetDepth::elementDrawn(const QWidget *widget, const AbstractElement *ele
+     // Every widget with an element carries its parallax, at the window's plane too: a widget
+     // without one moves with the widget it is in.
+     if (!widget->property(Depth::ParallaxProperty).isValid()) {
+-        const auto limits = StyleRegistry::instance()->platform()->depthLimits();
+         const_cast<QWidget *>(widget)->setProperty(Depth::ParallaxProperty,
+-                                                   Depth::parallax(Depth::referenceDepth(window->tree.level(widget), limits), window->viewWidth));
++                                                   Depth::parallax(Depth::referenceDepth(window->tree.level(widget), window->limits), window->viewWidth));
+     }
+ }
+ 
+@@ -211,9 +210,8 @@ std::optional<WidgetDepth::PartShift> WidgetDepth::partShift(const QWidget *widg
+         return std::nullopt;
+     }
+ 
+-    const auto limits = StyleRegistry::instance()->platform()->depthLimits();
+-    const qreal widgetDepth = Depth::referenceDepth(window->tree.level(widget), limits);
+-    const qreal partDepth = Depth::referenceDepth(window->tree.partLevel(widget, part), limits);
++    const qreal widgetDepth = Depth::referenceDepth(window->tree.level(widget), window->limits);
++    const qreal partDepth = Depth::referenceDepth(window->tree.partLevel(widget, part), window->limits);
+ 
+     const int shift = Depth::eyeShift(Depth::parallax(partDepth, window->viewWidth), eye);
+     const int widgetShift = Depth::eyeShift(Depth::parallax(widgetDepth, window->viewWidth), eye);
+@@ -278,7 +276,8 @@ void WidgetDepth::refresh(Window &window) const
+     const bool wasEnabled = window.enabled;
+ 
+     auto platform = StyleRegistry::instance()->platform();
+-    window.enabled = window.handle && platform->depthEnabled(window.handle) && platform->depthLimits().isEnabled();
++    window.limits = window.handle ? platform->depthLimits(window.handle) : Depth::Limits{};
++    window.enabled = window.handle && platform->depthEnabled(window.handle) && window.limits.isEnabled();
+     if (window.handle) {
+         auto screen = window.handle->screen();
+         window.viewWidth = screen ? qRound(screen->geometry().width() * screen->devicePixelRatio()) : 0;
+@@ -325,7 +324,7 @@ void WidgetDepth::refresh(Window &window) const
+ 
+ void WidgetDepth::applyChanges(Window &window, bool all) const
+ {
+-    const auto limits = StyleRegistry::instance()->platform()->depthLimits();
++    const auto limits = window.limits;
+     auto changes = window.tree.takeChanges();
+     if (all) {
+         for (auto itr = m_widgetWindows.cbegin(); itr != m_widgetWindows.cend(); ++itr) {
+diff --git a/src/output/qtwidgets/WidgetDepth.h b/src/output/qtwidgets/WidgetDepth.h
+index 6781a2cc..a88baa70 100644
+--- a/src/output/qtwidgets/WidgetDepth.h
++++ b/src/output/qtwidgets/WidgetDepth.h
+@@ -65,6 +65,8 @@ private:
+         QPointer<QWindow> handle;
+         Union::DepthTree tree;
+         bool enabled = false;
++        // The limits of the window's screen, as the platform has them for this window.
++        Union::Depth::Limits limits;
+         int viewWidth = 0;
+         qreal devicePixelRatio = 1.0;
+     };
+diff --git a/src/platform/plasma/CMakeLists.txt b/src/platform/plasma/CMakeLists.txt
+index f7fb8b28..62dbc367 100644
+--- a/src/platform/plasma/CMakeLists.txt
++++ b/src/platform/plasma/CMakeLists.txt
+@@ -11,6 +11,13 @@ target_link_libraries(union-platform-plasma PRIVATE Union KF6::CoreAddons KF6::C
+ 
+ if (StereoDeclare_FOUND)
+     target_sources(union-platform-plasma PRIVATE PlasmaDepthExchange.cpp PlasmaDepthExchange.h)
++    ecm_qt_declare_logging_category(union-platform-plasma
++        HEADER plasma_logging.h
++        IDENTIFIER UNION_PLASMA
++        CATEGORY_NAME union.platform.plasma
++        DESCRIPTION "Union - Plasma Platform Plugin"
++        EXPORT Union
++    )
+     target_link_libraries(union-platform-plasma PRIVATE StereoDeclare::stereo-declare Qt6::GuiPrivate)
+     target_compile_definitions(union-platform-plasma PRIVATE HAVE_STEREO_DECLARE_DEPTH=1)
+ else()
+diff --git a/src/platform/plasma/PlasmaDepthExchange.cpp b/src/platform/plasma/PlasmaDepthExchange.cpp
+index 120469bb..2f80c1b2 100644
+--- a/src/platform/plasma/PlasmaDepthExchange.cpp
++++ b/src/platform/plasma/PlasmaDepthExchange.cpp
+@@ -2,11 +2,13 @@
+ // SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+ 
+ #include "PlasmaDepthExchange.h"
++#include "plasma_logging.h"
+ 
+ #include <cerrno>
+ 
+ #include <QGuiApplication>
+ #include <QPlatformSurfaceEvent>
++#include <QPointer>
+ #include <QWindow>
+ #include <qpa/qplatformnativeinterface.h>
+ 
+@@ -52,6 +54,12 @@ Qt::Edges PlasmaDepthExchange::outputEdges(QWindow *window)
+     return state ? state->edges : Qt::Edges{};
+ }
+ 
++std::optional<PlasmaDepthExchange::Limits> PlasmaDepthExchange::limits(QWindow *window)
++{
++    auto state = follow(window);
++    return state ? state->limits : std::nullopt;
++}
++
+ PlasmaDepthExchange::State *PlasmaDepthExchange::follow(QWindow *window)
+ {
+     if (!m_initialized || !window) {
+@@ -81,6 +89,32 @@ void PlasmaDepthExchange::watch(QWindow *window, State &state)
+         return;
+     }
+     state.surface = surface;
++
++    // The limits of the window's screen, from Stereo KWin (kde_stereo_depth_v1.depth_limits): never
++    // read from its settings here, never assumed. Without them the window is drawn flat.
++    const int result = stereo_depth_wayland_watch_limits(surface, &PlasmaDepthExchange::handleLimits, this);
++    if (result == -ENOTSUP) {
++        if (!m_toldNoLimits) {
++            qCWarning(UNION_PLASMA) << "Elements inside windows are drawn flat: the compositor does not send the depth limits of a window's screen"
++                                    << "(kde_stereo_depth_v1 version 5)";
++            m_toldNoLimits = true;
++        }
++        return;
++    }
++
++    stereo_depth_limits limits;
++    if (result == 0 && stereo_depth_wayland_get_limits(surface, &limits) == 0) {
++        state.limits = Limits{.sunk = limits.sunk, .popped = limits.popped};
++        // Known already: those who asked before hear it once the current call is done.
++        QMetaObject::invokeMethod(
++            this,
++            [this, guard = QPointer<QWindow>(window)]() {
++                if (guard) {
++                    m_changed(guard);
++                }
++            },
++            Qt::QueuedConnection);
++    }
+ }
+ 
+ void PlasmaDepthExchange::unwatch(QWindow *window, State &state)
+@@ -90,8 +124,10 @@ void PlasmaDepthExchange::unwatch(QWindow *window, State &state)
+         state.surface = nullptr;
+     }
+ 
+-    if (state.awake) {
+-        state.awake = false;
++    const bool hadDepth = state.awake || state.limits;
++    state.awake = false;
++    state.limits.reset();
++    if (hadDepth) {
+         m_changed(window);
+     }
+ }
+@@ -137,4 +173,22 @@ void PlasmaDepthExchange::handleState(void *data, wl_surface *surface, const ste
+     }
+ }
+ 
++void PlasmaDepthExchange::handleLimits(void *data, wl_surface *surface, const stereo_depth_limits *limits)
++{
++    auto self = static_cast<PlasmaDepthExchange *>(data);
++    for (auto itr = self->m_windows.begin(); itr != self->m_windows.end(); ++itr) {
++        if (itr->surface != surface) {
++            continue;
++        }
++
++        // Sent when the limits are first known, when the person changes them, when the screen's mode
++        // or kind changes and when the window moves to another screen.
++        if (!itr->limits || itr->limits->sunk != limits->sunk || itr->limits->popped != limits->popped) {
++            itr->limits = Limits{.sunk = limits->sunk, .popped = limits->popped};
++            self->m_changed(itr.key());
++        }
++        return;
++    }
++}
++
+ #include "moc_PlasmaDepthExchange.cpp"
+diff --git a/src/platform/plasma/PlasmaDepthExchange.h b/src/platform/plasma/PlasmaDepthExchange.h
+index 0c3ab97a..9f644eee 100644
+--- a/src/platform/plasma/PlasmaDepthExchange.h
++++ b/src/platform/plasma/PlasmaDepthExchange.h
+@@ -4,6 +4,7 @@
+ #pragma once
+ 
+ #include <functional>
++#include <optional>
+ 
+ #include <QHash>
+ #include <QObject>
+@@ -11,24 +12,35 @@
+ class QWindow;
+ struct wl_surface;
+ struct stereo_depth_state;
++struct stereo_depth_limits;
+ 
+ /*
+  * What Stereo KWin tells each window about depth, through libstereo-declare:
+  * whether the elements inside it may be shown in depth now (the window is on a
+- * stereo output and awake, not lying flat behind the active one) and which of
+- * its edges lie on the output's edge. Only on Wayland; elsewhere no window is
+- * awake.
++ * stereo output and awake, not lying flat behind the active one), which of its
++ * edges lie on the output's edge, and the depth limits of the screen it is on,
++ * the person's limits built on that screen's display, as Stereo KWin applies
++ * them to its own surfaces there. Only on Wayland; elsewhere no window is awake
++ * and no window has limits.
+  */
+ class PlasmaDepthExchange : public QObject
+ {
+     Q_OBJECT
+ 
+ public:
++    // The sunk and popped limits, in pixels of a view 1920 wide of the window's screen.
++    struct Limits {
++        qreal sunk = 0.0;
++        qreal popped = 0.0;
++    };
++
+     explicit PlasmaDepthExchange(std::function<void(QWindow *)> changed, QObject *parent = nullptr);
+     ~PlasmaDepthExchange() override;
+ 
+     bool isAwake(QWindow *window);
+     Qt::Edges outputEdges(QWindow *window);
++    // The limits Stereo KWin gave the window, or none while they are not known.
++    std::optional<Limits> limits(QWindow *window);
+ 
+ protected:
+     bool eventFilter(QObject *watched, QEvent *event) override;
+@@ -38,14 +50,18 @@ private:
+         wl_surface *surface = nullptr;
+         bool awake = false;
+         Qt::Edges edges;
++        std::optional<Limits> limits;
+     };
+ 
+     State *follow(QWindow *window);
+     void watch(QWindow *window, State &state);
+     void unwatch(QWindow *window, State &state);
+     static void handleState(void *data, wl_surface *surface, const stereo_depth_state *state);
++    static void handleLimits(void *data, wl_surface *surface, const stereo_depth_limits *limits);
+ 
+     std::function<void(QWindow *)> m_changed;
+     QHash<QWindow *, State> m_windows;
+     bool m_initialized = false;
++    // The compositor sends no depth limits: said once, every window is then drawn flat.
++    bool m_toldNoLimits = false;
+ };
+diff --git a/src/platform/plasma/PlasmaPlatformPlugin.cpp b/src/platform/plasma/PlasmaPlatformPlugin.cpp
+index 92b85be4..c4f4a06d 100644
+--- a/src/platform/plasma/PlasmaPlatformPlugin.cpp
++++ b/src/platform/plasma/PlasmaPlatformPlugin.cpp
+@@ -21,12 +21,9 @@ using namespace Qt::StringLiterals;
+ 
+ static const QString DefaultStyleId = u"breeze"_s;
+ 
+-// Stereo KWin's depth limits, the user's settings on System Settings' 3D Depth page, with KWin's
+-// defaults (kwin.kcfg, group StereoDepth). The element limit, for what lies inside a window, sits
+-// in the same group; Stereo KWin does not use it.
++// The element limit, for what lies inside a window, in the group of System Settings' 3D Depth page.
++// The sunk and popped limits are not read here: Stereo KWin gives each window those of its screen.
+ static const QString DepthGroup = u"StereoDepth"_s;
+-static constexpr qreal DefaultSunkLimit = 10.0;
+-static constexpr qreal DefaultPoppedLimit = 4.0;
+ 
+ PlasmaPlatformPlugin::PlasmaPlatformPlugin(QObject *parent)
+     : Union::PlatformPlugin(parent)
+@@ -60,14 +57,14 @@ PlasmaPlatformPlugin::PlasmaPlatformPlugin(QObject *parent)
+     });
+ #endif
+ 
+-    readDepthLimits();
++    readElementLimit();
+     connect(m_kwinWatcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
+         if (group.name() == DepthGroup) {
+-            readDepthLimits();
++            readElementLimit();
+         }
+     });
+     // The 3D Depth page also asks KWin to reload its settings.
+-    QDBusConnection::sessionBus().connect(QString(), u"/KWin"_s, u"org.kde.KWin"_s, u"reloadConfig"_s, this, SLOT(readDepthLimits()));
++    QDBusConnection::sessionBus().connect(QString(), u"/KWin"_s, u"org.kde.KWin"_s, u"reloadConfig"_s, this, SLOT(readElementLimit()));
+ 
+     // Listen to smooth scroll changed events
+     QDBusConnection::sessionBus().connect(QString(),
+@@ -163,27 +160,38 @@ Qt::Edges PlasmaPlatformPlugin::depthOutputEdges([[maybe_unused]] QWindow *windo
+ #endif
+ }
+ 
+-Union::Depth::Limits PlasmaPlatformPlugin::depthLimits()
++Union::Depth::Limits PlasmaPlatformPlugin::depthLimits([[maybe_unused]] QWindow *window)
+ {
+-    return m_depthLimits;
++#if HAVE_STEREO_DECLARE_DEPTH
++    // The sunk and popped limits of the window's screen as Stereo KWin gives them to the window: the
++    // person's limits built on that screen's display, the ones it applies to its own surfaces there.
++    // Until they are known the window has no depth.
++    const auto limits = m_depthExchange->limits(window);
++    if (!limits) {
++        return Union::Depth::Limits{};
++    }
++    return Union::Depth::Limits{
++        .sunk = std::max(0.0, limits->sunk),
++        .popped = std::max(0.0, limits->popped),
++        .element = m_elementLimit,
++    };
++#else
++    return Union::Depth::Limits{};
++#endif
+ }
+ 
+-void PlasmaPlatformPlugin::readDepthLimits()
++void PlasmaPlatformPlugin::readElementLimit()
+ {
+     m_kwinWatcher->config()->reparseConfiguration();
+ 
+     const KConfigGroup group(m_kwinWatcher->config(), DepthGroup);
+-    const Union::Depth::Limits limits{
+-        .sunk = std::max(0.0, group.readEntry(u"SunkLimit"_s, DefaultSunkLimit)),
+-        .popped = std::max(0.0, group.readEntry(u"PoppedLimit"_s, DefaultPoppedLimit)),
+-        .element = std::max(0.0, group.readEntry(u"ElementLimit"_s, Union::Depth::DefaultElementLimit)),
+-    };
++    const qreal limit = std::max(0.0, group.readEntry(u"ElementLimit"_s, Union::Depth::DefaultElementLimit));
+ 
+-    if (limits == m_depthLimits) {
++    if (limit == m_elementLimit) {
+         return;
+     }
+ 
+-    m_depthLimits = limits;
++    m_elementLimit = limit;
+     sendDepthChangedEvent(nullptr);
+ }
+ 
+diff --git a/src/platform/plasma/PlasmaPlatformPlugin.h b/src/platform/plasma/PlasmaPlatformPlugin.h
+index cedbacf4..6c5ff74c 100644
+--- a/src/platform/plasma/PlasmaPlatformPlugin.h
++++ b/src/platform/plasma/PlasmaPlatformPlugin.h
+@@ -27,7 +27,7 @@ public:
+ 
+     qreal animationSpeedMultiplier() override;
+ 
+-    Union::Depth::Limits depthLimits() override;
++    Union::Depth::Limits depthLimits(QWindow *window) override;
+     bool depthEnabled(QWindow *window) override;
+     Qt::Edges depthOutputEdges(QWindow *window) override;
+ 
+@@ -37,12 +37,12 @@ private:
+     Q_SLOT void setSmoothScroll(bool enabled);
+     void setAnimationSpeedMultiplier(qreal multiplier);
+     void setDefaultStyle(const QString &style);
+-    Q_SLOT void readDepthLimits();
++    Q_SLOT void readElementLimit();
+ 
+     bool m_smoothScroll = true;
+     qreal m_animationSpeedMultiplier = 1.0;
+     QString m_defaultStyle;
+-    Union::Depth::Limits m_depthLimits;
++    qreal m_elementLimit = 0.0;
+     KConfigWatcher::Ptr m_kdeGlobalsWatcher;
+     KConfigWatcher::Ptr m_unionSettingsWatcher;
+     KConfigWatcher::Ptr m_kwinWatcher;
