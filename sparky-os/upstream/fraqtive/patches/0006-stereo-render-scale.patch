@@ -1,0 +1,290 @@
+From 6ea79141cbeaa3473f4ee52c22b942b8cc1758ae Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 12 Dec 2026 13:59:56 -0300
+Subject: [PATCH] Render at 150 and 200 percent on Wayland without resizing the
+ stereo view
+
+Ask the widget for the chosen eye size and use its viewport. Keep the shown width separate for the screen limits. Report unsupported scales, including stored choices on X11.
+
+Assisted-by: gpt-6.3-astra via Codex
+---
+ src/fraqtivemainwindow.cpp         | 12 ++++++------
+ src/meshview.cpp                   | 28 ++++++++++++++++++----------
+ src/meshview.h                     |  1 +
+ src/translations/fraqtive_de.ts    |  1 +
+ src/translations/fraqtive_es.ts    |  1 +
+ src/translations/fraqtive_fr.ts    |  1 +
+ src/translations/fraqtive_ja.ts    |  1 +
+ src/translations/fraqtive_ko.ts    |  1 +
+ src/translations/fraqtive_pl.ts    |  1 +
+ src/translations/fraqtive_pt_BR.ts |  1 +
+ src/translations/fraqtive_zh_CN.ts |  1 +
+ src/translations/fraqtive_zh_TW.ts |  1 +
+ src/viewcontainer.cpp              | 14 +++++++++-----
+ 13 files changed, 43 insertions(+), 21 deletions(-)
+
+diff --git a/src/fraqtivemainwindow.cpp b/src/fraqtivemainwindow.cpp
+index 374f945..6388417 100644
+--- a/src/fraqtivemainwindow.cpp
++++ b/src/fraqtivemainwindow.cpp
+@@ -734,15 +734,15 @@ void FraqtiveMainWindow::enable3d()
+ 
+ void FraqtiveMainWindow::chooseRenderResolution()
+ {
+-    // The size each eye is drawn at, as a share of the size of the 3D area; Stereo KWin resizes it once, at the output. Only
+-    // shares up to 100 % are offered: the edition's Qt composes the widgets that overlap a stereo window larger than its area
+-    // into it, so a larger window cannot be handed over yet.
++    QList<int> percent = { 50, 75, 100 };
++    if ( QGuiApplication::platformName().startsWith( QLatin1String( "wayland" ) ) )
++        percent << 150 << 200;
+     QStringList items;
+-    items << "50 %" << "75 %" << "100 %";
+-    int percent[] = { 50, 75, 100 };
++    for ( int value : percent )
++        items << QString::number( value ) + " %";
+     int current = fraqtive()->configuration()->value( "RenderScalePercent", 100 ).toInt();
+     int index = 2; // 100 %
+-    for ( int i = 0; i < 3; i++ ) {
++    for ( int i = 0; i < percent.size(); i++ ) {
+         if ( percent[ i ] == current )
+             index = i;
+     }
+diff --git a/src/meshview.cpp b/src/meshview.cpp
+index ff21dc3..dde64b6 100644
+--- a/src/meshview.cpp
++++ b/src/meshview.cpp
+@@ -107,7 +107,7 @@ MeshView::~MeshView()
+ QImage MeshView::image()
+ {
+     makeCurrent();
+-    QSize size( qMax( 1, qRound( width() * devicePixelRatioF() ) ), qMax( 1, qRound( height() * devicePixelRatioF() ) ) );
++    QSize size = renderSize();
+     QOpenGLFramebufferObjectFormat format;
+     format.setAttachment( QOpenGLFramebufferObject::CombinedDepthStencil );
+     QOpenGLFramebufferObject target( size, format );
+@@ -369,9 +369,6 @@ void MeshView::drawScene( int eye )
+         glTexParameteri( GL_TEXTURE_1D, GL_TEXTURE_WRAP_S, GL_REPEAT );
+     }
+ 
+-    // the viewport is the size of this view in device pixels, whatever the framebuffer that is bound had before (EXPLICIT)
+-    glViewport( 0, 0, qMax( 1, qRound( width() * devicePixelRatioF() ) ), qMax( 1, qRound( height() * devicePixelRatioF() ) ) );
+-
+     GLint viewport[ 4 ];
+     glGetIntegerv( GL_VIEWPORT, viewport );
+ 
+@@ -438,11 +435,20 @@ void MeshView::setStereoEnabled( bool enabled )
+ void MeshView::setRenderScale( double scale )
+ {
+     m_renderScale = scale;
++    setProperty( "_q_stereo_render_scale", scale );
++}
++
++QSize MeshView::renderSize() const
++{
++    if ( windowHandle() ) {
++        QSize eye = windowHandle()->property( "_q_stereo_eye_size" ).toSize();
++        if ( !eye.isEmpty() )
++            return eye;
++    }
++    return size() * devicePixelRatioF();
+ }
+ 
+-// The window of this view holds each eye at the render resolution; Stereo KWin shows it at the size of the area. Wayland: the
+-// viewport destination, through the window's _q_stereo_view_size (logical pixels, the edition's Qt). X11: the declared child's
+-// _KDE_NET_WM_STEREO_CONTENT_ONE_VIEW_SIZE (display pixels, declaration support 6 or more).
++// A declared X11 child with a smaller pixmap says how large it is on screen.
+ void MeshView::setShownSize( const QSize& area )
+ {
+     m_shownSize = area;
+@@ -454,7 +460,6 @@ void MeshView::applyShownSize()
+     QWindow* handle = windowHandle();
+     if ( !handle )
+         return;
+-    handle->setProperty( "_q_stereo_view_size", m_shownSize );
+ 
+     if ( QGuiApplication::platformName() == QLatin1String( "xcb" ) ) {
+         QPlatformNativeInterface* native = QGuiApplication::platformNativeInterface();
+@@ -542,7 +547,10 @@ void MeshView::pollLimits()
+     // the first answers come while the connection to the compositor is still being set up: tell the person only after a moment
+     bool settled = m_sinceStart.elapsed() > 2500;
+     QString text;
+-    if ( !m_stereoEnabled )
++    if ( settled && m_renderScale != 1.0 && ( !windowHandle()
++        || windowHandle()->property( "_q_stereo_eye_size" ).toSize() != size() * ( devicePixelRatioF() * m_renderScale ) ) )
++        text = tr( "This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland." );
++    else if ( !m_stereoEnabled )
+         text = QString();
+     else if ( m_stereoSurface && !context() )
+         text = QString();
+@@ -580,7 +588,7 @@ double MeshView::eyeOffset( double viewWidth, double halfFrustumWidth )
+     double focal = 0.5 * viewWidth * NearClipping / halfFrustumWidth;
+     // the person's limits for this view's buffer: libstereo-declare's conversion with the width of the screen the window is on
+     struct stereo_depth_limits screenLimits = { m_sunkLimit, m_poppedLimit }, limits = { 0.0, 0.0 };
+-    double shown = m_shownSize.isEmpty() ? viewWidth : m_shownSize.width() * devicePixelRatioF();
++    double shown = ( m_shownSize.isEmpty() ? width() : m_shownSize.width() ) * devicePixelRatioF();
+     if ( !screen() || stereo_depth_limits_for_buffer( &screenLimits, screen()->geometry().width() * devicePixelRatioF(), viewWidth, shown, &limits ) != 0 )
+         return 0.0;
+     double farthest = 0.0, nearest = 0.0;
+diff --git a/src/meshview.h b/src/meshview.h
+index d08fd73..8701ebf 100644
+--- a/src/meshview.h
++++ b/src/meshview.h
+@@ -78,6 +78,7 @@ protected: // overrides
+     void keyPressEvent( QKeyEvent* e );
+ 
+ private:
++    QSize renderSize() const;
+     void drawScene( int eye );
+     void generateTexture();
+ 
+diff --git a/src/translations/fraqtive_de.ts b/src/translations/fraqtive_de.ts
+index 6f8ac2c..91afdf7 100644
+--- a/src/translations/fraqtive_de.ts
++++ b/src/translations/fraqtive_de.ts
+@@ -14,6 +14,7 @@
+ <message><source>Display Settings could not be opened (kcmshell6 was not found).</source><translation>Die Anzeigeeinstellungen konnten nicht geöffnet werden (kcmshell6 wurde nicht gefunden).</translation></message>
+ </context>
+ <context><name>MeshView</name>
++<message><source>This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland.</source><translation>Dieses Fenster kann die gewünschte Auflösung pro Auge nicht darstellen. Wählen Sie 100 % oder verwenden Sie Stereo Qt unter Wayland.</translation></message>
+ <message><source>The 3D view is shown flat: this computer cannot give a window with two views.</source><translation>Die 3D-Ansicht wird flach gezeigt: Dieser Computer kann kein Fenster mit zwei Ansichten liefern.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor does not tell the depth limits of the screen.</source><translation>Die 3D-Ansicht wird flach gezeigt: Der Compositor nennt die Tiefengrenzen des Bildschirms nicht.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor has not told the depth limits of the screen yet.</source><translation>Die 3D-Ansicht wird flach gezeigt: Der Compositor hat die Tiefengrenzen des Bildschirms noch nicht mitgeteilt.</translation></message>
+diff --git a/src/translations/fraqtive_es.ts b/src/translations/fraqtive_es.ts
+index 15e5b5f..d4ce7b6 100644
+--- a/src/translations/fraqtive_es.ts
++++ b/src/translations/fraqtive_es.ts
+@@ -14,6 +14,7 @@
+ <message><source>Display Settings could not be opened (kcmshell6 was not found).</source><translation>No se pudo abrir la configuración de pantalla (no se encontró kcmshell6).</translation></message>
+ </context>
+ <context><name>MeshView</name>
++<message><source>This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland.</source><translation>Esta ventana no puede renderizar a la resolución solicitada por ojo. Seleccione 100 % o use Stereo Qt en Wayland.</translation></message>
+ <message><source>The 3D view is shown flat: this computer cannot give a window with two views.</source><translation>La vista 3D se muestra plana: este equipo no puede dar una ventana con dos vistas.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor does not tell the depth limits of the screen.</source><translation>La vista 3D se muestra plana: el compositor no indica los límites de profundidad de la pantalla.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor has not told the depth limits of the screen yet.</source><translation>La vista 3D se muestra plana: el compositor aún no ha indicado los límites de profundidad de la pantalla.</translation></message>
+diff --git a/src/translations/fraqtive_fr.ts b/src/translations/fraqtive_fr.ts
+index 72bcdb8..de642a4 100644
+--- a/src/translations/fraqtive_fr.ts
++++ b/src/translations/fraqtive_fr.ts
+@@ -14,6 +14,7 @@
+ <message><source>Display Settings could not be opened (kcmshell6 was not found).</source><translation>Les paramètres d’affichage n’ont pas pu être ouverts (kcmshell6 est introuvable).</translation></message>
+ </context>
+ <context><name>MeshView</name>
++<message><source>This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland.</source><translation>Cette fenêtre ne peut pas effectuer le rendu à la résolution demandée par œil. Sélectionnez 100 % ou utilisez Stereo Qt sous Wayland.</translation></message>
+ <message><source>The 3D view is shown flat: this computer cannot give a window with two views.</source><translation>La vue 3D est affichée à plat : cet ordinateur ne peut pas donner une fenêtre à deux vues.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor does not tell the depth limits of the screen.</source><translation>La vue 3D est affichée à plat : le compositeur n’indique pas les limites de profondeur de l’écran.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor has not told the depth limits of the screen yet.</source><translation>La vue 3D est affichée à plat : le compositeur n’a pas encore indiqué les limites de profondeur de l’écran.</translation></message>
+diff --git a/src/translations/fraqtive_ja.ts b/src/translations/fraqtive_ja.ts
+index 186d82c..14130cf 100644
+--- a/src/translations/fraqtive_ja.ts
++++ b/src/translations/fraqtive_ja.ts
+@@ -14,6 +14,7 @@
+ <message><source>Display Settings could not be opened (kcmshell6 was not found).</source><translation>ディスプレイ設定を開けませんでした（kcmshell6 が見つかりません）。</translation></message>
+ </context>
+ <context><name>MeshView</name>
++<message><source>This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland.</source><translation>このウィンドウでは、指定した片目あたりの解像度で描画できません。100 % を選択するか、Wayland で Stereo Qt を使用してください。</translation></message>
+ <message><source>The 3D view is shown flat: this computer cannot give a window with two views.</source><translation>3Dビューは平面で表示されています: このコンピューターでは2つのビューを持つウィンドウを出せません。</translation></message>
+ <message><source>The 3D view is shown flat: the compositor does not tell the depth limits of the screen.</source><translation>3Dビューは平面で表示されています: コンポジターが画面の奥行き制限を知らせていません。</translation></message>
+ <message><source>The 3D view is shown flat: the compositor has not told the depth limits of the screen yet.</source><translation>3Dビューは平面で表示されています: コンポジターがまだ画面の奥行き制限を知らせていません。</translation></message>
+diff --git a/src/translations/fraqtive_ko.ts b/src/translations/fraqtive_ko.ts
+index f5268d1..547a7cb 100644
+--- a/src/translations/fraqtive_ko.ts
++++ b/src/translations/fraqtive_ko.ts
+@@ -14,6 +14,7 @@
+ <message><source>Display Settings could not be opened (kcmshell6 was not found).</source><translation>디스플레이 설정을 열 수 없습니다(kcmshell6을 찾을 수 없음).</translation></message>
+ </context>
+ <context><name>MeshView</name>
++<message><source>This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland.</source><translation>이 창에서는 요청한 눈별 해상도로 렌더링할 수 없습니다. 100 %를 선택하거나 Wayland에서 Stereo Qt를 사용하세요.</translation></message>
+ <message><source>The 3D view is shown flat: this computer cannot give a window with two views.</source><translation>3D 보기가 평면으로 표시됩니다: 이 컴퓨터는 두 개의 뷰를 가진 창을 제공할 수 없습니다.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor does not tell the depth limits of the screen.</source><translation>3D 보기가 평면으로 표시됩니다: 컴포지터가 화면의 깊이 한계를 알려 주지 않습니다.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor has not told the depth limits of the screen yet.</source><translation>3D 보기가 평면으로 표시됩니다: 컴포지터가 아직 화면의 깊이 한계를 알려 주지 않았습니다.</translation></message>
+diff --git a/src/translations/fraqtive_pl.ts b/src/translations/fraqtive_pl.ts
+index ccbb661..d79f735 100644
+--- a/src/translations/fraqtive_pl.ts
++++ b/src/translations/fraqtive_pl.ts
+@@ -14,6 +14,7 @@
+ <message><source>Display Settings could not be opened (kcmshell6 was not found).</source><translation>Nie udało się otworzyć ustawień ekranu (nie znaleziono kcmshell6).</translation></message>
+ </context>
+ <context><name>MeshView</name>
++<message><source>This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland.</source><translation>To okno nie może renderować obrazu w wybranej rozdzielczości na oko. Wybierz 100 % lub użyj Stereo Qt w środowisku Wayland.</translation></message>
+ <message><source>The 3D view is shown flat: this computer cannot give a window with two views.</source><translation>Widok 3D jest pokazany płasko: ten komputer nie potrafi dać okna z dwoma widokami.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor does not tell the depth limits of the screen.</source><translation>Widok 3D jest pokazany płasko: kompozytor nie podaje granic głębi ekranu.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor has not told the depth limits of the screen yet.</source><translation>Widok 3D jest pokazany płasko: kompozytor nie podał jeszcze granic głębi ekranu.</translation></message>
+diff --git a/src/translations/fraqtive_pt_BR.ts b/src/translations/fraqtive_pt_BR.ts
+index 8fb82b2..0e32795 100644
+--- a/src/translations/fraqtive_pt_BR.ts
++++ b/src/translations/fraqtive_pt_BR.ts
+@@ -14,6 +14,7 @@
+ <message><source>Display Settings could not be opened (kcmshell6 was not found).</source><translation>Não foi possível abrir as configurações de tela (kcmshell6 não foi encontrado).</translation></message>
+ </context>
+ <context><name>MeshView</name>
++<message><source>This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland.</source><translation>Esta janela não pode renderizar na resolução solicitada por olho. Selecione 100 % ou use o Stereo Qt no Wayland.</translation></message>
+ <message><source>The 3D view is shown flat: this computer cannot give a window with two views.</source><translation>A vista 3D é mostrada plana: este computador não consegue dar uma janela com duas vistas.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor does not tell the depth limits of the screen.</source><translation>A vista 3D é mostrada plana: o compositor não informa os limites de profundidade da tela.</translation></message>
+ <message><source>The 3D view is shown flat: the compositor has not told the depth limits of the screen yet.</source><translation>A vista 3D é mostrada plana: o compositor ainda não informou os limites de profundidade da tela.</translation></message>
+diff --git a/src/translations/fraqtive_zh_CN.ts b/src/translations/fraqtive_zh_CN.ts
+index 3748bdb..e42fc45 100644
+--- a/src/translations/fraqtive_zh_CN.ts
++++ b/src/translations/fraqtive_zh_CN.ts
+@@ -14,6 +14,7 @@
+ <message><source>Display Settings could not be opened (kcmshell6 was not found).</source><translation>无法打开显示设置（找不到 kcmshell6）。</translation></message>
+ </context>
+ <context><name>MeshView</name>
++<message><source>This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland.</source><translation>此窗口无法按请求的单眼分辨率渲染。请选择 100 % 或在 Wayland 上使用 Stereo Qt。</translation></message>
+ <message><source>The 3D view is shown flat: this computer cannot give a window with two views.</source><translation>3D 视图以平面显示：这台电脑无法提供带两个视图的窗口。</translation></message>
+ <message><source>The 3D view is shown flat: the compositor does not tell the depth limits of the screen.</source><translation>3D 视图以平面显示：合成器没有告知屏幕的深度限制。</translation></message>
+ <message><source>The 3D view is shown flat: the compositor has not told the depth limits of the screen yet.</source><translation>3D 视图以平面显示：合成器尚未告知屏幕的深度限制。</translation></message>
+diff --git a/src/translations/fraqtive_zh_TW.ts b/src/translations/fraqtive_zh_TW.ts
+index 7ecb9cf..397ac21 100644
+--- a/src/translations/fraqtive_zh_TW.ts
++++ b/src/translations/fraqtive_zh_TW.ts
+@@ -14,6 +14,7 @@
+ <message><source>Display Settings could not be opened (kcmshell6 was not found).</source><translation>無法開啟顯示設定（找不到 kcmshell6）。</translation></message>
+ </context>
+ <context><name>MeshView</name>
++<message><source>This window cannot render at the requested resolution per eye. Select 100 % or use Stereo Qt on Wayland.</source><translation>此視窗無法以要求的單眼解析度算繪。請選擇 100 % 或在 Wayland 上使用 Stereo Qt。</translation></message>
+ <message><source>The 3D view is shown flat: this computer cannot give a window with two views.</source><translation>3D 檢視以平面顯示：這台電腦無法提供具有兩個視圖的視窗。</translation></message>
+ <message><source>The 3D view is shown flat: the compositor does not tell the depth limits of the screen.</source><translation>3D 檢視以平面顯示：合成器沒有告知螢幕的深度限制。</translation></message>
+ <message><source>The 3D view is shown flat: the compositor has not told the depth limits of the screen yet.</source><translation>3D 檢視以平面顯示：合成器尚未告知螢幕的深度限制。</translation></message>
+diff --git a/src/viewcontainer.cpp b/src/viewcontainer.cpp
+index 4b2f2e7..98c5842 100644
+--- a/src/viewcontainer.cpp
++++ b/src/viewcontainer.cpp
+@@ -21,6 +21,7 @@
+ #include <QVBoxLayout>
+ #include <QLabel>
+ #include <QEvent>
++#include <QGuiApplication>
+ 
+ #include "meshview.h"
+ 
+@@ -56,8 +57,8 @@ void ViewContainer::setView( QWidget* view )
+         delete m_view;
+         m_view = view;
+         view->setParent( m_slot );
+-        view->show();
+         placeView();
++        view->show();
+     }
+ }
+ 
+@@ -84,10 +85,13 @@ void ViewContainer::placeView()
+         m_view->setGeometry( QRect( QPoint( 0, 0 ), area ) );
+         return;
+     }
+-    // the window of the 3D view has the render resolution (a share of the area) and says the size it is shown at
+-    QSize render( qMax( 1, qRound( area.width() * m_viewScale ) ), qMax( 1, qRound( area.height() * m_viewScale ) ) );
+-    meshView->setShownSize( m_viewScale == 1.0 ? QSize() : area );
+-    m_view->setGeometry( QRect( QPoint( 0, 0 ), render ) );
++    // X11 still uses the declared child pixmap for the smaller sizes.
++    const bool smallPixmap = QGuiApplication::platformName() == QLatin1String( "xcb" )
++        && ( m_viewScale == 0.5 || m_viewScale == 0.75 );
++    meshView->setShownSize( smallPixmap ? area : QSize() );
++    meshView->setRenderScale( smallPixmap ? 1.0 : m_viewScale );
++    QSize geometry = smallPixmap ? ( area * m_viewScale ).expandedTo( QSize( 1, 1 ) ) : area;
++    m_view->setGeometry( QRect( QPoint( 0, 0 ), geometry ) );
+ }
+ 
+ void ViewContainer::setMessage( const QString& text )
+-- 
+2.53.0
+
