@@ -45,3 +45,16 @@ The reuse guard still requires every extracted native input byte and mode to mat
 The +stereo3d6 cache correction builds fork commit 27fbbcff over accepted d5c4ac86.
 Every depth-limits notification invalidates the rendered pair, including when the normalized values stay equal after a screen change.
 The camera fit, settings, messages and dependencies are unchanged.
+
+Set `SPIRULA_DUCK` to the path of `debian/duck.tar.xz` extracted from the
+edition source package. The composer checks its SHA-256 before including it.
+The source set and trained PLY are CC0 data by Daniel Campos Ramos.
+Rebuilding uses the same export without training or contacting a scene host.
+Set `SPIRULA_ORIG` to a directory containing the three original component
+archives to reuse the verified fonts, GLFW and ImGui.
+
+File → Open an example opens the duck or prepares a new writable copy of
+its training data in the home folder. The optional La Sarraz scene by
+[mini99](https://huggingface.co/datasets/mini99/Gaussian-Splat)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) is downloaded
+unchanged through Stereo APTus on request.

@@ -83,3 +83,10 @@ License: NVIDIA-CUDA
  The SDK terms are retained verbatim in this file and in the installed
  licenses directory. They cover CUDA compiler runtime components; the
  application's own CUDA source retains its upstream GPL licence.
+
+Files: debian/duck.tar.xz
+Copyright: 2026 Daniel Campos Ramos
+License: CC0-1.0
+ On Debian systems see /usr/share/common-licenses/CC0-1.0.
+Comment: The procedural toy duck, its sixteen pictures, camera poses, seed
+ and trained Gaussian splat are dedicated to the public domain.
