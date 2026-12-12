@@ -1,0 +1,36 @@
+Description: Declare the board and its pieces to libkdegames
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/mainwindow.cpp
++++ b/src/mainwindow.cpp
+@@ -6,6 +6,7 @@
+ */
+ 
+ #include "mainwindow.h"
++#include "cellitem.h"
+ 
+ // own
+ #include "minefielditem.h"
+@@ -17,6 +18,7 @@
+ // KDEGames
+ #include <KGameClock>
+ #include <KGameDifficulty>
++#include <KGameGraphicsViewRenderer>
+ #include <KGameHighScoreDialog>
+ #include <KGameStandardAction>
+ #include <KGameThemeSelector>
+@@ -104,6 +106,13 @@
+     statusBar()->insertPermanentWidget( 0, mineLabel );
+     statusBar()->insertPermanentWidget( 1, timeLabel );
+     setCentralWidget(m_view);
++    KGameGraphicsViewRenderer::attachBoard(m_view, {
++        [](const QGraphicsItem *item) {
++            const auto *cell = dynamic_cast<const CellItem *>(item);
++            return cell && !cell->isRevealed();
++        },
++        {},
++    });
+     setupActions();
+ 
+     newGame();
