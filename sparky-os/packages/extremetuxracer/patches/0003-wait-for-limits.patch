@@ -1,0 +1,70 @@
+Description: Keep presenting the mono course while the compositor prepares limits
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/stereo.cpp
++++ b/src/stereo.cpp
+@@ -20,7 +20,6 @@
+ #include <KScreen/Mode>
+ #include <KScreen/Output>
+ #include <algorithm>
+-#include <chrono>
+ #include <clocale>
+ #include <cmath>
+ #include <memory>
+@@ -30,10 +29,9 @@
+ #undef None
+ 
+ namespace Stereo {
+-using Clock = std::chrono::steady_clock;
+ static std::unique_ptr<QApplication> app;
+ static KScreen::ConfigPtr config;
+-static bool warned, presented, pending;
++static bool warned, presented;
+ bool repeat;
+ bool measuring;
+ static bool skyVisible;
+@@ -76,10 +74,8 @@
+ 	app = std::make_unique<QApplication>(argc, argv);
+ 	app->setQuitOnLastWindowClosed(false);
+ 	std::setlocale(LC_NUMERIC, "C");
+-	pending = true;
+ 	auto *get = new KScreen::GetConfigOperation(KScreen::GetConfigOperation::NoEDID);
+ 	QObject::connect(get, &KScreen::ConfigOperation::finished, app.get(), [get] {
+-		pending = false;
+ 		if (!get->hasError() && (config = get->config()))
+ 			KScreen::ConfigMonitor::instance()->addConfig(config);
+ 		else notify("cannot read display configuration");
+@@ -95,7 +91,6 @@
+ 
+ bool available() {
+ 	if (!config) {
+-		if (pending && !warned) notify("waiting for display configuration");
+ 		return false;
+ 	}
+ 	auto pos = Winsys.getWindow().getPosition();
+@@ -148,7 +143,6 @@
+ 	Colormap map = 0;
+ 	int w = 0, h = 0;
+ 	GLuint image = 0;
+-	Clock::time_point created;
+ 	bool failed = false;
+ 
+ 	bool open() {
+@@ -184,7 +178,6 @@
+ 		glEnable(GL_TEXTURE_2D);
+ 		bool ok = stereo && glGetError() == GL_NO_ERROR;
+ 		glFinish();
+-		created = Clock::now();
+ 		return glXMakeCurrent(d, parent, renderer) && ok;
+ 	}
+ 
+@@ -246,7 +239,7 @@
+ 		// The first swap makes the declaration. Until KWin answers, show
+ 		// the same complete picture twice, without assuming any limits.
+ 		mono();
+-		if (status != -ENODATA || Clock::now() - pair.created > std::chrono::seconds(2))
++		if (status != -ENODATA)
+ 			return unavailable("no depth limits for the stereo window");
+ 		// GL_BACK alone leaves Mesa in mono and the child undeclared.
+ 		if (!pair.copy(GL_BACK_LEFT, false) || !pair.copy(GL_BACK_RIGHT, true))

@@ -21,7 +21,7 @@ for patch in "$toolkit/packages/extremetuxracer/patches/"*.patch; do
 done
 sed -i '/^Build-Depends:$/a\ libgl-dev, libglx-dev, libx11-dev, libkscreen-dev (>= 4:6.7.4-1+stereo3d12+lc1),\n libstereo-declare-dev (>= 1.12.2), qt6-base-dev,
  /extremetuxracer-data (>=/a\ kscreen, libkf6kcmutils-bin,' debian/control
-PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . 0.8.4-2+stereo3d2+lc1 --toolkit "$toolkit"
+PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . 0.8.4-2+stereo3d3+lc1 --toolkit "$toolkit"
 dpkg-source --before-build .
 python3 "$toolkit/repo/reproducible.py" normalize-tree "$SOURCE_DATE_EPOCH" .
 dpkg-buildpackage -S -d -nc -us -uc -sa
