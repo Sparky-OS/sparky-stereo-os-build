@@ -1,0 +1,13 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * An immersive WebXR session on a 3D screen stays inside the person's depth
+    limits: each frame the two views are fitted so that the nearest pixel
+    stands at the popped limit and the farthest at the sunk limit, the limits
+    being the window's from the desktop. Before, the depth of the frames was
+    read with the wrong projection and through a few samples, and a near
+    object stood far in front of the screen (17 and 316 pixels against a
+    limit of 4 in two test scenes). A page that draws without depth is shown
+    flat and the session's bar says so, in the ten languages. A headset's
+    views and an inline session are unchanged. No new setting.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@

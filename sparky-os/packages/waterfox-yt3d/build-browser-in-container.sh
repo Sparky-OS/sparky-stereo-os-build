@@ -8,7 +8,7 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=${BROWSER_JOBS:-4}
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-OLD=6.7.5-0+stereo3d17+lc1 NEW=6.7.5-0+stereo3d18 COMMIT=1513cd0c6a34740452d96d1e37ecc9d857dd0d1b OLDCOMMIT=d9feb3a0c255e203879eeba53f9299a3c5c02686
+OLD=6.7.5-0+stereo3d18+lc1 NEW=6.7.5-0+stereo3d19 COMMIT=5e96c6543bca9ef489d53dcf095037cf87455d1f OLDCOMMIT=1513cd0c6a34740452d96d1e37ecc9d857dd0d1b
 ORIG=sparky-stereo-browser_6.7.5.orig.tar.xz
 XITE=sparky-stereo-browser_6.7.5.orig-xite.tar.xz
 if [ -z "${BROWSER_RESUME:-}" ]; then
@@ -22,14 +22,14 @@ sha256sum sparky-stereo-browser_6.7.5.orig.tar.xz | tee /work/orig.sha256
 dpkg-source -x "sparky-stereo-browser_$OLD.dsc" src >/dev/null
 cd src
 mkdir -p debian/patches
-for patch in /patches/002[4-6]-*.patch; do
+for patch in /patches/002[7-9]-*.patch; do
     cp "$patch" debian/patches/
     basename "$patch" >> debian/patches/series
 done
 python3 - <<'PY'
 import os
-top = open('/patches/changelog18.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d18').replace('@DATE@', os.environ['SOURCE_DATE_RFC2822'])
-lc = ('sparky-stereo-browser (6.7.5-0+stereo3d18+lc1) UNRELEASED; urgency=medium\n\n'
+top = open('/patches/changelog19.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d19').replace('@DATE@', os.environ['SOURCE_DATE_RFC2822'])
+lc = ('sparky-stereo-browser (6.7.5-0+stereo3d19+lc1) UNRELEASED; urgency=medium\n\n'
       '  * Apply verified native Lean Code before compilation and qualified lc1\n'
       '    payload assembly; retain exact authored source and HR companions.\n\n'
       ' -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  ' + os.environ['SOURCE_DATE_RFC2822'] + '\n\n')

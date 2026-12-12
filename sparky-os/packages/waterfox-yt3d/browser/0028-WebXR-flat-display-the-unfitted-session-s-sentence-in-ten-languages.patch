@@ -1,0 +1,127 @@
+Description: The sentence of an immersive session on a 3D screen that cannot be fitted to the depth limits, in the ten languages (row 760)
+ The session bar says it when the page draws its frames without depth (StereoXRChild, MozStereoXRUnfitted); en-US is in the
+ Gecko commit. The Spanish text is the same in es-ES, es-MX, es-AR and es-CL. Not read by native speakers.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/waterfox/browser/locales/de/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/de/browser/browser/browserContext.ftl
+@@ -275,6 +275,7 @@
+ stereo-xr-hint-flat = Esc beendet 3D. Mit der Maus ziehen, um sich umzusehen; W, A, S, D oder die Pfeiltasten und das Mausrad bewegen Sie.
+ 
+ stereo-xr-mode-tv = Flacher Fernseher oder Ausgang
++stereo-xr-unfitted = Diese Szene wird flach gezeigt: Die Seite zeichnet sie ohne Tiefe, daher lassen sich ihre zwei Ansichten nicht an Ihre Tiefengrenzen anpassen.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
+@@ -273,6 +273,7 @@
+ stereo-xr-exit = Salir de 3D
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
++stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
+@@ -273,6 +273,7 @@
+ stereo-xr-exit = Salir de 3D
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
++stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
+@@ -273,6 +273,7 @@
+ stereo-xr-exit = Salir de 3D
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
++stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
+@@ -273,6 +273,7 @@
+ stereo-xr-exit = Salir de 3D
+ stereo-xr-hint-flat = Esc sale de 3D. Arrastra con el ratón para mirar; W, A, S, D o las flechas y la rueda te mueven.
+ stereo-xr-mode-tv = TV o salida plana
++stereo-xr-unfitted = Esta escena se muestra plana: la página la dibuja sin profundidad, así que sus dos vistas no se pueden ajustar a tus límites de profundidad.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
+@@ -275,6 +275,7 @@
+ stereo-xr-hint-flat = Échap quitte la 3D. Faites glisser la souris pour regarder ; W, A, S, D ou les flèches et la molette vous déplacent.
+ 
+ stereo-xr-mode-tv = TV ou sortie à plat
++stereo-xr-unfitted = Cette scène est affichée à plat : la page la dessine sans profondeur, ses deux vues ne peuvent donc pas être ajustées à vos limites de profondeur.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
+@@ -275,6 +275,7 @@
+ stereo-xr-hint-flat = Esc で 3D を終了します。マウスのドラッグで見回し、W A S D または矢印キーとホイールで移動します。
+ 
+ stereo-xr-mode-tv = フラット TV／出力
++stereo-xr-unfitted = このシーンは平面で表示されます。ページが奥行きなしで描画しているため、2 つのビューを奥行きの上限に合わせられません。
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
+@@ -275,6 +275,7 @@
+ stereo-xr-hint-flat = Esc로 3D를 종료합니다. 마우스를 끌어 둘러보고, W A S D 또는 화살표 키와 휠로 이동합니다.
+ 
+ stereo-xr-mode-tv = 평면 TV 또는 출력
++stereo-xr-unfitted = 이 장면은 평면으로 표시됩니다. 페이지가 깊이 없이 그리므로 두 시점을 깊이 한도에 맞출 수 없습니다.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
+@@ -275,6 +275,7 @@
+ stereo-xr-hint-flat = Esc kończy 3D. Przeciągnij myszą, by się rozejrzeć; W, A, S, D lub strzałki i kółko przesuwają widok.
+ 
+ stereo-xr-mode-tv = Płaski telewizor lub wyjście
++stereo-xr-unfitted = Ta scena jest pokazywana płasko: strona rysuje ją bez głębi, więc jej dwóch widoków nie da się dopasować do Twoich granic głębi.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
+@@ -275,6 +275,7 @@
+ stereo-xr-hint-flat = Esc sai do 3D. Arraste o mouse para olhar; W, A, S, D ou as setas e a roda movem você.
+ 
+ stereo-xr-mode-tv = TV ou saída plana
++stereo-xr-unfitted = Esta cena é mostrada plana: a página a desenha sem profundidade, então suas duas vistas não podem ser ajustadas aos seus limites de profundidade.
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
+@@ -275,6 +275,7 @@
+ stereo-xr-hint-flat = 按 Esc 退出 3D。拖动鼠标环顾，W、A、S、D 或方向键和滚轮移动。
+ 
+ stereo-xr-mode-tv = 平面电视或输出
++stereo-xr-unfitted = 此场景以平面显示：页面绘制时没有深度，因此无法将其两个视图调整到您的深度上限之内。
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
+--- a/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
+@@ -275,6 +275,7 @@
+ stereo-xr-hint-flat = 按 Esc 結束 3D。拖曳滑鼠環顧，W、A、S、D 或方向鍵與滾輪移動。
+ 
+ stereo-xr-mode-tv = 平面電視或輸出
++stereo-xr-unfitted = 此場景以平面顯示：頁面繪製時沒有深度，因此無法將其兩個視圖調整到您的深度上限之內。
+ 
+ ## The access keys for "Show Controls" and "Hide Controls" are the same
+ ## because the two context-menu items are mutually exclusive.
