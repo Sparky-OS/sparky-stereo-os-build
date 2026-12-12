@@ -123,7 +123,7 @@ index 4118385..9b33942 100644
  	clear_buffers(this);
  	return 0;
 diff --git a/spa/plugins/videoconvert/videoconvert-ffmpeg.c b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
-index e95e5f4..fdf03cc 100644
+index 696dd5e..886a26e 100644
 --- a/spa/plugins/videoconvert/videoconvert-ffmpeg.c
 +++ b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
 @@ -143,6 +143,7 @@ struct impl {
@@ -184,7 +184,7 @@ index e95e5f4..fdf03cc 100644
  static void emit_port_info(struct impl *this, struct port *port, bool full)
  {
  	uint64_t old = full ? port->info.change_mask : 0;
-@@ -2457,10 +2494,16 @@ static int impl_node_process(void *object)
+@@ -2465,10 +2502,16 @@ static int impl_node_process(void *object)
  
  		if (size > dd->maxsize) {
  			/* a cut frame would be a broken picture nobody is told about: the frame is
@@ -203,7 +203,7 @@ index e95e5f4..fdf03cc 100644
  			this->frame_drop_said = true;
  			return SPA_STATUS_NEED_DATA;
  		}
-@@ -2635,6 +2678,12 @@ static int impl_clear(struct spa_handle *handle)
+@@ -2643,6 +2686,12 @@ static int impl_clear(struct spa_handle *handle)
  
  	this = (struct impl *) handle;
  
@@ -216,7 +216,7 @@ index e95e5f4..fdf03cc 100644
  	free_decoder(this);
  	free_encoder(this);
  	av_frame_free(&this->decoder.frame);
-@@ -2671,6 +2720,7 @@ impl_init(const struct spa_handle_factory *factory,
+@@ -2679,6 +2728,7 @@ impl_init(const struct spa_handle_factory *factory,
  	this = (struct impl *) handle;
  
  	this->data_loop = spa_support_find(support, n_support, SPA_TYPE_INTERFACE_DataLoop);
