@@ -9,10 +9,13 @@ toolkit=$(cd "$(dirname "$0")/../.." && pwd)
 : "${SOURCE_DATE_EPOCH:?set from recipe commit}"
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 case "$pkg" in
-  libkdegames) base=26.08.3-1; revision=3; sha=eee4a75b022d38a805005319ec5fc4a709162608dbabba85b7d8e7061fd00eff ;;
+  libkdegames) base=26.08.3-1; revision=4; sha=eee4a75b022d38a805005319ec5fc4a709162608dbabba85b7d8e7061fd00eff ;;
   kmines) base=26.08.2-1; revision=1; sha=19ccb9e31a7a65120c3da73f0ec27a6eb3411ee724b59a95f8938da6187efa44 ;;
   kdiamond) base=26.08.2-1; revision=1; sha=3c99ecba6f31600562fadb3e0db1f9ffc374ef7ee234f8470c4c5575364be5a1 ;;
   klickety) base=26.08.3-1; revision=1; sha=cbf99e216a7d73316d37a911e4ce3173cb161268fc0e12dd30ebae15a3f47d8d ;;
+  katomic) base=26.08.3-1; revision=1; sha=53beec6197d415646d5a495fa2a657c5954551122ca116edacdd75a901d5497b ;;
+  klines) base=26.08.3-1; revision=1; sha=7b7343b228046232ebf3a2f6b9faa57605f8c68a94a8b98b1566f447530b4413 ;;
+  killbots) base=26.08.3-1; revision=1; sha=6792701f135b8b68691b4feec12d43d47863860fa56b40d00310fc5851204737 ;;
   *) echo "Unknown source $pkg" >&2; exit 2 ;;
 esac
 dsc="$inputs/${pkg}_$base.dsc"
@@ -49,8 +52,18 @@ PY
 else
     grep -Fxq 'Recommends: khelpcenter,' debian/control
     sed -i '/^Recommends: khelpcenter,$/i Depends: kscreen, libkf6kcmutils-bin,' debian/control
-    grep -Fq 'libkdegames6-dev (>= 4:6.0.0~)' debian/control
-    sed -i 's/libkdegames6-dev (>= 4:6.0.0~)/libkdegames6-dev (>= 4:26.08.3-1+stereo3d3+lc1)/' debian/control
+    case "$pkg" in
+        katomic|klines|killbots) abi=4 ;;
+        *) abi=3 ;;
+    esac
+    python3 - "$abi" <<'PYABI'
+from pathlib import Path
+import sys
+control = Path("debian/control")
+data = control.read_text()
+old, = [s for s in ("libkdegames6-dev (>= 4:6.0.0~)", "libkdegames6-dev (>= 4:24.08.2~)") if s in data]
+control.write_text(data.replace(old, f"libkdegames6-dev (>= 4:26.08.3-1+stereo3d{sys.argv[1]}+lc1)"))
+PYABI
 fi
 PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . "4:$base+stereo3d$revision+lc1" --toolkit "$toolkit"
 dpkg-source --before-build .

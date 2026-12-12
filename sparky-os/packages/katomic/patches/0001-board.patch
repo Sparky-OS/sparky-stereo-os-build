@@ -1,0 +1,47 @@
+Description: Declare the maze, movable atoms and fixed target molecule
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/gamewidget.cpp
++++ b/src/gamewidget.cpp
+@@ -6,6 +6,10 @@
+ */
+ 
+ #include "gamewidget.h"
++#include "fielditem.h"
++
++#include <KGameGraphicsViewRenderer>
++#include <QPainter>
+ 
+ #include "highscores.h"
+ #include "playfield.h"
+@@ -52,6 +56,15 @@
+             QGraphicsView::DontAdjustForAntialiasing );
+ 
+     top->addWidget(m_view, 1);
++    KGameGraphicsViewRenderer::attachBoard(m_view, {
++        [](const QGraphicsItem *item) { return dynamic_cast<const FieldItem *>(item) != nullptr; },
++        [this](QPainter *painter, const QRectF &rect) {
++            painter->fillRect(rect, m_playField->backgroundBrush());
++            // The walls belong to the fixed maze even though the flat scene
++            // draws them last, when the cells never overlap.
++            m_playField->drawForeground(painter, rect);
++        },
++    }, [](const QGraphicsItem *item) { return dynamic_cast<const MoleculePreviewItem *>(item) != nullptr; });
+ 
+     connect(m_playField, &PlayField::gameOver, this, &GameWidget::gameOver);
+     connect(m_playField, &PlayField::updateMoves, this, &GameWidget::updateMoves);
+--- a/src/playfield.h
++++ b/src/playfield.h
+@@ -112,8 +112,10 @@
+     void enableRedo(bool);
+ private Q_SLOTS:
+     void atomAnimFrameChanged(int frame);
++public:
++    void drawForeground( QPainter*, const QRectF& ) override;
++
+ private:
+-    void drawForeground( QPainter*, const QRectF& ) override;
+     void mousePressEvent( QGraphicsSceneMouseEvent* ev ) override;
+ 
+     /**

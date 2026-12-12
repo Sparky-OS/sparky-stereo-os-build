@@ -1,0 +1,77 @@
+Description: Keep game status items in the window plane without changing existing Board clients
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/kgamegraphicsviewrenderer.h
++++ b/src/kgamegraphicsviewrenderer.h
+@@ -57,6 +57,11 @@
+     /// remains with the view. The callbacks must live as long as the view.
+     static void attachBoard(QGraphicsView *view, const Board &board);
+ 
++    /// Use this overload when the scene also contains scores or previews.
++    /// Their descendants follow them in the window plane, above the board.
++    using OverlayTest = bool (*)(const QGraphicsItem *);
++    static void attachBoard(QGraphicsView *view, const Board &board, OverlayTest isOverlay);
++
+     /// A horizontal offset in viewport coordinates for a scene item.
+     using LayerOffset = std::function<qreal(const QGraphicsItem *)>;
+ 
+--- a/src/stereoboard.h
++++ b/src/stereoboard.h
+@@ -18,7 +18,7 @@
+     Q_OBJECT
+ 
+ public:
+-    StereoBoard(QGraphicsView *view, const KGameGraphicsViewRenderer::Board &board);
++    StereoBoard(QGraphicsView *view, const KGameGraphicsViewRenderer::Board &board, KGameGraphicsViewRenderer::OverlayTest isOverlay);
+     ~StereoBoard() override;
+ 
+     void setEnabled(bool enabled);
+--- a/src/stereoboard.cpp
++++ b/src/stereoboard.cpp
+@@ -141,6 +141,7 @@
+     StereoBoard *q;
+     QGraphicsView *view;
+     KGameGraphicsViewRenderer::Board board;
++    KGameGraphicsViewRenderer::OverlayTest isOverlay = nullptr;
+     bool forwarding = false;
+     QPointer<QWindow> window;
+     QMetaObject::Connection screenChanged;
+@@ -341,7 +342,7 @@
+     Layer layer(const QGraphicsItem *item) const
+     {
+         for (; item; item = item->parentItem()) {
+-            if (dynamic_cast<const KGamePopupItem *>(item)) {
++            if (dynamic_cast<const KGamePopupItem *>(item) || (isOverlay && isOverlay(item))) {
+                 return Layer::Message;
+             }
+             if (board.isPiece(item)) {
+@@ -533,10 +534,11 @@
+     }
+ };
+ 
+-StereoBoard::StereoBoard(QGraphicsView *view, const KGameGraphicsViewRenderer::Board &board)
++StereoBoard::StereoBoard(QGraphicsView *view, const KGameGraphicsViewRenderer::Board &board, KGameGraphicsViewRenderer::OverlayTest isOverlay)
+     : QObject(view)
+     , d(std::make_unique<Private>(this, view, board))
+ {
++    d->isOverlay = isOverlay;
+     view->viewport()->installEventFilter(this);
+ }
+ 
+@@ -621,9 +623,14 @@
+ 
+ void KGameGraphicsViewRenderer::attachBoard(QGraphicsView *view, const Board &board)
+ {
++    attachBoard(view, board, nullptr);
++}
++
++void KGameGraphicsViewRenderer::attachBoard(QGraphicsView *view, const Board &board, OverlayTest isOverlay)
++{
+     auto *window = qobject_cast<QMainWindow *>(view->window());
+     Q_ASSERT(window && board.isPiece);
+-    auto *surface = new StereoBoard(view, board);
++    auto *surface = new StereoBoard(view, board, isOverlay);
+     auto *menu = new QMenu(QStringLiteral("3D"), view);
+     auto config = KSharedConfig::openConfig()->group(QStringLiteral("StereoBoard"));
+     auto *enable = menu->addAction(i18n("Enable 3D"));
