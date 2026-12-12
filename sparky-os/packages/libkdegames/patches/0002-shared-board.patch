@@ -21,10 +21,12 @@ Forwarded: not-needed
  if(BUILD_TESTING)
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
-@@ -27,7 +27,18 @@
+@@ -27,7 +27,20 @@
      SOVERSION   ${KDEGAMES_SOVERSION}
  )
  
++target_compile_features(KDEGames PRIVATE cxx_std_20)
++
 +set(viewporter_xml "${WAYLAND_PROTOCOLS_DIR}/stable/viewporter/viewporter.xml")
 +add_custom_command(
 +    OUTPUT viewporter-client-protocol.h viewporter-protocol.c
@@ -40,7 +42,7 @@ Forwarded: not-needed
      audio/kgameaudioscene-${KGAUDIO_BACKEND}.cpp
      audio/kgamesound-${KGAUDIO_BACKEND}.cpp
      audio/virtualfileqt-${KGAUDIO_BACKEND}.cpp
-@@ -121,6 +132,10 @@
+@@ -121,6 +134,10 @@
          KF6::ConfigWidgets
          Qt6::Qml
      PRIVATE
