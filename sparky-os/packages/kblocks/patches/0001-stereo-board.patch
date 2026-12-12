@@ -25,16 +25,17 @@ Forwarded: not-needed
  private:
 --- a/src/KBlocksWin.cpp
 +++ b/src/KBlocksWin.cpp
-@@ -29,6 +29,8 @@
+@@ -29,6 +29,9 @@
  
  #include "GameLogicInterface.h"
  #include "KBlocksScene.h"
 +#include "KBlocksSvgItem.h"
++#include <QPainter>
 +#include <KGameGraphicsViewRenderer>
  #include "KBlocksTheme.h"
  #include "SceneInterface.h"
  #include "settings.h"
-@@ -63,7 +65,8 @@
+@@ -63,7 +66,8 @@
  
      mpPlayManager = pM;
  
@@ -44,7 +45,7 @@ Forwarded: not-needed
  
      connect(mpKBPlayer, &KBlocksKeyboardPlayer::blockMoved,
              mpGameScene, &SceneInterface::playMoveSound);
-@@ -73,6 +76,16 @@
+@@ -73,6 +77,21 @@
      mpGameView = new KBlocksView(mpGameScene, this);
      mpGameView->show();
      setCentralWidget(mpGameView);
@@ -53,7 +54,12 @@ Forwarded: not-needed
 +            const auto *cell = dynamic_cast<const KBlocksSvgItem *>(item);
 +            return cell && cell->area() == KBlocksSvgItem_FieldArea;
 +        },
-+        [scene](QPainter *p, const QRectF &rect) { scene->drawBackground(p, rect); },
++        [this, scene](QPainter *p, const QRectF &) {
++            // Both eyes need the same SVG bounds, including the margins outside the well.
++            const QRectF viewport = mpGameView->mapToScene(mpGameView->viewport()->rect()).boundingRect();
++            const qreal margin = qAbs(viewport.center().x() - p->clipBoundingRect().center().x());
++            scene->drawBackground(p, viewport.adjusted(-margin, 0, margin, 0));
++        },
 +    }, [](const QGraphicsItem *item) {
 +        const auto *cell = dynamic_cast<const KBlocksSvgItem *>(item);
 +        return cell && cell->area() == KBlocksSvgItem_PrepareArea;
