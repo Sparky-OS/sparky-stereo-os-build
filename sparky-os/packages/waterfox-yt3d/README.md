@@ -81,3 +81,12 @@ On a flat 3D screen an immersive WebXR session draws the two views the browser g
 `browser/0027` (Gecko 5e96c6543b and 750c8c1483 on 1513cd0c6a, branch order760 of Sparky-OS/waterfox) decodes the session's depth with the projection its views carry (VRFieldOfView's, clip depth 0 to 1), reads every pixel of every presented frame, and fits the separation and the screen plane in `XRSession::FitFlatViews` and `FlatFit` with the window's limits from the compositor (`nsDisplayStereoDepth::LimitsFor`); a page that draws without depth is shown flat and the session's bar says so.
 `0028` carries that sentence in the nine other languages (the Spanish text in es-ES, es-MX, es-AR and es-CL), `0029` states the commit and the version, `changelog19.top` the entry.
 The recipe starts from the published +stereo3d18+lc1 source (its pool folder in the r1211a tree), with `BROWSER_JOBS`, `BROWSER_CONTAINER` and the compiler bundle rebuilt with `debian/fetch-toolchains.py`; the link gate runs after the build in the round's frozen archive view.
+
+## Browser +stereo3d20
+
+Use the same published +stereo3d18 inputs as for +stereo3d19.
+The recipe replaces patch 0003 before applying the series, so the two CSS depth use counters never enter the new Debian patches.
+Patch 0030 keeps Mozilla's generated YAML and C++ in step while preserving Servo's property indices.
+Patch 0031 removes the two geometry overrides.
+Patch 0032 extends the immersive fit to inline stereo using the canvas framebuffer and the same localized notice.
+Patch 0033 records the engine revision.

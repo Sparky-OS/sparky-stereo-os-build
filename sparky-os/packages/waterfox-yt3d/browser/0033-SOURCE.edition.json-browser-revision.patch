@@ -1,0 +1,16 @@
+Description: Record the Gecko revision of the inline stereo and CSS depth changes
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+---
+--- a/SOURCE.edition.json
++++ b/SOURCE.edition.json
+@@ -1,7 +1,7 @@
+ {
+-  "browser_commit": "750c8c14837342be6feef0f9a240debc45bc9017",
++  "browser_commit": "01392ecbee0953e7b1739ef6ac5cd691889f18ef",
+   "locales_commit": "caf051bfc4b02d5e937bb2804b543e7b9fbf0750",
+   "packaging_commit": "d2d078971e2dc33b3a48865248983e3a6af77def",
+-  "version": "6.7.5-0+stereo3d19+lc1",
++  "version": "6.7.5-0+stereo3d20+lc1",
+   "xite_commit": "b08a60c7a6b80396f47151d9387a5c50bef733c0",
+   "build_date": "20260929212553",

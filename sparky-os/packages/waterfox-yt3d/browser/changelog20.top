@@ -1,0 +1,11 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * Omit page and document use metrics for the edition's CSS depth property.
+    Keep the property itself and the other use counters unchanged.
+  * Remove the browser's hidden eye separation and viewing distance overrides.
+  * Fit inline stereo WebXR views to the desktop's depth limits using the
+    canvas depth buffer. Show the existing flat scene notice when the page
+    supplies no usable depth.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
+

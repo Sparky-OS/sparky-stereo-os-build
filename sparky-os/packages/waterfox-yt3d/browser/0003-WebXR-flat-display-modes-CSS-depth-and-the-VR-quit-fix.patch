@@ -10,6 +10,7 @@ Description: The flat stereo display as a WebXR device and the CSS depth propert
  NVIDIA (DMABuf WebGL on where an output shows stereo 3D, and about:support saying so); every popup an xdg_popup under Stereo KWin
  (widget.wayland.popups-as-xdg-popups); the depth state of each window its own (kde_stereo_depth_v1 per toplevel, sent to the browsers of that window); the window rule in frames of other processes; the URL bar's results list popped; no move of a subsurface popup whose window is gone (the quit crash); the VR shared memory with one writer. This is the difference between browser commit 075e18be19 and 9254cd42f2a884d4a0c7a6bee117b874cb91dd25
  (Sparky-OS/waterfox, branch stereo3d).
+ The two CSS depth metrics are omitted in this revision. Patch 0030 keeps the generator in sync.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed
 Assisted-by: Claude Sonnet 5.5 via Claude Code
@@ -516,7 +517,7 @@ index a54ac5e6ba..33d227f7ee 100644
    @keyframes urlbar-grow {
      0% {
 diff --git a/dom/base/use_counter_metrics.yaml b/dom/base/use_counter_metrics.yaml
-index b7b3e2c11f..4df9fd6e22 100644
+index b7b3e2c11f..66ad5f69ef 100644
 --- a/dom/base/use_counter_metrics.yaml
 +++ b/dom/base/use_counter_metrics.yaml
 @@ -108,7 +108,7 @@ use.counter:
@@ -524,7 +525,7 @@ index b7b3e2c11f..4df9fd6e22 100644
        - use-counters
  
 -# Total of 2570 use counter metrics (excludes denominators).
-+# Total of 2573 use counter metrics (excludes denominators).
++# Total of 2571 use counter metrics (excludes denominators).
  # Total of 403 'page' use counters.
  use.counter.page:
    svgsvgelement_getelementbyid:
@@ -537,72 +538,6 @@ index b7b3e2c11f..4df9fd6e22 100644
  use.counter.doc:
    svgsvgelement_getelementbyid:
      type: counter
-@@ -19044,7 +19044,7 @@ use.counter.deprecated_ops.doc:
-     send_in_pings:
-       - use-counters
- 
--# Total of 729 'CSS (page)' use counters.
-+# Total of 730 'CSS (page)' use counters.
- use.counter.css.page:
-   css_align_items:
-     type: counter
-@@ -22446,6 +22446,23 @@ use.counter.css.page:
-     send_in_pings:
-       - use-counters
- 
-+  css_depth:
-+    type: counter
-+    description: >
-+      Whether a page used the CSS property depth.
-+      Compare against `use.counter.top_level_content_documents_destroyed`
-+      to calculate the rate.
-+    bugs:
-+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1852098
-+    data_reviews:
-+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1852098
-+    notification_emails:
-+      - dom-core@mozilla.com
-+      - emilio@mozilla.com
-+    expires: never
-+    send_in_pings:
-+      - use-counters
-+
-   css_filter:
-     type: counter
-     description: >
-@@ -31439,7 +31456,7 @@ use.counter.css.page:
-     send_in_pings:
-       - use-counters
- 
--# Total of 729 'CSS (document)' use counters.
-+# Total of 730 'CSS (document)' use counters.
- use.counter.css.doc:
-   css_align_items:
-     type: counter
-@@ -34841,6 +34858,23 @@ use.counter.css.doc:
-     send_in_pings:
-       - use-counters
- 
-+  css_depth:
-+    type: counter
-+    description: >
-+      Whether a document used the CSS property depth.
-+      Compare against `use.counter.content_documents_destroyed`
-+      to calculate the rate.
-+    bugs:
-+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1852098
-+    data_reviews:
-+      - https://bugzilla.mozilla.org/show_bug.cgi?id=1852098
-+    notification_emails:
-+      - dom-core@mozilla.com
-+      - emilio@mozilla.com
-+    expires: never
-+    send_in_pings:
-+      - use-counters
-+
-   css_filter:
-     type: counter
-     description: >
 diff --git a/dom/ipc/BrowserChild.cpp b/dom/ipc/BrowserChild.cpp
 index 5e4f470d2e..bf7783f8af 100644
 --- a/dom/ipc/BrowserChild.cpp
