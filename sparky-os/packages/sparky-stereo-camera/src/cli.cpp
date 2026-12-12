@@ -203,7 +203,11 @@ int main(int argc, char **argv)
                         break;
                     }
                 }
-                if (c.key.isEmpty() || c.node.state == QLatin1String("running") || deviceOpenAnywhere(path)) {
+                // never while a program is linked to the camera's node, its link still being made included: PipeWire
+                // opens and closes the device for each enumeration while it negotiates a link, so a close and a node
+                // that does not run yet came between PipeWire's setting of the program's own mode and its buffers, and
+                // the session's mode set then replaced the program's (row 682, continuation 10)
+                if (c.key.isEmpty() || c.node.state == QLatin1String("running") || !c.node.users.isEmpty() || deviceOpenAnywhere(path)) {
                     continue; // PipeWire or another program still has it: never while a holder remains
                 }
                 for (const QString &l : restoreSessionMode(c)) {
@@ -240,7 +244,8 @@ int main(int argc, char **argv)
                 present.insert(sig);
                 if (c.node.state == QLatin1String("idle") || c.node.state == QLatin1String("running")) {
                     streamed.insert(sig);
-                } else if (c.node.state == QLatin1String("suspended") && streamed.remove(sig)) {
+                } else if (c.node.state == QLatin1String("suspended") && c.node.users.isEmpty() && streamed.remove(sig)) {
+                    // a suspended node with a program linked is a link still being made: the mode waits for the next pass
                     for (const QString &l : restoreSessionMode(c)) {
                         qInfo().noquote() << l;
                     }

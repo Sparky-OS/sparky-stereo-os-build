@@ -12,9 +12,10 @@ sparky-stereo-camera (0.1.8) unstable; urgency=medium
     program.
   * The session's mode is set again as soon as the last program let go of
     the camera: at a close of its device the unit reads the node's state
-    anew and acts when nothing holds the device, PipeWire included; a
-    program that named a mode of its own no longer leaves it to a program
-    that starts within the next seconds.
+    anew and acts when nothing holds the device, PipeWire included, and no
+    program is linked to the camera's node, a link still being made
+    included; a program that named a mode of its own no longer leaves it to
+    a program that starts within the next seconds.
   * A picture PipeWire's converter left out because it was larger than its
     buffer (sparky.video.frame-dropped on the camera's node, PipeWire
     +stereo3d10 and later) is said on the page and kept by sparky-stereo-problems
