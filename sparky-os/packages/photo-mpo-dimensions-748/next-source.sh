@@ -5,7 +5,8 @@
 # published 4:9.1.0-1+stereo3d5+lc1, after the way of ../album-programs-551c/next-source.sh: the published source
 # unpacked, this folder's patch put into its series before the translation catalogue (which stays last,
 # ../../translations/README.md), and the plain entry, then the Lean Code entry, on top of that source's history
-# (repo/lc-successor.py --in-place --overlay), so the old changelog stays a byte identical suffix of the new one.
+# (repo/lc-successor.py --in-place --reapply-patches --overlay: the inherited quilt stack is popped and the whole new
+# series applied before packing, since the new patch is not last), so the old changelog stays a byte identical suffix.
 #   next-source.sh GIVEN.dsc OUT
 # Run it where dpkg-source is (the Lean Code migration container; build.sh does).
 set -euo pipefail
@@ -36,4 +37,4 @@ PY
 )
 args=()
 for i in "${items[@]}"; do args+=(--item "$i"); done
-python3 "$REPO/lc-successor.py" --in-place --next "$NEXT" "${args[@]}" --overlay "$W/overlay" --work "$W" "$DSC" "$OUT"
+python3 "$REPO/lc-successor.py" --in-place --reapply-patches --next "$NEXT" "${args[@]}" --overlay "$W/overlay" --work "$W" "$DSC" "$OUT"
