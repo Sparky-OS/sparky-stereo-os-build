@@ -1,0 +1,64 @@
+Description: pipewiresrc: copy borrowed MemPtr chunks before returning buffers
+ Upstream's open merge request, carried with its author's change; adapted to
+ 1.6.12, whose dequeue_buffer() has no use_pool variable and no deferred
+ release (master's 30ff8da17), so the pool buffer is unreferenced where it
+ always was.
+ A MemPtr chunk points into the mapping PipeWire's client node holds for the
+ link's buffers. When the server clears those buffers (a renegotiation, a
+ suspend), remote-node.c's clear_buffers() calls pipewiresrc's
+ on_remove_buffer() and then pw_memmap_free(), which unmaps that memory, also
+ while a frame shared from it is still being read downstream; the parent buffer
+ meta keeps the GstBuffer, not the mapping. Copying MemPtr chunks at dequeue,
+ under the loop lock, hands downstream memory PipeWire cannot take away;
+ fd-backed memory (MemFd, DmaBuf) keeps its own mapping and is still shared.
+ In the edition it crashed Kamoso's camera thread at the effect step (queue
+ row 682, continuation 12; caught under gdb in the rig): the camera node made
+ through the video adapter is linked with MemPtr buffers; the effect choice set
+ Kamoso's pipeline to PAUSED, pipewiresrc deactivated its stream, PipeWire
+ paused the link and sent port_use_buffers with no buffers, and the client
+ unmapped them while the frame dequeued just before was still in videoflip's
+ gst_video_frame_copy() (the fault at the first byte of that buffer's data).
+Origin: other, https://gitlab.freedesktop.org/pipewire/pipewire/-/merge_requests/3117
+Author: Cryolitia PukNgae <cryolitia@gmail.com>
+Forwarded: https://gitlab.freedesktop.org/pipewire/pipewire/-/merge_requests/3117 (commit 7e1c8a2e6b314f1feae79f5117cc864b56551006, open)
+Last-Update: 2026-12-12
+
+diff --git a/src/gst/gstpipewiresrc.c b/src/gst/gstpipewiresrc.c
+index 23b81a1..4c04f09 100644
+--- a/src/gst/gstpipewiresrc.c
++++ b/src/gst/gstpipewiresrc.c
+@@ -711,6 +711,7 @@ static GstBuffer *dequeue_buffer(GstPipeWireSrc *pwsrc)
+   enum spa_meta_videotransform_value transform_value;
+   struct spa_meta_cursor *cursor;
+   struct pw_time time;
++  gboolean has_shared_memory = FALSE;
+   guint i;
+ 
+   b = pw_stream_dequeue_buffer (pwsrc->stream->pwstream);
+@@ -861,10 +862,15 @@ static GstBuffer *dequeue_buffer(GstPipeWireSrc *pwsrc)
+     GstMemory *pmem = gst_buffer_peek_memory (data->buf, i);
+     if (pmem) {
+       GstMemory *mem;
+-      if (pwsrc->use_bufferpool != USE_BUFFERPOOL_NO)
++      /* MemPtr mappings can disappear when PipeWire removes a buffer, even
++       * while downstream still holds our GstBuffer. Copy those chunks before
++       * returning the pool buffer; fd-backed memory keeps its own mapping. */
++      if (pwsrc->use_bufferpool != USE_BUFFERPOOL_NO && d->type != SPA_DATA_MemPtr) {
+         mem = gst_memory_share (pmem, d->chunk->offset, d->chunk->size);
+-      else
++        has_shared_memory |= mem != NULL;
++      } else {
+         mem = gst_memory_copy (pmem, d->chunk->offset, d->chunk->size);
++      }
+       gst_buffer_insert_memory (buf, i, mem);
+     }
+     if (d->chunk->flags & SPA_CHUNK_FLAG_CORRUPTED) {
+@@ -872,7 +878,7 @@ static GstBuffer *dequeue_buffer(GstPipeWireSrc *pwsrc)
+       GST_BUFFER_FLAG_SET (buf, GST_BUFFER_FLAG_CORRUPTED);
+     }
+   }
+-  if (pwsrc->use_bufferpool != USE_BUFFERPOOL_NO)
++  if (has_shared_memory)
+     gst_buffer_add_parent_buffer_meta (buf, data->buf);
+   gst_buffer_unref (data->buf);
+ 
