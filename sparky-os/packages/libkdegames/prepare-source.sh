@@ -33,6 +33,7 @@ case "$pkg" in
   kigo) base=26.08.2-1; revision=1; sha=41b5f2fd4011daa076888140454e5d4ac2daaeec162fea9855c13777b2b08760 ;;
   konquest) base=26.08.3-1; revision=1; sha=b82de584cc0d69b7741034d0ac5f5f3862aa42651699bf597ecd4406b67e2fac ;;
   kfourinline) base=26.08.2-1; revision=1; sha=1fb7d616fc544db62ae6235eef96f8b8c17df711beb72b4fa9a57a1c837f59db ;;
+  kolf) base=26.08.3-1; revision=1; sha=39e4634f6f5ba716e046e4898e31b4360c65dfaded35d4d74bdcdccff014c92a ;;
   *) echo "Unknown source $pkg" >&2; exit 2 ;;
 esac
 dsc="$inputs/${pkg}_$base.dsc"
@@ -82,6 +83,7 @@ else
         kigo) abi=6 ;;
         konquest) abi=6 ;;
         kfourinline) abi=6 ;;
+        kolf) abi=6 ;;
         *) abi=3 ;;
     esac
     python3 - "$abi" <<'PYABI'

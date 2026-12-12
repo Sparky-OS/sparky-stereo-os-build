@@ -1,0 +1,35 @@
+Description: Separate the ball and putter from the course and leave information at the screen
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/kolf.cpp
++++ b/src/kolf.cpp
+@@ -26,5 +26,7 @@
+ #include "scoreboard.h"
+
++#include <KGameGraphicsViewRenderer>
+ #include <KGameHighScoreDialog>
++#include <QPainter>
+ #include <KGameStandardAction>
+
+@@ -277,4 +279,20 @@
+         game = new KolfGame(m_itemFactory, &players, filename, dummy);
+ 	game->setStrict(competition);
++
++	KGameGraphicsViewRenderer::attachBoard(game, {
++		[](const QGraphicsItem *item) {
++			return dynamic_cast<const Ball *>(item) || dynamic_cast<const Putter *>(item);
++		},
++		[view = game](QPainter *painter, const QRectF &) {
++			painter->fillRect(painter->clipBoundingRect(), view->scene()->backgroundBrush());
++		},
++	}, [](const QGraphicsItem *item) {
++		// The guide follows its putter. Course hints and editor handles
++		// are independent of the shot and stay in the window plane.
++		return dynamic_cast<const StrokeCircle *>(item) || dynamic_cast<const Kolf::Overlay *>(item)
++			|| dynamic_cast<const QGraphicsSimpleTextItem *>(item) || dynamic_cast<const QGraphicsTextItem *>(item)
++			|| dynamic_cast<const ArrowItem *>(item)
++			|| (dynamic_cast<const QGraphicsLineItem *>(item) && dynamic_cast<const Kolf::BlackHole *>(item->parentItem()));
++	});
+
+ 	connect(game, &KolfGame::newHole, scoreboard, &ScoreBoard::newHole);
