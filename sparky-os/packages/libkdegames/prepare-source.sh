@@ -8,6 +8,7 @@ work=${3:?empty work directory}
 toolkit=$(cd "$(dirname "$0")/../.." && pwd)
 : "${SOURCE_DATE_EPOCH:?set from recipe commit}"
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
+epoch=4:
 case "$pkg" in
   libkdegames) base=26.08.3-1; revision=4; sha=eee4a75b022d38a805005319ec5fc4a709162608dbabba85b7d8e7061fd00eff ;;
   kmines) base=26.08.2-1; revision=1; sha=19ccb9e31a7a65120c3da73f0ec27a6eb3411ee724b59a95f8938da6187efa44 ;;
@@ -16,6 +17,9 @@ case "$pkg" in
   katomic) base=26.08.3-1; revision=1; sha=53beec6197d415646d5a495fa2a657c5954551122ca116edacdd75a901d5497b ;;
   klines) base=26.08.3-1; revision=1; sha=7b7343b228046232ebf3a2f6b9faa57605f8c68a94a8b98b1566f447530b4413 ;;
   killbots) base=26.08.3-1; revision=1; sha=6792701f135b8b68691b4feec12d43d47863860fa56b40d00310fc5851204737 ;;
+  kapman) base=26.08.3-1; revision=1; sha=22edd28bd7b0865579002f4fc8908a04a093da1596e8367bb401134e26b299d3 ;;
+  bovo) base=26.08.3-1; revision=1; sha=8a6565ef80d2f32afd8c28f330a5972b3565dc60297f250882600069bda25be3 ;;
+  skladnik) epoch=''; base=26.08.3-1; revision=1; sha=a20eba107fddbe7154ec879d4b8ec1b9231f73b80a08cc479e5eeb815899f75b ;;
   *) echo "Unknown source $pkg" >&2; exit 2 ;;
 esac
 dsc="$inputs/${pkg}_$base.dsc"
@@ -50,10 +54,15 @@ control.write_text(data.replace(pivot, pivot + """
                wayland-protocols,"""))
 PY
 else
-    grep -Fxq 'Recommends: khelpcenter,' debian/control
-    sed -i '/^Recommends: khelpcenter,$/i Depends: kscreen, libkf6kcmutils-bin,' debian/control
+    if [[ $pkg == skladnik ]]; then
+        grep -q '^Depends: ' debian/control
+        sed -i 's/^Depends: /Depends: kscreen, libkf6kcmutils-bin, /' debian/control
+    else
+        grep -Fxq 'Recommends: khelpcenter,' debian/control
+        sed -i '/^Recommends: khelpcenter,$/i Depends: kscreen, libkf6kcmutils-bin,' debian/control
+    fi
     case "$pkg" in
-        katomic|klines|killbots) abi=4 ;;
+        katomic|klines|killbots|kapman|bovo|skladnik) abi=4 ;;
         *) abi=3 ;;
     esac
     python3 - "$abi" <<'PYABI'
@@ -65,7 +74,7 @@ old, = [s for s in ("libkdegames6-dev (>= 4:6.0.0~)", "libkdegames6-dev (>= 4:24
 control.write_text(data.replace(old, f"libkdegames6-dev (>= 4:26.08.3-1+stereo3d{sys.argv[1]}+lc1)"))
 PYABI
 fi
-PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . "4:$base+stereo3d$revision+lc1" --toolkit "$toolkit"
+PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . "${epoch}$base+stereo3d$revision+lc1" --toolkit "$toolkit"
 dpkg-source --before-build .
 if [[ $pkg == libkdegames ]]; then
     for lang in de es fr ja ko pl pt_BR zh_CN zh_TW; do
