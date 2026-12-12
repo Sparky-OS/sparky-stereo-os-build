@@ -14,16 +14,17 @@ Forwarded: not-needed
  #include "debug.h"
 
  #include <QPalette>
-@@ -53,6 +56,12 @@
+@@ -53,6 +56,13 @@
      m_scene.addItem( m_board );
      m_scene.addItem( m_overlay );
      setScene( &m_scene );
++    m_overlay->setData(Qt::UserRole, true);
 +    KGameGraphicsViewRenderer::attachBoard(this, {
 +        [](const QGraphicsItem *item) {
 +            return dynamic_cast<const KBounceBall *>(item) || dynamic_cast<const KBounceWall *>(item);
 +        },
 +        [this](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), m_scene.backgroundBrush()); },
-+    }, [this](const QGraphicsItem *item) { return item == m_overlay; });
++    }, [](const QGraphicsItem *item) { return item->data(Qt::UserRole).toBool(); });
  }
 
  KBounceGameWidget::~KBounceGameWidget()

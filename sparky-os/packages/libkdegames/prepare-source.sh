@@ -25,7 +25,7 @@ case "$pkg" in
   ksquares) base=26.08.3-1; revision=1; sha=debce723aa11dc18eac14f2e5d4df73cb5450bada595cd42da51065fe3bdabe0 ;;
   kblocks) base=26.08.3-1; revision=1; sha=7d50d1f850b6f4edf09a96a4652318bcd1e21c29026134abb7f685177d2a9c26 ;;
   kbounce) base=26.08.3-1; revision=1; sha=0e5a44cf4cee0901a151a8119335f293b1bf2b095df884e119a471422cd9317b ;;
-  bomber) base=26.08.3-1; revision=1; sha=7d76325de58f78f52cb80395ac05ce187a8b8e4d06fddf2b1ce999be790ec413 ;;
+  kollision) base=26.08.3-1; revision=1; sha=60a5cd0b472e7f54a61aef4b195e4f2be07f640255855fdc901d8f343a76d829 ;;
   kspaceduel) base=26.08.3-1; revision=1; sha=0e05f33338243d1a2eb49aefa538e6c1e54d51ea6a418cb8c6a27fb3dc268cf9 ;;
   picmi) base=26.08.2-1; revision=1; sha=3c7f5859a911a81f75d828581731a16687b9f79218cb4c75fab6d1b62e662661 ;;
   *) echo "Unknown source $pkg" >&2; exit 2 ;;
@@ -71,7 +71,7 @@ else
     fi
     case "$pkg" in
         katomic|klines|killbots|kapman|bovo|skladnik) abi=4 ;;
-        kgoldrunner|granatier|ksquares|kblocks|kbounce|bomber|kspaceduel|picmi) abi=5 ;;
+        kgoldrunner|granatier|ksquares|kblocks|kbounce|kollision|kspaceduel|picmi) abi=5 ;;
         *) abi=3 ;;
     esac
     python3 - "$abi" <<'PYABI'

@@ -1,0 +1,23 @@
+Description: Lift the balls above the gradient and keep game messages at the screen
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/mainwindow.cpp
++++ b/src/mainwindow.cpp
+@@ -22,4 +22,7 @@
+
+ #include "mainarea.h"
++#include "ball.h"
++#include <KGameGraphicsViewRenderer>
++#include <QPainter>
+ #include "kollisionconfig.h"
+
+@@ -36,4 +39,8 @@
+
+     setCentralWidget(view);
++    KGameGraphicsViewRenderer::attachBoard(view, {
++        [](const QGraphicsItem *item) { return dynamic_cast<const Ball *>(item) != nullptr; },
++        [this](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), m_main->backgroundBrush()); },
++    }, [](const QGraphicsItem *item) { return dynamic_cast<const Message *>(item) != nullptr; });
+
+     KGameDifficulty::global()->addStandardLevelRange(
