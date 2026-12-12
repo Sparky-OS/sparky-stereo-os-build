@@ -1,0 +1,10 @@
+After "Save the correction into the file" the picture keeps showing as the
+saved file says (ORDER 746): before, a pair saved into its file was shown
+flat, or with its eyes the other way round, until the file was opened
+again, because the stereo view decoded the bytes read before the save. The
+view reads the file again when it changed on disk, keeps its picture while
+it reloads, and declares the pair once, never taking a 3D screen out of its
+3D mode on the way. An edited picture is not read again.
+
+A correction can now be saved into a PNG too, as its sTER chunk: the stereo
+layer 1.24.1 writes it (Build-Depends libstereo-layer-dev (>= 1.24.1)).

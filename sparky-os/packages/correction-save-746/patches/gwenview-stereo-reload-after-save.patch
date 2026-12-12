@@ -1,0 +1,158 @@
+Description: The stereo view reads the file again when it changed on disk, so a saved 3D correction keeps showing (ORDER 746)
+ After "Save the correction into the file" the open picture was shown flat, or with its eyes the other way round, until it
+ was opened again: the stereo adapter decoded the document's bytes from before the save, while the save had moved the
+ correction from the per-file store into the file. The adapter now keeps the identity (device, inode, size, modification
+ time) of the file it decoded; when the person's choice changes or a file manager says the file changed and the file is
+ another, the document is read again, its picture stays while it reloads, and it is decoded once loaded. An edited
+ document is not read again. Upstream's open merge request !338 (Bojidar Marinov, KDE bug 505972,
+ https://invent.kde.org/graphics/gwenview/-/merge_requests/338) reloads cached documents on a folder change; measured on
+ this base it brings the pair back only after the stereo surface went away for the reload (60 ms for a 1280x480 file),
+ and this patch does not need it.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Last-Update: 2026-12-12
+---
+diff --git a/app/stereo/stereoviewadapter.cpp b/app/stereo/stereoviewadapter.cpp
+index e0f6595..63188a0 100644
+--- a/app/stereo/stereoviewadapter.cpp
++++ b/app/stereo/stereoviewadapter.cpp
+@@ -10,6 +10,7 @@
+ 
+ #include <QBuffer>
+ #include <QEvent>
++#include <QFile>
+ #include <QFileInfo>
+ #include <QGraphicsScene>
+ #include <QImageReader>
+@@ -17,6 +18,7 @@
+ #include <QVideoFrame>
+ #include <QVideoFrameFormat>
+ #include <QtMultimedia/private/qvideoframeconverter_p.h>
++#include <sys/stat.h>
+ #ifdef HAVE_QTDBUS
+ #include <KDirNotify>
+ #include <QDBusConnection>
+@@ -24,6 +26,22 @@
+ 
+ namespace Gwenview
+ {
++namespace
++{
++// Which file a path names now and how it was last written: a save that replaces the file (the stereo layer's save
++// renames a checked copy over it) gives another inode, a write in place another size or modification time.
++QByteArray fileStamp(const QString &path)
++{
++    struct stat status;
++    if (stat(QFile::encodeName(path).constData(), &status) != 0) {
++        return {};
++    }
++    return QByteArray::number(qulonglong(status.st_dev)) + ':' + QByteArray::number(qulonglong(status.st_ino)) + ':'
++        + QByteArray::number(qlonglong(status.st_size)) + ':' + QByteArray::number(qlonglong(status.st_mtim.tv_sec)) + '.'
++        + QByteArray::number(qlonglong(status.st_mtim.tv_nsec));
++}
++}
++
+ StereoViewAdapter::StereoViewAdapter(DocumentViewContainer *container, QObject *parent)
+     : QObject(parent)
+     , mContainer(container)
+@@ -48,6 +66,9 @@ StereoViewAdapter::StereoViewAdapter(DocumentViewContainer *container, QObject *
+     auto *dirNotify = new OrgKdeKDirNotifyInterface(QString(), QString(), QDBusConnection::sessionBus(), this);
+     connect(dirNotify, &OrgKdeKDirNotifyInterface::FilesChanged, this, [this](const QStringList &urls) {
+         if (mDocument && urls.contains(mDocument->url().toString())) {
++            if (reloadIfChangedOnDisk()) {
++                return;
++            }
+             mDirty = true;
+             update();
+         }
+@@ -94,10 +115,47 @@ void StereoViewAdapter::setView(DocumentView *view)
+ 
+ void StereoViewAdapter::refresh()
+ {
++    if (reloadIfChangedOnDisk()) {
++        return;
++    }
+     mDirty = true;
+     update();
+ }
+ 
++bool StereoViewAdapter::reloadIfChangedOnDisk()
++{
++    // The document's bytes are the file as it was read. After a 3D correction is saved into the file the per-file store
++    // no longer holds it (the file does), so decoding the old bytes showed the file as it was before the save: a pair
++    // saved into the file went flat, or showed its eyes the other way round, until the file was opened again (ORDER 746).
++    // The file is read again instead; an edited document is left as it is, since reading it again would drop the edits.
++    if (!mDocument || mFileStamp.isEmpty() || !mDocument->url().isLocalFile() || mDocument->isModified()
++        || mDocument->loadingState() != Document::Loaded) {
++        return false;
++    }
++    if (fileStamp(mDocument->url().toLocalFile()) == mFileStamp) {
++        return false;
++    }
++    mFileStamp.clear();
++    mDocument->reload();
++    return true;
++}
++
++void StereoViewAdapter::followDocument(const Document::Ptr &document)
++{
++    if (mFollowed == document.data()) {
++        return;
++    }
++    disconnect(mFollowedLoaded);
++    mFollowed = document.data();
++    if (document) {
++        // a document read again (Reload, or reloadIfChangedOnDisk()) is decoded again once its bytes are there
++        mFollowedLoaded = connect(document.data(), &Document::loaded, this, [this] {
++            mDirty = true;
++            update();
++        });
++    }
++}
++
+ bool StereoViewAdapter::showsPair() const
+ {
+     return mPicture.isStereo();
+@@ -174,11 +232,18 @@ void StereoViewAdapter::update()
+         mTimer.stop();
+         return;
+     }
++    followDocument(document);
+     const QByteArray data = document->rawData();
++    // The same document being read again has no bytes until it is loaded: what is shown stays until then, since a decode
++    // of no bytes would show the picture flat for a moment and take a 3D screen out of its 3D mode.
++    if (document == mDocument && data.isEmpty() && !mData.isEmpty() && document->loadingState() != Document::LoadingFailed) {
++        return;
++    }
+     if (mDirty || document != mDocument || data != mData) {
+         mDirty = false;
+         mDocument = document;
+         mData = data;
++        mFileStamp = document->url().isLocalFile() ? fileStamp(document->url().toLocalFile()) : QByteArray();
+         QBuffer buffer(&mData);
+         buffer.open(QIODevice::ReadOnly);
+         const QByteArray extension = QFileInfo(document->url().fileName()).suffix().toLatin1().toLower();
+diff --git a/app/stereo/stereoviewadapter.h b/app/stereo/stereoviewadapter.h
+index 139dd00..bdf7b4e 100644
+--- a/app/stereo/stereoviewadapter.h
++++ b/app/stereo/stereoviewadapter.h
+@@ -41,11 +41,19 @@ protected:
+ private:
+     void update();
+     void restoreView();
++    // The shown document is read again when its local file changed on disk since its bytes were decoded (a 3D
++    // correction saved into it, here or by another program); true when a reload started
++    bool reloadIfChangedOnDisk();
++    void followDocument(const Document::Ptr &document);
+ 
+     DocumentViewContainer *mContainer;
+     QPointer<DocumentView> mView;
+     Document::Ptr mDocument;
+     QByteArray mData;
++    // the file the decoded bytes were read from: device, inode, size and modification time
++    QByteArray mFileStamp;
++    QPointer<Document> mFollowed;
++    QMetaObject::Connection mFollowedLoaded;
+     Stereo::Picture::Options mOptions;
+     Stereo::Picture mPicture;
+     Stereo::WidgetLayer mLayer;
