@@ -37,7 +37,7 @@ docker run --rm --pull=never --name "${SPARKY_CONTAINER_PREFIX:-pmd748}-source" 
 	--network none -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
 	--mount type=bind,src="$POOL",dst=/given,readonly --mount type=bind,src="$TOP",dst=/toolkit,readonly \
 	--mount type=bind,src="$WORK/source",dst=/out --entrypoint bash "$IMG" \
-	-c 'set -e; export TMPDIR=/out/.tmp; mkdir -p "$TMPDIR"; bash /toolkit/packages/photo-mpo-dimensions-748/next-source.sh /given/digikam_9.1.0-1+stereo3d5+lc1.dsc /out; rmdir "$TMPDIR"; chown -R '"$(id -u):$(id -g)"' /out'
+	-c 'set -e; trap "chown -R '"$(id -u):$(id -g)"' /out" EXIT; export TMPDIR=/out/.tmp; mkdir -p "$TMPDIR"; bash /toolkit/packages/photo-mpo-dimensions-748/next-source.sh /given/digikam_9.1.0-1+stereo3d5+lc1.dsc /out; rmdir "$TMPDIR"'
 cp "$POOL/digikam_9.1.0.orig.tar.xz" "$WORK/source/"
 DSC=$(ls "$WORK"/source/digikam_*+stereo3d6+lc1.dsc)
 bash "$TOP/release/build-from-lc-dsc.sh" "$DSC" amd64 "$IMG" "$REPO" "$WORK/out"
