@@ -27,7 +27,7 @@ It goes into the series before the translation catalogue, which stays last (`../
 ## Files
 
 - `next-source.sh GIVEN.dsc OUT`: the next +lc1 source (`repo/lc-successor.py --in-place --reapply-patches --overlay`: the new patch is not last in the series).
-- `build.sh WORK REPO [IMAGE]`: the source in the migration container without network, then `release/build-from-lc-dsc.sh` with the link and start gate against the published +stereo3d5+lc1 packages; `WORK` needs about 35 GB.
+- `build.sh WORK REPO [IMAGE]`: the source where dpkg-source and quilt are (the migration image has no quilt), then `release/build-from-lc-dsc.sh` with the link and start gate against the published +stereo3d5+lc1 packages; `WORK` needs about 35 GB.
 - `archive-sources.json`: the gate's archives (Debian testing, deb-multimedia, the edition's tree), as gimp's and krita's.
 - `changelog/digikam.items`, `patches/`.
 

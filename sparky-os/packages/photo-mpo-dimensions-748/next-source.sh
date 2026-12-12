@@ -8,7 +8,7 @@
 # (repo/lc-successor.py --in-place --reapply-patches --overlay: the inherited quilt stack is popped and the whole new
 # series applied before packing, since the new patch is not last), so the old changelog stays a byte identical suffix.
 #   next-source.sh GIVEN.dsc OUT
-# Run it where dpkg-source is (the Lean Code migration container; build.sh does).
+# Run it where dpkg-source and quilt are (build.sh does, outside the migration image, which has no quilt).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../repo" && pwd)
