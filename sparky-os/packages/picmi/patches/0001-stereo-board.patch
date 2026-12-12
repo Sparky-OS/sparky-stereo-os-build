@@ -4,21 +4,36 @@ Forwarded: not-needed
 
 --- a/src/gui/mainwindow.cpp
 +++ b/src/gui/mainwindow.cpp
-@@ -10,6 +10,7 @@
+@@ -10,6 +10,8 @@
  #include <KLocalizedString>
  #include <KMessageBox>
  #include <KGameStandardAction>
 +#include <KGameGraphicsViewRenderer>
++#include <QPainter>
  #include <KToggleFullScreenAction>
  #include <QCoreApplication>
  #include <QGraphicsSimpleTextItem>
-@@ -40,6 +41,13 @@
+@@ -40,6 +42,27 @@
      restoreWindowState();
 
      startRandomGame();
 +    KGameGraphicsViewRenderer::attachBoard(&m_view, {
 +        [](const QGraphicsItem *item) { return dynamic_cast<const GameCellItem *>(item) != nullptr; },
-+        {},
++        [this](QPainter *p, const QRectF &scene) {
++            // BackgroundItem paints from x = 0. Reflect its live pixmap
++            // only beyond its edges where the eye exposes more of the scene.
++            const auto background = m_scene->boardBackground();
++            const auto width = background.deviceIndependentSize().width();
++            const auto clip = p->clipBoundingRect();
++            if (clip.left() < 0) {
++                p->scale(-1, 1);
++                p->drawPixmap(0, 0, background);
++            } else if (width >= scene.width() && clip.right() > width) {
++                p->translate(2 * width, 0);
++                p->scale(-1, 1);
++                p->drawPixmap(0, 0, background);
++            }
++        },
 +    }, [](const QGraphicsItem *item) {
 +        return dynamic_cast<const OverviewCellItem *>(item) || dynamic_cast<const QGraphicsTextItem *>(item)
 +            || dynamic_cast<const StreakHBackgroundItem *>(item) || dynamic_cast<const StreakVBackgroundItem *>(item);
@@ -26,3 +41,30 @@ Forwarded: not-needed
  }
 
  void MainWindow::setupActions() {
+--- a/src/gui/scene.h
++++ b/src/gui/scene.h
+@@ -37,4 +37,5 @@
+     /* resize scene to view size */
+     void resize(const QSize &size);
++    QPixmap boardBackground() const { return m_background->pixmap(); }
+
+     /* refresh display of all dynamic graphics elements
+@@ -68,4 +69,5 @@
+
+     QSharedPointer<Picmi> m_game;
++    BackgroundItem *m_background = nullptr;
+
+     /* The scene automatically deletes registered items */
+--- a/src/gui/scene.cpp
++++ b/src/gui/scene.cpp
+@@ -26,7 +26,7 @@
+
+ void Scene::loadBackground() {
+-    BackgroundItem *p = new BackgroundItem(Renderer::Background, 0, 0);
+-    m_items.push_back(p);
+-    addItem(p);
++    m_background = new BackgroundItem(Renderer::Background, 0, 0);
++    m_items.push_back(m_background);
++    addItem(m_background);
+ }
+
