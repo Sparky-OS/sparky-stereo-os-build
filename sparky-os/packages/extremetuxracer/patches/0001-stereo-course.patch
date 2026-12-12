@@ -499,7 +499,7 @@ Forwarded: not-needed
  	g_game.time += time_step;
 --- /dev/null
 +++ b/src/stereo.cpp
-@@ -0,0 +1,294 @@
+@@ -0,0 +1,302 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +// Extreme Tux Racer. Parallel cameras in the existing SFML context.
 +// Only presentation uses a GLX child, since SFML has no quad-buffer request.
@@ -535,7 +535,7 @@ Forwarded: not-needed
 +using Clock = std::chrono::steady_clock;
 +static std::unique_ptr<QApplication> app;
 +static KScreen::ConfigPtr config;
-+static bool warned, presented;
++static bool warned, presented, pending;
 +bool repeat;
 +
 +struct Labels {
@@ -572,8 +572,10 @@ Forwarded: not-needed
 +	app = std::make_unique<QApplication>(argc, argv);
 +	app->setQuitOnLastWindowClosed(false);
 +	std::setlocale(LC_NUMERIC, "C");
++	pending = true;
 +	auto *get = new KScreen::GetConfigOperation(KScreen::GetConfigOperation::NoEDID);
 +	QObject::connect(get, &KScreen::ConfigOperation::finished, app.get(), [get] {
++		pending = false;
 +		if (!get->hasError() && (config = get->config()))
 +			KScreen::ConfigMonitor::instance()->addConfig(config);
 +		else notify("cannot read display configuration");
@@ -588,7 +590,10 @@ Forwarded: not-needed
 +}
 +
 +bool available() {
-+	if (!config) return false;
++	if (!config) {
++		if (pending && !warned) notify("waiting for display configuration");
++		return false;
++	}
 +	auto pos = Winsys.getWindow().getPosition();
 +	auto size = Winsys.getWindow().getSize();
 +	const QPoint center(pos.x + int(size.x / 2), pos.y + int(size.y / 2));
@@ -737,8 +742,11 @@ Forwarded: not-needed
 +		// The first swap makes the declaration. Until KWin answers, show
 +		// the same complete picture twice, without assuming any limits.
 +		mono();
-+		if (status != -ENODATA || Clock::now() - pair.created > std::chrono::seconds(2)
-+		    || !pair.copy(GL_BACK, true)) return unavailable("no depth limits for the stereo window");
++		if (status != -ENODATA || Clock::now() - pair.created > std::chrono::seconds(2))
++			return unavailable("no depth limits for the stereo window");
++		// GL_BACK alone leaves Mesa in mono and the child undeclared.
++		if (!pair.copy(GL_BACK_LEFT, false) || !pair.copy(GL_BACK_RIGHT, true))
++			return unavailable("cannot present the first stereo frame");
 +		presented = true;
 +		return;
 +	}
