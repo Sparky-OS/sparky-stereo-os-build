@@ -1,10 +1,10 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS: sparky-stereo-graphics 0.2.20, the Graphics page that asks for qt6-base +stereo3d26 by its exact version
+# Sparky Stereo OS: sparky-stereo-graphics 0.2.20 or later, the Graphics page that asks for qt6-base by its exact version
 # (every qt6-base build needs a Graphics build, or apt keeps the page back; queue row 121).
-# Usage: build-graphics-for-25.sh WORK REPO_DIR ARCHIVE_DIR QT_DEBS_DIR PREVIOUS_SIBLINGS_FILE SIBLINGS_FILE
+# Usage: build-graphics-for-26.sh WORK REPO_DIR ARCHIVE_DIR QT_DEBS_DIR PREVIOUS_SIBLINGS_FILE SIBLINGS_FILE
 #   The page's own build.sh runs in the container from a git archive of this checkout's HEAD (WORK/tree), so the source is
-#   the committed recipe; QT_DEBS_DIR holds the qt6-base +stereo3d26 packages, installed before the build dependencies.
+#   the committed recipe; QT_DEBS_DIR holds the qt6-base packages, installed before the build dependencies.
 # Run with the lane's DOCKER_HOST, SPARKY_BUILD_IMAGE and BUILD_NAME_PREFIX; the date is the Graphics recipe's last commit.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
