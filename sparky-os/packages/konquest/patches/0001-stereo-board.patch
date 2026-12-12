@@ -1,0 +1,23 @@
+Description: Raise the planet tokens from the map and leave the information panel at the screen
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/map/mapview.cc
++++ b/src/map/mapview.cc
+@@ -11,4 +11,7 @@
+ #include "mapview.h"
+ #include "mapscene.h"
++#include "mapitems.h"
++#include <QPainter>
++#include <KGameGraphicsViewRenderer>
+ #include <QGraphicsScene>
+ #include <QResizeEvent>
+@@ -21,4 +24,8 @@
+     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+     setMouseTracking(true);
++    KGameGraphicsViewRenderer::attachBoard(this, {
++        [](const QGraphicsItem *item) { return dynamic_cast<const PlanetItem *>(item) != nullptr; },
++        [scene](QPainter *p, const QRectF &r) { p->fillRect(p->clipBoundingRect(), Qt::black); scene->drawBackground(p, r); },
++    }, [](const QGraphicsItem *item) { return dynamic_cast<const PlanetInfoItem *>(item) != nullptr; });
+
+     setMinimumSize( sizeHint() );

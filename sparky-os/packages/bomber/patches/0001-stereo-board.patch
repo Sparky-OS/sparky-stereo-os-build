@@ -1,0 +1,24 @@
+Description: Draw the moving sprites and buildings above the sky with messages at the screen
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/bomberwidget.cpp
++++ b/src/bomberwidget.cpp
+@@ -8,4 +8,7 @@
+ // own
+ #include "bomberwidget.h"
++#include <KGameGraphicsViewRenderer>
++#include <KGameRenderedItem>
++#include <QPainter>
+
+ // Qt
+@@ -57,4 +60,9 @@
+
+     m_board->addItem(m_overlay);
++    m_overlay->setData(Qt::UserRole, true);
++    KGameGraphicsViewRenderer::attachBoard(this, {
++        [](const QGraphicsItem *item) { return dynamic_cast<const KGameRenderedItem *>(item) != nullptr; },
++        [this](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), m_board->backgroundBrush()); },
++    }, [](const QGraphicsItem *item) { return item->data(Qt::UserRole).toBool(); });
+
+     m_clock = new QTimer(this);

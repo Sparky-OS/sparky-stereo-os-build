@@ -1,0 +1,45 @@
+Description: Show stones and the placement marker above the Go board
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/gui/graphicsview/gamescene.h
++++ b/src/gui/graphicsview/gamescene.h
+@@ -36,4 +36,6 @@
+     explicit GameScene(Game *game, QObject *parent = nullptr);
+
++    void drawBackground(QPainter *painter, const QRectF &) override;
++
+ Q_SIGNALS:
+     void cursorPixmapChanged(const QPixmap &);
+@@ -59,5 +61,4 @@
+     void mouseMoveEvent(QGraphicsSceneMouseEvent *event) override;
+     void mousePressEvent(QGraphicsSceneMouseEvent *event) override;
+-    void drawBackground(QPainter *painter, const QRectF &) override;
+
+     Game *m_game;                           ///< Go game
+--- a/src/gui/mainwindow.cpp
++++ b/src/gui/mainwindow.cpp
+@@ -5,6 +5,9 @@
+ */
+
+ #include "mainwindow.h"
++#include <KGameGraphicsViewRenderer>
++#include <QGraphicsPixmapItem>
++#include <QPainter>
+ #include "game/game.h"
+ #include "game/score.h"
+ #include "gui/config/generalconfig.h"
+@@ -37,6 +40,13 @@
+     , m_gameScene(new GameScene(m_game)), m_gameView(new GameView(m_gameScene))
+ {
+     setCentralWidget(m_gameView);
++    KGameGraphicsViewRenderer::attachBoard(m_gameView, {
++        [](const QGraphicsItem *item) { return dynamic_cast<const QGraphicsPixmapItem *>(item) != nullptr; },
++        [this](QPainter *p, const QRectF &r) {
++            ThemeRenderer::self()->renderElement(ThemeRenderer::Element::Background, p, p->clipBoundingRect());
++            m_gameScene->drawBackground(p, r);
++        },
++    });
+
+     setupActions();
+     setupDockWindows();

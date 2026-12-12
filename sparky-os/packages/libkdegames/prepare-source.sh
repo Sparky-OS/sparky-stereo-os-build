@@ -28,6 +28,10 @@ case "$pkg" in
   kollision) base=26.08.3-1; revision=1; sha=60a5cd0b472e7f54a61aef4b195e4f2be07f640255855fdc901d8f343a76d829 ;;
   kspaceduel) base=26.08.3-1; revision=1; sha=0e05f33338243d1a2eb49aefa538e6c1e54d51ea6a418cb8c6a27fb3dc268cf9 ;;
   picmi) base=26.08.2-1; revision=1; sha=3c7f5859a911a81f75d828581731a16687b9f79218cb4c75fab6d1b62e662661 ;;
+  bomber) base=26.08.3-1; revision=1; sha=7d76325de58f78f52cb80395ac05ce187a8b8e4d06fddf2b1ce999be790ec413 ;;
+  ktuberling) base=26.08.3-1; revision=1; sha=d99dd7985e8e2452831889cf0b1e689480ef8a7f2f8e14f75e00cd75a4cbeec2 ;;
+  kigo) base=26.08.2-1; revision=1; sha=41b5f2fd4011daa076888140454e5d4ac2daaeec162fea9855c13777b2b08760 ;;
+  konquest) base=26.08.3-1; revision=1; sha=b82de584cc0d69b7741034d0ac5f5f3862aa42651699bf597ecd4406b67e2fac ;;
   *) echo "Unknown source $pkg" >&2; exit 2 ;;
 esac
 dsc="$inputs/${pkg}_$base.dsc"
@@ -66,12 +70,16 @@ else
     if grep -q '^Depends: ' debian/control; then
         sed -i 's/^Depends: /Depends: kscreen, libkf6kcmutils-bin, /' debian/control
     else
-        grep -Fxq 'Recommends: khelpcenter,' debian/control
-        sed -i '/^Recommends: khelpcenter,$/i Depends: kscreen, libkf6kcmutils-bin,' debian/control
+        grep -Eq '^Recommends: (gnugo, )?khelpcenter,$' debian/control
+        sed -i '/^Recommends: /i Depends: kscreen, libkf6kcmutils-bin,' debian/control
     fi
     case "$pkg" in
         katomic|klines|killbots|kapman|bovo|skladnik) abi=4 ;;
         kgoldrunner|granatier|ksquares|kblocks|kbounce|kollision|kspaceduel|picmi) abi=5 ;;
+        bomber) abi=6 ;;
+        ktuberling) abi=6 ;;
+        kigo) abi=6 ;;
+        konquest) abi=6 ;;
         *) abi=3 ;;
     esac
     python3 - "$abi" <<'PYABI'
