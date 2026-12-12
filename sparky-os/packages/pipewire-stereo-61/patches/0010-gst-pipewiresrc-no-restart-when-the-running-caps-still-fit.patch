@@ -1,0 +1,35 @@
+Description: pipewiresrc: do not restart the stream when the running caps still fit
+ Upstream's commit, carried unchanged (its hunk sits 103 lines earlier in 1.6.12).
+ gst_pipewire_src_negotiate() compared the fixed caps it was running with against
+ the first structure of the peer's caps, which still holds ranges, so the check
+ never fired: every reconfigure event disconnected the stream and connected it
+ again with the format it already had.
+ In the edition this restart met Kamoso's own pipeline restart after its first
+ frame (Kamoso +stereo3d2, patch 0002, sets its pipeline to NULL and back): the
+ change to NULL deactivated the stream pipewiresrc had just connected again, its
+ link to the camera never negotiated, and wait_negotiated() in the streaming
+ thread, which does not end at an unlock, held the change to NULL, and with it
+ Kamoso's window, for pipewiresrc's 30 s timeout (queue row 682, continuation 11;
+ on the published set and through the video adapter alike).
+Origin: upstream, https://gitlab.freedesktop.org/pipewire/pipewire/-/commit/97699d707df374773fe5d6e32ea7362ef8dcf51b
+Author: Viorel Cernateanu <vrilutza@gmail.com>
+Applied-Upstream: master, 97699d707df374773fe5d6e32ea7362ef8dcf51b (in no release; not on the 1.6 branch)
+Last-Update: 2026-12-12
+
+diff --git a/src/gst/gstpipewiresrc.c b/src/gst/gstpipewiresrc.c
+index 5c05ed2..23b81a1 100644
+--- a/src/gst/gstpipewiresrc.c
++++ b/src/gst/gstpipewiresrc.c
+@@ -1145,7 +1145,11 @@ gst_pipewire_src_negotiate (GstBaseSrc * basesrc)
+     current_caps = gst_pad_get_current_caps (GST_BASE_SRC_PAD (pwsrc));
+     preferred_new_caps = gst_caps_copy_nth (possible_caps, 0);
+ 
+-    if (current_caps && gst_caps_is_equal (current_caps, preferred_new_caps)) {
++    /* The caps we are already running are still acceptable downstream: a reconfigure
++     * that does not actually ask for anything different should not cost a stream
++     * restart. Comparing against the peer's first structure alone is not enough,
++     * because it can still hold ranges and never compares equal to fixed caps. */
++    if (current_caps && gst_caps_is_subset (current_caps, possible_caps)) {
+       GST_DEBUG_OBJECT (pwsrc,
+                         "Stream running and new caps equal current ones. "
+                         "Skipping renegotiation.");

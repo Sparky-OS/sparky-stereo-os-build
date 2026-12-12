@@ -5,7 +5,7 @@ The edition's stereo layer separates the views, and Qt Multimedia places their n
 Enable 3D uses the shared action; the settings drawer links to Camera Settings and Display Settings.
 The original GStreamer viewfinder remains the 3D-off path.
 
-The recipe requires the exact stereo-layer siblings in `layer-1.23.2.sha256` through `LAYER`.
+The recipe requires the exact stereo-layer siblings in `layer-1.24.0.sha256` through `LAYER` (the published layer since +stereo3d3; +stereo3d2 was built with 1.23.2).
 Install those siblings before installing build dependencies, and keep the same packages available to the link gate.
 `build.sh` verifies their checksums and installed version and passes their paths to the gate.
 The existing Lean Code preparation and release checks remain in place.
@@ -15,7 +15,7 @@ With `BUILD_TESTING=ON`, CTest checks native eye sizes and pixels through GStrea
 
 Fresh stereo photos use the edition KImageFormats MPO and JPS writers, which call the layer's descriptor writers. MPO is the study's first/default choice; JPS is selectable. The original JPEG path remains with 3D off. The destination is committed only after the writer succeeds.
 
-Pass the checked declaration-library siblings through DECLARE as well as LAYER. Both successors enter a round only with layer 1.23.2 and stereo-declare 1.12.2; layer source closure remains row 742b's matter.
+Pass the checked declaration-library siblings through DECLARE as well as LAYER. +stereo3d2 entered its round with layer 1.23.2 and stereo-declare 1.12.2, +stereo3d3 is built against the published layer 1.24.0; layer source closure remains row 742b's matter.
 
 The source-ordinal sequence pairing remains local pending row 839, which will provide shared pairing and AVStereo3D mapping in the layer. This recipe does not build row 839.
 
@@ -125,3 +125,8 @@ This is the edition's reading of Daniel's rules ("nothing we do should silently 
 The two sentences come with translations in the nine languages Kamoso ships besides English; the translations are ours.
 `configgrid-test` adds a row whose element does not exist and checks, in 2D and 3D, that the row stays, says so, can be chosen and is logged once; its stand-in PipelineItem asks GStreamer's own parser, as the real item does.
 
+
+A refused video start (no camera frame yet, or a stereo encoder that cannot write the mark) is said once, and the action goes back to "Record a Video" (patch 0009, +stereo3d3).
+Before, patch 0002 set the action back from inside its own checked change; Qt Quick Controls hands each button of the action the value it was sent, so every toolbar button set it again and the action toggled until QML's stack overflowed (46,817 "Recording action" lines, no photo and no video).
+The rig's `kamosorefuse` row proves it every time (a side-by-side packing and VA-API chosen as the encoder: refused at each press); the rig's `kamosorepeat` count found it in 4 of 24 runs on the published set, at starts where Kamoso's window froze for 30 s, which PipeWire +stereo3d12 removes (pipewire-stereo-61, patch 0010: no loop and no freeze in 24 runs with both).
+build-amd64.sh builds the package in a Debian testing container with the edition's published tree, the layer and declaration siblings and the link gate.

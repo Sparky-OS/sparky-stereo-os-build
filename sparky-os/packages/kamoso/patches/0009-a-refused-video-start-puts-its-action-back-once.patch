@@ -1,0 +1,42 @@
+Description: A refused video start puts its action back once
+ Kamoso refuses to start a recording it cannot make (no camera frame yet, a
+ stereo encoder that cannot write the stereo mark: patch 0002) and says why.
+ Patch 0002 then set the video action back from inside the action's own
+ checked change. Qt Quick Controls connects an action's checkedChanged to each
+ button showing it with the value sent (QQuickAbstractButton::setAction), so
+ every toolbar button still being sent "checked" set the action again, the
+ refusal came again, and the action toggled until QML's stack overflowed
+ (46,817 "Recording action" lines, Kirigami's PassiveNotificationsManager among
+ the frames, no photo and no video). The action is now set back once the change
+ has reached every button: a refused start says why once and shows "Record a
+ Video" again. Upstream Kamoso leaves the action checked after a refusal
+ (KDE bug 471472) and sets nothing back, so it has no such loop and no fix to
+ carry.
+Author: Daniel Campos Ramos
+Origin: vendor
+Bug-KDE: https://bugs.kde.org/471472
+Forwarded: no
+Last-Update: 2026-12-12
+
+--- a/src/qml/Main.qml
++++ b/src/qml/Main.qml
+@@ -162,9 +162,18 @@
+         onCheckedChanged: checked => {
+             cooldown.running = true
+             Kamoso.isRecording = checked;
+-            if (checked !== Kamoso.isRecording) videoMode.checked = Kamoso.isRecording;
++            // A start Kamoso refused has said why; the action goes back once this change has reached every button
++            // showing it. Set back from inside the change, each of those buttons set it again with the value it was
++            // still being sent, and the action toggled until QML's stack overflowed.
++            if (checked !== Kamoso.isRecording)
++                Qt.callLater(videoMode.followRecording)
+             lastMode = videoMode
+         }
++
++        function followRecording() {
++            if (videoMode.checked !== Kamoso.isRecording)
++                videoMode.checked = Kamoso.isRecording
++        }
+     }
+ 
+     contextDrawer: Kirigami.OverlayDrawer {
