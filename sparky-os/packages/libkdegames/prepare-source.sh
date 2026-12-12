@@ -62,8 +62,8 @@ control.write_text(data.replace(pivot, pivot + """
                wayland-protocols,"""))
 PY
 else
-    if [[ $pkg == skladnik ]]; then
-        grep -q '^Depends: ' debian/control
+    # Some of these single-binary packages already declare their substvars.
+    if grep -q '^Depends: ' debian/control; then
         sed -i 's/^Depends: /Depends: kscreen, libkf6kcmutils-bin, /' debian/control
     else
         grep -Fxq 'Recommends: khelpcenter,' debian/control
