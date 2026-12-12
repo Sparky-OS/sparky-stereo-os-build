@@ -1,0 +1,83 @@
+Description: Retain the board listener until the compositor delivers depth limits
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/stereoboard.cpp
++++ b/src/stereoboard.cpp
+@@ -36,6 +36,7 @@
+ #include <QtWaylandClient/private/qwaylandwindow_p.h>
+ 
+ #include <algorithm>
++#include <cerrno>
+ #include <cstring>
+ #include <limits>
+ #include <optional>
+@@ -146,7 +147,6 @@
+     QPointer<QWindow> window;
+     QMetaObject::Connection screenChanged;
+     QTimer updateTimer;
+-    QTimer limitsTimer;
+     KScreen::ConfigPtr config;
+     bool configRequested = false;
+     bool enabled = false;
+@@ -170,13 +170,7 @@
+         , board(board)
+     {
+         updateTimer.setSingleShot(true);
+-        limitsTimer.setSingleShot(true);
+-        limitsTimer.setInterval(1500);
+         QObject::connect(&updateTimer, &QTimer::timeout, q, [this] { update(); });
+-        QObject::connect(&limitsTimer, &QTimer::timeout, q, [this] {
+-            updateTimer.stop();
+-            fail();
+-        });
+     }
+ 
+     ~Private()
+@@ -196,7 +190,6 @@
+ 
+     void reset()
+     {
+-        limitsTimer.stop();
+         active = false;
+         waitingForBuffer = false;
+         buffers.clear();
+@@ -454,14 +447,8 @@
+         }
+         if (!stereo_depth_limits_supported_wayland()) {
+             // The declaration library observes the registry on Qt's default queue.
+-            if (!limitsTimer.isActive()) {
+-                limitsTimer.start();
+-            }
+             updateTimer.start(20);
+             return;
+-        }
+-        if (!surface) {
+-            limitsTimer.stop();
+         }
+         auto *native = window->nativeInterface<QNativeInterface::Private::QWaylandWindow>();
+         if (!native || !native->surface()) {
+@@ -478,13 +465,16 @@
+         const qreal dpr = window->devicePixelRatio();
+         const QSize shown = rect.size() * dpr;
+         stereo_depth_limits limits{};
+-        if (stereo_depth_wayland_get_buffer_limits(surface, shown.width(), shown.width(), &limits) != 0) {
+-            if (!limitsTimer.isActive()) {
+-                limitsTimer.start();
+-            }
+-            return;
+-        }
+-        limitsTimer.stop();
++        const int result = stereo_depth_wayland_get_buffer_limits(surface, shown.width(), shown.width(), &limits);
++        if (result == -ENODATA) {
++            // Keep the ordinary view visible. The limits listener schedules
++            // the first pair even when the scene itself is completely idle.
++            return;
++        }
++        if (result != 0) {
++            fail();
++            return;
++        }
+ 
+         buffers.erase(std::remove_if(buffers.begin(), buffers.end(), [](const auto &buffer) { return !buffer->busy; }), buffers.end());
+         waitingForBuffer = buffers.size() >= 3;
