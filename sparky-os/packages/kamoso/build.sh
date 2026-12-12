@@ -10,13 +10,13 @@ export DEBEMAIL=Capitain_Jack@yahoo.com DEBFULLNAME='Daniel Ramos (Capitain Jack
 export DEB_BUILD_OPTIONS=parallel=4
 mkdir -p "$OUT"
 : "${LAYER:?the pinned stereo-layer siblings, installed before the build dependencies}"
-(cd "$LAYER" && sha256sum --check --quiet "$HERE/layer-1.23.2.sha256")
+(cd "$LAYER" && sha256sum --check --quiet "$HERE/layer-1.24.0.sha256")
 inherited_siblings=${SPARKY_LC_SIBLINGS_FILE:-}
 export SPARKY_LC_SIBLINGS_FILE="$OUT/layer-siblings.txt"
 : >"$SPARKY_LC_SIBLINGS_FILE"
 while read -r sum filename; do
     realpath "$LAYER/$filename" >>"$SPARKY_LC_SIBLINGS_FILE"
-done <"$HERE/layer-1.23.2.sha256"
+done <"$HERE/layer-1.24.0.sha256"
 : "${DECLARE:?the pinned stereo-declare siblings, installed before build dependencies}"
 (cd "$DECLARE" && sha256sum --check --quiet "$HERE/declare-1.12.2.sha256")
 while read -r sum filename; do
@@ -46,7 +46,7 @@ for package in libstereo-declare1 libstereo-declare-dev; do
     test "$(dpkg-query -W -f='${Version}' "$package")" = 1.12.2-1+lc1
 done
 for package in libstereo-layer1 libstereo-policy1 libstereo-layer-dev libstereo-policy-dev; do
-    test "$(dpkg-query -W -f='${Version}' "$package")" = 1.23.2-1+lc1
+    test "$(dpkg-query -W -f='${Version}' "$package")" = 1.24.0-1+lc1
 done
 cd "$OUT"
 HTTPS_ONLY_APT_CONF="$OUT/https-only-apt.conf" sh /run/https-only-apt.sh
@@ -67,11 +67,13 @@ install -m644 "$HERE/patches/0005-failed-effect-preview-keeps-its-row-and-says-s
 install -m644 "$HERE/patches/0006-preroll-gallery-previews-in-opaque-rgb.patch" source/debian/patches/
 install -m644 "$HERE/patches/0007-translate-stereo-camera-messages.patch" source/debian/patches/
 install -m644 "$HERE/patches/0008-use-gallery-names-in-effect-errors.patch" source/debian/patches/
+install -m644 "$HERE/patches/0009-a-refused-video-start-puts-its-action-back-once.patch" source/debian/patches/
 printf '%s\n' 0001-follow-the-session-default-camera.patch 0002-stereo-camera-viewfinder.patch \
     0003-effects-grid-removed-row-builds-no-pipeline.patch 0004-effect-previews-convert-before-the-sink.patch \
     0005-failed-effect-preview-keeps-its-row-and-says-so.patch 0006-preroll-gallery-previews-in-opaque-rgb.patch \
     0007-translate-stereo-camera-messages.patch \
-    0008-use-gallery-names-in-effect-errors.patch >>source/debian/patches/series
+    0008-use-gallery-names-in-effect-errors.patch 0009-a-refused-video-start-puts-its-action-back-once.patch \
+    >>source/debian/patches/series
 python3 - source/debian/control <<'CONTROL'
 from pathlib import Path
 import sys
@@ -97,18 +99,21 @@ import reproducible
 p = pathlib.Path(sys.argv[1])
 # the house's one date form (always UTC, +0000); the build of 2026-11-15 wrote the same instant as -0000
 date = reproducible.rfc2822(os.environ['SOURCE_DATE_EPOCH'])
-p.write_text('kamoso (26.04.0-1+stereo3d2) unstable; urgency=medium\n\n'
+p.write_text('kamoso (26.04.0-1+stereo3d3) unstable; urgency=medium\n\n'
              '  * Add the shared camera packing and declared stereo viewfinder.\n'
              '  * Build no effect preview for a removed effect row.\n'
              '  * Convert an effect preview\'s format before its sink.\n'
              '  * A failed effect preview keeps its row and says so.\n'
              '  * Preroll gallery previews in opaque RGB and show when they are preparing.\n'
-             '  * Translate the stereo camera and use gallery names in effect errors.\n\n'
+             '  * Translate the stereo camera and use gallery names in effect errors.\n'
+             '  * A refused video start says why once and puts its action back after the change has reached every\n'
+             '    toolbar button, instead of toggling until QML\'s stack overflows (queue row 682).\n'
+             '  * Build against the published stereo-layer 1.24.0.\n\n'
              ' -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  ' + date + '\n\n' + p.read_text())
 PY
 cd source
-PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . 26.04.0-1+stereo3d2+lc1
+PYTHONPATH="$TOOLKIT" python3 -m lean.debian_prepare . 26.04.0-1+stereo3d3+lc1
 python3 "$TOOLKIT/repo/reproducible.py" normalize "$SOURCE_DATE_EPOCH" debian
 dpkg-buildpackage -us -uc -sa -j4
 cd "$OUT"
-PYTHONPATH="$TOOLKIT" python3 -m lean.release check-debs ./*26.04.0-1+stereo3d2+lc1*.deb
+PYTHONPATH="$TOOLKIT" python3 -m lean.release check-debs ./*26.04.0-1+stereo3d3+lc1*.deb
