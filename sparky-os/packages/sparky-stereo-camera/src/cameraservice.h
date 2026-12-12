@@ -67,6 +67,15 @@ QStringList restoreSessionMode(const CameraInfo &camera);
 // Whether a process other than this one, the PipeWire daemon and WirePlumber holds a descriptor of the device (/proc/PID/fd;
 // the person's own processes only)
 bool deviceHeld(const QString &v4l2Path);
+// Whether any process but this one holds a descriptor of the device, the PipeWire daemon and WirePlumber included: the session's
+// mode is set on a camera only when nothing has it open (row 682, continuation 9)
+bool deviceOpenAnywhere(const QString &v4l2Path);
+
+// The sentence for a camera whose frame PipeWire's converter left out (sparky.video.frame-dropped on its node), translated; empty
+// when there was none
+QString frameDroppedSentence(const CameraInfo &camera);
+// Keep that as a problem of the camera in the problems engine (once per camera; the camera's next apply clears it). Journal lines.
+QStringList keepFrameDropped(const CameraInfo &camera);
 
 // The page's lines for a camera in use: which program has it and at which mode, and, where that is not the camera's mode set on
 // this page, whether the program asked for a mode of its own, cannot take the camera's mode (and what it takes), or opened the

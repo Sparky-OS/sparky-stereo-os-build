@@ -64,9 +64,15 @@ void CameraKcm::refresh()
     QVariantList list;
     QString now;
     for (const CameraInfo &c : infos) {
+        // the programs using the camera, and a frame PipeWire's converter left out for it (row 682, continuation 9)
+        QStringList use = useLines(c);
+        const QString dropped = frameDroppedSentence(c);
+        if (!dropped.isEmpty()) {
+            use << dropped;
+        }
         list.append(QVariantMap{{QStringLiteral("name"), c.node.name}, {QStringLiteral("description"), c.node.description}, {QStringLiteral("isDefault"), c.node.isDefault},
                                 {QStringLiteral("api"), c.node.api}, {QStringLiteral("note"), c.note}, {QStringLiteral("nodeId"), c.node.id},
-                                {QStringLiteral("serial"), c.node.serial}, {QStringLiteral("use"), useLines(c).join(QLatin1Char('\n'))}});
+                                {QStringLiteral("serial"), c.node.serial}, {QStringLiteral("use"), use.join(QLatin1Char('\n'))}});
         if (c.node.isDefault) {
             now = c.node.name;
         }
@@ -333,6 +339,7 @@ void CameraKcm::load()
 
 void CameraKcm::save()
 {
+    QStringList saveErrors;
     if (!m_defaultChoice.isEmpty() && m_defaultChoice != m_defaultInStore) {
         const QString error = Sparky::Camera::setDefaultCamera(m_defaultChoice);
         if (!error.isEmpty()) {
@@ -357,14 +364,23 @@ void CameraKcm::save()
                     choice.hasMode = false;
                 }
             }
-            saveChoice(c.key, choice);
+            const QString e = saveChoice(c.key, choice);
+            if (!e.isEmpty() && !saveErrors.contains(e)) {
+                saveErrors << e;
+            }
         }
     }
+    const QString saveError = saveErrors.join(QLatin1Char('\n'));
+    const bool saveErrorChanged = saveError != m_saveError;
+    m_saveError = saveError;
     m_touched.clear();
     m_modeChosen.clear();
     m_modeDefault.clear();
     setNeedsSave(false);
     refresh();
+    if (saveErrorChanged) {
+        Q_EMIT camerasChanged(); // the page's error line (engineError)
+    }
 }
 
 void CameraKcm::defaults()

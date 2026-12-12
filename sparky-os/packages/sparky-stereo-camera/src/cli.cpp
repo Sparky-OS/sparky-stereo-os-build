@@ -88,9 +88,9 @@ QJsonObject controlJson(const Control &c)
 }
 
 // The saved choice of a camera: its settings that differ from their default, each taken while it is active (choiceFromDevice)
-void saveState(const CameraInfo &cam, V4l2Camera &dev, bool withMode)
+QString saveState(const CameraInfo &cam, V4l2Camera &dev, bool withMode)
 {
-    saveChoice(cam.key, choiceFromDevice(dev, loadChoice(cam.key), withMode));
+    return saveChoice(cam.key, choiceFromDevice(dev, loadChoice(cam.key), withMode));
 }
 
 void printReport(const ApplyReport &r)
@@ -158,11 +158,18 @@ int main(int argc, char **argv)
         QSet<QString> seen;
         QSet<QString> told;
         QSet<QString> streamed;
+        // a frame PipeWire's converter left out (sparky.video.frame-dropped on the camera's node): kept once per node and value
+        QSet<QString> droppedTold;
         // A program that opened the device itself (not through PipeWire) leaves its mode on the camera too. The kernel says when
         // a descriptor of the device is closed (inotify, IN_CLOSE_*): then, if the camera's node is not awake and no process holds
         // the device, the session's mode is set again (row 682, continuation 2). The unit's own opens are closes too: their
         // events are read and dropped right after its own work, so only another process's close is acted on.
         // A camera plugged in again has a new node; the watch follows it (CloseWatch, row 682, continuation 6).
+        // The node's state is read again at the close (row 682, continuation 9), not taken from the last pass: a program that
+        // ran between two passes left that pass's state behind, and a program that named a mode of its own left it to the next
+        // program by chance. PipeWire closes the device when its node is suspended, and when a node made without the video
+        // adapter loses its last link (its node stays idle until WirePlumber suspends it): the session's mode is set again as
+        // soon as no process holds the device, the PipeWire daemon included, and the node does not run.
         CloseWatch watch;
         const int closes = watch.fd();
         QHash<QString, CameraInfo> byPath; // the cameras of the last pass
@@ -175,9 +182,32 @@ int main(int argc, char **argv)
         };
         QObject::connect(&check, &QTimer::timeout, [&]() {
             const QSet<QString> paths = std::exchange(closed, {});
+            QList<CameraInfo> fresh;
+            bool listed = false;
             for (const QString &path : paths) {
-                const CameraInfo c = byPath.value(path);
-                if (c.key.isEmpty() || c.node.state == QLatin1String("idle") || c.node.state == QLatin1String("running") || deviceHeld(path)) {
+                if (byPath.value(path).key.isEmpty()) {
+                    continue;
+                }
+                if (!listed) {
+                    QString error;
+                    fresh = listCameras(&error);
+                    listed = true;
+                    if (!error.isEmpty()) {
+                        qWarning().noquote() << error;
+                    }
+                }
+                CameraInfo c;
+                for (const CameraInfo &f : std::as_const(fresh)) {
+                    if (f.node.v4l2Path == path) {
+                        c = f;
+                        break;
+                    }
+                }
+                // never while a program is linked to the camera's node, its link still being made included: PipeWire
+                // opens and closes the device for each enumeration while it negotiates a link, so a close and a node
+                // that does not run yet came between PipeWire's setting of the program's own mode and its buffers, and
+                // the session's mode set then replaced the program's (row 682, continuation 10)
+                if (c.key.isEmpty() || c.node.state == QLatin1String("running") || !c.node.users.isEmpty() || deviceOpenAnywhere(path)) {
                     continue; // PipeWire or another program still has it: never while a holder remains
                 }
                 for (const QString &l : restoreSessionMode(c)) {
@@ -198,7 +228,7 @@ int main(int argc, char **argv)
         } else {
             qWarning().noquote() << QStringLiteral("the device closes of programs that open a camera themselves are not watched: inotify: %1").arg(qt_error_string(watch.error()));
         }
-        auto pass = [&seen, &told, &streamed, &watch, &byPath, &drain]() {
+        auto pass = [&seen, &told, &streamed, &droppedTold, &watch, &byPath, &drain]() {
             QString error;
             const QList<CameraInfo> cams = listCameras(&error);
             if (!error.isEmpty()) {
@@ -214,9 +244,17 @@ int main(int argc, char **argv)
                 present.insert(sig);
                 if (c.node.state == QLatin1String("idle") || c.node.state == QLatin1String("running")) {
                     streamed.insert(sig);
-                } else if (c.node.state == QLatin1String("suspended") && streamed.remove(sig)) {
+                } else if (c.node.state == QLatin1String("suspended") && c.node.users.isEmpty() && streamed.remove(sig)) {
+                    // a suspended node with a program linked is a link still being made: the mode waits for the next pass
                     for (const QString &l : restoreSessionMode(c)) {
                         qInfo().noquote() << l;
+                    }
+                }
+                // once the camera's first apply has run (it clears a kept frame of an earlier node), never before it
+                if (seen.contains(sig) && !c.node.frameDropped.isEmpty() && !droppedTold.contains(sig + QLatin1Char('|') + c.node.frameDropped)) {
+                    droppedTold.insert(sig + QLatin1Char('|') + c.node.frameDropped);
+                    for (const QString &l : keepFrameDropped(c)) {
+                        qWarning().noquote() << l;
                     }
                 }
                 if (seen.contains(sig)) {
@@ -370,7 +408,10 @@ int main(int argc, char **argv)
             return fail(V4l2Camera::explain(r, cam.node.description));
         }
         if (save) {
-            saveState(cam, dev, true);
+            const QString e = saveState(cam, dev, true);
+            if (!e.isEmpty()) {
+                return fail(e);
+            }
         }
         return 0;
     }
@@ -417,7 +458,10 @@ int main(int argc, char **argv)
                 out << l << Qt::endl;
             }
             if (save) {
-                saveState(cam, dev, false);
+                const QString e = saveState(cam, dev, false);
+                if (!e.isEmpty()) {
+                    return fail(e);
+                }
             }
             return 0;
         }
@@ -426,10 +470,11 @@ int main(int argc, char **argv)
     if (verb == QLatin1String("reset")) {
         QStringList failed;
         const Result r = dev.resetControls(&failed);
-        if (save) {
-            saveState(cam, dev, false);
+        const QString e = save ? saveState(cam, dev, false) : QString();
+        if (!r.ok) {
+            return fail(V4l2Camera::explain(r, cam.node.description) + QLatin1Char(' ') + failed.join(QStringLiteral(", ")) + (e.isEmpty() ? QString() : QLatin1Char(' ') + e));
         }
-        return r.ok ? 0 : fail(V4l2Camera::explain(r, cam.node.description) + QLatin1Char(' ') + failed.join(QStringLiteral(", ")));
+        return e.isEmpty() ? 0 : fail(e);
     }
     if (verb == QLatin1String("packing")) {
         if (args.isEmpty()) {
@@ -452,12 +497,12 @@ int main(int argc, char **argv)
         }
         CameraChoice c = loadChoice(cam.key);
         c.packing = args.first() == QLatin1String("mono") ? QString() : args.first();
-        saveChoice(cam.key, c);
-        return 0;
+        const QString e = saveChoice(cam.key, c);
+        return e.isEmpty() ? 0 : fail(e);
     }
     if (verb == QLatin1String("save")) {
-        saveState(cam, dev, false);
-        return 0;
+        const QString e = saveState(cam, dev, false);
+        return e.isEmpty() ? 0 : fail(e);
     }
     return usage();
 }

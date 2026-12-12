@@ -9,7 +9,9 @@
 //     largest Motion-JPEG frame);
 //   - the same with both formats set, and after the inside port was given the follower's buffers of 12000000 bytes;
 //   - what reaches the outside port for a frame that fits its buffers (400000 bytes into buffers of 1000000) and for one
-//     that does not (2000000 bytes): the first must arrive whole; the second must not arrive cut.
+//     that does not (2000000 bytes): the first must arrive whole; the second must not arrive cut;
+//   - what the converter put on its node's properties after the frame it dropped (row 682, continuation 9:
+//     sparky.video.frame-dropped, which the video adapter passes on to the camera's node for the Camera page to say).
 // Build: cc -o converter-frame-size converter-frame-size.c $(pkg-config --cflags libspa-0.2) -ldl
 // Usage: converter-frame-size /path/to/libspa-videoconvert.so
 #include <dlfcn.h>
@@ -36,6 +38,18 @@
 SPA_LOG_IMPL(default_log);
 
 static struct spa_loop loop;
+static char told[160];
+
+// the node's info as the video adapter's listener receives it: the converter's own properties
+static void node_info(void *data, const struct spa_node_info *info)
+{
+    const char *v;
+    if ((info->change_mask & SPA_NODE_CHANGE_MASK_PROPS) && info->props != NULL &&
+        (v = spa_dict_lookup(info->props, "sparky.video.frame-dropped")) != NULL)
+        snprintf(told, sizeof(told), "%s", v);
+}
+
+static const struct spa_node_events node_events = { SPA_VERSION_NODE_EVENTS, .info = node_info };
 
 // the converter sets its ports' io areas through its data loop (spa_loop_locked): run each call at once, on this thread
 static int loop_invoke(void *object, spa_invoke_func_t func, uint32_t seq, const void *data, size_t size, bool block,
@@ -152,6 +166,11 @@ int main(int argc, char *argv[])
         return 2;
     }
     node = iface;
+    {
+        static struct spa_hook listener;
+        spa_zero(listener);
+        spa_node_add_listener(node, &listener, &node_events, NULL);
+    }
     param = spa_pod_builder_add_object(&b, SPA_TYPE_OBJECT_ParamPortConfig, SPA_PARAM_PortConfig,
                                        SPA_PARAM_PORT_CONFIG_direction, SPA_POD_Id(SPA_DIRECTION_OUTPUT),
                                        SPA_PARAM_PORT_CONFIG_mode, SPA_POD_Id(SPA_PARAM_PORT_CONFIG_MODE_convert));
@@ -227,6 +246,10 @@ int main(int argc, char *argv[])
         snprintf(large, sizeof(large), "not passed on (process %d, input %s)", res,
                  in_io.status == SPA_STATUS_NEED_DATA ? "taken" : "left");
     printf("frames: 400000 bytes into %u: %s; 2000000 bytes into %u: %s\n", OUT_SIZE, fits, OUT_SIZE, large);
+    if (told[0])
+        printf("node: sparky.video.frame-dropped = %s\n", told);
+    else
+        printf("node: no sparky.video.frame-dropped\n");
     spa_handle_clear(handle);
     return 0;
 }

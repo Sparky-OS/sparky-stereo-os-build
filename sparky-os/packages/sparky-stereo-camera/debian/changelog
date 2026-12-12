@@ -1,3 +1,32 @@
+sparky-stereo-camera (0.1.8) unstable; urgency=medium
+
+  * A camera stops streaming and closes when its last program ends (queue
+    row 682), as a camera made without PipeWire's video adapter does: the
+    WirePlumber hook makes the camera's node with PipeWire's own
+    node.suspend-on-idle (a rule's own value is kept). Through the adapter
+    the camera streamed for five seconds after its last program, until
+    WirePlumber's suspend. Its next program negotiates the camera again,
+    so it opens with the mode set on this page. Depends on PipeWire
+    +stereo3d11, with which a program linking to the suspended camera
+    negotiates at once and a program's own mode is not left to the next
+    program.
+  * The session's mode is set again as soon as the last program let go of
+    the camera: at a close of its device the unit reads the node's state
+    anew and acts when nothing holds the device, PipeWire included, and no
+    program is linked to the camera's node, a link still being made
+    included; a program that named a mode of its own no longer leaves it to
+    a program that starts within the next seconds.
+  * A picture PipeWire's converter left out because it was larger than its
+    buffer (sparky.video.frame-dropped on the camera's node, PipeWire
+    +stereo3d10 and later) is said on the page and kept by sparky-stereo-problems
+    until the camera is applied again. Ten languages.
+  * A choice that cannot be saved (a configuration folder the person cannot
+    write) is said by the page and by the command, which exits 1, instead
+    of being taken as saved.
+  * The 0.1.7 entry of this changelog gets the trailer it lacked.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 11 Dec 2026 19:30:00 +0000
+
 sparky-stereo-camera (0.1.7) unstable; urgency=medium
 
   * Make cameras through PipeWire's video adapter with its FFmpeg converter
@@ -15,6 +44,8 @@ sparky-stereo-camera (0.1.7) unstable; urgency=medium
     as WirePlumber names its monitor hooks: named otherwise, WirePlumber's
     own component rules ordered it both before and after the event source
     and WirePlumber did not start.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 11 Dec 2026 08:03:39 +0000
 
 sparky-stereo-camera (0.1.6) unstable; urgency=medium
 

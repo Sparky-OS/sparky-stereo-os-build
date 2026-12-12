@@ -7,4 +7,4 @@ override_dh_auto_configure:
 
 override_dh_auto_install:
 	dh_auto_install
-	sparky-stereo-problems catalog sparky-stereo-camera lang debian/sparky-stereo-camera/usr/lib/systemd/catalog --subject LOCAL1=LOCAL2,LOCAL3,LOCAL4
+	sparky-stereo-problems catalog sparky-stereo-camera lang debian/sparky-stereo-camera/usr/lib/systemd/catalog --subject LOCAL1=LOCAL2,LOCAL3,LOCAL4,LOCAL5

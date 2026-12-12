@@ -18,12 +18,14 @@ def sentence(msgid, index, tail=""):
     return text + tail
 
 
-M = ["%1: the saved size and format were not applied. ", "%1: the saved value of %2 was not applied. ", "%1: the camera no longer lists the control %2."]
+M = ["%1: the saved size and format were not applied. ", "%1: the saved value of %2 was not applied. ", "%1: the camera no longer lists the control %2.",
+     "%1: the camera sent a picture larger than expected, and it was left out."]
 for index, lang in enumerate(["en"] + LANGS):
     i = index - 1
     title = plugin["Name"] if lang == "en" else plugin.get("Name[%s]" % lang)
     l2 = sentence(M[0], i) + "%s"
     l3 = sentence(M[1], i) + "%s"
     l4 = sentence(M[2], i)
-    (out / lang).write_text('LOCAL1="%s"\nLOCAL2="%s"\nLOCAL3="%s"\nLOCAL4="%s"\n' % (title, l2.replace('"', '\\"'), l3.replace('"', '\\"'), l4.replace('"', '\\"')), encoding="utf-8")
+    l5 = sentence(M[3], i)
+    (out / lang).write_text('LOCAL1="%s"\nLOCAL2="%s"\nLOCAL3="%s"\nLOCAL4="%s"\nLOCAL5="%s"\n' % (title, l2.replace('"', '\\"'), l3.replace('"', '\\"'), l4.replace('"', '\\"'), l5.replace('"', '\\"')), encoding="utf-8")
 print("ok", len(LANGS) + 1, "files")

@@ -47,12 +47,24 @@ Description: FFmpeg video converter: the held mode first, passed through when a 
  the real-driver rig an image/jpeg client of a camera held at MJPG
  2592x1944 gets buffers of 10077696 bytes (5038848 with the first form of
  this change, which sized them only once both formats were set).
+ .
+ In convert mode a port whose format is cleared clears its side's format
+ too, as a new converter starts. The video adapter's Suspend clears its
+ follower and the converter's inside port; the side's kept format was then
+ offered first as the outside port's "peer format", ahead of the held mode,
+ so after a program that named its own mode (YUY2 640x480) the next program
+ that asked for none got that mode; and taken by setup_convert as the
+ inside side's format, so a next program taking the held compressed mode
+ got a converter set up between that mode and the old one, and PipeWire's
+ data loop crashed. Measured on the real-driver rig's quick-restart rows
+ (continuation 10). Upstream's converter keeps a cleared side's format in
+ 1.6.12 and on master; dsp and control modes keep their fixed formats.
 Author: Daniel Campos Ramos
 Forwarded: no
-Last-Update: 2026-12-11
+Last-Update: 2026-12-12
 ---
 diff --git a/spa/plugins/videoconvert/videoconvert-ffmpeg.c b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
-index 42e9894..e95e5f4 100644
+index 42e9894..696dd5e 100644
 --- a/spa/plugins/videoconvert/videoconvert-ffmpeg.c
 +++ b/spa/plugins/videoconvert/videoconvert-ffmpeg.c
 @@ -174,6 +174,8 @@ struct impl {
@@ -210,15 +222,25 @@ index 42e9894..e95e5f4 100644
  	if (other->n_buffers > 0) {
  		min = other->n_buffers;
  	} else {
-@@ -1862,6 +1943,7 @@ static int port_set_format(void *object,
+@@ -1860,8 +1941,17 @@ static int port_set_format(void *object,
+ 
+ 	if (format == NULL) {
  		port->have_format = false;
++		/* in convert mode the side forgets the format with its one port, as a new converter
++		 * starts: the format kept from before was offered first as the other port's "peer
++		 * format" and taken by setup_convert as this side's, so the video adapter's Suspend
++		 * (it clears its follower and this inside port) left a camera's previous program's
++		 * mode to the next program, and a next program taking another mode got a converter set
++		 * up between that mode and the old one */
++		if (this->dir[direction].mode == SPA_PARAM_PORT_CONFIG_MODE_convert)
++			this->dir[direction].have_format = false;
  		this->setup = false;
  		this->fmt_passthrough = false;
 +		this->copy_compressed = false;
  		clear_buffers(this, port);
  	} else {
  		struct dir *dir = &this->dir[direction];
-@@ -1957,8 +2039,17 @@ static int port_set_format(void *object,
+@@ -1957,8 +2047,17 @@ static int port_set_format(void *object,
  			dir->format = info;
  			dir->have_format = true;
  			if (odir->have_format) {
@@ -238,7 +260,7 @@ index 42e9894..e95e5f4 100644
  			}
  		}
  		port->format = info;
-@@ -2033,11 +2124,28 @@ static int port_set_peer_enum_format(void *object,
+@@ -2033,11 +2132,28 @@ static int port_set_peer_enum_format(void *object,
  			}
  		}
  		port->peer_formats = calloc(count, sizeof(struct spa_pod *));
@@ -268,7 +290,7 @@ index 42e9894..e95e5f4 100644
  				    media_type != SPA_MEDIA_TYPE_video ||
  				    media_subtype != subtypes[i])
  					continue;
-@@ -2341,6 +2449,35 @@ static int impl_node_process(void *object)
+@@ -2341,6 +2457,35 @@ static int impl_node_process(void *object)
  			dbuf->buf->datas[0].chunk, sbuf->buf->datas[0].chunk->size,
  			sbuf->id, dbuf->id);
  

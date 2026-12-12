@@ -12,23 +12,63 @@ Description: video adapter: read the follower's formats again before a negotiati
  again announces new formats on its outside port, and the next enumeration
  read them again without end (measured: PipeWire took 11 s of processor time
  in 40 s and no client linked).
+ .
+ The whole list is read again only when the follower's first format
+ changed (a camera's held mode, read without asking the device) or the
+ follower announced new formats. Reading it before every enumeration
+ from the start (continuation 9's form) stalled a link to a suspended
+ camera node for seconds: a link's format search enumerates this port
+ from the start once for every format of its peer until one matches
+ (link_find_format), and each read opened the device nine times and
+ asked it once per mode (a UVC probe). Measured on the real-driver rig
+ (uvcvideo on the UVC gadget) with PipeWire's debug log: Kamoso's
+ viewfinder links tried 408 of its formats and its video links 818, the
+ list was read 407 and 817 times, and the link stayed "negotiating" for
+ 3.8 to 10.9 s, the daemon's main loop doing nothing else; now 0 reads
+ and 0.03 to 0.08 s, and the device answered 627 probes in the boot
+ instead of 90132.
+ .
+ Upstream master avoids repeated device queries during one negotiation
+ in the core instead, for every link (7f8ea8986, 20e81171b, a08117400,
+ 628e9fc31, db6b33ebb and f386ad2c8, with a351c8040 and 7619842af: a
+ per-negotiation cache of each port's formats, the device kept open
+ between ParamBegin and ParamEnd); none of them is in the 1.6 branch.
 Author: Daniel Campos Ramos
 Forwarded: no
-Last-Update: 2026-12-11
+Last-Update: 2026-12-12
 ---
 diff --git a/spa/plugins/videoconvert/videoadapter.c b/spa/plugins/videoconvert/videoadapter.c
-index 071c5e7..61fe909 100644
+index 071c5e7..4118385 100644
 --- a/spa/plugins/videoconvert/videoadapter.c
 +++ b/spa/plugins/videoconvert/videoadapter.c
-@@ -98,6 +98,7 @@ struct impl {
+@@ -98,6 +98,8 @@ struct impl {
  	unsigned int have_rate_match:1;
  	unsigned int have_format:1;
  	unsigned int recheck_format:1;
 +	struct spa_pod *last_peer_formats;	/* the follower formats last given to the converter */
++	struct spa_pod *last_first_format;	/* the first of them as the follower gave it: a camera's held mode */
  	unsigned int started:1;
  	unsigned int ready:1;
  	unsigned int async:1;
-@@ -964,9 +965,21 @@ static int update_param_peer_formats(struct impl *impl)
+@@ -935,6 +937,8 @@ static int update_param_peer_formats(struct impl *impl)
+ 
+ 	spa_pod_dynamic_builder_init(&b, buffer, sizeof(buffer), 4096);
+ 	spa_pod_builder_push_struct(&b.b, &f);
++	free(impl->last_first_format);
++	impl->last_first_format = NULL;
+ 	while (true) {
+ 		res = node_port_enum_params_sync(impl, impl->follower,
+ 					impl->direction, 0,
+@@ -942,6 +946,8 @@ static int update_param_peer_formats(struct impl *impl)
+ 					NULL, &param, &b.b);
+ 		if (res != 1)
+ 			break;
++		if (impl->last_first_format == NULL)
++			impl->last_first_format = spa_pod_copy(param);
+ 	}
+ 	param = spa_pod_builder_pop(&b.b, &f);
+ 
+@@ -964,9 +970,21 @@ static int update_param_peer_formats(struct impl *impl)
  
  	spa_debug_log_pod(impl->log, SPA_LOG_LEVEL_DEBUG, 0, NULL, param);
  
@@ -51,15 +91,48 @@ index 071c5e7..61fe909 100644
  
  	free(str);
  	impl->recheck_format = false;
-@@ -1705,6 +1718,15 @@ impl_node_port_enum_params(void *object, int seq,
+@@ -976,6 +994,28 @@ static int update_param_peer_formats(struct impl *impl)
+ 	return 0;
+ }
+ 
++/* whether the follower still gives first the format it gave first at the last read of its formats: one step of its
++ * enumeration instead of all of it (a camera's first format is the mode it holds, read without asking the device; its
++ * whole list asks the device once for every mode), so the converter's list is still the device's */
++static bool follower_first_format_unchanged(struct impl *impl)
++{
++	uint8_t buffer[4096];
++	struct spa_pod_builder b = SPA_POD_BUILDER_INIT(buffer, sizeof(buffer));
++	struct spa_pod *param;
++	uint32_t state = 0;
++	bool same;
++
++	if (impl->last_first_format == NULL)
++		return false;
++	if (node_port_enum_params_sync(impl, impl->follower, impl->direction, 0,
++				SPA_PARAM_EnumFormat, &state, NULL, &param, &b) != 1)
++		return false;
++	same = SPA_POD_SIZE(param) == SPA_POD_SIZE(impl->last_first_format) &&
++		memcmp(param, impl->last_first_format, SPA_POD_SIZE(param)) == 0;
++	spa_log_debug(impl->log, "%p: the follower's first format %s", impl, same ? "unchanged" : "changed");
++	return same;
++}
++
+ 
+ static struct spa_pod *merge_objects(struct impl *this, struct spa_pod_builder *b, uint32_t id,
+ 			struct spa_pod_object *o1, struct spa_pod_object *o2)
+@@ -1705,6 +1745,19 @@ impl_node_port_enum_params(void *object, int seq,
  
  	spa_log_debug(this->log, "%p: %d %u %u %u", this, seq, id, start, num);
  
 +	/* before a peer negotiates the converter's outside port, read the
 +	 * follower's formats again as the device offers them now (a camera offers the mode it
-+	 * holds first), not as they were when the node was made */
++	 * holds first), not as they were when the node was made; only when its first format
++	 * changed, or the follower announced new ones: a link's negotiation enumerates this port
++	 * from the start once for every format of its peer, and reading a camera's whole list
++	 * asks the device once for every mode */
 +	if (id == SPA_PARAM_EnumFormat && start == 0 && direction == this->direction &&
-+	    this->convert != NULL && this->target == this->convert && !this->have_format) {
++	    this->convert != NULL && this->target == this->convert && !this->have_format &&
++	    (this->recheck_format || !follower_first_format_unchanged(this))) {
 +		this->recheck_format = true;
 +		update_param_peer_formats(this);
 +	}
@@ -67,12 +140,14 @@ index 071c5e7..61fe909 100644
  	return spa_node_port_enum_params(this->target, seq, direction, port_id, id,
  				start, num, filter);
  }
-@@ -1975,6 +1997,8 @@ static int impl_clear(struct spa_handle *handle)
+@@ -1975,6 +2028,10 @@ static int impl_clear(struct spa_handle *handle)
  		spa_plugin_loader_unload(this->ploader, this->hnd_convert);
  		free(this->convertname);
  	}
 +	free(this->last_peer_formats);
 +	this->last_peer_formats = NULL;
++	free(this->last_first_format);
++	this->last_first_format = NULL;
  
  	clear_buffers(this);
  	return 0;
