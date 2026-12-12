@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sparky Stereo OS: builds plasma-union 6.8.80~git20261022.2163195c-0+stereo3d1+lc1 (kde-style-union) from Union master
+# Sparky Stereo OS: builds plasma-union 6.8.80~git20261022.2163195c-0+stereo3d2+lc1 (kde-style-union) from Union master
 # 2163195c with Debian's plasma-union packaging and the depth commits, through Lean Code.
 # Created by Daniel Ramos (Capitain Jack) 2026/10/23
 # Copyright 2026 under the GNU GPL3 License
@@ -8,7 +8,7 @@
 # then the build with its tests and the link and start gate. Candidates stay in WORK.
 # Usage: build.sh WORK PREVIOUS_DIR CLONE [STAGED]   (PREVIOUS_DIR: earlier builds for the link gate, empty for the first
 #   one; CLONE: a clone of Union holding 2163195c; STAGED: a folder with the libstereo-declare1 and libstereo-declare-dev
-#   1.5.0 .deb files when they are not in the local repository yet)
+#   1.10.0 or later .deb files when they are not in the local repository yet)
 # UNION_CONTROL=1 builds the same source without the depth patches, as 6.8.80~git20261022.2163195c-0+control1, for the
 #   proof rig's 2D and negative controls only; it is never published.
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
