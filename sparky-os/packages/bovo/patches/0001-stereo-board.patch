@@ -1,0 +1,94 @@
+Description: Keep the move markers with the marks above the themed grid
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/gui/mainwindow.cc
++++ b/src/gui/mainwindow.cc
+@@ -35,6 +35,7 @@
+ #include <KConfig>
+ #include <KConfigGroup>
+ #include <KGameDifficulty>
++#include <KGameGraphicsViewRenderer>
+ #include <QStatusBar>
+ #include <KGameStandardAction>
+ #include <KSelectAction>
+@@ -88,6 +89,10 @@
+ 
+     m_view = new View(m_scene, m_theme.backgroundColor(), this);
+     setCentralWidget(m_view);
++    KGameGraphicsViewRenderer::attachBoard(m_view, {
++        [](const QGraphicsItem *) { return true; }, // marks, hint and move markers
++        [this](QPainter *p, const QRectF &bounds) { m_scene->drawBackground(p, bounds); },
++    });
+     m_view->show();
+     setupGUI();
+ 
+--- a/src/gui/scene.h
++++ b/src/gui/scene.h
+@@ -79,9 +79,12 @@
+ Q_SIGNALS:
+     void move(const Move &);
+ 
++public:
++    void drawBackground(QPainter *p, const QRectF &rect) override;
++
+ private:
+-    void drawBackground(QPainter *p, const QRectF &rect) override;
+-    void drawForeground(QPainter *p, const QRectF &rect) override;
++    class Markers;
++    void paintMarkers(QPainter *p, const QRectF &rect);
+     void mousePressEvent(QGraphicsSceneMouseEvent *) override;
+     void mouseMoveEvent(QGraphicsSceneMouseEvent *) override;
+     void killAnimations();
+--- a/src/gui/scene.cc
++++ b/src/gui/scene.cc
+@@ -44,6 +44,24 @@
+ 
+ namespace gui {
+ 
++// The hover, last move and winning line belong on top of the marks.
++class Scene::Markers final : public QGraphicsItem
++{
++public:
++    explicit Markers(Scene *board) : m_board(board) {
++        setAcceptedMouseButtons(Qt::NoButton);
++        setZValue(1);
++    }
++    QRectF boundingRect() const override { return m_board->sceneRect(); }
++    bool contains(const QPointF &) const override { return false; }
++    void paint(QPainter *p, const QStyleOptionGraphicsItem *, QWidget *) override {
++        m_board->paintMarkers(p, boundingRect());
++    }
++
++private:
++    Scene *const m_board;
++};
++
+ Scene::Scene(const Theme& theme, bool animation)
+   : m_activate(false), m_game(nullptr), m_curCellSize(10.0), m_player(No), m_animation(animation),
+   m_paintMarker(false), m_showLast(false) {
+@@ -131,6 +149,7 @@
+     connect(this, &Scene::move, m_game, &Game::move);
+ 
+     qDeleteAll(items()); //remove all marks
++    addItem(new Markers(this));
+     m_paintMarker = false;
+     m_showLast = false;
+     invalidate(0, 0, width(), height());
+@@ -190,7 +209,7 @@
+     m_renderer->render(p, QStringLiteral("grid"), tmpRect);
+ }
+ 
+-void Scene::drawForeground(QPainter *p, const QRectF& bounds) {
++void Scene::paintMarkers(QPainter *p, const QRectF& bounds) {
+     if (m_paintMarker) {
+         QRectF rect(cellTopLeft(m_col, m_row), QSizeF(m_curCellSize,
+                        m_curCellSize));
+@@ -385,6 +404,7 @@
+         removeItem(mark);
+         delete mark;
+     }
++    addItem(new Markers(this));
+     m_winningMoves = QList<Move>();
+     invalidate(0, 0, width(), height());
+     connect(m_game, &Game::boardChanged, this, &Scene::updateBoard);

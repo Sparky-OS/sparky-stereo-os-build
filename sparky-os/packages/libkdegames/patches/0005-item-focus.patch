@@ -1,0 +1,14 @@
+Description: Give the focus outline only to the scene item with keyboard focus
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/kgamegraphicsviewrenderer.cpp
++++ b/src/kgamegraphicsviewrenderer.cpp
+@@ -83,6 +83,7 @@
+         QStyleOptionGraphicsItem itemOption(option);
+         itemOption.exposedRect = item->boundingRect();
++        itemOption.state.setFlag(QStyle::State_HasFocus, item->hasFocus());
+         itemOption.state.setFlag(QStyle::State_Selected, item->isSelected());
+         itemOption.state.setFlag(QStyle::State_Enabled, item->isEnabled());
+         item->paint(&painter, &itemOption, view.viewport());
+         painter.restore();

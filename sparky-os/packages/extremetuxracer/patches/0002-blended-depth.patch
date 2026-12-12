@@ -1,0 +1,146 @@
+Description: Include the raised tracks and shadow in the parallel-camera fit
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+
+--- a/src/stereo.h
++++ b/src/stereo.h
+@@ -9,6 +9,9 @@
+ bool available();
+ void settings(bool &enabled, int &resolution);
+ extern bool repeat;
++// Only the extra centre depth pass may write blended geometry to depth.
++extern bool measuring;
++void skyDrawn();
+ void draw(const std::function<void()> &sky, const std::function<void()> &scene,
+           const std::function<void()> &hud);
+ }
+--- a/src/env.cpp
++++ b/src/env.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include "env.h"
+ #include "ogl.h"
++#include "stereo.h"
+ #include "textures.h"
+ #include "spx.h"
+ #include "view.h"
+@@ -198,6 +199,7 @@
+ 
+ void CEnvironment::DrawSkybox(const TVector3d& pos) const {
+ 	ScopedRenderMode rm(SKY);
++	Stereo::skyDrawn();
+ 
+ #if defined (OS_LINUX)
+ 	static const float aa = 0.0f;
+--- a/src/ogl.cpp
++++ b/src/ogl.cpp
+@@ -20,6 +20,7 @@
+ #endif
+ 
+ #include "ogl.h"
++#include "stereo.h"
+ #include "spx.h"
+ #include "winsys.h"
+ #include <GL/glu.h>
+@@ -362,7 +363,7 @@
+ #ifdef USE_STENCIL_BUFFER
+ 			glDisable(GL_CULL_FACE);
+ 			glEnable(GL_STENCIL_TEST);
+-			glDepthMask(GL_FALSE);
++			glDepthMask(Stereo::measuring ? GL_TRUE : GL_FALSE);
+ 
+ 			glStencilFunc(GL_EQUAL, 0, ~0U);
+ 			glStencilOp(GL_KEEP, GL_KEEP, GL_INCR);
+@@ -385,7 +386,12 @@
+ 			glEnable(GL_COLOR_MATERIAL);
+ 			glDisable(GL_TEXTURE_GEN_S);
+ 			glDisable(GL_TEXTURE_GEN_T);
+-			glDepthMask(GL_FALSE);
++			glDepthMask(Stereo::measuring ? GL_TRUE : GL_FALSE);
++			if (Stereo::measuring) {
++				// A transparent texel contributes no track to the picture.
++				glEnable(GL_ALPHA_TEST);
++				glAlphaFunc(GL_GREATER, 0.0f);
++			}
+ 			glShadeModel(GL_SMOOTH);
+ 			glDepthFunc(GL_LEQUAL);
+ 			break;
+--- a/src/stereo.cpp
++++ b/src/stereo.cpp
+@@ -35,6 +35,12 @@
+ static KScreen::ConfigPtr config;
+ static bool warned, presented, pending;
+ bool repeat;
++bool measuring;
++static bool skyVisible;
++
++void skyDrawn() {
++	skyVisible = true;
++}
+ 
+ struct Labels {
+ 	const char *locale, *enable, *resolution, *display, *unavailable, *failed;
+@@ -253,25 +259,53 @@
+ 	GLdouble p[16], view[16];
+ 	glGetDoublev(GL_PROJECTION_MATRIX, p);
+ 	glGetDoublev(GL_MODELVIEW_MATRIX, view);
++	// The ordinary depth includes the snow behind translucent tracks.
++	// Keep its far endpoint. A second centre pass can then include the
++	// raised track and stencil shadow without losing what shows through.
++	static std::vector<float> depth;
++	depth.resize(size_t(pair.w) * pair.h);
++	float nearest = 1, farthest = 0;
++	auto sample = [&] {
++		glReadPixels(0, 0, pair.w, pair.h, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
++		if (glGetError() != GL_NO_ERROR) return false;
++		for (float z : depth) {
++			if (z == 1) continue; // clear, not a finite surface
++			nearest = std::min(nearest, z);
++			farthest = std::max(farthest, z);
++		}
++		return true;
++	};
++	skyVisible = false;
+ 	sky();
+ 	scene();
+-	static std::vector<float> depth;
+-	depth.resize(size_t(pair.w) * pair.h);
+-	glReadPixels(0, 0, pair.w, pair.h, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
+-	if (glGetError() != GL_NO_ERROR) {
++	if (!sample()) {
+ 		hud();
+ 		return unavailable("cannot read scene depth");
+ 	}
+-	// A clear pixel is sky at infinity. Inverse distance is affine in
+-	// window depth. Fit both endpoints, letting the screen plane move.
+-	auto bounds = std::minmax_element(depth.begin(), depth.end());
+-	auto invZ = [&](double z) { return z >= 1 ? 0.0 : (2*z - 1 + p[10]) / p[14]; };
+-	double nearInv = invZ(*bounds.first), farInv = invZ(*bounds.second);
++
++	repeat = true;
++	ClearRenderContext();
++	glMatrixMode(GL_MODELVIEW);
++	glLoadMatrixd(view);
++	ResetRenderMode();
++	measuring = true;
++	scene();
++	measuring = false;
++	ResetRenderMode();
++	if (!sample()) {
++		repeat = false;
++		hud();
++		return unavailable("cannot read blended scene depth");
++	}
++
++	// The sky contributes infinity even through the translucent fog plane.
++	auto invZ = [&](double z) { return (2*z - 1 + p[10]) / p[14]; };
++	double nearInv = nearest < 1 ? invZ(nearest) : 0;
++	double farInv = skyVisible || nearest == 1 ? 0 : invZ(farthest);
+ 	double f = pair.w * p[0] / 2;
+ 	double span = nearInv - farInv;
+ 	double separation = span > 0 ? (limits.sunk + limits.popped) / (f * span) : 0;
+ 	double planeInv = separation > 0 ? farInv + limits.sunk / (f * separation) : 0;
+-	repeat = true;
+ 	for (int side : {-1, 1}) {
+ 		ClearRenderContext();
+ 		double offset = side * separation / 2;
