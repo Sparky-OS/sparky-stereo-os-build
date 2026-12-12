@@ -47,6 +47,8 @@ control.write_text(data.replace(pivot, pivot + """
                wayland-protocols,"""))
 PY
 else
+    grep -Fxq 'Recommends: khelpcenter,' debian/control
+    sed -i '/^Recommends: khelpcenter,$/i Depends: kscreen, libkf6kcmutils-bin,' debian/control
     grep -Fq 'libkdegames6-dev (>= 4:6.0.0~)' debian/control
     sed -i 's/libkdegames6-dev (>= 4:6.0.0~)/libkdegames6-dev (>= 4:26.08.3-1+stereo3d3+lc1)/' debian/control
 fi
