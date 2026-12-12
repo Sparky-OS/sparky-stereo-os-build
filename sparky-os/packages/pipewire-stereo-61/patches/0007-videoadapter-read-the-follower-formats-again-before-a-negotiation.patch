@@ -32,7 +32,8 @@ Description: video adapter: read the follower's formats again before a negotiati
  in the core instead, for every link (7f8ea8986, 20e81171b, a08117400,
  628e9fc31, db6b33ebb and f386ad2c8, with a351c8040 and 7619842af: a
  per-negotiation cache of each port's formats, the device kept open
- between ParamBegin and ParamEnd); none of them is in the 1.6 branch.Author: Daniel Campos Ramos
+ between ParamBegin and ParamEnd); none of them is in the 1.6 branch.
+Author: Daniel Campos Ramos
 Forwarded: no
 Last-Update: 2026-12-12
 ---
