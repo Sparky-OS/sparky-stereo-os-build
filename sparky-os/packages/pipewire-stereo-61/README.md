@@ -170,3 +170,10 @@ routes results the same way; nothing filed there yet.
   `pw-plugin-build.sh`, or from the packages: +stereo3d6's videoconvert plugin is the stock one for the frame size check).
 - The Camera page 0.1.7 makes cameras through the adapter with this converter; the rows are the real-driver rig's
   (skill stereo-proof-rig, uvc-gadget-guest).
+
+## pipewiresrc's needless stream restart (+stereo3d12, patch 0010)
+
+Upstream's 97699d70 by Viorel Cernateanu, carried unchanged: at a reconfigure while the stream runs, pipewiresrc compared its fixed caps with the peer's first structure, which still holds ranges, so it disconnected the stream and connected it again with the format it already had.
+In the edition that restart met Kamoso's own pipeline restart after its first frame: the change to NULL deactivated the stream just connected again, its link to the camera never negotiated (`in_active:0` in PipeWire's link log), and `wait_negotiated()` in the streaming thread, which no unlock ends, held the change to NULL and Kamoso's window for pipewiresrc's 30 s timeout.
+Measured with the rig's `kamosorepeat` row (queue row 682, continuation 11): `negotiation failed after 30.0 s` in GStreamer's pipewiresrc log at most Kamoso starts after the first ones of a boot, on the published set and through the video adapter alike.
+The remaining case, a pipeline set to NULL while pipewiresrc negotiates its very first connect, still waits for the timeout; upstream's master has no change for it.
