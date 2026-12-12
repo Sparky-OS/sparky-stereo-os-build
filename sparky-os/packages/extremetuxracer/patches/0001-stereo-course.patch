@@ -1,0 +1,856 @@
+Description: Fit parallel cameras to the visible course and keep the instruments at screen depth
+Author: Daniel Campos Ramos
+Forwarded: not-needed
+
+--- a/configure.ac
++++ b/configure.ac
+@@ -16,6 +16,9 @@
+ 
+ # Checks for programs.
+ AC_PROG_CXX
++PKG_CHECK_MODULES([STEREO], [stereo-declare >= 1.12.2 x11 gl glx Qt6Widgets KF6Screen])
++LIBS="$LIBS $STEREO_LIBS"
++CXXFLAGS="$CXXFLAGS $STEREO_CFLAGS -fPIC -DQT_NO_KEYWORDS"
+ AC_PROG_CC
+ 
+ AC_SYS_LARGEFILE
+@@ -111,7 +114,7 @@
+ CPPFLAGS="${CPPFLAGS} -DETR_DATA_DIR=\\\"$datadir\\\""
+ 
+ # Request c++17 compatibility
+-CXXFLAGS="${CXXFLAGS} -std=c++17"
++CXXFLAGS="${CXXFLAGS} -std=c++20"
+ 
+ AC_CONFIG_FILES([
+         Makefile
+--- a/src/Makefile.am
++++ b/src/Makefile.am
+@@ -38,7 +38,7 @@
+ 	score.cpp	\
+ 	splash_screen.cpp \
+ 	spx.cpp		\
+-	states.cpp	\
++	stereo.cpp stereo.h states.cpp	\
+ 	textures.cpp	\
+ 	tool_char.cpp	\
+ 	tool_frame.cpp	\
+--- a/src/config_screen.cpp
++++ b/src/config_screen.cpp
+@@ -44,6 +44,7 @@
+ #include "translation.h"
+ #include "particles.h"
+ #include "audio.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "gui.h"
+ #include "font.h"
+@@ -61,8 +62,17 @@
+ static TWidget* textbuttons[2];
+ static TLabel* descriptions[5];
+ 
++static TWidget *threeD;
++static bool enabled;
++
++static void editDepth() {
++	int size = resolution->GetValue();
++	Stereo::settings(enabled, size);
++	resolution->SetValue(size);
++}
++
+ void SetConfig() {
+-	if (mus_vol->GetValue() != param.music_volume ||
++	if (enabled != param.stereo || mus_vol->GetValue() != param.music_volume ||
+ 	        sound_vol->GetValue() != param.sound_volume ||
+ 	        language->GetValue() != param.language ||
+ 	        resolution->GetValue() != param.res_type ||
+@@ -79,6 +89,7 @@
+ 
+ 		// the followind config params don't require a new VideoMode
+ 		// they only must stored in the param structure (and saved)
++		param.stereo = enabled;
+ 		param.music_volume = mus_vol->GetValue();
+ 		Music.SetVolume(param.music_volume);
+ 		param.sound_volume = sound_vol->GetValue();
+@@ -104,7 +115,8 @@
+ 			State::manager.RequestEnterState(*State::manager.PreviousState());
+ 			break;
+ 		case sf::Keyboard::Key::Enter:
+-			if (textbuttons[0]->focussed())
++			if (threeD && threeD->focussed()) editDepth();
++			else if (textbuttons[0]->focussed())
+ 				State::manager.RequestEnterState(*State::manager.PreviousState());
+ 			else if (textbuttons[1]->focussed())
+ 				SetConfig();
+@@ -119,7 +131,8 @@
+ 	if (state == 1) {
+ 		TWidget* focussed = ClickGUI(x, y);
+ 
+-		if (focussed == textbuttons[0])
++		if (threeD && focussed == threeD) editDepth();
++		else if (focussed == textbuttons[0])
+ 			State::manager.RequestEnterState(*State::manager.PreviousState());
+ 		else if (focussed == textbuttons[1])
+ 			SetConfig();
+@@ -166,6 +179,9 @@
+ 	float len = FT.GetTextWidth(Trans.Text(8));
+ 	textbuttons[1] = AddTextButton(Trans.Text(15), area.right-len-50, AutoYPosN(80), siz);
+ 
++	enabled = param.stereo;
++	threeD = Stereo::available() ? AddTextButton("3D", area.left + framewidth/2 - siz, AutoYPosN(80), siz) : nullptr;
++
+ 	columnAnchor = 0;
+ 	for (int i = 0; i < 5; i++) {
+ 		descriptions[i] = AddLabel(Trans.Text(32 + i), area.left, area.top + dd*(i + 1), colWhite);
+--- a/src/course_render.cpp
++++ b/src/course_render.cpp
+@@ -22,6 +22,7 @@
+ #include "textures.h"
+ #include "course_render.h"
+ #include "course.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "quadtree.h"
+ #include "particles.h"
+@@ -45,7 +46,7 @@
+ 	glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+ 	set_material(colWhite, colBlack, 1.0);
+ 	const CControl *ctrl = g_game.player->ctrl;
+-	UpdateQuadtree(ctrl->viewpos, param.course_detail_level);
++	if (!Stereo::repeat) UpdateQuadtree(ctrl->viewpos, param.course_detail_level);
+ 	RenderQuadtree();
+ }
+ 
+--- a/src/game_config.cpp
++++ b/src/game_config.cpp
+@@ -39,6 +39,7 @@
+ #include <etr_config.h>
+ #endif
+ 
++#include "stereo.h"
+ #include "game_config.h"
+ #include "spx.h"
+ #include "translation.h"
+@@ -56,6 +57,7 @@
+ 	}
+ 
+ 	for (CSPList::const_iterator line = list.cbegin(); line != list.cend(); ++line) {
++		param.stereo = SPBoolN(*line, "stereo", true);
+ 		param.fullscreen = SPBoolN(*line, "fullscreen", false);
+ 		param.res_type = SPIntN(*line, "res_type", 0);
+ 		param.perf_level = SPIntN(*line, "detail_level", 3);
+@@ -140,6 +142,7 @@
+ 
+ 	AddComment(liste, "Full-screen mode [0...1]");
+ 	AddItem(liste, "fullscreen", param.fullscreen);
++	AddItem(liste, "stereo", param.stereo);
+ 	liste.Add();
+ 
+ 	AddComment(liste, "Screen resolution [0...9]");
+--- a/src/game_config.h
++++ b/src/game_config.h
+@@ -60,6 +60,7 @@
+ 	bool	ice_cursor;
+ 	bool	full_skybox;
+ 	bool	use_quad_scale;			// scaling type for menus
++	bool stereo = true;
+ 	bool	fullscreen;
+ 
+ 	std::string	menu_music;
+--- a/src/game_over.cpp
++++ b/src/game_over.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include "game_over.h"
+ #include "audio.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "view.h"
+ #include "course_render.h"
+@@ -192,27 +193,30 @@
+ 	if (final_frame != nullptr) final_frame->Update(time_step);
+ 
+ 	SetupViewFrustum(ctrl);
+-	Env.DrawSkybox(ctrl->viewpos);
+-	Env.DrawFog();
+-	Env.SetupLight();
+-
+-	RenderCourse();
+-	DrawTrackmarks();
+-	DrawTrees();
+-
+-	UpdateWind(time_step);
+-	UpdateSnow(time_step, ctrl);
+-	DrawSnow(ctrl);
+-
+-	g_game.character->shape->Draw();
+-
+-	{
+-		ScopedRenderMode rm(GUI);
+-		if (final_frame != nullptr) {
+-			if (!final_frame->active) GameOverMessage(ctrl);
+-		} else GameOverMessage(ctrl);
+-	}
+-	DrawHud(ctrl);
++	Stereo::draw([&] {
++		Env.DrawSkybox(ctrl->viewpos);
++	}, [&] {
++		Env.DrawFog();
++		Env.SetupLight();
++
++		RenderCourse();
++		DrawTrackmarks();
++		DrawTrees();
++
++		if (!Stereo::repeat) UpdateWind(time_step);
++		if (!Stereo::repeat) UpdateSnow(time_step, ctrl);
++		DrawSnow(ctrl);
++
++		g_game.character->shape->Draw();
++	}, [&] {
++		{
++			ScopedRenderMode rm(GUI);
++			if (final_frame != nullptr) {
++				if (!final_frame->active) GameOverMessage(ctrl);
++			} else GameOverMessage(ctrl);
++		}
++		DrawHud(ctrl);
++	});
+ 	Reshape(width, height);
+ 	Winsys.SwapBuffers();
+ }
+--- a/src/hud.cpp
++++ b/src/hud.cpp
+@@ -20,6 +20,7 @@
+ #endif
+ 
+ #include "hud.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "textures.h"
+ #include "spx.h"
+@@ -301,11 +302,11 @@
+ 	if (!param.display_fps)
+ 		return;
+ 
+-	if (numFrames >= maxFrames) {
++	if (!Stereo::repeat && numFrames >= maxFrames) {
+ 		averagefps = 1 / sumTime * maxFrames;
+ 		numFrames = 0;
+ 		sumTime = 0;
+-	} else {
++	} else if (!Stereo::repeat) {
+ 		sumTime += g_game.time_step;
+ 		numFrames++;
+ 	}
+--- a/src/intro.cpp
++++ b/src/intro.cpp
+@@ -22,6 +22,7 @@
+ #include "intro.h"
+ #include "audio.h"
+ #include "course_render.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "view.h"
+ #include "env.h"
+@@ -106,21 +107,23 @@
+ 
+ 	update_view(ctrl, time_step);
+ 	SetupViewFrustum(ctrl);
++	Stereo::draw([&] {
++		Env.DrawSkybox(ctrl->viewpos);
++	}, [&] {
++		Env.DrawFog();
++		Env.SetupLight();
++		RenderCourse();
++		DrawTrackmarks();
++		DrawTrees();
+ 
+-	Env.DrawSkybox(ctrl->viewpos);
++		if (!Stereo::repeat) UpdateWind(time_step);
++		if (!Stereo::repeat) UpdateSnow(time_step, ctrl);
++		DrawSnow(ctrl);
+ 
+-	Env.DrawFog();
+-	Env.SetupLight();
+-	RenderCourse();
+-	DrawTrackmarks();
+-	DrawTrees();
+-
+-	UpdateWind(time_step);
+-	UpdateSnow(time_step, ctrl);
+-	DrawSnow(ctrl);
+-
+-	g_game.character->shape->Draw();
+-	DrawHud(ctrl);
++		g_game.character->shape->Draw();
++	}, [&] {
++		DrawHud(ctrl);
++	});
+ 
+ 	Reshape(width, height);
+ 	Winsys.SwapBuffers();
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include "bh.h"
+ #include "textures.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "splash_screen.h"
+ #include "audio.h"
+@@ -69,6 +70,7 @@
+ 	InitConfig();
+ 	InitGame(argc, argv);
+ 	Winsys.Init();
++	Stereo::init(argc, argv);
+ 	InitOpenglExtensions();
+ 
+ 	// For checking the joystick and the OpgenGL version (the info is written on the console):
+--- a/src/paused.cpp
++++ b/src/paused.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include "paused.h"
+ #include "audio.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "view.h"
+ #include "course_render.h"
+@@ -80,20 +81,22 @@
+ 	Env.SetupFog();
+ 	update_view(ctrl, 0);
+ 	SetupViewFrustum(ctrl);
++	Stereo::draw([&] {
++		if (sky) Env.DrawSkybox(ctrl->viewpos);
++	}, [&] {
++		if (fog) Env.DrawFog();
++		Env.SetupLight();
++		if (terr) RenderCourse();
++		DrawTrackmarks();
++		if (trees) DrawTrees();
+ 
+-	if (sky) Env.DrawSkybox(ctrl->viewpos);
+-	if (fog) Env.DrawFog();
+-	Env.SetupLight();
+-	if (terr) RenderCourse();
+-	DrawTrackmarks();
+-	if (trees) DrawTrees();
++		DrawSnow(ctrl);
+ 
+-	DrawSnow(ctrl);
+-
+-	if (param.perf_level > 2) draw_particles(ctrl);
+-	g_game.character->shape->Draw();
+-
+-	DrawHud(ctrl);
++		if (param.perf_level > 2) draw_particles(ctrl);
++		g_game.character->shape->Draw();
++	}, [&] {
++		DrawHud(ctrl);
++	});
+ 	Reshape(width, height);
+ 	Winsys.SwapBuffers();
+ }
+--- a/src/racing.cpp
++++ b/src/racing.cpp
+@@ -22,6 +22,7 @@
+ #include "racing.h"
+ #include "audio.h"
+ #include "course_render.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "view.h"
+ #include "env.h"
+@@ -390,21 +391,25 @@
+ 	UpdateTrackmarks(ctrl);
+ 
+ 	SetupViewFrustum(ctrl);
+-	if (sky) Env.DrawSkybox(ctrl->viewpos);
+-	if (fog) Env.DrawFog();
+-	Env.SetupLight();
+-	if (terr) RenderCourse();
+-	DrawTrackmarks();
+-	if (trees) DrawTrees();
+-	if (param.perf_level > 2) {
+-		update_particles(time_step);
+-		draw_particles(ctrl);
+-	}
+-	g_game.character->shape->Draw();
+-	UpdateWind(time_step);
+-	UpdateSnow(time_step, ctrl);
+-	DrawSnow(ctrl);
+-	DrawHud(ctrl);
++	Stereo::draw([&] {
++		if (sky) Env.DrawSkybox(ctrl->viewpos);
++	}, [&] {
++		if (fog) Env.DrawFog();
++		Env.SetupLight();
++		if (terr) RenderCourse();
++		DrawTrackmarks();
++		if (trees) DrawTrees();
++		if (param.perf_level > 2) {
++			if (!Stereo::repeat) update_particles(time_step);
++			draw_particles(ctrl);
++		}
++		g_game.character->shape->Draw();
++		if (!Stereo::repeat) UpdateWind(time_step);
++		if (!Stereo::repeat) UpdateSnow(time_step, ctrl);
++		DrawSnow(ctrl);
++	}, [&] {
++		DrawHud(ctrl);
++	});
+ 
+ 	Reshape(Winsys.resolution.width, Winsys.resolution.height);
+ 	Winsys.SwapBuffers();
+--- a/src/reset.cpp
++++ b/src/reset.cpp
+@@ -21,6 +21,7 @@
+ 
+ #include "reset.h"
+ #include "audio.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "view.h"
+ #include "course_render.h"
+@@ -60,48 +61,50 @@
+ 	ctrl->UpdatePlayerPos(EPS);
+ 	update_view(ctrl, EPS);
+ 	SetupViewFrustum(ctrl);
+-	Env.DrawSkybox(ctrl->viewpos);
+-	Env.DrawFog();
+-	Env.SetupLight();
+-	RenderCourse();
+-	DrawTrackmarks();
+-	DrawTrees();
++	Stereo::draw([&] {
++		Env.DrawSkybox(ctrl->viewpos);
++	}, [&] {
++		Env.DrawFog();
++		Env.SetupLight();
++		RenderCourse();
++		DrawTrackmarks();
++		DrawTrees();
+ 
+-	if (elapsed_time > BLINK_IN_PLACE_TIME && !position_reset) {
+-		// Determine optimal location for reset
+-		int best_loc = -1;
+-		for (std::size_t i = 0; i < Course.NocollArr.size(); i++) {
+-			if (Course.NocollArr[i].type.reset_point && Course.NocollArr[i].pt.z > ctrl->cpos.z) {
+-				if (best_loc == -1 || Course.NocollArr[i].pt.z < Course.NocollArr[best_loc].pt.z) {
+-					best_loc = (int)i;
++		if (!Stereo::repeat && elapsed_time > BLINK_IN_PLACE_TIME && !position_reset) {
++			// Determine optimal location for reset
++			int best_loc = -1;
++			for (std::size_t i = 0; i < Course.NocollArr.size(); i++) {
++				if (Course.NocollArr[i].type.reset_point && Course.NocollArr[i].pt.z > ctrl->cpos.z) {
++					if (best_loc == -1 || Course.NocollArr[i].pt.z < Course.NocollArr[best_loc].pt.z) {
++						best_loc = (int)i;
++					}
+ 				}
+ 			}
++
++			if (best_loc == -1) { // Fallback in case there are no reset points
++				ctrl->cpos.x = Course.GetDimensions().x/2.0;
++				ctrl->cpos.z = std::min(ctrl->cpos.z + 10, -1.0);
++			} else if (Course.NocollArr[best_loc].pt.z <= ctrl->cpos.z) {
++				ctrl->cpos.x = Course.GetDimensions().x/2.0;
++				ctrl->cpos.z = std::min(ctrl->cpos.z + 10, -1.0);
++			} else {
++				ctrl->cpos.x = Course.NocollArr[best_loc].pt.x;
++				ctrl->cpos.z = Course.NocollArr[best_loc].pt.z;
++			}
++
++			ctrl->view_init = false;
++			ctrl->Init();
++			position_reset = true;
+ 		}
+ 
+-		if (best_loc == -1) { // Fallback in case there are no reset points
+-			ctrl->cpos.x = Course.GetDimensions().x/2.0;
+-			ctrl->cpos.z = std::min(ctrl->cpos.z + 10, -1.0);
+-		} else if (Course.NocollArr[best_loc].pt.z <= ctrl->cpos.z) {
+-			ctrl->cpos.x = Course.GetDimensions().x/2.0;
+-			ctrl->cpos.z = std::min(ctrl->cpos.z + 10, -1.0);
+-		} else {
+-			ctrl->cpos.x = Course.NocollArr[best_loc].pt.x;
+-			ctrl->cpos.z = Course.NocollArr[best_loc].pt.z;
+-		}
+-
+-		ctrl->view_init = false;
+-		ctrl->Init();
+-		position_reset = true;
+-	}
+-
+-	if (tux_visible) g_game.character->shape->Draw();
+-
++		if (tux_visible) g_game.character->shape->Draw();
++	}, [&] {
++		DrawHud(ctrl);
++	});
+ 	if (++tux_visible_count > 3) {
+ 		tux_visible = (bool) !tux_visible;
+ 		tux_visible_count = 0;
+ 	}
+-
+-	DrawHud(ctrl);
+ 	Reshape(Winsys.resolution.width, Winsys.resolution.height);
+ 	Winsys.SwapBuffers();
+ 	g_game.time += time_step;
+--- /dev/null
++++ b/src/stereo.cpp
+@@ -0,0 +1,294 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Extreme Tux Racer. Parallel cameras in the existing SFML context.
++// Only presentation uses a GLX child, since SFML has no quad-buffer request.
++#include "stereo.h"
++#include "winsys.h"
++#include "game_config.h"
++#include "ogl.h"
++#include <QApplication>
++#include <QCheckBox>
++#include <QComboBox>
++#include <QDialogButtonBox>
++#include <QFormLayout>
++#include <QLocale>
++#include <QMessageBox>
++#include <QProcess>
++#include <QPushButton>
++#include <KScreen/Config>
++#include <KScreen/ConfigMonitor>
++#include <KScreen/GetConfigOperation>
++#include <KScreen/Mode>
++#include <KScreen/Output>
++#include <algorithm>
++#include <chrono>
++#include <clocale>
++#include <cmath>
++#include <memory>
++#include <vector>
++#include <GL/glx.h>
++#include <stereo-declare.h>
++#undef None
++
++namespace Stereo {
++using Clock = std::chrono::steady_clock;
++static std::unique_ptr<QApplication> app;
++static KScreen::ConfigPtr config;
++static bool warned, presented;
++bool repeat;
++
++struct Labels {
++	const char *locale, *enable, *resolution, *display, *unavailable, *failed;
++};
++static const Labels labels[] = {
++	{"en", "Enable 3D", "Resolution per eye", "Display Settings", "3D unavailable. Check the display mode, stereo buffers and depth limits.", "Could not open Display Settings."},
++	{"pl", "Włącz 3D", "Rozdzielczość na oko", "Ustawienia ekranu", "Tryb 3D niedostępny. Sprawdź tryb ekranu, bufory stereo i granice głębi.", "Nie można otworzyć ustawień ekranu."},
++	{"pt", "Ativar 3D", "Resolução por olho", "Configurações de tela", "3D indisponível. Verifique o modo de tela, os buffers estéreo e os limites de profundidade.", "Não foi possível abrir as configurações de tela."},
++	{"fr", "Activer la 3D", "Résolution par œil", "Configuration de l’affichage", "3D indisponible. Vérifiez le mode d’affichage, les tampons stéréo et les limites de profondeur.", "Impossible d’ouvrir la configuration de l’affichage."},
++	{"de", "3D aktivieren", "Auflösung pro Auge", "Anzeigeeinstellungen", "3D nicht verfügbar. Anzeigemodus, Stereopuffer und Tiefengrenzen prüfen.", "Anzeigeeinstellungen lassen sich nicht öffnen."},
++	{"es", "Activar 3D", "Resolución por ojo", "Configuración de pantalla", "3D no disponible. Compruebe el modo de pantalla, los búferes estéreo y los límites de profundidad.", "No se pudo abrir la configuración de pantalla."},
++	{"ja", "3D を有効にする", "片目あたりの解像度", "ディスプレイ設定", "3D を使用できません。表示モード、ステレオバッファ、奥行きの制限を確認してください。", "ディスプレイ設定を開けませんでした。"},
++	{"ko", "3D 사용", "눈별 해상도", "디스플레이 설정", "3D를 사용할 수 없습니다. 화면 모드, 스테레오 버퍼 및 깊이 제한을 확인하세요.", "디스플레이 설정을 열 수 없습니다."},
++	{"zh_TW", "啟用 3D", "單眼解析度", "顯示設定", "無法使用 3D。請檢查顯示模式、立體緩衝區和深度限制。", "無法開啟顯示設定。"},
++	{"zh", "启用 3D", "单眼分辨率", "显示设置", "无法使用 3D。请检查显示模式、立体缓冲区和深度限制。", "无法打开显示设置。"}
++};
++
++static const Labels &text() {
++	const auto locale = QLocale::system().name();
++	for (const auto &row : labels)
++		if (locale.startsWith(QLatin1String(row.locale))) return row;
++	return labels[0];
++}
++
++static void notify(const char *reason) {
++	if (warned) return;
++	warned = true;
++	fprintf(stderr, "etr: %s\n", reason);
++	QMessageBox::warning(nullptr, "Extreme Tux Racer", QString::fromUtf8(text().unavailable));
++}
++
++void init(int &argc, char **argv) {
++	app = std::make_unique<QApplication>(argc, argv);
++	app->setQuitOnLastWindowClosed(false);
++	std::setlocale(LC_NUMERIC, "C");
++	auto *get = new KScreen::GetConfigOperation(KScreen::GetConfigOperation::NoEDID);
++	QObject::connect(get, &KScreen::ConfigOperation::finished, app.get(), [get] {
++		if (!get->hasError() && (config = get->config()))
++			KScreen::ConfigMonitor::instance()->addConfig(config);
++		else notify("cannot read display configuration");
++	});
++}
++
++void finish() {
++	closeWindow();
++	if (config) KScreen::ConfigMonitor::instance()->removeConfig(config);
++	config.clear();
++	app.reset();
++}
++
++bool available() {
++	if (!config) return false;
++	auto pos = Winsys.getWindow().getPosition();
++	auto size = Winsys.getWindow().getSize();
++	const QPoint center(pos.x + int(size.x / 2), pos.y + int(size.y / 2));
++	for (const auto &out : config->outputs()) {
++		if (!out->isEnabled() || !out->geometry().contains(center)) continue;
++		auto mode = out->currentMode();
++		if (mode) return mode->stereo3D() != KScreen::Mode::Stereo3D::None;
++	}
++	notify("cannot determine the window's current display mode");
++	return false;
++}
++
++void settings(bool &enabled, int &resolution) {
++	QDialog dialog;
++	dialog.setWindowTitle("Extreme Tux Racer — 3D");
++	QFormLayout form(&dialog);
++	QCheckBox active(QString::fromUtf8(text().enable));
++	active.setChecked(enabled);
++	form.addRow(&active);
++	QComboBox sizes;
++	for (int i = 0; i < NUM_RESOLUTIONS; ++i)
++		sizes.addItem(QString::fromStdString(Winsys.GetResName(i)));
++	sizes.setCurrentIndex(resolution);
++	form.addRow(QString::fromUtf8(text().resolution), &sizes);
++	QPushButton display(QString::fromUtf8(text().display));
++	QObject::connect(&display, &QPushButton::clicked, &dialog, [&] {
++		if (!QProcess::startDetached("kcmshell6", {"kcm_kscreen"}))
++			QMessageBox::warning(&dialog, dialog.windowTitle(), QString::fromUtf8(text().failed));
++	});
++	form.addRow(&display);
++	QDialogButtonBox actions(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
++	QObject::connect(&actions, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
++	QObject::connect(&actions, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
++	form.addRow(&actions);
++	Winsys.ShowCursor(true);
++	if (dialog.exec() == QDialog::Accepted) {
++		enabled = active.isChecked();
++		resolution = sizes.currentIndex();
++	}
++	Winsys.ShowCursor(!param.ice_cursor);
++}
++
++struct DisplayPair {
++	Display *d = nullptr;
++	GLXContext renderer = nullptr, presenter = nullptr;
++	GLXDrawable parent = 0;
++	Window child = 0;
++	Colormap map = 0;
++	int w = 0, h = 0;
++	GLuint image = 0;
++	Clock::time_point created;
++	bool failed = false;
++
++	bool open() {
++		if (failed) return false;
++		if (child) return true;
++		w = Winsys.resolution.width;
++		h = Winsys.resolution.height;
++		d = glXGetCurrentDisplay();
++		parent = glXGetCurrentDrawable();
++		renderer = glXGetCurrentContext();
++		if (!d || !parent || !renderer) return false;
++		int spec[] = {GLX_RGBA, GLX_DOUBLEBUFFER, GLX_STEREO, 0};
++		auto v = glXChooseVisual(d, DefaultScreen(d), spec);
++		if (!v) return false;
++		XSetWindowAttributes attr{};
++		attr.colormap = map = XCreateColormap(d, RootWindow(d, v->screen), v->visual, AllocNone);
++		child = XCreateWindow(d, Winsys.getWindow().getNativeHandle(), 0, 0, w, h, 0, v->depth,
++		                      InputOutput, v->visual, CWColormap, &attr);
++		presenter = glXCreateContext(d, v, renderer, True);
++		XFree(v);
++		if (!child || !presenter) return false;
++		XMapWindow(d, child);
++		XSync(d, False);
++		if (!glXMakeCurrent(d, child, presenter)) return false;
++		GLboolean stereo = GL_FALSE;
++		glGetBooleanv(GL_STEREO, &stereo);
++		glViewport(0, 0, w, h);
++		glGenTextures(1, &image);
++		glBindTexture(GL_TEXTURE_2D, image);
++		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++		glEnable(GL_TEXTURE_2D);
++		bool ok = stereo && glGetError() == GL_NO_ERROR;
++		glFinish();
++		created = Clock::now();
++		return glXMakeCurrent(d, parent, renderer) && ok;
++	}
++
++	bool copy(GLenum buffer, bool swap) {
++		GLint previous;
++		glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous);
++		glBindTexture(GL_TEXTURE_2D, image);
++		glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
++		glBindTexture(GL_TEXTURE_2D, previous);
++		glFinish();
++		if (glGetError() != GL_NO_ERROR || !glXMakeCurrent(d, child, presenter)) return false;
++		glDrawBuffer(buffer);
++		glBindTexture(GL_TEXTURE_2D, image);
++		glBegin(GL_QUADS);
++		glTexCoord2i(0,0); glVertex2i(-1,-1);
++		glTexCoord2i(1,0); glVertex2i( 1,-1);
++		glTexCoord2i(1,1); glVertex2i( 1, 1);
++		glTexCoord2i(0,1); glVertex2i(-1, 1);
++		glEnd();
++		if (swap) glXSwapBuffers(d, child); // Mesa packs and declares the pair once.
++		glFinish();
++		bool ok = glGetError() == GL_NO_ERROR;
++		return glXMakeCurrent(d, parent, renderer) && ok;
++	}
++};
++static DisplayPair pair;
++
++void closeWindow() {
++	if (pair.image) glDeleteTextures(1, &pair.image);
++	if (pair.presenter) glXDestroyContext(pair.d, pair.presenter);
++	if (pair.child) XDestroyWindow(pair.d, pair.child);
++	if (pair.map) XFreeColormap(pair.d, pair.map);
++	pair = {};
++}
++
++static void unavailable(const char *reason) {
++	closeWindow();
++	pair.failed = true;
++	notify(reason);
++}
++
++void beforeSwap() {
++	if (!presented && pair.child) closeWindow();
++	presented = false;
++	QCoreApplication::processEvents();
++}
++
++void draw(const std::function<void()> &sky, const std::function<void()> &scene,
++          const std::function<void()> &hud) {
++	auto mono = [&] { sky(); scene(); hud(); };
++	if (!param.stereo || !available() || pair.failed) return mono();
++	if (!pair.open()) {
++		unavailable("cannot open quad buffer");
++		return mono();
++	}
++	stereo_depth_limits limits{};
++	int status = stereo_depth_x11_get_buffer_limits(pair.d, pair.child, pair.w, pair.w, &limits);
++	if (status) {
++		// The first swap makes the declaration. Until KWin answers, show
++		// the same complete picture twice, without assuming any limits.
++		mono();
++		if (status != -ENODATA || Clock::now() - pair.created > std::chrono::seconds(2)
++		    || !pair.copy(GL_BACK, true)) return unavailable("no depth limits for the stereo window");
++		presented = true;
++		return;
++	}
++
++	Reshape(pair.w, pair.h);
++	GLdouble p[16], view[16];
++	glGetDoublev(GL_PROJECTION_MATRIX, p);
++	glGetDoublev(GL_MODELVIEW_MATRIX, view);
++	sky();
++	scene();
++	static std::vector<float> depth;
++	depth.resize(size_t(pair.w) * pair.h);
++	glReadPixels(0, 0, pair.w, pair.h, GL_DEPTH_COMPONENT, GL_FLOAT, depth.data());
++	if (glGetError() != GL_NO_ERROR) {
++		hud();
++		return unavailable("cannot read scene depth");
++	}
++	// A clear pixel is sky at infinity. Inverse distance is affine in
++	// window depth. Fit both endpoints, letting the screen plane move.
++	auto bounds = std::minmax_element(depth.begin(), depth.end());
++	auto invZ = [&](double z) { return z >= 1 ? 0.0 : (2*z - 1 + p[10]) / p[14]; };
++	double nearInv = invZ(*bounds.first), farInv = invZ(*bounds.second);
++	double f = pair.w * p[0] / 2;
++	double span = nearInv - farInv;
++	double separation = span > 0 ? (limits.sunk + limits.popped) / (f * span) : 0;
++	double planeInv = separation > 0 ? farInv + limits.sunk / (f * separation) : 0;
++	repeat = true;
++	for (int side : {-1, 1}) {
++		ClearRenderContext();
++		double offset = side * separation / 2;
++		glMatrixMode(GL_MODELVIEW);
++		glLoadMatrixd(view);
++		glMatrixMode(GL_PROJECTION);
++		GLdouble eye[16];
++		std::copy_n(p, 16, eye);
++		eye[8] -= p[0] * offset * planeInv;
++		glLoadMatrixd(eye);
++		glMatrixMode(GL_MODELVIEW);
++		sky(); // direction only
++		glMatrixMode(GL_PROJECTION);
++		glTranslated(-offset, 0, 0);
++		glMatrixMode(GL_MODELVIEW);
++		scene();
++		repeat = side > 0;
++		hud();
++		if (!pair.copy(side < 0 ? GL_BACK_LEFT : GL_BACK_RIGHT, side > 0)) {
++			repeat = false;
++			return unavailable("cannot present both views");
++		}
++		repeat = true;
++	}
++	repeat = false;
++	presented = true;
++}
++}
+--- /dev/null
++++ b/src/stereo.h
+@@ -0,0 +1,14 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#pragma once
++#include <functional>
++namespace Stereo {
++void init(int &argc, char **argv);
++void finish();
++void closeWindow();
++void beforeSwap();
++bool available();
++void settings(bool &enabled, int &resolution);
++extern bool repeat;
++void draw(const std::function<void()> &sky, const std::function<void()> &scene,
++          const std::function<void()> &hud);
++}
+--- a/src/winsys.cpp
++++ b/src/winsys.cpp
+@@ -25,6 +25,7 @@
+ #include "course.h"
+ #include "game_ctrl.h"
+ #include "score.h"
++#include "stereo.h"
+ #include "ogl.h"
+ #include "translation.h"
+ #include <iostream>
+@@ -96,6 +97,7 @@
+ 
+ 	resolution = res;
+ 
++	Stereo::closeWindow();
+ 	ResetRenderMode();
+ 
+ 	sf::ContextSettings ctx;
+@@ -139,7 +141,13 @@
+ 	window.setKeyRepeatEnabled(repeat);
+ }
+ 
++void CWinsys::SwapBuffers() {
++	Stereo::beforeSwap();
++	window.display();
++}
++
+ void CWinsys::Quit() {
++	Stereo::finish();
+ 	Score.SaveHighScore();
+ 	SaveMessages();
+ 	if (g_game.argument < 1) Players.SavePlayers();
+--- a/src/winsys.h
++++ b/src/winsys.h
+@@ -55,7 +55,7 @@
+ 	void KeyRepeat(bool repeat);
+ 	void PrintJoystickInfo() const;
+ 	void ShowCursor(bool visible) { window.setMouseCursorVisible(visible); }
+-	void SwapBuffers() { window.display(); }
++	void SwapBuffers();
+ 	void Quit();
+ 	void Terminate();
+ 	void draw(const sf::Drawable& drawable, const sf::RenderStates& states = sf::RenderStates::Default) { window.draw(drawable, states); }
