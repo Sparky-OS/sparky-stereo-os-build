@@ -11,6 +11,9 @@
 #   1.10.0 or later .deb files when they are not in the local repository yet)
 # UNION_CONTROL=1 builds the same source without the depth patches, as 6.8.80~git20261022.2163195c-0+control1, for the
 #   proof rig's 2D and negative controls only; it is never published.
+# Since +stereo3d2 SPARKY_REPO_DIR is the edition's tree as published (dists/mashtabba/main), and the Lean Code link and
+# start gate runs in the build: its archive list is this folder's gate-sources.json (Debian testing, deb-multimedia, the
+# edition's tree as file:/repo) with the public keyrings copied into WORK/archive, unless SPARKY_LC_ARCHIVE_DIR names one.
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -23,8 +26,18 @@ CLONE=$(cd "$3" && pwd)
 STAGED=()
 [ -n "${4:-}" ] && STAGED=(-v "$(cd "$4" && pwd)":/staged:ro)
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
+if [ -z "${SPARKY_LC_ARCHIVE_DIR:-}" ]; then
+	SPARKY_LC_ARCHIVE_DIR=$WORK/archive
+	mkdir -p "$SPARKY_LC_ARCHIVE_DIR"
+	cp "$HERE/gate-sources.json" "$SPARKY_LC_ARCHIVE_DIR/sources.json"
+	cp /usr/share/keyrings/debian-archive-keyring.pgp /usr/share/keyrings/deb-multimedia-keyring.pgp "$SPARKY_LC_ARCHIVE_DIR/"
+	cp "$SPARKY_REPO_DIR/sparky-stereo-repo.asc" "$SPARKY_LC_ARCHIVE_DIR/"
+fi
 sparky_provenance_init sparky-lc-migration:20261020
+# the gate's bubblewrap needs the container unconfined, as every recipe with the gate inside its build (plasma-keyboard)
 docker run --ulimit core=1 "${SPARKY_PROV_ARGS[@]}" --rm --cpus 4 --platform linux/amd64 -e UNION_CONTROL="${UNION_CONTROL:-}" -v "$WORK":/work -v "$CLONE":/fork:ro \
+	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro \
 	-v "$SPARKY_REPO_DIR":/repo:ro -v "$PREV":/prev:ro "${STAGED[@]}" -v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
 	-v /usr/share/keyrings/deb-multimedia-keyring.pgp:/usr/share/keyrings/deb-multimedia-keyring.pgp:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \

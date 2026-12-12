@@ -10,7 +10,7 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=4
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-printf 'deb [trusted=yes] file:/repo ./\n' > /etc/apt/sources.list.d/edition.list
+printf 'deb [trusted=yes] file:/repo mashtabba main\n' > /etc/apt/sources.list.d/edition.list
 printf 'deb [signed-by=/usr/share/keyrings/deb-multimedia-keyring.pgp] https://www.deb-multimedia.org forky main non-free\n' > /etc/apt/sources.list.d/multimedia.list
 printf 'deb https://deb.debian.org/debian testing contrib non-free non-free-firmware\n' > /etc/apt/sources.list.d/debian-extra-components.list
 printf 'Package: *\nPin: release o=Sparky Stereo OS\nPin-Priority: 1001\n' > /etc/apt/preferences.d/edition
@@ -100,6 +100,9 @@ if [ -d /staged ]; then
     apt-get -y --no-install-recommends install /staged/libstereo-declare1_*.deb /staged/libstereo-declare-dev_*.deb >/work/staged.log 2>&1
 fi
 apt-get -y --no-install-recommends build-dep /work/lc/source >/work/build-dep.log 2>&1
+# the link and start gate inside the build: bubblewrap, and its scratch
+apt-get -y --no-install-recommends install bubblewrap >>/work/build-dep.log 2>&1
+mkdir -p "$SPARKY_LC_SCRATCH"
 v=$(dpkg-query -W -f='${Version}' libstereo-declare-dev)
 dpkg --compare-versions "$v" ge 1.10.0~ || { echo "libstereo-declare-dev $v is older than 1.10.0" >&2; exit 1; }
 echo "libstereo-declare-dev $v"
@@ -107,6 +110,6 @@ python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" /work/lc/source
 useradd --create-home --uid 1000 builder
 chown -R builder:builder /work
 cd /work/lc/source
-runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR=/prev dpkg-buildpackage -us -uc -j4
+runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" dpkg-buildpackage -us -uc -j4
 cd /work/lc
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/lc/*+lc1_*.deb
