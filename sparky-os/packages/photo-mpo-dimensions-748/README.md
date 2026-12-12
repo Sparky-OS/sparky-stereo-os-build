@@ -5,7 +5,7 @@ digikam 4:9.1.0-1+stereo3d6+lc1 (with showfoto), from the published 4:9.1.0-1+st
 ## What a person saw
 
 With ExifTool installed (libimage-exiftool-perl comes with the designer role), Showfoto's Item Properties said "Dimensions 0x0 (0.0Mpx)", and the same text again as the aspect ratio, for a picture that carries no Exif, IPTC, XMP or comment.
-That is every MPO the edition's own writers make (Align, the stereo layer's correction save) and many JPEG files.
+Measured: the MPO sparky-stereo-align writes (JFIF and MPF only), the stereo layer's test pair and a JPEG Pillow wrote; the edition's KImageFormats MPO writer, which Qt and KDE programs save MPO through, writes no Exif or comment either (read in its source).
 An MPO from a camera (Exif in its first picture) and any file with a comment showed their size.
 
 ## Why
