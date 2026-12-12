@@ -1,0 +1,47 @@
+Description: keep the picture's size when ExifTool's metadata container is loaded (row 748)
+ With ExifTool installed, a picture that carries no Exif, IPTC, XMP or comment (the MPO files the edition's Align and
+ stereo layer write, many JPEG files) is read by Exiv2, found empty, and handed to ExifTool as a second chance
+ (DMetadata::loadUsingExifTool). ExifTool answers with an EXV container, which holds metadata only, and
+ MetaEngine::loadFromData() took that container's 0x0 size and image/x-exv type as the picture's, so Showfoto's Item
+ Properties said "Dimensions 0x0 (0.0Mpx)" and the same text again as the aspect ratio. Loading an EXV container now
+ keeps the size and type read from the picture, as the sidecar merge (MetaEngine::loadFromSidecarAndMerge) always did,
+ and MetaEngine::load() starts from no size, so a size or type read from an earlier file never stays with this one.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-12
+---
+--- a/core/libs/metadataengine/engine/metaengine.cpp
++++ b/core/libs/metadataengine/engine/metaengine.cpp
+@@ -277,9 +277,14 @@
+         image->readMetadata();
+ 
+         // Size and mimetype ---------------------------------
++        // An EXV container, as ExifTool writes it for DMetadata::loadUsingExifTool(),
++        // holds metadata only, like a sidecar: keep the size and type read from the image.
+ 
+-        d->pixelSize = QSize(image->pixelWidth(), image->pixelHeight());
+-        d->mimeType  = QString::fromStdString(image->mimeType());
++        if (image->imageType() != Exiv2::ImageType::exv)
++        {
++            d->pixelSize = QSize(image->pixelWidth(), image->pixelHeight());
++            d->mimeType  = QString::fromStdString(image->mimeType());
++        }
+ 
+         // Image comments ---------------------------------
+ 
+--- a/core/libs/metadataengine/engine/metaengine_fileio.cpp
++++ b/core/libs/metadataengine/engine/metaengine_fileio.cpp
+@@ -136,7 +136,12 @@
+         return false;
+     }
+ 
+-    d->filePath = filePath;
++    d->filePath  = filePath;
++
++    // A size or a type read from an earlier file must not stay when this one cannot be read.
++
++    d->pixelSize = QSize();
++    d->mimeType.clear();
+ 
+     if (d->readWithExifTool)
+     {
