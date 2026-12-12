@@ -1,0 +1,49 @@
+Description: Exclude the edition’s CSS depth from page and document metrics
+ Keep the Servo enum slot and its static assertion. Return the documented empty name for depth and account for the gap before indexing the generated table.
+Origin: vendor, https://github.com/Sparky-OS/waterfox/commit/1b0e8c7918e3f397a5a27b437bcdc10043ae3151
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: gpt-6.3-astra via Codex
+---
+diff --git a/dom/base/usecounters.py b/dom/base/usecounters.py
+index 6102793ab0..64cb2c066e 100644
+--- a/dom/base/usecounters.py
++++ b/dom/base/usecounters.py
+@@ -215,6 +215,10 @@ def gen_use_counter_metrics():
+     import buildconfig
+     from mozbuild.util import FileAvoidWrite
+ 
++    # The edition's depth property has an enum slot but no Glean metrics.
++    css_page = [entry for entry in css_page if entry[1] != "css_depth"]
++    css_doc = [entry for entry in css_doc if entry[1] != "css_depth"]
++
+     yaml_path = os.path.join(
+         buildconfig.topsrcdir, "dom", "base", "use_counter_metrics.yaml"
+     )
+@@ -672,6 +676,10 @@ const char* IncrementUseCounter(UseCounter aUseCounter, bool aIsPage) {
+         assert pc[0] == dc[0]
+         assert pc[1] == dc[1]
+         static_asserts.append(f"static_assert({index} == size_t(UseCounter::{pc[0]}));")
++        if pc[1] == "css_depth":
++            # Keep the enum and every following static assertion in sync.
++            index += 1
++            continue
+         f.write(
+             f"""\
+         {{
+@@ -687,8 +695,13 @@ const char* IncrementUseCounter(UseCounter aUseCounter, bool aIsPage) {
+     f.write("\n".join(static_asserts))
+     f.write(
+         """\
+-  MOZ_ASSERT(size_t(aUseCounter) < std::size(kEntries));
+-  const auto& entry = kEntries[size_t(aUseCounter)];
++  constexpr auto depth = UseCounter::eUseCounter_property_depth;
++  if (aUseCounter == depth) {
++    return "";
++  }
++  const size_t index = size_t(aUseCounter) - (aUseCounter > depth);
++  MOZ_ASSERT(index < std::size(kEntries));
++  const auto& entry = kEntries[index];
+   (aIsPage ? entry.page_metric : entry.doc_metric).Add();
+   return entry.name;
+ }
