@@ -173,6 +173,7 @@ group('games', 'Games', [
     'lbreakouthd', 'liquidwar', 'netpanzer', 'freedroid',
     'supertuxkart', '0ad', 'openttd',
     'kdegames', 'knights', 'gnuchess',
+    'kmahjongg', 'kmines', 'kdiamond', 'klickety',
     # a real 3D chess in stereo (Daniel, 2026-11-18: "even if not kde - we MUST have one or more 3d stereo chess games";
     # queue row 692): the edition's own build of DreamChess, the board as a declared pair
     'dreamchess',
