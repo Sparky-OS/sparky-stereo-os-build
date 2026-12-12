@@ -1,0 +1,49 @@
+Description: Keep the set below the actors and gold, with level information at the screen
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/kgrrenderer.cpp
++++ b/src/kgrrenderer.cpp
+@@ -143,6 +143,9 @@
+     KGameRenderedItem * tile =
+                 new KGameRenderedItem ((keyTable[index].picSource == Set) ?
+                                        m_setRenderer : m_actorsRenderer, key);
++    if (picType == HERO || picType == ENEMY || picType == NUGGET) {
++        tile->setData(Qt::UserRole, true);
++    }
+     tile->setAcceptedMouseButtons (Qt::NoButton);
+     m_scene->addItem (tile);
+     return tile;
+@@ -159,6 +162,9 @@
+     KGrSprite * sprite = new KGrSprite ((keyTable[index].picSource == Set) ?
+                                         m_setRenderer : m_actorsRenderer,
+                                         key, picType, tickTime);
++    if (picType == HERO || picType == ENEMY || picType == NUGGET) {
++        sprite->setData(Qt::UserRole, true);
++    }
+     sprite->setAcceptedMouseButtons (Qt::NoButton);
+     // We cannot add the sprite to the scene yet: it needs a frame and size.
+     return sprite;
+--- a/src/kgoldrunner.cpp
++++ b/src/kgoldrunner.cpp
+@@ -36,6 +36,9 @@
+ 
+ #include "kgrgame.h"
+ #include "kgrview.h"
++#include <KGameGraphicsViewRenderer>
++#include <QGraphicsSimpleTextItem>
++#include <QPainter>
+ #include "kgrscene.h"
+ #include "kgrrenderer.h"
+ 
+@@ -98,6 +101,10 @@
+ 
+     // Tell the KMainWindow that the KGrView object is the main widget.
+     setCentralWidget (view);
++    KGameGraphicsViewRenderer::attachBoard(view, {
++        [](const QGraphicsItem *item) { return item->data(Qt::UserRole).toBool(); },
++        [this](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), view->scene()->backgroundBrush()); },
++    }, [](const QGraphicsItem *item) { return dynamic_cast<const QGraphicsSimpleTextItem *>(item) != nullptr; });
+ 
+     scene       = view->gameScene ();
+     renderer    = scene->renderer ();

@@ -1,0 +1,33 @@
+Description: Lift the elements from the arena while keeping the time, scores and messages stationary
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/mainwindow.cpp
++++ b/src/mainwindow.cpp
+@@ -9,6 +9,10 @@
+ #include "mainwindow.h"
+ #include "game.h"
+ #include "gameview.h"
++#include "elementitem.h"
++#include "bombexplosionitem.h"
++#include <KGameGraphicsViewRenderer>
++#include <QPainter>
+ #include "gamescene.h"
+ #include "settings.h"
+ #include "config/arenaselector.h"
+@@ -115,6 +119,15 @@
+     m_view = new GameView(m_scene, m_game);
+     m_view->setBackgroundBrush(Qt::black);
+     setCentralWidget(m_view);
++    KGameGraphicsViewRenderer::attachBoard(m_view, {
++        [](const QGraphicsItem *item) {
++            return dynamic_cast<const ElementItem *>(item) || dynamic_cast<const BombExplosionItem *>(item);
++        },
++        [this](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), m_view->backgroundBrush()); },
++    }, [](const QGraphicsItem *item) {
++        // The timer and sidebar start at scene order 1000, with InfoOverlay above them.
++        return item->zValue() >= 1000;
++    });
+     m_game->setGameScene(dynamic_cast <GameScene*> (m_view->scene()));
+ 
+     this->setFocusProxy(m_view);

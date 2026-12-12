@@ -1,0 +1,69 @@
+Description: Place field cells over the original SVG scene with the next piece at the screen
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/KBlocksSvgItem.h
++++ b/src/KBlocksSvgItem.h
+@@ -31,6 +31,7 @@
+ 
+     void setLayoutPos(int posX, int posY);
+ 
++    int area() const { return mType; }
+     bool updateSelf() override;
+     void clearCache() override;
+ 
+--- a/src/KBlocksScene.h
++++ b/src/KBlocksScene.h
+@@ -80,7 +80,7 @@
+     void playMoveSound() override;
+     void playDropSound() override;
+ 
+-protected:
++public:
+     void drawBackground(QPainter *painter, const QRectF &rect) override;
+ 
+ private:
+--- a/src/KBlocksWin.cpp
++++ b/src/KBlocksWin.cpp
+@@ -29,6 +29,9 @@
+ 
+ #include "GameLogicInterface.h"
+ #include "KBlocksScene.h"
++#include "KBlocksSvgItem.h"
++#include <QPainter>
++#include <KGameGraphicsViewRenderer>
+ #include "KBlocksTheme.h"
+ #include "SceneInterface.h"
+ #include "settings.h"
+@@ -63,7 +66,8 @@
+ 
+     mpPlayManager = pM;
+ 
+-    mpGameScene = new KBlocksScene(mpGameLogic, graphics, sound, capacity);
++    auto *scene = new KBlocksScene(mpGameLogic, graphics, sound, capacity);
++    mpGameScene = scene;
+ 
+     connect(mpKBPlayer, &KBlocksKeyboardPlayer::blockMoved,
+             mpGameScene, &SceneInterface::playMoveSound);
+@@ -73,6 +77,21 @@
+     mpGameView = new KBlocksView(mpGameScene, this);
+     mpGameView->show();
+     setCentralWidget(mpGameView);
++    KGameGraphicsViewRenderer::attachBoard(mpGameView, {
++        [](const QGraphicsItem *item) {
++            const auto *cell = dynamic_cast<const KBlocksSvgItem *>(item);
++            return cell && cell->area() == KBlocksSvgItem_FieldArea;
++        },
++        [this, scene](QPainter *p, const QRectF &) {
++            // Both eyes need the same SVG bounds, including the margins outside the well.
++            const QRectF viewport = mpGameView->mapToScene(mpGameView->viewport()->rect()).boundingRect();
++            const qreal margin = qAbs(viewport.center().x() - p->clipBoundingRect().center().x());
++            scene->drawBackground(p, viewport.adjusted(-margin, 0, margin, 0));
++        },
++    }, [](const QGraphicsItem *item) {
++        const auto *cell = dynamic_cast<const KBlocksSvgItem *>(item);
++        return cell && cell->area() == KBlocksSvgItem_PrepareArea;
++    });
+     connect(mpGameView, &KBlocksView::focusEvent, this, &KBlocksWin::focusEvent);
+ 
+     setAutoSaveSettings();
