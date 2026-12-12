@@ -4,13 +4,14 @@ Forwarded: not-needed
 
 --- a/src/gameboardview.cpp
 +++ b/src/gameboardview.cpp
-@@ -5,10 +5,20 @@
+@@ -5,10 +5,21 @@
  */
  
  #include "gameboardview.h"
 +#include <KGameGraphicsViewRenderer>
 +#include <QGraphicsLineItem>
 +#include <QGraphicsRectItem>
++#include <QPainter>
  
  GameBoardView::GameBoardView(QWidget *parent) : QGraphicsView(parent)
  {
@@ -20,7 +21,7 @@ Forwarded: not-needed
 +            const auto *line = dynamic_cast<const QGraphicsLineItem *>(item);
 +            return dynamic_cast<const QGraphicsRectItem *>(item) || (line && line->pen().style() != Qt::DotLine);
 +        },
-+        {},
++        [this](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), scene()->backgroundBrush()); },
 +    });
  }
  
