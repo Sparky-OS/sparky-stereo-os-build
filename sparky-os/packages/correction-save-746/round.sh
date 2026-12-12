@@ -68,7 +68,11 @@ build() { # build SOURCE SOURCE_DIR [PROFILES]
 	local name=${1:?}
 	index
 	rm -rf "${BW:?}/${name}-work"
-	ROUND_SOURCES=$ROUND SPARKY_BUILD_PROFILES=${3:-} "$DEPTH/build.sh" "$name" "$BW/$name-work" "$2" "$(previous "$name")" "$TREE" "$W/archive" "$W/new" "$W/siblings.txt" \
+	# no flat repository while it holds no package: build.sh lists every $NEW/*.deb among the candidate's siblings, and an
+	# empty folder gave the pattern itself, "/new/*.deb", which dh_builddeb's link gate refused as an archive
+	local new=
+	! compgen -G "$W/new/*.deb" >/dev/null || new=$W/new
+	ROUND_SOURCES=$ROUND SPARKY_BUILD_PROFILES=${3:-} "$DEPTH/build.sh" "$name" "$BW/$name-work" "$2" "$(previous "$name")" "$TREE" "$W/archive" "$new" "$W/siblings.txt" \
 		|| { echo "== $name: the build failed; the end of its log:"; tail -40 "$BW/$name-work/build.log"; exit 1; }
 	grep -E 'link check passed|verified [0-9]+ packages|lc1 link note' "$BW/$name-work/build.log" | tail -8
 	collect "$BW/$name-work"
