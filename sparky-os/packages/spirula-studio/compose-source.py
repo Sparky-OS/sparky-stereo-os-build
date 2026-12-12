@@ -46,7 +46,7 @@ shutil.copytree(recipe/'debian',root/'debian',ignore=shutil.ignore_patterns('__p
 # Keep the generated scene out of Git. The sealed Debian source carries
 # the exact export so a rebuild never needs a GPU or another training.
 example = Path(os.environ['SPIRULA_DUCK'])
-if hashlib.sha256(example.read_bytes()).hexdigest() != '8490a9cef74400eb15030f8ac321842deadbfd9765c8847fb89c7f1b149c5f4d':
+if hashlib.sha256(example.read_bytes()).hexdigest() != '993e2039d58e186fbdeef834835e8ede2867ad6fbef33abd215c7b1395ef39eb':
     raise SystemExit('Unexpected Spirula example archive')
 shutil.copyfile(example, root/'debian/duck.tar.xz')
 patches=root/'debian/patches';patches.mkdir()
@@ -103,7 +103,7 @@ preserve=[('src/shaders/*','Shared Slang/CUDA shader input; GCC-only token quali
           ('src/backend/api/*','Generated interface text retains the header-generator marker'),
           ('src/engine/EngineColorSpace.cpp','Read by the upstream auto-header generator'),
           ('src/backend/vulkan/kernels/Visualizer.cpp','Read by the upstream auto-header generator')]
-command=['python3','-m','lean.debian_prepare',str(root),'2026.11.12-1+stereo3d7+lc1','--toolkit',str(toolkit)]
+command=['python3','-m','lean.debian_prepare',str(root),'2026.11.12-1+stereo3d8+lc1','--toolkit',str(toolkit)]
 for pattern,reason in preserve:command+=['--preserve-source',pattern,reason]
 env=__import__('os').environ.copy();env['PYTHONPATH']=str(toolkit);env['DEBFULLNAME']='Daniel Ramos (Capitain Jack)';env['DEBEMAIL']='Capitain_Jack@yahoo.com'
 subprocess.run(command,env=env,check=True)
