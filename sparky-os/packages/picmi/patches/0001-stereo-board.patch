@@ -1,0 +1,28 @@
+Description: Lift the played marks from the grid and keep clues, overview and pause banner at the screen
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/gui/mainwindow.cpp
++++ b/src/gui/mainwindow.cpp
+@@ -10,6 +10,7 @@
+ #include <KLocalizedString>
+ #include <KMessageBox>
+ #include <KGameStandardAction>
++#include <KGameGraphicsViewRenderer>
+ #include <KToggleFullScreenAction>
+ #include <QCoreApplication>
+ #include <QGraphicsSimpleTextItem>
+@@ -40,6 +41,13 @@
+     restoreWindowState();
+
+     startRandomGame();
++    KGameGraphicsViewRenderer::attachBoard(&m_view, {
++        [](const QGraphicsItem *item) { return dynamic_cast<const GameCellItem *>(item) != nullptr; },
++        {},
++    }, [](const QGraphicsItem *item) {
++        return dynamic_cast<const OverviewCellItem *>(item) || dynamic_cast<const QGraphicsTextItem *>(item)
++            || dynamic_cast<const StreakHBackgroundItem *>(item) || dynamic_cast<const StreakVBackgroundItem *>(item);
++    });
+ }
+
+ void MainWindow::setupActions() {

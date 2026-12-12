@@ -1,0 +1,29 @@
+Description: Lift balls and growing walls above the field and keep the overlay at the screen
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/gamewidget.cpp
++++ b/src/gamewidget.cpp
+@@ -7,6 +7,9 @@
+ #include "gamewidget.h"
+ #include "settings.h"
+ #include "wall.h"
++#include "ball.h"
++#include <KGameGraphicsViewRenderer>
++#include <QPainter>
+ #include "debug.h"
+
+ #include <QPalette>
+@@ -53,6 +56,12 @@
+     m_scene.addItem( m_board );
+     m_scene.addItem( m_overlay );
+     setScene( &m_scene );
++    KGameGraphicsViewRenderer::attachBoard(this, {
++        [](const QGraphicsItem *item) {
++            return dynamic_cast<const KBounceBall *>(item) || dynamic_cast<const KBounceWall *>(item);
++        },
++        [this](QPainter *p, const QRectF &) { p->fillRect(p->clipBoundingRect(), m_scene.backgroundBrush()); },
++    }, [this](const QGraphicsItem *item) { return item == m_overlay; });
+ }
+
+ KBounceGameWidget::~KBounceGameWidget()
