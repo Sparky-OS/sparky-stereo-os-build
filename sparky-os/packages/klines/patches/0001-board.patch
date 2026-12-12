@@ -1,0 +1,40 @@
+Description: Keep the next colors beside the board and lift the playable balls
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/mwidget.cpp
++++ b/src/mwidget.cpp
+@@ -7,6 +7,9 @@
+ */
+ 
+ #include "mwidget.h"
++#include "ballitem.h"
++#include "previewitem.h"
++#include <KGameGraphicsViewRenderer>
+ #include "scene.h"
+ 
+ 
+@@ -34,6 +37,10 @@
+                                   QGraphicsView::DontAdjustForAntialiasing );
+ 
+     mainLay->addWidget( klview );
++    KGameGraphicsViewRenderer::attachBoard(klview, {
++        [](const QGraphicsItem *item) { return dynamic_cast<const BallItem *>(item) != nullptr; },
++        [this](QPainter *painter, const QRectF &rect) { m_scene->drawBackground(painter, rect); },
++    }, [](const QGraphicsItem *item) { return dynamic_cast<const PreviewItem *>(item) != nullptr; });
+ 
+     setMinimumSize( 250, 250 );
+ }
+--- a/src/scene.h
++++ b/src/scene.h
+@@ -153,7 +153,10 @@
+      */
+     void gameOverHandler();
+ 
++public:
+     void drawBackground( QPainter*, const QRectF& ) override;
++
++private:
+     void mousePressEvent( QGraphicsSceneMouseEvent* ) override;
+ 
+     /**
