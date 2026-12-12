@@ -10,7 +10,7 @@ toolkit=$(cd "$(dirname "$0")/../.." && pwd)
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 epoch=4:
 case "$pkg" in
-  libkdegames) base=26.08.3-1; revision=6; sha=eee4a75b022d38a805005319ec5fc4a709162608dbabba85b7d8e7061fd00eff ;;
+  libkdegames) base=26.08.3-1; revision=7; sha=eee4a75b022d38a805005319ec5fc4a709162608dbabba85b7d8e7061fd00eff ;;
   kmines) base=26.08.2-1; revision=1; sha=19ccb9e31a7a65120c3da73f0ec27a6eb3411ee724b59a95f8938da6187efa44 ;;
   kdiamond) base=26.08.2-1; revision=1; sha=3c99ecba6f31600562fadb3e0db1f9ffc374ef7ee234f8470c4c5575364be5a1 ;;
   klickety) base=26.08.3-1; revision=1; sha=cbf99e216a7d73316d37a911e4ce3173cb161268fc0e12dd30ebae15a3f47d8d ;;
@@ -33,6 +33,7 @@ case "$pkg" in
   kigo) base=26.08.2-1; revision=1; sha=41b5f2fd4011daa076888140454e5d4ac2daaeec162fea9855c13777b2b08760 ;;
   konquest) base=26.08.3-1; revision=1; sha=b82de584cc0d69b7741034d0ac5f5f3862aa42651699bf597ecd4406b67e2fac ;;
   kfourinline) base=26.08.2-1; revision=1; sha=1fb7d616fc544db62ae6235eef96f8b8c17df711beb72b4fa9a57a1c837f59db ;;
+  kolf) base=26.08.3-1; revision=1; sha=39e4634f6f5ba716e046e4898e31b4360c65dfaded35d4d74bdcdccff014c92a ;;
   *) echo "Unknown source $pkg" >&2; exit 2 ;;
 esac
 dsc="$inputs/${pkg}_$base.dsc"
@@ -82,6 +83,7 @@ else
         kigo) abi=6 ;;
         konquest) abi=6 ;;
         kfourinline) abi=6 ;;
+        kolf) abi=7 ;;
         *) abi=3 ;;
     esac
     python3 - "$abi" <<'PYABI'

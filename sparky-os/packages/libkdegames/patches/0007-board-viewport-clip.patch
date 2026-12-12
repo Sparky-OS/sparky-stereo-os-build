@@ -1,0 +1,30 @@
+Description: Confine the stereo child to the visible viewport in the window
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/stereoboard.cpp
++++ b/src/stereoboard.cpp
+@@ -456,7 +456,14 @@
+         }
+         const auto *platform = static_cast<const QtWaylandClient::QWaylandWindow *>(window->handle());
+         const QMargins frame = platform->clientSideMargins();
+-        const QRect rect(board->mapTo(top, QPoint()) + QPoint(frame.left(), frame.top()), board->size());
++        // A native child does not inherit QWidget clipping. A course can
++        // extend beyond the central widget into the status bar area.
++        const QRect visible = board->visibleRegion().boundingRect();
++        if (visible.isEmpty()) {
++            reset();
++            return;
++        }
++        const QRect rect(board->mapTo(top, visible.topLeft()) + QPoint(frame.left(), frame.top()), visible.size());
+         if (!place(native->surface(), rect)) {
+             fail();
+             return;
+@@ -498,6 +505,7 @@
+             painter.translate(eye * eyeSize.width(), 0);
+             painter.scale(qreal(eyeSize.width()) / rect.width(), qreal(eyeSize.height()) / rect.height());
+             painter.setClipRect(QRect(QPoint(), rect.size()));
++            painter.translate(-visible.topLeft());
+             painter.save();
+             painter.translate(shift(false, eye != 0, limits, dpr), 0);
+             painter.setWorldTransform(view->viewportTransform(), true);
