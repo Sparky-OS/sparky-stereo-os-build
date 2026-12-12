@@ -1,0 +1,229 @@
+Description: Share the board actions and notices in the library catalogue
+Origin: vendor
+Forwarded: not-needed
+
+--- a/po/de/libkdegames6.po
++++ b/po/de/libkdegames6.po
+@@ -1396,3 +1396,22 @@
+ 
+ #~ msgid "Show only fixed size cards"
+ #~ msgstr "Nur Karten mit fester Größe anzeigen"
++
++msgid "Enable 3D"
++msgstr "3D aktivieren"
++
++msgid "Render Resolution per Eye"
++msgstr "Renderauflösung pro Auge"
++
++msgid "Display Settings…"
++msgstr "Anzeigeeinstellungen …"
++
++msgid "Display Settings could not be opened."
++msgstr "Die Anzeigeeinstellungen konnten nicht geöffnet werden."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D ist nicht verfügbar. Das Spielfeld wird in 2D angezeigt."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1 %"
+--- a/po/es/libkdegames6.po
++++ b/po/es/libkdegames6.po
+@@ -658,3 +658,22 @@
+ #, kde-format
+ msgid "myTurn"
+ msgstr "miTurno"
++
++msgid "Enable 3D"
++msgstr "Activar 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "Resolución de renderizado por ojo"
++
++msgid "Display Settings…"
++msgstr "Preferencias de pantalla…"
++
++msgid "Display Settings could not be opened."
++msgstr "No se han podido abrir las preferencias de pantalla."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "El modo 3D no está disponible. Se muestra el tablero en 2D."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1 %"
+--- a/po/fr/libkdegames6.po
++++ b/po/fr/libkdegames6.po
+@@ -1413,3 +1413,22 @@
+ 
+ #~ msgid "Details"
+ #~ msgstr "Détails"
++
++msgid "Enable 3D"
++msgstr "Activer la 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "Résolution de rendu par œil"
++
++msgid "Display Settings…"
++msgstr "Configuration de l’affichage…"
++
++msgid "Display Settings could not be opened."
++msgstr "Impossible d’ouvrir la configuration de l’affichage."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "La 3D est indisponible. Le plateau est affiché en 2D."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1 %"
+--- a/po/ja/libkdegames6.po
++++ b/po/ja/libkdegames6.po
+@@ -659,3 +659,22 @@
+ #, kde-format
+ msgid "myTurn"
+ msgstr "あなたの番"
++
++msgid "Enable 3D"
++msgstr "3D を有効にする"
++
++msgid "Render Resolution per Eye"
++msgstr "片目あたりの描画解像度"
++
++msgid "Display Settings…"
++msgstr "ディスプレイ設定…"
++
++msgid "Display Settings could not be opened."
++msgstr "ディスプレイ設定を開けませんでした。"
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D を利用できません。盤面を 2D で表示します。"
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/ko/libkdegames6.po
++++ b/po/ko/libkdegames6.po
+@@ -928,3 +928,22 @@
+ 
+ #~ msgid "Export..."
+ #~ msgstr "내보내기..."
++
++msgid "Enable 3D"
++msgstr "3D 활성화"
++
++msgid "Render Resolution per Eye"
++msgstr "눈 하나당 렌더링 해상도"
++
++msgid "Display Settings…"
++msgstr "디스플레이 설정…"
++
++msgid "Display Settings could not be opened."
++msgstr "디스플레이 설정을 열 수 없습니다."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D를 사용할 수 없습니다. 게임판을 2D로 표시합니다."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/pl/libkdegames6.po
++++ b/po/pl/libkdegames6.po
+@@ -1380,3 +1380,22 @@
+ 
+ #~ msgid "msec"
+ #~ msgstr "msek."
++
++msgid "Enable 3D"
++msgstr "Włącz 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "Rozdzielczość renderowania na oko"
++
++msgid "Display Settings…"
++msgstr "Ustawienia ekranu…"
++
++msgid "Display Settings could not be opened."
++msgstr "Nie można otworzyć ustawień ekranu."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "Tryb 3D jest niedostępny. Plansza jest wyświetlana w 2D."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/pt_BR/libkdegames6.po
++++ b/po/pt_BR/libkdegames6.po
+@@ -940,3 +940,22 @@
+ 
+ #~ msgid "Export..."
+ #~ msgstr "Exportar..."
++
++msgid "Enable 3D"
++msgstr "Ativar 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "Resolução de renderização por olho"
++
++msgid "Display Settings…"
++msgstr "Configurações da tela…"
++
++msgid "Display Settings could not be opened."
++msgstr "Não foi possível abrir as configurações da tela."
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "O 3D não está disponível. O tabuleiro será exibido em 2D."
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/zh_CN/libkdegames6.po
++++ b/po/zh_CN/libkdegames6.po
+@@ -648,3 +648,22 @@
+ #, kde-format
+ msgid "myTurn"
+ msgstr "我的回合"
++
++msgid "Enable 3D"
++msgstr "启用 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "每眼渲染分辨率"
++
++msgid "Display Settings…"
++msgstr "显示设置…"
++
++msgid "Display Settings could not be opened."
++msgstr "无法打开显示设置。"
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D 不可用。正在以 2D 显示棋盘。"
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"
+--- a/po/zh_TW/libkdegames6.po
++++ b/po/zh_TW/libkdegames6.po
+@@ -695,3 +695,22 @@
+ 
+ #~ msgid "Author:"
+ #~ msgstr "作者："
++
++msgid "Enable 3D"
++msgstr "啟用 3D"
++
++msgid "Render Resolution per Eye"
++msgstr "每眼算繪解析度"
++
++msgid "Display Settings…"
++msgstr "顯示設定…"
++
++msgid "Display Settings could not be opened."
++msgstr "無法開啟顯示設定。"
++
++msgid "3D is unavailable. Showing the board in 2D."
++msgstr "3D 無法使用。棋盤將以 2D 顯示。"
++
++msgctxt "Render resolution as a percentage"
++msgid "%1%"
++msgstr "%1%"

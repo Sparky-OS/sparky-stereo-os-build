@@ -1,0 +1,63 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Run in the build container with Debian's original source closure.
+set -euo pipefail
+pkg=${1:?source name}
+inputs=${2:?Debian inputs}
+work=${3:?empty work directory}
+toolkit=$(cd "$(dirname "$0")/../.." && pwd)
+: "${SOURCE_DATE_EPOCH:?set from recipe commit}"
+export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
+case "$pkg" in
+  libkdegames) base=26.08.3-1; revision=3; sha=eee4a75b022d38a805005319ec5fc4a709162608dbabba85b7d8e7061fd00eff ;;
+  kmines) base=26.08.2-1; revision=1; sha=19ccb9e31a7a65120c3da73f0ec27a6eb3411ee724b59a95f8938da6187efa44 ;;
+  kdiamond) base=26.08.2-1; revision=1; sha=3c99ecba6f31600562fadb3e0db1f9ffc374ef7ee234f8470c4c5575364be5a1 ;;
+  klickety) base=26.08.3-1; revision=1; sha=cbf99e216a7d73316d37a911e4ce3173cb161268fc0e12dd30ebae15a3f47d8d ;;
+  *) echo "Unknown source $pkg" >&2; exit 2 ;;
+esac
+dsc="$inputs/${pkg}_$base.dsc"
+printf '%s  %s\n' "$sha" "$dsc" | sha256sum -c
+mkdir -p "$work"
+cd "$work"
+cp "$inputs/${pkg}_${base%-*}".orig.tar.xz{,.asc} .
+dpkg-source --skip-patches -x "$dsc" source
+cd source
+mkdir -p debian/patches
+for patch in "$toolkit/packages/$pkg/patches/"*.patch; do
+    cp "$patch" debian/patches/
+    basename "$patch" >> debian/patches/series
+done
+if [[ $pkg == libkdegames ]]; then
+    cp "$toolkit/translations/libkdegames-board.po.patch" debian/patches/
+    echo libkdegames-board.po.patch >> debian/patches/series
+    cat "$toolkit/packages/libkdegames/packaging/stereo.symbols" >> debian/libkdegames6-6.symbols
+    python3 - <<'PY'
+from pathlib import Path
+control = Path("debian/control")
+data = control.read_text()
+pivot = "               gettext,"
+assert data.count(pivot) == 1
+control.write_text(data.replace(pivot, pivot + """
+               libkscreen-dev (>= 4:6.7.4-1+stereo3d12+lc1),
+               libstereo-declare-dev (>= 1.12.2),
+               libwayland-bin,
+               libwayland-dev,
+               pkgconf,
+               qt6-base-private-dev,
+               wayland-protocols,"""))
+PY
+else
+    grep -Fxq 'Recommends: khelpcenter,' debian/control
+    sed -i '/^Recommends: khelpcenter,$/i Depends: kscreen, libkf6kcmutils-bin,' debian/control
+    grep -Fq 'libkdegames6-dev (>= 4:6.0.0~)' debian/control
+    sed -i 's/libkdegames6-dev (>= 4:6.0.0~)/libkdegames6-dev (>= 4:26.08.3-1+stereo3d3+lc1)/' debian/control
+fi
+PYTHONPATH="$toolkit" python3 -m lean.debian_prepare . "4:$base+stereo3d$revision+lc1" --toolkit "$toolkit"
+dpkg-source --before-build .
+if [[ $pkg == libkdegames ]]; then
+    for lang in de es fr ja ko pl pt_BR zh_CN zh_TW; do
+        msgfmt --check "po/$lang/libkdegames6.po" -o /dev/null
+    done
+fi
+python3 "$toolkit/repo/reproducible.py" normalize-tree "$SOURCE_DATE_EPOCH" .
+dpkg-buildpackage -S -d -nc -us -uc -sa

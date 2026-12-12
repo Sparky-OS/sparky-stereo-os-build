@@ -1,0 +1,221 @@
+Description: Paint and hit the ground behind covered pieces and report missing output information
+Origin: vendor
+Forwarded: not-needed
+
+--- a/src/stereoboard.h
++++ b/src/stereoboard.h
+@@ -24,6 +24,11 @@
+     void setEnabled(bool enabled);
+     void setRenderScale(int percent);
+ 
++    static bool paintItems(const QGraphicsView &view, QPainter &painter, const KGameGraphicsViewRenderer::LayerOffset &offset,
++                           const QList<QGraphicsItem *> &items);
++    static QGraphicsItem *itemAt(const QGraphicsView &view, const QPointF &position, const KGameGraphicsViewRenderer::LayerOffset &offset,
++                                 const QList<QGraphicsItem *> &items);
++
+ Q_SIGNALS:
+     void notice(const QString &text);
+     void stereoOutputChanged(bool stereo);
+--- a/src/kgamegraphicsviewrenderer.cpp
++++ b/src/kgamegraphicsviewrenderer.cpp
+@@ -5,6 +5,7 @@
+ */
+ 
+ #include "kgamegraphicsviewrenderer.h"
++#include "stereoboard.h"
+ 
+ #include <QGraphicsItem>
+ #include <QGraphicsView>
+@@ -58,7 +59,12 @@
+ 
+ bool KGameGraphicsViewRenderer::paintLayers(const QGraphicsView &view, QPainter &painter, const LayerOffset &offset)
+ {
+-    const auto items = view.scene()->items(Qt::AscendingOrder);
++    return StereoBoard::paintItems(view, painter, offset, view.scene()->items(Qt::AscendingOrder));
++}
++
++bool StereoBoard::paintItems(const QGraphicsView &view, QPainter &painter, const KGameGraphicsViewRenderer::LayerOffset &offset,
++                             const QList<QGraphicsItem *> &items)
++{
+     if (std::any_of(items.cbegin(), items.cend(), [](const QGraphicsItem *item) {
+             return item->graphicsEffect() || item->flags().testFlag(QGraphicsItem::ItemClipsChildrenToShape);
+         })) {
+@@ -91,10 +97,15 @@
+ 
+ QGraphicsItem *KGameGraphicsViewRenderer::layerItemAt(const QGraphicsView &view, const QPointF &position, const LayerOffset &offset)
+ {
+-    const auto items = view.scene()->items(Qt::DescendingOrder);
++    return StereoBoard::itemAt(view, position, offset, view.scene()->items(Qt::DescendingOrder));
++}
++
++QGraphicsItem *StereoBoard::itemAt(const QGraphicsView &view, const QPointF &position, const KGameGraphicsViewRenderer::LayerOffset &offset,
++                                   const QList<QGraphicsItem *> &items)
++{
+     const auto found = std::find_if(items.cbegin(), items.cend(), [&](QGraphicsItem *item) {
+         return item->isVisible() && item->effectiveOpacity() > 0
+-            && item->contains(mapLayerFromViewport(view, *item, position, offset));
++            && item->contains(KGameGraphicsViewRenderer::mapLayerFromViewport(view, *item, position, offset));
+     });
+     return found == items.cend() ? nullptr : *found;
+ }
+--- a/src/stereoboard.cpp
++++ b/src/stereoboard.cpp
+@@ -38,6 +38,7 @@
+ #include <algorithm>
+ #include <cstring>
+ #include <limits>
++#include <optional>
+ #include <sys/mman.h>
+ #include <unistd.h>
+ #include <vector>
+@@ -216,7 +217,7 @@
+     void fail()
+     {
+         reset();
+-        if (enabled && stereoOutput && !warned) {
++        if (enabled && !warned) {
+             warned = true;
+             Q_EMIT q->notice(i18n("3D is unavailable. Showing the board in 2D."));
+         }
+@@ -262,9 +263,9 @@
+         auto *operation = new KScreen::GetConfigOperation(KScreen::GetConfigOperation::NoEDID);
+         QObject::connect(operation, &KScreen::ConfigOperation::finished, q, [this, operation] {
+             configRequested = false;
+-            config = operation->config();
++            config = operation->hasError() ? KScreen::ConfigPtr{} : operation->config();
+             if (!config) {
+-                reset();
++                fail();
+                 return;
+             }
+             auto *monitor = KScreen::ConfigMonitor::instance();
+@@ -274,20 +275,23 @@
+         });
+     }
+ 
+-    bool hasStereoOutput() const
++    std::optional<bool> hasStereoOutput() const
+     {
+         if (!window->screen()) {
+-            return false;
++            return std::nullopt;
+         }
+         const auto outputs = config->outputs();
+         const auto output = std::find_if(outputs.cbegin(), outputs.cend(), [this](const auto &candidate) {
+             return candidate->name() == window->screen()->name();
+         });
+         if (output == outputs.cend() || !(*output)->isEnabled()) {
+-            return false;
++            return std::nullopt;
+         }
+         const auto mode = (*output)->currentMode();
+-        return mode && mode->stereo3D() != KScreen::Mode::Stereo3D::None;
++        if (!mode) {
++            return std::nullopt;
++        }
++        return mode->stereo3D() != KScreen::Mode::Stereo3D::None;
+     }
+ 
+     bool place(wl_surface *parent, const QRect &rect)
+@@ -331,18 +335,50 @@
+         return KGameGraphicsViewRenderer::layerEyeShift(disparity, right) / dpr;
+     }
+ 
++    enum class Layer { Ground, Piece, Message };
++
++    Layer layer(const QGraphicsItem *item) const
++    {
++        for (; item; item = item->parentItem()) {
++            if (dynamic_cast<const KGamePopupItem *>(item)) {
++                return Layer::Message;
++            }
++            if (board.isPiece(item)) {
++                return Layer::Piece;
++            }
++        }
++        return Layer::Ground;
++    }
++
++    QList<QGraphicsItem *> orderedItems() const
++    {
++        // Ground and pieces may first overlap after shifting. Preserve the
++        // scene order inside each layer, even when a border was added last.
++        QList<QGraphicsItem *> ground, pieces, messages;
++        const auto items = view->scene()->items(Qt::AscendingOrder);
++        for (auto *item : items) {
++            switch (layer(item)) {
++            case Layer::Ground:
++                ground.append(item);
++                break;
++            case Layer::Piece:
++                pieces.append(item);
++                break;
++            case Layer::Message:
++                messages.append(item);
++                break;
++            }
++        }
++        ground.append(pieces);
++        ground.append(messages);
++        return ground;
++    }
++
+     KGameGraphicsViewRenderer::LayerOffset offsets(bool right, stereo_depth_limits limits, qreal dpr) const
+     {
+         return [this, right, limits, dpr](const QGraphicsItem *item) -> qreal {
+-            for (; item; item = item->parentItem()) {
+-                if (dynamic_cast<const KGamePopupItem *>(item)) {
+-                    return 0;
+-                }
+-                if (board.isPiece(item)) {
+-                    return shift(true, right, limits, dpr);
+-                }
+-            }
+-            return shift(false, right, limits, dpr);
++            const auto level = layer(item);
++            return level == Layer::Message ? 0 : shift(level == Layer::Piece, right, limits, dpr);
+         };
+     }
+ 
+@@ -399,7 +435,12 @@
+             getConfig();
+             return;
+         }
+-        setStereoOutput(hasStereoOutput());
++        const auto stereo = hasStereoOutput();
++        if (!stereo) {
++            fail();
++            return;
++        }
++        setStereoOutput(*stereo);
+         if (!stereoOutput || !enabled) {
+             reset();
+             clearNotice();
+@@ -457,6 +498,7 @@
+         pair.fill(board->palette().color(QPalette::Window));
+         QPainter painter(&pair);
+         painter.setRenderHints(view->renderHints());
++        const auto items = orderedItems();
+         bool rendered = true;
+         for (int eye = 0; eye < 2; ++eye) {
+             painter.save();
+@@ -473,7 +515,7 @@
+                 painter.fillRect(ground, view->scene()->backgroundBrush());
+             }
+             painter.restore();
+-            rendered &= KGameGraphicsViewRenderer::paintLayers(*view, painter, offsets(eye != 0, limits, dpr));
++            rendered &= StereoBoard::paintItems(*view, painter, offsets(eye != 0, limits, dpr), items);
+             painter.restore();
+         }
+         painter.end();
+@@ -531,7 +573,9 @@
+             if (d->active && d->view->scene()) {
+                 auto *mouse = static_cast<QMouseEvent *>(event);
+                 const auto offset = d->offsets(false, d->presentedLimits, d->presentedDpr);
+-                auto *item = KGameGraphicsViewRenderer::layerItemAt(*d->view, mouse->position(), offset);
++                auto items = d->orderedItems();
++                std::reverse(items.begin(), items.end());
++                auto *item = StereoBoard::itemAt(*d->view, mouse->position(), offset, items);
+                 const QPointF delta(item ? offset(item) : 0, 0);
+                 if (!delta.isNull()) {
+                     QMouseEvent mapped(mouse->type(), mouse->position() - delta, mouse->scenePosition() - delta,
