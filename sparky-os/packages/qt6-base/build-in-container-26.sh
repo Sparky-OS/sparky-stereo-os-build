@@ -1,7 +1,7 @@
 #!/bin/bash
-# Sparky Stereo OS: build qt6-base 6.11.2+dfsg-5+stereo3d26 through Lean Code, inside build-26.sh's container (queue row 121).
+# Sparky Stereo OS: build qt6-base 6.11.2+dfsg-5+stereo3d26 or 27 through Lean Code, inside build-26.sh's container (queue row 121).
 # Created by Daniel Ramos (Capitain Jack) 2026/11/26. Copyright 2026 under the GNU GPL3 License.
-# /src holds the +26 source next-source-26.sh made; /prev the +25 binaries; /repo, /extra, /toolkit as build-26.sh says.
+# /src holds the new source; /prev the previous binaries; /repo, /extra, /toolkit as build-26.sh says.
 # After the packages, the build tree builds and runs tst_qwidgetrepaintmanager (Debian builds no tests): its log is
 # /work/unit-test.log and its exit status /work/unit-test.status.
 set -euo pipefail
@@ -10,7 +10,11 @@ unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS XAUTHORITY
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=4
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 job=/work
-version=6.11.2+dfsg-5+stereo3d26+lc1
+version=$(sed -n 's/^Version: //p' /src/qt6-base_*.dsc)
+case "$version" in
+    6.11.2+dfsg-5+stereo3d2[67]+lc1) ;;
+    *) echo "Unexpected Qt source version $version" >&2; exit 1 ;;
+esac
 trap 'chown -R 1000:1000 "$job"' EXIT
 : "${SPARKY_LC_ARCHIVE_CONFIG:?the signed archive configuration}"
 : "${SPARKY_LC_SCRATCH:?the archive gate scratch directory}"

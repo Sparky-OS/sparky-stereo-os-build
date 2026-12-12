@@ -1,0 +1,225 @@
+From ff510ba84ddbda12f78168f74c4ca3d59d69301e Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Sat, 12 Dec 2026 14:00:31 -0300
+Subject: [PATCH] Keep a stereo OpenGL widget in its slot while scaling both
+ Wayland eye buffers
+
+Use the rounded eye size for the OpenGL targets, swapchain and EGL drawable. A native child with the same geometry still samples the same rectangle of its parent and receives the same input coordinates. Leave the existing Wayland viewport destination alone.
+
+Assisted-by: gpt-6.3-astra via Codex
+---
+ src/gui/rhi/qrhigles2.cpp                     |  3 +
+ src/openglwidgets/qopenglwidget.cpp           | 55 +++++++++++++++----
+ .../wayland-egl/qwaylandeglwindow.cpp         | 19 +++++--
+ 3 files changed, 63 insertions(+), 14 deletions(-)
+
+diff --git a/src/gui/rhi/qrhigles2.cpp b/src/gui/rhi/qrhigles2.cpp
+index 58f60b2..15e5259 100644
+--- a/src/gui/rhi/qrhigles2.cpp
++++ b/src/gui/rhi/qrhigles2.cpp
+@@ -6914,6 +6914,9 @@ QRhiRenderTarget *QGles2SwapChain::currentFrameRenderTarget(StereoTargetBuffer t
+ QSize QGles2SwapChain::surfacePixelSize()
+ {
+     Q_ASSERT(m_window);
++    const QSize eyeSize = m_window->property("_q_stereo_eye_size").toSize();
++    if (!eyeSize.isEmpty())
++        return eyeSize;
+     QSize size;
+     if (QPlatformWindow *platformWindow = m_window->handle())
+         // Prefer using QPlatformWindow geometry and DPR in order to avoid
+diff --git a/src/openglwidgets/qopenglwidget.cpp b/src/openglwidgets/qopenglwidget.cpp
+index a282a8b..082b83c 100644
+--- a/src/openglwidgets/qopenglwidget.cpp
++++ b/src/openglwidgets/qopenglwidget.cpp
+@@ -5,6 +5,7 @@
+ #include <QtGui/QOpenGLContext>
+ #include <QtGui/QOffscreenSurface>
+ #include <QtGui/QOpenGLFunctions>
++#include <QtCore/QEvent>
+ #include <QtGui/QWindow>
+ #include <QtGui/QGuiApplication>
+ #include <QtGui/QScreen>
+@@ -553,6 +554,7 @@ public:
+ 
+     void reset();
+     void resetRhiDependentResources();
++    qreal renderPixelRatio() const;
+     void recreateFbos();
+     void ensureRhiDependentResources();
+ 
+@@ -734,6 +736,20 @@ void QOpenGLWidgetPrivate::resetRhiDependentResources()
+     }
+ }
+ 
++// Only the eye textures and their presentation target use the render scale.
++// The native child and its rectangle in the parent's backing store stay in widget coordinates.
++qreal QOpenGLWidgetPrivate::renderPixelRatio() const
++{
++    Q_Q(const QOpenGLWidget);
++    const auto *window = q->windowHandle();
++    if (window && q->format().stereo() && window->property("_q_stereo_render_scale_supported").toBool()) {
++        const qreal scale = q->property("_q_stereo_render_scale").toReal();
++        if (scale >= 0.5 && scale <= 2)
++            return q->devicePixelRatio() * scale;
++    }
++    return q->devicePixelRatio();
++}
++
+ void QOpenGLWidgetPrivate::recreateFbos()
+ {
+     Q_Q(QOpenGLWidget);
+@@ -755,7 +771,8 @@ void QOpenGLWidgetPrivate::recreateFbos()
+     if (textureFormat)
+         format.setInternalTextureFormat(textureFormat);
+ 
+-    const QSize deviceSize = q->size() * q->devicePixelRatio();
++    const qreal ratio = renderPixelRatio();
++    const QSize deviceSize = q->size() * ratio;
+     fbos[QOpenGLWidget::LeftBuffer] = new QOpenGLFramebufferObject(deviceSize, format);
+     if (samples > 0)
+         resolvedFbos[QOpenGLWidget::LeftBuffer] = new QOpenGLFramebufferObject(deviceSize);
+@@ -768,6 +785,12 @@ void QOpenGLWidgetPrivate::recreateFbos()
+             resolvedFbos[QOpenGLWidget::RightBuffer] = new QOpenGLFramebufferObject(deviceSize);
+     }
+ 
++    if (QWindow *window = q->windowHandle(); stereo && window
++            && window->property("_q_stereo_render_scale_supported").toBool()) {
++        const bool scaled = ratio != q->devicePixelRatio();
++        window->setProperty("_q_stereo_eye_size", scaled ? QVariant(deviceSize) : QVariant());
++    }
++
+     textureFormat = fbos[QOpenGLWidget::LeftBuffer]->format().internalTextureFormat();
+ 
+     currentTargetBuffer = QOpenGLWidget::LeftBuffer;
+@@ -786,7 +809,7 @@ void QOpenGLWidgetPrivate::recreateFbos()
+     flushPending = true; // Make sure the FBO is initialized before use
+ 
+     paintDevice->setSize(deviceSize);
+-    paintDevice->setDevicePixelRatio(q->devicePixelRatio());
++    paintDevice->setDevicePixelRatio(ratio);
+ 
+     emit q->resized();
+ }
+@@ -799,7 +822,7 @@ void QOpenGLWidgetPrivate::ensureRhiDependentResources()
+ 
+     // If there is no rhi, because we are completely offscreen, then there's no wrapperTexture either
+     if (rhi && rhi->backend() == QRhi::OpenGLES2) {
+-        const QSize deviceSize = q->size() * q->devicePixelRatio();
++        const QSize deviceSize = q->size() * renderPixelRatio();
+         if (!wrapperTextures[currentTargetBuffer] || wrapperTextures[currentTargetBuffer]->pixelSize() != deviceSize) {
+             const uint textureId = resolvedFbos[currentTargetBuffer] ?
+                         resolvedFbos[currentTargetBuffer]->texture()
+@@ -905,8 +928,8 @@ void QOpenGLWidgetPrivate::initialize()
+     }
+ 
+     paintDevice = new QOpenGLWidgetPaintDevice(q);
+-    paintDevice->setSize(q->size() * q->devicePixelRatio());
+-    paintDevice->setDevicePixelRatio(q->devicePixelRatio());
++    paintDevice->setSize(q->size() * renderPixelRatio());
++    paintDevice->setDevicePixelRatio(renderPixelRatio());
+ 
+     initialized = true;
+ 
+@@ -972,7 +995,12 @@ void QOpenGLWidgetPrivate::render()
+     }
+ 
+     QOpenGLFunctions *f = ctx->functions();
+-    f->glViewport(0, 0, q->width() * q->devicePixelRatio(), q->height() * q->devicePixelRatio());
++    if (stereo && q->property("_q_stereo_render_scale").isValid()) {
++        const QSize viewport = fbos[QOpenGLWidget::LeftBuffer]->size();
++        f->glViewport(0, 0, viewport.width(), viewport.height());
++    } else {
++        f->glViewport(0, 0, q->width() * q->devicePixelRatio(), q->height() * q->devicePixelRatio());
++    }
+     inPaintGL = true;
+ 
+ #ifdef Q_OS_WASM
+@@ -1085,8 +1113,8 @@ QImage QOpenGLWidgetPrivate::grabFramebuffer(QOpenGLWidget::TargetBuffer targetB
+     }
+ 
+     const bool hasAlpha = q->format().hasAlpha();
+-    QImage res = qt_gl_read_framebuffer(q->size() * q->devicePixelRatio(), hasAlpha, hasAlpha);
+-    res.setDevicePixelRatio(q->devicePixelRatio());
++    QImage res = qt_gl_read_framebuffer(fbos[currentTargetBuffer]->size(), hasAlpha, hasAlpha);
++    res.setDevicePixelRatio(renderPixelRatio());
+ 
+     // While we give no guarantees of what is going to be left bound, prefer the
+     // multisample fbo instead of the resolved one. Clients may continue to
+@@ -1128,7 +1156,7 @@ void QOpenGLWidgetPrivate::resizeViewportFramebuffer()
+     if (!initialized)
+         return;
+ 
+-    if (!fbos[currentTargetBuffer] || q->size() * q->devicePixelRatio() != fbos[currentTargetBuffer]->size()) {
++    if (!fbos[currentTargetBuffer] || q->size() * renderPixelRatio() != fbos[currentTargetBuffer]->size()) {
+         recreateFbos();
+         q->update();
+     }
+@@ -1743,9 +1771,16 @@ bool QOpenGLWidget::event(QEvent *e)
+             }
+         }
+         break;
++    case QEvent::DynamicPropertyChange:
++        if (static_cast<QDynamicPropertyChangeEvent *>(e)->propertyName() != "_q_stereo_render_scale")
++            break;
++        Q_FALLTHROUGH();
+     case QEvent::DevicePixelRatioChange:
+-        if (d->initialized && d->paintDevice->devicePixelRatio() != devicePixelRatio())
++        if (d->initialized && !size().isEmpty()
++                && d->paintDevice->devicePixelRatio() != d->renderPixelRatio()) {
+             d->recreateFbos();
++            update();
++        }
+         break;
+     default:
+         break;
+diff --git a/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow.cpp b/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow.cpp
+index 294ab07..97a16f1 100644
+--- a/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow.cpp
++++ b/src/plugins/platforms/wayland/plugins/hardwareintegration/wayland-egl/qwaylandeglwindow.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "qwaylandeglwindow_p.h"
+ 
++#include <QtWaylandClient/private/qwaylanddisplay_p.h>
+ #include <QtWaylandClient/private/qwaylandscreen_p.h>
+ #include <QtWaylandClient/private/qwaylandsurface_p.h>
+ #include <QtWaylandClient/private/qwaylandstereodepth_p.h>
+@@ -40,6 +41,9 @@ QWaylandEglWindow::QWaylandEglWindow(QWindow *window, QWaylandDisplay *display)
+     });
+     m_pairRequested = window->property("_q_stereo_views").toInt() == 2;
+     window->setProperty("_q_stereo_csd_pair_supported", QWaylandStereoDepth::isSupported(mDisplay));
++    if (window->parent() && m_clientBufferIntegration->supportsStereo(window->requestedFormat()))
++        window->setProperty("_q_stereo_render_scale_supported",
++                            bool(display->viewporter() && display->fractionalScaleManager()));
+     window->installEventFilter(this);
+     ensureSize();
+ }
+@@ -69,6 +73,9 @@ void QWaylandEglWindow::ensureSize()
+     QRect rect = geometry();
+     QMargins margins = clientSideMargins();
+     QSize sizeWithMargins = (rect.size() + QSize(margins.left() + margins.right(), margins.top() + margins.bottom())) * scale();
++    const QSize eyeSize = window()->property("_q_stereo_eye_size").toSize();
++    if (!eyeSize.isEmpty() && !sizeWithMargins.isEmpty())
++        sizeWithMargins = eyeSize;
+     // both eyes side by side in one buffer (updateSideBySidePair())
+     if (m_sideBySide)
+         sizeWithMargins.rwidth() *= 2;
+@@ -269,10 +276,14 @@ void QWaylandEglWindow::tellFramedPair(bool drawn)
+ 
+ bool QWaylandEglWindow::eventFilter(QObject *watched, QEvent *event)
+ {
+-    if (watched == window() && event->type() == QEvent::DynamicPropertyChange
+-        && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "_q_stereo_views") {
+-        m_pairRequested.store(window()->property("_q_stereo_views").toInt() == 2, std::memory_order_release);
+-        updateSideBySidePair();
++    if (watched == window() && event->type() == QEvent::DynamicPropertyChange) {
++        const auto name = static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName();
++        if (name == "_q_stereo_eye_size") {
++            ensureSize();
++        } else if (name == "_q_stereo_views") {
++            m_pairRequested.store(window()->property("_q_stereo_views").toInt() == 2, std::memory_order_release);
++            updateSideBySidePair();
++        }
+     }
+     return QWaylandWindow::eventFilter(watched, event);
+ }
