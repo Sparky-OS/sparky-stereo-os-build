@@ -1,3 +1,15 @@
+coolercontrol (5.2.0-2) unstable; urgency=medium
+
+  * Sign the local Qt window in through polkit and a private daemon socket.
+    Keep remote credentials separate and preserve chosen passwords.
+  * Grant everyday cooling controls to the active local session. Require
+    administrator authorization for access management, service and driver
+    changes, root file selection, plugins, overdrive and stress tests.
+  * Show sign-in failures and remote password guidance in ten languages.
+    Exercise the helper and local session permissions at build time.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 13 Dec 2026 13:32:00 +0000
+
 coolercontrol (5.2.0-1) unstable; urgency=medium
 
   * Update to upstream 5.2.0 (dbb53ebe). Refresh the Vite 7 patch against
