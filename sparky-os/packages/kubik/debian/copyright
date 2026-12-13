@@ -1,0 +1,22 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Kubik
+Source: https://github.com/dionatansimioni/kubik
+
+Files: *
+Copyright: 2026 Dionatan Simioni
+License: GPL-3+
+
+Files: debian/*
+Copyright: 2026 Daniel Campos Ramos
+License: GPL-3+
+Comment: The eight additional translations build on the Google partner's
+ tray translations and terminology from KDE's translation teams.
+
+License: GPL-3+
+ This program is free software. You can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation, either version 3 of the License, or
+ (at your option) any later version.
+ .
+ On Debian systems the complete text of version 3 is available in
+ /usr/share/common-licenses/GPL-3.
