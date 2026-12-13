@@ -4,7 +4,7 @@
 # Debian's ktextaddons 2.3.0-2 with the edition's series (row 1229 followed Debian testing's move from 2.1.2-8, on which
 # KDE PIM 4:26.08.2-3 now depends at >= 2.3.0~). KDE's text add-ons follow the Partners page (ORDER 70,
 # partners-follow.patch). Dictation with Vibe (ORDER 72): the vibe engine; every engine said when it cannot take a
-# dictation (Google not available in this version, Whisper without its Python side not installed), the Vibe server
+# dictation (an engine kept that this version lacks, Whisper without its Python side), the Vibe server
 # started at the press of the dictation button. The dictation catalogue patches follow their code. The Vibe engine sends
 # the language set in Vibe, or none, so the model chooses (never detect_language, which Vibe answers with an empty text).
 # Upstream's speech-to-text manager and exported settings dialog, which 2.1.2-8+stereo3d5 carried as backports, are
@@ -58,8 +58,6 @@ License: BSD-3-Clause
 
 Files: textspeechtotext/speechtotext/plugins/vibe/vibe.json
        textspeechtotext/speechtotext/plugins/vibe/vibe.json.license
-       textspeechtotext/speechtotext/plugins/google/google.json
-       textspeechtotext/speechtotext/plugins/google/google.json.license
 Copyright: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 License: CC0-1.0
 COPYRIGHT
@@ -81,7 +79,7 @@ dch --date "$SOURCE_DATE_RFC2822" --append \
 dch --date "$SOURCE_DATE_RFC2822" --append \
 	'Dictation with Vibe: a vibe engine that runs vibe-server only while a recording is transcribed, started at the press of the dictation button, failures said to the person, Partners default for speech; the language set in Vibe is sent, else none, so the model chooses (ORDER 72).'
 dch --date "$SOURCE_DATE_RFC2822" --append \
-	'Every speech-to-text engine says why it cannot take a dictation (missing, its program missing, Google not available in this version, Whisper without its Python side not installed, what Whisper reports) and no other engine is taken in its place (ORDER 72, ported in row 1229).'
+	'Every speech-to-text engine says why it cannot take a dictation (missing, its program missing, Whisper without its Python side, what Whisper reports) and no other engine is taken in its place (ORDER 72, ported in row 1229).'
 dch --date "$SOURCE_DATE_RFC2822" --append \
 	'The backports of upstream speech-to-text manager and exported settings dialog are dropped: 2.3.0 has them (row 1229).'
 python3 "$REPRO" normalize-tree "$SOURCE_DATE_EPOCH" .

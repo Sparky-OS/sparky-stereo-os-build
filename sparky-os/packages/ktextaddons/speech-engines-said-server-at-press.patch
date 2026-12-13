@@ -11,12 +11,12 @@ Description: Every speech-to-text engine says why it cannot dictate; Vibe's serv
  only lists it. With nothing chosen anywhere, the first engine that can take a
  dictation is used, in name order.
  .
- The Google engine only logs "Not implemented yet" (2.3.0's tag and master alike). It
- stays listed, as upstream has it, with X-KTextAddons-NotAvailable in its metadata:
- the settings say "not available in this version" as soon as it is chosen (a message
- under the engine list), and so does a dictation asked of it. Whisper is a real engine
- since 2.3.0: its settings offer to install its Python side, and the library says
- what keeps it from a dictation (below).
+ An engine a version only lists (X-KTextAddons-NotAvailable in its metadata) says
+ "not available in this version" in the settings as soon as it is chosen (a message
+ under the engine list), and so does a dictation asked of it. In 2.3.0 no engine is
+ such: upstream leaves its Google stub out of the build, and Whisper is a real engine
+ whose settings offer to install its Python side; the library says what keeps it from
+ a dictation (below).
  .
  The Vibe engine starts vibe-server when the person presses the dictation button, so
  the model loads while they speak, and sends the recording when they stop; the server
@@ -37,8 +37,9 @@ Description: Every speech-to-text engine says why it cannot dictate; Vibe's serv
  .
  Ported to 2.3.0 (row 1229): Whisper is a real engine since 2.3.0 (upstream runs
  whisper_helper.py in a Python environment its settings offer to install), so it
- is no longer marked "not available in this version"; Google still is (a stub in
- 2.3.0 and on master). An engine whose settings cannot be loaded (Whisper without
+ is no longer marked "not available in this version", and Google's marking goes:
+ 2.3.0 does not build its stub (master neither), so a Google choice kept from 2.1.2
+ is said as not installed. An engine whose settings cannot be loaded (Whisper without
  its Python side) is said as not installed at the dictation, with nothing chosen
  it is passed over, and what Whisper's Python side reports (modules missing, the
  helper stopped) reaches the person through the library's failure signal instead
@@ -48,48 +49,8 @@ Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Forwarded: no
 Last-Update: 2026-12-13
 ---
-diff --git a/textspeechtotext/speechtotext/plugins/google/CMakeLists.txt b/textspeechtotext/speechtotext/plugins/google/CMakeLists.txt
-index 5253d2a77..30af07a15 100644
---- a/textspeechtotext/speechtotext/plugins/google/CMakeLists.txt
-+++ b/textspeechtotext/speechtotext/plugins/google/CMakeLists.txt
-@@ -28,3 +28,5 @@ target_link_libraries(
- )
- 
- install(TARGETS speechtotext_google DESTINATION ${KDE_INSTALL_PLUGINDIR}/kf6/speechtotext/)
-+# in the build tree it sits where the library's tests look for it
-+set_target_properties(speechtotext_google PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/kf6/speechtotext")
-diff --git a/textspeechtotext/speechtotext/plugins/google/google.json b/textspeechtotext/speechtotext/plugins/google/google.json
-new file mode 100644
-index 000000000..add0dc0ca
---- /dev/null
-+++ b/textspeechtotext/speechtotext/plugins/google/google.json
-@@ -0,0 +1,3 @@
-+{
-+    "X-KTextAddons-NotAvailable": true
-+}
-diff --git a/textspeechtotext/speechtotext/plugins/google/google.json.license b/textspeechtotext/speechtotext/plugins/google/google.json.license
-new file mode 100644
-index 000000000..292c714d7
---- /dev/null
-+++ b/textspeechtotext/speechtotext/plugins/google/google.json.license
-@@ -0,0 +1,2 @@
-+SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
-+SPDX-License-Identifier: CC0-1.0
-diff --git a/textspeechtotext/speechtotext/plugins/google/googlespeechtotextclient.h b/textspeechtotext/speechtotext/plugins/google/googlespeechtotextclient.h
-index 9c22f4920..4a21a436f 100644
---- a/textspeechtotext/speechtotext/plugins/google/googlespeechtotextclient.h
-+++ b/textspeechtotext/speechtotext/plugins/google/googlespeechtotextclient.h
-@@ -11,7 +11,7 @@
- class GoogleSpeechToTextClient : public TextSpeechToText::SpeechToTextClient
- {
-     Q_OBJECT
--    Q_PLUGIN_METADATA(IID "org.kde.texttospeech.google")
-+    Q_PLUGIN_METADATA(IID "org.kde.texttospeech.google" FILE "google.json")
-     Q_INTERFACES(TextSpeechToText::SpeechToTextClient)
- public:
-     explicit GoogleSpeechToTextClient(QObject *parent = nullptr);
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/CMakeLists.txt b/textspeechtotext/speechtotext/plugins/vibe/autotests/CMakeLists.txt
-index e3b5637a8..0ce9e8b69 100644
+index e3b5637a8..2d75a1e64 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/autotests/CMakeLists.txt
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/CMakeLists.txt
 @@ -16,3 +16,32 @@ foreach(present 0 1)
@@ -104,7 +65,7 @@ index e3b5637a8..0ce9e8b69 100644
 +    LINK_LIBRARIES Qt::Test KF6::TextSpeechToText
 +)
 +target_compile_definitions(vibespeechtotextplugintest PRIVATE PLUGIN_BUILD_ROOT="${CMAKE_BINARY_DIR}/plugins")
-+add_dependencies(vibespeechtotextplugintest speechtotext_vibe speechtotext_google speechtotext_whisper)
++add_dependencies(vibespeechtotextplugintest speechtotext_vibe speechtotext_whisper)
 +
 +# what the manager says when the engine chosen cannot take a dictation: with and without vibe-server, one process each
 +foreach(present 0 1)
@@ -114,7 +75,7 @@ index e3b5637a8..0ce9e8b69 100644
 +        LINK_LIBRARIES Qt::Test Qt::Multimedia KF6::TextSpeechToText
 +    )
 +    target_compile_definitions(speechtotextmanagertest${present} PRIVATE EXPECT_VIBE=${present} PLUGIN_BUILD_ROOT="${CMAKE_BINARY_DIR}/plugins")
-+    add_dependencies(speechtotextmanagertest${present} speechtotext_vibe speechtotext_google speechtotext_whisper)
++    add_dependencies(speechtotextmanagertest${present} speechtotext_vibe speechtotext_whisper)
 +endforeach()
 +
 +# the settings say why the engine chosen cannot take a dictation, as soon as it is chosen
@@ -124,7 +85,7 @@ index e3b5637a8..0ce9e8b69 100644
 +    LINK_LIBRARIES Qt::Test Qt::Widgets KF6::TextSpeechToText KF6::WidgetsAddons KF6::ConfigCore
 +)
 +target_compile_definitions(speechtotextenginemessagetest PRIVATE PLUGIN_BUILD_ROOT="${CMAKE_BINARY_DIR}/plugins")
-+add_dependencies(speechtotextenginemessagetest speechtotext_vibe speechtotext_google speechtotext_whisper)
++add_dependencies(speechtotextenginemessagetest speechtotext_vibe speechtotext_whisper)
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py b/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py
 index 84116622f..9496376ec 100755
 --- a/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py
@@ -219,10 +180,10 @@ index 84116622f..9496376ec 100755
  
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextenginemessagetest.cpp b/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextenginemessagetest.cpp
 new file mode 100644
-index 000000000..67f70738d
+index 000000000..646cddbd4
 --- /dev/null
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextenginemessagetest.cpp
-@@ -0,0 +1,94 @@
+@@ -0,0 +1,92 @@
 +/*
 +  SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 +
@@ -260,42 +221,40 @@ index 000000000..67f70738d
 +        QVERIFY(TextSpeechToText::SpeechToTextEngineLoader::self()->speechToTextEngineInfos().contains(u"whisper"_s));
 +    }
 +
-+    void shouldSayWhyTheChosenEngineCannotDictate_data()
-+    {
-+        QTest::addColumn<QString>("engine");
-+        QTest::addColumn<QString>("message");
-+        QTest::newRow("google") << u"google"_s
-+                                << u"The Google speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."_s;
-+    }
-+
-+    void shouldSayWhyTheChosenEngineCannotDictate()
-+    {
-+        QFETCH(QString, engine);
-+        QFETCH(QString, message);
-+        TextSpeechToText::SpeechToTextConfigureWidget w;
-+        auto combo = w.findChild<QComboBox *>(u"mEngine"_s);
-+        QVERIFY(combo);
-+        auto text = w.findChild<KMessageWidget *>(u"mEngineMessage"_s);
-+        QVERIFY2(text, "the settings have no place to say why");
-+        // the person picks the engine in the list
-+        combo->setCurrentIndex(combo->findData(engine == u"whisper"_s ? u"google"_s : u"whisper"_s));
-+        combo->setCurrentIndex(combo->findData(engine));
-+        QVERIFY(!text->isHidden());
-+        QCOMPARE(text->text(), message);
-+    }
-+
-+    // Whisper is real since 2.3.0: its own install message speaks for it, and ours stays hidden
++    // Whisper is real since 2.3.0: its own install message speaks for it, and ours stays hidden, as soon as it is shown
++    // and when it is the engine kept
 +    void shouldLeaveWhisperToItsInstallMessage()
 +    {
 +        TextSpeechToText::SpeechToTextConfigureWidget w;
 +        auto combo = w.findChild<QComboBox *>(u"mEngine"_s);
 +        QVERIFY(combo);
++        QCOMPARE(combo->currentData().toString(), u"whisper"_s);
 +        auto text = w.findChild<KMessageWidget *>(u"mEngineMessage"_s);
 +        QVERIFY2(text, "the settings have no place to say why");
-+        combo->setCurrentIndex(combo->findData(u"google"_s));
-+        QVERIFY(!text->isHidden());
-+        combo->setCurrentIndex(combo->findData(u"whisper"_s));
 +        QVERIFY(text->isHidden());
++        KConfigGroup group(KSharedConfig::openConfig(), u"SpeechToText"_s);
++        group.writeEntry("engine", u"whisper"_s);
++        group.sync();
++        w.loadSettings();
++        QVERIFY(text->isHidden());
++        group.deleteEntry("engine");
++        group.sync();
++    }
++
++    // an engine kept from an earlier version that this one no longer has (Google, left out since 2.3.0) is said
++    void shouldSayAStoredGoogleIsNotInstalled()
++    {
++        KConfigGroup group(KSharedConfig::openConfig(), u"SpeechToText"_s);
++        group.writeEntry("engine", u"google"_s);
++        group.sync();
++        TextSpeechToText::SpeechToTextConfigureWidget w;
++        w.loadSettings();
++        auto text = w.findChild<KMessageWidget *>(u"mEngineMessage"_s);
++        QVERIFY2(text, "the settings have no place to say why");
++        QVERIFY(!text->isHidden());
++        QCOMPARE(text->text(), u"The speech-to-text engine google is not installed: install it, or choose another engine in the speech-to-text settings."_s);
++        group.deleteEntry("engine");
++        group.sync();
 +    }
 +
 +    void shouldSayTheStoredEngineIsMissing()
@@ -319,10 +278,10 @@ index 000000000..67f70738d
 +#include "speechtotextenginemessagetest.moc"
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextmanagertest.cpp b/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextmanagertest.cpp
 new file mode 100644
-index 000000000..4f737f9fa
+index 000000000..767123ab4
 --- /dev/null
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextmanagertest.cpp
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,192 @@
 +/*
 +  SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 +
@@ -409,7 +368,8 @@ index 000000000..4f737f9fa
 +        qputenv("PATH", (mBin.path() + ":/usr/bin:/bin"_L1).toLocal8Bit());
 +        QCoreApplication::setLibraryPaths({QStringLiteral(PLUGIN_BUILD_ROOT)});
 +        const auto engines = TextSpeechToText::SpeechToTextEngineLoader::self()->speechToTextEngineInfos();
-+        QVERIFY(engines.contains(u"google"_s));
++        // 2.3.0 builds no Google engine (its plugin folder is a stub that upstream left out of the build)
++        QVERIFY(!engines.contains(u"google"_s));
 +        QVERIFY(engines.contains(u"whisper"_s));
 +        QCOMPARE(engines.contains(u"vibe"_s), bool(EXPECT_VIBE));
 +    }
@@ -432,21 +392,12 @@ index 000000000..4f737f9fa
 +        QCOMPARE(dictate(), u"The Vibe speech-to-text engine needs vibe-server, which is not installed: install it, or choose another engine in the speech-to-text settings."_s);
 +    }
 +
-+    // the engines this version only lists say so when a dictation is asked of them (Whisper is real since 2.3.0)
-+    void shouldSayTheEngineIsNotAvailable_data()
++    // an engine a person chose in an earlier version and that this one no longer has (Google, left out since 2.3.0)
++    void shouldSayAStoredGoogleIsNotInstalled()
 +    {
-+        QTest::addColumn<QString>("engine");
-+        QTest::addColumn<QString>("message");
-+        QTest::newRow("google") << u"google"_s
-+                                << u"The Google speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."_s;
-+    }
-+
-+    void shouldSayTheEngineIsNotAvailable()
-+    {
-+        QFETCH(QString, engine);
-+        QFETCH(QString, message);
-+        SpeechToTextManager::self()->switchEngine(engine);
-+        QCOMPARE(dictate(), message);
++        SpeechToTextManager::self()->switchEngine(u"google"_s);
++        QVERIFY(!SpeechToTextManager::self()->isReady());
++        QCOMPARE(dictate(), u"The speech-to-text engine google is not installed: install it, or choose another engine in the speech-to-text settings."_s);
 +    }
 +
 +    // Whisper chosen without its python side: said at the dictation, and no other engine is taken in its place
@@ -484,7 +435,7 @@ index 000000000..4f737f9fa
 +        // the press: refused with the same reason, no recording
 +        QCOMPARE(dictate(), missing);
 +
-+        SpeechToTextManager::self()->switchEngine(u"google"_s);
++        SpeechToTextManager::self()->switchEngine(u"nosuchengine"_s);
 +        QVERIFY(QDir(mHome.filePath(u".venv"_s)).removeRecursively());
 +        QVERIFY(helper.remove());
 +    }
