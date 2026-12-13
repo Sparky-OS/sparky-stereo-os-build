@@ -1,0 +1,224 @@
+Description: The 3D Canvas menu's sentences for a canvas shown flat, in the nine other languages (row 1207)
+ Why a canvas's scene stays flat: the browser does not recognise the page's camera, the page draws no depth to fit the two
+ views to, the desktop does not tell the depth limits; en-US is in the Gecko commit of patch 0034. The Spanish text is the same
+ in es-ES, es-MX, es-AR and es-CL. Not read by native speakers.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/waterfox/browser/locales/de/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/de/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = Ein
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = Flach: Der Browser erkennt die Kamera dieser Seite nicht
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = Flach: Diese Seite zeichnet keine Tiefe, an die sich die zwei Ansichten anpassen lassen
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = Flach: Der Desktop teilt Ihre Tiefengrenzen nicht mit
++
+ main-context-menu-stereo-display-settings =
+     .label = Anzeige-Einrichtung
+ 
+--- a/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = Activado
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = Plano: el navegador no reconoce la cámara de esta página
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = Plano: esta página no dibuja profundidad a la que ajustar las dos vistas
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = Plano: el escritorio no informa de tus límites de profundidad
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuración de la pantalla
+ 
+--- a/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = Activado
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = Plano: el navegador no reconoce la cámara de esta página
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = Plano: esta página no dibuja profundidad a la que ajustar las dos vistas
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = Plano: el escritorio no informa de tus límites de profundidad
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuración de la pantalla
+ 
+--- a/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = Activado
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = Plano: el navegador no reconoce la cámara de esta página
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = Plano: esta página no dibuja profundidad a la que ajustar las dos vistas
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = Plano: el escritorio no informa de tus límites de profundidad
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuración de la pantalla
+ 
+--- a/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = Activado
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = Plano: el navegador no reconoce la cámara de esta página
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = Plano: esta página no dibuja profundidad a la que ajustar las dos vistas
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = Plano: el escritorio no informa de tus límites de profundidad
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuración de la pantalla
+ 
+--- a/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = Activé
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = Plat : le navigateur ne reconnaît pas la caméra de cette page
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = Plat : cette page ne dessine aucune profondeur à laquelle ajuster les deux vues
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = Plat : le bureau ne transmet pas vos limites de profondeur
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuration de l'affichage
+ 
+--- a/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = オン
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = 平面: ブラウザーはこのページのカメラを認識できません
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = 平面: このページは 2 つの視点を合わせる奥行きを描画していません
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = 平面: デスクトップが奥行きの限界を伝えていません
++
+ main-context-menu-stereo-display-settings =
+     .label = ディスプレイ設定
+ 
+--- a/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = 켜기
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = 평면: 브라우저가 이 페이지의 카메라를 인식하지 못합니다
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = 평면: 이 페이지는 두 시점을 맞출 깊이를 그리지 않습니다
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = 평면: 데스크톱이 깊이 한계를 알려 주지 않습니다
++
+ main-context-menu-stereo-display-settings =
+     .label = 디스플레이 설정
+ 
+--- a/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = Włączone
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = Płasko: przeglądarka nie rozpoznaje kamery tej strony
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = Płasko: ta strona nie rysuje głębi, do której można dopasować dwa widoki
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = Płasko: pulpit nie przekazuje Twoich limitów głębi
++
+ main-context-menu-stereo-display-settings =
+     .label = Ustawienia wyświetlania
+ 
+--- a/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = Ligado
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = Plano: o navegador não reconhece a câmera desta página
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = Plano: esta página não desenha profundidade para ajustar as duas vistas
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = Plano: o desktop não informa os seus limites de profundidade
++
+ main-context-menu-stereo-display-settings =
+     .label = Configurações da tela
+ 
+--- a/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = 开启
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = 平面：浏览器无法识别此页面的相机
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = 平面：此页面没有绘制可用于匹配两个视图的深度
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = 平面：桌面没有告知您的深度限制
++
+ main-context-menu-stereo-display-settings =
+     .label = 显示器配置
+ 
+--- a/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
+@@ -264,6 +264,15 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = 開啟
+ 
++main-context-menu-canvas-stereo-flat-camera =
++    .label = 平面：瀏覽器無法辨識此頁面的相機
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = 平面：此頁面沒有繪製可用於對齊兩個視圖的深度
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = 平面：桌面沒有告知您的深度限制
++
+ main-context-menu-stereo-display-settings =
+     .label = 顯示器設定
+ 
