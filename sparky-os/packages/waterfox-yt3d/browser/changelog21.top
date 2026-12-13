@@ -1,0 +1,27 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * WebGL camera route: an orthographic camera (the default view of CAD
+    viewers such as Onshape) gets its two views, a shear per eye about the
+    screen plane, where it was shown flat.
+  * WebGL camera route: one scene fit in the depth buffer's terms, taken by
+    every recognised camera through its own matrix: the nearest thing at the
+    popped limit, the farthest at the sunk limit, as on the immersive route.
+    A page that draws with several projections (Onshape's Perspective view)
+    is no longer left flat by its last camera.
+  * WebGL camera route: the scene's depth is reduced on the graphics card and
+    read back without waiting, at the present of each frame whose matrices
+    changed; the answer is taken at the next frame's first draw. The target
+    read is chosen from each frame's own draws, and a page that clears the
+    canvas's depth after its scene is read before that clear.
+  * WebGL camera route: a background drawn without depth before the scene
+    stands at the sunk limit; a 2D item drawn without depth by an
+    orthographic camera, and what a page draws over its scene after clearing
+    the canvas's depth (a view cube, labels), is the same in both eyes.
+  * WebGL camera route: the right eye of a page's first frame has its scene
+    (its depth starts as the left eye's).
+  * The immersive route reads its depth the same way, never waiting.
+  * The 3D Canvas menu says why a canvas's scene stays flat (a camera the
+    browser does not recognise, no depth to fit to, no depth limits), in the
+    ten languages.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@

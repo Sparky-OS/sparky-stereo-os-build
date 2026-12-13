@@ -8,7 +8,7 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=${BROWSER_JOBS:-4}
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-OLD=6.7.5-0+stereo3d18+lc1 NEW=6.7.5-0+stereo3d20 COMMIT=01392ecbee0953e7b1739ef6ac5cd691889f18ef OLDCOMMIT=1513cd0c6a34740452d96d1e37ecc9d857dd0d1b
+OLD=6.7.5-0+stereo3d18+lc1 NEW=6.7.5-0+stereo3d21 COMMIT=190dbff1afc6567464a39bac11ef10910e9df96d OLDCOMMIT=1513cd0c6a34740452d96d1e37ecc9d857dd0d1b
 ORIG=sparky-stereo-browser_6.7.5.orig.tar.xz
 XITE=sparky-stereo-browser_6.7.5.orig-xite.tar.xz
 if [ -z "${BROWSER_RESUME:-}" ]; then
@@ -24,20 +24,22 @@ cd src
 mkdir -p debian/patches
 # Replace the published CSS metrics hunk before applying the quilt series.
 cp /patches/0003-*.patch debian/patches/
-for patch in /patches/002[7-9]-*.patch /patches/003[0-3]-*.patch; do
+for patch in /patches/002[7-9]-*.patch /patches/003[0-6]-*.patch; do
     cp "$patch" debian/patches/
     basename "$patch" >> debian/patches/series
 done
 python3 - <<'PY'
 import os
-top = open('/patches/changelog20.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d20').replace('@DATE@', os.environ['SOURCE_DATE_RFC2822'])
-lc = ('sparky-stereo-browser (6.7.5-0+stereo3d20+lc1) UNRELEASED; urgency=medium\n\n'
+top = open('/patches/changelog21.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d21').replace('@DATE@', os.environ['SOURCE_DATE_RFC2822'])
+lc = ('sparky-stereo-browser (6.7.5-0+stereo3d21+lc1) UNRELEASED; urgency=medium\n\n'
       '  * Apply verified native Lean Code before compilation and qualified lc1\n'
       '    payload assembly; retain exact authored source and HR companions.\n\n'
       ' -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  ' + os.environ['SOURCE_DATE_RFC2822'] + '\n\n')
 old = open('debian/changelog').read()
-previous = open('/patches/changelog19.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d19').replace('@DATE@', 'Sat, 12 Dec 2026 10:00:02 +0000')
-open('debian/changelog', 'w').write(lc + top + previous + '\n' + old)
+# The staged +stereo3d20 and +stereo3d19 were never published: their entries stay in the chain with their own dates.
+previous20 = open('/patches/changelog20.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d20').replace('@DATE@', 'Sat, 12 Dec 2026 13:58:54 +0000')
+previous19 = open('/patches/changelog19.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d19').replace('@DATE@', 'Sat, 12 Dec 2026 10:00:02 +0000')
+open('debian/changelog', 'w').write(lc + top + previous20 + '\n' + previous19 + '\n' + old)
 PY
 # The package's languages: the nine of the edition and the four Spanish locales (Spanish is the tenth required language; Mozilla's
 # locales carry a territory, and ORDER 473u round 3b gives the same Spanish text to all four). +stereo3d14's source already lists them.

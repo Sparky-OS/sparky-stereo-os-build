@@ -1,0 +1,2610 @@
+Description: WebGL camera route: one scene fit for every camera, read on the card without waiting (row 1207)
+ An orthographic camera (the default view of CAD viewers such as Onshape) gets its two views, a shear per eye about the
+ screen plane. The scene fit is one, in the depth buffer's terms: P(d) = a d + b, the nearest thing at the popped limit and
+ the farthest at the sunk limit; every recognised camera drawing into the target takes it through its own matrix (the first
+ row gains p times the third and q times the fourth), the separation capped at a quarter of the width. The target is chosen
+ from each frame's draws. The depth is resolved into a depth texture, reduced on the card to at most 16x16 texels, read into a
+ pixel pack buffer with a fence after it and never waited for (looked at the next frame's first draw and at each present); the
+ immersive route reads the same way. A page that clears the canvas's depth after its scene is read before that clear, and what
+ it draws over the scene after it is the same in both eyes. A perspective camera's draw without depth before the scene is a
+ background at the far end; an orthographic camera's is a 2D item. The right eye's framebuffer starts with the left eye's depth.
+ The 3D Canvas menu says why a canvas stays flat (en-US; the nine other languages are patch 0035).
+ Measured in the rig on the AMD card: Onshape's default orthographic view +3.7 to -8.6 px against limits 4 and 10, the four-box
+ pages of six engines -3.5 to +10.0, a three.js cube background at +10.0 (published browser: -46.0); the read's issue 0.4 to
+ 2.0 ms on the mean, its answer taken one frame later.
+Origin: vendor, https://github.com/Sparky-OS/waterfox/commit/190dbff1afc6567464a39bac11ef10910e9df96d
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+diff --git a/browser/actors/ContextMenuChild.sys.mjs b/browser/actors/ContextMenuChild.sys.mjs
+index 790883bc..79add362 100644
+--- a/browser/actors/ContextMenuChild.sys.mjs
++++ b/browser/actors/ContextMenuChild.sys.mjs
+@@ -942,6 +942,7 @@ export class ContextMenuChild extends JSWindowActorChild {
+ 
+     context.onAudio = false;
+     context.onCanvas = false;
++    context.canvasStereoView = "";
+     context.onCompletedImage = false;
+     context.onDRMMedia = false;
+     context.onPiPVideo = false;
+@@ -1116,6 +1117,9 @@ export class ContextMenuChild extends JSWindowActorChild {
+       this.contentWindow.HTMLCanvasElement.isInstance(context.target)
+     ) {
+       context.onCanvas = true;
++      // What the canvas shows of its 3D scene (Sparky Stereo OS): the 3D
++      // Canvas menu says when it stays flat, and why.
++      context.canvasStereoView = context.target.mozStereoView || "";
+     } else if (
+       (videoElement = this.contentWindow.HTMLVideoElement.isInstance(
+         context.target
+diff --git a/browser/base/content/browser-context.inc.xhtml b/browser/base/content/browser-context.inc.xhtml
+index 699e9a7e..d66927eb 100644
+--- a/browser/base/content/browser-context.inc.xhtml
++++ b/browser/base/content/browser-context.inc.xhtml
+@@ -241,6 +241,11 @@
+                     type="radio"
+                     name="canvasstereo"
+                     />
++          <menuitem id="context-canvas-stereo-view"
++                    data-l10n-id="main-context-menu-canvas-stereo-flat-camera"
++                    disabled="true"
++                    hidden="true"
++                    />
+           <menuseparator/>
+           <menuitem id="context-canvas-stereo-display-settings"
+                     data-l10n-id="main-context-menu-stereo-display-settings"
+diff --git a/browser/base/content/nsContextMenu.sys.mjs b/browser/base/content/nsContextMenu.sys.mjs
+index 2e3f1682..9dde3ae4 100644
+--- a/browser/base/content/nsContextMenu.sys.mjs
++++ b/browser/base/content/nsContextMenu.sys.mjs
+@@ -267,6 +267,7 @@ export class nsContextMenu {
+ 
+     this.onAudio = context.onAudio;
+     this.onCanvas = context.onCanvas;
++    this.canvasStereoView = context.canvasStereoView || "";
+     this.onCompletedImage = context.onCompletedImage;
+     this.onDRMMedia = context.onDRMMedia;
+     this.onPiPVideo = context.onPiPVideo;
+@@ -1136,6 +1137,22 @@ export class nsContextMenu {
+       const on = this.canvasStereoOn();
+       this.setItemAttr("context-canvas-stereo-on", "checked", on);
+       this.setItemAttr("context-canvas-stereo-off", "checked", !on);
++      // Why the canvas's scene stays flat with 3D Canvas on (no silent
++      // fallback): a camera the browser does not recognise, no depth to fit
++      // the two views to, no depth limits from the desktop.
++      const why = {
++        "no-camera": "main-context-menu-canvas-stereo-flat-camera",
++        "no-depth": "main-context-menu-canvas-stereo-flat-depth",
++        "no-limits": "main-context-menu-canvas-stereo-flat-limits",
++      }[this.canvasStereoView];
++      const said = on && !x3dViewer && !!why;
++      this.showItem("context-canvas-stereo-view", said);
++      if (said) {
++        this.window.document.l10n.setAttributes(
++          this.window.document.getElementById("context-canvas-stereo-view"),
++          why
++        );
++      }
+     }
+     this.showItem(
+       "context-media-showcontrols",
+diff --git a/browser/locales/en-US/browser/browserContext.ftl b/browser/locales/en-US/browser/browserContext.ftl
+index 449d96f6..e28339ed 100644
+--- a/browser/locales/en-US/browser/browserContext.ftl
++++ b/browser/locales/en-US/browser/browserContext.ftl
+@@ -286,6 +286,17 @@ main-context-menu-canvas-stereo-off =
+ main-context-menu-canvas-stereo-on =
+     .label = On
+ 
++# Shown, greyed, in the 3D Canvas menu when the canvas's 3D scene stays flat
++# although 3D Canvas is on, with the reason (Sparky Stereo OS).
++main-context-menu-canvas-stereo-flat-camera =
++    .label = Flat: the browser does not recognise this page's camera
++
++main-context-menu-canvas-stereo-flat-depth =
++    .label = Flat: this page draws no depth to fit the two views to
++
++main-context-menu-canvas-stereo-flat-limits =
++    .label = Flat: the desktop does not tell your depth limits
++
+ main-context-menu-stereo-display-settings =
+     .label = Display Configuration
+ 
+diff --git a/dom/canvas/ClientWebGLContext.cpp b/dom/canvas/ClientWebGLContext.cpp
+index 2e27533f..4f65f28b 100644
+--- a/dom/canvas/ClientWebGLContext.cpp
++++ b/dom/canvas/ClientWebGLContext.cpp
+@@ -567,6 +567,13 @@ void ClientWebGLContext::Present(WebGLFramebufferJS* const xrFb,
+   } else if (!xrFb && StereoCameraPresents()) {
+     // The camera hack: both eyes, full side by side, left eye first.
+     asyncOptions.stereoCamera = true;
++    // What the host read of the scene (the 3D Canvas menu says when it found
++    // no depth to fit the views to): asked at the first presents, then at one
++    // in 30.
++    if (mStereoCameraPresentCount < 4 || mStereoCameraPresentCount % 30 == 0) {
++      AskStereoScene();
++    }
++    mStereoCameraPresentCount++;
+     // The person's limits for this window: the separation of the eyes, and
+     // how far the scene's plane lets the nearest thing come. Read at every
+     // present, so a change in the person's limits is followed.
+@@ -649,6 +656,8 @@ uvec2 ClientWebGLContext::PresentedSize() {
+   return size;
+ }
+ 
++static LazyLogModule gWebGLStereoUniformLog("WebGLStereo");
++
+ // The camera hack: a uniform buffer that holds a camera (WebGL 2 engines
+ // keep the scene's matrices there) starts it too. Any 16-byte aligned mat4
+ // is looked at, as the block's layout is the program's.
+@@ -802,6 +811,34 @@ void ClientWebGLContext::BeginStereoCameraOnHost() {
+   Run<RPROC(SetStereoCamera)>(sunk, popped, viewRatio);
+ }
+ 
++void ClientWebGLContext::GetStereoView(nsAString& aState) const {
++  aState.Truncate();
++  if (mNoStereoLimitsTold) {
++    aState.AssignLiteral("no-limits");
++    return;
++  }
++  if (!mStereoCamera) {
++    if (mStereoMat4Seen && gfx::gfxVars::StereoContentDeclaration()) {
++      aState.AssignLiteral("no-camera");
++    }
++    return;
++  }
++  if (!mStereoCameraAllowed) {
++    aState.AssignLiteral("off");
++    return;
++  }
++  switch (mSceneState) {
++    case webgl::StereoSceneState::NoDepthBuffer:
++    case webgl::StereoSceneState::Unreadable:
++    case webgl::StereoSceneState::FarPlaneOnly:
++      aState.AssignLiteral("no-depth");
++      return;
++    default:
++      aState.AssignLiteral("pair");
++      return;
++  }
++}
++
+ // Only where the two views are declared on a surface of their own: anywhere
+ // else the canvas stays as the page drew it.
+ bool ClientWebGLContext::StereoCameraPresents() const {
+@@ -5342,8 +5379,23 @@ void ClientWebGLContext::UniformData(const GLenum funcElemType,
+     for (int i = 0; i < 16; i++) {
+       m[i] = transpose ? f[(i % 4) * 4 + i / 4] : f[i];
+     }
+-    if (webgl::ClassifyStereoCamera(
+-            m.data(), {}, StaticPrefs::webgl_stereo_camera_convergence())) {
++    const bool shaped = webgl::StereoProjectionShaped(m.data());
++    if (shaped) {
++      mStereoMat4Seen = true;
++    }
++    const bool taken = !!webgl::ClassifyStereoCamera(
++        m.data(), loc ? std::string_view(loc->mName) : std::string_view(),
++        StaticPrefs::webgl_stereo_camera_convergence());
++    if (shaped && mStereoShapedLogged < 8) {
++      mStereoShapedLogged++;
++      MOZ_LOG(gWebGLStereoUniformLog, LogLevel::Debug,
++              ("projection-shaped matrix %s: uniform '%s', m0 %g m5 %g m10 %g "
++               "m11 %g m14 %g m15 %g",
++               taken ? "taken" : "not taken",
++               loc ? loc->mName.c_str() : "?", m[0], m[5], m[10], m[11], m[14],
++               m[15]));
++    }
++    if (taken) {
+       mStereoCamera = true;
+       const_cast<ClientWebGLContext*>(this)->OnStereoCameraStarted();
+     }
+@@ -6860,8 +6912,10 @@ already_AddRefed<WebGLUniformLocationJS> ClientWebGLContext::GetUniformLocation(
+     return nullptr;
+   }
+ 
+-  return AsAddRefed(new WebGLUniformLocationJS(*this, prog.mResult.get(),
+-                                               loc->location, loc->elemType));
++  auto* const ret = new WebGLUniformLocationJS(*this, prog.mResult.get(),
++                                              loc->location, loc->elemType);
++  ret->mName = nameU8;
++  return AsAddRefed(ret);
+ }
+ 
+ std::array<uint16_t, 3> ValidUploadElemTypes(const GLenum elemType) {
+diff --git a/dom/canvas/ClientWebGLContext.h b/dom/canvas/ClientWebGLContext.h
+index 5c2ff5ef..1e9b65f8 100644
+--- a/dom/canvas/ClientWebGLContext.h
++++ b/dom/canvas/ClientWebGLContext.h
+@@ -560,6 +560,9 @@ class WebGLUniformLocationJS final : public nsWrapperCache,
+   const WeakPtr<webgl::LinkResult> mParent;
+   const uint32_t mLocation;
+   const std::array<uint16_t, 3> mValidUploadElemTypes;
++  // The uniform's name: an orthographic camera is told from a model matrix of
++  // the same shape by it (webgl::StereoProjectionName).
++  std::string mName;
+ 
+  public:
+   NS_INLINE_DECL_CYCLE_COLLECTING_NATIVE_REFCOUNTING(WebGLUniformLocationJS)
+@@ -783,6 +786,12 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
+   bool mStereoCameraBegun = false;
+   // The person has been told that the scene stays flat for want of limits.
+   bool mNoStereoLimitsTold = false;
++  // The page has handed WebGL a matrix shaped as a camera's projection,
++  // whether or not the camera route took it for a camera; presents
++  // with the camera route, for asking the host what it read of the scene.
++  mutable bool mStereoMat4Seen = false;
++  mutable uint32_t mStereoShapedLogged = 0;
++  uint32_t mStereoCameraPresentCount = 0;
+   float mXRDepthA = 0.0f;
+   float mXRDepthNumerator = 0.0f;
+   float mSceneNearest = 0.0f;
+@@ -1143,6 +1152,12 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
+   // false unless that is a scene.
+   bool GetStereoScene(float* aNearest, float* aFarthest,
+                       webgl::StereoSceneState* aState = nullptr) const;
++  // What the canvas shows of its 3D scene, for the 3D Canvas menu
++  // (HTMLCanvasElement.mozStereoView): "pair" (two views), "no-camera" (a
++  // camera the browser does not recognise), "no-depth" (no depth to fit the
++  // views to), "no-limits" (the desktop tells no depth limits), "off" (the
++  // site's 3D Canvas is off), "" (no 3D scene).
++  void GetStereoView(nsAString& aState) const;
+   void OnStereoCameraStarted();
+   void BeginStereoCameraOnHost();
+   void TellNoStereoLimits();
+diff --git a/dom/canvas/WebGLBuffer.cpp b/dom/canvas/WebGLBuffer.cpp
+index 830b4960..78910147 100644
+--- a/dom/canvas/WebGLBuffer.cpp
++++ b/dom/canvas/WebGLBuffer.cpp
+@@ -161,6 +161,7 @@ void WebGLBuffer::BufferData(const GLenum target, const uint64_t size,
+     mStereoShadow.assign(size, 0);
+     if (uploadData) {
+       memcpy(mStereoShadow.data(), uploadData, size);
++      mContext->NoteStereoMatrices(uploadData, size);
+     }
+   }
+ 
+@@ -193,6 +194,7 @@ void WebGLBuffer::BufferSubData(GLenum target, uint64_t rawDstByteOffset,
+   if (!mStereoShadow.empty() &&
+       rawDstByteOffset + rawDataLen <= mStereoShadow.size()) {
+     memcpy(mStereoShadow.data() + rawDstByteOffset, data, rawDataLen);
++    mContext->NoteStereoMatrices(data, rawDataLen);
+   }
+ 
+   const void* uploadData = data;
+diff --git a/dom/canvas/WebGLContext.cpp b/dom/canvas/WebGLContext.cpp
+index f0cb1af3..5199ba45 100644
+--- a/dom/canvas/WebGLContext.cpp
++++ b/dom/canvas/WebGLContext.cpp
+@@ -38,6 +38,8 @@
+ #include "mozilla/Services.h"
+ #include "mozilla/StaticPrefs_webgl.h"
+ #include "mozilla/Logging.h"
++#include "mozilla/HashFunctions.h"
++#include "mozilla/TimeStamp.h"
+ #include "mozilla/dom/BindingUtils.h"
+ #include "mozilla/dom/ContentChild.h"
+ #include "mozilla/dom/Document.h"
+@@ -548,7 +550,10 @@ bool WebGLContext::EnsureStereoRightFB() {
+     mStereoCamera = false;
+     return false;
+   }
+-  // The right eye starts from what the left eye has so far.
++  // The right eye starts from what the left eye has so far, its depth and
++  // stencil included: the page cleared them before its camera was seen, and a
++  // depth left as the new buffer had it fails every depth-tested draw of the
++  // frame (a page that draws on demand kept a right eye without its scene).
+   gl->fBindFramebuffer(LOCAL_GL_READ_FRAMEBUFFER, mDefaultFB->mFB);
+   gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, mStereoRightFB->mFB);
+   const auto& size = mDefaultFB->mSize;
+@@ -556,7 +561,12 @@ bool WebGLContext::EnsureStereoRightFB() {
+     gl->fDisable(LOCAL_GL_SCISSOR_TEST);
+   }
+   gl->fBlitFramebuffer(0, 0, size.width, size.height, 0, 0, size.width,
+-                       size.height, LOCAL_GL_COLOR_BUFFER_BIT,
++                       size.height,
++                       LOCAL_GL_COLOR_BUFFER_BIT |
++                           (depthStencil && mDefaultFB->HasDepth()
++                                ? LOCAL_GL_DEPTH_BUFFER_BIT |
++                                      LOCAL_GL_STENCIL_BUFFER_BIT
++                                : 0),
+                        LOCAL_GL_NEAREST);
+   if (mScissorTestEnabled) {
+     gl->fEnable(LOCAL_GL_SCISSOR_TEST);
+@@ -630,15 +640,77 @@ bool WebGLContext::HasStereoCamera() const {
+   return found;
+ }
+ 
+-void WebGLContext::UploadStereoCameras(const float aShift) const {
++// One eye's matrix of a recognised camera (row 1207, decision 2). The eyes
++// share the parallax, right eye minus left: the page's camera is the left eye
++// (webgl.stereo-camera.left-eye-is-page-camera) or sits between them. Once the
++// scene's depth was read every camera takes the one fit, P(d) = a d + b of the
++// view's width in the depth buffer value d, through its own matrix
++// (StereoCameraRows): with the depth range in force a point moves by
++// p z_ndc + q in x_ndc in all, p = a (far - near), q = a (far + near) + 2 b. The
++// separation stays capped at a quarter of the view's width: for a perspective
++// camera the parallax at infinity (z_ndc = depthA), for an orthographic one the
++// parallax over a unit of z_ndc; a camera over the cap takes the fit scaled
++// down about its plane. A draw that leaves nothing in the depth buffer is
++// where the depth buffer cannot show it: an orthographic camera's is a 2D item
++// over the scene, the page's own view in both eyes (skill stereo-two-cameras);
++// a perspective camera's, drawn before the scene, is a background at the fit's
++// far end (the far plane, ReadStereoSceneAtPresent), and drawn after it (a
++// composite) an ordinary draw (WebGLContext::DrawPerEye). Before the first
++// answer a perspective camera has the limits' default and an orthographic one
++// the page's own view.
++std::array<float, 16> WebGLContext::StereoEyeMatrix(
++    const webgl::StereoCamera& aCamera, const StereoEye aEye,
++    const StereoFlat aFlat) const {
++  // An orthographic camera's draw without depth is a 2D item; a perspective
++  // camera's is a background before the scene and an ordinary draw after it.
++  const bool noDepth =
++      aFlat == StereoFlat::BeforeScene ||
++      (aFlat == StereoFlat::AfterScene && aCamera.orthographic);
++  if (aEye == StereoEye::Page || mStereoLimitShare <= 0.0f) {
++    return aCamera.mono;
++  }
++  const bool pageIsLeft =
++      StaticPrefs::webgl_stereo_camera_left_eye_is_page_camera();
++  const double share = pageIsLeft ? (aEye == StereoEye::Left ? 0.0 : 1.0)
++                                  : (aEye == StereoEye::Left ? -0.5 : 0.5);
++  if (share == 0.0) {
++    return aCamera.mono;
++  }
++  if (!mStereoFitted) {
++    if (aCamera.orthographic) {
++      return aCamera.mono;
++    }
++    const double shift = 2.0 * share * mStereoSeparation;
++    return noDepth ? webgl::StereoCameraRows(aCamera, 0.0, shift)
++                    : webgl::StereoCameraEye(aCamera, float(shift));
++  }
++  if (noDepth && aCamera.orthographic) {
++    return aCamera.mono;
++  }
++  const double range = double(mDepthRangeFar) - double(mDepthRangeNear);
++  const double p = mStereoFitA * range;
++  const double q = mStereoFitA * (double(mDepthRangeFar) + mDepthRangeNear) +
++                   2.0 * mStereoFitB;
++  const double reach = aCamera.orthographic ? 0.5 * p
++                                            : 0.5 * (p * aCamera.depthA + q);
++  const double scale = reach > 0.25 ? 0.25 / reach : 1.0;
++  if (noDepth) {
++    // The far plane's parallax, P(far): z_ndc = 1.
++    return webgl::StereoCameraRows(aCamera, 0.0, share * scale * (p + q));
++  }
++  return webgl::StereoCameraRows(aCamera, share * scale * p, share * scale * q);
++}
++
++uint8_t WebGLContext::UploadStereoCameras(const StereoEye aEye,
++                                          const StereoFlat aFlat) const {
+   if (!mActiveProgramLinkInfo) {
+-    return;
++    return 0;
+   }
+   const auto& link = *mActiveProgramLinkInfo;
+-  const float plane = mStereoPlane;
++  uint8_t kinds = 0;
+   for (const auto& [loc, camera] : link.stereoCameras) {
+-    mStereoLastCamera = Some(camera);
+-    const auto m = webgl::StereoCameraEye(camera, aShift, plane);
++    kinds |= camera.orthographic ? 2 : 1;
++    const auto m = StereoEyeMatrix(camera, aEye, aFlat);
+     gl->fUniformMatrix4fv(static_cast<GLint>(loc), 1, false, m.data());
+   }
+ 
+@@ -648,12 +720,12 @@ void WebGLContext::UploadStereoCameras(const float aShift) const {
+       link, [&](const WebGLBuffer& buffer, const uint64_t offset,
+                 const uint64_t length, const uint64_t stride,
+                 const bool rowMajor, const webgl::StereoCamera& camera) {
++        kinds |= camera.orthographic ? 2 : 1;
+         const auto& shadow = buffer.mStereoShadow;
+         std::vector<uint8_t> bytes(shadow.begin() + offset,
+                                    shadow.begin() + offset + length);
+-        mStereoLastCamera = Some(camera);
+-        if (aShift != 0.0f) {
+-          const auto eye = webgl::StereoCameraEye(camera, aShift, plane);
++        if (aEye != StereoEye::Page) {
++          const auto eye = StereoEyeMatrix(camera, aEye, aFlat);
+           for (int i = 0; i < 16; i++) {
+             const int major = rowMajor ? i % 4 : i / 4;
+             const int minor = rowMajor ? i / 4 : i % 4;
+@@ -669,6 +741,7 @@ void WebGLContext::UploadStereoCameras(const float aShift) const {
+     gl->fBindBuffer(LOCAL_GL_UNIFORM_BUFFER,
+                     mBoundUniformBuffer ? mBoundUniformBuffer->mGLName : 0);
+   }
++  return kinds;
+ }
+ 
+ // -
+@@ -1753,185 +1826,802 @@ static uint32_t SetStereoMode(gl::SharedSurface* const surf,
+ }
+ #endif
+ 
+-// The nearest and the farthest thing among depth buffer samples (the
+-// background, at the far plane, is not a thing); false with too few things.
+-static bool SceneRangeOf(const std::vector<float>& aDepth, const float aA,
+-                         const float aNumerator, float* const aNearest,
+-                         float* const aFarthest) {
+-  std::vector<float> distances;
+-  distances.reserve(aDepth.size());
+-  webgl::StereoCamera camera;
+-  camera.depthA = aA;
+-  camera.depthNumerator = aNumerator;
+-  for (const float z : aDepth) {
+-    if (z > 0.0f && z < 0.99999f) {
+-      const float d = webgl::StereoCameraDistance(camera, z);
+-      if (d > 0.0f) {
+-        distances.push_back(d);
++// -
++// The read of the scene's depth (row 1207, decision 1; WebGLContext.h).
++
++// What a reduction touches, put back after it so that the page sees none of
++// it: the program, the vertex array, texture unit 0's texture and sampler and
++// the active unit, the viewport, the capabilities a draw obeys and the first
++// draw buffer's colour mask. The framebuffers (ScopedFBRebinder) and the pixel
++// pack state (gl::ScopedPackState) have their own.
++class ScopedStereoReduceState final {
++  gl::GLContext& mGL;
++  const GLuint mProgram;
++  GLuint mVertexArray = 0;
++  GLuint mActiveUnit = 0;
++  GLuint mTexture = 0;
++  GLuint mSampler = 0;
++  GLint mViewport[4] = {};
++  realGLboolean mColorMask[4] = {};
++  const bool mBlend;
++  const bool mCullFace;
++  const bool mDepthTest;
++  const bool mDither;
++  const bool mPolygonOffset;
++  const bool mAlphaToCoverage;
++  const bool mSampleCoverage;
++  const bool mScissor;
++  const bool mStencil;
++  Maybe<bool> mDiscard;
++
++ public:
++  explicit ScopedStereoReduceState(gl::GLContext& aGL)
++      : mGL(aGL),
++        mProgram(aGL.GetIntAs<GLuint>(LOCAL_GL_CURRENT_PROGRAM)),
++        mBlend(aGL.PushEnabled(LOCAL_GL_BLEND, false)),
++        mCullFace(aGL.PushEnabled(LOCAL_GL_CULL_FACE, false)),
++        mDepthTest(aGL.PushEnabled(LOCAL_GL_DEPTH_TEST, false)),
++        mDither(aGL.PushEnabled(LOCAL_GL_DITHER, false)),
++        mPolygonOffset(aGL.PushEnabled(LOCAL_GL_POLYGON_OFFSET_FILL, false)),
++        mAlphaToCoverage(
++            aGL.PushEnabled(LOCAL_GL_SAMPLE_ALPHA_TO_COVERAGE, false)),
++        mSampleCoverage(aGL.PushEnabled(LOCAL_GL_SAMPLE_COVERAGE, false)),
++        mScissor(aGL.PushEnabled(LOCAL_GL_SCISSOR_TEST, false)),
++        mStencil(aGL.PushEnabled(LOCAL_GL_STENCIL_TEST, false)) {
++    if (mGL.IsSupported(gl::GLFeature::transform_feedback2)) {
++      mDiscard = Some(mGL.PushEnabled(LOCAL_GL_RASTERIZER_DISCARD, false));
++    }
++    if (mGL.IsSupported(gl::GLFeature::vertex_array_object)) {
++      mVertexArray = mGL.GetIntAs<GLuint>(LOCAL_GL_VERTEX_ARRAY_BINDING);
++    }
++    mActiveUnit = mGL.GetIntAs<GLuint>(LOCAL_GL_ACTIVE_TEXTURE);
++    mGL.fActiveTexture(LOCAL_GL_TEXTURE0);
++    mTexture = mGL.GetIntAs<GLuint>(LOCAL_GL_TEXTURE_BINDING_2D);
++    if (mGL.IsSupported(gl::GLFeature::sampler_objects)) {
++      mSampler = mGL.GetIntAs<GLuint>(LOCAL_GL_SAMPLER_BINDING);
++      if (mSampler) {
++        mGL.fBindSampler(0, 0);
+       }
+     }
++    mGL.fGetIntegerv(LOCAL_GL_VIEWPORT, mViewport);
++    mGL.fGetBooleanv(LOCAL_GL_COLOR_WRITEMASK, mColorMask);
++    if (mGL.IsSupported(gl::GLFeature::draw_buffers_indexed)) {
++      mGL.fColorMaski(0, true, true, true, true);
++    } else {
++      mGL.fColorMask(true, true, true, true);
++    }
+   }
+-  if (distances.size() < 24) {
+-    return false;
+-  }
+-  std::sort(distances.begin(), distances.end());
+-  *aNearest = distances[distances.size() / 50];
+-  *aFarthest = distances[distances.size() - 1 - distances.size() / 50];
+-  return true;
+-}
+ 
+-// The nearest and the farthest pixel of a whole depth buffer, for an
+-// immersive session on the flat display, whose views are fitted so that every
+-// pixel stays inside the person's depth limits: every pixel counts, none is
+-// left out as an outlier. A pixel at the far plane (the cleared background, or
+-// a sky drawn there) is at infinity, so the farthest is infinite when there is
+-// one; false when nothing is nearer than the far plane. Distance grows with
+-// the depth value, so the two extreme values are decoded.
+-static bool SceneExtentOf(const std::vector<float>& aDepth, const float aA,
+-                          const float aNumerator, float* const aNearest,
+-                          float* const aFarthest) {
+-  float zNear = 1.0f, zFar = 0.0f;
+-  bool thing = false, farPlane = false;
+-  for (const float z : aDepth) {
+-    if (z < 1.0f) {
+-      thing = true;
+-      zNear = std::min(zNear, z);
+-      zFar = std::max(zFar, z);
++  ~ScopedStereoReduceState() {
++    mGL.fUseProgram(mProgram);
++    if (mGL.IsSupported(gl::GLFeature::vertex_array_object)) {
++      mGL.fBindVertexArray(mVertexArray);
++    }
++    mGL.fBindTexture(LOCAL_GL_TEXTURE_2D, mTexture);
++    if (mSampler) {
++      mGL.fBindSampler(0, mSampler);
++    }
++    mGL.fActiveTexture(mActiveUnit);
++    mGL.fViewport(mViewport[0], mViewport[1], mViewport[2], mViewport[3]);
++    if (mGL.IsSupported(gl::GLFeature::draw_buffers_indexed)) {
++      mGL.fColorMaski(0, mColorMask[0], mColorMask[1], mColorMask[2],
++                      mColorMask[3]);
+     } else {
+-      farPlane = true;
++      mGL.fColorMask(mColorMask[0], mColorMask[1], mColorMask[2],
++                     mColorMask[3]);
++    }
++    const auto put = [&](const GLenum aCap, const bool aWas, const bool aNow) {
++      if (aWas != aNow) {
++        mGL.SetEnabled(aCap, aWas);
++      }
++    };
++    put(LOCAL_GL_BLEND, mBlend, false);
++    put(LOCAL_GL_CULL_FACE, mCullFace, false);
++    put(LOCAL_GL_DEPTH_TEST, mDepthTest, false);
++    put(LOCAL_GL_DITHER, mDither, false);
++    put(LOCAL_GL_POLYGON_OFFSET_FILL, mPolygonOffset, false);
++    put(LOCAL_GL_SAMPLE_ALPHA_TO_COVERAGE, mAlphaToCoverage, false);
++    put(LOCAL_GL_SAMPLE_COVERAGE, mSampleCoverage, false);
++    put(LOCAL_GL_SCISSOR_TEST, mScissor, false);
++    put(LOCAL_GL_STENCIL_TEST, mStencil, false);
++    if (mDiscard) {
++      put(LOCAL_GL_RASTERIZER_DISCARD, *mDiscard, false);
+     }
+   }
+-  if (!thing) {
+-    return false;
++};
++
++// The reduction: each pass draws one texel for every 8 by 8 block of its
++// source (blocks at the right and top edges are cut to the source, so sizes
++// that do not divide are covered), holding the nearest thing, the farthest
++// thing and the farthest value of all; a value at the far plane (1) is not a
++// thing. The first pass reads the depth texture, the others the pass before,
++// down to at most 16 by 16 texels, which are read back.
++static const char kStereoReduceVertex[] = R"(
++void main() {
++  gl_Position = vec4(float((gl_VertexID & 1) * 4 - 1),
++                     float((gl_VertexID >> 1) * 4 - 1), 0.0, 1.0);
++}
++)";
++
++static const char kStereoReduceFragment[] = R"(
++uniform sampler2D uSource;
++uniform ivec2 uSourceSize;
++layout(location = 0) out vec4 oPair;
++void main() {
++  ivec2 base = ivec2(gl_FragCoord.xy) * 8;
++  float nearest = 2.0;
++  float farthest = -1.0;
++  float most = -1.0;
++  for (int j = 0; j < 8; j++) {
++    for (int i = 0; i < 8; i++) {
++      ivec2 p = base + ivec2(i, j);
++      if (p.x < uSourceSize.x && p.y < uSourceSize.y) {
++        vec4 v = texelFetch(uSource, p, 0);
++#ifdef DEPTH
++        most = max(most, v.r);
++        if (v.r < 1.0) {
++          nearest = min(nearest, v.r);
++          farthest = max(farthest, v.r);
++        }
++#else
++        nearest = min(nearest, v.r);
++        farthest = max(farthest, v.g);
++        most = max(most, v.b);
++#endif
++      }
++    }
+   }
+-  webgl::StereoCamera camera;
+-  camera.depthA = aA;
+-  camera.depthNumerator = aNumerator;
+-  const float nearest = webgl::StereoCameraDistance(camera, std::max(zNear, 0.0f));
+-  const float farthest =
+-      farPlane ? std::numeric_limits<float>::infinity()
+-               : webgl::StereoCameraDistance(camera, zFar);
+-  if (!(nearest > 0.0f) || !(farthest >= nearest)) {
++  oPair = vec4(nearest, farthest, most, 0.0);
++}
++)";
++
++// The way the depth is read, chosen once for the context and said once: on
++// the card (a float target, GLSL 3.30 or ES 3.00), else the whole depth
++// through the pixel pack buffer; without fences or buffer mapping there is no
++// read that does not wait, and none is made.
++bool WebGLContext::EnsureStereoReduce() {
++  if (mStereoReduceWay != StereoReduceWay::Unknown) {
++    return mStereoReduceWay != StereoReduceWay::None;
++  }
++  if (!gl->IsSupported(gl::GLFeature::sync) ||
++      !gl->IsSupported(gl::GLFeature::map_buffer_range)) {
++    mStereoReduceWay = StereoReduceWay::None;
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Warning,
++            ("scene read: none, this context has no %s",
++             gl->IsSupported(gl::GLFeature::sync) ? "buffer mapping"
++                                                  : "fences (sync objects)"));
++    SaySceneUnreadable(
++        "this graphics context has no fences or buffer mapping, so it cannot "
++        "be read without waiting for the card");
+     return false;
+   }
+-  *aNearest = nearest;
+-  *aFarthest = farthest;
++  nsCString version;
++  const auto language = gl->ShadingLanguageVersion();
++  if (gl->IsGLES()) {
++    if (language >= 300) {
++      version.AssignLiteral(
++          "#version 300 es\nprecision highp float;\nprecision highp int;\n"
++          "precision highp sampler2D;\n");
++    }
++  } else if (language >= 330) {
++    version.AssignLiteral("#version 330\n");
++  }
++  nsCString why;
++  if (version.IsEmpty()) {
++    why = nsPrintfCString("its shading language is %u", language);
++  } else if (!gl->IsSupported(gl::GLFeature::texture_storage)) {
++    why.AssignLiteral("it has no immutable texture storage");
++  }
++  const auto compile = [&](const GLenum aType, const nsCString& aSource) {
++    const GLuint shader = gl->fCreateShader(aType);
++    const char* parts[] = {aSource.get()};
++    gl->fShaderSource(shader, 1, parts, nullptr);
++    gl->fCompileShader(shader);
++    GLint ok = 0;
++    gl->fGetShaderiv(shader, LOCAL_GL_COMPILE_STATUS, &ok);
++    if (!ok && why.IsEmpty()) {
++      char log[512] = {};
++      gl->fGetShaderInfoLog(shader, sizeof(log) - 1, nullptr, log);
++      why = nsPrintfCString("its reduction shader did not compile: %s", log);
++    }
++    return shader;
++  };
++  for (int i = 0; i < 2 && why.IsEmpty(); i++) {
++    nsCString vertexSource(version);
++    vertexSource.Append(kStereoReduceVertex);
++    nsCString fragmentSource(version);
++    if (i == 0) {
++      fragmentSource.AppendLiteral("#define DEPTH 1\n");
++    }
++    fragmentSource.Append(kStereoReduceFragment);
++    const GLuint vertex = compile(LOCAL_GL_VERTEX_SHADER, vertexSource);
++    const GLuint fragment = compile(LOCAL_GL_FRAGMENT_SHADER, fragmentSource);
++    const GLuint program = gl->fCreateProgram();
++    gl->fAttachShader(program, vertex);
++    gl->fAttachShader(program, fragment);
++    gl->fLinkProgram(program);
++    gl->fDeleteShader(vertex);
++    gl->fDeleteShader(fragment);
++    GLint linked = 0;
++    gl->fGetProgramiv(program, LOCAL_GL_LINK_STATUS, &linked);
++    if (!linked) {
++      if (why.IsEmpty()) {
++        char log[512] = {};
++        gl->fGetProgramInfoLog(program, sizeof(log) - 1, nullptr, log);
++        why = nsPrintfCString("its reduction program did not link: %s", log);
++      }
++      gl->fDeleteProgram(program);
++      break;
++    }
++    mStereoReduceProgram[i] = program;
++    mStereoReduceSrcSize[i] = gl->fGetUniformLocation(program, "uSourceSize");
++    gl->fUseProgram(program);
++    gl->fUniform1i(gl->fGetUniformLocation(program, "uSource"), 0);
++  }
++  if (why.IsEmpty()) {
++    // A float target the reduction can draw into.
++    gl::GLContext::LocalErrorScope errorScope(*gl);
++    const GLuint tex = gl->CreateTexture();
++    gl->fBindTexture(LOCAL_GL_TEXTURE_2D, tex);
++    gl->fTexStorage2D(LOCAL_GL_TEXTURE_2D, 1, LOCAL_GL_RGBA32F, 1, 1);
++    const GLuint fb = gl->CreateFramebuffer();
++    gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, fb);
++    gl->fFramebufferTexture2D(LOCAL_GL_DRAW_FRAMEBUFFER,
++                              LOCAL_GL_COLOR_ATTACHMENT0, LOCAL_GL_TEXTURE_2D,
++                              tex, 0);
++    const GLenum status =
++        gl->fCheckFramebufferStatus(LOCAL_GL_DRAW_FRAMEBUFFER);
++    const GLenum error = errorScope.GetError();
++    gl->fDeleteFramebuffers(1, &fb);
++    gl->fDeleteTextures(1, &tex);
++    if (status != LOCAL_GL_FRAMEBUFFER_COMPLETE || error) {
++      why = nsPrintfCString(
++          "it cannot draw into a float target (RGBA32F: status 0x%x, error "
++          "0x%x)",
++          status, error);
++    }
++  }
++  if (why.IsEmpty() &&
++      gl->IsSupported(gl::GLFeature::vertex_array_object)) {
++    gl->fGenVertexArrays(1, &mStereoReduceVAO);
++  }
++  if (why.IsEmpty()) {
++    mStereoReduceWay = StereoReduceWay::Card;
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Info,
++            ("scene read: the depth is reduced on the card to at most 16x16 "
++             "(nearest, farthest) pairs, read through a pixel pack buffer "
++             "with a fence, never waited for (%s %u)",
++             gl->IsGLES() ? "GLSL ES" : "GLSL", language));
++  } else {
++    for (GLuint& program : mStereoReduceProgram) {
++      if (program) {
++        gl->fDeleteProgram(program);
++        program = 0;
++      }
++    }
++    mStereoReduceWay = StereoReduceWay::WholeDepth;
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Warning,
++            ("scene read: the whole depth goes through a pixel pack buffer "
++             "with a fence, never waited for, and is scanned on the "
++             "processor, because this context cannot reduce it on the card: "
++             "%s",
++             why.get()));
++  }
+   return true;
+ }
+ 
+-// The same for a framebuffer of the page's own (the scene is drawn into one
+-// when the page post-processes it): its depth attachment is read at its size
+-// and reduced to 64 by 36 samples, or, with aEveryPixel, to its nearest and
+-// farthest pixel (SceneExtentOf). A multisampled one cannot be read, which
+-// the error says.
+-bool WebGLContext::ReadSceneRangeFromFB(const GLuint aFB,
++// Issued at a present: the depth of aFB (its first sample where it has
++// several) resolved into a depth texture of its own format and size,
++// reduced, and read into a free pixel pack buffer with a fence after it.
++// False when no read was issued (all three on their way, or an error, which
++// mStereoReadError holds).
++bool WebGLContext::IssueStereoDepthRead(const GLuint aFB,
+                                         const gfx::IntSize aSize,
+-                                        const bool aDepthStencil,
+-                                        const float aA,
+-                                        const float aNumerator,
+-                                        float* const aNearest,
+-                                        float* const aFarthest,
+-                                        const bool aEveryPixel) {
+-  constexpr int kW = 64;
+-  constexpr int kH = 36;
++                                        const StereoDepthRead& aFor) {
++  // The thread's time for the issue, the state put back included.
++  const TimeStamp start = TimeStamp::Now();
++  const uint32_t serial = mStereoReadSerial;
++  const bool issued = IssueStereoDepthReadSteps(aFB, aSize, aFor);
++  if (issued) {
++    const double ms = (TimeStamp::Now() - start).ToMilliseconds();
++    mStereoIssued++;
++    mStereoIssueMs += ms;
++    mStereoIssueMsMost = std::max(mStereoIssueMsMost, ms);
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Debug,
++            ("scene read %u: the thread's time to issue it %.3f ms, the state "
++             "put back included",
++             serial + 1, ms));
++  }
++  return issued;
++}
++
++bool WebGLContext::IssueStereoDepthReadSteps(const GLuint aFB,
++                                             const gfx::IntSize aSize,
++                                             const StereoDepthRead& aFor) {
++  mStereoReadError = 0;
+   if (!aFB || aSize.width <= 0 || aSize.height <= 0) {
+     return false;
+   }
++  if (mBoundTransformFeedback &&
++      mBoundTransformFeedback->IsActiveAndNotPaused()) {
++    // Its draws would capture the reduction's.
++    return false;
++  }
++  StereoDepthRead* slot = nullptr;
++  for (auto& read : mStereoDepthReads) {
++    if (!read.fence) {
++      slot = &read;
++      break;
++    }
++  }
++  if (!slot) {
++    mStereoBusy++;
++    return false;
++  }
++  const TimeStamp start = TimeStamp::Now();
+   const ScopedFBRebinder saveFB(this);
+-  if (mScissorTestEnabled) {
+-    gl->fDisable(LOCAL_GL_SCISSOR_TEST);
++  const ScopedStereoReduceState saveState(*gl);
++  if (!EnsureStereoReduce()) {
++    return false;
+   }
+-  const auto cleanup = MakeScopeExit([&]() {
+-    if (mScissorTestEnabled) {
+-      gl->fEnable(LOCAL_GL_SCISSOR_TEST);
++  const bool card = mStereoReduceWay == StereoReduceWay::Card;
++  const TimeStamp saved = TimeStamp::Now();
++  gl::GLContext::LocalErrorScope errorScope(*gl);
++  // The source's depth format: a blit of depth needs the same one.
++  gl->fBindFramebuffer(LOCAL_GL_READ_FRAMEBUFFER, aFB);
++  GLint kind = 0, bits = 0, stencil = 0, type = 0;
++  gl->fGetFramebufferAttachmentParameteriv(
++      LOCAL_GL_READ_FRAMEBUFFER, LOCAL_GL_DEPTH_ATTACHMENT,
++      LOCAL_GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &kind);
++  if (kind == LOCAL_GL_NONE) {
++    errorScope.GetError();
++    return false;
++  }
++  gl->fGetFramebufferAttachmentParameteriv(
++      LOCAL_GL_READ_FRAMEBUFFER, LOCAL_GL_DEPTH_ATTACHMENT,
++      LOCAL_GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE, &bits);
++  gl->fGetFramebufferAttachmentParameteriv(
++      LOCAL_GL_READ_FRAMEBUFFER, LOCAL_GL_DEPTH_ATTACHMENT,
++      LOCAL_GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE, &stencil);
++  gl->fGetFramebufferAttachmentParameteriv(
++      LOCAL_GL_READ_FRAMEBUFFER, LOCAL_GL_DEPTH_ATTACHMENT,
++      LOCAL_GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE, &type);
++  const bool floatDepth = type == LOCAL_GL_FLOAT;
++  const GLenum format =
++      stencil > 0 ? (floatDepth ? LOCAL_GL_DEPTH32F_STENCIL8
++                                : LOCAL_GL_DEPTH24_STENCIL8)
++      : floatDepth ? LOCAL_GL_DEPTH_COMPONENT32F
++      : bits >= 32 ? LOCAL_GL_DEPTH_COMPONENT32
++      : bits >= 24 ? LOCAL_GL_DEPTH_COMPONENT24
++                   : LOCAL_GL_DEPTH_COMPONENT16;
++  if (!mStereoDepthFB || mStereoDepthSize != aSize ||
++      mStereoDepthFormat != format) {
++    if (mStereoDepthFB) {
++      gl->fDeleteFramebuffers(1, &mStereoDepthFB);
++      gl->fDeleteTextures(1, &mStereoDepthTex);
+     }
+-  });
+-  std::vector<float> full(size_t(aSize.width) * size_t(aSize.height));
++    mStereoDepthTex = gl->CreateTexture();
++    gl->fBindTexture(LOCAL_GL_TEXTURE_2D, mStereoDepthTex);
++    gl->fTexStorage2D(LOCAL_GL_TEXTURE_2D, 1, format, aSize.width,
++                      aSize.height);
++    gl->fTexParameteri(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_MIN_FILTER,
++                       LOCAL_GL_NEAREST);
++    gl->fTexParameteri(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_MAG_FILTER,
++                       LOCAL_GL_NEAREST);
++    mStereoDepthFB = gl->CreateFramebuffer();
++    gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, mStereoDepthFB);
++    gl->fFramebufferTexture2D(
++        LOCAL_GL_DRAW_FRAMEBUFFER,
++        stencil > 0 ? LOCAL_GL_DEPTH_STENCIL_ATTACHMENT
++                    : LOCAL_GL_DEPTH_ATTACHMENT,
++        LOCAL_GL_TEXTURE_2D, mStereoDepthTex, 0);
++    mStereoDepthSize = aSize;
++    mStereoDepthFormat = format;
++  }
++  gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, mStereoDepthFB);
++  const TimeStamp formatted = TimeStamp::Now();
++  gl->fBlitFramebuffer(0, 0, aSize.width, aSize.height, 0, 0, aSize.width,
++                       aSize.height, LOCAL_GL_DEPTH_BUFFER_BIT,
++                       LOCAL_GL_NEAREST);
++  const TimeStamp resolved = TimeStamp::Now();
++  gfx::IntSize picture = aSize;
++  if (card) {
++    if (mStereoReduceFor != aSize) {
++      for (auto& level : mStereoReduceLevels) {
++        gl->fDeleteFramebuffers(1, &level.fb);
++        gl->fDeleteTextures(1, &level.tex);
++      }
++      mStereoReduceLevels.clear();
++      gfx::IntSize size = aSize;
++      do {
++        size = gfx::IntSize((size.width + 7) / 8, (size.height + 7) / 8);
++        StereoReduceLevel level;
++        level.size = size;
++        level.tex = gl->CreateTexture();
++        gl->fBindTexture(LOCAL_GL_TEXTURE_2D, level.tex);
++        gl->fTexStorage2D(LOCAL_GL_TEXTURE_2D, 1, LOCAL_GL_RGBA32F,
++                          size.width, size.height);
++        gl->fTexParameteri(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_MIN_FILTER,
++                           LOCAL_GL_NEAREST);
++        gl->fTexParameteri(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_MAG_FILTER,
++                           LOCAL_GL_NEAREST);
++        level.fb = gl->CreateFramebuffer();
++        gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, level.fb);
++        gl->fFramebufferTexture2D(LOCAL_GL_DRAW_FRAMEBUFFER,
++                                  LOCAL_GL_COLOR_ATTACHMENT0,
++                                  LOCAL_GL_TEXTURE_2D, level.tex, 0);
++        mStereoReduceLevels.push_back(level);
++      } while (size.width > 16 || size.height > 16);
++      mStereoReduceFor = aSize;
++    }
++    if (mStereoReduceVAO) {
++      gl->fBindVertexArray(mStereoReduceVAO);
++    }
++    GLuint source = mStereoDepthTex;
++    gfx::IntSize sourceSize = aSize;
++    for (size_t i = 0; i < mStereoReduceLevels.size(); i++) {
++      const auto& level = mStereoReduceLevels[i];
++      const int program = i == 0 ? 0 : 1;
++      gl->fUseProgram(mStereoReduceProgram[program]);
++      gl->fUniform2i(mStereoReduceSrcSize[program], sourceSize.width,
++                     sourceSize.height);
++      gl->fBindTexture(LOCAL_GL_TEXTURE_2D, source);
++      gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, level.fb);
++      gl->fViewport(0, 0, level.size.width, level.size.height);
++      gl->fDrawArrays(LOCAL_GL_TRIANGLES, 0, 3);
++      source = level.tex;
++      sourceSize = level.size;
++    }
++    picture = sourceSize;
++    gl->fBindFramebuffer(LOCAL_GL_READ_FRAMEBUFFER,
++                         mStereoReduceLevels.back().fb);
++  } else {
++    gl->fBindFramebuffer(LOCAL_GL_READ_FRAMEBUFFER, mStereoDepthFB);
++  }
++  const size_t bytes = size_t(picture.width) * size_t(picture.height) *
++                       (card ? 4 * sizeof(float) : sizeof(float));
++  const TimeStamp reduced = TimeStamp::Now();
+   {
++    const gl::ScopedPackState pack(gl);
++    if (!slot->pbo) {
++      gl->fGenBuffers(1, &slot->pbo);
++    }
++    gl->fBindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, slot->pbo);
++    if (slot->pboBytes < bytes) {
++      gl->fBufferData(LOCAL_GL_PIXEL_PACK_BUFFER, bytes, nullptr,
++                      LOCAL_GL_STREAM_READ);
++      slot->pboBytes = bytes;
++    }
++    if (card) {
++      gl->fReadPixels(0, 0, picture.width, picture.height, LOCAL_GL_RGBA,
++                      LOCAL_GL_FLOAT, nullptr);
++    } else {
++      gl->fReadPixels(0, 0, picture.width, picture.height,
++                      LOCAL_GL_DEPTH_COMPONENT, LOCAL_GL_FLOAT, nullptr);
++    }
++    gl->fBindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, 0);
++  }
++  const GLsync fence =
++      gl->fFenceSync(LOCAL_GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
++  if (const GLenum error = errorScope.GetError()) {
++    if (fence) {
++      gl->fDeleteSync(fence);
++    }
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Debug,
++            ("scene read: framebuffer %u (%dx%d, depth %d bits, stencil %d, "
++             "format 0x%x): error 0x%x",
++             aFB, aSize.width, aSize.height, bits, stencil, format, error));
++    mStereoReadError = error;
++    return false;
++  }
++  const GLuint pbo = slot->pbo;
++  const size_t pboBytes = slot->pboBytes;
++  *slot = aFor;
++  slot->pbo = pbo;
++  slot->pboBytes = pboBytes;
++  slot->fence = fence;
++  slot->flushed = false;
++  slot->serial = ++mStereoReadSerial;
++  slot->picture = picture;
++  slot->wholeDepth = !card;
++  slot->issued = start;
++  const double ms = (TimeStamp::Now() - start).ToMilliseconds();
++  MOZ_LOG(gWebGLStereoLog, LogLevel::Debug,
++          ("scene read %u issued at present %u: %s %dx%d -> %dx%d in %.3f ms "
++           "(state %.3f, format and target %.3f, resolve %.3f, reduction "
++           "%.3f, read and fence %.3f)",
++           slot->serial, slot->present,
++           aFor.pageFB ? "the page's framebuffer" : "the canvas", aSize.width,
++           aSize.height, picture.width, picture.height, ms,
++           (saved - start).ToMilliseconds(),
++           (formatted - saved).ToMilliseconds(),
++           (resolved - formatted).ToMilliseconds(),
++           (reduced - resolved).ToMilliseconds(),
++           (TimeStamp::Now() - reduced).ToMilliseconds()));
++  return true;
++}
++
++// The answers that have come back, looked at without waiting: fences signal
++// in the order they were put, so the first that has not signalled ends the
++// look. The camera route takes the newest frame whose last read has come
++// back, all of that frame's reads joined (nearest of all, farthest of all);
++// the immersive session takes its newest read. Older answers go without
++// being looked at.
++void WebGLContext::TakeStereoDepthReads(const bool aAtPresent) {
++  std::array<StereoDepthRead*, std::tuple_size<decltype(mStereoDepthReads)>::value>
++      order = {};
++  size_t pending = 0;
++  for (auto& read : mStereoDepthReads) {
++    if (read.fence) {
++      order[pending++] = &read;
++    }
++  }
++  if (!pending) {
++    return;
++  }
++  const TimeStamp start = TimeStamp::Now();
++  std::sort(order.begin(), order.begin() + pending,
++            [](const StereoDepthRead* aA, const StereoDepthRead* aB) {
++              return aA->serial < aB->serial;
++            });
++  const auto release = [&](StereoDepthRead& aRead) {
++    gl->fDeleteSync(aRead.fence);
++    aRead.fence = nullptr;
++  };
++  size_t signalled = 0;
++  for (; signalled < pending; signalled++) {
++    auto& read = *order[signalled];
++    const GLenum status = gl->fClientWaitSync(
++        read.fence, read.flushed ? 0 : LOCAL_GL_SYNC_FLUSH_COMMANDS_BIT, 0);
++    read.flushed = true;
++    if (status == LOCAL_GL_TIMEOUT_EXPIRED) {
++      break;
++    }
++    if (status == LOCAL_GL_WAIT_FAILED) {
++      read.discard = true;
++    }
++  }
++  // What each route takes: the flat session's newest read; the camera
++  // route's newest frame whose last read is among those that came back.
++  StereoDepthRead* flat = nullptr;
++  uint32_t frame = 0;
++  for (size_t i = 0; i < signalled; i++) {
++    auto& read = *order[i];
++    if (read.discard) {
++      continue;
++    }
++    if (read.route == StereoRoute::Flat) {
++      flat = &read;
++    } else if (read.last) {
++      frame = read.present;
++    }
++  }
++  const auto map = [&](const StereoDepthRead& aRead, float* aNearest,
++                       float* aFarthest, float* aMost) {
++    const size_t bytes =
++        size_t(aRead.picture.width) * size_t(aRead.picture.height) *
++        (aRead.wholeDepth ? sizeof(float) : 4 * sizeof(float));
++    bool mapped = false;
+     gl::GLContext::LocalErrorScope errorScope(*gl);
+-    // The depth is resolved by a blit into a single-sample renderbuffer of
+-    // the same format (a blit needs equal formats, and a multisampled
+-    // framebuffer cannot be read), then read.
+-    gl->fBindFramebuffer(LOCAL_GL_READ_FRAMEBUFFER, aFB);
+-    GLint bits = 0;
+-    gl->fGetFramebufferAttachmentParameteriv(
+-        LOCAL_GL_READ_FRAMEBUFFER,
+-        aDepthStencil ? LOCAL_GL_DEPTH_STENCIL_ATTACHMENT
+-                      : LOCAL_GL_DEPTH_ATTACHMENT,
+-        LOCAL_GL_FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE, &bits);
+-    const GLenum format = aDepthStencil ? LOCAL_GL_DEPTH24_STENCIL8
+-                          : bits >= 32  ? LOCAL_GL_DEPTH_COMPONENT32F
+-                          : bits >= 24  ? LOCAL_GL_DEPTH_COMPONENT24
+-                                        : LOCAL_GL_DEPTH_COMPONENT16;
+-    if (!mStereoResolveFB || mStereoResolveSize != aSize ||
+-        mStereoResolveFormat != format) {
+-      if (mStereoResolveFB) {
+-        gl->fDeleteFramebuffers(1, &mStereoResolveFB);
+-        gl->fDeleteRenderbuffers(1, &mStereoResolveRB);
++    const GLuint was = gl->GetIntAs<GLuint>(LOCAL_GL_PIXEL_PACK_BUFFER_BINDING);
++    gl->fBindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, aRead.pbo);
++    const auto* data = static_cast<const float*>(gl->fMapBufferRange(
++        LOCAL_GL_PIXEL_PACK_BUFFER, 0, bytes, LOCAL_GL_MAP_READ_BIT));
++    if (data) {
++      mapped = true;
++      if (aRead.wholeDepth) {
++        for (size_t j = 0; j < bytes / sizeof(float); j++) {
++          const float d = data[j];
++          *aMost = std::max(*aMost, d);
++          if (d < 1.0f) {
++            *aNearest = std::min(*aNearest, d);
++            *aFarthest = std::max(*aFarthest, d);
++          }
++        }
++      } else {
++        for (size_t j = 0; j < bytes / sizeof(float); j += 4) {
++          *aNearest = std::min(*aNearest, data[j]);
++          *aFarthest = std::max(*aFarthest, data[j + 1]);
++          *aMost = std::max(*aMost, data[j + 2]);
++        }
+       }
+-      gl->fGenFramebuffers(1, &mStereoResolveFB);
+-      gl->fGenRenderbuffers(1, &mStereoResolveRB);
+-      gl->fBindRenderbuffer(LOCAL_GL_RENDERBUFFER, mStereoResolveRB);
+-      gl->fRenderbufferStorage(LOCAL_GL_RENDERBUFFER, format, aSize.width,
+-                               aSize.height);
+-      gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, mStereoResolveFB);
+-      gl->fFramebufferRenderbuffer(
+-          LOCAL_GL_DRAW_FRAMEBUFFER,
+-          aDepthStencil ? LOCAL_GL_DEPTH_STENCIL_ATTACHMENT
+-                        : LOCAL_GL_DEPTH_ATTACHMENT,
+-          LOCAL_GL_RENDERBUFFER, mStereoResolveRB);
+-      mStereoResolveSize = aSize;
+-      mStereoResolveFormat = format;
+-      gl->fBindRenderbuffer(LOCAL_GL_RENDERBUFFER, 0);
+-    }
+-    gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, mStereoResolveFB);
+-    gl->fBlitFramebuffer(0, 0, aSize.width, aSize.height, 0, 0, aSize.width,
+-                         aSize.height, LOCAL_GL_DEPTH_BUFFER_BIT,
+-                         LOCAL_GL_NEAREST);
+-    gl->fBindFramebuffer(LOCAL_GL_READ_FRAMEBUFFER, mStereoResolveFB);
+-    gl->fReadPixels(0, 0, aSize.width, aSize.height, LOCAL_GL_DEPTH_COMPONENT,
+-                    LOCAL_GL_FLOAT, full.data());
+-    if (const GLenum error = errorScope.GetError()) {
+-      MOZ_LOG(gWebGLStereoLog, LogLevel::Debug,
+-              ("scene plane: reading the depth of framebuffer %u (%d bits, "
+-               "format 0x%x): error 0x%x",
+-               aFB, bits, format, error));
+-      mStereoSceneFB = 0;
+-      mStereoReadError = error;
+-      return false;
++      gl->fUnmapBuffer(LOCAL_GL_PIXEL_PACK_BUFFER);
++    }
++    gl->fBindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, was);
++    return !errorScope.GetError() && mapped;
++  };
++  bool taken = false;
++  float nearest = 2.0f, farthest = -1.0f, most = -1.0f;
++  bool mapped = true;
++  StereoDepthRead last;
++  uint32_t joined = 0;
++  for (size_t i = 0; i < signalled; i++) {
++    auto& read = *order[i];
++    if (read.route == StereoRoute::Flat) {
++      if (&read == flat) {
++        float n = 2.0f, f = -1.0f, m = -1.0f;
++        const bool ok = map(read, &n, &f, &m);
++        const StereoDepthRead answer = read;
++        release(read);
++        if (ok) {
++          const double ms = (TimeStamp::Now() - start).ToMilliseconds();
++          mStereoTaken++;
++          mStereoAtDraw += aAtPresent ? 0 : 1;
++          mStereoTakeMs += ms;
++          mStereoTakeMsMost = std::max(mStereoTakeMsMost, ms);
++          ApplyStereoDepthRead(answer, n, f, m, n < 1.0f, aAtPresent, ms);
++        } else {
++          mStereoDropped++;
++        }
++      } else {
++        release(read);
++        mStereoDropped++;
++      }
++      continue;
++    }
++    if (read.discard || !frame || read.present < frame) {
++      // Discarded, or of a frame older than the one taken.
++      release(read);
++      mStereoDropped++;
++      continue;
++    }
++    if (read.present > frame) {
++      // Of a frame still being drawn or whose last read has not come back:
++      // kept for a later look.
++      continue;
+     }
++    float n = 2.0f, f = -1.0f, m = -1.0f;
++    mapped = map(read, &n, &f, &m) && mapped;
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Debug,
++            ("scene read %u of present %u, issued %s after %u draws with "
++             "depth: nearest %.7f farthest %.7f most %.7f",
++             read.serial, read.present,
++             read.clearMask ? "before a clear of the canvas's depth"
++                            : "at the present",
++             read.draws, n, f, m));
++    nearest = std::min(nearest, n);
++    farthest = std::max(farthest, f);
++    most = std::max(most, m);
++    joined++;
++    if (read.last) {
++      last = read;
++      taken = true;
++    }
++    release(read);
+   }
+-  mStereoReadError = 0;
+-  if (aEveryPixel) {
+-    return SceneExtentOf(full, aA, aNumerator, aNearest, aFarthest);
+-  }
+-  std::vector<float> depth;
+-  depth.reserve(kW * kH);
+-  for (int i = 0; i < kH; i++) {
+-    for (int j = 0; j < kW; j++) {
+-      const size_t x = size_t(j) * aSize.width / kW;
+-      const size_t y = size_t(i) * aSize.height / kH;
+-      depth.push_back(full[y * aSize.width + x]);
+-    }
+-  }
+-  return SceneRangeOf(depth, aA, aNumerator, aNearest, aFarthest);
+-}
+-
+-// The nearest and the farthest thing in the depth buffer of aSrc, in
+-// distance along the view's axis (aA and aNumerator: StereoCamera::depthA and
+-// depthNumerator); the background, at the far plane, is not a thing. The
+-// depth buffer is resolved at its size, then reduced to 64 by 36 samples,
+-// which are read back.
+-bool WebGLContext::ReadSceneRange(const gl::MozFramebuffer& aSrc,
+-                                  const float aA, const float aNumerator,
+-                                  float* const aNearest,
+-                                  float* const aFarthest,
+-                                  const bool aEveryPixel) {
+-  if (!aSrc.HasDepth()) {
+-    return false;
++  if (taken) {
++    if (!mapped) {
++      mStereoDropped++;
++      return;
++    }
++    const double ms = (TimeStamp::Now() - start).ToMilliseconds();
++    mStereoTaken++;
++    mStereoAtDraw += aAtPresent ? 0 : 1;
++    mStereoTakeMs += ms;
++    mStereoTakeMsMost = std::max(mStereoTakeMsMost, ms);
++    last.joined = joined;
++    ApplyStereoDepthRead(last, nearest, farthest, most, nearest < 1.0f,
++                         aAtPresent, ms);
+   }
+-  return ReadSceneRangeFromFB(aSrc.mFB, aSrc.mSize, false, aA, aNumerator,
+-                              aNearest, aFarthest, aEveryPixel);
++}
++
++// An answer: the camera route fits its cameras to it (FitStereoToDepth); the
++// immersive session's distances are decoded with the depth terms of its own
++// projection, the far plane counting as infinity.
++void WebGLContext::ApplyStereoDepthRead(const StereoDepthRead& aRead,
++                                        const float aNearest,
++                                        const float aFarthest,
++                                        const float aMost, const bool aThing,
++                                        const bool aAtPresent,
++                                        const double aTakeMs) {
++  const uint32_t frames =
++      mStereoPresentSerial - aRead.present + (aAtPresent ? 2 : 1);
++  mStereoLagFrames += frames;
++  mStereoLagMost = std::max(mStereoLagMost, frames);
++  const char* const where = aAtPresent ? "a present" : "a frame's first draw";
++  if (aRead.route == StereoRoute::Flat) {
++    float nearest = 0.0f, farthest = 0.0f;
++    bool read = aThing;
++    if (read) {
++      webgl::StereoCamera camera;
++      camera.depthA = aRead.depthA;
++      camera.depthNumerator = aRead.depthNumerator;
++      nearest =
++          webgl::StereoCameraDistance(camera, std::max(aNearest, 0.0f));
++      farthest = aMost >= 1.0f ? std::numeric_limits<float>::infinity()
++                               : webgl::StereoCameraDistance(camera, aFarthest);
++      read = nearest > 0.0f && farthest >= nearest;
++    }
++    const auto state = read ? webgl::StereoSceneState::Read
++                            : webgl::StereoSceneState::FarPlaneOnly;
++    const bool changed =
++        state != mSceneState ||
++        (read && (nearest != mSceneNearest || farthest != mSceneFarthest));
++    mSceneState = state;
++    if (read) {
++      mSceneNearest = nearest;
++      mSceneFarthest = farthest;
++    }
++    MOZ_LOG(gWebGLStereoLog,
++            changed || aRead.frame <= 4 ? LogLevel::Info : LogLevel::Verbose,
++            ("scene (flat session): frame %u, state %d, nearest pixel %.4f m, "
++             "farthest pixel %.4f m%s; read %u taken %u frames later at %s; "
++             "take %.3f ms",
++             aRead.frame, int(state), double(mSceneNearest),
++             double(mSceneFarthest),
++             aRead.pageFB ? " (the page's framebuffer)" : "", aRead.serial,
++             frames, where, aTakeMs));
++    return;
++  }
++  if (!mStereoCamera) {
++    return;
++  }
++  if (!aThing) {
++    mSceneState = webgl::StereoSceneState::FarPlaneOnly;
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Debug,
++            ("scene fit: no scene in the depth buffer (%s), read %u taken %u "
++             "frames later at %s; take %.3f ms",
++             aRead.pageFB ? "the page's framebuffer" : "the canvas",
++             aRead.serial, frames, where, aTakeMs));
++    if (++mStereoSceneMisses >= 4) {
++      SaySceneUnreadable(
++          "it holds no scene, only the far plane, in the frames looked at");
++    }
++    return;
++  }
++  mStereoSceneMisses = 0;
++  mSceneState = webgl::StereoSceneState::Read;
++  const double a = mStereoFitA, b = mStereoFitB;
++  const bool was = mStereoFitted;
++  mStereoFitNear = std::max(aNearest, 0.0f);
++  mStereoFitFar = aRead.farEnd >= 0.0f ? aRead.farEnd : aFarthest;
++  mSceneNearest = mStereoFitNear;
++  mSceneFarthest = mStereoFitFar;
++  FitStereoToDepth();
++  const bool changed = !was || a != mStereoFitA || b != mStereoFitB;
++  MOZ_LOG(gWebGLStereoLog, changed ? LogLevel::Info : LogLevel::Debug,
++          ("scene fit: nearest d %.7f farthest d %.7f%s -> parallax %.6f d "
++           "%+.6f of the width (limits sunk %.1f px popped %.1f px, view ratio "
++           "%.3f); read %u of %s at present %u (%u read%s joined), %dx%d%s, "
++           "taken %u frames later at %s; take %.3f ms",
++           mStereoFitNear, mStereoFitFar,
++           aRead.farEnd >= 0.0f ? " (the far plane: a background)" : "",
++           mStereoFitA, mStereoFitB, mStereoSunkPx, mStereoPoppedPx,
++           mStereoViewRatio, aRead.serial,
++           aRead.pageFB ? "the page's framebuffer" : "the canvas",
++           aRead.present, aRead.joined, aRead.joined == 1 ? "" : "s",
++           aRead.picture.width, aRead.picture.height,
++           aRead.wholeDepth ? " (the whole depth)" : " pairs", frames, where,
++           aTakeMs));
++  if (mStereoTaken % 20 == 0) {
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Info,
++            ("scene reads: %u issued (mean %.3f ms, most %.3f ms), %u taken "
++             "(mean %.3f ms, most %.3f ms; %u at a first draw; %.2f frames "
++             "later on the mean, most %u), %u not issued while three were on "
++             "their way, %u dropped",
++             mStereoIssued, mStereoIssueMs / std::max(mStereoIssued, 1u),
++             mStereoIssueMsMost, mStereoTaken,
++             mStereoTakeMs / std::max(mStereoTaken, 1u), mStereoTakeMsMost,
++             mStereoAtDraw,
++             double(mStereoLagFrames) / std::max(mStereoTaken, 1u),
++             mStereoLagMost, mStereoBusy, mStereoDropped));
++  }
++}
++
++// The fit in the depth buffer's terms (row 1207, decision 2): the nearest
++// thing at the popped limit, the farthest at the sunk limit, as shares of the
++// view's width (limit / 1920 * view ratio), P(d) = a d + b with u = -d in
++// webgl::FitStereoToLimits.
++void WebGLContext::FitStereoToDepth() {
++  const double ratio = mStereoViewRatio;
++  const double sunk = mStereoSunkPx / 1920.0 * ratio;
++  const double popped = mStereoPoppedPx / 1920.0 * ratio;
++  const auto fit = webgl::FitStereoToLimits(-double(mStereoFitNear),
++                                            -double(mStereoFitFar), sunk,
++                                            popped);
++  mStereoFitA = fit.eyes;
++  mStereoFitB = fit.eyes * fit.plane;
++  mStereoFitted = true;
+ }
+ 
+ // A plane that stays the camera's own because the depth buffer cannot be read
+@@ -1952,90 +2642,232 @@ void WebGLContext::SaySceneUnreadable(const char* const aReason) {
+       StaticPrefs::webgl_stereo_camera_convergence(), aReason);
+ }
+ 
+-// The scene's zero-parallax plane (webgl.stereo-camera.scene-plane): where the
+-// nearest and the farthest thing the page drew have equal and opposite
+-// parallax (parallax goes with 1 / distance), no nearer than the person's
+-// popped limit lets the nearest thing come: the parallax of a point at
+-// distance z is separation * (plane / z - 1) of the view's width, and the limit
+-// is in pixels of a view 1920 wide. The first frames are looked at, then one
+-// in 64; a plane that moves by more than 15 percent moves half the way.
+-void WebGLContext::EstimateStereoPlane() {
+-  if (!StaticPrefs::webgl_stereo_camera_scene_plane() ||
+-      !mStereoLastCamera || !mDefaultFB) {
++// Once for each framebuffer and projection (WebGLContext.h).
++void WebGLContext::NoteStereoCameraTarget(const char* const aWhere,
++                                          const GLuint aFB, const int aWidth,
++                                          const int aHeight) {
++  if (!mActiveProgramLinkInfo || mStereoTargetsSaid.size() >= 32 ||
++      !MOZ_LOG_TEST(gWebGLStereoLog, LogLevel::Debug)) {
++    return;
++  }
++  const auto& cameras = mActiveProgramLinkInfo->stereoCameras;
++  if (cameras.empty()) {
++    return;
++  }
++  const auto& m = cameras.begin()->second.mono;
++  const std::pair<GLuint, float> key(aFB, m[0]);
++  if (std::find(mStereoTargetsSaid.begin(), mStereoTargetsSaid.end(), key) !=
++      mStereoTargetsSaid.end()) {
++    return;
++  }
++  mStereoTargetsSaid.push_back(key);
++  MOZ_LOG(gWebGLStereoLog, LogLevel::Debug,
++          ("camera target: %s camera (m0 %.4g m5 %.4g m10 %.4g m14 %.4g) "
++           "draws into %s, framebuffer %u (%dx%d), depth test %s",
++           cameras.begin()->second.orthographic ? "an orthographic"
++                                                 : "a perspective",
++           m[0], m[5], m[10], m[14], aWhere, aFB, aWidth, aHeight,
++           mDepthTestEnabled ? "on" : "off"));
++}
++
++// Before the page clears the canvas's depth in a frame in which recognised
++// cameras drew into it with depth (Onshape draws its model, then clears the
++// depth and draws small items over it): the depth as they left it is read
++// then, and joined to the frame's other reads at its present.
++void WebGLContext::ReadStereoSceneAtClear(const GLbitfield aMask) {
++  if (aMask & LOCAL_GL_COLOR_BUFFER_BIT) {
++    // A new picture (Onshape draws two in a frame): the present keeps the
++    // newest read of the frame.
++    mStereoFrame.overScene = false;
++    mStereoFrame.canvasDepthThisPicture = 0;
++    mStereoPictureDigest = 0;
++    if (aMask & LOCAL_GL_DEPTH_BUFFER_BIT) {
++      mStereoFrame.canvasDepthSinceClear = 0;
++    }
++    return;
++  }
++  const uint32_t draws = mStereoFrame.canvasDepthSinceClear;
++  mStereoFrame.canvasDepthSinceClear = 0;
++  if (draws && mStereoCamera) {
++    mStereoFrame.overScene = true;
++  }
++  if (!draws || !mStereoCamera ||
++      !StaticPrefs::webgl_stereo_camera_scene_plane() || !mDefaultFB ||
++      !(mOptions.depth && mDefaultFB->HasDepth())) {
++    return;
++  }
++  // Due as at a present: the first four presents, a picture whose matrices
++  // differ from the one read last, another target.
++  if (mStereoPresents >= 4 && mStereoPictureDigest == mStereoReadPictureDigest &&
++      mStereoReadTarget == mDefaultFB->mFB) {
++    return;
++  }
++  StereoDepthRead read;
++  read.route = StereoRoute::Camera;
++  read.present = mStereoPresentSerial + 1;
++  read.last = false;
++  read.clearMask = aMask;
++  read.draws = draws;
++  if (IssueStereoDepthRead(mDefaultFB->mFB, mDefaultFB->mSize, read)) {
++    mStereoFrame.clearReads++;
++    mStereoReadPictureDigest = mStereoPictureDigest;
++  }
++}
++
++// The camera route at a present (webgl.stereo-camera.scene-plane): the target
++// is the one this frame's recognised cameras drew into with depth, the canvas
++// when they drew into it, else the page's framebuffer drawn per eye that they
++// drew into most, never one kept from an earlier frame (row 1207, decision 2).
++// Its depth is read at the first four presents and then at the present of
++// every frame whose matrices or target differ from those of the frame read
++// last (a zoom, a pan, a turn, a fit to the view, another camera); the answer
++// comes back later (decision 1) and every camera takes it from the frame it
++// is taken in. A frame in which a perspective camera drew into the target
++// without depth before the scene has a background the depth buffer cannot
++// show: the fit's far end is then the far plane, as on the immersive route, so
++// it stands at the sunk limit. Where the page cleared the canvas's depth after
++// its scene, the read made before that clear is the frame's
++// (ReadStereoSceneAtClear).
++void WebGLContext::ReadStereoSceneAtPresent() {
++  TakeStereoDepthReads(true);
++  mStereoPresentSerial++;
++  // Reads before a clear in an earlier frame that was never completed.
++  for (auto& read : mStereoDepthReads) {
++    if (read.fence && read.route == StereoRoute::Camera && !read.last &&
++        read.present < mStereoPresentSerial) {
++      read.discard = true;
++    }
++  }
++  const uint64_t digest = mStereoFrameDigest;
++  mStereoFrameDigest = 0;
++  const StereoFrame frame = std::move(mStereoFrame);
++  mStereoFrame = StereoFrame();
++  if (!StaticPrefs::webgl_stereo_camera_scene_plane() || !mDefaultFB) {
+     return;
+   }
+-  if (!mStereoSceneFB && !(mOptions.depth && mDefaultFB->HasDepth())) {
++  MOZ_LOG(gWebGLStereoLog, LogLevel::Verbose,
++          ("frame: cameras drew %u times into the canvas with depth, %u "
++           "without, %u over the scene after a clear of its depth (read "
++           "before %u clears), into %zu framebuffers of the page per eye, %u "
++           "times into other framebuffers (one view); without depth %u "
++           "perspective and %u orthographic",
++           frame.canvasDepthDraws, frame.canvasFlatDraws, frame.overSceneDraws,
++           frame.clearReads, frame.targets.size(), frame.otherDraws,
++           frame.perspectiveNoDepth, frame.orthographicNoDepth));
++  const bool background = frame.perspectiveNoDepth > 0;
++  if (background && !mStereoBackgroundSaid) {
++    mStereoBackgroundSaid = true;
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Info,
++            ("scene fit: a perspective camera draws without depth (a "
++             "background): the fit's far end is the far plane in the frames "
++             "that have one, and such draws stand at it"));
++  }
++  const bool canvasDepth = mOptions.depth && mDefaultFB->HasDepth();
++  GLuint fb = 0;
++  gfx::IntSize size;
++  bool pageFB = false;
++  if (frame.canvasDepthDraws && canvasDepth) {
++    fb = mDefaultFB->mFB;
++    size = mDefaultFB->mSize;
++  } else if (!frame.targets.empty()) {
++    const auto& target = *std::max_element(
++        frame.targets.begin(), frame.targets.end(),
++        [](const StereoFrameTarget& aA, const StereoFrameTarget& aB) {
++          return aA.draws < aB.draws;
++        });
++    if (gl->fIsFramebuffer(target.fb)) {
++      fb = target.fb;
++      size = target.size;
++      pageFB = true;
++    }
++  } else if ((frame.canvasDepthDraws || frame.canvasFlatDraws) &&
++             !canvasDepth) {
++    mSceneState = webgl::StereoSceneState::NoDepthBuffer;
+     SaySceneUnreadable(
+         "the canvas has no depth buffer (it was created with depth: false) "
+         "and the page draws into no framebuffer of its own");
+     return;
+   }
+-  const bool due = mStereoPresents < 4 || mStereoPresents % 64 == 0;
++  // The reads made before this frame's clears of the canvas's depth: they
++  // belong to the canvas, and to a frame that is read.
++  StereoDepthRead* lastClearRead = nullptr;
++  const auto dropClearReads = [&]() {
++    for (auto& read : mStereoDepthReads) {
++      if (read.fence && read.route == StereoRoute::Camera && !read.last) {
++        read.discard = true;
++      }
++    }
++  };
++  for (auto& read : mStereoDepthReads) {
++    if (read.fence && read.route == StereoRoute::Camera && !read.last &&
++        !read.discard && read.present == mStereoPresentSerial &&
++        (!lastClearRead || read.serial > lastClearRead->serial)) {
++      lastClearRead = &read;
++    }
++  }
++  if (!fb) {
++    dropClearReads();
++    return;
++  }
++  if (!pageFB && !frame.canvasDepthSinceClear &&
++      (lastClearRead || frame.overScene)) {
++    // The page cleared the canvas's depth after its scene: the newest read
++    // made before such a clear is the frame's (it was due then), the older
++    // ones go; with none (the picture was read already), nothing is read.
++    mStereoPresents++;
++    if (lastClearRead) {
++      lastClearRead->last = true;
++      lastClearRead->farEnd = background ? mDepthRangeFar : -1.0f;
++      lastClearRead->frame = mStereoPresents;
++      mStereoReadDigest = digest;
++      mStereoReadTarget = fb;
++    }
++    dropClearReads();
++    return;
++  }
++  const bool due = mStereoPresents < 4 || digest != mStereoReadDigest ||
++                   fb != mStereoReadTarget;
+   mStereoPresents++;
++  if (!due || pageFB) {
++    dropClearReads();
++  }
+   if (!due) {
+     return;
+   }
+-  float nearest = 0, farthest = 0;
+-  const bool read =
+-      mStereoSceneFB
+-          ? ReadSceneRangeFromFB(mStereoSceneFB, mStereoSceneSize,
+-                                 mStereoSceneDepthStencil,
+-                                 mStereoLastCamera->depthA,
+-                                 mStereoLastCamera->depthNumerator, &nearest,
+-                                 &farthest)
+-          : ReadSceneRange(*mDefaultFB, mStereoLastCamera->depthA,
+-                           mStereoLastCamera->depthNumerator, &nearest,
+-                           &farthest);
+-  if (!read) {
+-    MOZ_LOG(gWebGLStereoLog, LogLevel::Debug,
+-            ("scene plane: no scene in the depth buffer (%s)",
+-             mStereoSceneFB ? "the page's framebuffer" : "the canvas"));
+-    if (mStereoReadError) {
+-      char reason[96];
+-      SprintfLiteral(reason, "reading it failed with GL error 0x%x",
+-                     mStereoReadError);
+-      SaySceneUnreadable(reason);
+-    } else if (++mStereoSceneMisses >= 4) {
+-      SaySceneUnreadable(
+-          "it holds no scene, only the far plane, in the first frames "
+-          "looked at");
+-    }
++  StereoDepthRead read;
++  read.route = StereoRoute::Camera;
++  read.present = mStereoPresentSerial;
++  read.frame = mStereoPresents;
++  read.farEnd = background ? mDepthRangeFar : -1.0f;
++  read.pageFB = pageFB;
++  read.last = true;
++  read.draws = pageFB ? 0 : frame.canvasDepthSinceClear;
++  if (IssueStereoDepthRead(fb, size, read)) {
++    mStereoReadDigest = digest;
++    mStereoReadTarget = fb;
++  } else {
++    // Not issued (no slot free, or an error): the frame's earlier reads
++    // cannot be joined to its last.
++    dropClearReads();
++  }
++  if (mStereoReadError) {
++    mSceneState = webgl::StereoSceneState::Unreadable;
++    char reason[96];
++    SprintfLiteral(reason, "reading it failed with GL error 0x%x",
++                   mStereoReadError);
++    SaySceneUnreadable(reason);
++  }
++}
++
++void WebGLContext::NoteStereoMatrices(const void* const aData,
++                                      const size_t aLength) const {
++  if (!mStereoCamera || !aData || !aLength) {
+     return;
+   }
+-  mStereoSceneMisses = 0;
+-  mSceneNearest = nearest;
+-  mSceneFarthest = farthest;
+-  float plane = 2.0f * nearest * farthest / (nearest + farthest);
+-  bool limited = false;
+-  if (mStereoPoppedPx > 0.0f && mStereoSeparation > 0.0f) {
+-    // The parallax of a point at distance z is separation * (plane / z - 1)
+-    // of the canvas's width. With the separation from the limits that is
+-    // share * sunk * (plane / z - 1) in the output's pixels, so the popped
+-    // limit allows the plane up to nearest * (1 + popped / (share * sunk)),
+-    // whatever the canvas's width; with a fixed separation the view is taken
+-    // as 1920 wide.
+-    const float reach =
+-        mStereoLimitShare > 0.0f && mStereoSunkPx > 0.0f
+-            ? nearest * (1.0f + mStereoPoppedPx /
+-                                    (mStereoLimitShare * mStereoSunkPx))
+-            : nearest *
+-                  (1.0f + mStereoPoppedPx / (1920.0f * mStereoSeparation));
+-    if (plane > reach) {
+-      plane = reach;
+-      limited = true;
+-    }
+-  }
+-  const float before = mStereoPlane;
+-  if (before <= 0.0f) {
+-    mStereoPlane = plane;
+-  } else if (std::fabs(plane / before - 1.0f) > 0.15f) {
+-    mStereoPlane = before + 0.5f * (plane - before);
+-  }
+-  MOZ_LOG(gWebGLStereoLog, LogLevel::Info,
+-          ("scene plane: nearest %.3f farthest %.3f -> %.3f%s, in use %.3f "
+-           "(was %.3f)",
+-           nearest, farthest, plane, limited ? " (popped limit)" : "",
+-           mStereoPlane, before));
++  const uint64_t hash =
++      uint64_t(HashBytes(aData, aLength)) * 0x9E3779B97F4A7C15ull + aLength;
++  mStereoFrameDigest += hash;
++  mStereoPictureDigest += hash;
+ }
+ 
+ // For an overview of how WebGL compositing works, see:
+@@ -2047,12 +2879,13 @@ bool WebGLContext::PresentInto(gl::SwapChain& swapChain,
+   if (!ValidateAndInitFB(nullptr)) return false;
+ 
+   if (mStereoCamera) {
+-    EstimateStereoPlane();
++    ReadStereoSceneAtPresent();
+   } else if (options.stereoDepthNumerator != 0.0f) {
+     // Inline stereo draws both views directly into the canvas. Read its
+     // depth before presenting invalidates the default framebuffer.
+     ReadXRScene(*mDefaultFB, options);
+   }
++  mStereoFrame.polled = false;
+ 
+   const auto size = mDefaultFB->mSize;
+   // The camera hack presents both eyes, full side by side, left eye first.
+@@ -2243,25 +3076,49 @@ void InitSwapChain(gl::GLContext& gl, gl::SwapChain& swapChain,
+ void WebGLContext::SetStereoSeparation(const uint16_t aSunk,
+                                        const uint16_t aPopped,
+                                        const uint32_t aViewRatio) {
+-  mStereoPoppedPx = aPopped / 10.0f;
+-  mStereoSunkPx = aSunk / 10.0f;
++  const float popped = aPopped / 10.0f;
++  const float sunk = aSunk / 10.0f;
++  const float ratio = aViewRatio ? aViewRatio / 1000.0f : 1.0f;
++  const bool refit = popped != mStereoPoppedPx || sunk != mStereoSunkPx ||
++                     ratio != mStereoViewRatio;
++  mStereoPoppedPx = popped;
++  mStereoSunkPx = sunk;
++  mStereoViewRatio = ratio;
++  if (refit && mStereoFitted) {
++    // New limits, or the canvas shown at another size: the scene's last
++    // answer fitted again, no read needed.
++    FitStereoToDepth();
++    MOZ_LOG(gWebGLStereoLog, LogLevel::Info,
++            ("scene fit again for new limits: parallax %.6f d %+.6f of the "
++             "width (sunk %.1f px, popped %.1f px, view ratio %.3f)",
++             mStereoFitA, mStereoFitB, mStereoSunkPx, mStereoPoppedPx,
++             mStereoViewRatio));
++  }
+   float separation;
+   if (aSunk > 0) {
+     mStereoLimitShare = 1.0f;
+-    const float ratio = aViewRatio ? aViewRatio / 1000.0f : 1.0f;
+     separation = std::min(mStereoSunkPx / 1920.0f * ratio, 0.25f);
+   } else {
+     mStereoLimitShare = 0.0f;
+     separation = 0.0f;
+   }
+-  if (separation != mStereoSeparation) {
++  if (separation != mStereoDefaultSeparation) {
+     MOZ_LOG(gWebGLStereoLog, LogLevel::Info,
+-            ("separation %.4f of the width (sunk %.1f px, popped %.1f px, "
+-             "view ratio %.3f, was %.4f)",
++            ("separation before a fit %.4f of the width (sunk %.1f px, "
++             "popped %.1f px, view ratio %.3f, was %.4f)",
+              separation, mStereoSunkPx, mStereoPoppedPx, aViewRatio / 1000.0,
+-             mStereoSeparation));
++             mStereoDefaultSeparation));
+   }
+-  mStereoSeparation = separation;
++  mStereoDefaultSeparation = separation;
++  UpdateStereoSeparation();
++}
++
++// The separation a perspective camera is drawn with before the scene is read
++// (none where no limits are known); after that every camera takes the fit
++// (StereoEyeMatrix).
++void WebGLContext::UpdateStereoSeparation() {
++  mStereoSeparation =
++      mStereoLimitShare <= 0.0f ? 0.0f : mStereoDefaultSeparation;
+ }
+ 
+ void WebGLContext::BeginStereoCamera(const uint16_t aSunk,
+@@ -2306,8 +3163,18 @@ void WebGLContext::Present(WebGLFramebuffer* const xrFb,
+     if (!mStereoCamera) {
+       mStereoRightFB = nullptr;
+       mStereoRightResolvedFB = nullptr;
+-      mStereoPlane = 0.0f;
+       mStereoPresents = 0;
++      mStereoFitted = false;
++      mStereoFrameDigest = 0;
++      mStereoReadDigest = 0;
++      mStereoReadTarget = 0;
++      mStereoFrame = StereoFrame();
++      for (auto& read : mStereoDepthReads) {
++        if (read.fence && read.route == StereoRoute::Camera) {
++          read.discard = true;
++        }
++      }
++      UpdateStereoSeparation();
+     }
+   }
+ 
+@@ -2355,47 +3222,48 @@ void WebGLContext::ReadXRScene(const gl::MozFramebuffer& fb,
+   // The scene the session drew, for the flat display's views
+   // (XRSession::FitFlatViews fits them to it once a frame): every frame, every
+   // pixel of its depth, decoded with the depth terms of the session's own
+-  // projection.
++  // projection, read the way the camera route reads (IssueStereoDepthRead)
++  // and taken when it has come back.
+   if ((!options.flatXR || StaticPrefs::webgl_stereo_camera_scene_plane()) &&
+       options.stereoDepthNumerator != 0.0f) {
++    TakeStereoDepthReads(true);
++    mStereoPresentSerial++;
+     mStereoXRPresents++;
+     mSceneWatch = true;
+-    float nearest = 0, farthest = 0;
+-    webgl::StereoSceneState state;
+-    if (!mStereoSceneFB &&
++    mStereoFrame.polled = false;
++    const GLuint sceneFB = mFlatSceneFB;
++    const gfx::IntSize sceneSize = mFlatSceneSize;
++    mFlatSceneFB = 0;
++    if (!sceneFB &&
+         (!fb.HasDepth() || (!options.flatXR && !mOptions.depth))) {
+-      state = webgl::StereoSceneState::NoDepthBuffer;
+-    } else if (mStereoSceneFB
+-                   ? ReadSceneRangeFromFB(mStereoSceneFB, mStereoSceneSize,
+-                                          mStereoSceneDepthStencil,
+-                                          options.stereoDepthA,
+-                                          options.stereoDepthNumerator,
+-                                          &nearest, &farthest, true)
+-                   : ReadSceneRange(fb, options.stereoDepthA,
+-                                    options.stereoDepthNumerator, &nearest,
+-                                    &farthest, true)) {
+-      state = webgl::StereoSceneState::Read;
+-    } else {
+-      state = mStereoReadError ? webgl::StereoSceneState::Unreadable
+-                               : webgl::StereoSceneState::FarPlaneOnly;
++      const bool changed =
++          mSceneState != webgl::StereoSceneState::NoDepthBuffer;
++      mSceneState = webgl::StereoSceneState::NoDepthBuffer;
++      MOZ_LOG(gWebGLStereoLog,
++              changed || mStereoXRPresents <= 4 ? LogLevel::Info
++                                                : LogLevel::Verbose,
++              ("scene (flat session): frame %u, state %d, no depth buffer",
++               mStereoXRPresents, int(mSceneState)));
++      return;
+     }
+-    const bool changed =
+-        state != mSceneState ||
+-        (state == webgl::StereoSceneState::Read &&
+-         (nearest != mSceneNearest || farthest != mSceneFarthest));
+-    mSceneState = state;
+-    if (state == webgl::StereoSceneState::Read) {
+-      mSceneNearest = nearest;
+-      mSceneFarthest = farthest;
++    StereoDepthRead read;
++    read.route = StereoRoute::Flat;
++    read.present = mStereoPresentSerial;
++    read.frame = mStereoXRPresents;
++    read.depthA = options.stereoDepthA;
++    read.depthNumerator = options.stereoDepthNumerator;
++    read.pageFB = sceneFB != 0;
++    if (!IssueStereoDepthRead(sceneFB ? sceneFB : fb.mFB,
++                              sceneFB ? sceneSize : fb.mSize, read) &&
++        mStereoReadError) {
++      const bool changed =
++          mSceneState != webgl::StereoSceneState::Unreadable;
++      mSceneState = webgl::StereoSceneState::Unreadable;
++      MOZ_LOG(gWebGLStereoLog, changed ? LogLevel::Info : LogLevel::Verbose,
++              ("scene (flat session): frame %u, state %d, reading the depth "
++               "failed with GL error 0x%x",
++               mStereoXRPresents, int(mSceneState), mStereoReadError));
+     }
+-    MOZ_LOG(gWebGLStereoLog,
+-            changed || mStereoXRPresents <= 4 ? LogLevel::Info
+-                                              : LogLevel::Verbose,
+-            ("scene (flat session): frame %u, state %d, nearest pixel %.4f m, "
+-             "farthest pixel %.4f m%s",
+-             mStereoXRPresents, int(state), double(mSceneNearest),
+-             double(mSceneFarthest),
+-             mStereoSceneFB ? " (the page's framebuffer)" : ""));
+   }
+ }
+ 
+diff --git a/dom/canvas/WebGLContext.h b/dom/canvas/WebGLContext.h
+index fbef9b6c..ef8f024b 100644
+--- a/dom/canvas/WebGLContext.h
++++ b/dom/canvas/WebGLContext.h
+@@ -22,6 +22,7 @@
+ #include "mozilla/Mutex.h"
+ #include "mozilla/StaticMutex.h"
+ #include "mozilla/StaticPrefs_webgl.h"
++#include "mozilla/TimeStamp.h"
+ #include "mozilla/WeakPtr.h"
+ #include "mozilla/dom/BindingDeclarations.h"
+ #include "mozilla/dom/HTMLCanvasElement.h"
+@@ -518,15 +519,79 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   // the page's camera uniforms replaced by each eye's camera.
+   bool StereoCameraDraws() const;
+   bool EnsureStereoRightFB();
+-  void UploadStereoCameras(float aShift) const;
+-  void EstimateStereoPlane();
+-  bool ReadSceneRangeFromFB(GLuint aFB, gfx::IntSize aSize,
+-                            bool aDepthStencil, float aA,
+-                            float aNumerator, float* aNearest,
+-                            float* aFarthest, bool aEveryPixel = false);
+-  bool ReadSceneRange(const gl::MozFramebuffer& aSrc, float aA,
+-                      float aNumerator, float* aNearest, float* aFarthest,
+-                      bool aEveryPixel = false);
++  // Which picture a draw makes: the page's own (one view), or an eye.
++  enum class StereoEye : uint8_t { Page, Left, Right };
++  // A draw that leaves nothing in the depth buffer that is read (its depth
++  // test off): before the scene's first draw with depth there, or after it.
++  enum class StereoFlat : uint8_t { None, BeforeScene, AfterScene };
++  // The kinds of camera the bound program has (bit 0 perspective, bit 1
++  // orthographic), each camera uploaded for aEye.
++  uint8_t UploadStereoCameras(StereoEye aEye,
++                              StereoFlat aFlat = StereoFlat::None) const;
++  std::array<float, 16> StereoEyeMatrix(const webgl::StereoCamera& aCamera,
++                                        StereoEye aEye, StereoFlat aFlat) const;
++  void ReadStereoSceneAtPresent();
++
++  // The read of the scene's depth (row 1207, decision 1): resolved into a
++  // depth texture, reduced on the card to a small picture of (nearest thing,
++  // farthest thing, farthest value) and read into a pixel pack buffer with a
++  // fence after it, which is never waited for: it is looked at by the next
++  // frame's first draw and by every present, and the answer is taken once it
++  // has signalled. Where the card has no float target the whole depth goes
++  // through the pixel pack buffer instead. One way for the camera route and
++  // for the immersive session on the flat display.
++  enum class StereoRoute : uint8_t { Camera, Flat };
++  struct StereoDepthRead {
++    GLuint pbo = 0;
++    size_t pboBytes = 0;
++    GLsync fence = nullptr;
++    bool flushed = false;
++    StereoRoute route = StereoRoute::Camera;
++    uint32_t serial = 0;
++    // The present it was issued at, and the frame counter of its route.
++    uint32_t present = 0;
++    uint32_t frame = 0;
++    gfx::IntSize picture;
++    bool wholeDepth = false;
++    TimeStamp issued;
++    // The flat session's projection (its depth terms), for its distances.
++    float depthA = 0.0f;
++    float depthNumerator = 0.0f;
++    // The camera route: the frame drew a perspective camera without depth (a
++    // background), so the fit's far end is this value, the far plane's.
++    float farEnd = -1.0f;
++    bool pageFB = false;
++    // The camera route reads the canvas's depth again before the page
++    // clears it within a frame (ReadStereoSceneAtClear): the reads of one
++    // frame (one present) are taken together, once its last has come back,
++    // their nearest and farthest joined; a frame not read at its present
++    // drops them.
++    bool last = true;
++    bool discard = false;
++    uint32_t joined = 1;
++    // Where it was issued: 0 at the present, else the clear's mask, and the
++    // draws with depth since the canvas's depth was cleared before.
++    GLbitfield clearMask = 0;
++    uint32_t draws = 0;
++  };
++  bool IssueStereoDepthRead(GLuint aFB, gfx::IntSize aSize,
++                            const StereoDepthRead& aFor);
++  bool IssueStereoDepthReadSteps(GLuint aFB, gfx::IntSize aSize,
++                                 const StereoDepthRead& aFor);
++ public:
++  // Before a clear of the canvas's colour or depth (WebGLContext::Clear).
++  void ReadStereoSceneAtClear(GLbitfield aMask);
++
++ private:
++  // At the frame's first draw (aAtPresent false) and at a present.
++  void TakeStereoDepthReads(bool aAtPresent);
++  void ApplyStereoDepthRead(const StereoDepthRead& aRead, float aNearest,
++                            float aFarthest, float aMost, bool aThing,
++                            bool aAtPresent, double aTakeMs);
++  bool EnsureStereoReduce();
++  void FitStereoToDepth();
++  // The separation the eyes are drawn with before the scene is read.
++  void UpdateStereoSeparation();
+  public:
+   // The nearest and the farthest pixel of the last frame looked at, in
+   // distance along the view (0 until one was; the farthest infinite for a
+@@ -549,9 +614,18 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   // of a pixel of a view 1920 wide), in the output's pixels.
+   void SetStereoSeparation(uint16_t aSunk, uint16_t aPopped,
+                            uint32_t aViewRatio);
++  // A page hands WebGL a matrix (a mat4 uniform, a uniform buffer's data):
++  // the frame's matrices are summed (mStereoFrameDigest), so the frame at
++  // which the page's camera changes is known at its present.
++  void NoteStereoMatrices(const void* aData, size_t aLength) const;
+  private:
+ 
+   void DrawPerEye(const std::function<void()>& aDraw);
++  // Once for each framebuffer and projection: where a recognised camera
++  // draws (the canvas, a page framebuffer drawn per eye, or one view).
++  void NoteStereoCameraTarget(const char* aWhere, GLuint aFB, int aWidth,
++                              int aHeight);
++  std::vector<std::pair<GLuint, float>> mStereoTargetsSaid;
+ 
+   // Per-eye render targets (webgl.stereo-camera.render-targets): a page
+   // framebuffer the page draws its scene into gets a right eye's copy of
+@@ -1403,19 +1477,115 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   uint32_t mStereoOffscreenDraws = 0;
+   // Draws once per eye into the page's own framebuffers.
+   uint32_t mStereoTargetDraws = 0;
+-  // The eyes' separation, a fraction of the view's width: the person's depth
+-  // limits for the window (SwapChainOptions::stereoSunk).
++  // The eyes' separation before the scene is read, a fraction of the view's
++  // width: the person's depth limits for the window
++  // (SwapChainOptions::stereoSunk), for a perspective camera.
+   float mStereoSeparation = 0.0f;
+-  // The scene's zero-parallax distance (webgl.stereo-camera.scene-plane), in
+-  // the camera's units of depth, 0 until a frame has been looked at; the
+-  // camera of the last draw; the depth buffer's resolve and its small copy.
+-  float mStereoPlane = 0.0f;
+-  mutable Maybe<webgl::StereoCamera> mStereoLastCamera;
+   uint32_t mStereoPresents = 0;
+   float mStereoPoppedPx = 0.0f;
+   float mStereoSunkPx = 0.0f;
+   // 1 while the separation comes from the limits, 0 where none are known.
+   float mStereoLimitShare = 0.0f;
++  // The scene fit (row 1207, decision 2), one for every camera: the parallax
++  // of a point, right eye minus left as a share of the view's width, is
++  // a * d + b in its depth buffer value d, the nearest thing read at the
++  // popped limit and the farthest at the sunk limit (mStereoFitNear and Far,
++  // kept so that new limits are fitted without a read). Each recognised
++  // camera takes it through its own matrix (StereoEyeMatrix). Before the
++  // first answer a perspective camera has the limits' default (the sunk limit
++  // at infinity, the plane five near distances away) and an orthographic one
++  // has the page's own view in both eyes.
++  bool mStereoFitted = false;
++  double mStereoFitA = 0.0;
++  double mStereoFitB = 0.0;
++  float mStereoFitNear = 0.0f;
++  float mStereoFitFar = 0.0f;
++  float mStereoDefaultSeparation = 0.0f;
++  float mStereoViewRatio = 1.0f;
++  // The depth range in force (gl.depthRange), for the fit's terms in clip
++  // space.
++  float mDepthRangeNear = 0.0f;
++  float mDepthRangeFar = 1.0f;
++  // The matrices of the frame being drawn (a sum of their hashes) and of the
++  // frame whose depth was read last: the depth is read again at the present
++  // of a frame whose matrices differ (a zoom, a pan, a turn, another camera)
++  // or whose target differs.
++  mutable uint64_t mStereoFrameDigest = 0;
++  // The same for the picture being drawn into the canvas (since its colour
++  // was last cleared), and for the picture read last before a clear of its
++  // depth: such a read is due as a present's is.
++  mutable uint64_t mStereoPictureDigest = 0;
++  uint64_t mStereoReadPictureDigest = 0;
++  uint64_t mStereoReadDigest = 0;
++  GLuint mStereoReadTarget = 0;
++  // What the frame being drawn did, for the target its present reads: draws
++  // of a recognised camera into the canvas with the depth test on, without
++  // it, into the page's framebuffers drawn per eye with it (each with its
++  // draws), into any other framebuffer (one view), and drawn without depth
++  // by a perspective and an orthographic camera.
++  struct StereoFrameTarget {
++    GLuint fb = 0;
++    gfx::IntSize size;
++    uint32_t draws = 0;
++  };
++  struct StereoFrame {
++    uint32_t canvasDepthDraws = 0;
++    // Since the canvas's depth was last cleared, and the reads made before
++    // such clears.
++    uint32_t canvasDepthSinceClear = 0;
++    // Since the canvas's colour was last cleared (the picture being drawn).
++    uint32_t canvasDepthThisPicture = 0;
++    uint32_t clearReads = 0;
++    // The page cleared the canvas's depth after its cameras drew into it with
++    // depth: what they draw into the canvas after that is over the scene (a
++    // compass, a gizmo, labels) and is drawn identical in both eyes.
++    bool overScene = false;
++    uint32_t overSceneDraws = 0;
++    uint32_t canvasFlatDraws = 0;
++    uint32_t otherDraws = 0;
++    uint32_t perspectiveNoDepth = 0;
++    uint32_t orthographicNoDepth = 0;
++    std::vector<StereoFrameTarget> targets;
++    bool polled = false;
++  };
++  StereoFrame mStereoFrame;
++  // The page's own framebuffer the immersive session drew its scene into in
++  // this frame (0: the session's own), and its size.
++  GLuint mFlatSceneFB = 0;
++  gfx::IntSize mFlatSceneSize;
++  bool mSceneWatch = false;
++  // The reads on their way back, the way they are made and what they cost.
++  std::array<StereoDepthRead, 6> mStereoDepthReads;
++  uint32_t mStereoReadSerial = 0;
++  uint32_t mStereoPresentSerial = 0;
++  enum class StereoReduceWay : uint8_t { Unknown, Card, WholeDepth, None };
++  StereoReduceWay mStereoReduceWay = StereoReduceWay::Unknown;
++  GLuint mStereoDepthTex = 0;
++  GLuint mStereoDepthFB = 0;
++  gfx::IntSize mStereoDepthSize;
++  GLenum mStereoDepthFormat = 0;
++  struct StereoReduceLevel {
++    GLuint tex = 0;
++    GLuint fb = 0;
++    gfx::IntSize size;
++  };
++  std::vector<StereoReduceLevel> mStereoReduceLevels;
++  gfx::IntSize mStereoReduceFor;
++  GLuint mStereoReduceProgram[2] = {0, 0};
++  GLint mStereoReduceSrcSize[2] = {-1, -1};
++  GLuint mStereoReduceVAO = 0;
++  uint32_t mStereoIssued = 0;
++  uint32_t mStereoTaken = 0;
++  uint32_t mStereoBusy = 0;
++  uint32_t mStereoDropped = 0;
++  uint32_t mStereoAtDraw = 0;
++  double mStereoIssueMs = 0.0;
++  double mStereoIssueMsMost = 0.0;
++  double mStereoTakeMs = 0.0;
++  double mStereoTakeMsMost = 0.0;
++  uint32_t mStereoLagFrames = 0;
++  uint32_t mStereoLagMost = 0;
++  bool mStereoBackgroundSaid = false;
+   // The depth buffer could not be read for the scene's plane: said once on
+   // the page's console. Reads that found no scene (only the far plane).
+   bool mStereoSceneSaid = false;
+@@ -1425,16 +1595,6 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
+   float mSceneNearest = 0.0f;
+   float mSceneFarthest = 0.0f;
+   webgl::StereoSceneState mSceneState = webgl::StereoSceneState::None;
+-  // The page's own framebuffer the scene was last drawn into per eye (0: the
+-  // canvas's own) and its size.
+-  GLuint mStereoSceneFB = 0;
+-  bool mSceneWatch = false;
+-  gfx::IntSize mStereoSceneSize;
+-  bool mStereoSceneDepthStencil = false;
+-  GLuint mStereoResolveFB = 0;
+-  GLuint mStereoResolveRB = 0;
+-  gfx::IntSize mStereoResolveSize;
+-  GLenum mStereoResolveFormat = 0;
+   uint32_t mStereoXRPresents = 0;
+   gl::SwapChain mSnapshotSwapChain;
+ 
+diff --git a/dom/canvas/WebGLContextDraw.cpp b/dom/canvas/WebGLContextDraw.cpp
+index 22f11396..bf2829bf 100644
+--- a/dom/canvas/WebGLContextDraw.cpp
++++ b/dom/canvas/WebGLContextDraw.cpp
+@@ -682,54 +682,128 @@ static bool HasInstancedDrawing(const WebGLContext& webgl) {
+ // The camera hack (WebGLStereoCamera.h): a draw into the default framebuffer
+ // is drawn once per eye. A draw into one of the page's own framebuffers is
+ // drawn once per eye when that framebuffer holds the scene for
+-// post-processing (StereoTargetPerEye), once otherwise (shadow maps). The
+-// right eye's draw samples the right eye's copies of the textures it reads.
++// post-processing (StereoTargetPerEye), once otherwise (shadow maps, picking):
++// those keep the page's own matrix. The right eye's draw samples the right
++// eye's copies of the textures it reads. What each draw of a recognised
++// camera did is kept for the frame's present, which reads the depth of the
++// target the cameras drew into (row 1207, decision 2); a read on its way back
++// is looked at once, at the frame's first draw.
+ void WebGLContext::DrawPerEye(const std::function<void()>& aDraw) {
+-  // The left eye's shift and the right eye's: the page's camera between the
+-  // eyes (-s, s) or the page's camera as the left eye (0, 2s), the same
+-  // parallax between them either way.
+-  const bool pageIsLeft = StaticPrefs::webgl_stereo_camera_left_eye_is_page_camera();
+-  const float left = pageIsLeft ? 0.0f : -mStereoSeparation;
+-  const float right = pageIsLeft ? 2.0f * mStereoSeparation : mStereoSeparation;
++  if (!mStereoFrame.polled) {
++    mStereoFrame.polled = true;
++    TakeStereoDepthReads(false);
++  }
++  // A draw with the depth test off leaves nothing in the depth buffer (OpenGL
++  // ES 3.0 section 4.1.5: "When disabled, the depth comparison and subsequent
++  // possible updates to the depth buffer value are bypassed"): drawn into the
++  // canvas, or into the page's framebuffer read last, it is what the depth
++  // buffer that is read cannot show (StereoEyeMatrix): an orthographic
++  // camera's a 2D item, a perspective camera's a background when it comes
++  // before the frame's first draw with depth there (a pass after the scene,
++  // such as a composite, is not one and takes the fit like any draw). Into
++  // another framebuffer drawn per eye (a mask for an effect) it takes the fit
++  // like any draw, so that it stays on what it masks.
++  const bool noDepth = !mDepthTestEnabled;
++  const auto flatMode = [&](const bool aTarget, const bool aSceneDrawn) {
++    return !noDepth || !aTarget ? StereoFlat::None
++           : aSceneDrawn        ? StereoFlat::AfterScene
++                                : StereoFlat::BeforeScene;
++  };
++  const auto note = [&](const uint8_t aKinds, const StereoFlat aFlat) {
++    // Only a perspective camera's background makes the fit's far end the far
++    // plane.
++    if (aFlat == StereoFlat::BeforeScene) {
++      mStereoFrame.perspectiveNoDepth += aKinds & 1;
++    }
++    mStereoFrame.orthographicNoDepth += (aKinds >> 1) & 1;
++  };
+   if (StereoCameraDraws()) {
+-    UploadStereoCameras(left);
++    // Drawn over the scene after the page cleared the canvas's depth: the
++    // page's own view in both eyes (ReadStereoSceneAtClear).
++    const bool over = mStereoFrame.overScene;
++    const StereoEye left = over ? StereoEye::Page : StereoEye::Left;
++    const StereoEye right = over ? StereoEye::Page : StereoEye::Right;
++    const StereoFlat flat =
++        flatMode(true, mStereoFrame.canvasDepthThisPicture > 0);
++    const uint8_t kinds = UploadStereoCameras(left, flat);
++    if (noDepth && !over) {
++      note(kinds, flat);
++    }
++    if (kinds && over) {
++      mStereoFrame.overSceneDraws++;
++      NoteStereoCameraTarget("the canvas over the scene, the same in both eyes",
++                             mDefaultFB->mFB, mDefaultFB->mSize.width,
++                             mDefaultFB->mSize.height);
++    } else if (kinds) {
++      if (noDepth) {
++        mStereoFrame.canvasFlatDraws++;
++      } else {
++        mStereoFrame.canvasDepthDraws++;
++        mStereoFrame.canvasDepthSinceClear++;
++        mStereoFrame.canvasDepthThisPicture++;
++      }
++      NoteStereoCameraTarget("the canvas, per eye", mDefaultFB->mFB,
++                             mDefaultFB->mSize.width,
++                             mDefaultFB->mSize.height);
++    }
+     aDraw();
+     gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, mStereoRightFB->mFB);
+-    UploadStereoCameras(right);
++    UploadStereoCameras(right, flat);
+     const bool swapped = BindStereoTwins(true);
+     aDraw();
+     if (swapped) {
+       BindStereoTwins(false);
+     }
+     gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, mDefaultFB->mFB);
+-    UploadStereoCameras(0.0f);
++    UploadStereoCameras(StereoEye::Page);
+     mStereoEyeDraws++;
+     return;
+   }
+   if (mBoundDrawFramebuffer && StereoTargetPerEye(*mBoundDrawFramebuffer)) {
+     auto& fb = *mBoundDrawFramebuffer;
+-    if (const auto* info = fb.GetCompletenessInfo()) {
+-      if (info->width && info->height &&
+-          (fb.DepthAttachment().HasAttachment() ||
+-           fb.DepthStencilAttachment().HasAttachment())) {
+-        mStereoSceneFB = fb.mGLName;
+-        mStereoSceneDepthStencil =
+-            !fb.DepthAttachment().HasAttachment();
+-        mStereoSceneSize = gfx::IntSize(info->width, info->height);
++    SyncStereoTwin(fb);
++    const bool target = mStereoReadTarget && fb.mGLName == mStereoReadTarget;
++    const bool sceneDrawn = std::any_of(
++        mStereoFrame.targets.begin(), mStereoFrame.targets.end(),
++        [&](const StereoFrameTarget& aTarget) {
++          return aTarget.fb == fb.mGLName && aTarget.draws > 0;
++        });
++    const StereoFlat flat = flatMode(target, sceneDrawn);
++    const uint8_t kinds = UploadStereoCameras(StereoEye::Left, flat);
++    if (flat != StereoFlat::None) {
++      note(kinds, flat);
++    }
++    const auto* info = fb.GetCompletenessInfo();
++    if (kinds) {
++      NoteStereoCameraTarget("a page framebuffer drawn per eye", fb.mGLName,
++                             info ? int(info->width) : 0,
++                             info ? int(info->height) : 0);
++    }
++    if (kinds && !noDepth && info && info->width && info->height &&
++        (fb.DepthAttachment().HasAttachment() ||
++         fb.DepthStencilAttachment().HasAttachment())) {
++      auto& targets = mStereoFrame.targets;
++      auto it = std::find_if(targets.begin(), targets.end(),
++                             [&](const StereoFrameTarget& aTarget) {
++                               return aTarget.fb == fb.mGLName;
++                             });
++      if (it == targets.end()) {
++        targets.push_back(StereoFrameTarget{
++            fb.mGLName, gfx::IntSize(info->width, info->height), 0});
++        it = targets.end() - 1;
+       }
++      it->draws++;
+     }
+-    SyncStereoTwin(fb);
+-    UploadStereoCameras(left);
+     aDraw();
+     ApplyStereoTwinDrawBuffers(fb);
+-    UploadStereoCameras(right);
++    UploadStereoCameras(StereoEye::Right, flat);
+     const bool swapped = BindStereoTwins(true);
+     aDraw();
+     if (swapped) {
+       BindStereoTwins(false);
+     }
+     gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, fb.mGLName);
+-    UploadStereoCameras(0.0f);
++    UploadStereoCameras(StereoEye::Page);
+     MarkStereoTwinsValid(fb);
+     mStereoTargetDraws++;
+     return;
+@@ -737,19 +811,27 @@ void WebGLContext::DrawPerEye(const std::function<void()>& aDraw) {
+   aDraw();
+   if (mBoundDrawFramebuffer) {
+     mStereoOffscreenDraws++;
++    if (mStereoCamera && HasStereoCamera()) {
++      mStereoFrame.otherDraws++;
++      const auto* info = mBoundDrawFramebuffer->GetCompletenessInfo();
++      NoteStereoCameraTarget("another framebuffer, one view with the page's "
++                             "own matrix",
++                             mBoundDrawFramebuffer->mGLName,
++                             info ? int(info->width) : 0,
++                             info ? int(info->height) : 0);
++    }
+     // An immersive session on the flat display draws its scene into a
+     // framebuffer of the page's own when it post-processes: the one with a
+-    // depth buffer drawn last is the scene (the session's plane is looked for
+-    // in it).
++    // depth buffer drawn last in the frame is the scene (the session's plane
++    // is looked for in it).
+     if (mSceneWatch) {
+       const auto& fb = *mBoundDrawFramebuffer;
+       if (const auto* info = fb.GetCompletenessInfo()) {
+         if (info->width && info->height &&
+             (fb.DepthAttachment().HasAttachment() ||
+              fb.DepthStencilAttachment().HasAttachment())) {
+-          mStereoSceneFB = fb.mGLName;
+-          mStereoSceneSize = gfx::IntSize(info->width, info->height);
+-          mStereoSceneDepthStencil = !fb.DepthAttachment().HasAttachment();
++          mFlatSceneFB = fb.mGLName;
++          mFlatSceneSize = gfx::IntSize(info->width, info->height);
+         }
+       }
+     }
+diff --git a/dom/canvas/WebGLContextFramebufferOperations.cpp b/dom/canvas/WebGLContextFramebufferOperations.cpp
+index 7f53f90d..160461e8 100644
+--- a/dom/canvas/WebGLContextFramebufferOperations.cpp
++++ b/dom/canvas/WebGLContextFramebufferOperations.cpp
+@@ -42,6 +42,13 @@ void WebGLContext::Clear(GLbitfield mask) {
+     }
+   }
+ 
++  // The camera route: the canvas's depth as the page's cameras left it, read
++  // before the page clears it (row 1207).
++  if ((mask & (LOCAL_GL_COLOR_BUFFER_BIT | LOCAL_GL_DEPTH_BUFFER_BIT)) &&
++      !mBoundDrawFramebuffer) {
++    ReadStereoSceneAtClear(mask);
++  }
++
+   if (!BindCurFBForDraw()) return;
+ 
+   auto driverMask = mask;
+diff --git a/dom/canvas/WebGLContextGL.cpp b/dom/canvas/WebGLContextGL.cpp
+index 24813b3e..3ddb0837 100644
+--- a/dom/canvas/WebGLContextGL.cpp
++++ b/dom/canvas/WebGLContextGL.cpp
+@@ -323,6 +323,9 @@ void WebGLContext::DepthRange(GLfloat zNear, GLfloat zFar) {
+         "the near value is greater than the far value!");
+ 
+   gl->fDepthRange(zNear, zFar);
++  // The camera route's fit is in depth buffer values (StereoEyeMatrix).
++  mDepthRangeNear = std::clamp(zNear, 0.0f, 1.0f);
++  mDepthRangeFar = std::clamp(zFar, 0.0f, 1.0f);
+ }
+ 
+ // -
+@@ -1395,6 +1398,11 @@ void WebGLContext::UniformData(
+   const auto ptr = static_cast<const void*>(data.data());
+   (*pfn)(*gl, static_cast<GLint>(loc), elemCount, transpose, ptr);
+ 
++  // The camera route: the frame's matrices, so the frame of a camera move is
++  // known at its present (ReadStereoSceneAtPresent).
++  if (activeInfo.elemType == LOCAL_GL_FLOAT_MAT4) {
++    NoteStereoMatrices(data.data(), data.size() * sizeof(data[0]));
++  }
+   // The camera hack: remember the camera the page hands the GPU.
+   if (activeInfo.elemType == LOCAL_GL_FLOAT_MAT4 && !validationInfo.isArray &&
+       elemCount == 1 && gfx::gfxVars::StereoContentDeclaration()) {
+diff --git a/dom/canvas/WebGLStereoCamera.h b/dom/canvas/WebGLStereoCamera.h
+index 8f31be5d..9f585f00 100644
+--- a/dom/canvas/WebGLStereoCamera.h
++++ b/dom/canvas/WebGLStereoCamera.h
+@@ -35,8 +35,64 @@ struct StereoCamera {
+   // 1) holds: (mDepthNumerator) / (2 z - 1 - mDepthA).
+   float depthNumerator = 0.0f;
+   float depthA = 0.0f;
++  // An orthographic projection (CAD viewers open in one): its two views are
++  // the same parallel cameras in their orthographic form, a shear about the
++  // screen plane (StereoCameraRows).
++  bool orthographic = false;
+ };
+ 
++// The two cameras fitted to the person's limits (the scene fit of an immersive
++// session on the flat display, XRSession::FlatFit, and of the camera route):
++// u is a coordinate in which a point's parallax is linear, larger nearer:
++// 1 / distance for the immersive session, minus the depth buffer value for
++// the camera route (WebGLContext::FitStereoToDepth). With the nearest point at
++// aNear, the farthest at aFar and the limits as shares of the view's width
++// (aSunk behind the screen, aPopped in front of it), the parallax of a point,
++// right eye minus left, is aScale * eyes * (plane - u): the nearest point
++// lands at -aPopped and the farthest at +aSunk. A scene whose points all lie
++// at one depth has none to show: eyes 0, at the screen.
++struct StereoFit {
++  double eyes = 0.0;
++  double plane = 0.0;
++};
++
++inline StereoFit FitStereoToLimits(const double aNear, const double aFar,
++                                   const double aSunk, const double aPopped,
++                                   const double aScale = 1.0) {
++  StereoFit fit;
++  fit.plane = aNear;
++  const double span = aNear - aFar;
++  if (!(span > 0.0) || !(aSunk + aPopped > 0.0) || !(aScale > 0.0)) {
++    return fit;
++  }
++  fit.eyes = (aSunk + aPopped) / (aScale * span);
++  fit.plane = aFar + aSunk / (aScale * fit.eyes);
++  return fit;
++}
++
++// A matrix that only an orthographic projection is: x, y and z scaled and
++// moved, nothing turned, the last row (0, 0, 0, 1), depth growing away from
++// the viewer as WebGL's right-handed cameras have it (m10 < 0). A model or
++// view matrix can have that shape (an object neither turned nor scaled), so
++// it is taken for a camera only by its uniform's name: a projection.
++inline bool StereoProjectionName(std::string_view aName) {
++  for (const char* name : {"proj", "Proj", "PROJ", "PMatrix", "pMatrix"}) {
++    if (aName.find(name) != std::string_view::npos) {
++      return true;
++    }
++  }
++  return false;
++}
++
++inline bool StereoOrthographic(const float* aM) {
++  for (const int i : {1, 2, 3, 4, 6, 7, 8, 9, 11}) {
++    if (std::fabs(aM[i]) > 1e-6f * (std::fabs(aM[0]) + std::fabs(aM[5]))) {
++      return false;
++    }
++  }
++  return aM[15] == 1.0f && aM[0] > 0.0f && aM[5] != 0.0f && aM[10] < 0.0f;
++}
++
+ inline bool StereoCameraFinite(const float* aM) {
+   for (int i = 0; i < 16; i++) {
+     if (!std::isfinite(aM[i])) {
+@@ -46,12 +102,24 @@ inline bool StereoCameraFinite(const float* aM) {
+   return true;
+ }
+ 
++// A matrix shaped as a camera's projection, perspective or orthographic,
++// whether or not it is taken for one (the 3D Canvas menu says when it is not).
++inline bool StereoProjectionShaped(const float* aM) {
++  return StereoCameraFinite(aM) &&
++         ((aM[3] == 0.0f && aM[7] == 0.0f &&
++           std::fabs(std::fabs(aM[11]) - 1.0f) < 1e-4f && aM[15] == 0.0f) ||
++          StereoOrthographic(aM));
++}
++
+ // The camera in a column-major mat4, if it is one: a perspective projection
+ // (the last row is (0, 0, -1, 0) for WebGL's right-handed convention, or
+-// (0, 0, 1, 0) for a left-handed one), or a view-projection product (the last
+-// row is plus or minus the view's third row, a unit vector). The
+-// zero-parallax distance is aNearFactor times the camera's near distance.
+-// Lights' matrices (shadow lookups) are left alone by name.
++// (0, 0, 1, 0) for a left-handed one), a view-projection product (the last
++// row is plus or minus the view's third row, a unit vector), or an
++// orthographic projection whose uniform is named as one (StereoOrthographic).
++// The zero-parallax distance of a perspective camera is aNearFactor times its
++// near distance until the scene's depth is read; an orthographic camera has
++// none until then (its two views stay together). Lights' matrices (shadow
++// lookups) are left alone by name.
+ inline Maybe<StereoCamera> ClassifyStereoCamera(const float* aM,
+                                                 std::string_view aName,
+                                                 float aNearFactor) {
+@@ -63,6 +131,17 @@ inline Maybe<StereoCamera> ClassifyStereoCamera(const float* aM,
+       return Nothing();
+     }
+   }
++  if (StereoOrthographic(aM)) {
++    if (!StereoProjectionName(aName)) {
++      return Nothing();
++    }
++    StereoCamera camera;
++    for (int i = 0; i < 16; i++) {
++      camera.mono[i] = aM[i];
++    }
++    camera.orthographic = true;
++    return Some(camera);
++  }
+   float near = 0.0f;
+   if (aM[3] == 0.0f && aM[7] == 0.0f &&
+       std::fabs(std::fabs(aM[11]) - 1.0f) < 1e-4f && aM[15] == 0.0f &&
+@@ -111,10 +190,11 @@ inline float StereoCameraDistance(const StereoCamera& aCamera, float aDepth) {
+   return std::isfinite(d) && d > 0.0f ? d : 0.0f;
+ }
+ 
+-// One eye's camera: aShift is the eye's shift as a share of the view's width
+-// (-s for the left eye and +s for the right with the page's camera between
+-// them, 0 and 2s with the page's camera as the left eye), aConvergence the
+-// zero-parallax distance (0: the camera's own).
++// One eye's perspective camera before the scene's depth is known: aShift is
++// the eye's shift as a share of the view's width (-s for the left eye and +s
++// for the right with the page's camera between them, 0 and 2s with the
++// page's camera as the left eye), aConvergence the zero-parallax distance (0:
++// the camera's own).
+ inline std::array<float, 16> StereoCameraEye(const StereoCamera& aCamera,
+                                              float aShift,
+                                              float aConvergence = 0.0f) {
+@@ -126,6 +206,24 @@ inline std::array<float, 16> StereoCameraEye(const StereoCamera& aCamera,
+   return m;
+ }
+ 
++// One eye's camera fitted to the scene, for a perspective and an orthographic
++// projection alike (and for a view-projection product): the first row gains
++// aP times the third and aQ times the fourth, x_clip' = x_clip + aP * z_clip +
++// aQ * w_clip, so a point moves by aP * z_ndc + aQ in x_ndc. That is affine in
++// the point's depth buffer value, which is what the scene fit is made in: for
++// a perspective camera it is the parallel pair, the frustum shifted and the
++// eye moved; for an orthographic one the shear about the plane.
++inline std::array<float, 16> StereoCameraRows(const StereoCamera& aCamera,
++                                              double aP, double aQ) {
++  std::array<float, 16> m = aCamera.mono;
++  for (int column = 0; column < 4; column++) {
++    m[4 * column] = float(double(aCamera.mono[4 * column]) +
++                          aP * aCamera.mono[4 * column + 2] +
++                          aQ * aCamera.mono[4 * column + 3]);
++  }
++  return m;
++}
++
+ }  // namespace mozilla::webgl
+ 
+ #endif  // WEBGL_STEREO_CAMERA_H_
+diff --git a/dom/html/HTMLCanvasElement.cpp b/dom/html/HTMLCanvasElement.cpp
+index 63175684..b2740484 100644
+--- a/dom/html/HTMLCanvasElement.cpp
++++ b/dom/html/HTMLCanvasElement.cpp
+@@ -1550,6 +1550,13 @@ bool HTMLCanvasElement::IsPresentingFlatXR() {
+   return webgl && webgl->IsPresentingFlatXR();
+ }
+ 
++void HTMLCanvasElement::GetMozStereoView(nsAString& aState) {
++  aState.Truncate();
++  if (ClientWebGLContext* webgl = GetWebGLContext()) {
++    webgl->GetStereoView(aState);
++  }
++}
++
+ ClientWebGLContext* HTMLCanvasElement::GetWebGLContext() {
+   if (GetCurrentContextType() != CanvasContextType::WebGL1 &&
+       GetCurrentContextType() != CanvasContextType::WebGL2) {
+diff --git a/dom/html/HTMLCanvasElement.h b/dom/html/HTMLCanvasElement.h
+index 992c9e70..06b28edc 100644
+--- a/dom/html/HTMLCanvasElement.h
++++ b/dom/html/HTMLCanvasElement.h
+@@ -161,6 +161,7 @@ class HTMLCanvasElement final : public nsGenericHTMLElement,
+     SetHTMLBoolAttr(nsGkAtoms::moz_opaque, aValue, aRv);
+   }
+   PrintCallback* GetMozPrintCallback() const;
++  void GetMozStereoView(nsAString& aState);
+   void SetMozPrintCallback(PrintCallback* aCallback);
+ 
+   already_AddRefed<CanvasCaptureMediaStream> CaptureStream(
+diff --git a/dom/vr/XRSession.cpp b/dom/vr/XRSession.cpp
+index e231697d..34a60265 100644
+--- a/dom/vr/XRSession.cpp
++++ b/dom/vr/XRSession.cpp
+@@ -39,6 +39,7 @@
+ #include "mozilla/dom/KeyboardEvent.h"
+ #include "mozilla/dom/MouseEvent.h"
+ #include "mozilla/widget/StereoDepthState.h"
++#include "WebGLStereoCamera.h"
+ #include "mozilla/dom/WheelEvent.h"
+ #include "mozilla/widget/Screen.h"
+ #include "mozilla/widget/ScreenManager.h"
+@@ -640,14 +641,17 @@ bool XRSession::FlatFit(const double aWidthMm, const double aViewerMm,
+   const double focal = aViewerMm / aWidthMm;
+   const double sunk = mFlatFit.mSunkPx / 1920.0;
+   const double popped = mFlatFit.mPoppedPx / 1920.0;
+-  const double span = 1.0 / mFlatFit.mNearestMm - mFlatFit.mFarthestInverse;
+-  if (!(span > 0.0) || !(sunk + popped > 0.0)) {
++  // The one fit of the flat display and the WebGL camera route
++  // (webgl::FitStereoToLimits), in inverse millimetres.
++  const auto fit = webgl::FitStereoToLimits(
++      1.0 / mFlatFit.mNearestMm, mFlatFit.mFarthestInverse, sunk, popped,
++      focal);
++  if (!(fit.eyes > 0.0)) {
+     *aPlaneMm = mFlatFit.mNearestMm;
+     return true;
+   }
+-  const double separation = (sunk + popped) / (focal * span);
+-  const double planeInverse =
+-      mFlatFit.mFarthestInverse + sunk / (focal * separation);
++  const double separation = fit.eyes;
++  const double planeInverse = fit.plane;
+   if (!std::isfinite(separation) || !(planeInverse > 0.0)) {
+     *aPlaneMm = mFlatFit.mNearestMm;
+     return true;
+diff --git a/dom/webidl/HTMLCanvasElement.webidl b/dom/webidl/HTMLCanvasElement.webidl
+index 3ce92ddd..81288e74 100644
+--- a/dom/webidl/HTMLCanvasElement.webidl
++++ b/dom/webidl/HTMLCanvasElement.webidl
+@@ -43,6 +43,11 @@ partial interface HTMLCanvasElement {
+ 
+   [Throws, NeedsSubjectPrincipal]
+   CanvasCaptureMediaStream captureStream(optional double frameRate);
++
++  // Sparky Stereo OS: what the canvas shows of its 3D scene, for the browser's
++  // 3D Canvas menu ("pair", "no-camera", "no-depth", "no-limits", "off" or "").
++  [ChromeOnly]
++  readonly attribute DOMString mozStereoView;
+ };
+ 
+ // For OffscreenCanvas
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index 5d210729..b5665b2a 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -20081,11 +20081,12 @@
+   value: true
+   mirror: always
+ 
+-# The zero-parallax plane from the scene: the distance that puts the nearest
+-# and the farthest thing the page drew at equal and opposite parallax, read
+-# from the depth buffer of the canvas's frames and kept inside the person's
+-# depth limits. False: webgl.stereo-camera.convergence times the camera's near
+-# distance.
++# The scene fit: the separation and the zero-parallax plane that put the
++# nearest thing the page drew at the person's popped limit and the farthest at
++# the sunk limit, read from every pixel of the depth of the canvas's frames
++# whenever the page's camera changes. False: the sunk limit at infinity and
++# webgl.stereo-camera.convergence times the camera's near distance (a
++# perspective camera only).
+ - name: webgl.stereo-camera.scene-plane
+   type: RelaxedAtomicBool
+   value: true

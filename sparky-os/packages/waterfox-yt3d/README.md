@@ -90,3 +90,15 @@ Patch 0030 keeps Mozilla's generated YAML and C++ in step while preserving Servo
 Patch 0031 removes the two geometry overrides.
 Patch 0032 extends the immersive fit to inline stereo using the canvas framebuffer and the same localized notice.
 Patch 0033 records the engine revision.
+
+## Browser +stereo3d21
+
+Use the same published +stereo3d18 inputs as for +stereo3d20; the series is the same up to 0033.
+Patch 0034 (Gecko 190dbff1af on 01392ecbee, branch order1207 of Sparky-OS/waterfox) is the camera route of row 1207: an
+orthographic camera gets its two views; one scene fit in the depth buffer's terms, P(d) = a d + b, taken by every recognised
+camera through its own matrix (`StereoCameraRows`); the target chosen from each frame's draws; the depth reduced on the card
+and read through a pixel pack buffer with a fence that is never waited for (the immersive route reads the same way); a page
+that clears the canvas's depth after its scene read before that clear; draws without depth into the target as backgrounds
+(perspective, before the scene) or 2D items (orthographic); the right eye's first frame with its depth.
+Patch 0035 carries the 3D Canvas menu's flat sentences in the nine other languages, 0036 records the engine revision and the
+version, `changelog21.top` the entry; the staged +stereo3d20 and +stereo3d19 entries stay in the chain with their dates.
