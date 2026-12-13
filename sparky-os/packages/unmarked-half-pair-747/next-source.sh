@@ -28,6 +28,10 @@ cp "$W/given/debian/patches/series" "$W/overlay/patches/series"
 [ "$(tail -c1 "$W/overlay/patches/series" | od -An -tx1 | tr -d ' ')" = 0a ] || echo >> "$W/overlay/patches/series"
 cp "$HERE/patches/gwenview-stereo-half-size-views.patch" "$W/overlay/patches/"
 echo gwenview-stereo-half-size-views.patch >> "$W/overlay/patches/series"
+# a stereo call the patch retires by design, declared beside the one the given source declares (skill edition-packaging,
+# "A stereo call retired on purpose"): the link gate refuses a lost stereo import its package does not name
+cp "$W/given/debian/sparky-lean-retired-stereo-imports" "$W/overlay/sparky-lean-retired-stereo-imports"
+cat "$HERE/retired-stereo-imports" >> "$W/overlay/sparky-lean-retired-stereo-imports"
 mapfile -t items < <(python3 - "$HERE/changelog/gwenview.items" <<'PY'
 import sys
 # one item per paragraph (blank line between), its lines joined by a space

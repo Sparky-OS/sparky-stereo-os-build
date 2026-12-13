@@ -17,6 +17,7 @@ Design followed (Daniel's words, as recorded; the reading marked as the main ses
 ## Files
 
 - `patches/gwenview-stereo-half-size-views.patch`: Gwenview's stereo view takes the size one view is shown at (four files: the adapter, the raster view's mono image with a shown size, the image item's drawing of it).
+- `retired-stereo-imports`: the stereo call the Gwenview patch retires by design (the one-argument `RasterImageView::setStereoMonoImage()`, now called with the shown size), appended to the given source's `debian/sparky-lean-retired-stereo-imports`; without it the link gate stops the build with "stereo imports lost".
 - `changelog/gwenview.items`: the changelog items, one paragraph per item.
 - `next-source.sh GIVEN.dsc OUT`: the next +lc1 source of row 746's staged gwenview +stereo3d12+lc1 (`repo/lc-successor.py --in-place --overlay`), with `libstereo-layer-dev (>= 1.25.0)` in Build-Depends.
 - `round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE BASE_STAGE [STEP...]`: both builds in order through `../depth-source/build.sh`, the link gate comparing with the base stage's builds.

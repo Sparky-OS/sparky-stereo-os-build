@@ -1,0 +1,1 @@
+_ZN8Gwenview15RasterImageView18setStereoMonoImageERK6QImage  the stereo view now calls the overload with the size a view is shown at, setStereoMonoImage(const QImage &, const QSize &), which takes the stereo layer Picture::oneViewSize() (row 747); the one-argument form stays in libgwenviewlib and calls it
