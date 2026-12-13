@@ -15,12 +15,19 @@ Origin: vendor
    address_wizard.cpp
 --- /dev/null
 +++ b/coolercontrol/local_session.cpp
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,171 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +#include "main_window.h"
 +#include "tls_trust.h"
 +#include <QDBusConnection>
 +#include <QDBusMessage>
++#include <QDBusPendingCallWatcher>
++#include <QEventLoop>
++#include <QTimer>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QNetworkReply>
++#include <QWebEngineScriptCollection>
 +#include <QDBusUnixFileDescriptor>
 +#include <QLocale>
 +#include <QMessageBox>
@@ -30,57 +37,67 @@ Origin: vendor
 +
 +// A failure can precede the first page load, so it must work without the web translations.
 +QString MainWindow::localText(int message) {
-+  static const char* const messages[][6] = {
++  static const char* const messages[][7] = {
 +    {"en", "The cooling service is unavailable. Restart the computer and try again.",
 +     "Access was denied. Use the active local session or ask an administrator.",
 +     "The sign-in helper is unavailable. Reinstall CoolerControl and try again.",
 +     "The cooling service gave an unexpected reply. Check the local HTTPS address and update both packages.",
-+     "Set this password for connections from another computer."},
++     "Set this password for connections from another computer.",
++     "HTTPS is off in the cooling service, so CoolerControl will ask for the service password."},
 +    {"pl", "Usługa chłodzenia jest niedostępna. Uruchom komputer ponownie i spróbuj jeszcze raz.",
 +     "Odmowa dostępu. Użyj aktywnej sesji lokalnej lub poproś administratora o pomoc.",
 +     "Pomocnik logowania jest niedostępny. Zainstaluj CoolerControl ponownie.",
 +     "Nieoczekiwana odpowiedź usługi chłodzenia. Sprawdź lokalny adres HTTPS i zaktualizuj oba pakiety.",
-+     "Ustaw to hasło do połączeń z innego komputera."},
++     "Ustaw to hasło do połączeń z innego komputera.",
++     "Usługa chłodzenia ma wyłączony HTTPS, więc CoolerControl poprosi o hasło do usługi."},
 +    {"pt", "O serviço de refrigeração está indisponível. Reinicie o computador e tente novamente.",
 +     "Acesso negado. Use a sessão local ativa ou peça ajuda ao administrador.",
 +     "O auxiliar de login está indisponível. Reinstale o CoolerControl e tente novamente.",
 +     "Resposta inesperada do serviço de refrigeração. Confira o endereço HTTPS local e atualize os dois pacotes.",
-+     "Defina esta senha para conexões de outro computador."},
++     "Defina esta senha para conexões de outro computador.",
++     "O HTTPS está desativado no serviço de resfriamento, por isso o CoolerControl vai pedir a senha do serviço."},
 +    {"fr", "Le service de refroidissement est indisponible. Redémarrez l’ordinateur et réessayez.",
 +     "Accès refusé. Utilisez la session locale active ou contactez un administrateur.",
 +     "L’assistant de connexion est indisponible. Réinstallez CoolerControl et réessayez.",
 +     "Réponse inattendue du service de refroidissement. Vérifiez l’adresse HTTPS locale et mettez à jour les deux paquets.",
-+     "Définissez ce mot de passe pour les connexions depuis un autre ordinateur."},
++     "Définissez ce mot de passe pour les connexions depuis un autre ordinateur.",
++     "HTTPS est désactivé dans le service de refroidissement, donc CoolerControl demandera le mot de passe du service."},
 +    {"de", "Der Kühlungsdienst ist nicht verfügbar. Starten Sie den Rechner neu und versuchen Sie es erneut.",
 +     "Zugriff verweigert. Nutzen Sie die aktive lokale Sitzung oder bitten Sie die Systemverwaltung um Hilfe.",
 +     "Die Anmeldehilfe fehlt. Installieren Sie CoolerControl erneut.",
 +     "Unerwartete Antwort des Kühlungsdienstes. Prüfen Sie die lokale HTTPS-Adresse und aktualisieren Sie beide Pakete.",
-+     "Legen Sie dieses Passwort für Verbindungen von einem anderen Computer fest."},
++     "Legen Sie dieses Passwort für Verbindungen von einem anderen Computer fest.",
++     "HTTPS ist im Kühlungsdienst deaktiviert, daher fragt CoolerControl nach dem Passwort des Dienstes."},
 +    {"es", "El servicio de refrigeración no está disponible. Reinicie el equipo y vuelva a intentarlo.",
 +     "Acceso denegado. Use la sesión local activa o pida ayuda al administrador.",
 +     "El asistente de inicio de sesión no está disponible. Vuelva a instalar CoolerControl.",
 +     "Respuesta inesperada del servicio de refrigeración. Compruebe la dirección HTTPS local y actualice ambos paquetes.",
-+     "Establezca esta contraseña para las conexiones desde otro equipo."},
++     "Establezca esta contraseña para las conexiones desde otro equipo.",
++     "El servicio de refrigeración tiene HTTPS desactivado, por lo que CoolerControl pedirá la contraseña del servicio."},
 +    {"ja", "冷却サービスを利用できません。コンピューターを再起動して、もう一度お試しください。",
 +     "アクセスが拒否されました。現在のローカルセッションを使うか、管理者にご相談ください。",
 +     "サインイン用ヘルパーを利用できません。CoolerControl を再インストールしてください。",
 +     "冷却サービスから予期しない応答がありました。ローカルの HTTPS アドレスを確認し、両方のパッケージを更新してください。",
-+     "別のコンピューターから接続するためのパスワードを設定します。"},
++     "別のコンピューターから接続するためのパスワードを設定します。",
++     "冷却サービスで HTTPS が無効になっているため、CoolerControl はサービスのパスワードを求めます。"},
 +    {"ko", "냉각 서비스를 사용할 수 없습니다. 컴퓨터를 다시 시작한 후 다시 시도하세요.",
 +     "접근이 거부되었습니다. 활성 로컬 세션을 사용하거나 관리자에게 문의하세요.",
 +     "로그인 도우미를 사용할 수 없습니다. CoolerControl을 다시 설치하세요.",
 +     "냉각 서비스가 예상과 다른 응답을 보냈습니다. 로컬 HTTPS 주소를 확인하고 두 패키지를 업데이트하세요.",
-+     "다른 컴퓨터에서 연결할 때 사용할 암호를 설정하세요."},
++     "다른 컴퓨터에서 연결할 때 사용할 암호를 설정하세요.",
++     "냉각 서비스에서 HTTPS가 꺼져 있어 CoolerControl에서 서비스 암호를 요청합니다."},
 +    {"zh", "冷却服务不可用。请重启计算机后重试。",
 +     "访问被拒绝。请使用当前活动的本地会话或联系管理员。",
 +     "登录助手不可用。请重新安装 CoolerControl 后重试。",
 +     "冷却服务返回了意外响应。请检查本地 HTTPS 地址并更新两个软件包。",
-+     "设置从其他计算机连接时使用的密码。"},
++     "设置从其他计算机连接时使用的密码。",
++     "冷却服务未启用 HTTPS，因此 CoolerControl 将要求输入服务密码。"},
 +    {"zh_TW", "冷卻服務無法使用。請重新啟動電腦後再試。",
 +     "存取遭拒。請使用目前使用中的本機工作階段或聯絡管理員。",
 +     "登入助手無法使用。請重新安裝 CoolerControl 後再試。",
 +     "冷卻服務回應異常。請檢查本機 HTTPS 位址並更新兩個套件。",
-+     "設定從其他電腦連線時使用的密碼。"}
++     "設定從其他電腦連線時使用的密碼。",
++     "冷卻服務未啟用 HTTPS，因此 CoolerControl 將要求輸入服務密碼。"}
 +  };
 +  const auto locale = QLocale::system();
 +  auto language = locale.name().section('_', 0, 0);
@@ -92,9 +109,9 @@ Origin: vendor
 +}
 +
 +// The web channel sees only failure (0), a chosen password (1), or first setup (2).
-+int MainWindow::localSession(bool administer) {
++int MainWindow::localSession(bool administer, bool opening) {
 +  const auto url = getDaemonUrl();
-+  if (!tls_trust::isLoopback(url.host()) || m_grantPending) return 0;
++  if (m_passwordMode || !tls_trust::isLoopback(url.host()) || m_grantPending) return 0;
 +  if (administer && (!m_grantAge.isValid() || m_grantAge.hasExpired(840000)) &&
 +      !localSession(false)) return 0;
 +  QScopedValueRollback<bool> pending(m_grantPending, true);
@@ -103,14 +120,56 @@ Origin: vendor
 +    QMessageBox::warning(this, "CoolerControl", localText(message));
 +    return 0;
 +  };
-+  if (url.scheme() != "https") return fail(3);
-+  const QString service = "org.sparkyos.CoolerControl";
-+  const auto path = administer ? "/org/sparkyos/CoolerControl/Admin" : "/org/sparkyos/CoolerControl";
++  // A missing socket can also mean a running HTTP-only service. Probe without
++  // cookies, credentials or redirects. Never persist a downgrade in QSettings.
++  auto password = [&](bool plain) {
++    if (administer) return fail(plain ? 0 : 1);
++    if (plain) {
++      QNetworkRequest probe(getEndpointUrl(ENDPOINT_HANDSHAKE.data(), true));
++      probe.setTransferTimeout(3000);
++      probe.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
++      QNetworkAccessManager anonymous;
++      const auto response = anonymous.get(probe);
++      QEventLoop wait;
++      connect(response, &QNetworkReply::finished, &wait, &QEventLoop::quit);
++      if (!response->isFinished()) wait.exec(QEventLoop::ExcludeUserInputEvents);
++      if (response->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200 ||
++          !QJsonDocument::fromJson(response->readAll()).object().value("shake").toBool())
++        return fail(0);
++    }
++    fail(plain ? 5 : 1);
++    if (url != getDaemonUrl()) return 0;
++    m_passwordMode = true;
++    m_httpOnly = plain;
++    m_localTicket.clear();
++    m_localFingerprint.clear();
++    m_originFilter->setDaemonUrl(getDaemonUrl());
++    loadAccessToken();
++    QWebEngineScript marker;
++    marker.setName("passwordMode");
++    marker.setWorldId(QWebEngineScript::MainWorld);
++    marker.setInjectionPoint(QWebEngineScript::DocumentCreation);
++    marker.setSourceCode("window.ccPasswordMode = true");
++    m_page->scripts().insert(marker);
++    if (!opening) QTimer::singleShot(0, this, &MainWindow::loadVerifiedDaemonUi);
++    return 0;
++  };
++  if (url.scheme() != "https") return password(true);
++  const QString service = "org.sparkylinux.sparkystereo.CoolerControl";
++  const auto path = administer ? "/org/sparkylinux/sparkystereo/CoolerControl/Admin" : "/org/sparkylinux/sparkystereo/CoolerControl";
 +  auto request = QDBusMessage::createMethodCall(service, path, service, "Issue");
-+  const auto reply = QDBusConnection::systemBus().call(request, QDBus::Block, 120000);
++  QDBusPendingCallWatcher watcher(QDBusConnection::systemBus().asyncCall(request, 120000));
++  QEventLoop wait;
++  connect(&watcher, &QDBusPendingCallWatcher::finished, &wait, &QEventLoop::quit);
++  const bool enabled = m_view->isEnabled();
++  m_view->setEnabled(false);
++  if (!watcher.isFinished()) wait.exec();
++  m_view->setEnabled(enabled);
++  if (url != getDaemonUrl() || m_forceQuit) return 0;
++  const auto reply = watcher.reply();
 +  if (reply.type() == QDBusMessage::ErrorMessage) {
-+    if (reply.errorName() == service + ".Stopped") return fail(0);
-+    if (reply.errorName() == service + ".Denied") return fail(1);
++    if (reply.errorName() == service + ".Stopped") return password(true);
++    if (reply.errorName() == service + ".Denied") return password(false);
 +    if (reply.errorName() == service + ".Unexpected") return fail(3);
 +    return fail(2);
 +  }
@@ -130,11 +189,19 @@ Origin: vendor
 +}
 --- a/coolercontrol/main_window.cpp
 +++ b/coolercontrol/main_window.cpp
-@@ -441,6 +441,12 @@
+@@ -5,6 +5,7 @@
+ 
+ #include <QtWebEngineCore/qtwebenginecoreglobal.h>
+ 
++#include <QWebEngineScriptCollection>
+ #include <QAction>
+ #include <QActionGroup>
+ #include <QApplication>
+@@ -441,6 +442,12 @@
    attacker.
  */
  void MainWindow::loadVerifiedDaemonUi() {
-+  if (tls_trust::isLoopback(getDaemonUrl().host()) && !localSession(false)) {
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host()) && !localSession(false, true) && !m_passwordMode) {
 +    m_startup = false;
 +    m_uiLoadingStopped = true;
 +    displayAddressWizard();
@@ -143,11 +210,11 @@ Origin: vendor
    /*
      Force a fresh handshake. Qt pools connections, and a pooled one is reused without
      renegotiating, so QNetworkReply::sslErrors never fires again for the life of that
-@@ -476,6 +482,12 @@
+@@ -476,6 +483,12 @@
          status == 200 &&
          QJsonDocument::fromJson(reply->readAll()).object().value("shake").toBool(false);
      reply->deleteLater();
-+    if (shook && tls_trust::isLoopback(getDaemonUrl().host()) &&
++    if (shook && !m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host()) &&
 +        (reply->url() != getEndpointUrl(ENDPOINT_HANDSHAKE.data()) ||
 +         tls_trust::fingerprint(reply->sslConfiguration().peerCertificate()) != m_localFingerprint)) {
 +      refuseDaemonCertificate(localText(3));
@@ -156,7 +223,7 @@ Origin: vendor
      if (shook) {
        m_uiLoadRetryCount = 0;
        m_lastConnectionError.clear();
-@@ -836,6 +848,10 @@
+@@ -836,6 +849,10 @@
  */
  bool MainWindow::confirmCertificate(const QString& host, const int port,
                                      const QSslCertificate& leaf, const bool silent) {
@@ -167,29 +234,63 @@ Origin: vendor
    const auto decision = tls_trust::decide(host, port, leaf, false);
    if (decision == tls_trust::Decision::Accept) {
      return true;
-@@ -1101,6 +1117,9 @@
+@@ -974,11 +991,11 @@
+   event->accept();
+ }
+ 
+-QUrl MainWindow::getDaemonUrl(const bool forceHttp) {
++QUrl MainWindow::getDaemonUrl(const bool forceHttp) const {
+   const auto connection = connections::current();
+   // Not tr(): a translated URL scheme would break every request this app makes.
+   const auto scheme =
+-      (forceHttp || !connection.sslEnabled) ? QStringLiteral("http") : QStringLiteral("https");
++      (forceHttp || m_httpOnly || !connection.sslEnabled) ? QStringLiteral("http") : QStringLiteral("https");
+   QUrl url;
+   url.setScheme(scheme);
+   url.setHost(connection.host);
+@@ -986,7 +1003,7 @@
+   return url;
+ }
+ 
+-QUrl MainWindow::getEndpointUrl(const QString& endpoint, const bool forceHttp) {
++QUrl MainWindow::getEndpointUrl(const QString& endpoint, const bool forceHttp) const {
+   auto url = getDaemonUrl(forceHttp);
+   url.setPath(endpoint);
+   return url;
+@@ -1042,6 +1059,7 @@
+   showing would leave it half empty with no way to tell why.
+ */
+ void MainWindow::applyDaemonConnection(const connections::Connection connection) {
++  if (m_grantPending) return;
+   connections::upsert(connection);  // the live daemon is always a saved one
+   if (connections::sameConnection(connection, connections::current())) {
+     rebuildDaemonsTrayMenu();  // re-selection changes nothing, a rename does
+@@ -1101,6 +1119,12 @@
  }
  
  void MainWindow::resetPerDaemonState() {
++  for (const auto& marker : m_page->scripts().find("passwordMode")) m_page->scripts().remove(marker);
++  m_passwordMode = m_httpOnly = false;
++  m_grantAge.invalidate();
 +  m_localTicket.clear();
 +  m_localFingerprint.clear();
 +  m_originFilter->setTicket({});
    m_accessToken.clear();
    loadAccessToken();
    m_activeModeUID.clear();
-@@ -1341,6 +1360,7 @@
+@@ -1341,6 +1365,7 @@
  }
  
  void MainWindow::loadAccessToken() const {
-+  if (tls_trust::isLoopback(getDaemonUrl().host())) return;
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host())) return;
    const auto daemonKey = daemonSettingsKey();
    QSettings settings;
    m_accessToken = settings.value(accessTokenKey(daemonKey)).toByteArray();
-@@ -1367,6 +1387,16 @@
+@@ -1367,6 +1392,16 @@
  }
  
  void MainWindow::applyAuth(QNetworkRequest& request) const {
-+  if (tls_trust::isLoopback(getDaemonUrl().host())) {
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host())) {
 +    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
 +    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
 +    const auto url = request.url();
@@ -202,11 +303,11 @@ Origin: vendor
    if (m_accessToken.isEmpty()) {
      return;  // fall back to the session cookie synced from the web engine
    }
-@@ -1374,6 +1404,13 @@
+@@ -1374,6 +1409,13 @@
  }
  
  void MainWindow::clearAccessToken() const {
-+  if (tls_trust::isLoopback(getDaemonUrl().host())) {
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host())) {
 +    auto self = const_cast<MainWindow*>(this);
 +    if (!m_changeAddress && !m_forceQuit && !m_grantPending) {
 +      self->localSession(false);
@@ -216,11 +317,11 @@ Origin: vendor
    if (m_accessToken.isEmpty()) {
      return;
    }
-@@ -1416,6 +1453,7 @@
+@@ -1416,6 +1458,7 @@
    the page is not there to re-authenticate.
  */
  void MainWindow::provisionAccessToken() const {
-+  if (tls_trust::isLoopback(getDaemonUrl().host())) return;
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host())) return;
    if (!m_accessToken.isEmpty()) {
      return;
    }
@@ -230,22 +331,37 @@ Origin: vendor
   public:
    explicit MainWindow(QWidget* parent = nullptr);
  
-+  int localSession(bool administer);
++  int localSession(bool administer, bool opening = false);
 +  static QString localText(int message);
    void handleStartInTray();
  
    // Every path that brings the window up goes through here, so a start-in-tray launch whose
-@@ -192,6 +194,10 @@
+@@ -192,6 +194,12 @@
  
    // Bearer token this app owns, so the tray keeps working without a live renderer.
    // Empty until provisioned from a valid session; cleared on 401.
 +  QByteArray m_localTicket;
 +  QString m_localFingerprint;
 +  QElapsedTimer m_grantAge;
++  bool m_passwordMode{false};
++  bool m_httpOnly{false};
 +  bool m_grantPending{false};
    mutable QByteArray m_accessToken{QByteArray()};
  
    void initWizard();
+@@ -202,9 +210,9 @@
+ 
+   void initDelay() const;
+ 
+-  static QUrl getDaemonUrl(bool forceHttp = false);
+-
+-  static QUrl getEndpointUrl(const QString& endpoint, bool forceHttp = false);
++  QUrl getDaemonUrl(bool forceHttp = false) const;
++
++  QUrl getEndpointUrl(const QString& endpoint, bool forceHttp = false) const;
+ 
+   // Every request this app originates goes through here, so the tray keeps working
+   // when the renderer (and with it the session cookie's owner) is gone.
 --- a/coolercontrol/origin_filter.cpp
 +++ b/coolercontrol/origin_filter.cpp
 @@ -30,6 +30,7 @@
@@ -379,7 +495,7 @@ Origin: vendor
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +// The native client authenticates requests. No credential crosses the JS bridge.
 +export function localDesktop(): boolean {
-+    return typeof window !== 'undefined' && 'qt' in window &&
++    return typeof window !== 'undefined' && 'qt' in window && !(window as any).ccPasswordMode &&
 +        /^(localhost|127(?:\.\d+){3}|\[::1\])$/i.test(window.location.hostname)
 +}
 +
