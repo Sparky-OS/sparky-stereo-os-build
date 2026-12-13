@@ -1,0 +1,6 @@
+#!/bin/bash
+set -eu
+# A valid packet must never be printed or passed to a child process.
+if grep -En '\b(printf|fprintf|puts|perror|syslog|g_log|system|popen|exec[a-z]*|setenv|putenv|fopen|open)[ (]' debian/local/session.c; then exit 1; fi
+test -z "$(debian/.local/test 2>&1)" && debian/.local/test
+if debian/.local/coolercontrol-session unexpected; then exit 1; fi
