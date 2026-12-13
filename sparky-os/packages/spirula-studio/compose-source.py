@@ -46,7 +46,7 @@ shutil.copytree(recipe/'debian',root/'debian',ignore=shutil.ignore_patterns('__p
 # Keep the generated scene out of Git. The sealed Debian source carries
 # the exact export so a rebuild never needs a GPU or another training.
 example = Path(os.environ['SPIRULA_DUCK'])
-if hashlib.sha256(example.read_bytes()).hexdigest() != '993e2039d58e186fbdeef834835e8ede2867ad6fbef33abd215c7b1395ef39eb':
+if hashlib.sha256(example.read_bytes()).hexdigest() != '717ed8e0268c644c2df4c8ec9e6f52d730172f964be3794368a1bb9d74abd766':
     raise SystemExit('Unexpected Spirula example archive')
 shutil.copyfile(example, root/'debian/duck.tar.xz')
 patches=root/'debian/patches';patches.mkdir()
