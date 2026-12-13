@@ -16,12 +16,14 @@ Description: Vibe engine: the language Vibe names, or the model's own choice
  an empty text), the job test expects neither field when no language is set, and the
  plugin test reads the language from Vibe's store through the plugin interface: none,
  automatic, and Portuguese as the control.
+ .
+ Ported to 2.3.0 (row 1229): applies unchanged.
 Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Forwarded: no
-Last-Update: 2026-11-22
+Last-Update: 2026-12-13
 ---
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py b/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py
-index 9496376..4817646 100755
+index 9496376ec..4817646ef 100755
 --- a/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py
 @@ -13,6 +13,10 @@ STANDIN_LOAD_SECONDS is how long its "model load" takes before the ready line (o
@@ -55,7 +57,7 @@ index 9496376..4817646 100755
          time.sleep(ANSWER_SECONDS)
          if self.path != '/v1/audio/transcriptions':
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextjobtest.cpp b/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextjobtest.cpp
-index a96c504..cb92377 100644
+index a96c50423..cb923774b 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextjobtest.cpp
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextjobtest.cpp
 @@ -133,7 +133,9 @@ private Q_SLOTS:
@@ -70,7 +72,7 @@ index a96c504..cb92377 100644
          QCOMPARE(request.value("file"_L1).toObject().value("content_type"_L1).toString(), u"audio/wav"_s);
          QCOMPARE(readFile(record.filePath(u"audio.wav"_s)), VibeSpeechToTextJob::wavFile(pcm, 16000));
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextplugintest.cpp b/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextplugintest.cpp
-index dbeb233..192ca6e 100644
+index dbeb233f9..192ca6e19 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextplugintest.cpp
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextplugintest.cpp
 @@ -9,6 +9,9 @@
@@ -174,7 +176,7 @@ index dbeb233..192ca6e 100644
  
  QTEST_GUILESS_MAIN(VibeSpeechToTextPluginTest)
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.cpp b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.cpp
-index cccd1fa..bcde228 100644
+index cccd1face..bcde2287a 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.cpp
 +++ b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.cpp
 @@ -218,9 +218,9 @@ void VibeSpeechToTextJob::sendAudio(int port)

@@ -11,12 +11,12 @@ Description: Every speech-to-text engine says why it cannot dictate; Vibe's serv
  only lists it. With nothing chosen anywhere, the first engine that can take a
  dictation is used, in name order.
  .
- The Google and Whisper engines of 2.1.2 only log "Not implemented yet", also at
- 2.3.0's tag for Google; 2.3.0's Whisper engine needs faster-whisper and ctranslate2 in
- a Python environment of its own, which Debian does not ship. Both stay listed, as
- upstream has them, with X-KTextAddons-NotAvailable in their metadata: the settings
- say "not available in this version" as soon as one is chosen (a message under the
- engine list), and so does a dictation asked of it.
+ The Google engine only logs "Not implemented yet" (2.3.0's tag and master alike). It
+ stays listed, as upstream has it, with X-KTextAddons-NotAvailable in its metadata:
+ the settings say "not available in this version" as soon as it is chosen (a message
+ under the engine list), and so does a dictation asked of it. Whisper is a real engine
+ since 2.3.0: its settings offer to install its Python side, and the library says
+ what keeps it from a dictation (below).
  .
  The Vibe engine starts vibe-server when the person presses the dictation button, so
  the model loads while they speak, and sends the recording when they stop; the server
@@ -34,12 +34,22 @@ Description: Every speech-to-text engine says why it cannot dictate; Vibe's serv
  answer time, and the times it started, was ready, was asked and was terminated): the
  engine through the plugin interface, the manager through its public interface, and
  the settings message.
+ .
+ Ported to 2.3.0 (row 1229): Whisper is a real engine since 2.3.0 (upstream runs
+ whisper_helper.py in a Python environment its settings offer to install), so it
+ is no longer marked "not available in this version"; Google still is (a stub in
+ 2.3.0 and on master). An engine whose settings cannot be loaded (Whisper without
+ its Python side) is said as not installed at the dictation, with nothing chosen
+ it is passed over, and what Whisper's Python side reports (modules missing, the
+ helper stopped) reaches the person through the library's failure signal instead
+ of only the log. The settings message is a named child of the settings widget,
+ which 2.3.0 exports, so the exported class keeps its size.
 Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Forwarded: no
-Last-Update: 2026-11-22
+Last-Update: 2026-12-13
 ---
 diff --git a/textspeechtotext/speechtotext/plugins/google/CMakeLists.txt b/textspeechtotext/speechtotext/plugins/google/CMakeLists.txt
-index 5253d2a..30af07a 100644
+index 5253d2a77..30af07a15 100644
 --- a/textspeechtotext/speechtotext/plugins/google/CMakeLists.txt
 +++ b/textspeechtotext/speechtotext/plugins/google/CMakeLists.txt
 @@ -28,3 +28,5 @@ target_link_libraries(
@@ -50,7 +60,7 @@ index 5253d2a..30af07a 100644
 +set_target_properties(speechtotext_google PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/kf6/speechtotext")
 diff --git a/textspeechtotext/speechtotext/plugins/google/google.json b/textspeechtotext/speechtotext/plugins/google/google.json
 new file mode 100644
-index 0000000..add0dc0
+index 000000000..add0dc0ca
 --- /dev/null
 +++ b/textspeechtotext/speechtotext/plugins/google/google.json
 @@ -0,0 +1,3 @@
@@ -59,14 +69,14 @@ index 0000000..add0dc0
 +}
 diff --git a/textspeechtotext/speechtotext/plugins/google/google.json.license b/textspeechtotext/speechtotext/plugins/google/google.json.license
 new file mode 100644
-index 0000000..292c714
+index 000000000..292c714d7
 --- /dev/null
 +++ b/textspeechtotext/speechtotext/plugins/google/google.json.license
 @@ -0,0 +1,2 @@
 +SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 +SPDX-License-Identifier: CC0-1.0
 diff --git a/textspeechtotext/speechtotext/plugins/google/googlespeechtotextclient.h b/textspeechtotext/speechtotext/plugins/google/googlespeechtotextclient.h
-index 9c22f49..4a21a43 100644
+index 9c22f4920..4a21a436f 100644
 --- a/textspeechtotext/speechtotext/plugins/google/googlespeechtotextclient.h
 +++ b/textspeechtotext/speechtotext/plugins/google/googlespeechtotextclient.h
 @@ -11,7 +11,7 @@
@@ -79,7 +89,7 @@ index 9c22f49..4a21a43 100644
  public:
      explicit GoogleSpeechToTextClient(QObject *parent = nullptr);
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/CMakeLists.txt b/textspeechtotext/speechtotext/plugins/vibe/autotests/CMakeLists.txt
-index e3b5637..0ce9e8b 100644
+index e3b5637a8..0ce9e8b69 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/autotests/CMakeLists.txt
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/CMakeLists.txt
 @@ -16,3 +16,32 @@ foreach(present 0 1)
@@ -116,7 +126,7 @@ index e3b5637..0ce9e8b 100644
 +target_compile_definitions(speechtotextenginemessagetest PRIVATE PLUGIN_BUILD_ROOT="${CMAKE_BINARY_DIR}/plugins")
 +add_dependencies(speechtotextenginemessagetest speechtotext_vibe speechtotext_google speechtotext_whisper)
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py b/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py
-index 8411662..9496376 100755
+index 84116622f..9496376ec 100755
 --- a/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/data/vibe-server-standin.py
 @@ -9,6 +9,10 @@ routes/transcriptions.rs. STANDIN_MODE chooses the behaviour; STANDIN_RECORD is
@@ -209,10 +219,10 @@ index 8411662..9496376 100755
  
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextenginemessagetest.cpp b/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextenginemessagetest.cpp
 new file mode 100644
-index 0000000..cb9eff1
+index 000000000..67f70738d
 --- /dev/null
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextenginemessagetest.cpp
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,94 @@
 +/*
 +  SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 +
@@ -254,8 +264,6 @@ index 0000000..cb9eff1
 +    {
 +        QTest::addColumn<QString>("engine");
 +        QTest::addColumn<QString>("message");
-+        QTest::newRow("whisper") << u"whisper"_s
-+                                 << u"The Whisper speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."_s;
 +        QTest::newRow("google") << u"google"_s
 +                                << u"The Google speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."_s;
 +    }
@@ -274,6 +282,20 @@ index 0000000..cb9eff1
 +        combo->setCurrentIndex(combo->findData(engine));
 +        QVERIFY(!text->isHidden());
 +        QCOMPARE(text->text(), message);
++    }
++
++    // Whisper is real since 2.3.0: its own install message speaks for it, and ours stays hidden
++    void shouldLeaveWhisperToItsInstallMessage()
++    {
++        TextSpeechToText::SpeechToTextConfigureWidget w;
++        auto combo = w.findChild<QComboBox *>(u"mEngine"_s);
++        QVERIFY(combo);
++        auto text = w.findChild<KMessageWidget *>(u"mEngineMessage"_s);
++        QVERIFY2(text, "the settings have no place to say why");
++        combo->setCurrentIndex(combo->findData(u"google"_s));
++        QVERIFY(!text->isHidden());
++        combo->setCurrentIndex(combo->findData(u"whisper"_s));
++        QVERIFY(text->isHidden());
 +    }
 +
 +    void shouldSayTheStoredEngineIsMissing()
@@ -297,10 +319,10 @@ index 0000000..cb9eff1
 +#include "speechtotextenginemessagetest.moc"
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextmanagertest.cpp b/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextmanagertest.cpp
 new file mode 100644
-index 0000000..ae8b068
+index 000000000..4f737f9fa
 --- /dev/null
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/speechtotextmanagertest.cpp
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,200 @@
 +/*
 +  SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 +
@@ -344,6 +366,7 @@ index 0000000..ae8b068
 +    Q_OBJECT
 +private:
 +    QTemporaryDir mBin;
++    QTemporaryDir mHome;
 +
 +    // the sentence the program gets for a dictation it asks for now, and whether recording started
 +    QString dictate()
@@ -363,6 +386,9 @@ index 0000000..ae8b068
 +    {
 +        QStandardPaths::setTestModeEnabled(true);
 +        QVERIFY(mBin.isValid());
++        // Whisper's python side lives in HOME/.venv/whisper: a home of the test's own, with none there
++        QVERIFY(mHome.isValid());
++        qputenv("HOME", mHome.path().toLocal8Bit());
 +        s_previousHandler = qInstallMessageHandler(readServerProcess);
 +        if (EXPECT_VIBE) {
 +            const QString program = mBin.filePath(u"vibe-server"_s);
@@ -406,13 +432,11 @@ index 0000000..ae8b068
 +        QCOMPARE(dictate(), u"The Vibe speech-to-text engine needs vibe-server, which is not installed: install it, or choose another engine in the speech-to-text settings."_s);
 +    }
 +
-+    // the engines this version only lists say so when a dictation is asked of them
++    // the engines this version only lists say so when a dictation is asked of them (Whisper is real since 2.3.0)
 +    void shouldSayTheEngineIsNotAvailable_data()
 +    {
 +        QTest::addColumn<QString>("engine");
 +        QTest::addColumn<QString>("message");
-+        QTest::newRow("whisper") << u"whisper"_s
-+                                 << u"The Whisper speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."_s;
 +        QTest::newRow("google") << u"google"_s
 +                                << u"The Google speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."_s;
 +    }
@@ -425,7 +449,48 @@ index 0000000..ae8b068
 +        QCOMPARE(dictate(), message);
 +    }
 +
-+    // with nothing chosen, the engine that can take a dictation is used: Vibe where it is installed
++    // Whisper chosen without its python side: said at the dictation, and no other engine is taken in its place
++    void shouldSayWhisperIsNotInstalled()
++    {
++        QVERIFY(!QFile::exists(mHome.filePath(u".venv/whisper/bin/python"_s)));
++        SpeechToTextManager::self()->switchEngine(u"whisper"_s);
++        QVERIFY(!SpeechToTextManager::self()->isReady());
++        QCOMPARE(dictate(), u"The speech-to-text engine Whisper is not installed: install it, or choose another engine in the speech-to-text settings."_s);
++        QVERIFY(!SpeechToTextManager::self()->isReady());
++    }
++
++    // what Whisper's python side reports (here: its modules are missing) reaches the program, at once and at the press
++    void shouldSayWhatWhispersPythonSideReports()
++    {
++        const QString venvBin = mHome.filePath(u".venv/whisper/bin"_s);
++        QVERIFY(QDir().mkpath(venvBin));
++        // a stand-in for the venv's python: the ready frame whisper_helper.py sends when faster-whisper is missing
++        QFile python(venvBin + "/python"_L1);
++        QVERIFY(python.open(QIODevice::WriteOnly));
++        python.write("#!/bin/sh\nprintf '%s\\n' '{\"type\": \"ready\", \"available\": false, \"missing\": [\"faster-whisper\", \"numpy\"]}'\nexec cat >/dev/null\n");
++        python.close();
++        QVERIFY(python.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
++        QFile helper(mBin.filePath(u"whisper_helper.py"_s));
++        QVERIFY(helper.open(QIODevice::WriteOnly));
++        helper.close();
++        QVERIFY(helper.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
++        const QString missing = u"Whisper is not installed. Missing: faster-whisper, numpy"_s;
++
++        QSignalSpy failed(SpeechToTextManager::self(), &SpeechToTextManager::speechToTextFailed);
++        SpeechToTextManager::self()->switchEngine(u"whisper"_s);
++        QVERIFY(SpeechToTextManager::self()->isReady());
++        QTRY_VERIFY_WITH_TIMEOUT(!failed.isEmpty(), 5000);
++        QCOMPARE(failed.at(0).at(0).toString(), missing);
++        // the press: refused with the same reason, no recording
++        QCOMPARE(dictate(), missing);
++
++        SpeechToTextManager::self()->switchEngine(u"google"_s);
++        QVERIFY(QDir(mHome.filePath(u".venv"_s)).removeRecursively());
++        QVERIFY(helper.remove());
++    }
++
++    // with nothing chosen, the engine that can take a dictation is used: Vibe where it is installed; Whisper without
++    // its python side is passed over
 +    void shouldUseTheReadyEngineWhenNothingIsChosen()
 +    {
 +        SpeechToTextManager::self()->switchEngine(QString());
@@ -459,7 +524,7 @@ index 0000000..ae8b068
 +QTEST_GUILESS_MAIN(SpeechToTextManagerTest)
 +#include "speechtotextmanagertest.moc"
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextjobtest.cpp b/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextjobtest.cpp
-index 4bb7cf4..a96c504 100644
+index 4bb7cf442..a96c50423 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextjobtest.cpp
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextjobtest.cpp
 @@ -11,6 +11,7 @@
@@ -684,7 +749,7 @@ index 4bb7cf4..a96c504 100644
          QVERIFY2(message.startsWith(u"No speech model is selected in Vibe. Vibe's recommended model for this computer is ggml-"_s), qPrintable(message));
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextplugintest.cpp b/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextplugintest.cpp
 new file mode 100644
-index 0000000..dbeb233
+index 000000000..dbeb233f9
 --- /dev/null
 +++ b/textspeechtotext/speechtotext/plugins/vibe/autotests/vibespeechtotextplugintest.cpp
 @@ -0,0 +1,207 @@
@@ -896,7 +961,7 @@ index 0000000..dbeb233
 +QTEST_GUILESS_MAIN(VibeSpeechToTextPluginTest)
 +#include "vibespeechtotextplugintest.moc"
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/vibe.json b/textspeechtotext/speechtotext/plugins/vibe/vibe.json
-index f9ee56a..177e4e9 100644
+index f9ee56a45..177e4e976 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/vibe.json
 +++ b/textspeechtotext/speechtotext/plugins/vibe/vibe.json
 @@ -1,3 +1,5 @@
@@ -906,7 +971,7 @@ index f9ee56a..177e4e9 100644
      "X-KTextAddons-RequiredExecutable": "vibe-server"
  }
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.cpp b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.cpp
-index 444a670..cccd1fa 100644
+index 444a670fe..cccd1face 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.cpp
 +++ b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.cpp
 @@ -60,6 +60,11 @@ VibeSpeechToTextJob::VibeSpeechToTextJob(QObject *parent)
@@ -1027,7 +1092,7 @@ index 444a670..cccd1fa 100644
      if (success) {
          Q_EMIT finished(textOrMessage);
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.h b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.h
-index 0ff6d19..d50c32e 100644
+index 0ff6d197e..d50c32ef5 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.h
 +++ b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextjob.h
 @@ -16,9 +16,11 @@ class QNetworkReply;
@@ -1074,7 +1139,7 @@ index 0ff6d19..d50c32e 100644
      QNetworkAccessManager *const mNetwork;
      QTimer *const mReadyTimer;
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextplugin.cpp b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextplugin.cpp
-index 5c45fe7..dda05cd 100644
+index 5c45fe7af..dda05cd19 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextplugin.cpp
 +++ b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextplugin.cpp
 @@ -34,8 +34,22 @@ void VibeSpeechToTextPlugin::speechToText()
@@ -1119,7 +1184,7 @@ index 5c45fe7..dda05cd 100644
  
  int VibeSpeechToTextPlugin::sampleRate() const
 diff --git a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextplugin.h b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextplugin.h
-index 333994f..c438fdb 100644
+index 333994f11..c438fdb34 100644
 --- a/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextplugin.h
 +++ b/textspeechtotext/speechtotext/plugins/vibe/vibespeechtotextplugin.h
 @@ -8,12 +8,15 @@
@@ -1147,47 +1212,64 @@ index 333994f..c438fdb 100644
 +    QPointer<VibeSpeechToTextJob> mJob;
  };
 diff --git a/textspeechtotext/speechtotext/plugins/whisper/CMakeLists.txt b/textspeechtotext/speechtotext/plugins/whisper/CMakeLists.txt
-index cb35283..0061571 100644
+index 786f13769..b26980658 100644
 --- a/textspeechtotext/speechtotext/plugins/whisper/CMakeLists.txt
 +++ b/textspeechtotext/speechtotext/plugins/whisper/CMakeLists.txt
-@@ -28,3 +28,5 @@ target_link_libraries(
+@@ -96,3 +96,5 @@ target_link_libraries(
  )
  
  install(TARGETS speechtotext_whisper DESTINATION ${KDE_INSTALL_PLUGINDIR}/kf6/speechtotext/)
 +# in the build tree it sits where the library's tests look for it
 +set_target_properties(speechtotext_whisper PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/kf6/speechtotext")
-diff --git a/textspeechtotext/speechtotext/plugins/whisper/whisper.json b/textspeechtotext/speechtotext/plugins/whisper/whisper.json
-new file mode 100644
-index 0000000..add0dc0
---- /dev/null
-+++ b/textspeechtotext/speechtotext/plugins/whisper/whisper.json
-@@ -0,0 +1,3 @@
-+{
-+    "X-KTextAddons-NotAvailable": true
-+}
-diff --git a/textspeechtotext/speechtotext/plugins/whisper/whisper.json.license b/textspeechtotext/speechtotext/plugins/whisper/whisper.json.license
-new file mode 100644
-index 0000000..292c714
---- /dev/null
-+++ b/textspeechtotext/speechtotext/plugins/whisper/whisper.json.license
-@@ -0,0 +1,2 @@
-+SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
-+SPDX-License-Identifier: CC0-1.0
-diff --git a/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextclient.h b/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextclient.h
-index 5a1dfd8..30a3ef0 100644
---- a/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextclient.h
-+++ b/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextclient.h
-@@ -11,7 +11,7 @@
- class WhisperSpeechToTextClient : public TextSpeechToText::SpeechToTextClient
+diff --git a/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextplugin.cpp b/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextplugin.cpp
+index 84101d4fa..7ed36faaf 100644
+--- a/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextplugin.cpp
++++ b/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextplugin.cpp
+@@ -8,16 +8,19 @@
+ #include "speechtotext_whisper_debug.h"
+ #include "whisperspeechtotextdevice.h"
+ #include "whisperspeechtotextutils.h"
++#include <KLocalizedString>
+ 
+ WhisperSpeechToTextPlugin::WhisperSpeechToTextPlugin(QObject *parent)
+     : TextSpeechToText::SpeechToTextPlugin{parent}
+     , mDevice(new WhisperSpeechToTextDevice(this))
  {
-     Q_OBJECT
--    Q_PLUGIN_METADATA(IID "org.kde.texttospeech.whisper")
-+    Q_PLUGIN_METADATA(IID "org.kde.texttospeech.whisper" FILE "whisper.json")
-     Q_INTERFACES(TextSpeechToText::SpeechToTextClient)
- public:
-     explicit WhisperSpeechToTextClient(QObject *parent = nullptr);
+     connect(mDevice, &WhisperSpeechToTextDevice::result, this, &WhisperSpeechToTextPlugin::speechToTextDone);
+-    // The engine has no way of showing an error yet: the log is where a broken
+-    // python side can be seen.
+-    connect(mDevice, &WhisperSpeechToTextDevice::errorOccurred, this, [](const QString &message) {
++    // Sparky Stereo OS: what the python side reports (not installed, stopped, its own error) is said to the person
++    // through the library's failure signal, and kept in the log
++    connect(mDevice, &WhisperSpeechToTextDevice::errorOccurred, this, [this](const QString &message) {
+         qCWarning(SPEECHTOTEXT_WHISPER_LOG) << message;
++        mLastError = message;
++        Q_EMIT speechToTextFailed(message);
+     });
+ }
+ 
+@@ -27,6 +30,8 @@ void WhisperSpeechToTextPlugin::speechToText()
+ {
+     if (!mDevice->available()) {
+         qCWarning(SPEECHTOTEXT_WHISPER_LOG) << "Whisper is not available";
++        // Sparky Stereo OS: the dictation is refused and said, with what the python side reported
++        Q_EMIT speechToTextFailed(mLastError.isEmpty() ? i18n("The whisper backend stopped unexpectedly.") : mLastError);
+         return;
+     }
+     // Drop what a previous run left before the audio starts flowing in.
+diff --git a/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextplugin.h b/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextplugin.h
+index 545cefd50..5b858b8fd 100644
+--- a/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextplugin.h
++++ b/textspeechtotext/speechtotext/plugins/whisper/whisperspeechtotextplugin.h
+@@ -26,4 +26,6 @@ public:
+ 
+ private:
+     WhisperSpeechToTextDevice *const mDevice;
++    // Sparky Stereo OS: what the python side reported last, said again when a dictation cannot start
++    QString mLastError;
+ };
 diff --git a/textspeechtotext/speechtotext/speechtotextengineloader.cpp b/textspeechtotext/speechtotext/speechtotextengineloader.cpp
-index e0dcf72..eab1654 100644
+index cda5f1e4c..bd1c670e3 100644
 --- a/textspeechtotext/speechtotext/speechtotextengineloader.cpp
 +++ b/textspeechtotext/speechtotext/speechtotextengineloader.cpp
 @@ -8,6 +8,7 @@
@@ -1197,8 +1279,8 @@ index e0dcf72..eab1654 100644
 +#include <KLocalizedString>
  #include <QCoreApplication>
  #include <QDir>
- #include <QJsonObject>
-@@ -20,6 +21,14 @@ class TextSpeechToText::SpeechToTextEngineLoaderPrivate
+ #include <QHash>
+@@ -22,6 +23,14 @@ class TextSpeechToText::SpeechToTextEngineLoaderPrivate
  public:
      QSet<QString> loadedPlugins;
      QHash<QString, SpeechToTextClient *> speechToTextClients;
@@ -1213,7 +1295,7 @@ index e0dcf72..eab1654 100644
  };
  
  SpeechToTextEngineLoader *SpeechToTextEngineLoader::self()
-@@ -61,9 +70,14 @@ void SpeechToTextEngineLoader::loadPlugin(const QString &pluginPath)
+@@ -63,9 +72,14 @@ void SpeechToTextEngineLoader::loadPlugin(const QString &pluginPath)
  {
      QPluginLoader plugin(pluginPath);
      // Sparky Stereo OS: an engine that runs a program of its own (Vibe's vibe-server) is not offered without it
@@ -1229,7 +1311,7 @@ index e0dcf72..eab1654 100644
          return;
      }
      const QString pluginIID = plugin.metaData().value("IID"_L1).toString();
-@@ -87,6 +101,11 @@ void SpeechToTextEngineLoader::loadPlugin(const QString &pluginPath)
+@@ -89,6 +103,11 @@ void SpeechToTextEngineLoader::loadPlugin(const QString &pluginPath)
          return;
      }
      d->speechToTextClients.insert(client->name(), client);
@@ -1241,7 +1323,7 @@ index e0dcf72..eab1654 100644
  }
  
  SpeechToTextClient *SpeechToTextEngineLoader::createSpeechToTextClient(const QString &clientName)
-@@ -145,4 +164,21 @@ bool SpeechToTextEngineLoader::hasEngine() const
+@@ -147,4 +166,21 @@ bool SpeechToTextEngineLoader::hasEngine() const
      return !d->speechToTextClients.isEmpty();
  }
  
@@ -1264,10 +1346,10 @@ index e0dcf72..eab1654 100644
 +
  #include "moc_speechtotextengineloader.cpp"
 diff --git a/textspeechtotext/speechtotext/speechtotextengineloader.h b/textspeechtotext/speechtotext/speechtotextengineloader.h
-index b4feacd..987218e 100644
+index c379a73ef..edfcf3d00 100644
 --- a/textspeechtotext/speechtotext/speechtotextengineloader.h
 +++ b/textspeechtotext/speechtotext/speechtotextengineloader.h
-@@ -59,6 +59,15 @@ public:
+@@ -60,6 +60,15 @@ public:
       */
      [[nodiscard]] bool hasEngine() const;
  
@@ -1284,7 +1366,7 @@ index b4feacd..987218e 100644
      /*!
       */
 diff --git a/textspeechtotext/speechtotext/speechtotextmanager.cpp b/textspeechtotext/speechtotext/speechtotextmanager.cpp
-index 3de41e3..485fc3e 100644
+index cabe0ef60..00490b3cd 100644
 --- a/textspeechtotext/speechtotext/speechtotextmanager.cpp
 +++ b/textspeechtotext/speechtotext/speechtotextmanager.cpp
 @@ -15,6 +15,7 @@
@@ -1317,7 +1399,7 @@ index 3de41e3..485fc3e 100644
      if (d->mSpeechToTextPlugin) {
          disconnect(d->mSpeechToTextPlugin);
          delete d->mSpeechToTextPlugin;
-@@ -80,26 +89,44 @@ void SpeechToTextManager::loadEngine()
+@@ -80,28 +89,52 @@ void SpeechToTextManager::loadEngine()
  void SpeechToTextManager::switchEngine(const QString &engineName)
  {
      deletePlugin();
@@ -1341,20 +1423,20 @@ index 3de41e3..485fc3e 100644
 -            d->mEngineName = d->mSpeechToTextClient ? fallBackEngineName : QString();
 +    QString engine = engineName;
 +    if (engine.isEmpty()) {
-+        // Nothing was chosen anywhere: the first engine that can take a dictation, in name order
++        // Nothing was chosen anywhere: the first engine that can take a dictation, in name order (an engine that is
++        // listed but cannot be set up, Whisper without its Python side, is passed over)
 +        const QMap<QString, QString> engines = loader->speechToTextEngineInfos();
 +        for (auto it = engines.cbegin(); it != engines.cend(); ++it) {
-+            if (loader->engineNotReadyReason(it.key()).isEmpty()) {
-+                engine = it.key();
-+                break;
++            if (loader->engineNotReadyReason(it.key()).isEmpty() && makeEngineReady(it.key())) {
++                return;
 +            }
-+        }
-+        if (engine.isEmpty()) {
-+            d->mEngineName.clear();
-+            d->mStatus = EngineStatus::NoEngineAvailable;
-+            warnAboutMissingPlugin();
-+            return;
          }
++        d->mSpeechToTextClient = nullptr;
++        d->mNotReadyReason.clear();
++        d->mEngineName.clear();
++        d->mStatus = EngineStatus::NoEngineAvailable;
++        warnAboutMissingPlugin();
++        return;
 +    } else if (const QString reason = loader->engineNotReadyReason(engine); !reason.isEmpty()) {
 +        // Sparky Stereo OS: the engine chosen is missing or not available in this version: that is said at the
 +        // dictation, and no other engine is taken in its place
@@ -1364,16 +1446,41 @@ index 3de41e3..485fc3e 100644
 +        warnAboutMissingPlugin();
 +        return;
      }
++    makeEngineReady(engine);
++}
++
++bool SpeechToTextManager::makeEngineReady(const QString &engine)
++{
++    auto *const loader = TextSpeechToText::SpeechToTextEngineLoader::self();
 +    d->mSpeechToTextClient = loader->createSpeechToTextClient(engine);
 +    d->mEngineName = d->mSpeechToTextClient ? engine : QString();
      if (!d->mSpeechToTextClient) {
 -        d->mStatus = loader->hasEngine() ? EngineStatus::EngineNotFound : EngineStatus::NoEngineAvailable;
 +        d->mStatus = EngineStatus::NoEngineAvailable;
          warnAboutMissingPlugin();
-         return;
+-        return;
++        return false;
      }
-@@ -124,14 +151,20 @@ void SpeechToTextManager::switchEngine(const QString &engineName)
-         return;
+ 
+     // The engine settings dialog can make a previously unusable engine usable
+@@ -115,26 +148,37 @@ void SpeechToTextManager::switchEngine(const QString &engineName)
+     if (!d->mSpeechToTextPlugin) {
+         qCWarning(TEXTSPEECHTOTEXT_LOG) << "Engine" << d->mEngineName << "did not create a speech to text plugin.";
+         d->mStatus = EngineStatus::EngineNotUsable;
+-        return;
++        return false;
+     }
+     if (!d->mSpeechToTextPlugin->loadSettings()) {
+-        d->mStatus = EngineStatus::EngineNotUsable;
++        // Sparky Stereo OS: the engine is listed but cannot be set up (Whisper without its Python side, which its
++        // settings offer to install): said at the dictation, and no other engine is taken in its place
++        d->mNotReadyReason = i18n("The speech-to-text engine %1 is not installed: install it, or choose another engine in the speech-to-text settings.",
++                                  d->mSpeechToTextClient->translatedName());
++        d->mStatus = EngineStatus::EngineNotReady;
+         warnAboutMissingPlugin();
+         deletePlugin();
+-        return;
++        return false;
      }
      connect(d->mSpeechToTextPlugin, &SpeechToTextPlugin::speechToTextDone, this, [this](const QString &result) {
 +        d->mPending = false;
@@ -1393,7 +1500,11 @@ index 3de41e3..485fc3e 100644
          reportFailure(d->mRequester, message);
      });
      d->mStatus = EngineStatus::Ready;
-@@ -146,8 +179,8 @@ void SpeechToTextManager::warnAboutMissingPlugin() const
++    return true;
+ }
+ 
+ void SpeechToTextManager::warnAboutMissingPlugin() const
+@@ -146,8 +190,8 @@ void SpeechToTextManager::warnAboutMissingPlugin() const
      case EngineStatus::NoEngineAvailable:
          qCWarning(TEXTSPEECHTOTEXT_LOG) << "No speech to text engine available: no plugin was found in kf6/speechtotext.";
          break;
@@ -1404,7 +1515,7 @@ index 3de41e3..485fc3e 100644
          break;
      case EngineStatus::EngineTurnedOff:
          qCWarning(TEXTSPEECHTOTEXT_LOG) << "No partner takes speech in System Settings, Partners.";
-@@ -192,31 +225,106 @@ void SpeechToTextManager::speechToText(QObject *requester)
+@@ -192,31 +236,106 @@ void SpeechToTextManager::speechToText(QObject *requester)
      if (!d->mSpeechToTextPlugin) {
          warnAboutMissingPlugin();
          // Sparky Stereo OS: a dictation that cannot start says so, never only in the log
@@ -1515,7 +1626,7 @@ index 3de41e3..485fc3e 100644
  void SpeechToTextManager::reportFailure(QObject *requester, const QString &message)
  {
      qCWarning(TEXTSPEECHTOTEXT_LOG) << "Speech to text:" << message;
-@@ -242,6 +350,7 @@ void SpeechToTextManager::stop()
+@@ -237,6 +356,7 @@ void SpeechToTextManager::stop()
      }
      // Only now that no more audio can arrive, let the engine emit what it has left.
      if (d->mSpeechToTextPlugin) {
@@ -1524,7 +1635,7 @@ index 3de41e3..485fc3e 100644
      }
      Q_EMIT recordingChanged(false);
 diff --git a/textspeechtotext/speechtotext/speechtotextmanager.h b/textspeechtotext/speechtotext/speechtotextmanager.h
-index cb3d72f..a7c8117 100644
+index 8bd4d7e38..235a1a556 100644
 --- a/textspeechtotext/speechtotext/speechtotextmanager.h
 +++ b/textspeechtotext/speechtotext/speechtotextmanager.h
 @@ -31,9 +31,9 @@ public:
@@ -1540,7 +1651,7 @@ index cb3d72f..a7c8117 100644
       */
      void loadEngine();
  
-@@ -65,6 +65,14 @@ public:
+@@ -60,6 +60,14 @@ public:
       */
      void stop();
  
@@ -1555,7 +1666,7 @@ index cb3d72f..a7c8117 100644
      /*!
       * \brief Returns true while the microphone is being captured.
       */
-@@ -113,7 +121,7 @@ private:
+@@ -108,14 +116,19 @@ private:
          NotLoadedYet,
          Ready,
          NoEngineAvailable,
@@ -1564,9 +1675,10 @@ index cb3d72f..a7c8117 100644
          EngineNotUsable,
          EngineTurnedOff,
      };
-@@ -121,6 +129,10 @@ private:
+     TEXTSPEECHTOTEXT_NO_EXPORT void warnAboutMissingPlugin() const;
      TEXTSPEECHTOTEXT_NO_EXPORT void slotEngineConfigureChanged();
      TEXTSPEECHTOTEXT_NO_EXPORT void deletePlugin();
++    TEXTSPEECHTOTEXT_NO_EXPORT bool makeEngineReady(const QString &engine);
      TEXTSPEECHTOTEXT_NO_EXPORT void reportFailure(QObject *requester, const QString &message);
 +    TEXTSPEECHTOTEXT_NO_EXPORT void resetPlugin();
 +    TEXTSPEECHTOTEXT_NO_EXPORT void watchRequester(QObject *requester);
@@ -1576,41 +1688,47 @@ index cb3d72f..a7c8117 100644
      class SpeechToTextPluginPrivate;
      std::unique_ptr<SpeechToTextPluginPrivate> const d;
 diff --git a/textspeechtotext/speechtotext/widgets/speechtotextconfigurewidget.cpp b/textspeechtotext/speechtotext/widgets/speechtotextconfigurewidget.cpp
-index 0d3ab9a..7495fa7 100644
+index 52b466e8a..7dd39f9e1 100644
 --- a/textspeechtotext/speechtotext/widgets/speechtotextconfigurewidget.cpp
 +++ b/textspeechtotext/speechtotext/widgets/speechtotextconfigurewidget.cpp
-@@ -9,7 +9,10 @@
+@@ -6,14 +6,17 @@
  
- #include "speechtotextcomboboxwidget.h"
- #include "speechtotextselectdevicewidget.h"
+ #include "speechtotextconfigurewidget.h"
+ 
 +#include "speechtotext/speechtotextengineloader.h"
+ #include "speechtotext/speechtotextmanager.h"
+ #include "speechtotext/widgets/speechtotexttoolbuttonwidget.h"
+ #include "speechtotextenginecomboboxwidget.h"
 +#include "speechtotext/textspeechtotextutil.h"
+ #include "speechtotextselectdevicewidget.h"
+ #include "whisperspeechtotextcheckjob.h"
+ #include "whisperspeechtotextinstallmessagewidget.h"
+ #include "whisperspeechtotextinstallpythondialog.h"
  #include <KLocalizedString>
 +#include <KMessageWidget>
- #include <KSharedConfig>
- #include <QVBoxLayout>
- 
-@@ -20,6 +23,7 @@ SpeechToTextConfigureWidget::SpeechToTextConfigureWidget(QWidget *parent)
-     : QWidget{parent}
-     , mSpeechToTextComboBox(new SpeechToTextComboBoxWidget(this))
-     , mSpeechToTextDevice(new SpeechToTextSelectDeviceWidget(this))
-+    , mEngineMessage(new KMessageWidget(this))
- {
-     auto mainLayout = new QVBoxLayout(this);
-     mainLayout->setObjectName(u"mainLayout"_s);
-@@ -31,14 +35,40 @@ SpeechToTextConfigureWidget::SpeechToTextConfigureWidget(QWidget *parent)
+ #include <QLabel>
+ #include <QPlainTextEdit>
+ #include <QPointer>
+@@ -43,6 +46,15 @@ SpeechToTextConfigureWidget::SpeechToTextConfigureWidget(QWidget *parent)
      mSpeechToTextComboBox->setObjectName(u"mSpeechToTextComboBox"_s);
      mainLayout->addWidget(mSpeechToTextComboBox);
-     mSpeechToTextComboBox->fillEngine();
-+
+ 
 +    // Sparky Stereo OS: an engine that cannot take a dictation says why as soon as it is chosen
-+    mEngineMessage->setObjectName(u"mEngineMessage"_s);
-+    mEngineMessage->setMessageType(KMessageWidget::Warning);
-+    mEngineMessage->setCloseButtonVisible(false);
-+    mEngineMessage->setWordWrap(true);
-+    mEngineMessage->setVisible(false);
-+    mainLayout->addWidget(mEngineMessage);
-+    connect(mSpeechToTextComboBox, &SpeechToTextComboBoxWidget::engineChanged, this, &SpeechToTextConfigureWidget::updateEngineMessage);
++    auto engineMessage = new KMessageWidget(this);
++    engineMessage->setObjectName(u"mEngineMessage"_s);
++    engineMessage->setMessageType(KMessageWidget::Warning);
++    engineMessage->setCloseButtonVisible(false);
++    engineMessage->setWordWrap(true);
++    engineMessage->setVisible(false);
++    mainLayout->addWidget(engineMessage);
++
+     auto hboxLayout = new QHBoxLayout;
+     hboxLayout->setContentsMargins({});
+     auto button = new SpeechToTextToolButtonWidget(this);
+@@ -65,16 +77,34 @@ SpeechToTextConfigureWidget::SpeechToTextConfigureWidget(QWidget *parent)
+     connect(mSpeechToTextComboBox, &SpeechToTextEngineComboBoxWidget::engineChanged, this, &SpeechToTextConfigureWidget::slotEngineChanged);
+     connect(mWhisperInstallMessageWidget, &WhisperSpeechToTextInstallMessageWidget::installPackages, this, &SpeechToTextConfigureWidget::slotInstallWhisper);
+     mainLayout->addStretch(1);
 +    updateEngineMessage(mSpeechToTextComboBox->engineName());
 +}
 +
@@ -1622,8 +1740,10 @@ index 0d3ab9a..7495fa7 100644
 +    } else if (!engineName.isEmpty()) {
 +        reason = SpeechToTextEngineLoader::self()->engineNotReadyReason(engineName);
 +    }
-+    mEngineMessage->setText(reason);
-+    mEngineMessage->setVisible(!reason.isEmpty());
++    if (auto engineMessage = findChild<KMessageWidget *>(u"mEngineMessage"_s, Qt::FindDirectChildrenOnly)) {
++        engineMessage->setText(reason);
++        engineMessage->setVisible(!reason.isEmpty());
++    }
  }
  
  SpeechToTextConfigureWidget::~SpeechToTextConfigureWidget() = default;
@@ -1631,39 +1751,42 @@ index 0d3ab9a..7495fa7 100644
  void SpeechToTextConfigureWidget::loadSettings()
  {
 -    mSpeechToTextComboBox->load();
-+    // the engine kept for this program, or the one System Settings, Partners, names; asked once
++    // Sparky Stereo OS: the engine kept for this program, or the one System Settings, Partners, names; asked once
 +    const QString engine = TextSpeechToTextUtil::loadEngineName();
 +    mSpeechToTextComboBox->setEngineName(engine);
      mSpeechToTextDevice->loadSettings();
-+    // an engine that is chosen and not in the list (not installed) is said too; with none chosen, the one shown
-+    updateEngineMessage(engine.isEmpty() ? mSpeechToTextComboBox->engineName() : engine);
+-    // load() does not necessarily change the current index, so the check is asked for explicitly.
+-    slotEngineChanged(mSpeechToTextComboBox->engineName());
++    // setEngineName() does not necessarily change the current index, so the check is asked for explicitly; an engine
++    // that is chosen and not in the list (not installed) is said too; with none chosen, the one shown
++    slotEngineChanged(engine.isEmpty() ? mSpeechToTextComboBox->engineName() : engine);
  }
  
  void SpeechToTextConfigureWidget::saveSettings()
+@@ -87,6 +117,7 @@ void SpeechToTextConfigureWidget::saveSettings()
+ 
+ void SpeechToTextConfigureWidget::slotEngineChanged(const QString &engineName)
+ {
++    updateEngineMessage(engineName);
+     if (engineName == "whisper"_L1) {
+         checkWhisperEngine();
+     } else {
 diff --git a/textspeechtotext/speechtotext/widgets/speechtotextconfigurewidget.h b/textspeechtotext/speechtotext/widgets/speechtotextconfigurewidget.h
-index d077794..2d76394 100644
+index 3048aed57..1bcc859b6 100644
 --- a/textspeechtotext/speechtotext/widgets/speechtotextconfigurewidget.h
 +++ b/textspeechtotext/speechtotext/widgets/speechtotextconfigurewidget.h
-@@ -7,6 +7,7 @@
- #pragma once
- #include "speechtotext_private_export.h"
- #include <QWidget>
-+class KMessageWidget;
- namespace TextSpeechToText
- {
- class SpeechToTextComboBoxWidget;
-@@ -25,7 +26,9 @@ public:
-     void saveSettings();
- 
- private:
+@@ -43,6 +43,9 @@ private:
+     TEXTSPEECHTOTEXT_NO_EXPORT void slotEngineChanged(const QString &engineName);
+     TEXTSPEECHTOTEXT_NO_EXPORT void checkWhisperEngine();
+     TEXTSPEECHTOTEXT_NO_EXPORT void slotInstallWhisper(const QStringList &modules);
++    // Sparky Stereo OS: why the engine chosen cannot take a dictation, under the engine list (a named child, so the
++    // exported class keeps its size)
 +    TEXTSPEECHTOTEXT_NO_EXPORT void updateEngineMessage(const QString &engineName);
-     SpeechToTextComboBoxWidget *const mSpeechToTextComboBox;
-+    KMessageWidget *const mEngineMessage;
+ 
+     SpeechToTextEngineComboBoxWidget *const mSpeechToTextComboBox;
      SpeechToTextSelectDeviceWidget *const mSpeechToTextDevice;
- };
- }
 diff --git a/textspeechtotext/speechtotext/widgets/speechtotexttoolbuttonwidget.cpp b/textspeechtotext/speechtotext/widgets/speechtotexttoolbuttonwidget.cpp
-index e5f7d22..e8e79ac 100644
+index e5f7d2242..e8e79acf3 100644
 --- a/textspeechtotext/speechtotext/widgets/speechtotexttoolbuttonwidget.cpp
 +++ b/textspeechtotext/speechtotext/widgets/speechtotexttoolbuttonwidget.cpp
 @@ -11,6 +11,7 @@

@@ -1,13 +1,18 @@
 Description: Translate the dictation messages into eight edition languages
+ .
+ Ported to 2.3.0 (row 1229): merged into 2.3.0's catalogues; no sentence changed.
 Origin: vendor
 Author: Daniel Ramos (Capitain Jack)
 Forwarded: not-needed
-Last-Update: 2026-11-22
+Last-Update: 2026-12-13
 
+---
 diff --git a/po/de/libtextspeechtotext.po b/po/de/libtextspeechtotext.po
+index 7baaeeffc..6524bc5f1 100644
 --- a/po/de/libtextspeechtotext.po
 +++ b/po/de/libtextspeechtotext.po
-@@ -164,2 +164,96 @@
+@@ -353,3 +353,97 @@ msgstr ""
+ #, kde-format
  msgid "Default"
  msgstr ""
 +
@@ -105,11 +110,14 @@ diff --git a/po/de/libtextspeechtotext.po b/po/de/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe transkribiert noch Ihr vorheriges Diktat. Warten Sie auf den Text und starten Sie dann erneut."
 diff --git a/po/es/libtextspeechtotext.po b/po/es/libtextspeechtotext.po
+index 98f02ccff..bb25c3d9b 100644
 --- a/po/es/libtextspeechtotext.po
 +++ b/po/es/libtextspeechtotext.po
-@@ -170,4 +170,98 @@
+@@ -361,3 +361,102 @@ msgstr "Entrada:"
+ #, kde-format
+ msgid "Default"
  msgstr "Predeterminado"
-
++
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -204,14 +212,18 @@ diff --git a/po/es/libtextspeechtotext.po b/po/es/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe aún está transcribiendo tu dictado anterior. Espera a que aparezca el texto y vuelve a empezar."
 +
- #~ msgctxt "@title:window"
- #~ msgid "Configure Translator"
++#~ msgctxt "@title:window"
++#~ msgid "Configure Translator"
++#~ msgstr "Configurar traductor"
++
 diff --git a/po/fr/libtextspeechtotext.po b/po/fr/libtextspeechtotext.po
+index 35bdde9e1..7a206deb8 100644
 --- a/po/fr/libtextspeechtotext.po
 +++ b/po/fr/libtextspeechtotext.po
-@@ -165,4 +165,98 @@
+@@ -358,6 +358,100 @@ msgstr "Entrée :"
+ msgid "Default"
  msgstr "Par défaut"
-
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -306,12 +318,15 @@ diff --git a/po/fr/libtextspeechtotext.po b/po/fr/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe transcrit encore votre dictée précédente. Attendez le texte, puis recommencez."
 +
- #~ msgctxt "@title:window"
- #~ msgid "Configure Translator"
+ #, fuzzy
+ #~| msgid "Language"
+ #~ msgid "Language:"
 diff --git a/po/ja/libtextspeechtotext.po b/po/ja/libtextspeechtotext.po
+index b31358e76..6c3deaad0 100644
 --- a/po/ja/libtextspeechtotext.po
 +++ b/po/ja/libtextspeechtotext.po
-@@ -162,2 +162,95 @@
+@@ -351,3 +351,96 @@ msgstr ""
+ #, kde-format
  msgid "Default"
  msgstr ""
 +
@@ -408,11 +423,13 @@ diff --git a/po/ja/libtextspeechtotext.po b/po/ja/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe は前の音声入力をまだ文字に起こしています。テキストが表示されてから、もう一度開始してください。"
 diff --git a/po/ko/libtextspeechtotext.po b/po/ko/libtextspeechtotext.po
+index e0d2a96d7..50824b285 100644
 --- a/po/ko/libtextspeechtotext.po
 +++ b/po/ko/libtextspeechtotext.po
-@@ -168,4 +168,97 @@
+@@ -360,6 +360,99 @@ msgstr "입력:"
+ msgid "Default"
  msgstr "기본값"
-
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -506,14 +523,17 @@ diff --git a/po/ko/libtextspeechtotext.po b/po/ko/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe가 이전 받아쓰기 녹음을 아직 텍스트로 옮기고 있습니다. 텍스트가 나올 때까지 기다린 다음 다시 시작하십시오."
 +
- #~ msgctxt "@title:window"
- #~ msgid "Configure Translator"
+ #~ msgid "Language:"
+ #~ msgstr "언어:"
+ 
 diff --git a/po/pl/libtextspeechtotext.po b/po/pl/libtextspeechtotext.po
+index 35182ac46..8cbc3d936 100644
 --- a/po/pl/libtextspeechtotext.po
 +++ b/po/pl/libtextspeechtotext.po
-@@ -168,4 +168,99 @@
+@@ -361,6 +361,101 @@ msgstr "Wejście:"
+ msgid "Default"
  msgstr "Domyślne"
-
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -609,15 +629,17 @@ diff --git a/po/pl/libtextspeechtotext.po b/po/pl/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe nadal przepisuje poprzednie dyktowanie na tekst. Poczekaj na tekst, a potem zacznij ponownie."
 +
- #~ msgctxt "@title:window"
- #~ msgid "Configure Translator"
+ #, fuzzy
+ #~| msgid "Language"
+ #~ msgid "Language:"
 diff --git a/po/zh_CN/libtextspeechtotext.po b/po/zh_CN/libtextspeechtotext.po
+index 92bf86cb4..4c53dc2f5 100644
 --- a/po/zh_CN/libtextspeechtotext.po
 +++ b/po/zh_CN/libtextspeechtotext.po
-@@ -165,2 +165,95 @@
+@@ -359,6 +359,99 @@ msgstr "输入："
  msgid "Default"
  msgstr "默认"
-+
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -710,13 +732,18 @@ diff --git a/po/zh_CN/libtextspeechtotext.po b/po/zh_CN/libtextspeechtotext.po
 +#, kde-format
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe 仍在转录上一次听写。请等文字出来后再开始。"
++
+ #, fuzzy
+ #~| msgid "Language"
+ #~ msgid "Language:"
 diff --git a/po/zh_TW/libtextspeechtotext.po b/po/zh_TW/libtextspeechtotext.po
+index 5877e281f..c7d569d85 100644
 --- a/po/zh_TW/libtextspeechtotext.po
 +++ b/po/zh_TW/libtextspeechtotext.po
-@@ -165,2 +165,95 @@
+@@ -358,6 +358,99 @@ msgstr "輸入："
  msgid "Default"
  msgstr "預設"
-+
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -809,3 +836,7 @@ diff --git a/po/zh_TW/libtextspeechtotext.po b/po/zh_TW/libtextspeechtotext.po
 +#, kde-format
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe 仍在將上一次的聽寫轉成文字。請等文字出現後再開始。"
++
+ #, fuzzy
+ #~| msgid "Language"
+ #~ msgid "Language:"

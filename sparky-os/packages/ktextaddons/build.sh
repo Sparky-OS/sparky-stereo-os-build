@@ -1,13 +1,16 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/21
 # Copyright 2026 under the GNU GPL3 License
-# KDE's text add-ons follow the Partners page (ORDER 70): Debian's ktextaddons 2.1.2-8 with partners-follow.patch.
-# Dictation with Vibe (ORDER 72): upstream's speech-to-text manager of v2.3.0, the vibe engine;
-# upstream's settings dialog of v2.3.0 exported; every engine said when it cannot take a dictation, the Vibe server started
-# at the press of the dictation button. The dictation catalogue patches follow their code. The Vibe engine sends the
-# language set in Vibe, or none, so the model chooses (never detect_language, which Vibe answers with an empty text).
+# Debian's ktextaddons 2.3.0-2 with the edition's series (row 1229 followed Debian testing's move from 2.1.2-8, on which
+# KDE PIM 4:26.08.2-3 now depends at >= 2.3.0~). KDE's text add-ons follow the Partners page (ORDER 70,
+# partners-follow.patch). Dictation with Vibe (ORDER 72): the vibe engine; every engine said when it cannot take a
+# dictation (Google not available in this version, Whisper without its Python side not installed), the Vibe server
+# started at the press of the dictation button. The dictation catalogue patches follow their code. The Vibe engine sends
+# the language set in Vibe, or none, so the model chooses (never detect_language, which Vibe answers with an empty text).
+# Upstream's speech-to-text manager and exported settings dialog, which 2.1.2-8+stereo3d5 carried as backports, are
+# 2.3.0's own.
 # Run inside a clean distribution build container with the source dependencies installed.
-# SOURCE_DSC names the unmodified Debian 2.1.2-8 source and its adjacent archives.
+# SOURCE_DSC names the unmodified Debian 2.3.0-2 source and its adjacent archives.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPRO="$HERE/../../repo/reproducible.py"
@@ -18,22 +21,22 @@ export SOURCE_DATE_EPOCH SOURCE_DATE_RFC2822
 : "${SPARKY_LC_SCRATCH:?Set private archive qualification scratch}"
 : "${LEAN_TOOLKIT:?Set the accepted archive-backed Lean Code toolkit}"
 [ -f "$LEAN_TOOLKIT/lean/archive.py" ] || { echo 'Archive-backed Lean Code toolkit required' >&2; exit 1; }
-: "${SOURCE_DSC:?Set SOURCE_DSC to Debian ktextaddons_2.1.2-8.dsc}"
+: "${SOURCE_DSC:?Set SOURCE_DSC to Debian ktextaddons_2.3.0-2.dsc}"
 : "${BUILD_ROOT:?Set BUILD_ROOT to a new disposable directory}"
 : "${OUT:?Set OUT to a new candidate directory}"
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 export DEB_BUILD_OPTIONS="nocheck parallel=${JOBS:-4}" DEB_BUILD_PROFILES=nocheck
 export LC_ALL=C.UTF-8
-VERSION=2.1.2-8+stereo3d5
-printf '%s  %s\n' a4c4bf0560d5dadd68e82bbf6b34a60fd5a6b9d1a0752919e8e1d0aa3c6de1ee "$SOURCE_DSC" | sha256sum -c -
+VERSION=2.3.0-2+stereo3d1
+printf '%s  %s\n' c9cfc990f48c1bb278e6cda7e55d6e96c0121d04c7900335b05f5f64ad98e547 "$SOURCE_DSC" | sha256sum -c -
 [ ! -e "$BUILD_ROOT/authored" ] && [ ! -e "$OUT/authored" ]
 mkdir -p "$BUILD_ROOT" "$OUT/authored"
-cp "$(dirname "$SOURCE_DSC")"/ktextaddons_2.1.2.orig.tar.* "$BUILD_ROOT/"
+cp "$(dirname "$SOURCE_DSC")"/ktextaddons_2.3.0.orig.tar.* "$BUILD_ROOT/"
 dpkg-source -x "$SOURCE_DSC" "$BUILD_ROOT/authored"
 cd "$BUILD_ROOT/authored"
 mkdir -p debian/patches
-for patch in partners-follow.patch speech-to-text-manager-v2.3.0.patch vibe-speech-to-text.patch vibe-speech-to-text-pt-br.patch \
-	speech-to-text-dialog-export-v2.3.0.patch speech-engines-said-server-at-press.patch speech-engines-said-server-at-press-pt-br.patch \
+for patch in partners-follow.patch vibe-speech-to-text.patch vibe-speech-to-text-pt-br.patch \
+	speech-engines-said-server-at-press.patch speech-engines-said-server-at-press-pt-br.patch \
 	speech-to-text-eight-languages.patch speech-vibe-language-of-vibes-store.patch; do
 	cp "$HERE/$patch" debian/patches/
 	printf '%s\n' "$patch" >> debian/patches/series
@@ -57,8 +60,6 @@ Files: textspeechtotext/speechtotext/plugins/vibe/vibe.json
        textspeechtotext/speechtotext/plugins/vibe/vibe.json.license
        textspeechtotext/speechtotext/plugins/google/google.json
        textspeechtotext/speechtotext/plugins/google/google.json.license
-       textspeechtotext/speechtotext/plugins/whisper/whisper.json
-       textspeechtotext/speechtotext/plugins/whisper/whisper.json.license
 Copyright: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 License: CC0-1.0
 COPYRIGHT
@@ -74,13 +75,15 @@ text = text.replace(home, 'Homepage: https://sparkylinux.org\nBugs: https://gith
 path.write_text(text)
 PY
 dch --date "$SOURCE_DATE_RFC2822" --newversion "$VERSION" --distribution mashtabba \
+	'Follow Debian 2.3.0-2: the edition series rebased; KDE PIM 4:26.08.2-3 needs these libraries at 2.3.0 or later (row 1229).'
+dch --date "$SOURCE_DATE_RFC2822" --append \
 	'KDE text add-ons follow System Settings, Partners, when the person set up no instance; Start Ollama opens Partners; its two sentences in the ten languages (ORDER 70).'
 dch --date "$SOURCE_DATE_RFC2822" --append \
-	'Dictation with Vibe: upstream speech-to-text manager of 2.3.0 backported, a vibe engine that runs vibe-server only while a recording is transcribed, failures said to the person, Partners default for speech (ORDER 72).'
+	'Dictation with Vibe: a vibe engine that runs vibe-server only while a recording is transcribed, started at the press of the dictation button, failures said to the person, Partners default for speech; the language set in Vibe is sent, else none, so the model chooses (ORDER 72).'
 dch --date "$SOURCE_DATE_RFC2822" --append \
-	'Every speech-to-text engine says why it cannot take a dictation (missing, its program missing, or not available in this version) and no other engine is taken in its place; upstream settings dialog of 2.3.0 exported; the Vibe server starts when dictation starts and stops at the answer, a cancel, the program closing or a failed recording (ORDER 72).'
+	'Every speech-to-text engine says why it cannot take a dictation (missing, its program missing, Google not available in this version, Whisper without its Python side not installed, what Whisper reports) and no other engine is taken in its place (ORDER 72, ported in row 1229).'
 dch --date "$SOURCE_DATE_RFC2822" --append \
-	'Vibe engine: the language set in Vibe is sent, and with none or automatic no language field, so the model chooses the language and transcribes; detect_language=true made Vibe answer every dictation with an empty text (ORDER 72).'
+	'The backports of upstream speech-to-text manager and exported settings dialog are dropped: 2.3.0 has them (row 1229).'
 python3 "$REPRO" normalize-tree "$SOURCE_DATE_EPOCH" .
 dpkg-source -b .
 cp "$BUILD_ROOT"/*.dsc "$BUILD_ROOT"/*.debian.tar.* "$BUILD_ROOT"/*.orig.tar.* "$OUT/authored/"

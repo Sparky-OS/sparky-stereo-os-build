@@ -1,17 +1,18 @@
 Description: The new sentences of the engines and of the Vibe server's lifetime in Brazilian Portuguese
+ .
+ Ported to 2.3.0 (row 1229): merged into 2.3.0's catalogue; no sentence changed.
 Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Forwarded: not-needed
-Last-Update: 2026-11-22
+Last-Update: 2026-12-13
 ---
 diff --git a/po/pt_BR/libtextspeechtotext.po b/po/pt_BR/libtextspeechtotext.po
-index f1bbd27..ed2109a 100644
+index b8eebfb7f..b1cfef502 100644
 --- a/po/pt_BR/libtextspeechtotext.po
 +++ b/po/pt_BR/libtextspeechtotext.po
-@@ -251,3 +251,39 @@ msgstr ""
- #, kde-format
+@@ -445,5 +445,41 @@ msgstr ""
  msgid "The microphone could not be opened for dictation."
  msgstr "Não foi possível abrir o microfone para o ditado."
-+
+ 
 +#: speechtotext/speechtotextengineloader.cpp
 +#, kde-format
 +msgid ""
@@ -47,3 +48,6 @@ index f1bbd27..ed2109a 100644
 +msgstr ""
 +"O Vibe ainda está transcrevendo o seu ditado anterior: aguarde o texto dele e "
 +"depois comece de novo."
++
+ #~ msgid "Language:"
+ #~ msgstr "Idioma:"

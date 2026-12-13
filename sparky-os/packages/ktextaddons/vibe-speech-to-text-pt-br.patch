@@ -1,17 +1,18 @@
 Description: The Vibe engine's sentences in Brazilian Portuguese
+ .
+ Ported to 2.3.0 (row 1229): merged into 2.3.0's catalogue; no sentence changed.
 Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Forwarded: not-needed
-Last-Update: 2026-11-22
+Last-Update: 2026-12-13
 ---
 diff --git a/po/pt_BR/libtextspeechtotext.po b/po/pt_BR/libtextspeechtotext.po
-index 844de53..f1bbd27 100644
+index 1345a4aee..b8eebfb7f 100644
 --- a/po/pt_BR/libtextspeechtotext.po
 +++ b/po/pt_BR/libtextspeechtotext.po
-@@ -167,3 +167,87 @@ msgstr "Entrada:"
- #, kde-format
+@@ -361,5 +361,89 @@ msgstr "Entrada:"
  msgid "Default"
  msgstr "Padrão"
-+
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -95,3 +96,6 @@ index 844de53..f1bbd27 100644
 +#, kde-format
 +msgid "The microphone could not be opened for dictation."
 +msgstr "Não foi possível abrir o microfone para o ditado."
++
+ #~ msgid "Language:"
+ #~ msgstr "Idioma:"
