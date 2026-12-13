@@ -42,3 +42,10 @@ Check the nine compiled files before archiving the widget.
 The upstream build command compiles only Brazilian Portuguese.
 English comes from the source.
 The manager's `src/manager/logic.ts` and the shortcut labels in `src/kwin/keys.ts` have separate language tables outside this patch.
+
+## Manager and shortcut translations
+
+Apply `patches/0002-translate-manager-shortcuts.patch` the same way as the first patch.
+Run `node /path/to/check-texts.cjs` in the directory containing `src/manager` with Debian's esbuild on PATH.
+The check loads the compiled tables, formats all 38 manager messages and checks 19 shortcut labels for each language.
+It compares the action names and key sequences with the originals so translations cannot change the stored bindings.
