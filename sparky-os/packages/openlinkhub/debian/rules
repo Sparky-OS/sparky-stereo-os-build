@@ -44,6 +44,10 @@ override_dh_installsystemd:
 execute_after_dh_install:
 	sparky-stereo-problems catalog openlinkhub debian/lang debian/openlinkhub/usr/lib/systemd/catalog --subject LOCAL1
 
+# README.Debian stays a plain file: the package's messages name it by this path (dh_compress compresses a document over 4 KiB)
+override_dh_compress:
+	dh_compress -X README.Debian
+
 override_dh_installchangelogs:
 	dh_installchangelogs CHANGELOG.md
 
