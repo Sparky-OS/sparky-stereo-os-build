@@ -86,6 +86,12 @@ def stores(home):
             'gsettings': dconf.stdout.strip().strip("'") or None}
 
 
+def selected(seen):
+    """Every place names the look's theme; xsettingsd's file may be absent (KDE's GTK module makes it in a session, and
+    the sync updates it only where it exists, as xsettingsd reads nothing else)."""
+    return all(seen[k] == THEME for k in ('gtk3', 'gtk4', 'gtk2', 'gsettings')) and seen['xsettingsd'] in (None, THEME)
+
+
 def done(home):
     path = home / '.config/kconf_updaterc'
     if not path.exists():
@@ -131,7 +137,7 @@ with tempfile.TemporaryDirectory(prefix='gtk-first-login-') as temporary:
         seen = stores(home)
         record(name, run, {'exit_zero': f'== {order[0]} exit 0' in run.stdout and f'== {order[1]} exit 0' in run.stdout,
                            'gtk_theme_not_run': 'Running script "gtk_theme"' not in run.stderr,
-                           'every_store_selected': all(v == THEME for v in seen.values())}, {'stores': seen})
+                           'every_store_selected': selected(seen)}, {'stores': seen})
 
     # An account that logged in before the upgrade (its first login on a system without the file, as published): at its
     # next login after the upgrade the updater, run as kded6 runs it, changes nothing of it, and the sync keeps the theme.
@@ -149,7 +155,7 @@ with tempfile.TemporaryDirectory(prefix='gtk-first-login-') as temporary:
                                       'files_unchanged': not changed,
                                       'stores_unchanged': stores(home) == before_stores,
                                       'gtk_theme_not_run': 'Running script "gtk_theme"' not in run.stderr,
-                                      'next_sync_selected': again.returncode == 0 and all(v == THEME for v in stores(home).values())},
+                                      'next_sync_selected': again.returncode == 0 and selected(stores(home))},
            {'changed': changed, 'first_login_gtk_theme_ran': 'Running script "gtk_theme"' in first.stderr})
 
     # An account that got Breeze from the race before the fix: at its next login the sync puts the look's theme everywhere.
@@ -167,7 +173,7 @@ with tempfile.TemporaryDirectory(prefix='gtk-first-login-') as temporary:
     seen = stores(home)
     record('breeze-before', run, {'seeded_breeze': all(v == 'Breeze' for v in left.values() if v is not None) and seeded.returncode == 0,
                                   'exit_zero': run.returncode == 0,
-                                  'every_store_selected': all(v == THEME for v in seen.values())},
+                                  'every_store_selected': selected(seen)},
            {'before': left, 'stores': seen})
 
 (args.output / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
