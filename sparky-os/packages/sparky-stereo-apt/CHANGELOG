@@ -1,4 +1,19 @@
 -------------------------------------------------------------------------------
+  Version 20261213.1208.1~sparky9~0 (2026-12-13)
+-------------------------------------------------------------------------------
+  * The pins over the round after r1212a (queue row 1208): Extreme Tux Racer
+    and digiKam's four model packages are the edition's builds now, so
+    Debian's and deb-multimedia's builds of extremetuxracer,
+    extremetuxracer-data, digikam-models-faces, digikam-models-aesthetics,
+    digikam-models-aitools, digikam-models-autotags and their companions are
+    blocked, and extremetuxracer-data ranks at 100 on the architectures its
+    source is not built for. Everything of 20261213.766.1~sparky9~0
+    (OpenLinkHub at 500, the one exception to 1001) and of
+    20261212.748.1~sparky9~0 (the reader of Sparky-Install-Download-Metered)
+    is carried unchanged; both were the rows' proof builds and are never
+    published.
+
+-------------------------------------------------------------------------------
   Version 20261213.766.1~sparky9~0 (2026-12-13)
 -------------------------------------------------------------------------------
   * OpenLinkHub at 500 in /etc/apt/preferences.d/sparky-stereo, the one
