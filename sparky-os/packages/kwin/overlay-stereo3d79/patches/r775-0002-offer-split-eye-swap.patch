@@ -1,0 +1,18 @@
+Description: core: advertise the output eye swap on split-eye panels
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS/kwin commit 7bf0aeb562bfd40d775c1d18ef19b4b83315a18d
+Forwarded: not-needed, edition virtual display extension
+
+diff --git a/src/core/backendoutput.cpp b/src/core/backendoutput.cpp
+index ea51c341e7..6f2199dbc5 100644
+--- a/src/core/backendoutput.cpp
++++ b/src/core/backendoutput.cpp
+@@ -407,7 +407,7 @@ void BackendOutput::initializeVirtualOutput(const VirtualOutputProperties &prope
+     information.initialVirtualMode = modeline;
+     if (properties.splitEye) {
+         // Row 1034: its picture is sent over a link, at a size of its own, and its mode can be chosen automatically
+-        information.capabilities |= Capability::VirtualStereo | Capability::TransmissionSize | Capability::AutomaticMode;
++        information.capabilities |= Capability::VirtualStereo | Capability::StereoSwapEyes | Capability::TransmissionSize | Capability::AutomaticMode;
+         information.transmissionBound = properties.pixelSize;
+     } else if (properties.networked) {
+         // a network screen offers the 3D formats and the eye swap a monitor offers: the device behind it
