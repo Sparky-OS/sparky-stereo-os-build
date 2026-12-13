@@ -20,9 +20,9 @@ int main(void) {
     }
     memcpy(data, "099999", 6);
     assert(!valid(data, PACKET));
-    guint32 uid;
-    assert(!owner(NULL, "org.example.Impostor", &uid));
-    assert(!owner(NULL, NULL, &uid));
+    assert(!unique("org.example.Impostor"));
+    assert(!unique(NULL));
+    assert(unique(":1.42"));
     assert(!root_peer(-1));
     int pair[2];
     assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));

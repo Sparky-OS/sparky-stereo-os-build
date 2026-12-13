@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <vendor>Sparky Stereo OS</vendor>
-  <action id="org.sparkyos.coolercontrol.sign-in">
+  <action id="org.sparkylinux.sparkystereo.coolercontrol.sign-in">
     <description>Use local cooling controls</description>
     <message>Administrator authentication is required to use cooling controls outside the active local session.</message>
     <defaults>
@@ -11,7 +11,7 @@
       <allow_active>yes</allow_active>
     </defaults>
   </action>
-  <action id="org.sparkyos.coolercontrol.administer">
+  <action id="org.sparkylinux.sparkystereo.coolercontrol.administer">
     <description>Administer CoolerControl</description>
     <message>Administrator authentication is required to change protected CoolerControl settings.</message>
     <defaults>
