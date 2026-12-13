@@ -1,0 +1,14 @@
+#!/usr/bin/make -f
+
+applet = debian/plasma-widget-radioglobe/usr/share/plasma/plasmoids/com.github.rcspam.radioglobe
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	./scripts/build-translations.sh
+
+override_dh_auto_install:
+	install -d $(applet)
+	cp -a metadata.json contents LICENSE README.md $(applet)/
+	test -s $(applet)/contents/locale/fr/LC_MESSAGES/plasma_applet_com.github.rcspam.radioglobe.mo
