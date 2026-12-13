@@ -26,7 +26,8 @@ esac
 mkdir "$work"
 mkdir "$work/recipe"
 git -C "$tree" archive "$commit" sparky-os/repo sparky-os/lean sparky-os/packages/dpkg-stereo tools/copy-recipe.py \
-    "sparky-os/packages/$component" tools/https-only-apt.sh | tar -xf - -C "$work/recipe"
+    "sparky-os/packages/$component" tools/https-only-apt.sh sparky-os/translations/kdeplasma-addons-weather-location.po.patch \
+    | tar -xf - -C "$work/recipe"
 export SOURCE_DATE_EPOCH
 SOURCE_DATE_EPOCH=$(git -C "$tree" log -1 --format=%ct "$commit" -- "sparky-os/packages/$component" sparky-os/repo/build-weather-cohort.sh sparky-os/repo/build-weather-cohort-inner.sh)
 export SPARKY_SOURCE_DATE_BASIS='the last commit changing the committed weather package recipe or shared build job'

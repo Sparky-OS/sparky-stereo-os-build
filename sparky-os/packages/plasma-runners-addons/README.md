@@ -40,3 +40,15 @@ Set `PUBLISHED_SIBLINGS` to a list of baseline package files as seen below /roun
 Set `SIBLINGS_DIR` to the local sibling packages grouped in directories named after their sources.
 For the weather applet build, the isolated currency test needs iproute2 in the builder or its Debian archives in `IP_FIXTURE_DIR`.
 The build records the committed recipe and leaves the descriptor, source files, binary packages, changes, buildinfo and build record in `WORK`.
+
+## The place from this computer's location (queue row 769, +stereo3d4)
+
+On the published `4:6.7.4-1+stereo3d3+lc1`, which already carries the icon patches, the cohort build adds, after them:
+
+- `weather-invalid-forecast-c1f8b62c.patch`: upstream's commit c1f8b62c by Bohdan Onofriichuk (merge request 1124, in Plasma 6.8.0): a BBC answer that is not a forecast gives no forecast instead of an empty one.
+- `weather-failed-forecast-timeout.patch`: a failed forecast keeps ForecastControl's Timeout status, so "Unable to retrieve weather information" is said instead of an empty view (ours; upstream master has the same lines).
+- `weather-places-near-a-position.patch`: the BBC source takes a geo URI (RFC 5870) as a search for the places nearest to a position, the position rounded to two decimals.
+- `weather-place-from-location.patch`: a widget with no place chosen asks GeoClue once, at city accuracy, then the BBC for the nearest place, keeps it, and finds it again only when the person asks; a place chosen by hand is never replaced; every ending is said in the widget.
+- `sparky-os/translations/kdeplasma-addons-weather-location.po.patch` (made by `weather-location-translations.py SOURCE_TREE OUT`): the 17 new sentences in the nine translated languages; Night Light's two choices with KDE's own translations.
+
+plasma-widgets-addons gains `Recommends: geoclue-2.0` (GeoClue's package also starts its agent in a Plasma session).

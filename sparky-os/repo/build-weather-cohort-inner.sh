@@ -41,11 +41,15 @@ case "$COMPONENT" in
                   --preserve-source 'templates/kirigami6/*' 'KDevelop installs these templates as authored.')
         ;;
     plasma-runners-addons)
-        base=kdeplasma-addons_6.7.4-1+stereo3d2+lc1.dsc
-        digest=1eca7ecc1b5b3cf767b9c67a43dbefbd7b764719dcb541ffe03ad38fcc68516f
-        version=4:6.7.4-1+stereo3d3
+        # +stereo3d4 (queue row 769) on the published +stereo3d3, which already carries the icon patches, the Kirigami
+        # Build-Depends and the weather icons' Depends; these patches go after them in its series
+        base=kdeplasma-addons_6.7.4-1+stereo3d3+lc1.dsc
+        digest=b2227f15c83c310254276240f2e9379b71e8e03a542ad4a78e60e8faef8e5067
+        version=4:6.7.4-1+stereo3d4
         build_depends='libkirigami-dev (>= 6.32.0-1+stereo3d2+lc1)'
-        patches=("$recipe"/weather-icon-pairs.patch "$recipe"/weather-forecast-hover.patch)
+        patches=("$recipe"/weather-invalid-forecast-c1f8b62c.patch "$recipe"/weather-failed-forecast-timeout.patch
+                 "$recipe"/weather-places-near-a-position.patch "$recipe"/weather-place-from-location.patch
+                 /toolkit/translations/kdeplasma-addons-weather-location.po.patch)
         restore=(--build-depends-at-end --edition-entry)
         ;;
     stereo-layer)
@@ -130,12 +134,24 @@ from pathlib import Path
 import sys
 
 path = Path('source/debian/control')
-control = path.read_text().replace('Build-Depends:', f'Build-Depends: {sys.argv[1]},', 1)
+control = path.read_text()
+# A base that already names the build dependency (a successor of the build that added it) keeps one copy
+if sys.argv[1] not in control:
+    control = control.replace('Build-Depends:', f'Build-Depends: {sys.argv[1]},', 1)
 if sys.argv[2] == 'plasma-runners-addons':
     old = 'Package: plasma-widgets-addons\nArchitecture: any\nDepends:'
     if control.count(old) != 1:
         raise ValueError('Missing Plasma widgets package')
-    control = control.replace(old, old + ' sparky-stereo-weather-icons,\n         qml6-module-org-kde-kirigami (>= 6.32.0-1+stereo3d2+lc1),\n        ', 1)
+    paragraph = control.split(old, 1)[1].split('\n\n', 1)[0]
+    if 'sparky-stereo-weather-icons' not in paragraph:
+        control = control.replace(old, old + ' sparky-stereo-weather-icons,\n         qml6-module-org-kde-kirigami (>= 6.32.0-1+stereo3d2+lc1),\n        ', 1)
+    # Weather Report finds its place through GeoClue, whose package also starts GeoClue's agent in a Plasma session
+    # (queue row 769); a Recommends, so a person who removes the location service keeps the widgets
+    old = 'Recommends: plasma-systemmonitor (>= 6.2.90~),'
+    if 'geoclue-2.0' not in paragraph:
+        if control.count(old) != 1:
+            raise ValueError('Missing Plasma widgets Recommends')
+        control = control.replace(old, 'Recommends: geoclue-2.0,\n            plasma-systemmonitor (>= 6.2.90~),', 1)
 path.write_text(control)
 PY
     (cd source && dch --date "$SOURCE_DATE_RFC2822" --newversion "$version" --distribution unstable "$(cat "$recipe/weather-changelog.txt")")

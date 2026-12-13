@@ -1,0 +1,36 @@
+Description: applets/weather: avoid updating weather data on invalid forecast in bbcuckmet
+ A BBC answer that is not a forecast (an error page, a malformed report) gives no forecast,
+ which the widget says as "Unable to retrieve weather information", instead of an empty one.
+Origin: upstream, https://invent.kde.org/plasma/kdeplasma-addons/-/commit/c1f8b62cc28fa9ae9bcea72eafb429c6604db916
+Author: Bohdan Onofriichuk
+Bug: https://invent.kde.org/plasma/kdeplasma-addons/-/merge_requests/1124
+Applied-Upstream: v6.8.0, commit c1f8b62c
+Last-Update: 2026-12-13
+---
+diff --git a/applets/weather/ions/bbcukmet/ion_bbcukmet.cpp b/applets/weather/ions/bbcukmet/ion_bbcukmet.cpp
+index 03ec093..744064f 100644
+--- a/applets/weather/ions/bbcukmet/ion_bbcukmet.cpp
++++ b/applets/weather/ions/bbcukmet/ion_bbcukmet.cpp
+@@ -514,11 +514,12 @@ void UKMETIon::forecast_slotJobFinished(KJob *job)
+             }
+         }
+     } else {
+-        readForecast(doc);
++        if (readForecast(doc)) {
++            updateWeather();
++        }
+     }
+ 
+     m_retryAttempts = 0;
+-    updateWeather();
+ 
+     m_forecastPromise->finish();
+     clearForecastData();
+@@ -582,6 +583,7 @@ bool UKMETIon::readForecast(const QJsonDocument &doc)
+     const QJsonArray info = doc[u"forecasts"_s].toArray();
+     if (info.isEmpty()) {
+         qCDebug(WEATHER::ION::BBCUKMET) << "Malformed forecast report" << doc;
++        return false;
+     }
+ 
+     WeatherData &weatherData = *m_weatherData;
