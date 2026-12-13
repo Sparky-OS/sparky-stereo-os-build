@@ -1,0 +1,23 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Panel Colorizer
+Source: https://github.com/luisbocanegra/plasma-panel-colorizer/releases/tag/v8.3.0
+
+Files: *
+Copyright: Luis Bocanegra and Panel Colorizer contributors
+License: GPL-3
+ See /usr/share/common-licenses/GPL-3.
+
+Files: package/contents/ui/components/DoubleSpinBoxCompat.qml
+Copyright: 2024 Wolthera van Hövell tot Westerflier
+License: GPL-2+
+ See /usr/share/common-licenses/GPL-2.
+
+Files: plugin/panelcolorizer.cpp
+Copyright: Panel Colorizer contributors
+License: LGPL-2.1+
+ See /usr/share/common-licenses/LGPL-2.1.
+
+Files: debian/*
+Copyright: 2026 Daniel Campos Ramos
+License: GPL-3
+ See /usr/share/common-licenses/GPL-3.

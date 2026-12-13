@@ -1,0 +1,20 @@
+#!/usr/bin/make -f
+
+applet = debian/plasma-widget-panel-colorizer/usr/share/plasma/plasmoids/luisbocanegra.panel.colorizer
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	python3 ./kpac i18n --no-merge
+	dh_auto_configure -- -DINSTALL_PLASMOID=ON -DBUILD_PLUGIN=ON
+
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/plasma-widget-panel-colorizer
+	chmod 755 $(applet)/contents/ui/tools/list_presets.sh $(applet)/contents/ui/tools/gdbus_get_signal.sh
+	test -f $(applet)/metadata.json
+	test -f debian/plasma-widget-panel-colorizer/usr/lib/*/qt6/qml/org/kde/plasma/panelcolorizer/libpanelcolorizerplugin.so
+
+override_dh_fixperms:
+	dh_fixperms
+	chmod 755 $(applet)/contents/ui/tools/list_presets.sh $(applet)/contents/ui/tools/gdbus_get_signal.sh
