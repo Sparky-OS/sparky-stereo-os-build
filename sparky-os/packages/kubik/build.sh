@@ -30,3 +30,5 @@ cd ..
 dpkg-source -x kubik_*.dsc binary
 cd binary
 dpkg-buildpackage -B -us -uc -j4
+cd ..
+python3 -m lean.release check-debs ./*.deb

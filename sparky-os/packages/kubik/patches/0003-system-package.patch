@@ -319,7 +319,7 @@ index 4258c78..8583710 100644
              }
              Button {
 diff --git a/kubik/src/manager/logic.ts b/kubik/src/manager/logic.ts
-index a20622b..e046cf6 100644
+index 96d59dd..8f24a8d 100644
 --- a/kubik/src/manager/logic.ts
 +++ b/kubik/src/manager/logic.ts
 @@ -604,3 +604,97 @@ export function missingText(lang: Lang, missing: Plan["missing"]): string {
