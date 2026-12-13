@@ -1,3 +1,12 @@
+coolercontrol (5.2.0-1) unstable; urgency=medium
+
+  * Update to upstream 5.2.0 (dbb53ebe). Refresh the Vite 7 patch against
+    the new UI lock, keeping Rollup 4.68.6 and Debian esbuild 0.28.2.
+  * Refresh locked crate and npm licence inventories. Keep the upstream
+    daemon, window and interface behaviour as the comparison build.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 13 Dec 2026 12:40:00 +0000
+
 coolercontrol (5.1.2-2) unstable; urgency=medium
 
   * A copy of CoolerControl made by upstream's makefile (/usr/local, or a coolercontrold.service in /etc/systemd/system) is now told through the problems engine (sparky-stereo-problems), once while the copy is there, in the language of the person and in the ten languages of the edition (debian/problems-lang, built into the journal catalogue; ORDER 108 milestone 14). Before, the notice was one English line in apt's output, which nobody reads who installs through the app center. The line stays for the terminal. The files of the copy are named in the notice and the steps to change over are in README.Debian. Nothing of the copy is touched, as before.
