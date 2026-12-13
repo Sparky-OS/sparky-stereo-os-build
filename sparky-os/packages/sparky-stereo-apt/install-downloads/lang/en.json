@@ -9,5 +9,7 @@
  "hook_error": "The install-time downloads could not be read ({why}); nothing was checked.",
  "setting": "{why}; \"metered\" is used.",
  "noquestion": "apt asks no question here, because only the packages you named are installed, so the installation goes on. Press Ctrl+C now to stop before anything is downloaded.",
- "unchecked": "The install-time downloads of this entry could not be checked: {why}."
+ "unchecked": "The install-time downloads of this entry could not be checked: {why}.",
+ "intro_held": "On this metered connection these packages download nothing while they are installed; each keeps a problem whose Repair button downloads its data:",
+ "held_only": "Nothing is downloaded during this installation."
 }

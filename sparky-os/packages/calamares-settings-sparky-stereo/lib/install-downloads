@@ -1,0 +1,16 @@
+#!/bin/bash
+# Created by Daniel Ramos (Capitain Jack) 2026/12/12
+# Copyright 2026 under the GNU GPL3 License
+# The downloads the edition installs by default on the person's machine while it is installed, never on the image
+# (install-downloads.list beside this script, copied from lists/install-downloads.list; queue row 748: digiKam's model
+# files). Runs in the live system (dontChroot); install-downloads-window installs the packages into the target, which
+# download their files while they are set up. A metered connection, no network or a failed download never stops the
+# operating system's installation: what did not happen is said, and kept by the packages as problems with a Repair.
+set -euo pipefail
+. "$(dirname "$0")/installer-common"
+root=$(realpath -e -- "${1:-}") || fail installdownloads 'invalid target directory'
+[[ $root = /* && $root != / && -d $root/etc/apt && -f $root/var/lib/dpkg/status ]] || fail installdownloads "invalid target: $root"
+export LANG=${INSTALLER_LANG:-${LANG:-C.UTF-8}}
+export LC_ALL=$LANG
+export INSTALL_DOWNLOADS_TITLE INSTALL_DOWNLOADS_BUSY INSTALL_DOWNLOADS_UNAVAILABLE INSTALL_DOWNLOADS_HELD
+exec python3 -I "$(dirname "$0")/install-downloads-window" "$root" "$(dirname "$0")/install-downloads.list"

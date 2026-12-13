@@ -10,7 +10,10 @@
 #   - not metered: nothing extra; the same install is red without the package's hook
 #   - -y: no question, the notice says so and the install goes on; an install of only the named package asks nothing either, and the notice says so
 #   - an upgrade whose declaration did not change is not announced again; a changed one is
-#   - a malformed declaration is said and the install goes on; the setting Announce works in its three values; nine languages
+#   - a malformed declaration is said and the install goes on; the setting Announce works in its three values; ten languages
+#   - a package that holds its download on a metered connection (Sparky-Install-Download-Metered: hold, queue row 748) is said to download
+#     nothing there, alone, beside one that downloads, and through the reader's own record of what it read (Stereo APTus' way); not
+#     metered it is not announced, and when the state is unknown it is listed with the packages that download
 # Usage: docker run --rm --name flightgear-399b-test -v PKGS:/pkgs:ro -v THIS:/t:ro -v HELPERS:/h:ro IMAGE /t/test-install-downloads.sh
 #   PKGS holds flightgear-data-installer_*.deb and sparky-stereo-apt_*.deb (the files of the second are used, not installed: it depends on SparkyLinux's repository)
 export DEBIAN_FRONTEND=noninteractive
@@ -75,6 +78,12 @@ Sparky-Install-Download-Source: https://example.org/solo.bin"
 mkpkg bad-pkg 1 "Sparky-Install-Download-Size: lots
 Sparky-Install-Download-Source: https://example.org/x"
 mkpkg half-pkg 1 "Sparky-Install-Download-Size: 5000"
+mkpkg held-pkg 1 "Sparky-Install-Download-Size: 38981855
+Sparky-Install-Download-Source: https://example.org/held.onnx
+Sparky-Install-Download-Metered: hold"
+mkpkg odd-pkg 1 "Sparky-Install-Download-Size: 4096
+Sparky-Install-Download-Source: https://example.org/odd.bin
+Sparky-Install-Download-Metered: sometimes"
 cp /pkgs/flightgear-data-installer_*_all.deb /repo/
 reindex() { (cd /repo && dpkg-scanpackages -m . >Packages 2>/dev/null && gzip -kf Packages); echo 'deb [trusted=yes] file:/repo ./' >/etc/apt/sources.list.d/test.list; apt-get update -qq >/dev/null 2>&1; }
 reindex
@@ -150,6 +159,66 @@ out=$(run_apt n apt-get install solo-pkg)
 check "only the named package (apt asks nothing): the notice says so and to press Ctrl+C" bash -c "grep -q 'solo-pkg: 3.9 MiB from https://example.org/solo.bin' <<<'$out' && grep -q 'apt asks no question here' <<<'$out' && grep -q 'Ctrl+C' <<<'$out'"
 apt-get -y -qq remove solo-pkg >/dev/null 2>&1
 
+echo "== a package that holds its download on a metered connection"
+metered 1
+out=$(apt-get -y install held-pkg 2>&1)
+echo "$out" | grep -A4 -i "metered" | head -n 6
+check "-y, metered, a holding package: it is said to download nothing here, with its size" bash -c "grep -q 'these packages download nothing while they are installed' <<<'$out' && grep -q 'held-pkg: 37.2 MiB from https://example.org/held.onnx' <<<'$out'"
+check "... and the closing sentence says nothing is downloaded, not that the download starts" bash -c "grep -q 'Nothing is downloaded during this installation' <<<'$out' && ! grep -q 'the download starts when the package is set up' <<<'$out' && ! grep -q 'These packages download more data' <<<'$out'"
+apt-get -y -qq remove held-pkg >/dev/null 2>&1
+out=$(apt-get -y install held-pkg data-pkg 2>&1)
+check "-y, metered, one that holds beside one that downloads: each under its own sentence, and the download sentence for the other" bash -c "grep -q 'These packages download more data' <<<'$out' && grep -q 'data-pkg: 117.7 MiB' <<<'$out' && grep -q 'these packages download nothing while they are installed' <<<'$out' && grep -q 'held-pkg: 37.2 MiB' <<<'$out' && grep -q 'the download starts when the package is set up' <<<'$out'"
+apt-get -y -qq purge held-pkg data-pkg plain-pkg >/dev/null 2>&1
+metered 2; out=$(run_apt n apt-get install held-pkg)
+check "not metered, a holding package: nothing extra (it downloads while it is set up)" bash -c "! grep -q -e 'metered' -e 'held-pkg: 37' <<<'$out'"
+# apt asks nothing for one named package, so the answer n does not stop it: it is removed before the next case
+apt-get -y -qq remove held-pkg >/dev/null 2>&1
+metered 0; out=$(run_apt n apt-get install held-pkg)
+check "metered state unknown, a holding package: listed with the packages that download (its postinst downloads then)" bash -c "grep -q 'Could not tell whether this connection is metered' <<<'$out' && grep -q 'These packages download more data' <<<'$out' && grep -q 'held-pkg: 37.2 MiB' <<<'$out' && ! grep -q 'download nothing while' <<<'$out'"
+apt-get -y -qq remove held-pkg >/dev/null 2>&1
+metered 1
+out=$(run_apt y apt-get install odd-pkg)
+check "an unknown Metered value: said, install went on" bash -c "grep -q 'odd-pkg is ignored' <<<'$out' && grep -q 'Sparky-Install-Download-Metered is' <<<'$out' && test \$(dpkg-query -W -f='\${db:Status-Status}' odd-pkg) = installed"
+apt-get -y -qq remove odd-pkg >/dev/null 2>&1
+j=$(/usr/lib/sparky-stereo-apt/install-downloads check --json held-pkg)
+check "check --json, metered: the holding package is held, and the closing line says nothing is downloaded" python3 -c "
+import json,sys
+d=json.loads(sys.argv[1]); x=d['downloads'][0]
+assert d['announce'] and x['package']=='held-pkg' and x['held'] is True and x['metered']=='hold' and d['text'][-1]=='Nothing is downloaded during this installation.', d
+" "$j"
+j=$(/usr/lib/sparky-stereo-apt/install-downloads check --json flightgear-data-installer)
+check "check --json, metered: FlightGear's downloader is not held and keeps its sentences" python3 -c "
+import json,sys
+d=json.loads(sys.argv[1]); x=d['downloads'][0]
+assert d['announce'] and x['held'] is False and 'metered' not in x and d['text'][-2].startswith('  flightgear-data-installer: 1.75 GiB') and 'download more data' in ' '.join(d['text']) and 'download nothing' not in ' '.join(d['text']), d
+" "$j"
+python3 - <<'PY' && ok "a front end that leaves the field out of its own list (Stereo APTus' entry action) gets the hold from what the reader read" || bad "the reader's record of the declarations"
+import sys
+sys.path.insert(0, '/usr/lib/sparky-stereo-apt')
+import sparky_install_downloads as r
+found, cache = r.declaring()
+assert found['held-pkg']['metered'] == 'hold' and 'metered' not in found['flightgear-data-installer'], found
+plain = [{'package': 'held-pkg', 'version': found['held-pkg']['version'], 'size': 38981855, 'source': 'https://example.org/held.onnx'}]
+x = r.assess(plain, 'metered', 'asked', ('yes', 'yes'))
+assert x['downloads'][0]['held'] is True and x['text'][-1] == 'Nothing is downloaded during this installation.', x
+y = r.assess(plain, 'metered', 'asked', ('unknown', 'test'))
+assert y['downloads'][0]['held'] is False, y
+PY
+python3 - <<'PY' && ok "a front end whose own es.json was copied before the held sentences existed (Stereo APTus) still says them in Spanish" || bad "the front end's stale copy"
+import json, os, sys, tempfile
+sys.path.insert(0, '/usr/lib/sparky-stereo-apt')
+import sparky_install_downloads as r
+own = json.load(open(os.path.join(r.OWN_LANGDIR, 'es.json'), encoding='utf-8'))
+with tempfile.TemporaryDirectory() as front:
+    os.symlink(os.path.join(r.OWN_LANGDIR, 'en.json'), os.path.join(front, 'en.json'))
+    stale = {k: v for k, v in own.items() if k not in ('intro_held', 'held_only')}
+    json.dump(stale, open(os.path.join(front, 'es.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    r.LANGDIR = front
+    os.environ.update(LANGUAGE='es', LC_ALL='es_ES.UTF-8')
+    words = r.messages()
+    assert words['intro_held'] == own['intro_held'] and words['held_only'] == own['held_only'] and words['intro'] == own['intro'], words
+PY
+
 echo "== the setting"
 printf 'Sparky::Install-Downloads::Announce "never";\n' >/etc/apt/apt.conf.d/99test
 metered 1; out=$(run_apt n apt-get install data-pkg)
@@ -204,12 +273,12 @@ for pair in de_DE.UTF-8:"getaktet" es_ES.UTF-8:"uso medido" fr_FR.UTF-8:"limité
 	out=$(LC_ALL=$loc python3 /h/pty-answer.py n apt-get install data-pkg 2>&1)
 	check "language $loc" has "$out" "$want"
 done
-python3 - <<'PY' && ok "the nine language files have the same keys and placeholders" || bad "language files differ"
+python3 - <<'PY' && ok "the ten language files have the same keys and placeholders" || bad "language files differ"
 import json, glob, string, os
 d='/usr/share/sparky/sparky-stereo-apt/install-downloads'
 en=json.load(open(d+'/en.json'))
 files=sorted(glob.glob(d+'/*.json'))
-assert len(files)==9, files
+assert len(files)==10, files
 for f in files:
     t=json.load(open(f))
     assert set(t)==set(en), f

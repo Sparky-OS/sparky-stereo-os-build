@@ -288,7 +288,10 @@ META = {
         # sparky-stereo-systemmonitor: System Monitor's Overview fitted to the computer's graphics cards and processor
         # threads by a probe at the first login (queue row 182; Daniel 2026-10-17: "auto apply by hardware probe")
         ['sparky-stereo-audio', 'sparky-stereo-audio-convert', 'sparky-stereo-camera', 'sparky-stereo-cec', 'sparky-stereo-colour-vision', 'sparky-stereo-console', 'sparky-stereo-corectrl', 'sparky-stereo-info', 'sparky-stereo-integrations', 'sparky-stereo-look', 'sparky-stereo-memory-kcm', 'sparky-stereo-power-profiles', 'sparky-stereo-problems-plasma', 'sparky-stereo-storage-kcm', 'sparky-stereo-systemmonitor', 'sparky-stereo-throw', 'sparky-stereo-time'] + lst('look') + OURS_PLAYER,
-        [p for p in lst('apps') if p not in ROLED] + lst('image') + OURS_PLAYER_OUTPUT),
+        # install-downloads: digiKam's model files (queue row 748), downloaded on the person's machine while they are
+        # installed; the image pins them away, the installer's model step installs them, and this recommendation brings
+        # them to a machine installed before they were listed, at its next full upgrade (a newly added Recommends)
+        [p for p in lst('apps') if p not in ROLED] + lst('image') + OURS_PLAYER_OUTPUT + lst('install-downloads')),
     'sparky-stereo-integrations': (
         'Sparky Stereo integrations',
         'This meta package installs the stereo integration packs of Sparky Stereo OS: the Dolphin right click menus and other data that serve programs such as Hugin and MKVToolNix. Each pack waits inert until its program is installed, and offers the program when the person uses it without; the programs themselves come with the role tasks or the APTus Stereo AppCenter.',

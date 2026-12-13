@@ -1,0 +1,14 @@
+digiKam and Showfoto asked every new account at start to download model files from KDE (Showfoto 232,589 bytes,
+digiKam "11 files, 1.2 GiB", really 10 files and 976,934,014 bytes), and asked again at every start until they were
+downloaded. The edition now installs them with the packages digikam-models-faces, -aesthetics, -aitools and
+-autotags, which download them from KDE while they are installed, so neither program asks at start (row 748; patch
+digikam-models-from-the-system.patch).
+
+Each model file is looked up in the account's own folder first, as before, so a person's own files still win, and
+then in the system's (/usr/share/digikam/facesengine), so an account that was asked before finds the installed files
+without doing anything.
+
+A feature used without its files (a model package removed, or its download not finished) says once per session, in
+a window, which package brings them and that a download that did not finish has a Repair button; Settings' "Open
+Download Dialog..." stays and counts EfficientNet B7 once, so it names the true size. The messages are in the
+edition's ten languages (patch digikam-models-from-the-system.po.patch, after the translation catalogue).

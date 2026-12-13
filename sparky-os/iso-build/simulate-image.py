@@ -93,6 +93,9 @@ def main():
                     if line.strip() and not line.startswith('#')]
     if not not_selected:
         raise ValueError(f'{args.not_selected} names no package')
+    # and the downloads the installer brings (lists/install-downloads.list beside it, queue row 748)
+    downloads = args.not_selected.with_name('install-downloads.list')
+    not_selected += [line.strip() for line in downloads.read_text().splitlines() if line.strip() and not line.startswith('#')]
     (out / 'preferences.d' / 'beta-build-not-selected').write_text(
         'Package: ' + ' '.join(not_selected) + '\nPin: version *\nPin-Priority: -1\n')
     # rootfs.sh removes this obsolete pin before explicitly installing ZFS.

@@ -1,0 +1,16 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: digikam-models
+Source: https://github.com/Sparky-OS/sparky-stereo-os-build
+
+Files: *
+Copyright: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+License: GPL-3.0-or-later
+ On Debian systems the full text is in /usr/share/common-licenses/GPL-3.
+
+Comment: The model files are not in these packages. They are downloaded from KDE's server while a package is set up,
+ under their owners' licences, whose texts are in /usr/share/sparky-install-models/licences/PACKAGE/:
+ YuNet, MIT License, Copyright (c) 2020 Shiqi Yu; SFace, Apache License 2.0 (OpenCV Zoo); Inception v3 weights,
+ BSD 3-Clause License (torchvision, Copyright (c) Soumith Chintala 2016); Deep Image Orientation Angle Detection,
+ MIT License, Copyright (c) 2022 Subhadip Maji; Ultralytics YOLO11 and coco.names, GNU Affero General Public License
+ 3.0; EfficientNet B7 and the ImageNet class names, Apache License 2.0. dnntestimage.jpeg is digiKam's own test
+ picture, served by KDE with the models (no separate licence is published for it).

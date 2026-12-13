@@ -89,6 +89,12 @@ if [ "$STEP" = packages ] || [ "$STEP" = all ]; then
 	# build's others, so a finished system installs them when the person asks; written on resumed trees too.
 	ns=$(grep -v '^#' /edition-lists/not-selected.list | grep . | tr '\n' ' ')
 	[ -n "$ns" ] || { echo "rootfs: lists/not-selected.list names no package" >&2; exit 1; }
+	# The downloads the installer brings to the person's machine (lists/install-downloads.list: digiKam's model files,
+	# queue row 748) are pinned away the same way: sparky-stereo-desktop recommends them, and the image never carries a
+	# declared download (check-no-install-downloads.py).
+	dl=$(grep -v '^#' /edition-lists/install-downloads.list | grep . | tr '\n' ' ')
+	[ -n "$dl" ] || { echo "rootfs: lists/install-downloads.list names no package" >&2; exit 1; }
+	ns="$ns$dl"
 	printf 'Package: %s\nPin: version *\nPin-Priority: -1\n' "${ns% }" > $R/etc/apt/preferences.d/beta-build-not-selected
 	# The edition's ZFS carries upstream Linux 7.3 support. Remove the old build exclusion
 	# on resumed trees too, then upgrade/install ZFS before configuring pending kernels.
