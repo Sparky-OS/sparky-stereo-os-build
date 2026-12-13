@@ -29,7 +29,7 @@ case "$step" in
         fi
         python3 -m lean.debian_prepare source "$version+lc1" --toolkit "$toolkit" "${options[@]}"
         python3 "$toolkit/repo/reproducible.py" normalize-tree "${SOURCE_DATE_EPOCH:?}" source
-        (cd source && dpkg-buildpackage -S -us -uc -d)
+        (cd source && dpkg-buildpackage -S -sa -us -uc)
         ;;
     binary)
         verify_archive
