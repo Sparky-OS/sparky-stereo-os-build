@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# sparky-stereo-gtk: the GTK theme of an account is written by one program, sparky-stereo-gtk-sync, from the selected look.
+# KDE's one-time update "gtk_theme" (kde-config-gtk-style, /usr/share/kconf_update/gtkconfig.upd) writes the Breeze GTK
+# theme when an account has none yet. At a first login kded6 runs it (kconf_update) while Plasma's autostart phase 1 runs
+# sparky-stereo-gtk-sync, and whichever wrote last won, so a new account sometimes started on Breeze (queue row 1221).
+# kconf_update reads this file below the account's own ~/.config/kconf_updaterc (KConfig's cascade) and never runs an
+# id its "done" list names: the update counts as done for every account. The file's other two updates
+# (dont_use_gtk_css_for_window_decorations, remove_deprecated_gtk4_option_v2) still run once per account.
+[gtkconfig.upd]
+done=gtk_theme

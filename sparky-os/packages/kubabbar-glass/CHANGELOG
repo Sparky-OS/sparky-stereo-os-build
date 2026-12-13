@@ -1,3 +1,12 @@
+sparky-stereo-gtk 20261213.1221~sparky9~0 (2026-12-13)
+  * A new account's GTK programs start on the selected look's theme (queue row 1221; Daniel, 2026-12-13: "find why, it
+    must obey what we select"). KDE's one-time update gtk_theme (kde-config-gtk-style's gtkconfig.upd) writes Breeze to
+    GTK 3's settings.ini, GSettings, xsettingsd and ~/.gtkrc-2.0 when the account has no GTK theme yet; at a first login
+    kded6 runs it while Plasma's autostart phase 1 runs sparky-stereo-gtk-sync, and whichever wrote last won.
+    /etc/xdg/kconf_updaterc (a conffile) names the update done for every account, so kconf_update never runs it and the
+    sync is the one writer; the file's two other updates still run. Accounts that already logged in are unchanged; one
+    that got Breeze before is right at its next login, when the sync runs again.
+
 sparky-stereo-look-kubabbar-glass-9 20261210.685.2~sparky9~0 (2026-12-10)
   * The desktops are on the edition's Stereo Image, as in the main look (queue row 685, continuation 1; rows 677 and
     676): the look's defaults name [Desktop][org.kde.plasma.desktop] WallpaperPlugin=org.sparky.stereoimage and the

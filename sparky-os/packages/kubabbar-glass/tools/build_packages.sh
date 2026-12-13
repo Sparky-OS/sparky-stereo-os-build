@@ -84,8 +84,12 @@ cp -a "$repo/share/themes/." "$g/usr/share/themes/"
 install -m 644 "$repo/lib/systemd/user/sparky-stereo-gtk-sync.path" "$repo/lib/systemd/user/sparky-stereo-gtk-sync.service" "$g/usr/lib/systemd/user/"
 ln -s ../sparky-stereo-gtk-sync.path "$g/usr/lib/systemd/user/graphical-session.target.wants/sparky-stereo-gtk-sync.path"
 install -m 644 "$repo/etc/xdg/autostart/sparky-stereo-gtk-sync.desktop" "$g/etc/xdg/autostart/"
+# KDE's one-time gtk_theme update counts as done for every account, so the sync is the one writer of the theme (row 1221)
+install -m 644 "$repo/etc/xdg/kconf_updaterc" "$g/etc/xdg/"
 sparky-stereo-problems catalog sparky-stereo-gtk "$repo/lang/gtk-sync" "$g/usr/lib/systemd/catalog" --subject LOCAL1
 mkdir -p "$g/DEBIAN"
+# an administrator's change to it is kept at an upgrade (Debian Policy 10.7.3)
+printf '%s\n' /etc/xdg/kconf_updaterc > "$g/DEBIAN/conffiles"
 cat > "$g/DEBIAN/postrm" <<'POSTRM'
 #!/bin/sh
 set -e
@@ -124,7 +128,9 @@ control "$g" sparky-stereo-gtk "breeze-gtk-theme, dconf-cli, gtk2-engines-oxygen
 	"Sparky-Stereo-Oxygen's GTK 2 part is KDE's Oxygen engine (gtk2-engines-oxygen)." \
 	"sparky-stereo-gtk-sync picks the theme from the KDE colour scheme at login and whenever kdeglobals changes," \
 	"and keeps Kubabbar Glass 9's GTK scroll bars always visible, a person's own setting kept;" \
-	"kde-config-gtk-style keeps the colours in step."
+	"kde-config-gtk-style keeps the colours in step. KDE's one-time update that writes the Breeze" \
+	"GTK theme at a new account's first login counts as done (/etc/xdg/kconf_updaterc), so the" \
+	"selected look's theme is the one GTK programs start with."
 build "$g" sparky-stereo-gtk "$version"
 fi
 
