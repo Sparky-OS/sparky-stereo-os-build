@@ -1,0 +1,73 @@
+#!/bin/bash
+# Created by Daniel Ramos (Capitain Jack) 2026/12/13
+# Copyright 2026 under the GNU GPL3 License
+# When this package takes the place of OpenLinkHub's maker's own package (its release .deb or its PPA build, both named
+# openlinkhub to dpkg, both with the program in /opt/OpenLinkHub), dpkg removes every file of the maker's package right
+# after this script, the files the person changed among them (measured: database/rgb.json with a changed profile is gone).
+# So the person's settings are copied here, while they are still there, into /var/lib/.openlinkhub-carry: every file the
+# program made in /opt/OpenLinkHub, and every file of the maker's package whose MD5 is no longer the one dpkg recorded for
+# it; never the program, the maker's scripts, rules and unit copy, the page's files or a log. /opt is only read.
+# The postinst carries them into /var/lib/openlinkhub (/usr/libexec/openlinkhub/maker-leftovers). All or nothing: when a
+# copy fails, the staging folder goes, the upgrade stops here with the reason in the person's language, and the maker's
+# package stays installed with every file, so nothing is lost; the next update tries again (queue row 766).
+set -e
+#DEBHELPER#
+OPT=/opt/OpenLinkHub
+STAGE=/var/lib/.openlinkhub-carry
+
+# the one sentence a person can meet here, before this package's own message catalogs exist on the machine
+said() { # REASON
+	local lang=${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} text
+	lang=${lang%%:*}; lang=${lang%%.*}
+	case $lang in
+	pl*) text="Ustawień OpenLinkHub w ${OPT} nie udało się skopiować, zanim pakiet edycji zastąpi pakiet twórcy: $1. Nic nie zostało zmienione, a pakiet twórcy pozostaje zainstalowany; następna aktualizacja spróbuje ponownie." ;;
+	pt_BR*|pt*) text="As configurações do OpenLinkHub em ${OPT} não puderam ser copiadas antes que o pacote da edição tome o lugar do pacote do criador: $1. Nada foi alterado, e o pacote do criador continua instalado; a próxima atualização tenta de novo." ;;
+	fr*) text="Les réglages d'OpenLinkHub dans ${OPT} n'ont pas pu être copiés avant que le paquet de l'édition remplace celui de son auteur : $1. Rien n'a été modifié, et le paquet de l'auteur reste installé ; la prochaine mise à jour réessaie." ;;
+	de*) text="Die Einstellungen von OpenLinkHub in ${OPT} konnten nicht kopiert werden, bevor das Paket der Edition das Paket des Herstellers ersetzt: $1. Nichts wurde geändert, und das Paket des Herstellers bleibt installiert; die nächste Aktualisierung versucht es erneut." ;;
+	es*) text="No se pudieron copiar los ajustes de OpenLinkHub en ${OPT} antes de que el paquete de la edición sustituya al de su autor: $1. No se cambió nada y el paquete del autor sigue instalado; la próxima actualización vuelve a intentarlo." ;;
+	ja*) text="エディションのパッケージが作者のパッケージと置き換わる前に、${OPT} にある OpenLinkHub の設定をコピーできませんでした: $1。何も変更していません。作者のパッケージはインストールされたままです。次の更新でもう一度試みます。" ;;
+	ko*) text="에디션 패키지가 제작자의 패키지를 대체하기 전에 ${OPT}에 있는 OpenLinkHub 설정을 복사하지 못했습니다: $1. 아무것도 바뀌지 않았으며 제작자의 패키지는 설치된 채로 남아 있습니다. 다음 업데이트에서 다시 시도합니다." ;;
+	zh_TW*|zh_HK*) text="在本發行版的套件取代作者的套件之前，無法複製 ${OPT} 中的 OpenLinkHub 設定：$1。沒有做任何變更，作者的套件仍保持安裝；下次更新會再試一次。" ;;
+	zh*) text="在本发行版的软件包取代作者的软件包之前，无法复制 ${OPT} 中的 OpenLinkHub 设置：$1。没有做任何更改，作者的软件包仍保持安装；下次更新会再试一次。" ;;
+	*) text='' ;;
+	esac
+	[ -z "$text" ] || echo "openlinkhub: $text" >&2
+	echo "openlinkhub: (en) The settings of OpenLinkHub in ${OPT} could not be copied before the edition's package takes the place of the maker's: $1. Nothing was changed, and the maker's package stays installed; the next update tries again." >&2
+}
+
+stage() {
+	local new=$STAGE.new sums err f path want got
+	err=$(mktemp)
+	rm -rf "$new"
+	sums=$(dpkg-query --control-path openlinkhub md5sums 2>/dev/null || true)
+	if ! {
+		mkdir -p "$new/settings" &&
+		( cd "$OPT" && find . -xdev -type f -print0 ) | while IFS= read -r -d '' f; do
+			f=${f#./}
+			case $f in
+			OpenLinkHub|*.sh|99-openlinkhub.rules|OpenLinkHub.service|web/*|static/*|*.log) continue ;;
+			esac
+			path=opt/OpenLinkHub/$f
+			want=''
+			[ -z "$sums" ] || want=$(awk -v p="$path" '{ line = $0; sub(/^[0-9a-f]+  /, "", line); if (line == p) { print $1; exit } }' "$sums")
+			if [ -n "$want" ]; then
+				got=$(md5sum <"$OPT/$f" | cut -d' ' -f1) || exit 1
+				[ "$got" != "$want" ] || continue
+			fi
+			mkdir -p "$new/settings/$(dirname "$f")" && cp -p "$OPT/$f" "$new/settings/$f" && cmp -s "$OPT/$f" "$new/settings/$f" || exit 1
+		done &&
+		printf "from %s, copied while the maker's package %s was still installed\n" "$OPT" "${2:-}" >"$new/FROM" &&
+		rm -rf "$STAGE" && mv "$new" "$STAGE"
+	} 2>"$err"; then
+		f=$(tr '\n' ' ' <"$err" | sed 's/ *$//')
+		rm -rf "$new" "$err"
+		said "${f:-a copy failed}"
+		exit 1
+	fi
+	rm -f "$err"
+}
+
+if [ "$1" = upgrade ] && [ -f "$OPT/OpenLinkHub" ] && dpkg-query -L openlinkhub 2>/dev/null | grep -qx "$OPT/OpenLinkHub"; then
+	stage "$@"
+fi
+exit 0

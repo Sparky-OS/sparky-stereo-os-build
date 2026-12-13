@@ -1,3 +1,35 @@
+openlinkhub (0.9.4-3) unstable; urgency=medium
+
+  * Taking the place of OpenLinkHub's maker's own package keeps the service
+    running and the person's settings (queue row 766). The maker's release
+    .deb is named openlinkhub to dpkg too; its postinst writes
+    /etc/systemd/system/OpenLinkHub.service and /etc/udev/rules.d/99-openlinkhub.rules
+    and nothing removes them, so after the replacement the unit, which wins
+    over this package's, started a program that was gone (203/EXEC at every
+    boot), and the settings stayed in /opt/OpenLinkHub. Measured too: dpkg
+    removes every file of the maker's package at the replacement, the ones
+    the person changed among them.
+  * preinst: when the package it replaces is the maker's (its program in
+    /opt is in the installed package's file list), the settings are copied
+    while they are still there (every file the program made, every shipped
+    file whose MD5 changed), all or nothing; a copy that fails stops the
+    upgrade with the reason in the ten languages and leaves the maker's
+    package installed.
+  * /usr/libexec/openlinkhub/maker-leftovers (run by the postinst): sets
+    aside the maker's unit and rules into /var/backups/openlinkhub when each
+    is byte for byte one of the forms its packages wrote (releases 0.4.1 to
+    0.9.7) and its program is gone; carries the settings once into
+    /var/lib/openlinkhub when ours has none there, or keeps the copy beside
+    ours with a Repair that takes it; enables and starts the service. A file
+    of the person's own at those names is left and kept as a notice; every
+    step that cannot finish is said and kept by sparky-stereo-problems
+    (Depends). /opt/OpenLinkHub is only read. Messages in ten languages
+    (debian/lang, built into journal catalogs).
+  * The service's guard is the maker's program in /opt, not the folder: the
+    folder stays with the person's files after a replacement.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 13 Dec 2026 00:05:00 -0300
+
 openlinkhub (0.9.4-2) unstable; urgency=medium
 
   * Built through Lean Code 0.1.30, whose Go adapter projects the program's own Go files (224 outside vendor/) as build inputs: 915,476 bytes of comments go (doc comments included; the cgo preamble of src/audio stays), every comment-only line stays an empty line, so no position moves, and go/scanner reads the same tokens, semicolons included, in the authored and the projected text. The language plan is now c and go; vendor/* is still preserved as authored. The program is byte for byte the same in .text, .rodata and .gopclntab; nothing in the installed files changes.

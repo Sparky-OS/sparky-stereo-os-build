@@ -2,14 +2,14 @@ Source: openlinkhub
 Section: utils
 Priority: optional
 Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
-Build-Depends: debhelper-compat (= 14), golang-go (>= 2:1.26~), pkgconf, libpipewire-0.3-dev, libudev-dev, python3
+Build-Depends: debhelper-compat (= 14), golang-go (>= 2:1.26~), pkgconf, libpipewire-0.3-dev, libudev-dev, python3, sparky-stereo-problems (>= 0.2.5)
 Standards-Version: 4.7.3
 Rules-Requires-Root: no
 Homepage: https://github.com/jurkovic-nikola/OpenLinkHub
 
 Package: openlinkhub
 Architecture: amd64
-Depends: ${shlibs:Depends}, ${misc:Depends}, systemd, udev
+Depends: ${shlibs:Depends}, ${misc:Depends}, systemd, udev, sparky-stereo-problems (>= 0.2.5)
 Description: Interface for Corsair iCUE LINK hubs, coolers, lighting nodes and power supplies
  OpenLinkHub reads and controls Corsair devices that have no Linux driver of
  their own, through a local web page (127.0.0.1:27003): fans, pumps,
@@ -21,8 +21,10 @@ Description: Interface for Corsair iCUE LINK hubs, coolers, lighting nodes and p
  /var/lib/openlinkhub and the page's files in /usr/share/openlinkhub, and
  upstream's udev rules are in place. It is built from the release's source with
  its Go modules vendored, not from upstream's prebuilt program, and installs
- nothing under /opt. A copy installed with upstream's own scripts
- (/opt/OpenLinkHub) is left as it is.
+ nothing under /opt. When it takes the place of the maker's own package
+ (same name), it carries the settings from /opt/OpenLinkHub once and sets aside
+ the unit and rules that package left in /etc; a copy the person installed
+ with the maker's own scripts, and a file of their own, are left as they are.
  .
  Sparky Stereo OS, Daniel Ramos's edition of SparkyLinux (by Pawel "pavroo"
  Pijanowski). Upstream: Nikola Jurkovic and the OpenLinkHub contributors.

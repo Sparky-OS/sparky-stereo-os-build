@@ -1,6 +1,7 @@
 #!/bin/sh
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
+# Last update 2026/12/13 (queue row 766)
 set -e
 #DEBHELPER#
 unit=OpenLinkHub.service
@@ -8,13 +9,19 @@ case "$1" in
 remove)
 	if [ -d /run/systemd/system ]; then systemctl --system daemon-reload >/dev/null || true; fi
 	if [ -d /run/udev ]; then udevadm control --reload-rules >/dev/null 2>&1 || true; fi ;;
+abort-install|abort-upgrade)
+	# the preinst's copy of the maker's settings, when this package did not take the maker's place after all: the maker's
+	# package and its files are still there, so the copy goes (the next attempt copies again)
+	if [ -f /opt/OpenLinkHub/OpenLinkHub ]; then rm -rf /var/lib/.openlinkhub-carry; fi ;;
 purge)
 	# the unit's enable records and the state this package made (profiles, config.json); the system user stays, as Debian policy has it
-	# (not where upstream's own install holds the unit's name: its enable records are its own)
-	if ! [ -d /opt/OpenLinkHub ] && ! [ -e /etc/systemd/system/$unit ]; then
+	# (not where the maker's own install or a unit of the person's holds the unit's name: its enable records are its own).
+	# What was set aside or kept in /var/backups/openlinkhub stays: it is the person's.
+	if ! [ -f /opt/OpenLinkHub/OpenLinkHub ] && ! [ -e /etc/systemd/system/$unit ]; then
 		deb-systemd-helper purge $unit >/dev/null || true
 		deb-systemd-helper unmask $unit >/dev/null || true
 	fi
-	rm -rf /var/lib/openlinkhub ;;
+	if command -v sparky-stereo-problems >/dev/null 2>&1; then sparky-stereo-problems clear --all openlinkhub >/dev/null 2>&1 || true; fi
+	rm -rf /var/lib/openlinkhub /var/lib/.openlinkhub-carry /var/lib/openlinkhub.carry~ ;;
 esac
 exit 0
