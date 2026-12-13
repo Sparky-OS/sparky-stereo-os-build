@@ -53,7 +53,7 @@ Origin: vendor
  
 --- /dev/null
 +++ b/coolercontrold/daemon/src/api/local.rs
-@@ -0,0 +1,374 @@
+@@ -0,0 +1,381 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +//! Short-lived local grants. Never put these in the persistent web session or token stores.
 +use super::{
@@ -242,7 +242,7 @@ Origin: vendor
 +}
 +
 +// Only matched router patterns, never raw paths. A new route requires review.
-+// File-backed sensors receive an additional check after typed deserialization.
++// Mixed routes receive additional checks after typed deserialization.
 +fn cooling(method: &str, route: &str) -> bool {
 +    matches!(
 +        (method, route),
@@ -321,6 +321,11 @@ Origin: vendor
 +            | ("POST", "/dashboards")
 +            | ("GET", "/devices/health")
 +            | ("GET", "/alerts")
++            | ("POST" | "PUT", "/alerts")
++            | ("DELETE", "/alerts/{alert_uid}")
++            | ("PUT", "/devices/{device_uid}/settings/{channel_name}/lcd")
++            | ("PATCH", "/settings")
++            | ("PUT", "/settings/devices/{device_uid}")
 +            | ("GET", "/calibrations/batch")
 +            | ("POST", "/calibrations/batch/start")
 +            | ("POST", "/calibrations/batch/cancel")
@@ -365,8 +370,10 @@ Origin: vendor
 +        ("GET", "/tokens"),
 +        ("POST", "/plugins/{plugin_id}/start"),
 +        ("GET", "/plugins"),
-+        ("PATCH", "/settings"),
-+        ("POST", "/alerts"),
++        (
++            "POST",
++            "/devices/{device_uid}/settings/{channel_name}/lcd/images",
++        ),
 +        ("POST", "/stress-test/cpu"),
 +        ("POST", "/amd-gpu-overdrive"),
 +        ("PUT", "/thinkpad-fan-control"),
@@ -589,6 +596,483 @@ Origin: vendor
      validate_custom_sensor(&custom_sensor)?;
      custom_sensor_handle
          .update(custom_sensor)
+--- a/coolercontrold/daemon/src/alerts.rs
++++ b/coolercontrold/daemon/src/alerts.rs
+@@ -730,6 +730,13 @@
+         cc_fs::write_string_atomic(&self.logs_file, json)
+             .await
+             .map_err(|err| anyhow!("Writing Alert Logs File - {err}"))
++    }
++
++    pub fn shuts_down(&self, uid: &UID) -> bool {
++        self.alerts
++            .borrow()
++            .get(uid)
++            .is_some_and(|a| a.shutdown_on_activation)
+     }
+ 
+     pub fn get_all(&self) -> (Vec<Alert>, Vec<AlertLog>) {
+--- a/coolercontrold/daemon/src/api/alerts.rs
++++ b/coolercontrold/daemon/src/api/alerts.rs
+@@ -31,32 +31,35 @@
+ 
+ pub async fn create(
+     State(AppState { alert_handle, .. }): State<AppState>,
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Json(alert_dto): Json<AlertDto>,
+ ) -> Result<(), CCError> {
+     validate_alert(&alert_dto)?;
+     alert_handle
+-        .create(Alert::from(alert_dto))
++        .create(Alert::from(alert_dto), local.is_some())
+         .await
+         .map_err(handle_error)
+ }
+ 
+ pub async fn update(
+     State(AppState { alert_handle, .. }): State<AppState>,
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Json(alert_dto): Json<AlertDto>,
+ ) -> Result<(), CCError> {
+     validate_alert(&alert_dto)?;
+     alert_handle
+-        .update(Alert::from(alert_dto))
++        .update(Alert::from(alert_dto), local.is_some())
+         .await
+         .map_err(handle_error)
+ }
+ 
+ pub async fn delete(
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Path(path): Path<AlertPath>,
+     State(AppState { alert_handle, .. }): State<AppState>,
+ ) -> Result<(), CCError> {
+     alert_handle
+-        .delete(path.alert_uid)
++        .delete(path.alert_uid, local.is_some())
+         .await
+         .map_err(handle_error)
+ }
+--- a/coolercontrold/daemon/src/api/actor/alert.rs
++++ b/coolercontrold/daemon/src/api/actor/alert.rs
+@@ -20,14 +20,17 @@
+         respond_to: oneshot::Sender<Result<(Vec<Alert>, Vec<AlertLog>)>>,
+     },
+     Create {
++        limited: bool,
+         alert: Alert,
+         respond_to: oneshot::Sender<Result<()>>,
+     },
+     Update {
++        limited: bool,
+         alert: Alert,
+         respond_to: oneshot::Sender<Result<()>>,
+     },
+     Delete {
++        limited: bool,
+         alert_uid: UID,
+         respond_to: oneshot::Sender<Result<()>>,
+     },
+@@ -60,20 +63,51 @@
+                 let result = self.alert_controller.get_all();
+                 respond_to.send(Ok(result)).unwrap();
+             }
+-            AlertMessage::Create { alert, respond_to } => {
+-                let result = self.alert_controller.create(alert).await;
+-                respond_to.send(result).unwrap();
+-            }
+-            AlertMessage::Update { alert, respond_to } => {
+-                let result = self.alert_controller.update(alert).await;
+-                respond_to.send(result).unwrap();
++            AlertMessage::Create {
++                alert,
++                limited,
++                respond_to,
++            } => {
++                let result = if limited
++                    && !ordinary_alert(
++                        self.alert_controller.shuts_down(&alert.uid),
++                        alert.shutdown_on_activation,
++                    ) {
++                    Err(crate::api::local::denied().into())
++                } else {
++                    self.alert_controller.create(alert).await
++                };
++                let _ = respond_to.send(result);
++            }
++            AlertMessage::Update {
++                alert,
++                limited,
++                respond_to,
++            } => {
++                let result = if limited
++                    && !ordinary_alert(
++                        self.alert_controller.shuts_down(&alert.uid),
++                        alert.shutdown_on_activation,
++                    ) {
++                    Err(crate::api::local::denied().into())
++                } else {
++                    self.alert_controller.update(alert).await
++                };
++                let _ = respond_to.send(result);
+             }
+             AlertMessage::Delete {
++                limited,
+                 alert_uid,
+                 respond_to,
+             } => {
+-                let result = self.alert_controller.delete(alert_uid).await;
+-                respond_to.send(result).unwrap();
++                let result = if limited
++                    && !ordinary_alert(self.alert_controller.shuts_down(&alert_uid), false)
++                {
++                    Err(crate::api::local::denied().into())
++                } else {
++                    self.alert_controller.delete(alert_uid).await
++                };
++                let _ = respond_to.send(result);
+             }
+         }
+     }
+@@ -112,9 +146,10 @@
+         rx.await?
+     }
+ 
+-    pub async fn create(&self, alert: Alert) -> Result<()> {
++    pub async fn create(&self, alert: Alert, limited: bool) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = AlertMessage::Create {
++            limited,
+             alert,
+             respond_to: tx,
+         };
+@@ -122,9 +157,10 @@
+         rx.await?
+     }
+ 
+-    pub async fn update(&self, alert: Alert) -> Result<()> {
++    pub async fn update(&self, alert: Alert, limited: bool) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = AlertMessage::Update {
++            limited,
+             alert,
+             respond_to: tx,
+         };
+@@ -132,9 +168,10 @@
+         rx.await?
+     }
+ 
+-    pub async fn delete(&self, alert_uid: UID) -> Result<()> {
++    pub async fn delete(&self, alert_uid: UID, limited: bool) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = AlertMessage::Delete {
++            limited,
+             alert_uid,
+             respond_to: tx,
+         };
+@@ -172,3 +209,16 @@
+         }
+     }
+ }
++
++// Both checks run in the actor that serializes all three mutations.
++fn ordinary_alert(stored_shutdown: bool, requested_shutdown: bool) -> bool {
++    !stored_shutdown && !requested_shutdown
++}
++
++#[test]
++fn changing_or_removing_a_shutdown_requires_administration() {
++    assert!(ordinary_alert(false, false));
++    assert!(!ordinary_alert(false, true));
++    assert!(!ordinary_alert(true, false));
++    assert!(!ordinary_alert(true, true));
++}
+--- a/coolercontrold/daemon/src/api/devices.rs
++++ b/coolercontrold/daemon/src/api/devices.rs
+@@ -150,8 +150,12 @@
+     Path(path): Path<DeviceChannelPath>,
+     Query(lcd_update_query): Query<LcdUpdateQuery>,
+     State(AppState { device_handle, .. }): State<AppState>,
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Json(lcd_settings): Json<LcdSettings>,
+ ) -> Result<(), CCError> {
++    if local.is_some() && !path_free(&lcd_settings) {
++        return Err(super::local::denied());
++    }
+     let log_success = lcd_update_query.log.unwrap_or(true);
+     device_handle
+         .device_setting_lcd(
+@@ -913,3 +917,32 @@
+         assert!(required.contains(&serde_json::json!("brightness")).not());
+     }
+ }
++
++fn path_free(settings: &LcdSettings) -> bool {
++    use crate::setting::LcdModeKind::*;
++    match &settings.mode {
++        None | Temp { .. } | Liquid => true,
++        Image {
++            image_file_processed,
++        } => image_file_processed.is_none(),
++        Carousel { carousel } => carousel.as_ref().is_none_or(|c| c.images_path.is_none()),
++    }
++}
++
++#[test]
++fn local_lcd_checks_both_path_fields() {
++    let allowed = |value| path_free(&serde_json::from_value(value).unwrap());
++    use serde_json::json;
++    assert!(allowed(
++        json!({"mode":"liquid","brightness":65,"orientation":90})
++    ));
++    assert!(allowed(
++        json!({"mode":"carousel","carousel":{"interval":10}})
++    ));
++    assert!(!allowed(
++        json!({"mode":"image","image_file_processed":"file"})
++    ));
++    assert!(!allowed(
++        json!({"mode":"carousel","carousel":{"interval":10,"images_path":"dir"}})
++    ));
++}
+--- a/coolercontrold/daemon/src/api/settings.rs
++++ b/coolercontrold/daemon/src/api/settings.rs
+@@ -36,10 +36,10 @@
+ 
+ pub async fn update_cc(
+     State(AppState { setting_handle, .. }): State<AppState>,
+-    Json(cc_settings_request): Json<CoolerControlSettingsDto>,
++    Save(cc_settings_request, limited): Save<CoolerControlSettingsDto>,
+ ) -> Result<(), CCError> {
+     setting_handle
+-        .update_cc(cc_settings_request)
++        .update_cc(cc_settings_request, limited)
+         .await
+         .map_err(handle_error)
+ }
+@@ -68,10 +68,10 @@
+ pub async fn update_cc_device(
+     Path(path): Path<DevicePath>,
+     State(AppState { setting_handle, .. }): State<AppState>,
+-    Json(cc_device_settings_request): Json<CCDeviceSettingsUpdate>,
++    Save(cc_device_settings_request, limited): Save<CCDeviceSettingsUpdate>,
+ ) -> Result<(), CCError> {
+     setting_handle
+-        .update_cc_device(path.device_uid, cc_device_settings_request)
++        .update_cc_device(path.device_uid, cc_device_settings_request, limited)
+         .await
+         .map_err(handle_error)
+ }
+@@ -541,3 +541,34 @@
+         }
+     }
+ }
++
++// Full forms echo unchanged protected fields. Retain the submitted keys for local saves
++// so serde cannot silently discard an unreviewed field. The actor compares against the
++// current configuration in the same turn that commits the typed update.
++pub struct Save<T>(T, Option<serde_json::Value>);
++
++impl<T: JsonSchema> OperationInput for Save<T> {
++    fn operation_input(ctx: &mut GenContext, op: &mut Operation) {
++        Json::<T>::operation_input(ctx, op);
++    }
++}
++
++impl<S: Send + Sync, T: serde::de::DeserializeOwned> FromRequest<S> for Save<T> {
++    type Rejection = CCError;
++
++    async fn from_request(request: Request, state: &S) -> Result<Self, CCError> {
++        if request
++            .extensions()
++            .get::<super::local::Cooling>()
++            .is_none()
++        {
++            return Ok(Self(Json::<T>::from_request(request, state).await?.0, None));
++        }
++        let Json(body) = Json::<serde_json::Value>::from_request(request, state).await?;
++        if !body.is_object() {
++            return Err(super::local::denied());
++        }
++        let typed = serde_json::from_value(body.clone()).map_err(|_| super::local::denied())?;
++        Ok(Self(typed, Some(body)))
++    }
++}
+--- a/coolercontrold/daemon/src/api/actor/setting.rs
++++ b/coolercontrold/daemon/src/api/actor/setting.rs
+@@ -35,6 +35,7 @@
+         respond_to: oneshot::Sender<Result<CoolerControlSettings>>,
+     },
+     UpdateCC {
++        limited: Option<serde_json::Value>,
+         update: CoolerControlSettingsDto,
+         respond_to: oneshot::Sender<Result<()>>,
+     },
+@@ -50,6 +51,7 @@
+         respond_to: oneshot::Sender<Result<CoolerControlDeviceSettingsDto>>,
+     },
+     UpdateCCDevice {
++        limited: Option<serde_json::Value>,
+         device_uid: DeviceUID,
+         update: CCDeviceSettingsUpdate,
+         respond_to: oneshot::Sender<Result<()>>,
+@@ -213,9 +215,21 @@
+                 let result = self.config.get_settings();
+                 let _ = respond_to.send(result);
+             }
+-            SettingMessage::UpdateCC { update, respond_to } => {
++            SettingMessage::UpdateCC {
++                update,
++                limited,
++                respond_to,
++            } => {
+                 let result = async {
+                     let current_settings = self.config.get_settings()?;
++                    if let Some(body) = limited {
++                        let saved = serde_json::to_value(CoolerControlSettingsDto::from(
++                            current_settings.clone(),
++                        ))?;
++                        if !ordinary_settings(&body, &saved) {
++                            return Err(crate::api::local::denied().into());
++                        }
++                    }
+                     let settings_to_set = update.merge(current_settings);
+                     self.config.set_settings(&settings_to_set);
+                     self.config.save_config_file().await
+@@ -335,6 +349,7 @@
+                 let _ = respond_to.send(result);
+             }
+             SettingMessage::UpdateCCDevice {
++                limited,
+                 device_uid,
+                 update,
+                 respond_to,
+@@ -345,6 +360,11 @@
+                         .get_cc_settings_for_device(&device_uid)?
+                         .unwrap_or_default();
+                     let mut update = update.merged_onto(&current_settings.extensions);
++                    if let Some(body) = limited {
++                        if !ordinary_device(&body, &update, &current_settings) {
++                            return Err(crate::api::local::denied().into());
++                        }
++                    }
+                     // Detection memos: the daemon stamps the last-detected names.
+                     // Client-supplied values are ignored (write-deprecated); user
+                     // names live in overrides.toml.
+@@ -485,9 +505,14 @@
+         rx.await?
+     }
+ 
+-    pub async fn update_cc(&self, update: CoolerControlSettingsDto) -> Result<()> {
++    pub async fn update_cc(
++        &self,
++        update: CoolerControlSettingsDto,
++        limited: Option<serde_json::Value>,
++    ) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = SettingMessage::UpdateCC {
++            limited,
+             update,
+             respond_to: tx,
+         };
+@@ -531,9 +556,11 @@
+         &self,
+         device_uid: DeviceUID,
+         update: CCDeviceSettingsUpdate,
++        limited: Option<serde_json::Value>,
+     ) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = SettingMessage::UpdateCCDevice {
++            limited,
+             device_uid,
+             update,
+             respond_to: tx,
+@@ -1591,3 +1618,85 @@
+         });
+     }
+ }
++
++fn ordinary_settings(body: &serde_json::Value, saved: &serde_json::Value) -> bool {
++    body.as_object().is_some_and(|fields| {
++        fields.iter().all(|(key, value)| {
++            matches!(
++                key.as_str(),
++                "apply_on_boot" | "startup_delay" | "hide_duplicate_devices" | "poll_rate"
++            ) || (saved.get(key) == Some(value)
++                && matches!(
++                    key.as_str(),
++                    "no_init"
++                        | "thinkpad_full_speed"
++                        | "liquidctl_integration"
++                        | "compress"
++                        | "drivetemp_suspend"
++                        | "allow_unencrypted"
++                        | "protocol_header"
++                        | "sensors_auto_detect"
++                        | "device_listener_enabled"
++                        | "sensors_conf_enabled"
++                        | "tls_strict"
++                        | "tls_fingerprint"
++                        | "debug_logging"
++                ))
++        })
++    })
++}
++
++fn ordinary_device(
++    body: &serde_json::Value,
++    update: &CCDeviceSettings,
++    saved: &CCDeviceSettings,
++) -> bool {
++    let only = |v: &serde_json::Value, keys: &[&str]| {
++        v.as_object()
++            .is_some_and(|m| m.keys().all(|k| keys.contains(&k.as_str())))
++    };
++    only(body, &["uid", "name", "disable", "extensions", "channel_settings"])
++        && body.get("extensions").is_none_or(|ext| only(ext, &["direct_access","delay_millis","per_thread_freq"]))
++        && update.extensions.direct_access == saved.extensions.direct_access
++        && update.extensions.delay_millis == saved.extensions.delay_millis
++        && update.extensions.per_thread_freq == saved.extensions.per_thread_freq
++        && body["channel_settings"].as_object().is_some_and(|channels| channels.values().all(|c| {
++            only(c, &["label","disabled","extension"]) && c.get("extension").is_none_or(|ext|
++                ext.is_null() || only(ext, &["auto_hw_curve_enabled"]) || only(ext, &["hw_fan_curve_enabled"]))
++        }))
++        // PUT replaces the channel map. Check omissions as well as additions.
++        && update.channel_settings.keys().chain(saved.channel_settings.keys()).all(|name|
++            update.channel_settings.get(name).and_then(|c| c.extension.as_ref())
++                == saved.channel_settings.get(name).and_then(|c| c.extension.as_ref()))
++}
++
++#[test]
++fn local_settings_check_the_change_and_reject_unknown_keys() {
++    use serde_json::json;
++    let saved = json!({"tls_strict":true});
++    assert!(ordinary_settings(
++        &json!({"tls_strict":true,"poll_rate":2,"apply_on_boot":false}),
++        &saved
++    ));
++    for key in [
++        "tls_strict",
++        "allow_unencrypted",
++        "port",
++        "trusted_proxies",
++        "unknown",
++    ] {
++        assert!(!ordinary_settings(&json!({(key):false}), &saved));
++    }
++    let saved = CCDeviceSettings::default();
++    let mut update = saved.clone();
++    update.disable = true;
++    let body = json!({"disable":true,"channel_settings":{}});
++    assert!(ordinary_device(&body, &update, &saved));
++    assert!(!ordinary_device(
++        &json!({"channel_settings":{},"other":0}),
++        &update,
++        &saved
++    ));
++    update.extensions.direct_access = true;
++    assert!(!ordinary_device(&body, &update, &saved));
++}
 --- a/coolercontrold/daemon/src/auth/admin.rs
 +++ b/coolercontrold/daemon/src/auth/admin.rs
 @@ -44,6 +44,9 @@
