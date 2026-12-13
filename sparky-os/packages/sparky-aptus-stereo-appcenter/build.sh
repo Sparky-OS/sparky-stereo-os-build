@@ -5,7 +5,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:?Set OUT}
 SOURCE=${APTUS_SOURCE:-$HERE/../../sparky-aptus-stereo-appcenter}
-VERSION=0.1.21+lc1
+VERSION=0.1.23+lc1
 PACKAGE=sparky-aptus-stereo-appcenter
 mkdir -p "$OUT"
 WORK=$(mktemp -d "$OUT/.aptus-stereo.XXXXXX")
@@ -17,6 +17,14 @@ install -m755 "$WORK/source/appcenter" "$D/usr/lib/$PACKAGE/appcenter"
 install -m755 "$WORK/source/handler" "$D/usr/lib/$PACKAGE/handler"
 install -m644 "$WORK/source/ATTRIBUTIONS.md" "$D/usr/lib/$PACKAGE/ATTRIBUTIONS.md"
 install -m644 "$WORK/source/catalogue.py" "$WORK/source/catalogue.json" "$D/usr/lib/$PACKAGE/"
+python3 -BI - "$WORK/source" "$D/usr/share/sparky/$PACKAGE/downloads" <<'PYTHON'
+import json, sys
+from pathlib import Path
+source, destination = map(Path, sys.argv[1:])
+sys.path.insert(0, str(source))
+from catalogue import download_records
+download_records(json.loads((source / 'catalogue.json').read_text()), destination)
+PYTHON
 install -Dm755 "$WORK/source/actions/entry" "$D/usr/lib/$PACKAGE/actions/entry"
 install -m644 "$WORK/source/packageuri.py" "$D/usr/lib/$PACKAGE/packageuri.py"
 install -m644 "$WORK/source/packagepages.py" "$D/usr/lib/$PACKAGE/packagepages.py"

@@ -33,6 +33,8 @@ override_dh_auto_test:
 	true
 
 override_dh_auto_install:
+	install -d debian/spirula-studio/usr/share/spirula-studio/examples
+	tar -xJf debian/duck.tar.xz --no-same-owner -C debian/spirula-studio/usr/share/spirula-studio/examples
 	install -Dm755 build_vulkan/spirula debian/spirula-studio/usr/lib/spirula-studio/vulkan/spirula
 	install -Dm755 build_cuda/spirula debian/spirula-studio-cuda/usr/lib/spirula-studio/cuda/spirula
 	install -Dm755 debian/launch.py debian/spirula-studio/usr/bin/spirula-studio
