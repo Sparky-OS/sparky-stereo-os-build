@@ -30,7 +30,7 @@ index e7f6a9f..121034b 100644
  Icon=io.github.dionatansimioni.kubik
  Categories=Qt;KDE;Settings;DesktopSettings;
 diff --git a/kubik/manager/Main.qml b/kubik/manager/Main.qml
-index 4258c78..8583710 100644
+index 4258c78..65172d3 100644
 --- a/kubik/manager/Main.qml
 +++ b/kubik/manager/Main.qml
 @@ -1,11 +1,4 @@
@@ -78,7 +78,7 @@ index 4258c78..8583710 100644
 +            status = stdout.trim();
 +            if (code !== 0) {
 +                failed = true;
-+                message = session("failed").replace("%1", stderr.trim() || code);
++                message = code === 2 ? stderr.trim() : session("failed").replace("%1", stderr.trim() || code);
 +            }
              if (!visible)
                  Qt.callLater(() => {
@@ -114,7 +114,7 @@ index 4258c78..8583710 100644
              failed = code !== 0;
              if (failed) {
 -                message = t("failed", code);
-+                message = session("failed").replace("%1", stderr.trim() || code);
++                message = code === 2 ? stderr.trim() : session("failed").replace("%1", stderr.trim() || code);
                  log("falhou (" + code + "): " + String(stderr).trim().split("\n").slice(-3).join(" | "));
              } else {
 -                message = action === "remove" ? t("done_remove") : action === "repair" ? t("done_repair") : action === "update" ? t("done_update", target) : t("done_install", target);

@@ -23,7 +23,7 @@ for p in "$here"/patches/*.patch; do
     cp "$p" debian/patches/
     basename "$p" >>debian/patches/series
 done
-python3 -m lean.debian_prepare "$PWD" 0.13.5-0+stereo3d1+lc1 --toolkit "$tree"
+python3 -m lean.debian_prepare "$PWD" 0.13.5-0+stereo3d2+lc1 --toolkit "$tree"
 python3 "$tree/repo/reproducible.py" normalize-tree "$SOURCE_DATE_EPOCH" "$PWD"
 dpkg-buildpackage -S -us -uc -sa -j4
 cd ..
