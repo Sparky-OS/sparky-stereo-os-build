@@ -1,6 +1,7 @@
 #!/bin/bash
 # build.sh TAG_ARCHIVE EMPTY_WORK_DIRECTORY
 set -euo pipefail
+: "${SPARKY_LC_ARCHIVE_CONFIG:?signed offline archive configuration required}" "${SPARKY_LC_SCRATCH:?link scratch required}"
 here=$(cd "$(dirname "$0")" && pwd)
 tree=$(cd "$here/../.." && pwd)
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL='Capitain_Jack@yahoo.com'

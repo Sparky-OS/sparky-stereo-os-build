@@ -49,3 +49,19 @@ Apply `patches/0002-translate-manager-shortcuts.patch` the same way as the first
 Run `node /path/to/check-texts.cjs` in the directory containing `src/manager` with Debian's esbuild on PATH.
 The check loads the compiled tables, formats all 38 manager messages and checks 19 shortcut labels for each language.
 It compares the action names and key sequences with the originals so translations cannot change the stored bindings.
+
+## Build the edition package
+
+Prepare the signed edition archive and the runtime dependency closure before disconnecting the builder.
+Use a file URI in `SPARKY_LC_ARCHIVE_CONFIG`, list the authenticated local dependency archives in `SPARKY_LC_SIBLINGS_FILE` and give the link gate a writable `SPARKY_LC_SCRATCH` outside the empty build directory.
+Supply the recipe date and image identity with `repo/build-provenance.sh`.
+Install the build dependencies in debian/control plus devscripts, bubblewrap, python3-yaml and node-acorn in the builder.
+Run `bash build.sh /path/to/tag.tar.gz /path/to/empty` without network access.
+The source package carries all three patches. Its binary build typechecks the application sources with Debian TypeScript, bundles them with Debian esbuild and compiles every tray catalogue with gettext.
+The manager links the edition Qt. CMake suppresses the AppImage search path.
+
+Open Kubik in the applications menu to choose the tiling style for the current account.
+The tray follows the session service. Its tiling control and Meta+Y pause the layout.
+The manager turns the whole style off and restores the previous shortcut assignments.
+On activation the account stores an undo job in its XDG state directory and an autostart entry.
+The job also handles removal during a session or at the next Plasma login, then removes itself.
