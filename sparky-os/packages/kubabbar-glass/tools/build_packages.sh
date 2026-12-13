@@ -128,9 +128,10 @@ control "$g" sparky-stereo-gtk "breeze-gtk-theme, dconf-cli, gtk2-engines-oxygen
 	"Sparky-Stereo-Oxygen's GTK 2 part is KDE's Oxygen engine (gtk2-engines-oxygen)." \
 	"sparky-stereo-gtk-sync picks the theme from the KDE colour scheme at login and whenever kdeglobals changes," \
 	"and keeps Kubabbar Glass 9's GTK scroll bars always visible, a person's own setting kept;" \
-	"kde-config-gtk-style keeps the colours in step. KDE's one-time update that writes the Breeze" \
-	"GTK theme at a new account's first login counts as done (/etc/xdg/kconf_updaterc), so the" \
-	"selected look's theme is the one GTK programs start with."
+	"kde-config-gtk-style keeps the colours in step." \
+	"KDE's one-time update that writes the Breeze GTK theme at a new account's" \
+	"first login counts as done (/etc/xdg/kconf_updaterc), so the selected" \
+	"look's theme is the one GTK programs start with."
 build "$g" sparky-stereo-gtk "$version"
 fi
 
