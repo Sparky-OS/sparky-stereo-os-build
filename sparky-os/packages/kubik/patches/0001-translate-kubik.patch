@@ -1,0 +1,1600 @@
+diff --git a/assets/io.github.dionatansimioni.kubik.desktop b/assets/io.github.dionatansimioni.kubik.desktop
+index 41f18b8..e7f6a9f 100644
+--- a/assets/io.github.dionatansimioni.kubik.desktop
++++ b/assets/io.github.dionatansimioni.kubik.desktop
+@@ -3,8 +3,24 @@ Type=Application
+ Name=Kubik
+ GenericName=Window Tiling
+ GenericName[pt_BR]=Tiling de janelas
++GenericName[pl]=Kafelkowanie okien
++GenericName[fr]=Mosaïque de fenêtres
++GenericName[de]=Fenster-Tiling
++GenericName[es]=Mosaico de ventanas
++GenericName[ja]=ウィンドウのタイル化
++GenericName[ko]=창 타일링
++GenericName[zh_CN]=窗口平铺
++GenericName[zh_TW]=視窗鋪排
+ Comment=Install, update or remove Kubik, the auto-tiling for KDE Plasma
+ Comment[pt_BR]=Instala, atualiza ou remove o Kubik, o auto-tiling do KDE Plasma
++Comment[pl]=Zainstaluj, zaktualizuj lub usuń Kubik, automatyczne kafelkowanie dla KDE Plasma
++Comment[fr]=Installer, mettre à jour ou supprimer Kubik, la mosaïque automatique pour KDE Plasma
++Comment[de]=Kubik installieren, aktualisieren oder entfernen, das automatische Tiling für KDE Plasma
++Comment[es]=Instalar, actualizar o eliminar Kubik, el mosaico automático para KDE Plasma
++Comment[ja]=KDE Plasma 向け自動タイル化ツール Kubik のインストール、アップデート、削除
++Comment[ko]=KDE Plasma용 자동 타일링 Kubik 설치, 업데이트 또는 제거
++Comment[zh_CN]=安装、更新或删除 KDE Plasma 自动平铺工具 Kubik
++Comment[zh_TW]=安裝、更新或移除 KDE Plasma 自動鋪排工具 Kubik
+ Exec=kubik-manager
+ Icon=io.github.dionatansimioni.kubik
+ Categories=Qt;KDE;Settings;DesktopSettings;
+diff --git a/kubik/effect/metadata.json b/kubik/effect/metadata.json
+index 081f5e0..489da79 100644
+--- a/kubik/effect/metadata.json
++++ b/kubik/effect/metadata.json
+@@ -4,8 +4,24 @@
+         "Id": "kubikanimations",
+         "Name": "Kubik animations",
+         "Name[pt_BR]": "Kubik: animações",
++        "Name[pl]": "Animacje Kubik",
++        "Name[fr]": "Animations de Kubik",
++        "Name[de]": "Kubik-Animationen",
++        "Name[es]": "Animaciones de Kubik",
++        "Name[ja]": "Kubik アニメーション",
++        "Name[ko]": "Kubik 애니메이션",
++        "Name[zh_CN]": "Kubik 动画",
++        "Name[zh_TW]": "Kubik 動畫",
+         "Description": "Animates windows sliding and resizing when Kubik rearranges the layout.",
+         "Description[pt_BR]": "Anima as janelas deslizando e redimensionando quando o kubik reorganiza o layout.",
++        "Description[pl]": "Animuje przesuwanie i zmienianie rozmiaru okien, gdy Kubik reorganizuje układ.",
++        "Description[fr]": "Anime le glissement et le redimensionnement des fenêtres lorsque Kubik réorganise la disposition.",
++        "Description[de]": "Animiert das Verschieben und die Größenänderung von Fenstern, wenn Kubik das Layout neu anordnet.",
++        "Description[es]": "Anima el deslizamiento y el cambio de tamaño de las ventanas cuando Kubik reorganiza la disposición.",
++        "Description[ja]": "Kubik がレイアウトを再配置するときにウィンドウのスライドとリサイズをアニメーション表示します。",
++        "Description[ko]": "Kubik이 레이아웃을 재배치할 때 창 슬라이드 및 크기 조정을 애니메이션으로 표시",
++        "Description[zh_CN]": "在 Kubik 重新排列布局时显示窗口滑动和调整大小的动画。",
++        "Description[zh_TW]": "在 Kubik 重新排列佈局時顯示視窗滑動與調整大小的動畫。",
+         "Category": "Window Management",
+         "Icon": "io.github.dionatansimioni.kubik",
+         "Version": "0.13.5",
+diff --git a/kubik/package/metadata.json b/kubik/package/metadata.json
+index 4ffe7de..328e4e1 100644
+--- a/kubik/package/metadata.json
++++ b/kubik/package/metadata.json
+@@ -4,6 +4,14 @@
+         "Name": "Kubik",
+         "Description": "Pop!_Shell-style auto-tiling for KDE Plasma 6: BSP layout, drag-and-drop rearranging, tabs, keyboard navigation.",
+         "Description[pt_BR]": "Auto-tiling de janelas no estilo Pop!_Shell: layout BSP, reorganizar arrastando, abas e teclado.",
++        "Description[pl]": "Automatyczne kafelkowanie okien w stylu Pop!_Shell dla KDE Plasma 6: układ BSP, reorganizacja przeciąganiem, karty i nawigacja klawiaturą.",
++        "Description[fr]": "Mosaïque automatique de fenêtres dans le style de Pop!_Shell pour KDE Plasma 6 : disposition BSP, réarrangement par glisser-déposer, onglets et navigation au clavier.",
++        "Description[de]": "Automatisches Tiling von Fenstern im Stil von Pop!_Shell für KDE Plasma 6: BSP-Layout, Neuanordnung per Drag-and-Drop, Reiter und Tastaturnavigation.",
++        "Description[es]": "Mosaico automático de ventanas al estilo de Pop!_Shell para KDE Plasma 6: disposición BSP, reorganización mediante arrastrar y soltar, pestañas y navegación por teclado.",
++        "Description[ja]": "Pop!_Shell スタイルの KDE Plasma 6 向け自動ウィンドウタイル化: BSP レイアウト、ドラッグ＆ドロップによる再配置、タブ、キーボード操作。",
++        "Description[ko]": "KDE Plasma 6용 Pop!_Shell 스타일 자동 창 타일링: BSP 레이아웃, 드래그 앤 드롭 재배치, 탭, 키보드 탐색",
++        "Description[zh_CN]": "适用于 KDE Plasma 6 的 Pop!_Shell 风格自动窗口平铺：BSP 布局、拖放重新排列、标签页和键盘导航。",
++        "Description[zh_TW]": "適用於 KDE Plasma 6 的 Pop!_Shell 風格自動視窗鋪排：BSP 佈局、拖放重新排列、分頁及鍵盤導覽。",
+         "Icon": "io.github.dionatansimioni.kubik",
+         "Version": "0.13.5",
+         "License": "GPL-3.0-or-later",
+diff --git a/kubik/tray/metadata.json b/kubik/tray/metadata.json
+index 1cbdafb..0349444 100644
+--- a/kubik/tray/metadata.json
++++ b/kubik/tray/metadata.json
+@@ -4,6 +4,14 @@
+         "Name": "Kubik",
+         "Description": "Controls Kubik's auto-tiling: on/off, gaps, border, exceptions and animation.",
+         "Description[pt_BR]": "Controla o auto-tiling do Kubik: liga/desliga, gaps, borda, exceções e animação.",
++        "Description[pl]": "Steruje automatycznym kafelkowaniem Kubik: włącz/wyłącz, odstępy, obramowanie, wyjątki i animacja.",
++        "Description[fr]": "Contrôle la mosaïque automatique de Kubik : activation/désactivation, écarts, bordure, exceptions et animation.",
++        "Description[de]": "Steuert Kubiks automatisches Tiling: Ein/Aus, Abstände, Rahmen, Ausnahmen und Animation.",
++        "Description[es]": "Controla el mosaico automático de Kubik: encendido/apagado, espacios, borde, excepciones y animación.",
++        "Description[ja]": "Kubik の自動タイル化を制御: オン/オフ、間隔、枠線、除外、アニメーション。",
++        "Description[ko]": "Kubik의 자동 타일링 제어: 켜기/끄기, 간격, 테두리, 예외 및 애니메이션",
++        "Description[zh_CN]": "控制 Kubik 的自动平铺：开启/关闭、间距、边框、排除项和动画。",
++        "Description[zh_TW]": "控制 Kubik 的自動鋪排：開啟/關閉、間距、邊框、例外與動畫。",
+         "Icon": "io.github.dionatansimioni.kubik",
+         "Category": "Windows and Tasks",
+         "Version": "0.13.5",
+diff --git a/kubik/tray/po/de.po b/kubik/tray/po/de.po
+new file mode 100644
+index 0000000..99b2179
+--- /dev/null
++++ b/kubik/tray/po/de.po
+@@ -0,0 +1,182 @@
++# Übersetzung des Kubik-Systemabschnittsymbols ins Deutsche.
++# Die Quelltexte (msgid) sind auf Englisch, im QML (i18n) und in
++# src/tray/logic.ts (CURVE_CHOICES). Beim Kompilieren durch tools/msgfmt.mjs erstellt.
++msgid ""
++msgstr ""
++"Content-Type: text/plain; charset=UTF-8\n"
++"Language: de\n"
++"Plural-Forms: nplurals=2; plural=(n != 1);\n"
++
++msgid "General"
++msgstr "Allgemein"
++
++msgid "Exceptions"
++msgstr "Ausnahmen"
++
++msgid "Animation"
++msgstr "Animation"
++
++msgid "Check the apps that should always float, outside the tiling."
++msgstr "Anwendungen markieren, die immer schwebend sein sollen, außerhalb des Tilings."
++
++msgid "Class of an app that is not open (e.g. steam)"
++msgstr "Klasse einer nicht geöffneten Anwendung (z. B. steam)"
++
++msgid "Add"
++msgstr "Hinzufügen"
++
++msgid "not open"
++msgstr "nicht geöffnet"
++
++msgid "Always floating (built-in): %1. Also dialogs, fixed-size windows and windows on some desktops."
++msgstr "Immer schwebend (integriert): %1. Ebenso Dialoge, Fenster mit fester Größe und Fenster auf bestimmten Arbeitsflächen."
++
++msgid "Tiling on"
++msgstr "Tiling an"
++
++msgid "Tiling"
++msgstr "Tiling"
++
++msgid "Gaps"
++msgstr "Abstände"
++
++msgid "px"
++msgstr "px"
++
++msgid "Border"
++msgstr "Rahmen"
++
++msgid "Tile windows on these screens"
++msgstr "Fenster auf diesen Bildschirmen kacheln"
++
++msgid "Configure…"
++msgstr "Einrichten …"
++
++msgid "Duration:"
++msgstr "Dauer:"
++
++msgid "no animation"
++msgstr "keine Animation"
++
++msgid "%1 ms"
++msgstr "%1 ms"
++
++msgid "Curve:"
++msgstr "Kurve:"
++
++msgid "Preview:"
++msgstr "Vorschau:"
++
++msgid "Applies to windows being rearranged and to the fades of the border, the drop preview and the tabs. Plasma's global animation speed also applies."
++msgstr "Gilt für neu angeordnete Fenster sowie für das Ein- und Ausblenden von Rahmen, Ablegevorschau und Reitern. Die globale Animationsgeschwindigkeit von Plasma gilt ebenfalls."
++
++msgid "Tiling:"
++msgstr "Tiling:"
++
++msgid "On (shortcut: Meta+Y)"
++msgstr "Aktiviert (Kurzbefehl: Meta+Y)"
++
++msgid "Gaps between windows:"
++msgstr "Abstände zwischen Fenstern:"
++
++msgid "%1 px"
++msgstr "%1 px"
++
++msgid "Gaps at the screen edges:"
++msgstr "Abstände an den Bildschirmrändern:"
++
++msgid "Highlight border:"
++msgstr "Hervorhebungsrahmen:"
++
++msgid "Around the focused window (system accent color)"
++msgstr "Um das aktive Fenster (System-Akzentfarbe)"
++
++msgid "Border width:"
++msgstr "Rahmenbreite:"
++
++msgid "Smooth"
++msgstr "Sanft"
++
++msgid "Linear"
++msgstr "Linear"
++
++msgid "Strong ease-out"
++msgstr "Starkes Abbremsen"
++
++msgid "Bounce"
++msgstr "Federnd"
++
++msgid "Tiling off (Meta+Y turns it on)"
++msgstr "Tiling aus (Meta+Y schaltet es ein)"
++
++msgid "Tiling on · gaps %1 px · border %2"
++msgstr "Tiling an · Abstände %1 px · Rahmen %2"
++
++msgid "off"
++msgstr "aus"
++
++msgid "Updates:"
++msgstr "Aktualisierungen:"
++
++msgid "Check GitHub for new versions"
++msgstr "Auf GitHub nach neuen Versionen suchen"
++
++msgid "New version %1 available"
++msgstr "Neue Version %1 verfügbar"
++
++msgid "Animations start after you log out and back in."
++msgstr "Die Animationen starten nach dem Ab- und erneuten Anmelden."
++
++msgid "The tiling script is not running. Turn it on in System Settings › Window Management › KWin Scripts."
++msgstr "Das Tiling-Skript läuft nicht. In den Systemeinstellungen › Fensterverwaltung › KWin-Skripte aktivieren."
++
++msgid "Updating to %1…"
++msgstr "Aktualisierung auf %1 …"
++
++msgid "Updated to %1."
++msgstr "Auf %1 aktualisiert."
++
++msgid "Something went wrong. Check your internet connection and try again."
++msgstr "Etwas ist schiefgelaufen. Die Internetverbindung überprüfen und erneut versuchen."
++
++msgid "Version %1"
++msgstr "Version %1"
++
++msgid "Update"
++msgstr "Aktualisieren"
++
++msgid "Tiling Shortcuts"
++msgstr "Tiling-Kurzbefehle"
++
++msgid "Global shortcuts for Kubik's actions. They are also in System Settings › Keyboard › Shortcuts › KWin."
++msgstr "Globale Kurzbefehle für die Aktionen von Kubik. Sie befinden sich auch in den Systemeinstellungen › Tastatur › Kurzbefehle › KWin."
++
++msgid "Some keys were not saved because another shortcut already uses them: %1"
++msgstr "Einige Tastenkombinationen wurden nicht gespeichert, da sie bereits von einem anderen Kurzbefehl verwendet werden: %1"
++
++msgid "Reset to default (%1)"
++msgstr "Auf Standardwert zurücksetzen (%1)"
++
++msgid "none"
++msgstr "keine"
++
++msgid "Restore all defaults"
++msgstr "Alle Standardwerte wiederherstellen"
++
++msgid "Kubik can't talk to KWin: a D-Bus tool is missing. Install it with: %1"
++msgstr "Kubik kann nicht mit KWin kommunizieren: Ein D-Bus-Werkzeug fehlt. Installieren mit: %1"
++
++msgid "Can't check for new versions: a download tool is missing. Install it with: %1"
++msgstr "Suche nach neuen Versionen nicht möglich: Ein Download-Werkzeug fehlt. Installieren mit: %1"
++
++msgid "Shortcuts can't be read or changed: a D-Bus tool is missing. Install it with: %1"
++msgstr "Kurzbefehle können nicht gelesen oder geändert werden: Ein D-Bus-Werkzeug fehlt. Installieren mit: %1"
++
++msgid "To finish updating Kubik, restart the panel (it disappears for 2 or 3 seconds) or log out and back in."
++msgstr "Um die Aktualisierung von Kubik abzuschließen, die Kontrollleiste neu starten (sie verschwindet für 2 bis 3 Sekunden) oder ab- und wieder anmelden."
++
++msgid "Restart panel"
++msgstr "Kontrollleiste neu starten"
++
++msgid "Log out"
++msgstr "Abmelden"
+diff --git a/kubik/tray/po/es.po b/kubik/tray/po/es.po
+new file mode 100644
+index 0000000..2613c3f
+--- /dev/null
++++ b/kubik/tray/po/es.po
+@@ -0,0 +1,182 @@
++# Traducción del icono de la bandeja del sistema de Kubik al español.
++# Los textos fuente (msgid) están en inglés, en QML (i18n) y en
++# src/tray/logic.ts (CURVE_CHOICES). Compilado en la compilación mediante tools/msgfmt.mjs.
++msgid ""
++msgstr ""
++"Content-Type: text/plain; charset=UTF-8\n"
++"Language: es\n"
++"Plural-Forms: nplurals=2; plural=(n != 1);\n"
++
++msgid "General"
++msgstr "General"
++
++msgid "Exceptions"
++msgstr "Excepciones"
++
++msgid "Animation"
++msgstr "Animación"
++
++msgid "Check the apps that should always float, outside the tiling."
++msgstr "Marcar las aplicaciones que siempre deben ser flotantes, fuera del mosaico."
++
++msgid "Class of an app that is not open (e.g. steam)"
++msgstr "Clase de una aplicación que no está abierta (ej.: steam)"
++
++msgid "Add"
++msgstr "Añadir"
++
++msgid "not open"
++msgstr "no abierta"
++
++msgid "Always floating (built-in): %1. Also dialogs, fixed-size windows and windows on some desktops."
++msgstr "Siempre flotantes (integradas): %1. También cuadros de diálogo, ventanas de tamaño fijo y ventanas de algunos escritorios."
++
++msgid "Tiling on"
++msgstr "Mosaico activado"
++
++msgid "Tiling"
++msgstr "Mosaico"
++
++msgid "Gaps"
++msgstr "Espacio"
++
++msgid "px"
++msgstr "px"
++
++msgid "Border"
++msgstr "Borde"
++
++msgid "Tile windows on these screens"
++msgstr "Disponer en mosaico las ventanas de estas pantallas"
++
++msgid "Configure…"
++msgstr "Configurar…"
++
++msgid "Duration:"
++msgstr "Duración:"
++
++msgid "no animation"
++msgstr "sin animación"
++
++msgid "%1 ms"
++msgstr "%1 ms"
++
++msgid "Curve:"
++msgstr "Curva:"
++
++msgid "Preview:"
++msgstr "Vista previa:"
++
++msgid "Applies to windows being rearranged and to the fades of the border, the drop preview and the tabs. Plasma's global animation speed also applies."
++msgstr "Se aplica a las ventanas que se reorganizan y al desvanecimiento del borde, la vista previa de soltar y las pestañas. También se aplica la velocidad global de animación de Plasma."
++
++msgid "Tiling:"
++msgstr "Mosaico:"
++
++msgid "On (shortcut: Meta+Y)"
++msgstr "Activado (atajo: Meta+Y)"
++
++msgid "Gaps between windows:"
++msgstr "Espacio entre ventanas:"
++
++msgid "%1 px"
++msgstr "%1 px"
++
++msgid "Gaps at the screen edges:"
++msgstr "Espacio en los bordes de la pantalla:"
++
++msgid "Highlight border:"
++msgstr "Borde de resaltado:"
++
++msgid "Around the focused window (system accent color)"
++msgstr "Alrededor de la ventana con el foco (color de acento del sistema)"
++
++msgid "Border width:"
++msgstr "Grosor del borde:"
++
++msgid "Smooth"
++msgstr "Suave"
++
++msgid "Linear"
++msgstr "Lineal"
++
++msgid "Strong ease-out"
++msgstr "Desaceleración fuerte"
++
++msgid "Bounce"
++msgstr "Rebote"
++
++msgid "Tiling off (Meta+Y turns it on)"
++msgstr "Mosaico desactivado (Meta+Y lo activa)"
++
++msgid "Tiling on · gaps %1 px · border %2"
++msgstr "Mosaico activado · espacio %1 px · borde %2"
++
++msgid "off"
++msgstr "desactivado"
++
++msgid "Updates:"
++msgstr "Actualizaciones:"
++
++msgid "Check GitHub for new versions"
++msgstr "Buscar nuevas versiones en GitHub"
++
++msgid "New version %1 available"
++msgstr "Nueva versión %1 disponible"
++
++msgid "Animations start after you log out and back in."
++msgstr "Las animaciones comenzarán después de cerrar la sesión y volver a entrar."
++
++msgid "The tiling script is not running. Turn it on in System Settings › Window Management › KWin Scripts."
++msgstr "El script de mosaico no se está ejecutando. Actívelo en Preferencias del sistema › Gestión de ventanas › Guiones de KWin."
++
++msgid "Updating to %1…"
++msgstr "Actualizando a %1…"
++
++msgid "Updated to %1."
++msgstr "Actualizado a %1."
++
++msgid "Something went wrong. Check your internet connection and try again."
++msgstr "Algo ha ido mal. Compruebe la conexión a Internet y vuelva a intentarlo."
++
++msgid "Version %1"
++msgstr "Versión %1"
++
++msgid "Update"
++msgstr "Actualizar"
++
++msgid "Tiling Shortcuts"
++msgstr "Atajos de teclado de mosaico"
++
++msgid "Global shortcuts for Kubik's actions. They are also in System Settings › Keyboard › Shortcuts › KWin."
++msgstr "Atajos globales para las acciones de Kubik. También se encuentran en Preferencias del sistema › Teclado › Atajos de teclado › KWin."
++
++msgid "Some keys were not saved because another shortcut already uses them: %1"
++msgstr "Algunas teclas no se han guardado porque otro atajo ya las está usando: %1"
++
++msgid "Reset to default (%1)"
++msgstr "Restablecer al valor por omisión (%1)"
++
++msgid "none"
++msgstr "ninguno"
++
++msgid "Restore all defaults"
++msgstr "Restaurar todos los valores por omisión"
++
++msgid "Kubik can't talk to KWin: a D-Bus tool is missing. Install it with: %1"
++msgstr "Kubik no puede comunicarse con KWin: falta una herramienta de D-Bus. Instálela con: %1"
++
++msgid "Can't check for new versions: a download tool is missing. Install it with: %1"
++msgstr "No se pueden buscar nuevas versiones: falta una herramienta de descarga. Instálela con: %1"
++
++msgid "Shortcuts can't be read or changed: a D-Bus tool is missing. Install it with: %1"
++msgstr "No se pueden leer ni cambiar los atajos: falta una herramienta de D-Bus. Instálela con: %1"
++
++msgid "To finish updating Kubik, restart the panel (it disappears for 2 or 3 seconds) or log out and back in."
++msgstr "Para terminar de actualizar Kubik, reinicie el panel (desaparecerá durante 2 o 3 segundos) o cierre la sesión y vuelva a entrar."
++
++msgid "Restart panel"
++msgstr "Reiniciar panel"
++
++msgid "Log out"
++msgstr "Cerrar sesión"
+diff --git a/kubik/tray/po/fr.po b/kubik/tray/po/fr.po
+new file mode 100644
+index 0000000..3445ee3
+--- /dev/null
++++ b/kubik/tray/po/fr.po
+@@ -0,0 +1,182 @@
++# Traduction de l'icône de la boîte à miniatures de Kubik en français.
++# Les textes sources (msgid) sont en anglais, dans QML (i18n) et dans
++# src/tray/logic.ts (CURVE_CHOICES). Compilé lors de la compilation par tools/msgfmt.mjs.
++msgid ""
++msgstr ""
++"Content-Type: text/plain; charset=UTF-8\n"
++"Language: fr\n"
++"Plural-Forms: nplurals=2; plural=(n > 1);\n"
++
++msgid "General"
++msgstr "Général"
++
++msgid "Exceptions"
++msgstr "Exceptions"
++
++msgid "Animation"
++msgstr "Animation"
++
++msgid "Check the apps that should always float, outside the tiling."
++msgstr "Cocher les applications qui doivent toujours être flottantes, en dehors de la mosaïque."
++
++msgid "Class of an app that is not open (e.g. steam)"
++msgstr "Classe d'une application non ouverte (ex. : steam)"
++
++msgid "Add"
++msgstr "Ajouter"
++
++msgid "not open"
++msgstr "non ouverte"
++
++msgid "Always floating (built-in): %1. Also dialogs, fixed-size windows and windows on some desktops."
++msgstr "Toujours flottantes (intégrées) : %1. Également les boîtes de dialogue, fenêtres de taille fixe et fenêtres sur certains bureaux."
++
++msgid "Tiling on"
++msgstr "Mosaïque activée"
++
++msgid "Tiling"
++msgstr "Mosaïque"
++
++msgid "Gaps"
++msgstr "Écarts"
++
++msgid "px"
++msgstr "px"
++
++msgid "Border"
++msgstr "Bordure"
++
++msgid "Tile windows on these screens"
++msgstr "Organiser en mosaïque les fenêtres de ces écrans"
++
++msgid "Configure…"
++msgstr "Configurer..."
++
++msgid "Duration:"
++msgstr "Durée :"
++
++msgid "no animation"
++msgstr "sans animation"
++
++msgid "%1 ms"
++msgstr "%1 ms"
++
++msgid "Curve:"
++msgstr "Courbe :"
++
++msgid "Preview:"
++msgstr "Aperçu :"
++
++msgid "Applies to windows being rearranged and to the fades of the border, the drop preview and the tabs. Plasma's global animation speed also applies."
++msgstr "S'applique aux fenêtres lors du réarrangement et aux fondus de la bordure, de l'aperçu de dépôt et des onglets. La vitesse d'animation globale de Plasma s'applique également."
++
++msgid "Tiling:"
++msgstr "Mosaïque :"
++
++msgid "On (shortcut: Meta+Y)"
++msgstr "Activé (raccourci : Meta+Y)"
++
++msgid "Gaps between windows:"
++msgstr "Écarts entre les fenêtres :"
++
++msgid "%1 px"
++msgstr "%1 px"
++
++msgid "Gaps at the screen edges:"
++msgstr "Écarts aux bords de l'écran :"
++
++msgid "Highlight border:"
++msgstr "Bordure de mise en valeur :"
++
++msgid "Around the focused window (system accent color)"
++msgstr "Autour de la fenêtre active (couleur d'accentuation du système)"
++
++msgid "Border width:"
++msgstr "Largeur de la bordure :"
++
++msgid "Smooth"
++msgstr "Fluide"
++
++msgid "Linear"
++msgstr "Linéaire"
++
++msgid "Strong ease-out"
++msgstr "Ralentissement fort"
++
++msgid "Bounce"
++msgstr "Rebond"
++
++msgid "Tiling off (Meta+Y turns it on)"
++msgstr "Mosaïque désactivée (Meta+Y l'active)"
++
++msgid "Tiling on · gaps %1 px · border %2"
++msgstr "Mosaïque activée · écarts %1 px · bordure %2"
++
++msgid "off"
++msgstr "désactivée"
++
++msgid "Updates:"
++msgstr "Mises à jour :"
++
++msgid "Check GitHub for new versions"
++msgstr "Vérifier la disponibilité de nouvelles versions sur GitHub"
++
++msgid "New version %1 available"
++msgstr "Nouvelle version %1 disponible"
++
++msgid "Animations start after you log out and back in."
++msgstr "Les animations débutent après s'être déconnecté puis reconnecté."
++
++msgid "The tiling script is not running. Turn it on in System Settings › Window Management › KWin Scripts."
++msgstr "Le script de mosaïque n'est pas en cours d'exécution. L'activer dans Configuration du système › Gestion des fenêtres › Scripts de KWin."
++
++msgid "Updating to %1…"
++msgstr "Mise à jour vers %1…"
++
++msgid "Updated to %1."
++msgstr "Mis à jour vers %1."
++
++msgid "Something went wrong. Check your internet connection and try again."
++msgstr "Un problème est survenu. Vérifier la connexion Internet et réessayer."
++
++msgid "Version %1"
++msgstr "Version %1"
++
++msgid "Update"
++msgstr "Mettre à jour"
++
++msgid "Tiling Shortcuts"
++msgstr "Raccourcis de la mosaïque"
++
++msgid "Global shortcuts for Kubik's actions. They are also in System Settings › Keyboard › Shortcuts › KWin."
++msgstr "Raccourcis globaux pour les actions de Kubik. Ils se trouvent également dans Configuration du système › Clavier › Raccourcis clavier › KWin."
++
++msgid "Some keys were not saved because another shortcut already uses them: %1"
++msgstr "Certaines touches n'ont pas été enregistrées car un autre raccourci les utilise déjà : %1"
++
++msgid "Reset to default (%1)"
++msgstr "Rétablir la valeur par défaut (%1)"
++
++msgid "none"
++msgstr "aucun"
++
++msgid "Restore all defaults"
++msgstr "Restaurer toutes les valeurs par défaut"
++
++msgid "Kubik can't talk to KWin: a D-Bus tool is missing. Install it with: %1"
++msgstr "Kubik ne peut pas communiquer avec KWin : un outil D-Bus est manquant. L'installer avec : %1"
++
++msgid "Can't check for new versions: a download tool is missing. Install it with: %1"
++msgstr "Impossible de chercher de nouvelles versions : un outil de téléchargement est manquant. L'installer avec : %1"
++
++msgid "Shortcuts can't be read or changed: a D-Bus tool is missing. Install it with: %1"
++msgstr "Impossible de lire ou de modifier les raccourcis : un outil D-Bus est manquant. L'installer avec : %1"
++
++msgid "To finish updating Kubik, restart the panel (it disappears for 2 or 3 seconds) or log out and back in."
++msgstr "Pour terminer la mise à jour de Kubik, redémarrer le panneau (il disparaît pendant 2 ou 3 secondes) ou se déconnecter puis se reconnecter."
++
++msgid "Restart panel"
++msgstr "Redémarrer le panneau"
++
++msgid "Log out"
++msgstr "Se déconnecter"
+diff --git a/kubik/tray/po/ja.po b/kubik/tray/po/ja.po
+new file mode 100644
+index 0000000..6e00380
+--- /dev/null
++++ b/kubik/tray/po/ja.po
+@@ -0,0 +1,182 @@
++# Kubik システムトレイアイコンの日本語訳。
++# ソーステキスト (msgid) は英語で、QML (i18n) および
++# src/tray/logic.ts (CURVE_CHOICES) にあります。ビルド時に tools/msgfmt.mjs でコンパイルされます。
++msgid ""
++msgstr ""
++"Content-Type: text/plain; charset=UTF-8\n"
++"Language: ja\n"
++"Plural-Forms: nplurals=1; plural=0;\n"
++
++msgid "General"
++msgstr "全般"
++
++msgid "Exceptions"
++msgstr "除外"
++
++msgid "Animation"
++msgstr "アニメーション"
++
++msgid "Check the apps that should always float, outside the tiling."
++msgstr "タイルの対象外として、常にフローティングにするアプリを選択します。"
++
++msgid "Class of an app that is not open (e.g. steam)"
++msgstr "開いていないアプリのクラス (例: steam)"
++
++msgid "Add"
++msgstr "追加"
++
++msgid "not open"
++msgstr "開いていません"
++
++msgid "Always floating (built-in): %1. Also dialogs, fixed-size windows and windows on some desktops."
++msgstr "常にフローティング (組み込み): %1。ダイアログ、固定サイズのウィンドウ、一部のデスクトップのウィンドウも含みます。"
++
++msgid "Tiling on"
++msgstr "タイル化 有効"
++
++msgid "Tiling"
++msgstr "タイル化"
++
++msgid "Gaps"
++msgstr "間隔"
++
++msgid "px"
++msgstr "px"
++
++msgid "Border"
++msgstr "枠線"
++
++msgid "Tile windows on these screens"
++msgstr "これらの画面のウィンドウをタイル化"
++
++msgid "Configure…"
++msgstr "設定..."
++
++msgid "Duration:"
++msgstr "長さ:"
++
++msgid "no animation"
++msgstr "アニメーションなし"
++
++msgid "%1 ms"
++msgstr "%1 ミリ秒"
++
++msgid "Curve:"
++msgstr "カーブ:"
++
++msgid "Preview:"
++msgstr "プレビュー:"
++
++msgid "Applies to windows being rearranged and to the fades of the border, the drop preview and the tabs. Plasma's global animation speed also applies."
++msgstr "ウィンドウの再配置、枠線のフェード、ドロッププレビュー、タブに適用されます。Plasma のグローバルなアニメーション速度も適用されます。"
++
++msgid "Tiling:"
++msgstr "タイル化:"
++
++msgid "On (shortcut: Meta+Y)"
++msgstr "有効 (ショートカット: Meta+Y)"
++
++msgid "Gaps between windows:"
++msgstr "ウィンドウ間の間隔:"
++
++msgid "%1 px"
++msgstr "%1 px"
++
++msgid "Gaps at the screen edges:"
++msgstr "画面端の間隔:"
++
++msgid "Highlight border:"
++msgstr "強調枠線:"
++
++msgid "Around the focused window (system accent color)"
++msgstr "フォーカスされたウィンドウの周囲 (システムのアクセントカラー)"
++
++msgid "Border width:"
++msgstr "枠線の太さ:"
++
++msgid "Smooth"
++msgstr "スムーズ"
++
++msgid "Linear"
++msgstr "リニア"
++
++msgid "Strong ease-out"
++msgstr "強いイーズアウト"
++
++msgid "Bounce"
++msgstr "バウンス"
++
++msgid "Tiling off (Meta+Y turns it on)"
++msgstr "タイル化 無効 (Meta+Y で有効化)"
++
++msgid "Tiling on · gaps %1 px · border %2"
++msgstr "タイル化 有効 · 間隔 %1 px · 枠線 %2"
++
++msgid "off"
++msgstr "無効"
++
++msgid "Updates:"
++msgstr "アップデート:"
++
++msgid "Check GitHub for new versions"
++msgstr "GitHub で新しいバージョンを確認"
++
++msgid "New version %1 available"
++msgstr "新しいバージョン %1 が利用可能です"
++
++msgid "Animations start after you log out and back in."
++msgstr "ログアウトして再度ログインするとアニメーションが開始されます。"
++
++msgid "The tiling script is not running. Turn it on in System Settings › Window Management › KWin Scripts."
++msgstr "タイル化スクリプトが実行されていません。システム設定 › ウィンドウ管理 › KWin スクリプト で有効にしてください。"
++
++msgid "Updating to %1…"
++msgstr "%1 にアップデート中…"
++
++msgid "Updated to %1."
++msgstr "%1 にアップデートしました。"
++
++msgid "Something went wrong. Check your internet connection and try again."
++msgstr "問題が発生しました。インターネット接続を確認して、もう一度お試しください。"
++
++msgid "Version %1"
++msgstr "バージョン %1"
++
++msgid "Update"
++msgstr "更新"
++
++msgid "Tiling Shortcuts"
++msgstr "タイル化のショートカット"
++
++msgid "Global shortcuts for Kubik's actions. They are also in System Settings › Keyboard › Shortcuts › KWin."
++msgstr "Kubik のアクションのグローバルショートカットです。システム設定 › キーボード › ショートカット › KWin にもあります。"
++
++msgid "Some keys were not saved because another shortcut already uses them: %1"
++msgstr "別のショートカットで既に使用されているため、一部のキーは保存されませんでした: %1"
++
++msgid "Reset to default (%1)"
++msgstr "デフォルトに戻す (%1)"
++
++msgid "none"
++msgstr "なし"
++
++msgid "Restore all defaults"
++msgstr "すべてデフォルトに戻す"
++
++msgid "Kubik can't talk to KWin: a D-Bus tool is missing. Install it with: %1"
++msgstr "Kubik は KWin と通信できません: D-Bus ツールが見つかりません。次のようにインストールしてください: %1"
++
++msgid "Can't check for new versions: a download tool is missing. Install it with: %1"
++msgstr "新しいバージョンを確認できません: ダウンロードツールが見つかりません。次のようにインストールしてください: %1"
++
++msgid "Shortcuts can't be read or changed: a D-Bus tool is missing. Install it with: %1"
++msgstr "ショートカットを読み取りまたは変更できません: D-Bus ツールが見つかりません。次のようにインストールしてください: %1"
++
++msgid "To finish updating Kubik, restart the panel (it disappears for 2 or 3 seconds) or log out and back in."
++msgstr "Kubik のアップデートを完了するには、パネルを再起動する (2〜3 秒間消えます) か、ログアウトして再度ログインしてください。"
++
++msgid "Restart panel"
++msgstr "パネルを再起動"
++
++msgid "Log out"
++msgstr "ログアウト"
+diff --git a/kubik/tray/po/ko.po b/kubik/tray/po/ko.po
+new file mode 100644
+index 0000000..e50660e
+--- /dev/null
++++ b/kubik/tray/po/ko.po
+@@ -0,0 +1,182 @@
++# Kubik 시스템 트레이 아이콘의 한국어 번역.
++# 원본 텍스트(msgid)는 영어이며, QML(i18n) 및
++# src/tray/logic.ts (CURVE_CHOICES)에 있습니다. tools/msgfmt.mjs로 빌드 시 컴파일됩니다.
++msgid ""
++msgstr ""
++"Content-Type: text/plain; charset=UTF-8\n"
++"Language: ko\n"
++"Plural-Forms: nplurals=1; plural=0;\n"
++
++msgid "General"
++msgstr "일반"
++
++msgid "Exceptions"
++msgstr "예외"
++
++msgid "Animation"
++msgstr "애니메이션"
++
++msgid "Check the apps that should always float, outside the tiling."
++msgstr "타일링에서 제외하고 항상 떠다니게 할 앱을 선택하십시오."
++
++msgid "Class of an app that is not open (e.g. steam)"
++msgstr "열려 있지 않은 앱의 클래스 (예: steam)"
++
++msgid "Add"
++msgstr "추가"
++
++msgid "not open"
++msgstr "열려 있지 않음"
++
++msgid "Always floating (built-in): %1. Also dialogs, fixed-size windows and windows on some desktops."
++msgstr "항상 떠다님(내장): %1. 대화 상자, 고정 크기 창, 일부 바탕 화면의 창 포함."
++
++msgid "Tiling on"
++msgstr "타일링 켜짐"
++
++msgid "Tiling"
++msgstr "타일링"
++
++msgid "Gaps"
++msgstr "간격"
++
++msgid "px"
++msgstr "px"
++
++msgid "Border"
++msgstr "테두리"
++
++msgid "Tile windows on these screens"
++msgstr "이 화면의 창 타일링"
++
++msgid "Configure…"
++msgstr "설정…"
++
++msgid "Duration:"
++msgstr "지속 시간:"
++
++msgid "no animation"
++msgstr "애니메이션 없음"
++
++msgid "%1 ms"
++msgstr "%1밀리초"
++
++msgid "Curve:"
++msgstr "곡선:"
++
++msgid "Preview:"
++msgstr "미리보기:"
++
++msgid "Applies to windows being rearranged and to the fades of the border, the drop preview and the tabs. Plasma's global animation speed also applies."
++msgstr "창 재배치와 테두리 페이드, 드롭 미리보기, 탭에 적용됩니다. Plasma의 전역 애니메이션 속도도 적용됩니다."
++
++msgid "Tiling:"
++msgstr "타일링:"
++
++msgid "On (shortcut: Meta+Y)"
++msgstr "켜짐(단축키: Meta+Y)"
++
++msgid "Gaps between windows:"
++msgstr "창 사이 간격:"
++
++msgid "%1 px"
++msgstr "%1 px"
++
++msgid "Gaps at the screen edges:"
++msgstr "화면 가장자리 간격:"
++
++msgid "Highlight border:"
++msgstr "강조 테두리:"
++
++msgid "Around the focused window (system accent color)"
++msgstr "포커스된 창 주변(시스템 강조 색상)"
++
++msgid "Border width:"
++msgstr "테두리 두께:"
++
++msgid "Smooth"
++msgstr "부드럽게"
++
++msgid "Linear"
++msgstr "선형"
++
++msgid "Strong ease-out"
++msgstr "강한 감속"
++
++msgid "Bounce"
++msgstr "바운스"
++
++msgid "Tiling off (Meta+Y turns it on)"
++msgstr "타일링 꺼짐(Meta+Y로 켬)"
++
++msgid "Tiling on · gaps %1 px · border %2"
++msgstr "타일링 켜짐 · 간격 %1 px · 테두리 %2"
++
++msgid "off"
++msgstr "꺼짐"
++
++msgid "Updates:"
++msgstr "업데이트:"
++
++msgid "Check GitHub for new versions"
++msgstr "GitHub에서 새 버전 확인"
++
++msgid "New version %1 available"
++msgstr "새 버전 %1을(를) 사용할 수 있습니다"
++
++msgid "Animations start after you log out and back in."
++msgstr "로그아웃 후 다시 로그인하면 애니메이션이 시작됩니다."
++
++msgid "The tiling script is not running. Turn it on in System Settings › Window Management › KWin Scripts."
++msgstr "타일링 스크립트가 실행되고 있지 않습니다. 시스템 설정 › 창 관리 › KWin 스크립트에서 켜십시오."
++
++msgid "Updating to %1…"
++msgstr "%1(으)로 업데이트 중…"
++
++msgid "Updated to %1."
++msgstr "%1(으)로 업데이트되었습니다."
++
++msgid "Something went wrong. Check your internet connection and try again."
++msgstr "문제가 발생했습니다. 인터넷 연결을 확인하고 다시 시도하십시오."
++
++msgid "Version %1"
++msgstr "버전 %1"
++
++msgid "Update"
++msgstr "업데이트"
++
++msgid "Tiling Shortcuts"
++msgstr "타일링 단축키"
++
++msgid "Global shortcuts for Kubik's actions. They are also in System Settings › Keyboard › Shortcuts › KWin."
++msgstr "Kubik 동작의 전역 단축키입니다. 시스템 설정 › 키보드 › 단축키 › KWin에도 있습니다."
++
++msgid "Some keys were not saved because another shortcut already uses them: %1"
++msgstr "다른 단축키에서 이미 사용 중이므로 일부 키가 저장되지 않았습니다: %1"
++
++msgid "Reset to default (%1)"
++msgstr "기본값으로 재설정 (%1)"
++
++msgid "none"
++msgstr "없음"
++
++msgid "Restore all defaults"
++msgstr "모든 기본값 복원"
++
++msgid "Kubik can't talk to KWin: a D-Bus tool is missing. Install it with: %1"
++msgstr "Kubik이 KWin과 통신할 수 없음: D-Bus 도구가 없습니다. 다음으로 설치하십시오: %1"
++
++msgid "Can't check for new versions: a download tool is missing. Install it with: %1"
++msgstr "새 버전을 확인할 수 없음: 다운로드 도구가 없습니다. 다음으로 설치하십시오: %1"
++
++msgid "Shortcuts can't be read or changed: a D-Bus tool is missing. Install it with: %1"
++msgstr "단축키를 읽거나 변경할 수 없음: D-Bus 도구가 없습니다. 다음으로 설치하십시오: %1"
++
++msgid "To finish updating Kubik, restart the panel (it disappears for 2 or 3 seconds) or log out and back in."
++msgstr "Kubik 업데이트를 완료하려면 패널을 다시 시작하거나(2~3초 동안 사라짐) 로그아웃 후 다시 로그인하십시오."
++
++msgid "Restart panel"
++msgstr "패널 다시 시작"
++
++msgid "Log out"
++msgstr "로그아웃"
+diff --git a/kubik/tray/po/pl.po b/kubik/tray/po/pl.po
+new file mode 100644
+index 0000000..95eda3c
+--- /dev/null
++++ b/kubik/tray/po/pl.po
+@@ -0,0 +1,182 @@
++# Tłumaczenie ikony zasobnika Kubik na język polski.
++# Teksty źródłowe (msgid) są w języku angielskim, w QML (i18n) oraz w
++# src/tray/logic.ts (CURVE_CHOICES). Kompilowane podczas budowania przez tools/msgfmt.mjs.
++msgid ""
++msgstr ""
++"Content-Type: text/plain; charset=UTF-8\n"
++"Language: pl\n"
++"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
++
++msgid "General"
++msgstr "Ogólne"
++
++msgid "Exceptions"
++msgstr "Wyjątki"
++
++msgid "Animation"
++msgstr "Animacja"
++
++msgid "Check the apps that should always float, outside the tiling."
++msgstr "Zaznacz aplikacje, które powinny zawsze pływać, poza kafelkowaniem."
++
++msgid "Class of an app that is not open (e.g. steam)"
++msgstr "Klasa nieotwartej aplikacji (np. steam)"
++
++msgid "Add"
++msgstr "Dodaj"
++
++msgid "not open"
++msgstr "nieotwarta"
++
++msgid "Always floating (built-in): %1. Also dialogs, fixed-size windows and windows on some desktops."
++msgstr "Zawsze pływające (wbudowane): %1. Także okna dialogowe, okna o stałym rozmiarze oraz okna na niektórych pulpitach."
++
++msgid "Tiling on"
++msgstr "Kafelkowanie włączone"
++
++msgid "Tiling"
++msgstr "Kafelkowanie"
++
++msgid "Gaps"
++msgstr "Odstępy"
++
++msgid "px"
++msgstr "px"
++
++msgid "Border"
++msgstr "Obramowanie"
++
++msgid "Tile windows on these screens"
++msgstr "Kafelkuj okna na tych ekranach"
++
++msgid "Configure…"
++msgstr "Ustawienia…"
++
++msgid "Duration:"
++msgstr "Czas trwania:"
++
++msgid "no animation"
++msgstr "brak animacji"
++
++msgid "%1 ms"
++msgstr "%1 ms"
++
++msgid "Curve:"
++msgstr "Krzywa:"
++
++msgid "Preview:"
++msgstr "Podgląd:"
++
++msgid "Applies to windows being rearranged and to the fades of the border, the drop preview and the tabs. Plasma's global animation speed also applies."
++msgstr "Dotyczy okien podczas zmiany układu oraz zanikania obramowania, podglądu upuszczania i kart. Obowiązuje również globalna szybkość animacji Plazmy."
++
++msgid "Tiling:"
++msgstr "Kafelkowanie:"
++
++msgid "On (shortcut: Meta+Y)"
++msgstr "Włączone (skrót: Meta+Y)"
++
++msgid "Gaps between windows:"
++msgstr "Odstępy między oknami:"
++
++msgid "%1 px"
++msgstr "%1 px"
++
++msgid "Gaps at the screen edges:"
++msgstr "Odstępy przy krawędziach ekranu:"
++
++msgid "Highlight border:"
++msgstr "Wyróżniające obramowanie:"
++
++msgid "Around the focused window (system accent color)"
++msgstr "Wokół aktywnego okna (kolor akcentu systemu)"
++
++msgid "Border width:"
++msgstr "Szerokość obramowania:"
++
++msgid "Smooth"
++msgstr "Płynna"
++
++msgid "Linear"
++msgstr "Liniowa"
++
++msgid "Strong ease-out"
++msgstr "Mocne zwolnienie"
++
++msgid "Bounce"
++msgstr "Odbicie"
++
++msgid "Tiling off (Meta+Y turns it on)"
++msgstr "Kafelkowanie wyłączone (Meta+Y włącza)"
++
++msgid "Tiling on · gaps %1 px · border %2"
++msgstr "Kafelkowanie włączone · odstępy %1 px · obramowanie %2"
++
++msgid "off"
++msgstr "wyłączone"
++
++msgid "Updates:"
++msgstr "Aktualizacje:"
++
++msgid "Check GitHub for new versions"
++msgstr "Sprawdzaj nowe wersje w serwisie GitHub"
++
++msgid "New version %1 available"
++msgstr "Dostępna jest nowa wersja %1"
++
++msgid "Animations start after you log out and back in."
++msgstr "Animacje zaczną działać po wylogowaniu i ponownym zalogowaniu."
++
++msgid "The tiling script is not running. Turn it on in System Settings › Window Management › KWin Scripts."
++msgstr "Skrypt kafelkowania nie jest uruchomiony. Włącz go w Ustawieniach systemowych › Zarządzanie oknami › Skrypty KWin."
++
++msgid "Updating to %1…"
++msgstr "Aktualizowanie do %1…"
++
++msgid "Updated to %1."
++msgstr "Zaktualizowano do %1."
++
++msgid "Something went wrong. Check your internet connection and try again."
++msgstr "Coś poszło nie tak. Sprawdź połączenie z Internetem i spróbuj ponownie."
++
++msgid "Version %1"
++msgstr "Wersja %1"
++
++msgid "Update"
++msgstr "Aktualizuj"
++
++msgid "Tiling Shortcuts"
++msgstr "Skróty kafelkowania"
++
++msgid "Global shortcuts for Kubik's actions. They are also in System Settings › Keyboard › Shortcuts › KWin."
++msgstr "Globalne skróty dla działań Kubik. Można je również znaleźć w Ustawieniach systemowych › Klawiatura › Skróty › KWin."
++
++msgid "Some keys were not saved because another shortcut already uses them: %1"
++msgstr "Niektóre klawisze nie zostały zapisane, ponieważ są już używane przez inny skrót: %1"
++
++msgid "Reset to default (%1)"
++msgstr "Przywróć domyślne (%1)"
++
++msgid "none"
++msgstr "brak"
++
++msgid "Restore all defaults"
++msgstr "Przywróć wszystkie domyślne"
++
++msgid "Kubik can't talk to KWin: a D-Bus tool is missing. Install it with: %1"
++msgstr "Kubik nie może komunikować się z KWin: brakuje narzędzia D-Bus. Zainstaluj je za pomocą: %1"
++
++msgid "Can't check for new versions: a download tool is missing. Install it with: %1"
++msgstr "Nie można sprawdzić nowych wersji: brakuje narzędzia do pobierania. Zainstaluj je za pomocą: %1"
++
++msgid "Shortcuts can't be read or changed: a D-Bus tool is missing. Install it with: %1"
++msgstr "Nie można odczytać ani zmienić skrótów: brakuje narzędzia D-Bus. Zainstaluj je za pomocą: %1"
++
++msgid "To finish updating Kubik, restart the panel (it disappears for 2 or 3 seconds) or log out and back in."
++msgstr "Aby dokończyć aktualizację Kubik, zrestartuj panel (zniknie na 2–3 sekundy) lub wyloguj się i zaloguj ponownie."
++
++msgid "Restart panel"
++msgstr "Uruchom ponownie panel"
++
++msgid "Log out"
++msgstr "Wyloguj"
+diff --git a/kubik/tray/po/zh_CN.po b/kubik/tray/po/zh_CN.po
+new file mode 100644
+index 0000000..bc85da3
+--- /dev/null
++++ b/kubik/tray/po/zh_CN.po
+@@ -0,0 +1,182 @@
++# Kubik 系统托盘图标的简体中文翻译。
++# 源文本 (msgid) 为英语，位于 QML (i18n) 和
++# src/tray/logic.ts (CURVE_CHOICES) 中。构建时由 tools/msgfmt.mjs 编译。
++msgid ""
++msgstr ""
++"Content-Type: text/plain; charset=UTF-8\n"
++"Language: zh_CN\n"
++"Plural-Forms: nplurals=1; plural=0;\n"
++
++msgid "General"
++msgstr "常规"
++
++msgid "Exceptions"
++msgstr "排除"
++
++msgid "Animation"
++msgstr "动画"
++
++msgid "Check the apps that should always float, outside the tiling."
++msgstr "勾选在平铺之外始终保持悬浮的应用。"
++
++msgid "Class of an app that is not open (e.g. steam)"
++msgstr "未打开应用的类别 (例如 steam)"
++
++msgid "Add"
++msgstr "添加"
++
++msgid "not open"
++msgstr "未打开"
++
++msgid "Always floating (built-in): %1. Also dialogs, fixed-size windows and windows on some desktops."
++msgstr "始终悬浮 (内置)：%1。还包括对话框、固定大小窗口和某些桌面上的窗口。"
++
++msgid "Tiling on"
++msgstr "平铺开启"
++
++msgid "Tiling"
++msgstr "平铺"
++
++msgid "Gaps"
++msgstr "间距"
++
++msgid "px"
++msgstr "像素"
++
++msgid "Border"
++msgstr "边框"
++
++msgid "Tile windows on these screens"
++msgstr "平铺这些屏幕上的窗口"
++
++msgid "Configure…"
++msgstr "配置…"
++
++msgid "Duration:"
++msgstr "持续时间："
++
++msgid "no animation"
++msgstr "无动画"
++
++msgid "%1 ms"
++msgstr "%1 毫秒"
++
++msgid "Curve:"
++msgstr "曲线："
++
++msgid "Preview:"
++msgstr "预览："
++
++msgid "Applies to windows being rearranged and to the fades of the border, the drop preview and the tabs. Plasma's global animation speed also applies."
++msgstr "适用于重新排列窗口以及边框、拖放预览和标签页的淡入淡出。Plasma 全局动画速度也同样生效。"
++
++msgid "Tiling:"
++msgstr "平铺："
++
++msgid "On (shortcut: Meta+Y)"
++msgstr "开启 (快捷键：Meta+Y)"
++
++msgid "Gaps between windows:"
++msgstr "窗口间距："
++
++msgid "%1 px"
++msgstr "%1 像素"
++
++msgid "Gaps at the screen edges:"
++msgstr "屏幕边缘间距："
++
++msgid "Highlight border:"
++msgstr "高亮边框："
++
++msgid "Around the focused window (system accent color)"
++msgstr "位于聚焦窗口周围 (系统强调色)"
++
++msgid "Border width:"
++msgstr "边框宽度："
++
++msgid "Smooth"
++msgstr "平滑"
++
++msgid "Linear"
++msgstr "线性"
++
++msgid "Strong ease-out"
++msgstr "强烈缓出"
++
++msgid "Bounce"
++msgstr "弹跳"
++
++msgid "Tiling off (Meta+Y turns it on)"
++msgstr "平铺关闭 (Meta+Y 开启)"
++
++msgid "Tiling on · gaps %1 px · border %2"
++msgstr "平铺开启 · 间距 %1 像素 · 边框 %2"
++
++msgid "off"
++msgstr "关闭"
++
++msgid "Updates:"
++msgstr "更新："
++
++msgid "Check GitHub for new versions"
++msgstr "检查 GitHub 上的新版本"
++
++msgid "New version %1 available"
++msgstr "新版本 %1 可用"
++
++msgid "Animations start after you log out and back in."
++msgstr "注销并重新登录后动画才会生效。"
++
++msgid "The tiling script is not running. Turn it on in System Settings › Window Management › KWin Scripts."
++msgstr "平铺脚本未运行。请在系统设置 › 窗口管理 › KWin 脚本中将其开启。"
++
++msgid "Updating to %1…"
++msgstr "正在更新至 %1…"
++
++msgid "Updated to %1."
++msgstr "已更新至 %1。"
++
++msgid "Something went wrong. Check your internet connection and try again."
++msgstr "出现问题。请检查网络连接后重试。"
++
++msgid "Version %1"
++msgstr "版本 %1"
++
++msgid "Update"
++msgstr "更新"
++
++msgid "Tiling Shortcuts"
++msgstr "平铺快捷键"
++
++msgid "Global shortcuts for Kubik's actions. They are also in System Settings › Keyboard › Shortcuts › KWin."
++msgstr "Kubik 操作的全局快捷键。也可在“系统设置”›“键盘”›“快捷键”›“KWin”中找到。"
++
++msgid "Some keys were not saved because another shortcut already uses them: %1"
++msgstr "部分按键未保存，因为已被其他快捷键占用：%1"
++
++msgid "Reset to default (%1)"
++msgstr "恢复默认值 (%1)"
++
++msgid "none"
++msgstr "无"
++
++msgid "Restore all defaults"
++msgstr "恢复所有默认值"
++
++msgid "Kubik can't talk to KWin: a D-Bus tool is missing. Install it with: %1"
++msgstr "Kubik 无法与 KWin 通信：缺少 D-Bus 工具。请使用以下命令安装：%1"
++
++msgid "Can't check for new versions: a download tool is missing. Install it with: %1"
++msgstr "无法检查新版本：缺少下载工具。请使用以下命令安装：%1"
++
++msgid "Shortcuts can't be read or changed: a D-Bus tool is missing. Install it with: %1"
++msgstr "无法读取或更改快捷键：缺少 D-Bus 工具。请使用以下命令安装：%1"
++
++msgid "To finish updating Kubik, restart the panel (it disappears for 2 or 3 seconds) or log out and back in."
++msgstr "要完成 Kubik 的更新，请重启面板 (会消失 2 到 3 秒) 或注销后重新登录。"
++
++msgid "Restart panel"
++msgstr "重启面板"
++
++msgid "Log out"
++msgstr "注销"
+diff --git a/kubik/tray/po/zh_TW.po b/kubik/tray/po/zh_TW.po
+new file mode 100644
+index 0000000..fa10246
+--- /dev/null
++++ b/kubik/tray/po/zh_TW.po
+@@ -0,0 +1,182 @@
++# Kubik 系統匣圖示的正體中文翻譯。
++# 來源文字 (msgid) 為英文，位於 QML (i18n) 及
++# src/tray/logic.ts (CURVE_CHOICES) 中。建置時由 tools/msgfmt.mjs 編譯。
++msgid ""
++msgstr ""
++"Content-Type: text/plain; charset=UTF-8\n"
++"Language: zh_TW\n"
++"Plural-Forms: nplurals=1; plural=0;\n"
++
++msgid "General"
++msgstr "一般"
++
++msgid "Exceptions"
++msgstr "例外"
++
++msgid "Animation"
++msgstr "動畫"
++
++msgid "Check the apps that should always float, outside the tiling."
++msgstr "勾選在鋪排之外應一律保持浮動的應用程式。"
++
++msgid "Class of an app that is not open (e.g. steam)"
++msgstr "未開啟應用程式的類別 (例如 steam)"
++
++msgid "Add"
++msgstr "新增"
++
++msgid "not open"
++msgstr "未開啟"
++
++msgid "Always floating (built-in): %1. Also dialogs, fixed-size windows and windows on some desktops."
++msgstr "一律浮動 (內建)：%1。亦包括對話框、固定大小視窗及某些桌面上的視窗。"
++
++msgid "Tiling on"
++msgstr "鋪排開啟"
++
++msgid "Tiling"
++msgstr "鋪排"
++
++msgid "Gaps"
++msgstr "間距"
++
++msgid "px"
++msgstr "px"
++
++msgid "Border"
++msgstr "邊框"
++
++msgid "Tile windows on these screens"
++msgstr "鋪排這些螢幕上的視窗"
++
++msgid "Configure…"
++msgstr "設定…"
++
++msgid "Duration:"
++msgstr "時長："
++
++msgid "no animation"
++msgstr "無動畫"
++
++msgid "%1 ms"
++msgstr "%1 毫秒"
++
++msgid "Curve:"
++msgstr "曲線："
++
++msgid "Preview:"
++msgstr "預覽："
++
++msgid "Applies to windows being rearranged and to the fades of the border, the drop preview and the tabs. Plasma's global animation speed also applies."
++msgstr "套用於視窗重排以及邊框、置放預覽與分頁的淡入淡出效果。Plasma 的全域動畫速度亦會套用。"
++
++msgid "Tiling:"
++msgstr "鋪排："
++
++msgid "On (shortcut: Meta+Y)"
++msgstr "開啟 (捷徑：Meta+Y)"
++
++msgid "Gaps between windows:"
++msgstr "視窗間距："
++
++msgid "%1 px"
++msgstr "%1 px"
++
++msgid "Gaps at the screen edges:"
++msgstr "螢幕邊緣間距："
++
++msgid "Highlight border:"
++msgstr "突顯邊框："
++
++msgid "Around the focused window (system accent color)"
++msgstr "焦點視窗周圍 (系統強調色)"
++
++msgid "Border width:"
++msgstr "邊框寬度："
++
++msgid "Smooth"
++msgstr "平滑"
++
++msgid "Linear"
++msgstr "線性"
++
++msgid "Strong ease-out"
++msgstr "強烈漸慢"
++
++msgid "Bounce"
++msgstr "彈跳"
++
++msgid "Tiling off (Meta+Y turns it on)"
++msgstr "鋪排關閉 (Meta+Y 開啟)"
++
++msgid "Tiling on · gaps %1 px · border %2"
++msgstr "鋪排開啟 · 間距 %1 px · 邊框 %2"
++
++msgid "off"
++msgstr "關閉"
++
++msgid "Updates:"
++msgstr "更新："
++
++msgid "Check GitHub for new versions"
++msgstr "在 GitHub 上檢查新版本"
++
++msgid "New version %1 available"
++msgstr "有新版本 %1 可用"
++
++msgid "Animations start after you log out and back in."
++msgstr "登出並重新登入後動畫才會開始。"
++
++msgid "The tiling script is not running. Turn it on in System Settings › Window Management › KWin Scripts."
++msgstr "鋪排指令碼未在執行。請在「系統設定」›「視窗管理」›「KWin 指令碼」中開啟。"
++
++msgid "Updating to %1…"
++msgstr "正在更新至 %1…"
++
++msgid "Updated to %1."
++msgstr "已更新至 %1。"
++
++msgid "Something went wrong. Check your internet connection and try again."
++msgstr "發生問題。請檢查網路連線後重試。"
++
++msgid "Version %1"
++msgstr "版本 %1"
++
++msgid "Update"
++msgstr "更新"
++
++msgid "Tiling Shortcuts"
++msgstr "鋪排捷徑"
++
++msgid "Global shortcuts for Kubik's actions. They are also in System Settings › Keyboard › Shortcuts › KWin."
++msgstr "Kubik 動作的全域捷徑。亦可在「系統設定」›「鍵盤」›「捷徑」›「KWin」中設定。"
++
++msgid "Some keys were not saved because another shortcut already uses them: %1"
++msgstr "某些按鍵未儲存，因為已被其他捷徑使用：%1"
++
++msgid "Reset to default (%1)"
++msgstr "重設為預設值 (%1)"
++
++msgid "none"
++msgstr "無"
++
++msgid "Restore all defaults"
++msgstr "全部還原為預設值"
++
++msgid "Kubik can't talk to KWin: a D-Bus tool is missing. Install it with: %1"
++msgstr "Kubik 無法與 KWin 通訊：缺少 D-Bus 工具。請使用以下指令安裝：%1"
++
++msgid "Can't check for new versions: a download tool is missing. Install it with: %1"
++msgstr "無法檢查新版本：缺少下載工具。請使用以下指令安裝：%1"
++
++msgid "Shortcuts can't be read or changed: a D-Bus tool is missing. Install it with: %1"
++msgstr "無法讀取或變更捷徑：缺少 D-Bus 工具。請使用以下指令安裝：%1"
++
++msgid "To finish updating Kubik, restart the panel (it disappears for 2 or 3 seconds) or log out and back in."
++msgstr "若要完成 Kubik 更新，請重新啟動面板 (會消失 2 到 3 秒) 或登出後重新登入。"
++
++msgid "Restart panel"
++msgstr "重新啟動面板"
++
++msgid "Log out"
++msgstr "登出"
