@@ -1,11 +1,13 @@
 #!/bin/sh
 # Created by Daniel Ramos (Capitain Jack) 2026/11/17
 # Copyright 2026 under the GNU GPL3 License
+# Last update 2026/12/13 (queue row 766)
 set -e
 #DEBHELPER#
 unit=OpenLinkHub.service
-# stops only the service this package installed: never upstream's own install of the same name
-if [ "$1" = remove ] && [ -d /run/systemd/system ] && ! [ -d /opt/OpenLinkHub ] && ! [ -e /etc/systemd/system/$unit ]; then
+# stops only the service this package installed: never one the maker's own install runs (its program in /opt) or a unit of
+# the person's own in /etc that takes the same name
+if [ "$1" = remove ] && [ -d /run/systemd/system ] && ! [ -f /opt/OpenLinkHub/OpenLinkHub ] && ! [ -e /etc/systemd/system/$unit ]; then
 	deb-systemd-invoke stop $unit >/dev/null || true
 fi
 exit 0

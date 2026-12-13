@@ -12,6 +12,19 @@ Package: *
 Pin: release o=Sparky Stereo OS
 Pin-Priority: 1001
 
+# OpenLinkHub, the one exception (queue row 766): its maker publishes .deb files of its own under the same package name
+# (OpenLinkHub, which dpkg records as openlinkhub), with versions above the edition's since 0.9.5. At 1001 apt plans to
+# downgrade a newer maker's package a person installed, and an unattended apt-get -y stops the whole update for it
+# ("Packages were downgraded and -y was used without --allow-downgrades", every other package held back with it). At 500,
+# apt's ordinary rule decides for this one name: the edition's build is installed where there is none and replaces an older
+# maker's package as an upgrade (its postinst carries the settings), and a newer maker's package the person installed stays:
+# the main session's reading of Daniel's "If manually installed leave it" (2026-11-07, said of thermald), his to overrule.
+# A specific record decides before the general one above
+# (apt_preferences(5): "The first specific-form record matching an available package version determines the priority").
+Package: openlinkhub
+Pin: release o=Sparky Stereo OS
+Pin-Priority: 500
+
 # Bino comes only from Sparky Stereo OS (Daniel, 2026-10-06): our build decodes any input
 # but always outputs full side by side, the edition's contract with KWin. Debian's and
 # deb-multimedia's Bino have their own output modes (anaglyph, interleaved, half side by

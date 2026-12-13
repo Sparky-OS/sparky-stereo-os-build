@@ -35,9 +35,18 @@ override_dh_auto_test:
 # a Go program carries DWARF 5 sections dwz does not read (dh-golang does the same)
 override_dh_dwz:
 
-# the unit is installed as a file and started by postinst/prerm under their own guard: dh's snippets would stop and restart a service of
-# the same name that upstream's own scripts installed beside it (/etc/systemd/system/OpenLinkHub.service)
+# the unit is installed as a file and enabled and started by maker-leftovers (from the postinst), stopped by the prerm, each under its own
+# guard: dh's snippets would stop and restart a service of the same name that the maker's own install runs beside it
 override_dh_installsystemd:
+
+# the package's messages (debian/lang, ten languages) as journal catalogs, which sparky-stereo-problems reads in the person's
+# language; a language that lacks a message, or has another number of %s, stops the build
+execute_after_dh_install:
+	sparky-stereo-problems catalog openlinkhub debian/lang debian/openlinkhub/usr/lib/systemd/catalog --subject LOCAL1
+
+# README.Debian stays a plain file: the package's messages name it by this path (dh_compress compresses a document over 4 KiB)
+override_dh_compress:
+	dh_compress -X README.Debian
 
 override_dh_installchangelogs:
 	dh_installchangelogs CHANGELOG.md

@@ -1,4 +1,19 @@
 -------------------------------------------------------------------------------
+  Version 20261213.766.1~sparky9~0 (2026-12-13)
+-------------------------------------------------------------------------------
+  * OpenLinkHub at 500 in /etc/apt/preferences.d/sparky-stereo, the one
+    exception to the edition's 1001 (queue row 766). Its maker publishes .deb
+    files of its own under the same package name, with versions above the
+    edition's since 0.9.5: at 1001 apt planned to downgrade a newer maker's
+    package a person had installed, and an unattended apt-get -y stopped the
+    whole update for it. At 500 the edition's build is installed where there
+    is none and replaces an older maker's package as an upgrade; a newer one
+    the person installed stays. Every other package keeps 1001. README.md says
+    which one command gets a machine with an older version of this package
+    and the maker's newer one out of the stopped update. Everything of
+    20261212.748.1~sparky9~0 is carried unchanged.
+
+-------------------------------------------------------------------------------
   Version 20261212.748.1~sparky9~0 (2026-12-12)
 -------------------------------------------------------------------------------
   * The install-time download declaration gains Sparky-Install-Download-Metered

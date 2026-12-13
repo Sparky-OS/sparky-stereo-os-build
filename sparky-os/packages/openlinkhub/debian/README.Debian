@@ -11,10 +11,30 @@ Where things are
 The state folder is yours: openlinkhub-seed never overwrites a file that was changed (by you or by the program), and never brings back
 a file you deleted. Removing the package keeps /var/lib/openlinkhub; purging it removes it (the system user openlinkhub stays).
 
-If upstream's own install is on the computer
-  A copy installed with upstream's install.sh (/opt/OpenLinkHub, its unit in /etc/systemd/system/OpenLinkHub.service, its rules in
-  /etc/udev/rules.d/99-openlinkhub.rules) keeps the name of this package's unit and rules, and its files win. Installing this package
-  changes nothing of it: nothing is enabled, started, restarted, stopped or moved. To change over to this package, by hand:
+When this package takes the place of the maker's own package
+  OpenLinkHub's maker publishes .deb files of its own (its GitHub releases, its Launchpad PPA) with the program in /opt/OpenLinkHub,
+  under the same package name, so apt replaces one with the other like versions of one package. The edition's pin ranks this
+  package at 500 (sparky-stereo-apt's README): it replaces an older maker's package as an upgrade, and a newer one you installed stays.
+  When it replaces the maker's package, /usr/libexec/openlinkhub/maker-leftovers (run by the postinst; "state" shows what it finds):
+    - copies your settings before dpkg removes the maker's files (the preinst): every file the program made in /opt/OpenLinkHub
+      and every file of the maker's package you or the program changed, never the program, the page's files or a log;
+    - carries them once into /var/lib/openlinkhub, all or nothing, when the edition's OpenLinkHub has no settings of its own there
+      (no config.json); when it has, those stay in use, the copy is kept in /var/backups/openlinkhub/STAMP/carried-from-the-makers-package,
+      and a notice's Repair puts it in use instead (the settings in use then go to /var/backups/openlinkhub, nothing is deleted);
+    - sets aside /etc/systemd/system/OpenLinkHub.service and /etc/udev/rules.d/99-openlinkhub.rules into /var/backups/openlinkhub/STAMP/,
+      unchanged, when each is byte for byte a file one of the maker's packages wrote (its table holds every form of the releases
+      0.4.1 to 0.9.7) and the program it starts is gone; that unit had taken the place of this package's and failed at every boot;
+    - enables and starts the service.
+  /opt/OpenLinkHub is only read: what is left there stays yours. Any file at those two names in /etc that is not one of the maker's
+  is yours too: it stays, and a notice says what to do (move it away, then sudo dpkg-reconfigure openlinkhub). A step that cannot be
+  finished is said and kept by sparky-stereo-problems; if the settings cannot be copied before the maker's files go, the upgrade
+  stops there and the maker's package stays installed with all its files.
+
+If the maker's own install is on the computer with its program
+  A copy installed with the maker's install.sh, or the maker's newer package (/opt/OpenLinkHub with its program, its unit in
+  /etc/systemd/system/OpenLinkHub.service, its rules in /etc/udev/rules.d/99-openlinkhub.rules) keeps the name of this package's unit
+  and rules, and its files win. This package then changes nothing of it: nothing is enabled, started, restarted, stopped or moved.
+  To change over to this package, by hand:
     sudo systemctl disable --now OpenLinkHub
     sudo mkdir -p /var/lib/openlinkhub && sudo cp -a /opt/OpenLinkHub/database /opt/OpenLinkHub/config.json /var/lib/openlinkhub/
     sudo chown -R openlinkhub:openlinkhub /var/lib/openlinkhub

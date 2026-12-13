@@ -1,0 +1,316 @@
+#!/bin/bash
+# Created by Daniel Ramos (Capitain Jack) 2026/12/13
+# Copyright 2026 under the GNU GPL3 License
+# What OpenLinkHub's maker's own packages leave outside their package when the edition's openlinkhub takes their place, and
+# the settings they kept in /opt/OpenLinkHub (queue row 766). The maker's release .deb (Package: OpenLinkHub, which dpkg
+# records as openlinkhub) installs the program in /opt and its postinst writes /etc/systemd/system/OpenLinkHub.service and
+# /etc/udev/rules.d/99-openlinkhub.rules; it has no prerm and no postrm, so both stay when dpkg replaces it, and the unit,
+# which wins over this package's, starts a program that is gone (203/EXEC at every boot). The program kept its settings in
+# its working folder, /opt/OpenLinkHub; this package's reads /var/lib/openlinkhub.
+#   configure [OLD-VERSION]  the postinst's step (and the problems engine's Repair):
+#     - the unit and the rules: a file whose SHA-256 is one the maker's packages wrote (the table below, each with the
+#       releases that wrote it) is set aside, unchanged, into /var/backups/openlinkhub/STAMP/PATH, with the enable links
+#       that point at it, when the program it starts is gone; any other file at those names is the person's own: left, and
+#       kept as a notice with what to do (Daniel, 2026-11-07: "If manually installed leave it");
+#     - the settings: what the preinst copied while the maker's package was still there (/var/lib/.openlinkhub-carry), or,
+#       when a leftover unit shows that an earlier run replaced the maker's package without carrying them, the files the
+#       program made in /opt/OpenLinkHub; carried once into /var/lib/openlinkhub, all or nothing, only when the edition's
+#       OpenLinkHub has no settings of its own there (its config.json, which the program writes at its first start); when
+#       it has, those stay in use and the carried copy is kept beside them in /var/backups/openlinkhub, with a Repair that
+#       takes it instead. /opt/OpenLinkHub is read, never changed;
+#     - the service: enabled and started as Debian's own snippet does (a person's disable kept), unless the maker's program
+#       is on this computer and runs from its own install, or a unit of the person's takes the service's name; then it is
+#       left, and said.
+#   take-carried DIR  the Repair of "two sets of settings": the settings in use go to /var/backups/openlinkhub/STAMP, the
+#                     carried ones in DIR are copied into place; nothing is deleted.
+#   state            what configure would find, one line each; changes nothing.
+# Every message is the package's own, in the ten languages, through sparky-stereo-problems (LOCAL1 to LOCAL11).
+# SPARKY_PROBLEMS and OLH_ROOT are for the tests (OLH_ROOT prefixes every path this script reads or writes).
+set -u
+PKG=openlinkhub
+SELF=/usr/libexec/openlinkhub/maker-leftovers
+PROBLEMS=${SPARKY_PROBLEMS:-sparky-stereo-problems}
+R=${OLH_ROOT:-}
+OPT=$R/opt/OpenLinkHub
+PROGRAM=$OPT/OpenLinkHub
+UNIT=$R/etc/systemd/system/OpenLinkHub.service
+RULES=$R/etc/udev/rules.d/99-openlinkhub.rules
+STATE=$R/var/lib/openlinkhub
+STAGE=$R/var/lib/.openlinkhub-carry
+BACKUPS=$R/var/backups/openlinkhub
+SERVICE=OpenLinkHub.service
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+# kind, SHA-256, the maker's releases that wrote it: the unit text of each postinst form (derived from the scripts of all 57
+# release .debs 0.4.1 to 0.9.7, f758444d checked against a run of 0.9.1 and 0.9.7), and 99-openlinkhub.rules of each release
+# that copies it to /etc (0.4.4 and later; each tag's file, checked against the .deb of 0.9.1 and 0.9.7). A release of the
+# maker's after 0.9.7 adds its forms here when the edition's version passes it (the pin of 500 leaves a newer one installed).
+MAKERS='unit	dd2d5a650463237086b4bc55f86ef66b884511cde7174679acad5132f56c5451	0.4.1-0.4.3
+unit	a4e3fb03a5c32a93cf9e7475922101e0530533e4750674efc30fb1f21abb2f1b	0.4.4-0.7.2
+unit	7d81100ff35c783cf19969766e642fd10fe64f19ce7a9437778d7c24f9f9ebf4	0.7.3-0.7.5
+unit	f758444d4e2d0fc59b4df8f98ec2bdc9104223d764cb91183168bbe931442be0	0.7.6-0.9.7
+rules	78eef8dc8c56c752742d60c2959413fad2d1b2bfe01b25771d12be78a0617a18	0.4.4-0.4.5
+rules	639f6a8a354efc47379f66d4336a9722b009ad8e4743296b4ac1a1a7d959053e	0.4.6
+rules	00b67131ec2a90d1eda4dd25ffee88976381c78b278adb408353fe86c40cef55	0.4.7-0.4.8
+rules	b2b50b370302fee65817d685e447e6946945fd70664067307441747004004f14	0.4.9-0.5.0
+rules	6c5a4b8226230793d1490564fe5ee4977fbb31963aa9ea5380dc59984d7151bb	0.5.1
+rules	8d5e37a48e8b354bc9ac9e0a49e5edf7e02643065ccc3437a203d3cd63b7c492	0.5.2
+rules	521b196c05b5ef49931f5d6656305b335f664232987b1e81a288f7047d0a956d	0.5.3
+rules	96b0eed6dc1c8cb21c4aa18856f3ceef0527298e62994640add357c41fdc4ea3	0.5.4
+rules	0222bb182253581b6b3dc64f65a7888ff4497b8d6c79498d21616c8a3570ea81	0.5.5
+rules	4702a2b1c42f50e765c373e953e4d52271ed4003e0cb2ebd6dd8ea0ddc5b9404	0.5.6
+rules	6a9a28f359e18f0b625cf25bcf050de30763a5aa9a5ecb000be1987580f1532c	0.5.7
+rules	45fe9506c53dfc46556511d4a4d272383388249eb591fe8ed75490b9d1e9dd0b	0.5.8
+rules	7f49f18d41cf3b7b4d95e0b26fa4f98878909d90394bea09578e02c10d7ca3db	0.5.9
+rules	fd54d57d042d7b8b089902c286990003796f707b856d1fff00187b87e108cc34	0.6.0
+rules	ef66102123238236f0083d9d1447cacb0564e2db8cf2df4ecf1964631e693dfd	0.6.1
+rules	9863857f8e2db25bbdbcf438171e08062d43aec3943c1b0b1e1660beb78e39b6	0.6.2
+rules	fad88dc9622299bf2a1c4363b98299b970158a33d9bbb038225b5819eb898510	0.6.3
+rules	c4a6d962fb016dbcf9c0e70d3d9fc1892d5401cd1c61e09221f7f9f42f0a2ee1	0.6.4
+rules	26d5420a264aff344a4aa4672a202b908d00d14a24315435ced84bd3e1e3c210	0.6.5
+rules	be45161d5c585abc0a7d06625bade408455c47d3a8e92b9f4d3d5fc9eb681481	0.6.6
+rules	5f5c193a200723b346934e6667eb7fecf544f6cf8774cb7306eef6732da65618	0.6.7
+rules	bee2a2c85558f5ddcf1c36745f44c3afcb0700cc9e3914c0fcfe747ee953c085	0.6.8
+rules	5ff73a12be0f760c1fbac14432767c238f3b3e5c274edcf8198f5d6918062a57	0.6.9
+rules	3d3d03e9c132475577204625495feac446cc216df82fe98c896a153d87c1289b	0.7.0
+rules	a3f8debff2acd13c3fd9e40fa9455bfc5582b218bb0508d86384fd994bf373c1	0.7.1
+rules	6d62e51e18c2180a6afb7e4ef81fec00c1cd9b75909fbbfed5bfc1e9ccf2fc4c	0.7.2
+rules	ac39c22a27d9f9f2b24ec9d47bf4380c5853d9c73ce0524c6f6cfdba9065743d	0.7.3
+rules	4a706fb940df71b44fa8fac2bff63c3c86b02fb8244a05b489ead227123057ca	0.7.4
+rules	e7ae14c23777478ca75b2ba0254f46643112abac4c75d12f0e8897749d288a4c	0.7.5
+rules	f7a90a369c1d8efd6e59d07f1d4081fa08b7452337db123413a72f03c663f8ab	0.7.6
+rules	4cf75a79e0e86dc0aaa2f433a1bdd386cdd73c67195b7677547799412ec540bd	0.7.7
+rules	10f4e1086550dc3455af92558c04a65f5baabfdffe33a4e14526821fee63430c	0.7.8
+rules	6d9852790c3e73ed4fa0efe40247728594d98dead5092a9f8b61686baf0adbd6	0.7.9
+rules	a160f2ed8bd6e8db7c918a533a0b7042c8c784a1ac87db75a19cbfbe44aa9c5b	0.8.0
+rules	27a3bfe29bfbd0fe37e4fea8981dce6ee0fa91c323cd3a050c303ee6a5582db2	0.8.1-0.8.3
+rules	dd37751eebcf1df5558b7b28fe7a11a83693ea6a8b0903f7ebfe2205d2229837	0.8.4-0.8.5
+rules	23949d3105bd6d1537af8dc1b16bcb79d37021c2043f047d0f831a08b9a7aa9f	0.8.6-0.8.7
+rules	326c534637ae77d3ac35b35b8ce29ce02288d8f12a0ab5906621bbe5f6a2e364	0.8.8
+rules	3f2571a44ea7adf2312136add13246b06a671eed4cb5c75cea4a5f4dcf3134f7	0.8.9
+rules	bb15e3935299f0520a94d3c8e75bb6453ea8e82217bbe05b6d85e628b04c3b71	0.9.0
+rules	57c93e27190200ca6521d0d448ef5cef7fe0037f2645693be947b6ea406f0d5d	0.9.1
+rules	f4a6063e4ba51c7487d0c3066501b6db9299d2b4145afb1e327b7215ab7b8fc3	0.9.2
+rules	c64f3a66cf1232de876e2a256cd93781bbaceee2429c15801a7d1d92e2feb75f	0.9.3
+rules	f37d0781d1c8ab8b46292d5d7ae9d5106dd987a72ecdc3668e653e1347c0ae69	0.9.4
+rules	b56bad8e523dc985387ae5cf4d86de30f6074f6ce51551e15ce1e6193fc80694	0.9.5
+rules	e8daffe665abde942b81aa4419a64a99e87d8046a7c141c225362e2b0c881446	0.9.6
+rules	103a147630929acc6709c5d5c89270dc80be5c91865b77def40844d96e3d84b0	0.9.7'
+
+# what the engine says is passed on; a failure of the engine itself is said in English, never swallowed
+engine() { local out rc; out=$("$PROBLEMS" "$@" 2>&1); rc=$?; [[ -z $out ]] || printf '%s\n' "$out" >&2; return $rc; }
+say() { engine say "$PKG" "$@" && return 0; echo "$PKG: $* (sparky-stereo-problems could not say it)" >&2; return 1; }
+# a notice or a failure kept until its cause is gone; kept again quietly when the engine already holds it, so an upgrade
+# does not repeat it on the terminal
+keep() {
+	local key=$1; shift
+	local quiet=()
+	"$PROBLEMS" text --machine "$PKG" "$key" >/dev/null 2>&1 && quiet=(--quiet)
+	engine keep --machine "${quiet[@]}" "$@" "$PKG" "$key" "${KEEP_ARGS[@]}" && return 0
+	echo "$PKG: ${KEEP_ARGS[*]} (sparky-stereo-problems could not keep it)" >&2
+	return 1
+}
+clear_key() { "$PROBLEMS" clear --machine "$PKG" "$1" >/dev/null 2>&1 || true; }
+sha() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
+# the releases of the maker's that wrote a file of this kind with this SHA-256, or nothing
+makers() { awk -F'\t' -v k="$1" -v h="$2" '$1 == k && $2 == h { print $3 }' <<<"$MAKERS"; }
+# the maker's program runs from its own install on this computer (its tarball's install.sh, or its package still installed)
+maker_program() { [[ -f $PROGRAM ]]; }
+# the edition's OpenLinkHub has settings of its own: the program writes config.json at its first start
+has_own() { [[ -f $STATE/config.json ]]; }
+ERR=$(mktemp) || { echo "$PKG: mktemp failed" >&2; exit 1; }
+trap 'rm -f "$ERR"' EXIT
+why() { tr '\n' ' ' <"$ERR" | sed 's/ *$//'; }
+
+LEFTOVER=0       # a unit the maker's package left was found in this run
+PERSONS_UNIT=0   # a unit of the person's own takes the service's name
+
+# a file the maker's package left: moved, unchanged, under the backups folder with its own path; its enable links go
+set_aside() {
+	local path=$1 dest=$BACKUPS/$STAMP${1#"$R"} link
+	if ! { mkdir -p "${dest%/*}" && mv "$path" "$dest"; } 2>"$ERR"; then
+		KEEP_ARGS=(LOCAL11 "${path#"$R"}" "$(why)"); keep "aside:${path##*/}" --repair "[\"$SELF\",\"configure\",\"repair\"]"
+		return 1
+	fi
+	for link in "$R"/etc/systemd/system/*.wants/"${path##*/}"; do
+		[[ -L $link && $(readlink "$link") == "${path#"$R"}" ]] && rm -f "$link"
+	done
+	# systemd forgets the unit that was set aside now, also when a later step stops before the service step reloads it
+	if [[ $path == "$UNIT" && -z $R && -d /run/systemd/system ]]; then systemctl --system daemon-reload >/dev/null 2>&1 || true; fi
+	clear_key "aside:${path##*/}"
+	say LOCAL3 "${path#"$R"}" "${dest#"$R"}"
+}
+
+unit_step() {
+	local h
+	clear_key yours:unit
+	[[ -e $UNIT || -L $UNIT ]] || return 0
+	h=$(sha "$UNIT")
+	if [[ ! -L $UNIT && -n $(makers unit "$h") ]]; then
+		maker_program && return 0
+		LEFTOVER=1
+		set_aside "$UNIT"
+		return
+	fi
+	PERSONS_UNIT=1
+	KEEP_ARGS=(LOCAL4 "${UNIT#"$R"}" "${UNIT%/*}"); keep yours:unit --severity notice
+}
+
+rules_step() {
+	local h
+	clear_key yours:rules
+	[[ -e $RULES || -L $RULES ]] || return 0
+	h=$(sha "$RULES")
+	if [[ ! -L $RULES && -n $(makers rules "$h") ]]; then
+		maker_program && return 0
+		set_aside "$RULES"
+		return
+	fi
+	KEEP_ARGS=(LOCAL5 "${RULES#"$R"}" /usr/lib/udev/rules.d/99-openlinkhub.rules "${RULES%/*}"); keep yours:rules --severity notice
+}
+
+# the files the program made in /opt, copied (never moved) into a new staging folder; all or nothing
+stage_from_opt() {
+	local new=$STAGE.new f
+	rm -rf "$new"
+	if ! {
+		mkdir -p "$new/settings" &&
+		( cd "$OPT" && find . -xdev -type f ! -name '*.log' ! -path './web/*' ! -path './static/*' -print0 ) |
+			while IFS= read -r -d '' f; do
+				f=${f#./}
+				mkdir -p "$new/settings/$(dirname "$f")" && cp -p "$OPT/$f" "$new/settings/$f" && cmp -s "$OPT/$f" "$new/settings/$f" || exit 1
+			done &&
+		printf "from %s, the files the maker's OpenLinkHub had made there, copied %s\n" "${OPT#"$R"}" "$STAMP" >"$new/FROM" &&
+		rm -rf "$STAGE" && mv "$new" "$STAGE"
+	} 2>"$ERR"; then
+		rm -rf "$new"
+		KEEP_ARGS=(LOCAL7 "${STATE#"$R"}" "$(why)" "${STATE#"$R"}" "${OPT#"$R"}"); keep carry --repair "[\"$SELF\",\"configure\",\"repair\"]"
+		return 1
+	fi
+}
+
+# the staging folder's settings into /var/lib/openlinkhub, all or nothing, or kept beside the edition's own
+carry() {
+	local tmp=$STATE.carry~ moved='' kept
+	[[ -d $STAGE/settings ]] || return 0
+	# nothing the program made and nothing the person changed: nothing to carry
+	if [[ -z $(find "$STAGE/settings" -type f -print -quit) ]]; then rm -rf "$STAGE"; return 0; fi
+	if has_own; then
+		kept=$BACKUPS/$STAMP/carried-from-the-makers-package
+		if ! { mkdir -p "$BACKUPS/$STAMP" && mv "$STAGE" "$kept"; } 2>"$ERR"; then
+			KEEP_ARGS=(LOCAL7 "${STATE#"$R"}" "$(why)" "${STATE#"$R"}" "${STAGE#"$R"}"); keep carry --repair "[\"$SELF\",\"configure\",\"repair\"]"
+			return 1
+		fi
+		clear_key carry
+		printf '%s\n' "${kept#"$R"}" >"$BACKUPS/.two-settings"
+		KEEP_ARGS=(LOCAL6 "${STATE#"$R"}" "${kept#"$R"}" "${BACKUPS#"$R"}")
+		keep two-settings --severity notice --repair "[\"$SELF\",\"take-carried\",\"${kept#"$R"}\"]"
+		return 0
+	fi
+	rm -rf "$tmp"
+	if ! {
+		cp -a "$STAGE/settings" "$tmp" && diff -r "$STAGE/settings" "$tmp" >/dev/null &&
+		chown -R openlinkhub:openlinkhub "$tmp" &&
+		if [[ -e $STATE || -L $STATE ]]; then
+			moved=$BACKUPS/$STAMP${STATE#"$R"} && mkdir -p "${moved%/*}" && mv "$STATE" "$moved"
+		fi &&
+		mv "$tmp" "$STATE"
+	} 2>"$ERR"; then
+		local reason; reason=$(why)
+		rm -rf "$tmp"
+		# what was there before comes back where it was, so nothing is half done
+		if [[ -n $moved && -e $moved && ! -e $STATE ]]; then mv "$moved" "$STATE"; fi
+		KEEP_ARGS=(LOCAL7 "${STATE#"$R"}" "$reason" "${STATE#"$R"}" "${STAGE#"$R"}"); keep carry --repair "[\"$SELF\",\"configure\",\"repair\"]"
+		return 1
+	fi
+	rm -rf "$STAGE"
+	clear_key carry
+	say LOCAL2 "${STATE#"$R"}" "${OPT#"$R"}"
+}
+
+service_step() { # OLD-VERSION as the postinst got it, or "repair"
+	if maker_program || [[ $PERSONS_UNIT == 1 ]]; then
+		maker_program && say LOCAL10 "${OPT#"$R"}"
+		return 0
+	fi
+	[[ -n $R ]] && return 0
+	# Debian's own snippet of dh_installsystemd: enabled on first installation, a person's disable kept on upgrade.
+	# deb-systemd-helper keeps its records per package and refuses to run outside dpkg ("was not called from dpkg") unless it
+	# knows the package: the Repair of the problems engine runs this step too
+	export DPKG_MAINTSCRIPT_PACKAGE=${DPKG_MAINTSCRIPT_PACKAGE:-$PKG}
+	deb-systemd-helper unmask "$SERVICE" >/dev/null || true
+	if deb-systemd-helper --quiet was-enabled "$SERVICE"; then
+		deb-systemd-helper enable "$SERVICE" >/dev/null || true
+	else
+		deb-systemd-helper update-state "$SERVICE" >/dev/null || true
+	fi
+	if [[ -d /run/systemd/system ]]; then
+		systemctl --system daemon-reload >/dev/null || true
+		if [[ -n ${1:-} ]]; then deb-systemd-invoke restart "$SERVICE" >/dev/null || true; else deb-systemd-invoke start "$SERVICE" >/dev/null || true; fi
+	fi
+}
+
+configure() {
+	unit_step
+	rules_step
+	# the settings first: a carry that could not finish leaves the service as it is, so it never starts on empty settings
+	# that would then count as the edition's own (the Repair finishes the carry and starts it)
+	if [[ ! -d $STAGE/settings && $LEFTOVER == 1 && -d $OPT ]] && ! has_own; then
+		stage_from_opt || return 1
+	fi
+	carry || return 1
+	# a carried copy the person removed ends its notice
+	local kept
+	if [[ -f $BACKUPS/.two-settings ]]; then
+		kept=$(head -1 "$BACKUPS/.two-settings")
+		[[ -d $R$kept ]] || { clear_key two-settings; rm -f "$BACKUPS/.two-settings"; }
+	fi
+	service_step "${1:-}"
+}
+
+take_carried() {
+	local kept=$R${1:?the carried folder} tmp=$STATE.carry~ moved
+	[[ -d $kept/settings ]] || { echo "$PKG: $1 holds no settings" >&2; return 1; }
+	moved=$BACKUPS/$STAMP${STATE#"$R"}
+	[[ -n $R ]] || deb-systemd-invoke stop "$SERVICE" >/dev/null 2>&1 || true
+	rm -rf "$tmp"
+	if ! {
+		cp -a "$kept/settings" "$tmp" && diff -r "$kept/settings" "$tmp" >/dev/null &&
+		chown -R openlinkhub:openlinkhub "$tmp" &&
+		if [[ -e $STATE ]]; then mkdir -p "${moved%/*}" && mv "$STATE" "$moved"; fi && mv "$tmp" "$STATE"
+	} 2>"$ERR"; then
+		local reason; reason=$(why)
+		rm -rf "$tmp"
+		[[ -e $moved && ! -e $STATE ]] && mv "$moved" "$STATE"
+		[[ -n $R ]] || deb-systemd-invoke start "$SERVICE" >/dev/null 2>&1 || true
+		echo "$PKG: $reason" >&2
+		return 1
+	fi
+	[[ -n $R ]] || deb-systemd-invoke start "$SERVICE" >/dev/null 2>&1 || true
+	clear_key two-settings
+	rm -f "$BACKUPS/.two-settings"
+	say LOCAL9 "${STATE#"$R"}" "${moved#"$R"}"
+}
+
+state() {
+	local h r
+	if [[ -e $UNIT || -L $UNIT ]]; then
+		h=$(sha "$UNIT"); r=$(makers unit "$h")
+		if [[ -n $r ]]; then maker_program && echo "unit: the maker's ($r), its program is here: left" || echo "unit: the maker's ($r), its program is gone: set aside"
+		else echo "unit: the person's own: left, a notice"; fi
+	else echo "unit: none"; fi
+	if [[ -e $RULES || -L $RULES ]]; then
+		h=$(sha "$RULES"); r=$(makers rules "$h")
+		if [[ -n $r ]]; then maker_program && echo "rules: the maker's ($r), its program is here: left" || echo "rules: the maker's ($r), its program is gone: set aside"
+		else echo "rules: the person's own: left, a notice"; fi
+	else echo "rules: none"; fi
+	[[ -d $STAGE/settings ]] && echo "staged: $(find "$STAGE/settings" -type f | wc -l) files"
+	has_own && echo "settings: the edition's own in ${STATE#"$R"}" || echo "settings: none of the edition's own"
+	return 0
+}
+
+case ${1:-} in
+configure) configure "${2:-}" ;;
+take-carried) take_carried "${2:-}" ;;
+state) state ;;
+*) echo "usage: ${0##*/} configure [OLD-VERSION] | take-carried DIR | state" >&2; exit 2 ;;
+esac

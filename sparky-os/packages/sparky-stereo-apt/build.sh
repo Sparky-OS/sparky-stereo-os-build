@@ -15,7 +15,7 @@
 #                                                     packages and Debian's tasks at -1; apt/make-only-ours.py,
 #                                                     each name with the architectures we ship it for, and the i386
 #                                                     builds of what we ship for amd64 only)
-#   /etc/apt/preferences.d/sparky-stereo             (o=Sparky Stereo OS at 1001, its carried NVIDIA 580 user space at -1 until a
+#   /etc/apt/preferences.d/sparky-stereo             (o=Sparky Stereo OS at 1001, openlinkhub alone at 500 (row 766), its carried NVIDIA 580 user space at -1 until a
 #                                                     driver lock raises it; the file is
 #                                                     ../../apt/sparky-stereo, its one source)
 #   /etc/apt/apt.conf.d/60sparky-stereo-appstream-icons (AppStream's DEP-11 icon downloads enabled)
@@ -52,12 +52,12 @@
 # Needs dpkg-deb, python3 and sparky-stereo-problems (its catalog command builds the journal catalogs of shadowed-by-dmo's messages).
 # REPO names what make-only-ours.py reads: a flat repository, a published tree (its dists) or a Packages file.
 # Usage: build.sh   (output goes to $OUT, default the current folder)
-# Last update 2026/12/12 (queue row 748: Sparky-Install-Download-Metered)
+# Last update 2026/12/13 (queue row 766: OpenLinkHub at 500 in the edition's pins)
 # Workstation paths come from the local configuration: sparky-os/config/build.conf.example.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:-$PWD}
-VERSION=${VERSION:-20261212.748.1~sparky9~0+lc1}
+VERSION=${VERSION:-20261213.766.1~sparky9~0+lc1}
 # the oldest sparky-stereo-keyring with the repository's one key (the key has not changed since; 20261016 is published)
 KEYRING_VERSION=${KEYRING_VERSION:-20261008.1~sparky9~0+lc1}
 PKG=sparky-stereo-apt
