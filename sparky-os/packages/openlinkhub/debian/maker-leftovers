@@ -134,6 +134,8 @@ set_aside() {
 	for link in "$R"/etc/systemd/system/*.wants/"${path##*/}"; do
 		[[ -L $link && $(readlink "$link") == "${path#"$R"}" ]] && rm -f "$link"
 	done
+	# systemd forgets the unit that was set aside now, also when a later step stops before the service step reloads it
+	if [[ $path == "$UNIT" && -z $R && -d /run/systemd/system ]]; then systemctl --system daemon-reload >/dev/null 2>&1 || true; fi
 	clear_key "aside:${path##*/}"
 	say LOCAL3 "${path#"$R"}" "${dest#"$R"}"
 }
