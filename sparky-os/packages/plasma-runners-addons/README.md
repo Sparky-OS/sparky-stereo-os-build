@@ -49,7 +49,7 @@ On the published `4:6.7.4-1+stereo3d3+lc1`, which already carries the icon patch
 - `weather-failed-forecast-timeout.patch`: a failed forecast keeps ForecastControl's Timeout status, so "Unable to retrieve weather information" is said instead of an empty view (ours; upstream master has the same lines).
 - `weather-places-near-a-position.patch`: the BBC source takes a geo URI (RFC 5870) as a search for the places nearest to a position, the position rounded to two decimals.
 - `weather-place-from-location.patch`: a widget with no place chosen asks GeoClue once, at city accuracy, then the BBC for the nearest place, keeps it, and finds it again only when the person asks ("Detect Again", "Try Again"); a place chosen by hand is never replaced; every call to GeoClue is asynchronous, so a GeoClue that stops answering never holds the shell; every ending is said in the widget; the settings page says what automatic detection sends.
-- `sparky-os/translations/kdeplasma-addons-weather-location.po.patch` (made by `weather-location-translations.py SOURCE_TREE OUT`): the 18 new sentences in the nine translated languages; Night Light's two choices with KDE's own translations.
+- `sparky-os/translations/kdeplasma-addons-weather-location.po.patch` (made by `weather-location-translations.py SOURCE_TREE OUT`): the 20 new sentences in the nine translated languages; Night Light's two choices with KDE's own translations.
 
 plasma-widgets-addons gains `Recommends: geoclue-2.0` (GeoClue's package also starts its agent in a Plasma session).
 

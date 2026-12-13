@@ -6,7 +6,7 @@ Forwarded: not-needed
 
 --- a/po/pl/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/pl/plasma_applet_org.kde.plasma.weather.po
-@@ -1100,3 +1100,82 @@
+@@ -1100,3 +1100,90 @@
  
  #~ msgid "General"
  #~ msgstr "Ogólne"
@@ -77,6 +77,14 @@ Forwarded: not-needed
 +msgstr "GeoClue odrzuciło żądanie (%1). Zezwól Plasmie na dostęp do położenia albo wybierz miejsce ręcznie."
 +
 +msgctxt "@info"
++msgid "no reply in time"
++msgstr "brak odpowiedzi w wyznaczonym czasie"
++
++msgctxt "@info"
++msgid "no answer: GeoClue is waiting for a location agent of this session"
++msgstr "brak odpowiedzi: GeoClue czeka na agenta położenia tej sesji"
++
++msgctxt "@info"
 +msgid "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand."
 +msgstr "GeoClue nie ustaliło położenia tego komputera. Potrzebuje połączenia sieciowego lub położenia ustawionego przez administratora. Prognoza pogody nadal na nie czeka; możesz też wybrać miejsce ręcznie."
 +
@@ -91,7 +99,7 @@ Forwarded: not-needed
 +msgstr "Nie można znaleźć stacji pogodowej najbliższej temu komputerowi, ponieważ %1 nie odpowiada. Sprawdź połączenie sieciowe i spróbuj ponownie albo wybierz miejsce ręcznie. Żadna inna usługa pogodowa nie zostanie użyta bez twojego wyboru."
 --- a/po/pt_BR/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/pt_BR/plasma_applet_org.kde.plasma.weather.po
-@@ -1037,3 +1037,82 @@
+@@ -1037,3 +1037,90 @@
  #~ msgctxt "@item"
  #~ msgid "Miles"
  #~ msgstr "Milhas"
@@ -162,6 +170,14 @@ Forwarded: not-needed
 +msgstr "O GeoClue recusou o pedido (%1). Permita o acesso à localização para o Plasma, ou escolha um lugar manualmente."
 +
 +msgctxt "@info"
++msgid "no reply in time"
++msgstr "sem resposta a tempo"
++
++msgctxt "@info"
++msgid "no answer: GeoClue is waiting for a location agent of this session"
++msgstr "sem resposta: o GeoClue está aguardando um agente de localização desta sessão"
++
++msgctxt "@info"
 +msgid "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand."
 +msgstr "O GeoClue não encontrou a posição deste computador. Ele precisa de uma conexão de rede ou de uma localização definida pelo administrador. A Previsão do tempo continua aguardando; você também pode escolher um lugar manualmente."
 +
@@ -176,7 +192,7 @@ Forwarded: not-needed
 +msgstr "Não foi possível encontrar a estação meteorológica mais próxima deste computador porque %1 não respondeu. Verifique a conexão de rede e tente novamente, ou escolha um lugar manualmente. Nenhum outro serviço meteorológico é usado sem a sua escolha."
 --- a/po/fr/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/fr/plasma_applet_org.kde.plasma.weather.po
-@@ -1115,3 +1115,82 @@
+@@ -1115,3 +1115,90 @@
  #~ msgctxt "Not available"
  #~ msgid "N/A"
  #~ msgstr "N/D"
@@ -247,6 +263,14 @@ Forwarded: not-needed
 +msgstr "GeoClue a refusé la demande (%1). Autorisez l’accès à la localisation pour Plasma, ou choisissez un lieu à la main."
 +
 +msgctxt "@info"
++msgid "no reply in time"
++msgstr "pas de réponse dans le délai"
++
++msgctxt "@info"
++msgid "no answer: GeoClue is waiting for a location agent of this session"
++msgstr "pas de réponse : GeoClue attend un agent de localisation de cette session"
++
++msgctxt "@info"
 +msgid "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand."
 +msgstr "GeoClue n’a trouvé aucune position pour cet ordinateur. Il lui faut une connexion réseau ou un emplacement défini par l’administrateur. Bulletin météo continue d’attendre ; vous pouvez aussi choisir un lieu à la main."
 +
@@ -261,7 +285,7 @@ Forwarded: not-needed
 +msgstr "La station météo la plus proche de cet ordinateur n’a pas pu être trouvée, car %1 n’a pas répondu. Vérifiez la connexion réseau et réessayez, ou choisissez un lieu à la main. Aucun autre service météo n’est utilisé sans votre choix."
 --- a/po/de/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/de/plasma_applet_org.kde.plasma.weather.po
-@@ -1109,3 +1109,82 @@
+@@ -1109,3 +1109,90 @@
  
  #~ msgid "General"
  #~ msgstr "Allgemein"
@@ -332,6 +356,14 @@ Forwarded: not-needed
 +msgstr "GeoClue hat die Anfrage abgelehnt (%1). Erlauben Sie Plasma den Zugriff auf den Standort oder wählen Sie einen Ort von Hand."
 +
 +msgctxt "@info"
++msgid "no reply in time"
++msgstr "keine Antwort in der vorgesehenen Zeit"
++
++msgctxt "@info"
++msgid "no answer: GeoClue is waiting for a location agent of this session"
++msgstr "keine Antwort: GeoClue wartet auf einen Standortagenten dieser Sitzung"
++
++msgctxt "@info"
 +msgid "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand."
 +msgstr "GeoClue hat keine Position für diesen Computer gefunden. Dafür braucht es eine Netzwerkverbindung oder einen vom Administrator festgelegten Standort. Wetterbericht wartet weiter darauf; Sie können auch einen Ort von Hand wählen."
 +
@@ -346,7 +378,7 @@ Forwarded: not-needed
 +msgstr "Die nächstgelegene Wetterstation konnte nicht gefunden werden, weil %1 nicht geantwortet hat. Prüfen Sie die Netzwerkverbindung und versuchen Sie es erneut, oder wählen Sie einen Ort von Hand. Ein anderer Wetterdienst wird nur verwendet, wenn Sie ihn wählen."
 --- a/po/es/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/es/plasma_applet_org.kde.plasma.weather.po
-@@ -912,3 +912,82 @@
+@@ -912,3 +912,90 @@
  
  #~ msgid "German Weather Service"
  #~ msgstr "Servicio meteorológico alemán"
@@ -417,6 +449,14 @@ Forwarded: not-needed
 +msgstr "GeoClue ha rechazado la solicitud (%1). Permita el acceso a la ubicación para Plasma, o elija un lugar manualmente."
 +
 +msgctxt "@info"
++msgid "no reply in time"
++msgstr "sin respuesta a tiempo"
++
++msgctxt "@info"
++msgid "no answer: GeoClue is waiting for a location agent of this session"
++msgstr "sin respuesta: GeoClue está esperando un agente de ubicación de esta sesión"
++
++msgctxt "@info"
 +msgid "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand."
 +msgstr "GeoClue no ha encontrado ninguna posición para este equipo. Necesita una conexión de red o una ubicación definida por el administrador. Informe meteorológico sigue esperándola; también puede elegir un lugar manualmente."
 +
@@ -431,7 +471,7 @@ Forwarded: not-needed
 +msgstr "No se ha podido encontrar la estación meteorológica más cercana a este equipo porque %1 no ha respondido. Compruebe la conexión de red y vuelva a intentarlo, o elija un lugar manualmente. No se usa ningún otro servicio meteorológico a menos que usted lo elija."
 --- a/po/ja/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/ja/plasma_applet_org.kde.plasma.weather.po
-@@ -905,3 +905,82 @@
+@@ -905,3 +905,90 @@
  #, kde-format
  msgid "Extreme"
  msgstr "極めて高い"
@@ -502,6 +542,14 @@ Forwarded: not-needed
 +msgstr "GeoClue が要求を拒否しました (%1)。Plasma に位置情報へのアクセスを許可するか、地域を手動で選んでください。"
 +
 +msgctxt "@info"
++msgid "no reply in time"
++msgstr "時間内に応答がありません"
++
++msgctxt "@info"
++msgid "no answer: GeoClue is waiting for a location agent of this session"
++msgstr "応答なし: GeoClue はこのセッションの位置情報エージェントを待っています"
++
++msgctxt "@info"
 +msgid "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand."
 +msgstr "GeoClue はこのコンピューターの位置を見つけていません。ネットワーク接続か、管理者が設定した位置が必要です。天気予報は引き続き待機します。地域を手動で選ぶこともできます。"
 +
@@ -516,7 +564,7 @@ Forwarded: not-needed
 +msgstr "%1 が応答しなかったため、このコンピューターに最も近い気象観測所が見つかりませんでした。ネットワーク接続を確認して再試行するか、地域を手動で選んでください。ほかの気象サービスは、あなたが選ばない限り使われません。"
 --- a/po/ko/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/ko/plasma_applet_org.kde.plasma.weather.po
-@@ -1091,3 +1091,82 @@
+@@ -1091,3 +1091,90 @@
  #~ msgctxt "Not available"
  #~ msgid "N/A"
  #~ msgstr "없음"
@@ -587,6 +635,14 @@ Forwarded: not-needed
 +msgstr "GeoClue가 요청을 거부했습니다(%1). Plasma의 위치 접근을 허용하거나 위치를 직접 선택하십시오."
 +
 +msgctxt "@info"
++msgid "no reply in time"
++msgstr "제한 시간 안에 응답이 없음"
++
++msgctxt "@info"
++msgid "no answer: GeoClue is waiting for a location agent of this session"
++msgstr "응답 없음: GeoClue가 이 세션의 위치 에이전트를 기다리고 있습니다"
++
++msgctxt "@info"
 +msgid "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand."
 +msgstr "GeoClue가 이 컴퓨터의 위치를 찾지 못했습니다. 네트워크 연결이나 관리자가 설정한 위치가 필요합니다. 일기 예보는 계속 기다리며, 위치를 직접 선택할 수도 있습니다."
 +
@@ -601,7 +657,7 @@ Forwarded: not-needed
 +msgstr "%1이(가) 응답하지 않아 이 컴퓨터에서 가장 가까운 기상대를 찾을 수 없습니다. 네트워크 연결을 확인하고 다시 시도하거나 위치를 직접 선택하십시오. 다른 날씨 서비스는 직접 선택하지 않는 한 사용되지 않습니다."
 --- a/po/zh_CN/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/zh_CN/plasma_applet_org.kde.plasma.weather.po
-@@ -900,3 +900,82 @@
+@@ -900,3 +900,90 @@
  #, kde-format
  msgid "Extreme"
  msgstr "极高"
@@ -672,6 +728,14 @@ Forwarded: not-needed
 +msgstr "GeoClue 拒绝了请求（%1）。请允许 Plasma 访问位置，或手动选择地点。"
 +
 +msgctxt "@info"
++msgid "no reply in time"
++msgstr "未在时限内响应"
++
++msgctxt "@info"
++msgid "no answer: GeoClue is waiting for a location agent of this session"
++msgstr "无响应：GeoClue 正在等待此会话的位置代理"
++
++msgctxt "@info"
 +msgid "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand."
 +msgstr "GeoClue 没有找到此计算机的位置。它需要网络连接或由管理员设置的位置。天气预报会继续等待；您也可以手动选择地点。"
 +
@@ -686,7 +750,7 @@ Forwarded: not-needed
 +msgstr "由于 %1 没有响应，无法找到离此计算机最近的气象站。请检查网络连接后重试，或手动选择地点。除非您选择，否则不会使用其他天气服务。"
 --- a/po/zh_TW/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/zh_TW/plasma_applet_org.kde.plasma.weather.po
-@@ -1031,3 +1031,82 @@
+@@ -1031,3 +1031,90 @@
  #~ msgctxt "@item"
  #~ msgid "Miles"
  #~ msgstr "英哩"
@@ -755,6 +819,14 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue refused the request (%1). Allow location access for Plasma, or choose a place by hand."
 +msgstr "GeoClue 拒絕了請求（%1）。請允許 Plasma 存取位置，或手動選擇地點。"
++
++msgctxt "@info"
++msgid "no reply in time"
++msgstr "未在時限內回應"
++
++msgctxt "@info"
++msgid "no answer: GeoClue is waiting for a location agent of this session"
++msgstr "無回應：GeoClue 正在等待此工作階段的位置代理程式"
 +
 +msgctxt "@info"
 +msgid "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand."

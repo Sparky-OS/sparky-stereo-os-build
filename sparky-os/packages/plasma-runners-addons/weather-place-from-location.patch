@@ -25,10 +25,10 @@ index 84523b4..f20f311 100644
          abstractunitlistmodel.cpp
 diff --git a/applets/weather/automaticlocation.cpp b/applets/weather/automaticlocation.cpp
 new file mode 100644
-index 0000000..b9b577e
+index 0000000..61faeed
 --- /dev/null
 +++ b/applets/weather/automaticlocation.cpp
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,379 @@
 +/*
 + * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 + *
@@ -148,12 +148,12 @@ index 0000000..b9b577e
 +{
 +    switch (m_status) {
 +    case NoService:
-+        // i18n: %1 is the location service's own message, in English
++        // i18n: %1 is the reason: the location service's own message, in English, or one of this widget's own reasons
 +        return i18nc("@info",
 +                     "Weather Report finds its place through GeoClue, which did not answer (%1). Install or start GeoClue, or choose a place by hand.",
 +                     m_errorString);
 +    case Refused:
-+        // i18n: %1 is the location service's own message, in English
++        // i18n: %1 is the reason: the location service's own message, in English, or one of this widget's own reasons
 +        return i18nc("@info",
 +                     "GeoClue refused the request (%1). Allow location access for Plasma, or choose a place by hand.",
 +                     m_errorString);
@@ -195,10 +195,12 @@ index 0000000..b9b577e
 +        // GeoClue holds the client's creation while no location agent of this session has registered with it; the
 +        // bus daemon, not GeoClue, answers whether GeoClue is there
 +        if (creatingClient && QDBusConnection::systemBus().interface()->isServiceRegistered(GEOCLUE_SERVICE)) {
-+            setStatus(Refused, u"no answer: GeoClue is waiting for a location agent of this session"_s);
++            // i18n: the reason in brackets of "GeoClue refused the request (%1)"
++            setStatus(Refused, i18nc("@info", "no answer: GeoClue is waiting for a location agent of this session"));
 +            return;
 +        }
-+        setStatus(NoService, u"no reply in time"_s);
++        // i18n: the reason in brackets of "…through GeoClue, which did not answer (%1)"
++        setStatus(NoService, i18nc("@info", "no reply in time"));
 +        return;
 +    }
 +    setStatus(NoService, error.message());

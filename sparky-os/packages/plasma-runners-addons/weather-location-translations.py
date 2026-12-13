@@ -110,6 +110,26 @@ T = [
         'GeoClue가 요청을 거부했습니다(%1). Plasma의 위치 접근을 허용하거나 위치를 직접 선택하십시오.',
         'GeoClue 拒绝了请求（%1）。请允许 Plasma 访问位置，或手动选择地点。',
         'GeoClue 拒絕了請求（%1）。請允許 Plasma 存取位置，或手動選擇地點。']),
+    ('@info', 'no reply in time', '', [
+        'brak odpowiedzi w wyznaczonym czasie',
+        'sem resposta a tempo',
+        'pas de réponse dans le délai',
+        'keine Antwort in der vorgesehenen Zeit',
+        'sin respuesta a tiempo',
+        '時間内に応答がありません',
+        '제한 시간 안에 응답이 없음',
+        '未在时限内响应',
+        '未在時限內回應']),
+    ('@info', 'no answer: GeoClue is waiting for a location agent of this session', '', [
+        'brak odpowiedzi: GeoClue czeka na agenta położenia tej sesji',
+        'sem resposta: o GeoClue está aguardando um agente de localização desta sessão',
+        'pas de réponse : GeoClue attend un agent de localisation de cette session',
+        'keine Antwort: GeoClue wartet auf einen Standortagenten dieser Sitzung',
+        'sin respuesta: GeoClue está esperando un agente de ubicación de esta sesión',
+        '応答なし: GeoClue はこのセッションの位置情報エージェントを待っています',
+        '응답 없음: GeoClue가 이 세션의 위치 에이전트를 기다리고 있습니다',
+        '无响应：GeoClue 正在等待此会话的位置代理',
+        '無回應：GeoClue 正在等待此工作階段的位置代理程式']),
     ('@info', 'GeoClue has found no position for this computer. It needs a network connection or a location set by the '
               'administrator. Weather Report keeps waiting for it; you can also choose a place by hand.', '', [
         'GeoClue nie ustaliło położenia tego komputera. Potrzebuje połączenia sieciowego lub położenia ustawionego przez administratora. Prognoza pogody nadal na nie czeka; możesz też wybrać miejsce ręcznie.',
