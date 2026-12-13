@@ -154,6 +154,7 @@ group('image', 'On the image from first boot (our stereo programs everyone uses)
     # every pair on the desktop showed as two half pictures (queue rows 676 and 677); sparky-stereo-look Depends on it too,
     # because its layout gives a new account this type and moves a desktop on Plasma's Image to it once
     'plasma-wallpaper-stereo-image',
+    'kubik',  # Optional tiling style, off until the account enables it.
 ])
 
 # 1b. Film and visual effects: the studios' own open projects (Daniel, 2026-10-14: "follow those that have repos, orgs

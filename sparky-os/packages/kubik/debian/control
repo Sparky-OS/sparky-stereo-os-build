@@ -1,0 +1,20 @@
+Source: kubik
+Section: kde
+Priority: optional
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Build-Depends: debhelper-compat (= 13), clang, cmake, esbuild, gettext, node-typescript, nodejs,
+ qt6-base-dev, qt6-declarative-dev, qt6-declarative-dev-tools
+Standards-Version: 4.7.2
+Homepage: https://github.com/dionatansimioni/kubik
+Rules-Requires-Root: no
+
+Package: kubik
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, kwin-wayland, plasma-workspace, kpackagetool6,
+ libkf6config-bin, dbus-bin, python3, python3-gi, python3-dbus, libnotify-bin, libqt6svg6,
+ qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates,
+ qml6-module-qtquick-window, qml6-module-qtqml-workerscript
+Description: automatic window tiling style for KDE Plasma
+ Kubik arranges windows in tiles or tab stacks. Its KWin script, animation
+ effect, tray controls and Qt manager are installed together.
+ Open Kubik from the applications menu to enable it for your account.

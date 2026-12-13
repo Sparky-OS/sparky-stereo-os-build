@@ -1,0 +1,683 @@
+diff --git a/assets/io.github.dionatansimioni.kubik.desktop b/assets/io.github.dionatansimioni.kubik.desktop
+index e7f6a9f..121034b 100644
+--- a/assets/io.github.dionatansimioni.kubik.desktop
++++ b/assets/io.github.dionatansimioni.kubik.desktop
+@@ -11,16 +11,16 @@ GenericName[ja]=ウィンドウのタイル化
+ GenericName[ko]=창 타일링
+ GenericName[zh_CN]=窗口平铺
+ GenericName[zh_TW]=視窗鋪排
+-Comment=Install, update or remove Kubik, the auto-tiling for KDE Plasma
+-Comment[pt_BR]=Instala, atualiza ou remove o Kubik, o auto-tiling do KDE Plasma
+-Comment[pl]=Zainstaluj, zaktualizuj lub usuń Kubik, automatyczne kafelkowanie dla KDE Plasma
+-Comment[fr]=Installer, mettre à jour ou supprimer Kubik, la mosaïque automatique pour KDE Plasma
+-Comment[de]=Kubik installieren, aktualisieren oder entfernen, das automatische Tiling für KDE Plasma
+-Comment[es]=Instalar, actualizar o eliminar Kubik, el mosaico automático para KDE Plasma
+-Comment[ja]=KDE Plasma 向け自動タイル化ツール Kubik のインストール、アップデート、削除
+-Comment[ko]=KDE Plasma용 자동 타일링 Kubik 설치, 업데이트 또는 제거
+-Comment[zh_CN]=安装、更新或删除 KDE Plasma 自动平铺工具 Kubik
+-Comment[zh_TW]=安裝、更新或移除 KDE Plasma 自動鋪排工具 Kubik
++Comment=Kubik · Turn on / Turn off
++Comment[pt_BR]=Kubik · Ativar / Desativar
++Comment[pl]=Kubik · Włącz / Wyłącz
++Comment[fr]=Kubik · Activer / Désactiver
++Comment[de]=Kubik · Aktivieren / Deaktivieren
++Comment[es]=Kubik · Activar / Desactivar
++Comment[ja]=Kubik · 有効にする / 無効にする
++Comment[ko]=Kubik · 켜기 / 끄기
++Comment[zh_CN]=Kubik · 开启 / 关闭
++Comment[zh_TW]=Kubik · 開啟 / 關閉
+ Exec=kubik-manager
+ Icon=io.github.dionatansimioni.kubik
+ Categories=Qt;KDE;Settings;DesktopSettings;
+diff --git a/kubik/manager/Main.qml b/kubik/manager/Main.qml
+index 4258c78..65172d3 100644
+--- a/kubik/manager/Main.qml
++++ b/kubik/manager/Main.qml
+@@ -1,11 +1,4 @@
+-// Gerenciador do Kubik: a janela que abre pelo AppImage e pela entrada
+-// "Kubik" do menu. Mostra o estado no sistema e só oferece o que faz sentido
+-// (instalar, atualizar, reparar, remover, configurações).
+-// Roda no app próprio (main.cpp), com o Qt que vem no AppImage: só QtQuick e
+-// QtQuick.Controls, nada do Plasma (Kirigami, plasma5support), que muda entre
+-// versões. Do main.cpp vêm: shell (roda comandos), bundleDir/bundledVersion
+-// (o pacote que vem no AppImage), kdeTheme (cores de aviso) e qtVersion.
+-// A lógica (estado → ações, comandos, textos) fica em src/manager/logic.ts.
++// Kubik no sistema: o APT cuida das atualizações e a conta controla a ativação.
+ import QtQuick
+ import QtQuick.Controls
+ import QtQuick.Layouts
+@@ -17,16 +10,15 @@ ApplicationWindow {
+
+     readonly property var logic: Logic.KubikManager
+     readonly property string lang: logic.langOf(Qt.locale().name)
+-    readonly property string bundled: bundledVersion
+-
+-    property var status: null
+-    property var release: null
+-    property bool checked: false     // a consulta ao GitHub já respondeu (ou falhou)
++    property string status: ""
+     property string busy: ""         // ação em andamento
+     property string message: ""      // resultado da última ação
+     property bool failed: false
+     property bool confirming: false
+-    readonly property var plan: logic.plan(status, bundled, release)
++    readonly property var plan: ({actions: status === "on" ? ["settings", "remove"] : status === "off" ? ["install"] : []})
++    function session(key) {
++        return logic.sessionText(lang, key);
++    }
+
+     // Medidas a partir da fonte (como as Units do Kirigami).
+     readonly property int gridUnit: Math.round(fontMetrics.height)
+@@ -86,22 +78,17 @@ ApplicationWindow {
+     }
+
+     function refresh() {
+-        exec(logic.statusCommand(logic.sysPath(bundleDir)), (code, stdout) => {
+-            status = logic.parseStatus(stdout);
++        exec("/usr/lib/kubik/account status", (code, stdout, stderr) => {
++            status = stdout.trim();
++            if (code !== 0) {
++                failed = true;
++                message = code === 2 ? stderr.trim() : session("failed").replace("%1", stderr.trim() || code);
++            }
+             if (!visible)
+                 Qt.callLater(() => {
+                     showTimer.stop();
+                     visible = true;
+                 });
+-            log("estado: instalado " + plan.installed + ", disponível " + plan.available + " (" + plan.source + "), ações " + plan.actions.join(",") + (plan.warnings.length ? ", avisos " + plan.warnings.join(",") : ""));
+-        });
+-    }
+-
+-    function checkReleases() {
+-        exec(logic.releasesCommand(logic.sysPath(bundleDir)), (code, stdout) => {
+-            release = logic.newerRelease(stdout, null);
+-            checked = true;
+-            log("GitHub: " + (release ? release.version : "nada"));
+         });
+     }
+
+@@ -110,47 +97,29 @@ ApplicationWindow {
+         message = "";
+         failed = false;
+         busy = action;
+-        const target = plan.available;
+-        let cmd;
+-        if (action === "remove")
+-            cmd = logic.removeCommand(bundleDir);
+-        else
+-            cmd = logic.installCommand(plan.source, bundleDir, release);
+-        log("ação: " + action + (action === "remove" ? "" : " " + target + " (" + plan.source + ")"));
++        const cmd = "/usr/lib/kubik/account " + (action === "remove" ? "off" : "on");
+         exec(cmd, (code, stdout, stderr) => {
+             busy = "";
+             failed = code !== 0;
+             if (failed) {
+-                message = t("failed", code);
++                message = code === 2 ? stderr.trim() : session("failed").replace("%1", stderr.trim() || code);
+                 log("falhou (" + code + "): " + String(stderr).trim().split("\n").slice(-3).join(" | "));
+             } else {
+-                message = action === "remove" ? t("done_remove") : action === "repair" ? t("done_repair") : action === "update" ? t("done_update", target) : t("done_install", target);
++                message = session("done_" + action);
+                 log("concluído: " + action);
+             }
+             refresh();
+         });
+     }
+
+-    // Concluir a atualização (Lição 50): reiniciar o painel ou encerrar a sessão.
+-    function restartPanel() {
+-        log("reiniciar o painel");
+-        exec(logic.restartPanelCommand(bundleDir), () => restartCheck.start());
+-    }
+-    function logout() {
+-        log("encerrar a sessão");
+-        exec(logic.logoutCommand(bundleDir), null);
+-    }
+-    // O plasmashell novo leva uns segundos para subir: só então o aviso some.
+-    Timer {
+-        id: restartCheck
+-
+-        interval: 4000
+-        onTriggered: root.refresh()
+-    }
+-
+     function trigger(action) {
+         if (action === "settings") {
+-            exec(logic.settingsCommand(), null);
++            exec("plasmawindowed io.github.dionatansimioni.kubik", (code, out, err) => {
++                if (code !== 0) {
++                    failed = true;
++                    message = session("failed").replace("%1", err.trim() || code);
++                }
++            });
+             log("configurações");
+         } else if (action === "remove") {
+             confirming = true;
+@@ -169,7 +138,7 @@ ApplicationWindow {
+                 parts.push(b.act + "=" + Math.round(p.x) + "," + Math.round(p.y));
+             }
+         }
+-        for (const b of [confirmButton, cancelButton, restartPanelButton, logoutButton])
++        for (const b of [confirmButton, cancelButton])
+             if (b.visible) {
+                 const p = b.mapToItem(null, b.width / 2, b.height / 2);
+                 parts.push(b.objectName + "=" + Math.round(p.x) + "," + Math.round(p.y));
+@@ -209,9 +178,8 @@ ApplicationWindow {
+     Component.onCompleted: {
+         applyKdePalette();
+         showTimer.start();
+-        log("aberto (Qt " + qtVersion + ")" + (bundled ? ", pacote " + bundled : ", sem pacote") + ", fonte " + Qt.application.font.family + " " + Qt.application.font.pointSize + ", cores " + (kdeTheme.fromKde ? "do KDE" : "padrão") + " (janela " + palette.window + ")");
++        log("Qt " + qtVersion + " " + lang + " " + t("tagline") + " " + session("apt"));
+         refresh();
+-        checkReleases();
+     }
+
+     // Aviso em faixa colorida (no lugar do InlineMessage do Kirigami).
+@@ -234,6 +202,7 @@ ApplicationWindow {
+             anchors.margins: root.spacing * 1.5
+             verticalAlignment: Text.AlignVCenter
+             wrapMode: Text.Wrap
++            textFormat: Text.PlainText
+             text: notice.text
+         }
+     }
+@@ -268,97 +237,18 @@ ApplicationWindow {
+             }
+         }
+
+-        GridLayout {
+-            columns: 2
+-            columnSpacing: root.spacing * 2
+-            rowSpacing: root.spacing
+-
+-            Label {
+-                text: root.t("installed")
+-                opacity: 0.7
+-            }
+-            Label {
+-                objectName: "installedLabel"
+-                font.bold: true
+-                text: root.status === null ? root.t("checking") : (root.plan.installed || root.t("notInstalled"))
+-            }
+-            Label {
+-                text: root.t("available")
+-                opacity: 0.7
+-            }
+-            Label {
+-                text: {
+-                    const p = root.plan;
+-                    if (p.available && (!p.installed || root.logic.compareVersions(p.available, p.installed) > 0))
+-                        return p.source === "github" ? root.t("fromGithub", p.available) : p.available;
+-                    if (!root.checked)
+-                        return root.t("checking");
+-                    return p.installed ? root.t("upToDate") : "—";
+-                }
+-            }
+-        }
+-
+-        Notice {
+-            visible: root.plan.missing.length > 0
+-            text: root.t("missing", root.logic.missingText(root.lang, root.plan.missing))
+-        }
+-        Notice {
+-            visible: root.plan.warnings.indexOf("dbus") >= 0
+-            text: root.t("warn_dbus", root.plan.hints.dbus || "")
+-        }
+-        Notice {
+-            visible: root.plan.warnings.indexOf("fetch") >= 0
+-            text: root.t("warn_fetch", root.plan.hints.fetch || "")
+-        }
+-        Notice {
+-            visible: root.plan.warnings.indexOf("effect") >= 0
+-            text: root.t("warn_effect")
+-        }
+-        Notice {
+-            visible: root.plan.warnings.indexOf("script") >= 0
+-            text: root.t("warn_script")
+-        }
+-        Notice {
+-            objectName: "restartNotice"
+-            visible: root.plan.warnings.indexOf("restart") >= 0
+-            text: root.t("warn_restart")
++        Label {
++            text: root.t("installed") + " 0.13.5"
+         }
+-        // Concluir: reiniciar o painel (só quando a bandeja mudou) ou a sessão
+-        // (também para as animações, que o KWin só descobre no login).
+-        RowLayout {
+-            Layout.fillWidth: true
+-            // Pela condição, não pelo visible dos botões (dentro de um pai
+-            // invisível, eles também ficam invisíveis: nunca apareceria).
+-            visible: root.busy === "" && !root.confirming && (root.plan.warnings.indexOf("restart") >= 0 || root.plan.warnings.indexOf("effect") >= 0)
+-
+-            Item {
+-                Layout.fillWidth: true
+-            }
+-            Button {
+-                id: restartPanelButton
+-
+-                objectName: "restartPanel"
+-                visible: root.busy === "" && root.plan.warnings.indexOf("restart") >= 0
+-                icon.name: "view-refresh"
+-                text: root.t("restartPanel")
+-                onClicked: root.restartPanel()
+-            }
+-            Button {
+-                id: logoutButton
+-
+-                objectName: "logout"
+-                visible: root.busy === "" && !root.confirming && (root.plan.warnings.indexOf("restart") >= 0 || root.plan.warnings.indexOf("effect") >= 0)
+-                icon.name: "system-log-out"
+-                text: root.t("logout")
+-                onClicked: root.logout()
+-            }
++        CheckBox {
++            enabled: false
++            checked: false
++            text: root.session("apt")
+         }
+         Label {
+             Layout.fillWidth: true
+             wrapMode: Text.Wrap
+-            opacity: 0.7
+-            visible: root.status !== null && !root.plan.installed
+-            text: root.plan.actions.length ? root.t("keys") : root.t("nothing")
++            text: root.session("keys")
+         }
+         Notice {
+             objectName: "resultMessage"
+@@ -382,7 +272,7 @@ ApplicationWindow {
+                 Layout.fillWidth: true
+                 wrapMode: Text.Wrap
+                 visible: root.busy !== "" || root.confirming
+-                text: root.confirming ? root.t("confirmRemove") : root.busy ? root.t("busy_" + root.busy) : ""
++                text: root.confirming ? root.session("confirmRemove") : root.busy ? "…" : ""
+             }
+             Item {
+                 Layout.fillWidth: true
+@@ -398,8 +288,8 @@ ApplicationWindow {
+                     // `action` é FINAL no Button (DESIGN.md, lição 35).
+                     readonly property string act: modelData
+
+-                    text: root.logic.actionText(root.lang, modelData, root.plan)
+-                    icon.name: ({ install: "download", update: "update-none", repair: "tools-wizard", remove: "edit-delete", settings: "configure" })[modelData]
++                    text: act === "settings" ? root.t("act_settings") : root.session("act_" + act)
++                    icon.name: ({ install: "dialog-ok", remove: "dialog-cancel", settings: "configure" })[modelData]
+                     highlighted: modelData === "install" || modelData === "update" || modelData === "repair"
+                     onClicked: root.trigger(modelData)
+                 }
+@@ -409,8 +299,8 @@ ApplicationWindow {
+
+                 objectName: "confirm"
+                 visible: root.confirming
+-                icon.name: "edit-delete"
+-                text: root.t("remove")
++                icon.name: "dialog-cancel"
++                text: root.session("act_remove")
+                 onClicked: root.run("remove")
+             }
+             Button {
+diff --git a/kubik/src/manager/logic.ts b/kubik/src/manager/logic.ts
+index 96d59dd..8f24a8d 100644
+--- a/kubik/src/manager/logic.ts
++++ b/kubik/src/manager/logic.ts
+@@ -604,3 +604,97 @@ export function missingText(lang: Lang, missing: Plan["missing"]): string {
+   const and = [" and ", " e ", " i ", " et ", " und ", " y ", "と", " 및 ", "和", "和"][LANGS.indexOf(lang)];
+   return parts.slice(0, -1).join(["zh_CN", "zh_TW", "ja"].includes(lang) ? "、" : ", ") + and + parts[parts.length - 1];
+ }
++
++
++// O pacote é atualizado pelo APT. Ativar ou desativar só afeta esta conta.
++const SESSION = {
++  apt: [
++    "Update check off. APT updates Kubik.",
++    "Verificação desativada. O APT atualiza o Kubik.",
++    "Sprawdzanie wyłączone. Kubika aktualizuje APT.",
++    "Recherche désactivée. APT met Kubik à jour.",
++    "Prüfung deaktiviert. APT aktualisiert Kubik.",
++    "Comprobación desactivada. APT actualiza Kubik.",
++    "更新確認は無効です。APT が Kubik を更新します。",
++    "업데이트 확인이 꺼져 있습니다. APT에서 Kubik을 업데이트합니다.",
++    "已关闭更新检查。APT 负责更新 Kubik。",
++    "已關閉更新檢查。APT 負責更新 Kubik。",
++  ],
++  act_install: [
++    "Turn on",
++    "Ativar",
++    "Włącz",
++    "Activer",
++    "Aktivieren",
++    "Activar",
++    "有効にする",
++    "켜기",
++    "开启",
++    "開啟",
++  ],
++  act_remove: [
++    "Turn off",
++    "Desativar",
++    "Wyłącz",
++    "Désactiver",
++    "Deaktivieren",
++    "Desactivar",
++    "無効にする",
++    "끄기",
++    "关闭",
++    "關閉",
++  ],
++  done_install: [
++    "Kubik is on.",
++    "Kubik ativado.",
++    "Kubik jest włączony.",
++    "Kubik est activé.",
++    "Kubik ist aktiv.",
++    "Kubik está activado.",
++    "Kubik を有効にしました。",
++    "Kubik을 켰습니다.",
++    "已开启 Kubik。",
++    "已開啟 Kubik。",
++  ],
++  done_remove: [
++    "Kubik is off. Your shortcuts have been restored.",
++    "Kubik desativado. Seus atalhos foram restaurados.",
++    "Kubik jest wyłączony. Przywrócono skróty.",
++    "Kubik est désactivé. Vos raccourcis ont été rétablis.",
++    "Kubik ist deaktiviert. Die Kurzbefehle wurden wiederhergestellt.",
++    "Kubik está desactivado. Se han restaurado sus atajos.",
++    "Kubik を無効にし、ショートカットを復元しました。",
++    "Kubik을 끄고 단축키를 복원했습니다.",
++    "已关闭 Kubik 并恢复快捷键。",
++    "已關閉 Kubik 並還原捷徑。",
++  ],
++  failed: [
++    "Kubik could not finish this step (%1).",
++    "O Kubik não conseguiu concluir esta etapa (%1).",
++    "Kubik nie mógł ukończyć tego kroku (%1).",
++    "Kubik n’a pas pu terminer cette étape (%1).",
++    "Kubik konnte diesen Schritt nicht abschließen (%1).",
++    "Kubik no pudo completar este paso (%1).",
++    "Kubik はこの操作を完了できませんでした (%1)。",
++    "Kubik에서 이 단계를 완료하지 못했습니다(%1).",
++    "Kubik 无法完成此步骤（%1）。",
++    "Kubik 無法完成此步驟（%1）。",
++  ],
++  keys: [
++    "Turn on Kubik for this account to use Meta+arrows for focus, Meta+Shift+arrows to move and Meta+Alt+arrows to resize. This replaces KDE quick tiling, screen moves and directional window switching. The tray and Meta+Y pause tiling. Turn off Kubik here to restore the keys. A recovery job restores them if the package is removed.",
++    "Ative o Kubik nesta conta. Meta+setas muda o foco, Meta+Shift+setas move e Meta+Alt+setas redimensiona. Isso substitui o mosaico rápido do KDE, a mudança de tela e a troca de janela por direção. A bandeja e Meta+Y pausam o mosaico. Desative aqui para restaurar as teclas. Uma tarefa de recuperação as restaura se o pacote for removido.",
++    "Włącz Kubika na tym koncie. Meta+strzałki uaktywniają okno, Meta+Shift+strzałki przesuwają je, a Meta+Alt+strzałki zmieniają rozmiar. Zastępują szybkie kafelkowanie, przenoszenie między ekranami i kierunkowe przełączanie okien KDE. Tacka i Meta+Y wstrzymują kafelkowanie. Wyłącz tutaj, aby przywrócić skróty. Po usunięciu pakietu przywróci je zadanie odzyskiwania.",
++    "Activez Kubik pour ce compte. Méta+flèches change le focus, Méta+Maj+flèches déplace et Méta+Alt+flèches redimensionne. Ces raccourcis remplacent la mosaïque rapide, le changement d’écran et la navigation directionnelle de KDE. L’icône et Méta+Y suspendent la mosaïque. Désactivez Kubik ici pour rétablir les touches. Une tâche les rétablit si le paquet est supprimé.",
++    "Kubik für dieses Konto aktivieren. Meta+Pfeil aktiviert Fenster, Meta+Umschalt+Pfeil verschiebt sie und Meta+Alt+Pfeil ändert ihre Größe. Das ersetzt die schnelle Anordnung, Bildschirmwechsel und den Fensterwechsel nach Richtung in KDE. Das Symbol und Meta+Y pausieren die Anordnung. Hier deaktivieren, um die Tasten zurückzusetzen. Beim Entfernen des Pakets erledigt das eine Wiederherstellungsaufgabe.",
++    "Active Kubik para esta cuenta. Meta+flechas cambia el foco, Meta+Mayús+flechas mueve ventanas y Meta+Alt+flechas cambia su tamaño. Sustituyen el mosaico rápido, el traslado entre pantallas y el cambio de ventana por dirección de KDE. La bandeja y Meta+Y pausan el mosaico. Desactive aquí para restaurar los atajos. Una tarea los restaura si se elimina el paquete.",
++    "このアカウントで Kubik を有効にすると、Meta+矢印でフォーカスを切り替え、Meta+Shift+矢印で移動、Meta+Alt+矢印でサイズ変更ができます。KDE のクイックタイル化、画面間の移動、方向別のウィンドウ切り替えを置き換えます。トレイと Meta+Y で一時停止できます。ここで無効にするとキーが元に戻ります。パッケージを削除すると復元処理が実行されます。",
++    "이 계정에서 Kubik을 켜면 Meta+화살표로 포커스를 옮기고 Meta+Shift+화살표로 창을 이동하며 Meta+Alt+화살표로 크기를 조정합니다. KDE 빠른 타일링, 화면 간 이동, 방향별 창 전환을 대체합니다. 트레이와 Meta+Y로 타일링을 일시 정지합니다. 여기서 끄면 키가 복원됩니다. 패키지를 삭제하면 복구 작업이 키를 복원합니다.",
++    "为此账户开启 Kubik 后，Meta+方向键切换焦点，Meta+Shift+方向键移动窗口，Meta+Alt+方向键调整大小。这会替换 KDE 的快速平铺、跨屏移动和按方向切换窗口。托盘和 Meta+Y 可暂停平铺。在此关闭可恢复快捷键。移除软件包后，恢复任务会还原快捷键。",
++    "為此帳號開啟 Kubik 後，Meta+方向鍵切換焦點，Meta+Shift+方向鍵移動視窗，Meta+Alt+方向鍵調整大小。這會取代 KDE 的快速鋪排、跨螢幕移動及依方向切換視窗。系統匣與 Meta+Y 可暫停鋪排。在此關閉可還原捷徑。移除軟體包後，復原工作會還原捷徑。",
++  ],
++  confirmRemove: ["Turn off Kubik and restore your shortcuts?", "Desativar o Kubik e restaurar seus atalhos?", "Wyłączyć Kubika i przywrócić skróty?", "Désactiver Kubik et rétablir vos raccourcis ?", "Kubik deaktivieren und Kurzbefehle wiederherstellen?", "¿Desactivar Kubik y restaurar sus atajos?", "Kubik を無効にしてショートカットを復元しますか？", "Kubik을 끄고 단축키를 복원하시겠습니까?", "关闭 Kubik 并恢复您的快捷键吗？", "要關閉 Kubik 並還原捷徑嗎？"],
++} as const;
++
++export function sessionText(lang: Lang, key: keyof typeof SESSION): string {
++  return SESSION[key][LANGS.indexOf(lang)];
++}
+diff --git a/kubik/src/qml/Tray.qml b/kubik/src/qml/Tray.qml
+index 2cdf4d5..8da4825 100644
+--- a/kubik/src/qml/Tray.qml
++++ b/kubik/src/qml/Tray.qml
+@@ -41,8 +41,6 @@ Item {
+     property string lastWritten: ""
+
+     // ---- estado e versão nova (o gerenciador completo é kubik/manager) -------
+-    // "Configurações" do gerenciador abre esta bandeja numa janela
+-    // (plasmawindowed, formFactor Planar): lá ela sempre procura versão nova.
+     readonly property bool windowed: Plasmoid.formFactor === PlasmaCore.Types.Planar
+     property var status: null       // logic.Status
+     property var update: null       // logic.Release mais novo que o instalado
+@@ -218,40 +216,6 @@ Item {
+         exec.run(logic.logoutCommand(sysPath), null);
+     }
+
+-    function checkUpdates() {
+-        if (managerState === "updating")
+-            return;
+-        exec.run(logic.releasesCommand(sysPath), (code, stdout) => {
+-            const current = logic.installedVersion(status);
+-            update = logic.newerRelease(stdout, current);
+-            if (update)
+-                log("nova versão: " + update.version + " (instalada: " + current + ")");
+-            else
+-                log(String(stdout).trim() ? "versão em dia: " + current : "verificação de versão sem resposta");
+-        }, true);
+-    }
+-
+-    function runUpdate() {
+-        if (!update)
+-            return;
+-        const target = update.version;
+-        managerState = "updating";
+-        log("atualizando para " + target);
+-        exec.run(logic.updateCommand(update, sysPath), (code, stdout) => {
+-            refreshStatus(() => {
+-                if (code === 0 && logic.installedVersion(status) === target) {
+-                    managerState = "updated";
+-                    updatedTo = target;
+-                    update = null;
+-                    log("atualizado para " + target);
+-                } else {
+-                    managerState = "failed";
+-                    log("atualização falhou (" + code + ")");
+-                }
+-            });
+-        });
+-    }
+-
+     // O estado é uma foto: lido no meio de uma instalação (o install.sh
+     // descarrega o script antes de carregar o novo, e o Plasma recarrega a
+     // bandeja nesse meio-tempo), ficava "parado" para sempre. Relê ao abrir o
+@@ -271,23 +235,9 @@ Item {
+         onTriggered: root.refreshStatus()
+     }
+
+-    // Na janela (o usuário abriu o gerenciador) sempre verifica; na bandeja,
+-    // ao iniciar e a cada 6 h, se "Procurar versões novas" estiver marcado.
+-    Timer {
+-        id: updateTimer
+-
+-        interval: root.logic.UPDATE_INTERVAL_MS
+-        repeat: true
+-        running: root.windowed || root.cfg.checkUpdates
+-        onTriggered: root.checkUpdates()
+-    }
+-
+     Component.onCompleted: {
+         load();
+-        refreshStatus(() => {
+-            if (windowed || cfg.checkUpdates)
+-                checkUpdates();
+-        });
++        refreshStatus();
+     }
+
+     PlasmaCore.Action {
+@@ -472,13 +422,6 @@ Item {
+                     visible: !!root.missing.dbus
+                     text: i18n("Kubik can't talk to KWin: a D-Bus tool is missing. Install it with: %1", root.missing.dbus || "")
+                 }
+-                Kirigami.InlineMessage {
+-                    objectName: "fetchMissing"
+-                    Layout.fillWidth: true
+-                    type: Kirigami.MessageType.Information
+-                    visible: !!root.missing.fetch && (root.windowed || root.cfg.checkUpdates)
+-                    text: i18n("Can't check for new versions: a download tool is missing. Install it with: %1", root.missing.fetch || "")
+-                }
+                 Kirigami.InlineMessage {
+                     objectName: "restartNotice"
+                     Layout.fillWidth: true
+@@ -542,7 +485,7 @@ Item {
+                             }
+                             if (root.update)
+                                 return i18n("New version %1 available", root.update.version);
+-                            return v ? i18n("Version %1", v) : "";
++                            return (v ? i18n("Version %1", v) + "\n" : "") + i18n("Update check off. APT updates Kubik.");
+                         }
+                     }
+                     PlasmaComponents3.BusyIndicator {
+@@ -553,10 +496,8 @@ Item {
+                     }
+                     PlasmaComponents3.Button {
+                         objectName: "updateButton"
+-                        visible: !!root.update && root.managerState !== "updating"
+-                        icon.name: "update-none"
+-                        text: i18n("Update")
+-                        onClicked: root.runUpdate()
++                        enabled: false
++                        text: "APT"
+                     }
+                 }
+             }
+diff --git a/kubik/tray/contents/config/main.xml b/kubik/tray/contents/config/main.xml
+index 7091d59..a444040 100644
+--- a/kubik/tray/contents/config/main.xml
++++ b/kubik/tray/contents/config/main.xml
+@@ -18,6 +18,6 @@
+   </group>
+   <!-- Só da bandeja (não vai ao kwinrc). -->
+   <group name="Manager">
+-    <entry name="checkUpdates" type="Bool"><default>true</default></entry>
++    <entry name="checkUpdates" type="Bool"><default>false</default></entry>
+   </group>
+ </kcfg>
+diff --git a/kubik/tray/contents/ui/ConfigGeneral.qml b/kubik/tray/contents/ui/ConfigGeneral.qml
+index 09e2659..e9713ce 100644
+--- a/kubik/tray/contents/ui/ConfigGeneral.qml
++++ b/kubik/tray/contents/ui/ConfigGeneral.qml
+@@ -14,7 +14,6 @@ KCM.SimpleKCM {
+     property alias cfg_gapsOuter: gapsOuter.value
+     property alias cfg_borderEnabled: borderCheck.checked
+     property alias cfg_borderWidth: borderWidth.value
+-    property alias cfg_checkUpdates: updatesCheck.checked
+
+     Kirigami.FormLayout {
+         QQC2.CheckBox {
+@@ -76,7 +75,9 @@ KCM.SimpleKCM {
+             id: updatesCheck
+
+             Kirigami.FormData.label: i18n("Updates:")
+-            text: i18n("Check GitHub for new versions")
++            enabled: false
++            checked: false
++            text: i18n("Update check off. APT updates Kubik.")
+         }
+     }
+ }
+diff --git a/kubik/tray/metadata.json b/kubik/tray/metadata.json
+index 0349444..00e848b 100644
+--- a/kubik/tray/metadata.json
++++ b/kubik/tray/metadata.json
+@@ -19,6 +19,7 @@
+         "Website": "https://github.com/dionatansimioni/kubik",
+         "EnabledByDefault": true
+     },
++    "X-Plasma-DBusActivationService": "io.github.dionatansimioni.kubik.Session",
+     "X-Plasma-API-Minimum-Version": "6.0",
+     "X-Plasma-NotificationArea": "true",
+     "X-Plasma-NotificationAreaCategory": "SystemServices",
+diff --git a/kubik/tray/po/de.po b/kubik/tray/po/de.po
+index 99b2179..201d59d 100644
+--- a/kubik/tray/po/de.po
++++ b/kubik/tray/po/de.po
+@@ -180,3 +180,6 @@ msgstr "Kontrollleiste neu starten"
+
+ msgid "Log out"
+ msgstr "Abmelden"
++
++msgid "Update check off. APT updates Kubik."
++msgstr "Prüfung deaktiviert. APT aktualisiert Kubik."
+diff --git a/kubik/tray/po/es.po b/kubik/tray/po/es.po
+index 2613c3f..b824f1e 100644
+--- a/kubik/tray/po/es.po
++++ b/kubik/tray/po/es.po
+@@ -180,3 +180,6 @@ msgstr "Reiniciar panel"
+
+ msgid "Log out"
+ msgstr "Cerrar sesión"
++
++msgid "Update check off. APT updates Kubik."
++msgstr "Comprobación desactivada. APT actualiza Kubik."
+diff --git a/kubik/tray/po/fr.po b/kubik/tray/po/fr.po
+index 3445ee3..9b55c09 100644
+--- a/kubik/tray/po/fr.po
++++ b/kubik/tray/po/fr.po
+@@ -180,3 +180,6 @@ msgstr "Redémarrer le panneau"
+
+ msgid "Log out"
+ msgstr "Se déconnecter"
++
++msgid "Update check off. APT updates Kubik."
++msgstr "Recherche désactivée. APT met Kubik à jour."
+diff --git a/kubik/tray/po/ja.po b/kubik/tray/po/ja.po
+index 6e00380..dc1bf6b 100644
+--- a/kubik/tray/po/ja.po
++++ b/kubik/tray/po/ja.po
+@@ -180,3 +180,6 @@ msgstr "パネルを再起動"
+
+ msgid "Log out"
+ msgstr "ログアウト"
++
++msgid "Update check off. APT updates Kubik."
++msgstr "更新確認は無効です。APT が Kubik を更新します。"
+diff --git a/kubik/tray/po/ko.po b/kubik/tray/po/ko.po
+index e50660e..bd4142f 100644
+--- a/kubik/tray/po/ko.po
++++ b/kubik/tray/po/ko.po
+@@ -180,3 +180,6 @@ msgstr "패널 다시 시작"
+
+ msgid "Log out"
+ msgstr "로그아웃"
++
++msgid "Update check off. APT updates Kubik."
++msgstr "업데이트 확인이 꺼져 있습니다. APT에서 Kubik을 업데이트합니다."
+diff --git a/kubik/tray/po/pl.po b/kubik/tray/po/pl.po
+index 95eda3c..c7d0781 100644
+--- a/kubik/tray/po/pl.po
++++ b/kubik/tray/po/pl.po
+@@ -180,3 +180,6 @@ msgstr "Uruchom ponownie panel"
+
+ msgid "Log out"
+ msgstr "Wyloguj"
++
++msgid "Update check off. APT updates Kubik."
++msgstr "Sprawdzanie wyłączone. Kubika aktualizuje APT."
+diff --git a/kubik/tray/po/pt_BR.po b/kubik/tray/po/pt_BR.po
+index 39857e1..ba23827 100644
+--- a/kubik/tray/po/pt_BR.po
++++ b/kubik/tray/po/pt_BR.po
+@@ -185,3 +185,6 @@ msgstr "Reiniciar o painel"
+
+ msgid "Log out"
+ msgstr "Encerrar a sessão"
++
++msgid "Update check off. APT updates Kubik."
++msgstr "Verificação desativada. O APT atualiza o Kubik."
+diff --git a/kubik/tray/po/zh_CN.po b/kubik/tray/po/zh_CN.po
+index bc85da3..ba9f3fa 100644
+--- a/kubik/tray/po/zh_CN.po
++++ b/kubik/tray/po/zh_CN.po
+@@ -180,3 +180,6 @@ msgstr "重启面板"
+
+ msgid "Log out"
+ msgstr "注销"
++
++msgid "Update check off. APT updates Kubik."
++msgstr "已关闭更新检查。APT 负责更新 Kubik。"
+diff --git a/kubik/tray/po/zh_TW.po b/kubik/tray/po/zh_TW.po
+index fa10246..5426dc6 100644
+--- a/kubik/tray/po/zh_TW.po
++++ b/kubik/tray/po/zh_TW.po
+@@ -180,3 +180,6 @@ msgstr "重新啟動面板"
+
+ msgid "Log out"
+ msgstr "登出"
++
++msgid "Update check off. APT updates Kubik."
++msgstr "已關閉更新檢查。APT 負責更新 Kubik。"

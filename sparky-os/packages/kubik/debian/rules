@@ -1,0 +1,31 @@
+#!/usr/bin/make -f
+export LC_ALL = C.UTF-8
+%:
+	dh $@
+
+override_dh_auto_configure:
+	cd kubik && node ../debian/check-texts.cjs
+	cd kubik && printf '%s\n' '{"extends":"./tsconfig.json","include":["src"]}' > tsconfig.build.json && tsc -p tsconfig.build.json
+	cd kubik && bash ../debian/bundle.sh
+	cmake -S kubik/manager -B build -DCMAKE_SKIP_RPATH=ON -DCMAKE_BUILD_TYPE=None
+
+override_dh_auto_build:
+	cmake --build build --parallel 4
+
+override_dh_auto_test:
+	! readelf -d build/kubik-manager | grep -E 'RPATH|RUNPATH'
+	test "$$(find kubik/tray/contents/locale -name '*.mo' | wc -l)" -eq 9
+
+override_dh_auto_install:
+	install -D build/kubik-manager debian/kubik/usr/bin/kubik-manager
+	install -D debian/account.py debian/kubik/usr/lib/kubik/account
+	install -Dm644 assets/kubik.svg debian/kubik/usr/share/icons/hicolor/scalable/apps/io.github.dionatansimioni.kubik.svg
+	install -Dm644 assets/io.github.dionatansimioni.kubik.desktop -t debian/kubik/usr/share/applications
+	mkdir -p debian/kubik/usr/share/kwin/scripts/kubik debian/kubik/usr/share/kwin/effects/kubikanimations debian/kubik/usr/share/plasma/plasmoids/io.github.dionatansimioni.kubik
+	cp -a kubik/package/contents kubik/package/metadata.json debian/kubik/usr/share/kwin/scripts/kubik/
+	cp -a kubik/effect/contents kubik/effect/metadata.json debian/kubik/usr/share/kwin/effects/kubikanimations/
+	cp -a kubik/tray/contents kubik/tray/metadata.json debian/kubik/usr/share/plasma/plasmoids/io.github.dionatansimioni.kubik/
+
+override_dh_auto_clean:
+	rm -rf build kubik/.build kubik/tray/contents/code kubik/tray/contents/locale kubik/effect/contents/code
+	rm -f kubik/manager/logic.js kubik/tsconfig.build.json kubik/package/contents/ui/Kubik.qml kubik/tray/contents/ui/Tray.qml
