@@ -1,0 +1,141 @@
+Description: A stereo view is shown at the size the stereo layer gives it, so half size views keep their shape (row 747)
+ A picture without a mark given "Side by side" or "Top and bottom" in "3D Input Format" (a 3D television's or a game's
+ capture, 1920x1080 holding two 960x1080 views) was shown with two narrow eyes, or two flat ones: the stereo view took
+ the shape of the views' samples for the document. The stereo layer 1.25.0 gives the size one view is shown at
+ (Picture::oneViewSize(): half size views twice as wide or as tall as their samples, by the layer's guess or the
+ person's word "Half size views" or "Full size views"); the adapter takes that size for the document and for the zoom
+ it hands the layer, whose stereo surface then shows each view at its shape with the samples handed over as they are.
+ Where no stereo surface shows the pair (a desktop without stereo, a refused declaration) and in the "Left eye only" and
+ "Right eye only" views, the view is drawn flat at that size: the image item reads the visible part from the view's own
+ pixels and draws it at the document's size in one resize. Every other picture is drawn as before (the item's new path
+ is taken only when the override image's size differs from the document's). Upstream Gwenview has no override image or
+ document size override; both are the edition's stereo patches, so there is nothing upstream to carry.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Last-Update: 2026-12-13
+---
+diff --git a/app/stereo/stereoviewadapter.cpp b/app/stereo/stereoviewadapter.cpp
+--- a/app/stereo/stereoviewadapter.cpp
++++ b/app/stereo/stereoviewadapter.cpp
+@@ -261,11 +261,17 @@
+             ? Stereo::Picture::fromReader(document->url().toLocalFile(), reader, image, metadata, format, mData.left(1024 * 1024), options, mOutput.mode())
+             : Stereo::Picture::fromReader(reader, image, metadata, format, mData.left(1024 * 1024), options, mOutput.mode());
+         imageView->clearStereoMonoImage();
+-        if (mPicture.isStereo()) {
+-            imageView->setDocumentSizeOverride(mPicture.left.size());
++        // The size one view is shown at (the stereo layer's oneViewSize()): a half size view of a picture given its
++        // packing by hand is shown wider or taller than its samples, so the document has that size, and the left view
++        // drawn flat (no stereo surface) or alone is shown at it.
++        const QSize view = mPicture.oneViewSize();
++        if (mPicture.isStereo() && view != mPicture.left.size()) {
++            imageView->setStereoMonoImage(mPicture.left, view);
++        } else if (mPicture.isStereo()) {
++            imageView->setDocumentSizeOverride(view);
+         } else if ((mOptions.view == Stereo::Picture::View::LeftOnly || mOptions.view == Stereo::Picture::View::RightOnly)
+                    && mPicture.original.cacheKey() != image.cacheKey()) {
+-            imageView->setStereoMonoImage(mPicture.original);
++            imageView->setStereoMonoImage(mPicture.original, view);
+         } else {
+             imageView->setDocumentSizeOverride({});
+         }
+@@ -281,11 +287,12 @@
+     mTimer.start();
+     const qreal ratio = mContainer->viewport()->devicePixelRatioF();
+     const QSize pixels(qRound(mContainer->viewport()->width() * ratio), qRound(mContainer->viewport()->height() * ratio));
+-    const QSize fitted = mPicture.left.size().scaled(pixels, Qt::KeepAspectRatio);
++    const QSize view = mPicture.oneViewSize();
++    const QSize fitted = view.scaled(pixels, Qt::KeepAspectRatio);
+     if (fitted.isEmpty()) {
+         return;
+     }
+-    const qreal zoom = imageView->zoom() * mPicture.left.width() / fitted.width();
++    const qreal zoom = imageView->zoom() * view.width() / fitted.width();
+     const QSizeF size = QSizeF(fitted) * zoom / ratio;
+     const QPointF origin = mContainer->mapFromScene(imageView->mapToScene(QPointF()));
+     const QPointF position = origin + imageView->imageOffset() - imageView->scrollPos();
+diff --git a/lib/documentview/rasterimageitem.cpp b/lib/documentview/rasterimageitem.cpp
+--- a/lib/documentview/rasterimageitem.cpp
++++ b/lib/documentview/rasterimageitem.cpp
+@@ -111,6 +111,19 @@
+     // than the viewport.
+     imageRect = imageRect.marginsAdded(QMargins(5 * dpr, 5 * dpr, 5 * dpr, 5 * dpr));
+ 
++    // An override image shown at another size than its own (one view of a stereo pair with half size views, shown
++    // twice as wide or as tall as its samples): the visible part of the document is read from the image's own pixels
++    // and drawn at the document's size, in one resize.
++    const QSizeF documentSize = mParentView->documentSize();
++    const bool stretched = !mOverrideImage.isNull() && !documentSize.isEmpty() && QSizeF(mOriginalImage.size()) != documentSize;
++    const qreal sx = stretched ? mOriginalImage.width() / documentSize.width() : 1;
++    const qreal sy = stretched ? mOriginalImage.height() / documentSize.height() : 1;
++    if (stretched) {
++        const QRect documentRect = imageRect.intersected(QRect(QPoint(0, 0), documentSize.toSize()));
++        imageRect = QRect(QPoint(int(std::floor(documentRect.left() * sx)), int(std::floor(documentRect.top() * sy))),
++                          QPoint(int(std::ceil((documentRect.right() + 1) * sx)) - 1, int(std::ceil((documentRect.bottom() + 1) * sy)) - 1));
++    }
++
+     // Constrain the visible area rect by the image's rect so we don't try to
+     // copy pixels that are outside the image.
+     imageRect = imageRect.intersected(mOriginalImage.rect());
+@@ -122,7 +135,9 @@
+     // allows us to modify the resulting image without affecting the original
+     // image data. If we are zoomed out far enough, we instead use one of the
+     // cached scaled copies to avoid having to copy a lot of data.
+-    if (zoom > Third) {
++    if (stretched) {
++        image = mOriginalImage.copy(imageRect);
++    } else if (zoom > Third) {
+         image = mOriginalImage.copy(imageRect);
+     } else if (zoom > Sixth) {
+         auto sourceRect = QRect{imageRect.topLeft() * Third, imageRect.size() * Third};
+@@ -162,7 +177,11 @@
+     const auto transformationMode = zoom < 4.0 ? Qt::SmoothTransformation : Qt::FastTransformation;
+ 
+     // Scale the visible image to the requested zoom.
+-    image = image.scaled(image.size() * targetZoom, Qt::IgnoreAspectRatio, transformationMode);
++    if (stretched) {
++        image = image.scaled(QSize(qRound(image.width() / sx * zoom), qRound(image.height() / sy * zoom)), Qt::IgnoreAspectRatio, transformationMode);
++    } else {
++        image = image.scaled(image.size() * targetZoom, Qt::IgnoreAspectRatio, transformationMode);
++    }
+ 
+     // We may load an image in indexed color or premultiplied alpha, or scaling may produce premultiplied alpha.
+     // These are not supported by the color correction engine, so convert to a standard format.
+@@ -173,7 +192,7 @@
+     // Perform color correction on the visible image.
+     applyDisplayTransform(image);
+ 
+-    const auto destinationRect = QRectF{QPointF{std::ceil(imageRect.left() * (zoom / dpr)), std::ceil(imageRect.top() * (zoom / dpr))},
++    const auto destinationRect = QRectF{QPointF{std::ceil(imageRect.left() / sx * (zoom / dpr)), std::ceil(imageRect.top() / sy * (zoom / dpr))},
+                                         QSizeF{image.size().width() / dpr, image.size().height() / dpr}};
+ 
+     painter->drawImage(destinationRect, image);
+diff --git a/lib/documentview/rasterimageview.cpp b/lib/documentview/rasterimageview.cpp
+--- a/lib/documentview/rasterimageview.cpp
++++ b/lib/documentview/rasterimageview.cpp
+@@ -137,7 +137,12 @@
+ 
+ void RasterImageView::setStereoMonoImage(const QImage &image)
+ {
+-    setDocumentSizeOverride(image.size());
++    setStereoMonoImage(image, image.size());
++}
++
++void RasterImageView::setStereoMonoImage(const QImage &image, const QSize &shownSize)
++{
++    setDocumentSizeOverride(shownSize.isValid() ? shownSize : image.size());
+     d->mImageItem->setOverrideImage(image);
+     d->mImageItem->setVisible(true);
+     backgroundItem()->setVisible(true);
+diff --git a/lib/documentview/rasterimageview.h b/lib/documentview/rasterimageview.h
+--- a/lib/documentview/rasterimageview.h
++++ b/lib/documentview/rasterimageview.h
+@@ -50,6 +50,9 @@
+     void resetMonitorICC();
+     void setStereoLayerActive(bool active);
+     void setStereoMonoImage(const QImage &image);
++    // The same picture shown at shownSize, for one view of a stereo pair whose samples have another shape than the
++    // view is shown at (half size views)
++    void setStereoMonoImage(const QImage &image, const QSize &shownSize);
+     void clearStereoMonoImage();
+ 
+ Q_SIGNALS:
