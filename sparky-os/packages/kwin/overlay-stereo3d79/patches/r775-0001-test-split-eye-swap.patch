@@ -1,0 +1,17 @@
+Description: autotests: require the eye swap on a split-eye phone panel
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS/kwin commit 921ad15c281090d017c669b6126395757a25ed57
+Forwarded: not-needed, edition virtual display extension
+
+diff --git a/autotests/test_virtual_output_properties.cpp b/autotests/test_virtual_output_properties.cpp
+index 706f655f8f..2009570b3c 100644
+--- a/autotests/test_virtual_output_properties.cpp
++++ b/autotests/test_virtual_output_properties.cpp
+@@ -185,6 +185,7 @@ private Q_SLOTS:
+         QVERIFY(output);
+         QVERIFY(output->capabilities().testFlag(BackendOutput::Capability::TransmissionSize));
+         QVERIFY(output->capabilities().testFlag(BackendOutput::Capability::AutomaticMode));
++        QVERIFY(output->capabilities().testFlag(BackendOutput::Capability::StereoSwapEyes));
+         QCOMPARE(output->transmissionBound(), QSize(1920, 1080));
+         QVERIFY(output->transmissionSize().isEmpty());
+         QVERIFY(output->automaticMode());

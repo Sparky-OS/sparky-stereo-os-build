@@ -1,3 +1,17 @@
+## Eye swap on a phone display (+stereo3d79, row 775)
+
+The split-eye virtual panel already exchanges the eyes in the stream when the output setting is on.
+Display Settings needs the StereoSwapEyes capability to show the switch.
+The two patches in `overlay-stereo3d79/patches` add the check to `splitEyePanelModeList` and grant that capability in `BackendOutput::initializeVirtualOutput`.
+The scene renderer and the buffer copy keep their existing eye selection.
+
+Run `prepare-source-79.sh PUBLISHED_78_DIR OUT` with SOURCE_DATE_EPOCH from the recipe commit.
+It checks the published +78 descriptor and keeps the complete patch series including colour intensity.
+Run `build-79.sh WORK OUT ROUND ARCHIVE` with SPARKY_BUILD_IMAGE set to a local amd64 image with the build dependencies, quilt and bubblewrap installed, and BUILD_NAME_PREFIX set to the container name prefix.
+WORK starts empty and writable by uid 1000.
+ROUND is the published tree containing +78 and ARCHIVE the signed offline mirror made with `repo/link-gate-offline-archive.py` for the six main KWin binaries.
+The build runs offline, with the published tree mounted at /round and the mirror at /archive.
+
 ## How intense a screen's colours are (+stereo3d78, row 687)
 
 `prepare-source-78.sh STAGED_77_DIR OUT` takes the staged +77 source (row 688's stage, its .dsc checked by hash) and adds the nine patches of `overlay-stereo3d78/patches/`, made from the lane's KWin branch `order687-colour-intensity` (bundle in the lane folder) and checked to rebuild it from the +77 tree.
