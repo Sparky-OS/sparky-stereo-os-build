@@ -1,0 +1,115 @@
+Description: applets/weather: find the places nearest to a position in bbcukmet
+ A search string that is a geo URI (RFC 5870), "geo:latitude,longitude", asks the BBC's
+ locator for the places nearest to that position, nearest first, the position rounded to two
+ decimals. No answer gives no result (an error for the caller); an answer with no place gives
+ an empty list. Sparky Stereo OS queue row 769.
+Author: Daniel Campos Ramos
+Forwarded: not-yet
+Last-Update: 2026-12-13
+---
+diff --git a/applets/weather/ions/bbcukmet/ion_bbcukmet.cpp b/applets/weather/ions/bbcukmet/ion_bbcukmet.cpp
+index 744064f..6ca2bcf 100644
+--- a/applets/weather/ions/bbcukmet/ion_bbcukmet.cpp
++++ b/applets/weather/ions/bbcukmet/ion_bbcukmet.cpp
+@@ -209,6 +209,23 @@ void UKMETIon::findPlaces(std::shared_ptr<QPromise<std::shared_ptr<Locations>>>
+ 
+     m_searchString = searchString;
+ 
++    // A position as a geo URI (RFC 5870), "geo:latitude,longitude": the places nearest to it
++    if (searchString.startsWith("geo:"_L1)) {
++        const QList<QStringView> coordinates = QStringView(searchString).sliced(4).split(';'_L1).first().split(','_L1);
++        bool latitudeOk = false;
++        bool longitudeOk = false;
++        const double latitude = coordinates.size() >= 2 ? coordinates[0].toDouble(&latitudeOk) : qQNaN();
++        const double longitude = coordinates.size() >= 2 ? coordinates[1].toDouble(&longitudeOk) : qQNaN();
++        if (!latitudeOk || !longitudeOk) {
++            qCWarning(WEATHER::ION::BBCUKMET) << "Invalid position:" << searchString;
++            m_locationPromise->finish();
++            clearLocationData();
++            return;
++        }
++        findPlacesNear(latitude, longitude);
++        return;
++    }
++
+     // the API needs auto=true for partial-text searching
+     // but unlike the normal query, using auto=true doesn't show locations which match the text but with different unicode
+     // for example "hyderabad" with no auto matches "Hyderabad" and "Hyderābād"
+@@ -228,6 +245,18 @@ void UKMETIon::findPlaces(std::shared_ptr<QPromise<std::shared_ptr<Locations>>>
+     connect(getAutoJob, &KJob::result, this, &UKMETIon::places_slotJobAutoFinished);
+ }
+ 
++void UKMETIon::findPlacesNear(double latitude, double longitude)
++{
++    m_pendingSearchCount = 1;
++    m_locationsData.clear();
++    m_locationsAutoData.clear();
++
++    // The locator lists the places nearest to a position first
++    const QUrl url(u"https://open.live.bbc.co.uk/locator/locations?latitude=%1&longitude=%2&format=json"_s.arg(latitude, 0, 'f', 2).arg(longitude, 0, 'f', 2));
++    const auto getJob = requestAPIJob(url, m_locationsData);
++    connect(getJob, &KJob::result, this, &UKMETIon::places_slotJobNearFinished);
++}
++
+ void UKMETIon::fetchForecast(std::shared_ptr<QPromise<std::shared_ptr<Forecast>>> promise, const QString &placeInfo)
+ {
+     m_forecastPromise = promise;
+@@ -448,6 +477,38 @@ void UKMETIon::places_slotJobAutoFinished(KJob *job)
+     }
+ }
+ 
++void UKMETIon::places_slotJobNearFinished(KJob *job)
++{
++    --m_pendingSearchCount;
++
++    if (m_locationPromise->isCanceled()) {
++        m_locationPromise->finish();
++        clearLocationData();
++        return;
++    }
++
++    // No answer, or no answer of the locator's own form: an error for the caller, never an empty list
++    const QJsonObject response = QJsonDocument::fromJson(m_locationsData).object().value(u"response"_s).toObject();
++    if (job->error() || response.isEmpty()) {
++        qCWarning(WEATHER::ION::BBCUKMET) << "Place search by position failed:" << job->errorString();
++        m_locationPromise->finish();
++        clearLocationData();
++        return;
++    }
++
++    readSearchData(m_locationsData);
++
++    // The locator answered and knows no place there: an empty list
++    if (m_locations.isEmpty()) {
++        m_locationPromise->addResult(std::make_shared<Locations>());
++        m_locationPromise->finish();
++        clearLocationData();
++        return;
++    }
++
++    validate();
++}
++
+ void UKMETIon::observation_slotJobFinished(KJob *job)
+ {
+     Q_UNUSED(job);
+diff --git a/applets/weather/ions/bbcukmet/ion_bbcukmet.h b/applets/weather/ions/bbcukmet/ion_bbcukmet.h
+index 4e10c78..ca9125b 100644
+--- a/applets/weather/ions/bbcukmet/ion_bbcukmet.h
++++ b/applets/weather/ions/bbcukmet/ion_bbcukmet.h
+@@ -103,6 +103,7 @@ private:
+     int secondsToRetry();
+ 
+     // Load and Parse the place search listings
++    void findPlacesNear(double latitude, double longitude);
+     void readSearchData(const QByteArray &json);
+     void validate(); // Sync data source with Applet
+ 
+@@ -122,6 +123,7 @@ private:
+ private Q_SLOTS:
+     void places_slotJobFinished(KJob *job);
+     void places_slotJobAutoFinished(KJob *job);
++    void places_slotJobNearFinished(KJob *job);
+ 
+     void observation_slotJobFinished(KJob *job);
+     void forecast_slotJobFinished(KJob *job);

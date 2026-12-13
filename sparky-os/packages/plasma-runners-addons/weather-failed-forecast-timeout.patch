@@ -1,0 +1,23 @@
+Description: applets/weather: keep the Timeout status of a failed forecast
+ ForecastControl set Timeout for a forecast that came back as an error and then fell through
+ to Normal, so upstream's own Timeout message ("Unable to retrieve weather information", with
+ the outage explanation) could never show. Measured on the published 4:6.7.4-1+stereo3d3 with the
+ BBC failing: the widget shows the place and "Unable to load weather forecast"; with this patch
+ and upstream's c1f8b62c it shows the Timeout message. Upstream master has the same lines (read
+ 2026-12-13); no merge request or report was found for it.
+Author: Daniel Campos Ramos
+Forwarded: not-yet
+Last-Update: 2026-12-13
+---
+diff --git a/applets/weather/forecastcontrol.cpp b/applets/weather/forecastcontrol.cpp
+index 6cfbf43..43724e6 100644
+--- a/applets/weather/forecastcontrol.cpp
++++ b/applets/weather/forecastcontrol.cpp
+@@ -83,6 +83,7 @@ void ForecastControl::onWeatherDataUpdated()
+         qCDebug(WEATHER::CONTROLLER) << "ForecastControl: forecast data didn't updated due to error";
+         m_status = Timeout;
+         Q_EMIT forecastChanged();
++        return;
+     }
+ 
+     m_status = Normal;

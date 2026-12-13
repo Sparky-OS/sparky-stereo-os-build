@@ -1,0 +1,869 @@
+Description: applets/weather: set the place from this computer's location
+ A widget with no place chosen asks GeoClue once for this computer's position at city
+ accuracy and the BBC's weather service for the place nearest to it; the place is kept and
+ found again only when the person asks ("Detect Again", "Try Again"). A place chosen by hand is
+ never replaced. Every call to GeoClue is asynchronous, so a GeoClue that stops answering never
+ holds the shell. Every way the search can end is said in the widget with what to do; no other
+ weather service is taken. The settings page says what automatic detection sends.
+ Upstream: KDE bug 475219 (wishlist, open), no merge request. Sparky Stereo OS queue row 769.
+Author: Daniel Campos Ramos
+Bug-KDE: https://bugs.kde.org/show_bug.cgi?id=475219
+Forwarded: not-yet
+Last-Update: 2026-12-13
+---
+diff --git a/applets/weather/CMakeLists.txt b/applets/weather/CMakeLists.txt
+index 84523b4..f20f311 100644
+--- a/applets/weather/CMakeLists.txt
++++ b/applets/weather/CMakeLists.txt
+@@ -52,6 +52,7 @@ plasma_add_applet(org.kde.plasma.weather
+         util.cpp
+         abstractunitlistmodel.cpp
+         locationscontrol.cpp
++        automaticlocation.cpp
+         forecastcontrol.cpp
+         weatherdatamonitor_p.cpp
+         abstractunitlistmodel.cpp
+diff --git a/applets/weather/automaticlocation.cpp b/applets/weather/automaticlocation.cpp
+new file mode 100644
+index 0000000..61faeed
+--- /dev/null
++++ b/applets/weather/automaticlocation.cpp
+@@ -0,0 +1,379 @@
++/*
++ * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#include "automaticlocation.h"
++
++#include "weathercontroller_debug.h"
++
++#include <QDBusConnection>
++#include <QDBusConnectionInterface>
++#include <QDBusError>
++#include <QDBusMessage>
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
++#include <QDBusVariant>
++
++#include <KLocalizedString>
++
++#include "locations.h"
++#include "locationsdata.h"
++#include "weatherdatamonitor_p.h"
++
++using namespace Qt::StringLiterals;
++
++inline constexpr QLatin1StringView GEOCLUE_SERVICE("org.freedesktop.GeoClue2");
++inline constexpr QLatin1StringView GEOCLUE_MANAGER_PATH("/org/freedesktop/GeoClue2/Manager");
++inline constexpr QLatin1StringView GEOCLUE_MANAGER_INTERFACE("org.freedesktop.GeoClue2.Manager");
++inline constexpr QLatin1StringView GEOCLUE_CLIENT_INTERFACE("org.freedesktop.GeoClue2.Client");
++inline constexpr QLatin1StringView GEOCLUE_LOCATION_INTERFACE("org.freedesktop.GeoClue2.Location");
++inline constexpr QLatin1StringView PROPERTIES_INTERFACE("org.freedesktop.DBus.Properties");
++
++// GeoClue's GClueAccuracyLevel: a weather station needs no more than the city
++constexpr uint GEOCLUE_ACCURACY_LEVEL_CITY = 4;
++constexpr auto POSITION_TIMEOUT = std::chrono::seconds(30);
++
++AutomaticLocation::AutomaticLocation(QObject *parent)
++    : QObject(parent)
++{
++    m_positionTimeout.setSingleShot(true);
++    m_positionTimeout.setInterval(POSITION_TIMEOUT);
++    // Said when it takes long; the client keeps waiting, so a position that comes later (a network that comes up
++    // after the login) still finds the place
++    connect(&m_positionTimeout, &QTimer::timeout, this, [this]() {
++        qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: GeoClue gave no position in time";
++        setStatus(NoPosition);
++    });
++}
++
++AutomaticLocation::~AutomaticLocation()
++{
++    releaseClient();
++}
++
++QString AutomaticLocation::provider() const
++{
++    return m_provider;
++}
++
++void AutomaticLocation::setProvider(const QString &provider)
++{
++    if (m_provider == provider) {
++        return;
++    }
++    m_provider = provider;
++    Q_EMIT providerChanged();
++}
++
++AutomaticLocation::Status AutomaticLocation::status() const
++{
++    return m_status;
++}
++
++QString AutomaticLocation::errorString() const
++{
++    return m_errorString;
++}
++
++bool AutomaticLocation::isBusy() const
++{
++    return m_status == Locating || m_status == SearchingPlace;
++}
++
++QString AutomaticLocation::providerName() const
++{
++    const QString name = WeatherDataMonitor::instance()->providerDisplayName(m_provider);
++    return name.isEmpty() ? m_provider : name;
++}
++
++QString AutomaticLocation::message() const
++{
++    switch (m_status) {
++    case Idle:
++    case Located:
++        return {};
++    case Locating:
++        return i18nc("@info:status", "Finding this computer's location…");
++    case SearchingPlace:
++        return i18nc("@info:status", "Finding the weather station nearest to this computer…");
++    case NoService:
++        return i18nc("@info:status", "The location service is not available");
++    case Refused:
++        return i18nc("@info:status", "The location service did not give this computer's location");
++    case NoPosition:
++        return i18nc("@info:status", "This computer's location is not known yet");
++    case NoPlace:
++        return i18nc("@info:status", "No weather station near this computer");
++    case ProviderFailed:
++        // i18n: %1 is a weather service, such as BBC Weather
++        return i18nc("@info:status", "%1 did not answer", providerName());
++    }
++    return {};
++}
++
++QString AutomaticLocation::explanation() const
++{
++    switch (m_status) {
++    case NoService:
++        // i18n: %1 is the reason: the location service's own message, in English, or one of this widget's own reasons
++        return i18nc("@info",
++                     "Weather Report finds its place through GeoClue, which did not answer (%1). Install or start GeoClue, or choose a place by hand.",
++                     m_errorString);
++    case Refused:
++        // i18n: %1 is the reason: the location service's own message, in English, or one of this widget's own reasons
++        return i18nc("@info",
++                     "GeoClue refused the request (%1). Allow location access for Plasma, or choose a place by hand.",
++                     m_errorString);
++    case NoPosition:
++        return i18nc("@info",
++                     "GeoClue has found no position for this computer. It needs a network connection or a location set by the administrator. Weather Report keeps waiting for it; you can also choose a place by hand.");
++    case NoPlace:
++        // i18n: %1 is a weather service, such as BBC Weather
++        return i18nc("@info",
++                     "%1 knows no place near this computer's location. Choose a place by hand, from %1 or another weather service.",
++                     providerName());
++    case ProviderFailed:
++        // i18n: %1 is a weather service, such as BBC Weather
++        return i18nc("@info",
++                     "The weather station nearest to this computer could not be found because %1 did not answer. Check the network connection and try again, or choose a place by hand. No other weather service is used unless you choose it.",
++                     providerName());
++    default:
++        return {};
++    }
++}
++
++void AutomaticLocation::setStatus(Status status, const QString &errorString)
++{
++    if (m_status == status && m_errorString == errorString) {
++        return;
++    }
++    m_status = status;
++    m_errorString = errorString;
++    Q_EMIT statusChanged();
++}
++
++void AutomaticLocation::setFailure(const QDBusError &error, bool creatingClient)
++{
++    if (error.type() == QDBusError::AccessDenied) {
++        setStatus(Refused, error.message());
++        return;
++    }
++    if (error.type() == QDBusError::NoReply) {
++        // GeoClue holds the client's creation while no location agent of this session has registered with it; the
++        // bus daemon, not GeoClue, answers whether GeoClue is there
++        if (creatingClient && QDBusConnection::systemBus().interface()->isServiceRegistered(GEOCLUE_SERVICE)) {
++            // i18n: the reason in brackets of "GeoClue refused the request (%1)"
++            setStatus(Refused, i18nc("@info", "no answer: GeoClue is waiting for a location agent of this session"));
++            return;
++        }
++        // i18n: the reason in brackets of "…through GeoClue, which did not answer (%1)"
++        setStatus(NoService, i18nc("@info", "no reply in time"));
++        return;
++    }
++    setStatus(NoService, error.message());
++}
++
++void AutomaticLocation::locate()
++{
++    if (isBusy() || m_provider.isEmpty()) {
++        return;
++    }
++
++    releaseClient();
++    m_locationsData.reset();
++    setStatus(Locating);
++
++    QDBusMessage message = QDBusMessage::createMethodCall(GEOCLUE_SERVICE, GEOCLUE_MANAGER_PATH, GEOCLUE_MANAGER_INTERFACE, u"CreateClient"_s);
++    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
++        call->deleteLater();
++        QDBusPendingReply<QDBusObjectPath> reply = *call;
++        if (reply.isError()) {
++            qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: GeoClue gave no client:" << reply.error();
++            setFailure(reply.error(), true);
++            return;
++        }
++        m_clientPath = reply.value().path();
++        startClient();
++    });
++}
++
++void AutomaticLocation::startClient()
++{
++    // Every call to GeoClue is asynchronous: a GeoClue that stops answering never holds the shell's thread
++    // GeoClue names the asking program by its desktop entry and asks the session's agent about it
++    setClientProperty(u"DesktopId"_s, u"org.kde.plasmashell"_s, [this]() {
++        setClientProperty(u"RequestedAccuracyLevel"_s, GEOCLUE_ACCURACY_LEVEL_CITY, [this]() {
++            startUpdates();
++        });
++    });
++}
++
++void AutomaticLocation::setClientProperty(const QString &name, const QVariant &value, const std::function<void()> &next)
++{
++    const QString clientPath = m_clientPath;
++    QDBusMessage message = QDBusMessage::createMethodCall(GEOCLUE_SERVICE, clientPath, PROPERTIES_INTERFACE, u"Set"_s);
++    message << QString(GEOCLUE_CLIENT_INTERFACE) << name << QVariant::fromValue(QDBusVariant(value));
++    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, clientPath, name, next](QDBusPendingCallWatcher *call) {
++        call->deleteLater();
++        // a client given up in the meantime (a search started again) is not continued
++        if (clientPath != m_clientPath) {
++            return;
++        }
++        QDBusPendingReply<> reply = *call;
++        if (reply.isError()) {
++            qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: GeoClue did not take" << name << reply.error();
++            releaseClient();
++            setFailure(reply.error(), false);
++            return;
++        }
++        next();
++    });
++}
++
++void AutomaticLocation::startUpdates()
++{
++    const QString clientPath = m_clientPath;
++    QDBusConnection bus = QDBusConnection::systemBus();
++    bus.connect(GEOCLUE_SERVICE,
++                clientPath,
++                GEOCLUE_CLIENT_INTERFACE,
++                u"LocationUpdated"_s,
++                this,
++                SLOT(onLocationUpdated(QDBusObjectPath, QDBusObjectPath)));
++
++    QDBusMessage start = QDBusMessage::createMethodCall(GEOCLUE_SERVICE, clientPath, GEOCLUE_CLIENT_INTERFACE, u"Start"_s);
++    auto watcher = new QDBusPendingCallWatcher(bus.asyncCall(start), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, clientPath](QDBusPendingCallWatcher *call) {
++        call->deleteLater();
++        if (clientPath != m_clientPath) {
++            return;
++        }
++        QDBusPendingReply<> reply = *call;
++        if (reply.isError()) {
++            // for example "'org.kde.plasmashell' disallowed by configuration for UID 1000"
++            qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: GeoClue refused to start:" << reply.error();
++            releaseClient();
++            setFailure(reply.error(), false);
++            return;
++        }
++        if (m_status == Locating) {
++            m_positionTimeout.start();
++        }
++    });
++}
++
++void AutomaticLocation::onLocationUpdated(const QDBusObjectPath &oldLocation, const QDBusObjectPath &newLocation)
++{
++    Q_UNUSED(oldLocation);
++    if (m_status != Locating && m_status != NoPosition) {
++        return;
++    }
++    m_positionTimeout.stop();
++    readLocation(newLocation.path());
++}
++
++void AutomaticLocation::readLocation(const QString &locationPath)
++{
++    QDBusMessage message = QDBusMessage::createMethodCall(GEOCLUE_SERVICE, locationPath, PROPERTIES_INTERFACE, u"GetAll"_s);
++    message << QString(GEOCLUE_LOCATION_INTERFACE);
++    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
++        call->deleteLater();
++        QDBusPendingReply<QVariantMap> reply = *call;
++        // One position is all a place needs: the client is not kept running
++        releaseClient();
++        if (reply.isError()) {
++            qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: GeoClue's position could not be read:" << reply.error();
++            setStatus(NoPosition, reply.error().message());
++            return;
++        }
++        bool latitudeOk = false;
++        bool longitudeOk = false;
++        const double latitude = reply.value().value(u"Latitude"_s).toDouble(&latitudeOk);
++        const double longitude = reply.value().value(u"Longitude"_s).toDouble(&longitudeOk);
++        if (!latitudeOk || !longitudeOk) {
++            setStatus(NoPosition);
++            return;
++        }
++        searchPlaces(latitude, longitude);
++    });
++}
++
++void AutomaticLocation::searchPlaces(double latitude, double longitude)
++{
++    setStatus(SearchingPlace);
++
++    const auto monitor = WeatherDataMonitor::instance();
++    m_locationsData = monitor->getLocationData(m_provider);
++    if (!m_locationsData) {
++        qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: weather provider not found:" << m_provider;
++        setStatus(ProviderFailed);
++        return;
++    }
++    connect(m_locationsData.get(), &LocationsData::locationsUpdated, this, &AutomaticLocation::onPlacesUpdated);
++
++    // A geo URI (RFC 5870); two decimals, about a kilometre, are enough to find the nearest station
++    const QString position = u"geo:%1,%2"_s.arg(latitude, 0, 'f', 2).arg(longitude, 0, 'f', 2);
++    monitor->updateLocationData(m_locationsData, position);
++}
++
++void AutomaticLocation::onPlacesUpdated()
++{
++    if ((m_status != SearchingPlace && m_status != ProviderFailed) || !m_locationsData) {
++        return;
++    }
++
++    // Offline, the request waits in the provider's queue and is answered again once the network is up
++    const std::shared_ptr<Locations> &locations = m_locationsData->locations();
++    if (!locations || locations->isError()) {
++        setStatus(ProviderFailed);
++        return;
++    }
++    if (locations->rowCount() == 0) {
++        setStatus(NoPlace);
++        return;
++    }
++
++    // The provider lists the nearest place first
++    const QModelIndex nearest = locations->index(0, 0);
++    const QString placeInfo = locations->data(nearest, Locations::PlaceInfo).toString();
++    QString displayName = locations->data(nearest, Locations::DisplayName).toString();
++    if (displayName.isEmpty()) {
++        displayName = locations->data(nearest, Locations::Station).toString();
++    }
++    m_locationsData.reset();
++    if (placeInfo.isEmpty()) {
++        setStatus(NoPlace);
++        return;
++    }
++
++    setStatus(Located);
++    Q_EMIT located(m_provider, placeInfo, displayName);
++}
++
++void AutomaticLocation::releaseClient()
++{
++    m_positionTimeout.stop();
++    if (m_clientPath.isEmpty()) {
++        return;
++    }
++
++    QDBusConnection bus = QDBusConnection::systemBus();
++    bus.disconnect(GEOCLUE_SERVICE,
++                   m_clientPath,
++                   GEOCLUE_CLIENT_INTERFACE,
++                   u"LocationUpdated"_s,
++                   this,
++                   SLOT(onLocationUpdated(QDBusObjectPath, QDBusObjectPath)));
++    bus.asyncCall(QDBusMessage::createMethodCall(GEOCLUE_SERVICE, m_clientPath, GEOCLUE_CLIENT_INTERFACE, u"Stop"_s));
++    QDBusMessage remove = QDBusMessage::createMethodCall(GEOCLUE_SERVICE, GEOCLUE_MANAGER_PATH, GEOCLUE_MANAGER_INTERFACE, u"DeleteClient"_s);
++    remove << QVariant::fromValue(QDBusObjectPath(m_clientPath));
++    bus.asyncCall(remove);
++    m_clientPath.clear();
++}
++
++#include "moc_automaticlocation.cpp"
+diff --git a/applets/weather/automaticlocation.h b/applets/weather/automaticlocation.h
+new file mode 100644
+index 0000000..7cd62ec
+--- /dev/null
++++ b/applets/weather/automaticlocation.h
+@@ -0,0 +1,112 @@
++/*
++ * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++
++#pragma once
++
++#include <QDBusError>
++#include <QDBusObjectPath>
++#include <QObject>
++#include <QTimer>
++
++#include <qqmlintegration.h>
++
++#include <functional>
++#include <memory>
++
++class LocationsData;
++
++/*!
++ * \class AutomaticLocation
++ *
++ * \brief Find the weather station of this computer's place
++ *
++ * Asks GeoClue for this computer's position at city accuracy, then asks one weather provider
++ * for the places nearest to it, with the position as a geo URI (RFC 5870). The nearest place
++ * is offered through \c located. Every way this can end is a \c Status, so it can be said.
++ */
++class AutomaticLocation : public QObject
++{
++    Q_OBJECT
++    QML_ELEMENT
++
++    Q_PROPERTY(QString provider READ provider WRITE setProvider NOTIFY providerChanged)
++    Q_PROPERTY(Status status READ status NOTIFY statusChanged)
++    Q_PROPERTY(QString errorString READ errorString NOTIFY statusChanged)
++    Q_PROPERTY(bool busy READ isBusy NOTIFY statusChanged)
++    Q_PROPERTY(QString message READ message NOTIFY statusChanged)
++    Q_PROPERTY(QString explanation READ explanation NOTIFY statusChanged)
++    Q_PROPERTY(QString providerName READ providerName NOTIFY providerChanged)
++
++public:
++    enum Status {
++        Idle = 0,
++        Locating, ///< waiting for GeoClue's position
++        SearchingPlace, ///< waiting for the provider's places near the position
++        Located,
++        NoService, ///< GeoClue is not installed or does not start
++        Refused, ///< GeoClue refused to give the position
++        NoPosition, ///< GeoClue gave no position in time
++        NoPlace, ///< the provider knows no place near the position
++        ProviderFailed, ///< the provider did not answer
++    };
++    Q_ENUM(Status)
++
++    explicit AutomaticLocation(QObject *parent = nullptr);
++    ~AutomaticLocation() override;
++
++    /*!
++     * The weather provider asked for the places near this computer's position
++     */
++    QString provider() const;
++    void setProvider(const QString &provider);
++
++    Status status() const;
++    QString errorString() const;
++    bool isBusy() const;
++    /*!
++     * What is happening, or what failed, in one sentence for the person
++     */
++    QString message() const;
++    /*!
++     * Why it failed and what the person can do
++     */
++    QString explanation() const;
++    QString providerName() const;
++
++    /*!
++     * Find this computer's place with the weather provider
++     */
++    Q_INVOKABLE void locate();
++
++Q_SIGNALS:
++    void providerChanged();
++    void statusChanged();
++    /*!
++     * Emitted with the place nearest to this computer's position
++     */
++    void located(const QString &provider, const QString &placeInfo, const QString &displayName);
++
++private Q_SLOTS:
++    void onLocationUpdated(const QDBusObjectPath &oldLocation, const QDBusObjectPath &newLocation);
++
++private:
++    void setStatus(Status status, const QString &errorString = QString());
++    void setFailure(const QDBusError &error, bool creatingClient);
++    void startClient();
++    void setClientProperty(const QString &name, const QVariant &value, const std::function<void()> &next);
++    void startUpdates();
++    void readLocation(const QString &locationPath);
++    void searchPlaces(double latitude, double longitude);
++    void onPlacesUpdated();
++    void releaseClient();
++
++    Status m_status = Idle;
++    QString m_errorString;
++    QString m_provider;
++    QString m_clientPath;
++    QTimer m_positionTimeout;
++    std::shared_ptr<LocationsData> m_locationsData;
++};
+diff --git a/applets/weather/main.xml b/applets/weather/main.xml
+index 61f9b9d..ec4a64c 100644
+--- a/applets/weather/main.xml
++++ b/applets/weather/main.xml
+@@ -25,6 +25,14 @@ SPDX-License-Identifier: GPL-2.0-or-later
+     <entry name="source" type="string">
+       <default></default>
+     </entry>
++    <!-- While no place is chosen, the place nearest to this computer's location -->
++    <entry name="automaticLocation" type="bool">
++      <default>true</default>
++    </entry>
++    <!-- The place in provider and placeInfo was found from this computer's location, not chosen -->
++    <entry name="placeFromLocation" type="bool">
++      <default>false</default>
++    </entry>
+   </group>
+ 
+   <group name="Appearance">
+diff --git a/applets/weather/qml/FullRepresentation.qml b/applets/weather/qml/FullRepresentation.qml
+index 2779f32..de05a2e 100644
+--- a/applets/weather/qml/FullRepresentation.qml
++++ b/applets/weather/qml/FullRepresentation.qml
+@@ -19,6 +19,11 @@ ColumnLayout {
+     id: root
+ 
+     property int status: 0
++    // While no place is chosen, the place comes from this computer's location
++    property bool needsLocation: false
++    property AutomaticLocation automaticLocation: null
++
++    signal locateRequested()
+ 
+     property int invalidUnit: 0
+     property int displaySpeedUnit: 0
+@@ -44,7 +49,7 @@ ColumnLayout {
+         Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+         Layout.margins: Kirigami.Units.gridUnit
+         // when not in panel, a configure button is already shown for needsConfiguration
+-        visible: (root.status === ForecastControl.NeedsConfiguration) && (Plasmoid.formFactor === PlasmaCore.Types.Vertical || Plasmoid.formFactor === PlasmaCore.Types.Horizontal)
++        visible: !root.needsLocation && (root.status === ForecastControl.NeedsConfiguration) && (Plasmoid.formFactor === PlasmaCore.Types.Vertical || Plasmoid.formFactor === PlasmaCore.Types.Horizontal)
+         iconName: "mark-location"
+         text: i18n("Please set your location")
+         helpfulAction: QQC2.Action
+@@ -58,6 +63,34 @@ ColumnLayout {
+         }
+     }
+ 
++    // Finding the place from this computer's location, or why it could not be found and what to do
++    PlasmaExtras.PlaceholderMessage {
++        id: locationMessage
++        Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
++        Layout.margins: Kirigami.Units.largeSpacing * 2
++        Layout.maximumWidth: Kirigami.Units.gridUnit * 20
++        visible: root.needsLocation && !!root.automaticLocation && root.automaticLocation.message !== ""
++        iconName: "mark-location"
++        text: root.automaticLocation?.message ?? ""
++        explanation: root.automaticLocation?.explanation ?? ""
++        helpfulAction: (root.automaticLocation?.busy ?? true) ? null : tryAgainAction
++    }
++
++    QQC2.Action {
++        id: tryAgainAction
++        icon.name: "view-refresh"
++        text: i18nc("@action:button", "Try Again")
++        onTriggered: root.locateRequested()
++    }
++
++    PlasmaComponents.Button {
++        Layout.alignment: Qt.AlignHCenter
++        visible: locationMessage.visible && !(root.automaticLocation?.busy ?? true)
++        icon.name: "configure"
++        text: i18n("Set location…")
++        onClicked: Plasmoid.internalAction("configure").trigger()
++    }
++
+     PlasmaExtras.PlaceholderMessage {
+         Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+         Layout.margins: Kirigami.Units.largeSpacing * 4
+@@ -143,6 +176,6 @@ ColumnLayout {
+     QQC2.BusyIndicator {
+         id: busy
+         Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+-        visible: root.status === ForecastControl.Connecting
++        visible: root.status === ForecastControl.Connecting || (root.needsLocation && (root.automaticLocation?.busy ?? false))
+     }
+ }
+diff --git a/applets/weather/qml/config/ConfigWeatherStation.qml b/applets/weather/qml/config/ConfigWeatherStation.qml
+index 6c5b7ca..d5f7bb4 100644
+--- a/applets/weather/qml/config/ConfigWeatherStation.qml
++++ b/applets/weather/qml/config/ConfigWeatherStation.qml
+@@ -26,6 +26,43 @@ KCM.ScrollViewKCM {
+     property string cfg_provider
+     property string cfg_placeInfo
+     property string cfg_placeDisplayName
++    property bool cfg_automaticLocation
++    property bool cfg_placeFromLocation
++
++    // The place comes from this computer's location while none is chosen by hand
++    readonly property bool locatedMode: cfg_automaticLocation && (!hasSource || cfg_placeFromLocation)
++
++    AutomaticLocation {
++        id: locator
++        // The BBC's data, the default weather service for a place found from the location
++        provider: "bbcukmet"
++        onLocated: (provider, placeInfo, displayName) => {
++            if (!weatherStationConfigPage.locatedMode) {
++                return;
++            }
++            weatherStationConfigPage.cfg_provider = provider;
++            weatherStationConfigPage.cfg_placeInfo = placeInfo;
++            weatherStationConfigPage.cfg_placeDisplayName = displayName;
++            weatherStationConfigPage.cfg_placeFromLocation = true;
++        }
++    }
++
++    function useAutomaticLocation() : void {
++        weatherStationConfigPage.cfg_automaticLocation = true;
++        if (weatherStationConfigPage.hasSource && !weatherStationConfigPage.cfg_placeFromLocation) {
++            weatherStationConfigPage.cfg_provider = "";
++            weatherStationConfigPage.cfg_placeInfo = "";
++            weatherStationConfigPage.cfg_placeDisplayName = "";
++        }
++        if (!weatherStationConfigPage.hasSource) {
++            locator.locate();
++        }
++    }
++
++    function useManualLocation() : void {
++        weatherStationConfigPage.cfg_automaticLocation = false;
++        weatherStationConfigPage.cfg_placeFromLocation = false;
++    }
+ 
+     property alias cfg_updateInterval: updateIntervalSpin.value
+ 
+@@ -41,6 +78,8 @@ KCM.ScrollViewKCM {
+         weatherStationConfigPage.cfg_provider = plasmoid.configuration.provider;
+         weatherStationConfigPage.cfg_placeInfo = plasmoid.configuration.placeInfo;
+         weatherStationConfigPage.cfg_placeDisplayName = plasmoid.configuration.placeDisplayName;
++        weatherStationConfigPage.cfg_automaticLocation = plasmoid.configuration.automaticLocation;
++        weatherStationConfigPage.cfg_placeFromLocation = plasmoid.configuration.placeFromLocation;
+     }
+ 
+     extraFooterTopPadding: true
+@@ -69,14 +108,68 @@ KCM.ScrollViewKCM {
+                 editable: true
+             }
+ 
+-            QQC2.Label {
++            QQC2.RadioButton {
++                id: automaticLocationRadio
+                 Kirigami.FormData.label: i18nc("@label", "Location:")
++                text: i18nc("@option:radio", "Automatically detect location")
++                checked: weatherStationConfigPage.locatedMode
++                onToggled: weatherStationConfigPage.useAutomaticLocation()
++            }
+ 
++            QQC2.Label {
++                Layout.fillWidth: true
++                Layout.maximumWidth: Kirigami.Units.gridUnit * 20
++                visible: automaticLocationRadio.checked
++                wrapMode: Text.Wrap
++                font: Kirigami.Theme.smallFont
++                // i18n: %1 is a weather service, such as BBC Weather
++                text: i18nc("@info", "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it.", locator.providerName)
++                textFormat: Text.PlainText
++            }
++
++            QQC2.Label {
++                Layout.fillWidth: true
++                Layout.maximumWidth: Kirigami.Units.gridUnit * 20
++                visible: automaticLocationRadio.checked
++                wrapMode: Text.Wrap
++                font: Kirigami.Theme.smallFont
++                // i18n: %1 is a weather service, such as BBC Weather
++                text: i18nc("@info", "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1.", locator.providerName)
++                textFormat: Text.PlainText
++            }
++
++            Kirigami.InlineMessage {
++                Layout.fillWidth: true
++                Layout.maximumWidth: Kirigami.Units.gridUnit * 20
++                visible: automaticLocationRadio.checked && locator.explanation !== ""
++                type: Kirigami.MessageType.Warning
++                text: locator.explanation
++            }
++
++            QQC2.Button {
++                visible: automaticLocationRadio.checked
++                enabled: !locator.busy
++                icon.name: "mark-location"
++                text: i18nc("@action:button", "Detect Again")
++                onClicked: locator.locate()
++            }
++
++            QQC2.RadioButton {
++                id: manualLocationRadio
++                text: i18nc("@option:radio", "Use manual location:")
++                checked: !weatherStationConfigPage.locatedMode
++                onToggled: weatherStationConfigPage.useManualLocation()
++            }
++
++            QQC2.Label {
+                 Layout.fillWidth: true
+                 elide: Text.ElideRight
+                 opacity: hasSource ? 1 : 0.75
+ 
+                 text: {
++                    if (automaticLocationRadio.checked && (locator.busy || (locator.message !== "" && !hasSource))) {
++                        return locator.message;
++                    }
+                     if (hasSource) {
+                         if (weatherStationConfigPage.cfg_placeDisplayName !== "") {
+                             return weatherStationConfigPage.cfg_placeDisplayName;
+@@ -178,6 +271,8 @@ KCM.ScrollViewKCM {
+             const provider = locationListModel.getProviderByIndex(locationListView.currentIndex);
+             const placeInfo = locationListModel.getPlaceInfoByIndex(locationListView.currentIndex);
+             if (provider && placeInfo) {
++                // A place chosen by hand: kept, never replaced by the located one
++                weatherStationConfigPage.useManualLocation();
+                 weatherStationConfigPage.cfg_provider = provider;
+                 weatherStationConfigPage.cfg_placeInfo = placeInfo;
+                 const placeDisplayName = locationListModel.getPlaceDisplayNameByIndex(locationListView.currentIndex);
+@@ -248,5 +343,11 @@ KCM.ScrollViewKCM {
+         }
+     }
+ 
+-    Component.onCompleted: searchStringEdit.forceActiveFocus()
++    Component.onCompleted: {
++        searchStringEdit.forceActiveFocus();
++        // The page says what the search for this computer's place gives while no place is chosen
++        if (locatedMode && !hasSource) {
++            locator.locate();
++        }
++    }
+ }
+diff --git a/applets/weather/qml/main.qml b/applets/weather/qml/main.qml
+index 8cc7e22..415f177 100644
+--- a/applets/weather/qml/main.qml
++++ b/applets/weather/qml/main.qml
+@@ -30,6 +30,22 @@ PlasmoidItem {
+         }
+     }
+ 
++    AutomaticLocation {
++        id: locator
++        provider: root.locationProvider
++
++        onLocated: (provider, placeInfo, displayName) => {
++            // A place the person chose in the meantime is never replaced
++            if (!root.needsLocation) {
++                return;
++            }
++            Plasmoid.configuration.placeFromLocation = true;
++            Plasmoid.configuration.provider = provider;
++            Plasmoid.configuration.placeDisplayName = displayName;
++            Plasmoid.configuration.placeInfo = placeInfo;
++        }
++    }
++
+     onWeatherPlaceInfoChanged: {
+         if (weatherPlaceInfo.length > 0) {
+             forecastControl.setUpdateInterval(root.updateInterval);
+@@ -40,9 +56,31 @@ PlasmoidItem {
+             forecastControl.setUpdateInterval(root.updateInterval);
+             Plasmoid.configuration.provider = sourceDetails[0];
+             forecastControl.setForecastLocation(sourceDetails[0], Plasmoid.configuration.source);
++        } else {
++            forecastControl.setForecastLocation("", "");
++            if (root.needsLocation) {
++                locator.locate();
++            }
++        }
++    }
++
++    // While the person has chosen no place, the place comes from this computer's location: found once, kept,
++    // and found again when the person asks for it
++    readonly property bool needsLocation: Plasmoid.configuration.automaticLocation
++        && weatherPlaceInfo.length === 0 && Plasmoid.configuration.source.length === 0
++    // The BBC's data, the default weather service for a place found from the location
++    readonly property string locationProvider: "bbcukmet"
++
++    onNeedsLocationChanged: {
++        if (needsLocation) {
++            locator.locate();
+         }
+     }
+ 
++    function locateAgain() : void {
++        locator.locate();
++    }
++
+     Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground | PlasmaCore.Types.ConfigurableBackground
+ 
+     readonly property bool inPanel: [
+@@ -86,7 +124,9 @@ PlasmoidItem {
+ 
+     Plasmoid.icon: {
+         let iconName = Util.unknownWeatherIcon;
+-        if (status === ForecastControl.NeedsConfiguration) {
++        if (needsLocation) {
++            iconName = "mark-location";
++        } else if (status === ForecastControl.NeedsConfiguration) {
+             iconName = "weather-clouds-symbolic";
+         } else if (!!forecastControl.forecast?.lastObservation?.conditionIcon && forecastControl.forecast?.lastObservation?.conditionIcon !== Util.unknownWeatherIcon) {
+             iconName = forecastControl.forecast.lastObservation.conditionIcon || "";
+@@ -100,14 +140,20 @@ PlasmoidItem {
+ 
+         return iconName;
+     }
+-    Plasmoid.title: status === ForecastControl.NeedsConfiguration ? i18nc("@info:usagetip Minimize the length of this string so it is as short as possible! Omitting or changing words is fine as long as the original meaning is retained.", "Set up Weather Report…") : null
+-    Plasmoid.busy: status === ForecastControl.Connecting
+-    Plasmoid.configurationRequired: status === ForecastControl.NeedsConfiguration
+-    Plasmoid.status: status === ForecastControl.NeedsConfiguration ? PlasmaCore.Types.PassiveStatus : PlasmaCore.Types.ActiveStatus
++    readonly property bool needsConfiguration: status === ForecastControl.NeedsConfiguration && !needsLocation
++
++    Plasmoid.title: needsConfiguration ? i18nc("@info:usagetip Minimize the length of this string so it is as short as possible! Omitting or changing words is fine as long as the original meaning is retained.", "Set up Weather Report…") : null
++    Plasmoid.busy: status === ForecastControl.Connecting || (needsLocation && locator.busy)
++    Plasmoid.configurationRequired: needsConfiguration
++    Plasmoid.status: needsConfiguration ? PlasmaCore.Types.PassiveStatus : PlasmaCore.Types.ActiveStatus
+ 
+     toolTipMainText: !!forecastControl.forecast?.station?.place || status === !ForecastControl.NeedsConfiguration ? forecastControl.forecast.station.place : ""
+ 
+     toolTipSubText: {
++        if (needsLocation) {
++            return locator.message;
++        }
++
+         if (status === ForecastControl.NeedsConfiguration) {
+             return i18nc("@info:tooltip", "Click to choose a location and monitor the weather there")
+         }
+@@ -179,6 +225,9 @@ PlasmoidItem {
+     fullRepresentation: FullRepresentation {
+ 
+         status: root.status
++        needsLocation: root.needsLocation
++        automaticLocation: locator
++        onLocateRequested: root.locateAgain()
+ 
+         invalidUnit: root.invalidUnit
+         displaySpeedUnit: root.displaySpeedUnit
