@@ -1,0 +1,638 @@
+Description: Sign the Qt window in with the authorized local session
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Origin: vendor
+---
+--- a/coolercontrol/CMakeLists.txt
++++ b/coolercontrol/CMakeLists.txt
+@@ -19,6 +19,7 @@
+   desktop_text_scale.h
+   notifier.cpp
+   notifier.h
++  local_session.cpp
+   main_window.cpp
+   main_window.h
+   address_wizard.cpp
+--- /dev/null
++++ b/coolercontrol/local_session.cpp
+@@ -0,0 +1,171 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++#include "main_window.h"
++#include "tls_trust.h"
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDBusPendingCallWatcher>
++#include <QEventLoop>
++#include <QTimer>
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QNetworkReply>
++#include <QWebEngineScriptCollection>
++#include <QDBusUnixFileDescriptor>
++#include <QLocale>
++#include <QMessageBox>
++#include <QRegularExpression>
++#include <QScopedValueRollback>
++#include <sys/socket.h>
++
++// A failure can precede the first page load, so it must work without the web translations.
++QString MainWindow::localText(int message) {
++  static const char* const messages[][7] = {
++    {"en", "The cooling service is unavailable. Restart the computer and try again.",
++     "Access was denied. Use the active local session or ask an administrator.",
++     "The sign-in helper is unavailable. Reinstall CoolerControl and try again.",
++     "The cooling service gave an unexpected reply. Check the local HTTPS address and update both packages.",
++     "Set this password for connections from another computer.",
++     "HTTPS is off in the cooling service, so CoolerControl will ask for the service password."},
++    {"pl", "Usługa chłodzenia jest niedostępna. Uruchom komputer ponownie i spróbuj jeszcze raz.",
++     "Odmowa dostępu. Użyj aktywnej sesji lokalnej lub poproś administratora o pomoc.",
++     "Pomocnik logowania jest niedostępny. Zainstaluj CoolerControl ponownie.",
++     "Nieoczekiwana odpowiedź usługi chłodzenia. Sprawdź lokalny adres HTTPS i zaktualizuj oba pakiety.",
++     "Ustaw to hasło do połączeń z innego komputera.",
++     "Usługa chłodzenia ma wyłączony HTTPS, więc CoolerControl poprosi o hasło do usługi."},
++    {"pt", "O serviço de refrigeração está indisponível. Reinicie o computador e tente novamente.",
++     "Acesso negado. Use a sessão local ativa ou peça ajuda ao administrador.",
++     "O auxiliar de login está indisponível. Reinstale o CoolerControl e tente novamente.",
++     "Resposta inesperada do serviço de refrigeração. Confira o endereço HTTPS local e atualize os dois pacotes.",
++     "Defina esta senha para conexões de outro computador.",
++     "O HTTPS está desativado no serviço de resfriamento, por isso o CoolerControl vai pedir a senha do serviço."},
++    {"fr", "Le service de refroidissement est indisponible. Redémarrez l’ordinateur et réessayez.",
++     "Accès refusé. Utilisez la session locale active ou contactez un administrateur.",
++     "L’assistant de connexion est indisponible. Réinstallez CoolerControl et réessayez.",
++     "Réponse inattendue du service de refroidissement. Vérifiez l’adresse HTTPS locale et mettez à jour les deux paquets.",
++     "Définissez ce mot de passe pour les connexions depuis un autre ordinateur.",
++     "HTTPS est désactivé dans le service de refroidissement, donc CoolerControl demandera le mot de passe du service."},
++    {"de", "Der Kühlungsdienst ist nicht verfügbar. Starten Sie den Rechner neu und versuchen Sie es erneut.",
++     "Zugriff verweigert. Nutzen Sie die aktive lokale Sitzung oder bitten Sie die Systemverwaltung um Hilfe.",
++     "Die Anmeldehilfe fehlt. Installieren Sie CoolerControl erneut.",
++     "Unerwartete Antwort des Kühlungsdienstes. Prüfen Sie die lokale HTTPS-Adresse und aktualisieren Sie beide Pakete.",
++     "Legen Sie dieses Passwort für Verbindungen von einem anderen Computer fest.",
++     "HTTPS ist im Kühlungsdienst deaktiviert, daher fragt CoolerControl nach dem Passwort des Dienstes."},
++    {"es", "El servicio de refrigeración no está disponible. Reinicie el equipo y vuelva a intentarlo.",
++     "Acceso denegado. Use la sesión local activa o pida ayuda al administrador.",
++     "El asistente de inicio de sesión no está disponible. Vuelva a instalar CoolerControl.",
++     "Respuesta inesperada del servicio de refrigeración. Compruebe la dirección HTTPS local y actualice ambos paquetes.",
++     "Establezca esta contraseña para las conexiones desde otro equipo.",
++     "El servicio de refrigeración tiene HTTPS desactivado, por lo que CoolerControl pedirá la contraseña del servicio."},
++    {"ja", "冷却サービスを利用できません。コンピューターを再起動して、もう一度お試しください。",
++     "アクセスが拒否されました。現在のローカルセッションを使うか、管理者にご相談ください。",
++     "サインイン用ヘルパーを利用できません。CoolerControl を再インストールしてください。",
++     "冷却サービスから予期しない応答がありました。ローカルの HTTPS アドレスを確認し、両方のパッケージを更新してください。",
++     "別のコンピューターから接続するためのパスワードを設定します。",
++     "冷却サービスで HTTPS が無効になっているため、CoolerControl はサービスのパスワードを求めます。"},
++    {"ko", "냉각 서비스를 사용할 수 없습니다. 컴퓨터를 다시 시작한 후 다시 시도하세요.",
++     "접근이 거부되었습니다. 활성 로컬 세션을 사용하거나 관리자에게 문의하세요.",
++     "로그인 도우미를 사용할 수 없습니다. CoolerControl을 다시 설치하세요.",
++     "냉각 서비스가 예상과 다른 응답을 보냈습니다. 로컬 HTTPS 주소를 확인하고 두 패키지를 업데이트하세요.",
++     "다른 컴퓨터에서 연결할 때 사용할 암호를 설정하세요.",
++     "냉각 서비스에서 HTTPS가 꺼져 있어 CoolerControl에서 서비스 암호를 요청합니다."},
++    {"zh", "冷却服务不可用。请重启计算机后重试。",
++     "访问被拒绝。请使用当前活动的本地会话或联系管理员。",
++     "登录助手不可用。请重新安装 CoolerControl 后重试。",
++     "冷却服务返回了意外响应。请检查本地 HTTPS 地址并更新两个软件包。",
++     "设置从其他计算机连接时使用的密码。",
++     "冷却服务未启用 HTTPS，因此 CoolerControl 将要求输入服务密码。"},
++    {"zh_TW", "冷卻服務無法使用。請重新啟動電腦後再試。",
++     "存取遭拒。請使用目前使用中的本機工作階段或聯絡管理員。",
++     "登入助手無法使用。請重新安裝 CoolerControl 後再試。",
++     "冷卻服務回應異常。請檢查本機 HTTPS 位址並更新兩個套件。",
++     "設定從其他電腦連線時使用的密碼。",
++     "冷卻服務未啟用 HTTPS，因此 CoolerControl 將要求輸入服務密碼。"}
++  };
++  const auto locale = QLocale::system();
++  auto language = locale.name().section('_', 0, 0);
++  if (locale.script() == QLocale::TraditionalHanScript) language = "zh_TW";
++  for (const auto& row : messages) {
++    if (language == row[0]) return QString::fromUtf8(row[message + 1]);
++  }
++  return QString::fromUtf8(messages[0][message + 1]);
++}
++
++// The web channel sees only failure (0), a chosen password (1), or first setup (2).
++int MainWindow::localSession(bool administer, bool opening) {
++  const auto url = getDaemonUrl();
++  if (m_passwordMode || !tls_trust::isLoopback(url.host()) || m_grantPending) return 0;
++  if (administer && (!m_grantAge.isValid() || m_grantAge.hasExpired(840000)) &&
++      !localSession(false)) return 0;
++  QScopedValueRollback<bool> pending(m_grantPending, true);
++  const auto fail = [this](int message) {
++    showWindow();
++    QMessageBox::warning(this, "CoolerControl", localText(message));
++    return 0;
++  };
++  // A missing socket can also mean a running HTTP-only service. Probe without
++  // cookies, credentials or redirects. Never persist a downgrade in QSettings.
++  auto password = [&](bool plain) {
++    if (administer) return fail(plain ? 0 : 1);
++    if (plain) {
++      QNetworkRequest probe(getEndpointUrl(ENDPOINT_HANDSHAKE.data(), true));
++      probe.setTransferTimeout(3000);
++      probe.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
++      QNetworkAccessManager anonymous;
++      const auto response = anonymous.get(probe);
++      QEventLoop wait;
++      connect(response, &QNetworkReply::finished, &wait, &QEventLoop::quit);
++      if (!response->isFinished()) wait.exec(QEventLoop::ExcludeUserInputEvents);
++      if (response->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200 ||
++          !QJsonDocument::fromJson(response->readAll()).object().value("shake").toBool())
++        return fail(0);
++    }
++    fail(plain ? 5 : 1);
++    if (url != getDaemonUrl()) return 0;
++    m_passwordMode = true;
++    m_httpOnly = plain;
++    m_localTicket.clear();
++    m_localFingerprint.clear();
++    m_originFilter->setDaemonUrl(getDaemonUrl());
++    loadAccessToken();
++    QWebEngineScript marker;
++    marker.setName("passwordMode");
++    marker.setWorldId(QWebEngineScript::MainWorld);
++    marker.setInjectionPoint(QWebEngineScript::DocumentCreation);
++    marker.setSourceCode("window.ccPasswordMode = true");
++    m_page->scripts().insert(marker);
++    if (!opening) QTimer::singleShot(0, this, &MainWindow::loadVerifiedDaemonUi);
++    return 0;
++  };
++  if (url.scheme() != "https") return password(true);
++  const QString service = "org.sparkylinux.sparkystereo.CoolerControl";
++  const auto path = administer ? "/org/sparkylinux/sparkystereo/CoolerControl/Admin" : "/org/sparkylinux/sparkystereo/CoolerControl";
++  auto request = QDBusMessage::createMethodCall(service, path, service, "Issue");
++  QDBusPendingCallWatcher watcher(QDBusConnection::systemBus().asyncCall(request, 120000));
++  QEventLoop wait;
++  connect(&watcher, &QDBusPendingCallWatcher::finished, &wait, &QEventLoop::quit);
++  const bool enabled = m_view->isEnabled();
++  m_view->setEnabled(false);
++  if (!watcher.isFinished()) wait.exec();
++  m_view->setEnabled(enabled);
++  if (url != getDaemonUrl() || m_forceQuit) return 0;
++  const auto reply = watcher.reply();
++  if (reply.type() == QDBusMessage::ErrorMessage) {
++    if (reply.errorName() == service + ".Stopped") return password(true);
++    if (reply.errorName() == service + ".Denied") return password(false);
++    if (reply.errorName() == service + ".Unexpected") return fail(3);
++    return fail(2);
++  }
++  if (reply.signature() != "h" || reply.arguments().size() != 1) return fail(3);
++  const auto fd = reply.arguments().first().value<QDBusUnixFileDescriptor>();
++  QByteArray packet(165, 0);
++  if (!fd.isValid() || recv(fd.fileDescriptor(), packet.data(), packet.size(),
++                            MSG_DONTWAIT | MSG_TRUNC) != packet.size()) return fail(3);
++  static const QRegularExpression shape("^[01][0-9]{5}(?:[a-f0-9]{2}:){31}[a-f0-9]{66}$");
++  if (!shape.match(QString::fromLatin1(packet)).hasMatch() || packet.mid(1,5).toInt() != url.port() ||
++      url != getDaemonUrl()) return fail(3);
++  m_localFingerprint = QString::fromLatin1(packet.mid(6,95));
++  m_localTicket = packet.right(64);
++  if (!administer) m_grantAge.start();
++  m_originFilter->setTicket(m_localTicket);
++  return packet.front() == '1' ? 2 : 1;
++}
+--- a/coolercontrol/main_window.cpp
++++ b/coolercontrol/main_window.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include <QtWebEngineCore/qtwebenginecoreglobal.h>
+ 
++#include <QWebEngineScriptCollection>
+ #include <QAction>
+ #include <QActionGroup>
+ #include <QApplication>
+@@ -441,6 +442,12 @@
+   attacker.
+ */
+ void MainWindow::loadVerifiedDaemonUi() {
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host()) && !localSession(false, true) && !m_passwordMode) {
++    m_startup = false;
++    m_uiLoadingStopped = true;
++    displayAddressWizard();
++    return;
++  }
+   /*
+     Force a fresh handshake. Qt pools connections, and a pooled one is reused without
+     renegotiating, so QNetworkReply::sslErrors never fires again for the life of that
+@@ -476,6 +483,12 @@
+         status == 200 &&
+         QJsonDocument::fromJson(reply->readAll()).object().value("shake").toBool(false);
+     reply->deleteLater();
++    if (shook && !m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host()) &&
++        (reply->url() != getEndpointUrl(ENDPOINT_HANDSHAKE.data()) ||
++         tls_trust::fingerprint(reply->sslConfiguration().peerCertificate()) != m_localFingerprint)) {
++      refuseDaemonCertificate(localText(3));
++      return;
++    }
+     if (shook) {
+       m_uiLoadRetryCount = 0;
+       m_lastConnectionError.clear();
+@@ -836,6 +849,10 @@
+ */
+ bool MainWindow::confirmCertificate(const QString& host, const int port,
+                                     const QSslCertificate& leaf, const bool silent) {
++  if (tls_trust::isLoopback(host) && !m_localFingerprint.isEmpty() &&
++      (port != getDaemonUrl().port() || tls_trust::fingerprint(leaf) != m_localFingerprint)) {
++    return false;
++  }
+   const auto decision = tls_trust::decide(host, port, leaf, false);
+   if (decision == tls_trust::Decision::Accept) {
+     return true;
+@@ -974,11 +991,11 @@
+   event->accept();
+ }
+ 
+-QUrl MainWindow::getDaemonUrl(const bool forceHttp) {
++QUrl MainWindow::getDaemonUrl(const bool forceHttp) const {
+   const auto connection = connections::current();
+   // Not tr(): a translated URL scheme would break every request this app makes.
+   const auto scheme =
+-      (forceHttp || !connection.sslEnabled) ? QStringLiteral("http") : QStringLiteral("https");
++      (forceHttp || m_httpOnly || !connection.sslEnabled) ? QStringLiteral("http") : QStringLiteral("https");
+   QUrl url;
+   url.setScheme(scheme);
+   url.setHost(connection.host);
+@@ -986,7 +1003,7 @@
+   return url;
+ }
+ 
+-QUrl MainWindow::getEndpointUrl(const QString& endpoint, const bool forceHttp) {
++QUrl MainWindow::getEndpointUrl(const QString& endpoint, const bool forceHttp) const {
+   auto url = getDaemonUrl(forceHttp);
+   url.setPath(endpoint);
+   return url;
+@@ -1042,6 +1059,7 @@
+   showing would leave it half empty with no way to tell why.
+ */
+ void MainWindow::applyDaemonConnection(const connections::Connection connection) {
++  if (m_grantPending) return;
+   connections::upsert(connection);  // the live daemon is always a saved one
+   if (connections::sameConnection(connection, connections::current())) {
+     rebuildDaemonsTrayMenu();  // re-selection changes nothing, a rename does
+@@ -1101,6 +1119,12 @@
+ }
+ 
+ void MainWindow::resetPerDaemonState() {
++  for (const auto& marker : m_page->scripts().find("passwordMode")) m_page->scripts().remove(marker);
++  m_passwordMode = m_httpOnly = false;
++  m_grantAge.invalidate();
++  m_localTicket.clear();
++  m_localFingerprint.clear();
++  m_originFilter->setTicket({});
+   m_accessToken.clear();
+   loadAccessToken();
+   m_activeModeUID.clear();
+@@ -1341,6 +1365,7 @@
+ }
+ 
+ void MainWindow::loadAccessToken() const {
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host())) return;
+   const auto daemonKey = daemonSettingsKey();
+   QSettings settings;
+   m_accessToken = settings.value(accessTokenKey(daemonKey)).toByteArray();
+@@ -1367,6 +1392,16 @@
+ }
+ 
+ void MainWindow::applyAuth(QNetworkRequest& request) const {
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host())) {
++    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
++    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
++    const auto url = request.url();
++    if (url.scheme() == "https" && url.host() == getDaemonUrl().host() &&
++        url.port() == getDaemonUrl().port()) {
++      request.setRawHeader("X-CoolerControl-Local", m_localTicket);
++    }
++    return;
++  }
+   if (m_accessToken.isEmpty()) {
+     return;  // fall back to the session cookie synced from the web engine
+   }
+@@ -1374,6 +1409,13 @@
+ }
+ 
+ void MainWindow::clearAccessToken() const {
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host())) {
++    auto self = const_cast<MainWindow*>(this);
++    if (!m_changeAddress && !m_forceQuit && !m_grantPending) {
++      self->localSession(false);
++    }
++    return;
++  }
+   if (m_accessToken.isEmpty()) {
+     return;
+   }
+@@ -1416,6 +1458,7 @@
+   the page is not there to re-authenticate.
+ */
+ void MainWindow::provisionAccessToken() const {
++  if (!m_passwordMode && tls_trust::isLoopback(getDaemonUrl().host())) return;
+   if (!m_accessToken.isEmpty()) {
+     return;
+   }
+--- a/coolercontrol/main_window.h
++++ b/coolercontrol/main_window.h
+@@ -32,6 +32,8 @@
+  public:
+   explicit MainWindow(QWidget* parent = nullptr);
+ 
++  int localSession(bool administer, bool opening = false);
++  static QString localText(int message);
+   void handleStartInTray();
+ 
+   // Every path that brings the window up goes through here, so a start-in-tray launch whose
+@@ -192,6 +194,12 @@
+ 
+   // Bearer token this app owns, so the tray keeps working without a live renderer.
+   // Empty until provisioned from a valid session; cleared on 401.
++  QByteArray m_localTicket;
++  QString m_localFingerprint;
++  QElapsedTimer m_grantAge;
++  bool m_passwordMode{false};
++  bool m_httpOnly{false};
++  bool m_grantPending{false};
+   mutable QByteArray m_accessToken{QByteArray()};
+ 
+   void initWizard();
+@@ -202,9 +210,9 @@
+ 
+   void initDelay() const;
+ 
+-  static QUrl getDaemonUrl(bool forceHttp = false);
+-
+-  static QUrl getEndpointUrl(const QString& endpoint, bool forceHttp = false);
++  QUrl getDaemonUrl(bool forceHttp = false) const;
++
++  QUrl getEndpointUrl(const QString& endpoint, bool forceHttp = false) const;
+ 
+   // Every request this app originates goes through here, so the tray keeps working
+   // when the renderer (and with it the session cookie's owner) is gone.
+--- a/coolercontrol/origin_filter.cpp
++++ b/coolercontrol/origin_filter.cpp
+@@ -30,6 +30,7 @@
+ 
+ void OriginFilter::setDaemonUrl(const QUrl& url) {
+   const QMutexLocker locker(&m_mutex);
++  m_ticket.clear();
+   m_scheme = url.scheme();
+   m_host = url.host();
+   m_port = url.port();
+@@ -48,9 +49,22 @@
+   return url.host().compare(m_host, Qt::CaseInsensitive) == 0 && url.port(m_port) == m_port;
+ }
+ 
++void OriginFilter::setTicket(const QByteArray& ticket) {
++  const QMutexLocker lock(&m_mutex);
++  m_ticket = ticket;
++}
++
+ void OriginFilter::interceptRequest(QWebEngineUrlRequestInfo& info) {
+   const auto url = info.requestUrl();
+   if (isAllowed(url)) {
++    const QMutexLocker lock(&m_mutex);
++    if (!m_ticket.isEmpty() && !isLocalScheme(url.scheme())) {
++      if (url.scheme() != "https" || url.host() != m_host || url.port() != m_port) {
++        info.block(true);
++        return;
++      }
++      info.setHttpHeader("X-CoolerControl-Local", m_ticket);
++    }
+     return;
+   }
+   qWarning() << "Blocked a request outside the daemon origin:" << url.toDisplayString();
+--- a/coolercontrol/origin_filter.h
++++ b/coolercontrol/origin_filter.h
+@@ -20,6 +20,7 @@
+   explicit OriginFilter(QObject* parent = nullptr);
+ 
+   /// Called from the UI thread whenever the daemon address changes.
++  void setTicket(const QByteArray& ticket);
+   void setDaemonUrl(const QUrl& url);
+ 
+   void interceptRequest(QWebEngineUrlRequestInfo& info) override;
+@@ -28,6 +29,7 @@
+   // interceptRequest may run off the UI thread, so the origin it compares against is
+   // guarded rather than read straight from QSettings.
+   mutable QMutex m_mutex;
++  QByteArray m_ticket;
+   QString m_scheme;
+   QString m_host;
+   int m_port{-1};
+--- a/coolercontrol/ipc.cpp
++++ b/coolercontrol/ipc.cpp
+@@ -32,6 +32,14 @@
+           Qt::QueuedConnection);
+   connect(m_mainWindow, &MainWindow::forceRefreshSignal, m_mainWindow, &MainWindow::forceRefresh,
+           Qt::QueuedConnection);
++}
++
++int IPC::localSession(bool administer) const {
++  return m_mainWindow->localSession(administer);
++}
++
++QString IPC::remotePasswordHelp() const {
++  return m_mainWindow->localText(4);
+ }
+ 
+ bool IPC::getStartInTray() const {
+--- a/coolercontrol/ipc.h
++++ b/coolercontrol/ipc.h
+@@ -16,6 +16,8 @@
+ 
+  public:
+   explicit IPC(QObject* parent = nullptr);
++  Q_INVOKABLE int localSession(bool administer) const;
++  Q_INVOKABLE QString remotePasswordHelp() const;
+ 
+   Q_INVOKABLE [[nodiscard]] bool getStartInTray() const;
+ 
+--- a/coolercontrol-ui/src/App.vue
++++ b/coolercontrol-ui/src/App.vue
+@@ -5,6 +5,7 @@
+ 
+ <script setup lang="ts">
+ import { RouterView, useRouter } from 'vue-router'
++import { localDesktop } from '@/stores/localSession'
+ import { startupRouteName } from '@/shell/sections.ts'
+ import { sortEntitiesByTree } from '@/shell/libraryFolders.ts'
+ import { TOUR_STEPS } from '@/shell/tour.ts'
+@@ -247,7 +248,7 @@
+     }
+     applyCustomTheme()
+     await daemonState.init()
+-    await deviceStore.loadAllPlugins()
++    if (!localDesktop()) await deviceStore.loadAllPlugins()
+     loaded.value = true
+     loading.close()
+     // The wizard needs the layout mounted.
+--- a/coolercontrol-ui/src/shell/home/HomePage.vue
++++ b/coolercontrol-ui/src/shell/home/HomePage.vue
+@@ -47,6 +47,7 @@
+ import { useShortcutsDialog } from '@/composables/useShortcutsDialog.ts'
+ import { features } from '@/features'
+ import StressTestsCard from '@/components/StressTestsCard.vue'
++import { localDesktop, grant } from '@/stores/localSession'
+ import UiButton from '@/shell/ui/UiButton.vue'
+ import PollTimesModal from '@/shell/devices/PollTimesModal.vue'
+ import { detectionOpen, hardwareReportOpen } from '@/shell/hardware/hardwareModals.ts'
+@@ -63,6 +64,8 @@
+ const { openShortcutsDialog } = useShortcutsDialog()
+ const { findingDetail } = useHardwareText()
+ const { failsafeText, unreachableText } = useDeviceHealth()
++const testsOpen = ref(!localDesktop())
++const openTests = async () => { testsOpen.value = Boolean(await grant(true)) }
+ const pollTimesOpen = ref(false)
+ 
+ // Read from the store rather than awaiting here: a top-level await makes this an
+@@ -628,7 +631,8 @@
+                 </div>
+             </div>
+ 
+-            <StressTestsCard />
++            <StressTestsCard v-if="testsOpen" />
++            <UiButton v-else variant="outline" @click="openTests">{{ t('views.appInfo.stressTest') }}</UiButton>
+         </div>
+         <div class="pb-8" />
+     </div>
+--- /dev/null
++++ b/coolercontrol-ui/src/stores/localSession.ts
+@@ -0,0 +1,31 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// The native client authenticates requests. No credential crosses the JS bridge.
++export function localDesktop(): boolean {
++    return typeof window !== 'undefined' && 'qt' in window && !(window as any).ccPasswordMode &&
++        /^(localhost|127(?:\.\d+){3}|\[::1\])$/i.test(window.location.hostname)
++}
++
++let pending: Promise<number> | undefined
++let raising = false
++export async function grant(admin: boolean): Promise<number> {
++    if (!localDesktop()) return 0
++    if (pending) {
++        const needMore = admin && !raising
++        const result = await pending
++        return needMore && result ? grant(true) : result
++    }
++    raising = admin
++    pending = (async () => {
++        for (let attempt = 0; attempt < 100; attempt++) {
++            const bridge = (window as any).ipc
++            if (bridge?.localSession) return await bridge.localSession(admin)
++            await new Promise(resolve => setTimeout(resolve, 50))
++        }
++        return 0
++    })()
++    try {
++        return await pending
++    } finally {
++        pending = undefined
++    }
++}
+--- a/coolercontrol-ui/src/stores/DeviceStore.ts
++++ b/coolercontrol-ui/src/stores/DeviceStore.ts
+@@ -19,6 +19,7 @@
+ import { DaemonStatus, useDaemonState } from '@/stores/DaemonState.ts'
+ import { showLoadingOverlay } from '@/components/loadingOverlay.ts'
+ import { waitForDaemon } from '@/stores/restartWait.ts'
++import { localDesktop, grant } from './localSession'
+ import { loginRefusalReason } from '@/stores/loginRefusal.ts'
+ import { useSettingsStore } from '@/stores/SettingsStore.ts'
+ import { AlertLog, alertToast, AlertState } from '@/models/Alert.ts'
+@@ -502,6 +503,10 @@
+             }
+             return true
+         }
++        if (localDesktop()) {
++            await showDesktopWindow()
++            return false
++        }
+         const defaultLoginResult = await daemonClient.login()
+         if (defaultLoginResult === true) {
+             loggedIn.value = true
+@@ -540,6 +545,10 @@
+     }
+ 
+     async function setPasswd(): Promise<void> {
++        const local = localDesktop()
++        const state = local ? await grant(true) : 0
++        if (local && !state) return
++        const message = local ? await (window as any).ipc.remotePasswordHelp() : undefined
+         dialog.open(passwordDialog, {
+             props: {
+                 header: t('auth.setNewPassword'),
+@@ -549,7 +558,12 @@
+             },
+             data: {
+                 setPasswd: true,
++                promptMessage: message,
++                // Only the local administrator grant can replace a generated verifier.
++                currentPasswd: state === 2 ? 'local' : undefined,
+                 onVerifyCurrentPassword: async (currentPasswd: string): Promise<string | null> => {
++                    // The final write checks a chosen password in the same transaction.
++                    if (local) return null
+                     const result = await daemonClient.setPasswd(currentPasswd, currentPasswd)
+                     if (result instanceof ErrorResponse) {
+                         return result.error
+@@ -558,13 +572,14 @@
+                     return null
+                 },
+                 onSubmit: async (currentPasswd: string, passwd: string): Promise<string | null> => {
+-                    const response = await daemonClient.setPasswd(currentPasswd, passwd)
++                    const response = await daemonClient.setPasswd(state === 2 ? "" : currentPasswd, passwd)
+                     if (response instanceof ErrorResponse) {
+                         return response.error
+                     }
+                     isDefaultPasswd.value = false
+                     localStorage.setItem('isDefaultPasswd', 'false')
+-                    await daemonClient.login(passwd)
++                    if (local) await grant(false)
++                    else await daemonClient.login(passwd)
+                     toast.add({
+                         severity: 'success',
+                         summary: t('device_store.password.set_success.summary'),
+--- a/coolercontrol-ui/src/stores/DaemonClient.ts
++++ b/coolercontrol-ui/src/stores/DaemonClient.ts
+@@ -7,6 +7,7 @@
+     type OverdriveAction,
+ } from '@/models/AmdGpuOverdrive.ts'
+ import axios, { type AxiosInstance, type AxiosResponse } from 'axios'
++import { localDesktop, grant } from './localSession'
+ import axiosRetry, { isNetworkError } from 'axios-retry'
+ import { instanceToPlain, plainToInstance } from 'class-transformer'
+ import { DeviceResponseDTO, StatusResponseDTO } from '@/stores/DataTransferModels'
+@@ -99,6 +100,22 @@
+                 clarifyTimeoutError: true,
+             },
+         })
++        if (localDesktop()) {
++            client.interceptors.response.use(undefined, async (error) => {
++                const status = error.response?.status
++                const config = error.config
++                if (!config || (status !== 401 && status !== 403)) throw error
++                // Only the local middleware issues this challenge. Never retry a
++                // password check or turn an ordinary error into a polkit prompt.
++                const challenge = error.response.headers['x-cc-challenge']
++                if (challenge !== 'admin' && challenge !== 'session') throw error
++                if (config[challenge + 'Retried']) throw error
++                config[challenge + 'Retried'] = true
++                if (!await grant(challenge === 'admin')) throw error
++                config.signal = AbortSignal.timeout(this.killClientTimeout)
++                return client.request(config)
++            })
++        }
+         this.addRetry(client)
+         client.interceptors.response.use(undefined, (error: any) => {
+             // The daemon refused a save because the file changed on disk since it read
+@@ -118,7 +135,7 @@
+                 if (
+                     error.response &&
+                     (error.response.status === 401 || error.response.status === 403) &&
+-                    !this.isAuthEndpoint(error.config?.url)
++                    !localDesktop() && !this.isAuthEndpoint(error.config?.url)
+                 ) {
+                     await this.unauthorizedCallback(error)
+                 }
+@@ -144,7 +161,7 @@
+     }
+ 
+     private logDaemonResponse(response: AxiosResponse, name: string = 'Generic'): void {
+-        if (this.responseLogging) {
++        if (this.responseLogging && !localDesktop()) {
+             console.debug(
+                 `[${new Date().toUTCString()}]\n${name} Response: ${
+                     response.status

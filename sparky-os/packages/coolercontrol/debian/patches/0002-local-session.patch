@@ -1,0 +1,1156 @@
+Description: Scope local cooling sessions separately from password and token access
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Origin: vendor
+---
+--- a/coolercontrold/daemon/src/api/mod.rs
++++ b/coolercontrold/daemon/src/api/mod.rs
+@@ -21,6 +21,7 @@
+ mod hardware_report;
+ mod json;
+ mod last_modified;
++mod local;
+ mod metrics;
+ pub mod modes;
+ mod origin_guard;
+@@ -198,6 +199,7 @@
+         cancel_token.clone(),
+         Duration::from_secs(PASSWD_WATCH_INTERVAL_SECS),
+     ));
++    let local_cache = memory_store.clone();
+     let caching_store = CachingSessionStore::new(memory_store, file_store);
+     let session_layer = SessionManagerLayer::new(caching_store)
+         .with_name(SESSION_COOKIE_NAME)
+@@ -209,6 +211,11 @@
+         .with_expiry(Expiry::OnInactivity(SESSION_COOKIE_EXPIRATION));
+ 
+     let trusted_proxies = Arc::new(peer::TrustedProxies::from_config(&settings.trusted_proxies));
++    if tls_config.is_some() && (ipv4.is_some() || ipv6.is_some()) {
++        let auth = app_state.auth_handle.clone();
++        let stop = cancel_token.clone();
++        crate::sidecar::handle().spawn(move || local::listen(auth, local_cache, rest_port, stop));
++    }
+     let server_config = ApiServerConfig {
+         ipv4,
+         ipv6,
+@@ -1518,7 +1525,16 @@
+             }
+         };
+ 
+-        (status, Json(ErrorResponse { error })).into_response()
++        let challenge = match &self {
++            CCError::InvalidCredentials { msg } if msg == local::EXPIRED => Some("session"),
++            CCError::InsufficientScope { msg } if msg == local::ADMIN => Some("admin"),
++            _ => None,
++        };
++        let mut response = (status, Json(ErrorResponse { error })).into_response();
++        if let Some(value) = challenge {
++            response.headers_mut().insert("x-cc-challenge", value.parse().unwrap());
++        }
++        response
+     }
+ }
+ 
+--- /dev/null
++++ b/coolercontrold/daemon/src/api/local.rs
+@@ -0,0 +1,381 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! Short-lived local grants. Never put these in the persistent web session or token stores.
++use super::{
++    AuthHandle, CCError, Id, MemorySessionStore, Protocol, SessionStore, connection, peer, tls,
++};
++use crate::{auth::admin, paths};
++use anyhow::{Result, ensure};
++use axum::extract::{ConnectInfo, MatchedPath, Request};
++use axum::middleware::Next;
++use axum::response::Response;
++use sha2::{Digest, Sha256};
++use std::net::SocketAddr;
++use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt};
++use std::sync::{Mutex, OnceLock};
++use std::time::{Duration, Instant};
++use subtle::ConstantTimeEq;
++use tokio::io::{AsyncReadExt, AsyncWriteExt};
++use tokio::net::{UnixListener, UnixStream};
++use tokio_util::sync::CancellationToken;
++
++pub const EXPIRED: &str = "Local session unavailable.";
++pub const ADMIN: &str = "Administrator authorization required.";
++pub const HEADER: &str = "x-coolercontrol-local";
++const DIR: &str = "/run/coolercontrol-local";
++const SOCKET: &str = "/run/coolercontrol-local/session";
++static CACHE: OnceLock<MemorySessionStore> = OnceLock::new();
++static GRANTS: Mutex<Vec<Grant>> = Mutex::new(Vec::new());
++
++#[derive(Clone)]
++pub struct Cooling;
++#[derive(Clone)]
++pub struct LocalAdmin;
++
++struct Grant {
++    subject: [u8; 64],
++    digest: [u8; 32],
++    expires: Instant,
++    elevated: Option<Instant>,
++}
++
++pub fn clear() {
++    GRANTS.lock().unwrap().clear();
++}
++
++pub async fn clear_web() {
++    admin::clear_session_files(paths::sessions_dir()).await;
++    if let Some(cache) = CACHE.get() {
++        let _ = SessionStore::delete(cache, &Id::default()).await;
++    }
++}
++
++fn bind() -> Result<UnixListener> {
++    match std::fs::DirBuilder::new().mode(0o700).create(DIR) {
++        Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e.into()),
++        _ => {}
++    }
++    let dir = std::fs::symlink_metadata(DIR)?;
++    ensure!(dir.is_dir() && dir.uid() == 0 && dir.mode() & 0o7777 == 0o700);
++    if let Ok(old) = std::fs::symlink_metadata(SOCKET) {
++        ensure!(old.file_type().is_socket() && old.uid() == 0);
++        std::fs::remove_file(SOCKET)?;
++    }
++    let listener = UnixListener::bind(SOCKET)?;
++    std::fs::set_permissions(SOCKET, std::fs::Permissions::from_mode(0o600))?;
++    Ok(listener)
++}
++
++pub async fn listen(
++    auth: AuthHandle,
++    cache: MemorySessionStore,
++    port: u16,
++    stop: CancellationToken,
++) {
++    let Ok(listener) = bind() else {
++        log::error!("Could not open the local sign-in socket");
++        return;
++    };
++    let _ = CACHE.set(cache);
++    loop {
++        tokio::select! {
++            () = stop.cancelled() => break,
++            client = listener.accept() => {
++                let Ok((stream, _)) = client else { break };
++                // One root helper, a fixed-length request, and no detached work per client.
++                let _ = tokio::time::timeout(Duration::from_secs(4), issue(stream, &auth, port)).await;
++            }
++        }
++    }
++    clear();
++    let _ = std::fs::remove_file(SOCKET);
++}
++
++async fn issue(mut stream: UnixStream, auth: &AuthHandle, port: u16) -> Result<()> {
++    ensure!(stream.peer_cred()?.uid() == 0);
++    let mut request = [0u8; 65];
++    stream.read_exact(&mut request).await?;
++    ensure!(matches!(request[0], 1 | 2) && request[1] != 0);
++    let subject: [u8; 64] = request[1..].try_into()?;
++    let fingerprint =
++        tls::served_fingerprint().ok_or_else(|| anyhow::anyhow!("TLS unavailable"))?;
++    let (generated, changed) = auth.local().await?;
++    if changed {
++        clear_web().await;
++        clear();
++    }
++    let raw = format!(
++        "{}{}",
++        uuid::Uuid::new_v4().simple(),
++        uuid::Uuid::new_v4().simple()
++    );
++    let digest = Sha256::digest(raw.as_bytes()).into();
++    {
++        let now = Instant::now();
++        let mut grants = GRANTS.lock().unwrap();
++        grants.retain(|g| g.expires > now);
++        if request[0] == 2 {
++            let Some(grant) = grants.iter_mut().find(|g| g.subject == subject) else {
++                anyhow::bail!("No matching local session");
++            };
++            // Rotate the ticket on elevation. A previously issued cooling ticket
++            // never acquires administrative powers.
++            grant.digest = digest;
++            grant.elevated = Some(now + Duration::from_secs(30));
++        } else {
++            grants.retain(|g| g.subject != subject);
++            if grants.len() >= 128 {
++                grants.remove(0);
++            }
++            grants.push(Grant {
++                subject,
++                digest,
++                expires: now + Duration::from_secs(900),
++                elevated: None,
++            });
++        }
++    }
++    let packet = format!("{}{port:05}{fingerprint}{raw}", u8::from(generated));
++    stream.write_all(packet.as_bytes()).await?;
++    Ok(())
++}
++
++pub fn denied() -> CCError {
++    CCError::InsufficientScope { msg: ADMIN.into() }
++}
++
++fn invalid() -> CCError {
++    CCError::InvalidCredentials {
++        msg: EXPIRED.into(),
++    }
++}
++
++pub async fn authorize(mut request: Request, next: Next) -> Result<Response, CCError> {
++    let ext = request.extensions();
++    let Some(ConnectInfo(addr)) = ext.get::<ConnectInfo<SocketAddr>>() else {
++        return Err(invalid());
++    };
++    if !peer::is_loopback(addr.ip()) || ext.get::<Protocol>() != Some(&Protocol::Https) {
++        return Err(invalid());
++    }
++    let route = ext.get::<MatchedPath>().ok_or_else(invalid)?.as_str();
++    let allowed = cooling(request.method().as_str(), route);
++    let logout = route == "/logout";
++    let raw = request.headers_mut().remove(HEADER).ok_or_else(invalid)?;
++    let hash: [u8; 32] = Sha256::digest(raw.as_bytes()).into();
++    let elevated = {
++        let now = Instant::now();
++        let mut grants = GRANTS.lock().unwrap();
++        let grant = grants
++            .iter_mut()
++            .find(|g| g.expires > now && bool::from(g.digest.ct_eq(&hash)))
++            .ok_or_else(invalid)?;
++        if logout {
++            grant.expires = now;
++        }
++        grant.elevated.is_some_and(|end| end > now)
++    };
++    if elevated {
++        request.extensions_mut().insert(LocalAdmin);
++    } else if allowed {
++        request.extensions_mut().insert(Cooling);
++    } else {
++        return Err(denied());
++    }
++    connection::promote_connection(request.extensions());
++    Ok(next.run(request).await)
++}
++
++// Only matched router patterns, never raw paths. A new route requires review.
++// Mixed routes receive additional checks after typed deserialization.
++fn cooling(method: &str, route: &str) -> bool {
++    matches!(
++        (method, route),
++        ("GET", "/health")
++            | ("GET", "/logs")
++            | ("POST", "/acknowledge")
++            | ("POST", "/verify-session")
++            | ("POST", "/logout")
++            | ("GET", "/amd-gpu-overdrive")
++            | ("GET", "/devices")
++            | (
++                "GET",
++                "/devices/{device_uid}/channels/{channel_name}/attributes"
++            )
++            | ("GET", "/devices/{device_uid}/settings")
++            | (
++                "PUT",
++                "/devices/{device_uid}/settings/{channel_name}/manual"
++            )
++            | (
++                "PUT",
++                "/devices/{device_uid}/settings/{channel_name}/profile"
++            )
++            | (
++                "PUT",
++                "/devices/{device_uid}/settings/{channel_name}/lighting"
++            )
++            | ("PUT", "/devices/{device_uid}/settings/{channel_name}/pwm")
++            | ("PUT", "/devices/{device_uid}/settings/{channel_name}/reset")
++            | ("POST", "/status")
++            | ("GET", "/status")
++            | ("GET", "/status/{device_uid}")
++            | ("GET", "/status/{device_uid}/channels/{channel_name}")
++            | ("GET", "/stats")
++            | ("DELETE", "/stats")
++            | ("GET", "/profiles")
++            | ("POST", "/profiles")
++            | ("PUT", "/profiles")
++            | ("DELETE", "/profiles/{profile_uid}")
++            | ("POST", "/profiles/order")
++            | ("POST", "/profiles/generate")
++            | ("GET", "/functions")
++            | ("POST", "/functions")
++            | ("PUT", "/functions")
++            | ("DELETE", "/functions/{function_uid}")
++            | ("POST", "/functions/order")
++            | ("GET", "/custom-sensors")
++            | ("POST", "/custom-sensors")
++            | ("PUT", "/custom-sensors")
++            | ("GET", "/custom-sensors/{custom_sensor_id}")
++            | ("DELETE", "/custom-sensors/{custom_sensor_id}")
++            | ("GET", "/power-profiles")
++            | ("PUT", "/power-profiles/modes")
++            | ("GET", "/modes")
++            | ("POST", "/modes")
++            | ("PUT", "/modes")
++            | ("GET", "/modes/{mode_uid}")
++            | ("DELETE", "/modes/{mode_uid}")
++            | ("POST", "/modes/{mode_uid}/duplicate")
++            | ("PUT", "/modes/{mode_uid}/settings")
++            | ("GET", "/modes-active")
++            | ("POST", "/modes-active/{mode_uid}")
++            | ("POST", "/modes/order")
++            | ("GET", "/backups")
++            | ("GET", "/settings")
++            | ("GET", "/settings/devices")
++            | ("GET", "/settings/devices/{device_uid}")
++            | ("GET", "/settings/overrides")
++            | ("PUT", "/settings/devices/{device_uid}/overrides")
++            | (
++                "PUT",
++                "/settings/devices/{device_uid}/channels/{channel_name}/overrides"
++            )
++            | ("GET", "/settings/ui")
++            | ("PUT", "/settings/ui")
++            | ("POST", "/dashboards")
++            | ("GET", "/devices/health")
++            | ("GET", "/alerts")
++            | ("POST" | "PUT", "/alerts")
++            | ("DELETE", "/alerts/{alert_uid}")
++            | ("PUT", "/devices/{device_uid}/settings/{channel_name}/lcd")
++            | ("PATCH", "/settings")
++            | ("PUT", "/settings/devices/{device_uid}")
++            | ("GET", "/calibrations/batch")
++            | ("POST", "/calibrations/batch/start")
++            | ("POST", "/calibrations/batch/cancel")
++            | ("GET", "/calibrations")
++            | (
++                "POST",
++                "/calibrations/{device_uid}/channels/{channel_name}/start"
++            )
++            | (
++                "POST",
++                "/calibrations/{device_uid}/channels/{channel_name}/cancel"
++            )
++            | (
++                "GET",
++                "/calibrations/{device_uid}/channels/{channel_name}/status"
++            )
++            | ("GET", "/calibrations/{device_uid}/channels/{channel_name}")
++            | (
++                "DELETE",
++                "/calibrations/{device_uid}/channels/{channel_name}"
++            )
++            | (
++                "PATCH",
++                "/calibrations/{device_uid}/channels/{channel_name}/overrides"
++            )
++            | (
++                "POST",
++                "/calibrations/{device_uid}/channels/{channel_name}/map"
++            )
++            | ("GET", "/detect")
++            | ("GET", "/hardware-report")
++            | ("GET", "/metrics")
++            | ("GET", "/sse")
++    )
++}
++
++#[test]
++fn cooling_is_a_positive_list() {
++    for (method, path) in [
++        ("POST", "/shutdown"),
++        ("POST", "/set-passwd"),
++        ("GET", "/tokens"),
++        ("POST", "/plugins/{plugin_id}/start"),
++        ("GET", "/plugins"),
++        (
++            "POST",
++            "/devices/{device_uid}/settings/{channel_name}/lcd/images",
++        ),
++        ("POST", "/stress-test/cpu"),
++        ("POST", "/amd-gpu-overdrive"),
++        ("PUT", "/thinkpad-fan-control"),
++        ("POST", "/backups/restore"),
++        ("POST", "/detect"),
++        ("PUT", "/unreviewed"),
++    ] {
++        assert!(!cooling(method, path), "{method} {path}");
++    }
++    assert!(cooling("POST", "/verify-session"));
++    assert!(cooling("PUT", "/settings/ui"));
++    assert!(cooling(
++        "PUT",
++        "/devices/{device_uid}/settings/{channel_name}/manual"
++    ));
++}
++
++#[tokio::test]
++async fn local_requests_need_the_right_ticket_transport_and_scope() {
++    use axum::{Router, body::Body, middleware::from_fn, routing::get};
++    use tower::ServiceExt;
++    let raw = uuid::Uuid::new_v4().to_string();
++    let now = Instant::now();
++    GRANTS.lock().unwrap().push(Grant {
++        subject: [42; 64],
++        digest: Sha256::digest(raw.as_bytes()).into(),
++        expires: now + Duration::from_secs(60),
++        elevated: None,
++    });
++    let app = Router::new()
++        .route("/devices", get(|| async {}))
++        .route("/tokens", get(|| async {}))
++        .layer(from_fn(super::auth::session_auth_middleware))
++        .layer(tower_sessions::SessionManagerLayer::new(
++            MemorySessionStore::new(2),
++        ));
++    for (path, token, proto, ip, expected) in [
++        ("/devices", "wrong", Protocol::Https, "127.0.0.1:1", 401),
++        ("/devices", &raw, Protocol::Http, "127.0.0.1:1", 401),
++        ("/devices", &raw, Protocol::Https, "192.0.2.2:1", 401),
++        ("/devices", &raw, Protocol::Https, "127.0.0.1:1", 200),
++        ("/tokens", &raw, Protocol::Https, "[::1]:1", 403),
++    ] {
++        let req = Request::builder()
++            .uri(path)
++            .header(HEADER, token)
++            .extension(ConnectInfo(ip.parse::<SocketAddr>().unwrap()))
++            .extension(proto)
++            .body(Body::empty())
++            .unwrap();
++        let reply = app.clone().oneshot(req).await.unwrap();
++        assert_eq!(reply.status().as_u16(), expected);
++        if expected == 403 {
++            assert_eq!(reply.headers()["x-cc-challenge"], "admin");
++        }
++        if expected == 401 {
++            assert_eq!(reply.headers()["x-cc-challenge"], "session");
++        }
++    }
++    clear();
++}
+--- a/coolercontrold/daemon/src/api/auth.rs
++++ b/coolercontrold/daemon/src/api/auth.rs
+@@ -304,6 +304,9 @@
+     request: Request,
+     next: Next,
+ ) -> Result<axum::response::Response, CCError> {
++    if request.headers().contains_key(super::local::HEADER) {
++        return super::local::authorize(request, next).await;
++    }
+     let permission = session
+         .get::<Permission>(SESSION_PERMISSIONS)
+         .await
+@@ -376,6 +379,7 @@
+ }
+ 
+ pub async fn set_passwd(
++    NoApi(local): NoApi<Option<Extension<super::local::LocalAdmin>>>,
+     NoApi(auth_header): NoApi<BasicAuth>,
+     NoApi(session): NoApi<Session>,
+     State(AppState { auth_handle, .. }): State<AppState>,
+@@ -386,19 +390,28 @@
+             msg: INVALID_MESSAGE.to_string(),
+         });
+     }
+-    if !auth_handle.match_passwd(body.current_password).await? {
+-        return Err(CCError::InvalidCredentials {
+-            msg: "Current password is incorrect.".to_string(),
+-        });
+-    }
+     if auth_header.password() == admin::DEFAULT_PASS {
+         return Err(CCError::UserError {
+             msg: "The default password cannot be used as a new password.".to_string(),
+         });
+     }
+-    auth_handle
+-        .save_passwd(auth_header.password().to_string())
+-        .await?;
++    if !auth_handle
++        .save_passwd(
++            auth_header.password().to_string(),
++            body.current_password,
++            local.is_some(),
++        )
++        .await?
++    {
++        return Err(CCError::InvalidCredentials {
++            msg: "Current password is incorrect.".to_string(),
++        });
++    }
++    super::local::clear();
++    // A local grant has no tower cookie of its own.
++    if local.is_some() {
++        super::local::clear_web().await;
++    }
+ 
+     // CachingSessionStore::delete() clears every session, in memory and on disk.
+     let _ = session.delete().await;
+--- a/coolercontrold/daemon/src/api/actor/auth.rs
++++ b/coolercontrold/daemon/src/api/actor/auth.rs
+@@ -20,9 +20,14 @@
+ }
+ 
+ enum AuthMessage {
++    Local {
++        respond_to: oneshot::Sender<Result<(bool, bool)>>,
++    },
+     AdminSavePasswd {
+         passwd: String,
+-        respond_to: oneshot::Sender<Result<()>>,
++        current: String,
++        local_admin: bool,
++        respond_to: oneshot::Sender<Result<bool>>,
+     },
+     AdminMatchPasswd {
+         passwd: String,
+@@ -53,8 +58,28 @@
+ 
+     async fn handle_message(&mut self, msg: AuthMessage) {
+         match msg {
+-            AuthMessage::AdminSavePasswd { passwd, respond_to } => {
+-                let _ = respond_to.send(admin::save_passwd(&passwd).await);
++            AuthMessage::Local { respond_to } => {
++                let _ = respond_to.send(admin::prepare_local(paths::passwd_file()).await);
++            }
++            AuthMessage::AdminSavePasswd {
++                passwd,
++                current,
++                local_admin,
++                respond_to,
++            } => {
++                // No other login, password change or first-use initialization can
++                // interleave between the check and the write.
++                let result = async {
++                    if !(local_admin && admin::generated(paths::passwd_file()).await?)
++                        && !admin::match_passwd(&current).await?
++                    {
++                        return Ok(false);
++                    }
++                    admin::save_passwd(&passwd).await?;
++                    Ok(true)
++                }
++                .await;
++                let _ = respond_to.send(result);
+             }
+             AuthMessage::AdminMatchPasswd { passwd, respond_to } => {
+                 let _ = respond_to.send(admin::match_passwd(&passwd).await);
+@@ -83,10 +108,25 @@
+         crate::sidecar::handle().spawn(move || run_api_actor(actor, cancel_token));
+         Self { sender }
+     }
+-    pub async fn save_passwd(&self, passwd: String) -> Result<()> {
++    pub async fn local(&self) -> Result<(bool, bool)> {
++        let (tx, rx) = oneshot::channel();
++        let _ = self
++            .sender
++            .send(AuthMessage::Local { respond_to: tx })
++            .await;
++        rx.await?
++    }
++    pub async fn save_passwd(
++        &self,
++        passwd: String,
++        current: String,
++        local_admin: bool,
++    ) -> Result<bool> {
+         let (tx, rx) = oneshot::channel();
+         let msg = AuthMessage::AdminSavePasswd {
+             passwd,
++            current,
++            local_admin,
+             respond_to: tx,
+         };
+         let _ = self.sender.send(msg).await;
+--- a/coolercontrold/daemon/src/api/custom_sensors.rs
++++ b/coolercontrold/daemon/src/api/custom_sensors.rs
+@@ -46,8 +46,12 @@
+         custom_sensor_handle,
+         ..
+     }): State<AppState>,
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Json(custom_sensor): Json<CustomSensor>,
+ ) -> Result<(), CCError> {
++    if local.is_some() && matches!(&custom_sensor.kind, CustomSensorKind::File { .. }) {
++        return Err(super::local::denied());
++    }
+     validate_custom_sensor(&custom_sensor)?;
+     custom_sensor_handle
+         .create(custom_sensor)
+@@ -60,8 +64,12 @@
+         custom_sensor_handle,
+         ..
+     }): State<AppState>,
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Json(custom_sensor): Json<CustomSensor>,
+ ) -> Result<(), CCError> {
++    if local.is_some() && matches!(&custom_sensor.kind, CustomSensorKind::File { .. }) {
++        return Err(super::local::denied());
++    }
+     validate_custom_sensor(&custom_sensor)?;
+     custom_sensor_handle
+         .update(custom_sensor)
+--- a/coolercontrold/daemon/src/alerts.rs
++++ b/coolercontrold/daemon/src/alerts.rs
+@@ -730,6 +730,13 @@
+         cc_fs::write_string_atomic(&self.logs_file, json)
+             .await
+             .map_err(|err| anyhow!("Writing Alert Logs File - {err}"))
++    }
++
++    pub fn shuts_down(&self, uid: &UID) -> bool {
++        self.alerts
++            .borrow()
++            .get(uid)
++            .is_some_and(|a| a.shutdown_on_activation)
+     }
+ 
+     pub fn get_all(&self) -> (Vec<Alert>, Vec<AlertLog>) {
+--- a/coolercontrold/daemon/src/api/alerts.rs
++++ b/coolercontrold/daemon/src/api/alerts.rs
+@@ -31,32 +31,35 @@
+ 
+ pub async fn create(
+     State(AppState { alert_handle, .. }): State<AppState>,
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Json(alert_dto): Json<AlertDto>,
+ ) -> Result<(), CCError> {
+     validate_alert(&alert_dto)?;
+     alert_handle
+-        .create(Alert::from(alert_dto))
++        .create(Alert::from(alert_dto), local.is_some())
+         .await
+         .map_err(handle_error)
+ }
+ 
+ pub async fn update(
+     State(AppState { alert_handle, .. }): State<AppState>,
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Json(alert_dto): Json<AlertDto>,
+ ) -> Result<(), CCError> {
+     validate_alert(&alert_dto)?;
+     alert_handle
+-        .update(Alert::from(alert_dto))
++        .update(Alert::from(alert_dto), local.is_some())
+         .await
+         .map_err(handle_error)
+ }
+ 
+ pub async fn delete(
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Path(path): Path<AlertPath>,
+     State(AppState { alert_handle, .. }): State<AppState>,
+ ) -> Result<(), CCError> {
+     alert_handle
+-        .delete(path.alert_uid)
++        .delete(path.alert_uid, local.is_some())
+         .await
+         .map_err(handle_error)
+ }
+--- a/coolercontrold/daemon/src/api/actor/alert.rs
++++ b/coolercontrold/daemon/src/api/actor/alert.rs
+@@ -20,14 +20,17 @@
+         respond_to: oneshot::Sender<Result<(Vec<Alert>, Vec<AlertLog>)>>,
+     },
+     Create {
++        limited: bool,
+         alert: Alert,
+         respond_to: oneshot::Sender<Result<()>>,
+     },
+     Update {
++        limited: bool,
+         alert: Alert,
+         respond_to: oneshot::Sender<Result<()>>,
+     },
+     Delete {
++        limited: bool,
+         alert_uid: UID,
+         respond_to: oneshot::Sender<Result<()>>,
+     },
+@@ -60,20 +63,51 @@
+                 let result = self.alert_controller.get_all();
+                 respond_to.send(Ok(result)).unwrap();
+             }
+-            AlertMessage::Create { alert, respond_to } => {
+-                let result = self.alert_controller.create(alert).await;
+-                respond_to.send(result).unwrap();
+-            }
+-            AlertMessage::Update { alert, respond_to } => {
+-                let result = self.alert_controller.update(alert).await;
+-                respond_to.send(result).unwrap();
++            AlertMessage::Create {
++                alert,
++                limited,
++                respond_to,
++            } => {
++                let result = if limited
++                    && !ordinary_alert(
++                        self.alert_controller.shuts_down(&alert.uid),
++                        alert.shutdown_on_activation,
++                    ) {
++                    Err(crate::api::local::denied().into())
++                } else {
++                    self.alert_controller.create(alert).await
++                };
++                let _ = respond_to.send(result);
++            }
++            AlertMessage::Update {
++                alert,
++                limited,
++                respond_to,
++            } => {
++                let result = if limited
++                    && !ordinary_alert(
++                        self.alert_controller.shuts_down(&alert.uid),
++                        alert.shutdown_on_activation,
++                    ) {
++                    Err(crate::api::local::denied().into())
++                } else {
++                    self.alert_controller.update(alert).await
++                };
++                let _ = respond_to.send(result);
+             }
+             AlertMessage::Delete {
++                limited,
+                 alert_uid,
+                 respond_to,
+             } => {
+-                let result = self.alert_controller.delete(alert_uid).await;
+-                respond_to.send(result).unwrap();
++                let result = if limited
++                    && !ordinary_alert(self.alert_controller.shuts_down(&alert_uid), false)
++                {
++                    Err(crate::api::local::denied().into())
++                } else {
++                    self.alert_controller.delete(alert_uid).await
++                };
++                let _ = respond_to.send(result);
+             }
+         }
+     }
+@@ -112,9 +146,10 @@
+         rx.await?
+     }
+ 
+-    pub async fn create(&self, alert: Alert) -> Result<()> {
++    pub async fn create(&self, alert: Alert, limited: bool) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = AlertMessage::Create {
++            limited,
+             alert,
+             respond_to: tx,
+         };
+@@ -122,9 +157,10 @@
+         rx.await?
+     }
+ 
+-    pub async fn update(&self, alert: Alert) -> Result<()> {
++    pub async fn update(&self, alert: Alert, limited: bool) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = AlertMessage::Update {
++            limited,
+             alert,
+             respond_to: tx,
+         };
+@@ -132,9 +168,10 @@
+         rx.await?
+     }
+ 
+-    pub async fn delete(&self, alert_uid: UID) -> Result<()> {
++    pub async fn delete(&self, alert_uid: UID, limited: bool) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = AlertMessage::Delete {
++            limited,
+             alert_uid,
+             respond_to: tx,
+         };
+@@ -172,3 +209,16 @@
+         }
+     }
+ }
++
++// Both checks run in the actor that serializes all three mutations.
++fn ordinary_alert(stored_shutdown: bool, requested_shutdown: bool) -> bool {
++    !stored_shutdown && !requested_shutdown
++}
++
++#[test]
++fn changing_or_removing_a_shutdown_requires_administration() {
++    assert!(ordinary_alert(false, false));
++    assert!(!ordinary_alert(false, true));
++    assert!(!ordinary_alert(true, false));
++    assert!(!ordinary_alert(true, true));
++}
+--- a/coolercontrold/daemon/src/api/devices.rs
++++ b/coolercontrold/daemon/src/api/devices.rs
+@@ -150,8 +150,12 @@
+     Path(path): Path<DeviceChannelPath>,
+     Query(lcd_update_query): Query<LcdUpdateQuery>,
+     State(AppState { device_handle, .. }): State<AppState>,
++    aide::NoApi(local): aide::NoApi<Option<axum::Extension<super::local::Cooling>>>,
+     Json(lcd_settings): Json<LcdSettings>,
+ ) -> Result<(), CCError> {
++    if local.is_some() && !path_free(&lcd_settings) {
++        return Err(super::local::denied());
++    }
+     let log_success = lcd_update_query.log.unwrap_or(true);
+     device_handle
+         .device_setting_lcd(
+@@ -913,3 +917,32 @@
+         assert!(required.contains(&serde_json::json!("brightness")).not());
+     }
+ }
++
++fn path_free(settings: &LcdSettings) -> bool {
++    use crate::setting::LcdModeKind::*;
++    match &settings.mode {
++        None | Temp { .. } | Liquid => true,
++        Image {
++            image_file_processed,
++        } => image_file_processed.is_none(),
++        Carousel { carousel } => carousel.as_ref().is_none_or(|c| c.images_path.is_none()),
++    }
++}
++
++#[test]
++fn local_lcd_checks_both_path_fields() {
++    let allowed = |value| path_free(&serde_json::from_value(value).unwrap());
++    use serde_json::json;
++    assert!(allowed(
++        json!({"mode":"liquid","brightness":65,"orientation":90})
++    ));
++    assert!(allowed(
++        json!({"mode":"carousel","carousel":{"interval":10}})
++    ));
++    assert!(!allowed(
++        json!({"mode":"image","image_file_processed":"file"})
++    ));
++    assert!(!allowed(
++        json!({"mode":"carousel","carousel":{"interval":10,"images_path":"dir"}})
++    ));
++}
+--- a/coolercontrold/daemon/src/api/settings.rs
++++ b/coolercontrold/daemon/src/api/settings.rs
+@@ -36,10 +36,10 @@
+ 
+ pub async fn update_cc(
+     State(AppState { setting_handle, .. }): State<AppState>,
+-    Json(cc_settings_request): Json<CoolerControlSettingsDto>,
++    Save(cc_settings_request, limited): Save<CoolerControlSettingsDto>,
+ ) -> Result<(), CCError> {
+     setting_handle
+-        .update_cc(cc_settings_request)
++        .update_cc(cc_settings_request, limited)
+         .await
+         .map_err(handle_error)
+ }
+@@ -68,10 +68,10 @@
+ pub async fn update_cc_device(
+     Path(path): Path<DevicePath>,
+     State(AppState { setting_handle, .. }): State<AppState>,
+-    Json(cc_device_settings_request): Json<CCDeviceSettingsUpdate>,
++    Save(cc_device_settings_request, limited): Save<CCDeviceSettingsUpdate>,
+ ) -> Result<(), CCError> {
+     setting_handle
+-        .update_cc_device(path.device_uid, cc_device_settings_request)
++        .update_cc_device(path.device_uid, cc_device_settings_request, limited)
+         .await
+         .map_err(handle_error)
+ }
+@@ -541,3 +541,34 @@
+         }
+     }
+ }
++
++// Full forms echo unchanged protected fields. Retain the submitted keys for local saves
++// so serde cannot silently discard an unreviewed field. The actor compares against the
++// current configuration in the same turn that commits the typed update.
++pub struct Save<T>(T, Option<serde_json::Value>);
++
++impl<T: JsonSchema> OperationInput for Save<T> {
++    fn operation_input(ctx: &mut GenContext, op: &mut Operation) {
++        Json::<T>::operation_input(ctx, op);
++    }
++}
++
++impl<S: Send + Sync, T: serde::de::DeserializeOwned> FromRequest<S> for Save<T> {
++    type Rejection = CCError;
++
++    async fn from_request(request: Request, state: &S) -> Result<Self, CCError> {
++        if request
++            .extensions()
++            .get::<super::local::Cooling>()
++            .is_none()
++        {
++            return Ok(Self(Json::<T>::from_request(request, state).await?.0, None));
++        }
++        let Json(body) = Json::<serde_json::Value>::from_request(request, state).await?;
++        if !body.is_object() {
++            return Err(super::local::denied());
++        }
++        let typed = serde_json::from_value(body.clone()).map_err(|_| super::local::denied())?;
++        Ok(Self(typed, Some(body)))
++    }
++}
+--- a/coolercontrold/daemon/src/api/actor/setting.rs
++++ b/coolercontrold/daemon/src/api/actor/setting.rs
+@@ -35,6 +35,7 @@
+         respond_to: oneshot::Sender<Result<CoolerControlSettings>>,
+     },
+     UpdateCC {
++        limited: Option<serde_json::Value>,
+         update: CoolerControlSettingsDto,
+         respond_to: oneshot::Sender<Result<()>>,
+     },
+@@ -50,6 +51,7 @@
+         respond_to: oneshot::Sender<Result<CoolerControlDeviceSettingsDto>>,
+     },
+     UpdateCCDevice {
++        limited: Option<serde_json::Value>,
+         device_uid: DeviceUID,
+         update: CCDeviceSettingsUpdate,
+         respond_to: oneshot::Sender<Result<()>>,
+@@ -213,9 +215,21 @@
+                 let result = self.config.get_settings();
+                 let _ = respond_to.send(result);
+             }
+-            SettingMessage::UpdateCC { update, respond_to } => {
++            SettingMessage::UpdateCC {
++                update,
++                limited,
++                respond_to,
++            } => {
+                 let result = async {
+                     let current_settings = self.config.get_settings()?;
++                    if let Some(body) = limited {
++                        let saved = serde_json::to_value(CoolerControlSettingsDto::from(
++                            current_settings.clone(),
++                        ))?;
++                        if !ordinary_settings(&body, &saved) {
++                            return Err(crate::api::local::denied().into());
++                        }
++                    }
+                     let settings_to_set = update.merge(current_settings);
+                     self.config.set_settings(&settings_to_set);
+                     self.config.save_config_file().await
+@@ -335,6 +349,7 @@
+                 let _ = respond_to.send(result);
+             }
+             SettingMessage::UpdateCCDevice {
++                limited,
+                 device_uid,
+                 update,
+                 respond_to,
+@@ -345,6 +360,11 @@
+                         .get_cc_settings_for_device(&device_uid)?
+                         .unwrap_or_default();
+                     let mut update = update.merged_onto(&current_settings.extensions);
++                    if let Some(body) = limited {
++                        if !ordinary_device(&body, &update, &current_settings) {
++                            return Err(crate::api::local::denied().into());
++                        }
++                    }
+                     // Detection memos: the daemon stamps the last-detected names.
+                     // Client-supplied values are ignored (write-deprecated); user
+                     // names live in overrides.toml.
+@@ -485,9 +505,14 @@
+         rx.await?
+     }
+ 
+-    pub async fn update_cc(&self, update: CoolerControlSettingsDto) -> Result<()> {
++    pub async fn update_cc(
++        &self,
++        update: CoolerControlSettingsDto,
++        limited: Option<serde_json::Value>,
++    ) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = SettingMessage::UpdateCC {
++            limited,
+             update,
+             respond_to: tx,
+         };
+@@ -531,9 +556,11 @@
+         &self,
+         device_uid: DeviceUID,
+         update: CCDeviceSettingsUpdate,
++        limited: Option<serde_json::Value>,
+     ) -> Result<()> {
+         let (tx, rx) = oneshot::channel();
+         let msg = SettingMessage::UpdateCCDevice {
++            limited,
+             device_uid,
+             update,
+             respond_to: tx,
+@@ -1591,3 +1618,85 @@
+         });
+     }
+ }
++
++fn ordinary_settings(body: &serde_json::Value, saved: &serde_json::Value) -> bool {
++    body.as_object().is_some_and(|fields| {
++        fields.iter().all(|(key, value)| {
++            matches!(
++                key.as_str(),
++                "apply_on_boot" | "startup_delay" | "hide_duplicate_devices" | "poll_rate"
++            ) || (saved.get(key) == Some(value)
++                && matches!(
++                    key.as_str(),
++                    "no_init"
++                        | "thinkpad_full_speed"
++                        | "liquidctl_integration"
++                        | "compress"
++                        | "drivetemp_suspend"
++                        | "allow_unencrypted"
++                        | "protocol_header"
++                        | "sensors_auto_detect"
++                        | "device_listener_enabled"
++                        | "sensors_conf_enabled"
++                        | "tls_strict"
++                        | "tls_fingerprint"
++                        | "debug_logging"
++                ))
++        })
++    })
++}
++
++fn ordinary_device(
++    body: &serde_json::Value,
++    update: &CCDeviceSettings,
++    saved: &CCDeviceSettings,
++) -> bool {
++    let only = |v: &serde_json::Value, keys: &[&str]| {
++        v.as_object()
++            .is_some_and(|m| m.keys().all(|k| keys.contains(&k.as_str())))
++    };
++    only(body, &["uid", "name", "disable", "extensions", "channel_settings"])
++        && body.get("extensions").is_none_or(|ext| only(ext, &["direct_access","delay_millis","per_thread_freq"]))
++        && update.extensions.direct_access == saved.extensions.direct_access
++        && update.extensions.delay_millis == saved.extensions.delay_millis
++        && update.extensions.per_thread_freq == saved.extensions.per_thread_freq
++        && body["channel_settings"].as_object().is_some_and(|channels| channels.values().all(|c| {
++            only(c, &["label","disabled","extension"]) && c.get("extension").is_none_or(|ext|
++                ext.is_null() || only(ext, &["auto_hw_curve_enabled"]) || only(ext, &["hw_fan_curve_enabled"]))
++        }))
++        // PUT replaces the channel map. Check omissions as well as additions.
++        && update.channel_settings.keys().chain(saved.channel_settings.keys()).all(|name|
++            update.channel_settings.get(name).and_then(|c| c.extension.as_ref())
++                == saved.channel_settings.get(name).and_then(|c| c.extension.as_ref()))
++}
++
++#[test]
++fn local_settings_check_the_change_and_reject_unknown_keys() {
++    use serde_json::json;
++    let saved = json!({"tls_strict":true});
++    assert!(ordinary_settings(
++        &json!({"tls_strict":true,"poll_rate":2,"apply_on_boot":false}),
++        &saved
++    ));
++    for key in [
++        "tls_strict",
++        "allow_unencrypted",
++        "port",
++        "trusted_proxies",
++        "unknown",
++    ] {
++        assert!(!ordinary_settings(&json!({(key):false}), &saved));
++    }
++    let saved = CCDeviceSettings::default();
++    let mut update = saved.clone();
++    update.disable = true;
++    let body = json!({"disable":true,"channel_settings":{}});
++    assert!(ordinary_device(&body, &update, &saved));
++    assert!(!ordinary_device(
++        &json!({"channel_settings":{},"other":0}),
++        &update,
++        &saved
++    ));
++    update.extensions.direct_access = true;
++    assert!(!ordinary_device(&body, &update, &saved));
++}
+--- a/coolercontrold/daemon/src/auth/admin.rs
++++ b/coolercontrold/daemon/src/auth/admin.rs
+@@ -44,6 +44,9 @@
+ }
+ 
+ async fn verify_stored_hash(passwd: &str, stored_hash: String) -> bool {
++    if stored_hash.starts_with(LOCAL_ONLY) {
++        return false;
++    }
+     if is_legacy_hash(&stored_hash) {
+         let legacy_hash = hash_passwd_sha512(passwd.as_bytes());
+         let input_bytes = legacy_hash.as_bytes();
+@@ -139,6 +142,38 @@
+     Ok(Some(contents.trim().to_owned()))
+ }
+ 
++// The marker and verifier are one private, atomic write. A later ordinary
++// password save removes the marker in the same operation that changes the hash.
++const LOCAL_ONLY: &str = "local-only:";
++
++pub async fn prepare_local(path: &Path) -> Result<(bool, bool)> {
++    if let Some(stored) = read_stored_hash(path).await? {
++        if let Some(hash) = stored.strip_prefix(LOCAL_ONLY) {
++            PasswordHash::new(hash).map_err(|_| anyhow!("Bad local password record"))?;
++            return Ok((true, false));
++        }
++        if !verify_stored_hash(DEFAULT_PASS, stored).await {
++            return Ok((false, false));
++        }
++    }
++    let random = format!(
++        "{}{}",
++        uuid::Uuid::new_v4().simple(),
++        uuid::Uuid::new_v4().simple()
++    );
++    let encoded = format!("{LOCAL_ONLY}{}", hash_password(&random).await?);
++    sidecar_fs::write_private_atomic(path, encoded.into_bytes()).await?;
++    Ok((true, true))
++}
++
++pub async fn generated(path: &Path) -> Result<bool> {
++    let stored = read_stored_hash(path).await?;
++    Ok(stored
++        .as_deref()
++        .and_then(|s| s.strip_prefix(LOCAL_ONLY))
++        .is_some_and(|hash| PasswordHash::new(hash).is_ok()))
++}
++
+ pub async fn save_passwd(password: &str) -> Result<()> {
+     save_passwd_at(paths::passwd_file(), password).await
+ }
+@@ -617,3 +652,29 @@
+         });
+     }
+ }
++
++#[test]
++fn local_initialization_preserves_chosen_and_unreadable_passwords() {
++    sidecar_fs::test_runtime(async {
++        let dir = tempfile::tempdir().unwrap();
++        let path = dir.path().join(".passwd");
++        assert_eq!(prepare_local(&path).await.unwrap(), (true, true));
++        assert!(generated(&path).await.unwrap());
++        assert!(!match_passwd_at(&path, DEFAULT_PASS).await.unwrap());
++        let original = std::fs::read(&path).unwrap();
++        assert_eq!(prepare_local(&path).await.unwrap(), (true, false));
++        assert!(original == std::fs::read(&path).unwrap());
++        let chosen = uuid::Uuid::new_v4().to_string();
++        save_passwd_at(&path, &chosen).await.unwrap();
++        let original = std::fs::read(&path).unwrap();
++        assert_eq!(prepare_local(&path).await.unwrap(), (false, false));
++        assert!(original == std::fs::read(&path).unwrap());
++        assert!(match_passwd_at(&path, &chosen).await.unwrap());
++        save_passwd_at(&path, DEFAULT_PASS).await.unwrap();
++        assert_eq!(prepare_local(&path).await.unwrap(), (true, true));
++        assert!(!match_passwd_at(&path, DEFAULT_PASS).await.unwrap());
++        std::fs::write(&path, [0xff, 0xfe]).unwrap();
++        assert!(prepare_local(&path).await.is_err());
++        assert!(std::fs::read(&path).unwrap() == [0xff, 0xfe]);
++    });
++}

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS: CoolerControl 5.1.2 (the daemon, its interface and the Qt window) built from the release tag's source through the Lean Code
+# Sparky Stereo OS: CoolerControl 5.2.0 (the daemon, its interface and the Qt window) built from the release tag's source through the Lean Code
 # toolkit (release/build-dh-lean.sh), by the route of go-release-packaging.md and npm-vendored-packaging.md: the source package has five upstream
 # tarballs made by make-orig.sh, each checked before it is used,
 #   coolercontrol_V.orig.tar.xz            the tag's tree (tarball SHA-256, commit and git tree id pinned in make-orig.sh)
@@ -19,9 +19,9 @@ CLONE=$(realpath "${2:?clone of the build repository}")
 PACKAGING_COMMIT=$(git -C "$CLONE" rev-parse --verify "${3:-HEAD}^{commit}")
 REPO=${REPO:-/var/tmp/sparky-repo-current}
 IMAGE=${IMAGE:-sparky-lc-migration:20261020}
-UPV=5.1.2
+UPV=5.2.0
 # sha256 of the sorted `sha256sum` list of every file of each tree (make-orig.sh prints them)
-VENDOR_SHA256=c9f84b4034d8eeef7e9672491737b516b6e90f8e13910fcd5d28a83c4c6f4574
+VENDOR_SHA256=8c751e17c66b286a34a8955c008c6728a8777a8ee75ccff728e0b97087c79909
 ROLLUPVENDOR_SHA256=6d38d2ced8ff11cf30d752341d628adc58051ca6668de9abe6fa3ec0ddc67d32
 mkdir -p "$OUT"
 [ -z "$(ls -A "$OUT")" ] || { echo "$OUT is not empty" >&2; exit 1; }

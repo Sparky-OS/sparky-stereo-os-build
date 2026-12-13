@@ -21,3 +21,7 @@ What the package does not do
 
 Who owns a fan or a pump
   A device two programs could open has one owner on this edition (sparky-stereo-hardware): Corsair's hubs and coolers stay OpenLinkHub's, an AMD card's fan is LACT's while LACT is installed, the rest is CoolerControl's. In CoolerControl a person can still disable any device or channel in the interface.
+
+Local sign-in
+  Open CoolerControl on the computer running the packaged daemon. The active local desktop can use the cooling controls without a separate password. Use HTTPS for local sign-in. With HTTP alone or if local sign-in is denied, the window explains why it offers the service password. Other sessions need administrator approval for the local grant. Protected controls such as plugins, stress tests and access tokens also ask the administrator.
+  For connections from another computer, use Access → Change Password in the desktop window. If someone already set a password, enter it when asked. Replacing the initial public password happens automatically during local sign-in. The window keeps the local credential only in memory.

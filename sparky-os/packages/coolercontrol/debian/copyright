@@ -22,7 +22,7 @@ Files: debian/*
 Copyright: 2026 Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 License: GPL-3+
 Comment: Sparky Stereo OS, Daniel Ramos's (Capitain Jack) edition of SparkyLinux (https://sparkylinux.org, by Pawel "pavroo" Pijanowski).
-# Packages that hold no legal file (the licence is the one their package.json or Cargo.toml states): agent-base aide asn1-rs-impl ast_node base-encode base64-simd better_scoped_tls block boolbase bytes-str codespan-reporting dlv from_variant gif-dispose gifski gl_generator gpu-alloc gpu-alloc-types gpu-descriptor gpu-descriptor-types hexf-parse https-proxy-agent include_dir include_dir_macros jni-sys-macros khronos_api malloc_buf naga napi napi-build napi-derive napi-derive-backend napi-sys ndk-sys objc2-core-foundation objc2-io-kit par-core profiling profiling-procmacros pulp-wasm-simd-flag r-efi r-efi-5.3.0 saxes simd_helpers spirv string_enum swc_allocator swc_atoms swc_common swc_compiler_base swc_config swc_config_macro swc_ecma_ast swc_ecma_codegen swc_ecma_codegen_macros swc_ecma_hooks swc_ecma_minifier swc_ecma_parser swc_ecma_transforms_base swc_ecma_transforms_optimization swc_ecma_utils swc_ecma_visit swc_eq_ignore_macros swc_macros_common swc_sourcemap swc_visit tonic-prost tonic-prost-build tower-sessions-core tower-sessions-memory-store vsimd vue-i18n/node_modules/@vue/devtools-api winapi-i686-pc-windows-gnu winapi-x86_64-pc-windows-gnu zune-inflate
+# Packages that hold no legal file (the licence is the one their package.json or Cargo.toml states): agent-base aide asn1-rs-impl ast_node base-encode base64-simd better_scoped_tls block bytes-str codespan-reporting dlv from_variant gif-dispose gifski gl_generator gpu-alloc gpu-alloc-types gpu-descriptor gpu-descriptor-types hexf-parse https-proxy-agent include_dir include_dir_macros jni-sys-macros khronos_api malloc_buf naga napi napi-build napi-derive napi-derive-backend napi-sys ndk-sys objc2-core-foundation objc2-io-kit par-core profiling profiling-procmacros pulp-wasm-simd-flag r-efi r-efi-5.3.0 saxes simd_helpers spirv string_enum swc_allocator swc_atoms swc_common swc_compiler_base swc_config swc_config_macro swc_ecma_ast swc_ecma_codegen swc_ecma_codegen_macros swc_ecma_hooks swc_ecma_minifier swc_ecma_parser swc_ecma_transforms_base swc_ecma_transforms_optimization swc_ecma_utils swc_ecma_visit swc_eq_ignore_macros swc_macros_common swc_sourcemap swc_visit tonic-prost tonic-prost-build tower-sessions-core tower-sessions-memory-store vsimd vue-i18n/node_modules/@vue/devtools-api winapi-i686-pc-windows-gnu winapi-x86_64-pc-windows-gnu zune-inflate
 
 
 Files: coolercontrold/vendor/encoding_rs/*
@@ -212,15 +212,8 @@ Files: coolercontrold/vendor/arrayref/*
   coolercontrold/vendor/av1-grain/*
   coolercontrold/vendor/rav1e/*
   coolercontrold/vendor/v_frame/*
-  coolercontrol-ui/node_modules/css-select/*
-  coolercontrol-ui/node_modules/css-what/*
-  coolercontrol-ui/node_modules/dom-serializer/node_modules/entities/*
-  coolercontrol-ui/node_modules/domelementtype/*
-  coolercontrol-ui/node_modules/domhandler/*
-  coolercontrol-ui/node_modules/domutils/*
   coolercontrol-ui/node_modules/entities/*
   coolercontrol-ui/node_modules/esutils/*
-  coolercontrol-ui/node_modules/nth-check/*
   coolercontrol-ui/node_modules/parse5/node_modules/entities/*
   coolercontrol-ui/node_modules/regjsparser/*
   coolercontrol-ui/node_modules/terser/*
@@ -272,7 +265,6 @@ Files: coolercontrol-ui/node_modules/@isaacs/nonrecursive-glob-match/*
   coolercontrol-ui/node_modules/minipass/*
   coolercontrol-ui/node_modules/path-scurry/*
   coolercontrol-ui/node_modules/path-scurry/node_modules/lru-cache/*
-  coolercontrol-ui/node_modules/sax/*
 Copyright: see the legal files of the packages, installed under /usr/share/doc/coolercontrold/
 License: BlueOak-1.0.0
 Comment: licence field of the package: BlueOak-1.0.0
@@ -283,8 +275,6 @@ License: CC-BY-4.0
 Comment: licence field of the package: CC-BY-4.0
 
 Files: coolercontrold/vendor/hexf-parse/*
-  coolercontrol-ui/node_modules/csso/node_modules/mdn-data/*
-  coolercontrol-ui/node_modules/mdn-data/*
 Copyright: see the legal files of the packages, installed under /usr/share/doc/coolercontrold/
 License: CC0-1.0
 Comment: licence field of the package: CC0-1.0
@@ -305,7 +295,6 @@ Files: coolercontrold/vendor/libloading/*
   rollupvendor/libloading/*
   coolercontrol-ui/node_modules/abbrev/*
   coolercontrol-ui/node_modules/anymatch/*
-  coolercontrol-ui/node_modules/boolbase/*
   coolercontrol-ui/node_modules/cross-spawn/node_modules/isexe/*
   coolercontrol-ui/node_modules/cross-spawn/node_modules/which/*
   coolercontrol-ui/node_modules/d3-array/*
@@ -726,10 +715,7 @@ Files: coolercontrold/vendor/aligned-vec/*
   coolercontrol-ui/node_modules/core-js/*
   coolercontrol-ui/node_modules/core-js-compat/*
   coolercontrol-ui/node_modules/cross-spawn/*
-  coolercontrol-ui/node_modules/css-tree/*
   coolercontrol-ui/node_modules/cssesc/*
-  coolercontrol-ui/node_modules/csso/*
-  coolercontrol-ui/node_modules/csso/node_modules/css-tree/*
   coolercontrol-ui/node_modules/csstype/*
   coolercontrol-ui/node_modules/data-urls/*
   coolercontrol-ui/node_modules/debug/*
@@ -737,7 +723,6 @@ Files: coolercontrold/vendor/aligned-vec/*
   coolercontrol-ui/node_modules/defu/*
   coolercontrol-ui/node_modules/delayed-stream/*
   coolercontrol-ui/node_modules/dlv/*
-  coolercontrol-ui/node_modules/dom-serializer/*
   coolercontrol-ui/node_modules/dunder-proto/*
   coolercontrol-ui/node_modules/editorconfig/*
   coolercontrol-ui/node_modules/es-define-property/*
@@ -869,8 +854,6 @@ Files: coolercontrold/vendor/aligned-vec/*
   coolercontrol-ui/node_modules/sucrase/*
   coolercontrol-ui/node_modules/sucrase/node_modules/commander/*
   coolercontrol-ui/node_modules/supports-preserve-symlinks-flag/*
-  coolercontrol-ui/node_modules/svgo/*
-  coolercontrol-ui/node_modules/svgo/node_modules/commander/*
   coolercontrol-ui/node_modules/systemjs/*
   coolercontrol-ui/node_modules/tabbable/*
   coolercontrol-ui/node_modules/tailwindcss/*
@@ -906,7 +889,6 @@ Files: coolercontrold/vendor/aligned-vec/*
   coolercontrol-ui/node_modules/v-onboarding/*
   coolercontrol-ui/node_modules/vite/*
   coolercontrol-ui/node_modules/vite-plugin-package-version/*
-  coolercontrol-ui/node_modules/vite-svg-loader/*
   coolercontrol-ui/node_modules/vitest/*
   coolercontrol-ui/node_modules/vscode-jsonrpc/*
   coolercontrol-ui/node_modules/vscode-languageserver-protocol/*
@@ -969,12 +951,14 @@ Files: coolercontrold/vendor/aead/*
   coolercontrold/vendor/bumpalo/*
   coolercontrold/vendor/cc/*
   coolercontrold/vendor/cfg-if/*
+  coolercontrold/vendor/chacha20/*
   coolercontrold/vendor/chrono/*
   coolercontrold/vendor/cipher/*
   coolercontrold/vendor/clap/*
   coolercontrold/vendor/clap_builder/*
   coolercontrold/vendor/clap_derive/*
   coolercontrold/vendor/clap_lex/*
+  coolercontrold/vendor/clap_mangen/*
   coolercontrold/vendor/colorchoice/*
   coolercontrold/vendor/compression-codecs/*
   coolercontrold/vendor/compression-core/*
@@ -1106,16 +1090,20 @@ Files: coolercontrold/vendor/aead/*
   coolercontrold/vendor/proc-macro2/*
   coolercontrold/vendor/profiling/*
   coolercontrold/vendor/profiling-procmacros/*
+  coolercontrold/vendor/proptest/*
   coolercontrold/vendor/prost-reflect/*
   coolercontrold/vendor/protox/*
   coolercontrold/vendor/protox-parse/*
   coolercontrold/vendor/quote/*
   coolercontrold/vendor/rand/*
   coolercontrold/vendor/rand-0.8.8/*
+  coolercontrold/vendor/rand-0.9.5/*
   coolercontrold/vendor/rand_chacha/*
   coolercontrold/vendor/rand_chacha-0.3.1/*
   coolercontrold/vendor/rand_core/*
   coolercontrold/vendor/rand_core-0.6.4/*
+  coolercontrold/vendor/rand_core-0.9.5/*
+  coolercontrold/vendor/rand_xorshift/*
   coolercontrold/vendor/rayon/*
   coolercontrold/vendor/rayon-core/*
   coolercontrold/vendor/rcgen/*
@@ -1125,6 +1113,7 @@ Files: coolercontrold/vendor/aead/*
   coolercontrold/vendor/regex-automata/*
   coolercontrold/vendor/regex-syntax/*
   coolercontrold/vendor/renderdoc-sys/*
+  coolercontrold/vendor/roff/*
   coolercontrold/vendor/rustc_version/*
   coolercontrold/vendor/rustls-pki-types/*
   coolercontrold/vendor/rustversion/*
@@ -1168,6 +1157,7 @@ Files: coolercontrold/vendor/aead/*
   coolercontrold/vendor/toml_writer/*
   coolercontrold/vendor/ttf-parser/*
   coolercontrold/vendor/typenum/*
+  coolercontrold/vendor/unarray/*
   coolercontrold/vendor/unicase/*
   coolercontrold/vendor/unicode-width/*
   coolercontrold/vendor/unicode-xid/*

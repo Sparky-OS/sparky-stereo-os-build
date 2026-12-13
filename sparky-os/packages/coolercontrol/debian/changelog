@@ -1,3 +1,35 @@
+coolercontrol (5.2.0-3) unstable; urgency=medium
+
+  * Authorize local sessions asynchronously, release the helper after a
+    minute of inactivity and keep the desktop responsive during prompts.
+  * Use the edition's polkit and bus names. Offer service password sign-in
+    when HTTPS is off or local session approval is denied.
+  * Check typed alert, LCD and settings changes before asking for elevated
+    access. Test ordinary and protected operations separately.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 13 Dec 2026 14:28:08 +0000
+
+coolercontrol (5.2.0-2) unstable; urgency=medium
+
+  * Sign the local Qt window in through polkit and a private daemon socket.
+    Keep remote credentials separate and preserve chosen passwords.
+  * Grant everyday cooling controls to the active local session. Require
+    administrator authorization for access management, service and driver
+    changes, root file selection, plugins, overdrive and stress tests.
+  * Show sign-in failures and remote password guidance in ten languages.
+    Exercise the helper and local session permissions at build time.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 13 Dec 2026 13:32:00 +0000
+
+coolercontrol (5.2.0-1) unstable; urgency=medium
+
+  * Update to upstream 5.2.0 (dbb53ebe). Refresh the Vite 7 patch against
+    the new UI lock, keeping Rollup 4.68.6 and Debian esbuild 0.28.2.
+  * Refresh locked crate and npm licence inventories. Keep the upstream
+    daemon, window and interface behaviour as the comparison build.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 13 Dec 2026 12:40:00 +0000
+
 coolercontrol (5.1.2-2) unstable; urgency=medium
 
   * A copy of CoolerControl made by upstream's makefile (/usr/local, or a coolercontrold.service in /etc/systemd/system) is now told through the problems engine (sparky-stereo-problems), once while the copy is there, in the language of the person and in the ten languages of the edition (debian/problems-lang, built into the journal catalogue; ORDER 108 milestone 14). Before, the notice was one English line in apt's output, which nobody reads who installs through the app center. The line stays for the terminal. The files of the copy are named in the notice and the steps to change over are in README.Debian. Nothing of the copy is touched, as before.
