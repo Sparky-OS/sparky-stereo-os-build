@@ -8,7 +8,10 @@
 #   2. gwenview 4:26.04.0-1+stereo3d13+lc1 from row 746's staged +stereo3d12+lc1 (the stereo view takes the size one view is
 #      shown at), built against 1.25.0
 # The base is the newest accepted generation, row 746's stage (stereo-layer 1.24.1-1+lc1, gwenview +stereo3d12+lc1), not the
-# published round: the link gate compares with those builds, and Gwenview's source is made from that stage's.
+# published round: Gwenview's source is made from that stage's. The link gate compares with the published builds (stereo-layer
+# 1.24.0-1+lc1, gwenview +stereo3d11+lc1, round r1212a): its previous side is qualified against the published snapshot, which
+# holds an older build of the same sources, so a staged predecessor gives "conflicting supplied package: libstereo-av1" (skill
+# stereo-pictures, joining-the-per-file-choice.md). The files and imports are compared with the staged generation apart.
 # Usage: round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE BASE_STAGE [STEP...]
 #   WORK: the round's folder; a step that left its .done file is not run again
 #   PUBLISHED_TREE: the signed published tree (read only), where the build dependencies come from
@@ -59,11 +62,10 @@ collect() { # collect WORK_DIR: the debs of a finished build into the round's re
 	cp --no-preserve=links "$1"/lc/*.deb "$W/new/"
 	index
 }
-previous() { # previous SOURCE: the base generation's +lc1 debs of a source, for the link gate (copied out of row 746's stage)
+previous() { # previous SOURCE: the published +lc1 debs of a source, for the link gate
 	local dir=$W/$1-prev
 	mkdir -p "$dir"
-	cp --no-preserve=links "$BASE/$1"/*+lc1_amd64.deb "$dir/" 2>/dev/null || true
-	cp --no-preserve=links "$BASE/$1"/*+lc1_all.deb "$dir/" 2>/dev/null || true
+	cp "$TREE"/pool/main/"${1:0:1}"/"$1"/*+lc1_amd64.deb "$TREE"/pool/main/"${1:0:1}"/"$1"/*+lc1_all.deb "$dir/" 2>/dev/null || true
 	echo "$dir"
 }
 build() { # build SOURCE SOURCE_DIR [PROFILES]
