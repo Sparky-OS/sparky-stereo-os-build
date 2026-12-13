@@ -62,7 +62,11 @@ docker run --name "$container" --pull=never --ulimit core=1 --cpus 4 --platform 
 	apt-get -qq update --error-on=any
 	date -u >/logs/index-time.txt
 	grep -h "^Date:" /var/lib/apt/lists/*_InRelease >>/logs/index-time.txt
-	apt-get -y --no-install-recommends build-dep "/source/$DSC" >/logs/build-dep.log 2>&1 || { tail -40 /logs/build-dep.log; exit 1; }
+	# the edition builds are pinned first, as on an installed edition: where the base image holds a newer Debian
+	# build (libglib2.0-0t64 on 2026-12-13), apt goes down to the edition build, and the list of those is kept
+	apt-get -y --no-install-recommends --allow-downgrades build-dep "/source/$DSC" >/logs/build-dep.log 2>&1 ||
+		{ tail -40 /logs/build-dep.log; exit 1; }
+	sed -n "/^The following packages will be DOWNGRADED:/,/^[^ ]/p" /logs/build-dep.log >/logs/downgraded.txt
 	dpkg-query -W -f="\${Package}\t\${Version}\t\${Architecture}\n" >/logs/builder-packages.tsv
 	id -u builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder' || status=$?
 [ -z "${SPARKY_CONTAINER_IDS:-}" ] || docker inspect --format '{{.Id}}' "$container" >>"$SPARKY_CONTAINER_IDS"
