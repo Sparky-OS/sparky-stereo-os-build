@@ -80,3 +80,7 @@ The row carries the address of a pinned file list (stereo/vendor/NAME.json: the 
 The action fetches the licence first and shows it, then every different file from the maker (the Unity player that the maker's tree holds twice is fetched once), checks each file against the list, installs the tools the entry declares, and only then puts the folder in place at once, with a link and a menu entry.
 A wrong SHA-256, no network, an old glibc, a folder that is not ours, a damaged list and a missing Bluetooth adapter are each said in the person's language, and nothing is installed after a failure; nothing is accepted for the person: the maker's licence is MIT.
 The maker's own updater stays in its files and is not run by the entry; a newer version arrives by a newer pin.
+
+Codex CLI (OpenAI) and Claude Code (Anthropic) are entries of the kind "maker" on Accessories, Chatbot: tools whose makers release often and which update themselves.
+Nothing of either is pinned in this package (no version, size or checksum; nothing refreshes one): when the person asks, the entry reads the maker's current release, says its size, fetches it as that person, verifies it against what the maker signs at that moment (OpenAI's Sigstore bundle; Anthropic's OpenPGP-signed manifest) and places it in that person's home where the maker's own installer puts it, so that `codex update` and `claude update` keep it current; the verifier (cosign, gpgv) comes with the entry.
+The card shows the version as the tool answers it, and Uninstall, which leaves the person's settings and sign-in.
