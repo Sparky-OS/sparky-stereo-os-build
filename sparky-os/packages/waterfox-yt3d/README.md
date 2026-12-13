@@ -102,3 +102,17 @@ that clears the canvas's depth after its scene read before that clear; draws wit
 (perspective, before the scene) or 2D items (orthographic); the right eye's first frame with its depth.
 Patch 0035 carries the 3D Canvas menu's flat sentences in the nine other languages, 0036 records the engine revision and the
 version, `changelog21.top` the entry; the staged +stereo3d20 and +stereo3d19 entries stay in the chain with their dates.
+
+## Browser +stereo3d22
+
+Use the same published +stereo3d18 inputs as for +stereo3d21; the series is the same up to 0036.
+Patch 0037 (Gecko 4c092853d7 on 190dbff1af, branch order1207 of Sparky-OS/waterfox) is the still-frame rule of row 1207,
+continuation 3: a frame left on screen with the fit of an earlier frame gets, once, the signal a real change of its window
+gives (a resize event at the page's window, its size unchanged), unless the page draws by itself or the person interacts with
+it; the answers are looked at between frames on the context's own timer; with no new picture and an end outside the person's
+limits it is presented again with the left eye's picture in both eyes until the page draws (the swap chain's front buffer, no
+copy held); the fit is made for the kind of camera that drew most of the read frame's scene into its target, and the other kind draws with the views together until a frame it draws most of is read.
+Patch 0038 carries the 3D Canvas menu's sentence for that flat canvas in the nine other languages (the reason as the
+item's label, the whole sentence as its tooltip), 0039 records the engine
+revision and the version, `changelog22.top` the entry; the staged +stereo3d21, +stereo3d20 and +stereo3d19 entries stay in the
+chain with their dates.
