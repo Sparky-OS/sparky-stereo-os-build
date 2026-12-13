@@ -50,7 +50,9 @@ case "$COMPONENT" in
         patches=("$recipe"/weather-invalid-forecast-c1f8b62c.patch "$recipe"/weather-failed-forecast-timeout.patch
                  "$recipe"/weather-places-near-a-position.patch "$recipe"/weather-place-from-location.patch
                  /toolkit/translations/kdeplasma-addons-weather-location.po.patch)
-        restore=(--build-depends-at-end --edition-entry)
+        # the published +stereo3d3+lc1 has the lc1 build dependencies first and a Lean Code entry of its own over +stereo3d3:
+        # plain-from-lc.py's default form
+        restore=()
         ;;
     stereo-layer)
         mkdir source
