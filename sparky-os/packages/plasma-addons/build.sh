@@ -7,15 +7,20 @@ dir=$(cd "$(dirname "$0")" && pwd)
 toolkit=$(realpath "$dir/../..")
 export PYTHONPATH="$toolkit" DEBEMAIL=Capitain_Jack@yahoo.com DEBFULLNAME='Daniel Ramos (Capitain Jack)'
 export DEB_BUILD_OPTIONS=parallel=4 XZ_DEFAULTS=-T1 DPKG_DEB_THREADS_MAX=1
-case "$name" in
-    plasma-widget-panel-colorizer|plasma-widget-radioglobe) ;;
-    *) echo "Unsupported package $name" >&2; exit 2 ;;
-esac
+. "$dir/release.sh"
 version=$(dpkg-parsechangelog -l "$dir/$name/debian/changelog" -S Version)
+[[ ${version%-*} == "${tag#v}" ]] || { echo "Expected upstream $tag" >&2; exit 1; }
+orig="${name}_${tag#v}.orig.tar.xz"
+verify_archive() {
+    local actual
+    actual=$(xz -dc -- "$orig" | sha256sum)
+    [[ ${actual%% *} == "$digest" ]] || { echo "Wrong archive for $tag" >&2; exit 1; }
+}
 case "$step" in
     source)
+        verify_archive
         mkdir source
-        tar -xf "${name}_${version%-*}.orig.tar.xz" -C source
+        tar -xf "$orig" -C source
         cp -r "$dir/$name/debian" source/
         options=()
         if [[ $name == plasma-widget-panel-colorizer ]]; then
@@ -25,9 +30,10 @@ case "$step" in
         python3 -m lean.debian_prepare source "$version+lc1" --toolkit "$toolkit" "${options[@]}"
         python3 "$toolkit/repo/reproducible.py" normalize-tree "${SOURCE_DATE_EPOCH:?}" source
         (cd source && dpkg-buildpackage -S -us -uc -d)
-        dpkg-source -x "${name}_${version}+lc1.dsc" build
         ;;
     binary)
+        verify_archive
+        dpkg-source -x "${name}_${version}+lc1.dsc" build
         (cd build && dpkg-buildpackage -b -us -uc -j4)
         python3 -m lean.release check-debs ./*+lc1_*.deb
         ;;
