@@ -1,0 +1,9 @@
+A picture without a mark given "Side by side" or "Top and bottom" in "3D
+Input Format" (a 3D television's or a game's capture, each eye squeezed to
+half the frame) is shown with each view at its right shape (row 747):
+before, two narrow eyes, or two flat ones. The view takes the size the
+stereo layer gives one view (1.25.0: half size views by its guess or the
+person's "Half size views" and "Full size views" in the same menu); the
+eyes are handed over as they are and the compositor makes the one resize.
+Drawn flat, and in "Left eye only" and "Right eye only", the view is shown
+at that size too (Build-Depends libstereo-layer-dev (>= 1.25.0)).
