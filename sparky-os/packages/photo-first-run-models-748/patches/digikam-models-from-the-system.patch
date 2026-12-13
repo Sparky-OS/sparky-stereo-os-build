@@ -1,0 +1,350 @@
+Description: take the model files from the system and stop asking for them at start (row 748)
+ The edition installs digiKam's model files with four packages (digikam-models-faces, -aesthetics, -aitools and
+ -autotags) that download them from KDE while they are installed, so digiKam and Showfoto no longer open the download
+ dialog at every start of an account. Each model file is looked up first in the account's own folder (facesEnginePath,
+ as before, so a person's own filled folder still wins) and then in the system's data folders (digikam/facesengine
+ through QStandardPaths), so an account that was asked before finds the system's files without doing anything. A
+ feature used without its files says once per session which package brings them (FilesDownloader::notifyMissingFiles,
+ called where a model is loaded). Settings' "Open Download Dialog..." stays; its list counts EfficientNet B7 once (it
+ was listed for two usages, so the dialog said 11 files and 1.2 GiB for 10 files and 976,934,014 bytes), and its text
+ no longer says it will ask again at the next start.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-12
+---
+--- a/core/app/main/main.cpp
++++ b/core/app/main/main.cpp
+@@ -485,17 +485,10 @@ MAIN_EXPORT int MAIN_FN(int argc, char**
+     digikam->restoreSession();
+     digikam->show();
+ 
+-    if (system.enableAIAutoTools || system.enableFaceEngine || system.enableAesthetic || system.enableAutoTags)
+-    {
+-        QPointer<FilesDownloader> floader = new FilesDownloader(digikam);
+-
+-        if (!floader->checkDownloadFiles())
+-        {
+-            floader->startDownload();
+-        }
+-
+-        delete floader;
+-    }
++    // Sparky Stereo OS (queue row 748): the model files come from the edition's packages (digikam-models-faces,
++    // -aesthetics, -aitools and -autotags), downloaded from KDE while they are installed, so the program does not ask
++    // for them at start. A feature used without its files says which package brings them (FilesDownloader::
++    // notifyMissingFiles()); the settings' "Open Download Dialog..." stays.
+ 
+     if      (parser.isSet(QLatin1String("download-from")))
+     {
+--- a/core/libs/dnnmodelmanager/dnnmodelbase.cpp
++++ b/core/libs/dnnmodelmanager/dnnmodelbase.cpp
+@@ -49,7 +49,17 @@ bool DNNModelBase::checkFilename() const
+ {
+     QFileInfo fileInfo(getModelPath());
+ 
+-    return (fileInfo.exists() && (fileInfo.size() == info.fileSize));
++    if (fileInfo.exists() && (fileInfo.size() == info.fileSize))
++    {
++        return true;
++    }
++
++    if (!info.usage.isEmpty())
++    {
++        FilesDownloader::notifyMissingFiles(info.usage.first());
++    }
++
++    return false;
+ }
+ 
+ const QString DNNModelBase::getModelPath() const
+@@ -59,9 +69,7 @@ const QString DNNModelBase::getModelPath
+ 
+     if (!appPath.isEmpty())
+     {
+-        QString modelPath = appPath + QLatin1Char('/') + info.fileName;
+-
+-        return modelPath;
++        return system.getFacesEngineFile(info.fileName);
+     }
+ 
+     qCCritical(DIGIKAM_DNNMODELMNGR_LOG) << "Cannot find DNN models path";
+--- a/core/libs/imgqsort/detectors/aesthetic_detector.cpp
++++ b/core/libs/imgqsort/detectors/aesthetic_detector.cpp
+@@ -24,6 +24,7 @@
+ 
+ #include "digikam_debug.h"
+ #include "systemsettings.h"
++#include "filesdownloader.h"
+ 
+ namespace Digikam
+ {
+@@ -138,10 +139,9 @@ bool AestheticDetector::s_loadModel()
+         }
+ 
+         SystemSettings system(QLatin1String("digikam"));
+-        QString appPath = system.getFacesEnginePath();
+ 
+         QString model   = QLatin1String("weights_inceptionv3_299.pb");
+-        QString nnmodel = appPath + QLatin1Char('/') + model;
++        QString nnmodel = system.getFacesEngineFile(model);
+ 
+         if (QFileInfo::exists(nnmodel))
+         {
+@@ -172,6 +172,8 @@ bool AestheticDetector::s_loadModel()
+             qCCritical(DIGIKAM_DETECTOR_LOG) << "Cannot found Aesthetic DNN model" << nnmodel;
+             qCCritical(DIGIKAM_DETECTOR_LOG) << "Aesthetic detection feature cannot be used!";
+ 
++            FilesDownloader::notifyMissingFiles(DNNModelUsage::DNNUsageAesthetics);
++
+             return false;
+         }
+     }
+--- a/core/showfoto/main/main.cpp
++++ b/core/showfoto/main/main.cpp
+@@ -300,17 +300,10 @@ MAIN_EXPORT int MAIN_FN(int argc, char**
+ 
+     w->show();
+ 
+-    if (system.enableAIAutoTools || system.enableFaceEngine || system.enableAesthetic || system.enableAutoTags)
+-    {
+-        QPointer<FilesDownloader> floader = new FilesDownloader(w);
+-
+-        if (!floader->checkDownloadFiles())
+-        {
+-            floader->startDownload();
+-        }
+-
+-        delete floader;
+-    }
++    // Sparky Stereo OS (queue row 748): the model files come from the edition's packages (digikam-models-faces,
++    // -aesthetics, -aitools and -autotags), downloaded from KDE while they are installed, so the program does not ask
++    // for them at start. A feature used without its files says which package brings them (FilesDownloader::
++    // notifyMissingFiles()); the settings' "Open Download Dialog..." stays.
+ 
+     int ret = app.exec();
+ 
+--- a/core/utilities/setup/downloader/filesdownloader.h
++++ b/core/utilities/setup/downloader/filesdownloader.h
+@@ -23,6 +23,7 @@
+ 
+ #include "digikam_export.h"
+ #include "downloadinfo.h"
++#include "dnnmodeldefinitions.h"
+ 
+ class QNetworkReply;
+ 
+@@ -43,6 +44,12 @@ public:
+ 
+     static QString getFacesEnginePath();
+ 
++    /**
++     * Says once per run of the program, from any thread, that the files of the feature behind this usage are not
++     * installed and which of the edition's packages brings them.
++     */
++    static void notifyMissingFiles(DNNModelUsage usage);
++
+ private:
+ 
+     void download();
+--- a/core/utilities/setup/downloader/filesdownloader_helpers.cpp
++++ b/core/utilities/setup/downloader/filesdownloader_helpers.cpp
+@@ -26,9 +26,11 @@ bool FilesDownloader::checkDownloadFiles
+         return false;
+     }
+ 
++    const SystemSettings system(QLatin1String("digikam"));
++
+     for (const DownloadInfo& info : std::as_const(d->files))
+     {
+-        QFileInfo fileInfo(path + QLatin1Char('/') + info.name);
++        QFileInfo fileInfo(system.getFacesEngineFile(info.name));
+ 
+         if (!fileInfo.exists() || (fileInfo.size() != info.size))
+         {
+@@ -213,8 +215,7 @@ void FilesDownloader::printDownloadInfo(
+ 
+ bool FilesDownloader::downloadExists(const DownloadInfo& info) const
+ {
+-    QString path = getFacesEnginePath() +
+-                   QString::fromLatin1("/%1").arg(info.name);
++    const QString path = SystemSettings(QLatin1String("digikam")).getFacesEngineFile(info.name);
+ 
+     return (!path.isEmpty() && (QFileInfo(path).size() == info.size));
+ }
+@@ -253,6 +254,103 @@ void FilesDownloader::createDownloadInfo
+         d->files << DNNModelManager::instance()->getDownloadInformation(DNNModelUsage::DNNUsageObjectDetection);
+         d->files << DNNModelManager::instance()->getDownloadInformation(DNNModelUsage::DNNUsageImageClassification);
+     }
++
++    // A model listed for two uses (EfficientNet B7: object detection and image classification) is one file: count
++    // and download it once.
++
++    QStringList names;
++    QList<DownloadInfo> files;
++
++    for (const DownloadInfo& info : std::as_const(d->files))
++    {
++        if (!names.contains(info.name))
++        {
++            names << info.name;
++            files << info;
++        }
++    }
++
++    d->files = files;
++}
++
++void FilesDownloader::notifyMissingFiles(DNNModelUsage usage)
++{
++    // Sparky Stereo OS (queue row 748): the edition's package of each feature, named as the package archive names it.
++
++    QString package;
++    int     feature = 0;
++
++    switch (usage)
++    {
++        case DNNModelUsage::DNNUsageFaceDetection:
++        case DNNModelUsage::DNNUsageFaceRecognition:
++        case DNNModelUsage::DNNUsageRedeyeDetection:
++        {
++            package = QLatin1String("digikam-models-faces");
++            feature = 0;
++            break;
++        }
++
++        case DNNModelUsage::DNNUsageAesthetics:
++        {
++            package = QLatin1String("digikam-models-aesthetics");
++            feature = 1;
++            break;
++        }
++
++        case DNNModelUsage::DNNUsageAutoRotate:
++        {
++            package = QLatin1String("digikam-models-aitools");
++            feature = 2;
++            break;
++        }
++
++        default:
++        {
++            package = QLatin1String("digikam-models-autotags");
++            feature = 3;
++            break;
++        }
++    }
++
++    static QMutex     mutex;
++    static QSet<int>  told;
++
++    {
++        QMutexLocker locker(&mutex);
++
++        if (told.contains(feature))
++        {
++            return;
++        }
++
++        told << feature;
++    }
++
++    qCWarning(DIGIKAM_GENERAL_LOG) << "The model files of" << package << "are not installed";
++
++    QMetaObject::invokeMethod(qApp, [feature, package]()
++        {
++            const QString name = (feature == 0) ? i18nc("@info: a feature of digiKam", "Face Management")
++                               : (feature == 1) ? i18nc("@info: a feature of digiKam", "Aesthetic Detection")
++                               : (feature == 2) ? i18nc("@info: a feature of digiKam", "AI Auto-Tools")
++                                                : i18nc("@info: a feature of digiKam", "AutoTags Assignment");
++
++            QMessageBox* const box = new QMessageBox(QMessageBox::Information,
++                                                     i18nc("@title:window", "Model Files Not Installed"),
++                                                     i18nc("%1: a feature, %2: a package name",
++                                                           "<p>The feature “%1” needs model files that are not installed on this computer.</p>"
++                                                           "<p>They come with the package <b>%2</b>, which downloads them from KDE "
++                                                           "while it is installed: install it with Stereo APTus or apt. If it is "
++                                                           "installed, its download did not finish: the problem it reported has a "
++                                                           "Repair button.</p>",
++                                                           name, package),
++                                                     QMessageBox::Ok,
++                                                     qApp->activeWindow());
++            box->setAttribute(Qt::WA_DeleteOnClose);
++            box->show();
++        },
++        Qt::QueuedConnection);
+ }
+ 
+ void FilesDownloader::deleteUnusedFiles() const
+--- a/core/utilities/setup/downloader/filesdownloader_p.h
++++ b/core/utilities/setup/downloader/filesdownloader_p.h
+@@ -19,6 +19,9 @@
+ // Qt includes
+ 
+ #include <QDir>
++#include <QSet>
++#include <QMutex>
++#include <QMutexLocker>
+ #include <QUrl>
+ #include <QLabel>
+ #include <QTimer>
+--- a/core/utilities/setup/downloader/filesdownloader_slots.cpp
++++ b/core/utilities/setup/downloader/filesdownloader_slots.cpp
+@@ -258,9 +258,10 @@ void FilesDownloader::slotUpdateDownload
+                                "and automatic tag assignment. You have the option to select the specific features you want to "
+                                "enable.</p><p><b>Note:</b> The red-eye removal tool requires face management model files.</p>"));
+ 
++    // Sparky Stereo OS (queue row 748): digiKam does not ask again at its next start, so that sentence is left out.
++
+     d->loadLabel->setText(i18n("<p>Some required files are missing. Click “Download” to start installing the necessary model files. "
+-                               "If you close this dialog you will be prompted again the next time you launch digiKam. The "
+-                               "selected features will not function without these files.</p>"
++                               "The selected features will not function without these files.</p>"
+                                "<p><b>You must restart digiKam after successfully downloading the files.</b></p>"));
+     if (size > 0)
+     {
+--- a/core/utilities/setup/misc/systemsettings.cpp
++++ b/core/utilities/setup/misc/systemsettings.cpp
+@@ -17,6 +17,7 @@
+ // Qt includes
+ 
+ #include <QSettings>
++#include <QFileInfo>
+ #include <QStandardPaths>
+ #include <QNetworkProxy>
+ 
+@@ -248,4 +249,19 @@ QString SystemSettings::getFacesEnginePa
+     return facesEnginePath;
+ }
+ 
++QString SystemSettings::getFacesEngineFile(const QString& fileName) const
++{
++    const QString own = getFacesEnginePath() + QLatin1Char('/') + fileName;
++
++    if (QFileInfo::exists(own))
++    {
++        return own;
++    }
++
++    const QString shared = QStandardPaths::locate(QStandardPaths::GenericDataLocation,
++                                                  QLatin1String("digikam/facesengine/") + fileName);
++
++    return (shared.isEmpty() ? own : shared);
++}
++
+ } // namespace Digikam
+--- a/core/utilities/setup/misc/systemsettings.h
++++ b/core/utilities/setup/misc/systemsettings.h
+@@ -49,6 +49,13 @@ public:
+     void    applyProxySettings();
+     QString getFacesEnginePath() const;
+ 
++    /**
++     * The path of one model file: in the face engine folder above when it is there (the person's own download),
++     * else in the first data folder that has it ($XDG_DATA_DIRS/digikam/facesengine, where the edition's model
++     * packages place their files), else in the folder above.
++     */
++    QString getFacesEngineFile(const QString& fileName) const;
++
+ public:
+ 
+ #if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))

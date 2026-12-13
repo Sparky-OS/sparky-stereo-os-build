@@ -1,4 +1,22 @@
 -------------------------------------------------------------------------------
+  Version 20261212.748.1~sparky9~0 (2026-12-12)
+-------------------------------------------------------------------------------
+  * The install-time download declaration gains Sparky-Install-Download-Metered
+    (queue row 748): "hold" for a package that downloads nothing while the
+    connection is metered and keeps a problem whose Repair downloads it
+    (digiKam's model packages); "download", the default and what every
+    package without the field does, is today's behaviour. On a metered
+    connection apt's notice and Stereo APTus list a package that holds under
+    its own sentence, and when every listed package holds the closing
+    sentence says nothing is downloaded during the installation, instead of
+    promising a download at set-up. Stereo APTus' entry action builds its
+    list without the field, so the reader takes it from the declarations it
+    read. Two new sentences in the ten languages. FlightGear's data, the
+    core fonts and the model profiles keep their sentences and behaviour.
+    The test counts ten language files (es was the tenth). Everything of
+    20261212.1~sparky9~0 is carried unchanged.
+
+-------------------------------------------------------------------------------
   Version 20261212.1~sparky9~0 (2026-12-12)
 -------------------------------------------------------------------------------
   * The pins over the round after r1211a (queue row 1178): DreamChess and

@@ -1,0 +1,97 @@
+#!/usr/bin/python3
+# Created by Daniel Ramos (Capitain Jack) 2026/12/12
+# Copyright 2026 under the GNU GPL3 License
+"""Installs the edition's default downloads into the target, saying their size while they download (queue row 748).
+
+The packages' own setup downloads their files, and holds them on a metered connection with a kept problem and a Repair;
+the target has no system bus of its own, so the live system's bus is bound into it for this one installation, and the
+packages read NetworkManager as the person's installed system will. When the packages themselves cannot be installed
+(no network, no repository, no declaration) the person is told, with the command that installs them; a later full
+upgrade does not bring them on such a machine, since its desktop meta already recommends them (measured, row 748)."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+sys.path.insert(0, '/usr/lib/sparky-stereo-apt')
+import sparky_install_downloads as downloads
+
+root, listing = Path(sys.argv[1]), Path(sys.argv[2])
+packages = [line.strip() for line in listing.read_text().splitlines() if line.strip() and not line.startswith('#')]
+title = os.environ['INSTALL_DOWNLOADS_TITLE']
+# INSTALL_DOWNLOADS_NO_WINDOW=1: the same steps with the text on standard output only (a text installation, the rig)
+gui = os.environ.get('INSTALL_DOWNLOADS_NO_WINDOW') != '1'
+if gui:
+    from PyQt6.QtWidgets import QApplication, QMessageBox, QProgressDialog
+    app = QApplication(sys.argv)
+
+
+def run(cmd, env=None):
+    print('install-downloads: ' + ' '.join(str(c) for c in cmd), flush=True)
+    done = subprocess.run([str(c) for c in cmd], text=True, capture_output=True, env=env)
+    sys.stdout.write(done.stdout)
+    sys.stderr.write(done.stderr)
+    if done.returncode:
+        raise RuntimeError('%s: exit %d' % (' '.join(str(c) for c in cmd[:4]), done.returncode))
+    return done.stdout
+
+
+def say(text):
+    print('install-downloads: ' + text.replace('\n', ' '), flush=True)
+    if gui:
+        box = QMessageBox(QMessageBox.Icon.Information, title, text)
+        box.exec()
+
+
+def main():
+    state = downloads.metered()
+    print('install-downloads: metered=%s (%s)' % state, flush=True)
+    bus, bound, busy = root / 'run/dbus', False, None
+    env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
+    try:
+        run(['chroot', root, 'apt-get', '--error-on=any', '-o', 'Acquire::Retries=0', 'update'])
+        total = 0
+        for package in packages:
+            record = run(['chroot', root, 'apt-cache', 'show', '--no-all-versions', package])
+            fields = dict(line.split(': ', 1) for line in record.splitlines() if ': ' in line and not line.startswith(' '))
+            declared = downloads.declaration(fields)
+            if declared is None:
+                raise ValueError(package + ': the edition download declaration is missing')
+            total += declared['size']
+        text = os.environ['INSTALL_DOWNLOADS_BUSY'] % downloads.human(total)
+        print('install-downloads: ' + text, flush=True)
+        if gui:
+            busy = QProgressDialog(text, '', 0, 0)
+            busy.setCancelButton(None)
+            busy.setWindowTitle(title)
+            busy.setMinimumDuration(0)
+            busy.show()
+            app.processEvents()
+        # Calamares mounts a tmpfs on the target's /run (its mount module), so the live system's bus is bound into it,
+        # unless the target already sees one
+        if Path('/run/dbus/system_bus_socket').exists() and not (bus / 'system_bus_socket').exists():
+            bus.mkdir(parents=True, exist_ok=True)
+            run(['mount', '--bind', '/run/dbus', bus])
+            bound = True
+        run(['chroot', root, 'apt-get', '-y', '-o', 'Dpkg::Use-Pty=0', 'install', *packages], env=env)
+    except (KeyError, RuntimeError, ValueError) as error:
+        print('install-downloads: outcome=unavailable (%s)' % error, flush=True)
+        if busy:
+            busy.close()
+        say(os.environ['INSTALL_DOWNLOADS_UNAVAILABLE'] + '\nsudo apt install ' + ' '.join(packages))
+        return 0
+    finally:
+        if bound:
+            subprocess.run(['umount', str(bus)])
+    if busy:
+        busy.close()
+    if state[0] == 'yes':
+        # the packages held their downloads and each keeps a problem with a Repair; said here, where the person is
+        print('install-downloads: outcome=held', flush=True)
+        say(os.environ['INSTALL_DOWNLOADS_HELD'] % downloads.human(total))
+        return 0
+    print('install-downloads: outcome=installed (a package whose download failed keeps a problem of its own with a Repair)',
+          flush=True)
+    return 0
+
+
+sys.exit(main())

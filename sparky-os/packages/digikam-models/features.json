@@ -1,0 +1,65 @@
+{
+ "comment": "digiKam's model files by feature, as digiKam 9.1.0 lists them in core/data/dnnmodels/dnnmodels.conf (FileName, DownloadPath, FileSize, SHA256), fetched from KDE's CDN, the address digiKam's own Try Again uses (cdn.files.kde.org). tests/check-features.py checks every value against digiKam's dnnmodels.conf (run at every new digiKam version). Queue row 748.",
+ "version": "9.1.0.1",
+ "base": "https://cdn.files.kde.org/digikam/",
+ "root": "/var/lib/digikam/models",
+ "features": [
+  {
+   "package": "digikam-models-faces",
+   "title": "digiKam face management models",
+   "summary": "face detection and recognition models for digiKam and Showfoto",
+   "use": "digiKam's face detection and recognition (People, Scan collection for faces, the face engine of Maintenance) and Showfoto's and the image editor's red-eye removal",
+   "files": [
+    {"file": "face_detection_yunet_2023mar.onnx", "path": "facesengine/yunet/", "bytes": 232589, "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"},
+    {"file": "face_recognition_sface_2021dec.onnx", "path": "facesengine/dnnface/", "bytes": 38696353, "sha256": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"},
+    {"file": "dnntestimage.jpeg", "path": "facesengine/", "bytes": 52913, "sha256": "158c039c7ae795340eea959bedde4a5d263a8add9e5bebca10b4a45bb7073a2b"}
+   ],
+   "licences": [
+    {"name": "YuNet: MIT License, Copyright (c) 2020 Shiqi Yu", "url": "https://github.com/opencv/opencv_zoo/blob/main/models/face_detection_yunet/LICENSE", "text": "MIT-YuNet.txt"},
+    {"name": "SFace: Apache License 2.0 (OpenCV Zoo: \"All files in this directory are licensed under Apache 2.0 License\"; SFace by Yaoyao Zhong, ONNX conversion by Chengrui Wang)", "url": "https://github.com/opencv/opencv_zoo/blob/main/models/face_recognition_sface/README.md", "text": "Apache-2.0-SFace.txt"}
+   ]
+  },
+  {
+   "package": "digikam-models-aesthetics",
+   "title": "digiKam aesthetic detection model",
+   "summary": "aesthetic detection model for digiKam's image quality sorting",
+   "use": "the aesthetic detection of digiKam's Image Quality Sorter",
+   "files": [
+    {"file": "weights_inceptionv3_299.pb", "path": "aestheticdetector/", "bytes": 88007527, "sha256": "8923e3daff71c07533b9023ef32c69d8c058d1e0931d76d8b81241a201138538"}
+   ],
+   "licences": [
+    {"name": "BSD 3-Clause License (KDE's aestheticdetector/README: \"Taken from: https://pytorch.org/vision/stable/models/generated/torchvision.models.inception_v3.html Licensing : BSD-3\"; torchvision, Copyright (c) Soumith Chintala 2016)", "url": "https://github.com/pytorch/vision/blob/main/LICENSE", "text": "BSD-3-Clause-torchvision.txt"}
+   ]
+  },
+  {
+   "package": "digikam-models-aitools",
+   "title": "digiKam AI auto-tools model",
+   "summary": "automatic rotation model for digiKam's AI auto-tools",
+   "use": "digiKam's AI Auto-Tools: Auto-Rotate in the Rotate menu and the AI tools pipeline",
+   "files": [
+    {"file": "deep-image-orientation-angle-detection.onnx", "path": "aitools/", "bytes": 345861567, "sha256": "e9f9d20330977750bc941b5f820f80a07eef3b23bd8b2271d44d14488d8709b5"}
+   ],
+   "licences": [
+    {"name": "Deep Image Orientation Angle Detection: MIT License, Copyright (c) 2022 Subhadip Maji (KDE's aitools/README: \".onnx file generated based on https://github.com/pidahbus/deep-image-orientation-angle-detection License: MIT\"; Subhadip Maji and Smarajit Bose, arXiv:2007.06709)", "url": "https://github.com/pidahbus/deep-image-orientation-angle-detection/blob/main/LICENSE", "text": "MIT-deep-image-orientation-angle-detection.txt"}
+   ]
+  },
+  {
+   "package": "digikam-models-autotags",
+   "title": "digiKam auto-tags models",
+   "summary": "object detection and image classification models for digiKam's auto-tags",
+   "use": "digiKam's AutoTags Assignment (Maintenance and the Tags view's scan)",
+   "files": [
+    {"file": "coco.names", "path": "autotags/", "bytes": 625, "sha256": "634a1132eb33f8091d60f2c346ababe8b905ae08387037aed883953b7329af84"},
+    {"file": "classification_classes_ILSVRC2012.txt", "path": "autotags/", "bytes": 21675, "sha256": "4eb3da435cf544e4a6f390f62c84cb9c9bb68cf8b14e97f8a063452382e5efd2"},
+    {"file": "yolo11n.onnx", "path": "autotags/", "bytes": 10720316, "sha256": "82f23e3cdc299fb44317e8a4b2c1d4d67efd0acd5eb3abcb5bf87a307bca5c43"},
+    {"file": "yolo11x.onnx", "path": "autotags/", "bytes": 228016573, "sha256": "dd81d4d06a4c92a6e1066d024219efe5c4c1982566ddf6ce5c280ebd847f117a"},
+    {"file": "efficientnetb7.onnx", "path": "autotags/", "bytes": 265323876, "sha256": "5133666ad23c6bd45c8d817739e66a4743f84080ba9e47301c323ed0986a52a1"}
+   ],
+   "licences": [
+    {"name": "Ultralytics YOLO11 (yolo11n.onnx, yolo11x.onnx) and coco.names: GNU Affero General Public License 3.0 (KDE's autotags/README and README-YOLOv11: \"Taken from: https://github.com/ultralytics/ultralytics Licensing : AGPL-3.0\"; Glenn Jocher, Jing Qiu and Ayush Chaurasia)", "url": "https://github.com/ultralytics/ultralytics/blob/main/LICENSE", "text": "AGPL-3.0-Ultralytics.txt"},
+    {"name": "EfficientNet B7 (efficientnetb7.onnx): Apache License 2.0 (KDE's README-EfficientNetB7: \".onnx file generated based on https://huggingface.co/google/efficientnet-b7 License: Apache-2.0\"; Mingxing Tan and Quoc V. Le)", "url": "https://huggingface.co/google/efficientnet-b7", "text": "Apache-2.0.txt"},
+    {"name": "ImageNet classes (classification_classes_ILSVRC2012.txt): Apache License 2.0 (KDE's autotags/README: \"Taken from: https://github.com/onnx/models/ Licensing : Apache-2\")", "url": "https://github.com/onnx/models/blob/main/LICENSE", "text": "Apache-2.0-onnx-models.txt"}
+   ]
+  }
+ ]
+}

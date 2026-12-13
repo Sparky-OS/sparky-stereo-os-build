@@ -16,7 +16,18 @@ cannot collide (deb-src-control(5): "these user-defined fields will be using the
 point in the future collide with officially recognized fields"; the edition's Sparky-Lean-Code field does the same). A source
 package carries them as XB-Sparky-Install-Download-Size and XB-Sparky-Install-Download-Source.
 
-Two front ends read it through this module: apt, in a terminal (the JSON hook of install-downloads), and Stereo APTus.
+A third field says what the package does on a metered connection (queue row 748):
+
+    Sparky-Install-Download-Metered: hold
+
+"download" (the default, and what a package without the field does) downloads while it is set up, whatever the connection;
+"hold" downloads nothing while NetworkManager says the connection is metered and keeps a problem whose Repair downloads it
+(digiKam's model packages). The announcement says which: a package that holds is listed under its own sentence, and when every
+listed package holds, the closing sentence says that nothing is downloaded during the installation.
+
+Two front ends read it through this module: apt, in a terminal (the JSON hook of install-downloads), and Stereo APTus. A front end
+that builds its own list of downloads from the declarations it read here may leave the field out: assess() takes it from the
+declarations this module has read (by package and version), so every front end that reads through this module says the same.
 """
 import json
 import os
@@ -25,18 +36,28 @@ import subprocess
 
 FIELD_SIZE = 'Sparky-Install-Download-Size'
 FIELD_SOURCE = 'Sparky-Install-Download-Source'
+FIELD_METERED = 'Sparky-Install-Download-Metered'
+METERED_BEHAVIOURS = ('download', 'hold')
 OPTION = 'Sparky::Install-Downloads::Announce'
 MODES = ('metered', 'always', 'never')
-LANGDIR = os.environ.get('SPARKY_INSTALL_DOWNLOADS_LANG', '/usr/share/sparky/sparky-stereo-apt/install-downloads')
+# this package's own words; LANGDIR is where a front end keeps its own (Stereo APTus links most of them here, and copies es.json)
+OWN_LANGDIR = '/usr/share/sparky/sparky-stereo-apt/install-downloads'
+LANGDIR = os.environ.get('SPARKY_INSTALL_DOWNLOADS_LANG', OWN_LANGDIR)
+# the declarations read in this process, by (package, version): what a package does on a metered connection, for assess()
+READ = {}
 # NetworkManager's NMMetered (org.freedesktop.NetworkManager, property Metered)
 NM_METERED = {0: 'unknown', 1: 'yes', 2: 'no', 3: 'guess-yes', 4: 'guess-no'}
 
 
 def declaration(section):
-    """The declared download of a package record (anything with .get), or None; ValueError says what is wrong with it."""
+    """The declared download of a package record (anything with .get), or None; ValueError says what is wrong with it.
+    The dict has size and source, and metered: hold for a package that holds its download on a metered connection."""
     size = section.get(FIELD_SIZE)
     source = section.get(FIELD_SOURCE)
+    behaviour = section.get(FIELD_METERED)
     if size is None and source is None:
+        if behaviour is not None:
+            raise ValueError('%s needs %s and %s' % (FIELD_METERED, FIELD_SIZE, FIELD_SOURCE))
         return None
     if size is None or source is None:
         raise ValueError('both %s and %s are needed' % (FIELD_SIZE, FIELD_SOURCE))
@@ -46,7 +67,16 @@ def declaration(section):
         raise ValueError('%s is "%s", not a number of bytes' % (FIELD_SIZE, size))
     if not re.fullmatch(r'https://[^\s]+', source):
         raise ValueError('%s is "%s", not an https address' % (FIELD_SOURCE, source))
-    return {'size': int(size), 'source': source}
+    behaviour = (behaviour or 'download').strip()
+    if behaviour not in METERED_BEHAVIOURS:
+        raise ValueError('%s is "%s"; it must be one of %s' % (FIELD_METERED, behaviour, ', '.join(METERED_BEHAVIOURS)))
+    found = {'size': int(size), 'source': source}
+    if behaviour == 'hold':
+        found['metered'] = 'hold'
+    name, version = section.get('Package'), section.get('Version')
+    if name and version:
+        READ[(name.strip(), version.strip())] = behaviour
+    return found
 
 
 def human(count):
@@ -107,20 +137,35 @@ def language():
 
 
 def messages():
-    with open(os.path.join(LANGDIR, 'en.json'), encoding='utf-8') as stream:
-        text = json.load(stream)
+    """The words in the person's language: English, then the language, each from this package's own files and then from a front end's
+    own (LANGDIR), so a front end that keeps a copy made before a sentence existed (Stereo APTus' es.json) still says it in that language."""
     code = language()
-    if code != 'en':
-        with open(os.path.join(LANGDIR, code + '.json'), encoding='utf-8') as stream:
-            text.update(json.load(stream))
+    text = {}
+    for name in ('en',) if code == 'en' else ('en', code):
+        for folder in dict.fromkeys((OWN_LANGDIR, LANGDIR)):
+            path = os.path.join(folder, name + '.json')
+            if os.path.isfile(path):
+                with open(path, encoding='utf-8') as stream:
+                    text.update(json.load(stream))
+    if not text:
+        raise FileNotFoundError(os.path.join(LANGDIR, 'en.json'))
     return text
 
 
+def holds(download):
+    """Whether a listed download is held on a metered connection: its own metered key, else the declaration read for its package
+    and version."""
+    if 'metered' in download:
+        return download['metered'] == 'hold'
+    return READ.get((download.get('package'), download.get('version'))) == 'hold'
+
+
 def assess(downloads, mode='metered', question='asked', state=None):
-    """What a front end shows. downloads: [{package, version, size, source}]. Returns a dict:
-    announce (bool), state (yes, no, unknown), detail, downloads (with size_text) and text (the lines, in the person's language).
+    """What a front end shows. downloads: [{package, version, size, source, metered (optional)}]. Returns a dict:
+    announce (bool), state (yes, no, unknown), detail, downloads (with size_text, and held: true for a package that downloads nothing
+    on this metered connection) and text (the lines, in the person's language).
     question: asked (apt will ask "Do you want to continue?"), not-asked (only the named packages are installed, apt asks nothing)
-    or unattended (-y)."""
+    or unattended (-y). The last line is always the closing sentence (Stereo APTus leaves it out)."""
     result = {'announce': False, 'state': 'no', 'detail': '', 'mode': mode, 'downloads': [], 'text': []}
     if not downloads or mode == 'never':
         return result
@@ -131,16 +176,27 @@ def assess(downloads, mode='metered', question='asked', state=None):
         return result
     msg = messages()
     result['announce'] = True
-    result['downloads'] = [dict(d, size_text=human(d['size'])) for d in downloads]
+    # a package that holds downloads nothing only while the connection is metered (its postinst asks the same metered())
+    result['downloads'] = [dict(d, size_text=human(d['size']), held=state[0] == 'yes' and holds(d)) for d in downloads]
     lines = []
     if state[0] == 'yes':
         lines.append(msg['metered'].format(detail=state[1]))
     elif state[0] == 'unknown':
         lines.append(msg['unknown'].format(why=state[1]))
-    lines.append(msg['intro'])
-    for d in result['downloads']:
-        lines.append(msg['line'].format(package=d['package'], size=d['size_text'], source=d['source']))
-    lines.append({'asked': msg['ask'], 'not-asked': msg['noquestion'], 'unattended': msg['unattended']}[question])
+    loading = [d for d in result['downloads'] if not d['held']]
+    held = [d for d in result['downloads'] if d['held']]
+    if loading:
+        lines.append(msg['intro'])
+        for d in loading:
+            lines.append(msg['line'].format(package=d['package'], size=d['size_text'], source=d['source']))
+    if held:
+        lines.append(msg['intro_held'])
+        for d in held:
+            lines.append(msg['line'].format(package=d['package'], size=d['size_text'], source=d['source']))
+    if loading:
+        lines.append({'asked': msg['ask'], 'not-asked': msg['noquestion'], 'unattended': msg['unattended']}[question])
+    else:
+        lines.append(msg['held_only'])
     result['text'] = lines
     return result
 

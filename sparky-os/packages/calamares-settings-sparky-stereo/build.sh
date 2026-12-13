@@ -19,14 +19,19 @@ COPY="$RECIPE/../../../tools/copy-recipe.py"
 python3 "$COPY" "$RECIPE" "$W/authoring"
 mkdir -p "$W/authoring/build-tools"
 cp "$COPY" "$W/authoring/build-tools/"
+# the downloads installed by default on the person's machine: one list for the image, the installer and the desktop
+# meta (lists/install-downloads.list, queue row 748), kept in the source beside the recipe
+cp "$RECIPE/../../lists/install-downloads.list" "$W/authoring/install-downloads.list"
 HERE=$W/authoring
 D=$W/$PKG
 mkdir -p "$D/DEBIAN" "$D/etc/calamares/modules" "$D/usr/lib/$PKG" "$D/usr/share/doc/$PKG"
 install -m 644 "$HERE/etc/settings.conf" "$D/etc/calamares/settings.conf"
 install -m 644 "$HERE"/etc/modules/*.conf "$D/etc/calamares/modules/"
 install -m 644 "$HERE/lib/installer-common" "$D/usr/lib/$PKG/"
+install -m 644 "$HERE/install-downloads.list" "$D/usr/lib/$PKG/install-downloads.list"
+DOWNLOADS=$(grep -v '^#' "$HERE/install-downloads.list" | grep . | paste -sd, | sed 's/,/, /g')
 cp -r "$HERE/lib/lang" "$D/usr/lib/$PKG/"
-install -m 755 "$HERE/lib/dual-boot" "$HERE/lib/efi-fallback" "$HERE/lib/grub-language" "$HERE/lib/language-packs" "$HERE/lib/offline-packages" "$HERE/lib/core-fonts" "$HERE/lib/core-fonts-contrib" "$HERE/lib/core-fonts-window" "$D/usr/lib/$PKG/"
+install -m 755 "$HERE/lib/dual-boot" "$HERE/lib/efi-fallback" "$HERE/lib/grub-language" "$HERE/lib/language-packs" "$HERE/lib/offline-packages" "$HERE/lib/core-fonts" "$HERE/lib/core-fonts-contrib" "$HERE/lib/core-fonts-window" "$HERE/lib/install-downloads" "$HERE/lib/install-downloads-window" "$D/usr/lib/$PKG/"
 (cd "$D" && find etc -type f | sed 's|^|/|' | sort) >"$D/DEBIAN/conffiles"
 cat >"$D/usr/share/doc/$PKG/copyright" <<'EOS'
 Sparky Stereo OS, Daniel Ramos's (Capitain Jack) edition of SparkyLinux (https://sparkylinux.org, by Paweł "pavroo" Pijanowski).
@@ -74,7 +79,7 @@ Architecture: all
 Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Installed-Size: $SIZE
 Depends: dash, sparky-stereo-language-tasks (>= 1.0.6), calamares (>= 3.4.3~sparky9~4-1+stereo3d4+lc1), os-prober, util-linux, e2fsprogs, initramfs-tools, sparky-stereo-kernel-settings (>= 20261111.1~sparky9~0), sparky-stereo-cushion-swap (>= 0.3.6+lc1), debconf-i18n, python3, python3-pyqt6, qt6-wayland, sparky-core-fonts-dialog (>= 1.0), sparky-stereo-apt (>= 20261104.3), sparky-stereo-calamares-branding (>= 20261125~sparky9~0+lc1), sparky-stereo-storage-kcm (>= 0.1.1+lc1)
-Sparky-Install-Download-Requires: ttf-mscorefonts-installer
+Sparky-Install-Download-Requires: ttf-mscorefonts-installer, $DOWNLOADS
 Section: System
 Priority: optional
 Homepage: https://sparkylinux.org

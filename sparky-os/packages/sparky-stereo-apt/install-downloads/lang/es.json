@@ -9,5 +9,7 @@
  "hook_error": "No se pudieron leer las descargas durante la instalación ({why}); no se comprobó nada.",
  "setting": "{why}; se usa \"metered\".",
  "noquestion": "apt no hace ninguna pregunta aquí, porque solo se instalan los paquetes indicados, por lo que la instalación continúa. Pulsar Ctrl+C ahora para detenerla antes de que se descargue nada.",
- "unchecked": "No se pudieron comprobar las descargas durante la instalación de esta entrada: {why}."
+ "unchecked": "No se pudieron comprobar las descargas durante la instalación de esta entrada: {why}.",
+ "intro_held": "En esta conexión de uso medido estos paquetes no descargan nada mientras se instalan; cada uno guarda un problema cuyo botón Reparar descarga sus datos:",
+ "held_only": "No se descarga nada durante esta instalación."
 }

@@ -3,7 +3,8 @@
 # Copyright 2026 under the GNU GPL3 License
 """Tells, before apt asks "Do you want to continue?", which of the packages it is about to install download data while they are
 installed (they declare it: Sparky-Install-Download-Size and Sparky-Install-Download-Source in their control file), with the size and the source,
-when the connection is metered. See sparky_install_downloads.py for the declaration and the words.
+when the connection is metered; a package that declares Sparky-Install-Download-Metered: hold is said to download nothing on this metered
+connection. See sparky_install_downloads.py for the declaration and the words.
 
   As apt's JSON hook (AptCli::Hooks::Install, /etc/apt/apt.conf.d/61sparky-install-downloads): it answers apt's hello and acts at
   org.debian.apt.hooks.install.statistics, the call right before the question (apt 1.6 and later; /usr/share/doc/apt/json-hooks-protocol.md).
@@ -97,7 +98,8 @@ def new_downloads(packages, records):
                 continue
         elif old == new:
             continue
-        out.append({'package': name, 'version': new, 'size': now['size'], 'source': now['source']})
+        out.append(dict({'package': name, 'version': new, 'size': now['size'], 'source': now['source']},
+                        **({'metered': now['metered']} if 'metered' in now else {})))
     return out
 
 

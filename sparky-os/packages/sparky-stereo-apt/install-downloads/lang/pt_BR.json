@@ -9,5 +9,7 @@
  "hook_error": "Não foi possível ler os downloads na instalação ({why}); nada foi verificado.",
  "setting": "{why}; \"metered\" é usado.",
  "noquestion": "O apt não pergunta aqui, porque só os pacotes que você indicou são instalados, então a instalação continua. Pressione Ctrl+C agora para parar antes de baixar qualquer coisa.",
- "unchecked": "Não foi possível verificar os downloads na instalação desta entrada: {why}."
+ "unchecked": "Não foi possível verificar os downloads na instalação desta entrada: {why}.",
+ "intro_held": "Nesta conexão limitada estes pacotes não baixam nada enquanto são instalados; cada um mantém um problema cujo botão Reparar baixa os seus dados:",
+ "held_only": "Nada é baixado durante esta instalação."
 }

@@ -9,5 +9,7 @@
  "hook_error": "Les téléchargements à l'installation n'ont pas pu être lus ({why}) ; rien n'a été vérifié.",
  "setting": "{why} ; « metered » est utilisé.",
  "noquestion": "apt ne pose pas de question ici, car seuls les paquets que vous avez nommés sont installés : l'installation continue. Appuyez maintenant sur Ctrl+C pour arrêter avant tout téléchargement.",
- "unchecked": "Les téléchargements à l'installation de cette entrée n'ont pas pu être vérifiés : {why}."
+ "unchecked": "Les téléchargements à l'installation de cette entrée n'ont pas pu être vérifiés : {why}.",
+ "intro_held": "Sur cette connexion limitée, ces paquets ne téléchargent rien pendant leur installation ; chacun garde un problème dont le bouton Réparer télécharge ses données :",
+ "held_only": "Rien n'est téléchargé pendant cette installation."
 }
