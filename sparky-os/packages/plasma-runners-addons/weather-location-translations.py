@@ -34,6 +34,17 @@ T = [
         'GeoClue가 이 컴퓨터의 위치를 도시 수준의 정확도로 한 번 찾고, 가장 가까운 기상대를 %1에 묻습니다.',
         'GeoClue 以城市级精度查找一次此计算机的位置，然后向 %1 查询离它最近的气象站。',
         'GeoClue 以城市等級的精確度找出一次這部電腦的位置，然後向 %1 查詢離它最近的氣象站。']),
+    ('@info', "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to "
+              "%1.", 'kde-format', [
+        'Aby znaleźć najbliższe miejsce, przybliżone położenie tego komputera, z dokładnością do około kilometra, jest jednorazowo wysyłane do %1.',
+        'Para encontrar o lugar mais próximo, a localização aproximada deste computador, com precisão de cerca de um quilômetro, é enviada uma vez para %1.',
+        'Pour trouver le lieu le plus proche, l’emplacement approximatif de cet ordinateur, à environ un kilomètre près, est envoyé une fois à %1.',
+        'Um den nächstgelegenen Ort zu finden, wird der ungefähre Standort dieses Computers, auf etwa einen Kilometer genau, einmal an %1 gesendet.',
+        'Para encontrar el lugar más cercano, la ubicación aproximada de este equipo, con una precisión de alrededor de un kilómetro, se envía una vez a %1.',
+        '最も近い場所を見つけるため、このコンピューターのおおよその位置 (約 1 キロメートルの精度) が %1 に一度だけ送信されます。',
+        '가장 가까운 장소를 찾기 위해 이 컴퓨터의 대략적인 위치(약 1킬로미터 정확도)가 %1에 한 번 전송됩니다.',
+        '为查找最近的地点，此计算机的大致位置（精确到约一公里）会发送一次给 %1。',
+        '為了找出最近的地點，這部電腦的大致位置（精確到約一公里）會傳送一次給 %1。']),
     ('@action:button', 'Detect Again', '', [
         'Wykryj ponownie', 'Detectar novamente', 'Détecter à nouveau', 'Erneut ermitteln', 'Volver a detectar', '再検出',
         '다시 감지', '重新检测', '重新偵測']),

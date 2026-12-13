@@ -41,11 +41,12 @@ case "$COMPONENT" in
                   --preserve-source 'templates/kirigami6/*' 'KDevelop installs these templates as authored.')
         ;;
     plasma-runners-addons)
-        # +stereo3d4 (queue row 769) on the published +stereo3d3, which already carries the icon patches, the Kirigami
-        # Build-Depends and the weather icons' Depends; these patches go after them in its series
+        # +stereo3d5 (queue row 769; +stereo3d4 was staged, never published) on the published +stereo3d3, which already
+        # carries the icon patches, the Kirigami Build-Depends and the weather icons' Depends; these patches go after them
+        # in its series
         base=kdeplasma-addons_6.7.4-1+stereo3d3+lc1.dsc
         digest=b2227f15c83c310254276240f2e9379b71e8e03a542ad4a78e60e8faef8e5067
-        version=4:6.7.4-1+stereo3d4
+        version=4:6.7.4-1+stereo3d5
         build_depends='libkirigami-dev (>= 6.32.0-1+stereo3d2+lc1)'
         patches=("$recipe"/weather-invalid-forecast-c1f8b62c.patch "$recipe"/weather-failed-forecast-timeout.patch
                  "$recipe"/weather-places-near-a-position.patch "$recipe"/weather-place-from-location.patch

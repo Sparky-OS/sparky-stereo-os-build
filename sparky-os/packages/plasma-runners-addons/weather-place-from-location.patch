@@ -1,8 +1,10 @@
 Description: applets/weather: set the place from this computer's location
  A widget with no place chosen asks GeoClue once for this computer's position at city
  accuracy and the BBC's weather service for the place nearest to it; the place is kept and
- found again only when the person asks. A place chosen by hand is never replaced. Every way
- the search can end is said in the widget with what to do; no other weather service is taken.
+ found again only when the person asks ("Detect Again", "Try Again"). A place chosen by hand is
+ never replaced. Every call to GeoClue is asynchronous, so a GeoClue that stops answering never
+ holds the shell. Every way the search can end is said in the widget with what to do; no other
+ weather service is taken. The settings page says what automatic detection sends.
  Upstream: KDE bug 475219 (wishlist, open), no merge request. Sparky Stereo OS queue row 769.
 Author: Daniel Campos Ramos
 Bug-KDE: https://bugs.kde.org/show_bug.cgi?id=475219
@@ -23,10 +25,10 @@ index 84523b4..f20f311 100644
          abstractunitlistmodel.cpp
 diff --git a/applets/weather/automaticlocation.cpp b/applets/weather/automaticlocation.cpp
 new file mode 100644
-index 0000000..5add4f6
+index 0000000..b9b577e
 --- /dev/null
 +++ b/applets/weather/automaticlocation.cpp
-@@ -0,0 +1,353 @@
+@@ -0,0 +1,377 @@
 +/*
 + * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 + *
@@ -183,15 +185,20 @@ index 0000000..5add4f6
 +    Q_EMIT statusChanged();
 +}
 +
-+void AutomaticLocation::setFailure(const QDBusError &error)
++void AutomaticLocation::setFailure(const QDBusError &error, bool creatingClient)
 +{
 +    if (error.type() == QDBusError::AccessDenied) {
 +        setStatus(Refused, error.message());
 +        return;
 +    }
-+    // GeoClue holds a request while no location agent of this session has registered with it
-+    if (error.type() == QDBusError::NoReply && QDBusConnection::systemBus().interface()->isServiceRegistered(GEOCLUE_SERVICE)) {
-+        setStatus(Refused, u"no answer: GeoClue is waiting for a location agent of this session"_s);
++    if (error.type() == QDBusError::NoReply) {
++        // GeoClue holds the client's creation while no location agent of this session has registered with it; the
++        // bus daemon, not GeoClue, answers whether GeoClue is there
++        if (creatingClient && QDBusConnection::systemBus().interface()->isServiceRegistered(GEOCLUE_SERVICE)) {
++            setStatus(Refused, u"no answer: GeoClue is waiting for a location agent of this session"_s);
++            return;
++        }
++        setStatus(NoService, u"no reply in time"_s);
 +        return;
 +    }
 +    setStatus(NoService, error.message());
@@ -214,7 +221,7 @@ index 0000000..5add4f6
 +        QDBusPendingReply<QDBusObjectPath> reply = *call;
 +        if (reply.isError()) {
 +            qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: GeoClue gave no client:" << reply.error();
-+            setFailure(reply.error());
++            setFailure(reply.error(), true);
 +            return;
 +        }
 +        m_clientPath = reply.value().path();
@@ -224,43 +231,62 @@ index 0000000..5add4f6
 +
 +void AutomaticLocation::startClient()
 +{
-+    QDBusConnection bus = QDBusConnection::systemBus();
-+
-+    const auto setProperty = [this, &bus](const QString &name, const QVariant &value) {
-+        QDBusMessage message = QDBusMessage::createMethodCall(GEOCLUE_SERVICE, m_clientPath, PROPERTIES_INTERFACE, u"Set"_s);
-+        message << QString(GEOCLUE_CLIENT_INTERFACE) << name << QVariant::fromValue(QDBusVariant(value));
-+        return bus.call(message);
-+    };
-+
++    // Every call to GeoClue is asynchronous: a GeoClue that stops answering never holds the shell's thread
 +    // GeoClue names the asking program by its desktop entry and asks the session's agent about it
-+    const QDBusMessage idReply = setProperty(u"DesktopId"_s, u"org.kde.plasmashell"_s);
-+    const QDBusMessage levelReply = setProperty(u"RequestedAccuracyLevel"_s, GEOCLUE_ACCURACY_LEVEL_CITY);
-+    for (const QDBusMessage &reply : {idReply, levelReply}) {
-+        if (reply.type() == QDBusMessage::ErrorMessage) {
-+            qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: GeoClue refused the request:" << reply.errorMessage();
-+            releaseClient();
-+            setFailure(QDBusError(reply));
++    setClientProperty(u"DesktopId"_s, u"org.kde.plasmashell"_s, [this]() {
++        setClientProperty(u"RequestedAccuracyLevel"_s, GEOCLUE_ACCURACY_LEVEL_CITY, [this]() {
++            startUpdates();
++        });
++    });
++}
++
++void AutomaticLocation::setClientProperty(const QString &name, const QVariant &value, const std::function<void()> &next)
++{
++    const QString clientPath = m_clientPath;
++    QDBusMessage message = QDBusMessage::createMethodCall(GEOCLUE_SERVICE, clientPath, PROPERTIES_INTERFACE, u"Set"_s);
++    message << QString(GEOCLUE_CLIENT_INTERFACE) << name << QVariant::fromValue(QDBusVariant(value));
++    auto watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(message), this);
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, clientPath, name, next](QDBusPendingCallWatcher *call) {
++        call->deleteLater();
++        // a client given up in the meantime (a search started again) is not continued
++        if (clientPath != m_clientPath) {
 +            return;
 +        }
-+    }
++        QDBusPendingReply<> reply = *call;
++        if (reply.isError()) {
++            qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: GeoClue did not take" << name << reply.error();
++            releaseClient();
++            setFailure(reply.error(), false);
++            return;
++        }
++        next();
++    });
++}
 +
++void AutomaticLocation::startUpdates()
++{
++    const QString clientPath = m_clientPath;
++    QDBusConnection bus = QDBusConnection::systemBus();
 +    bus.connect(GEOCLUE_SERVICE,
-+                m_clientPath,
++                clientPath,
 +                GEOCLUE_CLIENT_INTERFACE,
 +                u"LocationUpdated"_s,
 +                this,
 +                SLOT(onLocationUpdated(QDBusObjectPath, QDBusObjectPath)));
 +
-+    QDBusMessage start = QDBusMessage::createMethodCall(GEOCLUE_SERVICE, m_clientPath, GEOCLUE_CLIENT_INTERFACE, u"Start"_s);
++    QDBusMessage start = QDBusMessage::createMethodCall(GEOCLUE_SERVICE, clientPath, GEOCLUE_CLIENT_INTERFACE, u"Start"_s);
 +    auto watcher = new QDBusPendingCallWatcher(bus.asyncCall(start), this);
-+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
++    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, clientPath](QDBusPendingCallWatcher *call) {
 +        call->deleteLater();
++        if (clientPath != m_clientPath) {
++            return;
++        }
 +        QDBusPendingReply<> reply = *call;
 +        if (reply.isError()) {
 +            // for example "'org.kde.plasmashell' disallowed by configuration for UID 1000"
 +            qCWarning(WEATHER::CONTROLLER) << "AutomaticLocation: GeoClue refused to start:" << reply.error();
 +            releaseClient();
-+            setFailure(reply.error());
++            setFailure(reply.error(), false);
 +            return;
 +        }
 +        if (m_status == Locating) {
@@ -382,10 +408,10 @@ index 0000000..5add4f6
 +#include "moc_automaticlocation.cpp"
 diff --git a/applets/weather/automaticlocation.h b/applets/weather/automaticlocation.h
 new file mode 100644
-index 0000000..5137330
+index 0000000..7cd62ec
 --- /dev/null
 +++ b/applets/weather/automaticlocation.h
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,112 @@
 +/*
 + * SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 + *
@@ -401,6 +427,7 @@ index 0000000..5137330
 +
 +#include <qqmlintegration.h>
 +
++#include <functional>
 +#include <memory>
 +
 +class LocationsData;
@@ -481,8 +508,10 @@ index 0000000..5137330
 +
 +private:
 +    void setStatus(Status status, const QString &errorString = QString());
-+    void setFailure(const QDBusError &error);
++    void setFailure(const QDBusError &error, bool creatingClient);
 +    void startClient();
++    void setClientProperty(const QString &name, const QVariant &value, const std::function<void()> &next);
++    void startUpdates();
 +    void readLocation(const QString &locationPath);
 +    void searchPlaces(double latitude, double longitude);
 +    void onPlacesUpdated();
@@ -583,7 +612,7 @@ index 2779f32..de05a2e 100644
      }
  }
 diff --git a/applets/weather/qml/config/ConfigWeatherStation.qml b/applets/weather/qml/config/ConfigWeatherStation.qml
-index 6c5b7ca..e8dce6a 100644
+index 6c5b7ca..d5f7bb4 100644
 --- a/applets/weather/qml/config/ConfigWeatherStation.qml
 +++ b/applets/weather/qml/config/ConfigWeatherStation.qml
 @@ -26,6 +26,43 @@ KCM.ScrollViewKCM {
@@ -639,7 +668,7 @@ index 6c5b7ca..e8dce6a 100644
      }
  
      extraFooterTopPadding: true
-@@ -69,14 +108,57 @@ KCM.ScrollViewKCM {
+@@ -69,14 +108,68 @@ KCM.ScrollViewKCM {
                  editable: true
              }
  
@@ -651,7 +680,7 @@ index 6c5b7ca..e8dce6a 100644
 +                checked: weatherStationConfigPage.locatedMode
 +                onToggled: weatherStationConfigPage.useAutomaticLocation()
 +            }
-+
+ 
 +            QQC2.Label {
 +                Layout.fillWidth: true
 +                Layout.maximumWidth: Kirigami.Units.gridUnit * 20
@@ -660,6 +689,17 @@ index 6c5b7ca..e8dce6a 100644
 +                font: Kirigami.Theme.smallFont
 +                // i18n: %1 is a weather service, such as BBC Weather
 +                text: i18nc("@info", "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it.", locator.providerName)
++                textFormat: Text.PlainText
++            }
++
++            QQC2.Label {
++                Layout.fillWidth: true
++                Layout.maximumWidth: Kirigami.Units.gridUnit * 20
++                visible: automaticLocationRadio.checked
++                wrapMode: Text.Wrap
++                font: Kirigami.Theme.smallFont
++                // i18n: %1 is a weather service, such as BBC Weather
++                text: i18nc("@info", "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1.", locator.providerName)
 +                textFormat: Text.PlainText
 +            }
 +
@@ -685,7 +725,7 @@ index 6c5b7ca..e8dce6a 100644
 +                checked: !weatherStationConfigPage.locatedMode
 +                onToggled: weatherStationConfigPage.useManualLocation()
 +            }
- 
++
 +            QQC2.Label {
                  Layout.fillWidth: true
                  elide: Text.ElideRight
@@ -698,7 +738,7 @@ index 6c5b7ca..e8dce6a 100644
                      if (hasSource) {
                          if (weatherStationConfigPage.cfg_placeDisplayName !== "") {
                              return weatherStationConfigPage.cfg_placeDisplayName;
-@@ -178,6 +260,8 @@ KCM.ScrollViewKCM {
+@@ -178,6 +271,8 @@ KCM.ScrollViewKCM {
              const provider = locationListModel.getProviderByIndex(locationListView.currentIndex);
              const placeInfo = locationListModel.getPlaceInfoByIndex(locationListView.currentIndex);
              if (provider && placeInfo) {
@@ -707,7 +747,7 @@ index 6c5b7ca..e8dce6a 100644
                  weatherStationConfigPage.cfg_provider = provider;
                  weatherStationConfigPage.cfg_placeInfo = placeInfo;
                  const placeDisplayName = locationListModel.getPlaceDisplayNameByIndex(locationListView.currentIndex);
-@@ -248,5 +332,11 @@ KCM.ScrollViewKCM {
+@@ -248,5 +343,11 @@ KCM.ScrollViewKCM {
          }
      }
  

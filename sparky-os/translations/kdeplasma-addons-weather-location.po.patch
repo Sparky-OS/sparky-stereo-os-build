@@ -6,7 +6,7 @@ Forwarded: not-needed
 
 --- a/po/pl/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/pl/plasma_applet_org.kde.plasma.weather.po
-@@ -1100,3 +1100,77 @@
+@@ -1100,3 +1100,82 @@
  
  #~ msgid "General"
  #~ msgstr "Ogólne"
@@ -23,6 +23,11 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it."
 +msgstr "GeoClue ustala położenie tego komputera jeden raz, z dokładnością do miasta, a %1 jest pytany o najbliższą stację pogodową."
++
++#, kde-format
++msgctxt "@info"
++msgid "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1."
++msgstr "Aby znaleźć najbliższe miejsce, przybliżone położenie tego komputera, z dokładnością do około kilometra, jest jednorazowo wysyłane do %1."
 +
 +msgctxt "@action:button"
 +msgid "Detect Again"
@@ -86,7 +91,7 @@ Forwarded: not-needed
 +msgstr "Nie można znaleźć stacji pogodowej najbliższej temu komputerowi, ponieważ %1 nie odpowiada. Sprawdź połączenie sieciowe i spróbuj ponownie albo wybierz miejsce ręcznie. Żadna inna usługa pogodowa nie zostanie użyta bez twojego wyboru."
 --- a/po/pt_BR/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/pt_BR/plasma_applet_org.kde.plasma.weather.po
-@@ -1037,3 +1037,77 @@
+@@ -1037,3 +1037,82 @@
  #~ msgctxt "@item"
  #~ msgid "Miles"
  #~ msgstr "Milhas"
@@ -103,6 +108,11 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it."
 +msgstr "O GeoClue encontra a posição deste computador uma vez, com a precisão de uma cidade, e %1 é consultado sobre a estação meteorológica mais próxima dela."
++
++#, kde-format
++msgctxt "@info"
++msgid "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1."
++msgstr "Para encontrar o lugar mais próximo, a localização aproximada deste computador, com precisão de cerca de um quilômetro, é enviada uma vez para %1."
 +
 +msgctxt "@action:button"
 +msgid "Detect Again"
@@ -166,7 +176,7 @@ Forwarded: not-needed
 +msgstr "Não foi possível encontrar a estação meteorológica mais próxima deste computador porque %1 não respondeu. Verifique a conexão de rede e tente novamente, ou escolha um lugar manualmente. Nenhum outro serviço meteorológico é usado sem a sua escolha."
 --- a/po/fr/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/fr/plasma_applet_org.kde.plasma.weather.po
-@@ -1115,3 +1115,77 @@
+@@ -1115,3 +1115,82 @@
  #~ msgctxt "Not available"
  #~ msgid "N/A"
  #~ msgstr "N/D"
@@ -183,6 +193,11 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it."
 +msgstr "GeoClue trouve la position de cet ordinateur une seule fois, avec la précision d’une ville, et %1 est interrogé pour la station météo la plus proche."
++
++#, kde-format
++msgctxt "@info"
++msgid "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1."
++msgstr "Pour trouver le lieu le plus proche, l’emplacement approximatif de cet ordinateur, à environ un kilomètre près, est envoyé une fois à %1."
 +
 +msgctxt "@action:button"
 +msgid "Detect Again"
@@ -246,7 +261,7 @@ Forwarded: not-needed
 +msgstr "La station météo la plus proche de cet ordinateur n’a pas pu être trouvée, car %1 n’a pas répondu. Vérifiez la connexion réseau et réessayez, ou choisissez un lieu à la main. Aucun autre service météo n’est utilisé sans votre choix."
 --- a/po/de/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/de/plasma_applet_org.kde.plasma.weather.po
-@@ -1109,3 +1109,77 @@
+@@ -1109,3 +1109,82 @@
  
  #~ msgid "General"
  #~ msgstr "Allgemein"
@@ -263,6 +278,11 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it."
 +msgstr "GeoClue ermittelt die Position dieses Computers einmal, mit der Genauigkeit einer Stadt, und %1 wird nach der nächstgelegenen Wetterstation gefragt."
++
++#, kde-format
++msgctxt "@info"
++msgid "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1."
++msgstr "Um den nächstgelegenen Ort zu finden, wird der ungefähre Standort dieses Computers, auf etwa einen Kilometer genau, einmal an %1 gesendet."
 +
 +msgctxt "@action:button"
 +msgid "Detect Again"
@@ -326,7 +346,7 @@ Forwarded: not-needed
 +msgstr "Die nächstgelegene Wetterstation konnte nicht gefunden werden, weil %1 nicht geantwortet hat. Prüfen Sie die Netzwerkverbindung und versuchen Sie es erneut, oder wählen Sie einen Ort von Hand. Ein anderer Wetterdienst wird nur verwendet, wenn Sie ihn wählen."
 --- a/po/es/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/es/plasma_applet_org.kde.plasma.weather.po
-@@ -912,3 +912,77 @@
+@@ -912,3 +912,82 @@
  
  #~ msgid "German Weather Service"
  #~ msgstr "Servicio meteorológico alemán"
@@ -343,6 +363,11 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it."
 +msgstr "GeoClue encuentra la posición de este equipo una vez, con la precisión de una ciudad, y se consulta a %1 por la estación meteorológica más cercana."
++
++#, kde-format
++msgctxt "@info"
++msgid "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1."
++msgstr "Para encontrar el lugar más cercano, la ubicación aproximada de este equipo, con una precisión de alrededor de un kilómetro, se envía una vez a %1."
 +
 +msgctxt "@action:button"
 +msgid "Detect Again"
@@ -406,7 +431,7 @@ Forwarded: not-needed
 +msgstr "No se ha podido encontrar la estación meteorológica más cercana a este equipo porque %1 no ha respondido. Compruebe la conexión de red y vuelva a intentarlo, o elija un lugar manualmente. No se usa ningún otro servicio meteorológico a menos que usted lo elija."
 --- a/po/ja/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/ja/plasma_applet_org.kde.plasma.weather.po
-@@ -905,3 +905,77 @@
+@@ -905,3 +905,82 @@
  #, kde-format
  msgid "Extreme"
  msgstr "極めて高い"
@@ -423,6 +448,11 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it."
 +msgstr "GeoClue がこのコンピューターの位置を市区町村の精度で一度だけ求め、最も近い気象観測所を %1 に問い合わせます。"
++
++#, kde-format
++msgctxt "@info"
++msgid "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1."
++msgstr "最も近い場所を見つけるため、このコンピューターのおおよその位置 (約 1 キロメートルの精度) が %1 に一度だけ送信されます。"
 +
 +msgctxt "@action:button"
 +msgid "Detect Again"
@@ -486,7 +516,7 @@ Forwarded: not-needed
 +msgstr "%1 が応答しなかったため、このコンピューターに最も近い気象観測所が見つかりませんでした。ネットワーク接続を確認して再試行するか、地域を手動で選んでください。ほかの気象サービスは、あなたが選ばない限り使われません。"
 --- a/po/ko/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/ko/plasma_applet_org.kde.plasma.weather.po
-@@ -1091,3 +1091,77 @@
+@@ -1091,3 +1091,82 @@
  #~ msgctxt "Not available"
  #~ msgid "N/A"
  #~ msgstr "없음"
@@ -503,6 +533,11 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it."
 +msgstr "GeoClue가 이 컴퓨터의 위치를 도시 수준의 정확도로 한 번 찾고, 가장 가까운 기상대를 %1에 묻습니다."
++
++#, kde-format
++msgctxt "@info"
++msgid "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1."
++msgstr "가장 가까운 장소를 찾기 위해 이 컴퓨터의 대략적인 위치(약 1킬로미터 정확도)가 %1에 한 번 전송됩니다."
 +
 +msgctxt "@action:button"
 +msgid "Detect Again"
@@ -566,7 +601,7 @@ Forwarded: not-needed
 +msgstr "%1이(가) 응답하지 않아 이 컴퓨터에서 가장 가까운 기상대를 찾을 수 없습니다. 네트워크 연결을 확인하고 다시 시도하거나 위치를 직접 선택하십시오. 다른 날씨 서비스는 직접 선택하지 않는 한 사용되지 않습니다."
 --- a/po/zh_CN/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/zh_CN/plasma_applet_org.kde.plasma.weather.po
-@@ -900,3 +900,77 @@
+@@ -900,3 +900,82 @@
  #, kde-format
  msgid "Extreme"
  msgstr "极高"
@@ -583,6 +618,11 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it."
 +msgstr "GeoClue 以城市级精度查找一次此计算机的位置，然后向 %1 查询离它最近的气象站。"
++
++#, kde-format
++msgctxt "@info"
++msgid "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1."
++msgstr "为查找最近的地点，此计算机的大致位置（精确到约一公里）会发送一次给 %1。"
 +
 +msgctxt "@action:button"
 +msgid "Detect Again"
@@ -646,7 +686,7 @@ Forwarded: not-needed
 +msgstr "由于 %1 没有响应，无法找到离此计算机最近的气象站。请检查网络连接后重试，或手动选择地点。除非您选择，否则不会使用其他天气服务。"
 --- a/po/zh_TW/plasma_applet_org.kde.plasma.weather.po
 +++ b/po/zh_TW/plasma_applet_org.kde.plasma.weather.po
-@@ -1031,3 +1031,77 @@
+@@ -1031,3 +1031,82 @@
  #~ msgctxt "@item"
  #~ msgid "Miles"
  #~ msgstr "英哩"
@@ -663,6 +703,11 @@ Forwarded: not-needed
 +msgctxt "@info"
 +msgid "GeoClue finds this computer's position once, at the accuracy of a city, and %1 is asked for the weather station nearest to it."
 +msgstr "GeoClue 以城市等級的精確度找出一次這部電腦的位置，然後向 %1 查詢離它最近的氣象站。"
++
++#, kde-format
++msgctxt "@info"
++msgid "To find the nearest place, this computer's approximate location, to about a kilometre, is sent once to %1."
++msgstr "為了找出最近的地點，這部電腦的大致位置（精確到約一公里）會傳送一次給 %1。"
 +
 +msgctxt "@action:button"
 +msgid "Detect Again"

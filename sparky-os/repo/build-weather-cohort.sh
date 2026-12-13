@@ -72,6 +72,13 @@ trap cleanup EXIT
 # NETWORK: none (the default) for a link gate whose archive holds the package bytes; a network name when the archive
 # configuration names online archives (a lane that has no offline copy of them)
 network=${NETWORK:-none}
+# With no network the link gate can read only what the archive holds: an online source there stops the build only after
+# hours of compiling, so it is refused here (make the archive with build-weather-offline-archive.sh)
+if [[ $network == none ]] && grep -q '"uri": *"https\?://' "$archive/sources.json"; then
+    printf '%s\n' "$archive/sources.json names an online archive and the build runs with no network:" \
+        "make an offline one with sparky-os/repo/build-weather-offline-archive.sh ARCHIVE PREVIOUS PUBLISHED" >&2
+    exit 1
+fi
 docker run --name "$name" --pull=never --platform linux/amd64 --ulimit core=1 --cpus "$threads" --network "$network" \
     --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     "${SPARKY_PROV_ARGS[@]}" "${mounts[@]}" \
