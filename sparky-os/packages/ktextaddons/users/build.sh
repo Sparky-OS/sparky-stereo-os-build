@@ -16,7 +16,7 @@ export SOURCE_DATE_EPOCH SOURCE_DATE_RFC2822
 : "${SPARKY_LC_ARCHIVE_CONFIG:?Set an explicit public signed archive configuration}"
 : "${SPARKY_LC_SCRATCH:?Set private archive qualification scratch}"
 : "${LEAN_TOOLKIT:?Set the accepted archive-backed Lean Code toolkit}"
-: "${RECIPE:?the recipe folder}" "${SOURCE_DIR:?Debian's source package folder}"
+: "${RECIPE:?the recipe folder}" "${SOURCE_DIR:?the folder of the Debian source package}"
 : "${BUILD_ROOT:?Set BUILD_ROOT to a new disposable directory}" "${OUT:?Set OUT to a new candidate directory}"
 . "$RECIPE/recipe.conf"
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
