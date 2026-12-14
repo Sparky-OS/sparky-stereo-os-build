@@ -478,6 +478,190 @@ class RememberedDisplays(unittest.TestCase):
                          ('zh_TW.UTF-8', '已記住')):
             self.assertIn(word, self.run_tool(self.away, 'show', lang=lg).stdout, lg)
 
+HDA_CAPTURE_ONLY = """Codec: Acme Capture Only
+Address: 0
+Default PCM:
+    rates [0x5e0]: 44100 48000 96000
+    bits [0xe]: 16 20 24
+    formats [0x1]: PCM
+Node 0x05 [Audio Input] wcaps 0x10051b: Stereo Amp-In
+  Device: name="Acme Analog", type="Audio", device=0
+  PCM:
+    rates [0x60]: 44100 48000
+    bits [0x2]: 16
+    formats [0x1]: PCM
+"""
+
+
+class Microphone(unittest.TestCase):
+    """Row 823: a device that only records is an input, not an unreadable output (sound/usb/proc.c prints a "Capture:" part
+    and no "Playback:" part for it; the fixtures are modelled on that file's format strings)."""
+
+    MIC = os.path.join(HERE, 'fixtures', 'mic')
+    BOTH = os.path.join(HERE, 'fixtures', 'mic-and-dac')
+
+    def test_a_microphone_is_read_as_an_input(self):
+        c = ssa.scan(self.MIC)[0]
+        self.assertTrue(c['readable'])
+        self.assertEqual(c['outputs'], [])
+        self.assertEqual([(i['rates'], i['bits']) for i in c['inputs']], [([44100, 48000], [16])])
+        self.assertEqual(c['name'], 'USB PnP Sound Device')       # the product, not ALSA's id "Device"
+
+    def test_a_microphone_alone_is_not_unreadable_and_adds_no_rates(self):
+        rates, default, un = ssa.choose_rates(ssa.scan(self.MIC))
+        self.assertEqual(un, [])
+        self.assertEqual(rates, [44100, 48000])               # no standard rates "because something was unreadable"
+        self.assertEqual(default, 48000)
+        self.assertFalse(ssa.sixteen_only(ssa.scan(self.MIC)))   # an input's 16 bit does not ask for dither on playback
+
+    def test_a_microphone_beside_a_dac_changes_nothing_for_playback(self):
+        both = ssa.scan(self.BOTH)
+        dac = [c for c in both if c['id'] == 'DAC'][0]
+        self.assertEqual(ssa.choose_rates(both)[0], ssa.choose_rates([dac])[0])
+        self.assertEqual(ssa.choose_rates(both)[0], [44100, 48000, 88200, 96000, 176400, 192000])
+        self.assertEqual(ssa.choose_rates(both)[2], [])
+        self.assertEqual(dac['name'], 'Acme USB DAC')
+        self.assertEqual([o['label'] for o in dac['outputs']], ['Acme USB DAC'] * 2)
+
+    def test_the_name_falls_back_to_the_long_name_then_to_the_id(self):
+        root = tempfile.mkdtemp(prefix='ssa-name.')
+        self.addCleanup(shutil.rmtree, root)
+        shutil.copytree(os.path.join(self.MIC, 'card0'), root + '/card0')      # no cards file here
+        self.assertEqual(ssa.scan(root)[0]['name'], 'C-Media Electronics Inc. USB PnP Sound Device')
+        os.unlink(root + '/card0/stream0')
+        open(root + '/card0/stream0', 'w').write('')
+        self.assertEqual(ssa.scan(root)[0]['name'], 'Device')
+
+    def test_a_usb_card_that_cannot_be_read_is_named_by_its_product(self):
+        root = tempfile.mkdtemp(prefix='ssa-broken.')
+        self.addCleanup(shutil.rmtree, root)
+        shutil.copytree(self.MIC, root, dirs_exist_ok=True)
+        open(root + '/card0/stream0', 'w').write('garbage\n')
+        cards = ssa.scan(root)
+        self.assertFalse(cards[0]['readable'])
+        self.assertEqual([c['name'] for c in ssa.choose_rates(cards)[2]], ['USB PnP Sound Device'])
+
+    def test_a_capture_only_hda_codec_is_an_input_too(self):
+        root = tempfile.mkdtemp(prefix='ssa-hda.')
+        self.addCleanup(shutil.rmtree, root)
+        card(root, 0, 'Rec', {'codec#0': HDA_CAPTURE_ONLY})
+        c = ssa.scan(root)[0]
+        self.assertTrue(c['readable'])
+        self.assertEqual(c['outputs'], [])
+        self.assertEqual([(i['label'], i['rates'], i['bits']) for i in c['inputs']], [('Acme Analog', [44100, 48000], [16])])
+        self.assertEqual(ssa.choose_rates([c])[2], [])
+
+    def test_bluetooth_is_not_a_sound_card_of_the_kernel(self):
+        # a Bluetooth device never appears under /proc/asound, so scan() cannot take its input profile for an unreadable card
+        src = open(TOOL).read()
+        self.assertNotIn('bluez', src[src.index('def scan('):src.index('def load_displays')])
+
+
+class MicrophoneRun(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix='ssa-mic.')
+        self.addCleanup(shutil.rmtree, self.root)
+        install_lib(self.root)
+        lang = self.root + '/usr/share/sparky/sparky-stereo-audio'
+        os.makedirs(lang)
+        for f in os.listdir(os.path.join(HERE, '..', 'lang')):
+            shutil.copy(os.path.join(HERE, '..', 'lang', f), lang)
+
+    def run_tool(self, proc, *args, lang='C'):
+        e = dict(os.environ, SPARKY_STEREO_AUDIO_ROOT=self.root, SPARKY_STEREO_AUDIO_PROC=proc, SPARKY_STEREO_AUDIO_CPU_COST='10.7',
+                 LANG=lang, LANGUAGE='', LC_ALL='', HOME=self.root + '/home')
+        return subprocess.run([sys.executable, '-I', TOOL] + list(args), capture_output=True, text=True, env=e)
+
+    def test_detect_and_show_say_the_input_as_behaviour_and_no_problem(self):
+        r = self.run_tool(Microphone.MIC, 'detect', '--write')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn('could not be read', r.stdout + r.stderr)
+        self.assertNotIn('Repair', r.stdout + r.stderr)
+        self.assertIn('USB PnP Sound Device: input: 44100 48000 Hz, 16 bit only', r.stdout)
+        shown = self.run_tool(Microphone.MIC, 'show')
+        self.assertIn('USB PnP Sound Device: input: ', shown.stdout)
+        self.assertNotIn('No sound device was found', shown.stdout)
+        t = open(self.root + '/etc/pipewire/pipewire.conf.d/00-sparky-stereo-audio.conf').read()
+        self.assertIn('default.clock.allowed-rates = [ 44100 48000 ]', t)
+
+    def test_the_real_failure_keeps_its_sentence_with_the_product_name(self):
+        proc = os.path.join(self.root, 'mixed')
+        shutil.copytree(Microphone.BOTH, proc)
+        open(proc + '/card1/stream0', 'w').write('garbage\n')
+        r = self.run_tool(proc, 'detect', '--write')
+        self.assertIn('The sound devices USB PnP Sound Device could not be read', r.stderr)
+        self.assertIn('Repair: sudo sparky-stereo-audio detect --write', r.stderr)
+
+    def test_a_choices_file_of_0_3_2_is_still_shown(self):
+        import json
+        os.makedirs(self.root + '/var/lib/sparky-stereo-audio')
+        old = {'rates': [44100, 48000], 'default': 48000, 'quality': 14, 'cost': {'14': 10.7}, 'cpu': 'x', 'cpu_how': 'given',
+               'limit': 20.0, 'unreadable': ['Device'], 'sixteen': False,
+               'cards': [{'card': 0, 'id': 'Device', 'name': 'Device', 'kind': 'usb', 'outputs': [], 'readable': False}]}
+        json.dump(old, open(self.root + '/var/lib/sparky-stereo-audio/choices.json', 'w'))
+        r = self.run_tool(Microphone.MIC, 'show')
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_every_language_has_the_input_line(self):
+        for lg, word in (('pt_BR.UTF-8', 'entrada: 44100'), ('de_DE.UTF-8', 'Eingang: 44100'), ('fr_FR.UTF-8', 'entrée : 44100'),
+                         ('es_ES.UTF-8', 'entrada: 44100'), ('pl_PL.UTF-8', 'wejście: 44100'), ('ja_JP.UTF-8', '入力: 44100'),
+                         ('ko_KR.UTF-8', '입력: 44100'), ('zh_CN.UTF-8', '输入：44100'), ('zh_TW.UTF-8', '輸入：44100')):
+            out = self.run_tool(Microphone.MIC, 'show' if False else 'detect', lang=lg).stdout
+            self.assertIn(word, out, lg)
+
+HDA_BROKEN_OUT = HDA_CAPTURE_ONLY.replace('Node 0x05', 'Node 0x02 [Audio Output] wcaps 0x41d: Stereo\n  Connection: 0\nNode 0x05')
+
+
+class Both(MicrophoneRun):
+    """A card with both directions, one unreadable: the input never clears the playback part (queue row 823, review)."""
+    BROKEN = os.path.join(HERE, 'fixtures', 'broken-playback')
+
+    def test_usb_playback_part_without_an_altsetting_is_unreadable_and_its_input_is_listed(self):
+        cards = ssa.scan(self.BROKEN)
+        self.assertFalse(cards[0]['readable'])
+        self.assertEqual(len(cards[0]['inputs']), 1)
+        rates, default, un = ssa.choose_rates(cards)
+        self.assertEqual([c['name'] for c in un], ['USB Headset'])
+        self.assertEqual(rates, [32000, 44100, 48000, 88200, 96000, 176400, 192000])
+
+    def test_hda_output_node_with_no_output_read_beside_an_input_is_unreadable(self):
+        root = tempfile.mkdtemp(prefix='ssa-hda2.')
+        self.addCleanup(shutil.rmtree, root)
+        card(root, 0, 'Rec', {'codec#0': HDA_BROKEN_OUT})
+        c = ssa.scan(root)[0]
+        self.assertEqual(c['outputs'], [])
+        self.assertEqual(len(c['inputs']), 1)
+        self.assertFalse(c['readable'])
+        self.assertEqual([x['id'] for x in ssa.choose_rates([c])[2]], ['Rec'])
+
+    def test_the_run_says_and_keeps_the_failure_and_still_lists_the_input(self):
+        r = self.run_tool(self.BROKEN, 'detect', '--write')
+        self.assertIn('The sound devices USB Headset could not be read', r.stderr)
+        self.assertIn('USB Headset: input: 44100 48000 Hz', r.stdout)
+        self.assertIn('32000 44100 48000 88200 96000 176400 192000 Hz', r.stdout)
+
+
+class ShowShape(MicrophoneRun):
+    def test_a_usb_output_name_is_printed_once(self):
+        out = self.run_tool(Microphone.BOTH, 'detect').stdout
+        self.assertIn('\n  Acme USB DAC: 44100 48000 Hz, 16 bit only\n', out)
+        self.assertNotIn('Acme USB DAC (Acme USB DAC)', out)
+
+    def test_the_behaviour_sentence_is_printed_once_after_the_last_input(self):
+        out = self.run_tool(Microphone.BOTH, 'detect').stdout
+        self.assertEqual(out.count('Inputs (microphones, line in) are used as they are'), 1)
+        self.assertEqual(out.count(': input: '), 2)
+        self.assertLess(out.rindex(': input: '), out.index('Inputs (microphones'))
+
+
+class Languages(unittest.TestCase):
+    def test_every_language_file_has_the_input_lines(self):
+        for lg in ('en', 'pl', 'pt_BR', 'fr', 'de', 'es', 'ja', 'ko', 'zh_CN', 'zh_TW'):
+            txt = open(os.path.join(HERE, '..', 'lang', lg)).read()
+            for n in (60, 61):
+                self.assertTrue(re.search(r'^LOCAL%d="(.+)"$' % n, txt, re.M), '%s LOCAL%d' % (lg, n))
+            self.assertEqual(re.search(r'^LOCAL60="(.+)"$', txt, re.M).group(1).count('%s'), 3, lg)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
