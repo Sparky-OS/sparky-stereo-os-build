@@ -1,0 +1,121 @@
+// SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#pragma once
+
+#include "coolingservice.h"
+#include "owners.h"
+
+#include <KQuickConfigModule>
+
+#include <QHash>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QTimer>
+#include <QVariantList>
+
+// The Cooling page: what the computer has (devices, temperatures, fans, live), how each fan the service can drive is driven
+// (as the board drives it, a fixed speed, a curve against a temperature), and the service's modes. Every change goes to the
+// service at once and is the service's: nothing is kept by the page, so Apply and Defaults have nothing to do.
+class CoolingKcm : public KQuickConfigModule
+{
+    Q_OBJECT
+    Q_PROPERTY(int serviceState READ serviceState NOTIFY stateChanged)
+    Q_PROPERTY(QString stateText READ stateText NOTIFY stateChanged)
+    Q_PROPERTY(QString stateAction READ stateAction NOTIFY stateChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
+    Q_PROPERTY(QString refusal READ refusal NOTIFY refusalChanged)
+    Q_PROPERTY(QVariantList devices READ devices NOTIFY dataChanged)
+    Q_PROPERTY(QVariantList sources READ sources NOTIFY dataChanged)
+    Q_PROPERTY(QVariantList modes READ modes NOTIFY dataChanged)
+    // The readings, apart from the page's structure so that a reading never rebuilds a control being used:
+    // "T:DEVICE/SENSOR" a temperature in °C, "F:DEVICE/CHANNEL" [rpm, duty %] (-1 where the service gives none)
+    Q_PROPERTY(QVariantMap live READ live NOTIFY liveChanged)
+    Q_PROPERTY(bool loaded READ loaded NOTIFY dataChanged)
+
+public:
+    CoolingKcm(QObject *parent, const KPluginMetaData &data);
+
+    int serviceState() const;
+    QString stateText() const;
+    // "start" (the service is not running), "retry" (something the person can try again), or empty
+    QString stateAction() const;
+    bool busy() const
+    {
+        return m_starting;
+    }
+    QString refusal() const
+    {
+        return m_refusal;
+    }
+    QVariantList devices() const
+    {
+        return m_described;
+    }
+    QVariantList sources() const
+    {
+        return m_sources;
+    }
+    QVariantList modes() const
+    {
+        return m_modeList;
+    }
+    QVariantMap live() const
+    {
+        return m_live;
+    }
+    bool loaded() const
+    {
+        return m_loaded;
+    }
+
+    Q_INVOKABLE void setDefault(const QString &device, const QString &channel);
+    Q_INVOKABLE void setFixed(const QString &device, const QString &channel, int duty);
+    // points: [[temperature, duty], ...] in ascending temperature
+    Q_INVOKABLE void setCurve(const QString &device, const QString &channel, const QVariantList &points, const QString &sourceDevice, const QString &sourceTemp);
+    Q_INVOKABLE void applyMode(const QString &uid);
+    Q_INVOKABLE void saveMode(const QString &name);
+    Q_INVOKABLE void removeMode(const QString &uid);
+    Q_INVOKABLE void startService();
+    Q_INVOKABLE void retry();
+    Q_INVOKABLE void dismissRefusal();
+
+    void load() override;
+
+Q_SIGNALS:
+    void stateChanged();
+    void refusalChanged();
+    void dataChanged();
+    void liveChanged();
+
+private:
+    void readAll();
+    void readStatus();
+    void readSettings(const QString &device);
+    void readProfilesAndModes();
+    void change(const QByteArray &method, const QString &path, const QJsonObject &body, const QString &device);
+    void refused(int status, const QByteArray &body);
+    void describe();
+    void serviceStateChanged();
+
+    CoolingService m_service;
+    Owners::Tools m_tools;
+    QTimer m_poll;
+    bool m_loaded = false;
+    bool m_starting = false;
+    QString m_startProblem;
+    QString m_refusal;
+    int m_quietTicks = 0;
+
+    QJsonArray m_devices;
+    QHash<QString, QJsonArray> m_settings;
+    QHash<QString, QJsonObject> m_status;
+    QJsonArray m_profiles;
+    QJsonArray m_modes;
+    QString m_activeMode;
+
+    QVariantList m_described;
+    QVariantList m_sources;
+    QVariantList m_modeList;
+    QVariantMap m_live;
+};

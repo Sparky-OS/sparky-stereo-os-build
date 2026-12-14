@@ -1,0 +1,181 @@
+# The Cooling page of Sparky Stereo OS, ja.
+# SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: sparky-stereo-cooling 0.1.0\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Starting the cooling service…"
+msgstr "冷却サービスを起動しています…"
+
+msgid "Connecting to the cooling service…"
+msgstr "冷却サービスに接続しています…"
+
+msgid "The cooling service is not running, so this page cannot show or change the fans."
+msgstr "冷却サービスが動作していないため、このページではファンを表示も変更もできません。"
+
+msgid "The cooling service is not running, so this page cannot show or change the fans. %1"
+msgstr "冷却サービスが動作していないため、このページではファンを表示も変更もできません。 %1"
+
+msgid "Cooling can be seen and changed only from the session that is active at this computer. Switch to that session to use this page."
+msgstr "冷却の表示と変更は、このコンピューターで現在アクティブなセッションからのみ行えます。このページを使うには、そのセッションに切り替えてください。"
+
+msgid "The cooling service is serving too many programs at once. Close other cooling windows, then try again."
+msgstr "冷却サービスが同時に多くのプログラムに応答しています。ほかの冷却ウィンドウを閉じてから、もう一度お試しください。"
+
+msgid "The part of the cooling service that connects this page to it is missing. Reinstall the package coolercontrold."
+msgstr "このページを冷却サービスにつなぐ部分が見つかりません。パッケージ coolercontrold を再インストールしてください。"
+
+msgid "The cooling service answered in a way this page does not understand. Update the packages coolercontrold and sparky-stereo-cooling together."
+msgstr "冷却サービスの応答をこのページでは理解できません。パッケージ coolercontrold と sparky-stereo-cooling を一緒に更新してください。"
+
+msgid "The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub."
+msgstr "冷却サービスは、このコンピューターでファンも温度センサーも見つけられませんでした。ファンがある場合、それを制御するチップには、このシステムが読み込んでいないドライバーが必要かもしれません。クーラーやファンハブを接続してから、もう一度確認してください。"
+
+msgid "The change did not reach the cooling service."
+msgstr "変更は冷却サービスに届きませんでした。"
+
+msgid "The cooling service refused the change (HTTP status %1)."
+msgstr "冷却サービスが変更を拒否しました（HTTP ステータス %1）。"
+
+msgid "The cooling service refused the change: %1"
+msgstr "冷却サービスが変更を拒否しました: %1"
+
+msgctxt "the name of a fan's curve, kept in the cooling service"
+msgid "%1 curve"
+msgstr "%1 のカーブ"
+
+msgid "Starting it needs the administrator's approval, which was not given."
+msgstr "起動には管理者の承認が必要ですが、承認されませんでした。"
+
+msgid "The system could not start it: %1"
+msgstr "システムはサービスを起動できませんでした: %1"
+
+msgid "It was started but did not answer within 30 seconds. Its log says why: journalctl -u coolercontrold"
+msgstr "起動されましたが、30 秒以内に応答しませんでした。理由はログで確認できます: journalctl -u coolercontrold"
+
+msgctxt "a temperature: the device's name, then the sensor's"
+msgid "%1: %2"
+msgstr "%1: %2"
+
+msgctxt "a temperature in degrees Celsius"
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "Start the Service"
+msgstr "サービスを起動"
+
+msgid "Check Again"
+msgstr "再確認"
+
+msgid "Try Again"
+msgstr "再試行"
+
+msgid "Dismiss"
+msgstr "閉じる"
+
+msgid "Modes"
+msgstr "モード"
+
+msgid "A mode keeps how every fan is driven, to bring it all back at once. None is saved yet."
+msgstr "モードは各ファンの制御方法を保存し、まとめて元に戻せるようにします。まだ保存されたモードはありません。"
+
+msgctxt "a mode that is in use now"
+msgid "In use:"
+msgstr "使用中:"
+
+msgid "Apply"
+msgstr "適用"
+
+msgid "Remove"
+msgstr "削除"
+
+msgid "New mode:"
+msgstr "新しいモード:"
+
+msgid "Name"
+msgstr "名前"
+
+msgid "Save the Current Settings"
+msgstr "現在の設定を保存"
+
+msgid "LACT drives this graphics card's fan. Its fan curve is set in LACT, so this page only shows it."
+msgstr "このグラフィックカードのファンは LACT が制御しています。ファンカーブは LACT で設定するため、このページでは表示のみです。"
+
+msgid "%1 drives this device. Its fans and lights are set in %1, so this page only shows them."
+msgstr "このデバイスは %1 が制御しています。ファンとライトは %1 で設定するため、このページでは表示のみです。"
+
+msgctxt "the label of a temperature sensor"
+msgid "%1:"
+msgstr "%1:"
+
+msgid "No reading"
+msgstr "読み取り値なし"
+
+msgctxt "the label of a fan"
+msgid "%1:"
+msgstr "%1:"
+
+msgctxt "a fan's speed and duty"
+msgid "%1 RPM, %2 %"
+msgstr "%1 RPM、%2%"
+
+msgctxt "a fan's speed"
+msgid "%1 RPM"
+msgstr "%1 RPM"
+
+msgctxt "a fan's duty"
+msgid "%1 %"
+msgstr "%1%"
+
+msgid "The board reports this fan's speed but does not let any program set it."
+msgstr "マザーボードはこのファンの回転数を報告しますが、どのプログラムからも設定できません。"
+
+msgctxt "a fan following a profile made in another program"
+msgid "The profile “%1”"
+msgstr "プロファイル「%1」"
+
+msgid "As the board drives it"
+msgstr "マザーボードの制御に任せる"
+
+msgid "At a fixed speed"
+msgstr "固定速度"
+
+msgid "Following a temperature"
+msgstr "温度に連動"
+
+msgid "This fan follows a profile made in another program. Choosing another way here replaces it for this fan only."
+msgstr "このファンはほかのプログラムで作成されたプロファイルに従っています。ここで別の方法を選ぶと、このファンについてだけ置き換わります。"
+
+msgctxt "a duty in percent"
+msgid "%1 %"
+msgstr "%1%"
+
+msgctxt "the fixed speed of a fan, for a screen reader"
+msgid "Fixed speed of %1"
+msgstr "%1 の固定速度"
+
+msgid "Temperature:"
+msgstr "温度:"
+
+msgctxt "a temperature on the graph's axis"
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgctxt "a duty on the graph's axis"
+msgid "%1 %"
+msgstr "%1%"
+
+msgctxt "the tooltip of a fan's choice: the fan, then its device"
+msgid "How %1 of %2 is driven"
+msgstr "%2 の %1 の制御方法"
+
+msgctxt "a point of a fan curve: a temperature and a duty"
+msgid "%1 °C: %2 %"
+msgstr "%1 °C: %2%"
+
