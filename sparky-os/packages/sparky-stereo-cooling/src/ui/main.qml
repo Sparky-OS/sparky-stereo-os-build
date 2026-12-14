@@ -77,13 +77,16 @@ KCM.SimpleKCM {
                 text: i18n("A mode keeps how every fan is driven, to bring it all back at once. None is saved yet.")
             }
 
-            Repeater {
+            // one row of the form holding the list: rows a Repeater adds to a FormLayout later land after the rows below them
+            ColumnLayout {
+                Kirigami.FormData.label: i18n("Saved modes:")
+                visible: kcm.modes.length > 0
+                Repeater {
                 model: kcm.modes
                 delegate: RowLayout {
                     required property var modelData
-                    Kirigami.FormData.label: modelData.active ? i18nc("a mode that is in use now", "In use:") : ""
                     QQC2.Label {
-                        text: modelData.name
+                        text: modelData.active ? i18nc("a saved mode that is in use now", "%1 (in use)", modelData.name) : modelData.name
                         font.bold: modelData.active
                     }
                     QQC2.Button {
@@ -97,6 +100,7 @@ KCM.SimpleKCM {
                         icon.name: "edit-delete"
                         onClicked: kcm.removeMode(modelData.uid)
                     }
+                }
                 }
             }
 
