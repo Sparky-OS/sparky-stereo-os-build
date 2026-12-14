@@ -52,3 +52,15 @@ LOCAL33="Dla asystentów i poleceń (ten sam silnik odpowiada na find i context)
   serve   serwer MCP przez stdio, uruchamiany przez asystenta
   mcp register [ASYSTENT...] | unregister [ASYSTENT...] | status | commands [auto|assistant|ask]
             rejestruje serwer w asystencie po Twoim potwierdzeniu, usuwa go, pokazuje stan lub wybiera, kto zatwierdza polecenia"
+LOCAL34="%s: wygrywa Twoja własna kopia w %s; bez dowiązania"
+LOCAL35="%s: w Claude Code wygrywa kopia z Twojego konta Claude; bez dowiązania w %s"
+LOCAL36="%s: już dowiązana z %s; bez drugiego dowiązania"
+LOCAL37="%s: dowiązane umiejętności (%s) w %s"
+LOCAL38="Zestaw umiejętności %s: %s umiejętności w %s"
+LOCAL39="  wyłączony przez Ciebie (sparky-stereo-skills link --source %s włącza go ponownie)"
+LOCAL40="  dowiązane w %s: %s"
+LOCAL41="  link --source NAZWA, unlink --source NAZWA   tylko jeden zestaw umiejętności; po unlink --source nie wraca przy kolejnych logowaniach
+  sources [--json]   każdy zestaw umiejętności, foldery, w których jest dowiązany, i każda pominięta umiejętność z powodem"
+LOCAL42="%s: Codex ma też własną umiejętność o tej nazwie; Codex pokazuje obie"
+LOCAL43="Nieznany zestaw umiejętności: %s (sparky-stereo-skills sources je wymienia)"
+LOCAL44="Pominięto, to nie jest wiersz zestawu umiejętności (\"<rodzaj> <ścieżka bezwzględna>\"): %s"

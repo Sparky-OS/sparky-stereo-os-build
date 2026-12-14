@@ -52,3 +52,15 @@ LOCAL33="アシスタントとコマンド向け（find と context には同じ
   serve   アシスタントが起動する、stdio 経由の MCP サーバー
   mcp register [ASSISTANT...] | unregister [ASSISTANT...] | status | commands [auto|assistant|ask]
             あなたが確認した後でサーバーをアシスタントに登録したり、登録を解除したり、状態を表示したり、コマンドを誰が承認するかを選んだりします"
+LOCAL34="%s: %s にあるあなた自身のコピーが優先されます。リンクしません"
+LOCAL35="%s: Claude Code では Claude アカウントのコピーが優先されます。%s にはリンクしません"
+LOCAL36="%s: すでに %s からリンクされています。二重にはリンクしません"
+LOCAL37="%s: %s 個のスキルを %s にリンクしました"
+LOCAL38="スキルセット %s: %s 個のスキル (%s)"
+LOCAL39="  あなたがオフにしました (sparky-stereo-skills link --source %s で再びオンになります)"
+LOCAL40="  %s にリンク済み: %s"
+LOCAL41="  link --source 名前、unlink --source 名前   1 つのスキルセットだけを対象にします。unlink --source の後は、次回以降のログインでも戻りません
+  sources [--json]   各スキルセット、リンク先のフォルダー、リンクしなかった各スキルとその理由"
+LOCAL42="%s: Codex にも同じ名前の独自スキルがあります。Codex は両方を表示します"
+LOCAL43="不明なスキルセットです: %s (sparky-stereo-skills sources で一覧を表示します)"
+LOCAL44="無視しました。スキルセットの行 (\"<種類> <絶対パス>\") ではありません: %s"

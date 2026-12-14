@@ -52,3 +52,15 @@ LOCAL33="For assistants and for commands (the same engine answers find and conte
   serve   the MCP server over stdio, started by an assistant
   mcp register [ASSISTANT...] | unregister [ASSISTANT...] | status | commands [auto|assistant|ask]
             register the server with an assistant after you confirm, remove it, see the state, or choose who approves commands"
+LOCAL34="%s: your own copy in %s wins; not linked"
+LOCAL35="%s: your Claude account's copy wins in Claude Code; not linked in %s"
+LOCAL36="%s: already linked from %s; not linked twice"
+LOCAL37="%s: %s skills linked in %s"
+LOCAL38="Skill set %s: %s skills in %s"
+LOCAL39="  turned off by you (sparky-stereo-skills link --source %s turns it on again)"
+LOCAL40="  linked in %s: %s"
+LOCAL41="  link --source NAME, unlink --source NAME   one skill set only; after unlink --source it stays away at later logins
+  sources [--json]   each skill set, the folders it is linked in, and each skill left out with why"
+LOCAL42="%s: Codex also has a skill of this name of its own; Codex lists both"
+LOCAL43="Unknown skill set: %s (sparky-stereo-skills sources lists them)"
+LOCAL44="Ignored, not a skill set line (\"<kind> <absolute path>\"): %s"

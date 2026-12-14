@@ -1,0 +1,54 @@
+Anthropic's Agent Skills on Sparky Stereo OS
+============================================
+
+What is here
+------------
+/usr/share/anthropic-agent-skills/skills holds 14 skills of Anthropic's public
+repository https://github.com/anthropics/skills, unchanged from the commit named
+in /usr/share/anthropic-agent-skills/SOURCE, which also lists the five skills
+left out and why (a part they bundle states no licence). The copyright file
+gives each skill's licence and each bundled font's.
+
+How your AI partners find them
+------------------------------
+/usr/share/agent-skills/paths.d/anthropic-agent-skills.conf names the folder for
+the edition's skills tools. At each login, sparky-stereo-skills links every
+skill into the folders where the partner programs it finds read skills:
+  ~/.claude/skills   Claude Code (also OpenCode, GitHub Copilot, goose)
+  ~/.agents/skills   Codex CLI, Gemini CLI, OpenCode, GitHub Copilot, Cursor, goose
+  ~/.cline/skills    Cline
+To have them now, without logging in again:
+  sparky-stereo-skills link --source anthropic-agent-skills
+To see what is linked, and what was left out and why:
+  sparky-stereo-skills status
+
+Your own skills win
+-------------------
+A skill of your own with the same name, in any of those folders, is never
+replaced, and this package's skill of that name is linked nowhere, so no program
+sees two. A skill your Claude account synced (~/.claude/skills/synced) keeps its
+name in Claude Code too. sparky-stereo-skills status says which skills were left
+out and why.
+
+To stop
+-------
+  sparky-stereo-skills unlink --source anthropic-agent-skills
+removes every link of this package and keeps them away at later logins;
+  sparky-stereo-skills link --source anthropic-agent-skills
+brings them back. Removing the package leaves links that point nowhere until
+your next login, when sparky-stereo-skills removes them (a package never
+writes into home folders); the programs measured skip such a link meanwhile.
+
+What the skills fetch by themselves
+-----------------------------------
+The package downloads nothing. Three of the skills' HTML pages load parts from
+the web when a person or a partner opens them in a web browser, as Anthropic
+wrote them (kept unchanged):
+  algorithmic-art/templates/viewer.html   p5.js 1.7.0 from cdnjs.cloudflare.com,
+                                          fonts from fonts.googleapis.com
+  skill-creator/eval-viewer/viewer.html   SheetJS 0.20.3 from cdn.sheetjs.com,
+                                          fonts from fonts.googleapis.com
+  skill-creator/assets/eval_review.html   fonts from fonts.googleapis.com
+Some skills' scripts need Python modules the package does not bring
+(slack-gif-creator/requirements.txt: pillow, imageio, imageio-ffmpeg, numpy;
+webapp-testing: playwright); a partner installs them where the task runs.

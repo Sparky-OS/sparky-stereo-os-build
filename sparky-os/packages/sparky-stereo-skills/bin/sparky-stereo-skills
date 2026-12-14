@@ -1,10 +1,15 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/16
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/06
+# Last update 2026/12/14
 # Gives the person's AI assistants the public skills of Sparky Stereo OS: links each skill in
 # /usr/share/sparky-stereo-os/skills into the folders where the assistants read skills. Run by the person
 # (the package never writes into home directories); offered once at login by its autostart entry.
+# Other packages add skill sets of their own: each names its folder in /usr/share/agent-skills/paths.d/NAME.conf (one line
+# "<kind> <absolute path>", as the skills engine reads it), and its skills are linked the same way, after the edition's own
+# (queue row 808). The person's own skill of a name, in any of the folders, always wins: no set's skill of that name is
+# linked anywhere. A set other than the edition's is linked at login into the folders of the partner programs found,
+# unless the person turned it off (unlink --source NAME).
 # Each skill carries an optional metadata.requires-packages header. Core skills have none and always
 # link; a domain skill links while one of the packages listed in that field is installed.
 # Where each assistant reads skills, from its own documentation (read 2026-10-16):
@@ -31,6 +36,8 @@ fi
 ENGINE=${SPARKY_STEREO_ENGINE:-/usr/libexec/sparky-stereo-skills/engine}
 STATE_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/sparky-stereo-skills
 STATE=$STATE_DIR/state
+PATHS_D=${AGENT_SKILLS_PATHS:-/usr/share/agent-skills/paths.d}
+EDITION=sparky-stereo-skills
 
 # Strings: the whole locale first (pt_BR, zh_CN, zh_TW), then the bare language (fr serves fr_FR, fr_CA and fr_BE), then English
 source "$SHARE/en"
@@ -116,45 +123,167 @@ valid() {
 		END {exit !(closed && name && desc)}' "$f"
 }
 
-ours() { [ -L "$1" ] && case $(readlink "$1") in "$SKILLS"/*) return 0 ;; esac; return 1; }
-
-link_into() {
-	local dir=$1 s n l count=0
-	mkdir -p "$dir"
-	for s in "$SKILLS"/*/; do
-		s=${s%/}; n=${s##*/}
-	if ! valid "$s"; then printf "$LOCAL12\n" "$n" >&2; continue; fi
-	if ! packages_allowed "$(requires_packages "$s")"; then printf "$LOCAL26\n" "$n" >&2; continue; fi
-	if ours "$dir/$n"; then ln -sfn "$s" "$dir/$n"
-		elif [ -e "$dir/$n" ] || [ -L "$dir/$n" ]; then printf "$LOCAL11\n" "$dir/$n" >&2; continue
-		else ln -s "$s" "$dir/$n"
-		fi
-		count=$((count + 1))
-	done
-# links of ours to skills that are gone, no longer valid, or whose packages are no longer installed
-	for l in "$dir"/*; do
-		if ours "$l" && [ -d "$l" ] && valid "$(readlink "$l")"; then
-			if ! packages_allowed "$(requires_packages "$(readlink "$l")")"; then
-				rm -f "$l"
-				continue
+# The skill sets: the edition's own first, then each folder another package names in paths.d (NAME.conf: "<kind> <path>"),
+# sorted by NAME. Output: NAME<TAB>ROOT per line. A line that is not a kind and an absolute path is said and ignored.
+sources() {
+	local conf name kind path rest
+	printf '%s\t%s\n' "$EDITION" "$SKILLS"
+	for conf in "$PATHS_D"/*.conf; do
+		[ -f "$conf" ] || continue
+		name=${conf##*/}; name=${name%.conf}
+		[ "$name" = "$EDITION" ] && continue
+		[[ $name =~ ^[a-z0-9][a-z0-9.+-]*$ ]] || { printf "$LOCAL44\n" "$conf" >&2; continue; }
+		while read -r kind path rest; do
+			case $kind in ''|'#'*) continue ;; esac
+			if [[ ! $kind =~ ^[a-z]+$ ]] || [ -n "$rest" ] || [[ $path != /* ]] || [[ /$path/ == */../* ]]; then
+				printf "$LOCAL44\n" "$conf" >&2; continue
 			fi
-		elif ours "$l"; then
-			rm -f "$l"
-		fi
+			[ "$path" = "$SKILLS" ] && continue
+			printf '%s\t%s\n' "$name" "${path%/}"
+		done <"$conf"
 	done
-	printf "$LOCAL10\n" "$count" "$dir"
 }
 
-unlink_from() {
-	local dir=$1 l count=0
-	[ -d "$dir" ] || return 0
+# Every root a link of ours may point into: the sets installed now and the roots linked before (a removed package's
+# folder is gone, and its links are still ours to remove)
+roots() { { sources | cut -f2; state_get ROOTS | tr ' ' '\n'; } | grep . | sort -u || true; }
+
+# The root a link of ours points into; fails when the link is not ours
+link_root() {
+	local t r
+	[ -L "$1" ] || return 1
+	t=$(readlink "$1")
+	while read -r r; do
+		[ -n "$r" ] || continue
+		case $t in "$r"/*) printf '%s\n' "$r"; return 0 ;; esac
+	done <<<"$ROOTS_NOW"
+	return 1
+}
+ours() { link_root "$1" >/dev/null; }
+# The place of a set in the order of sources (the edition's first)
+set_rank() { sources | cut -f1 | awk '!seen[$0]++' | awk -v n="$1" '$0 == n {print NR; f = 1; exit} END {if (!f) print 9999}'; }
+# The set a root belongs to now, or nothing when no installed package names it any more
+root_source() { sources | awk -F'\t' -v r="$1" '$2 == r {print $1; exit}'; }
+
+# The person's own skill NAME (not a link of ours) in any folder under BASE wins: prints the folder where it is
+own_copy() {
+	local f
+	for f in $(printf '%s\n' "$TOOLS" | cut -f2); do
+		if [ -e "$BASE/$f/$1" ] || [ -L "$BASE/$f/$1" ]; then
+			ours "$BASE/$f/$1" || { printf '%s\n' "$BASE/$f"; return 0; }
+		fi
+	done
+	return 1
+}
+
+# Claude Code keeps the skills of the person's Claude account in ~/.claude/skills/synced, and a skill of another origin with
+# the same short name takes that name from it (its documentation, "Resolve skills that share a name"); names are compared
+# without case
+account_copy() {
+	local d n
+	[ "$1" = "$BASE/.claude/skills" ] || return 1
+	for d in "$1"/synced/*/; do
+		[ -d "$d" ] || continue
+		n=${d%/}; n=${n##*/}
+		[ "${n,,}" = "${2,,}" ] && return 0
+	done
+	return 1
+}
+
+# Codex ships skills of its own (~/.codex/skills/.system) and lists both when another folder has a skill of the same name
+codex_copy() { [ "$1" = "$BASE/.agents/skills" ] && [ -f "${CODEX_HOME:-$HOME/.codex}/skills/.system/$2/SKILL.md" ]; }
+
+# link_into FOLDER SET...: links every skill of the sets named, in their order, into FOLDER; says each skill it leaves out
+link_into() {
+	local dir=$1 s n l r src set root count k
+	shift
+	local -A first=()
+	mkdir -p "$dir"
+	ROOTS_NOW=$(roots)
+	for set in "$@"; do
+		root=$(sources | awk -F'\t' -v n="$set" '$1 == n {print $2; exit}')
+		[ -n "$root" ] || continue
+		count=0
+		for s in "$root"/*/; do
+			s=${s%/}; n=${s##*/}
+			[ -d "$s" ] || continue
+			if ! valid "$s"; then printf "$LOCAL12\n" "$n" >&2; continue; fi
+			if ! packages_allowed "$(requires_packages "$s")"; then printf "$LOCAL26\n" "$n" >&2; continue; fi
+			# a set other than the edition's gives way to the person's own skill of the name wherever it is, so no program
+			# that reads several folders sees two (the edition's own set keeps its rule: per folder)
+			if [ "$set" != "$EDITION" ] && k=$(own_copy "$n"); then
+				[ -n "${SAID[own:$n]:-}" ] || { printf "$LOCAL34\n" "$n" "$(shown "$k")" >&2; SAID[own:$n]=1; }
+				continue
+			fi
+			if account_copy "$dir" "$n"; then
+				if ours "$dir/$n"; then rm -f "${dir:?}/${n:?}"; fi
+				printf "$LOCAL35\n" "$n" "$(shown "$dir")" >&2
+				continue
+			fi
+			if [ -n "${first[$n]:-}" ] && [ "${first[$n]}" != "$set" ]; then
+				printf "$LOCAL36\n" "$n" "${first[$n]}" >&2
+				continue
+			fi
+			if r=$(link_root "$dir/$n"); then
+				src=$(root_source "$r")
+				# the set that comes first (the edition's, then by name) keeps a name both sets have
+				if [ -n "$src" ] && [ "$src" != "$set" ] && [ -e "$dir/$n/SKILL.md" ] && [ "$(set_rank "$src")" -lt "$(set_rank "$set")" ]; then
+					first[$n]=$src
+					printf "$LOCAL36\n" "$n" "$src" >&2
+					continue
+				fi
+				ln -sfn "$s" "$dir/$n"
+			elif [ -e "$dir/$n" ] || [ -L "$dir/$n" ]; then printf "$LOCAL11\n" "$dir/$n" >&2; continue
+			else ln -s "$s" "$dir/$n"
+			fi
+			first[$n]=$set
+			if [ "$set" != "$EDITION" ] && codex_copy "$dir" "$n"; then printf "$LOCAL42\n" "$n" >&2; fi
+			count=$((count + 1))
+		done
+		if [ "$set" = "$EDITION" ]; then printf "$LOCAL10\n" "$count" "$dir"; else printf "$LOCAL37\n" "$set" "$count" "$dir"; fi
+		if [ "$BASE" = "$HOME" ]; then state_add ROOTS "$root"; fi
+	done
+	ROOTS_NOW=$(roots)
+	# links of ours whose set is gone, whose skill is gone, no longer valid, no longer allowed, or now the person's own
 	for l in "$dir"/*; do
-		ours "$l" && { rm -f "$l"; count=$((count + 1)); }
+		r=$(link_root "$l") || continue
+		src=$(root_source "$r")
+		if [ -z "$src" ] || ! [ -d "$l" ] || ! valid "$(readlink "$l")"; then
+			rm -f "${l:?}"
+		elif [[ " $* " == *" $src "* ]]; then
+			n=${l##*/}
+			if ! packages_allowed "$(requires_packages "$(readlink "$l")")"; then rm -f "${l:?}"
+			elif [ "$src" != "$EDITION" ] && own_copy "$n" >/dev/null; then rm -f "${l:?}"
+			fi
+		fi
+	done
+	return 0
+}
+
+# A folder as the person sees it: ~ for the home folder
+shown() { case $1 in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
+
+# unlink_from FOLDER [SET...]: removes the links of ours from FOLDER (of the sets named, or of every set)
+unlink_from() {
+	local dir=$1 l r src count=0
+	shift
+	[ -d "$dir" ] || return 0
+	ROOTS_NOW=$(roots)
+	for l in "$dir"/*; do
+		r=$(link_root "$l") || continue
+		src=$(root_source "$r")
+		if (($#)) && [ -n "$src" ] && [[ " $* " != *" $src "* ]]; then continue; fi
+		rm -f "${l:?}"; count=$((count + 1))
 	done
 	printf "$LOCAL13\n" "$count" "$dir"
 }
 
 state_get() { [ -f "$STATE" ] && sed -n "s/^$1=//p" "$STATE" || true; }
+# words kept in a state key, each once, in order: state_add KEY WORD..., state_remove KEY WORD..., state_has KEY WORD
+state_add() { local k=$1 v; shift; v=$( (state_get "$k" | tr ' ' '\n'; printf '%s\n' "$@") | grep . | awk '!seen[$0]++' | tr '\n' ' '); state_set "$k" "${v% }"; }
+state_remove() { local k=$1 v; shift; v=$( (state_get "$k" | tr ' ' '\n' | grep . | grep -vxF -f <(printf '%s\n' "$@")) | tr '\n' ' ' || true); state_set "$k" "${v% }"; }
+state_has() { state_get "$1" | tr ' ' '\n' | grep -qxF -- "$2"; }
+skip_key() { printf 'SKIP_%s' "${1//[^a-z0-9]/_}"; }
 state_set() {
 	mkdir -p "$STATE_DIR"
 	{ [ -f "$STATE" ] && grep -v "^$1=" "$STATE" || true; echo "$1=$2"; } >"$STATE.new"
@@ -168,36 +297,96 @@ check_names() {
 	done
 }
 
+# The sets to act on: the one --source named, or the edition's and every other set the person has not turned off
+selected_sets() {
+	local set
+	if [ -n "$SOURCE" ]; then printf '%s\n' "$SOURCE"; return; fi
+	sources | cut -f1 | awk '!seen[$0]++' | while read -r set; do
+		state_has OFF "$set" || printf '%s\n' "$set"
+	done
+}
+
+check_source() {
+	[ -z "$SOURCE" ] && return 0
+	sources | cut -f1 | grep -qxF -- "$SOURCE" || { printf "$LOCAL43\n" "$SOURCE" >&2; exit 2; }
+}
+
 do_link() {
-	local t list=("$@") before=()
+	local t list=("$@") before=() sets=()
+	check_source
+	mapfile -t sets < <(selected_sets)
 	if ((${#list[@]})); then check_names "${list[@]}"
 	else
 		mapfile -t list < <(found | sort -u)
 		((${#list[@]})) || { list=(agents); printf "$LOCAL19\n" '~/.agents/skills'; }
 	fi
-	for t in "${list[@]}"; do link_into "$BASE/$(folder "$t")"; done
+	for t in "${list[@]}"; do link_into "$BASE/$(folder "$t")" "${sets[@]}"; done
 	if [ "$BASE" = "$HOME" ]; then
-		read -ra before <<<"$(state_get LINKED)"
-		state_set LINKED "$(printf '%s\n' "${before[@]}" "${list[@]}" | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')"
-		state_set OFFER 'done'
+		if [ -z "$SOURCE" ] || [ "$SOURCE" = "$EDITION" ]; then
+			read -ra before <<<"$(state_get LINKED)"
+			state_set LINKED "$(printf '%s\n' "${before[@]}" "${list[@]}" | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')"
+			state_set OFFER 'done'
+		fi
+		for t in "${sets[@]}"; do
+			state_remove OFF "$t"
+			[ "$t" = "$EDITION" ] || state_remove "$(skip_key "$t")" "${list[@]}"
+		done
 	fi
 }
 
 do_unlink() {
-	local t list=("$@") before=()
+	local t list=("$@") before=() sets=()
+	check_source
+	if [ -n "$SOURCE" ]; then sets=("$SOURCE"); else mapfile -t sets < <(sources | cut -f1 | awk '!seen[$0]++'); fi
 	if ((${#list[@]})); then check_names "${list[@]}"
 	else mapfile -t list < <(printf '%s\n' "$TOOLS" | cut -f1)
 	fi
-	for t in "${list[@]}"; do unlink_from "$BASE/$(folder "$t")"; done
+	for t in "${list[@]}"; do
+		if [ -n "$SOURCE" ]; then unlink_from "$BASE/$(folder "$t")" "$SOURCE"; else unlink_from "$BASE/$(folder "$t")"; fi
+	done
 	if [ "$BASE" = "$HOME" ]; then
-		read -ra before <<<"$(state_get LINKED)"
-		state_set LINKED "$( (printf '%s\n' "${before[@]}" | grep . | grep -vxF -f <(printf '%s\n' "${list[@]}") || true) | tr '\n' ' ' | sed 's/ $//')"
+		if [ -z "$SOURCE" ] || [ "$SOURCE" = "$EDITION" ]; then
+			read -ra before <<<"$(state_get LINKED)"
+			state_set LINKED "$( (printf '%s\n' "${before[@]}" | grep . | grep -vxF -f <(printf '%s\n' "${list[@]}") || true) | tr '\n' ' ' | sed 's/ $//')"
+		fi
+		# another set stays away from the folders named, or from every folder, at later logins too
+		for t in "${sets[@]}"; do
+			[ "$t" = "$EDITION" ] && continue
+			if (($# == 0)); then state_add OFF "$t"; else state_add "$(skip_key "$t")" "${list[@]}"; fi
+		done
 	fi
 }
 
+# At login and after an upgrade: every set other than the edition's goes into the folders of the partner programs found and
+# the folders the person chose, except a set or a folder the person turned off; nothing is asked
+auto_link() {
+	local set folders=() t skip l r
+	while read -r set; do
+		[ "$set" = "$EDITION" ] && continue
+		state_has OFF "$set" && continue
+		skip=$(state_get "$(skip_key "$set")")
+		mapfile -t folders < <({ found; state_get LINKED | tr ' ' '\n'; } | grep . | sort -u | grep -vxF -f <(tr ' ' '\n' <<<"$skip" | grep . || echo '-') || true)
+		for t in "${folders[@]}"; do link_into "$BASE/$(folder "$t")" "$set"; done
+	done < <(sources | cut -f1 | awk '!seen[$0]++')
+	# links into a set no installed package names any more go, in every folder
+	ROOTS_NOW=$(roots)
+	for t in $(printf '%s\n' "$TOOLS" | cut -f2); do
+		for l in "$BASE/$t"/*; do
+			r=$(link_root "$l") || continue
+			[ -n "$(root_source "$r")" ] || rm -f "${l:?}"
+		done
+	done
+	return 0
+}
+
 do_status() {
-	local t f n s l total=0 linked mark where here
-	for s in "$SKILLS"/*/; do valid "${s%/}" && total=$((total + 1)); done
+	local t f n s l total=0 linked mark where here root
+	ROOTS_NOW=$(roots)
+	# every skill of every set the person has not turned off
+	while IFS=$'\t' read -r n root; do
+		state_has OFF "$n" && continue
+		for s in "$root"/*/; do [ -d "$s" ] && valid "${s%/}" && total=$((total + 1)); done
+	done < <(sources)
 	here=$(found)
 	while IFS=$'\t' read -r t f n; do
 		linked=0
@@ -206,6 +395,82 @@ do_status() {
 		if [ "$BASE" = "$HOME" ]; then where='~/'"$f"; else where="$BASE/$f"; fi
 		printf '%-9s %-30s %-24s %-12s %s\n' "$t" "$where" "$(printf "$LOCAL22" "$linked" "$total")" "$mark" "$n"
 	done <<<"$TOOLS"
+	do_sources
+}
+
+# Each skill set, how many of its skills each folder links, and each skill of another set left out, with why
+do_sources() {
+	local set root n s f t l count total
+	ROOTS_NOW=$(roots)
+	while IFS=$'\t' read -r set root; do
+		total=0
+		for s in "$root"/*/; do [ -d "$s" ] && valid "${s%/}" && total=$((total + 1)); done
+		printf "$LOCAL38\n" "$set" "$total" "$root"
+		if state_has OFF "$set"; then printf "$LOCAL39\n" "$set"; fi
+		while IFS=$'\t' read -r t f _; do
+			[ -d "$BASE/$f" ] || continue
+			count=0
+			for l in "$BASE/$f"/*; do [ "$(link_root "$l" 2>/dev/null)" = "$root" ] && count=$((count + 1)); done
+			if ((count)); then printf "$LOCAL40\n" "$(shown "$BASE/$f")" "$count"; fi
+		done <<<"$TOOLS"
+		[ "$set" = "$EDITION" ] && continue
+		for s in "$root"/*/; do
+			n=${s%/}; n=${n##*/}
+			valid "${s%/}" || continue
+			if f=$(own_copy "$n"); then printf "$LOCAL34\n" "$n" "$(shown "$f")"
+			elif account_copy "$BASE/.claude/skills" "$n"; then printf "$LOCAL35\n" "$n" "$(shown "$BASE/.claude/skills")"
+			fi
+			if [ -L "$BASE/.agents/skills/$n" ] && codex_copy "$BASE/.agents/skills" "$n"; then printf "$LOCAL42\n" "$n"; fi
+		done
+	done < <(sources)
+	return 0
+}
+
+# The same facts for programs (the Partners page): one JSON object
+do_sources_json() {
+	local set root s n f t l count
+	ROOTS_NOW=$(roots)
+	{
+		printf 'found'; found | sort -u | sed 's/^/\t/' | tr -d '\n'; printf '\n'
+		while IFS=$'\t' read -r set root; do
+			printf 'set\t%s\t%s\t%s\n' "$set" "$root" "$(state_has OFF "$set" && echo off || echo on)"
+			for s in "$root"/*/; do
+				n=${s%/}; n=${n##*/}
+				valid "${s%/}" || continue
+				printf 'skill\t%s\t%s\n' "$set" "$n"
+				[ "$set" = "$EDITION" ] && continue
+				if f=$(own_copy "$n"); then printf 'left\t%s\t%s\town\t%s\n' "$set" "$n" "$f"
+				elif account_copy "$BASE/.claude/skills" "$n"; then printf 'left\t%s\t%s\taccount\t%s\n' "$set" "$n" "$BASE/.claude/skills"
+				fi
+			done
+			while IFS=$'\t' read -r t f _; do
+				count=0
+				for l in "$BASE/$f"/*; do [ "$(link_root "$l" 2>/dev/null)" = "$root" ] && count=$((count + 1)); done
+				printf 'linked\t%s\t%s\t%s\n' "$set" "$t" "$count"
+			done <<<"$TOOLS"
+		done < <(sources)
+		printf '%s\n' "$TOOLS" | sed 's/^/folder\t/'
+	} | python3 -c '
+import json, sys
+out = {"found": [], "sets": [], "folders": []}
+sets = {}
+for line in sys.stdin.read().splitlines():
+    f = line.split("\t")
+    if f[0] == "found":
+        out["found"] = f[1:]
+    elif f[0] == "set":
+        sets[f[1]] = {"name": f[1], "root": f[2], "on": f[3] == "on", "skills": [], "linked": {}, "left_out": []}
+        out["sets"].append(sets[f[1]])
+    elif f[0] == "skill":
+        sets[f[1]]["skills"].append(f[2])
+    elif f[0] == "left":
+        sets[f[1]]["left_out"].append({"skill": f[2], "why": f[3], "where": f[4]})
+    elif f[0] == "linked":
+        sets[f[1]]["linked"][f[2]] = int(f[3])
+    elif f[0] == "folder":
+        out["folders"].append({"name": f[1], "path": "~/" + f[2], "readers": f[3]})
+print(json.dumps(out, ensure_ascii=False, indent=1))
+'
 }
 
 # The installed skills only (a skill whose packages are absent is not served), "name: what it is for"
@@ -324,31 +589,40 @@ mcp_dialog() {
 first_login() {
 	local linked=()
 	read -ra linked <<<"$(state_get LINKED)"
-	((${#linked[@]})) && do_link "${linked[@]}" >/dev/null 2>&1
+	((${#linked[@]})) && SOURCE=$EDITION do_link "${linked[@]}" >/dev/null 2>&1
+	auto_link >/dev/null 2>&1
 	[ -z "$(state_get OFFER)" ] && [ -n "$(found)" ] && gui
 	return 0
 }
 
-usage() { printf '%s\n\n%s\n\n%s\n' "$LOCAL20" "$LOCAL25" "$LOCAL33"; }
+usage() { printf '%s\n%s\n\n%s\n\n%s\n' "$LOCAL20" "$LOCAL41" "$LOCAL25" "$LOCAL33"; }
 
 BASE=$HOME
 cmd=status
+SOURCE=
+declare -A SAID=()
+ROOTS_NOW=
 while (($#)); do
 	case $1 in
 		--project) shift; BASE=$(cd "${1:?$LOCAL20}" && pwd) ;;
 		--first-login) cmd=first-login ;;
 		--gui) cmd=gui ;;
 		-h|--help) usage; exit 0 ;;
-		status|link|unlink|list|tools|export|context|find|bundle|sections|commands|run|read|manifest|mcp|serve) cmd=$1; shift; break ;;
+		status|link|unlink|list|tools|export|context|find|bundle|sections|commands|run|read|manifest|mcp|serve|sources) cmd=$1; shift; break ;;
 		*) usage >&2; exit 2 ;;
 	esac
 	shift
 done
+# link and unlink take --source NAME before the folder names: one skill set only
+if [ "$cmd" = link ] || [ "$cmd" = unlink ]; then
+	if [ "${1:-}" = --source ]; then SOURCE=${2:?$LOCAL20}; shift 2; fi
+fi
 if ((EUID == 0)) && [ "$BASE" = "$HOME" ] && [ "$cmd" != list ] && [ "$cmd" != tools ] && [ "$cmd" != find ] && [ "$cmd" != sections ] && [ "$cmd" != commands ] && [ "$cmd" != manifest ] && [ "$cmd" != read ]; then echo "$LOCAL17" >&2; exit 1; fi
 # a project gets the repository folders the assistants read: .agents/skills and .claude/skills
 if [ "$BASE" != "$HOME" ] && [ "$cmd" = link ] && (($# == 0)); then set -- agents claude; fi
 case $cmd in
 	status) do_status ;;
+	sources) if [ "${1:-}" = --json ]; then do_sources_json; else do_sources; fi ;;
 	link) do_link "$@" ;;
 	unlink) do_unlink "$@" ;;
 	list) do_list "$@" ;;

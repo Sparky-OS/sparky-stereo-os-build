@@ -82,6 +82,24 @@ dpkg -r zz-skill-gated >/dev/null 2>&1; dpkg -r zz-skill-pkg >/dev/null 2>&1
 check "removing the package removes the skill" '! as_user sparky-stereo-skills list | grep -q "^zz-test: "'
 check "...and every other skill is still served" '[ "$(as_user sparky-stereo-skills list | wc -l)" -eq "$n_list" ]'
 
+# 3b. a package that names a skill set of its own in paths.d (queue row 808): served, linked at login, gone with the package
+d=/tmp/pkg-zz-set; rm -rf "$d"; mkdir -p "$d/DEBIAN" "$d/usr/share/zz-set/skills/zz-set-one" "$d/usr/share/agent-skills/paths.d"
+printf 'Package: zz-set\nVersion: 1\nArchitecture: all\nMaintainer: t <t@t>\nDescription: test\n' >"$d/DEBIAN/control"
+printf -- '---\nname: zz-set-one\ndescription: A skill of a set another package installs.\n---\n\n# One\n' >"$d/usr/share/zz-set/skills/zz-set-one/SKILL.md"
+printf 'user /usr/share/zz-set/skills\n' >"$d/usr/share/agent-skills/paths.d/zz-set.conf"
+dpkg-deb --build "$d" /tmp/zz-set.deb >/dev/null
+dpkg -i /tmp/zz-set.deb >/dev/null 2>&1
+check "a set named in paths.d is served by the engine" 'as_user sparky-stereo-skills list | grep -q "^zz-set-one: A skill of a set another package installs."'
+mkdir -p /home/tester/.claude; chown tester /home/tester/.claude
+as_user sparky-stereo-skills --first-login >/dev/null 2>&1
+check "...and linked at login into the folders of the partner programs found, nothing asked" '[ "$(readlink /home/tester/.claude/skills/zz-set-one)" = /usr/share/zz-set/skills/zz-set-one ]'
+check "...and status names it" 'as_user sparky-stereo-skills status | grep -q "Skill set zz-set: 1 skills in /usr/share/zz-set/skills"'
+dpkg -r zz-set >/dev/null 2>&1
+check "removing the package leaves a link that points nowhere until the next login" '[ -L /home/tester/.claude/skills/zz-set-one ] && [ ! -e /home/tester/.claude/skills/zz-set-one ]'
+as_user sparky-stereo-skills --first-login >/dev/null 2>&1
+check "...and the next login removes it" '[ ! -L /home/tester/.claude/skills/zz-set-one ]'
+rm -rf /home/tester/.claude
+
 # 4. the dialog, with a stub yad (the engine and the assistants' folders are real)
 mkdir -p /tmp/stubs
 cat >/tmp/stubs/yad <<'YAD'
