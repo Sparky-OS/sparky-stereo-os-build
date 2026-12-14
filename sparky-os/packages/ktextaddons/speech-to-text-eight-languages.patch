@@ -1,13 +1,19 @@
 Description: Translate the dictation messages into eight edition languages
+ .
+ Ported to 2.3.0 (row 1229): merged into 2.3.0's catalogues; the sentence for an engine a
+ version only lists is gone with the mark (continuation 1).
 Origin: vendor
 Author: Daniel Ramos (Capitain Jack)
 Forwarded: not-needed
-Last-Update: 2026-11-22
+Last-Update: 2026-12-14
 
+---
 diff --git a/po/de/libtextspeechtotext.po b/po/de/libtextspeechtotext.po
+index 7baaeeffc..ae694bdd3 100644
 --- a/po/de/libtextspeechtotext.po
 +++ b/po/de/libtextspeechtotext.po
-@@ -164,2 +164,96 @@
+@@ -353,3 +353,92 @@ msgstr ""
+ #, kde-format
  msgid "Default"
  msgstr ""
 +
@@ -87,11 +93,6 @@ diff --git a/po/de/libtextspeechtotext.po b/po/de/libtextspeechtotext.po
 +
 +#: speechtotext/speechtotextengineloader.cpp
 +#, kde-format
-+msgid "The %1 speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."
-+msgstr "Das Spracherkennungsmodul %1 ist in dieser Version nicht verfügbar. Wählen Sie in den Einstellungen für die Spracherkennung ein anderes aus."
-+
-+#: speechtotext/speechtotextengineloader.cpp
-+#, kde-format
 +msgid "The %1 speech-to-text engine needs %2, which is not installed: install it, or choose another engine in the speech-to-text settings."
 +msgstr "Das Spracherkennungsmodul %1 benötigt %2. Installieren Sie das fehlende Programm oder wählen Sie in den Einstellungen für die Spracherkennung ein anderes Modul aus."
 +
@@ -105,11 +106,14 @@ diff --git a/po/de/libtextspeechtotext.po b/po/de/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe transkribiert noch Ihr vorheriges Diktat. Warten Sie auf den Text und starten Sie dann erneut."
 diff --git a/po/es/libtextspeechtotext.po b/po/es/libtextspeechtotext.po
+index 98f02ccff..7337f61f9 100644
 --- a/po/es/libtextspeechtotext.po
 +++ b/po/es/libtextspeechtotext.po
-@@ -170,4 +170,98 @@
+@@ -361,3 +361,97 @@ msgstr "Entrada:"
+ #, kde-format
+ msgid "Default"
  msgstr "Predeterminado"
-
++
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -186,11 +190,6 @@ diff --git a/po/es/libtextspeechtotext.po b/po/es/libtextspeechtotext.po
 +
 +#: speechtotext/speechtotextengineloader.cpp
 +#, kde-format
-+msgid "The %1 speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."
-+msgstr "El motor de habla a texto %1 no está disponible en esta versión. Elige otro motor en la configuración de habla a texto."
-+
-+#: speechtotext/speechtotextengineloader.cpp
-+#, kde-format
 +msgid "The %1 speech-to-text engine needs %2, which is not installed: install it, or choose another engine in the speech-to-text settings."
 +msgstr "El motor de habla a texto %1 necesita %2, que no está instalado. Instálalo o elige otro motor en la configuración de habla a texto."
 +
@@ -204,14 +203,18 @@ diff --git a/po/es/libtextspeechtotext.po b/po/es/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe aún está transcribiendo tu dictado anterior. Espera a que aparezca el texto y vuelve a empezar."
 +
- #~ msgctxt "@title:window"
- #~ msgid "Configure Translator"
++#~ msgctxt "@title:window"
++#~ msgid "Configure Translator"
++#~ msgstr "Configurar traductor"
++
 diff --git a/po/fr/libtextspeechtotext.po b/po/fr/libtextspeechtotext.po
+index 35bdde9e1..6376d8b12 100644
 --- a/po/fr/libtextspeechtotext.po
 +++ b/po/fr/libtextspeechtotext.po
-@@ -165,4 +165,98 @@
+@@ -358,6 +358,95 @@ msgstr "Entrée :"
+ msgid "Default"
  msgstr "Par défaut"
-
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -288,11 +291,6 @@ diff --git a/po/fr/libtextspeechtotext.po b/po/fr/libtextspeechtotext.po
 +
 +#: speechtotext/speechtotextengineloader.cpp
 +#, kde-format
-+msgid "The %1 speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."
-+msgstr "Le moteur de reconnaissance vocale %1 n’est pas disponible dans cette version. Choisissez un autre moteur dans les paramètres de reconnaissance vocale."
-+
-+#: speechtotext/speechtotextengineloader.cpp
-+#, kde-format
 +msgid "The %1 speech-to-text engine needs %2, which is not installed: install it, or choose another engine in the speech-to-text settings."
 +msgstr "Le moteur de reconnaissance vocale %1 nécessite %2, qui n’est pas installé. Installez-le ou choisissez un autre moteur dans les paramètres de reconnaissance vocale."
 +
@@ -306,12 +304,15 @@ diff --git a/po/fr/libtextspeechtotext.po b/po/fr/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe transcrit encore votre dictée précédente. Attendez le texte, puis recommencez."
 +
- #~ msgctxt "@title:window"
- #~ msgid "Configure Translator"
+ #, fuzzy
+ #~| msgid "Language"
+ #~ msgid "Language:"
 diff --git a/po/ja/libtextspeechtotext.po b/po/ja/libtextspeechtotext.po
+index b31358e76..79ddbb27a 100644
 --- a/po/ja/libtextspeechtotext.po
 +++ b/po/ja/libtextspeechtotext.po
-@@ -162,2 +162,95 @@
+@@ -351,3 +351,91 @@ msgstr ""
+ #, kde-format
  msgid "Default"
  msgstr ""
 +
@@ -390,11 +391,6 @@ diff --git a/po/ja/libtextspeechtotext.po b/po/ja/libtextspeechtotext.po
 +
 +#: speechtotext/speechtotextengineloader.cpp
 +#, kde-format
-+msgid "The %1 speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."
-+msgstr "音声認識エンジン %1 はこのバージョンでは利用できません。音声認識の設定で別のエンジンを選択してください。"
-+
-+#: speechtotext/speechtotextengineloader.cpp
-+#, kde-format
 +msgid "The %1 speech-to-text engine needs %2, which is not installed: install it, or choose another engine in the speech-to-text settings."
 +msgstr "音声認識エンジン %1 に必要な %2 がインストールされていません。インストールするか、音声認識の設定で別のエンジンを選択してください。"
 +
@@ -408,11 +404,13 @@ diff --git a/po/ja/libtextspeechtotext.po b/po/ja/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe は前の音声入力をまだ文字に起こしています。テキストが表示されてから、もう一度開始してください。"
 diff --git a/po/ko/libtextspeechtotext.po b/po/ko/libtextspeechtotext.po
+index e0d2a96d7..9094afedd 100644
 --- a/po/ko/libtextspeechtotext.po
 +++ b/po/ko/libtextspeechtotext.po
-@@ -168,4 +168,97 @@
+@@ -360,6 +360,94 @@ msgstr "입력:"
+ msgid "Default"
  msgstr "기본값"
-
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -488,11 +486,6 @@ diff --git a/po/ko/libtextspeechtotext.po b/po/ko/libtextspeechtotext.po
 +
 +#: speechtotext/speechtotextengineloader.cpp
 +#, kde-format
-+msgid "The %1 speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."
-+msgstr "이 버전에서는 %1 받아쓰기 엔진을 사용할 수 없습니다. 받아쓰기 설정에서 다른 엔진을 선택하십시오."
-+
-+#: speechtotext/speechtotextengineloader.cpp
-+#, kde-format
 +msgid "The %1 speech-to-text engine needs %2, which is not installed: install it, or choose another engine in the speech-to-text settings."
 +msgstr "%1 받아쓰기 엔진에 필요한 %2이(가) 설치되어 있지 않습니다. 설치하거나 받아쓰기 설정에서 다른 엔진을 선택하십시오."
 +
@@ -506,14 +499,17 @@ diff --git a/po/ko/libtextspeechtotext.po b/po/ko/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe가 이전 받아쓰기 녹음을 아직 텍스트로 옮기고 있습니다. 텍스트가 나올 때까지 기다린 다음 다시 시작하십시오."
 +
- #~ msgctxt "@title:window"
- #~ msgid "Configure Translator"
+ #~ msgid "Language:"
+ #~ msgstr "언어:"
+ 
 diff --git a/po/pl/libtextspeechtotext.po b/po/pl/libtextspeechtotext.po
+index 35182ac46..ab2c38a3e 100644
 --- a/po/pl/libtextspeechtotext.po
 +++ b/po/pl/libtextspeechtotext.po
-@@ -168,4 +168,99 @@
+@@ -361,6 +361,96 @@ msgstr "Wejście:"
+ msgid "Default"
  msgstr "Domyślne"
-
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -591,11 +587,6 @@ diff --git a/po/pl/libtextspeechtotext.po b/po/pl/libtextspeechtotext.po
 +
 +#: speechtotext/speechtotextengineloader.cpp
 +#, kde-format
-+msgid "The %1 speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."
-+msgstr "Mechanizm zamiany mowy na tekst %1 nie jest dostępny w tej wersji. Wybierz inny w ustawieniach mowy na tekst."
-+
-+#: speechtotext/speechtotextengineloader.cpp
-+#, kde-format
 +msgid "The %1 speech-to-text engine needs %2, which is not installed: install it, or choose another engine in the speech-to-text settings."
 +msgstr "Mechanizm zamiany mowy na tekst %1 wymaga programu %2, który nie jest zainstalowany. Zainstaluj go lub wybierz inny mechanizm w ustawieniach mowy na tekst."
 +
@@ -609,15 +600,17 @@ diff --git a/po/pl/libtextspeechtotext.po b/po/pl/libtextspeechtotext.po
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe nadal przepisuje poprzednie dyktowanie na tekst. Poczekaj na tekst, a potem zacznij ponownie."
 +
- #~ msgctxt "@title:window"
- #~ msgid "Configure Translator"
+ #, fuzzy
+ #~| msgid "Language"
+ #~ msgid "Language:"
 diff --git a/po/zh_CN/libtextspeechtotext.po b/po/zh_CN/libtextspeechtotext.po
+index 92bf86cb4..ca251c574 100644
 --- a/po/zh_CN/libtextspeechtotext.po
 +++ b/po/zh_CN/libtextspeechtotext.po
-@@ -165,2 +165,95 @@
+@@ -359,6 +359,94 @@ msgstr "输入："
  msgid "Default"
  msgstr "默认"
-+
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -693,11 +686,6 @@ diff --git a/po/zh_CN/libtextspeechtotext.po b/po/zh_CN/libtextspeechtotext.po
 +
 +#: speechtotext/speechtotextengineloader.cpp
 +#, kde-format
-+msgid "The %1 speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."
-+msgstr "此版本不提供 %1 语音转文本引擎。请在语音转文本设置中选择其他引擎。"
-+
-+#: speechtotext/speechtotextengineloader.cpp
-+#, kde-format
 +msgid "The %1 speech-to-text engine needs %2, which is not installed: install it, or choose another engine in the speech-to-text settings."
 +msgstr "%1 语音转文本引擎需要 %2，但尚未安装该程序。请安装该程序，或在语音转文本设置中选择其他引擎。"
 +
@@ -710,13 +698,18 @@ diff --git a/po/zh_CN/libtextspeechtotext.po b/po/zh_CN/libtextspeechtotext.po
 +#, kde-format
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe 仍在转录上一次听写。请等文字出来后再开始。"
++
+ #, fuzzy
+ #~| msgid "Language"
+ #~ msgid "Language:"
 diff --git a/po/zh_TW/libtextspeechtotext.po b/po/zh_TW/libtextspeechtotext.po
+index 5877e281f..e5a048bed 100644
 --- a/po/zh_TW/libtextspeechtotext.po
 +++ b/po/zh_TW/libtextspeechtotext.po
-@@ -165,2 +165,95 @@
+@@ -358,6 +358,94 @@ msgstr "輸入："
  msgid "Default"
  msgstr "預設"
-+
+ 
 +#: speechtotext/plugins/vibe/vibespeechtotextclient.cpp
 +#, kde-format
 +msgid "Vibe"
@@ -792,11 +785,6 @@ diff --git a/po/zh_TW/libtextspeechtotext.po b/po/zh_TW/libtextspeechtotext.po
 +
 +#: speechtotext/speechtotextengineloader.cpp
 +#, kde-format
-+msgid "The %1 speech-to-text engine is not available in this version: choose another engine in the speech-to-text settings."
-+msgstr "這個版本不提供 %1 語音轉文字引擎。請在語音轉文字設定中選擇其他引擎。"
-+
-+#: speechtotext/speechtotextengineloader.cpp
-+#, kde-format
 +msgid "The %1 speech-to-text engine needs %2, which is not installed: install it, or choose another engine in the speech-to-text settings."
 +msgstr "%1 語音轉文字引擎需要 %2，但尚未安裝該程式。請安裝該程式，或在語音轉文字設定中選擇其他引擎。"
 +
@@ -809,3 +797,7 @@ diff --git a/po/zh_TW/libtextspeechtotext.po b/po/zh_TW/libtextspeechtotext.po
 +#, kde-format
 +msgid "Vibe is still transcribing your previous dictation: wait for its text, then start again."
 +msgstr "Vibe 仍在將上一次的聽寫轉成文字。請等文字出現後再開始。"
++
+ #, fuzzy
+ #~| msgid "Language"
+ #~ msgid "Language:"
