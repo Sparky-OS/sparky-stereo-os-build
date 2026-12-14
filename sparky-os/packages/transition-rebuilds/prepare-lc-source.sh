@@ -8,7 +8,8 @@
 # plan must equal the published one byte for byte; otherwise debian_prepare stops and names the source, and no source is written
 # that lost its plan.
 # Folders (environment, the defaults are the container's): WORK, SRC (the published .dsc and every file it names), ENTRY (the
-# changelog entry file), TOOLKIT (the build tree's sparky-os folder), REPRODUCIBLE (repo/reproducible.py).
+# changelog entry file), TOOLKIT (the build tree's sparky-os folder), REPRODUCIBLE (repo/reproducible.py), PATCHES (optional:
+# patches added to the end of the series, for a successor with a source change of its own).
 # Needs: DSC, DSC_SHA256, PLAIN_OPTIONS (empty, --edition-entry, --lc-successor or --no-build-depends), SOURCE_DATE_EPOCH and
 # SOURCE_DATE_RFC2822. Leaves the plain source package in WORK/plain and the +lc1 source tree in WORK/lc/source.
 set -euo pipefail
@@ -33,6 +34,26 @@ COPY
 dpkg-source -x "$DSC" t >/dev/null
 # the published plan is saved beside the tree and handed back to lean.debian_prepare, which checks it byte for byte (ORDER 435)
 python3 "$TOOLKIT/repo/plain-from-lc.py" $PLAIN_OPTIONS --save-plan "$WORK/published-preserve.json" t
+# PATCHES (optional): a folder whose patches a successor with a source change of its own adds to the end of the series,
+# applied here so the plain source is built with them (row 818, marble-quick-pair); empty for a transition rebuild. Its
+# subfolder debian/, when present, holds files the successor adds to debian/ (a Lean Code declaration such as
+# sparky-lean-retired-stereo-imports); a file the published source already has is never replaced.
+if [ -n "${PATCHES:-}" ]; then
+	for patch in "$PATCHES"/*.patch; do
+		cp "$patch" t/debian/patches/
+		basename "$patch" >> t/debian/patches/series
+		(cd t && QUILT_PATCHES=debian/patches quilt push -q "$(basename "$patch")")
+	done
+	if [ -d "$PATCHES/debian" ]; then
+		for file in "$PATCHES"/debian/*; do
+			if [ -e "t/debian/$(basename "$file")" ]; then
+				echo "the published source already has debian/$(basename "$file"); a successor adds files, never replaces one" >&2
+				exit 1
+			fi
+			cp "$file" t/debian/
+		done
+	fi
+fi
 python3 - <<'CHANGELOG'
 from pathlib import Path
 import os, re, subprocess

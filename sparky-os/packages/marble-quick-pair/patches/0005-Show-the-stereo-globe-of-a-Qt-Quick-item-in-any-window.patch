@@ -1,0 +1,1011 @@
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Mon, 14 Dec 2026 14:02:43 -0300
+Subject: [PATCH] Show the stereo globe of a Qt Quick item in any window,
+ fitted to the person's depth limits
+
+MarbleMap::stereoSeparation() gives the largest separation for paintStereo() that keeps every pixel of the view
+inside the person's depth limits: the globe's near side is the nearest pixel and the sky at infinity, where the
+view shows it, the farthest, in the orthographic globe and in the vertical perspective
+(VerticalPerspectiveProjection::stereoParallax). The limits are in pixels of the view, so the parallax on the
+screen is the same for a small and a large globe; MarbleWidget can use the same function.
+
+MarbleQuickItem draws its pair with that separation, from the limits Stereo KWin sends for the layer's own
+surface (libstereo-declare, read on the GUI thread: the library keeps its state per thread and updatePaintNode()
+runs on the render thread). Until they arrive the two eyes are the same; a compositor that does not send them
+gets the flat globe. New: stereo3DShown and stereo3DProblem (the window has no alpha channel, no depth limits,
+the layer failed) so a program can tell the person, stereo3DRenderScale (the size each eye is drawn at), and
+surfacePoints, round marks a program puts on the globe, drawn with it in both eyes at their place on the surface.
+The Marble singleton says stereo3DSupported, so a program can offer 3D without making a map first.
+
+StereoLayer follows libstereo-declare's convention for a program that shares it (Stereo Union, Qt's own users):
+started once on Qt's queue, EBUSY taken as already started, never finished by the layer; a second layer in the
+same process (two globes in one Plasma shell) works. The surface is declared before its first buffer, and a
+declaration that fails is said once and the globe drawn flat, never two views on an undeclared surface.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Origin: other, Sparky Stereo OS (our Marble branch order818, on the published series of 4:26.04.0-2+stereo3d5)
+Forwarded: no
+Last-Update: 2026-12-14
+---
+ src/lib/marble/MarbleMap.cpp                  |  26 ++
+ src/lib/marble/MarbleMap.h                    |  14 +
+ src/lib/marble/StereoLayer.cpp                | 181 +++++++++---
+ src/lib/marble/StereoLayer.h                  |  33 ++-
+ .../declarative/MarbleDeclarativeObject.cpp   |   7 +
+ .../declarative/MarbleDeclarativeObject.h     |   3 +
+ .../marble/declarative/MarbleQuickItem.cpp    | 266 +++++++++++++++++-
+ src/lib/marble/declarative/MarbleQuickItem.h  |  38 +++
+ .../VerticalPerspectiveProjection.cpp         |  10 +
+ .../VerticalPerspectiveProjection.h           |   8 +
+ 10 files changed, 537 insertions(+), 49 deletions(-)
+
+diff --git a/src/lib/marble/MarbleMap.cpp b/src/lib/marble/MarbleMap.cpp
+index 9a81124..63b9b0e 100644
+--- a/src/lib/marble/MarbleMap.cpp
++++ b/src/lib/marble/MarbleMap.cpp
+@@ -882,6 +882,32 @@ void MarbleMap::paintStereo(GeoPainter &leftEye, GeoPainter &rightEye, GeoPainte
+     d->updateRenderState(oldRenderStatus);
+ }
+ 
++qreal MarbleMap::stereoSeparation(qreal sunk, qreal popped) const
++{
++    // The parallax between the eyes of the nearest pixel and of the sky, as paintStereo() draws them, for a sine of half the
++    // separation of 1: in the orthographic globe the near side moves by the radius each way and the sky by as much the other way
++    qreal nearest = 0;
++    qreal sky = 0;
++    if (d->m_viewport.projection() == Spherical) {
++        nearest = 2 * d->m_viewport.radius();
++        sky = nearest;
++    } else if (d->m_viewport.projection() == VerticalPerspective) {
++        static_cast<const VerticalPerspectiveProjection *>(d->m_viewport.currentProjection())->stereoParallax(&d->m_viewport, nearest, sky);
++    }
++    if (nearest <= 0 || popped <= 0) {
++        return 0;
++    }
++    qreal sine = popped / nearest;
++    // The sky is part of the view where the globe does not cover it
++    if (d->m_layerManager.showBackground() && !d->m_viewport.mapCoversViewport()) {
++        if (sunk <= 0) {
++            return 0;
++        }
++        sine = qMin(sine, sunk / sky);
++    }
++    return 2 * qAsin(qMin(sine, qreal(1)));
++}
++
+ void MarbleMap::paint(GeoPainter &painter, const QRect &dirtyRect)
+ {
+     Q_UNUSED(dirtyRect);
+diff --git a/src/lib/marble/MarbleMap.h b/src/lib/marble/MarbleMap.h
+index 39afde6..f11819d 100644
+--- a/src/lib/marble/MarbleMap.h
++++ b/src/lib/marble/MarbleMap.h
+@@ -443,6 +443,20 @@ public:
+      */
+     void paintStereo(GeoPainter &leftEye, GeoPainter &rightEye, GeoPainter &painter, qreal separation);
+ 
++    /**
++     * @brief The separation for paintStereo() that keeps every pixel of the view inside the given depth limits.
++     *
++     * The largest angle between the two cameras for which no pixel of the view stands further in front of the screen than
++     * @p popped or further behind it than @p sunk. paintStereo() keeps the globe's center on the screen plane: the near side
++     * of the globe is the nearest pixel, and the sky at infinity, where the view shows it, the farthest. The limits are the
++     * person's, in pixels of the view; the angle follows from them and from the globe's size in the view, so the parallax on
++     * the screen is the same for a small and a large view.
++     * @param sunk how far behind the screen anything may go, in pixels of the view
++     * @param popped how far in front of the screen anything may go, in pixels of the view
++     * @return the angle in radians, 0 for a projection that paintStereo() shows flat
++     */
++    qreal stereoSeparation(qreal sunk, qreal popped) const;
++
+ public Q_SLOTS:
+ 
+     /**
+diff --git a/src/lib/marble/StereoLayer.cpp b/src/lib/marble/StereoLayer.cpp
+index 5784935..73f1c94 100644
+--- a/src/lib/marble/StereoLayer.cpp
++++ b/src/lib/marble/StereoLayer.cpp
+@@ -12,10 +12,13 @@
+ #include <QGuiApplication>
+ #include <QImage>
+ #include <QPointer>
++#include <QString>
++#include <QTimer>
+ #include <QWidget>
+ #include <QWindow>
+ #include <QtGui/qpa/qplatformwindow_p.h>
+ 
++#include <cerrno>
+ #include <cstring>
+ #include <sys/mman.h>
+ #include <unistd.h>
+@@ -158,22 +161,44 @@ bool createBuffer(Buffer &buffer, wl_shm *shm, wl_event_queue *queue, const QSiz
+ 
+ }
+ 
++// libstereo-declare keeps one state per thread, which the whole program shares: a style or another layer may have started it
++// on this thread already (EBUSY). It is started once, on Qt's own queue, and left to the program for its whole life, as the
++// library's documentation for Qt on Wayland and Stereo Union's depth exchange do; finishing it would take the declarations
++// and followers of everything else in the process with it.
++static bool startLibrary()
++{
++    static thread_local int result = 1;
++    if (result == 1) {
++        wl_display *display = waylandDisplay();
++        result = display ? stereo_declare_wayland_init(display, nullptr) : -ENOTSUP;
++        if (result == -EBUSY) {
++            result = 0;
++        }
++    }
++    return result == 0;
++}
++
+ class StereoLayer::Private
+ {
+ public:
+     explicit Private(QWidget *area)
+         : m_area(area)
+     {
++        startLibrary();
+     }
+ 
+     explicit Private(QWindow *window)
+         : m_window(window)
+     {
++        startLibrary();
+     }
+ 
+-    bool create();
++    enum class Created { Yes, NotYet, Failed };
++    Created create();
+     void destroy();
+     void place();
++    void fail(const QString &why);
++    static void limitsSent(void *data, wl_surface *, const stereo_depth_limits *);
+     QWindow *window() const;
+     bool isShown() const;
+ 
+@@ -189,8 +214,12 @@ public:
+     wp_viewport *m_viewport = nullptr;
+     Buffer m_buffers[2];
+     bool m_declared = false;
+-    bool m_initialized = false;
+     bool m_shown = false;
++    // The person's depth limits follow the layer's own surface, so nothing else that follows the window loses its listener
++    bool m_followingLimits = false;
++    bool m_limitsNotOffered = false;
++    std::function<void()> m_limitsChanged;
++    QString m_failure;
+     QPoint m_placedPosition{-1, -1};
+     QSize m_placedSize;
+ };
+@@ -232,25 +261,35 @@ bool StereoLayer::Private::isShown() const
+     return m_window && m_window->isVisible() && !m_rect.isEmpty();
+ }
+ 
+-bool StereoLayer::Private::create()
++void StereoLayer::Private::limitsSent(void *data, wl_surface *, const stereo_depth_limits *)
++{
++    auto *layer = static_cast<Private *>(data);
++    if (layer->m_limitsChanged) {
++        layer->m_limitsChanged();
++    }
++}
++
++StereoLayer::Private::Created StereoLayer::Private::create()
+ {
+     QWindow *window = this->window();
+     auto *windowInterface = window ? window->nativeInterface<QNativeInterface::Private::QWaylandWindow>() : nullptr;
+     if (!windowInterface || !windowInterface->surface()) {
+-        return false;
++        return Created::NotYet;
++    }
++    if (!startLibrary()) {
++        fail(QStringLiteral("the stereo content declaration could not be started"));
++        return Created::Failed;
++    }
++    // Qt's event loop binds the library's globals on its own queue, soon after it started
++    if (!stereo_supported_wayland()) {
++        return Created::NotYet;
+     }
+     m_display = waylandDisplay();
+     m_queue = wl_display_create_queue(m_display);
+     m_registry = readGlobals(m_display, m_queue, m_globals);
+-    if (stereo_declare_wayland_init(m_display, m_queue) != 0) {
+-        destroy();
+-        return false;
+-    }
+-    m_initialized = true;
+-    wl_display_roundtrip_queue(m_display, m_queue);
+-    if (!stereo_supported_wayland()) {
+-        destroy();
+-        return false;
++    if (!m_globals.compositor || !m_globals.subcompositor || !m_globals.shm || !m_globals.viewporter) {
++        fail(QStringLiteral("the compositor lacks a global the layer needs"));
++        return Created::Failed;
+     }
+     m_surface = wl_compositor_create_surface(m_globals.compositor);
+     // Qt makes subsurfaces only above their parent, this one is placed below the window's surface
+@@ -263,19 +302,35 @@ bool StereoLayer::Private::create()
+     wl_region *empty = wl_compositor_create_region(m_globals.compositor);
+     wl_surface_set_input_region(m_surface, empty);
+     wl_region_destroy(empty);
+-    return true;
++    // The declaration comes before any buffer: a surface that holds two views is never shown undeclared
++    const int result = stereo_declare_wayland(m_surface, STEREO_SBS_FULL, STEREO_CLASS_VIDEO, STEREO_VIDEO_CURRENT);
++    if (result < 0) {
++        fail(QStringLiteral("the stereo content declaration failed: ") + QString::fromLocal8Bit(strerror(-result)));
++        return Created::Failed;
++    }
++    m_declared = true;
++    return Created::Yes;
++}
++
++void StereoLayer::Private::fail(const QString &why)
++{
++    if (m_failure.isEmpty()) {
++        mDebug() << "the globe is shown flat, one view:" << why;
++    }
++    m_failure = why;
++    destroy();
+ }
+ 
+ void StereoLayer::Private::destroy()
+ {
++    if (m_followingLimits) {
++        stereo_depth_wayland_unwatch(m_surface);
++        m_followingLimits = false;
++    }
+     if (m_declared) {
+         stereo_remove_wayland(m_surface);
+         m_declared = false;
+     }
+-    if (m_initialized) {
+-        stereo_declare_wayland_finish();
+-        m_initialized = false;
+-    }
+     if (m_viewport) {
+         wp_viewport_destroy(m_viewport);
+         m_viewport = nullptr;
+@@ -377,13 +432,28 @@ void StereoLayer::update()
+     d->place();
+ }
+ 
+-void StereoLayer::showEyes(const QImage &left, const QImage &right)
++bool StereoLayer::showEyes(const QImage &left, const QImage &right)
+ {
+-    if (!d->isShown() || left.isNull() || right.isNull() || left.size() != right.size()) {
+-        return;
++    if (!d->m_failure.isEmpty() || !d->isShown() || left.isNull() || right.isNull() || left.size() != right.size()) {
++        return false;
+     }
+-    if (!d->m_surface && !d->create()) {
+-        return;
++    if (!d->m_surface) {
++        switch (d->create()) {
++        case Private::Created::Yes:
++            break;
++        case Private::Created::NotYet:
++            // A widget asks for its next frame itself; an item of a Qt Quick window does as the caller decides
++            if (d->m_area) {
++                QTimer::singleShot(16, d->m_area, [area = d->m_area]() {
++                    if (area) {
++                        area->update();
++                    }
++                });
++            }
++            return false;
++        case Private::Created::Failed:
++            return false;
++        }
+     }
+     // Nothing is listened to on the queue of the layer but the release of buffers
+     wl_display_dispatch_queue_pending(d->m_display, d->m_queue);
+@@ -408,7 +478,7 @@ void StereoLayer::showEyes(const QImage &left, const QImage &right)
+         }
+     }
+     if (!buffer) {
+-        return;
++        return false;
+     }
+ 
+     const int stride = pixels.width() * 4;
+@@ -419,20 +489,50 @@ void StereoLayer::showEyes(const QImage &left, const QImage &right)
+     }
+ 
+     d->place();
+-    if (!d->m_declared) {
+-        const int result = stereo_declare_wayland(d->m_surface, STEREO_SBS_FULL, STEREO_CLASS_VIDEO, STEREO_VIDEO_CURRENT);
+-        if (result < 0) {
+-            mDebug() << "declaring the stereo content failed:" << strerror(-result);
+-        } else {
+-            d->m_declared = true;
+-        }
+-    }
+     buffer->busy = true;
+     wl_surface_attach(d->m_surface, buffer->buffer, 0, 0);
+     wl_surface_damage_buffer(d->m_surface, 0, 0, pixels.width(), pixels.height());
+     wl_surface_commit(d->m_surface);
++    // The compositor sends the limits to the surfaces of a window it shows: the layer follows them once it shows something
++    if (!d->m_followingLimits && !d->m_limitsNotOffered) {
++        const int result = stereo_depth_wayland_watch_limits(d->m_surface, Private::limitsSent, d);
++        d->m_followingLimits = result == 0;
++        d->m_limitsNotOffered = result == -ENOTSUP;
++    }
+     wl_display_flush(d->m_display);
+     d->m_shown = true;
++    return true;
++}
++
++StereoLayer::DepthLimits StereoLayer::depthLimits(qreal bufferWidth, qreal shownWidth, qreal &sunk, qreal &popped) const
++{
++    if (d->m_limitsNotOffered) {
++        return DepthLimits::NotOffered;
++    }
++    if (!d->m_followingLimits) {
++        return DepthLimits::NotYetKnown;
++    }
++    stereo_depth_limits limits;
++    const int result = stereo_depth_wayland_get_buffer_limits(d->m_surface, bufferWidth, shownWidth, &limits);
++    if (result == -ENOTSUP) {
++        return DepthLimits::NotOffered;
++    }
++    if (result != 0) {
++        return DepthLimits::NotYetKnown;
++    }
++    sunk = limits.sunk;
++    popped = limits.popped;
++    return DepthLimits::Known;
++}
++
++void StereoLayer::setDepthLimitsChanged(const std::function<void()> &handler)
++{
++    d->m_limitsChanged = handler;
++}
++
++QString StereoLayer::failure() const
++{
++    return d->m_failure;
+ }
+ 
+ }
+@@ -467,8 +567,23 @@ bool StereoLayer::isSupported()
+     return false;
+ }
+ 
+-void StereoLayer::showEyes(const QImage &, const QImage &)
++bool StereoLayer::showEyes(const QImage &, const QImage &)
++{
++    return false;
++}
++
++StereoLayer::DepthLimits StereoLayer::depthLimits(qreal, qreal, qreal &, qreal &) const
++{
++    return DepthLimits::NotOffered;
++}
++
++void StereoLayer::setDepthLimitsChanged(const std::function<void()> &)
++{
++}
++
++QString StereoLayer::failure() const
+ {
++    return {};
+ }
+ 
+ void StereoLayer::update()
+diff --git a/src/lib/marble/StereoLayer.h b/src/lib/marble/StereoLayer.h
+index f922dc0..6f5616c 100644
+--- a/src/lib/marble/StereoLayer.h
++++ b/src/lib/marble/StereoLayer.h
+@@ -8,11 +8,16 @@
+ 
+ class QImage;
+ class QRect;
++class QString;
+ class QWidget;
+ class QWindow;
+ 
+ #include "marble_export.h"
+ 
++#include <QtGlobal>
++
++#include <functional>
++
+ namespace Marble
+ {
+ 
+@@ -41,8 +46,32 @@ public:
+     /** @brief True if the compositor offers what the layer needs */
+     static bool isSupported();
+ 
+-    /** @brief Show the two views, both at the size of the widget in device pixels */
+-    void showEyes(const QImage &left, const QImage &right);
++    /**
++     * @brief Show the two views, both of the same size, side by side in the layer
++     * @return false while the declaration is not ready yet (try again with the next frame) or after it failed (see failure())
++     */
++    bool showEyes(const QImage &left, const QImage &right);
++
++    /** @brief What the layer knows of the person's depth limits */
++    enum class DepthLimits {
++        NotYetKnown, ///< the compositor has not sent them yet, or the layer has shown nothing yet
++        Known,
++        NotOffered ///< the compositor does not send them
++    };
++    /**
++     * @brief The person's depth limits on the layer's output, as the compositor resolves them
++     * @param bufferWidth the width of one view in pixels
++     * @param shownWidth the width the compositor shows one view at on the output, in its pixels
++     * @param sunk set to how far behind the screen anything may go, in pixels of the view, when known
++     * @param popped set to how far in front of it, in pixels of the view, when known
++     */
++    DepthLimits depthLimits(qreal bufferWidth, qreal shownWidth, qreal &sunk, qreal &popped) const;
++    /** @brief Called whenever the compositor sends the limits, on the thread the window lives on; read depthLimits() on that thread too
++     * (libstereo-declare keeps its state per thread, a render thread has none) */
++    void setDepthLimitsChanged(const std::function<void()> &handler);
++
++    /** @brief Why the layer cannot show the views, empty while it can */
++    QString failure() const;
+     /** @brief Follow the widget when it moves or changes size, and hide the layer while it is not shown */
+     void update();
+     /** @brief Take the views off the screen */
+diff --git a/src/lib/marble/declarative/MarbleDeclarativeObject.cpp b/src/lib/marble/declarative/MarbleDeclarativeObject.cpp
+index 22bca82..0be2a2a 100644
+--- a/src/lib/marble/declarative/MarbleDeclarativeObject.cpp
++++ b/src/lib/marble/declarative/MarbleDeclarativeObject.cpp
+@@ -5,6 +5,8 @@
+ 
+ #include "MarbleDeclarativeObject.h"
+ 
++#include "MarbleQuickItem.h"
++
+ #include "MarbleDirs.h"
+ #include "MarbleGlobal.h"
+ 
+@@ -28,6 +30,11 @@ MarbleDeclarativeObject::~MarbleDeclarativeObject()
+     delete d;
+ }
+ 
++bool MarbleDeclarativeObject::stereo3DSupported() const
++{
++    return Marble::MarbleQuickItem::isStereo3DSupported();
++}
++
+ QString MarbleDeclarativeObject::version() const
+ {
+     return QString::fromLatin1(MARBLE_VERSION_STRING);
+diff --git a/src/lib/marble/declarative/MarbleDeclarativeObject.h b/src/lib/marble/declarative/MarbleDeclarativeObject.h
+index 5c6b0bb..1e21cd4 100644
+--- a/src/lib/marble/declarative/MarbleDeclarativeObject.h
++++ b/src/lib/marble/declarative/MarbleDeclarativeObject.h
+@@ -22,6 +22,8 @@ class MarbleDeclarativeObject : public QObject
+     QML_SINGLETON
+ 
+     Q_PROPERTY(QString version READ version CONSTANT)
++    /** True on a Wayland desktop that takes stereo content: a MarbleItem's stereo3D can show its globe in 3D there */
++    Q_PROPERTY(bool stereo3DSupported READ stereo3DSupported CONSTANT)
+ 
+ public:
+     explicit MarbleDeclarativeObject(QObject *parent = nullptr);
+@@ -30,6 +32,7 @@ public:
+ 
+     /** Returns the Marble library version */
+     QString version() const;
++    bool stereo3DSupported() const;
+ 
+ public Q_SLOTS:
+     /**
+diff --git a/src/lib/marble/declarative/MarbleQuickItem.cpp b/src/lib/marble/declarative/MarbleQuickItem.cpp
+index 1b60c9c..d5dcf30 100644
+--- a/src/lib/marble/declarative/MarbleQuickItem.cpp
++++ b/src/lib/marble/declarative/MarbleQuickItem.cpp
+@@ -13,6 +13,7 @@
+ #include <QSGSimpleTextureNode>
+ #include <QScreen>
+ #include <QSettings>
++#include <QTimer>
+ #include <QtMath>
+ 
+ #include <memory>
+@@ -26,7 +27,9 @@
+ #include <GeoDataLatLonAltBox.h>
+ #include <GeoDataLookAt.h>
+ #include <GeoPainter.h>
++#include <LayerInterface.h>
+ #include <MarbleAbstractPresenter.h>
++#include <MarbleDebug.h>
+ #include <MarbleInputHandler.h>
+ #include <MarbleMap.h>
+ #include <MarbleMath.h>
+@@ -174,6 +177,52 @@ private:
+     //        bool m_usePinchArea;
+ };
+ 
++namespace
++{
++// Round marks a program puts on the globe: drawn with the globe, at their place on it, so in stereo each eye shows them
++// where it shows the surface under them
++class SurfacePointsLayer : public LayerInterface
++{
++public:
++    struct Point {
++        GeoDataCoordinates coordinates;
++        qreal radius;
++        QColor color;
++        QColor borderColor;
++        qreal borderWidth;
++    };
++
++    QStringList renderPosition() const override
++    {
++        return {QStringLiteral("PLACEMARKS")};
++    }
++
++    // Over the map's own placemarks
++    qreal zValue() const override
++    {
++        return 10;
++    }
++
++    bool render(GeoPainter *painter, ViewportParams *, const QString &, GeoSceneLayer *) override
++    {
++        if (m_points.isEmpty()) {
++            return true;
++        }
++        painter->save();
++        painter->setRenderHint(QPainter::Antialiasing, true);
++        for (const Point &point : std::as_const(m_points)) {
++            painter->setBrush(point.color);
++            painter->setPen(point.borderWidth > 0 ? QPen(point.borderColor, point.borderWidth) : QPen(Qt::NoPen));
++            painter->drawEllipse(point.coordinates, 2 * point.radius, 2 * point.radius);
++        }
++        painter->restore();
++        return true;
++    }
++
++    QList<Point> m_points;
++};
++}
++
+ class MarbleQuickItemPrivate
+ {
+ public:
+@@ -224,6 +273,9 @@ public:
+ 
+ private:
+     friend class MarbleQuickItem;
++    // Before the map, so that it outlives the map's list of layers
++    SurfacePointsLayer m_pointsLayer;
++    QVariantList m_surfacePoints;
+     MarbleModel m_model;
+     MarbleMap m_map;
+     Marble::MapTheme m_mapTheme;
+@@ -246,8 +298,11 @@ private:
+     bool m_hoverEnabled;
+     bool m_invertColorEnabled;
+ 
++    bool stereo3DWanted(const MarbleQuickItem *item) const;
+     bool stereo3DActive(const MarbleQuickItem *item) const;
+     void resetStereo3D();
++    void setStereo3DProblem(MarbleQuickItem *item, MarbleQuickItem::Stereo3DProblem problem);
++    void setStereo3DShown(MarbleQuickItem *item, bool shown);
+ 
+     // The globe in stereo 3D: the two views in a layer under the window, the item transparent over it but for the interface
+     bool m_stereo3D = false;
+@@ -255,22 +310,68 @@ private:
+     bool m_stereoShown = false;
+     QMetaObject::Connection m_stereoFrameConnection;
+     bool m_stereoPainting = false;
++    qreal m_stereoRenderScale = 1;
++    // Kept until stereo3D is set again or the item goes to another window, so the layer is not made again at every frame
++    MarbleQuickItem::Stereo3DProblem m_stereoProblem = MarbleQuickItem::NoStereo3DProblem;
++    qreal m_stereoSeparation = -1;
++    // The person's limits in pixels of the output, read on the GUI thread: libstereo-declare keeps its state per thread,
++    // and updatePaintNode() runs on the render thread, which reads these while the GUI thread waits
++    bool m_limitsKnown = false;
++    qreal m_limitsSunk = 0;
++    qreal m_limitsPopped = 0;
++    bool readDepthLimits();
+ };
+ 
+-// The globe is shown in 3D where the compositor takes it, the window has the alpha channel the layer shows through
+-// and the map is a globe that has a theme
+-bool MarbleQuickItemPrivate::stereo3DActive(const MarbleQuickItem *item) const
++// The globe is wanted in 3D where the compositor takes it, on a globe that has a theme
++bool MarbleQuickItemPrivate::stereo3DWanted(const MarbleQuickItem *item) const
+ {
+-    const QQuickWindow *window = item->window();
+-    return m_stereo3D && MarbleQuickItem::isStereo3DSupported() && window && window->format().alphaBufferSize() > 0 && item->isVisible()
++    return m_stereo3D && MarbleQuickItem::isStereo3DSupported() && item->window() && item->isVisible()
+         && (m_map.projection() == Spherical || m_map.projection() == VerticalPerspective) && m_model.mapTheme();
+ }
+ 
++// ... and shown in 3D when the window has the alpha channel the layer shows through and nothing failed
++bool MarbleQuickItemPrivate::stereo3DActive(const MarbleQuickItem *item) const
++{
++    return stereo3DWanted(item) && item->window()->format().alphaBufferSize() > 0 && m_stereoProblem == MarbleQuickItem::NoStereo3DProblem;
++}
++
+ void MarbleQuickItemPrivate::resetStereo3D()
+ {
+     QObject::disconnect(m_stereoFrameConnection);
+     m_stereoLayer.reset();
+-    m_stereoShown = false;
++    m_stereoSeparation = -1;
++    m_limitsKnown = false;
++}
++
++// On the GUI thread: the limits in pixels of the output (a buffer shown at its own width)
++bool MarbleQuickItemPrivate::readDepthLimits()
++{
++    qreal sunk = 0;
++    qreal popped = 0;
++    const bool known = m_stereoLayer && m_stereoLayer->depthLimits(1, 1, sunk, popped) == StereoLayer::DepthLimits::Known;
++    const bool changed = known != m_limitsKnown || (known && (sunk != m_limitsSunk || popped != m_limitsPopped));
++    m_limitsKnown = known;
++    m_limitsSunk = known ? sunk : 0;
++    m_limitsPopped = known ? popped : 0;
++    return changed;
++}
++
++void MarbleQuickItemPrivate::setStereo3DProblem(MarbleQuickItem *item, MarbleQuickItem::Stereo3DProblem problem)
++{
++    if (m_stereoProblem == problem) {
++        return;
++    }
++    m_stereoProblem = problem;
++    Q_EMIT item->stereo3DProblemChanged(problem);
++}
++
++void MarbleQuickItemPrivate::setStereo3DShown(MarbleQuickItem *item, bool shown)
++{
++    if (m_stereoShown == shown) {
++        return;
++    }
++    m_stereoShown = shown;
++    Q_EMIT item->stereo3DShownChanged(shown);
+ }
+ 
+ namespace
+@@ -318,6 +419,8 @@ MarbleQuickItem::MarbleQuickItem(QQuickItem *parent)
+     d->m_mapTheme.setMap(this);
+ 
+     connect(&d->m_map, SIGNAL(repaintNeeded(QRegion)), this, SLOT(update()));
++    d->m_map.addLayer(&d->m_pointsLayer);
++
+     connect(this, &MarbleQuickItem::widthChanged, this, &MarbleQuickItem::resizeMap);
+     connect(this, &MarbleQuickItem::heightChanged, this, &MarbleQuickItem::resizeMap);
+     connect(&d->m_map, &MarbleMap::visibleLatLonAltBoxChanged, this, &MarbleQuickItem::updatePositionVisibility);
+@@ -471,17 +574,82 @@ void MarbleQuickItem::setStereo3D(bool enabled)
+         return;
+     }
+     d->m_stereo3D = enabled;
+-    if (!d->stereo3DActive(this)) {
+-        d->resetStereo3D();
+-    }
++    // Setting it again is the person's way to ask for the pair again after a problem
++    d->resetStereo3D();
++    d->setStereo3DShown(this, false);
++    d->setStereo3DProblem(this, NoStereo3DProblem);
+     update();
+     Q_EMIT stereo3DChanged(enabled);
+ }
+ 
++bool MarbleQuickItem::stereo3DShown() const
++{
++    return d->m_stereoShown;
++}
++
++MarbleQuickItem::Stereo3DProblem MarbleQuickItem::stereo3DProblem() const
++{
++    return d->m_stereoProblem;
++}
++
++qreal MarbleQuickItem::stereo3DRenderScale() const
++{
++    return d->m_stereoRenderScale;
++}
++
++void MarbleQuickItem::setStereo3DRenderScale(qreal scale)
++{
++    scale = qBound(qreal(0.5), scale, qreal(2));
++    if (qFuzzyCompare(d->m_stereoRenderScale, scale)) {
++        return;
++    }
++    d->m_stereoRenderScale = scale;
++    update();
++    Q_EMIT stereo3DRenderScaleChanged(scale);
++}
++
++QVariantList MarbleQuickItem::surfacePoints() const
++{
++    return d->m_surfacePoints;
++}
++
++void MarbleQuickItem::setSurfacePoints(const QVariantList &points)
++{
++    d->m_surfacePoints = points;
++    QList<SurfacePointsLayer::Point> parsed;
++    parsed.reserve(points.size());
++    for (const QVariant &entry : points) {
++        const QVariantMap point = entry.toMap();
++        bool latitudeOk = false;
++        bool longitudeOk = false;
++        const qreal latitude = point.value(QStringLiteral("latitude")).toReal(&latitudeOk);
++        const qreal longitude = point.value(QStringLiteral("longitude")).toReal(&longitudeOk);
++        if (!latitudeOk || !longitudeOk) {
++            continue;
++        }
++        parsed.append({GeoDataCoordinates(longitude, latitude, 0, GeoDataCoordinates::Degree),
++                       point.value(QStringLiteral("radius"), 3).toReal(),
++                       point.value(QStringLiteral("color"), QColor(Qt::white)).value<QColor>(),
++                       point.value(QStringLiteral("borderColor"), QColor(Qt::transparent)).value<QColor>(),
++                       point.value(QStringLiteral("borderWidth"), 0).toReal()});
++    }
++    d->m_pointsLayer.m_points = parsed;
++    update();
++    Q_EMIT surfacePointsChanged();
++}
++
+ QSGNode *MarbleQuickItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *data)
+ {
+     // Called with the GUI thread waiting, so the map is painted here for the two eyes
+     d->m_stereoPainting = d->stereo3DActive(this);
++    if (!d->m_stereoPainting && d->stereo3DWanted(this) && window()->format().alphaBufferSize() <= 0) {
++        QMetaObject::invokeMethod(
++            this,
++            [this]() {
++                d->setStereo3DProblem(this, WindowWithoutAlpha);
++            },
++            Qt::QueuedConnection);
++    }
+     QSGNode *node = QQuickPaintedItem::updatePaintNode(oldNode, data);
+     if (!node) {
+         return nullptr;
+@@ -504,25 +672,56 @@ QSGNode *MarbleQuickItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData
+                 delete child;
+             }
+         }
++        if (d->m_stereoLayer || d->m_stereoShown) {
++            // The map is drawn in the window again (another projection, 3D switched off): the layer goes, from the GUI thread
++            QMetaObject::invokeMethod(
++                this,
++                [this]() {
++                    if (!d->stereo3DActive(this)) {
++                        d->resetStereo3D();
++                        d->setStereo3DShown(this, false);
++                    }
++                },
++                Qt::QueuedConnection);
++        }
+         return node;
+     }
+ 
+     const qreal ratio = window()->devicePixelRatio();
+     const QSize size = d->m_map.size() * ratio;
++    // Each eye at the render scale the program chose; the compositor shows it at the item's size, so the parallax on the screen
++    // stays the same
++    const qreal eyeRatio = ratio * d->m_stereoRenderScale;
++    const QSize eyeSize = d->m_map.size() * eyeRatio;
+     QImage eyes[2];
+     for (QImage &eye : eyes) {
+-        eye = QImage(size, QImage::Format_RGB32);
+-        eye.setDevicePixelRatio(ratio);
++        eye = QImage(eyeSize, QImage::Format_RGB32);
++        eye.setDevicePixelRatio(eyeRatio);
+         eye.fill(Qt::black);
+     }
+     QImage overlay(size, QImage::Format_ARGB32_Premultiplied);
+     overlay.setDevicePixelRatio(ratio);
+     overlay.fill(Qt::transparent);
++
++    // The person's depth limits, as the compositor resolves them for the layer's output, in the view's pixels; until they are
++    // known the two eyes are the same, after them the separation is the largest that keeps every pixel inside them
++    qreal separation = 0;
++    if (d->m_stereoLayer && d->m_limitsKnown) {
++        // The compositor shows the view at the item's size in pixels of the output: a view pixel is ratio of them
++        const qreal sunk = d->m_limitsSunk / ratio;
++        const qreal popped = d->m_limitsPopped / ratio;
++        separation = d->m_map.stereoSeparation(sunk, popped);
++        if (!qFuzzyCompare(1 + separation, 1 + d->m_stereoSeparation)) {
++            mDebug() << "stereo 3D: limits sunk" << sunk << "popped" << popped << "view pixels, radius" << d->m_map.radius() << "separation"
++                     << qRadiansToDegrees(separation) << "degrees";
++            d->m_stereoSeparation = separation;
++        }
++    }
+     {
+         GeoPainter leftEye(&eyes[0], d->m_map.viewport(), d->m_map.mapQuality());
+         GeoPainter rightEye(&eyes[1], d->m_map.viewport(), d->m_map.mapQuality());
+         GeoPainter painter(&overlay, d->m_map.viewport(), d->m_map.mapQuality());
+-        d->m_map.paintStereo(leftEye, rightEye, painter, qDegreesToRadians(2.0));
++        d->m_map.paintStereo(leftEye, rightEye, painter, separation);
+     }
+ 
+     // The layer is shown from the GUI thread, which owns the window
+@@ -534,6 +733,12 @@ QSGNode *MarbleQuickItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData
+             }
+             if (!d->m_stereoLayer) {
+                 d->m_stereoLayer = std::make_unique<StereoLayer>(window());
++                // A change of the person's limits, of the output's mode or of the output the window is on draws again
++                d->m_stereoLayer->setDepthLimitsChanged([this]() {
++                    if (d->readDepthLimits()) {
++                        update();
++                    }
++                });
+                 // The layer follows the item when it moves without being painted again
+                 d->m_stereoFrameConnection = connect(window(), &QQuickWindow::afterAnimating, this, [this]() {
+                     if (d->m_stereoLayer) {
+@@ -542,10 +747,38 @@ QSGNode *MarbleQuickItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData
+                 });
+             }
+             d->m_stereoLayer->setGeometry(mapRectToScene(boundingRect()).toAlignedRect());
+-            d->m_stereoLayer->showEyes(left, right);
++            if (!d->m_stereoLayer->showEyes(left, right)) {
++                if (!d->m_stereoLayer->failure().isEmpty()) {
++                    // Said once and kept: the globe is drawn flat, the program reads why
++                    d->resetStereo3D();
++                    d->setStereo3DShown(this, false);
++                    d->setStereo3DProblem(this, StereoLayerFailed);
++                    update();
++                } else {
++                    // The compositor's declaration is not ready yet: Qt's event loop binds it, the next frame tries again
++                    QTimer::singleShot(16, this, [this]() {
++                        update();
++                    });
++                }
++                return;
++            }
++            qreal sunk = 0;
++            qreal popped = 0;
++            if (d->readDepthLimits()) {
++                update();
++            }
++            if (d->m_stereoLayer->depthLimits(1, 1, sunk, popped) == StereoLayer::DepthLimits::NotOffered) {
++                // Without the person's limits there is no depth to fit: never numbers of our own
++                mDebug() << "the globe is shown flat, one view: the compositor does not send the person's depth limits";
++                d->resetStereo3D();
++                d->setStereo3DShown(this, false);
++                d->setStereo3DProblem(this, DepthLimitsNotOffered);
++                update();
++                return;
++            }
+             if (!d->m_stereoShown) {
+                 // Now that the layer has a picture, the item makes the window transparent over it
+-                d->m_stereoShown = true;
++                d->setStereo3DShown(this, true);
+                 update();
+             }
+         },
+@@ -575,6 +808,11 @@ void MarbleQuickItem::itemChange(ItemChange change, const ItemChangeData &value)
+ {
+     if (change == ItemSceneChange || (change == ItemVisibleHasChanged && !value.boolValue)) {
+         d->resetStereo3D();
++        d->setStereo3DShown(this, false);
++        if (change == ItemSceneChange) {
++            // Another window: a problem of the last one is not this one's
++            d->setStereo3DProblem(this, NoStereo3DProblem);
++        }
+     }
+     QQuickPaintedItem::itemChange(change, value);
+ }
+diff --git a/src/lib/marble/declarative/MarbleQuickItem.h b/src/lib/marble/declarative/MarbleQuickItem.h
+index 41c3d50..f84d29c 100644
+--- a/src/lib/marble/declarative/MarbleQuickItem.h
++++ b/src/lib/marble/declarative/MarbleQuickItem.h
+@@ -77,6 +77,10 @@ class MarbleQuickItem : public QQuickPaintedItem
+     Q_PROPERTY(bool invertColorEnabled READ invertColorEnabled WRITE setInvertColorEnabled NOTIFY invertColorEnabledChanged)
+     Q_PROPERTY(bool stereo3D READ stereo3D WRITE setStereo3D NOTIFY stereo3DChanged)
+     Q_PROPERTY(bool stereo3DSupported READ isStereo3DSupported CONSTANT)
++    Q_PROPERTY(bool stereo3DShown READ stereo3DShown NOTIFY stereo3DShownChanged)
++    Q_PROPERTY(Stereo3DProblem stereo3DProblem READ stereo3DProblem NOTIFY stereo3DProblemChanged)
++    Q_PROPERTY(qreal stereo3DRenderScale READ stereo3DRenderScale WRITE setStereo3DRenderScale NOTIFY stereo3DRenderScaleChanged)
++    Q_PROPERTY(QVariantList surfacePoints READ surfacePoints WRITE setSurfacePoints NOTIFY surfacePointsChanged)
+     Q_PROPERTY(bool workOffline READ workOffline WRITE setWorkOffline NOTIFY workOfflineChanged)
+ 
+ public:
+@@ -93,6 +97,15 @@ public:
+         VerticalPerspective = Marble::VerticalPerspective
+     };
+ 
++    /** @brief Why the globe is flat although stereo3D is on */
++    enum Stereo3DProblem {
++        NoStereo3DProblem = 0, ///< the pair is shown, or stereo3D is off, or the view is not a globe
++        WindowWithoutAlpha = 1, ///< the window has no alpha channel for the layer to show through
++        DepthLimitsNotOffered = 2, ///< the compositor does not send the person's depth limits
++        StereoLayerFailed = 3 ///< the layer could not be made or declared
++    };
++    Q_ENUM(Stereo3DProblem)
++
+     MarbleInputHandler *inputHandler();
+     int zoom() const;
+     int radius() const;
+@@ -157,6 +170,22 @@ public Q_SLOTS:
+      */
+     void setStereo3D(bool enabled);
+ 
++    /**
++     * @brief The size each eye is drawn at, as a factor of the item's size in device pixels, from 0.5 to 2
++     *
++     * The compositor shows each eye at the item's size: a factor above 1 draws more pixels than it shows, below 1 fewer.
++     * The parallax on the screen does not change with it.
++     */
++    void setStereo3DRenderScale(qreal scale);
++
++    /**
++     * @brief Round marks on the globe's surface, drawn by the map in both eyes at their place on the globe
++     *
++     * Each entry is a map with latitude and longitude in degrees, radius in pixels, color, and optionally borderColor and
++     * borderWidth in pixels; the list is drawn in its order, the last entry on top.
++     */
++    void setSurfacePoints(const QVariantList &points);
++
+     Q_INVOKABLE void setShowRuntimeTrace(bool showRuntimeTrace);
+     Q_INVOKABLE void setShowDebugPolygons(bool showDebugPolygons);
+     Q_INVOKABLE void setShowDebugPlacemarks(bool showDebugPlacemarks);
+@@ -183,6 +212,11 @@ public:
+     bool stereo3D() const;
+     /** @brief True on a Wayland desktop that takes stereo content */
+     static bool isStereo3DSupported();
++    /** @brief True while the two views are on the screen */
++    bool stereo3DShown() const;
++    Stereo3DProblem stereo3DProblem() const;
++    qreal stereo3DRenderScale() const;
++    QVariantList surfacePoints() const;
+ 
+     // QQmlParserStatus interface
+ public:
+@@ -302,6 +336,10 @@ Q_SIGNALS:
+ 
+     void invertColorEnabledChanged(bool enabled);
+     void stereo3DChanged(bool enabled);
++    void stereo3DShownChanged(bool shown);
++    void stereo3DProblemChanged(Marble::MarbleQuickItem::Stereo3DProblem problem);
++    void stereo3DRenderScaleChanged(qreal scale);
++    void surfacePointsChanged();
+     void workOfflineChanged();
+ 
+     void geoItemUpdateRequested();
+diff --git a/src/lib/marble/projections/VerticalPerspectiveProjection.cpp b/src/lib/marble/projections/VerticalPerspectiveProjection.cpp
+index d9cfbb6..c52a817 100644
+--- a/src/lib/marble/projections/VerticalPerspectiveProjection.cpp
++++ b/src/lib/marble/projections/VerticalPerspectiveProjection.cpp
+@@ -107,6 +107,16 @@ qreal VerticalPerspectiveProjection::parallaxAtInfinity(const ViewportParams *vi
+     return d->eyeOffset(viewport) * (d->m_P - 1) / d->m_P * d->m_perspectiveRadius;
+ }
+ 
++// An eye at the angle a is off the view axis by P sin(a): the nearest point (cos c = 1, k = 1) moves by sin(a) times the radius
++// of the perspective sphere, a point at infinity by (P - 1) sin(a) of it the other way (see screenCoordinates and parallaxAtInfinity)
++void VerticalPerspectiveProjection::stereoParallax(const ViewportParams *viewport, qreal &nearest, qreal &infinity) const
++{
++    Q_D(const VerticalPerspectiveProjection);
++    d->calculateConstants(viewport->radius());
++    nearest = 2 * d->m_perspectiveRadius;
++    infinity = 2 * (d->m_P - 1) * d->m_perspectiveRadius;
++}
++
+ qreal VerticalPerspectiveProjection::clippingRadius() const
+ {
+     return 1;
+diff --git a/src/lib/marble/projections/VerticalPerspectiveProjection.h b/src/lib/marble/projections/VerticalPerspectiveProjection.h
+index d3d67eb..3c1937a 100644
+--- a/src/lib/marble/projections/VerticalPerspectiveProjection.h
++++ b/src/lib/marble/projections/VerticalPerspectiveProjection.h
+@@ -54,6 +54,14 @@ public:
+      */
+     qreal parallaxAtInfinity(const ViewportParams *viewport) const;
+ 
++    /**
++     * @brief Get the parallax between two eyes at the angles plus and minus a, divided by sin(a), in pixels.
++     * @param viewport the viewport parameters
++     * @param nearest set to that of the globe's nearest point, in front of the screen plane
++     * @param infinity set to that of a point at infinity, behind it
++     */
++    void stereoParallax(const ViewportParams *viewport, qreal &nearest, qreal &infinity) const;
++
+     /**
+      * @brief Get the screen coordinates corresponding to geographical coordinates in the map.
+      * @param coordinates  the coordinates of the requested pixel position
+-- 
+2.53.0
+

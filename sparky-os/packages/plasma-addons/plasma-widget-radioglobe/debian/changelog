@@ -1,3 +1,18 @@
+plasma-widget-radioglobe (0.3.1+git20261214.8ffcee2-1) unstable; urgency=medium
+
+  * Build rcspam's main after v0.3.1 with the Marble globe (branch
+    marble-globe, commit 8ffcee2), the change prepared for his review:
+    Marble's globe offered beside his own when Marble's QML module is
+    installed, by day or by night, with "Enable 3D", the render resolution
+    per eye and a shortcut to Display Settings where the module offers 3D.
+  * Depend on Marble's QML module at the edition's build that shows the
+    globe's pair and draws the stations on its surface.
+  * The edition's defaults (debian/patches/edition-defaults.patch): the
+    Marble globe until the person picks a globe, "Enable 3D" on, the day
+    map. The person's own choices stay theirs.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 14 Dec 2026 17:34:55 +0000
+
 plasma-widget-radioglobe (0.3.1-1) unstable; urgency=medium
 
   * Package rcspam's v0.3.1 applet and its French catalogue.

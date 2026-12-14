@@ -1,0 +1,30 @@
+Description: The edition's defaults: the Marble globe, in 3D
+ Sparky Stereo OS shows Marble's globe until the person picks a globe in the
+ settings (defaultGlobe), with "Enable 3D" on (marble3D); the map stays the
+ day view (marbleMap), which upstream already defaults to. A person's own
+ choice of globe, map or 3D is kept. Upstream keeps the widget's own globe
+ as its default; this patch is the edition's and is not offered upstream.
+Author: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Last-Update: 2026-12-14
+---
+--- a/contents/config/main.xml
++++ b/contents/config/main.xml
+@@ -103,7 +103,7 @@
+       <default></default>
+     </entry>
+     <entry name="defaultGlobe" type="String">
+-      <default>radioglobe</default>
++      <default>marble</default>
+     </entry>
+     <!-- The Marble globe's map: "day" (satellite view) or "night" (the city
+          lights). -->
+@@ -113,7 +113,7 @@
+     <!-- The Marble globe in 3D, where the Marble module and the desktop offer
+          it, and the size each eye is drawn at, in percent. -->
+     <entry name="marble3D" type="Bool">
+-      <default>false</default>
++      <default>true</default>
+     </entry>
+     <entry name="marble3DRenderScale" type="Int">
+       <default>100</default>

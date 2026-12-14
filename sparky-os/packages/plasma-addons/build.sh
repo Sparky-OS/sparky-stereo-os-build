@@ -9,12 +9,12 @@ export PYTHONPATH="$toolkit" DEBEMAIL=Capitain_Jack@yahoo.com DEBFULLNAME='Danie
 export DEB_BUILD_OPTIONS=parallel=4 XZ_DEFAULTS=-T1 DPKG_DEB_THREADS_MAX=1
 . "$dir/release.sh"
 version=$(dpkg-parsechangelog -l "$dir/$name/debian/changelog" -S Version)
-[[ ${version%-*} == "${tag#v}" ]] || { echo "Expected upstream $tag" >&2; exit 1; }
-orig="${name}_${tag#v}.orig.tar.xz"
+[[ ${version%-*} == "$upstream" ]] || { echo "Expected upstream $upstream" >&2; exit 1; }
+orig="${name}_${upstream}.orig.tar.xz"
 verify_archive() {
     local actual
     actual=$(xz -dc -- "$orig" | sha256sum)
-    [[ ${actual%% *} == "$digest" ]] || { echo "Wrong archive for $tag" >&2; exit 1; }
+    [[ ${actual%% *} == "$digest" ]] || { echo "Wrong archive for $ref" >&2; exit 1; }
 }
 case "$step" in
     source)
