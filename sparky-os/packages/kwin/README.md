@@ -1,3 +1,16 @@
+## Zoom and the Magnifier in stereo (+stereo3d81, row 824)
+
+Daniel, 2026-10-11: "Zoom: a magnifier mode ("Lupa", "Bring up") whose area comes toward the viewer; plain zoom keeps constant parallax."
+Until +80 Zoom enlarged an offscreen picture of the scene in which every window was already moved by its eye's share of its level, so a level was multiplied by the zoom (4 px became 8 at 2x and 16 at 4x); the Magnifier drew its glass and frame at the same place in both eyes (at the screen) while the windows in it showed twice or four times their parallax.
+`overlay-stereo3d81/patches` r824-0001 adds `testZoomMagnifierStereo`, r824-0002 the change: a `RenderViewport` knows how many output pixels one of its pixels becomes (`setStereoMagnification`), and the scene draws each level's eye shift and the shear of the effects' depth that many times closer.
+Zoom's offscreen pass is the eye's camera with the zoom as its magnification: every level is kept to within half the zoom in each eye (a level's shift rounds to a whole pixel of the picture the zoom enlarges; exact would need the eye drawn at the zoomed resolution, which Zoom's pattern upscaler and pixel grid cannot take, an open point of row 824).
+The Magnifier paints each eye's source area again directly at the glass's resolution and places the glass at the person's popped limit, or at the part of it `[Effect-magnifier] Depth` says (0 to 100, default 100); the windows in it keep their parallax on its plane exactly.
+r824-0003 and r824-0004: with no output in 3D, ScreenShot2's `CaptureWorkspace` of stereo content is a left-first pair and says `stereo` (before, a picture of two views said it was not); `testScreenshotReply` covers it.
+`RenderViewport` grows by two members at its end; no package outside KWin's own binaries builds one (plasma-stereo-vr-home was read).
+
+Run `prepare-source-81.sh STAGED_80_DIR OUT` with SOURCE_DATE_EPOCH from the recipe commit; it checks the staged +80 descriptor (row 822) and keeps the complete patch series.
+Run `build-81.sh WORK OUT ROUND ARCHIVE PREVIOUS` as `build-80.sh`, with PREVIOUS the staged +80 binaries (the previous family of the link and start gate).
+
 ## Captions at the screen plane (+stereo3d80, row 822)
 
 A caption or subtitle shown over the desktop in a layer surface (Kaption's overlay, namespace `kaption-overlay`) is one picture drawn the same in both eyes (Daniel, 2026-11-22: "captions are subtitles, and thus, rendered the same on both eyes").
