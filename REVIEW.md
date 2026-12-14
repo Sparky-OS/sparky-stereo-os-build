@@ -6,8 +6,8 @@ Report what would go wrong on a person's machine or in a publication round, with
 ## Every recipe
 
 - **The source is named.** A recipe that takes an outside source names its commit or its release file with a checksum and refuses anything else; a work tree's current checkout is never a source.
-- **A carried patch says where it comes from.** A DEP-3 header with `Origin`, the author's name as the project's own records give it and no address, `Applied-Upstream` or `Forwarded`; upstream's own commit is carried in place of a private rewrite when one exists.
-- **No person's address in our files,** also inside a copied licence, a patch header or the copyright line of a file a patch adds.
+- **A carried patch says where it comes from.** A DEP-3 header with `Origin`, the author's name as the project's own records give it, `Applied-Upstream` or `Forwarded`; upstream's own commit is carried in place of a private rewrite when one exists.
+- **We do not leak a person's contact into our files.** An address we learned from a mail, a list or a tracker is never written into a recipe, a header we compose or a comment. What an author published in their own work is carried as they wrote it: their sign-off lines, the copyright lines of the files their patch adds, a licence text's own lines.
 - **The version sorts above every generation** of that source: the published one, the staged ones and the round preparations.
 - **A dependency a feature needs is a Depends.** A Recommends that drops the feature for everyone is a finding; a new or dropped dependency is said in the change.
 - **A successor loses nothing unexplained.** The file list of the new package against the one it replaces, every line that left with its reason.
