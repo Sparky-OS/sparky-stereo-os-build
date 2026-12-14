@@ -22,7 +22,7 @@ if [ -n "${SPARKY_LC_SIBLINGS_FILE:-}" ]; then
 	siblings=(-e SPARKY_LC_SIBLINGS_FILE="$SPARKY_LC_SIBLINGS_FILE" -v "$SPARKY_LC_SIBLINGS_FILE":"$SPARKY_LC_SIBLINGS_FILE":ro)
 	while read -r deb; do [ -n "$deb" ] && siblings+=(-v "$deb":"$deb":ro); done < "$SPARKY_LC_SIBLINGS_FILE"
 fi
-docker run --rm --pull=never --network none --name "${NAME:-sparky-stereo-cooling-build}" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" \
+docker run --rm --pull=never --network none --name "${NAME:-sparky-stereo-cooling-build}" --ulimit core=1 --cpus "${CPUS:-4}" --user "$(id -u):$(id -g)" \
 	--add-host repo.sparkyos.org:127.0.0.1 --add-host d2server:127.0.0.1 -e HOME="$SCRATCH/home" -e OUT="$OUT" -e JOBS=4 \
 	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	"${SPARKY_PROV_ARGS[@]}" "${siblings[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH="$SCRATCH/link" \
