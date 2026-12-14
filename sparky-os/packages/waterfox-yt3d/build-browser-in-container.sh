@@ -8,7 +8,8 @@ set -euo pipefail
 : "${SOURCE_DATE_EPOCH:?a source is dated by its recipe, never by the clock: run this through build-provenance.sh (sparky_provenance_init) or export SOURCE_DATE_EPOCH}" "${SOURCE_DATE_RFC2822:?see SOURCE_DATE_EPOCH}"
 export DEBIAN_FRONTEND=noninteractive DEB_BUILD_OPTIONS=parallel=${BROWSER_JOBS:-4}
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
-OLD=6.7.5-0+stereo3d18+lc1 NEW=6.7.5-0+stereo3d22 COMMIT=4c092853d72c6f47f7e9448c3108030590685bde OLDCOMMIT=1513cd0c6a34740452d96d1e37ecc9d857dd0d1b
+# +stereo3d23 (row 820) starts from the published +stereo3d22+lc1 source; the engine commit is the same.
+OLD=6.7.5-0+stereo3d22+lc1 NEW=6.7.5-0+stereo3d23 COMMIT=4c092853d72c6f47f7e9448c3108030590685bde OLDCOMMIT=4c092853d72c6f47f7e9448c3108030590685bde
 ORIG=sparky-stereo-browser_6.7.5.orig.tar.xz
 XITE=sparky-stereo-browser_6.7.5.orig-xite.tar.xz
 if [ -z "${BROWSER_RESUME:-}" ]; then
@@ -22,25 +23,31 @@ sha256sum sparky-stereo-browser_6.7.5.orig.tar.xz | tee /work/orig.sha256
 dpkg-source --skip-patches -x "sparky-stereo-browser_$OLD.dsc" src >/dev/null
 cd src
 mkdir -p debian/patches
-# Replace the published CSS metrics hunk before applying the quilt series.
-cp /patches/0003-*.patch debian/patches/
-for patch in /patches/002[7-9]-*.patch /patches/003[0-9]-*.patch; do
+# The published +stereo3d22 series ends at 0039 (the recipe's 0001 to 0039, byte for byte); 0040 records this version.
+test "$(tail -n 1 debian/patches/series)" = 0039-SOURCE.edition.json-browser-revision.patch
+for patch in /patches/0040-*.patch; do
     cp "$patch" debian/patches/
     basename "$patch" >> debian/patches/series
 done
+# WebGPU on by default (row 820): the block goes into the package's own defaults beside the WebXR lines, as pref(), so a person's
+# own value in about:config or in a profile wins.
+python3 - <<'PY'
+p = 'debian/package-prefs.js'
+src = open(p).read()
+anchor = 'pref("dom.vr.flat.enabled", true);\n'
+assert src.count(anchor) == 1 and 'dom.webgpu.' not in src
+open(p, 'w').write(src.replace(anchor, anchor + open('/patches/package-prefs-webgpu.js').read()))
+PY
 python3 - <<'PY'
 import os
-top = open('/patches/changelog22.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d22').replace('@DATE@', os.environ['SOURCE_DATE_RFC2822'])
-lc = ('sparky-stereo-browser (6.7.5-0+stereo3d22+lc1) UNRELEASED; urgency=medium\n\n'
+top = open('/patches/changelog23.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d23').replace('@DATE@', os.environ['SOURCE_DATE_RFC2822'])
+lc = ('sparky-stereo-browser (6.7.5-0+stereo3d23+lc1) UNRELEASED; urgency=medium\n\n'
       '  * Apply verified native Lean Code before compilation and qualified lc1\n'
       '    payload assembly; retain exact authored source and HR companions.\n\n'
       ' -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  ' + os.environ['SOURCE_DATE_RFC2822'] + '\n\n')
 old = open('debian/changelog').read()
-# The staged +stereo3d21, +stereo3d20 and +stereo3d19 were never published: their entries stay in the chain with their own dates.
-previous21 = open('/patches/changelog21.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d21').replace('@DATE@', 'Sun, 13 Dec 2026 11:43:09 +0000')
-previous20 = open('/patches/changelog20.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d20').replace('@DATE@', 'Sat, 12 Dec 2026 13:58:54 +0000')
-previous19 = open('/patches/changelog19.top').read().replace('@DEBVERSION@', '6.7.5-0+stereo3d19').replace('@DATE@', 'Sat, 12 Dec 2026 10:00:02 +0000')
-open('debian/changelog', 'w').write(lc + top + previous21 + '\n' + previous20 + '\n' + previous19 + '\n' + old)
+assert old.startswith('sparky-stereo-browser (6.7.5-0+stereo3d22+lc1)')
+open('debian/changelog', 'w').write(lc + top + old)
 PY
 # The package's languages: the nine of the edition and the four Spanish locales (Spanish is the tenth required language; Mozilla's
 # locales carry a territory, and ORDER 473u round 3b gives the same Spanish text to all four). +stereo3d14's source already lists them.
