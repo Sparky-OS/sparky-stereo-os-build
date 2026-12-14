@@ -41,7 +41,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus "${JOBS:-4}" --mem
 	-e SOURCE_DSC="/source/$dsc" -e BUILD_ROOT=/work/build -e OUT=/work/out -e LEAN_TOOLKIT=/toolkit \
 	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -e JOBS="${JOBS:-4}" \
 	-e QT_QPA_PLATFORM=offscreen \
-	"$IMAGE" bash -c 'set -o pipefail; ulimit -c 0; cd /work && bash /toolkit/packages/ktextaddons/build.sh >/work/build.log 2>&1' || status=$?
+	"$IMAGE" bash -c 'set -o pipefail; cd /work && bash /toolkit/packages/ktextaddons/build.sh >/work/build.log 2>&1' || status=$?
 [ -z "${SPARKY_CONTAINER_IDS:-}" ] || docker inspect --format '{{.Id}}' "$name" >>"$SPARKY_CONTAINER_IDS"
 docker rm "$name" >/dev/null
 [ "$status" = 0 ] || { echo "the build failed (exit $status): $WORK/build.log" >&2; tail -30 "$WORK/build.log" >&2; exit 1; }

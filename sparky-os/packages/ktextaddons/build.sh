@@ -9,6 +9,11 @@
 # the language set in Vibe, or none, so the model chooses (never detect_language, which Vibe answers with an empty text).
 # Upstream's speech-to-text manager and exported settings dialog, which 2.1.2-8+stereo3d5 carried as backports, are
 # 2.3.0's own.
+# +stereo3d2 (row 1229, continuation 1): the libraries Break the builds of kdepim-addons, libksieve and pim-sieve-editor
+# made against 2.1.2 (they allocate TextAutoGenerateManager and TextAutoGenerateQuickAskWidget at the old sizes or name
+# symbols 2.3.0 removed), so a partial upgrade takes their rebuilds; the data package that ships the Whisper and Kokoro
+# helpers Depends on python3-venv (their settings install each helper's Python environment); the mark for an engine a
+# version only lists goes with its sentence (no 2.3.0 engine carries it).
 # Run inside a clean distribution build container with the source dependencies installed.
 # SOURCE_DSC names the unmodified Debian 2.3.0-2 source and its adjacent archives.
 set -euo pipefail
@@ -27,7 +32,7 @@ export SOURCE_DATE_EPOCH SOURCE_DATE_RFC2822
 export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.com
 export DEB_BUILD_OPTIONS="nocheck parallel=${JOBS:-4}" DEB_BUILD_PROFILES=nocheck
 export LC_ALL=C.UTF-8
-VERSION=2.3.0-2+stereo3d1
+VERSION=2.3.0-2+stereo3d2
 printf '%s  %s\n' c9cfc990f48c1bb278e6cda7e55d6e96c0121d04c7900335b05f5f64ad98e547 "$SOURCE_DSC" | sha256sum -c -
 [ ! -e "$BUILD_ROOT/authored" ] && [ ! -e "$OUT/authored" ]
 mkdir -p "$BUILD_ROOT" "$OUT/authored"
@@ -72,7 +77,40 @@ home = next(line for line in text.splitlines() if line.startswith('Homepage: '))
 text = text.replace(home, 'Homepage: https://sparkylinux.org\nBugs: https://github.com/Sparky-OS/sparky-stereo-os/issues', 1)
 path.write_text(text)
 PY
-dch --date "$SOURCE_DATE_RFC2822" --newversion "$VERSION" --distribution mashtabba \
+# the rebuilt users, at Debian's own rebuild of the same version or ours: every build of 26.08.2-2 itself and before is
+# broken by these libraries (a binNMU +b1 of Debian's, and the edition's +stereo3d1, both sort above +b1~)
+python3 - <<'CONTROL'
+from pathlib import Path
+path = Path('debian/control')
+text = path.read_text()
+
+
+def field(text, stanza, name, value):
+    start = text.index('Package: ' + stanza + '\n')
+    end = text.find('\n\n', start)
+    end = len(text) if end == -1 else end
+    lines = text[start:end].split('\n')
+    assert not any(l.startswith(name + ':') for l in lines), (stanza, name)
+    at = next(i for i, l in enumerate(lines) if l.startswith('Depends:')) + 1
+    while at < len(lines) and lines[at].startswith(' '):
+        at += 1
+    lines.insert(at, name + ': ' + value)
+    return text[:start] + '\n'.join(lines) + text[end:]
+
+
+text = field(text, 'libkf6textautogeneratetext1', 'Breaks',
+             'kdepim-addons (<< 26.08.2-2+b1~),\n        libkpim6ksieveui6 (<< 4:26.08.2-2+b1~),\n'
+             '        pim-sieve-editor (<< 4:26.08.2-2+b1~),')
+text = field(text, 'libkf6textaddonswidgets1', 'Breaks', 'pim-sieve-editor (<< 4:26.08.2-2+b1~),')
+# the Whisper and Kokoro helpers this package ships run in a Python environment their settings create with venv
+start = text.index('Package: libktextaddons-data\n')
+old = 'Depends: python3:any,\n'
+at = text.index(old, start)
+text = text[:at] + 'Depends: python3:any,\n         python3-venv,\n' + text[at + len(old):]
+path.write_text(text)
+CONTROL
+grep -n -A3 'Breaks: kdepim-addons\|Breaks: pim-sieve-editor\|python3-venv' debian/control
+dch --date "$SOURCE_DATE_RFC2822" --newversion "${VERSION%2}1" --distribution mashtabba \
 	'Follow Debian 2.3.0-2: the edition series rebased; KDE PIM 4:26.08.2-3 needs these libraries at 2.3.0 or later (row 1229).'
 dch --date "$SOURCE_DATE_RFC2822" --append \
 	'KDE text add-ons follow System Settings, Partners, when the person set up no instance; Start Ollama opens Partners; its two sentences in the ten languages (ORDER 70).'
@@ -82,6 +120,12 @@ dch --date "$SOURCE_DATE_RFC2822" --append \
 	'Every speech-to-text engine says why it cannot take a dictation (missing, its program missing, Whisper without its Python side, what Whisper reports) and no other engine is taken in its place (ORDER 72, ported in row 1229).'
 dch --date "$SOURCE_DATE_RFC2822" --append \
 	'The backports of upstream speech-to-text manager and exported settings dialog are dropped: 2.3.0 has them (row 1229).'
+dch --date "$SOURCE_DATE_RFC2822" --newversion "$VERSION" --distribution mashtabba \
+	'The libraries Break the builds of kdepim-addons, libkpim6ksieveui6 and pim-sieve-editor made against 2.1.2, which allocate TextAutoGenerateManager or TextAutoGenerateQuickAskWidget at the old sizes or name symbols 2.3.0 removed: a partial upgrade takes their rebuilds (row 1229).'
+dch --date "$SOURCE_DATE_RFC2822" --append \
+	'libktextaddons-data Depends on python3-venv: the Whisper and Kokoro helpers it ships run in the Python environment their settings install (row 1229).'
+dch --date "$SOURCE_DATE_RFC2822" --append \
+	'No 2.3.0 engine is only listed, so the X-KTextAddons-NotAvailable mark, its sentence and its catalogue entries go (row 1229).'
 python3 "$REPRO" normalize-tree "$SOURCE_DATE_EPOCH" .
 dpkg-source -b .
 cp "$BUILD_ROOT"/*.dsc "$BUILD_ROOT"/*.debian.tar.* "$BUILD_ROOT"/*.orig.tar.* "$OUT/authored/"
