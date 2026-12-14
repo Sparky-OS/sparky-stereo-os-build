@@ -5,15 +5,21 @@
 # commit debian/pin names, unchanged, after the licence table in debian/skills.tsv.
 # Step 1, with the network: the repository is cloned over HTTPS, the commit and its tree are checked against the pin (any
 # other is refused), and the original tarball is the commit's own `git archive` (a complete source closure).
-# Step 2, with no network but Debian's signed archive (read by the Lean Code link gate): the source package (3.0 quilt: the tarball and this folder's debian/), the Lean Code preparation
-# (the skills are kept as authored, debian/sparky-lean-payload-preserve.json), dpkg-buildpackage, the build record, lintian.
-# Usage: OUT=dir [IMAGE=builder-image] ./build.sh
+# Step 2, the network only for Debian's signed archive: the source package (3.0 quilt: the tarball and this folder's debian/),
+# the Lean Code preparation (the skills are kept as authored, debian/sparky-lean-payload-preserve.json), dpkg-buildpackage
+# with the link gate (it solves the package's Depends against Debian, the published edition tree and the sibling .debs), the
+# build record, lintian.
+# Usage: OUT=dir EDITION=published-tree SIBLINGS=dir-of-edition-debs [IMAGE=builder-image] ./build.sh
+#   EDITION: the published repository tree (dists/, pool/, sparky-stereo-repo.asc), read as a file: archive
+#   SIBLINGS: the sparky-stereo-skills and sparky-stereo-skills-engine .debs this package depends on, when newer than EDITION's
 # The image needs Debian's packaging tools (dpkg-dev, debhelper, devscripts), git, xz-utils, python3, python3-yaml, nodejs,
 # node-acorn, perl and gcc (the Lean Code gate), and lintian. Workstation paths come from sparky-os/config/build.conf.example.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../repo/build-provenance.sh"
 OUT=${OUT:?Set OUT to the output directory}
+EDITION=$(realpath "${EDITION:?Set EDITION to the published repository tree}")
+SIBLINGS=$(cd "${SIBLINGS:?Set SIBLINGS to the folder of the sibling .debs}" && pwd)
 IMAGE=${IMAGE:-sparky-pkg-base:amd64}
 # shellcheck source=/dev/null
 . <(grep -E '^(URL|COMMIT|TREE|DATE)=' "$HERE/debian/pin")
@@ -43,7 +49,7 @@ sha256sum "anthropic-agent-skills_$UPSTREAM.orig.tar.xz"
 
 # the network is used only for Debian's signed archive over HTTPS, which the Lean Code link gate reads (the edition's hosts map to nothing)
 docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 --add-host repo.sparkyos.org:127.0.0.1 \
-	--add-host d2server:127.0.0.1 "${SPARKY_PROV_ARGS[@]}" "${CA[@]}" \
+	--add-host d2server:127.0.0.1 "${SPARKY_PROV_ARGS[@]}" "${CA[@]}" -v "$EDITION":/repo:ro -v "$SIBLINGS":/siblings:ro \
 	-e HOST_UID="$(id -u)" -e UPSTREAM="$UPSTREAM" -e VERSION="$VERSION" -e DEBFULLNAME='Daniel Ramos (Capitain Jack)' \
 	-e DEBEMAIL=Capitain_Jack@yahoo.com -v "$OUT":/out -v "$HERE/debian":/debian-ours:ro -v "$HERE/../..":/toolkit:ro "$IMAGE" bash -c '
 set -euo pipefail
@@ -55,8 +61,10 @@ tar -xJf anthropic-agent-skills_$UPSTREAM.orig.tar.xz
 S=anthropic-agent-skills-$UPSTREAM
 cp -a /debian-ours "$S/debian"
 python3 "$S/debian/skills-check.py" check "$PWD/$S"
-printf '"'"'[{"uri": "https://deb.debian.org/debian", "suite": "forky", "components": ["main"], "keyring": "/usr/share/keyrings/debian-archive-keyring.gpg"}]\n'"'"' >/out/work/archive.json
-export SPARKY_LC_ARCHIVE_CONFIG=/out/work/archive.json SPARKY_LC_SCRATCH=/out/work/link-scratch
+gpg --dearmor </repo/sparky-stereo-repo.asc >/out/work/edition.gpg
+printf '"'"'[{"uri": "https://deb.debian.org/debian", "suite": "forky", "components": ["main"], "keyring": "/usr/share/keyrings/debian-archive-keyring.gpg"},\n {"uri": "file:/repo", "suite": "mashtabba", "components": ["main"], "keyring": "/out/work/edition.gpg"}]\n'"'"' >/out/work/archive.json
+ls /siblings/*.deb | grep -v -- -lc-hr_ >/out/work/siblings.txt
+export SPARKY_LC_ARCHIVE_CONFIG=/out/work/archive.json SPARKY_LC_SCRATCH=/out/work/link-scratch SPARKY_LC_SIBLINGS_FILE=/out/work/siblings.txt
 # the source projection reads compiled languages only, so nothing of the skills is eligible there; their installed files are
 # kept as authored by debian/sparky-lean-payload-preserve.json
 PYTHONPATH=/toolkit python3 -m lean.debian_prepare "$S" "$VERSION" --toolkit /toolkit
@@ -66,6 +74,6 @@ tail -6 build.log
 PYTHONPATH=/toolkit python3 -m lean.release check-debs ./*+lc1_all.deb
 lintian -I --pedantic ./*.changes >lintian.txt 2>&1 || true
 grep -E "^(E|W):" lintian.txt | head -40 || true
-rm -rf "$S" link-scratch
+rm -rf "$S" link-scratch edition.gpg archive.json siblings.txt
 ls -la /out/work
 '
