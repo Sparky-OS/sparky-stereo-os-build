@@ -36,6 +36,8 @@ cp /stage/*.deb /run/stage-repo/
 (cd /run/stage-repo && dpkg-scanpackages --multiversion . /dev/null > Packages 2>/dev/null)
 printf 'deb [signed-by=/repo/sparky-stereo-repo.asc] file:/repo mashtabba main\n' > /etc/apt/sources.list.d/edition.list
 printf 'deb [trusted=yes] file:/run/stage-repo ./\n' > /etc/apt/sources.list.d/stage.list
+# the packages under test above the published tree's pin of 1001 (the image's preferences.d/edition): the newest version of each wins
+printf 'Package: sparky-stereo-hardware coolercontrold coolercontrol sparky-stereo-cooling\nPin: version *\nPin-Priority: 1002\n' > /etc/apt/preferences.d/zz-under-test
 rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list.d/dmo.sources /etc/apt/sources.list
 apt-get -q update > /run/apt-update.log 2>&1 || { tail /run/apt-update.log; bad "apt-get update"; exit 1; }
 old() { dpkg -i "$@" > /run/dpkg-old.log 2>&1 || { tail /run/dpkg-old.log; bad "install the older packages"; exit 1; }
@@ -53,13 +55,17 @@ esac
 echo "before: $(state); window $( [ -n "$(version coolercontrol)" ] && mark coolercontrol)"
 apt-get -y -q install sparky-stereo-hardware > /run/apt-upgrade.log 2>&1 || { tail /run/apt-upgrade.log; bad "upgrade the layer"; exit 1; }
 grep -E '^(Unpacking|Removing) ' /run/apt-upgrade.log | sed 's/^/  dpkg: /'
+# nothing below means anything unless the layer under test is the one installed now
+[ "$(version sparky-stereo-hardware)" != 0.1.55+lc1 ] && [ -x "$S" ] && ok "the layer upgraded to $(version sparky-stereo-hardware)" || { bad "the layer was not upgraded ($(version sparky-stereo-hardware))"; exit 1; }
 [ -L /etc/systemd/system/multi-user.target.wants/sparky-stereo-hardware-cooling-page.service ] && ok "the unit is enabled by the upgrade (multi-user.target wants it)" || bad "the unit is not enabled"
 grep -q 'systemctl --no-block start sparky-stereo-hardware-cooling-page.service' /var/lib/dpkg/info/sparky-stereo-hardware.postinst && ok "the postinst starts it after the apt run" || bad "the postinst does not start it"
 if [ "$CASE" = offline ]; then
 	# the packages cannot be fetched: the stage source points to nothing until the Repair
 	mv /run/stage-repo /run/stage-repo.away
 fi
+lines=$(wc -l < /var/log/dpkg.log)
 "$S" first > /run/first.log 2>&1; code=$?
+tail -n +"$((lines + 1))" /var/log/dpkg.log > /run/dpkg-step.log
 echo "first exit $code: $(tail -1 /run/first.log)"
 echo "after: $(state); stamp $([ -e $FIRST ] && echo yes || echo no); problem $(key || echo none)"
 [ -e $FIRST ] && ok "stamp written" || bad "no stamp"
@@ -69,7 +75,7 @@ upgrade)
 	[ -n "$(version coolercontrol)" ] && ok "the window stays ($(version coolercontrol), $(mark coolercontrol))" || bad "the window left"
 	[ "$(mark coolercontrol)" = manual ] && ok "the window keeps its mark" || bad "the window's mark changed"
 	[ ! -e $REC ] && ok "no problem kept" || bad "a problem is kept: $(key)"
-	grep -q '^Remv\|^Removing ' /run/first.log && bad "the step removed a package" || ok "no package removed"
+	grep -E ' (remove|purge) ' /run/dpkg-step.log && bad "the step removed a package" || ok "no package removed (dpkg's log of the step: $(grep -c ' upgrade ' /run/dpkg-step.log) upgraded, $(grep -c ' install ' /run/dpkg-step.log) installed)"
 	apt-get -y -q remove sparky-stereo-cooling > /dev/null 2>&1
 	"$S" first; [ -z "$(version sparky-stereo-cooling)" ] && ok "a second run does nothing: the page the person removed stays removed" || bad "the second run installed it again" ;;
 service-only)
