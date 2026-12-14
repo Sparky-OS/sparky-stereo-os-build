@@ -164,6 +164,25 @@ void CoolingKcm::retry()
     readAll();
 }
 
+void CoolingKcm::focusGained(const QString &key, QObject *control, int detail)
+{
+    m_focusKey = key;
+    m_focusDetail = detail;
+    m_focusControl = control;
+    m_focusAddress = control;
+}
+
+void CoolingKcm::focusLost(QObject *control)
+{
+    // the control that holds the key, or one already gone (its replacement asked for the focus before this call)
+    if (control == m_focusAddress || (!control && !m_focusControl)) {
+        m_focusKey.clear();
+        m_focusDetail = 0;
+        m_focusControl.clear();
+        m_focusAddress = nullptr;
+    }
+}
+
 void CoolingKcm::dismissRefusal()
 {
     m_refusal.clear();

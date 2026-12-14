@@ -11,6 +11,7 @@
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QPointer>
 #include <QTimer>
 #include <QVariantList>
 
@@ -32,6 +33,7 @@ class CoolingKcm : public KQuickConfigModule
     // "T:DEVICE/SENSOR" a temperature in °C, "F:DEVICE/CHANNEL" [rpm, duty %] (-1 where the service gives none)
     Q_PROPERTY(QVariantMap live READ live NOTIFY liveChanged)
     Q_PROPERTY(bool loaded READ loaded NOTIFY dataChanged)
+
 
 public:
     CoolingKcm(QObject *parent, const KPluginMetaData &data);
@@ -79,6 +81,20 @@ public:
     Q_INVOKABLE void startService();
     Q_INVOKABLE void retry();
     Q_INVOKABLE void dismissRefusal();
+    // The control that has the keyboard's focus, by a key of its own (device, fan, what), and a detail of it (the curve's chosen
+    // point): a change rebuilds the page's controls, and the new control with that key takes the focus back (read when it is made).
+    // A keyed control took the focus, or lost it (called a moment later: a control destroyed by a rebuild loses it too, and its
+    // replacement has asked for it by then); only the control that holds the key clears it.
+    Q_INVOKABLE void focusGained(const QString &key, QObject *control, int detail = 0);
+    Q_INVOKABLE void focusLost(QObject *control);
+    Q_INVOKABLE QString focusKey() const
+    {
+        return m_focusKey;
+    }
+    Q_INVOKABLE int focusDetail() const
+    {
+        return m_focusDetail;
+    }
 
     void load() override;
 
@@ -119,4 +135,9 @@ private:
     QVariantList m_sources;
     QVariantList m_modeList;
     QVariantMap m_live;
+
+    QString m_focusKey;
+    int m_focusDetail = 0;
+    QPointer<QObject> m_focusControl;
+    QObject *m_focusAddress = nullptr;
 };

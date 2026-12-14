@@ -14,6 +14,8 @@ Item {
 
     property string fanName
     property string deviceName
+    // the key that brings the keyboard's focus and the chosen point back when the page rebuilds its controls (see FanControl.qml)
+    property string focusKey
     property var points: []
     property int minDuty: 0
     property int maxDuty: 100
@@ -47,8 +49,26 @@ Item {
         canvas.requestPaint()
     }
     onCurrentChanged: canvas.requestPaint()
-    onActiveFocusChanged: canvas.requestPaint()
-    onSelectedChanged: canvas.requestPaint()
+    onActiveFocusChanged: {
+        canvas.requestPaint()
+        if (activeFocus) {
+            kcm.focusGained(focusKey, editor, selected)
+        } else {
+            const lost = editor
+            Qt.callLater(() => kcm.focusLost(lost))
+        }
+    }
+    onSelectedChanged: {
+        canvas.requestPaint()
+        if (activeFocus) {
+            kcm.focusGained(focusKey, editor, selected)
+        }
+    }
+    Component.onCompleted: if (focusKey.length > 0 && kcm.focusKey() === focusKey) {
+        selected = Math.max(0, Math.min(kcm.focusDetail(), points.length - 1))
+        const back = editor
+        Qt.callLater(() => back && back.forceActiveFocus(Qt.TabFocusReason))
+    }
 
     // a key moves the chosen point; the curve goes to the service when the keys rest
     function nudge(dt, dd) {
