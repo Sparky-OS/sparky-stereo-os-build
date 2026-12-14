@@ -5,6 +5,7 @@ marble (4:26.04.0-2+stereo3d6) unstable; urgency=medium
     limits (MarbleMap::stereoSeparation, the limits from libstereo-declare
     read on the GUI thread); stereo3DShown, stereo3DProblem,
     stereo3DRenderScale and surfacePoints for programs such as the
-    RadioGlobe widget; the stereo layer shares libstereo-declare with the
+    RadioGlobe widget, and the Marble object says stereo3DSupported; the
+    stereo layer shares libstereo-declare with the
     rest of the process and declares its surface before the first buffer
     (debian/patches/0005-Show-the-stereo-globe-of-a-Qt-Quick-item-in-any-window.patch).

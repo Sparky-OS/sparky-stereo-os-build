@@ -15,6 +15,7 @@ runs on the render thread). Until they arrive the two eyes are the same; a compo
 gets the flat globe. New: stereo3DShown and stereo3DProblem (the window has no alpha channel, no depth limits,
 the layer failed) so a program can tell the person, stereo3DRenderScale (the size each eye is drawn at), and
 surfacePoints, round marks a program puts on the globe, drawn with it in both eyes at their place on the surface.
+The Marble singleton says stereo3DSupported, so a program can offer 3D without making a map first.
 
 StereoLayer follows libstereo-declare's convention for a program that shares it (Stereo Union, Qt's own users):
 started once on Qt's queue, EBUSY taken as already started, never finished by the layer; a second layer in the
@@ -30,11 +31,13 @@ Last-Update: 2026-12-14
  src/lib/marble/MarbleMap.h                    |  14 +
  src/lib/marble/StereoLayer.cpp                | 181 +++++++++---
  src/lib/marble/StereoLayer.h                  |  33 ++-
+ .../declarative/MarbleDeclarativeObject.cpp   |   7 +
+ .../declarative/MarbleDeclarativeObject.h     |   3 +
  .../marble/declarative/MarbleQuickItem.cpp    | 266 +++++++++++++++++-
  src/lib/marble/declarative/MarbleQuickItem.h  |  38 +++
  .../VerticalPerspectiveProjection.cpp         |  10 +
  .../VerticalPerspectiveProjection.h           |   8 +
- 8 files changed, 527 insertions(+), 49 deletions(-)
+ 10 files changed, 537 insertions(+), 49 deletions(-)
 
 diff --git a/src/lib/marble/MarbleMap.cpp b/src/lib/marble/MarbleMap.cpp
 index 9a81124..63b9b0e 100644
@@ -447,6 +450,52 @@ index f922dc0..6f5616c 100644
      /** @brief Follow the widget when it moves or changes size, and hide the layer while it is not shown */
      void update();
      /** @brief Take the views off the screen */
+diff --git a/src/lib/marble/declarative/MarbleDeclarativeObject.cpp b/src/lib/marble/declarative/MarbleDeclarativeObject.cpp
+index 22bca82..0be2a2a 100644
+--- a/src/lib/marble/declarative/MarbleDeclarativeObject.cpp
++++ b/src/lib/marble/declarative/MarbleDeclarativeObject.cpp
+@@ -5,6 +5,8 @@
+ 
+ #include "MarbleDeclarativeObject.h"
+ 
++#include "MarbleQuickItem.h"
++
+ #include "MarbleDirs.h"
+ #include "MarbleGlobal.h"
+ 
+@@ -28,6 +30,11 @@ MarbleDeclarativeObject::~MarbleDeclarativeObject()
+     delete d;
+ }
+ 
++bool MarbleDeclarativeObject::stereo3DSupported() const
++{
++    return Marble::MarbleQuickItem::isStereo3DSupported();
++}
++
+ QString MarbleDeclarativeObject::version() const
+ {
+     return QString::fromLatin1(MARBLE_VERSION_STRING);
+diff --git a/src/lib/marble/declarative/MarbleDeclarativeObject.h b/src/lib/marble/declarative/MarbleDeclarativeObject.h
+index 5c6b0bb..1e21cd4 100644
+--- a/src/lib/marble/declarative/MarbleDeclarativeObject.h
++++ b/src/lib/marble/declarative/MarbleDeclarativeObject.h
+@@ -22,6 +22,8 @@ class MarbleDeclarativeObject : public QObject
+     QML_SINGLETON
+ 
+     Q_PROPERTY(QString version READ version CONSTANT)
++    /** True on a Wayland desktop that takes stereo content: a MarbleItem's stereo3D can show its globe in 3D there */
++    Q_PROPERTY(bool stereo3DSupported READ stereo3DSupported CONSTANT)
+ 
+ public:
+     explicit MarbleDeclarativeObject(QObject *parent = nullptr);
+@@ -30,6 +32,7 @@ public:
+ 
+     /** Returns the Marble library version */
+     QString version() const;
++    bool stereo3DSupported() const;
+ 
+ public Q_SLOTS:
+     /**
 diff --git a/src/lib/marble/declarative/MarbleQuickItem.cpp b/src/lib/marble/declarative/MarbleQuickItem.cpp
 index 1b60c9c..d5dcf30 100644
 --- a/src/lib/marble/declarative/MarbleQuickItem.cpp

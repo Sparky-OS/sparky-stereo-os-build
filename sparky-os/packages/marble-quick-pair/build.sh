@@ -11,6 +11,6 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 [ $# -eq 3 ] || { sed -n '/^# Usage/,/^#   SPARKY/p' "$0" | sed 's/^# \?//' >&2; exit 2; }
-export PATCHES_DIR="$HERE/patches" SPARKY_RECIPE_DIR="$HERE"
+export PATCHES_DIR="$HERE/patches" SPARKY_RECIPE_DIR="$HERE" SPARKY_CONTAINER_NAME=${SPARKY_CONTAINER_NAME:-}
 exec "$HERE/../transition-rebuilds/build.sh" "$1" "$2" marble_26.04.0-2+stereo3d5+lc1.dsc "$3" \
 	"$HERE/entries/marble_26.04.0-2+stereo3d6.txt" --no-build-depends
