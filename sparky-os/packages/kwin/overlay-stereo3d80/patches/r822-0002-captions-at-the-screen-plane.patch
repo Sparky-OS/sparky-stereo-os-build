@@ -1,0 +1,143 @@
+Description: scene: a caption or subtitle overlay stands at the screen plane
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS/kwin commit ce23367cf1493486f736ee46530adbef95562c15
+Forwarded: not-needed, edition stereo depth
+
+diff --git a/src/kwin.kcfg b/src/kwin.kcfg
+index ae9b651..d527262 100644
+--- a/src/kwin.kcfg
++++ b/src/kwin.kcfg
+@@ -289,6 +289,9 @@
+             <default>10</default>
+             <min>0</min>
+         </entry>
++        <entry name="CaptionScopes" type="StringList">
++            <default>kaption-overlay</default>
++        </entry>
+         <entry name="EffectSunkLimit" type="Double">
+             <default>30</default>
+             <min>0</min>
+diff --git a/src/options.cpp b/src/options.cpp
+index 6ab41c8..9001500 100644
+--- a/src/options.cpp
++++ b/src/options.cpp
+@@ -656,6 +656,19 @@ void Options::setStereoPopupBorder(qreal border)
+     }
+ }
+ 
++QStringList Options::stereoCaptionScopes() const
++{
++    return m_stereoCaptionScopes;
++}
++
++void Options::setStereoCaptionScopes(const QStringList &scopes)
++{
++    if (scopes != m_stereoCaptionScopes) {
++        m_stereoCaptionScopes = scopes;
++        Q_EMIT stereoDepthChanged();
++    }
++}
++
+ qreal Options::stereoEffectSunkLimit() const
+ {
+     return m_stereoEffectSunkLimit;
+@@ -861,6 +874,7 @@ void Options::syncFromKcfgc()
+         Q_EMIT stereoDepthChanged();
+     }
+     setStereoPopupBorder(m_settings->popupBorder());
++    setStereoCaptionScopes(m_settings->captionScopes());
+     setStereoEffectSunkLimit(m_settings->effectSunkLimit());
+     setStereoEffectPoppedLimit(m_settings->effectPoppedLimit());
+     setInteractiveWindowMoveEnabled(m_settings->interactiveWindowMoveEnabled());
+diff --git a/src/options.h b/src/options.h
+index b748ddd..934d7b1 100644
+--- a/src/options.h
++++ b/src/options.h
+@@ -16,6 +16,7 @@
+ 
+ #include <KConfigWatcher>
+ #include <QHash>
++#include <QStringList>
+ 
+ #include <utility>
+ 
+@@ -665,6 +666,11 @@ public:
+      * Zero switches it off.
+      */
+     qreal stereoPopupBorder() const;
++    /**
++     * The layer-shell namespaces (the purpose a client states for its layer surface) of caption and subtitle overlays: such a
++     * surface is drawn at the screen's level, the same picture in both eyes.
++     */
++    QStringList stereoCaptionScopes() const;
+     qreal stereoEffectSunkLimit() const;
+     qreal stereoEffectPoppedLimit() const;
+     bool interactiveWindowMoveEnabled() const;
+@@ -734,6 +740,7 @@ public:
+     void setStereoElementLimit(qreal limit);
+     std::pair<qreal, qreal> stereoDisplayDepthOverrides(const QString &outputId) const;
+     void setStereoPopupBorder(qreal border);
++    void setStereoCaptionScopes(const QStringList &scopes);
+     void setStereoEffectSunkLimit(qreal limit);
+     void setStereoEffectPoppedLimit(qreal limit);
+     void setInteractiveWindowMoveEnabled(bool set);
+@@ -999,6 +1006,8 @@ private:
+ 
+     Qt::Corner m_pictureInPictureHomeCorner = Qt::BottomRightCorner;
+     int m_pictureInPictureMargin = 20;
++    // last, so that every member before it keeps its place in libkwin's layout
++    QStringList m_stereoCaptionScopes;
+ 
+     MouseCommand wheelToMouseCommand(MouseWheelCommand com, qreal delta) const;
+ };
+diff --git a/src/scene/stereodepth.cpp b/src/scene/stereodepth.cpp
+index b8ebb81..ecdb264 100644
+--- a/src/scene/stereodepth.cpp
++++ b/src/scene/stereodepth.cpp
+@@ -11,6 +11,7 @@
+ #include "effect/effecthandler.h"
+ #include "layershellv1window.h"
+ #include "options.h"
++#include "wayland/layershell_v1.h"
+ #include "wayland/surface.h"
+ #include "window.h"
+ #include "workspace.h"
+@@ -103,6 +104,15 @@ static bool coversOutputOnTop(const Window *window)
+         && window->frameGeometry().contains(output->geometryF());
+ }
+ 
++// A caption or a subtitle shown over the desktop: a layer-shell surface whose namespace, the purpose its client states for it, is one
++// of the person's CaptionScopes. It is one picture drawn the same in both eyes, with no depth of its own and no shift (Daniel,
++// 2026-11-22: "captions are subtitles, and thus, rendered the same on both eyes"), so it is never a window of the pile and covers none.
++static bool isCaption(const Window *window)
++{
++    const auto layerWindow = qobject_cast<const LayerShellV1Window *>(window);
++    return layerWindow && options->stereoCaptionScopes().contains(layerWindow->shellSurface()->scope(), Qt::CaseInsensitive);
++}
++
+ static bool isOnStage(const Window *window, const LogicalOutput *output)
+ {
+     return window->output() == output && window->isShown() && window->isOnCurrentDesktop() && window->isOnCurrentActivity();
+@@ -127,7 +137,7 @@ static Role roleOf(const Window *window)
+ {
+     if (window->isDeleted() || window->isFullScreen() || window->isLockScreen() || window->isInternal()
+         || window->isOutline() || window->isInputMethod() || window->isDNDIcon() || window->isPictureInPicture()
+-        || coversOutputOnTop(window)) {
++        || coversOutputOnTop(window) || isCaption(window)) {
+         return Role::Fixed;
+     }
+     if (window->isDesktop()) {
+diff --git a/src/scene/stereodepth.h b/src/scene/stereodepth.h
+index a661f9e..36c05ed 100644
+--- a/src/scene/stereodepth.h
++++ b/src/scene/stereodepth.h
+@@ -37,7 +37,8 @@ class Window;
+  * notifications and on-screen displays shown over it) is the one exception to "nothing goes
+  * beyond": it stacks further out than the popped limit, each layer a step nearer than the layer
+  * under it, the layers sharing one more popped limit. Fullscreen windows and windows that are not part of
+- * the desktop's own elements stay at the screen's level.
++ * the desktop's own elements stay at the screen's level, and so does a caption or subtitle shown over the desktop (a layer
++ * surface whose namespace is one of the person's CaptionScopes): one picture, the same in both eyes, never in the pile.
+  *
+  * Nothing is behind what it covers: the active window comes to the screen's level once it is on
+  * top of the windows it overlaps, so with a delayed raise it stays in their pile until it is

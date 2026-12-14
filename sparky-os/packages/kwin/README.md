@@ -1,3 +1,17 @@
+## Captions at the screen plane (+stereo3d80, row 822)
+
+A caption or subtitle shown over the desktop in a layer surface (Kaption's overlay, namespace `kaption-overlay`) is one picture drawn the same in both eyes (Daniel, 2026-11-22: "captions are subtitles, and thus, rendered the same on both eyes").
+Until +79 it was a window of the pile: inactive and not over the whole output, `StereoDepth::roleOf` made it sunk at the first layer, 2 px between the eyes at the default limits.
+Over the active window it also put that window in the pile under it: measured on +79 at the default limits, caption -2, active window -4 and inactive windows -6 and -8, against 0, -2 and -4 without a caption.
+The two patches in `overlay-stereo3d80/patches` add `testStereoDepthCaptions` and the role: a layer surface whose namespace is one of `[StereoDepth] CaptionScopes` (a kwinrc list, default `kaption-overlay`) is at the screen and asleep, and no window of the pile.
+wlr-layer-shell's namespace is the purpose a client states for its layer surface; layer, anchors and keyboard interactivity are shared with notices of other programs (KRdp's `krdp-headset` line has Kaption's shape), so the namespace is what tells a caption apart.
+The new member of `Options` is its last one, so libkwin's layout before it does not move.
+
+Run `prepare-source-80.sh PUBLISHED_79_DIR OUT` with SOURCE_DATE_EPOCH from the recipe commit.
+It checks the published +79 descriptor (round r1214a) and keeps the complete patch series.
+Run `build-80.sh WORK OUT ROUND ARCHIVE` as for +79: SPARKY_BUILD_IMAGE a local amd64 image with the build dependencies, quilt and bubblewrap installed, BUILD_NAME_PREFIX the container name prefix, WORK empty and writable by uid 1000, ROUND the published tree containing +79 and ARCHIVE the signed offline mirror made with `repo/link-gate-offline-archive.py`.
+Run `testStereoDepthCaptions` with the other stereo depth tests; on the +79 tree with only the test patch it fails.
+
 ## Eye swap on a phone display (+stereo3d79, row 775)
 
 The split-eye virtual panel already exchanges the eyes in the stream when the output setting is on.
