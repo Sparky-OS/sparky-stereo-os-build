@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/03
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/16
+# Last update 2026/12/14
 """Turn captured hardware facts into a deterministic installation plan."""
 import pathlib
 import json
@@ -394,6 +394,10 @@ for tool, name, tool_packages in (("openrgb", "OpenRGB", ("openrgb", "sparky-ste
 # (owners.tsv keeps liquidctl, and so CoolerControl, out of them), an AMD card's fan is LACT's while LACT is planned for the card, the rest is
 # CoolerControl's; the person can change any of it inside CoolerControl. A CoolerControl made by upstream's makefile (the `coolercontrol-local` fact:
 # /usr/local/bin/coolercontrold or its unit in /usr/local or /etc) is theirs: the packages are not planned beside it.
+# What the person gets is the Cooling page of System Settings, sparky-stereo-cooling, with the service (row 790; Daniel, 2026-12-13: "I have
+# requested a kde config page, not a web interface"): the plan names coolercontrold and the page. Upstream's own window, the package
+# coolercontrol, is no longer planned (the main session's decision of 2026-12-13, told to Daniel); where it is installed it stays (nothing here
+# removes a package), and it can be installed by hand.
 cc_devices = []
 liquid_table = device_table("liquidctl.ids")
 for ident in usb_ids:
@@ -418,7 +422,7 @@ if cc_devices or cc_fans:
         emit("fact", f"peripheral\tcoolercontrol-local\t{' '.join(seen_cc)}")
         say("note", "personal-tool", "CoolerControl")
     else:
-        match("drives", ("CoolerControl", ", ".join(seen_cc)), "coolercontrold", "coolercontrol")
+        match("drives", ("CoolerControl", ", ".join(seen_cc)), "coolercontrold", "sparky-stereo-cooling")
         emit("fact", f"peripheral\tcoolercontrol\t{' '.join(seen_cc)}")
 # Motherboard and memory lights over the SMBus cannot be seen from USB: a desktop whose board maker is one OpenRGB's detectors
 # name (its sources check "Micro-Star International Co., Ltd." and "Gigabyte Technology Co., Ltd."; ASUS Aura, ASRock Polychrome and EVGA

@@ -125,7 +125,9 @@ grep -F '0000:01:00.0' amd-problems
 apt-get -y purge lact >/dev/null
 
 run_case cooler 1
-for package in coolercontrol coolercontrold; do
+# the Cooling page with the service, never upstream's window (row 790)
+reject grep -Fx $'package\tcoolercontrol' cooler.log
+for package in coolercontrold sparky-stereo-cooling; do
 	grep -F "The configured repositories do not carry $package." cooler.log
 	reject installed "$package"
 done

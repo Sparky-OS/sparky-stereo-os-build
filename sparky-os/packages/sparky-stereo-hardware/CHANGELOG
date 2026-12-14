@@ -1,4 +1,23 @@
 -------------------------------------------------------------------------------
+  Version 0.1.56 (2026-12-14)
+-------------------------------------------------------------------------------
+  * Where CoolerControl drives the cooling, the person gets the Cooling page of System Settings (row 790; Daniel, 2026-12-13:
+    "I have requested a kde config page, not a web interface"): the plan names coolercontrold and sparky-stereo-cooling.
+    Upstream's own window, coolercontrol, is no longer planned (the main session's decision of 2026-12-13, told to Daniel,
+    his to overrule); where it is installed it stays, and it can still be installed by hand. Who owns what is unchanged:
+    Corsair's hubs and coolers stay OpenLinkHub's, an AMD card's fan is LACT's while LACT is planned, a CoolerControl made
+    by upstream's makefile is the person's.
+  * A computer an older Hardware Setup gave to CoolerControl gets the page once, without anyone opening Hardware Setup:
+    sparky-stereo-hardware-cooling-page.service runs /usr/lib/sparky-stereo-hardware/cooling-page first right after this
+    package is installed or upgraded (after the apt run has ended) and at the next start. Where the edition's coolercontrold
+    is installed and the page is not, the package lists are refreshed and the page installed under the problem engine; the
+    window, when there, is upgraded beside the service (apt --no-remove, its own mark kept). A failure is kept with its
+    output and "Repair runs the installation again" (LOCAL248); on a metered connection nothing is downloaded and the
+    problem is kept with its Repair (LOCAL249), both in the ten languages. Stamp /var/lib/sparky-stereo-hardware/
+    cooling-page-first. Not in a live session or a container. Test: tests/cooling-page.sh.
+  * Tests: tests/peripherals.py plans the page with the service and never the window, and none of them for a Corsair cooler
+    OpenLinkHub owns; tests/plan-dispatch.sh and tests/plan-run.sh follow.
+-------------------------------------------------------------------------------
   Version 0.1.55 (2026-12-09)
 -------------------------------------------------------------------------------
   * The MacBookPro9,2's built-in panel gets the colour profile measured for it, with the person (row 688; Daniel,
