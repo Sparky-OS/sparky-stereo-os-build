@@ -1,0 +1,164 @@
+Description: The 3D Canvas menu's sentence for a canvas waiting for its next picture, in the nine other languages (row 1207)
+ Shown while the camera route keeps a canvas flat because the page has not drawn since its camera changed: the reason as
+ the item's label, the whole sentence as its tooltip; en-US is in the
+ Gecko commit of patch 0037. The Spanish text is the same in es-ES, es-MX, es-AR and es-CL. Not read by native speakers.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Assisted-by: Claude Opus 5.5
+---
+--- a/waterfox/browser/locales/de/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/de/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = Flach: Der Desktop teilt Ihre Tiefengrenzen nicht mit
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = Flach: Die Seite hat seit der Änderung ihrer Kamera nicht neu gezeichnet
++    .tooltiptext = Flach: Die Seite hat seit der Änderung ihrer Kamera nicht neu gezeichnet, daher warten die zwei Ansichten auf ihr nächstes Bild
++
+ main-context-menu-stereo-display-settings =
+     .label = Anzeige-Einrichtung
+ 
+--- a/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-AR/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = Plano: el escritorio no informa de tus límites de profundidad
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = Plano: la página no ha dibujado desde que cambió su cámara
++    .tooltiptext = Plano: la página no ha dibujado desde que cambió su cámara, así que las dos vistas esperan su próxima imagen
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuración de la pantalla
+ 
+--- a/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-CL/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = Plano: el escritorio no informa de tus límites de profundidad
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = Plano: la página no ha dibujado desde que cambió su cámara
++    .tooltiptext = Plano: la página no ha dibujado desde que cambió su cámara, así que las dos vistas esperan su próxima imagen
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuración de la pantalla
+ 
+--- a/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-ES/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = Plano: el escritorio no informa de tus límites de profundidad
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = Plano: la página no ha dibujado desde que cambió su cámara
++    .tooltiptext = Plano: la página no ha dibujado desde que cambió su cámara, así que las dos vistas esperan su próxima imagen
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuración de la pantalla
+ 
+--- a/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/es-MX/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = Plano: el escritorio no informa de tus límites de profundidad
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = Plano: la página no ha dibujado desde que cambió su cámara
++    .tooltiptext = Plano: la página no ha dibujado desde que cambió su cámara, así que las dos vistas esperan su próxima imagen
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuración de la pantalla
+ 
+--- a/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/fr/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = Plat : le bureau ne transmet pas vos limites de profondeur
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = Plat : la page n'a pas dessiné depuis le changement de sa caméra
++    .tooltiptext = Plat : la page n'a pas dessiné depuis le changement de sa caméra, les deux vues attendent donc sa prochaine image
++
+ main-context-menu-stereo-display-settings =
+     .label = Configuration de l'affichage
+ 
+--- a/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ja/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = 平面: デスクトップが奥行きの限界を伝えていません
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = 平面: カメラが変わってからページが描画していません
++    .tooltiptext = 平面: カメラが変わってからページが描画していないため、2 つの視点は次の画像を待っています
++
+ main-context-menu-stereo-display-settings =
+     .label = ディスプレイ設定
+ 
+--- a/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/ko/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = 평면: 데스크톱이 깊이 한계를 알려 주지 않습니다
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = 평면: 카메라가 바뀐 뒤 페이지가 다시 그리지 않았습니다
++    .tooltiptext = 평면: 카메라가 바뀐 뒤 페이지가 다시 그리지 않아 두 시점이 다음 그림을 기다립니다
++
+ main-context-menu-stereo-display-settings =
+     .label = 디스플레이 설정
+ 
+--- a/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pl/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = Płasko: pulpit nie przekazuje Twoich limitów głębi
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = Płasko: strona nie rysowała od zmiany swojej kamery
++    .tooltiptext = Płasko: strona nie rysowała od zmiany swojej kamery, więc dwa widoki czekają na jej następny obraz
++
+ main-context-menu-stereo-display-settings =
+     .label = Ustawienia wyświetlania
+ 
+--- a/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/pt-BR/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = Plano: o desktop não informa os seus limites de profundidade
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = Plano: a página não desenhou desde que sua câmera mudou
++    .tooltiptext = Plano: a página não desenhou desde que sua câmera mudou, então as duas vistas aguardam a próxima imagem
++
+ main-context-menu-stereo-display-settings =
+     .label = Configurações da tela
+ 
+--- a/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-CN/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = 平面：桌面没有告知您的深度限制
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = 平面：此页面自相机改变后尚未重新绘制
++    .tooltiptext = 平面：此页面自相机改变后尚未重新绘制，因此两个视图正在等待它的下一幅画面
++
+ main-context-menu-stereo-display-settings =
+     .label = 显示器配置
+ 
+--- a/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
++++ b/waterfox/browser/locales/zh-TW/browser/browser/browserContext.ftl
+@@ -273,6 +273,10 @@ main-context-menu-canvas-stereo-flat-dep
+ main-context-menu-canvas-stereo-flat-limits =
+     .label = 平面：桌面沒有告知您的深度限制
+ 
++main-context-menu-canvas-stereo-flat-waiting =
++    .label = 平面：此頁面自相機改變後尚未重新繪製
++    .tooltiptext = 平面：此頁面自相機改變後尚未重新繪製，因此兩個視圖正在等待它的下一幅畫面
++
+ main-context-menu-stereo-display-settings =
+     .label = 顯示器設定
+ 

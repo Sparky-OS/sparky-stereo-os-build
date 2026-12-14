@@ -1,0 +1,19 @@
+sparky-stereo-browser (@DEBVERSION@) UNRELEASED; urgency=medium
+
+  * WebGL camera route: a frame left on screen with the fit of an earlier
+    frame (a page that draws only on a change, after a jump of its camera,
+    at the end of a turn, at its first frame) gets the signal a real change
+    of its window gives, once, so that it draws again with the fit of its
+    own depth; the answers are looked at between frames on the context's
+    own short timer, never waited for.
+  * WebGL camera route: when no new picture comes and the frame's own depth
+    is outside the person's limits, it is presented again with the left
+    eye's picture in both eyes until the page draws; the 3D Canvas menu says
+    why the canvas is flat then, in the ten languages.
+  * WebGL camera route: a frame drawn with another kind of camera than the
+    fit was made for (Perspective view switched on or off) is drawn with the
+    views together until its own depth is read.
+  * WebGL camera route: no signal while the page draws by itself or while
+    the person interacts with it.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  @DATE@
