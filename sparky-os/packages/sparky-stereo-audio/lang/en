@@ -50,3 +50,5 @@ LOCAL56="%s needs your own MT-32 control and PCM ROMs. Add them in its ROM setti
 LOCAL57="  %s: %s Hz, %s (remembered: this display is not connected now, these values were read from it when it was)"
 LOCAL58="  %s: no display is connected now, so it has no rates here yet; they are read when a display is connected."
 LOCAL59="Headphone surround cannot start: PipeWire’s SOFA plugin is not installed, so multichannel audio is not rendered for headphones. Install it: sudo apt install %s"
+LOCAL60="  %s: input: %s Hz, %s"
+LOCAL61="Inputs (microphones, line in) are used as they are, at their own rate and format; any conversion is made once, at high quality. They do not change the rates above."

@@ -50,3 +50,5 @@ LOCAL56="%s precisa das suas próprias ROMs de controle e PCM do MT-32. Adicione
 LOCAL57="  %s: %s Hz, %s (lembrado: esta tela não está conectada agora, estes valores foram lidos dela quando estava)"
 LOCAL58="  %s: nenhuma tela está conectada agora, então ainda não há taxas aqui; elas são lidas quando uma tela for conectada."
 LOCAL59="O som surround para fones de ouvido não pode iniciar: o plugin SOFA do PipeWire não está instalado, por isso o áudio multicanal não é renderizado para fones. Instale-o: sudo apt install %s"
+LOCAL60="  %s: entrada: %s Hz, %s"
+LOCAL61="As entradas (microfones, entrada de linha) são usadas como são, na sua própria taxa e formato; qualquer conversão é feita uma só vez, em alta qualidade. Elas não alteram as taxas acima."

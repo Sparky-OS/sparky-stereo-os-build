@@ -1,3 +1,18 @@
+sparky-stereo-audio 0.3.3 (2026-12-14)
+  * Queue row 823: a device that only records (a USB microphone, a capture-only codec) is an input, not an unreadable
+    output. The reader took only the "Playback:" part of a USB stream file, so a card with only a "Capture:" part was
+    "could not be read", the standard rates were added for it and a kept problem told the person to run a repair.
+    A card with inputs and no playback direction at all is now readable; its inputs are listed by `show`, one short line
+    each (name, input, rates, bits), then one sentence of behaviour (used as they are, converted once at high quality if
+    at all), and they never enter the playback rates. A card with a playback direction that yields no output (a USB
+    "Playback:" part with no altsetting, an HDA codec with output nodes and no output read) is still "could not be read",
+    whatever its inputs; its inputs are still listed.
+  * `show` prints a USB output's name once when the card has no other name than its label.
+  * A USB card is named to the person by its product (the short name in /proc/asound/cards, else the card's long name
+    from its stream file), in `show` and in the sentence for a card that really cannot be read.
+  * A card that cannot be read at all is still said and kept, as before. The next detection after the upgrade clears the
+    problem kept by 0.3.2 for a microphone. New message LOCAL60 and LOCAL61 in the ten languages (drafts, nine translated by the lane).
+
 sparky-stereo-audio 0.3.2 (2026-12-04)
   * Queue row 1067: headphone surround needs PipeWire's SOFA plugin, which Debian's PipeWire 1.6.11-1 moved from
     libspa-0.2-modules into the new libspa-0.2-modules-extra, only Suggested there. Nothing installed it, so the

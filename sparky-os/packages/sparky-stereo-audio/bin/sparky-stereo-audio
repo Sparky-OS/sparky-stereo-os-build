@@ -152,12 +152,13 @@ def parse_eld(text):
     return {'name': name, 'id': '%s:%s:%s' % (ident[0], ident[1], name), 'rates': sorted(rates), 'bits': sorted(bits), 'codecs': eld_formats(text)}
 
 
-def parse_usb_stream(text):
-    """USB audio stream file (sound/usb/proc.c) -> [ {rates, bits} ] for the Playback altsettings. A Rates line is a list,
-    or "LOW - HIGH (continuous)", which stands for the rates of the standards between the two."""
+def parse_usb_stream(text, direction='Playback'):
+    """USB audio stream file (sound/usb/proc.c) -> [ {rates, bits} ] for the altsettings of one direction, 'Playback' or
+    'Capture' (the kernel prints a "Playback:" and a "Capture:" part, each only when the device has that direction). A Rates
+    line is a list, or "LOW - HIGH (continuous)", which stands for the rates of the standards between the two."""
     out = []
     for part in re.split(r'\n(?=Playback:|Capture:)', text):
-        if not part.startswith('Playback:'):
+        if not part.startswith(direction + ':'):
             continue
         for alt in re.split(r'\n(?=  Interface )', part)[1:]:
             rates, bits = set(), set()
@@ -182,14 +183,47 @@ def parse_usb_stream(text):
     return out
 
 
+def codec_inputs(text):
+    """HDA codec file -> [ {name, rates, bits} ] for the Audio Input converters that name a device (a microphone, a line in)."""
+    head = text.split('\nNode ', 1)[0]
+    dm = re.search(r'Default PCM:\s*\n\s*rates \[[^\]]*\]:([^\n]*)\n\s*bits \[[^\]]*\]:([^\n]*)', head)
+    default = {'rates': ints(dm.group(1)), 'bits': ints(dm.group(2))} if dm else {'rates': [], 'bits': []}
+    ins = []
+    for block in re.split(r'\n(?=Node 0x)', text)[1:]:
+        if '[Audio Input]' not in block.split('\n', 1)[0]:
+            continue
+        dev = re.search(r'Device: name="([^"]*)"', block)
+        if not dev:
+            continue
+        pm = re.search(r'PCM:\s*\n\s*rates \[[^\]]*\]:([^\n]*)\n\s*bits \[[^\]]*\]:([^\n]*)', block)
+        rates, bits = (ints(pm.group(1)), ints(pm.group(2))) if pm else ([], [])
+        if rates or default['rates']:
+            ins.append({'label': dev.group(1), 'rates': sorted(rates or default['rates']), 'bits': sorted(bits or default['bits'])})
+    return ins
+
+
+def usb_product(proc_root, cdir, stream_text):
+    """The name a person knows a USB sound card by: the short name of its line in /proc/asound/cards ("N [id]: USB-Audio -
+    USB PnP Sound Device"), else the card's long name from the first line of its stream file (sound/usb/proc.c prints
+    `longname : pcm name`, the long name ending " at usb-..."), else None."""
+    num = re.sub(r'\D', '', os.path.basename(cdir))
+    m = re.search(r'^\s*%s \[[^\]]*\]:[^\n]*? - ([^\n]+)$' % num, read(proc_root + '/cards') or '', re.M)
+    if m and m.group(1).strip():
+        return m.group(1).strip()
+    first = (stream_text or '').split('\n', 1)[0]
+    long_name = first.rsplit(' : ', 1)[0].split(' at usb-', 1)[0].strip() if ' : ' in first else ''
+    return long_name or None
+
+
 def scan(proc=None):
-    """Every sound card in /proc/asound -> list of {card, id, name, kind, outputs:[{label, rates, bits}], readable}."""
+    """Every sound card in /proc/asound -> list of {card, id, name, kind, outputs:[{label, rates, bits}], inputs:[same], readable}.
+    Inputs are for `show` only: they never enter choose_rates()."""
     proc = proc or PROC
     cards = []
     for cdir in sorted(glob.glob(proc + '/card[0-9]*'), key=lambda p: int(re.sub(r'\D', '', os.path.basename(p)))):
         num = int(re.sub(r'\D', '', os.path.basename(cdir)))
         ident = (read(cdir + '/id') or 'card%d' % num).strip()
-        card = {'card': num, 'id': ident, 'name': ident, 'kind': 'unknown', 'outputs': [], 'readable': False}
+        card = {'card': num, 'id': ident, 'name': ident, 'kind': 'unknown', 'outputs': [], 'inputs': [], 'readable': False}
         codecs = sorted(glob.glob(cdir + '/codec#*'))
         streams = sorted(glob.glob(cdir + '/stream[0-9]*'))
         if codecs:
@@ -199,6 +233,7 @@ def scan(proc=None):
             elds = [e for e in elds if e]
             hdmi = bool(eld_files)      # a codec with eld# files is a graphics card's audio, whether a PCM is open or not
             conv = set()
+            has_output_nodes = False
             for cp in codecs:
                 text = read(cp) or ''
                 cname, outs = parse_codec(text)
@@ -211,10 +246,14 @@ def scan(proc=None):
                     elif o['rates']:
                         card['outputs'].append({'label': o['name'], 'rates': sorted(o['rates']), 'bits': sorted(o['bits'])})
                         card['readable'] = True
+                card['inputs'].extend(codec_inputs(text))
+                has_output_nodes = has_output_nodes or '[Audio Output]' in text
                 pins = hdmi_codec(text)
                 if pins is not None:
                     hdmi = True
                     conv |= pins
+            if card['inputs'] and not has_output_nodes:
+                card['readable'] = True      # an input clears a card only when the card has no playback direction at all
             if hdmi:
                 card['hdmi'] = True
                 card['readable'] = True      # a graphics card's audio: its outputs are the displays connected, none until then
@@ -224,10 +263,17 @@ def scan(proc=None):
                         card['outputs'].append({'label': e['name'], 'rates': rates, 'bits': e['bits'], 'codecs': e['codecs'], 'display': e['id']})
         elif streams:
             card['kind'] = 'usb'
-            for sp in streams:
-                for s in parse_usb_stream(read(sp) or ''):
-                    card['outputs'].append({'label': ident, 'rates': s['rates'], 'bits': s['bits']})
+            texts = [read(sp) or '' for sp in streams]
+            card['name'] = usb_product(proc, cdir, texts[0]) or ident
+            has_playback = any(re.search(r'^Playback:', t, re.M) for t in texts)
+            for text in texts:
+                for st in parse_usb_stream(text):
+                    card['outputs'].append({'label': card['name'], 'rates': st['rates'], 'bits': st['bits']})
                     card['readable'] = True
+                for st in parse_usb_stream(text, 'Capture'):
+                    card['inputs'].append({'label': card['name'], 'rates': st['rates'], 'bits': st['bits']})
+            if card['inputs'] and not has_playback:
+                card['readable'] = True      # a microphone has a Capture part only; a Playback part that yields nothing stays unreadable
         cards.append(card)
     return cards
 
@@ -568,7 +614,7 @@ def clear_problem(key):
 def decide(cards, store, measure=True):
     rates, default, unreadable = choose_rates(cards)
     quality, cost, key, how = choose_quality(measure)
-    return {'cards': cards, 'displays': store, 'rates': rates, 'default': default, 'unreadable': [c['id'] for c in unreadable],
+    return {'cards': cards, 'displays': store, 'rates': rates, 'default': default, 'unreadable': [c['name'] for c in unreadable],
             'sixteen': sixteen_only(cards), 'quality': quality, 'cost': cost, 'cpu': key, 'cpu_how': how,
             'limit': CPU_LIMIT, 'files': {'pipewire': conf_dirs()['pipewire'] + '/' + NAME}}
 
@@ -582,7 +628,7 @@ def cmd_detect(write, settle=False):
         keep_problem('measure', 23, e)
         d = {'cards': cards, 'displays': store}
         d['rates'], d['default'], un = choose_rates(d['cards'])
-        d.update({'unreadable': [c['id'] for c in un], 'sixteen': sixteen_only(d['cards']), 'quality': QUALITY_FLOOR,
+        d.update({'unreadable': [c['name'] for c in un], 'sixteen': sixteen_only(d['cards']), 'quality': QUALITY_FLOOR,
                   'cost': {}, 'cpu': cpu_key(), 'cpu_how': 'not measured', 'limit': CPU_LIMIT,
                   'files': {'pipewire': conf_dirs()['pipewire'] + '/' + NAME}})
     else:
@@ -622,7 +668,7 @@ def cmd_detect(write, settle=False):
         save_displays(d['displays'])
         with open(STATE + '/choices.json', 'w') as f:
             json.dump({k: d[k] for k in ('rates', 'default', 'quality', 'cost', 'cpu', 'cpu_how', 'limit', 'unreadable', 'sixteen')} |
-                      {'cards': [{k: c[k] for k in ('card', 'id', 'name', 'kind', 'outputs', 'readable', 'hdmi') if k in c} for c in d['cards']]}, f, indent=1)
+                      {'cards': [{k: c[k] for k in ('card', 'id', 'name', 'kind', 'outputs', 'inputs', 'readable', 'hdmi') if k in c} for c in d['cards']]}, f, indent=1)
         if d['cpu_how'] != 'not measured':
             with open(STATE + '/cpu.json', 'w') as f:
                 json.dump({'key': d['cpu'], 'quality': d['quality'], 'cost': d['cost'], 'limit': CPU_LIMIT}, f)
@@ -634,6 +680,11 @@ def cmd_detect(write, settle=False):
 
 def fmt_rates(rates):
     return ' '.join(str(r) for r in rates)
+
+
+def shown_name(o, c):
+    """A device's name once when its label is the card's own name, else the label and the card."""
+    return o['label'] if o['label'] == c['name'] else '%s (%s)' % (o['label'], c['name'])
 
 
 def show(d=None):
@@ -650,16 +701,24 @@ def show(d=None):
     print(say(4))
     any_dev = False
     waiting = False
+    inputs_seen = False
     for c in d['cards']:
         for o in c['outputs']:
             any_dev = True
             bits = say(6, bits_note(o)) if o['bits'] and max(o['bits']) > 16 else say(7)
-            print(say(57 if o.get('remembered') else 5, '%s (%s)' % (o['label'], c['name']), fmt_rates(o['rates']), bits))
+            print(say(57 if o.get('remembered') else 5, shown_name(o, c), fmt_rates(o['rates']), bits))
             if 'codecs' in o:
                 print(say(31, o['label'], ' '.join(o['codecs']), ' '.join(o['codecs'])))
+        for o in c.get('inputs', []):
+            any_dev = True
+            bits = say(6, bits_note(o)) if o['bits'] and max(o['bits']) > 16 else say(7)
+            inputs_seen = True
+            print(say(60, shown_name(o, c), fmt_rates(o['rates']), bits))
         if c.get('hdmi') and not any(not o.get('remembered') for o in c['outputs']):
             waiting = True
             print(say(58, c['name']))
+    if inputs_seen:
+        print(say(61))
     if not any_dev and not waiting:
         print(say(15))
     for cid in d['unreadable']:
