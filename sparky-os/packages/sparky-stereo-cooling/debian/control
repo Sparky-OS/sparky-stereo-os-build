@@ -10,7 +10,7 @@ Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
 
 Package: sparky-stereo-cooling
 Architecture: amd64
-Depends: ${shlibs:Depends}, ${misc:Depends}, coolercontrold (>= 5.2.0-4~), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts
+Depends: ${shlibs:Depends}, ${misc:Depends}, coolercontrold (>= 5.2.0-5~), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts
 Description: Cooling page in System Settings, over CoolerControl's service
  A Cooling page in System Settings, under Connected Devices beside Graphics:
  every device, temperature and fan the cooling service reports, live; for each

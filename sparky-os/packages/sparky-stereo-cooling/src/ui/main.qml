@@ -84,21 +84,44 @@ KCM.SimpleKCM {
                 Repeater {
                 model: kcm.modes
                 delegate: RowLayout {
+                    id: modeRow
                     required property var modelData
+                    // the keyboard's focus comes back to this mode's buttons when the list is rebuilt (an applied mode's Apply is
+                    // disabled then, so its Remove takes it)
+                    Component.onCompleted: {
+                        const key = kcm.focusKey()
+                        if (key === "mode/" + modelData.uid + "/apply" || key === "mode/" + modelData.uid + "/remove") {
+                            const back = key.endsWith("/apply") && applyButton.enabled ? applyButton : removeButton
+                            Qt.callLater(() => back && back.forceActiveFocus(Qt.TabFocusReason))
+                        }
+                    }
                     QQC2.Label {
                         text: modelData.active ? i18nc("a saved mode that is in use now", "%1 (in use)", modelData.name) : modelData.name
                         font.bold: modelData.active
                     }
                     QQC2.Button {
+                        id: applyButton
                         text: i18n("Apply")
+                        // which mode, for a screen reader: the buttons of every mode say "Apply" and "Remove"
+                        Accessible.name: i18nc("for a screen reader: the button that applies a saved mode", "Apply the mode %1", modelData.name)
                         icon.name: "dialog-ok-apply"
                         enabled: !modelData.active
+                        onActiveFocusChanged: activeFocus ? kcm.focusGained("mode/" + modelData.uid + "/apply", applyButton) : Qt.callLater(lost => kcm.focusLost(lost), applyButton)
                         onClicked: kcm.applyMode(modelData.uid)
                     }
                     QQC2.Button {
+                        id: removeButton
                         text: i18n("Remove")
+                        Accessible.name: i18nc("for a screen reader: the button that removes a saved mode", "Remove the mode %1", modelData.name)
                         icon.name: "edit-delete"
-                        onClicked: kcm.removeMode(modelData.uid)
+                        onActiveFocusChanged: activeFocus ? kcm.focusGained("mode/" + modelData.uid + "/remove", removeButton) : Qt.callLater(lost => kcm.focusLost(lost), removeButton)
+                        onClicked: {
+                            // by keyboard the mode's row goes away with its buttons: the focus goes to the new mode's field
+                            if (activeFocus) {
+                                modeName.forceActiveFocus(Qt.TabFocusReason)
+                            }
+                            kcm.removeMode(modelData.uid)
+                        }
                     }
                 }
                 }
@@ -111,6 +134,8 @@ KCM.SimpleKCM {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 12
                     maximumLength: 50
                     placeholderText: i18n("Name")
+                    // the form's label beside it is not the field's own: a screen reader says this
+                    Accessible.name: i18n("Name of the new mode")
                     onAccepted: saveMode.clicked()
                 }
                 QQC2.Button {
@@ -165,7 +190,8 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
                         deviceUid: device.modelData.uid
                         deviceName: device.modelData.name
-                        fan: modelData
+                        // the fan's state from its own map: a change of how it is driven updates this control, never rebuilds it
+                        fan: kcm.fans[device.modelData.uid + "/" + modelData.name] ?? modelData
                     }
                 }
             }

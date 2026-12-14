@@ -1,0 +1,76 @@
+#!/bin/bash
+# Created by Daniel Ramos (Capitain Jack) 2026/12/14
+# Copyright 2026 under the GNU GPL3 License
+# The Cooling page of System Settings (sparky-stereo-cooling) for a computer an older Hardware Setup gave to CoolerControl (row 790,
+# continuation 4; Daniel, 2026-12-13: "I have requested a kde config page, not a web interface"). Since 0.1.56 the plan names
+# coolercontrold and the page where CoolerControl owns the cooling; a computer set up before has coolercontrold (and perhaps upstream's
+# window, coolercontrol) and no page. This gives it the page once, without anyone opening Hardware Setup, as thermald-manual first does:
+#   first    sparky-stereo-hardware-cooling-page.service, right after the package is installed or upgraded (after the apt run has ended)
+#            and at the next start: where the edition's coolercontrold is installed and the page is not, the package lists are refreshed
+#            and the page is installed; upstream's window, when it is there, stays (it is upgraded with the service it depends on, never
+#            removed: apt runs with --no-remove). On a metered connection nothing is downloaded and the problem is kept with its Repair;
+#            a failed installation is kept with its output and its Repair. A computer without the edition's coolercontrold (CoolerControl
+#            does not own its cooling, or a CoolerControl made by upstream's makefile is the person's) gets nothing. The stamp makes it
+#            run once: a page the person removes later stays removed until they run Hardware Setup again (its plan names the page).
+#   install  the Repair: the same installation, now, also on a metered connection (the person asked for it).
+#   fetch    the installation the engine runs.
+set -u
+FIRST=/var/lib/sparky-stereo-hardware/cooling-page-first
+TAG=sparky-stereo-hardware
+REPAIR='["/usr/lib/sparky-stereo-hardware/cooling-page","install"]'
+status() { dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null; }
+installed() { [[ $(status "$1") == installed ]]; }
+say() { logger -t "$TAG" -- "$1" 2>/dev/null || true; echo "$TAG: $1" >&2; }
+# the connection is metered (NetworkManager's Metered: 1 yes, 3 guess-yes); at an early start NetworkManager has not said yet what the
+# connection is: wait for it, a minute at most (as thermald-manual does)
+metered() {
+	local value
+	if command -v nm-online >/dev/null 2>&1; then nm-online -q -t 60 >/dev/null 2>&1 || true; fi
+	value=$(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null) || return 1
+	[[ $value == 'u 1' || $value == 'u 3' ]]
+}
+# the package lists of the machine first (an installed system's lists can name a version the archive no longer has), then the page;
+# the window, when installed, is named so apt upgrades it beside the service instead of removing it, and keeps its own mark
+fetch() {
+	export DEBIAN_FRONTEND=noninteractive
+	local -a names=(sparky-stereo-cooling) auto=()
+	if installed coolercontrol; then
+		names+=(coolercontrol)
+		[[ -z $(apt-mark showauto coolercontrol 2>/dev/null) ]] || auto=(coolercontrol)
+	fi
+	apt-get -q -o DPkg::Lock::Timeout=-1 update || return
+	apt-get -y -q -o DPkg::Lock::Timeout=-1 --no-remove install "${names[@]}" || return
+	if ((${#auto[@]})); then apt-mark auto "${auto[@]}" >/dev/null; fi
+}
+install_now() {
+	if sparky-stereo-problems run --repair "$REPAIR" "$TAG" cooling-page LOCAL248 -- "$0" fetch; then
+		say 'the Cooling page of System Settings installed: CoolerControl drives the cooling of this computer'
+		return 0
+	fi
+	say 'the Cooling page could not be installed; the problem is kept with its output and its Repair (sparky-stereo-problems list)'
+	return 1
+}
+first() {
+	[[ -e $FIRST ]] && return 0
+	mkdir -p "${FIRST%/*}" || return 1
+	if ! installed coolercontrold || installed sparky-stereo-cooling; then
+		: >"$FIRST"; return 0
+	fi
+	apt-get -q -o DPkg::Lock::Timeout=-1 check >/dev/null 2>&1
+	if metered; then
+		sparky-stereo-problems keep --repair "$REPAIR" "$TAG" cooling-page LOCAL249 >/dev/null 2>&1 || true
+		say 'the Cooling page is not downloaded by itself on a metered connection; the problem is kept with its Repair'
+		: >"$FIRST"; return 0
+	fi
+	install_now
+	: >"$FIRST"
+}
+case ${1:-} in
+first) first ;;
+install)
+	if ! installed coolercontrold; then say 'coolercontrold is not installed, so the Cooling page has no service to show; nothing is installed'; exit 0; fi
+	apt-get -q -o DPkg::Lock::Timeout=-1 check >/dev/null 2>&1
+	install_now ;;
+fetch) fetch ;;
+*) echo "usage: ${0##*/} first|install" >&2; exit 2 ;;
+esac

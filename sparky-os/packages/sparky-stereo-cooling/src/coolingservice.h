@@ -45,6 +45,11 @@ public:
     void request(const QByteArray &method, const QString &path, const QByteArray &body, Done done);
     // Asks for a new connection now (after the service was started, or the person pressed Try Again).
     void reconnect();
+    // No connection and none being asked for: the service closed an idle one (its grant ended, or it stopped).
+    bool idle() const
+    {
+        return !m_opening && !(m_socket && m_socket->state() == QLocalSocket::ConnectedState);
+    }
 
 Q_SIGNALS:
     void stateChanged();

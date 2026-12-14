@@ -162,9 +162,31 @@ msgctxt "a duty in percent"
 msgid "%1 %"
 msgstr "%1%"
 
-msgctxt "the fixed speed of a fan, for a screen reader"
-msgid "Fixed speed of %1"
-msgstr "%1 の固定速度"
+msgctxt "for a screen reader: the fixed speed of a fan; the fan, then its device"
+msgid "Fixed speed of %1 of %2"
+msgstr "%2 の %1 の固定速度"
+
+msgctxt "for a screen reader: the temperature a fan's curve follows; the fan, then its device"
+msgid "Temperature that %1 of %2 follows"
+msgstr "%2 の %1 が従う温度"
+
+msgctxt "for a screen reader: a fan's curve; the fan, then its device"
+msgid "Curve of %1 of %2"
+msgstr "%2 の %1 のカーブ"
+
+msgid "Left and Right choose a point, Up and Down change its speed, Page Up and Page Down by ten, Shift with Left and Right moves it along the temperatures."
+msgstr "左右キーで点を選び、上下キーで速度を変えます。Page Up と Page Down は 10 ずつ、Shift と左右キーで温度に沿って点を動かします。"
+
+msgctxt "for a screen reader: the button that applies a saved mode"
+msgid "Apply the mode %1"
+msgstr "モード %1 を適用"
+
+msgctxt "for a screen reader: the button that removes a saved mode"
+msgid "Remove the mode %1"
+msgstr "モード %1 を削除"
+
+msgid "Name of the new mode"
+msgstr "新しいモードの名前"
 
 msgid "Temperature:"
 msgstr "温度:"

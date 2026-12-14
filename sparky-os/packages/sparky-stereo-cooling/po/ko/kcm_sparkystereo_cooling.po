@@ -162,9 +162,31 @@ msgctxt "a duty in percent"
 msgid "%1 %"
 msgstr "%1%"
 
-msgctxt "the fixed speed of a fan, for a screen reader"
-msgid "Fixed speed of %1"
-msgstr "%1의 고정 속도"
+msgctxt "for a screen reader: the fixed speed of a fan; the fan, then its device"
+msgid "Fixed speed of %1 of %2"
+msgstr "%2의 %1 고정 속도"
+
+msgctxt "for a screen reader: the temperature a fan's curve follows; the fan, then its device"
+msgid "Temperature that %1 of %2 follows"
+msgstr "%2의 %1이(가) 따르는 온도"
+
+msgctxt "for a screen reader: a fan's curve; the fan, then its device"
+msgid "Curve of %1 of %2"
+msgstr "%2의 %1 곡선"
+
+msgid "Left and Right choose a point, Up and Down change its speed, Page Up and Page Down by ten, Shift with Left and Right moves it along the temperatures."
+msgstr "왼쪽과 오른쪽 키로 점을 고르고, 위와 아래 키로 속도를 바꿉니다. Page Up과 Page Down은 10씩, Shift와 왼쪽·오른쪽 키는 점을 온도를 따라 옮깁니다."
+
+msgctxt "for a screen reader: the button that applies a saved mode"
+msgid "Apply the mode %1"
+msgstr "%1 모드 적용"
+
+msgctxt "for a screen reader: the button that removes a saved mode"
+msgid "Remove the mode %1"
+msgstr "%1 모드 삭제"
+
+msgid "Name of the new mode"
+msgstr "새 모드의 이름"
 
 msgid "Temperature:"
 msgstr "온도:"

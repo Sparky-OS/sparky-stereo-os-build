@@ -17,6 +17,12 @@ install -Dm644 "$HERE/share/systemd/sparky-stereo-hardware-thermald-manual.servi
 install -Dm644 "$HERE/share/systemd/sparky-stereo-hardware-thermald-first.service" "$D/usr/lib/systemd/system/sparky-stereo-hardware-thermald-first.service"
 mkdir -p "$D/usr/lib/systemd/system/sparky-stereo-hardware-thermald-first.service.d"
 ln -s /dev/null "$D/usr/lib/systemd/system/sparky-stereo-hardware-thermald-first.service.d/50-sparky-stereo-problems.conf"
+# the Cooling page of System Settings for a computer an older Hardware Setup gave to CoolerControl, once, after the apt run (row 790);
+# the step keeps its own problems, so the engine's drop-in for every unit stays off
+install -Dm755 "$HERE/bin/sparky-stereo-cooling-page" "$D/usr/lib/sparky-stereo-hardware/cooling-page"
+install -Dm644 "$HERE/share/systemd/sparky-stereo-hardware-cooling-page.service" "$D/usr/lib/systemd/system/sparky-stereo-hardware-cooling-page.service"
+mkdir -p "$D/usr/lib/systemd/system/sparky-stereo-hardware-cooling-page.service.d"
+ln -s /dev/null "$D/usr/lib/systemd/system/sparky-stereo-hardware-cooling-page.service.d/50-sparky-stereo-problems.conf"
 # the unit the hook starts inside an apt run: it installs them once that run has ended, under the engine
 install -Dm644 "$HERE/share/systemd/sparky-stereo-hardware-nvidia-i386.service" "$D/usr/lib/systemd/system/sparky-stereo-hardware-nvidia-i386.service"
 # told once: the unit's own step keeps its failure in the engine (with apt's output and the Repair), so the engine's

@@ -55,6 +55,13 @@ CoolingKcm::CoolingKcm(QObject *parent, const KPluginMetaData &data)
         case CoolingService::Ready:
             m_loaded ? readStatus() : readAll();
             break;
+        case CoolingService::Connecting:
+            // the service closed the idle connection (its grant ended, or it stopped): the next reading asks for a new one,
+            // which tells which (Ready again, or Stopped and said); one a second at most, never while one is being asked for
+            if (m_service.idle()) {
+                m_loaded ? readStatus() : readAll();
+            }
+            break;
         case CoolingService::Stopped:
         case CoolingService::Busy:
             // the service may be started or freed by other means; ask again now and then, never in a loop
@@ -155,6 +162,25 @@ void CoolingKcm::retry()
     m_quietTicks = 0;
     m_service.reconnect();
     readAll();
+}
+
+void CoolingKcm::focusGained(const QString &key, QObject *control, int detail)
+{
+    m_focusKey = key;
+    m_focusDetail = detail;
+    m_focusControl = control;
+    m_focusAddress = control;
+}
+
+void CoolingKcm::focusLost(QObject *control)
+{
+    // the control that holds the key, or one already gone (its replacement asked for the focus before this call)
+    if (control == m_focusAddress || (!control && !m_focusControl)) {
+        m_focusKey.clear();
+        m_focusDetail = 0;
+        m_focusControl.clear();
+        m_focusAddress = nullptr;
+    }
 }
 
 void CoolingKcm::dismissRefusal()
@@ -576,6 +602,29 @@ void CoolingKcm::describe()
     if (live != m_live) {
         m_live = live;
         Q_EMIT liveChanged();
+    }
+    // the layout and the fans' state, apart (see the properties in coolingkcm.h)
+    QVariantList layout;
+    QVariantMap fanState;
+    for (const QVariant &dv : std::as_const(described)) {
+        QVariantMap d = dv.toMap();
+        QVariantList names;
+        for (const QVariant &fv : d.value(QStringLiteral("fans")).toList()) {
+            const QVariantMap fan = fv.toMap();
+            names << QVariantMap{{QStringLiteral("name"), fan.value(QStringLiteral("name"))}, {QStringLiteral("label"), fan.value(QStringLiteral("label"))}};
+            fanState.insert(key(d.value(QStringLiteral("uid")).toString(), fan.value(QStringLiteral("name")).toString()), fan);
+        }
+        d[QStringLiteral("fans")] = names;
+        layout << d;
+    }
+    // the state first: a new layout's controls read their fan at once
+    if (fanState != m_fans) {
+        m_fans = fanState;
+        Q_EMIT fansChanged();
+    }
+    if (layout != m_layout) {
+        m_layout = layout;
+        Q_EMIT layoutChanged();
     }
     const bool emptyBefore = m_described.isEmpty();
     if (described != m_described || sources != m_sources || modes != m_modeList) {

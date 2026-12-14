@@ -287,6 +287,9 @@ group('hardware-found', 'Hardware support installed when the hardware is found',
     # (Discord's encoder helper, `vainfo --display drm`; measured on Daniel's machine 2026-10-07).
     'nvidia-vaapi-driver',
     'libnvcuvid1',   # NVDEC and its matching libcuda1, not pulled in by the graphics driver
+    # the Cooling page of System Settings, with CoolerControl's service, where Hardware Setup gives a computer's cooling to CoolerControl
+    # (row 790; Daniel, 2026-12-13: "I have requested a kde config page, not a web interface"); upstream's own window stays in apps
+    'sparky-stereo-cooling',
 ])
 
 # 7c. Debian's closed drivers carried unmodified as .deb files in the ISO's driver pool (pack.sh: /usr/share/sparky-stereo/driver-debs),

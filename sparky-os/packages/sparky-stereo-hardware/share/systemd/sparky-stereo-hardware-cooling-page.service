@@ -1,0 +1,27 @@
+# Created by Daniel Ramos (Capitain Jack) 2026/12/14
+# Copyright 2026 under the GNU GPL3 License
+# The Cooling page of System Settings for a computer an older Hardware Setup gave to CoolerControl (row 790), once per installed system:
+# right after the package is installed or upgraded (the postinst starts it; the step waits for dpkg's locks), and at the next start.
+# The start and the login do not wait for it (no default dependencies). Not in a live session or a container. After the stamp it does
+# not start again.
+[Unit]
+Description=The Cooling page of System Settings where CoolerControl drives the cooling, once per installed system
+Documentation=file:/usr/share/doc/sparky-stereo-hardware/README.md
+DefaultDependencies=no
+After=sysinit.target local-fs.target basic.target
+Conflicts=shutdown.target
+Before=shutdown.target
+ConditionKernelCommandLine=!boot=live
+ConditionVirtualization=!container
+ConditionPathExists=!/var/lib/sparky-stereo-hardware/cooling-page-first
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/sparky-stereo-hardware/cooling-page first
+TimeoutStartSec=infinity
+# a running dpkg is never killed (as Debian's apt-daily-upgrade.service)
+KillMode=process
+TimeoutStopSec=900
+
+[Install]
+WantedBy=multi-user.target
