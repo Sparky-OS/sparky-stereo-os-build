@@ -1,0 +1,1 @@
+stereo_declare_wayland_finish The stereo layer shares libstereo-declare with the rest of its process (Stereo Union and other layers in one Plasma shell): it starts the library once on its thread and accepts that it is already started, and never finishes it, because finishing ends every declaration of the thread (row 818).

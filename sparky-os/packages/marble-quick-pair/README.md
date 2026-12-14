@@ -11,9 +11,13 @@ marble 4:26.04.0-2+stereo3d6 is the published 4:26.04.0-2+stereo3d5 source with 
   `surfacePoints` (marks on the globe's surface, drawn in both eyes) for programs that use it, the RadioGlobe widget first.
 - `StereoLayer` shares libstereo-declare with the rest of the process (started on Qt's queue, `EBUSY` taken as started, never
   finished by the layer) and declares its surface before its first buffer.
+- The layer no longer calls `stereo_declare_wayland_finish`, which the published build did: `patches/debian/` adds
+  `debian/sparky-lean-retired-stereo-imports` with the reason, so the link gate lets that one lost import through
+  (`lean/archive.md`, "A stereo call retired on purpose") and still stops on any other.
 
 The source branch is our Marble's `order818` (Marble 26.04.0, the published series, then the change).
 The build reuses the transition rebuild's container: `build.sh WORK POOL_DIR PREVIOUS_DIR` with `SPARKY_PUBLISHED_TREE`,
 `SPARKY_LC_ARCHIVE_DIR` and `SPARKY_BUILD_IMAGE` set (`../transition-rebuilds/README.md`), the patches added to the end of the
-series through `PATCHES_DIR`.
+series through `PATCHES_DIR`, and the files of `patches/debian/` added to `debian/`.
+The container is named by `SPARKY_CONTAINER_NAME` when it is set.
 The in-build link and start gate resolves the candidates from the signed archives over HTTPS, so the container has network.
