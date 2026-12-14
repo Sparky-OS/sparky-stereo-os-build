@@ -46,14 +46,16 @@ docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 --network none "
 	-e DEBEMAIL=Capitain_Jack@yahoo.com -v "$OUT":/out -v "$HERE/debian":/debian-ours:ro -v "$HERE/../..":/toolkit:ro "$IMAGE" bash -c '
 set -euo pipefail
 export LC_ALL=C.UTF-8
+trap '"'"'chown -R "$HOST_UID:$HOST_UID" /out'"'"' EXIT
 cd /out && rm -rf work && mkdir work && cd work
 cp ../anthropic-agent-skills_$UPSTREAM.orig.tar.xz .
 tar -xJf anthropic-agent-skills_$UPSTREAM.orig.tar.xz
 S=anthropic-agent-skills-$UPSTREAM
 cp -a /debian-ours "$S/debian"
 python3 "$S/debian/skills-check.py" check "$PWD/$S"
-PYTHONPATH=/toolkit python3 -m lean.debian_prepare "$S" "$VERSION" --toolkit /toolkit \
-	--preserve-source "skills/*" "Anthropic'"'"'s skills are data an AI partner reads whole: they stay as the pinned commit holds them"
+# the source projection reads compiled languages only, so nothing of the skills is eligible there; their installed files are
+# kept as authored by debian/sparky-lean-payload-preserve.json
+PYTHONPATH=/toolkit python3 -m lean.debian_prepare "$S" "$VERSION" --toolkit /toolkit
 python3 /run/reproducible.py normalize "$SOURCE_DATE_EPOCH" "$S/debian"
 (cd "$S" && dpkg-buildpackage -us -uc -sa >../build.log 2>&1) || { tail -60 build.log; exit 1; }
 tail -6 build.log
@@ -61,6 +63,5 @@ PYTHONPATH=/toolkit python3 -m lean.release check-debs ./*+lc1_all.deb
 lintian -I --pedantic ./*.changes >lintian.txt 2>&1 || true
 grep -E "^(E|W):" lintian.txt | head -40 || true
 rm -rf "$S"
-chown -R "$HOST_UID:$HOST_UID" /out
 ls -la /out/work
 '
