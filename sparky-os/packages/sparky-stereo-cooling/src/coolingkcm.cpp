@@ -103,6 +103,9 @@ QString CoolingKcm::stateText() const
     case CoolingService::Ready:
         break;
     }
+    if (m_safeMode) {
+        return i18n("The cooling service runs in safe mode because one of its settings files is invalid, so nothing can be changed. Its log says which file and how to repair it: journalctl -u coolercontrold");
+    }
     if (m_loaded && m_described.isEmpty()) {
         return i18n("The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub.");
     }
@@ -127,7 +130,7 @@ QString CoolingKcm::stateAction() const
     case CoolingService::Ready:
         break;
     }
-    return m_loaded && m_described.isEmpty() ? QStringLiteral("retry") : QString();
+    return (m_loaded && m_described.isEmpty()) || m_safeMode ? QStringLiteral("retry") : QString();
 }
 
 void CoolingKcm::serviceStateChanged()
@@ -162,6 +165,13 @@ void CoolingKcm::dismissRefusal()
 
 void CoolingKcm::readAll()
 {
+    // the service's own word on whether it runs in safe mode (an invalid settings file: nothing can be changed)
+    m_service.request("GET", QStringLiteral("/handshake"), {}, [this](int status, const QByteArray &body) {
+        if (status == 200 && parse(body).value(QStringLiteral("safe_mode")).toBool() != m_safeMode) {
+            m_safeMode = !m_safeMode;
+            Q_EMIT stateChanged();
+        }
+    });
     m_service.request("GET", QStringLiteral("/devices"), {}, [this](int status, const QByteArray &body) {
         if (status != 200) {
             return;

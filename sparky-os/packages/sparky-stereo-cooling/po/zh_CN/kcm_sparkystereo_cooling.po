@@ -37,6 +37,9 @@ msgstr "冷却服务的回应方式本页面无法理解。请同时更新 coole
 msgid "The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub."
 msgstr "冷却服务在此计算机上未找到任何风扇或温度传感器。如果它有风扇，控制风扇的芯片可能需要本系统未加载的驱动程序。连接散热器或风扇集线器后请再检查一次。"
 
+msgid "The cooling service runs in safe mode because one of its settings files is invalid, so nothing can be changed. Its log says which file and how to repair it: journalctl -u coolercontrold"
+msgstr "冷却服务的一个设置文件无效，因此正以安全模式运行，无法更改任何设置。日志中写明了是哪个文件以及如何修复：journalctl -u coolercontrold"
+
 msgid "The change did not reach the cooling service."
 msgstr "更改未送达冷却服务。"
 

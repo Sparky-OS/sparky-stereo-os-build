@@ -117,7 +117,7 @@ ColumnLayout {
                 text: i18n("Temperature:")
             }
             QQC2.ComboBox {
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 16
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 22
                 model: kcm.sources.map(s => s.text)
                 currentIndex: control.sourceIndex
                 onActivated: index => kcm.setCurve(control.deviceUid, control.fan.name, control.fan.points, kcm.sources[index].device, kcm.sources[index].temp)

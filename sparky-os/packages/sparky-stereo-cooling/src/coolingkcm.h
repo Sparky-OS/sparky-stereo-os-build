@@ -103,6 +103,7 @@ private:
     QTimer m_poll;
     bool m_loaded = false;
     bool m_starting = false;
+    bool m_safeMode = false;
     QString m_startProblem;
     QString m_refusal;
     int m_quietTicks = 0;

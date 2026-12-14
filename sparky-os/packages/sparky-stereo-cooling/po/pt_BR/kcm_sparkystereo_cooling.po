@@ -37,6 +37,9 @@ msgstr "O serviço de refrigeração respondeu de um jeito que esta página não
 msgid "The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub."
 msgstr "O serviço de refrigeração não encontrou nenhuma ventoinha nem sensor de temperatura neste computador. Se ele tem ventoinhas, o chip que as controla pode precisar de um driver que este sistema não carrega. Verifique de novo depois de conectar um cooler ou um hub de ventoinhas."
 
+msgid "The cooling service runs in safe mode because one of its settings files is invalid, so nothing can be changed. Its log says which file and how to repair it: journalctl -u coolercontrold"
+msgstr "O serviço de refrigeração está em modo de segurança porque um dos arquivos de configuração dele é inválido, então nada pode ser alterado. O registro dele diz qual arquivo e como repará-lo: journalctl -u coolercontrold"
+
 msgid "The change did not reach the cooling service."
 msgstr "A alteração não chegou ao serviço de refrigeração."
 

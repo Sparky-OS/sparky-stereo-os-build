@@ -36,6 +36,9 @@ msgstr ""
 msgid "The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub."
 msgstr ""
 
+msgid "The cooling service runs in safe mode because one of its settings files is invalid, so nothing can be changed. Its log says which file and how to repair it: journalctl -u coolercontrold"
+msgstr ""
+
 msgid "The change did not reach the cooling service."
 msgstr ""
 

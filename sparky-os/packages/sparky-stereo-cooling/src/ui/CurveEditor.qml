@@ -52,7 +52,9 @@ Item {
             for (let v = 0; v <= 100; v += 20) {
                 ctx.beginPath(); ctx.moveTo(editor.px(v), editor.py(0)); ctx.lineTo(editor.px(v), editor.py(100)); ctx.stroke()
                 ctx.beginPath(); ctx.moveTo(editor.px(0), editor.py(v)); ctx.lineTo(editor.px(100), editor.py(v)); ctx.stroke()
-                ctx.fillText(i18nc("a temperature on the graph's axis", "%1 °C", v), editor.px(v) - 10, editor.height - editor.pad / 3)
+                ctx.textAlign = v === 0 ? "left" : v === 100 ? "right" : "center"
+                ctx.fillText(i18nc("a temperature on the graph's axis", "%1 °C", v), editor.px(v), editor.height - editor.pad / 3)
+                ctx.textAlign = "left"
                 ctx.fillText(i18nc("a duty on the graph's axis", "%1 %", v), 2, editor.py(v) + 4)
             }
             if (editor.current >= 0) {
@@ -83,6 +85,13 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        // the page scrolls: without this its flickable takes a vertical drag away from the point
+        preventStealing: true
+        onCanceled: {
+            editor.dragging = -1
+            editor.working = editor.points.map(p => [p[0], p[1]])
+            canvas.requestPaint()
+        }
         onPressed: mouse => {
             let best = -1, distance = Kirigami.Units.gridUnit
             for (let i = 0; i < editor.working.length; ++i) {

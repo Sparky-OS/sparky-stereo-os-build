@@ -37,6 +37,9 @@ msgstr "냉각 서비스가 이 페이지에서 이해할 수 없는 방식으�
 msgid "The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub."
 msgstr "냉각 서비스가 이 컴퓨터에서 팬도 온도 센서도 찾지 못했습니다. 팬이 있다면 이를 제어하는 칩에 이 시스템이 불러오지 않는 드라이버가 필요할 수 있습니다. 쿨러나 팬 허브를 연결한 후 다시 확인하세요."
 
+msgid "The cooling service runs in safe mode because one of its settings files is invalid, so nothing can be changed. Its log says which file and how to repair it: journalctl -u coolercontrold"
+msgstr "냉각 서비스의 설정 파일 하나가 잘못되어 안전 모드로 실행 중이므로 아무것도 변경할 수 없습니다. 어떤 파일을 어떻게 고치는지는 로그에서 확인할 수 있습니다: journalctl -u coolercontrold"
+
 msgid "The change did not reach the cooling service."
 msgstr "변경 사항이 냉각 서비스에 전달되지 않았습니다."
 

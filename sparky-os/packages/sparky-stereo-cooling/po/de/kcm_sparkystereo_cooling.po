@@ -37,6 +37,9 @@ msgstr "Der Kühlungsdienst hat auf eine Weise geantwortet, die diese Seite nich
 msgid "The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub."
 msgstr "Der Kühlungsdienst hat auf diesem Computer weder Lüfter noch Temperatursensoren gefunden. Falls er Lüfter hat, braucht der Chip, der sie steuert, vielleicht einen Treiber, den dieses System nicht lädt. Prüfen Sie erneut, nachdem Sie eine Kühlung oder einen Lüfter-Hub angeschlossen haben."
 
+msgid "The cooling service runs in safe mode because one of its settings files is invalid, so nothing can be changed. Its log says which file and how to repair it: journalctl -u coolercontrold"
+msgstr "Der Kühlungsdienst läuft im abgesicherten Modus, weil eine seiner Einstellungsdateien ungültig ist, daher kann nichts geändert werden. Sein Protokoll nennt die Datei und wie sie repariert wird: journalctl -u coolercontrold"
+
 msgid "The change did not reach the cooling service."
 msgstr "Die Änderung hat den Kühlungsdienst nicht erreicht."
 
