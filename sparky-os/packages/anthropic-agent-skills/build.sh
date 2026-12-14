@@ -4,7 +4,9 @@
 # Builds anthropic-agent-skills (queue row 808): Anthropic's public Agent Skills (https://github.com/anthropics/skills) at the
 # commit debian/pin names, unchanged, after the licence table in debian/skills.tsv.
 # Step 1, with the network: the repository is cloned over HTTPS, the commit and its tree are checked against the pin (any
-# other is refused), and the original tarball is the commit's own `git archive` (a complete source closure).
+# other is refused), every skill folder's tree against debian/skills.tsv, and the original tarball is the commit's own
+# `git archive` of the skills the table ships, and nothing else: a part with no stated licence is not redistributed, in the
+# binary package nor in the source (the +dfsg repack; debian/copyright's Files-Excluded names what the commit has besides).
 # Step 2, the network only for Debian's signed archive: the source package (3.0 quilt: the tarball and this folder's debian/),
 # the Lean Code preparation (the skills are kept as authored, debian/sparky-lean-payload-preserve.json), dpkg-buildpackage
 # with the link gate (it solves the package's Depends against Debian, the published edition tree and the sibling .debs), the
@@ -23,7 +25,7 @@ SIBLINGS=$(cd "${SIBLINGS:?Set SIBLINGS to the folder of the sibling .debs}" && 
 IMAGE=${IMAGE:-sparky-pkg-base:amd64}
 # shellcheck source=/dev/null
 . <(grep -E '^(URL|COMMIT|TREE|DATE)=' "$HERE/debian/pin")
-UPSTREAM=0.0~git$(date -u -d "$DATE" +%Y%m%d).${COMMIT:0:7}
+UPSTREAM=0.0~git$(date -u -d "$DATE" +%Y%m%d).${COMMIT:0:7}+dfsg
 REVISION=$(dpkg-parsechangelog -l "$HERE/debian/changelog" -S Version)
 [ "${REVISION%-*}" = "$UPSTREAM" ] || { echo "debian/changelog names ${REVISION%-*}, the pin gives $UPSTREAM" >&2; exit 1; }
 VERSION=$REVISION+lc1
@@ -33,7 +35,8 @@ sparky_provenance_init "$IMAGE"
 CA=(-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro)
 
 docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 --user "$(id -u):$(id -g)" -e HOME=/tmp \
-	-e URL="$URL" -e COMMIT="$COMMIT" -e TREE="$TREE" -e UPSTREAM="$UPSTREAM" -v "$OUT":/out "${CA[@]}" "$IMAGE" bash -c '
+	-e URL="$URL" -e COMMIT="$COMMIT" -e TREE="$TREE" -e UPSTREAM="$UPSTREAM" -v "$OUT":/out -v "$HERE/debian/skills.tsv":/skills.tsv:ro \
+	"${CA[@]}" "$IMAGE" bash -c '
 set -euo pipefail
 export GIT_SSL_CAINFO=/run/host-ca.crt GIT_TERMINAL_PROMPT=0
 cd /out && rm -rf fetch && mkdir fetch && cd fetch
@@ -42,7 +45,17 @@ git -c core.hooksPath=/dev/null clone -q --no-checkout "$URL" up
 tree=$(git -C up rev-parse "$COMMIT^{tree}")
 [ "$tree" = "$TREE" ] || { echo "commit $COMMIT has tree $tree, the pin says $TREE: refused" >&2; exit 1; }
 echo "anthropics/skills $COMMIT, tree $tree (as pinned)"
-git -C up archive --format=tar --prefix="anthropic-agent-skills-$UPSTREAM/" "$COMMIT" | xz -T1 -6 >"../anthropic-agent-skills_$UPSTREAM.orig.tar.xz"
+# every skill folder of the commit has its row, with the same tree
+listed=$(grep -v "^#" /skills.tsv | cut -f1 | sort)
+present=$(git -C up ls-tree --name-only "$COMMIT" skills/ | sed "s|^skills/||" | sort)
+[ "$listed" = "$present" ] || { echo "skills.tsv and the commit name different skills:" >&2; diff <(echo "$listed") <(echo "$present") >&2; exit 1; }
+grep -v "^#" /skills.tsv | while IFS="	" read -r name decision licence want reason; do
+	have=$(git -C up rev-parse "$COMMIT:skills/$name")
+	[ "$have" = "$want" ] || { echo "skills/$name has tree $have, skills.tsv says $want: refused" >&2; exit 1; }
+done
+mapfile -t ship < <(grep -v "^#" /skills.tsv | awk -F"\t" "\$2 == \"ship\" {print \"skills/\" \$1}")
+git -C up archive --format=tar --prefix="anthropic-agent-skills-$UPSTREAM/" "$COMMIT" -- "${ship[@]}" | xz -T1 -6 >"../anthropic-agent-skills_$UPSTREAM.orig.tar.xz"
+echo "original tarball: ${#ship[@]} skills of the commit"
 cd .. && rm -rf fetch
 sha256sum "anthropic-agent-skills_$UPSTREAM.orig.tar.xz"
 '

@@ -1,8 +1,12 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Agent Skills (anthropics/skills)
 Source: https://github.com/anthropics/skills
+Files-Excluded: .claude-plugin .gitignore README.md THIRD_PARTY_NOTICES.md spec template
+ skills/doc-coauthoring skills/docx skills/pptx skills/web-artifacts-builder skills/xlsx
 Comment: This package holds 14 of the repository's 19 skills, unchanged from
  commit c82f95bc9d46711013adb11f692bcd915f559ce0 (tree 8362535156441f6c6a533c8549daffd80b24cae1).
+ The original tarball is that commit's git archive of those skills only (+dfsg): the files
+ Files-Excluded names state no licence, so they are not redistributed in any form.
  Left out, each for its licence, as debian/skills.tsv records:
  doc-coauthoring: no LICENSE.txt and no license field in SKILL.md; the repository has no top-level licence.
  docx: the skill is Apache-2.0 (commit 2c5958e, 2026-11-06), but it bundles 39 OOXML schemas (scripts/office/schemas: ISO/IEC 29500-4:2016, ECMA-376 4th edition, Microsoft Office extensions, a docx4j-derived mc.xsd) whose files and the repository's notices state no licence.

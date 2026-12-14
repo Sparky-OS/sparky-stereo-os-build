@@ -57,9 +57,13 @@ def check(source):
     present = {p.name for p in (source / 'skills').iterdir() if p.is_dir()}
     if present - named:
         sys.exit('skills with no row in debian/skills.tsv (a licence row comes first): ' + ', '.join(sorted(present - named)))
-    if named - present:
-        sys.exit('skills.tsv names skills the source lacks: ' + ', '.join(sorted(named - present)))
     shipped = [row['name'] for row in rows if row['decision'] == 'ship']
+    if set(shipped) - present:
+        sys.exit('skills.tsv ships skills the source lacks: ' + ', '.join(sorted(set(shipped) - present)))
+    # a skill left out for its licence is not redistributed in the source either (the +dfsg repack)
+    kept = {row['name'] for row in rows if row['decision'] == 'leave'} & present
+    if kept:
+        sys.exit('skills left out for their licence are in the source: ' + ', '.join(sorted(kept)))
     found = {}
     for name in shipped:
         for path in sorted((source / 'skills' / name).rglob('*')):
