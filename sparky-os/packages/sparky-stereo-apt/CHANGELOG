@@ -1,4 +1,18 @@
 -------------------------------------------------------------------------------
+  Version 20261214.1237.1~sparky9~0 (2026-12-14)
+-------------------------------------------------------------------------------
+  * The pins over the round after r1213a (queue row 1237): the edition now
+    builds ktextaddons 2.3.0 and, against it, Debian's own pim-sieve-editor,
+    kdepim-addons and libksieve (queue row 1229), and ships the adopted Panel
+    Colorizer and RadioGlobe widgets (queue row 795), so Debian's and
+    deb-multimedia's builds of their binaries and companions are blocked, as
+    for every package the edition ships; libksieve-data and
+    libktextaddons-data-lc-hr rank at 100 on the architectures their source
+    is not built for. The three KDE PIM sources leave the list when Debian's
+    own rebuild against ktextaddons 2.3.0 reaches testing. Everything of
+    20261213.1208.2~sparky9~0 is carried unchanged.
+
+-------------------------------------------------------------------------------
   Version 20261213.1208.2~sparky9~0 (2026-12-13)
 -------------------------------------------------------------------------------
   * Kubik joins the pins (queue row 771, added to the round after r1212a):
