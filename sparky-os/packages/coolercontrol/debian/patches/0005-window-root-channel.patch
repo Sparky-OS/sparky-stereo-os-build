@@ -1,0 +1,70 @@
+Description: The window learns that HTTPS is off only from the root channel, never from what the port answers
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Origin: vendor
+---
+diff --git a/coolercontrol/local_session.cpp b/coolercontrol/local_session.cpp
+index 3a9f1af..1e52170 100644
+--- a/coolercontrol/local_session.cpp
++++ b/coolercontrol/local_session.cpp
+@@ -6,9 +6,6 @@
+ #include <QDBusPendingCallWatcher>
+ #include <QEventLoop>
+ #include <QTimer>
+-#include <QJsonDocument>
+-#include <QJsonObject>
+-#include <QNetworkReply>
+ #include <QWebEngineScriptCollection>
+ #include <QDBusUnixFileDescriptor>
+ #include <QLocale>
+@@ -102,23 +99,10 @@ int MainWindow::localSession(bool administer, bool opening) {
+     QMessageBox::warning(this, "CoolerControl", localText(message));
+     return 0;
+   };
+-  // A missing socket can also mean a running HTTP-only service. Probe without
+-  // cookies, credentials or redirects. Never persist a downgrade in QSettings.
++  // Only the service's root channel says that HTTPS is off, never what answers on the
++  // port. Never persist a downgrade in QSettings.
+   auto password = [&](bool plain) {
+     if (administer) return fail(plain ? 0 : 1);
+-    if (plain) {
+-      QNetworkRequest probe(getEndpointUrl(ENDPOINT_HANDSHAKE.data(), true));
+-      probe.setTransferTimeout(3000);
+-      probe.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
+-      QNetworkAccessManager anonymous;
+-      const auto response = anonymous.get(probe);
+-      QEventLoop wait;
+-      connect(response, &QNetworkReply::finished, &wait, &QEventLoop::quit);
+-      if (!response->isFinished()) wait.exec(QEventLoop::ExcludeUserInputEvents);
+-      if (response->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200 ||
+-          !QJsonDocument::fromJson(response->readAll()).object().value("shake").toBool())
+-        return fail(0);
+-    }
+     fail(plain ? 5 : 1);
+     if (url != getDaemonUrl()) return 0;
+     m_passwordMode = true;
+@@ -136,7 +120,6 @@ int MainWindow::localSession(bool administer, bool opening) {
+     if (!opening) QTimer::singleShot(0, this, &MainWindow::loadVerifiedDaemonUi);
+     return 0;
+   };
+-  if (url.scheme() != "https") return password(true);
+   const QString service = "org.sparkylinux.sparkystereo.CoolerControl";
+   const auto path = administer ? "/org/sparkylinux/sparkystereo/CoolerControl/Admin" : "/org/sparkylinux/sparkystereo/CoolerControl";
+   auto request = QDBusMessage::createMethodCall(service, path, service, "Issue");
+@@ -150,12 +133,13 @@ int MainWindow::localSession(bool administer, bool opening) {
+   if (url != getDaemonUrl() || m_forceQuit) return 0;
+   const auto reply = watcher.reply();
+   if (reply.type() == QDBusMessage::ErrorMessage) {
+-    if (reply.errorName() == service + ".Stopped") return password(true);
++    if (reply.errorName() == service + ".Stopped") return fail(0);
++    if (reply.errorName() == service + ".HttpsOff") return password(true);
+     if (reply.errorName() == service + ".Denied") return password(false);
+-    if (reply.errorName() == service + ".Unexpected") return fail(3);
++    if (reply.errorName() == service + ".Unexpected" || reply.errorName() == service + ".Busy") return fail(3);
+     return fail(2);
+   }
+-  if (reply.signature() != "h" || reply.arguments().size() != 1) return fail(3);
++  if (reply.signature() != "h" || reply.arguments().size() != 1 || url.scheme() != "https") return fail(3);
+   const auto fd = reply.arguments().first().value<QDBusUnixFileDescriptor>();
+   QByteArray packet(165, 0);
+   if (!fd.isValid() || recv(fd.fileDescriptor(), packet.data(), packet.size(),

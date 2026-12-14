@@ -1,0 +1,187 @@
+# The Cooling page of Sparky Stereo OS, zh_TW.
+# SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: sparky-stereo-cooling 0.1.0\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Starting the cooling service…"
+msgstr "正在啟動冷卻服務…"
+
+msgid "Connecting to the cooling service…"
+msgstr "正在連線至冷卻服務…"
+
+msgid "The cooling service is not running, so this page cannot show or change the fans."
+msgstr "冷卻服務未執行，因此本頁面無法顯示或變更風扇。"
+
+msgid "The cooling service is not running, so this page cannot show or change the fans. %1"
+msgstr "冷卻服務未執行，因此本頁面無法顯示或變更風扇。 %1"
+
+msgid "Cooling can be seen and changed only from the session that is active at this computer. Switch to that session to use this page."
+msgstr "只能在此電腦目前使用中的工作階段中檢視和變更冷卻設定。請切換到該工作階段以使用本頁面。"
+
+msgid "The cooling service is serving too many programs at once. Close other cooling windows, then try again."
+msgstr "冷卻服務同時服務的程式過多。請關閉其他冷卻視窗，然後再試一次。"
+
+msgid "The part of the cooling service that connects this page to it is missing. Reinstall the package coolercontrold."
+msgstr "缺少將本頁面連接到冷卻服務的元件。請重新安裝 coolercontrold 套件。"
+
+msgid "The cooling service answered in a way this page does not understand. Update the packages coolercontrold and sparky-stereo-cooling together."
+msgstr "冷卻服務的回應方式本頁面無法理解。請同時更新 coolercontrold 與 sparky-stereo-cooling 套件。"
+
+msgid "The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub."
+msgstr "冷卻服務在此電腦上找不到任何風扇或溫度感測器。如果它有風扇，控制風扇的晶片可能需要本系統未載入的驅動程式。連接散熱器或風扇集線器後請再檢查一次。"
+
+msgid "The cooling service runs in safe mode because one of its settings files is invalid, so nothing can be changed. Its log says which file and how to repair it: journalctl -u coolercontrold"
+msgstr "冷卻服務的一個設定檔無效，因此正以安全模式執行，無法變更任何設定。日誌中寫明了是哪個檔案以及如何修復：journalctl -u coolercontrold"
+
+msgid "The change did not reach the cooling service."
+msgstr "變更未送達冷卻服務。"
+
+msgid "The cooling service refused the change (HTTP status %1)."
+msgstr "冷卻服務拒絕了變更（HTTP 狀態 %1）。"
+
+msgid "The cooling service refused the change: %1"
+msgstr "冷卻服務拒絕了變更：%1"
+
+msgctxt "the name of a fan's curve, kept in the cooling service"
+msgid "%1 curve"
+msgstr "%1 曲線"
+
+msgid "Starting it needs the administrator's approval, which was not given."
+msgstr "啟動它需要管理員核准，但未獲核准。"
+
+msgid "The system could not start it: %1"
+msgstr "系統無法啟動它：%1"
+
+msgid "It was started but did not answer within 30 seconds. Its log says why: journalctl -u coolercontrold"
+msgstr "它已啟動，但在 30 秒內沒有回應。日誌中有原因：journalctl -u coolercontrold"
+
+msgctxt "a temperature: the device's name, then the sensor's"
+msgid "%1: %2"
+msgstr "%1：%2"
+
+msgctxt "a temperature in degrees Celsius"
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "Start the Service"
+msgstr "啟動服務"
+
+msgid "Check Again"
+msgstr "再次檢查"
+
+msgid "Try Again"
+msgstr "重試"
+
+msgid "Dismiss"
+msgstr "關閉"
+
+msgid "Modes"
+msgstr "模式"
+
+msgid "A mode keeps how every fan is driven, to bring it all back at once. None is saved yet."
+msgstr "模式會記住每個風扇的控制方式，以便一次全部還原。尚未儲存任何模式。"
+
+msgid "Saved modes:"
+msgstr "已儲存的模式："
+
+msgctxt "a saved mode that is in use now"
+msgid "%1 (in use)"
+msgstr "%1（使用中）"
+
+msgid "Apply"
+msgstr "套用"
+
+msgid "Remove"
+msgstr "移除"
+
+msgid "New mode:"
+msgstr "新模式："
+
+msgid "Name"
+msgstr "名稱"
+
+msgid "Save the Current Settings"
+msgstr "儲存目前設定"
+
+msgid "LACT drives this graphics card's fan. Its fan curve is set in LACT, so this page only shows it."
+msgstr "此顯示卡的風扇由 LACT 控制。其風扇曲線在 LACT 中設定，因此本頁面僅顯示它。"
+
+msgid "%1 drives this device. Its fans and lights are set in %1, so this page only shows them."
+msgstr "此裝置由 %1 控制。其風扇和燈光在 %1 中設定，因此本頁面僅顯示它們。"
+
+msgctxt "the label of a temperature sensor"
+msgid "%1:"
+msgstr "%1："
+
+msgid "No reading"
+msgstr "無讀數"
+
+msgctxt "the label of a fan"
+msgid "%1:"
+msgstr "%1："
+
+msgctxt "a fan's speed and duty"
+msgid "%1 RPM, %2 %"
+msgstr "%1 轉/分，%2%"
+
+msgctxt "a fan's speed"
+msgid "%1 RPM"
+msgstr "%1 轉/分"
+
+msgctxt "a fan's duty"
+msgid "%1 %"
+msgstr "%1%"
+
+msgid "The board reports this fan's speed but does not let any program set it."
+msgstr "主機板會回報此風扇的轉速，但不允許任何程式設定它。"
+
+msgctxt "a fan following a profile made in another program"
+msgid "The profile “%1”"
+msgstr "設定檔「%1」"
+
+msgid "As the board drives it"
+msgstr "由主機板控制"
+
+msgid "At a fixed speed"
+msgstr "固定轉速"
+
+msgid "Following a temperature"
+msgstr "跟隨溫度"
+
+msgid "This fan follows a profile made in another program. Choosing another way here replaces it for this fan only."
+msgstr "此風扇正在使用其他程式建立的設定檔。在此選擇其他方式只會取代此風扇的設定。"
+
+msgctxt "a duty in percent"
+msgid "%1 %"
+msgstr "%1%"
+
+msgctxt "the fixed speed of a fan, for a screen reader"
+msgid "Fixed speed of %1"
+msgstr "%1 的固定轉速"
+
+msgid "Temperature:"
+msgstr "溫度："
+
+msgctxt "a temperature on the graph's axis"
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgctxt "a duty on the graph's axis"
+msgid "%1 %"
+msgstr "%1%"
+
+msgctxt "the tooltip of a fan's choice: the fan, then its device"
+msgid "How %1 of %2 is driven"
+msgstr "%2 的 %1 的控制方式"
+
+msgctxt "a point of a fan curve: a temperature and a duty"
+msgid "%1 °C: %2 %"
+msgstr "%1 °C：%2%"
+

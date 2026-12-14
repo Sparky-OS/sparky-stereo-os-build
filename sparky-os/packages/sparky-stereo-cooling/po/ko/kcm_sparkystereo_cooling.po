@@ -1,0 +1,187 @@
+# The Cooling page of Sparky Stereo OS, ko.
+# SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: sparky-stereo-cooling 0.1.0\n"
+"Language: ko\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Starting the cooling service…"
+msgstr "냉각 서비스를 시작하는 중…"
+
+msgid "Connecting to the cooling service…"
+msgstr "냉각 서비스에 연결하는 중…"
+
+msgid "The cooling service is not running, so this page cannot show or change the fans."
+msgstr "냉각 서비스가 실행 중이 아니어서 이 페이지에서 팬을 표시하거나 변경할 수 없습니다."
+
+msgid "The cooling service is not running, so this page cannot show or change the fans. %1"
+msgstr "냉각 서비스가 실행 중이 아니어서 이 페이지에서 팬을 표시하거나 변경할 수 없습니다. %1"
+
+msgid "Cooling can be seen and changed only from the session that is active at this computer. Switch to that session to use this page."
+msgstr "냉각은 이 컴퓨터에서 활성화된 세션에서만 보고 변경할 수 있습니다. 이 페이지를 사용하려면 해당 세션으로 전환하세요."
+
+msgid "The cooling service is serving too many programs at once. Close other cooling windows, then try again."
+msgstr "냉각 서비스가 한꺼번에 너무 많은 프로그램을 처리하고 있습니다. 다른 냉각 창을 닫은 후 다시 시도하세요."
+
+msgid "The part of the cooling service that connects this page to it is missing. Reinstall the package coolercontrold."
+msgstr "이 페이지를 냉각 서비스에 연결하는 구성 요소가 없습니다. coolercontrold 패키지를 다시 설치하세요."
+
+msgid "The cooling service answered in a way this page does not understand. Update the packages coolercontrold and sparky-stereo-cooling together."
+msgstr "냉각 서비스가 이 페이지에서 이해할 수 없는 방식으로 응답했습니다. coolercontrold와 sparky-stereo-cooling 패키지를 함께 업데이트하세요."
+
+msgid "The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub."
+msgstr "냉각 서비스가 이 컴퓨터에서 팬도 온도 센서도 찾지 못했습니다. 팬이 있다면 이를 제어하는 칩에 이 시스템이 불러오지 않는 드라이버가 필요할 수 있습니다. 쿨러나 팬 허브를 연결한 후 다시 확인하세요."
+
+msgid "The cooling service runs in safe mode because one of its settings files is invalid, so nothing can be changed. Its log says which file and how to repair it: journalctl -u coolercontrold"
+msgstr "냉각 서비스의 설정 파일 하나가 잘못되어 안전 모드로 실행 중이므로 아무것도 변경할 수 없습니다. 어떤 파일을 어떻게 고치는지는 로그에서 확인할 수 있습니다: journalctl -u coolercontrold"
+
+msgid "The change did not reach the cooling service."
+msgstr "변경 사항이 냉각 서비스에 전달되지 않았습니다."
+
+msgid "The cooling service refused the change (HTTP status %1)."
+msgstr "냉각 서비스가 변경을 거부했습니다(HTTP 상태 %1)."
+
+msgid "The cooling service refused the change: %1"
+msgstr "냉각 서비스가 변경을 거부했습니다: %1"
+
+msgctxt "the name of a fan's curve, kept in the cooling service"
+msgid "%1 curve"
+msgstr "%1 곡선"
+
+msgid "Starting it needs the administrator's approval, which was not given."
+msgstr "시작하려면 관리자의 승인이 필요하지만 승인되지 않았습니다."
+
+msgid "The system could not start it: %1"
+msgstr "시스템이 서비스를 시작하지 못했습니다: %1"
+
+msgid "It was started but did not answer within 30 seconds. Its log says why: journalctl -u coolercontrold"
+msgstr "시작되었지만 30초 안에 응답하지 않았습니다. 이유는 로그에서 확인할 수 있습니다: journalctl -u coolercontrold"
+
+msgctxt "a temperature: the device's name, then the sensor's"
+msgid "%1: %2"
+msgstr "%1: %2"
+
+msgctxt "a temperature in degrees Celsius"
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "Start the Service"
+msgstr "서비스 시작"
+
+msgid "Check Again"
+msgstr "다시 확인"
+
+msgid "Try Again"
+msgstr "다시 시도"
+
+msgid "Dismiss"
+msgstr "닫기"
+
+msgid "Modes"
+msgstr "모드"
+
+msgid "A mode keeps how every fan is driven, to bring it all back at once. None is saved yet."
+msgstr "모드는 각 팬의 제어 방식을 저장해 한 번에 되돌릴 수 있게 합니다. 아직 저장된 모드가 없습니다."
+
+msgid "Saved modes:"
+msgstr "저장된 모드:"
+
+msgctxt "a saved mode that is in use now"
+msgid "%1 (in use)"
+msgstr "%1 (사용 중)"
+
+msgid "Apply"
+msgstr "적용"
+
+msgid "Remove"
+msgstr "삭제"
+
+msgid "New mode:"
+msgstr "새 모드:"
+
+msgid "Name"
+msgstr "이름"
+
+msgid "Save the Current Settings"
+msgstr "현재 설정 저장"
+
+msgid "LACT drives this graphics card's fan. Its fan curve is set in LACT, so this page only shows it."
+msgstr "이 그래픽 카드의 팬은 LACT가 제어합니다. 팬 곡선은 LACT에서 설정하므로 이 페이지에서는 표시만 합니다."
+
+msgid "%1 drives this device. Its fans and lights are set in %1, so this page only shows them."
+msgstr "이 장치는 %1이(가) 제어합니다. 팬과 조명은 %1에서 설정하므로 이 페이지에서는 표시만 합니다."
+
+msgctxt "the label of a temperature sensor"
+msgid "%1:"
+msgstr "%1:"
+
+msgid "No reading"
+msgstr "측정값 없음"
+
+msgctxt "the label of a fan"
+msgid "%1:"
+msgstr "%1:"
+
+msgctxt "a fan's speed and duty"
+msgid "%1 RPM, %2 %"
+msgstr "%1 RPM, %2%"
+
+msgctxt "a fan's speed"
+msgid "%1 RPM"
+msgstr "%1 RPM"
+
+msgctxt "a fan's duty"
+msgid "%1 %"
+msgstr "%1%"
+
+msgid "The board reports this fan's speed but does not let any program set it."
+msgstr "메인보드는 이 팬의 속도를 알려 주지만 어떤 프로그램도 속도를 설정할 수 없습니다."
+
+msgctxt "a fan following a profile made in another program"
+msgid "The profile “%1”"
+msgstr "프로필 “%1”"
+
+msgid "As the board drives it"
+msgstr "메인보드가 제어하는 대로"
+
+msgid "At a fixed speed"
+msgstr "고정 속도"
+
+msgid "Following a temperature"
+msgstr "온도에 따라"
+
+msgid "This fan follows a profile made in another program. Choosing another way here replaces it for this fan only."
+msgstr "이 팬은 다른 프로그램에서 만든 프로필을 따르고 있습니다. 여기서 다른 방식을 고르면 이 팬에 대해서만 바뀝니다."
+
+msgctxt "a duty in percent"
+msgid "%1 %"
+msgstr "%1%"
+
+msgctxt "the fixed speed of a fan, for a screen reader"
+msgid "Fixed speed of %1"
+msgstr "%1의 고정 속도"
+
+msgid "Temperature:"
+msgstr "온도:"
+
+msgctxt "a temperature on the graph's axis"
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgctxt "a duty on the graph's axis"
+msgid "%1 %"
+msgstr "%1%"
+
+msgctxt "the tooltip of a fan's choice: the fan, then its device"
+msgid "How %1 of %2 is driven"
+msgstr "%2의 %1 제어 방식"
+
+msgctxt "a point of a fan curve: a temperature and a duty"
+msgid "%1 °C: %2 %"
+msgstr "%1 °C: %2%"
+

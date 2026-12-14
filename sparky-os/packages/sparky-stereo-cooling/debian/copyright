@@ -1,0 +1,22 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: sparky-stereo-cooling
+Upstream-Contact: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+
+Files: *
+Copyright: 2026 Daniel Ramos (Capitain Jack)
+License: GPL-3+
+
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify it
+ under the terms of the GNU General Public License as published by the Free
+ Software Foundation, either version 3, or (at your option) any later version.
+ .
+ On Debian systems the complete GPL version 3 is in
+ /usr/share/common-licenses/GPL-3.
+ .
+ The page speaks the programming interface of CoolerControl's service
+ (coolercontrold, by Guy Boldon, Eren Simsek and the CoolerControl
+ contributors, GPL-3.0). CCQt Upon (Findowry, MIT), a Qt client and plasmoid
+ for the same service, was read for which routes such a client uses; no code
+ is copied from it. KDE's own pages were read for the patterns of a page that
+ talks to a system service.

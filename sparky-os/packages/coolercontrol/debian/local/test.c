@@ -23,6 +23,13 @@ int main(void) {
     assert(!unique("org.example.Impostor"));
     assert(!unique(NULL));
     assert(unique(":1.42"));
+    assert(!strcmp(answer(TICKET, (const unsigned char *)"H", 1), SERVICE ".HttpsOff"));
+    assert(!strcmp(answer(ELEVATE, (const unsigned char *)"H", 1), SERVICE ".HttpsOff"));
+    assert(!strcmp(answer(CONNECT, (const unsigned char *)"H", 1), SERVICE ".Unexpected"));
+    assert(!strcmp(answer(CONNECT, (const unsigned char *)"B", 1), SERVICE ".Busy"));
+    assert(!strcmp(answer(TICKET, (const unsigned char *)"B", 1), SERVICE ".Unexpected"));
+    assert(!strcmp(answer(TICKET, (const unsigned char *)"H", 0), SERVICE ".Unexpected"));
+    assert(!strcmp(answer(CONNECT, (const unsigned char *)"C", 2), SERVICE ".Unexpected"));
     assert(!root_peer(-1));
     int pair[2];
     assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, pair));

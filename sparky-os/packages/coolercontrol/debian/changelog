@@ -1,3 +1,18 @@
+coolercontrol (5.2.0-4) unstable; urgency=medium
+
+  * Hand local programs a connection to the service bound to the active
+    session's cooling grant (bus method Connect): System Settings' Cooling
+    page talks to the service with no address, port or certificate.
+  * Open the root-only socket also with HTTPS off and say so there; the
+    window takes that fact, and "service unavailable", only from the root
+    channel and no longer from what answers on the port.
+  * The helper gives its bus name back before it leaves when idle, so no
+    call is lost, and caps calls in progress (64 in all, 8 per account).
+  * Move the helper, its bus files and the polkit actions to coolercontrold,
+    which the window and the page both depend on.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 14 Dec 2026 04:52:00 +0000
+
 coolercontrol (5.2.0-3) unstable; urgency=medium
 
   * Authorize local sessions asynchronously, release the helper after a

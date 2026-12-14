@@ -1,0 +1,11 @@
+sparky-stereo-cooling (0.1.0) unstable; urgency=medium
+
+  * The Cooling page in System Settings (row 790, continuation 3): devices,
+    temperatures and fans of the cooling service, live; how each fan is
+    driven (as the board drives it, a fixed speed, a curve against a chosen
+    temperature, edited on a graph); the service's modes. It talks to the
+    service on a connection the bus helper of coolercontrold (>= 5.2.0-4)
+    hands over: no browser, address, certificate or password. Every state
+    is said with what to do. Ten languages.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 14 Dec 2026 05:15:00 +0000

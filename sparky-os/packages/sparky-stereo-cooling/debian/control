@@ -1,0 +1,27 @@
+Source: sparky-stereo-cooling
+Section: admin
+Priority: optional
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Standards-Version: 4.7.4
+Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, gettext, libkf6coreaddons-dev, libkf6i18n-dev, libkf6kcmutils-dev, ninja-build, pkgconf, python3, qt6-base-dev, qt6-declarative-dev
+Rules-Requires-Root: no
+Homepage: https://sparkylinux.org
+Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
+
+Package: sparky-stereo-cooling
+Architecture: amd64
+Depends: ${shlibs:Depends}, ${misc:Depends}, coolercontrold (>= 5.2.0-4~), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts
+Description: Cooling page in System Settings, over CoolerControl's service
+ A Cooling page in System Settings, under Connected Devices beside Graphics:
+ every device, temperature and fan the cooling service reports, live; for each
+ fan the service can drive, how it is driven (as the board drives it, at a
+ fixed speed, or following a temperature on a curve edited on a graph); and the
+ service's modes (apply, save the current settings under a name, remove).
+ .
+ The page talks to the service on a connection its bus helper hands over after
+ polkit has answered for the active local session: no browser, address,
+ certificate or password. Every state is said on the page with what to do: the
+ service not running (Start the Service asks the administrator through the
+ system's own unit action), no fan or sensor found, a fan the board does not let
+ anyone drive, a device OpenLinkHub or LACT drives, a change the service refused.
+ Ten languages.

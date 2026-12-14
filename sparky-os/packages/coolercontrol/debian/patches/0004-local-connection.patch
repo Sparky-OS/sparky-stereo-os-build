@@ -1,0 +1,461 @@
+Description: Hand local programs a connection bound to the active session's cooling grant; open the root socket also with HTTPS off and say so there
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Origin: vendor
+---
+diff --git a/coolercontrold/daemon/src/api/auth.rs b/coolercontrold/daemon/src/api/auth.rs
+index a0f21b4..115d46a 100644
+--- a/coolercontrold/daemon/src/api/auth.rs
++++ b/coolercontrold/daemon/src/api/auth.rs
+@@ -304,6 +304,9 @@ async fn check_session_permission(
+     request: Request,
+     next: Next,
+ ) -> Result<axum::response::Response, CCError> {
++    if let Some(grant) = request.extensions().get::<super::local::Connection>().cloned() {
++        return super::local::authorize_connection(grant, request, next).await;
++    }
+     if request.headers().contains_key(super::local::HEADER) {
+         return super::local::authorize(request, next).await;
+     }
+diff --git a/coolercontrold/daemon/src/api/local.rs b/coolercontrold/daemon/src/api/local.rs
+index b07cfd3..1b81379 100644
+--- a/coolercontrold/daemon/src/api/local.rs
++++ b/coolercontrold/daemon/src/api/local.rs
+@@ -11,20 +11,32 @@ use axum::response::Response;
+ use sha2::{Digest, Sha256};
+ use std::net::SocketAddr;
+ use std::os::unix::fs::{DirBuilderExt, FileTypeExt, MetadataExt, PermissionsExt};
+-use std::sync::{Mutex, OnceLock};
++use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
++use std::sync::{Arc, Mutex, OnceLock};
+ use std::time::{Duration, Instant};
+ use subtle::ConstantTimeEq;
+ use tokio::io::{AsyncReadExt, AsyncWriteExt};
+ use tokio::net::{UnixListener, UnixStream};
+-use tokio_util::sync::CancellationToken;
+ 
+ pub const EXPIRED: &str = "Local session unavailable.";
+ pub const ADMIN: &str = "Administrator authorization required.";
+ pub const HEADER: &str = "x-coolercontrol-local";
+ const DIR: &str = "/run/coolercontrol-local";
+ const SOCKET: &str = "/run/coolercontrol-local/session";
++/// How long a grant lives, a ticket's or a connection's.
++const GRANT_LIFETIME: Duration = Duration::from_secs(900);
++/// Live connections handed to local programs (one or two per open page or window).
++const CONNECTIONS: usize = 16;
++/// The one-byte answers that are not a ticket: HTTPS is off (no ticket can be used), a
++/// connection is ready, every connection slot is taken.
++const HTTPS_OFF: &[u8] = b"H";
++const CONNECTED: &[u8] = b"C";
++const BUSY: &[u8] = b"B";
+ static CACHE: OnceLock<MemorySessionStore> = OnceLock::new();
+ static GRANTS: Mutex<Vec<Grant>> = Mutex::new(Vec::new());
++/// Raised by every `clear()`, so connections opened before it lose their grant with the tickets.
++static GENERATION: AtomicU64 = AtomicU64::new(0);
++static OPEN: AtomicUsize = AtomicUsize::new(0);
+ 
+ #[derive(Clone)]
+ pub struct Cooling;
+@@ -38,8 +50,50 @@ struct Grant {
+     elevated: Option<Instant>,
+ }
+ 
++/// The grant a connection was opened with. It is the connection's credential: requests on it
++/// carry none, and it never reaches the administrator's level.
++#[derive(Clone)]
++pub struct Connection {
++    expires: Arc<Mutex<Instant>>,
++    generation: u64,
++}
++
++impl Connection {
++    fn live(&self) -> bool {
++        GENERATION.load(Ordering::SeqCst) == self.generation
++            && *self.expires.lock().unwrap() > Instant::now()
++    }
++
++    fn end(&self) {
++        *self.expires.lock().unwrap() = Instant::now();
++    }
++}
++
++/// One of the `CONNECTIONS` slots, given back when the connection ends.
++struct Slot;
++
++impl Slot {
++    fn take() -> Option<Self> {
++        let mut open = OPEN.load(Ordering::SeqCst);
++        while open < CONNECTIONS {
++            match OPEN.compare_exchange(open, open + 1, Ordering::SeqCst, Ordering::SeqCst) {
++                Ok(_) => return Some(Self),
++                Err(now) => open = now,
++            }
++        }
++        None
++    }
++}
++
++impl Drop for Slot {
++    fn drop(&mut self) {
++        OPEN.fetch_sub(1, Ordering::SeqCst);
++    }
++}
++
+ pub fn clear() {
+     GRANTS.lock().unwrap().clear();
++    GENERATION.fetch_add(1, Ordering::SeqCst);
+ }
+ 
+ pub async fn clear_web() {
+@@ -65,24 +119,33 @@ fn bind() -> Result<UnixListener> {
+     Ok(listener)
+ }
+ 
+-pub async fn listen(
+-    auth: AuthHandle,
+-    cache: MemorySessionStore,
+-    port: u16,
+-    stop: CancellationToken,
+-) {
++pub async fn listen(config: super::ApiServerConfig) {
+     let Ok(listener) = bind() else {
+         log::error!("Could not open the local sign-in socket");
+         return;
+     };
+-    let _ = CACHE.set(cache);
++    let _ = CACHE.set(config.local_cache.clone());
++    let auth = config.app_state.auth_handle.clone();
++    // The socket opens whatever the listeners are, so its answer, never what an unprivileged
++    // port answers, is how a local program learns that HTTPS is off.
++    let tls = config.tls_config.is_some();
++    let listening = config.ipv4.is_some() || config.ipv6.is_some();
++    let port = config.rest_port;
++    let stop = config.cancel_token.clone();
++    let service = super::local_service(config).await;
+     loop {
+         tokio::select! {
+             () = stop.cancelled() => break,
+             client = listener.accept() => {
+                 let Ok((stream, _)) = client else { break };
+-                // One root helper, a fixed-length request, and no detached work per client.
+-                let _ = tokio::time::timeout(Duration::from_secs(4), issue(stream, &auth, port)).await;
++                // One root helper, a fixed-length request. A connection is then served by a
++                // task of its own, so the next request is read at once.
++                let admitted = admit(stream, &auth, port, tls, listening);
++                if let Ok(Ok(Some((stream, grant, slot)))) =
++                    tokio::time::timeout(Duration::from_secs(4), admitted).await
++                {
++                    tokio::task::spawn_local(serve(stream, grant, slot, service.clone(), stop.clone()));
++                }
+             }
+         }
+     }
+@@ -90,19 +153,60 @@ pub async fn listen(
+     let _ = std::fs::remove_file(SOCKET);
+ }
+ 
+-async fn issue(mut stream: UnixStream, auth: &AuthHandle, port: u16) -> Result<()> {
++async fn admit(
++    mut stream: UnixStream,
++    auth: &AuthHandle,
++    port: u16,
++    tls: bool,
++    listening: bool,
++) -> Result<Option<(UnixStream, Connection, Slot)>> {
+     ensure!(stream.peer_cred()?.uid() == 0);
+     let mut request = [0u8; 65];
+     stream.read_exact(&mut request).await?;
+-    ensure!(matches!(request[0], 1 | 2) && request[1] != 0);
++    ensure!(matches!(request[0], 1..=3) && request[1] != 0);
+     let subject: [u8; 64] = request[1..].try_into()?;
+-    let fingerprint =
+-        tls::served_fingerprint().ok_or_else(|| anyhow::anyhow!("TLS unavailable"))?;
++    if request[0] == 3 {
++        let Some(slot) = Slot::take() else {
++            stream.write_all(BUSY).await?;
++            return Ok(None);
++        };
++        first_use(auth).await?;
++        let grant = Connection {
++            expires: Arc::new(Mutex::new(Instant::now() + GRANT_LIFETIME)),
++            generation: GENERATION.load(Ordering::SeqCst),
++        };
++        stream.write_all(CONNECTED).await?;
++        return Ok(Some((stream, grant, slot)));
++    }
++    if !tls {
++        stream.write_all(HTTPS_OFF).await?;
++        return Ok(None);
++    }
++    ensure!(listening, "No listener for a ticket");
++    issue(stream, subject, request[0] == 2, auth, port).await?;
++    Ok(None)
++}
++
++/// The first local grant replaces the public default password; a chosen one stays.
++async fn first_use(auth: &AuthHandle) -> Result<bool> {
+     let (generated, changed) = auth.local().await?;
+     if changed {
+         clear_web().await;
+         clear();
+     }
++    Ok(generated)
++}
++
++async fn issue(
++    mut stream: UnixStream,
++    subject: [u8; 64],
++    elevate: bool,
++    auth: &AuthHandle,
++    port: u16,
++) -> Result<()> {
++    let fingerprint =
++        tls::served_fingerprint().ok_or_else(|| anyhow::anyhow!("TLS unavailable"))?;
++    let generated = first_use(auth).await?;
+     let raw = format!(
+         "{}{}",
+         uuid::Uuid::new_v4().simple(),
+@@ -113,7 +217,7 @@ async fn issue(mut stream: UnixStream, auth: &AuthHandle, port: u16) -> Result<(
+         let now = Instant::now();
+         let mut grants = GRANTS.lock().unwrap();
+         grants.retain(|g| g.expires > now);
+-        if request[0] == 2 {
++        if elevate {
+             let Some(grant) = grants.iter_mut().find(|g| g.subject == subject) else {
+                 anyhow::bail!("No matching local session");
+             };
+@@ -129,7 +233,7 @@ async fn issue(mut stream: UnixStream, auth: &AuthHandle, port: u16) -> Result<(
+             grants.push(Grant {
+                 subject,
+                 digest,
+-                expires: now + Duration::from_secs(900),
++                expires: now + GRANT_LIFETIME,
+                 elevated: None,
+             });
+         }
+@@ -139,6 +243,46 @@ async fn issue(mut stream: UnixStream, auth: &AuthHandle, port: u16) -> Result<(
+     Ok(())
+ }
+ 
++/// HTTP/1.1 on the connection the helper handed to a local program, under its grant.
++async fn serve<S>(
++    stream: UnixStream,
++    grant: Connection,
++    slot: Slot,
++    service: S,
++    stop: tokio_util::sync::CancellationToken,
++) where
++    S: tower::Service<super::HyperRequest, Response = Response, Error = std::convert::Infallible>
++        + Clone
++        + Send
++        + 'static,
++    S::Future: Send + 'static,
++{
++    let _slot = slot;
++    let service = tower::util::MapRequest::new(service, move |mut request: super::HyperRequest| {
++        // The connection is the credential: nothing sent on it may claim another one.
++        let headers = request.headers_mut();
++        headers.remove(axum::http::header::AUTHORIZATION);
++        headers.remove(axum::http::header::COOKIE);
++        headers.remove(HEADER);
++        let extensions = request.extensions_mut();
++        extensions.insert(grant.clone());
++        extensions.insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 0))));
++        extensions.insert(Protocol::Http);
++        request
++    });
++    let mut http = hyper::server::conn::http1::Builder::new();
++    http.timer(hyper_util::rt::TokioTimer::new())
++        .header_read_timeout(Duration::from_secs(30));
++    let connection = http.serve_connection(
++        hyper_util::rt::TokioIo::new(stream),
++        hyper_util::service::TowerToHyperService::new(service),
++    );
++    tokio::select! {
++        () = stop.cancelled() => {}
++        _ = connection => {}
++    }
++}
++
+ pub fn denied() -> CCError {
+     CCError::InsufficientScope { msg: ADMIN.into() }
+ }
+@@ -185,6 +329,32 @@ pub async fn authorize(mut request: Request, next: Next) -> Result<Response, CCE
+     Ok(next.run(request).await)
+ }
+ 
++/// A request on a handed-over connection: its grant, the cooling routes only, never the
++/// administrator's level (that asks through a ticket and polkit).
++pub async fn authorize_connection(
++    grant: Connection,
++    mut request: Request,
++    next: Next,
++) -> Result<Response, CCError> {
++    let route = request
++        .extensions()
++        .get::<MatchedPath>()
++        .ok_or_else(invalid)?
++        .as_str()
++        .to_owned();
++    if !grant.live() {
++        return Err(invalid());
++    }
++    if route == "/logout" {
++        grant.end();
++    }
++    if !cooling(request.method().as_str(), &route) {
++        return Err(denied());
++    }
++    request.extensions_mut().insert(Cooling);
++    Ok(next.run(request).await)
++}
++
+ // Only matched router patterns, never raw paths. A new route requires review.
+ // Mixed routes receive additional checks after typed deserialization.
+ fn cooling(method: &str, route: &str) -> bool {
+@@ -336,6 +506,7 @@ fn cooling_is_a_positive_list() {
+ }
+ 
+ #[tokio::test]
++#[cfg_attr(test, serial_test::serial(local_grants))]
+ async fn local_requests_need_the_right_ticket_transport_and_scope() {
+     use axum::{Router, body::Body, middleware::from_fn, routing::get};
+     use tower::ServiceExt;
+@@ -379,3 +550,60 @@ async fn local_requests_need_the_right_ticket_transport_and_scope() {
+     }
+     clear();
+ }
++
++#[tokio::test]
++#[cfg_attr(test, serial_test::serial(local_grants))]
++async fn a_handed_connection_is_cooling_only_and_ends_with_its_grant() {
++    use axum::{
++        Router,
++        body::Body,
++        middleware::from_fn,
++        routing::{get, post},
++    };
++    use tower::ServiceExt;
++    let app = Router::new()
++        .route("/devices", get(|| async {}))
++        .route("/tokens", get(|| async {}))
++        .route("/logout", post(|| async {}))
++        .layer(from_fn(super::auth::session_auth_middleware))
++        .layer(tower_sessions::SessionManagerLayer::new(
++            MemorySessionStore::new(2),
++        ));
++    let grant = || Connection {
++        expires: Arc::new(Mutex::new(Instant::now() + Duration::from_secs(60))),
++        generation: GENERATION.load(Ordering::SeqCst),
++    };
++    let status = |grant: &Connection, method: &str, path: &str| {
++        let request = Request::builder()
++            .method(method)
++            .uri(path)
++            .extension(grant.clone())
++            .body(Body::empty())
++            .unwrap();
++        let app = app.clone();
++        async move { app.oneshot(request).await.unwrap() }
++    };
++    let first = grant();
++    assert_eq!(status(&first, "GET", "/devices").await.status().as_u16(), 200);
++    let refused = status(&first, "GET", "/tokens").await;
++    assert_eq!(refused.status().as_u16(), 403);
++    assert_eq!(refused.headers()["x-cc-challenge"], "admin");
++    assert_eq!(status(&first, "POST", "/logout").await.status().as_u16(), 200);
++    let ended = status(&first, "GET", "/devices").await;
++    assert_eq!(ended.status().as_u16(), 401);
++    assert_eq!(ended.headers()["x-cc-challenge"], "session");
++    let second = grant();
++    assert_eq!(status(&second, "GET", "/devices").await.status().as_u16(), 200);
++    clear();
++    assert_eq!(status(&second, "GET", "/devices").await.status().as_u16(), 401);
++}
++
++#[test]
++#[cfg_attr(test, serial_test::serial(local_grants))]
++fn connections_are_capped() {
++    let slots: Vec<Slot> = std::iter::from_fn(Slot::take).take(CONNECTIONS + 1).collect();
++    assert_eq!(slots.len(), CONNECTIONS);
++    assert!(Slot::take().is_none());
++    drop(slots);
++    assert!(Slot::take().is_some());
++}
+diff --git a/coolercontrold/daemon/src/api/mod.rs b/coolercontrold/daemon/src/api/mod.rs
+index 39e52ae..618051a 100644
+--- a/coolercontrold/daemon/src/api/mod.rs
++++ b/coolercontrold/daemon/src/api/mod.rs
+@@ -211,14 +211,11 @@ pub async fn start_server<'s>(
+         .with_expiry(Expiry::OnInactivity(SESSION_COOKIE_EXPIRATION));
+ 
+     let trusted_proxies = Arc::new(peer::TrustedProxies::from_config(&settings.trusted_proxies));
+-    if tls_config.is_some() && (ipv4.is_some() || ipv6.is_some()) {
+-        let auth = app_state.auth_handle.clone();
+-        let stop = cancel_token.clone();
+-        crate::sidecar::handle().spawn(move || local::listen(auth, local_cache, rest_port, stop));
+-    }
+     let server_config = ApiServerConfig {
+         ipv4,
+         ipv6,
++        rest_port,
++        local_cache,
+         app_state,
+         session_layer,
+         compression_layer,
+@@ -244,6 +241,9 @@ pub async fn start_server<'s>(
+ struct ApiServerConfig {
+     ipv4: Option<SocketAddrV4>,
+     ipv6: Option<SocketAddrV6>,
++    rest_port: u16,
++    /// What the local grants clear with the web sessions.
++    local_cache: MemorySessionStore,
+     app_state: AppState,
+     session_layer: SessionManagerLayer<SessionStoreType, PrivateCookie>,
+     compression_layer: Option<ApiCompressionLayer>,
+@@ -265,6 +265,9 @@ async fn run_all_api_servers(config: ApiServerConfig, expired_deletion_store: Fi
+         expired_deletion_store.continuously_delete_expired(Duration::from_secs(3600)),
+     );
+ 
++    // The local socket opens with or without the TCP listeners and HTTPS.
++    tokio::task::spawn_local(local::listen(config.clone()));
++
+     if let Some(addr) = config.ipv4 {
+         let server = run_api_server(SocketAddr::from(addr), config.clone());
+         handles.push(tokio::task::spawn_local(server));
+@@ -412,6 +415,26 @@ async fn create_api_server(addr: SocketAddr, config: ApiServerConfig) -> Result<
+     Ok(())
+ }
+ 
++/// The stack the TCP listeners serve, without their TLS, redirect and connection guard: the
++/// local socket serves it on connections a root helper hands to local programs.
++async fn local_service(
++    config: ApiServerConfig,
++) -> impl tower::Service<HyperRequest, Response = Response, Error = std::convert::Infallible, Future: Send + 'static>
++       + Clone
++       + Send
++       + 'static {
++    let router = api_router(config.app_state, config.trusted_proxies, config.safe_mode).await;
++    let configured_origins = origin_guard::configured_origins(config.cors_origins);
++    let base_router = with_base_layers(
++        router,
++        config.compression_layer,
++        config.session_layer,
++        cors_layer(config.ipv4, config.ipv6, Arc::clone(&configured_origins)),
++        configured_origins,
++    );
++    NormalizePathLayer::trim_trailing_slash().layer(from_hyper(base_router))
++}
++
+ /// The stack takes axum's request body, and the server hands it hyper's.
+ fn from_hyper<S>(service: S) -> tower::util::MapRequest<S, fn(HyperRequest) -> Request> {
+     tower::util::MapRequest::new(service, |request: HyperRequest| {
+@@ -1810,6 +1833,8 @@ mod tests {
+         ApiServerConfig {
+             ipv4: None,
+             ipv6: None,
++            rest_port: 0,
++            local_cache: MemorySessionStore::new(1),
+             app_state,
+             session_layer: SessionManagerLayer::new(sessions).with_private(session_key),
+             compression_layer: None,

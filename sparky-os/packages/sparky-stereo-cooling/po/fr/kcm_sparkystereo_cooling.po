@@ -1,0 +1,187 @@
+# The Cooling page of Sparky Stereo OS, fr.
+# SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
+# SPDX-License-Identifier: GPL-3.0-or-later
+msgid ""
+msgstr ""
+"Project-Id-Version: sparky-stereo-cooling 0.1.0\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Starting the cooling service…"
+msgstr "Démarrage du service de refroidissement…"
+
+msgid "Connecting to the cooling service…"
+msgstr "Connexion au service de refroidissement…"
+
+msgid "The cooling service is not running, so this page cannot show or change the fans."
+msgstr "Le service de refroidissement n’est pas en marche, cette page ne peut donc ni afficher ni modifier les ventilateurs."
+
+msgid "The cooling service is not running, so this page cannot show or change the fans. %1"
+msgstr "Le service de refroidissement n’est pas en marche, cette page ne peut donc ni afficher ni modifier les ventilateurs. %1"
+
+msgid "Cooling can be seen and changed only from the session that is active at this computer. Switch to that session to use this page."
+msgstr "Le refroidissement ne peut être affiché et modifié que depuis la session active sur cet ordinateur. Passez à cette session pour utiliser cette page."
+
+msgid "The cooling service is serving too many programs at once. Close other cooling windows, then try again."
+msgstr "Le service de refroidissement sert trop de programmes à la fois. Fermez les autres fenêtres de refroidissement, puis réessayez."
+
+msgid "The part of the cooling service that connects this page to it is missing. Reinstall the package coolercontrold."
+msgstr "La partie du service de refroidissement qui relie cette page au service est absente. Réinstallez le paquet coolercontrold."
+
+msgid "The cooling service answered in a way this page does not understand. Update the packages coolercontrold and sparky-stereo-cooling together."
+msgstr "Le service de refroidissement a répondu d’une façon que cette page ne comprend pas. Mettez à jour ensemble les paquets coolercontrold et sparky-stereo-cooling."
+
+msgid "The cooling service found no fan and no temperature sensor on this computer. If it has fans, the chip that drives them may need a driver this system does not load. Check again after connecting a cooler or a fan hub."
+msgstr "Le service de refroidissement n’a trouvé aucun ventilateur ni capteur de température sur cet ordinateur. S’il a des ventilateurs, la puce qui les contrôle a peut-être besoin d’un pilote que ce système ne charge pas. Vérifiez à nouveau après avoir branché un refroidisseur ou un concentrateur de ventilateurs."
+
+msgid "The cooling service runs in safe mode because one of its settings files is invalid, so nothing can be changed. Its log says which file and how to repair it: journalctl -u coolercontrold"
+msgstr "Le service de refroidissement fonctionne en mode sans échec, car l’un de ses fichiers de réglages n’est pas valide : rien ne peut être modifié. Son journal indique quel fichier et comment le réparer : journalctl -u coolercontrold"
+
+msgid "The change did not reach the cooling service."
+msgstr "La modification n’a pas atteint le service de refroidissement."
+
+msgid "The cooling service refused the change (HTTP status %1)."
+msgstr "Le service de refroidissement a refusé la modification (statut HTTP %1)."
+
+msgid "The cooling service refused the change: %1"
+msgstr "Le service de refroidissement a refusé la modification : %1"
+
+msgctxt "the name of a fan's curve, kept in the cooling service"
+msgid "%1 curve"
+msgstr "Courbe de %1"
+
+msgid "Starting it needs the administrator's approval, which was not given."
+msgstr "Le démarrer demande l’accord de l’administrateur, qui n’a pas été donné."
+
+msgid "The system could not start it: %1"
+msgstr "Le système n’a pas pu le démarrer : %1"
+
+msgid "It was started but did not answer within 30 seconds. Its log says why: journalctl -u coolercontrold"
+msgstr "Il a été démarré mais n’a pas répondu dans les 30 secondes. Son journal en donne la raison : journalctl -u coolercontrold"
+
+msgctxt "a temperature: the device's name, then the sensor's"
+msgid "%1: %2"
+msgstr "%1 : %2"
+
+msgctxt "a temperature in degrees Celsius"
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgid "Start the Service"
+msgstr "Démarrer le service"
+
+msgid "Check Again"
+msgstr "Vérifier à nouveau"
+
+msgid "Try Again"
+msgstr "Réessayer"
+
+msgid "Dismiss"
+msgstr "Ignorer"
+
+msgid "Modes"
+msgstr "Modes"
+
+msgid "A mode keeps how every fan is driven, to bring it all back at once. None is saved yet."
+msgstr "Un mode retient la façon dont chaque ventilateur est piloté, pour tout rétablir d’un coup. Aucun n’est encore enregistré."
+
+msgid "Saved modes:"
+msgstr "Modes enregistrés :"
+
+msgctxt "a saved mode that is in use now"
+msgid "%1 (in use)"
+msgstr "%1 (utilisé)"
+
+msgid "Apply"
+msgstr "Appliquer"
+
+msgid "Remove"
+msgstr "Supprimer"
+
+msgid "New mode:"
+msgstr "Nouveau mode :"
+
+msgid "Name"
+msgstr "Nom"
+
+msgid "Save the Current Settings"
+msgstr "Enregistrer les réglages actuels"
+
+msgid "LACT drives this graphics card's fan. Its fan curve is set in LACT, so this page only shows it."
+msgstr "LACT pilote le ventilateur de cette carte graphique. Sa courbe se règle dans LACT, cette page ne fait donc que l’afficher."
+
+msgid "%1 drives this device. Its fans and lights are set in %1, so this page only shows them."
+msgstr "%1 pilote cet appareil. Ses ventilateurs et ses lumières se règlent dans %1, cette page ne fait donc que les afficher."
+
+msgctxt "the label of a temperature sensor"
+msgid "%1:"
+msgstr "%1 :"
+
+msgid "No reading"
+msgstr "Aucune mesure"
+
+msgctxt "the label of a fan"
+msgid "%1:"
+msgstr "%1 :"
+
+msgctxt "a fan's speed and duty"
+msgid "%1 RPM, %2 %"
+msgstr "%1 tr/min, %2 %"
+
+msgctxt "a fan's speed"
+msgid "%1 RPM"
+msgstr "%1 tr/min"
+
+msgctxt "a fan's duty"
+msgid "%1 %"
+msgstr "%1 %"
+
+msgid "The board reports this fan's speed but does not let any program set it."
+msgstr "La carte mère indique la vitesse de ce ventilateur mais ne permet à aucun programme de la régler."
+
+msgctxt "a fan following a profile made in another program"
+msgid "The profile “%1”"
+msgstr "Le profil « %1 »"
+
+msgid "As the board drives it"
+msgstr "Comme la carte mère le pilote"
+
+msgid "At a fixed speed"
+msgstr "À vitesse fixe"
+
+msgid "Following a temperature"
+msgstr "Selon une température"
+
+msgid "This fan follows a profile made in another program. Choosing another way here replaces it for this fan only."
+msgstr "Ce ventilateur suit un profil créé dans un autre programme. Choisir ici une autre façon le remplace pour ce ventilateur seulement."
+
+msgctxt "a duty in percent"
+msgid "%1 %"
+msgstr "%1 %"
+
+msgctxt "the fixed speed of a fan, for a screen reader"
+msgid "Fixed speed of %1"
+msgstr "Vitesse fixe de %1"
+
+msgid "Temperature:"
+msgstr "Température :"
+
+msgctxt "a temperature on the graph's axis"
+msgid "%1 °C"
+msgstr "%1 °C"
+
+msgctxt "a duty on the graph's axis"
+msgid "%1 %"
+msgstr "%1 %"
+
+msgctxt "the tooltip of a fan's choice: the fan, then its device"
+msgid "How %1 of %2 is driven"
+msgstr "Comment %1 de %2 est piloté"
+
+msgctxt "a point of a fan curve: a temperature and a duty"
+msgid "%1 °C: %2 %"
+msgstr "%1 °C : %2 %"
+
