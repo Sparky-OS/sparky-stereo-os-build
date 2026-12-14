@@ -120,6 +120,7 @@ SOURCES = {
     'kalzium-order46c-catalogues.patch': ('kalzium', None),
     'karton-order46c-catalogues.patch': ('karton', None),
     'kdeconnect-order46b.po.patch': ('kdeconnect', None),
+    'kdeconnect-order797.po.patch': ('kdeconnect', None),
     'kdenlive-order46c-catalogues.patch': ('kdenlive', None),
     'kf6-kfilemetadata-order46b.po.patch': ('kf6-kfilemetadata', None),
     'kf6-kio-order46b.po.patch': ('kf6-kio', None),

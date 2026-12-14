@@ -1,0 +1,707 @@
+--- a/po/pl/kdeconnect-app.po
++++ b/po/pl/kdeconnect-app.po
+@@ -502,3 +502,18 @@
+ #. app/qml/Main.qml
+ msgid "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1."
+ msgstr "Potwierdź parowanie Bluetooth na obu urządzeniach, a potem zaakceptuj prośbę KDE Connect na %1."
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Geolocation"
++msgstr "Geolokalizacja"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Preferred GPS provider"
++msgstr "Preferowane źródło GPS"
++
++#. app/qml/Settings.qml
++msgctxt "@label"
++msgid "Location sharing"
++msgstr "Udostępnianie położenia"
+--- a/po/pl/kdeconnect-plugins.po
++++ b/po/pl/kdeconnect-plugins.po
+@@ -827,3 +827,51 @@
+ msgctxt "@action:button"
+ msgid "Deny"
+ msgstr "Odmów"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Allow other computers on the network to access geolocation"
++msgstr "Zezwól innym komputerom w sieci na dostęp do geolokalizacji"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Location sharing:"
++msgstr "Udostępnianie położenia:"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "The location cannot be shared with programs on this computer: another program is using port 10110."
++msgstr "Nie można udostępnić położenia programom na tym komputerze: port 10110 jest używany przez inny program."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Programs on this computer cannot find the shared location: the Avahi service did not answer."
++msgstr "Programy na tym komputerze nie mogą znaleźć udostępnianego położenia: usługa Avahi nie odpowiedziała."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "No program on this computer is asking for the location."
++msgstr "Żaden program na tym komputerze nie prosi o położenie."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "A program is asking for the location, but no paired device that shares its location is connected."
++msgstr "Program prosi o położenie, ale żadne sparowane urządzenie udostępniające swoje położenie nie jest połączone."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sharing its location: it is no longer connected."
++msgstr "Urządzenie %1 przestało udostępniać swoje położenie: nie jest już połączone."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Waiting for %1 to send its location."
++msgstr "Oczekiwanie, aż urządzenie %1 wyśle swoje położenie."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 has sent no location. Check on %1 that KDE Connect may share its location."
++msgstr "Urządzenie %1 nie wysłało położenia. Sprawdź na urządzeniu %1, czy KDE Connect może udostępniać jego położenie."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 is sending, but has no location fix yet."
++msgstr "Urządzenie %1 wysyła dane, ale nie ustaliło jeszcze położenia."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Sharing the location of %1 with programs on this computer."
++msgstr "Położenie urządzenia %1 jest udostępniane programom na tym komputerze."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sending its location."
++msgstr "Urządzenie %1 przestało wysyłać swoje położenie."
+--- a/po/pt_BR/kdeconnect-app.po
++++ b/po/pt_BR/kdeconnect-app.po
+@@ -480,3 +480,18 @@
+ #. app/qml/Main.qml
+ msgid "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1."
+ msgstr "Confirme o emparelhamento Bluetooth nos dois dispositivos e depois aceite a solicitação do KDE Connect em %1."
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Geolocation"
++msgstr "Geolocalização"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Preferred GPS provider"
++msgstr "Provedor de GPS preferido"
++
++#. app/qml/Settings.qml
++msgctxt "@label"
++msgid "Location sharing"
++msgstr "Compartilhamento da localização"
+--- a/po/pt_BR/kdeconnect-plugins.po
++++ b/po/pt_BR/kdeconnect-plugins.po
+@@ -802,3 +802,51 @@
+ msgctxt "@action:button"
+ msgid "Deny"
+ msgstr "Negar"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Allow other computers on the network to access geolocation"
++msgstr "Permitir que outros computadores da rede acessem a geolocalização"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Location sharing:"
++msgstr "Compartilhamento da localização:"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "The location cannot be shared with programs on this computer: another program is using port 10110."
++msgstr "A localização não pode ser compartilhada com os programas deste computador: outro programa está usando a porta 10110."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Programs on this computer cannot find the shared location: the Avahi service did not answer."
++msgstr "Os programas deste computador não conseguem encontrar a localização compartilhada: o serviço Avahi não respondeu."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "No program on this computer is asking for the location."
++msgstr "Nenhum programa deste computador está pedindo a localização."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "A program is asking for the location, but no paired device that shares its location is connected."
++msgstr "Um programa está pedindo a localização, mas nenhum dispositivo emparelhado que compartilha a sua localização está conectado."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sharing its location: it is no longer connected."
++msgstr "%1 parou de compartilhar a sua localização: não está mais conectado."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Waiting for %1 to send its location."
++msgstr "Aguardando %1 enviar a sua localização."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 has sent no location. Check on %1 that KDE Connect may share its location."
++msgstr "%1 não enviou nenhuma localização. Verifique em %1 se o KDE Connect tem permissão para compartilhar a sua localização."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 is sending, but has no location fix yet."
++msgstr "%1 está enviando, mas ainda não obteve a localização."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Sharing the location of %1 with programs on this computer."
++msgstr "Compartilhando a localização de %1 com os programas deste computador."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sending its location."
++msgstr "%1 parou de enviar a sua localização."
+--- a/po/fr/kdeconnect-app.po
++++ b/po/fr/kdeconnect-app.po
+@@ -505,3 +505,18 @@
+ #. app/qml/Main.qml
+ msgid "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1."
+ msgstr "Confirmez l’association Bluetooth sur les deux périphériques, puis acceptez la demande de KDE Connect sur %1."
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Geolocation"
++msgstr "Géolocalisation"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Preferred GPS provider"
++msgstr "Fournisseur GPS préféré"
++
++#. app/qml/Settings.qml
++msgctxt "@label"
++msgid "Location sharing"
++msgstr "Partage de la position"
+--- a/po/fr/kdeconnect-plugins.po
++++ b/po/fr/kdeconnect-plugins.po
+@@ -851,3 +851,51 @@
+ msgctxt "@action:button"
+ msgid "Deny"
+ msgstr "Refuser"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Allow other computers on the network to access geolocation"
++msgstr "Autoriser les autres ordinateurs du réseau à accéder à la géolocalisation"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Location sharing:"
++msgstr "Partage de la position :"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "The location cannot be shared with programs on this computer: another program is using port 10110."
++msgstr "La position ne peut pas être partagée avec les programmes de cet ordinateur : un autre programme utilise le port 10110."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Programs on this computer cannot find the shared location: the Avahi service did not answer."
++msgstr "Les programmes de cet ordinateur ne trouvent pas la position partagée : le service Avahi n’a pas répondu."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "No program on this computer is asking for the location."
++msgstr "Aucun programme de cet ordinateur ne demande la position."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "A program is asking for the location, but no paired device that shares its location is connected."
++msgstr "Un programme demande la position, mais aucun périphérique associé qui partage sa position n’est connecté."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sharing its location: it is no longer connected."
++msgstr "%1 a cessé de partager sa position : le périphérique n’est plus connecté."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Waiting for %1 to send its location."
++msgstr "En attente de la position envoyée par %1."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 has sent no location. Check on %1 that KDE Connect may share its location."
++msgstr "%1 n’a envoyé aucune position. Vérifiez sur %1 que KDE Connect peut partager sa position."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 is sending, but has no location fix yet."
++msgstr "%1 envoie des données, mais n’a pas encore déterminé sa position."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Sharing the location of %1 with programs on this computer."
++msgstr "Partage de la position de %1 avec les programmes de cet ordinateur."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sending its location."
++msgstr "%1 a cessé d’envoyer sa position."
+--- a/po/de/kdeconnect-app.po
++++ b/po/de/kdeconnect-app.po
+@@ -476,3 +476,18 @@
+ #. app/qml/Main.qml
+ msgid "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1."
+ msgstr "Bestätigen Sie die Bluetooth-Kopplung auf beiden Geräten und nehmen Sie dann die Anfrage von KDE Connect auf %1 an."
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Geolocation"
++msgstr "Geolokalisierung"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Preferred GPS provider"
++msgstr "Bevorzugte GPS-Quelle"
++
++#. app/qml/Settings.qml
++msgctxt "@label"
++msgid "Location sharing"
++msgstr "Standortfreigabe"
+--- a/po/de/kdeconnect-plugins.po
++++ b/po/de/kdeconnect-plugins.po
+@@ -834,3 +834,51 @@
+ msgctxt "@action:button"
+ msgid "Deny"
+ msgstr "Ablehnen"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Allow other computers on the network to access geolocation"
++msgstr "Anderen Rechnern im Netzwerk den Zugriff auf die Geolokalisierung erlauben"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Location sharing:"
++msgstr "Standortfreigabe:"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "The location cannot be shared with programs on this computer: another program is using port 10110."
++msgstr "Der Standort kann nicht an Programme auf diesem Rechner weitergegeben werden: Ein anderes Programm verwendet Port 10110."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Programs on this computer cannot find the shared location: the Avahi service did not answer."
++msgstr "Programme auf diesem Rechner finden den freigegebenen Standort nicht: Der Avahi-Dienst hat nicht geantwortet."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "No program on this computer is asking for the location."
++msgstr "Kein Programm auf diesem Rechner fragt nach dem Standort."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "A program is asking for the location, but no paired device that shares its location is connected."
++msgstr "Ein Programm fragt nach dem Standort, aber kein gekoppeltes Gerät, das seinen Standort freigibt, ist verbunden."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sharing its location: it is no longer connected."
++msgstr "%1 gibt seinen Standort nicht mehr frei: Das Gerät ist nicht mehr verbunden."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Waiting for %1 to send its location."
++msgstr "Warten, bis %1 seinen Standort sendet."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 has sent no location. Check on %1 that KDE Connect may share its location."
++msgstr "%1 hat keinen Standort gesendet. Prüfen Sie auf %1, ob KDE Connect den Standort freigeben darf."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 is sending, but has no location fix yet."
++msgstr "%1 sendet, hat aber noch keine Standortbestimmung."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Sharing the location of %1 with programs on this computer."
++msgstr "Der Standort von %1 wird an Programme auf diesem Rechner weitergegeben."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sending its location."
++msgstr "%1 sendet seinen Standort nicht mehr."
+--- a/po/es/kdeconnect-app.po
++++ b/po/es/kdeconnect-app.po
+@@ -452,3 +452,18 @@
+ #. app/qml/Main.qml
+ msgid "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1."
+ msgstr "Confirme el emparejamiento Bluetooth en ambos dispositivos y después acepte la solicitud de KDE Connect en %1."
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Geolocation"
++msgstr "Geolocalización"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Preferred GPS provider"
++msgstr "Proveedor de GPS preferido"
++
++#. app/qml/Settings.qml
++msgctxt "@label"
++msgid "Location sharing"
++msgstr "Compartir la ubicación"
+--- a/po/es/kdeconnect-plugins.po
++++ b/po/es/kdeconnect-plugins.po
+@@ -682,3 +682,51 @@
+ msgctxt "@action:button"
+ msgid "Deny"
+ msgstr "Denegar"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Allow other computers on the network to access geolocation"
++msgstr "Permitir que otros equipos de la red accedan a la geolocalización"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Location sharing:"
++msgstr "Compartir la ubicación:"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "The location cannot be shared with programs on this computer: another program is using port 10110."
++msgstr "No se puede compartir la ubicación con los programas de este equipo: otro programa está usando el puerto 10110."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Programs on this computer cannot find the shared location: the Avahi service did not answer."
++msgstr "Los programas de este equipo no encuentran la ubicación compartida: el servicio Avahi no respondió."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "No program on this computer is asking for the location."
++msgstr "Ningún programa de este equipo está pidiendo la ubicación."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "A program is asking for the location, but no paired device that shares its location is connected."
++msgstr "Un programa está pidiendo la ubicación, pero no hay conectado ningún dispositivo emparejado que comparta su ubicación."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sharing its location: it is no longer connected."
++msgstr "%1 dejó de compartir su ubicación: ya no está conectado."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Waiting for %1 to send its location."
++msgstr "Esperando a que %1 envíe su ubicación."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 has sent no location. Check on %1 that KDE Connect may share its location."
++msgstr "%1 no ha enviado ninguna ubicación. Compruebe en %1 que KDE Connect pueda compartir su ubicación."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 is sending, but has no location fix yet."
++msgstr "%1 está enviando, pero todavía no ha fijado su ubicación."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Sharing the location of %1 with programs on this computer."
++msgstr "Compartiendo la ubicación de %1 con los programas de este equipo."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sending its location."
++msgstr "%1 dejó de enviar su ubicación."
+--- a/po/ja/kdeconnect-app.po
++++ b/po/ja/kdeconnect-app.po
+@@ -450,3 +450,18 @@
+ #. app/qml/Main.qml
+ msgid "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1."
+ msgstr "両方のデバイスで Bluetooth のペアリングを確認し、次に %1 で KDE Connect の要求を承認してください。"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Geolocation"
++msgstr "位置情報"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Preferred GPS provider"
++msgstr "優先する GPS 提供元"
++
++#. app/qml/Settings.qml
++msgctxt "@label"
++msgid "Location sharing"
++msgstr "位置情報の共有"
+--- a/po/ja/kdeconnect-plugins.po
++++ b/po/ja/kdeconnect-plugins.po
+@@ -688,3 +688,51 @@
+ msgctxt "@action:button"
+ msgid "Deny"
+ msgstr "拒否"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Allow other computers on the network to access geolocation"
++msgstr "ネットワーク上の他のコンピューターに位置情報へのアクセスを許可する"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Location sharing:"
++msgstr "位置情報の共有:"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "The location cannot be shared with programs on this computer: another program is using port 10110."
++msgstr "このコンピューターのプログラムと位置情報を共有できません: 別のプログラムがポート 10110 を使用しています。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Programs on this computer cannot find the shared location: the Avahi service did not answer."
++msgstr "このコンピューターのプログラムは共有された位置情報を見つけられません: Avahi サービスが応答しませんでした。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "No program on this computer is asking for the location."
++msgstr "このコンピューターで位置情報を求めているプログラムはありません。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "A program is asking for the location, but no paired device that shares its location is connected."
++msgstr "プログラムが位置情報を求めていますが、位置情報を共有するペアリング済みのデバイスが接続されていません。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sharing its location: it is no longer connected."
++msgstr "%1 は位置情報の共有を停止しました: 接続されていません。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Waiting for %1 to send its location."
++msgstr "%1 から位置情報が送られてくるのを待っています。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 has sent no location. Check on %1 that KDE Connect may share its location."
++msgstr "%1 から位置情報が送られていません。%1 で KDE Connect が位置情報を共有できるか確認してください。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 is sending, but has no location fix yet."
++msgstr "%1 は送信していますが、まだ位置を測位できていません。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Sharing the location of %1 with programs on this computer."
++msgstr "%1 の位置情報をこのコンピューターのプログラムと共有しています。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sending its location."
++msgstr "%1 は位置情報の送信を停止しました。"
+--- a/po/ko/kdeconnect-app.po
++++ b/po/ko/kdeconnect-app.po
+@@ -470,3 +470,18 @@
+ #. app/qml/Main.qml
+ msgid "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1."
+ msgstr "두 장치에서 블루투스 페어링을 확인한 다음 %1에서 KDE Connect 요청을 수락하십시오."
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Geolocation"
++msgstr "위치 정보"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Preferred GPS provider"
++msgstr "선호하는 GPS 제공자"
++
++#. app/qml/Settings.qml
++msgctxt "@label"
++msgid "Location sharing"
++msgstr "위치 공유"
+--- a/po/ko/kdeconnect-plugins.po
++++ b/po/ko/kdeconnect-plugins.po
+@@ -825,3 +825,51 @@
+ msgctxt "@action:button"
+ msgid "Deny"
+ msgstr "거부"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Allow other computers on the network to access geolocation"
++msgstr "네트워크의 다른 컴퓨터가 위치 정보에 접근하도록 허용"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Location sharing:"
++msgstr "위치 공유:"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "The location cannot be shared with programs on this computer: another program is using port 10110."
++msgstr "이 컴퓨터의 프로그램과 위치를 공유할 수 없습니다: 다른 프로그램이 포트 10110을 사용하고 있습니다."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Programs on this computer cannot find the shared location: the Avahi service did not answer."
++msgstr "이 컴퓨터의 프로그램이 공유된 위치를 찾을 수 없습니다: Avahi 서비스가 응답하지 않았습니다."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "No program on this computer is asking for the location."
++msgstr "이 컴퓨터에서 위치를 요청하는 프로그램이 없습니다."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "A program is asking for the location, but no paired device that shares its location is connected."
++msgstr "프로그램이 위치를 요청하고 있지만 위치를 공유하는 페어링된 장치가 연결되어 있지 않습니다."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sharing its location: it is no longer connected."
++msgstr "%1에서 위치 공유가 중지되었습니다: 더 이상 연결되어 있지 않습니다."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Waiting for %1 to send its location."
++msgstr "%1에서 위치를 보내기를 기다리는 중입니다."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 has sent no location. Check on %1 that KDE Connect may share its location."
++msgstr "%1에서 위치를 보내지 않았습니다. %1에서 KDE Connect가 위치를 공유할 수 있는지 확인하십시오."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 is sending, but has no location fix yet."
++msgstr "%1에서 보내고 있지만 아직 위치를 확정하지 못했습니다."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Sharing the location of %1 with programs on this computer."
++msgstr "%1의 위치를 이 컴퓨터의 프로그램과 공유하고 있습니다."
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sending its location."
++msgstr "%1에서 위치 전송이 중지되었습니다."
+--- a/po/zh_CN/kdeconnect-app.po
++++ b/po/zh_CN/kdeconnect-app.po
+@@ -449,3 +449,18 @@
+ #. app/qml/Main.qml
+ msgid "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1."
+ msgstr "请在两台设备上确认蓝牙配对，然后在 %1 上接受 KDE Connect 的请求。"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Geolocation"
++msgstr "地理位置"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Preferred GPS provider"
++msgstr "首选 GPS 提供者"
++
++#. app/qml/Settings.qml
++msgctxt "@label"
++msgid "Location sharing"
++msgstr "位置共享"
+--- a/po/zh_CN/kdeconnect-plugins.po
++++ b/po/zh_CN/kdeconnect-plugins.po
+@@ -676,3 +676,51 @@
+ msgctxt "@action:button"
+ msgid "Deny"
+ msgstr "拒绝"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Allow other computers on the network to access geolocation"
++msgstr "允许网络上的其他计算机访问地理位置"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Location sharing:"
++msgstr "位置共享："
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "The location cannot be shared with programs on this computer: another program is using port 10110."
++msgstr "无法与这台计算机上的程序共享位置：另一个程序正在使用端口 10110。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Programs on this computer cannot find the shared location: the Avahi service did not answer."
++msgstr "这台计算机上的程序找不到共享的位置：Avahi 服务没有响应。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "No program on this computer is asking for the location."
++msgstr "这台计算机上没有程序在请求位置。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "A program is asking for the location, but no paired device that shares its location is connected."
++msgstr "有程序在请求位置，但没有连接共享其位置的已配对设备。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sharing its location: it is no longer connected."
++msgstr "%1 已停止共享其位置：它已不再连接。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Waiting for %1 to send its location."
++msgstr "正在等待 %1 发送其位置。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 has sent no location. Check on %1 that KDE Connect may share its location."
++msgstr "%1 没有发送位置。请在 %1 上检查 KDE Connect 是否可以共享其位置。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 is sending, but has no location fix yet."
++msgstr "%1 正在发送，但尚未定位。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Sharing the location of %1 with programs on this computer."
++msgstr "正在与这台计算机上的程序共享 %1 的位置。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sending its location."
++msgstr "%1 已停止发送其位置。"
+--- a/po/zh_TW/kdeconnect-app.po
++++ b/po/zh_TW/kdeconnect-app.po
+@@ -502,3 +502,18 @@
+ #. app/qml/Main.qml
+ msgid "Confirm the Bluetooth pairing on both devices, then accept KDE Connect's request on %1."
+ msgstr "請在兩台裝置上確認藍牙配對，然後在 %1 上接受 KDE Connect 的請求。"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Geolocation"
++msgstr "地理位置"
++
++#. app/qml/Settings.qml
++msgctxt "@title:group"
++msgid "Preferred GPS provider"
++msgstr "偏好的 GPS 提供者"
++
++#. app/qml/Settings.qml
++msgctxt "@label"
++msgid "Location sharing"
++msgstr "位置分享"
+--- a/po/zh_TW/kdeconnect-plugins.po
++++ b/po/zh_TW/kdeconnect-plugins.po
+@@ -789,3 +789,51 @@
+ msgctxt "@action:button"
+ msgid "Deny"
+ msgstr "拒絕"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Allow other computers on the network to access geolocation"
++msgstr "允許網路上的其他電腦存取地理位置"
++
++#. plugins/geolocation/kdeconnect_geolocation_config.qml
++msgid "Location sharing:"
++msgstr "位置分享："
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "The location cannot be shared with programs on this computer: another program is using port 10110."
++msgstr "無法與這台電腦上的程式分享位置：另一個程式正在使用連接埠 10110。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Programs on this computer cannot find the shared location: the Avahi service did not answer."
++msgstr "這台電腦上的程式找不到分享的位置：Avahi 服務沒有回應。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "No program on this computer is asking for the location."
++msgstr "這台電腦上沒有程式在要求位置。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "A program is asking for the location, but no paired device that shares its location is connected."
++msgstr "有程式在要求位置，但沒有連線分享其位置的已配對裝置。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sharing its location: it is no longer connected."
++msgstr "%1 已停止分享其位置：它已不再連線。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Waiting for %1 to send its location."
++msgstr "正在等待 %1 傳送其位置。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 has sent no location. Check on %1 that KDE Connect may share its location."
++msgstr "%1 沒有傳送位置。請在 %1 上檢查 KDE Connect 是否可以分享其位置。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 is sending, but has no location fix yet."
++msgstr "%1 正在傳送，但尚未定位。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "Sharing the location of %1 with programs on this computer."
++msgstr "正在與這台電腦上的程式分享 %1 的位置。"
++
++#. plugins/geolocation/geolocationworker.cpp
++msgid "%1 stopped sending its location."
++msgstr "%1 已停止傳送其位置。"
+--- a/plugins/geolocation/kdeconnect_geolocation.json
++++ b/plugins/geolocation/kdeconnect_geolocation.json
+@@ -7,10 +7,28 @@
+             }
+         ],
+         "Description": "Retrieve geolocation info from your phone's GPS.",
++        "Description[de]": "Geolokalisierung vom GPS Ihres Telefons abrufen.",
++        "Description[es]": "Obtener la geolocalización del GPS de su teléfono.",
++        "Description[fr]": "Récupérer la géolocalisation depuis le GPS de votre téléphone.",
++        "Description[ja]": "電話の GPS から位置情報を取得します。",
++        "Description[ko]": "휴대폰의 GPS에서 위치 정보를 가져옵니다.",
++        "Description[pl]": "Pobiera geolokalizację z GPS-u telefonu.",
++        "Description[pt_BR]": "Obtém a geolocalização do GPS do seu telefone.",
++        "Description[zh_CN]": "从手机的 GPS 获取地理位置信息。",
++        "Description[zh_TW]": "從手機的 GPS 取得地理位置資訊。",
+         "EnabledByDefault": false,
+         "Icon": "mark-location",
+         "License": "GPL",
+-        "Name": "Geolocation"
++        "Name": "Geolocation",
++        "Name[de]": "Geolokalisierung",
++        "Name[es]": "Geolocalización",
++        "Name[fr]": "Géolocalisation",
++        "Name[ja]": "位置情報",
++        "Name[ko]": "위치 정보",
++        "Name[pl]": "Geolokalizacja",
++        "Name[pt_BR]": "Geolocalização",
++        "Name[zh_CN]": "地理位置",
++        "Name[zh_TW]": "地理位置"
+     },
+     "X-KdeConnect-OutgoingPacketType": [
+         "kdeconnect.geolocation.request"
