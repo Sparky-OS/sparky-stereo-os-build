@@ -18,7 +18,7 @@ index a0f21b4..115d46a 100644
          return super::local::authorize(request, next).await;
      }
 diff --git a/coolercontrold/daemon/src/api/local.rs b/coolercontrold/daemon/src/api/local.rs
-index b07cfd3..ae2f959 100644
+index b07cfd3..1b81379 100644
 --- a/coolercontrold/daemon/src/api/local.rs
 +++ b/coolercontrold/daemon/src/api/local.rs
 @@ -11,20 +11,32 @@ use axum::response::Response;
@@ -317,7 +317,7 @@ index b07cfd3..ae2f959 100644
  }
  
  #[tokio::test]
-+#[serial_test::serial(local_grants)]
++#[cfg_attr(test, serial_test::serial(local_grants))]
  async fn local_requests_need_the_right_ticket_transport_and_scope() {
      use axum::{Router, body::Body, middleware::from_fn, routing::get};
      use tower::ServiceExt;
@@ -327,7 +327,7 @@ index b07cfd3..ae2f959 100644
  }
 +
 +#[tokio::test]
-+#[serial_test::serial(local_grants)]
++#[cfg_attr(test, serial_test::serial(local_grants))]
 +async fn a_handed_connection_is_cooling_only_and_ends_with_its_grant() {
 +    use axum::{
 +        Router,
@@ -374,7 +374,7 @@ index b07cfd3..ae2f959 100644
 +}
 +
 +#[test]
-+#[serial_test::serial(local_grants)]
++#[cfg_attr(test, serial_test::serial(local_grants))]
 +fn connections_are_capped() {
 +    let slots: Vec<Slot> = std::iter::from_fn(Slot::take).take(CONNECTIONS + 1).collect();
 +    assert_eq!(slots.len(), CONNECTIONS);
