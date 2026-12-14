@@ -116,3 +116,12 @@ Patch 0038 carries the 3D Canvas menu's sentence for that flat canvas in the nin
 item's label, the whole sentence as its tooltip), 0039 records the engine
 revision and the version, `changelog22.top` the entry; the staged +stereo3d21, +stereo3d20 and +stereo3d19 entries stay in the
 chain with their dates.
+
+## Browser +stereo3d23 (row 820)
+
+Start from the published +stereo3d22+lc1 source: its pool folder is `PUBLISHED_DIR` and its `orig-xite` tarball is the fourth argument.
+The published series is the recipe's 0001 to 0039 byte for byte, so the recipe adds only patch 0040, which records the version (the engine commit 4c092853d7 is unchanged).
+`browser/package-prefs-webgpu.js` goes into `debian/package-prefs.js` after the WebXR lines: `pref("dom.webgpu.enabled", true)`, a default a person's own value in about:config or in a profile overrides.
+Measured in a session with a window (Stereo KWin in a container) on the published +stereo3d22: that one preference gives an adapter and a device on radv (AMD) and on NVIDIA 615 (its own EGL and Mesa's zink), and a fallback adapter on lavapipe; `gfx.webgpu.ignore-blocklist` changes nothing there, because Gecko's blocklist has no entry for these drivers.
+Only a headless browser needs it: without a window the graphics probe does not run, the WebGPU feature is blocklisted with `FEATURE_FAILURE_GLXTEST_FAILED` and `requestAdapter()` resolves `null`.
+`changelog23.top` is the entry.
