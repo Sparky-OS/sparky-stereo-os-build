@@ -38,3 +38,17 @@ removes every link of this package and keeps them away at later logins;
 brings them back. Removing the package leaves links that point nowhere until
 your next login, when sparky-stereo-skills removes them (a package never
 writes into home folders); the programs measured skip such a link meanwhile.
+
+What the skills fetch by themselves
+-----------------------------------
+The package downloads nothing. Three of the skills' HTML pages load parts from
+the web when a person or a partner opens them in a web browser, as Anthropic
+wrote them (kept unchanged):
+  algorithmic-art/templates/viewer.html   p5.js 1.7.0 from cdnjs.cloudflare.com,
+                                          fonts from fonts.googleapis.com
+  skill-creator/eval-viewer/viewer.html   SheetJS 0.20.3 from cdn.sheetjs.com,
+                                          fonts from fonts.googleapis.com
+  skill-creator/assets/eval_review.html   fonts from fonts.googleapis.com
+Some skills' scripts need Python modules the package does not bring
+(slack-gif-creator/requirements.txt: pillow, imageio, imageio-ffmpeg, numpy;
+webapp-testing: playwright); a partner installs them where the task runs.

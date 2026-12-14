@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 
 Package: anthropic-agent-skills
 Architecture: all
-Depends: ${misc:Depends}, sparky-stereo-skills (>= 0.3.0~dev20261214)
+Depends: ${misc:Depends}, python3, sparky-stereo-skills (>= 0.3.0~dev20261214)
 Description: Anthropic's Agent Skills for every AI partner on this computer
  Anthropic's public collection of Agent Skills
  (https://github.com/anthropics/skills): folders of instructions, scripts
