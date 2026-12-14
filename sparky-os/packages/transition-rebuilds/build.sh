@@ -45,12 +45,18 @@ for stanza in text.split('\n\n'):
 sys.exit('not in the published Sources: ' + dsc)
 PY
 DSC_SHA256=$(cat "$WORK/dsc.sha256")
-sparky_provenance_init "$SPARKY_BUILD_IMAGE"
+# PATCHES_DIR (optional): patches added to the end of the published series, for a recipe of its own that reuses this
+# container (row 818, packages/marble-quick-pair); unset, the rebuild is unchanged as above
+patches=()
+if [ -n "${PATCHES_DIR:-}" ]; then
+	patches=(-v "$(cd "$PATCHES_DIR" && pwd)":/patches:ro -e PATCHES=/patches)
+fi
+sparky_provenance_init "$SPARKY_BUILD_IMAGE" "${SPARKY_RECIPE_DIR:-$HERE}"
 docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 \
 	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	-e DSC="$DSC" -e DSC_SHA256="$DSC_SHA256" -e PLAIN_OPTIONS="$PLAIN_OPTIONS" \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
-	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_PUBLISHED_TREE":/repo:ro \
+	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_PUBLISHED_TREE":/repo:ro "${patches[@]}" \
 	-v "$WORK":/work -v "$SRC":/src:ro -v "$PREV":/prev:ro -v "$ENTRY":/entry:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \

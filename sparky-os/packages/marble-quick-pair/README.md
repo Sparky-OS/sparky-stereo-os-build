@@ -1,0 +1,19 @@
+# Marble with the Qt Quick item's stereo globe (queue row 818)
+
+marble 4:26.04.0-2+stereo3d6 is the published 4:26.04.0-2+stereo3d5 source with one patch of its own,
+`patches/0005-Show-the-stereo-globe-of-a-Qt-Quick-item-in-any-window.patch`:
+
+- `MarbleMap::stereoSeparation(sunk, popped)`: the largest separation for `paintStereo()` that keeps every pixel of the view
+  inside the person's depth limits (the globe's near side the nearest pixel, the sky the farthest where it shows), one function
+  for `MarbleWidget` and the Qt Quick item.
+- `MarbleQuickItem` (QML `MarbleItem`) shows its pair in any window, Plasma's shell included, with that separation from the limits
+  Stereo KWin sends (libstereo-declare, read on the GUI thread); `stereo3DShown`, `stereo3DProblem`, `stereo3DRenderScale` and
+  `surfacePoints` (marks on the globe's surface, drawn in both eyes) for programs that use it, the RadioGlobe widget first.
+- `StereoLayer` shares libstereo-declare with the rest of the process (started on Qt's queue, `EBUSY` taken as started, never
+  finished by the layer) and declares its surface before its first buffer.
+
+The source branch is our Marble's `order818` (Marble 26.04.0, the published series, then the change).
+The build reuses the transition rebuild's container: `build.sh WORK POOL_DIR PREVIOUS_DIR` with `SPARKY_PUBLISHED_TREE`,
+`SPARKY_LC_ARCHIVE_DIR` and `SPARKY_BUILD_IMAGE` set (`../transition-rebuilds/README.md`), the patches added to the end of the
+series through `PATCHES_DIR`.
+The in-build link and start gate resolves the candidates from the signed archives over HTTPS, so the container has network.
