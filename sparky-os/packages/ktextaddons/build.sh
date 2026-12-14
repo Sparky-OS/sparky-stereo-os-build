@@ -33,6 +33,8 @@ export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.c
 export DEB_BUILD_OPTIONS="nocheck parallel=${JOBS:-4}" DEB_BUILD_PROFILES=nocheck
 export LC_ALL=C.UTF-8
 VERSION=2.3.0-2+stereo3d2
+# the generation that first followed Debian 2.3.0-2: its changelog entry keeps its own version below
+FIRST_VERSION=2.3.0-2+stereo3d1
 printf '%s  %s\n' c9cfc990f48c1bb278e6cda7e55d6e96c0121d04c7900335b05f5f64ad98e547 "$SOURCE_DSC" | sha256sum -c -
 [ ! -e "$BUILD_ROOT/authored" ] && [ ! -e "$OUT/authored" ]
 mkdir -p "$BUILD_ROOT" "$OUT/authored"
@@ -110,7 +112,7 @@ text = text[:at] + 'Depends: python3:any,\n         python3-venv,\n' + text[at +
 path.write_text(text)
 CONTROL
 grep -n -A3 'Breaks: kdepim-addons\|Breaks: pim-sieve-editor\|python3-venv' debian/control
-dch --date "$SOURCE_DATE_RFC2822" --newversion "${VERSION%2}1" --distribution mashtabba \
+dch --date "$SOURCE_DATE_RFC2822" --newversion "$FIRST_VERSION" --distribution mashtabba \
 	'Follow Debian 2.3.0-2: the edition series rebased; KDE PIM 4:26.08.2-3 needs these libraries at 2.3.0 or later (row 1229).'
 dch --date "$SOURCE_DATE_RFC2822" --append \
 	'KDE text add-ons follow System Settings, Partners, when the person set up no instance; Start Ollama opens Partners; its two sentences in the ten languages (ORDER 70).'
