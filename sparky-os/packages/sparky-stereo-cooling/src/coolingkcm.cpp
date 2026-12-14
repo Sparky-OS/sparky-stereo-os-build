@@ -55,6 +55,13 @@ CoolingKcm::CoolingKcm(QObject *parent, const KPluginMetaData &data)
         case CoolingService::Ready:
             m_loaded ? readStatus() : readAll();
             break;
+        case CoolingService::Connecting:
+            // the service closed the idle connection (its grant ended, or it stopped): the next reading asks for a new one,
+            // which tells which (Ready again, or Stopped and said); one a second at most, never while one is being asked for
+            if (m_service.idle()) {
+                m_loaded ? readStatus() : readAll();
+            }
+            break;
         case CoolingService::Stopped:
         case CoolingService::Busy:
             // the service may be started or freed by other means; ask again now and then, never in a loop

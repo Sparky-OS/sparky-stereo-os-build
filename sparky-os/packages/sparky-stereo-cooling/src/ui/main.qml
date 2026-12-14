@@ -91,12 +91,15 @@ KCM.SimpleKCM {
                     }
                     QQC2.Button {
                         text: i18n("Apply")
+                        // which mode, for a screen reader: the buttons of every mode say "Apply" and "Remove"
+                        Accessible.name: i18nc("for a screen reader: the button that applies a saved mode", "Apply the mode %1", modelData.name)
                         icon.name: "dialog-ok-apply"
                         enabled: !modelData.active
                         onClicked: kcm.applyMode(modelData.uid)
                     }
                     QQC2.Button {
                         text: i18n("Remove")
+                        Accessible.name: i18nc("for a screen reader: the button that removes a saved mode", "Remove the mode %1", modelData.name)
                         icon.name: "edit-delete"
                         onClicked: kcm.removeMode(modelData.uid)
                     }
@@ -111,6 +114,8 @@ KCM.SimpleKCM {
                     Layout.preferredWidth: Kirigami.Units.gridUnit * 12
                     maximumLength: 50
                     placeholderText: i18n("Name")
+                    // the form's label beside it is not the field's own: a screen reader says this
+                    Accessible.name: i18n("Name of the new mode")
                     onAccepted: saveMode.clicked()
                 }
                 QQC2.Button {

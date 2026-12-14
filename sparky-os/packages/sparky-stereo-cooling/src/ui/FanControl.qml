@@ -88,7 +88,7 @@ ColumnLayout {
             to: control.fan.maxDuty
             stepSize: 1
             value: control.fan.fixed
-            Accessible.name: i18nc("the fixed speed of a fan, for a screen reader", "Fixed speed of %1", control.fan.label)
+            Accessible.name: i18nc("for a screen reader: the fixed speed of a fan; the fan, then its device", "Fixed speed of %1 of %2", control.fan.label, control.deviceName)
             function commit() {
                 if (Math.round(value) !== control.fan.fixed) {
                     kcm.setFixed(control.deviceUid, control.fan.name, Math.round(value))
@@ -118,6 +118,8 @@ ColumnLayout {
             }
             QQC2.ComboBox {
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 22
+                // which fan's curve this temperature leads, for a screen reader (the label beside it says only "Temperature:")
+                Accessible.name: i18nc("for a screen reader: the temperature a fan's curve follows; the fan, then its device", "Temperature that %1 of %2 follows", control.fan.label, control.deviceName)
                 model: kcm.sources.map(s => s.text)
                 currentIndex: control.sourceIndex
                 onActivated: index => kcm.setCurve(control.deviceUid, control.fan.name, control.fan.points, kcm.sources[index].device, kcm.sources[index].temp)
@@ -125,6 +127,8 @@ ColumnLayout {
         }
 
         CurveEditor {
+            fanName: control.fan.label
+            deviceName: control.deviceName
             Layout.preferredWidth: Kirigami.Units.gridUnit * 22
             Layout.preferredHeight: Kirigami.Units.gridUnit * 12
             points: control.fan.points

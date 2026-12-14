@@ -174,7 +174,8 @@ void CoolingService::readAnswer()
 
 void CoolingService::lost()
 {
-    // The service stopped or closed an idle connection: what was asked is asked again on a new one, once.
+    // The service stopped, or closed the connection when its grant ended: what was asked is asked again on a new one, once.
+    // With nothing asked the state stays Connecting with no connection (idle()), and the page's next reading asks for one.
     if (m_inFlight && !m_queue.isEmpty()) {
         if (m_queue.head().retried) {
             Call call = m_queue.dequeue();

@@ -5,7 +5,7 @@
 # gets its archive folder (sources.json with the public archives and the edition's published tree as file:/repo, and their keyrings).
 # Usage: OUT=DIR SPARKY_LC_ARCHIVE_DIR=DIR REPO=PUBLISHED_TREE IMAGE=BUILDER SCRATCH=DIR [NAME=CONTAINER] [SPARKY_LC_SIBLINGS_FILE=LIST] bash build-in-container.sh
 # SPARKY_LC_SIBLINGS_FILE: a file listing .deb files (absolute paths) the link gate takes beside the archive, for a dependency of the
-# edition that is staged and not yet published (coolercontrold 5.2.0-4 until a round publishes it); each is mounted read only.
+# edition that is staged and not yet published (coolercontrold 5.2.0-5 until a round publishes it); each is mounted read only.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../.." && pwd)
