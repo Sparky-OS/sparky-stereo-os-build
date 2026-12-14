@@ -190,7 +190,8 @@ KCM.SimpleKCM {
                         Layout.fillWidth: true
                         deviceUid: device.modelData.uid
                         deviceName: device.modelData.name
-                        fan: modelData
+                        // the fan's state from its own map: a change of how it is driven updates this control, never rebuilds it
+                        fan: kcm.fans[device.modelData.uid + "/" + modelData.name] ?? modelData
                     }
                 }
             }

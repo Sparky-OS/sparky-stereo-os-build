@@ -603,6 +603,29 @@ void CoolingKcm::describe()
         m_live = live;
         Q_EMIT liveChanged();
     }
+    // the layout and the fans' state, apart (see the properties in coolingkcm.h)
+    QVariantList layout;
+    QVariantMap fanState;
+    for (const QVariant &dv : std::as_const(described)) {
+        QVariantMap d = dv.toMap();
+        QVariantList names;
+        for (const QVariant &fv : d.value(QStringLiteral("fans")).toList()) {
+            const QVariantMap fan = fv.toMap();
+            names << QVariantMap{{QStringLiteral("name"), fan.value(QStringLiteral("name"))}, {QStringLiteral("label"), fan.value(QStringLiteral("label"))}};
+            fanState.insert(key(d.value(QStringLiteral("uid")).toString(), fan.value(QStringLiteral("name")).toString()), fan);
+        }
+        d[QStringLiteral("fans")] = names;
+        layout << d;
+    }
+    // the state first: a new layout's controls read their fan at once
+    if (fanState != m_fans) {
+        m_fans = fanState;
+        Q_EMIT fansChanged();
+    }
+    if (layout != m_layout) {
+        m_layout = layout;
+        Q_EMIT layoutChanged();
+    }
     const bool emptyBefore = m_described.isEmpty();
     if (described != m_described || sources != m_sources || modes != m_modeList) {
         m_described = described;

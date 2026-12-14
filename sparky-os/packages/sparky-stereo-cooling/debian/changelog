@@ -8,10 +8,12 @@ sparky-stereo-cooling (0.1.1) unstable; urgency=medium
     edited with the keys (Left and Right choose a point, Up and Down change
     its speed, Page Up and Page Down by ten, Shift with Left and Right moves
     it along the temperatures) and goes to the service once they rest.
-  * The keyboard's focus stays on the control that made a change (a fan's
-    way, its speed, its curve and the chosen point, a mode's buttons) when
-    the page rebuilds its controls with the service's answer. Before, it
-    fell back to the page and the next key did nothing.
+  * A change of how a fan is driven no longer rebuilds the page's controls:
+    the page's layout (devices, sensors, fans) is apart from each fan's
+    state, so the control keeps the keyboard's focus and the page keeps its
+    place. Before, every change rebuilt all of them: the page went back to
+    its top and the next key did nothing. Where the layout itself changes,
+    the control with the key of the one that had the focus takes it back.
   * Every control has a name a screen reader says: the new mode's field,
     each mode's Apply and Remove, a fan's fixed speed and its curve with
     the fan and its device, and the temperature a curve follows.

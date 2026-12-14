@@ -26,7 +26,12 @@ class CoolingKcm : public KQuickConfigModule
     Q_PROPERTY(QString stateAction READ stateAction NOTIFY stateChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
     Q_PROPERTY(QString refusal READ refusal NOTIFY refusalChanged)
-    Q_PROPERTY(QVariantList devices READ devices NOTIFY dataChanged)
+    // The page's layout: each device (uid, name, type, owner), its temperatures and its fans (name and label only). It changes only
+    // when a device, a sensor or a fan comes or goes, so a change of how a fan is driven never rebuilds the page's controls (which
+    // would take the keyboard's focus away and scroll the page back to its top).
+    Q_PROPERTY(QVariantList devices READ devices NOTIFY layoutChanged)
+    // How each fan is, by "DEVICE/CHANNEL": its control, way, fixed speed, curve, temperature source, limits and profile.
+    Q_PROPERTY(QVariantMap fans READ fans NOTIFY fansChanged)
     Q_PROPERTY(QVariantList sources READ sources NOTIFY dataChanged)
     Q_PROPERTY(QVariantList modes READ modes NOTIFY dataChanged)
     // The readings, apart from the page's structure so that a reading never rebuilds a control being used:
@@ -52,7 +57,11 @@ public:
     }
     QVariantList devices() const
     {
-        return m_described;
+        return m_layout;
+    }
+    QVariantMap fans() const
+    {
+        return m_fans;
     }
     QVariantList sources() const
     {
@@ -103,6 +112,8 @@ Q_SIGNALS:
     void refusalChanged();
     void dataChanged();
     void liveChanged();
+    void layoutChanged();
+    void fansChanged();
 
 private:
     void readAll();
@@ -132,6 +143,8 @@ private:
     QString m_activeMode;
 
     QVariantList m_described;
+    QVariantList m_layout;
+    QVariantMap m_fans;
     QVariantList m_sources;
     QVariantList m_modeList;
     QVariantMap m_live;
