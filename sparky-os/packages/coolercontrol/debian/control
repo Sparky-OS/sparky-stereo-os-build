@@ -10,8 +10,10 @@ Homepage: https://gitlab.com/coolercontrol/coolercontrol
 
 Package: coolercontrold
 Architecture: amd64
-Depends: ${shlibs:Depends}, ${misc:Depends}, systemd, sparky-stereo-problems (>= 0.2.1)
+Depends: ${shlibs:Depends}, ${misc:Depends}, systemd, polkitd, dbus-system-bus, sparky-stereo-problems (>= 0.2.1)
 Recommends: liquidctl, lm-sensors
+Breaks: coolercontrol (<< 5.2.0-4~)
+Replaces: coolercontrol (<< 5.2.0-4~)
 Description: Cooling control and monitoring: the system service
  CoolerControl reads the temperatures and sets the fans, pumps and lights of a
  computer: the motherboard's and the processor's sensors and fan channels
@@ -20,6 +22,12 @@ Description: Cooling control and monitoring: the system service
  interface it serves (http://localhost:11987) and the programming interface
  the window uses. Profiles, functions, alerts and modes are kept in
  /etc/coolercontrol.
+ .
+ The service also opens a socket only root can use, and the package carries
+ the bus helper behind polkit that uses it: the active local session gets
+ the everyday cooling controls with no password of the service's own, through
+ a connection the helper hands to the program (System Settings' Cooling page)
+ or a short ticket for the window. Protected changes ask the administrator.
  .
  The package is built from the release's source: the daemon's Rust crates are
  vendored, and the interface is built with Vite 7, Rollup (its native part
