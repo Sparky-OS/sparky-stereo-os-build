@@ -1,0 +1,458 @@
+Description: Geolocation: what the location sharing does is said
+ Daniel's rule for everything the edition ships: "either it works or not and
+ the user must know". The plugin's failures were only log lines. Now one
+ sentence says what the sharing does, on KDE Connect's settings page (the
+ Geolocation group, "Location sharing") and on the plugin's own page: no
+ program asking; a program asking and no device sharing; waiting for the
+ device; the device sending without a fix; sharing; the device stopped sending
+ (nothing for 30 s); the device that was sharing no longer connected (its link
+ closed, also when it was the only one); nothing once a person turned the plugin
+ off; port 10110 used by another program (tried again every 5 s while it
+ stays taken, so the sentence stays true); Avahi not answering, so GeoClue cannot find the
+ service. Read over D-Bus as Daemon::gpsStatus() with gpsStatusChanged.
+ The plugin's design is unchanged: these lines are added beside it.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS queue row 797
+Forwarded: not-needed
+Last-Update: 2026-12-14
+
+diff --git a/app/qml/Settings.qml b/app/qml/Settings.qml
+index 16dacc6..d89152f 100644
+--- a/app/qml/Settings.qml
++++ b/app/qml/Settings.qml
+@@ -112,6 +112,20 @@ Kirigami.ScrollablePage
+ 
+                 onActivated: index => DaemonDbusInterface.setPreferredGpsProvider(valueAt(index))
+             }
++
++            FormCard.FormDelegateSeparator {}
++
++            FormCard.FormTextDelegate {
++                DBusProperty {
++                    id: gpsStatusProperty
++                    object: DaemonDbusInterface
++                    read: "gpsStatus"
++                    defaultValue: ""
++                }
++                text: i18nc("@label", "Location sharing")
++                description: gpsStatusProperty.value
++                visible: description.length > 0
++            }
+         }
+ 
+         FormCard.FormCard {
+diff --git a/core/daemon.cpp b/core/daemon.cpp
+index c9034c8..485a336 100644
+--- a/core/daemon.cpp
++++ b/core/daemon.cpp
+@@ -43,6 +43,9 @@ struct DaemonPrivate {
+     QMap<QString, Device *> m_devices;
+ 
+     bool m_testMode;
++
++    // What the geolocation plugin does now, as it last said it (gpsStatus())
++    QString m_gpsStatus;
+ };
+ 
+ Daemon *Daemon::instance()
+@@ -343,6 +346,19 @@ void Daemon::setLinkProviderState(const QString &linkProviderName, bool enabled)
+     Q_EMIT linkProvidersChanged(linkProviders());
+ }
+ 
++QString Daemon::gpsStatus() const
++{
++    return d->m_gpsStatus;
++}
++
++void Daemon::setGpsStatus(const QString &status)
++{
++    if (d->m_gpsStatus != status) {
++        d->m_gpsStatus = status;
++        Q_EMIT gpsStatusChanged(status);
++    }
++}
++
+ void Daemon::setPreferredGpsProvider(const QString &deviceId)
+ {
+     KdeConnectConfig configInstance = KdeConnectConfig::instance();
+diff --git a/core/daemon.h b/core/daemon.h
+index baefb61..20772d1 100644
+--- a/core/daemon.h
++++ b/core/daemon.h
+@@ -34,6 +34,9 @@ public:
+ 
+     static Daemon *instance();
+ 
++    /// Set by the geolocation plugin each time what it does changes (see gpsStatus()).
++    void setGpsStatus(const QString &status);
++
+     virtual void askPairingConfirmation(Device *device) = 0;
+     virtual void reportError(const QString &title, const QString &description) = 0;
+     virtual void quit() = 0;
+@@ -80,6 +83,9 @@ public Q_SLOTS:
+     /// Set GPS provider.
+     Q_SCRIPTABLE void setPreferredGpsProvider(const QString &gpsProvider);
+ 
++    /// What the sharing of a device's location with this computer's programs does now, as a sentence for the person.
++    Q_SCRIPTABLE QString gpsStatus() const;
++
+     /// Bluetooth devices nearby that offer KDE Connect and have no link yet, as "address|name". Discovery finds them;
+     /// no connection is opened to them until a person pairs with one (pairBluetoothDevice).
+     Q_SCRIPTABLE QStringList bluetoothDevices() const;
+@@ -100,6 +106,7 @@ Q_SIGNALS:
+     Q_SCRIPTABLE void linkProvidersChanged(const QStringList &linkProviders);
+     Q_SCRIPTABLE void preferredGpsProviderChanged(const QString &deviceId);
+     Q_SCRIPTABLE void gpsProvidersChanged();
++    Q_SCRIPTABLE void gpsStatusChanged(const QString &status);
+     Q_SCRIPTABLE void customDevicesChanged(const QStringList &customDevices);
+     Q_SCRIPTABLE void bluetoothDevicesChanged();
+     Q_SCRIPTABLE void bluetoothPairingFailed(const QString &address, const QString &reason);
+diff --git a/plugins/geolocation/advertise/nmeaadvertiser.h b/plugins/geolocation/advertise/nmeaadvertiser.h
+index 6ad6b3d..bdcb1d3 100644
+--- a/plugins/geolocation/advertise/nmeaadvertiser.h
++++ b/plugins/geolocation/advertise/nmeaadvertiser.h
+@@ -19,6 +19,11 @@ public:
+     void startAdvertising();
+     void stopAdvertising();
+ 
++Q_SIGNALS:
++    // Avahi could not be reached: programs on this computer that look for the service (GeoClue) cannot find it
++    void advertisingFailed();
++    void advertising();
++
+ private:
+     std::unique_ptr<NmeaAdvertiserPrivate> d;
+ };
+diff --git a/plugins/geolocation/advertise/nmeaadvertiser_linux.cpp b/plugins/geolocation/advertise/nmeaadvertiser_linux.cpp
+index 07fdc87..d2d7495 100644
+--- a/plugins/geolocation/advertise/nmeaadvertiser_linux.cpp
++++ b/plugins/geolocation/advertise/nmeaadvertiser_linux.cpp
+@@ -45,6 +45,7 @@ void NmeaAdvertiser::startAdvertising()
+         const QDBusPendingReply<QDBusObjectPath> reply = *watcher;
+         if (reply.isError()) {
+             qCWarning(KDECONNECT_PLUGIN_GEOLOCATION) << "Could not reach avahi:" << reply.error().message();
++            Q_EMIT advertisingFailed();
+             return;
+         }
+ 
+@@ -58,6 +59,7 @@ void NmeaAdvertiser::startAdvertising()
+         d->avahiEntryGroupInterface
+             ->AddService(-1, -1, 0, QStringLiteral("KDE Connect NMEA"), QStringLiteral("_nmea-0183._tcp"), QString(), QString(), 10110, QList<QByteArray>());
+         d->avahiEntryGroupInterface->Commit();
++        Q_EMIT advertising();
+     });
+ }
+ 
+diff --git a/plugins/geolocation/geolocationworker.cpp b/plugins/geolocation/geolocationworker.cpp
+index d5df6c8..ea99667 100644
+--- a/plugins/geolocation/geolocationworker.cpp
++++ b/plugins/geolocation/geolocationworker.cpp
+@@ -10,6 +10,8 @@
+ #include <QTcpServer>
+ #include <QTcpSocket>
+ 
++#include <KLocalizedString>
++
+ #include <core/daemon.h>
+ #include <core/device.h>
+ 
+@@ -49,6 +51,25 @@ GeolocationWorker::GeolocationWorker(QObject *parent)
+     connect(d, &Daemon::preferredGpsProviderChanged, this, &GeolocationWorker::chooseGpsProvider);
+     connect(this, &GeolocationWorker::pluginsUpdated, this, &GeolocationWorker::chooseGpsProvider);
+     connect(this, &GeolocationWorker::consumersUpdated, this, &GeolocationWorker::chooseGpsProvider);
++
++    m_daemon = d;
++    m_quietTimer.setSingleShot(true);
++    m_quietTimer.setInterval(QuietSeconds * 1000);
++    connect(&m_quietTimer, &QTimer::timeout, this, [this]() {
++        m_providerState = m_activeHadData ? ProviderState::Stopped : ProviderState::Silent;
++        updateStatus();
++    });
++    // a port another program holds is tried again until it is free, so what is said stays true
++    m_listenRetry.setInterval(5000);
++    connect(&m_listenRetry, &QTimer::timeout, this, &GeolocationWorker::updateServerState);
++    connect(&m_nmeaAdvertiser, &NmeaAdvertiser::advertisingFailed, this, [this]() {
++        m_advertiseFailed = true;
++        updateStatus();
++    });
++    connect(&m_nmeaAdvertiser, &NmeaAdvertiser::advertising, this, [this]() {
++        m_advertiseFailed = false;
++        updateStatus();
++    });
+ }
+ 
+ GeolocationWorker::~GeolocationWorker()
+@@ -60,6 +81,10 @@ GeolocationWorker::~GeolocationWorker()
+ 
+ void GeolocationWorker::updateServerState()
+ {
++    if (m_plugins.isEmpty()) {
++        m_listenFailed = false;
++        m_listenRetry.stop();
++    }
+     const bool enabled = !m_plugins.isEmpty();
+     if (enabled == m_localServer->isListening()) {
+         return;
+@@ -68,15 +93,25 @@ void GeolocationWorker::updateServerState()
+     if (enabled) {
+         if (m_localServer->listen(QHostAddress::Any, 10110)) {
+             m_nmeaAdvertiser.startAdvertising();
++            m_listenFailed = false;
++            m_listenRetry.stop();
+         } else {
+-            qCWarning(KDECONNECT_PLUGIN_GEOLOCATION) << "Failed to bind to port 10110:" << m_localServer->errorString();
++            if (!m_listenFailed) {
++                qCWarning(KDECONNECT_PLUGIN_GEOLOCATION) << "Failed to bind to port 10110:" << m_localServer->errorString();
++            }
++            m_listenFailed = true;
++            m_listenRetry.start();
+         }
+     } else {
+         qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "Stopping NMEA server";
+         m_nmeaAdvertiser.stopAdvertising();
+         m_localServer->close();
+         dropConsumers(false);
++        m_listenFailed = false;
++        m_advertiseFailed = false;
++        m_listenRetry.stop();
+     }
++    updateStatus();
+ }
+ 
+ void GeolocationWorker::registerPlugin(GeolocationPlugin *plugin)
+@@ -85,6 +120,7 @@ void GeolocationWorker::registerPlugin(GeolocationPlugin *plugin)
+         return;
+     }
+     m_plugins.append(plugin);
++    m_stoppedName.clear();
+     updateServerState();
+     Q_EMIT pluginsUpdated();
+ }
+@@ -94,6 +130,13 @@ void GeolocationWorker::unregisterPlugin(GeolocationPlugin *plugin)
+     if (!plugin) {
+         return;
+     }
++    // the device that was sharing left (its link closed, so its plugins went), not turned off by the person: said
++    if (plugin->isActive() && m_activeHadData && !m_consumers.isEmpty()) {
++        const Device *device = plugin->device();
++        if (!device || !device->isReachable()) {
++            m_stoppedName = m_activeName;
++        }
++    }
+     m_plugins.removeOne(plugin);
+     if (plugin->isActive()) {
+         m_activeProviderId.clear();
+@@ -141,15 +184,34 @@ void GeolocationWorker::chooseGpsProvider()
+     }
+ 
+     if (m_activeProviderId != newActiveId) {
++        // a device that was sharing is gone while a program still asks: that is said until another device shares
++        if (!m_consumers.isEmpty() && m_activeHadData && !m_activeName.isEmpty()) {
++            m_stoppedName = m_activeName;
++        }
+         m_activeProviderId = newActiveId;
++        m_activeName.clear();
++        m_activeHadData = false;
++        m_providerState = ProviderState::Waiting;
++        m_quietTimer.stop();
+         for (GeolocationPlugin *plugin : std::as_const(m_plugins)) {
+             if (plugin->device()) {
+                 plugin->setActive(plugin->device()->id() == m_activeProviderId);
++                if (plugin->device()->id() == m_activeProviderId) {
++                    m_activeName = plugin->device()->name();
++                }
+             }
+         }
++        if (!m_activeProviderId.isEmpty()) {
++            m_stoppedName.clear();
++            m_quietTimer.start();
++        }
++    }
++    if (m_consumers.isEmpty() && !m_plugins.isEmpty()) {
++        m_stoppedName.clear();
+     }
+ 
+     updateRemoteAccess();
++    updateStatus();
+ }
+ 
+ bool GeolocationWorker::remoteAllowed() const
+@@ -225,6 +287,7 @@ void GeolocationWorker::forwardNmeaPacket(const QString &deviceId, const QString
+     if (deviceId != m_activeProviderId) {
+         return;
+     }
++    sentenceReceived(data);
+ 
+     const QByteArray bytes = data.toLatin1();
+     for (QTcpSocket *consumer : std::as_const(m_consumers)) {
+@@ -233,3 +296,84 @@ void GeolocationWorker::forwardNmeaPacket(const QString &deviceId, const QString
+         }
+     }
+ }
++
++void GeolocationWorker::sentenceReceived(const QString &data)
++{
++    // NMEA 0183: GGA's sixth field is the fix quality (0: no fix), RMC's second its status (A: valid, V: warning)
++    bool fix = false;
++    bool noFix = false;
++    const QStringList lines = data.split(QLatin1Char('\n'), Qt::SkipEmptyParts);
++    for (const QString &line : lines) {
++        const QStringList fields = line.trimmed().section(QLatin1Char('*'), 0, 0).split(QLatin1Char(','));
++        if (fields.isEmpty() || fields.first().size() < 6 || !fields.first().startsWith(QLatin1Char('$'))) {
++            continue;
++        }
++        const QString kind = fields.first().right(3);
++        if (kind == QLatin1String("GGA") && fields.size() > 6) {
++            if (fields.at(6).isEmpty() || fields.at(6) == QLatin1String("0")) {
++                noFix = true;
++            } else {
++                fix = true;
++            }
++        } else if (kind == QLatin1String("RMC") && fields.size() > 2) {
++            if (fields.at(2) == QLatin1String("A")) {
++                fix = true;
++            } else {
++                noFix = true;
++            }
++        }
++    }
++    m_activeHadData = true;
++    m_quietTimer.start();
++    if (fix) {
++        m_providerState = ProviderState::Sharing;
++    } else if (noFix || m_providerState != ProviderState::Sharing) {
++        m_providerState = ProviderState::NoFix;
++    }
++    updateStatus();
++}
++
++void GeolocationWorker::updateStatus()
++{
++    QString status;
++    if (m_plugins.isEmpty()) {
++        // no device with the plugin on is connected: said when the one that was sharing left, else nothing (turned off)
++        if (!m_stoppedName.isEmpty()) {
++            status = i18n("%1 stopped sharing its location: it is no longer connected.", m_stoppedName);
++        }
++    } else if (m_listenFailed) {
++        status = i18n("The location cannot be shared with programs on this computer: another program is using port 10110.");
++    } else if (m_advertiseFailed) {
++        status = i18n("Programs on this computer cannot find the shared location: the Avahi service did not answer.");
++    } else if (m_consumers.isEmpty()) {
++        status = i18n("No program on this computer is asking for the location.");
++    } else if (m_activeProviderId.isEmpty()) {
++        status = m_stoppedName.isEmpty() ? i18n("A program is asking for the location, but no paired device that shares its location is connected.")
++                                         : i18n("%1 stopped sharing its location: it is no longer connected.", m_stoppedName);
++    } else {
++        switch (m_providerState) {
++        case ProviderState::Waiting:
++            status = i18n("Waiting for %1 to send its location.", m_activeName);
++            break;
++        case ProviderState::Silent:
++            status = i18n("%1 has sent no location. Check on %1 that KDE Connect may share its location.", m_activeName);
++            break;
++        case ProviderState::NoFix:
++            status = i18n("%1 is sending, but has no location fix yet.", m_activeName);
++            break;
++        case ProviderState::Sharing:
++            status = i18n("Sharing the location of %1 with programs on this computer.", m_activeName);
++            break;
++        case ProviderState::Stopped:
++            status = i18n("%1 stopped sending its location.", m_activeName);
++            break;
++        }
++    }
++    if (!m_daemon) {
++        return;
++    }
++    if (status != m_daemon->gpsStatus()) {
++        qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "Status:" << status;
++    }
++    m_daemon->setGpsStatus(status);
++}
+diff --git a/plugins/geolocation/geolocationworker.h b/plugins/geolocation/geolocationworker.h
+index b0db9cc..828507a 100644
+--- a/plugins/geolocation/geolocationworker.h
++++ b/plugins/geolocation/geolocationworker.h
+@@ -8,6 +8,10 @@
+ 
+ #include "advertise/nmeaadvertiser.h"
+ 
++#include <QPointer>
++#include <QTimer>
++
++class Daemon;
+ class QTcpServer;
+ class QTcpSocket;
+ class GeolocationPlugin;
+@@ -27,6 +31,9 @@ public:
+     // Drops non-local consumers if the provider device does not allow them
+     void updateRemoteAccess();
+ 
++    // How long the active device may stay silent before that is said
++    static constexpr int QuietSeconds = 30;
++
+ private Q_SLOTS:
+     void chooseGpsProvider();
+     void slotNewConnection();
+@@ -43,6 +50,27 @@ private:
+     GeolocationPlugin *selectProvider() const;
+     bool remoteAllowed() const;
+ 
++    // What the sharing does, said on KDE Connect's settings page and on the plugin's own page (Daemon::gpsStatus)
++    enum class ProviderState {
++        Waiting, // asked to send, nothing received yet
++        Silent, // asked QuietSeconds ago, nothing received
++        NoFix, // sentences without a position
++        Sharing, // sentences with a position
++        Stopped, // sent before, nothing for QuietSeconds
++    };
++    void updateStatus();
++    void sentenceReceived(const QString &data);
++    // gone once the daemon is being destroyed (its devices, and so the plugins, go after it)
++    QPointer<Daemon> m_daemon;
++    bool m_listenFailed = false;
++    bool m_advertiseFailed = false;
++    ProviderState m_providerState = ProviderState::Waiting;
++    bool m_activeHadData = false;
++    QString m_activeName;
++    QString m_stoppedName; // the device that was sharing and is gone, while a program still asks
++    QTimer m_quietTimer;
++    QTimer m_listenRetry;
++
+     QList<GeolocationPlugin *> m_plugins;
+     QString m_activeProviderId;
+     QList<QTcpSocket *> m_consumers;
+diff --git a/plugins/geolocation/kdeconnect_geolocation_config.qml b/plugins/geolocation/kdeconnect_geolocation_config.qml
+index cb9083a..9aea79e 100644
+--- a/plugins/geolocation/kdeconnect_geolocation_config.qml
++++ b/plugins/geolocation/kdeconnect_geolocation_config.qml
+@@ -6,6 +6,7 @@
+ 
+ import QtQuick 2.15
+ import QtQuick.Controls 2.15 as QQC2
++import QtQuick.Layouts
+ import org.kde.kirigami 2.20 as Kirigami
+ import org.kde.kdeconnect 1.0
+ 
+@@ -23,6 +24,20 @@ Kirigami.ScrollablePage {
+             pluginName: "kdeconnect_geolocation"
+         }
+ 
++        QQC2.Label {
++            DBusProperty {
++                id: gpsStatus
++                object: DaemonDbusInterface
++                read: "gpsStatus"
++                defaultValue: ""
++            }
++            Kirigami.FormData.label: i18nd("kdeconnect-plugins", "Location sharing:")
++            visible: text.length > 0
++            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
++            text: gpsStatus.value
++            wrapMode: Text.Wrap
++        }
++
+         QQC2.CheckBox {
+             id: allowRemote
+             text: i18nd("kdeconnect-plugins", "Allow other computers on the network to access geolocation")

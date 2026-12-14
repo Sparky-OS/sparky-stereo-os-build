@@ -1,0 +1,917 @@
+Description: Geolocation plugin: a paired phone's GPS for this computer's programs
+ The phone sends its NMEA 0183 sentences (kdeconnect.geolocation.nmea, body
+ "nmea"); the desktop asks it to start and stop (kdeconnect.geolocation.request,
+ body "enable") while a program reads them. One TCP server on port 10110 (the
+ port reserved for NMEA) serves every paired device that shares its location,
+ advertised through Avahi as _nmea-0183._tcp, which GeoClue's network NMEA
+ source looks for. Connections from other computers are dropped unless the
+ device's plugin settings allow them. KDE Connect's settings page chooses the
+ preferred device when several share. The plugin is off by default
+ ("EnabledByDefault": false).
+ .
+ The merge request's head babf397027ce8b62737846d22cc27d04743c1e23 as one
+ patch (the merge request squashes on merge), its added lines unchanged but
+ for his mail address, left out by us in the copyright lines of the files it
+ adds and in the plugin metadata's Email field (the lines are otherwise his);
+ two hunks found their place by context only on 26.04.3 with the edition's
+ series (core/daemon.h, core/kdeconnectconfig.cpp). Its 17 commits, all by
+ Daniels Šatcs:
+   e031cd695 Geolocation sharing: expose as a tcp socket for geoclue.
+   bb876fed9 Multidevice geolocation and avahi advertisement.
+   d53d18db8 Move geolocationworker to plugins/geolocation.
+   27b4706dc Provide avahi stub for apple/windows.
+   226cf61d3 Don't update preferredGpsProvider if it is the same.
+   263db10be Add missing newline at the end of nmeaadvertiser_linux.cpp
+   5de6b78fe QStringLiteral("") -> QString()
+   a671aa9be keys().first() -> constBegin().keys()
+   70585575f Don't wait for Free() to finish, just reset the pointer.
+   5c7b872cc Drop connections to nmea socket from non-local addresses.
+   2aac05334 QStringLiteral("") -> QString()
+   b1c0911ad Format
+   1b55bc193 Disable geolocation worker when plugin is disabled and add a toggle
+             for allowing remote connections to nmea socket.
+   50e4935ff Disable geolocation plugin by default
+   9a68c692e Fix preferred gps provider overwriting itself.
+   b9618186a Don't wait for avahi's EntryGroupNew to respond. Instead, create
+             Group in callback.
+   babf39702 Move "allow remote connections" to geolocation plugin settings.
+             geolocationworker will now allow/block remote connections based
+             on curently used device.
+ The phone's half is kdeconnect-android merge request 529 (head 878cdc7f).
+Author: Daniels Šatcs
+Origin: other, https://invent.kde.org/network/kdeconnect-kde/-/merge_requests/1032 (branch multidevice-geolocation of https://invent.kde.org/dshatz/kdeconnect-kde, head babf397027ce8b62737846d22cc27d04743c1e23)
+Forwarded: not-needed, upstream's own open merge request
+Applied-Upstream: no, an open merge request (read 2026-12-14: open, last changed 2026-10-24)
+Last-Update: 2026-12-14
+
+diff --git a/app/qml/Settings.qml b/app/qml/Settings.qml
+index 8823008..16dacc6 100644
+--- a/app/qml/Settings.qml
++++ b/app/qml/Settings.qml
+@@ -65,6 +65,55 @@ Kirigami.ScrollablePage
+             }
+         }
+ 
++        FormCard.FormHeader {
++            title: i18nc("@title:group", "Geolocation")
++            visible: gpsProvidersProperty.value.length > 0
++        }
++
++        FormCard.FormCard {
++            DBusProperty {
++                id: gpsProvidersProperty
++                object: DaemonDbusInterface
++                read: "gpsProviders"
++                defaultValue: []
++            }
++            DBusProperty {
++                id: preferredGpsProviderProperty
++                object: DaemonDbusInterface
++                read: "preferredGpsProvider"
++                defaultValue: ""
++            }
++            visible: gpsProvidersProperty.value.length > 0
++
++            FormCard.FormComboBoxDelegate {
++                text: i18nc("@title:group", "Preferred GPS provider")
++                model: {
++                    let rawList = gpsProvidersProperty.value || [];
++                    return rawList.map(item => {
++                        let parts = item.split('|');
++                        return {
++                            deviceId: parts[0] || "",
++                            displayName: parts[1] || ""
++                        };
++                    });
++                }
++
++                textRole: "displayName"
++                valueRole: "deviceId"
++
++                readonly property string preferredId: preferredGpsProviderProperty.value
++
++                function selectPreferred() {
++                    currentIndex = indexOfValue(preferredId);
++                }
++
++                onPreferredIdChanged: selectPreferred()
++                onModelChanged: Qt.callLater(selectPreferred)
++
++                onActivated: index => DaemonDbusInterface.setPreferredGpsProvider(valueAt(index))
++            }
++        }
++
+         FormCard.FormCard {
+             Layout.topMargin: Kirigami.Units.gridUnit
+ 
+diff --git a/core/daemon.cpp b/core/daemon.cpp
+index 5e78a75..c9034c8 100644
+--- a/core/daemon.cpp
++++ b/core/daemon.cpp
+@@ -157,6 +157,9 @@ void Daemon::init()
+         a->onStart();
+     }
+ 
++    connect(this, &Daemon::deviceListChanged, this, &Daemon::gpsProvidersChanged);
++    connect(this, &Daemon::onDeviceStatusChanged, this, &Daemon::gpsProvidersChanged);
++
+     qCDebug(KDECONNECT_CORE) << "Link providers started";
+ 
+     NotificationServerInfo::instance().init();
+@@ -276,6 +279,26 @@ QStringList Daemon::linkProviders() const
+     return returnValue;
+ }
+ 
++QStringList Daemon::gpsProviders() const
++{
++    QStringList ret;
++    const QString plugin = QLatin1String("kdeconnect_geolocation");
++    for (auto [id, device] : d->m_devices.asKeyValueRange()) {
++        if (device->isPaired() && device->supportedPlugins().contains(plugin) && device->isPluginEnabled(plugin)) {
++            QString line(id + u'|' + device->name());
++            ret.append(line);
++        }
++    }
++    return ret;
++}
++
++QString Daemon::preferredGpsProvider() const
++{
++    KdeConnectConfig configInstance = KdeConnectConfig::instance();
++    QString deviceId = configInstance.gpsProvider();
++    return deviceId;
++}
++
+ void Daemon::setLinkProviderState(const QString &linkProviderName, bool enabled)
+ {
+     qCDebug(KDECONNECT_CORE) << "setLinkProviderState called" << linkProviderName << enabled;
+@@ -320,6 +343,16 @@ void Daemon::setLinkProviderState(const QString &linkProviderName, bool enabled)
+     Q_EMIT linkProvidersChanged(linkProviders());
+ }
+ 
++void Daemon::setPreferredGpsProvider(const QString &deviceId)
++{
++    KdeConnectConfig configInstance = KdeConnectConfig::instance();
++    if (configInstance.gpsProvider() != deviceId) {
++        qCDebug(KDECONNECT_CORE) << "setPreferredGpsProvider:" << deviceId;
++        configInstance.setGpsProvider(deviceId);
++        Q_EMIT preferredGpsProviderChanged(deviceId);
++    }
++}
++
+ QStringList Daemon::devices(bool onlyReachable, bool onlyTrusted) const
+ {
+     QStringList ret;
+diff --git a/core/daemon.h b/core/daemon.h
+index 33119cb..baefb61 100644
+--- a/core/daemon.h
++++ b/core/daemon.h
+@@ -68,9 +68,18 @@ public Q_SLOTS:
+     /// Return the list of link providers with their state e.g. "BluetoothLinkProvider|enabled"
+     Q_SCRIPTABLE QStringList linkProviders() const;
+ 
++    /// Return the list of device names that support the geolocation plugin.
++    Q_SCRIPTABLE QStringList gpsProviders() const;
++
++    /// Return the current device selected as NMEA provider.
++    Q_SCRIPTABLE QString preferredGpsProvider() const;
++
+     /// Set the state of a link provider.
+     Q_SCRIPTABLE void setLinkProviderState(const QString &linkProvider, bool enabled);
+ 
++    /// Set GPS provider.
++    Q_SCRIPTABLE void setPreferredGpsProvider(const QString &gpsProvider);
++
+     /// Bluetooth devices nearby that offer KDE Connect and have no link yet, as "address|name". Discovery finds them;
+     /// no connection is opened to them until a person pairs with one (pairBluetoothDevice).
+     Q_SCRIPTABLE QStringList bluetoothDevices() const;
+@@ -89,6 +98,8 @@ Q_SIGNALS:
+     Q_SCRIPTABLE void announcedNameChanged(const QString &announcedName);
+     Q_SCRIPTABLE void pairingRequestsChanged();
+     Q_SCRIPTABLE void linkProvidersChanged(const QStringList &linkProviders);
++    Q_SCRIPTABLE void preferredGpsProviderChanged(const QString &deviceId);
++    Q_SCRIPTABLE void gpsProvidersChanged();
+     Q_SCRIPTABLE void customDevicesChanged(const QStringList &customDevices);
+     Q_SCRIPTABLE void bluetoothDevicesChanged();
+     Q_SCRIPTABLE void bluetoothPairingFailed(const QString &address, const QString &reason);
+diff --git a/core/kdeconnectconfig.cpp b/core/kdeconnectconfig.cpp
+index f20b452..72587e0 100644
+--- a/core/kdeconnectconfig.cpp
++++ b/core/kdeconnectconfig.cpp
+@@ -87,6 +87,17 @@ QStringList KdeConnectConfig::disabledLinkProviders() const
+     return d->m_config->value(QStringLiteral("disabled_providers")).toStringList();
+ }
+ 
++void KdeConnectConfig::setGpsProvider(const QString &deviceId)
++{
++    d->m_config->setValue(QStringLiteral("nmea_provider"), deviceId);
++    d->m_config->sync();
++}
++
++QString KdeConnectConfig::gpsProvider() const
++{
++    return d->m_config->value(QStringLiteral("nmea_provider"), QStringLiteral("")).toString();
++}
++
+ DeviceType KdeConnectConfig::deviceType()
+ {
+     const QByteArrayList platforms = qgetenv("PLASMA_PLATFORM").split(':');
+diff --git a/core/kdeconnectconfig.h b/core/kdeconnectconfig.h
+index 0c69703..d8006b2 100644
+--- a/core/kdeconnectconfig.h
++++ b/core/kdeconnectconfig.h
+@@ -38,6 +38,9 @@ public:
+     void setDisabledLinkProviders(const QStringList disabledProviders);
+     QStringList disabledLinkProviders() const;
+ 
++    void setGpsProvider(const QString &deviceId);
++    QString gpsProvider() const;
++
+     /*
+      * Trusted devices
+      */
+diff --git a/plugins/CMakeLists.txt b/plugins/CMakeLists.txt
+index 80ca772..71a7728 100644
+--- a/plugins/CMakeLists.txt
++++ b/plugins/CMakeLists.txt
+@@ -34,6 +34,7 @@ add_subdirectory(mousepad)
+ add_subdirectory(sms)
+ add_subdirectory(screensaver-inhibit)
+ add_subdirectory(virtualmonitor)
++add_subdirectory(geolocation)
+ 
+ if(${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
+     find_package(KF6ModemManagerQt ${KF_MIN_VERSION})
+diff --git a/plugins/geolocation/CMakeLists.txt b/plugins/geolocation/CMakeLists.txt
+new file mode 100644
+index 0000000..1c1397c
+--- /dev/null
++++ b/plugins/geolocation/CMakeLists.txt
+@@ -0,0 +1,26 @@
++set(kdeconnect_geolocation_SRCS
++    geolocationplugin.cpp
++    geolocationworker.cpp
++)
++
++if(UNIX AND NOT APPLE)
++    list(APPEND kdeconnect_geolocation_SRCS
++            advertise/nmeaadvertiser_linux.cpp
++    )
++else()
++    list(APPEND kdeconnect_geolocation_SRCS
++            advertise/nmeaadvertiser_stub.cpp
++    )
++endif()
++
++kdeconnect_add_plugin(kdeconnect_geolocation SOURCES ${kdeconnect_geolocation_SRCS})
++target_link_libraries(kdeconnect_geolocation
++    kdeconnectcore
++    Qt::DBus
++    Qt::Network
++    KF6::I18n
++    kdeconnectdbusinterfaces
++    ${kdeconnect_geolocation_WL_LINK_LIBS}
++)
++
++install(FILES "kdeconnect_geolocation_config.qml" DESTINATION ${KDE_INSTALL_DATADIR}/kdeconnect)
+diff --git a/plugins/geolocation/advertise/nmeaadvertiser.h b/plugins/geolocation/advertise/nmeaadvertiser.h
+new file mode 100644
+index 0000000..6ad6b3d
+--- /dev/null
++++ b/plugins/geolocation/advertise/nmeaadvertiser.h
+@@ -0,0 +1,24 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniels Šatcs
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#pragma once
++#include <QObject>
++#include <memory>
++
++struct NmeaAdvertiserPrivate;
++
++class NmeaAdvertiser : public QObject
++{
++    Q_OBJECT
++public:
++    explicit NmeaAdvertiser(QObject *parent = nullptr);
++    ~NmeaAdvertiser();
++    void startAdvertising();
++    void stopAdvertising();
++
++private:
++    std::unique_ptr<NmeaAdvertiserPrivate> d;
++};
+diff --git a/plugins/geolocation/advertise/nmeaadvertiser_linux.cpp b/plugins/geolocation/advertise/nmeaadvertiser_linux.cpp
+new file mode 100644
+index 0000000..07fdc87
+--- /dev/null
++++ b/plugins/geolocation/advertise/nmeaadvertiser_linux.cpp
+@@ -0,0 +1,76 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniels Šatcs
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#include <QDBusPendingCallWatcher>
++#include <QDBusPendingReply>
++
++#include "generated/systeminterfaces/avahientrygroup.h"
++#include "generated/systeminterfaces/avahiserver.h"
++#include "nmeaadvertiser.h"
++#include "plugin_geolocation_debug.h"
++
++struct NmeaAdvertiserPrivate {
++    std::unique_ptr<OrgFreedesktopAvahiServer2Interface> avahiServerInterface;
++    std::unique_ptr<OrgFreedesktopAvahiEntryGroupInterface> avahiEntryGroupInterface;
++    QDBusPendingCallWatcher *pendingEntryGroup = nullptr;
++};
++
++NmeaAdvertiser::NmeaAdvertiser(QObject *parent)
++    : QObject(parent)
++    , d(std::make_unique<NmeaAdvertiserPrivate>())
++{
++    d->avahiServerInterface =
++        std::make_unique<OrgFreedesktopAvahiServer2Interface>(QStringLiteral("org.freedesktop.Avahi"), QStringLiteral("/"), QDBusConnection::systemBus(), this);
++}
++
++NmeaAdvertiser::~NmeaAdvertiser()
++{
++    stopAdvertising();
++}
++
++void NmeaAdvertiser::startAdvertising()
++{
++    if (d->avahiEntryGroupInterface || d->pendingEntryGroup) {
++        return;
++    }
++
++    d->pendingEntryGroup = new QDBusPendingCallWatcher(d->avahiServerInterface->EntryGroupNew(), this);
++    connect(d->pendingEntryGroup, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *watcher) {
++        watcher->deleteLater();
++        d->pendingEntryGroup = nullptr;
++
++        const QDBusPendingReply<QDBusObjectPath> reply = *watcher;
++        if (reply.isError()) {
++            qCWarning(KDECONNECT_PLUGIN_GEOLOCATION) << "Could not reach avahi:" << reply.error().message();
++            return;
++        }
++
++        d->avahiEntryGroupInterface = std::make_unique<OrgFreedesktopAvahiEntryGroupInterface>(QStringLiteral("org.freedesktop.Avahi"),
++                                                                                               reply.value().path(),
++                                                                                               QDBusConnection::systemBus(),
++                                                                                               this);
++
++        qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "Advertising _nmea-0183._tcp with Avahi.";
++
++        d->avahiEntryGroupInterface
++            ->AddService(-1, -1, 0, QStringLiteral("KDE Connect NMEA"), QStringLiteral("_nmea-0183._tcp"), QString(), QString(), 10110, QList<QByteArray>());
++        d->avahiEntryGroupInterface->Commit();
++    });
++}
++
++void NmeaAdvertiser::stopAdvertising()
++{
++    // Dropping the watcher cancels the callback if EntryGroupNew is still pending
++    delete d->pendingEntryGroup;
++    d->pendingEntryGroup = nullptr;
++
++    if (d->avahiEntryGroupInterface) {
++        d->avahiEntryGroupInterface->Free();
++        d->avahiEntryGroupInterface.reset();
++    }
++}
++
++#include "moc_nmeaadvertiser.cpp"
+diff --git a/plugins/geolocation/advertise/nmeaadvertiser_stub.cpp b/plugins/geolocation/advertise/nmeaadvertiser_stub.cpp
+new file mode 100644
+index 0000000..244b762
+--- /dev/null
++++ b/plugins/geolocation/advertise/nmeaadvertiser_stub.cpp
+@@ -0,0 +1,30 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniels Šatcs
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#include "nmeaadvertiser.h"
++
++struct NmeaAdvertiserPrivate {
++};
++
++NmeaAdvertiser::NmeaAdvertiser(QObject *parent)
++    : QObject(parent)
++    , d(std::make_unique<NmeaAdvertiserPrivate>())
++{
++}
++
++NmeaAdvertiser::~NmeaAdvertiser()
++{
++}
++
++void NmeaAdvertiser::startAdvertising()
++{
++}
++
++void NmeaAdvertiser::stopAdvertising()
++{
++}
++
++#include "moc_nmeaadvertiser.cpp"
+\ No newline at end of file
+diff --git a/plugins/geolocation/geolocationplugin.cpp b/plugins/geolocation/geolocationplugin.cpp
+new file mode 100644
+index 0000000..5b49e24
+--- /dev/null
++++ b/plugins/geolocation/geolocationplugin.cpp
+@@ -0,0 +1,76 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniels Šatcs
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#include "geolocationplugin.h"
++#include "geolocationworker.h"
++
++#include <KPluginFactory>
++#include <core/device.h>
++#include <core/kdeconnectpluginconfig.h>
++
++K_PLUGIN_CLASS_WITH_JSON(GeolocationPlugin, "kdeconnect_geolocation.json")
++
++GeolocationPlugin::GeolocationPlugin(QObject *parent, const QVariantList &args)
++    : KdeConnectPlugin(parent, args)
++    , m_device(device())
++{
++    connect(config(), &KdeConnectPluginConfig::configChanged, this, &GeolocationPlugin::configChanged);
++    m_allowRemote = config()->getBool(QStringLiteral("allowRemote"), false);
++    GeolocationWorker::instance()->registerPlugin(this);
++}
++
++GeolocationPlugin::~GeolocationPlugin()
++{
++    GeolocationWorker::instance()->unregisterPlugin(this);
++    if (m_active && m_device && m_device->isPaired() && m_device->isReachable()) {
++        sendLocationRequest(false);
++    }
++}
++
++void GeolocationPlugin::setActive(bool active)
++{
++    if (m_active != active) {
++        m_active = active;
++        sendLocationRequest(m_active);
++    }
++}
++
++bool GeolocationPlugin::isActive() const
++{
++    return m_active;
++}
++
++bool GeolocationPlugin::allowRemote() const
++{
++    return m_allowRemote;
++}
++
++void GeolocationPlugin::configChanged()
++{
++    m_allowRemote = config()->getBool(QStringLiteral("allowRemote"), false);
++    GeolocationWorker::instance()->updateRemoteAccess();
++}
++
++void GeolocationPlugin::sendLocationRequest(bool enable) const
++{
++    NetworkPacket np(PACKET_TYPE_LOCATION_REQUEST);
++    np.set(QStringLiteral("enable"), enable);
++    sendPacket(np);
++}
++
++void GeolocationPlugin::receivePacket(const NetworkPacket &np)
++{
++    const QString nmea = np.get<QString>(QStringLiteral("nmea"));
++    GeolocationWorker::instance()->forwardNmeaPacket(device()->id(), nmea);
++}
++
++QString GeolocationPlugin::dbusPath() const
++{
++    return QLatin1String("/modules/kdeconnect/devices/%1/geolocation").arg(device()->id());
++}
++
++#include "geolocationplugin.moc"
++#include "moc_geolocationplugin.cpp"
+diff --git a/plugins/geolocation/geolocationplugin.h b/plugins/geolocation/geolocationplugin.h
+new file mode 100644
+index 0000000..dbab8e4
+--- /dev/null
++++ b/plugins/geolocation/geolocationplugin.h
+@@ -0,0 +1,40 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniels Šatcs
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#pragma once
++
++#include <QPointer>
++
++#include <core/kdeconnectplugin.h>
++
++#define PACKET_TYPE_LOCATION_REQUEST QStringLiteral("kdeconnect.geolocation.request")
++#define PACKET_TYPE_LOCATION_NMEA QStringLiteral("kdeconnect.geolocation.nmea")
++
++class GeolocationPlugin : public KdeConnectPlugin
++{
++    Q_OBJECT
++    Q_CLASSINFO("D-Bus Interface", "org.kde.kdeconnect.device.geolocation")
++
++public:
++    using KdeConnectPlugin::KdeConnectPlugin;
++    explicit GeolocationPlugin(QObject *parent, const QVariantList &args);
++    ~GeolocationPlugin() override;
++
++    void receivePacket(const NetworkPacket &np) override;
++    QString dbusPath() const override;
++
++    void setActive(bool active);
++    bool isActive() const;
++    bool allowRemote() const;
++
++private:
++    void configChanged();
++    void sendLocationRequest(bool enable) const;
++    bool m_active = false;
++    bool m_allowRemote = false;
++    // Null once the device starts being destroyed, e.g. on daemon shutdown
++    QPointer<const Device> m_device;
++};
+diff --git a/plugins/geolocation/geolocationworker.cpp b/plugins/geolocation/geolocationworker.cpp
+new file mode 100644
+index 0000000..d5df6c8
+--- /dev/null
++++ b/plugins/geolocation/geolocationworker.cpp
+@@ -0,0 +1,235 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniels Šatcs
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#include "geolocationworker.h"
++
++#include <QNetworkInterface>
++#include <QTcpServer>
++#include <QTcpSocket>
++
++#include <core/daemon.h>
++#include <core/device.h>
++
++#include "geolocationplugin.h"
++#include "plugin_geolocation_debug.h"
++
++static bool isLocalConnection(const QHostAddress &address)
++{
++    if (address.isLoopback()) {
++        return true;
++    }
++
++    const QList<QHostAddress> localAddresses = QNetworkInterface::allAddresses();
++    for (const QHostAddress &localAddress : localAddresses) {
++        if (address.isEqual(localAddress, QHostAddress::TolerantConversion)) {
++            return true;
++        }
++    }
++
++    return false;
++}
++
++GeolocationWorker *GeolocationWorker::instance()
++{
++    static GeolocationWorker instance;
++    return &instance;
++}
++
++GeolocationWorker::GeolocationWorker(QObject *parent)
++    : QObject(parent)
++    , m_localServer(new QTcpServer(this))
++    , m_nmeaAdvertiser(this)
++{
++    connect(m_localServer, &QTcpServer::newConnection, this, &GeolocationWorker::slotNewConnection);
++
++    Daemon *d = Daemon::instance();
++    connect(d, &Daemon::preferredGpsProviderChanged, this, &GeolocationWorker::chooseGpsProvider);
++    connect(this, &GeolocationWorker::pluginsUpdated, this, &GeolocationWorker::chooseGpsProvider);
++    connect(this, &GeolocationWorker::consumersUpdated, this, &GeolocationWorker::chooseGpsProvider);
++}
++
++GeolocationWorker::~GeolocationWorker()
++{
++    qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "Destroying NMEA socket";
++    m_nmeaAdvertiser.stopAdvertising();
++    m_localServer->close();
++}
++
++void GeolocationWorker::updateServerState()
++{
++    const bool enabled = !m_plugins.isEmpty();
++    if (enabled == m_localServer->isListening()) {
++        return;
++    }
++
++    if (enabled) {
++        if (m_localServer->listen(QHostAddress::Any, 10110)) {
++            m_nmeaAdvertiser.startAdvertising();
++        } else {
++            qCWarning(KDECONNECT_PLUGIN_GEOLOCATION) << "Failed to bind to port 10110:" << m_localServer->errorString();
++        }
++    } else {
++        qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "Stopping NMEA server";
++        m_nmeaAdvertiser.stopAdvertising();
++        m_localServer->close();
++        dropConsumers(false);
++    }
++}
++
++void GeolocationWorker::registerPlugin(GeolocationPlugin *plugin)
++{
++    if (!plugin || m_plugins.contains(plugin)) {
++        return;
++    }
++    m_plugins.append(plugin);
++    updateServerState();
++    Q_EMIT pluginsUpdated();
++}
++
++void GeolocationWorker::unregisterPlugin(GeolocationPlugin *plugin)
++{
++    if (!plugin) {
++        return;
++    }
++    m_plugins.removeOne(plugin);
++    if (plugin->isActive()) {
++        m_activeProviderId.clear();
++    }
++    updateServerState();
++    Q_EMIT pluginsUpdated();
++}
++
++GeolocationPlugin *GeolocationWorker::selectProvider() const
++{
++    const QString preferredProvider = Daemon::instance()->preferredGpsProvider();
++    GeolocationPlugin *firstAvailable = nullptr;
++
++    for (GeolocationPlugin *plugin : std::as_const(m_plugins)) {
++        const Device *device = plugin->device();
++        if (!device || !device->isReachable() || !device->isPaired()) {
++            continue;
++        }
++        if (device->id() == preferredProvider) {
++            return plugin;
++        }
++        if (!firstAvailable) {
++            firstAvailable = plugin;
++        }
++    }
++    return firstAvailable;
++}
++
++void GeolocationWorker::chooseGpsProvider()
++{
++    QString newActiveId;
++
++    if (!m_consumers.isEmpty()) {
++        if (const GeolocationPlugin *provider = selectProvider()) {
++            const Device *device = provider->device();
++            newActiveId = device->id();
++            if (newActiveId == Daemon::instance()->preferredGpsProvider()) {
++                qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "Using Geolocation data from preferred provider:" << device->name();
++            } else {
++                qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "Preferred Geolocation device not accessible, using first available device:" << device->name();
++            }
++        } else {
++            qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "No Geolocation providers available.";
++        }
++    }
++
++    if (m_activeProviderId != newActiveId) {
++        m_activeProviderId = newActiveId;
++        for (GeolocationPlugin *plugin : std::as_const(m_plugins)) {
++            if (plugin->device()) {
++                plugin->setActive(plugin->device()->id() == m_activeProviderId);
++            }
++        }
++    }
++
++    updateRemoteAccess();
++}
++
++bool GeolocationWorker::remoteAllowed() const
++{
++    // Decided by the device that provides (or would provide) the location
++    const GeolocationPlugin *provider = selectProvider();
++    return provider && provider->allowRemote();
++}
++
++void GeolocationWorker::updateRemoteAccess()
++{
++    if (!remoteAllowed()) {
++        dropConsumers(true);
++    }
++}
++
++void GeolocationWorker::slotNewConnection()
++{
++    bool updated = false;
++    while (m_localServer->hasPendingConnections()) {
++        QTcpSocket *consumer = m_localServer->nextPendingConnection();
++        if (!consumer) {
++            continue;
++        }
++
++        if (!remoteAllowed() && !isLocalConnection(consumer->peerAddress())) {
++            qCWarning(KDECONNECT_PLUGIN_GEOLOCATION) << "Dropping connection from non-local address: " << consumer->peerAddress().toString();
++            consumer->abort();
++            consumer->deleteLater();
++            continue;
++        }
++
++        m_consumers.append(consumer);
++        updated = true;
++        connect(consumer, &QTcpSocket::disconnected, this, [this, consumer]() {
++            slotDisconnected(consumer);
++        });
++        qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "Consumer connected to NMEA socket. Consumers:" << m_consumers.length();
++    }
++    if (updated) {
++        Q_EMIT consumersUpdated();
++    }
++}
++
++void GeolocationWorker::slotDisconnected(QTcpSocket *consumer)
++{
++    consumer->disconnect(this);
++    consumer->deleteLater();
++    m_consumers.removeOne(consumer);
++    qCDebug(KDECONNECT_PLUGIN_GEOLOCATION) << "Consumer closed connection to NMEA socket. Consumers:" << m_consumers.length();
++    Q_EMIT consumersUpdated();
++}
++
++void GeolocationWorker::dropConsumers(bool onlyRemote)
++{
++    const auto consumers = m_consumers;
++    for (QTcpSocket *consumer : consumers) {
++        if (onlyRemote && isLocalConnection(consumer->peerAddress())) {
++            continue;
++        }
++        consumer->disconnect(this);
++        consumer->abort();
++        consumer->deleteLater();
++        m_consumers.removeOne(consumer);
++    }
++    if (consumers.length() != m_consumers.length()) {
++        Q_EMIT consumersUpdated();
++    }
++}
++
++void GeolocationWorker::forwardNmeaPacket(const QString &deviceId, const QString &data)
++{
++    if (deviceId != m_activeProviderId) {
++        return;
++    }
++
++    const QByteArray bytes = data.toLatin1();
++    for (QTcpSocket *consumer : std::as_const(m_consumers)) {
++        if (consumer->isWritable()) {
++            consumer->write(bytes);
++        }
++    }
++}
+diff --git a/plugins/geolocation/geolocationworker.h b/plugins/geolocation/geolocationworker.h
+new file mode 100644
+index 0000000..b0db9cc
+--- /dev/null
++++ b/plugins/geolocation/geolocationworker.h
+@@ -0,0 +1,51 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniels Šatcs
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++#pragma once
++
++#include "advertise/nmeaadvertiser.h"
++
++class QTcpServer;
++class QTcpSocket;
++class GeolocationPlugin;
++
++class GeolocationWorker : public QObject
++{
++    Q_OBJECT
++public:
++    static GeolocationWorker *instance();
++    ~GeolocationWorker() override;
++
++    void registerPlugin(GeolocationPlugin *plugin);
++    void unregisterPlugin(GeolocationPlugin *plugin);
++
++    void forwardNmeaPacket(const QString &deviceId, const QString &data);
++
++    // Drops non-local consumers if the provider device does not allow them
++    void updateRemoteAccess();
++
++private Q_SLOTS:
++    void chooseGpsProvider();
++    void slotNewConnection();
++    void slotDisconnected(QTcpSocket *consumer);
++Q_SIGNALS:
++    void pluginsUpdated();
++    void consumersUpdated();
++
++private:
++    explicit GeolocationWorker(QObject *parent = nullptr);
++
++    void updateServerState();
++    void dropConsumers(bool onlyRemote);
++    GeolocationPlugin *selectProvider() const;
++    bool remoteAllowed() const;
++
++    QList<GeolocationPlugin *> m_plugins;
++    QString m_activeProviderId;
++    QList<QTcpSocket *> m_consumers;
++    QTcpServer *m_localServer = nullptr;
++    NmeaAdvertiser m_nmeaAdvertiser;
++};
+diff --git a/plugins/geolocation/kdeconnect_geolocation.json b/plugins/geolocation/kdeconnect_geolocation.json
+new file mode 100644
+index 0000000..7cd0d9a
+--- /dev/null
++++ b/plugins/geolocation/kdeconnect_geolocation.json
+@@ -0,0 +1,21 @@
++{
++    "$schema": "../kdeconnect.schema.json",
++    "KPlugin": {
++        "Authors": [
++            {
++                "Name": "Daniels Šatcs"
++            }
++        ],
++        "Description": "Retrieve geolocation info from your phone's GPS.",
++        "EnabledByDefault": false,
++        "Icon": "mark-location",
++        "License": "GPL",
++        "Name": "Geolocation"
++    },
++    "X-KdeConnect-OutgoingPacketType": [
++        "kdeconnect.geolocation.request"
++    ],
++    "X-KdeConnect-SupportedPacketType": [
++        "kdeconnect.geolocation.nmea"
++    ]
++}
+diff --git a/plugins/geolocation/kdeconnect_geolocation_config.qml b/plugins/geolocation/kdeconnect_geolocation_config.qml
+new file mode 100644
+index 0000000..cb9083a
+--- /dev/null
++++ b/plugins/geolocation/kdeconnect_geolocation_config.qml
+@@ -0,0 +1,33 @@
++/**
++ * SPDX-FileCopyrightText: 2026 Daniels Šatcs
++ *
++ * SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
++ */
++
++import QtQuick 2.15
++import QtQuick.Controls 2.15 as QQC2
++import org.kde.kirigami 2.20 as Kirigami
++import org.kde.kdeconnect 1.0
++
++Kirigami.ScrollablePage {
++    property string device
++
++    Component.onCompleted: {
++        allowRemote.checked = config.getBool("allowRemote", false)
++    }
++
++    Kirigami.FormLayout {
++        KdeConnectPluginConfig {
++            id: config
++            deviceId: device
++            pluginName: "kdeconnect_geolocation"
++        }
++
++        QQC2.CheckBox {
++            id: allowRemote
++            text: i18nd("kdeconnect-plugins", "Allow other computers on the network to access geolocation")
++            focus: true
++            onClicked: config.set("allowRemote", checked)
++        }
++    }
++}
