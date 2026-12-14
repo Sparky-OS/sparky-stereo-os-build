@@ -1,0 +1,36 @@
+Source: anthropic-agent-skills
+Section: misc
+Priority: optional
+Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
+Build-Depends: debhelper-compat (= 13), python3
+Standards-Version: 4.7.4
+Homepage: https://sparkylinux.org
+Rules-Requires-Root: no
+
+Package: anthropic-agent-skills
+Architecture: all
+Depends: ${misc:Depends}, python3, sparky-stereo-skills (>= 0.3.0~dev20261214)
+Description: Anthropic's Agent Skills for every AI partner on this computer
+ Anthropic's public collection of Agent Skills
+ (https://github.com/anthropics/skills): folders of instructions, scripts
+ and resources that an AI partner program
+ loads when a task needs them (writing PDF files, art with code, MCP servers,
+ the Claude API, web app tests, themes, Slack GIFs and more). The skills are
+ Anthropic's work under the Apache License 2.0, with fonts under the SIL Open
+ Font License 1.1, and are installed unchanged from one commit of the
+ repository in /usr/share/anthropic-agent-skills.
+ .
+ At login, each person's partner programs that read skill folders find them
+ with nothing to set up: sparky-stereo-skills links every skill into the
+ folders those programs read (Claude Code, Codex CLI, Gemini CLI, OpenCode,
+ GitHub Copilot, Cursor, goose, Cline). A skill of the person's own, or of
+ their Claude account, with the same name always wins and is never replaced;
+ sparky-stereo-skills says which skills it left out and why, and
+ "sparky-stereo-skills unlink --source anthropic-agent-skills" removes the
+ links for good. The edition's skills engine also serves them over MCP.
+ .
+ The repository says these skills are provided for demonstration and
+ educational purposes. Five of its nineteen skills are not in this package
+ because a part they bundle states no licence: doc-coauthoring, docx, pptx,
+ xlsx and web-artifacts-builder (/usr/share/doc/anthropic-agent-skills says
+ why for each).

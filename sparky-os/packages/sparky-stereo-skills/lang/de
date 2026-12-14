@@ -52,3 +52,15 @@ LOCAL33="Für Assistenten und Befehle (dieselbe Engine beantwortet find und cont
   serve   der MCP-Server über stdio, von einem Assistenten gestartet
   mcp register [ASSISTENT...] | unregister [ASSISTENT...] | status | commands [auto|assistant|ask]
             meldet den Server nach Ihrer Bestätigung bei einem Assistenten an, entfernt ihn, zeigt den Zustand oder wählt, wer Befehle freigibt"
+LOCAL34="%s: Ihre eigene Kopie in %s hat Vorrang; nicht verknüpft"
+LOCAL35="%s: in Claude Code hat die Kopie aus Ihrem Claude-Konto Vorrang; nicht verknüpft in %s"
+LOCAL36="%s: bereits verknüpft aus %s; nicht doppelt verknüpft"
+LOCAL37="%s: %s Skills in %s verknüpft"
+LOCAL38="Skill-Sammlung %s: %s Skills in %s"
+LOCAL39="  von Ihnen ausgeschaltet (sparky-stereo-skills link --source %s schaltet sie wieder ein)"
+LOCAL40="  verknüpft in %s: %s"
+LOCAL41="  link --source NAME, unlink --source NAME   nur eine Skill-Sammlung; nach unlink --source bleibt sie auch bei späteren Anmeldungen weg
+  sources [--json]   jede Skill-Sammlung, die Ordner, in denen sie verknüpft ist, und jeder ausgelassene Skill mit Grund"
+LOCAL42="%s: Codex hat auch einen eigenen Skill dieses Namens; Codex zeigt beide"
+LOCAL43="Unbekannte Skill-Sammlung: %s (sparky-stereo-skills sources listet sie auf)"
+LOCAL44="Ignoriert, keine Zeile einer Skill-Sammlung (\"<Art> <absoluter Pfad>\"): %s"

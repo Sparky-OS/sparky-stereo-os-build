@@ -16,6 +16,10 @@ Usage (as yourself, never as root):
 sparky-stereo-skills                 each assistant folder, found or not, and how many skills are linked there
 sparky-stereo-skills link [NAME...]  link every skill into the folders of the assistants found, or the folders named
 sparky-stereo-skills unlink [NAME...] remove only the links this tool made
+sparky-stereo-skills link --source SET [NAME...] / unlink --source SET [NAME...]
+                                    one skill set only (another package's, named in /usr/share/agent-skills/paths.d); after
+                                    unlink --source the set stays away at later logins
+sparky-stereo-skills sources [--json] each skill set, the folders it is linked in, and each skill left out with why
 sparky-stereo-skills list            the skills and what each is for
 sparky-stereo-skills tools           the folder names: agents, claude, cline, gemini, opencode, copilot, cursor
 sparky-stereo-skills find a SPICE migration that loses the cache
@@ -40,6 +44,13 @@ Where the assistants read skills (their own documentation, read 2026-10-16):
 ~/.gemini/skills, ~/.config/opencode/skills, ~/.copilot/skills, ~/.cursor/skills   each tool's own folder, by choice
 Open WebUI                  a ZIP of skill folders, imported in Workspace, Skills https://docs.openwebui.com/features/workspace/skills
 Ollama                      ollama launch starts Claude Code, Codex or OpenCode on an Ollama model https://docs.ollama.com/cli; they read the folders above
+
+Skill sets of other packages: a package names its skills folder in /usr/share/agent-skills/paths.d/NAME.conf (one line
+"<kind> <absolute path>", as the engine reads it). At every login its skills are linked, with nothing asked, into the folders
+of the partner programs found (and the folders the person chose), after the edition's own, unless the person turned the set
+off (unlink --source NAME). The person's own skill of a name, in any of the folders, keeps the name: no set's skill of that
+name is linked anywhere; a skill synced from the person's Claude account (~/.claude/skills/synced) keeps its name in Claude
+Code's folder. Links into a set whose package was removed go at the next login.
 
 At login (/etc/xdg/autostart/sparky-stereo-skills.desktop): when the person said yes before, the links follow an upgrade (new skills linked, removed ones unlinked); otherwise, when an assistant is found and nothing was decided, the dialog is offered once (Link, Not now, Never ask again). The package itself never writes into home folders. Run sparky-stereo-skills unlink before removing the package, or the links are left dangling.
 

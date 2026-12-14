@@ -52,3 +52,15 @@ LOCAL33="어시스턴트와 명령용 (find와 context는 같은 엔진이 답�
   serve   어시스턴트가 시작하는 stdio 기반 MCP 서버
   mcp register [ASSISTANT...] | unregister [ASSISTANT...] | status | commands [auto|assistant|ask]
             사용자가 확인한 후 서버를 어시스턴트에 등록하거나 제거하고, 상태를 보거나, 명령을 누가 승인할지 고릅니다"
+LOCAL34="%s: %s에 있는 사용자 본인의 사본이 우선합니다. 링크하지 않습니다"
+LOCAL35="%s: Claude Code에서는 Claude 계정의 사본이 우선합니다. %s에 링크하지 않습니다"
+LOCAL36="%s: 이미 %s에서 링크했습니다. 두 번 링크하지 않습니다"
+LOCAL37="%s: 스킬 %s개를 %s에 링크했습니다"
+LOCAL38="스킬 세트 %s: 스킬 %s개 (%s)"
+LOCAL39="  사용자가 끔 (sparky-stereo-skills link --source %s 명령으로 다시 켭니다)"
+LOCAL40="  %s에 링크됨: %s"
+LOCAL41="  link --source 이름, unlink --source 이름   스킬 세트 하나만 대상으로 합니다. unlink --source 후에는 다음 로그인에서도 다시 나타나지 않습니다
+  sources [--json]   각 스킬 세트, 링크된 폴더, 링크하지 않은 각 스킬과 그 이유"
+LOCAL42="%s: Codex에도 같은 이름의 자체 스킬이 있습니다. Codex는 둘 다 표시합니다"
+LOCAL43="알 수 없는 스킬 세트: %s (sparky-stereo-skills sources 명령으로 목록을 봅니다)"
+LOCAL44="무시합니다. 스킬 세트 줄(\"<종류> <절대 경로>\")이 아닙니다: %s"

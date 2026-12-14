@@ -52,3 +52,15 @@ LOCAL33="Para assistentes e comandos (o mesmo motor responde a find e context):
   serve   o servidor MCP por stdio, iniciado por um assistente
   mcp register [ASSISTENTE...] | unregister [ASSISTENTE...] | status | commands [auto|assistant|ask]
             registra o servidor num assistente depois da sua confirmação, remove, mostra o estado ou escolhe quem aprova os comandos"
+LOCAL34="%s: a sua própria cópia em %s prevalece; sem link"
+LOCAL35="%s: no Claude Code prevalece a cópia da sua conta Claude; sem link em %s"
+LOCAL36="%s: já tem link a partir de %s; sem um segundo link"
+LOCAL37="%s: links criados para %s habilidades em %s"
+LOCAL38="Conjunto de habilidades %s: %s habilidades em %s"
+LOCAL39="  desativado por você (sparky-stereo-skills link --source %s o ativa de novo)"
+LOCAL40="  com link em %s: %s"
+LOCAL41="  link --source NOME, unlink --source NOME   um só conjunto de habilidades; depois de unlink --source ele não volta nos próximos logins
+  sources [--json]   cada conjunto de habilidades, as pastas onde tem links e cada habilidade deixada de fora, com o motivo"
+LOCAL42="%s: o Codex também tem uma habilidade própria com este nome; o Codex mostra as duas"
+LOCAL43="Conjunto de habilidades desconhecido: %s (sparky-stereo-skills sources lista os conjuntos)"
+LOCAL44="Ignorada, não é uma linha de conjunto de habilidades (\"<tipo> <caminho absoluto>\"): %s"

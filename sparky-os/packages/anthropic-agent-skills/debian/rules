@@ -1,0 +1,18 @@
+#!/usr/bin/make -f
+# Created by Daniel Ramos (Capitain Jack) 2026/12/14
+# Copyright 2026 under the Apache License 2.0
+# Anthropic's skills are data: nothing is compiled. The build checks every file of the shipped skills against the bytes
+# and modes recorded from the pinned commit (debian/upstream-files.sha256) and refuses anything else, then copies them.
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 debian/skills-check.py check $(CURDIR)
+
+override_dh_auto_install:
+	python3 debian/skills-check.py install $(CURDIR) $(CURDIR)/debian/anthropic-agent-skills
+
+# the skills' files keep the modes they have in the repository (a few scripts are executable there)
+override_dh_fixperms:
+	dh_fixperms -X/usr/share/anthropic-agent-skills/skills

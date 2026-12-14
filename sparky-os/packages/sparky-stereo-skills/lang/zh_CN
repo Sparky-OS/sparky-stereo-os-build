@@ -52,3 +52,15 @@ LOCAL33="供助手和命令使用（find 与 context 由同一个引擎回答）
   serve   由助手启动的、基于 stdio 的 MCP 服务器
   mcp register [ASSISTANT...] | unregister [ASSISTANT...] | status | commands [auto|assistant|ask]
             经你确认后把服务器注册到助手、移除它、查看状态，或选择由谁批准命令"
+LOCAL34="%s：你自己在 %s 中的副本优先；未链接"
+LOCAL35="%s：在 Claude Code 中，你的 Claude 账户中的副本优先；未在 %s 中链接"
+LOCAL36="%s：已从 %s 链接；不重复链接"
+LOCAL37="%s：已将 %s 个技能链接到 %s"
+LOCAL38="技能集 %s：%s 个技能，位于 %s"
+LOCAL39="  已由你关闭（sparky-stereo-skills link --source %s 可重新开启）"
+LOCAL40="  已链接到 %s：%s"
+LOCAL41="  link --source 名称、unlink --source 名称   只处理一个技能集；执行 unlink --source 后，以后登录时也不会再链接
+  sources [--json]   每个技能集、其链接所在的文件夹，以及每个未链接的技能及原因"
+LOCAL42="%s：Codex 也有一个同名的自带技能；Codex 会同时列出两者"
+LOCAL43="未知的技能集：%s（sparky-stereo-skills sources 会列出它们）"
+LOCAL44="已忽略，这不是技能集行（\"<类型> <绝对路径>\"）：%s"

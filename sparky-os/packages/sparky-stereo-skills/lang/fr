@@ -52,3 +52,15 @@ LOCAL33="Pour les assistants et les commandes (le même moteur répond à find e
   serve   le serveur MCP sur stdio, lancé par un assistant
   mcp register [ASSISTANT...] | unregister [ASSISTANT...] | status | commands [auto|assistant|ask]
             enregistre le serveur auprès d'un assistant après votre confirmation, le retire, montre l'état ou choisit qui approuve les commandes"
+LOCAL34="%s : votre propre copie dans %s l'emporte ; pas de lien"
+LOCAL35="%s : dans Claude Code, la copie de votre compte Claude l'emporte ; pas de lien dans %s"
+LOCAL36="%s : déjà liée depuis %s ; pas de second lien"
+LOCAL37="%s : %s compétences liées dans %s"
+LOCAL38="Ensemble de compétences %s : %s compétences dans %s"
+LOCAL39="  désactivé par vous (sparky-stereo-skills link --source %s le réactive)"
+LOCAL40="  liées dans %s : %s"
+LOCAL41="  link --source NOM, unlink --source NOM   un seul ensemble de compétences ; après unlink --source, il ne revient pas aux connexions suivantes
+  sources [--json]   chaque ensemble de compétences, les dossiers où il est lié et chaque compétence laissée de côté, avec la raison"
+LOCAL42="%s : Codex a aussi sa propre compétence de ce nom ; Codex affiche les deux"
+LOCAL43="Ensemble de compétences inconnu : %s (sparky-stereo-skills sources les liste)"
+LOCAL44="Ignorée, ce n'est pas une ligne d'ensemble de compétences (\"<type> <chemin absolu>\") : %s"
