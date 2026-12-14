@@ -1,3 +1,14 @@
+coolercontrol (5.2.0-5) unstable; urgency=medium
+
+  * Close a connection handed to a local program when its grant ends (its
+    15 minutes, /logout, or a password change that clears the grants): the
+    service finishes the answer it is writing, then closes it, so its place
+    among the sixteen is given back. Before, a connection kept its place
+    until the program closed it, and sixteen whose grants had ended made
+    the next Connect answer busy.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 14 Dec 2026 11:15:00 +0000
+
 coolercontrol (5.2.0-4) unstable; urgency=medium
 
   * Hand local programs a connection to the service bound to the active

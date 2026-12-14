@@ -1,0 +1,220 @@
+Description: Close a handed connection when its grant ends (its lifetime, /logout, clear()), so its place among the sixteen is given back
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Origin: vendor
+---
+diff --git a/coolercontrold/daemon/src/api/local.rs b/coolercontrold/daemon/src/api/local.rs
+index 1b81379..20abe95 100644
+--- a/coolercontrold/daemon/src/api/local.rs
++++ b/coolercontrold/daemon/src/api/local.rs
+@@ -37,6 +37,12 @@ static GRANTS: Mutex<Vec<Grant>> = Mutex::new(Vec::new());
+ /// Raised by every `clear()`, so connections opened before it lose their grant with the tickets.
+ static GENERATION: AtomicU64 = AtomicU64::new(0);
+ static OPEN: AtomicUsize = AtomicUsize::new(0);
++/// Tells the served connections that `clear()` ended every grant.
++static CLEARED: OnceLock<tokio::sync::watch::Sender<u64>> = OnceLock::new();
++
++fn cleared() -> &'static tokio::sync::watch::Sender<u64> {
++    CLEARED.get_or_init(|| tokio::sync::watch::channel(0).0)
++}
+ 
+ #[derive(Clone)]
+ pub struct Cooling;
+@@ -56,6 +62,8 @@ struct Grant {
+ pub struct Connection {
+     expires: Arc<Mutex<Instant>>,
+     generation: u64,
++    /// Wakes the connection's task when `/logout` ends the grant.
++    ended: Arc<tokio::sync::Notify>,
+ }
+ 
+ impl Connection {
+@@ -66,6 +74,20 @@ impl Connection {
+ 
+     fn end(&self) {
+         *self.expires.lock().unwrap() = Instant::now();
++        self.ended.notify_one();
++    }
++
++    /// Resolves once the grant has ended: its lifetime, `/logout` or `clear()`.
++    async fn over(&self) {
++        let mut cleared = cleared().subscribe();
++        while self.live() {
++            let deadline = tokio::time::Instant::from_std(*self.expires.lock().unwrap());
++            tokio::select! {
++                () = tokio::time::sleep_until(deadline) => {}
++                () = self.ended.notified() => {}
++                _ = cleared.changed() => {}
++            }
++        }
+     }
+ }
+ 
+@@ -93,7 +115,8 @@ impl Drop for Slot {
+ 
+ pub fn clear() {
+     GRANTS.lock().unwrap().clear();
+-    GENERATION.fetch_add(1, Ordering::SeqCst);
++    let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
++    cleared().send_replace(generation);
+ }
+ 
+ pub async fn clear_web() {
+@@ -174,6 +197,7 @@ async fn admit(
+         let grant = Connection {
+             expires: Arc::new(Mutex::new(Instant::now() + GRANT_LIFETIME)),
+             generation: GENERATION.load(Ordering::SeqCst),
++            ended: Arc::default(),
+         };
+         stream.write_all(CONNECTED).await?;
+         return Ok(Some((stream, grant, slot)));
+@@ -243,7 +267,9 @@ async fn issue(
+     Ok(())
+ }
+ 
+-/// HTTP/1.1 on the connection the helper handed to a local program, under its grant.
++/// HTTP/1.1 on the connection the helper handed to a local program, under its grant. When the
++/// grant ends the connection reads no further request, finishes the answer it is writing and
++/// closes, so its place among the `CONNECTIONS` is given back; the program connects again.
+ async fn serve<S>(
+     stream: UnixStream,
+     grant: Connection,
+@@ -258,6 +284,7 @@ async fn serve<S>(
+     S::Future: Send + 'static,
+ {
+     let _slot = slot;
++    let granted = grant.clone();
+     let service = tower::util::MapRequest::new(service, move |mut request: super::HyperRequest| {
+         // The connection is the credential: nothing sent on it may claim another one.
+         let headers = request.headers_mut();
+@@ -265,7 +292,7 @@ async fn serve<S>(
+         headers.remove(axum::http::header::COOKIE);
+         headers.remove(HEADER);
+         let extensions = request.extensions_mut();
+-        extensions.insert(grant.clone());
++        extensions.insert(granted.clone());
+         extensions.insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 0))));
+         extensions.insert(Protocol::Http);
+         request
+@@ -277,9 +304,17 @@ async fn serve<S>(
+         hyper_util::rt::TokioIo::new(stream),
+         hyper_util::service::TowerToHyperService::new(service),
+     );
++    tokio::pin!(connection);
++    tokio::select! {
++        () = stop.cancelled() => return,
++        _ = connection.as_mut() => return,
++        () = grant.over() => {}
++    }
++    // hyper closes an idle connection at once, and one in the middle of an answer after it.
++    connection.as_mut().graceful_shutdown();
+     tokio::select! {
+         () = stop.cancelled() => {}
+-        _ = connection => {}
++        _ = tokio::time::timeout(Duration::from_secs(10), connection) => {}
+     }
+ }
+ 
+@@ -572,6 +607,7 @@ async fn a_handed_connection_is_cooling_only_and_ends_with_its_grant() {
+     let grant = || Connection {
+         expires: Arc::new(Mutex::new(Instant::now() + Duration::from_secs(60))),
+         generation: GENERATION.load(Ordering::SeqCst),
++        ended: Arc::default(),
+     };
+     let status = |grant: &Connection, method: &str, path: &str| {
+         let request = Request::builder()
+@@ -598,6 +634,94 @@ async fn a_handed_connection_is_cooling_only_and_ends_with_its_grant() {
+     assert_eq!(status(&second, "GET", "/devices").await.status().as_u16(), 401);
+ }
+ 
++/// A handed connection closes when its grant ends (its lifetime, `/logout`, `clear()`), so its
++/// place among the `CONNECTIONS` is given back; a live grant keeps it open.
++#[tokio::test]
++#[cfg_attr(test, serial_test::serial(local_grants))]
++async fn a_connection_closes_when_its_grant_ends() {
++    use axum::{
++        Router,
++        middleware::from_fn,
++        routing::{get, post},
++    };
++    let app = Router::new()
++        .route("/devices", get(|| async {}))
++        .route("/logout", post(|| async {}))
++        .layer(from_fn(super::auth::session_auth_middleware))
++        .layer(tower_sessions::SessionManagerLayer::new(
++            MemorySessionStore::new(2),
++        ));
++    let service = super::from_hyper(app);
++    // One request and its whole answer; the status code.
++    async fn ask(client: &mut UnixStream, method: &str, path: &str) -> u16 {
++        let request = format!("{method} {path} HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n");
++        client.write_all(request.as_bytes()).await.unwrap();
++        let mut seen = Vec::new();
++        let mut byte = [0u8; 1];
++        while !seen.ends_with(b"\r\n\r\n") {
++            assert_eq!(client.read(&mut byte).await.unwrap(), 1, "closed in a reply");
++            seen.push(byte[0]);
++        }
++        let head = String::from_utf8_lossy(&seen).to_lowercase();
++        let length: usize = head
++            .lines()
++            .find_map(|l| l.strip_prefix("content-length:"))
++            .map_or(0, |n| n.trim().parse().unwrap());
++        let mut body = vec![0u8; length];
++        client.read_exact(&mut body).await.unwrap();
++        head[9..12].parse().unwrap()
++    }
++    // The client sees the end of the stream (the server closed it) within three seconds.
++    async fn closed(client: &mut UnixStream) -> bool {
++        let mut byte = [0u8; 1];
++        matches!(
++            tokio::time::timeout(Duration::from_secs(3), client.read(&mut byte)).await,
++            Ok(Ok(0))
++        )
++    }
++    let mut seen = Vec::new();
++    for case in ["lifetime", "logout", "clear", "live"] {
++        let lifetime = if case == "lifetime" { 300 } else { 60_000 };
++        let grant = Connection {
++            expires: Arc::new(Mutex::new(
++                Instant::now() + Duration::from_millis(lifetime),
++            )),
++            generation: GENERATION.load(Ordering::SeqCst),
++            ended: Arc::default(),
++        };
++        let (mut client, server) = UnixStream::pair().unwrap();
++        let slot = Slot::take().unwrap();
++        let stop = tokio_util::sync::CancellationToken::new();
++        let served = serve(server, grant, slot, service.clone(), stop.clone());
++        let talk = async {
++            assert_eq!(ask(&mut client, "GET", "/devices").await, 200, "{case}");
++            match case {
++                "logout" => assert_eq!(ask(&mut client, "POST", "/logout").await, 200),
++                "clear" => clear(),
++                _ => {}
++            }
++            let ended = closed(&mut client).await;
++            stop.cancel();
++            ended
++        };
++        let (ended, ()) = tokio::time::timeout(Duration::from_secs(10), async {
++            tokio::join!(talk, served)
++        })
++        .await
++        .expect(case);
++        seen.push(format!("{case}: closed {ended}, slots taken {}", OPEN.load(Ordering::SeqCst)));
++    }
++    assert_eq!(
++        seen,
++        [
++            "lifetime: closed true, slots taken 0",
++            "logout: closed true, slots taken 0",
++            "clear: closed true, slots taken 0",
++            "live: closed false, slots taken 0",
++        ]
++    );
++}
++
+ #[test]
+ #[cfg_attr(test, serial_test::serial(local_grants))]
+ fn connections_are_capped() {
