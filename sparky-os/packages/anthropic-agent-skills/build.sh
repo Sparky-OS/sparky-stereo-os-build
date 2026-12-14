@@ -1,0 +1,66 @@
+#!/bin/bash
+# Created by Daniel Ramos (Capitain Jack) 2026/12/14
+# Copyright 2026 under the GNU GPL3 License
+# Builds anthropic-agent-skills (queue row 808): Anthropic's public Agent Skills (https://github.com/anthropics/skills) at the
+# commit debian/pin names, unchanged, after the licence table in debian/skills.tsv.
+# Step 1, with the network: the repository is cloned over HTTPS, the commit and its tree are checked against the pin (any
+# other is refused), and the original tarball is the commit's own `git archive` (a complete source closure).
+# Step 2, with no network: the source package (3.0 quilt: the tarball and this folder's debian/), the Lean Code preparation
+# (the skills are kept as authored, debian/sparky-lean-payload-preserve.json), dpkg-buildpackage, the build record, lintian.
+# Usage: OUT=dir [IMAGE=builder-image] ./build.sh
+# The image needs Debian's packaging tools (dpkg-dev, debhelper, devscripts), git, xz-utils, python3, python3-yaml, nodejs,
+# node-acorn, perl and gcc (the Lean Code gate), and lintian. Workstation paths come from sparky-os/config/build.conf.example.
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/../../repo/build-provenance.sh"
+OUT=${OUT:?Set OUT to the output directory}
+IMAGE=${IMAGE:-sparky-pkg-base:amd64}
+# shellcheck source=/dev/null
+. <(grep -E '^(URL|COMMIT|TREE|DATE)=' "$HERE/debian/pin")
+UPSTREAM=0.0~git$(date -u -d "$DATE" +%Y%m%d).${COMMIT:0:7}
+REVISION=$(dpkg-parsechangelog -l "$HERE/debian/changelog" -S Version)
+[ "${REVISION%-*}" = "$UPSTREAM" ] || { echo "debian/changelog names ${REVISION%-*}, the pin gives $UPSTREAM" >&2; exit 1; }
+VERSION=$REVISION+lc1
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+sparky_provenance_init "$IMAGE"
+CA=(-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro)
+
+docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 --user "$(id -u):$(id -g)" -e HOME=/tmp \
+	-e URL="$URL" -e COMMIT="$COMMIT" -e TREE="$TREE" -e UPSTREAM="$UPSTREAM" -v "$OUT":/out "${CA[@]}" "$IMAGE" bash -c '
+set -euo pipefail
+export GIT_SSL_CAINFO=/run/host-ca.crt GIT_TERMINAL_PROMPT=0
+cd /out && rm -rf fetch && mkdir fetch && cd fetch
+git -c core.hooksPath=/dev/null clone -q --no-checkout "$URL" up
+[ "$(git -C up rev-parse --verify "$COMMIT^{commit}")" = "$COMMIT" ] || { echo "the pinned commit is not in $URL" >&2; exit 1; }
+tree=$(git -C up rev-parse "$COMMIT^{tree}")
+[ "$tree" = "$TREE" ] || { echo "commit $COMMIT has tree $tree, the pin says $TREE: refused" >&2; exit 1; }
+echo "anthropics/skills $COMMIT, tree $tree (as pinned)"
+git -C up archive --format=tar --prefix="anthropic-agent-skills-$UPSTREAM/" "$COMMIT" | xz -T1 -6 >"../anthropic-agent-skills_$UPSTREAM.orig.tar.xz"
+cd .. && rm -rf fetch
+sha256sum "anthropic-agent-skills_$UPSTREAM.orig.tar.xz"
+'
+
+docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 --network none "${SPARKY_PROV_ARGS[@]}" \
+	-e HOST_UID="$(id -u)" -e UPSTREAM="$UPSTREAM" -e VERSION="$VERSION" -e DEBFULLNAME='Daniel Ramos (Capitain Jack)' \
+	-e DEBEMAIL=Capitain_Jack@yahoo.com -v "$OUT":/out -v "$HERE/debian":/debian-ours:ro -v "$HERE/../..":/toolkit:ro "$IMAGE" bash -c '
+set -euo pipefail
+export LC_ALL=C.UTF-8
+cd /out && rm -rf work && mkdir work && cd work
+cp ../anthropic-agent-skills_$UPSTREAM.orig.tar.xz .
+tar -xJf anthropic-agent-skills_$UPSTREAM.orig.tar.xz
+S=anthropic-agent-skills-$UPSTREAM
+cp -a /debian-ours "$S/debian"
+python3 "$S/debian/skills-check.py" check "$PWD/$S"
+PYTHONPATH=/toolkit python3 -m lean.debian_prepare "$S" "$VERSION" --toolkit /toolkit \
+	--preserve-source "skills/*" "Anthropic'"'"'s skills are data an AI partner reads whole: they stay as the pinned commit holds them"
+python3 /run/reproducible.py normalize "$SOURCE_DATE_EPOCH" "$S/debian"
+(cd "$S" && dpkg-buildpackage -us -uc -sa >../build.log 2>&1) || { tail -60 build.log; exit 1; }
+tail -6 build.log
+PYTHONPATH=/toolkit python3 -m lean.release check-debs ./*+lc1_all.deb
+lintian -I --pedantic ./*.changes >lintian.txt 2>&1 || true
+grep -E "^(E|W):" lintian.txt | head -40 || true
+rm -rf "$S"
+chown -R "$HOST_UID:$HOST_UID" /out
+ls -la /out/work
+'

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Paweł "pavroo" Pijanowski and Daniel Ramos (Capitain Jack) 2026/10/16
 # Copyright 2026 under the GNU GPL3 License
-# Last update 2026/11/07
+# Last update 2026/12/14
 # Checks sparky-stereo-skills as installed (or the one named by HELPER), in a throwaway home: what it links, what it
 # leaves alone, what it skips, how it follows an upgrade, what it removes, its archive, its languages and its refusal
 # to run as root. Run as an ordinary user inside a container; prints ok or FAIL per check and exits 1 on any FAIL.
@@ -22,6 +22,9 @@ says() { local out; out=$(env "$1" "$HELPER" status 2>&1); grep -q "$2" <<<"$out
 F=$T/skills
 cp -a "$SYSTEM" "$F"
 export SPARKY_STEREO_SKILLS=$F
+# no other skill set unless a check below adds one (an installed system may have some in /usr/share/agent-skills/paths.d)
+export AGENT_SKILLS_PATHS=$T/paths.d
+mkdir -p "$AGENT_SKILLS_PATHS"
 valid=$(for d in "$F"/*/; do head -n 1 "$d/SKILL.md" | grep -qx -- --- && echo x; done | wc -l)
 total=$(find "$F" -mindepth 1 -maxdepth 1 -type d | wc -l)
 real_packages=$(for d in "$F"/*/; do
@@ -120,6 +123,51 @@ check "a package installed for two architectures opens its gate" '[ -L "$HOME/.a
 check "a held package opens its gate" '[ -L "$HOME/.agents/skills/zz-held" ]'
 check "a package removed with its configuration kept does not" '[ ! -e "$HOME/.agents/skills/zz-config" ]'
 "$HELPER" unlink >/dev/null
+
+# A second skill set (queue row 808): another package names its folder in paths.d; at login it is linked with nothing asked
+# into the folders of the partner programs found, the person's own skill of a name wins in every folder, a skill the
+# person's Claude account synced keeps its name in ~/.claude/skills, unlink --source keeps it away, a removed set's links go
+A=$T/second
+mkdir -p "$A/zz-a" "$A/zz-b" "$A/zz-mine" "$A/zz-new" "$A/zz-bad"
+for s in zz-a zz-b zz-mine zz-new; do printf -- '---\nname: %s\ndescription: A skill of a second set.\n---\n\n# Second\n' "$s" >"$A/$s/SKILL.md"; done
+printf -- '---\nname: zz-other\ndescription: Its name is not its folder.\n---\n' >"$A/zz-bad/SKILL.md"
+printf '# a second set\nuser %s\n' "$A" >"$AGENT_SKILLS_PATHS/zz-second.conf"
+rm -f "$XDG_CONFIG_HOME/sparky-stereo-skills/state"
+mkdir -p "$HOME/.agents/skills/zz-mine" "$HOME/.claude/skills/synced/ZZ-B"
+echo 'my own zz-mine' >"$HOME/.agents/skills/zz-mine/SKILL.md"
+printf -- '---\nname: zz-b\ndescription: the account copy\n---\n' >"$HOME/.claude/skills/synced/ZZ-B/SKILL.md"
+"$HELPER" --first-login >/dev/null 2>&1
+check "login links a second set into the folders of the programs found, nothing asked" '[ -L "$HOME/.agents/skills/zz-a" ] && [ -L "$HOME/.claude/skills/zz-a" ] && [ -L "$HOME/.agents/skills/zz-new" ]'
+check "login links no edition skill without the person's yes" '[ ! -e "$HOME/.agents/skills/zz-dpkg" ] && [ -z "$(find "$HOME/.agents/skills" -maxdepth 1 -lname "$F/*")" ]'
+check "the person's own zz-mine in ~/.agents/skills keeps the name in every folder" '[ ! -L "$HOME/.agents/skills/zz-mine" ] && [ ! -e "$HOME/.claude/skills/zz-mine" ] && grep -qx "my own zz-mine" "$HOME/.agents/skills/zz-mine/SKILL.md"'
+check "a skill the Claude account synced (ZZ-B) keeps its name in Claude Code's folder" '[ ! -e "$HOME/.claude/skills/zz-b" ] && [ -L "$HOME/.agents/skills/zz-b" ]'
+check "a skill whose name is not its folder is not linked" '[ ! -e "$HOME/.agents/skills/zz-bad" ]'
+out=$("$HELPER" status 2>&1)
+check "status names the set, its folders and why zz-mine and zz-b are left out" 'grep -q "Skill set zz-second: 4 skills" <<<"$out" && grep -q "zz-mine: your own copy in ~/.agents/skills wins" <<<"$out" && grep -q "zz-b: your Claude account" <<<"$out" && grep -q "linked in ~/.claude/skills: 2" <<<"$out"'
+check "sources --json is one JSON object with both sets" '"$HELPER" sources --json | python3 -c "import json, sys; d = json.load(sys.stdin); n = [s[\"name\"] for s in d[\"sets\"]]; sys.exit(n != [\"sparky-stereo-skills\", \"zz-second\"])"'
+mkdir "$F/zz-a"; printf -- '---\nname: zz-a\ndescription: The edition has one of this name too.\n---\n' >"$F/zz-a/SKILL.md"
+out=$("$HELPER" link 2>&1)
+check "a name in both sets: the edition's comes first and the second is said" '[ "$(readlink "$HOME/.agents/skills/zz-a")" = "$F/zz-a" ] && grep -q "zz-a: already linked from sparky-stereo-skills" <<<"$out"'
+rm -rf "${F:?}/zz-a"
+"$HELPER" unlink --source zz-second >/dev/null
+check "unlink --source removes only that set's links" '[ ! -e "$HOME/.agents/skills/zz-b" ] && [ -n "$(find "$HOME/.agents/skills" -maxdepth 1 -lname "$F/*")" ]'
+"$HELPER" --first-login >/dev/null 2>&1
+check "and the set stays away at the next login" '[ -z "$(find "$HOME" -lname "$A/*")" ] && grep -q "^OFF=zz-second$" "$XDG_CONFIG_HOME/sparky-stereo-skills/state"'
+"$HELPER" link --source zz-second >/dev/null 2>&1
+check "link --source brings it back" '[ -L "$HOME/.agents/skills/zz-b" ] && ! grep -q "^OFF=zz-second$" "$XDG_CONFIG_HOME/sparky-stereo-skills/state"'
+"$HELPER" unlink --source zz-second claude >/dev/null
+"$HELPER" --first-login >/dev/null 2>&1
+check "a folder unlinked for one set stays without it at login, the others keep it" '[ -z "$(find "$HOME/.claude/skills" -lname "$A/*")" ] && [ -L "$HOME/.agents/skills/zz-a" ]'
+check "an unknown set is refused" '! "$HELPER" link --source zz-nothing >/dev/null 2>&1'
+printf 'user relative/path\n' >"$AGENT_SKILLS_PATHS/zz-broken.conf"
+out=$("$HELPER" status 2>&1)
+check "a paths.d line that is not a kind and an absolute path is said and ignored" 'grep -q "zz-broken.conf" <<<"$out" && ! grep -q "Skill set zz-broken" <<<"$out"'
+rm -f "$AGENT_SKILLS_PATHS/zz-broken.conf" "$AGENT_SKILLS_PATHS/zz-second.conf"
+"$HELPER" --first-login >/dev/null 2>&1
+check "when the package that named the set is removed, its links go at the next login" '[ -z "$(find "$HOME" -lname "$A/*")" ]'
+check "and the person's own skills are untouched" '[ -f "$HOME/.agents/skills/zz-mine/SKILL.md" ] && [ -f "$HOME/.claude/skills/synced/ZZ-B/SKILL.md" ] && [ -f "$HOME/.claude/skills/audio/SKILL.md" ]'
+"$HELPER" unlink >/dev/null
+rm -rf "${HOME:?}/.agents/skills/zz-mine" "${HOME:?}/.claude/skills/synced"
 
 check "Polish for pl_PL" 'says LANG=pl_PL.UTF-8 "Dowiązane:"'
 check "French for fr_CA (the bare language)" 'says LANG=fr_CA.UTF-8 "compétences liées sur"'

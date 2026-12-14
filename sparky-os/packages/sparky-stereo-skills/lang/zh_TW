@@ -52,3 +52,15 @@ LOCAL33="供助理與指令使用（find 與 context 由同一個引擎回答）
   serve   由助理啟動、透過 stdio 的 MCP 伺服器
   mcp register [ASSISTANT...] | unregister [ASSISTANT...] | status | commands [auto|assistant|ask]
             經你確認後將伺服器註冊到助理、移除它、檢視狀態，或選擇由誰核准指令"
+LOCAL34="%s：你自己在 %s 中的副本優先；未連結"
+LOCAL35="%s：在 Claude Code 中，你的 Claude 帳戶中的副本優先；未在 %s 中連結"
+LOCAL36="%s：已從 %s 連結；不重複連結"
+LOCAL37="%s：已將 %s 項技能連結到 %s"
+LOCAL38="技能集 %s：%s 項技能，位於 %s"
+LOCAL39="  已由你關閉（sparky-stereo-skills link --source %s 可重新開啟）"
+LOCAL40="  已連結到 %s：%s"
+LOCAL41="  link --source 名稱、unlink --source 名稱   只處理一個技能集；執行 unlink --source 後，日後登入時也不會再連結
+  sources [--json]   每個技能集、其連結所在的資料夾，以及每項未連結的技能及原因"
+LOCAL42="%s：Codex 也有一項同名的內建技能；Codex 會同時列出兩者"
+LOCAL43="不明的技能集：%s（sparky-stereo-skills sources 會列出它們）"
+LOCAL44="已忽略，這不是技能集行（\"<類型> <絕對路徑>\"）：%s"

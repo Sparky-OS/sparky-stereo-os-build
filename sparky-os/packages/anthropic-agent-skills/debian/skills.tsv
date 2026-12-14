@@ -1,0 +1,23 @@
+# The licence table of anthropics/skills at the pinned commit (debian/pin), one row per skill folder: name, decision,
+# licence as the skill's own files say it, the skill's git tree at the pin, and the reason.
+# A skill is shipped only with a free licence for the skill and for every part it bundles; any other row is "leave".
+# skills-check.py refuses a source whose skills/ holds a folder this table does not name, or a tree that differs.
+academy-guide	ship	Apache-2.0	baddb91c315ea384f9191615054ba8026eb57ba2	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; bundles nothing else
+algorithmic-art	ship	Apache-2.0	4aef6bcad51d058ec32b1acb9da436851863e56e	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; templates are Anthropic's; viewer.html loads p5.js 1.7.0 from cdnjs when opened in a browser (not bundled)
+brand-guidelines	ship	Apache-2.0	1dc8bd3584b80568edae7da16382363e24ecf0f0	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; bundles nothing else
+canvas-design	ship	Apache-2.0 and OFL-1.1	95095faaee2ea943e85a5d1d562fde06841e835e	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; 54 fonts of 29 families, each under the SIL Open Font License 1.1 by its own name table and, for 27 families, its own -OFL.txt
+claude-api	ship	Apache-2.0	41fcafed54f1ea1cc72340cfc119d0b25e3e2c95	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; examples and scripts are Anthropic's; its description is 1068 characters, over the format's 1024
+discernment-nudge	ship	Apache-2.0	290670f304c67cf36725d7612583cf203f7a4e50	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; bundles nothing else
+doc-coauthoring	leave	none stated	d9df960e61fe2bafe9183e37de6f9f6b73b74087	no LICENSE.txt and no license field in SKILL.md; the repository has no top-level licence
+docx	leave	Apache-2.0, bundled parts not stated	1ee48004300dcd1b30aa2aec2246c0b4f54c5f89	the skill is Apache-2.0 (commit 2c5958e, 2026-11-06), but it bundles 39 OOXML schemas (scripts/office/schemas: ISO/IEC 29500-4:2016, ECMA-376 4th edition, Microsoft Office extensions, a docx4j-derived mc.xsd) whose files and the repository's notices state no licence
+frontend-design	ship	Apache-2.0	d79e2a5bb4df4a386c2adcdd9ab8709bba28c3f6	LICENSE.txt: Apache License 2.0 terms without the appendix or a copyright line (holder: Anthropic, PBC, as the repository names itself); bundles nothing else
+internal-comms	ship	Apache-2.0	9869687dcf6deb6802ca88ac11e67b6f7278017a	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; examples are Anthropic's
+mcp-builder	ship	Apache-2.0	ea6e4d7bc108b44b3009129688049e23d801f0f3	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; references and scripts are Anthropic's
+pdf	ship	Apache-2.0	ff7f37394819e5fa311324f953e3c0053a12309d	LICENSE.txt: Apache License 2.0 with the appendix's copyright line unfilled (since commit 2c5958e, 2026-11-06; holder: Anthropic, PBC); scripts are Anthropic's; no schemas
+pptx	leave	Apache-2.0, bundled parts not stated	1c0176bffc8752e4c4a22eaa8e142a55cc178990	as docx: the same 39 OOXML schemas with no stated licence
+skill-creator	ship	Apache-2.0	3cf9a8db32597ba3e24b584a3d696f4e11c7d7b6	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC (no license field in SKILL.md); eval-viewer/viewer.html loads SheetJS 0.20.3 from cdn.sheetjs.com when opened (not bundled)
+slack-gif-creator	ship	Apache-2.0	c61d2f7bb6334b68a6936ad3f41ebfc7cb76fe2a	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; requirements.txt names pillow, imageio, imageio-ffmpeg and numpy, installed by the person's own tools, not bundled
+theme-factory	ship	Apache-2.0	e05534d132fb1b21f9917840874758e30f0a9b1a	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; theme-showcase.pdf (ReportLab, 2025-10-06) embeds subsets of DejaVu and GNU FreeFont, whose licences allow embedding in a document
+webapp-testing	ship	Apache-2.0	5ffb7dc66b9fd4c25c3e400a4c00da99a349b714	LICENSE.txt: Apache License 2.0, Copyright 2026 Anthropic, PBC; scripts are Anthropic's
+web-artifacts-builder	leave	Apache-2.0, bundled part not stated	821b94f16c123d5f12e4e72eda9f7a162e2698f6	the skill is Apache-2.0, but scripts/shadcn-components.tar.gz holds 46 shadcn/ui component files with no licence or notice in the archive or in the repository
+xlsx	leave	Apache-2.0, bundled parts not stated	aad9fca510bd437479fdd5f55cbd70247f7b5780	as docx: the same 39 OOXML schemas with no stated licence

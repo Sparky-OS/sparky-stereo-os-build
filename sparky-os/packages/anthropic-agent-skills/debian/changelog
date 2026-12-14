@@ -1,0 +1,12 @@
+anthropic-agent-skills (0.0~git20261204.c82f95b-1) unstable; urgency=medium
+
+  * Anthropic's Agent Skills (anthropics/skills) at commit c82f95b of
+    2026-12-04, unchanged: 14 of its 19 skills, after a licence table per
+    skill and per bundled part (debian/skills.tsv). Left out for a part that
+    states no licence: doc-coauthoring, docx, pptx, xlsx and
+    web-artifacts-builder.
+  * The skills reach each person's AI partner programs through
+    sparky-stereo-skills, which links them at login; the person's own skill
+    of the same name always wins (queue row 808).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Mon, 14 Dec 2026 14:00:00 +0000
