@@ -16,7 +16,11 @@ Depends: ${misc:Depends}, plasma-workspace (>= 4:6.1), plasma-desktoptheme,
  qml6-module-qtquick-layouts, qml6-module-qtquick-localstorage,
  qml6-module-org-kde-iconthemes, qml6-module-org-kde-kcmutils,
  qml6-module-org-kde-kirigami, qml6-module-org-kde-kquickcontrols,
- qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-plasma-workspace
+ qml6-module-org-kde-plasma-plasma5support, qml6-module-org-kde-plasma-workspace,
+ qml6-module-org-kde-marble (>= 4:26.04.0-2+stereo3d6)
 Description: Plasma widget for exploring internet radio on a globe
  RadioGlobe by rcspam displays stations on a globe that can be
  rotated and uses mpv and MPRIS for playback and controls.
+ .
+ This build also offers Marble, KDE's virtual globe, by day or by night,
+ in 3D on a 3D screen; the widget's own globe stays one click away.
