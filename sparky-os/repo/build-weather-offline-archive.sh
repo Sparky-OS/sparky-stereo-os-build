@@ -5,7 +5,7 @@
 # dependencies of the published predecessor's packages (PREVIOUS), then the link gate is run offline on those packages
 # and every package its solves chose that the archive lacks is fetched by the signed index's SHA-256, round after round,
 # until the gate passes with nothing missing. Env: IMAGE (the builder), CONTAINER_IDS (a file the containers' ids go to),
-# THREADS (default 4), ROUNDS (default 4). Queue row 769.
+# THREADS (default 4), ROUNDS (default 4), CONTAINER_NAME (the containers' name; a lane gives its own prefix). Queue row 769.
 set -euo pipefail
 archive=$(realpath -m "${1:?new archive directory}")
 previous=$(realpath "${2:?published predecessor binaries}")
@@ -17,7 +17,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 toolkit=$(cd "$here/.." && pwd)
 mkdir "$archive"
 work=$(mktemp -d "${archive}.gate.XXXXXX")
-name=weather-offline-archive-$$
+name=${CONTAINER_NAME:-weather-offline-archive-$$}
 cleanup() {
     local id
     if id=$(docker inspect --type container -f '{{.Id}}' "$name" 2>/dev/null); then
