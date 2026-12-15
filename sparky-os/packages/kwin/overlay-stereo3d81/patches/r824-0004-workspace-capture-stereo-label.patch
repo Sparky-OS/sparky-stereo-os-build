@@ -1,0 +1,53 @@
+Description: screenshot: a workspace capture of stereo content on 2D outputs is a pair, and says so
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS/kwin commit 3cdfdba27113e79d83e8df362a60fa83661c3d7b
+Forwarded: not-needed, edition stereo depth
+
+diff --git a/src/plugins/screenshot/screenshot.cpp b/src/plugins/screenshot/screenshot.cpp
+index 398ef88..6d3c01f 100644
+--- a/src/plugins/screenshot/screenshot.cpp
++++ b/src/plugins/screenshot/screenshot.cpp
+@@ -357,14 +357,20 @@ std::optional<QImage> ScreenShotManager::takeStereoScreenShotWorkspace(ScreenSho
+     QImage result(QSize(eyeSize.width() * 2, eyeSize.height()), QImage::Format_ARGB32_Premultiplied);
+     result.fill(Qt::transparent);
+     QPainter painter(&result);
++    // Beside a 3D output a 2D output shows one picture, the same in both eyes. With no 3D output at all, the pair is the
++    // stereo content's: an output whose picture holds two views gives each eye its own.
++    const bool stereoOutput = std::ranges::any_of(outputs, [](LogicalOutput *output) {
++        return output->hasStereoEyes();
++    });
+     for (LogicalOutput *output : outputs) {
+         const auto image = takeScreenShot(output, flags, pidToHide);
+         if (!image) {
+             return std::nullopt;
+         }
+-        const int sourceWidth = image->width() / (screenShotIsStereo(output) ? 2 : 1);
++        const bool twoViews = screenShotIsStereo(output);
++        const int sourceWidth = image->width() / (twoViews ? 2 : 1);
+         const QRectF leftSource(0, 0, sourceWidth, image->height());
+-        const QRectF rightSource(output->hasStereoEyes() ? sourceWidth : 0, 0, sourceWidth, image->height());
++        const QRectF rightSource(output->hasStereoEyes() || (!stereoOutput && twoViews) ? sourceWidth : 0, 0, sourceWidth, image->height());
+         const Rect section = output->geometry();
+         const QRect target(qRound((section.x() - geometry.x()) * scale), qRound((section.y() - geometry.y()) * scale),
+                            qRound(section.width() * scale), qRound(section.height() * scale));
+diff --git a/src/plugins/screenshot/screenshotdbusinterface2.cpp b/src/plugins/screenshot/screenshotdbusinterface2.cpp
+index b3fa386..70fce41 100644
+--- a/src/plugins/screenshot/screenshotdbusinterface2.cpp
++++ b/src/plugins/screenshot/screenshotdbusinterface2.cpp
+@@ -465,10 +465,14 @@ void ScreenShotDBusInterface2::takeScreenShotWorkspace(ScreenShotFlags flags,
+     const bool stereoOutput = std::ranges::any_of(workspace()->outputs(), [](LogicalOutput *output) {
+         return output->hasStereoEyes();
+     });
+-    const auto result = stereoOutput ? m_effect->takeStereoScreenShotWorkspace(flags, pid) : m_effect->takeScreenShotWorkspace(flags, pid);
++    // whether the picture holds two eyes, as the other captures say it: a 3D output, or stereo content shown on a 2D one
++    const bool stereo = stereoOutput || std::ranges::any_of(workspace()->outputs(), [](LogicalOutput *output) {
++        return screenShotIsStereo(output);
++    });
++    const auto result = stereo ? m_effect->takeStereoScreenShotWorkspace(flags, pid) : m_effect->takeScreenShotWorkspace(flags, pid);
+     if (result) {
+         sink->flush(*result, QVariantMap{
+-                                 {QStringLiteral("stereo"), stereoOutput},
++                                 {QStringLiteral("stereo"), stereo},
+                                  {QStringLiteral("stereoOutput"), stereoOutput},
+                              });
+     } else {
