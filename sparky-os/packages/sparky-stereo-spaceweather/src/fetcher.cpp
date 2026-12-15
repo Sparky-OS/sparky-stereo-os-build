@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+// sparky-stereo-spaceweather: run by its user timer; fetches NOAA SWPC's global aurora forecast and the Sun's X-ray class
+// when they are due and writes the cache the weather widgets and the Weather Icons page read. No request carries a place.
+#include "core.h"
+
+#include <KLocalizedString>
+
+#include <QCommandLineParser>
+#include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusReply>
+#include <QDBusVariant>
+#include <QEventLoop>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QLocale>
+#include <QNetworkAccessManager>
+#include <QNetworkProxyFactory>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QRegularExpression>
+#include <QThread>
+#include <QTimeZone>
+
+#include <cstdio>
+
+using namespace SpaceWeather;
+using namespace Qt::StringLiterals;
+
+namespace
+{
+constexpr int tickSeconds = 5 * 60; // the timer's period: the first retry and the next look at the connection
+constexpr int floorSeconds = 60; // NOAA: "limit the number of retries to 1 minute intervals"
+constexpr qint64 largestAnswer = 16 * 1024 * 1024;
+
+void say(const QString &line)
+{
+    std::fprintf(stdout, "%s\n", qPrintable(line));
+    std::fflush(stdout);
+}
+
+struct Connection {
+    bool known = false; // NetworkManager answered on the system bus
+    bool metered = false;
+    bool offline = false;
+};
+
+// NetworkManager's own words: Metered 1 yes and 3 guess-yes are metered (as Qt and GLib read them); State below 50
+// (CONNECTED_LOCAL) or Connectivity 1 (NONE) is no network
+Connection readConnection()
+{
+    Connection connection;
+    auto bus = QDBusConnection::systemBus();
+    if (!bus.isConnected()) {
+        return connection;
+    }
+    auto message = QDBusMessage::createMethodCall(u"org.freedesktop.NetworkManager"_s, u"/org/freedesktop/NetworkManager"_s,
+                                                  u"org.freedesktop.DBus.Properties"_s, u"GetAll"_s);
+    message << u"org.freedesktop.NetworkManager"_s;
+    const QDBusReply<QVariantMap> reply = bus.call(message, QDBus::Block, 3000);
+    if (!reply.isValid()) {
+        return connection;
+    }
+    const auto properties = reply.value();
+    connection.known = true;
+    const uint metered = properties.value(u"Metered"_s).toUInt();
+    connection.metered = metered == 1 || metered == 3;
+    const uint state = properties.value(u"State"_s).toUInt();
+    const uint connectivity = properties.value(u"Connectivity"_s).toUInt();
+    connection.offline = (state > 0 && state < 50) || connectivity == 1;
+    return connection;
+}
+
+struct Answer {
+    int status = 0;
+    QNetworkReply::NetworkError error = QNetworkReply::NoError;
+    QString errorString;
+    QByteArray body;
+    QByteArray etag;
+    QByteArray lastModified;
+};
+
+Answer get(QNetworkAccessManager &manager, const QUrl &url, const QByteArray &etag, const QByteArray &lastModified)
+{
+    QNetworkRequest request(url);
+    request.setHeader(QNetworkRequest::UserAgentHeader, QByteArray("sparky-stereo-spaceweather/" SPACEWEATHER_VERSION));
+    // Qt would otherwise send the session's languages; the answer is the same for everyone
+    request.setRawHeader("Accept-Language", "*");
+    if (!etag.isEmpty()) {
+        request.setRawHeader("If-None-Match", etag);
+    }
+    if (!lastModified.isEmpty()) {
+        request.setRawHeader("If-Modified-Since", lastModified);
+    }
+    request.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
+    request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
+    request.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
+    request.setTransferTimeout(30 * 1000);
+    auto *reply = manager.get(request);
+    QObject::connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 received, qint64) {
+        if (received > largestAnswer) {
+            reply->abort();
+        }
+    });
+    QEventLoop loop;
+    QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    loop.exec();
+    Answer answer;
+    answer.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    answer.error = reply->error();
+    answer.errorString = reply->errorString();
+    answer.body = reply->readAll();
+    answer.etag = reply->rawHeader("ETag");
+    answer.lastModified = reply->rawHeader("Last-Modified");
+    reply->deleteLater();
+    return answer;
+}
+
+// The reason of a failed answer, as the page says it: result and detail
+QPair<QString, QString> failureOf(const Answer &answer)
+{
+    if (answer.status >= 400) {
+        return {answer.status == 404 ? u"notFound"_s : u"httpError"_s, QString::number(answer.status)};
+    }
+    switch (answer.error) {
+    case QNetworkReply::HostNotFoundError:
+    case QNetworkReply::TemporaryNetworkFailureError:
+    case QNetworkReply::NetworkSessionFailedError:
+        return {u"offline"_s, answer.errorString};
+    case QNetworkReply::OperationCanceledError:
+    case QNetworkReply::TimeoutError:
+        return {u"notAnswering"_s, u"timeout"_s};
+    default:
+        return {u"notAnswering"_s, answer.errorString};
+    }
+}
+
+bool noticeShown(const QString &name)
+{
+    QFile file(noticesPath());
+    return file.open(QIODevice::ReadOnly) && file.readAll().split('\n').contains(name.toUtf8());
+}
+
+void markNotice(const QString &name)
+{
+    QFile file(noticesPath());
+    QByteArray bytes;
+    if (file.open(QIODevice::ReadOnly)) {
+        bytes = file.readAll();
+        file.close();
+    }
+    bytes += name.toUtf8() + '\n';
+    QString error;
+    if (!writeFileAtomically(noticesPath(), bytes, &error)) {
+        say(u"notice not recorded: "_s + error);
+    }
+}
+
+// Said once per account: the downloads are held on a metered connection
+void notifyHeld(const QJsonObject &state)
+{
+    const auto fetched = fromIsoUtc(state.value("grid"_L1).toObject().value("fetched"_L1).toString());
+    const QString body = fetched.isValid()
+        ? i18nd("sparky-stereo-spaceweather",
+                "Space weather updates are paused on this metered connection. The last data, from %1, is kept. "
+                "They start again by themselves when the connection is not metered.",
+                QLocale().toString(fetched.toLocalTime(), QLocale::ShortFormat))
+        : i18nd("sparky-stereo-spaceweather",
+                "Space weather updates are paused on this metered connection. Nothing has been downloaded yet. "
+                "They start by themselves when the connection is not metered.");
+    auto message = QDBusMessage::createMethodCall(u"org.freedesktop.Notifications"_s, u"/org/freedesktop/Notifications"_s,
+                                                  u"org.freedesktop.Notifications"_s, u"Notify"_s);
+    message << i18nd("sparky-stereo-spaceweather", "Space weather") << uint(0) << u"weather-clear-night"_s
+            << i18nd("sparky-stereo-spaceweather", "Space weather paused") << body << QStringList() << QVariantMap() << int(-1);
+    const auto reply = QDBusConnection::sessionBus().call(message, QDBus::Block, 3000);
+    if (reply.type() == QDBusMessage::ErrorMessage) {
+        say(u"the metered notice could not be shown: "_s + reply.errorMessage());
+        return;
+    }
+    markNotice(u"metered"_s);
+    say(u"said once: held on a metered connection"_s);
+}
+}
+
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+    app.setApplicationName(u"sparky-stereo-spaceweather"_s);
+    app.setApplicationVersion(QStringLiteral(SPACEWEATHER_VERSION));
+    KLocalizedString::setApplicationDomain("sparky-stereo-spaceweather");
+    QCommandLineParser parser;
+    parser.setApplicationDescription(u"Fetch NOAA's global aurora forecast for the weather widgets, when it is due."_s);
+    parser.addHelpOption();
+    parser.addVersionOption();
+    const QCommandLineOption now(u"now"_s, u"Update now, as the Weather Icons page's button asks."_s);
+    parser.addOption(now);
+    parser.process(app);
+
+    const auto settings = readSettings();
+    const bool requested = parser.isSet(now) || QFile::exists(requestPath());
+    QFile::remove(requestPath());
+    if (!settings.enabled) {
+        if (requested) {
+            say(u"space weather is off: nothing fetched"_s);
+        }
+        return 0;
+    }
+
+    auto state = readState();
+    const auto previousAttempt = state.value("attempt"_L1).toObject();
+    auto current = QDateTime::currentDateTimeUtc();
+    const auto next = fromIsoUtc(state.value("next"_L1).toString());
+    if (!requested && (settings.refresh == Refresh::Manual || (next.isValid() && current < next))) {
+        return 0;
+    }
+    const auto lastRequest = fromIsoUtc(state.value("lastRequest"_L1).toString());
+    if (lastRequest.isValid() && lastRequest.secsTo(current) < floorSeconds) {
+        if (!requested) {
+            return 0;
+        }
+        const auto wait = floorSeconds - std::max<qint64>(0, lastRequest.secsTo(current));
+        say(u"asked less than a minute after the last request: waiting %1 s"_s.arg(wait));
+        QThread::sleep(std::chrono::seconds(wait));
+        current = QDateTime::currentDateTimeUtc();
+    }
+
+    const auto record = [&](const QString &result, const QString &detail) {
+        QJsonObject attempt{{"time"_L1, isoUtc(current)}, {"result"_L1, result}, {"detail"_L1, detail}};
+        state.insert("attempt"_L1, attempt);
+        state.insert("version"_L1, 1);
+        QString error;
+        if (!writeState(state, &error)) {
+            say(u"the state could not be written: "_s + error);
+            return false;
+        }
+        return true;
+    };
+
+    const auto connection = readConnection();
+    if (connection.known && connection.metered && !settings.metered) {
+        // Held: nothing is asked; the next tick looks at the connection again, so it starts again by itself
+        if (previousAttempt.value("result"_L1).toString() != "held"_L1 || requested) {
+            say(u"held: the connection is metered; nothing fetched"_s);
+            record(u"held"_s, QString());
+        }
+        if (!noticeShown(u"metered"_s)) {
+            notifyHeld(state);
+        }
+        return 0;
+    }
+    if (connection.known && connection.offline) {
+        if (previousAttempt.value("result"_L1).toString() != "offline"_L1 || requested) {
+            say(u"no network: nothing fetched"_s);
+            record(u"offline"_s, u"NetworkManager"_s);
+        }
+        return 0;
+    }
+
+    QNetworkProxyFactory::setUseSystemConfiguration(true);
+    QNetworkAccessManager manager;
+    manager.setAutoDeleteReplies(false);
+    auto grid = state.value("grid"_L1).toObject();
+    state.insert("lastRequest"_L1, isoUtc(current));
+    const auto answer = get(manager, QUrl(QString::fromLatin1(AuroraAddress)), grid.value("etag"_L1).toString().toLatin1(),
+                            grid.value("lastModified"_L1).toString().toLatin1());
+    QString result;
+    QString detail;
+    if (answer.error == QNetworkReply::NoError && answer.status == 304) {
+        result = u"notModified"_s;
+        grid.insert("checked"_L1, isoUtc(current));
+    } else if (answer.error == QNetworkReply::NoError && answer.status == 200) {
+        QString error;
+        const auto parsed = parseOvation(answer.body, &error);
+        if (!parsed.isValid()) {
+            result = u"badData"_s;
+            detail = error;
+        } else if (!writeCachedGrid(parsed, &error)) {
+            result = u"cacheError"_s;
+            detail = error;
+        } else {
+            result = u"ok"_s;
+            grid = QJsonObject{{"observation"_L1, isoUtc(parsed.observation)}, {"forecast"_L1, isoUtc(parsed.forecast)},
+                               {"fetched"_L1, isoUtc(current)}, {"checked"_L1, isoUtc(current)},
+                               {"etag"_L1, QString::fromLatin1(answer.etag)}, {"lastModified"_L1, QString::fromLatin1(answer.lastModified)},
+                               {"bytes"_L1, answer.body.size()}};
+        }
+    } else {
+        std::tie(result, detail) = failureOf(answer);
+    }
+    state.insert("grid"_L1, grid);
+
+    if (result == "ok"_L1 || result == "notModified"_L1) {
+        auto flare = state.value("flare"_L1).toObject();
+        const auto flareAnswer = get(manager, QUrl(QString::fromLatin1(FlareAddress)), flare.value("etag"_L1).toString().toLatin1(),
+                                     flare.value("lastModified"_L1).toString().toLatin1());
+        if (flareAnswer.error == QNetworkReply::NoError && flareAnswer.status == 200) {
+            const auto first = QJsonDocument::fromJson(flareAnswer.body).array().first().toObject();
+            const auto cls = first.value("current_class"_L1).toString();
+            const auto time = fromIsoUtc(first.value("time_tag"_L1).toString());
+            static const QRegularExpression valid(u"^[ABCMX][0-9]+(\\.[0-9])?$"_s);
+            if (valid.match(cls).hasMatch() && time.isValid()) {
+                flare = QJsonObject{{"class"_L1, cls}, {"time"_L1, isoUtc(time)}, {"fetched"_L1, isoUtc(current)},
+                                    {"etag"_L1, QString::fromLatin1(flareAnswer.etag)},
+                                    {"lastModified"_L1, QString::fromLatin1(flareAnswer.lastModified)}};
+            } else {
+                say(u"the X-ray class could not be read"_s);
+            }
+        } else if (!(flareAnswer.error == QNetworkReply::NoError && flareAnswer.status == 304)) {
+            say(u"the X-ray class was not fetched: "_s + failureOf(flareAnswer).first + u' ' + failureOf(flareAnswer).second);
+        }
+        state.insert("flare"_L1, flare);
+    }
+
+    const bool failed = !(result == "ok"_L1 || result == "notModified"_L1);
+    int failures = failed ? state.value("failures"_L1).toInt() + 1 : 0;
+    state.insert("failures"_L1, failures);
+    if (settings.refresh != Refresh::Manual) {
+        const int interval = settings.intervalSeconds();
+        // A retry spacing that doubles from five minutes, never longer than the chosen refresh
+        const int delay = failed ? std::min<qint64>(qint64(tickSeconds) << std::min(failures - 1, 10), interval) : interval;
+        state.insert("next"_L1, isoUtc(current.addSecs(delay)));
+    } else {
+        state.remove("next"_L1);
+    }
+    say(u"aurora forecast: %1 %2 (HTTP %3, %4 bytes)"_s.arg(result, detail).arg(answer.status).arg(answer.body.size()));
+    return record(result, detail) ? 0 : 1;
+}

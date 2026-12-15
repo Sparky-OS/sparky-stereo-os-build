@@ -1,0 +1,8 @@
+[Unit]
+Description=Space weather for the weather icons: NOAA's aurora forecast, when it is due
+Documentation=file:///usr/share/doc/sparky-stereo-spaceweather/README.md
+
+[Service]
+Type=oneshot
+ExecStart=@KDE_INSTALL_FULL_LIBEXECDIR@/sparky-stereo-spaceweather
+NoNewPrivileges=yes
