@@ -52,7 +52,7 @@ index a15114e..5f87e34 100644
              if (!!root.lastObservation?.conditionIcon && root.lastObservation.conditionIcon !== Util.unknownWeatherIcon) {
                  return root.lastObservation.conditionIcon;
 diff --git a/applets/weather/qml/main.qml b/applets/weather/qml/main.qml
-index 415f177..5879517 100644
+index 415f177..256b2e8 100644
 --- a/applets/weather/qml/main.qml
 +++ b/applets/weather/qml/main.qml
 @@ -9,6 +9,7 @@ import QtQuick
@@ -78,16 +78,17 @@ index 415f177..5879517 100644
      AutomaticLocation {
          id: locator
          provider: root.locationProvider
-@@ -129,7 +138,7 @@ PlasmoidItem {
+@@ -129,7 +138,8 @@ PlasmoidItem {
          } else if (status === ForecastControl.NeedsConfiguration) {
              iconName = "weather-clouds-symbolic";
          } else if (!!forecastControl.forecast?.lastObservation?.conditionIcon && forecastControl.forecast?.lastObservation?.conditionIcon !== Util.unknownWeatherIcon) {
 -            iconName = forecastControl.forecast.lastObservation.conditionIcon || "";
-+            iconName = spaceWeather.iconFor(forecastControl.forecast.lastObservation.conditionIcon || "");
++            // a binding on the lookup's properties, so the icon follows when the aurora comes or goes
++            iconName = spaceWeather.aurora ? spaceWeather.iconName : (forecastControl.forecast.lastObservation.conditionIcon || "");
          } else if (!!forecastControl.forecast?.futureDays && forecastControl.forecast.futureDays.daysNumber > 0) {
              iconName = forecastControl.forecast?.futureDays.firstDayIcon || "";
          }
-@@ -209,6 +218,10 @@ PlasmoidItem {
+@@ -209,6 +219,10 @@ PlasmoidItem {
              tooltips.push(i18n("Humidity: %1", humidity));
          }
  
@@ -98,7 +99,7 @@ index 415f177..5879517 100644
          return tooltips.join("\n");
      }
  
-@@ -240,5 +253,6 @@ PlasmoidItem {
+@@ -240,5 +254,6 @@ PlasmoidItem {
          warnings: forecastControl.forecast?.warnings
          lastObservation: forecastControl.forecast?.lastObservation
          metaData: forecastControl.forecast?.metaData
