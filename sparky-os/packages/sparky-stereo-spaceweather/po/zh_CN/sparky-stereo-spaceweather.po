@@ -1,0 +1,74 @@
+msgid ""
+msgstr "Project-Id-Version: sparky-stereo-spaceweather 0.1.0\nLanguage: zh_CN\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n"
+
+msgid "Space weather"
+msgstr "空间天气"
+
+msgid "Space weather paused"
+msgstr "空间天气已暂停"
+
+msgid "Space weather updates are paused on this metered connection. The last data, from %1, is kept. They start again by themselves when the connection is not metered."
+msgstr "在此按流量计费的连接上，空间天气更新已暂停。保留 %1 的最新数据。连接不再按流量计费时会自动恢复。"
+
+msgid "Space weather updates are paused on this metered connection. Nothing has been downloaded yet. They start by themselves when the connection is not metered."
+msgstr "在此按流量计费的连接上，空间天气更新已暂停。尚未下载任何内容。连接不再按流量计费时会自动开始。"
+
+msgid "Aurora likely over this place around %1 (NOAA's aurora forecast: %2 %)."
+msgstr "约 %1 时此地可能出现极光（NOAA 极光预报：%2 %）。"
+
+msgid "The Sun's X-ray class at %1: %2 (NOAA)."
+msgstr "%1 时太阳的 X 射线等级：%2（NOAA）。"
+
+msgid "Space weather is off: nothing is downloaded."
+msgstr "空间天气已关闭：不下载任何内容。"
+
+msgid "Not downloaded yet. It is downloaded only when you press Update now."
+msgstr "尚未下载。仅在您按下“立即更新”时下载。"
+
+msgid "Not downloaded yet."
+msgstr "尚未下载。"
+
+msgid "Updated %1. It is updated only when you press Update now."
+msgstr "已于 %1 更新。仅在您按下“立即更新”时更新。"
+
+msgid "Updated %1, next within five minutes."
+msgstr "已于 %1 更新，下次在五分钟内。"
+
+msgid "Updated %1, next about %2."
+msgstr "已于 %1 更新，下次约在 %2。"
+
+msgid "Paused: this connection is metered. It starts again by itself when the connection is not metered."
+msgstr "已暂停：此连接按流量计费。连接不再按流量计费时会自动恢复。"
+
+msgid "No network: nothing could be downloaded."
+msgstr "没有网络：无法下载任何内容。"
+
+msgid "NOAA's Space Weather Prediction Center did not answer in time."
+msgstr "NOAA 的 Space Weather Prediction Center 未及时响应。"
+
+msgid "NOAA's Space Weather Prediction Center did not answer (%1)."
+msgstr "NOAA 的 Space Weather Prediction Center 未响应（%1）。"
+
+msgid "NOAA's server did not find the aurora forecast (HTTP 404)."
+msgstr "NOAA 的服务器未找到极光预报（HTTP 404）。"
+
+msgid "NOAA's server answered with an error (HTTP %1)."
+msgstr "NOAA 的服务器返回了错误（HTTP %1）。"
+
+msgid "NOAA's aurora forecast could not be read."
+msgstr "无法读取 NOAA 的极光预报。"
+
+msgid "The aurora forecast could not be saved: %1"
+msgstr "无法保存极光预报：%1"
+
+msgid "The last forecast, for %1, is kept."
+msgstr "保留 %1 的最新预报。"
+
+msgid "The aurora forecast was for %1, which has passed: no aurora is shown until a newer one is downloaded."
+msgstr "极光预报针对的是 %1，该时间已过：在下载更新的预报之前不显示极光。"
+
+msgid "The aurora icon is part of the Vector, Photoreal and Sparky Stereo Real Weather looks: with this look no aurora is shown."
+msgstr "极光图标属于矢量、照片级和 Sparky Stereo Real Weather 外观：使用此外观时不显示极光。"
+
+msgid "The update could not be started: %1"
+msgstr "无法开始更新：%1"

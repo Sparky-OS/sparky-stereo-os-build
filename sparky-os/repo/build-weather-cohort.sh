@@ -19,7 +19,7 @@ test -z "$(git -C "$tree" status --porcelain -- sparky-os tools/https-only-apt.s
     exit 1
 }
 case "$component" in
-    stereo-layer|kf6-kiconthemes|kf6-kirigami|plasma-runners-addons|sparky-stereo-weather-icons|sparky-stereo-hardware|sparky-stereo-weather-settings|stereo-advanced-weather-widget) ;;
+    stereo-layer|kf6-kiconthemes|kf6-kirigami|plasma-runners-addons|sparky-stereo-weather-icons|sparky-stereo-hardware|sparky-stereo-weather-settings|stereo-advanced-weather-widget|sparky-stereo-spaceweather) ;;
     *) exit 64 ;;
 esac
 [[ "$threads" =~ ^[1-4]$ ]]

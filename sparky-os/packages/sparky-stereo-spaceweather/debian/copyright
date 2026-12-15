@@ -1,0 +1,29 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Sparky Stereo Space Weather
+Source: https://github.com/Sparky-OS/sparky-stereo-os-build
+
+Files: *
+Copyright: 2026 Daniel Campos Ramos
+License: GPL-3.0-or-later
+
+Files: tests/fixtures/*
+Copyright: none (United States government work)
+License: public-domain
+ NOAA Space Weather Prediction Center answers fetched on 2026-12-15 (the aurora
+ forecast at 02:34 UTC, the X-ray flare file at 02:35 UTC, a 404 page at 02:42 UTC)
+ by the study of queue row 857, unchanged. The National Weather Service's
+ disclaimer, which SWPC's pages link to: "The information on National Weather
+ Service (NWS) Web pages are in the public domain, unless specifically noted
+ otherwise" (https://www.weather.gov/disclaimer). The aurora forecast is based on
+ the OVATION Prime model developed by P. Newell at the Johns Hopkins University
+ Applied Physics Laboratory; its real-time version was developed by NOAA NCEI
+ (Machol and Redmon) and implemented by SWPC (Viereck).
+
+Files: tests/service/fake-nm.py
+Copyright: 2026 Daniel Campos Ramos
+License: GPL-3.0-or-later
+Comment: After the proof rig's scripts/google-standin/fake-nm.py in the
+ Sparky Stereo OS skills (stereo-proof-rig).
+
+License: GPL-3.0-or-later
+ See /usr/share/common-licenses/GPL-3 for the license text.

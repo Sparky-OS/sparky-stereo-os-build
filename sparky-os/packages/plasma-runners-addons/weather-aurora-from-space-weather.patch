@@ -1,0 +1,107 @@
+Description: Show the aurora over the widget's place from space weather
+ NOAA SWPC's global aurora forecast, downloaded by sparky-stereo-spaceweather, is looked up on this
+ computer at the station's coordinates (org.sparky.spaceweather): when the place is dark, the sky clear
+ or lightly clouded and NOAA's chosen level reached, the current condition shows the look's
+ weather-aurora icon and the tooltip says the forecast. The place is never sent.
+Origin: vendor
+Forwarded: no
+Author: Daniel Campos Ramos
+Last-Update: 2026-12-15
+
+diff --git a/applets/weather/qml/FullRepresentation.qml b/applets/weather/qml/FullRepresentation.qml
+index de05a2e..32b7536 100644
+--- a/applets/weather/qml/FullRepresentation.qml
++++ b/applets/weather/qml/FullRepresentation.qml
+@@ -36,6 +36,7 @@ ColumnLayout {
+     property var warnings: null
+     property var lastObservation: null
+     property var metaData: null
++    property string auroraIcon
+ 
+     Layout.minimumWidth: Math.min(Kirigami.Units.gridUnit * 25,
+         Math.max(Kirigami.Units.gridUnit * 10,
+@@ -109,6 +110,7 @@ ColumnLayout {
+         lastObservation: root.lastObservation
+         metaData: root.metaData
+         futureDays: root.futureDays
++        auroraIcon: root.auroraIcon
+ 
+         displayWindSpeedUnit: root.displaySpeedUnit
+         displayTemperatureUnit: root.displayTemperatureUnit
+diff --git a/applets/weather/qml/TopPanel.qml b/applets/weather/qml/TopPanel.qml
+index a15114e..5f87e34 100644
+--- a/applets/weather/qml/TopPanel.qml
++++ b/applets/weather/qml/TopPanel.qml
+@@ -21,6 +21,8 @@ GridLayout {
+     property var lastObservation: null
+     property var station: null
+     property var futureDays: null
++    // The aurora's name while it shows over this place (space weather), else empty
++    property string auroraIcon
+ 
+     property int displayWindSpeedUnit: 0
+     property int displayTemperatureUnit: 0
+@@ -159,6 +161,9 @@ GridLayout {
+ 
+         fallback: Util.unknownWeatherIcon
+         source: {
++            if (root.auroraIcon.length > 0) {
++                return root.auroraIcon;
++            }
+             //check if there is the icon from last observation and if it exists return it
+             if (!!root.lastObservation?.conditionIcon && root.lastObservation.conditionIcon !== Util.unknownWeatherIcon) {
+                 return root.lastObservation.conditionIcon;
+diff --git a/applets/weather/qml/main.qml b/applets/weather/qml/main.qml
+index 415f177..5879517 100644
+--- a/applets/weather/qml/main.qml
++++ b/applets/weather/qml/main.qml
+@@ -9,6 +9,7 @@ import QtQuick
+ 
+ import org.kde.plasma.plasmoid
+ import org.kde.plasma.core as PlasmaCore
++import org.sparky.spaceweather
+ 
+ PlasmoidItem {
+     id: root
+@@ -30,6 +31,14 @@ PlasmoidItem {
+         }
+     }
+ 
++    // The aurora over this place, looked up on this computer in NOAA's downloaded global forecast: the place is never sent
++    SpaceWeather {
++        id: spaceWeather
++        latitude: forecastControl.forecast?.station?.latitude ?? NaN
++        longitude: forecastControl.forecast?.station?.longitude ?? NaN
++        conditionIcon: forecastControl.forecast?.lastObservation?.conditionIcon ?? ""
++    }
++
+     AutomaticLocation {
+         id: locator
+         provider: root.locationProvider
+@@ -129,7 +138,7 @@ PlasmoidItem {
+         } else if (status === ForecastControl.NeedsConfiguration) {
+             iconName = "weather-clouds-symbolic";
+         } else if (!!forecastControl.forecast?.lastObservation?.conditionIcon && forecastControl.forecast?.lastObservation?.conditionIcon !== Util.unknownWeatherIcon) {
+-            iconName = forecastControl.forecast.lastObservation.conditionIcon || "";
++            iconName = spaceWeather.iconFor(forecastControl.forecast.lastObservation.conditionIcon || "");
+         } else if (!!forecastControl.forecast?.futureDays && forecastControl.forecast.futureDays.daysNumber > 0) {
+             iconName = forecastControl.forecast?.futureDays.firstDayIcon || "";
+         }
+@@ -209,6 +218,10 @@ PlasmoidItem {
+             tooltips.push(i18n("Humidity: %1", humidity));
+         }
+ 
++        if (spaceWeather.toolTip.length > 0) {
++            tooltips.push(spaceWeather.toolTip);
++        }
++
+         return tooltips.join("\n");
+     }
+ 
+@@ -240,5 +253,6 @@ PlasmoidItem {
+         warnings: forecastControl.forecast?.warnings
+         lastObservation: forecastControl.forecast?.lastObservation
+         metaData: forecastControl.forecast?.metaData
++        auroraIcon: spaceWeather.aurora ? spaceWeather.iconName : ""
+     }
+ }

@@ -41,18 +41,15 @@ case "$COMPONENT" in
                   --preserve-source 'templates/kirigami6/*' 'KDevelop installs these templates as authored.')
         ;;
     plasma-runners-addons)
-        # +stereo3d5 (queue row 769; +stereo3d4 was staged, never published) on the published +stereo3d3, which already
-        # carries the icon patches, the Kirigami Build-Depends and the weather icons' Depends; these patches go after them
-        # in its series
-        base=kdeplasma-addons_6.7.4-1+stereo3d3+lc1.dsc
-        digest=b2227f15c83c310254276240f2e9379b71e8e03a542ad4a78e60e8faef8e5067
-        version=4:6.7.4-1+stereo3d5
+        # +stereo3d6 (queue row 857) on the published +stereo3d5+lc1 (row 769), which already carries the icon, location
+        # and forecast patches; the aurora patch goes after them in its series
+        base=kdeplasma-addons_6.7.4-1+stereo3d5+lc1.dsc
+        digest=f8b7c54a76b3b4904cdbc0145634eb3140fba9d5c1192755621dfe84cb5cbf34
+        version=4:6.7.4-1+stereo3d6
         build_depends='libkirigami-dev (>= 6.32.0-1+stereo3d2+lc1)'
-        patches=("$recipe"/weather-invalid-forecast-c1f8b62c.patch "$recipe"/weather-failed-forecast-timeout.patch
-                 "$recipe"/weather-places-near-a-position.patch "$recipe"/weather-place-from-location.patch
-                 /toolkit/translations/kdeplasma-addons-weather-location.po.patch)
-        # the published +stereo3d3+lc1 has the lc1 build dependencies first and a Lean Code entry of its own over +stereo3d3:
-        # plain-from-lc.py's default form
+        patches=("$recipe"/weather-aurora-from-space-weather.patch)
+        # the published +stereo3d5+lc1 has the lc1 build dependencies first and a Lean Code entry of its own:
+        # plain-from-lc.py's default form, as for +stereo3d3+lc1
         restore=()
         ;;
     stereo-layer)
@@ -77,7 +74,7 @@ case "$COMPONENT" in
         version=$(dpkg-parsechangelog -l source/debian/changelog -S Version)
         unset SPARKY_LC_PREVIOUS_DIR
         ;;
-    sparky-stereo-weather-settings)
+    sparky-stereo-weather-settings|sparky-stereo-spaceweather)
         cp -a "$recipe" source
         version=$(dpkg-parsechangelog -l source/debian/changelog -S Version)
         unset SPARKY_LC_PREVIOUS_DIR
@@ -146,6 +143,11 @@ if sys.argv[2] == 'plasma-runners-addons':
     if control.count(old) != 1:
         raise ValueError('Missing Plasma widgets package')
     paragraph = control.split(old, 1)[1].split('\n\n', 1)[0]
+    # The aurora over the widget's place reads NOAA's forecast through org.sparky.spaceweather (queue row 857): a QML
+    # import of the applet's main file, so a Depends
+    if 'sparky-stereo-spaceweather' not in paragraph:
+        control = control.replace(old, old + ' sparky-stereo-spaceweather,', 1)
+        paragraph = control.split(old, 1)[1].split('\n\n', 1)[0]
     if 'sparky-stereo-weather-icons' not in paragraph:
         control = control.replace(old, old + ' sparky-stereo-weather-icons,\n         qml6-module-org-kde-kirigami (>= 6.32.0-1+stereo3d2+lc1),\n        ', 1)
     # Weather Report finds its place through GeoClue, whose package also starts GeoClue's agent in a Plasma session
