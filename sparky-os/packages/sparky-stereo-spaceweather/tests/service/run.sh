@@ -83,7 +83,12 @@ requests() { [ -e $C/requests.jsonl ] && wc -l < $C/requests.jsonl || echo 0; }
 state() { python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]));
 for k in sys.argv[2].split("."): d=d.get(k, "") if isinstance(d, dict) else ""
 print(d)' $CACHE/state.json "$1" 2>/dev/null; }
-due_now() { python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["next"]="2000-01-01T00:00:00Z"; d["lastRequest"]="2000-01-01T00:00:00Z"; json.dump(d, open(p, "w"))' $CACHE/state.json; }
+# the aurora grid due now; the Sun's X-ray class keeps its own ten-minute schedule out of the way, so a case about the grid
+# never depends on when ten minutes of the run have passed (flare_due makes the X-ray class due)
+due_now() { python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["next"]="2000-01-01T00:00:00Z"; d["lastRequest"]="2000-01-01T00:00:00Z"; d["flareNext"]="2100-01-01T00:00:00Z"; json.dump(d, open(p, "w"))' $CACHE/state.json; }
+flare_due() { python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["flareNext"]="2000-01-01T00:00:00Z"; d["lastRequest"]="2000-01-01T00:00:00Z"; json.dump(d, open(p, "w"))' $CACHE/state.json; }
+# requests from line START on to one of the two addresses (grid or flare)
+asked() { tail -n +$(( $1 + 1 )) $C/requests.jsonl 2>/dev/null | grep -c "$([ "$2" = grid ] && echo ovation_aurora_latest || echo xray-flares-latest)"; }
 fetch() { as_person "$FETCHER" "$@" >> "$OUT/fetcher.log" 2>&1; echo $?; }
 notices() { [ -e $C/person/notifications.jsonl ] && wc -l < $C/person/notifications.jsonl || echo 0; }
 
@@ -190,7 +195,7 @@ begin "C12 another look with the switch on; the switch off with Real Weather"
 settings '[Weather]' 'Look=Vector' '[SpaceWeather]' 'Enabled=true'
 due_now; r0=$(requests); fetch > /dev/null
 check C12-switch-on-wins "$([ $(( $(requests) - r0 )) -ge 1 ]; echo $?)" "$(( $(requests) - r0 )) requests"
-settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=false'
+settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=false' 'Sun=false'
 due_now; r0=$(requests); fetch --now > /dev/null
 check C12-switch-off-wins "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
 
@@ -302,7 +307,7 @@ echo past > $C/mode; echo c15e > $C/generation
 r0=$(requests); l0=$(wc -l < "$OUT/fetcher.log"); spacing=""
 for _ in 1 2 3 4 5 6; do due_now; fetch > /dev/null; d=$(delay_s); spacing="$spacing $([ "$d" = none ] && echo none || echo $((d / 60)))"; done
 check C15-passed-doubling "$([ "$spacing" = " 5 10 20 40 60 60" ]; echo $?)" "minutes:$spacing"
-check C15-passed-no-loop "$([ $(( $(requests) - r0 )) = 12 ]; echo $?)" "$(( $(requests) - r0 )) requests in six runs"
+check C15-passed-no-loop "$([ $(( $(requests) - r0 )) = 6 ]; echo $?)" "$(( $(requests) - r0 )) requests in six runs (the grid's; the X-ray class keeps its own schedule)"
 check C15-passed-said "$([ "$(log_since "$l0" | grep -c 'had already passed when it arrived')" = 6 ]; echo $?)" "$(log_since "$l0" | grep -c 'had already passed') lines"
 
 begin "C15 a forecast ahead again: the spacing starts over"
@@ -331,6 +336,16 @@ else
 	qml_stop
 	l5=$(sd_count); qml_run "$OUT/qml.log"; qml_stop
 	check C18-on-at-load-starts-timer-only "$([ "$(sd_order "$l5")" = "start:timer" ]; echo $?)" "calls at load: '$(sd_order "$l5")'"
+	settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=false' 'Sun=false'
+	l7=$(sd_count); qml_run "$OUT/qml.log"
+	check C18-both-off-at-load-no-start "$([ -z "$(sd_order "$l7")" ]; echo $?)" "calls: '$(sd_order "$l7")'"
+	l8=$(sd_count); settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=false' 'Sun=true'; sleep 2
+	check C18-sun-switched-on-runs-then-starts "$([ "$(sd_order "$l8")" = "start:service start:timer" ]; echo $?)" "calls: '$(sd_order "$l8")'"
+	l9=$(sd_count); settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=true' 'Sun=true'; sleep 2
+	check C18-aurora-switched-on-beside-sun-runs "$([ "$(sd_order "$l9")" = "start:service" ]; echo $?)" "calls: '$(sd_order "$l9")'"
+	l10=$(sd_count); settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Sun=true'; sleep 2
+	check C18-sun-in-another-look-no-start "$([ -z "$(sd_order "$l10")" ]; echo $?)" "calls: '$(sd_order "$l10")' (the look has no states)"
+	qml_stop
 	settings '[Weather]' 'Look=Photoreal'
 	qml_run "$OUT/qml.log"
 	l6=$(sd_count); settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true' 'Refresh=Manual'; sleep 2
@@ -363,7 +378,8 @@ timeline() {
 		as_person env LD_PRELOAD="$FT" FAKETIME="@$(date -u -d @$t '+%Y-%m-%d %H:%M:%S')" TZ=UTC FAKETIME_DONT_FAKE_MONOTONIC=1 \
 			"$FETCHER" >> "$OUT/fetcher.log" 2>&1
 		f=$(state grid.forecast); a=$(state attempt.time)
-		printf '%s %s %s %s\n' "$t" "${f:--}" "${a:--}" "$(requests)" >> "$OUT/timeline-$name.txt"
+		x=$(state flareAttempt.time)
+		printf '%s %s %s %s %s\n' "$t" "${f:--}" "${a:--}" "$(requests)" "${x:--}" >> "$OUT/timeline-$name.txt"
 		t=$((t + ${steps[i % ${#steps[@]}]})); i=$((i + 1))
 	done
 	rm -f $C/clock
@@ -401,6 +417,10 @@ print('requests at minutes: %s' % ' '.join(map(str, at)))
 print('minutes between requests: %s' % ' '.join(str(b - a) for a, b in zip(at, at[1:])))
 print('per hour: grid %.2f, X-ray %.2f, all %.2f' % (len(grid) / span, len(flare) / span, len(requests) / span))
 print('grid bytes on the wire: %d (%.0f a day at this rate)' % (sum(r['wire_bytes'] for r in grid), sum(r['wire_bytes'] for r in grid) / span * 24))
+xat = [int((iso(rows[k][4]) - ticks[0]) // 60) for k in range(len(rows)) if rows[k][4].endswith('Z') and (k == 0 or rows[k][4] != rows[k - 1][4])]
+print('X-ray requests at minutes: %s' % ' '.join(map(str, xat)))
+print('minutes between X-ray requests: %s' % ' '.join(str(b - a) for a, b in zip(xat, xat[1:])))
+print('X-ray bytes on the wire: %d (%.0f a day at this rate)' % (sum(r['wire_bytes'] for r in flare), sum(r['wire_bytes'] for r in flare) / span * 24))
 PY
 	cat "$OUT/timeline-$name-summary.txt" >> "$OUT/fetcher.log"
 }
@@ -432,6 +452,62 @@ else
 	between=$(summary c20 's/^minutes between requests: //p')
 	check C20-again-after-five-minutes "$([ "$(awk '{print $2}' <<< "$between")" = 5 ]; echo $?)" "requests at minutes $(summary c20 's/^requests at minutes: //p'), $(summary c20 1p)"
 	check C20-never-faster "$(python3 -I -c 'import sys; g=[int(x) for x in sys.argv[1].split()]; sys.exit(0 if g and min(g) >= 5 else 1)' "$between"; echo $?)" "minutes between requests: $between"
+fi
+echo fresh > $C/mode; settings '[Weather]' 'Look=RealWeather'
+
+begin "C22 only the Sun's activity on: the X-ray class on its own schedule, never the aurora grid"
+settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=false'
+rm -f $CACHE/state.json $CACHE/aurora.grid; echo fresh > $C/mode; echo c22 > $C/generation
+r0=$(requests); s=$(fetch)
+check C22-sun-only-xray "$([ "$s" = 0 ] && [ "$(asked "$r0" flare)" = 1 ] && [ "$(asked "$r0" grid)" = 0 ] && [ "$(state flare.class)" = B3.5 ]; echo $?)" "exit $s, X-ray $(asked "$r0" flare), grid $(asked "$r0" grid), class '$(state flare.class)'"
+check C22-sun-only-no-grid-file "$([ ! -e $CACHE/aurora.grid ]; echo $?)" "$(ls $CACHE)"
+check C22-ten-minutes "$(python3 -I -c 'import json,sys,datetime as d; s=json.load(open(sys.argv[1])); f=lambda v: d.datetime.fromisoformat(v.replace("Z","+00:00")); sys.exit(0 if (f(s["flareNext"])-f(s["flareAttempt"]["time"])).total_seconds()==600 else 1)' $CACHE/state.json; echo $?)" "flareNext $(state flareNext), asked $(state flareAttempt.time)"
+r1=$(requests); fetch > /dev/null
+check C22-not-due "$([ "$(requests)" = "$r1" ]; echo $?)" "$(( $(requests) - r1 )) requests"
+flare_due; r2=$(requests); fetch > /dev/null
+check C22-due-again "$([ "$(asked "$r2" flare)" = 1 ] && [ "$(asked "$r2" grid)" = 0 ]; echo $?)" "X-ray $(asked "$r2" flare), grid $(asked "$r2" grid)"
+check C22-conditional "$(tail -n 1 $C/requests.jsonl | python3 -I -c 'import json,sys; r=json.loads(sys.stdin.read()); sys.exit(0 if any(h[0].lower()=="if-none-match" for h in r["headers"]) and r["wire_bytes"] < 1024 else 1)'; echo $?)" "$(tail -n 1 $C/requests.jsonl | cut -c1-200)"
+
+begin "C23 both on: the X-ray class on its own ten minutes, the grid on its own; only the aurora: the X-ray class with each grid download"
+settings '[Weather]' 'Look=RealWeather'
+due_now; r0=$(requests); fetch > /dev/null
+check C23-grid-alone "$([ "$(asked "$r0" grid)" = 1 ] && [ "$(asked "$r0" flare)" = 0 ]; echo $?)" "grid $(asked "$r0" grid), X-ray $(asked "$r0" flare)"
+flare_due; r1=$(requests); fetch > /dev/null
+check C23-xray-alone "$([ "$(asked "$r1" flare)" = 1 ] && [ "$(asked "$r1" grid)" = 0 ]; echo $?)" "X-ray $(asked "$r1" flare), grid $(asked "$r1" grid)"
+settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Sun=false'
+due_now; r2=$(requests); fetch > /dev/null
+check C23-aurora-only-with-grid "$([ "$(asked "$r2" grid)" = 1 ] && [ "$(asked "$r2" flare)" = 1 ] && [ -z "$(state flareNext)" ]; echo $?)" "grid $(asked "$r2" grid), X-ray $(asked "$r2" flare), flareNext '$(state flareNext)'"
+
+begin "C24 Update now asks for both; on Manual nothing else"
+settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Refresh=Manual'
+python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["lastRequest"]="2000-01-01T00:00:00Z"; json.dump(d, open(p, "w"))' $CACHE/state.json
+r0=$(requests); fetch > /dev/null
+check C24-manual-nothing "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
+fetch --now > /dev/null
+check C24-update-now-both "$([ "$(asked "$r0" grid)" = 1 ] && [ "$(asked "$r0" flare)" = 1 ] && [ -z "$(state flareNext)" ] && [ -z "$(state next)" ]; echo $?)" "grid $(asked "$r0" grid), X-ray $(asked "$r0" flare), next '$(state next)', flareNext '$(state flareNext)'"
+
+begin "C25 metered holds both; unmetered again: the X-ray class by itself, and the page's pause is over"
+settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=false'
+echo metered > $C/nm; sleep 0.5; flare_due; r0=$(requests); fetch > /dev/null
+check C25-metered-xray-held "$([ "$(requests)" = "$r0" ] && [ "$(state attempt.result)" = held ]; echo $?)" "$(( $(requests) - r0 )) requests, $(state attempt.result)"
+settings '[Weather]' 'Look=RealWeather'
+due_now; flare_due; fetch > /dev/null
+check C25-metered-both-held "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
+echo unmetered > $C/nm; sleep 0.5
+settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=false'
+fetch > /dev/null
+check C25-resumed "$([ "$(asked "$r0" flare)" = 1 ] && [ "$(state attempt.result)" = resumed ]; echo $?)" "X-ray $(asked "$r0" flare), attempt '$(state attempt.result)'"
+settings '[Weather]' 'Look=RealWeather'
+
+begin "C26 the X-ray class every ten minutes over two hours, apart from the grid's hourly schedule"
+if [ ! -e "$FT" ]; then
+	check C26-timeline-ran 1 "not run: libfaketime missing ($FT)"
+else
+	timeline c26 90 runs 300 25
+	xb=$(summary c26 's/^minutes between X-ray requests: //p')
+	check C26-every-ten-minutes "$(python3 -I -c 'import sys; g=[int(x) for x in sys.argv[1].split()]; sys.exit(0 if len(g) >= 11 and set(g) == {10} else 1)' "$xb"; echo $?)" "minutes between X-ray requests: $xb"
+	check C26-grid-own-schedule "$(python3 -I -c 'import sys; g=[int(x) for x in sys.argv[1].split()]; sys.exit(0 if g and min(g) >= 55 else 1)' "$(summary c26 's/^minutes between requests: //p')"; echo $?)" "grid requests at minutes $(summary c26 's/^requests at minutes: //p')"
+	measured C26-requests "$(summary c26 6p); X-ray at minutes $(summary c26 's/^X-ray requests at minutes: //p'); $(summary c26 's/^X-ray bytes.*/&/p')"
 fi
 echo fresh > $C/mode; settings '[Weather]' 'Look=RealWeather'
 

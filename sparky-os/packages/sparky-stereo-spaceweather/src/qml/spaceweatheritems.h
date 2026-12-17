@@ -41,7 +41,8 @@ private:
     void scheduleSun();
 
     bool m_loaded = false;
-    bool m_wasEnabled = false;
+    bool m_wasAurora = false;
+    bool m_wasSun = false;
     bool m_wasTimed = false;
     QFileSystemWatcher m_watcher;
     QTimer m_expiry;

@@ -290,7 +290,7 @@ int main(int argc, char **argv)
     const auto next = fromIsoUtc(state.value("next"_L1).toString());
     const auto flareNext = fromIsoUtc(state.value("flareNext"_L1).toString());
     const bool gridDue = settings.enabled && (requested || !next.isValid() || current >= next);
-    const bool flareDue = settings.sun && (requested || !flareNext.isValid() || current >= flareNext);
+    const bool flareDue = settings.sunActive() && (requested || !flareNext.isValid() || current >= flareNext);
     if (!gridDue && !flareDue) {
         return 0;
     }
@@ -384,9 +384,10 @@ int main(int argc, char **argv)
     }
     const bool gridOk = gridDue && (result == "ok"_L1 || result == "notModified"_L1);
 
-    // The Sun's X-ray class: with each aurora download (the tooltip's line), and on its own every ten minutes while the
-    // Sun's activity is shown. Under 1 KB; NOAA's file changes every minute, so the answer is a new one each time.
-    if (gridOk || flareDue) {
+    // The Sun's X-ray class: on its own schedule every ten minutes while the Sun's activity is shown, apart from the
+    // grid's; with each aurora download (the tooltip's line) while only the aurora is on. Under 1 KB; NOAA's file changes
+    // every minute, so the answer is a new one each time.
+    if (flareDue || (gridOk && !settings.sunActive())) {
         auto flare = state.value("flare"_L1).toObject();
         const auto flareAnswer = get(manager, QUrl(QString::fromLatin1(FlareAddress)), flare.value("etag"_L1).toString().toLatin1(),
                                      flare.value("lastModified"_L1).toString().toLatin1());
@@ -421,8 +422,8 @@ int main(int argc, char **argv)
                     .arg(flareAnswer.body.size()));
         }
     }
-    if (settings.sun && settings.refresh != Refresh::Manual) {
-        if (gridOk || flareDue) {
+    if (settings.sunActive() && settings.refresh != Refresh::Manual) {
+        if (flareDue) {
             state.insert("flareNext"_L1, isoUtc(current.addSecs(FlareEverySeconds)));
         }
     } else {
@@ -430,6 +431,11 @@ int main(int argc, char **argv)
     }
 
     if (!gridDue) {
+        // A hold or no network recorded earlier is over now that a request went out: the page stops saying "Paused"
+        const auto before = previousAttempt.value("result"_L1).toString();
+        if (before == "held"_L1 || before == "offline"_L1) {
+            return record(u"resumed"_s, QString()) ? 0 : 1;
+        }
         QString error;
         if (!writeState(state, &error)) {
             say(u"the state could not be written: "_s + error);

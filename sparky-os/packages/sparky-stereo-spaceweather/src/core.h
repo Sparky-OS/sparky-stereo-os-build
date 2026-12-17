@@ -48,8 +48,11 @@ struct Settings {
     bool lookHasAurora() const;
     // Only the Sparky Stereo Real Weather look has the Sun's states (weather-clear-active and weather-clear-flaring)
     bool lookHasSunStates() const;
+    // The Sun's states can be shown: the switch is on and the look has them. Only then is the X-ray class asked for on
+    // its own schedule (a look without the states would download every ten minutes for nothing)
+    bool sunActive() const { return sun && lookHasSunStates(); }
     // Anything of space weather is on: the service has work
-    bool anyOn() const { return enabled || sun; }
+    bool anyOn() const { return enabled || sunActive(); }
     int intervalSeconds() const;
     // A class older than this is not shown at all: the chosen refresh plus ten minutes (Manual counts as an hour)
     int sunShownForSeconds() const;

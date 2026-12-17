@@ -11,8 +11,23 @@ sparky-stereo-spaceweather (0.1.2) unstable; urgency=medium
   * Switching space weather on starts one run of the service at once, beside
     the timer; loading the module with it already on starts only the timer.
   * "The timer could not be stopped" is logged once per login.
+  * The Sun's activity in the clear-day icon of the Sparky Stereo Real
+    Weather look (continuation 3): [SpaceWeather] Sun follows the look as
+    Enabled does, the person's choice wins. While it is on and the look shows
+    the states, NOAA's X-ray class is asked for every ten minutes on its own
+    schedule, apart from the aurora grid's; with only the aurora on it comes
+    with each grid download as before; Update now asks for both; a metered
+    connection holds both, and the page's pause ends with the next request.
+  * The QML module's Place gives the state: below C quiet (the published
+    sun), C active, M and X flaring while the class is at most 15 minutes
+    old, then active; older than the chosen refresh plus ten minutes (Manual:
+    an hour plus ten minutes) or with no class, the ordinary sun. Only
+    weather-clear by day; the colour panel icon reads the state's pair, the
+    one-colour panel icon keeps the look's own. The tooltip says the class
+    behind the state; the page says a failed X-ray download and a look
+    without the states. Ten languages (drafts).
 
- -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Thu, 17 Dec 2026 07:57:20 +0000
+ -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Thu, 17 Dec 2026 08:18:09 +0000
 
 sparky-stereo-spaceweather (0.1.1) unstable; urgency=medium
 

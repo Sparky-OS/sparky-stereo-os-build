@@ -125,11 +125,12 @@ void Backend::reload()
     grid = readCachedGrid();
     state = readState();
     // The timer runs while space weather (the aurora, the Sun's activity, or both) is on with a timed refresh: started as
-    // the module loads and whenever that becomes true. Switched on by the person (not at load), the service runs at once
-    // too, before the timer starts, so the timer counts its five minutes from that run; it downloads what is due. "Only
-    // when I press Update now" starts neither: the page's button does.
+    // the module loads and whenever that becomes true. When the person switches the aurora or the Sun's activity on (not
+    // at load), the service runs at once too, before the timer starts, so the timer counts its five minutes from that
+    // run; it downloads what is due. "Only when I press Update now" starts neither: the page's button does.
     const bool timed = settings.anyOn() && settings.refresh != Refresh::Manual;
-    if (m_loaded && timed && !m_wasEnabled) {
+    const bool switchedOn = (settings.enabled && !m_wasAurora) || (settings.sunActive() && !m_wasSun);
+    if (m_loaded && timed && switchedOn) {
         startUnit(ServiceUnit);
     }
     if (timed && (!m_loaded || !m_wasTimed)) {
@@ -139,7 +140,8 @@ void Backend::reload()
         timerError.clear();
     }
     m_loaded = true;
-    m_wasEnabled = settings.anyOn();
+    m_wasAurora = settings.enabled;
+    m_wasSun = settings.sunActive();
     m_wasTimed = timed;
     scheduleSun();
     m_expiry.stop();
@@ -155,7 +157,7 @@ void Backend::scheduleSun()
 {
     m_sunExpiry.stop();
     const auto time = fromIsoUtc(state.value("flare"_L1).toObject().value("time"_L1).toString());
-    if (!settings.sun || !time.isValid()) {
+    if (!settings.sunActive() || !time.isValid()) {
         return;
     }
     const auto now = QDateTime::currentDateTimeUtc();
@@ -248,7 +250,7 @@ void Place::update()
     const auto flare = backend->state.value("flare"_L1).toObject();
     const auto flareTime = fromIsoUtc(flare.value("time"_L1).toString());
     const auto flareClass = flare.value("class"_L1).toString();
-    const bool sunShown = settings.sun && settings.lookHasSunStates();
+    const bool sunShown = settings.sunActive();
     const auto sun = sunShown ? sunStateOf(flareClass, flareTime, settings, now) : SunState::None;
     QString base = m_conditionIcon;
     if (base.endsWith("-symbolic"_L1)) {
@@ -256,7 +258,7 @@ void Place::update()
     }
     const bool clearDay = base == "weather-clear"_L1;
     const QString sunState = !clearDay || aurora ? QString() : sun == SunState::Flaring ? u"flaring"_s : sun == SunState::Active ? u"active"_s : QString();
-    if ((active || settings.sun) && flareTime.isValid() && !flareClass.isEmpty()) {
+    if ((active || sunShown) && flareTime.isValid() && !flareClass.isEmpty()) {
         // the line says the class behind the state the icon shows
         QString line;
         if (clearDay && !aurora && sun == SunState::Flaring) {
@@ -327,7 +329,10 @@ QString Status::reason() const
 {
     const auto *backend = Backend::instance();
     if (!backend->settings.anyOn()) {
-        return {};
+        // the person's Sun switch on in a look without the states: nothing is downloaded for it, and that is said
+        return backend->settings.sun && !backend->settings.lookHasSunStates()
+            ? tr("The Sun's activity is shown only in the Sparky Stereo Real Weather look: with this look the clear-day icon stays as it is, and nothing is downloaded for it.")
+            : QString();
     }
     QStringList lines;
     const auto attempt = backend->state.value("attempt"_L1).toObject();
@@ -355,7 +360,7 @@ QString Status::reason() const
     // the Sun's X-ray class, when its last request failed
     const auto flareAttempt = backend->state.value("flareAttempt"_L1).toObject();
     const auto flareResult = flareAttempt.value("result"_L1).toString();
-    if (backend->settings.sun && !flareResult.isEmpty() && flareResult != "ok"_L1 && flareResult != "notModified"_L1) {
+    if (backend->settings.sunActive() && !flareResult.isEmpty() && flareResult != "ok"_L1 && flareResult != "notModified"_L1) {
         const auto flareDetail = flareAttempt.value("detail"_L1).toString();
         lines << i18nd("sparky-stereo-spaceweather", "The Sun's X-ray class could not be downloaded (%1).",
                        flareResult == "notFound"_L1 || flareResult == "httpError"_L1 ? u"HTTP "_s + flareDetail
@@ -378,7 +383,7 @@ QString Status::reason() const
         lines << tr("The aurora icon is part of the Vector, Photoreal and Sparky Stereo Real Weather looks: with this look no aurora is shown.");
     }
     if (backend->settings.sun && !backend->settings.lookHasSunStates()) {
-        lines << tr("The Sun's activity is shown only in the Sparky Stereo Real Weather look: with this look the clear-day icon stays as it is.");
+        lines << tr("The Sun's activity is shown only in the Sparky Stereo Real Weather look: with this look the clear-day icon stays as it is, and nothing is downloaded for it.");
     }
     return lines.join(u'\n');
 }

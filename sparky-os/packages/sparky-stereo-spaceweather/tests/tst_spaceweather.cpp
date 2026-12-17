@@ -292,6 +292,8 @@ private Q_SLOTS:
         QVERIFY(readSettings().sun);
         QCOMPARE(at(u"weather-clear"_s)->iconName(), u"weather-clear"_s);
         QVERIFY(Status().reason().contains(u"only in the Sparky Stereo Real Weather look"_s));
+        QVERIFY(!readSettings().sunActive());
+        QVERIFY(!readSettings().anyOn());
         // no class at all: the ordinary sun, no line
         QFile::remove(statePath());
         settings(real, {});
