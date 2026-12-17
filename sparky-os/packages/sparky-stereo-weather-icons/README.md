@@ -22,3 +22,15 @@ Run `python3 tools/strengthen-weather-loops.py PREDECESSOR TARGET tools/weak-nat
 with a copy of the predecessor export at TARGET. The driver replaces only the listed loop files.
 The JPEG XL encoder keeps 16-bit RGBA, the ICC profile, frame delays and JXLStereo metadata.
 The vector path keeps single-timeline SVGStereo and the original projected shapes.
+
+## The Sun's states
+
+The 0.1.3 states start from the 0.1.2 authored `icons/` export.
+`tools/sun-states.py` makes `weather-clear-active` and `weather-clear-flaring` beside `weather-clear` in every size of `sparky-weather-real`, from the published pairs.
+Quiet is the published sun. Active is the pilot approved on 2026-12-17 with its numbers. Flaring is active with a flash on the disc, stronger at 48 px and below so it reads at 16 to 24 px.
+Each eye is changed from its own pixels: the corona about the disc's outline as that eye sees it, the flash on the disc's face. A state changes light and colour only, and the depth of every part stays the published pair's.
+Compile `tools/weather-loop-frames.cpp` with `tools/CMakeLists.txt` against Qt 6 Gui, stereo-layer and libjxl, and run it with `QT_QPA_PLATFORM=offscreen`.
+On a copy of the predecessor export, run `python3 tools/sun-states.py stills THEME`, then `python3 tools/sun-states.py loops THEME weather-loop-frames WORK`.
+The loops take the approved loop's own frames, durations, colour profile and stereo packet; each frame gets its still's change.
+`python3 tools/sun-states.py measure THEME` prints the disparity of the face, the outline and each change, state by state and size by size.
+`python3 tools/sun-states.py sheet THEME OUT.pns` makes the review sheet.
