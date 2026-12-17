@@ -37,16 +37,20 @@ private:
     Backend();
     void updateWatches();
     void startUnit(const char *unit);
+    // The next moment the Sun's state changes by its class's age alone (flaring to active, then not shown)
+    void scheduleSun();
 
     bool m_loaded = false;
     bool m_wasEnabled = false;
     bool m_wasTimed = false;
     QFileSystemWatcher m_watcher;
     QTimer m_expiry;
+    QTimer m_sunExpiry;
     QTimer m_settle;
 };
 
-// The aurora over one place: give it the place and the widget's own condition icon name
+// The aurora over one place, and the Sun's activity in the clear-day icon: give it the place and the widget's own
+// condition icon name
 class Place : public QObject
 {
     Q_OBJECT
@@ -55,6 +59,10 @@ class Place : public QObject
     Q_PROPERTY(qreal longitude READ longitude WRITE setLongitude NOTIFY inputChanged)
     Q_PROPERTY(QString conditionIcon READ conditionIcon WRITE setConditionIcon NOTIFY inputChanged)
     Q_PROPERTY(bool aurora READ aurora NOTIFY changed)
+    // The Sun's state shown in the clear-day icon: "active", "flaring", or empty (the ordinary sun)
+    Q_PROPERTY(QString sunState READ sunState NOTIFY changed)
+    // True while iconName is not the condition's own name (the aurora, or the Sun's state)
+    Q_PROPERTY(bool replaced READ replaced NOTIFY changed)
     Q_PROPERTY(QString iconName READ iconName NOTIFY changed)
     Q_PROPERTY(qreal value READ value NOTIFY changed)
     Q_PROPERTY(QString toolTip READ toolTip NOTIFY changed)
@@ -70,11 +78,15 @@ public:
     void setConditionIcon(const QString &name);
 
     bool aurora() const { return m_aurora; }
+    QString sunState() const { return m_sunState; }
+    bool replaced() const { return m_aurora || !m_sunState.isEmpty(); }
     QString iconName() const;
     qreal value() const { return m_value; }
     QString toolTip() const { return m_toolTip; }
 
-    // The aurora's name for a condition name when the aurora is shown, the name itself otherwise (keeps -symbolic)
+    // The name to show for a condition name (keeps -symbolic): the aurora's while it shows; the clear-day sun's state
+    // while one shows (a -symbolic name only with the colour panel icon, where the engine reads the colour pair); the
+    // name itself otherwise
     Q_INVOKABLE QString iconFor(const QString &name) const;
 
 Q_SIGNALS:
@@ -88,6 +100,8 @@ private:
     qreal m_longitude;
     QString m_conditionIcon;
     bool m_aurora = false;
+    QString m_sunState;
+    bool m_panelColour = true;
     qreal m_value;
     QString m_toolTip;
 };

@@ -62,6 +62,39 @@ bool Settings::lookHasAurora() const
     return look == QLatin1String("Vector") || look == QLatin1String("Photoreal") || look == QLatin1String("RealWeather");
 }
 
+bool Settings::lookHasSunStates() const
+{
+    return look == QLatin1String("RealWeather");
+}
+
+int Settings::sunShownForSeconds() const
+{
+    return (refresh == Refresh::Manual ? 60 * 60 : intervalSeconds()) + 10 * 60;
+}
+
+SunState sunStateOf(const QString &xrayClass, const QDateTime &classTime, const Settings &settings, const QDateTime &now)
+{
+    if (xrayClass.isEmpty() || !classTime.isValid()) {
+        return SunState::None;
+    }
+    const qint64 age = std::max<qint64>(0, classTime.secsTo(now));
+    if (age > settings.sunShownForSeconds()) {
+        return SunState::None;
+    }
+    switch (xrayClass.at(0).toLatin1()) {
+    case 'M':
+    case 'X':
+        return age <= FlaringForSeconds ? SunState::Flaring : SunState::Active;
+    case 'C':
+        return SunState::Active;
+    case 'A':
+    case 'B':
+        return SunState::Quiet;
+    default:
+        return SunState::None;
+    }
+}
+
 int Settings::intervalSeconds() const
 {
     switch (refresh) {
@@ -87,9 +120,15 @@ Settings readSettings()
     if (settings.look == QLatin1String("Auto")) {
         settings.look = entry(weather, "HardwareLook", QString(), {QStringLiteral("Photoreal"), QStringLiteral("RealWeather")});
     }
+    settings.panelColour = entry(weather, "PanelIcon", QStringLiteral("Colour"), {QStringLiteral("Colour"), QStringLiteral("OneColour")})
+        == QLatin1String("Colour");
     const auto enabled = entry(space, "Enabled", QString(), {QStringLiteral("true"), QStringLiteral("false")});
     settings.explicitSwitch = !enabled.isEmpty();
     settings.enabled = settings.explicitSwitch ? enabled == QLatin1String("true") : settings.look == QLatin1String("RealWeather");
+    // the Sun's switch follows the look as the aurora's does; the person's choice wins
+    const auto sun = entry(space, "Sun", QString(), {QStringLiteral("true"), QStringLiteral("false")});
+    settings.sunExplicit = !sun.isEmpty();
+    settings.sun = settings.sunExplicit ? sun == QLatin1String("true") : settings.look == QLatin1String("RealWeather");
     settings.level = entry(space, "Level", QStringLiteral("10"), {QStringLiteral("10"), QStringLiteral("50"), QStringLiteral("90")}).toInt();
     settings.metered = entry(space, "Metered", QStringLiteral("false"), {QStringLiteral("true"), QStringLiteral("false")}) == QLatin1String("true");
     const auto refresh = entry(space, "Refresh", QStringLiteral("Hourly"), {QStringLiteral("Hourly"), QStringLiteral("Quarter"), QStringLiteral("Manual")});

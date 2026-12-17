@@ -273,7 +273,7 @@ int main(int argc, char **argv)
     const auto settings = readSettings();
     const bool requested = parser.isSet(now) || QFile::exists(requestPath());
     QFile::remove(requestPath());
-    if (!settings.enabled) {
+    if (!settings.anyOn()) {
         stopTimerSaying(u"space weather is off"_s);
         return 0;
     }
@@ -285,8 +285,13 @@ int main(int argc, char **argv)
     auto state = readState();
     const auto previousAttempt = state.value("attempt"_L1).toObject();
     auto current = QDateTime::currentDateTimeUtc();
+    // Two schedules: the aurora grid's own ("next") while the aurora is on, and the Sun's X-ray class every ten minutes
+    // ("flareNext") while the Sun's activity is shown. Update now asks for both.
     const auto next = fromIsoUtc(state.value("next"_L1).toString());
-    if (!requested && next.isValid() && current < next) {
+    const auto flareNext = fromIsoUtc(state.value("flareNext"_L1).toString());
+    const bool gridDue = settings.enabled && (requested || !next.isValid() || current >= next);
+    const bool flareDue = settings.sun && (requested || !flareNext.isValid() || current >= flareNext);
+    if (!gridDue && !flareDue) {
         return 0;
     }
 
@@ -343,59 +348,97 @@ int main(int argc, char **argv)
     QNetworkProxyFactory::setUseSystemConfiguration(true);
     QNetworkAccessManager manager;
     manager.setAutoDeleteReplies(false);
-    auto grid = state.value("grid"_L1).toObject();
     state.insert("lastRequest"_L1, isoUtc(current));
-    const auto answer = get(manager, QUrl(QString::fromLatin1(AuroraAddress)), grid.value("etag"_L1).toString().toLatin1(),
-                            grid.value("lastModified"_L1).toString().toLatin1());
+
+    // The aurora grid, when it is due
     QString result;
     QString detail;
-    if (answer.error == QNetworkReply::NoError && answer.status == 304) {
-        result = u"notModified"_s;
-        grid.insert("checked"_L1, isoUtc(current));
-    } else if (answer.error == QNetworkReply::NoError && answer.status == 200) {
-        QString error;
-        const auto parsed = parseOvation(answer.body, &error);
-        if (!parsed.isValid()) {
-            result = u"badData"_s;
-            detail = error;
-        } else if (!writeCachedGrid(parsed, &error)) {
-            result = u"cacheError"_s;
-            detail = error;
+    Answer answer;
+    auto grid = state.value("grid"_L1).toObject();
+    if (gridDue) {
+        answer = get(manager, QUrl(QString::fromLatin1(AuroraAddress)), grid.value("etag"_L1).toString().toLatin1(),
+                     grid.value("lastModified"_L1).toString().toLatin1());
+        if (answer.error == QNetworkReply::NoError && answer.status == 304) {
+            result = u"notModified"_s;
+            grid.insert("checked"_L1, isoUtc(current));
+        } else if (answer.error == QNetworkReply::NoError && answer.status == 200) {
+            QString error;
+            const auto parsed = parseOvation(answer.body, &error);
+            if (!parsed.isValid()) {
+                result = u"badData"_s;
+                detail = error;
+            } else if (!writeCachedGrid(parsed, &error)) {
+                result = u"cacheError"_s;
+                detail = error;
+            } else {
+                result = u"ok"_s;
+                grid = QJsonObject{{"observation"_L1, isoUtc(parsed.observation)}, {"forecast"_L1, isoUtc(parsed.forecast)},
+                                   {"fetched"_L1, isoUtc(current)}, {"checked"_L1, isoUtc(current)},
+                                   {"etag"_L1, QString::fromLatin1(answer.etag)},
+                                   {"lastModified"_L1, QString::fromLatin1(answer.lastModified)}, {"bytes"_L1, answer.body.size()}};
+            }
         } else {
-            result = u"ok"_s;
-            grid = QJsonObject{{"observation"_L1, isoUtc(parsed.observation)}, {"forecast"_L1, isoUtc(parsed.forecast)},
-                               {"fetched"_L1, isoUtc(current)}, {"checked"_L1, isoUtc(current)},
-                               {"etag"_L1, QString::fromLatin1(answer.etag)}, {"lastModified"_L1, QString::fromLatin1(answer.lastModified)},
-                               {"bytes"_L1, answer.body.size()}};
+            std::tie(result, detail) = failureOf(answer);
         }
-    } else {
-        std::tie(result, detail) = failureOf(answer);
+        state.insert("grid"_L1, grid);
     }
-    state.insert("grid"_L1, grid);
+    const bool gridOk = gridDue && (result == "ok"_L1 || result == "notModified"_L1);
 
-    if (result == "ok"_L1 || result == "notModified"_L1) {
+    // The Sun's X-ray class: with each aurora download (the tooltip's line), and on its own every ten minutes while the
+    // Sun's activity is shown. Under 1 KB; NOAA's file changes every minute, so the answer is a new one each time.
+    if (gridOk || flareDue) {
         auto flare = state.value("flare"_L1).toObject();
         const auto flareAnswer = get(manager, QUrl(QString::fromLatin1(FlareAddress)), flare.value("etag"_L1).toString().toLatin1(),
                                      flare.value("lastModified"_L1).toString().toLatin1());
+        QString flareResult;
+        QString flareDetail;
         if (flareAnswer.error == QNetworkReply::NoError && flareAnswer.status == 200) {
             const auto first = QJsonDocument::fromJson(flareAnswer.body).array().first().toObject();
             const auto cls = first.value("current_class"_L1).toString();
             const auto time = fromIsoUtc(first.value("time_tag"_L1).toString());
             static const QRegularExpression valid(u"^[ABCMX][0-9]+(\\.[0-9])?$"_s);
             if (valid.match(cls).hasMatch() && time.isValid()) {
+                flareResult = u"ok"_s;
                 flare = QJsonObject{{"class"_L1, cls}, {"time"_L1, isoUtc(time)}, {"fetched"_L1, isoUtc(current)},
-                                    {"etag"_L1, QString::fromLatin1(flareAnswer.etag)},
+                                    {"checked"_L1, isoUtc(current)}, {"etag"_L1, QString::fromLatin1(flareAnswer.etag)},
                                     {"lastModified"_L1, QString::fromLatin1(flareAnswer.lastModified)}};
             } else {
+                flareResult = u"badData"_s;
                 say(u"the X-ray class could not be read"_s);
             }
-        } else if (!(flareAnswer.error == QNetworkReply::NoError && flareAnswer.status == 304)) {
-            say(u"the X-ray class was not fetched: "_s + failureOf(flareAnswer).first + u' ' + failureOf(flareAnswer).second);
+        } else if (flareAnswer.error == QNetworkReply::NoError && flareAnswer.status == 304) {
+            flareResult = u"notModified"_s;
+            flare.insert("checked"_L1, isoUtc(current));
+        } else {
+            std::tie(flareResult, flareDetail) = failureOf(flareAnswer);
+            say(u"the X-ray class was not fetched: "_s + flareResult + u' ' + flareDetail);
         }
         state.insert("flare"_L1, flare);
+        state.insert("flareAttempt"_L1, QJsonObject{{"time"_L1, isoUtc(current)}, {"result"_L1, flareResult}, {"detail"_L1, flareDetail}});
+        if (!gridDue) {
+            say(u"X-ray class: %1 %2 (HTTP %3, %4 bytes)"_s.arg(flareResult, flare.value("class"_L1).toString())
+                    .arg(flareAnswer.status)
+                    .arg(flareAnswer.body.size()));
+        }
+    }
+    if (settings.sun && settings.refresh != Refresh::Manual) {
+        if (gridOk || flareDue) {
+            state.insert("flareNext"_L1, isoUtc(current.addSecs(FlareEverySeconds)));
+        }
+    } else {
+        state.remove("flareNext"_L1);
     }
 
-    const bool failed = !(result == "ok"_L1 || result == "notModified"_L1);
+    if (!gridDue) {
+        QString error;
+        if (!writeState(state, &error)) {
+            say(u"the state could not be written: "_s + error);
+            return 1;
+        }
+        return 0;
+    }
+
+    const bool failed = !gridOk;
     int failures = failed ? state.value("failures"_L1).toInt() + 1 : 0;
     state.insert("failures"_L1, failures);
     if (settings.refresh != Refresh::Manual) {

@@ -14,6 +14,7 @@
 #include <QTest>
 
 #include <cmath>
+#include <memory>
 
 using namespace SpaceWeather;
 using namespace Qt::StringLiterals;
@@ -204,6 +205,99 @@ private Q_SLOTS:
         QFile::remove(gridPath());
         QVERIFY(!auroraAt(tromso, u"weather-clear-night"_s));
         QVERIFY(!auroraAt({"nowhere", std::nan(""), std::nan("")}, u"weather-clear-night"_s));
+    }
+
+    // The Sun's activity in the clear-day icon (queue row 857, continuation 3): the class and its age decide the state
+    void sunStates()
+    {
+        const auto real = QMap<QString, QString>{{u"Look"_s, u"RealWeather"_s}};
+        const auto flare = [](const QString &cls, int minutesOld) {
+            const auto now = QDateTime::currentDateTimeUtc();
+            QJsonObject state{{u"flare"_s, QJsonObject{{u"class"_s, cls}, {u"time"_s, isoUtc(now.addSecs(-minutesOld * 60))},
+                                                       {u"fetched"_s, isoUtc(now)}}}};
+            QString error;
+            QVERIFY(writeState(state, &error));
+        };
+        const auto at = [](const QString &condition) {
+            Backend::instance()->reload();
+            auto *item = new Place;
+            item->setLatitude(brasilia.latitude);
+            item->setLongitude(brasilia.longitude);
+            item->setConditionIcon(condition);
+            return std::unique_ptr<Place>(item);
+        };
+        settings(real, {});
+        flare(u"B3.5"_s, 2);
+        auto item = at(u"weather-clear"_s);
+        QCOMPARE(item->sunState(), QString());
+        QCOMPARE(item->iconName(), u"weather-clear"_s);
+        QVERIFY(!item->replaced());
+        QVERIFY(item->toolTip().contains(u"The Sun is quiet: X-ray class B3.5"_s));
+        flare(u"C1.2"_s, 2);
+        item = at(u"weather-clear"_s);
+        QCOMPARE(item->sunState(), u"active"_s);
+        QCOMPARE(item->iconName(), u"weather-clear-active"_s);
+        QVERIFY(item->replaced());
+        QVERIFY(item->toolTip().contains(u"The Sun is active: X-ray class C1.2"_s));
+        flare(u"M2.0"_s, 5);
+        item = at(u"weather-clear"_s);
+        QCOMPARE(item->iconName(), u"weather-clear-flaring"_s);
+        QVERIFY(item->toolTip().contains(u"The Sun is flaring: X-ray class M2.0"_s));
+        // the panel: the colour panel icon reads the state's colour pair; the one-colour one keeps the look's own
+        QCOMPARE(item->iconFor(u"weather-clear-symbolic"_s), u"weather-clear-flaring-symbolic"_s);
+        QCOMPARE(item->iconFor(u"weather-few-clouds"_s), u"weather-few-clouds"_s);
+        flare(u"X1.1"_s, 15);
+        QCOMPARE(at(u"weather-clear"_s)->sunState(), u"flaring"_s);
+        // sixteen minutes old: never flaring
+        flare(u"M2.0"_s, 16);
+        item = at(u"weather-clear"_s);
+        QCOMPARE(item->sunState(), u"active"_s);
+        QVERIFY(item->toolTip().contains(u"The Sun is active: X-ray class M2.0"_s));
+        // older than the chosen refresh plus ten minutes: the ordinary sun, the class still said with its time
+        flare(u"M2.0"_s, 69);
+        QCOMPARE(at(u"weather-clear"_s)->sunState(), u"active"_s);
+        flare(u"M2.0"_s, 71);
+        item = at(u"weather-clear"_s);
+        QCOMPARE(item->sunState(), QString());
+        QCOMPARE(item->iconName(), u"weather-clear"_s);
+        QVERIFY(item->toolTip().contains(u"The Sun's X-ray class at"_s));
+        settings(real, {{u"Refresh"_s, u"Quarter"_s}});
+        flare(u"C1.2"_s, 24);
+        QCOMPARE(at(u"weather-clear"_s)->sunState(), u"active"_s);
+        flare(u"C1.2"_s, 26);
+        QCOMPARE(at(u"weather-clear"_s)->sunState(), QString());
+        settings(real, {{u"Refresh"_s, u"Manual"_s}});
+        flare(u"C1.2"_s, 69);
+        QCOMPARE(at(u"weather-clear"_s)->sunState(), u"active"_s);
+        // by night the night icon, whatever the class
+        settings(real, {});
+        flare(u"M2.0"_s, 2);
+        item = at(u"weather-clear-night"_s);
+        QCOMPARE(item->sunState(), QString());
+        QCOMPARE(item->iconName(), u"weather-clear-night"_s);
+        // only the clear-day icon
+        QCOMPARE(at(u"weather-few-clouds"_s)->iconName(), u"weather-few-clouds"_s);
+        // the one-colour panel icon
+        settings({{u"Look"_s, u"RealWeather"_s}, {u"PanelIcon"_s, u"OneColour"_s}}, {});
+        item = at(u"weather-clear"_s);
+        QCOMPARE(item->iconName(), u"weather-clear-flaring"_s);
+        QCOMPARE(item->iconFor(u"weather-clear-symbolic"_s), u"weather-clear-symbolic"_s);
+        // the switch off; another look (the switch follows the look; the person's choice wins, but the look has no states)
+        settings(real, {{u"Sun"_s, u"false"_s}});
+        QCOMPARE(at(u"weather-clear"_s)->iconName(), u"weather-clear"_s);
+        settings({{u"Look"_s, u"Photoreal"_s}}, {});
+        QVERIFY(!readSettings().sun);
+        QCOMPARE(at(u"weather-clear"_s)->iconName(), u"weather-clear"_s);
+        settings({{u"Look"_s, u"Photoreal"_s}}, {{u"Sun"_s, u"true"_s}});
+        QVERIFY(readSettings().sun);
+        QCOMPARE(at(u"weather-clear"_s)->iconName(), u"weather-clear"_s);
+        QVERIFY(Status().reason().contains(u"only in the Sparky Stereo Real Weather look"_s));
+        // no class at all: the ordinary sun, no line
+        QFile::remove(statePath());
+        settings(real, {});
+        item = at(u"weather-clear"_s);
+        QCOMPARE(item->iconName(), u"weather-clear"_s);
+        QVERIFY(item->toolTip().isEmpty());
     }
 
     void statusSentences()

@@ -29,17 +29,37 @@ QString noticesPath();
 
 enum class Refresh { Hourly, Quarter, Manual };
 
+// The Sun's X-ray class is asked for every ten minutes while the Sun's activity is shown (queue row 857, continuation 3)
+inline constexpr int FlareEverySeconds = 10 * 60;
+// A class older than this is never shown as flaring
+inline constexpr int FlaringForSeconds = 15 * 60;
+
 struct Settings {
-    bool enabled = false; // effective value: the person's switch, or on for the Real Weather look
+    bool enabled = false; // the aurora: the person's switch, or on for the Real Weather look
     bool explicitSwitch = false;
+    bool sun = false; // the Sun's activity in the clear-day icon: the person's switch, or on for the Real Weather look
+    bool sunExplicit = false;
     QString look; // effective look: Vector, Photoreal, RealWeather, IconTheme or empty
+    bool panelColour = true; // [Weather] PanelIcon: Colour (the engine strips -symbolic) or OneColour
     int level = 10;
     bool metered = false; // also download on a metered connection
     Refresh refresh = Refresh::Hourly;
 
     bool lookHasAurora() const;
+    // Only the Sparky Stereo Real Weather look has the Sun's states (weather-clear-active and weather-clear-flaring)
+    bool lookHasSunStates() const;
+    // Anything of space weather is on: the service has work
+    bool anyOn() const { return enabled || sun; }
     int intervalSeconds() const;
+    // A class older than this is not shown at all: the chosen refresh plus ten minutes (Manual counts as an hour)
+    int sunShownForSeconds() const;
 };
+
+// The Sun's state from NOAA's current X-ray class: below C quiet, C active, M and X flaring (M1 is where NOAA's radio
+// blackout scale starts). Flaring only while the class is at most 15 minutes old, then active; not shown at all once it
+// is older than the chosen refresh plus ten minutes, or when there is no class.
+enum class SunState { None, Quiet, Active, Flaring };
+SunState sunStateOf(const QString &xrayClass, const QDateTime &classTime, const Settings &settings, const QDateTime &now);
 
 // The settings as KConfig's cascade gives them (/etc/xdg, then the person's file)
 Settings readSettings();

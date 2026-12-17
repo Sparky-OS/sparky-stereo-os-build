@@ -49,6 +49,11 @@ Backend::Backend()
 {
     m_expiry.setSingleShot(true);
     connect(&m_expiry, &QTimer::timeout, this, &Backend::changed);
+    m_sunExpiry.setSingleShot(true);
+    connect(&m_sunExpiry, &QTimer::timeout, this, [this] {
+        scheduleSun();
+        Q_EMIT changed();
+    });
     // A writer replaces a file by renaming: settle the burst of events into one reload
     m_settle.setSingleShot(true);
     m_settle.setInterval(100);
@@ -103,7 +108,7 @@ void Backend::startUnit(const char *unit)
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
         call->deleteLater();
-        const QString error = call->isError() && settings.enabled
+        const QString error = call->isError() && settings.anyOn()
             ? i18nd("sparky-stereo-spaceweather", "The regular space weather updates could not be started: %1", call->error().message())
             : QString();
         if (error != timerError) {
@@ -119,11 +124,11 @@ void Backend::reload()
     settings = readSettings();
     grid = readCachedGrid();
     state = readState();
-    // The timer runs while space weather is on with a timed refresh: started as the module loads and whenever that
-    // becomes true. Switched on by the person (not at load), the service runs at once too, before the timer starts, so
-    // the timer counts its five minutes from that run; it downloads what is due. "Only when I press Update now" starts
-    // neither: the page's button does.
-    const bool timed = settings.enabled && settings.refresh != Refresh::Manual;
+    // The timer runs while space weather (the aurora, the Sun's activity, or both) is on with a timed refresh: started as
+    // the module loads and whenever that becomes true. Switched on by the person (not at load), the service runs at once
+    // too, before the timer starts, so the timer counts its five minutes from that run; it downloads what is due. "Only
+    // when I press Update now" starts neither: the page's button does.
+    const bool timed = settings.anyOn() && settings.refresh != Refresh::Manual;
     if (m_loaded && timed && !m_wasEnabled) {
         startUnit(ServiceUnit);
     }
@@ -134,14 +139,35 @@ void Backend::reload()
         timerError.clear();
     }
     m_loaded = true;
-    m_wasEnabled = settings.enabled;
+    m_wasEnabled = settings.anyOn();
     m_wasTimed = timed;
+    scheduleSun();
     m_expiry.stop();
     if (grid.isValid()) {
         const auto left = QDateTime::currentDateTimeUtc().msecsTo(grid.forecast);
         if (left > 0) {
             m_expiry.start(std::min<qint64>(left + 1000, std::numeric_limits<int>::max()));
         }
+    }
+}
+
+void Backend::scheduleSun()
+{
+    m_sunExpiry.stop();
+    const auto time = fromIsoUtc(state.value("flare"_L1).toObject().value("time"_L1).toString());
+    if (!settings.sun || !time.isValid()) {
+        return;
+    }
+    const auto now = QDateTime::currentDateTimeUtc();
+    qint64 soonest = -1;
+    for (const int limit : {FlaringForSeconds, settings.sunShownForSeconds()}) {
+        const auto left = now.msecsTo(time.addSecs(limit));
+        if (left > 0 && (soonest < 0 || left < soonest)) {
+            soonest = left;
+        }
+    }
+    if (soonest > 0) {
+        m_sunExpiry.start(std::min<qint64>(soonest + 1000, std::numeric_limits<int>::max()));
     }
 }
 
@@ -186,10 +212,18 @@ void Place::setConditionIcon(const QString &name)
 
 QString Place::iconFor(const QString &name) const
 {
-    if (!m_aurora) {
+    const bool symbolic = name.endsWith("-symbolic"_L1);
+    if (m_aurora) {
+        return symbolic ? u"weather-aurora-symbolic"_s : u"weather-aurora"_s;
+    }
+    if (m_sunState.isEmpty() || (symbolic ? name.chopped(9) : name) != "weather-clear"_L1) {
         return name;
     }
-    return name.endsWith("-symbolic"_L1) ? u"weather-aurora-symbolic"_s : u"weather-aurora"_s;
+    if (symbolic) {
+        // the one-colour panel icon reads the look's own -symbolic pair, which has no states
+        return m_panelColour ? u"weather-clear-%1-symbolic"_s.arg(m_sunState) : name;
+    }
+    return u"weather-clear-%1"_s.arg(m_sunState);
 }
 
 QString Place::iconName() const
@@ -210,20 +244,39 @@ void Place::update()
         toolTip = i18nd("sparky-stereo-spaceweather", "Aurora likely over this place around %1 (NOAA's aurora forecast: %2 %).",
                         formatTime(backend->grid.forecast), QLocale().toString(qRound(value)));
     }
-    if (active) {
-        const auto flare = backend->state.value("flare"_L1).toObject();
-        const auto time = fromIsoUtc(flare.value("time"_L1).toString());
-        if (time.isValid() && !flare.value("class"_L1).toString().isEmpty()) {
-            const auto line = i18nd("sparky-stereo-spaceweather", "The Sun's X-ray class at %1: %2 (NOAA).", formatTime(time),
-                                    flare.value("class"_L1).toString());
-            toolTip = toolTip.isEmpty() ? line : toolTip + u'\n' + line;
+    // The Sun's state in the clear-day icon of the Sparky Stereo Real Weather look, from NOAA's X-ray class and its age
+    const auto flare = backend->state.value("flare"_L1).toObject();
+    const auto flareTime = fromIsoUtc(flare.value("time"_L1).toString());
+    const auto flareClass = flare.value("class"_L1).toString();
+    const bool sunShown = settings.sun && settings.lookHasSunStates();
+    const auto sun = sunShown ? sunStateOf(flareClass, flareTime, settings, now) : SunState::None;
+    QString base = m_conditionIcon;
+    if (base.endsWith("-symbolic"_L1)) {
+        base.chop(9);
+    }
+    const bool clearDay = base == "weather-clear"_L1;
+    const QString sunState = !clearDay || aurora ? QString() : sun == SunState::Flaring ? u"flaring"_s : sun == SunState::Active ? u"active"_s : QString();
+    if ((active || settings.sun) && flareTime.isValid() && !flareClass.isEmpty()) {
+        // the line says the class behind the state the icon shows
+        QString line;
+        if (clearDay && !aurora && sun == SunState::Flaring) {
+            line = i18nd("sparky-stereo-spaceweather", "The Sun is flaring: X-ray class %2 at %1 (NOAA).", formatTime(flareTime), flareClass);
+        } else if (clearDay && !aurora && sun == SunState::Active) {
+            line = i18nd("sparky-stereo-spaceweather", "The Sun is active: X-ray class %2 at %1 (NOAA).", formatTime(flareTime), flareClass);
+        } else if (clearDay && !aurora && sun == SunState::Quiet) {
+            line = i18nd("sparky-stereo-spaceweather", "The Sun is quiet: X-ray class %2 at %1 (NOAA).", formatTime(flareTime), flareClass);
+        } else {
+            line = i18nd("sparky-stereo-spaceweather", "The Sun's X-ray class at %1: %2 (NOAA).", formatTime(flareTime), flareClass);
         }
+        toolTip = toolTip.isEmpty() ? line : toolTip + u'\n' + line;
     }
     const bool valueChanged = !(value == m_value || (std::isnan(value) && std::isnan(m_value)));
-    if (aurora != m_aurora || valueChanged || toolTip != m_toolTip) {
+    if (aurora != m_aurora || valueChanged || toolTip != m_toolTip || sunState != m_sunState || settings.panelColour != m_panelColour) {
         m_aurora = aurora;
         m_value = value;
         m_toolTip = toolTip;
+        m_sunState = sunState;
+        m_panelColour = settings.panelColour;
         Q_EMIT changed();
     }
 }
@@ -236,7 +289,7 @@ Status::Status(QObject *parent)
 
 bool Status::enabled() const
 {
-    return Backend::instance()->settings.enabled;
+    return Backend::instance()->settings.anyOn();
 }
 
 bool Status::lookHasAurora() const
@@ -247,14 +300,16 @@ bool Status::lookHasAurora() const
 QString Status::text() const
 {
     const auto *backend = Backend::instance();
-    if (!backend->settings.enabled) {
+    if (!backend->settings.anyOn()) {
         return tr("Space weather is off: nothing is downloaded.");
     }
-    const auto grid = backend->state.value("grid"_L1).toObject();
+    // the aurora's forecast when the aurora is on, else the Sun's X-ray class
+    const bool aurora = backend->settings.enabled;
+    const auto grid = backend->state.value(aurora ? "grid"_L1 : "flare"_L1).toObject();
     const auto fetched = fromIsoUtc(grid.value("fetched"_L1).toString());
     const auto checked = fromIsoUtc(grid.value("checked"_L1).toString());
     const auto updated = checked.isValid() && checked > fetched ? checked : fetched;
-    const auto next = fromIsoUtc(backend->state.value("next"_L1).toString());
+    const auto next = fromIsoUtc(backend->state.value(aurora ? "next"_L1 : "flareNext"_L1).toString());
     const bool manual = backend->settings.refresh == Refresh::Manual;
     if (!updated.isValid()) {
         return manual ? tr("Not downloaded yet. It is downloaded only when you press Update now.") : tr("Not downloaded yet.");
@@ -271,7 +326,7 @@ QString Status::text() const
 QString Status::reason() const
 {
     const auto *backend = Backend::instance();
-    if (!backend->settings.enabled) {
+    if (!backend->settings.anyOn()) {
         return {};
     }
     QStringList lines;
@@ -282,6 +337,8 @@ QString Status::reason() const
         lines << tr("Paused: this connection is metered. It starts again by itself when the connection is not metered.");
     } else if (result == "offline"_L1) {
         lines << tr("No network: nothing could be downloaded.");
+    } else if (!backend->settings.enabled) {
+        // only the Sun's activity is on: no aurora forecast is asked for, so no sentence about one (its own line is below)
     } else if (result == "notAnswering"_L1) {
         lines << (detail == "timeout"_L1 ? tr("NOAA's Space Weather Prediction Center did not answer in time.")
                                          : i18nd("sparky-stereo-spaceweather", "NOAA's Space Weather Prediction Center did not answer (%1).", detail));
@@ -295,11 +352,20 @@ QString Status::reason() const
         lines << i18nd("sparky-stereo-spaceweather", "The aurora forecast could not be saved: %1", detail);
     }
     const bool failed = !lines.isEmpty();
+    // the Sun's X-ray class, when its last request failed
+    const auto flareAttempt = backend->state.value("flareAttempt"_L1).toObject();
+    const auto flareResult = flareAttempt.value("result"_L1).toString();
+    if (backend->settings.sun && !flareResult.isEmpty() && flareResult != "ok"_L1 && flareResult != "notModified"_L1) {
+        const auto flareDetail = flareAttempt.value("detail"_L1).toString();
+        lines << i18nd("sparky-stereo-spaceweather", "The Sun's X-ray class could not be downloaded (%1).",
+                       flareResult == "notFound"_L1 || flareResult == "httpError"_L1 ? u"HTTP "_s + flareDetail
+                           : flareDetail.isEmpty() ? flareResult : flareDetail);
+    }
     if (!backend->state.value("networkManager"_L1).toBool(true) && !backend->settings.metered) {
         lines << tr("NetworkManager did not answer, so this computer cannot tell whether the connection is metered: updates are not paused.");
     }
     const auto &grid = backend->grid;
-    if (grid.isValid()) {
+    if (backend->settings.enabled && grid.isValid()) {
         if (failed) {
             lines << i18nd("sparky-stereo-spaceweather", "The last forecast, for %1, is kept.", formatTime(grid.forecast));
         }
@@ -308,8 +374,11 @@ QString Status::reason() const
                            formatTime(grid.forecast));
         }
     }
-    if (!backend->settings.lookHasAurora()) {
+    if (backend->settings.enabled && !backend->settings.lookHasAurora()) {
         lines << tr("The aurora icon is part of the Vector, Photoreal and Sparky Stereo Real Weather looks: with this look no aurora is shown.");
+    }
+    if (backend->settings.sun && !backend->settings.lookHasSunStates()) {
+        lines << tr("The Sun's activity is shown only in the Sparky Stereo Real Weather look: with this look the clear-day icon stays as it is.");
     }
     return lines.join(u'\n');
 }
