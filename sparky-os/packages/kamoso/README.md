@@ -136,7 +136,7 @@ build-amd64.sh builds the package in a Debian testing container with the edition
 The name label under a gallery tile was shown only while a stereo preview was active, or when the tile's preview had failed (patch 0005); in 2D a working tile had no name.
 The label's `visible` condition is removed, so the one label is shown always, with the same text, look and place in 2D and 3D; no second label exists.
 The delegate also gets the same name as its accessible name, with the role of a button and a press action that chooses the effect as a click does (it had no accessible interface before).
-`configgrid-test` adds `nameShowsIn2DAnd3D`: for the 31 tiles, in 2D and 3D, a visible label holds the translated name and the tile's accessible name equals it; it fails on 26.12.0 with patches 0001 to 0009 and passes with 0010.
+`configgrid-test` adds `nameShowsIn2DAnd3D`: for the 31 tiles, in 2D and 3D, a visible label holds the translated name and the tile's accessible name equals it; it passes with 0010 (both rows, in the package's build). Its failure without 0010 was not run as a test; the same check made live on the published 26.04.0-1+stereo3d3 by the rig's probe gave 0 of 31 names visible in 2D and no accessible name.
 
 ## The move to Debian's 26.12.0-1 (row 873)
 
