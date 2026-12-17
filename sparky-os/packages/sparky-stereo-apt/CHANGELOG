@@ -1,4 +1,15 @@
 -------------------------------------------------------------------------------
+  Version 20261215.1258.1~sparky9~0 (2026-12-15)
+-------------------------------------------------------------------------------
+  * The pins over the round after r1214a (queue row 1258): the edition now
+    ships CoolerControl's service and window (coolercontrold, coolercontrol,
+    queue row 790) and Anthropic's Agent Skills (anthropic-agent-skills,
+    queue row 808), so Debian's and deb-multimedia's builds of their binaries
+    and companions are blocked, as for every package the edition ships.
+    Nothing leaves the list. Everything of 20261214.1237.1~sparky9~0 is
+    carried unchanged.
+
+-------------------------------------------------------------------------------
   Version 20261214.1237.1~sparky9~0 (2026-12-14)
 -------------------------------------------------------------------------------
   * The pins over the round after r1213a (queue row 1237): the edition now
