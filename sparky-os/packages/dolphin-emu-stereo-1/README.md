@@ -1,6 +1,8 @@
 # dolphin-emu-stereo-1 (ORDER 39)
 
-Dolphin 2609.b+dfsg-1+stereo3d1+lc1, built from Debian's own source package (2609.b+dfsg-1, the release Debian testing ships) with two patches, `patches/stereo-1-one-declared-output.patch` and `patches/stereo-2-translations.patch`, made from branch `order39` of the edition's Dolphin fork (commits 9b9a77e to 0d9e0eb on Debian's patched tree 2b493fa).
+Dolphin 2609.b+dfsg-1+stereo3d3+lc1 (stereo3d1 was the first published build, ORDER 39), built from Debian's own source package (2609.b+dfsg-1, the release Debian testing ships) with two patches, `patches/stereo-1-one-declared-output.patch` and `patches/stereo-2-translations.patch`, made from branch `order39` of the edition's Dolphin fork (commits 9b9a77e to 0d9e0eb on Debian's patched tree 2b493fa).
+
+Row 1270 (2026-12-17): stereo3d3 is stereo3d1 rebuilt, with nothing else changed, because Debian testing replaced libfmt11 by libfmt12 on that day and stereo3d1's Depends named libfmt11, so it could not be newly installed. The source is Debian's 2609.b+dfsg-1 as before (its .dsc checksum is unchanged); the link gate's predecessor is Debian's own +b1 build, which is on libfmt12, and its archive configuration must name an index that has libfmt12. stereo3d2 was built on 2026-11-19, set aside on 2026-11-20 and never published, so the new build takes stereo3d3 and no two different builds carry one number. The changelog keeps the stereo3d1 entry with its text and date and adds one entry for the rebuild.
 
 Design followed:
 - /K3D/CLAUDE.md: "Every source ... hands KWin full side by side: the two eyes as separate complete pictures, side by side, left eye first, declared once"; "A program never stretches or squeezes an eye"; "a program that renders its own 3D scene offers no swap". The one output is the declared pair; Dolphin's top and bottom, anaglyph, quad buffer, passive, half-width eyes and eye swap are not built.

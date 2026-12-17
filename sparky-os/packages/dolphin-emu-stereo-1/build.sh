@@ -1,11 +1,11 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/19
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, ORDER 39: builds dolphin-emu 2609.b+dfsg-1+stereo3d1+lc1 from Debian's 2609.b+dfsg-1 source package:
+# Sparky Stereo OS, ORDER 39 and row 1270: builds dolphin-emu 2609.b+dfsg-1+stereo3d3+lc1 from Debian's 2609.b+dfsg-1 source package:
 # the source package once (the two patches of patches/, overlay.py, the changelog), then the Lean Code source, then the
 # build with the link and start gate against Debian's own build, then lean.release check-debs (the build record).
 # Usage: build.sh WORK PREVIOUS_DIR SOURCE_DIR IMAGE
-#   PREVIOUS_DIR: Debian's dolphin-emu 2609.b+dfsg-1 .deb files (the predecessor); SOURCE_DIR: Debian's .dsc, debian.tar.xz
+#   PREVIOUS_DIR: Debian's dolphin-emu 2609.b+dfsg-1+b1 .deb files (the predecessor; the +b1 build is on libfmt12); SOURCE_DIR: Debian's .dsc, debian.tar.xz
 #   and orig tarball; IMAGE: a debian:testing image with dpkg-dev, devscripts, debhelper, python3, clang, nodejs,
 #   node-acorn, perl and python3-yaml. SPARKY_REPO_DIR: the edition's published tree; SPARKY_LC_ARCHIVE_DIR: the link
 #   gate's folder (sources.json and the public keyrings it names, sparky-os/lean/archive.md). BUILD_NAME names the container.
