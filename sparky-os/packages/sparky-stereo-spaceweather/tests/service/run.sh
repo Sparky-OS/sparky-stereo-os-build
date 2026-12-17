@@ -99,6 +99,7 @@ check C5-again-silent "$([ $(( $(notices) - n0 )) = 1 ] && [ "$(requests)" = "$r
 python3 -I -c 'import json,sys,datetime as d; p=sys.argv[1]; s=json.load(open(p)); s["lastRequest"]=d.datetime.now(d.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"); json.dump(s, open(p, "w"))' $CACHE/state.json
 t0=$(date +%s); fetch --now > /dev/null; t1=$(date +%s)
 check C5-held-at-once "$([ $((t1 - t0)) -le 5 ] && [ "$(state attempt.result)" = held ]; echo $?)" "$((t1 - t0)) s, $(state attempt.result)"
+due_now  # the request time put back as C5 found it: a held answer never sets it
 echo guess-metered > $C/nm; sleep 0.5; fetch > /dev/null
 check C5-guess-yes-held "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
 
