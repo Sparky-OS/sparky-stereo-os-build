@@ -145,9 +145,9 @@ if sys.argv[2] == 'plasma-runners-addons':
         raise ValueError('Missing Plasma widgets package')
     paragraph = control.split(old, 1)[1].split('\n\n', 1)[0]
     # The aurora over the widget's place reads NOAA's forecast through org.sparky.spaceweather (queue row 857): a QML
-    # import of the applet's main file, so a Depends
+    # import of the applet's main file, so a Depends; the Sun's state needs the module's replaced and iconFor() of 0.1.2
     if 'sparky-stereo-spaceweather' not in paragraph:
-        control = control.replace(old, old + ' sparky-stereo-spaceweather,', 1)
+        control = control.replace(old, old + ' sparky-stereo-spaceweather (>= 0.1.2),', 1)
         paragraph = control.split(old, 1)[1].split('\n\n', 1)[0]
     if 'sparky-stereo-weather-icons' not in paragraph:
         control = control.replace(old, old + ' sparky-stereo-weather-icons,\n         qml6-module-org-kde-kirigami (>= 6.32.0-1+stereo3d2+lc1),\n        ', 1)
