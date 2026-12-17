@@ -1,0 +1,126 @@
+Description: Each effect's name shows under its tile in 2D too
+ The effects gallery's tile has one label with the effect's name (patch 0005,
+ translated by patch 0008). Its visible condition was "the stereo preview is
+ active, or this preview failed", so in 2D a working tile showed no name and
+ the person had to guess the effect from its picture. The condition is gone:
+ the label is shown always, in 2D and 3D alike, with the same text, look and
+ place; no label is added. The tile also gets the same name as its accessible
+ name, with the role of a button and a press action that chooses the effect as
+ a click does (the tile had no accessible interface, so a screen reader met
+ only the unnamed picture). Upstream Kamoso shows no name in its gallery at
+ all (26.12.0), so there is no change to carry.
+Author: Daniel Campos Ramos
+Origin: vendor
+Forwarded: no
+Last-Update: 2026-12-17
+
+--- a/autotests/configgrid-test.cpp
++++ b/autotests/configgrid-test.cpp
+@@ -13,6 +13,8 @@
+ #include "effectname.h"
+ #include <KLocalizedContext>
+ #include <KLocalizedString>
++#include <QAccessible>
++#include <QAccessibleInterface>
+ #include <QPointer>
+ #include <QQmlContext>
+ #include <QQmlEngine>
+@@ -303,6 +305,56 @@
+         QTRY_COMPARE(m_devices.device()->filters(), QStringLiteral("kam61nosuchelement"));
+     }
+ 
++    void nameShowsIn2DAnd3D_data()
++    {
++        QTest::addColumn<bool>("stereo");
++        QTest::newRow("2D") << false;
++        QTest::newRow("3D") << true;
++    }
++
++    // Queue row 873: every tile shows its effect's name, in 2D as in 3D, and a screen reader gets the same name
++    // from the tile (its accessible name, with the role of a button).
++    void nameShowsIn2DAnd3D()
++    {
++        QFETCH(bool, stereo);
++        m_webcam.setStereoPreviewActive(stereo);
++        QAccessible::setActive(true);
++        QQuickView view(&m_engine, nullptr);
++        QQuickItem *grid = loadGrid(view);
++        QVERIFY(grid);
++
++        auto *content = grid->property("contentItem").value<QQuickItem *>();
++        QVERIFY(content);
++        int tiles = 0;
++        for (QQuickItem *delegate : content->childItems()) {
++            QQmlContext *context = qmlContext(delegate);
++            if (!context || delegate->width() <= 0)
++                continue;
++            const QString filters = context->contextProperty(QStringLiteral("filters")).toString();
++            if (filters.isEmpty())
++                continue;
++            ++tiles;
++            const QString name = cameraEffectName(filters);
++            QVERIFY2(!name.isEmpty(), qPrintable(filters));
++
++            bool shown = false;
++            QList<QQuickItem *> stack{delegate};
++            while (!stack.isEmpty()) {
++                QQuickItem *item = stack.takeLast();
++                if (item->property("text").toString() == name && item->isVisible())
++                    shown = true;
++                stack.append(item->childItems());
++            }
++            QVERIFY2(shown, qPrintable(QStringLiteral("no visible name \"%1\" on the tile of %2").arg(name, filters)));
++
++            QAccessibleInterface *accessible = QAccessible::queryAccessibleInterface(delegate);
++            QVERIFY2(accessible, qPrintable(QStringLiteral("the tile of %1 has no accessible interface").arg(filters)));
++            QCOMPARE(accessible->text(QAccessible::Name), name);
++            QCOMPARE(accessible->role(), QAccessible::Button);
++        }
++        QCOMPARE(tiles, 31);
++    }
++
+ private:
+     QQuickItem *loadGrid(QQuickView &view)
+     {
+--- a/src/qml/Config.qml
++++ b/src/qml/Config.qml
+@@ -79,6 +79,18 @@
+         property bool previewFailed: false
+         id: delegateItem
+ 
++        // The tile's name for a screen reader: the same name the label shows (queue row 873)
++        Accessible.role: Accessible.Button
++        Accessible.name: WebcamControl.effectName(model.filters || "")
++        Accessible.onPressAction: delegateItem.choose()
++
++        function choose() {
++            if (DeviceManager.playingDevice.filters === model.filters)
++                DeviceManager.playingDevice.filters = ""
++            else
++                DeviceManager.playingDevice.filters = model.filters
++        }
++
+         width: Math.floor(view.width / columnCount) - Kirigami.Units.smallSpacing
+         height: width * 3/4
+ 
+@@ -129,19 +141,13 @@
+                 anchors.left: parent.left
+                 anchors.right: parent.right
+                 anchors.bottom: parent.bottom
+-                visible: WebcamControl.stereoPreviewActive || delegateItem.previewFailed
+                 text: WebcamControl.effectName(model.filters || "")
+                 wrapMode: Text.WordWrap
+                 padding: Kirigami.Units.smallSpacing
+                 background: Rectangle { color: Kirigami.Theme.backgroundColor; opacity: 0.9 }
+             }
+ 
+-            onClicked: {
+-                if (DeviceManager.playingDevice.filters === model.filters)
+-                    DeviceManager.playingDevice.filters = ""
+-                else
+-                    DeviceManager.playingDevice.filters = model.filters
+-            }
++            onClicked: delegateItem.choose()
+         }
+     }
+ }

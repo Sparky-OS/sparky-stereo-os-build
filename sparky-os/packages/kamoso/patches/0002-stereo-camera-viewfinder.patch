@@ -566,7 +566,7 @@ Last-Update: 2026-11-22
  pkg_check_modules(GStreamer IMPORTED_TARGET gstreamer-1.0>=${GSTREAMER_MIN_VERSION})
  pkg_check_modules(GStreamerVideo IMPORTED_TARGET gstreamer-video-1.0)
  
-@@ -67,3 +69,7 @@
+@@ -68,3 +70,7 @@
  install(FILES org.kde.kamoso.appdata.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
  
  feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

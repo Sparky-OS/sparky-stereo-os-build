@@ -12,7 +12,7 @@
 # SPARKY_LC_ARCHIVE_DIR (required): the link gate's sources.json and keyrings, mounted at /archive (sparky-os/lean/archive.md).
 # SPARKY_EDITION_REPO (required): the edition's published tree, mounted at /repo (the gate's file:/repo and the build's
 # edition packages: GStreamer's PipeWire and good plugins, Qt Multimedia, Kirigami).
-# SOURCE_INPUT (optional): a folder with Debian's kamoso_26.04.0-1 .dsc and archives instead of the deb-src index (Debian
+# SOURCE_INPUT (optional): a folder with Debian's kamoso_26.12.0-1 .dsc and archives instead of the deb-src index (Debian
 # testing has moved on; snapshot.debian.org keeps them, and build.sh checks them against source.sha256 either way).
 # SPARKY_BUILD_IMAGE (default debian:testing, amd64), SPARKY_BUILD_CONTAINER (the container's name; a lane gives its prefix),
 # SPARKY_CONTAINER_IDS (optional): a file that receives the container's full ID before it is removed.
@@ -77,10 +77,10 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 	apt-get -y --no-install-recommends install /layer/*.deb /declare/*.deb >/work/build-dep.log 2>&1 ||
 		{ tail -40 /work/build-dep.log; exit 1; }
 	if [ -d /source-input ]; then
-		apt-get -y --no-install-recommends build-dep /source-input/kamoso_26.04.0-1.dsc >>/work/build-dep.log 2>&1 ||
+		apt-get -y --no-install-recommends build-dep /source-input/kamoso_26.12.0-1.dsc >>/work/build-dep.log 2>&1 ||
 			{ tail -40 /work/build-dep.log; exit 1; }
 	else
-		apt-get -y --no-install-recommends build-dep "kamoso=26.04.0-1" >>/work/build-dep.log 2>&1 ||
+		apt-get -y --no-install-recommends build-dep "kamoso=26.12.0-1" >>/work/build-dep.log 2>&1 ||
 			{ tail -40 /work/build-dep.log; exit 1; }
 	fi
 	apt-get -y --no-install-recommends satisfy "$ADDED" >>/work/build-dep.log 2>&1 || { tail -40 /work/build-dep.log; exit 1; }
