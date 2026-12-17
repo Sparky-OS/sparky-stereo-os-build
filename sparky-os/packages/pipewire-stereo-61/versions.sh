@@ -4,6 +4,8 @@
 # When Debian testing moves PipeWire: DEBIAN_VERSION here, source.sha256 from the verified new source, then each patch
 # read against what upstream changed under it (README.md, "When Debian moves PipeWire").
 DEBIAN_VERSION=1.6.12-1
+# +stereo3d14 is the published +stereo3d13 rebuilt against libcamera 0.8 (make-source-14.sh, row 1258): the next
+# generation this recipe builds is +stereo3d15.
 OUR_REVISION=stereo3d13
 UPSTREAM_VERSION=${DEBIAN_VERSION%-*}
 VERSION=$DEBIAN_VERSION+$OUR_REVISION

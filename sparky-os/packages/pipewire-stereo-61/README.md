@@ -75,6 +75,16 @@ structure per size, a range is given with its preferred value first and a steppe
 range carries its step. The multiview conversion needed no change for that shape;
 the four interaction rows of tests/multiview-format.c prove each case.
 
+## +stereo3d14: the published source rebuilt against libcamera 0.8 (queue row 1258)
+
+Debian testing moved libcamera to 0.8 (libcamera0.8 0.8.0-4; libcamera0.7 left every archive) and rebuilt its pipewire
+of the same source as the binNMU 1.6.12-1+b1. The published +stereo3d13's libspa-0.2-libcamera names libcamera0.7, so
+an installed system keeps it and a new one (an image) cannot install it. `make-source-14.sh` makes
+1.6.12-1+stereo3d14+lc1 from the published source with `repo/lc-successor.py --in-place` (only the changelog changes);
+`release/build-from-lc-dsc.sh` builds it for amd64 and i386 from that one .dsc, and the AAC codec follows at
+1.6.12-1+stereo3d14+aac2+lc1 (`../pipewire-bluez5-codec-aac/build.sh 1.6.12 1.6.12-1+stereo3d14+lc1`). versions.sh
+still names the recipe's own generation, +stereo3d13: the recipe's next generation of its own is +stereo3d15.
+
 ## Upstream search
 
 On 2026-11-23 (PipeWire master 9638bb38ced9) and again on 2026-12-04 (master
