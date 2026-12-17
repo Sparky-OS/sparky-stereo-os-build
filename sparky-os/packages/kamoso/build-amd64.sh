@@ -12,6 +12,11 @@
 # SPARKY_LC_ARCHIVE_DIR (required): the link gate's sources.json and keyrings, mounted at /archive (sparky-os/lean/archive.md).
 # SPARKY_EDITION_REPO (required): the edition's published tree, mounted at /repo (the gate's file:/repo and the build's
 # edition packages: GStreamer's PipeWire and good plugins, Qt Multimedia, Kirigami).
+# SPARKY_EDITION_SIBLINGS (optional): a folder of edition .deb files the link gate takes as supplied inputs, mounted at /siblings.
+# Give sparky-stereo-apt of the published tree: its pins (Origin Sparky Stereo OS at 1001) are what an installed edition has, so
+# the gate resolves the edition's Qt Multimedia and GStreamer builds while Debian testing carries a higher version of them
+# (2026-12-17: Debian's qt6-multimedia 6.11.2-4 against the edition's 6.11.2-3+stereo3d22 made the previous Kamoso fail with an
+# undefined QVideoFrameFormat::setStereoMode, a symbol only the edition's library has).
 # SOURCE_INPUT (optional): a folder with Debian's kamoso_26.12.0-1 .dsc and archives instead of the deb-src index (Debian
 # testing has moved on; snapshot.debian.org keeps them, and build.sh checks them against source.sha256 either way).
 # SPARKY_BUILD_IMAGE (default debian:testing, amd64), SPARKY_BUILD_CONTAINER (the container's name; a lane gives its prefix),
@@ -38,6 +43,9 @@ if [ $# -eq 4 ]; then
 fi
 if [ -n "${SOURCE_INPUT:-}" ]; then
 	extra+=(--mount "type=bind,src=$(cd "$SOURCE_INPUT" && pwd -P),dst=/source-input,readonly"); inner_env+=(SOURCE_INPUT=/source-input)
+fi
+if [ -n "${SPARKY_EDITION_SIBLINGS:-}" ]; then
+	extra+=(--mount "type=bind,src=$(cd "$SPARKY_EDITION_SIBLINGS" && pwd -P),dst=/siblings,readonly"); inner_env+=(SPARKY_LC_SIBLINGS_FILE=/work/edition-siblings.txt)
 fi
 # the build dependencies build.sh adds to Debian's control, read from build.sh itself so the two never differ
 added=$(sed -n "s/.*replace('Build-Depends:', 'Build-Depends: \(.*\),')\.replace('\\\\nDepends:'.*/\1/p" "$HERE/build.sh")
@@ -84,6 +92,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 			{ tail -40 /work/build-dep.log; exit 1; }
 	fi
 	apt-get -y --no-install-recommends satisfy "$ADDED" >>/work/build-dep.log 2>&1 || { tail -40 /work/build-dep.log; exit 1; }
+	if [ -d /siblings ]; then ls /siblings/*.deb >/work/edition-siblings.txt; fi
 	dpkg-query -W -f="\${Package}\t\${Version}\t\${Architecture}\n" >/work/build-environment.tsv
 	id -u builder >/dev/null 2>&1 || useradd --create-home --uid 1000 builder
 	mkdir -p /work/out /work/link-scratch
