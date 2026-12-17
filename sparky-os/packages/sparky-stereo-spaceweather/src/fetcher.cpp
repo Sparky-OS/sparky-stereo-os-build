@@ -240,6 +240,12 @@ int main(int argc, char **argv)
     };
 
     const auto connection = readConnection();
+    // Without NetworkManager on the system bus a metered connection cannot be seen: the downloads are not held, and the
+    // page says so (the state's "networkManager")
+    state.insert("networkManager"_L1, connection.known);
+    if (!connection.known) {
+        say(u"NetworkManager did not answer on the system bus: a metered connection cannot be seen, so nothing is held"_s);
+    }
     if (connection.known && connection.metered && !settings.metered) {
         // Held: nothing is asked; the next tick looks at the connection again, so it starts again by itself
         if (previousAttempt.value("result"_L1).toString() != "held"_L1 || requested) {

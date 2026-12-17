@@ -4,5 +4,7 @@ sparky-stereo-spaceweather (0.1.0) unstable; urgency=medium
     timer fetches NOAA SWPC's global aurora forecast and the Sun's X-ray
     class when due, and the QML module org.sparky.spaceweather looks the
     widgets' place up in it on this computer.
+  * When NetworkManager does not answer, the downloads are not held and the
+    page says that a metered connection cannot be seen.
 
  -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Tue, 15 Dec 2026 04:10:00 +0000

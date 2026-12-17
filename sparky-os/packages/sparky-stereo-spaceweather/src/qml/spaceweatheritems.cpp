@@ -257,6 +257,9 @@ QString Status::reason() const
         lines << i18nd("sparky-stereo-spaceweather", "The aurora forecast could not be saved: %1", detail);
     }
     const bool failed = !lines.isEmpty();
+    if (!backend->state.value("networkManager"_L1).toBool(true) && !backend->settings.metered) {
+        lines << tr("NetworkManager did not answer, so this computer cannot tell whether the connection is metered: updates are not paused.");
+    }
     const auto &grid = backend->grid;
     if (grid.isValid()) {
         if (failed) {

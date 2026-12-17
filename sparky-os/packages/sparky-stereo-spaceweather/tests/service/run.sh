@@ -38,6 +38,7 @@ dbus-daemon --config-file=$C/system.conf --fork --nopidfile
 export DBUS_SYSTEM_BUS_ADDRESS=unix:path=$C/system_bus_socket
 echo unmetered > $C/nm
 python3 -I "$HERE/fake-nm.py" $C/nm > "$OUT/fake-nm.log" 2>&1 &
+nm_pid=$!
 
 # The person and their session bus with the stand-in notification server
 id -u person > /dev/null 2>&1 || useradd -m -u 1000 person
@@ -155,6 +156,17 @@ check C12-switch-on-wins "$([ $(( $(requests) - r0 )) -ge 1 ]; echo $?)" "$(( $(
 settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=false'
 due_now; r0=$(requests); fetch --now > /dev/null
 check C12-switch-off-wins "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
+
+echo "== C14 no NetworkManager on the system bus: fetched, and the state says the metered state could not be seen" >> "$OUT/fetcher.log"
+settings '[Weather]' 'Look=RealWeather'
+kill "$nm_pid"; wait "$nm_pid" 2> /dev/null; sleep 0.5
+due_now; r0=$(requests); fetch > /dev/null
+check C14-not-held "$([ $(( $(requests) - r0 )) -ge 1 ]; echo $?)" "$(( $(requests) - r0 )) requests"
+check C14-said "$([ "$(state networkManager)" = False ] && grep -q 'NetworkManager did not answer' "$OUT/fetcher.log"; echo $?)" "networkManager=$(state networkManager)"
+python3 -I "$HERE/fake-nm.py" $C/nm >> "$OUT/fake-nm.log" 2>&1 &
+nm_pid=$!; sleep 0.5
+due_now; fetch > /dev/null
+check C14-known-again "$([ "$(state networkManager)" = True ]; echo $?)" "networkManager=$(state networkManager)"
 
 echo "== C13 every request: the two addresses, no query, the program's own name, no cookie, nothing of the place or machine" >> "$OUT/fetcher.log"
 cp $C/requests.jsonl "$OUT/requests.jsonl"; cp $C/person/notifications.jsonl "$OUT/notifications.jsonl" 2>/dev/null || true
