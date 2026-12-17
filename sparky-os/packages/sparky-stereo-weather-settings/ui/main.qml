@@ -91,11 +91,22 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: page.tr("Space weather")
         }
         Controls.CheckBox {
+            id: auroraBox
             objectName: "spaceWeatherEnabled"
             readonly property string look: kcm.values["Look"] === "Auto" ? (kcm.values["HardwareLook"] || kcm.machineLook) : kcm.values["Look"]
             text: page.tr("Show the aurora over the weather widgets' place")
             checked: kcm.values["SpaceWeather/Enabled"] === "" ? look === "RealWeather" : kcm.values["SpaceWeather/Enabled"] === "true"
             onToggled: kcm.change("SpaceWeather/Enabled", checked ? "true" : "false")
+        }
+        // The Sun's state in the clear-day icon of the Real Weather look (row 857, continuation 3): follows the look as the
+        // aurora's switch does, the person's choice wins
+        Controls.CheckBox {
+            id: sunBox
+            objectName: "spaceWeatherSun"
+            readonly property bool shown: checked && auroraBox.look === "RealWeather"
+            text: page.tr("Show the Sun's activity in the clear-day icon")
+            checked: kcm.values["SpaceWeather/Sun"] === "" ? auroraBox.look === "RealWeather" : kcm.values["SpaceWeather/Sun"] === "true"
+            onToggled: kcm.change("SpaceWeather/Sun", checked ? "true" : "false")
         }
         SettingBox {
             objectName: "spaceWeatherLevel"
@@ -160,10 +171,26 @@ KCM.SimpleKCM {
             objectName: "spaceWeatherSent"
             Layout.maximumWidth: Kirigami.Units.gridUnit * 28
             wrapMode: Text.Wrap
-            text: (kcm.values["SpaceWeather/Refresh"] === "Quarter" ? page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone: about 160 KB each time it has changed, at most about 15 MB a day. It also downloads the Sun's X-ray class, under 1 KB.")
-                   : kcm.values["SpaceWeather/Refresh"] === "Manual" ? page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone, only when you press Update now: about 160 KB. It also downloads the Sun's X-ray class, under 1 KB.")
-                   : page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone: about 160 KB each time it has changed, at most about 8 MB a day. It also downloads the Sun's X-ray class, under 1 KB."))
-                  + " " + page.tr("Your place is looked up on this computer and is never sent. Each request shows NOAA your internet address and the name of this program.")
+            // what is downloaded with the switches as they are; with nothing on, what switching on would download (the status
+            // line says that nothing is downloaded now). The X-ray class every ten minutes only where the look shows the Sun.
+            text: {
+                const refresh = kcm.values["SpaceWeather/Refresh"]
+                const none = !auroraBox.checked && !sunBox.shown
+                const parts = []
+                if (auroraBox.checked || none) {
+                    parts.push(refresh === "Quarter" ? page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone: about 160 KB each time it has changed, at most about 15 MB a day.")
+                               : refresh === "Manual" ? page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone, only when you press Update now: about 160 KB.")
+                               : page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone: about 160 KB each time it has changed, at most about 10 MB a day."))
+                }
+                if (sunBox.shown || none) {
+                    parts.push(refresh === "Manual" ? page.tr("The Sun's X-ray class, the same file for everyone, is downloaded only when you press Update now: under 1 KB.")
+                               : page.tr("The Sun's X-ray class, the same file for everyone, is downloaded every ten minutes: under 1 KB each time, about 65 KB a day, plus a few kilobytes each time to open the secure connection."))
+                } else {
+                    parts.push(page.tr("It also downloads the Sun's X-ray class with each forecast, under 1 KB."))
+                }
+                parts.push(page.tr("Your place is looked up on this computer and is never sent. Each request shows NOAA your internet address and the name of this program."))
+                return parts.join(" ")
+            }
         }
         Controls.Label {
             objectName: "spaceWeatherCredits"

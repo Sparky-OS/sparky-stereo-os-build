@@ -1,3 +1,16 @@
+sparky-stereo-weather-settings (0.1.3) unstable; urgency=medium
+
+  * Space weather (queue row 857, continuation 3): the switch "Show the Sun's
+    activity in the clear-day icon" ([SpaceWeather] Sun, following the look
+    as the aurora's switch does, the person's choice winning); the amount
+    downloaded said by switch and refresh: the aurora forecast at most about
+    10 MB a day hourly (measured at NOAA's shortest lead, 30 minutes), the
+    Sun's X-ray class every ten minutes under 1 KB each time, about 65 KB a
+    day, plus the secure connection's own few kilobytes each time. Ten
+    languages (drafts). Depends on sparky-stereo-spaceweather 0.1.2 or later.
+
+ -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Thu, 17 Dec 2026 08:18:09 +0000
+
 sparky-stereo-weather-settings (0.1.2) unstable; urgency=medium
 
   * Space weather (queue row 857, continuation 2): the hourly refresh is

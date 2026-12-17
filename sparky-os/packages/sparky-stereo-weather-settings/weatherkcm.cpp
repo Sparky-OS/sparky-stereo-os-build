@@ -32,6 +32,8 @@ const std::array settings{
     Setting{u"Animation"_s, u"true"_s, {u"true"_s, u"false"_s}},
     // Space weather (queue row 857): unset follows the look (on for Sparky Stereo Real Weather), the person's switch wins
     Setting{u"SpaceWeather/Enabled"_s, {}, {QString(), u"true"_s, u"false"_s}},
+    // The Sun's activity in the clear-day icon (row 857, continuation 3): unset follows the look, as Enabled does
+    Setting{u"SpaceWeather/Sun"_s, {}, {QString(), u"true"_s, u"false"_s}},
     // NOAA's own levels, from its aurora map's legend; the lowest is the default
     Setting{u"SpaceWeather/Level"_s, u"10"_s, {u"10"_s, u"50"_s, u"90"_s}},
     Setting{u"SpaceWeather/Metered"_s, u"false"_s, {u"false"_s, u"true"_s}},
