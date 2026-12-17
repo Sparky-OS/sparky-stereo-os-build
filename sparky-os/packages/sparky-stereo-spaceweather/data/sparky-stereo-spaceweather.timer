@@ -1,0 +1,10 @@
+[Unit]
+Description=Look every five minutes whether space weather is due
+
+[Timer]
+OnStartupSec=1min
+OnUnitActiveSec=5min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

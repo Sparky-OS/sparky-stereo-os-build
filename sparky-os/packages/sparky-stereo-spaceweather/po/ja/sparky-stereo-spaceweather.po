@@ -1,0 +1,95 @@
+msgid ""
+msgstr "Project-Id-Version: sparky-stereo-spaceweather 0.1.0\nLanguage: ja\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n"
+
+msgid "Space weather"
+msgstr "宇宙天気"
+
+msgid "Space weather paused"
+msgstr "宇宙天気を一時停止"
+
+msgid "Space weather updates are paused on this metered connection. The last data, from %1, is kept. They start again by themselves when the connection is not metered."
+msgstr "この従量制接続では宇宙天気の更新を一時停止しています。%1 の最新データは保持されます。従量制でない接続になると自動的に再開します。"
+
+msgid "Space weather updates are paused on this metered connection. Nothing has been downloaded yet. They start by themselves when the connection is not metered."
+msgstr "この従量制接続では宇宙天気の更新を一時停止しています。まだ何もダウンロードしていません。従量制でない接続になると自動的に開始します。"
+
+msgid "Aurora likely over this place around %1 (NOAA's aurora forecast: %2 %)."
+msgstr "%1 ごろ、この場所でオーロラが見られる見込みです（NOAA のオーロラ予報: %2 %）。"
+
+msgid "The Sun's X-ray class at %1: %2 (NOAA)."
+msgstr "%1 の太陽の X 線クラス: %2（NOAA）。"
+
+msgid "Space weather is off: nothing is downloaded."
+msgstr "宇宙天気はオフです。何もダウンロードしません。"
+
+msgid "Not downloaded yet. It is downloaded only when you press Update now."
+msgstr "まだダウンロードしていません。「今すぐ更新」を押したときだけダウンロードします。"
+
+msgid "Not downloaded yet."
+msgstr "まだダウンロードしていません。"
+
+msgid "Updated %1. It is updated only when you press Update now."
+msgstr "%1 に更新しました。「今すぐ更新」を押したときだけ更新します。"
+
+msgid "Updated %1, next within five minutes."
+msgstr "%1 に更新しました。次は 5 分以内です。"
+
+msgid "Updated %1, next about %2."
+msgstr "%1 に更新しました。次は %2 ごろです。"
+
+msgid "Paused: this connection is metered. It starts again by itself when the connection is not metered."
+msgstr "一時停止中: この接続は従量制です。従量制でない接続になると自動的に再開します。"
+
+msgid "No network: nothing could be downloaded."
+msgstr "ネットワークがありません。何もダウンロードできませんでした。"
+
+msgid "NOAA's Space Weather Prediction Center did not answer in time."
+msgstr "NOAA の Space Weather Prediction Center が時間内に応答しませんでした。"
+
+msgid "NOAA's Space Weather Prediction Center did not answer (%1)."
+msgstr "NOAA の Space Weather Prediction Center が応答しませんでした（%1）。"
+
+msgid "NOAA's server did not find the aurora forecast (HTTP 404)."
+msgstr "NOAA のサーバーにオーロラ予報が見つかりませんでした（HTTP 404）。"
+
+msgid "NOAA's server answered with an error (HTTP %1)."
+msgstr "NOAA のサーバーがエラーを返しました（HTTP %1）。"
+
+msgid "NOAA's aurora forecast could not be read."
+msgstr "NOAA のオーロラ予報を読み取れませんでした。"
+
+msgid "The aurora forecast could not be saved: %1"
+msgstr "オーロラ予報を保存できませんでした: %1"
+
+msgid "The last forecast, for %1, is kept."
+msgstr "%1 の最新予報は保持されます。"
+
+msgid "The aurora forecast was for %1, which has passed: no aurora is shown until a newer one is downloaded."
+msgstr "オーロラ予報は %1 のもので、その時刻を過ぎました。新しい予報をダウンロードするまでオーロラは表示しません。"
+
+msgid "The aurora icon is part of the Vector, Photoreal and Sparky Stereo Real Weather looks: with this look no aurora is shown."
+msgstr "オーロラのアイコンはベクター、フォトリアル、Sparky Stereo Real Weather の外観にあります。この外観ではオーロラは表示されません。"
+
+msgid "The update could not be started: %1"
+msgstr "更新を開始できませんでした: %1"
+
+msgid "NetworkManager did not answer, so this computer cannot tell whether the connection is metered: updates are not paused."
+msgstr "NetworkManager が応答しなかったため、このコンピューターは接続が従量制かどうかを判断できません。更新は一時停止されません。"
+
+msgid "The regular space weather updates could not be started: %1"
+msgstr "宇宙天気の定期更新を開始できませんでした: %1"
+
+msgid "The Sun is flaring: X-ray class %2 at %1 (NOAA)."
+msgstr "太陽フレア発生中: %1 の X 線クラス %2（NOAA）。"
+
+msgid "The Sun is active: X-ray class %2 at %1 (NOAA)."
+msgstr "太陽は活発です: %1 の X 線クラス %2（NOAA）。"
+
+msgid "The Sun is quiet: X-ray class %2 at %1 (NOAA)."
+msgstr "太陽は静穏です: %1 の X 線クラス %2（NOAA）。"
+
+msgid "The Sun's X-ray class could not be downloaded (%1)."
+msgstr "太陽の X 線クラスをダウンロードできませんでした（%1）。"
+
+msgid "The Sun's activity is shown only in the Sparky Stereo Real Weather look: with this look the clear-day icon stays as it is, and nothing is downloaded for it."
+msgstr "太陽の活動は Sparky Stereo Real Weather の外観でのみ表示されます。この外観では晴れた日のアイコンはそのままで、そのためのダウンロードはありません。"

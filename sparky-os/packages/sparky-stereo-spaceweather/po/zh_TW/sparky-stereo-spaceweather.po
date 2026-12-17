@@ -1,0 +1,95 @@
+msgid ""
+msgstr "Project-Id-Version: sparky-stereo-spaceweather 0.1.0\nLanguage: zh_TW\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n"
+
+msgid "Space weather"
+msgstr "太空天氣"
+
+msgid "Space weather paused"
+msgstr "太空天氣已暫停"
+
+msgid "Space weather updates are paused on this metered connection. The last data, from %1, is kept. They start again by themselves when the connection is not metered."
+msgstr "在此計量付費連線上，太空天氣更新已暫停。保留 %1 的最新資料。連線不再計量付費時會自動恢復。"
+
+msgid "Space weather updates are paused on this metered connection. Nothing has been downloaded yet. They start by themselves when the connection is not metered."
+msgstr "在此計量付費連線上，太空天氣更新已暫停。尚未下載任何內容。連線不再計量付費時會自動開始。"
+
+msgid "Aurora likely over this place around %1 (NOAA's aurora forecast: %2 %)."
+msgstr "約 %1 時此地可能出現極光（NOAA 極光預報：%2 %）。"
+
+msgid "The Sun's X-ray class at %1: %2 (NOAA)."
+msgstr "%1 時太陽的 X 射線等級：%2（NOAA）。"
+
+msgid "Space weather is off: nothing is downloaded."
+msgstr "太空天氣已關閉：不下載任何內容。"
+
+msgid "Not downloaded yet. It is downloaded only when you press Update now."
+msgstr "尚未下載。僅在您按下「立即更新」時下載。"
+
+msgid "Not downloaded yet."
+msgstr "尚未下載。"
+
+msgid "Updated %1. It is updated only when you press Update now."
+msgstr "已於 %1 更新。僅在您按下「立即更新」時更新。"
+
+msgid "Updated %1, next within five minutes."
+msgstr "已於 %1 更新，下次在五分鐘內。"
+
+msgid "Updated %1, next about %2."
+msgstr "已於 %1 更新，下次約在 %2。"
+
+msgid "Paused: this connection is metered. It starts again by itself when the connection is not metered."
+msgstr "已暫停：此連線為計量付費。連線不再計量付費時會自動恢復。"
+
+msgid "No network: nothing could be downloaded."
+msgstr "沒有網路：無法下載任何內容。"
+
+msgid "NOAA's Space Weather Prediction Center did not answer in time."
+msgstr "NOAA 的 Space Weather Prediction Center 未及時回應。"
+
+msgid "NOAA's Space Weather Prediction Center did not answer (%1)."
+msgstr "NOAA 的 Space Weather Prediction Center 未回應（%1）。"
+
+msgid "NOAA's server did not find the aurora forecast (HTTP 404)."
+msgstr "NOAA 的伺服器找不到極光預報（HTTP 404）。"
+
+msgid "NOAA's server answered with an error (HTTP %1)."
+msgstr "NOAA 的伺服器傳回了錯誤（HTTP %1）。"
+
+msgid "NOAA's aurora forecast could not be read."
+msgstr "無法讀取 NOAA 的極光預報。"
+
+msgid "The aurora forecast could not be saved: %1"
+msgstr "無法儲存極光預報：%1"
+
+msgid "The last forecast, for %1, is kept."
+msgstr "保留 %1 的最新預報。"
+
+msgid "The aurora forecast was for %1, which has passed: no aurora is shown until a newer one is downloaded."
+msgstr "極光預報針對的是 %1，該時間已過：在下載較新的預報之前不顯示極光。"
+
+msgid "The aurora icon is part of the Vector, Photoreal and Sparky Stereo Real Weather looks: with this look no aurora is shown."
+msgstr "極光圖示屬於向量、擬真照片和 Sparky Stereo Real Weather 外觀：使用此外觀時不顯示極光。"
+
+msgid "The update could not be started: %1"
+msgstr "無法開始更新：%1"
+
+msgid "NetworkManager did not answer, so this computer cannot tell whether the connection is metered: updates are not paused."
+msgstr "NetworkManager 沒有回應，因此這台電腦無法判斷此連線是否為計量付費：更新不會暫停。"
+
+msgid "The regular space weather updates could not be started: %1"
+msgstr "無法開始太空天氣的定期更新：%1"
+
+msgid "The Sun is flaring: X-ray class %2 at %1 (NOAA)."
+msgstr "太陽正在閃焰爆發：%1 時 X 射線等級 %2（NOAA）。"
+
+msgid "The Sun is active: X-ray class %2 at %1 (NOAA)."
+msgstr "太陽活躍：%1 時 X 射線等級 %2（NOAA）。"
+
+msgid "The Sun is quiet: X-ray class %2 at %1 (NOAA)."
+msgstr "太陽平靜：%1 時 X 射線等級 %2（NOAA）。"
+
+msgid "The Sun's X-ray class could not be downloaded (%1)."
+msgstr "無法下載太陽的 X 射線等級（%1）。"
+
+msgid "The Sun's activity is shown only in the Sparky Stereo Real Weather look: with this look the clear-day icon stays as it is, and nothing is downloaded for it."
+msgstr "太陽活動僅在 Sparky Stereo Real Weather 外觀中顯示：使用此外觀時晴天圖示保持不變，也不會為此下載任何內容。"

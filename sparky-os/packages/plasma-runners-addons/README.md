@@ -58,3 +58,14 @@ plasma-widgets-addons gains `Recommends: geoclue-2.0` (GeoClue's package also st
 The build runs with no network (the currency test refuses a default route), so the link gate reads an offline archive made first:
 `IMAGE=BUILDER bash sparky-os/repo/build-weather-offline-archive.sh ARCHIVE PREVIOUS PUBLISHED` (signed indexes and the predecessor's dependencies fetched in a networked container, then the gate run offline on the predecessor round after round, each missing package fetched by the signed index's SHA-256, until it passes).
 `build-weather-cohort.sh` refuses an archive whose `sources.json` names an online source when the build has no network.
+
+## Space weather over the place (queue row 857, +stereo3d7)
+
+On the published `4:6.7.4-1+stereo3d5+lc1`, the cohort build adds `weather-aurora-from-space-weather.patch` after row 769's patches.
+The widget makes one `SpaceWeather` item of `org.sparky.spaceweather` (package sparky-stereo-spaceweather) from the station's coordinates and the current condition's icon name.
+While the item's `replaced` is true, the compact icon takes `iconFor(name)` after the panel's symbolic step, and the expanded view's top icon takes `iconName`.
+The aurora replaces any dark clear condition. The Sun's state replaces only `weather-clear` in the Sparky Stereo Real Weather look.
+In the panel, `iconFor` keeps the symbolic name with the one-colour panel icon, whose symbolic pair has no states.
+The tooltip gains the item's lines.
+plasma-widgets-addons depends on sparky-stereo-spaceweather.
++stereo3d6 (the aurora alone) was staged and never published; +stereo3d7 replaces it with the same base.

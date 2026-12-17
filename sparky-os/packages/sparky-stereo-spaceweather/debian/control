@@ -1,0 +1,22 @@
+Source: sparky-stereo-spaceweather
+Section: kde
+Priority: optional
+Maintainer: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, gettext, libkf6config-dev, libkf6i18n-dev,
+ qt6-base-dev, qt6-declarative-dev
+Standards-Version: 4.7.4
+Rules-Requires-Root: no
+
+Package: sparky-stereo-spaceweather
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Space weather for the edition's weather icons
+ A small user service, run by a timer, that downloads NOAA's global aurora
+ forecast and the Sun's X-ray class when they are due, with conditional
+ requests, and keeps a compact copy in the person's cache folder. It holds
+ its downloads on a metered connection and says why when it cannot fetch.
+ .
+ The QML module org.sparky.spaceweather looks the weather widgets' place up
+ in that copy on the computer, so the place is never sent, and gives the
+ aurora icon when the place is dark, the sky is clear and NOAA's chosen
+ level is reached.
