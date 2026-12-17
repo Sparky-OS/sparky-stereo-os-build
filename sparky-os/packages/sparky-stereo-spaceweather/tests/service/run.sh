@@ -1,20 +1,42 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# run.sh FETCHER FIXTURES OUT: the service's cases, as root in a throwaway container with no network. NOAA's host is
-# answered on the loopback by noaa-standin.py (a test authority), NetworkManager by fake-nm.py on a private system bus,
-# the desktop's notifications by fake-notifications.py; the fetcher runs as an ordinary person. One line per check in
-# OUT/checks.txt; every request the fetcher made is in OUT/requests.jsonl; exit 1 when a check fails.
+# run.sh FETCHER FIXTURES OUT [QML_IMPORT_PATH]: the service's cases, as root in a throwaway container with no network.
+# NOAA's host is answered on the loopback by noaa-standin.py (a test authority), NetworkManager by fake-nm.py on a private
+# system bus, the desktop's notifications by fake-notifications.py and the person's systemd by fake-systemd.py; the
+# fetcher runs as an ordinary person. QML_IMPORT_PATH holds org/sparky/spaceweather for the module's case (C18); the
+# timeline case (C17) needs libfaketime. Each check prints PASS or FAIL as it happens and is one line in
+# OUT/checks.txt; the last line says how many passed and failed; every request the fetcher made is in
+# OUT/requests.jsonl. Exit 1 when a check fails, 2 when the run stopped before its last case.
 set -uo pipefail
-FETCHER=$(realpath "$1") FIX=$(realpath "$2") OUT=$3
+FETCHER=$(realpath "$1") FIX=$(realpath "$2") OUT=$3 QML_IMPORT=${4:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
 C=/run/sw857
 mkdir -p "$C" "$OUT"
 chmod 755 "$C"
 : > "$OUT/checks.txt"
-failed=0
+# the run's own output on a descriptor of its own: a verdict printed while a case's output goes elsewhere (a trap that
+# runs inside "fetch > /dev/null") still reaches it
+exec 3>&1
+failed=0 passes=0 fails=0 finished=0 case_now=start
 check() { # NAME CONDITION-EXIT-STATUS DETAIL
-	if [ "$2" = 0 ]; then echo "PASS $1" >> "$OUT/checks.txt"; else echo "FAIL $1: $3" >> "$OUT/checks.txt"; failed=1; fi
+	local line
+	if [ "$2" = 0 ]; then line="PASS $1"; passes=$((passes + 1)); else line="FAIL $1: $3"; fails=$((fails + 1)); failed=1; fi
+	echo "$line" >> "$OUT/checks.txt"
+	echo "$line" >&3
 }
+# a run that stops before its last case says so, with what it had, and exits non-zero
+on_exit() {
+	local status=$?
+	if [ "$finished" != 1 ]; then
+		echo "run.sh did not finish: it stopped in case \"$case_now\" (status $status); $passes passed, $fails failed so far: $OUT/checks.txt" >&3
+		echo "did not finish: stopped in $case_now" >> "$OUT/checks.txt"
+		exit 2
+	fi
+}
+trap on_exit EXIT
+# a stop by a signal goes through on_exit too
+trap 'exit 143' TERM INT HUP
+begin() { case_now=$1; echo "== $1" >> "$OUT/fetcher.log"; }
 
 # The agency's name on the loopback, behind a test authority the system trusts
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=sw857-test-ca -keyout $C/ca.key -out $C/ca.crt 2>/dev/null
@@ -45,6 +67,10 @@ id -u person > /dev/null 2>&1 || useradd -m -u 1000 person
 P=/home/person
 as_person() { setpriv --reuid=1000 --regid=1000 --init-groups env -i HOME=$P PATH=/usr/bin:/bin LANG=C.UTF-8 \
 	DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SYSTEM_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS=unix:path=$C/person/session_bus "$@"; }
+# the same in the background, with $! naming the program itself (a function run with & is a subshell: killing that
+# leaves its program running)
+as_person_bg() { setpriv --reuid=1000 --regid=1000 --init-groups env -i HOME=$P PATH=/usr/bin:/bin LANG=C.UTF-8 \
+	DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SYSTEM_BUS_ADDRESS DBUS_SESSION_BUS_ADDRESS=unix:path=$C/person/session_bus "$@" & }
 mkdir -p $C/person; chown 1000:1000 $C/person
 as_person dbus-daemon --session --address=unix:path=$C/person/session_bus --fork --nopidfile
 as_person python3 -I "$HERE/fake-notifications.py" $C/person/notifications.jsonl > "$OUT/notifications.log" 2>&1 &
@@ -61,13 +87,16 @@ due_now() { python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p));
 fetch() { as_person "$FETCHER" "$@" >> "$OUT/fetcher.log" 2>&1; echo $?; }
 notices() { [ -e $C/person/notifications.jsonl ] && wc -l < $C/person/notifications.jsonl || echo 0; }
 
-echo "== C1 another look, never opened: nothing fetched, nothing written" >> "$OUT/fetcher.log"
+begin "C1 another look, never opened: nothing fetched, nothing written"
 settings '[Weather]' 'Look=Photoreal'
 r0=$(requests); s=$(fetch); fetch --now > /dev/null
 check C1-off-no-request "$([ "$(requests)" = "$r0" ] && [ "$s" = 0 ]; echo $?)" "requests $(requests) exit $s"
 check C1-off-no-cache "$([ ! -e $CACHE ]; echo $?)" "$(ls -la $CACHE 2>&1)"
 
-echo "== C2 Real Weather, unmetered: fetched" >> "$OUT/fetcher.log"
+begin "C2 Real Weather, unmetered: fetched"
+# a forecast that lasts past the hour, so the hourly interval is what C2-next-hourly measures (since 0.1.1 a forecast that
+# runs out sooner sets the next download, C15)
+echo 90 > $C/lead
 settings '[Weather]' 'Look=RealWeather'
 r0=$(requests); s=$(fetch)
 check C2-exit "$s" "exit $s"
@@ -77,17 +106,17 @@ check C2-grid-compact "$([ "$(stat -c %s $CACHE/aurora.grid)" = 65180 ]; echo $?
 check C2-flare "$([ "$(state flare.class)" = B3.5 ]; echo $?)" "$(state flare.class)"
 check C2-next-hourly "$(python3 -I -c 'import json,sys,datetime as d; s=json.load(open(sys.argv[1])); n=d.datetime.fromisoformat(s["next"].replace("Z","+00:00")); a=d.datetime.fromisoformat(s["attempt"]["time"].replace("Z","+00:00")); sys.exit(0 if (n-a).total_seconds()==3600 else 1)' $CACHE/state.json; echo $?)" "next $(state next)"
 
-echo "== C3 the timer again at once: not due" >> "$OUT/fetcher.log"
+begin "C3 the timer again at once: not due"
 r0=$(requests); fetch > /dev/null
 check C3-not-due "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
 
-echo "== C4 Update now within the minute: waits for the minute, then a conditional request answered 304" >> "$OUT/fetcher.log"
+begin "C4 Update now within the minute: waits for the minute, then a conditional request answered 304"
 r0=$(requests); t0=$(date +%s); fetch --now > /dev/null; t1=$(date +%s)
 check C4-waited-the-minute "$([ $((t1 - t0)) -ge 50 ]; echo $?)" "$((t1 - t0)) s"
 check C4-not-modified "$([ "$(state attempt.result)" = notModified ]; echo $?)" "$(state attempt.result)"
 check C4-conditional-sent "$(tail -n 2 $C/requests.jsonl | python3 -I -c 'import json,sys; l=[json.loads(x) for x in sys.stdin]; sys.exit(0 if all(any(h[0].lower()=="if-none-match" for h in r["headers"]) and r["status"]==304 for r in l) else 1)'; echo $?)" "$(tail -n 2 $C/requests.jsonl | cut -c1-300)"
 
-echo "== C5 metered: nothing fetched, said once, the last data kept" >> "$OUT/fetcher.log"
+begin "C5 metered: nothing fetched, said once, the last data kept"
 echo metered > $C/nm; sleep 0.5; due_now
 r0=$(requests); n0=$(notices); before=$(stat -c %s $CACHE/aurora.grid); fetch > /dev/null
 check C5-no-request "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
@@ -103,19 +132,19 @@ due_now  # the request time put back as C5 found it: a held answer never sets it
 echo guess-metered > $C/nm; sleep 0.5; fetch > /dev/null
 check C5-guess-yes-held "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
 
-echo "== C6 unmetered again: fetched by itself at the next tick (NOAA has a newer run)" >> "$OUT/fetcher.log"
+begin "C6 unmetered again: fetched by itself at the next tick (NOAA has a newer run)"
 echo 2 > $C/generation
 echo unmetered > $C/nm; sleep 0.5
 r0=$(requests); fetch > /dev/null
 check C6-resumed "$([ $(( $(requests) - r0 )) -ge 1 ] && [ "$(state attempt.result)" != held ]; echo $?)" "$(( $(requests) - r0 )) requests, $(state attempt.result)"
 
-echo "== C7 the person allows metered downloads" >> "$OUT/fetcher.log"
+begin "C7 the person allows metered downloads"
 settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Metered=true'
 echo metered > $C/nm; sleep 0.5; due_now; r0=$(requests); fetch > /dev/null
 check C7-metered-allowed "$([ $(( $(requests) - r0 )) -ge 1 ]; echo $?)" "$(( $(requests) - r0 )) requests"
 settings '[Weather]' 'Look=RealWeather'; echo unmetered > $C/nm; sleep 0.5
 
-echo "== C8 offline (NetworkManager): nothing fetched" >> "$OUT/fetcher.log"
+begin "C8 offline (NetworkManager): nothing fetched"
 echo offline > $C/nm; sleep 0.5; due_now; r0=$(requests); fetch > /dev/null
 check C8-offline "$([ "$(state attempt.result)" = offline ] && [ "$(requests)" = "$r0" ]; echo $?)" "$(state attempt.result), $(( $(requests) - r0 )) requests"
 echo unmetered > $C/nm; sleep 0.5
@@ -124,7 +153,7 @@ grid_sum=$(sha256sum < $CACHE/aurora.grid)
 for case in "notfound:notFound:404" "reset:notAnswering:" "html:badData:" "slow:40:notAnswering:timeout"; do
 	IFS=: read -r m a b c <<< "$case"
 	if [ "$m" = slow ]; then mode="slow:$a"; want=$b; detail=$c; else mode=$m; want=$a; detail=$b; fi
-	echo "== C9 $mode" >> "$OUT/fetcher.log"
+	begin "C9 $mode"
 	echo "$mode" > $C/mode; due_now; t0=$(date +%s); fetch > /dev/null; t1=$(date +%s)
 	check "C9-$m-said" "$([ "$(state attempt.result)" = "$want" ] && { [ -z "$detail" ] || [ "$(state attempt.detail)" = "$detail" ]; }; echo $?)" "$(state attempt.result) $(state attempt.detail) in $((t1 - t0)) s"
 	check "C9-$m-last-data-kept" "$([ "$(sha256sum < $CACHE/aurora.grid)" = "$grid_sum" ]; echo $?)" "grid changed"
@@ -133,7 +162,7 @@ echo fresh > $C/mode
 c9_log=$(sed -n '/^== C9 notfound/,/^== C10/p' "$OUT/fetcher.log")
 check C9-no-qt-warning "$(! grep -q -E 'QIODevice|QNetworkReply' <<< "$c9_log"; echo $?)" "$(grep -E 'QIODevice|QNetworkReply' <<< "$c9_log" | head -1)"
 
-echo "== C10 the retry spacing doubles from five minutes, never past the hour" >> "$OUT/fetcher.log"
+begin "C10 the retry spacing doubles from five minutes, never past the hour"
 echo fresh > $C/mode; due_now; fetch > /dev/null
 echo notfound > $C/mode
 spacing=""
@@ -145,7 +174,7 @@ check C10-doubling "$([ "$spacing" = " 5 10 20 40 60 60" ]; echo $?)" "minutes:$
 echo fresh > $C/mode; due_now; fetch > /dev/null
 check C10-success-resets "$([ "$(state failures)" = 0 ]; echo $?)" "failures $(state failures)"
 
-echo "== C11 every 15 minutes; only when I press Update now" >> "$OUT/fetcher.log"
+begin "C11 every 15 minutes; only when I press Update now"
 settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Refresh=Quarter'
 due_now; fetch > /dev/null
 check C11-quarter "$(python3 -I -c 'import json,sys,datetime as d; s=json.load(open(sys.argv[1])); n=d.datetime.fromisoformat(s["next"].replace("Z","+00:00")); a=d.datetime.fromisoformat(s["attempt"]["time"].replace("Z","+00:00")); sys.exit(0 if (n-a).total_seconds()==900 else 1)' $CACHE/state.json; echo $?)" "next $(state next)"
@@ -155,7 +184,7 @@ check C11-manual-timer-silent "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(req
 as_person touch $CACHE/update-now; fetch > /dev/null
 check C11-manual-update-now "$([ $(( $(requests) - r0 )) -ge 1 ] && [ ! -e $CACHE/update-now ]; echo $?)" "$(( $(requests) - r0 )) requests"
 
-echo "== C12 another look with the switch on; the switch off with Real Weather" >> "$OUT/fetcher.log"
+begin "C12 another look with the switch on; the switch off with Real Weather"
 settings '[Weather]' 'Look=Vector' '[SpaceWeather]' 'Enabled=true'
 due_now; r0=$(requests); fetch > /dev/null
 check C12-switch-on-wins "$([ $(( $(requests) - r0 )) -ge 1 ]; echo $?)" "$(( $(requests) - r0 )) requests"
@@ -163,7 +192,7 @@ settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Enabled=false'
 due_now; r0=$(requests); fetch --now > /dev/null
 check C12-switch-off-wins "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
 
-echo "== C14 no NetworkManager on the system bus: fetched, and the state says the metered state could not be seen" >> "$OUT/fetcher.log"
+begin "C14 no NetworkManager on the system bus: fetched, and the state says the metered state could not be seen"
 settings '[Weather]' 'Look=RealWeather'
 kill "$nm_pid"; wait "$nm_pid" 2> /dev/null; sleep 0.5
 due_now; r0=$(requests); fetch > /dev/null
@@ -174,9 +203,163 @@ nm_pid=$!; sleep 0.5
 due_now; fetch > /dev/null
 check C14-known-again "$([ "$(state networkManager)" = True ]; echo $?)" "networkManager=$(state networkManager)"
 
-echo "== C13 every request: the two addresses, no query, the program's own name, no cookie, nothing of the place or machine" >> "$OUT/fetcher.log"
+# The cases of 0.1.1 (queue row 857, continuation 2): helpers
+delay_s() { python3 -I -c 'import json,sys,datetime as d; s=json.load(open(sys.argv[1])); n=d.datetime.fromisoformat(s["next"].replace("Z","+00:00")); a=d.datetime.fromisoformat(s["attempt"]["time"].replace("Z","+00:00")); print(int((n-a).total_seconds()))' $CACHE/state.json 2>/dev/null || echo none; }
+forecast_s() { python3 -I -c 'import json,sys,datetime as d; s=json.load(open(sys.argv[1])); n=d.datetime.fromisoformat(s["grid"]["forecast"].replace("Z","+00:00")); a=d.datetime.fromisoformat(s["attempt"]["time"].replace("Z","+00:00")); print(int((n-a).total_seconds()))' $CACHE/state.json 2>/dev/null || echo none; }
+# next == forecast + one minute, to the second (the attempt's time is written without its milliseconds)
+at_forecast() { local d f; d=$(delay_s); f=$(forecast_s); [ "$d" != none ] && [ "$f" != none ] && [ $((d - f - 60)) -ge -1 ] && [ $((d - f - 60)) -le 0 ]; }
+systemd_start() { as_person_bg python3 -I "$HERE/fake-systemd.py" $C/person/systemd.jsonl "$@" >> "$OUT/fake-systemd.log" 2>&1; sd_pid=$!; sleep 0.7; }
+systemd_stop() { kill "$sd_pid" 2> /dev/null; wait "$sd_pid" 2> /dev/null; sleep 0.3; }
+sd_calls() { [ -e $C/person/systemd.jsonl ] && python3 -I -c 'import json,sys; print(sum(1 for l in open(sys.argv[1]) if (lambda r: r.get("event")=="call" and r["method"]==sys.argv[2] and r["unit"]==sys.argv[3])(json.loads(l))))' $C/person/systemd.jsonl "$1" "$2" || echo 0; }
+sd_last_caller() { python3 -I -c 'import json,sys; c=[r for r in map(json.loads, open(sys.argv[1])) if r.get("event")=="call"]; print(c[-1]["caller"] if c else "")' $C/person/systemd.jsonl 2>/dev/null; }
+log_since() { tail -n +$(( $1 + 1 )) "$OUT/fetcher.log"; }
+TIMER=sparky-stereo-spaceweather.timer
+
+begin "C16 space weather off: the person's systemd stops the timer for the session, one log line, exit 0"
+systemd_start
+settings '[Weather]' 'Look=Photoreal'
+r0=$(requests); l0=$(wc -l < "$OUT/fetcher.log"); s=$(fetch)
+said=$(log_since "$l0")
+check C16-off-stops-timer "$([ "$(sd_calls StopUnit $TIMER)" = 1 ] && [ "$s" = 0 ] && [ "$(requests)" = "$r0" ]; echo $?)" "StopUnit $(sd_calls StopUnit $TIMER) by $(sd_last_caller), exit $s, $(( $(requests) - r0 )) requests"
+check C16-off-said-once "$([ "$(grep -c . <<< "$said")" = 1 ] && grep -q 'its timer is stopped for this session' <<< "$said"; echo $?)" "log: ${said:-nothing}"
+
+begin "C16 space weather on: the timer is left alone"
+settings '[Weather]' 'Look=RealWeather'
+s0=$(sd_calls StopUnit $TIMER); due_now; fetch > /dev/null
+check C16-on-timer-kept "$([ "$(sd_calls StopUnit $TIMER)" = "$s0" ]; echo $?)" "StopUnit $s0 before, $(sd_calls StopUnit $TIMER) after"
+systemd_stop
+
+begin "C16 no systemd user manager answering: exit 0, the reason logged"
+settings '[Weather]' 'Look=Photoreal'
+l0=$(wc -l < "$OUT/fetcher.log"); s=$(fetch)
+said=$(log_since "$l0")
+check C16-no-systemd-said "$([ "$s" = 0 ] && grep -q 'its timer could not be stopped (org.freedesktop.DBus.Error.ServiceUnknown' <<< "$said"; echo $?)" "exit $s, log: ${said:-nothing}"
+
+begin "C15 hourly: the next download one minute after the forecast's own time when it runs out before the hour"
+settings '[Weather]' 'Look=RealWeather'
+echo fresh > $C/mode; echo 50 > $C/lead; echo c15a > $C/generation
+due_now; fetch > /dev/null
+check C15-next-at-forecast "$(at_forecast && [ "$(delay_s)" -lt 3600 ]; echo $?)" "next in $(delay_s) s, forecast in $(forecast_s) s"
+
+begin "C15 never sooner than the timer's five minutes after the last download"
+echo 2 > $C/lead; echo c15b > $C/generation
+due_now; fetch > /dev/null
+check C15-five-minutes-at-least "$([ "$(delay_s)" = 300 ]; echo $?)" "next in $(delay_s) s, forecast in $(forecast_s) s"
+
+begin "C15 every 15 minutes: the interval, or the forecast's time when that comes first"
+settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Refresh=Quarter'
+echo 50 > $C/lead; echo c15c > $C/generation; due_now; fetch > /dev/null
+check C15-quarter-interval-first "$([ "$(delay_s)" = 900 ]; echo $?)" "next in $(delay_s) s, forecast in $(forecast_s) s"
+echo 10 > $C/lead; echo c15d > $C/generation; due_now; fetch > /dev/null
+check C15-quarter-forecast-first "$(at_forecast && [ "$(delay_s)" -lt 900 ]; echo $?)" "next in $(delay_s) s, forecast in $(forecast_s) s"
+
+begin "C15 a forecast already passed when it arrives: five minutes, then the doubling spacing, never a loop"
+settings '[Weather]' 'Look=RealWeather'
+echo past > $C/mode; echo c15e > $C/generation
+r0=$(requests); l0=$(wc -l < "$OUT/fetcher.log"); spacing=""
+for _ in 1 2 3 4 5 6; do due_now; fetch > /dev/null; d=$(delay_s); spacing="$spacing $([ "$d" = none ] && echo none || echo $((d / 60)))"; done
+check C15-passed-doubling "$([ "$spacing" = " 5 10 20 40 60 60" ]; echo $?)" "minutes:$spacing"
+check C15-passed-no-loop "$([ $(( $(requests) - r0 )) = 12 ]; echo $?)" "$(( $(requests) - r0 )) requests in six runs"
+check C15-passed-said "$([ "$(log_since "$l0" | grep -c 'had already passed when it arrived')" = 6 ]; echo $?)" "$(log_since "$l0" | grep -c 'had already passed') lines"
+
+begin "C15 a forecast ahead again: the spacing starts over"
+echo fresh > $C/mode; echo 50 > $C/lead; echo c15f > $C/generation; due_now; fetch > /dev/null
+check C15-passed-resets "$([ "$(state passedForecasts)" = 0 ] && at_forecast; echo $?)" "passedForecasts '$(state passedForecasts)', next in $(delay_s) s, forecast in $(forecast_s) s"
+
+begin "C18 the module: the person's systemd starts the timer when space weather is on as it loads and when it is switched on"
+QML=/usr/lib/qt6/bin/qml
+qml_run() { as_person_bg env QML_IMPORT_PATH="$QML_IMPORT" QT_QPA_PLATFORM=offscreen "$QML" -a core "$HERE/status-probe.qml" >> "$1" 2>&1; q=$!; sleep "${2:-3}"; }
+qml_stop() { kill "$q" 2> /dev/null; wait "$q" 2> /dev/null; }
+if [ -z "$QML_IMPORT" ] || [ ! -e "$QML_IMPORT/org/sparky/spaceweather/qmldir" ] || [ ! -x "$QML" ]; then
+	check C18-module-ran 1 "not run: QML import path '${QML_IMPORT}', qml tool: $(ls "$QML" 2>&1)"
+else
+	systemd_start
+	settings '[Weather]' 'Look=Photoreal'
+	a0=$(sd_calls StartUnit $TIMER)
+	qml_run "$OUT/qml.log"
+	a=$(sd_calls StartUnit $TIMER)
+	settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true'; sleep 2
+	b=$(sd_calls StartUnit $TIMER); caller=$(sd_last_caller)
+	settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true' 'Level=50'; sleep 2
+	c=$(sd_calls StartUnit $TIMER)
+	qml_stop
+	check C18-off-at-load-no-start "$([ "$a" = "$a0" ]; echo $?)" "$((a - a0)) StartUnit with space weather off"
+	check C18-switched-on-starts "$([ $((b - a)) = 1 ] && [ "$caller" = qml ]; echo $?)" "$((b - a)) StartUnit, by '$caller'"
+	check C18-change-while-on-no-start "$([ "$c" = "$b" ]; echo $?)" "$((c - b)) StartUnit for another setting"
+	qml_run "$OUT/qml.log"
+	d=$(sd_calls StartUnit $TIMER)
+	qml_stop
+	check C18-on-at-load-starts "$([ $((d - c)) = 1 ]; echo $?)" "$((d - c)) StartUnit at load"
+	systemd_stop
+	settings '[Weather]' 'Look=Photoreal'
+	qml_run "$OUT/qml-no-systemd.log" 2
+	settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true'; sleep 3
+	qml_stop
+	check C18-failed-start-said "$(grep -q "lastError 'The regular space weather updates could not be started: " "$OUT/qml-no-systemd.log"; echo $?)" "$(grep -m1 lastError "$OUT/qml-no-systemd.log" | tail -1)"
+fi
+
+begin "C17 the timeline: a five-minute timer over four hours of NOAA runs every five minutes with a 53-minute lead"
+FT=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1
+if [ ! -e "$FT" ]; then
+	check C17-timeline-ran 1 "not run: libfaketime missing ($FT)"
+else
+	settings '[Weather]' 'Look=RealWeather'
+	echo runs > $C/mode; echo 53 > $C/lead
+	rm -f $CACHE/state.json $CACHE/aurora.grid
+	# the first tick 10 to 15 minutes ahead (inside the test authority's validity), 2.5 minutes after a NOAA run
+	t0=$(( ( $(date +%s) / 300 + 3 ) * 300 + 150 ))
+	r0=$(requests); : > "$OUT/timeline.txt"
+	for k in $(seq 0 47); do
+		t=$((t0 + 300 * k)); echo $t > $C/clock
+		as_person env LD_PRELOAD="$FT" FAKETIME="@$(date -u -d @$t '+%Y-%m-%d %H:%M:%S')" TZ=UTC FAKETIME_DONT_FAKE_MONOTONIC=1 \
+			"$FETCHER" >> "$OUT/fetcher.log" 2>&1
+		f=$(state grid.forecast); a=$(state attempt.time)
+		printf '%s %s %s %s\n' "$t" "${f:--}" "${a:--}" "$(requests)" >> "$OUT/timeline.txt"
+	done
+	rm -f $C/clock
+	python3 -I - "$OUT/timeline.txt" $C/requests.jsonl "$r0" > "$OUT/timeline-summary.txt" <<'PY'
+import json, sys
+from datetime import datetime
+rows = [l.split() for l in open(sys.argv[1])]
+iso = lambda s: datetime.fromisoformat(s.replace('Z', '+00:00')).timestamp()
+ticks = [int(r[0]) for r in rows]
+forecast = [iso(r[1]) if r[1].endswith('Z') else None for r in rows]
+asked = [r[2] for r in rows]
+requests = [json.loads(l) for l in open(sys.argv[2])][int(sys.argv[3]):]
+gaps, hidden = [], 0
+for k in range(len(ticks) - 1):
+	f = forecast[k]
+	if f is None:
+		continue
+	gap = max(0, ticks[k + 1] - max(ticks[k], f))
+	if gap:
+		# a gap goes on across ticks until a forecast ahead arrives
+		if gaps and gaps[-1][1] == ticks[k]:
+			gaps[-1][1] = ticks[k + 1]; gaps[-1][2] += gap
+		else:
+			gaps.append([max(ticks[k], f), ticks[k + 1], gap])
+		hidden += gap
+grid = [r for r in requests if r['path'].endswith('ovation_aurora_latest.json')]
+span = (ticks[-1] - ticks[0]) / 3600
+print('ticks %d over %.2f h; grid requests %d (200: %d, 304: %d); all requests %d' % (len(ticks), span, len(grid),
+	sum(1 for r in grid if r['status'] == 200), sum(1 for r in grid if r['status'] == 304), len(requests)))
+print('minutes without a forecast ahead: %.1f; gaps: %s' % (hidden / 60, ' '.join('%.1f' % (g[2] / 60) for g in gaps) or 'none'))
+print('longest %.1f' % (max((g[2] for g in gaps), default=0) / 60))
+print('requests at minutes: %s' % ' '.join(str(int((iso(asked[k]) - ticks[0]) // 60)) for k in range(len(rows))
+	if asked[k].endswith('Z') and (k == 0 or asked[k] != asked[k - 1])))
+PY
+	cat "$OUT/timeline-summary.txt" >> "$OUT/fetcher.log"
+	longest=$(sed -n 's/^longest //p' "$OUT/timeline-summary.txt")
+	grid_requests=$(sed -n 's/^ticks [0-9]* over [0-9.]* h; grid requests \([0-9]*\).*/\1/p' "$OUT/timeline-summary.txt")
+	check C17-gap-at-most-a-minute-and-a-tick "$(python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) <= 6.0 else 1)' "${longest:-99}"; echo $?)" "$(head -2 "$OUT/timeline-summary.txt" | tr '\n' ';')"
+	check C17-no-loop "$([ -n "$grid_requests" ] && [ "$grid_requests" -le 6 ]; echo $?)" "$(head -1 "$OUT/timeline-summary.txt")"
+	check C17-continuous "$(python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) == 0 else 1)' "${longest:-99}"; echo $?)" "$(sed -n 2p "$OUT/timeline-summary.txt")"
+fi
+echo fresh > $C/mode; settings '[Weather]' 'Look=RealWeather'
+
+begin "C13 every request: the two addresses, no query, the program's own name, no cookie, nothing of the place or machine"
 cp $C/requests.jsonl "$OUT/requests.jsonl"; cp $C/person/notifications.jsonl "$OUT/notifications.jsonl" 2>/dev/null || true
-python3 -I - "$OUT/requests.jsonl" "$(hostname)" > "$OUT/requests-summary.txt" <<'PY'
+python3 -I - "$OUT/requests.jsonl" "$(hostname)" "$(as_person "$FETCHER" --version | awk '{print $2}')" > "$OUT/requests-summary.txt" <<'PY'
 import json, sys
 rows = [json.loads(l) for l in open(sys.argv[1])]
 paths = {'/json/ovation_aurora_latest.json', '/json/goes/primary/xray-flares-latest.json'}
@@ -187,7 +370,7 @@ for r in rows:
 	names.add(h.get('user-agent'))
 	if r['path'] not in paths or '?' in r['path']: bad.append(('path', r['path']))
 	if 'cookie' in h: bad.append(('cookie', h['cookie']))
-	if h.get('user-agent') != 'sparky-stereo-spaceweather/0.1.0': bad.append(('agent', h.get('user-agent')))
+	if h.get('user-agent') != 'sparky-stereo-spaceweather/' + sys.argv[3]: bad.append(('agent', h.get('user-agent')))
 	if h.get('host') != 'services.swpc.noaa.gov': bad.append(('host', h.get('host')))
 	joined = json.dumps(r['headers']).lower()
 	for word in (sys.argv[2].lower(), 'person', 'tromso', '69.6', '18.9', 'latitude', 'longitude', 'geo'):
@@ -203,4 +386,6 @@ check C13-requests-clean "$?" "$(tail -1 "$OUT/requests-summary.txt")"
 
 echo "failed=$failed" >> "$OUT/checks.txt"
 chown -R 1000:1000 "$OUT"
+finished=1
+echo "$passes passed, $fails failed: $OUT/checks.txt" >&3
 exit $failed

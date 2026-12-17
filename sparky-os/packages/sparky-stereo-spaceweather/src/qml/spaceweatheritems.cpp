@@ -92,12 +92,40 @@ void Backend::updateWatches()
     }
 }
 
+// Space weather switched on (or on when the module is loaded): the person's systemd starts the timer, which the service
+// stopped for the session while it was off. Asynchronous: this runs in the shell's thread.
+void Backend::startTimer()
+{
+    auto message = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1"_s,
+                                                  u"org.freedesktop.systemd1.Manager"_s, u"StartUnit"_s);
+    message << QString::fromLatin1(TimerUnit) << u"replace"_s;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
+        call->deleteLater();
+        const QString error = call->isError() && settings.enabled
+            ? i18nd("sparky-stereo-spaceweather", "The regular space weather updates could not be started: %1", call->error().message())
+            : QString();
+        if (error != timerError) {
+            timerError = error;
+            Q_EMIT changed();
+        }
+    });
+}
+
 void Backend::reload()
 {
     updateWatches();
     settings = readSettings();
     grid = readCachedGrid();
     state = readState();
+    if (settings.enabled && (!m_loaded || !m_wasEnabled)) {
+        startTimer();
+    }
+    if (!settings.enabled) {
+        timerError.clear();
+    }
+    m_loaded = true;
+    m_wasEnabled = settings.enabled;
     m_expiry.stop();
     if (grid.isValid()) {
         const auto left = QDateTime::currentDateTimeUtc().msecsTo(grid.forecast);
@@ -276,6 +304,11 @@ QString Status::reason() const
     return lines.join(u'\n');
 }
 
+QString Status::lastError() const
+{
+    return m_lastError.isEmpty() ? Backend::instance()->timerError : m_lastError;
+}
+
 void Status::updateNow()
 {
     QString error;
@@ -286,7 +319,7 @@ void Status::updateNow()
     }
     auto message = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1"_s,
                                                   u"org.freedesktop.systemd1.Manager"_s, u"StartUnit"_s);
-    message << u"sparky-stereo-spaceweather.service"_s << u"replace"_s;
+    message << QString::fromLatin1(ServiceUnit) << u"replace"_s;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
         call->deleteLater();

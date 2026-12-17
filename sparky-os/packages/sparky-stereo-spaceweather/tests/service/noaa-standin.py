@@ -2,14 +2,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """noaa-standin.py FIXTURES CONTROL_DIR CERT KEY: NOAA SWPC's two addresses on 127.0.0.1:443 over HTTPS, answered from the
 study's samples, so no test ever reaches the agency. CONTROL_DIR/mode picks the answer:
-  fresh      the aurora grid with its Observation Time 10 minutes ago and its Forecast Time 50 minutes ahead (default)
+  fresh      the aurora grid with its Observation Time 10 minutes ago and its Forecast Time CONTROL_DIR/lead minutes ahead
+             (default 50) (default mode)
   past       the same with its Forecast Time 30 minutes ago
+  runs       NOAA's model run every 5 minutes: the file of the run at or before now, Observation Time 10 minutes before
+             the run, Forecast Time CONTROL_DIR/lead minutes after it, Last-Modified the run's time; a new run, a new body
   sample     the sample's bytes as fetched
   notfound   404 with NOAA's own 404 page
   reset      the connection closed with a reset after the request is read
   slow:N     the answer after N seconds
   html       200 with an HTML page instead of JSON
-A matching If-None-Match or If-Modified-Since gets 304 with no body. Every request is one JSON line in
+CONTROL_DIR/clock, when present, holds the time the stand-in takes as now (seconds since the epoch), for a test that
+moves the program's clock (libfaketime). A matching If-None-Match or If-Modified-Since gets 304 with no body. Every request is one JSON line in
 CONTROL_DIR/requests.jsonl: time, client address, method, path, HTTP version, every header, the answer's status and
 bytes on the wire.
 """
@@ -48,6 +52,20 @@ def iso(t):
 	return t.strftime('%Y-%m-%dT%H:%M:00Z')
 
 
+def clock():
+	try:
+		return datetime.fromtimestamp(float(open(os.path.join(CONTROL, 'clock')).read()), timezone.utc)
+	except (OSError, ValueError):
+		return datetime.now(timezone.utc)
+
+
+def lead():
+	try:
+		return int(open(os.path.join(CONTROL, 'lead')).read())
+	except (OSError, ValueError):
+		return 50
+
+
 def generation():
 	try:
 		return open(os.path.join(CONTROL, 'generation')).read().strip()
@@ -56,8 +74,10 @@ def generation():
 
 
 def body_for(kind, current):
-	now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
-	key = (kind, current, generation())
+	now = clock().replace(second=0, microsecond=0)
+	if current == 'runs':
+		now = now.replace(minute=now.minute - now.minute % 5)
+	key = (kind, current, generation(), lead(), now if current == 'runs' else None)
 	with lock:
 		if key not in bodies:
 			if kind == 'flare':
@@ -67,7 +87,7 @@ def body_for(kind, current):
 			elif current == 'sample':
 				body = GRID
 			else:
-				ahead = 50 if current != 'past' else -30
+				ahead = lead() if current != 'past' else -30
 				head, rest = GRID.split(b'"Data Format"', 1)
 				head = json.dumps({'Observation Time': iso(now - timedelta(minutes=10)),
 					'Forecast Time': iso(now + timedelta(minutes=ahead))})[:-1].encode() + b', '

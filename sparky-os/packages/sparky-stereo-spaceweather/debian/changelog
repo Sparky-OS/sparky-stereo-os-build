@@ -1,3 +1,21 @@
+sparky-stereo-spaceweather (0.1.1) unstable; urgency=medium
+
+  * With space weather off the service asks the person's systemd to stop its
+    timer for the session, says so in one log line and exits 0, so an
+    account with the feature off has one start per login instead of one
+    every five minutes (queue row 857, continuation 2). Without a systemd
+    user manager it still exits 0 and logs the reason.
+  * The QML module asks the person's systemd to start the timer, without
+    waiting, when space weather is on as it loads and when it is switched
+    on; a failed start is said on the Weather Icons page.
+  * The next download is due at the chosen interval or one minute after the
+    forecast's own time, whichever comes first, never sooner than five
+    minutes after the last one. A forecast that has already passed when it
+    arrives is asked for again after five minutes, then by the doubling
+    retry spacing.
+
+ -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Thu, 17 Dec 2026 06:28:26 +0000
+
 sparky-stereo-spaceweather (0.1.0) unstable; urgency=medium
 
   * Space weather for the weather icons (queue row 857): a user service on a

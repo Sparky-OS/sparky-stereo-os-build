@@ -23,6 +23,8 @@ public:
     Settings settings;
     Grid grid;
     QJsonObject state;
+    // Why the person's systemd could not start the timer, as the page says it; empty when it started
+    QString timerError;
 
     bool isStale(const QDateTime &now) const;
     // Read the settings and the cache again now (the watcher does it by itself after a change)
@@ -34,7 +36,10 @@ Q_SIGNALS:
 private:
     Backend();
     void updateWatches();
+    void startTimer();
 
+    bool m_loaded = false;
+    bool m_wasEnabled = false;
     QFileSystemWatcher m_watcher;
     QTimer m_expiry;
     QTimer m_settle;
@@ -104,7 +109,8 @@ public:
     bool lookHasAurora() const;
     QString text() const;
     QString reason() const;
-    QString lastError() const { return m_lastError; }
+    // Update now's own failure first, then the timer's
+    QString lastError() const;
 
     Q_INVOKABLE void updateNow();
 

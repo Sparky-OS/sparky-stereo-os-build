@@ -17,6 +17,10 @@ inline constexpr int GridCells = GridLongitudes * GridLatitudes;
 inline constexpr auto AuroraAddress = "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json";
 inline constexpr auto FlareAddress = "https://services.swpc.noaa.gov/json/goes/primary/xray-flares-latest.json";
 
+// The person's systemd units: the service downloads when due, the timer looks every five minutes while space weather is on
+inline constexpr auto ServiceUnit = "sparky-stereo-spaceweather.service";
+inline constexpr auto TimerUnit = "sparky-stereo-spaceweather.timer";
+
 QString cacheDirectory();
 QString gridPath();
 QString statePath();

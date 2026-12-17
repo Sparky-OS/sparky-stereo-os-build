@@ -186,6 +186,38 @@ void notifyHeld(const QJsonObject &state)
     markNotice(u"metered"_s);
     say(u"said once: held on a metered connection"_s);
 }
+
+// With space weather off nothing of it repeats: the person's systemd stops the timer for this session (it starts again
+// at the next login, or when the weather widgets or the Weather Icons page see space weather switched on). The reason
+// is returned when it could not be stopped.
+QString stopTimer()
+{
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) {
+        return bus.lastError().message().isEmpty() ? u"no session bus"_s : bus.lastError().message();
+    }
+    auto message = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1"_s,
+                                                  u"org.freedesktop.systemd1.Manager"_s, u"StopUnit"_s);
+    message << QString::fromLatin1(TimerUnit) << u"replace"_s;
+    const auto reply = bus.call(message, QDBus::Block, 5000);
+    return reply.type() == QDBusMessage::ErrorMessage ? reply.errorName() + u": "_s + reply.errorMessage() : QString();
+}
+
+// The next download: the chosen interval, or one minute after the forecast's own time when that comes first, never
+// sooner than the timer's next look. A forecast that has already passed when it arrives is asked for again after the
+// retry spacing that doubles from five minutes, never longer than the interval.
+qint64 nextDelay(const Settings &settings, const QDateTime &current, const QDateTime &forecast, int passed)
+{
+    const qint64 interval = settings.intervalSeconds();
+    if (passed > 0) {
+        return std::min<qint64>(qint64(tickSeconds) << std::min(passed - 1, 10), interval);
+    }
+    qint64 delay = interval;
+    if (forecast.isValid()) {
+        delay = std::min<qint64>(delay, current.secsTo(forecast) + 60);
+    }
+    return std::max<qint64>(delay, tickSeconds);
+}
 }
 
 int main(int argc, char **argv)
@@ -206,9 +238,9 @@ int main(int argc, char **argv)
     const bool requested = parser.isSet(now) || QFile::exists(requestPath());
     QFile::remove(requestPath());
     if (!settings.enabled) {
-        if (requested) {
-            say(u"space weather is off: nothing fetched"_s);
-        }
+        const auto error = stopTimer();
+        say(error.isEmpty() ? u"space weather is off: nothing fetched; its timer is stopped for this session"_s
+                            : u"space weather is off: nothing fetched; its timer could not be stopped (%1), so it looks again in five minutes"_s.arg(error));
         return 0;
     }
 
@@ -330,8 +362,19 @@ int main(int argc, char **argv)
     state.insert("failures"_L1, failures);
     if (settings.refresh != Refresh::Manual) {
         const int interval = settings.intervalSeconds();
-        // A retry spacing that doubles from five minutes, never longer than the chosen refresh
-        const int delay = failed ? std::min<qint64>(qint64(tickSeconds) << std::min(failures - 1, 10), interval) : interval;
+        qint64 delay;
+        if (failed) {
+            // A retry spacing that doubles from five minutes, never longer than the chosen refresh
+            delay = std::min<qint64>(qint64(tickSeconds) << std::min(failures - 1, 10), interval);
+        } else {
+            const auto forecast = fromIsoUtc(grid.value("forecast"_L1).toString());
+            const int passed = forecast.isValid() && forecast <= current ? state.value("passedForecasts"_L1).toInt() + 1 : 0;
+            state.insert("passedForecasts"_L1, passed);
+            delay = nextDelay(settings, current, forecast, passed);
+            if (passed > 0) {
+                say(u"the forecast, for %1, had already passed when it arrived: asked again in %2 minutes"_s.arg(isoUtc(forecast)).arg(delay / 60));
+            }
+        }
         state.insert("next"_L1, isoUtc(current.addSecs(delay)));
     } else {
         state.remove("next"_L1);
