@@ -41,11 +41,12 @@ case "$COMPONENT" in
                   --preserve-source 'templates/kirigami6/*' 'KDevelop installs these templates as authored.')
         ;;
     plasma-runners-addons)
-        # +stereo3d6 (queue row 857) on the published +stereo3d5+lc1 (row 769), which already carries the icon, location
-        # and forecast patches; the aurora patch goes after them in its series
+        # +stereo3d7 (queue row 857, continuation 3: the aurora and the Sun's state) on the published +stereo3d5+lc1 (row
+        # 769), which already carries the icon, location and forecast patches; the space weather patch goes after them in
+        # its series. +stereo3d6 (the aurora alone) was staged and never published.
         base=kdeplasma-addons_6.7.4-1+stereo3d5+lc1.dsc
         digest=f8b7c54a76b3b4904cdbc0145634eb3140fba9d5c1192755621dfe84cb5cbf34
-        version=4:6.7.4-1+stereo3d6
+        version=4:6.7.4-1+stereo3d7
         build_depends='libkirigami-dev (>= 6.32.0-1+stereo3d2+lc1)'
         patches=("$recipe"/weather-aurora-from-space-weather.patch)
         # the published +stereo3d5+lc1 has the lc1 build dependencies first and a Lean Code entry of its own:
