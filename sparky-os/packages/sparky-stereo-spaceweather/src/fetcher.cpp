@@ -219,16 +219,6 @@ int main(int argc, char **argv)
     if (!requested && (settings.refresh == Refresh::Manual || (next.isValid() && current < next))) {
         return 0;
     }
-    const auto lastRequest = fromIsoUtc(state.value("lastRequest"_L1).toString());
-    if (lastRequest.isValid() && lastRequest.secsTo(current) < floorSeconds) {
-        if (!requested) {
-            return 0;
-        }
-        const auto wait = floorSeconds - std::max<qint64>(0, lastRequest.secsTo(current));
-        say(u"asked less than a minute after the last request: waiting %1 s"_s.arg(wait));
-        QThread::sleep(std::chrono::seconds(wait));
-        current = QDateTime::currentDateTimeUtc();
-    }
 
     const auto record = [&](const QString &result, const QString &detail) {
         QJsonObject attempt{{"time"_L1, isoUtc(current)}, {"result"_L1, result}, {"detail"_L1, detail}};
@@ -266,6 +256,18 @@ int main(int argc, char **argv)
             record(u"offline"_s, u"NetworkManager"_s);
         }
         return 0;
+    }
+    // NOAA's one minute between requests guards requests only: a held or offline answer above sends none, so it is said
+    // at once and never waits here
+    const auto lastRequest = fromIsoUtc(state.value("lastRequest"_L1).toString());
+    if (lastRequest.isValid() && lastRequest.secsTo(current) < floorSeconds) {
+        if (!requested) {
+            return 0;
+        }
+        const auto wait = floorSeconds - std::max<qint64>(0, lastRequest.secsTo(current));
+        say(u"asked less than a minute after the last request: waiting %1 s"_s.arg(wait));
+        QThread::sleep(std::chrono::seconds(wait));
+        current = QDateTime::currentDateTimeUtc();
     }
 
     QNetworkProxyFactory::setUseSystemConfiguration(true);

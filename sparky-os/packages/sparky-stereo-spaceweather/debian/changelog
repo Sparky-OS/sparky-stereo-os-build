@@ -8,5 +8,7 @@ sparky-stereo-spaceweather (0.1.0) unstable; urgency=medium
     page says that a metered connection cannot be seen.
   * A download that timed out is not read again, so no Qt warning reaches
     the journal.
+  * Update now on a metered or offline connection says so at once instead of
+    first waiting out the minute between requests.
 
  -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Tue, 15 Dec 2026 04:10:00 +0000
