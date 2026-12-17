@@ -183,10 +183,10 @@ KCM.SimpleKCM {
                                : page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone: about 160 KB each time it has changed, at most about 10 MB a day."))
                 }
                 if (sunBox.shown || none) {
-                    parts.push(refresh === "Manual" ? page.tr("The Sun's X-ray class, the same file for everyone, is downloaded only when you press Update now: under 1 KB.")
-                               : page.tr("The Sun's X-ray class, the same file for everyone, is downloaded every ten minutes: under 1 KB each time, about 65 KB a day, plus a few kilobytes each time to open the secure connection."))
+                    parts.push(refresh === "Manual" ? page.tr("The Sun's X-ray class, the same file for everyone, is downloaded only when you press Update now: about 1 KB with its headers.")
+                               : page.tr("The Sun's X-ray class, the same file for everyone, is downloaded every ten minutes: about 1 KB each time with its headers, at most about 160 KB a day, plus a few kilobytes each time to open the secure connection."))
                 } else {
-                    parts.push(page.tr("It also downloads the Sun's X-ray class with each forecast, under 1 KB."))
+                    parts.push(page.tr("It also downloads the Sun's X-ray class with each forecast, about 1 KB with its headers."))
                 }
                 parts.push(page.tr("Your place is looked up on this computer and is never sent. Each request shows NOAA your internet address and the name of this program."))
                 return parts.join(" ")

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.25)
-project(sparky-stereo-spaceweather VERSION 0.1.1 LANGUAGES CXX)
+project(sparky-stereo-spaceweather VERSION 0.1.2 LANGUAGES CXX)
 
 find_package(ECM 6.30 REQUIRED NO_MODULE)
 set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})

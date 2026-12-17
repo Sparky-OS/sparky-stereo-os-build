@@ -537,6 +537,11 @@ print('problems', bad)
 sys.exit(1 if bad else 0)
 PY
 check C13-requests-clean "$?" "$(tail -1 "$OUT/requests-summary.txt")"
+# the client name's version is the package's own: the program against its source's changelog (0.1.2 first shipped naming
+# itself 0.1.1, which the line above cannot see, since it compares the program with itself)
+want=$(sed -n '1s/^[^(]*(\([^)+~]*\).*/\1/p' "$(dirname "$0")/../../debian/changelog")
+have=$(as_person "$FETCHER" --version | awk '{print $2}')
+check C13-version-is-the-source "$([ -n "$want" ] && [ "$have" = "$want" ]; echo $?)" "the program says $have, the source's changelog $want"
 
 echo "failed=$failed" >> "$OUT/checks.txt"
 chown -R 1000:1000 "$OUT"
