@@ -130,3 +130,16 @@ A refused video start (no camera frame yet, or a stereo encoder that cannot writ
 Before, patch 0002 set the action back from inside its own checked change; Qt Quick Controls hands each button of the action the value it was sent, so every toolbar button set it again and the action toggled until QML's stack overflowed (46,817 "Recording action" lines, no photo and no video).
 The rig's `kamosorefuse` row proves it every time (a side-by-side packing and VA-API chosen as the encoder: refused at each press); the rig's `kamosorepeat` count found it in 4 of 24 runs on the published set, at starts where Kamoso's window froze for 30 s, which PipeWire +stereo3d12 removes (pipewire-stereo-61, patch 0010: no loop and no freeze in 24 runs with both).
 build-amd64.sh builds the package in a Debian testing container with the edition's published tree, the layer and declaration siblings and the link gate.
+
+## Each effect's name shows in 2D too (patch 0010, 26.12.0-1+stereo3d1)
+
+The name label under a gallery tile was shown only while a stereo preview was active, or when the tile's preview had failed (patch 0005); in 2D a working tile had no name.
+The label's `visible` condition is removed, so the one label is shown always, with the same text, look and place in 2D and 3D; no second label exists.
+The delegate also gets the same name as its accessible name, with the role of a button and a press action that chooses the effect as a click does (it had no accessible interface before).
+`configgrid-test` adds `nameShowsIn2DAnd3D`: for the 31 tiles, in 2D and 3D, a visible label holds the translated name and the tile's accessible name equals it; it passes with 0010 (both rows, in the package's build). Its failure without 0010 was not run as a test; the same check made live on the published 26.04.0-1+stereo3d3 by the rig's probe gave 0 of 31 names visible in 2D and no accessible name.
+
+## The move to Debian's 26.12.0-1 (row 873)
+
+Debian's packaging of 26.12.0-1 differs from 26.04.0-1 in its changelog only; upstream's code between the two tags differs in translations, the version number and one CMake line (`ecm_find_qmlmodule(org.freedesktop.gstreamer.Qt6GLVideoItem)`, which the package's `gstreamer1.0-qt6` build dependency already satisfies).
+Patches 0001 to 0009 apply to 26.12.0 without a failure; only 0002's last hunk in CMakeLists.txt moved by one line (the new `ecm_find_qmlmodule` line) and its line number is refreshed, so all ten apply with no offset and no fuzz.
+`source.sha256` names Debian's 26.12.0-1 files; `apt-get source` takes them from testing, which carries 26.12.0-1 since 2026-12-17.
