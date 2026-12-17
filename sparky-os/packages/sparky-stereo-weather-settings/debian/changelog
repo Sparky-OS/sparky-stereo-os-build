@@ -1,3 +1,13 @@
+sparky-stereo-weather-settings (0.1.2) unstable; urgency=medium
+
+  * Space weather (queue row 857, continuation 2): the hourly refresh is
+    named "Every hour, or sooner when the forecast runs out", and its daily
+    amount is computed again from the shortest lead NOAA states (30
+    minutes): at most about 8 MB a day; ten languages. Depends on
+    sparky-stereo-spaceweather 0.1.1 or later, which downloads that way.
+
+ -- Daniel Campos Ramos <Capitain_Jack@yahoo.com>  Thu, 17 Dec 2026 06:33:51 +0000
+
 sparky-stereo-weather-settings (0.1.1) unstable; urgency=medium
 
   * Add the Space weather group (queue row 857): the aurora over the weather

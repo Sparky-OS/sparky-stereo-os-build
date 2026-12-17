@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 
 Package: sparky-stereo-weather-settings
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}, systemsettings, qml6-module-org-kde-kcmutils, sparky-stereo-spaceweather,
+Depends: ${shlibs:Depends}, ${misc:Depends}, systemsettings, qml6-module-org-kde-kcmutils, sparky-stereo-spaceweather (>= 0.1.1),
  qml6-module-org-kde-kirigami (>= 6.32.0-1+stereo3d2+lc1), qml6-module-qtquick-controls,
  qml6-module-qtquick-layouts
 Description: Weather Icons page for KDE System Settings

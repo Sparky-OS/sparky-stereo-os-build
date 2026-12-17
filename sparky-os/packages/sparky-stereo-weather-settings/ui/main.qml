@@ -112,7 +112,7 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: page.tr("Update")
             key: "SpaceWeather/Refresh"
             model: [
-                {value: "Hourly", label: page.tr("Every hour")},
+                {value: "Hourly", label: page.tr("Every hour, or sooner when the forecast runs out")},
                 {value: "Quarter", label: page.tr("Every 15 minutes")},
                 {value: "Manual", label: page.tr("Only when I press Update now")}
             ]
@@ -162,7 +162,7 @@ KCM.SimpleKCM {
             wrapMode: Text.Wrap
             text: (kcm.values["SpaceWeather/Refresh"] === "Quarter" ? page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone: about 160 KB each time it has changed, at most about 15 MB a day. It also downloads the Sun's X-ray class, under 1 KB.")
                    : kcm.values["SpaceWeather/Refresh"] === "Manual" ? page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone, only when you press Update now: about 160 KB. It also downloads the Sun's X-ray class, under 1 KB.")
-                   : page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone: about 160 KB each time it has changed, at most about 4 MB a day. It also downloads the Sun's X-ray class, under 1 KB."))
+                   : page.tr("This computer downloads NOAA's global aurora forecast, the same file for everyone: about 160 KB each time it has changed, at most about 8 MB a day. It also downloads the Sun's X-ray class, under 1 KB."))
                   + " " + page.tr("Your place is looked up on this computer and is never sent. Each request shows NOAA your internet address and the name of this program.")
         }
         Controls.Label {
