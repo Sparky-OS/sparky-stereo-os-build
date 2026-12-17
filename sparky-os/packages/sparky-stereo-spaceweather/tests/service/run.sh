@@ -154,7 +154,9 @@ for case in "notfound:notFound:404" "reset:notAnswering:" "html:badData:" "slow:
 	IFS=: read -r m a b c <<< "$case"
 	if [ "$m" = slow ]; then mode="slow:$a"; want=$b; detail=$c; else mode=$m; want=$a; detail=$b; fi
 	begin "C9 $mode"
-	echo "$mode" > $C/mode; due_now; t0=$(date +%s); fetch > /dev/null; t1=$(date +%s)
+	echo "$mode" > $C/mode; due_now; rs=$(requests); t0=$(date +%s); fetch > /dev/null; t1=$(date +%s)
+	# the stand-in logs a request when its answer ends: wait for the stalled one, or it lands in a later case's count
+	if [ "$m" = slow ]; then for _ in $(seq 100); do [ "$(requests)" -gt "$rs" ] && break; sleep 0.5; done; fi
 	check "C9-$m-said" "$([ "$(state attempt.result)" = "$want" ] && { [ -z "$detail" ] || [ "$(state attempt.detail)" = "$detail" ]; }; echo $?)" "$(state attempt.result) $(state attempt.detail) in $((t1 - t0)) s"
 	check "C9-$m-last-data-kept" "$([ "$(sha256sum < $CACHE/aurora.grid)" = "$grid_sum" ]; echo $?)" "grid changed"
 done
@@ -206,9 +208,21 @@ check C14-known-again "$([ "$(state networkManager)" = True ]; echo $?)" "networ
 # The cases of 0.1.1 (queue row 857, continuation 2): helpers
 delay_s() { python3 -I -c 'import json,sys,datetime as d; s=json.load(open(sys.argv[1])); n=d.datetime.fromisoformat(s["next"].replace("Z","+00:00")); a=d.datetime.fromisoformat(s["attempt"]["time"].replace("Z","+00:00")); print(int((n-a).total_seconds()))' $CACHE/state.json 2>/dev/null || echo none; }
 forecast_s() { python3 -I -c 'import json,sys,datetime as d; s=json.load(open(sys.argv[1])); n=d.datetime.fromisoformat(s["grid"]["forecast"].replace("Z","+00:00")); a=d.datetime.fromisoformat(s["attempt"]["time"].replace("Z","+00:00")); print(int((n-a).total_seconds()))' $CACHE/state.json 2>/dev/null || echo none; }
-# next == forecast + one minute, to the second (the attempt's time is written without its milliseconds)
-at_forecast() { local d f; d=$(delay_s); f=$(forecast_s); [ "$d" != none ] && [ "$f" != none ] && [ $((d - f - 60)) -ge -1 ] && [ $((d - f - 60)) -le 0 ]; }
+# next == five minutes (one timer tick) before the forecast's own time, to the second (the attempt's time is written
+# without its milliseconds)
+before_forecast() { local d f; d=$(delay_s); f=$(forecast_s); [ "$d" != none ] && [ "$f" != none ] && [ $((d - f + 300)) -ge -1 ] && [ $((d - f + 300)) -le 0 ]; }
 systemd_start() { as_person_bg python3 -I "$HERE/fake-systemd.py" $C/person/systemd.jsonl "$@" >> "$OUT/fake-systemd.log" 2>&1; sd_pid=$!; sleep 0.7; }
+# records of the systemd stand-in's log from line START on that have every KEY=VALUE given
+sd_match() { [ -e $C/person/systemd.jsonl ] && python3 -I -c 'import json,sys
+want=dict(a.split("=", 1) for a in sys.argv[3:])
+print(sum(1 for r in map(json.loads, open(sys.argv[1]).readlines()[int(sys.argv[2]):]) if all(str(r.get(k)) == v for k, v in want.items())))' $C/person/systemd.jsonl "$@" || echo 0; }
+# the units of the start and stop calls from line START on, in order ("service timer"), and who made them
+sd_order() { python3 -I -c 'import json,sys; c=[r for r in map(json.loads, open(sys.argv[1]).readlines()[int(sys.argv[2]):]) if r.get("event")=="call"]
+print(" ".join(r["method"][:-4].lower() + ":" + r["unit"].rsplit(".", 1)[1] for r in c))' $C/person/systemd.jsonl "$1" 2>/dev/null; }
+sd_callers() { python3 -I -c 'import json,sys; print(" ".join(sorted({r["caller"] for r in map(json.loads, open(sys.argv[1]).readlines()[int(sys.argv[2]):]) if r.get("event")=="call"})))' $C/person/systemd.jsonl "$1" 2>/dev/null; }
+sd_count() { [ -e $C/person/systemd.jsonl ] && wc -l < $C/person/systemd.jsonl || echo 0; }
+# an observation that is a measured number, not a verdict: one line, never counted as passed or failed
+measured() { echo "MEASURED $1: $2" >> "$OUT/checks.txt"; echo "MEASURED $1: $2" >&3; }
 systemd_stop() { kill "$sd_pid" 2> /dev/null; wait "$sd_pid" 2> /dev/null; sleep 0.3; }
 sd_calls() { [ -e $C/person/systemd.jsonl ] && python3 -I -c 'import json,sys; print(sum(1 for l in open(sys.argv[1]) if (lambda r: r.get("event")=="call" and r["method"]==sys.argv[2] and r["unit"]==sys.argv[3])(json.loads(l))))' $C/person/systemd.jsonl "$1" "$2" || echo 0; }
 sd_last_caller() { python3 -I -c 'import json,sys; c=[r for r in map(json.loads, open(sys.argv[1])) if r.get("event")=="call"]; print(c[-1]["caller"] if c else "")' $C/person/systemd.jsonl 2>/dev/null; }
@@ -235,11 +249,40 @@ l0=$(wc -l < "$OUT/fetcher.log"); s=$(fetch)
 said=$(log_since "$l0")
 check C16-no-systemd-said "$([ "$s" = 0 ] && grep -q 'its timer could not be stopped (org.freedesktop.DBus.Error.ServiceUnknown' <<< "$said"; echo $?)" "exit $s, log: ${said:-nothing}"
 
-begin "C15 hourly: the next download one minute after the forecast's own time when it runs out before the hour"
+begin "C19 refresh only on Update now: the timer stopped at its first start, no start after it in a minute of 20 s ticks"
+settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Refresh=Manual'
+l0=$(sd_count); r0=$(requests)
+# the stand-in runs as the person: the program's output goes to a file of the person's, then into the run's log
+systemd_start --exec "$FETCHER" --journal $C/person/c19-journal.log --login-start 1 --tick 20
+sleep 4; first=$(sd_match "$l0" event=run why=timer)
+sleep 66; runs=$(sd_match "$l0" event=run why=timer); stops=$(sd_match "$l0" event=call method=StopUnit unit=$TIMER)
+systemd_stop
+cat $C/person/c19-journal.log >> "$OUT/fetcher.log" 2> /dev/null
+check C19-manual-stops-timer "$([ "$stops" = 1 ]; echo $?)" "StopUnit $stops in 70 s"
+check C19-manual-no-start-after "$([ "$first" = 1 ] && [ "$runs" = 1 ]; echo $?)" "$first start at the first tick, $runs in 70 s of 20 s ticks"
+check C19-manual-no-request "$([ "$(requests)" = "$r0" ]; echo $?)" "$(( $(requests) - r0 )) requests"
+as_person touch $CACHE/update-now; fetch > /dev/null
+check C19-manual-update-now-works "$([ $(( $(requests) - r0 )) -ge 1 ] && [ ! -e $CACHE/update-now ]; echo $?)" "$(( $(requests) - r0 )) requests"
+
+begin "C21 the timer could not be stopped: said once per login, not at every start"
+settings '[Weather]' 'Look=Photoreal'
+RT=$C/person/runtime; mkdir -p $RT; chown 1000:1000 $RT; chmod 700 $RT
+l0=$(wc -l < "$OUT/fetcher.log")
+for _ in 1 2 3; do as_person env XDG_RUNTIME_DIR=$RT "$FETCHER" >> "$OUT/fetcher.log" 2>&1; done
+n1=$(log_since "$l0" | grep -c 'its timer could not be stopped')
+# the person's last session ended and a new login began: systemd empties the runtime folder
+rm -f "$RT/sparky-stereo-spaceweather/timer-not-stopped"
+settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Refresh=Manual'
+for _ in 1 2; do as_person env XDG_RUNTIME_DIR=$RT "$FETCHER" >> "$OUT/fetcher.log" 2>&1; done
+n2=$(log_since "$l0" | grep -c 'its timer could not be stopped')
+check C21-said-once-per-login "$([ "$n1" = 1 ] && [ "$n2" = 2 ]; echo $?)" "$n1 lines in three starts of one login, $n2 after two starts of the next"
+settings '[Weather]' 'Look=RealWeather'
+
+begin "C15 hourly: the next download five minutes before the forecast's own time when it runs out before the hour"
 settings '[Weather]' 'Look=RealWeather'
 echo fresh > $C/mode; echo 50 > $C/lead; echo c15a > $C/generation
 due_now; fetch > /dev/null
-check C15-next-at-forecast "$(at_forecast && [ "$(delay_s)" -lt 3600 ]; echo $?)" "next in $(delay_s) s, forecast in $(forecast_s) s"
+check C15-next-before-forecast "$(before_forecast && [ "$(delay_s)" -lt 3600 ]; echo $?)" "next in $(delay_s) s, forecast in $(forecast_s) s"
 
 begin "C15 never sooner than the timer's five minutes after the last download"
 echo 2 > $C/lead; echo c15b > $C/generation
@@ -250,8 +293,8 @@ begin "C15 every 15 minutes: the interval, or the forecast's time when that come
 settings '[Weather]' 'Look=RealWeather' '[SpaceWeather]' 'Refresh=Quarter'
 echo 50 > $C/lead; echo c15c > $C/generation; due_now; fetch > /dev/null
 check C15-quarter-interval-first "$([ "$(delay_s)" = 900 ]; echo $?)" "next in $(delay_s) s, forecast in $(forecast_s) s"
-echo 10 > $C/lead; echo c15d > $C/generation; due_now; fetch > /dev/null
-check C15-quarter-forecast-first "$(at_forecast && [ "$(delay_s)" -lt 900 ]; echo $?)" "next in $(delay_s) s, forecast in $(forecast_s) s"
+echo 14 > $C/lead; echo c15d > $C/generation; due_now; fetch > /dev/null
+check C15-quarter-forecast-first "$(before_forecast && [ "$(delay_s)" -lt 900 ]; echo $?)" "next in $(delay_s) s, forecast in $(forecast_s) s"
 
 begin "C15 a forecast already passed when it arrives: five minutes, then the doubling spacing, never a loop"
 settings '[Weather]' 'Look=RealWeather'
@@ -264,9 +307,9 @@ check C15-passed-said "$([ "$(log_since "$l0" | grep -c 'had already passed when
 
 begin "C15 a forecast ahead again: the spacing starts over"
 echo fresh > $C/mode; echo 50 > $C/lead; echo c15f > $C/generation; due_now; fetch > /dev/null
-check C15-passed-resets "$([ "$(state passedForecasts)" = 0 ] && at_forecast; echo $?)" "passedForecasts '$(state passedForecasts)', next in $(delay_s) s, forecast in $(forecast_s) s"
+check C15-passed-resets "$([ "$(state passedForecasts)" = 0 ] && before_forecast; echo $?)" "passedForecasts '$(state passedForecasts)', next in $(delay_s) s, forecast in $(forecast_s) s"
 
-begin "C18 the module: the person's systemd starts the timer when space weather is on as it loads and when it is switched on"
+begin "C18 the module: the timer started while space weather is on with a timed refresh, at load and when that becomes true; a run at once when the person switches it on"
 QML=/usr/lib/qt6/bin/qml
 qml_run() { as_person_bg env QML_IMPORT_PATH="$QML_IMPORT" QT_QPA_PLATFORM=offscreen "$QML" -a core "$HERE/status-probe.qml" >> "$1" 2>&1; q=$!; sleep "${2:-3}"; }
 qml_stop() { kill "$q" 2> /dev/null; wait "$q" 2> /dev/null; }
@@ -275,21 +318,24 @@ if [ -z "$QML_IMPORT" ] || [ ! -e "$QML_IMPORT/org/sparky/spaceweather/qmldir" ]
 else
 	systemd_start
 	settings '[Weather]' 'Look=Photoreal'
-	a0=$(sd_calls StartUnit $TIMER)
-	qml_run "$OUT/qml.log"
-	a=$(sd_calls StartUnit $TIMER)
-	settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true'; sleep 2
-	b=$(sd_calls StartUnit $TIMER); caller=$(sd_last_caller)
-	settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true' 'Level=50'; sleep 2
-	c=$(sd_calls StartUnit $TIMER)
+	l0=$(sd_count); qml_run "$OUT/qml.log"
+	check C18-off-at-load-no-start "$([ -z "$(sd_order "$l0")" ]; echo $?)" "calls: '$(sd_order "$l0")'"
+	l1=$(sd_count); settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true'; sleep 2
+	check C18-switched-on-runs-then-starts "$([ "$(sd_order "$l1")" = "start:service start:timer" ] && [ "$(sd_callers "$l1")" = qml ]; echo $?)" "calls: '$(sd_order "$l1")' by '$(sd_callers "$l1")'"
+	l2=$(sd_count); settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true' 'Level=50'; sleep 2
+	check C18-change-while-on-no-start "$([ -z "$(sd_order "$l2")" ]; echo $?)" "calls: '$(sd_order "$l2")' for another setting"
+	l3=$(sd_count); settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true' 'Level=50' 'Refresh=Manual'; sleep 2
+	check C18-manual-chosen-no-start "$([ -z "$(sd_order "$l3")" ]; echo $?)" "calls: '$(sd_order "$l3")'"
+	l4=$(sd_count); settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true' 'Level=50' 'Refresh=Hourly'; sleep 2
+	check C18-hourly-chosen-starts-timer "$([ "$(sd_order "$l4")" = "start:timer" ]; echo $?)" "calls: '$(sd_order "$l4")'"
 	qml_stop
-	check C18-off-at-load-no-start "$([ "$a" = "$a0" ]; echo $?)" "$((a - a0)) StartUnit with space weather off"
-	check C18-switched-on-starts "$([ $((b - a)) = 1 ] && [ "$caller" = qml ]; echo $?)" "$((b - a)) StartUnit, by '$caller'"
-	check C18-change-while-on-no-start "$([ "$c" = "$b" ]; echo $?)" "$((c - b)) StartUnit for another setting"
+	l5=$(sd_count); qml_run "$OUT/qml.log"; qml_stop
+	check C18-on-at-load-starts-timer-only "$([ "$(sd_order "$l5")" = "start:timer" ]; echo $?)" "calls at load: '$(sd_order "$l5")'"
+	settings '[Weather]' 'Look=Photoreal'
 	qml_run "$OUT/qml.log"
-	d=$(sd_calls StartUnit $TIMER)
+	l6=$(sd_count); settings '[Weather]' 'Look=Photoreal' '[SpaceWeather]' 'Enabled=true' 'Refresh=Manual'; sleep 2
 	qml_stop
-	check C18-on-at-load-starts "$([ $((d - c)) = 1 ]; echo $?)" "$((d - c)) StartUnit at load"
+	check C18-switched-on-manual-no-start "$([ -z "$(sd_order "$l6")" ]; echo $?)" "calls: '$(sd_order "$l6")'"
 	systemd_stop
 	settings '[Weather]' 'Look=Photoreal'
 	qml_run "$OUT/qml-no-systemd.log" 2
@@ -298,26 +344,30 @@ else
 	check C18-failed-start-said "$(grep -q "lastError 'The regular space weather updates could not be started: " "$OUT/qml-no-systemd.log"; echo $?)" "$(grep -m1 lastError "$OUT/qml-no-systemd.log" | tail -1)"
 fi
 
-begin "C17 the timeline: a five-minute timer over four hours of NOAA runs every five minutes with a 53-minute lead"
 FT=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1
-if [ ! -e "$FT" ]; then
-	check C17-timeline-ran 1 "not run: libfaketime missing ($FT)"
-else
+# timeline NAME LEAD MODE SPACINGS COUNT: the fetcher started COUNT times at a fake clock, the ticks SPACINGS seconds apart
+# (a comma list, used in turn), NOAA answering in MODE with LEAD minutes; OUT/timeline-NAME.txt has one line a tick (the
+# tick, the cached forecast, the attempt's time, requests so far) and OUT/timeline-NAME-summary.txt what it gives
+timeline() {
+	local name=$1 lead=$2 mode=$3 spacings=$4 count=$5 t0 t k f a r0 i=0
+	local -a steps
+	IFS=, read -r -a steps <<< "$spacings"
 	settings '[Weather]' 'Look=RealWeather'
-	echo runs > $C/mode; echo 53 > $C/lead
+	echo "$mode" > $C/mode; echo "$lead" > $C/lead; echo "$name" > $C/generation
 	rm -f $CACHE/state.json $CACHE/aurora.grid
 	# the first tick 10 to 15 minutes ahead (inside the test authority's validity), 2.5 minutes after a NOAA run
 	t0=$(( ( $(date +%s) / 300 + 3 ) * 300 + 150 ))
-	r0=$(requests); : > "$OUT/timeline.txt"
-	for k in $(seq 0 47); do
-		t=$((t0 + 300 * k)); echo $t > $C/clock
+	r0=$(requests); : > "$OUT/timeline-$name.txt"; t=$t0
+	for k in $(seq 0 $((count - 1))); do
+		echo $t > $C/clock
 		as_person env LD_PRELOAD="$FT" FAKETIME="@$(date -u -d @$t '+%Y-%m-%d %H:%M:%S')" TZ=UTC FAKETIME_DONT_FAKE_MONOTONIC=1 \
 			"$FETCHER" >> "$OUT/fetcher.log" 2>&1
 		f=$(state grid.forecast); a=$(state attempt.time)
-		printf '%s %s %s %s\n' "$t" "${f:--}" "${a:--}" "$(requests)" >> "$OUT/timeline.txt"
+		printf '%s %s %s %s\n' "$t" "${f:--}" "${a:--}" "$(requests)" >> "$OUT/timeline-$name.txt"
+		t=$((t + ${steps[i % ${#steps[@]}]})); i=$((i + 1))
 	done
 	rm -f $C/clock
-	python3 -I - "$OUT/timeline.txt" $C/requests.jsonl "$r0" > "$OUT/timeline-summary.txt" <<'PY'
+	python3 -I - "$OUT/timeline-$name.txt" $C/requests.jsonl "$r0" > "$OUT/timeline-$name-summary.txt" <<'PY'
 import json, sys
 from datetime import datetime
 rows = [l.split() for l in open(sys.argv[1])]
@@ -340,20 +390,48 @@ for k in range(len(ticks) - 1):
 			gaps.append([max(ticks[k], f), ticks[k + 1], gap])
 		hidden += gap
 grid = [r for r in requests if r['path'].endswith('ovation_aurora_latest.json')]
+flare = [r for r in requests if r['path'].endswith('xray-flares-latest.json')]
 span = (ticks[-1] - ticks[0]) / 3600
+at = [int((iso(asked[k]) - ticks[0]) // 60) for k in range(len(rows)) if asked[k].endswith('Z') and (k == 0 or asked[k] != asked[k - 1])]
 print('ticks %d over %.2f h; grid requests %d (200: %d, 304: %d); all requests %d' % (len(ticks), span, len(grid),
 	sum(1 for r in grid if r['status'] == 200), sum(1 for r in grid if r['status'] == 304), len(requests)))
 print('minutes without a forecast ahead: %.1f; gaps: %s' % (hidden / 60, ' '.join('%.1f' % (g[2] / 60) for g in gaps) or 'none'))
 print('longest %.1f' % (max((g[2] for g in gaps), default=0) / 60))
-print('requests at minutes: %s' % ' '.join(str(int((iso(asked[k]) - ticks[0]) // 60)) for k in range(len(rows))
-	if asked[k].endswith('Z') and (k == 0 or asked[k] != asked[k - 1])))
+print('requests at minutes: %s' % ' '.join(map(str, at)))
+print('minutes between requests: %s' % ' '.join(str(b - a) for a, b in zip(at, at[1:])))
+print('per hour: grid %.2f, X-ray %.2f, all %.2f' % (len(grid) / span, len(flare) / span, len(requests) / span))
+print('grid bytes on the wire: %d (%.0f a day at this rate)' % (sum(r['wire_bytes'] for r in grid), sum(r['wire_bytes'] for r in grid) / span * 24))
 PY
-	cat "$OUT/timeline-summary.txt" >> "$OUT/fetcher.log"
-	longest=$(sed -n 's/^longest //p' "$OUT/timeline-summary.txt")
-	grid_requests=$(sed -n 's/^ticks [0-9]* over [0-9.]* h; grid requests \([0-9]*\).*/\1/p' "$OUT/timeline-summary.txt")
-	check C17-gap-at-most-a-minute-and-a-tick "$(python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) <= 6.0 else 1)' "${longest:-99}"; echo $?)" "$(head -2 "$OUT/timeline-summary.txt" | tr '\n' ';')"
-	check C17-no-loop "$([ -n "$grid_requests" ] && [ "$grid_requests" -le 6 ]; echo $?)" "$(head -1 "$OUT/timeline-summary.txt")"
-	check C17-continuous "$(python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) == 0 else 1)' "${longest:-99}"; echo $?)" "$(sed -n 2p "$OUT/timeline-summary.txt")"
+	cat "$OUT/timeline-$name-summary.txt" >> "$OUT/fetcher.log"
+}
+summary() { sed -n "$2" "$OUT/timeline-$1-summary.txt"; }
+
+begin "C17 the timeline: a five-minute timer over four hours of NOAA runs every five minutes, at a 30, 53 and 90 minute lead"
+if [ ! -e "$FT" ]; then
+	check C17-timeline-ran 1 "not run: libfaketime missing ($FT)"
+else
+	for lead in 30 53 90; do
+		timeline "c17-$lead" "$lead" runs 300 48
+		longest=$(summary "c17-$lead" 's/^longest //p')
+		grid_requests=$(summary "c17-$lead" 's/^ticks [0-9]* over [0-9.]* h; grid requests \([0-9]*\).*/\1/p')
+		# at most one request for each forecast that runs out within the hour, and one an hour
+		most=$(( 4 * 60 / (lead < 60 ? lead - 5 : 60) + 1 ))
+		check "C17-continuous-$lead" "$(python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) == 0 else 1)' "${longest:-99}"; echo $?)" "$(summary "c17-$lead" 2p)"
+		check "C17-no-loop-$lead" "$([ -n "$grid_requests" ] && [ "$grid_requests" -le "$most" ]; echo $?)" "$(summary "c17-$lead" 1p), at most $most"
+		measured "C17-requests-$lead" "$(summary "c17-$lead" 6p); minutes between: $(summary "c17-$lead" 's/^minutes between requests: //p'); $(summary "c17-$lead" 7p)"
+	done
+fi
+
+begin "C20 the request returns the same forecast as before: asked again after five minutes, never faster"
+if [ ! -e "$FT" ]; then
+	check C20-timeline-ran 1 "not run: libfaketime missing ($FT)"
+else
+	# NOAA's file unchanged for half an hour (one body, its forecast 12 minutes ahead): a tick every minute, the
+	# timer's five minutes being the program's own rule here
+	timeline c20 12 fresh 60 31
+	between=$(summary c20 's/^minutes between requests: //p')
+	check C20-again-after-five-minutes "$([ "$(awk '{print $2}' <<< "$between")" = 5 ]; echo $?)" "requests at minutes $(summary c20 's/^requests at minutes: //p'), $(summary c20 1p)"
+	check C20-never-faster "$(python3 -I -c 'import sys; g=[int(x) for x in sys.argv[1].split()]; sys.exit(0 if g and min(g) >= 5 else 1)' "$between"; echo $?)" "minutes between requests: $between"
 fi
 echo fresh > $C/mode; settings '[Weather]' 'Look=RealWeather'
 

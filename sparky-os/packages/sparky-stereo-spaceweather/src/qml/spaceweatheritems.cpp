@@ -92,13 +92,14 @@ void Backend::updateWatches()
     }
 }
 
-// Space weather switched on (or on when the module is loaded): the person's systemd starts the timer, which the service
-// stopped for the session while it was off. Asynchronous: this runs in the shell's thread.
-void Backend::startTimer()
+// The person's systemd starts a unit of the service's: the timer, which the service stops for the session while space
+// weather is off or updated only on Update now, and the service itself for a run at once. Asynchronous: this runs in the
+// shell's thread. Two calls from one connection reach systemd in the order they were sent.
+void Backend::startUnit(const char *unit)
 {
     auto message = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s, u"/org/freedesktop/systemd1"_s,
                                                   u"org.freedesktop.systemd1.Manager"_s, u"StartUnit"_s);
-    message << QString::fromLatin1(TimerUnit) << u"replace"_s;
+    message << QString::fromLatin1(unit) << u"replace"_s;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *call) {
         call->deleteLater();
@@ -118,14 +119,23 @@ void Backend::reload()
     settings = readSettings();
     grid = readCachedGrid();
     state = readState();
-    if (settings.enabled && (!m_loaded || !m_wasEnabled)) {
-        startTimer();
+    // The timer runs while space weather is on with a timed refresh: started as the module loads and whenever that
+    // becomes true. Switched on by the person (not at load), the service runs at once too, before the timer starts, so
+    // the timer counts its five minutes from that run; it downloads what is due. "Only when I press Update now" starts
+    // neither: the page's button does.
+    const bool timed = settings.enabled && settings.refresh != Refresh::Manual;
+    if (m_loaded && timed && !m_wasEnabled) {
+        startUnit(ServiceUnit);
     }
-    if (!settings.enabled) {
+    if (timed && (!m_loaded || !m_wasTimed)) {
+        startUnit(TimerUnit);
+    }
+    if (!timed) {
         timerError.clear();
     }
     m_loaded = true;
     m_wasEnabled = settings.enabled;
+    m_wasTimed = timed;
     m_expiry.stop();
     if (grid.isValid()) {
         const auto left = QDateTime::currentDateTimeUtc().msecsTo(grid.forecast);

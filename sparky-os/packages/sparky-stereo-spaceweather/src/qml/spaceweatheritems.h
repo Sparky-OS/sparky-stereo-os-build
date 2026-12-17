@@ -36,10 +36,11 @@ Q_SIGNALS:
 private:
     Backend();
     void updateWatches();
-    void startTimer();
+    void startUnit(const char *unit);
 
     bool m_loaded = false;
     bool m_wasEnabled = false;
+    bool m_wasTimed = false;
     QFileSystemWatcher m_watcher;
     QTimer m_expiry;
     QTimer m_settle;

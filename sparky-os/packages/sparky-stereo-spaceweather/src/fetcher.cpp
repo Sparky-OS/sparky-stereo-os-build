@@ -203,9 +203,45 @@ QString stopTimer()
     return reply.type() == QDBusMessage::ErrorMessage ? reply.errorName() + u": "_s + reply.errorMessage() : QString();
 }
 
-// The next download: the chosen interval, or one minute after the forecast's own time when that comes first, never
-// sooner than the timer's next look. A forecast that has already passed when it arrives is asked for again after the
-// retry spacing that doubles from five minutes, never longer than the interval.
+// Said once per login: a marker in the login's runtime folder ($XDG_RUNTIME_DIR, which the person's systemd empties when
+// their last session ends). Without that folder the line is said at every start, and says why.
+bool firstThisLogin(const QString &name, QString *why)
+{
+    const auto runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+    if (runtime.isEmpty()) {
+        *why = u" (said at every start: XDG_RUNTIME_DIR is not set)"_s;
+        return true;
+    }
+    const QString marker = runtime + u"/sparky-stereo-spaceweather/"_s + name;
+    if (QFile::exists(marker)) {
+        return false;
+    }
+    QString error;
+    if (!writeFileAtomically(marker, QByteArray("said\n"), &error)) {
+        *why = u" (said at every start: "_s + error + u')';
+    }
+    return true;
+}
+
+// Nothing of the timer's has anything to do (space weather off, or the refresh only on Update now): the person's systemd
+// stops the timer for this session, said in one line; a timer that could not be stopped is said once per login
+void stopTimerSaying(const QString &why)
+{
+    const auto error = stopTimer();
+    if (error.isEmpty()) {
+        say(why + u": nothing fetched; its timer is stopped for this session"_s);
+        return;
+    }
+    QString note;
+    if (firstThisLogin(u"timer-not-stopped"_s, &note)) {
+        say(why + u": nothing fetched; its timer could not be stopped (%1), so it looks again in five minutes"_s.arg(error) + note);
+    }
+}
+
+// The next download: the chosen interval, or five minutes (one timer tick) before the forecast's own time when that
+// comes first, so the next forecast arrives before this one runs out; never sooner than five minutes after this
+// request. A forecast that has already passed when it arrives is asked for again after the retry spacing that doubles
+// from five minutes, never longer than the interval.
 qint64 nextDelay(const Settings &settings, const QDateTime &current, const QDateTime &forecast, int passed)
 {
     const qint64 interval = settings.intervalSeconds();
@@ -214,7 +250,7 @@ qint64 nextDelay(const Settings &settings, const QDateTime &current, const QDate
     }
     qint64 delay = interval;
     if (forecast.isValid()) {
-        delay = std::min<qint64>(delay, current.secsTo(forecast) + 60);
+        delay = std::min<qint64>(delay, current.secsTo(forecast) - tickSeconds);
     }
     return std::max<qint64>(delay, tickSeconds);
 }
@@ -238,9 +274,11 @@ int main(int argc, char **argv)
     const bool requested = parser.isSet(now) || QFile::exists(requestPath());
     QFile::remove(requestPath());
     if (!settings.enabled) {
-        const auto error = stopTimer();
-        say(error.isEmpty() ? u"space weather is off: nothing fetched; its timer is stopped for this session"_s
-                            : u"space weather is off: nothing fetched; its timer could not be stopped (%1), so it looks again in five minutes"_s.arg(error));
+        stopTimerSaying(u"space weather is off"_s);
+        return 0;
+    }
+    if (settings.refresh == Refresh::Manual && !requested) {
+        stopTimerSaying(u"space weather is updated only when Update now is pressed"_s);
         return 0;
     }
 
@@ -248,7 +286,7 @@ int main(int argc, char **argv)
     const auto previousAttempt = state.value("attempt"_L1).toObject();
     auto current = QDateTime::currentDateTimeUtc();
     const auto next = fromIsoUtc(state.value("next"_L1).toString());
-    if (!requested && (settings.refresh == Refresh::Manual || (next.isValid() && current < next))) {
+    if (!requested && next.isValid() && current < next) {
         return 0;
     }
 
