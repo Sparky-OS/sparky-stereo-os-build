@@ -126,6 +126,8 @@ for case in "notfound:notFound:404" "reset:notAnswering:" "html:badData:" "slow:
 	check "C9-$m-last-data-kept" "$([ "$(sha256sum < $CACHE/aurora.grid)" = "$grid_sum" ]; echo $?)" "grid changed"
 done
 echo fresh > $C/mode
+c9_log=$(sed -n '/^== C9 notfound/,/^== C10/p' "$OUT/fetcher.log")
+check C9-no-qt-warning "$(! grep -q -E 'QIODevice|QNetworkReply' <<< "$c9_log"; echo $?)" "$(grep -E 'QIODevice|QNetworkReply' <<< "$c9_log" | head -1)"
 
 echo "== C10 the retry spacing doubles from five minutes, never past the hour" >> "$OUT/fetcher.log"
 echo fresh > $C/mode; due_now; fetch > /dev/null

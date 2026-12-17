@@ -112,7 +112,10 @@ Answer get(QNetworkAccessManager &manager, const QUrl &url, const QByteArray &et
     answer.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     answer.error = reply->error();
     answer.errorString = reply->errorString();
-    answer.body = reply->readAll();
+    // a reply Qt closed (its transfer timeout, or our size limit) has nothing to read: reading it only logs a warning
+    if (reply->isOpen()) {
+        answer.body = reply->readAll();
+    }
     answer.etag = reply->rawHeader("ETag");
     answer.lastModified = reply->rawHeader("Last-Modified");
     reply->deleteLater();
