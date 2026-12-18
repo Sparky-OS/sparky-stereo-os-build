@@ -34,6 +34,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
     kpipewire:20) version=6.7.4-1+stereo3d20 ;;
     krdp:27) version=6.7.4-1+stereo3d27 ;;
     krdp:28) version=6.7.4-1+stereo3d28 ;;
+    krdp:29) version=6.7.4-1+stereo3d29 ;;
     *) exit 2 ;;
 esac
 WORK=$(mkdir -p "$1" && cd "$1" && pwd)

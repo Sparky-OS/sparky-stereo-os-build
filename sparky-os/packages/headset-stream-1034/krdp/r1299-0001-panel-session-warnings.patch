@@ -1,0 +1,277 @@
+Description: Tell the journal why the paired panel session ended
+ Preserve the compositor's reason and identify the panel at warning level.
+ Honor an early refusal even when the peer has not been initialized yet.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS
+Forwarded: not-needed
+Last-Update: 2026-12-18
+
+--- a/server/CMakeLists.txt
++++ b/server/CMakeLists.txt
+@@ -13,6 +13,11 @@
+
+ target_link_libraries(krdpserver PRIVATE Qt6::Gui KF6::CoreAddons KF6::ConfigGui KF6::DBusAddons KF6::Crash KRdp qt6keychain KF6::StatusNotifierItem KF6::I18n)
+
++if (Systemd_FOUND)
++    target_link_libraries(krdpserver PRIVATE Systemd::systemd)
++    target_compile_definitions(krdpserver PRIVATE HAVE_SYSTEMD)
++endif()
++
+ if (BUILD_PLASMA_SESSION)
+     target_compile_definitions(krdpserver PRIVATE -DWITH_PLASMA_SESSION)
+     configure_file(org.kde.krdp.PanelSessions.service.in org.kde.krdp.PanelSessions.service @ONLY)
+--- a/server/PanelSessionService.cpp
++++ b/server/PanelSessionService.cpp
+@@ -128,8 +128,9 @@
+             const auto active = entry->trackingActive;
+             const auto leaseId = QUuid::createUuid().toRfc4122();
+             const auto outputId = QCryptographicHash::hash(identity.toUtf8(), QCryptographicHash::Sha256).first(16);
+-            connect(entry->server.get(), &KRdp::Server::newConnectionCreated, this,
+-                [identity, active, leaseId, outputId](KRdp::RdpConnection *connection) {
++            auto controller = entry->controller.get();
++            connect(entry->server.get(), &KRdp::Server::newConnectionCreated, controller,
++                [controller, identity, active, leaseId, outputId](KRdp::RdpConnection *connection) {
+                     KRdp::TrackingGrant grant;
+                     grant.peerToken = connection->stereoTrackingPeerToken();
+                     grant.remoteInputApproved = true;
+@@ -143,7 +144,10 @@
+                     grant.source.seat = "paired-headset";
+                     const QString path = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/stereodroidvr/pose");
+                     auto consumer = std::make_shared<HeadsetPoseConsumer>(path.toStdString());
+-                    if (!connection->configureStereoTracking(grant, {}, consumer)) connection->close(KRdp::RdpConnection::CloseReason::None);
++                    if (!connection->configureStereoTracking(grant, {}, consumer)) {
++                        controller->reportPanelFailure("tracking", QStringLiteral("The computer could not set up headset tracking. Reconnect the headset."));
++                        connection->close(KRdp::RdpConnection::CloseReason::None);
++                    }
+                 });
+         }
+         if (!entry->server->start()) {
+--- a/server/SessionController.cpp
++++ b/server/SessionController.cpp
+@@ -7,6 +7,10 @@
+ #include <QCoreApplication>
+ #include <QDBusInterface>
+ #include <QMenu>
++#include <QFile>
++#ifdef HAVE_SYSTEMD
++#include <systemd/sd-journal.h>
++#endif
+
+ #include <KLocalizedString>
+
+@@ -132,8 +136,37 @@
+     m_quality = quality;
+ }
+
++void SessionController::reportPanelFailure(const char *code, const QString &message)
++{
++    if (!m_virtualMonitor || !m_virtualMonitor->panel) {
++        return;
++    }
++    // The device supplies its own name. Keep one readable record even for
++    // embedded control characters, including NUL before the reason.
++    QString line = m_virtualMonitor->panel->name + u": "_s + message;
++    for (QChar &ch : line) {
++        if (ch.category() == QChar::Other_Control) {
++            ch = u' ';
++        }
++    }
++    line = line.simplified();
++#ifdef HAVE_SYSTEMD
++    // D-Bus starts the panel service. Its stderr need not have a journal priority.
++    if (QFile::exists(u"/run/systemd/journal/socket"_s)
++        && sd_journal_send("PRIORITY=%i", LOG_WARNING, "MESSAGE=%s", qPrintable(line), "KRDP_PANEL_FAILURE=%s", code, nullptr) >= 0) {
++        return;
++    }
++#else
++    Q_UNUSED(code)
++#endif
++    qWarning().noquote() << line;
++}
++
+ void SessionController::onNewConnection(KRdp::RdpConnection *newConnection)
+ {
++    connect(newConnection, &KRdp::RdpConnection::unexpectedVideoClose, this, [this] {
++        reportPanelFailure("video", u"The video stream closed unexpectedly. Reconnect the headset."_s);
++    });
+     connect(newConnection, &KRdp::RdpConnection::stateChanged, this, [this, newConnection](KRdp::RdpConnection::State state) {
+         // RDP authentication has completed by the time the connection is activated.
+         // Do not request a screencast session for clients that fail authentication.
+@@ -177,7 +210,14 @@
+                              m_wrappers.end());
+         });
+
+-        connect(wrapper.get(), &SessionWrapper::sessionError, this, [newConnection] {
++        connect(wrapper.get(), &SessionWrapper::sessionError, newConnection, [this, newConnection, session = wrapper->session.get()] {
++            const QString detail = session->errorMessage().simplified();
++            if (detail.isEmpty()) {
++                reportPanelFailure("session", u"The computer could not start screen capture. Reconnect the headset."_s);
++            } else {
++                const QString end = detail.endsWith(u'.') ? QString() : u"."_s;
++                reportPanelFailure("screencast", u"KWin reported a screen capture error. %1 Reconnect the headset."_s.arg(detail + end));
++            }
+             newConnection->close(KRdp::RdpConnection::CloseReason::None);
+         });
+
+--- a/server/SessionController.h
++++ b/server/SessionController.h
+@@ -37,6 +37,7 @@
+     void setAdaptiveBitrateEnabled(bool enabled) { m_adaptiveBitrate = enabled; }
+     void setSNIStatus(const KRdp::RdpConnection::State state);
+     void stopFromSNI();
++    void reportPanelFailure(const char *code, const QString &message);
+
+ private:
+     void onNewConnection(KRdp::RdpConnection *newConnection);
+--- a/src/AbstractSession.cpp
++++ b/src/AbstractSession.cpp
+@@ -13,6 +13,7 @@
+ public:
+     std::optional<int> activeStream;
+     std::optional<VirtualMonitor> virtualMonitor;
++    QString errorMessage;
+     bool started = false;
+     QSize size;
+     QSize logicalSize;
+@@ -63,6 +64,17 @@
+ std::optional<PanelDescriptor> AbstractSession::panelDescriptor() const
+ {
+     return d->virtualMonitor ? d->virtualMonitor->panel : std::nullopt;
++}
++
++QString AbstractSession::errorMessage() const
++{
++    return d->errorMessage;
++}
++
++void AbstractSession::reportError(const QString &message)
++{
++    d->errorMessage = message;
++    Q_EMIT error();
+ }
+
+ bool AbstractSession::isStarted() const
+--- a/src/AbstractSession.h
++++ b/src/AbstractSession.h
+@@ -44,6 +44,7 @@
+     void setActiveStream(int stream);
+     void setVirtualMonitor(const VirtualMonitor &vm);
+     std::optional<PanelDescriptor> panelDescriptor() const;
++    QString errorMessage() const;
+     quint32 nodeId() const;
+     int takePipeWireFd();
+
+@@ -79,6 +80,7 @@
+     std::optional<VirtualMonitor> virtualMonitor() const;
+     std::optional<int> activeStream() const;
+
++    void reportError(const QString &message);
+     void setStarted(bool started);
+     void setLogicalSize(QSize size);
+     void setNodeId(quint32 nodeId);
+--- a/src/PlasmaScreencastV1Session.cpp
++++ b/src/PlasmaScreencastV1Session.cpp
+@@ -190,7 +190,9 @@
+         Q_EMIT error();
+         return;
+     }
+-    connect(d->request, &ScreencastingStream::failed, this, &PlasmaScreencastV1Session::error);
++    connect(d->request, &ScreencastingStream::failed, this, [this](const QString &message) {
++        reportError(message);
++    });
+     connect(d->request, &ScreencastingStream::created, this, [this](uint nodeId) {
+         qCDebug(KRDP) << "Started Plasma session";
+
+--- a/src/RdpConnection.cpp
++++ b/src/RdpConnection.cpp
+@@ -12,6 +12,7 @@
+ #include <filesystem>
+
+ #include <fcntl.h>
++#include <unistd.h>
+
+ #include <QHostAddress>
+ #include <QRandomGenerator>
+@@ -244,6 +245,7 @@
+     Server *server = nullptr;
+
+     State state = State::Initial;
++    std::atomic_bool closing = false;
+
+     qintptr socketHandle;
+
+@@ -280,7 +282,8 @@
+     d->videoStream = std::make_unique<VideoStream>(this);
+     d->videoStream->setHeadsetChannel(d->headsetChannel.get());
+     connect(d->videoStream.get(), &VideoStream::closed, this, [this]() {
+-        if (d->state == State::Running || d->state == State::Streaming) {
++        if (!d->closing && (d->state == State::Running || d->state == State::Streaming)) {
++            Q_EMIT unexpectedVideoClose();
+             qCDebug(KRDP) << "Video stream closed, closing session";
+             d->peer->Close(d->peer);
+         }
+@@ -293,6 +296,7 @@
+
+ RdpConnection::~RdpConnection()
+ {
++    d->closing = true;
+     // Close the peer first to unblock WaitForMultipleObjects in the
+     // run thread. Without this, thread.join() can deadlock when the
+     // session is not in the Streaming state but the thread is still
+@@ -331,6 +335,15 @@
+
+ void RdpConnection::close(RdpConnection::CloseReason reason)
+ {
++    d->closing = true;
++    if (!d->peer && d->state == State::Initial) {
++        // A tracking grant can be refused before queued initialization.
++        if (d->socketHandle >= 0) {
++            ::close(d->socketHandle);
++            d->socketHandle = -1;
++        }
++        return;
++    }
+     switch (reason) {
+     case CloseReason::VideoInitFailed:
+         freerdp_set_error_info(d->peer->context->rdp, ERRINFO_GRAPHICS_SUBSYSTEM_FAILED);
+@@ -390,6 +403,10 @@
+
+ void RdpConnection::initialize()
+ {
++    if (d->closing) {
++        setState(State::Closed);
++        return;
++    }
+     setState(State::Starting);
+
+     if (!qEnvironmentVariableIsSet("KRDP_DISABLE_VIDEO_PRIORITY")) {
+@@ -669,6 +686,8 @@
+
+ bool RdpConnection::onClose()
+ {
++    // VideoStream::close() emits closed() even on normal sign-out.
++    d->closing = true;
+     d->trackingChannel.reset();
+     d->clipboard->close();
+     d->videoStream->close();
+--- a/src/RdpConnection.h
++++ b/src/RdpConnection.h
+@@ -75,6 +75,7 @@
+      */
+     State state() const;
+     Q_SIGNAL void stateChanged(State newState);
++    Q_SIGNAL void unexpectedVideoClose();
+
+     /**
+      * Close the connection
+--- a/src/Server.cpp
++++ b/src/Server.cpp
+@@ -173,7 +173,7 @@
+             (*itr)->close();
+             d->sessions.erase(itr);
+         }
+-    });
++    }, Qt::QueuedConnection); // Never delete the connection inside initialize() on early refusal.
+     d->sessions.push_back(std::move(session));
+     Q_EMIT newConnectionCreated(sessionPtr);
+ }

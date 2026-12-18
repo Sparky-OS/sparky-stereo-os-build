@@ -319,6 +319,15 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         items=('The headset channel no longer takes a phone whose pictures are still crossing a slow link for a phone that stopped: after the first acknowledgement its deadline is twice the time the unacknowledged bytes need at the link'"'"'s measured rate (a delivery rate as TCP'"'"'s BBR measures it, the highest of the last 10 s), 1 to 5 s, never less than that time and 1 s more, and it does not run while the encoder is held for a drain before a new size (at most the drain'"'"'s 4 s once after the last acknowledgement, however many drains follow); a phone that stops is noticed at the latest 5 s after its last acknowledgement, or the bytes'"'"' time and 1 s more when longer, plus at most those 4 s; the stream stayed HEVC where it fell back to H.264 with the phone acknowledging (row 1034, trap 69).'
                'The bytes the link carried while it drained are read on the counter they started on, and not used when the codec changed during the drain (logged), where an H.264 fallback in the drain was taken for 6.4e19 bit/s (row 1034, trap 69).')
         ;;
+    krdp:29)
+        dsc="$base/krdp_6.7.4-1+stereo3d28.dsc"
+        sha=cd7ee15608ac875a5d538f4f3e801113deccc10e50564707849b8abf263b6289
+        version=6.7.4-1+stereo3d29
+        series=(r1299-0001-panel-session-warnings.patch)
+        ours=("${series[@]}")
+        control=()
+        items=('Record the panel name and the reason for a capture, tracking or video failure in the journal. Preserve the compositor message and stop the connection when the tracking grant fails before initialization.')
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
