@@ -7,6 +7,19 @@ export QT_MESSAGE_PATTERN='[%{time boot}] %{category}: %{message}'
 test "$(ls /sys/class/net)" = lo
 mkdir /tmp/row
 cd /tmp/row
+panel_args=()
+trace=()
+if [ -n "${REPLICA_SOURCE:-}" ]; then
+    case "$REPLICA_SOURCE" in
+        1170x1080) export FH_RIG_SOURCE_PICTURES=2340x1080 ;;
+        1560x1440) export FH_RIG_SOURCE_PICTURES=3120x1440 ;;
+        *) echo "FAIL unknown replica source size"; exit 2 ;;
+    esac
+    export KWIN_VIRTUAL_OUTPUT_SIZES="$REPLICA_SOURCE"
+    HOME=/tmp/row/home python3 -I /scripts/panel.py --prepare-replica
+    panel_args=(--replica)
+    trace=(WAYLAND_DEBUG=client)
+fi
 dpkg-query -W kwin-wayland krdp libfreerdp3-3 libkpipewire6 mesa-libgallium:amd64
 sed -n '1,/^export WAYLAND_DISPLAY=/p' /rig/row.sh | sed 's/width=1920, height=1080/width=2340, height=1080/' >/tmp/setup
 source /tmp/setup /tmp/row native h264 5
@@ -15,10 +28,10 @@ for _ in $(seq 1 50); do if qdbus6 org.kde.KWin /KWin supportInformation >suppor
 test -s support || { cat kwin-call.log; exit 2; }
 script=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript /rig/place.js rigplace)
 qdbus6 org.kde.KWin "/Scripting/Script$script" org.kde.kwin.Script.run
-krdpserver --panel-service >server.log 2>&1 & server=$!; pids+=($server)
+env "${trace[@]}" krdpserver --panel-service >server.log 2>&1 & server=$!; pids+=($server)
 for _ in $(seq 1 60); do if qdbus6 2>/dev/null | grep -q 'org.kde.krdp.PanelSessions$'; then break; fi; sleep .1; done
 qdbus6 2>/dev/null | grep -q 'org.kde.krdp.PanelSessions$'
-python3 -Iu /scripts/panel.py >phone.log 2>&1 & phone=$!; pids+=($phone)
+python3 -Iu /scripts/panel.py "${panel_args[@]}" >phone.log 2>&1 & phone=$!; pids+=($phone)
 await_file() {
   for _ in $(seq 1 90); do if test -f "$1"; then return; fi; kill -0 "$phone" || return 1; sleep .1; done
   echo "Timeout waiting for $1"; return 1

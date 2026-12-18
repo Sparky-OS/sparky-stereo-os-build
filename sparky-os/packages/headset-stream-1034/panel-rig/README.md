@@ -40,3 +40,15 @@ A pass needs the requested compositor and encoder, an AVC420 surface and matchin
 The debug logs stay on tmpfs and the script prints selected lines.
 Set WRONG_PIN=1 to require certificate rejection before sign-in.
 Set DELAY_MS=20 for a separate run with the rig's relay adding 20 ms in each direction to RDP.
+
+## Reconnect a Fit replica
+
+Set REPLICA_SOURCE=1170x1080 for the control, then REPLICA_SOURCE=1560x1440 for the regression test in a fresh container.
+The test creates two synthetic output records before starting KWin and saves just their replication relationship.
+Neither record supplies a saved mode.
+The panel identity must come from the same certificate as the later grant.
+
+The first desktop matches the requested 2340 by 1080 transmission bound.
+The second is 3120 by 1440, which fits the same bound with a factor of three quarters.
+Both sessions must keep the replica, start capture and show matching frame numbers in the two eyes.
+If the test stops at the screencast check, compare the reported desktop size with the request and the Wayland failed event in the selected server log.

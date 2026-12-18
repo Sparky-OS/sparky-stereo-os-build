@@ -25,6 +25,20 @@ if os.environ.get("WRONG_PIN") == "1":
     print("PASS lease, wrong certificate pin refused before sign-in")
     raise SystemExit(0)
 require("New client connected" in server, "post-connect")
+if os.environ.get("REPLICA_SOURCE"):
+    config = json.loads((Path.home() / ".config/kwinoutputconfig.json").read_text())
+    outputs = next(group["data"] for group in config if group["name"] == "outputs")
+    setups = next(group["data"] for group in config if group["name"] == "setups")
+    require(len(outputs) == 2, "expected one source and one panel")
+    source = next(output for output in outputs if output["connectorName"] == "Virtual-0")
+    panel = next(output for output in outputs if output is not source)
+    require(any(row.get("replicationSource") == source["uuid"] and row["enabled"]
+                and outputs[row["outputIndex"]] is panel
+                for setup in setups for row in setup["outputs"]), "saved replica")
+    size = f'{panel["mode"]["width"]}x{panel["mode"]["height"]}'
+    print("Restored Fit replica, automatic desktop", size, "transmission bound 2340x1080")
+    require(panel["automaticMode"] and size == os.environ["FH_RIG_SOURCE_PICTURES"],
+            "automatic mode must keep the source size in each eye")
 require("Started Plasma session" in server, "screencast")
 require(encoder in server, "hardware encoder " + encoder)
 require("QSize(2340, 1080)" in read("kwin.log"), "panel size")

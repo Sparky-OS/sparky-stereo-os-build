@@ -5,6 +5,8 @@ import json
 import re
 import socket
 import ssl
+import sys
+import uuid
 import subprocess
 from pathlib import Path
 
@@ -53,15 +55,46 @@ def grant(msg, panel):
     print("Received lease grant 2340x1080 NLA with SHA256 pin")
 
 
+def panel_id():
+    return hashlib.sha256(ssl.PEM_cert_to_DER_cert(Path("phone.pem").read_text())).hexdigest()
+
+
+def prepare_replica():
+    # KWin matches a reconnect by the certificate identity. Generate it before
+    # the compositor starts, then use the same certificate on the TLS socket.
+    certificate("phone.pem", "phone.key", "panel")
+    identity = panel_id()
+    source = str(uuid.uuid4())
+    outputs = [
+        {"connectorName": "Virtual-0", "uuid": source, "scale": 1},
+        {"connectorName": "Virtual-" + identity, "uuid": str(uuid.uuid4()),
+         "edidIdentifier": identity, "automaticMode": True, "scale": 1},
+    ]
+    positions = [
+        {"outputIndex": 0, "enabled": True, "position": {"x": 0, "y": 0}, "priority": 1},
+        {"outputIndex": 1, "enabled": True, "position": {"x": 0, "y": 0}, "priority": 2,
+         "replicationSource": source},
+    ]
+    config = Path.home() / ".config"
+    config.mkdir(parents=True, exist_ok=True)
+    with (config / "kwinoutputconfig.json").open("x") as stream:
+        json.dump([{"name": "outputs", "data": outputs},
+                   {"name": "setups", "data": [{"lidClosed": False, "outputs": positions}]}], stream)
+
+
 def main():
     if Path.home() != Path("/tmp/row/home") or Path.cwd() != Path("/tmp/row"):
         raise RuntimeError("Use a disposable rig home")
+    if sys.argv[1:] == ["--prepare-replica"]:
+        prepare_replica()
+        return
     root = Path.home() / ".config/kdeconnect"
     root.mkdir(parents=True)
     certificate(root / "certificate.pem", root / "privateKey.pem", "pc")
-    certificate("phone.pem", "phone.key", "panel")
+    if sys.argv[1:] != ["--replica"]:
+        certificate("phone.pem", "phone.key", "panel")
     pem = Path("phone.pem").read_text()
-    identity = hashlib.sha256(ssl.PEM_cert_to_DER_cert(pem)).hexdigest()
+    identity = panel_id()
     (root / "trusted_devices").write_text(
         '[test]\nname=Test headset\ncertificate="@ByteArray(' + pem.replace("\n", "\\n") + ')"\n')
     panel = json.loads(Path("panel.json").read_text())
