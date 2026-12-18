@@ -312,6 +312,12 @@ group('system', 'System', [
     'plasma-discover-backend-fwupd',
     'flatpak', 'plasma-discover-backend-flatpak', 'distrobox', 'waydroid', 'btrfs-progs',
     'timeshift', 'synaptic',   # snapshots: Timeshift (with grub-btrfs)
+    # A machine that does not start, repaired from the live session (queue row 890; Daniel, 2026-11-25: "sparkylinux
+    # already has a repair version - we only need to include the tooling"). SparkyLinux's Rescue edition (sparky-meta-rescue, its menu
+    # repository sparky-obmenu-rescue) names these four that the image lacked: Boot-Repair (the boot loader, BIOS and UEFI), Sparky
+    # Chrooter (enter the installed system), chntpw (a Windows account's password) and mdadm (RAID arrays). Everything else the Rescue
+    # edition lists is on the image already, or a KDE program does its job.
+    'boot-repair', 'sparky-chrooter', 'chntpw', 'mdadm',
     'sparky-stereo-boot',   # the boot follows the main screen's saved choice, splash and login in its 3D mode (ORDER 138)
     'sparky-stereo-firewall-apps',   # KDE Connect's ufw profile allowed from the local network once ufw is on (ORDER 252c, J19)
     'command-not-found', 'apt-file',   # a missing program names its package, in the terminal and on Dolphin's right-click (Daniel's design)
