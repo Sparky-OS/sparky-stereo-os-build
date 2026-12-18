@@ -40,7 +40,7 @@ render_message() {
 # message (PLAN_SAY), its arguments put in; names, identifiers and values stay as they are. The NVIDIA cards' sentence is
 # made of one sentence per card, each given as "KEY|ARG|ARG". A key or kind with no message shows the planner's English.
 declare -gA PLAN_KIND=([found]=125 [fact]=126 [package]=127 [action]=128 [note]=129 [partner]=130 [choice]=131 [candidate]=132
-	[licence]=133 [owner]=134 [offer]=168)
+	[licence]=133 [owner]=134 [offer]=168 [entry]=253)
 declare -gA PLAN_SAY=([laptop]=135 [desktop]=136 [cpu]=137 [no-cpu]=138 [firmware]=139 [nvidia]=140 [nvidia-580]=141
 	[nvidia-unsupported]=142 [nvidia-cards]=143 [nvidia-reason-open]=144 [nvidia-reason-580]=145 [nvidia-reason-older]=146
 	[nvidia-reason-none]=147 [no-nvidia]=148 [xbox-usb]=149 [pad]=150 [no-pad]=151 [v3-base]=152 [v3]=153 [lact]=154

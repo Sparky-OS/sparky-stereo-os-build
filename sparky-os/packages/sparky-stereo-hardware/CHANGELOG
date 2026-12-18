@@ -1,4 +1,27 @@
 -------------------------------------------------------------------------------
+  Version 0.1.57 (2026-12-18)
+-------------------------------------------------------------------------------
+  * Row 793 (Daniel, 2026-12-17: "yes, include in our aptus, and enable auto install with the hardware setup"): a computer with a
+    Logitech device gets OpenLogi with the rest of the plan, no longer a button to press. The plan has a line "entry openlogi" where
+    detection finds a Logitech device and OpenLogi is not there; the step runs the app center's own action for the entry
+    (/usr/lib/sparky-aptus-stereo-appcenter/actions/entry openlogi install): the maker's current release, read where the maker's own
+    installer reads it, its minisign signature and its SHA256SUMS entry checked before apt sees the package. That verified download
+    is the app center's one implementation; nothing of it is copied here, and nothing of the release (version, size, hash) is
+    written in this package. Depends on sparky-aptus-stereo-appcenter (>= 0.1.29), the first that has the entry.
+  * Row 791's rule holds for it: the step is read back (the package openlogi installed and openlogi-desktop there), or named as
+    failed with the entry's own last sentence and kept as a problem whose Repair is Hardware Setup itself, so the next run plans it
+    again (LOCAL254, LOCAL172, ten languages). The plan window's note says what will be downloaded, with the size the app center
+    reads from the maker just now and its metered notice (LOCAL251; LOCAL252 when the size cannot be read now).
+  * On a metered connection a run nobody started from the menu (the installer's, a first start) downloads nothing from the maker's
+    site: it keeps a problem (LOCAL250) whose Repair, sparky-stereo-hardware --auto --metered-ok, downloads it now, as the Cooling
+    page's first step does; a run the person started from the menu has shown them the plan with the size and the notice, and goes on.
+  * A Solaar the person installed is theirs (Daniel, 2026-11-07: "If manually installed leave it"; the main session's reading for
+    this pair, not his words): OpenLogi is then not installed beside it. The plan keeps the offer and its button (the app center's
+    entry, one click away, which exists now) and says so in one sentence (LOCAL164 rewritten, ten languages). OpenLogi already
+    installed: nothing is planned. No Logitech device: nothing is planned.
+  * New facts captured: solaar-present; openlogi-present also reads dpkg's status. New option: --metered-ok.
+
+-------------------------------------------------------------------------------
   Version 0.1.56 (2026-12-14)
 -------------------------------------------------------------------------------
   * Where CoolerControl drives the cooling, the person gets the Cooling page of System Settings (row 790; Daniel, 2026-12-13:

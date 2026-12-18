@@ -137,3 +137,105 @@ plan_apply_phase() {
 		fi
 	done
 }
+
+# The entries of the app center this plan installs (row 793; Daniel, 2026-12-17: "yes, include in our aptus, and enable auto
+# install with the hardware setup"): a plan line "entry<TAB>ID<TAB>..." runs the entry's own action, the one implementation of
+# the maker's verified download (Stereo APTus: the maker's current release, its signature checked, nothing pinned here), and
+# the step is then read back like a package: installed, or named as failed and kept as a problem that the next run plans again.
+APP_CENTER_ENTRY=/usr/lib/sparky-aptus-stereo-appcenter/actions/entry
+
+# the connection is metered (NetworkManager's Metered: 1 yes, 3 guess-yes). A fixture says it in its file "metered". At an
+# unattended start NetworkManager may not have said yet what the connection is: wait for it, a minute at most (as the Cooling
+# page's first step does)
+plan_metered() {
+	local value
+	if [[ -n ${fixture:-} ]]; then
+		[[ $(cat "$FACTS/metered" 2>/dev/null) == yes ]]
+		return
+	fi
+	if command -v nm-online >/dev/null 2>&1; then nm-online -q -t 60 >/dev/null 2>&1 || true; fi
+	value=$(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null) || return 1
+	[[ $value == 'u 1' || $value == 'u 3' ]]
+}
+
+# plan_entry_readback ID: what the entry made is there (the package is installed and its command can be run)
+plan_entry_readback() {
+	case "$1" in
+		openlogi) plan_installed openlogi && [[ -x /usr/bin/openlogi-desktop ]] ;;
+		*) return 1 ;;
+	esac
+}
+
+plan_apply_entry() {
+	local id=$1 out status=0 last
+	case "$id" in
+		openlogi) ;;
+		*) err 169 "$id"; return 1 ;;
+	esac
+	if plan_entry_readback "$id"; then
+		log "$id is already installed; nothing to do"
+		sparky-stereo-problems clear sparky-stereo-hardware "plan-$id" >/dev/null 2>&1 || true
+		return 0
+	fi
+	# started by the menu the person saw the plan with the download's size and the metered notice and pressed Install; an
+	# unattended run (the installer's first start, a Repair of an older problem) downloads nothing from the maker's site on a
+	# metered connection: it keeps a problem whose Repair downloads it now (--metered-ok), as the Cooling page does
+	if [[ ${SPARKY_STEREO_HARDWARE_GUI:-} != 1 && -z ${metered_ok:-} ]] && plan_metered; then
+		err 250 "$id"
+		if ! sparky-stereo-problems keep --repair '["sparky-stereo-hardware","--auto","--metered-ok"]' \
+			sparky-stereo-hardware "plan-$id" LOCAL250 "$id" >/dev/null; then
+			err 175 "$id"
+		fi
+		return 1
+	fi
+	if [[ ! -x $APP_CENTER_ENTRY ]]; then
+		err 178
+		plan_problem 254 "$id" "the entry is missing: update Stereo APTus"
+		return 1
+	fi
+	out=$WORK/entry-$id.out
+	run "$APP_CENTER_ENTRY" "$id" install >"$out" 2>&1 || status=$?
+	cat "$out"
+	if ((status)); then
+		# the entry's own sentence (the maker's host, the signature, apt), not the engine's closing line about the action
+		last=$(grep -v -e '^[[:space:]]*$' -e '^sparky-aptus-stereo-appcenter: Changing' -e '^sparky-stereo-problems:' "$out" | tail -n 1 | cut -c1-300 || true)
+		plan_problem 254 "$id" "${last:-exit $status}"
+		return 1
+	fi
+	if ! plan_entry_readback "$id"; then
+		plan_problem 172 "$id"
+		return 1
+	fi
+	if ! sparky-stereo-problems clear sparky-stereo-hardware "plan-$id" >/dev/null; then
+		err 175 "$id"
+		return 1
+	fi
+	log "$id installed through its app center entry and read back"
+}
+
+# The main runner owns these.
+# shellcheck disable=SC2154
+plan_apply_entries() {
+	local kind id rest
+	while IFS=$'\t' read -r kind id rest; do
+		[[ $kind == entry ]] || continue
+		plan_apply_entry "$id" || failed=1
+	done <"$WORK/plan"
+}
+
+# plan_entry_note ID: the plan window's sentence for an entry of the plan, with what the entry itself says it will download
+# (its size read from the maker now, and the metered notice, in the person's language), or why that could not be read
+plan_entry_note() {
+	local id=$1 locale out reason
+	locale=$(sed -nE 's/^LANG=["\x27]?([a-z]{2}_[A-Z]{2})(\.[^"\x27]*)?["\x27]?$/\1/p' "${LOCALE_FILE:-/etc/default/locale}" 2>/dev/null || true)
+	if [[ -n ${fixture:-} && -r $FACTS/$id-size ]]; then
+		render_message 251 "$(paste -sd' ' "$FACTS/$id-size")"
+		return 0
+	fi
+	if [[ -x $APP_CENTER_ENTRY ]] && out=$(env LC_ALL="${locale:-en_US}.UTF-8" LANGUAGE= timeout 90 "$APP_CENTER_ENTRY" size "$id" 2>"$WORK/$id-size.err"); then
+		render_message 251 "$(paste -sd' ' <<<"$out")"
+	else
+		reason=$(grep -v '^[[:space:]]*$' "$WORK/$id-size.err" 2>/dev/null | tail -n 1 | cut -c1-300 || true)
+		render_message 252 "${reason:-$APP_CENTER_ENTRY}"
+	fi
+}

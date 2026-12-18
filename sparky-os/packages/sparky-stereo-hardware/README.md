@@ -11,6 +11,7 @@ You should have received a copy of the GNU General Public License along with thi
 
 Dependencies:
 -------------
+sparky-aptus-stereo-appcenter >= 0.1.29 (the entry of OpenLogi that the plan runs)
 apt
 bash
 ca-certificates
@@ -408,3 +409,9 @@ The library pkcs11-daemon serves, and the one the edition registers with p11-kit
 - **Problems** (kept by sparky-stereo-problems, cleared when they are gone; messages LOCAL200 to LOCAL206 of `problems-lang` in the ten languages): `pkcs11-token-ID` (a known token's library is missing), `pkcs11-chosen-missing`, `pkcs11-hand-missing`, `pkcs11-nothing` (pkcs11-daemon installed and enabled with nothing to serve), `pkcs11-register`, `pkcs11-daemon`.
 - **Tests:** `tests/pkcs11-rule.py RECIPE` (the rule on fixtures, no pcscd); the proof with virtual readers is in the row 498 rig (vpcd with a scripted card, umockdev for the USB ids).
 Credits: OpenSC (its card drivers' answer-to-reset tables), pcsc-lite and the CCID driver and pcsc-tools' smartcard_list.txt by Ludovic Rousseau, p11-kit (p11-glue), SoftHSM (OpenDNSSEC), pkcs11-proxy (SUNET and its contributors; Debian's package by Thorsten Alteholz), Serpro's token driver page, ITI.
+
+OpenLogi (since 0.1.57, row 793):
+A Logitech device found with no OpenLogi on the computer puts "entry openlogi" in the plan. The step runs the app center's own action, `/usr/lib/sparky-aptus-stereo-appcenter/actions/entry openlogi install`, which reads the maker's current release, says its size, verifies the maker's signature and SHA256SUMS entry and installs the package with apt; this package holds no copy of that code and nothing of the release.
+The step is read back (the package installed and openlogi-desktop present) or named as failed and kept in sparky-stereo-problems with Hardware Setup as its Repair, so the next run plans it again.
+The plan window says what is downloaded and its size (read from the maker when the window opens). A run nobody started from the menu holds the download on a metered connection and keeps a problem whose Repair is `sparky-stereo-hardware --auto --metered-ok`.
+A Solaar the person installed is left: OpenLogi is only offered then, with its button to the entry.
