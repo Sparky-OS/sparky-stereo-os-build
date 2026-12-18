@@ -198,6 +198,7 @@ struct Renderers::Private {
         QHostAddress host;
         GCancellable *cancel = nullptr;
         QTimer timer;
+        bool clockStarted = false;
         QList<SoupMessage *> msgs;
         qint64 bytes = 0;
         Upnp::Failure why = Upnp::Failure::None;
@@ -224,6 +225,7 @@ struct Renderers::Private {
     void callSet(const std::shared_ptr<Set> &set, Service service, const QString &action, const QList<QPair<QString, QString>> &arguments,
                  const QStringList &outs, QObject *context, Upnp::Reply reply);
     void queued(SoupMessage *msg);
+    void onWire(SoupMessage *msg);
     void callEnded(Call *c, GUPnPServiceProxyAction *action, GError *error);
     void expire();
 };
@@ -252,6 +254,23 @@ void onMessage(GSSDPClient *, const char *fromIp, guint, gint type, SoupMessageH
 void onRequestQueued(SoupSession *, SoupMessage *msg, gpointer data)
 {
     static_cast<Renderers::Private *>(data)->queued(msg);
+}
+
+// The total time of a request counts from the moment it has a connection: libsoup re-emits a new connection's events on the
+// message from resolving on ("network-event", soup-message.c:628 and :1805; the connection is the message's before it
+// connects, soup-connection-manager.c:542 and soup-session.c:1795), and emits "starting" just before the request goes out
+// on a new or reused one (soup-session.c:1482). The wait for one of the session's connections (two per host and port,
+// ten in all: soup-session.c:110-111) is not counted, so a set's request does not run out of time behind another
+// request's slow answer; that wait is bounded by the requests ahead of it, each of which holds its connection for at
+// most the total time. (Found in the rig: every set waiting behind two sets that answered a byte a second was given up.)
+void onStarting(SoupMessage *msg, gpointer data)
+{
+    static_cast<Renderers::Private *>(data)->onWire(msg);
+}
+
+void onNetworkEvent(SoupMessage *msg, GSocketClientEvent, GIOStream *, gpointer data)
+{
+    static_cast<Renderers::Private *>(data)->onWire(msg);
 }
 
 void onBodyData(SoupMessage *msg, guint size, gpointer data)
@@ -602,7 +621,9 @@ void Renderers::Private::fetch(Context *c, const QString &id, const QHostAddress
     });
     fetches.insert(id, f);
     fetchOf.insert(msg, f);
-    f->timer.start(Upnp::TotalTimeMs);
+    // the total time starts when the request has a connection (onWire)
+    g_signal_connect(msg, "network-event", G_CALLBACK(onNetworkEvent), this);
+    g_signal_connect(msg, "starting", G_CALLBACK(onStarting), this);
     soup_session_send_async(gupnp_context_get_session(c->context), msg, G_PRIORITY_DEFAULT, f->cancel, onFetchSent, f);
 }
 
@@ -836,12 +857,24 @@ void Renderers::Private::callSet(const std::shared_ptr<Set> &set, Service servic
     }
     g_list_free(values);
     calls.insert(c);
-    c->timer.start(Upnp::TotalTimeMs);
+    // the total time starts when GUPnP's request has a connection (queued(), onWire)
     // the message GUPnP queues inside this call is this call's (queued())
     armed = c;
     gupnp_service_proxy_call_action_async(proxy, a, c->cancel, onActionDone, c);
     armed = nullptr;
     gupnp_service_proxy_action_unref(a);
+}
+
+void Renderers::Private::onWire(SoupMessage *msg)
+{
+    // started once: a call's retry with M-POST keeps the clock of its first request
+    if (Fetch *f = fetchOf.value(msg); f && !f->dead && !f->timer.isActive() && f->why == Upnp::Failure::None) {
+        f->timer.start(Upnp::TotalTimeMs);
+    }
+    if (Call *c = callOf.value(msg); c && !c->dead && !c->timer.isActive() && c->why == Upnp::Failure::None && !c->clockStarted) {
+        c->clockStarted = true;
+        c->timer.start(Upnp::TotalTimeMs);
+    }
 }
 
 void Renderers::Private::queued(SoupMessage *msg)
@@ -871,6 +904,8 @@ void Renderers::Private::queued(SoupMessage *msg)
     c->msgs.append(msg);
     callOf.insert(msg, c);
     g_signal_connect(msg, "got-body-data", G_CALLBACK(onBodyData), this);
+    g_signal_connect(msg, "network-event", G_CALLBACK(onNetworkEvent), this);
+    g_signal_connect(msg, "starting", G_CALLBACK(onStarting), this);
     // the control URL was checked when the set was read; a request that would leave the set's address is not sent
     const QString host = text(g_uri_get_host(soup_message_get_uri(msg)));
     if (!sameHost(host, c->host) && c->why == Upnp::Failure::None) {
