@@ -1,0 +1,38 @@
+Description: Give the repair chroot the firmware's variables (efivarfs) on a UEFI Live session
+ prepare_chroot mounts /dev, /dev/pts, /proc, /run and /sys of the Live session
+ into the target with mount -B, which is not recursive, so what is mounted
+ inside /sys (efivarfs at /sys/firmware/efi/efivars) is missing in the chroot.
+ efibootmgr then answers "EFI variables are not supported on this system",
+ grub-install cannot write the boot entry, the before and after lists are equal
+ and Boot-Repair reports "NVram is locked" with an error window, while the
+ disk boots only through the fallback loader EFI/Boot/bootx64.efi.
+ The ZFS branch of the same function already uses --rbind and so has efivarfs.
+ Now the Live session's efivarfs is bound onto the chroot's
+ sys/firmware/efi/efivars only when the Live session has it mounted, and
+ unchroot_linux_to_reinstall unmounts it before /sys.
+ No sentence is added or changed.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (queue row 890)
+Bug-Upstream: none found on 2026-12-18: Launchpad project boot-repair (bugs 2067149, 1765234 and 1248761 are related, none fixes it) and the 4ppa2088 source (PPA, 2026-12-07) keep mount -B in this branch
+Forwarded: no
+Last-Update: 2026-12-18
+---
+--- a/usr/share/boot-sav/gui-actions-grub.sh
++++ b/usr/share/boot-sav/gui-actions-grub.sh
+@@ -962,6 +962,7 @@
+ 	[[ "$GRUBPACKAGE" =~ efi ]] && umount "${BLKIDMNT_POINT[$REGRUB_PART]}/boot/efi"
+ 	[[ "$USE_SEPARATEBOOTPART" ]] && umount "${BLKIDMNT_POINT[$REGRUB_PART]}/boot"
+ 	[[ "$USE_SEPARATEUSRPART" ]] && umount "${BLKIDMNT_POINT[$REGRUB_PART]}/usr"
++	mountpoint -q "${BLKIDMNT_POINT[$REGRUB_PART]}/sys/firmware/efi/efivars" && umount "${BLKIDMNT_POINT[$REGRUB_PART]}/sys/firmware/efi/efivars"
+ 	for w in run sys proc dev/pts dev; do umount -lf "${BLKIDMNT_POINT[$REGRUB_PART]}/$w" ; done
+ fi
+ }
+@@ -998,6 +999,8 @@
+ 			mkdir -p "${BLKIDMNT_POINT[$REGRUB_PART]}/$w"
+ 			mount -B /$w "${BLKIDMNT_POINT[$REGRUB_PART]}/$w"
+ 		done  #ubuntuforums.org/showthread.php?t=1965163
++		#mount -B leaves out what is mounted inside /sys: the firmware variables, which efibootmgr and grub-install write the boot entry with
++		mountpoint -q /sys/firmware/efi/efivars && mount -B /sys/firmware/efi/efivars "${BLKIDMNT_POINT[$REGRUB_PART]}/sys/firmware/efi/efivars"
+ 	fi
+ 	CHROOTCMD="chroot ${BLKIDMNT_POINT[$REGRUB_PART]} "
+ 	CHROOTUSR="chroot \"${BLKIDMNT_POINT[$REGRUB_PART]}\" "
