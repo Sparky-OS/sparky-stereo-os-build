@@ -625,12 +625,13 @@ void Streamer::stop()
         av_frame_free(&m_frame);
     }
     m_client = nullptr;
-    // nothing of the stream is kept for a reader once the Throw ends
+    // the Throw's end is an ordinary end for the set: what Qt still holds is dropped, and the connection is closed (the kernel
+    // sends what it has already taken, then the end of the stream); a reader cut during the Throw is reset instead (drop)
     const auto connections = m_connections;
     m_connections.clear();
     for (const QPointer<QTcpSocket> &socket : connections) {
         if (socket) {
-            drop(socket);
+            socket->abort();
         }
     }
     m_server.close();
