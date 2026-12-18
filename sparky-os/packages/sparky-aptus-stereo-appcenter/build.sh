@@ -5,7 +5,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${OUT:?Set OUT}
 SOURCE=${APTUS_SOURCE:-$HERE/../../sparky-aptus-stereo-appcenter}
-VERSION=0.1.28+lc1
+VERSION=0.1.32+lc1
 PACKAGE=sparky-aptus-stereo-appcenter
 mkdir -p "$OUT"
 WORK=$(mktemp -d "$OUT/.aptus-stereo.XXXXXX")
@@ -36,6 +36,7 @@ install -m644 "$WORK/source/vendor/"*.json "$D/usr/lib/$PACKAGE/vendor/"
 install -m644 "$WORK/source/tools.py" "$D/usr/lib/$PACKAGE/tools.py"
 install -m644 "$WORK/source/storelink.py" "$D/usr/lib/$PACKAGE/storelink.py"
 install -m644 "$WORK/source/makers.py" "$D/usr/lib/$PACKAGE/makers.py"
+install -m644 "$WORK/source/signeddeb.py" "$D/usr/lib/$PACKAGE/signeddeb.py"
 install -m644 "$WORK/source/npmtree.py" "$D/usr/lib/$PACKAGE/npmtree.py"
 install -m644 "$WORK/source/receitajar.py" "$D/usr/lib/$PACKAGE/receitajar.py"
 install -m755 "$WORK/source/main-entry" "$D/usr/lib/$PACKAGE/main-entry"

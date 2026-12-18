@@ -40,7 +40,7 @@ render_message() {
 # message (PLAN_SAY), its arguments put in; names, identifiers and values stay as they are. The NVIDIA cards' sentence is
 # made of one sentence per card, each given as "KEY|ARG|ARG". A key or kind with no message shows the planner's English.
 declare -gA PLAN_KIND=([found]=125 [fact]=126 [package]=127 [action]=128 [note]=129 [partner]=130 [choice]=131 [candidate]=132
-	[licence]=133 [owner]=134 [offer]=168)
+	[licence]=133 [owner]=134 [offer]=168 [entry]=253)
 declare -gA PLAN_SAY=([laptop]=135 [desktop]=136 [cpu]=137 [no-cpu]=138 [firmware]=139 [nvidia]=140 [nvidia-580]=141
 	[nvidia-unsupported]=142 [nvidia-cards]=143 [nvidia-reason-open]=144 [nvidia-reason-580]=145 [nvidia-reason-older]=146
 	[nvidia-reason-none]=147 [no-nvidia]=148 [xbox-usb]=149 [pad]=150 [no-pad]=151 [v3-base]=152 [v3]=153 [lact]=154
@@ -106,23 +106,34 @@ err() {
 	fi
 }
 
-# load_strings: the window strings in the language of /etc/default/locale (Paweł's way: the whole LANG first, then the
-# bare language; English otherwise), from SHARE
-load_strings() {
-	source "$SHARE/en"
+# window_language: the code of the language the window speaks (Paweł's way: the whole LANG of /etc/default/locale first, then
+# the bare language; English otherwise). This is the one source of the plan window's language: its strings (load_strings), the
+# notes it takes from other programs (the app center's download size) and a run's problem sentences read the same file, so a
+# window never mixes two languages. The language of the person's own session is not read: this window is drawn for the
+# computer, by a program run as root, and says everything in the computer's language.
+window_language() {
 	local locale_code
 	locale_code=$(sed -nE 's/^LANG=["\x27]?([a-z]{2}_[A-Z]{2})(\.[^"\x27]*)?["\x27]?$/\1/p' "${LOCALE_FILE:-/etc/default/locale}" 2>/dev/null || true)
 	case "$locale_code" in
-		pl_PL) source "$SHARE/pl" ;;
-		pt_BR) source "$SHARE/pt_BR" ;;
-		zh_CN) source "$SHARE/zh_CN" ;;
-		zh_TW) source "$SHARE/zh_TW" ;;
-		fr_*) source "$SHARE/fr" ;;
-		de_*) source "$SHARE/de" ;;
-		es_*) source "$SHARE/es" ;;
-		ja_*) source "$SHARE/ja" ;;
-		ko_*) source "$SHARE/ko" ;;
+		pl_PL) echo pl ;;
+		pt_BR) echo pt_BR ;;
+		zh_CN) echo zh_CN ;;
+		zh_TW) echo zh_TW ;;
+		fr_*) echo fr ;;
+		de_*) echo de ;;
+		es_*) echo es ;;
+		ja_*) echo ja ;;
+		ko_*) echo ko ;;
+		*) echo en ;;
 	esac
+}
+
+# load_strings: the window strings in the window's language (window_language), from SHARE
+load_strings() {
+	local code
+	source "$SHARE/en"
+	code=$(window_language)
+	[[ $code == en ]] || source "$SHARE/$code"
 }
 
 # plan_answer CODE: what the plan window's exit code means. yad gives the number of the button pressed (0 install, 2
