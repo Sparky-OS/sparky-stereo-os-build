@@ -27,8 +27,8 @@ const QList<Spelling> &transportStreamSpellings()
          QStringLiteral("the IANA registration's type (registered in RFC 3555; read in UMS renderers/Samsung-TV-2021-1.conf:53 and "
                         "Google-Android-BubbleUPnP-MXPlayer.conf:210)")},
         {QStringLiteral("video/mpegts"), false,
-         QStringLiteral("GStreamer's caps name, which GStreamer renderers list as a MIME type (gmediarender 0.0.9's Sink, kept in "
-                        "evidence/step6/green3/rows/D-devices.json; gupnp-dlna data/mpeg-ts.xml:10)")},
+         QStringLiteral("GStreamer's caps name, which GStreamer renderers list as a MIME type (gmediarender 0.0.9's own Sink; gupnp-dlna "
+                        "data/mpeg-ts.xml:10)")},
     };
     return list;
 }
@@ -184,6 +184,17 @@ int area(const Mode &m)
 }
 } // namespace
 
+bool Reading::holds(const QString &mode, const QString &sound) const
+{
+    const Mode m = Mode::parse(mode);
+    for (const Combination &c : combinations) {
+        if ((mode.isEmpty() || c.mode == m) && (sound.isEmpty() || c.sound == sound)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool matches(const QString &sinkEntry, const QString &protocol, const QString &network, const QString &contentFormat)
 {
     const QString p = sinkEntry.section(QLatin1Char(':'), 0, 0).trimmed();
@@ -279,6 +290,50 @@ Reading read(const QStringList &sink, const QString &wantedMode, const QString &
     for (const Sound &s : Codecs::sounds()) {
         if (r.allSounds.contains(s.id)) {
             allSounds.append(s.id);
+        }
+    }
+    r.allSounds = allSounds;
+    // the combinations one entry holds: its modes (the settled 1920x1080 at 30 when no entry says any) with each sound it
+    // names that a Throw carries, or stereo AAC when it names none
+    for (const Candidate &c : std::as_const(h264)) {
+        QList<Mode> modes = c.p.modes;
+        if (modes.isEmpty() && r.allModes.isEmpty()) {
+            modes = {mode(1920, 1080, 30)};
+        }
+        QStringList sounds;
+        bool said = true;
+        for (const Sound &s : Codecs::sounds()) {
+            if (c.p.sounds.contains(s.id)) {
+                sounds.append(s.id);
+            }
+        }
+        if (sounds.isEmpty() && c.p.otherSounds.isEmpty()) {
+            sounds = {QStringLiteral("aac")};
+            said = false;
+        }
+        for (const Mode &m : std::as_const(modes)) {
+            for (const QString &s : std::as_const(sounds)) {
+                bool seen = false;
+                for (const Reading::Combination &k : std::as_const(r.combinations)) {
+                    seen = seen || (k.mode == m && k.sound == s);
+                }
+                if (!seen) {
+                    r.combinations.append({m, s, said});
+                }
+            }
+        }
+    }
+    std::stable_sort(r.combinations.begin(), r.combinations.end(), [](const Reading::Combination &a, const Reading::Combination &b) {
+        return area(a.mode) != area(b.mode) ? area(a.mode) > area(b.mode) : a.mode.hz > b.mode.hz;
+    });
+    // the sounds the person may choose from are those of the combinations, stereo AAC included where an entry names none
+    allSounds.clear();
+    for (const Sound &s : Codecs::sounds()) {
+        for (const Reading::Combination &k : std::as_const(r.combinations)) {
+            if (k.sound == s.id) {
+                allSounds.append(s.id);
+                break;
+            }
         }
     }
     r.allSounds = allSounds;

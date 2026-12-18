@@ -213,6 +213,8 @@ struct Renderers::Private {
     QSet<QString> noted; // refusals said once each (bounded per kind)
     qint64 moreUntil = 0; // more televisions were announced than MaxSets until then (wall clock, ms)
     bool moreSaid = false;
+    quint64 logSerial = 0; // makes each line of a repeated kind its own key in note()
+    void roomAgain(); // the list has room: "more were announced" ends
     QHash<QString, int> notedPerKind;
 
     ~Private();
@@ -561,8 +563,10 @@ void Renderers::Private::message(Context *c, int type, SoupMessageHeaders *heade
             if (from.isEqual((*known)->device.address, QHostAddress::ConvertV4MappedToIPv4)) {
                 if ((*known)->held) {
                     // a set in a Throw: any host on the network can send a goodbye from the set's address, so the Throw asks
-                    // the set at once and ends only when it does not answer (continuation 3, settled 3)
-                    qCInfo(THROW) << "SSDP: a goodbye for" << (*known)->device.name << "while it is thrown to: asked whether it is there";
+                    // the set (one question at a time) and ends only when it does not answer; a flood of them is logged
+                    // under the per-kind budget
+                    note(QStringLiteral("heldbye:%1").arg(++logSerial),
+                         QStringLiteral("SSDP: a goodbye for %1 while a Throw to it runs: it is asked whether it is there").arg((*known)->device.name));
                     Q_EMIT q->goodbyeHeard(id);
                 } else {
                     removeSet(id, QStringLiteral("byebye"), QStringLiteral("it said goodbye on the network"));
@@ -665,6 +669,7 @@ void Renderers::Private::fetchEnded(Fetch *f, Upnp::Failure why, const QString &
     fetches.remove(f->id);
     fetchOf.remove(f->msg);
     cleanupFetch(f);
+    roomAgain();
 }
 
 void Renderers::Private::described(Fetch *f)
@@ -789,9 +794,11 @@ void Renderers::Private::list(const std::shared_ptr<Set> &set, int maxAge)
             qCInfo(THROW) << "SSDP:" << d.name << "lists" << entries.size() << "formats";
         } else {
             d.sinkError = a.failure == Upnp::Failure::Fault ? QStringLiteral("%1 (UPnP error %2)").arg(a.error).arg(a.errorCode) : a.error;
+            d.sinkCompressed = a.failure == Upnp::Failure::Compressed;
         }
         completing.remove(d.id);
         if (!set->context) {
+            roomAgain();
             return; // its network went down meanwhile
         }
         set->expires = QDateTime::currentMSecsSinceEpoch() + qint64(maxAge) * 1000;
@@ -810,6 +817,19 @@ void Renderers::Private::removeSet(const QString &id, const QString &code, const
     }
     qCInfo(THROW) << "SSDP: renderer" << set->device.name << "(" << id << ") is no longer listed:" << why;
     Q_EMIT q->deviceRemoved(id, code);
+    roomAgain();
+}
+
+void Renderers::Private::roomAgain()
+{
+    // a television announced while the list was full is read at its next announcement now that there is room, so the
+    // page no longer says that more were announced than are listed
+    if (moreSaid && sets.size() + fetches.size() + completing.size() < Upnp::MaxSets) {
+        moreSaid = false;
+        moreUntil = 0;
+        qCInfo(THROW) << "SSDP: the list of televisions has room again";
+        Q_EMIT q->moreThanListedChanged(false);
+    }
 }
 
 void Renderers::Private::expire()
@@ -819,6 +839,7 @@ void Renderers::Private::expire()
         moreSaid = false;
         Q_EMIT q->moreThanListedChanged(false);
     }
+    roomAgain();
     const QStringList ids = sets.keys();
     for (const QString &id : ids) {
         const auto set = sets.value(id);
@@ -912,11 +933,16 @@ void Renderers::Private::queued(SoupMessage *msg)
         return; // a description is read through libsoup's content decoder and counted as decoded (onFetchRead)
     }
     // a SOAP answer is read whole by GUPnP (soup_session_send_and_read): its decoded bytes cannot be counted as they come,
-    // so content decoding is refused for every call (row 888, continuation 3, settled 1). GUPnP asks for gzip itself
-    // (gupnp-service-proxy.c:450, "Accept-Encoding: gzip"): the header is taken out, and libsoup's decoder is disabled
-    // for the message (soup-session.c:2395 skips a disabled content processor). The bytes onBodyData counts are then the
-    // answer's own, and a set that compresses all the same is told (callEnded)
-    soup_message_headers_remove(soup_message_get_request_headers(msg), "Accept-Encoding");
+    // so no content coding is asked for. GUPnP asks for gzip itself (gupnp-service-proxy.c:450, "Accept-Encoding: gzip"):
+    // the header is replaced by "identity", and libsoup's decoder is disabled for the message (soup-session.c:2395 skips
+    // a disabled content processor), so the bytes onBodyData counts are the answer's own. Removing the header would have
+    // asked for anything: RFC 9110 12.5.3, "If no Accept-Encoding header field is in the request, any content coding is
+    // considered acceptable by the user agent"; with it, "An "identity" token is used as a synonym for "no encoding" in
+    // order to communicate when no encoding is preferred", and "If a non-empty Accept-Encoding header field is present in
+    // a request and none of the available representations for the response have a content coding that is listed as
+    // acceptable, the origin server SHOULD send a response without any content coding unless the identity coding is
+    // indicated as unacceptable". A set that compresses all the same is told so (callEnded)
+    soup_message_headers_replace(soup_message_get_request_headers(msg), "Accept-Encoding", "identity");
     soup_message_disable_feature(msg, SOUP_TYPE_CONTENT_DECODER);
     Call *c = armed;
     if (!c) {
@@ -959,10 +985,9 @@ void Renderers::Private::callEnded(Call *c, GUPnPServiceProxyAction *action, GEr
         a.failure = c->why;
         a.error = c->whyText;
     } else if (coding && qstricmp(coding, "identity") != 0) {
-        // no encoding was asked for (queued): a compressed answer is not decoded, so it is not read
-        a.failure = Upnp::Failure::Malformed;
-        a.error = QStringLiteral("it sent its answer compressed (Content-Encoding: %1), which was not asked for, and a compressed answer is not read")
-                      .arg(text(coding));
+        // no content coding was asked for (queued): an answer in one is not decoded, so it is not read
+        a.failure = Upnp::Failure::Compressed;
+        a.error = QStringLiteral("it answered in a compressed form (Content-Encoding: %1) this computer did not ask for and does not read").arg(text(coding));
     } else if (error && error->domain == GUPNP_CONTROL_ERROR) {
         // the set's own fault: UPnP errorCode and errorDescription (gupnp-service-proxy-action.c, check_response)
         a.failure = Upnp::Failure::Fault;
@@ -1068,8 +1093,8 @@ bool Renderers::start()
     };
     if (!signalId || query.n_params != 4 || param(0) != G_TYPE_STRING || param(1) != G_TYPE_UINT || param(2) != G_TYPE_INT
         || param(3) != soup_message_headers_get_type()) {
-        m_error = QStringLiteral("this GSSDP (libgssdp-1.6) does not give an announcement's sender the way this program reads it, so televisions "
-                                 "cannot be searched");
+        m_error = QStringLiteral("the network discovery library on this computer (GSSDP) works differently from the version this program was made for. "
+                                 "Install the system's updates; if this stays, report it to Sparky Stereo OS");
         return false;
     }
     // UDA 1.0 and IPv4, as the edition's control points use (kcm-ums); port 0: a control point serves nothing
@@ -1111,6 +1136,11 @@ std::optional<Device> Renderers::device(const QString &id) const
 void Renderers::forget(const QString &id, const QString &code, const QString &why)
 {
     d->removeSet(id, code, why);
+}
+
+void Renderers::log(const QString &kind, const QString &line)
+{
+    d->note(QStringLiteral("%1:%2").arg(kind).arg(++d->logSerial), line);
 }
 
 bool Renderers::moreThanListed() const

@@ -143,7 +143,8 @@ int Muxer::writeCallback(void *opaque, const uint8_t *buf, int size)
         const qsizetype whole = writer->m_tsCarry.size() / 188 * 188;
         QByteArray out;
         out.reserve(whole / 188 * 192);
-        const quint32 ats = quint32((writer->m_tsClock.nsecsElapsed() * 27 / 1000) & 0x3fffffff);
+        // after a pause the stamps go on from where they stopped, as the pictures' times do (write)
+        const quint32 ats = quint32(((writer->m_tsClock.nsecsElapsed() - writer->m_tsSkipNs) * 27 / 1000) & 0x3fffffff);
         const char head[4] = {char(ats >> 24), char(ats >> 16), char(ats >> 8), char(ats)};
         for (qsizetype i = 0; i < whole; i += 188) {
             out.append(head, 4);
@@ -263,7 +264,7 @@ bool Muxer::write(const Kept &packet)
     }
     if (m_resuming) {
         // after a pause: the reader's stream goes on at the next video key frame (any packet when there is no picture), and
-        // its times follow on from the last ones written, one frame later
+        // its times follow on from the last ones written, one frame later; so do the 192-byte form's arrival time stamps
         if (m_tracks.video && (!packet.video || !packet.key)) {
             return true;
         }
@@ -271,6 +272,7 @@ bool Muxer::write(const Kept &packet)
         const qint64 at = packet.ms - m_firstMs - m_skipMs;
         if (at > next) {
             m_skipMs += at - next;
+            m_tsSkipNs += (at - next) * 1000000;
         }
         m_resuming = false;
     }
@@ -549,11 +551,16 @@ void Streamer::setPaused(bool paused)
     }
     m_paused = paused;
     if (paused) {
-        qCInfo(THROW) << "the stream waits: nothing is queued for its reader while it is paused (" << (m_writer ? m_writer->waiting() : 0)
+        qCInfo(THROW) << "the stream waits: nothing is queued for its reader while it is paused (" << waiting()
                       << "bytes it has not read yet)";
         return;
     }
     // live again: from the next key frame, which is asked for now, and nothing of the pause is sent
+    goOnLive();
+}
+
+void Streamer::goOnLive()
+{
     m_full = false;
     if (m_writer) {
         m_writer->resumeAtNextKeyFrame();
@@ -564,10 +571,22 @@ void Streamer::setPaused(bool paused)
     qCInfo(THROW) << "the stream goes on live from the next key frame";
 }
 
+qint64 Streamer::waiting() const
+{
+    qint64 total = 0;
+    for (const QPointer<QTcpSocket> &socket : m_connections) {
+        if (socket) {
+            total += socket->bytesToWrite();
+        }
+    }
+    return total;
+}
+
 void Streamer::stop()
 {
     if (m_mostWaiting > 0) {
-        qCInfo(THROW) << "the most the stream server held for a reader in this Throw:" << m_mostWaiting << "bytes (bound" << ReaderLimit << ")";
+        qCInfo(THROW) << "the most the stream server held for this Throw's readers:" << m_mostWaiting << "bytes (bound" << HoldLimit << ")";
+        m_mostWaiting = 0;
     }
     if (m_encoder) {
         m_encoder->stop();
@@ -588,9 +607,14 @@ void Streamer::stop()
     if (m_frame) {
         av_frame_free(&m_frame);
     }
-    if (m_client) {
-        m_client->disconnectFromHost();
-        m_client = nullptr;
+    m_client = nullptr;
+    // nothing of the stream is kept for a reader once the Throw ends
+    const auto connections = m_connections;
+    m_connections.clear();
+    for (const QPointer<QTcpSocket> &socket : connections) {
+        if (socket) {
+            socket->abort();
+        }
     }
     m_server.close();
 }
@@ -621,6 +645,23 @@ void Streamer::onConnection()
             socket->deleteLater();
             continue;
         }
+        // one Throw keeps at most MaxConnections open: a set that opens more (and reads none) has its oldest closed, with
+        // whatever it held unread
+        m_connections.removeAll(nullptr);
+        while (m_connections.size() >= MaxConnections) {
+            const QPointer<QTcpSocket> oldest = m_connections.takeFirst();
+            if (!oldest) {
+                continue;
+            }
+            qCInfo(THROW) << "closed the oldest of" << MaxConnections << "connections of this Throw (" << oldest->bytesToWrite() << "bytes unread)";
+            if (oldest == m_client) {
+                m_bytesBefore += m_writer ? m_writer->bytes() : 0;
+                m_writer.reset();
+                m_client = nullptr;
+            }
+            oldest->abort();
+        }
+        m_connections.append(socket);
         // a connection that sends no request line in time is closed
         QTimer::singleShot(RequestTimeoutMs, socket, [socket] {
             if (!socket->property("answered").toBool()) {
@@ -664,6 +705,7 @@ void Streamer::onConnection()
             serve(socket);
         });
         connect(socket, &QTcpSocket::disconnected, this, [this, socket] {
+            m_connections.removeAll(socket);
             if (m_client == socket) {
                 qCInfo(THROW) << "the device closed the stream after" << (m_writer ? m_writer->bytes() : 0) << "bytes";
                 m_bytesBefore += m_writer ? m_writer->bytes() : 0;
@@ -677,10 +719,16 @@ void Streamer::onConnection()
 
 void Streamer::serve(QTcpSocket *socket)
 {
-    // one reader at a time: a device that fetches again replaces its earlier connection
+    // one reader at a time: a device that fetches again replaces its earlier connection, which is closed with whatever it
+    // had not read (a graceful close would keep that until it was taken)
     if (m_client && m_client != socket) {
+        QTcpSocket *old = m_client;
         m_bytesBefore += m_writer ? m_writer->bytes() : 0;
-        m_client->disconnectFromHost();
+        m_writer.reset();
+        m_client = nullptr;
+        qCInfo(THROW) << "a new fetch replaces the earlier reader; its connection is closed with" << old->bytesToWrite() << "bytes it had not read";
+        m_connections.removeAll(old);
+        old->abort();
     }
     m_client = socket;
     Muxer::Tracks tracks;
@@ -709,7 +757,7 @@ void Streamer::serve(QTcpSocket *socket)
     // group larger than a reader is given at once is not replayed: the reader starts at the next key frame, asked for now
     std::vector<Kept> replay;
     if (m_plan.video && m_group.empty()) {
-        // no group kept (a group past ReaderLimit is let go, keep): the reader starts at the next key frame, asked for now
+        // no group kept (a group past HoldLimit is let go, keep): the reader starts at the next key frame, asked for now
         if (m_encoder && m_gotVideo) {
             m_encoder->requestKeyFrame();
         }
@@ -752,10 +800,10 @@ void Streamer::keep(const Kept &packet)
     if (packet.key || !m_group.empty()) {
         m_group.push_back(packet);
         m_groupBytes += packet.data.size();
-        if (m_groupBytes > ReaderLimit) {
-            // a group larger than a reader is given at once is never replayed (serve), so it is not kept either: the stream
-            // server holds no more of the stream than a reader may get (continuation 3, settled 2); the group is kept again
-            // from the next key frame, and a reader that connects meanwhile asks for one
+        if (m_groupBytes > HoldLimit) {
+            // a group larger than a Throw's readers may hold is never replayed whole (serve), so it is not kept either: the
+            // stream server holds no more of the stream than its readers may get; the group is kept again from the next key
+            // frame, and a reader that connects meanwhile asks for one
             m_group.clear();
             m_groupBytes = 0;
         }
@@ -781,13 +829,14 @@ bool Streamer::writePacket(const Kept &packet)
         return false;
     }
     if (m_paused || m_full) {
-        return true; // nothing is queued for a paused reader, nor for one that holds ReaderLimit unread
+        return true; // nothing is queued for a paused reader, nor while the readers hold HoldLimit unread
     }
-    // a reader that stops reading never makes the stream server keep the stream (continuation 3, settled 2): what Qt's
-    // socket holds for it is bounded; past the bound nothing more is queued, and the session asks the set why
-    const qint64 waiting = m_writer->waiting();
+    // a reader that stops reading never makes the stream server keep the stream: what Qt's sockets hold for this Throw's
+    // connections together is bounded; past the bound nothing more is queued, and the session watches whether the set
+    // takes it
+    const qint64 waiting = this->waiting();
     m_mostWaiting = std::max(m_mostWaiting, waiting);
-    if (waiting + packet.data.size() > ReaderLimit) {
+    if (waiting + packet.data.size() > HoldLimit) {
         m_full = true;
         qCWarning(THROW) << "the device has" << waiting << "bytes of the stream unread: nothing more is queued for it";
         Q_EMIT readerFull(waiting);
@@ -797,9 +846,10 @@ bool Streamer::writePacket(const Kept &packet)
         qCWarning(THROW) << "stream:" << m_writer->error();
         m_bytesBefore += m_writer->bytes();
         m_writer.reset();
-        if (m_client) {
-            m_client->disconnectFromHost();
+        if (QTcpSocket *client = m_client) {
             m_client = nullptr;
+            m_connections.removeAll(client);
+            client->abort(); // the stream cannot go on on it: closed with what it had not read
         }
         return false;
     }

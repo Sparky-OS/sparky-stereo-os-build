@@ -32,6 +32,7 @@ struct Device {
     QString connectionManager;
     QStringList sink; // GetProtocolInfo's Sink, http-get entries
     QString sinkError; // why the Sink could not be read ("" when it was)
+    bool sinkCompressed = false; // the Sink's answer came in a content coding that was not asked for
 };
 
 class Discovery : public QObject

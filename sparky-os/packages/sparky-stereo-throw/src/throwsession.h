@@ -38,8 +38,8 @@ public:
     }
     // the device left the network list ("byebye": it said goodbye; "network-down": the interface it was found on went down)
     void gone(const QString &why);
-    // a goodbye for this television, from its address, while it is thrown to: asked at once whether it is there; the Throw
-    // ends only when it does not answer (row 888, continuation 3, settled 3)
+    // a goodbye for this television, from its address, while a Throw to it is made or runs: asked at once whether it is
+    // there, one question at a time; the Throw ends only when it does not answer
     void goodbyeHeard();
     // the person paused the Throw on the device (its remote): the stream waits
     bool pausedOnTelevision() const
@@ -54,6 +54,17 @@ public:
     QString detail() const
     {
         return m_detail;
+    }
+    // what the person is told about this Throw now, in their language: why it failed or ended, or what a running Throw
+    // warns of ("" when nothing)
+    QString said() const
+    {
+        return m_said;
+    }
+    // a running Throw's warning, in the person's language ("" when none)
+    QString warning() const
+    {
+        return m_warning;
     }
     Device device() const
     {
@@ -93,10 +104,20 @@ private:
     void soundBlamedIf(const QString &words);
     void onFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing);
     void onFormatUnreadable(const QString &reason);
-    // false (and the Throw ended with a sentence) when a television would get a 3D screen without its mark
+    // false (and the Throw refused with a sentence) when a television would get a 3D screen without its mark before it was
+    // asked to play
     bool checkMark(const PipeWireBaseEncodedStream::FramePacking &packing);
-    // the reader holds Streamer::ReaderLimit unread: paused on the device, or it stopped taking the stream
+    bool canMark(const PipeWireBaseEncodedStream::FramePacking &packing) const;
+    // a format the encoder cannot mark, set while the Throw runs: the Throw goes on, flat, and warns that KWin keeps the
+    // format, so the next Throw to this television is refused until the screen is set back to 2D
+    void warnUnmarked(const PipeWireBaseEncodedStream::FramePacking &packing);
+    void clearWarning();
+    // the readers hold Streamer::HoldLimit unread: watched every FullLookMs until they take it, pause, or take nothing for
+    // NotTakenEndsMs
     void onReaderFull(qint64 waiting);
+    void fullLook();
+    // an ordinary end, said: the notice, the sentence kept for the page, the state
+    void ended(const QString &code, const QString &text);
     void setPausedOnDevice(bool paused);
     // a television's GetTransportInfo sent at once, apart from the polls
     void askNow(const Upnp::Reply &reply);
@@ -130,6 +151,16 @@ private:
     bool m_dlnaControlSent = false;
     bool m_pollInFlight = false;
     int m_unanswered = 0; // polls in a row the television did not answer
+    // a full reader: looked at every FullLookMs, the set asked up to FullAsks times while it takes nothing
+    QTimer m_fullLook;
+    QElapsedTimer m_sinceTaken;
+    qint64 m_fullLastWaiting = 0;
+    int m_fullAsks = 0;
+    // a goodbye being confirmed: one question at a time, the others counted
+    bool m_goodbyeAsking = false;
+    int m_goodbyesWhileAsking = 0;
+    QString m_said;
+    QString m_warning;
     std::unique_ptr<OutputFormat> m_format;
     // the network screen, once KWin made it (a DLNA Throw starts its stream when the screen's format is read)
     bool m_screenMade = false;

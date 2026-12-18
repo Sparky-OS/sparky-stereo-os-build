@@ -32,8 +32,9 @@ constexpr auto MediaRenderer = "urn:schemas-upnp-org:device:MediaRenderer:1";
 
 // the bounds on what a set sends (row 888: the numbers are the main session's). No bound on the number of formats a set
 // lists (continuation 3, settled 1: a real renderer lists 337): its Sink is bounded by the bytes of the answer it comes in.
-// A description is read through libsoup's content decoder and counted as decoded; a SOAP answer is read with content
-// decoding refused (Renderers::Private::queued), so its bytes on the wire are its bytes
+// A description is read through libsoup's content decoder and counted as decoded; a SOAP answer is asked for without a
+// content coding (Accept-Encoding: identity) and read without the decoder (Renderers::Private::queued), so its bytes on
+// the wire are its bytes
 constexpr qsizetype DescriptionCap = 256 * 1024;
 constexpr qsizetype AnswerCap = 256 * 1024;
 constexpr int TotalTimeMs = 10000; // a whole answer, not only the gap between its bytes
@@ -53,6 +54,7 @@ enum class Failure {
     Malformed, // the body is not a SOAP answer
     Foreign, // the request would have gone to an address other than the set's; not sent
     NotSent, // the request could not be made at all (libsoup refused its URL); not sent
+    Compressed, // the set answered in a content coding it was not asked for (Accept-Encoding: identity); not read
     NoService, // the set has no such service
 };
 
@@ -66,7 +68,7 @@ struct Answer {
     bool answered() const
     {
         return ok || failure == Failure::Fault || failure == Failure::Http || failure == Failure::Redirect || failure == Failure::Malformed
-            || failure == Failure::TooLarge;
+            || failure == Failure::TooLarge || failure == Failure::Compressed;
     }
 };
 using Reply = std::function<void(const Answer &)>;
@@ -99,8 +101,11 @@ public:
     void hold(const QString &id, bool held);
     // a set in a Throw that said goodbye and did not answer the poll sent at once: no longer listed
     void forget(const QString &id, const QString &code, const QString &why);
-    // more televisions were announced, within the max-age they announced, than the MaxSets listed or being read
+    // more televisions were announced, within the max-age they announced, than the MaxSets listed or being read, and the
+    // list has no room yet
     bool moreThanListed() const;
+    // a line of the log under the per-kind budget of the refusals (each kind its own 256 lines), for what a flood can repeat
+    void log(const QString &kind, const QString &line);
     // one action of a set's service; the reply comes on the event loop (never when `context` is gone), outs are the out
     // arguments read as text
     void call(const QString &deviceId, Service service, const QString &action, const QList<QPair<QString, QString>> &arguments,

@@ -88,11 +88,6 @@ public:
     {
         m_resuming = true;
     }
-    // what the socket still holds for the reader (Qt's write buffer)
-    qint64 waiting() const
-    {
-        return m_socket ? m_socket->bytesToWrite() : 0;
-    }
     static int writeCallback(void *opaque, const uint8_t *buf, int size);
 
 private:
@@ -108,6 +103,7 @@ private:
     qint64 m_lastVideo = -1;
     qint64 m_lastAudio = -1;
     qint64 m_skipMs = 0; // the time the reader's clock skipped over pauses
+    qint64 m_tsSkipNs = 0; // the same, for the 192-byte form's arrival time stamps
     bool m_resuming = false;
     qint64 m_bytes = 0;
     QString m_error;
@@ -138,14 +134,20 @@ public:
     // frame; the encoder's name once it opened
     void setFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing);
     // the television said PAUSED_PLAYBACK (or a Cast device PAUSED): nothing is queued for its reader; at false the stream
-    // goes on live from the next key frame (continuation 3, settled 2)
+    // goes on live from the next key frame
     void setPaused(bool paused);
     bool paused() const
     {
         return m_paused;
     }
-    // the most the stream server holds for one reader (continuation 3, settled 2: the main session's number)
-    static constexpr qint64 ReaderLimit = 4 * 1024 * 1024;
+    // the most the stream server holds for the readers of one Throw together, and the most connections one Throw keeps
+    // open at a time, the oldest closed first (the main session's numbers)
+    static constexpr qint64 HoldLimit = 4 * 1024 * 1024;
+    static constexpr int MaxConnections = 4;
+    // what this Throw's connections still hold unread, together
+    qint64 waiting() const;
+    // a reader that held HoldLimit took it all: its stream goes on live from the next key frame, asked for now
+    void goOnLive();
     QString encoderName() const
     {
         return m_encoderName;
@@ -178,7 +180,7 @@ Q_SIGNALS:
     void streaming(); // the first keyframe (or the first sound) went to the device
     void encoderOpened(const QString &name);
     void failed(const QString &error);
-    // the reader holds ReaderLimit and did not take more: nothing more is queued for it until the session knows why
+    // the readers hold HoldLimit and did not take more: nothing more is queued until they take it or the session ends
     void readerFull(qint64 waiting);
 
 private:
@@ -198,6 +200,7 @@ private:
     QHostAddress m_device;
     QString m_token;
     QTcpSocket *m_client = nullptr;
+    QList<QPointer<QTcpSocket>> m_connections; // every open connection of this Throw, the oldest first
     std::unique_ptr<Muxer> m_writer;
     QElapsedTimer m_clock;
     qint64 m_clockEpochMs = 0; // the wall clock when m_clock started
@@ -208,8 +211,8 @@ private:
     qint64 m_bytesBefore = 0;
     QString m_error;
     bool m_paused = false;
-    bool m_full = false; // readerFull said for the current reader
-    qint64 m_mostWaiting = 0; // the most Qt's buffer held for a reader in this Throw (logged at the end)
+    bool m_full = false; // readerFull said, and nothing queued until the readers took what they hold
+    qint64 m_mostWaiting = 0; // the most Qt's buffers held for this Throw's readers together (logged at the end)
 
     // the current group of pictures (video since the last keyframe) and the last seconds of sound: a device that
     // connects gets them at once, the group moved to now, then the live packets. KWin sends a frame only when the screen

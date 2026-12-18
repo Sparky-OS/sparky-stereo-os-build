@@ -66,6 +66,7 @@ private:
     QHash<QString, QPointer<ThrowSession>> m_sessions;
     // the last state of each device's Throw, kept after its session ends so the reason of a failure stays readable
     QHash<QString, QPair<QString, QString>> m_lastState;
+    QHash<QString, QString> m_lastSaid; // the last sentence the person was told about a Throw to each device
     QNetworkAccessManager m_network;
     struct InfoRequest {
         QList<QDBusMessage> replies;

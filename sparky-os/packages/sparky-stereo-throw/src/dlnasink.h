@@ -58,6 +58,16 @@ struct Reading {
     QStringList otherSounds; // the chosen entry's sounds a Throw does not carry in MPEG-TS (named in a sentence)
     QList<Mode> allModes; // every mode any one H.264 entry lists, best first: what the person may choose from
     QStringList allSounds; // every sound any one H.264 entry lists that a Throw carries: what the person may choose from
+    // every mode and sound that one H.264 entry holds together (an entry that names no sound holds stereo AAC, said), best
+    // mode first: a mode and a sound the person chooses must be one of these (row 888, continuation 4, settled 5)
+    struct Combination {
+        Mode mode;
+        QString sound;
+        bool soundSaid = true;
+    };
+    QList<Combination> combinations;
+    // one entry holds this mode with this sound ("" for either: any)
+    bool holds(const QString &mode, const QString &sound) const;
     int entriesRead = 0;
 };
 Reading read(const QStringList &sink, const QString &wantedMode = QString(), const QString &wantedSound = QString());

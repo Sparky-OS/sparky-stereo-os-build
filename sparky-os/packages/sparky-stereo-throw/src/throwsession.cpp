@@ -26,6 +26,12 @@ constexpr int PlayTimeoutMs = 60000;
 // a television that leaves no longer answers its transport state: three polls in a row (row 888, continuation 2, the main
 // session's threshold) end the Throw; a poll waits at most Upnp::TotalTimeMs
 constexpr int UnansweredPollsToEnd = 3;
+// a reader that holds Streamer::HoldLimit unread: its queue is looked at every 2 s and the set asked up to four times; a set
+// that takes nothing for 8 s ends the Throw, one that takes the queue goes on live (row 888, continuation 4: the main
+// session's numbers)
+constexpr int FullLookMs = 2000;
+constexpr int FullAsks = 4;
+constexpr qint64 NotTakenEndsMs = 8000;
 const QString CtxDevice = QStringLiteral("@info a Throw failed; %1 is the Cast device's name, %2 the reason it gave");
 } // namespace
 
@@ -58,8 +64,8 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     });
     connect(&m_screen, &NetworkScreen::closed, this, [this] {
         if (!m_stopping) {
-            setState(QStringLiteral("stopped"), QStringLiteral("network-screen-closed"));
-            teardown();
+            ended(QStringLiteral("network-screen-closed"),
+                  i18nc("@info:status a Throw ended because its network screen was closed; %1 is the device's name", "The network screen for %1 was closed, so the Throw to it has ended.", m_device.name));
         }
     });
     connect(&m_streamer, &Streamer::failed, this, [this](const QString &error) {
@@ -103,10 +109,7 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
                  QStringLiteral("%1 could not be reached: %2").arg(m_device.name, reason));
         } else {
             // the person stopped it on the device, or the device closed its player: an ordinary end, said
-            Tell::event(QStringLiteral("throwEnded"),
-                        i18nc("@info:status a Throw ended on the device's side; %1 is its name", "%1 closed the Throw.", m_device.name));
-            setState(QStringLiteral("stopped"), why);
-            teardown();
+            ended(why, i18nc("@info:status a Throw ended on the device's side; %1 is its name", "%1 closed the Throw.", m_device.name));
         }
     });
     // what the device reports, each second while the Throw runs (the kit records it)
@@ -151,10 +154,15 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     });
     m_transportPoll.setInterval(2000);
     connect(&m_transportPoll, &QTimer::timeout, this, &ThrowSession::dlnaPoll);
+    m_fullLook.setInterval(FullLookMs);
+    connect(&m_fullLook, &QTimer::timeout, this, &ThrowSession::fullLook);
     connect(&m_streamer, &Streamer::encoderOpened, this, [this](const QString &name) {
         qCInfo(THROW) << "the picture for" << m_device.name << "is encoded by" << name;
-        if (m_format && !checkMark(m_format->packing())) {
-            return;
+        if (m_format && !m_dlnaControlSent && !checkMark(m_format->packing())) {
+            return; // refused before the television is asked to play
+        }
+        if (m_format && m_dlnaControlSent && !canMark(m_format->packing())) {
+            warnUnmarked(m_format->packing()); // an encoder made again while the Throw runs: the same warning
         }
         // a television is told the stream's address only now: no picture goes to it before its mark was checked
         if (m_plan.dlna && !m_dlnaControlSent && !m_stopping) {
@@ -192,6 +200,10 @@ void ThrowSession::start()
     }
     if (!m_row.known && !m_device.dlna) {
         Tell::unknownModel(m_device.id, m_device.name, m_device.model);
+    }
+    if (m_plan.dlna && m_renderers) {
+        // kept in the list from now: a goodbye for it while the Throw is made is confirmed as one during the Throw is
+        m_renderers->hold(m_device.id, true);
     }
     // The Cast route keeps its published stream in this package (row 888, continuation 3, settled 7, finding 10): no frame
     // packing mark is written into a Cast Throw until the Cast route's own row proves it. This switch is the one place that
@@ -234,10 +246,7 @@ void ThrowSession::startStream(quint64 serial, quint32 node)
         return;
     }
     if (m_plan.dlna) {
-        if (m_renderers) {
-            // kept in the list while it is thrown to: its own answers decide whether it is there (the polls)
-            m_renderers->hold(m_device.id, true);
-        }
+        // held in the list since start(): its own answers decide whether it is there (the polls)
         return; // the television is asked to play when the encoder has opened and its mark was checked
     }
     m_channel.open(m_device.address.toString(), m_device.port);
@@ -259,9 +268,15 @@ void ThrowSession::onFramePacking(const PipeWireBaseEncodedStream::FramePacking 
         return;
     }
     // a change while the Throw runs: checked before the encoder gets it, so no frame goes out with a mark it cannot write
-    if (!m_streamer.encoderName().isEmpty() && !checkMark(packing)) {
+    if (!m_streamer.encoderName().isEmpty() && !canMark(packing)) {
+        if (!m_dlnaControlSent) {
+            checkMark(packing); // not asked to play yet: refused
+            return;
+        }
+        warnUnmarked(packing);
         return;
     }
+    clearWarning();
     m_streamer.setFramePacking(packing);
 }
 
@@ -283,32 +298,61 @@ void ThrowSession::onFormatUnreadable(const QString &reason)
              .arg(m_device.name, reason));
 }
 
-bool ThrowSession::checkMark(const PipeWireBaseEncodedStream::FramePacking &packing)
+bool ThrowSession::canMark(const PipeWireBaseEncodedStream::FramePacking &packing) const
 {
     const QString encoder = m_streamer.encoderName();
-    if (packing.type == PipeWireBaseEncodedStream::FramePacking::Type::None || encoder.isEmpty()
-        || PipeWireBaseEncodedStream::canWriteFramePacking(encoder, packing)) {
-        return true;
-    }
-    if (!m_plan.dlna) {
-        // a Cast device's player shows the pair as it is drawn; the mark is only written where the encoder can
-        qCWarning(THROW) << encoder << "cannot mark" << OutputFormat::words(packing) << "for" << m_device.name;
+    return packing.type == PipeWireBaseEncodedStream::FramePacking::Type::None || encoder.isEmpty() || !m_plan.dlna
+        || PipeWireBaseEncodedStream::canWriteFramePacking(encoder, packing);
+}
+
+bool ThrowSession::checkMark(const PipeWireBaseEncodedStream::FramePacking &packing)
+{
+    if (canMark(packing)) {
         return true;
     }
     // a television switches to 3D by the mark: without it the person would see the pair flat, so this is said. The sentence
     // names no step the person cannot take: a network screen exists only while its Throw runs, and KWin gives the next
-    // Throw to the same set the format it kept, so Display Settings never has a moment to set it to 2D (row 888,
-    // continuation 3, finding 4: once the Throw was refused, kscreen-doctor, Display Settings' backend, listed no network
-    // screen; run d2-openh264)
-    const bool running = m_state == QLatin1String("throwing");
-    const QString message = running
-        ? QStringLiteral("This computer's video encoder for %2 (FFmpeg's %1) cannot write the 3D mark of %3, so the television would show "
-                         "the screen flat. The Throw has ended.")
-        : QStringLiteral("This computer's video encoder for %2 (FFmpeg's %1) cannot write the 3D mark of %3, the format KWin keeps for this "
-                         "television's screen, so the television would show it flat. The Throw has not started.");
+    // Throw to the same set the format it kept, so Display Settings has no moment to set it to 2D once the Throw is
+    // refused (kscreen-doctor, Display Settings' backend, then lists no network screen)
+    const QString encoder = m_streamer.encoderName();
+    const QString message = QStringLiteral("This computer's video encoder for %2 (FFmpeg's %1) cannot write the 3D mark of %3, the format KWin keeps "
+                                           "for this television's screen, so the television would show it flat. The Throw has not started.");
     fail(QStringLiteral("@info a Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format"), message,
          {encoder, m_device.name, OutputFormat::words(packing)}, QString(message).arg(encoder, m_device.name, OutputFormat::words(packing)));
     return false;
+}
+
+void ThrowSession::warnUnmarked(const PipeWireBaseEncodedStream::FramePacking &packing)
+{
+    // The Throw goes on without the mark, and the person is told at once what that does and what follows: KWin keeps the
+    // format for this television's screen, and the next Throw to it would be refused (checkMark) with no moment to set it
+    // back, since the screen exists only while a Throw runs. So it is said now, while the screen is in Display Settings
+    // (row 888, continuation 4, settled 6; no switch of this program's own).
+    const QString encoder = m_streamer.encoderName();
+    const QString format = OutputFormat::words(packing);
+    const QString context = QStringLiteral("@info a running Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format");
+    const QString message = QStringLiteral("This computer's video encoder for %2 (FFmpeg's %1) cannot write the 3D mark of %3, so the television shows "
+                                           "this screen flat. KWin keeps %3 for this television's screen, so every later Throw to it will be refused "
+                                           "until the screen is set back to 2D: while this Throw runs, the screen is in Display Settings.");
+    const QString english = QString(message).arg(encoder, m_device.name, format);
+    qCWarning(THROW).noquote() << "warning:" << english;
+    m_warning = Tell::words(context, message, {encoder, m_device.name, format});
+    m_said = m_warning;
+    Tell::event(QStringLiteral("throwWarning"), m_warning);
+    Q_EMIT stateChanged(m_state, m_detail);
+}
+
+void ThrowSession::clearWarning()
+{
+    if (m_warning.isEmpty()) {
+        return;
+    }
+    qCInfo(THROW) << "the screen for" << m_device.name << "is in a format its encoder marks again: the warning is gone";
+    if (m_said == m_warning) {
+        m_said.clear();
+    }
+    m_warning.clear();
+    Q_EMIT stateChanged(m_state, m_detail);
 }
 
 QString ThrowSession::didl() const
@@ -367,11 +411,17 @@ void ThrowSession::failCall(const QString &action, const Upnp::Answer &a, const 
         return;
     case F::Foreign:
     case F::NotSent:
-        // the request never left this computer: told as not sent, never as an answer the set did not give (continuation 3,
-        // finding 17)
-        fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 a request's name, %3 why it was not sent"),
-             QStringLiteral("The %2 request to %1 was not sent: %3."), {m_device.name, action, a.error},
-             QStringLiteral("The %2 request to %1 was not sent: %3.").arg(m_device.name, action, a.error));
+        // the request never left this computer: told as not sent, never as an answer the set did not give; the request's
+        // own name stays in the log
+        qCWarning(THROW) << "the" << action << "request to" << m_device.name << "was not sent:" << a.error;
+        fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 why the request was not sent"),
+             QStringLiteral("This computer did not send its request to %1, because %2. The Throw to it has ended."), {m_device.name, a.error},
+             QStringLiteral("This computer did not send its request to %1, because %2. The Throw to it has ended.").arg(m_device.name, a.error));
+        return;
+    case F::Compressed:
+        fail(QStringLiteral("@info a Throw failed; %1 the television's name"),
+             QStringLiteral("%1 answered in a compressed form this computer did not ask for and does not read. The Throw to it has ended."), {m_device.name},
+             QStringLiteral("%1 answered in a compressed form this computer did not ask for and does not read. The Throw to it has ended.").arg(m_device.name));
         return;
     case F::Http:
     case F::Redirect:
@@ -472,9 +522,11 @@ void ThrowSession::dlnaPoll()
         m_transportState = state;
         m_statusAt = QDateTime::currentMSecsSinceEpoch();
         m_media = QJsonObject{{QStringLiteral("playerState"), state}, {QStringLiteral("idleReason"), a.values.value(QStringLiteral("CurrentTransportStatus"))}};
-        if (state == QLatin1String("PAUSED_PLAYBACK") && m_dlnaPlaying) {
-            // the person paused it on the television: nothing is queued for it until it plays again (continuation 3,
-            // settled 2)
+        if (m_fullLook.isActive()) {
+            qCInfo(THROW) << m_device.name << "holds" << m_streamer.waiting() << "bytes of the stream unread and says" << state;
+        }
+        if (state == QLatin1String("PAUSED_PLAYBACK") && (m_dlnaPlaying || m_fullLook.isActive())) {
+            // the person paused it on the television: nothing is queued for it until it plays again
             setPausedOnDevice(true);
             return;
         }
@@ -495,9 +547,7 @@ void ThrowSession::dlnaPoll()
             }
         } else if (m_dlnaPlaying && (state == QLatin1String("STOPPED") || state == QLatin1String("NO_MEDIA_PRESENT"))) {
             // the television stopped by itself (its remote, another controller, the end of what it could play)
-            Tell::event(QStringLiteral("throwEnded"), i18nc("@info:status a Throw ended on the device's side; %1 is its name", "%1 closed the Throw.", m_device.name));
-            setState(QStringLiteral("stopped"), QStringLiteral("player-gone"));
-            teardown();
+            ended(QStringLiteral("player-gone"), i18nc("@info:status a Throw ended on the device's side; %1 is its name", "%1 closed the Throw.", m_device.name));
         }
     });
 }
@@ -519,6 +569,9 @@ void ThrowSession::askNow(const Upnp::Reply &reply)
 
 void ThrowSession::setPausedOnDevice(bool paused)
 {
+    if (paused) {
+        m_fullLook.stop(); // a paused set holds what it holds: nothing more is queued until it plays
+    }
     if (paused == m_streamer.paused()) {
         return;
     }
@@ -529,32 +582,64 @@ void ThrowSession::setPausedOnDevice(bool paused)
 
 void ThrowSession::onReaderFull(qint64 waiting)
 {
-    if (m_stopping || m_state == QLatin1String("stopped") || m_state == QLatin1String("failed")) {
+    if (m_stopping || m_state == QLatin1String("stopped") || m_state == QLatin1String("failed") || m_fullLook.isActive()) {
         return;
     }
-    const auto stoppedTaking = [this, waiting](const QString &said) {
-        qCWarning(THROW) << m_device.name << "has" << waiting << "bytes of the stream unread and" << said;
-        fail(QStringLiteral("@info a Throw ended; %1 is the device's name"), QStringLiteral("%1 stopped taking the stream. The Throw to it has ended."),
-             {m_device.name}, QStringLiteral("%1 stopped taking the stream. The Throw to it has ended.").arg(m_device.name));
-    };
-    if (!m_plan.dlna) {
-        const QString player = m_media.value(QStringLiteral("playerState")).toString();
-        if (player == QLatin1String("PAUSED")) {
-            setPausedOnDevice(true);
-            return;
-        }
-        stoppedTaking(QStringLiteral("its player says %1").arg(player.isEmpty() ? QStringLiteral("nothing") : player));
+    // A set that falls behind is not ended for it: a television on a weak network says TRANSITIONING or PLAYING and takes
+    // its queue a little later. Its queue is looked at every FullLookMs and the set asked (a paused one says so); a set that
+    // took its queue goes on live from the next key frame; only one that took nothing for NotTakenEndsMs ends the Throw. A
+    // Cast device keeps its published end conditions: it is watched and goes on live, and is never ended here.
+    qCWarning(THROW) << m_device.name << "holds" << waiting << "bytes of the stream unread: its queue is looked at every" << FullLookMs << "ms";
+    m_fullLastWaiting = waiting;
+    m_sinceTaken.start();
+    m_fullAsks = 0;
+    m_fullLook.start();
+    fullLook();
+}
+
+void ThrowSession::fullLook()
+{
+    if (m_stopping) {
+        m_fullLook.stop();
         return;
     }
-    // a television that paused says so: asked at once rather than at its next poll
-    askNow([this, stoppedTaking](const Upnp::Answer &a) {
-        const QString state = a.values.value(QStringLiteral("CurrentTransportState"));
-        if (a.ok && state == QLatin1String("PAUSED_PLAYBACK")) {
-            setPausedOnDevice(true);
+    const qint64 waiting = m_streamer.waiting();
+    if (waiting < m_fullLastWaiting) {
+        // it took some: the 8 s count again, and so do the questions
+        m_fullLastWaiting = waiting;
+        m_sinceTaken.restart();
+        m_fullAsks = 0;
+    }
+    if (waiting == 0) {
+        m_fullLook.stop();
+        qCInfo(THROW) << m_device.name << "took what it held:" << "the stream goes on live";
+        m_streamer.goOnLive();
+        return;
+    }
+    if (m_sinceTaken.elapsed() >= NotTakenEndsMs) {
+        if (!m_plan.dlna) {
+            qCWarning(THROW) << m_device.name << "took nothing of the stream for" << m_sinceTaken.elapsed() / 1000 << "s; a Cast Throw ends only by the device's own state";
+            m_sinceTaken.restart();
             return;
         }
-        stoppedTaking(a.ok ? QStringLiteral("says %1").arg(state) : QStringLiteral("did not answer GetTransportInfo (%1)").arg(a.error));
-    });
+        m_fullLook.stop();
+        qCWarning(THROW) << m_device.name << "took nothing of the" << waiting << "bytes it holds for" << m_sinceTaken.elapsed() << "ms";
+        const QString seconds = QString::number(NotTakenEndsMs / 1000);
+        fail(QStringLiteral("@info a Throw ended; %1 is the television's name, %2 a number of seconds"),
+             QStringLiteral("%1 has not taken the stream for %2 seconds, so the Throw to it has ended. A weak network between this computer and the television is the "
+                            "usual cause."),
+             {m_device.name, seconds},
+             QStringLiteral("%1 has not taken the stream for %2 seconds, so the Throw to it has ended. A weak network between this computer and the television is the "
+                            "usual cause.")
+                 .arg(m_device.name, seconds));
+        return;
+    }
+    if (m_plan.dlna && m_fullAsks < FullAsks && !m_pollInFlight) {
+        // asked through the poll (one question at a time); its answer tells a pause, and three unanswered end the Throw
+        ++m_fullAsks;
+        m_transportPoll.start(); // the next regular poll counts from this one
+        dlnaPoll();
+    }
 }
 
 void ThrowSession::goodbyeHeard()
@@ -562,21 +647,33 @@ void ThrowSession::goodbyeHeard()
     if (m_stopping || !m_plan.dlna || m_state == QLatin1String("stopped") || m_state == QLatin1String("failed")) {
         return;
     }
-    // any host on the network can send a goodbye from the set's address (SSDP has no sender check): the set is asked, and
-    // the Throw goes on when it answers
+    // any host on the network can send a goodbye from the set's address (SSDP has no sender check): the set is asked, one
+    // question at a time, and the Throw goes on when it answers; the goodbyes that come meanwhile are counted
+    if (m_goodbyeAsking) {
+        ++m_goodbyesWhileAsking;
+        return;
+    }
+    m_goodbyeAsking = true;
+    m_goodbyesWhileAsking = 0;
     askNow([this](const Upnp::Answer &a) {
+        m_goodbyeAsking = false;
         if (a.answered()) {
-            qCInfo(THROW) << "SSDP: a goodbye for" << m_device.name << "was heard, but it still answers (" << a.values.value(QStringLiteral("CurrentTransportState"))
-                          << a.error << "): ignored";
+            if (m_renderers) {
+                m_renderers->log(QStringLiteral("byeanswered"),
+                                 QStringLiteral("SSDP: a goodbye for %1 was received, and %2 more while it was asked, but it answered (%3): ignored")
+                                     .arg(m_device.name)
+                                     .arg(m_goodbyesWhileAsking)
+                                     .arg(a.ok ? a.values.value(QStringLiteral("CurrentTransportState")) : a.error));
+            }
             return;
         }
         Renderers *renderers = m_renderers;
         const QString id = m_device.id;
         fail(QStringLiteral("@info a Throw ended; %1 is the device's name"),
-             QStringLiteral("%1 said goodbye on the network and did not answer when asked. The Throw to it has ended."), {m_device.name},
-             QStringLiteral("%1 said goodbye on the network and did not answer when asked. The Throw to it has ended.").arg(m_device.name));
+             QStringLiteral("%1 did not answer after a goodbye for it was received on the network. The Throw to it has ended."), {m_device.name},
+             QStringLiteral("%1 did not answer after a goodbye for it was received on the network. The Throw to it has ended.").arg(m_device.name));
         if (renderers) {
-            renderers->forget(id, QStringLiteral("byebye"), QStringLiteral("it said goodbye on the network and did not answer when asked"));
+            renderers->forget(id, QStringLiteral("byebye"), QStringLiteral("it did not answer after a goodbye for it was received"));
         }
     });
 }
@@ -587,8 +684,9 @@ void ThrowSession::gone(const QString &why)
         return;
     }
     if (why == QLatin1String("byebye")) {
-        fail(QStringLiteral("@info a Throw ended; %1 is the device's name"), QStringLiteral("%1 said goodbye on the network. The Throw to it has ended."),
-             {m_device.name}, QStringLiteral("%1 said goodbye on the network. The Throw to it has ended.").arg(m_device.name));
+        fail(QStringLiteral("@info a Throw ended; %1 is the device's name"),
+             QStringLiteral("A goodbye for %1 was received on the network. The Throw to it has ended."), {m_device.name},
+             QStringLiteral("A goodbye for %1 was received on the network. The Throw to it has ended.").arg(m_device.name));
     } else if (why == QLatin1String("network-down")) {
         fail(QStringLiteral("@info a Throw ended; %1 is the device's name"),
              QStringLiteral("The network on which %1 was found went down. The Throw to it has ended."), {m_device.name},
@@ -619,6 +717,9 @@ QJsonObject ThrowSession::status() const
         {QStringLiteral("statusAt"), double(m_statusAt)},
         {QStringLiteral("firstPlayingAt"), double(m_firstPlayingAt)},
         {QStringLiteral("readerZeroAt"), double(m_streamer.readerZeroAt())},
+        {QStringLiteral("said"), m_said},
+        {QStringLiteral("warning"), m_warning},
+        {QStringLiteral("pausedOnTelevision"), m_streamer.paused()},
     };
 }
 
@@ -637,8 +738,15 @@ void ThrowSession::stop()
             qCInfo(THROW) << "Stop sent to" << name << (a.ok ? QStringLiteral("(done)") : QStringLiteral("(it answered: %1)").arg(a.error));
         });
     }
-    Tell::event(QStringLiteral("throwEnded"), i18nc("@info:status a Throw ended; %1 is the Cast device's name", "The Throw to %1 has ended.", m_device.name));
-    setState(QStringLiteral("stopped"), QStringLiteral("stopped"));
+    ended(QStringLiteral("stopped"), i18nc("@info:status a Throw ended; %1 is the Cast device's name", "The Throw to %1 has ended.", m_device.name));
+}
+
+void ThrowSession::ended(const QString &code, const QString &text)
+{
+    Tell::event(QStringLiteral("throwEnded"), text);
+    m_said = text;
+    m_warning.clear();
+    setState(QStringLiteral("stopped"), code);
     teardown();
 }
 
@@ -648,6 +756,8 @@ void ThrowSession::fail(const QString &context, const QString &message, const QS
         return;
     }
     Tell::failure(m_device.id, context, message, args, english);
+    m_said = Tell::words(context, message, args);
+    m_warning.clear();
     setState(QStringLiteral("failed"), english);
     teardown();
 }
@@ -667,6 +777,7 @@ void ThrowSession::teardown()
     m_poll.stop();
     m_playTimeout.stop();
     m_transportPoll.stop();
+    m_fullLook.stop();
     if (m_plan.dlna && m_renderers) {
         m_renderers->hold(m_device.id, false);
     }
@@ -705,9 +816,7 @@ void ThrowSession::onReceiverStatus(const QJsonObject &status, int)
     }
     if (m_loadSent && m_state == QLatin1String("throwing")) {
         // our player is no longer running on the device: someone else cast to it, or it was closed there
-        Tell::event(QStringLiteral("throwEnded"), i18nc("@info:status a Throw ended on the device's side; %1 is its name", "%1 closed the Throw.", m_device.name));
-        setState(QStringLiteral("stopped"), QStringLiteral("player-gone"));
-        teardown();
+        ended(QStringLiteral("player-gone"), i18nc("@info:status a Throw ended on the device's side; %1 is its name", "%1 closed the Throw.", m_device.name));
     }
 }
 

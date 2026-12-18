@@ -1,4 +1,4 @@
-From ee0bd457e0569ddda534f404915b71cee127a073 Mon Sep 17 00:00:00 2001
+From 19c656e57bcbf94b697a2d0997dd2e6e2530b570 Mon Sep 17 00:00:00 2001
 From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Date: Fri, 18 Dec 2026 16:51:52 -0300
 Subject: [PATCH] Produce: at a constant rate, one clock and one credit for new
@@ -15,20 +15,25 @@ At a constant rate the credit is now counted on the steady clock and spent
 by repeated frames as by new ones. A frame that comes without credit is
 kept as the last frame, and the repeat timer, which now counts from the
 last frame taken and fires when the credit allows, sends it in time: the
-newest picture, at the asked rate. Its next shot is counted from the moment the credit was
-counted, not from the end of the conversion that follows a frame taken. The timer is precise (a coarse one may
-fire 5 % early or late). Without a constant rate nothing changes: KRdp and
-Spectacle, which do not ask for one, encode as before.
+newest picture, at the asked rate. Its next shot is counted from the
+moment the credit was counted, not from the end of the conversion that
+follows a frame taken.
+
+The timer is precise for every consumer (a coarse one may fire 5 % early
+or late). Without a constant rate it keeps its one repeat of the last frame
+after 100 ms, which now comes within a millisecond of that; KRdp and
+Spectacle, which do not ask for a constant rate, showed the same encoder
+decisions in two-encode comparisons (libx264, NVENC, VA-API).
 
 Assisted-by: Claude Opus 5.5
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/pipewireproduce.cpp | 67 ++++++++++++++++++++++++++++++++++++++---
+ src/pipewireproduce.cpp | 68 ++++++++++++++++++++++++++++++++++++++---
  src/pipewireproduce_p.h |  4 +++
- 2 files changed, 67 insertions(+), 4 deletions(-)
+ 2 files changed, 68 insertions(+), 4 deletions(-)
 
 diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
-index 3ecc3f0..04fc48c 100644
+index 03d453c..6b60c7d 100644
 --- a/src/pipewireproduce.cpp
 +++ b/src/pipewireproduce.cpp
 @@ -13,6 +13,7 @@
@@ -39,16 +44,17 @@ index 3ecc3f0..04fc48c 100644
  #include <cmath>
  #include <cstring>
  #include <limits>
-@@ -140,6 +141,8 @@ void PipeWireProduce::initialize()
+@@ -140,6 +141,9 @@ void PipeWireProduce::initialize()
       */
      m_frameRepeatTimer.reset(new QTimer);
      m_frameRepeatTimer->setSingleShot(true);
-+    // a coarse timer may fire up to 5 % early or late; the constant rate's shots are timed to the millisecond
++    // a coarse timer may fire up to 5 % early or late; the constant rate's shots are timed to the millisecond. The timer is
++    // precise for every consumer: without a constant rate its one repeat after 100 ms comes within a millisecond of it
 +    m_frameRepeatTimer->setTimerType(Qt::PreciseTimer);
      // the constant rate may have been set before this timer exists (start() sets it, then queues initialize())
      m_frameRepeatTimer->setInterval(m_constantFramerate ? frameRepeatInterval() : 100);
      connect(m_frameRepeatTimer.data(), &QTimer::timeout, this, [this]() {
-@@ -149,12 +152,18 @@ void PipeWireProduce::initialize()
+@@ -149,12 +153,18 @@ void PipeWireProduce::initialize()
          auto f = m_lastFrame;
          if (m_constantFramerate) {
              // A still source: keep the picture coming at the stream's rate. The encoder gives a repeated frame its
@@ -69,7 +75,7 @@ index 3ecc3f0..04fc48c 100644
                  return;
              }
          } else {
-@@ -162,10 +171,17 @@ void PipeWireProduce::initialize()
+@@ -162,10 +172,17 @@ void PipeWireProduce::initialize()
          }
          aboutToEncode(f);
          if (!m_encoder->filterFrame(f)) {
@@ -87,7 +93,7 @@ index 3ecc3f0..04fc48c 100644
          wakePassthrough();
      });
  }
-@@ -203,6 +219,34 @@ int PipeWireProduce::frameRepeatInterval() const
+@@ -203,6 +220,34 @@ int PipeWireProduce::frameRepeatInterval() const
      return int(m_constantFramerate ? interval : interval * 2);
  }
  
@@ -122,7 +128,7 @@ index 3ecc3f0..04fc48c 100644
  int PipeWireProduce::maxPendingFrames() const
  {
      return m_maxPendingFrames;
-@@ -1021,7 +1065,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+@@ -1026,7 +1071,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
      if (!m_constantFramerate || frame.dmabuf || frame.dataFrame) {
          m_lastFrame = frame;
      }
@@ -132,7 +138,7 @@ index 3ecc3f0..04fc48c 100644
          m_frameRepeatTimer->start();
      }
  
-@@ -1047,7 +1092,16 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+@@ -1052,7 +1098,16 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
              return;
          }
  
@@ -150,7 +156,7 @@ index 3ecc3f0..04fc48c 100644
              const double intervalNs = 1e9 * m_maxFramerate.denominator / m_maxFramerate.numerator;
              m_frameCredit = std::min(1.0, m_frameCredit + double(presentedNs - m_lastPresentedNs) / intervalNs);
              m_lastPresentedNs = presentedNs;
-@@ -1058,6 +1112,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+@@ -1063,6 +1118,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
      } else {
          m_lastPresentedNs = presentedNs;
          m_frameCredit = 1.0;
@@ -159,7 +165,7 @@ index 3ecc3f0..04fc48c 100644
      }
  
      if (m_pendingFilterFrames + 1 > m_maxPendingFrames) {
-@@ -1079,6 +1135,9 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+@@ -1084,6 +1141,9 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
      m_pendingFilterFrames++;
      m_previousPts = pts;
      m_frameCredit -= 1.0;
@@ -170,7 +176,7 @@ index 3ecc3f0..04fc48c 100644
      wakePassthrough();
  }
 diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
-index 5876720..96dd5db 100644
+index 14e4164..6b5396b 100644
 --- a/src/pipewireproduce_p.h
 +++ b/src/pipewireproduce_p.h
 @@ -79,6 +79,9 @@ public:
