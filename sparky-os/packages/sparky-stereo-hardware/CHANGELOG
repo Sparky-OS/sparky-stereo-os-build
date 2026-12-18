@@ -9,6 +9,7 @@
     problem that says to install Stereo APTus (LOCAL255) and no longer "its size could not be read now" with a file path.
   * The plan window's note was run in French, German, Japanese and Spanish (the code of the language builds LC_ALL=fr.UTF-8 and so
     on, which the app center reads as French): the sentence comes in each language, no change was needed.
+  * New rows of tests/openlogi-entry.sh: metered-held-pt_BR (the kept problem in Portuguese), no-app-center-metered, window-fr, window-de, window-ja and window-es.
   * Depends, Recommends, Breaks and Pre-Depends are those of 0.1.58. Built on the build tree's branch order793.
 
 -------------------------------------------------------------------------------

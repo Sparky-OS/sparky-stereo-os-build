@@ -12,6 +12,8 @@
 #   present          OpenLogi already installed: nothing planned
 #   none             no Logitech device: nothing planned
 #   metered-held     a metered connection, nobody started it from the menu: nothing downloaded, a problem kept with its Repair
+#   metered-held-pt_BR   the same held problem on a computer whose language is pt_BR (/etc/default/locale): the kept problem, read in Portuguese, says it in Portuguese
+#                    (the translation of 0.1.57, restored in 0.1.59, with the size sentence after it), not English
 #   metered-menu     a metered connection, started from the menu (the person saw the plan): goes on
 #   metered-repair   the Repair of the held problem (--metered-ok): installs
 # Continuation 1 (the review of the first hand-back), rows that read the state as a computer does (a busctl in front of the real one,
@@ -187,9 +189,15 @@ none)
 	hw --auto --fixture "$fx" || true
 	reject grep -Fq openlogi "$work/run.log"
 	reject installed ;;
-metered-held|metered-menu|metered-repair)
+metered-held|metered-held-pt_BR|metered-menu|metered-repair)
 	fx=$(fixture f); logitech "$fx"; printf 'yes\n' >"$fx/metered"
 	case $row in
+		metered-held-pt_BR) printf 'LANG=pt_BR.UTF-8\n' >"$work/locale"
+			LOCALE_FILE=$work/locale hw --auto --fixture "$fx" && status=1
+			reject installed
+			check problem_kept
+			check bash -c "LC_ALL=pt_BR.UTF-8 LANGUAGE= sparky-stereo-problems list --json 2>&1 | grep -Fq 'O OpenLogi, o programa para os seus dispositivos Logitech, não é baixado sozinho em uma conexão limitada'"
+			check bash -c "LC_ALL=pt_BR.UTF-8 LANGUAGE= sparky-stereo-problems list --json 2>&1 | grep -Fq 'Download agora:'" ;;
 		metered-held) hw --auto --fixture "$fx" && status=1
 			reject installed
 			check problem_kept
