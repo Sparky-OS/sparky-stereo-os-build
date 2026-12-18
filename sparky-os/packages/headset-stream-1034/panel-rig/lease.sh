@@ -34,7 +34,11 @@ for _ in $(seq 1 50); do if qdbus6 org.kde.KWin /KWin supportInformation >suppor
 test -s support || { cat kwin-call.log; exit 2; }
 script=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript /rig/place.js rigplace)
 qdbus6 org.kde.KWin "/Scripting/Script$script" org.kde.kwin.Script.run
-env "${trace[@]}" krdpserver --panel-service >server.log 2>&1 & server=$!; pids+=($server)
+server_cmd=(krdpserver)
+if [[ -n ${RIG_FAILURE:-} ]]; then
+    server_cmd=(LD_LIBRARY_PATH=/trial /trial/krdpserver)
+fi
+env "${trace[@]}" "${server_cmd[@]}" --panel-service >server.log 2>&1 & server=$!; pids+=($server)
 for _ in $(seq 1 60); do if qdbus6 2>/dev/null | grep -q 'org.kde.krdp.PanelSessions$'; then break; fi; sleep .1; done
 qdbus6 2>/dev/null | grep -q 'org.kde.krdp.PanelSessions$'
 python3 -Iu /scripts/panel.py "${panel_args[@]}" >phone.log 2>&1 & phone=$!; pids+=($phone)
@@ -67,5 +71,9 @@ rc=0
 timeout -k 1 14 /fixtures/rig-session --decoded=2340x1080 --panel=2340x1080 --millihz=60000 --seconds=6 "${sample[@]}" --layout=native --codec=h264 --out="$out" --port="$port" --user=panel --password-file="$out/secret" --certificate="$out/pin" >receiver.log 2>&1 || rc=$?
 sleep .3
 echo "Receiver exit $rc"
+if [[ -n ${RIG_FAILURE:-} ]]; then
+    [[ $rc -ne 124 && $rc -ne 137 ]]
+    exit
+fi
 python3 -I /scripts/validate.py
 exit "$rc"
