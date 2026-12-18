@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include <sys/socket.h>
+
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -103,6 +105,21 @@ QString averror(int code)
     char text[AV_ERROR_MAX_STRING_SIZE] = {};
     av_strerror(code, text, sizeof text);
     return QString::fromUtf8(text);
+}
+
+// A connection closed with nothing of the stream kept for it: Qt's abort() drops what Qt holds, and a zero linger makes the
+// kernel drop what it holds too and reset the connection, where a plain close would keep sending its queue to a reader that
+// takes nothing (measured in the rig: eight replaced readers stayed ESTABLISHED on the set's side, their queues in the
+// kernel) (socket(7), SO_LINGER: "When enabled, a close(2) ... will not return until all queued messages for the socket
+// have been successfully sent or the linger timeout has been reached"; a timeout of 0 discards them)
+void drop(QTcpSocket *socket)
+{
+    const qintptr fd = socket->socketDescriptor();
+    if (fd >= 0) {
+        const struct linger none = {1, 0};
+        ::setsockopt(int(fd), SOL_SOCKET, SO_LINGER, &none, sizeof none);
+    }
+    socket->abort();
 }
 } // namespace
 
@@ -613,7 +630,7 @@ void Streamer::stop()
     m_connections.clear();
     for (const QPointer<QTcpSocket> &socket : connections) {
         if (socket) {
-            socket->abort();
+            drop(socket);
         }
     }
     m_server.close();
@@ -659,7 +676,7 @@ void Streamer::onConnection()
                 m_writer.reset();
                 m_client = nullptr;
             }
-            oldest->abort();
+            drop(oldest);
         }
         m_connections.append(socket);
         // a connection that sends no request line in time is closed
@@ -728,7 +745,7 @@ void Streamer::serve(QTcpSocket *socket)
         m_client = nullptr;
         qCInfo(THROW) << "a new fetch replaces the earlier reader; its connection is closed with" << old->bytesToWrite() << "bytes it had not read";
         m_connections.removeAll(old);
-        old->abort();
+        drop(old);
     }
     m_client = socket;
     Muxer::Tracks tracks;
@@ -849,7 +866,7 @@ bool Streamer::writePacket(const Kept &packet)
         if (QTcpSocket *client = m_client) {
             m_client = nullptr;
             m_connections.removeAll(client);
-            client->abort(); // the stream cannot go on on it: closed with what it had not read
+            drop(client); // the stream cannot go on on it: closed with what it had not read
         }
         return false;
     }
