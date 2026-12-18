@@ -11,8 +11,8 @@ Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
 Package: sparky-stereo-throw
 Architecture: amd64
 # kwin-wayland: +stereo3d66 is the first generation whose network screens have the 3D formats and the eye swap of a
-# monitor (s66-0001 to s66-0004), which src/outputformat.cpp reads through kde_output_device_registry_v2 (version 21,
-# upstream KWin 6.7.4's, raised to 26 by the edition's per-output-swap-eyes.patch); the proof of row 888 ran +stereo3d81.
+# monitor (s66-0001 to s66-0004), which src/outputformat.cpp reads through kde_output_device_registry_v2 at version 21 or
+# later (upstream KWin 6.7.4 announces 21; the edition's patches raise it, to 33 in +stereo3d81, where row 888's proof ran).
 # GUPnP, GSSDP and libsoup (the DLNA route's discovery and control) come in through ${shlibs:Depends}.
 Depends: ${shlibs:Depends}, ${misc:Depends}, kwin-wayland (>= 4:6.7.4-2+stereo3d66+lc1), avahi-daemon, sparky-stereo-problems (>= 0.2.4), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts
 Description: Throw the desktop to televisions and Google Cast devices
