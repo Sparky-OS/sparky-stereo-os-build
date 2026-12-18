@@ -9,14 +9,20 @@ mkdir /tmp/row
 cd /tmp/row
 panel_args=()
 trace=()
+content=()
+sample=()
 if [ -n "${REPLICA_SOURCE:-}" ]; then
     case "$REPLICA_SOURCE" in
         1170x1080) export FH_RIG_SOURCE_PICTURES=2340x1080 ;;
         1560x1440) export FH_RIG_SOURCE_PICTURES=3120x1440 ;;
+        1920x1080) export FH_RIG_SOURCE_PICTURES=3840x1080 ;;
         *) echo "FAIL unknown replica source size"; exit 2 ;;
     esac
     export KWIN_VIRTUAL_OUTPUT_SIZES="$REPLICA_SOURCE"
     HOME=/tmp/row/home python3 -I /scripts/panel.py --prepare-replica
+    python3 -I /scripts/fit.py paint
+    content=("$PWD/fit.ppm" 0)
+    sample=(--dump-every=60 --dump-max=3)
     panel_args=(--replica)
     trace=(WAYLAND_DEBUG=client)
 fi
@@ -40,7 +46,7 @@ await_file prepared
 krdp-panel-discovery --interface lo --transport "$LINK" --description http://192.0.2.1:12299/phone.xml >discovery.log 2>&1 & pids+=($!)
 await_file endpoint
 if [ "${WRONG_PIN:-0}" = 1 ]; then printf '%064d' 0 >pin; fi
-/fixtures/rig-picture "$out/paints" >picture.log 2>&1 & pids+=($!)
+/fixtures/rig-picture "$out/paints" "${content[@]}" >picture.log 2>&1 & pids+=($!)
 port=$(cat endpoint)
 if [ "${DELAY_MS:-0}" != 0 ]; then
     echo "Synthetic RDP delay per direction in ms $DELAY_MS"
@@ -58,7 +64,7 @@ READY
     port=12301
 fi
 rc=0
-timeout -k 1 14 /fixtures/rig-session --decoded=2340x1080 --panel=2340x1080 --millihz=60000 --seconds=6 --layout=native --codec=h264 --out="$out" --port="$port" --user=panel --password-file="$out/secret" --certificate="$out/pin" >receiver.log 2>&1 || rc=$?
+timeout -k 1 14 /fixtures/rig-session --decoded=2340x1080 --panel=2340x1080 --millihz=60000 --seconds=6 "${sample[@]}" --layout=native --codec=h264 --out="$out" --port="$port" --user=panel --password-file="$out/secret" --certificate="$out/pin" >receiver.log 2>&1 || rc=$?
 sleep .3
 echo "Receiver exit $rc"
 python3 -I /scripts/validate.py

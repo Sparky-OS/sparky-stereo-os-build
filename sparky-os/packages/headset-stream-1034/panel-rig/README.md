@@ -52,3 +52,10 @@ The first desktop matches the requested 2340 by 1080 transmission bound.
 The second is 3120 by 1440, which fits the same bound with a factor of three quarters.
 Both sessions must keep the replica, start capture and show matching frame numbers in the two eyes.
 If the test stops at the screencast check, compare the reported desktop size with the request and the Wayland failed event in the selected server log.
+
+Use REPLICA_SOURCE=1920x1080 for a wider desktop.
+Expect a 3840 by 1080 pair and a 2340 by 658 stream fitted on the 2340 by 1080 panel.
+The rig draws a square on a light background and reads it back in each eye after AVC420 decoding.
+Each half must be filled across its width with 211 black pixels above and below.
+The 360 pixel square must measure within one pixel of 219.375 in both directions.
+An eye only 713 pixels wide means the initial mirror scale was applied before the stream fit.
