@@ -24,9 +24,7 @@ if os.environ.get("WRONG_PIN") == "1":
     s = json.loads(read("receiver-summary.json"))
     require(s["state"] == "3" and s["framesTaken"] == 0, "wrong pin must be rejected")
     require("New client connected" not in server, "wrong pin reached sign-in")
-    if os.environ.get("REPLICA_SOURCE"):
-    require(subprocess.call([sys.executable, "-I", "/scripts/fit.py", "measure"]) == 0, "decoded geometry")
-print("PASS lease, wrong certificate pin refused before sign-in")
+    print("PASS lease, wrong certificate pin refused before sign-in")
     raise SystemExit(0)
 require("New client connected" in server, "post-connect")
 if os.environ.get("REPLICA_SOURCE"):
