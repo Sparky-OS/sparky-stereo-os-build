@@ -25,6 +25,9 @@
 #   stale-unplugged  a kept problem and no Logitech device any more: the run clears it
 #   stale-solaar     a kept problem and a Solaar there (the plan only offers OpenLogi): the run clears it
 #   no-app-center    Stereo APTus removed (Hardware Setup only recommends it): a problem is kept whose sentence says to install it
+#   no-app-center-metered   the same on a metered connection, unattended: the kept problem says to install Stereo APTus, not that a size
+#                    could not be read (the app center check comes before the held path)
+#   window-fr, window-de, window-ja, window-es   the plan window's note in that language (LC_ALL is built as fr.UTF-8 and so on)
 #   window-en, window-pt_BR, window-pt_PT   the plan window's note through the real actions/entry size, in the window's language
 #                    (the computer's, /etc/default/locale: pt_PT has no file of the window's, so the whole window is English)
 #   window-session   the system says English and the person's session says Portuguese: the note is English with the rest of the window
@@ -112,8 +115,21 @@ no-app-center)
 	reject installed
 	check problem_kept
 	check bash -c "sparky-stereo-problems list --json 2>&1 | grep -Fq 'Install Stereo APTus'" ;;
-window-en|window-pt_BR|window-pt_PT|window-session)
+no-app-center-metered)
+	fx=$(fixture f); logitech "$fx"; shim_busctl 'u 1'
+	dpkg -r --force-depends sparky-aptus-stereo-appcenter >/dev/null 2>&1
+	reject test -e /usr/lib/sparky-aptus-stereo-appcenter/actions/entry
+	hw --auto --fixture "$fx" && status=1
+	reject installed
+	check problem_kept
+	check bash -c "sparky-stereo-problems list --json 2>&1 | grep -Fq 'Install Stereo APTus'"
+	reject bash -c "sparky-stereo-problems list --json 2>&1 | grep -Fq 'size could not be read now'" ;;
+window-en|window-pt_BR|window-pt_PT|window-session|window-fr|window-de|window-ja|window-es)
 	case $row in
+		window-fr) window fr_FR fr_FR ;;
+		window-de) window de_DE de_DE ;;
+		window-ja) window ja_JP ja_JP ;;
+		window-es) window es_ES es_ES ;;
 		window-en) window en_US en_US ;;
 		window-pt_BR) window pt_BR pt_BR ;;
 		window-pt_PT) window pt_PT pt_PT ;;
@@ -122,6 +138,10 @@ window-en|window-pt_BR|window-pt_PT|window-session)
 	check test -s "$work/window.txt"
 	case $row in
 		window-pt_BR) check grep -Fq 'Download agora:' "$work/window.txt"; reject grep -Fq 'Download now:' "$work/window.txt" ;;
+		window-fr) check grep -Fq 'Téléchargement maintenant :' "$work/window.txt"; reject grep -Fq 'Download now:' "$work/window.txt" ;;
+		window-de) check grep -Fq 'Download jetzt:' "$work/window.txt"; reject grep -Fq 'Download now:' "$work/window.txt" ;;
+		window-ja) check grep -Fq '現在のダウンロード:' "$work/window.txt"; reject grep -Fq 'Download now:' "$work/window.txt" ;;
+		window-es) check grep -Fq 'Descarga ahora:' "$work/window.txt"; reject grep -Fq 'Download now:' "$work/window.txt" ;;
 		*) check grep -Fq 'Download now:' "$work/window.txt"; reject grep -Fq 'Download agora:' "$work/window.txt" ;;
 	esac ;;
 installed)

@@ -216,6 +216,12 @@ plan_apply_entry() {
 		sparky-stereo-problems clear sparky-stereo-hardware "plan-$id" >/dev/null 2>&1 || true
 		return 0
 	fi
+	# Stereo APTus first: without its entry program there is nothing to read the size from and nothing to run, on a metered
+	# connection too; the person removed it (Hardware Setup only recommends it), so the sentence says what to install
+	if [[ ! -x $APP_CENTER_ENTRY ]]; then
+		plan_problem 255 "$id"
+		return 1
+	fi
 	# started by the menu the person saw the plan with the download's size and the metered notice and pressed Install; an
 	# unattended run (a Repair of an older problem, a start no person made) downloads nothing from the maker's site on a
 	# metered connection: it keeps a problem whose Repair downloads it now (--metered-ok), as the Cooling page does. When the
@@ -240,11 +246,6 @@ plan_apply_entry() {
 			fi
 			return 1
 		fi
-	fi
-	if [[ ! -x $APP_CENTER_ENTRY ]]; then
-		# the person removed Stereo APTus (Hardware Setup only recommends it): said, kept, and the sentence says what to install
-		plan_problem 255 "$id"
-		return 1
 	fi
 	out=$WORK/entry-$id.out
 	run "$APP_CENTER_ENTRY" "$id" install >"$out" 2>&1 || status=$?

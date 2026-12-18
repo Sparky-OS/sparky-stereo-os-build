@@ -69,6 +69,18 @@ class Words(unittest.TestCase):
             words=self.lang(name)
             for number in ('250','255','256','257'):
                 self.assertEqual(words[number].count('%s'),1,(name,number))
+    def test_the_held_problem_keeps_the_translation_that_existed_and_is_not_english_in_nine_languages(self):
+        """Round 1 had LOCAL250 in nine languages; replacing them by English plus %s lost them. The sentence is the earlier
+        translation with the size sentence (%s) after it, as a sentence of its own."""
+        english=self.lang('en')['250']
+        starts={'de':'OpenLogi, das Programm','es':'OpenLogi, el programa','fr':'OpenLogi, le programme','ja':'Logitech デバイス用','ko':'Logitech 장치용',
+                'pl':'OpenLogi, program dla','pt_BR':'O OpenLogi, o programa','zh_CN':'OpenLogi 是用于','zh_TW':'OpenLogi 是用於'}
+        for name,start in starts.items():
+            words=self.lang(name)['250']
+            self.assertTrue(words.startswith(start),name)
+            self.assertTrue(words.endswith(' %s'),name)
+            self.assertNotIn('metered connection',words,name)
+            self.assertNotEqual(words,english,name)
     def test_the_metered_unknown_sentence_is_the_app_centers_in_every_language(self):
         import json
         reader=HERE.parent/'sparky-stereo-apt/install-downloads/lang'

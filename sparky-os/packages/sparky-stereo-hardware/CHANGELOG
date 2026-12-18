@@ -1,4 +1,17 @@
 -------------------------------------------------------------------------------
+  Version 0.1.59 (2026-12-18)
+-------------------------------------------------------------------------------
+  * Row 793, continuation 2 (the second review). The held-download problem (LOCAL250) is again the translation that 0.1.57 had in
+    German, Spanish, French, Japanese, Korean, Polish, Brazilian Portuguese and both Chinese: 0.1.58 had overwritten the nine with
+    English. The size sentence of the app center (%s) stands after the restored sentence, as a sentence of its own. LOCAL255 and
+    LOCAL257 are still English in those nine languages (new sentences, for the translation lane).
+  * The app center check comes before the held path: an unattended run on a metered connection with Stereo APTus removed keeps the
+    problem that says to install Stereo APTus (LOCAL255) and no longer "its size could not be read now" with a file path.
+  * The plan window's note was run in French, German, Japanese and Spanish (the code of the language builds LC_ALL=fr.UTF-8 and so
+    on, which the app center reads as French): the sentence comes in each language, no change was needed.
+  * Depends, Recommends, Breaks and Pre-Depends are those of 0.1.58. Built on the build tree's branch order793.
+
+-------------------------------------------------------------------------------
   Version 0.1.58 (2026-12-18)
 -------------------------------------------------------------------------------
   * Row 793, continuation 1 (the review of the first hand-back). The app center is a Recommends, not a Depends: Stereo APTus
