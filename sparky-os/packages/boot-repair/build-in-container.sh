@@ -33,6 +33,7 @@ text = c.read_text()
 old = ' debhelper-compat (= 12),\n python-all\n'
 assert text.count(old) == 1
 c.write_text(text.replace(old, ' debhelper-compat (= 12)\n'))
+Path('debian/rules').write_text(Path('debian/rules').read_text().rstrip('\n') + '\n\noverride_dh_installchangelogs:\n\tdh_installchangelogs --no-trim\n')
 p = Path('debian/changelog')
 entry = Path('/tools/changelog-stereo3d1.txt').read_text()
 assert entry.startswith('boot-repair (4ppa200+stereo3d1) unstable;'), entry[:60]

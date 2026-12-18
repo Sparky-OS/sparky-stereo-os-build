@@ -16,4 +16,7 @@ boot-repair (4ppa200+stereo3d1) unstable; urgency=medium
     which Debian testing no longer has, and nothing in the source uses it:
     the package installs shell scripts, a glade file, pictures, translations
     and Apport hooks. The binary packages and their Depends are unchanged.
+  * debian/rules: dh_installchangelogs --no-trim. debhelper 14 keeps only the
+    newer entries of the changelog it installs; SparkyLinux's package carries
+    the whole history, so ours does too.
   * Boot-Repair is by Yann Mrn (Boot-Repair, GPL-3+, https://launchpad.net/boot-repair).
