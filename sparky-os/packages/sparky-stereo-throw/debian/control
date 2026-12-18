@@ -10,14 +10,20 @@ Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
 
 Package: sparky-stereo-throw
 Architecture: amd64
+# kwin-wayland: +stereo3d66 is the first generation whose network screens have the 3D formats and the eye swap of a
+# monitor (s66-0001 to s66-0004), which src/outputformat.cpp reads through kde_output_device_registry_v2 (version 21,
+# upstream KWin 6.7.4's, raised to 26 by the edition's per-output-swap-eyes.patch); the proof of row 888 ran +stereo3d81.
+# GUPnP, GSSDP and libsoup (the DLNA route's discovery and control) come in through ${shlibs:Depends}.
 Depends: ${shlibs:Depends}, ${misc:Depends}, kwin-wayland (>= 4:6.7.4-2+stereo3d66+lc1), avahi-daemon, sparky-stereo-problems (>= 0.2.4), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts
-Description: Throw the desktop to Google Cast devices
- Throw finds the Chromecasts, Google TVs and TVs with Google Cast built in on
- the network, each as it names itself, and throws the desktop to one of them:
- the device becomes one more screen of Stereo KWin, at its own mode, with the
- 3D formats and eye swap of a monitor in Display Settings, and the device plays
- that screen's picture as a live stream in the best codec it takes that this
- computer encodes. The sound goes with it through an output named
+Description: Throw the desktop to televisions and Google Cast devices
+ Throw finds the televisions that play from the network (DLNA media renderers),
+ the Chromecasts, Google TVs and TVs with Google Cast built in, each as it names
+ itself, and throws the desktop to one of them: the device becomes one more
+ screen of Stereo KWin, at its own mode, with the 3D formats and eye swap of a
+ monitor in Display Settings, and the device plays that screen's picture as a
+ live stream in the best codec it takes that this computer encodes. A
+ television gets H.264 in an MPEG transport stream, in its own player, with the
+ 3D mark of the screen's format, so a 3D television switches to 3D by itself. The sound goes with it through an output named
  "Throw: <device>"; a speaker or a group gets the sound alone. A Throw page in System Settings lists
  the devices, shows what each says about itself and sets its volume; a command,
  sparky-stereo-throw, does the same from a terminal. Every failure is said and

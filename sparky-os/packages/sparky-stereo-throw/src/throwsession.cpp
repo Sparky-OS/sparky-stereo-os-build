@@ -490,8 +490,8 @@ void ThrowSession::gone(const QString &why)
              {m_device.name}, QStringLiteral("%1 said goodbye on the network. The Throw to it has ended.").arg(m_device.name));
     } else if (why == QLatin1String("network-down")) {
         fail(QStringLiteral("@info a Throw ended; %1 is the device's name"),
-             QStringLiteral("The network %1 was found on went down. The Throw to it has ended."), {m_device.name},
-             QStringLiteral("The network %1 was found on went down. The Throw to it has ended.").arg(m_device.name));
+             QStringLiteral("The network on which %1 was found went down. The Throw to it has ended."), {m_device.name},
+             QStringLiteral("The network on which %1 was found went down. The Throw to it has ended.").arg(m_device.name));
     } else {
         stop();
     }
