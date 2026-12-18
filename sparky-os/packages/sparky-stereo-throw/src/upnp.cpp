@@ -1,40 +1,36 @@
 // SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 // SPDX-License-Identifier: GPL-2.0-or-later
-#include "upnp.h"
+// GLib's headers come first: Qt's keywords are macros that GLib's own headers would meet as words
+#include <libgssdp/gssdp.h>
+#include <libgupnp/gupnp.h>
+#include <libsoup/soup.h>
+#include <libxml/parser.h>
+#include <libxml/tree.h>
+
 #include "logging.h"
+#include "upnp.h"
 
 #include <QDateTime>
-#include <QNetworkInterface>
-#include <QNetworkReply>
+#include <QHostAddress>
 #include <QPointer>
-#include <QXmlStreamReader>
+#include <QSet>
+#include <QUrl>
+
+#include <vector>
 
 namespace Throw
 {
 
 namespace
 {
-const QHostAddress SsdpGroup(QStringLiteral("239.255.255.250"));
-constexpr quint16 SsdpPort = 1900;
-constexpr int SearchEveryMs = 120000;
-constexpr auto MediaRenderer = "urn:schemas-upnp-org:device:MediaRenderer:1";
-
-QHash<QByteArray, QByteArray> parseHeaders(const QByteArray &datagram, QByteArray *startLine)
+QString text(const char *s)
 {
-    QHash<QByteArray, QByteArray> headers;
-    const QList<QByteArray> lines = datagram.split('\n');
-    for (int i = 0; i < lines.size(); ++i) {
-        const QByteArray line = lines[i].trimmed();
-        if (i == 0) {
-            *startLine = line;
-            continue;
-        }
-        const int colon = line.indexOf(':');
-        if (colon > 0) {
-            headers.insert(line.left(colon).trimmed().toLower(), line.mid(colon + 1).trimmed());
-        }
-    }
-    return headers;
+    return s ? QString::fromUtf8(s) : QString();
+}
+
+QByteArray header(SoupMessageHeaders *headers, const char *name)
+{
+    return QByteArray(soup_message_headers_get_one(headers, name)).trimmed();
 }
 
 int maxAgeOf(const QByteArray &cacheControl)
@@ -46,7 +42,8 @@ int maxAgeOf(const QByteArray &cacheControl)
     const int eq = cacheControl.indexOf('=', at);
     bool ok = false;
     const int seconds = cacheControl.mid(eq + 1).trimmed().split(',').value(0).trimmed().toInt(&ok);
-    return ok && seconds > 0 ? seconds : 1800;
+    // UDA 1.0 1.1.2: max-age in seconds; kept to a day at most
+    return ok && seconds > 0 ? qMin(seconds, 86400) : 1800;
 }
 
 // the identity of a USN: "uuid:XYZ::urn:..." gives XYZ
@@ -62,6 +59,60 @@ QString usnIdentity(const QByteArray &usn)
     }
     return QString::fromUtf8(id).trimmed();
 }
+
+bool sameHost(QString host, const QHostAddress &address)
+{
+    if (host.startsWith(QLatin1Char('[')) && host.endsWith(QLatin1Char(']'))) {
+        host = host.mid(1, host.size() - 2);
+    }
+    const QHostAddress a(host);
+    return !a.isNull() && a.isEqual(address, QHostAddress::ConvertV4MappedToIPv4);
+}
+
+// an http URL on the address that answered (anything else is refused: the daemon never goes to a third address)
+bool onAddress(const QUrl &url, const QHostAddress &address)
+{
+    return url.isValid() && url.scheme() == QLatin1String("http") && sameHost(url.host(), address);
+}
+
+const char *serviceType(Renderers::Service service)
+{
+    switch (service) {
+    case Renderers::Service::AVTransport:
+        return Upnp::AVTransport;
+    case Renderers::Service::RenderingControl:
+        return Upnp::RenderingControl;
+    case Renderers::Service::ConnectionManager:
+        return Upnp::ConnectionManager;
+    }
+    return "";
+}
+
+QString serviceWord(Renderers::Service service)
+{
+    return QString::fromLatin1(serviceType(service)).section(QLatin1Char(':'), 3, 3);
+}
+
+xmlNode *child(xmlNode *parent, const char *name)
+{
+    for (xmlNode *n = parent ? parent->children : nullptr; n; n = n->next) {
+        if (n->type == XML_ELEMENT_NODE && !xmlStrcmp(n->name, reinterpret_cast<const xmlChar *>(name))) {
+            return n;
+        }
+    }
+    return nullptr;
+}
+
+QString content(xmlNode *node)
+{
+    if (!node) {
+        return QString();
+    }
+    xmlChar *c = xmlNodeGetContent(node);
+    const QString s = QString::fromUtf8(reinterpret_cast<const char *>(c)).trimmed();
+    xmlFree(c);
+    return s;
+}
 } // namespace
 
 namespace Upnp
@@ -70,318 +121,919 @@ QString escape(const QString &text)
 {
     return text.toHtmlEscaped();
 }
-
-void soap(QNetworkAccessManager *network, const QString &controlUrl, const QString &serviceType, const QString &action,
-          const QList<QPair<QString, QString>> &arguments, QObject *context, Reply reply, int timeoutMs)
-{
-    QString body = QStringLiteral(
-                       "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n"
-                       "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\">"
-                       "<s:Body><u:%1 xmlns:u=\"%2\">")
-                       .arg(action, serviceType);
-    for (const auto &[name, value] : arguments) {
-        body += QStringLiteral("<%1>%2</%1>").arg(name, escape(value));
-    }
-    body += QStringLiteral("</u:%1></s:Body></s:Envelope>").arg(action);
-    QNetworkRequest request{QUrl(controlUrl)};
-    request.setHeader(QNetworkRequest::ContentTypeHeader, QByteArrayLiteral("text/xml; charset=\"utf-8\""));
-    request.setRawHeader("SOAPACTION", QStringLiteral("\"%1#%2\"").arg(serviceType, action).toUtf8());
-    request.setTransferTimeout(timeoutMs);
-    QNetworkReply *r = network->post(request, body.toUtf8());
-    QObject::connect(r, &QNetworkReply::finished, context, [r, reply, action] {
-        r->deleteLater();
-        const QByteArray data = r->readAll();
-        const int status = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        Answer a;
-        QXmlStreamReader xml(data);
-        bool inResponse = false;
-        while (!xml.atEnd()) {
-            xml.readNext();
-            if (!xml.isStartElement()) {
-                continue;
-            }
-            const QString name = xml.name().toString();
-            if (name == action + QLatin1String("Response")) {
-                inResponse = true;
-            } else if (name == QLatin1String("errorCode")) {
-                a.errorCode = xml.readElementText().trimmed().toInt();
-            } else if (name == QLatin1String("errorDescription")) {
-                a.error = xml.readElementText().trimmed();
-            } else if (inResponse) {
-                a.values.insert(name, xml.readElementText());
-            }
-        }
-        if (status == 200 && r->error() == QNetworkReply::NoError && inResponse) {
-            a.ok = true;
-        } else if (a.errorCode == 0 && a.error.isEmpty()) {
-            a.error = r->error() != QNetworkReply::NoError ? r->errorString() : QStringLiteral("HTTP %1").arg(status);
-        }
-        reply(a);
-    });
-}
 } // namespace Upnp
 
-Renderers::Renderers(QObject *parent)
-    : QObject(parent)
-{
-    m_searchTimer.setInterval(SearchEveryMs);
-    connect(&m_searchTimer, &QTimer::timeout, this, &Renderers::search);
-    m_expiry.setInterval(10000);
-    connect(&m_expiry, &QTimer::timeout, this, &Renderers::expire);
-}
+struct Renderers::Private {
+    Renderers *q = nullptr;
+    GUPnPContextManager *manager = nullptr;
+    gulong availableId = 0;
+    gulong unavailableId = 0;
 
-bool Renderers::start()
-{
-    QStringList searched;
-    m_listener = std::make_unique<QUdpSocket>();
-    const bool listening = m_listener->bind(QHostAddress::AnyIPv4, SsdpPort, QUdpSocket::ShareAddress | QUdpSocket::ReuseAddressHint);
-    if (listening) {
-        connect(m_listener.get(), &QUdpSocket::readyRead, this, [this] {
-            onDatagram(m_listener.get());
-        });
-    } else {
-        qCWarning(THROW) << "SSDP: announcements cannot be heard on port 1900:" << m_listener->errorString() << "(searching still finds televisions)";
-    }
-    for (const QNetworkInterface &iface : QNetworkInterface::allInterfaces()) {
-        const auto flags = iface.flags();
-        if (!(flags & QNetworkInterface::IsUp) || !(flags & QNetworkInterface::CanMulticast) || (flags & QNetworkInterface::IsLoopBack)) {
-            continue;
+    // one network interface GUPnP follows
+    struct Context {
+        Private *d = nullptr;
+        GUPnPContext *context = nullptr;
+        GSSDPResourceBrowser *browser = nullptr;
+        gulong message = 0;
+        gulong queued = 0;
+        QString iface;
+        QString host;
+        QHostAddress from; // the source of the message being handled
+        QSet<QByteArray> usns; // distinct USNs since GSSDP's cache was last emptied
+    };
+    std::vector<std::unique_ptr<Context>> contexts;
+
+    struct Set {
+        Device device;
+        Context *context = nullptr;
+        GUPnPDeviceProxy *proxy = nullptr;
+        GUPnPServiceProxy *services[3] = {nullptr, nullptr, nullptr};
+        qint64 expires = 0;
+        bool held = false;
+        bool heldNoted = false;
+        ~Set()
+        {
+            for (auto *s : services) {
+                if (s) {
+                    g_object_unref(s);
+                }
+            }
+            if (proxy) {
+                g_object_unref(proxy);
+            }
         }
-        for (const QNetworkAddressEntry &entry : iface.addressEntries()) {
-            if (entry.ip().protocol() != QAbstractSocket::IPv4Protocol) {
-                continue;
-            }
-            auto socket = std::make_unique<QUdpSocket>();
-            if (!socket->bind(entry.ip(), 0)) {
-                qCWarning(THROW) << "SSDP: cannot search on" << iface.name() << entry.ip() << socket->errorString();
-                continue;
-            }
-            socket->setMulticastInterface(iface);
-            socket->setSocketOption(QAbstractSocket::MulticastTtlOption, 2);
-            QUdpSocket *raw = socket.get();
-            connect(raw, &QUdpSocket::readyRead, this, [this, raw] {
-                onDatagram(raw);
-            });
-            m_searchSockets.push_back(std::move(socket));
-            if (listening) {
-                m_listener->joinMulticastGroup(SsdpGroup, iface);
-            }
-            searched << QStringLiteral("%1 (%2)").arg(iface.name(), entry.ip().toString());
-            break; // one search per interface
-        }
-    }
-    if (m_searchSockets.empty()) {
-        m_error = QStringLiteral("no network interface that can search for televisions is up");
-        return false;
-    }
-    qCInfo(THROW) << "SSDP: searching for media renderers on" << searched.join(QStringLiteral(", "));
-    search();
-    QTimer::singleShot(3000, this, &Renderers::search); // a second search soon: SSDP is UDP
-    m_searchTimer.start();
-    m_expiry.start();
-    return true;
-}
+    };
+    QHash<QString, std::shared_ptr<Set>> sets; // listed, by UDN without "uuid:"
+    QHash<QString, std::shared_ptr<Set>> completing; // description read, Sink being asked
 
-void Renderers::search()
-{
-    const QByteArray msearch = QByteArrayLiteral("M-SEARCH * HTTP/1.1\r\n"
-                                                 "HOST: 239.255.255.250:1900\r\n"
-                                                 "MAN: \"ssdp:discover\"\r\n"
-                                                 "MX: 2\r\n"
-                                                 "ST: ")
-        + MediaRenderer + QByteArrayLiteral("\r\nUSER-AGENT: Linux UPnP/1.1 sparky-stereo-throw/0.4\r\n\r\n");
-    for (const auto &socket : m_searchSockets) {
-        socket->writeDatagram(msearch, SsdpGroup, SsdpPort);
-    }
-}
-
-void Renderers::onDatagram(QUdpSocket *socket)
-{
-    while (socket->hasPendingDatagrams()) {
-        QByteArray data(int(socket->pendingDatagramSize()), Qt::Uninitialized);
+    // a description being read
+    struct Fetch {
+        Private *d = nullptr;
+        bool dead = false;
+        QString id;
         QHostAddress from;
-        socket->readDatagram(data.data(), data.size(), &from);
-        QByteArray start;
-        const auto headers = parseHeaders(data, &start);
-        if (start.startsWith("HTTP/1.1 200")) {
-            onAnnouncement(from, headers, true);
-        } else if (start.startsWith("NOTIFY")) {
-            onAnnouncement(from, headers, false);
-        }
-    }
+        QString location;
+        Context *context = nullptr;
+        GUPnPContext *contextRef = nullptr;
+        int maxAge = 1800;
+        GCancellable *cancel = nullptr;
+        SoupMessage *msg = nullptr;
+        GInputStream *in = nullptr;
+        QByteArray body;
+        QTimer timer;
+        Upnp::Failure why = Upnp::Failure::None;
+    };
+    QHash<QString, Fetch *> fetches;
+    QHash<SoupMessage *, Fetch *> fetchOf;
+
+    // a SOAP call
+    struct Call {
+        Private *d = nullptr;
+        bool dead = false;
+        std::shared_ptr<Set> set;
+        QPointer<QObject> context;
+        Upnp::Reply reply;
+        QStringList outs;
+        QString action;
+        QHostAddress host;
+        GCancellable *cancel = nullptr;
+        QTimer timer;
+        QList<SoupMessage *> msgs;
+        qint64 bytes = 0;
+        Upnp::Failure why = Upnp::Failure::None;
+        QString whyText;
+    };
+    QSet<Call *> calls;
+    Call *armed = nullptr;
+    QHash<SoupMessage *, Call *> callOf;
+
+    QTimer searchTimer;
+    QTimer expiry;
+    QSet<QString> noted; // refusals said once each (bounded)
+
+    ~Private();
+    void note(const QString &key, const QString &line);
+    void contextAvailable(GUPnPContext *context);
+    void contextUnavailable(GUPnPContext *context);
+    void message(Context *c, int type, SoupMessageHeaders *headers);
+    void fetch(Context *c, const QString &id, const QHostAddress &from, const QUrl &location, int maxAge);
+    void fetchEnded(Fetch *f, Upnp::Failure why, const QString &what);
+    void described(Fetch *f);
+    void list(const std::shared_ptr<Set> &set, int maxAge);
+    void removeSet(const QString &id, const QString &code, const QString &why);
+    void callSet(const std::shared_ptr<Set> &set, Service service, const QString &action, const QList<QPair<QString, QString>> &arguments,
+                 const QStringList &outs, QObject *context, Upnp::Reply reply);
+    void queued(SoupMessage *msg);
+    void callEnded(Call *c, GUPnPServiceProxyAction *action, GError *error);
+    void expire();
+};
+
+namespace
+{
+void onContextAvailable(GUPnPContextManager *, GUPnPContext *context, gpointer data)
+{
+    static_cast<Renderers::Private *>(data)->contextAvailable(context);
 }
 
-void Renderers::onAnnouncement(const QHostAddress &from, const QHash<QByteArray, QByteArray> &headers, bool searchAnswer)
+void onContextUnavailable(GUPnPContextManager *, GUPnPContext *context, gpointer data)
 {
-    const QByteArray type = searchAnswer ? headers.value("st") : headers.value("nt");
-    if (!type.startsWith("urn:schemas-upnp-org:device:MediaRenderer:")) {
+    static_cast<Renderers::Private *>(data)->contextUnavailable(context);
+}
+
+// GSSDP's "message-received" is the only place a message's source is known (gssdp-client.c, marked internal there): this
+// handler is connected before GSSDP's resource browser, so it runs first for every SSDP message the interface hears
+void onMessage(GSSDPClient *, const char *fromIp, guint, gint type, SoupMessageHeaders *headers, gpointer data)
+{
+    auto *c = static_cast<Renderers::Private::Context *>(data);
+    c->from = QHostAddress(QString::fromLatin1(fromIp));
+    c->d->message(c, type, headers);
+}
+
+void onRequestQueued(SoupSession *, SoupMessage *msg, gpointer data)
+{
+    static_cast<Renderers::Private *>(data)->queued(msg);
+}
+
+void onBodyData(SoupMessage *msg, guint size, gpointer data)
+{
+    auto *d = static_cast<Renderers::Private *>(data);
+    Renderers::Private::Call *c = d->callOf.value(msg);
+    if (!c) {
         return;
     }
-    const QString id = usnIdentity(headers.value("usn"));
+    c->bytes += size;
+    if (c->bytes > Upnp::AnswerCap && c->why == Upnp::Failure::None) {
+        c->why = Upnp::Failure::TooLarge;
+        c->whyText = QStringLiteral("the answer passed %1 KiB and was not read further").arg(Upnp::AnswerCap / 1024);
+        g_cancellable_cancel(c->cancel);
+    }
+}
+
+void cleanupFetch(Renderers::Private::Fetch *f)
+{
+    if (f->in) {
+        g_object_unref(f->in);
+    }
+    if (f->msg) {
+        g_object_unref(f->msg);
+    }
+    g_object_unref(f->cancel);
+    g_object_unref(f->contextRef);
+    delete f;
+}
+
+void onFetchRead(GObject *source, GAsyncResult *res, gpointer data);
+
+void readMore(Renderers::Private::Fetch *f)
+{
+    g_input_stream_read_bytes_async(f->in, 16384, G_PRIORITY_DEFAULT, f->cancel, onFetchRead, f);
+}
+
+void onFetchRead(GObject *source, GAsyncResult *res, gpointer data)
+{
+    auto *f = static_cast<Renderers::Private::Fetch *>(data);
+    GError *error = nullptr;
+    GBytes *bytes = g_input_stream_read_bytes_finish(G_INPUT_STREAM(source), res, &error);
+    if (f->dead) {
+        g_clear_error(&error);
+        if (bytes) {
+            g_bytes_unref(bytes);
+        }
+        cleanupFetch(f);
+        return;
+    }
+    if (!bytes) {
+        const QString what = text(error ? error->message : nullptr);
+        g_clear_error(&error);
+        f->d->fetchEnded(f, f->why != Upnp::Failure::None ? f->why : Upnp::Failure::Unreachable, what);
+        return;
+    }
+    gsize size = 0;
+    const void *p = g_bytes_get_data(bytes, &size);
+    if (size == 0) {
+        g_bytes_unref(bytes);
+        f->d->described(f);
+        return;
+    }
+    f->body.append(static_cast<const char *>(p), qsizetype(size));
+    g_bytes_unref(bytes);
+    if (f->body.size() > Upnp::DescriptionCap) {
+        f->d->fetchEnded(f, Upnp::Failure::TooLarge, QStringLiteral("the description passed %1 KiB and was not read further").arg(Upnp::DescriptionCap / 1024));
+        return;
+    }
+    readMore(f);
+}
+
+void onFetchSent(GObject *source, GAsyncResult *res, gpointer data)
+{
+    auto *f = static_cast<Renderers::Private::Fetch *>(data);
+    GError *error = nullptr;
+    GInputStream *in = soup_session_send_finish(SOUP_SESSION(source), res, &error);
+    if (f->dead) {
+        g_clear_error(&error);
+        if (in) {
+            g_object_unref(in);
+        }
+        cleanupFetch(f);
+        return;
+    }
+    if (!in) {
+        const QString what = text(error ? error->message : nullptr);
+        g_clear_error(&error);
+        f->d->fetchEnded(f, f->why != Upnp::Failure::None ? f->why : Upnp::Failure::Unreachable, what);
+        return;
+    }
+    f->in = in;
+    const guint status = soup_message_get_status(f->msg);
+    if (SOUP_STATUS_IS_REDIRECTION(status)) {
+        const QString to = text(soup_message_headers_get_one(soup_message_get_response_headers(f->msg), "Location"));
+        f->d->fetchEnded(f, Upnp::Failure::Redirect, QStringLiteral("it answered HTTP %1 with a redirect to %2, which is not followed").arg(status).arg(to));
+        return;
+    }
+    if (status != SOUP_STATUS_OK) {
+        f->d->fetchEnded(f, Upnp::Failure::Http, QStringLiteral("it answered HTTP %1 %2").arg(status).arg(text(soup_message_get_reason_phrase(f->msg))));
+        return;
+    }
+    readMore(f);
+}
+
+void onActionDone(GObject *source, GAsyncResult *res, gpointer data)
+{
+    auto *c = static_cast<Renderers::Private::Call *>(data);
+    GError *error = nullptr;
+    GUPnPServiceProxyAction *action = gupnp_service_proxy_call_action_finish(GUPNP_SERVICE_PROXY(source), res, &error);
+    if (c->dead) {
+        g_clear_error(&error);
+        g_object_unref(c->cancel);
+        delete c;
+        return;
+    }
+    c->d->callEnded(c, action, error);
+    g_clear_error(&error);
+}
+} // namespace
+
+Renderers::Private::~Private()
+{
+    for (Call *c : std::as_const(calls)) {
+        c->dead = true;
+        c->timer.stop();
+        g_cancellable_cancel(c->cancel);
+        for (SoupMessage *m : std::as_const(c->msgs)) {
+            g_signal_handlers_disconnect_by_data(m, this);
+        }
+    }
+    for (Fetch *f : std::as_const(fetches)) {
+        f->dead = true;
+        f->timer.stop();
+        g_cancellable_cancel(f->cancel);
+    }
+    for (auto &c : contexts) {
+        g_signal_handler_disconnect(c->context, c->message);
+        g_signal_handler_disconnect(gupnp_context_get_session(c->context), c->queued);
+        gssdp_resource_browser_set_active(c->browser, FALSE);
+        g_object_unref(c->browser);
+        g_object_unref(c->context);
+    }
+    if (manager) {
+        g_signal_handler_disconnect(manager, availableId);
+        g_signal_handler_disconnect(manager, unavailableId);
+        g_object_unref(manager);
+    }
+}
+
+void Renderers::Private::note(const QString &key, const QString &line)
+{
+    // a refusal is said once (a thousand forged announcements give one line each at most 256 times, then one more)
+    if (noted.contains(key)) {
+        return;
+    }
+    if (noted.size() == 256) {
+        noted.insert(key);
+        qCWarning(THROW) << "SSDP: further refusals are not logged";
+        return;
+    }
+    if (noted.size() > 256) {
+        return;
+    }
+    noted.insert(key);
+    qCWarning(THROW).noquote() << line;
+}
+
+void Renderers::Private::contextAvailable(GUPnPContext *context)
+{
+    GSSDPClient *client = GSSDP_CLIENT(context);
+    const QString iface = text(gssdp_client_get_interface(client));
+    const QString host = text(gssdp_client_get_host_ip(client));
+    if (QHostAddress(host).isLoopback()) {
+        // GUPnP's Linux context manager offers the loopback interface too (gupnp-linux-context-manager.c, INTERFACE_IS_VALID)
+        qCDebug(THROW) << "SSDP: not searching on" << iface << host;
+        return;
+    }
+    auto c = std::make_unique<Context>();
+    c->d = this;
+    c->context = GUPNP_CONTEXT(g_object_ref(context));
+    c->iface = iface;
+    c->host = host;
+    // before the browser, so it runs first (GSSDP's browser connects its own handler when it is made)
+    c->message = g_signal_connect(client, "message-received", G_CALLBACK(onMessage), c.get());
+    c->queued = g_signal_connect(gupnp_context_get_session(context), "request-queued", G_CALLBACK(onRequestQueued), this);
+    c->browser = gssdp_resource_browser_new(client, Upnp::MediaRenderer);
+    gssdp_resource_browser_set_active(c->browser, TRUE);
+    qCInfo(THROW) << "SSDP: searching for media renderers on" << iface << "(" << host << ")";
+    contexts.push_back(std::move(c));
+    if (contexts.size() == 1) {
+        Q_EMIT q->networkChanged(true);
+    }
+}
+
+void Renderers::Private::contextUnavailable(GUPnPContext *context)
+{
+    auto it = std::find_if(contexts.begin(), contexts.end(), [context](const auto &c) {
+        return c->context == context;
+    });
+    if (it == contexts.end()) {
+        return;
+    }
+    Context *c = it->get();
+    qCInfo(THROW) << "SSDP: the interface" << c->iface << "(" << c->host << ") went down";
+    // what was found on it is reached through it only
+    const QStringList ids = sets.keys();
+    for (const QString &id : ids) {
+        if (sets.value(id)->context == c) {
+            removeSet(id, QStringLiteral("network-down"), QStringLiteral("the network it was found on went down"));
+        }
+    }
+    for (auto ci = completing.begin(); ci != completing.end();) {
+        if ((*ci)->context == c) {
+            (*ci)->context = nullptr;
+        }
+        ++ci;
+    }
+    for (Call *call : std::as_const(calls)) {
+        if (call->set && call->set->context == c && call->why == Upnp::Failure::None) {
+            call->why = Upnp::Failure::Unreachable;
+            call->whyText = QStringLiteral("the network went down");
+            g_cancellable_cancel(call->cancel);
+        }
+    }
+    for (Fetch *f : std::as_const(fetches)) {
+        if (f->context == c && f->why == Upnp::Failure::None) {
+            f->why = Upnp::Failure::Unreachable;
+            g_cancellable_cancel(f->cancel);
+        }
+    }
+    g_signal_handler_disconnect(c->context, c->message);
+    gssdp_resource_browser_set_active(c->browser, FALSE);
+    g_object_unref(c->browser);
+    // the session's bounds stay connected while a cancelled call of it ends; they go with the context's last reference
+    g_signal_handler_disconnect(gupnp_context_get_session(c->context), c->queued);
+    g_object_unref(c->context);
+    contexts.erase(it);
+    if (contexts.empty()) {
+        qCWarning(THROW) << "SSDP: no network interface is up; searching starts when one comes up";
+        Q_EMIT q->networkChanged(false);
+    }
+}
+
+void Renderers::Private::message(Context *c, int type, SoupMessageHeaders *headers)
+{
+    // type: GSSDP's _GSSDPMessageType (gssdp-client-private.h): 0 a search, 1 an answer to a search, 2 an announcement
+    if (type != 1 && type != 2) {
+        return;
+    }
+    const QByteArray target = header(headers, type == 1 ? "ST" : "NT");
+    if (!target.startsWith("urn:schemas-upnp-org:device:MediaRenderer:")) {
+        return;
+    }
+    const QByteArray usn = header(headers, "USN");
+    const QString id = usnIdentity(usn);
     if (id.isEmpty()) {
         return;
     }
-    if (!searchAnswer && headers.value("nts") == "ssdp:byebye") {
-        if (m_devices.remove(id)) {
-            m_expires.remove(id);
-            qCInfo(THROW) << "SSDP: renderer" << id << "said goodbye";
-            Q_EMIT deviceRemoved(id);
-        }
-        return;
+    // GSSDP's browser keeps every announcement it hears, without a bound (gssdp-resource-browser.c, resource_available): past
+    // MaxUsnsBeforeClearing distinct ones on an interface, its cache is emptied and its search starts again
+    c->usns.insert(usn);
+    if (c->usns.size() > Upnp::MaxUsnsBeforeClearing) {
+        c->usns.clear();
+        qCWarning(THROW) << "SSDP: more than" << Upnp::MaxUsnsBeforeClearing << "renderers were announced on" << c->iface
+                         << "; GSSDP's list of them is emptied";
+        GSSDPResourceBrowser *browser = c->browser;
+        g_object_ref(browser);
+        QTimer::singleShot(0, q, [browser] {
+            gssdp_resource_browser_set_active(browser, FALSE);
+            gssdp_resource_browser_set_active(browser, TRUE);
+            g_object_unref(browser);
+        });
     }
-    const int maxAge = maxAgeOf(headers.value("cache-control"));
-    if (m_devices.contains(id)) {
-        m_expires.insert(id, QDateTime::currentMSecsSinceEpoch() + qint64(maxAge) * 1000);
-        return;
-    }
-    const QUrl location(QString::fromUtf8(headers.value("location")));
-    // an answer cannot send the daemon to another computer: the description is read only from the address that answered
-    if (!location.isValid() || location.scheme() != QLatin1String("http")
-        || !QHostAddress(location.host()).isEqual(from, QHostAddress::ConvertV4MappedToIPv4)) {
-        qCWarning(THROW) << "SSDP: ignored a renderer whose description" << location << "is not on the address that answered," << from;
-        return;
-    }
-    fetchDescription(id, from, location, maxAge);
-}
-
-void Renderers::fetchDescription(const QString &usnId, const QHostAddress &from, const QUrl &location, int maxAge)
-{
-    if (m_pending.value(usnId)) {
-        return;
-    }
-    m_pending.insert(usnId, true);
-    QNetworkRequest request(location);
-    request.setTransferTimeout(5000);
-    QNetworkReply *reply = m_network.get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, usnId, from, location, maxAge] {
-        reply->deleteLater();
-        m_pending.remove(usnId);
-        if (reply->error() != QNetworkReply::NoError) {
-            qCWarning(THROW) << "SSDP: the description of" << usnId << "could not be read:" << reply->errorString();
-            return;
-        }
-        Device d;
-        d.dlna = true;
-        d.address = from;
-        d.location = location.toString();
-        d.port = quint16(location.port(80));
-        d.host = location.host();
-        QUrl base = location;
-        bool rendererDevice = false;
-        QString udn;
-        QXmlStreamReader xml(reply->readAll());
-        QString serviceType;
-        QString controlUrl;
-        QHash<QString, QString> controls;
-        int deviceDepth = 0;
-        while (!xml.atEnd()) {
-            xml.readNext();
-            if (xml.isStartElement()) {
-                const auto name = xml.name();
-                if (name == QLatin1String("device")) {
-                    ++deviceDepth;
-                } else if (name == QLatin1String("URLBase")) {
-                    base = QUrl(xml.readElementText().trimmed());
-                } else if (deviceDepth == 1 && name == QLatin1String("deviceType")) {
-                    rendererDevice = xml.readElementText().trimmed().startsWith(QLatin1String("urn:schemas-upnp-org:device:MediaRenderer:"));
-                } else if (deviceDepth == 1 && name == QLatin1String("friendlyName")) {
-                    d.name = xml.readElementText().trimmed();
-                } else if (deviceDepth == 1 && name == QLatin1String("manufacturer")) {
-                    d.manufacturer = xml.readElementText().trimmed();
-                } else if (deviceDepth == 1 && name == QLatin1String("modelName")) {
-                    d.model = xml.readElementText().trimmed();
-                } else if (deviceDepth == 1 && name == QLatin1String("UDN")) {
-                    udn = xml.readElementText().trimmed();
-                } else if (name == QLatin1String("service")) {
-                    serviceType.clear();
-                    controlUrl.clear();
-                } else if (name == QLatin1String("serviceType")) {
-                    serviceType = xml.readElementText().trimmed();
-                } else if (name == QLatin1String("controlURL")) {
-                    controlUrl = xml.readElementText().trimmed();
-                }
-            } else if (xml.isEndElement()) {
-                if (xml.name() == QLatin1String("device")) {
-                    --deviceDepth;
-                } else if (xml.name() == QLatin1String("service") && !serviceType.isEmpty() && !controlUrl.isEmpty()) {
-                    controls.insert(serviceType.section(QLatin1Char(':'), 0, -2), base.resolved(QUrl(controlUrl)).toString());
-                }
+    const QHostAddress from = c->from;
+    const QByteArray nts = header(headers, "NTS");
+    const auto known = sets.constFind(id);
+    if (type == 2 && nts == "ssdp:byebye") {
+        if (known != sets.constEnd()) {
+            if (from.isEqual((*known)->device.address, QHostAddress::ConvertV4MappedToIPv4)) {
+                removeSet(id, QStringLiteral("byebye"), QStringLiteral("it said goodbye on the network"));
+            } else {
+                note(QStringLiteral("bye:") + id + from.toString(),
+                     QStringLiteral("SSDP: ignored a goodbye for %1 sent from %2, not its address %3")
+                         .arg((*known)->device.name, from.toString(), (*known)->device.address.toString()));
             }
         }
-        if (xml.hasError()) {
-            qCWarning(THROW) << "SSDP: the description of" << usnId << "is not well-formed XML:" << xml.errorString();
+        return;
+    }
+    if (type == 2 && nts != "ssdp:alive" && nts != "ssdp:update") {
+        return;
+    }
+    const int maxAge = maxAgeOf(header(headers, "CACHE-CONTROL"));
+    if (known != sets.constEnd()) {
+        // a set's announcement keeps it listed only when it comes from the set's own address
+        if (from.isEqual((*known)->device.address, QHostAddress::ConvertV4MappedToIPv4)) {
+            (*known)->expires = QDateTime::currentMSecsSinceEpoch() + qint64(maxAge) * 1000;
+        } else {
+            note(QStringLiteral("alive:") + id + from.toString(),
+                 QStringLiteral("SSDP: ignored an announcement of %1 sent from %2, not its address %3")
+                     .arg((*known)->device.name, from.toString(), (*known)->device.address.toString()));
+        }
+        return;
+    }
+    if (fetches.contains(id) || completing.contains(id)) {
+        return;
+    }
+    if (sets.size() + fetches.size() + completing.size() >= Upnp::MaxSets) {
+        note(QStringLiteral("full:") + id, QStringLiteral("SSDP: %1 at %2 is not read: %3 televisions are listed or being read").arg(id, from.toString()).arg(Upnp::MaxSets));
+        return;
+    }
+    const QString locationText = QString::fromUtf8(header(headers, "LOCATION"));
+    const QUrl location(locationText);
+    // an answer cannot send the daemon to another computer: the description is read only from the address that answered
+    if (!onAddress(location, from)) {
+        note(QStringLiteral("location:") + id + from.toString(),
+             QStringLiteral("SSDP: ignored the renderer %1: its description %2 is not on the address that answered, %3").arg(id, locationText, from.toString()));
+        return;
+    }
+    fetch(c, id, from, location, maxAge);
+}
+
+void Renderers::Private::fetch(Context *c, const QString &id, const QHostAddress &from, const QUrl &location, int maxAge)
+{
+    SoupMessage *msg = soup_message_new("GET", location.toEncoded().constData());
+    if (!msg) {
+        return;
+    }
+    // no redirect is followed: a description comes from the address that answered, or not at all
+    soup_message_add_flags(msg, SOUP_MESSAGE_NO_REDIRECT);
+    auto *f = new Fetch;
+    f->d = this;
+    f->id = id;
+    f->from = from;
+    f->location = location.toString();
+    f->context = c;
+    f->contextRef = GUPNP_CONTEXT(g_object_ref(c->context));
+    f->maxAge = maxAge;
+    f->cancel = g_cancellable_new();
+    f->msg = msg;
+    f->timer.setSingleShot(true);
+    // the whole description within the total time, not only the gaps between its bytes
+    QObject::connect(&f->timer, &QTimer::timeout, [f] {
+        if (f->why == Upnp::Failure::None) {
+            f->why = Upnp::Failure::NoAnswer;
+        }
+        g_cancellable_cancel(f->cancel);
+    });
+    fetches.insert(id, f);
+    fetchOf.insert(msg, f);
+    f->timer.start(Upnp::TotalTimeMs);
+    soup_session_send_async(gupnp_context_get_session(c->context), msg, G_PRIORITY_DEFAULT, f->cancel, onFetchSent, f);
+}
+
+void Renderers::Private::fetchEnded(Fetch *f, Upnp::Failure why, const QString &what)
+{
+    f->timer.stop();
+    QString words = what;
+    if (why == Upnp::Failure::NoAnswer) {
+        words = QStringLiteral("it was not read whole within %1 seconds").arg(Upnp::TotalTimeMs / 1000);
+    }
+    if (why != Upnp::Failure::None) {
+        note(QStringLiteral("fetch:") + f->id + f->from.toString() + words,
+             QStringLiteral("SSDP: the description of %1 at %2 was not read: %3").arg(f->id, f->from.toString(), words));
+    }
+    fetches.remove(f->id);
+    fetchOf.remove(f->msg);
+    cleanupFetch(f);
+}
+
+void Renderers::Private::described(Fetch *f)
+{
+    f->timer.stop();
+    const QString id = f->id;
+    const QHostAddress from = f->from;
+    auto refuse = [this, f](const QString &why) {
+        fetchEnded(f, Upnp::Failure::Malformed, why);
+    };
+    // no external entity or DTD is fetched (XML_PARSE_NONET, no DTDLOAD), and no recovery: a description that is not
+    // well-formed is not listed
+    xmlDoc *doc = xmlReadMemory(f->body.constData(), int(f->body.size()), f->location.toUtf8().constData(), nullptr,
+                                XML_PARSE_NONET | XML_PARSE_NOERROR | XML_PARSE_NOWARNING);
+    if (!doc) {
+        refuse(QStringLiteral("it is not well-formed XML"));
+        return;
+    }
+    xmlNode *root = xmlDocGetRootElement(doc);
+    xmlNode *deviceNode = child(root, "device");
+    if (!deviceNode) {
+        xmlFreeDoc(doc);
+        refuse(QStringLiteral("it has no device element"));
+        return;
+    }
+    const QString urlBaseText = content(child(root, "URLBase"));
+    const QUrl base = urlBaseText.isEmpty() ? QUrl(f->location) : QUrl(urlBaseText);
+    if (!urlBaseText.isEmpty() && !onAddress(base, from)) {
+        xmlFreeDoc(doc);
+        refuse(QStringLiteral("its URLBase %1 is not on the address that answered").arg(urlBaseText));
+        return;
+    }
+    const QString deviceType = content(child(deviceNode, "deviceType"));
+    const QString udn = content(child(deviceNode, "UDN"));
+    const QString udnId = udn.startsWith(QLatin1String("uuid:")) ? udn.mid(5) : udn;
+    // the identity the device announces is the one its description gives (kcm-ums's controller checks the same)
+    if (udnId != id) {
+        xmlFreeDoc(doc);
+        refuse(QStringLiteral("its UDN %1 is not the USN it announced").arg(udn));
+        return;
+    }
+    if (!deviceType.startsWith(QLatin1String("urn:schemas-upnp-org:device:MediaRenderer:"))) {
+        xmlFreeDoc(doc);
+        refuse(QStringLiteral("it is a %1, not a media renderer").arg(deviceType));
+        return;
+    }
+    Device d;
+    d.dlna = true;
+    d.id = id;
+    d.address = from;
+    d.location = f->location;
+    d.port = quint16(QUrl(f->location).port(80));
+    d.host = QUrl(f->location).host();
+    d.name = content(child(deviceNode, "friendlyName"));
+    d.manufacturer = content(child(deviceNode, "manufacturer"));
+    d.model = content(child(deviceNode, "modelName"));
+    if (d.name.isEmpty()) {
+        d.name = d.model.isEmpty() ? id : d.model;
+    }
+
+    GUri *uri = g_uri_parse(base.toEncoded().constData(), G_URI_FLAGS_NONE, nullptr);
+    GUPnPXMLDoc *xml = gupnp_xml_doc_new(doc); // takes the document
+    auto set = std::make_shared<Set>();
+    set->context = f->context;
+    // GUPnP's own device proxy over the description read here (the public construct properties its resource factory sets)
+    set->proxy = GUPNP_DEVICE_PROXY(g_object_new(GUPNP_TYPE_DEVICE_PROXY, "resource-factory", gupnp_resource_factory_get_default(), "context",
+                                                 f->contextRef, "location", f->location.toUtf8().constData(), "udn", udn.toUtf8().constData(),
+                                                 "url-base", uri, "document", xml, "element", deviceNode, nullptr));
+    g_object_unref(xml);
+    if (uri) {
+        g_uri_unref(uri);
+    }
+    for (int s = 0; s < 3; ++s) {
+        const auto service = Service(s);
+        GUPnPServiceInfo *info = gupnp_device_info_get_service(GUPNP_DEVICE_INFO(set->proxy), serviceType(service));
+        if (!info) {
+            continue;
+        }
+        char *control = gupnp_service_info_get_control_url(info);
+        const QUrl url(text(control));
+        g_free(control);
+        // every control URL on the address that answered: a set cannot send this computer's requests to another one
+        if (!onAddress(url, from)) {
+            g_object_unref(info);
+            refuse(QStringLiteral("%1 (%2): its %3 control URL %4 is not on the address that answered").arg(d.name, id, serviceWord(service), url.toString()));
             return;
         }
-        // the identity the device announces is the one its description gives (kcm-ums's controller checks the same)
-        const QString udnId = udn.startsWith(QLatin1String("uuid:")) ? udn.mid(5) : udn;
-        if (udnId != usnId) {
-            qCWarning(THROW) << "SSDP: ignored a renderer whose USN" << usnId << "is not its description's UDN" << udn;
-            return;
+        set->services[s] = GUPNP_SERVICE_PROXY(info);
+        (service == Service::AVTransport ? d.avTransport : service == Service::RenderingControl ? d.renderingControl : d.connectionManager) = url.toString();
+    }
+    if (!set->services[int(Service::AVTransport)] || !set->services[int(Service::ConnectionManager)]) {
+        refuse(QStringLiteral("%1 has no AVTransport or ConnectionManager service").arg(d.name));
+        return;
+    }
+    set->device = d;
+    const int maxAge = f->maxAge;
+    fetches.remove(id);
+    fetchOf.remove(f->msg);
+    cleanupFetch(f);
+    completing.insert(id, set);
+    list(set, maxAge);
+}
+
+void Renderers::Private::list(const std::shared_ptr<Set> &set, int maxAge)
+{
+    // what it plays: ConnectionManager:1 2.4.1, the Sink list (2.2.2); http-get entries and "*" (2.5.2), the first
+    // MaxSinkEntries entries only
+    callSet(set, Service::ConnectionManager, QStringLiteral("GetProtocolInfo"), {}, {QStringLiteral("Source"), QStringLiteral("Sink")}, q,
+            [this, set, maxAge](const Upnp::Answer &a) {
+        Device &d = set->device;
+        if (a.ok) {
+            const QStringList entries = a.values.value(QStringLiteral("Sink")).split(QLatin1Char(','), Qt::SkipEmptyParts);
+            const int read = int(qMin<qsizetype>(entries.size(), Upnp::MaxSinkEntries));
+            for (int i = 0; i < read; ++i) {
+                const QString entry = entries.at(i).trimmed();
+                const QString protocol = entry.section(QLatin1Char(':'), 0, 0);
+                if (protocol == QLatin1String("http-get") || protocol == QLatin1String("*")) {
+                    d.sink << entry;
+                }
+            }
+            if (entries.size() > Upnp::MaxSinkEntries) {
+                qCWarning(THROW) << "SSDP:" << d.name << "lists" << entries.size() << "formats; the first" << Upnp::MaxSinkEntries << "are read";
+            }
+        } else {
+            d.sinkError = a.failure == Upnp::Failure::Fault ? QStringLiteral("%1 (UPnP error %2)").arg(a.error).arg(a.errorCode) : a.error;
         }
-        const QString prefix = QStringLiteral("urn:schemas-upnp-org:service:");
-        d.avTransport = controls.value(prefix + QLatin1String("AVTransport"));
-        d.renderingControl = controls.value(prefix + QLatin1String("RenderingControl"));
-        d.connectionManager = controls.value(prefix + QLatin1String("ConnectionManager"));
-        if (!rendererDevice || d.avTransport.isEmpty() || d.connectionManager.isEmpty()) {
-            qCWarning(THROW) << "SSDP:" << d.name << "is not listed: it has no AVTransport or ConnectionManager service";
-            return;
+        completing.remove(d.id);
+        if (!set->context) {
+            return; // its network went down meanwhile
         }
-        d.id = udnId;
-        if (d.name.isEmpty()) {
-            d.name = d.model.isEmpty() ? udnId : d.model;
-        }
-        // what it plays: ConnectionManager:1 2.4.1, the Sink list (2.2.2), http-get entries only (2.5.2, Table 10)
-        Upnp::soap(&m_network, d.connectionManager, QString::fromLatin1(Upnp::ConnectionManager), QStringLiteral("GetProtocolInfo"), {}, this,
-                   [this, d, maxAge](const Upnp::Answer &a) mutable {
-                       if (a.ok) {
-                           for (const QString &entry : a.values.value(QStringLiteral("Sink")).split(QLatin1Char(','), Qt::SkipEmptyParts)) {
-                               if (entry.trimmed().startsWith(QLatin1String("http-get:"))) {
-                                   d.sink << entry.trimmed();
-                               }
-                           }
-                       } else {
-                           d.sinkError = a.errorCode ? QStringLiteral("%1 (UPnP error %2)").arg(a.error).arg(a.errorCode) : a.error;
-                       }
-                       const bool known = m_devices.contains(d.id);
-                       m_devices.insert(d.id, d);
-                       m_expires.insert(d.id, QDateTime::currentMSecsSinceEpoch() + qint64(maxAge) * 1000);
-                       if (!known) {
-                           qCInfo(THROW) << "SSDP: found the renderer" << d.name << "(" << d.manufacturer << d.model << ") at" << d.address.toString()
-                                         << "with" << d.sink.size() << "http-get formats" << (d.sinkError.isEmpty() ? QString() : d.sinkError);
-                           Q_EMIT deviceAdded(d);
-                       }
-                   });
+        set->expires = QDateTime::currentMSecsSinceEpoch() + qint64(maxAge) * 1000;
+        sets.insert(d.id, set);
+        qCInfo(THROW) << "SSDP: found the renderer" << d.name << "(" << d.manufacturer << d.model << ") at" << d.address.toString() << "with"
+                      << d.sink.size() << "http-get formats" << (d.sinkError.isEmpty() ? QString() : d.sinkError);
+        Q_EMIT q->deviceAdded(d);
     });
 }
 
-void Renderers::expire()
+void Renderers::Private::removeSet(const QString &id, const QString &code, const QString &why)
+{
+    const auto set = sets.take(id);
+    if (!set) {
+        return;
+    }
+    qCInfo(THROW) << "SSDP: renderer" << set->device.name << "(" << id << ") is no longer listed:" << why;
+    Q_EMIT q->deviceRemoved(id, code);
+}
+
+void Renderers::Private::expire()
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    for (auto it = m_expires.begin(); it != m_expires.end();) {
-        if (it.value() < now) {
-            const QString id = it.key();
-            it = m_expires.erase(it);
-            m_devices.remove(id);
-            qCInfo(THROW) << "SSDP: renderer" << id << "was not announced again in time";
-            Q_EMIT deviceRemoved(id);
-        } else {
-            ++it;
+    const QStringList ids = sets.keys();
+    for (const QString &id : ids) {
+        const auto set = sets.value(id);
+        if (set->expires >= now) {
+            continue;
+        }
+        if (set->held) {
+            // a set in a Throw stays: the Throw's polls tell whether it answers
+            if (!set->heldNoted) {
+                set->heldNoted = true;
+                qCInfo(THROW) << "SSDP:" << set->device.name << "was not announced again in time; kept while it is thrown to";
+            }
+            continue;
+        }
+        removeSet(id, QStringLiteral("expired"), QStringLiteral("it was not announced again in time"));
+    }
+}
+
+void Renderers::Private::callSet(const std::shared_ptr<Set> &set, Service service, const QString &action,
+                                 const QList<QPair<QString, QString>> &arguments, const QStringList &outs, QObject *context, Upnp::Reply reply)
+{
+    GUPnPServiceProxy *proxy = set->services[int(service)];
+    if (!proxy) {
+        Upnp::Answer a;
+        a.failure = Upnp::Failure::NoService;
+        a.error = QStringLiteral("it has no %1 service").arg(serviceWord(service));
+        QTimer::singleShot(0, context, [reply, a] {
+            reply(a);
+        });
+        return;
+    }
+    auto *c = new Call;
+    c->d = this;
+    c->set = set;
+    c->context = context;
+    c->reply = std::move(reply);
+    c->outs = outs;
+    c->action = action;
+    c->host = set->device.address;
+    c->cancel = g_cancellable_new();
+    c->timer.setSingleShot(true);
+    QObject::connect(&c->timer, &QTimer::timeout, [c] {
+        if (c->why == Upnp::Failure::None) {
+            c->why = Upnp::Failure::NoAnswer;
+            c->whyText = QStringLiteral("no whole answer within %1 seconds").arg(Upnp::TotalTimeMs / 1000);
+        }
+        g_cancellable_cancel(c->cancel);
+    });
+    GList *names = nullptr;
+    GList *values = nullptr;
+    for (const auto &[name, value] : arguments) {
+        names = g_list_append(names, g_strdup(name.toUtf8().constData()));
+        auto *v = g_new0(GValue, 1);
+        g_value_init(v, G_TYPE_STRING);
+        g_value_set_string(v, value.toUtf8().constData());
+        values = g_list_append(values, v);
+    }
+    GUPnPServiceProxyAction *a = gupnp_service_proxy_action_new_from_list(action.toUtf8().constData(), names, values);
+    g_list_free_full(names, g_free);
+    for (GList *l = values; l; l = l->next) {
+        g_value_unset(static_cast<GValue *>(l->data));
+        g_free(l->data);
+    }
+    g_list_free(values);
+    calls.insert(c);
+    c->timer.start(Upnp::TotalTimeMs);
+    // the message GUPnP queues inside this call is this call's (queued())
+    armed = c;
+    gupnp_service_proxy_call_action_async(proxy, a, c->cancel, onActionDone, c);
+    armed = nullptr;
+    gupnp_service_proxy_action_unref(a);
+}
+
+void Renderers::Private::queued(SoupMessage *msg)
+{
+    // every request of a GUPnP context's session: no redirect is followed (libsoup's session follows them by default)
+    soup_message_add_flags(msg, SOUP_MESSAGE_NO_REDIRECT);
+    if (fetchOf.contains(msg)) {
+        return;
+    }
+    Call *c = armed;
+    if (!c) {
+        // GUPnP's own retry with M-POST after a 405 (gupnp-service-proxy.c, action_task_got_response): the same call
+        GUri *uri = soup_message_get_uri(msg);
+        for (Call *call : std::as_const(calls)) {
+            SoupMessage *last = call->msgs.isEmpty() ? nullptr : call->msgs.constLast();
+            if (last && soup_message_get_status(last) == SOUP_STATUS_METHOD_NOT_ALLOWED && soup_uri_equal(soup_message_get_uri(last), uri)) {
+                c = call;
+                callOf.remove(last);
+                break;
+            }
         }
     }
+    if (!c) {
+        qCWarning(THROW) << "UPnP: a request this daemon did not make was queued:" << soup_message_get_method(msg);
+        return;
+    }
+    c->msgs.append(msg);
+    callOf.insert(msg, c);
+    g_signal_connect(msg, "got-body-data", G_CALLBACK(onBodyData), this);
+    // the control URL was checked when the set was read; a request that would leave the set's address is not sent
+    const QString host = text(g_uri_get_host(soup_message_get_uri(msg)));
+    if (!sameHost(host, c->host) && c->why == Upnp::Failure::None) {
+        c->why = Upnp::Failure::Foreign;
+        c->whyText = QStringLiteral("the request would go to %1, not to the set's address %2").arg(host, c->host.toString());
+        g_cancellable_cancel(c->cancel);
+    }
+}
+
+void Renderers::Private::callEnded(Call *c, GUPnPServiceProxyAction *action, GError *error)
+{
+    c->timer.stop();
+    Upnp::Answer a;
+    SoupMessage *last = c->msgs.isEmpty() ? nullptr : c->msgs.constLast();
+    if (c->why != Upnp::Failure::None) {
+        a.failure = c->why;
+        a.error = c->whyText;
+    } else if (error && error->domain == GUPNP_CONTROL_ERROR) {
+        // the set's own fault: UPnP errorCode and errorDescription (gupnp-service-proxy-action.c, check_response)
+        a.failure = Upnp::Failure::Fault;
+        a.errorCode = error->code;
+        a.error = text(error->message);
+    } else if (error && error->domain == GUPNP_SERVER_ERROR) {
+        const guint status = last ? soup_message_get_status(last) : 0;
+        a.errorCode = int(status);
+        if (SOUP_STATUS_IS_REDIRECTION(status)) {
+            a.failure = Upnp::Failure::Redirect;
+            a.error = QStringLiteral("it answered HTTP %1 with a redirect to %2, which is not followed")
+                          .arg(status)
+                          .arg(text(soup_message_headers_get_one(soup_message_get_response_headers(last), "Location")));
+        } else if (status != SOUP_STATUS_OK && status != SOUP_STATUS_INTERNAL_SERVER_ERROR) {
+            a.failure = Upnp::Failure::Http;
+            a.error = QStringLiteral("it answered HTTP %1 %2").arg(status).arg(text(soup_message_get_reason_phrase(last)));
+        } else {
+            a.failure = Upnp::Failure::Malformed;
+            a.error = QStringLiteral("its answer is not a SOAP answer (%1)").arg(text(error->message));
+        }
+    } else if (error) {
+        a.failure = Upnp::Failure::Unreachable;
+        a.error = text(error->message);
+    } else if (action) {
+        GList *names = nullptr;
+        GList *types = nullptr;
+        for (const QString &out : std::as_const(c->outs)) {
+            names = g_list_append(names, g_strdup(out.toUtf8().constData()));
+            types = g_list_append(types, GSIZE_TO_POINTER(G_TYPE_STRING));
+        }
+        GList *values = nullptr;
+        GError *resultError = nullptr;
+        if (gupnp_service_proxy_action_get_result_list(action, names, types, &values, &resultError)) {
+            a.ok = true;
+            int i = 0;
+            for (GList *l = values; l; l = l->next, ++i) {
+                auto *v = static_cast<GValue *>(l->data);
+                a.values.insert(c->outs.value(i), text(g_value_get_string(v)));
+                g_value_unset(v);
+                g_free(v);
+            }
+            g_list_free(values);
+        } else {
+            a.failure = Upnp::Failure::Malformed;
+            a.error = text(resultError ? resultError->message : nullptr);
+            g_clear_error(&resultError);
+        }
+        g_list_free_full(names, g_free);
+        g_list_free(types);
+    }
+    for (SoupMessage *m : std::as_const(c->msgs)) {
+        callOf.remove(m);
+    }
+    if (last) {
+        g_signal_handlers_disconnect_by_data(last, this);
+    }
+    calls.remove(c);
+    QPointer<QObject> context = c->context;
+    Upnp::Reply reply = std::move(c->reply);
+    g_object_unref(c->cancel);
+    delete c;
+    if (context) {
+        reply(a);
+    }
+}
+
+Renderers::Renderers(QObject *parent)
+    : QObject(parent)
+    , d(std::make_unique<Private>())
+{
+    d->q = this;
+    d->searchTimer.setInterval(Upnp::SearchEveryMs);
+    connect(&d->searchTimer, &QTimer::timeout, this, [this] {
+        // a repeat search every 120 s (row 888, continuation 2): GSSDP sends it when no search of its own runs
+        for (const auto &c : d->contexts) {
+            gssdp_resource_browser_rescan(c->browser);
+        }
+    });
+    d->expiry.setInterval(10000);
+    connect(&d->expiry, &QTimer::timeout, this, [this] {
+        d->expire();
+    });
+}
+
+Renderers::~Renderers() = default;
+
+bool Renderers::start()
+{
+    // UDA 1.0 and IPv4, as the edition's control points use (kcm-ums); port 0: a control point serves nothing
+    d->manager = gupnp_context_manager_create_full(GSSDP_UDA_VERSION_1_0, G_SOCKET_FAMILY_IPV4, 0);
+    if (!d->manager) {
+        m_error = QStringLiteral("GUPnP cannot watch the network interfaces");
+        return false;
+    }
+    d->availableId = g_signal_connect(d->manager, "context-available", G_CALLBACK(onContextAvailable), d.get());
+    d->unavailableId = g_signal_connect(d->manager, "context-unavailable", G_CALLBACK(onContextUnavailable), d.get());
+    d->searchTimer.start();
+    d->expiry.start();
+    return true;
+}
+
+bool Renderers::networkUp() const
+{
+    return !d->contexts.empty();
 }
 
 QList<Device> Renderers::devices() const
 {
-    return m_devices.values();
+    QList<Device> list;
+    for (const auto &set : std::as_const(d->sets)) {
+        list.append(set->device);
+    }
+    return list;
 }
 
 std::optional<Device> Renderers::device(const QString &id) const
 {
-    const auto it = m_devices.constFind(id);
-    if (it == m_devices.constEnd()) {
+    const auto set = d->sets.value(id);
+    if (!set) {
         return std::nullopt;
     }
-    return *it;
+    return set->device;
+}
+
+void Renderers::hold(const QString &id, bool held)
+{
+    if (const auto set = d->sets.value(id)) {
+        set->held = held;
+        set->heldNoted = false;
+    }
+}
+
+void Renderers::call(const QString &deviceId, Service service, const QString &action, const QList<QPair<QString, QString>> &arguments,
+                     const QStringList &outs, QObject *context, Upnp::Reply reply)
+{
+    const auto set = d->sets.value(deviceId);
+    if (!set) {
+        Upnp::Answer a;
+        a.failure = Upnp::Failure::NoService;
+        a.error = QStringLiteral("it is no longer listed on the network");
+        QTimer::singleShot(0, context, [reply, a] {
+            reply(a);
+        });
+        return;
+    }
+    d->callSet(set, service, action, arguments, outs, context, std::move(reply));
 }
 
 } // namespace Throw

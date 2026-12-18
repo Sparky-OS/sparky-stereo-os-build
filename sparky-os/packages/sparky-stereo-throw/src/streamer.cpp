@@ -333,7 +333,7 @@ bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const
         // frame again at the mode's rate while no new one comes, as GNOME Network Displays' intervideosrc does.
         m_encoder->setConstantFramerate(true);
         // the frame packing SEI of the network screen's 3D format, written by the encoder while it encodes (row 888)
-        m_encoder->setFramePacking(m_framePacking, m_framePackingRightFirst);
+        m_encoder->setFramePacking(m_framePacking);
         connect(m_encoder.get(), &PipeWireBaseEncodedStream::encoderOpened, this, [this](const QString &name) {
             m_encoderName = name;
             Q_EMIT encoderOpened(name);
@@ -493,12 +493,11 @@ void Streamer::encodeAudio()
     av_packet_free(&pkt);
 }
 
-void Streamer::setFramePacking(PipeWireBaseEncodedStream::FramePacking packing, bool rightFirst)
+void Streamer::setFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing)
 {
     m_framePacking = packing;
-    m_framePackingRightFirst = rightFirst;
     if (m_encoder) {
-        m_encoder->setFramePacking(packing, rightFirst);
+        m_encoder->setFramePacking(packing);
     }
 }
 
@@ -628,7 +627,7 @@ void Streamer::serve(QTcpSocket *socket)
     tracks.audioCodec = m_plan.info.audioCodec;
     tracks.rate = m_plan.audioRate;
     tracks.channels = m_plan.audioChannels;
-    tracks.m2ts = m_plan.info.mime == QLatin1String("video/vnd.dlna.mpeg-tts");
+    tracks.m2ts = m_plan.info.mime.compare(QLatin1String("video/vnd.dlna.mpeg-tts"), Qt::CaseInsensitive) == 0;
     if (m_audio) {
         tracks.audioExtradata = QByteArray(reinterpret_cast<const char *>(m_audio->extradata), m_audio->extradata_size);
         tracks.audioFrameSize = m_audio->frame_size;

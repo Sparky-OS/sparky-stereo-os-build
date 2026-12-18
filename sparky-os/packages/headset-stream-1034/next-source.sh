@@ -302,11 +302,11 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         series=(r888-0001-Encoder-write-the-frame-packing-a-consumer-names-while-encoding.patch)
         ours=("${series[@]}")
         control=()
-        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream15setFramePackingENS_12FramePackingEb@Base 6.7.4-1+stereo3d21'
-                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream20canWriteFramePackingERK7QStringNS_12FramePackingEb@Base 6.7.4-1+stereo3d21'
-                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12framePackingEv@Base 6.7.4-1+stereo3d21'
-                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream22framePackingRightFirstEv@Base 6.7.4-1+stereo3d21')
-        items=('The H.264 encoders write the frame packing SEI a consumer names (setFramePacking: side by side, top and bottom, rows, columns, checkerboard, and the eye order), while they encode, from Stereo 3D side data on each frame; a change makes the next frame a key frame with the new mark; canWriteFramePacking says which encoder writes which (libx264 left eye first only, libopenh264 none); nothing changes for a consumer that names none (row 888).')
+        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream15setFramePackingERKNS_12FramePackingE@Base 6.7.4-1+stereo3d21'
+                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream20canWriteFramePackingERK7QStringRKNS_12FramePackingE@Base 6.7.4-1+stereo3d21'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12FramePacking7isValidEb@Base 6.7.4-1+stereo3d21'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12framePackingEv@Base 6.7.4-1+stereo3d21')
+        items=('The H.264 and HEVC encoders write the frame packing SEI a consumer names (setFramePacking, with the SEI'"'"'s own fields: every frame_packing_arrangement_type of H.264 Table D-9 and H.265 Table D.8, the quincunx flag, content_interpretation_type 0, 1 or 2), while they encode, from Stereo 3D side data on each frame; a change makes the next frame one key frame with the new mark (HEVC VA-API is opened again for it); canWriteFramePacking answers per value and encoder (libx264 content 1 only, libopenh264 and libx265 none); a refused frame keeps the change for the next one; nothing changes for a consumer that names none (row 888).')
         ;;
     krdp:27)
         dsc="$base/krdp_6.7.4-1+stereo3d26.dsc"

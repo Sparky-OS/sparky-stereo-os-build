@@ -56,6 +56,8 @@ struct Plan {
     Said limited; // why the device gets less than it can show (empty when it gets its best)
     // a DLNA television (row 888): MPEG-TS, the DLNA HTTP answer, UPnP AV control
     bool dlna = false;
+    QList<Said> notSaid; // what the television did not say, and what it gets for it (its page says each)
+    QStringList dlnaSounds; // the sounds the television lists that a Throw carries, best first
 };
 
 namespace Codecs

@@ -30,12 +30,14 @@ public:
 
     void start();
     void stop();
-    // the daemon's network access for UPnP AV control (a DLNA television): it outlives the session, so the Stop sent at
-    // the end still goes out
-    void setUpnpNetwork(QNetworkAccessManager *network)
+    // the daemon's televisions, for UPnP AV control (a DLNA television): they outlive the session, so the Stop sent at the
+    // end still goes out
+    void setRenderers(Renderers *renderers)
     {
-        m_upnp = network;
+        m_renderers = renderers;
     }
+    // the device left the network list ("byebye": it said goodbye; "network-down": the interface it was found on went down)
+    void gone(const QString &why);
 
     QString state() const
     {
@@ -77,8 +79,14 @@ private:
     void dlnaStart();
     void dlnaPoll();
     QString didl() const;
-    void onFramePacking(PipeWireBaseEncodedStream::FramePacking packing, bool rightFirst);
-    void checkMark();
+    // a UPnP call that did not succeed, said with its own cause; action is the call's name, refusal the sentence for a fault
+    void failCall(const QString &action, const Upnp::Answer &a, const QString &refusal);
+    // the sound is recorded as not started only when the television's own words name it
+    void soundBlamedIf(const QString &words);
+    void onFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing);
+    void onFormatUnreadable(const QString &reason);
+    // false (and the Throw ended with a sentence) when a television would get a 3D screen without its mark
+    bool checkMark(const PipeWireBaseEncodedStream::FramePacking &packing);
 
     Device m_device;
     ModelRow m_row;
@@ -102,11 +110,19 @@ private:
     QString m_state = QStringLiteral("starting");
     QString m_detail;
     QJsonObject m_media; // the last MEDIA_STATUS entry
-    QNetworkAccessManager *m_upnp = nullptr;
+    Renderers *m_renderers = nullptr;
     QTimer m_transportPoll;
     QString m_transportState; // the television's CurrentTransportState
     bool m_dlnaPlaying = false;
+    bool m_dlnaControlSent = false;
+    bool m_pollInFlight = false;
+    int m_unanswered = 0; // polls in a row the television did not answer
     std::unique_ptr<OutputFormat> m_format;
+    // the network screen, once KWin made it (a DLNA Throw starts its stream when the screen's format is read)
+    bool m_screenMade = false;
+    bool m_streamStarted = false;
+    quint64 m_serial = 0;
+    quint32 m_node = 0;
 };
 
 } // namespace Throw

@@ -118,8 +118,9 @@ public:
     {
         return QByteArrayLiteral("DLNA.ORG_OP=00;DLNA.ORG_FLAGS=8d100000000000000000000000000000");
     }
-    // the frame packing of the network screen, given to the H.264 encoder (row 888); the encoder's name once it opened
-    void setFramePacking(PipeWireBaseEncodedStream::FramePacking packing, bool rightFirst);
+    // the frame packing of the network screen, given to the encoder (row 888): set before start() it is on the first
+    // frame; the encoder's name once it opened
+    void setFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing);
     QString encoderName() const
     {
         return m_encoderName;
@@ -175,8 +176,7 @@ private:
     qint64 m_clockEpochMs = 0; // the wall clock when m_clock started
     bool m_announced = false;
     QString m_encoderName;
-    PipeWireBaseEncodedStream::FramePacking m_framePacking = PipeWireBaseEncodedStream::FramePacking::None;
-    bool m_framePackingRightFirst = false;
+    PipeWireBaseEncodedStream::FramePacking m_framePacking;
     bool m_gotVideo = false;
     qint64 m_bytesBefore = 0;
     QString m_error;

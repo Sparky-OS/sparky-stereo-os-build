@@ -1,24 +1,24 @@
 // SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 // SPDX-License-Identifier: GPL-2.0-or-later
-// DLNA televisions on the network, as UPnP media renderers announce themselves (row 888): SSDP search for
-// urn:schemas-upnp-org:device:MediaRenderer:1 on each up, multicast, non-loopback IPv4 interface and every NOTIFY heard,
-// the description (its UDN checked against the USN), ConnectionManager's GetProtocolInfo, and the SOAP actions of
-// AVTransport and RenderingControl. The rules are those of kcm-ums's controller (SSDP on each interface, the UDN checked,
-// SOAP faults shown with the device's own words) and the ideas of BigNetScreen (Tales A. Mendonça, BigCommunity;
-// GPL-3.0, read, never copied): MediaRenderer:1, devices keyed by their identity.
+// DLNA televisions on the network, as UPnP media renderers announce themselves (row 888), through Debian's GSSDP and
+// GUPnP (LGPL-2.1-or-later; Jens Georg and the GNOME project): GUPnP's context manager follows the network interfaces
+// (one GSSDP client each, interfaces that come up later included), GSSDP's resource browser searches for
+// urn:schemas-upnp-org:device:MediaRenderer:1 and hears NOTIFY, GUPnP's device and service proxies read the description
+// and make the SOAP calls of ConnectionManager, AVTransport and RenderingControl.
+// What the libraries do not hold, this class holds on top (row 888, continuation 2), each bound in Upnp:: below: the
+// description and every control URL on the address that answered, no redirect followed, a cap and a total time on every
+// body a set sends, a cap on sets and on Sink entries, and goodbyes and refreshes counted only from a set's own address.
 #pragma once
 
 #include "discovery.h"
 
 #include <QHash>
-#include <QHostAddress>
-#include <QNetworkAccessManager>
 #include <QObject>
+#include <QStringList>
 #include <QTimer>
-#include <QUdpSocket>
 #include <functional>
 #include <memory>
-#include <vector>
+#include <optional>
 
 namespace Throw
 {
@@ -28,19 +28,45 @@ namespace Upnp
 constexpr auto AVTransport = "urn:schemas-upnp-org:service:AVTransport:1";
 constexpr auto RenderingControl = "urn:schemas-upnp-org:service:RenderingControl:1";
 constexpr auto ConnectionManager = "urn:schemas-upnp-org:service:ConnectionManager:1";
+constexpr auto MediaRenderer = "urn:schemas-upnp-org:device:MediaRenderer:1";
 
-// a SOAP answer: the out arguments, or the device's fault (its UPnP errorCode and errorDescription) or a network error
+// the bounds on what a set sends (row 888, continuation 2: the numbers are the main session's)
+constexpr qsizetype DescriptionCap = 256 * 1024;
+constexpr qsizetype AnswerCap = 64 * 1024;
+constexpr int TotalTimeMs = 10000; // a whole answer, not only the gap between its bytes
+constexpr int MaxSets = 64; // known and being read
+constexpr int MaxSinkEntries = 256;
+constexpr int MaxUsnsBeforeClearing = 256; // GSSDP's own cache of announcements has no bound: cleared past this
+constexpr int SearchEveryMs = 120000;
+
+// how a call ended
+enum class Failure {
+    None,
+    Unreachable, // no connection: refused, no route, reset before an answer
+    NoAnswer, // nothing complete within TotalTimeMs
+    TooLarge, // the answer passed AnswerCap; it was not read further
+    Redirect, // the set answered with a redirect; not followed
+    Http, // the set answered with another HTTP status
+    Fault, // a UPnP fault: errorCode and errorDescription
+    Malformed, // the body is not a SOAP answer
+    Foreign, // the request would have gone to an address other than the set's; not sent
+    NoService, // the set has no such service
+};
+
 struct Answer {
     bool ok = false;
     QHash<QString, QString> values;
-    int errorCode = 0; // the UPnP errorCode of a fault, 0 for a network or HTTP failure
-    QString error; // the device's errorDescription, or what failed
+    Failure failure = Failure::None;
+    int errorCode = 0; // the UPnP errorCode of a fault, or the HTTP status
+    QString error; // the set's errorDescription, or what failed
+    // the set answered something (a fault, an HTTP status, a body): it is there
+    bool answered() const
+    {
+        return ok || failure == Failure::Fault || failure == Failure::Http || failure == Failure::Redirect || failure == Failure::Malformed
+            || failure == Failure::TooLarge;
+    }
 };
 using Reply = std::function<void(const Answer &)>;
-
-// one action on one service of a device; the reply comes on the event loop, never blocking it
-void soap(QNetworkAccessManager *network, const QString &controlUrl, const QString &serviceType, const QString &action,
-          const QList<QPair<QString, QString>> &arguments, QObject *context, Reply reply, int timeoutMs = 8000);
 QString escape(const QString &text);
 }
 
@@ -48,39 +74,41 @@ class Renderers : public QObject
 {
     Q_OBJECT
 public:
+    enum class Service {
+        AVTransport,
+        RenderingControl,
+        ConnectionManager,
+    };
+
     explicit Renderers(QObject *parent = nullptr);
-    // false when no interface could be searched: error() says why
+    ~Renderers() override;
+    // false when GUPnP cannot watch the network interfaces: error() says why
     bool start();
     QString error() const
     {
         return m_error;
     }
+    // at least one network interface is up and searched
+    bool networkUp() const;
     QList<Device> devices() const;
     std::optional<Device> device(const QString &id) const;
-    QNetworkAccessManager *network()
-    {
-        return &m_network;
-    }
+    // a set in a Throw: kept when its announcements run out (the Throw's own polls decide whether it is there)
+    void hold(const QString &id, bool held);
+    // one action of a set's service; the reply comes on the event loop (never when `context` is gone), outs are the out
+    // arguments read as text
+    void call(const QString &deviceId, Service service, const QString &action, const QList<QPair<QString, QString>> &arguments,
+              const QStringList &outs, QObject *context, Upnp::Reply reply);
+
+    struct Private;
 
 Q_SIGNALS:
     void deviceAdded(const Throw::Device &device);
-    void deviceRemoved(const QString &id);
+    // why: "byebye" (it said goodbye from its own address), "expired" (not announced again in time), "network-down"
+    void deviceRemoved(const QString &id, const QString &why);
+    void networkChanged(bool up);
 
 private:
-    void search();
-    void onDatagram(QUdpSocket *socket);
-    void onAnnouncement(const QHostAddress &from, const QHash<QByteArray, QByteArray> &headers, bool searchAnswer);
-    void fetchDescription(const QString &usnId, const QHostAddress &from, const QUrl &location, int maxAge);
-    void expire();
-
-    QNetworkAccessManager m_network;
-    std::vector<std::unique_ptr<QUdpSocket>> m_searchSockets;
-    std::unique_ptr<QUdpSocket> m_listener;
-    QTimer m_searchTimer;
-    QTimer m_expiry;
-    QHash<QString, Device> m_devices; // by UDN without "uuid:"
-    QHash<QString, qint64> m_expires; // msecs since epoch when the announcement runs out
-    QHash<QString, bool> m_pending; // descriptions being fetched
+    std::unique_ptr<Private> d;
     QString m_error;
 };
 

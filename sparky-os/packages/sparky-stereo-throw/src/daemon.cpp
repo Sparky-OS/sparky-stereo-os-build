@@ -9,6 +9,7 @@
 #include <QCollator>
 #include <algorithm>
 #include "castchannel.h"
+#include "dlnasink.h"
 #include "logging.h"
 
 #include <QDBusConnection>
@@ -40,54 +41,129 @@ QString hostFor(const Device &device)
                                                                       : device.address.toString();
 }
 
-// whether the television's Sink (ConnectionManager:1 GetProtocolInfo, http-get entries) lists this MIME type
-bool sinkLists(const Device &device, const QString &mime)
+// a DLNA television's row: H.264, with the modes the profile names of its Sink allow, best first (row 888, continuation
+// 2: "raster and sound come from what the set lists"); where they say nothing, the table's row for its model (the unknown
+// row's 1920x1080 at 30 for a set not in the table), and the plan says so
+ModelRow dlnaRow(const ModelRow &table, const DlnaSink::Reading &r)
 {
-    for (const QString &entry : device.sink) {
-        if (entry.section(QLatin1Char(':'), 2, 2).trimmed().compare(mime, Qt::CaseInsensitive) == 0) {
-            return true;
-        }
+    ModelRow row = table;
+    row.video = true;
+    CodecRow h264;
+    if (const CodecRow *c = table.codecRow(QStringLiteral("h264"))) {
+        h264 = *c;
+    } else {
+        h264.codec = QStringLiteral("h264");
     }
-    return false;
+    if (!r.modes.isEmpty()) {
+        h264.modes = r.modes;
+        h264.defaultMode = r.modes.first();
+        row.source = QStringLiteral("the television's Sink: ") + r.profiles.join(QStringLiteral(", "));
+    }
+    row.codecs = {h264};
+    return row;
 }
 
-// a DLNA television: H.264 in MPEG-TS at the table's mode (the unknown row's 1920x1080 at 30 for a set not in the
-// table), the MPEG-TS form its Sink lists, the best sound MPEG-TS carries that it did not refuse; what it cannot take is
-// refused with its sentence, never replaced
-Plan dlnaPlan(const Device &device, ModelRow row, const KConfigGroup &group)
+// a DLNA television: H.264 in MPEG-TS, in the spelling its Sink lists, at the best mode its profile names allow, with
+// the best sound they list that it did not refuse; a choice of the person it cannot take, and a set that cannot take the
+// desktop at all, are told with their own sentence, never replaced
+Plan dlnaPlan(const Device &device, const ModelRow &table, const KConfigGroup &group)
 {
-    QList<CodecRow> h264;
-    for (const auto &c : row.codecs) {
-        if (c.codec == QLatin1String("h264")) {
-            h264.append(c);
-        }
-    }
-    row.codecs = h264;
-    row.video = true;
-    Plan plan = Codecs::plan(row, QStringLiteral("h264"), group.readEntry("Mode", QString()), QString(), {}, Codecs::encodable());
+    const DlnaSink::Reading r = DlnaSink::read(device.sink);
+    const ModelRow row = dlnaRow(table, r);
+    Plan plan;
     plan.dlna = true;
+    plan.info = Codecs::info(QStringLiteral("h264"));
     plan.info.format = QStringLiteral("mpegts");
-    plan.error = {};
-    if (sinkLists(device, QStringLiteral("video/mpeg"))) {
-        plan.info.mime = QStringLiteral("video/mpeg");
-    } else if (sinkLists(device, QStringLiteral("video/vnd.dlna.mpeg-tts"))) {
-        plan.info.mime = QStringLiteral("video/vnd.dlna.mpeg-tts");
-    } else if (device.sink.isEmpty() && !device.sinkError.isEmpty()) {
+    if (device.sink.isEmpty() && !device.sinkError.isEmpty()) {
         plan.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 what went wrong"),
                       QStringLiteral("%1 did not say which formats it plays: %2."), {device.name, device.sinkError}};
         return plan;
-    } else {
+    }
+    switch (r.video) {
+    case DlnaSink::Reading::Video::NoTransportStream:
         plan.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name"),
-                      QStringLiteral("%1 does not list H.264 in MPEG-TS among the formats it plays, so it cannot show the desktop."), {device.name}};
+                      QStringLiteral("%1 does not list an MPEG transport stream over HTTP among the formats it plays, so it cannot show the desktop."),
+                      {device.name}};
+        return plan;
+    case DlnaSink::Reading::Video::OtherCodecOnly:
+        plan.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 the DLNA profile names it lists"),
+                      QStringLiteral("%1 lists MPEG transport streams only with other video than H.264 (%2), so it cannot show the desktop."),
+                      {device.name, r.otherProfiles.join(QStringLiteral(", "))}};
+        return plan;
+    case DlnaSink::Reading::Video::NotSaid:
+        plan.notSaid.append({QStringLiteral("@info what a television did not say; %1 its name"),
+                             QStringLiteral("%1 lists MPEG transport streams without saying which video it takes: H.264 is tried, and its answer is told."),
+                             {device.name}});
+        break;
+    case DlnaSink::Reading::Video::H264:
+        break;
+    }
+    const QString chosenCodec = group.readEntry("Codec", QString());
+    if (!chosenCodec.isEmpty() && chosenCodec != QLatin1String("h264")) {
+        // a choice kept from before the set was a television, or written by hand: told, not replaced
+        plan.error = {QStringLiteral("@info why a Throw cannot be made as chosen; %1 a codec"),
+                      QStringLiteral("a television is thrown to in H.264 only, not in %1"), {Codecs::info(chosenCodec).label}};
         return plan;
     }
-    if (!Codecs::encodable().contains(QStringLiteral("h264"))) {
-        plan.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 what is missing"),
-                      QStringLiteral("This computer cannot encode the H.264 %1 plays: %2."), {device.name, Codecs::missing(QStringLiteral("h264"))}};
-        return plan;
+    const QString chosenMode = group.readEntry("Mode", QString());
+    Plan made = Codecs::plan(row, QStringLiteral("h264"), chosenMode, QString(), {}, Codecs::encodable());
+    made.dlna = true;
+    made.info.format = QStringLiteral("mpegts");
+    made.info.mime = r.mime;
+    made.notSaid = plan.notSaid;
+    if (!made.error.isEmpty()) {
+        // the person's mode that the set does not list, or H.264 this computer cannot encode: said, never replaced
+        return made;
     }
-    Codecs::pickSound(plan, group.readEntry("Sound", QString()), group.readEntry("SoundsFailed", QStringList()));
-    return plan;
+    if (r.modes.isEmpty()) {
+        made.notSaid.append({QStringLiteral("@info what a television did not say; %1 its name, %2 a picture size and rate"),
+                             QStringLiteral("%1 did not say which picture sizes it takes, so it gets %2."), {device.name, made.mode.text()}});
+    }
+    // the sound: the person's choice when the set lists it, else the best the set lists (Codecs::sounds() order: stereo
+    // before 5.1, nothing upmixed) that it did not refuse; where its profile names say nothing, stereo AAC, and that is said
+    QStringList carried = r.sounds;
+    if (carried.isEmpty() && !r.otherSounds.isEmpty()) {
+        made.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 sounds"),
+                      QStringLiteral("%1 lists only sounds a Throw cannot carry in MPEG-TS: %2."), {device.name, r.otherSounds.join(QStringLiteral(", "))}};
+        return made;
+    }
+    if (carried.isEmpty()) {
+        carried = {QStringLiteral("aac")};
+        made.notSaid.append({QStringLiteral("@info what a television did not say; %1 its name"),
+                             QStringLiteral("%1 did not say which sounds it plays, so it gets stereo AAC."), {device.name}});
+    }
+    const QString chosen = group.readEntry("Sound", QString());
+    const QStringList failed = group.readEntry("SoundsFailed", QStringList());
+    made.soundChoice = chosen;
+    QString id;
+    if (!chosen.isEmpty()) {
+        if (!carried.contains(chosen)) {
+            made.error = {QStringLiteral("@info why a Throw cannot be made as chosen; %1 a sound, %2 the television's name"),
+                          QStringLiteral("%2 does not list %1 sound among the formats it plays"),
+                          {Codecs::sound(chosen).label.isEmpty() ? chosen : Codecs::sound(chosen).label, device.name}};
+            return made;
+        }
+        id = chosen;
+    } else {
+        for (const QString &c : std::as_const(carried)) {
+            if (Codecs::sound(c).channels == 2 && !failed.contains(c)) {
+                id = c;
+                break;
+            }
+        }
+        for (const QString &c : std::as_const(carried)) {
+            if (id.isEmpty() && !failed.contains(c)) {
+                id = c;
+            }
+        }
+        if (id.isEmpty()) {
+            id = carried.first();
+        }
+    }
+    made.info.audioCodec = id;
+    made.audioChannels = Codecs::sound(id).channels;
+    made.dlnaSounds = carried;
+    return made;
 }
 
 QJsonObject volumeOf(const QJsonObject &status)
@@ -112,10 +188,13 @@ Daemon::Daemon(QObject *parent)
     connect(&m_renderers, &Renderers::deviceAdded, this, [this] {
         Q_EMIT DevicesChanged();
     });
-    connect(&m_renderers, &Renderers::deviceRemoved, this, [this](const QString &id) {
+    connect(&m_renderers, &Renderers::deviceRemoved, this, [this](const QString &id, const QString &why) {
         if (auto session = m_sessions.value(id)) {
-            session->stop();
+            session->gone(why);
         }
+        Q_EMIT DevicesChanged();
+    });
+    connect(&m_renderers, &Renderers::networkChanged, this, [this] {
         Q_EMIT DevicesChanged();
     });
 }
@@ -147,7 +226,7 @@ bool Daemon::start()
         qCWarning(THROW) << m_discovery.error();
     }
     if (!m_renderers.start()) {
-        // without SSDP no television appears by itself: said in the log (Devices() lists none)
+        // without GUPnP's watch of the interfaces no television appears by itself: said in the log and by Searching()
         qCWarning(THROW) << "Televisions on the network cannot be searched:" << m_renderers.error();
     }
     return true;
@@ -166,15 +245,33 @@ QString words(const char *context, const QString &text)
 }
 } // namespace
 
-Plan Daemon::planFor(const Device &device) const
+ModelRow Daemon::rowFor(const Device &device) const
 {
     ModelRow row = m_table.row(device.model);
+    if (device.dlna) {
+        return dlnaRow(row, DlnaSink::read(device.sink));
+    }
     if (device.group) {
         row.video = false;
     }
+    return row;
+}
+
+QString Daemon::Searching()
+{
+    // whether devices can appear by themselves: DNS-SD for Cast devices, a network interface up for televisions
+    return json(QJsonObject{
+        {QStringLiteral("cast"), QJsonObject{{QStringLiteral("error"), m_discovery.error()}}},
+        {QStringLiteral("televisions"), QJsonObject{{QStringLiteral("error"), m_renderers.error()}, {QStringLiteral("networkUp"), m_renderers.networkUp()}}},
+    });
+}
+
+Plan Daemon::planFor(const Device &device) const
+{
+    const ModelRow row = rowFor(device);
     const KConfigGroup group = choiceGroup(device.id);
     if (device.dlna) {
-        return dlnaPlan(device, row, group);
+        return dlnaPlan(device, m_table.row(device.model), group);
     }
     return Codecs::plan(row, group.readEntry("Codec", QString()), group.readEntry("Mode", QString()), group.readEntry("Sound", QString()),
                         group.readEntry("SoundsFailed", QStringList()), row.video ? Codecs::encodable() : QStringList());
@@ -182,7 +279,7 @@ Plan Daemon::planFor(const Device &device) const
 
 QJsonObject Daemon::describe(const Device &device) const
 {
-    const ModelRow row = m_table.row(device.model);
+    const ModelRow row = rowFor(device);
     const Plan plan = planFor(device);
     const KConfigGroup group = choiceGroup(device.id);
     const QStringList here = Codecs::encodable();
@@ -210,7 +307,7 @@ QJsonObject Daemon::describe(const Device &device) const
     const QStringList failed = group.readEntry("SoundsFailed", QStringList());
     const KConfigGroup starts = group.group(QStringLiteral("SoundStart"));
     QJsonArray sounds;
-    for (const QString &id : Codecs::soundsFor(plan.info.format)) {
+    for (const QString &id : device.dlna && !plan.dlnaSounds.isEmpty() ? plan.dlnaSounds : Codecs::soundsFor(plan.info.format)) {
         const Sound s = Codecs::sound(id);
         sounds.append(QJsonObject{{QStringLiteral("id"), id}, {QStringLiteral("label"), Codecs::soundLabel(s)},
                                   {QStringLiteral("lossless"), s.lossless}, {QStringLiteral("channels"), s.channels},
@@ -219,7 +316,9 @@ QJsonObject Daemon::describe(const Device &device) const
                                   {QStringLiteral("startSeconds"), starts.readEntry(id, -1.0)}});
     }
     Plan automatic = plan;
-    Codecs::pickSound(automatic, QString(), failed);
+    if (!device.dlna) {
+        Codecs::pickSound(automatic, QString(), failed);
+    }
     const Sound autoSound = Codecs::sound(automatic.info.audioCodec);
     QJsonObject o{
         {QStringLiteral("id"), device.id},
@@ -260,6 +359,12 @@ QJsonObject Daemon::describe(const Device &device) const
         o.insert(QStringLiteral("sink"), QJsonArray::fromStringList(device.sink));
         o.insert(QStringLiteral("sinkError"), device.sinkError);
         o.insert(QStringLiteral("mime"), plan.info.mime);
+        QJsonArray notSaid;
+        for (const Said &said : plan.notSaid) {
+            notSaid.append(said.translated());
+        }
+        o.insert(QStringLiteral("notSaid"), notSaid);
+        o.insert(QStringLiteral("profiles"), QJsonArray::fromStringList(DlnaSink::read(device.sink).profiles));
     }
     if (const auto last = m_lastState.constFind(device.id); last != m_lastState.constEnd()) {
         o.insert(QStringLiteral("state"), last->first);
@@ -284,7 +389,7 @@ QString Daemon::SetChoice(const QString &id, const QString &codec, const QString
     if (!device) {
         return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no device %1 has been found").arg(id)}});
     }
-    const ModelRow row = m_table.row(device->model);
+    const ModelRow row = rowFor(*device);
     if (!codec.isEmpty() && !row.codecRow(codec)) {
         return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("%1 does not take %2").arg(device->name, codec)}});
     }
@@ -372,8 +477,8 @@ QString Daemon::Throw(const QString &id)
     if (auto session = m_sessions.value(id); session && (session->state() == QLatin1String("starting") || session->state() == QLatin1String("throwing"))) {
         return QString();
     }
-    auto session = new ThrowSession(*device, m_table.row(device->model), planFor(*device), this);
-    session->setUpnpNetwork(m_renderers.network());
+    auto session = new ThrowSession(*device, rowFor(*device), planFor(*device), this);
+    session->setRenderers(&m_renderers);
     m_sessions.insert(id, session);
     connect(session, &ThrowSession::stateChanged, this, [this, id](const QString &state, const QString &detail) {
         m_lastState.insert(id, {state, detail});

@@ -49,6 +49,19 @@ int main(int argc, char **argv)
             return 1;
         }
         out << QJsonDocument::fromJson(reply.value().toUtf8()).toJson(QJsonDocument::Indented);
+        // why no television may appear: said under the list (row 888)
+        const QDBusReply<QString> searching = throwd.call(QStringLiteral("Searching"));
+        if (searching.isValid()) {
+            const QJsonObject tv = QJsonDocument::fromJson(searching.value().toUtf8()).object().value(QStringLiteral("televisions")).toObject();
+            if (!tv.value(QStringLiteral("error")).toString().isEmpty()) {
+                err << i18nc("@info televisions cannot be searched; %1 why", "Televisions on the network cannot be searched: %1",
+                             tv.value(QStringLiteral("error")).toString())
+                    << '\n';
+            } else if (!tv.value(QStringLiteral("networkUp")).toBool()) {
+                err << i18nc("@info no network interface is up", "No network is up, so no television can be found. They are searched for when a network comes up.")
+                    << '\n';
+            }
+        }
         return 0;
     }
     if (args.size() < 2) {

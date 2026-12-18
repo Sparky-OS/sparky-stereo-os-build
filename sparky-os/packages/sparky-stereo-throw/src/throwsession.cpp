@@ -23,6 +23,9 @@ constexpr int FetchTimeoutMs = 20000;
 // 17 s with AC-3, 21 s with FLAC and 40 s with AAC; this daemon's own stream (0.3.0) 1.2 to 1.4 s with PCM and AC-3 and
 // steadily 38 to 44 s with FLAC; E-AC-3 and Vorbis did not start in 45 s. 60 s covers the slowest start with a margin.
 constexpr int PlayTimeoutMs = 60000;
+// a television that leaves no longer answers its transport state: three polls in a row (row 888, continuation 2, the main
+// session's threshold) end the Throw; a poll waits at most Upnp::TotalTimeMs
+constexpr int UnansweredPollsToEnd = 3;
 const QString CtxDevice = QStringLiteral("@info a Throw failed; %1 is the Cast device's name, %2 the reason it gave");
 } // namespace
 
@@ -33,7 +36,20 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     , m_plan(plan)
 {
     connect(&m_screen, &NetworkScreen::created, this, [this](quint64 serial, quint32 node) {
-        startStream(serial, node);
+        m_screenMade = true;
+        m_serial = serial;
+        m_node = node;
+        if (m_format) {
+            m_format->expectScreen(); // may say at once that the format cannot be read, which ends the Throw
+            if (m_stopping) {
+                return;
+            }
+        }
+        // a television switches to 3D by the mark, so its stream starts once the screen's format is read (onFramePacking);
+        // a Cast device's player shows the pair as drawn, so its stream starts at once
+        if (!m_plan.dlna || !m_format || m_format->reading() == OutputFormat::Reading::Read) {
+            startStream(serial, node);
+        }
     });
     connect(&m_screen, &NetworkScreen::failed, this, [this](const QString &error) {
         fail(QStringLiteral("@info a Throw failed; %1 is the Cast device's name, %2 what KWin answered"),
@@ -102,6 +118,20 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     m_playTimeout.setSingleShot(true);
     m_playTimeout.setInterval(PlayTimeoutMs);
     connect(&m_playTimeout, &QTimer::timeout, this, [this] {
+        if (m_plan.dlna) {
+            // a television reports a transport state and status, no time: its own sentence, and its sound is recorded as not
+            // started only when what it said names the sound (row 888, continuation 2)
+            const QString state = m_media.value(QStringLiteral("playerState")).toString();
+            const QString status = m_media.value(QStringLiteral("idleReason")).toString();
+            const QString said = state.isEmpty() ? QStringLiteral("nothing") : (status.isEmpty() ? state : state + QLatin1Char(' ') + status);
+            soundBlamedIf(said);
+            fail(QStringLiteral("@info a Throw ended; %1 the television's name, %2 seconds, %3 the transport state and status it reported"),
+                 QStringLiteral("%1 did not start playing within %2 seconds (it said %3). The Throw has ended."),
+                 {m_device.name, QString::number(PlayTimeoutMs / 1000), said},
+                 QStringLiteral("%1 did not start playing within %2 seconds (it said %3). The Throw has ended.")
+                     .arg(m_device.name, QString::number(PlayTimeoutMs / 1000), said));
+            return;
+        }
         // what the device said, then the Throw is ended; the sound it carried is recorded as not started on this device
         const QString player = m_media.value(QStringLiteral("playerState")).toString();
         const QString reason = m_media.value(QStringLiteral("idleReason")).toString();
@@ -122,7 +152,13 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     connect(&m_transportPoll, &QTimer::timeout, this, &ThrowSession::dlnaPoll);
     connect(&m_streamer, &Streamer::encoderOpened, this, [this](const QString &name) {
         qCInfo(THROW) << "the picture for" << m_device.name << "is encoded by" << name;
-        checkMark();
+        if (m_format && !checkMark(m_format->packing())) {
+            return;
+        }
+        // a television is told the stream's address only now: no picture goes to it before its mark was checked
+        if (m_plan.dlna && !m_dlnaControlSent && !m_stopping) {
+            dlnaStart();
+        }
     });
     m_fetchTimeout.setSingleShot(true);
     m_fetchTimeout.setInterval(FetchTimeoutMs);
@@ -157,10 +193,11 @@ void ThrowSession::start()
         Tell::unknownModel(m_device.id, m_device.name, m_device.model);
     }
     if (m_plan.video && m_plan.info.codec == QLatin1String("h264")) {
-        // the 3D format and eye swap of the network screen, as KWin's output says them, go to the encoder as the frame
-        // packing SEI (row 888; the format and the swap stay the output's, in Display Settings)
+        // the 3D format of the network screen, as KWin's output says it, goes to the encoder as the frame packing SEI (row
+        // 888; the format and the eye swap stay the output's, in Display Settings, and KWin draws the swap itself)
         m_format = std::make_unique<OutputFormat>(m_device.id);
         connect(m_format.get(), &OutputFormat::changed, this, &ThrowSession::onFramePacking);
+        connect(m_format.get(), &OutputFormat::unreadable, this, &ThrowSession::onFormatUnreadable);
         m_format->start();
     }
     setState(QStringLiteral("starting"));
@@ -178,6 +215,10 @@ QString ThrowSession::sinkName() const
 
 void ThrowSession::startStream(quint64 serial, quint32 node)
 {
+    if (m_streamStarted || m_stopping) {
+        return;
+    }
+    m_streamStarted = true;
     // the sink is named as the design names the sound output: "Throw: <device>" (Daniel, 2026-10-14)
     const QString description = i18nc("@item the sound output of a Throw; %1 is the Cast device's name", "Throw: %1", m_device.name);
     if (m_device.address.isNull() || !m_streamer.start(m_plan, serial, node, m_device.address, sinkName(), description)) {
@@ -188,39 +229,78 @@ void ThrowSession::startStream(quint64 serial, quint32 node)
         return;
     }
     if (m_plan.dlna) {
-        dlnaStart();
-        return;
+        if (m_renderers) {
+            // kept in the list while it is thrown to: its own answers decide whether it is there (the polls)
+            m_renderers->hold(m_device.id, true);
+        }
+        return; // the television is asked to play when the encoder has opened and its mark was checked
     }
     m_channel.open(m_device.address.toString(), m_device.port);
 }
 
-void ThrowSession::onFramePacking(PipeWireBaseEncodedStream::FramePacking packing, bool rightFirst)
+void ThrowSession::onFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing)
 {
-    m_streamer.setFramePacking(packing, rightFirst);
-    checkMark();
-}
-
-void ThrowSession::checkMark()
-{
-    if (!m_format || m_format->packing() == PipeWireBaseEncodedStream::FramePacking::None || m_streamer.encoderName().isEmpty()) {
+    if (m_stopping) {
         return;
     }
-    if (PipeWireBaseEncodedStream::canWriteFramePacking(m_streamer.encoderName(), m_format->packing(), m_format->rightFirst())) {
+    qCInfo(THROW) << "the screen for" << m_device.name << "is" << OutputFormat::words(packing)
+                  << (m_format && m_format->swapEyes() ? "with the output's eye swap (KWin draws it; the mark keeps the mode's order)" : "");
+    if (!m_streamStarted) {
+        // the first reading: the stream starts with it, so the first frame is encoded with its mark
+        m_streamer.setFramePacking(packing);
+        if (m_screenMade) {
+            startStream(m_serial, m_node);
+        }
+        return;
+    }
+    // a change while the Throw runs: checked before the encoder gets it, so no frame goes out with a mark it cannot write
+    if (!m_streamer.encoderName().isEmpty() && !checkMark(packing)) {
+        return;
+    }
+    m_streamer.setFramePacking(packing);
+}
+
+void ThrowSession::onFormatUnreadable(const QString &reason)
+{
+    if (m_stopping) {
         return;
     }
     if (!m_plan.dlna) {
-        // a Cast device's player shows the pair as it is drawn; the mark is only written where the encoder can
-        qCWarning(THROW) << m_streamer.encoderName() << "cannot mark" << m_format->words() << "for" << m_device.name;
+        // a Cast device's player shows the pair as it is drawn; its stream carries no mark
+        qCWarning(THROW) << "the 3D format of the screen for" << m_device.name << "cannot be read:" << reason;
         return;
     }
-    // a television switches to 3D by the mark: without it the person would see the pair flat, so this is said and ended
+    // a television switches to 3D only by the mark: a screen whose format is not known is not thrown as if it were 2D
+    fail(QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 why KWin's screen format cannot be read"),
+         QStringLiteral("The 3D format of the screen for %1 cannot be read, so the television could not be told it: %2. The Throw has not started."),
+         {m_device.name, reason},
+         QStringLiteral("The 3D format of the screen for %1 cannot be read, so the television could not be told it: %2. The Throw has not started.")
+             .arg(m_device.name, reason));
+}
+
+bool ThrowSession::checkMark(const PipeWireBaseEncodedStream::FramePacking &packing)
+{
+    const QString encoder = m_streamer.encoderName();
+    if (packing.type == PipeWireBaseEncodedStream::FramePacking::Type::None || encoder.isEmpty()
+        || PipeWireBaseEncodedStream::canWriteFramePacking(encoder, packing)) {
+        return true;
+    }
+    if (!m_plan.dlna) {
+        // a Cast device's player shows the pair as it is drawn; the mark is only written where the encoder can
+        qCWarning(THROW) << encoder << "cannot mark" << OutputFormat::words(packing) << "for" << m_device.name;
+        return true;
+    }
+    // a television switches to 3D by the mark: without it the person would see the pair flat, so this is said, with what
+    // the person can do
     const bool running = m_state == QLatin1String("throwing");
     const QString message = running
-        ? QStringLiteral("The %1 encoder cannot mark the 3D format of %2's screen (%3), so the television would show it flat. The Throw has ended.")
-        : QStringLiteral("The %1 encoder cannot mark the 3D format of %2's screen (%3), so the television would show it flat. The Throw has not started.");
+        ? QStringLiteral("This computer's video encoder for %2 (FFmpeg's %1) cannot write the 3D mark of %3, so the television would show "
+                         "the screen flat. The Throw has ended. To throw it, set the screen to 2D in Display Settings.")
+        : QStringLiteral("This computer's video encoder for %2 (FFmpeg's %1) cannot write the 3D mark of %3, so the television would show "
+                         "the screen flat. The Throw has not started. To throw it, set the screen to 2D in Display Settings.");
     fail(QStringLiteral("@info a Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format"), message,
-         {m_streamer.encoderName(), m_device.name, m_format->words()},
-         QString(message).arg(m_streamer.encoderName(), m_device.name, m_format->words()));
+         {encoder, m_device.name, OutputFormat::words(packing)}, QString(message).arg(encoder, m_device.name, OutputFormat::words(packing)));
+    return false;
 }
 
 QString ThrowSession::didl() const
@@ -236,47 +316,104 @@ QString ThrowSession::didl() const
         .arg(Upnp::escape(title), Upnp::escape(protocolInfo), Upnp::escape(m_streamer.url()));
 }
 
+void ThrowSession::soundBlamedIf(const QString &words)
+{
+    const Sound s = Codecs::sound(m_plan.info.audioCodec);
+    const QString w = words.toLower();
+    QStringList names = {QStringLiteral("audio"), QStringLiteral("sound"), m_plan.info.audioCodec.section(QLatin1Char('-'), 0, 0)};
+    if (!s.label.isEmpty()) {
+        names << s.label.toLower();
+    }
+    for (const QString &n : std::as_const(names)) {
+        if (!n.isEmpty() && w.contains(n)) {
+            qCInfo(THROW) << m_device.name << "named the sound in" << words << "; recorded as not played there:" << m_plan.info.audioCodec;
+            Q_EMIT soundNotStarted(m_plan.info.audioCodec);
+            return;
+        }
+    }
+}
+
+void ThrowSession::failCall(const QString &action, const Upnp::Answer &a, const QString &refusal)
+{
+    using F = Upnp::Failure;
+    switch (a.failure) {
+    case F::Fault: {
+        soundBlamedIf(a.error);
+        const QString code = QString::number(a.errorCode);
+        fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 its own words, %3 its UPnP error number"), refusal,
+             {m_device.name, a.error, code}, QString(refusal).arg(m_device.name, a.error, code));
+        return;
+    }
+    case F::Unreachable:
+        fail(CtxDevice, QStringLiteral("%1 could not be reached: %2"), {m_device.name, a.error},
+             QStringLiteral("%1 could not be reached: %2").arg(m_device.name, a.error));
+        return;
+    case F::NoAnswer:
+        fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 a request's name, %3 seconds"),
+             QStringLiteral("%1 did not answer the %2 request within %3 seconds."), {m_device.name, action, QString::number(Upnp::TotalTimeMs / 1000)},
+             QStringLiteral("%1 did not answer the %2 request within %3 seconds.").arg(m_device.name, action).arg(Upnp::TotalTimeMs / 1000));
+        return;
+    case F::NoService:
+        fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 why"), QStringLiteral("%1 cannot be asked to play: %2."),
+             {m_device.name, a.error}, QStringLiteral("%1 cannot be asked to play: %2.").arg(m_device.name, a.error));
+        return;
+    case F::Http:
+    case F::Redirect:
+    case F::TooLarge:
+    case F::Malformed:
+    case F::Foreign:
+    case F::None:
+        break;
+    }
+    // the set answered, but not with a UPnP answer: what it sent, in plain words, with the request's name
+    fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 a request's name, %3 what its answer was"),
+         QStringLiteral("%1 did not answer the %2 request as a television does: %3."), {m_device.name, action, a.error},
+         QStringLiteral("%1 did not answer the %2 request as a television does: %3.").arg(m_device.name, action, a.error));
+}
+
 void ThrowSession::dlnaStart()
 {
-    const QString avt = QString::fromLatin1(Upnp::AVTransport);
-    // whatever the television plays is stopped first; a fault here (701: nothing to stop) is not an error
-    Upnp::soap(m_upnp, m_device.avTransport, avt, QStringLiteral("Stop"), {{QStringLiteral("InstanceID"), QStringLiteral("0")}}, this,
-               [this, avt](const Upnp::Answer &) {
+    if (!m_renderers) {
+        return;
+    }
+    m_dlnaControlSent = true;
+    const QList<QPair<QString, QString>> instance = {{QStringLiteral("InstanceID"), QStringLiteral("0")}};
+    // whatever the television plays is stopped first; fault 701 (AVTransport:1 2.4.12: the transition is not available,
+    // nothing to stop) is the only answer taken as "nothing was playing"
+    m_renderers->call(m_device.id, Renderers::Service::AVTransport, QStringLiteral("Stop"), instance, {}, this, [this, instance](const Upnp::Answer &a) {
         if (m_stopping) {
             return;
         }
+        if (!a.ok && !(a.failure == Upnp::Failure::Fault && a.errorCode == 701)) {
+            failCall(QStringLiteral("Stop"), a, QStringLiteral("%1 refused to stop what it was playing: %2 (UPnP error %3). The Throw has not started."));
+            return;
+        }
         const QString url = m_streamer.url();
-        qCInfo(THROW) << "asking" << m_device.name << "to play" << QString(url).section(QLatin1Char('/'), 0, -2) + QStringLiteral("/(token)") << "as" << m_plan.info.mime;
+        qCInfo(THROW) << "asking" << m_device.name << "to play" << QString(url).section(QLatin1Char('/'), 0, -2) + QStringLiteral("/(token)") << "as"
+                      << m_plan.info.mime;
         m_fetchTimeout.start();
         m_playTimeout.start();
         m_sinceLoad.start();
         m_loadAt = QDateTime::currentMSecsSinceEpoch();
         // the television fetches the stream inside this action (gmediarender, BigNetScreen's notes): the server already
         // answers and the encoder runs
-        Upnp::soap(m_upnp, m_device.avTransport, avt, QStringLiteral("SetAVTransportURI"),
-                   {{QStringLiteral("InstanceID"), QStringLiteral("0")}, {QStringLiteral("CurrentURI"), url}, {QStringLiteral("CurrentURIMetaData"), didl()}},
-                   this, [this, avt](const Upnp::Answer &a) {
+        m_renderers->call(m_device.id, Renderers::Service::AVTransport, QStringLiteral("SetAVTransportURI"),
+                          instance + QList<QPair<QString, QString>>{{QStringLiteral("CurrentURI"), url}, {QStringLiteral("CurrentURIMetaData"), didl()}}, {},
+                          this, [this, instance](const Upnp::Answer &a) {
             if (m_stopping) {
                 return;
             }
             if (!a.ok) {
-                const QString code = a.errorCode ? QString::number(a.errorCode) : QStringLiteral("none");
-                fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 its own words, %3 its UPnP error number"),
-                     QStringLiteral("%1 refused the stream: %2 (UPnP error %3)."), {m_device.name, a.error, code},
-                     QStringLiteral("%1 refused the stream: %2 (UPnP error %3).").arg(m_device.name, a.error, code));
+                failCall(QStringLiteral("SetAVTransportURI"), a, QStringLiteral("%1 refused the stream: %2 (UPnP error %3)."));
                 return;
             }
-            Upnp::soap(m_upnp, m_device.avTransport, avt, QStringLiteral("Play"),
-                       {{QStringLiteral("InstanceID"), QStringLiteral("0")}, {QStringLiteral("Speed"), QStringLiteral("1")}}, this,
-                       [this](const Upnp::Answer &a) {
+            m_renderers->call(m_device.id, Renderers::Service::AVTransport, QStringLiteral("Play"), instance + QList<QPair<QString, QString>>{{QStringLiteral("Speed"), QStringLiteral("1")}},
+                              {}, this, [this](const Upnp::Answer &a) {
                 if (m_stopping) {
                     return;
                 }
                 if (!a.ok) {
-                    const QString code = a.errorCode ? QString::number(a.errorCode) : QStringLiteral("none");
-                    fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 its own words, %3 its UPnP error number"),
-                         QStringLiteral("%1 refused to play the stream: %2 (UPnP error %3)."), {m_device.name, a.error, code},
-                         QStringLiteral("%1 refused to play the stream: %2 (UPnP error %3).").arg(m_device.name, a.error, code));
+                    failCall(QStringLiteral("Play"), a, QStringLiteral("%1 refused to play the stream: %2 (UPnP error %3)."));
                     return;
                 }
                 m_transportPoll.start();
@@ -288,9 +425,32 @@ void ThrowSession::dlnaStart()
 
 void ThrowSession::dlnaPoll()
 {
-    Upnp::soap(m_upnp, m_device.avTransport, QString::fromLatin1(Upnp::AVTransport), QStringLiteral("GetTransportInfo"),
-               {{QStringLiteral("InstanceID"), QStringLiteral("0")}}, this, [this](const Upnp::Answer &a) {
-        if (m_stopping || !a.ok) {
+    // one poll at a time: a television that does not answer within the total time is one unanswered poll, not several
+    if (m_pollInFlight || !m_renderers) {
+        return;
+    }
+    m_pollInFlight = true;
+    m_renderers->call(m_device.id, Renderers::Service::AVTransport, QStringLiteral("GetTransportInfo"), {{QStringLiteral("InstanceID"), QStringLiteral("0")}},
+                      {QStringLiteral("CurrentTransportState"), QStringLiteral("CurrentTransportStatus"), QStringLiteral("CurrentSpeed")}, this,
+                      [this](const Upnp::Answer &a) {
+        m_pollInFlight = false;
+        if (m_stopping) {
+            return;
+        }
+        if (!a.answered()) {
+            ++m_unanswered;
+            qCWarning(THROW) << m_device.name << "did not answer GetTransportInfo (" << m_unanswered << "in a row):" << a.error;
+            if (m_unanswered >= UnansweredPollsToEnd) {
+                // DLNA has no heartbeat of its own: three polls in a row without an answer end the Throw, and with it the
+                // network screen and the "Throw: <set>" sound output (teardown)
+                fail(QStringLiteral("@info a Throw ended; %1 is the television's name"), QStringLiteral("%1 no longer answers. The Throw to it has ended."),
+                     {m_device.name}, QStringLiteral("%1 no longer answers. The Throw to it has ended.").arg(m_device.name));
+            }
+            return;
+        }
+        m_unanswered = 0;
+        if (!a.ok) {
+            qCWarning(THROW) << m_device.name << "answered GetTransportInfo with" << a.error << a.errorCode;
             return;
         }
         const QString state = a.values.value(QStringLiteral("CurrentTransportState"));
@@ -318,6 +478,23 @@ void ThrowSession::dlnaPoll()
             teardown();
         }
     });
+}
+
+void ThrowSession::gone(const QString &why)
+{
+    if (m_state == QLatin1String("stopped") || m_state == QLatin1String("failed")) {
+        return;
+    }
+    if (why == QLatin1String("byebye")) {
+        fail(QStringLiteral("@info a Throw ended; %1 is the device's name"), QStringLiteral("%1 said goodbye on the network. The Throw to it has ended."),
+             {m_device.name}, QStringLiteral("%1 said goodbye on the network. The Throw to it has ended.").arg(m_device.name));
+    } else if (why == QLatin1String("network-down")) {
+        fail(QStringLiteral("@info a Throw ended; %1 is the device's name"),
+             QStringLiteral("The network %1 was found on went down. The Throw to it has ended."), {m_device.name},
+             QStringLiteral("The network %1 was found on went down. The Throw to it has ended.").arg(m_device.name));
+    } else {
+        stop();
+    }
 }
 
 QJsonObject ThrowSession::status() const
@@ -352,10 +529,10 @@ void ThrowSession::stop()
     if (m_channel.isReady() && !m_sessionId.isEmpty()) {
         m_channel.stopApp(m_sessionId);
     }
-    if (m_plan.dlna && m_upnp && !m_device.avTransport.isEmpty()) {
-        // sent on the daemon's network access, which outlives this session
-        Upnp::soap(m_upnp, m_device.avTransport, QString::fromLatin1(Upnp::AVTransport), QStringLiteral("Stop"),
-                   {{QStringLiteral("InstanceID"), QStringLiteral("0")}}, m_upnp, [name = m_device.name](const Upnp::Answer &a) {
+    if (m_plan.dlna && m_renderers && m_dlnaControlSent) {
+        // sent through the daemon's televisions, which outlive this session
+        m_renderers->call(m_device.id, Renderers::Service::AVTransport, QStringLiteral("Stop"), {{QStringLiteral("InstanceID"), QStringLiteral("0")}}, {},
+                          m_renderers, [name = m_device.name](const Upnp::Answer &a) {
             qCInfo(THROW) << "Stop sent to" << name << (a.ok ? QStringLiteral("(done)") : QStringLiteral("(it answered: %1)").arg(a.error));
         });
     }
@@ -389,7 +566,13 @@ void ThrowSession::teardown()
     m_poll.stop();
     m_playTimeout.stop();
     m_transportPoll.stop();
-    m_format.reset();
+    if (m_plan.dlna && m_renderers) {
+        m_renderers->hold(m_device.id, false);
+    }
+    if (m_format) {
+        // later: teardown can run inside one of its signals (a format that cannot be read is said while the screen is made)
+        m_format.release()->deleteLater();
+    }
     m_channel.close();
     m_streamer.stop();
     m_screen.close();
