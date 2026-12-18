@@ -1,0 +1,196 @@
+From ee0bd457e0569ddda534f404915b71cee127a073 Mon Sep 17 00:00:00 2001
+From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Date: Fri, 18 Dec 2026 16:51:52 -0300
+Subject: [PATCH] Produce: at a constant rate, one clock and one credit for new
+ and repeated frames
+
+A consumer that asks for a constant rate got more pictures than it asked
+for while its source drew: 35 to 41 a second for 30 (row 888, both on
+libx264 and NVENC). New frames were limited by a credit counted from their
+presentation times, but the repeat timer, restarted by every frame that
+came, encoded the last frame on its own whenever the next one arrived a
+little after the interval; that frame was then taken too.
+
+At a constant rate the credit is now counted on the steady clock and spent
+by repeated frames as by new ones. A frame that comes without credit is
+kept as the last frame, and the repeat timer, which now counts from the
+last frame taken and fires when the credit allows, sends it in time: the
+newest picture, at the asked rate. Its next shot is counted from the moment the credit was
+counted, not from the end of the conversion that follows a frame taken. The timer is precise (a coarse one may
+fire 5 % early or late). Without a constant rate nothing changes: KRdp and
+Spectacle, which do not ask for one, encode as before.
+
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/pipewireproduce.cpp | 67 ++++++++++++++++++++++++++++++++++++++---
+ src/pipewireproduce_p.h |  4 +++
+ 2 files changed, 67 insertions(+), 4 deletions(-)
+
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 3ecc3f0..04fc48c 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -13,6 +13,7 @@
+ 
+ #include <QDateTime>
+ #include <algorithm>
++#include <chrono>
+ #include <cmath>
+ #include <cstring>
+ #include <limits>
+@@ -140,6 +141,8 @@ void PipeWireProduce::initialize()
+      */
+     m_frameRepeatTimer.reset(new QTimer);
+     m_frameRepeatTimer->setSingleShot(true);
++    // a coarse timer may fire up to 5 % early or late; the constant rate's shots are timed to the millisecond
++    m_frameRepeatTimer->setTimerType(Qt::PreciseTimer);
+     // the constant rate may have been set before this timer exists (start() sets it, then queues initialize())
+     m_frameRepeatTimer->setInterval(m_constantFramerate ? frameRepeatInterval() : 100);
+     connect(m_frameRepeatTimer.data(), &QTimer::timeout, this, [this]() {
+@@ -149,12 +152,18 @@ void PipeWireProduce::initialize()
+         auto f = m_lastFrame;
+         if (m_constantFramerate) {
+             // A still source: keep the picture coming at the stream's rate. The encoder gives a repeated frame its
+-            // elapsed time, so the timeline stays monotonic.
++            // elapsed time, so the timeline stays monotonic. A repeat spends the same credit as a new frame, on the same
++            // clock: the repeats once came on a timer of their own, so a frame arriving a little after the interval made a
++            // repeat and was then taken too, and a stream asked for 30 pictures a second carried 35 to 41 (row 888).
+             if (!f.dmabuf && !f.dataFrame) {
+                 return;
+             }
+-            m_frameRepeatTimer->start();
+             if (m_encoderPaused || m_pendingFilterFrames + 1 > m_maxPendingFrames) {
++                m_frameRepeatTimer->start(frameRepeatInterval());
++                return;
++            }
++            if (!constantRateCredit()) {
++                m_frameRepeatTimer->start(constantRateWaitMs());
+                 return;
+             }
+         } else {
+@@ -162,10 +171,17 @@ void PipeWireProduce::initialize()
+         }
+         aboutToEncode(f);
+         if (!m_encoder->filterFrame(f)) {
++            if (m_constantFramerate) {
++                m_frameRepeatTimer->start(frameRepeatInterval());
++            }
+             return;
+         }
+ 
+         m_pendingFilterFrames++;
++        if (m_constantFramerate) {
++            m_frameCredit -= 1.0;
++            m_frameRepeatTimer->start(constantRateWaitMs());
++        }
+         wakePassthrough();
+     });
+ }
+@@ -203,6 +219,34 @@ int PipeWireProduce::frameRepeatInterval() const
+     return int(m_constantFramerate ? interval : interval * 2);
+ }
+ 
++bool PipeWireProduce::constantRateCredit()
++{
++    // one clock, the steady one, for the frames that come and the ones repeated: each nanosecond adds 1/interval of a frame
++    // (at most one banked), each frame taken spends one, and a frame is taken once three quarters of one have built up, so
++    // the mean rate is the asked one and a step is never shorter than three quarters of the interval
++    const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++    const double intervalNs = 1e9 * m_maxFramerate.denominator / m_maxFramerate.numerator;
++    if (m_creditClockNs < 0) {
++        m_creditClockNs = now;
++        m_frameCredit = 1.0;
++    }
++    m_frameCredit = std::min(1.0, m_frameCredit + double(now - m_creditClockNs) / intervalNs);
++    m_creditClockNs = now;
++    return m_frameCredit >= 0.75;
++}
++
++int PipeWireProduce::constantRateWaitMs() const
++{
++    // the time until the credit reaches three quarters of a frame again: the repeat timer's next shot, counted from the
++    // moment the credit was last counted, not from now. A frame taken is converted and handed on (filterFrame) before the
++    // timer starts; counted from now, every shot came that much late, the credit passed one frame, the cap cut it, and a
++    // stream asked for 30 pictures a second carried 28 (row 888, continuation 3, runs f-g-x264).
++    const double intervalNs = 1e9 * m_maxFramerate.denominator / m_maxFramerate.numerator;
++    const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
++    const double dueNs = (0.75 - m_frameCredit) * intervalNs - double(now - m_creditClockNs);
++    return std::max(1, int(std::ceil(dueNs / 1e6)));
++}
++
+ int PipeWireProduce::maxPendingFrames() const
+ {
+     return m_maxPendingFrames;
+@@ -1021,7 +1065,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+     if (!m_constantFramerate || frame.dmabuf || frame.dataFrame) {
+         m_lastFrame = frame;
+     }
+-    if (m_enableFrameRepeat) {
++    // at a constant rate the repeat timer counts from the last frame taken, not from the last one that came (below)
++    if (m_enableFrameRepeat && !m_constantFramerate) {
+         m_frameRepeatTimer->start();
+     }
+ 
+@@ -1047,7 +1092,16 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+             return;
+         }
+ 
+-        if (m_maxFramerate.numerator > 0) {
++        if (m_constantFramerate && m_maxFramerate.numerator > 0) {
++            // a constant rate: the frame is taken when the credit on the steady clock allows it, and otherwise kept as the last
++            // frame, which the repeat timer sends when its time comes (the newest picture, at the stream's rate)
++            if (!constantRateCredit()) {
++                if (m_enableFrameRepeat && !m_frameRepeatTimer->isActive()) {
++                    m_frameRepeatTimer->start(constantRateWaitMs());
++                }
++                return;
++            }
++        } else if (m_maxFramerate.numerator > 0) {
+             const double intervalNs = 1e9 * m_maxFramerate.denominator / m_maxFramerate.numerator;
+             m_frameCredit = std::min(1.0, m_frameCredit + double(presentedNs - m_lastPresentedNs) / intervalNs);
+             m_lastPresentedNs = presentedNs;
+@@ -1058,6 +1112,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+     } else {
+         m_lastPresentedNs = presentedNs;
+         m_frameCredit = 1.0;
++        // a constant rate counts its credit from this first frame on the steady clock
++        m_creditClockNs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+     }
+ 
+     if (m_pendingFilterFrames + 1 > m_maxPendingFrames) {
+@@ -1079,6 +1135,9 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+     m_pendingFilterFrames++;
+     m_previousPts = pts;
+     m_frameCredit -= 1.0;
++    if (m_constantFramerate && m_enableFrameRepeat) {
++        m_frameRepeatTimer->start(constantRateWaitMs());
++    }
+ 
+     wakePassthrough();
+ }
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 5876720..96dd5db 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -79,6 +79,9 @@ public:
+     void setMaxFramerate(const Fraction &framerate);
+     void setConstantFramerate(bool constant);
+     int frameRepeatInterval() const;
++    // a constant rate: whether a frame may be taken now (the credit counted on the steady clock), and the wait until one may
++    bool constantRateCredit();
++    int constantRateWaitMs() const;
+ 
+     void setEncoderPaused(bool paused);
+     int maxPendingFrames() const;
+@@ -294,6 +297,7 @@ public:
+     // The maximum frame rate's credit (processFrame) and the presentation time it was last counted at.
+     double m_frameCredit = 1.0;
+     int64_t m_lastPresentedNs = 0;
++    int64_t m_creditClockNs = -1; // a constant rate: the steady clock (ns) the credit was last counted at
+ 
+     std::atomic_int m_pendingFilterFrames = 0;
+     std::atomic_int m_pendingEncodeFrames = 0;
+-- 
+2.53.0
+
