@@ -11,7 +11,7 @@ You should have received a copy of the GNU General Public License along with thi
 
 Dependencies:
 -------------
-sparky-aptus-stereo-appcenter >= 0.1.29 (the entry of OpenLogi that the plan runs)
+(Recommends: sparky-aptus-stereo-appcenter >= 0.1.29, the entry of OpenLogi that the plan runs; Breaks the older ones. Stereo APTus Depends on this package, so this one cannot Depend on it back.)
 apt
 bash
 ca-certificates
@@ -413,5 +413,5 @@ Credits: OpenSC (its card drivers' answer-to-reset tables), pcsc-lite and the CC
 OpenLogi (since 0.1.57, row 793):
 A Logitech device found with no OpenLogi on the computer puts "entry openlogi" in the plan. The step runs the app center's own action, `/usr/lib/sparky-aptus-stereo-appcenter/actions/entry openlogi install`, which reads the maker's current release, says its size, verifies the maker's signature and SHA256SUMS entry and installs the package with apt; this package holds no copy of that code and nothing of the release.
 The step is read back (the package installed and openlogi-desktop present) or named as failed and kept in sparky-stereo-problems with Hardware Setup as its Repair, so the next run plans it again.
-The plan window says what is downloaded and its size (read from the maker when the window opens). A run nobody started from the menu holds the download on a metered connection and keeps a problem whose Repair is `sparky-stereo-hardware --auto --metered-ok`.
-A Solaar the person installed is left: OpenLogi is only offered then, with its button to the entry.
+The plan window says what is downloaded and its size (read from the maker when the window opens). A run nobody started from the menu (a Repair of a kept problem, or `--auto` typed by a person; no package of the edition starts the plan by itself) holds the download on a metered connection and keeps a problem that says what it would download, whose Repair is `sparky-stereo-hardware --auto --metered-ok`; a state that cannot be told is said and the run goes on. Without Stereo APTus a problem is kept that says to install it. The window's language is the system's (/etc/default/locale).
+A Solaar that is already installed is left: OpenLogi is only offered then, with its button to the entry.

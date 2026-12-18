@@ -1,4 +1,36 @@
 -------------------------------------------------------------------------------
+  Version 0.1.58 (2026-12-18)
+-------------------------------------------------------------------------------
+  * Row 793, continuation 1 (the review of the first hand-back). The app center is a Recommends, not a Depends: Stereo APTus
+    already Depends on this package, so the first draft's Depends made a cycle, and removing Stereo APTus (the person's right,
+    defaults-out-of-the-box 2026-12-09) took Hardware Setup with it. Now Recommends: sparky-aptus-stereo-appcenter (>= 0.1.29) and
+    Breaks: sparky-aptus-stereo-appcenter (<< 0.1.29) (an older app center has no entry for the plan to run). Without Stereo APTus
+    the plan's line "entry openlogi" is kept as a problem that says so (LOCAL255: install Stereo APTus, then run Hardware Setup
+    again); it no longer reuses the "could not be installed" sentence of a failed install. Row 7 of the review, who starts Hardware
+    Setup without a person: in the published round r1215a no package starts the plan (sparky-stereo-hardware --auto) by itself:
+    the installer's settings (calamares-settings-sparky-stereo 20261212.1) and the Welcome (plasma-welcome 6.7.4+stereo3d2,
+    sparky-stereo-welcome) do not name it, the units and udev rules of this package run its helpers (nvidia-card runs --auto
+    --nvidia-only, which ends before the plan's entries; thermald-first, cooling-page, broadcom-wl and the others never start the
+    plan), and sparky-stereo-partners only asks for --auto --dry-run. What runs the plan without the menu's window is a Repair of a
+    kept problem (the problems engine) and --auto typed by a person; the earlier text that named the installer and a first start
+    was wrong and is corrected here and in 0.1.57's entry.
+  * The metered state is read as NetworkManager says it, in one place (plan_metered): metered holds the download; not metered goes
+    on; a state that cannot be told (busctl missing, NetworkManager not answering, "unknown") is said in the app center's own
+    sentence ("Could not tell whether this connection is metered ...", LOCAL256, the reader's wording in ten languages) and the run
+    goes on, as the app center does. A held run now says what it would download: the size is read from the entry just now (LOCAL250
+    takes the entry's sentence, no size is written here), or says that it could not be read now (LOCAL257).
+  * A problem kept for OpenLogi is cleared when the next plan no longer has the entry (installed from the app center's own button,
+    the device unplugged, or a Solaar there: the plan then offers and does not install).
+  * The plan window's language is the system's, as Paweł's windows are: /etc/default/locale, read by the root run (window_language),
+    not the language of the person's session; the note's size sentence comes from the entry's action in that language.
+  * LOCAL164 says "Solaar is already installed and stays as it is, so OpenLogi is not installed beside it" in the ten languages
+    (the plan also installs Solaar for a Lenovo receiver, so "a Solaar you installed yourself" was not always true); pt_BR LOCAL165
+    "central de aplicativos", one name. LOCAL250, LOCAL255 and LOCAL257 are English in the nine other files until translated.
+  * Tests: tests/openlogi-entry.sh rows busctl-yes, busctl-no, busctl-unknown, busctl-nonet, stale-button, stale-unplugged,
+    stale-solaar, no-app-center, window-en, window-pt_BR, window-pt_PT, window-session; tests/logitech.py class Words (the
+    sentences) and a comment on the two tests that cannot fail by construction.
+
+-------------------------------------------------------------------------------
   Version 0.1.57 (2026-12-18)
 -------------------------------------------------------------------------------
   * Row 793 (Daniel, 2026-12-17: "yes, include in our aptus, and enable auto install with the hardware setup"): a computer with a
@@ -7,12 +39,13 @@
     (/usr/lib/sparky-aptus-stereo-appcenter/actions/entry openlogi install): the maker's current release, read where the maker's own
     installer reads it, its minisign signature and its SHA256SUMS entry checked before apt sees the package. That verified download
     is the app center's one implementation; nothing of it is copied here, and nothing of the release (version, size, hash) is
-    written in this package. Depends on sparky-aptus-stereo-appcenter (>= 0.1.29), the first that has the entry.
+    written in this package. (0.1.58 corrects the first draft's "Depends" on the app center: see there.)
   * Row 791's rule holds for it: the step is read back (the package openlogi installed and openlogi-desktop there), or named as
     failed with the entry's own last sentence and kept as a problem whose Repair is Hardware Setup itself, so the next run plans it
     again (LOCAL254, LOCAL172, ten languages). The plan window's note says what will be downloaded, with the size the app center
     reads from the maker just now and its metered notice (LOCAL251; LOCAL252 when the size cannot be read now).
-  * On a metered connection a run nobody started from the menu (the installer's, a first start) downloads nothing from the maker's
+  * On a metered connection a run nobody started from the menu (a Repair of a kept problem, or sparky-stereo-hardware --auto typed
+    in a terminal; 0.1.58 lists the callers) downloads nothing from the maker's
     site: it keeps a problem (LOCAL250) whose Repair, sparky-stereo-hardware --auto --metered-ok, downloads it now, as the Cooling
     page's first step does; a run the person started from the menu has shown them the plan with the size and the notice, and goes on.
   * A Solaar the person installed is theirs (Daniel, 2026-11-07: "If manually installed leave it"; the main session's reading for

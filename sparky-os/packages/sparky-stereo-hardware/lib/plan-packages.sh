@@ -144,18 +144,57 @@ plan_apply_phase() {
 # the step is then read back like a package: installed, or named as failed and kept as a problem that the next run plans again.
 APP_CENTER_ENTRY=/usr/lib/sparky-aptus-stereo-appcenter/actions/entry
 
-# the connection is metered (NetworkManager's Metered: 1 yes, 3 guess-yes). A fixture says it in its file "metered". At an
-# unattended start NetworkManager may not have said yet what the connection is: wait for it, a minute at most (as the Cooling
-# page's first step does)
+# plan_metered: whether the connection is metered, as NetworkManager says it (Metered: 1 yes, 3 guess-yes; 2 no, 4 guess-no).
+# Status 0 metered, 1 not metered, 2 it could not be told (the reason in metered_why, in the words the app center's reader uses,
+# so the log says what Stereo APTus says). A fixture says it in its file "metered" (yes, no, unknown); a fixture without that file
+# is read as a real computer is, so the same code runs in a test. At an unattended start NetworkManager may not have said yet
+# what the connection is: wait for it, a minute at most (as the Cooling page's first step does)
+# shellcheck disable=SC2034
 plan_metered() {
-	local value
-	if [[ -n ${fixture:-} ]]; then
-		[[ $(cat "$FACTS/metered" 2>/dev/null) == yes ]]
-		return
+	local value why
+	metered_why=
+	if [[ -n ${fixture:-} && -r $FACTS/metered ]]; then
+		case $(cat "$FACTS/metered") in
+			yes) return 0 ;;
+			no) return 1 ;;
+			*) metered_why='the fixture does not say'; return 2 ;;
+		esac
 	fi
 	if command -v nm-online >/dev/null 2>&1; then nm-online -q -t 60 >/dev/null 2>&1 || true; fi
-	value=$(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>/dev/null) || return 1
-	[[ $value == 'u 1' || $value == 'u 3' ]]
+	if ! command -v busctl >/dev/null 2>&1; then
+		metered_why='busctl is not installed'
+		return 2
+	fi
+	if ! value=$(timeout 5 busctl --system get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager Metered 2>"$WORK/metered.err"); then
+		why=$(grep -v '^[[:space:]]*$' "$WORK/metered.err" 2>/dev/null | head -n 1 | cut -c1-200 || true)
+		metered_why="NetworkManager did not answer: ${why:-busctl failed}"
+		return 2
+	fi
+	case $value in
+		'u 1' | 'u 3') return 0 ;;
+		'u 2' | 'u 4') return 1 ;;
+		'u 0') metered_why='NetworkManager does not know (unknown)' ;;
+		*) metered_why="NetworkManager answered \"$value\"" ;;
+	esac
+	return 2
+}
+
+# plan_entry_read ID: what the entry's own action says it will download, read from the maker now, in the language of the plan
+# window (window_language: the system's, as the rest of the window), into $WORK/ID-size.out (the size sentence and the
+# metered notice) or, when it cannot be read, the reason into $WORK/ID-size.err; status 0 when it was read. A fixture may carry
+# the answer in its file ID-size (the first line is the size sentence).
+plan_entry_read() {
+	local id=$1 code
+	if [[ -n ${fixture:-} && -r $FACTS/$id-size ]]; then
+		cp "$FACTS/$id-size" "$WORK/$id-size.out"
+		return 0
+	fi
+	code=$(window_language)
+	if [[ -x $APP_CENTER_ENTRY ]] && env LC_ALL="$code.UTF-8" LANGUAGE= timeout 90 "$APP_CENTER_ENTRY" size "$id" >"$WORK/$id-size.out" 2>"$WORK/$id-size.err"; then
+		return 0
+	fi
+	[[ -x $APP_CENTER_ENTRY ]] || echo "$APP_CENTER_ENTRY is not installed" >"$WORK/$id-size.err"
+	return 1
 }
 
 # plan_entry_readback ID: what the entry made is there (the package is installed and its command can be run)
@@ -167,7 +206,7 @@ plan_entry_readback() {
 }
 
 plan_apply_entry() {
-	local id=$1 out status=0 last
+	local id=$1 out status=0 last held=0 size
 	case "$id" in
 		openlogi) ;;
 		*) err 169 "$id"; return 1 ;;
@@ -178,19 +217,33 @@ plan_apply_entry() {
 		return 0
 	fi
 	# started by the menu the person saw the plan with the download's size and the metered notice and pressed Install; an
-	# unattended run (the installer's first start, a Repair of an older problem) downloads nothing from the maker's site on a
-	# metered connection: it keeps a problem whose Repair downloads it now (--metered-ok), as the Cooling page does
-	if [[ ${SPARKY_STEREO_HARDWARE_GUI:-} != 1 && -z ${metered_ok:-} ]] && plan_metered; then
-		err 250 "$id"
-		if ! sparky-stereo-problems keep --repair '["sparky-stereo-hardware","--auto","--metered-ok"]' \
-			sparky-stereo-hardware "plan-$id" LOCAL250 "$id" >/dev/null; then
-			err 175 "$id"
+	# unattended run (a Repair of an older problem, a start no person made) downloads nothing from the maker's site on a
+	# metered connection: it keeps a problem whose Repair downloads it now (--metered-ok), as the Cooling page does. When the
+	# state cannot be read the run says so, in the app center's own sentence, and goes on (as the app center does)
+	if [[ ${SPARKY_STEREO_HARDWARE_GUI:-} != 1 && -z ${metered_ok:-} ]]; then
+		plan_metered || held=$?
+		case $held in
+			0) held=1 ;;
+			1) held=0 ;;
+			*) log "NOTE $(source "$SHARE/$(window_language)"; render_message 256 "$metered_why")"; held=0 ;;
+		esac
+		if ((held)); then
+			# what the Repair will download, read from the maker now, or that it could not be read
+			if plan_entry_read "$id"; then
+				size=$(head -n 1 "$WORK/$id-size.out")
+				err 250 "$size"
+				plan_keep_held 250 "$id" "$size"
+			else
+				size=$(grep -v '^[[:space:]]*$' "$WORK/$id-size.err" 2>/dev/null | tail -n 1 | cut -c1-300 || true)
+				err 257 "${size:-$APP_CENTER_ENTRY}"
+				plan_keep_held 257 "$id" "${size:-$APP_CENTER_ENTRY}"
+			fi
+			return 1
 		fi
-		return 1
 	fi
 	if [[ ! -x $APP_CENTER_ENTRY ]]; then
-		err 178
-		plan_problem 254 "$id" "the entry is missing: update Stereo APTus"
+		# the person removed Stereo APTus (Hardware Setup only recommends it): said, kept, and the sentence says what to install
+		plan_problem 255 "$id"
 		return 1
 	fi
 	out=$WORK/entry-$id.out
@@ -213,6 +266,17 @@ plan_apply_entry() {
 	log "$id installed through its app center entry and read back"
 }
 
+# plan_keep_held MESSAGE ID SENTENCE: the problem of a download held on a metered connection, with its Repair (--metered-ok);
+# the message names the program itself and takes the sentence (the size read from the maker, or why it could not be read)
+plan_keep_held() {
+	local message=$1 id=$2
+	shift 2
+	if ! sparky-stereo-problems keep --repair '["sparky-stereo-hardware","--auto","--metered-ok"]' \
+		sparky-stereo-hardware "plan-$id" "LOCAL$message" "$@" >/dev/null; then
+		err 175 "$id"
+	fi
+}
+
 # The main runner owns these.
 # shellcheck disable=SC2154
 plan_apply_entries() {
@@ -221,19 +285,27 @@ plan_apply_entries() {
 		[[ $kind == entry ]] || continue
 		plan_apply_entry "$id" || failed=1
 	done <"$WORK/plan"
+	# a kept problem of an entry that this plan no longer has is over: the program was installed from the app center's own button,
+	# the device was unplugged, or a Solaar is there (the plan offers OpenLogi then, it does not install it)
+	for id in openlogi; do
+		grep -q $'^entry\t'"$id"$'\t' "$WORK/plan" && continue
+		if sparky-stereo-problems list 2>/dev/null | grep -q "sparky-stereo-hardware.*plan-$id"; then
+			if sparky-stereo-problems clear sparky-stereo-hardware "plan-$id" >/dev/null; then
+				log "$id: the earlier problem is cleared, this plan no longer installs it"
+			else
+				err 175 "$id"
+				failed=1
+			fi
+		fi
+	done
 }
 
 # plan_entry_note ID: the plan window's sentence for an entry of the plan, with what the entry itself says it will download
 # (its size read from the maker now, and the metered notice, in the person's language), or why that could not be read
 plan_entry_note() {
-	local id=$1 locale out reason
-	locale=$(sed -nE 's/^LANG=["\x27]?([a-z]{2}_[A-Z]{2})(\.[^"\x27]*)?["\x27]?$/\1/p' "${LOCALE_FILE:-/etc/default/locale}" 2>/dev/null || true)
-	if [[ -n ${fixture:-} && -r $FACTS/$id-size ]]; then
-		render_message 251 "$(paste -sd' ' "$FACTS/$id-size")"
-		return 0
-	fi
-	if [[ -x $APP_CENTER_ENTRY ]] && out=$(env LC_ALL="${locale:-en_US}.UTF-8" LANGUAGE= timeout 90 "$APP_CENTER_ENTRY" size "$id" 2>"$WORK/$id-size.err"); then
-		render_message 251 "$(paste -sd' ' <<<"$out")"
+	local id=$1 reason
+	if plan_entry_read "$id"; then
+		render_message 251 "$(paste -sd' ' "$WORK/$id-size.out")"
 	else
 		reason=$(grep -v '^[[:space:]]*$' "$WORK/$id-size.err" 2>/dev/null | tail -n 1 | cut -c1-300 || true)
 		render_message 252 "${reason:-$APP_CENTER_ENTRY}"

@@ -14,6 +14,20 @@
 #   metered-held     a metered connection, nobody started it from the menu: nothing downloaded, a problem kept with its Repair
 #   metered-menu     a metered connection, started from the menu (the person saw the plan): goes on
 #   metered-repair   the Repair of the held problem (--metered-ok): installs
+# Continuation 1 (the review of the first hand-back), rows that read the state as a computer does (a busctl in front of the real one,
+# no fixture file "metered"):
+#   busctl-yes       NetworkManager says metered (u 1): held, and the kept problem says what it would download (read from the maker)
+#   busctl-no        not metered (u 2): installs, nothing said about it
+#   busctl-unknown   NetworkManager does not answer: the app center's own sentence "Could not tell whether this connection is metered"
+#                    is said in the log, and the run goes on and installs
+#   busctl-nonet     metered and no network: held, and the problem says the size could not be read (run in a container with no network)
+#   stale-button     a kept problem and OpenLogi installed from the app center's own button: the run clears it
+#   stale-unplugged  a kept problem and no Logitech device any more: the run clears it
+#   stale-solaar     a kept problem and a Solaar there (the plan only offers OpenLogi): the run clears it
+#   no-app-center    Stereo APTus removed (Hardware Setup only recommends it): a problem is kept whose sentence says to install it
+#   window-en, window-pt_BR, window-pt_PT   the plan window's note through the real actions/entry size, in the window's language
+#                    (the computer's, /etc/default/locale: pt_PT has no file of the window's, so the whole window is English)
+#   window-session   the system says English and the person's session says Portuguese: the note is English with the rest of the window
 set -uo pipefail
 export LC_ALL=C DEBIAN_FRONTEND=noninteractive
 row=${1:?row}
@@ -36,7 +50,80 @@ setup() { mkdir -p "$work/bin"; printf '#!/bin/sh\nexit 0\n' >"$work/bin/sensors
 setup
 hw() { sparky-stereo-hardware "$@" >"$work/run.log" 2>&1; local code=$?; cat "$work/run.log"; echo "hardware exit status: $code"; return $code; }
 problem_kept() { sparky-stereo-problems list 2>&1 | grep -q 'sparky-stereo-hardware.*plan-openlogi'; }
+shim_busctl() { # VALUE | fail: a busctl in place of the real one, for every program of the run (the app center's action reads it with a PATH of its own)
+	[[ -e /usr/bin/busctl.real ]] || cp -p /usr/bin/busctl /usr/bin/busctl.real
+	if [[ $1 == fail ]]; then
+		printf '#!/bin/sh\necho "Failed to connect to bus: No such file or directory" >&2\nexit 1\n' >/usr/bin/busctl
+	else
+		printf '#!/bin/sh\necho "%s"\n' "$1" >/usr/bin/busctl
+	fi
+	chmod +x /usr/bin/busctl
+}
+keep_old_problem() { sparky-stereo-problems keep --repair '["sparky-stereo-hardware","--auto"]' sparky-stereo-hardware plan-openlogi LOCAL254 openlogi 'an earlier failure' >/dev/null; }
+# the plan window's note: the window's own functions (load_strings, plan_entry_note, plan_for_person) run as the script runs them,
+# with the real actions/entry size (no fixture file for the size) and a system language chosen by the row; yad itself is not drawn
+# (the script refuses a fixture in a window; the note is built by these functions and shown through plan_for_person)
+window() { # SYSTEM-LANG SESSION-LANG
+	local locale=$work/locale
+	printf 'LANG=%s.UTF-8\n' "$1" >"$locale"
+	LOCALE_FILE=$locale LANG=${2:-en_US}.UTF-8 bash -c '
+		SHARE=/usr/share/sparky/sparky-stereo-hardware; LIB=/usr/lib/sparky-stereo-hardware; WORK=$(mktemp -d); fixture=
+		source "$LIB/actions.sh"; source "$LIB/plan-packages.sh"; load_strings
+		printf "note\tOpenLogi\t%s\n" "$(plan_entry_note openlogi)" >"$WORK/plan"
+		plan_for_person "$WORK/plan"' >"$work/window.txt" 2>"$work/window.err"
+	echo "--- the window's note (system language $1, the person's session language ${2:-en_US})"; cat "$work/window.txt" "$work/window.err"
+}
 case $row in
+busctl-yes|busctl-no|busctl-unknown|busctl-nonet)
+	fx=$(fixture f); logitech "$fx"
+	case $row in busctl-yes|busctl-nonet) shim_busctl 'u 1' ;; busctl-no) shim_busctl 'u 2' ;; busctl-unknown) shim_busctl fail ;; esac
+	case $row in
+		busctl-yes) hw --auto --fixture "$fx" && status=1
+			reject installed
+			check problem_kept
+			check bash -c "sparky-stereo-problems list --json 2>&1 | grep -Fq 'Download now:'"
+			check bash -c "sparky-stereo-problems list 2>&1 | grep -Fq 'Repair: sparky-stereo-hardware --auto --metered-ok'" ;;
+		busctl-nonet) hw --auto --fixture "$fx" && status=1
+			reject installed
+			check problem_kept
+			check bash -c "sparky-stereo-problems list --json 2>&1 | grep -Fq 'size could not be read now'" ;;
+		busctl-no) hw --auto --fixture "$fx" || true
+			check installed
+			reject grep -Fq 'metered' "$work/run.log" ;;
+		busctl-unknown) hw --auto --fixture "$fx" || true
+			check grep -Fq 'NOTE Could not tell whether this connection is metered (NetworkManager did not answer: Failed to connect to bus' "$work/run.log"
+			check installed ;;
+	esac ;;
+stale-button|stale-unplugged|stale-solaar)
+	fx=$(fixture f)
+	case $row in
+		stale-button) logitech "$fx"; printf 'yes\n' >"$fx/openlogi-present" ;;
+		stale-solaar) logitech "$fx"; printf 'yes\n' >"$fx/solaar-present" ;;
+	esac
+	keep_old_problem
+	check problem_kept
+	hw --auto --fixture "$fx" || true
+	reject problem_kept ;;
+no-app-center)
+	fx=$(fixture f); logitech "$fx"
+	dpkg -r --force-depends sparky-aptus-stereo-appcenter >/dev/null 2>&1
+	reject test -e /usr/lib/sparky-aptus-stereo-appcenter/actions/entry
+	hw --auto --fixture "$fx" && status=1
+	reject installed
+	check problem_kept
+	check bash -c "sparky-stereo-problems list --json 2>&1 | grep -Fq 'Install Stereo APTus'" ;;
+window-en|window-pt_BR|window-pt_PT|window-session)
+	case $row in
+		window-en) window en_US en_US ;;
+		window-pt_BR) window pt_BR pt_BR ;;
+		window-pt_PT) window pt_PT pt_PT ;;
+		window-session) window en_US pt_BR ;;
+	esac
+	check test -s "$work/window.txt"
+	case $row in
+		window-pt_BR) check grep -Fq 'Download agora:' "$work/window.txt"; reject grep -Fq 'Download now:' "$work/window.txt" ;;
+		*) check grep -Fq 'Download now:' "$work/window.txt"; reject grep -Fq 'Download agora:' "$work/window.txt" ;;
+	esac ;;
 installed)
 	fx=$(fixture f); logitech "$fx"
 	check bash -c "sparky-stereo-hardware --dry-run --fixture $fx 2>&1 | grep -Fq $'entry\topenlogi\t046d:c52b'"
@@ -70,7 +157,7 @@ solaar)
 	reject installed
 	check grep -Fq $'offer\topenlogi\t046d:c52b' "$work/run.log"
 	reject grep -Fq $'entry\topenlogi' "$work/run.log"
-	check grep -Fq 'NOTE Logitech hardware found. A Solaar you installed yourself stays as it is, so OpenLogi is not installed beside it.' "$work/run.log" ;;
+	check grep -Fq 'NOTE Logitech hardware found. Solaar is already installed and stays as it is, so OpenLogi is not installed beside it.' "$work/run.log" ;;
 present)
 	fx=$(fixture f); logitech "$fx"; printf 'yes\n' >"$fx/openlogi-present"
 	hw --auto --fixture "$fx" || true

@@ -106,23 +106,34 @@ err() {
 	fi
 }
 
-# load_strings: the window strings in the language of /etc/default/locale (Paweł's way: the whole LANG first, then the
-# bare language; English otherwise), from SHARE
-load_strings() {
-	source "$SHARE/en"
+# window_language: the code of the language the window speaks (Paweł's way: the whole LANG of /etc/default/locale first, then
+# the bare language; English otherwise). This is the one source of the plan window's language: its strings (load_strings), the
+# notes it takes from other programs (the app center's download size) and a run's problem sentences read the same file, so a
+# window never mixes two languages. The language of the person's own session is not read: this window is drawn for the
+# computer, by a program run as root, and says everything in the computer's language.
+window_language() {
 	local locale_code
 	locale_code=$(sed -nE 's/^LANG=["\x27]?([a-z]{2}_[A-Z]{2})(\.[^"\x27]*)?["\x27]?$/\1/p' "${LOCALE_FILE:-/etc/default/locale}" 2>/dev/null || true)
 	case "$locale_code" in
-		pl_PL) source "$SHARE/pl" ;;
-		pt_BR) source "$SHARE/pt_BR" ;;
-		zh_CN) source "$SHARE/zh_CN" ;;
-		zh_TW) source "$SHARE/zh_TW" ;;
-		fr_*) source "$SHARE/fr" ;;
-		de_*) source "$SHARE/de" ;;
-		es_*) source "$SHARE/es" ;;
-		ja_*) source "$SHARE/ja" ;;
-		ko_*) source "$SHARE/ko" ;;
+		pl_PL) echo pl ;;
+		pt_BR) echo pt_BR ;;
+		zh_CN) echo zh_CN ;;
+		zh_TW) echo zh_TW ;;
+		fr_*) echo fr ;;
+		de_*) echo de ;;
+		es_*) echo es ;;
+		ja_*) echo ja ;;
+		ko_*) echo ko ;;
+		*) echo en ;;
 	esac
+}
+
+# load_strings: the window strings in the window's language (window_language), from SHARE
+load_strings() {
+	local code
+	source "$SHARE/en"
+	code=$(window_language)
+	[[ $code == en ]] || source "$SHARE/$code"
 }
 
 # plan_answer CODE: what the plan window's exit code means. yad gives the number of the button pressed (0 install, 2

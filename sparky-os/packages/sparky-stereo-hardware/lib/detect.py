@@ -347,8 +347,9 @@ if logitech:
     say("found", "logitech", ", ".join(logitech))
     # OpenLogi is the edition's program for Logitech devices, installed by the plan through its app center entry (row 793; Daniel,
     # 2026-12-17: "yes, include in our aptus, and enable auto install with the hardware setup"). Nothing is planned where it is
-    # already there. A Solaar the person installed is theirs (Daniel, 2026-11-07: "If manually installed leave it"; the main
-    # session's reading for this pair): OpenLogi is then only offered, one click away, and the plan says so
+    # already there. A Solaar that is installed stays (the person's own: Daniel, 2026-11-07: "If manually installed leave it"; or the
+    # one this plan installs for a Lenovo receiver, line 374): OpenLogi is not installed beside it (the main session's reading for
+    # this pair, not his words), it is only offered, one click away, and the plan says so
     if (read_optional("openlogi-present") or "").strip() != "yes":
         if (read_optional("solaar-present") or "").strip() == "yes":
             emit("offer", "openlogi\t" + " ".join(logitech))
