@@ -332,8 +332,8 @@ void ThrowSession::warnUnmarked(const PipeWireBaseEncodedStream::FramePacking &p
     const QString format = OutputFormat::words(packing);
     const QString context = QStringLiteral("@info a running Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format");
     const QString message = QStringLiteral("This computer's video encoder for %2 (FFmpeg's %1) cannot write the 3D mark of %3, so the television shows "
-                                           "this screen flat. KWin keeps %3 for this television's screen, so every later Throw to it will be refused "
-                                           "until the screen is set back to 2D: while this Throw runs, the screen is in Display Settings.");
+                                           "this screen flat. KWin keeps this format for this television's screen, so every later Throw to it will be "
+                                           "refused until the screen is set back to 2D: while this Throw runs, the screen is in Display Settings.");
     const QString english = QString(message).arg(encoder, m_device.name, format);
     qCWarning(THROW).noquote() << "warning:" << english;
     m_warning = Tell::words(context, message, {encoder, m_device.name, format});
