@@ -42,6 +42,12 @@ KCM.SimpleKCM {
 
     title: device.name || ""
 
+    // the first item of a choice: what Automatic gives, or plain "Automatic" where it gives nothing (a Throw that cannot start)
+    function automatic(what) {
+        return what ? i18ndc("sparky-stereo-throw", "@item the table's choice; %1 what it is", "Automatic (%1)", what)
+                    : i18ndc("sparky-stereo-throw", "@item the table's choice, when it gives nothing", "Automatic")
+    }
+
     Kirigami.FormLayout {
         Kirigami.Separator {
             Kirigami.FormData.isSection: true
@@ -137,7 +143,7 @@ KCM.SimpleKCM {
             valueRole: "value"
             implicitContentWidthPolicy: QQC2.ComboBox.WidestText
             model: {
-                const rows = [{value: "", text: i18ndc("sparky-stereo-throw", "@item the table's choice; %1 what it is", "Automatic (%1)", page.current.autoCodecLabel || "")}]
+                const rows = [{value: "", text: page.automatic(page.current.autoCodecLabel)}]
                 for (const c of page.codecRows) {
                     rows.push({value: c.codec, text: c.available ? c.label : i18ndc("sparky-stereo-throw", "@item a codec this computer cannot encode; %1 its name", "%1 (no encoder on this computer)", c.label)})
                 }
@@ -156,7 +162,7 @@ KCM.SimpleKCM {
             model: {
                 if (page.isTv) {
                     // the modes one entry of the television holds, with the kept sound when there is one
-                    const rows = [{value: "", text: i18ndc("sparky-stereo-throw", "@item the table's choice; %1 what it is", "Automatic (%1)", page.current.autoMode || "")}]
+                    const rows = [{value: "", text: page.automatic(page.current.autoMode)}]
                     const seen = {}
                     for (const c of page.combinations) {
                         if (seen[c.mode] || (page.current.choiceSound && c.sound !== page.current.choiceSound)) {
@@ -167,7 +173,7 @@ KCM.SimpleKCM {
                     }
                     return rows
                 }
-                const rows = [{value: "", text: i18ndc("sparky-stereo-throw", "@item the table's choice; %1 what it is", "Automatic (%1)", page.codecRow.default || "")}]
+                const rows = [{value: "", text: page.automatic(page.codecRow.default)}]
                 for (const m of (page.codecRow.modes || [])) {
                     rows.push({value: m, text: m})
                 }
@@ -191,7 +197,7 @@ KCM.SimpleKCM {
             valueRole: "value"
             implicitContentWidthPolicy: QQC2.ComboBox.WidestText
             model: {
-                const rows = [{value: "", text: i18ndc("sparky-stereo-throw", "@item the table's choice; %1 what it is", "Automatic (%1)", page.current.autoSoundLabel || "")}]
+                const rows = [{value: "", text: page.automatic(page.current.autoSoundLabel)}]
                 for (const s of (page.current.sounds || [])) {
                     // a television: only the sounds one entry holds with the kept mode
                     if (page.isTv && page.current.choiceMode && !page.combinations.some(c => c.mode === page.current.choiceMode && c.sound === s.id)) {
@@ -215,6 +221,7 @@ KCM.SimpleKCM {
         }
         QQC2.Label {
             Kirigami.FormData.label: i18ndc("sparky-stereo-throw", "@label the sound a Throw sends", "Sound:")
+            visible: !!page.current.sound
             text: page.current.sound || ""
             wrapMode: Text.Wrap
             Layout.maximumWidth: Kirigami.Units.gridUnit * 24
