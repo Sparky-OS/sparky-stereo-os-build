@@ -18,6 +18,11 @@ void global(void *data, wl_registry *registry, uint32_t name, const char *interf
     auto connection = static_cast<WaylandConnection *>(data);
     if (!std::strcmp(interface, zkde_screencast_unstable_v1_interface.name) && version >= 7) {
         connection->m_screencast = static_cast<zkde_screencast_unstable_v1 *>(wl_registry_bind(registry, name, &zkde_screencast_unstable_v1_interface, 7));
+    } else if (!std::strcmp(interface, "kde_output_device_registry_v2")) {
+        // KWin announces its output devices through this registry's output event (kde-output-device-v2 version 21 and
+        // later), not as globals of their own
+        connection->m_outputRegistries.append({name, version});
+        Q_EMIT connection->outputRegistryAnnounced(name, version);
     }
 }
 void globalRemove(void *, wl_registry *, uint32_t)

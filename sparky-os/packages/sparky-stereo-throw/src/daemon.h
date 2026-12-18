@@ -9,6 +9,7 @@
 #include "devicetable.h"
 #include "discovery.h"
 #include "throwsession.h"
+#include "upnp.h"
 
 #include <QDBusContext>
 #include <QDBusMessage>
@@ -51,9 +52,12 @@ Q_SIGNALS:
 private:
     QJsonObject describe(const Device &device) const;
     Plan planFor(const Device &device) const;
+    // a device of either discovery (Cast by DNS-SD, DLNA televisions by SSDP), by its identity
+    std::optional<Device> findDevice(const QString &id) const;
     void finishInfo(const QString &id);
 
     Discovery m_discovery;
+    Renderers m_renderers;
     DeviceTable m_table;
     QHash<QString, QPointer<ThrowSession>> m_sessions;
     // the last state of each device's Throw, kept after its session ends so the reason of a failure stays readable

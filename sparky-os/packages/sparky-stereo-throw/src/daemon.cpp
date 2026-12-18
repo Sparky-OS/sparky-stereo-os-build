@@ -40,6 +40,56 @@ QString hostFor(const Device &device)
                                                                       : device.address.toString();
 }
 
+// whether the television's Sink (ConnectionManager:1 GetProtocolInfo, http-get entries) lists this MIME type
+bool sinkLists(const Device &device, const QString &mime)
+{
+    for (const QString &entry : device.sink) {
+        if (entry.section(QLatin1Char(':'), 2, 2).trimmed().compare(mime, Qt::CaseInsensitive) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// a DLNA television: H.264 in MPEG-TS at the table's mode (the unknown row's 1920x1080 at 30 for a set not in the
+// table), the MPEG-TS form its Sink lists, the best sound MPEG-TS carries that it did not refuse; what it cannot take is
+// refused with its sentence, never replaced
+Plan dlnaPlan(const Device &device, ModelRow row, const KConfigGroup &group)
+{
+    QList<CodecRow> h264;
+    for (const auto &c : row.codecs) {
+        if (c.codec == QLatin1String("h264")) {
+            h264.append(c);
+        }
+    }
+    row.codecs = h264;
+    row.video = true;
+    Plan plan = Codecs::plan(row, QStringLiteral("h264"), group.readEntry("Mode", QString()), QString(), {}, Codecs::encodable());
+    plan.dlna = true;
+    plan.info.format = QStringLiteral("mpegts");
+    plan.error = {};
+    if (sinkLists(device, QStringLiteral("video/mpeg"))) {
+        plan.info.mime = QStringLiteral("video/mpeg");
+    } else if (sinkLists(device, QStringLiteral("video/vnd.dlna.mpeg-tts"))) {
+        plan.info.mime = QStringLiteral("video/vnd.dlna.mpeg-tts");
+    } else if (device.sink.isEmpty() && !device.sinkError.isEmpty()) {
+        plan.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 what went wrong"),
+                      QStringLiteral("%1 did not say which formats it plays: %2."), {device.name, device.sinkError}};
+        return plan;
+    } else {
+        plan.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name"),
+                      QStringLiteral("%1 does not list H.264 in MPEG-TS among the formats it plays, so it cannot show the desktop."), {device.name}};
+        return plan;
+    }
+    if (!Codecs::encodable().contains(QStringLiteral("h264"))) {
+        plan.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 what is missing"),
+                      QStringLiteral("This computer cannot encode the H.264 %1 plays: %2."), {device.name, Codecs::missing(QStringLiteral("h264"))}};
+        return plan;
+    }
+    Codecs::pickSound(plan, group.readEntry("Sound", QString()), group.readEntry("SoundsFailed", QStringList()));
+    return plan;
+}
+
 QJsonObject volumeOf(const QJsonObject &status)
 {
     return status.value(QStringLiteral("volume")).toObject();
@@ -58,6 +108,24 @@ Daemon::Daemon(QObject *parent)
         }
         Q_EMIT DevicesChanged();
     });
+    // DLNA televisions (row 888), on the same page and in the same list
+    connect(&m_renderers, &Renderers::deviceAdded, this, [this] {
+        Q_EMIT DevicesChanged();
+    });
+    connect(&m_renderers, &Renderers::deviceRemoved, this, [this](const QString &id) {
+        if (auto session = m_sessions.value(id)) {
+            session->stop();
+        }
+        Q_EMIT DevicesChanged();
+    });
+}
+
+std::optional<Device> Daemon::findDevice(const QString &id) const
+{
+    if (auto device = m_discovery.device(id)) {
+        return device;
+    }
+    return m_renderers.device(id);
 }
 
 bool Daemon::start()
@@ -77,6 +145,10 @@ bool Daemon::start()
     if (!m_discovery.start()) {
         // without DNS-SD no device appears by itself: said in the log and on the page (Devices() is empty)
         qCWarning(THROW) << m_discovery.error();
+    }
+    if (!m_renderers.start()) {
+        // without SSDP no television appears by itself: said in the log (Devices() lists none)
+        qCWarning(THROW) << "Televisions on the network cannot be searched:" << m_renderers.error();
     }
     return true;
 }
@@ -101,6 +173,9 @@ Plan Daemon::planFor(const Device &device) const
         row.video = false;
     }
     const KConfigGroup group = choiceGroup(device.id);
+    if (device.dlna) {
+        return dlnaPlan(device, row, group);
+    }
     return Codecs::plan(row, group.readEntry("Codec", QString()), group.readEntry("Mode", QString()), group.readEntry("Sound", QString()),
                         group.readEntry("SoundsFailed", QStringList()), row.video ? Codecs::encodable() : QStringList());
 }
@@ -178,7 +253,14 @@ QJsonObject Daemon::describe(const Device &device) const
         {QStringLiteral("limited"), plan.limited.translated()},
         {QStringLiteral("planError"), plan.error.translated()},
         {QStringLiteral("state"), QStringLiteral("idle")},
+        {QStringLiteral("kind"), device.dlna ? QStringLiteral("dlna") : QStringLiteral("cast")},
     };
+    if (device.dlna) {
+        o.insert(QStringLiteral("manufacturer"), device.manufacturer);
+        o.insert(QStringLiteral("sink"), QJsonArray::fromStringList(device.sink));
+        o.insert(QStringLiteral("sinkError"), device.sinkError);
+        o.insert(QStringLiteral("mime"), plan.info.mime);
+    }
     if (const auto last = m_lastState.constFind(device.id); last != m_lastState.constEnd()) {
         o.insert(QStringLiteral("state"), last->first);
         o.insert(QStringLiteral("detail"), last->second);
@@ -198,7 +280,7 @@ QJsonObject Daemon::describe(const Device &device) const
 
 QString Daemon::SetChoice(const QString &id, const QString &codec, const QString &mode)
 {
-    const auto device = m_discovery.device(id);
+    const auto device = findDevice(id);
     if (!device) {
         return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no device %1 has been found").arg(id)}});
     }
@@ -231,7 +313,7 @@ QString Daemon::SetChoice(const QString &id, const QString &codec, const QString
 
 QString Daemon::SetSound(const QString &id, const QString &sound)
 {
-    const auto device = m_discovery.device(id);
+    const auto device = findDevice(id);
     if (!device) {
         return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no device %1 has been found").arg(id)}});
     }
@@ -267,7 +349,7 @@ QString Daemon::Status(const QString &id)
 QString Daemon::Devices()
 {
     // by the names the devices give themselves, in the person's collation; the identity orders equal names
-    auto devices = m_discovery.devices();
+    auto devices = m_discovery.devices() + m_renderers.devices();
     QCollator collator;
     collator.setNumericMode(true);
     std::sort(devices.begin(), devices.end(), [&collator](const Device &a, const Device &b) {
@@ -283,7 +365,7 @@ QString Daemon::Devices()
 
 QString Daemon::Throw(const QString &id)
 {
-    const auto device = m_discovery.device(id);
+    const auto device = findDevice(id);
     if (!device) {
         return QStringLiteral("no device %1 has been found").arg(id);
     }
@@ -291,6 +373,7 @@ QString Daemon::Throw(const QString &id)
         return QString();
     }
     auto session = new ThrowSession(*device, m_table.row(device->model), planFor(*device), this);
+    session->setUpnpNetwork(m_renderers.network());
     m_sessions.insert(id, session);
     connect(session, &ThrowSession::stateChanged, this, [this, id](const QString &state, const QString &detail) {
         m_lastState.insert(id, {state, detail});
@@ -343,7 +426,7 @@ QString Daemon::Stop(const QString &id)
 
 QString Daemon::DeviceInfo(const QString &id)
 {
-    const auto device = m_discovery.device(id);
+    const auto device = findDevice(id);
     if (!device) {
         return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no device %1 has been found").arg(id)}});
     }
@@ -450,7 +533,7 @@ void Daemon::finishInfo(const QString &id)
 
 QString Daemon::SetVolume(const QString &id, double level, int muted)
 {
-    const auto device = m_discovery.device(id);
+    const auto device = findDevice(id);
     if (!device) {
         return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no device %1 has been found").arg(id)}});
     }

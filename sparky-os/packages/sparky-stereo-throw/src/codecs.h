@@ -54,6 +54,8 @@ struct Plan {
     QString soundChoice; // the person's sound for the device ("" for the table's pick)
     Said error; // why this Throw cannot be made as chosen (empty when it can)
     Said limited; // why the device gets less than it can show (empty when it gets its best)
+    // a DLNA television (row 888): MPEG-TS, the DLNA HTTP answer, UPnP AV control
+    bool dlna = false;
 };
 
 namespace Codecs

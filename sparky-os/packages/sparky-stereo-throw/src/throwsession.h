@@ -9,7 +9,9 @@
 #include "devicetable.h"
 #include "discovery.h"
 #include "networkscreen.h"
+#include "outputformat.h"
 #include "streamer.h"
+#include "upnp.h"
 
 #include <QElapsedTimer>
 #include <QJsonObject>
@@ -28,6 +30,12 @@ public:
 
     void start();
     void stop();
+    // the daemon's network access for UPnP AV control (a DLNA television): it outlives the session, so the Stop sent at
+    // the end still goes out
+    void setUpnpNetwork(QNetworkAccessManager *network)
+    {
+        m_upnp = network;
+    }
 
     QString state() const
     {
@@ -65,6 +73,12 @@ private:
     void startStream(quint64 serial, quint32 node);
     void onReceiverStatus(const QJsonObject &status, int requestId);
     void onMediaStatus(const QJsonObject &payload);
+    // a DLNA television (row 888): Stop, SetAVTransportURI with its DIDL-Lite, Play, then its transport state each 2 s
+    void dlnaStart();
+    void dlnaPoll();
+    QString didl() const;
+    void onFramePacking(PipeWireBaseEncodedStream::FramePacking packing, bool rightFirst);
+    void checkMark();
 
     Device m_device;
     ModelRow m_row;
@@ -88,6 +102,11 @@ private:
     QString m_state = QStringLiteral("starting");
     QString m_detail;
     QJsonObject m_media; // the last MEDIA_STATUS entry
+    QNetworkAccessManager *m_upnp = nullptr;
+    QTimer m_transportPoll;
+    QString m_transportState; // the television's CurrentTransportState
+    bool m_dlnaPlaying = false;
+    std::unique_ptr<OutputFormat> m_format;
 };
 
 } // namespace Throw

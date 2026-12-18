@@ -58,6 +58,7 @@ public:
         QByteArray audioExtradata;
         int audioFrameSize = 0;
         int audioInitialPadding = 0;
+        bool m2ts = false; // MPEG-TS with a 4-byte timestamp before each packet (video/vnd.dlna.mpeg-tts)
     };
     Muxer(QTcpSocket *socket, const Tracks &tracks);
     ~Muxer();
@@ -112,6 +113,17 @@ public:
     void stop();
     // the URL the device is asked to load
     QString url() const;
+    // the fourth field of a DLNA protocolInfo for this live stream, the same in the HTTP answer and the DIDL-Lite
+    static QByteArray dlnaFeatures()
+    {
+        return QByteArrayLiteral("DLNA.ORG_OP=00;DLNA.ORG_FLAGS=8d100000000000000000000000000000");
+    }
+    // the frame packing of the network screen, given to the H.264 encoder (row 888); the encoder's name once it opened
+    void setFramePacking(PipeWireBaseEncodedStream::FramePacking packing, bool rightFirst);
+    QString encoderName() const
+    {
+        return m_encoderName;
+    }
     QString error() const
     {
         return m_error;
@@ -138,6 +150,7 @@ public:
 Q_SIGNALS:
     void clientConnected(const QString &peer);
     void streaming(); // the first keyframe (or the first sound) went to the device
+    void encoderOpened(const QString &name);
     void failed(const QString &error);
 
 private:
@@ -161,6 +174,9 @@ private:
     QElapsedTimer m_clock;
     qint64 m_clockEpochMs = 0; // the wall clock when m_clock started
     bool m_announced = false;
+    QString m_encoderName;
+    PipeWireBaseEncodedStream::FramePacking m_framePacking = PipeWireBaseEncodedStream::FramePacking::None;
+    bool m_framePackingRightFirst = false;
     bool m_gotVideo = false;
     qint64 m_bytesBefore = 0;
     QString m_error;

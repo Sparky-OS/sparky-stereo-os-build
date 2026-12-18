@@ -23,6 +23,15 @@ struct Device {
     quint16 port = 8009;
     bool group = false; // a service on a port other than 8009 is a cast group (pychromecast discovery.py)
     QString service; // the DNS-SD service name, to match its removal
+    // a DLNA television (row 888): found by SSDP, played through UPnP AV, its identity the description's UDN
+    bool dlna = false;
+    QString manufacturer;
+    QString location; // the description's URL
+    QString avTransport; // control URLs, absolute
+    QString renderingControl;
+    QString connectionManager;
+    QStringList sink; // GetProtocolInfo's Sink, http-get entries
+    QString sinkError; // why the Sink could not be read ("" when it was)
 };
 
 class Discovery : public QObject

@@ -207,6 +207,8 @@ bool Muxer::begin(const QByteArray &keyFrame)
         // fragmented MP4 written as it goes: an empty moov, one fragment at each keyframe and at least every half second
         av_dict_set(&options, "movflags", "frag_keyframe+empty_moov+default_base_moof", 0);
         av_dict_set(&options, "frag_duration", "500000", 0);
+    } else if (m_tracks.format == QLatin1String("mpegts") && m_tracks.m2ts) {
+        av_dict_set(&options, "mpegts_m2ts_mode", "1", 0);
     }
     const int ret = avformat_write_header(m_context, &options);
     av_dict_free(&options);
@@ -330,6 +332,12 @@ bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const
         // and its player waited for the next one for ever (row 81, part D, on a real Chromecast). KPipeWire encodes the last
         // frame again at the mode's rate while no new one comes, as GNOME Network Displays' intervideosrc does.
         m_encoder->setConstantFramerate(true);
+        // the frame packing SEI of the network screen's 3D format, written by the encoder while it encodes (row 888)
+        m_encoder->setFramePacking(m_framePacking, m_framePackingRightFirst);
+        connect(m_encoder.get(), &PipeWireBaseEncodedStream::encoderOpened, this, [this](const QString &name) {
+            m_encoderName = name;
+            Q_EMIT encoderOpened(name);
+        });
         connect(m_encoder.get(), &PipeWireEncodedStream::newPacket, this, &Streamer::onVideoPacket);
         connect(m_encoder.get(), &PipeWireBaseEncodedStream::errorFound, this, [this](const QString &error) {
             qCWarning(THROW) << "encoder:" << error;
@@ -485,6 +493,15 @@ void Streamer::encodeAudio()
     av_packet_free(&pkt);
 }
 
+void Streamer::setFramePacking(PipeWireBaseEncodedStream::FramePacking packing, bool rightFirst)
+{
+    m_framePacking = packing;
+    m_framePackingRightFirst = rightFirst;
+    if (m_encoder) {
+        m_encoder->setFramePacking(packing, rightFirst);
+    }
+}
+
 void Streamer::stop()
 {
     if (m_encoder) {
@@ -524,7 +541,9 @@ QString Streamer::url() const
     return QStringLiteral("http://%1:%2/%3.%4")
         .arg(host)
         .arg(m_server.serverPort())
-        .arg(m_token, m_plan.info.format == QLatin1String("matroska") ? QStringLiteral("mkv") : m_plan.info.format);
+        .arg(m_token, m_plan.info.format == QLatin1String("matroska") ? QStringLiteral("mkv")
+                          : m_plan.info.format == QLatin1String("mpegts")  ? QStringLiteral("ts")
+                                                                           : m_plan.info.format);
 }
 
 void Streamer::onConnection()
@@ -565,8 +584,14 @@ void Streamer::onConnection()
                 socket->disconnectFromHost();
                 return;
             }
+            // a DLNA television is told the stream is live and paced by this computer (DLNA.ORG_FLAGS bits 31, 27, 26, 24,
+            // 20: sender paced, s0 and sN increasing, streaming, DLNA 1.5; gupnp-av's gupnp-dlna.h) with no byte or time
+            // seek (DLNA.ORG_OP=00), and no length is given; a Range it sends is ignored, as HTTP allows (RFC 9110
+            // 14.2), and the live stream is answered from its last key frame
+            const QByteArray dlna = m_plan.dlna ? QByteArrayLiteral("transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: ") + dlnaFeatures() + "\r\n"
+                                                : QByteArray();
             socket->write("HTTP/1.1 200 OK\r\nContent-Type: " + m_plan.info.mime.toUtf8()
-                          + "\r\nCache-Control: no-cache\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n");
+                          + "\r\nCache-Control: no-cache\r\nConnection: close\r\n" + dlna + "Access-Control-Allow-Origin: *\r\n\r\n");
             if (parts[0] == "HEAD") {
                 socket->disconnectFromHost();
                 return;
@@ -603,6 +628,7 @@ void Streamer::serve(QTcpSocket *socket)
     tracks.audioCodec = m_plan.info.audioCodec;
     tracks.rate = m_plan.audioRate;
     tracks.channels = m_plan.audioChannels;
+    tracks.m2ts = m_plan.info.mime == QLatin1String("video/vnd.dlna.mpeg-tts");
     if (m_audio) {
         tracks.audioExtradata = QByteArray(reinterpret_cast<const char *>(m_audio->extradata), m_audio->extradata_size);
         tracks.audioFrameSize = m_audio->frame_size;

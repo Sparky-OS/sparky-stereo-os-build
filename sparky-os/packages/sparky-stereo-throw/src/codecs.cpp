@@ -309,6 +309,11 @@ QStringList soundsFor(const QString &format)
     if (format == QLatin1String("ogg")) {
         return {QStringLiteral("flac"), QStringLiteral("opus"), QStringLiteral("vorbis")};
     }
+    if (format == QLatin1String("mpegts")) {
+        // what a DLNA television's MPEG-TS carries (ISO/IEC 13818-1 stream types; UMS's Sony renderer files list AAC, AC-3
+        // and MPEG audio for MPEG-TS): the stereo ones first, the 5.1 ones the person's choice, nothing upmixed
+        return {QStringLiteral("aac"), QStringLiteral("mp3"), QStringLiteral("ac3-5.1"), QStringLiteral("eac3-5.1")};
+    }
     if (format == QLatin1String("mp4")) {
         // no PCM in MP4 here: the receiver's player was not shown to take it
         ids.removeAll(QStringLiteral("pcm24"));

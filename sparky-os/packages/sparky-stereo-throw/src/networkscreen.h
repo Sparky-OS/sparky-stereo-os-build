@@ -38,6 +38,16 @@ public:
     void flush();
 
     zkde_screencast_unstable_v1 *m_screencast = nullptr;
+    // KWin's output device registry (kde_output_device_registry_v2 global: name, version), for the network screen's 3D
+    // format (row 888)
+    QList<QPair<quint32, quint32>> m_outputRegistries;
+    wl_registry *registry() const
+    {
+        return m_registry;
+    }
+
+Q_SIGNALS:
+    void outputRegistryAnnounced(quint32 name, quint32 version);
 
 private:
     WaylandConnection() = default;
