@@ -210,7 +210,8 @@ struct Renderers::Private {
 
     QTimer searchTimer;
     QTimer expiry;
-    QSet<QString> noted; // refusals said once each (bounded)
+    QSet<QString> noted; // refusals said once each (bounded per kind)
+    QHash<QString, int> notedPerKind;
 
     ~Private();
     void note(const QString &key, const QString &line);
@@ -423,18 +424,23 @@ Renderers::Private::~Private()
 
 void Renderers::Private::note(const QString &key, const QString &line)
 {
-    // a refusal is said once (a thousand forged announcements give one line each at most 256 times, then one more)
+    // a refusal is said once, and each kind of refusal (the key's word before ':') has its own 256 lines, so a flood of
+    // one kind (a thousand forged announcements) cannot silence another (a goodbye forged during a Throw). Found in
+    // the rig: after row X1's flood, row B1's ignored goodbye was not logged.
     if (noted.contains(key)) {
         return;
     }
-    if (noted.size() == 256) {
-        noted.insert(key);
-        qCWarning(THROW) << "SSDP: further refusals are not logged";
+    const QString kind = key.section(QLatin1Char(':'), 0, 0);
+    int &count = notedPerKind[kind];
+    if (count == 256) {
+        ++count;
+        qCWarning(THROW) << "SSDP: further refusals of this kind are not logged:" << kind;
         return;
     }
-    if (noted.size() > 256) {
+    if (count > 256) {
         return;
     }
+    ++count;
     noted.insert(key);
     qCWarning(THROW).noquote() << line;
 }

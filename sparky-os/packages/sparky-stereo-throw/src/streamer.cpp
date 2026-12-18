@@ -131,6 +131,29 @@ int Muxer::writeCallback(void *opaque, const uint8_t *buf, int size)
     if (!writer->m_socket || writer->m_socket->state() != QAbstractSocket::ConnectedState) {
         return AVERROR(EPIPE);
     }
+    if (writer->m_tracks.m2ts) {
+        // The 192-byte form: a TP_extra_header before each 188-byte packet, two copy-permission bits (0, copying free)
+        // and a 30-bit arrival time stamp on a 27 MHz clock, big-endian: the layout of libavformat's own writer
+        // (FFmpeg 9.1 mpegtsenc.c:1066-1071). libavformat's m2ts mode is not used for it: that mode takes Blu-ray's
+        // stream types (mpegtsenc.c:500-555), which have none for AAC, so AAC went out as private data (0x06, with
+        // libavformat's warning "is muxed as a private data stream") and a set listing AVC_TS_..._AAC_..._T found no
+        // sound. The packets are written as plain MPEG-TS (AAC 0x0f, AC-3 0x81) and the time each packet leaves is its
+        // arrival time stamp. (Found in the rig, row R2.)
+        writer->m_tsCarry.append(reinterpret_cast<const char *>(buf), size);
+        const qsizetype whole = writer->m_tsCarry.size() / 188 * 188;
+        QByteArray out;
+        out.reserve(whole / 188 * 192);
+        const quint32 ats = quint32((writer->m_tsClock.nsecsElapsed() * 27 / 1000) & 0x3fffffff);
+        const char head[4] = {char(ats >> 24), char(ats >> 16), char(ats >> 8), char(ats)};
+        for (qsizetype i = 0; i < whole; i += 188) {
+            out.append(head, 4);
+            out.append(writer->m_tsCarry.constData() + i, 188);
+        }
+        writer->m_tsCarry.remove(0, whole);
+        writer->m_socket->write(out);
+        writer->m_bytes += out.size();
+        return size;
+    }
     writer->m_socket->write(reinterpret_cast<const char *>(buf), size);
     writer->m_bytes += size;
     return size;
@@ -208,7 +231,9 @@ bool Muxer::begin(const QByteArray &keyFrame)
         av_dict_set(&options, "movflags", "frag_keyframe+empty_moov+default_base_moof", 0);
         av_dict_set(&options, "frag_duration", "500000", 0);
     } else if (m_tracks.format == QLatin1String("mpegts") && m_tracks.m2ts) {
-        av_dict_set(&options, "mpegts_m2ts_mode", "1", 0);
+        // plain MPEG-TS stream types; writeCallback adds each packet's time stamp
+        av_dict_set(&options, "mpegts_m2ts_mode", "0", 0);
+        m_tsClock.start();
     }
     const int ret = avformat_write_header(m_context, &options);
     av_dict_free(&options);

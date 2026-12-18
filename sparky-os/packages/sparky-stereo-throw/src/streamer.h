@@ -58,7 +58,7 @@ public:
         QByteArray audioExtradata;
         int audioFrameSize = 0;
         int audioInitialPadding = 0;
-        bool m2ts = false; // MPEG-TS with a 4-byte timestamp before each packet (video/vnd.dlna.mpeg-tts)
+        bool m2ts = false; // MPEG-TS with a 4-byte timestamp before each packet (video/vnd.dlna.mpeg-tts), written here
     };
     Muxer(QTcpSocket *socket, const Tracks &tracks);
     ~Muxer();
@@ -97,6 +97,8 @@ private:
     qint64 m_lastAudio = -1;
     qint64 m_bytes = 0;
     QString m_error;
+    QByteArray m_tsCarry; // the 192-byte form: what libavformat wrote past the last whole 188-byte packet
+    QElapsedTimer m_tsClock; // the 192-byte form: the arrival time stamps count from the stream's start
 };
 
 class Streamer : public QObject
