@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Check the events before the rig receiver signs out."""
+import json
+import os
+from pathlib import Path
+
+def read(name):
+    return Path(name).read_text(errors="replace")
+
+def require(condition, description):
+    if not condition:
+        raise SystemExit("FAIL " + description)
+
+gpu = os.environ["GPU"]
+link = os.environ["LINK"]
+renderer = "NVIDIA GeForce RTX 3060" if gpu == "nvidia" else "AMD Radeon Graphics (radeonsi, renoir"
+encoder = "h264_nvenc" if gpu == "nvidia" else "h264_vaapi"
+require("OpenGL renderer string: " + renderer in read("support"), "KWin renderer")
+require("Approved native panel control channel (" + link + ")" in read("discovery.log"), "lease approval")
+server = read("server.log")
+if os.environ.get("WRONG_PIN") == "1":
+    s = json.loads(read("receiver-summary.json"))
+    require(s["state"] == "3" and s["framesTaken"] == 0, "wrong pin must be rejected")
+    require("New client connected" not in server, "wrong pin reached sign-in")
+    print("PASS lease, wrong certificate pin refused before sign-in")
+    raise SystemExit(0)
+require("New client connected" in server, "post-connect")
+require("Started Plasma session" in server, "screencast")
+require(encoder in server, "hardware encoder " + encoder)
+require("QSize(2340, 1080)" in read("kwin.log"), "panel size")
+client = read("flat-headset.log")
+require("Got GFX RDPGFX_CODECID_AVC420" in client, "AVC420 surface")
+s = json.loads(read("receiver-summary.json"))
+require(s["state"] == "2" and s["failure"] == 0, "receiver stayed connected until sign-out")
+require(s["framesTaken"] > 10 and s["eyesMatched"] == s["framesTaken"], "matching frame numbers")
+print("PASS lease, RDP login and matched frames", link, gpu, encoder, s["eyesMatched"],
+      "at 2340x1080 AVC420, first frame after", s["firstFrameSeconds"], "s")
