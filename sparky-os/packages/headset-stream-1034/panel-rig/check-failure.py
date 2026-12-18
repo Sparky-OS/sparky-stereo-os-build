@@ -38,7 +38,8 @@ if os.environ.get("RIG_NOTICE"):
     notices = root / "notices"
     data = [json.loads(line) for line in notices.read_text().splitlines()] if notices.exists() else []
     expected = [{"action": "panelFailure", "code": case, "detail": refusal if case == "screencast" else ""}]
-    require(data == (expected if enabled and sentence else []), "wrong control notice")
+    attempts = server.count(trigger) if case == "tracking" else 1
+    require(data == (expected * attempts if enabled and sentence else []), "wrong control notice")
     require((root / "negotiated").exists() == enabled, "wrong capability reply")
     print("PASS TLS control", "opt-in" if enabled else "legacy", data)
 records = [json.loads(line) for line in sys.stdin]
