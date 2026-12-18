@@ -1,0 +1,136 @@
+Description: Relay a panel failure to the opted-in paired viewer before graphics activation
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS
+Forwarded: not-needed
+Last-Update: 2026-12-18
+
+--- a/discovery/PanelDiscovery.cpp
++++ b/discovery/PanelDiscovery.cpp
+@@ -26,6 +26,11 @@
+     , m_interface(QNetworkInterface::interfaceFromName(interface))
+     , m_transport(transport)
+ {
++    if (!QDBusConnection::sessionBus().connect(QStringLiteral("org.kde.krdp.PanelSessions"), QStringLiteral("/PanelSessions"),
++                                                QStringLiteral("org.kde.krdp.PanelSessions1"), QStringLiteral("panelFailed"),
++                                                this, SLOT(panelFailed(QString,QString,QString)))) {
++        qWarning("Could not subscribe to panel failures");
++    }
+     m_http.setTransferTimeout(5000);
+     connect(&m_search, &QTimer::timeout, this, [this] { UpnpSearchAsync(m_client, 2, HeadsetType, this); });
+ }
+@@ -183,8 +188,27 @@
+         const auto panel = KRdp::PanelDescriptor::fromJson(message.value(QStringLiteral("panel")).toObject());
+         if (!socket->isEncrypted() || !panel || panel->identity != peer->identity) { socket->abort(); return; }
+         peer->panel = message.value(QStringLiteral("panel")).toObject();
++        peer->panelFailures = message.value(QStringLiteral("panelFailures")).toBool();
+         peer->announced = true;
+         approve(socket);
++    }
++}
++
++void PanelDiscovery::panelFailed(const QString &lease, const QString &code, const QString &detail)
++{
++    for (auto it = m_peers.cbegin(); it != m_peers.cend(); ++it) {
++        auto socket = it.key();
++        const auto &peer = it.value();
++        if (lease.isEmpty() || peer->lease != lease || !peer->panelFailures || !socket->isEncrypted()
++            || !PairingTrust::isPaired(socket->peerCertificate())) {
++            continue;
++        }
++        const QJsonObject notice{{QStringLiteral("action"), QStringLiteral("panelFailure")},
++                                 {QStringLiteral("code"), code}, {QStringLiteral("detail"), detail}};
++        const auto bytes = QJsonDocument(notice).toJson(QJsonDocument::Compact) + '\n';
++        if (socket->write(bytes) != bytes.size()) {
++            qWarning("Could not send the panel failure to the headset");
++        }
+     }
+ }
+
+@@ -217,6 +241,9 @@
+         auto connection = QJsonObject::fromVariantMap(reply.value());
+         connection.insert(QStringLiteral("panel"), QJsonObject::fromVariantMap(qdbus_cast<QVariantMap>(reply.value().value(QStringLiteral("panel")))));
+         connection.remove(QStringLiteral("lease"));
++        if (peer->panelFailures) {
++            connection.insert(QStringLiteral("panelFailures"), true);
++        }
+         connection.insert(QStringLiteral("action"), QStringLiteral("connect"));
+         connection.insert(QStringLiteral("security"), QStringLiteral("nla"));
+         guardedSocket->write(QJsonDocument(connection).toJson(QJsonDocument::Compact) + '\n');
+--- a/discovery/PanelDiscovery.h
++++ b/discovery/PanelDiscovery.h
+@@ -28,6 +28,7 @@
+         QJsonObject panel;
+         bool announced = false;
+         bool pending = false;
++        bool panelFailures = false;
+         QTimer heartbeat;
+         QElapsedTimer lastReply;
+     };
+@@ -35,6 +36,7 @@
+     void inspect(const QUrl &url);
+     void connectPanel(const QString &address, quint16 port, const QString &identity);
+     void receive(QSslSocket *socket);
++    Q_SLOT void panelFailed(const QString &lease, const QString &code, const QString &detail);
+     void approve(QSslSocket *socket);
+     void release(QSslSocket *socket);
+     void tellMissingDecoder(const QString &identity, const QString &panelName);
+--- a/server/PanelSessionService.cpp
++++ b/server/PanelSessionService.cpp
+@@ -123,6 +123,20 @@
+         entry->controller = std::make_unique<SessionController>(entry->server.get(), SessionController::SessionType::Plasma);
+         entry->controller->setVirtualMonitor({panel->identity, panel->pixels, panel->scale, panel});
+         entry->controller->setQuality(100);
++        // A panel may have several leases. Only address each lease's owner.
++        connect(entry->controller.get(), &SessionController::panelFailed, this, [panelEntry = entry.get()](const QString &code, const QString &detail) {
++            for (auto it = panelEntry->leases.cbegin(); it != panelEntry->leases.cend(); ++it) {
++                if (it->transport == QStringLiteral("kdeconnect")) {
++                    continue;
++                }
++                auto signal = QDBusMessage::createTargetedSignal(it->caller, QStringLiteral("/PanelSessions"),
++                                                               QStringLiteral("org.kde.krdp.PanelSessions1"), QStringLiteral("panelFailed"));
++                signal << it.key() << code << detail;
++                if (!QDBusConnection::sessionBus().send(signal)) {
++                    qWarning("Could not relay panel failure to discovery");
++                }
++            }
++        });
+         if (headTracking) {
+             const auto identity = panel->identity;
+             const auto active = entry->trackingActive;
+--- a/server/SessionController.cpp
++++ b/server/SessionController.cpp
+@@ -136,11 +136,12 @@
+     m_quality = quality;
+ }
+
+-void SessionController::reportPanelFailure(const char *code, const QString &message)
++void SessionController::reportPanelFailure(const char *code, const QString &message, const QString &detail)
+ {
+     if (!m_virtualMonitor || !m_virtualMonitor->panel) {
+         return;
+     }
++    Q_EMIT panelFailed(QString::fromLatin1(code), detail.left(512));
+     // The device supplies its own name. Keep one readable record even for
+     // embedded control characters, including NUL before the reason.
+     QString line = m_virtualMonitor->panel->name + u": "_s + message;
+@@ -216,7 +217,7 @@
+                 reportPanelFailure("session", u"The computer could not start screen capture. Reconnect the headset."_s);
+             } else {
+                 const QString end = detail.endsWith(u'.') ? QString() : u"."_s;
+-                reportPanelFailure("screencast", u"KWin reported a screen capture error. %1 Reconnect the headset."_s.arg(detail + end));
++                reportPanelFailure("screencast", u"KWin reported a screen capture error. %1 Changing settings on the phone will not fix this."_s.arg(detail + end), detail);
+             }
+             newConnection->close(KRdp::RdpConnection::CloseReason::None);
+         });
+--- a/server/SessionController.h
++++ b/server/SessionController.h
+@@ -37,7 +37,8 @@
+     void setAdaptiveBitrateEnabled(bool enabled) { m_adaptiveBitrate = enabled; }
+     void setSNIStatus(const KRdp::RdpConnection::State state);
+     void stopFromSNI();
+-    void reportPanelFailure(const char *code, const QString &message);
++    void reportPanelFailure(const char *code, const QString &message, const QString &detail = {});
++    Q_SIGNAL void panelFailed(const QString &code, const QString &detail);
+
+ private:
+     void onNewConnection(KRdp::RdpConnection *newConnection);

@@ -323,10 +323,11 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         dsc="$base/krdp_6.7.4-1+stereo3d28.dsc"
         sha=cd7ee15608ac875a5d538f4f3e801113deccc10e50564707849b8abf263b6289
         version=6.7.4-1+stereo3d29
-        series=(r1299-0001-panel-session-warnings.patch)
+        series=(r1299-0001-panel-session-warnings.patch
+                r1299-0002-panel-control-failures.patch)
         ours=("${series[@]}")
         control=()
-        items=('Record the panel name and the reason for a capture, tracking or video failure in the journal. Preserve the compositor message and stop the connection when the tracking grant fails before initialization.')
+        items=('Record the panel name and the reason for a capture, tracking or video failure in the journal. Send the cause to supported paired headsets over the control connection. Preserve the compositor message and stop the connection when the tracking grant fails before initialization.')
         ;;
     *) exit 2 ;;
 esac

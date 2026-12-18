@@ -8,7 +8,7 @@ from pathlib import Path
 case = os.environ["RIG_FAILURE"]
 refusal = "Virtual panel configuration could not be applied"
 events = {
-    "screencast": ('failed("' + refusal + '")', "KWin reported a screen capture error. " + refusal + ". Reconnect the headset."),
+    "screencast": ('failed("' + refusal + '")', "KWin reported a screen capture error. " + refusal + ". Changing settings on the phone will not fix this."),
     "session": ("RIG missing request", "The computer could not start screen capture. Reconnect the headset."),
     "tracking": ("RIG denied grant", "The computer could not set up headset tracking. Reconnect the headset."),
     "video": ("RIG video closed", "The video stream closed unexpectedly. Reconnect the headset."),
