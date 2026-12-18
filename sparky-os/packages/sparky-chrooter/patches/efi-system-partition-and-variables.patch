@@ -1,0 +1,44 @@
+Description: Mount the target's EFI system partition and the firmware's variables in the chroot of a UEFI Live session
+ On a Live session started by UEFI, Sparky Chrooter bound only /dev, /proc,
+ /sys and /tmp. The chroot then had an empty /boot/efi and no efivarfs
+ (a non-recursive bind of /sys leaves out what is mounted inside it), so
+ grub-install stopped with "cannot find EFI directory" and efibootmgr said
+ "EFI variables are not supported on this system": the shell could not write
+ the firmware's boot entry.
+ Now, only when /sys/firmware/efi exists: the partition /etc/fstab of the
+ target names for /boot/efi is mounted there (mount reads UUID=, LABEL=,
+ PARTUUID= and device names itself), and the live session's efivarfs is bound
+ onto /mnt/sys/firmware/efi/efivars. When the fstab names a partition that
+ cannot be mounted, the shell prints one line saying so before it opens.
+ umount -R /mnt, already run when Chrooter closes, unmounts both before /sys.
+ A BIOS Live session runs no new line.
+ The line is English: Sparky Chrooter reads its sentences from lang/* and
+ this change adds none to them (listed in the hand-back of queue row 890).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (queue row 890)
+Bug-Upstream: none found on 2026-12-18: github.com/sparkylinux/sparky-chrooter has no issue or pull request, and master (a8334cc3, bin/sparky-chrooter) is 0.1.20
+Forwarded: no
+Last-Update: 2026-12-18
+---
+--- a/bin/sparky-chrooter
++++ b/bin/sparky-chrooter
+@@ -167,8 +167,18 @@
+ mount -o bind /sys /mnt/sys
+ mount -o bind /tmp /mnt/tmp
+ 
++# UEFI Live: the target's EFI system partition and the firmware's variables, for grub-install and efibootmgr
++CHROOTCMD="chroot /mnt /bin/bash"
++if [ -d /sys/firmware/efi ]; then
++	ESPSPEC=`awk '$1 !~ /^#/ && $2 == "/boot/efi" {print $1; exit}' /mnt/etc/fstab`
++	if [ "$ESPSPEC" != "" ] && ! mount "$ESPSPEC" /mnt/boot/efi 2>/dev/null; then
++		CHROOTCMD="echo 'The EFI system partition $(echo "$ESPSPEC" | tr -cd 'A-Za-z0-9=/_.:-') named in /etc/fstab was not found: /boot/efi is not mounted.'; $CHROOTCMD"
++	fi
++	mountpoint -q /sys/firmware/efi/efivars && mount -o bind /sys/firmware/efi/efivars /mnt/sys/firmware/efi/efivars
++fi
++
+ # chroot
+-$SPARKYXTERM "chroot /mnt /bin/bash"
++$SPARKYXTERM "$CHROOTCMD"
+ sleep 1
+ 
+ # keep the window open until finishing your job in chrooted environment
