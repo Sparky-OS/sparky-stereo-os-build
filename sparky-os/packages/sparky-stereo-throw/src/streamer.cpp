@@ -155,13 +155,26 @@ int Muxer::writeCallback(void *opaque, const uint8_t *buf, int size)
         // libavformat's warning "is muxed as a private data stream") and a set listing AVC_TS_..._AAC_..._T found no
         // sound. The packets are written as plain MPEG-TS (AAC 0x0f, AC-3 0x81), and the time each write leaves is the arrival
         // time stamp of every packet in it: libavformat writes a picture's packets in one write (avio_flush per frame), so they
-        // share one stamp (row 888, continuation 3, finding 13: said as the code does it). (Found in the rig, row R2.)
+        // share one stamp. (Found in the rig: a set listing only the 192-byte form got no sound.)
         writer->m_tsCarry.append(reinterpret_cast<const char *>(buf), size);
         const qsizetype whole = writer->m_tsCarry.size() / 188 * 188;
         QByteArray out;
         out.reserve(whole / 188 * 192);
-        // after a pause the stamps go on from where they stopped, as the pictures' times do (write)
-        const quint32 ats = quint32(((writer->m_tsClock.nsecsElapsed() - writer->m_tsSkipNs) * 27 / 1000) & 0x3fffffff);
+        // after a pause the stamps go on from where they stopped: the first write after it is stamped one frame after the last
+        // write before it, and the clock skips the rest of the pause. Taken from the clock of the writes, not from the pictures'
+        // times, which arrive earlier than they leave by a varying amount: a skip worked out from the pictures' times gave a
+        // first stamp a few milliseconds before the last one, which a set reads as a step of nearly 40 s (the stamps wrap at 2^30
+        // ticks of 27 MHz). (Found in the rig, the 192-byte form paused and played again.)
+        const qint64 clockNs = writer->m_tsClock.nsecsElapsed();
+        if (writer->m_tsResumeStepNs > 0) {
+            if (writer->m_tsLastNs >= 0) {
+                writer->m_tsSkipNs = std::max(writer->m_tsSkipNs, clockNs - (writer->m_tsLastNs + writer->m_tsResumeStepNs));
+            }
+            writer->m_tsResumeStepNs = 0;
+        }
+        const qint64 atNs = clockNs - writer->m_tsSkipNs;
+        writer->m_tsLastNs = atNs;
+        const quint32 ats = quint32((atNs * 27 / 1000) & 0x3fffffff);
         const char head[4] = {char(ats >> 24), char(ats >> 16), char(ats >> 8), char(ats)};
         for (qsizetype i = 0; i < whole; i += 188) {
             out.append(head, 4);
@@ -289,8 +302,8 @@ bool Muxer::write(const Kept &packet)
         const qint64 at = packet.ms - m_firstMs - m_skipMs;
         if (at > next) {
             m_skipMs += at - next;
-            m_tsSkipNs += (at - next) * 1000000;
         }
+        m_tsResumeStepNs = std::max<qint64>(1, packet.durationMs) * 1000000; // writeCallback: the arrival stamps go on too
         m_resuming = false;
     }
     const int index = packet.video ? m_videoIndex : m_audioIndex;

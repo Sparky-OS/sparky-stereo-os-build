@@ -103,7 +103,9 @@ private:
     qint64 m_lastVideo = -1;
     qint64 m_lastAudio = -1;
     qint64 m_skipMs = 0; // the time the reader's clock skipped over pauses
-    qint64 m_tsSkipNs = 0; // the same, for the 192-byte form's arrival time stamps
+    qint64 m_tsSkipNs = 0; // the time the 192-byte form's arrival time stamps skipped over pauses
+    qint64 m_tsLastNs = -1; // the last arrival time stamp written, in nanoseconds from the stream's start, not wrapped
+    qint64 m_tsResumeStepNs = 0; // after a pause: the step from the last stamp to the next one (one frame); 0 otherwise
     bool m_resuming = false;
     qint64 m_bytes = 0;
     QString m_error;
