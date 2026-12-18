@@ -76,10 +76,22 @@ public:
     {
         return m_bytes;
     }
-    // the stream clock's time of this reader's time 0 (its first packet), -1 before it
+    // the stream clock's time of this reader's time 0 (its first packet), -1 before it; after a pause, the time the
+    // reader's clock skipped is added (its stream's times stay continuous across the pause)
     qint64 firstMs() const
     {
-        return m_firstMs;
+        return m_firstMs < 0 ? -1 : m_firstMs + m_skipMs;
+    }
+    // after a pause: this reader's stream goes on at the next video key frame, its times following on from the last ones
+    // written, so its player sees no jump in time (row 888, continuation 3, settled 2)
+    void resumeAtNextKeyFrame()
+    {
+        m_resuming = true;
+    }
+    // what the socket still holds for the reader (Qt's write buffer)
+    qint64 waiting() const
+    {
+        return m_socket ? m_socket->bytesToWrite() : 0;
     }
     static int writeCallback(void *opaque, const uint8_t *buf, int size);
 
@@ -95,6 +107,8 @@ private:
     qint64 m_firstMs = -1;
     qint64 m_lastVideo = -1;
     qint64 m_lastAudio = -1;
+    qint64 m_skipMs = 0; // the time the reader's clock skipped over pauses
+    bool m_resuming = false;
     qint64 m_bytes = 0;
     QString m_error;
     QByteArray m_tsCarry; // the 192-byte form: what libavformat wrote past the last whole 188-byte packet
@@ -123,6 +137,15 @@ public:
     // the frame packing of the network screen, given to the encoder (row 888): set before start() it is on the first
     // frame; the encoder's name once it opened
     void setFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing);
+    // the television said PAUSED_PLAYBACK (or a Cast device PAUSED): nothing is queued for its reader; at false the stream
+    // goes on live from the next key frame (continuation 3, settled 2)
+    void setPaused(bool paused);
+    bool paused() const
+    {
+        return m_paused;
+    }
+    // the most the stream server holds for one reader (continuation 3, settled 2: the main session's number)
+    static constexpr qint64 ReaderLimit = 4 * 1024 * 1024;
     QString encoderName() const
     {
         return m_encoderName;
@@ -155,6 +178,8 @@ Q_SIGNALS:
     void streaming(); // the first keyframe (or the first sound) went to the device
     void encoderOpened(const QString &name);
     void failed(const QString &error);
+    // the reader holds ReaderLimit and did not take more: nothing more is queued for it until the session knows why
+    void readerFull(qint64 waiting);
 
 private:
     void onConnection();
@@ -182,6 +207,9 @@ private:
     bool m_gotVideo = false;
     qint64 m_bytesBefore = 0;
     QString m_error;
+    bool m_paused = false;
+    bool m_full = false; // readerFull said for the current reader
+    qint64 m_mostWaiting = 0; // the most Qt's buffer held for a reader in this Throw (logged at the end)
 
     // the current group of pictures (video since the last keyframe) and the last seconds of sound: a device that
     // connects gets them at once, the group moved to now, then the live packets. KWin sends a frame only when the screen

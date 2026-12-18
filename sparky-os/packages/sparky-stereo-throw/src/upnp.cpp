@@ -211,6 +211,8 @@ struct Renderers::Private {
     QTimer searchTimer;
     QTimer expiry;
     QSet<QString> noted; // refusals said once each (bounded per kind)
+    qint64 moreUntil = 0; // more televisions were announced than MaxSets until then (wall clock, ms)
+    bool moreSaid = false;
     QHash<QString, int> notedPerKind;
 
     ~Private();
@@ -557,7 +559,14 @@ void Renderers::Private::message(Context *c, int type, SoupMessageHeaders *heade
     if (type == 2 && nts == "ssdp:byebye") {
         if (known != sets.constEnd()) {
             if (from.isEqual((*known)->device.address, QHostAddress::ConvertV4MappedToIPv4)) {
-                removeSet(id, QStringLiteral("byebye"), QStringLiteral("it said goodbye on the network"));
+                if ((*known)->held) {
+                    // a set in a Throw: any host on the network can send a goodbye from the set's address, so the Throw asks
+                    // the set at once and ends only when it does not answer (continuation 3, settled 3)
+                    qCInfo(THROW) << "SSDP: a goodbye for" << (*known)->device.name << "while it is thrown to: asked whether it is there";
+                    Q_EMIT q->goodbyeHeard(id);
+                } else {
+                    removeSet(id, QStringLiteral("byebye"), QStringLiteral("it said goodbye on the network"));
+                }
             } else {
                 note(QStringLiteral("bye:") + id + from.toString(),
                      QStringLiteral("SSDP: ignored a goodbye for %1 sent from %2, not its address %3")
@@ -586,6 +595,13 @@ void Renderers::Private::message(Context *c, int type, SoupMessageHeaders *heade
     }
     if (sets.size() + fetches.size() + completing.size() >= Upnp::MaxSets) {
         note(QStringLiteral("full:") + id, QStringLiteral("SSDP: %1 at %2 is not read: %3 televisions are listed or being read").arg(id, from.toString()).arg(Upnp::MaxSets));
+        // the page says that more televisions were announced than are listed, for as long as the max-age this one announced
+        // (continuation 3, settled 4)
+        moreUntil = std::max(moreUntil, QDateTime::currentMSecsSinceEpoch() + qint64(maxAge) * 1000);
+        if (!moreSaid) {
+            moreSaid = true;
+            Q_EMIT q->moreThanListedChanged(true);
+        }
         return;
     }
     const QString locationText = QString::fromUtf8(header(headers, "LOCATION"));
@@ -603,6 +619,8 @@ void Renderers::Private::fetch(Context *c, const QString &id, const QHostAddress
 {
     SoupMessage *msg = soup_message_new("GET", location.toEncoded().constData());
     if (!msg) {
+        note(QStringLiteral("nourl:") + id + from.toString(),
+             QStringLiteral("SSDP: the description of %1 at %2 cannot be asked for: libsoup does not take its address %3").arg(id, from.toString(), location.toString()));
         return;
     }
     // no redirect is followed: a description comes from the address that answered, or not at all
@@ -675,8 +693,10 @@ void Renderers::Private::described(Fetch *f)
     const QString urlBaseText = content(child(root, "URLBase"));
     const QUrl base = urlBaseText.isEmpty() ? QUrl(f->location) : QUrl(urlBaseText);
     if (!urlBaseText.isEmpty() && !onAddress(base, from)) {
+        // said with the set's name, as the control URLs' refusal is (continuation 3, finding 17)
+        const QString named = content(child(deviceNode, "friendlyName"));
         xmlFreeDoc(doc);
-        refuse(QStringLiteral("its URLBase %1 is not on the address that answered").arg(urlBaseText));
+        refuse(QStringLiteral("%1 (%2): its URLBase %3 is not on the address that answered").arg(named.isEmpty() ? id : named, id, urlBaseText));
         return;
     }
     const QString deviceType = content(child(deviceNode, "deviceType"));
@@ -752,24 +772,21 @@ void Renderers::Private::described(Fetch *f)
 
 void Renderers::Private::list(const std::shared_ptr<Set> &set, int maxAge)
 {
-    // what it plays: ConnectionManager:1 2.4.1, the Sink list (2.2.2); http-get entries and "*" (2.5.2), the first
-    // MaxSinkEntries entries only
+    // what it plays: ConnectionManager:1 2.4.1, the Sink list (2.2.2); http-get entries and "*" (2.5.2), every one of them
+    // (the answer's own size is bounded: AnswerCap)
     callSet(set, Service::ConnectionManager, QStringLiteral("GetProtocolInfo"), {}, {QStringLiteral("Source"), QStringLiteral("Sink")}, q,
             [this, set, maxAge](const Upnp::Answer &a) {
         Device &d = set->device;
         if (a.ok) {
             const QStringList entries = a.values.value(QStringLiteral("Sink")).split(QLatin1Char(','), Qt::SkipEmptyParts);
-            const int read = int(qMin<qsizetype>(entries.size(), Upnp::MaxSinkEntries));
-            for (int i = 0; i < read; ++i) {
-                const QString entry = entries.at(i).trimmed();
+            for (const QString &raw : entries) {
+                const QString entry = raw.trimmed();
                 const QString protocol = entry.section(QLatin1Char(':'), 0, 0);
                 if (protocol == QLatin1String("http-get") || protocol == QLatin1String("*")) {
                     d.sink << entry;
                 }
             }
-            if (entries.size() > Upnp::MaxSinkEntries) {
-                qCWarning(THROW) << "SSDP:" << d.name << "lists" << entries.size() << "formats; the first" << Upnp::MaxSinkEntries << "are read";
-            }
+            qCInfo(THROW) << "SSDP:" << d.name << "lists" << entries.size() << "formats";
         } else {
             d.sinkError = a.failure == Upnp::Failure::Fault ? QStringLiteral("%1 (UPnP error %2)").arg(a.error).arg(a.errorCode) : a.error;
         }
@@ -798,6 +815,10 @@ void Renderers::Private::removeSet(const QString &id, const QString &code, const
 void Renderers::Private::expire()
 {
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (moreSaid && now >= moreUntil) {
+        moreSaid = false;
+        Q_EMIT q->moreThanListedChanged(false);
+    }
     const QStringList ids = sets.keys();
     for (const QString &id : ids) {
         const auto set = sets.value(id);
@@ -888,8 +909,15 @@ void Renderers::Private::queued(SoupMessage *msg)
     // every request of a GUPnP context's session: no redirect is followed (libsoup's session follows them by default)
     soup_message_add_flags(msg, SOUP_MESSAGE_NO_REDIRECT);
     if (fetchOf.contains(msg)) {
-        return;
+        return; // a description is read through libsoup's content decoder and counted as decoded (onFetchRead)
     }
+    // a SOAP answer is read whole by GUPnP (soup_session_send_and_read): its decoded bytes cannot be counted as they come,
+    // so content decoding is refused for every call (row 888, continuation 3, settled 1). GUPnP asks for gzip itself
+    // (gupnp-service-proxy.c:450, "Accept-Encoding: gzip"): the header is taken out, and libsoup's decoder is disabled
+    // for the message (soup-session.c:2395 skips a disabled content processor). The bytes onBodyData counts are then the
+    // answer's own, and a set that compresses all the same is told (callEnded)
+    soup_message_headers_remove(soup_message_get_request_headers(msg), "Accept-Encoding");
+    soup_message_disable_feature(msg, SOUP_TYPE_CONTENT_DECODER);
     Call *c = armed;
     if (!c) {
         // GUPnP's own retry with M-POST after a 405 (gupnp-service-proxy.c, action_task_got_response): the same call
@@ -926,9 +954,15 @@ void Renderers::Private::callEnded(Call *c, GUPnPServiceProxyAction *action, GEr
     c->timer.stop();
     Upnp::Answer a;
     SoupMessage *last = c->msgs.isEmpty() ? nullptr : c->msgs.constLast();
+    const char *coding = last ? soup_message_headers_get_one(soup_message_get_response_headers(last), "Content-Encoding") : nullptr;
     if (c->why != Upnp::Failure::None) {
         a.failure = c->why;
         a.error = c->whyText;
+    } else if (coding && qstricmp(coding, "identity") != 0) {
+        // no encoding was asked for (queued): a compressed answer is not decoded, so it is not read
+        a.failure = Upnp::Failure::Malformed;
+        a.error = QStringLiteral("it sent its answer compressed (Content-Encoding: %1), which was not asked for, and a compressed answer is not read")
+                      .arg(text(coding));
     } else if (error && error->domain == GUPNP_CONTROL_ERROR) {
         // the set's own fault: UPnP errorCode and errorDescription (gupnp-service-proxy-action.c, check_response)
         a.failure = Upnp::Failure::Fault;
@@ -1017,6 +1051,27 @@ Renderers::~Renderers() = default;
 
 bool Renderers::start()
 {
+    // an announcement's sender is known only from GSSDP's "message-received" signal, which gssdp-client.c:797-806 marks
+    // "Stability: Private"; neither GSSDP 1.6 nor GUPnP 1.6 has a public way to it (continuation 3, finding 11). The package
+    // bounds libgssdp to the 1.6 series it was read in (debian/control), and discovery does not run, and says why, when the
+    // signal is not the one read: four arguments, the sender's address, its port, the message type and its headers
+    // g_signal_lookup finds a type's signals only once its class exists (GLib's documentation of g_signal_lookup)
+    gpointer clientClass = g_type_class_ref(GSSDP_TYPE_CLIENT);
+    const guint signalId = g_signal_lookup("message-received", GSSDP_TYPE_CLIENT);
+    GSignalQuery query{};
+    if (signalId) {
+        g_signal_query(signalId, &query);
+    }
+    g_type_class_unref(clientClass);
+    const auto param = [&query](guint i) {
+        return query.param_types[i] & ~G_SIGNAL_TYPE_STATIC_SCOPE;
+    };
+    if (!signalId || query.n_params != 4 || param(0) != G_TYPE_STRING || param(1) != G_TYPE_UINT || param(2) != G_TYPE_INT
+        || param(3) != soup_message_headers_get_type()) {
+        m_error = QStringLiteral("this GSSDP (libgssdp-1.6) does not give an announcement's sender the way this program reads it, so televisions "
+                                 "cannot be searched");
+        return false;
+    }
     // UDA 1.0 and IPv4, as the edition's control points use (kcm-ums); port 0: a control point serves nothing
     d->manager = gupnp_context_manager_create_full(GSSDP_UDA_VERSION_1_0, G_SOCKET_FAMILY_IPV4, 0);
     if (!d->manager) {
@@ -1051,6 +1106,16 @@ std::optional<Device> Renderers::device(const QString &id) const
         return std::nullopt;
     }
     return set->device;
+}
+
+void Renderers::forget(const QString &id, const QString &code, const QString &why)
+{
+    d->removeSet(id, code, why);
+}
+
+bool Renderers::moreThanListed() const
+{
+    return d->moreSaid;
 }
 
 void Renderers::hold(const QString &id, bool held)

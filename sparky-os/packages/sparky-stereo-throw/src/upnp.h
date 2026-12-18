@@ -30,12 +30,14 @@ constexpr auto RenderingControl = "urn:schemas-upnp-org:service:RenderingControl
 constexpr auto ConnectionManager = "urn:schemas-upnp-org:service:ConnectionManager:1";
 constexpr auto MediaRenderer = "urn:schemas-upnp-org:device:MediaRenderer:1";
 
-// the bounds on what a set sends (row 888, continuation 2: the numbers are the main session's)
+// the bounds on what a set sends (row 888: the numbers are the main session's). No bound on the number of formats a set
+// lists (continuation 3, settled 1: a real renderer lists 337): its Sink is bounded by the bytes of the answer it comes in.
+// A description is read through libsoup's content decoder and counted as decoded; a SOAP answer is read with content
+// decoding refused (Renderers::Private::queued), so its bytes on the wire are its bytes
 constexpr qsizetype DescriptionCap = 256 * 1024;
-constexpr qsizetype AnswerCap = 64 * 1024;
+constexpr qsizetype AnswerCap = 256 * 1024;
 constexpr int TotalTimeMs = 10000; // a whole answer, not only the gap between its bytes
 constexpr int MaxSets = 64; // known and being read
-constexpr int MaxSinkEntries = 256;
 constexpr int MaxUsnsBeforeClearing = 256; // GSSDP's own cache of announcements has no bound: cleared past this
 constexpr int SearchEveryMs = 120000;
 
@@ -50,6 +52,7 @@ enum class Failure {
     Fault, // a UPnP fault: errorCode and errorDescription
     Malformed, // the body is not a SOAP answer
     Foreign, // the request would have gone to an address other than the set's; not sent
+    NotSent, // the request could not be made at all (libsoup refused its URL); not sent
     NoService, // the set has no such service
 };
 
@@ -94,6 +97,10 @@ public:
     std::optional<Device> device(const QString &id) const;
     // a set in a Throw: kept when its announcements run out (the Throw's own polls decide whether it is there)
     void hold(const QString &id, bool held);
+    // a set in a Throw that said goodbye and did not answer the poll sent at once: no longer listed
+    void forget(const QString &id, const QString &code, const QString &why);
+    // more televisions were announced, within the max-age they announced, than the MaxSets listed or being read
+    bool moreThanListed() const;
     // one action of a set's service; the reply comes on the event loop (never when `context` is gone), outs are the out
     // arguments read as text
     void call(const QString &deviceId, Service service, const QString &action, const QList<QPair<QString, QString>> &arguments,
@@ -106,6 +113,10 @@ Q_SIGNALS:
     // why: "byebye" (it said goodbye from its own address), "expired" (not announced again in time), "network-down"
     void deviceRemoved(const QString &id, const QString &why);
     void networkChanged(bool up);
+    // a goodbye for a set in a Throw, from its address: the Throw confirms it with a poll before it ends (continuation 3,
+    // settled 3: SSDP's sender address can be forged by any host on the same network)
+    void goodbyeHeard(const QString &id);
+    void moreThanListedChanged(bool more);
 
 private:
     std::unique_ptr<Private> d;

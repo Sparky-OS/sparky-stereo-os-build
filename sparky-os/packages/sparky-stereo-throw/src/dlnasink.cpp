@@ -5,6 +5,7 @@
 
 #include <QSet>
 #include <algorithm>
+#include <functional>
 
 namespace Throw
 {
@@ -209,18 +210,19 @@ QString profileName(const QString &sinkEntry)
     return QString();
 }
 
-Reading read(const QStringList &sink)
+Reading read(const QStringList &sink, const QString &wantedMode, const QString &wantedSound)
 {
     Reading r;
     struct Candidate {
+        int order = 0; // its place in the Sink
         QString entry;
         const Spelling *spelling = nullptr;
+        QString profile;
+        Profile p;
     };
     QList<Candidate> h264;
     QList<Candidate> notSaid;
     QSet<QString> modesSeen;
-    QList<Mode> modes;
-    QStringList sounds;
     for (const QString &raw : sink) {
         const QString entry = raw.trimmed();
         ++r.entriesRead;
@@ -244,66 +246,130 @@ Reading read(const QStringList &sink)
         }
         switch (p.kind) {
         case Profile::Kind::H264:
-            h264.append({entry, spelling});
+            h264.append({r.entriesRead, entry, spelling, pn, p});
             r.profiles.append(pn);
             for (const Mode &m : p.modes) {
                 if (!modesSeen.contains(m.text())) {
                     modesSeen.insert(m.text());
-                    modes.append(m);
+                    r.allModes.append(m);
                 }
             }
             for (const QString &s : p.sounds) {
-                if (!sounds.contains(s)) {
-                    sounds.append(s);
-                }
-            }
-            for (const QString &s : p.otherSounds) {
-                if (!r.otherSounds.contains(s)) {
-                    r.otherSounds.append(s);
+                if (!r.allSounds.contains(s)) {
+                    r.allSounds.append(s);
                 }
             }
             break;
         case Profile::Kind::None:
-            notSaid.append({entry, spelling});
+            notSaid.append({r.entriesRead, entry, spelling, pn, p});
             break;
         case Profile::Kind::Other:
             r.otherProfiles.append(pn);
             break;
         case Profile::Kind::Protected:
+            r.protectedProfiles.append(pn);
             break;
         }
     }
-    std::stable_sort(modes.begin(), modes.end(), [](const Mode &a, const Mode &b) {
+    const auto byMode = [](const Mode &a, const Mode &b) {
         return area(a) != area(b) ? area(a) > area(b) : a.hz > b.hz;
-    });
-    r.modes = modes;
+    };
+    std::stable_sort(r.allModes.begin(), r.allModes.end(), byMode);
+    QStringList allSounds;
     for (const Sound &s : Codecs::sounds()) {
-        if (sounds.contains(s.id)) {
-            r.sounds.append(s.id);
+        if (r.allSounds.contains(s.id)) {
+            allSounds.append(s.id);
         }
     }
-    const QList<Candidate> &use = !h264.isEmpty() ? h264 : notSaid;
-    if (!use.isEmpty()) {
-        r.video = !h264.isEmpty() ? Reading::Video::H264 : Reading::Video::NotSaid;
+    r.allSounds = allSounds;
+    if (h264.isEmpty() && notSaid.isEmpty()) {
+        r.video = !r.otherProfiles.isEmpty() ? Reading::Video::OtherCodecOnly
+            : !r.protectedProfiles.isEmpty() ? Reading::Video::ProtectedOnly
+                                              : Reading::Video::NoTransportStream;
+        return r;
+    }
+    const Candidate *pick = nullptr;
+    if (!h264.isEmpty()) {
+        r.video = Reading::Video::H264;
+        // the person's mode and sound steer the pick to the entries that list them; when none does, every entry stays in, and
+        // the plan says that the choice is not one the set takes
+        QList<const Candidate *> pool;
+        for (const Candidate &c : std::as_const(h264)) {
+            pool.append(&c);
+        }
+        const auto narrow = [&pool](const std::function<bool(const Candidate *)> &keep) {
+            QList<const Candidate *> kept;
+            for (const Candidate *c : std::as_const(pool)) {
+                if (keep(c)) {
+                    kept.append(c);
+                }
+            }
+            if (!kept.isEmpty()) {
+                pool = kept;
+            }
+        };
+        if (!wantedMode.isEmpty()) {
+            const Mode m = Mode::parse(wantedMode);
+            narrow([m](const Candidate *c) {
+                return c->p.modes.contains(m);
+            });
+        }
+        if (!wantedSound.isEmpty()) {
+            narrow([&wantedSound](const Candidate *c) {
+                return c->p.sounds.contains(wantedSound);
+            });
+        }
+        // an entry the stream can carry a sound for (one it names, or none named, which gets stereo AAC) before one whose
+        // only sounds are not carried
+        narrow([](const Candidate *c) {
+            return !c->p.sounds.isEmpty() || c->p.otherSounds.isEmpty();
+        });
+        const auto best = [&byMode](const Candidate *c) {
+            QList<Mode> m = c->p.modes;
+            std::stable_sort(m.begin(), m.end(), byMode);
+            return m.isEmpty() ? Mode() : m.first();
+        };
+        std::stable_sort(pool.begin(), pool.end(), [&best, &byMode](const Candidate *a, const Candidate *b) {
+            const Mode ma = best(a);
+            const Mode mb = best(b);
+            if (ma.isValid() != mb.isValid()) {
+                return ma.isValid();
+            }
+            if (ma.isValid() && !(ma == mb)) {
+                return byMode(ma, mb);
+            }
+            if (a->spelling->timestamped != b->spelling->timestamped) {
+                return !a->spelling->timestamped;
+            }
+            return a->order < b->order;
+        });
+        pick = pool.first();
+        r.profile = pick->profile;
+        r.modes = pick->p.modes;
+        std::stable_sort(r.modes.begin(), r.modes.end(), byMode);
+        for (const Sound &s : Codecs::sounds()) {
+            if (pick->p.sounds.contains(s.id)) {
+                r.sounds.append(s.id);
+            }
+        }
+        r.otherSounds = pick->p.otherSounds;
+    } else {
+        r.video = Reading::Video::NotSaid;
         // the 188-byte form where the set lists it, else the first it lists
-        const Candidate *pick = &use.first();
-        for (const Candidate &c : use) {
+        pick = &notSaid.first();
+        for (const Candidate &c : std::as_const(notSaid)) {
             if (!c.spelling->timestamped) {
                 pick = &c;
                 break;
             }
         }
-        const QString theirs = pick->entry.section(QLatin1Char(':'), 2, 2).trimmed();
-        r.mime = theirs == QLatin1String("*") ? pick->spelling->mime : theirs;
-        r.timestamped = pick->spelling->timestamped;
-        r.entry = pick->entry;
-        if (r.video == Reading::Video::NotSaid) {
-            r.modes.clear();
-            r.sounds.clear();
-        }
-    } else if (!r.otherProfiles.isEmpty()) {
-        r.video = Reading::Video::OtherCodecOnly;
+        r.allModes.clear();
+        r.allSounds.clear();
     }
+    const QString theirs = pick->entry.section(QLatin1Char(':'), 2, 2).trimmed();
+    r.mime = theirs == QLatin1String("*") ? pick->spelling->mime : theirs;
+    r.timestamped = pick->spelling->timestamped;
+    r.entry = pick->entry;
     return r;
 }
 

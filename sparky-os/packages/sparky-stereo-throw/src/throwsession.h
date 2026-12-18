@@ -38,6 +38,14 @@ public:
     }
     // the device left the network list ("byebye": it said goodbye; "network-down": the interface it was found on went down)
     void gone(const QString &why);
+    // a goodbye for this television, from its address, while it is thrown to: asked at once whether it is there; the Throw
+    // ends only when it does not answer (row 888, continuation 3, settled 3)
+    void goodbyeHeard();
+    // the person paused the Throw on the device (its remote): the stream waits
+    bool pausedOnTelevision() const
+    {
+        return m_streamer.paused();
+    }
 
     QString state() const
     {
@@ -87,6 +95,11 @@ private:
     void onFormatUnreadable(const QString &reason);
     // false (and the Throw ended with a sentence) when a television would get a 3D screen without its mark
     bool checkMark(const PipeWireBaseEncodedStream::FramePacking &packing);
+    // the reader holds Streamer::ReaderLimit unread: paused on the device, or it stopped taking the stream
+    void onReaderFull(qint64 waiting);
+    void setPausedOnDevice(bool paused);
+    // a television's GetTransportInfo sent at once, apart from the polls
+    void askNow(const Upnp::Reply &reply);
 
     Device m_device;
     ModelRow m_row;

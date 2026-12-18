@@ -29,7 +29,6 @@ namespace
 {
 constexpr int IoBufferSize = 64 * 1024;
 constexpr int RequestTimeoutMs = 5000; // a connection that sends no request line within this is closed
-constexpr qint64 GroupLimit = 32 * 1024 * 1024;
 constexpr qint64 RecentSoundMs = 3000;
 constexpr int PictureTimeoutMs = 30000;
 
@@ -137,8 +136,9 @@ int Muxer::writeCallback(void *opaque, const uint8_t *buf, int size)
         // (FFmpeg 9.1 mpegtsenc.c:1066-1071). libavformat's m2ts mode is not used for it: that mode takes Blu-ray's
         // stream types (mpegtsenc.c:500-555), which have none for AAC, so AAC went out as private data (0x06, with
         // libavformat's warning "is muxed as a private data stream") and a set listing AVC_TS_..._AAC_..._T found no
-        // sound. The packets are written as plain MPEG-TS (AAC 0x0f, AC-3 0x81) and the time each packet leaves is its
-        // arrival time stamp. (Found in the rig, row R2.)
+        // sound. The packets are written as plain MPEG-TS (AAC 0x0f, AC-3 0x81), and the time each write leaves is the arrival
+        // time stamp of every packet in it: libavformat writes a picture's packets in one write (avio_flush per frame), so they
+        // share one stamp (row 888, continuation 3, finding 13: said as the code does it). (Found in the rig, row R2.)
         writer->m_tsCarry.append(reinterpret_cast<const char *>(buf), size);
         const qsizetype whole = writer->m_tsCarry.size() / 188 * 188;
         QByteArray out;
@@ -261,12 +261,25 @@ bool Muxer::write(const Kept &packet)
     if (packet.ms < m_firstMs) {
         return true; // sound from before the picture's start
     }
+    if (m_resuming) {
+        // after a pause: the reader's stream goes on at the next video key frame (any packet when there is no picture), and
+        // its times follow on from the last ones written, one frame later
+        if (m_tracks.video && (!packet.video || !packet.key)) {
+            return true;
+        }
+        const qint64 next = std::max(m_lastVideo, m_lastAudio) + std::max<qint64>(1, packet.durationMs);
+        const qint64 at = packet.ms - m_firstMs - m_skipMs;
+        if (at > next) {
+            m_skipMs += at - next;
+        }
+        m_resuming = false;
+    }
     const int index = packet.video ? m_videoIndex : m_audioIndex;
     if (index < 0) {
         return true;
     }
     qint64 &last = packet.video ? m_lastVideo : m_lastAudio;
-    qint64 ms = packet.ms - m_firstMs;
+    qint64 ms = packet.ms - m_firstMs - m_skipMs;
     if (ms <= last) {
         ms = last + 1; // each track's times only go forward
     }
@@ -357,8 +370,11 @@ bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const
         // and its player waited for the next one for ever (row 81, part D, on a real Chromecast). KPipeWire encodes the last
         // frame again at the mode's rate while no new one comes, as GNOME Network Displays' intervideosrc does.
         m_encoder->setConstantFramerate(true);
-        // the frame packing SEI of the network screen's 3D format, written by the encoder while it encodes (row 888)
-        m_encoder->setFramePacking(m_framePacking);
+        // the frame packing SEI of the network screen's 3D format, written by the encoder while it encodes (row 888); a
+        // stream without a packing (a Cast Throw, a 2D screen) never calls the interface, so its encoder runs as published
+        if (m_framePacking.type != PipeWireBaseEncodedStream::FramePacking::Type::None) {
+            m_encoder->setFramePacking(m_framePacking);
+        }
         connect(m_encoder.get(), &PipeWireBaseEncodedStream::encoderOpened, this, [this](const QString &name) {
             m_encoderName = name;
             Q_EMIT encoderOpened(name);
@@ -526,8 +542,33 @@ void Streamer::setFramePacking(const PipeWireBaseEncodedStream::FramePacking &pa
     }
 }
 
+void Streamer::setPaused(bool paused)
+{
+    if (paused == m_paused) {
+        return;
+    }
+    m_paused = paused;
+    if (paused) {
+        qCInfo(THROW) << "the stream waits: nothing is queued for its reader while it is paused (" << (m_writer ? m_writer->waiting() : 0)
+                      << "bytes it has not read yet)";
+        return;
+    }
+    // live again: from the next key frame, which is asked for now, and nothing of the pause is sent
+    m_full = false;
+    if (m_writer) {
+        m_writer->resumeAtNextKeyFrame();
+    }
+    if (m_encoder) {
+        m_encoder->requestKeyFrame();
+    }
+    qCInfo(THROW) << "the stream goes on live from the next key frame";
+}
+
 void Streamer::stop()
 {
+    if (m_mostWaiting > 0) {
+        qCInfo(THROW) << "the most the stream server held for a reader in this Throw:" << m_mostWaiting << "bytes (bound" << ReaderLimit << ")";
+    }
     if (m_encoder) {
         m_encoder->stop();
         m_encoder.reset();
@@ -660,12 +701,19 @@ void Streamer::serve(QTcpSocket *socket)
     }
     m_writer = std::make_unique<Muxer>(socket, tracks);
     m_announced = false;
+    m_full = false;
     qCInfo(THROW) << "the device fetches the stream from" << socket->peerAddress() << "; the current group of pictures:" << m_group.size()
                   << "packets";
     Q_EMIT clientConnected(socket->peerAddress().toString());
-    // the current group of pictures, moved to now so that its sound (the last seconds kept) plays with it, then live
+    // the current group of pictures, moved to now so that its sound (the last seconds kept) plays with it, then live; a
+    // group larger than a reader is given at once is not replayed: the reader starts at the next key frame, asked for now
     std::vector<Kept> replay;
-    if (m_plan.video && !m_group.empty()) {
+    if (m_plan.video && m_group.empty()) {
+        // no group kept (a group past ReaderLimit is let go, keep): the reader starts at the next key frame, asked for now
+        if (m_encoder && m_gotVideo) {
+            m_encoder->requestKeyFrame();
+        }
+    } else if (m_plan.video) {
         const qint64 shift = m_clock.elapsed() - m_group.back().ms;
         for (Kept k : m_group) {
             k.ms += shift;
@@ -704,13 +752,12 @@ void Streamer::keep(const Kept &packet)
     if (packet.key || !m_group.empty()) {
         m_group.push_back(packet);
         m_groupBytes += packet.data.size();
-        if (m_groupBytes > GroupLimit) {
-            // a group past this size is let go and a keyframe asked for, rather than handing a device a long stale group
+        if (m_groupBytes > ReaderLimit) {
+            // a group larger than a reader is given at once is never replayed (serve), so it is not kept either: the stream
+            // server holds no more of the stream than a reader may get (continuation 3, settled 2); the group is kept again
+            // from the next key frame, and a reader that connects meanwhile asks for one
             m_group.clear();
             m_groupBytes = 0;
-            if (m_encoder) {
-                m_encoder->requestKeyFrame();
-            }
         }
     }
 }
@@ -732,6 +779,19 @@ bool Streamer::writePacket(const Kept &packet)
 {
     if (!m_writer) {
         return false;
+    }
+    if (m_paused || m_full) {
+        return true; // nothing is queued for a paused reader, nor for one that holds ReaderLimit unread
+    }
+    // a reader that stops reading never makes the stream server keep the stream (continuation 3, settled 2): what Qt's
+    // socket holds for it is bounded; past the bound nothing more is queued, and the session asks the set why
+    const qint64 waiting = m_writer->waiting();
+    m_mostWaiting = std::max(m_mostWaiting, waiting);
+    if (waiting + packet.data.size() > ReaderLimit) {
+        m_full = true;
+        qCWarning(THROW) << "the device has" << waiting << "bytes of the stream unread: nothing more is queued for it";
+        Q_EMIT readerFull(waiting);
+        return true;
     }
     if (!m_writer->write(packet)) {
         qCWarning(THROW) << "stream:" << m_writer->error();

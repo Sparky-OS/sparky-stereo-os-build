@@ -32,25 +32,35 @@ bool matches(const QString &sinkEntry, const QString &protocol, const QString &n
 // the DLNA.ORG_PN of an entry's fourth field ("" when it names none)
 QString profileName(const QString &sinkEntry);
 
+// What the set takes, read from ONE entry of its Sink (row 888, continuation 3, settled 6: modes, sounds and spelling are
+// never a union of several entries, which no single profile of the set may list). The entry is the best of the H.264
+// entries by this order: the largest raster, then the highest rate, then the 188-byte packets, then the set's own order;
+// an entry whose only sounds a Throw cannot carry comes after every other. A mode or a sound the person chose steers the
+// pick to the best entry that lists it.
 struct Reading {
     enum class Video {
         H264, // a profile name says H.264 in MPEG-TS
         NotSaid, // MPEG-TS is listed without a profile name that tells its codec: tried, and the set's answer told
         OtherCodecOnly, // MPEG-TS is listed only with profile names of another codec (MPEG-2 video)
+        ProtectedOnly, // MPEG-TS is listed only with DTCP link protection, an encrypted stream a Throw does not make
         NoTransportStream, // no entry takes an MPEG transport stream over HTTP
     };
     Video video = Video::NoTransportStream;
-    QString mime; // the spelling the stream is announced with: one the set lists
+    QString mime; // the spelling the stream is announced with: the chosen entry's
     bool timestamped = false;
-    QString entry; // the Sink entry the spelling comes from, as the set wrote it
-    QStringList profiles; // the H.264 transport stream profile names it lists
+    QString entry; // the chosen Sink entry, as the set wrote it
+    QString profile; // its DLNA profile name ("" when it names none)
+    QStringList profiles; // every H.264 transport stream profile name it lists
     QStringList otherProfiles; // the transport stream profile names of another codec
-    QList<Mode> modes; // what those profile names allow, best first; empty when they say nothing of the raster
-    QStringList sounds; // the sounds they allow that a Throw carries in MPEG-TS, in Codecs::sounds() order; empty: not said
-    QStringList otherSounds; // the sounds they name that a Throw does not carry in MPEG-TS (named in a sentence)
+    QStringList protectedProfiles; // the DTCP_ profile names (link-protected streams)
+    QList<Mode> modes; // the chosen entry's modes, best first; empty when its profile name says nothing of the raster
+    QStringList sounds; // the chosen entry's sounds a Throw carries in MPEG-TS, in Codecs::sounds() order; empty: not said
+    QStringList otherSounds; // the chosen entry's sounds a Throw does not carry in MPEG-TS (named in a sentence)
+    QList<Mode> allModes; // every mode any one H.264 entry lists, best first: what the person may choose from
+    QStringList allSounds; // every sound any one H.264 entry lists that a Throw carries: what the person may choose from
     int entriesRead = 0;
 };
-Reading read(const QStringList &sink);
+Reading read(const QStringList &sink, const QString &wantedMode = QString(), const QString &wantedSound = QString());
 }
 
 } // namespace Throw
