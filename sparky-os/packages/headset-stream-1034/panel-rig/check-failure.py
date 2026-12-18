@@ -33,6 +33,14 @@ if case in ("screencast", "session", "video"):
     require(login and summary["failure"] != 0, "missing disconnect")
 elif case == "control":
     require(login and summary["failure"] == 0 and summary["eyesMatched"] > 10, "no stream")
+if os.environ.get("RIG_NOTICE"):
+    enabled = os.environ["RIG_NOTICE"] == "yes"
+    notices = root / "notices"
+    data = [json.loads(line) for line in notices.read_text().splitlines()] if notices.exists() else []
+    expected = [{"action": "panelFailure", "code": case, "detail": refusal if case == "screencast" else ""}]
+    require(data == (expected if enabled and sentence else []), "wrong control notice")
+    require((root / "negotiated").exists() == enabled, "wrong capability reply")
+    print("PASS TLS control", "opt-in" if enabled else "legacy", data)
 records = [json.loads(line) for line in sys.stdin]
 messages = [(r["PRIORITY"], r["MESSAGE"], r.get("KRDP_PANEL_FAILURE")) for r in records
             if "KRDP_PANEL_FAILURE" in r or "Flat Headset rig" in r["MESSAGE"]]

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """One synthetic paired panel in a disposable network namespace with only lo."""
+import os
 import hashlib
 import json
 import re
@@ -113,13 +114,21 @@ def main():
                 if conn.getpeercert(True) != ssl.PEM_cert_to_DER_cert((root / "certificate.pem").read_text()):
                     raise ValueError("Unexpected computer")
                 print("Paired TLS control established")
-                conn.sendall(json.dumps(dict(panel=panel)).encode() + b"\n")
+                hello = dict(panel=panel)
+                if os.environ.get("RIG_NOTICE") == "yes":
+                    hello["panelFailures"] = True
+                conn.sendall(json.dumps(hello).encode() + b"\n")
                 for raw in conn.makefile("rb"):
                     msg = json.loads(raw)
                     if msg["action"] == "ping":
                         conn.sendall(b'{"action":"pong"}\n')
                     elif msg["action"] == "connect" and not Path("endpoint").exists():
                         grant(msg, panel)
+                        if msg.get("panelFailures") is True:
+                            Path("negotiated").touch()
+                    elif msg["action"] == "panelFailure" and Path("endpoint").exists():
+                        with Path("notices").open("a") as stream:
+                            print(json.dumps(msg), file=stream)
                     else:
                         raise ValueError("Unexpected control action")
                 print("Control disconnected")

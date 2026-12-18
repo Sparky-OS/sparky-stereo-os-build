@@ -47,7 +47,11 @@ await_file() {
   echo "Timeout waiting for $1"; return 1
 }
 await_file prepared
-krdp-panel-discovery --interface lo --transport "$LINK" --description http://192.0.2.1:12299/phone.xml >discovery.log 2>&1 & pids+=($!)
+discovery=(krdp-panel-discovery)
+if [[ -n ${RIG_NOTICE:-} ]]; then
+    discovery=(env LD_LIBRARY_PATH=/trial /trial/krdp-panel-discovery)
+fi
+"${discovery[@]}" --interface lo --transport "$LINK" --description http://192.0.2.1:12299/phone.xml >discovery.log 2>&1 & pids+=($!)
 await_file endpoint
 if [ "${WRONG_PIN:-0}" = 1 ]; then printf '%064d' 0 >pin; fi
 /fixtures/rig-picture "$out/paints" "${content[@]}" >picture.log 2>&1 & pids+=($!)
