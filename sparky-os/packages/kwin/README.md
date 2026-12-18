@@ -1,6 +1,6 @@
 ## Reconnecting a headset replica (+stereo3d82)
 
-A returning headset can have a restored desktop larger than its stream. Check the transmission bound when admitting a split-eye panel. The existing screencast fits each eye. Other virtual panels still have to match the requested mode.
+A returning headset can have a restored desktop larger than its stream. Check the transmission bound when admitting a split-eye panel. Automatic mode selects the replica size after the initial mirror scale and offset were calculated. Render that desktop at the source scale with zero offset so that only the stream fit scales the picture. Other virtual panels still have to match the requested mode.
 Exercise the reconnect case in `../headset-stream-1034/panel-rig` with a source larger than one eye.
 Use `prepare-source-82.sh PUBLISHED_81_DIR OUT` with SOURCE_DATE_EPOCH from the recipe commit, then `build-82.sh WORK OUT ROUND ARCHIVE PUBLISHED_81_DIR` with the +81 binaries in that same directory.
 
