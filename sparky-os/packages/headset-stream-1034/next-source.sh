@@ -293,6 +293,21 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                  'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream13encoderOpenedERK7QString@Base 6.7.4-1+stereo3d20')
         items=('A quantiser ceiling per encoder (setEncoderMaximumQuantizers, by FFmpeg'"'"'s name of the encoder), taken by the encoder that opens from its first picture, and a signal that says which encoder opened (encoderOpened); a consumer that sets none sees no change (row 1034).')
         ;;
+    kpipewire:21)
+        # row 888: the frame packing SEI of a network screen's 3D format, for a DLNA television's own player (not built
+        # for publication in row 888's milestone 1, which proved the change from the +stereo3d20 source tree in its rig)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d20.dsc"
+        sha=6449b0768a0b2b676ec83fbe5247a9d7a1c7def55baf7307f3a52dd09aa4785a
+        version=6.7.4-1+stereo3d21
+        series=(r888-0001-Encoder-write-the-frame-packing-a-consumer-names-while-encoding.patch)
+        ours=("${series[@]}")
+        control=()
+        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream15setFramePackingENS_12FramePackingEb@Base 6.7.4-1+stereo3d21'
+                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream20canWriteFramePackingERK7QStringNS_12FramePackingEb@Base 6.7.4-1+stereo3d21'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12framePackingEv@Base 6.7.4-1+stereo3d21'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream22framePackingRightFirstEv@Base 6.7.4-1+stereo3d21')
+        items=('The H.264 encoders write the frame packing SEI a consumer names (setFramePacking: side by side, top and bottom, rows, columns, checkerboard, and the eye order), while they encode, from Stereo 3D side data on each frame; a change makes the next frame a key frame with the new mark; canWriteFramePacking says which encoder writes which (libx264 left eye first only, libopenh264 none); nothing changes for a consumer that names none (row 888).')
+        ;;
     krdp:27)
         dsc="$base/krdp_6.7.4-1+stereo3d26.dsc"
         sha=30133aa41b26221fc5e431a8fb3ce2bc064f5ab3b3d1707677e9a2b59577b071
