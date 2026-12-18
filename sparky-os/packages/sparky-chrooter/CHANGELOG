@@ -1,0 +1,3 @@
+  Version 0.1.20+stereo3d1 (2026-12-18)
+
+  * On a UEFI Live session the chroot gets the target's EFI system partition at /boot/efi (the one the target's /etc/fstab names) and the firmware's variables (efivarfs), so grub-install and efibootmgr write the boot entry from the shell; one English line when the fstab names a partition that cannot be mounted; both mounts are unmounted when Chrooter closes; a BIOS Live session changes nothing (queue row 890)
