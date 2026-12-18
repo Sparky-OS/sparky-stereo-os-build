@@ -108,10 +108,10 @@ QString averror(int code)
 }
 
 // A connection closed with nothing of the stream kept for it: Qt's abort() drops what Qt holds, and a zero linger makes the
-// kernel drop what it holds too and reset the connection, where a plain close would keep sending its queue to a reader that
-// takes nothing (measured in the rig: eight replaced readers stayed ESTABLISHED on the set's side, their queues in the
-// kernel) (socket(7), SO_LINGER: "When enabled, a close(2) ... will not return until all queued messages for the socket
-// have been successfully sent or the linger timeout has been reached"; a timeout of 0 discards them)
+// kernel reset the connection and drop what it holds too. A plain close returns at once and "the closing is done in the
+// background" (socket(7), SO_LINGER), so the kernel keeps sending its queue to a reader that takes nothing: in the rig,
+// eight replaced readers stayed ESTABLISHED on the set's side after abort() alone, and were reset (CLOSE) with the zero
+// linger.
 void drop(QTcpSocket *socket)
 {
     const qintptr fd = socket->socketDescriptor();
