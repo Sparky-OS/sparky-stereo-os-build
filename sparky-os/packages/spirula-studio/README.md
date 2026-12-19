@@ -56,9 +56,11 @@ Choose Open an example on Home or in the File menu to view the duck or prepare a
 Stereo APTus downloads the optional La Sarraz scene by [mini99](https://huggingface.co/datasets/mini99/Gaussian-Splat) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) unchanged on request.
 The chooser reads the credit, licence, size, location and checksum from the installed Stereo APTus download record.
 
-The +stereo3d9 build carries the scanning guide, "How to capture a scene for Spirula Studio", in ten languages (en, pl, pt-BR, fr, de, es, ja, ko, zh-CN, zh-TW).
+The +stereo3d9 build carries the scanning guide, "How to capture a scene for Spirula Studio", in ten languages (en, pl, pt-BR, fr, de, es, ja, ko, zh-CN, zh-TW); +stereo3d10 says every way it can fail to open.
 `debian/guide/` holds the ten Markdown files unchanged, with `SOURCES.md` (where each comes from) and `SHA256SUMS`.
-`debian/guide.py render` makes one self-contained page per language with `python3-markdown-it` (no script, font, picture or address to load; light and dark by the desktop's setting), and `debian/guide.py check` stops the build when a page is missing, empty, loads anything, names an address other than the four credit links of `debian/guide/allowed-links.txt`, or has a title that is not the label of the program's entry (`src/i18n/catalog/Guide.h` of the fork).
+`debian/guide.py render` makes one self-contained page per language with `python3-markdown-it` (no script, font, picture or address to load; light and dark by the desktop's setting).
+`debian/guide.py check` stops the build when a page is missing or empty, loads anything, names an address other than the four credit links of `debian/guide/allowed-links.txt` (each required by its address, with the names of Andrey Lebrov and Olli Huttunen in their list item), has bold that does not close, differs from its Markdown source in headings, list items, links, bold or code, declares another language, lacks the Content-Security-Policy, has a title that is not the label of the program's entry (`src/i18n/catalog/Guide.h` of the fork), or names a control other than the program shows to the session language of that page (the Polish page names the three controls the program shows in Polish, and the rest as the English interface).
 The pages are installed under `/usr/share/spirula-studio/guide/` for both backends, because the program opens them at run time.
-`python3 -I tests/test-guide.py PATH/TO/Guide.h` proves each failure of the check.
-The program's entry (Home and the Help menu) and its failure window are in fork commit fab553954.
+`python3 -I tests/test-guide.py PATH/TO/Guide.h` proves each rule of the check red.
+The build runs the fork's `guide_link_test` (`debian/rules`, `override_dh_auto_test`).
+The program's entry (Home and the Help menu), its five failure sentences and the watched opener are in fork commits fab553954 and 28df20373.

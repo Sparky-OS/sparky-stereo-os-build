@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent.parent
 TOOL = HERE / 'debian/guide.py'
 SOURCES = HERE / 'debian/guide'
 CATALOG = sys.argv[1] if len(sys.argv) > 1 else None
+LABELS = str(Path(CATALOG).parent) if CATALOG else None
 failures = []
 
 
@@ -49,7 +50,7 @@ with tempfile.TemporaryDirectory(prefix='sg907c-guide-') as tmp:
     tmp = Path(tmp)
     good = tmp / 'good'
     expect_ok('render: ten pages from the ten sources', run('render', str(SOURCES), str(good)))
-    check = ['check', str(SOURCES), str(good)] + (['--catalog', CATALOG] if CATALOG else [])
+    check = ['check', str(SOURCES), str(good)] + (['--catalog', CATALOG, '--labels', LABELS] if CATALOG else [])
     expect_ok('check: the ten pages pass' + (' with the program catalog' if CATALOG else ' (no catalog given: titles not compared)'), run(*check))
     pages = sorted(good.glob('guide.*.html'))
     print('PASS ten pages' if len(pages) == 10 else 'FAIL ten pages')
@@ -64,7 +65,7 @@ with tempfile.TemporaryDirectory(prefix='sg907c-guide-') as tmp:
             change(d)
         else:
             change(s)
-        args = ['check', str(s), str(d)] + (['--catalog', CATALOG] if CATALOG else [])
+        args = ['check', str(s), str(d)] + (['--catalog', CATALOG, '--labels', LABELS] if CATALOG else [])
         expect_fail(name, run(*args), words)
 
     def drop(d): (d / 'guide.ko.html').unlink()
@@ -95,8 +96,66 @@ with tempfile.TemporaryDirectory(prefix='sg907c-guide-') as tmp:
     mutated('script', script, 'script')
     mutated('picture', picture, 'img')
     mutated('style that loads', font, 'the style loads something')
-    mutated('credit link replaced', nocredit, "credit and link")
+    mutated('credit link replaced', nocredit, 'the credit link https://www.youtube.com/watch?v=QW8ec3qquHA is not there')
     mutated('page of a language not listed', extra, 'guide.it.html')
+    def edit(code, old, new, count=1):
+        def change(d):
+            f = d / f'guide.{code}.html'
+            text = f.read_text()
+            assert old in text, (code, old)
+            f.write_text(text.replace(old, new, count))
+        return change
+
+    credit = {'Lebrov': 'QW8ec3qquHA', 'Huttunen part 1': 'VeHQKk8t67o', 'Huttunen part 2': 'iUB1Fcrrpeg', 'Huttunen part 3': 'YavvhW2p7cI'}
+    for who, ident in credit.items():
+        def unlink(d, ident=ident):
+            f = d / 'guide.en.html'
+            text, n = re.subn(r'<a href="https://www\.youtube\.com/watch\?v=' + ident + r'"[^>]*>', '<a>', f.read_text())
+            assert n == 1
+            f.write_text(text)
+        mutated(f'credit link of {who} removed (the name stays as text)', unlink, f'the credit link https://www.youtube.com/watch?v={ident} is not there')
+    mutated('Lebrov not named beside his link', edit('de', "Andrey Lebrov", "Andrey L."), 'Lebrov is not named in the list item')
+    mutated('Huttunen not named beside his links', edit('fr', "Olli Huttunen", "Olli H."), 'Huttunen is not named in the list item')
+    mutated('bold that does not close', edit('ko', '</main>', '<p>**3D 사용</p></main>'), 'bold that does not close')
+    mutated('a list item lost', edit('es', '<li>', '', 1), 'list items on the page')
+    mutated('a heading turned into a paragraph', edit('pt-BR', '<h2>', '<p>', 1), 'headings on the page')
+    def cut(d):
+        f = d / 'guide.zh-TW.html'
+        text = f.read_text()
+        f.write_text(text[: int(len(text) * 0.6)])
+        assert len(f.read_bytes()) > 4000
+    mutated('a page cut short above 4000 bytes', cut, 'in its Markdown source')
+    mutated('wrong language declared', edit('de', '<html lang="de">', '<html lang="en">'), 'the language is declared as "en", not "de"')
+    mutated('Content-Security-Policy removed', edit('ja', '<meta http-equiv="Content-Security-Policy"', '<meta name="x"'), 'Content-Security-Policy is missing or changed')
+    mutated('Content-Security-Policy loosened', edit('fr', "default-src 'none'", "default-src *"), 'Content-Security-Policy is missing or changed')
+    mutated('an on... attribute', edit('en', '<p>', '<p onclick="x">', 1), 'would load or run something')
+    for tag, snippet in (('iframe', '<iframe></iframe>'), ('object', '<object></object>'), ('form', '<form></form>'), ('base', '<base>'), ('svg', '<svg></svg>'),
+                         ('embed', '<embed>'), ('video', '<video></video>'), ('audio', '<audio></audio>'), ('link', '<link>'), ('source', '<source>')):
+        mutated(f'a <{tag}>', edit('pl', '</main>', snippet + '</main>'), f'a <{tag}> would load or run something')
+    mutated('a src attribute', edit('tr' if False else 'ko', '<p>', '<p src="x">', 1), 'would load or run something')
+    mutated('a srcset attribute', edit('ja', '<p>', '<p srcset="x">', 1), 'would load or run something')
+    mutated('a url( in the style', edit('de', '</style>', 'p{background:url(x.png)}</style>'), 'the style loads something')
+    mutated('an @font-face in the style', edit('es', '</style>', '@font-face{font-family:x}</style>'), 'the style loads something')
+    # the program's own control names, as the session language of the page shows them
+    def source_edit(code, old, new):
+        def change(src):
+            f = src / f'guide.{code}.md'
+            text = f.read_text()
+            assert old in text, (code, old)
+            f.write_text(text.replace(old, new))
+        return change
+    def with_source(name, change, words):
+        src = tmp / ('src-' + name.replace(' ', '-'))
+        shutil.copytree(SOURCES, src)
+        change(src)
+        if CATALOG:
+            expect_fail(name, run('check', str(src), str(good), '--labels', LABELS), words)
+        else:
+            print('NOT RUN ' + name + ': no catalog given')
+    with_source('Polish page names a control a Polish session does not show', source_edit('pl', 'Włącz 3D', 'Enable 3D'), 'guide.pl.md: the control "Włącz 3D" (enable)')
+    with_source('Polish page keeps the English control', source_edit('pl', 'Ustawienia ekranu', 'Display Settings'), 'which a Polish session does not show')
+    with_source('Japanese page names another label', source_edit('ja', 'ディスプレイ設定', '画面設定'), 'guide.ja.md: the control "ディスプレイ設定" (display_settings)')
+    with_source('German page names another label', source_edit('de', 'Anzeigeeinstellungen', 'Bildschirmeinstellungen'), 'guide.de.md: the control "Anzeigeeinstellungen"')
     if CATALOG:
         bad = tmp / 'Guide.h'
         bad.write_text(Path(CATALOG).read_text().replace('Eine Szene für Spirula Studio aufnehmen', 'Eine andere Überschrift'))

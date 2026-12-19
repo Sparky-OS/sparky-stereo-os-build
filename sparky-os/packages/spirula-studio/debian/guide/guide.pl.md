@@ -1,10 +1,10 @@
 # Jak zarejestrować scenę dla Spirula Studio
 
-**W skrócie:** sfotografuj nieruchomy obiekt w równomiernym świetle pod nachodzącymi na siebie kątami, utwórz zbiór danych w Spirula Studio, dopasuj liczbę splatów i szczegółowość koloru do obiektu oraz karty graficznej, a na ekranie 3D zostaw zaznaczoną opcję **View > Enable 3D** (Widok > Włącz 3D).
+**W skrócie:** sfotografuj nieruchomy obiekt w równomiernym świetle pod nachodzącymi na siebie kątami, utwórz zbiór danych w Spirula Studio, dopasuj liczbę splatów i szczegółowość koloru do obiektu oraz karty graficznej, a na ekranie 3D zostaw zaznaczoną opcję **View > Włącz 3D** (View: Widok).
 
 Spirula Studio zamienia zdjęcia lub wideo w trójwymiarowy splat gaussowski złożony z tysięcy drobnych, miękkich, kolorowych elips („splatów”), które łączą się płynnie pod każdym kątem.
 Stabilne światło, wyraźna ostrość i spokojny ruch znaczą więcej niż drogi sprzęt.
-Interfejs Spirula Studio nie ma polskiego tłumaczenia i wyświetla komunikaty po angielsku, dlatego nazwy elementów programu podajemy poniżej w oryginalnym brzmieniu z krótkim objaśnieniem przy pierwszym wystąpieniu.
+Własny interfejs Spirula Studio jest po angielsku, natomiast dodane w tej wersji programu opcje 3D w menu **View**, pozycja otwierająca ten przewodnik i związane z nimi komunikaty są po polsku, dlatego angielskie nazwy elementów programu podajemy poniżej w oryginalnym brzmieniu z krótkim objaśnieniem przy pierwszym wystąpieniu.
 Aby najpierw poćwiczyć, otwórz **File > Open an example... > Prepare training from 16 images** (Plik > Otwórz przykład... > Przygotuj trening z 16 obrazów).
 
 ## Czego potrzebujesz
@@ -94,9 +94,9 @@ Jeśli powierzchnie wyglądają na puste, wygięte lub zaszumione:
 
 ## Oglądanie w 3D
 
-Otwórz **View** i upewnij się, że **Enable 3D** jest zaznaczone, aby oglądać scenę lub dowolny plik `.ply` otwarty przez **File > Open a Splat File...** (Plik > Otwórz plik splat...) w stereoskopowym 3D.
+Otwórz **View** i upewnij się, że opcja **Włącz 3D** jest zaznaczona, aby oglądać scenę lub dowolny plik `.ply` otwarty przez **File > Open a Splat File...** (Plik > Otwórz plik splat...) w stereoskopowym 3D.
 Spirula Studio wysyła pełne obrazy side-by-side dla obu oczu do pulpitu, więc działa na telewizorach i projektorach 3D, zestawach VR, wyświetlaczach 3D bez okularów, dowolnym monitorze z okularami czerwono-cyjanowymi oraz zwykłym monitorze 2D bez żadnych zmian.
-Po zaznaczeniu tej opcji pod **View** pojawia się **Render width per eye** (Szerokość renderowania na oko; domyślnie `1024` piksele); otwórz **View > Display Settings** (Widok > Ustawienia ekranu), aby ustawić format ekranu 3D, kolejność oczu i granice głębi.
+Po zaznaczeniu tej opcji pod **View** pojawia się **Szerokość renderowania na oko** (domyślnie `1024` piksele); otwórz **View > Ustawienia ekranu** (View: Widok), aby ustawić format ekranu 3D, kolejność oczu i granice głębi.
 
 ## Kolejne możliwości
 
