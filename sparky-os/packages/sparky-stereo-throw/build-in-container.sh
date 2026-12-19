@@ -5,7 +5,7 @@
 # its archive folder (sources.json with the public archives and the edition's published tree as file:/repo, and their keyrings).
 # Usage: OUT=DIR SPARKY_LC_ARCHIVE_DIR=DIR REPO=PUBLISHED_TREE SCRATCH=DIR IMAGE=... [NAME=...] [EXTRA=DIR] [PREVIOUS=DIR]
 #        bash build-in-container.sh
-# EXTRA: edition packages the build needs that the published tree does not carry yet (0.4.0: KPipeWire +stereo3d21), offered
+# EXTRA: edition packages the build needs that the published tree does not carry yet (0.4.2: KPipeWire +stereo3d22), offered
 # to the link gate as siblings; PREVIOUS: the published binaries this build replaces, the link gate's predecessors
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
