@@ -316,6 +316,33 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'A remade encoder that cannot be made is told through encodingError and the stream ends (destroy, queued from the PipeWire callback), as restartEncoder and recoverFilter end, and a parameter change before destroy runs does not set the stream up again; before, one log line and a null encoder that the consumer waited on (row 888).'
                'At a constant rate, new and repeated frames spend one credit on one steady clock: the repeat timer counted from each new frame and encoded outside the credit, so a stream asked for 30 pictures a second carried 35 to 41 (row 888). The repeat timer is a precise one for every consumer; without a constant rate it keeps its one repeat after 100 ms, now within a millisecond of it.')
         ;;
+    kpipewire:23)
+        # Supersede the unpublished +22 (and +21) directly from published +20.
+        # The four added symbols first ship with the DEP-3 patches in +23.
+        # row 888: the frame packing SEI of a network screen's 3D format, for a DLNA television's own player (not built
+        # for publication in row 888's milestone 1, which proved the change from the +stereo3d20 source tree in its rig)
+        dsc="$base/kpipewire_6.7.4-1+stereo3d20.dsc"
+        sha=6449b0768a0b2b676ec83fbe5247a9d7a1c7def55baf7307f3a52dd09aa4785a
+        version=6.7.4-1+stereo3d23
+        series=(r888-0001-Encoder-write-the-frame-packing-a-consumer-names-while-encoding.patch
+                r888-0002-Produce-close-the-old-encoder-before-the-remade-one-opens.patch
+                r888-0003-Produce-a-remade-encoder-that-cannot-be-made-is-told-and-the-stream-ends.patch
+                r888-0004-Produce-at-a-constant-rate-one-clock-and-one-credit-for-new-and-repeated-frames.patch
+                r888-0005-Produce-an-encoder-rebuilt-for-a-new-size-that-cannot-be-made-is-told-and-the-stream-ends.patch
+                r888-0006-Produce-close-the-old-encoder-before-the-one-rebuilt-for-a-new-size-opens.patch)
+        ours=("${series[@]}")
+        control=()
+        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream15setFramePackingERKNS_12FramePackingE@Base 6.7.4-1+stereo3d23'
+                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream20canWriteFramePackingERK7QStringRKNS_12FramePackingE@Base 6.7.4-1+stereo3d23'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12FramePacking7isValidEb@Base 6.7.4-1+stereo3d23'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12framePackingEv@Base 6.7.4-1+stereo3d23')
+        items=('The H.264 and HEVC encoders write the frame packing SEI a consumer names (setFramePacking, with the SEI'"'"'s own fields: every frame_packing_arrangement_type of H.264 Table D-9 and H.265 Table D.8, the quincunx flag, content_interpretation_type 0, 1 or 2), while they encode, from Stereo 3D side data on each frame; a change makes the next frame one key frame with the new mark (HEVC VA-API is opened again for it); canWriteFramePacking answers per value and encoder (libx264 content 1 only, libopenh264 and libx265 none); a refused frame keeps the change for the next one; nothing changes for a consumer that names none (row 888).'
+               'When the card'"'"'s conversion for NVENC is settled during a stream, the old encoder is closed before the remade one opens, as restartEncoder and recoverFilter do: with NVIDIA'"'"'s driver 615.71.09 KRdp died seconds later in every run that closed the process'"'"'s first NVENC session while the remade one was open (SIGSEGV in libnvcuvid.so.1, 10.75 to 10.82 s after the first frame), and lived in every run with the old one closed first (three runs each, alone on the card, with each other change of the series left out in turn); NVIDIA'"'"'s developer forum reports that use after free since driver 520.56.06 (topic 269974) (row 888).'
+               'A remade encoder that cannot be made is told through encodingError and the stream ends (destroy, queued from the PipeWire callback), as restartEncoder and recoverFilter end, and a parameter change before destroy runs does not set the stream up again; before, one log line and a null encoder that the consumer waited on (row 888).'
+               'At a constant rate, new and repeated frames spend one credit on one steady clock: the repeat timer counted from each new frame and encoded outside the credit, so a stream asked for 30 pictures a second carried 35 to 41 (row 888). The repeat timer is a precise one for every consumer; without a constant rate it keeps its one repeat after 100 ms, now within a millisecond of it.'
+               'An encoder rebuilt for a new size of the source that cannot be made is told through encodingError and the stream ends, as a failed remake ends; before, one log line and the worker threads stopped with a null encoder that the consumer waited on (row 888).'
+               'An encoder rebuilt for a new size of the source closes the old one first, as a remake does: on the published +20, and on this series without the change, KRdp died seconds after the screen it streamed was turned (SIGSEGV in libnvcuvid.so.1, three runs of three each), and with it lived through both turns (three of three) (row 888).')
+        ;;
     krdp:27)
         dsc="$base/krdp_6.7.4-1+stereo3d26.dsc"
         sha=30133aa41b26221fc5e431a8fb3ce2bc064f5ab3b3d1707677e9a2b59577b071

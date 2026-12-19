@@ -1,12 +1,33 @@
 Description: Produce: close the old encoder before the remade one opens
  When the card's conversion for NVENC became ready while a stream was
  encoding, remakeEncoder() made the new encoder first and destroyed the old
- one afterwards, so the new NVENC session opened beside the old one on the
- process's one CUDA context (Encoder::sharedCudaDevice). A thread of the
- NVIDIA driver's video library born with the old session then faulted at the
- new session's first frames (SIGSEGV in libnvcuvid.so.1, caught under gdb in
- row 888's rig): two of three Throw daemons that met the remake inside a
- live stream died, and in the rig's reproducer every one of six processes did.
+ one afterwards, so the process's first NVENC session was closed while a
+ second one was open, on the process's one CUDA context
+ (Encoder::sharedCudaDevice).
+ .
+ Measured in row 888's rigs with NVIDIA's driver 615.71.09 (RTX 3060),
+ NVENC forced, each run alone on the card: KRdp 6.7.4+stereo3d30 serving a
+ FreeRDP client died with SIGSEGV in libnvcuvid.so.1 in every run on a
+ build with this change left out and the rest of the series kept (3 of 3),
+ and lived in every run with it, and with each other change of the series
+ left out in its place (3 of 3 each). The published 6.7.4-1+stereo3d20,
+ which lacks the series, died the same way (3 of 3) and lived when the
+ remake was skipped (KPIPEWIRE_NVENC_CONVERSION=processor, 3 of 3). Every
+ death came 10.75 to 10.82 s after the first accepted frame (74 frames),
+ 2.7 to 3.6 s after the remake. A harness of two encoders per process
+ showed it before: 0 of 6 processes lived without this change, 12 of 12
+ with it. Under gdb the faulting thread was one of libnvcuvid.so.1, which
+ NVIDIA's libnvidia-encode.so.1 loads; it started when the first encoder
+ opened and outlived that encoder.
+ .
+ This is the fault reported against NVIDIA's driver since 520.56.06 on
+ NVIDIA's developer forum ("Regression with use after free linux drivers
+ after 520.56.06 inside nvenc", topic 269974): closing the first NVENC
+ session a process opened while another is still open leaves libnvcuvid's
+ background thread reading freed memory. A reporter there wrote on
+ 2026-09-25 that NVIDIA confirmed it as bug 6610402, with a fix not yet
+ released; it was reported again with driver 620.73.04. Not known: why it
+ comes seconds later here rather than within a second, as reported there.
  .
  The old encoder is now released first, as restartEncoder() and
  recoverFilter() already do.
@@ -17,21 +38,22 @@ Last-Update: 2026-12-19
 Assisted-by: Claude Opus 5.5
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/pipewireproduce.cpp | 5 +++++
- 1 file changed, 5 insertions(+)
+ src/pipewireproduce.cpp | 6 ++++++
+ 1 file changed, 6 insertions(+)
 
 diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
-index e532a06..4e48e1a 100644
+index e532a06..751d0a5 100644
 --- a/src/pipewireproduce.cpp
 +++ b/src/pipewireproduce.cpp
-@@ -328,6 +328,11 @@ void PipeWireProduce::remakeEncoder()
+@@ -328,6 +328,12 @@ void PipeWireProduce::remakeEncoder()
      qCDebug(PIPEWIRERECORD_LOGGING) << "The card's conversion is settled - remaking the encoder";
      stopThreads();
      discardFrameState();
-+    // The old encoder is closed before the new one opens, as restartEncoder() and recoverFilter() do. Made first, the new
-+    // NVENC session opened beside the old one on the process's one CUDA context, and a thread of the NVIDIA driver's
-+    // video library born with the old session faulted at the new session's first frames (row 888: every process that
-+    // remade its encoder inside a live stream died, SIGSEGV in libnvcuvid.so.1).
++    // The old encoder is closed before the new one opens, as restartEncoder() and recoverFilter() do. Made first, the
++    // new NVENC session was open when the process's first one was closed: with NVIDIA's driver 615.71.09 every KRdp run
++    // that remade its encoder that way died seconds later (SIGSEGV in libnvcuvid.so.1), and every run with this line
++    // lived (row 888, three runs each). NVIDIA's developer forum reports that use after free since driver 520.56.06
++    // (topic 269974).
 +    m_encoder.reset();
      m_encoder = makeEncoder();
      if (!m_encoder) {

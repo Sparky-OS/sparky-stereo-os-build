@@ -31,7 +31,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  2 files changed, 68 insertions(+), 4 deletions(-)
 
 diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
-index 03d453c..6b60c7d 100644
+index 6180b5f..db84e05 100644
 --- a/src/pipewireproduce.cpp
 +++ b/src/pipewireproduce.cpp
 @@ -13,6 +13,7 @@
@@ -126,7 +126,7 @@ index 03d453c..6b60c7d 100644
  int PipeWireProduce::maxPendingFrames() const
  {
      return m_maxPendingFrames;
-@@ -1026,7 +1071,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+@@ -1027,7 +1072,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
      if (!m_constantFramerate || frame.dmabuf || frame.dataFrame) {
          m_lastFrame = frame;
      }
@@ -136,7 +136,7 @@ index 03d453c..6b60c7d 100644
          m_frameRepeatTimer->start();
      }
  
-@@ -1052,7 +1098,16 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+@@ -1053,7 +1099,16 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
              return;
          }
  
@@ -154,7 +154,7 @@ index 03d453c..6b60c7d 100644
              const double intervalNs = 1e9 * m_maxFramerate.denominator / m_maxFramerate.numerator;
              m_frameCredit = std::min(1.0, m_frameCredit + double(presentedNs - m_lastPresentedNs) / intervalNs);
              m_lastPresentedNs = presentedNs;
-@@ -1063,6 +1118,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+@@ -1064,6 +1119,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
      } else {
          m_lastPresentedNs = presentedNs;
          m_frameCredit = 1.0;
@@ -163,7 +163,7 @@ index 03d453c..6b60c7d 100644
      }
  
      if (m_pendingFilterFrames + 1 > m_maxPendingFrames) {
-@@ -1084,6 +1141,9 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+@@ -1085,6 +1142,9 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
      m_pendingFilterFrames++;
      m_previousPts = pts;
      m_frameCredit -= 1.0;
