@@ -149,6 +149,7 @@ public:
     static constexpr int MaxConnections = 4;
     // what this Throw's connections still hold unread, together
     qint64 waiting() const;
+    bool fetchRefused() const { return m_fetchRefused; }
     // a reader that held HoldLimit took it all: its stream goes on live from the next key frame, asked for now
     void goOnLive();
     QString encoderName() const
@@ -195,6 +196,7 @@ private:
     void encodeAudio();
     void keep(const Kept &packet);
     bool writePacket(const Kept &packet);
+    void replaceReader();
     void serve(QTcpSocket *socket);
 
     Plan m_plan;
@@ -215,6 +217,7 @@ private:
     qint64 m_bytesBefore = 0;
     QString m_error;
     bool m_paused = false;
+    bool m_fetchRefused = false;
     bool m_full = false; // readerFull said, and nothing queued until the readers took what they hold
     qint64 m_mostWaiting = 0; // the most Qt's buffers held for this Throw's readers together (logged at the end)
 

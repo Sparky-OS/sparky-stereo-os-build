@@ -84,6 +84,7 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     });
     connect(&m_streamer, &Streamer::clientConnected, this, [this] {
         m_fetchTimeout.stop();
+        m_fullLook.stop(); // a new GET starts its own watch if it fills again
     });
     connect(&m_streamer, &Streamer::readerFull, this, &ThrowSession::onReaderFull);
     connect(&m_streamer, &Streamer::streaming, this, [this] {
@@ -632,6 +633,12 @@ void ThrowSession::fullLook()
         m_fullLook.stop();
         qCWarning(THROW) << m_device.name << "took nothing of the" << waiting << "bytes it holds for" << m_sinceTaken.elapsed() << "ms";
         const QString seconds = QString::number(NotTakenEndsMs / 1000);
+        if (m_streamer.fetchRefused()) {
+            const auto message = QStringLiteral("%1 has not taken the stream for %2 seconds. This computer could not answer a request for the stream. The Throw has ended.");
+            fail(QStringLiteral("@info a Throw ended; %1 is the television's name, %2 a number of seconds"), message,
+                 {m_device.name, seconds}, message.arg(m_device.name, seconds));
+            return;
+        }
         fail(QStringLiteral("@info a Throw ended; %1 is the television's name, %2 a number of seconds"),
              QStringLiteral("%1 has not taken the stream for %2 seconds, so the Throw to it has ended. A weak network between this computer and the television is the "
                             "usual cause."),

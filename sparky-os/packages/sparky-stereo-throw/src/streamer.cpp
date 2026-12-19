@@ -368,6 +368,7 @@ Streamer::~Streamer()
 bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const QHostAddress &device, const QString &sinkName,
                      const QString &sinkDescription)
 {
+    m_fetchRefused = false;
     m_plan = plan;
     m_device = device;
     const quint64 a = QRandomGenerator::system()->generate64();
@@ -742,8 +743,16 @@ void Streamer::onConnection()
             // 14.2), and the live stream is answered from its last key frame
             const QByteArray dlna = m_plan.dlna ? QByteArrayLiteral("transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: ") + dlnaFeatures() + "\r\n"
                                                 : QByteArray();
+            // The old queue belongs to the reader being replaced. Release it
+            // before charging this GET's response, never for HEAD or a bad URL.
+            if (parts[0] == "GET") {
+                replaceReader();
+            }
             if (!reply(socket, "HTTP/1.1 200 OK\r\nContent-Type: " + m_plan.info.mime.toUtf8()
                           + "\r\nCache-Control: no-cache\r\nConnection: close\r\n" + dlna + "Access-Control-Allow-Origin: *\r\n\r\n")) {
+                if (parts[0] == "GET") {
+                    m_fetchRefused = true;
+                }
                 return;
             }
             if (parts[0] == "HEAD") {
@@ -765,11 +774,11 @@ void Streamer::onConnection()
     }
 }
 
-void Streamer::serve(QTcpSocket *socket)
+void Streamer::replaceReader()
 {
     // one reader at a time: a device that fetches again replaces its earlier connection, which is closed with whatever it
     // had not read (a graceful close would keep that until it was taken)
-    if (m_client && m_client != socket) {
+    if (m_client) {
         QTcpSocket *old = m_client;
         m_bytesBefore += m_writer ? m_writer->bytes() : 0;
         m_writer.reset();
@@ -778,6 +787,10 @@ void Streamer::serve(QTcpSocket *socket)
         m_connections.removeAll(old);
         drop(old);
     }
+}
+
+void Streamer::serve(QTcpSocket *socket)
+{
     m_client = socket;
     Muxer::Tracks tracks;
     tracks.format = m_plan.info.format;
