@@ -1,44 +1,42 @@
-From 3c6e6d588d55c132ad23d05d6a99920da765aa49 Mon Sep 17 00:00:00 2001
-From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Date: Fri, 18 Dec 2026 13:34:30 -0300
-Subject: [PATCH] Encoder: write the frame packing a consumer names, while
- encoding
-
-A KWin network screen in a 3D format hands KPipeWire packed pixels and
-declares no views on its PipeWire stream, so recordsSideBySide() is false
-and no encoder marks the picture. A television that plays the stream in
-its own player switches to 3D only by the frame packing arrangement SEI
-(H.264 V16 D.1.26 and D.2.26; H.265 V11, frame packing arrangement SEI
-message), and the encoder is the one place that can write it while it
-encodes.
-
-setFramePacking() takes the SEI's own fields, as the consumer reads them
-from the output that draws the pixels: frame_packing_arrangement_type 0
-to 7 (H.264 Table D-9; H.265 Table D.8 allows 3, 4 and 5),
-quincunx_sampling_flag, and content_interpretation_type 0, 1 or 2 (Tables
-D-10 and D.9). FramePacking::isValid() holds the clauses' constraints.
-Each frame then carries Stereo 3D side data of that packing (INVERT for
-content 2), which FFmpeg's encoders turn into the SEI.
-
-canWriteFramePacking() answers for a value, by the name encoderOpened()
-gives: FFmpeg's shared writer (h264_vaapi, h264_nvenc, h264_vulkan,
-hevc_vaapi, hevc_nvenc, hevc_vulkan) every valid value with content 1 or
-2; libx264 types 0 to 6 with content 1 (0 for type 6) and x264's own
-quincunx flag (x264 0.165 writes content (type != 6) and quincunx
-(type == 0) whatever it is given; FFmpeg's wrapper drops an inverted
-packing); libopenh264 and libx265 none. FFmpeg's HEVC VA-API writer needs
-the packing when it opens, so that encoder declares it in its decoded
-side data and is opened again on a change.
-
-A change while encoding makes the next frame one key frame carrying the
-new mark; a change back to None ends it (the shared writer sends its
-cancel; libx264 is given an unspecified packing, which its wrapper maps
-to x264's none). The packing is taken with a frame the encoder accepts,
-so a refused frame leaves the change, its key frame and libx264's end of
-the mark to the next frame. None, the default, adds nothing: a consumer
-that never calls setFramePacking() gets the stream it got before, and a
-source that declares its own side by side views keeps its mark.
-
+Description: Encoder: write the frame packing a consumer names, while encoding
+ A KWin network screen in a 3D format hands KPipeWire packed pixels and
+ declares no views on its PipeWire stream, so recordsSideBySide() is false
+ and no encoder marks the picture. A television that plays the stream in
+ its own player switches to 3D only by the frame packing arrangement SEI
+ (H.264 V16 D.1.26 and D.2.26; H.265 V11, frame packing arrangement SEI
+ message), and the encoder is the one place that can write it while it
+ encodes.
+ .
+ setFramePacking() takes the SEI's own fields, as the consumer reads them
+ from the output that draws the pixels: frame_packing_arrangement_type 0
+ to 7 (H.264 Table D-9; H.265 Table D.8 allows 3, 4 and 5),
+ quincunx_sampling_flag, and content_interpretation_type 0, 1 or 2 (Tables
+ D-10 and D.9). FramePacking::isValid() holds the clauses' constraints.
+ Each frame then carries Stereo 3D side data of that packing (INVERT for
+ content 2), which FFmpeg's encoders turn into the SEI.
+ .
+ canWriteFramePacking() answers for a value, by the name encoderOpened()
+ gives: FFmpeg's shared writer (h264_vaapi, h264_nvenc, h264_vulkan,
+ hevc_vaapi, hevc_nvenc, hevc_vulkan) every valid value with content 1 or
+ 2; libx264 types 0 to 6 with content 1 (0 for type 6) and x264's own
+ quincunx flag (x264 0.165 writes content (type != 6) and quincunx
+ (type == 0) whatever it is given; FFmpeg's wrapper drops an inverted
+ packing); libopenh264 and libx265 none. FFmpeg's HEVC VA-API writer needs
+ the packing when it opens, so that encoder declares it in its decoded
+ side data and is opened again on a change.
+ .
+ A change while encoding makes the next frame one key frame carrying the
+ new mark; a change back to None ends it (the shared writer sends its
+ cancel; libx264 is given an unspecified packing, which its wrapper maps
+ to x264's none). The packing is taken with a frame the encoder accepts,
+ so a refused frame leaves the change, its key frame and libx264's end of
+ the mark to the next frame. None, the default, adds nothing: a consumer
+ that never calls setFramePacking() gets the stream it got before, and a
+ source that declares its own side by side views keeps its mark.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-19
 Assisted-by: Claude Opus 5.5
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---

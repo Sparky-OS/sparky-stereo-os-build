@@ -1,22 +1,20 @@
-From 95b657d0fad175e9b72db44969c93d647f34422f Mon Sep 17 00:00:00 2001
-From: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Date: Fri, 18 Dec 2026 16:51:45 -0300
-Subject: [PATCH] Produce: a remade encoder that cannot be made is told, and
- the stream ends
-
-When the card's conversion settles and makeEncoder() returns nothing,
-remakeEncoder() logged one line and returned, leaving a null encoder: the
-consumer was told nothing and waited for pictures that never came, and a
-stop afterwards called finish() on the null encoder.
-
-It now ends as restartEncoder() and recoverFilter() do (the error kept,
-the stream destroyed), and also says it once through encodingError, so a
-consumer such as KRdp or the Throw hears it. destroy() is queued: the
-remake runs inside a PipeWire callback, as deactivate() notes. The two
-finish() calls of the stopping path check the encoder first, and a
-parameter change that comes before the queued destroy() runs no longer
-takes the null encoder for a first negotiation and sets the stream up again.
-
+Description: Produce: a remade encoder that cannot be made is told, and the stream ends
+ When the card's conversion settles and makeEncoder() returns nothing,
+ remakeEncoder() logged one line and returned, leaving a null encoder: the
+ consumer was told nothing and waited for pictures that never came, and a
+ stop afterwards called finish() on the null encoder.
+ .
+ It now ends as restartEncoder() and recoverFilter() do (the error kept,
+ the stream destroyed), and also says it once through encodingError, so a
+ consumer such as KRdp or the Throw hears it. destroy() is queued: the
+ remake runs inside a PipeWire callback, as deactivate() notes. The two
+ finish() calls of the stopping path check the encoder first, and a
+ parameter change that comes before the queued destroy() runs no longer
+ takes the null encoder for a first negotiation and sets the stream up again.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-19
 Assisted-by: Claude Opus 5.5
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
