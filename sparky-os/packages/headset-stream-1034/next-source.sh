@@ -18,6 +18,7 @@
 # KRdp NEXT=22: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d21 (stage folder krdp21).
 # KPipeWire NEXT=20 (a ceiling per encoder): BASE_DIR holds the published kpipewire_6.7.4-1+stereo3d19 (stage folder kpipewire19).
 # KRdp NEXT=27 (the line per encoder): BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d26 (stage folder krdp26), which round r1208a did not take.
+# KRdp NEXT=31 (row 1301, the computer's controller works the phone's menu): BASE_DIR holds row 1299's staged krdp_6.7.4-1+stereo3d30 (/var/lib/sparky-lanes/flat-redmi-1299/stage).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -344,6 +345,22 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
             'Reject an invalid tracking grant before initialization. Queue removal in Server.cpp so an early refusal cannot destroy the connection inside initialize(). The tracking notice on native leases is not reachable today.'
             'The libupnp22 dependency floor rises from 2:22.3.0 to 2:22.4.1. The deb-multimedia build archive now offers 2:22.4.1-dmo1 and no longer lists 2:22.3.0. The Debian build has epoch 1.'
             'Panel changes by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors.'
+        )
+        ;;
+    krdp:31)
+        dsc="$base/krdp_6.7.4-1+stereo3d30.dsc"
+        sha=d2bad501a08cda5188c7537fa2e88bde9c30433563fbcaf0f6d1b2147e81e5dd
+        version=6.7.4-1+stereo3d31
+        series=(r1301-0001-stereotracking-menu-key-message.patch
+                r1301-0002-stereotracking-computer-controller-works-the-menu.patch)
+        ours=("${series[@]}")
+        # libsystemd0 is already a Depends (krdpserver); libKRdp now links it too. No build dependency changes.
+        control=()
+        items=(
+            'A phone that offers the menu keys on the pose channel (capability bit 1 with bit 0) is answered SELECT 3, and KRdp sends it MENU_KEY messages (type 7, as the flat-headset page pose-channel-menu-keys.md defines them); any other phone is answered as before, and no MENU_KEY is ever sent to it (row 1301).'
+            'While such a session is live, the game controller connected to the computer works the phone'"'"'s on-screen menu: the Menu button (Start) held with the pad'"'"'s up or down. The controller is not grabbed: the game still receives every button. One controller at a time; a controller that leaves with a key down cancels it; a controller that cannot be read is logged once with its reason and the session goes on (row 1301).'
+            'Controllers are found and followed through libsystemd'"'"'s sd-device, which krdpserver already used; no new dependency (row 1301).'
+            'Menu keys by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors.'
         )
         ;;
     *) exit 2 ;;

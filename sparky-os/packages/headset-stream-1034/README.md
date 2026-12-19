@@ -67,3 +67,8 @@ Continuation 24 (`NEXT=28` for KRdp on the staged +27; KPipeWire +20 stays):
 - KRdp `r1034-0031` (red) and `r1034-0032`: the drain's 4 s excuse the phone once after the last acknowledgement, however many holds follow. Without it a phone that stopped as the search began a drain was noticed 28 s later: every window of the search failed and the next drain held the encoder 0.5 s after the last hold ended (rig row c24-t69-stopdrain6-r28-1, the first build of +28); with it 5.2 s (c24-t69-stopdrain6-tree28b-1).
 
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.
+
+Row 1301 (`NEXT=31` for KRdp on row 1299's staged +30):
+
+- KRdp `r1301-0001`: the pose channel's MENU_KEY (type 7) as flat-headset's `docs/pose-channel-menu-keys.md` (02818788) defines it: SELECT 3 when the phone's HELLO offers bit 1 with bit 0, SELECT 1 otherwise, and `Session::sendMenuKey()`, one message per key change on the channel's epoch and sequence; KRdp still refuses a MENU_KEY it receives.
+- KRdp `r1301-0002`: while a session that chose the keys is live, the computer's game controllers (udev's `ID_INPUT_JOYSTICK=1` nodes through libsystemd's sd-device) are read without being grabbed; Start held with the pad's up or down is the menu's up or down key; one controller at a time; a key changed again within 20 ms is sent only if it still holds; the worker drains the channel in the turn a key was written. Tests `ControllerReaderTest` (pipes) and `ControllerWatchTest` (umockdev, built only where umockdev is installed).
