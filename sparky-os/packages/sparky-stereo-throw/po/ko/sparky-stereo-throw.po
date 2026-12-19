@@ -115,9 +115,25 @@ msgctxt "@info why a Throw cannot be made as chosen; %1 a codec"
 msgid "the device does not take %1"
 msgstr "기기가 %1을(를) 받지 않습니다"
 
-msgctxt "@info why a Throw cannot be made as chosen; %1 a codec, %2 the encoders looked for"
-msgid "this computer cannot encode %1: %2"
-msgstr "이 컴퓨터는 %1을(를) 인코딩할 수 없습니다: %2"
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "this computer has no AV1 encoder a Throw can use"
+msgstr ""
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "no HEVC encoder was found on this computer"
+msgstr ""
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "the VP9 encoder on this computer gives no picture for a live screen"
+msgstr ""
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "no VP8 encoder was found on this computer"
+msgstr ""
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "no H.264 encoder was found on this computer"
+msgstr ""
 
 msgctxt "@info why a Throw cannot be made"
 msgid "this computer cannot encode any codec the device takes"

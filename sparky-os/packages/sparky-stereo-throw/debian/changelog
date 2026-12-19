@@ -1,3 +1,15 @@
+sparky-stereo-throw (0.4.4) unstable; urgency=medium
+
+  * Tell a lost connection apart from a refused answer when the reply to
+    a fetch cannot be written.
+  * Say in plain words which encoder this computer lacks for a chosen
+    codec, and what to do on the device's page.
+  * Build against KPipeWire 6.7.4-1+stereo3d23, which closes the old
+    encoder before it makes the one for a new screen size, and ends the
+    stream with a reason when that encoder cannot be made.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 17:48:16 -0000
+
 sparky-stereo-throw (0.4.3) unstable; urgency=medium
 
   * Let the television fetch again after a stream write fails. Explain

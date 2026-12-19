@@ -65,8 +65,8 @@ namespace Codecs
 CodecInfo info(const QString &codec);
 // the codecs KPipeWire can encode on this computer, found once
 QStringList encodable();
-// why this computer cannot encode it (English: the encoders' names)
-QString missing(const QString &codec);
+// why this computer cannot encode it: a sentence of the table, with no library's name
+Said missing(const QString &codec);
 // the plan for a device: its row, and the person's codec and mode for it ("" for the table's pick)
 Plan plan(const ModelRow &row, const QString &chosenCodec, const QString &chosenMode);
 // the same, with the codecs this computer encodes given (tests)

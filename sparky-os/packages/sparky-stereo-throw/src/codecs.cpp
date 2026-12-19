@@ -84,21 +84,25 @@ QStringList encodable()
     return found;
 }
 
-QString missing(const QString &codec)
+// each reason a whole sentence of the table, so it is read in the person's language and names no library (it was an
+// English phrase put into a translated sentence: "KPipeWire 6.7.4 has no AV1 encoder"); the Throw's own refusal says what
+// to do ("Choose another codec or mode on its page."), the page offers "Choose Automatically"
+Said missing(const QString &codec)
 {
     if (codec == QLatin1String("av1")) {
-        return QStringLiteral("KPipeWire 6.7.4 has no AV1 encoder");
+        return {QStringLiteral("@info why a Throw cannot be made as chosen"), QStringLiteral("this computer has no AV1 encoder a Throw can use"), {}};
     }
     if (codec == QLatin1String("hevc")) {
-        return QStringLiteral("no HEVC encoder was found");
+        return {QStringLiteral("@info why a Throw cannot be made as chosen"), QStringLiteral("no HEVC encoder was found on this computer"), {}};
     }
     if (codec == QLatin1String("vp9")) {
-        return QStringLiteral("KPipeWire 6.7.4's VP9 encoder gives no picture for a live screen");
+        return {QStringLiteral("@info why a Throw cannot be made as chosen"),
+                QStringLiteral("the VP9 encoder on this computer gives no picture for a live screen"), {}};
     }
     if (codec == QLatin1String("vp8")) {
-        return QStringLiteral("no VP8 encoder was found");
+        return {QStringLiteral("@info why a Throw cannot be made as chosen"), QStringLiteral("no VP8 encoder was found on this computer"), {}};
     }
-    return QStringLiteral("no H.264 encoder was found");
+    return {QStringLiteral("@info why a Throw cannot be made as chosen"), QStringLiteral("no H.264 encoder was found on this computer"), {}};
 }
 
 namespace
@@ -152,9 +156,7 @@ Plan plan(const ModelRow &row, const QString &chosenCodec, const QString &chosen
         }
         if (!here.contains(chosenCodec)) {
             p.info = info(chosenCodec);
-            p.error = {QStringLiteral("@info why a Throw cannot be made as chosen; %1 a codec, %2 the encoders looked for"),
-                       QStringLiteral("this computer cannot encode %1: %2"),
-                       {p.info.label, missing(chosenCodec)}};
+            p.error = missing(chosenCodec);
             return p;
         }
     } else {

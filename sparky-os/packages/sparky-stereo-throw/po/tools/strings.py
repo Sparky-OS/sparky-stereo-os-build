@@ -347,10 +347,14 @@ DAEMON += [
     ("@info why a Throw cannot be made as chosen; %1 a codec", "the device does not take %1",
      _t("o dispositivo não aceita %1", "el dispositivo no admite %1", "l’appareil ne prend pas en charge %1", "das Gerät nimmt kein %1 an",
         "urządzenie nie obsługuje %1", "デバイスは %1 を受け付けません", "기기가 %1을(를) 받지 않습니다", "设备不支持 %1", "裝置不支援 %1")),
-    ("@info why a Throw cannot be made as chosen; %1 a codec, %2 the encoders looked for", "this computer cannot encode %1: %2",
-     _t("este computador não consegue codificar %1: %2", "este equipo no puede codificar %1: %2", "cet ordinateur ne peut pas encoder en %1 : %2",
-        "dieser Rechner kann kein %1 kodieren: %2", "ten komputer nie potrafi kodować %1: %2", "このコンピューターは %1 をエンコードできません: %2",
-        "이 컴퓨터는 %1을(를) 인코딩할 수 없습니다: %2", "这台电脑无法编码 %1：%2", "這台電腦無法編碼 %1：%2")),
+    # why a chosen codec has no encoder here, each a whole sentence with no library's name (row 888 continuation 8; they
+    # replace "this computer cannot encode %1: %2", whose %2 was an English phrase naming KPipeWire); the nine
+    # translations are owed: Throw's sentences are translated once they are final, and check-po.py counts them missing
+    ("@info why a Throw cannot be made as chosen", "this computer has no AV1 encoder a Throw can use", {}),
+    ("@info why a Throw cannot be made as chosen", "no HEVC encoder was found on this computer", {}),
+    ("@info why a Throw cannot be made as chosen", "the VP9 encoder on this computer gives no picture for a live screen", {}),
+    ("@info why a Throw cannot be made as chosen", "no VP8 encoder was found on this computer", {}),
+    ("@info why a Throw cannot be made as chosen", "no H.264 encoder was found on this computer", {}),
     ("@info why a Throw cannot be made", "this computer cannot encode any codec the device takes",
      _t("este computador não consegue codificar nenhum codec que o dispositivo aceita", "este equipo no puede codificar ningún códec que admita el dispositivo",
         "cet ordinateur ne peut encoder aucun codec que l’appareil prend en charge", "dieser Rechner kann keinen Codec kodieren, den das Gerät annimmt",

@@ -40,7 +40,7 @@ int main(int argc, char **argv)
     p = Codecs::plan(streamer, QString(), QString(), all);
     row("Google TV Streamer: AV1 has no encoder here, HEVC at 4K is its pick", QStringLiteral("hevc 3840x2160@30"), QStringLiteral("%1 %2").arg(p.info.codec, p.mode.text()));
     p = Codecs::plan(streamer, QStringLiteral("av1"), QString(), all);
-    row("AV1 chosen: refused with its reason, not replaced", QStringLiteral("this computer cannot encode AV1: KPipeWire 6.7.4 has no AV1 encoder"), p.error.english());
+    row("AV1 chosen: refused with its reason, not replaced", QStringLiteral("this computer has no AV1 encoder a Throw can use"), p.error.english());
     p = Codecs::plan(streamer, QStringLiteral("vp9"), QStringLiteral("1920x1080@60"), all);
     row("VP9 at 1920x1080@60 chosen: WebM with Opus", QStringLiteral("vp9 1920x1080@60 webm opus"),
         QStringLiteral("%1 %2 %3 %4").arg(p.info.codec, p.mode.text(), p.info.format, p.info.audioCodec));

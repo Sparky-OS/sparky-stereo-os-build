@@ -742,8 +742,16 @@ QString Streamer::url() const
 
 bool Streamer::reply(QTcpSocket *socket, const QByteArray &header)
 {
-    if (header.size() > HoldLimit - waiting() || socket->write(header) != header.size()) {
+    if (header.size() > HoldLimit - waiting()) {
+        // our refusal: the readers already hold what this Throw queues for them, so the answer is not queued
         m_fetchRefused = true;
+        drop(socket);
+        return false;
+    }
+    if (socket->write(header) != header.size()) {
+        // not a refusal: the connection was gone before the answer could be queued (Qt buffers a write to an open
+        // socket whole); the device's own silence ends the Throw with the ordinary sentence if it does not fetch again
+        qCWarning(THROW) << "could not answer a request for the stream: its connection is gone (" << socket->errorString() << ")";
         drop(socket);
         return false;
     }

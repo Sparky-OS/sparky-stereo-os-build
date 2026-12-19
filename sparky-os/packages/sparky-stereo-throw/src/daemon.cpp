@@ -341,7 +341,7 @@ QJsonObject Daemon::describe(const Device &device) const
             {QStringLiteral("modes"), modes},
             {QStringLiteral("default"), c.defaultMode.text()},
             {QStringLiteral("available"), available},
-            {QStringLiteral("missing"), available ? QString() : Codecs::missing(c.codec)},
+            {QStringLiteral("missing"), available ? QString() : Codecs::missing(c.codec).translated()},
         });
     }
     const bool video = row.video && !device.group;
@@ -397,6 +397,16 @@ QJsonObject Daemon::describe(const Device &device) const
         {QStringLiteral("state"), QStringLiteral("idle")},
         {QStringLiteral("kind"), device.dlna ? QStringLiteral("dlna") : QStringLiteral("cast")},
     };
+    const QString chosenCodec = group.readEntry("Codec", QString());
+    if (!device.dlna && video && !chosenCodec.isEmpty() && plan.error.message == Codecs::missing(chosenCodec).message) {
+        // a codec chosen for this device that this computer cannot encode: its page says what to do, in the words the
+        // Throw's own refusal uses (ThrowSession::start), never the reason alone
+        o.insert(QStringLiteral("planError"),
+                 Said{QStringLiteral("@info a Throw cannot start as chosen; %1 is the Cast device's name, %2 why"),
+                      QStringLiteral("The Throw to %1 cannot start as chosen: %2. Choose another codec or mode on its page."),
+                      {device.name, plan.error.translated()}}
+                     .translated());
+    }
     if (device.dlna && !plan.error.isEmpty()) {
         // a set that cannot be thrown to as things stand gets no container or sound shown: it would not get them
         // (continuation 3, finding 17)
