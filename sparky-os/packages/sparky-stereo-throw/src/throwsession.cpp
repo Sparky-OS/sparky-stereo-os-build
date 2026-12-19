@@ -668,7 +668,7 @@ void ThrowSession::goodbyeHeard()
         m_goodbyeAsking = false;
         if (a.answered()) {
             if (m_renderers) {
-                m_renderers->log(QStringLiteral("byeanswered"),
+                m_renderers->log(m_device.id, QStringLiteral("byeanswered"),
                                  QStringLiteral("SSDP: a goodbye for %1 was received, and %2 more while it was asked, but it answered (%3): ignored")
                                      .arg(m_device.name)
                                      .arg(m_goodbyesWhileAsking)

@@ -151,6 +151,7 @@ struct Renderers::Private {
         qint64 expires = 0;
         bool held = false;
         bool heldNoted = false;
+        QHash<QString, int> goodbyeLines;
         ~Set()
         {
             for (auto *s : services) {
@@ -213,7 +214,6 @@ struct Renderers::Private {
     QSet<QString> noted; // refusals said once each (bounded per kind)
     qint64 moreUntil = 0; // more televisions were announced than MaxSets until then (wall clock, ms)
     bool moreSaid = false;
-    quint64 logSerial = 0; // makes each line of a repeated kind its own key in note()
     void roomAgain(); // the list has room: "more were announced" ends
     QHash<QString, int> notedPerKind;
 
@@ -565,7 +565,7 @@ void Renderers::Private::message(Context *c, int type, SoupMessageHeaders *heade
                     // a set in a Throw: any host on the network can send a goodbye from the set's address, so the Throw asks
                     // the set (one question at a time) and ends only when it does not answer; a flood of them is logged
                     // under the per-kind budget
-                    note(QStringLiteral("heldbye:%1").arg(++logSerial),
+                    q->log(id, QStringLiteral("heldbye"),
                          QStringLiteral("SSDP: a goodbye for %1 while a Throw to it runs: it is asked whether it is there").arg((*known)->device.name));
                     Q_EMIT q->goodbyeHeard(id);
                 } else {
@@ -1138,9 +1138,20 @@ void Renderers::forget(const QString &id, const QString &code, const QString &wh
     d->removeSet(id, code, why);
 }
 
-void Renderers::log(const QString &kind, const QString &line)
+void Renderers::log(const QString &id, const QString &kind, const QString &line)
 {
-    d->note(QStringLiteral("%1:%2").arg(kind).arg(++d->logSerial), line);
+    const auto set = d->sets.value(id);
+    if (!set || !set->held) {
+        return;
+    }
+    int &count = set->goodbyeLines[kind];
+    if (count < 256) {
+        ++count;
+        qCWarning(THROW).noquote() << line;
+    } else if (count == 256) {
+        ++count;
+        qCWarning(THROW) << "SSDP: further refusals of this kind are not logged:" << kind << id;
+    }
 }
 
 bool Renderers::moreThanListed() const
@@ -1151,6 +1162,7 @@ bool Renderers::moreThanListed() const
 void Renderers::hold(const QString &id, bool held)
 {
     if (const auto set = d->sets.value(id)) {
+        set->goodbyeLines.clear();
         set->held = held;
         set->heldNoted = false;
     }

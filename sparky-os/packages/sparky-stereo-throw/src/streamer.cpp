@@ -181,12 +181,10 @@ int Muxer::writeCallback(void *opaque, const uint8_t *buf, int size)
             out.append(writer->m_tsCarry.constData() + i, 188);
         }
         writer->m_tsCarry.remove(0, whole);
-        writer->m_socket->write(out);
-        writer->m_bytes += out.size();
+        writer->m_output.append(out);
         return size;
     }
-    writer->m_socket->write(reinterpret_cast<const char *>(buf), size);
-    writer->m_bytes += size;
+    writer->m_output.append(reinterpret_cast<const char *>(buf), size);
     return size;
 }
 
@@ -278,8 +276,9 @@ bool Muxer::begin(const QByteArray &keyFrame)
     return true;
 }
 
-bool Muxer::write(const Kept &packet)
+bool Muxer::write(const Kept &packet, qint64 room, bool &full)
 {
+    m_output.clear();
     if (!m_context) {
         if (m_tracks.video && (!packet.video || !packet.key)) {
             return true; // the stream starts at a keyframe
@@ -337,6 +336,19 @@ bool Muxer::write(const Kept &packet)
         return false;
     }
     avio_flush(m_io);
+    // One encoded packet can produce several AVIO writes. Never send just
+    // the first part of a picture when its transport headers take it over.
+    if (m_output.size() > room) {
+        full = true;
+        m_output.clear();
+        return true;
+    }
+    if (m_io->error < 0 || !m_socket || m_socket->write(m_output) != m_output.size()) {
+        m_error = QStringLiteral("the stream could not be sent");
+        return false;
+    }
+    m_bytes += m_output.size();
+    m_output.clear();
     return true;
 }
 
@@ -666,6 +678,16 @@ QString Streamer::url() const
                                                                            : m_plan.info.format);
 }
 
+bool Streamer::reply(QTcpSocket *socket, const QByteArray &header)
+{
+    if (header.size() > HoldLimit - waiting() || socket->write(header) != header.size()) {
+        drop(socket);
+        return false;
+    }
+    m_mostWaiting = std::max(m_mostWaiting, waiting());
+    return true;
+}
+
 void Streamer::onConnection()
 {
     while (QTcpSocket *socket = m_server.nextPendingConnection()) {
@@ -676,20 +698,12 @@ void Streamer::onConnection()
             socket->deleteLater();
             continue;
         }
-        // one Throw keeps at most MaxConnections open: a set that opens more (and reads none) has its oldest closed, with
-        // whatever it held unread
+        // Only another valid GET may replace the current reader.
         m_connections.removeAll(nullptr);
         while (m_connections.size() >= MaxConnections) {
-            const QPointer<QTcpSocket> oldest = m_connections.takeFirst();
-            if (!oldest) {
-                continue;
-            }
-            qCInfo(THROW) << "closed the oldest of" << MaxConnections << "connections of this Throw (" << oldest->bytesToWrite() << "bytes unread)";
-            if (oldest == m_client) {
-                m_bytesBefore += m_writer ? m_writer->bytes() : 0;
-                m_writer.reset();
-                m_client = nullptr;
-            }
+            const int index = m_connections.first() == m_client ? 1 : 0;
+            const auto oldest = m_connections.takeAt(index);
+            qCInfo(THROW) << "closed the oldest idle connection of this Throw";
             drop(oldest);
         }
         m_connections.append(socket);
@@ -717,7 +731,7 @@ void Streamer::onConnection()
             const auto parts = line.split(' ');
             const QByteArray wanted = "/" + url().section(QLatin1Char('/'), 3).toUtf8();
             if (parts.size() < 2 || (parts[0] != "GET" && parts[0] != "HEAD") || parts[1] != wanted) {
-                socket->write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                reply(socket, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
                 socket->disconnectFromHost();
                 return;
             }
@@ -727,8 +741,10 @@ void Streamer::onConnection()
             // 14.2), and the live stream is answered from its last key frame
             const QByteArray dlna = m_plan.dlna ? QByteArrayLiteral("transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: ") + dlnaFeatures() + "\r\n"
                                                 : QByteArray();
-            socket->write("HTTP/1.1 200 OK\r\nContent-Type: " + m_plan.info.mime.toUtf8()
-                          + "\r\nCache-Control: no-cache\r\nConnection: close\r\n" + dlna + "Access-Control-Allow-Origin: *\r\n\r\n");
+            if (!reply(socket, "HTTP/1.1 200 OK\r\nContent-Type: " + m_plan.info.mime.toUtf8()
+                          + "\r\nCache-Control: no-cache\r\nConnection: close\r\n" + dlna + "Access-Control-Allow-Origin: *\r\n\r\n")) {
+                return;
+            }
             if (parts[0] == "HEAD") {
                 socket->disconnectFromHost();
                 return;
@@ -867,13 +883,9 @@ bool Streamer::writePacket(const Kept &packet)
     // takes it
     const qint64 waiting = this->waiting();
     m_mostWaiting = std::max(m_mostWaiting, waiting);
-    if (waiting + packet.data.size() > HoldLimit) {
-        m_full = true;
-        qCWarning(THROW) << "the device has" << waiting << "bytes of the stream unread: nothing more is queued for it";
-        Q_EMIT readerFull(waiting);
-        return true;
-    }
-    if (!m_writer->write(packet)) {
+    const qint64 room = HoldLimit - waiting;
+    bool full = packet.data.size() > room;
+    if (!full && !m_writer->write(packet, room, full)) {
         qCWarning(THROW) << "stream:" << m_writer->error();
         m_bytesBefore += m_writer->bytes();
         m_writer.reset();
@@ -883,6 +895,13 @@ bool Streamer::writePacket(const Kept &packet)
             drop(client); // the stream cannot go on on it: closed with what it had not read
         }
         return false;
+    }
+    m_mostWaiting = std::max(m_mostWaiting, this->waiting());
+    if (full) {
+        m_full = true;
+        qCWarning(THROW) << "the device has" << waiting << "bytes of the stream unread: nothing more is queued for it";
+        Q_EMIT readerFull(waiting);
+        return true;
     }
     if (m_writer->started() && !m_announced) {
         m_announced = true;

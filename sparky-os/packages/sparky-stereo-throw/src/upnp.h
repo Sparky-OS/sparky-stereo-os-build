@@ -105,7 +105,7 @@ public:
     // list has no room yet
     bool moreThanListed() const;
     // a line of the log under the per-kind budget of the refusals (each kind its own 256 lines), for what a flood can repeat
-    void log(const QString &kind, const QString &line);
+    void log(const QString &id, const QString &kind, const QString &line);
     // one action of a set's service; the reply comes on the event loop (never when `context` is gone), outs are the out
     // arguments read as text
     void call(const QString &deviceId, Service service, const QString &action, const QList<QPair<QString, QString>> &arguments,

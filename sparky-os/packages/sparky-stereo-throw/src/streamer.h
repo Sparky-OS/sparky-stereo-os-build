@@ -63,7 +63,7 @@ public:
     Muxer(QTcpSocket *socket, const Tracks &tracks);
     ~Muxer();
     // false, with error(), when the stream cannot go on; packets before the start are skipped
-    bool write(const Kept &packet);
+    bool write(const Kept &packet, qint64 room, bool &full);
     QString error() const
     {
         return m_error;
@@ -109,6 +109,7 @@ private:
     bool m_resuming = false;
     qint64 m_bytes = 0;
     QString m_error;
+    QByteArray m_output; // all AVIO writes for one packet, committed together
     QByteArray m_tsCarry; // the 192-byte form: what libavformat wrote past the last whole 188-byte packet
     QElapsedTimer m_tsClock; // the 192-byte form: the arrival time stamps count from the stream's start
 };
@@ -143,7 +144,7 @@ public:
         return m_paused;
     }
     // the most the stream server holds for the readers of one Throw together, and the most connections one Throw keeps
-    // open at a time, the oldest closed first (the main session's numbers)
+    // open at a time, the oldest idle connection closed first (the main session's numbers)
     static constexpr qint64 HoldLimit = 4 * 1024 * 1024;
     static constexpr int MaxConnections = 4;
     // what this Throw's connections still hold unread, together
@@ -187,6 +188,7 @@ Q_SIGNALS:
 
 private:
     void onConnection();
+    bool reply(QTcpSocket *socket, const QByteArray &header);
     void onVideoPacket(const PipeWireEncodedStream::Packet &packet);
     void onSamples();
     bool openAudioEncoder();
