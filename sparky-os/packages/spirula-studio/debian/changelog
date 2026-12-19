@@ -1,3 +1,13 @@
+spirula-studio (2026.11.12-1+stereo3d9) UNRELEASED; urgency=medium
+
+  * Install the scanning guide as ten self-contained pages, one per language,
+    made at build time from the ten Markdown files and checked before packing.
+  * Open the guide from Home and the Help menu in the program's own language;
+    a missing page or an opener that cannot start is said in the program.
+  * Build-Depends on python3-markdown-it; no runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 08:07:03 +0000
+
 spirula-studio (2026.11.12-1+stereo3d8) UNRELEASED; urgency=medium
 
   * Open the example chooser from Home and the File menu.

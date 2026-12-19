@@ -55,3 +55,10 @@ Set `SPIRULA_ORIG` to a directory containing the three original component archiv
 Choose Open an example on Home or in the File menu to view the duck or prepare a new writable copy of its training data in the home folder.
 Stereo APTus downloads the optional La Sarraz scene by [mini99](https://huggingface.co/datasets/mini99/Gaussian-Splat) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) unchanged on request.
 The chooser reads the credit, licence, size, location and checksum from the installed Stereo APTus download record.
+
+The +stereo3d9 build carries the scanning guide, "How to capture a scene for Spirula Studio", in ten languages (en, pl, pt-BR, fr, de, es, ja, ko, zh-CN, zh-TW).
+`debian/guide/` holds the ten Markdown files unchanged, with `SOURCES.md` (where each comes from) and `SHA256SUMS`.
+`debian/guide.py render` makes one self-contained page per language with `python3-markdown-it` (no script, font, picture or address to load; light and dark by the desktop's setting), and `debian/guide.py check` stops the build when a page is missing, empty, loads anything, names an address other than the four credit links of `debian/guide/allowed-links.txt`, or has a title that is not the label of the program's entry (`src/i18n/catalog/Guide.h` of the fork).
+The pages are installed under `/usr/share/spirula-studio/guide/` for both backends, because the program opens them at run time.
+`python3 -I tests/test-guide.py PATH/TO/Guide.h` proves each failure of the check.
+The program's entry (Home and the Help menu) and its failure window are in fork commit fab553954.
