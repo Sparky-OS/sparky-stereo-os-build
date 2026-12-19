@@ -293,22 +293,24 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                  'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream13encoderOpenedERK7QString@Base 6.7.4-1+stereo3d20')
         items=('A quantiser ceiling per encoder (setEncoderMaximumQuantizers, by FFmpeg'"'"'s name of the encoder), taken by the encoder that opens from its first picture, and a signal that says which encoder opened (encoderOpened); a consumer that sets none sees no change (row 1034).')
         ;;
-    kpipewire:21)
+    kpipewire:22)
+        # Supersede the unpublished +21 directly from published +20. The
+        # four added symbols first ship with the DEP-3 patches in +22.
         # row 888: the frame packing SEI of a network screen's 3D format, for a DLNA television's own player (not built
         # for publication in row 888's milestone 1, which proved the change from the +stereo3d20 source tree in its rig)
         dsc="$base/kpipewire_6.7.4-1+stereo3d20.dsc"
         sha=6449b0768a0b2b676ec83fbe5247a9d7a1c7def55baf7307f3a52dd09aa4785a
-        version=6.7.4-1+stereo3d21
+        version=6.7.4-1+stereo3d22
         series=(r888-0001-Encoder-write-the-frame-packing-a-consumer-names-while-encoding.patch
                 r888-0002-Produce-close-the-old-encoder-before-the-remade-one-opens.patch
                 r888-0003-Produce-a-remade-encoder-that-cannot-be-made-is-told-and-the-stream-ends.patch
                 r888-0004-Produce-at-a-constant-rate-one-clock-and-one-credit-for-new-and-repeated-frames.patch)
         ours=("${series[@]}")
         control=()
-        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream15setFramePackingERKNS_12FramePackingE@Base 6.7.4-1+stereo3d21'
-                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream20canWriteFramePackingERK7QStringRKNS_12FramePackingE@Base 6.7.4-1+stereo3d21'
-                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12FramePacking7isValidEb@Base 6.7.4-1+stereo3d21'
-                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12framePackingEv@Base 6.7.4-1+stereo3d21')
+        symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream15setFramePackingERKNS_12FramePackingE@Base 6.7.4-1+stereo3d22'
+                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream20canWriteFramePackingERK7QStringRKNS_12FramePackingE@Base 6.7.4-1+stereo3d22'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12FramePacking7isValidEb@Base 6.7.4-1+stereo3d22'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12framePackingEv@Base 6.7.4-1+stereo3d22')
         items=('The H.264 and HEVC encoders write the frame packing SEI a consumer names (setFramePacking, with the SEI'"'"'s own fields: every frame_packing_arrangement_type of H.264 Table D-9 and H.265 Table D.8, the quincunx flag, content_interpretation_type 0, 1 or 2), while they encode, from Stereo 3D side data on each frame; a change makes the next frame one key frame with the new mark (HEVC VA-API is opened again for it); canWriteFramePacking answers per value and encoder (libx264 content 1 only, libopenh264 and libx265 none); a refused frame keeps the change for the next one; nothing changes for a consumer that names none (row 888).'
                'When the card'"'"'s conversion for NVENC is settled during a stream, the old encoder is closed before the remade one opens: the new NVENC session opened beside the old one on the process'"'"'s one CUDA context, and a thread of the NVIDIA driver'"'"'s video library born with the old session faulted at the new session'"'"'s first frames, so every stream that met the remake could end in a crash (row 888).'
                'A remade encoder that cannot be made is told through encodingError and the stream ends (destroy, queued from the PipeWire callback), as restartEncoder and recoverFilter end, and a parameter change before destroy runs does not set the stream up again; before, one log line and a null encoder that the consumer waited on (row 888).'
