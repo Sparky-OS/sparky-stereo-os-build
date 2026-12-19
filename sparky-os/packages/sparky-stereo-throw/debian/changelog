@@ -1,3 +1,14 @@
+sparky-stereo-throw (0.4.1) unstable; urgency=medium
+
+  * Keep the output registry alive across Throws, release screens on a lost
+    connection and time out a missing desktop reply.
+  * Bound the combined socket queues after muxing. Keep the active reader
+    when idle connections arrive and count goodbyes per television and Throw.
+  * Show the current picture and sound choices and provide a direct route
+    to Display Settings. Translate discovery, playback and screen errors.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 06:20:08 +0000
+
 sparky-stereo-throw (0.4.0) unstable; urgency=medium
 
   * Televisions that play from the network (DLNA media renderers) as a Throw destination beside Cast devices

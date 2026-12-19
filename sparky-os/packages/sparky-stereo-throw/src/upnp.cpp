@@ -289,7 +289,7 @@ void onBodyData(SoupMessage *msg, guint size, gpointer data)
     c->bytes += size;
     if (c->bytes > Upnp::AnswerCap && c->why == Upnp::Failure::None) {
         c->why = Upnp::Failure::TooLarge;
-        c->whyText = i18nc("@info television reply", "the reply exceeded this computer’s limit of %1 KiB").arg(Upnp::AnswerCap / 1024);
+        c->whyText = i18nc("@info television reply", "the reply exceeded this computer’s limit of %1 KiB", Upnp::AnswerCap / 1024);
         g_cancellable_cancel(c->cancel);
     }
 }
@@ -794,7 +794,7 @@ void Renderers::Private::list(const std::shared_ptr<Set> &set, int maxAge)
             }
             qCInfo(THROW) << "SSDP:" << d.name << "lists" << entries.size() << "formats";
         } else {
-            d.sinkError = a.failure == Upnp::Failure::Fault ? i18nc("@info", "%1 (error %2)").arg(a.error).arg(a.errorCode) : a.error;
+            d.sinkError = a.failure == Upnp::Failure::Fault ? i18nc("@info", "%1 (error %2)", a.error, a.errorCode) : a.error;
             d.sinkCompressed = a.failure == Upnp::Failure::Compressed;
         }
         completing.remove(d.id);
@@ -887,7 +887,7 @@ void Renderers::Private::callSet(const std::shared_ptr<Set> &set, Service servic
     QObject::connect(&c->timer, &QTimer::timeout, [c] {
         if (c->why == Upnp::Failure::None) {
             c->why = Upnp::Failure::NoAnswer;
-            c->whyText = i18nc("@info television reply", "the complete reply did not arrive within %1 seconds").arg(Upnp::TotalTimeMs / 1000);
+            c->whyText = i18nc("@info television reply", "the complete reply did not arrive within %1 seconds", Upnp::TotalTimeMs / 1000);
         }
         g_cancellable_cancel(c->cancel);
     });
@@ -973,7 +973,7 @@ void Renderers::Private::queued(SoupMessage *msg)
     const QString host = text(g_uri_get_host(soup_message_get_uri(msg)));
     if (!sameHost(host, c->host) && c->why == Upnp::Failure::None) {
         c->why = Upnp::Failure::Foreign;
-        c->whyText = i18nc("@info television reply", "the request would go to %1, not to the set's address %2").arg(host, c->host.toString());
+        c->whyText = i18nc("@info television reply", "the request would go to %1, not to the set's address %2", host, c->host.toString());
         g_cancellable_cancel(c->cancel);
     }
 }
