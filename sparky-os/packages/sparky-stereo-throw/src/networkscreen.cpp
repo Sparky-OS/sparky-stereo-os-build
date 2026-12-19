@@ -186,7 +186,7 @@ void NetworkScreen::request(const QString &name, const QString &description, con
         // The default socket was tried too. A daemon started without a
         // display address cannot acquire a new environment on a retry.
         if (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_SOCKET")) {
-            Q_EMIT failed(i18nc("@info", "Throw started without a desktop session."));
+            Q_EMIT failed(i18nc("@info", "Throw could not connect to a Wayland display. Sign in to Plasma (Wayland) and try again."));
         } else {
             Q_EMIT failed(i18nc("@info", "Throw could not connect to the desktop. Try again."));
         }

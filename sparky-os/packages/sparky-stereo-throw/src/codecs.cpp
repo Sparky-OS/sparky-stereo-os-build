@@ -90,15 +90,15 @@ QString missing(const QString &codec)
         return QStringLiteral("KPipeWire 6.7.4 has no AV1 encoder");
     }
     if (codec == QLatin1String("hevc")) {
-        return QStringLiteral("no HEVC encoder was found (hevc_vaapi, hevc_nvenc or libx265)");
+        return QStringLiteral("no HEVC encoder was found");
     }
     if (codec == QLatin1String("vp9")) {
         return QStringLiteral("KPipeWire 6.7.4's VP9 encoder gives no picture for a live screen");
     }
     if (codec == QLatin1String("vp8")) {
-        return QStringLiteral("no VP8 encoder was found (libvpx)");
+        return QStringLiteral("no VP8 encoder was found");
     }
-    return QStringLiteral("no H.264 encoder was found (h264_vaapi, h264_nvenc, libx264 or libopenh264)");
+    return QStringLiteral("no H.264 encoder was found");
 }
 
 namespace

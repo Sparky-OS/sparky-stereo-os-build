@@ -509,7 +509,7 @@ bool Streamer::openAudioEncoder()
     const Sound sound = Codecs::sound(m_plan.info.audioCodec);
     const AVCodec *codec = avcodec_find_encoder_by_name(sound.encoder.toUtf8().constData());
     if (!codec) {
-        m_error = i18nc("@info stream error", "this computer has no %1 encoder (%2)", sound.label, sound.encoder);
+        m_error = i18nc("@info stream error", "this computer has no %1 encoder", sound.label);
         return false;
     }
     m_audio = avcodec_alloc_context3(codec);

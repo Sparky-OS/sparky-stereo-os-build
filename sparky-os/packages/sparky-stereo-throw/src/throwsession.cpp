@@ -359,7 +359,7 @@ bool ThrowSession::checkMark(const PipeWireBaseEncodedStream::FramePacking &pack
     // names no step the person cannot take: a network screen exists only while its Throw runs, and KWin gives the next
     // Throw to the same set the format it kept, so Display Settings has no moment to set it to 2D once the Throw is
     // refused (kscreen-doctor, Display Settings' backend, then lists no network screen)
-    const QString encoder = m_streamer.encoderName();
+    const QString encoder = m_plan.info.label;
     const QString message = QStringLiteral("This computer’s %1 encoder cannot write the 3D mark for %3, the format saved for %2. "
                                            "Both eyes would appear in one 2D picture. The Throw has not started.");
     fail(QStringLiteral("@info a Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format"), message,
@@ -373,7 +373,7 @@ void ThrowSession::warnUnmarked(const PipeWireBaseEncodedStream::FramePacking &p
     // format for this television's screen, and the next Throw to it would be refused (checkMark) with no moment to set it
     // back, since the screen exists only while a Throw runs. So it is said now, while the screen is in Display Settings
     // (row 888, continuation 4, settled 6; no switch of this program's own).
-    const QString encoder = m_streamer.encoderName();
+    const QString encoder = m_plan.info.label;
     const QString format = OutputFormat::words(packing);
     const QString context = QStringLiteral("@info a running Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format");
     const QString message = QStringLiteral("This computer’s %1 encoder cannot write the 3D mark of %3 for %2. Both eyes appear in one 2D picture. "
