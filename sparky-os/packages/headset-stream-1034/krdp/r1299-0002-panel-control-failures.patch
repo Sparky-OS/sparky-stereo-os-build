@@ -1,8 +1,12 @@
 Description: Relay a panel failure to the opted-in paired viewer before graphics activation
-Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
-Origin: other, Sparky-OS
-Forwarded: not-needed
-Last-Update: 2026-12-18
+Author: Daniel Campos Ramos
+Origin: vendor
+Bug-Upstream: Searched KRdp session, screencast and stream history, issues
+ and merge requests and FreeRDP peer and transport history and issues.
+ KRdp !192 and !42 cover other closes. Paired panel leases are downstream.
+Forwarded: no
+Assisted-by: gpt-6.3-astra via Codex
+Last-Update: 2026-12-19
 
 --- a/discovery/PanelDiscovery.cpp
 +++ b/discovery/PanelDiscovery.cpp

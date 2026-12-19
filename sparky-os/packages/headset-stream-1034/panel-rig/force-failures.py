@@ -46,3 +46,11 @@ replace(rdp, "&& cliprdrJoined) {", """&& (cliprdrJoined || fault == "clipboard"
 replace(rdp, "if (!d->clipboard->initialize())", """if (fault == "clipboard" || !d->clipboard->initialize())""")
 replace("src/VideoStream.cpp", "if (d->encodedStream && !d->encodedStream->setStereoPacking(d->packing))",
         """if (qgetenv("RIG_FAILURE") == "packing" || (d->encodedStream && !d->encodedStream->setStereoPacking(d->packing)))""")
+
+# Exercise three targeted attempts in one process without enabling multicast.
+replace("discovery/PanelDiscovery.cpp", "        inspect(description);", """
+        inspect(description);
+        if (qgetenv("RIG_FAILURE") == "stranger") {
+            QTimer::singleShot(1500, this, [this, description] { inspect(description); });
+            QTimer::singleShot(3000, this, [this, description] { inspect(description); });
+        }""")

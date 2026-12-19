@@ -329,6 +329,23 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         control=()
         items=('Record the panel name and the reason for a capture, tracking or video failure in the journal. Send the cause to supported paired headsets over the control connection. Preserve the compositor message and stop the connection when the tracking grant fails before initialization.')
         ;;
+    krdp:30)
+        dsc="$base/krdp_6.7.4-1+stereo3d28.dsc"
+        sha=cd7ee15608ac875a5d538f4f3e801113deccc10e50564707849b8abf263b6289
+        version=6.7.4-1+stereo3d30
+        series=(r1299-0001-panel-session-warnings.patch
+                r1299-0002-panel-control-failures.patch
+                r1299-0003-panel-refusal-and-stream-lifecycle.patch)
+        ours=("${series[@]}")
+        control=()
+        items=(
+            'Report headset capture and channel failures with the device name and send the reason over paired TLS to viewers that request it. Preserve the compositor explanation and scope settings advice to the saved panel refusal.'
+            'Warn once per failed secure setup streak. Report a shared capture failure once, close each connection and handle the compositor stream closed event.'
+            'Reject an invalid tracking grant before initialization. Queue removal in Server.cpp so an early refusal cannot destroy the connection inside initialize(). The tracking notice on native leases is not reachable today.'
+            'The libupnp22 dependency floor rises from 2:22.3.0 to 2:22.4.1. The deb-multimedia build archive now offers 2:22.4.1-dmo1 and no longer lists 2:22.3.0. The Debian build has epoch 1.'
+            'Panel changes by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors.'
+        )
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
