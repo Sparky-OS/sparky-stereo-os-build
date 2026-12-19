@@ -1,0 +1,3811 @@
+Description: The desktop's controller table, a record per controller, a Bluetooth pad is real, and the clock limit
+ Row 1301, continuation 2, after the review of +stereo3d32 and Daniel's
+ VR tries of 19 December 2026 (an iPhone and an Android phone).
+ Where Start, up and down are on a controller comes from the desktop's
+ controller table, SDL's game controller database read through libSDL2
+ by a helper of its own, krdp_controller_table in KRdp's libexec
+ folder, run with a 10 s limit on a thread of its own (the pose worker
+ never waits; every way the helper can fail is told). A controller the
+ table does not know is read on the kernel's codes, and the journal says
+ which source named Start. SDL never acts on the device: the helper sets
+ SDL_JOYSTICK_HIDAPI=0, SDL_HIDAPI_LIBUSB=0 and SDL_NO_SIGNAL_HANDLERS=1
+ with SDL_HINT_OVERRIDE and only asks the database for a GUID's entry.
+ A program's controller is one under /sys/devices/virtual/input (uinput
+ gives no parent); a Bluetooth pad through uhid sits under the uhid misc
+ device and is real, never called virtual and never taken for a copy.
+ One record on the Problems page per controller that cannot be read
+ (its key carries the controller's identity), told also for a read that
+ fails after the open, cleared when it is read or leaves, when a session
+ ends with it gone, when the switch is found off at a connection and
+ when the panel service starts; a failed engine call is logged. No
+ session in front on a seat (ENODATA) is said as that. The copy line is
+ said once per controller for the session. The settings page asks for
+ the server's restart only for a change that needs it, never for the
+ switch alone.
+ The clock limit: a pose whose time is known within an uncertainty up to
+ 100 ms (the late-pose bound) is delivered with it in uncertaintyNs;
+ above 10 ms the journal says so once per session with the figure, and
+ once when it is back (STEREO_CLOCK); nothing is told to the phone.
+ +32 refused every time uncertain by more than 10 ms, and a link whose
+ round trip stays at 20 ms or more never tracked the head.
+ Tests: new rows in ControllerReaderTest, ControllerWatchTest (a uhid
+ pad and a uinput copy where the kernel places them, in umockdev),
+ ClockSyncTest and PoseStateTest, red on r1301-0003 by behaviour behind
+ an interface-only change; ControllerTableTest, ProblemRecordsTest (also
+ against the real engine) and KcmRestartRuleTest are new.
+Author: Daniel Campos Ramos
+Origin: vendor
+Bug-Upstream: Searched KRdp's master (fetched 2026-12-09): it reads no
+ game controller, links no SDL and maps no phone clock; nothing to carry.
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-12-19
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 9d73a4f..242613a 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -58,6 +58,14 @@ int main() { PipeWireEncodedStream stream; return stream.setH264MaximumQuantizer
+     HAVE_KPIPEWIRE_H264_QUANTIZER_LIMIT)
+ unset(CMAKE_REQUIRED_LIBRARIES)
+ find_package(XKB REQUIRED)
++# Row 1301: the desktop's controller table (SDL's game controller database) for the headset's menu keys, read by
++# krdp_controller_table; the same libSDL2 plasma-desktop depends on.
++find_package(SDL2 2.24 CONFIG)
++set_package_properties(SDL2 PROPERTIES
++                       DESCRIPTION "Simple DirectMedia Layer"
++                       URL "https://www.libsdl.org/"
++                       TYPE REQUIRED
++                       PURPOSE "Where Start and the pad's up and down are on a game controller, for the headset's menu keys")
+ 
+ find_package(Qt6Keychain CONFIG)
+ set_package_properties(Qt6Keychain PROPERTIES
+diff --git a/autotests/CMakeLists.txt b/autotests/CMakeLists.txt
+index b2c26c6..d6bb484 100644
+--- a/autotests/CMakeLists.txt
++++ b/autotests/CMakeLists.txt
+@@ -29,6 +29,20 @@ ecm_add_test(HeadsetCalibrationTest.cpp TEST_NAME HeadsetCalibrationTest LINK_LI
+ 
+ ecm_add_test(VideoPriorityTest.cpp TEST_NAME VideoPriorityTest LINK_LIBRARIES Qt::Test)
+ 
++# Row 1301: the settings page's restart warning (src/kcm/restartrule.h) on the page's own generated settings class.
++ecm_add_test(KcmRestartRuleTest.cpp TEST_NAME KcmRestartRuleTest LINK_LIBRARIES Qt::Test KF6::ConfigCore KF6::ConfigGui)
++kconfig_target_kcfg_file(KcmRestartRuleTest
++    FILE ../src/kcm/krdpserversettings.kcfg
++    CLASS_NAME KRDPServerSettings
++    MUTATORS
++    DEFAULT_VALUE_GETTERS
++    GENERATE_PROPERTIES
++    PARENT_IN_CONSTRUCTOR
++    NOTIFIERS
++    GENERATE_MOC
++)
++target_include_directories(KcmRestartRuleTest PRIVATE ../src/kcm)
++
+ if (BUILD_PLASMA_SESSION)
+     add_executable(PanelSessionDBusTest PanelSessionDBusTest.cpp)
+     target_link_libraries(PanelSessionDBusTest PRIVATE Qt::Test Qt::DBus)
+diff --git a/autotests/KcmRestartRuleTest.cpp b/autotests/KcmRestartRuleTest.cpp
+new file mode 100644
+index 0000000..ab23809
+--- /dev/null
++++ b/autotests/KcmRestartRuleTest.cpp
+@@ -0,0 +1,52 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++// Row 1301, continuation 2, settled point 4: the settings page asks for the plain server's restart only for a change
++// that needs it, never for "Work the headset's menu from this computer's controller" alone. The page's own settings
++// class (generated from its krdpserversettings.kcfg) and the rule save() applies (restartrule.h).
++#include "krdpserversettings.h"
++#include "restartrule.h"
++#include <QStandardPaths>
++#include <QTest>
++
++class KcmRestartRuleTest : public QObject
++{
++    Q_OBJECT
++private Q_SLOTS:
++    void initTestCase()
++    {
++        QStandardPaths::setTestModeEnabled(true);
++    }
++    void switchAlone()
++    {
++        KRDPServerSettings settings;
++        settings.load();
++        settings.setMenuKeysFromController(!settings.menuKeysFromController());
++        const auto changed = KRdpKcm::changedItems(settings);
++        QCOMPARE(changed, QStringList{QStringLiteral("MenuKeysFromController")});
++        QVERIFY2(!KRdpKcm::restartNeededFor(changed), "the switch alone asked for the server's restart");
++    }
++    void switchWithAnother()
++    {
++        KRDPServerSettings settings;
++        settings.load();
++        settings.setMenuKeysFromController(!settings.menuKeysFromController());
++        settings.setAutostart(!settings.autostart());
++        QVERIFY(KRdpKcm::restartNeededFor(KRdpKcm::changedItems(settings)));
++    }
++    void anotherAlone()
++    {
++        KRDPServerSettings settings;
++        settings.load();
++        settings.setQuality(settings.quality() == 50 ? 60 : 50);
++        QCOMPARE(KRdpKcm::changedItems(settings), QStringList{QStringLiteral("Quality")});
++        QVERIFY(KRdpKcm::restartNeededFor(KRdpKcm::changedItems(settings)));
++    }
++    void nothingOfTheSettings()
++    {
++        // The password lives in the wallet, not in these settings: a save asks for the restart as before.
++        QVERIFY(KRdpKcm::restartNeededFor({}));
++    }
++};
++
++QTEST_GUILESS_MAIN(KcmRestartRuleTest)
++#include "KcmRestartRuleTest.moc"
+diff --git a/autotests/stereotracking/CMakeLists.txt b/autotests/stereotracking/CMakeLists.txt
+index 839d375..1d82d89 100644
+--- a/autotests/stereotracking/CMakeLists.txt
++++ b/autotests/stereotracking/CMakeLists.txt
+@@ -34,10 +34,20 @@ foreach(name MenuKeyProtocol MenuKeySender)
+     target_include_directories(${name}Test PRIVATE ../../src/stereotracking)
+     add_test(NAME ${name}Test COMMAND ${name}Test)
+ endforeach()
+-set(controller_sources ../../src/stereotracking/ControllerReader.cpp ../../src/stereotracking/MenuKeys.cpp ../../src/stereotracking/Protocol.cpp)
++set(controller_sources ../../src/stereotracking/ControllerReader.cpp ../../src/stereotracking/MenuKeys.cpp ../../src/stereotracking/Protocol.cpp
++    ../../src/stereotracking/ControllerTable.cpp ../../src/stereotracking/DesktopTable.cpp ../../src/stereotracking/Spawn.cpp
++    ../../src/stereotracking/ProblemRecords.cpp)
+ add_executable(ControllerReaderTest ControllerReaderTest.cpp ${controller_sources})
+ target_include_directories(ControllerReaderTest PRIVATE ../../src/stereotracking)
+ add_test(NAME ControllerReaderTest COMMAND ControllerReaderTest)
++# Row 1301 c2: the desktop's controller table through its helper, and the records on the Problems page.
++add_executable(ControllerTableTest ControllerTableTest.cpp ../../src/stereotracking/ControllerTable.cpp ../../src/stereotracking/DesktopTable.cpp
++    ../../src/stereotracking/Spawn.cpp ../../src/stereotracking/MenuKeys.cpp ../../src/stereotracking/Protocol.cpp)
++target_include_directories(ControllerTableTest PRIVATE ../../src/stereotracking)
++add_test(NAME ControllerTableTest COMMAND ControllerTableTest)
++add_executable(ProblemRecordsTest ProblemRecordsTest.cpp ../../src/stereotracking/ProblemRecords.cpp ../../src/stereotracking/Spawn.cpp)
++target_include_directories(ProblemRecordsTest PRIVATE ../../src/stereotracking)
++add_test(NAME ProblemRecordsTest COMMAND ProblemRecordsTest)
+ # The watch finds controllers through libsystemd; its test runs in a umockdev testbed when umockdev is there.
+ find_package(PkgConfig QUIET)
+ if(PkgConfig_FOUND)
+diff --git a/autotests/stereotracking/ClockSyncTest.cpp b/autotests/stereotracking/ClockSyncTest.cpp
+index af01f3f..9ac5d62 100644
+--- a/autotests/stereotracking/ClockSyncTest.cpp
++++ b/autotests/stereotracking/ClockSyncTest.cpp
+@@ -10,7 +10,8 @@ using namespace KRdp::StereoTracking;
+             return 1;                                                                                                                                          \
+         }                                                                                                                                                      \
+     } while (false)
+-int main()
++// Each group runs on its own: a failing check ends its group only, so every group says its verdict.
++static int probes()
+ {
+     ClockSync clock;
+     constexpr uint64_t offset = 5000000000ULL;
+@@ -25,7 +26,11 @@ int main()
+     const auto mapped = clock.map(now + offset - 10000000, now);
+     CHECK(mapped && mapped->timeNs == now - 10000000);
+     CHECK(mapped->uncertaintyNs >= 2000000 && mapped->uncertaintyNs < 2100000);
+-    CHECK(!clock.map(now + offset, now + 11000000000ULL));
++    // Row 1301 c2, clock limit: 11 s after the best exchange the drift allowance makes the time uncertain by about 13 ms;
++    // that is delivered (it was refused at 10 ms before), and only beyond 100 ms is the time unavailable.
++    const auto later = clock.map(now + offset, now + 11000000000ULL);
++    CHECK(later && later->uncertaintyNs > 10000000 && later->uncertaintyNs < 14000000);
++    CHECK(!clock.map(now + offset, now + 100000000000ULL));
+     CHECK(!clock.addExchange(now, now + offset, now + offset - 1, now + 100));
+     CHECK(!clock.map(now + offset, now));
+     for (uint64_t i = 0; i < 8; ++i)
+@@ -36,4 +41,69 @@ int main()
+     CHECK(!clock.addExchange(20, 30, 50, 25));
+     CHECK(!clock.addExchange(UINT64_MAX, 0, 0, UINT64_MAX));
+     std::puts("PASS eight probes, known offset, processing delay, uncertainty drift, impossible order and discontinuity");
++    return 0;
++}
++static int roundTrips()
++{
++    {
++        // Daniel's Wi-Fi of 19 Dec 2026 ("the link's own 24 ms"): eight exchanges with a 24 ms round trip, the phone
++        // answering at once. The time is known within half of it, about 12 ms, and is delivered with that.
++        ClockSync wifi;
++        constexpr uint64_t phoneAhead = 7000000000ULL;
++        uint64_t t3 = 0;
++        for (uint64_t i = 0; i < 8; ++i) {
++            const uint64_t t0 = 2000000000ULL + i * 250000000ULL;
++            t3 = t0 + 24000000;
++            CHECK(wifi.addExchange(t0, t0 + 12000000 + phoneAhead, t0 + 12000000 + phoneAhead, t3));
++        }
++        const uint64_t at = t3 + 16000000;
++        const auto mapped = wifi.map(at - 12000000 + phoneAhead, at);
++        if (!mapped)
++            std::puts("FAIL a 24 ms round trip: map() returned nothing (the time was refused as unavailable)");
++        CHECK(mapped && mapped->timeNs == at - 12000000);
++        CHECK(mapped->uncertaintyNs >= 12000000 && mapped->uncertaintyNs < 12100000);
++        std::printf("PASS a 24 ms round trip: the time is delivered, uncertain by %.3f ms\n", mapped->uncertaintyNs / 1e6);
++        // A 50 ms round trip (the Android try's "link's own 50 ms"): about 25 ms, still delivered.
++        ClockSync slow;
++        for (uint64_t i = 0; i < 8; ++i) {
++            const uint64_t t0 = 2000000000ULL + i * 250000000ULL;
++            t3 = t0 + 50000000;
++            CHECK(slow.addExchange(t0, t0 + 25000000 + phoneAhead, t0 + 25000000 + phoneAhead, t3));
++        }
++        const auto slowMapped = slow.map(t3 + phoneAhead, t3 + 25000000);
++        CHECK(slowMapped && slowMapped->uncertaintyNs >= 25000000 && slowMapped->uncertaintyNs < 25100000);
++        // Beyond the late-pose bound (a 210 ms round trip) the time is unavailable.
++        ClockSync far;
++        for (uint64_t i = 0; i < 8; ++i) {
++            const uint64_t t0 = 2000000000ULL + i * 250000000ULL;
++            t3 = t0 + 210000000;
++            CHECK(far.addExchange(t0, t0 + 105000000 + phoneAhead, t0 + 105000000 + phoneAhead, t3));
++        }
++        CHECK(!far.map(t3 + phoneAhead, t3 + 1000000));
++        std::puts("PASS a 50 ms round trip delivered at about 25 ms; a 210 ms one (105 ms, beyond the 100 ms bound) unavailable");
++    }
++    return 0;
++}
++static int note()
++{
++    {
++        // Said once per session above 10 ms, and once when it is back; never a state.
++        UncertaintyNote note;
++        using S = UncertaintyNote::Said;
++        const bool said = note.observe(2000000) == S::Nothing && note.observe(12000000) == S::Above && note.observe(13000000) == S::Nothing
++            && note.observe(9000000) == S::Under && note.observe(12500000) == S::Nothing && note.observe(8000000) == S::Nothing
++            && note.observe(10000000) == S::Nothing;
++        if (!said)
++            std::puts("FAIL the 10 ms note: not said once above and once back");
++        CHECK(said);
++        std::puts("PASS the uncertainty above 10 ms is said once for the session, and its return once; 10 ms itself is not above");
++    }
++    return 0;
++}
++int main()
++{
++    const int failed = probes() + roundTrips() + note();
++    if (failed)
++        std::printf("FAIL: %d of 3 groups failed\n", failed);
++    return failed ? 1 : 0;
+ }
+diff --git a/autotests/stereotracking/ControllerReaderTest.cpp b/autotests/stereotracking/ControllerReaderTest.cpp
+index 5fdb9c1..6bb26fb 100644
+--- a/autotests/stereotracking/ControllerReaderTest.cpp
++++ b/autotests/stereotracking/ControllerReaderTest.cpp
+@@ -5,7 +5,9 @@
+ #include "ControllerReader.h"
+ #include <cerrno>
+ #include <cstdio>
++#include <deque>
+ #include <fcntl.h>
++#include <pty.h>
+ #include <sstream>
+ #include <unistd.h>
+ using namespace KRdp::StereoTracking;
+@@ -64,10 +66,18 @@ struct Rig {
+     bool stamped = true;
+     std::map<std::string, int> writers;
+     std::map<std::string, int> readers;
+-    std::map<std::string, AxisRange> ranges;
++    // Each controller's absolute axes as EVIOCGABS gives them; a controller with a hat and none given here has ABS_HAT0Y
++    // from -1 to 1.
++    std::map<std::string, std::map<uint16_t, input_absinfo>> axes;
+     std::map<std::string, PadState> initial;
+     std::map<std::string, PadState> kernelState;
+     std::set<std::string> denied;
++    std::set<std::string> asksFail; // their state cannot be read again after SYN_DROPPED
++    std::set<std::string> ioError; // read through a terminal whose other end is closed: read() fails with EIO
++    std::set<std::string> gone; // their device is no longer in sysfs (ended())
++    // The desktop's controller table, by the controller's name: the answers given in turn, the last one kept; a name not
++    // here is unknown to it.
++    std::map<std::string, std::deque<TableAnswer>> table;
+     ControllerReader reader;
+     Rig()
+         : reader(
+@@ -79,19 +89,37 @@ struct Rig {
+                       why = "Permission denied";
+                       return {};
+                   }
+-                  int p[2];
+-                  if (pipe2(p, O_NONBLOCK | O_CLOEXEC) != 0) {
+-                      why = "pipe";
+-                      return {};
+-                  }
+-                  writers[c.syspath] = p[1];
+-                  readers[c.syspath] = p[0];
+                   OpenedController o;
+-                  o.fd = p[0];
+-                  if (ranges.count(c.syspath))
+-                      o.hat = ranges[c.syspath];
++                  if (ioError.count(c.syspath)) {
++                      int master = -1, slave = -1;
++                      if (openpty(&master, &slave, nullptr, nullptr, nullptr) != 0) {
++                          why = "openpty";
++                          return {};
++                      }
++                      ::close(slave);
++                      fcntl(master, F_SETFL, O_NONBLOCK);
++                      readers[c.syspath] = master;
++                      o.fd = master;
++                  } else {
++                      int p[2];
++                      if (pipe2(p, O_NONBLOCK | O_CLOEXEC) != 0) {
++                          why = "pipe";
++                          return {};
++                      }
++                      writers[c.syspath] = p[1];
++                      readers[c.syspath] = p[0];
++                      o.fd = p[0];
++                  }
++                  if (axes.count(c.syspath))
++                      o.axes = axes[c.syspath];
++                  else if (ControllerReader::hasBit(c.absBits, ABS_HAT0Y))
++                      o.axes[ABS_HAT0Y] = input_absinfo{0, -1, 1, 0, 0, 0};
+                   o.state = initial[c.syspath];
+-                  o.query = [this, s = c.syspath](PadState &state) {
++                  o.query = [this, s = c.syspath](PadState &state, std::string &why) {
++                      if (asksFail.count(s)) {
++                          why = "its keys could not be read (EVIOCGKEY): Input/output error";
++                          return false;
++                      }
+                       state = kernelState[s];
+                       return true;
+                   };
+@@ -100,12 +128,30 @@ struct Rig {
+                       o.clockNote = "its events' clock could not be set (EVIOCSCLOCKID): Inappropriate ioctl for device";
+                   return o;
+               },
+-              ControllerReader::Problems{[this](const std::string &name, const std::string &why) {
+-                                             problems.push_back("keep " + name + ": " + why);
++              ControllerReader::Problems{[this](const std::string &key, const std::string &name, const std::string &why) {
++                                             problems.push_back("keep " + key + " " + name + ": " + why);
+                                          },
+-                                         [this] {
+-                                             problems.push_back("clear");
+-                                         }})
++                                         [this](const std::string &key) {
++                                             problems.push_back("clear " + key);
++                                         },
++                                         [this](const std::set<std::string> &kept) {
++                                             std::string text = "clear all but {";
++                                             for (const auto &k : kept)
++                                                 text += " " + k;
++                                             problems.push_back(text + " }");
++                                         },
++                                         [this](const std::string &syspath) {
++                                             return !gone.count(syspath);
++                                         }},
++              [this](const Identity &identity) {
++                  auto it = table.find(identity.name);
++                  if (it == table.end() || it->second.empty())
++                      return TableAnswer{};
++                  const TableAnswer answer = it->second.front();
++                  if (it->second.size() > 1)
++                      it->second.pop_front();
++                  return answer;
++              })
+     {
+     }
+     ~Rig()
+@@ -137,8 +183,28 @@ struct Rig {
+             keyBits = out.str();
+         }
+         const auto slash = syspath.rfind('/');
+-        return {syspath, "/dev/input/" + syspath.substr(slash + 1), "Pad " + syspath.substr(slash + 1), keyBits,
+-                hat ? bitmap({ABS_X, ABS_Y, ABS_HAT0X, ABS_HAT0Y}) : bitmap({ABS_X, ABS_Y}), seat};
++        Controller c;
++        c.syspath = syspath;
++        c.devnode = "/dev/input/" + syspath.substr(slash + 1);
++        c.name = "Pad " + syspath.substr(slash + 1);
++        c.keyBits = keyBits;
++        c.absBits = hat ? bitmap({ABS_X, ABS_Y, ABS_HAT0X, ABS_HAT0Y}) : bitmap({ABS_X, ABS_Y});
++        c.seat = seat;
++        // A USB pad has its port as phys; a Bluetooth pad (uhid) its address as uniq; a program's device neither.
++        if (syspath.find("/usb") != std::string::npos) {
++            c.identity = {0x03, 0x045e, 0x028e, 0x0114, c.name, false};
++            c.phys = "usb-0000:00:14.0-" + syspath.substr(syspath.find("/usb1/") + 6, 3) + "/input0";
++        } else if (syspath.find("/uhid/") != std::string::npos) {
++            c.identity = {0x05, 0x045e, 0x0b13, 0x0509, c.name, false};
++            c.uniq = "98:7a:14:00:00:01";
++        } else {
++            c.identity = {0x03, 0x28de, 0x11ff, 0x0001, c.name, false};
++        }
++        return c;
++    }
++    static std::string recordOf(const std::string &syspath)
++    {
++        return recordKey(pad(syspath));
+     }
+     void write(const std::string &s, uint16_t type, uint16_t code, int32_t value, uint64_t ms)
+     {
+@@ -148,7 +214,13 @@ struct Rig {
+         e.type = type;
+         e.code = code;
+         e.value = value;
+-        if (::write(writers.at(s), &e, sizeof(e)) != sizeof(e))
++        // A controller the reader did not open has no writer: the row that wrote to it fails by its own check.
++        const auto writer = writers.find(s);
++        if (writer == writers.end()) {
++            std::printf("NOTE %s was not opened by the reader, so nothing was written to it\n", s.c_str());
++            return;
++        }
++        if (::write(writer->second, &e, sizeof(e)) != sizeof(e))
+             std::perror("write");
+     }
+     void key(const std::string &s, uint16_t code, int32_t value, uint64_t ms)
+@@ -170,6 +242,27 @@ struct Rig {
+ const std::string A = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0/input/input20/event20";
+ const std::string B = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3:1.0/input/input21/event21";
+ const std::string SteamVirtual = "/sys/devices/virtual/input/input30/event30";
++// Where the kernel puts a Bluetooth pad (uhid.c: its parent is the uhid misc device) and a program's copy (uinput.c: no
++// parent, so drivers/base/core.c puts it under virtual/input).
++const std::string Bluetooth = "/sys/devices/virtual/misc/uhid/0005:045E:0B13.0001/input/input40/event40";
++const std::string ProgramCopy = "/sys/devices/virtual/input/input41/event41";
++const std::string Logitech = "/sys/devices/pci0000:00/0000:00:14.0/usb1/1-4/1-4:1.0/0003:046D:C216.0003/input/input22/event22";
++// SDL's game controller database's entry for the Logitech Dual Action (046d:c216), as libSDL2 2.32.74 (sdl2-compat over
++// SDL 3.4.18) gave it for this pad's GUID (evidence/c2/sdl-probe/run.log).
++const std::string DualActionMapping =
++    "0300060c6d04000016c2000010010000,Logitech Dual Action,a:b1,b:b2,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,leftshoulder:b4,"
++    "leftstick:b10,lefttrigger:b6,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:b7,rightx:a2,righty:a3,start:b9,x:b0,y:b3,platform:Linux,";
++static bool logged(const Rig &r, std::initializer_list<const char *> parts)
++{
++    for (const auto &l : r.log) {
++        bool all = true;
++        for (const char *p : parts)
++            all = all && l.find(p) != std::string::npos;
++        if (all)
++            return true;
++    }
++    return false;
++}
+ 
+ int main()
+ {
+@@ -305,8 +398,8 @@ int main()
+                 + text(all) + ")");
+         bool named = false;
+         for (const auto &l : r.log)
+-            named = named || l.find("a virtual controller") != std::string::npos;
+-        row(named && r.reader.opened() == 2, "both are read, and the log tells the virtual one apart");
++            named = named || l.find("made by a program") != std::string::npos;
++        row(named && r.reader.opened() == 2, "both are read, and the log tells the program's one apart");
+     }
+     {
+         Rig r;
+@@ -405,7 +498,7 @@ int main()
+     }
+     {
+         Rig r;
+-        r.ranges[A] = {-100, 100};
++        r.axes[A][ABS_HAT0Y] = input_absinfo{0, -100, 100, 0, 0, 0};
+         r.reader.found(Rig::pad(A, true, false, true), 0);
+         r.key(A, BTN_START, 1, 1000);
+         r.hat(A, -45, 1000);
+@@ -444,7 +537,7 @@ int main()
+         r.key(A, BTN_START, 1, 1000);
+         r.key(A, BTN_DPAD_UP, 1, 1000);
+         auto a = r.poll(1000);
+-        r.kernelState[A] = {true, false, false, 0};
++        r.kernelState[A] = PadState{{BTN_START}, {{ABS_HAT0Y, 0}}};
+         r.write(A, EV_SYN, SYN_DROPPED, 0, 1200);
+         r.write(A, EV_KEY, BTN_DPAD_DOWN, 1, 1200);
+         r.write(A, EV_SYN, SYN_REPORT, 0, 1200);
+@@ -464,7 +557,7 @@ int main()
+     }
+     {
+         Rig r;
+-        r.initial[A] = {true, true, false, 0};
++        r.initial[A] = PadState{{BTN_START, BTN_DPAD_UP}, {{ABS_HAT0Y, 0}}};
+         r.reader.found(Rig::pad(A), 0);
+         auto a = r.poll(1000);
+         r.key(A, BTN_DPAD_UP, 0, 1100);
+@@ -518,15 +611,16 @@ int main()
+                     all.push_back(c);
+             }
+             once = once && same(all, {{Up, Pressed, t0}, {Up, Released, t0 + 60}});
+-            bool line = false;
++            size_t lines = 0;
+             for (const auto &l : r.log)
+-                line = line || (l.find("pressed up " + std::to_string(lag) + " ms after") != std::string::npos && l.find("taken as its copy") != std::string::npos);
+-            said = said && line;
+-            seen += std::to_string(lag) + " ms: " + text(all);
++                lines += l.find("taken as its copy") != std::string::npos;
++            // Continuation 2, settled point 7: the copy line once per controller for the session.
++            said = said && lines == 1;
++            seen += std::to_string(lag) + " ms: " + text(all) + "(" + std::to_string(lines) + " copy line(s) so far) ";
+         }
+         row(once && said,
+             "a 60 ms tap whose copy on a program's controller comes 70 ms, then 300 ms, behind (a turn every 10 ms): one press and one release each; the copy is "
+-            "said and not sent ("
++            "not sent, and said once for the session ("
+                 + seen + ")");
+         r.key(SteamVirtual, BTN_START, 1, 3500);
+         r.hat(SteamVirtual, 1, 3500);
+@@ -570,7 +664,8 @@ int main()
+         r.reader.seat("seat0", SeatState::Unknown, "sd_seat_get_active: No such device or address", 1000000000ULL);
+         r.reader.found(Rig::pad(A), 1100000000ULL);
+         row(r.reader.opened() == 0
+-                && r.problems == std::vector<std::string>{"keep Pad event20: whose session is in front on seat0 cannot be told: sd_seat_get_active: No such device or address"},
++                && r.problems
++                    == std::vector<std::string>{"keep " + Rig::recordOf(A) + " Pad event20: whose session is in front on seat0 cannot be told: sd_seat_get_active: No such device or address"},
+             "whose session is in front cannot be told: the seat's controllers are not read, and the person is told once with the reason");
+     }
+     {
+@@ -582,14 +677,18 @@ int main()
+         r.reader.found(Rig::pad(B), 0);
+         const auto afterFound = r.problems;
+         r.reader.lost(A, 20);
+-        row(afterFound == std::vector<std::string>{"keep Pad event20: Permission denied"} && r.problems == std::vector<std::string>{"keep Pad event20: Permission denied", "clear"},
++        const auto keep = "keep " + Rig::recordOf(A) + " Pad event20: Permission denied";
++        row(afterFound == std::vector<std::string>{keep} && r.problems == std::vector<std::string>{keep, "clear " + Rig::recordOf(A)},
+             "a controller that cannot be read is kept once with its reason (another one read meanwhile does not clear it), and cleared when it leaves");
+     }
+     {
+         Rig r;
+-        r.reader.listed();
++        r.denied.insert("/dev/input/event21");
+         r.reader.found(Rig::pad(A), 0);
+-        row(r.problems == std::vector<std::string>{"clear"}, "a session that finds every controller readable clears what an earlier session kept, once");
++        r.reader.found(Rig::pad(B), 0);
++        r.reader.listed();
++        row(r.problems == std::vector<std::string>{"keep " + Rig::recordOf(B) + " Pad event21: Permission denied", "clear all but { " + Rig::recordOf(B) + " }"},
++            "once the controllers present are listed, every record but those of controllers that cannot be read now is cleared (an earlier session's)");
+     }
+     {
+         // REVIEW.md point 9: the message's time is the key change's, where the kernel's event gives it.
+@@ -600,7 +699,9 @@ int main()
+         auto a = r.poll(1007);
+         bool start = false;
+         for (const auto &l : r.log)
+-            start = start || (l.find("Menu is the kernel's Start key (BTN_START)") != std::string::npos && l.find("key times are the kernel's") != std::string::npos);
++            start = start
++                || (l.find("the desktop's controller table does not know it, so Menu is the kernel's Start key (BTN_START)") != std::string::npos
++                    && l.find("key times are the kernel's") != std::string::npos);
+         row(same(a, {{Up, Pressed, 1000}}) && start, "a change read 7 ms late carries the kernel's time of the change; the log names BTN_START (" + text(a) + ")");
+         Rig u;
+         u.stamped = false;
+@@ -613,6 +714,209 @@ int main()
+             said = said || l.find("key times are this computer's reading times (its events' clock could not be set") != std::string::npos;
+         row(same(b, {{Up, Pressed, 1007}}) && said, "a controller whose events' clock cannot be set: the reading time, and the log says why (" + text(b) + ")");
+     }
++    // Continuation 2.
++    {
++        // Settled point 2: a Bluetooth pad (uhid) with a program's copy (uinput) 70 ms behind a 60 ms tap.
++        Rig r;
++        r.reader.found(Rig::pad(Bluetooth), 0);
++        r.reader.found(Rig::pad(ProgramCopy), 0);
++        std::vector<KeyChange> all;
++        for (uint64_t ms = 1000; ms <= 1400; ms += 10) {
++            if (ms == 1000) {
++                r.key(Bluetooth, BTN_START, 1, ms);
++                r.hat(Bluetooth, -1, ms);
++            } else if (ms == 1060) {
++                r.hat(Bluetooth, 0, ms);
++                r.key(Bluetooth, BTN_START, 0, ms);
++            }
++            if (ms == 1070) {
++                r.key(ProgramCopy, BTN_START, 1, ms);
++                r.hat(ProgramCopy, -1, ms);
++            } else if (ms == 1130) {
++                r.hat(ProgramCopy, 0, ms);
++                r.key(ProgramCopy, BTN_START, 0, ms);
++            }
++            for (auto &c : r.poll(ms))
++                all.push_back(c);
++        }
++        const bool copySaid = logged(r, {"\"Pad event41\" (/dev/input/event41, made by a program", "pressed up 70 ms after \"Pad event40\" (/dev/input/event40) did",
++                                         "taken as its copy"});
++        const bool bluetoothCalledProgram = logged(r, {"/dev/input/event40, made by a program"});
++        row(same(all, {{Up, Pressed, 1000}, {Up, Released, 1060}}) && copySaid && !bluetoothCalledProgram,
++            "a Bluetooth pad (uhid) with a program's copy (uinput) 70 ms behind its 60 ms tap: one press; the copy is said and not sent; the Bluetooth pad is "
++            "never called a program's ("
++                + text(all) + ")");
++    }
++    {
++        // Settled point 2: a Bluetooth pad pressed within 1 s of a USB pad's press: both are real.
++        Rig r;
++        r.reader.found(Rig::pad(A), 0);
++        r.reader.found(Rig::pad(Bluetooth), 0);
++        r.key(A, BTN_START, 1, 1000);
++        r.hat(A, -1, 1000);
++        auto a = r.poll(1000);
++        r.hat(A, 0, 1060);
++        r.key(A, BTN_START, 0, 1060);
++        auto b = r.poll(1060);
++        r.key(Bluetooth, BTN_START, 1, 1500);
++        r.hat(Bluetooth, -1, 1500);
++        auto c = r.poll(1500);
++        r.hat(Bluetooth, 0, 1600);
++        auto d = r.poll(1600);
++        row(same(a, {{Up, Pressed, 1000}}) && same(b, {{Up, Released, 1060}}) && same(c, {{Up, Pressed, 1500}}) && same(d, {{Up, Released, 1600}})
++                && !logged(r, {"taken as its copy"}),
++            "a Bluetooth pad pressed 0.5 s after a USB pad's press: both are real, the one-controller rule decides, nothing is called a copy (" + text(a)
++                + text(b) + text(c) + text(d) + ")");
++    }
++    {
++        // Settled point 5: no session in front (sd_seat_get_active gives ENODATA).
++        Rig r;
++        r.reader.found(Rig::pad(A), 0);
++        r.key(A, BTN_START, 1, 1000);
++        r.key(A, BTN_DPAD_UP, 1, 1000);
++        auto a = r.poll(1000);
++        r.reader.seat("seat0", SeatState::NoSession, "no session is active", 1200000000ULL);
++        auto b = r.reader.poll(1200000000ULL);
++        r.reader.found(Rig::pad(A), 1300000000ULL);
++        row(same(a, {{Up, Pressed, 1000}}) && same(b, {{Up, Cancelled, 1200}}) && r.reader.opened() == 0
++                && logged(r, {"left: no session is active on seat0; it is read again when this session is in front"})
++                && logged(r, {"is not read now: no session is active on seat0"}) && !logged(r, {"another person's session"}) && r.problems.empty(),
++            "no session in front on seat0: its controller is closed with its key cancelled, said as no session (not as another person's), with no record ("
++                + text(a) + text(b) + ")");
++    }
++    {
++        // Settled point 3: a read failure after the controller is open is told like one that cannot be opened.
++        Rig r;
++        r.ioError.insert(A);
++        r.reader.found(Rig::pad(A), 0);
++        auto a = r.poll(1000);
++        row(r.reader.opened() == 0 && a.empty()
++                && r.problems == std::vector<std::string>{"keep " + Rig::recordOf(A) + " Pad event20: reading it failed: Input/output error"}
++                && logged(r, {"cannot be read for the phone's menu: reading it failed: Input/output error"}),
++            "reading fails with EIO after the controller was opened: it is closed, said in the journal and kept on the Problems page");
++    }
++    {
++        Rig r;
++        r.reader.found(Rig::pad(A), 0);
++        const char part[10] = {};
++        if (!r.writers.count(A) || ::write(r.writers[A], part, sizeof(part)) != sizeof(part))
++            std::perror("write");
++        r.poll(1000);
++        row(r.reader.opened() == 0
++                && r.problems == std::vector<std::string>{"keep " + Rig::recordOf(A) + " Pad event20: reading it failed: the kernel gave part of an event (10 bytes)"},
++            "a short read (10 bytes, part of an event): the controller is closed and kept on the Problems page with the reason");
++    }
++    {
++        Rig r;
++        r.asksFail.insert(A);
++        r.reader.found(Rig::pad(A), 0);
++        r.key(A, BTN_START, 1, 1000);
++        r.key(A, BTN_DPAD_UP, 1, 1000);
++        auto a = r.poll(1000);
++        r.write(A, EV_SYN, SYN_DROPPED, 0, 1200);
++        r.write(A, EV_SYN, SYN_REPORT, 0, 1200);
++        auto b = r.poll(1200);
++        row(same(a, {{Up, Pressed, 1000}}) && same(b, {{Up, Cancelled, 1200}}) && r.reader.opened() == 0
++                && r.problems
++                    == std::vector<std::string>{"keep " + Rig::recordOf(A)
++                                                + " Pad event20: its state could not be read again after the kernel dropped events: its keys could not be read "
++                                                  "(EVIOCGKEY): Input/output error"},
++            "the state cannot be read again after SYN_DROPPED: the key is cancelled, the controller closed and kept on the Problems page (" + text(a) + text(b)
++                + ")");
++    }
++    {
++        // Settled point 3: one record per controller; the named one leaving clears its own record only.
++        Rig r;
++        r.denied.insert("/dev/input/event20");
++        r.denied.insert("/dev/input/event21");
++        r.reader.found(Rig::pad(A), 0);
++        r.reader.found(Rig::pad(B), 0);
++        r.reader.lost(A, 10);
++        row(Rig::recordOf(A) != Rig::recordOf(B)
++                && r.problems
++                    == std::vector<std::string>{"keep " + Rig::recordOf(A) + " Pad event20: Permission denied", "keep " + Rig::recordOf(B) + " Pad event21: Permission denied",
++                                                "clear " + Rig::recordOf(A)},
++            "two pads that cannot be read: a record each, named; the one that leaves takes its own record away, the other stays");
++    }
++    {
++        // Settled point 3: the session ends; the record of a pad that is gone goes, the one still there stays.
++        Rig r;
++        r.denied.insert("/dev/input/event20");
++        r.denied.insert("/dev/input/event21");
++        r.reader.found(Rig::pad(A), 0);
++        r.reader.found(Rig::pad(B), 0);
++        r.gone.insert(A);
++        r.reader.ended();
++        row(r.problems
++                == std::vector<std::string>{"keep " + Rig::recordOf(A) + " Pad event20: Permission denied", "keep " + Rig::recordOf(B) + " Pad event21: Permission denied",
++                                            "clear " + Rig::recordOf(A)},
++            "at the session's end the record of a pad no longer there is cleared; the record of a pad still there stays");
++    }
++    {
++        // Settled point 1: a pad whose Start is not BTN_START in the desktop's table (Logitech Dual Action: start:b9).
++        Rig r;
++        Controller c = Rig::pad(Logitech);
++        c.name = "Logitech Logitech Dual Action";
++        c.identity = {0x03, 0x046d, 0xc216, 0x0110, c.name, false};
++        c.keyBits = "fff00000000 0 0 0 0"; // BTN_TRIGGER (0x120) to BTN_BASE6 (0x12b), as its kernel driver gives them
++        c.absBits = bitmap({ABS_X, ABS_Y, ABS_Z, ABS_RZ, ABS_HAT0X, ABS_HAT0Y});
++        r.table[c.name] = {TableAnswer{TableAnswer::Kind::Known, DualActionMapping, ""}};
++        r.axes[Logitech] = {{ABS_X, {128, 0, 255, 0, 15, 0}}, {ABS_Y, {128, 0, 255, 0, 15, 0}},   {ABS_Z, {128, 0, 255, 0, 15, 0}},
++                            {ABS_RZ, {128, 0, 255, 0, 15, 0}}, {ABS_HAT0X, {0, -1, 1, 0, 0, 0}}, {ABS_HAT0Y, {0, -1, 1, 0, 0, 0}}};
++        r.reader.found(c, 0);
++        r.key(Logitech, BTN_BASE4, 1, 1000);
++        r.hat(Logitech, -1, 1000);
++        auto a = r.poll(1000);
++        r.hat(Logitech, 0, 1100);
++        auto b = r.poll(1100);
++        r.key(Logitech, BTN_BASE4, 0, 1200);
++        r.key(Logitech, BTN_BASE3, 1, 1300); // its Back (b8)
++        r.hat(Logitech, 1, 1300);
++        auto d = r.poll(1300);
++        row(same(a, {{Up, Pressed, 1000}}) && same(b, {{Up, Released, 1100}}) && d.empty()
++                && logged(r,
++                          {"Menu is Start in the desktop's controller table (SDL's game controller database, \"Logitech Dual Action\"): b9, the kernel's BTN_BASE4 (0x129)",
++                           "up is h0.1, the kernel's ABS_HAT0Y below its centre", "down is h0.4, the kernel's ABS_HAT0Y above its centre"}),
++            "a Logitech Dual Action, whose Start is BTN_BASE4 in the desktop's table: Start (b9) held with the hat works the menu, its Back does not, and the "
++            "journal names the table's source ("
++                + text(a) + text(b) + text(d) + ")");
++    }
++    {
++        // The table's lookup runs in a process of its own: the controller waits for it without holding the worker.
++        Rig r;
++        r.table["Pad event20"] = {TableAnswer{TableAnswer::Kind::Pending, "", ""}, TableAnswer{}};
++        r.reader.found(Rig::pad(A), 0);
++        const size_t waiting = r.reader.opened();
++        auto a = r.poll(1000);
++        r.key(A, BTN_START, 1, 1100);
++        r.key(A, BTN_DPAD_UP, 1, 1100);
++        auto b = r.poll(1100);
++        row(waiting == 0 && a.empty() && r.reader.opened() == 1 && same(b, {{Up, Pressed, 1100}}),
++            "a controller whose table lookup runs is opened at the turn after the answer came (" + text(b) + ")");
++    }
++    {
++        // Settled point 1 with no-silent-fallbacks: a table that cannot be read is told, never replaced by the kernel's codes.
++        Rig r;
++        const std::string why = "/usr/libexec/krdp_controller_table exited with 1: SDL_InitSubSystem(SDL_INIT_JOYSTICK) failed: stand-in";
++        r.table["Pad event20"] = {TableAnswer{TableAnswer::Kind::Failed, "", why}};
++        r.reader.found(Rig::pad(A), 0);
++        row(r.reader.opened() == 0
++                && r.problems == std::vector<std::string>{"keep " + Rig::recordOf(A) + " Pad event20: the desktop's controller table could not be read: " + why}
++                && logged(r, {"cannot be read for the phone's menu: the desktop's controller table could not be read"}),
++            "the desktop's table cannot be read: the pad is not read on the kernel's codes instead; the journal and the Problems page say why");
++    }
++    {
++        // Settled point 6: a blip read 20 ms or more after it happened leaves as two writes in one turn.
++        Rig r;
++        r.reader.found(Rig::pad(A), 0);
++        r.key(A, BTN_START, 1, 1000);
++        r.key(A, BTN_DPAD_UP, 1, 1100);
++        r.key(A, BTN_DPAD_UP, 0, 1103);
++        auto a = r.poll(1130);
++        auto b = r.poll(1200);
++        row(same(a, {{Up, Pressed, 1100}, {Up, Released, 1103}}) && b.empty(),
++            "a 3 ms blip read 27 ms after its press: the press and the release leave in the same turn, which the phone takes as a press (" + text(a) + ")");
++    }
+     std::printf("%s: %d failing row(s)\n", failures ? "FAIL" : "PASS", failures);
+     return failures ? 1 : 0;
+ }
+diff --git a/autotests/stereotracking/ControllerTableTest.cpp b/autotests/stereotracking/ControllerTableTest.cpp
+new file mode 100644
+index 0000000..4853f0d
+--- /dev/null
++++ b/autotests/stereotracking/ControllerTableTest.cpp
+@@ -0,0 +1,119 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: BSD-2-Clause
++// Row 1301, continuation 2, settled point 1: where Start and the pad's up and down are on a controller, from the
++// desktop's controller table (SDL's game controller database), read by a helper process without acting on the device.
++#include "ControllerTable.h"
++#include <chrono>
++#include <cstdio>
++#include <cstdlib>
++#include <string>
++#include <sys/stat.h>
++#include <thread>
++#include <unistd.h>
++using namespace KRdp::StereoTracking;
++
++static int failures = 0;
++static void row(bool ok, const std::string &what)
++{
++    std::printf("%s %s\n", ok ? "PASS" : "FAIL", what.c_str());
++    if (!ok)
++        ++failures;
++}
++// SDL's entry for the Logitech Dual Action (046d:c216) as libSDL2 2.32.74 (sdl2-compat over SDL 3.4.18) gave it, and
++// the GUID SDL itself gave the same fixture (evidence/c2/sdl-probe/run.log, "joystick 0 ... sdl-guid=").
++static const std::string DualAction =
++    "0300060c6d04000016c2000010010000,Logitech Dual Action,a:b1,b:b2,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,leftshoulder:b4,"
++    "leftstick:b10,lefttrigger:b6,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:b7,rightx:a2,righty:a3,start:b9,x:b0,y:b3,platform:Linux,";
++
++static std::string script(const std::string &dir, const std::string &name, const std::string &body)
++{
++    const auto path = dir + "/" + name;
++    FILE *f = std::fopen(path.c_str(), "w");
++    std::fprintf(f, "#!/bin/sh\n%s\n", body.c_str());
++    std::fclose(f);
++    chmod(path.c_str(), 0755);
++    return path;
++}
++static TableAnswer settle(const Table &table, const Identity &identity, bool &firstPending)
++{
++    auto answer = table(identity);
++    firstPending = answer.kind == TableAnswer::Kind::Pending;
++    for (int i = 0; i < 500 && answer.kind == TableAnswer::Kind::Pending; ++i) {
++        std::this_thread::sleep_for(std::chrono::milliseconds(10));
++        answer = table(identity);
++    }
++    return answer;
++}
++
++int main()
++{
++    const Identity dualAction{0x03, 0x046d, 0xc216, 0x0110, "Logitech Logitech Dual Action", false};
++    row(sdlGuid(dualAction) == "0300060c6d04000016c2000010010000", "the Logitech Dual Action's SDL GUID is the one SDL gave it (" + sdlGuid(dualAction) + ")");
++
++    std::map<uint16_t, input_absinfo> axes{{ABS_X, {128, 0, 255, 0, 15, 0}},  {ABS_Y, {128, 0, 255, 0, 15, 0}},     {ABS_Z, {128, 0, 255, 0, 15, 0}},
++                                           {ABS_RZ, {128, 0, 255, 0, 15, 0}}, {ABS_HAT0X, {0, -1, 1, 0, 0, 0}}, {ABS_HAT0Y, {0, -1, 1, 0, 0, 0}}};
++    std::string why, said;
++    const auto layout = layoutFromMapping(DualAction, "fff00000000 0 0 0 0", axes, why, said);
++    row(layout && layout->start == Input{Input::Kind::Key, BTN_BASE4, 0} && layout->up == std::vector<Input>{{Input::Kind::Axis, ABS_HAT0Y, -1}}
++            && layout->down == std::vector<Input>{{Input::Kind::Axis, ABS_HAT0Y, 1}},
++        "its entry: Start is b9, the kernel's BTN_BASE4; up and down are hat 0, ABS_HAT0Y below and above its centre (" + said + why + ")");
++    std::string noStartWhy, noStartSaid;
++    const auto noStart = layoutFromMapping("0300060c6d04000016c2000010010000,Pad,a:b1,dpup:h0.1,dpdown:h0.4,", "fff00000000 0 0 0 0", axes, noStartWhy, noStartSaid);
++    row(!noStart && noStartWhy == "the desktop's controller table names no Start for it (Pad)", "an entry without start gives no layout and says why (" + noStartWhy + ")");
++    std::string farWhy, farSaid;
++    const auto far = layoutFromMapping("0300060c6d04000016c2000010010000,Pad,start:b20,dpup:h0.1,dpdown:h0.4,", "fff00000000 0 0 0 0", axes, farWhy, farSaid);
++    row(!far && farWhy.find("button 20") != std::string::npos, "an entry naming a button the controller lacks gives no layout and says why (" + farWhy + ")");
++
++    // The helper, through stand-ins: what it prints, how it ends.
++    char dirTemplate[] = "/tmp/controllertable-XXXXXX";
++    const std::string dir = mkdtemp(dirTemplate);
++    {
++        const auto table = tableFromHelper(script(dir, "known", "echo '" + DualAction + "'"), 2000);
++        bool pending = false;
++        const auto answer = settle(table, dualAction, pending);
++        const auto again = table(dualAction);
++        row(pending && answer.kind == TableAnswer::Kind::Known && answer.mapping == DualAction && again.kind == TableAnswer::Kind::Known,
++            "known: the first lookup answers Pending at once, then the entry; it is kept for the process");
++    }
++    {
++        const auto table = tableFromHelper(script(dir, "unknown", "exit 0"), 2000);
++        bool pending = false;
++        const auto answer = settle(table, dualAction, pending);
++        row(pending && answer.kind == TableAnswer::Kind::Unknown, "unknown: the helper prints nothing and ends with 0");
++    }
++    {
++        const auto table = tableFromHelper(script(dir, "fails", "echo 'SDL_InitSubSystem(SDL_INIT_JOYSTICK) failed: stand-in' >&2; exit 1"), 2000);
++        bool pending = false;
++        const auto answer = settle(table, dualAction, pending);
++        bool pendingAgain = false;
++        const auto again = settle(table, dualAction, pendingAgain);
++        row(answer.kind == TableAnswer::Kind::Failed && answer.why.find("fails") != std::string::npos && answer.why.find("1") != std::string::npos
++                && answer.why.find("stand-in") != std::string::npos && pendingAgain && again.kind == TableAnswer::Kind::Failed,
++            "the helper fails: Failed with the program, its exit status and its message; asked again at the next lookup (" + answer.why + ")");
++    }
++    {
++        const auto table = tableFromHelper(script(dir, "killed", "kill -SEGV $$"), 2000);
++        bool pending = false;
++        const auto answer = settle(table, dualAction, pending);
++        row(answer.kind == TableAnswer::Kind::Failed && answer.why.find("signal") != std::string::npos, "the helper is ended by a signal: Failed, said (" + answer.why + ")");
++    }
++    {
++        const auto table = tableFromHelper(script(dir, "slow", "sleep 5"), 300);
++        bool pending = false;
++        const auto started = std::chrono::steady_clock::now();
++        const auto answer = settle(table, dualAction, pending);
++        const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
++        row(answer.kind == TableAnswer::Kind::Failed && answer.why.find("300 ms") != std::string::npos && took < 2000,
++            "the helper runs past its limit: stopped, Failed, said (" + answer.why + ", " + std::to_string(took) + " ms)");
++    }
++    {
++        const auto table = tableFromHelper(dir + "/missing", 2000);
++        bool pending = false;
++        const auto answer = settle(table, dualAction, pending);
++        row(answer.kind == TableAnswer::Kind::Failed && answer.why.find("missing") != std::string::npos, "no helper: Failed, said (" + answer.why + ")");
++    }
++    if (std::system(("rm -rf " + dir).c_str()) != 0)
++        std::puts("note: the stand-ins were not removed");
++    std::printf("%s: %d failing row(s)\n", failures ? "FAIL" : "PASS", failures);
++    return failures ? 1 : 0;
++}
+diff --git a/autotests/stereotracking/ControllerWatchTest.cpp b/autotests/stereotracking/ControllerWatchTest.cpp
+index e0f1a2a..900a076 100644
+--- a/autotests/stereotracking/ControllerWatchTest.cpp
++++ b/autotests/stereotracking/ControllerWatchTest.cpp
+@@ -3,6 +3,7 @@
+ // Finding the computer's controllers and following them as they come and go, through libsystemd's
+ // sd-device, in a umockdev testbed (run under umockdev-wrapper, as an ordinary user).
+ #include "ControllerReader.h"
++#include <algorithm>
+ #include <cerrno>
+ #include <cstdio>
+ #include <cstring>
+@@ -20,6 +21,15 @@ static void row(bool ok, const std::string &what)
+     if (!ok)
+         ++failures;
+ }
++static std::string text(const std::vector<KeyChange> &changes, uint64_t start)
++{
++    std::string out;
++    for (const auto &c : changes)
++        out += std::string(c.key == MenuKey::Up ? "up " : "down ")
++            + (c.state == KeyState::Pressed ? "pressed" : c.state == KeyState::Released ? "released" : "cancelled") + " @"
++            + std::to_string((int64_t(c.timeNs) - int64_t(start)) / 1000000) + "; ";
++    return out;
++}
+ static std::string bitmap(std::initializer_list<unsigned> bits)
+ {
+     unsigned top = 0;
+@@ -44,11 +54,17 @@ struct Bed {
+         g_free(dir);
+         return root;
+     }
+-    // Adds an input device and its event node; returns the event node's syspath.
+-    std::string add(const std::string &n, const std::string &name, const std::string &keys, const std::string &abs, bool joystick, bool uevent)
++    // Adds an input device and its event node; returns the event node's syspath. PLACE is the folder of sysfs the input
++    // device sits in (empty: /sys/devices/inputN, a plain real device; "virtual/input": where uinput puts a program's
++    // device); BUS, VENDOR, PRODUCT and UNIQ are its id/ and uniq attributes.
++    std::string add(const std::string &n, const std::string &name, const std::string &keys, const std::string &abs, bool joystick, bool uevent,
++                    const std::string &place = {}, const char *bus = "0003", const char *vendor = "045e", const char *product = "028e", const char *uniq = "",
++                    const char *parentPath = nullptr)
+     {
+-        gchar *parent = umockdev_testbed_add_device(tb, "input", ("input" + n).c_str(), nullptr, "name", name.c_str(), "capabilities/key", keys.c_str(),
+-                                                    "capabilities/abs", abs.c_str(), nullptr, "ID_INPUT", "1", nullptr);
++        const std::string inputName = (place.empty() ? "" : place + "/") + "input" + n;
++        gchar *parent = umockdev_testbed_add_device(tb, "input", inputName.c_str(), parentPath, "name", name.c_str(), "capabilities/key", keys.c_str(),
++                                                    "capabilities/abs", abs.c_str(), "id/bustype", bus, "id/vendor", vendor, "id/product", product,
++                                                    "id/version", "0114", "uniq", uniq, "phys", "", nullptr, "ID_INPUT", "1", nullptr);
+         const std::string devname = "/dev/input/event" + n;
+         gchar *event = joystick ? umockdev_testbed_add_device(tb, "input", ("event" + n).c_str(), parent, nullptr, "DEVNAME", devname.c_str(), "ID_INPUT", "1",
+                                                               "ID_INPUT_JOYSTICK", "1", nullptr)
+@@ -65,6 +81,19 @@ struct Bed {
+         g_free(event);
+         return syspath;
+     }
++    // A Bluetooth pad as BlueZ makes it through uhid (UserspaceHID=true, BlueZ's input.conf): the HID device's parent is
++    // the uhid misc device (drivers/hid/uhid.c, uhid_dev_create2: hid->dev.parent = uhid_misc.this_device), and the
++    // input device sits in that HID device's input/ folder.
++    std::string addBluetooth(const std::string &n, const std::string &name, const std::string &keys, const std::string &abs)
++    {
++        gchar *misc = umockdev_testbed_add_device(tb, "misc", "virtual/misc/uhid", nullptr, "dev", "10:239", nullptr, "DEVNAME", "/dev/uhid", nullptr);
++        gchar *hid = umockdev_testbed_add_device(tb, "hid", "0005:045E:0B13.0001", misc, "country", "00", nullptr, "HID_ID", "0005:0000045E:00000B13",
++                                                 "HID_UNIQ", "98:7a:14:00:00:01", nullptr);
++        const auto event = add(n, name, keys, abs, true, false, "input", "0005", "045e", "0b13", "98:7a:14:00:00:01", hid);
++        g_free(misc);
++        g_free(hid);
++        return event;
++    }
+     ~Bed()
+     {
+         g_object_unref(tb);
+@@ -82,9 +111,15 @@ int main()
+     const auto locked = bed.add("23", "Fixture Locked Pad", padKeys, padAbs, true, false);
+     chmod((bed.root + "/dev/input/event23").c_str(), 0);
+ 
++    // Row 1301 c2, settled point 2: a Bluetooth pad (uhid) and a program's copy of it (uinput), listed at the start.
++    const auto bluetooth = bed.addBluetooth("40", "Xbox Wireless Controller", padKeys, padAbs);
++    const auto copy = bed.add("41", "Microsoft X-Box 360 pad 0", padKeys, padAbs, true, false, "virtual/input", "0003", "045e", "028e");
++    std::printf("syspaths: bluetooth %s, copy %s\n", bluetooth.c_str(), copy.c_str());
++
+     std::vector<std::string> log;
+     std::map<std::string, int> writers;
+     std::vector<std::string> openedNodes;
++    std::vector<std::string> problems;
+     ControllerReader reader(
+         [&](const std::string &line) {
+             log.push_back(line);
+@@ -107,7 +142,20 @@ int main()
+             openedNodes.push_back(c.devnode);
+             OpenedController o;
+             o.fd = p[0];
++            o.axes[ABS_HAT0Y] = input_absinfo{0, -1, 1, 0, 0, 0};
+             return o;
++        },
++        ControllerReader::Problems{[&](const std::string &key, const std::string &name, const std::string &why) {
++                                       problems.push_back("keep " + key + " " + name + ": " + why);
++                                   },
++                                   [&](const std::string &key) {
++                                       problems.push_back("clear " + key);
++                                   },
++                                   {},
++                                   {}},
++        // The desktop's table knows none of the fixtures: the kernel's codes, as for any pad it does not know.
++        [](const Identity &) {
++            return TableAnswer{};
+         });
+     auto send = [&](const std::string &syspath, uint16_t type, uint16_t code, int32_t value) {
+         input_event e{};
+@@ -120,6 +168,7 @@ int main()
+     uint64_t now = 1000000000;
+     // A stand-in for logind's seat state (the testbed has no logind): this account's session is in front on seat0.
+     uid_t inFront = getuid();
++    bool noSession = false;
+     ControllerWatch watch(
+         reader,
+         [&](const std::string &line) {
+@@ -130,10 +179,14 @@ int main()
+         [&](const std::string &seat, uid_t &uid) {
+             if (seat != "seat0")
+                 return -ENXIO;
++            if (noSession)
++                return -ENODATA;
+             uid = inFront;
+             return 0;
+         });
+-    row(openedNodes == std::vector<std::string>{"/dev/input/event20"}, "listed at the start: only the pad is opened (the keyboard is not a controller, the stick has no Menu button)");
++    std::sort(openedNodes.begin(), openedNodes.end());
++    row(openedNodes == std::vector<std::string>{"/dev/input/event20", "/dev/input/event40", "/dev/input/event41"},
++        "listed at the start: the pads are opened (the keyboard is not a controller, the stick has no Menu button)");
+     size_t stickSaid = 0, lockedSaid = 0, keyboardSaid = 0;
+     for (const auto &l : log) {
+         stickSaid += l.find("Fixture Flight Stick") != std::string::npos && l.find("no Menu (Start) button") != std::string::npos;
+@@ -141,6 +194,19 @@ int main()
+         keyboardSaid += l.find("Fixture Keyboard") != std::string::npos;
+     }
+     row(stickSaid == 1, "a joystick without a Menu button is said once and not read");
++    {
++        size_t bluetoothCalledProgram = 0, copyCalledProgram = 0;
++        for (const auto &l : log) {
++            if (l.find("reading controller") == std::string::npos)
++                continue;
++            bluetoothCalledProgram += l.find("/dev/input/event40") != std::string::npos
++                && (l.find("made by a program") != std::string::npos || l.find("virtual") != std::string::npos);
++            copyCalledProgram += l.find("/dev/input/event41, made by a program") != std::string::npos;
++        }
++        row(bluetoothCalledProgram == 0 && copyCalledProgram == 1,
++            "found through sd-device: the Bluetooth pad under /sys/devices/virtual/misc/uhid is read as a real pad (never called a program's or virtual); "
++            "the uinput device under /sys/devices/virtual/input is told as made by a program");
++    }
+     row(lockedSaid == 1, "a pad the person may not open: said once, with the system's reason (Permission denied)");
+     row(keyboardSaid == 0 && keyboard.size(), "a keyboard is not looked at");
+     send(pad, EV_KEY, BTN_START, 1);
+@@ -164,7 +230,7 @@ int main()
+         if (!writers.count(plugged))
+             usleep(10000);
+     }
+-    row(writers.count(plugged) == 1 && reader.opened() == 2, "a pad plugged in later is found through udev's add event and opened");
++    row(writers.count(plugged) == 1 && reader.opened() == 4, "a pad plugged in later is found through udev's add event and opened");
+     if (writers.count(plugged)) {
+         send(plugged, EV_KEY, BTN_START, 1);
+         send(plugged, EV_ABS, ABS_HAT0Y, 1);
+@@ -182,7 +248,7 @@ int main()
+             if (d.empty())
+                 usleep(10000);
+         }
+-        row(d.size() == 1 && d[0].key == MenuKey::Down && d[0].state == KeyState::Cancelled && reader.opened() == 1,
++        row(d.size() == 1 && d[0].key == MenuKey::Down && d[0].state == KeyState::Cancelled && reader.opened() == 3,
+             "unplugged with the key down (udev's remove event): the key is cancelled and the pad closed");
+         umockdev_testbed_remove_device(bed.tb, plugged.c_str());
+     }
+@@ -198,7 +264,7 @@ int main()
+         inFront = getuid();
+         now += 10000000;
+         watch.seatsChanged(now);
+-        row(away == 0 && said && reader.opened() == 1,
++        row(away == 0 && said && reader.opened() == 3,
+             "another person's session in front on seat0 (stand-in): the pad is released and it is said; this session in front again: the pad is listed and opened again");
+         send(pad, EV_KEY, BTN_START, 1);
+         send(pad, EV_ABS, ABS_HAT0Y, -1);
+@@ -207,6 +273,103 @@ int main()
+         watch.poll(now);
+         auto e = reader.poll(now);
+         row(e.size() == 1 && e[0].key == MenuKey::Up && e[0].state == KeyState::Pressed, "and it works the up key again");
++        send(pad, EV_ABS, ABS_HAT0Y, 0);
++        send(pad, EV_KEY, BTN_START, 0);
++        send(pad, EV_SYN, SYN_REPORT, 0);
++        now += 30000000;
++        watch.poll(now);
++        reader.poll(now);
++        now += 30000000;
++        reader.poll(now);
++    }
++    {
++        // Settled point 2: the Bluetooth pad's 60 ms tap and the program's copy 70 ms behind it make one press.
++        std::vector<KeyChange> all;
++        const uint64_t start = now + 1000000000;
++        for (uint64_t ms = 0; ms <= 400; ms += 10) {
++            if (ms == 0) {
++                send(bluetooth, EV_KEY, BTN_START, 1);
++                send(bluetooth, EV_ABS, ABS_HAT0Y, -1);
++                send(bluetooth, EV_SYN, SYN_REPORT, 0);
++            } else if (ms == 60) {
++                send(bluetooth, EV_ABS, ABS_HAT0Y, 0);
++                send(bluetooth, EV_KEY, BTN_START, 0);
++                send(bluetooth, EV_SYN, SYN_REPORT, 0);
++            } else if (ms == 70) {
++                send(copy, EV_KEY, BTN_START, 1);
++                send(copy, EV_ABS, ABS_HAT0Y, -1);
++                send(copy, EV_SYN, SYN_REPORT, 0);
++            } else if (ms == 130) {
++                send(copy, EV_ABS, ABS_HAT0Y, 0);
++                send(copy, EV_KEY, BTN_START, 0);
++                send(copy, EV_SYN, SYN_REPORT, 0);
++            }
++            // The pipes carry no kernel stamps: the reading time is the event's time, as for a node without EVIOCSCLOCKID.
++            watch.poll(start + ms * 1000000);
++            for (auto &c : reader.poll(start + ms * 1000000))
++                all.push_back(c);
++        }
++        size_t copySaid = 0;
++        for (const auto &l : log)
++            copySaid += l.find("/dev/input/event41") != std::string::npos && l.find("taken as its copy") != std::string::npos;
++        row(all.size() == 2 && all[0].key == MenuKey::Up && all[0].state == KeyState::Pressed && all[1].state == KeyState::Released && copySaid == 1,
++            "the Bluetooth pad's tap with the program's copy 70 ms behind: one press and one release, the copy said once and not sent (" + text(all, start) + ")");
++        now = start + 500000000;
++    }
++    {
++        // Settled point 2: the USB pad pressed, then the Bluetooth pad 0.5 s later: both real, nothing called a copy.
++        std::vector<KeyChange> all;
++        const uint64_t start = now + 1000000000;
++        for (uint64_t ms = 0; ms <= 800; ms += 10) {
++            if (ms == 0) {
++                send(pad, EV_KEY, BTN_START, 1);
++                send(pad, EV_ABS, ABS_HAT0Y, -1);
++                send(pad, EV_SYN, SYN_REPORT, 0);
++            } else if (ms == 60) {
++                send(pad, EV_ABS, ABS_HAT0Y, 0);
++                send(pad, EV_KEY, BTN_START, 0);
++                send(pad, EV_SYN, SYN_REPORT, 0);
++            } else if (ms == 500) {
++                send(bluetooth, EV_KEY, BTN_START, 1);
++                send(bluetooth, EV_ABS, ABS_HAT0Y, -1);
++                send(bluetooth, EV_SYN, SYN_REPORT, 0);
++            } else if (ms == 600) {
++                send(bluetooth, EV_ABS, ABS_HAT0Y, 0);
++                send(bluetooth, EV_KEY, BTN_START, 0);
++                send(bluetooth, EV_SYN, SYN_REPORT, 0);
++            }
++            watch.poll(start + ms * 1000000);
++            for (auto &c : reader.poll(start + ms * 1000000))
++                all.push_back(c);
++        }
++        size_t copies = 0;
++        for (const auto &l : log)
++            copies += l.find("taken as its copy") != std::string::npos;
++        row(all.size() == 4 && all[2].state == KeyState::Pressed && copies == 1,
++            "the USB pad pressed, the Bluetooth pad 0.5 s later: two presses, the Bluetooth one not taken for a copy (" + text(all, start) + ")");
++        now = start + 900000000;
++    }
++    {
++        // Settled point 5: no session in front on seat0 (sd_seat_get_active gives ENODATA): said as that, nothing read,
++        // no record; this session in front again: read again.
++        inFront = getuid();
++        const auto opened = reader.opened();
++        const auto kept = problems.size();
++        noSession = true;
++        now += 10000000;
++        watch.seatsChanged(now);
++        const size_t away = reader.opened();
++        bool said = false, other = false;
++        for (const auto &l : log) {
++            said = said || l.find("seat0: no session is active, so its controllers are not read") != std::string::npos;
++            other = other || l.find("seat0: whose session is in front cannot be told") != std::string::npos;
++        }
++        const auto keptAway = problems.size() - kept;
++        noSession = false;
++        now += 10000000;
++        watch.seatsChanged(now);
++        row(away == 0 && said && !other && keptAway == 0 && reader.opened() == opened,
++            "no session in front on seat0 (ENODATA): said as no session, nothing read and nothing on the Problems page; this session in front again: read again");
+     }
+     (void)stick;
+     (void)locked;
+diff --git a/autotests/stereotracking/PoseStateTest.cpp b/autotests/stereotracking/PoseStateTest.cpp
+index 936e7c5..d25d658 100644
+--- a/autotests/stereotracking/PoseStateTest.cpp
++++ b/autotests/stereotracking/PoseStateTest.cpp
+@@ -14,15 +14,17 @@ using namespace KRdp::StereoTracking;
+     } while (false)
+ struct Consumer : StereoPoseConsumer {
+     unsigned registrations = 0, poses = 0, invalidations = 0, revocations = 0;
++    uint64_t uncertainty = 0;
+     bool held = false;
+     bool registerSource(const TrackingSource &) noexcept override
+     {
+         ++registrations;
+         return true;
+     }
+-    void submitPose(const StereoPose &) noexcept override
++    void submitPose(const StereoPose &pose) noexcept override
+     {
+         ++poses;
++        uncertainty = pose.uncertaintyNs;
+         held = true;
+     }
+     void invalidateSource(const TrackingSource &, TrackingReason) noexcept override
+@@ -65,7 +67,7 @@ Message pose(uint64_t seq, uint64_t time, uint32_t sourceEpoch = 1)
+     put(28, 1);
+     return p;
+ }
+-int main()
++static int earlier()
+ {
+     ClockSync clock;
+     for (uint64_t i = 0; i < 8; ++i)
+@@ -133,4 +135,61 @@ int main()
+     zero.tick(100000000);
+     CHECK(zero.state() == TrackingState::Paused && !zeroSink.held);
+     std::puts("PASS bound peer/lease/permission, capture freshness, freeze/lost release, three-sample recovery, source restart/recenter, replay and old epoch");
++    return 0;
++}
++// Row 1301 c2: each group runs on its own, so every group says its verdict.
++static int wifiRoundTrip()
++{
++    {
++        // Row 1301 c2, clock limit: a link whose round trip is 24 ms (time known within about 12 ms). Every pose is
++        // delivered with that uncertainty and the state stays Active: no invalidation, nothing told to the phone.
++        ClockSync wifi;
++        uint64_t t3 = 0;
++        for (uint64_t i = 0; i < 8; ++i) {
++            const uint64_t t0 = 1000000000ULL + i * 250000000ULL;
++            t3 = t0 + 24000000;
++            CHECK(wifi.addExchange(t0, t0 + 12000000, t0 + 12000000, t3));
++        }
++        Consumer wifiSink;
++        PoseState tracked(grant(), 123, 7, 15, 1, wifiSink);
++        bool all = true;
++        for (uint64_t i = 0; i < 30; ++i) {
++            const uint64_t now = t3 + 20000000 + i * 16666667;
++            all = tracked.accept(pose(i + 1, now - 12000000), wifi, now) && all;
++        }
++        if (!all || tracked.state() != TrackingState::Active)
++            std::printf("FAIL a 24 ms round trip: state %u reason %u, %u of 30 poses delivered\n", unsigned(tracked.state()), unsigned(tracked.reason()),
++                        wifiSink.poses);
++        CHECK(all && tracked.state() == TrackingState::Active && wifiSink.poses == 30 && wifiSink.invalidations == 0);
++        CHECK(wifiSink.uncertainty > 12000000 && wifiSink.uncertainty < 12600000);
++        std::printf("PASS a 24 ms round trip: 30 poses delivered, uncertain by %.3f ms at the last, Active throughout, no invalidation\n",
++                    wifiSink.uncertainty / 1e6);
++    }
++    return 0;
++}
++static int beyondBound()
++{
++    {
++        // Beyond the 100 ms bound the time is unavailable, as before.
++        uint64_t t3 = 0;
++        ClockSync far;
++        for (uint64_t i = 0; i < 8; ++i) {
++            const uint64_t t0 = 1000000000ULL + i * 250000000ULL;
++            t3 = t0 + 210000000;
++            CHECK(far.addExchange(t0, t0 + 105000000, t0 + 105000000, t3));
++        }
++        Consumer farSink;
++        PoseState lost(grant(), 123, 7, 15, 1, farSink);
++        CHECK(!lost.accept(pose(1, t3 + 1000000), far, t3 + 2000000));
++        CHECK(lost.state() == TrackingState::Unavailable && lost.reason() == TrackingReason::TimingUnavailable && farSink.poses == 0);
++        std::puts("PASS a time uncertain by 105 ms (beyond the 100 ms late-pose bound): TimingUnavailable, nothing delivered");
++    }
++    return 0;
++}
++int main()
++{
++    const int failed = earlier() + wifiRoundTrip() + beyondBound();
++    if (failed)
++        std::printf("FAIL: %d of 3 groups failed\n", failed);
++    return failed ? 1 : 0;
+ }
+diff --git a/autotests/stereotracking/ProblemRecordsTest.cpp b/autotests/stereotracking/ProblemRecordsTest.cpp
+new file mode 100644
+index 0000000..e0da92f
+--- /dev/null
++++ b/autotests/stereotracking/ProblemRecordsTest.cpp
+@@ -0,0 +1,160 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: BSD-2-Clause
++// Row 1301, continuation 2, settled point 3: the records on the Problems page, one per controller that cannot be read,
++// through the edition's problems engine. With PROBLEMS_ENGINE set to the real sparky-stereo-problems, the same calls run
++// against it in a private home; a stand-in engine shows how a failing call is told.
++#include "ProblemRecords.h"
++#include <cstdio>
++#include <cstdlib>
++#include <fstream>
++#include <sstream>
++#include <sys/stat.h>
++#include <unistd.h>
++using namespace KRdp::StereoTracking;
++
++static int failures = 0;
++static void row(bool ok, const std::string &what)
++{
++    std::printf("%s %s\n", ok ? "PASS" : "FAIL", what.c_str());
++    if (!ok)
++        ++failures;
++}
++static std::string read(const std::string &path)
++{
++    std::ifstream in(path);
++    std::stringstream text;
++    text << in.rdbuf();
++    return text.str();
++}
++
++int main()
++{
++    char dirTemplate[] = "/tmp/problemrecords-XXXXXX";
++    const std::string dir = mkdtemp(dirTemplate);
++    std::vector<std::string> log;
++    const auto logger = [&log](const std::string &line) {
++        log.push_back(line);
++        std::printf("log: %s\n", line.c_str());
++    };
++    {
++        std::set<std::string> keys;
++        const std::string listed =
++            R"([{"scope":"person","file":"/h/a","package":"krdp","key":"menu-keys-controller:0003:045e:028e:usb-1","message":"LOCAL18"},)"
++            R"({"scope":"machine","file":"/m/b","package":"krdp","key":"menu-keys-controller:0003:045e:028e:usb-2"},)"
++            R"({"scope":"person","file":"/h/c","package":"krdp","key":"headset-display"},)"
++            R"({"scope":"person","file":"/h/d","package":"other","key":"menu-keys-controller"},)"
++            R"({"scope":"person","file":"/h/e","unreadable":"bad record"},)"
++            R"({"scope":"person","file":"/h/f","package":"krdp","key":"menu-keys-controller","args":["Pad \"1\""],"details":{"reason":"x"}}])"
++            "\n";
++        const bool ok = ProblemRecords::keysIn(listed, keys);
++        row(ok && keys == std::set<std::string>{"menu-keys-controller:0003:045e:028e:usb-1", "menu-keys-controller"},
++            "the list: only this package's person records of the menu keys' key are taken (" + std::to_string(keys.size()) + ")");
++        std::set<std::string> none;
++        row(!ProblemRecords::keysIn("not json", none) && !ProblemRecords::keysIn("[{\"key\":\"a\"}] trailing", none) && ProblemRecords::keysIn("[]\n", none)
++                && none.empty(),
++            "output that is not such a list is refused; an empty list is a list");
++        row(ProblemRecords::quoted("a \"b\"\\\n\x01") == "\"a \\\"b\\\"\\\\\\u000a\\u0001\"", "a reason is quoted as a JSON string (control bytes as \\u00XX)");
++    }
++    {
++        // A stand-in engine that records its calls and lists two records; one clear fails.
++        const std::string calls = dir + "/calls";
++        const std::string engine = dir + "/engine";
++        FILE *f = std::fopen(engine.c_str(), "w");
++        std::fprintf(f,
++                     "#!/bin/sh\n"
++                     "printf '%%s\\n' \"$*\" >> '%s'\n"
++                     "case \"$1\" in\n"
++                     "list) echo '[{\"scope\":\"person\",\"package\":\"krdp\",\"key\":\"menu-keys-controller:a\"},"
++                     "{\"scope\":\"person\",\"package\":\"krdp\",\"key\":\"menu-keys-controller:b\"}]';;\n"
++                     "clear) [ \"$4\" = 'menu-keys-controller:b' ] && { echo 'no such record' >&2; exit 3; };;\n"
++                     "esac\n"
++                     "exit 0\n",
++                     calls.c_str());
++        std::fclose(f);
++        chmod(engine.c_str(), 0755);
++        {
++            ProblemRecords records(engine, logger, 2000);
++            records.keep("menu-keys-controller:a", "Pad \"A\"", "Permission denied");
++            records.clearOthers({"menu-keys-controller:a"});
++            records.clear("menu-keys-controller:a");
++            records.wait();
++        }
++        const auto text = read(calls);
++        const std::string expected = "keep --person --quiet --severity degraded --details {\"severity\":\"degraded\",\"reason\":\"Permission denied\"} krdp "
++                                     "menu-keys-controller:a LOCAL18 Pad \"A\"\n"
++                                     "list --json krdp\n"
++                                     "clear --person krdp menu-keys-controller:b\n"
++                                     "clear --person krdp menu-keys-controller:a\n";
++        row(text == expected, "keep, clear the others (b, as listed), clear: the engine is called in that order with those words\n" + text);
++        bool told = false;
++        for (const auto &l : log)
++            told = told || (l.find("the problems engine could not") != std::string::npos && l.find("exited with 3: no such record") != std::string::npos);
++        row(told, "a call of the engine that fails is logged with how it failed");
++    }
++    {
++        // The switch found off, or the panel service starting: every record of the menu keys is cleared.
++        const std::string calls = dir + "/calls-off";
++        const std::string engine = dir + "/engine-off";
++        FILE *f = std::fopen(engine.c_str(), "w");
++        std::fprintf(f,
++                     "#!/bin/sh\nprintf '%%s\\n' \"$*\" >> '%s'\n"
++                     "[ \"$1\" = list ] && echo '[{\"scope\":\"person\",\"package\":\"krdp\",\"key\":\"menu-keys-controller:a\"}]'\nexit 0\n",
++                     calls.c_str());
++        std::fclose(f);
++        chmod(engine.c_str(), 0755);
++        {
++            ProblemRecords records(engine, logger, 2000);
++            records.clearOthers({});
++            records.wait();
++        }
++        row(read(calls) == "list --json krdp\nclear --person krdp menu-keys-controller:a\n", "clearing all (switch off, service start): each listed record cleared");
++    }
++    {
++        log.clear();
++        ProblemRecords records(dir + "/no-engine", logger, 2000);
++        records.keep("menu-keys-controller:a", "Pad", "Permission denied");
++        records.wait();
++        row(log.size() == 1 && log[0].find("could not be started") != std::string::npos, "no engine installed: said in the journal (" + (log.empty() ? "" : log[0]) + ")");
++    }
++    if (const char *real = std::getenv("PROBLEMS_ENGINE")) {
++        // The real engine in a private home: keep two records, list them, clear the others, clear one, list again.
++        const std::string home = dir + "/home";
++        mkdir(home.c_str(), 0700);
++        setenv("HOME", home.c_str(), 1);
++        setenv("XDG_STATE_HOME", (home + "/.local/state").c_str(), 1);
++        setenv("XDG_CONFIG_HOME", (home + "/.config").c_str(), 1);
++        setenv("XDG_DATA_HOME", (home + "/.local/share").c_str(), 1);
++        setenv("XDG_RUNTIME_DIR", home.c_str(), 1);
++        log.clear();
++        ProblemRecords records(real, logger, 10000);
++        records.keep("menu-keys-controller:0003:045e:028e:usb-0000:00:14.0-4/input0", "Microsoft X-Box 360 pad", "Permission denied");
++        records.keep("menu-keys-controller:0005:045e:0b13:98:7a:14:00:00:01", "Xbox Wireless Controller", "reading it failed: Input/output error");
++        records.wait();
++        const std::string listOut = dir + "/list1.json";
++        const std::string listCommand = std::string(real) + " list --json krdp > " + listOut;
++        const int listed = std::system(listCommand.c_str());
++        std::set<std::string> keys;
++        const bool parsed = ProblemRecords::keysIn(read(listOut), keys);
++        std::printf("the real engine's list --json:\n%s", read(listOut).c_str());
++        row(listed == 0 && parsed && keys.size() == 2, "the real engine keeps two records, and its list --json is read for both keys");
++        records.clearOthers({"menu-keys-controller:0005:045e:0b13:98:7a:14:00:00:01"});
++        records.wait();
++        const int listedAgain = std::system((std::string(real) + " list --json krdp > " + dir + "/list2.json").c_str());
++        std::set<std::string> left;
++        ProblemRecords::keysIn(read(dir + "/list2.json"), left);
++        row(listedAgain == 0 && left == std::set<std::string>{"menu-keys-controller:0005:045e:0b13:98:7a:14:00:00:01"},
++            "clearing the others leaves the one kept");
++        records.clear("menu-keys-controller:0005:045e:0b13:98:7a:14:00:00:01");
++        records.wait();
++        const int listedLast = std::system((std::string(real) + " list --json krdp > " + dir + "/list3.json").c_str());
++        std::set<std::string> last;
++        ProblemRecords::keysIn(read(dir + "/list3.json"), last);
++        row(listedLast == 0 && last.empty() && log.empty(), "clearing it leaves none; no call failed");
++    } else {
++        std::puts("note: PROBLEMS_ENGINE not set, the real engine's rows were not run");
++    }
++    if (std::system(("rm -rf " + dir).c_str()) != 0)
++        std::puts("note: the stand-ins were not removed");
++    std::printf("%s: %d failing row(s)\n", failures ? "FAIL" : "PASS", failures);
++    return failures ? 1 : 0;
++}
+diff --git a/server/PanelSessionService.cpp b/server/PanelSessionService.cpp
+index cd70b94..2689e93 100644
+--- a/server/PanelSessionService.cpp
++++ b/server/PanelSessionService.cpp
+@@ -5,6 +5,7 @@
+ #include "krdpserversettings.h"
+ #include <RdpConnection.h>
+ #include <QStandardPaths>
++#include <MenuKeyRecords.h>
+ #include <PanelDescriptor.h>
+ #include <Server.h>
+ #include <QCryptographicHash>
+@@ -165,6 +166,8 @@ QVariantMap PanelSessionService::acquireApproved(const QByteArray &descriptor, c
+                     settings->load();
+                     KRdp::StereoTracking::Options options;
+                     options.menuKeys = settings->menuKeysFromController();
++                    if (!options.menuKeys)
++                        KRdp::clearMenuKeyRecords("a phone connected with \"Work the headset's menu from this computer's controller\" off");
+                     if (!connection->configureStereoTracking(grant, options, consumer)) {
+                         controller->reportPanelFailure("tracking", QStringLiteral("The computer could not set up headset tracking."));
+                         connection->close(KRdp::RdpConnection::CloseReason::None);
+diff --git a/server/main.cpp b/server/main.cpp
+index 27ab452..84eb834 100644
+--- a/server/main.cpp
++++ b/server/main.cpp
+@@ -19,6 +19,7 @@
+ 
+ #include "Server.h"
+ #include "PanelSessionService.h"
++#include <MenuKeyRecords.h>
+ #include <QDBusConnection>
+ #include "SessionController.h"
+ #include "../src/HeadsetCalibration_p.h"
+@@ -110,6 +111,9 @@ int main(int argc, char **argv)
+             qWarning() << "Cannot own the panel session service";
+             return 1;
+         }
++        // Row 1301: no head tracking runs before this service serves a phone, so a record of a controller that could not
++        // be read for the headset's menu (left by an earlier run of the service) is about a session that is over.
++        KRdp::clearMenuKeyRecords("the panel service started, and no head tracking runs yet");
+         return application.exec();
+ #endif
+     }
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index c97cc35..0158d0d 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -29,8 +29,14 @@ target_sources(KRdp PRIVATE
+     stereotracking/PoseState.cpp
+     stereotracking/Session.cpp
+     stereotracking/MenuKeys.cpp
++    stereotracking/ControllerTable.cpp
++    stereotracking/DesktopTable.cpp
++    stereotracking/Spawn.cpp
++    stereotracking/ProblemRecords.cpp
+     stereotracking/ControllerReader.cpp
+     stereotracking/Channel.cpp
++    MenuKeyRecords.cpp
++    MenuKeyRecords.h
+     RdpConnection.cpp
+     Server.cpp
+     Server.h
+@@ -112,6 +118,11 @@ add_executable(krdp_headset_osd osd/main.cpp)
+ target_link_libraries(krdp_headset_osd PRIVATE Qt::Gui LayerShellQt::Interface)
+ install(TARGETS krdp_headset_osd DESTINATION ${KDE_INSTALL_LIBEXECDIR})
+ 
++# Row 1301: the desktop's controller table read in a process of its own (see stereotracking/DesktopTable.cpp)
++add_executable(krdp_controller_table controllertable/main.cpp)
++target_link_libraries(krdp_controller_table PRIVATE SDL2::SDL2)
++install(TARGETS krdp_controller_table DESTINATION ${KDE_INSTALL_LIBEXECDIR})
++
+ set_target_properties(KRdp PROPERTIES
+     VERSION ${PROJECT_VERSION}
+     SOVERSION ${PROJECT_VERSION_MAJOR}
+diff --git a/src/MenuKeyRecords.cpp b/src/MenuKeyRecords.cpp
+new file mode 100644
+index 0000000..9637aac
+--- /dev/null
++++ b/src/MenuKeyRecords.cpp
+@@ -0,0 +1,24 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "MenuKeyRecords.h"
++#include "krdp_logging.h"
++#include "stereotracking/ProblemRecords.h"
++
++namespace KRdp
++{
++StereoTracking::ProblemRecords &menuKeyRecords()
++{
++    // The logging category first, so it outlives the records' thread at the process's end.
++    (void)KRDP();
++    static StereoTracking::ProblemRecords records(QStringLiteral("/usr/bin/sparky-stereo-problems").toStdString(), [](const std::string &line) {
++        qCInfo(KRDP).noquote() << QString::fromStdString(line);
++    });
++    return records;
++}
++
++void clearMenuKeyRecords(const char *why)
++{
++    qCInfo(KRDP).noquote() << "STEREO_MENU_KEYS the records of controllers that could not be read for the headset's menu are cleared:" << why;
++    menuKeyRecords().clearOthers({});
++}
++}
+diff --git a/src/MenuKeyRecords.h b/src/MenuKeyRecords.h
+new file mode 100644
+index 0000000..85302c8
+--- /dev/null
++++ b/src/MenuKeyRecords.h
+@@ -0,0 +1,18 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++#include "krdp_export.h"
++
++namespace KRdp
++{
++namespace StereoTracking
++{
++class ProblemRecords;
++}
++// The process's records on the Problems page of controllers that could not be read for the headset's menu
++// (StereoTracking::ProblemRecords through /usr/bin/sparky-stereo-problems, logged to the journal).
++StereoTracking::ProblemRecords &menuKeyRecords();
++// Clears every such record, saying WHY in the journal: the panel service starts, when no session can exist yet, or a
++// phone connects with the switch "Work the headset's menu from this computer's controller" off.
++KRDP_EXPORT void clearMenuKeyRecords(const char *why);
++}
+diff --git a/src/controllertable/main.cpp b/src/controllertable/main.cpp
+new file mode 100644
+index 0000000..face7da
+--- /dev/null
++++ b/src/controllertable/main.cpp
+@@ -0,0 +1,52 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++// Row 1301: the desktop's controller table read in a process of its own (see DesktopTable.cpp).
++// krdp_controller_table GUID
++// prints SDL's mapping for the controller whose SDL GUID (32 hexadecimal digits) is given and exits 0; prints nothing and
++// exits 0 when the table has no entry for it; exits 1 with the reason on stderr when the table cannot be read, 2 on a
++// wrong use. Only the table is read: SDL's HIDAPI drivers (which open hidraw nodes and write to some pads) and libusb are
++// off, SDL installs no signal handlers, and no events are pumped; its Linux joystick driver opens each joystick event node
++// read-only to ask its identity, and closes it (measured, row 1301 continuation 2).
++#include <SDL.h>
++#include <cctype>
++#include <cerrno>
++#include <cstdio>
++#include <cstring>
++
++int main(int argc, char **argv)
++{
++    if (argc != 2 || std::strlen(argv[1]) != 32) {
++        std::fprintf(stderr, "usage: krdp_controller_table GUID (32 hexadecimal digits)\n");
++        return 2;
++    }
++    for (const char *c = argv[1]; *c; ++c) {
++        if (!std::isxdigit(static_cast<unsigned char>(*c))) {
++            std::fprintf(stderr, "usage: krdp_controller_table GUID (32 hexadecimal digits)\n");
++            return 2;
++        }
++    }
++    // Above the environment's own values (SDL_SetHint gives way to an environment variable of the same name).
++    SDL_SetHintWithPriority("SDL_JOYSTICK_HIDAPI", "0", SDL_HINT_OVERRIDE);
++    SDL_SetHintWithPriority("SDL_HIDAPI_LIBUSB", "0", SDL_HINT_OVERRIDE);
++    SDL_SetHintWithPriority("SDL_NO_SIGNAL_HANDLERS", "1", SDL_HINT_OVERRIDE);
++    // The joystick subsystem loads the table: SDL's own entries, then the person's SDL_GAMECONTROLLERCONFIG and
++    // SDL_GAMECONTROLLERCONFIG_FILE, as games read it.
++    if (SDL_InitSubSystem(SDL_INIT_JOYSTICK) != 0) {
++        std::fprintf(stderr, "SDL_InitSubSystem(SDL_INIT_JOYSTICK) failed: %s\n", SDL_GetError());
++        SDL_Quit();
++        return 1;
++    }
++    char *mapping = SDL_GameControllerMappingForGUID(SDL_JoystickGetGUIDFromString(argv[1]));
++    bool written = true;
++    if (mapping) {
++        written = std::printf("%s\n", mapping) > 0 && std::fflush(stdout) == 0;
++        SDL_free(mapping);
++    }
++    SDL_QuitSubSystem(SDL_INIT_JOYSTICK);
++    SDL_Quit();
++    if (!written) {
++        std::fprintf(stderr, "the mapping could not be written: %s\n", std::strerror(errno));
++        return 1;
++    }
++    return 0;
++}
+diff --git a/src/kcm/kcmkrdpserver.cpp b/src/kcm/kcmkrdpserver.cpp
+index 96e67c5..658abd4 100644
+--- a/src/kcm/kcmkrdpserver.cpp
++++ b/src/kcm/kcmkrdpserver.cpp
+@@ -5,6 +5,7 @@
+ #include "kcmkrdpserver.h"
+ #include "krdpkcm_logging.h"
+ #include "krdpserverdata.h"
++#include "restartrule.h"
+ #include "krdpserversettings.h"
+ #include <PipeWireRecord>
+ 
+@@ -164,8 +165,11 @@ bool KRDPServerConfig::userExists(const QString &username)
+ 
+ void KRDPServerConfig::save()
+ {
++    const bool restart = KRdpKcm::restartNeededFor(KRdpKcm::changedItems(*m_serverSettings));
+     KQuickManagedConfigModule::save();
+-    Q_EMIT krdpServerSettingsChanged();
++    if (restart) {
++        Q_EMIT krdpServerSettingsChanged();
++    }
+ }
+ 
+ void KRDPServerConfig::defaults()
+diff --git a/src/kcm/restartrule.h b/src/kcm/restartrule.h
+new file mode 100644
+index 0000000..9b4e40b
+--- /dev/null
++++ b/src/kcm/restartrule.h
+@@ -0,0 +1,28 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++#include <KCoreConfigSkeleton>
++#include <QStringList>
++
++// Row 1301: which saved settings ask for the plain server's restart. The server reads its settings when it starts, so
++// a change asks for its restart; "Work the headset's menu from this computer's controller" (MenuKeysFromController) is
++// read again at every phone's connection, so a change of it alone does not. A save with no settings item changed (the
++// password, kept in the wallet) asks for it as before.
++namespace KRdpKcm
++{
++inline QStringList changedItems(const KCoreConfigSkeleton &settings)
++{
++    QStringList changed;
++    const auto items = settings.items();
++    for (const auto *item : items) {
++        if (item->isSaveNeeded()) {
++            changed << item->name();
++        }
++    }
++    return changed;
++}
++inline bool restartNeededFor(const QStringList &changed)
++{
++    return !(changed.size() == 1 && changed.constFirst() == QLatin1String("MenuKeysFromController"));
++}
++}
+diff --git a/src/stereotracking/Channel.cpp b/src/stereotracking/Channel.cpp
+index d34c3c0..2efa494 100644
+--- a/src/stereotracking/Channel.cpp
++++ b/src/stereotracking/Channel.cpp
+@@ -2,10 +2,9 @@
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #include "Channel.h"
+ #include "MenuKeyDispatch.h"
++#include "MenuKeyRecords.h"
++#include "ProblemRecords.h"
+ #include "krdp_logging.h"
+-#include <QJsonDocument>
+-#include <QJsonObject>
+-#include <QProcess>
+ #include <freerdp/channels/wtsvc.h>
+ #include <time.h>
+ #include <winpr/wtsapi.h>
+@@ -56,24 +55,22 @@ void Channel::readControllers(uint64_t now)
+             qCInfo(KRDP).noquote() << QString::fromStdString(line);
+         };
+         // A controller that cannot be read is told to the person through the edition's problems engine (LOCAL17 and
+-        // LOCAL18 of debian/catch-capability-lang), with the reason in the details; when every controller found can be
+-        // read again (or the one that could not left), the record is cleared.
++        // LOCAL18 of debian/catch-capability-lang), one record per controller with the reason in the details, cleared when
++        // that controller is read or leaves; the records of an earlier session are cleared once the controllers present
++        // are listed (see ProblemRecords).
++        auto &records = menuKeyRecords();
+         ControllerReader::Problems problems;
+-        problems.cannotRead = [](const std::string &name, const std::string &why) {
+-            const auto details = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("severity"), QStringLiteral("degraded")},
+-                                                                             {QStringLiteral("reason"), QString::fromStdString(why)}})
+-                                                       .toJson(QJsonDocument::Compact));
+-            QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
+-                                    {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--severity"),
+-                                     QStringLiteral("degraded"), QStringLiteral("--details"), details, QStringLiteral("krdp"),
+-                                     QStringLiteral("menu-keys-controller"), QStringLiteral("LOCAL18"), QString::fromStdString(name)});
++        problems.keep = [&records](const std::string &key, const std::string &name, const std::string &why) {
++            records.keep(key, name, why);
+         };
+-        problems.readable = [] {
+-            QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
+-                                    {QStringLiteral("clear"), QStringLiteral("--person"), QStringLiteral("krdp"), QStringLiteral("menu-keys-controller")});
++        problems.clear = [&records](const std::string &key) {
++            records.clear(key);
++        };
++        problems.clearOthers = [&records](const std::set<std::string> &kept) {
++            records.clearOthers(kept);
+         };
+         qCInfo(KRDP) << "STEREO_MENU_KEYS chosen: the computer's controllers work the phone's menu";
+-        m_controllers = std::make_unique<ControllerReader>(log, ControllerReader::openEventNode, std::move(problems));
++        m_controllers = std::make_unique<ControllerReader>(log, ControllerReader::openEventNode, std::move(problems), desktopTable);
+         m_watch = std::make_unique<ControllerWatch>(*m_controllers, log, now);
+     }
+     m_watch->poll(now);
+@@ -95,6 +92,7 @@ void Channel::releaseControllers()
+     if (!m_controllers)
+         return;
+     m_watch.reset();
++    m_controllers->ended();
+     m_controllers.reset();
+     qCInfo(KRDP) << "STEREO_MENU_KEYS controllers released";
+ }
+@@ -160,6 +158,23 @@ void Channel::poll(uint64_t now, bool recenter)
+                         " in System Settings, Remote Desktop; no controller is read";
+     }
+     m_session->tick(now);
++    if (const auto delivered = m_session->lastDelivered(); delivered && delivered->timeNs != m_notedCapture) {
++        m_notedCapture = delivered->timeNs;
++        switch (m_uncertainty.observe(delivered->uncertaintyNs)) {
++        case UncertaintyNote::Said::Above:
++            qCInfo(KRDP).noquote() << QStringLiteral(
++                                          "STEREO_CLOCK the phone's pose times are known within %1 ms on this link, more than 10 ms: the poses go on with that "
++                                          "uncertainty (said once for this session)")
++                                          .arg(delivered->uncertaintyNs / 1e6, 0, 'f', 1);
++            break;
++        case UncertaintyNote::Said::Under:
++            qCInfo(KRDP).noquote() << QStringLiteral("STEREO_CLOCK the phone's pose times are known within %1 ms again, 10 ms or less")
++                                          .arg(delivered->uncertaintyNs / 1e6, 0, 'f', 1);
++            break;
++        case UncertaintyNote::Said::Nothing:
++            break;
++        }
++    }
+     if (m_session->state() != m_loggedState || m_session->reason() != m_loggedReason) {
+         m_loggedState = m_session->state();
+         m_loggedReason = m_session->reason();
+diff --git a/src/stereotracking/Channel.h b/src/stereotracking/Channel.h
+index eb6e1d0..e77d8b0 100644
+--- a/src/stereotracking/Channel.h
++++ b/src/stereotracking/Channel.h
+@@ -37,5 +37,8 @@ private:
+     bool m_declinedSaid = false;
+     TrackingState m_loggedState = TrackingState::Pending;
+     TrackingReason m_loggedReason = TrackingReason::None;
++    // The clock's uncertainty above 10 ms said once for the session, and once when it is back (row 1301 c2).
++    UncertaintyNote m_uncertainty;
++    uint64_t m_notedCapture = 0;
+ };
+ }
+diff --git a/src/stereotracking/ClockSync.cpp b/src/stereotracking/ClockSync.cpp
+index 2a46f1e..57bae33 100644
+--- a/src/stereotracking/ClockSync.cpp
++++ b/src/stereotracking/ClockSync.cpp
+@@ -46,13 +46,31 @@ std::optional<CaptureTime> ClockSync::map(uint64_t phoneTime, uint64_t nowPc) co
+         return {};
+     // Engineering drift allowance between exchanges: 1000 ppm, not a measured device bound.
+     const auto uncertainty = best->uncertainty + (nowPc - best->pcTime) / 1000;
+-    if (uncertainty > 10000000)
++    // The link's own round trip is not a gate: a Wi-Fi link with 18 to 24 ms round trips (half of it is the uncertainty)
++    // gave "TimingUnavailable" every few seconds at a 10 ms limit (Daniel's first try, 19 Dec 2026). The time goes out
++    // with what is known of it; only beyond the late-pose bound is it unavailable.
++    if (uncertainty > MaxUncertaintyNs)
+         return {};
+     const long double capture = static_cast<long double>(phoneTime) - best->offset;
+     if (capture < 0 || capture > limit)
+         return {};
+     return CaptureTime{uint64_t(std::llround(capture)), uncertainty};
+ }
++UncertaintyNote::Said UncertaintyNote::observe(uint64_t uncertaintyNs)
++{
++    const bool above = uncertaintyNs > NotedUncertaintyNs;
++    const bool was = m_above;
++    m_above = above;
++    if (above && !was && !m_aboveSaid) {
++        m_aboveSaid = true;
++        return Said::Above;
++    }
++    if (!above && was && m_aboveSaid && !m_underSaid) {
++        m_underSaid = true;
++        return Said::Under;
++    }
++    return Said::Nothing;
++}
+ void ClockSync::reset()
+ {
+     m_window.clear();
+diff --git a/src/stereotracking/ClockSync.h b/src/stereotracking/ClockSync.h
+index ab8916a..7caeeef 100644
+--- a/src/stereotracking/ClockSync.h
++++ b/src/stereotracking/ClockSync.h
+@@ -10,6 +10,26 @@ struct CaptureTime {
+     uint64_t timeNs;
+     uint64_t uncertaintyNs;
+ };
++// A pose's time is delivered with its uncertainty (StereoPose.uncertaintyNs) up to the bound PoseState::accept uses for
++// a late pose; above it, or with no valid estimate, the time is unavailable (row 1301, continuation 2, clock limit).
++constexpr uint64_t MaxUncertaintyNs = 100000000;
++// Not a gate: above this the journal says once per session that the link's timing is loose, and once when it is back.
++constexpr uint64_t NotedUncertaintyNs = 10000000;
++class UncertaintyNote
++{
++public:
++    enum class Said {
++        Nothing,
++        Above, // the first delivered pose of the session uncertain by more than NotedUncertaintyNs
++        Under, // the first one back within it after that
++    };
++    Said observe(uint64_t uncertaintyNs);
++
++private:
++    bool m_above = false;
++    bool m_aboveSaid = false;
++    bool m_underSaid = false;
++};
+ class ClockSync
+ {
+ public:
+diff --git a/src/stereotracking/ControllerReader.cpp b/src/stereotracking/ControllerReader.cpp
+index 993a43a..c198541 100644
+--- a/src/stereotracking/ControllerReader.cpp
++++ b/src/stereotracking/ControllerReader.cpp
+@@ -1,11 +1,13 @@
+ // SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #include "ControllerReader.h"
++#include "ProblemRecords.h"
+ #include <algorithm>
+ #include <array>
+ #include <cerrno>
+ #include <climits>
+ #include <cstdlib>
++#include <cstdio>
+ #include <cstring>
+ #include <ctime>
+ #include <fcntl.h>
+@@ -22,15 +24,17 @@ namespace KRdp::StereoTracking
+ {
+ namespace
+ {
+-bool madeByProgram(const std::string &syspath)
++std::string hex4(unsigned value)
+ {
+-    return syspath.rfind("/sys/devices/virtual/", 0) == 0;
++    char text[8];
++    std::snprintf(text, sizeof(text), "%04x", value & 0xffff);
++    return text;
+ }
+ std::string describe(const Controller &c)
+ {
+     std::string text = "\"" + c.name + "\" (" + c.devnode;
+     if (madeByProgram(c.syspath))
+-        text += ", a virtual controller";
++        text += ", made by a program: an input device with no parent, as uinput makes them";
+     return text + ")";
+ }
+ const char *keyName(MenuKey key)
+@@ -42,36 +46,62 @@ bool test(const unsigned long *bits, unsigned bit)
+     constexpr unsigned word = sizeof(unsigned long) * CHAR_BIT;
+     return (bits[bit / word] >> (bit % word)) & 1UL;
+ }
+-// EVIOCGKEY and EVIOCGABS (Documentation/input/input-programming.rst, "EVIOCG*").
+-bool readState(int fd, bool hat, PadState &state, AxisRange *range, std::string &why)
++// EVIOCGKEY and EVIOCGABS (Documentation/input/input-programming.rst, "EVIOCG*"): the keys down and the values of AXES.
++bool readState(int fd, const std::vector<uint16_t> &axes, PadState &state, std::map<uint16_t, input_absinfo> *infos, std::string &why)
+ {
+     std::array<unsigned long, KEY_MAX / (sizeof(unsigned long) * CHAR_BIT) + 1> keys{};
+     if (ioctl(fd, EVIOCGKEY(sizeof(keys)), keys.data()) < 0) {
+         why = std::string("its keys could not be read (EVIOCGKEY): ") + std::strerror(errno);
+         return false;
+     }
+-    state.start = test(keys.data(), BTN_START);
+-    state.padUp = test(keys.data(), BTN_DPAD_UP);
+-    state.padDown = test(keys.data(), BTN_DPAD_DOWN);
+-    state.hatY = 0;
+-    if (hat) {
++    state.keys.clear();
++    for (unsigned code = 0; code <= KEY_MAX; ++code) {
++        if (test(keys.data(), code))
++            state.keys.insert(uint16_t(code));
++    }
++    state.axes.clear();
++    for (const auto code : axes) {
+         input_absinfo info{};
+-        if (ioctl(fd, EVIOCGABS(ABS_HAT0Y), &info) < 0) {
+-            why = std::string("its pad axis could not be read (EVIOCGABS): ") + std::strerror(errno);
++        if (ioctl(fd, EVIOCGABS(code), &info) < 0) {
++            why = "its axis " + axisName(code) + " could not be read (EVIOCGABS): " + std::strerror(errno);
+             return false;
+         }
+-        state.hatY = info.value;
+-        if (range)
+-            *range = {info.minimum, info.maximum};
++        state.axes[code] = info.value;
++        if (infos)
++            (*infos)[code] = info;
+     }
+     return true;
+ }
+ }
+ 
+-ControllerReader::ControllerReader(Log log, Open open, Problems problems)
++bool madeByProgram(const std::string &syspath)
++{
++    return syspath.rfind("/sys/devices/virtual/input/", 0) == 0;
++}
++
++std::string recordKey(const Controller &controller)
++{
++    std::string where = controller.uniq;
++    if (where.empty())
++        where = controller.phys;
++    if (where.empty())
++        where = controller.devnode.substr(controller.devnode.rfind('/') + 1);
++    std::string key = std::string(ProblemRecords::Key) + ":" + hex4(controller.identity.bus) + ":" + hex4(controller.identity.vendor) + ":"
++        + hex4(controller.identity.product) + ":" + where;
++    for (auto &c : key) {
++        if (static_cast<unsigned char>(c) < 0x20 || c == 0x7f)
++            c = '?';
++    }
++    if (key.size() > 200)
++        key.resize(200);
++    return key;
++}
++
++ControllerReader::ControllerReader(Log log, Open open, Problems problems, Table table)
+     : m_log(std::move(log))
+     , m_open(std::move(open))
+     , m_problems(std::move(problems))
++    , m_table(std::move(table))
+ {
+ }
+ 
+@@ -108,7 +138,11 @@ std::optional<OpenedController> ControllerReader::openEventNode(const Controller
+         why = std::strerror(errno);
+         return {};
+     }
+-    const bool hat = hasBit(controller.absBits, ABS_HAT0Y);
++    std::vector<uint16_t> axes;
++    for (unsigned code = 0; code < ABS_MT_SLOT; ++code) {
++        if (hasBit(controller.absBits, code))
++            axes.push_back(uint16_t(code));
++    }
+     OpenedController opened;
+     opened.fd = fd;
+     // The events' stamps on the clock the worker reads (Channel::now()), so a key's change carries the kernel's time
+@@ -118,13 +152,12 @@ std::optional<OpenedController> ControllerReader::openEventNode(const Controller
+         opened.stamped = true;
+     else
+         opened.clockNote = std::string("its events' clock could not be set (EVIOCSCLOCKID): ") + std::strerror(errno);
+-    if (!readState(fd, hat, opened.state, &opened.hat, why)) {
++    if (!readState(fd, axes, opened.state, &opened.axes, why)) {
+         ::close(fd);
+         return {};
+     }
+-    opened.query = [fd, hat](PadState &state) {
+-        std::string ignored;
+-        return readState(fd, hat, state, nullptr, ignored);
++    opened.query = [fd, axes](PadState &state, std::string &why) {
++        return readState(fd, axes, state, nullptr, why);
+     };
+     return opened;
+ }
+@@ -140,58 +173,107 @@ void ControllerReader::cannotRead(const Controller &controller, const std::strin
+     logOnce(controller.syspath,
+             "STEREO_MENU_KEYS controller " + describe(controller) + " cannot be read for the phone's menu: " + why
+                 + "; the phone's own buttons and its own controller still open the menu");
+-    if (m_unreadable.emplace(controller.syspath, controller.name).second) {
+-        m_readableSaid = false;
+-        if (m_problems.cannotRead)
+-            m_problems.cannotRead(controller.name, why);
++    const auto key = recordKey(controller);
++    m_unreadable[controller.syspath] = {key, controller.name};
++    const auto kept = m_kept.find(key);
++    if (kept != m_kept.end() && kept->second == why)
++        return;
++    m_kept[key] = why;
++    if (m_problems.keep)
++        m_problems.keep(key, controller.name, why);
++}
++
++void ControllerReader::settled(const std::string &syspath)
++{
++    const auto it = m_unreadable.find(syspath);
++    if (it == m_unreadable.end())
++        return;
++    const std::string key = it->second.key;
++    m_unreadable.erase(it);
++    for (const auto &[other, unreadable] : m_unreadable) {
++        if (unreadable.key == key)
++            return;
+     }
++    if (m_kept.erase(key) && m_problems.clear)
++        m_problems.clear(key);
+ }
+ 
+ void ControllerReader::found(const Controller &controller, uint64_t)
+ {
+     if (m_opened.count(controller.syspath))
+         return;
++    m_waiting.erase(controller.syspath);
++    if (const auto seat = m_seats.find(controller.seat); seat != m_seats.end() && seat->second.first != SeatState::Ours) {
++        switch (seat->second.first) {
++        case SeatState::Others:
++            logOnce(controller.syspath,
++                    "STEREO_MENU_KEYS controller " + describe(controller) + " is not read now: another person's session is in front on " + controller.seat
++                        + "; it is read when this session is in front again");
++            break;
++        case SeatState::NoSession:
++            logOnce(controller.syspath,
++                    "STEREO_MENU_KEYS controller " + describe(controller) + " is not read now: no session is active on " + controller.seat
++                        + "; it is read when this session is in front again");
++            break;
++        default:
++            cannotRead(controller, "whose session is in front on " + controller.seat + " cannot be told: " + seat->second.second);
++            break;
++        }
++        return;
++    }
++    const auto answer = m_table ? m_table(controller.identity) : TableAnswer{};
++    if (answer.kind == TableAnswer::Kind::Pending) {
++        m_waiting[controller.syspath] = controller;
++        return;
++    }
++    if (answer.kind == TableAnswer::Kind::Failed) {
++        cannotRead(controller, "the desktop's controller table could not be read: " + answer.why);
++        return;
++    }
++    const bool known = answer.kind == TableAnswer::Kind::Known;
+     const bool start = hasBit(controller.keyBits, BTN_START);
+     const bool pad = hasBit(controller.keyBits, BTN_DPAD_UP) && hasBit(controller.keyBits, BTN_DPAD_DOWN);
+     const bool hat = hasBit(controller.absBits, ABS_HAT0Y);
+-    if (!start || (!pad && !hat)) {
++    if (!known && (!start || (!pad && !hat))) {
+         logOnce(controller.syspath,
+-                "STEREO_MENU_KEYS controller " + describe(controller) + " is not read for the phone's menu: it has no "
++                "STEREO_MENU_KEYS controller " + describe(controller) + " is not read for the phone's menu: the desktop's controller table does not know it, and it has no "
+                     + (start ? "up and down on a pad" : "Menu (Start) button"));
+         return;
+     }
+-    if (const auto seat = m_seats.find(controller.seat); seat != m_seats.end() && seat->second.first != SeatState::Ours) {
+-        if (seat->second.first == SeatState::Others)
+-            logOnce(controller.syspath,
+-                    "STEREO_MENU_KEYS controller " + describe(controller) + " is not read now: another person's session is in front on "
+-                        + controller.seat + "; it is read when this session is in front again");
+-        else
+-            cannotRead(controller, "whose session is in front on " + controller.seat + " cannot be told: " + seat->second.second);
+-        return;
+-    }
+     std::string why;
+     auto io = m_open(controller, why);
+     if (!io) {
+         cannotRead(controller, why);
+         return;
+     }
++    Layout layout;
++    std::string said;
++    if (known) {
++        const auto fromTable = layoutFromMapping(answer.mapping, controller.keyBits, io->axes, why, said);
++        if (!fromTable) {
++            ::close(io->fd);
++            logOnce(controller.syspath, "STEREO_MENU_KEYS controller " + describe(controller) + " is not read for the phone's menu: " + why);
++            return;
++        }
++        layout = *fromTable;
++    } else {
++        layout = kernelCodes(pad, hat);
++        said = std::string("the desktop's controller table does not know it, so Menu is the kernel's Start key (BTN_START), held with ")
++            + (pad ? (hat ? "the pad keys (BTN_DPAD_UP, BTN_DPAD_DOWN) or the hat axis (ABS_HAT0Y)" : "the pad keys (BTN_DPAD_UP, BTN_DPAD_DOWN)")
++                   : "the hat axis (ABS_HAT0Y)");
++    }
++    AxisRanges ranges;
++    for (const auto &[code, info] : io->axes)
++        ranges[code] = {info.minimum, info.maximum};
+     const bool stamped = io->stamped;
+     const std::string clockNote = io->clockNote;
+-    m_keys.add(controller.syspath, io->hat, io->state, madeByProgram(controller.syspath));
++    m_keys.add(controller.syspath, layout, ranges, io->state, madeByProgram(controller.syspath));
+     m_opened.emplace(controller.syspath, Opened{controller, std::move(*io), {}});
+     m_logged.erase(controller.syspath);
+-    m_unreadable.erase(controller.syspath);
+-    m_log("STEREO_MENU_KEYS reading controller " + describe(controller)
+-          + " for the phone's menu: Menu is the kernel's Start key (BTN_START), held with "
+-          + (pad ? (hat ? "the pad keys (BTN_DPAD_UP, BTN_DPAD_DOWN) or the hat axis (ABS_HAT0Y)" : "the pad keys (BTN_DPAD_UP, BTN_DPAD_DOWN)")
+-                 : "the hat axis (ABS_HAT0Y)")
++    settled(controller.syspath);
++    m_log("STEREO_MENU_KEYS reading controller " + describe(controller) + " for the phone's menu: " + said
+           + "; it is not grabbed, so the game still gets every button; key times are "
+           + (stamped ? std::string("the kernel's") : "this computer's reading times (" + clockNote + ")"));
+-    if (m_unreadable.empty() && !m_readableSaid) {
+-        m_readableSaid = true;
+-        if (m_problems.readable)
+-            m_problems.readable();
+-    }
+ }
+ 
+ void ControllerReader::close(const std::string &syspath, const std::string &why, uint64_t now)
+@@ -208,14 +290,10 @@ void ControllerReader::close(const std::string &syspath, const std::string &why,
+ void ControllerReader::lost(const std::string &syspath, uint64_t now)
+ {
+     m_logged.erase(syspath);
+-    const bool wasUnreadable = m_unreadable.erase(syspath) > 0;
++    m_waiting.erase(syspath);
++    // The controller that could not be read left: its record goes.
++    settled(syspath);
+     close(syspath, "removed", now);
+-    // The controller that could not be read left: nothing is left to tell about it.
+-    if (wasUnreadable && m_unreadable.empty() && !m_readableSaid) {
+-        m_readableSaid = true;
+-        if (m_problems.readable)
+-            m_problems.readable();
+-    }
+ }
+ 
+ void ControllerReader::seat(const std::string &seat, SeatState state, const std::string &why, uint64_t now)
+@@ -233,6 +311,8 @@ void ControllerReader::seat(const std::string &seat, SeatState state, const std:
+     for (const auto &controller : gone) {
+         if (state == SeatState::Others) {
+             close(controller.syspath, "another person's session is in front on " + seat + "; it is read again when this session is in front", now);
++        } else if (state == SeatState::NoSession) {
++            close(controller.syspath, "no session is active on " + seat + "; it is read again when this session is in front", now);
+         } else {
+             const std::string reason = "whose session is in front on " + seat + " cannot be told: " + why;
+             close(controller.syspath, reason, now);
+@@ -243,35 +323,61 @@ void ControllerReader::seat(const std::string &seat, SeatState state, const std:
+ 
+ void ControllerReader::listed()
+ {
+-    if (m_unreadable.empty() && !m_readableSaid) {
+-        m_readableSaid = true;
+-        if (m_problems.readable)
+-            m_problems.readable();
++    if (!m_problems.clearOthers)
++        return;
++    std::set<std::string> kept;
++    for (const auto &[key, why] : m_kept)
++        kept.insert(key);
++    m_problems.clearOthers(kept);
++}
++
++void ControllerReader::ended()
++{
++    std::vector<std::string> gone;
++    for (const auto &[syspath, unreadable] : m_unreadable) {
++        const bool present = m_problems.present ? m_problems.present(syspath) : ::access(syspath.c_str(), F_OK) == 0;
++        if (!present)
++            gone.push_back(syspath);
+     }
++    for (const auto &syspath : gone)
++        settled(syspath);
+ }
+ 
+ std::vector<KeyChange> ControllerReader::poll(uint64_t now)
+ {
++    if (!m_waiting.empty()) {
++        const auto waiting = std::move(m_waiting);
++        m_waiting.clear();
++        for (const auto &[syspath, controller] : waiting)
++            found(controller, now);
++    }
+     struct Frame {
+         std::string device;
+         std::vector<input_event> events;
+         uint64_t time;
+         size_t order;
+     };
++    struct Gone {
++        std::string syspath;
++        std::string why;
++        bool told; // a failure the person is told of; otherwise the controller is gone
++    };
+     std::vector<Frame> frames;
+-    std::vector<std::pair<std::string, std::string>> gone;
++    std::vector<Gone> gone;
+     for (auto &[syspath, opened] : m_opened) {
+         std::array<input_event, 64> buffer;
+         // Bounded: a controller that floods cannot hold the worker.
+         for (unsigned turn = 0; turn < 16; ++turn) {
+             const ssize_t n = ::read(opened.io.fd, buffer.data(), sizeof(buffer));
+             if (n < 0) {
+-                if (errno != EAGAIN && errno != EINTR)
+-                    gone.emplace_back(syspath, errno == ENODEV ? std::string("it is gone") : std::string("reading failed: ") + std::strerror(errno));
++                if (errno == ENODEV)
++                    gone.push_back({syspath, "it is gone", false});
++                else if (errno != EAGAIN && errno != EINTR)
++                    gone.push_back({syspath, std::string("reading it failed: ") + std::strerror(errno), true});
+                 break;
+             }
+             if (n % sizeof(input_event)) {
+-                gone.emplace_back(syspath, "reading failed: a partial event");
++                gone.push_back({syspath, "reading it failed: the kernel gave part of an event (" + std::to_string(n) + " bytes)", true});
+                 break;
+             }
+             for (size_t i = 0; i < size_t(n) / sizeof(input_event); ++i) {
+@@ -292,28 +398,46 @@ std::vector<KeyChange> ControllerReader::poll(uint64_t now)
+     std::stable_sort(frames.begin(), frames.end(), [](const Frame &a, const Frame &b) {
+         return a.time < b.time;
+     });
++    std::set<std::string> resyncFailed;
+     for (const auto &frame : frames) {
++        if (resyncFailed.count(frame.device))
++            continue;
+         const auto it = m_opened.find(frame.device);
+         for (const auto &event : frame.events) {
+             if (!m_keys.event(frame.device, event, frame.time))
+                 continue;
+             PadState state;
+-            if (it != m_opened.end() && it->second.io.query && it->second.io.query(state))
++            std::string why = "it cannot be asked";
++            if (it != m_opened.end() && it->second.io.query && it->second.io.query(state, why)) {
+                 m_keys.resync(frame.device, state, now);
+-            else
+-                gone.emplace_back(frame.device, "its state could not be read again after the kernel dropped events");
++            } else {
++                gone.push_back({frame.device, "its state could not be read again after the kernel dropped events: " + why, true});
++                resyncFailed.insert(frame.device);
++                break;
++            }
+         }
+     }
+     for (const auto &copy : m_keys.takeCopies()) {
++        // Said once per controller for the session; every copy is still not sent.
++        if (!m_copiesSaid.insert(copy.device).second)
++            continue;
+         const auto nameOf = [this](const std::string &syspath) {
+             const auto it = m_opened.find(syspath);
+             return it != m_opened.end() ? describe(it->second.controller) : syspath;
+         };
+         m_log("STEREO_MENU_KEYS controller " + nameOf(copy.device) + " pressed " + keyName(copy.key) + " " + std::to_string(copy.lagNs / 1000000)
+-              + " ms after " + nameOf(copy.of) + " did: taken as its copy (a program shows that controller again), not sent");
++              + " ms after " + nameOf(copy.of)
++              + " did: taken as its copy (a program shows that controller again), not sent; its later copies are not said again");
++    }
++    for (const auto &g : gone) {
++        const auto it = m_opened.find(g.syspath);
++        if (it == m_opened.end())
++            continue;
++        const Controller controller = it->second.controller;
++        close(g.syspath, g.why, now);
++        if (g.told)
++            cannotRead(controller, g.why);
+     }
+-    for (const auto &[syspath, why] : gone)
+-        close(syspath, why, now);
+     m_keys.settle(now);
+     return m_keys.take();
+ }
+@@ -362,7 +486,9 @@ std::optional<Controller> controllerOf(sd_device *device)
+         return {};
+     if (sd_device_get_syspath(device, &syspath) < 0 || sd_device_get_devname(device, &devname) < 0)
+         return {};
+-    Controller controller{syspath, devname, {}, {}, {}};
++    Controller controller;
++    controller.syspath = syspath;
++    controller.devnode = devname;
+     const char *seat = nullptr;
+     if (sd_device_get_property_value(device, "ID_SEAT", &seat) >= 0 && seat && *seat)
+         controller.seat = seat;
+@@ -375,7 +501,24 @@ std::optional<Controller> controllerOf(sd_device *device)
+             controller.keyBits = value;
+         if (sd_device_get_sysattr_value(parent, "capabilities/abs", &value) >= 0)
+             controller.absBits = value;
++        if (sd_device_get_sysattr_value(parent, "uniq", &value) >= 0)
++            controller.uniq = value;
++        if (sd_device_get_sysattr_value(parent, "phys", &value) >= 0)
++            controller.phys = value;
++        // struct input_id as the input core prints it (drivers/input/input.c, INPUT_DEV_ID_ATTR: "%04x").
++        const auto id = [parent](const char *attribute) -> uint16_t {
++            const char *text = nullptr;
++            if (sd_device_get_sysattr_value(parent, attribute, &text) < 0 || !text)
++                return 0;
++            return uint16_t(std::strtoul(text, nullptr, 16));
++        };
++        controller.identity.bus = id("id/bustype");
++        controller.identity.vendor = id("id/vendor");
++        controller.identity.product = id("id/product");
++        controller.identity.version = id("id/version");
+     }
++    controller.identity.name = controller.name;
++    controller.identity.key2c0 = ControllerReader::hasBit(controller.keyBits, 0x2c0);
+     return controller;
+ }
+ }
+@@ -389,7 +532,7 @@ void ControllerWatch::Private::refresh(const std::string &seat, bool relist)
+     if (r >= 0) {
+         state = uid == getuid() ? SeatState::Ours : SeatState::Others;
+     } else if (r == -ENODATA) {
+-        state = SeatState::Others;
++        state = SeatState::NoSession;
+         why = "no session is active";
+     } else {
+         why = std::string("sd_seat_get_active: ") + std::strerror(-r);
+@@ -401,9 +544,10 @@ void ControllerWatch::Private::refresh(const std::string &seat, bool relist)
+     seats[seat] = state;
+     if (it != seats.end() || state != SeatState::Ours)
+         log("STEREO_MENU_KEYS on " + seat + ": "
+-            + (state == SeatState::Ours ? std::string("this session is in front, so its controllers are read")
+-                                        : state == SeatState::Others ? "another person's session is in front, so its controllers are not read"
+-                                                                     : "whose session is in front cannot be told (" + why + "), so its controllers are not read"));
++            + (state == SeatState::Ours            ? std::string("this session is in front, so its controllers are read")
++                   : state == SeatState::Others    ? "another person's session is in front, so its controllers are not read"
++                   : state == SeatState::NoSession ? "no session is active, so its controllers are not read"
++                                                   : "whose session is in front cannot be told (" + why + "), so its controllers are not read"));
+     reader.seat(seat, state, why, now);
+     if (relist && state == SeatState::Ours && !wasOurs)
+         list();
+diff --git a/src/stereotracking/ControllerReader.h b/src/stereotracking/ControllerReader.h
+index 18daf21..967c945 100644
+--- a/src/stereotracking/ControllerReader.h
++++ b/src/stereotracking/ControllerReader.h
+@@ -1,6 +1,7 @@
+ // SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #pragma once
++#include "ControllerTable.h"
+ #include "MenuKeys.h"
+ #include <functional>
+ #include <memory>
+@@ -17,15 +18,30 @@ struct Controller {
+     std::string keyBits; // the input device's capabilities/key (hexadecimal words, most significant first)
+     std::string absBits; // its capabilities/abs
+     std::string seat = "seat0"; // udev's ID_SEAT (seat0 when unset, as logind counts it)
++    Identity identity; // the input device's id/bustype, id/vendor, id/product, id/version and name
++    std::string uniq; // its uniq attribute (a Bluetooth pad's address), often empty
++    std::string phys; // its phys attribute (where it is connected), empty for a program's device
+ };
+ 
+-// An opened controller: the descriptor its events are read from, and its state at that moment.
++// Where a controller sits, read at the kernel's source: a device made through uinput has no parent device, so the
++// driver core puts it under /sys/devices/virtual/input (drivers/input/misc/uinput.c sets no parent; drivers/base/core.c,
++// get_device_parent: "If we have no parent, we live in "virtual""). A pad that comes through uhid (Bluetooth, by BlueZ's
++// default UserspaceHID=true) has the uhid misc device as its parent (drivers/hid/uhid.c: hid->dev.parent =
++// uhid_misc.this_device), so it sits under /sys/devices/virtual/misc/uhid/...: it is a real pad.
++bool madeByProgram(const std::string &syspath);
++
++// The key of a controller's record on the Problems page: ProblemRecords::Key, a colon, then its bus, vendor and product
++// (four hexadecimal digits each) and its uniq, or its phys, or its event node's name, so two pads of the same model are
++// two records. Control bytes become '?', and the key is cut at the engine's 200 bytes.
++std::string recordKey(const Controller &controller);
++
++// An opened controller: the descriptor its events are read from, its axes, and its state at that moment.
+ struct OpenedController {
+     int fd = -1;
+-    AxisRange hat;
++    std::map<uint16_t, input_absinfo> axes; // every absolute axis it has, as EVIOCGABS gives it
+     PadState state;
+-    // Reads the state again after the kernel dropped events (SYN_DROPPED).
+-    std::function<bool(PadState &)> query;
++    // Reads the state again after the kernel dropped events (SYN_DROPPED); false with why when it cannot.
++    std::function<bool(PadState &, std::string &why)> query;
+     // The events' stamps are on the reader's clock (CLOCK_BOOTTIME, EVIOCSCLOCKID), so a key's change carries the kernel's
+     // time; otherwise the reading time. clockNote says why they are not.
+     bool stamped = false;
+@@ -33,29 +49,38 @@ struct OpenedController {
+ };
+ 
+ // Whose session is in front on a controller's seat. Others: another person's session (logind's active session belongs
+-// to someone else, or none is active), so the seat's controllers are not read. Unknown: it cannot be told (the reason is
+-// given), so they are not read either, and the person is told.
++// to someone else). NoSession: no session is active on the seat (sd_seat_get_active gives ENODATA). Neither is read.
++// Unknown: it cannot be told (the reason is given), so the seat's controllers are not read either, and the person is
++// told.
+ enum class SeatState {
+     Ours,
+     Others,
++    NoSession,
+     Unknown,
+ };
+ 
+ // Reads the controllers it is given, without grabbing them: every program, the game included,
+ // keeps receiving every button. Lives only while a tracked session that chose the menu keys is live;
+ // its destruction closes every controller and sends nothing (the phone cancels a key still down).
++// Where Start, up and down are on a controller comes from the desktop's controller table (SDL's game controller
++// database); a controller the table does not know is read on the kernel's codes (BTN_START with BTN_DPAD_UP and
++// BTN_DPAD_DOWN, or the hat ABS_HAT0Y); a table that cannot be read is told as such, never replaced by the kernel's codes.
+ class ControllerReader
+ {
+ public:
+     using Log = std::function<void(const std::string &)>;
+     using Open = std::function<std::optional<OpenedController>(const Controller &, std::string &why)>;
+-    // Told when a controller cannot be read for the menu (its name and why), and when every controller found again can be
+-    // (the edition's problems engine keeps and clears the person's record through these).
++    // The person's records on the Problems page, one per controller that cannot be read (ProblemRecords through the
++    // edition's problems engine): kept with the controller's name and the reason, cleared when that controller is read or
++    // leaves; clearOthers clears every record not in the set given (records of an earlier session). present tells
++    // whether a controller's device is still there (its syspath), for ended().
+     struct Problems {
+-        std::function<void(const std::string &name, const std::string &why)> cannotRead;
+-        std::function<void()> readable;
++        std::function<void(const std::string &key, const std::string &name, const std::string &why)> keep;
++        std::function<void(const std::string &key)> clear;
++        std::function<void(const std::set<std::string> &kept)> clearOthers;
++        std::function<bool(const std::string &syspath)> present;
+     };
+-    explicit ControllerReader(Log log, Open open = openEventNode, Problems problems = {});
++    explicit ControllerReader(Log log, Open open = openEventNode, Problems problems = {}, Table table = desktopTable);
+     ~ControllerReader();
+     ControllerReader(const ControllerReader &) = delete;
+     ControllerReader &operator=(const ControllerReader &) = delete;
+@@ -63,12 +88,16 @@ public:
+     void found(const Controller &controller, uint64_t now);
+     void lost(const std::string &syspath, uint64_t now);
+     // Whose session is in front on SEAT changed. A seat never given counts as ours (the reader alone has no seat source;
+-    // ControllerWatch tells it). Others or Unknown closes the seat's controllers, cancelling a key one held.
++    // ControllerWatch tells it). Any state but Ours closes the seat's controllers, cancelling a key one held.
+     void seat(const std::string &seat, SeatState state, const std::string &why, uint64_t now);
+-    // The controllers present were all given (ControllerWatch's first listing): when none of them could not be read,
+-    // a record kept by an earlier session is cleared.
++    // The controllers present were all given (ControllerWatch's first listing): records not about a controller that
++    // cannot be read now (an earlier session's) are cleared.
+     void listed();
+-    // Reads what the controllers reported, then sends what waited; returns the key changes in order.
++    // The session ends: the records of controllers that could not be read and are gone now are cleared; the others stay
++    // (the controller is still there and still was not read).
++    void ended();
++    // Reads what the controllers reported, then sends what waited; returns the key changes in order. A controller whose
++    // table lookup was running is taken up again first.
+     std::vector<KeyChange> poll(uint64_t now);
+     size_t opened() const
+     {
+@@ -84,17 +113,26 @@ private:
+         OpenedController io;
+         std::vector<input_event> partial;
+     };
++    struct Unreadable {
++        std::string key;
++        std::string name;
++    };
+     void close(const std::string &syspath, const std::string &why, uint64_t now);
+     void logOnce(const std::string &syspath, const std::string &text);
+     void cannotRead(const Controller &controller, const std::string &why);
++    // The controller is read, or left: its record goes, unless another controller with the same key still cannot be read.
++    void settled(const std::string &syspath);
+     Log m_log;
+     Open m_open;
+     Problems m_problems;
++    Table m_table;
+     MenuKeys m_keys;
+     std::map<std::string, Opened> m_opened;
++    std::map<std::string, Controller> m_waiting; // the table's lookup runs
+     std::set<std::string> m_logged;
+-    std::map<std::string, std::string> m_unreadable; // syspath to name
+-    bool m_readableSaid = false;
++    std::set<std::string> m_copiesSaid;
++    std::map<std::string, Unreadable> m_unreadable; // by syspath
++    std::map<std::string, std::string> m_kept; // record key to the reason it was kept with
+     std::map<std::string, std::pair<SeatState, std::string>> m_seats;
+ };
+ 
+diff --git a/src/stereotracking/ControllerTable.cpp b/src/stereotracking/ControllerTable.cpp
+new file mode 100644
+index 0000000..8ea12c8
+--- /dev/null
++++ b/src/stereotracking/ControllerTable.cpp
+@@ -0,0 +1,293 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "ControllerTable.h"
++#include <array>
++#include <cerrno>
++#include <climits>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <sstream>
++#include <vector>
++
++namespace KRdp::StereoTracking
++{
++namespace
++{
++// src/stdlib/SDL_crc16.c ("DO NOT CHANGE THIS ALGORITHM": the joystick GUIDs rely on it).
++uint16_t crc16(const std::string &text)
++{
++    uint16_t crc = 0;
++    for (unsigned char byte : text) {
++        uint8_t r = uint8_t(crc) ^ byte;
++        uint16_t value = 0;
++        for (int i = 0; i < 8; ++i) {
++            value = ((value ^ r) & 1 ? 0xA001 : 0) ^ value >> 1;
++            r >>= 1;
++        }
++        crc = value ^ crc >> 8;
++    }
++    return crc;
++}
++
++// sysfs prints a bitmap as hexadecimal words of an unsigned long, most significant first.
++std::vector<unsigned long> wordsOf(const std::string &bits)
++{
++    std::istringstream in(bits);
++    std::vector<std::string> text;
++    for (std::string word; in >> word;)
++        text.push_back(word);
++    std::vector<unsigned long> words;
++    for (auto it = text.rbegin(); it != text.rend(); ++it) {
++        char *end = nullptr;
++        errno = 0;
++        const unsigned long value = std::strtoul(it->c_str(), &end, 16);
++        words.push_back(errno || end == it->c_str() || *end ? 0 : value);
++    }
++    return words;
++}
++bool has(const std::vector<unsigned long> &words, unsigned bit)
++{
++    constexpr unsigned width = sizeof(unsigned long) * CHAR_BIT;
++    return bit / width < words.size() && (words[bit / width] >> (bit % width)) & 1UL;
++}
++
++std::string hex(unsigned value)
++{
++    char text[16];
++    std::snprintf(text, sizeof(text), "0x%x", value);
++    return text;
++}
++
++// GuessIfAxesAreDigitalHat(): both axes of a pair within -1 to 1, or both without fuzz, flat and resolution.
++bool digitalHat(const input_absinfo *x, const input_absinfo *y)
++{
++    if (!x && !y)
++        return false;
++    if ((!x || (x->minimum == -1 && x->maximum == 1)) && (!y || (y->minimum == -1 && y->maximum == 1)))
++        return true;
++    return (!x || (!x->fuzz && !x->flat && !x->resolution)) && (!y || (!y->fuzz && !y->flat && !y->resolution));
++}
++
++struct Numbering {
++    std::vector<uint16_t> buttons;
++    std::vector<int> hats; // SDL's hat index to the pair's number (0 for ABS_HAT0X/Y)
++    std::vector<uint16_t> axes;
++};
++// ConfigJoystick() without EV_BTN.
++Numbering numbering(const std::string &keyBits, const std::map<uint16_t, input_absinfo> &axes)
++{
++    Numbering n;
++    const auto keys = wordsOf(keyBits);
++    for (unsigned code = BTN_JOYSTICK; code < KEY_MAX; ++code) {
++        if (has(keys, code))
++            n.buttons.push_back(uint16_t(code));
++    }
++    for (unsigned code = 0; code < BTN_JOYSTICK; ++code) {
++        if (has(keys, code))
++            n.buttons.push_back(uint16_t(code));
++    }
++    std::array<bool, 4> isHat{};
++    for (int pair = 0; pair < 4; ++pair) {
++        const auto x = axes.find(uint16_t(ABS_HAT0X + 2 * pair));
++        const auto y = axes.find(uint16_t(ABS_HAT0Y + 2 * pair));
++        if (digitalHat(x != axes.end() ? &x->second : nullptr, y != axes.end() ? &y->second : nullptr)) {
++            isHat[pair] = true;
++            n.hats.push_back(pair);
++        }
++    }
++    for (const auto &[code, info] : axes) {
++        if (code >= ABS_MAX)
++            continue;
++        if (code >= ABS_HAT0X && code <= ABS_HAT3Y && isHat[(code - ABS_HAT0X) / 2])
++            continue;
++        n.axes.push_back(code);
++    }
++    return n;
++}
++
++std::vector<std::string> fieldsOf(const std::string &mapping)
++{
++    std::vector<std::string> fields;
++    std::string field;
++    std::istringstream in(mapping);
++    while (std::getline(in, field, ','))
++        fields.push_back(field);
++    return fields;
++}
++
++// One of SDL's inputs (bN, hX.M, aN, +aN, -aN) as the reader's Input.
++std::optional<Input> inputOf(const std::string &element, const std::string &text, const Numbering &n, const std::map<uint16_t, input_absinfo> &axes,
++                             std::string &why, std::string &said)
++{
++    std::string v = text;
++    int8_t half = 0;
++    if (!v.empty() && (v[0] == '+' || v[0] == '-')) {
++        half = v[0] == '+' ? 1 : -1;
++        v.erase(0, 1);
++    }
++    const auto number = [](const std::string &digits, int &out) {
++        if (digits.empty() || digits.size() > 4 || digits.find_first_not_of("0123456789") != std::string::npos)
++            return false;
++        out = std::atoi(digits.c_str());
++        return true;
++    };
++    int index = 0;
++    if (v.size() > 1 && v[0] == 'b' && half == 0 && number(v.substr(1), index)) {
++        if (size_t(index) >= n.buttons.size()) {
++            why = "the table's " + element + " is button " + std::to_string(index) + ", and this controller has " + std::to_string(n.buttons.size()) + " buttons";
++            return {};
++        }
++        const auto code = n.buttons[size_t(index)];
++        said = text + ", the kernel's " + keyName(code);
++        return Input{Input::Kind::Key, code, 0};
++    }
++    const auto dot = v.find('.');
++    int mask = 0;
++    if (v.size() > 1 && v[0] == 'h' && half == 0 && dot != std::string::npos && number(v.substr(1, dot - 1), index) && number(v.substr(dot + 1), mask)) {
++        if (size_t(index) >= n.hats.size()) {
++            why = "the table's " + element + " is on hat " + std::to_string(index) + ", and this controller has " + std::to_string(n.hats.size()) + " digital hats";
++            return {};
++        }
++        const int pair = n.hats[size_t(index)];
++        Input input{Input::Kind::Axis, 0, 0};
++        if (mask == 1 || mask == 4)
++            input = {Input::Kind::Axis, uint16_t(ABS_HAT0Y + 2 * pair), int8_t(mask == 1 ? -1 : 1)};
++        else if (mask == 2 || mask == 8)
++            input = {Input::Kind::Axis, uint16_t(ABS_HAT0X + 2 * pair), int8_t(mask == 8 ? -1 : 1)};
++        else {
++            why = "the table's " + element + " is " + text + ", a hat direction this reader does not read";
++            return {};
++        }
++        if (!axes.count(input.code)) {
++            why = "the table's " + element + " is " + text + ", and this controller has no " + axisName(input.code);
++            return {};
++        }
++        said = text + ", the kernel's " + axisName(input.code) + (input.half < 0 ? " below its centre" : " above its centre");
++        return input;
++    }
++    if (v.size() > 1 && v[0] == 'a' && v.back() != '~' && number(v.substr(1), index)) {
++        if (size_t(index) >= n.axes.size()) {
++            why = "the table's " + element + " is axis " + std::to_string(index) + ", and this controller has " + std::to_string(n.axes.size()) + " axes";
++            return {};
++        }
++        const auto code = n.axes[size_t(index)];
++        said = text + ", the kernel's " + axisName(code)
++            + (half < 0       ? " below its centre"
++                   : half > 0 ? " above its centre"
++                              : " past the middle of its travel");
++        return Input{Input::Kind::Axis, code, half};
++    }
++    why = "the table's " + element + " is \"" + text + "\", a form this reader does not read";
++    return {};
++}
++}
++
++std::string keyName(uint16_t code)
++{
++    static const std::map<uint16_t, const char *> names{
++        {BTN_TRIGGER, "BTN_TRIGGER"},   {BTN_THUMB, "BTN_THUMB"},     {BTN_THUMB2, "BTN_THUMB2"},       {BTN_TOP, "BTN_TOP"},
++        {BTN_TOP2, "BTN_TOP2"},         {BTN_PINKIE, "BTN_PINKIE"},   {BTN_BASE, "BTN_BASE"},           {BTN_BASE2, "BTN_BASE2"},
++        {BTN_BASE3, "BTN_BASE3"},       {BTN_BASE4, "BTN_BASE4"},     {BTN_BASE5, "BTN_BASE5"},         {BTN_BASE6, "BTN_BASE6"},
++        {BTN_DEAD, "BTN_DEAD"},         {BTN_SOUTH, "BTN_SOUTH"},     {BTN_EAST, "BTN_EAST"},           {BTN_C, "BTN_C"},
++        {BTN_NORTH, "BTN_NORTH"},       {BTN_WEST, "BTN_WEST"},       {BTN_Z, "BTN_Z"},                 {BTN_TL, "BTN_TL"},
++        {BTN_TR, "BTN_TR"},             {BTN_TL2, "BTN_TL2"},         {BTN_TR2, "BTN_TR2"},             {BTN_SELECT, "BTN_SELECT"},
++        {BTN_START, "BTN_START"},       {BTN_MODE, "BTN_MODE"},       {BTN_THUMBL, "BTN_THUMBL"},       {BTN_THUMBR, "BTN_THUMBR"},
++        {BTN_DPAD_UP, "BTN_DPAD_UP"},   {BTN_DPAD_DOWN, "BTN_DPAD_DOWN"}, {BTN_DPAD_LEFT, "BTN_DPAD_LEFT"}, {BTN_DPAD_RIGHT, "BTN_DPAD_RIGHT"},
++    };
++    const auto it = names.find(code);
++    if (it != names.end())
++        return std::string(it->second) + " (" + hex(code) + ")";
++    if (code >= BTN_TRIGGER_HAPPY && code < BTN_TRIGGER_HAPPY + 40)
++        return "BTN_TRIGGER_HAPPY" + std::to_string(code - BTN_TRIGGER_HAPPY + 1) + " (" + hex(code) + ")";
++    return "key " + hex(code);
++}
++
++std::string axisName(uint16_t code)
++{
++    static const std::map<uint16_t, const char *> names{
++        {ABS_X, "ABS_X"},         {ABS_Y, "ABS_Y"},         {ABS_Z, "ABS_Z"},         {ABS_RX, "ABS_RX"},       {ABS_RY, "ABS_RY"},
++        {ABS_RZ, "ABS_RZ"},       {ABS_THROTTLE, "ABS_THROTTLE"}, {ABS_RUDDER, "ABS_RUDDER"}, {ABS_WHEEL, "ABS_WHEEL"}, {ABS_GAS, "ABS_GAS"},
++        {ABS_BRAKE, "ABS_BRAKE"}, {ABS_HAT0X, "ABS_HAT0X"}, {ABS_HAT0Y, "ABS_HAT0Y"}, {ABS_HAT1X, "ABS_HAT1X"}, {ABS_HAT1Y, "ABS_HAT1Y"},
++        {ABS_HAT2X, "ABS_HAT2X"}, {ABS_HAT2Y, "ABS_HAT2Y"}, {ABS_HAT3X, "ABS_HAT3X"}, {ABS_HAT3Y, "ABS_HAT3Y"},
++    };
++    const auto it = names.find(code);
++    return it != names.end() ? std::string(it->second) : "axis " + hex(code);
++}
++
++std::string sdlGuid(const Identity &identity)
++{
++    uint16_t version = identity.version;
++    // FixupDeviceInfoForMapping(): the Xbox One Elite Series 2's first firmware, and Atari's controllers.
++    if (identity.vendor == 0x045e && identity.product == 0x0b05 && version == 0x0903 && identity.key2c0)
++        version = 0x0902;
++    if (identity.vendor == 0x3250 && (identity.product == 0x1001 || identity.product == 0x1002))
++        version = 0;
++    std::array<uint8_t, 16> data{};
++    const auto put = [&data](size_t at, uint16_t value) {
++        data[at] = uint8_t(value & 0xff);
++        data[at + 1] = uint8_t(value >> 8);
++    };
++    put(0, identity.bus);
++    put(2, identity.name.empty() ? 0 : crc16(identity.name));
++    if (identity.vendor) {
++        put(4, identity.vendor);
++        put(8, identity.product);
++        put(12, version);
++    } else {
++        // No vendor: the name's first 11 bytes (SDL_strlcpy into the 12 bytes left).
++        std::memcpy(data.data() + 4, identity.name.data(), std::min<size_t>(identity.name.size(), 11));
++    }
++    std::string text;
++    char byte[3];
++    for (const auto value : data) {
++        std::snprintf(byte, sizeof(byte), "%02x", value);
++        text += byte;
++    }
++    return text;
++}
++
++TableAnswer noTable(const Identity &)
++{
++    return {};
++}
++
++std::string mappingName(const std::string &mapping)
++{
++    const auto fields = fieldsOf(mapping);
++    return fields.size() > 1 ? fields[1] : std::string();
++}
++
++std::optional<Layout> layoutFromMapping(const std::string &mapping, const std::string &keyBits, const std::map<uint16_t, input_absinfo> &axes, std::string &why,
++                                        std::string &said)
++{
++    const auto fields = fieldsOf(mapping);
++    std::map<std::string, std::string> elements;
++    for (size_t i = 2; i < fields.size(); ++i) {
++        const auto colon = fields[i].find(':');
++        if (colon != std::string::npos)
++            elements.emplace(fields[i].substr(0, colon), fields[i].substr(colon + 1));
++    }
++    for (const char *element : {"start", "dpup", "dpdown"}) {
++        if (!elements.count(element)) {
++            why = std::string("the desktop's controller table names no ") + (std::strcmp(element, "start") == 0 ? "Start" : std::strcmp(element, "dpup") == 0 ? "up" : "down")
++                + " for it (" + mappingName(mapping) + ")";
++            return {};
++        }
++    }
++    const auto n = numbering(keyBits, axes);
++    std::string start, up, down;
++    const auto startInput = inputOf("Start", elements["start"], n, axes, why, start);
++    if (!startInput)
++        return {};
++    const auto upInput = inputOf("up", elements["dpup"], n, axes, why, up);
++    if (!upInput)
++        return {};
++    const auto downInput = inputOf("down", elements["dpdown"], n, axes, why, down);
++    if (!downInput)
++        return {};
++    said = "Menu is Start in the desktop's controller table (SDL's game controller database, \"" + mappingName(mapping) + "\"): " + start + "; up is " + up
++        + "; down is " + down;
++    return Layout{*startInput, {*upInput}, {*downInput}};
++}
++}
+diff --git a/src/stereotracking/ControllerTable.h b/src/stereotracking/ControllerTable.h
+new file mode 100644
+index 0000000..7c95c02
+--- /dev/null
++++ b/src/stereotracking/ControllerTable.h
+@@ -0,0 +1,69 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++#include "MenuKeys.h"
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <optional>
++#include <string>
++
++namespace KRdp::StereoTracking
++{
++// A controller's identity as the kernel gives it (struct input_id and its name, the input device's sysfs attributes
++// id/bustype, id/vendor, id/product, id/version and name).
++struct Identity {
++    uint16_t bus = 0;
++    uint16_t vendor = 0;
++    uint16_t product = 0;
++    uint16_t version = 0;
++    std::string name;
++    // Key code 0x2c0 is among its keys (SDL corrects the version of the Xbox Elite Series 2's first firmware by it).
++    bool key2c0 = false;
++};
++
++// SDL's GUID of a controller its Linux driver reads, as 32 hexadecimal digits: SDL_CreateJoystickGUID() of
++// src/joystick/SDL_joystick.c with the bus, the CRC-16 of the name, vendor, product and version, after
++// FixupDeviceInfoForMapping() of src/joystick/linux/SDL_sysjoystick.c (SDL 3.4).
++std::string sdlGuid(const Identity &identity);
++
++// What the desktop's controller table says of a controller.
++struct TableAnswer {
++    enum class Kind {
++        Unknown, // the table has no entry for it
++        Known, // mapping holds SDL's entry: GUID,name,element:input,...
++        Failed, // the table could not be read; why says why
++        Pending, // the lookup runs; ask again at the next turn
++    };
++    Kind kind = Kind::Unknown;
++    std::string mapping;
++    std::string why;
++};
++using Table = std::function<TableAnswer(const Identity &)>;
++
++// The desktop's own controller table: SDL's game controller database, the one the desktop's Game Controller page and
++// games read, through libSDL2 (Debian's sdl2-compat over SDL 3), read by krdp_controller_table in KRdp's libexec folder.
++// The first lookup of a GUID starts the helper on a thread of its own and answers Pending; a later lookup gets the
++// helper's answer. Known and Unknown are kept for the process; Failed (the helper could not be started, failed, was ended
++// by a signal or did not end within 10 s, with how) is told once and asked again at the next lookup.
++TableAnswer desktopTable(const Identity &identity);
++// The same through the helper HELPER, stopped when it runs longer than TIMEOUTMS (tests give a stand-in).
++Table tableFromHelper(const std::string &helper, int timeoutMs);
++// A table that knows no controller (tests, and a KRdp built without SDL).
++TableAnswer noTable(const Identity &identity);
++
++// Where the reader reads a table's start, dpup and dpdown on this controller: SDL's button bN is the N-th key the
++// controller has counting from BTN_JOYSTICK up to KEY_MAX - 1, then from 0; its hat hX is the X-th pair ABS_HAT0X/Y to
++// ABS_HAT3X/Y that SDL takes as a digital hat, with 1 up (Y below its centre), 2 right, 4 down and 8 left; its axis aN
++// is the N-th other absolute axis the controller has, -aN and +aN its halves (ConfigJoystick() and
++// GuessIfAxesAreDigitalHat() of src/joystick/linux/SDL_sysjoystick.c, SDL 3.4, without EV_BTN). keyBits is the input
++// device's capabilities/key; axes its absolute axes as EVIOCGABS gives them. Without a layout, why says what the table
++// lacks or names in a form this reader does not read. said describes the layout for the journal.
++std::optional<Layout> layoutFromMapping(const std::string &mapping, const std::string &keyBits, const std::map<uint16_t, input_absinfo> &axes, std::string &why,
++                                        std::string &said);
++// The entry's name (its second field).
++std::string mappingName(const std::string &mapping);
++// A kernel code's name for the journal (BTN_START, ABS_HAT0Y...), or its number.
++std::string keyName(uint16_t code);
++std::string axisName(uint16_t code);
++}
+diff --git a/src/stereotracking/DesktopTable.cpp b/src/stereotracking/DesktopTable.cpp
+new file mode 100644
+index 0000000..18c5fb5
+--- /dev/null
++++ b/src/stereotracking/DesktopTable.cpp
+@@ -0,0 +1,81 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++// The desktop's controller table through krdp_controller_table, a process of its own that links libSDL2 (Debian's
++// sdl2-compat, which runs SDL 3). In a process of its own because sdl2-compat aborts its process when SDL 3 cannot be
++// loaded and sets environment variables when it is (its constructor, read at source), and SDL's joystick subsystem opens
++// a connection to the session bus for each lookup (measured): none of that happens in the server, and the plain RDP
++// server loads no SDL. The lookup runs on a thread of its own, so the worker that carries the head's pose never waits
++// for it.
++#include "ControllerTable.h"
++#include "Spawn.h"
++#include <map>
++#include <memory>
++#include <mutex>
++#include <thread>
++
++#ifndef KRDP_LIBEXECDIR
++#define KRDP_LIBEXECDIR ""
++#endif
++
++namespace KRdp::StereoTracking
++{
++namespace
++{
++struct Lookups {
++    std::mutex mutex;
++    // A GUID's answer once the helper gave one; a GUID whose lookup runs is in running.
++    std::map<std::string, TableAnswer> answers;
++    std::map<std::string, bool> running;
++};
++TableAnswer answerOf(const Ran &ran, const std::string &helper)
++{
++    TableAnswer answer;
++    if (!ran.ok()) {
++        answer.kind = TableAnswer::Kind::Failed;
++        answer.why = helper + " " + ran.how();
++        return answer;
++    }
++    std::string line = ran.out.substr(0, ran.out.find('\n'));
++    if (line.empty())
++        return answer;
++    answer.kind = TableAnswer::Kind::Known;
++    answer.mapping = line;
++    return answer;
++}
++}
++
++Table tableFromHelper(const std::string &helper, int timeoutMs)
++{
++    auto lookups = std::make_shared<Lookups>();
++    return [lookups, helper, timeoutMs](const Identity &identity) -> TableAnswer {
++        const std::string guid = sdlGuid(identity);
++        std::lock_guard lock(lookups->mutex);
++        if (const auto it = lookups->answers.find(guid); it != lookups->answers.end()) {
++            TableAnswer answer = it->second;
++            // A failure is told and asked again at the next lookup; a known or unknown answer is kept for the process
++            // (the table does not change while it runs).
++            if (answer.kind == TableAnswer::Kind::Failed)
++                lookups->answers.erase(it);
++            return answer;
++        }
++        if (!lookups->running[guid]) {
++            lookups->running[guid] = true;
++            std::thread([lookups, helper, timeoutMs, guid] {
++                const auto answer = answerOf(run({helper, guid}, timeoutMs), helper);
++                std::lock_guard lock(lookups->mutex);
++                lookups->running.erase(guid);
++                lookups->answers[guid] = answer;
++            }).detach();
++        }
++        TableAnswer pending;
++        pending.kind = TableAnswer::Kind::Pending;
++        return pending;
++    };
++}
++
++TableAnswer desktopTable(const Identity &identity)
++{
++    static const Table table = tableFromHelper(KRDP_LIBEXECDIR "/krdp_controller_table", 10000);
++    return table(identity);
++}
++}
+diff --git a/src/stereotracking/MenuKeys.cpp b/src/stereotracking/MenuKeys.cpp
+index 987bc87..9694b29 100644
+--- a/src/stereotracking/MenuKeys.cpp
++++ b/src/stereotracking/MenuKeys.cpp
+@@ -14,26 +14,78 @@ MenuKey keyOf(size_t index)
+ {
+     return index == Up ? MenuKey::Up : MenuKey::Down;
+ }
++// How far an axis input has travelled, from 0 at rest to 1 at its end: from the centre for a half, from the minimum for
++// the whole travel. An axis the state does not hold is at rest.
++double travelled(const Input &input, const AxisRanges &ranges, const PadState &state)
++{
++    const auto r = ranges.find(input.code);
++    const AxisRange range = r != ranges.end() ? r->second : AxisRange{};
++    const double minimum = range.minimum;
++    const double maximum = range.maximum;
++    if (maximum <= minimum)
++        return 0;
++    const auto v = state.axes.find(input.code);
++    if (input.half == 0)
++        return ((v != state.axes.end() ? v->second : minimum) - minimum) / (maximum - minimum);
++    const double centre = (minimum + maximum) / 2;
++    return input.half * ((v != state.axes.end() ? v->second : centre) - centre) / ((maximum - minimum) / 2);
++}
++// Each axis input of the layout: down past half its travel, up again below a quarter of it (from rest when not held).
++void judge(std::map<Input, bool> &on, const Layout &layout, const AxisRanges &ranges, const PadState &state, bool hysteresis)
++{
++    std::vector<Input> inputs{layout.start};
++    inputs.insert(inputs.end(), layout.up.begin(), layout.up.end());
++    inputs.insert(inputs.end(), layout.down.begin(), layout.down.end());
++    for (const auto &input : inputs) {
++        if (input.kind != Input::Kind::Axis)
++            continue;
++        const double f = travelled(input, ranges, state);
++        const bool was = hysteresis && on[input];
++        on[input] = was ? f >= .25 : f > .5;
++    }
++}
++}
++
++Layout kernelCodes(bool padKeys, bool hat)
++{
++    Layout layout;
++    layout.start = {Input::Kind::Key, BTN_START, 0};
++    if (padKeys) {
++        layout.up.push_back({Input::Kind::Key, BTN_DPAD_UP, 0});
++        layout.down.push_back({Input::Kind::Key, BTN_DPAD_DOWN, 0});
++    }
++    if (hat) {
++        layout.up.push_back({Input::Kind::Axis, ABS_HAT0Y, -1});
++        layout.down.push_back({Input::Kind::Axis, ABS_HAT0Y, 1});
++    }
++    return layout;
+ }
+ 
+ std::array<bool, 2> MenuKeys::keysOf(const Device &device) const
+ {
+-    const auto &s = device.state;
+-    return {s.start && (s.padUp || device.hatUp), s.start && (s.padDown || device.hatDown)};
++    const auto isOn = [&device](const Input &input) {
++        if (input.kind == Input::Kind::Key)
++            return device.state.keys.count(input.code) > 0;
++        const auto it = device.on.find(input);
++        return it != device.on.end() && it->second;
++    };
++    const auto any = [&isOn](const std::vector<Input> &inputs) {
++        return std::any_of(inputs.begin(), inputs.end(), isOn);
++    };
++    const bool start = isOn(device.layout.start);
++    return {start && any(device.layout.up), start && any(device.layout.down)};
+ }
+ 
+-void MenuKeys::add(const std::string &name, AxisRange hat, const PadState &state, bool madeByProgram)
++void MenuKeys::add(const std::string &name, const Layout &layout, const AxisRanges &ranges, const PadState &state, bool madeByProgram)
+ {
+     Device device;
+-    device.hat = hat;
++    device.layout = layout;
++    device.ranges = ranges;
+     device.pending = state;
+     device.state = state;
+     device.madeByProgram = madeByProgram;
+-    // The hat counts from its centre: a combination held when the controller is found is not taken.
+-    const double centre = (double(hat.minimum) + hat.maximum) / 2;
+-    const double travel = (double(hat.maximum) - hat.minimum) / 2;
+-    device.hatUp = travel > 0 && (centre - state.hatY) / travel > .5;
+-    device.hatDown = travel > 0 && (state.hatY - centre) / travel > .5;
++    // The axes count from rest: a combination held when the controller is found is not taken.
++    judge(device.on, layout, ranges, state, false);
+     const auto keys = keysOf(device);
+     device.held = keys[Up] || keys[Down];
+     m_devices.insert_or_assign(name, device);
+@@ -43,15 +95,7 @@ void MenuKeys::apply(const std::string &name, Device &device, const PadState &st
+ {
+     const auto before = keysOf(device);
+     device.state = state;
+-    const double centre = (double(device.hat.minimum) + device.hat.maximum) / 2;
+-    const double travel = (double(device.hat.maximum) - device.hat.minimum) / 2;
+-    if (travel > 0) {
+-        // Down past half the travel, up again below a quarter of it.
+-        const double up = (centre - state.hatY) / travel;
+-        const double down = (state.hatY - centre) / travel;
+-        device.hatUp = device.hatUp ? up >= .25 : up > .5;
+-        device.hatDown = device.hatDown ? down >= .25 : down > .5;
+-    }
++    judge(device.on, device.layout, device.ranges, state, true);
+     const auto keys = keysOf(device);
+     for (size_t k : {Up, Down}) {
+         if (keys[k] != before[k])
+@@ -128,15 +172,12 @@ bool MenuKeys::event(const std::string &name, const input_event &event, uint64_t
+     if (device.dropped)
+         return false;
+     if (event.type == EV_KEY) {
+-        const bool down = event.value != 0;
+-        if (event.code == BTN_START)
+-            device.pending.start = down;
+-        else if (event.code == BTN_DPAD_UP)
+-            device.pending.padUp = down;
+-        else if (event.code == BTN_DPAD_DOWN)
+-            device.pending.padDown = down;
+-    } else if (event.type == EV_ABS && event.code == ABS_HAT0Y) {
+-        device.pending.hatY = event.value;
++        if (event.value != 0)
++            device.pending.keys.insert(event.code);
++        else
++            device.pending.keys.erase(event.code);
++    } else if (event.type == EV_ABS) {
++        device.pending.axes[event.code] = event.value;
+     }
+     return false;
+ }
+diff --git a/src/stereotracking/MenuKeys.h b/src/stereotracking/MenuKeys.h
+index 309269a..26918a5 100644
+--- a/src/stereotracking/MenuKeys.h
++++ b/src/stereotracking/MenuKeys.h
+@@ -6,7 +6,9 @@
+ #include <linux/input.h>
+ #include <map>
+ #include <optional>
++#include <set>
+ #include <string>
++#include <tuple>
+ #include <vector>
+ 
+ namespace KRdp::StereoTracking
+@@ -20,19 +22,46 @@ struct KeyChange {
+     uint64_t timeNs;
+ };
+ 
+-// A controller's state as the kernel reports it (EVIOCGKEY, EVIOCGABS).
++// Where one input of the combination is read on a controller: a key (EV_KEY), or an absolute axis (EV_ABS) taken as a
++// button, from its centre towards one end (half -1 or +1, a pad's hat or a stick) or over its whole travel from its
++// minimum (half 0, as SDL reads an axis mapped whole to a button).
++struct Input {
++    enum class Kind : uint8_t {
++        Key,
++        Axis,
++    };
++    Kind kind = Kind::Key;
++    uint16_t code = 0;
++    int8_t half = 0;
++    bool operator<(const Input &other) const
++    {
++        return std::tie(kind, code, half) < std::tie(other.kind, other.code, other.half);
++    }
++    bool operator==(const Input &other) const = default;
++};
++
++// The combination as a controller gives it: Start, held with up or down (each any of its inputs).
++struct Layout {
++    Input start;
++    std::vector<Input> up;
++    std::vector<Input> down;
++};
++
++// The kernel's own codes: BTN_START, with the pad keys BTN_DPAD_UP and BTN_DPAD_DOWN, the hat axis ABS_HAT0Y, or both.
++Layout kernelCodes(bool padKeys, bool hat);
++
++// A controller's state as the kernel reports it (EVIOCGKEY, EVIOCGABS): the keys down and the axes' values.
+ struct PadState {
+-    bool start = false;
+-    bool padUp = false;
+-    bool padDown = false;
+-    int32_t hatY = 0;
++    std::set<uint16_t> keys;
++    std::map<uint16_t, int32_t> axes;
+ };
+ 
+-// The hat axis's range (EVIOCGABS ABS_HAT0Y); a pad without the axis keeps the default.
++// An axis's range (EVIOCGABS); an axis without one counts as -1 to 1.
+ struct AxisRange {
+     int32_t minimum = -1;
+     int32_t maximum = 1;
+ };
++using AxisRanges = std::map<uint16_t, AxisRange>;
+ 
+ // A press of a controller made by a program that came within CopyWindowNs of the same key's press on another controller,
+ // and was taken as that controller's copy: not followed, not sent.
+@@ -44,28 +73,33 @@ struct CopyPress {
+ };
+ 
+ // Turns the controllers' events into the phone menu's two keys. Pure: no devices, no clock of its own.
+-// The combination is the phone's own: the Menu button (BTN_START) held with the pad's up for the menu's up key, with the
+-// pad's down for its down key; up and down are BTN_DPAD_UP and BTN_DPAD_DOWN or the hat axis ABS_HAT0Y.
++// The combination is the phone's own: the Menu button (Start) held with the pad's up for the menu's up key, with the
++// pad's down for its down key. Where each is read on a controller is its Layout: the desktop's controller table's, or
++// the kernel's codes (kernelCodes()).
+ // Events are given report by report, in the order of the kernel's stamps, each with its time; a key's change is sent as
+ // soon as the report that makes it is given, stamped with that report's time.
+ // One controller is followed at a time: the one whose combination went down first, until both of its keys are up. A
+ // combination already held when following starts or ends is not taken; it needs to go down again.
+-// A controller made by a program (one Steam or another remapper shows again, under /sys/devices/virtual) repeats a real
+-// pad's events later. Its press of a key that a real pad pressed less than CopyWindowNs before is that pad's copy: it is
+-// not followed and needs to go down again, so a copy that lags past the real pad's release makes no second press.
++// A controller made by a program (one Steam or another remapper shows again through uinput, an input device with no
++// parent, under /sys/devices/virtual/input) repeats a pad's events later. Its press of a key that a pad not made by a
++// program pressed less than CopyWindowNs before is that pad's copy: it is not followed and needs to go down again, so a
++// copy that lags past the pad's release makes no second press. A pad that comes through uhid (Bluetooth, by BlueZ's
++// default) is a real pad: it is never taken as a copy and can be the original of one.
+ // Never two keys down at once: the other key's press is sent only if it is still down after the first key went up.
+ // A key's change that comes less than MinimumChangeNs after the key's last sent change waits until then, and is sent
+-// only if it still holds (settle() sends what waited): a bouncing key or a chattering axis sends nothing more, and a
+-// blip of any length is a press and a release at least MinimumChangeNs apart, however the reads fall.
+-// The hat axis counts as down past half its travel and as up again below a quarter of it.
++// only if it still holds (settle() sends what waited): a bouncing key or a chattering axis sends nothing more. Every
++// press is sent at once; a blip is a press and a release, the release stamped no earlier than the press. A blip read
++// within MinimumChangeNs of its press leaves as two writes at least MinimumChangeNs apart; one read MinimumChangeNs or
++// more after it happened leaves as both writes in one turn.
++// An axis counts as down past half its travel and as up again below a quarter of it.
+ class MenuKeys
+ {
+ public:
+     static constexpr uint64_t MinimumChangeNs = 20000000;
+     static constexpr uint64_t CopyWindowNs = 1000000000;
+ 
+-    // madeByProgram: the controller is a program's (its device is under /sys/devices/virtual), so it may be a copy.
+-    void add(const std::string &device, AxisRange hat, const PadState &state, bool madeByProgram = false);
++    // madeByProgram: the controller is an input device with no parent (uinput), so it may be a copy.
++    void add(const std::string &device, const Layout &layout, const AxisRanges &ranges, const PadState &state, bool madeByProgram = false);
+     // One event of a controller, in the order read, at TIME (its report's). Returns true when a SYN_DROPPED frame ended:
+     // the caller then reads the controller's state again and gives it to resync().
+     bool event(const std::string &device, const input_event &event, uint64_t time);
+@@ -83,11 +117,12 @@ public:
+ 
+ private:
+     struct Device {
+-        AxisRange hat;
++        Layout layout;
++        AxisRanges ranges;
+         PadState pending;
+         PadState state;
+-        bool hatUp = false;
+-        bool hatDown = false;
++        // Each axis input's last verdict, for the hysteresis.
++        std::map<Input, bool> on;
+         bool dropped = false;
+         bool held = false;
+         bool madeByProgram = false;
+diff --git a/src/stereotracking/ProblemRecords.cpp b/src/stereotracking/ProblemRecords.cpp
+new file mode 100644
+index 0000000..2ad13ab
+--- /dev/null
++++ b/src/stereotracking/ProblemRecords.cpp
+@@ -0,0 +1,312 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "ProblemRecords.h"
++#include "Spawn.h"
++#include <cctype>
++#include <cstdio>
++#include <map>
++
++namespace KRdp::StereoTracking
++{
++namespace
++{
++// Just enough JSON (RFC 8259) to read the engine's list: values are skipped, strings are read with their escapes.
++struct Reader {
++    const std::string &s;
++    size_t i = 0;
++    void space()
++    {
++        while (i < s.size() && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r'))
++            ++i;
++    }
++    bool take(char c)
++    {
++        space();
++        if (i < s.size() && s[i] == c) {
++            ++i;
++            return true;
++        }
++        return false;
++    }
++    bool string(std::string &out)
++    {
++        if (!take('"'))
++            return false;
++        out.clear();
++        while (i < s.size()) {
++            const char c = s[i++];
++            if (c == '"')
++                return true;
++            if (static_cast<unsigned char>(c) < 0x20)
++                return false;
++            if (c != '\\') {
++                out += c;
++                continue;
++            }
++            if (i >= s.size())
++                return false;
++            const char e = s[i++];
++            switch (e) {
++            case '"':
++            case '\\':
++            case '/':
++                out += e;
++                break;
++            case 'b':
++                out += '\b';
++                break;
++            case 'f':
++                out += '\f';
++                break;
++            case 'n':
++                out += '\n';
++                break;
++            case 'r':
++                out += '\r';
++                break;
++            case 't':
++                out += '\t';
++                break;
++            case 'u': {
++                if (i + 4 > s.size())
++                    return false;
++                unsigned code = 0;
++                for (int k = 0; k < 4; ++k) {
++                    const char h = s[i++];
++                    code <<= 4;
++                    if (h >= '0' && h <= '9')
++                        code |= unsigned(h - '0');
++                    else if (h >= 'a' && h <= 'f')
++                        code |= unsigned(h - 'a' + 10);
++                    else if (h >= 'A' && h <= 'F')
++                        code |= unsigned(h - 'A' + 10);
++                    else
++                        return false;
++                }
++                // Keys never hold control bytes (the engine refuses them); other code points are kept as UTF-8, a
++                // surrogate half as itself (it cannot match a key we wrote).
++                if (code < 0x80) {
++                    out += char(code);
++                } else if (code < 0x800) {
++                    out += char(0xc0 | (code >> 6));
++                    out += char(0x80 | (code & 0x3f));
++                } else {
++                    out += char(0xe0 | (code >> 12));
++                    out += char(0x80 | ((code >> 6) & 0x3f));
++                    out += char(0x80 | (code & 0x3f));
++                }
++                break;
++            }
++            default:
++                return false;
++            }
++        }
++        return false;
++    }
++    bool value(std::string *text, unsigned depth = 0)
++    {
++        if (depth > 64)
++            return false;
++        space();
++        if (i >= s.size())
++            return false;
++        const char c = s[i];
++        if (c == '"') {
++            std::string ignored;
++            return string(text ? *text : ignored);
++        }
++        if (c == '{') {
++            ++i;
++            if (take('}'))
++                return true;
++            do {
++                std::string name;
++                if (!string(name) || !take(':') || !value(nullptr, depth + 1))
++                    return false;
++            } while (take(','));
++            return take('}');
++        }
++        if (c == '[') {
++            ++i;
++            if (take(']'))
++                return true;
++            do {
++                if (!value(nullptr, depth + 1))
++                    return false;
++            } while (take(','));
++            return take(']');
++        }
++        // true, false, null or a number
++        const size_t from = i;
++        while (i < s.size() && (std::isalnum(static_cast<unsigned char>(s[i])) || s[i] == '-' || s[i] == '+' || s[i] == '.'))
++            ++i;
++        return i > from;
++    }
++};
++}
++
++ProblemRecords::ProblemRecords(std::string program, Log log, int timeoutMs)
++    : m_program(std::move(program))
++    , m_log(std::move(log))
++    , m_timeoutMs(timeoutMs)
++    , m_thread([this] {
++        loop();
++    })
++{
++}
++
++ProblemRecords::~ProblemRecords()
++{
++    {
++        std::lock_guard lock(m_mutex);
++        m_stop = true;
++    }
++    m_wake.notify_all();
++    m_thread.join();
++}
++
++void ProblemRecords::post(std::function<void()> job)
++{
++    {
++        std::lock_guard lock(m_mutex);
++        m_jobs.push_back(std::move(job));
++    }
++    m_wake.notify_all();
++}
++
++void ProblemRecords::loop()
++{
++    std::unique_lock lock(m_mutex);
++    for (;;) {
++        m_wake.wait(lock, [this] {
++            return m_stop || !m_jobs.empty();
++        });
++        if (m_jobs.empty()) {
++            if (m_stop)
++                return;
++            continue;
++        }
++        auto job = std::move(m_jobs.front());
++        m_jobs.pop_front();
++        m_running = true;
++        lock.unlock();
++        job();
++        lock.lock();
++        m_running = false;
++        m_idle.notify_all();
++    }
++}
++
++void ProblemRecords::wait()
++{
++    std::unique_lock lock(m_mutex);
++    m_idle.wait(lock, [this] {
++        return m_jobs.empty() && !m_running;
++    });
++}
++
++bool ProblemRecords::call(const std::vector<std::string> &args, const std::string &what, std::string *out)
++{
++    std::vector<std::string> argv{m_program};
++    argv.insert(argv.end(), args.begin(), args.end());
++    const auto ran = run(argv, m_timeoutMs);
++    if (!ran.ok()) {
++        m_log("STEREO_MENU_KEYS the problems engine could not " + what + ": " + m_program + " " + ran.how());
++        return false;
++    }
++    if (out)
++        *out = ran.out;
++    return true;
++}
++
++std::string ProblemRecords::quoted(const std::string &text)
++{
++    std::string out = "\"";
++    for (const char c : text) {
++        const auto u = static_cast<unsigned char>(c);
++        if (c == '"' || c == '\\') {
++            out += '\\';
++            out += c;
++        } else if (u < 0x20) {
++            char escape[8];
++            std::snprintf(escape, sizeof(escape), "\\u%04x", u);
++            out += escape;
++        } else {
++            out += c;
++        }
++    }
++    return out + "\"";
++}
++
++void ProblemRecords::keep(const std::string &key, const std::string &name, const std::string &why)
++{
++    post([this, key, name, why] {
++        const std::string details = "{\"severity\":\"degraded\",\"reason\":" + quoted(why) + "}";
++        call({"keep", "--person", "--quiet", "--severity", "degraded", "--details", details, Package, key, "LOCAL18", name}, "keep the record " + key);
++    });
++}
++
++void ProblemRecords::clear(const std::string &key)
++{
++    post([this, key] {
++        call({"clear", "--person", Package, key}, "clear the record " + key);
++    });
++}
++
++void ProblemRecords::clearOthers(const std::set<std::string> &kept)
++{
++    post([this, kept] {
++        std::string out;
++        if (!call({"list", "--json", Package}, "list the records", &out))
++            return;
++        std::set<std::string> keys;
++        if (!keysIn(out, keys)) {
++            m_log("STEREO_MENU_KEYS the problems engine's list of records could not be read: " + out.substr(0, 200));
++            return;
++        }
++        for (const auto &key : keys) {
++            if (!kept.count(key))
++                call({"clear", "--person", Package, key}, "clear the record " + key);
++        }
++    });
++}
++
++bool ProblemRecords::keysIn(const std::string &json, std::set<std::string> &keys)
++{
++    // [{"scope":"person","file":...,"package":"krdp","key":"menu-keys-controller:...",...}, {"scope":...,"unreadable":...}]
++    Reader r{json};
++    if (!r.take('['))
++        return false;
++    if (r.take(']'))
++        return true;
++    const std::string prefix = std::string(Key) + ":";
++    do {
++        if (!r.take('{'))
++            return false;
++        std::map<std::string, std::string> fields;
++        if (!r.take('}')) {
++            do {
++                std::string name;
++                if (!r.string(name) || !r.take(':'))
++                    return false;
++                r.space();
++                if (r.i < json.size() && json[r.i] == '"' && (name == "scope" || name == "key" || name == "package")) {
++                    if (!r.value(&fields[name]))
++                        return false;
++                } else if (!r.value(nullptr)) {
++                    return false;
++                }
++            } while (r.take(','));
++            if (!r.take('}'))
++                return false;
++        }
++        const auto &key = fields["key"];
++        if (fields["scope"] == "person" && fields["package"] == Package && (key == Key || key.rfind(prefix, 0) == 0))
++            keys.insert(key);
++    } while (r.take(','));
++    if (!r.take(']'))
++        return false;
++    r.space();
++    return r.i == json.size();
++}
++}
+diff --git a/src/stereotracking/ProblemRecords.h b/src/stereotracking/ProblemRecords.h
+new file mode 100644
+index 0000000..737b90d
+--- /dev/null
++++ b/src/stereotracking/ProblemRecords.h
+@@ -0,0 +1,62 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++#include <condition_variable>
++#include <deque>
++#include <functional>
++#include <mutex>
++#include <set>
++#include <string>
++#include <thread>
++#include <vector>
++
++namespace KRdp::StereoTracking
++{
++// The person's records on the Problems page about controllers that could not be read for the headset's menu, kept and
++// cleared through the edition's problems engine (sparky-stereo-problems, scope --person, package krdp, message LOCAL18
++// with the controller's name, the reason in the details). The engine runs on a thread of its own, one call after the
++// other in the order given, each stopped after the time limit; a call that fails is logged with how it failed.
++class ProblemRecords
++{
++public:
++    using Log = std::function<void(const std::string &)>;
++    static constexpr const char *Package = "krdp";
++    // Every record of these has this key, or this key, a colon and the controller's identity.
++    static constexpr const char *Key = "menu-keys-controller";
++
++    ProblemRecords(std::string program, Log log, int timeoutMs = 10000);
++    // Runs what was queued, then ends the thread.
++    ~ProblemRecords();
++    ProblemRecords(const ProblemRecords &) = delete;
++    ProblemRecords &operator=(const ProblemRecords &) = delete;
++
++    void keep(const std::string &key, const std::string &name, const std::string &why);
++    void clear(const std::string &key);
++    // Clears every record of the package with the menu keys' key (Key, or Key: and an identity) that is not in KEPT,
++    // as the engine lists them (list --json).
++    void clearOthers(const std::set<std::string> &kept);
++    // Returns when everything queued before it ran (tests).
++    void wait();
++
++    // The keys of the menu keys' person records in the engine's list --json output (an array of records, each with its
++    // scope and key); false when the output is not such a list.
++    static bool keysIn(const std::string &json, std::set<std::string> &keys);
++    // A JSON string holding TEXT.
++    static std::string quoted(const std::string &text);
++
++private:
++    void post(std::function<void()> job);
++    void loop();
++    bool call(const std::vector<std::string> &args, const std::string &what, std::string *out = nullptr);
++    std::string m_program;
++    Log m_log;
++    int m_timeoutMs;
++    std::mutex m_mutex;
++    std::condition_variable m_wake;
++    std::condition_variable m_idle;
++    std::deque<std::function<void()>> m_jobs;
++    bool m_running = false;
++    bool m_stop = false;
++    std::thread m_thread;
++};
++}
+diff --git a/src/stereotracking/Session.cpp b/src/stereotracking/Session.cpp
+index b1d33f2..74b0a10 100644
+--- a/src/stereotracking/Session.cpp
++++ b/src/stereotracking/Session.cpp
+@@ -142,6 +142,13 @@ bool Session::message(const Message &msg, uint64_t now)
+     }
+     return fail(TrackingReason::InvalidMessage, now);
+ }
++std::optional<CaptureTime> Session::lastDelivered() const
++{
++    if (!m_pose || !m_pose->latest())
++        return {};
++    const auto &pose = *m_pose->latest();
++    return CaptureTime{pose.captureTimeNs, pose.uncertaintyNs};
++}
+ void Session::tick(uint64_t now)
+ {
+     if (m_closed)
+diff --git a/src/stereotracking/Session.h b/src/stereotracking/Session.h
+index 3bfa559..58fa968 100644
+--- a/src/stereotracking/Session.h
++++ b/src/stereotracking/Session.h
+@@ -37,6 +37,8 @@ public:
+     // choose the keys or is closed, and for a change the phone would refuse: a press of a key already
+     // pressed, a release or cancel of a key not pressed, or a press while the other key is pressed.
+     bool sendMenuKey(MenuKey key, KeyState state, uint64_t now);
++    // The time and uncertainty of the last pose delivered to the consumer, for the journal (nothing before the first).
++    std::optional<CaptureTime> lastDelivered() const;
+ 
+ private:
+     bool message(const Message &message, uint64_t now);
+diff --git a/src/stereotracking/Spawn.cpp b/src/stereotracking/Spawn.cpp
+new file mode 100644
+index 0000000..4f2894d
+--- /dev/null
++++ b/src/stereotracking/Spawn.cpp
+@@ -0,0 +1,150 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#include "Spawn.h"
++#include <cerrno>
++#include <chrono>
++#include <csignal>
++#include <cstring>
++#include <fcntl.h>
++#include <poll.h>
++#include <spawn.h>
++#include <sys/wait.h>
++#include <unistd.h>
++
++extern char **environ;
++
++namespace KRdp::StereoTracking
++{
++std::string Ran::how() const
++{
++    if (!started)
++        return "could not be started: " + error;
++    if (timedOut)
++        return error;
++    if (signal)
++        return "was ended by signal " + std::to_string(signal) + " (" + strsignal(signal) + ")";
++    std::string text = "exited with " + std::to_string(exitCode);
++    const auto line = err.substr(0, err.find('\n'));
++    if (!line.empty())
++        text += ": " + line;
++    return text;
++}
++
++Ran run(const std::vector<std::string> &argv, int timeoutMs)
++{
++    Ran ran;
++    int out[2] = {-1, -1};
++    int err[2] = {-1, -1};
++    if (pipe2(out, O_CLOEXEC) != 0 || pipe2(err, O_CLOEXEC) != 0) {
++        ran.error = std::string("pipe2: ") + std::strerror(errno);
++        for (int fd : {out[0], out[1], err[0], err[1]})
++            if (fd >= 0)
++                ::close(fd);
++        return ran;
++    }
++    posix_spawn_file_actions_t actions;
++    posix_spawn_file_actions_init(&actions);
++    posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0);
++    posix_spawn_file_actions_adddup2(&actions, out[1], STDOUT_FILENO);
++    posix_spawn_file_actions_adddup2(&actions, err[1], STDERR_FILENO);
++    // The child starts with the default handling of these signals and an empty mask, whatever this thread has.
++    posix_spawnattr_t attributes;
++    posix_spawnattr_init(&attributes);
++    sigset_t none;
++    sigset_t defaults;
++    sigemptyset(&none);
++    sigemptyset(&defaults);
++    sigaddset(&defaults, SIGPIPE);
++    sigaddset(&defaults, SIGINT);
++    sigaddset(&defaults, SIGTERM);
++    posix_spawnattr_setsigmask(&attributes, &none);
++    posix_spawnattr_setsigdefault(&attributes, &defaults);
++    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
++    std::vector<char *> args;
++    for (const auto &arg : argv)
++        args.push_back(const_cast<char *>(arg.c_str()));
++    args.push_back(nullptr);
++    pid_t pid = -1;
++    const int r = argv.empty() ? EINVAL : posix_spawn(&pid, args[0], &actions, &attributes, args.data(), environ);
++    posix_spawn_file_actions_destroy(&actions);
++    posix_spawnattr_destroy(&attributes);
++    ::close(out[1]);
++    ::close(err[1]);
++    if (r != 0) {
++        ran.error = std::strerror(r);
++        ::close(out[0]);
++        ::close(err[0]);
++        return ran;
++    }
++    ran.started = true;
++    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
++    pollfd fds[2] = {{out[0], POLLIN, 0}, {err[0], POLLIN, 0}};
++    std::string *into[2] = {&ran.out, &ran.err};
++    int open = 2;
++    while (open > 0) {
++        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now()).count();
++        if (left <= 0) {
++            ran.timedOut = true;
++            break;
++        }
++        const int n = ::poll(fds, 2, int(left));
++        if (n < 0 && errno == EINTR)
++            continue;
++        if (n < 0) {
++            ran.error = std::string("poll: ") + std::strerror(errno);
++            break;
++        }
++        for (int i = 0; i < 2; ++i) {
++            if (fds[i].fd < 0 || !(fds[i].revents & (POLLIN | POLLHUP | POLLERR)))
++                continue;
++            char buffer[4096];
++            const ssize_t got = ::read(fds[i].fd, buffer, sizeof(buffer));
++            if (got > 0) {
++                // A program that writes without end is cut at 1 MiB, not followed.
++                if (into[i]->size() < (1u << 20))
++                    into[i]->append(buffer, size_t(got));
++            } else if (got == 0 || (errno != EINTR && errno != EAGAIN)) {
++                ::close(fds[i].fd);
++                fds[i].fd = -1;
++                --open;
++            }
++        }
++    }
++    for (auto &fd : fds)
++        if (fd.fd >= 0)
++            ::close(fd.fd);
++    // A program that closed its output but goes on is waited for until the same deadline.
++    int status = 0;
++    bool ended = false;
++    while (!ran.timedOut && ran.error.empty()) {
++        const pid_t w = waitpid(pid, &status, WNOHANG);
++        if (w == pid) {
++            ended = true;
++            break;
++        }
++        if (w < 0 && errno != EINTR) {
++            ran.error = std::string("waitpid: ") + std::strerror(errno);
++            break;
++        }
++        if (std::chrono::steady_clock::now() >= deadline) {
++            ran.timedOut = true;
++            break;
++        }
++        ::usleep(1000);
++    }
++    if (!ended) {
++        ::kill(pid, SIGKILL);
++        if (ran.timedOut)
++            ran.error = "did not end within " + std::to_string(timeoutMs) + " ms and was stopped";
++        else
++            ran.timedOut = true; // stopped on a failure of poll or waitpid, said in error
++        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
++        }
++    }
++    if (WIFEXITED(status))
++        ran.exitCode = WEXITSTATUS(status);
++    else if (WIFSIGNALED(status) && !ran.timedOut)
++        ran.signal = WTERMSIG(status);
++    return ran;
++}
++}
+diff --git a/src/stereotracking/Spawn.h b/src/stereotracking/Spawn.h
+new file mode 100644
+index 0000000..01b722d
+--- /dev/null
++++ b/src/stereotracking/Spawn.h
+@@ -0,0 +1,29 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++#include <string>
++#include <vector>
++
++namespace KRdp::StereoTracking
++{
++// How a program run by run() ended, with what it wrote.
++struct Ran {
++    bool started = false;
++    std::string error; // why it could not be started, or was stopped
++    int exitCode = -1; // when it ended by itself
++    int signal = 0; // when a signal ended it
++    bool timedOut = false;
++    std::string out;
++    std::string err;
++    bool ok() const
++    {
++        return started && !timedOut && signal == 0 && exitCode == 0;
++    }
++    // "exited with 2: <its first line on stderr>", "was ended by signal 6 (Aborted)", "could not be started: ..."
++    std::string how() const;
++};
++
++// Runs ARGV (argv[0] a path) with stdin from /dev/null and waits for it, at most TIMEOUTMS; a program still running then
++// is killed and waited for, so no child is left behind. Safe on any thread (posix_spawn, no Qt event loop).
++Ran run(const std::vector<std::string> &argv, int timeoutMs);
++}
