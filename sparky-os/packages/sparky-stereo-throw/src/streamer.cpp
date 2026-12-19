@@ -277,7 +277,40 @@ bool Muxer::begin(const QByteArray &keyFrame)
     return true;
 }
 
-bool Muxer::write(const Kept &packet, qint64 room, bool &full)
+namespace
+{
+// Annex B conversion can replace each three-byte start code with a
+// four-byte length. Allow 256 bytes per sample for block, page or
+// fragment tables in addition to that expansion.
+qint64 sampleBudget(qint64 bytes)
+{
+    return bytes + (bytes + 2) / 3 + 256;
+}
+}
+
+qint64 Muxer::maxWriteSize(const Kept &packet) const
+{
+    const qint64 bytes = packet.data.size();
+    if (m_tracks.format == QLatin1String("mpegts")) {
+        // VBR, one program, H.264 and at most one audio track. Reserve
+        // a second copy of the parameter sets at random access, the
+        // previous audio PES (2930 bytes by default), AUD, ADTS and PES
+        // headers in 4096 bytes. Count only 160 of 184 payload bytes per
+        // packet to cover PCR/adaptation. Add 8 packets for PAT, PMT,
+        // SDT, a separate PCR and rounding at the two PES boundaries.
+        const qint64 sets = !m_context ? bytes + (bytes + 2) / 3
+            : m_videoIndex >= 0 ? m_context->streams[m_videoIndex]->codecpar->extradata_size : 0;
+        return ((bytes + sets + 4096 + 159) / 160 + 8) * (m_tracks.m2ts ? 192 : 188);
+    }
+    // A Cast write may release a whole previous fragment or cluster.
+    // Include every sample since the last explicit flush, a delayed
+    // audio block, two 64 KiB pages for container headers and lacing,
+    // and separate track headers on the first write.
+    const qint64 headers = m_context ? 0 : sampleBudget(bytes) + m_tracks.audioExtradata.size();
+    return m_fragmentBudget + sampleBudget(bytes) + headers + 2 * 65536;
+}
+
+bool Muxer::write(const Kept &packet, qint64 room)
 {
     m_output.clear();
     if (!m_context) {
@@ -336,13 +369,30 @@ bool Muxer::write(const Kept &packet, qint64 room, bool &full)
         m_error = i18nc("@info stream error", "the stream could not be written (%1)", averror(ret));
         return false;
     }
+    if (m_tracks.format != QLatin1String("mpegts")) {
+        const auto charge = sampleBudget(packet.data.size());
+        m_fragmentBudget += charge;
+        if (!packet.video) {
+            m_lastAudioBudget = charge;
+        }
+        // Bound what a future packet can flush even with a long GOP.
+        // Matroska can retain the last sound block across a cluster.
+        if (m_fragmentBudget >= 1024 * 1024) {
+            const int flushed = av_write_frame(m_context, nullptr);
+            if (flushed < 0) {
+                m_error = i18nc("@info stream error", "the stream could not be written (%1)", averror(flushed));
+                return false;
+            }
+            m_fragmentBudget = m_lastAudioBudget;
+        }
+    }
     avio_flush(m_io);
-    // One encoded packet can produce several AVIO writes. Never send just
-    // the first part of a picture when its transport headers take it over.
+    // A change in a muxer's buffering must never silently splice a
+    // stream with missing packets or fragment headers.
     if (m_output.size() > room) {
-        full = true;
-        m_output.clear();
-        return true;
+        qCCritical(THROW) << "muxer exceeded the reserved space" << m_output.size() << room;
+        m_error = i18nc("@info stream error", "the stream exceeded this computer’s buffer limit");
+        return false;
     }
     if (m_io->error < 0 || !m_socket || m_socket->write(m_output) != m_output.size()) {
         m_error = i18nc("@info stream error", "the stream could not be sent");
@@ -575,6 +625,10 @@ void Streamer::encodeAudio()
             av_packet_unref(pkt);
             keep(k);
             writePacket(k);
+            if (!m_audio) { // a stream failure can synchronously tear down the session
+                av_packet_free(&pkt);
+                return;
+            }
         }
     }
     av_packet_free(&pkt);
@@ -898,9 +952,11 @@ bool Streamer::writePacket(const Kept &packet)
     const qint64 waiting = this->waiting();
     m_mostWaiting = std::max(m_mostWaiting, waiting);
     const qint64 room = HoldLimit - waiting;
-    bool full = packet.data.size() > room;
-    if (!full && !m_writer->write(packet, room, full)) {
-        qCWarning(THROW) << "stream:" << m_writer->error();
+    // Refuse before begin(), timestamps or continuity counters advance.
+    const bool full = packet.data.size() > room || m_writer->maxWriteSize(packet) > room;
+    if (!full && !m_writer->write(packet, room)) {
+        const QString reason = m_writer->error();
+        qCWarning(THROW) << "stream:" << reason;
         m_bytesBefore += m_writer->bytes();
         m_writer.reset();
         if (QTcpSocket *client = m_client) {
@@ -908,6 +964,7 @@ bool Streamer::writePacket(const Kept &packet)
             m_connections.removeAll(client);
             drop(client); // the stream cannot go on on it: closed with what it had not read
         }
+        Q_EMIT failed(reason);
         return false;
     }
     m_mostWaiting = std::max(m_mostWaiting, this->waiting());

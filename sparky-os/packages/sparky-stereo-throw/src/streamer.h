@@ -63,7 +63,8 @@ public:
     Muxer(QTcpSocket *socket, const Tracks &tracks);
     ~Muxer();
     // false, with error(), when the stream cannot go on; packets before the start are skipped
-    bool write(const Kept &packet, qint64 room, bool &full);
+    qint64 maxWriteSize(const Kept &packet) const;
+    bool write(const Kept &packet, qint64 room);
     QString error() const
     {
         return m_error;
@@ -108,6 +109,8 @@ private:
     qint64 m_tsResumeStepNs = 0; // after a pause: the step from the last stamp to the next one (one frame); 0 otherwise
     bool m_resuming = false;
     qint64 m_bytes = 0;
+    qint64 m_fragmentBudget = 0;
+    qint64 m_lastAudioBudget = 0;
     QString m_error;
     QByteArray m_output; // all AVIO writes for one packet, committed together
     QByteArray m_tsCarry; // the 192-byte form: what libavformat wrote past the last whole 188-byte packet
