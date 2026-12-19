@@ -6,11 +6,14 @@
 // when the stream object is closed.
 #pragma once
 
+#include "outputformat.h"
+
 #include <QObject>
 #include <QSize>
 #include <QSocketNotifier>
 #include <memory>
 
+struct wl_callback;
 struct wl_display;
 struct wl_registry;
 struct zkde_screencast_unstable_v1;
@@ -25,36 +28,27 @@ class WaylandConnection : public QObject
     Q_OBJECT
 public:
     static WaylandConnection *instance();
-    // false when there is no Wayland session or KWin does not give this program the interface: error() says which
+    ~WaylandConnection() override;
     bool ensure();
-    QString error() const
-    {
-        return m_error;
-    }
-    zkde_screencast_unstable_v1 *screencast() const
-    {
-        return m_screencast;
-    }
     void flush();
+    void globalsReady();
+    bool listingGlobals() const { return m_sync != nullptr; }
 
+    OutputDevices outputs;
     zkde_screencast_unstable_v1 *m_screencast = nullptr;
-    // KWin's output device registry (kde_output_device_registry_v2 global: name, version), for the network screen's 3D
-    // format (row 888)
-    QList<QPair<quint32, quint32>> m_outputRegistries;
-    wl_registry *registry() const
-    {
-        return m_registry;
-    }
 
 Q_SIGNALS:
-    void outputRegistryAnnounced(quint32 name, quint32 version);
+    void ready();
+    void lost();
 
 private:
     WaylandConnection() = default;
+    void reset();
     wl_display *m_display = nullptr;
     wl_registry *m_registry = nullptr;
+    wl_callback *m_sync = nullptr;
     std::unique_ptr<QSocketNotifier> m_notifier;
-    QString m_error;
+    std::unique_ptr<QSocketNotifier> m_writable;
 };
 
 class NetworkScreen : public QObject
@@ -77,10 +71,14 @@ Q_SIGNALS:
     void created(quint64 objectSerial, quint32 node);
     void failed(const QString &error);
     void closed();
+    void connectionLost();
+    void timedOut(int seconds);
 
 private:
     zkde_screencast_stream_unstable_v1 *m_stream = nullptr;
     quint64 m_serial = 0;
+    QTimer m_wait;
+    QMetaObject::Connection m_pending;
 };
 
 } // namespace Throw

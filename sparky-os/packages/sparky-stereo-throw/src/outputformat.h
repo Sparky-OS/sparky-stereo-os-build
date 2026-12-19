@@ -18,9 +18,39 @@
 #include <QTimer>
 
 struct wl_proxy;
+struct wl_registry;
 
 namespace Throw
 {
+
+// One registry for the lifetime of the Wayland connection. A Throw
+// subscribes to changes without owning any of the protocol objects.
+class OutputDevices : public QObject
+{
+    Q_OBJECT
+public:
+    void bind(wl_registry *registry, quint32 name, quint32 version);
+    void reset();
+    quint32 version = 0;
+    wl_proxy *registryProxy = nullptr;
+
+    // called from the protocol's dispatchers
+    struct Output {
+        QSet<wl_proxy *> modes;
+        QString name;
+        wl_proxy *currentMode = nullptr;
+        bool swapEyes = false;
+    };
+    QHash<wl_proxy *, Output> m_outputs;
+    QHash<wl_proxy *, quint32> m_modeFlags;
+
+    void adopt(wl_proxy *output);
+    void outputRemoved(wl_proxy *output);
+    void modeRemoved(wl_proxy *mode);
+
+Q_SIGNALS:
+    void done(const QString &name, quint32 flags, bool swapEyes);
+};
 
 class OutputFormat : public QObject
 {
@@ -35,7 +65,6 @@ public:
 
     // deviceId: the device's identity, which KWin's name of the network screen carries
     explicit OutputFormat(const QString &deviceId, QObject *parent = nullptr);
-    ~OutputFormat() override;
     void start();
     // the network screen exists now: it is listed within ListWaitMs, or the format is unreadable
     void expectScreen();
@@ -62,29 +91,13 @@ public:
         return words(m_packing);
     }
 
-    // called from the protocol's dispatchers
-    struct Output {
-        wl_proxy *proxy = nullptr;
-        QString name;
-        wl_proxy *currentMode = nullptr;
-        bool swapEyes = false;
-    };
-    QHash<wl_proxy *, Output> m_outputs;
-    QHash<wl_proxy *, quint32> m_modeFlags;
-    QSet<wl_proxy *> m_modes;
-    void adopt(wl_proxy *output);
-    void outputDone(wl_proxy *output);
-    void modeRemoved(wl_proxy *mode);
-
 Q_SIGNALS:
     void changed(const PipeWireBaseEncodedStream::FramePacking &packing);
     void unreadable(const QString &reason);
 
 private:
-    void bind(quint32 name, quint32 version);
+    void outputDone(const QString &name, quint32 flags, bool swapEyes);
     void setUnreadable(const QString &reason);
-    wl_proxy *m_registry = nullptr;
-    quint32 m_registryVersion = 0;
 
     QString m_deviceId;
     Reading m_reading = Reading::Waiting;

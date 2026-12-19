@@ -62,6 +62,15 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
              QStringLiteral("KWin could not make the network screen for %1: %2"), {m_device.name, error},
              QStringLiteral("KWin could not make the network screen for %1: %2").arg(m_device.name, error));
     });
+    connect(&m_screen, &NetworkScreen::connectionLost, this, [this] {
+        const auto message = QStringLiteral("Throw lost its connection to the desktop. The Throw to %1 has ended. Try again.");
+        fail(QStringLiteral("@info a Throw ended; %1 is the device's name"), message, {m_device.name}, message.arg(m_device.name));
+    });
+    connect(&m_screen, &NetworkScreen::timedOut, this, [this](int seconds) {
+        const auto message = QStringLiteral("The desktop did not provide a network screen for %1 within %2 seconds. Try again.");
+        fail(QStringLiteral("@info a Throw did not start; %1 is the device's name, %2 a number of seconds"), message,
+             {m_device.name, QString::number(seconds)}, message.arg(m_device.name).arg(seconds));
+    });
     connect(&m_screen, &NetworkScreen::closed, this, [this] {
         if (!m_stopping) {
             ended(QStringLiteral("network-screen-closed"),
@@ -783,6 +792,7 @@ void ThrowSession::teardown()
     }
     if (m_format) {
         // later: teardown can run inside one of its signals (a format that cannot be read is said while the screen is made)
+        m_format->disconnect(this);
         m_format.release()->deleteLater();
     }
     m_channel.close();
