@@ -183,7 +183,13 @@ void NetworkScreen::request(const QString &name, const QString &description, con
 {
     auto connection = WaylandConnection::instance();
     if (!connection->ensure()) {
-        Q_EMIT failed(i18nc("@info", "This computer could not connect to the desktop. Try again."));
+        // The default socket was tried too. A daemon started without a
+        // display address cannot acquire a new environment on a retry.
+        if (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_SOCKET")) {
+            Q_EMIT failed(i18nc("@info", "Throw started without a desktop session."));
+        } else {
+            Q_EMIT failed(i18nc("@info", "Throw could not connect to the desktop. Try again."));
+        }
         return;
     }
     m_wait.start(ScreenWaitMs);
@@ -231,7 +237,7 @@ void NetworkScreen::onFailed(const QString &error)
     m_wait.stop();
     qCWarning(THROW) << "KWin refused the network screen:" << error;
     close();
-    Q_EMIT failed(error);
+    Q_EMIT failed(i18nc("@info", "The desktop refused the network screen."));
 }
 
 void NetworkScreen::onClosed()

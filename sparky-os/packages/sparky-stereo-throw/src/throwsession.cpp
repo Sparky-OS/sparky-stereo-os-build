@@ -58,9 +58,9 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
         }
     });
     connect(&m_screen, &NetworkScreen::failed, this, [this](const QString &error) {
-        fail(QStringLiteral("@info a Throw failed; %1 is the Cast device's name, %2 what KWin answered"),
-             QStringLiteral("KWin could not make the network screen for %1: %2"), {m_device.name, error},
-             QStringLiteral("KWin could not make the network screen for %1: %2").arg(m_device.name, error));
+        const auto message = QStringLiteral("The Throw to %1 could not start. %2");
+        fail(QStringLiteral("@info a Throw failed; %1 the device name, %2 the desktop connection or screen error"),
+             message, {m_device.name, error}, message.arg(m_device.name, error));
     });
     connect(&m_screen, &NetworkScreen::connectionLost, this, [this] {
         const auto message = QStringLiteral("Throw lost its connection to the desktop. The Throw to %1 has ended. Try again.");
@@ -300,7 +300,7 @@ void ThrowSession::onFormatUnreadable(const QString &reason)
         return;
     }
     // a television switches to 3D only by the mark: a screen whose format is not known is not thrown as if it were 2D
-    fail(QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 why KWin's screen format cannot be read"),
+    fail(QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 why the screen format cannot be read"),
          QStringLiteral("The 3D format of the screen for %1 cannot be read, so the television could not be told it: %2. The Throw has not started."),
          {m_device.name, reason},
          QStringLiteral("The 3D format of the screen for %1 cannot be read, so the television could not be told it: %2. The Throw has not started.")
@@ -324,8 +324,8 @@ bool ThrowSession::checkMark(const PipeWireBaseEncodedStream::FramePacking &pack
     // Throw to the same set the format it kept, so Display Settings has no moment to set it to 2D once the Throw is
     // refused (kscreen-doctor, Display Settings' backend, then lists no network screen)
     const QString encoder = m_streamer.encoderName();
-    const QString message = QStringLiteral("This computer's video encoder for %2 (FFmpeg's %1) cannot write the 3D mark of %3, the format KWin keeps "
-                                           "for this television's screen, so the television would show it flat. The Throw has not started.");
+    const QString message = QStringLiteral("This computer’s %1 encoder cannot write the 3D mark for %3, the format saved for %2. "
+                                           "Both eyes would appear in one 2D picture. The Throw has not started.");
     fail(QStringLiteral("@info a Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format"), message,
          {encoder, m_device.name, OutputFormat::words(packing)}, QString(message).arg(encoder, m_device.name, OutputFormat::words(packing)));
     return false;

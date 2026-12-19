@@ -1108,7 +1108,7 @@ bool Renderers::start()
     d->manager = gupnp_context_manager_create_full(GSSDP_UDA_VERSION_1_0, G_SOCKET_FAMILY_IPV4, 0);
     if (!d->manager) {
         qCWarning(THROW) << "GUPnP cannot watch the network interfaces";
-        m_error = i18nc("@info", "Check your network connection and restart Throw.");
+        m_error = i18nc("@info", "The television discovery service could not start.");
         return false;
     }
     d->availableId = g_signal_connect(d->manager, "context-available", G_CALLBACK(onContextAvailable), d.get());
