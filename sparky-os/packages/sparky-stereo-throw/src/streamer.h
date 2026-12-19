@@ -62,7 +62,8 @@ public:
     };
     Muxer(QTcpSocket *socket, const Tracks &tracks);
     ~Muxer();
-    // false, with error(), when the stream cannot go on; packets before the start are skipped
+    enum class Failure { Mux, Buffer, Send };
+    Failure failure() const { return m_failure; }
     qint64 maxWriteSize(const Kept &packet) const;
     bool write(const Kept &packet, qint64 room);
     QString error() const
@@ -111,6 +112,7 @@ private:
     qint64 m_bytes = 0;
     qint64 m_fragmentBudget = 0;
     qint64 m_lastAudioBudget = 0;
+    Failure m_failure = Failure::Mux;
     QString m_error;
     QByteArray m_output; // all AVIO writes for one packet, committed together
     QByteArray m_tsCarry; // the 192-byte form: what libavformat wrote past the last whole 188-byte packet
@@ -183,6 +185,7 @@ public:
     }
 
 Q_SIGNALS:
+    void readerLost(Muxer::Failure failure);
     void clientConnected(const QString &peer);
     void streaming(); // the first keyframe (or the first sound) went to the device
     void encoderOpened(const QString &name);

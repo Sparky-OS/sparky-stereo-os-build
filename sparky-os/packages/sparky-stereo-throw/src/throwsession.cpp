@@ -82,7 +82,43 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
              QStringLiteral("The picture for %1 could not be encoded: %2"), {m_device.name, error},
              QStringLiteral("The picture for %1 could not be encoded: %2").arg(m_device.name, error));
     });
+    // A write error invalidates this reader's stream. Keep the server and
+    // encoder alive for another GET. Cast retains its own end conditions.
+    m_refetch.setSingleShot(true);
+    m_refetch.setTimerType(Qt::PreciseTimer);
+    connect(&m_refetch, &QTimer::timeout, this, [this] {
+        fail(m_refetchFailure.context, m_refetchFailure.message, m_refetchFailure.args, m_refetchFailure.english());
+    });
+    connect(&m_streamer, &Streamer::readerLost, this, [this](Muxer::Failure failure) {
+        const QString CtxWait = QStringLiteral("@info a running Throw lost a reader; %1 the device name");
+        const QString CtxEnd = QStringLiteral("@info a Throw ended; %1 the television name, %2 seconds");
+        const QStringList args{m_device.name, QString::number(NotTakenEndsMs / 1000)};
+        switch (failure) {
+        case Muxer::Failure::Send:
+            m_interruption = Tell::words(CtxWait, QStringLiteral("This computer could not send the stream to %1. Waiting for another request."), {m_device.name});
+            m_refetchFailure = {CtxEnd, QStringLiteral("This computer could not send the stream to %1. After %2 seconds without a new reader, the Throw ended. Try again."), args};
+            break;
+        case Muxer::Failure::Buffer:
+            m_interruption = Tell::words(CtxWait, QStringLiteral("The stream for %1 exceeded the buffer limit on this computer. Waiting for another request."), {m_device.name});
+            m_refetchFailure = {CtxEnd, QStringLiteral("The stream for %1 exceeded the buffer limit on this computer. After %2 seconds without a new reader, the Throw ended. Try again."), args};
+            break;
+        case Muxer::Failure::Mux:
+            m_interruption = Tell::words(CtxWait, QStringLiteral("This computer could not prepare the stream for %1. Waiting for another request."), {m_device.name});
+            m_refetchFailure = {CtxEnd, QStringLiteral("This computer could not prepare the stream for %1. After %2 seconds without a new reader, the Throw ended. Try again."), args};
+            break;
+        }
+        if (m_plan.dlna) {
+            m_refetch.start(NotTakenEndsMs);
+        }
+        Tell::event(QStringLiteral("throwWarning"), m_interruption);
+        Q_EMIT stateChanged(m_state, m_detail);
+    });
     connect(&m_streamer, &Streamer::clientConnected, this, [this] {
+        if (!m_interruption.isEmpty()) {
+            m_refetch.stop();
+            m_interruption.clear();
+            Q_EMIT stateChanged(m_state, m_detail);
+        }
         m_fetchTimeout.stop();
         m_fullLook.stop(); // a new GET starts its own watch if it fills again
     });
@@ -731,8 +767,8 @@ QJsonObject ThrowSession::status() const
         {QStringLiteral("statusAt"), double(m_statusAt)},
         {QStringLiteral("firstPlayingAt"), double(m_firstPlayingAt)},
         {QStringLiteral("readerZeroAt"), double(m_streamer.readerZeroAt())},
-        {QStringLiteral("said"), m_said},
-        {QStringLiteral("warning"), m_warning},
+        {QStringLiteral("said"), said()},
+        {QStringLiteral("warning"), warning()},
         {QStringLiteral("pausedOnTelevision"), m_streamer.paused()},
     };
 }
@@ -759,6 +795,8 @@ void ThrowSession::ended(const QString &code, const QString &text)
 {
     Tell::event(QStringLiteral("throwEnded"), text);
     m_said = text;
+    m_refetch.stop();
+    m_interruption.clear();
     m_warning.clear();
     setState(QStringLiteral("stopped"), code);
     teardown();
@@ -771,6 +809,8 @@ void ThrowSession::fail(const QString &context, const QString &message, const QS
     }
     Tell::failure(m_device.id, context, message, args, english);
     m_said = Tell::words(context, message, args);
+    m_refetch.stop();
+    m_interruption.clear();
     m_warning.clear();
     setState(QStringLiteral("failed"), english);
     teardown();

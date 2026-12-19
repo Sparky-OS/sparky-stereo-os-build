@@ -59,12 +59,12 @@ public:
     // warns of ("" when nothing)
     QString said() const
     {
-        return m_said;
+        return m_interruption.isEmpty() ? m_said : m_interruption;
     }
     // a running Throw's warning, in the person's language ("" when none)
     QString warning() const
     {
-        return m_warning;
+        return m_interruption.isEmpty() ? m_warning : m_interruption;
     }
     Device device() const
     {
@@ -153,6 +153,9 @@ private:
     int m_unanswered = 0; // polls in a row the television did not answer
     // a full reader: looked at every FullLookMs, the set asked up to FullAsks times while it takes nothing
     QTimer m_fullLook;
+    QTimer m_refetch;
+    QString m_interruption;
+    Said m_refetchFailure;
     QElapsedTimer m_sinceTaken;
     qint64 m_fullLastWaiting = 0;
     int m_fullAsks = 0;

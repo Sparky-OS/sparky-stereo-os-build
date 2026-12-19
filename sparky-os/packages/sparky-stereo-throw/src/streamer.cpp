@@ -390,11 +390,17 @@ bool Muxer::write(const Kept &packet, qint64 room)
     // A change in a muxer's buffering must never silently splice a
     // stream with missing packets or fragment headers.
     if (m_output.size() > room) {
+        m_failure = Failure::Buffer;
         qCCritical(THROW) << "muxer exceeded the reserved space" << m_output.size() << room;
         m_error = i18nc("@info stream error", "the stream exceeded this computer’s buffer limit");
         return false;
     }
-    if (m_io->error < 0 || !m_socket || m_socket->write(m_output) != m_output.size()) {
+    if (m_io->error < 0) {
+        m_error = averror(m_io->error);
+        return false;
+    }
+    if (!m_socket || m_socket->write(m_output) != m_output.size()) {
+        m_failure = Failure::Send;
         m_error = i18nc("@info stream error", "the stream could not be sent");
         return false;
     }
@@ -737,6 +743,7 @@ QString Streamer::url() const
 bool Streamer::reply(QTcpSocket *socket, const QByteArray &header)
 {
     if (header.size() > HoldLimit - waiting() || socket->write(header) != header.size()) {
+        m_fetchRefused = true;
         drop(socket);
         return false;
     }
@@ -804,9 +811,6 @@ void Streamer::onConnection()
             }
             if (!reply(socket, "HTTP/1.1 200 OK\r\nContent-Type: " + m_plan.info.mime.toUtf8()
                           + "\r\nCache-Control: no-cache\r\nConnection: close\r\n" + dlna + "Access-Control-Allow-Origin: *\r\n\r\n")) {
-                if (parts[0] == "GET") {
-                    m_fetchRefused = true;
-                }
                 return;
             }
             if (parts[0] == "HEAD") {
@@ -845,6 +849,7 @@ void Streamer::replaceReader()
 
 void Streamer::serve(QTcpSocket *socket)
 {
+    m_fetchRefused = false; // a new reader gets its own watch
     m_client = socket;
     Muxer::Tracks tracks;
     tracks.format = m_plan.info.format;
@@ -955,8 +960,8 @@ bool Streamer::writePacket(const Kept &packet)
     // Refuse before begin(), timestamps or continuity counters advance.
     const bool full = packet.data.size() > room || m_writer->maxWriteSize(packet) > room;
     if (!full && !m_writer->write(packet, room)) {
-        const QString reason = m_writer->error();
-        qCWarning(THROW) << "stream:" << reason;
+        const auto failure = m_writer->failure();
+        qCWarning(THROW) << "stream:" << m_writer->error();
         m_bytesBefore += m_writer->bytes();
         m_writer.reset();
         if (QTcpSocket *client = m_client) {
@@ -964,7 +969,7 @@ bool Streamer::writePacket(const Kept &packet)
             m_connections.removeAll(client);
             drop(client); // the stream cannot go on on it: closed with what it had not read
         }
-        Q_EMIT failed(reason);
+        Q_EMIT readerLost(failure);
         return false;
     }
     m_mostWaiting = std::max(m_mostWaiting, this->waiting());
