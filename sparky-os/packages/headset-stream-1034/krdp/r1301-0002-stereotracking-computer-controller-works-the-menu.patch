@@ -7,8 +7,10 @@ Description: The computer's controller works the phone's menu
  up or down (BTN_DPAD_UP/DOWN or ABS_HAT0Y: down past half the range, up
  below a quarter) becomes the menu's up or down key. One controller at a
  time: the one whose combination went down first while nobody was
- followed; Steam's virtual view of a pad cannot make a second press, and a
- controller that leaves with a key down sends "cancelled". A key's change
+ followed; a copy of the pad that another program shows (Steam's virtual
+ controller) is not followed while the real pad is (tested with the copy
+ 1 to 2 ms behind; a later copy is r1301-0003's), and a controller that
+ leaves with a key down sends "cancelled". A key's change
  is sent at once, within 20 ms of that key's previous change only if it
  still holds after them. The worker drains the channel's queue in the same
  turn a key was written, so a key does not wait for the next turn. A

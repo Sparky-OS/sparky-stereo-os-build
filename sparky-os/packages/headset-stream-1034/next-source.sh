@@ -19,6 +19,7 @@
 # KPipeWire NEXT=20 (a ceiling per encoder): BASE_DIR holds the published kpipewire_6.7.4-1+stereo3d19 (stage folder kpipewire19).
 # KRdp NEXT=27 (the line per encoder): BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d26 (stage folder krdp26), which round r1208a did not take.
 # KRdp NEXT=31 (row 1301, the computer's controller works the phone's menu): BASE_DIR holds row 1299's staged krdp_6.7.4-1+stereo3d30 (/var/lib/sparky-lanes/flat-redmi-1299/stage).
+# KRdp NEXT=32 (row 1301, continuation 1: the person's switch, times, copies, the seat, the problems record): BASE_DIR holds the same staged krdp_6.7.4-1+stereo3d30; +31 is not its base.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -360,6 +361,32 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
             'A phone that offers the menu keys on the pose channel (capability bit 1 with bit 0) is answered SELECT 3, and KRdp sends it MENU_KEY messages (type 7, as the flat-headset page pose-channel-menu-keys.md defines them); any other phone is answered as before, and no MENU_KEY is ever sent to it (row 1301).'
             'While such a session is live, the game controller connected to the computer works the phone'"'"'s on-screen menu: the Menu button (Start) held with the pad'"'"'s up or down. The controller is not grabbed: the game still receives every button. One controller at a time; a controller that leaves with a key down cancels it; a controller that cannot be read is logged once with its reason and the session goes on (row 1301).'
             'Controllers are found and followed through libsystemd'"'"'s sd-device, which krdpserver already used; no new dependency (row 1301).'
+            'Menu keys by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors.'
+        )
+        ;;
+    krdp:32)
+        dsc="$base/krdp_6.7.4-1+stereo3d30.dsc"
+        sha=d2bad501a08cda5188c7537fa2e88bde9c30433563fbcaf0f6d1b2147e81e5dd
+        version=6.7.4-1+stereo3d32
+        series=(r1301-0001-stereotracking-menu-key-message.patch
+                r1301-0002-stereotracking-computer-controller-works-the-menu.patch
+                r1301-0003-stereotracking-the-person-s-switch-times-copies-seat-and-problems.patch)
+        ours=("${series[@]}")
+        # libsystemd0 is already a Depends (krdpserver); libKRdp links it for sd-device and now sd-login. No build
+        # dependency changes.
+        control=()
+        # LOCAL18 (a controller that cannot be read for the headset's menu) and its subject LOCAL17 join the catalogue;
+        # the nine other languages carry the English sentence until the translation lane's round
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-32
+        catalogue_rules='--subject LOCAL16=LOCAL15|--subject LOCAL16=LOCAL15 --subject LOCAL17=LOCAL18'
+        items=(
+            'A phone that offers the menu keys on the pose channel (capability bit 1 with bit 0) is answered SELECT 3, and KRdp sends it MENU_KEY messages (type 7, as the flat-headset page pose-channel-menu-keys.md defines them); any other phone is answered as before, and no MENU_KEY is ever sent to it (row 1301).'
+            'While such a session is live, the game controller connected to the computer works the phone'"'"'s on-screen menu: the Menu button (Start) held with the pad'"'"'s up or down. The controller is not grabbed: the game still receives every button. One controller at a time; a controller that leaves with a key down cancels it (row 1301).'
+            'The person'"'"'s switch: System Settings, Remote Desktop, Headset, "Work the headset'"'"'s menu from this computer'"'"'s controller", on by default; off, the phone'"'"'s offer is not chosen and no controller is opened; a change applies from the phone'"'"'s next connection (row 1301).'
+            'A controller that cannot be read is told through the edition'"'"'s problems engine (LOCAL17 and LOCAL18; the nine other languages in English until translated) and cleared when it can be read or leaves (row 1301).'
+            'A key change carries the kernel'"'"'s time of the change; a blip under 20 ms is always a press and a release 20 ms apart; a program'"'"'s copy of a pad (Steam'"'"'s virtual controller) that presses within 1 s of the real pad is not followed; while another person'"'"'s session is in front on the seat the controllers are released, and read again when this session is (row 1301).'
+            'Controllers are found and followed, and whose session is in front on their seat is read, through libsystemd (sd-device and sd-login); krdpserver already linked libsystemd (for the journal) and it was already a dependency, so none is added (row 1301).'
             'Menu keys by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors.'
         )
         ;;

@@ -1,0 +1,1778 @@
+Description: The person's switch, the kernel's times, one fate for a blip, a program's copy, the seat and the problems record
+ Row 1301, continuation 1, after the second reading of +stereo3d31.
+ KRdp's settings page (System Settings, Remote Desktop) gains a Headset
+ section with "Work the headset's menu from this computer's controller",
+ on by default (krdpserverrc [General] MenuKeysFromController) and a
+ sentence saying what it does and that the game still receives those
+ buttons; the panel service reads it at every new connection; off, SELECT
+ does not choose the keys, no controller is opened and the journal says so
+ once. The nine page catalogues carry the sentences untranslated.
+ A key change carries the kernel's time of the change (EVIOCSCLOCKID with
+ CLOCK_BOOTTIME, the worker's clock), or the reading time with the reason
+ logged. Changes are sent as each report is taken, so a blip under 20 ms
+ has one fate whatever the worker's turns: the press at once, the release
+ 20 ms after it. A press on a controller a program made (under
+ /sys/devices/virtual) within 1 s of the same key's press on a real pad is
+ that pad's copy: not followed, and logged (tested with the copy 70 ms and
+ 300 ms behind a 60 ms tap, a worker turn every 10 ms; Steam itself was
+ not run). Another person's session in front on a controller's seat
+ (sd_seat_get_active and sd-login's "seat" monitor) closes that seat's
+ controllers, cancelling a key held, until this session is in front again.
+ A controller that cannot be read is told through sparky-stereo-problems
+ (krdp menu-keys-controller, LOCAL18) and cleared when it is read or
+ leaves, or when a session finds every controller readable. The journal's
+ reading line names the kernel codes used (BTN_START for Menu). A refused
+ key change is logged and the turn's other changes still go. Tests: new
+ rows in ControllerReaderTest, ControllerWatchTest (a stand-in for the
+ seat's state) and MenuKeySenderTest, red on r1301-0002 by behaviour
+ behind an interface-only change.
+Author: Daniel Campos Ramos
+Origin: vendor
+Bug-Upstream: Searched as for r1301-0001: KRdp reads no game controller
+ upstream; nothing to carry.
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-12-19
+
+diff --git a/autotests/stereotracking/ControllerReaderTest.cpp b/autotests/stereotracking/ControllerReaderTest.cpp
+index 54145a6..5fdb9c1 100644
+--- a/autotests/stereotracking/ControllerReaderTest.cpp
++++ b/autotests/stereotracking/ControllerReaderTest.cpp
+@@ -60,6 +60,8 @@ constexpr auto Cancelled = KeyState::Cancelled;
+ 
+ struct Rig {
+     std::vector<std::string> log;
++    std::vector<std::string> problems;
++    bool stamped = true;
+     std::map<std::string, int> writers;
+     std::map<std::string, int> readers;
+     std::map<std::string, AxisRange> ranges;
+@@ -93,8 +95,17 @@ struct Rig {
+                       state = kernelState[s];
+                       return true;
+                   };
++                  o.stamped = stamped;
++                  if (!stamped)
++                      o.clockNote = "its events' clock could not be set (EVIOCSCLOCKID): Inappropriate ioctl for device";
+                   return o;
+-              })
++              },
++              ControllerReader::Problems{[this](const std::string &name, const std::string &why) {
++                                             problems.push_back("keep " + name + ": " + why);
++                                         },
++                                         [this] {
++                                             problems.push_back("clear");
++                                         }})
+     {
+     }
+     ~Rig()
+@@ -102,7 +113,7 @@ struct Rig {
+         for (auto &[s, fd] : writers)
+             ::close(fd);
+     }
+-    static Controller pad(const std::string &syspath, bool start = true, bool keys = true, bool hat = true)
++    static Controller pad(const std::string &syspath, bool start = true, bool keys = true, bool hat = true, const std::string &seat = "seat0")
+     {
+         std::vector<unsigned> k;
+         if (start)
+@@ -127,7 +138,7 @@ struct Rig {
+         }
+         const auto slash = syspath.rfind('/');
+         return {syspath, "/dev/input/" + syspath.substr(slash + 1), "Pad " + syspath.substr(slash + 1), keyBits,
+-                hat ? bitmap({ABS_X, ABS_Y, ABS_HAT0X, ABS_HAT0Y}) : bitmap({ABS_X, ABS_Y})};
++                hat ? bitmap({ABS_X, ABS_Y, ABS_HAT0X, ABS_HAT0Y}) : bitmap({ABS_X, ABS_Y}), seat};
+     }
+     void write(const std::string &s, uint16_t type, uint16_t code, int32_t value, uint64_t ms)
+     {
+@@ -249,7 +260,7 @@ int main()
+         auto d = r.poll(1500);
+         r.key(second, BTN_DPAD_DOWN, 0, 1600);
+         auto e = r.poll(1600);
+-        row(same(a, {{Up, Pressed, 1010}}) && b.empty() && same(c, {{Up, Released, 1400}}),
++        row(same(a, {{Up, Pressed, 1000}}) && b.empty() && same(c, {{Up, Released, 1400}}),
+             "two controllers: the one whose combination went down first (by the kernel's stamp, not the reading order) is followed until its keys are up ("
+                 + text(a) + text(b) + text(c) + ")");
+         row(same(d, {{Down, Pressed, 1500}}) && same(e, {{Down, Released, 1600}}),
+@@ -267,7 +278,7 @@ int main()
+         r.key(A, BTN_DPAD_UP, 0, 1300);
+         auto b = r.poll(1300);
+         auto c = r.poll(1400);
+-        row(same(a, {{Up, Pressed, 1100}}) && same(b, {{Up, Released, 1300}}) && c.empty(),
++        row(same(a, {{Up, Pressed, 1000}}) && same(b, {{Up, Released, 1300}}) && c.empty(),
+             "two controllers: a combination already held when the follow ends is not taken until it goes down again (" + text(a) + text(b) + text(c) + ")");
+     }
+     {
+@@ -289,8 +300,9 @@ int main()
+         }
+         for (auto &c : r.poll(1710))
+             all.push_back(c);
+-        row(same(all, {{Up, Pressed, 1060}, {Up, Released, 1710}}),
+-            "a pad Steam shows twice (the real one and /sys/devices/virtual/...): one press and one release (" + text(all) + ")");
++        row(same(all, {{Up, Pressed, 1050}, {Up, Released, 1650}}),
++            "a pad Steam shows twice, its copy 2 ms behind through a 0.6 s hold (the real one and /sys/devices/virtual/...): one press and one release ("
++                + text(all) + ")");
+         bool named = false;
+         for (const auto &l : r.log)
+             named = named || l.find("a virtual controller") != std::string::npos;
+@@ -365,19 +377,30 @@ int main()
+         r.key(A, BTN_DPAD_UP, 0, 1508);
+         auto e = r.poll(1508);
+         auto f = r.poll(1600);
+-        row(same(a, {{Up, Pressed, 1005}}) && b.empty() && same(c, {{Up, Released, 1500}}) && d.empty() && e.empty() && f.empty(),
++        row(same(a, {{Up, Pressed, 1000}}) && b.empty() && same(c, {{Up, Released, 1500}}) && d.empty() && e.empty() && f.empty(),
+             "a key that bounces at both edges sends one press and one release (" + text(a) + text(b) + text(c) + text(d) + text(e) + text(f) + ")");
++        // A blip under 20 ms has one fate, whatever the worker's turns: a press at once and a release 20 ms after it.
+         r.key(A, BTN_DPAD_UP, 1, 1700);
+         r.key(A, BTN_DPAD_UP, 0, 1703);
+-        auto blip = r.poll(1705);
+-        row(blip.empty(), "a 3 ms blip between two reads is not sent at all (" + text(blip) + ")");
++        auto oneRead = r.poll(1705);
++        auto oneReadMid = r.poll(1715);
++        auto oneReadEnd = r.poll(1720);
++        r.key(A, BTN_DPAD_UP, 1, 1800);
++        auto twoReads = r.poll(1800);
++        r.key(A, BTN_DPAD_UP, 0, 1803);
++        auto twoReadsMid = r.poll(1803);
++        auto twoReadsEnd = r.poll(1820);
++        row(same(oneRead, {{Up, Pressed, 1700}}) && oneReadMid.empty() && same(oneReadEnd, {{Up, Released, 1703}}) && same(twoReads, {{Up, Pressed, 1800}}) && twoReadsMid.empty()
++                && same(twoReadsEnd, {{Up, Released, 1803}}),
++            "a 3 ms blip read in one turn is sent as the same blip read in two: the press at once, the release 20 ms after it, stamped when the key went up ("
++                + text(oneRead) + text(oneReadEnd) + "| " + text(twoReads) + text(twoReadsMid) + text(twoReadsEnd) + ")");
+         r.key(A, BTN_DPAD_UP, 1, 2000);
+         auto g = r.poll(2000);
+         r.key(A, BTN_DPAD_UP, 0, 2005);
+         auto h = r.poll(2005);
+         auto i = r.poll(2015);
+         auto j = r.poll(2020);
+-        row(same(g, {{Up, Pressed, 2000}}) && h.empty() && i.empty() && same(j, {{Up, Released, 2020}}),
++        row(same(g, {{Up, Pressed, 2000}}) && h.empty() && i.empty() && same(j, {{Up, Released, 2005}}),
+             "a 5 ms tap: the press at once, the release when 20 ms have passed, so every press is ended (" + text(g) + text(h) + text(i) + text(j) + ")");
+     }
+     {
+@@ -437,7 +460,7 @@ int main()
+         auto a = r.poll(1000);
+         r.write(A, EV_SYN, SYN_REPORT, 0, 1000);
+         auto b = r.poll(1001);
+-        row(a.empty() && same(b, {{Up, Pressed, 1001}}), "a report split across two reads is taken whole (" + text(a) + text(b) + ")");
++        row(a.empty() && same(b, {{Up, Pressed, 1000}}), "a report split across two reads is taken whole, at its report's time (" + text(a) + text(b) + ")");
+     }
+     {
+         Rig r;
+@@ -453,7 +476,6 @@ int main()
+     }
+     {
+         int fd = -1;
+-        std::vector<std::string> log;
+         {
+             Rig r;
+             r.reader.found(Rig::pad(A), 0);
+@@ -461,14 +483,135 @@ int main()
+             r.key(A, BTN_DPAD_UP, 1, 1000);
+             r.poll(1000);
+             fd = r.readers[A];
+-            log = r.log;
+         }
+         errno = 0;
+         const bool closed = fcntl(fd, F_GETFD) == -1 && errno == EBADF;
+-        bool cancelled = false;
+-        for (const auto &l : log)
+-            cancelled = cancelled || l.find("cancel") != std::string::npos;
+-        row(closed && !cancelled, "at the session's end the controller is closed and nothing more is sent for the held key");
++        row(closed, "at the session's end the reader closes the controller with a key still down");
++    }
++    {
++        // REVIEW.md point 4: a program's copy of the pad (Steam's virtual controller) lagging 70 ms, then 300 ms, behind a
++        // 60 ms tap, read by a worker that turns every 10 ms (RdpConnection waits at most 10 ms a turn).
++        Rig r;
++        r.reader.found(Rig::pad(A), 0);
++        r.reader.found(Rig::pad(SteamVirtual), 0);
++        std::string seen;
++        bool once = true, said = true;
++        for (const uint64_t lag : {70, 300}) {
++            const uint64_t t0 = lag == 70 ? 1000 : 2000;
++            std::vector<KeyChange> all;
++            for (uint64_t ms = t0; ms <= t0 + lag + 200; ms += 10) {
++                if (ms == t0) {
++                    r.key(A, BTN_START, 1, ms);
++                    r.hat(A, -1, ms);
++                } else if (ms == t0 + 60) {
++                    r.hat(A, 0, ms);
++                    r.key(A, BTN_START, 0, ms);
++                }
++                if (ms == t0 + lag) {
++                    r.key(SteamVirtual, BTN_START, 1, ms);
++                    r.hat(SteamVirtual, -1, ms);
++                } else if (ms == t0 + lag + 60) {
++                    r.hat(SteamVirtual, 0, ms);
++                    r.key(SteamVirtual, BTN_START, 0, ms);
++                }
++                for (auto &c : r.poll(ms))
++                    all.push_back(c);
++            }
++            once = once && same(all, {{Up, Pressed, t0}, {Up, Released, t0 + 60}});
++            bool line = false;
++            for (const auto &l : r.log)
++                line = line || (l.find("pressed up " + std::to_string(lag) + " ms after") != std::string::npos && l.find("taken as its copy") != std::string::npos);
++            said = said && line;
++            seen += std::to_string(lag) + " ms: " + text(all);
++        }
++        row(once && said,
++            "a 60 ms tap whose copy on a program's controller comes 70 ms, then 300 ms, behind (a turn every 10 ms): one press and one release each; the copy is "
++            "said and not sent ("
++                + seen + ")");
++        r.key(SteamVirtual, BTN_START, 1, 3500);
++        r.hat(SteamVirtual, 1, 3500);
++        auto v = r.poll(3500);
++        r.hat(SteamVirtual, 0, 3600);
++        auto w = r.poll(3600);
++        row(same(v, {{Down, Pressed, 3500}}) && same(w, {{Down, Released, 3600}}),
++            "a program's controller pressed 1.5 s after the real pad's last press is followed (" + text(v) + text(w) + ")");
++    }
++    {
++        // REVIEW.md point 6: another person's session in front on the seat (a stand-in for logind's seat state).
++        Rig r;
++        r.reader.found(Rig::pad(A), 0);
++        r.reader.found(Rig::pad(B, true, true, true, "seat1"), 0);
++        r.key(A, BTN_START, 1, 1000);
++        r.key(A, BTN_DPAD_UP, 1, 1000);
++        auto a = r.poll(1000);
++        r.reader.seat("seat0", SeatState::Others, "", 1200000000ULL);
++        auto b = r.reader.poll(1200000000ULL);
++        const size_t away = r.reader.opened();
++        r.reader.found(Rig::pad(A), 1300000000ULL);
++        const size_t stillAway = r.reader.opened();
++        bool saidAway = false;
++        for (const auto &l : r.log)
++            saidAway = saidAway || l.find("another person's session is in front on seat0") != std::string::npos;
++        r.reader.seat("seat0", SeatState::Ours, "", 2000000000ULL);
++        r.reader.found(Rig::pad(A), 2000000000ULL);
++        r.key(A, BTN_START, 1, 2100);
++        r.key(A, BTN_DPAD_DOWN, 1, 2100);
++        auto c = r.poll(2100);
++        row(same(a, {{Up, Pressed, 1000}}) && same(b, {{Up, Cancelled, 1200}}) && away == 1 && stillAway == 1 && saidAway && r.reader.opened() == 2
++                && same(c, {{Down, Pressed, 2100}}),
++            "another person's session in front on seat0: its controller is closed with its key cancelled and not opened while away (seat1's stays); "
++            "opened again when this session is in front ("
++                + text(a) + text(b) + text(c) + ")");
++    }
++    {
++        Rig r;
++        r.reader.found(Rig::pad(A), 0);
++        r.problems.clear();
++        r.reader.seat("seat0", SeatState::Unknown, "sd_seat_get_active: No such device or address", 1000000000ULL);
++        r.reader.found(Rig::pad(A), 1100000000ULL);
++        row(r.reader.opened() == 0
++                && r.problems == std::vector<std::string>{"keep Pad event20: whose session is in front on seat0 cannot be told: sd_seat_get_active: No such device or address"},
++            "whose session is in front cannot be told: the seat's controllers are not read, and the person is told once with the reason");
++    }
++    {
++        // REVIEW.md point 2: a controller that cannot be read is told through the problems engine.
++        Rig r;
++        r.denied.insert("/dev/input/event20");
++        r.reader.found(Rig::pad(A), 0);
++        r.reader.found(Rig::pad(A), 10);
++        r.reader.found(Rig::pad(B), 0);
++        const auto afterFound = r.problems;
++        r.reader.lost(A, 20);
++        row(afterFound == std::vector<std::string>{"keep Pad event20: Permission denied"} && r.problems == std::vector<std::string>{"keep Pad event20: Permission denied", "clear"},
++            "a controller that cannot be read is kept once with its reason (another one read meanwhile does not clear it), and cleared when it leaves");
++    }
++    {
++        Rig r;
++        r.reader.listed();
++        r.reader.found(Rig::pad(A), 0);
++        row(r.problems == std::vector<std::string>{"clear"}, "a session that finds every controller readable clears what an earlier session kept, once");
++    }
++    {
++        // REVIEW.md point 9: the message's time is the key change's, where the kernel's event gives it.
++        Rig r;
++        r.reader.found(Rig::pad(A), 0);
++        r.key(A, BTN_START, 1, 1000);
++        r.key(A, BTN_DPAD_UP, 1, 1000);
++        auto a = r.poll(1007);
++        bool start = false;
++        for (const auto &l : r.log)
++            start = start || (l.find("Menu is the kernel's Start key (BTN_START)") != std::string::npos && l.find("key times are the kernel's") != std::string::npos);
++        row(same(a, {{Up, Pressed, 1000}}) && start, "a change read 7 ms late carries the kernel's time of the change; the log names BTN_START (" + text(a) + ")");
++        Rig u;
++        u.stamped = false;
++        u.reader.found(Rig::pad(A), 0);
++        u.key(A, BTN_START, 1, 1000);
++        u.key(A, BTN_DPAD_UP, 1, 1000);
++        auto b = u.poll(1007);
++        bool said = false;
++        for (const auto &l : u.log)
++            said = said || l.find("key times are this computer's reading times (its events' clock could not be set") != std::string::npos;
++        row(same(b, {{Up, Pressed, 1007}}) && said, "a controller whose events' clock cannot be set: the reading time, and the log says why (" + text(b) + ")");
+     }
+     std::printf("%s: %d failing row(s)\n", failures ? "FAIL" : "PASS", failures);
+     return failures ? 1 : 0;
+diff --git a/autotests/stereotracking/ControllerWatchTest.cpp b/autotests/stereotracking/ControllerWatchTest.cpp
+index b51a50f..e0f1a2a 100644
+--- a/autotests/stereotracking/ControllerWatchTest.cpp
++++ b/autotests/stereotracking/ControllerWatchTest.cpp
+@@ -118,10 +118,21 @@ int main()
+             std::perror("write");
+     };
+     uint64_t now = 1000000000;
+-    ControllerWatch watch(reader, [&](const std::string &line) {
+-        log.push_back(line);
+-        std::printf("log: %s\n", line.c_str());
+-    }, now);
++    // A stand-in for logind's seat state (the testbed has no logind): this account's session is in front on seat0.
++    uid_t inFront = getuid();
++    ControllerWatch watch(
++        reader,
++        [&](const std::string &line) {
++            log.push_back(line);
++            std::printf("log: %s\n", line.c_str());
++        },
++        now,
++        [&](const std::string &seat, uid_t &uid) {
++            if (seat != "seat0")
++                return -ENXIO;
++            uid = inFront;
++            return 0;
++        });
+     row(openedNodes == std::vector<std::string>{"/dev/input/event20"}, "listed at the start: only the pad is opened (the keyboard is not a controller, the stick has no Menu button)");
+     size_t stickSaid = 0, lockedSaid = 0, keyboardSaid = 0;
+     for (const auto &l : log) {
+@@ -175,6 +186,28 @@ int main()
+             "unplugged with the key down (udev's remove event): the key is cancelled and the pad closed");
+         umockdev_testbed_remove_device(bed.tb, plugged.c_str());
+     }
++    {
++        // REVIEW.md point 6: another person's session comes in front on seat0, then this one again.
++        inFront = getuid() + 1;
++        now += 10000000;
++        watch.seatsChanged(now);
++        const size_t away = reader.opened();
++        bool said = false;
++        for (const auto &l : log)
++            said = said || l.find("seat0: another person's session is in front, so its controllers are not read") != std::string::npos;
++        inFront = getuid();
++        now += 10000000;
++        watch.seatsChanged(now);
++        row(away == 0 && said && reader.opened() == 1,
++            "another person's session in front on seat0 (stand-in): the pad is released and it is said; this session in front again: the pad is listed and opened again");
++        send(pad, EV_KEY, BTN_START, 1);
++        send(pad, EV_ABS, ABS_HAT0Y, -1);
++        send(pad, EV_SYN, SYN_REPORT, 0);
++        now += 10000000;
++        watch.poll(now);
++        auto e = reader.poll(now);
++        row(e.size() == 1 && e[0].key == MenuKey::Up && e[0].state == KeyState::Pressed, "and it works the up key again");
++    }
+     (void)stick;
+     (void)locked;
+     std::printf("%s: %d failing row(s)\n", failures ? "FAIL" : "PASS", failures);
+diff --git a/autotests/stereotracking/MenuKeySenderTest.cpp b/autotests/stereotracking/MenuKeySenderTest.cpp
+index bbcd446..d0d5abf 100644
+--- a/autotests/stereotracking/MenuKeySenderTest.cpp
++++ b/autotests/stereotracking/MenuKeySenderTest.cpp
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: BSD-2-Clause
+ // The session's MENU_KEY sender: only after a SELECT that chose the keys, the channel's own envelope,
+ // epoch and one sequence counter, one write per change, and nothing the phone would refuse.
++#include "MenuKeyDispatch.h"
+ #include "Session.h"
+ #include <cstdio>
+ #include <string>
+@@ -100,6 +101,17 @@ int main()
+         row(!s.menuKeysChosen() && !s.sendMenuKey(MenuKey::Up, KeyState::Pressed, t0) && wire.count(7) == 0 && wire.writes.size() == 1,
+             "a phone that offered only bit 0: SELECT 1 and never a type 7");
+     }
++    {
++        // REVIEW.md point 2: the person's switch off.
++        Wire off;
++        Options options;
++        options.menuKeys = false;
++        Session o(grant(), 7, options, 19, consumer, off.writer(), t0);
++        o.receive(hello(3), t0);
++        row(off.writes.size() == 1 && get(off.writes[0], 32 + 32, 8) == 1 && !o.menuKeysChosen() && o.menuKeysDeclined()
++                && !o.sendMenuKey(MenuKey::Up, KeyState::Pressed, t0) && off.count(7) == 0,
++            "the switch off: a phone that offered bit 1 gets SELECT 1, the keys are not chosen (said as declined) and never a type 7");
++    }
+     Wire wire;
+     Session s(grant(), 7, {}, 19, consumer, wire.writer(), t0);
+     s.receive(hello(3), t0);
+@@ -133,6 +145,25 @@ int main()
+     row(s.sendMenuKey(MenuKey::Down, KeyState::Pressed, pressedAt + 700000000) && s.sendMenuKey(MenuKey::Down, KeyState::Cancelled, pressedAt + 710000000)
+             && std::vector<uint8_t>(wire.writes.back().begin() + 32, wire.writes.back().end()) == std::vector<uint8_t>{2, 0, 2, 0, 0, 0, 0, 0},
+         "down pressed then cancelled: the page's example bytes");
++    {
++        // REVIEW.md point 9: a refused change does not drop the turn's other changes.
++        const size_t before = wire.writes.size();
++        std::vector<KeyChange> refused;
++        const std::vector<KeyChange> turn{{MenuKey::Up, KeyState::Released, pressedAt + 800000000}, {MenuKey::Down, KeyState::Released, pressedAt + 800000000},
++                                          {MenuKey::Up, KeyState::Pressed, pressedAt + 800000000}};
++        const size_t sent = sendKeyChanges(
++            turn,
++            [&](const KeyChange &c) {
++                return s.sendMenuKey(c.key, c.state, c.timeNs);
++            },
++            [&](const KeyChange &c) {
++                refused.push_back(c);
++            });
++        row(sent == 1 && refused.size() == 2 && wire.writes.size() == before + 1
++                && std::vector<uint8_t>(wire.writes.back().begin() + 32, wire.writes.back().end()) == std::vector<uint8_t>{1, 0, 1, 0, 0, 0, 0, 0},
++            "a turn of three changes whose first two are refused (keys not pressed): both are told, and the third, up pressed, is still sent");
++        s.sendMenuKey(MenuKey::Up, KeyState::Released, pressedAt + 850000000);
++    }
+     std::string error;
+     uint64_t last = 0;
+     bool increasing = true;
+@@ -142,7 +173,7 @@ int main()
+         if (m)
+             last = m->sequence;
+     }
+-    row(increasing && wire.count(7) == 4, "every message decodes on the phone's side and the sequence only increases");
++    row(increasing && wire.count(7) == 6, "every message decodes on the phone's side and the sequence only increases");
+     row(s.sendMenuKey(MenuKey::Up, KeyState::Pressed, t0 + 900000000), "up pressed again");
+     s.stop(TrackingReason::PeerDisconnected);
+     const auto before = wire.writes.size();
+diff --git a/po/de/kcm_krdpserver.po b/po/de/kcm_krdpserver.po
+index 42e88e8..f8ab3d7 100644
+--- a/po/de/kcm_krdpserver.po
++++ b/po/de/kcm_krdpserver.po
+@@ -379,3 +379,25 @@ msgstr "Benuzter bearbeiten …"
+ msgctxt "@action:button"
+ msgid "Remove user…"
+ msgstr "Benutzer entfernen …"
++
++#: ui/main.qml:286
++#, kde-format
++msgctxt "title:group Group of settings for a phone used as a headset"
++msgid "Headset"
++msgstr ""
++
++#: ui/main.qml:291
++#, kde-format
++msgctxt "@option:check"
++msgid "Work the headset's menu from this computer's controller"
++msgstr ""
++
++#: ui/main.qml:306
++#, kde-format
++msgctxt "@info"
++msgid ""
++"During head tracking, holding Start with the pad's up or down on a "
++"controller connected to this computer works the phone's menu. The game "
++"still receives those buttons. A change applies from the phone's next "
++"connection."
++msgstr ""
+diff --git a/po/es/kcm_krdpserver.po b/po/es/kcm_krdpserver.po
+index 0b59ddc..2f5a42b 100644
+--- a/po/es/kcm_krdpserver.po
++++ b/po/es/kcm_krdpserver.po
+@@ -376,3 +376,25 @@ msgstr "Modificar usuario…"
+ msgctxt "@action:button"
+ msgid "Remove user…"
+ msgstr "Eliminar usuario…"
++
++#: ui/main.qml:286
++#, kde-format
++msgctxt "title:group Group of settings for a phone used as a headset"
++msgid "Headset"
++msgstr ""
++
++#: ui/main.qml:291
++#, kde-format
++msgctxt "@option:check"
++msgid "Work the headset's menu from this computer's controller"
++msgstr ""
++
++#: ui/main.qml:306
++#, kde-format
++msgctxt "@info"
++msgid ""
++"During head tracking, holding Start with the pad's up or down on a "
++"controller connected to this computer works the phone's menu. The game "
++"still receives those buttons. A change applies from the phone's next "
++"connection."
++msgstr ""
+diff --git a/po/fr/kcm_krdpserver.po b/po/fr/kcm_krdpserver.po
+index 85114fb..a1dd23b 100644
+--- a/po/fr/kcm_krdpserver.po
++++ b/po/fr/kcm_krdpserver.po
+@@ -385,3 +385,25 @@ msgstr "Supprimer un utilisateur..."
+ #~ msgctxt "@label:textbox"
+ #~ msgid "Listening Address:"
+ #~ msgstr "Adresse d'écoute :"
++
++#: ui/main.qml:286
++#, kde-format
++msgctxt "title:group Group of settings for a phone used as a headset"
++msgid "Headset"
++msgstr ""
++
++#: ui/main.qml:291
++#, kde-format
++msgctxt "@option:check"
++msgid "Work the headset's menu from this computer's controller"
++msgstr ""
++
++#: ui/main.qml:306
++#, kde-format
++msgctxt "@info"
++msgid ""
++"During head tracking, holding Start with the pad's up or down on a "
++"controller connected to this computer works the phone's menu. The game "
++"still receives those buttons. A change applies from the phone's next "
++"connection."
++msgstr ""
+diff --git a/po/ja/kcm_krdpserver.po b/po/ja/kcm_krdpserver.po
+index a58fd86..424948c 100644
+--- a/po/ja/kcm_krdpserver.po
++++ b/po/ja/kcm_krdpserver.po
+@@ -371,3 +371,25 @@ msgstr "ユーザーを編集…"
+ msgctxt "@action:button"
+ msgid "Remove user…"
+ msgstr "ユーザーを削除…"
++
++#: ui/main.qml:286
++#, kde-format
++msgctxt "title:group Group of settings for a phone used as a headset"
++msgid "Headset"
++msgstr ""
++
++#: ui/main.qml:291
++#, kde-format
++msgctxt "@option:check"
++msgid "Work the headset's menu from this computer's controller"
++msgstr ""
++
++#: ui/main.qml:306
++#, kde-format
++msgctxt "@info"
++msgid ""
++"During head tracking, holding Start with the pad's up or down on a "
++"controller connected to this computer works the phone's menu. The game "
++"still receives those buttons. A change applies from the phone's next "
++"connection."
++msgstr ""
+diff --git a/po/ko/kcm_krdpserver.po b/po/ko/kcm_krdpserver.po
+index 2fb6ae7..ff2f9cd 100644
+--- a/po/ko/kcm_krdpserver.po
++++ b/po/ko/kcm_krdpserver.po
+@@ -369,3 +369,25 @@ msgstr "사용자 삭제…"
+ #~ msgctxt "@title"
+ #~ msgid "Additional Users"
+ #~ msgstr "추가 사용자"
++
++#: ui/main.qml:286
++#, kde-format
++msgctxt "title:group Group of settings for a phone used as a headset"
++msgid "Headset"
++msgstr ""
++
++#: ui/main.qml:291
++#, kde-format
++msgctxt "@option:check"
++msgid "Work the headset's menu from this computer's controller"
++msgstr ""
++
++#: ui/main.qml:306
++#, kde-format
++msgctxt "@info"
++msgid ""
++"During head tracking, holding Start with the pad's up or down on a "
++"controller connected to this computer works the phone's menu. The game "
++"still receives those buttons. A change applies from the phone's next "
++"connection."
++msgstr ""
+diff --git a/po/pl/kcm_krdpserver.po b/po/pl/kcm_krdpserver.po
+index 8ad5eaa..79a86c7 100644
+--- a/po/pl/kcm_krdpserver.po
++++ b/po/pl/kcm_krdpserver.po
+@@ -376,3 +376,25 @@ msgstr "Usuń użytkownika…"
+ #~ msgctxt "@title"
+ #~ msgid "Additional Users"
+ #~ msgstr "Dodatkowi użytkownicy"
++
++#: ui/main.qml:286
++#, kde-format
++msgctxt "title:group Group of settings for a phone used as a headset"
++msgid "Headset"
++msgstr ""
++
++#: ui/main.qml:291
++#, kde-format
++msgctxt "@option:check"
++msgid "Work the headset's menu from this computer's controller"
++msgstr ""
++
++#: ui/main.qml:306
++#, kde-format
++msgctxt "@info"
++msgid ""
++"During head tracking, holding Start with the pad's up or down on a "
++"controller connected to this computer works the phone's menu. The game "
++"still receives those buttons. A change applies from the phone's next "
++"connection."
++msgstr ""
+diff --git a/po/pt_BR/kcm_krdpserver.po b/po/pt_BR/kcm_krdpserver.po
+index 0c12d3a..3bc9f21 100644
+--- a/po/pt_BR/kcm_krdpserver.po
++++ b/po/pt_BR/kcm_krdpserver.po
+@@ -385,3 +385,25 @@ msgstr "Remover usuário…"
+ #~ msgctxt "@title"
+ #~ msgid "Additional Users"
+ #~ msgstr "Usuários adicionais"
++
++#: ui/main.qml:286
++#, kde-format
++msgctxt "title:group Group of settings for a phone used as a headset"
++msgid "Headset"
++msgstr ""
++
++#: ui/main.qml:291
++#, kde-format
++msgctxt "@option:check"
++msgid "Work the headset's menu from this computer's controller"
++msgstr ""
++
++#: ui/main.qml:306
++#, kde-format
++msgctxt "@info"
++msgid ""
++"During head tracking, holding Start with the pad's up or down on a "
++"controller connected to this computer works the phone's menu. The game "
++"still receives those buttons. A change applies from the phone's next "
++"connection."
++msgstr ""
+diff --git a/po/zh_CN/kcm_krdpserver.po b/po/zh_CN/kcm_krdpserver.po
+index 21cf4a8..2b877d0 100644
+--- a/po/zh_CN/kcm_krdpserver.po
++++ b/po/zh_CN/kcm_krdpserver.po
+@@ -362,3 +362,25 @@ msgstr "修改用户…"
+ msgctxt "@action:button"
+ msgid "Remove user…"
+ msgstr "移除用户…"
++
++#: ui/main.qml:286
++#, kde-format
++msgctxt "title:group Group of settings for a phone used as a headset"
++msgid "Headset"
++msgstr ""
++
++#: ui/main.qml:291
++#, kde-format
++msgctxt "@option:check"
++msgid "Work the headset's menu from this computer's controller"
++msgstr ""
++
++#: ui/main.qml:306
++#, kde-format
++msgctxt "@info"
++msgid ""
++"During head tracking, holding Start with the pad's up or down on a "
++"controller connected to this computer works the phone's menu. The game "
++"still receives those buttons. A change applies from the phone's next "
++"connection."
++msgstr ""
+diff --git a/po/zh_TW/kcm_krdpserver.po b/po/zh_TW/kcm_krdpserver.po
+index b5848cf..39cdc59 100644
+--- a/po/zh_TW/kcm_krdpserver.po
++++ b/po/zh_TW/kcm_krdpserver.po
+@@ -366,3 +366,25 @@ msgstr "遠端使用者…"
+ #~ msgctxt "@title"
+ #~ msgid "Additional Users"
+ #~ msgstr "額外使用者"
++
++#: ui/main.qml:286
++#, kde-format
++msgctxt "title:group Group of settings for a phone used as a headset"
++msgid "Headset"
++msgstr ""
++
++#: ui/main.qml:291
++#, kde-format
++msgctxt "@option:check"
++msgid "Work the headset's menu from this computer's controller"
++msgstr ""
++
++#: ui/main.qml:306
++#, kde-format
++msgctxt "@info"
++msgid ""
++"During head tracking, holding Start with the pad's up or down on a "
++"controller connected to this computer works the phone's menu. The game "
++"still receives those buttons. A change applies from the phone's next "
++"connection."
++msgstr ""
+diff --git a/server/PanelSessionService.cpp b/server/PanelSessionService.cpp
+index aef71ef..cd70b94 100644
+--- a/server/PanelSessionService.cpp
++++ b/server/PanelSessionService.cpp
+@@ -2,6 +2,7 @@
+ #include "PanelSessionService.h"
+ #include "SessionController.h"
+ #include "HeadsetPoseConsumer.h"
++#include "krdpserversettings.h"
+ #include <RdpConnection.h>
+ #include <QStandardPaths>
+ #include <PanelDescriptor.h>
+@@ -158,7 +159,13 @@ QVariantMap PanelSessionService::acquireApproved(const QByteArray &descriptor, c
+                     grant.source.seat = "paired-headset";
+                     const QString path = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/stereodroidvr/pose");
+                     auto consumer = std::make_shared<HeadsetPoseConsumer>(path.toStdString());
+-                    if (!connection->configureStereoTracking(grant, {}, consumer)) {
++                    // The person's switch on KRdp's settings page, read again for every connection, so a change applies
++                    // from the phone's next connection.
++                    auto settings = ServerConfig::self();
++                    settings->load();
++                    KRdp::StereoTracking::Options options;
++                    options.menuKeys = settings->menuKeysFromController();
++                    if (!connection->configureStereoTracking(grant, options, consumer)) {
+                         controller->reportPanelFailure("tracking", QStringLiteral("The computer could not set up headset tracking."));
+                         connection->close(KRdp::RdpConnection::CloseReason::None);
+                     }
+diff --git a/src/StereoPose.h b/src/StereoPose.h
+index 5e821b7..673aa71 100644
+--- a/src/StereoPose.h
++++ b/src/StereoPose.h
+@@ -16,6 +16,10 @@ struct Options {
+     uint16_t rate = 60;
+     uint16_t sensor = 15;
+     uint16_t mounting = 1;
++    // The computer's controller works the phone's menu (MENU_KEY) when the phone offers it: the person's switch on
++    // KRdp's settings page (krdpserverrc [General] MenuKeysFromController), on by default. Off: the capability is not
++    // chosen in SELECT and no controller is opened.
++    bool menuKeys = true;
+ };
+ }
+ using TrackingId = std::array<uint8_t, 16>;
+diff --git a/src/kcm/krdpserversettings.kcfg b/src/kcm/krdpserversettings.kcfg
+index f184c23..cad5903 100644
+--- a/src/kcm/krdpserversettings.kcfg
++++ b/src/kcm/krdpserversettings.kcfg
+@@ -39,5 +39,9 @@ SPDX-License-Identifier: BSD-2-Clause
+       <label>Autostart the server on login</label>
+       <default>false</default>
+     </entry>
++    <entry name="MenuKeysFromController" type="Bool">
++      <label>A game controller connected to this computer works the headset's menu during head tracking (Start held with the pad's up or down); the game still receives those buttons</label>
++      <default>true</default>
++    </entry>
+   </group>
+ </kcfg>
+diff --git a/src/kcm/ui/main.qml b/src/kcm/ui/main.qml
+index 731692b..d76b27c 100644
+--- a/src/kcm/ui/main.qml
++++ b/src/kcm/ui/main.qml
+@@ -281,6 +281,31 @@ KCM.ScrollViewKCM {
+             }
+         }
+ 
++        Item {
++            Kirigami.FormData.isSection: true
++            Kirigami.FormData.label: i18nc("title:group Group of settings for a phone used as a headset", "Headset")
++        }
++
++        QQC2.CheckBox {
++            id: menuKeysFromController
++            text: i18nc("@option:check", "Work the headset's menu from this computer's controller")
++            checked: settings.menuKeysFromController
++            onToggled: {
++                settings.menuKeysFromController = checked;
++            }
++            KCM.SettingStateBinding {
++                configObject: settings
++                settingName: "menuKeysFromController"
++            }
++        }
++
++        QQC2.Label {
++            Layout.maximumWidth: Kirigami.Units.gridUnit * 24
++            wrapMode: Text.Wrap
++            font: Kirigami.Theme.smallFont
++            text: i18nc("@info", "During head tracking, holding Start with the pad's up or down on a controller connected to this computer works the phone's menu. The game still receives those buttons. A change applies from the phone's next connection.")
++        }
++
+         Item {
+             Kirigami.FormData.isSection: true
+             Kirigami.FormData.label: i18nc("title:group Group of RDP server settings", "Security Certificates")
+diff --git a/src/stereotracking/Channel.cpp b/src/stereotracking/Channel.cpp
+index 9762ce1..d34c3c0 100644
+--- a/src/stereotracking/Channel.cpp
++++ b/src/stereotracking/Channel.cpp
+@@ -1,7 +1,11 @@
+ // SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #include "Channel.h"
++#include "MenuKeyDispatch.h"
+ #include "krdp_logging.h"
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QProcess>
+ #include <freerdp/channels/wtsvc.h>
+ #include <time.h>
+ #include <winpr/wtsapi.h>
+@@ -51,20 +55,40 @@ void Channel::readControllers(uint64_t now)
+         const auto log = [](const std::string &line) {
+             qCInfo(KRDP).noquote() << QString::fromStdString(line);
+         };
++        // A controller that cannot be read is told to the person through the edition's problems engine (LOCAL17 and
++        // LOCAL18 of debian/catch-capability-lang), with the reason in the details; when every controller found can be
++        // read again (or the one that could not left), the record is cleared.
++        ControllerReader::Problems problems;
++        problems.cannotRead = [](const std::string &name, const std::string &why) {
++            const auto details = QString::fromUtf8(QJsonDocument(QJsonObject{{QStringLiteral("severity"), QStringLiteral("degraded")},
++                                                                             {QStringLiteral("reason"), QString::fromStdString(why)}})
++                                                       .toJson(QJsonDocument::Compact));
++            QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
++                                    {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--severity"),
++                                     QStringLiteral("degraded"), QStringLiteral("--details"), details, QStringLiteral("krdp"),
++                                     QStringLiteral("menu-keys-controller"), QStringLiteral("LOCAL18"), QString::fromStdString(name)});
++        };
++        problems.readable = [] {
++            QProcess::startDetached(QStringLiteral("/usr/bin/sparky-stereo-problems"),
++                                    {QStringLiteral("clear"), QStringLiteral("--person"), QStringLiteral("krdp"), QStringLiteral("menu-keys-controller")});
++        };
+         qCInfo(KRDP) << "STEREO_MENU_KEYS chosen: the computer's controllers work the phone's menu";
+-        m_controllers = std::make_unique<ControllerReader>(log);
++        m_controllers = std::make_unique<ControllerReader>(log, ControllerReader::openEventNode, std::move(problems));
+         m_watch = std::make_unique<ControllerWatch>(*m_controllers, log, now);
+     }
+     m_watch->poll(now);
+-    // Each change goes out at once, in its own write: the phone times presses and holds from arrival.
+-    for (const auto &change : m_controllers->poll(now)) {
+-        if (!m_session->sendMenuKey(change.key, change.state, change.timeNs)) {
+-            if (!m_session->closed())
+-                qCWarning(KRDP) << "STEREO_MENU_KEYS key change out of order, not sent: key" << uint16_t(change.key) << "state" << uint16_t(change.state);
+-            break;
+-        }
++    // Each change goes out at once, in its own write: the phone times presses and holds from arrival. A refused change
++    // is said and the others still go.
++    if (sendKeyChanges(
++            m_controllers->poll(now),
++            [this](const KeyChange &change) {
++                return m_session->sendMenuKey(change.key, change.state, change.timeNs);
++            },
++            [this](const KeyChange &change) {
++                if (!m_session->closed())
++                    qCWarning(KRDP) << "STEREO_MENU_KEYS key change out of order, not sent: key" << uint16_t(change.key) << "state" << uint16_t(change.state);
++            }))
+         m_keysWritten = true;
+-    }
+ }
+ void Channel::releaseControllers()
+ {
+@@ -128,8 +152,13 @@ void Channel::poll(uint64_t now, bool recenter)
+     }
+     if (recenter)
+         m_session->recenter(now);
+-    if (m_session->menuKeysChosen())
++    if (m_session->menuKeysChosen()) {
+         readControllers(now);
++    } else if (m_session->menuKeysDeclined() && !m_declinedSaid) {
++        m_declinedSaid = true;
++        qCInfo(KRDP) << "STEREO_MENU_KEYS not chosen: the phone offered the menu keys, and \"Work the headset's menu from this computer's controller\" is off"
++                        " in System Settings, Remote Desktop; no controller is read";
++    }
+     m_session->tick(now);
+     if (m_session->state() != m_loggedState || m_session->reason() != m_loggedReason) {
+         m_loggedState = m_session->state();
+diff --git a/src/stereotracking/Channel.h b/src/stereotracking/Channel.h
+index faf164d..eb6e1d0 100644
+--- a/src/stereotracking/Channel.h
++++ b/src/stereotracking/Channel.h
+@@ -34,6 +34,7 @@ private:
+     std::optional<uint64_t> m_closeAt;
+     bool m_ready = false;
+     bool m_keysWritten = false;
++    bool m_declinedSaid = false;
+     TrackingState m_loggedState = TrackingState::Pending;
+     TrackingReason m_loggedReason = TrackingReason::None;
+ };
+diff --git a/src/stereotracking/ControllerReader.cpp b/src/stereotracking/ControllerReader.cpp
+index 95c91d8..993a43a 100644
+--- a/src/stereotracking/ControllerReader.cpp
++++ b/src/stereotracking/ControllerReader.cpp
+@@ -7,6 +7,7 @@
+ #include <climits>
+ #include <cstdlib>
+ #include <cstring>
++#include <ctime>
+ #include <fcntl.h>
+ #include <sstream>
+ #include <sys/ioctl.h>
+@@ -14,19 +15,28 @@
+ #ifdef HAVE_SYSTEMD
+ #include <systemd/sd-device.h>
+ #include <systemd/sd-event.h>
++#include <systemd/sd-login.h>
+ #endif
+ 
+ namespace KRdp::StereoTracking
+ {
+ namespace
+ {
++bool madeByProgram(const std::string &syspath)
++{
++    return syspath.rfind("/sys/devices/virtual/", 0) == 0;
++}
+ std::string describe(const Controller &c)
+ {
+     std::string text = "\"" + c.name + "\" (" + c.devnode;
+-    if (c.syspath.rfind("/sys/devices/virtual/", 0) == 0)
++    if (madeByProgram(c.syspath))
+         text += ", a virtual controller";
+     return text + ")";
+ }
++const char *keyName(MenuKey key)
++{
++    return key == MenuKey::Up ? "up" : "down";
++}
+ bool test(const unsigned long *bits, unsigned bit)
+ {
+     constexpr unsigned word = sizeof(unsigned long) * CHAR_BIT;
+@@ -58,9 +68,10 @@ bool readState(int fd, bool hat, PadState &state, AxisRange *range, std::string
+ }
+ }
+ 
+-ControllerReader::ControllerReader(Log log, Open open)
++ControllerReader::ControllerReader(Log log, Open open, Problems problems)
+     : m_log(std::move(log))
+     , m_open(std::move(open))
++    , m_problems(std::move(problems))
+ {
+ }
+ 
+@@ -100,6 +111,13 @@ std::optional<OpenedController> ControllerReader::openEventNode(const Controller
+     const bool hat = hasBit(controller.absBits, ABS_HAT0Y);
+     OpenedController opened;
+     opened.fd = fd;
++    // The events' stamps on the clock the worker reads (Channel::now()), so a key's change carries the kernel's time
++    // (drivers/input/evdev.c, EVIOCSCLOCKID: CLOCK_REALTIME, CLOCK_MONOTONIC or CLOCK_BOOTTIME).
++    int clock = CLOCK_BOOTTIME;
++    if (ioctl(fd, EVIOCSCLOCKID, &clock) == 0)
++        opened.stamped = true;
++    else
++        opened.clockNote = std::string("its events' clock could not be set (EVIOCSCLOCKID): ") + std::strerror(errno);
+     if (!readState(fd, hat, opened.state, &opened.hat, why)) {
+         ::close(fd);
+         return {};
+@@ -117,6 +135,18 @@ void ControllerReader::logOnce(const std::string &syspath, const std::string &te
+         m_log(text);
+ }
+ 
++void ControllerReader::cannotRead(const Controller &controller, const std::string &why)
++{
++    logOnce(controller.syspath,
++            "STEREO_MENU_KEYS controller " + describe(controller) + " cannot be read for the phone's menu: " + why
++                + "; the phone's own buttons and its own controller still open the menu");
++    if (m_unreadable.emplace(controller.syspath, controller.name).second) {
++        m_readableSaid = false;
++        if (m_problems.cannotRead)
++            m_problems.cannotRead(controller.name, why);
++    }
++}
++
+ void ControllerReader::found(const Controller &controller, uint64_t)
+ {
+     if (m_opened.count(controller.syspath))
+@@ -130,19 +160,38 @@ void ControllerReader::found(const Controller &controller, uint64_t)
+                     + (start ? "up and down on a pad" : "Menu (Start) button"));
+         return;
+     }
++    if (const auto seat = m_seats.find(controller.seat); seat != m_seats.end() && seat->second.first != SeatState::Ours) {
++        if (seat->second.first == SeatState::Others)
++            logOnce(controller.syspath,
++                    "STEREO_MENU_KEYS controller " + describe(controller) + " is not read now: another person's session is in front on "
++                        + controller.seat + "; it is read when this session is in front again");
++        else
++            cannotRead(controller, "whose session is in front on " + controller.seat + " cannot be told: " + seat->second.second);
++        return;
++    }
+     std::string why;
+     auto io = m_open(controller, why);
+     if (!io) {
+-        logOnce(controller.syspath,
+-                "STEREO_MENU_KEYS controller " + describe(controller) + " cannot be read for the phone's menu: " + why
+-                    + "; the phone's own buttons and its own controller still open the menu");
++        cannotRead(controller, why);
+         return;
+     }
+-    m_keys.add(controller.syspath, io->hat, io->state);
++    const bool stamped = io->stamped;
++    const std::string clockNote = io->clockNote;
++    m_keys.add(controller.syspath, io->hat, io->state, madeByProgram(controller.syspath));
+     m_opened.emplace(controller.syspath, Opened{controller, std::move(*io), {}});
+     m_logged.erase(controller.syspath);
++    m_unreadable.erase(controller.syspath);
+     m_log("STEREO_MENU_KEYS reading controller " + describe(controller)
+-          + " for the phone's menu (Menu held with the pad's up or down); it is not grabbed, so the game still gets every button");
++          + " for the phone's menu: Menu is the kernel's Start key (BTN_START), held with "
++          + (pad ? (hat ? "the pad keys (BTN_DPAD_UP, BTN_DPAD_DOWN) or the hat axis (ABS_HAT0Y)" : "the pad keys (BTN_DPAD_UP, BTN_DPAD_DOWN)")
++                 : "the hat axis (ABS_HAT0Y)")
++          + "; it is not grabbed, so the game still gets every button; key times are "
++          + (stamped ? std::string("the kernel's") : "this computer's reading times (" + clockNote + ")"));
++    if (m_unreadable.empty() && !m_readableSaid) {
++        m_readableSaid = true;
++        if (m_problems.readable)
++            m_problems.readable();
++    }
+ }
+ 
+ void ControllerReader::close(const std::string &syspath, const std::string &why, uint64_t now)
+@@ -159,7 +208,46 @@ void ControllerReader::close(const std::string &syspath, const std::string &why,
+ void ControllerReader::lost(const std::string &syspath, uint64_t now)
+ {
+     m_logged.erase(syspath);
++    const bool wasUnreadable = m_unreadable.erase(syspath) > 0;
+     close(syspath, "removed", now);
++    // The controller that could not be read left: nothing is left to tell about it.
++    if (wasUnreadable && m_unreadable.empty() && !m_readableSaid) {
++        m_readableSaid = true;
++        if (m_problems.readable)
++            m_problems.readable();
++    }
++}
++
++void ControllerReader::seat(const std::string &seat, SeatState state, const std::string &why, uint64_t now)
++{
++    m_seats[seat] = {state, why};
++    // What was said about controllers before is said again under the new state.
++    m_logged.clear();
++    if (state == SeatState::Ours)
++        return;
++    std::vector<Controller> gone;
++    for (const auto &[syspath, opened] : m_opened) {
++        if (opened.controller.seat == seat)
++            gone.push_back(opened.controller);
++    }
++    for (const auto &controller : gone) {
++        if (state == SeatState::Others) {
++            close(controller.syspath, "another person's session is in front on " + seat + "; it is read again when this session is in front", now);
++        } else {
++            const std::string reason = "whose session is in front on " + seat + " cannot be told: " + why;
++            close(controller.syspath, reason, now);
++            cannotRead(controller, reason);
++        }
++    }
++}
++
++void ControllerReader::listed()
++{
++    if (m_unreadable.empty() && !m_readableSaid) {
++        m_readableSaid = true;
++        if (m_problems.readable)
++            m_problems.readable();
++    }
+ }
+ 
+ std::vector<KeyChange> ControllerReader::poll(uint64_t now)
+@@ -167,8 +255,7 @@ std::vector<KeyChange> ControllerReader::poll(uint64_t now)
+     struct Frame {
+         std::string device;
+         std::vector<input_event> events;
+-        long sec;
+-        long usec;
++        uint64_t time;
+         size_t order;
+     };
+     std::vector<Frame> frames;
+@@ -191,7 +278,8 @@ std::vector<KeyChange> ControllerReader::poll(uint64_t now)
+                 const auto &event = buffer[i];
+                 opened.partial.push_back(event);
+                 if (event.type == EV_SYN && event.code == SYN_REPORT) {
+-                    frames.push_back({syspath, std::move(opened.partial), long(event.input_event_sec), long(event.input_event_usec), frames.size()});
++                    const uint64_t stamp = uint64_t(event.input_event_sec) * 1000000000ULL + uint64_t(event.input_event_usec) * 1000ULL;
++                    frames.push_back({syspath, std::move(opened.partial), opened.io.stamped ? stamp : now, frames.size()});
+                     opened.partial.clear();
+                 }
+             }
+@@ -199,14 +287,15 @@ std::vector<KeyChange> ControllerReader::poll(uint64_t now)
+                 break;
+         }
+     }
+-    // The kernel stamps each report; the controller whose combination went down first is followed.
++    // The kernel stamps each report; the controller whose combination went down first is followed, and each change
++    // carries its report's time.
+     std::stable_sort(frames.begin(), frames.end(), [](const Frame &a, const Frame &b) {
+-        return a.sec != b.sec ? a.sec < b.sec : a.usec < b.usec;
++        return a.time < b.time;
+     });
+     for (const auto &frame : frames) {
+         const auto it = m_opened.find(frame.device);
+         for (const auto &event : frame.events) {
+-            if (!m_keys.event(frame.device, event, now))
++            if (!m_keys.event(frame.device, event, frame.time))
+                 continue;
+             PadState state;
+             if (it != m_opened.end() && it->second.io.query && it->second.io.query(state))
+@@ -215,6 +304,14 @@ std::vector<KeyChange> ControllerReader::poll(uint64_t now)
+                 gone.emplace_back(frame.device, "its state could not be read again after the kernel dropped events");
+         }
+     }
++    for (const auto &copy : m_keys.takeCopies()) {
++        const auto nameOf = [this](const std::string &syspath) {
++            const auto it = m_opened.find(syspath);
++            return it != m_opened.end() ? describe(it->second.controller) : syspath;
++        };
++        m_log("STEREO_MENU_KEYS controller " + nameOf(copy.device) + " pressed " + keyName(copy.key) + " " + std::to_string(copy.lagNs / 1000000)
++              + " ms after " + nameOf(copy.of) + " did: taken as its copy (a program shows that controller again), not sent");
++    }
+     for (const auto &[syspath, why] : gone)
+         close(syspath, why, now);
+     m_keys.settle(now);
+@@ -226,14 +323,30 @@ struct ControllerWatch::Private {
+     ControllerReader &reader;
+     ControllerReader::Log log;
+     uint64_t now = 0;
++    ActiveUid activeUid;
+     sd_event *event = nullptr;
+     sd_device_monitor *monitor = nullptr;
++    sd_login_monitor *login = nullptr;
++    sd_event_source *loginSource = nullptr;
++    std::map<std::string, SeatState> seats{};
+     bool failed = false;
+     ~Private()
+     {
++        sd_event_source_unref(loginSource);
++        sd_login_monitor_unref(login);
+         sd_device_monitor_unref(monitor);
+         sd_event_unref(event);
+     }
++    void refresh(const std::string &seat, bool relist);
++    void list();
++    void seatsChanged()
++    {
++        std::vector<std::string> known;
++        for (const auto &[seat, state] : seats)
++            known.push_back(seat);
++        for (const auto &seat : known)
++            refresh(seat, true);
++    }
+ };
+ namespace
+ {
+@@ -250,6 +363,9 @@ std::optional<Controller> controllerOf(sd_device *device)
+     if (sd_device_get_syspath(device, &syspath) < 0 || sd_device_get_devname(device, &devname) < 0)
+         return {};
+     Controller controller{syspath, devname, {}, {}, {}};
++    const char *seat = nullptr;
++    if (sd_device_get_property_value(device, "ID_SEAT", &seat) >= 0 && seat && *seat)
++        controller.seat = seat;
+     sd_device *parent = nullptr; // owned by device
+     if (sd_device_get_parent_with_subsystem_devtype(device, "input", nullptr, &parent) >= 0) {
+         const char *value = nullptr;
+@@ -264,9 +380,63 @@ std::optional<Controller> controllerOf(sd_device *device)
+ }
+ }
+ 
+-ControllerWatch::ControllerWatch(ControllerReader &reader, ControllerReader::Log log, uint64_t now)
+-    : d(new Private{reader, std::move(log), now})
++void ControllerWatch::Private::refresh(const std::string &seat, bool relist)
++{
++    uid_t uid = 0;
++    const int r = activeUid(seat, uid);
++    SeatState state = SeatState::Unknown;
++    std::string why;
++    if (r >= 0) {
++        state = uid == getuid() ? SeatState::Ours : SeatState::Others;
++    } else if (r == -ENODATA) {
++        state = SeatState::Others;
++        why = "no session is active";
++    } else {
++        why = std::string("sd_seat_get_active: ") + std::strerror(-r);
++    }
++    const auto it = seats.find(seat);
++    if (it != seats.end() && it->second == state)
++        return;
++    const bool wasOurs = it != seats.end() && it->second == SeatState::Ours;
++    seats[seat] = state;
++    if (it != seats.end() || state != SeatState::Ours)
++        log("STEREO_MENU_KEYS on " + seat + ": "
++            + (state == SeatState::Ours ? std::string("this session is in front, so its controllers are read")
++                                        : state == SeatState::Others ? "another person's session is in front, so its controllers are not read"
++                                                                     : "whose session is in front cannot be told (" + why + "), so its controllers are not read"));
++    reader.seat(seat, state, why, now);
++    if (relist && state == SeatState::Ours && !wasOurs)
++        list();
++}
++
++void ControllerWatch::Private::list()
++{
++    sd_device_enumerator *enumerator = nullptr;
++    int r = sd_device_enumerator_new(&enumerator);
++    if (r >= 0 && (r = sd_device_enumerator_add_match_subsystem(enumerator, "input", 1)) >= 0
++        && (r = sd_device_enumerator_add_match_sysname(enumerator, "event*")) >= 0
++        && (r = sd_device_enumerator_add_match_property(enumerator, "ID_INPUT_JOYSTICK", "1")) >= 0) {
++        for (sd_device *device = sd_device_enumerator_get_device_first(enumerator); device; device = sd_device_enumerator_get_device_next(enumerator)) {
++            if (const auto controller = controllerOf(device)) {
++                if (!seats.count(controller->seat))
++                    refresh(controller->seat, false);
++                reader.found(*controller, now);
++            }
++        }
++    } else {
++        log(std::string("STEREO_MENU_KEYS cannot list the controllers: ") + std::strerror(-r));
++    }
++    sd_device_enumerator_unref(enumerator);
++}
++
++ControllerWatch::ControllerWatch(ControllerReader &reader, ControllerReader::Log log, uint64_t now, ActiveUid activeUid)
++    : d(new Private{reader, std::move(log), now, std::move(activeUid)})
+ {
++    if (!d->activeUid) {
++        d->activeUid = [](const std::string &seat, uid_t &uid) {
++            return sd_seat_get_active(seat.c_str(), nullptr, &uid);
++        };
++    }
+     const auto failed = [this](const char *step, int r) {
+         d->log(std::string("STEREO_MENU_KEYS cannot follow controllers that come and go (") + step + "): " + std::strerror(-r));
+     };
+@@ -292,8 +462,11 @@ ControllerWatch::ControllerWatch(ControllerReader &reader, ControllerReader::Log
+                             if (sd_device_get_syspath(device, &syspath) >= 0)
+                                 p->reader.lost(syspath, p->now);
+                         } else if (action == SD_DEVICE_ADD || action == SD_DEVICE_CHANGE) {
+-                            if (const auto controller = controllerOf(device))
++                            if (const auto controller = controllerOf(device)) {
++                                if (!p->seats.count(controller->seat))
++                                    p->refresh(controller->seat, false);
+                                 p->reader.found(*controller, p->now);
++                            }
+                         }
+                         return 0;
+                     },
+@@ -301,18 +474,37 @@ ControllerWatch::ControllerWatch(ControllerReader &reader, ControllerReader::Log
+                < 0) {
+         failed("sd_device_monitor_start", r);
+     }
+-    sd_device_enumerator *list = nullptr;
+-    r = sd_device_enumerator_new(&list);
+-    if (r >= 0 && (r = sd_device_enumerator_add_match_subsystem(list, "input", 1)) >= 0 && (r = sd_device_enumerator_add_match_sysname(list, "event*")) >= 0
+-        && (r = sd_device_enumerator_add_match_property(list, "ID_INPUT_JOYSTICK", "1")) >= 0) {
+-        for (sd_device *device = sd_device_enumerator_get_device_first(list); device; device = sd_device_enumerator_get_device_next(list)) {
+-            if (const auto controller = controllerOf(device))
+-                reader.found(*controller, now);
++    // Whose session is in front on each seat (logind's seat files): another person's session takes the seat's
++    // controllers out of reading, this one's gives them back (Documentation of sd_login_monitor_new(3), category "seat").
++    if (d->event) {
++        if ((r = sd_login_monitor_new("seat", &d->login)) < 0) {
++            d->log(std::string("STEREO_MENU_KEYS cannot follow whose session is in front (sd_login_monitor_new): ") + std::strerror(-r)
++                   + "; it is read when the controllers are listed");
++        } else if ((r = sd_event_add_io(
++                        d->event,
++                        &d->loginSource,
++                        sd_login_monitor_get_fd(d->login),
++                        uint32_t(sd_login_monitor_get_events(d->login)),
++                        [](sd_event_source *, int, uint32_t, void *userdata) -> int {
++                            auto *p = static_cast<Private *>(userdata);
++                            sd_login_monitor_flush(p->login);
++                            p->seatsChanged();
++                            return 0;
++                        },
++                        d.get()))
++                   < 0) {
++            d->log(std::string("STEREO_MENU_KEYS cannot follow whose session is in front (sd_event_add_io): ") + std::strerror(-r)
++                   + "; it is read when the controllers are listed");
+         }
+-    } else {
+-        d->log(std::string("STEREO_MENU_KEYS cannot list the controllers: ") + std::strerror(-r));
+     }
+-    sd_device_enumerator_unref(list);
++    d->list();
++    d->reader.listed();
++}
++
++void ControllerWatch::seatsChanged(uint64_t now)
++{
++    d->now = now;
++    d->seatsChanged();
+ }
+ 
+ void ControllerWatch::poll(uint64_t now)
+@@ -333,7 +525,7 @@ void ControllerWatch::poll(uint64_t now)
+ #else
+ struct ControllerWatch::Private {
+ };
+-ControllerWatch::ControllerWatch(ControllerReader &, ControllerReader::Log log, uint64_t)
++ControllerWatch::ControllerWatch(ControllerReader &, ControllerReader::Log log, uint64_t, ActiveUid)
+     : d(new Private)
+ {
+     log("STEREO_MENU_KEYS cannot look for controllers: this KRdp was built without libsystemd");
+@@ -341,6 +533,9 @@ ControllerWatch::ControllerWatch(ControllerReader &, ControllerReader::Log log,
+ void ControllerWatch::poll(uint64_t)
+ {
+ }
++void ControllerWatch::seatsChanged(uint64_t)
++{
++}
+ #endif
+ 
+ ControllerWatch::~ControllerWatch() = default;
+diff --git a/src/stereotracking/ControllerReader.h b/src/stereotracking/ControllerReader.h
+index 8acd1a5..18daf21 100644
+--- a/src/stereotracking/ControllerReader.h
++++ b/src/stereotracking/ControllerReader.h
+@@ -5,6 +5,7 @@
+ #include <functional>
+ #include <memory>
+ #include <set>
++#include <sys/types.h>
+ 
+ namespace KRdp::StereoTracking
+ {
+@@ -15,6 +16,7 @@ struct Controller {
+     std::string name; // the input device's name attribute
+     std::string keyBits; // the input device's capabilities/key (hexadecimal words, most significant first)
+     std::string absBits; // its capabilities/abs
++    std::string seat = "seat0"; // udev's ID_SEAT (seat0 when unset, as logind counts it)
+ };
+ 
+ // An opened controller: the descriptor its events are read from, and its state at that moment.
+@@ -24,6 +26,19 @@ struct OpenedController {
+     PadState state;
+     // Reads the state again after the kernel dropped events (SYN_DROPPED).
+     std::function<bool(PadState &)> query;
++    // The events' stamps are on the reader's clock (CLOCK_BOOTTIME, EVIOCSCLOCKID), so a key's change carries the kernel's
++    // time; otherwise the reading time. clockNote says why they are not.
++    bool stamped = false;
++    std::string clockNote;
++};
++
++// Whose session is in front on a controller's seat. Others: another person's session (logind's active session belongs
++// to someone else, or none is active), so the seat's controllers are not read. Unknown: it cannot be told (the reason is
++// given), so they are not read either, and the person is told.
++enum class SeatState {
++    Ours,
++    Others,
++    Unknown,
+ };
+ 
+ // Reads the controllers it is given, without grabbing them: every program, the game included,
+@@ -34,13 +49,25 @@ class ControllerReader
+ public:
+     using Log = std::function<void(const std::string &)>;
+     using Open = std::function<std::optional<OpenedController>(const Controller &, std::string &why)>;
+-    explicit ControllerReader(Log log, Open open = openEventNode);
++    // Told when a controller cannot be read for the menu (its name and why), and when every controller found again can be
++    // (the edition's problems engine keeps and clears the person's record through these).
++    struct Problems {
++        std::function<void(const std::string &name, const std::string &why)> cannotRead;
++        std::function<void()> readable;
++    };
++    explicit ControllerReader(Log log, Open open = openEventNode, Problems problems = {});
+     ~ControllerReader();
+     ControllerReader(const ControllerReader &) = delete;
+     ControllerReader &operator=(const ControllerReader &) = delete;
+ 
+     void found(const Controller &controller, uint64_t now);
+     void lost(const std::string &syspath, uint64_t now);
++    // Whose session is in front on SEAT changed. A seat never given counts as ours (the reader alone has no seat source;
++    // ControllerWatch tells it). Others or Unknown closes the seat's controllers, cancelling a key one held.
++    void seat(const std::string &seat, SeatState state, const std::string &why, uint64_t now);
++    // The controllers present were all given (ControllerWatch's first listing): when none of them could not be read,
++    // a record kept by an earlier session is cleared.
++    void listed();
+     // Reads what the controllers reported, then sends what waited; returns the key changes in order.
+     std::vector<KeyChange> poll(uint64_t now);
+     size_t opened() const
+@@ -59,23 +86,33 @@ private:
+     };
+     void close(const std::string &syspath, const std::string &why, uint64_t now);
+     void logOnce(const std::string &syspath, const std::string &text);
++    void cannotRead(const Controller &controller, const std::string &why);
+     Log m_log;
+     Open m_open;
++    Problems m_problems;
+     MenuKeys m_keys;
+     std::map<std::string, Opened> m_opened;
+     std::set<std::string> m_logged;
++    std::map<std::string, std::string> m_unreadable; // syspath to name
++    bool m_readableSaid = false;
++    std::map<std::string, std::pair<SeatState, std::string>> m_seats;
+ };
+ 
+-// Finds the controllers present and follows those that come and go, through libsystemd's sd-device
+-// (the enumerator, then udev's monitor) on an event loop of its own that the worker runs each turn.
++// Finds the controllers present and follows those that come and go, through libsystemd's sd-device (the enumerator, then
++// udev's monitor), and whose session is in front on their seats through sd-login (its monitor), on an event loop of its own
++// that the worker runs each turn. ActiveUid stands in for sd_seat_get_active() (tests): 0 and the uid of the seat's active
++// session, -ENODATA when none is active, another negative errno when it cannot be told.
+ class ControllerWatch
+ {
+ public:
+-    ControllerWatch(ControllerReader &reader, ControllerReader::Log log, uint64_t now);
++    using ActiveUid = std::function<int(const std::string &seat, uid_t &uid)>;
++    ControllerWatch(ControllerReader &reader, ControllerReader::Log log, uint64_t now, ActiveUid activeUid = {});
+     ~ControllerWatch();
+     ControllerWatch(const ControllerWatch &) = delete;
+     ControllerWatch &operator=(const ControllerWatch &) = delete;
+     void poll(uint64_t now);
++    // Reads whose session is in front on every seat seen again (what sd-login's monitor calls when a seat changes).
++    void seatsChanged(uint64_t now);
+ 
+ private:
+     struct Private;
+diff --git a/src/stereotracking/MenuKeyDispatch.h b/src/stereotracking/MenuKeyDispatch.h
+new file mode 100644
+index 0000000..1f583ae
+--- /dev/null
++++ b/src/stereotracking/MenuKeyDispatch.h
+@@ -0,0 +1,24 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++#include "MenuKeys.h"
++#include <functional>
++
++namespace KRdp::StereoTracking
++{
++// Sends a turn's key changes in order, each in its own message. A change the session refuses is told (refused) and
++// skipped; the turn's other changes still go: a refused change of one key leaves the other key's changes valid on the
++// channel, and the reader never sends a change twice. Returns how many were sent.
++inline size_t sendKeyChanges(const std::vector<KeyChange> &changes, const std::function<bool(const KeyChange &)> &send,
++                             const std::function<void(const KeyChange &)> &refused)
++{
++    size_t sent = 0;
++    for (const auto &change : changes) {
++        if (send(change))
++            ++sent;
++        else
++            refused(change);
++    }
++    return sent;
++}
++}
+diff --git a/src/stereotracking/MenuKeys.cpp b/src/stereotracking/MenuKeys.cpp
+index 5ba961d..987bc87 100644
+--- a/src/stereotracking/MenuKeys.cpp
++++ b/src/stereotracking/MenuKeys.cpp
+@@ -1,6 +1,7 @@
+ // SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #include "MenuKeys.h"
++#include <algorithm>
+ #include <utility>
+ 
+ namespace KRdp::StereoTracking
+@@ -21,12 +22,13 @@ std::array<bool, 2> MenuKeys::keysOf(const Device &device) const
+     return {s.start && (s.padUp || device.hatUp), s.start && (s.padDown || device.hatDown)};
+ }
+ 
+-void MenuKeys::add(const std::string &name, AxisRange hat, const PadState &state)
++void MenuKeys::add(const std::string &name, AxisRange hat, const PadState &state, bool madeByProgram)
+ {
+     Device device;
+     device.hat = hat;
+     device.pending = state;
+     device.state = state;
++    device.madeByProgram = madeByProgram;
+     // The hat counts from its centre: a combination held when the controller is found is not taken.
+     const double centre = (double(hat.minimum) + hat.maximum) / 2;
+     const double travel = (double(hat.maximum) - hat.minimum) / 2;
+@@ -37,8 +39,9 @@ void MenuKeys::add(const std::string &name, AxisRange hat, const PadState &state
+     m_devices.insert_or_assign(name, device);
+ }
+ 
+-void MenuKeys::apply(const std::string &name, Device &device, const PadState &state, uint64_t)
++void MenuKeys::apply(const std::string &name, Device &device, const PadState &state, uint64_t time)
+ {
++    const auto before = keysOf(device);
+     device.state = state;
+     const double centre = (double(device.hat.minimum) + device.hat.maximum) / 2;
+     const double travel = (double(device.hat.maximum) - device.hat.minimum) / 2;
+@@ -50,14 +53,58 @@ void MenuKeys::apply(const std::string &name, Device &device, const PadState &st
+         device.hatDown = device.hatDown ? down >= .25 : down > .5;
+     }
+     const auto keys = keysOf(device);
++    for (size_t k : {Up, Down}) {
++        if (keys[k] != before[k])
++            device.changedAt[k] = time;
++    }
+     const bool any = keys[Up] || keys[Down];
+     const bool wentDown = any && !device.held;
+     device.held = any;
+-    if (!m_followed && wentDown)
++    if (!m_followed && wentDown) {
++        if (device.madeByProgram) {
++            for (size_t k : {Up, Down}) {
++                const auto &press = m_lastPress[k];
++                if (keys[k] && press && press->device != name && !press->madeByProgram && time >= press->time && time - press->time < CopyWindowNs) {
++                    // A copy of that pad's press: not followed; it is taken only when it goes down again.
++                    m_copies.push_back({name, press->device, keyOf(k), time - press->time});
++                    return;
++                }
++            }
++        }
+         m_followed = name;
++    }
++    if (m_followed == name)
++        step(time);
++}
++
++void MenuKeys::step(uint64_t at)
++{
++    if (!m_followed)
++        return;
++    const auto it = m_devices.find(*m_followed);
++    if (it == m_devices.end()) {
++        m_followed.reset();
++        return;
++    }
++    const auto want = keysOf(it->second);
++    const auto changed = it->second.changedAt;
++    const auto ready = [&](size_t k) {
++        return !m_last[k] || (at >= *m_last[k] && at - *m_last[k] >= MinimumChangeNs);
++    };
++    for (size_t k : {Up, Down}) {
++        if (m_sent[k] && !want[k] && ready(k))
++            emit(keyOf(k), KeyState::Released, changed[k], at);
++    }
++    for (size_t k : {Up, Down}) {
++        const size_t other = k == Up ? Down : Up;
++        if (!m_sent[k] && want[k] && !m_sent[other] && ready(k))
++            emit(keyOf(k), KeyState::Pressed, changed[k], at);
++    }
++    if (!want[Up] && !want[Down] && !m_sent[Up] && !m_sent[Down])
++        m_followed.reset();
+ }
+ 
+-bool MenuKeys::event(const std::string &name, const input_event &event, uint64_t now)
++bool MenuKeys::event(const std::string &name, const input_event &event, uint64_t time)
+ {
+     const auto it = m_devices.find(name);
+     if (it == m_devices.end())
+@@ -74,7 +121,7 @@ bool MenuKeys::event(const std::string &name, const input_event &event, uint64_t
+                 device.pending = device.state;
+                 return true;
+             }
+-            apply(name, device, device.pending, now);
++            apply(name, device, device.pending, time);
+         }
+         return false;
+     }
+@@ -106,10 +153,10 @@ void MenuKeys::resync(const std::string &name, const PadState &state, uint64_t n
+ void MenuKeys::remove(const std::string &name, uint64_t now)
+ {
+     if (m_followed == name) {
+-        // The controller left with a key down: no press and no hold come from it.
++        // The controller left, or is no longer read, with a key down: no press and no hold come from it.
+         for (size_t k : {Up, Down}) {
+             if (m_sent[k])
+-                emit(keyOf(k), KeyState::Cancelled, now);
++                emit(keyOf(k), KeyState::Cancelled, now, now);
+         }
+         m_followed.reset();
+     }
+@@ -118,40 +165,30 @@ void MenuKeys::remove(const std::string &name, uint64_t now)
+ 
+ void MenuKeys::settle(uint64_t now)
+ {
+-    if (!m_followed)
+-        return;
+-    const auto it = m_devices.find(*m_followed);
+-    if (it == m_devices.end()) {
+-        m_followed.reset();
+-        return;
+-    }
+-    const auto want = keysOf(it->second);
+-    const auto ready = [&](size_t k) {
+-        return !m_last[k] || (now >= *m_last[k] && now - *m_last[k] >= MinimumChangeNs);
+-    };
+-    for (size_t k : {Up, Down}) {
+-        if (m_sent[k] && !want[k] && ready(k))
+-            emit(keyOf(k), KeyState::Released, now);
+-    }
+-    for (size_t k : {Up, Down}) {
+-        const size_t other = k == Up ? Down : Up;
+-        if (!m_sent[k] && want[k] && !m_sent[other] && ready(k))
+-            emit(keyOf(k), KeyState::Pressed, now);
+-    }
+-    if (!want[Up] && !want[Down] && !m_sent[Up] && !m_sent[Down])
+-        m_followed.reset();
++    step(now);
+ }
+ 
+-void MenuKeys::emit(MenuKey key, KeyState state, uint64_t now)
++void MenuKeys::emit(MenuKey key, KeyState state, uint64_t changedAt, uint64_t at)
+ {
+     const size_t k = key == MenuKey::Up ? Up : Down;
+-    m_changes.push_back({key, state, now});
++    const uint64_t time = std::max(changedAt, m_lastTime);
++    m_changes.push_back({key, state, time});
+     m_sent[k] = state == KeyState::Pressed;
+-    m_last[k] = now;
++    m_last[k] = at;
++    m_lastTime = time;
++    if (state == KeyState::Pressed && m_followed) {
++        const auto it = m_devices.find(*m_followed);
++        m_lastPress[k] = Press{*m_followed, it != m_devices.end() && it->second.madeByProgram, time};
++    }
+ }
+ 
+ std::vector<KeyChange> MenuKeys::take()
+ {
+     return std::exchange(m_changes, {});
+ }
++
++std::vector<CopyPress> MenuKeys::takeCopies()
++{
++    return std::exchange(m_copies, {});
++}
+ }
+diff --git a/src/stereotracking/MenuKeys.h b/src/stereotracking/MenuKeys.h
+index d6e9de8..309269a 100644
+--- a/src/stereotracking/MenuKeys.h
++++ b/src/stereotracking/MenuKeys.h
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #pragma once
+ #include "Protocol.h"
++#include <array>
+ #include <linux/input.h>
+ #include <map>
+ #include <optional>
+@@ -13,6 +14,9 @@ namespace KRdp::StereoTracking
+ struct KeyChange {
+     MenuKey key;
+     KeyState state;
++    // When the key changed: the kernel's stamp of the report that changed it, on the reader's clock, or the reading time
++    // where the controller gives no such stamp (a cancel is stamped when the controller left). Never earlier than the
++    // change sent before it.
+     uint64_t timeNs;
+ };
+ 
+@@ -30,35 +34,48 @@ struct AxisRange {
+     int32_t maximum = 1;
+ };
+ 
+-// Turns the controllers' events into the phone menu's two keys. Pure: no devices, no clock.
+-// The combination is the phone's own: the Menu button (BTN_START) held with the pad's up for the
+-// menu's up key, with the pad's down for its down key; up and down are BTN_DPAD_UP and
+-// BTN_DPAD_DOWN or the hat axis ABS_HAT0Y. One controller is followed at a time: the one whose
+-// combination went down first (events are given in the order of the kernel's stamps), until both of
+-// its keys are up. A combination already held when
+-// following starts or ends is not taken; it needs to go down again. So a pad that Steam shows twice
+-// makes one press: its mirror's edge comes while the real pad is already followed.
+-// Never two keys down at once: the other key's press is sent only if it is still down after the
+-// first key went up. Keys are sent by settle(), once per turn, from the state at the end of the turn:
+-// a change undone within the turn is not sent. A key's state is never sent for less than
+-// MinimumChangeNs: a change that comes sooner waits until then and is sent only if it still holds,
+-// so a bouncing key or a chattering axis sends nothing more. The hat axis counts as down past half
+-// its travel and as up again below a quarter of it.
++// A press of a controller made by a program that came within CopyWindowNs of the same key's press on another controller,
++// and was taken as that controller's copy: not followed, not sent.
++struct CopyPress {
++    std::string device;
++    std::string of;
++    MenuKey key;
++    uint64_t lagNs;
++};
++
++// Turns the controllers' events into the phone menu's two keys. Pure: no devices, no clock of its own.
++// The combination is the phone's own: the Menu button (BTN_START) held with the pad's up for the menu's up key, with the
++// pad's down for its down key; up and down are BTN_DPAD_UP and BTN_DPAD_DOWN or the hat axis ABS_HAT0Y.
++// Events are given report by report, in the order of the kernel's stamps, each with its time; a key's change is sent as
++// soon as the report that makes it is given, stamped with that report's time.
++// One controller is followed at a time: the one whose combination went down first, until both of its keys are up. A
++// combination already held when following starts or ends is not taken; it needs to go down again.
++// A controller made by a program (one Steam or another remapper shows again, under /sys/devices/virtual) repeats a real
++// pad's events later. Its press of a key that a real pad pressed less than CopyWindowNs before is that pad's copy: it is
++// not followed and needs to go down again, so a copy that lags past the real pad's release makes no second press.
++// Never two keys down at once: the other key's press is sent only if it is still down after the first key went up.
++// A key's change that comes less than MinimumChangeNs after the key's last sent change waits until then, and is sent
++// only if it still holds (settle() sends what waited): a bouncing key or a chattering axis sends nothing more, and a
++// blip of any length is a press and a release at least MinimumChangeNs apart, however the reads fall.
++// The hat axis counts as down past half its travel and as up again below a quarter of it.
+ class MenuKeys
+ {
+ public:
+     static constexpr uint64_t MinimumChangeNs = 20000000;
++    static constexpr uint64_t CopyWindowNs = 1000000000;
+ 
+-    void add(const std::string &device, AxisRange hat, const PadState &state);
+-    // One event of a controller, in the order read. Returns true when a SYN_DROPPED frame ended:
++    // madeByProgram: the controller is a program's (its device is under /sys/devices/virtual), so it may be a copy.
++    void add(const std::string &device, AxisRange hat, const PadState &state, bool madeByProgram = false);
++    // One event of a controller, in the order read, at TIME (its report's). Returns true when a SYN_DROPPED frame ended:
+     // the caller then reads the controller's state again and gives it to resync().
+-    bool event(const std::string &device, const input_event &event, uint64_t now);
++    bool event(const std::string &device, const input_event &event, uint64_t time);
+     void resync(const std::string &device, const PadState &state, uint64_t now);
+-    // A controller left: a key it held is cancelled.
++    // A controller left or is no longer read: a key it held is cancelled.
+     void remove(const std::string &device, uint64_t now);
+-    // Sends the changes of this turn and what waited for MinimumChangeNs; call once at every turn.
++    // Sends what waited for MinimumChangeNs; call once at every turn, after the turn's events.
+     void settle(uint64_t now);
+     std::vector<KeyChange> take();
++    std::vector<CopyPress> takeCopies();
+     std::optional<std::string> followed() const
+     {
+         return m_followed;
+@@ -73,14 +90,26 @@ private:
+         bool hatDown = false;
+         bool dropped = false;
+         bool held = false;
++        bool madeByProgram = false;
++        std::array<uint64_t, 2> changedAt{};
++    };
++    struct Press {
++        std::string device;
++        bool madeByProgram;
++        uint64_t time;
+     };
+-    void apply(const std::string &name, Device &device, const PadState &state, uint64_t now);
++    void apply(const std::string &name, Device &device, const PadState &state, uint64_t time);
++    void step(uint64_t at);
+     std::array<bool, 2> keysOf(const Device &device) const;
+-    void emit(MenuKey key, KeyState state, uint64_t now);
++    void emit(MenuKey key, KeyState state, uint64_t changedAt, uint64_t at);
+     std::map<std::string, Device> m_devices;
+     std::optional<std::string> m_followed;
+     std::array<bool, 2> m_sent{};
++    // When each key's last change was sent (for MinimumChangeNs), and the time the last message carried.
+     std::array<std::optional<uint64_t>, 2> m_last;
++    uint64_t m_lastTime = 0;
++    std::array<std::optional<Press>, 2> m_lastPress;
+     std::vector<KeyChange> m_changes;
++    std::vector<CopyPress> m_copies;
+ };
+ }
+diff --git a/src/stereotracking/Session.cpp b/src/stereotracking/Session.cpp
+index b27ad5e..b1d33f2 100644
+--- a/src/stereotracking/Session.cpp
++++ b/src/stereotracking/Session.cpp
+@@ -91,8 +91,10 @@ bool Session::message(const Message &msg, uint64_t now)
+         std::vector<uint8_t> p(64);
+         std::copy(m_grant.source.session.begin(), m_grant.source.session.end(), p.begin());
+         std::copy_n(h.begin(), 16, p.begin() + 16);
+-        // Head pose always; the menu keys only when the phone offered them (docs/pose-channel-menu-keys.md).
+-        m_menuKeys = get(h, 16, 8) & CapabilityMenuKeys;
++        // Head pose always; the menu keys only when the phone offered them (docs/pose-channel-menu-keys.md) and the
++        // person's switch is on.
++        m_menuKeysOffered = get(h, 16, 8) & CapabilityMenuKeys;
++        m_menuKeys = m_menuKeysOffered && m_options.menuKeys;
+         put(p, 32, m_menuKeys ? CapabilityPose | CapabilityMenuKeys : CapabilityPose, 8);
+         put(p, 40, m_options.rate, 2);
+         put(p, 42, m_options.sensor, 2);
+diff --git a/src/stereotracking/Session.h b/src/stereotracking/Session.h
+index 14b572c..3bfa559 100644
+--- a/src/stereotracking/Session.h
++++ b/src/stereotracking/Session.h
+@@ -28,6 +28,11 @@ public:
+     {
+         return m_selected && m_menuKeys && !m_closed;
+     }
++    // The phone offered MENU_KEY and SELECT did not choose it, because the person's switch is off.
++    bool menuKeysDeclined() const
++    {
++        return m_selected && m_menuKeysOffered && !m_menuKeys;
++    }
+     // One key change, sent at once as MENU_KEY. Refused (false, nothing sent) when the session did not
+     // choose the keys or is closed, and for a change the phone would refuse: a press of a key already
+     // pressed, a release or cancel of a key not pressed, or a press while the other key is pressed.
+@@ -53,6 +58,7 @@ private:
+     std::optional<uint64_t> m_probe;
+     unsigned m_clockSamples = 0;
+     bool m_selected = false;
++    bool m_menuKeysOffered = false;
+     bool m_menuKeys = false;
+     std::array<bool, 2> m_keyPressed{};
+     bool m_acknowledged = false;
