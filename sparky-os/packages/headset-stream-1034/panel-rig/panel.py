@@ -60,10 +60,11 @@ def panel_id():
     return hashlib.sha256(ssl.PEM_cert_to_DER_cert(Path("phone.pem").read_text())).hexdigest()
 
 
-def prepare_replica():
+def prepare_replica(generate=True):
     # KWin matches a reconnect by the certificate identity. Generate it before
     # the compositor starts, then use the same certificate on the TLS socket.
-    certificate("phone.pem", "phone.key", "panel")
+    if generate:
+        certificate("phone.pem", "phone.key", "panel")
     identity = panel_id()
     source = str(uuid.uuid4())
     outputs = [

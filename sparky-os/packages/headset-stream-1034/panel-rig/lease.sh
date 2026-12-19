@@ -9,6 +9,7 @@ mkdir /tmp/row
 cd /tmp/row
 panel_args=()
 trace=()
+if [[ ${RIG_FAILURE:-} == closed ]]; then trace=(WAYLAND_DEBUG=client);fi
 content=()
 sample=()
 if [ -n "${REPLICA_SOURCE:-}" ]; then
@@ -38,9 +39,16 @@ server_cmd=(krdpserver)
 if [[ -n ${RIG_FAILURE:-} ]]; then
     server_cmd=(LD_LIBRARY_PATH=/trial /trial/krdpserver)
 fi
+if [[ ${RIG_ON_DEMAND:-} == yes ]]; then
+    # A private D-Bus daemon has already read the test service file.
+    dbus-update-activation-environment WAYLAND_DISPLAY XDG_RUNTIME_DIR HOME QT_LOGGING_RULES WLOG_LEVEL RIG_FAILURE
+    ! qdbus6 | grep -q 'org.kde.krdp.PanelSessions$' || exit 1
+    echo 'PASS discovery starts without a service owner'
+else
 env "${trace[@]}" "${server_cmd[@]}" --panel-service >server.log 2>&1 & server=$!; pids+=($server)
 for _ in $(seq 1 60); do if qdbus6 2>/dev/null | grep -q 'org.kde.krdp.PanelSessions$'; then break; fi; sleep .1; done
 qdbus6 2>/dev/null | grep -q 'org.kde.krdp.PanelSessions$'
+fi
 python3 -Iu /scripts/panel.py "${panel_args[@]}" >phone.log 2>&1 & phone=$!; pids+=($phone)
 await_file() {
   for _ in $(seq 1 90); do if test -f "$1"; then return; fi; kill -0 "$phone" || return 1; sleep .1; done
@@ -53,6 +61,7 @@ if [[ -n ${RIG_NOTICE:-} ]]; then
 fi
 "${discovery[@]}" --interface lo --transport "$LINK" --description http://192.0.2.1:12299/phone.xml >discovery.log 2>&1 & pids+=($!)
 await_file endpoint
+if [[ ${RIG_ON_DEMAND:-} == yes ]];then grep -F 'Activated after discovery' activation; fi
 if [ "${WRONG_PIN:-0}" = 1 ]; then printf '%064d' 0 >pin; fi
 /fixtures/rig-picture "$out/paints" "${content[@]}" >picture.log 2>&1 & pids+=($!)
 port=$(cat endpoint)
@@ -71,10 +80,31 @@ else:
 READY
     port=12301
 fi
+if [[ ${RIG_FAILURE:-} == closed ]]; then
+    (
+        for i in {1..50};do
+            if grep -q 'Started Plasma session' server.log; then break;fi
+            sleep .05
+        done
+        sleep 1
+        node=$(sed -nE 's/.*zkde_screencast_stream_unstable_v1#[0-9]+\.created\(([0-9]+)\).*/\1/p' server.log | head -1)
+        test -n "$node" || { grep -E 'stream.*created' server.log | cut -c1-122; exit 1; }
+        echo "Destroying the compositor node from the created event"
+        pw-cli destroy "$node"
+        echo "Removed the test screencast node"
+    ) & pids+=($!)
+fi
+if [[ ${RIG_FAILURE:-} == shared ]]; then
+    mkdir second
+    timeout -k 1 14 /fixtures/rig-session --decoded=2340x1080 --panel=2340x1080 --millihz=60000 --seconds=6 --layout=native --codec=h264 --out="$out/second" --port="$port" --user=panel --password-file="$out/secret" --certificate="$out/pin" >second.log 2>&1 & pids+=($!)
+fi
 rc=0
 timeout -k 1 14 /fixtures/rig-session --decoded=2340x1080 --panel=2340x1080 --millihz=60000 --seconds=6 "${sample[@]}" --layout=native --codec=h264 --out="$out" --port="$port" --user=panel --password-file="$out/secret" --certificate="$out/pin" >receiver.log 2>&1 || rc=$?
 sleep .3
 echo "Receiver exit $rc"
+if [[ ${RIG_FAILURE:-} == closed ]]; then
+    grep -E 'screencast_stream.*closed\(' server.log || echo "No Wayland closed event"
+fi
 if [[ -n ${RIG_FAILURE:-} ]]; then
     [[ $rc -ne 124 && $rc -ne 137 ]]
     exit
