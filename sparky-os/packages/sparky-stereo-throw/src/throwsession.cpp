@@ -138,11 +138,10 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
             const QString status = m_media.value(QStringLiteral("idleReason")).toString();
             const QString said = state.isEmpty() ? QStringLiteral("nothing") : (status.isEmpty() ? state : state + QLatin1Char(' ') + status);
             soundBlamedIf(said);
-            fail(QStringLiteral("@info a Throw ended; %1 the television's name, %2 seconds, %3 the transport state and status it reported"),
-                 QStringLiteral("%1 did not start playing within %2 seconds (it said %3). The Throw has ended."),
-                 {m_device.name, QString::number(PlayTimeoutMs / 1000), said},
-                 QStringLiteral("%1 did not start playing within %2 seconds (it said %3). The Throw has ended.")
-                     .arg(m_device.name, QString::number(PlayTimeoutMs / 1000), said));
+            qCWarning(THROW) << m_device.name << "play timeout:" << said;
+            const auto message = QStringLiteral("%1 did not start playing within %2 seconds. The Throw has ended. Check the television and try again.");
+            fail(QStringLiteral("@info a Throw ended; %1 the television's name, %2 seconds"), message,
+                 {m_device.name, QString::number(PlayTimeoutMs / 1000)}, message.arg(m_device.name).arg(PlayTimeoutMs / 1000));
             return;
         }
         // what the device said, then the Throw is ended; the sound it carried is recorded as not started on this device
@@ -248,7 +247,7 @@ void ThrowSession::startStream(quint64 serial, quint32 node)
     // the sink is named as the design names the sound output: "Throw: <device>" (Daniel, 2026-10-14)
     const QString description = i18nc("@item the sound output of a Throw; %1 is the Cast device's name", "Throw: %1", m_device.name);
     if (m_device.address.isNull() || !m_streamer.start(m_plan, serial, node, m_device.address, sinkName(), description)) {
-        const QString why = m_device.address.isNull() ? QStringLiteral("the device's address is not known") : m_streamer.error();
+        const QString why = m_device.address.isNull() ? i18nc("@info", "the device's address is not known") : m_streamer.error();
         fail(QStringLiteral("@info a Throw failed; %1 is the Cast device's name, %2 why the stream could not start"),
              QStringLiteral("The Throw to %1 could not start its stream: %2"), {m_device.name, why},
              QStringLiteral("The Throw to %1 could not start its stream: %2").arg(m_device.name, why));
@@ -340,9 +339,8 @@ void ThrowSession::warnUnmarked(const PipeWireBaseEncodedStream::FramePacking &p
     const QString encoder = m_streamer.encoderName();
     const QString format = OutputFormat::words(packing);
     const QString context = QStringLiteral("@info a running Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format");
-    const QString message = QStringLiteral("This computer's video encoder for %2 (FFmpeg's %1) cannot write the 3D mark of %3, so the television shows "
-                                           "this screen flat. KWin keeps this format for this television's screen, so every later Throw to it will be "
-                                           "refused until the screen is set back to 2D: while this Throw runs, the screen is in Display Settings.");
+    const QString message = QStringLiteral("This computer’s %1 encoder cannot write the 3D mark of %3 for %2. Both eyes appear in one 2D picture. "
+                                           "Open Display Settings now and set this screen to 2D before stopping. Otherwise the next Throw to %2 cannot start.");
     const QString english = QString(message).arg(encoder, m_device.name, format);
     qCWarning(THROW).noquote() << "warning:" << english;
     m_warning = Tell::words(context, message, {encoder, m_device.name, format});
@@ -397,6 +395,7 @@ void ThrowSession::soundBlamedIf(const QString &words)
 void ThrowSession::failCall(const QString &action, const Upnp::Answer &a, const QString &refusal)
 {
     using F = Upnp::Failure;
+    qCWarning(THROW) << m_device.name << action << "failed" << a.errorCode << a.error;
     switch (a.failure) {
     case F::Fault: {
         soundBlamedIf(a.error);
@@ -410,9 +409,9 @@ void ThrowSession::failCall(const QString &action, const Upnp::Answer &a, const 
              QStringLiteral("%1 could not be reached: %2").arg(m_device.name, a.error));
         return;
     case F::NoAnswer:
-        fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 a request's name, %3 seconds"),
-             QStringLiteral("%1 did not answer the %2 request within %3 seconds."), {m_device.name, action, QString::number(Upnp::TotalTimeMs / 1000)},
-             QStringLiteral("%1 did not answer the %2 request within %3 seconds.").arg(m_device.name, action).arg(Upnp::TotalTimeMs / 1000));
+        fail(QStringLiteral("@info a Throw failed; %1 television, %2 seconds"),
+             QStringLiteral("%1 did not answer within %2 seconds. Check the television and try again."), {m_device.name, QString::number(Upnp::TotalTimeMs / 1000)},
+             QStringLiteral("%1 did not answer within %2 seconds. Check the television and try again.").arg(m_device.name).arg(Upnp::TotalTimeMs / 1000));
         return;
     case F::NoService:
         fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 why"), QStringLiteral("%1 cannot be asked to play: %2."),
@@ -439,10 +438,9 @@ void ThrowSession::failCall(const QString &action, const Upnp::Answer &a, const 
     case F::None:
         break;
     }
-    // the set answered, but not with a UPnP answer: what it sent, in plain words, with the request's name
-    fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 a request's name, %3 what its answer was"),
-         QStringLiteral("%1 did not answer the %2 request as a television does: %3."), {m_device.name, action, a.error},
-         QStringLiteral("%1 did not answer the %2 request as a television does: %3.").arg(m_device.name, action, a.error));
+    const auto message = QStringLiteral("This computer could not use the reply from %1 because %2.");
+    fail(QStringLiteral("@info a Throw failed; %1 television, %2 reason"), message, {m_device.name, a.error},
+         message.arg(m_device.name, a.error));
 }
 
 void ThrowSession::dlnaStart()
@@ -459,7 +457,7 @@ void ThrowSession::dlnaStart()
             return;
         }
         if (!a.ok && !(a.failure == Upnp::Failure::Fault && a.errorCode == 701)) {
-            failCall(QStringLiteral("Stop"), a, QStringLiteral("%1 refused to stop what it was playing: %2 (UPnP error %3). The Throw has not started."));
+            failCall(QStringLiteral("Stop"), a, QStringLiteral("%1 refused to stop what it was playing: %2 (error %3). The Throw has not started."));
             return;
         }
         const QString url = m_streamer.url();
@@ -478,7 +476,7 @@ void ThrowSession::dlnaStart()
                 return;
             }
             if (!a.ok) {
-                failCall(QStringLiteral("SetAVTransportURI"), a, QStringLiteral("%1 refused the stream: %2 (UPnP error %3)."));
+                failCall(QStringLiteral("SetAVTransportURI"), a, QStringLiteral("%1 refused the stream: %2 (error %3)."));
                 return;
             }
             m_renderers->call(m_device.id, Renderers::Service::AVTransport, QStringLiteral("Play"), instance + QList<QPair<QString, QString>>{{QStringLiteral("Speed"), QStringLiteral("1")}},
@@ -487,7 +485,7 @@ void ThrowSession::dlnaStart()
                     return;
                 }
                 if (!a.ok) {
-                    failCall(QStringLiteral("Play"), a, QStringLiteral("%1 refused to play the stream: %2 (UPnP error %3)."));
+                    failCall(QStringLiteral("Play"), a, QStringLiteral("%1 refused to play the stream: %2 (error %3)."));
                     return;
                 }
                 m_transportPoll.start();

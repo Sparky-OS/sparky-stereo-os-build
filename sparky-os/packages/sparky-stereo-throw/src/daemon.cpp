@@ -80,7 +80,7 @@ Plan dlnaPlan(const Device &device, const QString &chosenCodec, const QString &c
     }
     if (device.sink.isEmpty() && !device.sinkError.isEmpty()) {
         plan.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 what went wrong"),
-                      QStringLiteral("%1 did not say which formats it plays: %2."), {device.name, device.sinkError}};
+                      QStringLiteral("This computer could not read the list of formats from %1 because %2."), {device.name, device.sinkError}};
         return plan;
     }
     switch (r.video) {
@@ -113,7 +113,7 @@ Plan dlnaPlan(const Device &device, const QString &chosenCodec, const QString &c
         // does not know is named as it was written (the sentence never names an empty codec)
         const QString label = Codecs::info(chosenCodec).label.isEmpty() ? chosenCodec : Codecs::info(chosenCodec).label;
         plan.error = {QStringLiteral("@info a Throw cannot start as chosen; %1 the television's name, %2 a codec"),
-                      QStringLiteral("The Throw to %1 cannot start as chosen: a television is thrown to in H.264 only, not in %2. Choose H.264 on its page."),
+                      QStringLiteral("The Throw to %1 cannot start as chosen: a television is thrown to in H.264 only, not in %2. Open Details and select Use H.264."),
                       {device.name, label}};
         return plan;
     }
@@ -429,7 +429,7 @@ QJsonObject Daemon::describe(const Device &device) const
         // the default is said where the set offers surround sound only with another picture: Automatic takes the largest
         // picture at the highest rate first (continuation 4, Design: both combinations are the person's; the order between
         // them is Daniel's)
-        const Plan best = dlnaPlan(device, QString(), QString(), QString(), failed);
+        const Plan &best = plan;
         QJsonArray split;
         if (best.error.isEmpty()) {
             for (const QString &s : reading.allSounds) {
@@ -443,6 +443,12 @@ QJsonObject Daemon::describe(const Device &device) const
                     }
                 }
                 const QString label = Codecs::soundLabel(Codecs::sound(s));
+                if (!keptSound.isEmpty() || !keptMode.isEmpty()) {
+                    split.append(i18nc("@info current television settings and alternative sound",
+                                       "With your settings, %1 gets %2 with %3 sound. It takes %4 sound only with %5.",
+                                       device.name, best.mode.text(), Codecs::soundLabel(Codecs::sound(best.info.audioCodec)), label, modes.join(QStringLiteral(", "))));
+                    continue;
+                }
                 split.append(Said{QStringLiteral("@info a sound a television takes only with other modes; %1 its name, %2 a sound, %3 modes, %4 the "
                                                  "mode Automatic gives, %5 the sound Automatic gives"),
                                   QStringLiteral("%1 takes %2 sound only with %3. Automatic takes the largest picture at the highest rate first, %4 with %5 "
@@ -451,6 +457,10 @@ QJsonObject Daemon::describe(const Device &device) const
                                    Codecs::soundLabel(Codecs::sound(best.info.audioCodec))}}
                                  .translated());
             }
+        }
+        if (split.isEmpty() && best.error.isEmpty() && (!keptSound.isEmpty() || !keptMode.isEmpty())) {
+            split.append(i18nc("@info current television settings", "With your settings, %1 gets %2 with %3 sound.",
+                               device.name, best.mode.text(), Codecs::soundLabel(Codecs::sound(best.info.audioCodec))));
         }
         o.insert(QStringLiteral("split"), split);
         o.insert(QStringLiteral("manufacturer"), device.manufacturer);

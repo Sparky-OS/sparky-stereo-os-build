@@ -359,6 +359,11 @@ Said soundWords(const Plan &plan)
                 QStringLiteral("%1, %2 kHz, %3 channels (compressed: the WebM stream the device takes carries Opus or Vorbis only)"),
                 {s.label, QString::number(plan.audioRate / 1000), QString::number(plan.audioChannels)}};
     }
+    if (s.channels > 2 && plan.dlna) {
+        return {QStringLiteral("@info television sound and sample rate"),
+                QStringLiteral("%1, %2 kHz. A stereo source plays on the front speakers."),
+                {s.label, QString::number(plan.audioRate / 1000)}};
+    }
     if (s.channels > 2) {
         return {QStringLiteral("@info the sound a Throw carries; %1 a sound, %2 kilohertz"),
                 QStringLiteral("%1, %2 kHz (the device, or the television or receiver behind it, decodes it; a stereo source plays on the front speakers)"),

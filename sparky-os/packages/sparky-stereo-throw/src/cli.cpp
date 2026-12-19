@@ -54,7 +54,7 @@ int main(int argc, char **argv)
         if (searching.isValid()) {
             const QJsonObject tv = QJsonDocument::fromJson(searching.value().toUtf8()).object().value(QStringLiteral("televisions")).toObject();
             if (!tv.value(QStringLiteral("error")).toString().isEmpty()) {
-                err << i18nc("@info televisions cannot be searched; %1 why", "Televisions on the network cannot be searched: %1",
+                err << i18nc("@info televisions cannot be searched; %1 why", "This computer cannot search for televisions. %1",
                              tv.value(QStringLiteral("error")).toString())
                     << '\n';
             } else if (!tv.value(QStringLiteral("networkUp")).toBool()) {

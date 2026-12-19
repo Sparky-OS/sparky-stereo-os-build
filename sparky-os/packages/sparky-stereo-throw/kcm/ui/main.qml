@@ -49,7 +49,7 @@ KCM.ScrollViewKCM {
             Layout.fillWidth: true
             visible: kcm.serviceRunning && why.length > 0
             type: Kirigami.MessageType.Error
-            text: i18ndc("sparky-stereo-throw", "@info televisions cannot be searched; %1 why", "Televisions on the network cannot be searched: %1", why)
+            text: i18ndc("sparky-stereo-throw", "@info televisions cannot be searched; %1 why", "This computer cannot search for televisions. %1", why)
         }
         Kirigami.InlineMessage {
             readonly property var tv: (kcm.searching || {}).televisions || {}
@@ -113,11 +113,19 @@ KCM.ScrollViewKCM {
                               : item.modelData.state === "starting" ? i18ndc("sparky-stereo-throw", "@info:status a Throw is being set up", "Starting…")
                               : (item.modelData.state === "failed" || item.modelData.state === "stopped") && !!item.modelData.said ? item.modelData.said
                               : item.modelData.state === "failed" ? (item.modelData.detail || "")
+                              : !!item.modelData.planError ? item.modelData.planError
                               : !item.modelData.mode ? item.modelData.address
                               : i18ndc("sparky-stereo-throw", "@info a Cast device's address and the mode its Throw uses; %1 address, %2 mode", "%1 · %2", item.modelData.address, item.modelData.mode)
                     }
                 }
                 QQC2.Button {
+                    visible: item.modelData.state === "throwing" && !!item.modelData.warning && !!item.modelData.video
+                    icon.name: "preferences-desktop-display"
+                    text: i18ndc("sparky-stereo-throw", "@action:button open the network screen settings", "Display Settings…")
+                    onClicked: kcm.openDisplaySettings()
+                }
+                QQC2.Button {
+                    enabled: !item.modelData.planError
                     // a speaker or a group gets the sound alone
                     visible: item.modelData.state !== "throwing" && item.modelData.state !== "starting"
                     icon.name: "video-display"
@@ -150,7 +158,7 @@ KCM.ScrollViewKCM {
         Kirigami.PlaceholderMessage {
             anchors.centerIn: parent
             width: parent.width - Kirigami.Units.gridUnit * 4
-            visible: list.count === 0 && kcm.serviceRunning
+            visible: list.count === 0 && kcm.serviceRunning && !((kcm.searching || {}).televisions || {}).error
             icon.name: "network-wireless"
             text: i18ndc("sparky-stereo-throw", "@info no Cast device or television announced itself", "No Cast device or television found on this network.")
             explanation: i18ndc("sparky-stereo-throw", "@info where devices come from", "A Chromecast, a Google TV, a TV with Google Cast built in or a television that plays from the network (DLNA) appears here by itself when it is switched on and on the same network as this computer.")

@@ -4,6 +4,7 @@
 
 #include <QDateTime>
 #include "logging.h"
+#include <KLocalizedString>
 
 #include <QHash>
 #include <QRandomGenerator>
@@ -191,7 +192,7 @@ int Muxer::writeCallback(void *opaque, const uint8_t *buf, int size)
 bool Muxer::begin(const QByteArray &keyFrame)
 {
     if (avformat_alloc_output_context2(&m_context, nullptr, m_tracks.format.toUtf8().constData(), nullptr) < 0 || !m_context) {
-        m_error = QStringLiteral("libavformat has no %1 muxer").arg(m_tracks.format);
+        m_error = i18nc("@info stream error", "this computer cannot prepare a %1 stream").arg(m_tracks.format);
         m_context = nullptr;
         return false;
     }
@@ -214,7 +215,7 @@ bool Muxer::begin(const QByteArray &keyFrame)
         if (par->codec_id == AV_CODEC_ID_H264 || par->codec_id == AV_CODEC_ID_HEVC) {
             const QByteArray sets = parameterSets(keyFrame, par->codec_id == AV_CODEC_ID_HEVC);
             if (sets.isEmpty()) {
-                m_error = QStringLiteral("the encoder's keyframe carries no parameter sets");
+                m_error = i18nc("@info stream error", "the encoder's keyframe carries no parameter sets");
                 return false;
             }
             par->extradata = static_cast<uint8_t *>(av_mallocz(sets.size() + AV_INPUT_BUFFER_PADDING_SIZE));
@@ -267,7 +268,7 @@ bool Muxer::begin(const QByteArray &keyFrame)
     const int ret = avformat_write_header(m_context, &options);
     av_dict_free(&options);
     if (ret < 0) {
-        m_error = QStringLiteral("the %1 header could not be written: %2").arg(m_tracks.format, averror(ret));
+        m_error = i18nc("@info stream error", "the %1 header could not be written: %2").arg(m_tracks.format, averror(ret));
         avformat_free_context(m_context);
         m_context = nullptr;
         return false;
@@ -319,7 +320,7 @@ bool Muxer::write(const Kept &packet, qint64 room, bool &full)
     AVPacket *pkt = av_packet_alloc();
     if (av_new_packet(pkt, int(packet.data.size())) < 0) {
         av_packet_free(&pkt);
-        m_error = QStringLiteral("out of memory for a packet");
+        m_error = i18nc("@info stream error", "out of memory for a packet");
         return false;
     }
     memcpy(pkt->data, packet.data.constData(), packet.data.size());
@@ -332,7 +333,7 @@ bool Muxer::write(const Kept &packet, qint64 room, bool &full)
     const int ret = av_write_frame(m_context, pkt);
     av_packet_free(&pkt);
     if (ret < 0) {
-        m_error = QStringLiteral("the device stopped reading the stream (%1)").arg(averror(ret));
+        m_error = i18nc("@info stream error", "the stream could not be written (%1)").arg(averror(ret));
         return false;
     }
     avio_flush(m_io);
@@ -344,7 +345,7 @@ bool Muxer::write(const Kept &packet, qint64 room, bool &full)
         return true;
     }
     if (m_io->error < 0 || !m_socket || m_socket->write(m_output) != m_output.size()) {
-        m_error = QStringLiteral("the stream could not be sent");
+        m_error = i18nc("@info stream error", "the stream could not be sent");
         return false;
     }
     m_bytes += m_output.size();
@@ -378,17 +379,17 @@ bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const
     const QHostAddress local = route.localAddress();
     route.abort();
     if (local.isNull()) {
-        m_error = QStringLiteral("no address of this computer reaches %1").arg(device.toString());
+        m_error = i18nc("@info stream error", "no address of this computer reaches %1").arg(device.toString());
         return false;
     }
     if (!m_server.listen(local, 0)) {
-        m_error = QStringLiteral("the stream's HTTP server cannot listen on %1: %2").arg(local.toString(), m_server.errorString());
+        m_error = i18nc("@info stream error", "the stream's HTTP server cannot listen on %1: %2").arg(local.toString(), m_server.errorString());
         return false;
     }
     m_clock.start();
     m_clockEpochMs = QDateTime::currentMSecsSinceEpoch();
     if (!m_sink.start(sinkName, sinkDescription, plan.audioRate, plan.audioChannels)) {
-        m_error = QStringLiteral("the sound sink could not be made: %1").arg(m_sink.error());
+        m_error = i18nc("@info stream error", "the sound sink could not be made: %1").arg(m_sink.error());
         return false;
     }
     if (!openAudioEncoder()) {
@@ -436,7 +437,7 @@ bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const
         // up to 20 s in the loopback proof)
         QTimer::singleShot(PictureTimeoutMs, this, [this] {
             if (m_encoder && !m_gotVideo) {
-                m_error = QStringLiteral("no picture came from the %1 encoder within %2 seconds").arg(m_plan.info.label).arg(PictureTimeoutMs / 1000);
+                m_error = i18nc("@info stream error", "no picture came from the %1 encoder within %2 seconds").arg(m_plan.info.label).arg(PictureTimeoutMs / 1000);
                 Q_EMIT failed(m_error);
             }
         });
@@ -451,7 +452,7 @@ bool Streamer::openAudioEncoder()
     const Sound sound = Codecs::sound(m_plan.info.audioCodec);
     const AVCodec *codec = avcodec_find_encoder_by_name(sound.encoder.toUtf8().constData());
     if (!codec) {
-        m_error = QStringLiteral("libavcodec has no %1 encoder (%2)").arg(sound.label, sound.encoder);
+        m_error = i18nc("@info stream error", "this computer has no %1 encoder (%2)").arg(sound.label, sound.encoder);
         return false;
     }
     m_audio = avcodec_alloc_context3(codec);
@@ -491,7 +492,7 @@ bool Streamer::openAudioEncoder()
     const int ret = avcodec_open2(m_audio, codec, &options);
     av_dict_free(&options);
     if (ret < 0) {
-        m_error = QStringLiteral("the sound encoder could not start: %1").arg(averror(ret));
+        m_error = i18nc("@info stream error", "the sound encoder could not start: %1").arg(averror(ret));
         avcodec_free_context(&m_audio);
         return false;
     }
@@ -503,7 +504,7 @@ bool Streamer::openAudioEncoder()
     av_channel_layout_copy(&m_frame->ch_layout, &m_audio->ch_layout);
     m_frame->sample_rate = m_plan.audioRate;
     if (av_frame_get_buffer(m_frame, 0) < 0) {
-        m_error = QStringLiteral("out of memory for the sound");
+        m_error = i18nc("@info stream error", "out of memory for the sound");
         return false;
     }
     return true;

@@ -8,6 +8,7 @@
 #include <libxml/tree.h>
 
 #include "logging.h"
+#include <KLocalizedString>
 #include "upnp.h"
 
 #include <QDateTime>
@@ -288,7 +289,7 @@ void onBodyData(SoupMessage *msg, guint size, gpointer data)
     c->bytes += size;
     if (c->bytes > Upnp::AnswerCap && c->why == Upnp::Failure::None) {
         c->why = Upnp::Failure::TooLarge;
-        c->whyText = QStringLiteral("the answer passed %1 KiB and was not read further").arg(Upnp::AnswerCap / 1024);
+        c->whyText = i18nc("@info television reply", "the reply exceeded this computer’s limit of %1 KiB").arg(Upnp::AnswerCap / 1024);
         g_cancellable_cancel(c->cancel);
     }
 }
@@ -502,7 +503,7 @@ void Renderers::Private::contextUnavailable(GUPnPContext *context)
     for (Call *call : std::as_const(calls)) {
         if (call->set && call->set->context == c && call->why == Upnp::Failure::None) {
             call->why = Upnp::Failure::Unreachable;
-            call->whyText = QStringLiteral("the network went down");
+            call->whyText = i18nc("@info television reply", "the network went down");
             g_cancellable_cancel(call->cancel);
         }
     }
@@ -793,7 +794,7 @@ void Renderers::Private::list(const std::shared_ptr<Set> &set, int maxAge)
             }
             qCInfo(THROW) << "SSDP:" << d.name << "lists" << entries.size() << "formats";
         } else {
-            d.sinkError = a.failure == Upnp::Failure::Fault ? QStringLiteral("%1 (UPnP error %2)").arg(a.error).arg(a.errorCode) : a.error;
+            d.sinkError = a.failure == Upnp::Failure::Fault ? i18nc("@info", "%1 (error %2)").arg(a.error).arg(a.errorCode) : a.error;
             d.sinkCompressed = a.failure == Upnp::Failure::Compressed;
         }
         completing.remove(d.id);
@@ -865,7 +866,9 @@ void Renderers::Private::callSet(const std::shared_ptr<Set> &set, Service servic
     if (!proxy) {
         Upnp::Answer a;
         a.failure = Upnp::Failure::NoService;
-        a.error = QStringLiteral("it has no %1 service").arg(serviceWord(service));
+        qCWarning(THROW) << set->device.name << "missing service" << serviceWord(service);
+        a.error = service == Service::AVTransport ? i18nc("@info", "it does not offer remote playback control")
+                                                : i18nc("@info", "it does not offer the requested feature");
         QTimer::singleShot(0, context, [reply, a] {
             reply(a);
         });
@@ -884,7 +887,7 @@ void Renderers::Private::callSet(const std::shared_ptr<Set> &set, Service servic
     QObject::connect(&c->timer, &QTimer::timeout, [c] {
         if (c->why == Upnp::Failure::None) {
             c->why = Upnp::Failure::NoAnswer;
-            c->whyText = QStringLiteral("no whole answer within %1 seconds").arg(Upnp::TotalTimeMs / 1000);
+            c->whyText = i18nc("@info television reply", "the complete reply did not arrive within %1 seconds").arg(Upnp::TotalTimeMs / 1000);
         }
         g_cancellable_cancel(c->cancel);
     });
@@ -970,7 +973,7 @@ void Renderers::Private::queued(SoupMessage *msg)
     const QString host = text(g_uri_get_host(soup_message_get_uri(msg)));
     if (!sameHost(host, c->host) && c->why == Upnp::Failure::None) {
         c->why = Upnp::Failure::Foreign;
-        c->whyText = QStringLiteral("the request would go to %1, not to the set's address %2").arg(host, c->host.toString());
+        c->whyText = i18nc("@info television reply", "the request would go to %1, not to the set's address %2").arg(host, c->host.toString());
         g_cancellable_cancel(c->cancel);
     }
 }
@@ -981,13 +984,17 @@ void Renderers::Private::callEnded(Call *c, GUPnPServiceProxyAction *action, GEr
     Upnp::Answer a;
     SoupMessage *last = c->msgs.isEmpty() ? nullptr : c->msgs.constLast();
     const char *coding = last ? soup_message_headers_get_one(soup_message_get_response_headers(last), "Content-Encoding") : nullptr;
+    if (error) {
+        qCWarning(THROW) << "UPnP" << error->code << text(error->message);
+    }
     if (c->why != Upnp::Failure::None) {
         a.failure = c->why;
         a.error = c->whyText;
     } else if (coding && qstricmp(coding, "identity") != 0) {
         // no content coding was asked for (queued): an answer in one is not decoded, so it is not read
         a.failure = Upnp::Failure::Compressed;
-        a.error = QStringLiteral("it answered in a compressed form (Content-Encoding: %1) this computer did not ask for and does not read").arg(text(coding));
+        qCWarning(THROW) << "Content-Encoding" << text(coding);
+        a.error = i18nc("@info", "the reply was compressed in a form this computer did not request and cannot read");
     } else if (error && error->domain == GUPNP_CONTROL_ERROR) {
         // the set's own fault: UPnP errorCode and errorDescription (gupnp-service-proxy-action.c, check_response)
         a.failure = Upnp::Failure::Fault;
@@ -998,15 +1005,14 @@ void Renderers::Private::callEnded(Call *c, GUPnPServiceProxyAction *action, GEr
         a.errorCode = int(status);
         if (SOUP_STATUS_IS_REDIRECTION(status)) {
             a.failure = Upnp::Failure::Redirect;
-            a.error = QStringLiteral("it answered HTTP %1 with a redirect to %2, which is not followed")
-                          .arg(status)
-                          .arg(text(soup_message_headers_get_one(soup_message_get_response_headers(last), "Location")));
+            qCWarning(THROW) << status << text(soup_message_headers_get_one(soup_message_get_response_headers(last), "Location"));
+            a.error = i18nc("@info", "the television referred this computer to another address");
         } else if (status != SOUP_STATUS_OK && status != SOUP_STATUS_INTERNAL_SERVER_ERROR) {
             a.failure = Upnp::Failure::Http;
-            a.error = QStringLiteral("it answered HTTP %1 %2").arg(status).arg(text(soup_message_get_reason_phrase(last)));
+            a.error = i18nc("@info", "the television reported error %1", status);
         } else {
             a.failure = Upnp::Failure::Malformed;
-            a.error = QStringLiteral("its answer is not a SOAP answer (%1)").arg(text(error->message));
+            a.error = i18nc("@info", "the reply was not in the expected format");
         }
     } else if (error) {
         a.failure = Upnp::Failure::Unreachable;
@@ -1032,7 +1038,8 @@ void Renderers::Private::callEnded(Call *c, GUPnPServiceProxyAction *action, GEr
             g_list_free(values);
         } else {
             a.failure = Upnp::Failure::Malformed;
-            a.error = text(resultError ? resultError->message : nullptr);
+            qCWarning(THROW) << text(resultError ? resultError->message : nullptr);
+            a.error = i18nc("@info", "the reply did not contain the requested information");
             g_clear_error(&resultError);
         }
         g_list_free_full(names, g_free);
@@ -1093,14 +1100,15 @@ bool Renderers::start()
     };
     if (!signalId || query.n_params != 4 || param(0) != G_TYPE_STRING || param(1) != G_TYPE_UINT || param(2) != G_TYPE_INT
         || param(3) != soup_message_headers_get_type()) {
-        m_error = QStringLiteral("the network discovery library on this computer (GSSDP) works differently from the version this program was made for. "
-                                 "Install the system's updates; if this stays, report it to Sparky Stereo OS");
+        qCWarning(THROW) << "GSSDP message-received parameters do not match";
+        m_error = i18nc("@info", "Install system updates and try again. If the problem continues, report it to Sparky Stereo OS.");
         return false;
     }
     // UDA 1.0 and IPv4, as the edition's control points use (kcm-ums); port 0: a control point serves nothing
     d->manager = gupnp_context_manager_create_full(GSSDP_UDA_VERSION_1_0, G_SOCKET_FAMILY_IPV4, 0);
     if (!d->manager) {
-        m_error = QStringLiteral("GUPnP cannot watch the network interfaces");
+        qCWarning(THROW) << "GUPnP cannot watch the network interfaces";
+        m_error = i18nc("@info", "Check your network connection and restart Throw.");
         return false;
     }
     d->availableId = g_signal_connect(d->manager, "context-available", G_CALLBACK(onContextAvailable), d.get());
@@ -1175,7 +1183,7 @@ void Renderers::call(const QString &deviceId, Service service, const QString &ac
     if (!set) {
         Upnp::Answer a;
         a.failure = Upnp::Failure::NoService;
-        a.error = QStringLiteral("it is no longer listed on the network");
+        a.error = i18nc("@info television reply", "it is no longer listed on the network");
         QTimer::singleShot(0, context, [reply, a] {
             reply(a);
         });

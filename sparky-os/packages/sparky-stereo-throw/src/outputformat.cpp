@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "outputformat.h"
 #include "logging.h"
+#include <KLocalizedString>
 #include "networkscreen.h"
 
 #include "kde-output-device-v2-client-protocol.h"
@@ -92,9 +93,7 @@ OutputFormat::OutputFormat(const QString &deviceId, QObject *parent)
     m_listWait.setInterval(ListWaitMs);
     connect(&m_listWait, &QTimer::timeout, this, [this] {
         if (m_reading == Reading::Waiting) {
-            setUnreadable(QStringLiteral("KWin did not list the network screen Virtual-%1 among its output devices within %2 seconds")
-                              .arg(m_deviceId)
-                              .arg(ListWaitMs / 1000));
+            setUnreadable(i18nc("@info", "the desktop did not list the new screen within %1 seconds", ListWaitMs / 1000));
         }
     });
 }
@@ -112,9 +111,9 @@ void OutputFormat::expectScreen()
     const auto &outputs = WaylandConnection::instance()->outputs;
     if (!outputs.registryProxy) {
         if (outputs.version) {
-            setUnreadable(QStringLiteral("KWin's output device registry is version %1; the 3D format needs version 21 or later").arg(outputs.version));
+            setUnreadable(i18nc("@info", "the desktop needs an update to report 3D formats"));
         } else {
-            setUnreadable(QStringLiteral("KWin does not offer its output device registry (kde_output_device_registry_v2) to this program"));
+            setUnreadable(i18nc("@info", "the desktop does not provide screen information to Throw"));
         }
         return;
     }
@@ -237,43 +236,43 @@ QString OutputFormat::words(const FramePacking &packing)
     QString w;
     switch (packing.type) {
     case Type::None:
-        return QStringLiteral("2D (no frame packing)");
+        return i18nc("@info screen format", "2D (no frame packing)");
     case Type::Checkerboard:
-        w = QStringLiteral("checkerboard");
+        w = i18nc("@info screen format", "checkerboard");
         break;
     case Type::ColumnInterleaving:
-        w = QStringLiteral("columns");
+        w = i18nc("@info screen format", "columns");
         break;
     case Type::RowInterleaving:
-        w = QStringLiteral("rows");
+        w = i18nc("@info screen format", "rows");
         break;
     case Type::SideBySide:
-        w = QStringLiteral("side by side");
+        w = i18nc("@info screen format", "side by side");
         break;
     case Type::TopBottom:
-        w = QStringLiteral("top and bottom");
+        w = i18nc("@info screen format", "top and bottom");
         break;
     case Type::FrameAlternation:
-        w = QStringLiteral("frame alternation");
+        w = i18nc("@info screen format", "frame alternation");
         break;
     case Type::TwoD:
-        return QStringLiteral("2D (marked as 2D)");
+        return i18nc("@info screen format", "2D (marked as 2D)");
     case Type::Tiled:
-        w = QStringLiteral("tiled");
+        w = i18nc("@info screen format", "tiled");
         break;
     }
     if (packing.quincunx && packing.type != Type::Checkerboard) {
-        w += QStringLiteral(" (quincunx)");
+        w += i18nc("@info screen format", " (quincunx)");
     }
     switch (packing.content) {
     case FramePacking::Content::LeftFirst:
-        return w + QStringLiteral(", left eye first");
+        return w + i18nc("@info screen format", ", left eye first");
     case FramePacking::Content::RightFirst:
-        return w + QStringLiteral(", right eye first");
+        return w + i18nc("@info screen format", ", right eye first");
     case FramePacking::Content::Unspecified:
         break;
     }
-    return w + QStringLiteral(", eyes not said");
+    return w + i18nc("@info screen format", ", eyes not said");
 }
 
 } // namespace Throw
