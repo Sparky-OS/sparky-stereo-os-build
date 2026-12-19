@@ -329,7 +329,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                 r888-0003-Produce-a-remade-encoder-that-cannot-be-made-is-told-and-the-stream-ends.patch
                 r888-0004-Produce-at-a-constant-rate-one-clock-and-one-credit-for-new-and-repeated-frames.patch
                 r888-0005-Produce-an-encoder-rebuilt-for-a-new-size-that-cannot-be-made-is-told-and-the-stream-ends.patch
-                r888-0006-Produce-close-the-old-encoder-before-the-one-rebuilt-for-a-new-size-opens.patch)
+                r888-0006-Produce-close-the-old-encoder-before-the-one-rebuilt-for-a-new-size-opens.patch
+                r888-0007-Encoder-one-small-NVENC-session-opened-first-and-kept-for-the-process-s-life.patch)
         ours=("${series[@]}")
         control=()
         symbols=('libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream15setFramePackingERKNS_12FramePackingE@Base 6.7.4-1+stereo3d23'
@@ -341,7 +342,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'A remade encoder that cannot be made is told through encodingError and the stream ends (destroy, queued from the PipeWire callback), as restartEncoder and recoverFilter end, and a parameter change before destroy runs does not set the stream up again; before, one log line and a null encoder that the consumer waited on (row 888).'
                'At a constant rate, new and repeated frames spend one credit on one steady clock: the repeat timer counted from each new frame and encoded outside the credit, so a stream asked for 30 pictures a second carried 35 to 41 (row 888). The repeat timer is a precise one for every consumer; without a constant rate it keeps its one repeat after 100 ms, now within a millisecond of it.'
                'An encoder rebuilt for a new size of the source that cannot be made is told through encodingError and the stream ends, as a failed remake ends; before, one log line and the worker threads stopped with a null encoder that the consumer waited on (row 888).'
-               'An encoder rebuilt for a new size of the source closes the old one first, as a remake does: on the published +20, and on this series without the change, KRdp died seconds after the screen it streamed was turned (SIGSEGV in libnvcuvid.so.1, three runs of three each), and with it lived through both turns (three of three) (row 888).')
+               'An encoder rebuilt for a new size of the source closes the old one first, as a remake does: on the published +20, and on this series without the change, KRdp died seconds after the screen it streamed was turned (SIGSEGV in libnvcuvid.so.1, three runs of three each), and with it lived through both turns (three of three) (row 888).'
+               'One small NVENC session (256x144) is opened before the process'"'"'s first NVENC encoder, on the CUDA device the encoders share, kept open while the process runs and closed at its exit, the workaround NVIDIA'"'"'s developer forum gives for the same use after free (topic 269974): with two streams in one process, the first-opened one ending while the other runs, a KRdp server with two clients, the picture converted on the processor, died each time its first client left (SIGSEGV in libnvcuvid.so.1, 10.84 to 10.89 s after the first frame, seven runs of seven without the change), and with the session kept it lived (three of three with the processor'"'"'s conversion, three of three with the card'"'"'s). The session is closed by an exit handler registered after the driver'"'"'s own, which waits for every NVENC session still open: without it a program that had opened NVENC never ended. When the session cannot be opened, the NVENC encoder that asked is not made and the log says why; KPipeWire'"'"'s choice goes on to the next encoder, and a stream that forced NVENC does not start (row 888).')
         ;;
     krdp:27)
         dsc="$base/krdp_6.7.4-1+stereo3d26.dsc"
