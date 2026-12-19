@@ -1,3 +1,13 @@
+sparky-stereo-throw (0.4.3) unstable; urgency=medium
+
+  * Let the television fetch again after a stream write fails. Explain
+    what failed and wait eight seconds for a new reader.
+  * Account for refused HTTP replies when diagnosing a stalled stream.
+  * Use the codec names from System Settings and describe the Wayland
+    display connection failure.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 09:21:01 -0000
+
 sparky-stereo-throw (0.4.2) unstable; urgency=medium
 
   * Accept replacement fetches even when the previous reader stopped
