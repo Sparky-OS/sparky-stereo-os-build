@@ -59,3 +59,51 @@ The rig draws a square on a light background and reads it back in each eye after
 Each half must be filled across its width with 211 black pixels above and below.
 The 360 pixel square must measure within one pixel of 219.375 in both directions.
 An eye only 713 pixels wide means the initial mirror scale was applied before the stream fit.
+
+## Android guest
+
+Use only a disposable API 28 x86_64 guest on an isolated Docker daemon.
+The emulator image must provide the KVM emulator kit at `/opt/sd762/emulator-sdk`, platform tools at `/sdk/platform-tools`, Python and OpenSSL.
+Choose a unique PREFIX and set GUEST to that prefix followed by `-emu`.
+The guest container has no external network. Only its own adb server is used.
+All bind mount paths below are absolute.
+
+| Variable | Input |
+|---|---|
+| DOCKER_HOST | Dedicated Docker socket |
+| GUEST_IMAGE, CONFIG | Prepared API 28 image and the matching sd762 AVD config.ini |
+| OLD_APK, NEW_APK | Debug APKs 13510 and 13517 signed with the same test key |
+| WORK, RESULTS | Fresh private guest directory to create and directory for IDs, timestamps and test output |
+| KW_IMAGE | The relevant KWin rig image with KRdp +28, iproute2, systemd-journald and Python |
+| FIXTURES, RIG | Receiver output directory and Flat Headset ios/Tests/Rig |
+| SDK, NODE | Android SDK containing platform-tools and the rig render node |
+| BIN, FAULT_BIN | Extracted +30 and disposable instrumented binary directories, each containing krdpserver, krdp-panel-discovery and libKRdp.so* |
+
+Export the inputs, then run these commands from panel-rig.
+In a managed lane set RUNNER to its own wrapper accepting a name and Docker arguments and mounting RIG_SCRIPTS at /scripts.
+The emulator must already be running when row.sh starts.
+Only its test app receives the synthetic pair.
+
+```sh
+export PREFIX=paneltest GUEST=paneltest-emu
+export RUNNER="$PWD/guest/runtime.sh" PC_RUN="$PWD/guest/pc-run.sh"
+bash guest/start.sh &
+guest_pid=$!
+```
+
+With KWin +81, expect pairing advice twice in the first row and the saved-panel reason twice in the second.
+With +82, expect positive frame acknowledgements. Set KW_IMAGE to match the requested version for each run.
+
+```sh
+bash guest/row.sh stranger 81 13517 install
+bash guest/row.sh 30 81 13517
+```
+
+The first number selects the server or injected condition. The second selects the expected compositor behaviour.
+The last number selects the app. Append install whenever changing versions.
+At the end stop only this guest. Discard its temporary WORK directory with its synthetic keys after the guest exits.
+
+```sh
+timeout 20 docker exec "$GUEST" bash /scripts/adb6.sh stop
+wait "$guest_pid"
+```

@@ -54,3 +54,21 @@ replace("discovery/PanelDiscovery.cpp", "        inspect(description);", """
             QTimer::singleShot(1500, this, [this, description] { inspect(description); });
             QTimer::singleShot(3000, this, [this, description] { inspect(description); });
         }""")
+
+# Fail inputs to the production paths, including two separate encoder generations.
+video = "src/VideoStream.cpp"
+replace(rdp, "if (handleCount <= 0)", 'if (handleCount <= 0 || (fault == "transport" && d->state == State::Activated))')
+replace(video, "const bool supportsProgresive", """
+    if (qgetenv("RIG_FAILURE") == "caps") capsInformation.clear();
+    const bool supportsProgresive""")
+replace(video, "if (!h264Disabled() && supportsH264)", 'if (qgetenv("RIG_FAILURE") != "source" && !h264Disabled() && supportsH264)')
+for node in ("nodeId", "d->nodeId"):
+    call = "!d->sourceStream->createStream(" + node + ", d->pipeWireFd)"
+    replace(video, call, 'qgetenv("RIG_FAILURE") == "source" || ' + call)
+replace(video, "connect(d->encodedStream.get(), &PipeWireEncodedStream::pictureConversion", """
+        if (qgetenv("RIG_FAILURE") == "encoder") {
+            QTimer::singleShot(600, d->encodedStream.get(), [this, mode] {
+                onEncoderError(mode, QStringLiteral("RIG encoder stopped"));
+            });
+        }
+        connect(d->encodedStream.get(), &PipeWireEncodedStream::pictureConversion""")
