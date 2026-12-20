@@ -37,8 +37,10 @@ Each generation of the layer is built from the folder of the row that made it, t
 ## Files
 
 - `round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE GIVEN_STAGE [STEP...]`: row 1311's `round.sh` with a third step; the layer and kio-extras succeed row 1311's stage (`GIVEN_STAGE`), dolphin the published tree; the link gate compares each with the generation it succeeds.
+  The layer and kio-extras are gated against an edition snapshot without the published tree's stereo-layer and kio-extras, since their predecessors are the stage's: with both, the gate refused libstereo-av1 in two versions ("conflicting supplied package: libstereo-av1; provide one authoritative edition snapshot"); kio-extras' previous folder also holds the staged layer its +stereo3d6 depends on.
 - `next-source-kio-extras.sh GIVEN.dsc OUT`: from +stereo3d6+lc1 only, the two patches appended to the series.
 - `next-source-dolphin.sh GIVEN.dsc OUT`: from +stereo3d10+lc1 only, the patch appended and `libstereo-layer-dev (>= 1.26.1)` in Build-Depends (the layer with `unmarkedInPairShape()`); `debian/rules` already requires the layer.
+- `retired-stereo-imports/dolphin`: the old form of `DolphinView::stereoChoiceFiles()` (two arguments), which the patch replaces by the form with the count of pictures offered the menu by their shape only; it is added after the given source's two lines to `debian/sparky-lean-retired-stereo-imports`, since the link gate blocks a lost stereo import the source does not declare (`lean/archive.md`; the first build stopped on "/usr/bin/dolphin: stereo imports lost").
 - `patches/`, `changelog/kio-extras.items`, `changelog/dolphin.items`.
 - `archive-sources.json`: the link gate's archives, as row 1311's.
 

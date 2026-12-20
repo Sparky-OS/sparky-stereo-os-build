@@ -4,7 +4,8 @@
 # Sparky Stereo OS, row 1316: the next +lc1 source of dolphin, 4:26.08.0-1+stereo3d11, from the published
 # 4:26.08.0-1+stereo3d10+lc1, after the way of ../correction-save-746/next-source.sh: the given source unpacked; this
 # folder's patch appended to its series ("3D Input Format" on every unmarked picture in the shape of a pair, flat or not);
-# libstereo-layer-dev raised to 1.26.1 in Build-Depends (the layer with Picture::unmarkedInPairShape()); the plain entry,
+# libstereo-layer-dev raised to 1.26.1 in Build-Depends (the layer with Picture::unmarkedInPairShape()); the old form of
+# DolphinView::stereoChoiceFiles() declared retired (retired-stereo-imports/dolphin, after the given source's two); the plain entry,
 # then the Lean Code entry, on top of that source's history (repo/lc-successor.py --in-place --overlay), so the old
 # changelog stays a byte identical suffix.
 #   next-source-dolphin.sh GIVEN.dsc OUT
@@ -30,6 +31,13 @@ cp "$W/given/debian/patches/series" "$W/overlay/patches/series"
 [ "$(tail -c1 "$W/overlay/patches/series" | od -An -tx1 | tr -d ' ')" = 0a ] || echo >> "$W/overlay/patches/series"
 cp "$HERE/patches/dolphin-input-format-on-pair-shaped-pictures-1316.patch" "$W/overlay/patches/"
 echo dolphin-input-format-on-pair-shaped-pictures-1316.patch >> "$W/overlay/patches/series"
+# The stereo functions this version stops calling on purpose, each with its reason, after the given source's own (the overlay
+# replaces the file): the link gate blocks a lost stereo import unless the source declares it (lean/archive.md)
+if [ -f "$W/given/debian/sparky-lean-retired-stereo-imports" ]; then
+	cp "$W/given/debian/sparky-lean-retired-stereo-imports" "$W/overlay/sparky-lean-retired-stereo-imports"
+	[ "$(tail -c1 "$W/overlay/sparky-lean-retired-stereo-imports" | od -An -tx1 | tr -d ' ')" = 0a ] || echo >> "$W/overlay/sparky-lean-retired-stereo-imports"
+fi
+cat "$HERE/retired-stereo-imports/dolphin" >> "$W/overlay/sparky-lean-retired-stereo-imports"
 mapfile -t items < <(python3 - "$HERE/changelog/dolphin.items" <<'PY'
 import sys
 # one item per paragraph (blank line between), its lines joined by a space
