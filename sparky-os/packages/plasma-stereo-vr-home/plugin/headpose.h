@@ -112,4 +112,6 @@ private:
     bool m_stopKept = false;
     bool m_stopRaisedInSession = false; // "the pose stopped" was kept in this phone session (row 1308)
     quint64 m_stopClearedAt = 0; // when it was last cleared, while a phone was registered
+    quint64 m_stopKeptAt = 0; // when it was last kept
+    bool m_stopKeptNotified = false; // that keep was told (not "kept, not notified"); it counts once it stood ToldAfterMs
 };

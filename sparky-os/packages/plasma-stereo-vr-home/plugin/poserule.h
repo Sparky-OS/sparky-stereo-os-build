@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 /**
  * The time rule of a usable pose, as the protocol page states it once (skill 3d-to-vr,
@@ -44,6 +45,37 @@ constexpr Judged judge(std::uint64_t capture, std::uint64_t uncertainty, std::ui
     }
     const std::uint64_t age = now - capture;
     return {age > MaxAgeNs ? Verdict::TooOld : Verdict::Usable, age, 0};
+}
+
+// The figure of a refusal that says a time is above a limit (the journal's "uncertain by", "ahead", "old"): one decimal
+// of a ms, or as many more (up to the nanosecond) as it takes for the figure to be above the limit, cut and never
+// rounded up, so 50.000001 ms is never said as "50 ms" beside a rule of "at most 50 ms" (row 1301, continuation 4).
+#define POSERULE_MS_ABOVE 1
+constexpr int decimalsAbove(std::uint64_t ns, std::uint64_t limitNs)
+{
+    std::uint64_t unit = 100'000; // 0.1 ms
+    int decimals = 1;
+    while (decimals < 6 && ns / unit * unit <= limitNs) {
+        unit /= 10;
+        ++decimals;
+    }
+    return decimals;
+}
+inline std::string msCut(std::uint64_t ns, int decimals)
+{
+    std::uint64_t unit = 1'000'000, scale = 1;
+    for (int i = 0; i < decimals; ++i) {
+        unit /= 10;
+        scale *= 10;
+    }
+    const std::uint64_t cut = ns / unit;
+    std::string fraction = std::to_string(cut % scale);
+    fraction.insert(0, static_cast<std::size_t>(decimals) - fraction.size(), '0');
+    return std::to_string(cut / scale) + '.' + fraction;
+}
+inline std::string msAbove(std::uint64_t ns, std::uint64_t limitNs)
+{
+    return msCut(ns, decimalsAbove(ns, limitNs));
 }
 
 // the page's cases, checked where the rule is compiled

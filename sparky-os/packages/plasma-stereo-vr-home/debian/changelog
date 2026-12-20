@@ -1,3 +1,21 @@
+plasma-stereo-vr-home (0.2.2) unstable; urgency=medium
+
+  * The record "pose-stopped" counts as told only when it stood
+    ToldAfterMs, 500 ms (queue row 1308): a record cleared sooner may never
+    have reached the person (the notifier reads the records 300 ms after
+    the store changes), so it does not use up the phone session's one
+    message, and the next stop is told as a first one; the journal says so.
+    0.2.1 counted a record that stood 73 ms as told and kept the next real
+    stop without a notification. The 1000 ms and the 60 s are unchanged.
+  * A refusal that says a time is above a limit gives as many decimals as
+    it takes to be above it (PoseRule::msAbove): a pose uncertain by
+    50.000001 ms was refused as "uncertain by 50 ms" beside the rule "at
+    most 50 ms"; the same for "ms ahead" and "ms old".
+  * tests/: the schedule stood-400 (a record that stands about 400 ms, then
+    a real stop) and the refusal's figures.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 20 Dec 2026 03:37:51 +0000
+
 plasma-stereo-vr-home (0.2.1) unstable; urgency=medium
 
   * A head pose whose capture time is a moment ahead of the computer's

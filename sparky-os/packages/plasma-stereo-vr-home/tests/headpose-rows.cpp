@@ -9,6 +9,7 @@
 //   headpose-rows message SCHEDULE: drops of the pose stream on a schedule, with the real problems engine; every keep
 //     and clear of "the pose stopped" is printed with its time, for the run script to set beside the notifications.
 #include "headpose.h"
+#include "poserule.h"
 
 #include <QCoreApplication>
 #include <QDeadlineTimer>
@@ -148,6 +149,26 @@ int timeRows()
     state = timeRow(0, 50'000'001);
     row(state.startsWith(QLatin1String("a pose whose time is uncertain by 50")),
         QStringLiteral("control: uncertain by 50.000001 ms is refused (state: %1)").arg(state));
+    // Row 1301 c4: the figure of a refusal above a limit is never the limit itself ("uncertain by 50 ms" beside "at most 50 ms")
+    row(state == QLatin1String("a pose whose time is uncertain by 50.000001 ms; the head holds its last orientation"),
+        QStringLiteral("the journal says 50.000001 ms, not the limit's own figure (state: %1)").arg(state));
+#ifdef POSERULE_MS_ABOVE
+    // the edges a live socket cannot hit to the nanosecond, on the very functions the journal's lines use
+    const auto ahead = [](std::uint64_t aheadNs, std::uint64_t uncertaintyNs) {
+        const int decimals = PoseRule::decimalsAbove(aheadNs, uncertaintyNs);
+        return QStringLiteral("%1 ms ahead, uncertain by %2 ms").arg(QString::fromStdString(PoseRule::msCut(aheadNs, decimals)),
+                                                                     QString::fromStdString(PoseRule::msCut(uncertaintyNs, decimals)));
+    };
+    const QString a1 = ahead(9'000'001, 9'000'000), a2 = ahead(10'000'001, 9'999'999), a3 = ahead(51'234'567, 50'000'000);
+    row(a1 == QLatin1String("9.000001 ms ahead, uncertain by 9.000000 ms") && a2 == QLatin1String("10.0 ms ahead, uncertain by 9.9 ms")
+            && a3 == QLatin1String("51.2 ms ahead, uncertain by 50.0 ms"),
+        QStringLiteral("from the future, 1 ns more than its uncertainty and two others: \"%1\", \"%2\", \"%3\"").arg(a1, a2, a3));
+    const std::string o1 = PoseRule::msAbove(100'000'001, PoseRule::MaxAgeNs), o2 = PoseRule::msAbove(123'456'789, PoseRule::MaxAgeNs),
+                      u1 = PoseRule::msAbove(50'040'000, PoseRule::MaxUncertaintyNs), u2 = PoseRule::msAbove(61'250'000, PoseRule::MaxUncertaintyNs);
+    row(o1 == "100.000001" && o2 == "123.4" && u1 == "50.04" && u2 == "61.2",
+        QStringLiteral("too old and uncertain: %1, %2 ms old; uncertain by %3, %4 ms").arg(QString::fromStdString(o1), QString::fromStdString(o2),
+                                                                                            QString::fromStdString(u1), QString::fromStdString(u2)));
+#endif
     std::printf("%s: %d failing row(s)\n", failures ? "FAIL" : "PASS", failures);
     return failures ? 1 : 0;
 }
@@ -169,6 +190,11 @@ int messageRows(const QString &schedule)
         // the first pose 1.1 s after the registration (the station's try of 2026-12-20, 00:33:10), then a drop of 1.5 s
         sending = {{1.1, 4}, {5.5, 8}};
         end = 8;
+    } else if (schedule == QLatin1String("stood-400")) {
+        // row 1301 c4: a drop whose record stands about 400 ms (kept 1 s after the last pose, at about 4.0 s, cleared when
+        // poses return at 4.42 s), then a real stop of 1.5 s (8 to 9.5 s)
+        sending = {{0, 3}, {4.42, 8}, {9.5, 12}};
+        end = 12;
     } else {
         std::fprintf(stderr, "headpose-rows: unknown schedule %s\n", qPrintable(schedule));
         return 2;
@@ -239,6 +265,6 @@ int main(int argc, char **argv)
     if (args.size() >= 3 && args.at(1) == QLatin1String("message")) {
         return messageRows(args.at(2));
     }
-    std::fprintf(stderr, "usage: headpose-rows time | message three-drops|late-first-pose\n");
+    std::fprintf(stderr, "usage: headpose-rows time | message three-drops|late-first-pose|stood-400\n");
     return 2;
 }

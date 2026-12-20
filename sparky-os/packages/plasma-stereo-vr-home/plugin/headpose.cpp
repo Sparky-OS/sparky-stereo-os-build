@@ -53,6 +53,12 @@ constexpr double NormTolerance = 0.001;
 // 1301), not Daniel's and not measured.
 constexpr int StopAfterMs = 1000;
 constexpr quint64 SteadyTrackingNs = 60'000'000'000;
+// A raise counts as told only when its record stood ToldAfterMs: a record cleared sooner may never have reached the
+// person, so it does not use up the session's one message and the next stop is told as a first one; a record that stood
+// this long counts as told. It must stay above the notifier's settle (sparky-stereo-problems-plasma, src/notifier.cpp
+// lines 73 to 78: 300 ms after the store changes it reads the records again). 500 ms is the main session's figure
+// (continuation 4 of row 1301), not Daniel's and not measured.
+constexpr quint64 ToldAfterMs = 500;
 
 quint64 bootNs()
 {
@@ -206,6 +212,8 @@ void HeadPose::keepStop(bool phoneSaysNotTracking)
                                 notify ? QByteArray() : QByteArrayLiteral("{\"data\":{\"notify\":false}}"));
     if (m_stopKept) {
         m_stopRaisedInSession = true;
+        m_stopKeptAt = bootNs();
+        m_stopKeptNotified = notify;
         Q_EMIT stopKeptChanged();
     }
 }
@@ -221,8 +229,18 @@ void HeadPose::clearStop()
         return;
     }
     Problems::clear(QStringLiteral("pose-stopped"));
+    const quint64 now = bootNs();
+    const quint64 stood = now >= m_stopKeptAt ? now - m_stopKeptAt : 0;
+    if (m_stopKeptNotified && stood < ToldAfterMs * 1'000'000) {
+        // cleared before it counts as told: the session's one message is not used up
+        m_stopRaisedInSession = false;
+        qCInfo(VRHOME_POSE, "head pose: the record \"the pose stopped\" was cleared %llu ms after it was kept, before the %llu ms after which it counts "
+                            "as told: the next stop is told as a first one",
+               static_cast<unsigned long long>(stood / 1'000'000), static_cast<unsigned long long>(ToldAfterMs));
+    }
     m_stopKept = false;
-    m_stopClearedAt = m_registered ? bootNs() : 0;
+    m_stopKeptNotified = false;
+    m_stopClearedAt = m_registered ? now : 0;
     Q_EMIT stopKeptChanged();
 }
 
@@ -406,11 +424,14 @@ void HeadPose::readPeer()
         } else if (capture <= m_lastCapture) {
             refused = QStringLiteral("a pose not newer than the last one");
         } else if (const auto judged = PoseRule::judge(capture, uncertainty, now); judged.verdict == PoseRule::Verdict::Uncertain) {
-            refused = QStringLiteral("a pose whose time is uncertain by %1 ms").arg(uncertainty / 1e6);
+            refused = QStringLiteral("a pose whose time is uncertain by %1 ms")
+                          .arg(QString::fromStdString(PoseRule::msAbove(uncertainty, PoseRule::MaxUncertaintyNs)));
         } else if (judged.verdict == PoseRule::Verdict::FromTheFuture) {
-            refused = QStringLiteral("a pose from the future (%1 ms ahead, uncertain by %2 ms)").arg(judged.aheadNs / 1e6).arg(uncertainty / 1e6);
+            const int decimals = PoseRule::decimalsAbove(judged.aheadNs, uncertainty);
+            refused = QStringLiteral("a pose from the future (%1 ms ahead, uncertain by %2 ms)")
+                          .arg(QString::fromStdString(PoseRule::msCut(judged.aheadNs, decimals)), QString::fromStdString(PoseRule::msCut(uncertainty, decimals)));
         } else if (judged.verdict == PoseRule::Verdict::TooOld) {
-            refused = QStringLiteral("a pose %1 ms old").arg(judged.ageNs / 1e6);
+            refused = QStringLiteral("a pose %1 ms old").arg(QString::fromStdString(PoseRule::msAbove(judged.ageNs, MaxAgeNs)));
         } else if (!std::isfinite(norm) || std::abs(norm - 1.0) > NormTolerance) {
             refused = QStringLiteral("an orientation that is not a unit quaternion");
         }
