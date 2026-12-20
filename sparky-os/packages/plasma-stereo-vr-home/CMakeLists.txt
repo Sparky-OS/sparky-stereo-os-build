@@ -3,7 +3,7 @@
 # Plasma Stereo VR Home: the KWin effect (QML), its plugin org.sparky.vrhome, the shortcut and settings texts (po/)
 # and the problems engine's sentences (lang/, turned into journal catalogs by the package build).
 cmake_minimum_required(VERSION 3.22)
-project(plasma-stereo-vr-home VERSION 0.2.0 LANGUAGES CXX)
+project(plasma-stereo-vr-home VERSION 0.2.1 LANGUAGES CXX)
 find_package(ECM 6.0 REQUIRED NO_MODULE)
 list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 include(KDEInstallDirs)

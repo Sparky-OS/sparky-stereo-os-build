@@ -1,3 +1,26 @@
+plasma-stereo-vr-home (0.2.1) unstable; urgency=medium
+
+  * A head pose whose capture time is a moment ahead of the computer's
+    clock, by no more than its uncertainty, is taken as new (queue row
+    1301): 0.2.0 compared unsigned times by subtraction and refused it as
+    "a pose 18446744073709 ms old", so the head held and the record
+    "pose-stopped" was kept while KRdp tracked. The rule of the pose socket
+    is now one function, PoseRule::judge() in plugin/poserule.h, with its
+    cases checked at compile time: 50 ms of uncertainty at most, not after
+    now plus the uncertainty, 100 ms old at most.
+  * The record "pose-stopped" is notified the first time in a phone session
+    and again only after 60 s of steady tracking (queue row 1308); kept
+    again sooner, it is listed on the Problems page without a notification
+    (data.notify false) and the journal says so. The 60 s and the 1000 ms
+    after which a stopped pose is kept are named constants.
+  * Built against KWin 4:6.7.4-2+stereo3d82+lc1, the KWin the edition
+    installs (0.2.0: +stereo3d71): kwin-82.sha256 replaces kwin-71.sha256,
+    and the minimums of kwin-dev, kwin-common and libkwin6 are +stereo3d82.
+  * tests/: the head pose's time rule and the message rows, built apart
+    from the package against a built plugin.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 20 Dec 2026 01:43:19 +0000
+
 plasma-stereo-vr-home (0.2.0) unstable; urgency=medium
 
   * First package (queue row 1092): the KWin effect "Plasma Stereo VR Home"

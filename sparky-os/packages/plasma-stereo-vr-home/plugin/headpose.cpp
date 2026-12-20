@@ -11,6 +11,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include "poserule.h"
 #include "problems.h"
 
 #include <QLoggingCategory>
@@ -42,10 +43,16 @@ enum Kind : quint16 {
 const char *const Reasons[] = {"none", "no sensor", "unsupported version", "permission denied", "camera unavailable",
                                "encoder unavailable", "tracker unavailable", "timing unavailable", "stale input",
                                "invalid message", "calibration required", "peer disconnected", "sensor restarted"};
-// the runtime's limits for a usable pose (target_rdp_head.c)
-constexpr quint64 MaxUncertaintyNs = 50'000'000;
-constexpr quint64 MaxAgeNs = 100'000'000;
+// the protocol page's limits for a usable pose (poserule.h), which the runtime's target_rdp_head.c keeps too
+constexpr quint64 MaxAgeNs = PoseRule::MaxAgeNs;
 constexpr double NormTolerance = 0.001;
+// Row 1308: the record "the pose stopped" is kept after StopAfterMs without a usable pose (the stopAfter property's
+// default) and cleared when poses return; within one phone session it is notified the first time, and again only after
+// tracking held for SteadyTrackingNs in between; a stop raised sooner is kept with the engine's "notify": false, so the
+// Problems page lists it and the notifier stays silent. Both figures are the main session's (continuation 3 of row
+// 1301), not Daniel's and not measured.
+constexpr int StopAfterMs = 1000;
+constexpr quint64 SteadyTrackingNs = 60'000'000'000;
 
 quint64 bootNs()
 {
@@ -83,6 +90,7 @@ HeadPose::HeadPose(QObject *parent)
 {
     const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
     m_socketPath = runtime.isEmpty() ? QString() : runtime + QStringLiteral("/stereodroidvr/pose");
+    m_stopAfterMs = StopAfterMs;
     m_staleTimer.setInterval(20);
     connect(&m_staleTimer, &QTimer::timeout, this, &HeadPose::checkStale);
 }
@@ -159,6 +167,11 @@ void HeadPose::setRegistered(bool registered, const QString &outputId)
     if (m_registered == registered && m_outputId == outputId) {
         return;
     }
+    if (registered && !m_registered) {
+        // a new phone session: its first stop is told
+        m_stopRaisedInSession = false;
+        m_stopClearedAt = 0;
+    }
     m_registered = registered;
     m_outputId = outputId;
     m_registeredAt = registered ? bootNs() : 0;
@@ -180,9 +193,19 @@ void HeadPose::keepStop(bool phoneSaysNotTracking)
         Q_EMIT stopKeptChanged();
         return;
     }
+    // told the first time in a phone session, and again only after tracking held SteadyTrackingNs since the last stop
+    const bool held = m_stopClearedAt && m_lastValidArrival >= m_stopClearedAt && m_lastValidArrival - m_stopClearedAt >= SteadyTrackingNs;
+    const bool notify = !m_stopRaisedInSession || held;
+    if (!notify) {
+        qCInfo(VRHOME_POSE, "head pose: stopped again %.1f s after tracking came back, less than the %.0f s of steady tracking after which it is told again: "
+                            "kept, not notified",
+               (m_lastValidArrival >= m_stopClearedAt ? m_lastValidArrival - m_stopClearedAt : 0) / 1e9, SteadyTrackingNs / 1e9);
+    }
     m_stopKept = Problems::keep(QStringLiteral("pose-stopped"), QStringLiteral("LOCAL2"),
-                                {m_outputName.isEmpty() ? m_outputId : m_outputName, phoneSaysNotTracking ? QStringLiteral("@LOCAL4") : QStringLiteral("@LOCAL3")});
+                                {m_outputName.isEmpty() ? m_outputId : m_outputName, phoneSaysNotTracking ? QStringLiteral("@LOCAL4") : QStringLiteral("@LOCAL3")},
+                                notify ? QByteArray() : QByteArrayLiteral("{\"data\":{\"notify\":false}}"));
     if (m_stopKept) {
+        m_stopRaisedInSession = true;
         Q_EMIT stopKeptChanged();
     }
 }
@@ -199,6 +222,7 @@ void HeadPose::clearStop()
     }
     Problems::clear(QStringLiteral("pose-stopped"));
     m_stopKept = false;
+    m_stopClearedAt = m_registered ? bootNs() : 0;
     Q_EMIT stopKeptChanged();
 }
 
@@ -381,12 +405,12 @@ void HeadPose::readPeer()
             refused = QStringLiteral("the phone says its orientation is not valid (%1)").arg(reasonName(reason));
         } else if (capture <= m_lastCapture) {
             refused = QStringLiteral("a pose not newer than the last one");
-        } else if (uncertainty > MaxUncertaintyNs) {
+        } else if (const auto judged = PoseRule::judge(capture, uncertainty, now); judged.verdict == PoseRule::Verdict::Uncertain) {
             refused = QStringLiteral("a pose whose time is uncertain by %1 ms").arg(uncertainty / 1e6);
-        } else if (capture > now + uncertainty) {
-            refused = QStringLiteral("a pose from the future");
-        } else if (now - capture > MaxAgeNs) {
-            refused = QStringLiteral("a pose %1 ms old").arg((now - capture) / 1e6);
+        } else if (judged.verdict == PoseRule::Verdict::FromTheFuture) {
+            refused = QStringLiteral("a pose from the future (%1 ms ahead, uncertain by %2 ms)").arg(judged.aheadNs / 1e6).arg(uncertainty / 1e6);
+        } else if (judged.verdict == PoseRule::Verdict::TooOld) {
+            refused = QStringLiteral("a pose %1 ms old").arg(judged.ageNs / 1e6);
         } else if (!std::isfinite(norm) || std::abs(norm - 1.0) > NormTolerance) {
             refused = QStringLiteral("an orientation that is not a unit quaternion");
         }

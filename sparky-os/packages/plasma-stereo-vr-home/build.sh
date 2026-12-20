@@ -2,26 +2,27 @@
 # Created by Daniel Ramos (Capitain Jack) 2026/12/05. Copyright 2026 under the GNU GPL3 License.
 # plasma-stereo-vr-home (queue row 1092), a conventional debhelper source made the edition's way, as sparky-stereo-camera's
 # build.sh: the committed recipe is copied, lean.debian_prepare adds the Lean Code stages and the +lc1 entry,
-# dpkg-buildpackage builds the source package, the runtime archive and its HR companion. The home needs KWin +stereo3d71,
-# which is staged and not published yet: KWIN names the folder of its packages, checked by kwin-71.sha256, installed in
-# the build image before the build dependencies and given to the link gate as siblings.
+# dpkg-buildpackage builds the source package, the runtime archive and its HR companion. The home is built against the
+# KWin the edition installs, +stereo3d82 (0.2.0 was built against +stereo3d71), which is staged and not published yet: KWIN
+# names the folder of its packages, checked by kwin-82.sha256, installed in the build image before the build dependencies
+# and given to the link gate as siblings.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOOLKIT=$(cd "$HERE/../.." && pwd)
 OUT=${OUT:?Set OUT to the workspace output directory}
-VERSION=0.2.0
-KWIN_VERSION=4:6.7.4-2+stereo3d71+lc1
+VERSION=0.2.1
+KWIN_VERSION=4:6.7.4-2+stereo3d82+lc1
 export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:?the host passes the date of the recipe: build-provenance.sh}
 export DEBEMAIL=Capitain_Jack@yahoo.com DEBFULLNAME="Daniel Ramos (Capitain Jack)"
 mkdir -p "$OUT"
-: "${KWIN:?the staged KWin +stereo3d71 packages, installed before the build dependencies}"
-(cd "$KWIN" && sha256sum --check --quiet "$HERE/kwin-71.sha256")
+: "${KWIN:?the staged KWin +stereo3d82 packages, installed before the build dependencies}"
+(cd "$KWIN" && sha256sum --check --quiet "$HERE/kwin-82.sha256")
 inherited_siblings=${SPARKY_LC_SIBLINGS_FILE:-}
 export SPARKY_LC_SIBLINGS_FILE="$OUT/kwin-siblings.txt"
 : >"$SPARKY_LC_SIBLINGS_FILE"
 while read -r sum filename; do
     realpath "$KWIN/$filename" >>"$SPARKY_LC_SIBLINGS_FILE"
-done <"$HERE/kwin-71.sha256"
+done <"$HERE/kwin-82.sha256"
 if [ -n "$inherited_siblings" ]; then
     sort -u "$inherited_siblings" "$SPARKY_LC_SIBLINGS_FILE" -o "$SPARKY_LC_SIBLINGS_FILE"
 fi
