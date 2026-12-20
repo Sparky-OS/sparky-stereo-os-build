@@ -1,0 +1,21 @@
+Description: Check a split-eye panel against the requested transmission bound
+ The desktop can follow a replica source. OutputScreenCastSource fits
+ both eyes into the stream. Other virtual panels still need the exact mode.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS
+Forwarded: not-needed
+Last-Update: 2026-12-18
+
+--- a/src/plugins/screencast/screencastmanager.cpp
++++ b/src/plugins/screencast/screencastmanager.cpp
+@@ -126,7 +126,9 @@
+     auto logical = workspace()->findOutput(output);
+     // a split-eye panel (a headset) has its eyes from the start; a network screen without split eyes may come back in
+     // the 3D format the person chose for that device, and then it has eyes too
+-    if (!logical || output->modeSize() != properties.pixelSize || output->refreshRate() != int(properties.refreshRate)
++    // A Fit replica can restore the source desktop size. Only the transmission bound belongs to the headset.
++    const QSize panelSize = properties.splitEye ? output->transmissionBound() : output->modeSize();
++    if (!logical || panelSize != properties.pixelSize || output->refreshRate() != int(properties.refreshRate)
+         || output->isSplitEyeDisplay() != properties.splitEye || (properties.splitEye && !output->hasStereoEyes())) {
+         backend->removeVirtualOutput(output);
+         stream->sendFailed(i18n("Virtual panel configuration could not be applied"));
