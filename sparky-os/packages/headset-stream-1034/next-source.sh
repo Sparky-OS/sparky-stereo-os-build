@@ -18,6 +18,8 @@
 # KRdp NEXT=22: BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d21 (stage folder krdp21).
 # KPipeWire NEXT=20 (a ceiling per encoder): BASE_DIR holds the published kpipewire_6.7.4-1+stereo3d19 (stage folder kpipewire19).
 # KRdp NEXT=27 (the line per encoder): BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d26 (stage folder krdp26), which round r1208a did not take.
+# KRdp NEXT=31 (row 1301, the computer's controller works the phone's menu): BASE_DIR holds row 1299's staged krdp_6.7.4-1+stereo3d30 (/var/lib/sparky-lanes/flat-redmi-1299/stage).
+# KRdp NEXT=32 (row 1301, continuation 1: the person's switch, times, copies, the seat, the problems record): BASE_DIR holds the same staged krdp_6.7.4-1+stereo3d30; +31 is not its base.
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -318,6 +320,182 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
         control=()
         items=('The headset channel no longer takes a phone whose pictures are still crossing a slow link for a phone that stopped: after the first acknowledgement its deadline is twice the time the unacknowledged bytes need at the link'"'"'s measured rate (a delivery rate as TCP'"'"'s BBR measures it, the highest of the last 10 s), 1 to 5 s, never less than that time and 1 s more, and it does not run while the encoder is held for a drain before a new size (at most the drain'"'"'s 4 s once after the last acknowledgement, however many drains follow); a phone that stops is noticed at the latest 5 s after its last acknowledgement, or the bytes'"'"' time and 1 s more when longer, plus at most those 4 s; the stream stayed HEVC where it fell back to H.264 with the phone acknowledging (row 1034, trap 69).'
                'The bytes the link carried while it drained are read on the counter they started on, and not used when the codec changed during the drain (logged), where an H.264 fallback in the drain was taken for 6.4e19 bit/s (row 1034, trap 69).')
+        ;;
+    krdp:29)
+        dsc="$base/krdp_6.7.4-1+stereo3d28.dsc"
+        sha=cd7ee15608ac875a5d538f4f3e801113deccc10e50564707849b8abf263b6289
+        version=6.7.4-1+stereo3d29
+        series=(r1299-0001-panel-session-warnings.patch
+                r1299-0002-panel-control-failures.patch)
+        ours=("${series[@]}")
+        control=()
+        items=('Record the panel name and the reason for a capture, tracking or video failure in the journal. Send the cause to supported paired headsets over the control connection. Preserve the compositor message and stop the connection when the tracking grant fails before initialization.')
+        ;;
+    krdp:30)
+        dsc="$base/krdp_6.7.4-1+stereo3d28.dsc"
+        sha=cd7ee15608ac875a5d538f4f3e801113deccc10e50564707849b8abf263b6289
+        version=6.7.4-1+stereo3d30
+        series=(r1299-0001-panel-session-warnings.patch
+                r1299-0002-panel-control-failures.patch
+                r1299-0003-panel-refusal-and-stream-lifecycle.patch)
+        ours=("${series[@]}")
+        control=()
+        items=(
+            'Report headset capture and channel failures with the device name and send the reason over paired TLS to viewers that request it. Preserve the compositor explanation and scope settings advice to the saved panel refusal.'
+            'Warn once per failed secure setup streak. Report a shared capture failure once, close each connection and handle the compositor stream closed event.'
+            'Reject an invalid tracking grant before initialization. Queue removal in Server.cpp so an early refusal cannot destroy the connection inside initialize(). The tracking notice on native leases is not reachable today.'
+            'The libupnp22 dependency floor rises from 2:22.3.0 to 2:22.4.1. The deb-multimedia build archive now offers 2:22.4.1-dmo1 and no longer lists 2:22.3.0. The Debian build has epoch 1.'
+            'Panel changes by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors.'
+        )
+        ;;
+    krdp:31)
+        dsc="$base/krdp_6.7.4-1+stereo3d30.dsc"
+        sha=d2bad501a08cda5188c7537fa2e88bde9c30433563fbcaf0f6d1b2147e81e5dd
+        version=6.7.4-1+stereo3d31
+        series=(r1301-0001-stereotracking-menu-key-message.patch
+                r1301-0002-stereotracking-computer-controller-works-the-menu.patch)
+        ours=("${series[@]}")
+        # libsystemd0 is already a Depends (krdpserver); libKRdp now links it too. No build dependency changes.
+        control=()
+        items=(
+            'A phone that offers the menu keys on the pose channel (capability bit 1 with bit 0) is answered SELECT 3, and KRdp sends it MENU_KEY messages (type 7, as the flat-headset page pose-channel-menu-keys.md defines them); any other phone is answered as before, and no MENU_KEY is ever sent to it (row 1301).'
+            'While such a session is live, the game controller connected to the computer works the phone'"'"'s on-screen menu: the Menu button (Start) held with the pad'"'"'s up or down. The controller is not grabbed: the game still receives every button. One controller at a time; a controller that leaves with a key down cancels it; a controller that cannot be read is logged once with its reason and the session goes on (row 1301).'
+            'Controllers are found and followed through libsystemd'"'"'s sd-device, which krdpserver already used; no new dependency (row 1301).'
+            'Menu keys by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors.'
+        )
+        ;;
+    krdp:32)
+        dsc="$base/krdp_6.7.4-1+stereo3d30.dsc"
+        sha=d2bad501a08cda5188c7537fa2e88bde9c30433563fbcaf0f6d1b2147e81e5dd
+        version=6.7.4-1+stereo3d32
+        series=(r1301-0001-stereotracking-menu-key-message.patch
+                r1301-0002-stereotracking-computer-controller-works-the-menu.patch
+                r1301-0003-stereotracking-the-person-s-switch-times-copies-seat-and-problems.patch)
+        ours=("${series[@]}")
+        # libsystemd0 is already a Depends (krdpserver); libKRdp links it for sd-device and now sd-login. No build
+        # dependency changes.
+        control=()
+        # LOCAL18 (a controller that cannot be read for the headset's menu) and its subject LOCAL17 join the catalogue;
+        # the nine other languages carry the English sentence until the translation lane's round
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-32
+        catalogue_rules='--subject LOCAL16=LOCAL15|--subject LOCAL16=LOCAL15 --subject LOCAL17=LOCAL18'
+        items=(
+            'A phone that offers the menu keys on the pose channel (capability bit 1 with bit 0) is answered SELECT 3, and KRdp sends it MENU_KEY messages (type 7, as the flat-headset page pose-channel-menu-keys.md defines them); any other phone is answered as before, and no MENU_KEY is ever sent to it (row 1301).'
+            'While such a session is live, the game controller connected to the computer works the phone'"'"'s on-screen menu: the Menu button (Start) held with the pad'"'"'s up or down. The controller is not grabbed: the game still receives every button. One controller at a time; a controller that leaves with a key down cancels it (row 1301).'
+            'The person'"'"'s switch: System Settings, Remote Desktop, Headset, "Work the headset'"'"'s menu from this computer'"'"'s controller", on by default; off, the phone'"'"'s offer is not chosen and no controller is opened; a change applies from the phone'"'"'s next connection (row 1301).'
+            'A controller that cannot be read is told through the edition'"'"'s problems engine (LOCAL17 and LOCAL18; the nine other languages in English until translated) and cleared when it can be read or leaves (row 1301).'
+            'A key change carries the kernel'"'"'s time of the change; a blip under 20 ms is always a press and a release 20 ms apart; a program'"'"'s copy of a pad (Steam'"'"'s virtual controller) that presses within 1 s of the real pad is not followed; while another person'"'"'s session is in front on the seat the controllers are released, and read again when this session is (row 1301).'
+            'Controllers are found and followed, and whose session is in front on their seat is read, through libsystemd (sd-device and sd-login); krdpserver already linked libsystemd (for the journal) and it was already a dependency, so none is added (row 1301).'
+            'Menu keys by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors.'
+        )
+        ;;
+    krdp:33)
+        dsc="$base/krdp_6.7.4-1+stereo3d30.dsc"
+        sha=d2bad501a08cda5188c7537fa2e88bde9c30433563fbcaf0f6d1b2147e81e5dd
+        version=6.7.4-1+stereo3d33
+        series=(r1301-0001-stereotracking-menu-key-message.patch
+                r1301-0002-stereotracking-computer-controller-works-the-menu.patch
+                r1301-0003-stereotracking-the-person-s-switch-times-copies-seat-and-problems.patch
+                r1301-0004-stereotracking-the-desktop-s-table-a-record-per-controller-a-bluetooth-pad-and-the-clock-limit.patch)
+        ours=("${series[@]}")
+        # krdp_controller_table links libSDL2 (Debian's sdl2-compat over SDL 3, the library plasma-desktop's Game
+        # Controller page uses): its headers to build; libsdl2-2.0-0 comes as a Depends through ${shlibs:Depends}.
+        control=('               libpam0g-dev,
+|               libpam0g-dev,
+               libsdl2-dev (>= 2.24),
+')
+        # LOCAL17 and LOCAL18 as +32 added them, in their final English (settled point 3 of continuation 2); the nine
+        # other languages carry the English sentence until the translation lane's round
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-33
+        catalogue_rules='--subject LOCAL16=LOCAL15|--subject LOCAL16=LOCAL15 --subject LOCAL17=LOCAL18'
+        items=(
+            'A phone that offers the menu keys on the pose channel (capability bit 1 with bit 0) is answered SELECT 3, and KRdp sends it MENU_KEY messages (type 7, as the flat-headset page pose-channel-menu-keys.md defines them); any other phone is answered as before, and no MENU_KEY is ever sent to it (row 1301).'
+            'While such a session is live, the game controller connected to the computer works the phone'"'"'s on-screen menu: Start held with the pad'"'"'s up or down. The controller is not grabbed: the game still receives every button. One controller at a time; a controller that leaves with a key down cancels it (row 1301).'
+            'Where Start, up and down are on a controller comes from the desktop'"'"'s controller table (SDL'"'"'s game controller database, the one the Game Controller page and games read), looked up by krdp_controller_table in KRdp'"'"'s libexec folder with a 10 s limit; SDL only answers from its database and never acts on the device. A controller the table does not know is read on the kernel'"'"'s codes (BTN_START with the pad keys or the hat); a table that cannot be read is told, never replaced (row 1301).'
+            'The person'"'"'s switch: System Settings, Remote Desktop, Headset, "Work the headset'"'"'s menu from this computer'"'"'s controller", on by default; off, the phone'"'"'s offer is not chosen and no controller is opened; a change applies from the phone'"'"'s next connection and alone does not ask for the server'"'"'s restart (row 1301).'
+            'A controller that cannot be read is told through the edition'"'"'s problems engine, one record per controller (LOCAL17 and LOCAL18; the nine other languages in English until translated), cleared when it is read or leaves, when the session ends with it gone, when a phone connects with the switch off and when the panel service starts (row 1301).'
+            'A key change carries the kernel'"'"'s time of the change; a program'"'"'s copy of a pad (a uinput device, as Steam makes them) that presses within 1 s of a real pad is not followed and is said once per session; a Bluetooth pad (uhid) is a real pad; while another person'"'"'s session, or none, is in front on the seat the controllers are released, and read again when this session is (row 1301).'
+            'Head tracking on a link whose round trip is 20 ms or more: a pose whose time is known within up to 100 ms is delivered with that uncertainty, where +32 stopped tracking above 10 ms; above 10 ms the journal says so once per session (STEREO_CLOCK) and nothing is told to the phone (row 1301, Daniel'"'"'s VR tries of 19 December 2026).'
+            'New build dependency libsdl2-dev; libsdl2-2.0-0 becomes a dependency through the helper. Controllers and seats are followed through libsystemd, already a dependency (row 1301).'
+            'Menu keys by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors; the controller table is SDL'"'"'s (Sam Lantinga and SDL contributors), through sdl2-compat.'
+        )
+        ;;
+    krdp:34)
+        dsc="$base/krdp_6.7.4-1+stereo3d30.dsc"
+        sha=d2bad501a08cda5188c7537fa2e88bde9c30433563fbcaf0f6d1b2147e81e5dd
+        version=6.7.4-1+stereo3d34
+        series=(r1301-0001-stereotracking-menu-key-message.patch
+                r1301-0002-stereotracking-computer-controller-works-the-menu.patch
+                r1301-0003-stereotracking-the-person-s-switch-times-copies-seat-and-problems.patch
+                r1301-0004-stereotracking-the-desktop-s-table-a-record-per-controller-a-bluetooth-pad-and-the-clock-limit.patch
+                r1301-0005-stereotracking-one-clock-bound-said-an-ended-panel-session-stops-names-as-arguments.patch)
+        ours=("${series[@]}")
+        # krdp_controller_table links libSDL2 (Debian's sdl2-compat over SDL 3, the library plasma-desktop's Game
+        # Controller page uses): its headers to build; libsdl2-2.0-0 comes as a Depends through ${shlibs:Depends}.
+        control=('               libpam0g-dev,
+|               libpam0g-dev,
+               libsdl2-dev (>= 2.24),
+')
+        # LOCAL17 and LOCAL18 unchanged since +33 (the controller's name now reaches %s through the details' "args"); the
+        # nine other languages carry the English sentence until the translation lane's round
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-33
+        catalogue_rules='--subject LOCAL16=LOCAL15|--subject LOCAL16=LOCAL15 --subject LOCAL17=LOCAL18'
+        items=(
+            'A phone that offers the menu keys on the pose channel (capability bit 1 with bit 0) is answered SELECT 3, and KRdp sends it MENU_KEY messages (type 7, as the flat-headset page pose-channel-menu-keys.md defines them); any other phone is answered as before, and no MENU_KEY is ever sent to it (row 1301).'
+            'While such a session is live, the game controller connected to the computer works the phone'"'"'s on-screen menu: Start held with the pad'"'"'s up or down. The controller is not grabbed: the game still receives every button. One controller at a time; a controller that leaves with a key down cancels it (row 1301).'
+            'Where Start, up and down are on a controller comes from the desktop'"'"'s controller table (SDL'"'"'s game controller database, the one the Game Controller page and games read), looked up by krdp_controller_table in KRdp'"'"'s libexec folder with a 10 s limit; SDL only answers from its database and never acts on the device. A controller the table does not know is read on the kernel'"'"'s codes (BTN_START with the pad keys or the hat); a table that cannot be read is told, never replaced (row 1301).'
+            'The person'"'"'s switch: System Settings, Remote Desktop, Headset, "Work the headset'"'"'s menu from this computer'"'"'s controller", on by default; off, the phone'"'"'s offer is not chosen and no controller is opened; a change applies from the phone'"'"'s next connection and alone does not ask for the server'"'"'s restart (row 1301).'
+            'A controller that cannot be read is told through the edition'"'"'s problems engine, one record per controller (LOCAL17 and LOCAL18; the nine other languages in English until translated), cleared when it is read or leaves, when the session ends with it gone, when a phone connects with the switch off and when the panel service starts (row 1301).'
+            'A key change carries the kernel'"'"'s time of the change; a program'"'"'s copy of a pad (a uinput device, as Steam makes them) that presses within 1 s of a real pad is not followed and is said once per session; a Bluetooth pad (uhid) is a real pad; while another person'"'"'s session, or none, is in front on the seat the controllers are released, and read again when this session is (row 1301).'
+            'Head tracking on a link whose round trip is 20 ms or more: a pose whose time is known within up to 50 ms is delivered with that uncertainty, where +32 stopped tracking above 10 ms; above 10 ms the journal says so once per session (STEREO_CLOCK) and nothing is told to the phone (row 1301, measured on two real phone links, 19 December 2026).'
+            'The 50 ms is the one bound of the pose socket'"'"'s protocol, which both pose readers apply (Plasma Stereo VR Home and the OpenXR runtime'"'"'s RDP head target); +33 delivered times up to 100 ms, so between 50 and 100 ms KRdp said it tracked while both readers refused every pose. Above 50 ms the state is Unavailable with TimingUnavailable, and the journal says why once, with the figure, and once when the time is known within 50 ms again (row 1301, continuation 3).'
+            'The end of the panel session reaches the phone as Stopped with no reason, and the pose readers are stopped the same way; before, every ordinary end was told as an error with PermissionDenied. A wrong peer or a revoked approval stays PermissionDenied (row 1301, continuation 3).'
+            'A controller'"'"'s name reaches the problems engine inside the record'"'"'s details, never as a word of its command line, where a name beginning "--" was read as an option; bytes that are not UTF-8 become "?". A session'"'"'s first listing waits for running table lookups before it clears records, and a controller not read for a new reason has the old record cleared (row 1301, continuation 3).'
+            'New build dependency libsdl2-dev; libsdl2-2.0-0 becomes a dependency through the helper. Controllers and seats are followed through libsystemd, already a dependency (row 1301).'
+            'Menu keys by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors; the controller table is SDL'"'"'s (Sam Lantinga and SDL contributors), through sdl2-compat.'
+        )
+        ;;
+    krdp:35)
+        dsc="$base/krdp_6.7.4-1+stereo3d30.dsc"
+        sha=d2bad501a08cda5188c7537fa2e88bde9c30433563fbcaf0f6d1b2147e81e5dd
+        version=6.7.4-1+stereo3d35
+        series=(r1301-0001-stereotracking-menu-key-message.patch
+                r1301-0002-stereotracking-computer-controller-works-the-menu.patch
+                r1301-0003-stereotracking-the-person-s-switch-times-copies-seat-and-problems.patch
+                r1301-0004-stereotracking-the-desktop-s-table-a-record-per-controller-a-bluetooth-pad-and-the-clock-limit.patch
+                r1301-0005-stereotracking-one-clock-bound-said-an-ended-panel-session-stops-names-as-arguments.patch
+                r1301-0006-stereotracking-drop-a-pose-not-after-the-last-handed-over-figures-above-a-limit-cut.patch)
+        ours=("${series[@]}")
+        # krdp_controller_table links libSDL2 (Debian's sdl2-compat over SDL 3, the library plasma-desktop's Game
+        # Controller page uses): its headers to build; libsdl2-2.0-0 comes as a Depends through ${shlibs:Depends}.
+        control=('               libpam0g-dev,
+|               libpam0g-dev,
+               libsdl2-dev (>= 2.24),
+')
+        # LOCAL17 and LOCAL18 unchanged since +33 (the controller's name reaches %s through the details' "args" since +34);
+        # the nine other languages carry the English sentence until the translation lane's round
+        catalogue_add=1
+        catalogue_dir=catch-capability-lang-add-33
+        catalogue_rules='--subject LOCAL16=LOCAL15|--subject LOCAL16=LOCAL15 --subject LOCAL17=LOCAL18'
+        items=(
+            'A phone that offers the menu keys on the pose channel (capability bit 1 with bit 0) is answered SELECT 3, and KRdp sends it MENU_KEY messages (type 7, as the flat-headset page pose-channel-menu-keys.md defines them); any other phone is answered as before, and no MENU_KEY is ever sent to it (row 1301).'
+            'While such a session is live, the game controller connected to the computer works the phone'"'"'s on-screen menu: Start held with the pad'"'"'s up or down. The controller is not grabbed: the game still receives every button. One controller at a time; a controller that leaves with a key down cancels it (row 1301).'
+            'Where Start, up and down are on a controller comes from the desktop'"'"'s controller table (SDL'"'"'s game controller database, the one the Game Controller page and games read), looked up by krdp_controller_table in KRdp'"'"'s libexec folder with a 10 s limit; SDL only answers from its database and never acts on the device. A controller the table does not know is read on the kernel'"'"'s codes (BTN_START with the pad keys or the hat); a table that cannot be read is told, never replaced (row 1301).'
+            'The person'"'"'s switch: System Settings, Remote Desktop, Headset, "Work the headset'"'"'s menu from this computer'"'"'s controller", on by default; off, the phone'"'"'s offer is not chosen and no controller is opened; a change applies from the phone'"'"'s next connection and alone does not ask for the server'"'"'s restart (row 1301).'
+            'A controller that cannot be read is told through the edition'"'"'s problems engine, one record per controller (LOCAL17 and LOCAL18; the nine other languages in English until translated), cleared when it is read or leaves, when the session ends with it gone, when a phone connects with the switch off and when the panel service starts (row 1301).'
+            'A key change carries the kernel'"'"'s time of the change; a program'"'"'s copy of a pad (a uinput device, as Steam makes them) that presses within 1 s of a real pad is not followed and is said once per session; a Bluetooth pad (uhid) is a real pad; while another person'"'"'s session, or none, is in front on the seat the controllers are released, and read again when this session is (row 1301).'
+            'Head tracking on a link whose round trip is 20 ms or more: a pose whose time is known within up to 50 ms is delivered with that uncertainty, where +32 stopped tracking above 10 ms; above 10 ms the journal says so once per session (STEREO_CLOCK) and nothing is told to the phone (row 1301, measured on two real phone links, 19 December 2026).'
+            'The 50 ms is the one bound of the pose socket'"'"'s protocol, which both pose readers apply (Plasma Stereo VR Home and the OpenXR runtime'"'"'s RDP head target); +33 delivered times up to 100 ms, so between 50 and 100 ms KRdp said it tracked while both readers refused every pose. Above 50 ms the state is Unavailable with TimingUnavailable, and the journal says why once, with the figure, and once when the time is known within 50 ms again (row 1301, continuation 3).'
+            'The end of the panel session reaches the phone as Stopped with no reason, and the pose readers are stopped the same way; before, every ordinary end was told as an error with PermissionDenied. A wrong peer or a revoked approval stays PermissionDenied (row 1301, continuation 3).'
+            'A controller'"'"'s name reaches the problems engine inside the record'"'"'s details, never as a word of its command line, where a name beginning "--" was read as an option; bytes that are not UTF-8 become "?". A session'"'"'s first listing waits for running table lookups before it clears records, and a controller not read for a new reason has the old record cleared (row 1301, continuation 3).'
+            'A pose whose time, mapped to this computer'"'"'s clock, is not after the last one handed over is dropped and counted: both pose readers take only a capture time after the last, and +34 handed over the poses mapped back when the phone'"'"'s clock estimate changed (7 of 7175 on a link jittered 2 to 40 ms each way). Tracking goes on and the phone is told nothing; the journal says the first drop of a session and, at its end, how many were dropped (STEREO_CLOCK) (row 1301, continuation 4).'
+            'A journal line that says a time is above a limit gives as many decimals as it takes to be above it: 50.000001 ms was printed as 50.0 ms, more than the 50 ms (row 1301, continuation 4).'
+            'New build dependency libsdl2-dev; libsdl2-2.0-0 becomes a dependency through the helper. Controllers and seats are followed through libsystemd, already a dependency (row 1301).'
+            'Menu keys by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors; the controller table is SDL'"'"'s (Sam Lantinga and SDL contributors), through sdl2-compat.'
+        )
         ;;
     *) exit 2 ;;
 esac

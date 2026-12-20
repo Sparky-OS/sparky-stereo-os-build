@@ -1,0 +1,538 @@
+Description: Send MENU_KEY on the pose channel when the phone offers it
+ A phone's HELLO that offers capability bit 1 (the menu keys) with bit 0 is
+ answered SELECT 3; otherwise SELECT stays 1, and a HELLO without bit 0 is
+ answered as before. MENU_KEY (type 7, 40 bytes: key, state, reserved 0)
+ is encoded and validated as docs/pose-channel-menu-keys.md of flat-headset
+ 02818788 defines it; Session::sendMenuKey() writes one message per key
+ change with the channel's epoch and its one sequence counter, never before
+ SELECT, never in a session that did not choose the keys, never two keys
+ down at once, and closes the session when the write fails. KRdp still
+ refuses a MENU_KEY it receives. Tests: MenuKeyProtocolTest (the page's
+ bytes and every refusal) and MenuKeySenderTest.
+Author: Daniel Campos Ramos
+Origin: vendor
+Bug-Upstream: Searched KRdp's history on every branch of the local clone
+ (last fetch 2026-12-09) for game controllers, evdev and menu keys: no
+ controller reader and no pose channel upstream; the channel is ours.
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-12-19
+
+diff --git a/autotests/stereotracking/CMakeLists.txt b/autotests/stereotracking/CMakeLists.txt
+index cb34bbe..93373d9 100644
+--- a/autotests/stereotracking/CMakeLists.txt
++++ b/autotests/stereotracking/CMakeLists.txt
+@@ -25,3 +25,12 @@ add_test(NAME SessionTest COMMAND SessionTest)
+ add_executable(ConsumerRecoveryTest ConsumerRecoveryTest.cpp ../../src/stereotracking/PoseState.cpp ../../src/stereotracking/ClockSync.cpp ../../src/stereotracking/Geometry.cpp ../../src/stereotracking/Protocol.cpp)
+ target_include_directories(ConsumerRecoveryTest PRIVATE ../../src/stereotracking)
+ add_test(NAME ConsumerRecoveryTest COMMAND ConsumerRecoveryTest)
++
++# MENU_KEY (docs/pose-channel-menu-keys.md of the phone's repository) and the computer's controller.
++set(menu_session_sources ../../src/stereotracking/Session.cpp ../../src/stereotracking/PoseState.cpp ../../src/stereotracking/ClockSync.cpp
++    ../../src/stereotracking/Geometry.cpp ../../src/stereotracking/Protocol.cpp)
++foreach(name MenuKeyProtocol MenuKeySender)
++    add_executable(${name}Test ${name}Test.cpp ${menu_session_sources})
++    target_include_directories(${name}Test PRIVATE ../../src/stereotracking)
++    add_test(NAME ${name}Test COMMAND ${name}Test)
++endforeach()
+diff --git a/autotests/stereotracking/MenuKeyProtocolTest.cpp b/autotests/stereotracking/MenuKeyProtocolTest.cpp
+new file mode 100644
+index 0000000..2029a29
+--- /dev/null
++++ b/autotests/stereotracking/MenuKeyProtocolTest.cpp
+@@ -0,0 +1,206 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: BSD-2-Clause
++// MENU_KEY (type 7) and capability bit 1 against the bytes of docs/pose-channel-menu-keys.md
++// (the phone's repository, flat-headset 02818788). Written with the types +stereo3d30 already has,
++// so the same file runs on the code before the change.
++#include "Session.h"
++#include <cstdio>
++#include <cstdlib>
++#include <string>
++using namespace KRdp;
++using namespace KRdp::StereoTracking;
++
++static int failures = 0;
++static void row(bool ok, const std::string &what)
++{
++    std::printf("%s %s\n", ok ? "PASS" : "FAIL", what.c_str());
++    if (!ok)
++        ++failures;
++}
++static void put(std::vector<uint8_t> &p, size_t i, uint64_t v, size_t n)
++{
++    while (n--) {
++        p[i++] = uint8_t(v);
++        v >>= 8;
++    }
++}
++static uint64_t get(const std::vector<uint8_t> &p, size_t i, size_t n)
++{
++    uint64_t v = 0;
++    for (size_t k = 0; k < n; ++k)
++        v |= uint64_t(p[i + k]) << (8 * k);
++    return v;
++}
++// Hand-written from the page's table, independent of the production writer.
++static std::vector<uint8_t> menuKey(uint8_t key, uint8_t state, uint32_t epoch, uint8_t sequence)
++{
++    std::vector<uint8_t> m = {'S', 'D', 'P', '1', 1, 0, 7, 0, 40, 0, 0, 0, 0, 0, 0, 0, sequence, 0, 0, 0, 0, 0, 0, 0, 0, 0x65, 0xcd, 0x1d, 0, 0, 0, 0,
++                              key, 0,   state, 0, 0, 0, 0, 0};
++    put(m, 12, epoch, 4);
++    return m;
++}
++struct Consumer : StereoPoseConsumer {
++    bool registerSource(const TrackingSource &) noexcept override
++    {
++        return true;
++    }
++    void submitPose(const StereoPose &) noexcept override
++    {
++    }
++    void invalidateSource(const TrackingSource &, TrackingReason) noexcept override
++    {
++    }
++    void unregisterSource(const TrackingSource &) noexcept override
++    {
++    }
++};
++static TrackingGrant grant()
++{
++    TrackingGrant g;
++    g.peerToken = 7;
++    g.remoteInputApproved = true;
++    g.active = std::make_shared<std::atomic_bool>(true);
++    g.source.source[0] = 1;
++    g.source.session[0] = 2;
++    g.source.lease[0] = 3;
++    g.source.output[0] = 4;
++    g.source.seat = "seat-fixture";
++    return g;
++}
++static std::vector<uint8_t> hello(uint64_t capabilities)
++{
++    Message h{Type::Hello, 0, 0, 5000000000, std::vector<uint8_t>(64)};
++    h.payload[0] = 42;
++    put(h.payload, 16, capabilities, 8);
++    put(h.payload, 24, 3, 4);
++    put(h.payload, 28, 100, 2);
++    put(h.payload, 32, 10000, 4);
++    put(h.payload, 36, 4096, 4);
++    put(h.payload, 40, 28, 4);
++    h.payload[48] = 6;
++    return encode(h);
++}
++// What KRdp writes back for one HELLO: every message, as bytes.
++static std::vector<std::vector<uint8_t>> answer(uint64_t capabilities, bool &closed)
++{
++    Consumer consumer;
++    std::vector<std::vector<uint8_t>> written;
++    Session s(grant(), 7, {}, 19, consumer, [&](std::span<const uint8_t> b) {
++        written.emplace_back(b.begin(), b.end());
++        return true;
++    }, 1000000000);
++    s.receive(hello(capabilities), 1000000000);
++    closed = s.closed();
++    return written;
++}
++
++int main()
++{
++    std::string error;
++    // The page's example: down cancelled is the payload 02 00 02 00 00 00 00 00.
++    const auto example = menuKey(2, 2, 19, 5);
++    row(std::vector<uint8_t>(example.begin() + 32, example.end()) == std::vector<uint8_t>{2, 0, 2, 0, 0, 0, 0, 0} && example.size() == 40,
++        "the page's example: down cancelled, 40 bytes, payload 02 00 02 00 00 00 00 00");
++    for (uint8_t key : {1, 2}) {
++        for (uint8_t state : {0, 1, 2}) {
++            const auto bytes = menuKey(key, state, 19, 5);
++            const auto m = decode(bytes, Receiver::Phone, error);
++            const std::string name = "key " + std::to_string(key) + " state " + std::to_string(state);
++            row(m && uint16_t(m->type) == 7 && m->epoch == 19 && m->sequence == 5 && m->timeNs == 500000000ULL && m->payload.size() == 8,
++                name + ": the phone's side decodes it (" + error + ")");
++            row(m && encode(*m) == bytes, name + ": KRdp's writer gives the same 40 bytes");
++            row(!decode(bytes, Receiver::PC, error), name + ": KRdp refuses it as received (computer to phone only)");
++        }
++    }
++    const auto good = menuKey(1, 1, 19, 5);
++    auto refused = [&](std::vector<uint8_t> bytes, const std::string &what) {
++        row(!decode(bytes, Receiver::Phone, error), "refused: " + what);
++        Message m{Type(7), uint32_t(get(bytes, 12, 4)), 5, 1, std::vector<uint8_t>(bytes.begin() + std::min<size_t>(32, bytes.size()), bytes.end())};
++        row(encode(m).empty(), "not written: " + what);
++    };
++    {
++        auto b = good;
++        put(b, 12, 0, 4);
++        refused(b, "epoch 0 (before SELECT)");
++    }
++    for (uint8_t key : {0, 3, 255}) {
++        auto b = good;
++        b[32] = key;
++        refused(b, "key " + std::to_string(key));
++    }
++    for (uint8_t state : {3, 255}) {
++        auto b = good;
++        b[34] = state;
++        refused(b, "state " + std::to_string(state));
++    }
++    {
++        auto b = good;
++        b[35] = 1;
++        refused(b, "state's high byte");
++    }
++    for (size_t i = 36; i < 40; ++i) {
++        auto b = good;
++        b[i] = 1;
++        refused(b, "reserved byte " + std::to_string(i - 32));
++    }
++    {
++        auto b = good;
++        b.push_back(0);
++        put(b, 8, 41, 4);
++        refused(b, "length 41");
++        auto c = good;
++        c.pop_back();
++        put(c, 8, 39, 4);
++        refused(c, "length 39");
++        auto d = good;
++        d.insert(d.end(), 8, 0);
++        put(d, 8, 48, 4);
++        refused(d, "length 48 (a payload of 16)");
++    }
++    {
++        Framer framer;
++        std::vector<Message> messages;
++        bool ok = true;
++        for (const auto byte : good)
++            ok = ok && framer.feed(std::span(&byte, 1), Receiver::Phone, messages, error);
++        row(ok && messages.size() == 1 && uint16_t(messages[0].type) == 7, "fragmented one byte at a time, the phone's framer takes one MENU_KEY");
++    }
++
++    // The choice in SELECT: bit 1 offered with bit 0 gives SELECT 3; bit 0 alone gives 1.
++    bool closed = false;
++    for (uint64_t offered : {1ULL, 3ULL, 9ULL, 11ULL}) {
++        const auto out = answer(offered, closed);
++        const auto m = out.size() == 1 ? decode(out[0], Receiver::Phone, error) : std::nullopt;
++        const uint64_t expect = (offered & 2) ? 3 : 1;
++        row(m && m->type == Type::Select && get(m->payload, 32, 8) == expect && !closed,
++            "HELLO capabilities " + std::to_string(offered) + " are answered by SELECT capabilities " + std::to_string(expect) + " (got "
++                + (m ? std::to_string(get(m->payload, 32, 8)) : std::string("no SELECT")) + ")");
++    }
++    // A phone with the menu and no head sensor is answered exactly as one without bit 0 today.
++    bool closedNone = false, closedMenu = false;
++    const auto none = answer(0, closedNone);
++    const auto menu = answer(2, closedMenu);
++    row(none == menu && closedNone && closedMenu && none.size() == 1, "HELLO capabilities 2 get the same bytes as capabilities 0: one STATUS, the session closed");
++    const auto status = none.size() == 1 ? decode(none[0], Receiver::Phone, error) : std::nullopt;
++    row(status && status->type == Type::Status && get(status->payload, 0, 2) == uint16_t(TrackingState::Error)
++            && get(status->payload, 2, 2) == uint16_t(TrackingReason::NoSensor),
++        "that STATUS is Error, NoSensor; never a SELECT 2");
++
++    // KRdp given a MENU_KEY refuses it and closes the session.
++    {
++        Consumer consumer;
++        std::vector<Message> sent;
++        Session s(grant(), 7, {}, 19, consumer, [&](std::span<const uint8_t> b) {
++            auto m = decode(b, Receiver::Phone, error);
++            if (m)
++                sent.push_back(*m);
++            return true;
++        }, 1000000000);
++        s.receive(hello(3), 1000000000);
++        const bool rejected = !s.receive(menuKey(1, 1, 19, 1), 1000000000);
++        row(rejected && s.closed() && !sent.empty() && sent.back().type == Type::Status && get(sent.back().payload, 2, 2) == uint16_t(TrackingReason::InvalidMessage),
++            "a MENU_KEY sent to KRdp is refused: STATUS Error InvalidMessage, session closed");
++    }
++    std::printf("%s: %d failing row(s)\n", failures ? "FAIL" : "PASS", failures);
++    return failures ? 1 : 0;
++}
+diff --git a/autotests/stereotracking/MenuKeySenderTest.cpp b/autotests/stereotracking/MenuKeySenderTest.cpp
+new file mode 100644
+index 0000000..bbcd446
+--- /dev/null
++++ b/autotests/stereotracking/MenuKeySenderTest.cpp
+@@ -0,0 +1,164 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: BSD-2-Clause
++// The session's MENU_KEY sender: only after a SELECT that chose the keys, the channel's own envelope,
++// epoch and one sequence counter, one write per change, and nothing the phone would refuse.
++#include "Session.h"
++#include <cstdio>
++#include <string>
++using namespace KRdp;
++using namespace KRdp::StereoTracking;
++
++static int failures = 0;
++static void row(bool ok, const std::string &what)
++{
++    std::printf("%s %s\n", ok ? "PASS" : "FAIL", what.c_str());
++    if (!ok)
++        ++failures;
++}
++static void put(std::vector<uint8_t> &p, size_t i, uint64_t v, size_t n)
++{
++    while (n--) {
++        p[i++] = uint8_t(v);
++        v >>= 8;
++    }
++}
++static uint64_t get(std::span<const uint8_t> p, size_t i, size_t n)
++{
++    uint64_t v = 0;
++    for (size_t k = 0; k < n; ++k)
++        v |= uint64_t(p[i + k]) << (8 * k);
++    return v;
++}
++struct Consumer : StereoPoseConsumer {
++    bool registerSource(const TrackingSource &) noexcept override
++    {
++        return true;
++    }
++    void submitPose(const StereoPose &) noexcept override
++    {
++    }
++    void invalidateSource(const TrackingSource &, TrackingReason) noexcept override
++    {
++    }
++    void unregisterSource(const TrackingSource &) noexcept override
++    {
++    }
++};
++static TrackingGrant grant()
++{
++    TrackingGrant g;
++    g.peerToken = 7;
++    g.remoteInputApproved = true;
++    g.active = std::make_shared<std::atomic_bool>(true);
++    g.source.source[0] = 1;
++    g.source.session[0] = 2;
++    g.source.lease[0] = 3;
++    g.source.output[0] = 4;
++    g.source.seat = "seat-fixture";
++    return g;
++}
++static std::vector<uint8_t> hello(uint64_t capabilities)
++{
++    Message h{Type::Hello, 0, 0, 5000000000, std::vector<uint8_t>(64)};
++    h.payload[0] = 42;
++    put(h.payload, 16, capabilities, 8);
++    put(h.payload, 24, 3, 4);
++    put(h.payload, 28, 100, 2);
++    put(h.payload, 32, 10000, 4);
++    put(h.payload, 36, 4096, 4);
++    put(h.payload, 40, 28, 4);
++    h.payload[48] = 6;
++    return encode(h);
++}
++struct Wire {
++    std::vector<std::vector<uint8_t>> writes;
++    Session::Writer writer()
++    {
++        return [this](std::span<const uint8_t> b) {
++            writes.emplace_back(b.begin(), b.end());
++            return true;
++        };
++    }
++    size_t count(uint16_t type) const
++    {
++        size_t n = 0;
++        for (const auto &w : writes)
++            n += get(w, 6, 2) == type;
++        return n;
++    }
++};
++
++int main()
++{
++    constexpr uint64_t t0 = 1000000000;
++    Consumer consumer;
++    {
++        Wire wire;
++        Session s(grant(), 7, {}, 19, consumer, wire.writer(), t0);
++        row(!s.menuKeysChosen() && !s.sendMenuKey(MenuKey::Up, KeyState::Pressed, t0) && wire.writes.empty(), "before SELECT: nothing is sent");
++        s.receive(hello(1), t0);
++        row(!s.menuKeysChosen() && !s.sendMenuKey(MenuKey::Up, KeyState::Pressed, t0) && wire.count(7) == 0 && wire.writes.size() == 1,
++            "a phone that offered only bit 0: SELECT 1 and never a type 7");
++    }
++    Wire wire;
++    Session s(grant(), 7, {}, 19, consumer, wire.writer(), t0);
++    s.receive(hello(3), t0);
++    row(s.menuKeysChosen() && wire.writes.size() == 1 && get(wire.writes[0], 32 + 32, 8) == 3, "a phone that offered bit 1: SELECT 3, the keys chosen");
++    // The phone acknowledges; the session's clock probes take sequence numbers from the same counter.
++    Message active{Type::Status, 19, 1, 0, std::vector<uint8_t>(8)};
++    put(active.payload, 0, uint16_t(TrackingState::Active), 2);
++    s.receive(encode(active), t0);
++    s.tick(t0 + 25000000);
++    row(wire.writes.size() >= 2 && get(wire.writes.back(), 6, 2) == uint16_t(Type::ClockRequest), "the session's clock probe went out");
++    const uint64_t probeSequence = get(wire.writes.back(), 16, 8);
++    const size_t writesBefore = wire.writes.size();
++    const uint64_t pressedAt = t0 + 30000000;
++    row(s.sendMenuKey(MenuKey::Up, KeyState::Pressed, pressedAt), "up pressed is sent");
++    const auto w = wire.writes.back();
++    const std::vector<uint8_t> payload(w.begin() + 32, w.end());
++    row(wire.writes.size() == writesBefore + 1 && w.size() == 40 && std::equal(w.begin(), w.begin() + 4, "SDP1") && get(w, 4, 2) == 1 && get(w, 6, 2) == 7
++            && get(w, 8, 4) == 40,
++        "one write of 40 bytes: SDP1, version 1, type 7, length 40");
++    row(get(w, 12, 4) == 19 && get(w, 16, 8) == probeSequence + 1 && get(w, 24, 8) == pressedAt,
++        "epoch 19 (the SELECT's), the sequence after the clock probe's (one counter), the time of the change");
++    row(payload == std::vector<uint8_t>{1, 0, 1, 0, 0, 0, 0, 0}, "payload 01 00 01 00 00 00 00 00");
++    row(!s.sendMenuKey(MenuKey::Up, KeyState::Pressed, pressedAt + 1), "a press of a key already pressed is not sent");
++    row(!s.sendMenuKey(MenuKey::Down, KeyState::Pressed, pressedAt + 1), "never two keys down: down's press while up is pressed is not sent");
++    row(!s.sendMenuKey(MenuKey::Down, KeyState::Released, pressedAt + 1), "a release of a key not pressed is not sent");
++    row(!s.sendMenuKey(MenuKey::Down, KeyState::Cancelled, pressedAt + 1), "a cancel of a key not pressed is not sent");
++    row(wire.writes.size() == writesBefore + 1, "none of those four wrote anything");
++    row(s.sendMenuKey(MenuKey::Up, KeyState::Released, pressedAt + 600000000) && get(wire.writes.back(), 16, 8) == probeSequence + 2
++            && std::vector<uint8_t>(wire.writes.back().begin() + 32, wire.writes.back().end()) == std::vector<uint8_t>{1, 0, 0, 0, 0, 0, 0, 0},
++        "up released after 0.6 s: its own write, the next sequence");
++    row(s.sendMenuKey(MenuKey::Down, KeyState::Pressed, pressedAt + 700000000) && s.sendMenuKey(MenuKey::Down, KeyState::Cancelled, pressedAt + 710000000)
++            && std::vector<uint8_t>(wire.writes.back().begin() + 32, wire.writes.back().end()) == std::vector<uint8_t>{2, 0, 2, 0, 0, 0, 0, 0},
++        "down pressed then cancelled: the page's example bytes");
++    std::string error;
++    uint64_t last = 0;
++    bool increasing = true;
++    for (const auto &bytes : wire.writes) {
++        const auto m = decode(bytes, Receiver::Phone, error);
++        increasing = increasing && m && (bytes == wire.writes.front() || m->sequence > last);
++        if (m)
++            last = m->sequence;
++    }
++    row(increasing && wire.count(7) == 4, "every message decodes on the phone's side and the sequence only increases");
++    row(s.sendMenuKey(MenuKey::Up, KeyState::Pressed, t0 + 900000000), "up pressed again");
++    s.stop(TrackingReason::PeerDisconnected);
++    const auto before = wire.writes.size();
++    row(!s.menuKeysChosen() && !s.sendMenuKey(MenuKey::Up, KeyState::Released, t0 + 910000000) && wire.writes.size() == before,
++        "after the session ended nothing more is sent, the held key included (the phone cancels it)");
++    {
++        Wire failing;
++        bool fail = false;
++        Session f(grant(), 7, {}, 19, consumer, [&](std::span<const uint8_t> b) {
++            failing.writes.emplace_back(b.begin(), b.end());
++            return !fail;
++        }, t0);
++        f.receive(hello(3), t0);
++        fail = true;
++        row(!f.sendMenuKey(MenuKey::Up, KeyState::Pressed, t0) && f.closed(), "a write that fails ends the session, as for every message");
++    }
++    std::printf("%s: %d failing row(s)\n", failures ? "FAIL" : "PASS", failures);
++    return failures ? 1 : 0;
++}
+diff --git a/src/stereotracking/Protocol.cpp b/src/stereotracking/Protocol.cpp
+index 5d44941..55752ff 100644
+--- a/src/stereotracking/Protocol.cpp
++++ b/src/stereotracking/Protocol.cpp
+@@ -101,6 +101,9 @@ bool payloadValid(Type type, uint32_t epoch, std::span<const uint8_t> p)
+         return epoch != 0 && p.size() == 24 && u64(p, 16) >= u64(p, 8);
+     case Type::Status:
+         return p.size() >= 8 && p.size() <= 520 && u16(p, 0) <= 5 && u16(p, 2) <= 12 && u32(p, 4) == p.size() - 8 && utf8(p.subspan(8));
++    case Type::MenuKey:
++        // Key 1 up or 2 down, state 0 released, 1 pressed or 2 cancelled, reserved zero; 40 bytes in all.
++        return epoch != 0 && p.size() == 8 && (u16(p, 0) == 1 || u16(p, 0) == 2) && u16(p, 2) <= 2 && u32(p, 4) == 0;
+     }
+     return false;
+ }
+@@ -119,7 +122,7 @@ std::optional<Message> decode(std::span<const uint8_t> bytes, Receiver receiver,
+         return {};
+     }
+     const auto type = Type(u16(bytes, 6));
+-    if ((receiver == Receiver::PC && (type == Type::Select || type == Type::ClockRequest))
++    if ((receiver == Receiver::PC && (type == Type::Select || type == Type::ClockRequest || type == Type::MenuKey))
+         || (receiver == Receiver::Phone && (type == Type::Hello || type == Type::Pose || type == Type::ClockResponse))) {
+         error = "Invalid pose message direction";
+         return {};
+diff --git a/src/stereotracking/Protocol.h b/src/stereotracking/Protocol.h
+index 9b08209..b24a821 100644
+--- a/src/stereotracking/Protocol.h
++++ b/src/stereotracking/Protocol.h
+@@ -16,7 +16,23 @@ enum class Type : uint16_t {
+     Pose,
+     ClockRequest,
+     ClockResponse,
+-    Status
++    Status,
++    MenuKey
++};
++// HELLO and SELECT capability bits (u64 at payload offset 16 and 32).
++enum Capability : uint64_t {
++    CapabilityPose = 1,
++    CapabilityMenuKeys = 2
++};
++// MENU_KEY's key and state fields (docs/pose-channel-menu-keys.md of the phone's repository).
++enum class MenuKey : uint16_t {
++    Up = 1,
++    Down = 2
++};
++enum class KeyState : uint16_t {
++    Released = 0,
++    Pressed = 1,
++    Cancelled = 2
+ };
+ enum class Receiver {
+     Phone,
+diff --git a/src/stereotracking/Session.cpp b/src/stereotracking/Session.cpp
+index a13b65f..b27ad5e 100644
+--- a/src/stereotracking/Session.cpp
++++ b/src/stereotracking/Session.cpp
+@@ -91,7 +91,9 @@ bool Session::message(const Message &msg, uint64_t now)
+         std::vector<uint8_t> p(64);
+         std::copy(m_grant.source.session.begin(), m_grant.source.session.end(), p.begin());
+         std::copy_n(h.begin(), 16, p.begin() + 16);
+-        put(p, 32, 1, 8);
++        // Head pose always; the menu keys only when the phone offered them (docs/pose-channel-menu-keys.md).
++        m_menuKeys = get(h, 16, 8) & CapabilityMenuKeys;
++        put(p, 32, m_menuKeys ? CapabilityPose | CapabilityMenuKeys : CapabilityPose, 8);
+         put(p, 40, m_options.rate, 2);
+         put(p, 42, m_options.sensor, 2);
+         put(p, 44, 100, 2);
+@@ -199,6 +201,22 @@ void Session::stop(TrackingReason reason)
+     m_state = TrackingState::Stopped;
+     m_reason = reason;
+ }
++bool Session::sendMenuKey(MenuKey key, KeyState state, uint64_t now)
++{
++    if (!menuKeysChosen() || (key != MenuKey::Up && key != MenuKey::Down))
++        return false;
++    auto &pressed = m_keyPressed[key == MenuKey::Up ? 0 : 1];
++    const bool other = m_keyPressed[key == MenuKey::Up ? 1 : 0];
++    if (state == KeyState::Pressed ? (pressed || other) : !pressed)
++        return false;
++    std::vector<uint8_t> p(8);
++    put(p, 0, uint16_t(key), 2);
++    put(p, 2, uint16_t(state), 2);
++    if (!send(Type::MenuKey, std::move(p), now))
++        return false;
++    pressed = state == KeyState::Pressed;
++    return true;
++}
+ TrackingState Session::state() const
+ {
+     return m_closed ? m_state : (m_pose ? m_pose->state() : m_state);
+diff --git a/src/stereotracking/Session.h b/src/stereotracking/Session.h
+index 54cdb99..14b572c 100644
+--- a/src/stereotracking/Session.h
++++ b/src/stereotracking/Session.h
+@@ -23,6 +23,15 @@ public:
+     }
+     TrackingState state() const;
+     TrackingReason reason() const;
++    // The phone offered MENU_KEY in HELLO and this session's SELECT chose it.
++    bool menuKeysChosen() const
++    {
++        return m_selected && m_menuKeys && !m_closed;
++    }
++    // One key change, sent at once as MENU_KEY. Refused (false, nothing sent) when the session did not
++    // choose the keys or is closed, and for a change the phone would refuse: a press of a key already
++    // pressed, a release or cancel of a key not pressed, or a press while the other key is pressed.
++    bool sendMenuKey(MenuKey key, KeyState state, uint64_t now);
+ 
+ private:
+     bool message(const Message &message, uint64_t now);
+@@ -44,6 +53,8 @@ private:
+     std::optional<uint64_t> m_probe;
+     unsigned m_clockSamples = 0;
+     bool m_selected = false;
++    bool m_menuKeys = false;
++    std::array<bool, 2> m_keyPressed{};
+     bool m_acknowledged = false;
+     bool m_closed = false;
+     TrackingState m_state = TrackingState::Pending;
