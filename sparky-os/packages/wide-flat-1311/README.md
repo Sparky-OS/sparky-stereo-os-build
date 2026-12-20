@@ -4,6 +4,7 @@ stereo-layer 1.26.0-1+lc1, on the newest generation in the published tree and th
 
 - **The fault.** Since 1.17.3 an unmarked picture in the shape of a pair (2:1 to 3.6:1) is a side-by-side pair by its shape alone, so a flat drawing, banner, strip, chart or screenshot of that shape is cut in two in every program on the layer and in Dolphin's thumbnails (row 1311: ten drawings in Gwenview). Three real two-camera pairs were taken for red-cyan pictures by their colours (row 1314).
 - **The change.** Inside the band, an unmarked picture with no per-file choice is flat only when its halves are certainly two different pictures (`stereo_policy_picture_two_pictures()`, new in libstereo-policy1, on the sample the layer makes: both halves at 256 pixels wide with Qt's smooth scaling); halves that match and halves with too little to compare stay a pair. Halves that match are not handed to the colour test; otherwise it runs first, as before. A thumbnail decodes such a picture at its own size, so it gets the viewer's sample and verdict. Each decision is one line in the log category `org.sparky.stereo.picture`. The layer's tests carry the samples of row 1311's sets with their verdicts (`autotests/twopictures`).
+- **What the halves are never asked.** A file the person keeps a swap of the eyes or one eye for, and a `.pns` without `sTER`, are decided by their colours and shape alone, as on 1.25.0, with the choice applied. A thumbnail whose whole picture cannot be decoded is the shape's pair from the smaller decode, and the log says why. A JPEG XL turned by its orientation is judged on its shown shape by the thumbnail too (a JPEG's orientation is not applied by the layer on either route). Each fixture states its licence (layer commit c5d3892).
 - **Not changed.** Lane 473y's two wood-panel pairs have no block with structure at the sample, so the colour test still runs first on them and still takes them for red-cyan pictures, as on 1.25.0: by the decided order, a real pair and a red-cyan picture with too little to compare cannot be told apart (row 1311's report).
 
 Design followed (Daniel's words as recorded; the main session's direction is marked as its own):
@@ -18,6 +19,16 @@ A thumbnail KIO cached keeps the verdict of the layer that made it: on a cache 1
 Not raised, because the change cannot alter what they make: SVG (2; the layer never reads a drawing's pixels or shape), 3MF (1; it does not call the layer) and films (ffmpegthumbs, 3; the video band and its own packing, never the halves' question). A thumbnail Gwenview wrote into the shared cache (`Software: Gwenview`) never held the layer's verdict, and KIO keeps it whatever the version.
 
 The step builds kio-extras after the layer, so `dh_makeshlibs -V` in stereo-layer gives it `libstereo-layer1 (>= 1.26.0)`: the new version number is never installed beside the old verdict, which would cache 1.25.0's thumbnails under it.
+
+## Where the layer's recipe lives, and its tests
+
+Each generation of the layer is built from the folder of the row that made it, through the shared scripts of `../depth-source/`: 1.24.1 from `../correction-save-746/`, 1.25.0 from `../unmarked-half-pair-747/` (build commit 8615ce9e5), 1.26.0 from this folder.
+This folder is that place for 1.26.0, as `../unmarked-half-pair-747/` is for 1.25.0.
+
+No layer recipe runs the tests in the package build.
+The shared build job sets `DEB_BUILD_OPTIONS="nocheck parallel=${THREADS:-4}"` (`../depth-source/build-in-container.sh`, line 9), and each layer step adds the profile (`build stereo-layer ... nocheck`, as `../unmarked-half-pair-747/round.sh` does at line 101), because the suite needs the KImageFormats plugin, which needs the layer's own policy library.
+The whole suite runs on the same commit outside the package build, in a container with the edition's KImageFormats: 1.26.0's run is in the row's report.
+The build record names the recipe commit that ran (`recipeCommit`, with `recipeDirty` false): commit this folder before the round.
 
 ## Files
 
