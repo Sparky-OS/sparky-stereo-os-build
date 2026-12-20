@@ -82,7 +82,11 @@ private:
     void setState(bool tracking, const QString &state);
     void checkStale();
     void setRegistered(bool registered, const QString &outputId);
-    void keepStop(bool phoneSaysNotTracking);
+    bool keepRecord(bool notify);
+    void keepStop();
+    void tellStop(quint64 since);
+    void posesReturned(quint64 now);
+    void endHold();
     void clearStop();
 
     bool m_active = false;
@@ -109,9 +113,11 @@ private:
     int m_stopAfterMs = 0; // StopAfterMs (headpose.cpp), set by the constructor
     quint64 m_registeredAt = 0;
     bool m_phoneNotTracking = false;
-    bool m_stopKept = false;
-    bool m_stopRaisedInSession = false; // "the pose stopped" was kept in this phone session (row 1308)
-    quint64 m_stopClearedAt = 0; // when it was last cleared, while a phone was registered
-    quint64 m_stopKeptAt = 0; // when it was last kept
-    bool m_stopKeptNotified = false; // that keep was told (not "kept, not notified"); it counts once it stood ToldAfterMs
+    bool m_stopKept = false; // "the pose stopped" is kept, listed or to be shown (row 1308)
+    bool m_inStop = false; // no usable pose for more than StopAfterMs, since the last one or the registration
+    bool m_stopJudged = false; // the running stop reached StopAfterMs + ToldAfterMs and was told or kept listed
+    bool m_stopToldInSession = false; // a stop of this phone session was told: its message is not free
+    quint64 m_posesReturnedAt = 0; // when poses last returned after a stop, in this phone session
+    quint64 m_stopToldAt = 0; // when the record was kept again to be shown; 0 while it is listed
+    quint64 m_holdUntil = 0; // poses returned: the record shown stands until then (ShownForMs after it was told)
 };

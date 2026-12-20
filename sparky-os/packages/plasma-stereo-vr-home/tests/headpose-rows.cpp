@@ -195,6 +195,32 @@ int messageRows(const QString &schedule)
         // poses return at 4.42 s), then a real stop of 1.5 s (8 to 9.5 s)
         sending = {{0, 3}, {4.42, 8}, {9.5, 12}};
         end = 12;
+    // Row 1308, continuation 5 of row 1301: a stop is told when it has lasted 1.5 s; these stops are 1.3 s or 2.0 s long
+    // (and 1.6 s and 10 s), never 1.5 s, so no row sits on that boundary
+    } else if (schedule == QLatin1String("five-stops-2s")) {
+        // stops of 2.0 s at 3, 7.5 and 12 s; 40 s of tracking and a stop; 61 s of tracking and a stop; poses to the end
+        sending = {{0, 3}, {5, 7.5}, {9.5, 12}, {14, 54}, {56, 117}, {119, 125}};
+        end = 125;
+    } else if (schedule == QLatin1String("late-first-pose-2s")) {
+        // the first pose 1.1 s after the registration, then a stop of 2.0 s at 4 s
+        sending = {{1.1, 4}, {6, 12}};
+        end = 12;
+    } else if (schedule == QLatin1String("short-then-2s")) {
+        // a stop of 1.3 s at 4 s, then a stop of 2.0 s at 8 s
+        sending = {{0, 4}, {5.3, 8}, {10, 16}};
+        end = 16;
+    } else if (schedule == QLatin1String("stop-1.6s")) {
+        // one stop of 1.6 s at 3 s
+        sending = {{0, 3}, {4.6, 12}};
+        end = 12;
+    } else if (schedule == QLatin1String("stop-10s")) {
+        // one stop of 10 s at 3 s
+        sending = {{0, 3}, {13, 16}};
+        end = 16;
+    } else if (schedule == QLatin1String("five-stops-1.3s")) {
+        // five stops of 1.3 s, 2.7 s of tracking between them
+        sending = {{0, 3}, {4.3, 7}, {8.3, 11}, {12.3, 15}, {16.3, 19}, {20.3, 23}};
+        end = 23;
     } else {
         std::fprintf(stderr, "headpose-rows: unknown schedule %s\n", qPrintable(schedule));
         return 2;
@@ -265,6 +291,6 @@ int main(int argc, char **argv)
     if (args.size() >= 3 && args.at(1) == QLatin1String("message")) {
         return messageRows(args.at(2));
     }
-    std::fprintf(stderr, "usage: headpose-rows time | message three-drops|late-first-pose|stood-400\n");
+    std::fprintf(stderr, "usage: headpose-rows time | message three-drops|late-first-pose|stood-400|five-stops-2s|late-first-pose-2s|short-then-2s|stop-1.6s|stop-10s|five-stops-1.3s\n");
     return 2;
 }

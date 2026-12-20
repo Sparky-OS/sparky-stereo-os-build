@@ -1,3 +1,26 @@
+plasma-stereo-vr-home (0.2.3) unstable; urgency=medium
+
+  * When a stop of head tracking is told is decided in the home, and what
+    is told is shown (queue row 1308): after StopAfterMs, 1000 ms, without
+    a usable pose the record "pose-stopped" is kept with the engine's
+    "notify": false, listed on the Problems page and not shown; when the
+    stop has lasted ToldAfterMs more, 500 ms, and the phone session's
+    message is free (no stop of the session told yet, or 60 s of tracking
+    since the poses' last return), it is kept again in place without it,
+    and that write is when it counts as told. A record kept to be shown
+    stands at least ShownForMs, 5000 ms, after that write, also when poses
+    return sooner, so the notifier (which shows a record 300 ms after the
+    store changes and closes its message when it clears) keeps it on the
+    screen that long; the journal says when poses returned and until when
+    the record stays. 0.2.2 counted a record as told when it had stood
+    500 ms, while the notifier showed any record that stood 300 ms: a
+    1.5 s stop was shown and never counted (five notifications for three
+    drops). The figures are the main session's, not measured.
+  * README: when a stop is told, as built.
+  * tests/: six schedules with stops of 1.3 s, 1.6 s, 2.0 s and 10 s.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 20 Dec 2026 04:49:21 +0000
+
 plasma-stereo-vr-home (0.2.2) unstable; urgency=medium
 
   * The record "pose-stopped" counts as told only when it stood

@@ -5,7 +5,9 @@
 # CMakeLists.txt does not add this folder): it is configured by hand, as the edition's rig does:
 #   cmake -S tests -B /tmp/rows -G Ninja [-DHOME_PLUGIN_DIR=/an/older/plugin] && cmake --build /tmp/rows
 #   /tmp/rows/headpose-rows time
-#   /tmp/rows/headpose-rows message three-drops|late-first-pose|stood-400     (in a session bus with the notifier running)
+#   /tmp/rows/headpose-rows message SCHEDULE     (in a session bus with the notifier running; the schedules are listed
+#   in headpose-rows.cpp, messageRows: three-drops, late-first-pose, stood-400, five-stops-2s, late-first-pose-2s,
+#   short-then-2s, stop-1.6s, stop-10s, five-stops-1.3s)
 # HOME_PLUGIN_DIR lets the same rows run on another generation's plugin sources (0.2.0's, for the red).
 cmake_minimum_required(VERSION 3.22)
 project(vrhome-rows LANGUAGES CXX)

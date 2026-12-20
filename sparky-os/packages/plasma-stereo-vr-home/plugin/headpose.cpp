@@ -46,19 +46,23 @@ const char *const Reasons[] = {"none", "no sensor", "unsupported version", "perm
 // the protocol page's limits for a usable pose (poserule.h), which the runtime's target_rdp_head.c keeps too
 constexpr quint64 MaxAgeNs = PoseRule::MaxAgeNs;
 constexpr double NormTolerance = 0.001;
-// Row 1308: the record "the pose stopped" is kept after StopAfterMs without a usable pose (the stopAfter property's
-// default) and cleared when poses return; within one phone session it is notified the first time, and again only after
-// tracking held for SteadyTrackingNs in between; a stop raised sooner is kept with the engine's "notify": false, so the
-// Problems page lists it and the notifier stays silent. Both figures are the main session's (continuation 3 of row
-// 1301), not Daniel's and not measured.
+// Row 1308: when a stop of head tracking is told, decided here, in the home, and what is told is shown (continuation 5
+// of row 1301). The notifier shows a record 300 ms after the store changes and closes its message when the record
+// clears (sparky-stereo-problems-plasma, src/notifier.cpp lines 75 and 139 to 145), so the home writes the record the
+// way it is to be shown and keeps it long enough to be read; no second timer judges it.
+// - After StopAfterMs without a usable pose (the stopAfter property's default) the record "the pose stopped" is kept with
+//   the engine's "notify": false: the Problems page lists it, the notifier stays silent.
+// - When the stop has lasted StopAfterMs + ToldAfterMs and the phone session's message is free (no stop of this session
+//   was told yet, or tracking held SteadyTrackingNs from the poses' last return to this stop's beginning), the record is
+//   kept again in place, same key and message, without "notify": false. That write is the moment the stop counts as
+//   told. When the message is not free the record stays listed.
+// - A record kept to be shown stands at least ShownForMs after that write, also when poses return sooner; the poses'
+//   return is still what the 60 s of steady tracking count from. A stop that begins while it is held changes nothing.
+// All four figures are the main session's (continuations 3 and 5 of row 1301), not Daniel's words and not measured.
 constexpr int StopAfterMs = 1000;
-constexpr quint64 SteadyTrackingNs = 60'000'000'000;
-// A raise counts as told only when its record stood ToldAfterMs: a record cleared sooner may never have reached the
-// person, so it does not use up the session's one message and the next stop is told as a first one; a record that stood
-// this long counts as told. It must stay above the notifier's settle (sparky-stereo-problems-plasma, src/notifier.cpp
-// lines 73 to 78: 300 ms after the store changes it reads the records again). 500 ms is the main session's figure
-// (continuation 4 of row 1301), not Daniel's and not measured.
 constexpr quint64 ToldAfterMs = 500;
+constexpr quint64 ShownForMs = 5000;
+constexpr quint64 SteadyTrackingNs = 60'000'000'000;
 
 quint64 bootNs()
 {
@@ -169,14 +173,16 @@ void HeadPose::setRegistered(bool registered, const QString &outputId)
 {
     if (!registered) {
         clearStop();
+        m_inStop = false;
     }
     if (m_registered == registered && m_outputId == outputId) {
         return;
     }
     if (registered && !m_registered) {
-        // a new phone session: its first stop is told
-        m_stopRaisedInSession = false;
-        m_stopClearedAt = 0;
+        // a new phone session: its message is free
+        m_stopToldInSession = false;
+        m_posesReturnedAt = 0;
+        m_inStop = false;
     }
     m_registered = registered;
     m_outputId = outputId;
@@ -187,60 +193,114 @@ void HeadPose::setRegistered(bool registered, const QString &outputId)
     Q_EMIT registeredChanged();
 }
 
-// the pose stopped: one key, said in the person's language by the problems engine, cleared when poses return
-void HeadPose::keepStop(bool phoneSaysNotTracking)
+// the pose stopped: one key, said in the person's language by the problems engine; NOTIFY false keeps it listed, not shown
+bool HeadPose::keepRecord(bool notify)
+{
+    return Problems::keep(QStringLiteral("pose-stopped"), QStringLiteral("LOCAL2"),
+                          {m_outputName.isEmpty() ? m_outputId : m_outputName, m_phoneNotTracking ? QStringLiteral("@LOCAL4") : QStringLiteral("@LOCAL3")},
+                          notify ? QByteArray() : QByteArrayLiteral("{\"data\":{\"notify\":false}}"));
+}
+
+// StopAfterMs without a usable pose: the record is kept, listed and not shown, whatever the session's state
+void HeadPose::keepStop()
 {
     if (m_stopKept) {
         return;
     }
+    m_stopToldAt = 0;
+    m_holdUntil = 0;
+    m_stopJudged = false;
     if (qEnvironmentVariableIsSet("VRH_NO_PROBLEMS")) { // the rig's red "noproblems"
         qCInfo(VRHOME_POSE) << "head pose: stopped; not kept (VRH_NO_PROBLEMS)";
         m_stopKept = true;
         Q_EMIT stopKeptChanged();
         return;
     }
-    // told the first time in a phone session, and again only after tracking held SteadyTrackingNs since the last stop
-    const bool held = m_stopClearedAt && m_lastValidArrival >= m_stopClearedAt && m_lastValidArrival - m_stopClearedAt >= SteadyTrackingNs;
-    const bool notify = !m_stopRaisedInSession || held;
-    if (!notify) {
-        qCInfo(VRHOME_POSE, "head pose: stopped again %.1f s after tracking came back, less than the %.0f s of steady tracking after which it is told again: "
-                            "kept, not notified",
-               (m_lastValidArrival >= m_stopClearedAt ? m_lastValidArrival - m_stopClearedAt : 0) / 1e9, SteadyTrackingNs / 1e9);
-    }
-    m_stopKept = Problems::keep(QStringLiteral("pose-stopped"), QStringLiteral("LOCAL2"),
-                                {m_outputName.isEmpty() ? m_outputId : m_outputName, phoneSaysNotTracking ? QStringLiteral("@LOCAL4") : QStringLiteral("@LOCAL3")},
-                                notify ? QByteArray() : QByteArrayLiteral("{\"data\":{\"notify\":false}}"));
+    m_stopKept = keepRecord(false);
     if (m_stopKept) {
-        m_stopRaisedInSession = true;
-        m_stopKeptAt = bootNs();
-        m_stopKeptNotified = notify;
+        qCInfo(VRHOME_POSE, "head pose: no usable pose for %d ms: the record \"the pose stopped\" is kept, listed and not shown", m_stopAfterMs);
         Q_EMIT stopKeptChanged();
     }
 }
 
+// StopAfterMs + ToldAfterMs without a usable pose: the record is kept again to be shown when the session's message is
+// free; SINCE is when the stop began (its last usable pose, or the registration)
+void HeadPose::tellStop(quint64 since)
+{
+    m_stopJudged = true;
+    if (qEnvironmentVariableIsSet("VRH_NO_PROBLEMS")) {
+        return;
+    }
+    const quint64 tracked = m_posesReturnedAt && since >= m_posesReturnedAt ? since - m_posesReturnedAt : 0;
+    if (m_stopToldInSession && tracked < SteadyTrackingNs) {
+        qCInfo(VRHOME_POSE, "head pose: stopped again %.1f s after tracking came back, less than the %.0f s of steady tracking after which it is told again: "
+                            "kept, not notified",
+               tracked / 1e9, SteadyTrackingNs / 1e9);
+        return;
+    }
+    if (keepRecord(true)) {
+        m_stopToldAt = bootNs();
+        m_stopToldInSession = true;
+        qCInfo(VRHOME_POSE, "head pose: no usable pose for %llu ms: the record \"the pose stopped\" is kept again to be shown (told); it stands at least %llu ms",
+               static_cast<unsigned long long>((m_stopToldAt - since) / 1'000'000), static_cast<unsigned long long>(ShownForMs));
+    }
+}
+
+// a usable pose after a stop: the record goes, unless it was kept to be shown less than ShownForMs ago; then it is held
+// until then, so the notifier keeps the message on the screen that long
+void HeadPose::posesReturned(quint64 now)
+{
+    if (!m_inStop) {
+        return;
+    }
+    m_inStop = false;
+    m_posesReturnedAt = now; // the 60 s of steady tracking count from here, never from the record's clearing
+    if (m_holdUntil) {
+        qCInfo(VRHOME_POSE, "head pose: poses returned again; the record \"the pose stopped\" stays shown %llu ms more, as it was",
+               static_cast<unsigned long long>((m_holdUntil > now ? m_holdUntil - now : 0) / 1'000'000));
+        return;
+    }
+    if (m_stopKept && m_stopToldAt && now - m_stopToldAt < ShownForMs * 1'000'000) {
+        m_holdUntil = m_stopToldAt + ShownForMs * 1'000'000;
+        qCInfo(VRHOME_POSE, "head pose: poses returned %llu ms after the record \"the pose stopped\" was kept to be shown: it stays until %llu ms after "
+                            "that, %llu ms from now",
+               static_cast<unsigned long long>((now - m_stopToldAt) / 1'000'000), static_cast<unsigned long long>(ShownForMs),
+               static_cast<unsigned long long>((m_holdUntil - now) / 1'000'000));
+        return;
+    }
+    clearStop();
+}
+
+// the record shown stood ShownForMs: it goes, or, when a stop that began while it was held still runs, it stays listed
+// for that stop as any stop the session's message is not free for
+void HeadPose::endHold()
+{
+    m_holdUntil = 0;
+    if (m_inStop && keepRecord(false)) {
+        m_stopToldAt = 0;
+        m_stopJudged = false;
+        qCInfo(VRHOME_POSE, "head pose: the record \"the pose stopped\" was shown for %llu ms; a stop that began meanwhile still runs: listed, not shown",
+               static_cast<unsigned long long>(ShownForMs));
+        return;
+    }
+    qCInfo(VRHOME_POSE, "head pose: the record \"the pose stopped\" was shown for %llu ms: cleared", static_cast<unsigned long long>(ShownForMs));
+    clearStop();
+}
+
+// the record goes at once: poses returned after a stop that was not shown, the record's time to be shown is over, or the
+// phone session ended
 void HeadPose::clearStop()
 {
     if (!m_stopKept) {
         return;
     }
-    if (qEnvironmentVariableIsSet("VRH_NO_PROBLEMS")) {
-        m_stopKept = false;
-        Q_EMIT stopKeptChanged();
-        return;
-    }
-    Problems::clear(QStringLiteral("pose-stopped"));
-    const quint64 now = bootNs();
-    const quint64 stood = now >= m_stopKeptAt ? now - m_stopKeptAt : 0;
-    if (m_stopKeptNotified && stood < ToldAfterMs * 1'000'000) {
-        // cleared before it counts as told: the session's one message is not used up
-        m_stopRaisedInSession = false;
-        qCInfo(VRHOME_POSE, "head pose: the record \"the pose stopped\" was cleared %llu ms after it was kept, before the %llu ms after which it counts "
-                            "as told: the next stop is told as a first one",
-               static_cast<unsigned long long>(stood / 1'000'000), static_cast<unsigned long long>(ToldAfterMs));
-    }
     m_stopKept = false;
-    m_stopKeptNotified = false;
-    m_stopClearedAt = m_registered ? now : 0;
+    m_stopToldAt = 0;
+    m_holdUntil = 0;
+    m_stopJudged = false;
+    if (!qEnvironmentVariableIsSet("VRH_NO_PROBLEMS")) {
+        Problems::clear(QStringLiteral("pose-stopped"));
+    }
     Q_EMIT stopKeptChanged();
 }
 
@@ -448,7 +508,7 @@ void HeadPose::readPeer()
         }
         m_orientation = QQuaternion(float(w), float(x), float(y), float(z));
         m_phoneNotTracking = false;
-        clearStop();
+        posesReturned(now);
         setState(true, QStringLiteral("tracking"));
         Q_EMIT orientationChanged();
     }
@@ -460,10 +520,19 @@ void HeadPose::checkStale()
     if (m_tracking && now - m_lastValidArrival > MaxAgeNs) {
         setState(false, QStringLiteral("no pose for more than 100 ms; the head holds its last orientation"));
     }
-    if (m_registered && !m_tracking && !m_stopKept) {
+    if (m_holdUntil && now >= m_holdUntil) {
+        endHold();
+    }
+    if (m_registered && !m_tracking) {
         const quint64 since = std::max(m_lastValidArrival, m_registeredAt);
-        if (now - since > quint64(m_stopAfterMs) * 1'000'000ull) {
-            keepStop(m_phoneNotTracking);
+        const quint64 stopped = now - since;
+        if (stopped > quint64(m_stopAfterMs) * 1'000'000ull) {
+            m_inStop = true;
+            if (!m_stopKept) {
+                keepStop();
+            } else if (!m_stopToldAt && !m_stopJudged && stopped > (quint64(m_stopAfterMs) + ToldAfterMs) * 1'000'000ull) {
+                tellStop(since);
+            }
         }
     }
 }
