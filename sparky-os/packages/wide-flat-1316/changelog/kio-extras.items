@@ -1,0 +1,14 @@
+A folder's preview takes a file's cached thumbnail only when the
+thumbnailer that made it is not older than the one installed, as KIO's
+file view does, and writes the thumbnailer's version into the thumbnails
+it makes; a folder no longer shows a flat drawing as the left half of the
+pair an older layer made of it (queue row 1316).
+
+Thumbnails of unmarked wide pictures are made again for stereo-layer
+1.26.1 (queue row 1316): the image thumbnailer's version goes from 5 to 6
+(a drawing on a transparent background, a turned JPEG XL) and the JPEG
+thumbnailer's from 7 to 8 (a JPEG that could not be decoded whole), so
+each thumbnail they cached under 1.26.0 is made once more at the next
+visit of its folder. Built against stereo-layer 1.26.1. The SVG, 3MF and
+film thumbnailers keep their versions: the change cannot alter what they
+make.

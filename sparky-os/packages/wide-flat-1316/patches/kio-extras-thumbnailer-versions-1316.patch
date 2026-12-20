@@ -1,0 +1,33 @@
+Description: Thumbnails of unmarked wide pictures are made again for stereo-layer 1.26.1 (row 1316)
+ stereo-layer 1.26.1 changes three verdicts a thumbnail may hold. A picture with transparency is compared as it shows over
+ mid grey, so a black drawing on a transparent background, a pair under 1.26.0 by "too little to compare", is flat; a JPEG
+ XL turned by its orientation is judged on its stored shape, as Gwenview's own reader judges it; and a picture the worker
+ cannot decode whole (the allocation limit the image thumbnailer sets for the whole worker process, the larger of 64 MiB
+ and a third of the available memory) is read again scaled where its format can scale, JPEG only, and its halves are
+ compared, where 1.26.0 gave the shape's pair. The image thumbnailer (PNG, WebP, JPEG XL and the other formats with
+ transparency) goes from 5 to 6 for the first two, the JPEG thumbnailer from 7 to 8 for the third, so KIO makes each
+ cached thumbnail of these two again once, at the next visit of its folder. SVG (2), 3MF (1) and films (ffmpegthumbs, 3)
+ keep theirs: the layer never reads a drawing's pixels, the 3MF thumbnailer does not call it, and a film's verdict never
+ comes from the halves.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Last-Update: 2026-12-20
+---
+--- a/thumbnail/imagethumbnail.json
++++ b/thumbnail/imagethumbnail.json
+@@ -76,5 +76,5 @@
+         "Name[zh_CN]": "图像 (GIF、PNG、BMP 等)",
+         "Name[zh_TW]": "影像 (GIF, PNG, BMP, ...)"
+     },
+-    "ThumbnailerVersion": "5"
++    "ThumbnailerVersion": "6"
+ }
+--- a/thumbnail/jpegthumbnail.json
++++ b/thumbnail/jpegthumbnail.json
+@@ -49,5 +49,5 @@
+         "Name[zh_CN]": "JPEG 图像",
+         "Name[zh_TW]": "JPEG 影像"
+     },
+-    "ThumbnailerVersion": "7"
++    "ThumbnailerVersion": "8"
+ }

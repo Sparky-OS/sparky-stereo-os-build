@@ -1,0 +1,96 @@
+Description: A folder's preview takes a file's cached thumbnail only when it is current, and writes the version (row 1316)
+ A folder's preview (the directory thumbnailer, on by default: KIO::PreviewJob::defaultPlugins() is every thumbnailer but
+ the text one, and Dolphin keeps that default) is drawn from its files' thumbnails. createSubThumbnail() took a file's
+ cached thumbnail whatever thumbnailer version made it, so after the image and JPEG thumbnailers' versions went up for
+ stereo-layer 1.26.0 and 1.26.1 a folder still showed a flat drawing as the left half of the pair an older layer made of
+ it, until the folder was opened and KIO made the file's thumbnail again (stereo-thumbnails.patch crops a pair to its left
+ view for the folder). It now applies KIO's own rule for the file view (FilePreviewJob::isCacheValid(), KIO 6.32): a
+ thumbnail of KDE's generator whose "(vN)" is older than the thumbnailer's ThumbnailerVersion is made again; a thumbnail
+ of another named program is taken as before. One case more than KIO's: a thumbnail with no "Software" text is made again
+ when the thumbnailer has a version, because this function itself wrote its files' thumbnails without one, so their
+ version is unknown. A thumbnail it writes now carries "Software" exactly as KIO writes it ("KDE Thumbnail Generator NAME
+ (vN)"), so KIO's file view and a later version can tell it. The time and size of the file are not compared here, as
+ before (KIO compares them for the file view; upstream's folder preview never did).
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: no
+Last-Update: 2026-12-20
+---
+--- a/thumbnail/thumbnail.cpp
++++ b/thumbnail/thumbnail.cpp
+@@ -245,6 +245,52 @@
+ }
+ 
+ /**
++ * The "Software" text KIO writes into a thumbnail it caches (FilePreviewJob, KIO 6.32): the generator, the thumbnailer's
++ * name and, when it has one, its version
++ */
++QString thumbnailSoftware(const KPluginMetaData &plugin)
++{
++    const QString version = plugin.value(QStringLiteral("ThumbnailerVersion"));
++    QString software = QLatin1String("KDE Thumbnail Generator ") + plugin.name();
++    if (!version.isEmpty()) {
++        software.append(QLatin1String(" (v") + version + QLatin1Char(')'));
++    }
++    return software;
++}
++
++/**
++ * Whether a file's thumbnail found in the cache for a folder's preview was made by the thumbnailer as it is now: KIO's own
++ * rule for the file view (FilePreviewJob::isCacheValid(), KIO 6.32): a thumbnail of KDE's generator is current while its
++ * version, "(vN)" at the end of its "Software" text, is not older than the thumbnailer's ThumbnailerVersion; one of
++ * another named program is taken as it is; and a thumbnailer without a version takes every thumbnail. One case more than
++ * KIO's: a thumbnail with no "Software" text at all is not current when the thumbnailer has a version, because the
++ * folder preview wrote its files' thumbnails without one before (createSubThumbnail()), so the version they were made by
++ * is unknown; such a file's thumbnail is made again once and written with its version.
++ */
++bool isCurrentThumbnail(const QImage &thumbnail, const KPluginMetaData &plugin)
++{
++    const QString version = plugin.value(QStringLiteral("ThumbnailerVersion"));
++    if (version.isEmpty()) {
++        return true;
++    }
++    QString software = thumbnail.text(QStringLiteral("Software"));
++    if (software.isEmpty()) {
++        return false;
++    }
++    if (!software.startsWith(QLatin1String("KDE Thumbnail Generator"))) {
++        return true;
++    }
++    software = software.remove(QStringLiteral("KDE Thumbnail Generator")).trimmed();
++    const int at = software.lastIndexOf(QLatin1String("(v"));
++    if (software.isEmpty() || at < 0) {
++        return false;
++    }
++    QString made = software.mid(at + 2);
++    made.chop(1);
++    return uint(version.toInt()) <= uint(made.toInt());
++}
++
++/**
+  * @brief convertToStandardRgb
+  * Convert preview to sRGB for proper viewing on most monitors.
+  */
+@@ -844,8 +890,13 @@
+                 // the lowest cache size the thumbnail could be at
+                 cacheSize = pool.minSize;
+             }
+-            // try in folders with higher image quality as well
++            // try in folders with higher image quality as well; a thumbnail an older thumbnailer made is not taken, as
++            // KIO does not take it for the file view, so a folder's preview does not show a file as it no longer is
+             if (thumbnail.load(m_thumbBasePath + pool.path + thumbName, "png")) {
++                if (!isCurrentThumbnail(thumbnail, subPlugin)) {
++                    thumbnail = QImage();
++                    continue;
++                }
+                 thumbnail.setDevicePixelRatio(m_devicePixelRatio);
+                 break;
+             }
+@@ -878,6 +929,8 @@
+                         thumbnail.setText(QStringLiteral("Thumb::URI"), QString::fromUtf8(fileUrl));
+                         thumbnail.setText(QStringLiteral("Thumb::MTime"), QString::number(fi.lastModified().toSecsSinceEpoch()));
+                         thumbnail.setText(QStringLiteral("Thumb::Size"), QString::number(fi.size()));
++                        // the thumbnailer and its version, as KIO writes them, so a later version makes it again
++                        thumbnail.setText(QStringLiteral("Software"), thumbnailSoftware(subPlugin));
+                         if (const QString layout = stereoLayout(thumbnail); !layout.isEmpty()) {
+                             thumbnail.setText(QStringLiteral("X-KDE::Stereo3DLayout"), layout);
+                         }
