@@ -166,7 +166,7 @@ int messageRows(const QString &schedule)
         sending = {{0, 3}, {4.5, 7.5}, {9, 12}, {13.5, 53.5}, {55, 116}, {117.5, 121}};
         end = 121; // poses until the end, so the end makes no stop of its own
     } else if (schedule == QLatin1String("late-first-pose")) {
-        // the first pose 1.1 s after the registration (Daniel's try of 2026-12-20, 00:33:10), then a drop of 1.5 s
+        // the first pose 1.1 s after the registration (the station's try of 2026-12-20, 00:33:10), then a drop of 1.5 s
         sending = {{1.1, 4}, {5.5, 8}};
         end = 8;
     } else {
