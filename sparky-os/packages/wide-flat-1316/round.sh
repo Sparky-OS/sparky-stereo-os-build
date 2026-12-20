@@ -33,6 +33,10 @@ export BUILD_NAME_PREFIX=${BUILD_NAME_PREFIX:-wf1311-build} THREADS=${THREADS:-4
 IMAGE=sparky-lc-migration:20261020
 mkdir -p "$W/new"
 [ -s "$W/siblings.txt" ] || (cd "$TREE" && find pool -name '*.deb' ! -name '*-lc-hr_*' ! -name '*-dbgsym_*' | LC_ALL=C sort | sed 's|^|/repo/|') > "$W/siblings.txt"
+# The layer and kio-extras succeed the generations of row 1311's stage, which the published tree does not hold: their edition
+# snapshot leaves out the tree's stereo-layer and kio-extras (the gate refuses one package in two versions), and the previous
+# folder supplies the staged ones (previous() below)
+grep -v -e '/pool/main/s/stereo-layer/' -e '/pool/main/k/kio-extras/' "$W/siblings.txt" > "$W/siblings-given.txt"
 if [ ! -f "$W/archive/sources.json" ]; then
 	mkdir -p "$W/archive"
 	cp "$HERE/archive-sources.json" "$W/archive/sources.json"
@@ -72,16 +76,19 @@ previous() { # previous SOURCE: the +lc1 debs of the generation a source succeed
 	esac
 	mkdir -p "$dir"
 	cp "$from"/*+lc1_amd64.deb "$from"/*+lc1_all.deb "$dir/" 2>/dev/null || true
+	# kio-extras +stereo3d6 depends on libstereo-layer1 (>= 1.26.0), which only the stage has
+	[ "$1" != kio-extras ] || cp "$GIVEN"/stereo-layer/*+lc1_amd64.deb "$dir/"
 	echo "$dir"
 }
 build() { # build SOURCE SOURCE_DIR ROUND_SOURCES [PROFILES]
-	local name=${1:?}
+	local name=${1:?} siblings=$W/siblings.txt
+	case $name in stereo-layer | kio-extras) siblings=$W/siblings-given.txt ;; esac
 	index
 	rm -rf "${BW:?}/${name}-work"
 	# no flat repository while it holds no package (an empty folder gave the pattern itself to the link gate, row 746)
 	local new=
 	! compgen -G "$W/new/*.deb" >/dev/null || new=$W/new
-	ROUND_SOURCES=$3 SPARKY_BUILD_PROFILES=${4:-} "$DEPTH/build.sh" "$name" "$BW/$name-work" "$2" "$(previous "$name")" "$TREE" "$W/archive" "$new" "$W/siblings.txt" \
+	ROUND_SOURCES=$3 SPARKY_BUILD_PROFILES=${4:-} "$DEPTH/build.sh" "$name" "$BW/$name-work" "$2" "$(previous "$name")" "$TREE" "$W/archive" "$new" "$siblings" \
 		|| { echo "== $name: the build failed; the end of its log:"; tail -40 "$BW/$name-work/build.log"; exit 1; }
 	grep -E 'link check passed|verified [0-9]+ packages|lc1 link note' "$BW/$name-work/build.log" | tail -8
 	collect "$BW/$name-work"
@@ -117,7 +124,7 @@ for step in $STEPS; do
 		export SOURCE_DATE_EPOCH=$(python3 "$HERE/../../repo/reproducible.py" epoch "$HERE")
 		dsc=$(cd "$TREE" && ls pool/main/"${step:0:1}/$step/$step"_*+stereo3d10+lc1.dsc)
 		in_container "${BUILD_NAME_PREFIX}-source-$step" bash -c "TMPDIR=/work/tmp-$step; mkdir -p \$TMPDIR; export TMPDIR; /toolkit/packages/wide-flat-1316/next-source-dolphin.sh /repo/$dsc /work/$step-src; rm -rf \$TMPDIR; cp /repo/pool/main/${step:0:1}/$step/${step}_*.orig.tar.* /work/$step-src/" | tail -6
-		build "$step" "$W/$step-src" stereo-layer
+		build "$step" "$W/$step-src" "stereo-layer kio-extras"
 		;;
 	*) echo "unknown step $step" >&2; exit 2 ;;
 	esac
