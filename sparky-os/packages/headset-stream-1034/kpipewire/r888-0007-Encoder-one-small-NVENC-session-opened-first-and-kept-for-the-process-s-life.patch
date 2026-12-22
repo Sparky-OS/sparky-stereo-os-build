@@ -2,35 +2,39 @@ Description: Encoder: one small NVENC session opened first and kept for the proc
  NVIDIA's driver keeps the process's first NVENC session in libnvcuvid's background thread; when that session is
  closed while another one is open, the thread uses it after it was freed and the process dies seconds later (SIGSEGV
  in libnvcuvid.so.1). NVIDIA's developer forum records it from driver 520.56.06 to 620.73.04 (topic 269974; NVIDIA's
- bug 6610402 by a reporter's word, its fix not released) with the workaround taken here: one small NVENC session
- opened before any other and kept open for the process's life. It is opened on the CUDA device the process's encoders
- share, so it makes no CUDA context of its own.
+ bug 6610402 by a reporter's word, its fix not released). The workaround taken here is khizbulin's there: one small
+ NVENC session opened before any other and kept open for the process's life, confirmed in that topic by war4peace,
+ bot.nuunuu and jawilso3. jboero's record in termland's issue 54 describes the same fault and the hang at exit below.
+ The session is opened on the CUDA device the process's encoders share, so it makes no CUDA context of its own.
  .
  It is closed at the process's exit, by a handler registered right after it opened. The same library's exit handler,
- registered while the process's first NVENC session opens, waits for every NVENC session still open, so a program
- that held the small session at its exit never ended (Spectacle after an NVENC recording, three runs of three; KRdp's
- server after SIGTERM). Exit handlers run in the reverse order of their registration, so this one closes the session
- first; registered before the session opened, it did not help. A process that ends with a stream's encoder still open
- hangs as before.
+ registered while the process's first NVENC session opens, waits for every NVENC session still open: with the small
+ session left open, Spectacle was still running 12 s after an NVENC recording's stop (three runs of three), KRdp's
+ server 10 s after SIGTERM (one run), and a program that held only that session 20 s after its exit. Exit handlers run
+ in the reverse order of their registration, so this one closes the session first; registered before the session
+ opened, it did not help. A program that ends with a stream's own encoder still open is as before: a test program did
+ not end within 20 s, with this change and without it.
  .
  With driver 615.71.09 and the series up to the previous patch, a KRdp server with two clients, the picture converted
- on the processor, died every time its first client left (four runs, 10.84 to 10.89 s after the first frame, about
- 6.8 s after the client left; under gdb, in libnvcuvid.so.1 at the offset of the remake's death). With the card's
- conversion it lived three runs: both streams' encoders are remade at the same moment, when the process's conversion
- settles. With this change it lived three runs on each conversion and ended within 10 s of SIGTERM once idle; built
- without it, it died three runs of three.
+ on the processor, died every time its first client left while the second stayed. The death does not come at a fixed
+ time after the client leaves: with the client leaving 4 s (five runs) or 8 s (three runs) after the server's first
+ frame, the last frame came 10.74 to 10.89 s after that first one, and with the client leaving at 15 s (three runs),
+ 20.68 to 20.80 s after it; under gdb the fault is in libnvcuvid.so.1 at the offset of the remake's death. With the
+ card's conversion it lived three runs: both streams' encoders are remade at the same moment, when the process's
+ conversion settles. With this change it lived three runs on each conversion and ended within 10 s of SIGTERM once
+ idle; built without it, it died three runs of three.
  .
- When the small session cannot be opened, the NVENC encoder that asked is not made and the log says why: the encoder
- choice goes on as for any NVENC encoder that cannot open, and a stream that forced NVENC does not start, as today.
- .
- The cost: one of the card's encoder sessions for the process's life, 4 MiB of card memory and 14 MiB of resident
- memory beside the CUDA device the process already has.
+ The cost, for every process that uses NVENC and for its whole life: one of the card's encoder sessions, 4 MiB of card
+ memory and 14 MiB of resident memory beside the CUDA device the process already has. When the small session cannot be
+ opened, the NVENC encoder that asked is not made and the log says why: the encoder choice goes on as for any NVENC
+ encoder that cannot open, and a stream that forced NVENC does not start, as today.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Origin: vendor, Sparky Stereo OS (row 888)
 Forwarded: no
-Last-Update: 2026-12-19
-Assisted-by: Claude Opus 5.5
+Last-Update: 2026-12-22
+Assisted-by: Claude Opus 5.5 (the change), Claude Opus 5.6 (this text)
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
  src/encoder.cpp          | 54 ++++++++++++++++++++++++++++++++++++++++
  src/encoder_p.h          |  9 +++++++
@@ -39,7 +43,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  4 files changed, 69 insertions(+)
 
 diff --git a/src/encoder.cpp b/src/encoder.cpp
-index 38bb9ee..36e3a0c 100644
+index 38bb9ee..46e9bf9 100644
 --- a/src/encoder.cpp
 +++ b/src/encoder.cpp
 @@ -9,6 +9,7 @@
@@ -59,8 +63,8 @@ index 38bb9ee..36e3a0c 100644
 +    // NVIDIA's driver keeps the process's first NVENC session in libnvcuvid's background thread: when that session is
 +    // closed while another one is open, the thread uses it after it was freed and the process dies seconds later
 +    // (SIGSEGV in libnvcuvid.so.1). NVIDIA's developer forum records it from driver 520.56.06 to 620.73.04 (topic
-+    // 269974; NVIDIA's bug 6610402, its fix not released) with this workaround: one small session opened before any
-+    // other and kept open. Without it a KRdp server with two clients died when the first client left (row 888, driver
++    // 269974; NVIDIA's bug 6610402, its fix not released) with khizbulin's workaround: one small session opened before
++    // any other and kept open. Without it a KRdp server with two clients died when the first client left (row 888, driver
 +    // 615.71.09). Closed only at the process's exit (closing it while a stream is open is the fault itself).
 +    static std::mutex mutex;
 +    static AVCodecContext *kept = nullptr;
@@ -95,8 +99,8 @@ index 38bb9ee..36e3a0c 100644
 +    }
 +    kept = context;
 +    // The same library's exit handler, registered while the process's first NVENC session opens, waits for its background
-+    // thread, and that thread waits for every session still open: a process that ends with one open never ends (row
-+    // 888: a program holding only this session hung in exit()). A handler registered now runs before that one, so the
++    // thread, and that thread waits for every session still open: a program that held only this session at its exit was
++    // still in exit() when it was killed 20 s later (row 888). A handler registered now runs before that one, so the
 +    // session is closed first and a process whose streams have ended ends as before.
 +    std::atexit([] {
 +        std::lock_guard lock(mutex);
