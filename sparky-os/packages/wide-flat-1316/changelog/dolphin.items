@@ -11,4 +11,9 @@ keeps the earlier rule.
 only into the selected files shown as pairs (or take a kept swap back),
 in the menu and in Dolphin's own swap action: a flat picture selected
 beside a pair is never given a swap, and a file kept as "Not 3D" is shown
-in 2D and offers none (queue row 1316). Built against stereo-layer 1.26.3.
+in 2D and offers none (queue row 1316).
+
+Pictures and videos selected together are each corrected from "3D Input
+Format" as what they are, or named with the reason they were not changed;
+until now only those of the first file's kind were, without a word for the
+others (queue row 1316). Built against stereo-layer 1.26.6.

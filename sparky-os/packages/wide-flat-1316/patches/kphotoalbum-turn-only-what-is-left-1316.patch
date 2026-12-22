@@ -4,11 +4,14 @@ Description: The 3D viewer turns only by what the stereo layer did not already t
  program loads it itself: a turn that only the file's format holds (a JPEG XL's, a HEIF's) is not in it. Since stereo-layer
  1.26.3 the layer hands an unmarked picture over as it is shown, already turned by its file's orientation, and says which
  orientation it applied (Stereo::Picture::appliedOrientation(), none for a marked file). So a picture the layer turned is
- shown as handed over while nobody has turned it in the album (the angle is still the file's EXIF angle), and is otherwise
- turned by what the angle leaves; one the layer did not turn is turned by the whole angle, as before.
- Three cases of that: a pair upside down has its eyes exchanged; with "Use Exif orientation information" off, a pair the
- album shows tall as it is stored is shown by the program's own flat view; and a wide picture that is no pair, turned by its
- format alone, is shown whole and upright from the layer's picture, since this program loads it on its side.
+ turned by the person's own rotations alone, the angle less the file's EXIF angle, in every state, so that each rotation acts
+ as it was pressed; one the layer did not turn is turned by the whole angle, as before.
+ Three cases of that: a pair the layer turned and the person turned upside down has its eyes exchanged; with "Use Exif
+ orientation information" off (asked from the setting), a pair the album shows tall as it is stored is shown by the program's
+ own flat view; and a wide picture that is no pair, turned by its format alone, is shown whole from the layer's picture, since
+ this program loads it on its side.
+ After a rotation in the album, the 3D view and the album's own flat picture of a file turned by its format alone stay the
+ format's turn apart, as before this patch: this program loads such a file as it is stored (queue row 1338).
  StereoLayer 1.26.3 is required for the new call; its libstereo-layer1 Breaks a kphotoalbum without this patch.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed
@@ -27,12 +30,13 @@ Last-Update: 2026-12-22
  if(JPEG_FOUND)
 --- a/Viewer/StereoViewAdapter.cpp
 +++ b/Viewer/StereoViewAdapter.cpp
-@@ -4,11 +4,38 @@
+@@ -4,11 +4,39 @@
  #include "StereoViewAdapter.h"
  #include "StereoPictureMenu.h"
  
 +#include <DB/FileInfo.h>
 +#include <kpabase/FileName.h>
++#include <kpabase/SettingsData.h>
 +
  #include <QEvent>
  #include <QPainter>
@@ -66,7 +70,7 @@ Last-Update: 2026-12-22
  
  Viewer::StereoViewAdapter::StereoViewAdapter(QWidget *area)
      : QObject(area)
-@@ -54,22 +81,53 @@
+@@ -54,22 +82,54 @@
      // The layer applies the person's stored choice for the file (its packing, Not 3D, the swap) with the file's marks,
      // as it does for the file manager and the thumbnailers; this viewer adds only which view it shows. A file kept as
      // Not 3D is flat whichever eye the viewer shows of the others.
@@ -85,15 +89,14 @@ Last-Update: 2026-12-22
 +    // The database's angle holds the file's EXIF orientation and the person's own rotations, relative to the picture as this
 +    // program loads it itself: a turn that only the file's format holds (a JPEG XL's, a HEIF's) is not in it. The layer hands
 +    // an unmarked picture over already turned by its file's orientation, a marked one as it is stored. So a picture the layer
-+    // turned is shown as handed over while nobody has turned it in the album, and otherwise by what the angle leaves; one
-+    // the layer did not turn is turned by the whole angle.
++    // turned is turned by the person's own rotations alone, the angle less the file's EXIF angle, in every state: each turn
++    // acts as it was pressed, from what was shown before. One the layer did not turn is turned by the whole angle.
 +    const QImageIOHandler::Transformations applied = m_path.isEmpty() ? QImageIOHandler::TransformationNone : Stereo::Picture::appliedOrientation(m_path);
 +    int angle = m_angle;
-+    bool turnedByFormatAlone = false;
++    int exif = 0;
 +    if (applied != QImageIOHandler::TransformationNone) {
-+        const bool untouched = m_angle == exifAngle(m_path);
-+        turnedByFormatAlone = untouched && m_angle != angleOf(applied);
-+        angle = untouched ? 0 : (m_angle - angleOf(applied) + 360) % 360;
++        exif = exifAngle(m_path);
++        angle = (m_angle - exif + 360) % 360;
 +        // A pair turned upside down has its eyes exchanged: what the left eye saw is on the right now.
 +        if (angle == 180 && oneEye)
 +            options.view = options.view == View::LeftOnly ? View::RightOnly : View::LeftOnly;
@@ -101,16 +104,18 @@ Last-Update: 2026-12-22
 +
      m_picture = m_path.isEmpty() ? Stereo::Picture() : Stereo::Picture::load(m_path, options, m_output.mode());
 +    m_whole = false;
-+    // An angle of 0 with a quarter turn taken back (the program's "Use Exif orientation information" off): the album shows
-+    // the file as it is stored, tall, and a tall picture is no pair by its shape. The program's own flat view shows it.
-+    if (m_angle == 0 && angle % 180 != 0 && m_picture.source == Stereo::Picture::Source::Shape)
++    // With "Use Exif orientation information" off the database's angle holds no EXIF turn: a pair its EXIF lays down is in the
++    // album as it is stored, tall, and a tall picture is no pair by its shape. The program's own flat view shows it. The
++    // setting is asked, never guessed from the angle: a person's own quarter turn can leave the same one.
++    if (exif % 180 != 0 && angle % 180 != 0 && !Settings::SettingsData::instance()->useEXIFRotate()
++        && m_picture.source == Stereo::Picture::Source::Shape)
 +        m_picture = Stereo::Picture();
      // one eye of a pair is still a pair to correct: the layer names where its decision came from
      m_menu->setFile(m_path, m_picture.isStereo() || (oneEye && m_picture.source != Stereo::Picture::Source::None));
 -    if (m_angle != 0 && !image().isNull()) {
 +    // A wide picture that is no pair by its halves, turned by its format alone: this program loads it on its side, so the
-+    // layer's picture, whole and upright, is shown in its place.
-+    if (turnedByFormatAlone && !m_picture.isStereo() && m_options.view != View::Mono)
++    // layer's whole picture is shown in its place, in every state of the album's turns.
++    if (applied != QImageIOHandler::TransformationNone && exif != angleOf(applied) && !m_picture.isStereo() && m_options.view != View::Mono)
 +        m_whole = Stereo::Picture::unmarkedInPairShape(m_path);
 +
 +    if (angle != 0 && !image().isNull()) {
@@ -125,7 +130,7 @@ Last-Update: 2026-12-22
      }
      m_layer.setPicture(m_picture);
  }
-@@ -78,7 +136,7 @@
+@@ -78,7 +138,7 @@
  {
      if (m_picture.isStereo())
          return m_picture.left;
