@@ -13,8 +13,8 @@ TREE=$(cd "$HERE/../../.." && pwd)
 OUT=${OUT:?Set OUT to the workspace output directory}
 : "${SPARKY_LC_ARCHIVE_DIR:?the folder of the link gate, mounted at /archive: see sparky-os/lean/archive.md}"
 REPO=${REPO:?the published tree of the edition, mounted read-only at /repo}
-IMAGE=${IMAGE:?a builder image with the packages named in debian/control and the staged KWin +stereo3d71}
-KWIN=${KWIN:?the folder of the staged KWin +stereo3d71 packages}
+IMAGE=${IMAGE:?a builder image with the packages named in debian/control and the staged KWin +stereo3d82}
+KWIN=${KWIN:?the folder of the staged KWin +stereo3d82 packages}
 SCRATCH=${SCRATCH:?a folder with room for the link gate}
 mkdir -p "$OUT" "$SCRATCH"
 NAME=${SPARKY_CONTAINER_PREFIX:-plasma-stereo-vr-home}-build

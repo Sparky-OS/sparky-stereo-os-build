@@ -15,7 +15,10 @@ What it does:
   KRunner and the panel's launcher open in front of the person; a program started from them gets its own screen in the home.
 - Two hands, switched with Meta+Ctrl+Alt+H: the free laser (the mouse turns the laser inside a cone, the head looks around freely) and the fixed hand (the hand stays on the centre of the view and the mouse turns the body, which is also how a screen without head tracking looks around).
   Meta+Ctrl+Alt+arrows turn the view in steps, and Meta+Ctrl+Alt+Home turns it back to the desktop.
-- When the phone stops sending, the view keeps its last direction and the problems engine (sparky-stereo-problems) says so in the person's language; the message goes away by itself when the phone sends again.
+- When the phone stops sending, the view keeps its last direction; after one second the problems engine (sparky-stereo-problems) lists the problem on the Problems page, in the person's language, without a notification.
+  When the stop has lasted one and a half seconds it is told with a notification: the first such stop of a phone session, and again only a stop that comes after the head was followed for a minute since the phone last sent again.
+  A stop that was told stays listed, and its notification on the screen, at least five seconds, also when the phone sends again sooner; any other stop goes away by itself when the phone sends again.
+- A head direction is taken only when its time is known within 50 ms and it is at most 100 ms old; one taken a moment ahead of the computer's clock, within that 50 ms, is taken as new (the rule of the pose socket, the same in KRdp and the OpenXR runtime).
 
 Settings (System Settings, Desktop Effects, Plasma Stereo VR Home):
 -------------
@@ -38,6 +41,8 @@ Each one that is set is named once in KWin's log when the home loads ("the rig's
 - VRH_NO_PROBLEMS: a stopped head pose is not kept by the problems engine.
 - VRH_LAYER_STEP: the step between stacked screens, in cm (0.005 without it).
 - VRH_LOG_STATE: the home's state is written to KWin's log while it shows.
+
+The rows of tests/ (the head pose's time rule and how often a stopped pose is told) are built apart from the package, against a built plugin: tests/CMakeLists.txt with HOME_PLUGIN_DIR.
 
 Credits:
 -------------
