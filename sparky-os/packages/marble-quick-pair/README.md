@@ -24,7 +24,10 @@ The in-build link and start gate resolves the candidates from the signed archive
 
 ## The rebuild for Debian's Qt WebEngine 6.140 (queue row 1323)
 
-`make-source-7.sh PUBLISHED.dsc OUT IMAGE` makes marble 4:26.04.0-2+stereo3d7: the published +stereo3d6 source with one
-changelog entry, for `../../release/build-from-lc-dsc.sh` (amd64). The published `marble-maps` names
+`make-source-8.sh PUBLISHED.dsc OUT IMAGE` makes marble 4:26.04.0-2+stereo3d8: the published +stereo3d6 source with one
+changelog entry and one more patch, for `../../release/build-from-lc-dsc.sh` (amd64). The published `marble-maps` names
 `qt6-webengine-private-abi (= 6.11.2)`; Debian testing's Qt WebEngine provides 6.140.0 since December 2026.
-The recipe's next generation of its own is +stereo3d8.
+The patch is `../../translations/marble-order46c-catalogues.patch` (ORDER 46c), the four sentences of the 3D globe in nine
+languages. It lay in the build tree since 20 November 2026 and was in no source's series: `packages/catalogue-rebuilds` named it for
+a +stereo3d5 that was never built, and the later +stereo3d5 and +stereo3d6 started from the published source.
++stereo3d7 (the same rebuild without the patch) was never published. The recipe's next generation of its own is +stereo3d9.
