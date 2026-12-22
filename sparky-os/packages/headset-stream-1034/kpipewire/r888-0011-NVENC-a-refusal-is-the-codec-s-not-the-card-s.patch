@@ -1,0 +1,58 @@
+Description: NVENC: a refusal is the codec's, not the card's
+ When the small session kept open before the first NVENC stream could not be opened, one flag for the whole process turned
+ NVENC off, whichever codec had asked. A card whose NVENC encodes H.264 and not HEVC, asked for HEVC first, was refused
+ for H.264 too until the program was started again. The refusal is kept for each codec now: each is still tried once and
+ said once, and the sentence names the encoder it is about.
+ .
+ Found by reading (a second reader of row 888), then run both ways, one codec's small session made to fail: without this
+ the other codec's stream was encoded by the processor (libx264, libx265), with it by NVENC.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-22
+Assisted-by: Claude Opus 5.6
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/encoder.cpp | 13 +++++++------
+ 1 file changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index 5de1403..14db287 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -807,15 +807,16 @@ bool SoftwareEncoder::keepFirstNvencSession(const AVCodec *codec)
+     // 269974; NVIDIA's bug 6610402, its fix not released) with khizbulin's workaround: one small session opened before
+     // any other and kept open. Without it a KRdp server with two clients died when the first client left (row 888, driver
+     // 615.71.09). Closed only by the exit handler below.
+-    // Tried once: when it cannot open, NVENC is not used in this process, and that is said once with the reason.
++    // Tried once with each codec: when it cannot open with one, that codec's NVENC encoder is not used in this process,
++    // and that is said once with the reason. The other codec is asked for itself: a card may encode H.264 and not HEVC.
+     static std::mutex mutex;
+     static AVCodecContext *kept = nullptr;
+-    static bool refused = false;
++    static QByteArrayList refused;
+     std::lock_guard lock(mutex);
+     if (kept) {
+         return true;
+     }
+-    if (refused) {
++    if (refused.contains(codec->name)) {
+         return false;
+     }
+     AVCodecContext *context = avcodec_alloc_context3(codec);
+@@ -837,9 +838,9 @@ bool SoftwareEncoder::keepFirstNvencSession(const AVCodec *codec)
+     }
+     if (result < 0) {
+         avcodec_free_context(&context);
+-        refused = true;
+-        QString message = QStringLiteral("NVENC is not used until this program is started again: the small %1 session kept open before "
+-                                         "its first stream could not be opened (%2).")
++        refused.append(codec->name);
++        QString message = QStringLiteral("%1 is not used until this program is started again: the small %1 session kept open before "
++                                         "NVENC's first stream could not be opened (%2).")
+                               .arg(QString::fromUtf8(codec->name), QString::fromUtf8(av_err2str(result)));
+         if (sharedCudaDevice()) {
+             message += QStringLiteral(" Without it, NVIDIA's driver ends this program when the first of two streams ends.");
+-- 
+2.53.0
+

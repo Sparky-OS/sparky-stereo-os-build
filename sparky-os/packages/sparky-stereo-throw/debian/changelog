@@ -1,3 +1,107 @@
+sparky-stereo-throw (0.4.7) unstable; urgency=medium
+
+  * Say in nine languages why a chosen kind of video cannot be used: no
+    AV1, HEVC, VP8 or H.264 encoder on this computer, or a VP9 encoder that
+    gives no picture for a live screen. They were English until now.
+  * Correct five drafts of 0.4.6: the two sentences about an encoder that
+    ended in Spanish and one of them in Korean, and what encodes the picture
+    in Korean.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 12:17:35 +0000
+
+sparky-stereo-throw (0.4.6) unstable; urgency=medium
+
+  * Build against KPipeWire 6.7.4-1+stereo3d27, which prepares the card's
+    conversion outside the program and tells every end of a stream once.
+  * When the network screen of a running Throw is turned off, say that the
+    screen was closed: the new KPipeWire also tells the end of the screen's
+    stream, and its word could come first and blame the encoder.
+  * Say the two sentences about an encoder that ended, and what encodes the
+    picture of a running Throw, in nine languages.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 09:56:16 +0000
+
+sparky-stereo-throw (0.4.5) unstable; urgency=medium
+
+  * Say in a whole sentence of our own that the picture of a running Throw
+    can no longer be encoded, or could not be started, in place of
+    KPipeWire's English phrase inside ours; its words stay in the log.
+  * Name the encoder that makes the picture of a running Throw on the
+    device's page, in its state and in its entry.
+  * Leave a television's name as its owner typed it: a name holding %1 was
+    filled with the next value in the English sentence.
+  * Build against KPipeWire 6.7.4-1+stereo3d25, which tells its program why
+    a stream ended when an encoder could not be restarted or recovered.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 06:19:00 +0000
+
+sparky-stereo-throw (0.4.4) unstable; urgency=medium
+
+  * Tell a lost connection apart from a refused answer when the reply to
+    a fetch cannot be written.
+  * Say in plain words which encoder this computer lacks for a chosen
+    codec, and what to do on the device's page.
+  * Build against KPipeWire 6.7.4-1+stereo3d23, which closes the old
+    encoder before it makes the one for a new screen size, and ends the
+    stream with a reason when that encoder cannot be made.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 17:48:16 -0000
+
+sparky-stereo-throw (0.4.3) unstable; urgency=medium
+
+  * Let the television fetch again after a stream write fails. Explain
+    what failed and wait eight seconds for a new reader.
+  * Account for refused HTTP replies when diagnosing a stalled stream.
+  * Use the codec names from System Settings and describe the Wayland
+    display connection failure.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 09:21:01 -0000
+
+sparky-stereo-throw (0.4.2) unstable; urgency=medium
+
+  * Accept replacement fetches even when the previous reader stopped
+    reading at the queue limit. Reserve space before muxing.
+  * Distinguish desktop and discovery failures and explain why a saved
+    stereo format prevents playback.
+  * Build against KPipeWire 6.7.4-1+stereo3d22.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 07:39:09 -0000
+
+sparky-stereo-throw (0.4.1) unstable; urgency=medium
+
+  * Keep the output registry alive across Throws, release screens on a lost
+    connection and time out a missing desktop reply.
+  * Bound the combined socket queues after muxing. Keep the active reader
+    when idle connections arrive and count goodbyes per television and Throw.
+  * Show the current picture and sound choices and provide a direct route
+    to Display Settings. Translate discovery, playback and screen errors.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sat, 19 Dec 2026 06:20:08 +0000
+
+sparky-stereo-throw (0.4.0) unstable; urgency=medium
+
+  * Televisions that play from the network (DLNA media renderers) as a Throw destination beside Cast devices
+    (queue row 888): found by SSDP through GSSDP and GUPnP, listed on the same Throw page with the kind word
+    "Television (DLNA)"; the desktop goes as H.264 in an MPEG transport stream to the set's own
+    player, with the frame packing mark of the network screen's 3D format, so a 3D television switches to 3D by
+    itself; the eye swap stays the output's, in Display Settings.
+  * What a set plays is read from one entry of its own list: its mode, its sound and its spelling of MPEG-TS; a mode
+    and a sound are chosen only together from an entry that holds them, and where surround sound comes only with
+    another mode the default and the way to it are said; a set that says nothing gets 1920x1080 at 30 with stereo
+    AAC, and that is said.
+  * A set that misbehaves is bounded and told truly: descriptions and answers capped in bytes and in time and asked
+    for without a content coding, no redirect followed, control only on the set's own address, a goodbye confirmed
+    by asking it, a Throw's readers held to 4 MiB and at most four connections, a set that falls behind watched and
+    ended only after 8 s without taking anything, a pause on the television followed.
+  * A 3D format the encoder cannot mark, set while a Throw runs, is warned of at once: the Throw goes on flat, and
+    the warning says that the next Throw will be refused until the screen is set back to 2D in Display Settings.
+  * The Throw page shows each television, what it will get, the choices its own list offers, the pause, a running
+    warning and every sentence of a failed or ended Throw; it says when televisions cannot be searched, when no
+    network is up and when more were announced than are listed.
+  * Built against KPipeWire 6.7.4-1+stereo3d21 (the frame packing a consumer names; one pace at a constant rate).
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Fri, 18 Dec 2026 22:35:22 +0000
+
 sparky-stereo-throw (0.3.0) unstable; urgency=medium
 
   * A live stream a real receiver plays (queue row 81, part D, measured on a real Chromecast): the picture keeps

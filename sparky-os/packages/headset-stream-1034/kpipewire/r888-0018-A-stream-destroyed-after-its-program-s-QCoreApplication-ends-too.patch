@@ -1,0 +1,152 @@
+Description: A stream destroyed after its program's QCoreApplication ends too
+ Qt hands no event to any thread once the QCoreApplication is gone, and the
+ end of a stream is made of events: the frames on their way are counted by
+ one, and destroy() is another. ~PipeWireBaseEncodedStream() then waited for
+ ever for its thread. A program meets it when its stream is a child of the
+ application, or of an object that is.
+ .
+ Seen in Spectacle 6.7.4, whose core is a child of the application: the screen
+ it records is turned off, it ends at once, and its recorder is destroyed
+ while x264 still holds 19 frames. The process stayed, one thread turning,
+ and the file had no index.
+ .
+ Without an application the thread's event loop is ended, and the thread
+ itself encodes and writes what is left and closes the output.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-22
+Assisted-by: Claude Opus 5.6
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/pipewirebaseencodedstream.cpp | 27 +++++++++++++++++++++++++--
+ src/pipewireproduce.cpp           | 30 ++++++++++++++++++++++++++++++
+ src/pipewireproduce_p.h           |  4 ++++
+ 3 files changed, 59 insertions(+), 2 deletions(-)
+
+diff --git a/src/pipewirebaseencodedstream.cpp b/src/pipewirebaseencodedstream.cpp
+index bd1dee0..424ef5c 100644
+--- a/src/pipewirebaseencodedstream.cpp
++++ b/src/pipewirebaseencodedstream.cpp
+@@ -18,11 +18,28 @@ extern "C" {
+ }
+ #include <unistd.h>
+ 
++#include <QCoreApplication>
+ #include <QThread>
+ 
+ #include "pipewireproduce_p.h"
+ #include "vaapiutils_p.h"
+ 
++// The thread a stream is produced on. Its event loop ends when the stream has ended. A program may destroy its stream after
++// its QCoreApplication, as a child of the application for one: Qt then hands no event to any thread, so the frames on their
++// way and the end itself, both events, would never come. The end is then made here, on this thread, without events.
++class ProduceThread : public QThread
++{
++public:
++    PipeWireProduce *m_produce = nullptr;
++
++protected:
++    void run() override
++    {
++        exec();
++        m_produce->endWithoutEvents();
++    }
++};
++
+ struct PipeWireEncodedStreamPrivate {
+     uint m_nodeId = 0;
+     quint64 m_objectSerial = quint64(-1);
+@@ -76,6 +93,10 @@ PipeWireBaseEncodedStream::~PipeWireBaseEncodedStream()
+     stop();
+ 
+     if (d->m_produceThread) {
++        if (!QCoreApplication::instance()) {
++            // no event reaches the thread any more: see ProduceThread
++            d->m_produceThread->quit();
++        }
+         d->m_produceThread->wait();
+     }
+ }
+@@ -247,9 +268,11 @@ void PipeWireBaseEncodedStream::start()
+         d->m_encoder = suggestedEncoders().value(0, NoEncoder);
+     }
+ 
+-    d->m_produceThread = std::make_unique<QThread>();
+-    d->m_produceThread->setObjectName("PipeWireProduce::input");
++    auto produceThread = std::make_unique<ProduceThread>();
+     d->m_produce = makeProduce();
++    produceThread->m_produce = d->m_produce.get();
++    d->m_produceThread = std::move(produceThread);
++    d->m_produceThread->setObjectName("PipeWireProduce::input");
+     d->m_produce->setStereoPacking(d->m_stereoPacking);
+     d->m_produce->setFramePacking(d->m_framePacking);
+     d->m_produce->setEncoderPaused(d->m_encoderPaused);
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 04f9c2b..ebfcebd 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -973,8 +973,38 @@ void PipeWireProduce::destroy()
+     leaveThread();
+ }
+ 
++void PipeWireProduce::endWithoutEvents()
++{
++    if (m_left) {
++        return;
++    }
++    qCDebug(PIPEWIRERECORD_LOGGING) << "The program's event loop is gone: ending the stream without it";
++    if (!m_stream) {
++        leaveThread();
++        return;
++    }
++    if (!m_deactivated) {
++        deactivate();
++    }
++    stopThreads();
++    if (m_streamSetupComplete && m_encoder && !m_encoder->failed()) {
++        // as the two worker threads do, in turn: what is in the filter, then what the encoder still holds
++        for (;;) {
++            const auto [filtered, queued] = m_encoder->encodeFrame(std::numeric_limits<int>::max());
++            const auto received = m_encoder->receivePacket();
++            if (filtered == 0 && queued == 0 && received == 0) {
++                break;
++            }
++        }
++        m_encoder->finish();
++        while (m_encoder->receivePacket() > 0) { }
++    }
++    destroy();
++}
++
+ void PipeWireProduce::leaveThread()
+ {
++    m_left = true;
+     cleanup();
+     Q_EMIT finished();
+     QThread::currentThread()->quit();
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 33ad0c7..93a4792 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -167,6 +167,9 @@ public:
+     void deactivate();
+ 
+     void destroy();
++    // The end of a stream whose thread gets no events any more (its program's QCoreApplication is gone): the frames on their
++    // way are encoded and written here. Nothing where the stream has ended.
++    void endWithoutEvents();
+ 
+     void setQuality(const std::optional<quint8> &quality);
+     void setTargetBitrate(quint32 bitsPerSecond);
+@@ -309,6 +312,7 @@ public:
+     bool m_outputReady = false;
+ 
+     std::atomic_bool m_deactivated = false;
++    bool m_left = false;
+ 
+     int64_t m_previousPts = -1;
+     // The maximum frame rate's credit (processFrame) and the presentation time it was last counted at.
+-- 
+2.53.0
+

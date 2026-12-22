@@ -31,6 +31,20 @@ The joined tree builds and passes KRdp's 14 tests with GCC 16.2.0 (`QT_QPA_PLATF
     SOURCE=krdp SOURCE_DATE_EPOCH=... next-source.sh R1204B_POOL_KRDP OUT
     SOURCE=... SPARKY_BUILD_IMAGE=... BUILD_NAME_PREFIX=... build.sh WORK OUT PREVIOUS_DEBS REPO ARCHIVE EXTRA SIBLINGS PREVIOUS_SIBLINGS
 
+`next-source.sh` decides what is packaged: it makes the source package, and `build.sh` only builds what it is given.
+Whoever makes a generation calls it, in a container with the packaging tools and no network, and its OUT is then `build.sh`'s SOURCE_DIR; nothing else calls it.
+Each `SOURCE:NEXT` entry names one generation whole: the base's `.dsc` and its SHA-256 (another base is refused), the new version, `series` (the patches appended to the base's, in this order; one the base already has is refused), `ours` (the patches listed as the edition's in `debian/sparky-provenance-files`), `control` (`before|after` changes of `debian/control`; `before` must stand there exactly once), `symbols` (`PACKAGE|LINE`), `install` and `items`, the changelog's entries.
+`install`, new with KPipeWire +27, is for a program or file that no package of the base lists: `PACKAGE|LINE` appends the line to that package's `debian/PACKAGE.install`, copied from the base first, and a line already there is refused.
+Its one use is `libkpipewirerecord6|usr/lib/${DEB_HOST_MULTIARCH}/libexec/kpipewire-prepare-card-conversion`, the helper of `r888-0010`; without it the built helper is in no package.
+The script ends in `../../repo/lc-successor.py`, which applies the whole series on the base's source, writes the `.dsc` and the `debian.tar.xz`, and prints every file of `debian/` that changed.
+One run (KPipeWire +27 on the published +20), its first line, its last patch and its last line, cut at the dots:
+
+    $ SOURCE=kpipewire NEXT=27 SOURCE_DATE_EPOCH=... next-source.sh /base /job/kpw
+    /base/kpipewire_6.7.4-1+stereo3d20.dsc: OK
+    ...
+    Now at patch debian/patches/r888-0019-A-stream-stopped-while-its-source-is-not-streaming-keeps-its-last-frames.patch
+    {"source": "kpipewire", "old": "6.7.4-1+stereo3d20", "new": "6.7.4-1+stereo3d27", "mode": "in-place", ..., "changed": ["debian/changelog", "debian/control", "debian/libkpipewire6.symbols", "debian/libkpipewirerecord6.install", ...], ..., "files": ["kpipewire_6.7.4-1+stereo3d27.debian.tar.xz", "kpipewire_6.7.4-1+stereo3d27.dsc"]}
+
 SOURCE_DATE_EPOCH is the last commit touching this folder. KPipeWire is built first: KRdp's build installs its +13 from EXTRA and offers it to the link gate as a sibling, with the published +11 as the previous sibling.
 Continuation 14 (`NEXT=17` for KPipeWire on the staged +16, `NEXT=19` for KRdp on the staged +18):
 
@@ -67,6 +81,18 @@ Continuation 24 (`NEXT=28` for KRdp on the staged +27; KPipeWire +20 stays):
 - KRdp `r1034-0031` (red) and `r1034-0032`: the drain's 4 s excuse the phone once after the last acknowledgement, however many holds follow. Without it a phone that stopped as the search began a drain was noticed 28 s later: every window of the search failed and the next drain held the encoder 0.5 s after the last hold ended (rig row c24-t69-stopdrain6-r28-1, the first build of +28); with it 5.2 s (c24-t69-stopdrain6-tree28b-1).
 
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.
+
+Row 888, continuation 10 (`NEXT=27` for KPipeWire on the published +20, over row 1309's staged +24):
+
+- `r1309-0001` to `-0003`: row 1309's picture item, unchanged from its stage, with its build dependencies and symbols.
+- `r888-0010`: the card's conversion is prepared by a helper process, `kpipewire-prepare-card-conversion` in the multiarch `libexec` folder, not by a thread of the program: NVIDIA's driver compiling on that thread died in `free()` when its program ended meanwhile.
+- `r888-0011`: a small NVENC session that is refused turns off NVENC for its own codec only.
+- `r888-0012`: every end of a stream is told once (the source gone, a stream that cannot be created), and only an end.
+  A stop goes without the frames of an encoder that never gave a packet only after "Encoder produced no output" was told, which takes a full filter queue (50 frames unless the program sets another size); before that the stop waits for them.
+  The patch's own header says less exactly "A stop no longer waits for the frames of an encoder that has never given a packet"; it changes with the next generation.
+- `r888-0013` to `-0017`: commits of KPipeWire's master since 6.7.4, each with its author: 0241fb3b (George G), ed321774, 4a5f0fb9 and 45d7f2f9 (Harald Sitter), f95f7c04 (Andy Weber).
+- `r888-0018`: a stream destroyed after its program's `QCoreApplication` ends too.
+- `r888-0019`: a stream stopped while its source is not streaming keeps its last frames.
 
 Row 1301 (`NEXT=31` for KRdp on row 1299's staged +30):
 

@@ -115,9 +115,33 @@ msgctxt "@info why a Throw cannot be made as chosen; %1 a codec"
 msgid "the device does not take %1"
 msgstr "l’appareil ne prend pas en charge %1"
 
-msgctxt "@info why a Throw cannot be made as chosen; %1 a codec, %2 the encoders looked for"
-msgid "this computer cannot encode %1: %2"
-msgstr "cet ordinateur ne peut pas encoder en %1 : %2"
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "this computer has no AV1 encoder a Throw can use"
+msgstr "cet ordinateur n’a pas d’encodeur AV1 qu’un Throw puisse utiliser"
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "no HEVC encoder was found on this computer"
+msgstr "aucun encodeur HEVC n’a été trouvé sur cet ordinateur"
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "the VP9 encoder on this computer gives no picture for a live screen"
+msgstr "l’encodeur VP9 de cet ordinateur ne donne aucune image pour un écran en direct"
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "no VP8 encoder was found on this computer"
+msgstr "aucun encodeur VP8 n’a été trouvé sur cet ordinateur"
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "no H.264 encoder was found on this computer"
+msgstr "aucun encodeur H.264 n’a été trouvé sur cet ordinateur"
+
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could no longer encode the picture for %1. The Throw to it has ended. Try again."
+msgstr "Cet ordinateur n’a plus pu encoder l’image pour %1. Le Throw vers cet appareil est terminé. Réessayez."
+
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could not start encoding the picture for %1. The Throw to it has ended. Try again."
+msgstr "Cet ordinateur n’a pas pu commencer à encoder l’image pour %1. Le Throw vers cet appareil est terminé. Réessayez."
 
 msgctxt "@info why a Throw cannot be made"
 msgid "this computer cannot encode any codec the device takes"
@@ -394,3 +418,15 @@ msgstr "%1 (lu sur cet appareil, démarré après %2 s)"
 msgctxt "@info how long this device took to start with this sound; %1 seconds"
 msgid "On this device it started %1 s after the Throw began: until then the television shows its own loading screen, and then its picture stays about that far behind this screen."
 msgstr "Sur cet appareil, il a démarré %1 s après le début du Throw : jusque-là, le téléviseur affiche son propre écran de chargement, puis son image reste à peu près autant en retard sur cet écran."
+
+msgctxt "@label what encodes the picture of a running Throw"
+msgid "Encoded by:"
+msgstr "Encodé par :"
+
+msgctxt "@info what encodes the picture; %1 the encoder's own name"
+msgid "The graphics card (%1)"
+msgstr "La carte graphique (%1)"
+
+msgctxt "@info what encodes the picture; %1 the encoder's own name"
+msgid "The processor (%1)"
+msgstr "Le processeur (%1)"

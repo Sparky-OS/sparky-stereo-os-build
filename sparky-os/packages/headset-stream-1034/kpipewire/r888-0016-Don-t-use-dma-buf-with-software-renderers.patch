@@ -1,0 +1,89 @@
+Description: Don't use dma-buf with software renderers
+ Mesa's software rasterizers (llvmpipe/softpipe) leak a stride x height
+ buffer for every eglCreateImage() on a dma-buf-backed EGLImage: the DRI
+ sw_winsys drops the reference before its fd branch can free it
+ (mesa#16335). Screen recording on such systems therefore grows
+ unbounded memory, importing a fresh buffer with every frame.
+ .
+ Software rendering gains nothing from dma-buf in the first place - the
+ pixels are already CPU-side - so with these renderers we keep using the
+ shm path. Detect the software renderer via the EGL_EXT_device_query_name
+ renderer string (queried through EGL_EXT_device_query, same mechanism
+ RenderNodeResolver already uses) and disable dma-buf negotiation when it
+ says llvmpipe/softpipe/swrast. Any query failure keeps today's behavior.
+Author: Andy Weber <kde@0x3d.lu>
+Origin: upstream, https://invent.kde.org/plasma/kpipewire/-/commit/f95f7c04b65bc73055da060ddd1ed17211e5277f
+Forwarded: not-needed
+Applied-Upstream: https://invent.kde.org/plasma/kpipewire/-/commit/f95f7c04b65bc73055da060ddd1ed17211e5277f
+Last-Update: 2026-09-30
+---
+ src/pipewiresourcestream.cpp | 46 ++++++++++++++++++++++++++++++++++++
+ 1 file changed, 46 insertions(+)
+
+diff --git a/src/pipewiresourcestream.cpp b/src/pipewiresourcestream.cpp
+index 994fbfe..35968c1 100644
+--- a/src/pipewiresourcestream.cpp
++++ b/src/pipewiresourcestream.cpp
+@@ -506,6 +506,49 @@ void PipeWireSourceStream::setUsageHint(UsageHint hint)
+     d->usageHint = hint;
+ }
+ 
++#ifndef EGL_RENDERER_EXT
++// EGL_EXT_device_query_name
++#    define EGL_RENDERER_EXT 0x335F
++#endif
++
++// Mesa's software rasterizers leak the backing buffer for every
++// eglCreateImage() on a dma-buf-backed EGLImage: the DRI sw_winsys
++// discards the reference before its fd branch can free it (mesa#16335).
++// Screen recording on such systems then grows unbounded memory while
++// importing every frame. Software rendering gains nothing from dma-buf
++// anyway, so detect the renderer and stay on the shm path.
++static bool rendererIsSoftware(EGLDisplay display)
++{
++    if (!epoxy_has_egl_extension(EGL_NO_DISPLAY, "EGL_EXT_device_query")) {
++        return false;
++    }
++
++    EGLAttrib device = 0;
++    if (!eglQueryDisplayAttribEXT(display, EGL_DEVICE_EXT, &device) || device == 0) {
++        return false;
++    }
++
++    // Mesa flags a pure software EGL device with this extension.
++    if (const char *deviceExtensions =
++            eglQueryDeviceStringEXT(reinterpret_cast<EGLDeviceEXT>(device), EGL_EXTENSIONS)) {
++        if (QString::fromLatin1(deviceExtensions).contains(QStringLiteral("EGL_MESA_device_software"))) {
++            return true;
++        }
++    }
++
++    // For devices backed by a DRM render node, EGL_EXT_device_query_name
++    // reports the name of the Gallium screen driving it, e.g. "llvmpipe".
++    EGLAttrib renderer = 0;
++    if (!eglQueryDeviceAttribEXT(reinterpret_cast<EGLDeviceEXT>(device), EGL_RENDERER_EXT, &renderer) || renderer == 0) {
++        return false;
++    }
++
++    const QString rendererString = QString::fromLatin1(reinterpret_cast<const char *>(renderer));
++    return rendererString.contains(QStringLiteral("llvmpipe"), Qt::CaseInsensitive)
++        || rendererString.contains(QStringLiteral("softpipe"), Qt::CaseInsensitive)
++        || rendererString.contains(QStringLiteral("swrast"), Qt::CaseInsensitive);
++}
++
+ QList<const spa_pod *> PipeWireSourceStream::createFormatsParams(QByteArray &buffer)
+ {
+     const auto pwServerVersion = d->pwCore->serverVersion();
+@@ -526,6 +569,9 @@ QList<const spa_pod *> PipeWireSourceStream::createFormatsParams(QByteArray &buf
+ 
+     if (display == EGL_NO_DISPLAY) {
+         d->m_allowDmaBuf = false;
++    } else if (rendererIsSoftware(display)) {
++        qCDebug(PIPEWIRE_LOGGING) << "Software renderer detected, not using dma-buf";
++        d->m_allowDmaBuf = false;
+     }
+ 
+     d->m_allowDmaBuf = d->m_allowDmaBuf && (pwServerVersion.isNull() || (pwClientVersion >= kDmaBufMinVersion && pwServerVersion >= kDmaBufMinVersion));
+-- 
+2.53.0
+

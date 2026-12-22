@@ -34,6 +34,10 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
     kpipewire:20) version=6.7.4-1+stereo3d20 ;;
     krdp:27) version=6.7.4-1+stereo3d27 ;;
     krdp:28) version=6.7.4-1+stereo3d28 ;;
+    kpipewire:22) version=6.7.4-1+stereo3d22 ;;
+    kpipewire:23) version=6.7.4-1+stereo3d23 ;;
+    kpipewire:25) version=6.7.4-1+stereo3d25 ;;
+    kpipewire:27) version=6.7.4-1+stereo3d27 ;;
     krdp:30) version=6.7.4-1+stereo3d30 ;;
     krdp:29) version=6.7.4-1+stereo3d29 ;;
     krdp:31) version=6.7.4-1+stereo3d31 ;;

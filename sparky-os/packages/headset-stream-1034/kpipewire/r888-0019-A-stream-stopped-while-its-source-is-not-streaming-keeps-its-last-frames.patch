@@ -1,0 +1,41 @@
+Description: A stream stopped while its source is not streaming keeps its last frames
+ deactivate() queued destroy() at once when the compositor's stream was not
+ in its streaming state, whatever the encoder still held. A program that is
+ told of its source's end and stops its recorder in answer, as Spectacle
+ does when the screen it records is turned off, then lost every frame in
+ the encoder's queue: with libx264, which holds back up to its lookahead,
+ a recording of five seconds came out as a file of 299 bytes with no video
+ stream in 2 of 6 runs. The frames on their way are written first, as at
+ every other end; a stream that was never set up is destroyed at once, as
+ before.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-22
+Assisted-by: Claude Opus 5.6
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/pipewireproduce.cpp | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index ebfcebd..35be6ea 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -908,8 +908,12 @@ void PipeWireProduce::deactivate()
+     // If we have not been initialized properly before, ensure we still run any
+     // cleanup code and exit the thread, otherwise we risk applications not closing
+     // properly.
+-    if (!m_streamSetupComplete || streamState != PW_STREAM_STATE_STREAMING) {
++    if (!m_streamSetupComplete) {
+         QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
++    } else if (streamState != PW_STREAM_STATE_STREAMING) {
++        // No change to the paused state will come: the source stands still, or it has gone and the end began in
++        // sourceGone(). The frames the encoder still holds are written first, as at any other end.
++        finishWhenDrained();
+     }
+ }
+ 
+-- 
+2.53.0
+

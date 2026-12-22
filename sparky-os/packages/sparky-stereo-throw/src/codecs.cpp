@@ -13,9 +13,16 @@ namespace Throw
 
 QString Said::english() const
 {
-    QString text = message;
-    for (const auto &arg : args) {
-        text = text.arg(arg);
+    // one pass over the message: an argument (a television's own name) is never read for %1, %2 itself
+    QString text;
+    for (qsizetype i = 0; i < message.size(); ++i) {
+        const int n = message.at(i) == QLatin1Char('%') && i + 1 < message.size() ? message.at(i + 1).digitValue() : -1;
+        if (n >= 1 && n <= args.size()) {
+            text += args.at(n - 1);
+            ++i;
+        } else {
+            text += message.at(i);
+        }
     }
     return text;
 }
@@ -84,21 +91,25 @@ QStringList encodable()
     return found;
 }
 
-QString missing(const QString &codec)
+// each reason a whole sentence of the table, so it is read in the person's language and names no library (it was an
+// English phrase put into a translated sentence: "KPipeWire 6.7.4 has no AV1 encoder"); the Throw's own refusal says what
+// to do ("Choose another codec or mode on its page."), the page offers "Choose Automatically"
+Said missing(const QString &codec)
 {
     if (codec == QLatin1String("av1")) {
-        return QStringLiteral("KPipeWire 6.7.4 has no AV1 encoder");
+        return {QStringLiteral("@info why a Throw cannot be made as chosen"), QStringLiteral("this computer has no AV1 encoder a Throw can use"), {}};
     }
     if (codec == QLatin1String("hevc")) {
-        return QStringLiteral("no HEVC encoder was found (hevc_vaapi, hevc_nvenc or libx265)");
+        return {QStringLiteral("@info why a Throw cannot be made as chosen"), QStringLiteral("no HEVC encoder was found on this computer"), {}};
     }
     if (codec == QLatin1String("vp9")) {
-        return QStringLiteral("KPipeWire 6.7.4's VP9 encoder gives no picture for a live screen");
+        return {QStringLiteral("@info why a Throw cannot be made as chosen"),
+                QStringLiteral("the VP9 encoder on this computer gives no picture for a live screen"), {}};
     }
     if (codec == QLatin1String("vp8")) {
-        return QStringLiteral("no VP8 encoder was found (libvpx)");
+        return {QStringLiteral("@info why a Throw cannot be made as chosen"), QStringLiteral("no VP8 encoder was found on this computer"), {}};
     }
-    return QStringLiteral("no H.264 encoder was found (h264_vaapi, h264_nvenc, libx264 or libopenh264)");
+    return {QStringLiteral("@info why a Throw cannot be made as chosen"), QStringLiteral("no H.264 encoder was found on this computer"), {}};
 }
 
 namespace
@@ -152,9 +163,7 @@ Plan plan(const ModelRow &row, const QString &chosenCodec, const QString &chosen
         }
         if (!here.contains(chosenCodec)) {
             p.info = info(chosenCodec);
-            p.error = {QStringLiteral("@info why a Throw cannot be made as chosen; %1 a codec, %2 the encoders looked for"),
-                       QStringLiteral("this computer cannot encode %1: %2"),
-                       {p.info.label, missing(chosenCodec)}};
+            p.error = missing(chosenCodec);
             return p;
         }
     } else {
@@ -309,6 +318,11 @@ QStringList soundsFor(const QString &format)
     if (format == QLatin1String("ogg")) {
         return {QStringLiteral("flac"), QStringLiteral("opus"), QStringLiteral("vorbis")};
     }
+    if (format == QLatin1String("mpegts")) {
+        // what a DLNA television's MPEG-TS carries (ISO/IEC 13818-1 stream types; UMS's Sony renderer files list AAC, AC-3
+        // and MPEG audio for MPEG-TS): the stereo ones first, the 5.1 ones the person's choice, nothing upmixed
+        return {QStringLiteral("aac"), QStringLiteral("mp3"), QStringLiteral("ac3-5.1"), QStringLiteral("eac3-5.1")};
+    }
     if (format == QLatin1String("mp4")) {
         // no PCM in MP4 here: the receiver's player was not shown to take it
         ids.removeAll(QStringLiteral("pcm24"));
@@ -353,6 +367,11 @@ Said soundWords(const Plan &plan)
         return {QStringLiteral("@info the sound a Throw carries; %1 a sound, %2 kilohertz, %3 channels"),
                 QStringLiteral("%1, %2 kHz, %3 channels (compressed: the WebM stream the device takes carries Opus or Vorbis only)"),
                 {s.label, QString::number(plan.audioRate / 1000), QString::number(plan.audioChannels)}};
+    }
+    if (s.channels > 2 && plan.dlna) {
+        return {QStringLiteral("@info television sound and sample rate"),
+                QStringLiteral("%1, %2 kHz. A stereo source plays on the front speakers."),
+                {s.label, QString::number(plan.audioRate / 1000)}};
     }
     if (s.channels > 2) {
         return {QStringLiteral("@info the sound a Throw carries; %1 a sound, %2 kilohertz"),
