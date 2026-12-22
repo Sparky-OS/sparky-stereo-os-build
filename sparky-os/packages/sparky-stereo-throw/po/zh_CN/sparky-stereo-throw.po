@@ -11,10 +11,6 @@ msgctxt "@info a Throw failed; %1 is the Cast device's name, %2 why the stream c
 msgid "The Throw to %1 could not start its stream: %2"
 msgstr "到 %1 的 Throw 无法启动视频流：%2"
 
-msgctxt "@info a Throw failed; %1 is the Cast device's name, %2 what KWin answered"
-msgid "KWin could not make the network screen for %1: %2"
-msgstr "KWin 无法为 %1 创建网络屏幕：%2"
-
 msgctxt "@info a Throw failed; %1 is the Cast device's name, %2 what the encoder said"
 msgid "The picture for %1 could not be encoded: %2"
 msgstr "无法为 %1 编码画面：%2"
@@ -42,10 +38,6 @@ msgstr "%1 关闭了 Throw。"
 msgctxt "@info a Throw failed; %1 is the Cast device's name, %2 a number of seconds"
 msgid "%1 did not fetch the stream within %2 seconds."
 msgstr "%1 未在 %2 秒内获取视频流。"
-
-msgctxt "@info a Throw cannot start; %1 is the Cast device's name"
-msgid "%1 is a speaker or a group: it has no screen to throw to."
-msgstr "%1 是扬声器或分组：没有可供 Throw 的屏幕。"
 
 msgctxt "@info:status a Throw ended; %1 is the Cast device's name"
 msgid "The Throw to %1 has ended."
@@ -277,6 +269,18 @@ msgstr ""
 
 msgctxt "@info a Throw cannot start; %1 the television's name"
 msgid "%1 answered in a compressed form this computer did not ask for and does not read, so the formats it plays are not known."
+msgstr ""
+
+msgctxt "@info a Throw cannot start; %1 the television's name"
+msgid "The Throw to %1 cannot start: no H.264 encoder was found on this computer, and a television is sent H.264 only. Install system updates and try again. If the problem continues, report it to Sparky Stereo OS."
+msgstr ""
+
+msgctxt "@info a Throw ended; %1 the Cast device's name, %2 seconds, %3 a sound"
+msgid "%1 did not start playing within %2 seconds and did not say what its player was doing. The Throw has ended. It carried %3 sound; the next Throw to it takes another one, or choose one on its page."
+msgstr ""
+
+msgctxt "@title a television shows it as the name of what it plays; %1 is this computer's name"
+msgid "Desktop of %1"
 msgstr ""
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 what went wrong"
@@ -547,10 +551,6 @@ msgctxt "@info a Throw ended; %1 the television's name, %2 seconds"
 msgid "%1 did not start playing within %2 seconds. The Throw has ended. Check the television and try again."
 msgstr ""
 
-msgctxt "@item what a Cast device said of its player when it gave no state; stands in the place of its state's name, 'it said nothing'"
-msgid "nothing"
-msgstr ""
-
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "the device's address is not known"
 msgstr ""
@@ -687,10 +687,6 @@ msgctxt "@info a Cast device's model and what the model name tells; %1 model, %2
 msgid "%1 — %2"
 msgstr "%1 — %2"
 
-msgctxt "@info a Cast device whose model is not in the table; %1 its model"
-msgid "%1 — not in the device table: the first Chromecast's limits are used"
-msgstr "%1 — 不在设备表中：使用第一代 Chromecast 的上限"
-
 msgctxt "@info:status a Throw is being set up"
 msgid "Starting…"
 msgstr "正在启动…"
@@ -710,14 +706,6 @@ msgstr "停止 Throw"
 msgctxt "@action:button open this device's page"
 msgid "Details"
 msgstr "详细信息"
-
-msgctxt "@info no Cast device announced itself"
-msgid "No Cast device found on this network."
-msgstr "此网络上没有找到 Cast 设备。"
-
-msgctxt "@info"
-msgid "A Chromecast, a Google TV or a TV with Google Cast built in appears here by itself when it is switched on and on the same network as this computer."
-msgstr "Chromecast、Google TV 或内置 Google Cast 的电视在开机并与这台电脑处于同一网络时，会自动出现在这里。"
 
 msgctxt "@title:group what the device says about itself"
 msgid "This device"

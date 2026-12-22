@@ -1,3 +1,23 @@
+sparky-stereo-throw (0.4.9) unstable; urgency=medium
+
+  * The check of the sources knows every form of a translation call and stops
+    at one it does not know, at plain words outside such a call and at a
+    sentence of the table that nothing shows; what it cannot see is a list in
+    its header. One planted text per form is kept as a test.
+  * The translated keys of the notification file, the desktop file and the
+    settings page come from the table and are counted with it. The
+    notifications' and the page's descriptions, whose translations still
+    named Google Cast devices alone, are in English until new ones come.
+  * A translation equal to its English is owed unless the table says why it is
+    the same; a placeholder the English does not have stops the build; Polish
+    has its three forms of a number.
+  * Say in a whole sentence that no H.264 encoder was found for a television
+    and what to do, and that a Cast device gave no state when it did not
+    start playing. The title a television shows can be translated.
+  * Drop five sentences that nothing shows any more.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 16:51:27 +0000
+
 sparky-stereo-throw (0.4.8) unstable; urgency=medium
 
   * Every sentence the code shows is in the table of sentences: 124 more,

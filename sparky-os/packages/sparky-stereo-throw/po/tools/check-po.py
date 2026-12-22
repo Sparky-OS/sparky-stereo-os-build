@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Reads the table of sentences. A fault is a translation that drops or adds a %N or translates "Throw" away; a sentence with no
-translation yet is owed: counted and said, never a fault. The last line is for whoever holds or takes the package:
+"""Reads the table of sentences and of the files' keys. A fault is a translation that drops, adds or changes a %N (%10 is not
+%1), translates "Throw" away or lacks a plural form of its language; an entry of SAME that names nothing is one too. %1 and %2
+in another order are none: a language may need it. A sentence with no translation yet, or one that is its English and is not
+named in SAME, is owed: counted and said, never a fault. The last line is for whoever holds or takes the package:
 "LANGUAGES: complete" or "LANGUAGES: N sentences owed in M languages".
+"complete" says nothing about what the table does not hold: the list in the header of check-sources.py (the words of
+devices.json, other libraries' and the television's own texts, codes, the unit's and the package's descriptions, the manual).
 Usage: check-po.py [--owed FILE] [STRINGS_FILE]
 --owed FILE writes the owed sentences as JSON, each with its languages. Exit status: the number of faults (at most 100)."""
 import argparse
@@ -21,28 +25,48 @@ spec = importlib.util.spec_from_file_location("strings", o.table)
 strings = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(strings)
 
-faults, sentences = 0, set()
+ONE_FORM = ("ja", "ko", "zh_CN", "zh_TW")
+faults, sentences, same = 0, set(), set()
 owed = []
-for ctx, msgid, tr in strings.DAEMON + strings.PAGE:
+for ctx, msgid, tr in strings.DAEMON + strings.PAGE + [(f"{c} ({place})", text, tr) for place, c, text, tr in strings.FILES]:
     if (ctx, msgid) in sentences:
         continue  # the first entry is the one make-po.py writes
     sentences.add((ctx, msgid))
-    want = sorted(re.findall(r"%\d", msgid))
-    missing = [lang for lang in strings.LANGS if not tr.get(lang)]
+    english = msgid if isinstance(msgid, tuple) else (msgid,)
+    want = sorted(re.findall(r"%\d+", english[-1]))
+    missing = []
+    for lang in strings.LANGS:
+        if not tr.get(lang):
+            missing.append(lang)
+        elif tr[lang] == msgid:
+            if lang in strings.SAME.get(msgid, ((), ""))[0]:
+                same.add((msgid, lang))
+            else:
+                missing.append(lang)
     if missing:
         owed.append({"context": ctx, "sentence": msgid, "languages": missing})
     for lang in strings.LANGS:
         text = tr.get(lang)
         if not text:
             continue
-        found, problem = sorted(re.findall(r"%\d", text)), None
-        if found != want:
-            problem = f"placeholders {found} != {want}"
-        elif "Throw" in msgid and "Throw" not in text:
-            problem = "the name Throw is not kept"
+        forms, problem = text if isinstance(msgid, tuple) else [text], None
+        if isinstance(msgid, tuple) and (isinstance(text, str) or len(text) != (1 if lang in ONE_FORM else 3 if lang == "pl" else 2)):
+            problem = "not the number of plural forms this language has"
+        for form in [] if problem else forms:
+            found = sorted(re.findall(r"%\d+", form))
+            # the form for one thing may leave its number out ("one second")
+            if found != want and not (len(forms) > 1 and form is forms[0] and found == sorted(re.findall(r"%\d+", english[0]))):
+                problem = f"placeholders {found} != {want}"
+            elif "Throw" in english[0] and "Throw" not in form:
+                problem = "the name Throw is not kept"
         if problem:
             faults += 1
-            print(f"FAIL {lang}: {problem}: {msgid[:60]}")
+            print(f"FAIL {lang}: {problem}: {english[0][:60]}")
+for text, (langs, reason) in strings.SAME.items():
+    for lang in langs:
+        if (text, lang) not in same or not reason:
+            faults += 1
+            print(f"FAIL {lang}: SAME names what no translation is, or gives no reason: {text}")
 print(f"RESULT: {'PASS' if not faults else 'FAIL'} ({len(sentences)} sentences, {faults} faults)")
 said = f"{len(owed)} sentences owed in {len({lang for e in owed for lang in e['languages']})} languages" if owed else "complete"
 if o.owed:

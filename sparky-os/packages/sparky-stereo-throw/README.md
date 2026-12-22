@@ -36,14 +36,19 @@ KDE's Online Accounts Google account does not give it yet (row 81's study; skill
 
 `po/tools/strings.py` is the one source of every sentence: its context, the English and the nine translations.
 - **A sentence enters the table when it enters the code**, in English with `{}` for its translations; then `po/tools/make-po.py` writes the catalogues, which are never edited by hand.
-- **The build holds this** (`debian/rules`): `check-sources.py` stops it at a sentence the code shows and the table lacks, named with its file and line, `check-po.py` at a lost `%N` or "Throw" translated away, `make-po.py --check` at a catalogue that is not the table's.
+- **The build holds this** (`debian/rules`). `check-sources.py` stops it at a sentence the code shows and the table lacks, at a translation call it cannot read or does not know, at plain words outside such a call, and at a sentence of the table that nothing shows; each is named with its file and line.
+  `check-po.py` stops it at a lost or changed `%N`, "Throw" translated away and a wrong number of plural forms; `make-po.py --check` at a catalogue, or a translated key of the three files below, that is not the table's.
+  What the check of the sources does not see is a list in its header.
+- **A literal that is no sentence** (a protocol's word, a state a script reads) gets a line in `po/tools/not-sentences.txt`: the literal, its file, the reason.
 - **Translations still owed do not stop the build.** Its last line says them, "LANGUAGES: N sentences owed in M languages" or "LANGUAGES: complete", and `sparky-stereo-throw_VERSION.languages.json` beside the packages names them; the `.buildinfo` and the `.changes` list that file.
-- **Outside the table:** the notifications' names (`data/sparkystereothrow.notifyrc`), the desktop file and the page's description and keywords (`kcm/kcm_sparkystereo_throw.json`).
+- **Three files carry translated keys of their own:** the notifications' names (`data/sparkystereothrow.notifyrc`), the desktop file and the page's name, description and keywords (`kcm/kcm_sparkystereo_throw.json`). Their texts are in the table too (`FILES`), and `make-po.py` writes the keys.
+- **A translation equal to its English counts as owed**, unless `SAME` in the table names the sentence, the languages and the reason (a name, a codec).
 
 ## Proofs
 
 - `tests/castmessage-check.py`: the hand-written CastMessage against pychromecast's generated module, both ways, and chunked messages written from openscreen's `cast_channel.proto` (run by `dh_auto_test`).
 - `tests/words-check.sh`: every sentence the code shows is in the table, the table has no fault, the catalogues are what the table gives, and each check fails on a copy made bad; translations still owed are said, never a fault.
+  Its last step, `tests/words-forms.py`, plants each form a text can have in the code, one at a time, and expects the stop that names it; a new form gets its line there first.
 - `tests/loopback/`: a whole session in a container with no network: Avahi on a dummy interface announcing software Cast devices (`tests/fake-cast-device.py`), a headless Stereo KWin +stereo3d66, the daemon.
   Its rows: discovery, the stream as the device fetched it (ffprobe), the pair on the thrown screen, the failures, the unknown model, the read side and the volume, and the page in System Settings.
   Part D's rows: a software device whose player is Chromium in a media element, the picture that keeps coming, the sound by the table and by choice, a device that says PLAYING once and then buffers, the words in another language, and a client of KPipeWire that did not ask for a constant rate (Spectacle, where the rig image has it); `THROW_ROWS=cost` runs the still screen's cost alone.

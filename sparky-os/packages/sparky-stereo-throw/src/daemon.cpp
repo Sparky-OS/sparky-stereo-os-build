@@ -138,7 +138,14 @@ Plan dlnaPlan(const Device &device, const QString &chosenCodec, const QString &c
     made.info.mime = r.mime;
     made.notSaid = plan.notSaid;
     if (!made.error.isEmpty()) {
-        // H.264 this computer cannot encode: said, never replaced
+        // H.264 this computer cannot encode: said, never replaced. The reason alone names no television and nothing to do,
+        // and a television has no other codec to choose
+        if (made.error.message == Codecs::missing(QStringLiteral("h264")).message) {
+            made.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name"),
+                          QStringLiteral("The Throw to %1 cannot start: no H.264 encoder was found on this computer, and a television is sent H.264 "
+                                         "only. Install system updates and try again. If the problem continues, report it to Sparky Stereo OS."),
+                          {device.name}};
+        }
         return made;
     }
     const bool soundNotSaid = r.sounds.isEmpty() && r.otherSounds.isEmpty();

@@ -210,18 +210,26 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
         const QString player = m_media.value(QStringLiteral("playerState")).toString();
         const QString reason = m_media.value(QStringLiteral("idleReason")).toString();
         const QString words = reason.isEmpty() ? player : player + QLatin1Char(' ') + reason;
-        const QString said = player.isEmpty() ? i18nc("@item what a Cast device said of its player when it gave no state; stands in the place of its state's name, 'it said nothing'", "nothing") : words;
         const QString at = QString::number(m_media.value(QStringLiteral("currentTime")).toDouble(), 'f', 1);
         const QString sound = Codecs::sound(m_plan.info.audioCodec).label;
+        const QString seconds = QString::number(PlayTimeoutMs / 1000);
         Q_EMIT soundNotStarted(m_plan.info.audioCodec);
+        if (player.isEmpty()) {
+            // it gave no state: a sentence of its own, no word put in the place of a state's name
+            const auto message = QStringLiteral("%1 did not start playing within %2 seconds and did not say what its player was doing. The Throw has ended. "
+                                                "It carried %3 sound; the next Throw to it takes another one, or choose one on its page.");
+            fail(QStringLiteral("@info a Throw ended; %1 the Cast device's name, %2 seconds, %3 a sound"), message, {m_device.name, seconds, sound},
+                 message.arg(m_device.name, seconds, sound));
+            return;
+        }
         fail(QStringLiteral("@info a Throw ended; %1 the Cast device's name, %2 seconds, %3 the device's player state, %4 its time in seconds, "
                             "%5 a sound"),
              QStringLiteral("%1 did not start playing within %2 seconds (it said %3, at %4 s). The Throw has ended. It carried %5 sound; the next "
                             "Throw to it takes another one, or choose one on its page."),
-             {m_device.name, QString::number(PlayTimeoutMs / 1000), said, at, sound},
+             {m_device.name, seconds, words, at, sound},
              QStringLiteral("%1 did not start playing within %2 seconds (it said %3, at %4 s). The Throw has ended. It carried %5 sound; the next "
                             "Throw to it takes another one, or choose one on its page.")
-                 .arg(m_device.name, QString::number(PlayTimeoutMs / 1000), player.isEmpty() ? QStringLiteral("nothing") : words, at, sound));
+                 .arg(m_device.name, seconds, words, at, sound));
     });
     m_transportPoll.setInterval(2000);
     connect(&m_transportPoll, &QTimer::timeout, this, &ThrowSession::dlnaPoll);
@@ -430,7 +438,7 @@ QString ThrowSession::didl() const
 {
     // DIDL-Lite (ContentDirectory:1 metadata, AVTransport:1 2.4.1 CurrentURIMetaData): one video item, its res with the same
     // protocolInfo as the HTTP answer
-    const QString title = QStringLiteral("Desktop of %1").arg(QHostInfo::localHostName());
+    const QString title = i18nc("@title a television shows it as the name of what it plays; %1 is this computer's name", "Desktop of %1", QHostInfo::localHostName());
     const QString protocolInfo = QStringLiteral("http-get:*:%1:%2").arg(m_plan.info.mime, QString::fromLatin1(Streamer::dlnaFeatures()));
     return QStringLiteral("<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" "
                           "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\">"
