@@ -186,9 +186,9 @@ void NetworkScreen::request(const QString &name, const QString &description, con
         // The default socket was tried too. A daemon started without a
         // display address cannot acquire a new environment on a retry.
         if (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_SOCKET")) {
-            Q_EMIT failed(i18nc("@info", "Throw could not connect to a Wayland display. Sign in to Plasma (Wayland) and try again."));
+            Q_EMIT failed(i18nc("@info whole sentences after 'The Throw to (a device) could not start.'", "Throw could not connect to a Wayland display. Sign in to Plasma (Wayland) and try again."));
         } else {
-            Q_EMIT failed(i18nc("@info", "Throw could not connect to the desktop. Try again."));
+            Q_EMIT failed(i18nc("@info whole sentences after 'The Throw to (a device) could not start.'", "Throw could not connect to the desktop. Try again."));
         }
         return;
     }
@@ -196,7 +196,7 @@ void NetworkScreen::request(const QString &name, const QString &description, con
     auto submit = [this, connection, name, description, size, refreshMilliHz] {
         if (!connection->m_screencast) {
             m_wait.stop();
-            Q_EMIT failed(i18nc("@info", "The desktop does not allow Throw to create a network screen. Check for system updates."));
+            Q_EMIT failed(i18nc("@info whole sentences after 'The Throw to (a device) could not start.'", "The desktop does not allow Throw to create a network screen. Check for system updates."));
             return;
         }
         // scale 1, no millimetres, not a headset (no split eyes), the pointer drawn into the stream
@@ -237,7 +237,7 @@ void NetworkScreen::onFailed(const QString &error)
     m_wait.stop();
     qCWarning(THROW) << "KWin refused the network screen:" << error;
     close();
-    Q_EMIT failed(i18nc("@info", "The desktop refused the network screen."));
+    Q_EMIT failed(i18nc("@info whole sentences after 'The Throw to (a device) could not start.'", "The desktop refused the network screen."));
 }
 
 void NetworkScreen::onClosed()

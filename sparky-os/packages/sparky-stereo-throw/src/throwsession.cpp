@@ -209,7 +209,8 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
         // what the device said, then the Throw is ended; the sound it carried is recorded as not started on this device
         const QString player = m_media.value(QStringLiteral("playerState")).toString();
         const QString reason = m_media.value(QStringLiteral("idleReason")).toString();
-        const QString said = player.isEmpty() ? QStringLiteral("nothing") : (reason.isEmpty() ? player : player + QLatin1Char(' ') + reason);
+        const QString words = reason.isEmpty() ? player : player + QLatin1Char(' ') + reason;
+        const QString said = player.isEmpty() ? i18nc("@item what a Cast device said of its player when it gave no state; stands in the place of its state's name, 'it said nothing'", "nothing") : words;
         const QString at = QString::number(m_media.value(QStringLiteral("currentTime")).toDouble(), 'f', 1);
         const QString sound = Codecs::sound(m_plan.info.audioCodec).label;
         Q_EMIT soundNotStarted(m_plan.info.audioCodec);
@@ -220,7 +221,7 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
              {m_device.name, QString::number(PlayTimeoutMs / 1000), said, at, sound},
              QStringLiteral("%1 did not start playing within %2 seconds (it said %3, at %4 s). The Throw has ended. It carried %5 sound; the next "
                             "Throw to it takes another one, or choose one on its page.")
-                 .arg(m_device.name, QString::number(PlayTimeoutMs / 1000), said, at, sound));
+                 .arg(m_device.name, QString::number(PlayTimeoutMs / 1000), player.isEmpty() ? QStringLiteral("nothing") : words, at, sound));
     });
     m_transportPoll.setInterval(2000);
     connect(&m_transportPoll, &QTimer::timeout, this, &ThrowSession::dlnaPoll);
@@ -310,7 +311,7 @@ void ThrowSession::startStream(quint64 serial, quint32 node)
     // the sink is named as the design names the sound output: "Throw: <device>" (Daniel, 2026-10-14)
     const QString description = i18nc("@item the sound output of a Throw; %1 is the Cast device's name", "Throw: %1", m_device.name);
     if (m_device.address.isNull() || !m_streamer.start(m_plan, serial, node, m_device.address, sinkName(), description)) {
-        const QString why = m_device.address.isNull() ? i18nc("@info", "the device's address is not known") : m_streamer.error();
+        const QString why = m_device.address.isNull() ? i18nc("@info after a colon: why the stream to a device stopped or could not start", "the device's address is not known") : m_streamer.error();
         fail(QStringLiteral("@info a Throw failed; %1 is the Cast device's name, %2 why the stream could not start"),
              QStringLiteral("The Throw to %1 could not start its stream: %2"), {m_device.name, why},
              QStringLiteral("The Throw to %1 could not start its stream: %2").arg(m_device.name, why));
@@ -386,10 +387,10 @@ bool ThrowSession::checkMark(const PipeWireBaseEncodedStream::FramePacking &pack
     // Throw to the same set the format it kept, so Display Settings has no moment to set it to 2D once the Throw is
     // refused (kscreen-doctor, Display Settings' backend, then lists no network screen)
     const QString encoder = m_plan.info.label;
-    const QString message = QStringLiteral("This computer’s %1 encoder cannot write the 3D mark for %3, the format saved for %2. "
+    const QString message = QStringLiteral("This computer’s %1 encoder cannot write the 3D mark for the format saved for %2: %3. "
                                            "Both eyes would appear in one 2D picture. The Throw has not started.");
-    fail(QStringLiteral("@info a Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format"), message,
-         {encoder, m_device.name, OutputFormat::words(packing)}, QString(message).arg(encoder, m_device.name, OutputFormat::words(packing)));
+    fail(QStringLiteral("@info a Throw cannot carry the 3D mark; %1 a codec's short name, %2 the television's name, %3 the 3D format"), message,
+         {encoder, m_device.name, OutputFormat::said(packing)}, QString(message).arg(encoder, m_device.name, OutputFormat::words(packing)));
     return false;
 }
 
@@ -401,12 +402,12 @@ void ThrowSession::warnUnmarked(const PipeWireBaseEncodedStream::FramePacking &p
     // (row 888, continuation 4, settled 6; no switch of this program's own).
     const QString encoder = m_plan.info.label;
     const QString format = OutputFormat::words(packing);
-    const QString context = QStringLiteral("@info a running Throw cannot carry the 3D mark; %1 an encoder's name, %2 the television's name, %3 the 3D format");
-    const QString message = QStringLiteral("This computer’s %1 encoder cannot write the 3D mark of %3 for %2. Both eyes appear in one 2D picture. "
+    const QString context = QStringLiteral("@info a running Throw cannot carry the 3D mark; %1 a codec's short name, %2 the television's name, %3 the 3D format");
+    const QString message = QStringLiteral("This computer’s %1 encoder cannot write the 3D mark for the format of the screen for %2: %3. Both eyes appear in one 2D picture. "
                                            "Open Display Settings now and set this screen to 2D before stopping. Otherwise the next Throw to %2 cannot start.");
     const QString english = QString(message).arg(encoder, m_device.name, format);
     qCWarning(THROW).noquote() << "warning:" << english;
-    m_warning = Tell::words(context, message, {encoder, m_device.name, format});
+    m_warning = Tell::words(context, message, {encoder, m_device.name, OutputFormat::said(packing)});
     m_said = m_warning;
     Tell::event(QStringLiteral("throwWarning"), m_warning);
     Q_EMIT stateChanged(m_state, m_detail);
@@ -472,7 +473,7 @@ void ThrowSession::failCall(const QString &action, const Upnp::Answer &a, const 
              QStringLiteral("%1 could not be reached: %2").arg(m_device.name, a.error));
         return;
     case F::NoAnswer:
-        fail(QStringLiteral("@info a Throw failed; %1 television, %2 seconds"),
+        fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 a number of seconds"),
              QStringLiteral("%1 did not answer within %2 seconds. Check the television and try again."), {m_device.name, QString::number(Upnp::TotalTimeMs / 1000)},
              QStringLiteral("%1 did not answer within %2 seconds. Check the television and try again.").arg(m_device.name, QString::number(Upnp::TotalTimeMs / 1000)));
         return;
@@ -486,8 +487,8 @@ void ThrowSession::failCall(const QString &action, const Upnp::Answer &a, const 
         // own name stays in the log
         qCWarning(THROW) << "the" << action << "request to" << m_device.name << "was not sent:" << a.error;
         fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 why the request was not sent"),
-             QStringLiteral("This computer did not send its request to %1, because %2. The Throw to it has ended."), {m_device.name, a.error},
-             QStringLiteral("This computer did not send its request to %1, because %2. The Throw to it has ended.").arg(m_device.name, a.error));
+             QStringLiteral("This computer did not send its request to %1: %2. The Throw to it has ended."), {m_device.name, a.error},
+             QStringLiteral("This computer did not send its request to %1: %2. The Throw to it has ended.").arg(m_device.name, a.error));
         return;
     case F::Compressed:
         fail(QStringLiteral("@info a Throw failed; %1 the television's name"),
@@ -501,8 +502,8 @@ void ThrowSession::failCall(const QString &action, const Upnp::Answer &a, const 
     case F::None:
         break;
     }
-    const auto message = QStringLiteral("This computer could not use the reply from %1 because %2.");
-    fail(QStringLiteral("@info a Throw failed; %1 television, %2 reason"), message, {m_device.name, a.error},
+    const auto message = QStringLiteral("This computer could not use the reply from %1: %2.");
+    fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 why its reply is of no use"), message, {m_device.name, a.error},
          message.arg(m_device.name, a.error));
 }
 

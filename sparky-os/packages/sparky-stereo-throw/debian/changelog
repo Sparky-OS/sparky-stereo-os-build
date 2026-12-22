@@ -1,3 +1,24 @@
+sparky-stereo-throw (0.4.8) unstable; urgency=medium
+
+  * Every sentence the code shows is in the table of sentences: 124 more,
+    in English until their nine translations come. The translations of
+    0.4.7 are in the table too, and the catalogues are written from it.
+  * The build stops at a sentence the table lacks, at a lost placeholder and
+    at a catalogue that is not the table's; it says how many translations are
+    owed in one line and names them in a file beside the packages.
+  * Name the 3D format of a screen in one phrase, and give the cause of a
+    failure after a colon, so that every language can say it: five sentences
+    about a television are built that way now, and four causes name the
+    television instead of "it" or "the set".
+  * Answers of the service, the command's wait and the causes of a missing
+    sound output can be translated; "throw --wait" says a failure in the
+    person's language, as the page does.
+  * Every failure of a Throw that is kept has its entry in the journal's
+    catalogue; those about a television had none.
+  * The notifications' description names televisions too.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 14:39:56 +0000
+
 sparky-stereo-throw (0.4.7) unstable; urgency=medium
 
   * Say in nine languages why a chosen kind of video cannot be used: no

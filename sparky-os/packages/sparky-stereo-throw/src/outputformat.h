@@ -85,7 +85,8 @@ public:
     {
         return m_swapEyes;
     }
-    static QString words(const FramePacking &packing); // for sentences and the log: "side by side, left eye first"
+    static QString words(const FramePacking &packing); // for the log, in English: "side by side, left eye first"
+    static QString said(const FramePacking &packing); // the same for a person, one phrase per format in their language
     QString words() const
     {
         return words(m_packing);

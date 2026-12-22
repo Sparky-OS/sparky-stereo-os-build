@@ -1,6 +1,6 @@
-# sparky-stereo-throw: Throw the desktop to Google Cast devices (queue row 81)
+# sparky-stereo-throw: Throw the desktop to televisions and Google Cast devices (queue rows 81 and 888)
 
-A Chromecast, a Google TV or a TV with Google Cast built in becomes one more screen of Stereo KWin.
+A Chromecast, a Google TV, a TV with Google Cast built in or a television that plays from the network (DLNA) becomes one more screen of Stereo KWin.
 The person throws the desktop to it from the Throw page in System Settings or with `sparky-stereo-throw throw <id>`.
 
 ## What a Throw does
@@ -32,10 +32,18 @@ Without the person's Google account: what it says about itself (`/setup/eureka_i
 Everything else the Google Home app changes (name, time zone and language, Wi-Fi, restart and reset, ambient screen, guest mode, speaker groups) needs the device's local key (`cast-local-authorization-token`), which only the Home app's own sign-in obtains.
 KDE's Online Accounts Google account does not give it yet (row 81's study; skill `stereo-serving`, the Throw reference).
 
+## The words
+
+`po/tools/strings.py` is the one source of every sentence: its context, the English and the nine translations.
+- **A sentence enters the table when it enters the code**, in English with `{}` for its translations; then `po/tools/make-po.py` writes the catalogues, which are never edited by hand.
+- **The build holds this** (`debian/rules`): `check-sources.py` stops it at a sentence the code shows and the table lacks, named with its file and line, `check-po.py` at a lost `%N` or "Throw" translated away, `make-po.py --check` at a catalogue that is not the table's.
+- **Translations still owed do not stop the build.** Its last line says them, "LANGUAGES: N sentences owed in M languages" or "LANGUAGES: complete", and `sparky-stereo-throw_VERSION.languages.json` beside the packages names them; the `.buildinfo` and the `.changes` list that file.
+- **Outside the table:** the notifications' names (`data/sparkystereothrow.notifyrc`), the desktop file and the page's description and keywords (`kcm/kcm_sparkystereo_throw.json`).
+
 ## Proofs
 
 - `tests/castmessage-check.py`: the hand-written CastMessage against pychromecast's generated module, both ways, and chunked messages written from openscreen's `cast_channel.proto` (run by `dh_auto_test`).
-- `tests/words-check.sh`: every sentence in nine languages by the names rule and in the translation table, and both checks failing a known bad copy.
+- `tests/words-check.sh`: every sentence the code shows is in the table, the table has no fault, the catalogues are what the table gives, and each check fails on a copy made bad; translations still owed are said, never a fault.
 - `tests/loopback/`: a whole session in a container with no network: Avahi on a dummy interface announcing software Cast devices (`tests/fake-cast-device.py`), a headless Stereo KWin +stereo3d66, the daemon.
   Its rows: discovery, the stream as the device fetched it (ffprobe), the pair on the thrown screen, the failures, the unknown model, the read side and the volume, and the page in System Settings.
   Part D's rows: a software device whose player is Chromium in a media element, the picture that keeps coming, the sound by the table and by choice, a device that says PLAYING once and then buffers, the words in another language, and a client of KPipeWire that did not ask for a constant rate (Spectacle, where the rig image has it); `THROW_ROWS=cost` runs the still screen's cost alone.
