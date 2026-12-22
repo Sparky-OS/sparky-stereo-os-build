@@ -1,13 +1,13 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/20
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, rows 1316 and 1318 (row 1311's continuations 4 to 7): builds, through Lean Code with the link and start
+# Sparky Stereo OS, rows 1316 and 1318 (row 1311's continuations 4 to 8): builds, through Lean Code with the link and start
 # gate (../depth-source/build.sh), in a flat repository:
-#   1. layer: stereo-layer 1.26.4-1+lc1 from the fork clone (transparency over black and over white; an unmarked picture judged as it is
+#   1. layer: stereo-layer 1.26.5-1+lc1 from the fork clone (transparency over black and over white; an unmarked picture judged as it is
 #      shown, after its own orientation, on every route; the halves of a picture not decoded whole asked on a scaled decode
 #      for a thumbnail, and load() saying why it gives no picture; marks read from every segment or chunk before the picture
 #      data; Picture::unmarkedInPairShape(); the per-file menu's swap and save per file, the save
-#      answering when it is chosen; a save that must show the same eyes; a kept swap that does not say what a file is),
+#      answering when it is chosen, in one message for each act, and never replacing a read-only file; a save that must show the same eyes; a kept swap that does not say what a file is),
 #      row 747's layer step
 #   2. kio-extras: kio-extras 4:26.08.3-1+stereo3d9+lc1 (next-source-kio-extras.sh from +stereo3d6+lc1, row 1311's stage): a
 #      folder's preview takes a file's cached thumbnail only when it is current, and the image and JPEG thumbnailers'
@@ -15,11 +15,12 @@
 #   3. dolphin: dolphin 4:26.08.0-1+stereo3d13+lc1 (next-source-dolphin.sh from the published +stereo3d10+lc1): "3D Input
 #      Format" on every unmarked picture shown in the shape of a pair, decided when the menu is about to be shown, and the
 #      menu told which files are shown as pairs, built against step 1's layer
-#   4. kphotoalbum: kphotoalbum 6.2.0-1+stereo3d5+lc1 (next-source-kphotoalbum.sh from the published +stereo3d4+lc1): its
+#   4. kphotoalbum: kphotoalbum 6.2.0-1+stereo3d6+lc1 (next-source-kphotoalbum.sh from the published +stereo3d4+lc1): its
 #      viewer turns only by what the layer did not already turn, built against step 1's layer, which Breaks an older one
 # 1.26.1, +stereo3d7 and +stereo3d11 (continuation 4), 1.26.2, +stereo3d8 and +stereo3d12 (continuation 5) were built and
-# never accepted; their versions are not used again, nor is 1.26.3's (continuation 6). kio-extras +stereo3d9, dolphin
-# +stereo3d13 and kphotoalbum +stereo3d5 were built against 1.26.3 and are not rebuilt for 1.26.4, which changes no symbol.
+# never accepted; their versions are not used again, nor are 1.26.3's and kphotoalbum +stereo3d5's (continuation 6) and
+# 1.26.4's (continuation 7). kio-extras +stereo3d9 and dolphin +stereo3d13 were built against 1.26.3 and are not rebuilt for
+# 1.26.5, which changes no symbol.
 # The bases are the newest generations anywhere: stereo-layer 1.26.0-1+lc1 and kio-extras +stereo3d6+lc1 in row 1311's
 # stage (GIVEN_STAGE, accepted, not published), dolphin +stereo3d10+lc1 and kphotoalbum +stereo3d4+lc1 in PUBLISHED_TREE; the link gate compares each with
 # that generation's build.

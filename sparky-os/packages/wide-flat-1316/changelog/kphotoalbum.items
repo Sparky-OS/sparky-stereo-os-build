@@ -1,9 +1,13 @@
 The 3D viewer turns a photograph only by what the stereo layer did not
 already turn: since stereo-layer 1.26.3 the layer hands an unmarked
-picture over turned by its file's EXIF orientation, as it is shown, and
-the viewer turned it again by the database's angle, which holds the same
+picture over turned by its file's own orientation, as it is shown, and
+the viewer turned it again by the database's angle, which holds the EXIF
 orientation, so a turned 3D pair lay on its side and a turned photograph
 shown as one eye was turned twice (queue rows 1316 and 1318). A
-photograph the person rotated in KPhotoAlbum keeps that rotation. Built
-against stereo-layer 1.26.3, whose libstereo-layer1 Breaks a kphotoalbum
-older than this one.
+photograph the person rotated in KPhotoAlbum keeps that rotation, and a
+pair turned upside down has its eyes exchanged. A JPEG XL or HEIF turned
+by its format alone, which the database's angle does not hold, is shown
+upright in the 3D viewer; the thumbnails and the flat view, KPhotoAlbum's
+own loading, still show it as it is stored. +stereo3d5 was built and
+never published. Built against stereo-layer 1.26.5, whose
+libstereo-layer1 Breaks a kphotoalbum older than this one.
