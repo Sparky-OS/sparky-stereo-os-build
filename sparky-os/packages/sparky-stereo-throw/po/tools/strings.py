@@ -355,6 +355,10 @@ DAEMON += [
     ("@info why a Throw cannot be made as chosen", "the VP9 encoder on this computer gives no picture for a live screen", {}),
     ("@info why a Throw cannot be made as chosen", "no VP8 encoder was found on this computer", {}),
     ("@info why a Throw cannot be made as chosen", "no H.264 encoder was found on this computer", {}),
+    ("@info a Throw failed; %1 is the device's name",
+     "This computer could no longer encode the picture for %1. The Throw to it has ended. Try again.", {}),
+    ("@info a Throw failed; %1 is the device's name",
+     "This computer could not start encoding the picture for %1. The Throw to it has ended. Try again.", {}),
     ("@info why a Throw cannot be made", "this computer cannot encode any codec the device takes",
      _t("este computador não consegue codificar nenhum codec que o dispositivo aceita", "este equipo no puede codificar ningún códec que admita el dispositivo",
         "cet ordinateur ne peut encoder aucun codec que l’appareil prend en charge", "dieser Rechner kann keinen Codec kodieren, den das Gerät annimmt",
@@ -544,4 +548,11 @@ PAGE += [
         "이 기기에서는 Throw를 시작하고 %1초 뒤에 시작되었습니다. 그때까지 TV에는 자체 로딩 화면이 표시되고, 그 뒤에도 화면은 이 화면보다 대략 그만큼 늦게 나옵니다.",
         "在此设备上，它在 Throw 开始 %1 秒后才开始播放：在此之前，电视显示自己的加载画面；之后，它的画面会比这块屏幕大约慢这么久。",
         "在此裝置上，它在 Throw 開始 %1 秒後才開始播放：在此之前，電視顯示自己的載入畫面；之後，它的畫面會比這個螢幕大約慢這麼久。"))
+]
+
+# 0.4.5: the encoder that makes the picture of a running Throw (not translated yet)
+PAGE += [
+    ("@label what encodes the picture of a running Throw", "Encoded by:", {}),
+    ("@info what encodes the picture; %1 the encoder's own name", "The graphics card (%1)", {}),
+    ("@info what encodes the picture; %1 the encoder's own name", "The processor (%1)", {}),
 ]

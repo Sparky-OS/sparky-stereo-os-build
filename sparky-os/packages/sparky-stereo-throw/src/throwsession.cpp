@@ -69,7 +69,7 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     connect(&m_screen, &NetworkScreen::timedOut, this, [this](int seconds) {
         const auto message = QStringLiteral("The desktop did not provide a network screen for %1 within %2 seconds. Try again.");
         fail(QStringLiteral("@info a Throw did not start; %1 is the device's name, %2 a number of seconds"), message,
-             {m_device.name, QString::number(seconds)}, message.arg(m_device.name).arg(seconds));
+             {m_device.name, QString::number(seconds)}, message.arg(m_device.name, QString::number(seconds)));
     });
     connect(&m_screen, &NetworkScreen::closed, this, [this] {
         if (!m_stopping) {
@@ -81,6 +81,18 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
         fail(QStringLiteral("@info a Throw failed; %1 is the Cast device's name, %2 what the encoder said"),
              QStringLiteral("The picture for %1 could not be encoded: %2"), {m_device.name, error},
              QStringLiteral("The picture for %1 could not be encoded: %2").arg(m_device.name, error));
+    });
+    connect(&m_streamer, &Streamer::encoderFailed, this, [this](bool hadPicture) {
+        // KPipeWire's own reason is an English phrase about its insides: it stays in the log (Streamer), and the person reads
+        // a whole sentence of ours that says no more than is known here
+        const QString CtxPicture = QStringLiteral("@info a Throw failed; %1 is the device's name");
+        if (hadPicture) {
+            fail(CtxPicture, QStringLiteral("This computer could no longer encode the picture for %1. The Throw to it has ended. Try again."), {m_device.name},
+                 QStringLiteral("This computer could no longer encode the picture for %1. The Throw to it has ended. Try again.").arg(m_device.name));
+        } else {
+            fail(CtxPicture, QStringLiteral("This computer could not start encoding the picture for %1. The Throw to it has ended. Try again."), {m_device.name},
+                 QStringLiteral("This computer could not start encoding the picture for %1. The Throw to it has ended. Try again.").arg(m_device.name));
+        }
     });
     // A write error invalidates this reader's stream. Keep the server and
     // encoder alive for another GET. Cast retains its own end conditions.
@@ -178,7 +190,7 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
             qCWarning(THROW) << m_device.name << "play timeout:" << said;
             const auto message = QStringLiteral("%1 did not start playing within %2 seconds. The Throw has ended. Check the television and try again.");
             fail(QStringLiteral("@info a Throw ended; %1 the television's name, %2 seconds"), message,
-                 {m_device.name, QString::number(PlayTimeoutMs / 1000)}, message.arg(m_device.name).arg(PlayTimeoutMs / 1000));
+                 {m_device.name, QString::number(PlayTimeoutMs / 1000)}, message.arg(m_device.name, QString::number(PlayTimeoutMs / 1000)));
             return;
         }
         // what the device said, then the Throw is ended; the sound it carried is recorded as not started on this device
@@ -203,6 +215,7 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     connect(&m_fullLook, &QTimer::timeout, this, &ThrowSession::fullLook);
     connect(&m_streamer, &Streamer::encoderOpened, this, [this](const QString &name) {
         qCInfo(THROW) << "the picture for" << m_device.name << "is encoded by" << name;
+        Q_EMIT stateChanged(m_state, m_detail); // the page names the encoder that runs, also when it changes during the Throw
         if (m_format && !m_dlnaControlSent && !checkMark(m_format->packing())) {
             return; // refused before the television is asked to play
         }
@@ -219,7 +232,7 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
     connect(&m_fetchTimeout, &QTimer::timeout, this, [this] {
         fail(QStringLiteral("@info a Throw failed; %1 is the Cast device's name, %2 a number of seconds"),
              QStringLiteral("%1 did not fetch the stream within %2 seconds."), {m_device.name, QString::number(FetchTimeoutMs / 1000)},
-             QStringLiteral("%1 did not fetch the stream within %2 seconds.").arg(m_device.name).arg(FetchTimeoutMs / 1000));
+             QStringLiteral("%1 did not fetch the stream within %2 seconds.").arg(m_device.name, QString::number(FetchTimeoutMs / 1000)));
     });
 }
 
@@ -448,7 +461,7 @@ void ThrowSession::failCall(const QString &action, const Upnp::Answer &a, const 
     case F::NoAnswer:
         fail(QStringLiteral("@info a Throw failed; %1 television, %2 seconds"),
              QStringLiteral("%1 did not answer within %2 seconds. Check the television and try again."), {m_device.name, QString::number(Upnp::TotalTimeMs / 1000)},
-             QStringLiteral("%1 did not answer within %2 seconds. Check the television and try again.").arg(m_device.name).arg(Upnp::TotalTimeMs / 1000));
+             QStringLiteral("%1 did not answer within %2 seconds. Check the television and try again.").arg(m_device.name, QString::number(Upnp::TotalTimeMs / 1000)));
         return;
     case F::NoService:
         fail(QStringLiteral("@info a Throw failed; %1 the television's name, %2 why"), QStringLiteral("%1 cannot be asked to play: %2."),
@@ -711,9 +724,8 @@ void ThrowSession::goodbyeHeard()
             if (m_renderers) {
                 m_renderers->log(m_device.id, QStringLiteral("byeanswered"),
                                  QStringLiteral("SSDP: a goodbye for %1 was received, and %2 more while it was asked, but it answered (%3): ignored")
-                                     .arg(m_device.name)
-                                     .arg(m_goodbyesWhileAsking)
-                                     .arg(a.ok ? a.values.value(QStringLiteral("CurrentTransportState")) : a.error));
+                                     .arg(m_device.name, QString::number(m_goodbyesWhileAsking),
+                                          a.ok ? a.values.value(QStringLiteral("CurrentTransportState")) : a.error));
             }
             return;
         }
@@ -757,6 +769,7 @@ QJsonObject ThrowSession::status() const
         {QStringLiteral("bytesFetched"), double(m_streamer.bytesServed())},
         {QStringLiteral("codec"), m_plan.video ? m_plan.info.codec : QString()},
         {QStringLiteral("mode"), m_plan.video ? m_plan.mode.text() : QString()},
+        {QStringLiteral("encoder"), encoder()},
         {QStringLiteral("container"), m_plan.info.format},
         {QStringLiteral("sound"), m_plan.info.audioCodec},
         {QStringLiteral("sink"), sinkName()},

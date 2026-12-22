@@ -1,3 +1,17 @@
+sparky-stereo-throw (0.4.5) unstable; urgency=medium
+
+  * Say in a whole sentence of our own that the picture of a running Throw
+    can no longer be encoded, or could not be started, in place of
+    KPipeWire's English phrase inside ours; its words stay in the log.
+  * Name the encoder that makes the picture of a running Throw on the
+    device's page, in its state and in its entry.
+  * Leave a television's name as its owner typed it: a name holding %1 was
+    filled with the next value in the English sentence.
+  * Build against KPipeWire 6.7.4-1+stereo3d25, which tells its program why
+    a stream ended when an encoder could not be restarted or recovered.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 06:19:00 +0000
+
 sparky-stereo-throw (0.4.4) unstable; urgency=medium
 
   * Tell a lost connection apart from a refused answer when the reply to

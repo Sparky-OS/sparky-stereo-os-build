@@ -188,6 +188,16 @@ KCM.SimpleKCM {
             text: page.isTv ? i18ndc("sparky-stereo-throw", "@info %1 the mode, %2 the codec", "%1, %2", page.current.mode || "", page.current.codecLabel || "")
                             : i18ndc("sparky-stereo-throw", "@info %1 the mode, %2 the codec, %3 its level", "%1, %2 level %3", page.current.mode || "", page.current.codecLabel || "", page.current.level || "")
         }
+        QQC2.Label {
+            // the encoder that makes the picture of the running Throw, as the daemon was told when it opened
+            readonly property string encoder: page.running ? (page.current.encoder || "") : ""
+            objectName: "encoderLabel"
+            visible: encoder.length > 0
+            Kirigami.FormData.label: i18ndc("sparky-stereo-throw", "@label what encodes the picture of a running Throw", "Encoded by:")
+            text: encoder.endsWith("_nvenc") || encoder.endsWith("_vaapi")
+                  ? i18ndc("sparky-stereo-throw", "@info what encodes the picture; %1 the encoder's own name", "The graphics card (%1)", encoder)
+                  : i18ndc("sparky-stereo-throw", "@info what encodes the picture; %1 the encoder's own name", "The processor (%1)", encoder)
+        }
         QQC2.ComboBox {
             // the sound is a choice as the codec and the mode are; Automatic is the best one the stream carries that has not
             // failed on this device, and what this device did with each is said

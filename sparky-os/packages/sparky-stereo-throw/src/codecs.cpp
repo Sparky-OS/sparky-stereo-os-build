@@ -13,9 +13,16 @@ namespace Throw
 
 QString Said::english() const
 {
-    QString text = message;
-    for (const auto &arg : args) {
-        text = text.arg(arg);
+    // one pass over the message: an argument (a television's own name) is never read for %1, %2 itself
+    QString text;
+    for (qsizetype i = 0; i < message.size(); ++i) {
+        const int n = message.at(i) == QLatin1Char('%') && i + 1 < message.size() ? message.at(i + 1).digitValue() : -1;
+        if (n >= 1 && n <= args.size()) {
+            text += args.at(n - 1);
+            ++i;
+        } else {
+            text += message.at(i);
+        }
     }
     return text;
 }

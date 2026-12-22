@@ -135,6 +135,14 @@ msgctxt "@info why a Throw cannot be made as chosen"
 msgid "no H.264 encoder was found on this computer"
 msgstr ""
 
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could no longer encode the picture for %1. The Throw to it has ended. Try again."
+msgstr ""
+
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could not start encoding the picture for %1. The Throw to it has ended. Try again."
+msgstr ""
+
 msgctxt "@info why a Throw cannot be made"
 msgid "this computer cannot encode any codec the device takes"
 msgstr "cet ordinateur ne peut encoder aucun codec que l’appareil prend en charge"
@@ -410,3 +418,15 @@ msgstr "%1 (lu sur cet appareil, démarré après %2 s)"
 msgctxt "@info how long this device took to start with this sound; %1 seconds"
 msgid "On this device it started %1 s after the Throw began: until then the television shows its own loading screen, and then its picture stays about that far behind this screen."
 msgstr "Sur cet appareil, il a démarré %1 s après le début du Throw : jusque-là, le téléviseur affiche son propre écran de chargement, puis son image reste à peu près autant en retard sur cet écran."
+
+msgctxt "@label what encodes the picture of a running Throw"
+msgid "Encoded by:"
+msgstr ""
+
+msgctxt "@info what encodes the picture; %1 the encoder's own name"
+msgid "The graphics card (%1)"
+msgstr ""
+
+msgctxt "@info what encodes the picture; %1 the encoder's own name"
+msgid "The processor (%1)"
+msgstr ""

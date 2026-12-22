@@ -62,6 +62,11 @@ public:
         return m_interruption.isEmpty() ? m_said : m_interruption;
     }
     // a running Throw's warning, in the person's language ("" when none)
+    // the encoder that makes the picture now, by FFmpeg's name, as KPipeWire said when it opened it; empty before that
+    QString encoder() const
+    {
+        return m_streamer.encoderName();
+    }
     QString warning() const
     {
         return m_interruption.isEmpty() ? m_warning : m_interruption;

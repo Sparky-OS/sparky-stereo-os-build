@@ -190,6 +190,8 @@ Q_SIGNALS:
     void streaming(); // the first keyframe (or the first sound) went to the device
     void encoderOpened(const QString &name);
     void failed(const QString &error);
+    // KPipeWire ended the picture's stream with an error (its words are in the log); hadPicture: pictures had come before
+    void encoderFailed(bool hadPicture);
     // the readers hold HoldLimit and did not take more: nothing more is queued until they take it or the session ends
     void readerFull(qint64 waiting);
 

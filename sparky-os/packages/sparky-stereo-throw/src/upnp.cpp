@@ -599,7 +599,7 @@ void Renderers::Private::message(Context *c, int type, SoupMessageHeaders *heade
         return;
     }
     if (sets.size() + fetches.size() + completing.size() >= Upnp::MaxSets) {
-        note(QStringLiteral("full:") + id, QStringLiteral("SSDP: %1 at %2 is not read: %3 televisions are listed or being read").arg(id, from.toString()).arg(Upnp::MaxSets));
+        note(QStringLiteral("full:") + id, QStringLiteral("SSDP: %1 at %2 is not read: %3 televisions are listed or being read").arg(id, from.toString(), QString::number(Upnp::MaxSets)));
         // the page says that more televisions were announced than are listed, for as long as the max-age this one announced
         // (continuation 3, settled 4)
         moreUntil = std::max(moreUntil, QDateTime::currentMSecsSinceEpoch() + qint64(maxAge) * 1000);

@@ -485,7 +485,7 @@ bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const
         connect(m_encoder.get(), &PipeWireBaseEncodedStream::errorFound, this, [this](const QString &error) {
             qCWarning(THROW) << "encoder:" << error;
             m_error = error;
-            Q_EMIT failed(error);
+            Q_EMIT encoderFailed(m_gotVideo);
         });
         m_encoder->start();
         // KPipeWire says nothing when it cannot make an encoder ("No encoder could be created" in its log only): a picture

@@ -499,6 +499,8 @@ QJsonObject Daemon::describe(const Device &device) const
             o.insert(QStringLiteral("mode"), session->plan().mode.text());
             o.insert(QStringLiteral("codec"), session->plan().info.codec);
             o.insert(QStringLiteral("codecLabel"), session->plan().info.label);
+            // which encoder makes the picture: KPipeWire takes the first of its order that opens, so it is read, never assumed
+            o.insert(QStringLiteral("encoder"), session->encoder());
         }
         o.insert(QStringLiteral("sink"), session->sinkName());
         // the person paused the Throw on the television (its remote): the stream waits, and goes on live at PLAYING
