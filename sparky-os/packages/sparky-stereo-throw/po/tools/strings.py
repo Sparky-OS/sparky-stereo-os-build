@@ -355,10 +355,11 @@ DAEMON += [
     ("@info why a Throw cannot be made as chosen", "the VP9 encoder on this computer gives no picture for a live screen", {}),
     ("@info why a Throw cannot be made as chosen", "no VP8 encoder was found on this computer", {}),
     ("@info why a Throw cannot be made as chosen", "no H.264 encoder was found on this computer", {}),
-    ("@info a Throw failed; %1 is the device's name",
-     "This computer could no longer encode the picture for %1. The Throw to it has ended. Try again.", {}),
-    ("@info a Throw failed; %1 is the device's name",
-     "This computer could not start encoding the picture for %1. The Throw to it has ended. Try again.", {}),
+    # not in the table yet, as every new sentence of a failed Throw: the build makes the problems engine's journal catalogs
+    # from these files and refuses a failure's sentence with no translation. With their nine translations they enter it:
+    #   "@info a Throw failed; %1 is the device's name"
+    #   "This computer could no longer encode the picture for %1. The Throw to it has ended. Try again."
+    #   "This computer could not start encoding the picture for %1. The Throw to it has ended. Try again."
     ("@info why a Throw cannot be made", "this computer cannot encode any codec the device takes",
      _t("este computador não consegue codificar nenhum codec que o dispositivo aceita", "este equipo no puede codificar ningún códec que admita el dispositivo",
         "cet ordinateur ne peut encoder aucun codec que l’appareil prend en charge", "dieser Rechner kann keinen Codec kodieren, den das Gerät annimmt",
