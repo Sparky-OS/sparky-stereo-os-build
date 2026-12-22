@@ -135,6 +135,14 @@ msgctxt "@info why a Throw cannot be made as chosen"
 msgid "no H.264 encoder was found on this computer"
 msgstr ""
 
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could no longer encode the picture for %1. The Throw to it has ended. Try again."
+msgstr "このコンピューターは %1 への映像をエンコードできなくなりました。この機器への Throw は終了しました。もう一度お試しください。"
+
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could not start encoding the picture for %1. The Throw to it has ended. Try again."
+msgstr "このコンピューターは %1 への映像のエンコードを開始できませんでした。この機器への Throw は終了しました。もう一度お試しください。"
+
 msgctxt "@info why a Throw cannot be made"
 msgid "this computer cannot encode any codec the device takes"
 msgstr "このコンピューターは、デバイスが受け付けるどのコーデックもエンコードできません"
@@ -413,12 +421,12 @@ msgstr "このデバイスでは Throw の開始から %1 秒後に始まりま�
 
 msgctxt "@label what encodes the picture of a running Throw"
 msgid "Encoded by:"
-msgstr ""
+msgstr "エンコード:"
 
 msgctxt "@info what encodes the picture; %1 the encoder's own name"
 msgid "The graphics card (%1)"
-msgstr ""
+msgstr "グラフィックカード (%1)"
 
 msgctxt "@info what encodes the picture; %1 the encoder's own name"
 msgid "The processor (%1)"
-msgstr ""
+msgstr "プロセッサー (%1)"

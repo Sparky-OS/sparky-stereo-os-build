@@ -135,6 +135,14 @@ msgctxt "@info why a Throw cannot be made as chosen"
 msgid "no H.264 encoder was found on this computer"
 msgstr ""
 
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could no longer encode the picture for %1. The Throw to it has ended. Try again."
+msgstr "此电脑无法继续为 %1 编码画面。到它的 Throw 已结束。请重试。"
+
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could not start encoding the picture for %1. The Throw to it has ended. Try again."
+msgstr "此电脑无法开始为 %1 编码画面。到它的 Throw 已结束。请重试。"
+
 msgctxt "@info why a Throw cannot be made"
 msgid "this computer cannot encode any codec the device takes"
 msgstr "这台电脑无法编码设备支持的任何编解码器"
@@ -413,12 +421,12 @@ msgstr "在此设备上，它在 Throw 开始 %1 秒后才开始播放：在此�
 
 msgctxt "@label what encodes the picture of a running Throw"
 msgid "Encoded by:"
-msgstr ""
+msgstr "编码："
 
 msgctxt "@info what encodes the picture; %1 the encoder's own name"
 msgid "The graphics card (%1)"
-msgstr ""
+msgstr "显卡（%1）"
 
 msgctxt "@info what encodes the picture; %1 the encoder's own name"
 msgid "The processor (%1)"
-msgstr ""
+msgstr "处理器（%1）"

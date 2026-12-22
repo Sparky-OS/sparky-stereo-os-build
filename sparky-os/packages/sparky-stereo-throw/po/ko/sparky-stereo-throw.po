@@ -135,6 +135,14 @@ msgctxt "@info why a Throw cannot be made as chosen"
 msgid "no H.264 encoder was found on this computer"
 msgstr ""
 
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could no longer encode the picture for %1. The Throw to it has ended. Try again."
+msgstr "이 컴퓨터가 %1에 보낼 화면을 더 이상 인코딩할 수 없습니다. 이 기기로의 Throw가 종료되었습니다. 다시 시도하세요."
+
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could not start encoding the picture for %1. The Throw to it has ended. Try again."
+msgstr "이 컴퓨터가 %1에 보낼 화면의 인코딩을 시작하지 못했습니다. 이 기기로의 Throw가 종료되었습니다. 다시 시도하세요."
+
 msgctxt "@info why a Throw cannot be made"
 msgid "this computer cannot encode any codec the device takes"
 msgstr "이 컴퓨터는 기기가 받는 어떤 코덱도 인코딩할 수 없습니다"
@@ -413,12 +421,12 @@ msgstr "이 기기에서는 Throw를 시작하고 %1초 뒤에 시작되었습�
 
 msgctxt "@label what encodes the picture of a running Throw"
 msgid "Encoded by:"
-msgstr ""
+msgstr "인코딩:"
 
 msgctxt "@info what encodes the picture; %1 the encoder's own name"
 msgid "The graphics card (%1)"
-msgstr ""
+msgstr "그래픽 카드(%1)"
 
 msgctxt "@info what encodes the picture; %1 the encoder's own name"
 msgid "The processor (%1)"
-msgstr ""
+msgstr "프로세서(%1)"

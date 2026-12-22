@@ -1,3 +1,15 @@
+sparky-stereo-throw (0.4.6) unstable; urgency=medium
+
+  * Build against KPipeWire 6.7.4-1+stereo3d27, which prepares the card's
+    conversion outside the program and tells every end of a stream once.
+  * When the network screen of a running Throw is turned off, say that the
+    screen was closed: the new KPipeWire also tells the end of the screen's
+    stream, and its word could come first and blame the encoder.
+  * Say the two sentences about an encoder that ended, and what encodes the
+    picture of a running Throw, in nine languages.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 09:56:16 +0000
+
 sparky-stereo-throw (0.4.5) unstable; urgency=medium
 
   * Say in a whole sentence of our own that the picture of a running Throw

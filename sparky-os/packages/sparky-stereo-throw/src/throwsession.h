@@ -159,6 +159,8 @@ private:
     // a full reader: looked at every FullLookMs, the set asked up to FullAsks times while it takes nothing
     QTimer m_fullLook;
     QTimer m_refetch;
+    QTimer m_encoderEnd;
+    bool m_hadPicture = false;
     QString m_interruption;
     Said m_refetchFailure;
     QElapsedTimer m_sinceTaken;

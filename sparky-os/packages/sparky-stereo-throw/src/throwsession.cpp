@@ -32,6 +32,8 @@ constexpr int UnansweredPollsToEnd = 3;
 constexpr int FullLookMs = 2000;
 constexpr int FullAsks = 4;
 constexpr qint64 NotTakenEndsMs = 8000;
+// how long KWin's word that the network screen was closed is waited for after the encoder ended
+constexpr int ScreenClosedWaitMs = 500;
 const QString CtxDevice = QStringLiteral("@info a Throw failed; %1 is the Cast device's name, %2 the reason it gave");
 } // namespace
 
@@ -83,10 +85,21 @@ ThrowSession::ThrowSession(const Device &device, const ModelRow &row, const Plan
              QStringLiteral("The picture for %1 could not be encoded: %2").arg(m_device.name, error));
     });
     connect(&m_streamer, &Streamer::encoderFailed, this, [this](bool hadPicture) {
+        m_hadPicture = hadPicture;
+        if (!m_encoderEnd.isActive()) {
+            m_encoderEnd.start();
+        }
+    });
+    // KPipeWire (since +stereo3d27) also tells the end of the screen's own stream, which comes over PipeWire while KWin's
+    // word that the network screen was closed comes over Wayland, in either order. KWin's word names the true reason, so it
+    // is waited for this long before the encoder is blamed
+    m_encoderEnd.setSingleShot(true);
+    m_encoderEnd.setInterval(ScreenClosedWaitMs);
+    connect(&m_encoderEnd, &QTimer::timeout, this, [this] {
         // KPipeWire's own reason is an English phrase about its insides: it stays in the log (Streamer), and the person reads
         // a whole sentence of ours that says no more than is known here
         const QString CtxPicture = QStringLiteral("@info a Throw failed; %1 is the device's name");
-        if (hadPicture) {
+        if (m_hadPicture) {
             fail(CtxPicture, QStringLiteral("This computer could no longer encode the picture for %1. The Throw to it has ended. Try again."), {m_device.name},
                  QStringLiteral("This computer could no longer encode the picture for %1. The Throw to it has ended. Try again.").arg(m_device.name));
         } else {
@@ -840,6 +853,7 @@ void ThrowSession::setState(const QString &state, const QString &detail)
 void ThrowSession::teardown()
 {
     m_stopping = true;
+    m_encoderEnd.stop();
     m_fetchTimeout.stop();
     m_poll.stop();
     m_playTimeout.stop();
