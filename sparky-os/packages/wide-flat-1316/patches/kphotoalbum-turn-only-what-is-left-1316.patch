@@ -1,0 +1,65 @@
+Description: The 3D viewer turns only by what the stereo layer did not already turn (rows 1316 and 1318)
+ The viewer hands the stereo layer the file and turned what came back by the database's angle, which holds the file's EXIF
+ orientation (DB::FileInfo::orientationToAngle()) and the person's own rotations. Since stereo-layer 1.26.3 the layer hands
+ an unmarked picture over as it is shown, already turned by its file's orientation, so a turned pair, and any turned
+ photograph shown as one eye, was turned twice. The viewer now asks which orientation the layer applied
+ (Stereo::Picture::appliedOrientation(), none for a marked file) and turns left, right and the whole picture only by what is
+ left of the angle: nothing for an untouched file, the person's own rotation for one they turned, and the EXIF turn taken
+ back where the program's "Use Exif orientation information" is off, as its flat display shows it.
+ StereoLayer 1.26.3 is required for the new call; its libstereo-layer1 Breaks a kphotoalbum without this patch.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Last-Update: 2026-12-22
+---
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -71,7 +71,7 @@
+ find_package(LIBVLC)
+ find_package(KF6 ${MINIMUM_KF6_VERSION} REQUIRED COMPONENTS Archive Completion Config CoreAddons I18n IconThemes JobWidgets KIO TextWidgets XmlGui WidgetsAddons ColorScheme DocTools)
+ 
+-find_package(StereoLayer 1.19 QUIET)
++find_package(StereoLayer 1.26.3 QUIET)
+ 
+ find_package(JPEG REQUIRED)
+ if(JPEG_FOUND)
+--- a/Viewer/StereoViewAdapter.cpp
++++ b/Viewer/StereoViewAdapter.cpp
+@@ -10,6 +10,23 @@
+ #include <QWidget>
+ #include <QWindow>
+ 
++namespace
++{
++// The angle DB::FileInfo::orientationToAngle() gives the EXIF orientation the stereo layer already applied to the picture it
++// handed over. That mapping has no mirrored orientations: it gives a mirrored picture its turn alone.
++int angleAlreadyApplied(const QString &path)
++{
++    const QImageIOHandler::Transformations turn = Stereo::Picture::appliedOrientation(path);
++    if (turn == QImageIOHandler::TransformationRotate180 || turn == QImageIOHandler::TransformationFlip)
++        return 180;
++    if (turn == QImageIOHandler::TransformationRotate270 || turn == QImageIOHandler::TransformationFlipAndRotate90)
++        return 270;
++    if (turn == QImageIOHandler::TransformationRotate90 || turn == QImageIOHandler::TransformationMirrorAndRotate90)
++        return 90;
++    return 0;
++}
++}
++
+ Viewer::StereoViewAdapter::StereoViewAdapter(QWidget *area)
+     : QObject(area)
+     , m_area(area)
+@@ -64,9 +81,12 @@
+     m_picture = m_path.isEmpty() ? Stereo::Picture() : Stereo::Picture::load(m_path, options, m_output.mode());
+     // one eye of a pair is still a pair to correct: the layer names where its decision came from
+     m_menu->setFile(m_path, m_picture.isStereo() || (oneEye && m_picture.source != Stereo::Picture::Source::None));
+-    if (m_angle != 0 && !image().isNull()) {
++    if (!image().isNull()) {
++        // The database's angle holds the file's EXIF orientation and the person's own rotations. The layer hands an
++        // unmarked picture over already turned by its file's orientation (a marked one as it is stored), so only the rest
++        // is turned here.
+         QTransform rotation;
+-        rotation.rotate(m_angle);
++        rotation.rotate((m_angle - angleAlreadyApplied(m_path) + 360) % 360);
+         m_picture.left = m_picture.left.transformed(rotation);
+         m_picture.right = m_picture.right.transformed(rotation);
+         m_picture.original = m_picture.original.transformed(rotation);

@@ -1,28 +1,32 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/20
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, rows 1316 and 1318 (row 1311's continuations 4 and 5): builds, through Lean Code with the link and start
+# Sparky Stereo OS, rows 1316 and 1318 (row 1311's continuations 4 to 6): builds, through Lean Code with the link and start
 # gate (../depth-source/build.sh), in a flat repository:
-#   1. layer: stereo-layer 1.26.2-1+lc1 from the fork clone (transparency over mid grey; an unmarked picture judged as it is
+#   1. layer: stereo-layer 1.26.3-1+lc1 from the fork clone (transparency over black and over white; an unmarked picture judged as it is
 #      shown, after its own orientation, on every route; the halves of a picture not decoded whole asked on a scaled decode
 #      for a thumbnail, and load() saying why it gives no picture; marks read from every segment or chunk before the picture
-#      data; Picture::unmarkedInPairShape(); the per-file menu's swap and save per file, decided when the menu is shown),
+#      data; Picture::unmarkedInPairShape(); the per-file menu's swap and save per file, decided when the menu is shown;
+#      a save that must show the same eyes; a kept swap that does not say what a file is),
 #      row 747's layer step
-#   2. kio-extras: kio-extras 4:26.08.3-1+stereo3d8+lc1 (next-source-kio-extras.sh from +stereo3d6+lc1, row 1311's stage): a
+#   2. kio-extras: kio-extras 4:26.08.3-1+stereo3d9+lc1 (next-source-kio-extras.sh from +stereo3d6+lc1, row 1311's stage): a
 #      folder's preview takes a file's cached thumbnail only when it is current, and the image and JPEG thumbnailers'
-#      versions go up, built against step 1's layer (its Depends on libstereo-layer1 then reads >= 1.26.2)
-#   3. dolphin: dolphin 4:26.08.0-1+stereo3d12+lc1 (next-source-dolphin.sh from the published +stereo3d10+lc1): "3D Input
+#      versions go up, built against step 1's layer (its Depends on libstereo-layer1 then reads >= 1.26.3)
+#   3. dolphin: dolphin 4:26.08.0-1+stereo3d13+lc1 (next-source-dolphin.sh from the published +stereo3d10+lc1): "3D Input
 #      Format" on every unmarked picture shown in the shape of a pair, decided when the menu is about to be shown, and the
 #      menu told which files are shown as pairs, built against step 1's layer
-# 1.26.1, +stereo3d7 and +stereo3d11 (continuation 4) were built and never accepted; their versions are not used again.
+#   4. kphotoalbum: kphotoalbum 6.2.0-1+stereo3d5+lc1 (next-source-kphotoalbum.sh from the published +stereo3d4+lc1): its
+#      viewer turns only by what the layer did not already turn, built against step 1's layer, which Breaks an older one
+# 1.26.1, +stereo3d7 and +stereo3d11 (continuation 4), 1.26.2, +stereo3d8 and +stereo3d12 (continuation 5) were built and
+# never accepted; their versions are not used again.
 # The bases are the newest generations anywhere: stereo-layer 1.26.0-1+lc1 and kio-extras +stereo3d6+lc1 in row 1311's
-# stage (GIVEN_STAGE, accepted, not published), dolphin +stereo3d10+lc1 in PUBLISHED_TREE; the link gate compares each with
+# stage (GIVEN_STAGE, accepted, not published), dolphin +stereo3d10+lc1 and kphotoalbum +stereo3d4+lc1 in PUBLISHED_TREE; the link gate compares each with
 # that generation's build.
 # Usage: round.sh WORK STEREO_LAYER_CLONE REV PUBLISHED_TREE GIVEN_STAGE [STEP...]
 #   WORK: the round's folder; a step that left its .done file is not run again
 #   PUBLISHED_TREE: the signed published tree (read only), where the build dependencies come from
 #   GIVEN_STAGE: row 1311's stage (read only), with stereo-layer/ and kio-extras/ source closures
-#   STEP: layer, kio-extras, dolphin (all, in this order, by default)
+#   STEP: layer, kio-extras, dolphin, kphotoalbum (all, in this order, by default)
 # Environment: BUILD_NAME_PREFIX (container names, default wf1311-build), THREADS (default 4), BUILD_WORK (a folder on a disk
 #   with room for the build folder; the packages are still collected in WORK)
 set -euo pipefail
@@ -30,7 +34,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 DEPTH=$HERE/../depth-source
 W=$(mkdir -p "$1" && cd "$1" && pwd) FORK=$(cd "$2" && pwd) REV=$3 TREE=$(cd "$4" && pwd) GIVEN=$(cd "$5" && pwd)
 shift 5
-STEPS=${*:-layer kio-extras dolphin}
+STEPS=${*:-layer kio-extras dolphin kphotoalbum}
 BW=$(mkdir -p "${BUILD_WORK:-$W}" && cd "${BUILD_WORK:-$W}" && pwd)
 ROUND_EPOCH=${SOURCE_DATE_EPOCH:-}
 export BUILD_NAME_PREFIX=${BUILD_NAME_PREFIX:-wf1311-build} THREADS=${THREADS:-4}
@@ -72,7 +76,7 @@ collect() { # collect WORK_DIR: the debs of a finished build into the round's re
 	index
 }
 previous() { # previous SOURCE: the +lc1 debs of the generation a source succeeds, for the link gate: row 1311's stage for the
-	# layer and kio-extras, the published tree for dolphin
+	# layer and kio-extras, the published tree for dolphin and kphotoalbum
 	local dir=$W/$1-prev from
 	case $1 in
 	stereo-layer | kio-extras) from=$GIVEN/$1 ;;
@@ -129,6 +133,13 @@ for step in $STEPS; do
 		dsc=$(cd "$TREE" && ls pool/main/"${step:0:1}/$step/$step"_*+stereo3d10+lc1.dsc)
 		in_container "${BUILD_NAME_PREFIX}-source-$step" bash -c "TMPDIR=/work/tmp-$step; mkdir -p \$TMPDIR; export TMPDIR; /toolkit/packages/wide-flat-1316/next-source-dolphin.sh /repo/$dsc /work/$step-src; rm -rf \$TMPDIR; cp /repo/pool/main/${step:0:1}/$step/${step}_*.orig.tar.* /work/$step-src/" | tail -6
 		build "$step" "$W/$step-src" "stereo-layer kio-extras"
+		;;
+	kphotoalbum)
+		rm -rf "${W:?}/$step-src"; mkdir -p "$W/$step-src"
+		export SOURCE_DATE_EPOCH=$(python3 "$HERE/../../repo/reproducible.py" epoch "$HERE")
+		dsc=$(cd "$TREE" && ls pool/main/"${step:0:1}/$step/$step"_*+stereo3d4+lc1.dsc)
+		in_container "${BUILD_NAME_PREFIX}-source-$step" bash -c "TMPDIR=/work/tmp-$step; mkdir -p \$TMPDIR; export TMPDIR; /toolkit/packages/wide-flat-1316/next-source-kphotoalbum.sh /repo/$dsc /work/$step-src; rm -rf \$TMPDIR; cp /repo/pool/main/${step:0:1}/$step/${step}_*.orig.tar.* /work/$step-src/" | tail -6
+		build "$step" "$W/$step-src" "stereo-layer kio-extras dolphin"
 		;;
 	*) echo "unknown step $step" >&2; exit 2 ;;
 	esac
