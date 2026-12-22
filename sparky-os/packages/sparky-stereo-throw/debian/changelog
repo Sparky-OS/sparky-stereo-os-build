@@ -1,3 +1,14 @@
+sparky-stereo-throw (0.4.7) unstable; urgency=medium
+
+  * Say in nine languages why a chosen kind of video cannot be used: no
+    AV1, HEVC, VP8 or H.264 encoder on this computer, or a VP9 encoder that
+    gives no picture for a live screen. They were English until now.
+  * Correct five drafts of 0.4.6: the two sentences about an encoder that
+    ended in Spanish and one of them in Korean, and what encodes the picture
+    in Korean.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 12:17:35 +0000
+
 sparky-stereo-throw (0.4.6) unstable; urgency=medium
 
   * Build against KPipeWire 6.7.4-1+stereo3d27, which prepares the card's
