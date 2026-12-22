@@ -1,0 +1,37 @@
+# Korean localization file for Sparky Chrooter
+# Under the GNU GPL v2
+LOCAL1="파티션"
+LOCAL2="크기"
+LOCAL3="예"
+LOCAL4="아니요"
+LOCAL5="닫기"
+LOCAL6="Sparky Chrooter"
+LOCAL7="Sparky Chrooter는 라이브 환경에서만 작동합니다!\n\n지금 종료합니다..."
+LOCAL8="chroot할 파티션을 선택하세요.\nLinux 파일 시스템이 있는 유효한 ROOT 파티션이어야 합니다. 그다음에 별도의 BOOT 파티션이 있으면 함께 선택할 수 있습니다.\n\n이 프로그램에 대한 자세한 정보가 필요하면 도움말 하위 메뉴에 있는 Chrooter 도움말 파일을 읽어 보세요."
+LOCAL9="변경 없이 종료"
+LOCAL10="지금 Chrooter를 종료합니다."
+LOCAL11="함께 마운트해야 하는 별도의 BOOT 파티션이 있습니까?"
+LOCAL12="BOOT 파티션을 선택하세요."
+LOCAL13="Linux 파티션이 아닙니다.\n\n다시 시도하세요. 종료합니다..."
+LOCAL14="Linux 부트 파티션이 아닙니다.\n\n다시 시도하세요. 종료합니다..."
+LOCAL15="아직 chroot 상태라면 이 창을 열어 두세요!\n\nchroot 환경에서 작업을 마친 뒤 창을 닫아야 이후 정리가 진행됩니다!"
+LOCAL16="Sparky Chrooter 빠른 도움말"
+LOCAL17="Sparky Chrooter는 현재 라이브 시스템의 루트 디렉터리를 설치된 Linux 배포판의 루트 디렉터리로 chroot(영어: change root)할 수 있게 해 주는 스크립트입니다."
+LOCAL18="chroot를 사용하면 손상된 Linux 배포판을 복구하고, 사용자 비밀번호를 변경하고, 깨진 패키지를 수정하는 등의 작업을 할 수 있습니다. 사용 중인 Linux 배포판의 루트 파일 시스템이 들어 있는 올바른 파티션을 선택해야 합니다. 하드 드라이브에 별도의 BOOT 파티션이 있는 경우 이 스크립트에서 함께 선택할 수 있습니다."
+LOCAL19="32비트 라이브 시스템에서는 32비트 시스템으로만 chroot할 수 있습니다."
+LOCAL20="64비트 라이브 시스템에서는 32비트 및 64비트 시스템으로 chroot할 수 있습니다."
+LOCAL21="chroot 환경에서 root(관리자) 비밀번호를 변경하려면 다음 명령을 실행하세요:"
+LOCAL22="chroot 환경에서 사용자 비밀번호를 변경하려면 다음 명령을 실행하세요:"
+LOCAL23="은(는) chroot된 하드 드라이브 시스템에 존재하는 유효한 사용자 이름입니다."
+LOCAL24="chroot 환경에서 Debian 및 Ubuntu 기반 Linux 배포판의 깨진 패키지를 수정하려면 APT 패키지 관리자를 실행하세요."
+LOCAL25="chroot 환경에서 Fedora, Mageia, OpenMandriva, OpenSUSE, ROSA와 같은 RPM 기반 Linux 배포판의 깨진 패키지를 수정하려면 RPM, YUM 또는 Zypper 패키지 관리자를 실행하세요."
+LOCAL26="면책 조항"
+LOCAL27="이 프로그램은 있는 그대로 제공되므로 작성자는 이 프로그램이 문제없이 작동할 것이라는 어떠한 보증도 하지 않습니다. Sparky Chrooter를 사용하면 운영 체제가 손상될 수 있습니다."
+LOCAL28="Sparky Chrooter 사용에 따른 모든 책임은 사용자 본인에게 있습니다!"
+LOCAL29="chroot 명령에 대한 정보를 보려면 도움말의 Chroot 항목을 확인하세요."
+### sparky-chrooter.desktop file to be translated too
+# Name[ko]=Chrooter
+# Comment[ko]=Linux 기반 시스템으로 chroot
+### sparky-chrooter-help.desktop file to be translated too
+# Name[ko]=Chrooter 도움말
+# Comment[ko]=Sparky Chrooter 빠른 도움말
