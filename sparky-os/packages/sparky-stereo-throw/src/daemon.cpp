@@ -143,7 +143,7 @@ Plan dlnaPlan(const Device &device, const QString &chosenCodec, const QString &c
         if (made.error.message == Codecs::missing(QStringLiteral("h264")).message) {
             made.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name"),
                           QStringLiteral("The Throw to %1 cannot start: no H.264 encoder was found on this computer, and a television is sent H.264 "
-                                         "only. Install system updates and try again. If the problem continues, report it to Sparky Stereo OS."),
+                                         "only. Install system updates, log out and log in again, then try again. If the problem continues, report it to Sparky Stereo OS."),
                           {device.name}};
         }
         return made;

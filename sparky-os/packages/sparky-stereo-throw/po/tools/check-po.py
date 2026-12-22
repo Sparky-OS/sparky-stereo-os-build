@@ -38,7 +38,7 @@ for ctx, msgid, tr in strings.DAEMON + strings.PAGE + [(f"{c} ({place})", text, 
     for lang in strings.LANGS:
         if not tr.get(lang):
             missing.append(lang)
-        elif tr[lang] == msgid:
+        elif all(form in english for form in ([tr[lang]] if isinstance(tr[lang], str) else tr[lang])):  # of a number, every form
             if lang in strings.SAME.get(msgid, ((), ""))[0]:
                 same.add((msgid, lang))
             else:

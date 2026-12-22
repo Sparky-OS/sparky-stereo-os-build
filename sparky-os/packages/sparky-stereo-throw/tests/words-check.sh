@@ -73,6 +73,11 @@ step "a sentence with a number and its forms has no fault" 0 "RESULT: PASS" pyth
 table "$W/two.py" '# the translated keys of three files' "${number/, \"%1 sekund\"]/]}
 # the translated keys of three files"
 step "control: Polish with two forms of a number" 1 "FAIL pl: not the number of plural forms this language has" python3 -B -I "$HERE/$T/check-po.py" "$W/two.py"
+table "$W/plural.py" '# the translated keys of three files' "${number/\"%1 seconde\", \"%1 secondes\"/\"%1 second\", \"%1 seconds\"}
+# the translated keys of three files"
+step "control: a number whose French is its English in every form is owed" 0 "LANGUAGES: $((${count:-0} + 1)) sentences owed" python3 -B -I "$HERE/$T/check-po.py" "$W/plural.py"
+python3 -I "$W/edit.py" "$W/plural.py" "$W/plural-marked.py" 'SAME = {' 'SAME = {("%1 second", "%1 seconds"): (("fr",), "a test"),'
+step "control: the same number, marked with its reason, is not" 0 "LANGUAGES: ${count:-0} sentences owed" python3 -B -I "$HERE/$T/check-po.py" "$W/plural-marked.py"
 mkdir -p "$W/number/po" "$W/mo"
 cp -r "$HERE/kcm" "$HERE/data" "$W/number/"
 cp -r "$HERE/po/." "$W/number/po/"
@@ -84,9 +89,18 @@ subprocess.run(["msgfmt", "-c", "-o", sys.argv[2], sys.argv[1]], check=True)
 t = gettext.GNUTranslations(open(sys.argv[2], "rb"))
 print(*[t.npgettext("@info a probe", "%1 second", "%1 seconds", n).split()[1] for n in (1, 2, 5, 12, 22, 25)])
 PY
+cat > "$W/count.py" <<'PY'
+import gettext, subprocess, sys
+subprocess.run(["msgfmt", "-c", "-o", sys.argv[2], sys.argv[1]], check=True)
+t = gettext.GNUTranslations(open(sys.argv[2], "rb"))
+print(*[t.npgettext("@info a probe", "%1 second", "%1 seconds", n).split()[1] for n in (0, 1, 2)])
+PY
+step "French counts 0, 1 and 2 as KDE's catalogues do" 0 "seconde seconde secondes" python3 -I "$W/count.py" "$W/number/po/fr/sparky-stereo-throw.po" "$W/mo/fr.mo"
+step "Brazilian Portuguese counts 0, 1 and 2 as KDE's catalogues do" 0 "segundo segundo segundos" python3 -I "$W/count.py" "$W/number/po/pt_BR/sparky-stereo-throw.po" "$W/mo/pt_BR.mo"
+step "German counts 0, 1 and 2 as KDE's catalogues do" 0 "Sekunden Sekunde Sekunden" python3 -I "$W/count.py" "$W/number/po/de/sparky-stereo-throw.po" "$W/mo/de.mo"
 
 mkdir -p "$W/copy/po"
-cp -r "$HERE/kcm" "$HERE/src" "$HERE/data" "$HERE/debian" "$W/copy/"
+cp -r "$HERE/kcm" "$HERE/src" "$HERE/data" "$HERE/debian" "$HERE/CMakeLists.txt" "$W/copy/"
 cp -r "$HERE/po/." "$W/copy/po/"
 sed -i '0,/^msgstr "[^"]/s//&x/' "$W/copy/po/de/sparky-stereo-throw.po"
 sed -i 's/^Comment=Throw to televisions/&\nComment[de]=Throw (senden) an Google-Cast-Geräte\nX-Was=/' "$W/copy/data/sparkystereothrow.notifyrc"

@@ -21,7 +21,11 @@ RECIPE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 PO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOMAIN = "sparky-stereo-throw"
 ONE_FORM = ("ja", "ko", "zh_CN", "zh_TW")
-FORMS = {"pl": "nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);"}
+# the rule each language counts by, as KDE's own catalogue of the same language has it: Plural-Forms in kscreen's
+# /usr/share/locale/LANG/LC_MESSAGES/kcm_kscreen.mo (kscreen 4:6.7.4, msgunfmt, read 2026-12-22), every one of the nine
+FORMS = {**dict.fromkeys(ONE_FORM, "nplurals=1; plural=0;"), **dict.fromkeys(("de", "es"), "nplurals=2; plural=(n != 1);"),
+         **dict.fromkeys(("fr", "pt_BR"), "nplurals=2; plural=(n > 1);"),  # nothing is counted as one thing: "0 seconde"
+         "pl": "nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);"}
 READ_KEYS = re.compile(r"(X-KDE-Keywords|Keywords|Name|GenericName|Comment|Description)(?:\[(\w+)\])?$")  # what a desktop shows of such a file
 
 
@@ -40,7 +44,7 @@ def write(path, lang, english=False):
             '"Content-Type: text/plain; charset=UTF-8\\n"', '"Content-Transfer-Encoding: 8bit\\n"']
     if lang:
         head.append(f'"Language: {lang}\\n"')
-        head.append('"Plural-Forms: %s\\n"' % ("nplurals=1; plural=0;" if lang in ONE_FORM else FORMS.get(lang, "nplurals=2; plural=(n != 1);")))
+        head.append('"Plural-Forms: %s\\n"' % FORMS[lang])
     out = ["\n".join(head), ""]
     seen = set()
     for ctx, msgid, tr in entries():

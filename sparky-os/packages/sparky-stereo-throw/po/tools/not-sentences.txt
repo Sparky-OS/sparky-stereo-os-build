@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Literals of the sources that are words and no sentence for a person, so check-sources.py lets them stand without a
 # translation. A line is the literal as JSON, its file, and the reason, with one tab between them. A line that names nothing
-# in its file is a fault, so this list does not outlive the code. A sentence a person reads never belongs here.
+# in its file is a fault, so this list does not outlive the code. A line excuses its text anywhere in the file it names, also
+# in a second place that a person reads: give the reason for every place. A sentence a person reads never belongs here.
 "a frame of %1 bytes, more than a Cast message can be"	src/castmessage.cpp	a fault of the Cast channel's framing, for the log (castchannel.cpp) only
 "a message that is not a CastMessage"	src/castmessage.cpp	a fault of the Cast channel's framing, for the log (castchannel.cpp) only
 "throwing\n"	src/cli.cpp	the state word a script reads from "throw --wait", the same in every language
@@ -40,7 +41,7 @@
 "nothing"	src/throwsession.cpp	what the log writes for a television that gave no state
 "SSDP: a goodbye for %1 was received, and %2 more while it was asked, but it answered (%3): ignored"	src/throwsession.cpp	made here and given to the log only
 "it did not answer after a goodbye for it was received"	src/throwsession.cpp	made here and given to the log only
-"ERROR"	src/throwsession.cpp	Cast's own word for the reason
+"ERROR"	src/throwsession.cpp	Cast's own code for a player that failed, as the device gives it; the page's red message shows it
 "the description passed %1 KiB and was not read further"	src/upnp.cpp	made here and given to the log only
 "it answered HTTP %1 with a redirect to %2, which is not followed"	src/upnp.cpp	made here and given to the log only
 "it answered HTTP %1 %2"	src/upnp.cpp	made here and given to the log only

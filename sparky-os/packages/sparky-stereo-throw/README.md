@@ -36,7 +36,7 @@ KDE's Online Accounts Google account does not give it yet (row 81's study; skill
 
 `po/tools/strings.py` is the one source of every sentence: its context, the English and the nine translations.
 - **A sentence enters the table when it enters the code**, in English with `{}` for its translations; then `po/tools/make-po.py` writes the catalogues, which are never edited by hand.
-- **The build holds this** (`debian/rules`). `check-sources.py` stops it at a sentence the code shows and the table lacks, at a translation call it cannot read or does not know, at plain words outside such a call, and at a sentence of the table that nothing shows; each is named with its file and line.
+- **The build holds this** (`debian/rules`). `check-sources.py` stops it at a sentence the code shows and the table lacks, at a translation call it cannot read, does not know or that reads another catalogue, at plain words of two or more outside such a call (one word only in the places it knows), and at a sentence of the table that nothing shows; each is named with its file and line.
   `check-po.py` stops it at a lost or changed `%N`, "Throw" translated away and a wrong number of plural forms; `make-po.py --check` at a catalogue, or a translated key of the three files below, that is not the table's.
   What the check of the sources does not see is a list in its header.
 - **A literal that is no sentence** (a protocol's word, a state a script reads) gets a line in `po/tools/not-sentences.txt`: the literal, its file, the reason.

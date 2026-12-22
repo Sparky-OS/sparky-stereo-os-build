@@ -1101,7 +1101,7 @@ bool Renderers::start()
     if (!signalId || query.n_params != 4 || param(0) != G_TYPE_STRING || param(1) != G_TYPE_UINT || param(2) != G_TYPE_INT
         || param(3) != soup_message_headers_get_type()) {
         qCWarning(THROW) << "GSSDP message-received parameters do not match";
-        m_error = i18nc("@info whole sentences after 'This computer cannot search for televisions.'", "Install system updates and try again. If the problem continues, report it to Sparky Stereo OS.");
+        m_error = i18nc("@info whole sentences after 'This computer cannot search for televisions.'", "Install system updates, log out and log in again, then try again. If the problem continues, report it to Sparky Stereo OS.");
         return false;
     }
     // UDA 1.0 and IPv4, as the edition's control points use (kcm-ums); port 0: a control point serves nothing

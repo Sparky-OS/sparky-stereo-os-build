@@ -9,22 +9,47 @@
 #   plural form both sentences), in C++ and QML;
 #   every pair CONTEXT, TEXT in an argument or initialiser list whose context starts with "@": fail(), Tell::failure(),
 #   Tell::words(), Said{} and the kept failures.
+# The catalogue a call reads (its domain): a call of the d forms names it itself, and any other than this package's
+# (sparky-stereo-throw) is a fault; a C++ call without the d takes TRANSLATION_DOMAIN, which is read in CMakeLists.txt; a QML
+# call without the d takes the domain of the program that opened the page, never this package's, so it is a fault. Whether that
+# program then finds the installed catalogue is not checked here.
 # A fault, by name:
-#   a call of the family without a context, a name of the family this check does not know, a name of it that is not called,
-#   and Qt's own family (tr, qsTr, qsTranslate, QT_TR_NOOP and the rest) or gettext's: their words never reach this catalogue;
-#   a call whose context or text cannot be followed to a literal, and a quote with no pair;
+#   a call of the family without a context, with another domain or, in QML, with none, a name of the family this check does not
+#   know, a name of it that is not called, and Qt's own family (tr, qsTr, qsTranslate, QT_TR_NOOP and the rest) or gettext's:
+#   their words never reach this catalogue;
+#   a call whose context or text cannot be followed to a literal, a quote with no pair, and an escape this check cannot decode;
 #   a literal of two or more words anywhere that no such call or pair reads, but for the program's log (qCDebug, qCInfo,
 #   qCWarning, qCCritical);
 #   a literal of one word in a place that shows it to a person (SHOWN_*, STREAMS, QML_SHOWN below);
 #   a kind of file under src or kcm it does not know, and a sentence of the table no source shows.
 # A literal that is no sentence (a protocol's words, a state word a script reads, a log line made before it is logged) stands
-# in not-sentences.txt with its file and the reason, and may then stand anywhere in that file; a line there that names nothing
-# in the sources is a fault too.
-# What this check does NOT see, so its "0 missing" says nothing about it:
-#   one word kept first in a variable, a member or a property that is not in the lists below, or joined to others by "+" there;
-#   the program's log lines, which are English by design;
+# in not-sentences.txt with its file and the reason. That line excuses the text anywhere in the file it names, also where a
+# person would read it. A line there that names nothing in the sources is a fault too.
+# What this check does NOT see, so its "0 missing" says nothing about it. Each form is planted by tests/words-forms.py as
+# "passed over, in the header", which fails when this list and what is passed over are not the same:
+#   - one word returned by a function: return QStringLiteral("Unavailable"), or in QML text: word();
+#   - one word kept first in a variable, a member or a property that is not in the lists below, also when a ?: chooses it there;
+#   - one word joined to a placeholder, "Failed: %1", or to another by a hyphen, "not-found", outside the places of the lists;
+#   - one word given to a call that is not in SHOWN_CALLS: addItem("Automatic"), addAction("Stop") of a menu or of a
+#     notification, new QLabel("Stopped"), std::println("Stopped");
+#   - one word in a list or a table: QStringList{"Automatic"}, const char *const T[], and QML's model: ["Automatic"] and
+#     ListElement { name: "Automatic" };
+#   - one word given to a QML property that is not in QML_SHOWN: displayText: "Automatic";
+#   - one word through a macro or a function of ours: TR("Stopped"), say("Stopped");
+#   - one word through a translation behind a class of ours or KI18n's: ThrowKcm::tr("Stopped"),
+#     KLocalizedString::i18nfoo("Stopped");
+#   - one word as an argument put into a translated sentence: the {} of fail(), the arguments of i18nc() after its text;
+#   - a literal that begins with "@", which is taken for a context;
+#   - words between < and >, which are taken for a tag: "<a device on this network>";
+#   - a sentence inside ${...} of a QML template literal;
+#   - a sentence between a digit separator, 1'000, and the next ' of its line;
+#   - a text of not-sentences.txt in another place of the file its line names;
+#   - the same English as the call's own sentence beside it in that call: fail()'s last argument is the sentence for the log;
+#   - a KI18n call with a text made at run time in a function of HANDED_ON;
+#   - the program's log lines, qCInfo() and the rest, which are English by design.
+# Nor what stands outside the sources, so nothing of it can be planted:
 #   a text built in another library or by another machine: D-Bus's own error texts, FFmpeg's, PipeWire's and Qt's words after
-#   a colon, a television's own answers, and the Cast channel's codes ("heartbeat-lost") where a message shows them;
+#   a colon, a television's own answers, and the Cast channel's codes ("heartbeat-lost", "ERROR") where a message shows them;
 #   the words of data/devices.json (what a model name tells: "speaker group", "not in the table");
 #   the keys of the notification, desktop and settings-page files: make-po.py --check holds those to the table;
 #   the systemd unit's Description, the package's description, its manual page and its README.
@@ -38,6 +63,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 RECIPE = ARGS[0] if ARGS else os.path.join(HERE, "..", "..")
+DOMAIN = "sparky-stereo-throw"
 CPP, QML = (".cpp", ".cc", ".cxx", ".c", ".h", ".hpp"), (".qml", ".js", ".mjs")
 OTHER = ("CMakeLists.txt", ".json", ".qrc", "qmldir")  # no words of a program, or read by make-po.py
 
@@ -69,7 +95,8 @@ WORD = re.compile(r"[^\W\d_]{2}")
 
 
 def literal(text):
-    return bytes(text[1:-1], "utf-8").decode("unicode_escape").encode("latin-1").decode("utf-8")
+    """the text of a "..." token, and nothing for another token"""
+    return "" if text[0] != '"' or len(text) < 2 else bytes(text[1:-1], "utf-8").decode("unicode_escape").encode("latin-1").decode("utf-8")
 
 
 def token(m, qml):
@@ -89,12 +116,19 @@ class Source:
         self.name = name
         self.qml = name.endswith(QML)
         self.tokens = []  # (text, line)
+        self.escapes = []  # (line, why)
         line = 1
         for m in TOKEN.finditer(text):
             t = m.group(0)
             if not (t.isspace() or t.startswith("//") or t.startswith("/*")):
-                self.tokens.append((token(m, self.qml), line))
-            line += t.count("\n")
+                t = token(m, self.qml)
+                try:
+                    literal(t)
+                except UnicodeError:  # "\u2026", or bytes that are no UTF-8
+                    self.escapes.append((line, f"an escape this check cannot decode, write the character itself: {t}"))
+                    t = '""'
+                self.tokens.append((t, line))
+            line += m.group(0).count("\n")
         self.end = {}
         self.parent = []  # of each token, the bracket it stands in, or None
         stack = []
@@ -345,6 +379,8 @@ def read(recipe, allowed):
         for i, name in enumerate(text):
             form = KI18N.match(name)
             where = f"{path}:{source.tokens[i][1]}"
+            if name == "TRANSLATION_DOMAIN":
+                unread.append((where, "TRANSLATION_DOMAIN is set in CMakeLists.txt alone"))
             if not FAMILY.match(name) or name.startswith('"') or text[i - 1:i] == ["::"] and text[i - 2] not in ("QObject", "QCoreApplication"):
                 continue
             if not form:
@@ -357,6 +393,11 @@ def read(recipe, allowed):
                 start, args = i + 1, source.arguments[i + 1]
                 n = 1 if form.group(1) else 0
                 last = n + (2 if form.group(3) else 1)
+                domain = source.texts(*args[0], start) if n else None
+                if n and domain != [DOMAIN]:
+                    unread.append((where, f"{name}() with {'the domain ' + ' or '.join(domain) if domain else 'a domain this check cannot follow'}: the catalogue is {DOMAIN}"))
+                elif not n and source.qml:
+                    unread.append((where, f"{name}() in QML names no domain, and the page's own is not {DOMAIN}: use the form with d"))
                 source.trail = []
                 parts = [source.texts(*args[k], start) if len(args) > k else None for k in range(n, last + 1)]
                 if all(parts) and all(c.startswith("@") for c in parts[0]):
@@ -382,7 +423,7 @@ def read(recipe, allowed):
                     take(start, contexts, texts, text[start - 1] + "()" if text[start] == "(" else "a kept sentence")
                 elif not {(path, source.function(start)[0]), (path, text[start - 1])} & HANDED_ON:
                     unread.append((where, f"[{contexts[0]}] with a text this check cannot follow"))
-        unread += [(f"{path}:{line}", why) for line, why in source.plain(allowed)]
+        unread += [(f"{path}:{line}", why) for line, why in source.escapes + list(source.plain(allowed))]
     return found, unread
 
 
@@ -425,6 +466,9 @@ def main():
     allowed, unread = not_sentences(os.path.join(HERE, "not-sentences.txt"))
     found, more = read(RECIPE, allowed)
     unread += more
+    named = re.findall(r'-DTRANSLATION_DOMAIN=\\?"([^"\\]*)', open(os.path.join(RECIPE, "CMakeLists.txt"), encoding="utf-8").read())
+    if named != [DOMAIN]:
+        unread.append(("CMakeLists.txt", f"TRANSLATION_DOMAIN is {' and '.join(named) or 'not set'}: the catalogue is {DOMAIN}"))
     unread += [("po/tools/not-sentences.txt", f"names nothing in {name}: {words!r}") for (words, name), used in allowed.items() if not used]
     if "--list" in sys.argv:
         for where, c, m, _ in found:

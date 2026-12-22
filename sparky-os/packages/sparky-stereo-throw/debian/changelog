@@ -1,3 +1,23 @@
+sparky-stereo-throw (0.4.10) unstable; urgency=medium
+
+  * Say in two sentences that a person has to log out and in again after
+    installing system updates: the service keeps the encoders and libraries
+    it found when it started, so trying again alone was refused again.
+  * The check of the sources stops at a translation call that names no
+    domain or another package's, and names file and line of an escape it
+    cannot decode. Outside a translation call it stops at plain words of two
+    or more, and at one word in the places it knows; its header lists every
+    other form it passes over, and each is kept as a planted text.
+  * Every name of its lists of places a person reads has a planted text, and
+    the test stops when one has none.
+  * A number whose translation is its English in every form is owed. French
+    and Brazilian Portuguese count nothing as one thing, as KDE's own
+    catalogues do.
+  * The list of literals that are no sentence says that the page shows
+    Cast's "ERROR".
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 18:17:07 +0000
+
 sparky-stereo-throw (0.4.9) unstable; urgency=medium
 
   * The check of the sources knows every form of a translation call and stops
