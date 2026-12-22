@@ -8,8 +8,8 @@ Description: The 3D viewer turns only by what the stereo layer did not already t
  as it was pressed; one the layer did not turn is turned by the whole angle, as before.
  Three cases of that: a pair the layer turned and the person turned upside down has its eyes exchanged; with "Use Exif
  orientation information" off (asked from the setting), a pair the album shows tall as it is stored is shown by the program's
- own flat view; and a wide picture that is no pair, turned by its format alone, is shown whole from the layer's picture, since
- this program loads it on its side.
+ own flat view until the person turns it; and a wide picture that is no pair, turned by its format alone, is shown whole from
+ the layer's picture, since this program loads it on its side.
  After a rotation in the album, the 3D view and the album's own flat picture of a file turned by its format alone stay the
  format's turn apart, as before this patch: this program loads such a file as it is stored (queue row 1338).
  StereoLayer 1.26.3 is required for the new call; its libstereo-layer1 Breaks a kphotoalbum without this patch.
@@ -105,9 +105,9 @@ Last-Update: 2026-12-22
      m_picture = m_path.isEmpty() ? Stereo::Picture() : Stereo::Picture::load(m_path, options, m_output.mode());
 +    m_whole = false;
 +    // With "Use Exif orientation information" off the database's angle holds no EXIF turn: a pair its EXIF lays down is in the
-+    // album as it is stored, tall, and a tall picture is no pair by its shape. The program's own flat view shows it. The
-+    // setting is asked, never guessed from the angle: a person's own quarter turn can leave the same one.
-+    if (exif % 180 != 0 && angle % 180 != 0 && !Settings::SettingsData::instance()->useEXIFRotate()
++    // album as it is stored, tall, and a tall picture is no pair by its shape. The program's own flat view shows it, until the
++    // person turns it. The setting is asked, never guessed from the angle: with it on, a person's turn back leaves 0 too.
++    if (m_angle == 0 && exif % 180 != 0 && !Settings::SettingsData::instance()->useEXIFRotate()
 +        && m_picture.source == Stereo::Picture::Source::Shape)
 +        m_picture = Stereo::Picture();
      // one eye of a pair is still a pair to correct: the layer names where its decision came from
