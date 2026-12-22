@@ -19,7 +19,7 @@ Description: Encoder: one small NVENC session opened first and kept for the proc
  on the processor, died every time its first client left while the second stayed. The death does not come at a fixed
  time after the client leaves: with the client leaving 4 s (five runs) or 8 s (three runs) after the server's first
  frame, the last frame came 10.74 to 10.89 s after that first one, and with the client leaving at 15 s (three runs),
- 20.68 to 20.80 s after it; under gdb the fault is in libnvcuvid.so.1 at the offset of the remake's death. With the
+ 20.68 to 20.81 s after it; under gdb the fault is in libnvcuvid.so.1 at the offset of the remake's death. With the
  card's conversion it lived three runs: both streams' encoders are remade at the same moment, when the process's
  conversion settles. With this change it lived three runs on each conversion and ended within 10 s of SIGTERM once
  idle; built without it, it died three runs of three.

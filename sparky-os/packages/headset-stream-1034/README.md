@@ -67,3 +67,12 @@ Continuation 24 (`NEXT=28` for KRdp on the staged +27; KPipeWire +20 stays):
 - KRdp `r1034-0031` (red) and `r1034-0032`: the drain's 4 s excuse the phone once after the last acknowledgement, however many holds follow. Without it a phone that stopped as the search began a drain was noticed 28 s later: every window of the search failed and the next drain held the encoder 0.5 s after the last hold ended (rig row c24-t69-stopdrain6-r28-1, the first build of +28); with it 5.2 s (c24-t69-stopdrain6-tree28b-1).
 
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.
+
+Row 888, continuation 10 (`NEXT=27` for KPipeWire on the published +20, over row 1309's staged +24):
+
+- `r1309-0001` to `-0003`: row 1309's picture item, unchanged from its stage, with its build dependencies and symbols.
+- `r888-0010`: the card's conversion is prepared by a helper process, `kpipewire-prepare-card-conversion` in the multiarch `libexec` folder, not by a thread of the program: NVIDIA's driver compiling on that thread died in `free()` when its program ended meanwhile.
+- `r888-0011`: a small NVENC session that is refused turns off NVENC for its own codec only.
+- `r888-0012`: every end of a stream is told once (the source gone, a stream that cannot be created), and only an end.
+- `r888-0013` to `-0017`: commits of KPipeWire's master since 6.7.4, each with its author: 0241fb3b (George G), ed321774, 4a5f0fb9 and 45d7f2f9 (Harald Sitter), f95f7c04 (Andy Weber).
+- `r888-0018`: a stream destroyed after its program's `QCoreApplication` ends too.

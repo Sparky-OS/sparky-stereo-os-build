@@ -380,6 +380,73 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'An encoder that cannot be opened again after a change of the target bitrate, the quantiser ceiling, the key frame interval or (hevc_vaapi) the frame packing, and a filter graph that cannot be recovered, are told through encodingError, once, before the stream ends, as a failed remake and a failed rebuild for a new size already are; before, the stream finished as if it had been stopped, with nothing told (row 888).'
                'The small NVENC session is tried once in a process: when it cannot be opened (no NVIDIA card, every encoder session of the card taken), NVENC is not used until the program is started again and the log says so once, with the reason, and with what NVIDIA'"'"'s driver does only where an NVIDIA device is there; KPipeWire'"'"'s choice goes on to the next encoder, and a stream that forced NVENC does not start. An NVENC encoder refused for a stream is a warning in the log, no longer a debug line (row 888).')
         ;;
+    kpipewire:27)
+        # Supersede the unpublished +21 to +25 directly from published +20: row 1309's +24 as its stage holds it (r888-0001 to
+        # 0006, then r1309-0001 to 0003 unchanged, its three build dependencies and its five symbols), r888-0007 to 0009 as
+        # +25 had them (0007's header with a corrected figure), and continuation 10's r888-0010 to 0018, five of them
+        # upstream's own commits. The four added symbols of the recorder carry +27, the first of this series meant for
+        # publication; the picture item's five keep +24, as row 1309 wrote them.
+        dsc="$base/kpipewire_6.7.4-1+stereo3d20.dsc"
+        sha=6449b0768a0b2b676ec83fbe5247a9d7a1c7def55baf7307f3a52dd09aa4785a
+        version=6.7.4-1+stereo3d27
+        series=(r888-0001-Encoder-write-the-frame-packing-a-consumer-names-while-encoding.patch
+                r888-0002-Produce-close-the-old-encoder-before-the-remade-one-opens.patch
+                r888-0003-Produce-a-remade-encoder-that-cannot-be-made-is-told-and-the-stream-ends.patch
+                r888-0004-Produce-at-a-constant-rate-one-clock-and-one-credit-for-new-and-repeated-frames.patch
+                r888-0005-Produce-an-encoder-rebuilt-for-a-new-size-that-cannot-be-made-is-told-and-the-stream-ends.patch
+                r888-0006-Produce-close-the-old-encoder-before-the-one-rebuilt-for-a-new-size-opens.patch
+                r1309-0001-PipeWireSourceItem-show-a-stream-of-two-views-as-one-view.patch
+                r1309-0002-PipeWireSourceItem-show-a-pair-in-a-declared-layer-each-view-to-its-eye.patch
+                r1309-0003-PipeWireSourceItem-one-connection-for-every-layer-a-refusal-that-lasts-as-long-as-its-reason.patch
+                r888-0007-Encoder-one-small-NVENC-session-opened-first-and-kept-for-the-process-s-life.patch
+                r888-0008-Produce-an-encoder-that-cannot-be-restarted-or-recovered-is-told-before-the-stream-ends.patch
+                r888-0009-Encoder-a-small-NVENC-session-that-cannot-be-opened-is-tried-once-and-said-once.patch
+                r888-0010-NVENC-the-card-s-conversion-is-prepared-in-a-process-of-its-own.patch
+                r888-0011-NVENC-a-refusal-is-the-codec-s-not-the-card-s.patch
+                r888-0012-Every-end-of-an-encoded-stream-is-told-once-and-only-an-end.patch
+                r888-0013-Fix-NULL-pointer-dereference-with-SPA-DATA-MemPtr-buffers.patch
+                r888-0014-pwhelpers-do-not-miscalculate-the-buffer-size.patch
+                r888-0015-encoder-make-sure-to-never-leak-frames.patch
+                r888-0016-Don-t-use-dma-buf-with-software-renderers.patch
+                r888-0017-stop-leaking-dictionaries.patch
+                r888-0018-A-stream-destroyed-after-its-program-s-QCoreApplication-ends-too.patch)
+        ours=("${series[@]}")
+        control=('               libpipewire-0.3-dev (>= 0.3.33~),|               libpipewire-0.3-dev (>= 0.3.33~),
+               libstereo-declare-dev (>= 1.12.2~),'
+                 '               libwayland-dev,|               libwayland-dev (>= 1.24.0~),'
+                 '               qt6-declarative-dev (>= 6.6.0+dfsg~),|               qt6-declarative-dev (>= 6.6.0+dfsg~),
+               wayland-protocols,')
+        # the helper of r888-0010
+        install=('libkpipewirerecord6|usr/lib/${DEB_HOST_MULTIARCH}/libexec/kpipewire-prepare-card-conversion')
+        symbols=('libkpipewire6| _ZN18PipeWireSourceItem12updatePolishEv@Base 6.7.4-1+stereo3d24'
+                 'libkpipewire6| _ZN18PipeWireSourceItem24stereoLayerActiveChangedEv@Base 6.7.4-1+stereo3d24'
+                 'libkpipewire6| _ZN18PipeWireSourceItem25stereoLayerFailureChangedEv@Base 6.7.4-1+stereo3d24'
+                 'libkpipewire6| _ZNK18PipeWireSourceItem18stereoLayerFailureEv@Base 6.7.4-1+stereo3d24'
+                 'libkpipewire6| _ZNK18PipeWireSourceItem19isStereoLayerActiveEv@Base 6.7.4-1+stereo3d24'
+                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream15setFramePackingERKNS_12FramePackingE@Base 6.7.4-1+stereo3d27'
+                 'libkpipewirerecord6| _ZN25PipeWireBaseEncodedStream20canWriteFramePackingERK7QStringRKNS_12FramePackingE@Base 6.7.4-1+stereo3d27'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12FramePacking7isValidEb@Base 6.7.4-1+stereo3d27'
+                 'libkpipewirerecord6| _ZNK25PipeWireBaseEncodedStream12framePackingEv@Base 6.7.4-1+stereo3d27')
+        items=('The H.264 and HEVC encoders write the frame packing SEI a consumer names (setFramePacking, with the SEI'"'"'s own fields: every frame_packing_arrangement_type of H.264 Table D-9 and H.265 Table D.8, the quincunx flag, content_interpretation_type 0, 1 or 2), while they encode, from Stereo 3D side data on each frame; a change makes the next frame one key frame with the new mark (HEVC VA-API is opened again for it); canWriteFramePacking answers per value and encoder (libx264 content 1 only, libopenh264 and libx265 none); a refused frame keeps the change for the next one; nothing changes for a consumer that names none (row 888).'
+               'When the card'"'"'s conversion for NVENC is settled during a stream, the old encoder is closed before the remade one opens, as restartEncoder and recoverFilter do: with NVIDIA'"'"'s driver 615.71.09 KRdp died seconds later in every run that closed the process'"'"'s first NVENC session while the remade one was open (SIGSEGV in libnvcuvid.so.1, 10.75 to 10.82 s after the first frame), and lived in every run with the old one closed first (three runs each, alone on the card, with each other change of the series left out in turn); NVIDIA'"'"'s developer forum reports that use after free since driver 520.56.06 (topic 269974) (row 888).'
+               'A remade encoder that cannot be made is told through encodingError and the stream ends (destroy, queued from the PipeWire callback), as restartEncoder and recoverFilter end, and a parameter change before destroy runs does not set the stream up again; before, one log line and a null encoder that the consumer waited on (row 888).'
+               'At a constant rate, new and repeated frames spend one credit on one steady clock: the repeat timer counted from each new frame and encoded outside the credit, so a stream asked for 30 pictures a second carried 35 to 41 (row 888). The repeat timer is a precise one for every consumer; without a constant rate it keeps its one repeat after 100 ms, now within a millisecond of it.'
+               'An encoder rebuilt for a new size of the source that cannot be made is told through encodingError and the stream ends, as a failed remake ends; before, one log line and the worker threads stopped with a null encoder that the consumer waited on (row 888).'
+               'An encoder rebuilt for a new size of the source closes the old one first, as a remake does: on the published +20, and on this series without the change, KRdp died seconds after the screen it streamed was turned (SIGSEGV in libnvcuvid.so.1, three runs of three each), and with it lived through both turns (three of three) (row 888).'
+               'One small NVENC session (256x144) is opened before the process'"'"'s first NVENC encoder, on the CUDA device the encoders share, kept open while the process runs and closed at its exit: khizbulin'"'"'s workaround on NVIDIA'"'"'s developer forum for the same use after free (topic 269974), confirmed there by war4peace, bot.nuunuu and jawilso3. With two streams in one process, the first-opened one ending while the other runs, a KRdp server with two clients, the picture converted on the processor, died each time its first client left (SIGSEGV in libnvcuvid.so.1): 10.74 to 10.89 s after the first frame when the client left at 4 or 8 s, 20.68 to 20.80 s after it when the client left at 15 s; with the session kept it lived (three of three with the processor'"'"'s conversion, three of three with the card'"'"'s). The session is closed by an exit handler registered after the driver'"'"'s own, which waits for every NVENC session still open: with the session left open, Spectacle was still running 12 s after an NVENC recording'"'"'s stop. The cost, for the whole life of every process that uses NVENC: one of the card'"'"'s encoder sessions, 4 MiB of card memory and 14 MiB of resident memory (row 888).'
+               'An encoder that cannot be opened again after a change of the target bitrate, the quantiser ceiling, the key frame interval or (hevc_vaapi) the frame packing, and a filter graph that cannot be recovered, are told through encodingError, once, before the stream ends, as a failed remake and a failed rebuild for a new size already are; before, the stream finished as if it had been stopped, with nothing told (row 888).'
+               'The small NVENC session is tried once in a process: when it cannot be opened (no NVIDIA card, every encoder session of the card taken), NVENC is not used until the program is started again and the log says so once, with the reason, and with what NVIDIA'"'"'s driver does only where an NVIDIA device is there; KPipeWire'"'"'s choice goes on to the next encoder, and a stream that forced NVENC does not start. An NVENC encoder refused for a stream is a warning in the log, no longer a debug line (row 888).'
+               'A window'"'"'s live preview on a 3D output (the task manager'"'"'s tooltip) shows the window in 3D: PipeWireSourceItem shows a stream marked as two views side by side in a declared layer under its window, each view to its eye, through libstereo-declare; it drew the whole pair as one picture, so the preview showed two small copies of the window side by side, alike in both eyes (row 1309).'
+               'One connection per process holds what the layers share (a thread with its event queue, one registry freed on the compositor with wl_fixes, one of each global); a layer holds only its own surface, subsurface, viewport, declaration and buffers, and exists only while its item is shown whole, so nothing grows on the compositor with the number of previews shown. The subsurface is synchronised with its window, and at a fractional scale the hole and the layer cover the same device pixels (row 1309).'
+               'Where the layer cannot be made, the pair is shown as its left view, whole and flat: the read-only properties stereoLayerActive and stereoLayerFailure say so and why, the journal says each reason once (a compositor that takes no stereo content declaration, and an item an effect hides from its window as the sharing dialog'"'"'s chooser does, included), and a refusal lasts only as long as its reason. A window on a 3D output previewed on a 2D output is drawn from its left view. A stream without the mark, and what every recording client receives, are unchanged (row 1309).'
+               'Build-Depends: libstereo-declare-dev (>= 1.12.2~) and wayland-protocols for the layer, libwayland-dev (>= 1.24.0~) for wl_fixes; libkpipewire6 takes no Qt private ABI (row 1309).'
+               'A program that ends while the card'"'"'s conversion for NVENC is being prepared ends as it should: the preparation (NVIDIA'"'"'s driver compiling scale_cuda, 8 to 14 seconds with an empty compile cache) ran on a thread of the program and the driver'"'"'s free() aborted in the program'"'"'s exit, for one Spectacle'"'"'s after a short recording; it runs in a helper of its own now, kpipewire-prepare-card-conversion, which ends with its program (row 888).'
+               'A small NVENC session that cannot be opened turns off NVENC for its own codec, no longer for the other one too (row 888).'
+               'Every end of an encoded stream is told through encodingError, once, and only an end: a source the compositor ends (its stream is then finished and destroyed) and a stream that cannot be created (destroying it waited for ever) were told to nobody; the word that an encoder gives no output no longer hides the end that follows; buffers without memory are told once; an end the consumer asked for is told as none (row 888).'
+               'Carry five commits of KPipeWire'"'"'s master: a null pointer with SPA_DATA_MemPtr buffers (George G), a copied frame'"'"'s size and leaked frames and dictionaries (Harald Sitter), no dma-buf with software renderers, which leak every import (Andy Weber).'
+               'A stream destroyed after its program'"'"'s QCoreApplication finishes its frames, closes its output and ends; it waited for ever, for one Spectacle'"'"'s when the screen it records is turned off (row 888).'
+               'Supersedes the unpublished +stereo3d21 to +stereo3d25.')
+        ;;
     krdp:27)
         dsc="$base/krdp_6.7.4-1+stereo3d26.dsc"
         sha=30133aa41b26221fc5e431a8fb3ce2bc064f5ab3b3d1707677e9a2b59577b071
@@ -460,6 +527,12 @@ for entry in "${symbols[@]+"${symbols[@]}"}"; do
     [[ -f $overlay/$package.symbols ]] || cp "$work/base/debian/$package.symbols" "$overlay/$package.symbols"
     grep -qxF -- "$line" "$overlay/$package.symbols" && { echo "$package.symbols already has $line" >&2; exit 1; }
     printf '%s\n' "$line" >> "$overlay/$package.symbols"
+done
+for entry in "${install[@]+"${install[@]}"}"; do
+    package=${entry%%|*} line=${entry#*|}
+    [[ -f $overlay/$package.install ]] || cp "$work/base/debian/$package.install" "$overlay/$package.install"
+    grep -qxF -- "$line" "$overlay/$package.install" && { echo "$package.install already has $line" >&2; exit 1; }
+    printf '%s\n' "$line" >> "$overlay/$package.install"
 done
 item_args=()
 for item in "${items[@]}"; do item_args+=(--item "$item"); done
