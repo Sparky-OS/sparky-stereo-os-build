@@ -383,7 +383,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
     kpipewire:27)
         # Supersede the unpublished +21 to +25 directly from published +20: row 1309's +24 as its stage holds it (r888-0001 to
         # 0006, then r1309-0001 to 0003 unchanged, its three build dependencies and its five symbols), r888-0007 to 0009 as
-        # +25 had them (0007's header with a corrected figure), and continuation 10's r888-0010 to 0018, five of them
+        # +25 had them (0007's header with a corrected figure), and continuation 10's r888-0010 to 0019, five of them
         # upstream's own commits. The four added symbols of the recorder carry +27, the first of this series meant for
         # publication; the picture item's five keep +24, as row 1309 wrote them.
         dsc="$base/kpipewire_6.7.4-1+stereo3d20.dsc"
@@ -409,7 +409,8 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                 r888-0015-encoder-make-sure-to-never-leak-frames.patch
                 r888-0016-Don-t-use-dma-buf-with-software-renderers.patch
                 r888-0017-stop-leaking-dictionaries.patch
-                r888-0018-A-stream-destroyed-after-its-program-s-QCoreApplication-ends-too.patch)
+                r888-0018-A-stream-destroyed-after-its-program-s-QCoreApplication-ends-too.patch
+                r888-0019-A-stream-stopped-while-its-source-is-not-streaming-keeps-its-last-frames.patch)
         ours=("${series[@]}")
         control=('               libpipewire-0.3-dev (>= 0.3.33~),|               libpipewire-0.3-dev (>= 0.3.33~),
                libstereo-declare-dev (>= 1.12.2~),'
@@ -445,6 +446,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
                'Every end of an encoded stream is told through encodingError, once, and only an end: a source the compositor ends (its stream is then finished and destroyed) and a stream that cannot be created (destroying it waited for ever) were told to nobody; the word that an encoder gives no output no longer hides the end that follows; buffers without memory are told once; an end the consumer asked for is told as none (row 888).'
                'Carry five commits of KPipeWire'"'"'s master: a null pointer with SPA_DATA_MemPtr buffers (George G), a copied frame'"'"'s size and leaked frames and dictionaries (Harald Sitter), no dma-buf with software renderers, which leak every import (Andy Weber).'
                'A stream destroyed after its program'"'"'s QCoreApplication finishes its frames, closes its output and ends; it waited for ever, for one Spectacle'"'"'s when the screen it records is turned off (row 888).'
+               'A stream stopped while its source stands still or has gone writes the frames its encoder still holds; they were lost, for one a whole short recording of Spectacle'"'"'s whose screen was turned off (row 888).'
                'Supersedes the unpublished +stereo3d21 to +stereo3d25.')
         ;;
     krdp:27)

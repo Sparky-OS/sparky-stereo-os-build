@@ -76,3 +76,4 @@ Row 888, continuation 10 (`NEXT=27` for KPipeWire on the published +20, over row
 - `r888-0012`: every end of a stream is told once (the source gone, a stream that cannot be created), and only an end.
 - `r888-0013` to `-0017`: commits of KPipeWire's master since 6.7.4, each with its author: 0241fb3b (George G), ed321774, 4a5f0fb9 and 45d7f2f9 (Harald Sitter), f95f7c04 (Andy Weber).
 - `r888-0018`: a stream destroyed after its program's `QCoreApplication` ends too.
+- `r888-0019`: a stream stopped while its source is not streaming keeps its last frames.
