@@ -1,3 +1,20 @@
+sparky-stereo-throw (0.4.11) unstable; urgency=medium
+
+  * No sentence, program or catalogue changes; only the package's own checks
+    and their description do.
+  * The check of the sources stops at another package's catalogue also when
+    withDomain(), toString(), a CMakeLists.txt, a .cmake file or debian/rules
+    names it, or when this package's own is named no more; at a sentence that
+    is translated in one place and shown plain in another; at words behind a
+    QML regular expression, in a macro's #x and in a new file of words; and
+    at one word in more of the places a person reads.
+  * A source file that is not UTF-8 stops the check with the file's name and
+    line instead of a traceback.
+  * The check's header says what it is: it stops the planted forms, lists the
+    forms known to pass, and a form nobody planted may pass.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Tue, 22 Dec 2026 22:30:18 +0000
+
 sparky-stereo-throw (0.4.10) unstable; urgency=medium
 
   * Say in two sentences that a person has to log out and in again after

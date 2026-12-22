@@ -1,35 +1,45 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Every sentence the code shows is in the table (strings.py) with its context, and every sentence of the table is shown. The
+# This check stops the forms of a shown text that tests/words-forms.py plants (348 forms, 43 of them known to pass) and lists
+# below the forms known to pass. It is no proof that every shown text was found: a form nobody planted may pass. Whoever finds
+# one plants it there and stops it here, or adds its line to the list.
+# It holds the sentences the code shows to the table (strings.py) with their contexts, and the table to the code. The
 # sources (src and kcm, their sub-folders too) are read as tokens, so a sentence split over several literals, held in a
 # variable first, chosen by a ?: or handed on by a function's parameter is seen as well as one written inside the call.
 # Read are:
 #   every call of KI18n's family with a context: i18nc, i18ndc, i18ncp, i18ndcp and their k, x, kx, kl and klx forms (of a
 #   plural form both sentences), in C++ and QML;
-#   every pair CONTEXT, TEXT in an argument or initialiser list whose context starts with "@": fail(), Tell::failure(),
-#   Tell::words(), Said{} and the kept failures.
+#   every pair CONTEXT, TEXT in an argument or initialiser list whose context starts with "@", in a place that translates it:
+#   PAIR_CALLS below (fail(), Tell::failure(), Tell::words()), Said{} and what is declared as a Said or a list of them.
 # The catalogue a call reads (its domain): a call of the d forms names it itself, and any other than this package's
-# (sparky-stereo-throw) is a fault; a C++ call without the d takes TRANSLATION_DOMAIN, which is read in CMakeLists.txt; a QML
-# call without the d takes the domain of the program that opened the page, never this package's, so it is a fault. Whether that
-# program then finds the installed catalogue is not checked here.
+# (sparky-stereo-throw) is a fault, and so is one given by withDomain() or toString(). A C++ call without the d takes
+# TRANSLATION_DOMAIN: one add_definitions() of the first CMakeLists.txt sets it, and any other line that names it there, in a
+# CMakeLists.txt or .cmake of src and kcm, in debian/rules or in a source is a fault. A QML call without the d takes the domain
+# of the program that opened the page, never this package's, so it is a fault. Whether that program then finds the installed
+# catalogue is not checked here.
 # A fault, by name:
 #   a call of the family without a context, with another domain or, in QML, with none, a name of the family this check does not
 #   know, a name of it that is not called, and Qt's own family (tr, qsTr, qsTranslate, QT_TR_NOOP and the rest) or gettext's:
 #   their words never reach this catalogue;
-#   a call whose context or text cannot be followed to a literal, a quote with no pair, and an escape this check cannot decode;
+#   a call whose context or text cannot be followed to a literal, a quote with no pair, an escape this check cannot decode, a
+#   macro that makes a text of what it is given (#x), and a file that is not UTF-8;
+#   a pair in a place that is not known to translate it, and a variable whose sentence is translated and also shown as it is;
 #   a literal of two or more words anywhere that no such call or pair reads, but for the program's log (qCDebug, qCInfo,
 #   qCWarning, qCCritical);
-#   a literal of one word in a place that shows it to a person (SHOWN_*, STREAMS, QML_SHOWN below);
-#   a kind of file under src or kcm it does not know, and a sentence of the table no source shows.
+#   a literal of one word, or of a unit of one letter ("%1 s"), in a place that shows it to a person (SHOWN_*, STREAMS and
+#   the streams the sources declare, QML_SHOWN below);
+#   a kind of file under src or kcm it does not know, a .json there or a file in data that make-po.py does not hold to the
+#   table, and a sentence of the table no source shows.
 # A literal that is no sentence (a protocol's words, a state word a script reads, a log line made before it is logged) stands
 # in not-sentences.txt with its file and the reason. That line excuses the text anywhere in the file it names, also where a
 # person would read it. A line there that names nothing in the sources is a fault too.
-# What this check does NOT see, so its "0 missing" says nothing about it. Each form is planted by tests/words-forms.py as
-# "passed over, in the header", which fails when this list and what is passed over are not the same:
+# What this check is known NOT to see, so its "0 missing" says nothing about it. Each form is planted by tests/words-forms.py as
+# "passed over, in the header", which fails when this list and the planted ones that pass are not the same:
 #   - one word returned by a function: return QStringLiteral("Unavailable"), or in QML text: word();
 #   - one word kept first in a variable, a member or a property that is not in the lists below, also when a ?: chooses it there;
-#   - one word joined to a placeholder, "Failed: %1", or to another by a hyphen, "not-found", outside the places of the lists;
+#   - one word joined to a placeholder, "Failed: %1" or "Failed:%1", to a number, "5 seconds", or to another word by a hyphen or
+#     a slash, "not-found", "Audio/Video", and a unit of one letter, "%1 s", outside the places of the lists;
 #   - one word given to a call that is not in SHOWN_CALLS: addItem("Automatic"), addAction("Stop") of a menu or of a
 #     notification, new QLabel("Stopped"), std::println("Stopped");
 #   - one word in a list or a table: QStringList{"Automatic"}, const char *const T[], and QML's model: ["Automatic"] and
@@ -43,6 +53,13 @@
 #   - words between < and >, which are taken for a tag: "<a device on this network>";
 #   - a sentence inside ${...} of a QML template literal;
 #   - a sentence between a digit separator, 1'000, and the next ' of its line;
+#   - in QML, a sentence after a regular expression that ends in an escaped slash or holds /* and stands right behind a ")":
+#     if (ok) /a:\//.test(x);
+#   - a sentence that is translated in one place and also handed on as it is through a second variable or a call that is not in
+#     the lists: const QString w = v; err << w;
+#   - a kept pair shown by its parts and not translated: plan.error.message, plan.error.english();
+#   - a catalogue named at run time in toString(domain()): the same call is a date's or a number's;
+#   - what a CMakeLists.txt does with its lines: one inside if(FALSE) counts as set, and a text given as -DWORDS="..." is not read;
 #   - a text of not-sentences.txt in another place of the file its line names;
 #   - the same English as the call's own sentence beside it in that call: fail()'s last argument is the sentence for the log;
 #   - a KI18n call with a text made at run time in a function of HANDED_ON;
@@ -52,7 +69,8 @@
 #   a colon, a television's own answers, and the Cast channel's codes ("heartbeat-lost", "ERROR") where a message shows them;
 #   the words of data/devices.json (what a model name tells: "speaker group", "not in the table");
 #   the keys of the notification, desktop and settings-page files: make-po.py --check holds those to the table;
-#   the systemd unit's Description, the package's description, its manual page and its README.
+#   the systemd unit's Description, the package's description, its manual page and its README;
+#   a file of words in another folder than src, kcm and data.
 # Usage: check-sources.py [RECIPE_DIR] [--list]; exit status: the number of faults, at most 100.
 import importlib.util
 import json
@@ -71,7 +89,12 @@ OTHER = ("CMakeLists.txt", ".json", ".qrc", "qmldir")  # no words of a program, 
 # table's generation words, data/devices.json, are the table's own business: strings.py says which are names)
 HANDED_ON = {("src/tell.cpp", "translated"), ("src/codecs.cpp", "translated"), ("src/daemon.cpp", "words")}
 KI18N = re.compile(r"(?:k|x|kx|kl|klx)?i18n(d?)(c?)(p?)$")
-FAMILY = re.compile(r"[a-z]{0,4}i18n\w*$|I18NC?_?\w*$|trUtf8$|translate$|tr$|qsTr\w*$|qtTr\w*$|QT_TR\w*$|\w*gettext\w*$|[NQC]?_$")
+FAMILY = re.compile(r"[a-z]{0,4}i18n\w*$|I18NC?_?\w*$|trUtf8$|translate$|tr$|qsTr\w*$|qtTr\w*$|QT_TR\w*$|\w*gettext\w*$|(?:NC|[NQC])?_$")
+# who translates a pair CONTEXT, TEXT it is given: these calls, and a list that becomes a Said (codecs.h); in any other place
+# the pair is two plain texts
+PAIR_CALLS, PAIR_TYPE = {"fail", "failure", "words", "translated"}, "Said"
+KEYWORDS = {"return", "else", "case", "throw", "co_return", "co_yield"}  # before "::" they are no class
+DATA = {"devices.json", "org.sparky.Throw.service.in", "sparky-stereo-throw.service.in"}  # and the files of strings.py, FILES
 DEVICE_WORDS = {"generation": "@info a Cast model's generation, from the device table", "short": "@info a Cast model in a few words, from the device table"}
 LOG = {"qCDebug", "qCInfo", "qCWarning", "qCCritical"}
 # the places that show a person what they are given: a call and its first argument that is shown, a name that is assigned
@@ -82,16 +105,22 @@ SHOWN_CALLS = {"fail": 0, "failed": 0, "failure": 1, "words": 0, "event": 1, "en
                "puts": 0, "fputs": 0, "qDebug": 0, "qInfo": 0, "qWarning": 0, "qCritical": 0, "qFatal": 0}
 SHOWN_NAMES = {"error", "said", "warning", "whyText", "m_error", "m_said", "m_warning", "m_lastError", "m_interruption"}
 SHOWN_KEYS = {"error", "said", "warning", "planError", "missing", "limited", "notSaid", "words", "about"}
-STREAMS = {"out", "err", "cout", "cerr", "QTextStream", "qDebug", "qInfo", "qWarning", "qCritical"}
+STREAMS = {"cout", "cerr", "clog", "QTextStream", "qDebug", "qInfo", "qWarning", "qCritical"}
 QML_SHOWN = {"text", "title", "subtitle", "placeholderText", "label", "description", "explanation", "message", "informativeText",
              "caption", "tooltip", "toolTip", "helpText", "whatsThis"}  # and Accessible.name
+CHANGES = {"append", "prepend", "insert", "replace", "push_back"}  # of a shown name: m_said.append("...")
 WRAPPERS = {"QStringLiteral", "QString", "QLatin1String", "QLatin1StringView", "QByteArrayLiteral", "QByteArray", "fromLatin1", "fromUtf8",
             "arg", "join", "append", "prepend", "return", "String"}
 
 TOKEN = re.compile(r'''//[^\n]*|/\*.*?\*/|(?:u8|[uUL])?R"(?P<fence>[^(\s"]*)\((?P<raw>.*?)\)(?P=fence)"(?:_\w+)?|`(?P<template>(?:[^`\\]|\\.)*)`'''
                    r'''|(?:u8|[uUL])?(?P<string>"(?:[^"\\\n]|\\.)*")(?:_\w+)?|'(?:[^'\\\n]|\\.)*'|[A-Za-z_]\w*|::|->|\d[\w.]*|\s+|.''', re.S)
+# a regular expression of QML and JavaScript, where a value can begin (after any other token "/" divides)
+REGEX = re.compile(r"/(?![/*])(?:[^/\\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/[a-z]*")
+VALUE_AFTER = set("(,=:[!&|?{};+-*%<>~^") | {"return", "typeof", "case", "in", "of"}
+DEFINE = re.compile(r"^[ \t]*#[ \t]*define\b((?:\\.|[^\\\n])*)", re.M | re.S)
+STREAM = re.compile(r"\b(?:QTextStream|QDebug|ostream)\s*[&*]?\s*(?!operator\b)([A-Za-z_]\w*)\s*[({;=,)]")
+CMAKE = re.compile(r'#\[(?P<n>=*)\[.*?\](?P=n)\]|#[^\n]*|"(?:[^"\\]|\\.)*"|\\.', re.S)
 OPEN, CLOSE = {"(": ")", "{": "}", "[": "]"}, {")", "}", "]"}
-WORD = re.compile(r"[^\W\d_]{2}")
 
 
 def literal(text):
@@ -111,16 +140,36 @@ def token(m, qml):
     return m.group(0)
 
 
+def contents(recipe, path, faults):
+    """the text of a file; one that is not UTF-8 or cannot be opened is a fault with its name, and what can be read of it is read"""
+    try:
+        raw = open(os.path.join(recipe, path), "rb").read()
+    except OSError as e:
+        faults.append((path, f"this file cannot be opened ({e.strerror})"))
+        return ""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as e:
+        faults.append((f"{path}:{raw.count(bytes([10]), 0, e.start) + 1}", f"this file is not UTF-8 (the byte 0x{raw[e.start]:02x}), so it cannot be checked: save it as UTF-8"))
+        return raw.decode("utf-8", "replace")
+
+
 class Source:
-    def __init__(self, name, text):
+    def __init__(self, name, text, streams=()):
         self.name = name
         self.qml = name.endswith(QML)
+        self.streams = STREAMS | set(streams)
         self.tokens = []  # (text, line)
-        self.escapes = []  # (line, why)
-        line = 1
-        for m in TOKEN.finditer(text):
+        self.escapes = []  # (line, why): what cannot be read
+        line, at = 1, 0
+        while at < len(text):
+            m = TOKEN.match(text, at)
             t = m.group(0)
-            if not (t.isspace() or t.startswith("//") or t.startswith("/*")):
+            regex = REGEX.match(text, at) if self.qml and text[at] == "/" and (not self.tokens or self.tokens[-1][0] in VALUE_AFTER) else None
+            if regex:
+                m = regex
+                self.tokens.append(("/regex/", line))
+            elif not (t.isspace() or t.startswith("//") or t.startswith("/*")):
                 t = token(m, self.qml)
                 try:
                     literal(t)
@@ -129,6 +178,12 @@ class Source:
                     t = '""'
                 self.tokens.append((t, line))
             line += m.group(0).count("\n")
+            at = m.end()
+        if not self.qml:
+            for m in DEFINE.finditer(text):
+                part = [x.group(0) for x in TOKEN.finditer(m.group(1)) if not x.group(0).isspace()]
+                if any(x == "#" and re.match(r"[A-Za-z_]", y) and w != "#" for w, x, y in zip([""] + part, part, part[1:])):
+                    self.escapes.append((text.count("\n", 0, m.start()) + 1, "a macro that makes a text of what it is given (#): its words cannot be read here, write them as a literal"))
         self.end = {}
         self.parent = []  # of each token, the bracket it stands in, or None
         stack = []
@@ -142,6 +197,8 @@ class Source:
         self.arguments = dict(self.lists)
         self.read = set()  # the literals a translation that was read is made of
         self.trail = []  # those of the expression being read
+        self.followed = []  # the variables it was read through: (token, name, where the name holds: first and last token)
+        self.kept = {}  # (name, first, last) of a variable that holds a translated sentence: the tokens and brackets that translate it
 
     def read_lists(self):
         """every bracketed list as (index of its bracket, [(start, end) of each argument])"""
@@ -178,6 +235,24 @@ class Source:
             i -= 1
         return got[::-1]
 
+    def block(self, at):
+        """the shown property whose block { ... return "..." } token `at` stands in, in QML, or an empty string"""
+        up = self.parent[at]
+        while up:
+            before = self.tokens[up - 1][0]
+            if self.tokens[up][0] != "{":
+                return ""
+            if before == ":" and self.tokens[up - 2][0] in QML_SHOWN:
+                return self.tokens[up - 2][0]
+            if before == ")":
+                start = next((o for o, e in self.end.items() if e == up - 1), 0)
+                if self.tokens[start - 1][0] not in ("if", "for", "while", "switch"):
+                    return ""
+            elif before != "else":
+                return ""
+            up = self.parent[up]
+        return ""
+
     def place(self, at):
         """what the literal at token `at` is for: "log", the name of a place that shows it to a person, or None"""
         t = [x for x, _ in self.tokens]
@@ -191,13 +266,17 @@ class Source:
                 return "log"
             if words[-2:] in (["=", "="], ["!", "="]) or first and compared:
                 return None
-            streams = [w for w in words if w in STREAMS]
+            streams = [w for w in words if w in self.streams]
             if streams and any(words[i:i + 2] == ["<", "<"] for i in range(words.index(streams[0]), len(words))):
                 return streams[0] + " <<"
             for i, w in enumerate(words):
-                if w == "=" and i and words[i - 1] not in ("=", "!", "<", ">") and words[i + 1:i + 2] != ["="] \
-                        and (words[i - 1] in SHOWN_NAMES or self.qml and words[i - 1] in QML_SHOWN):
-                    return words[i - 1] + " ="
+                if w == "=" and i and words[i - 1] not in ("=", "!", "<", ">") and words[i + 1:i + 2] != ["="]:
+                    n = i - 1 - (words[i - 1] == "+" and i > 1)
+                    if words[n] in SHOWN_NAMES or self.qml and words[n] in QML_SHOWN:
+                        return " ".join((words[n], "".join(words[n + 1:i + 1])))
+                    key = [literal(x) for x in t[line[n]:self.end.get(line[n], 0)] if x[0] == '"'] if words[n] == "[" else []
+                    if key and key[0] in SHOWN_KEYS:
+                        return f'"{key[0]}" of an answer'
             if self.qml:
                 for i in range(len(line) - 1, 0, -1):
                     if words[i] == ":" and re.match(r"[A-Za-z_]", words[i - 1]):
@@ -208,7 +287,11 @@ class Source:
                             continue  # the ":" of a ?:, not a property's
                         if words[i - 1] in QML_SHOWN or words[max(0, i - 3):i] == ["Accessible", ".", "name"]:
                             return ("Accessible." if words[max(0, i - 3)] == "Accessible" else "") + words[i - 1] + ":"
+                        if words[i - 1] == "name" and self.parent[at] and t[self.parent[at] - 1] == "Accessible":
+                            return "Accessible.name:"
                         break
+                if "return" in words and self.block(at):
+                    return self.block(at) + ":"
             up = self.parent[at]
             if up is None:
                 return None
@@ -219,6 +302,18 @@ class Source:
                 return f'"{key[0]}" of an answer'
             if t[up] == "(" and name in SHOWN_CALLS and n >= SHOWN_CALLS[name]:
                 return name + "()"
+            if name in SHOWN_NAMES and t[up] in ("(", "{"):  # QString error{"..."}
+                return name + " ="
+            if t[up] == "(" and name in CHANGES and t[up - 2] in (".", "->") and t[up - 3] in SHOWN_NAMES:
+                return f"{t[up - 3]}.{name}()"
+            given = t[self.arguments[up][0][0]:self.arguments[up][0][1]]
+            if t[up] == "(" and name == "exchange" and n and given and given[-1] in SHOWN_NAMES:
+                return given[-1] + " ="
+            if t[up] == "(" and t[max(0, up - 3):up] == ["operator", "<", "<"] and n and self.streams & set(given):
+                return given[-1] + " <<"
+            if self.qml and t[up] == "[" and not re.match(r"[\w)\]]", name):  # a list written in the place, not a key of one
+                at, first = up, False
+                continue
             if t[up] == "(" and (name in WRAPPERS or not re.match(r"[A-Za-z_]", name)) or t[up] == "{" and name in ("=", "return"):
                 at, first = up, False
                 if name in WRAPPERS and t[up] == "(":  # the expression goes on before the wrapper's name
@@ -248,9 +343,9 @@ class Source:
                 continue  # translated, or a context
             told = re.sub(r"<[^>]*>", " ", words)
             many = sum(1 for w in told.split() if re.search(r"[^\W\d_]", w)) > 1
-            if not many and not WORD.search(told):
+            if not re.search(r"[^\W\d_]", told):
                 continue
-            place = self.place(start)
+            place = self.place(start)  # a unit of one letter counts where a place shows it
             if place == "log" or not many and place is None:
                 continue
             if (words, self.name) in allowed:
@@ -258,6 +353,19 @@ class Source:
                 continue
             shown = f"shown without a translation ({place})" if place else "words with no translation and no line in not-sentences.txt"
             yield line, f"{shown}: {words}"
+
+    def plain_too(self):
+        """(line, why) of a variable whose sentence a translation reads and which is shown as it is in another place"""
+        t = [x for x, _ in self.tokens]
+        for (name, first, last), read in self.kept.items():
+            for i in range(first, last):
+                if t[i] != name or t[i - 1] in (".", "->", "::") or any(a <= i <= b for a, b in read) or t[i + 1] == "=" and t[i + 2] != "=":
+                    continue
+                if t[i + 1] in ("(", "{") and re.match(r"[A-Za-z_*&>]", t[i - 1]) and t[i - 1] not in KEYWORDS:
+                    continue  # where it is made: const QString name("...")
+                place = self.place(i)
+                if place and place != "log":
+                    yield self.tokens[i][1], f"shown without a translation ({place}): the sentence of {name}, which is translated elsewhere"
 
     def function(self, at):
         """the function whose body holds token `at`: (name, {parameter: position}, where its body starts)"""
@@ -329,6 +437,7 @@ class Source:
             name, parameters, body = self.function(at)
             got = self.assigned(t[0], at, body, depth)
             if got is not None or t[0] not in parameters:
+                self.followed.append((a, t[0], body if got is not None else 0, self.end.get(body, len(self.tokens) - 2) if got is not None else len(self.tokens) - 2))
                 return got if got is not None else self.assigned(t[0], body, 0, depth)
             got = []
             for start, args in self.lists:
@@ -353,19 +462,34 @@ def sources(recipe):
 
 def read(recipe, allowed):
     """(found, unread): found is [(where, context, sentence, the call)], a plural's sentence is (one, many); unread is [(where, why)]"""
-    found, unread = [], []
+    found, unread, texts = [], [], {}
     for path, known, other in sources(recipe):
-        if not known:
-            if not other:
-                unread.append((path, "a kind of file this check does not know"))
-            continue
-        source = Source(path, open(os.path.join(recipe, path), encoding="utf-8").read())
+        if known:
+            texts[path] = contents(recipe, path, unread)
+        elif not other:
+            unread.append((path, "a kind of file this check does not know"))
+    every = "\n".join(texts.values())
+    streams = set(STREAM.findall(every))  # a stream has its name in one file and is written to in another
+    kept = set(re.findall(rf"\b{PAIR_TYPE}>?\s+(?:\w+::)*(\w+)\s*[;={{(]", every))  # what is a Said or a list of them: names and functions
+
+    def translates(source, start):
+        """whether the bracket at token `start` belongs to a place that translates a pair it is given"""
+        t = [x for x, _ in source.tokens[max(0, start - 3):start]]
+        if source.tokens[start][0] == "(":
+            return t[-1:] and t[-1] in PAIR_CALLS
+        return t[-1:] == [PAIR_TYPE] or t[-1:] == ["="] and t[-2] in kept or t[-1:] == ["return"] and source.function(start)[0] in kept \
+            or t[-2:] == ["append", "("] and source.tokens[start - 4][0] in kept
+
+    for path, body in texts.items():
+        source = Source(path, body, streams)
         text = [t for t, _ in source.tokens]
 
         def take(start, contexts, sentences, call):
             """the pair was read: its literals are translated, and so is the same English beside it in the call (fail()'s last
             argument is the sentence for the log)"""
             source.read.update(source.trail)
+            for a, name, first, last in source.followed:
+                source.kept.setdefault((name, first, last), []).append((start, source.end[start]))
             texts = {m for s in sentences for m in (s if isinstance(s, tuple) else (s,))}
             for i in range(start, source.end[start]):
                 if text[i][0] == '"' and text[i - 1][0] != '"':
@@ -381,7 +505,14 @@ def read(recipe, allowed):
             where = f"{path}:{source.tokens[i][1]}"
             if name == "TRANSLATION_DOMAIN":
                 unread.append((where, "TRANSLATION_DOMAIN is set in CMakeLists.txt alone"))
-            if not FAMILY.match(name) or name.startswith('"') or text[i - 1:i] == ["::"] and text[i - 2] not in ("QObject", "QCoreApplication"):
+            if name in ("withDomain", "toString") and text[i + 1:i + 2] == ["("] and i and text[i - 1] in (".", "->"):
+                a, b = source.arguments[i + 1][0]
+                domain = source.texts(a, b, i + 1) if a < b else None
+                if a < b and domain != [DOMAIN] and (domain or name == "withDomain"):
+                    unread.append((where, f"{name}() with {'the domain ' + ' or '.join(domain) if domain else 'a domain this check cannot follow'}: the catalogue is {DOMAIN}"))
+            # behind the name of a class it is that class's own; behind "::" alone it is the same function
+            if not FAMILY.match(name) or name.startswith('"') or i > 1 and text[i - 1] == "::" and re.match(r"[A-Za-z_]", text[i - 2]) \
+                    and text[i - 2] not in KEYWORDS | {"QObject", "QCoreApplication"}:
                 continue
             if not form:
                 unread.append((where, f"{name}() is a translation this check does not know: its words never reach this catalogue"))
@@ -398,7 +529,7 @@ def read(recipe, allowed):
                     unread.append((where, f"{name}() with {'the domain ' + ' or '.join(domain) if domain else 'a domain this check cannot follow'}: the catalogue is {DOMAIN}"))
                 elif not n and source.qml:
                     unread.append((where, f"{name}() in QML names no domain, and the page's own is not {DOMAIN}: use the form with d"))
-                source.trail = []
+                source.trail, source.followed = [], []
                 parts = [source.texts(*args[k], start) if len(args) > k else None for k in range(n, last + 1)]
                 if all(parts) and all(c.startswith("@") for c in parts[0]):
                     take(start, parts[0], [(one, many) for one in parts[1] for many in parts[2]] if form.group(3) else parts[1], name + "()")
@@ -414,16 +545,18 @@ def read(recipe, allowed):
                     continue
                 if source.handed(a, b, start):
                     continue
-                source.trail = []
+                source.trail, source.followed = [], []
                 contexts = source.texts(a, b, start)
                 if not contexts or not all(x.startswith("@") for x in contexts):
                     continue
                 texts = source.texts(c, d, start)
                 if texts:
+                    if not translates(source, start):
+                        unread.append((where, f"a context and a text given to a place this check does not know to translate them: {' / '.join(texts)}"))
                     take(start, contexts, texts, text[start - 1] + "()" if text[start] == "(" else "a kept sentence")
                 elif not {(path, source.function(start)[0]), (path, text[start - 1])} & HANDED_ON:
                     unread.append((where, f"[{contexts[0]}] with a text this check cannot follow"))
-        unread += [(f"{path}:{line}", why) for line, why in source.escapes + list(source.plain(allowed))]
+        unread += [(f"{path}:{line}", why) for line, why in source.escapes + list(source.plain(allowed)) + list(source.plain_too())]
     return found, unread
 
 
@@ -437,8 +570,45 @@ def not_sentences(path):
         if len(parts) != 3 or not parts[2].strip():
             faults.append((f"po/tools/not-sentences.txt:{n}", "not a literal, a file and a reason with a tab between them"))
             continue
-        allowed[(json.loads(parts[0]), parts[1])] = []
+        try:
+            allowed[(json.loads(parts[0]), parts[1])] = []
+        except ValueError:
+            faults.append((f"po/tools/not-sentences.txt:{n}", "its first part is no JSON literal"))
     return allowed, faults
+
+
+def words_files(recipe, table):
+    """[(where, why)]: a file that can hold words for a person and that no check holds to the table"""
+    faults = []
+    for path, _, other in sources(recipe):
+        if path.endswith(".json") and path not in table:
+            faults.append((path, "a file of words that make-po.py does not hold to the table (strings.py, FILES)"))
+    for folder, _, names in os.walk(os.path.join(recipe, "data")):
+        for name in sorted(names):
+            path = os.path.relpath(os.path.join(folder, name), recipe)
+            if path not in table and path.removeprefix("data/") not in DATA:
+                faults.append((path, "a file of words that make-po.py does not hold to the table (strings.py, FILES)"))
+    return faults
+
+
+def domain(recipe):
+    """[(where, why)]: TRANSLATION_DOMAIN is set once for the whole build, by add_definitions() of the first CMakeLists.txt; a comment
+    sets nothing"""
+    faults, named = [], []
+    files = ["CMakeLists.txt", os.path.join("debian", "rules")] + [
+        os.path.relpath(os.path.join(folder, n), recipe) for top in ("src", "kcm") for folder, _, names in sorted(os.walk(os.path.join(recipe, top)))
+        for n in names if n == "CMakeLists.txt" or n.endswith(".cmake")] + sorted(n for n in os.listdir(recipe) if n.endswith(".cmake"))
+    for path in files:
+        text = contents(recipe, path, faults)
+        text = CMAKE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)) if m.group(0)[0] == "#" else m.group(0), text)
+        for m in re.finditer(r'(add_definitions\(\s*-D)?TRANSLATION_DOMAIN\s*=?\s*(?:\\?")?([^"\\\s)]*)', text):
+            if path == "CMakeLists.txt" and m.group(1):
+                named.append(m.group(2))
+            else:
+                faults.append((f"{path}:{text.count(chr(10), 0, m.start()) + 1}", f"TRANSLATION_DOMAIN is {m.group(2) or 'named'} here: it is set once, by add_definitions() in CMakeLists.txt"))
+    if named != [DOMAIN]:
+        faults.append(("CMakeLists.txt", f"TRANSLATION_DOMAIN is {' and '.join(named) or 'not set'}: the catalogue is {DOMAIN}"))
+    return faults
 
 
 def elsewhere(recipe):
@@ -466,9 +636,7 @@ def main():
     allowed, unread = not_sentences(os.path.join(HERE, "not-sentences.txt"))
     found, more = read(RECIPE, allowed)
     unread += more
-    named = re.findall(r'-DTRANSLATION_DOMAIN=\\?"([^"\\]*)', open(os.path.join(RECIPE, "CMakeLists.txt"), encoding="utf-8").read())
-    if named != [DOMAIN]:
-        unread.append(("CMakeLists.txt", f"TRANSLATION_DOMAIN is {' and '.join(named) or 'not set'}: the catalogue is {DOMAIN}"))
+    unread += domain(RECIPE) + words_files(RECIPE, {place.split("|")[0] for place, *_ in strings.FILES})
     unread += [("po/tools/not-sentences.txt", f"names nothing in {name}: {words!r}") for (words, name), used in allowed.items() if not used]
     if "--list" in sys.argv:
         for where, c, m, _ in found:

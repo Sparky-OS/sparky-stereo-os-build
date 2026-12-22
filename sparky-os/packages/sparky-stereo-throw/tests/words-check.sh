@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # The words, each step run and said whatever the earlier ones gave: the table has no fault, its catalogues are what it gives,
 # every sentence the code shows is in it and every one of it is shown, and each of the three checks fails on a copy made bad:
-# words-forms.py plants every form a text can have in the code, one at a time. Translations still owed are said, never a fault. Exit 0 only when every step holds. Usage: words-check.sh
+# words-forms.py plants the known forms of a text in the code, one at a time. Translations still owed are said, never a fault. Exit 0 only when every step holds. Usage: words-check.sh
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 W=$(mktemp -d)

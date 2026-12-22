@@ -4,9 +4,10 @@
 """Plants one English text in a copy of the recipe, one form at a time, and expects the check that owns it to stop with that
 form named; what may stand (an allow-listed literal) must pass. A new way to translate or to show a text gets its line here
 before it is used. Two lists of check-sources.py are held to the forms: each name of its shown places has a form of its own, and
-each line of its header's list of what it does not see has one that is passed over, and none passes that the list does not name.
+each line of its header's list of what it does not see has one that is passed over; a form planted here that passes stands in
+that list. A form that is not planted here is not known to anybody: it may pass. The header's count of forms is held too.
 Exit status: the number of forms that did not do what is expected.
-Usage: words-forms.py [RECIPE_DIR]"""
+Usage: [WORDS_JOBS=N] words-forms.py [RECIPE_DIR]    (N copies are checked at a time, 8 by default)"""
 import concurrent.futures
 import importlib.util
 import os
@@ -22,10 +23,11 @@ CLI, SERVICE, SESSION, PAGE = "src/cli.cpp", "src/daemon.cpp", "src/throwsession
 AT = {CLI: "    throwd.setTimeout(30000);", SERVICE: "    if (!device) {\n        return i18nc(", PAGE: '            icon.name: "network-wireless"',
       SESSION: '    setState(QStringLiteral("starting"));', "src/networkscreen.cpp": "    Q_EMIT failed(i18nc(\"@info whole sentences",
       "src/tell.cpp": "    KLocalizedString text = ki18nc(c.constData(), m.constData());", "src/discovery.cpp": "        return false;", "src/upnp.cpp": "            c->why = Upnp::Failure::NoAnswer;", "kcm/throwkcm.cpp": "    m_infoId = id;",
-      "kcm/kcm_sparkystereo_throw.json": '        "FormFactors"', "data/sparkystereothrow.notifyrc": None, "data/org.sparky.throw.desktop.in": None,
-      "po/tools/not-sentences.txt": None, "CMakeLists.txt": None}
+      "src/devicetable.cpp": "    return {QSize(match.captured(1)", "kcm/kcm_sparkystereo_throw.json": '        "FormFactors"', "data/sparkystereothrow.notifyrc": None, "data/org.sparky.throw.desktop.in": None,
+      "po/tools/not-sentences.txt": None, "CMakeLists.txt": None, "src/CMakeLists.txt": None, "kcm/CMakeLists.txt": None, "debian/rules": None}
 READ, UNKNOWN, NO_CONTEXT, PLAIN = "{}(): not in the table", "{}() is a translation this check does not know", "{}() has no context", "shown without a translation ({})"
 DOMAIN, IN_QML = '{}() with the domain {}: the catalogue is sparky-stereo-throw', "{}() in QML names no domain"
+LINE = open(os.path.join(RECIPE, CLI), encoding="utf-8").read().split(AT[CLI])[0].count("\n") + 1  # where a form is planted there
 FORMS = []  # (name, [(file, text)], what the stop says; None: it must pass)
 HELD = {"SHOWN_CALLS": set(), "SHOWN_NAMES": set(), "SHOWN_KEYS": set(), "QML_SHOWN": set(), "STREAMS": set()}  # the names with a form of one word
 PASSED = {}  # the form's name: its words in the header's list of what check-sources.py does not see
@@ -71,6 +73,28 @@ plant(CLI, "i18ndcp, another domain", 'err << i18ndcp("kde", "@info", "One new s
 plant(CLI, "i18ndc, a domain made at run time", f"err << i18ndc(domain(), {IN_TABLE});", "i18ndc() with a domain this check cannot follow")
 plant(CLI, "a file with a domain of its own", '#define TRANSLATION_DOMAIN "kde"', "TRANSLATION_DOMAIN is set in CMakeLists.txt alone")
 plant("CMakeLists.txt", "another domain in CMakeLists.txt", 'add_definitions(-DTRANSLATION_DOMAIN=\\"kde\\")\n', "CMakeLists.txt: TRANSLATION_DOMAIN is sparky-stereo-throw and kde")
+# the catalogue named behind the call, by the other spellings of the call and in every file of the build
+WITH, SET = "{}() with {}: the catalogue is sparky-stereo-throw", "TRANSLATION_DOMAIN is {} here: it is set once"
+plant(CLI, "withDomain(), another domain", f'err << ki18nc({IN_TABLE}).withDomain("kde").toString();', WITH.format("withDomain", "the domain kde"))
+plant(CLI, "withDomain(), a domain made at run time", f"err << ki18nc({IN_TABLE}).withDomain(domain()).toString();", WITH.format("withDomain", "a domain this check cannot follow"))
+plant(CLI, "withDomain(), this package's domain", f'err << ki18nc({IN_TABLE}).withDomain("sparky-stereo-throw").toString();', None)
+plant(CLI, "toString(), another domain", f'err << ki18nc({IN_TABLE}).toString("kde");', WITH.format("toString", "the domain kde"))
+plant(CLI, "toString(), another domain kept in a variable", f'const char *const d = "kde"; err << ki18nc({IN_TABLE}).toString(d);', WITH.format("toString", "the domain kde"))
+plant(CLI, "::i18ndc, another domain", f'err << ::i18ndc("kde", {IN_TABLE});', DOMAIN.format("i18ndc", "kde"))
+plant(CLI, "::i18nc", f'err << ::i18nc("@info", "{NEW}");', READ.format("i18nc"))
+plant(CLI, "::i18nc, one word", 'err << ::i18nc("@info", "Stopped");', READ.format("i18nc"))
+plant(SERVICE, "return ::i18nc", f'if (!device) {{ return ::i18nc("@info", "{NEW}"); }}', READ.format("i18nc"))
+plant(CLI, "::tr, one word", 'err << ::tr("Stopped");', UNKNOWN.format("tr"))
+plant(CLI, "NC_", 'err << NC_("info", "Stopped");', UNKNOWN.format("NC_"))
+for where, name, text in (("CMakeLists.txt", "target_compile_definitions()", 'target_compile_definitions(sparky-stereo-throwd PRIVATE TRANSLATION_DOMAIN="kde")\n'),
+                          ("CMakeLists.txt", "set_source_files_properties()", 'set_source_files_properties(src/daemon.cpp PROPERTIES COMPILE_DEFINITIONS TRANSLATION_DOMAIN="kde")\n'),
+                          ("src/CMakeLists.txt", "add_definitions() in src", 'add_definitions(-DTRANSLATION_DOMAIN=\\"kde\\")\n'), ("kcm/CMakeLists.txt", "add_definitions() in kcm", 'add_definitions(-DTRANSLATION_DOMAIN=\\"kde\\")\n'),
+                          ("debian/rules", "debian/rules", 'export DEB_CXXFLAGS_MAINT_APPEND = -DTRANSLATION_DOMAIN=\\"kde\\"\n')):
+    plant(where, "another domain by " + name, text, SET.format("kde"))
+FORMS.append(("another domain by a .cmake file", [("src/words.cmake", 'add_definitions(-DTRANSLATION_DOMAIN=\\"kde\\")\n')], SET.format("kde")))
+plant("CMakeLists.txt", "the domain taken away again", "remove_definitions(-DTRANSLATION_DOMAIN)\n", SET.format("named"))
+FORMS.append(("the line of the domain commented out", [("CMakeLists.txt", ("add_definitions(-DTRANSLATION_DOMAIN", "# add_definitions(-DTRANSLATION_DOMAIN"))], "TRANSLATION_DOMAIN is not set"))
+FORMS.append(("a comment that names the domain", [("CMakeLists.txt", '# TRANSLATION_DOMAIN="kde" was here\n')], None))
 plant(PAGE, "QML i18n", f'text: i18n("{NEW}")', NO_CONTEXT.format("i18n"))
 plant(PAGE, "QML i18ndc, put together", 'text: i18ndc("sparky-stereo-throw", "@info", "A new" + " shown sentence.")', "i18ndc() with a context or a text this check cannot follow")
 for call in ("qsTr", "qsTranslate", "qsTrId", "QT_TR_NOOP", "QT_TRANSLATE_NOOP"):
@@ -127,8 +151,39 @@ plant(PAGE, "QML text: a ?:, its second word after a sum", 'text: list.count > 0
 plant(PAGE, "QML a template literal", "text: `A new shown ${list.count} sentence.`", PLAIN.format("text:"))
 plant(PAGE, "QML .text =", 'onClicked: { label.text = "Stopped" }', PLAIN.format("text ="))
 plant(CLI, "exactly two words, kept in a variable", 'const QString w = QStringLiteral("Not found"); show(w);', "words with no translation")
-plant(CLI, "an escape that cannot be decoded", 'err << "Waiting for it\\u2026";', f"{CLI}:{open(os.path.join(RECIPE, CLI), encoding='utf-8').read().split(AT[CLI])[0].count(chr(10)) + 1}: an escape this check cannot decode")
+plant(CLI, "an escape that cannot be decoded", 'err << "Waiting for it\\u2026";', f"{CLI}:{LINE}: an escape this check cannot decode")
 plant(PAGE, "QML an escape that cannot be decoded", 'text: "Stopped\\u2026"', "an escape this check cannot decode")
+# a whole sentence in a place where it is no translation, beside one or behind signs that hide it
+NOWHERE, TWICE = "given to a place this check does not know to translate", "shown without a translation ({}): the sentence of v, which is translated elsewhere"
+plant(CLI, "a variable translated once and shown plain", f'const char *const v = "Throwing to %1."; err << v; err << i18nc("@info:status a Throw runs; %1 is the Cast device\'s name", v);', TWICE.format("err <<"))
+plant(SESSION, "a pair's variable, shown plain besides", 'const auto v = QStringLiteral("%1 refused the stream: %2"); fail(CtxDevice, v, {m_device.name}, v); m_error = v;', TWICE.format("m_error ="))
+plant(SESSION, "a pair's variable, for the log besides", 'const auto v = QStringLiteral("%1 refused the stream: %2"); fail(CtxDevice, v, {m_device.name}, v.arg(m_device.name)); qCInfo(THROW) << v;', None)
+plant(CLI, "a pair given to a call that translates nothing", f"err << pick({IN_TABLE});", NOWHERE)
+plant(CLI, "a pair in a list of texts", f"const QStringList p{{{IN_TABLE}}}; err << p.at(1);", NOWHERE)
+plant("src/devicetable.cpp", "a pair returned by a function of another type", f"if (!match.hasMatch()) {{ return {{{IN_TABLE}}}; }}", NOWHERE)
+for name, text in (("//", 'url.replace(/^http:\\/\\//, "")'), ("/*", 'url.replace(/[/*]/, "")'), ("a quote", "url.replace(/\"/g, id)"), ("a class with a slash", 'url.split(/[/"]/)[0]')):
+    plant(PAGE, "QML a regular expression that holds " + name, f'text: {text} + "{NEW}"', PLAIN.format("text:"))
+plant(PAGE, "QML a division is no regular expression", 'width: (parent.width / 2) + list.count / 2; text: "Stopped"', PLAIN.format("text:"))
+plant(CLI, "a macro's #x", "#define SAY(x) #x\n err << SAY(A new shown sentence);", f"{CLI}:{LINE}: a macro that makes a text of what it is given")
+plant(CLI, "a macro's #x on its second line", "#define SAY(x) \\\n    # x\n err << SAY(A new shown sentence);", "a macro that makes a text of what it is given")
+plant(CLI, "a macro that joins names", "#define NAME(x) m_##x\n#define SAID(x) x##_said", None)
+for path, text in (("kcm/ui/words.json", f'{{"said": "{NEW}"}}\n'), ("src/words.json", f'{{"said": "{NEW}"}}\n'), ("data/other.desktop", f"[Desktop Entry]\nName={NEW}\n"), ("data/more/words.txt", NEW)):
+    FORMS.append((f"a file of words, {path}", [(path, text)], f"{path}: a file of words that make-po.py does not hold to the table"))
+# one word, or a unit of one letter, in the places of the lists, spelled another way
+for where, name, text, place in (
+        (SERVICE, 'o["error"] =', 'o[QStringLiteral("error")] = QStringLiteral("Failed");', '"error" of an answer'), (SERVICE, 'o["said"_L1] =', 'o["said"_L1] = "Stopped"_L1;', '"said" of an answer'),
+        (SERVICE, "m_error +=", 'm_error += QStringLiteral("Stopped");', "m_error +="), (SERVICE, "QString error{}", 'QString error{QStringLiteral("Stopped")};', "error ="),
+        (SERVICE, "QString error()", 'QString error(QStringLiteral("Stopped"));', "error ="), (SERVICE, "m_said.append()", 'm_said.append(QStringLiteral("Stopped"));', "m_said.append()"),
+        (SERVICE, "m_said.insert()", 'm_said.insert(0, QStringLiteral("Stopped"));', "m_said.insert()"), (SERVICE, "std::exchange(m_error)", 'std::exchange(m_error, QStringLiteral("Stopped"));', "m_error ="),
+        (CLI, "a stream of another name", 'QTextStream say(stderr); say << "Stopped\\n";', "say <<"), (CLI, "operator<<(err)", 'operator<<(err, "Stopped");', "err <<"),
+        (PAGE, "QML text: { return }", 'text: { if (list.count) { return "Stopped" } else { return "Running" } }', "text:"), (PAGE, "QML text: a list and its key", 'text: ["Stopped", "Running"][list.count]', "text:"),
+        (PAGE, "QML text: a function in its place", 'text: (() => "Stopped")()', "text:"), (PAGE, "QML .text +=", 'onClicked: { label.text += "Stopped" }', "text +="),
+        (PAGE, "QML Accessible { name: }", 'Accessible { name: "Stopped" }', "Accessible.name:"), (PAGE, "QML label.text:", 'PropertyChanges { label.text: "Stopped" }', "text:"),
+        (PAGE, "QML a unit of one letter", 'text: "%1 s"', "text:"), (PAGE, "QML a number and its unit", 'text: "5 h"', "text:"),
+        (CLI, "err << a unit of one letter", 'err << seconds << " s\\n";', "err <<"), (SERVICE, "setText() of a unit", 'x->setText(QStringLiteral("%1 m").arg(n));', "setText()")):
+    plant(where, "one word, " + name, text, PLAIN.format(place))
+plant(PAGE, "QML text: a list's key", 'text: list["currentText"]', None)
+FORMS.append(("a file that is not UTF-8", [(CLI, b"// caf\xe9\n")], f"{CLI}:{LINE}: this file is not UTF-8 (the byte 0xe9)"))
 plant(CLI, "a quote with no pair", 'err << "A new shown sentence.;', "a quote with no pair")
 
 # every name of the check's shown places, each with one word, which only its name can catch
@@ -148,7 +203,9 @@ shown("error said warning planError missing limited notSaid words about", "SHOWN
       'o.insert(QStringLiteral("{}"), QStringLiteral("Stopped"));', '"{}" of an answer')
 shown("text title subtitle placeholderText label description explanation message informativeText caption tooltip toolTip helpText whatsThis", "QML_SHOWN",
       PAGE, '{}: "Stopped"', "{}:")
-shown("out err cout cerr", "STREAMS", CLI, '{} << "Stopped";', "{} <<")
+shown("cout cerr clog", "STREAMS", CLI, '{} << "Stopped";', "{} <<")
+for name in ("out", "err"):  # the two streams cli.cpp declares: read from their declaration, in no list
+    plant(CLI, f"one word, {name} <<", f'{name} << "Stopped";', PLAIN.format(f"{name} <<"))
 shown("QTextStream", "STREAMS", CLI, '{}(to) << "Stopped";', "{} <<")
 shown("qDebug qInfo qWarning qCritical", "STREAMS", CLI, '{}() << "Stopped";', "{} <<")
 
@@ -172,7 +229,7 @@ plant(SERVICE, "a state word compared", 'const bool said = id == QStringLiteral(
 
 # what is passed over, each with its words in the header's list
 def over(where, says, text):
-    name = f"passed over, in the header: {says} | {text.strip()[:60]}"
+    name = f"passed over, in the header: {says} | {(text if isinstance(text, str) else text[1]).strip()[:60]!r}"
     PASSED[name] = says
     plant(where, name, text, None)
 
@@ -183,6 +240,14 @@ for where, says, text in (
         (CLI, "kept first in a variable", 'const QString w = QStringLiteral("Stopped"); err << w;'),
         (CLI, "when a ?: chooses it there", 'const QString w = ok ? QStringLiteral("Stopped") : QStringLiteral("Running"); err << w;'),
         (SERVICE, '"Failed: %1"', 'if (!device) { return QStringLiteral("Failed: %1").arg(id); }'), (CLI, '"not-found"', 'show("not-found");'),
+        (CLI, '"Failed:%1"', 'show("Failed:%1");'), (CLI, '"5 seconds"', 'show("5 seconds");'), (CLI, '"Audio/Video"', 'show("Audio/Video");'), (CLI, 'a unit of one letter, "%1 s"', 'show("%1 s");'),
+        (PAGE, 'stands right behind a ")"', f'onClicked: {{ if (ok) /a:\\//.test(url) && show("{NEW}") }}'),
+        (CLI, "const QString w = v; err << w;", f'const char *const v = "Starting…"; err << i18nc("@info:status a Throw is being set up", v); const QString w = v; err << w;'),
+        (SERVICE, "or a call that is not in the lists", f'const char *const v = "Starting…"; show(i18nc("@info:status a Throw is being set up", v)); show(v);'),
+        (SERVICE, "plan.error.message", "m_error = plan.error.message;"), (SERVICE, "plan.error.english()", "m_error = plan.error.english();"),
+        (CLI, "toString(domain())", f"err << ki18nc({IN_TABLE}).toString(domain());"),
+        ("CMakeLists.txt", "one inside if(FALSE) counts as set", ("add_definitions(-DTRANSLATION_DOMAIN=\\\"sparky-stereo-throw\\\")", "if(FALSE)\nadd_definitions(-DTRANSLATION_DOMAIN=\\\"sparky-stereo-throw\\\")\nendif()")),
+        ("src/CMakeLists.txt", 'a text given as -DWORDS="..."', f'add_definitions(-DWORDS="{NEW}")\n'),
         ("kcm/throwkcm.cpp", 'addItem("Automatic")', 'box->addItem(QStringLiteral("Automatic"));'), ("kcm/throwkcm.cpp", 'addAction("Stop")', 'menu->addAction(QStringLiteral("Stop"));'),
         (SERVICE, "or of a notification", 'auto a = notification->addAction(QStringLiteral("Stop"));'),
         ("kcm/throwkcm.cpp", 'new QLabel("Stopped")', 'auto l = new QLabel(QStringLiteral("Stopped"));'), (CLI, 'std::println("Stopped")', 'std::println("Stopped");'),
@@ -211,7 +276,10 @@ def held():
     for group, names in HELD.items():
         without = sorted(set(getattr(check, group)) - names)
         yield not without, f"each name of {group} has a form of its own" + (f"; without one: {', '.join(without)}" if without else f" ({len(names)})")
-    head = re.search(r"# What this check does NOT see.*?\n(#   - .*?)\n# Nor ", open(path, encoding="utf-8").read(), re.S)
+    header = open(path, encoding="utf-8").read()
+    count = re.search(r"plants \((\d+) forms, (\d+) of them known to pass\)", header)
+    yield bool(count) and (int(count[1]), int(count[2])) == (len(FORMS), len(PASSED)), f"the header's count is the number of forms ({len(FORMS)}, {len(PASSED)} of them known to pass)" + (f"; it says {count[0]}" if count else "")
+    head = re.search(r"# What this check is known NOT to see.*?\n(#   - .*?)\n# Nor ", header, re.S)
     listed = [" ".join(x.replace("\n#", " ").split()) for x in ("\n" + head[1]).split("\n#   - ")[1:]] if head else []
     missing = [f"not in the header's list: {says}" for says in PASSED.values() if not any(says in x for x in listed)]
     missing += [f"no form for: {x}" for x in listed if not any(says in x for says in PASSED.values())]
@@ -230,12 +298,18 @@ def run(form):
             if not os.path.exists(path):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 open(path, "w").close()
-            elif where.startswith("data/") or where.endswith(".json"):
+            elif where.startswith("data/") or where == "kcm/kcm_sparkystereo_throw.json":
                 check = "make-po.py"
-            old, marker = open(path, encoding="utf-8").read(), AT.get(where)
-            assert marker is None or marker in old, (where, marker)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(old + text if marker is None else old.replace(marker, text + "\n" + marker, 1))
+            old, marker = open(path, "rb").read(), AT.get(where)
+            if isinstance(text, tuple):  # what stands there, and what takes its place
+                marker, text = text
+                assert old.count(marker.encode()) == 1, (where, marker)
+                new = old.replace(marker.encode(), text.encode())
+            else:
+                text = text if isinstance(text, bytes) else text.encode()
+                assert marker is None or marker.encode() in old, (where, marker)
+                new = old + text if marker is None else old.replace(marker.encode(), text + b"\n" + marker.encode(), 1)
+            open(path, "wb").write(new)
         command = [sys.executable, "-B", os.path.join(at, "po", "tools", check)] + (["--check"] if check == "make-po.py" else [at])
         r = subprocess.run(command, capture_output=True, text=True)
     lines = [x for x in r.stdout.splitlines() if x.startswith("FAIL")]
@@ -247,7 +321,7 @@ def run(form):
     return good, f"{'PASS' if good else 'FAIL'} {seen:7}{name} | {check} exit {r.returncode} | {(lines or r.stderr.strip().splitlines()[-1:] or [''])[0][:170]}"
 
 
-with concurrent.futures.ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+with concurrent.futures.ThreadPoolExecutor(min(int(os.environ.get("WORDS_JOBS", 8)), os.cpu_count() or 1)) as pool:
     results = list(pool.map(run, FORMS))
 owed = [(good, f"{'PASS' if good else 'FAIL'} {line}") for good, line in held()]
 for _, line in results + owed:
