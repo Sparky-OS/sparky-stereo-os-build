@@ -1,10 +1,12 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/20
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, row 1316: the next +lc1 source of dolphin, 4:26.08.0-1+stereo3d11, from the published
+# Sparky Stereo OS, rows 1316 and 1318: the next +lc1 source of dolphin, 4:26.08.0-1+stereo3d12 (+stereo3d11 was built and never
+# accepted, so its number is not used again), from the published
 # 4:26.08.0-1+stereo3d10+lc1, after the way of ../correction-save-746/next-source.sh: the given source unpacked; this
-# folder's patch appended to its series ("3D Input Format" on every unmarked picture in the shape of a pair, flat or not);
-# libstereo-layer-dev raised to 1.26.1 in Build-Depends (the layer with Picture::unmarkedInPairShape()); the old form of
+# folder's patch appended to its series ("3D Input Format" on every unmarked picture in the shape of a pair, flat or not, found
+# when the context menu opens; the eye swap and the save per file);
+# libstereo-layer-dev raised to 1.26.2 in Build-Depends (the layer with FileChoiceMenu::setFilesShownAsPair()); the old form of
 # DolphinView::stereoChoiceFiles() declared retired (retired-stereo-imports/dolphin, after the given source's two); the plain entry,
 # then the Lean Code entry, on top of that source's history (repo/lc-successor.py --in-place --overlay), so the old
 # changelog stays a byte identical suffix.
@@ -20,7 +22,7 @@ export DEBFULLNAME='Daniel Ramos (Capitain Jack)' DEBEMAIL=Capitain_Jack@yahoo.c
 GIVEN_VERSION=$(sed -n 's/^Version: //p' "$DSC")
 # the newest dolphin anywhere on 2026-12-20: +stereo3d10+lc1, published (round r1215a)
 [ "${GIVEN_VERSION#*:}" = '26.08.0-1+stereo3d10+lc1' ] || { echo "dolphin: the successor is made from +stereo3d10+lc1, not $GIVEN_VERSION" >&2; exit 2; }
-NEXT=4:26.08.0-1+stereo3d11
+NEXT=4:26.08.0-1+stereo3d12
 W=$(mktemp -d "${TMPDIR:-/tmp}/wide-flat-1316-XXXXXX")
 trap 'rm -rf "${W:?}"' EXIT
 dpkg-source --skip-patches -x "$DSC" "$W/given" >/dev/null
@@ -48,5 +50,5 @@ PY
 args=()
 for i in "${items[@]}"; do args+=(--item "$i"); done
 python3 "$REPO/lc-successor.py" --in-place --next "$NEXT" "${args[@]}" \
-	--depends 'libstereo-layer-dev (>= 1.18.1),' 'libstereo-layer-dev (>= 1.26.1),' \
+	--depends 'libstereo-layer-dev (>= 1.18.1),' 'libstereo-layer-dev (>= 1.26.2),' \
 	--overlay "$W/overlay" --work "$W" "$DSC" "$OUT"

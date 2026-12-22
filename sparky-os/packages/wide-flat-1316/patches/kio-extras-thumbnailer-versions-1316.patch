@@ -1,14 +1,16 @@
-Description: Thumbnails of unmarked wide pictures are made again for stereo-layer 1.26.1 (row 1316)
- stereo-layer 1.26.1 changes three verdicts a thumbnail may hold. A picture with transparency is compared as it shows over
- mid grey, so a black drawing on a transparent background, a pair under 1.26.0 by "too little to compare", is flat; a JPEG
- XL turned by its orientation is judged on its stored shape, as Gwenview's own reader judges it; and a picture the worker
- cannot decode whole (the allocation limit the image thumbnailer sets for the whole worker process, the larger of 64 MiB
- and a third of the available memory) is read again scaled where its format can scale, JPEG only, and its halves are
- compared, where 1.26.0 gave the shape's pair. The image thumbnailer (PNG, WebP, JPEG XL and the other formats with
- transparency) goes from 5 to 6 for the first two, the JPEG thumbnailer from 7 to 8 for the third, so KIO makes each
- cached thumbnail of these two again once, at the next visit of its folder. SVG (2), 3MF (1) and films (ffmpegthumbs, 3)
- keep theirs: the layer never reads a drawing's pixels, the 3MF thumbnailer does not call it, and a film's verdict never
- comes from the halves.
+Description: Thumbnails of unmarked wide pictures are made again for stereo-layer 1.26.2 (rows 1316 and 1318)
+ stereo-layer 1.26.2 changes verdicts a thumbnail may hold. A picture with transparency is compared as it shows over mid
+ grey, so a black drawing on a transparent background, a pair under 1.26.0 by "too little to compare", is flat; an unmarked
+ picture turned by its file's own orientation (EXIF in a JPEG, JPEG XL's and HEIF's own) is
+ judged as it is shown, its eyes the halves of the picture as shown, where 1.26.0 judged the picture as stored; and a
+ picture the worker cannot decode whole (the allocation limit the image thumbnailer sets for the whole worker process, the
+ larger of 64 MiB and a third of the available memory) is read again scaled where its format can scale and its halves are
+ compared, where 1.26.0 gave the shape's pair. The image thumbnailer (PNG, WebP, JPEG XL, HEIF, AVIF and the other
+ formats) goes from 5 to 7 and the JPEG thumbnailer from 7 to 9, past the 6 and 8 of kio-extras +stereo3d7, which was
+ built for 1.26.1 and never accepted (its turned pictures were judged as stored), so no thumbnail made under 1.26.0 or
+ 1.26.1 is taken as current: KIO makes each cached thumbnail of these two again once, at the next visit of its folder. SVG
+ (2), 3MF (1) and films (ffmpegthumbs, 3) keep theirs: the layer never reads a drawing's pixels, the 3MF thumbnailer does
+ not call it, and a film's verdict never comes from the halves.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed
 Last-Update: 2026-12-20
@@ -20,7 +22,7 @@ Last-Update: 2026-12-20
          "Name[zh_TW]": "影像 (GIF, PNG, BMP, ...)"
      },
 -    "ThumbnailerVersion": "5"
-+    "ThumbnailerVersion": "6"
++    "ThumbnailerVersion": "7"
  }
 --- a/thumbnail/jpegthumbnail.json
 +++ b/thumbnail/jpegthumbnail.json
@@ -29,5 +31,5 @@ Last-Update: 2026-12-20
          "Name[zh_TW]": "JPEG 影像"
      },
 -    "ThumbnailerVersion": "7"
-+    "ThumbnailerVersion": "8"
++    "ThumbnailerVersion": "9"
  }

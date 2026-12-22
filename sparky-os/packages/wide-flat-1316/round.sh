@@ -1,16 +1,20 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/20
 # Copyright 2026 under the GNU GPL3 License
-# Sparky Stereo OS, row 1316 (row 1311's continuation 4): builds, through Lean Code with the link and start gate
-# (../depth-source/build.sh), in a flat repository:
-#   1. layer: stereo-layer 1.26.1-1+lc1 from the fork clone (transparency over mid grey, the halves of a picture not decoded
-#      whole asked on a scaled decode, a turned JPEG XL judged on its stored shape, Picture::unmarkedInPairShape()), row
-#      747's layer step
-#   2. kio-extras: kio-extras 4:26.08.3-1+stereo3d7+lc1 (next-source-kio-extras.sh from +stereo3d6+lc1, row 1311's stage): a
+# Sparky Stereo OS, rows 1316 and 1318 (row 1311's continuations 4 and 5): builds, through Lean Code with the link and start
+# gate (../depth-source/build.sh), in a flat repository:
+#   1. layer: stereo-layer 1.26.2-1+lc1 from the fork clone (transparency over mid grey; an unmarked picture judged as it is
+#      shown, after its own orientation, on every route; the halves of a picture not decoded whole asked on a scaled decode
+#      for a thumbnail, and load() saying why it gives no picture; marks read from every segment or chunk before the picture
+#      data; Picture::unmarkedInPairShape(); the per-file menu's swap and save per file, decided when the menu is shown),
+#      row 747's layer step
+#   2. kio-extras: kio-extras 4:26.08.3-1+stereo3d8+lc1 (next-source-kio-extras.sh from +stereo3d6+lc1, row 1311's stage): a
 #      folder's preview takes a file's cached thumbnail only when it is current, and the image and JPEG thumbnailers'
-#      versions go up, built against step 1's layer (its Depends on libstereo-layer1 then reads >= 1.26.1)
-#   3. dolphin: dolphin 4:26.08.0-1+stereo3d11+lc1 (next-source-dolphin.sh from the published +stereo3d10+lc1): "3D Input
-#      Format" on every unmarked picture in the shape of a pair, built against step 1's layer
+#      versions go up, built against step 1's layer (its Depends on libstereo-layer1 then reads >= 1.26.2)
+#   3. dolphin: dolphin 4:26.08.0-1+stereo3d12+lc1 (next-source-dolphin.sh from the published +stereo3d10+lc1): "3D Input
+#      Format" on every unmarked picture shown in the shape of a pair, decided when the menu is about to be shown, and the
+#      menu told which files are shown as pairs, built against step 1's layer
+# 1.26.1, +stereo3d7 and +stereo3d11 (continuation 4) were built and never accepted; their versions are not used again.
 # The bases are the newest generations anywhere: stereo-layer 1.26.0-1+lc1 and kio-extras +stereo3d6+lc1 in row 1311's
 # stage (GIVEN_STAGE, accepted, not published), dolphin +stereo3d10+lc1 in PUBLISHED_TREE; the link gate compares each with
 # that generation's build.

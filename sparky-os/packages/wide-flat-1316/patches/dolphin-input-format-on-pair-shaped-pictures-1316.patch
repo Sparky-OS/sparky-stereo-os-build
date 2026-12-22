@@ -1,16 +1,22 @@
-Description: "3D Input Format" on every unmarked picture in the shape of a pair, shown flat or not (row 1316)
+Description: "3D Input Format" on every unmarked picture in the shape of a pair, and the eye swap per file (rows 1316, 1318)
  Since stereo-layer 1.26.0 an unmarked picture in the shape of a side by side pair (2:1 to 3.6:1) is flat when its halves
  are certainly two pictures, and a pair otherwise; that verdict can be wrong either way, and a picture shown flat had no
  "3D Input Format" in Dolphin (offered only for a file shown as a pair or holding a choice), so a real pair shown flat
- could not be given its packing here. Dolphin now offers the layer's per-file menu for every such picture
- (Stereo::Picture::unmarkedInPairShape(), new in stereo-layer 1.26.1, which reads the file's header, its stored size
- first), flat or not; a flat picture of another shape keeps the earlier rule. While the selected pictures are offered by
- their shape alone and shown flat, the menu has the packings and "Not 3D" without the swap and the save, which correct a
- pair (FileChoiceMenu::setShownAsPair()), and the "Swap left and right eyes" action stays off for them; every other case is
- as before. StereoLayer 1.26.1 is required for the new call.
+ could not be given its packing here. The context menu now offers the layer's per-file menu for every such picture as
+ well, flat or not (Stereo::Picture::unmarkedInPairShape(), which reads the file's header; its shape is the one shown,
+ after the file's own orientation); a flat picture of another shape keeps the earlier rule. Those
+ headers are read when the context menu opens, never at a change of the selection, which reads, as before, only the
+ previews and the per-file store; the layer decodes what the menu needs (the save, the size of the views) only when the
+ menu is about to be shown.
+ The eye swap corrects a pair, per file: Dolphin tells the menu which of its files are shown as pairs (a pair preview, or
+ a stereo packing the user gave the file), and the menu's "Swap left and right eyes" and "Save the correction into the
+ file" go only into those, or take a kept swap back (FileChoiceMenu::setFilesShownAsPair()); Dolphin's own swap action
+ writes only into a file shown as a pair too. A flat picture selected beside a pair is never given a swap, and a video
+ shown as a pair is no word for a list of pictures.
+ StereoLayer 1.26.2 is required for the new calls.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed
-Last-Update: 2026-12-20
+Last-Update: 2026-12-22
 ---
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
@@ -19,102 +25,254 @@ Last-Update: 2026-12-20
  endif()
  
 -find_package(StereoLayer 1.18 CONFIG)
-+find_package(StereoLayer 1.26.1 CONFIG)
++find_package(StereoLayer 1.26.2 CONFIG)
  set_package_properties(StereoLayer PROPERTIES
      DESCRIPTION "Shared stereo picture layer of Sparky Stereo OS"
      TYPE OPTIONAL
---- a/src/views/dolphinviewactionhandler.cpp
-+++ b/src/views/dolphinviewactionhandler.cpp
-@@ -1003,8 +1003,11 @@
-     // The selected stereo files' eyes, as the first of them has them; the pictures among them get the per-file menu
-     QAction *stereoSwapEyes = m_actionCollection->action(QStringLiteral("stereo_swap_eyes"));
-     bool stereoChoiceVideos = false;
--    const QStringList stereoChoiceFiles = m_currentView ? m_currentView->stereoChoiceFiles(selection, &stereoChoiceVideos) : QStringList();
--    const bool stereo = m_currentView && (m_currentView->hasStereoPreview(selection) || !stereoChoiceFiles.isEmpty());
-+    int byShapeOnly = 0;
-+    const QStringList stereoChoiceFiles = m_currentView ? m_currentView->stereoChoiceFiles(selection, &stereoChoiceVideos, &byShapeOnly) : QStringList();
-+    // The swap corrects a pair: it stays for files shown as pairs or holding a choice, not for a picture offered its
-+    // packing by its shape alone while it is shown flat (row 1316)
-+    const bool stereo = m_currentView && (m_currentView->hasStereoPreview(selection) || stereoChoiceFiles.size() > byShapeOnly);
-     stereoSwapEyes->setEnabled(stereo);
-     stereoSwapEyes->setChecked(stereo && std::any_of(selection.cbegin(), selection.cend(), [this](const KFileItem &item) {
-                                    return m_currentView->stereoEyesSwapped(item);
-@@ -1012,6 +1015,8 @@
- #if HAVE_STEREO_LAYER
-     m_stereoChoiceMenu->setContent(stereoChoiceVideos ? Stereo::FileChoiceMenu::Content::Video : Stereo::FileChoiceMenu::Content::Picture);
-     m_stereoChoiceMenu->setFiles(stereoChoiceFiles);
-+    // flat pictures offered by their shape get the packings and "Not 3D", without the swap and the save (corrections of a pair)
-+    m_stereoChoiceMenu->setShownAsPair(stereo);
-     m_stereoChoiceMenu->menuAction()->setEnabled(!stereoChoiceFiles.isEmpty());
- #endif
- }
+--- a/src/dolphincontextmenu.cpp
++++ b/src/dolphincontextmenu.cpp
+@@ -18,6 +18,7 @@
+ #include "settings/dolphinsettingsdialog.h"
+ #include "trash/dolphintrash.h"
+ #include "views/dolphinview.h"
++#include "views/dolphinviewactionhandler.h"
+ 
+ #include <KActionCollection>
+ #include <KAuthorized>
+@@ -277,7 +278,9 @@
+         return;
+     }
+     QAction *choice = m_mainWindow->actionCollection()->action(QStringLiteral("stereo_file_choice"));
+-    if (choice && !view->stereoChoiceFiles(m_selectedItems).isEmpty()) {
++    // the menu's files are found here, when the context menu opens, unmarked pictures in the shape of a pair included
++    DolphinViewActionHandler *handler = m_mainWindow->findChild<DolphinViewActionHandler *>(QString(), Qt::FindDirectChildrenOnly);
++    if (choice && handler && handler->offerStereoChoice(m_selectedItems)) {
+         addAction(choice);
+     } else if (view->hasStereoPreview(m_selectedItems)) {
+         addAction(m_mainWindow->actionCollection()->action(QStringLiteral("stereo_swap_eyes")));
 --- a/src/views/dolphinview.cpp
 +++ b/src/views/dolphinview.cpp
-@@ -2756,10 +2756,11 @@
+@@ -2756,9 +2756,28 @@
  #endif
  }
  
 -QStringList DolphinView::stereoChoiceFiles(const KFileItemList &items, bool *videos) const
-+QStringList DolphinView::stereoChoiceFiles(const KFileItemList &items, bool *videos, int *byShapeOnly) const
++bool DolphinView::stereoShownAsPair(const KFileItem &item) const
++{
++#if HAVE_STEREO_LAYER
++    if (!item.isLocalFile()) {
++        return false;
++    }
++    if (hasStereoPreview({item})) {
++        return true;
++    }
++    const Stereo::Picture::Options choice = Stereo::Picture::fileChoice(item.localPath());
++    return choice.view == Stereo::Picture::View::Stereo
++        && (choice.inputLayout != Stereo::Picture::Layout::None || choice.anaglyph != Stereo::Picture::AnaglyphColorPair::None);
++#else
++    Q_UNUSED(item)
++    return false;
++#endif
++}
++
++QStringList DolphinView::stereoChoiceFiles(const KFileItemList &items, bool *videos, QStringList *pairs, bool byShape) const
  {
      QStringList paths;
++    QStringList shownAsPairs;
      bool video = false;
-+    int shapeOnly = 0;
  #if HAVE_STEREO_LAYER
      for (const KFileItem &item : items) {
-         if (!item.isLocalFile() || item.isDir()) {
-@@ -2770,7 +2771,10 @@
+@@ -2770,7 +2789,10 @@
          if (!isVideo && !type.startsWith(QLatin1String("image/"))) {
              continue;
          }
 -        if (!hasStereoPreview({item}) && !Stereo::Picture::hasFileChoice(item.localPath())) {
-+        // An unmarked picture in the shape of a pair is offered its packing whether its halves made it flat or a pair
-+        // (row 1316): the person corrects either mistake. A flat picture of another shape keeps the rule above.
++        // With byShape, an unmarked picture in the shape of a pair is offered its packing whether its halves made it flat
++        // or a pair (row 1316): the person corrects either mistake. A flat picture of another shape keeps the rule above.
 +        const bool shown = hasStereoPreview({item}) || Stereo::Picture::hasFileChoice(item.localPath());
-+        if (!shown && (isVideo || !Stereo::Picture::unmarkedInPairShape(item.localPath()))) {
++        if (!shown && (!byShape || isVideo || !Stereo::Picture::unmarkedInPairShape(item.localPath()))) {
              continue;
          }
          if (paths.isEmpty()) {
-@@ -2778,6 +2782,7 @@
+@@ -2778,14 +2800,22 @@
          }
          if (isVideo == video) {
              paths.append(item.localPath());
-+            shapeOnly += shown ? 0 : 1;
++            // the swap corrects a pair, per file: a video shown as a pair is no word for a list of pictures (row 1316)
++            if (shown && stereoShownAsPair(item)) {
++                shownAsPairs.append(item.localPath());
++            }
          }
      }
  #else
-@@ -2786,6 +2791,9 @@
+     Q_UNUSED(items)
++    Q_UNUSED(byShape)
+ #endif
      if (videos) {
          *videos = video;
      }
-+    if (byShapeOnly) {
-+        *byShapeOnly = shapeOnly;
++    if (pairs) {
++        *pairs = shownAsPairs;
 +    }
      return paths;
  }
  
+@@ -2825,6 +2855,10 @@
+         if (choice.swapEyes == swapped) {
+             continue;
+         }
++        // the swap corrects a pair: it is written only into a file shown as a pair, and taken back from any (row 1316)
++        if (swapped && !stereoShownAsPair(item)) {
++            continue;
++        }
+         choice.swapEyes = swapped;
+         QString error;
+         if (!Stereo::Picture::setFileChoice(item.localPath(), choice, &error)) {
 --- a/src/views/dolphinview.h
 +++ b/src/views/dolphinview.h
-@@ -420,13 +420,18 @@
+@@ -418,15 +418,33 @@
+     void setStereoEyesSwapped(const KFileItemList &items, bool swapped);
+ 
      /**
++     * @return True if the local file \a item is shown as a stereo pair: its
++     *         preview is a pair, or the user gave it a stereo packing that is
++     *         shown in 3D (its preview follows). Only such a file is given
++     *         the per-file eye swap.
++     */
++    bool stereoShownAsPair(const KFileItem &item) const;
++
++    /**
       * @return The local paths of the picture or video files among \a items
       *         whose input the user can correct per file: those shown as a
 -     *         stereo pair, and those the user already made a choice for (a
 -     *         file set to "Not 3D" shows no pair, and must stay reachable).
-+     *         stereo pair, those the user already made a choice for (a
-+     *         file set to "Not 3D" shows no pair, and must stay reachable),
-+     *         and every unmarked picture in the shape of a side by side pair
-+     *         (2:1 to 3.6:1), shown flat or not: its pair or flat verdict
-+     *         comes from its halves and can be wrong either way.
++     *         stereo pair, those the user already made a choice for (a file
++     *         set to "Not 3D" shows no pair, and must stay reachable), and,
++     *         with \a byShape, every unmarked picture in the shape of a side
++     *         by side pair (2:1 to 3.6:1), shown flat or not: its pair or flat
++     *         verdict comes from its halves and can be wrong either way.
++     *         Finding those reads each picture's header (a file's reader may
++     *         decode it to say its size, KImageFormats' HEIF one does),
++     *         so \a byShape is for the context menu, not for every change of
++     *         the selection.
       *         Pictures and videos have different lists of packings, so the
       *         files are those of the kind of the first one; \a videos, when
 -     *         given, says which kind that is.
-+     *         given, says which kind that is; \a byShapeOnly, when given,
-+     *         counts the files among them that are there by their shape
-+     *         alone (shown flat, no choice held).
++     *         given, says which kind that is; \a pairs, when given, receives
++     *         the files among them shown as stereo pairs
++     *         (stereoShownAsPair()), the only ones the eye swap is written
++     *         into.
       */
 -    QStringList stereoChoiceFiles(const KFileItemList &items, bool *videos = nullptr) const;
-+    QStringList stereoChoiceFiles(const KFileItemList &items, bool *videos = nullptr, int *byShapeOnly = nullptr) const;
++    QStringList stereoChoiceFiles(const KFileItemList &items, bool *videos = nullptr, QStringList *pairs = nullptr, bool byShape = false) const;
  
      /**
       * Shows the files \a paths again after their per-file stereo choice
+--- a/src/views/dolphinviewactionhandler.cpp
++++ b/src/views/dolphinviewactionhandler.cpp
+@@ -1001,21 +1001,66 @@
+ void DolphinViewActionHandler::updateStereoActions(const KFileItemList &selection)
+ {
+     // The selected stereo files' eyes, as the first of them has them; the pictures among them get the per-file menu
++    // At every change of the selection: the files shown as pairs or holding a choice, from the previews and the per-file
++    // store, nothing read from the files; the unmarked pictures in the shape of a pair are added when the context menu
++    // opens (offerStereoChoice(), row 1316)
+     QAction *stereoSwapEyes = m_actionCollection->action(QStringLiteral("stereo_swap_eyes"));
+     bool stereoChoiceVideos = false;
+-    const QStringList stereoChoiceFiles = m_currentView ? m_currentView->stereoChoiceFiles(selection, &stereoChoiceVideos) : QStringList();
+-    const bool stereo = m_currentView && (m_currentView->hasStereoPreview(selection) || !stereoChoiceFiles.isEmpty());
++    QStringList stereoPairs;
++    // the selection the context menu was opened on keeps its pictures offered by their shape while it stays selected (a
++    // preview that arrives, a choice made in the menu)
++    if (selection != m_stereoOffered) {
++        m_stereoOffered.clear();
++    }
++    const bool byShape = !m_stereoOffered.isEmpty();
++    const QStringList stereoChoiceFiles =
++        m_currentView ? m_currentView->stereoChoiceFiles(selection, &stereoChoiceVideos, &stereoPairs, byShape) : QStringList();
++    // the swap corrects a pair: offered where a selected file is shown as a pair, or keeps a swap to take back (row 1316)
++    const bool stereo = m_currentView
++        && (m_currentView->hasStereoPreview(selection) || !stereoPairs.isEmpty() || std::any_of(stereoChoiceFiles.cbegin(), stereoChoiceFiles.cend(), [](const QString &path) {
++#if HAVE_STEREO_LAYER
++                return Stereo::Picture::fileChoice(path).swapEyes;
++#else
++                Q_UNUSED(path)
++                return false;
++#endif
++            }));
+     stereoSwapEyes->setEnabled(stereo);
+     stereoSwapEyes->setChecked(stereo && std::any_of(selection.cbegin(), selection.cend(), [this](const KFileItem &item) {
+                                    return m_currentView->stereoEyesSwapped(item);
+                                }));
+ #if HAVE_STEREO_LAYER
+-    m_stereoChoiceMenu->setContent(stereoChoiceVideos ? Stereo::FileChoiceMenu::Content::Video : Stereo::FileChoiceMenu::Content::Picture);
+-    m_stereoChoiceMenu->setFiles(stereoChoiceFiles);
+-    m_stereoChoiceMenu->menuAction()->setEnabled(!stereoChoiceFiles.isEmpty());
++    setStereoChoice(stereoChoiceFiles, stereoChoiceVideos, stereoPairs);
++#endif
++}
++
++bool DolphinViewActionHandler::offerStereoChoice(const KFileItemList &items)
++{
++#if HAVE_STEREO_LAYER
++    // when the context menu opens: also the unmarked pictures in the shape of a pair, flat or not, a header read each
++    bool videos = false;
++    QStringList pairs;
++    const QStringList files = m_currentView ? m_currentView->stereoChoiceFiles(items, &videos, &pairs, true) : QStringList();
++    m_stereoOffered = items;
++    setStereoChoice(files, videos, pairs);
++    return !files.isEmpty();
++#else
++    Q_UNUSED(items)
++    return false;
+ #endif
+ }
+ 
++#if HAVE_STEREO_LAYER
++void DolphinViewActionHandler::setStereoChoice(const QStringList &files, bool videos, const QStringList &pairs)
++{
++    m_stereoChoiceMenu->setContent(videos ? Stereo::FileChoiceMenu::Content::Video : Stereo::FileChoiceMenu::Content::Picture);
++    m_stereoChoiceMenu->setFiles(files);
++    // the swap and the save go only into the files shown as pairs, never into a flat picture beside them (row 1316)
++    m_stereoChoiceMenu->setFilesShownAsPair(pairs);
++    m_stereoChoiceMenu->menuAction()->setEnabled(!files.isEmpty());
++}
++#endif
++
+ void DolphinViewActionHandler::slotSelectionChanged(const KFileItemList &selection)
+ {
+     updateStereoActions(selection);
+--- a/src/views/dolphinviewactionhandler.h
++++ b/src/views/dolphinviewactionhandler.h
+@@ -70,6 +70,16 @@
+      */
+     KActionCollection *actionCollection();
+ 
++    /**
++     * Fills the per-file stereo menu ("stereo_file_choice") for the context
++     * menu of \a items: besides the files shown as pairs or holding a choice,
++     * every unmarked picture in the shape of a side by side pair, shown flat
++     * or not, which needs a read of each picture's header, so it is done when
++     * the context menu opens, not at every change of the selection.
++     * @return True if the menu has files to offer.
++     */
++    bool offerStereoChoice(const KFileItemList &items);
++
+ public Q_SLOTS:
+     /**
+      * Update all actions in the 'View' menu, i.e. those that depend on the
+@@ -294,9 +304,14 @@
+     KActionCollection *m_actionCollection;
+     /** Updates the stereo actions (the swap, the per-file input menu) for \a selection. */
+     void updateStereoActions(const KFileItemList &selection);
++#if HAVE_STEREO_LAYER
++    void setStereoChoice(const QStringList &files, bool videos, const QStringList &pairs);
++#endif
+ 
+     DolphinView *m_currentView;
+     Stereo::FileChoiceMenu *m_stereoChoiceMenu = nullptr;
++    // the items the context menu offered the per-file menu for (offerStereoChoice())
++    KFileItemList m_stereoOffered;
+     bool m_stereoActionsPending = false;
+ 
+     QHash<QByteArray, KToggleAction *> m_sortByActions;

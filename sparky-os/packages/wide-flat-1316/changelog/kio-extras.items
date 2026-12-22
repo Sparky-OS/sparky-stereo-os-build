@@ -5,10 +5,12 @@ it makes; a folder no longer shows a flat drawing as the left half of the
 pair an older layer made of it (queue row 1316).
 
 Thumbnails of unmarked wide pictures are made again for stereo-layer
-1.26.1 (queue row 1316): the image thumbnailer's version goes from 5 to 6
-(a drawing on a transparent background, a turned JPEG XL) and the JPEG
-thumbnailer's from 7 to 8 (a JPEG that could not be decoded whole), so
-each thumbnail they cached under 1.26.0 is made once more at the next
-visit of its folder. Built against stereo-layer 1.26.1. The SVG, 3MF and
-film thumbnailers keep their versions: the change cannot alter what they
-make.
+1.26.2 (queue rows 1316 and 1318): the image thumbnailer's version goes
+from 5 to 7 (a drawing on a transparent background, a picture turned by
+its file's orientation) and the JPEG thumbnailer's from 7 to 9 (a picture
+turned by its EXIF orientation, a JPEG that could not be decoded whole),
+past the versions of +stereo3d7, which was never accepted, so each
+thumbnail they cached under an earlier layer is made once more at the
+next visit of its folder. Built against stereo-layer 1.26.2. The SVG, 3MF
+and film thumbnailers keep their versions: the change cannot alter what
+they make.

@@ -2,7 +2,7 @@ Description: A folder's preview takes a file's cached thumbnail only when it is 
  A folder's preview (the directory thumbnailer, on by default: KIO::PreviewJob::defaultPlugins() is every thumbnailer but
  the text one, and Dolphin keeps that default) is drawn from its files' thumbnails. createSubThumbnail() took a file's
  cached thumbnail whatever thumbnailer version made it, so after the image and JPEG thumbnailers' versions went up for
- stereo-layer 1.26.0 and 1.26.1 a folder still showed a flat drawing as the left half of the pair an older layer made of
+ stereo-layer 1.26.0 a folder still showed a flat drawing as the left half of the pair an older layer made of
  it, until the folder was opened and KIO made the file's thumbnail again (stereo-thumbnails.patch crops a pair to its left
  view for the folder). It now applies KIO's own rule for the file view (FilePreviewJob::isCacheValid(), KIO 6.32): a
  thumbnail of KDE's generator whose "(vN)" is older than the thumbnailer's ThumbnailerVersion is made again; a thumbnail
