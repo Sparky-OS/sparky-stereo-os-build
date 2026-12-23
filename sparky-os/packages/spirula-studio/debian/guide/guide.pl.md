@@ -5,7 +5,10 @@
 Spirula Studio zamienia zdjęcia lub wideo w trójwymiarowy splat gaussowski złożony z tysięcy drobnych, miękkich, kolorowych elips („splatów”), które łączą się płynnie pod każdym kątem.
 Stabilne światło, wyraźna ostrość i spokojny ruch znaczą więcej niż drogi sprzęt.
 Własny interfejs Spirula Studio jest po angielsku, natomiast dodane w tej wersji programu opcje 3D w menu **View**, pozycja otwierająca ten przewodnik i związane z nimi komunikaty są po polsku, dlatego angielskie nazwy elementów programu podajemy poniżej w oryginalnym brzmieniu z krótkim objaśnieniem przy pierwszym wystąpieniu.
-Aby najpierw poćwiczyć, otwórz **File > Open an example... > Prepare training from 16 images** (Plik > Otwórz przykład... > Przygotuj trening z 16 obrazów).
+Aby wypróbować cały proces przed sfotografowaniem własnej sceny, otwórz **File > Otwórz przykład... > Przygotuj trening z 16 obrazów** (File: Plik).
+
+![Sześć ponumerowanych kart połączonych strzałkami: kamery wokół obiektu, zdjęcia i wideo trafiające do folderu, chmura punktów z kamerami, nakładające się elipsy splatów z paskiem postępu, trzy pola porównania z lupą oraz ekran 3D z widokiem side-by-side.](graphics/01-workflow-six-steps.svg)
+*1: obejdź obiekt dookoła; 2: dodaj zdjęcia lub wideo do zbioru danych; 3: wykonaj rekonstrukcję i sprawdź ścieżkę kamer; 4: przeprowadź trening splatów; 5: porównaj zdjęcie, render i błąd; 6: oglądaj w 3D przez View > Włącz 3D (View: Widok). Spirula Studio wykonuje etapy od 2 do 6 w jednym programie.*
 
 ## Czego potrzebujesz
 
@@ -19,16 +22,29 @@ Fotografuj w miękkim, równomiernym świetle, na przykład przy zachmurzonym ni
 Bezpośrednie słońce rzuca przesuwające się cienie i ostre odblaski, które zamieniają się w mgliste smugi.
 Jeśli to możliwe, zablokuj ręcznie balans bieli, ISO i ekspozycję, aby kolor i jasność pozostały stałe.
 
+![Trzy panele oświetlenia: panel 1 (ciągła ramka, haczyk) pokazuje miękkie światło chmur równomiernie oświetlające doniczkę; panel 2 (przerywana ramka, krzyżyk) pokazuje słońce z odblaskiem i cieniem; panel 3 pokazuje cień fotografa padający na doniczkę.](graphics/02-lighting-even-vs-hard.svg)
+*1: miękkie, równomierne światło zachmurzonego nieba lub rozproszone w pokoju utrzymuje stałe barwy; 2: bezpośrednie słońce albo jedna ostra lampa daje twarde cienie i odblaski; 3: światło za plecami rzuca własny cień na obiekt podczas chodzenia. Fotografuj w miękkim, równomiernym świetle i trzymaj własny cień poza kadrem.*
+
 Ustaw krótki czas naświetlania, aby klatki były ostre, ponieważ rozmycie ruchu zamienia krawędzie w mgłę.
 Unikaj obiektywów szerokokątnych poniżej około 35 mm ekwiwalentu w zwykłych aparatach, gdyż silna dystorsja przy krawędziach utrudnia dopasowanie kamer.
-W telefonie pozostań przy głównym obiektywie bez używania zoomu i cofnij się nieco (albo przymknij przysłonę w aparacie), aby cały obiekt był ostry.
+W telefonie pozostań przy głównym obiektywie bez używania zoomu (unikaj obiektywu ultraszerokokątnego); cofnij się nieco albo przymknij przysłonę w aparacie, aby cały obiekt był ostry.
+
+![Dwa panele porównania: po lewej (ciągła ramka, haczyk) krótki impuls migawki (1) daje ostrą doniczkę z wyraźnymi punktami na rogach (2); po prawej (przerywana ramka, krzyżyk) długie okno migawki w ruchu (3) daje rozmazane kontury (4).](graphics/03-shutter-sharp-vs-blur.svg)
+*1: krótkie naświetlanie przy szybkim czasie migawki; 2: ostre krawędzie zachowujące wyraźne punkty dopasowania; 3: długie naświetlanie w ruchu przy wolnej migawce; 4: rozmazane krawędzie zamieniające się w mgłę. Ustaw krótki czas naświetlania, aby każda klatka była ostra.*
 
 ## Poruszanie się po scenie i pokrycie kadrów
 
 Obchodź obiekt po nachodzących na siebie okręgach na wysokości oczu, wyżej oraz niżej.
+
+![Dwa widoki obchodzenia obiektu: po lewej rzut z góry pokazuje doniczkę w środku (1) otoczoną kołem ośmiu kamer skierowanych do środka (2); po prawej widok z boku pokazuje trzy pierścienie wokół doniczki na wysokości górnej (3), oczu (4) i dolnej (5).](graphics/04-orbit-three-rings.svg)
+*1: nieruchomy obiekt pośrodku; 2: pełne okrążenie obiektu widziane z góry z każdym ujęciem skierowanym do środka; 3: górny okrąg lekko w dół; 4: okrąg na wysokości oczu; 5: dolny okrąg lekko w górę. Obchodź obiekt dookoła po nachodzących na siebie okręgach na trzech wysokościach.*
+
 Przesuwaj się bokiem zamiast obracać się w miejscu, aby powstała paralaksa (bliskie obiekty przesuwają się mocniej niż dalekie) i Spirula Studio mogło wyznaczyć głębię.
 Zapewnij zakładkę każdej powierzchni między sąsiednimi ujęciami, trzymając poza kadrem własny cień, przechodniów i kołyszące się rośliny.
-Obchodź przedmioty stojące na stole zamiast obracać je na tle nieruchomego pokoju; jeśli używasz stolika obrotowego, zamaskuj tło przed treningiem.
+Obchodź przedmioty stojące na stole zamiast obracać je na tle nieruchomego pokoju, ponieważ nieruchome tło myli dopasowanie kamer; jeśli używasz stolika obrotowego, zamaskuj tło przed treningiem.
+
+![Trzy panele geometrii: panel 1 (ciągła ramka, haczyk) pokazuje dwie przesunięte w bok kamery z przecinającymi się promieniami; panel 2 (przerywana, krzyżyk) pokazuje obrót w jednym miejscu bez paralaksy; panel 3 pokazuje dwa kadry (3 i 4) ze wspólną zakładką (5).](graphics/05-parallax-and-overlap.svg)
+*1: krok w bok przesuwa obiekt względem tła (paralaksa), co pozwala wyznaczyć głębię; 2: obracanie się w jednym miejscu nie daje paralaksy; 3: kadr pierwszego zdjęcia; 4: kadr kolejnego zdjęcia; 5: wspólna zakładka tej samej powierzchni. Przesuwaj się bokiem zamiast obracać w miejscu i zapewnij zakładkę każdej powierzchni między sąsiednimi ujęciami.*
 
 ## Obiekty matowe a błyszczące
 
@@ -36,27 +52,42 @@ Matowe powierzchnie z fakturą (kamień, cegła, kora, tkanina, drewno) łatwo s
 Błyszczący plastik, polerowany metal, szkło, lustra i gładkie ściany zmieniają wygląd podczas ruchu, co daje mniej punktów dopasowania.
 Dokładnie sfotografuj pobliskie matowe elementy wokół błyszczących części, aby zakotwiczyć kamery; błyszczące obiekty wymagają też mniej splatów podczas treningu.
 
+![Trzy panele powierzchni: panel 1 (haczyk) pokazuje matowy blok rozpraszający światło równo do dwóch kamer; panel 2 (przerywany, krzyżyk) pokazuje gładki blok odbijający promień w jedną kamerę; panel 3 (haczyk) pokazuje punkty na matowym otoczeniu (3) wokół błyszczącej butelki (4).](graphics/06-matte-vs-shiny.svg)
+*1: matowe powierzchnie z fakturą wyglądają spójnie pod każdym kątem i łatwo się dopasowują; 2: błyszczące lub przezroczyste powierzchnie zmieniają wygląd podczas ruchu i dają mniej punktów; 3: pobliska matowa struktura dokładnie sfotografowana, aby zakotwiczyć kamery; 4: błyszczący obiekt wewnątrz tego otoczenia. Zawsze dokładnie obejmuj matowe otoczenie wokół błyszczących części.*
+
 ## Ile zdjęć oraz wideo kontra zdjęcia
 
 Zdjęcia dają ostrzejsze krawędzie niż wideo, zwłaszcza w wyraźnych zdjęciach seryjnych z krótkim czasem naświetlania.
 Nie ma jednej właściwej liczby: liczy się to, aby każda powierzchnia pojawiła się na kilku sąsiednich ujęciach.
-Dla jednego obiektu ponad około 1 500 zdjęć nic już nie daje, ponieważ niemal identyczne ujęcia spowalniają dopasowanie i zapełniają pamięć wideo bez dodawania nowych widoków; przed importem przerzedź nadmiarowe klatki z serii.
+Na początek nie potrzebujesz setek ujęć, a dla jednego obiektu ponad około 1 500 zdjęć nic już nie daje, ponieważ niemal identyczne ujęcia spowalniają dopasowanie i zapełniają pamięć wideo bez dodawania nowych widoków; przed importem przerzedź nadmiarowe klatki z serii.
 
 Wideo sprawdza się, gdy masz mało czasu, pod warunkiem że poruszasz się powoli przy krótkim czasie naświetlania.
 Spirula Studio potrafi automatycznie wybrać najostrzejszą klatkę z każdego krótkiego wycinka nagrania.
 
+![Dwa tory: górny pokazuje pięć rozstawionych ostrych zdjęć (1) obok przerywanej ramki z krzyżykiem ze stosem sześciu podobnych ujęć seryjnych (2); dolny pokazuje wideo w trzech oknach po trzy klatki (3), gdzie z każdego zostaje jedna najostrzejsza klatka (4).](graphics/07-photos-vs-video-frames.svg)
+*1: zdjęcia dają ostre krawędzie w kolejnych punktach widzenia; 2: niemal identyczne ujęcia z serii nie dodają nowych widoków i warto je przerzedzić przed importem; 3: wideo podzielone na krótkie wycinki z pomijaniem rozmazanych klatek; 4: najostrzejsza klatka wybierana automatycznie z każdego wycinka. Wybieraj ostre zdjęcia, a przy wideo poruszaj się powoli z krótkim czasem naświetlania.*
+
 ## Wczytywanie zdjęć do Spirula Studio
+
+![Okno startowe Spirula Studio z sześcioma przyciskami rozpoczynania zadań po lewej stronie i kartami listy ostatnio używanych po prawej.](pictures/01-first-window.png)
+*Pierwsze okno Spirula Studio z sześcioma przyciskami rozpoczynającymi każde zadanie, w tym Open an example... (Otwórz przykład...) oraz Create Dataset from Photos or Video... (Utwórz zbiór danych ze zdjęć lub wideo...).*
 
 1. Otwórz Spirula Studio i kliknij **Create Dataset from Photos or Video...** (Utwórz zbiór danych ze zdjęć lub wideo...) albo **File > New Dataset...** (Plik > Nowy zbiór danych...).
 2. Kliknij **Add photos...** (Dodaj zdjęcia...) dla folderu ze zdjęciami albo **Add video...** (Dodaj wideo...) dla nagrań.
 3. W przypadku wideo przytnij poruszone końcówki w podglądzie za pomocą **Play** (Odtwórz), **Pause** (Wstrzymaj), **Start here** (`I`, Zacznij tutaj), **End here** (`O`, Zakończ tutaj) i **Whole video** (Całe wideo), a potem ustaw tempo obok każdego klipu (domyślnie `2` klatki na sekundę, wyświetlane jako `2 fps`; niższe wartości zachowują mniej klatek).
 4. W przypadku zdjęć sprawdź **Photos into the dataset** (Zdjęcia do zbioru danych; domyślnie **Copy, re-encoded as JPEG**, czyli kopiowanie z ponownym kodowaniem do JPEG); wybierz **Copy them** (Skopiuj) albo **Leave them where they are** (Zostaw w obecnym miejscu), aby pominąć ponowne kodowanie.
-5. Wybierz osobny folder docelowy na zbiór danych przyciskiem **Browse...** (Przeglądaj...).
+5. Wybierz osobny, pusty folder docelowy na zbiór danych przyciskiem **Browse...** (Przeglądaj...).
 6. W sekcji **Settings** (Ustawienia) dla ujęcia jednym obiektywem zostaw **Quality** (Jakość) na **High (recommended)** (Wysoka, zalecana), **Camera / lens** (Kamera / obiektyw) na **OpenCV**, **Camera sharing** (Współdzielenie kamery) na **One camera per folder** (Jedna kamera na folder) oraz **Image matching** (Dopasowanie obrazów) na **Automatic** (Automatyczne).
 7. Zaznacz **Skip blurry frames** (Pomiń nieostre klatki; domyślny **Blur threshold**, próg rozmycia, to `8` pikseli, wyświetlane jako `8 px`), jeśli ujęcia wyglądają na miękkie, i opcjonalnie zwiększ **Skip similar frames** (Pomiń podobne klatki) powyżej `0`, aby odrzucić niemal identyczne ujęcia.
 8. Dla wideo możesz zaznaczyć **Adapt the rate to the motion** (Dostosuj tempo do ruchu), aby zakręty zachowywały więcej klatek niż pauzy; **Sharpness window** (Okno ostrości; domyślnie `3`, pojawia się dopiero po rozwinięciu sekcji **Advanced**, czyli Zaawansowane) wybiera najostrzejszą klatkę w każdej grupie.
 9. Kliknij **Create Dataset** (Utwórz zbiór danych) i poczekaj na zakończenie rekonstrukcji.
 10. Sprawdź zakładki **Frames** (Klatki), **Sharpness** (Ostrość, tylko dla wideo), **Features** (Punkty cech), **Match map** (Mapa dopasowań) i **Model** pod kątem płynnej ścieżki kamer, a następnie kliknij **Open in Trainer** (Otwórz w module treningowym).
+
+![Ekran nowego zbioru danych z dodanym folderem zdjęć i klipem wideo po lewej, podglądem wideo z uchwytami przycinania po prawej oraz informacją o około 16 zachowanych klatkach poniżej.](pictures/02-new-dataset-photos-and-video.png)
+*Ekran nowego zbioru danych (New Dataset) z dodanym folderem zdjęć i wideo, podglądem z uchwytami przycinania, polem tempa 2 fps oraz wskaźnikiem zachowanych klatek Frames kept: about 16.*
+
+![Gotowy zbiór danych w zakładce Model pokazujący 24 z 24 umieszczonych kamer ułożonych w pierścień wokół 8 517 punktów początkowych, z przyciskiem Open in Trainer w lewym dolnym rogu.](pictures/03-dataset-model-tab.png)
+*Gotowy zbiór danych w zakładce Model: 24 umieszczone kamery tworzą równy pierścień wokół punktów początkowych, gotowy do otwarcia przyciskiem Open in Trainer.*
 
 ## Trening sceny
 
@@ -65,6 +96,9 @@ W sekcji **Preset** (Ustawienie wstępne) profil **General purpose (3dgs)** (Og�
 
 W sekcji **Basic Options** (Podstawowe opcje) sprawdź **Output folder** (Folder wyjściowy; domyślnie folder `outputs` zbioru danych) i jeśli chcesz, wpisz **Run name** (Nazwa przebiegu; puste pole nadaje nazwę według zbioru danych i czasu).
 Zostaw **Training steps** (Kroki treningu) na `30000`, **Primitive** (Prymityw) na `3dgs`, zaznaczone **Bilateral Grid color correction** (Korekcja koloru Bilateral Grid) i **PPISP color correction** (Korekcja koloru PPISP, wygładzające drobne różnice ekspozycji i barw) oraz **Calibration correction** (Korekcja kalibracji) na `basic` (podstawowa).
+
+![Ekran modułu treningowego (Trainer) przed treningiem: po prawej chmura punktów i pierścień kamer, po lewej domyślne ustawienia Basic Options, w tym Max splats, Color detail (SH) i Floater suppression.](pictures/04-trainer-sidebar-before-training.png)
+*Panel boczny modułu treningowego (Trainer) z ustawieniami domyślnymi przed treningiem: opcje Max splats, Color detail (SH) i Floater suppression znajdują się pod Basic Options obok podglądu chmury punktów.*
 
 Trzy ustawienia równoważą szczegółowość i pamięć wideo:
 
@@ -76,16 +110,30 @@ Trzy ustawienia równoważą szczegółowość i pamięć wideo:
 - **Pamięć wideo i rozdzielczość**: obserwuj na pasku pamięci komunikaty **OOM risk: low**, **OOM risk: medium** lub **OOM risk: high** (ryzyko braku pamięci wideo: niskie, średnie, wysokie; OOM oznacza brak pamięci) i najedź kursorem, aby zobaczyć **Biggest savings at the peak** (Największe oszczędności w szczycie).
   Przy średnim lub wysokim ryzyku zmień **Image resolution** (Rozdzielczość obrazu) z **native** (natywna) na `1/2`, ogranicz **Maximum image side** (Maksymalny bok obrazu; domyślnie `0`, bez limitu) albo obniż **Max splats** i **Color detail (SH)**.
 
+![Cztery pola w dwóch kolumnach: po lewej kilka dużych gładkich elips z haczykiem (1) nad wieloma drobnymi elipsami z krzyżykiem (2); po prawej trzy kamery widzące różne symbole i kolory splatu (3) nad trzema widzącymi ten sam matowy kolor (4).](graphics/08-splats-and-sh-balance.svg)
+*1: mniej, ale większych splatów utrzymuje gładkie odbicia na błyszczących powierzchniach; 2: zbyt wiele drobnych splatów daje plamisty wygląd; 3: wyższe Color detail (SH) zmienia kolor i połysk zależnie od kąta; 4: niższe Color detail (SH) zachowuje stały matowy kolor i oszczędza pamięć wideo. Dopasuj Max splats oraz Color detail (SH) do obiektów błyszczących lub matowych.*
+
 Kliknij **Start Training** (Rozpocznij trening).
-Po zakończeniu treningu Spirula Studio automatycznie zapisuje pliki `<run>.ply` i `<run>.tar` w folderze nazwanym jak przebieg wewnątrz **Output folder**, bez osobnego kroku eksportu.
+Po zakończeniu treningu Spirula Studio automatycznie zapisuje pliki `<run>.ply` (gotowy model splatów) i `<run>.tar` w folderze nazwanym jak przebieg wewnątrz **Output folder**, bez osobnego kroku eksportu.
+
+![Ekran modułu treningowego po krótkim przebiegu: w oknie widać wytrenowaną kaczkę ze splatów 3D, a poniżej pasek pamięci wideo z komunikatem OOM risk: low przy 0.38 / 1.19 / 12.00 GiB.](pictures/05-trainer-after-training-vram-bar.png)
+*Moduł treningowy po krótkim przebiegu: wytrenowany obiekt ze splatów w 3D view oraz wskaźnik OOM risk: low i pasek pamięci wideo (0.38 / 1.19 / 12.00 GiB) poniżej.*
 
 ## Ocena wyniku i poprawa słabej geometrii
 
-Obracaj widok **3D view** (Widok 3D) w trakcie treningu, używając opcji **live** (na żywo) do bieżących aktualizacji i **cameras** (kamery) do podglądu pozycji kamer (obie są domyślnie zaznaczone) oraz przycisku **Reset view** (Resetuj widok) do ponownego wyśrodkowania; jeśli widok pozostaje pusty po treningu, ustaw **center** (środek) na `point cloud median` (mediana chmury punktów) i naciśnij **Reset view** jeszcze raz.
+Obracaj widok **3D view** (Widok 3D) w trakcie treningu, używając opcji **live** (na żywo) do bieżących aktualizacji i **cameras** (kamery) do podglądu pozycji kamer (obie są domyślnie zaznaczone), i naciśnij **Reset view** (Resetuj widok), aby ponownie wyśrodkować widok.
+Jeśli widok pozostaje pusty po treningu, ustaw **center** (środek) na `point cloud median` (mediana chmury punktów) i naciśnij **Reset view** jeszcze raz.
 W zakładce **Metrics** (Metryki) wykres domyślnie pokazuje **PSNR** (kliknij prawym przyciskiem, aby wybrać **SSIM**, **Loss** lub **Loss (log)**, czyli stratę albo stratę logarytmiczną), a podsumowanie poniżej zawsze wypisuje liczbę splatów, PSNR, SSIM i stratę.
 Wyższe wartości PSNR i SSIM oznaczają wierniejsze odwzorowanie zdjęć, ale wysokie wyniki w pozycjach kamer wciąż mogą ukrywać luźne smugi („floaters”) widoczne poza ścieżką ujęć.
 
 Przełącz na **Images** (Obrazy), aby porównać **Photograph** (Zdjęcie) z **Render** (Rendering) w trybie **Separate images** (Osobne obrazy) lub **Blend** (Przenikanie), z zaznaczoną opcją **Error map** (Mapa błędów), aby **Detail error** (Błąd szczegółów) wskazał rozbieżności.
+
+![Dwie części: po lewej trzy pola pokazują czyste zdjęcie (1), render z ubytkiem i smugami (2) oraz ciemną mapę błędów z jasnym kreskowaniem (3); po prawej widok z góry pokazuje ścieżkę kamer (4) i spojrzenie z boku ujawniające unoszące się w powietrzu zakratkowane smugi (5).](graphics/09-compare-and-floaters.svg)
+*1: Photograph (Zdjęcie); 2: Render (Rendering) z ubytkiem na krawędzi i smugami; 3: Detail error (Błąd szczegółów) wskazujący każdą rozbieżność; 4: ścieżka kamer, na której wyniki wciąż mogą być wysokie; 5: luźne smugi („floaters”) widoczne po obrocie poza ścieżką. Sprawdzaj zakładkę Images z opcją Error map i obracaj widok poza ścieżkę kamer, aby wychwycić smugi.*
+
+![Widok Images porównujący trzy panele obok siebie dla jednej klatki treningowej: Photograph po lewej, Render pośrodku i mapę cieplną Detail error po prawej.](pictures/06-images-comparison.png)
+*Widok Images porównujący obok siebie Photograph, Render i Detail error dla jednego zdjęcia treningowego.*
+
 Jeśli powierzchnie wyglądają na puste, wygięte lub zaszumione:
 
 - Podnieś **Floater suppression** (Tłumienie unoszących się artefaktów; domyślnie `off`, wyłączone) na `mild` (lekko) lub `moderate` (umiarkowanie); poziom `strong` (silnie) zachowaj dla uporczywego szumu, ponieważ może zmiękczać drobne detale.
@@ -96,7 +144,14 @@ Jeśli powierzchnie wyglądają na puste, wygięte lub zaszumione:
 
 Otwórz **View** i upewnij się, że opcja **Włącz 3D** jest zaznaczona, aby oglądać scenę lub dowolny plik `.ply` otwarty przez **File > Open a Splat File...** (Plik > Otwórz plik splat...) w stereoskopowym 3D.
 Spirula Studio wysyła pełne obrazy side-by-side dla obu oczu do pulpitu, więc działa na telewizorach i projektorach 3D, zestawach VR, wyświetlaczach 3D bez okularów, dowolnym monitorze z okularami czerwono-cyjanowymi oraz zwykłym monitorze 2D bez żadnych zmian.
-Po zaznaczeniu tej opcji pod **View** pojawia się **Szerokość renderowania na oko** (domyślnie `1024` piksele); otwórz **View > Ustawienia ekranu** (View: Widok), aby ustawić format ekranu 3D, kolejność oczu i granice głębi.
+
+![Schemat stereo od lewej do prawej: jedna klatka podzielona na widok lewego (1) i prawego oka (2) z lekkim poziomym przesunięciem doniczki, trafia przez blok pulpitu (3) do ekranu 3D pokazującego jedną doniczkę z głębią przed cofniętym tłem (4).](graphics/10-stereo-two-eyes-to-depth.svg)
+*1: widok dla lewego oka; 2: widok dla prawego oka obok w pełnej klatce side-by-side; 3: pulpit dopasowujący parę do formatu ekranu 3D; 4: jeden obraz z głębią na wyświetlaczu. Zostaw zaznaczoną opcję View > Włącz 3D (View: Widok), a format ekranu, kolejność oczu i granice głębi ustaw w View > Ustawienia ekranu.*
+
+Po zaznaczeniu opcji **Włącz 3D** pod **View** pojawia się **Szerokość renderowania na oko** (domyślnie `1024` piksele); otwórz **View > Ustawienia ekranu** (View: Widok), aby wybrać format ekranu 3D, kolejność oczu i granice głębi.
+
+![Pełna para stereo side-by-side przechwycona ze Spirula Studio przez Stereo KWin z zaznaczoną opcją View > Włącz 3D, z widokiem dla lewego oka po lewej i prawego po prawej.](pictures/07-result-in-3d.pns)
+*Wytrenowana scena przechwycona jako pełna para stereo side-by-side (PNG ze znacznikiem sTER) przez Stereo KWin z zaznaczoną opcją View > Włącz 3D (View: Widok): obszar 3D ma paralaksę stereoskopową, podczas gdy menu i panele pozostają płaskie w płaszczyźnie ekranu.*
 
 ## Kolejne możliwości
 

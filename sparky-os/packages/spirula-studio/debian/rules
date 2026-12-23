@@ -52,6 +52,7 @@ override_dh_auto_install:
 	cp debian/licences/*.txt debian/spirula-studio/usr/share/sparky-install-models/licences/
 	mkdir -p debian/spirula-studio/usr/share/doc/spirula-studio/licenses
 	cp LICENSE debian/spirula-studio/usr/share/doc/spirula-studio/
+	ln -s ../../spirula-studio/guide debian/spirula-studio/usr/share/doc/spirula-studio/guide
 	cp LICENSES/*.txt assets/fonts/OFL*.txt debian/notices/*.txt debian/spirula-studio/usr/share/doc/spirula-studio/licenses/
 	cp glfw/LICENSE.md debian/spirula-studio/usr/share/doc/spirula-studio/licenses/GLFW.txt
 	cp imgui/LICENSE.txt debian/spirula-studio/usr/share/doc/spirula-studio/licenses/ImGui.txt

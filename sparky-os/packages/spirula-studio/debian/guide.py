@@ -1,24 +1,32 @@
 #!/usr/bin/python3
 # Copyright 2026 Daniel Ramos (Capitain Jack), GPL-3.0-or-later.
-"""The scanning guide as self-contained pages: render ten Markdown files, check the ten pages.
+"""The scanning guide as local pages: render ten Markdown files with their figures, check the ten pages.
 
-    guide.py render SOURCE_DIR OUT_DIR     guide.<code>.md -> guide.<code>.html, one per language
+    guide.py render SOURCE_DIR OUT_DIR     guide.<code>.md -> guide.<code>.html, one per language, and the
+                                           figure files once (graphics/*.svg, pictures/*), the same for all ten
     guide.py check  SOURCE_DIR OUT_DIR [--catalog Guide.h] [--labels CATALOG_DIR]
 
-A page has its style inline and nothing else to load: no script, no font, no picture and no address
-fetched when it opens (its Content-Security-Policy says so too). The only outside addresses are the
+A page has its style inline and loads its own figures, from the two folders beside it, and nothing else: no
+script, no font and no address fetched when it opens (its Content-Security-Policy says so too). A figure is an
+image line and, on the next line, its caption in *emphasis*; captions.json and pictures.json hold every
+figure's caption and alternative text in the ten languages, and the check fails on a page that lacks a figure,
+its caption or its alternative text, on a text that differs from them, on a figure out of the English page's
+order and on a file the pages name that is not beside them. The only outside addresses are the
 credit links of allowed-links.txt, and the check fails the build on any other, on a page that is
 missing or empty, on a page without one of the four credit links (each by its address) or whose credit
 names are not in the list item of their link, on a page whose headings, list items, links, bold and code
 differ in number from its Markdown source, on bold that does not close, on a wrong language or a missing or
 changed Content-Security-Policy, on a source that differs from SHA256SUMS and, given the program's catalog,
 on a page whose title is not the label of the program's entry and on a source that does not name the program's
-controls as the session language the page is for shows them.
+controls as the session language the page is for shows them: every bolded name is looked up in the whole catalog
+(all headers, and the edition's Polish forms), and a bolded phrase that is no control stands in bold-phrases.json.
 """
 import argparse
 import hashlib
 import html
+import json
 import re
+import shutil
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -50,9 +58,36 @@ li { margin: .35rem 0; }
 code { font: .95em ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace; background: var(--code); border-radius: .25rem; padding: .05em .3em; }
 a { color: var(--link); }
 a:visited { color: var(--link); }
+figure { margin: 1.5rem 0; }
+figure img { display: block; width: 100%; height: auto; }
+figcaption { margin: .5rem 0 0; font-size: .95rem; line-height: 1.5; color: var(--muted); }
 '''
 
-CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+CSP = "default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+
+
+FIGURE = re.compile(r'<p><img src="([^"]+)" alt="([^"]*)" />\n<em>(.*?)</em></p>', re.S)
+FIGURE_DONE = re.compile(r'<figure>.*?</figure>', re.S)
+FIGURE_PATH = re.compile(r'(?:graphics|pictures)/[A-Za-z0-9.-]+')
+
+
+def figure_texts(source):
+    """{file name: {'alt': {code: text}, 'caption': {code: text}}}, drawings first, as the two data files hold them."""
+    texts = {}
+    for name in ('captions.json', 'pictures.json'):
+        texts.update(json.loads((source / name).read_text(encoding='utf-8')))
+    return texts
+
+
+def size_of(path):
+    """Width and height the page reserves for a figure, read from the file (a PNG header, or an SVG's viewBox)."""
+    data = path.read_bytes()
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        return int.from_bytes(data[16:20], 'big'), int.from_bytes(data[20:24], 'big')
+    box = re.search(rb'viewBox="0 0 (\d+) (\d+)"', data)
+    if not box:
+        raise SystemExit(f'{path}: neither a PNG nor an SVG with a viewBox')
+    return int(box[1]), int(box[2])
 
 
 def markdown(text):
@@ -61,8 +96,17 @@ def markdown(text):
     return MarkdownIt('commonmark', {'html': False}).render(text)
 
 
-def page(code, text):
-    body = markdown(text)
+def page(code, text, source):
+    def figure(m):
+        path = source / m[1]
+        if not FIGURE_PATH.fullmatch(m[1]) or not path.is_file():
+            raise SystemExit(f'guide.{code}.md: the figure {m[1]} is not in the sources')
+        width, height = size_of(path)
+        return (f'<figure><img src="{m[1]}" alt="{m[2]}" width="{width}" height="{height}">'
+                f'<figcaption>{m[3]}</figcaption></figure>')
+    body = FIGURE.sub(figure, markdown(text))
+    if '<img src="' in FIGURE_DONE.sub('', body):
+        raise SystemExit(f'guide.{code}.md: an image line without its caption line under it')
     titles = re.findall(r'<h1>(.*?)</h1>', body, re.S)
     if len(titles) != 1:
         raise SystemExit(f'guide.{code}.md: expected one title, found {len(titles)}')
@@ -76,14 +120,23 @@ def page(code, text):
             f'<body>\n<main>\n{body}</main>\n</body>\n</html>\n')
 
 
+def figure_paths(source):
+    """The figures in the English page's order, as the paths a page names them by."""
+    return re.findall(r'^!\[[^\]]*\]\(([^)]+)\)$', (source / 'guide.en.md').read_text(encoding='utf-8'), re.M)
+
+
 def render(source, out):
     out.mkdir(parents=True, exist_ok=True)
     for code in LANGUAGES:
         md = source / f'guide.{code}.md'
         if not md.is_file():
             raise SystemExit(f'the guide source for {code} is missing: {md}')
-        (out / f'guide.{code}.html').write_text(page(code, md.read_text(encoding='utf-8')), encoding='utf-8')
-    print(f'rendered {len(LANGUAGES)} pages into {out}')
+        (out / f'guide.{code}.html').write_text(page(code, md.read_text(encoding='utf-8'), source), encoding='utf-8')
+    for name in sorted(figure_paths(source)):
+        (out / name).parent.mkdir(exist_ok=True)
+        shutil.copyfile(source / name, out / name)
+        (out / name).chmod(0o644)
+    print(f'rendered {len(LANGUAGES)} pages and {len(figure_paths(source))} figure files into {out}')
 
 
 class Walk(HTMLParser):
@@ -96,6 +149,8 @@ class Walk(HTMLParser):
         self._code = 0
         self.html_lang = None
         self.csp = None
+        self.figures = []      # [src, alt, caption] of every image, in the page's order
+        self._caption = False
 
     def handle_starttag(self, tag, attrs):
         self.tags.append(tag)
@@ -106,6 +161,10 @@ class Walk(HTMLParser):
         if tag == 'code':
             self._code += 1
         values = dict(attrs)
+        if tag == 'img':
+            self.figures.append([values.get('src') or '', values.get('alt') or '', ''])
+        if tag == 'figcaption':
+            self._caption = True
         if tag == 'html':
             self.html_lang = values.get('lang')
         if tag == 'meta' and (values.get('http-equiv') or '').lower() == 'content-security-policy':
@@ -115,12 +174,16 @@ class Walk(HTMLParser):
                 self.links.append(value or '')
                 for _, links in self._stack:
                     links.append(value or '')
+            elif tag == 'img' and name == 'src':
+                continue       # compared with the figures the page must have
             elif name in ('src', 'srcset', 'action', 'data', 'poster', 'formaction', 'ping', 'background') or name.startswith('on'):
                 self.bad.append(f'<{tag} {name}>')
 
     def handle_endtag(self, tag):
         if tag == 'h1':
             self.in_h1 = False
+        if tag == 'figcaption':
+            self._caption = False
         if tag == 'code' and self._code:
             self._code -= 1
         if tag == 'li' and self._stack:
@@ -130,6 +193,8 @@ class Walk(HTMLParser):
     def handle_data(self, data):
         if self.in_h1:
             self.h1.append(data)
+        if self._caption and self.figures:
+            self.figures[-1][2] += data
         if not self._code:
             self.text.append(data)
         for text, _ in self._stack:
@@ -139,7 +204,7 @@ class Walk(HTMLParser):
 def source_counts(markdown_text):
     """Headings, list items, links, bold and code of a Markdown source, counted by the converter itself."""
     from markdown_it import MarkdownIt
-    counts = {'headings': 0, 'list items': 0, 'links': 0, 'bold': 0, 'code': 0}
+    counts = {'headings': 0, 'list items': 0, 'links': 0, 'bold': 0, 'code': 0, 'figures': 0}
 
     def walk(tokens):
         for t in tokens:
@@ -148,6 +213,7 @@ def source_counts(markdown_text):
             counts['links'] += t.type == 'link_open'
             counts['bold'] += t.type == 'strong_open'
             counts['code'] += t.type == 'code_inline'
+            counts['figures'] += t.type == 'image'
             if t.children:
                 walk(t.children)
     walk(MarkdownIt('commonmark', {'html': False}).parse(markdown_text))
@@ -157,7 +223,7 @@ def source_counts(markdown_text):
 def page_counts(walk):
     tags = walk.tags
     return {'headings': sum(tags.count(f'h{n}') for n in range(1, 7)), 'list items': tags.count('li'),
-            'links': tags.count('a'), 'bold': tags.count('strong'), 'code': tags.count('code')}
+            'links': tags.count('a'), 'bold': tags.count('strong'), 'code': tags.count('code'), 'figures': tags.count('figure')}
 
 
 def labels(catalog_dir):
@@ -194,6 +260,88 @@ def control_problems(source, catalog_dir):
     return problems
 
 
+STRING = r'"(?:[^"\\]|\\.)*"'
+
+
+def catalog(catalog_dir):
+    """Every message of the program, from every header: {(header, name): {slot: text}}, 'PL' for the edition's Polish."""
+    def text(literals):
+        return ''.join(x[1:-1] for x in re.findall(STRING, literals)).replace('\\"', '"').replace('\\n', '\n')
+    messages = {}
+    for header in sorted(Path(catalog_dir).glob('*.h')):
+        source = header.read_text(encoding='utf-8')
+        for name, body in re.findall(r'^SS_MSG\((\w+),(.*?)\);[ \t]*$', source, re.S | re.M):
+            messages[(header.name, name)] = {slot: text(lits) for slot, lits in
+                                             re.findall(r'\b([A-Z_]+)\(((?:\s*' + STRING + r')+)\s*\)', body)}
+        for name, lits in re.findall(r'constexpr auto \w+_pl\s*=\s*\S*with_polish\(\s*(\w+)\s*,\s*((?:' + STRING + r'\s*)+)\)', source):
+            if (header.name, name) not in messages:
+                raise SystemExit(f'{header.name}: a Polish form of {name}, which this header does not define')
+            messages[(header.name, name)]['PL'] = text(lits)
+    if not messages:
+        raise SystemExit(f'{catalog_dir}: no messages')
+    return messages
+
+
+# The two plot names the program writes itself, in every language (GuiApp.cpp, the menu of the Metrics plot).
+UNTRANSLATED = {'PSNR', 'SSIM'}
+
+
+def plain(name):
+    return re.sub(r'\s+', ' ', name).strip().rstrip('.…').strip()
+
+
+def shown_names(messages, code):
+    """What a session in the page's language shows: a message (its Polish form in a Polish session, never the
+    English one it stands over) and the words before a value in a line such as "Cameras: {0} - points: {1}"."""
+    slot, names = LANGUAGES[code] or 'EN', set(UNTRANSLATED)
+    for texts in messages.values():
+        shown = texts['PL'] if code == 'pl' and 'PL' in texts else texts.get(slot, '')
+        names.add(plain(shown))
+        if '{' in shown:
+            names.update(plain(x) for x in re.findall(r'([^\W\d_][^:：{}()（）,，.;-]*?)\s?[:：]\s?\{\d\}', shown))
+    names.discard('')
+    return names
+
+
+def bolded(markdown_text):
+    """(line, text) of every bold run of a Markdown source."""
+    from markdown_it import MarkdownIt
+    found = []
+    for block in MarkdownIt('commonmark', {'html': False}).parse(markdown_text):
+        if block.type != 'inline':
+            continue
+        line, run = block.map[0] + 1, None
+        for t in block.children:
+            if t.type == 'strong_open':
+                run = ''
+            elif t.type == 'strong_close':
+                found.append((line, run))
+                run = None
+            elif run is not None:
+                run += t.content
+            if t.type == 'softbreak':
+                line += 1
+    return found
+
+
+def bold_problems(source, catalog_dir):
+    """Every bolded name of every page, each step of a "File > ..." path on its own, against the whole catalog.
+    A preset is shown as "label (its name on the command line)"."""
+    messages, problems, seen = catalog(catalog_dir), [], 0
+    phrases = json.loads((source / 'bold-phrases.json').read_text(encoding='utf-8'))
+    for code in LANGUAGES:
+        names, listed = shown_names(messages, code), set(phrases[code])
+        for line, run in bolded((source / f'guide.{code}.md').read_text(encoding='utf-8')):
+            if run in listed:
+                continue
+            for part in run.split(' > '):
+                seen += 1
+                preset = re.fullmatch(r'(.+) \([a-z0-9-]+\)', part)
+                if plain(part) not in names and not (preset and plain(preset[1]) in names):
+                    problems.append(f'guide.{code}.md line {line}: "{part}" is not a name a session in its language shows')
+    return problems, seen
+
+
 def catalog_titles(path):
     """The program's guide_title in each language, read from its catalog header."""
     text = Path(path).read_text(encoding='utf-8')
@@ -213,8 +361,17 @@ def check(source, out, catalog=None, labels_dir=None):
     for address in REQUIRED_LINKS:
         if address not in allowed:
             problems.append(f'allowed-links.txt does not hold the credit link {address}')
+    names = 0
     if labels_dir:
         problems.extend(control_problems(source, labels_dir))
+        bold, names = bold_problems(source, labels_dir)
+        problems.extend(bold)
+    texts, wanted = figure_texts(source), figure_paths(source)
+    if sorted(Path(p).name for p in wanted) != sorted(texts):
+        problems.append('the figures of the English page are not the ones captions.json and pictures.json describe')
+    for path in wanted:
+        if not (out / path).is_file() or (source / path).is_file() and (out / path).read_bytes() != (source / path).read_bytes():
+            problems.append(f'{path}: the figure is not beside the pages, or differs from its source')
     sums = source / 'SHA256SUMS'
     if not sums.is_file():
         problems.append('SHA256SUMS of the sources is missing')
@@ -236,11 +393,27 @@ def check(source, out, catalog=None, labels_dir=None):
             continue
         walk = Walk()
         walk.feed(text)
-        for tag in ('script', 'link', 'img', 'iframe', 'object', 'embed', 'form', 'video', 'audio', 'source', 'base', 'svg'):
+        for tag in ('script', 'link', 'iframe', 'object', 'embed', 'form', 'video', 'audio', 'source', 'base', 'svg'):
             if tag in walk.tags:
                 problems.append(f'{name.name}: a <{tag}> would load or run something')
         if walk.bad:
             problems.append(f'{name.name}: {", ".join(walk.bad)} would load or run something')
+        shown = [f[0] for f in walk.figures]
+        for path in wanted:
+            if path not in shown:
+                problems.append(f'{name.name}: the figure {path} is not on the page')
+        for path in shown:
+            if path not in wanted:
+                problems.append(f'{name.name}: <img src="{path}"> is not a figure of the guide')
+        if sorted(shown) == sorted(wanted) and shown != wanted:
+            problems.append(f'{name.name}: the figures are not in the order of the English page')
+        for path, alt, caption in walk.figures:
+            for kind, text_shown in (('alternative text', alt), ('caption', caption)):
+                want = texts.get(Path(path).name, {}).get('alt' if kind[0] == 'a' else 'caption', {}).get(code)
+                if not text_shown.strip():
+                    problems.append(f'{name.name}: the figure {path} has no {kind}')
+                elif want is not None and text_shown != want:
+                    problems.append(f'{name.name}: the {kind} of {path} is not the one its data file holds')
         if re.search(r'@import|url\s*\(|@font-face', text):
             problems.append(f'{name.name}: the style loads something')
         for link in walk.links:
@@ -281,9 +454,9 @@ def check(source, out, catalog=None, labels_dir=None):
         print('guide check: ' + problem, file=sys.stderr)
     if problems:
         raise SystemExit(f'guide check: {len(problems)} problem(s); the build stops')
-    print(f'guide check: {len(LANGUAGES)} pages, no address but the {len(allowed)} credit links' +
+    print(f'guide check: {len(LANGUAGES)} pages with {len(wanted)} figures each, no address but the {len(allowed)} credit links' +
           (', every title is its entry label' if catalog else '') +
-          (', every control named as its session language shows it' if labels_dir else ''))
+          (f', every one of the {names} bolded names is one its session language shows' if labels_dir else ''))
 
 
 def main():

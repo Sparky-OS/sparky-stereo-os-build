@@ -1,3 +1,20 @@
+spirula-studio (2026.11.12-1+stereo3d11) UNRELEASED; urgency=medium
+
+  * Show the guide's ten drawings and seven pictures in every page, each with
+    its caption and alternative text in the page's language; the figure files
+    are installed once. The guide's text gains ten clearer sentences.
+  * Check every bolded name of every page against the program's whole catalog
+    in the session language the page is for; the Polish page names the examples
+    menu's two entries as a Polish session shows them.
+  * An opener the system refuses to run is told as "no program to show it", not
+    as an error 127; an interrupted wait is asked again; a shortage of
+    descriptors or memory is not blamed on the page; two openers that end
+    together are both told. The guide's sources build on Windows again.
+  * Link the guide's folder from /usr/share/doc/spirula-studio (Policy 12.3).
+  * No runtime dependency changes.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 23 Dec 2026 14:24:20 +0000
+
 spirula-studio (2026.11.12-1+stereo3d10) UNRELEASED; urgency=medium
 
   * Say every way the guide can fail to open, each with the cause the program
