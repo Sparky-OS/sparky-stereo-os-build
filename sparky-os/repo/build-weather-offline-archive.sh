@@ -26,7 +26,7 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-docker run --name "$name" --pull=never --ulimit core=1 --platform linux/amd64 --cpus "$threads" \
+docker run -e container=docker --name "$name" --pull=never --ulimit core=1 --platform linux/amd64 --cpus "$threads" \
     --add-host repo.sparkyos.org:127.0.0.1 --add-host d2server:127.0.0.1 \
     --mount "type=bind,source=$archive,target=/archive-out" \
     --mount "type=bind,source=$published,target=/repo,readonly" --mount "type=bind,source=$published,target=/round,readonly" \
@@ -43,7 +43,7 @@ for round in $(seq "${ROUNDS:-4}"); do
     out=$work/round-$round
     mkdir "$out"
     status=0
-    docker run --name "$name" --pull=never --ulimit core=1 --platform linux/amd64 --cpus "$threads" --network none \
+    docker run -e container=docker --name "$name" --pull=never --ulimit core=1 --platform linux/amd64 --cpus "$threads" --network none \
         --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
         --user "$(id -u):$(id -g)" -e HOME=/out --mount "type=bind,source=$out,target=/out" \
         --mount "type=bind,source=$archive,target=/archive,readonly" --mount "type=bind,source=$published,target=/round,readonly" \
