@@ -4,8 +4,8 @@
 """Writes po/sparky-stereo-throw.pot and po/LANG/sparky-stereo-throw.po from strings.py, and the translated keys of the three
 files a desktop reads without the catalogue (strings.py, FILES): the notifications', the settings page's and the desktop entry.
 Usage: make-po.py [--check | --journal DIR]
---check writes nothing and exits 1, naming each file that is not what the table gives, and each key a person reads that the
-table does not have (the build runs it).
+--check writes nothing and exits 1, naming each file that is not what the table gives, each key a person reads that the table
+does not have, and each key that is in neither list below (READ_KEYS, MACHINE_KEYS): a person may read it (the build runs it).
 --journal DIR writes the catalogues into DIR with the English sentence where a translation is owed: the journal's catalog maker
 refuses a language that lacks one, and a person then reads the sentence in English there, as in the notification."""
 import argparse
@@ -27,6 +27,10 @@ FORMS = {**dict.fromkeys(ONE_FORM, "nplurals=1; plural=0;"), **dict.fromkeys(("d
          **dict.fromkeys(("fr", "pt_BR"), "nplurals=2; plural=(n > 1);"),  # nothing is counted as one thing: "0 seconde"
          "pl": "nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);"}
 READ_KEYS = re.compile(r"(X-KDE-Keywords|Keywords|Name|GenericName|Comment|Description)(?:\[(\w+)\])?$")  # what a desktop shows of such a file
+
+# what only a program reads of the three files; a new one is added here when it is known that no person reads what it says
+MACHINE_KEYS = {"Action", "Exec", "FormFactors", "Icon", "IconName", "KPlugin", "NoDisplay", "Type", "Urgency", "X-KDE-DBUS-Restricted-Interfaces",
+                "X-KDE-System-Settings-Parent-Category", "X-KDE-Wayland-Interfaces", "X-KDE-Weight"}
 
 
 def quote(text):
@@ -72,12 +76,25 @@ def save(path, text):
         f.write(text)
 
 
+def every_key(name, text):
+    """every key of the file, wherever it stands in it"""
+    got = []
+    if name.endswith(".json"):
+        json.loads(text, object_pairs_hook=lambda pairs: got.extend(k for k, _ in pairs))
+    else:
+        got = [m.group(1) for m in re.finditer(r"^([^\s#\[=][^=\n]*?)\s*=", text, re.M)]
+    return dict.fromkeys(got)
+
+
 def keys(name, table):
     """the file's text with KEY and KEY[LANGUAGE] of every key a person reads as the table gives them; table: {(group, key): (text, translations)}"""
     path, parts = os.path.join(RECIPE, name), name.endswith(".json")
     line_of = re.compile(r'(\s*)"([^"]+)": (".*")(,?)$' if parts else r"()([\w-]+(?:\[\w+\])?)=(.*)()$")
     out, group, depth, left = [], "", [], dict(table)
-    lines = open(path, encoding="utf-8").read().split("\n")
+    text = open(path, encoding="utf-8").read()
+    unknown.extend(f"{name}: {key} is a key this tool does not know: if a person reads it, it belongs in the table (FILES) and in READ_KEYS, else in MACHINE_KEYS"
+                   for key in every_key(name, text) if not READ_KEYS.match(key) and key not in MACHINE_KEYS)
+    lines = text.split("\n")
     i = 0
     while i < len(lines):
         line = lines[i]

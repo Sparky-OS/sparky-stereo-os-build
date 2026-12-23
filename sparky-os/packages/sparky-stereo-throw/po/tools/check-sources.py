@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-2.0-or-later
-# This check stops the forms of a shown text that tests/words-forms.py plants (348 forms, 43 of them known to pass) and lists
+# This check stops the forms of a shown text that tests/words-forms.py plants (390 forms, 46 of them known to pass) and lists
 # below the forms known to pass. It is no proof that every shown text was found: a form nobody planted may pass. Whoever finds
 # one plants it there and stops it here, or adds its line to the list.
 # It holds the sentences the code shows to the table (strings.py) with their contexts, and the table to the code. The
@@ -14,16 +14,19 @@
 #   PAIR_CALLS below (fail(), Tell::failure(), Tell::words()), Said{} and what is declared as a Said or a list of them.
 # The catalogue a call reads (its domain): a call of the d forms names it itself, and any other than this package's
 # (sparky-stereo-throw) is a fault, and so is one given by withDomain() or toString(). A C++ call without the d takes
-# TRANSLATION_DOMAIN: one add_definitions() of the first CMakeLists.txt sets it, and any other line that names it there, in a
-# CMakeLists.txt or .cmake of src and kcm, in debian/rules or in a source is a fault. A QML call without the d takes the domain
-# of the program that opened the page, never this package's, so it is a fault. Whether that program then finds the installed
-# catalogue is not checked here.
+# TRANSLATION_DOMAIN: one add_definitions() of the first CMakeLists.txt sets it, and any other line that names it there, in another
+# CMakeLists.txt or .cmake file of the package, in a file one of them includes, in debian/rules or in a source is a fault, and so
+# is a definition whose name is put together (-D${D}_DOMAIN). A QML call without the d takes the domain of the program that
+# opened the page, never this package's, so it is a fault. Whether that program then finds the installed catalogue is not
+# checked here.
 # A fault, by name:
 #   a call of the family without a context, with another domain or, in QML, with none, a name of the family this check does not
 #   know, a name of it that is not called, and Qt's own family (tr, qsTr, qsTranslate, QT_TR_NOOP and the rest) or gettext's:
 #   their words never reach this catalogue;
+#   what shows the English of a sentence that has its translation, or takes the language from the person: untranslatedText(),
+#   toString() with a list of languages, setLanguages(), and qputenv() or setenv() of a variable that names the language;
 #   a call whose context or text cannot be followed to a literal, a quote with no pair, an escape this check cannot decode, a
-#   macro that makes a text of what it is given (#x), and a file that is not UTF-8;
+#   macro that makes a text of what it is given (#x, QT_STRINGIFY), and a file that is not UTF-8;
 #   a pair in a place that is not known to translate it, and a variable whose sentence is translated and also shown as it is;
 #   a literal of two or more words anywhere that no such call or pair reads, but for the program's log (qCDebug, qCInfo,
 #   qCWarning, qCCritical);
@@ -46,6 +49,8 @@
 #     ListElement { name: "Automatic" };
 #   - one word given to a QML property that is not in QML_SHOWN: displayText: "Automatic";
 #   - one word through a macro or a function of ours: TR("Stopped"), say("Stopped");
+#   - one word that is a name in the code, shown by asking for the name: an enum's by valueToKey(), a key's by
+#     Object.keys({Stopped: 1})[0];
 #   - one word through a translation behind a class of ours or KI18n's: ThrowKcm::tr("Stopped"),
 #     KLocalizedString::i18nfoo("Stopped");
 #   - one word as an argument put into a translated sentence: the {} of fail(), the arguments of i18nc() after its text;
@@ -58,7 +63,7 @@
 #   - a sentence that is translated in one place and also handed on as it is through a second variable or a call that is not in
 #     the lists: const QString w = v; err << w;
 #   - a kept pair shown by its parts and not translated: plan.error.message, plan.error.english();
-#   - a catalogue named at run time in toString(domain()): the same call is a date's or a number's;
+#   - a catalogue or a list of languages named at run time in toString(domain()): the same call is a date's or a number's;
 #   - what a CMakeLists.txt does with its lines: one inside if(FALSE) counts as set, and a text given as -DWORDS="..." is not read;
 #   - a text of not-sentences.txt in another place of the file its line names;
 #   - the same English as the call's own sentence beside it in that call: fail()'s last argument is the sentence for the log;
@@ -68,7 +73,9 @@
 #   a text built in another library or by another machine: D-Bus's own error texts, FFmpeg's, PipeWire's and Qt's words after
 #   a colon, a television's own answers, and the Cast channel's codes ("heartbeat-lost", "ERROR") where a message shows them;
 #   the words of data/devices.json (what a model name tells: "speaker group", "not in the table");
-#   the keys of the notification, desktop and settings-page files: make-po.py --check holds those to the table;
+#   the keys of the notification, desktop and settings-page files. make-po.py --check reads those: a key a person reads (its
+#   READ_KEYS: Name, GenericName, Comment, Description, Keywords, X-KDE-Keywords) must be what the table gives, and any other key
+#   must be one it knows a program reads (its MACHINE_KEYS); what a key of MACHINE_KEYS says is not looked at;
 #   the systemd unit's Description, the package's description, its manual page and its README;
 #   a file of words in another folder than src, kcm and data.
 # Usage: check-sources.py [RECIPE_DIR] [--list]; exit status: the number of faults, at most 100.
@@ -116,9 +123,12 @@ TOKEN = re.compile(r'''//[^\n]*|/\*.*?\*/|(?:u8|[uUL])?R"(?P<fence>[^(\s"]*)\((?
                    r'''|(?:u8|[uUL])?(?P<string>"(?:[^"\\\n]|\\.)*")(?:_\w+)?|'(?:[^'\\\n]|\\.)*'|[A-Za-z_]\w*|::|->|\d[\w.]*|\s+|.''', re.S)
 # a regular expression of QML and JavaScript, where a value can begin (after any other token "/" divides)
 REGEX = re.compile(r"/(?![/*])(?:[^/\\\[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/[a-z]*")
-VALUE_AFTER = set("(,=:[!&|?{};+-*%<>~^") | {"return", "typeof", "case", "in", "of"}
+VALUE_AFTER = set("(,=:[!&|?{};+-*%<>~^") | {"return", "typeof", "case", "in", "of", "else"}
 DEFINE = re.compile(r"^[ \t]*#[ \t]*define\b((?:\\.|[^\\\n])*)", re.M | re.S)
 STREAM = re.compile(r"\b(?:QTextStream|QDebug|ostream)\s*[&*]?\s*(?!operator\b)([A-Za-z_]\w*)\s*[({;=,)]")
+MAKES_TEXT = {"QT_STRINGIFY", "QT_STRINGIFY2", "Q_STRINGIFY", "STRINGIFY", "G_STRINGIFY"}  # a macro of a library that is #x
+LANGUAGE = {"LANGUAGE", "LANG", "LC_ALL", "LC_MESSAGES"}  # the variables KI18n reads the person's languages from
+PUT_TOGETHER = re.compile(r"-D\w*\$\{[^}]*\}\w*|\$\{[^}]*\}\w*DOMAIN\b|\bTRANSLATION\w*\$\{[^}]*\}")
 CMAKE = re.compile(r'#\[(?P<n>=*)\[.*?\](?P=n)\]|#[^\n]*|"(?:[^"\\]|\\.)*"|\\.', re.S)
 OPEN, CLOSE = {"(": ")", "{": "}", "[": "]"}, {")", "}", "]"}
 
@@ -165,7 +175,9 @@ class Source:
         while at < len(text):
             m = TOKEN.match(text, at)
             t = m.group(0)
-            regex = REGEX.match(text, at) if self.qml and text[at] == "/" and (not self.tokens or self.tokens[-1][0] in VALUE_AFTER) else None
+            last = [x for x, _ in self.tokens[-3:]]  # n++ / 2 divides: behind a name or a bracket, ++ and -- end a value
+            ended = last[1:] in (["+", "+"], ["-", "-"]) and re.match(r"[\w)\]]", last[0])
+            regex = REGEX.match(text, at) if self.qml and text[at] == "/" and (not last or last[-1] in VALUE_AFTER) and not ended else None
             if regex:
                 m = regex
                 self.tokens.append(("/regex/", line))
@@ -258,7 +270,7 @@ class Source:
         t = [x for x, _ in self.tokens]
         after = t[at + 1:at + 3] if t[at + 1:at + 2] != [")"] else t[at + 2:at + 4]
         compared = after in (["=", "="], ["!", "="])
-        first = True
+        first, braced = True, False  # braced: the literal stands in the braces of a value, setText({"..."})
         while True:
             line = self.before(at)
             words = [t[i] for i in line]
@@ -300,7 +312,8 @@ class Source:
             key = [literal(x) for x in t[self.arguments[up][0][0]:self.arguments[up][0][1]] if x[0] == '"']
             if n and key and key[0] in SHOWN_KEYS and (t[up] == "{" or name in ("insert", "append")):
                 return f'"{key[0]}" of an answer'
-            if t[up] == "(" and name in SHOWN_CALLS and n >= SHOWN_CALLS[name]:
+            # the braces behind the shown argument of fail() and words() are what is put into the sentence
+            if t[up] == "(" and name in SHOWN_CALLS and (n == SHOWN_CALLS[name] if braced else n >= SHOWN_CALLS[name]):
                 return name + "()"
             if name in SHOWN_NAMES and t[up] in ("(", "{"):  # QString error{"..."}
                 return name + " ="
@@ -314,9 +327,11 @@ class Source:
             if self.qml and t[up] == "[" and not re.match(r"[\w)\]]", name):  # a list written in the place, not a key of one
                 at, first = up, False
                 continue
-            if t[up] == "(" and (name in WRAPPERS or not re.match(r"[A-Za-z_]", name)) or t[up] == "{" and name in ("=", "return"):
-                at, first = up, False
-                if name in WRAPPERS and t[up] == "(":  # the expression goes on before the wrapper's name
+            argument = t[up] == "{" and not self.qml and name in ("(", ",") and self.parent[up] is not None and t[self.parent[up]] == "("
+            made = t[up] == "{" and name in WRAPPERS - {"return"} or argument  # QString{"..."}, setText({"..."})
+            if t[up] == "(" and (name in WRAPPERS or not re.match(r"[A-Za-z_]", name)) or t[up] == "{" and name in ("=", "return") or made:
+                at, first, braced = up, False, braced or argument
+                if name in WRAPPERS and (t[up] == "(" or made):  # the expression goes on before the wrapper's name
                     at = up - 1
                     while t[at - 1] in (".", "->", "::") and re.match(r"[A-Za-z_]", t[at - 2]):
                         at -= 2
@@ -359,7 +374,7 @@ class Source:
         t = [x for x, _ in self.tokens]
         for (name, first, last), read in self.kept.items():
             for i in range(first, last):
-                if t[i] != name or t[i - 1] in (".", "->", "::") or any(a <= i <= b for a, b in read) or t[i + 1] == "=" and t[i + 2] != "=":
+                if t[i] != name or t[i - 1] in (".", "->") and t[i - 2] != "this" or any(a <= i <= b for a, b in read) or t[i + 1] == "=" and t[i + 2] != "=":
                     continue
                 if t[i + 1] in ("(", "{") and re.match(r"[A-Za-z_*&>]", t[i - 1]) and t[i - 1] not in KEYWORDS:
                     continue  # where it is made: const QString name("...")
@@ -510,6 +525,21 @@ def read(recipe, allowed):
                 domain = source.texts(a, b, i + 1) if a < b else None
                 if a < b and domain != [DOMAIN] and (domain or name == "withDomain"):
                     unread.append((where, f"{name}() with {'the domain ' + ' or '.join(domain) if domain else 'a domain this check cannot follow'}: the catalogue is {DOMAIN}"))
+            call = text[i + 1:i + 2] == ["("]
+            if name in MAKES_TEXT and call:
+                unread.append((where, f"{name}() makes a text of what it is given: its words cannot be read here, write them as a literal"))
+            if name == "untranslatedText" and call:
+                unread.append((where, "untranslatedText() is the English sentence, whatever the person's language is"))
+            if name == "setLanguages" and call:
+                unread.append((where, "setLanguages() takes every sentence from the person's language"))
+            if name in ("qputenv", "setenv", "putenv") and call:
+                named = re.split("=", "".join(literal(x) for x in text[source.arguments[i + 1][0][0]:source.arguments[i + 1][0][1]]))[0]
+                if named in LANGUAGE:
+                    unread.append((where, f"{name}() of {named} takes every sentence from the person's language"))
+            if name == "toString" and call and i and text[i - 1] in (".", "->"):
+                for a, b in source.arguments[i + 1]:
+                    if a < b and (text[a] in ("{", "QStringList") or b - a == 1 and re.search(rf"\bQStringList\s*[&*]?\s*{text[a]}\b", body)):
+                        unread.append((where, "toString() with a list of languages takes the sentence from the person's language"))
             # behind the name of a class it is that class's own; behind "::" alone it is the same function
             if not FAMILY.match(name) or name.startswith('"') or i > 1 and text[i - 1] == "::" and re.match(r"[A-Za-z_]", text[i - 2]) \
                     and text[i - 2] not in KEYWORDS | {"QObject", "QCoreApplication"}:
@@ -595,12 +625,22 @@ def domain(recipe):
     """[(where, why)]: TRANSLATION_DOMAIN is set once for the whole build, by add_definitions() of the first CMakeLists.txt; a comment
     sets nothing"""
     faults, named = [], []
-    files = ["CMakeLists.txt", os.path.join("debian", "rules")] + [
-        os.path.relpath(os.path.join(folder, n), recipe) for top in ("src", "kcm") for folder, _, names in sorted(os.walk(os.path.join(recipe, top)))
-        for n in names if n == "CMakeLists.txt" or n.endswith(".cmake")] + sorted(n for n in os.listdir(recipe) if n.endswith(".cmake"))
-    for path in files:
+    files = ["CMakeLists.txt", os.path.join("debian", "rules")]
+    for folder, inside, names in os.walk(recipe):
+        if "CMakeCache.txt" in names:  # a build folder: what CMake wrote there comes from the files read here
+            inside.clear()
+            continue
+        files += sorted(path for n in names if n == "CMakeLists.txt" or n.endswith(".cmake") for path in [os.path.relpath(os.path.join(folder, n), recipe)] if path not in files)
+    for path in files:  # it grows by what they include
         text = contents(recipe, path, faults)
         text = CMAKE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)) if m.group(0)[0] == "#" else m.group(0), text)
+        for m in re.finditer(r"\binclude\(\s*\"?(?:\$\{\w+\}/)?([^\s\")]+)", text) if path != os.path.join("debian", "rules") else ():
+            for base in (os.path.dirname(path), ""):
+                more = os.path.normpath(os.path.join(base, m.group(1)))
+                if more not in files and not more.startswith("..") and os.path.isfile(os.path.join(recipe, more)):
+                    files.append(more)
+        for m in PUT_TOGETHER.finditer(text):
+            faults.append((f"{path}:{text.count(chr(10), 0, m.start()) + 1}", f"a definition whose name is put together, {m.group(0)}: it may be TRANSLATION_DOMAIN, write its name"))
         for m in re.finditer(r'(add_definitions\(\s*-D)?TRANSLATION_DOMAIN\s*=?\s*(?:\\?")?([^"\\\s)]*)', text):
             if path == "CMakeLists.txt" and m.group(1):
                 named.append(m.group(2))

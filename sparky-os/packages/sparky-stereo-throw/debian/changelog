@@ -1,3 +1,20 @@
+sparky-stereo-throw (0.4.12) unstable; urgency=medium
+
+  * No sentence, program or catalogue changes; only the package's own checks
+    and their description do.
+  * The check of the sources stops at what shows the English of a translated
+    sentence or takes the language from the person (untranslatedText(),
+    toString() with languages, setLanguages(), the language's environment
+    variables), at a macro of a library that makes a text of its argument,
+    at a kept sentence shown by its qualified name, at words behind a QML
+    division after ++ or --, at a catalogue named in an included CMake file
+    or by a definition whose name is put together, and at one word in braces
+    in the places a person reads.
+  * make-po.py --check stops at a key of the notification, desktop or
+    settings-page file that it does not know.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 23 Dec 2026 03:17:00 +0000
+
 sparky-stereo-throw (0.4.11) unstable; urgency=medium
 
   * No sentence, program or catalogue changes; only the package's own checks

@@ -93,6 +93,21 @@ for where, name, text in (("CMakeLists.txt", "target_compile_definitions()", 'ta
     plant(where, "another domain by " + name, text, SET.format("kde"))
 FORMS.append(("another domain by a .cmake file", [("src/words.cmake", 'add_definitions(-DTRANSLATION_DOMAIN=\\"kde\\")\n')], SET.format("kde")))
 plant("CMakeLists.txt", "the domain taken away again", "remove_definitions(-DTRANSLATION_DOMAIN)\n", SET.format("named"))
+FORMS.append(("another domain by a file that is included", [("cmake/domain.cmake", 'add_compile_definitions(TRANSLATION_DOMAIN="kde")\n'), ("CMakeLists.txt", "include(cmake/domain.cmake)\n")], "cmake/domain.cmake:1: " + SET.format("kde")))
+FORMS.append(("another domain by an included file of any name", [("cmake/words.txt", 'add_compile_definitions(TRANSLATION_DOMAIN="kde")\n'), ("CMakeLists.txt", "include(${CMAKE_SOURCE_DIR}/cmake/words.txt)\n")], "cmake/words.txt:1: " + SET.format("kde")))
+TOGETHER = "a definition whose name is put together, {}: it may be TRANSLATION_DOMAIN"
+plant("CMakeLists.txt", "the definition's name put together", 'set(D TRANSLATION)\nadd_definitions(-D${D}_DOMAIN=\\"kde\\")\n', TOGETHER.format("-D${D}_DOMAIN"))
+plant("CMakeLists.txt", "the definition's name put together, without -D", 'set(D TRANSLATION)\nadd_compile_definitions(${D}_DOMAIN="kde")\n', TOGETHER.format("${D}_DOMAIN"))
+plant("CMakeLists.txt", "the definition's name put together at its end", 'set(D DOMAIN)\nadd_compile_definitions(TRANSLATION_${D}="kde")\n', TOGETHER.format("TRANSLATION_${D}"))
+# a sentence that has its translation, shown in English, or every sentence taken from the person's language
+plant(CLI, "untranslatedText()", f"err << ki18nc({IN_TABLE}).untranslatedText();", "untranslatedText() is the English sentence")
+for name, text in (("toString() with languages", 'toString(QStringList{"en_US"})'), ("toString() with languages in braces", 'toString({"en_US"})'), ("toString() with a domain and languages", 'toString("sparky-stereo-throw", QStringList{"en_US"})')):
+    plant(CLI, name, f"err << ki18nc({IN_TABLE}).{text};", "toString() with a list of languages")
+plant(CLI, "toString() with languages kept in a variable", f'const QStringList l{{"en_US"}}; err << ki18nc({IN_TABLE}).toString(l);', "toString() with a list of languages")
+plant(CLI, "toString() of a number", "err << QString::number(n) << date.toString(Qt::ISODate) << QLocale().toString(n);", None)
+plant(CLI, "setLanguages()", 'KLocalizedString::setLanguages({"en_US"});', "setLanguages() takes every sentence from the person's language")
+for call, name in (('qputenv("LANGUAGE", "en_US")', "LANGUAGE"), ('setenv("LC_ALL", "C", 1)', "LC_ALL"), ('setenv("LC_MESSAGES", "C", 1)', "LC_MESSAGES"), ('putenv("LANG=C")', "LANG")):
+    plant(CLI, call.split("(")[0] + "() of " + name, call + ";", f"{call.split('(')[0]}() of {name} takes every sentence from the person's language")
 FORMS.append(("the line of the domain commented out", [("CMakeLists.txt", ("add_definitions(-DTRANSLATION_DOMAIN", "# add_definitions(-DTRANSLATION_DOMAIN"))], "TRANSLATION_DOMAIN is not set"))
 FORMS.append(("a comment that names the domain", [("CMakeLists.txt", '# TRANSLATION_DOMAIN="kde" was here\n')], None))
 plant(PAGE, "QML i18n", f'text: i18n("{NEW}")', NO_CONTEXT.format("i18n"))
@@ -156,6 +171,10 @@ plant(PAGE, "QML an escape that cannot be decoded", 'text: "Stopped\\u2026"', "a
 # a whole sentence in a place where it is no translation, beside one or behind signs that hide it
 NOWHERE, TWICE = "given to a place this check does not know to translate", "shown without a translation ({}): the sentence of v, which is translated elsewhere"
 plant(CLI, "a variable translated once and shown plain", f'const char *const v = "Throwing to %1."; err << v; err << i18nc("@info:status a Throw runs; %1 is the Cast device\'s name", v);', TWICE.format("err <<"))
+KEPT = f'const char *const v = "Throwing to %1."; err << i18nc("@info:status a Throw runs; %1 is the Cast device\'s name", v);'
+plant(CLI, "a namespace's variable, translated once and shown by its whole name", "namespace Words { " + KEPT.split("; ")[0] + "; }\nusing Words::v;\nerr << Words::v; " + KEPT.split("; ", 1)[1], TWICE.format("err <<"))
+plant(CLI, "a namespace's variable, translated once and shown by its name", "namespace Words { " + KEPT.split("; ")[0] + "; }\nusing Words::v;\nerr << v; " + KEPT.split("; ", 1)[1], TWICE.format("err <<"))
+plant(CLI, "a member's, shown through this->", KEPT + " err << this->v;", TWICE.format("err <<"))
 plant(SESSION, "a pair's variable, shown plain besides", 'const auto v = QStringLiteral("%1 refused the stream: %2"); fail(CtxDevice, v, {m_device.name}, v); m_error = v;', TWICE.format("m_error ="))
 plant(SESSION, "a pair's variable, for the log besides", 'const auto v = QStringLiteral("%1 refused the stream: %2"); fail(CtxDevice, v, {m_device.name}, v.arg(m_device.name)); qCInfo(THROW) << v;', None)
 plant(CLI, "a pair given to a call that translates nothing", f"err << pick({IN_TABLE});", NOWHERE)
@@ -164,6 +183,11 @@ plant("src/devicetable.cpp", "a pair returned by a function of another type", f"
 for name, text in (("//", 'url.replace(/^http:\\/\\//, "")'), ("/*", 'url.replace(/[/*]/, "")'), ("a quote", "url.replace(/\"/g, id)"), ("a class with a slash", 'url.split(/[/"]/)[0]')):
     plant(PAGE, "QML a regular expression that holds " + name, f'text: {text} + "{NEW}"', PLAIN.format("text:"))
 plant(PAGE, "QML a division is no regular expression", 'width: (parent.width / 2) + list.count / 2; text: "Stopped"', PLAIN.format("text:"))
+for sign in ("++", "--"):
+    plant(PAGE, f"QML a division behind {sign} is no regular expression", f'text: n{sign} / 2 + "{NEW}" + n / 3', PLAIN.format("text:"))
+plant(PAGE, "QML a regular expression behind else", f'onClicked: {{ if (a) b(); else /[/*]/.test(c); label.text = "{NEW}" }} /* c */', PLAIN.format("text ="))
+for call in ("QT_STRINGIFY", "QT_STRINGIFY2", "Q_STRINGIFY", "STRINGIFY", "G_STRINGIFY"):
+    plant(CLI, f"{call}()", f"err << {call}(No television was found);", f"{call}() makes a text of what it is given")
 plant(CLI, "a macro's #x", "#define SAY(x) #x\n err << SAY(A new shown sentence);", f"{CLI}:{LINE}: a macro that makes a text of what it is given")
 plant(CLI, "a macro's #x on its second line", "#define SAY(x) \\\n    # x\n err << SAY(A new shown sentence);", "a macro that makes a text of what it is given")
 plant(CLI, "a macro that joins names", "#define NAME(x) m_##x\n#define SAID(x) x##_said", None)
@@ -180,6 +204,9 @@ for where, name, text, place in (
         (PAGE, "QML text: a function in its place", 'text: (() => "Stopped")()', "text:"), (PAGE, "QML .text +=", 'onClicked: { label.text += "Stopped" }', "text +="),
         (PAGE, "QML Accessible { name: }", 'Accessible { name: "Stopped" }', "Accessible.name:"), (PAGE, "QML label.text:", 'PropertyChanges { label.text: "Stopped" }', "text:"),
         (PAGE, "QML a unit of one letter", 'text: "%1 s"', "text:"), (PAGE, "QML a number and its unit", 'text: "5 h"', "text:"),
+        (SERVICE, "setText({})", 'x->setText({QStringLiteral("Stopped")});', "setText()"), (SERVICE, "setText(QString{})", 'x->setText(QString{"Stopped"});', "setText()"),
+        (SERVICE, "event(), its text in braces", 'x->event(id, {QStringLiteral("Stopped")});', "event()"), (SERVICE, "insert(error, QString{})", 'o.insert(QStringLiteral("error"), QString{QStringLiteral("Failed")});', '"error" of an answer'),
+        (CLI, "err << QLatin1StringView{}", 'err << QLatin1StringView{"Stopped"};', "err <<"), (CLI, "err << QStringLiteral in QString{}", 'err << QString{QStringLiteral("Stopped")};', "err <<"),
         (CLI, "err << a unit of one letter", 'err << seconds << " s\\n";', "err <<"), (SERVICE, "setText() of a unit", 'x->setText(QStringLiteral("%1 m").arg(n));', "setText()")):
     plant(where, "one word, " + name, text, PLAIN.format(place))
 plant(PAGE, "QML text: a list's key", 'text: list["currentText"]', None)
@@ -216,6 +243,11 @@ FORMS.append(("a kind of file it does not know", [("kcm/ui/New.ui", "<ui/>\n")],
 # the files a desktop reads without the catalogue (make-po.py --check)
 plant("data/sparkystereothrow.notifyrc", "a new notification", "\n[Event/new]\nName=A new shown event\nAction=Popup\n", "[Event/new] Name is read by a person and is not in the table")
 plant("data/org.sparky.throw.desktop.in", "a new key of the desktop entry", "GenericName=A new shown name\n", "[Desktop Entry] GenericName is read by a person and is not in the table")
+UNKNOWN_KEY = "{} is a key this tool does not know"
+for name, line in (("X-Sparky-Hint", '"X-Sparky-Hint": "A new shown sentence",'), ("ExtraInformation", '"ExtraInformation": "A new shown sentence",'), ("Hints", '"Hints": ["A new shown sentence"],'), ("More", '"More": {"Icon": "x"},')):
+    plant("kcm/kcm_sparkystereo_throw.json", f"a new plain key of the page's JSON, {name}", "        " + line, UNKNOWN_KEY.format(name))
+plant("data/sparkystereothrow.notifyrc", "a new plain key of the notifications", "\n[Event/new]\nHint=A new shown event\n", UNKNOWN_KEY.format("Hint"))
+plant("data/org.sparky.throw.desktop.in", "a new plain key of the desktop entry", "X-Sparky-Hint=A new shown name\n", UNKNOWN_KEY.format("X-Sparky-Hint"))
 plant("kcm/kcm_sparkystereo_throw.json", "a new key of the page's JSON", '        "Comment": "A new shown sentence",', "[KPlugin] Comment is read by a person and is not in the table")
 
 # what may stand
@@ -245,7 +277,7 @@ for where, says, text in (
         (CLI, "const QString w = v; err << w;", f'const char *const v = "Starting…"; err << i18nc("@info:status a Throw is being set up", v); const QString w = v; err << w;'),
         (SERVICE, "or a call that is not in the lists", f'const char *const v = "Starting…"; show(i18nc("@info:status a Throw is being set up", v)); show(v);'),
         (SERVICE, "plan.error.message", "m_error = plan.error.message;"), (SERVICE, "plan.error.english()", "m_error = plan.error.english();"),
-        (CLI, "toString(domain())", f"err << ki18nc({IN_TABLE}).toString(domain());"),
+        (CLI, "a list of languages named at run time in toString(domain())", f"err << ki18nc({IN_TABLE}).toString(languages());"), (CLI, "toString(domain())", f"err << ki18nc({IN_TABLE}).toString(domain());"),
         ("CMakeLists.txt", "one inside if(FALSE) counts as set", ("add_definitions(-DTRANSLATION_DOMAIN=\\\"sparky-stereo-throw\\\")", "if(FALSE)\nadd_definitions(-DTRANSLATION_DOMAIN=\\\"sparky-stereo-throw\\\")\nendif()")),
         ("src/CMakeLists.txt", 'a text given as -DWORDS="..."', f'add_definitions(-DWORDS="{NEW}")\n'),
         ("kcm/throwkcm.cpp", 'addItem("Automatic")', 'box->addItem(QStringLiteral("Automatic"));'), ("kcm/throwkcm.cpp", 'addAction("Stop")', 'menu->addAction(QStringLiteral("Stop"));'),
@@ -255,6 +287,7 @@ for where, says, text in (
         (CLI, "const char *const T[]", 'static const char *const T[] = {"Stopped", "Running"};'), (PAGE, 'model: ["Automatic"]', 'model: ["Automatic", "Largest", "Smallest"]'),
         (PAGE, 'ListElement { name: "Automatic" }', 'ListElement { name: "Automatic" }'), (PAGE, 'displayText: "Automatic"', 'displayText: "Automatic"'),
         (CLI, 'TR("Stopped")', 'show(TR("Stopped"));'), (CLI, 'say("Stopped")', 'say("Stopped");'),
+        (CLI, "an enum's by valueToKey()", "err << QMetaEnum::fromType<ThrowSession::State>().valueToKey(1);"), (PAGE, "Object.keys({Stopped: 1})[0]", "text: Object.keys({Stopped: 1})[0]"),
         (CLI, 'ThrowKcm::tr("Stopped")', 'show(ThrowKcm::tr("Stopped"));'), (CLI, 'KLocalizedString::i18nfoo("Stopped")', 'show(KLocalizedString::i18nfoo("Stopped"));'),
         (SESSION, "the {} of fail()", 'fail(CtxDevice, QStringLiteral("%1 refused the stream: %2"), {m_device.name, QStringLiteral("Stopped")}, QString());'),
         (SESSION, "the arguments of i18nc() after its text", 'm_said = i18nc("@info:status a Throw runs; %1 is the Cast device\'s name", "Throwing to %1.", QStringLiteral("somebody"));'),
