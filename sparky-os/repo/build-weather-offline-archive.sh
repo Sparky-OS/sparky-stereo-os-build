@@ -26,6 +26,7 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+. "$here/build-provenance.sh"      # SPARKY_OPEN_ARGS
 docker run -e container=docker --name "$name" --pull=never --ulimit core=1 --platform linux/amd64 --cpus "$threads" \
     --add-host repo.sparkyos.org:127.0.0.1 --add-host d2server:127.0.0.1 \
     --mount "type=bind,source=$archive,target=/archive-out" \
@@ -44,7 +45,7 @@ for round in $(seq "${ROUNDS:-4}"); do
     mkdir "$out"
     status=0
     docker run -e container=docker --name "$name" --pull=never --ulimit core=1 --platform linux/amd64 --cpus "$threads" --network none \
-        --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+        "${SPARKY_OPEN_ARGS[@]}" \
         --user "$(id -u):$(id -g)" -e HOME=/out --mount "type=bind,source=$out,target=/out" \
         --mount "type=bind,source=$archive,target=/archive,readonly" --mount "type=bind,source=$published,target=/round,readonly" \
         --mount "type=bind,source=$previous,target=/previous,readonly" --mount "type=bind,source=$toolkit,target=/toolkit,readonly" \

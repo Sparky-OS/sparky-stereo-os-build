@@ -103,7 +103,7 @@ useradd --create-home --uid 1000 builder
 mkdir -p /work/lc-scratch
 chown -R builder:builder /work
 cd /work/source
-runuser -u builder -- env SPARKY_LC_ARCHIVE_CONFIG=/work/archives.json SPARKY_LC_SCRATCH=/work/lc-scratch \
+bash /run/as-build-user.sh builder env SPARKY_LC_ARCHIVE_CONFIG=/work/archives.json SPARKY_LC_SCRATCH=/work/lc-scratch \
     dpkg-buildpackage -us -uc -b -j@JOBS@
 cp .sparky-lc/source.json /work/native-source.json
 tar -cJf /work/native-authored-evidence.tar.xz .sparky-lc
@@ -135,9 +135,10 @@ if image_id.returncode == 0 and image_id.stdout.strip().startswith('sha256:'):
     provenance += ['-e', 'SPARKY_BUILD_IMAGE_ID=' + image_id.stdout.strip(), '-e', 'SPARKY_BUILD_IMAGE_REPO_DIGESTS=' + digests]
 else:
     print(f'provenance: NOT recorded: docker image inspect {image} gave no id', file=sys.stderr)
-command = ['docker', 'run', '-d' if args.detach else '--rm', '--ulimit', 'core=1', '--platform', 'linux/amd64', '--name', container,
-           '--cpus', args.cpus, '--memory', args.memory, '--security-opt', 'seccomp=unconfined',
-           '--security-opt', 'apparmor=unconfined', '--security-opt', 'systempaths=unconfined',
+# root installs the build dependencies under Docker's default rights; the build user's part runs in a second container
+command = ['bash', str(Path(__file__).resolve().parents[2] / 'sparky-os/repo/run-build-container.sh'),
+           *(['--detached', container] if args.detach else ['--rm', '--name', container]),
+           '--ulimit', 'core=1', '--platform', 'linux/amd64', '--cpus', args.cpus, '--memory', args.memory,
            '-e', f'SPARKY_LC_MIN_FREE_GIB={int(scratch_disk.floor_gib(base))}', '-v', str(work) + ':/work',
            '-v', str(kit / 'sparky-os') + ':/toolkit:ro',
            '-v', '/etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro',
@@ -154,7 +155,7 @@ with (work / 'build.log').open('w') as log:
         state = subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', container],
                                capture_output=True, text=True)
         return state.returncode == 0 and state.stdout.strip() == 'true'
-    if args.detach and process.wait() != 0:
+    if args.detach and process.poll():  # start_build returned: the container is there, or docker run has failed
         raise SystemExit(f'{container}: docker run -d failed, see {work / "build.log"}')
     while running():
         if shutil.disk_usage(base).free < floor * 1024**3:
@@ -163,7 +164,7 @@ with (work / 'build.log').open('w') as log:
             break
         time.sleep(5)
     if args.detach:
-        subprocess.run(['docker', 'wait', container], capture_output=True, check=False)
+        process.wait()
         result = int(subprocess.run(['docker', 'inspect', '-f', '{{.State.ExitCode}}', container],
                                     capture_output=True, text=True, check=True).stdout.strip())
         subprocess.run(['docker', 'logs', container], stdout=log, stderr=subprocess.STDOUT, check=True)

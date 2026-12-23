@@ -29,15 +29,15 @@ dsc=$(cd "$AMD64/source" && ls network-manager_*+lc1.dsc)
 IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020-i386}
 name=${SPARKY_BUILD_CONTAINER:-network-manager-build-i386-$$}
 sparky_provenance_init "$IMAGE"
+sparky_build_user_init
 docker run -d --name "$name" --pull=never --ulimit core=1 --cpus 4 --platform linux/386 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	"${SPARKY_PROV_ARGS[@]}" -e DSC="$dsc" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 	-v "$ARCHIVE":/archive:ro -v "$WORK":/work -v "$AMD64/source":/src:ro -v "$REPO":/repo:ro -v "$PREV":/prev:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
 	"$IMAGE" bash -c 'trap "chown -R 1000:1000 /work" EXIT; sh /run/https-only-apt.sh && bash /tools/build-i386-in-container.sh' \
 	>/dev/null || { docker rm "$name" >/dev/null 2>&1; echo "the build container did not start: $name removed" >&2; exit 1; }
-status=$(docker wait "$name")
+status=$(sparky_build_serve docker wait "$name")
 docker logs "$name" >"$WORK/container.log" 2>&1
 docker rm "$name" >/dev/null
 [ "$status" = 0 ] || { echo "the build failed (exit $status): $WORK/container.log, $WORK/build.log" >&2; exit 1; }

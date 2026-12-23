@@ -89,7 +89,7 @@ python3 "$REPRO" normalize-tree "$SOURCE_DATE_EPOCH" .
 useradd --create-home --uid 1000 builder
 mkdir -p "${SPARKY_LC_SCRATCH:?}"
 chown -R builder:builder /work
-runuser -u builder -- env SPARKY_LC_ARCHIVE_CONFIG="${SPARKY_LC_ARCHIVE_CONFIG:?}" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
+bash /run/as-build-user.sh builder env SPARKY_LC_ARCHIVE_CONFIG="${SPARKY_LC_ARCHIVE_CONFIG:?}" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
     ${SPARKY_LC_PREVIOUS_DIR:+SPARKY_LC_PREVIOUS_DIR="$SPARKY_LC_PREVIOUS_DIR"} \
     ${SPARKY_LC_SIBLINGS_FILE:+SPARKY_LC_SIBLINGS_FILE="$SPARKY_LC_SIBLINGS_FILE"} dpkg-buildpackage -us -uc -j4
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_*.deb

@@ -10,8 +10,8 @@ mkdir -p "$WORK"
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK must be empty" >&2; exit 1; }
 sparky_provenance_init "$SPARKY_BUILD_IMAGE"
 export DOCKER_HOST
-docker run --name "${BUILD_NAME_PREFIX}-spectacle" --pull=never --ulimit core=1 --cpus 4 --platform linux/amd64 \
- --cap-add SYS_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --name "${BUILD_NAME_PREFIX}-spectacle" --pull=never --ulimit core=1 --cpus 4 --platform linux/amd64 \
  "${SPARKY_PROV_ARGS[@]}" -e DEB_BUILD_OPTIONS=parallel=4 -e DPKG_DEB_THREADS_MAX=4 -e CMAKE_BUILD_PARALLEL_LEVEL=4 \
  -e QT_QPA_PLATFORM=offscreen -e LANG=C.UTF-8 -e 'DEBFULLNAME=Daniel Ramos (Capitain Jack)' -e DEBEMAIL=Capitain_Jack@yahoo.com \
  -e SPARKY_LC_ARCHIVE_CONFIG=/archive/archive-config.json -e SPARKY_LC_SCRATCH=/work/link-scratch \

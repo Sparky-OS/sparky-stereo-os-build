@@ -21,8 +21,8 @@ PREV=$(cd "$3" && pwd)
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 name=librsvg-build-i386-$$
 sparky_provenance_init sparky-lc-migration:20261020-i386
+sparky_build_user_init
 docker run --ulimit core=1 -d --name "$name" --cpus 4 --platform linux/386 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro \
 	-v "$WORK":/work -v "$SRC":/src:ro -v "$SPARKY_REPO_DIR":/repo:ro -v "$PREV":/prev:ro -v "$HERE/../..":/toolkit:ro \
 	-v /usr/share/keyrings/deb-multimedia-keyring.pgp:/usr/share/keyrings/deb-multimedia-keyring.pgp:ro \
@@ -46,10 +46,11 @@ mkdir -p "$SPARKY_LC_SCRATCH"
 useradd --create-home --uid 1000 builder
 chown -R builder:builder /work
 cd /work/source
-runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" dpkg-buildpackage -us -uc -B -j4
+bash /run/as-build-user.sh builder env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" dpkg-buildpackage -us -uc -B -j4
 cd /work
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_i386.deb
 rm -rf /work/source' > /dev/null
+sparky_build_serve docker wait "$name" > /dev/null &
 guard=ok
 while [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ]; do
 	root=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)

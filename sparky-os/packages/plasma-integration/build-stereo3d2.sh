@@ -24,8 +24,8 @@ mkdir -p "$WORK"
 # shellcheck source=../../repo/build-provenance.sh
 . "$HERE/../../repo/build-provenance.sh"
 sparky_provenance_init "$IMAGE" "$HERE"
-docker run --name "$NAME" --ulimit core=1 --cpus 4 --platform linux/amd64 --pull=never \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --name "$NAME" --ulimit core=1 --cpus 4 --platform linux/amd64 --pull=never \
 	"${SPARKY_PROV_ARGS[@]}" -e DEBIAN_SNAPSHOT="$DEBIAN_SNAPSHOT" \
 	--mount "type=bind,src=$WORK,dst=/work" \
 	--mount "type=bind,src=$PREV,dst=/predecessor,readonly" \

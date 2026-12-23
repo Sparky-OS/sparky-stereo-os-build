@@ -25,7 +25,7 @@ if [[ -z ${SPIRULA_REPACK_FROM:-} ]]; then
     fi
 fi
 docker run --pull=never --name "$SPARKY_BUILD_CONTAINER" --platform linux/amd64 --user "$(id -u):$(id -g)" --ulimit core=1 --cpus 4 \
-    --cap-add SYS_ADMIN --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+    "${SPARKY_OPEN_ARGS[@]}" \
     "${extra[@]}" "${SPARKY_PROV_ARGS[@]}" -e SPIRULA_SOURCE -e SPIRULA_REPACK_FROM -e OUT -e SPARKY_LC_ARCHIVE_CONFIG -e SPARKY_LC_SCRATCH -e SPARKY_LC_SIBLINGS_FILE \
     -e SPARKY_LC_MIN_FREE_GIB=2 -e SPARKY_LC_ROOT_MIN_FREE_GIB=1 -e JOBS=4 \
     --mount "type=bind,src=$SPIRULA_SOURCE,dst=$SPIRULA_SOURCE,readonly" \

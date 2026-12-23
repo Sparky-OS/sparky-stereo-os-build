@@ -73,8 +73,8 @@ IMAGE=${SPARKY_BUILD_IMAGE:-debian:testing}
 sparky_provenance_init "$IMAGE"
 name=${SPARKY_BUILD_CONTAINER:-pipewire-bluez5-codec-aac-$$}
 status=0
-docker run --name "$name" --pull=never --ulimit core=1 --cpus "${CPUS:-4}" \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --name "$name" --pull=never --ulimit core=1 --cpus "${CPUS:-4}" \
     "${SPARKY_PROV_ARGS[@]}" "${PREV_ARGS[@]}" "${PIPEWIRE_ARGS[@]}" "${EDITION_ARGS[@]}" \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
     --mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$OUT,dst=/out" \

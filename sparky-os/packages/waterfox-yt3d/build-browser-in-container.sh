@@ -119,7 +119,7 @@ if [ -n "${BROWSER_RESUME:-}${BROWSER_MOUNTED:-}" ]; then
 else
     NC=
 fi
-runuser -u builder -- env SPARKY_BROWSER_TOOLCHAIN_ROOT=/browser-toolchains dpkg-buildpackage -us -uc -b $NC -j${BROWSER_JOBS:-4}
+bash /run/as-build-user.sh builder env SPARKY_BROWSER_TOOLCHAIN_ROOT=/browser-toolchains dpkg-buildpackage -us -uc -b $NC -j${BROWSER_JOBS:-4}
 cp .sparky-lc/source.json /work/native-source.json
 cd /work/build
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/build/*+lc1_*.deb
@@ -132,7 +132,7 @@ if [ -d /sib ]; then
     apt-get -y --no-install-recommends install bubblewrap >/work/gate-setup.log 2>&1
     mkdir -p /work/link-scratch && chown -R builder:builder /work/link-scratch
     unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS
-    PYTHONPATH=/toolkit python3 -m lean.release check-link --archive-config "$SPARKY_LC_ARCHIVE_CONFIG" --scratch "$SPARKY_LC_SCRATCH" \
+    PYTHONPATH=/toolkit bash /run/as-build-user.sh builder python3 -m lean.release check-link --archive-config "$SPARKY_LC_ARCHIVE_CONFIG" --scratch "$SPARKY_LC_SCRATCH" \
         --siblings-file /sib/siblings.txt --previous-dir /in --smoke /work/browser-smoke.tsv /work/build/sparky-stereo-browser_*+lc1_amd64.deb 2>&1 | tee /work/link-gate.log
 fi
 # Hold volatile objects until the installed-browser proof can use the package.

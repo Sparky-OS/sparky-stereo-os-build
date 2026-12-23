@@ -30,9 +30,9 @@ fi
 [ ! -e "$OUT" ] || [ -z "$(ls -A "$OUT")" ] || { echo "$OUT is not empty" >&2; exit 2; }
 mkdir -p "$OUT"
 sparky_provenance_init "$IMG" "$HERE"
-docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}calamares-recipe" --platform linux/amd64 \
+sparky_build_user_init
+sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}calamares-recipe" --platform linux/amd64 \
 	--cpus "${CPUS:-4}" --memory 8g \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	"${SPARKY_PROV_ARGS[@]}" -v "$ARCHIVE":/archive:ro "${PREV_MOUNT[@]}" "${PREV_ENV[@]}" \
 	-e OWNER="$(id -u):$(id -g)" -v "$PUB":/published:ro -v "$OUT":/out -v "$TREE/sparky-os":/sparky-os:ro -v "$REPO":/repo:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$TREE/tools/https-only-apt.sh":/run/https-only-apt.sh:ro "$IMG" bash -c '
@@ -54,7 +54,7 @@ docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTA
 	runuser -u builder -- dpkg-source -x /published/calamares_$base.dsc /work/deps/tree >/dev/null
 	apt-get -y --no-install-recommends build-dep /work/deps/tree >/out/build-dep.log 2>&1 || { tail -20 /out/build-dep.log; exit 1; }
 	apt-get clean
-	runuser -u builder -- env ${SPARKY_LC_PREVIOUS_DIR:+SPARKY_LC_PREVIOUS_DIR=$SPARKY_LC_PREVIOUS_DIR} CALAMARES_SOURCE=/published OUT=/work/out BUILD_JOBS=4 SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+	bash /run/as-build-user.sh builder env ${SPARKY_LC_PREVIOUS_DIR:+SPARKY_LC_PREVIOUS_DIR=$SPARKY_LC_PREVIOUS_DIR} CALAMARES_SOURCE=/published OUT=/work/out BUILD_JOBS=4 SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
 		SOURCE_DATE_RFC2822="$SOURCE_DATE_RFC2822" SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch \
 		bash /sparky-os/packages/calamares/build.sh > /out/build.log 2>&1 || { tail -40 /out/build.log; exit 1; }
 	cd /work/out

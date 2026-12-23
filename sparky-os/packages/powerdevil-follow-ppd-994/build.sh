@@ -15,8 +15,8 @@ WORK=$(mkdir -p "$1" && cd "$1" && pwd) PRED=$(cd "$2" && pwd) SIB=$(cd "$3" && 
 : "${SPARKY_LC_ARCHIVE_DIR:?the folder of the link gate (sparky-os/lean/archive.md)}" "${REPO:?the published tree}" "${IMAGE:?a builder image}"
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 sparky_provenance_init "$IMAGE" "$HERE"
-docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}powerdevil-994" --cpus 4 --platform linux/amd64 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}powerdevil-994" --cpus 4 --platform linux/amd64 \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$WORK":/work -v "$PRED":/predecessor:ro -v "$SIB":/siblings:ro -v "$PREV":/previous:ro \
 	-v "$REPO":/repo:ro -v "$HERE/../..":/toolkit:ro \

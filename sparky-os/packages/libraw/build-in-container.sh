@@ -57,7 +57,7 @@ if [ "$MODE" = symbols ]; then
 	useradd --create-home --uid 1000 builder 2>/dev/null || true
 	chown -R 1000:1000 /work
 	cd t
-	runuser -u "$(getent passwd 1000 | cut -d: -f1)" -- env DPKG_GENSYMBOLS_CHECK_LEVEL=0 dpkg-buildpackage -us -uc -B -j4 > /work/symbols-build.log 2>&1
+	bash /run/as-build-user.sh "$(getent passwd 1000 | cut -d: -f1)" env DPKG_GENSYMBOLS_CHECK_LEVEL=0 dpkg-buildpackage -us -uc -B -j4 > /work/symbols-build.log 2>&1
 	runuser -u "$(getent passwd 1000 | cut -d: -f1)" -- pkgkde-symbolshelper batchpatch -v "$UPSTREAM" /work/symbols-build.log
 	cp debian/libraw27.symbols /work/libraw27.symbols
 	exit 0
@@ -80,6 +80,6 @@ builder=$(getent passwd 1000 | cut -d: -f1 || true)
 [ -n "$builder" ] || { useradd --create-home --uid 1000 builder; builder=builder; }
 chown -R 1000:1000 /work
 cd /work/lc/source
-runuser -u "$builder" -- env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" dpkg-buildpackage -us -uc -j4
+bash /run/as-build-user.sh "$builder" env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" dpkg-buildpackage -us -uc -j4
 cd /work/lc
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/lc/*+lc1_*.deb

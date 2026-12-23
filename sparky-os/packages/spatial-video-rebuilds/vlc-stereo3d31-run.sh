@@ -33,8 +33,8 @@ cp "$pool"/vlc_3.0.24-1+stereo3d30+lc1.dsc "$pool"/vlc_3.0.24-1+stereo3d30+lc1.d
 cp "$pool"/vlc-stereo_3.0.24-1+stereo3d30+lc1_amd64.deb "$pool"/vlc-stereo-plugin-pipewire_3.0.24-1+stereo3d30+lc1_amd64.deb "$pool"/vlc-stereo-lc-hr_3.0.24-1+stereo3d30+lc1_amd64.deb "$out/prev/"
 . "$tree/sparky-os/repo/build-provenance.sh"
 sparky_provenance_init "$image" "$here"
-docker run --rm --pull=never --ulimit core=1 --cpus 4 --platform linux/amd64 ${SPARKY_CONTAINER_NAME:+--name "$SPARKY_CONTAINER_NAME"} ${SPARKY_CIDFILE:+--cidfile "$SPARKY_CIDFILE"} \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --rm --pull=never --ulimit core=1 --cpus 4 --platform linux/amd64 ${SPARKY_CONTAINER_NAME:+--name "$SPARKY_CONTAINER_NAME"} ${SPARKY_CIDFILE:+--cidfile "$SPARKY_CIDFILE"} \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/out/link-scratch \
 	--mount "type=bind,src=$SPARKY_LC_ARCHIVE_DIR,dst=/archive,readonly" \
 	--mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \

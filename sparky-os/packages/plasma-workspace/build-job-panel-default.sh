@@ -75,6 +75,6 @@ find /siblings -maxdepth 1 -name '*.deb' | sort >/work/siblings.txt
 chown -R builder:builder /work
 python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" /work/source
 cd /work/source
-runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR=/previous SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json \
+bash /run/as-build-user.sh builder env SPARKY_LC_PREVIOUS_DIR=/previous SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json \
     SPARKY_LC_SCRATCH=/work/link-scratch SPARKY_LC_SIBLINGS_FILE=/work/siblings.txt dpkg-buildpackage -us -uc -j4 >/work/build.log 2>&1
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_*.deb

@@ -38,8 +38,8 @@ if [ -n "${SPARKY_EDITION_REPO:-}" ]; then
 fi
 sparky_provenance_init "$IMAGE"
 printf '%s\n' "$SOURCE_DATE_EPOCH" >"$WORK/source-date-epoch.txt"
-docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 	"${SPARKY_PROV_ARGS[@]}" "${extra[@]}" \
 	--mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$WORK,dst=/work" \
 	--mount "type=bind,src=$HERE/../..,dst=/toolkit,readonly" \
@@ -71,7 +71,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 	mkdir -p /work/out /work/link-scratch
 	chown -R builder:builder /work
 	# shellcheck disable=SC2086
-	runuser -u builder -- env OUT=/work/out SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch \
+	bash /run/as-build-user.sh builder env OUT=/work/out SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch \
 		$INNER_ENV bash /toolkit/packages/pipewire-stereo-61/build.sh >/work/build.log 2>&1 || { tail -60 /work/build.log; exit 1; }
 	rm -rf /work/out/source /work/link-scratch' || status=$?
 [ -z "${SPARKY_CONTAINER_IDS:-}" ] || docker inspect --format '{{.Id}}' "$name" >>"$SPARKY_CONTAINER_IDS"

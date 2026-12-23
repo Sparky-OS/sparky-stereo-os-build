@@ -12,8 +12,8 @@
 #   SPARKY_LC_ARCHIVE_CONFIG the signed public archive sources, SPARKY_LC_SCRATCH the link gate's own state
 #                          (lean/archive.md): the source's Lean Code hooks run the link and start gate in
 #                          dh_builddeb, and so does check-link below; both need bubblewrap, which runs as the
-#                          build user (a container needs --security-opt seccomp=unconfined, apparmor=unconfined and
-#                          systempaths=unconfined for its namespaces and /proc) and reaches the public archives; the
+#                          build user (in Docker: repo/as-build-user.sh, whose container is
+#                          open for its namespaces and /proc and has no root) and reaches the public archives; the
 #                          source's toolkit 0.1.20 reads no architectures field, so leave out the CUDA source
 #   BUILD_ROOT             disposable scratch, OUT the staged result
 set -euo pipefail

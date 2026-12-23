@@ -24,8 +24,8 @@ IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 name=${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}kvantum-build-$$
 sparky_provenance_init "$IMAGE"
 status=0
-docker run --rm --ulimit core=1 --name "$name" --cpus 4 --platform linux/amd64 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --rm --ulimit core=1 --name "$name" --cpus 4 --platform linux/amd64 \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$WORK":/work -v "$SRC":/src:ro -v "$SPARKY_REPO_DIR":/repo:ro -v "$PREV":/prev:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \

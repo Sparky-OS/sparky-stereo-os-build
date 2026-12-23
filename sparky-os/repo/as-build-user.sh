@@ -1,0 +1,48 @@
+#!/bin/bash
+# Created by Daniel Ramos (Capitain Jack) 2026/12/23
+# Copyright 2026 under the GNU GPL3 License
+# Runs one command of a build container as the build user, in a second container whose system paths are open (row 1358).
+# The Lean Code gate starts programs under bubblewrap, which can mount its own /proc only where Docker's read-only and masked
+# paths are not laid over the container's. Root in such a container writes the build host's kernel settings, so root never gets
+# one: the recipe's own container keeps Docker's default rights, and its launcher (sparky_build_serve in
+# build-provenance.sh) answers this script by committing that container and running the command from the copy as the build
+# user, with no capability, no way to gain one, and the same mounts, network namespace and limits.
+# Usage in a recipe, where it said `runuser -u USER -- COMMAND...`:
+#     bash /run/as-build-user.sh USER COMMAND...            (USER a name or a number, with an account)
+# The command gets this process's environment and folder; its output and exit status come back here; its stdin is empty.
+# What it writes in the mounts stays. What it writes elsewhere stays behind in the second container: that is said by name.
+set -u
+ex=/run/sparky-build-user answer=/run/sparky-build-answer
+if [ "${1:-}" = --enter ]; then          # the launcher's side: we are the build user in the second container
+	at=$ex/${2:?request}
+	mapfile -d '' -t environment < "$at/environment"
+	mapfile -d '' -t command < "$at/command"
+	exec < /dev/null > "$at/out" 2> "$at/err"
+	cd -- "$(cat "$at/folder")" || exit 126
+	exec env -i -- "${environment[@]}" "${command[@]}"
+fi
+user=${1:?the build user} && shift
+[ $# -gt 0 ] || { echo "as-build-user: no command" >&2; exit 125; }
+account=$(getent passwd "$user") || { echo "as-build-user: no account $user" >&2; exit 125; }
+IFS=: read -r user _ uid gid _ home _ <<< "$account"
+[ "$uid" != 0 ] && [ "$gid" != 0 ] || { echo "as-build-user: $user is root; the open system paths are never root's" >&2; exit 125; }
+[ -p "$ex/requests" ] || { echo "as-build-user: $ex/requests is missing: the launcher calls sparky_build_user_init and sparky_build_serve (repo/build-provenance.sh) and passes \"\${SPARKY_PROV_ARGS[@]}\"" >&2; exit 125; }
+at=$(mktemp -d "$ex/XXXXXXXX") && n=${at##*/} || exit 125
+# HOME, USER and LOGNAME as runuser -u sets them
+env HOME="$home" USER="$user" LOGNAME="$user" env -0 > "$at/environment"
+printf '%s\0' "$@" > "$at/command"; pwd > "$at/folder"
+mkfifo "$at/out"
+if [ /proc/self/fd/1 -ef /proc/self/fd/2 ]; then ln -s out "$at/err"; else mkfifo "$at/err"; cat "$at/err" >&2 & fi   # one file: the lines keep their order
+cat "$at/out" &
+chown -R "$uid:$gid" "$at"
+echo "$n $uid $gid" > "$ex/requests"
+while [ ! -e "$answer/$n" ]; do
+	[ -p "$ex/requests" ] || { echo "as-build-user: the launcher is gone, stopping" >&2; exit 125; }
+	sleep 0.3
+done
+# a command that never started left both readers waiting: opening for reading and writing never blocks and lets them end
+for f in out err; do exec 9<> "$at/$f"; exec 9>&-; done
+wait
+[ ! -s "$answer/$n.said" ] || cat "$answer/$n.said" >&2
+status=$(cat "$answer/$n"); rm -rf "$at"
+exit "$status"

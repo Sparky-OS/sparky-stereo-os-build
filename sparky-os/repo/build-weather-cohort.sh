@@ -79,8 +79,8 @@ if [[ $network == none ]] && grep -q '"uri": *"https\?://' "$archive/sources.jso
         "make an offline one with sparky-os/repo/build-weather-offline-archive.sh ARCHIVE PREVIOUS PUBLISHED" >&2
     exit 1
 fi
-docker run --name "$name" --pull=never --platform linux/amd64 --ulimit core=1 --cpus "$threads" --network "$network" \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --name "$name" --pull=never --platform linux/amd64 --ulimit core=1 --cpus "$threads" --network "$network" \
     "${SPARKY_PROV_ARGS[@]}" "${mounts[@]}" \
     --env "COMPONENT=$component" --env "OWNER=$(id -u):$(id -g)" --env "THREADS=$threads" \
     --env SPARKY_LC_ROOT_MIN_FREE_GIB="${SPARKY_LC_ROOT_MIN_FREE_GIB:-1}" \

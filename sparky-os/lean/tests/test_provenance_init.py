@@ -5,6 +5,7 @@ from pathlib import Path
 import io
 import json
 import os
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
@@ -129,3 +130,43 @@ class DeclaresTheContainer(TestCase):
             with mock.patch.dict('os.environ', environ, clear=True):
                 words = provenance_args.provenance_args('img:1', d)
         self.assertIn(('-e', 'container=docker'), list(zip(words, words[1:])))
+
+
+class TheBuildUsersContainer(TestCase):
+    """ORDER 1358: what sparky_build_serve starts for a request from the recipe's container, read from its docker commands."""
+    def serve(self, request):
+        with TemporaryDirectory() as d:
+            stub, log = Path(d) / 'docker', Path(d) / 'log'
+            stub.write_text(f"""#!/bin/bash
+printf '%s\\n' "$*" >> {log}
+case "$1 $*" in
+"ps "*) printf 'a%.0s' {{1..64}}; echo ;;
+*NanoCpus*) echo '/recipe|4000000000|0|67108864' ;;
+*HostConfig*) echo '{{}}' ;;
+"create "*) echo user ;;
+*ExitCode*) echo 7 ;;
+*"Running}}}} user") echo false ;;
+esac
+""")
+            stub.chmod(0o755)
+            script = Path(provenance_args.SCRIPT)
+            recipe = f'echo "{request}" > "$0/ask/requests"; for i in {{1..10}}; do [ -e "$0/answer/abcdefgh" ] && break; sleep 0.1; done; cat "$0/answer/abcdefgh"; exit 3'
+            done = subprocess.run(['bash', '-c', f'. {script}; SPARKY_PROV_ARGS=(); sparky_build_user_init; '
+                                   'sparky_build_serve bash -c "$1" "$SPARKY_BUILD_USER_DIR"; s=$?; [ ! -e "$SPARKY_BUILD_USER_DIR" ] || echo left; exit $s', '-', recipe],
+                                  env=dict(os.environ, PATH=f'{d}:{os.environ["PATH"]}', TMPDIR=d), capture_output=True, text=True, timeout=60)
+            return done, log.read_text() if log.exists() else ''
+
+    def test_the_build_user_gets_the_open_paths_and_nothing_else(self):
+        done, log = self.serve('abcdefgh 1000 1000')
+        self.assertEqual((done.stdout, done.returncode), ('7\n', 3), done.stderr)     # the command's status, then the recipe's own
+        (create,) = [line for line in log.splitlines() if line.startswith('create ')]
+        for words in ('--user 1000:1000', '--cap-drop ALL', '--security-opt no-new-privileges', '--security-opt systempaths=unconfined',
+                      '--volumes-from ' + 'a' * 64, '--cpus 4.000000000', '--ulimit core=1'):
+            self.assertIn(words, create)
+        self.assertIn('image rm ', log)
+
+    def test_root_and_unknown_shapes_are_refused(self):
+        for request in ('abcdefgh 0 0', 'abcdefgh 1000 0', 'abcdefgh 0 1000', '../../etc 1000 1000', 'abcdefgh 1000 1000 --privileged', 'abcdefgh 01 1'):
+            done, log = self.serve(request)
+            self.assertEqual((log, done.returncode), ('', 3), request)
+            self.assertIn('refused', done.stderr)
