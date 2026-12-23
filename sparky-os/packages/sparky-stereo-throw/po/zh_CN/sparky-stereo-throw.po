@@ -229,459 +229,459 @@ msgstr "有损压缩：较小的流，省去了一部分声音，很少有人听
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made"
 msgid "PipeWire's thread loop could not be made"
-msgstr ""
+msgstr "无法创建 PipeWire 的“thread loop”"
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made"
 msgid "PipeWire's context could not be made"
-msgstr ""
+msgstr "无法创建 PipeWire 的“context”"
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made"
 msgid "PipeWire is not running in this session"
-msgstr ""
+msgstr "此会话中 PipeWire 未在运行"
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made"
 msgid "PipeWire refused the sink"
-msgstr ""
+msgstr "PipeWire 拒绝了声音输出设备"
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made; %1 the system's own words"
 msgid "PipeWire refused the sink's format: %1"
-msgstr ""
+msgstr "PipeWire 拒绝了声音输出设备的格式：%1"
 
 msgctxt "@info televisions cannot be searched; %1 why"
 msgid "This computer cannot search for televisions. %1"
-msgstr ""
+msgstr "此电脑无法搜索电视。%1"
 
 msgctxt "@info no network interface is up"
 msgid "No network is up, so no television can be found. They are searched for when a network comes up."
-msgstr ""
+msgstr "当前没有已连接的网络，因此找不到电视。网络连接后会开始搜索。"
 
 msgctxt "@info the list of televisions is full"
 msgid "More televisions were announced on the network than are listed here."
-msgstr ""
+msgstr "网络上的电视比这里列出的更多。"
 
 msgctxt "@info the command waited for a Throw to start; %1 a number of seconds"
 msgid "no Throw state within %1 s"
-msgstr ""
+msgstr "%1 秒内没有 Throw 状态"
 
 msgctxt "@info the sound a Throw to a television carries; %1 a sound, %2 kilohertz"
 msgid "%1, %2 kHz. A stereo source plays on the front speakers."
-msgstr ""
+msgstr "%1，%2 kHz。立体声音源在前置扬声器播放。"
 
 msgctxt "@info a Throw cannot start; %1 the television's name"
 msgid "%1 answered in a compressed form this computer did not ask for and does not read, so the formats it plays are not known."
-msgstr ""
+msgstr "%1 用此电脑没有请求且无法读取的压缩格式作了回应，因此不知道它能播放哪些格式。"
 
 msgctxt "@info a Throw cannot start; %1 the television's name"
 msgid "The Throw to %1 cannot start: no H.264 encoder was found on this computer, and a television is sent H.264 only. Install system updates, log out and log in again, then try again. If the problem continues, report it to Sparky Stereo OS."
-msgstr ""
+msgstr "到 %1 的 Throw 无法开始：此电脑上未找到 H.264 编码器，而发送给电视的只能是 H.264。请安装系统更新，注销后重新登录，然后重试。如果问题仍然存在，请向 Sparky Stereo OS 报告。"
 
 msgctxt "@info a Throw ended; %1 the Cast device's name, %2 seconds, %3 a sound"
 msgid "%1 did not start playing within %2 seconds and did not say what its player was doing. The Throw has ended. It carried %3 sound; the next Throw to it takes another one, or choose one on its page."
-msgstr ""
+msgstr "%1 在 %2 秒内没有开始播放，也没有报告其播放器在做什么。Throw 已结束。它携带的是 %3 声音；下一次 Throw 会换用另一种，或在它的页面上选择。"
 
 msgctxt "@title a television shows it as the name of what it plays; %1 is this computer's name"
 msgid "Desktop of %1"
-msgstr ""
+msgstr "%1 的桌面"
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 what went wrong"
 msgid "This computer could not read the list of formats from %1: %2."
-msgstr ""
+msgstr "此电脑无法读取 %1 的格式列表：%2。"
 
 msgctxt "@info a Throw cannot start; %1 the television's name"
 msgid "%1 does not list an MPEG transport stream over HTTP among the formats it plays, so it cannot show the desktop."
-msgstr ""
+msgstr "%1 列出的可播放格式中没有经 HTTP 传输的 MPEG 传输流，因此无法显示桌面。"
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 the DLNA profile names it lists"
 msgid "%1 lists MPEG transport streams only with other video than H.264 (%2), so it cannot show the desktop."
-msgstr ""
+msgstr "%1 列出的 MPEG 传输流仅支持 H.264 以外的视频（%2），因此无法显示桌面。"
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 the DLNA profile names it lists"
 msgid "%1 lists MPEG transport streams only with DTCP link protection (%2), an encrypted stream a Throw does not make, so it cannot show the desktop."
-msgstr ""
+msgstr "%1 列出的 MPEG 传输流只有带 DTCP 链路保护的（%2），这是一种 Throw 不会生成的加密流，因此无法显示桌面。"
 
 msgctxt "@info what a television did not say; %1 its name"
 msgid "%1 lists MPEG transport streams without saying which video it takes: H.264 is tried, and its answer is told."
-msgstr ""
+msgstr "%1 列出了 MPEG 传输流，但没有说明支持哪种视频格式：将尝试 H.264，并告知电视的回应。"
 
 msgctxt "@info a Throw cannot start as chosen; %1 the television's name, %2 a codec"
 msgid "The Throw to %1 cannot start as chosen: a television is thrown to in H.264 only, not in %2. Open Details and select Use H.264."
-msgstr ""
+msgstr "到 %1 的 Throw 无法按所选方式开始：到电视的 Throw 只能使用 H.264，不能使用 %2。请打开“详细信息”，然后选择“使用 H.264”。"
 
 msgctxt "@info a Throw cannot start as chosen; %1 the television's name, %2 a picture size and rate, %3 a sound"
 msgid "The Throw to %1 cannot start as chosen: %1 does not take %2 together with %3 sound. Choose another mode or sound on its page."
-msgstr ""
+msgstr "到 %1 的 Throw 无法按所选方式开始：%1 不支持同时使用 %2 和 %3 声音。请在它的页面上选择其他模式或声音。"
 
 msgctxt "@info a Throw cannot start as chosen; %1 the television's name, %2 a picture size and rate"
 msgid "The Throw to %1 cannot start as chosen: %2 is not a mode %1 takes in H.264. Choose another mode on its page."
-msgstr ""
+msgstr "到 %1 的 Throw 无法按所选方式开始：%2 不是 %1 在 H.264 下支持的模式。请在它的页面上选择其他模式。"
 
 msgctxt "@info what a television did not say; %1 its name, %2 a picture size and rate"
 msgid "%1 said nothing about its formats, so it gets %2 with stereo AAC sound."
-msgstr ""
+msgstr "%1 没有说明它支持的格式，因此它收到的是带立体声 AAC 声音的 %2。"
 
 msgctxt "@info what a television did not say; %1 its name, %2 a picture size and rate"
 msgid "%1 did not say which picture sizes it takes, so it gets %2."
-msgstr ""
+msgstr "%1 没有说明它支持哪些画面尺寸，因此它收到的是 %2。"
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 sounds"
 msgid "%1 lists only sounds a Throw cannot carry in MPEG-TS: %2."
-msgstr ""
+msgstr "%1 只列出了 Throw 无法用 MPEG-TS 携带的声音：%2。"
 
 msgctxt "@info what a television did not say; %1 its name"
 msgid "%1 did not say which sounds it plays, so it gets stereo AAC."
-msgstr ""
+msgstr "%1 没有说明它能播放哪些声音，因此它收到的是立体声 AAC。"
 
 msgctxt "@info a Throw cannot start as chosen; %1 the television's name, %2 a sound"
 msgid "The Throw to %1 cannot start as chosen: %1 does not list %2 sound among the formats it plays. Choose another sound on its page."
-msgstr ""
+msgstr "到 %1 的 Throw 无法按所选方式开始：%1 列出的可播放格式中没有 %2 声音。请在它的页面上选择其他声音。"
 
 msgctxt "@info the kind of a device on the Throw page"
 msgid "Television (DLNA)"
-msgstr ""
+msgstr "电视（DLNA）"
 
 msgctxt "@info what a television gets with the person's settings; %1 its name, %2 a picture size and rate, %3 and %4 sounds, %5 picture sizes and rates"
 msgid "With your settings, %1 gets %2 with %3 sound. It takes %4 sound only with %5."
-msgstr ""
+msgstr "按您的设置，%1 收到的是带 %3 声音的 %2。它只在 %5 下支持 %4 声音。"
 
 msgctxt "@info a sound a television takes only with other modes; %1 its name, %2 a sound, %3 modes, %4 the mode Automatic gives, %5 the sound Automatic gives"
 msgid "%1 takes %2 sound only with %3. Automatic takes the largest picture at the highest rate first, %4 with %5 sound; choose %2 under Sound format to have it."
-msgstr ""
+msgstr "%1 只在 %3 下支持 %2 声音。“自动”先选最大的画面，再选最高的帧率，即带 %5 声音的 %4；要使用 %2 声音，请在“声音格式”中选择它。"
 
 msgctxt "@info what a television gets with the person's settings; %1 its name, %2 a picture size and rate, %3 a sound"
 msgid "With your settings, %1 gets %2 with %3 sound."
-msgstr ""
+msgstr "按您的设置，%1 收到的是带 %3 声音的 %2。"
 
 msgctxt "@info an answer of the Throw service; %1 the identity asked for"
 msgid "no device %1 has been found"
-msgstr ""
+msgstr "未找到设备 %1"
 
 msgctxt "@info an answer of the Throw service; %1 the device's name, %2 a codec's short name"
 msgid "%1 does not take %2"
-msgstr ""
+msgstr "%1 不支持 %2"
 
 msgctxt "@info a mode a television takes only with another sound; %1 its name, %2 a mode, %3 a sound"
 msgid "%1 does not take %2 together with %3 sound. Choose Automatic under Sound format first."
-msgstr ""
+msgstr "%1 不支持同时使用 %2 和 %3 声音。请先在“声音格式”中选择“自动”。"
 
 msgctxt "@info an answer of the Throw service; %1 a picture size and rate, %2 the device's name"
 msgid "%1 is not a mode %2 takes in that codec"
-msgstr ""
+msgstr "%1 不是 %2 在该编解码器下支持的模式"
 
 msgctxt "@info an answer of the Throw service; %1 a stream format's short name, %2 a sound's short name"
 msgid "the %1 stream cannot carry %2"
-msgstr ""
+msgstr "%1 流无法携带 %2 声音"
 
 msgctxt "@info a sound a television does not list; %1 its name, %2 a sound"
 msgid "%1 does not list %2 sound among the formats it plays."
-msgstr ""
+msgstr "%1 列出的可播放格式中没有 %2 声音。"
 
 msgctxt "@info a sound a television takes only with another mode; %1 its name, %2 a sound, %3 a mode"
 msgid "%1 takes %2 sound only with another mode than %3. Choose Automatic under Mode first."
-msgstr ""
+msgstr "%1 只在 %3 以外的模式下支持 %2 声音。请先在“模式”中选择“自动”。"
 
 msgctxt "@info an answer of the Throw service; %1 the device's identity"
 msgid "no Throw to %1 is running"
-msgstr ""
+msgstr "没有正在进行的到 %1 的 Throw"
 
 msgctxt "@info an answer of the Throw service; %1 a number of seconds"
 msgid "no answer within %1 seconds"
-msgstr ""
+msgstr "%1 秒内没有回应"
 
 msgctxt "@info whole sentences after 'The Throw to (a device) could not start.'"
 msgid "Throw could not connect to a Wayland display. Sign in to Plasma (Wayland) and try again."
-msgstr ""
+msgstr "Throw 无法连接到 Wayland 显示服务器。请登录到 Plasma (Wayland)，然后重试。"
 
 msgctxt "@info whole sentences after 'The Throw to (a device) could not start.'"
 msgid "Throw could not connect to the desktop. Try again."
-msgstr ""
+msgstr "Throw 无法连接到桌面。请重试。"
 
 msgctxt "@info whole sentences after 'The Throw to (a device) could not start.'"
 msgid "The desktop does not allow Throw to create a network screen. Check for system updates."
-msgstr ""
+msgstr "桌面不允许 Throw 创建网络屏幕。请检查系统更新。"
 
 msgctxt "@info whole sentences after 'The Throw to (a device) could not start.'"
 msgid "The desktop refused the network screen."
-msgstr ""
+msgstr "桌面拒绝了网络屏幕。"
 
 msgctxt "@info after a colon: why a screen's 3D format cannot be read; %1 a number of seconds"
 msgid "the desktop did not list the new screen within %1 seconds"
-msgstr ""
+msgstr "桌面在 %1 秒内没有列出新屏幕"
 
 msgctxt "@info after a colon: why a screen's 3D format cannot be read"
 msgid "the desktop needs an update to report 3D formats"
-msgstr ""
+msgstr "桌面需要更新才能报告 3D 格式"
 
 msgctxt "@info after a colon: why a screen's 3D format cannot be read"
 msgid "the desktop does not provide screen information to Throw"
-msgstr ""
+msgstr "桌面没有向 Throw 提供屏幕信息"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "side by side, left eye first"
-msgstr ""
+msgstr "并排，左眼在前"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "top and bottom, left eye first"
-msgstr ""
+msgstr "上下，左眼在前"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "rows, left eye first"
-msgstr ""
+msgstr "行交错，左眼在前"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "columns, left eye first"
-msgstr ""
+msgstr "列交错，左眼在前"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "checkerboard, left eye first"
-msgstr ""
+msgstr "棋盘格，左眼在前"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "rows, right eye first"
-msgstr ""
+msgstr "行交错，右眼在前"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "columns, right eye first"
-msgstr ""
+msgstr "列交错，右眼在前"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "checkerboard, right eye first"
-msgstr ""
+msgstr "棋盘格，右眼在前"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "a 3D format Throw has no name for"
-msgstr ""
+msgstr "Throw 不知道其名称的 3D 格式"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 a stream format's short name"
 msgid "this computer cannot prepare a %1 stream"
-msgstr ""
+msgstr "此电脑无法准备 %1 流"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "the encoder's keyframe carries no parameter sets"
-msgstr ""
+msgstr "编码器的关键帧中没有 parameter sets"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 a stream format's short name, %2 the FFmpeg library's own words"
 msgid "the %1 header could not be written: %2"
-msgstr ""
+msgstr "无法写入 %1 头信息：%2"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "out of memory for a packet"
-msgstr ""
+msgstr "内存不足，无法处理数据包"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 the FFmpeg library's own words"
 msgid "the stream could not be written (%1)"
-msgstr ""
+msgstr "无法写入视频流（%1）"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "the stream exceeded this computer’s buffer limit"
-msgstr ""
+msgstr "视频流超出了此电脑的缓冲区上限"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "the stream could not be sent"
-msgstr ""
+msgstr "无法发送视频流"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 the device's network address"
 msgid "no address of this computer reaches %1"
-msgstr ""
+msgstr "此电脑的任何地址都无法到达 %1"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 this computer's network address, %2 the system's own words"
 msgid "the stream's HTTP server cannot listen on %1: %2"
-msgstr ""
+msgstr "视频流的 HTTP 服务器无法在 %1 上监听：%2"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 why, a clause of Throw's own"
 msgid "the sound sink could not be made: %1"
-msgstr ""
+msgstr "无法创建声音输出设备：%1"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 a video codec, %2 a number of seconds"
 msgid "no picture came from the %1 encoder within %2 seconds"
-msgstr ""
+msgstr "%1 编码器在 %2 秒内没有输出任何画面"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 a sound format's name"
 msgid "this computer has no %1 encoder"
-msgstr ""
+msgstr "此电脑没有 %1 编码器"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 the FFmpeg library's own words"
 msgid "the sound encoder could not start: %1"
-msgstr ""
+msgstr "声音编码器无法启动：%1"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "out of memory for the sound"
-msgstr ""
+msgstr "内存不足，无法处理声音"
 
 msgctxt "@info a Throw failed; %1 the device name, %2 the desktop connection or screen error"
 msgid "The Throw to %1 could not start. %2"
-msgstr ""
+msgstr "到 %1 的 Throw 无法开始。%2"
 
 msgctxt "@info a Throw ended; %1 is the device's name"
 msgid "Throw lost its connection to the desktop. The Throw to %1 has ended. Try again."
-msgstr ""
+msgstr "Throw 与桌面的连接已断开。到 %1 的 Throw 已结束。请重试。"
 
 msgctxt "@info a Throw did not start; %1 is the device's name, %2 a number of seconds"
 msgid "The desktop did not provide a network screen for %1 within %2 seconds. Try again."
-msgstr ""
+msgstr "桌面在 %2 秒内没有为 %1 提供网络屏幕。请重试。"
 
 msgctxt "@info:status a Throw ended because its network screen was closed; %1 is the device's name"
 msgid "The network screen for %1 was closed, so the Throw to it has ended."
-msgstr ""
+msgstr "%1 的网络屏幕已关闭，因此到它的 Throw 已结束。"
 
 msgctxt "@info a running Throw lost a reader; %1 the device name"
 msgid "This computer could not send the stream to %1. Waiting for another request."
-msgstr ""
+msgstr "此电脑无法向 %1 发送视频流。正在等待下一个请求。"
 
 msgctxt "@info a Throw ended; %1 the television name, %2 seconds"
 msgid "This computer could not send the stream to %1. After %2 seconds without a new reader, the Throw ended. Try again."
-msgstr ""
+msgstr "此电脑无法向 %1 发送视频流。%2 秒内没有新的连接，Throw 已结束。请重试。"
 
 msgctxt "@info a running Throw lost a reader; %1 the device name"
 msgid "The stream for %1 exceeded the buffer limit on this computer. Waiting for another request."
-msgstr ""
+msgstr "发给 %1 的视频流超出了此电脑的缓冲区上限。正在等待下一个请求。"
 
 msgctxt "@info a Throw ended; %1 the television name, %2 seconds"
 msgid "The stream for %1 exceeded the buffer limit on this computer. After %2 seconds without a new reader, the Throw ended. Try again."
-msgstr ""
+msgstr "发给 %1 的视频流超出了此电脑的缓冲区上限。%2 秒内没有新的连接，Throw 已结束。请重试。"
 
 msgctxt "@info a running Throw lost a reader; %1 the device name"
 msgid "This computer could not prepare the stream for %1. Waiting for another request."
-msgstr ""
+msgstr "此电脑无法为 %1 准备视频流。正在等待下一个请求。"
 
 msgctxt "@info a Throw ended; %1 the television name, %2 seconds"
 msgid "This computer could not prepare the stream for %1. After %2 seconds without a new reader, the Throw ended. Try again."
-msgstr ""
+msgstr "此电脑无法为 %1 准备视频流。%2 秒内没有新的连接，Throw 已结束。请重试。"
 
 msgctxt "@info a Throw ended; %1 the television's name, %2 seconds"
 msgid "%1 did not start playing within %2 seconds. The Throw has ended. Check the television and try again."
-msgstr ""
+msgstr "%1 在 %2 秒内没有开始播放。Throw 已结束。请检查电视，然后重试。"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "the device's address is not known"
-msgstr ""
+msgstr "设备的地址未知"
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 why the screen format cannot be read"
 msgid "The 3D format of the screen for %1 cannot be read, so the television could not be told it: %2. The Throw has not started."
-msgstr ""
+msgstr "无法读取 %1 的屏幕 3D 格式，因此无法将该格式告知电视：%2。Throw 没有开始。"
 
 msgctxt "@info a Throw cannot carry the 3D mark; %1 a codec's short name, %2 the television's name, %3 the 3D format"
 msgid "This computer’s %1 encoder cannot write the 3D mark for the format saved for %2: %3. Both eyes would appear in one 2D picture. The Throw has not started."
-msgstr ""
+msgstr "此电脑的 %1 编码器无法为 %2 保存的格式写入 3D 标记：%3。两只眼睛的画面会出现在同一幅 2D 画面中。Throw 没有开始。"
 
 msgctxt "@info a running Throw cannot carry the 3D mark; %1 a codec's short name, %2 the television's name, %3 the 3D format"
 msgid "This computer’s %1 encoder cannot write the 3D mark for the format of the screen for %2: %3. Both eyes appear in one 2D picture. Open Display Settings now and set this screen to 2D before stopping. Otherwise the next Throw to %2 cannot start."
-msgstr ""
+msgstr "此电脑的 %1 编码器无法为 %2 的屏幕格式写入 3D 标记：%3。两只眼睛的画面出现在同一幅 2D 画面中。请现在打开显示器配置，在停止 Throw 之前将此屏幕设为 2D。否则下一次到 %2 的 Throw 将无法开始。"
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 its own words, %3 its UPnP error number"
 msgid "%1 refused to stop what it was playing: %2 (error %3). The Throw has not started."
-msgstr ""
+msgstr "%1 拒绝停止正在播放的内容：%2（错误 %3）。Throw 没有开始。"
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 its own words, %3 its UPnP error number"
 msgid "%1 refused the stream: %2 (error %3)."
-msgstr ""
+msgstr "%1 拒绝了视频流：%2（错误 %3）。"
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 its own words, %3 its UPnP error number"
 msgid "%1 refused to play the stream: %2 (error %3)."
-msgstr ""
+msgstr "%1 拒绝播放视频流：%2（错误 %3）。"
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 a number of seconds"
 msgid "%1 did not answer within %2 seconds. Check the television and try again."
-msgstr ""
+msgstr "%1 在 %2 秒内没有回应。请检查电视，然后重试。"
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 why"
 msgid "%1 cannot be asked to play: %2."
-msgstr ""
+msgstr "无法要求 %1 播放：%2。"
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 why the request was not sent"
 msgid "This computer did not send its request to %1: %2. The Throw to it has ended."
-msgstr ""
+msgstr "此电脑没有向 %1 发送请求：%2。到它的 Throw 已结束。"
 
 msgctxt "@info a Throw failed; %1 the television's name"
 msgid "%1 answered in a compressed form this computer did not ask for and does not read. The Throw to it has ended."
-msgstr ""
+msgstr "%1 用此电脑没有请求且无法读取的压缩格式作了回应。到它的 Throw 已结束。"
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 why its reply is of no use"
 msgid "This computer could not use the reply from %1: %2."
-msgstr ""
+msgstr "此电脑无法使用 %1 的回复：%2。"
 
 msgctxt "@info a Throw ended; %1 is the television's name"
 msgid "%1 no longer answers. The Throw to it has ended."
-msgstr ""
+msgstr "%1 不再响应。到它的 Throw 已结束。"
 
 msgctxt "@info a Throw ended; %1 is the television's name, %2 a number of seconds"
 msgid "%1 has not taken the stream for %2 seconds. This computer could not answer a request for the stream. The Throw has ended."
-msgstr ""
+msgstr "%1 已有 %2 秒没有获取视频流。此电脑无法响应对视频流的请求。Throw 已结束。"
 
 msgctxt "@info a Throw ended; %1 is the television's name, %2 a number of seconds"
 msgid "%1 has not taken the stream for %2 seconds, so the Throw to it has ended. A weak network between this computer and the television is the usual cause."
-msgstr ""
+msgstr "%1 已有 %2 秒没有获取视频流，因此到它的 Throw 已结束。常见原因是此电脑与电视之间的网络信号弱。"
 
 msgctxt "@info a Throw ended; %1 is the device's name"
 msgid "%1 did not answer after a goodbye for it was received on the network. The Throw to it has ended."
-msgstr ""
+msgstr "网络上收到 %1 正在离开网络的通知后，它没有回应。到它的 Throw 已结束。"
 
 msgctxt "@info a Throw ended; %1 is the device's name"
 msgid "A goodbye for %1 was received on the network. The Throw to it has ended."
-msgstr ""
+msgstr "网络上收到了 %1 正在离开网络的通知。到它的 Throw 已结束。"
 
 msgctxt "@info a Throw ended; %1 is the device's name"
 msgid "The network on which %1 was found went down. The Throw to it has ended."
-msgstr ""
+msgstr "发现 %1 时所在的网络已断开。到它的 Throw 已结束。"
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 a size in KiB"
 msgid "the reply exceeded this computer’s limit of %1 KiB"
-msgstr ""
+msgstr "回复超出了此电脑 %1 KiB 的上限"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the network went down"
-msgstr ""
+msgstr "网络已断开"
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 the television's own words, %2 its error number"
 msgid "%1 (error %2)"
-msgstr ""
+msgstr "%1（错误 %2）"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the television does not offer remote playback control"
-msgstr ""
+msgstr "电视不提供远程播放控制"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the television does not offer the requested feature"
-msgstr ""
+msgstr "电视不提供请求的功能"
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 a number of seconds"
 msgid "the complete reply did not arrive within %1 seconds"
-msgstr ""
+msgstr "%1 秒内没有收到完整的回复"
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 and %2 network addresses"
 msgid "the request would go to %1, not to the television's address %2"
-msgstr ""
+msgstr "请求将发往 %1，而不是电视的地址 %2"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the reply was compressed in a form this computer did not request and cannot read"
-msgstr ""
+msgstr "回复采用了此电脑没有请求且无法读取的格式进行压缩"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the television referred this computer to another address"
-msgstr ""
+msgstr "电视将此电脑引向了另一个地址"
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 an HTTP error number"
 msgid "the television reported error %1"
-msgstr ""
+msgstr "电视报告了错误 %1"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the reply was not in the expected format"
-msgstr ""
+msgstr "回复不是预期的格式"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the reply did not contain the requested information"
-msgstr ""
+msgstr "回复中不包含请求的信息"
 
 msgctxt "@info whole sentences after 'This computer cannot search for televisions.'"
 msgid "Install system updates, log out and log in again, then try again. If the problem continues, report it to Sparky Stereo OS."
-msgstr ""
+msgstr "请安装系统更新，注销后重新登录，然后重试。如果问题仍然存在，请向 Sparky Stereo OS 报告。"
 
 msgctxt "@info a whole sentence after 'This computer cannot search for televisions.'"
 msgid "The television discovery service could not start."
-msgstr ""
+msgstr "电视发现服务无法启动。"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the television is no longer listed on the network"
-msgstr ""
+msgstr "电视已不在网络列表中"
 
 msgctxt "@info a Cast device's model and what the model name tells; %1 model, %2 generation"
 msgid "%1 — %2"
@@ -869,48 +869,48 @@ msgstr "处理器（%1）"
 
 msgctxt "@item the table's choice, when it gives nothing"
 msgid "Automatic"
-msgstr ""
+msgstr "自动"
 
 msgctxt "@label what kind of device it is"
 msgid "Kind:"
-msgstr ""
+msgstr "类型："
 
 msgctxt "@action:button start a Throw to this device; %1 its name"
 msgid "Throw to %1"
-msgstr ""
+msgstr "Throw 到 %1"
 
 msgctxt "@action:button end the running Throw; %1 the device's name"
 msgid "Stop Throwing to %1"
-msgstr ""
+msgstr "停止到 %1 的 Throw"
 
 msgctxt "@info:status the person paused the Throw on the television"
 msgid "Paused on the television."
-msgstr ""
+msgstr "已在电视上暂停。"
 
 msgctxt "@info %1 the mode, %2 the codec"
 msgid "%1, %2"
-msgstr ""
+msgstr "%1，%2"
 
 msgctxt "@action:button a television takes H.264 only: clear the codec kept for it"
 msgid "Use H.264"
-msgstr ""
+msgstr "使用 H.264"
 
 msgctxt "@info a television's kind, then its maker and model; %1 the kind, %2 maker and model"
 msgid "%1 — %2"
-msgstr ""
+msgstr "%1 — %2"
 
 msgctxt "@action:button open the network screen settings"
 msgid "Display Settings…"
-msgstr ""
+msgstr "显示器配置…"
 
 msgctxt "@action:button open this device's page; %1 its name"
 msgid "Details of %1"
-msgstr ""
+msgstr "%1 的详细信息"
 
 msgctxt "@info no Cast device or television announced itself"
 msgid "No Cast device or television found on this network."
-msgstr ""
+msgstr "此网络上没有找到 Cast 设备或电视。"
 
 msgctxt "@info where devices come from"
 msgid "A Chromecast, a Google TV, a TV with Google Cast built in or a television that plays from the network (DLNA) appears here by itself when it is switched on and on the same network as this computer."
-msgstr ""
+msgstr "Chromecast、Google TV、内置 Google Cast 的电视或从网络播放的电视（DLNA）在开机并与这台电脑处于同一网络时，会自动出现在这里。"

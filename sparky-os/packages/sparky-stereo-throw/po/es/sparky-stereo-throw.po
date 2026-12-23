@@ -229,459 +229,459 @@ msgstr "Comprimido: un flujo más pequeño que deja fuera parte del sonido, algo
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made"
 msgid "PipeWire's thread loop could not be made"
-msgstr ""
+msgstr "no se pudo crear el «thread loop» de PipeWire"
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made"
 msgid "PipeWire's context could not be made"
-msgstr ""
+msgstr "no se pudo crear el «context» de PipeWire"
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made"
 msgid "PipeWire is not running in this session"
-msgstr ""
+msgstr "PipeWire no está en ejecución en esta sesión"
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made"
 msgid "PipeWire refused the sink"
-msgstr ""
+msgstr "PipeWire rechazó la salida de sonido"
 
 msgctxt "@info after a colon: why the sound output of a Throw could not be made; %1 the system's own words"
 msgid "PipeWire refused the sink's format: %1"
-msgstr ""
+msgstr "PipeWire rechazó el formato de la salida de sonido: %1"
 
 msgctxt "@info televisions cannot be searched; %1 why"
 msgid "This computer cannot search for televisions. %1"
-msgstr ""
+msgstr "Este equipo no puede buscar televisores. %1"
 
 msgctxt "@info no network interface is up"
 msgid "No network is up, so no television can be found. They are searched for when a network comes up."
-msgstr ""
+msgstr "No hay ninguna red activa, así que no se puede encontrar ningún televisor. Se buscarán cuando se active una red."
 
 msgctxt "@info the list of televisions is full"
 msgid "More televisions were announced on the network than are listed here."
-msgstr ""
+msgstr "Hay más televisores en la red de los que aparecen aquí."
 
 msgctxt "@info the command waited for a Throw to start; %1 a number of seconds"
 msgid "no Throw state within %1 s"
-msgstr ""
+msgstr "ningún estado del Throw en %1 s"
 
 msgctxt "@info the sound a Throw to a television carries; %1 a sound, %2 kilohertz"
 msgid "%1, %2 kHz. A stereo source plays on the front speakers."
-msgstr ""
+msgstr "%1, %2 kHz. Una fuente estéreo suena en los altavoces delanteros."
 
 msgctxt "@info a Throw cannot start; %1 the television's name"
 msgid "%1 answered in a compressed form this computer did not ask for and does not read, so the formats it plays are not known."
-msgstr ""
+msgstr "%1 respondió en un formato comprimido que este equipo no pidió y no lee, así que no se sabe qué formatos reproduce."
 
 msgctxt "@info a Throw cannot start; %1 the television's name"
 msgid "The Throw to %1 cannot start: no H.264 encoder was found on this computer, and a television is sent H.264 only. Install system updates, log out and log in again, then try again. If the problem continues, report it to Sparky Stereo OS."
-msgstr ""
+msgstr "El Throw a %1 no puede empezar: no se encontró ningún codificador H.264 en este equipo, y a un televisor solo se le envía H.264. Instala las actualizaciones del sistema, cierra la sesión, vuelve a iniciar sesión e inténtalo de nuevo. Si el problema continúa, comunícalo a Sparky Stereo OS."
 
 msgctxt "@info a Throw ended; %1 the Cast device's name, %2 seconds, %3 a sound"
 msgid "%1 did not start playing within %2 seconds and did not say what its player was doing. The Throw has ended. It carried %3 sound; the next Throw to it takes another one, or choose one on its page."
-msgstr ""
+msgstr "%1 no empezó a reproducir en %2 segundos y no dijo qué estaba haciendo su reproductor. El Throw ha terminado. Llevaba sonido %3; el siguiente Throw a él usa otro, o elige uno en su página."
 
 msgctxt "@title a television shows it as the name of what it plays; %1 is this computer's name"
 msgid "Desktop of %1"
-msgstr ""
+msgstr "Escritorio de %1"
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 what went wrong"
 msgid "This computer could not read the list of formats from %1: %2."
-msgstr ""
+msgstr "Este equipo no pudo leer la lista de formatos de %1: %2."
 
 msgctxt "@info a Throw cannot start; %1 the television's name"
 msgid "%1 does not list an MPEG transport stream over HTTP among the formats it plays, so it cannot show the desktop."
-msgstr ""
+msgstr "%1 no incluye un flujo de transporte MPEG por HTTP entre los formatos que reproduce, así que no puede mostrar el escritorio."
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 the DLNA profile names it lists"
 msgid "%1 lists MPEG transport streams only with other video than H.264 (%2), so it cannot show the desktop."
-msgstr ""
+msgstr "%1 incluye en su lista flujos de transporte MPEG solo con un formato de vídeo distinto de H.264 (%2), así que no puede mostrar el escritorio."
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 the DLNA profile names it lists"
 msgid "%1 lists MPEG transport streams only with DTCP link protection (%2), an encrypted stream a Throw does not make, so it cannot show the desktop."
-msgstr ""
+msgstr "%1 incluye en su lista flujos de transporte MPEG solo con protección de enlace DTCP (%2), un flujo cifrado que un Throw no genera, así que no puede mostrar el escritorio."
 
 msgctxt "@info what a television did not say; %1 its name"
 msgid "%1 lists MPEG transport streams without saying which video it takes: H.264 is tried, and its answer is told."
-msgstr ""
+msgstr "%1 incluye en su lista flujos de transporte MPEG sin decir qué formato de vídeo admite: se prueba H.264 y se comunica la respuesta del televisor."
 
 msgctxt "@info a Throw cannot start as chosen; %1 the television's name, %2 a codec"
 msgid "The Throw to %1 cannot start as chosen: a television is thrown to in H.264 only, not in %2. Open Details and select Use H.264."
-msgstr ""
+msgstr "El Throw a %1 no puede empezar como se eligió: el Throw a un televisor se hace solo en H.264, no en %2. Abre «Detalles» y selecciona «Usar H.264»."
 
 msgctxt "@info a Throw cannot start as chosen; %1 the television's name, %2 a picture size and rate, %3 a sound"
 msgid "The Throw to %1 cannot start as chosen: %1 does not take %2 together with %3 sound. Choose another mode or sound on its page."
-msgstr ""
+msgstr "El Throw a %1 no puede empezar como se eligió: %1 no admite %2 junto con sonido %3. Elige otro modo o sonido en su página."
 
 msgctxt "@info a Throw cannot start as chosen; %1 the television's name, %2 a picture size and rate"
 msgid "The Throw to %1 cannot start as chosen: %2 is not a mode %1 takes in H.264. Choose another mode on its page."
-msgstr ""
+msgstr "El Throw a %1 no puede empezar como se eligió: %2 no es un modo que admita %1 en H.264. Elige otro modo en su página."
 
 msgctxt "@info what a television did not say; %1 its name, %2 a picture size and rate"
 msgid "%1 said nothing about its formats, so it gets %2 with stereo AAC sound."
-msgstr ""
+msgstr "%1 no dijo nada sobre sus formatos, así que recibe %2 con sonido AAC estéreo."
 
 msgctxt "@info what a television did not say; %1 its name, %2 a picture size and rate"
 msgid "%1 did not say which picture sizes it takes, so it gets %2."
-msgstr ""
+msgstr "%1 no dijo qué tamaños de imagen admite, así que recibe %2."
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 sounds"
 msgid "%1 lists only sounds a Throw cannot carry in MPEG-TS: %2."
-msgstr ""
+msgstr "%1 solo incluye en su lista sonidos que un Throw no puede llevar en MPEG-TS: %2."
 
 msgctxt "@info what a television did not say; %1 its name"
 msgid "%1 did not say which sounds it plays, so it gets stereo AAC."
-msgstr ""
+msgstr "%1 no dijo qué sonidos reproduce, así que recibe AAC estéreo."
 
 msgctxt "@info a Throw cannot start as chosen; %1 the television's name, %2 a sound"
 msgid "The Throw to %1 cannot start as chosen: %1 does not list %2 sound among the formats it plays. Choose another sound on its page."
-msgstr ""
+msgstr "El Throw a %1 no puede empezar como se eligió: %1 no incluye el sonido %2 entre los formatos que reproduce. Elige otro sonido en su página."
 
 msgctxt "@info the kind of a device on the Throw page"
 msgid "Television (DLNA)"
-msgstr ""
+msgstr "Televisor (DLNA)"
 
 msgctxt "@info what a television gets with the person's settings; %1 its name, %2 a picture size and rate, %3 and %4 sounds, %5 picture sizes and rates"
 msgid "With your settings, %1 gets %2 with %3 sound. It takes %4 sound only with %5."
-msgstr ""
+msgstr "Con tus ajustes, %1 recibe %2 con sonido %3. Admite el sonido %4 solo con %5."
 
 msgctxt "@info a sound a television takes only with other modes; %1 its name, %2 a sound, %3 modes, %4 the mode Automatic gives, %5 the sound Automatic gives"
 msgid "%1 takes %2 sound only with %3. Automatic takes the largest picture at the highest rate first, %4 with %5 sound; choose %2 under Sound format to have it."
-msgstr ""
+msgstr "%1 admite el sonido %2 solo con %3. «Automático» elige primero la imagen más grande y después la frecuencia más alta, lo que da %4 con sonido %5; si quieres el sonido %2, elígelo en «Formato de sonido»."
 
 msgctxt "@info what a television gets with the person's settings; %1 its name, %2 a picture size and rate, %3 a sound"
 msgid "With your settings, %1 gets %2 with %3 sound."
-msgstr ""
+msgstr "Con tus ajustes, %1 recibe %2 con sonido %3."
 
 msgctxt "@info an answer of the Throw service; %1 the identity asked for"
 msgid "no device %1 has been found"
-msgstr ""
+msgstr "no se ha encontrado ningún dispositivo %1"
 
 msgctxt "@info an answer of the Throw service; %1 the device's name, %2 a codec's short name"
 msgid "%1 does not take %2"
-msgstr ""
+msgstr "%1 no admite %2"
 
 msgctxt "@info a mode a television takes only with another sound; %1 its name, %2 a mode, %3 a sound"
 msgid "%1 does not take %2 together with %3 sound. Choose Automatic under Sound format first."
-msgstr ""
+msgstr "%1 no admite %2 junto con sonido %3. Elige primero «Automático» en «Formato de sonido»."
 
 msgctxt "@info an answer of the Throw service; %1 a picture size and rate, %2 the device's name"
 msgid "%1 is not a mode %2 takes in that codec"
-msgstr ""
+msgstr "%1 no es un modo que admita %2 con ese códec"
 
 msgctxt "@info an answer of the Throw service; %1 a stream format's short name, %2 a sound's short name"
 msgid "the %1 stream cannot carry %2"
-msgstr ""
+msgstr "el flujo de %1 no puede llevar sonido %2"
 
 msgctxt "@info a sound a television does not list; %1 its name, %2 a sound"
 msgid "%1 does not list %2 sound among the formats it plays."
-msgstr ""
+msgstr "%1 no incluye el sonido %2 entre los formatos que reproduce."
 
 msgctxt "@info a sound a television takes only with another mode; %1 its name, %2 a sound, %3 a mode"
 msgid "%1 takes %2 sound only with another mode than %3. Choose Automatic under Mode first."
-msgstr ""
+msgstr "%1 admite el sonido %2 solo con un modo distinto de %3. Elige primero «Automático» en «Modo»."
 
 msgctxt "@info an answer of the Throw service; %1 the device's identity"
 msgid "no Throw to %1 is running"
-msgstr ""
+msgstr "no hay ningún Throw a %1 en curso"
 
 msgctxt "@info an answer of the Throw service; %1 a number of seconds"
 msgid "no answer within %1 seconds"
-msgstr ""
+msgstr "sin respuesta en %1 segundos"
 
 msgctxt "@info whole sentences after 'The Throw to (a device) could not start.'"
 msgid "Throw could not connect to a Wayland display. Sign in to Plasma (Wayland) and try again."
-msgstr ""
+msgstr "Throw no pudo conectarse a una pantalla Wayland. Inicia sesión en Plasma (Wayland) e inténtalo de nuevo."
 
 msgctxt "@info whole sentences after 'The Throw to (a device) could not start.'"
 msgid "Throw could not connect to the desktop. Try again."
-msgstr ""
+msgstr "Throw no pudo conectarse al escritorio. Inténtalo de nuevo."
 
 msgctxt "@info whole sentences after 'The Throw to (a device) could not start.'"
 msgid "The desktop does not allow Throw to create a network screen. Check for system updates."
-msgstr ""
+msgstr "El escritorio no permite que Throw cree una pantalla de red. Comprueba si hay actualizaciones del sistema."
 
 msgctxt "@info whole sentences after 'The Throw to (a device) could not start.'"
 msgid "The desktop refused the network screen."
-msgstr ""
+msgstr "El escritorio rechazó la pantalla de red."
 
 msgctxt "@info after a colon: why a screen's 3D format cannot be read; %1 a number of seconds"
 msgid "the desktop did not list the new screen within %1 seconds"
-msgstr ""
+msgstr "el escritorio no mostró la nueva pantalla en su lista en %1 segundos"
 
 msgctxt "@info after a colon: why a screen's 3D format cannot be read"
 msgid "the desktop needs an update to report 3D formats"
-msgstr ""
+msgstr "el escritorio necesita una actualización para informar de formatos 3D"
 
 msgctxt "@info after a colon: why a screen's 3D format cannot be read"
 msgid "the desktop does not provide screen information to Throw"
-msgstr ""
+msgstr "el escritorio no proporciona información de las pantallas a Throw"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "side by side, left eye first"
-msgstr ""
+msgstr "lado a lado, ojo izquierdo primero"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "top and bottom, left eye first"
-msgstr ""
+msgstr "arriba y abajo, ojo izquierdo primero"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "rows, left eye first"
-msgstr ""
+msgstr "filas, ojo izquierdo primero"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "columns, left eye first"
-msgstr ""
+msgstr "columnas, ojo izquierdo primero"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "checkerboard, left eye first"
-msgstr ""
+msgstr "tablero de ajedrez, ojo izquierdo primero"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "rows, right eye first"
-msgstr ""
+msgstr "filas, ojo derecho primero"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "columns, right eye first"
-msgstr ""
+msgstr "columnas, ojo derecho primero"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "checkerboard, right eye first"
-msgstr ""
+msgstr "tablero de ajedrez, ojo derecho primero"
 
 msgctxt "@item a screen's 3D format, after a colon"
 msgid "a 3D format Throw has no name for"
-msgstr ""
+msgstr "un formato 3D para el que Throw no tiene nombre"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 a stream format's short name"
 msgid "this computer cannot prepare a %1 stream"
-msgstr ""
+msgstr "este equipo no puede preparar un flujo %1"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "the encoder's keyframe carries no parameter sets"
-msgstr ""
+msgstr "el fotograma clave del codificador no lleva parameter sets"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 a stream format's short name, %2 the FFmpeg library's own words"
 msgid "the %1 header could not be written: %2"
-msgstr ""
+msgstr "no se pudo escribir la cabecera %1: %2"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "out of memory for a packet"
-msgstr ""
+msgstr "no hay memoria suficiente para un paquete"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 the FFmpeg library's own words"
 msgid "the stream could not be written (%1)"
-msgstr ""
+msgstr "no se pudo escribir la transmisión (%1)"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "the stream exceeded this computer’s buffer limit"
-msgstr ""
+msgstr "la transmisión superó el límite de búfer de este equipo"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "the stream could not be sent"
-msgstr ""
+msgstr "no se pudo enviar la transmisión"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 the device's network address"
 msgid "no address of this computer reaches %1"
-msgstr ""
+msgstr "ninguna dirección de este equipo llega a %1"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 this computer's network address, %2 the system's own words"
 msgid "the stream's HTTP server cannot listen on %1: %2"
-msgstr ""
+msgstr "el servidor HTTP de la transmisión no puede escuchar en %1: %2"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 why, a clause of Throw's own"
 msgid "the sound sink could not be made: %1"
-msgstr ""
+msgstr "no se pudo crear la salida de sonido: %1"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 a video codec, %2 a number of seconds"
 msgid "no picture came from the %1 encoder within %2 seconds"
-msgstr ""
+msgstr "no salió ninguna imagen del codificador %1 en %2 segundos"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 a sound format's name"
 msgid "this computer has no %1 encoder"
-msgstr ""
+msgstr "este equipo no tiene ningún codificador %1"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start; %1 the FFmpeg library's own words"
 msgid "the sound encoder could not start: %1"
-msgstr ""
+msgstr "el codificador de sonido no pudo arrancar: %1"
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "out of memory for the sound"
-msgstr ""
+msgstr "no hay memoria suficiente para el sonido"
 
 msgctxt "@info a Throw failed; %1 the device name, %2 the desktop connection or screen error"
 msgid "The Throw to %1 could not start. %2"
-msgstr ""
+msgstr "El Throw a %1 no pudo empezar. %2"
 
 msgctxt "@info a Throw ended; %1 is the device's name"
 msgid "Throw lost its connection to the desktop. The Throw to %1 has ended. Try again."
-msgstr ""
+msgstr "Throw perdió la conexión con el escritorio. El Throw a %1 ha terminado. Inténtalo de nuevo."
 
 msgctxt "@info a Throw did not start; %1 is the device's name, %2 a number of seconds"
 msgid "The desktop did not provide a network screen for %1 within %2 seconds. Try again."
-msgstr ""
+msgstr "El escritorio no proporcionó una pantalla de red para %1 en %2 segundos. Inténtalo de nuevo."
 
 msgctxt "@info:status a Throw ended because its network screen was closed; %1 is the device's name"
 msgid "The network screen for %1 was closed, so the Throw to it has ended."
-msgstr ""
+msgstr "La pantalla de red para %1 se cerró, así que el Throw a ese dispositivo terminó."
 
 msgctxt "@info a running Throw lost a reader; %1 the device name"
 msgid "This computer could not send the stream to %1. Waiting for another request."
-msgstr ""
+msgstr "Este equipo no pudo enviar la transmisión a %1. Esperando otra solicitud."
 
 msgctxt "@info a Throw ended; %1 the television name, %2 seconds"
 msgid "This computer could not send the stream to %1. After %2 seconds without a new reader, the Throw ended. Try again."
-msgstr ""
+msgstr "Este equipo no pudo enviar la transmisión a %1. Tras %2 segundos sin una nueva conexión, el Throw terminó. Inténtalo de nuevo."
 
 msgctxt "@info a running Throw lost a reader; %1 the device name"
 msgid "The stream for %1 exceeded the buffer limit on this computer. Waiting for another request."
-msgstr ""
+msgstr "La transmisión para %1 superó el límite de búfer de este equipo. Esperando otra solicitud."
 
 msgctxt "@info a Throw ended; %1 the television name, %2 seconds"
 msgid "The stream for %1 exceeded the buffer limit on this computer. After %2 seconds without a new reader, the Throw ended. Try again."
-msgstr ""
+msgstr "La transmisión para %1 superó el límite de búfer de este equipo. Tras %2 segundos sin una nueva conexión, el Throw terminó. Inténtalo de nuevo."
 
 msgctxt "@info a running Throw lost a reader; %1 the device name"
 msgid "This computer could not prepare the stream for %1. Waiting for another request."
-msgstr ""
+msgstr "Este equipo no pudo preparar la transmisión para %1. Esperando otra solicitud."
 
 msgctxt "@info a Throw ended; %1 the television name, %2 seconds"
 msgid "This computer could not prepare the stream for %1. After %2 seconds without a new reader, the Throw ended. Try again."
-msgstr ""
+msgstr "Este equipo no pudo preparar la transmisión para %1. Tras %2 segundos sin una nueva conexión, el Throw terminó. Inténtalo de nuevo."
 
 msgctxt "@info a Throw ended; %1 the television's name, %2 seconds"
 msgid "%1 did not start playing within %2 seconds. The Throw has ended. Check the television and try again."
-msgstr ""
+msgstr "%1 no empezó a reproducir en %2 segundos. El Throw ha terminado. Comprueba el televisor e inténtalo de nuevo."
 
 msgctxt "@info after a colon: why the stream to a device stopped or could not start"
 msgid "the device's address is not known"
-msgstr ""
+msgstr "no se conoce la dirección del dispositivo"
 
 msgctxt "@info a Throw cannot start; %1 the television's name, %2 why the screen format cannot be read"
 msgid "The 3D format of the screen for %1 cannot be read, so the television could not be told it: %2. The Throw has not started."
-msgstr ""
+msgstr "No se puede leer el formato 3D de la pantalla para %1, así que no se le pudo indicar al televisor: %2. El Throw no ha empezado."
 
 msgctxt "@info a Throw cannot carry the 3D mark; %1 a codec's short name, %2 the television's name, %3 the 3D format"
 msgid "This computer’s %1 encoder cannot write the 3D mark for the format saved for %2: %3. Both eyes would appear in one 2D picture. The Throw has not started."
-msgstr ""
+msgstr "El codificador %1 de este equipo no puede escribir la marca 3D para el formato guardado para %2: %3. Las imágenes de los dos ojos aparecerían en una sola imagen 2D. El Throw no ha empezado."
 
 msgctxt "@info a running Throw cannot carry the 3D mark; %1 a codec's short name, %2 the television's name, %3 the 3D format"
 msgid "This computer’s %1 encoder cannot write the 3D mark for the format of the screen for %2: %3. Both eyes appear in one 2D picture. Open Display Settings now and set this screen to 2D before stopping. Otherwise the next Throw to %2 cannot start."
-msgstr ""
+msgstr "El codificador %1 de este equipo no puede escribir la marca 3D para el formato de la pantalla para %2: %3. Las imágenes de los dos ojos aparecen en una sola imagen 2D. Abre Configuración de la pantalla ahora y pon esta pantalla en 2D antes de detener el Throw. Si no, el siguiente Throw a %2 no podrá empezar."
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 its own words, %3 its UPnP error number"
 msgid "%1 refused to stop what it was playing: %2 (error %3). The Throw has not started."
-msgstr ""
+msgstr "%1 se negó a detener lo que estaba reproduciendo: %2 (error %3). El Throw no ha empezado."
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 its own words, %3 its UPnP error number"
 msgid "%1 refused the stream: %2 (error %3)."
-msgstr ""
+msgstr "%1 rechazó la transmisión: %2 (error %3)."
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 its own words, %3 its UPnP error number"
 msgid "%1 refused to play the stream: %2 (error %3)."
-msgstr ""
+msgstr "%1 se negó a reproducir la transmisión: %2 (error %3)."
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 a number of seconds"
 msgid "%1 did not answer within %2 seconds. Check the television and try again."
-msgstr ""
+msgstr "%1 no respondió en %2 segundos. Comprueba el televisor e inténtalo de nuevo."
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 why"
 msgid "%1 cannot be asked to play: %2."
-msgstr ""
+msgstr "No se puede pedir a %1 que reproduzca: %2."
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 why the request was not sent"
 msgid "This computer did not send its request to %1: %2. The Throw to it has ended."
-msgstr ""
+msgstr "Este equipo no envió su solicitud a %1: %2. El Throw a ese dispositivo terminó."
 
 msgctxt "@info a Throw failed; %1 the television's name"
 msgid "%1 answered in a compressed form this computer did not ask for and does not read. The Throw to it has ended."
-msgstr ""
+msgstr "%1 respondió en un formato comprimido que este equipo no pidió y no lee. El Throw a ese dispositivo terminó."
 
 msgctxt "@info a Throw failed; %1 the television's name, %2 why its reply is of no use"
 msgid "This computer could not use the reply from %1: %2."
-msgstr ""
+msgstr "Este equipo no pudo usar la respuesta de %1: %2."
 
 msgctxt "@info a Throw ended; %1 is the television's name"
 msgid "%1 no longer answers. The Throw to it has ended."
-msgstr ""
+msgstr "%1 dejó de responder. El Throw a ese dispositivo terminó."
 
 msgctxt "@info a Throw ended; %1 is the television's name, %2 a number of seconds"
 msgid "%1 has not taken the stream for %2 seconds. This computer could not answer a request for the stream. The Throw has ended."
-msgstr ""
+msgstr "%1 lleva %2 segundos sin obtener la transmisión. Este equipo no pudo atender una solicitud de la transmisión. El Throw ha terminado."
 
 msgctxt "@info a Throw ended; %1 is the television's name, %2 a number of seconds"
 msgid "%1 has not taken the stream for %2 seconds, so the Throw to it has ended. A weak network between this computer and the television is the usual cause."
-msgstr ""
+msgstr "%1 lleva %2 segundos sin obtener la transmisión, así que el Throw a ese dispositivo terminó. La causa habitual es una red débil entre este equipo y el televisor."
 
 msgctxt "@info a Throw ended; %1 is the device's name"
 msgid "%1 did not answer after a goodbye for it was received on the network. The Throw to it has ended."
-msgstr ""
+msgstr "%1 no respondió después de que se recibiera en la red un aviso de que estaba saliendo de ella. El Throw a ese dispositivo terminó."
 
 msgctxt "@info a Throw ended; %1 is the device's name"
 msgid "A goodbye for %1 was received on the network. The Throw to it has ended."
-msgstr ""
+msgstr "Se recibió en la red un aviso de que %1 está saliendo de ella. El Throw a ese dispositivo terminó."
 
 msgctxt "@info a Throw ended; %1 is the device's name"
 msgid "The network on which %1 was found went down. The Throw to it has ended."
-msgstr ""
+msgstr "La red en la que se encontró %1 se cayó. El Throw a ese dispositivo terminó."
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 a size in KiB"
 msgid "the reply exceeded this computer’s limit of %1 KiB"
-msgstr ""
+msgstr "la respuesta superó el límite de %1 KiB de este equipo"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the network went down"
-msgstr ""
+msgstr "la red se cayó"
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 the television's own words, %2 its error number"
 msgid "%1 (error %2)"
-msgstr ""
+msgstr "%1 (error %2)"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the television does not offer remote playback control"
-msgstr ""
+msgstr "el televisor no ofrece control remoto de la reproducción"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the television does not offer the requested feature"
-msgstr ""
+msgstr "el televisor no ofrece la función solicitada"
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 a number of seconds"
 msgid "the complete reply did not arrive within %1 seconds"
-msgstr ""
+msgstr "la respuesta completa no llegó en %1 segundos"
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 and %2 network addresses"
 msgid "the request would go to %1, not to the television's address %2"
-msgstr ""
+msgstr "la solicitud iría a %1, no a la dirección del televisor, %2"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the reply was compressed in a form this computer did not request and cannot read"
-msgstr ""
+msgstr "la respuesta venía comprimida en un formato que este equipo no pidió y no puede leer"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the television referred this computer to another address"
-msgstr ""
+msgstr "el televisor remitió este equipo a otra dirección"
 
 msgctxt "@info after a colon: why this computer and a television could not talk; %1 an HTTP error number"
 msgid "the television reported error %1"
-msgstr ""
+msgstr "el televisor informó del error %1"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the reply was not in the expected format"
-msgstr ""
+msgstr "la respuesta no tenía el formato esperado"
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the reply did not contain the requested information"
-msgstr ""
+msgstr "la respuesta no contenía la información solicitada"
 
 msgctxt "@info whole sentences after 'This computer cannot search for televisions.'"
 msgid "Install system updates, log out and log in again, then try again. If the problem continues, report it to Sparky Stereo OS."
-msgstr ""
+msgstr "Instala las actualizaciones del sistema, cierra la sesión, vuelve a iniciar sesión e inténtalo de nuevo. Si el problema continúa, comunícalo a Sparky Stereo OS."
 
 msgctxt "@info a whole sentence after 'This computer cannot search for televisions.'"
 msgid "The television discovery service could not start."
-msgstr ""
+msgstr "No se pudo iniciar el servicio de detección de televisores."
 
 msgctxt "@info after a colon: why this computer and a television could not talk"
 msgid "the television is no longer listed on the network"
-msgstr ""
+msgstr "el televisor ya no aparece en la red"
 
 msgctxt "@info a Cast device's model and what the model name tells; %1 model, %2 generation"
 msgid "%1 — %2"
@@ -869,48 +869,48 @@ msgstr "El procesador (%1)"
 
 msgctxt "@item the table's choice, when it gives nothing"
 msgid "Automatic"
-msgstr ""
+msgstr "Automático"
 
 msgctxt "@label what kind of device it is"
 msgid "Kind:"
-msgstr ""
+msgstr "Tipo:"
 
 msgctxt "@action:button start a Throw to this device; %1 its name"
 msgid "Throw to %1"
-msgstr ""
+msgstr "Throw a %1"
 
 msgctxt "@action:button end the running Throw; %1 the device's name"
 msgid "Stop Throwing to %1"
-msgstr ""
+msgstr "Detener el Throw a %1"
 
 msgctxt "@info:status the person paused the Throw on the television"
 msgid "Paused on the television."
-msgstr ""
+msgstr "En pausa en el televisor."
 
 msgctxt "@info %1 the mode, %2 the codec"
 msgid "%1, %2"
-msgstr ""
+msgstr "%1, %2"
 
 msgctxt "@action:button a television takes H.264 only: clear the codec kept for it"
 msgid "Use H.264"
-msgstr ""
+msgstr "Usar H.264"
 
 msgctxt "@info a television's kind, then its maker and model; %1 the kind, %2 maker and model"
 msgid "%1 — %2"
-msgstr ""
+msgstr "%1 — %2"
 
 msgctxt "@action:button open the network screen settings"
 msgid "Display Settings…"
-msgstr ""
+msgstr "Configuración de la pantalla…"
 
 msgctxt "@action:button open this device's page; %1 its name"
 msgid "Details of %1"
-msgstr ""
+msgstr "Detalles de %1"
 
 msgctxt "@info no Cast device or television announced itself"
 msgid "No Cast device or television found on this network."
-msgstr ""
+msgstr "No se encontró ningún dispositivo Cast ni televisor en esta red."
 
 msgctxt "@info where devices come from"
 msgid "A Chromecast, a Google TV, a TV with Google Cast built in or a television that plays from the network (DLNA) appears here by itself when it is switched on and on the same network as this computer."
-msgstr ""
+msgstr "Un Chromecast, un Google TV, un televisor con Google Cast integrado o un televisor que reproduce desde la red (DLNA) aparece aquí solo cuando está encendido y en la misma red que este equipo."
