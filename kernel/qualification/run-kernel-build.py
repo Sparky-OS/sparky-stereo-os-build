@@ -12,7 +12,9 @@ a hard disk or a network mount is refused), so two flavours can use two disks; t
 --floor-gb free (default the house floor of its disk: 1 GiB on the root file system, 2 GiB on another).
 The Lean Code link gate (lean.debhelper, ORDER 198) runs inside the package build: it resolves the packages' runtime
 dependencies from the public archives of --archive-config (default sparky-os/lean/archive.example.json, Debian forky main)
-and starts their programs in bubblewrap, so the container has bubblewrap and unconfined seccomp, AppArmor and system paths.
+and starts their programs in bubblewrap. Root's container has bubblewrap installed and keeps Docker's default rights; the package
+build runs in the build user's own container, the only one with open system paths (sparky-os/repo/run-build-container.sh; skill
+edition-packaging, the-build-launcher-and-the-host.md).
 The gate keeps the same house floors: its scratch's disk the floor above, the root file system (the host's, inside the
 container) 1 GiB.
 --container names the container (default sparky-lc-kernel-FLAVOUR; two runs of one flavour need two names), --cpus sets its

@@ -34,7 +34,8 @@ if [ -z "${SPARKY_LC_ARCHIVE_DIR:-}" ]; then
 	cp "$SPARKY_REPO_DIR/sparky-stereo-repo.asc" "$SPARKY_LC_ARCHIVE_DIR/"
 fi
 sparky_provenance_init sparky-lc-migration:20261020
-# the gate's bubblewrap needs the container unconfined, as every recipe with the gate inside its build (plasma-keyboard)
+# the gate's bubblewrap needs open system paths, which only the build user's own container has (repo/build-provenance.sh; skill
+# edition-packaging, the-build-launcher-and-the-host.md)
 sparky_build_user_init
 sparky_build_serve docker run --ulimit core=1 "${SPARKY_PROV_ARGS[@]}" --rm --cpus 4 --platform linux/amd64 -e UNION_CONTROL="${UNION_CONTROL:-}" -v "$WORK":/work -v "$CLONE":/fork:ro \
 	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro \
