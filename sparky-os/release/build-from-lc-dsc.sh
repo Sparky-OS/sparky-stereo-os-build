@@ -22,7 +22,7 @@
 # SPARKY_DEB_BUILD_OPTIONS (optional): more words for DEB_BUILD_OPTIONS after parallel=4 (nocheck for a source whose own
 # test suite the recipe runs elsewhere); SPARKY_DEB_BUILD_PROFILES (optional): DEB_BUILD_PROFILES (noudeb for a source
 # whose installer package cannot share a link-gate root with its own library). Both are the recipe's to name and to say why.
-# Last update 2026/12/07
+# Last update 2026/12/23
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the https-only apt helper must be a file: Docker makes a missing bind source an empty directory, and sh given a
@@ -49,7 +49,9 @@ tar -xJOf "${DSC%.dsc}.debian.tar.xz" debian/changelog > "$tmp/changelog"
 SOURCE_DATE_EPOCH=$(python3 "$HERE/../repo/reproducible.py" changelog "$tmp/changelog")
 export SOURCE_DATE_EPOCH SPARKY_SOURCE_DATE_BASIS="the newest changelog entry of $(basename "$DSC")"
 sparky_provenance_init "$IMG" "$HERE"
-docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lc-dsc-$(basename "$DSC" .dsc | tr -c 'A-Za-z0-9_.-' -)-$ARCH" --platform "linux/$ARCH" --cpus "${CPUS:-4}" --memory 8g \
+# container=docker: procps then leaves the kernel settings alone when it is installed; with systempaths=unconfined its
+# trigger wrote the container's settings over the host's, kernel.core_pattern among them (row 1323)
+docker run -e container=docker --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}lc-dsc-$(basename "$DSC" .dsc | tr -c 'A-Za-z0-9_.-' -)-$ARCH" --platform "linux/$ARCH" --cpus "${CPUS:-4}" --memory 8g \
 	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$ARCHIVE":/archive:ro \
 	"${PREV_MOUNT[@]}" "${PREV_ENV[@]}" \

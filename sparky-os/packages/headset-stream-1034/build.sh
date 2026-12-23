@@ -54,7 +54,8 @@ PSIBS=$(realpath -e "$8")
 : "${SPARKY_BUILD_IMAGE:?an owned build image}" "${BUILD_NAME_PREFIX:?an owned container prefix}"
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 sparky_provenance_init "$SPARKY_BUILD_IMAGE"
-docker run --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-$SOURCE" --cpus 4 --platform linux/amd64 \
+# container=docker: procps then leaves the kernel settings alone when it is installed (release/build-from-lc-dsc.sh says why)
+docker run -e container=docker --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-$SOURCE" --cpus 4 --platform linux/amd64 \
     --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_MIN_FREE_GIB=1 -e DPKG_DEB_THREADS_MAX=4 -e SOURCE="$SOURCE" -e VERSION="$version" \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
