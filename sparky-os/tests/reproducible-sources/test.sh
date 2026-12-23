@@ -81,7 +81,7 @@ if run_three "$OS"; then
 	d=$(sed -n 's/^ -- [^>]*>  //p' "$T/out-a/fixture_1.0-2+lc1.changelog" | head -2 | tr '\n' '|')
 	[ "$d" = "$(python3 "$OS/repo/reproducible.py" rfc2822 $STAMP)|$(python3 "$OS/repo/reproducible.py" rfc2822 $STAMP)|" ] && ok "both new changelog entries carry the recipe date" || bad "entry dates: $d"
 	tar -tf "$T/out-a/fixture_1.0-2+lc1.debian.tar.xz" | grep -qx data.bin && ok "the include-binaries file travels in the Debian tarball (and is covered)" || bad "data.bin is not in the Debian tarball"
-	tar -tvf "$T/out-a/fixture_1.0-2+lc1.debian.tar.xz" --full-time | awk '{print $4" "$5}' | sort -u > "$T/times"
+	TZ=UTC tar -tvf "$T/out-a/fixture_1.0-2+lc1.debian.tar.xz" --full-time | awk '{print $4" "$5}' | sort -u > "$T/times"
 	[ "$(wc -l < "$T/times")" -eq 1 ] && grep -q '^2026-11-06 14:17:11' "$T/times" && ok "every tar member has the recipe time" || bad "tar times: $(cat "$T/times" | head -3)"
 	tar -tvf "$T/out-a/fixture_1.0-2+lc1.debian.tar.xz" | awk '{print $1}' | grep -qvE '^d.........$|^-rw-r--r--$|^-rwxr-xr-x$' && bad "unexpected modes in the tar" || ok "modes are 0644, 0755 or directories"
 else
