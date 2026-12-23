@@ -23,8 +23,8 @@ previous=$(cd "${4:?previous link gate control directory}" && pwd)
 sparky_provenance_init "$IMAGE" "$here"
 container=${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}workspace-later-desktops
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+sparky_build_user_init
 docker create --pull=never --ulimit core=1 --name "$container" --cpus 4 --platform linux/amd64 \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     --add-host repo.sparkyos.org:127.0.0.1 \
     "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
     -e LATER_VERSION -e LATER_PREDECESSOR -e LATER_PREDECESSOR_SHA256 \
@@ -36,4 +36,4 @@ docker create --pull=never --ulimit core=1 --name "$container" --cpus 4 --platfo
     >"$work/container.id"
 # a partner lane's record of its containers, when CONTAINER_IDS names one
 [ -z "${CONTAINER_IDS:-}" ] || cat "$work/container.id" >>"$CONTAINER_IDS"
-docker start -a "$container"
+sparky_build_serve docker start -a "$container"

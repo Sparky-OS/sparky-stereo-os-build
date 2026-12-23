@@ -66,7 +66,7 @@ fi
 # the gate isolates each case with bubblewrap, which needs the container's /proc unmasked (as release/build-dh-lean.sh)
 docker run --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}ollama-build" --pull=never --platform linux/amd64 --cpus "${CPUS:-4}" \
 	--ulimit core=1 --user "$(id -u):$(id -g)" -e HOME=/tmp "${SPARKY_PROV_ARGS[@]}" "${SIBLING_ARGS[@]}" \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+	"${SPARKY_OPEN_ARGS[@]}" \
 	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch --mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" \
 	--mount "type=bind,src=$WORK,dst=/work" --mount "type=bind,src=$TREE/sparky-os,dst=/toolkit,readonly" \
 	--mount "type=bind,src=$WORK/recipe,dst=/recipe,readonly" "$IMAGE" bash -c '

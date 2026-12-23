@@ -68,5 +68,5 @@ mkdir -p /work/link-scratch
 chown -R builder:builder /work
 python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" /work/source
 cd /work/source
-runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR="$SRC" SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch dpkg-buildpackage -us -uc -j4 > /work/build.log 2>&1
+bash /run/as-build-user.sh builder env SPARKY_LC_PREVIOUS_DIR="$SRC" SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch dpkg-buildpackage -us -uc -j4 > /work/build.log 2>&1
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_*.deb

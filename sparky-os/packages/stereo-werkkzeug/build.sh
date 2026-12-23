@@ -12,8 +12,8 @@
 # Settings: SPARKY_SCRATCH (work folder), SPARKY_LC_ARCHIVE_DIR (the link gate's folder), REPO (the edition's tree,
 # /var/tmp/sparky-repo-current), IMAGE (the build container, sparky-lc-migration:20261020), DEBIAN_SOURCES (a folder with
 # the eight Debian sources; without it make-orig.sh fetches them from snapshot.debian.org), SPARKY_BUILD_IN_GUEST=1 to
-# build in a QEMU guest (tools/recipe-in-guest/dh-lean-in-guest.sh, with its own settings) instead of a container whose
-# seccomp, AppArmor and system paths are unconfined.
+# build in a QEMU guest (tools/recipe-in-guest/dh-lean-in-guest.sh, with its own settings) instead of two containers, of which
+# the build user's has open system paths (skill edition-packaging, the-build-launcher-and-the-host.md).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(realpath -m "${1:?empty output folder}")

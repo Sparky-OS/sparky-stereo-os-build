@@ -71,6 +71,6 @@ if [ -n "${SIBLINGS:-}" ]; then
 	sib=(SPARKY_LC_SIBLINGS_FILE=/work/siblings.txt)
 fi
 # the bridge's test talks to stand-ins of KWin and Fcitx 5 on a session bus of its own
-runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" "${sib[@]}" dbus-run-session -- dpkg-buildpackage -us -uc -j4
+bash /run/as-build-user.sh builder env SPARKY_LC_PREVIOUS_DIR=/prev SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" "${sib[@]}" dbus-run-session -- dpkg-buildpackage -us -uc -j4
 cd /work/lc
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/lc/*+lc1_*.deb

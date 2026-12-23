@@ -89,7 +89,14 @@ class Provenance(unittest.TestCase):
                           manifest='# our patches\ndebian/patches/s1-0001-ours.patch\n')
         self.run_prov(root, src)
         text = cf.read_text()
-        self.assertTrue(text.startswith(original.rstrip('\n')), 'the file as it was comes first, unchanged')
+        # every paragraph of the file as it was is still there, unchanged and in its order; ours stands right after the
+        # last Files paragraph and before the stand-alone License paragraph (row 1316: lintian asks that those come last)
+        before, after = re.split(r'\n{2,}', original.strip('\n')), re.split(r'\n{2,}', text.strip('\n'))
+        self.assertEqual([b for b in after if b in before], before, 'the file as it was, unchanged and in its order')
+        added = [i for i, b in enumerate(after) if b not in before]
+        self.assertTrue(added, 'our paragraph was added')
+        self.assertEqual(after.index(DEBIAN.rstrip('\n')) + 1, added[0], 'ours comes right after the last Files paragraph')
+        self.assertLess(added[-1], after.index(LICENCE.rstrip('\n')), 'the stand-alone License paragraph stays last')
         for path in ('debian/changelog', 'debian/control', 'debian/patches/0001-debian.patch'):
             self.assertIn('Debian Qt/KDE Maintainers', holder(text, path), path)
             self.assertNotIn(CREDIT, holder(text, path), path)

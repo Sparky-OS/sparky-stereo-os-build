@@ -21,8 +21,8 @@ echo "491b0ceeb009e979f8c09517cc264185be53fef39e1c8f7095d9c67d16a4bf72  $ORIG/sp
 mkdir -p "$WORK"; [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 export SPARKY_SOURCE_DATE_BASIS="the newest recipe commit for speed-dreams"
 sparky_provenance_init "$IMAGE" "$HERE"
-docker run --rm --name "${SPARKY_CONTAINER_PREFIX:-sd706}-speed-dreams-build" --platform linux/amd64 --cpus 4 --ulimit core=1 \
- --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --rm --name "${SPARKY_CONTAINER_PREFIX:-sd706}-speed-dreams-build" --platform linux/amd64 --cpus 4 --ulimit core=1 \
  "${SPARKY_PROV_ARGS[@]}" -e UPSTREAM="$UPSTREAM" -e OWNER="$(id -u):$(id -g)" \
  --mount "type=bind,src=$OS/..,dst=/recipe,readonly" --mount "type=bind,src=$WORK,dst=/work" \
  --mount "type=bind,src=$ORIG,dst=/orig,readonly" --mount "type=bind,src=$POOL,dst=/repo,readonly" \
@@ -67,7 +67,7 @@ apt-get -y --no-install-recommends build-dep "$PWD"
 mkdir -p /work/link-scratch
 : > /work/siblings.list
 chown -R builder:builder /work
-runuser -u builder -- env PYTHONPATH=/recipe/sparky-os DEB_BUILD_OPTIONS="parallel=4 nocheck" \
+bash /run/as-build-user.sh builder env PYTHONPATH=/recipe/sparky-os DEB_BUILD_OPTIONS="parallel=4 nocheck" \
   SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch SPARKY_LC_SIBLINGS_FILE=/work/siblings.list \
   dpkg-buildpackage -us -uc -sa -j4
 cd /work

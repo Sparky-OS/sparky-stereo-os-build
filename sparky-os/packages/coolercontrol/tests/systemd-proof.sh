@@ -1,7 +1,7 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/11/18
 # Copyright 2026 under the GNU GPL3 License
-# Proof under systemd, as root inside a systemd container (docker run -d --cgroupns=private --security-opt writable-cgroups=true --security-opt seccomp=unconfined
+# Proof under systemd, as root inside a systemd container (docker run -d -e container=docker --cgroupns=private --security-opt writable-cgroups=true --security-opt seccomp=unconfined
 # --security-opt apparmor=unconfined --cap-add SYS_ADMIN --tmpfs /run --tmpfs /tmp -v BUILD_OUT:/deb:ro -v FIXTURES:/fix:ro -v TESTS:/t:ro IMAGE /lib/systemd/systemd; no
 # --privileged; the container's /sys stays read only). THE FANS OF THIS STATION ARE REAL: before anything is installed or started the recorded machine
 # (tests/fixtures/hwmon-station.tar.xz, plain files) is mounted over /sys/class/hwmon and the mount is VERIFIED (a marker file that sysfs does not have, the

@@ -239,6 +239,24 @@ def providers(controls):
     return result
 
 
+def offered_versions(entries, name):
+    """The versions at which these index entries meet a versioned relation on name.
+
+    A package of that name offers its own version. Debian Policy 7.5: "A Provides field may contain version numbers", and
+    "Such a version number will be considered when considering a dependency on or conflict with the virtual package name";
+    a Provides entry with no version meets no versioned relation.
+    """
+    versions = set()
+    for entry in entries:
+        if entry['identity'][0] == name:
+            versions.add(entry['identity'][1])
+        for provided in entry['Provides'].split(','):
+            match = re.fullmatch(re.escape(name) + r'(?::[a-z0-9-]+)?\s*\(\s*=\s*([^\s()]+)\s*\)', provided.strip())
+            if match:
+                versions.add(match.group(1))
+    return versions
+
+
 def archive_providers(context, rows):
     controls = []
     for row in rows:
@@ -331,7 +349,8 @@ class PreviousView:
         `libspa-0.2-bluetooth (= 1.6.9-2)`, row 933) stops solving when that archive moves, and its successor in
         the candidate set is the repair. The owner's name is then a candidate's while the cause is outside the
         candidate set. Every relation of the terminal must be such a pin, or none counts; the dated solve that
-        follows still has to succeed.
+        follows still has to succeed. The name may be a versioned virtual one: marble-maps pins
+        `qt6-webengine-private-abi (= 6.11.2)`, which Debian's Qt WebEngine provides at 6.140.0 now (row 1323).
         """
         terminal = failure_terminal(text)
         named = set(re.findall(r'(?:PreDepends|Pre-Depends|Depends):?\s+([a-z0-9][a-z0-9+.-]*)', terminal))
@@ -344,8 +363,8 @@ class PreviousView:
         for name, operator, version in sorted(pins):
             if name in self.candidate_providers or name in previous_providers:
                 return []
-            now = sorted({p['identity'][1] for p in self.current_providers.get(name, []) if p['identity'][0] == name})
-            then = sorted({p['identity'][1] for p in self.dated_providers.get(name, []) if p['identity'][0] == name})
+            now = sorted(offered_versions(self.current_providers.get(name, []), name))
+            then = sorted(offered_versions(self.dated_providers.get(name, []), name))
             if (any(archive.version_matches(v, operator, version) for v in now)
                     or not any(archive.version_matches(v, operator, version) for v in then)):
                 return []

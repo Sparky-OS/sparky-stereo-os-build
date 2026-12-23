@@ -37,6 +37,9 @@ inr() { chroot $R "$@"; }
 apt_in() { chroot $R apt-get -y -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@"; }
 mounts() {
 	mountpoint -q $R/proc || mount -t proc proc $R/proc
+	# the kernel is the build host's: no package's script in the chroot writes its settings (row 1358). procps's own is stopped by
+	# ischroot; this stops every other one. No step of these scripts writes there
+	mountpoint -q $R/proc/sys || { mount --bind $R/proc/sys $R/proc/sys && mount -o remount,bind,ro $R/proc/sys; }
 	mountpoint -q $R/sys || mount -t sysfs sys $R/sys
 	mountpoint -q $R/dev || { mount --rbind /dev $R/dev; mount --make-rslave $R/dev; }
 	mkdir -p $R/repo $R/stage $R/var/cache/apt/archives $R/home/sparkybackup-sys $R/home/sparkybackup-out

@@ -40,8 +40,8 @@ sparky_provenance_init "$image" "$here/../$name"
 [ "${SPARKY_BUILD_DIRTY:-0}" = 0 ] # init also records dirty state in SPARKY_PROV_ARGS
 [ -z "$(git -C "$toolkit/.." status --porcelain -- sparky-os)" ] || { echo 'Commit recipes first' >&2; exit 2; }
 container="${SPARKY_CONTAINER_PREFIX:-lc73}-build-$name"
+sparky_build_user_init
 docker run --detach --name "$container" --pull=never --platform linux/amd64 --cpus 4 --ulimit core=1 --network none \
- --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
  "${SPARKY_PROV_ARGS[@]}" \
  --mount type=bind,source="$out",target=/work \
  --mount type=bind,source="$toolkit",target=/toolkit,readonly \
@@ -80,7 +80,7 @@ python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" /work/lean-sour
 cd /work/lean-source
 runuser -u builder -- dpkg-checkbuilddeps
 cat /proc/loadavg > /work/load-before.txt
-runuser -u builder -- dpkg-buildpackage -us -uc -j4
+bash /run/as-build-user.sh builder dpkg-buildpackage -us -uc -j4
 cat /proc/loadavg > /work/load-after.txt
 cd /work
 PYTHONPATH=/toolkit python3 -m lean.release check-debs ./*+lc1_*.deb
@@ -89,6 +89,6 @@ chown -R "$OWNER" /work
 ' > "$out/container-id.txt"
 docker inspect -f '{{.Id}}' "$container" >> "${LANE_CONTAINER_IDS:-$out/.container-ids}"
 # Preserve a failed container for diagnosis; the caller records and removes it.
-docker logs --follow "$container" > "$out/build.log" 2>&1
+sparky_build_serve docker logs --follow "$container" > "$out/build.log" 2>&1
 docker wait "$container" > "$out/exit.txt"
-test "$(docker inspect -f '{{.State.ExitCode}}' "$container")" = 0
+test "$(docker wait "$container")" = 0

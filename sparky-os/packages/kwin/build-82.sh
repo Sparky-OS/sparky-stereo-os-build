@@ -27,7 +27,7 @@ export SPARKY_PROVENANCE_REQUIRED=1
 sparky_provenance_init "$SPARKY_BUILD_IMAGE" "$here"
 docker run --pull=never --ulimit core=1 --network none --platform linux/amd64 --cpus 4 \
     --name "${BUILD_NAME_PREFIX}-kwin" --user 1000:1000 --init \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+    "${SPARKY_OPEN_ARGS[@]}" \
     "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_MIN_FREE_GIB=1 -e DPKG_DEB_THREADS_MAX=4 \
     -e SPARKY_KWIN_RESUME="${SPARKY_PKG_RESUME:-0}" \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \

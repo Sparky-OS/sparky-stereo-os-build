@@ -20,6 +20,7 @@
 # KRdp NEXT=27 (the line per encoder): BASE_DIR holds row 1034's staged krdp_6.7.4-1+stereo3d26 (stage folder krdp26), which round r1208a did not take.
 # KRdp NEXT=31 (row 1301, the computer's controller works the phone's menu): BASE_DIR holds row 1299's staged krdp_6.7.4-1+stereo3d30 (/var/lib/sparky-lanes/flat-redmi-1299/stage).
 # KRdp NEXT=32 (row 1301, continuation 1: the person's switch, times, copies, the seat, the problems record): BASE_DIR holds the same staged krdp_6.7.4-1+stereo3d30; +31 is not its base.
+# KRdp NEXT=36 (row 1323, six texts in nine languages): BASE_DIR holds row 1301's staged krdp_6.7.4-1+stereo3d35 (/var/lib/sparky-lanes/menu-keys-1301/stage).
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 toolkit=$(cd -- "$here/../.." && pwd)
@@ -653,6 +654,19 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
             'Menu keys by Daniel Campos Ramos on KRdp by Arjen Hiemstra, Aleix Pol Gonzalez and KDE contributors; the controller table is SDL'"'"'s (Sam Lantinga and SDL contributors), through sdl2-compat.'
         )
         ;;
+    krdp:36)
+        dsc="$base/krdp_6.7.4-1+stereo3d35.dsc"
+        sha=b9f3ad41d232e4724441bdf4d114df28ed843c65395c1192bbd9259eba1872d6
+        version=6.7.4-1+stereo3d36
+        series=(r1323-0001-po-six-texts-of-the-headset-in-nine-languages.patch)
+        ours=("${series[@]}")
+        control=()
+        # LOCAL17 and LOCAL18, in English in the base's nine other languages, get their translations; debian/rules is unchanged
+        catalogue_set_dir=catch-capability-lang-set-36
+        items=(
+            'The six texts that +stereo3d35 had in English only are in German, Spanish, French, Japanese, Korean, Polish, Brazilian Portuguese and both Chinese: the settings page'"'"'s group "Headset", its switch "Work the headset'"'"'s menu from this computer'"'"'s controller" and the switch'"'"'s explanation, the journal line of a secure headset connection that ended before it was set up, and the two texts of a controller that could not work the headset'"'"'s menu (LOCAL17 and LOCAL18). No code changed (row 1323).'
+        )
+        ;;
     *) exit 2 ;;
 esac
 printf '%s  %s\n' "$sha" "$dsc" | sha256sum --strict --check
@@ -701,6 +715,24 @@ if text.count(before) != 1:
     sys.exit(f'debian/rules has not exactly one catalogue line ending in {before!r}')
 open(path, 'w').write(text.replace(before, after))
 PY
+fi
+if [[ -n ${catalogue_set_dir:-} ]]; then
+    # each LOCALn= line of the folder's files takes the place of the base's line of that name, which must be there once
+    mkdir -p "$overlay/catch-capability-lang"
+    for lang in "$here/$SOURCE/$catalogue_set_dir"/*; do
+        python3 - "$work/base/debian/catch-capability-lang/${lang##*/}" "$lang" "$overlay/catch-capability-lang/${lang##*/}" <<'PY'
+import sys
+base, new, out = sys.argv[1:]
+lines = open(base, encoding='utf-8').read().splitlines(keepends=True)
+for line in open(new, encoding='utf-8'):
+    key = line.partition('=')[0] + '='
+    at = [i for i, old in enumerate(lines) if old.startswith(key)]
+    if len(at) != 1 or not key.startswith('LOCAL') or not line.endswith('\n'):
+        sys.exit(f'{base}: {key} is there {len(at)} times')
+    lines[at[0]] = line
+open(out, 'w', encoding='utf-8').write(''.join(lines))
+PY
+    done
 fi
 for entry in "${symbols[@]+"${symbols[@]}"}"; do
     package=${entry%%|*} line=${entry#*|}

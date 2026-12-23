@@ -27,7 +27,7 @@ REPO=/var/tmp/sparky-repo-current SPARKY_SCRATCH=/scratch SPARKY_LC_ARCHIVE_DIR=
 ```
 
 Without `DEBIAN_SOURCES` the eight sources are fetched from snapshot.debian.org (20261112T120000Z).
-The Lean Code gate's bubblewrap needs a container with seccomp, AppArmor and the system paths unconfined; where those may not be relaxed, `SPARKY_BUILD_IN_GUEST=1` builds in a QEMU guest instead (`tools/recipe-in-guest/dh-lean-in-guest.sh`, with `SCRATCH` holding a guest made by `buildguest-build.sh`, `TOOLS_IMAGE`, `SPARKY_BUILD_IMAGE`, `PREFIX`).
+The Lean Code gate's bubblewrap needs open system paths, which the launcher gives to the build user's own container and never to root's ([the build launcher and the host](https://github.com/Sparky-OS/sparky-stereo-os/blob/main/skills/edition-packaging/references/the-build-launcher-and-the-host.md)); where no container may have them, `SPARKY_BUILD_IN_GUEST=1` builds in a QEMU guest instead (`tools/recipe-in-guest/dh-lean-in-guest.sh`, with `SCRATCH` holding a guest made by `buildguest-build.sh`, `TOOLS_IMAGE`, `SPARKY_BUILD_IMAGE`, `PREFIX`).
 `SPARKY_LC_ARCHIVE_DIR` holds `sources.json`: Debian testing, deb-multimedia forky and the edition's tree as `file:/repo`, with the keyrings the build container installs.
 
 The build runs the editor's catalogue checks, the C interface's tests, the packed graphs of earlier builds (`tests/stg-generations/check.sh`), `appstreamcli validate` and `desktop-file-validate`.

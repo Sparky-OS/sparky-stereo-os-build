@@ -1,4 +1,15 @@
 -------------------------------------------------------------------------------
+  Version 20261222.1323.1~sparky9~0 (2026-12-22)
+-------------------------------------------------------------------------------
+  * The pins over the round after r1215a (queue row 1323): the edition now
+    ships its own builds of Boot-Repair and its libraries (boot-repair,
+    boot-info, boot-sav, boot-sav-extra) and of Sparky Chrooter
+    (sparky-chrooter), queue row 890, so a build of these names or of their
+    companions in Debian or deb-multimedia is blocked, as for every package
+    the edition ships. Nothing leaves the list. Everything of
+    20261215.1258.1~sparky9~0 is carried unchanged.
+
+-------------------------------------------------------------------------------
   Version 20261215.1258.1~sparky9~0 (2026-12-15)
 -------------------------------------------------------------------------------
   * The pins over the round after r1214a (queue row 1258): the edition now

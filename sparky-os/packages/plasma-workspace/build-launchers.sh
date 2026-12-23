@@ -20,8 +20,8 @@ previous=$(cd "${4:?previous link gate control directory}" && pwd)
 sparky_provenance_init "$IMAGE" "$here"
 container=${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}workspace-launchers
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+sparky_build_user_init
 docker create --pull=never --ulimit core=1 --name "$container" --cpus 4 --platform linux/amd64 \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     --add-host repo.sparkyos.org:127.0.0.1 \
     "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
     -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$work":/work -v "$predecessor":/predecessor:ro \
@@ -30,4 +30,4 @@ docker create --pull=never --ulimit core=1 --name "$container" --cpus 4 --platfo
     -v "$here/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
     "$IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /toolkit/packages/plasma-workspace/build-job-launchers.sh >/work/job.log 2>&1' \
     >"$work/container.id"
-docker start -a "$container"
+sparky_build_serve docker start -a "$container"

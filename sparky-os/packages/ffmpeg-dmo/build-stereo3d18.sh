@@ -17,9 +17,9 @@ DSC=$(cd "$WORK/source" && ls ffmpeg-dmo_*+stereo3d18+lc1.dsc)
 mkdir -p "$WORK/ffmpeg-build"
 . "$HERE/../../repo/build-provenance.sh"
 sparky_provenance_init "$1" "$HERE/../../media/ffmpeg/stereo3d18"
-docker run --name "${SPARKY_CONTAINER_PREFIX:-ffmpeg}-ffmpeg18-package" --pull=never \
+sparky_build_user_init
+sparky_build_serve docker run --name "${SPARKY_CONTAINER_PREFIX:-ffmpeg}-ffmpeg18-package" --pull=never \
     --platform linux/amd64 --cpus 4 --ulimit core=1 \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     "${SPARKY_PROV_ARGS[@]}" -e DEB_BUILD_OPTIONS=parallel=4 -e FFMPEG_DSC="$DSC" \
     -e DEBFULLNAME='Daniel Ramos (Capitain Jack)' -e DEBEMAIL=Capitain_Jack@yahoo.com \
     -e SPARKY_LC_ARCHIVE_CONFIG=/recipe/archive-sources.json -e SPARKY_LC_SCRATCH=/work/link-ffmpeg \
@@ -34,5 +34,5 @@ apt-get -y --no-install-recommends install /work/x265-build/libx265-30219_*_amd6
 runuser -u builder -- dpkg-source -x "/work/source/$FFMPEG_DSC" /work/ffmpeg-build/tree
 apt-get -y --no-install-recommends build-dep /work/ffmpeg-build/tree
 cd /work/ffmpeg-build/tree
-runuser -u builder -- dpkg-buildpackage -b -us -uc -j4
+bash /run/as-build-user.sh builder dpkg-buildpackage -b -us -uc -j4
 python3 /recipe/check-built.py /work/ffmpeg-build/tree'
