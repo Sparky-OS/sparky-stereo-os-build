@@ -38,7 +38,13 @@ python3 -c 'import json, sys; sys.exit(json.load(open(sys.argv[1])) != {sys.argv
 	"$HERE/debian/sparky-lean-payload-sources.json" "/usr/src/nvidia-$UPV" ||
 	{ echo "debian/sparky-lean-payload-sources.json does not map /usr/src/nvidia-$UPV" >&2; exit 1; }
 WORK=$(mktemp -d "${SPARKY_SCRATCH:?}/$SRC.XXXXXX")
-trap 'docker run --pull=never --ulimit core=1 --rm -v "$WORK":/w debian:testing chown -R "$(id -u):$(id -g)" /w >/dev/null 2>&1; rm -rf "$WORK"' EXIT
+export IMAGE=${IMAGE:-sparky-lc-migration:20261020}      # build-dh-lean.sh's: it stops, before root writes anything here, when the image is not on this machine
+cleanup() {      # a build that was stopped can leave files of root in WORK: root in the build's own image gives them back first
+	rm -rf "$WORK" 2>/dev/null && return
+	docker run --pull=never --ulimit core=1 --rm --network none -v "$WORK":/w "$IMAGE" chown -R "$(id -u):$(id -g)" /w && rm -rf "$WORK" ||
+		echo "$WORK still holds files of root (Docker's reason is above): give them back with chown from a container, then remove the folder" >&2
+}
+trap cleanup EXIT
 # NVIDIA's key for its Debian 12 repository, armored next to this script, is NVIDIA's file byte for byte once dearmored
 # (RFC 9580 section 6: base64 between the header and the CRC line). gpgv checks the Release signature with it here; Debian 14's
 # APT (sqv) refuses this key, whose binding signature is SHA-1, so no package of this source names that repository.

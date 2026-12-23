@@ -31,11 +31,23 @@ common=(--ulimit core=1 --cpus 4 --memory 24g --platform linux/amd64 -e "SUITE_R
 	--mount "type=bind,src=$HERE/../..,dst=/toolkit,readonly" --mount "type=bind,src=$HERE,dst=/tools,readonly")
 
 guarded() {    # guarded NAME: wait for the container, sampling the disk every 5 s; kill it 1 GiB above the floor
-	local name=$1 free low ended
+	local name=$1 free low ended failed=0
 	low=$(df --output=avail -B1 "$disk" | tail -1)
 	docker wait "$name" >/dev/null &
 	ended=$!
-	while kill -0 "$ended" 2>/dev/null; do      # to the container's end: a question to Docker without an answer ends no guard
+	while :; do      # to the container's end, and no other: a docker wait that failed says nothing about it and is asked again
+		if ! kill -0 "$ended" 2>/dev/null; then
+			! wait "$ended" || break
+			failed=$((failed + 1))
+			if [ "$failed" -ge 12 ]; then
+				echo "disk guard: Docker did not tell the end of $name $failed times (its words are above), so its disk is not watched any more: stopping it, and the step counts as failed" >&2
+				docker kill "$name" >/dev/null
+				return 1
+			fi
+			echo "disk guard: docker wait $name failed (its words are above): asking again" >&2
+			docker wait "$name" >/dev/null &
+			ended=$!
+		fi
 		free=$(df --output=avail -B1 "$disk" | tail -1)
 		[ "$free" -ge "$low" ] || low=$free
 		echo "$low" >"$WORK/disk-lowest-free-bytes.$name"
