@@ -78,7 +78,7 @@ SIB=${SIBLINGS_DIR:-$RUN/no-siblings}; mkdir -p "$SIB"; SIB=$(cd "$SIB" && pwd)
 kvm_gid=$(stat -c %g /dev/kvm)
 name=${PREFIX}-catguest
 docker rm -f "$name" >/dev/null 2>&1 || true
-docker run -d --name "$name" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" --group-add "$kvm_gid" --device /dev/kvm \
+docker run --pull=never -d --name "$name" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" --group-add "$kvm_gid" --device /dev/kvm \
 	-v "$BG":/g:ro -v "$RUN":/r -v "$IN":/in:ro -v "$WORK":/out -v "$SRC":/src:ro -v "$PREV":/prev:ro \
 	-v "$T/sparky-os":/toolkit:ro -v "$HERE":/tools:ro -v "$(readlink -f "$SPARKY_LC_ARCHIVE_DIR")":/archive:ro \
 	-v "$(readlink -f "$SPARKY_PUBLISHED_TREE")":/repo:ro -v "$SIB":/siblings:ro \

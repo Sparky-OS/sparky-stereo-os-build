@@ -10,10 +10,10 @@ BUILD_IMAGE=${BUILD_IMAGE:?an image with g++ and qt6-base-dev}; RUN_IMAGE=${RUN_
 w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
 dpkg-deb -x "$deb" "$w/x"; mkdir -p "$w/bin"
 lib=$w/x/usr/lib/x86_64-linux-gnu
-docker run --rm --ulimit core=1 --cpus 2 --network none --user "$(id -u):$(id -g)" -v "$here":/src:ro -v "$lib":/lib-under-test:ro \
+docker run --pull=never --rm --ulimit core=1 --cpus 2 --network none --user "$(id -u):$(id -g)" -v "$here":/src:ro -v "$lib":/lib-under-test:ro \
 	-v "$w/bin":/out "$BUILD_IMAGE" sh -c 'g++ -std=c++20 -fPIC -O1 /src/probe.cpp $(pkg-config --cflags --libs Qt6Core) -L/lib-under-test -lplasmanm_editor -Wl,--allow-shlib-undefined -o /out/probe'
 for n in $(seq 1 "$runs"); do
-	docker run --rm --ulimit core=1 --cpus 1 --network none -v "$w/bin":/probe:ro -v "$here":/src:ro -v "$lib":/lib-under-test:ro "$RUN_IMAGE" \
+	docker run --pull=never --rm --ulimit core=1 --cpus 1 --network none -v "$w/bin":/probe:ro -v "$here":/src:ro -v "$lib":/lib-under-test:ro "$RUN_IMAGE" \
 		dbus-run-session -- bash /src/run.sh /lib-under-test 2>/dev/null >"$w/run$n.txt"
 	python3 -I "$here/judge.py" "$w/run$n.txt" | sed "s/^/run $n: /"
 done

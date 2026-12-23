@@ -19,10 +19,10 @@ mkdir -p "$R/films" "$R/files"
 echo "start $(date -u +%TZ) load $(cut -d' ' -f1-3 /proc/loadavg)"
 # the film, with VLC's own clip maker (build main sparky-os/upstream/vlc/vlc-stereo-packaging/tests/mkclips2.py)
 if [ ! -s "$R/films/x264-fsbs.mp4" ]; then
-	cid=$R/.cid-films; rm -f "$cid"
+	image=$PUB cid=$R/.cid-films; rm -f "$cid"
 	docker run --rm --cidfile "$cid" --name sc50i-a863-films --pull=never --ulimit core=1 --cpus 4 --network none --user 1000:1000 \
 		--mount "type=bind,src=$UP/vlc/vlc-stereo-packaging/tests,dst=/t,readonly" \
-		--mount "type=bind,src=$R/films,dst=/out" "$PUB" python3 -I /t/mkclips2.py /out > "$R/films/mkclips2.log" 2>&1
+		--mount "type=bind,src=$R/films,dst=/out" "$image" python3 -I /t/mkclips2.py /out > "$R/films/mkclips2.log" 2>&1
 	{ cat "$cid"; echo; } >> "$ROW863_CONTAINER_IDS"; rm -f "$cid"
 fi
 ls -la "$R/films" | grep mp4

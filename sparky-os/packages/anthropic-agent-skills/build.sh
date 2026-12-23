@@ -34,7 +34,7 @@ OUT=$(cd "$OUT" && pwd)
 sparky_provenance_init "$IMAGE"
 CA=(-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro)
 
-docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 --user "$(id -u):$(id -g)" -e HOME=/tmp \
+docker run --pull=never --ulimit core=1 --rm --cpus 4 --platform linux/amd64 --user "$(id -u):$(id -g)" -e HOME=/tmp \
 	-e URL="$URL" -e COMMIT="$COMMIT" -e TREE="$TREE" -e UPSTREAM="$UPSTREAM" -v "$OUT":/out -v "$HERE/debian/skills.tsv":/skills.tsv:ro \
 	"${CA[@]}" "$IMAGE" bash -c '
 set -euo pipefail

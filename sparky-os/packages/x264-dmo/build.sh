@@ -6,7 +6,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(realpath "$2")
 REPO=$(realpath "$3")
 . "$HERE/../../repo/build-provenance.sh"
-sparky_provenance_init "$1" "$HERE"
+image=$1
+sparky_provenance_init "$image" "$HERE"
 sparky_build_user_init
 sparky_build_serve docker run --name "${SPARKY_CONTAINER_PREFIX:-x264}-x264-package" --pull=never \
     --platform linux/amd64 --cpus 4 --ulimit core=1 \
@@ -18,4 +19,4 @@ sparky_build_serve docker run --name "${SPARKY_CONTAINER_PREFIX:-x264}-x264-pack
     --mount "type=bind,src=$HERE,dst=/recipe,readonly" \
     --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
     --mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
-    "$1" bash -c 'set -eu; sh /run/https-only-apt.sh; export DEBIAN_FRONTEND=noninteractive; apt-get -y --no-install-recommends build-dep /work/x264-build/x264-dmo-0.165.3222+gitb35605a; id builder >/dev/null 2>&1 || useradd --uid 1000 --no-create-home builder; cd /work/x264-build/x264-dmo-0.165.3222+gitb35605a; bash /run/as-build-user.sh builder dpkg-buildpackage -us -uc -sa -j4; cd ..; PYTHONPATH=$(pwd)/x264-dmo-0.165.3222+gitb35605a/debian/sparky-lean-toolkit python3 -m lean.release check-debs ./*.deb'
+    "$image" bash -c 'set -eu; sh /run/https-only-apt.sh; export DEBIAN_FRONTEND=noninteractive; apt-get -y --no-install-recommends build-dep /work/x264-build/x264-dmo-0.165.3222+gitb35605a; id builder >/dev/null 2>&1 || useradd --uid 1000 --no-create-home builder; cd /work/x264-build/x264-dmo-0.165.3222+gitb35605a; bash /run/as-build-user.sh builder dpkg-buildpackage -us -uc -sa -j4; cd ..; PYTHONPATH=$(pwd)/x264-dmo-0.165.3222+gitb35605a/debian/sparky-lean-toolkit python3 -m lean.release check-debs ./*.deb'

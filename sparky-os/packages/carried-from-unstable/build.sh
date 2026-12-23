@@ -19,6 +19,7 @@ ARCHIVE=$(cd "$5" && pwd)
  echo 'use a fresh work directory; existing source and build outputs are retained' >&2; exit 1;
 }
 . "$TOOLKIT/repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
 export SPARKY_PROVENANCE_REQUIRED=1
 sparky_provenance_init "$IMAGE" "$HERE"
 docker run --rm --name "${SPARKY_CONTAINER_PREFIX}build-$name" --platform linux/amd64 --cpus 4 --ulimit core=1 \

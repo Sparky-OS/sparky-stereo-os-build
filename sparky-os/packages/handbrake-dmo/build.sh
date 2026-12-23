@@ -6,7 +6,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(realpath "$2")
 REPO=$(realpath "$3")
 . "$HERE/../../repo/build-provenance.sh"
-sparky_provenance_init "$1" "$HERE"
+image=$1
+sparky_provenance_init "$image" "$HERE"
 sparky_build_user_init
 sparky_build_serve docker run --name "${SPARKY_CONTAINER_PREFIX:-handbrake}-handbrake-shared-package" --pull=never \
     --platform linux/amd64 --cpus 4 --ulimit core=1 \
@@ -18,4 +19,4 @@ sparky_build_serve docker run --name "${SPARKY_CONTAINER_PREFIX:-handbrake}-hand
     --mount "type=bind,src=$HERE,dst=/recipe,readonly" \
     --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
     --mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
-    "$1" bash /recipe/build-in-container.sh
+    "$image" bash /recipe/build-in-container.sh

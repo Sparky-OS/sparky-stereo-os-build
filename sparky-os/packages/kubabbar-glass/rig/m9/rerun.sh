@@ -25,7 +25,7 @@ LT=${LT:-/K3D/GitHub/sparky-stereo-os/skills/stereo-artwork/scripts/look-translu
 rows=()
 row() { rows+=("$1 $2"); }
 load() { echo "$(date -u +%FT%TZ) $1; load: $(cut -d' ' -f1-3 /proc/loadavg)" >> "$OUT/load.log"; }
-run() { docker run --rm --ulimit core=1 --network none --cpus 2 --user "$(id -u):$(id -g)" -e HOME=/tmp -e LANG=C.UTF-8 "$@"; }
+run() { docker run --pull=never --rm --ulimit core=1 --network none --cpus 2 --user "$(id -u):$(id -g)" -e HOME=/tmp -e LANG=C.UTF-8 "$@"; }
 
 load "start"
 # 1 the helper, green and red

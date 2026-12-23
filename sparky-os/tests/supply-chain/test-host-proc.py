@@ -12,6 +12,7 @@ spec.loader.exec_module(hostproc)
 THREE = '--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined'
 OPEN = '"${SPARKY_OPEN_ARGS[@]}"'
 ME = '--user "$(id -u):$(id -g)"'
+REFUSES = '. "$HERE/../../repo/build-provenance.sh"\nsparky_never_root\n'      # the launcher does not start as root
 
 
 class HostProc(unittest.TestCase):
@@ -22,7 +23,7 @@ class HostProc(unittest.TestCase):
         self.assertIn(kind, self.kinds(text, rel), text)
 
     def green(self, text, rel='sparky-os/packages/x/build.sh'):
-        self.assertEqual(self.kinds(text, rel), [], text)
+        self.assertEqual([kind for kind in self.kinds(text, rel) if kind != 'pull'], [], text)
 
     def test_the_form_of_main(self):
         self.red('open-paths', f'docker run --ulimit core=1 \\\n\t{THREE} \\\n\t"${{SPARKY_PROV_ARGS[@]}}" img bash -c true')
@@ -64,7 +65,7 @@ class HostProc(unittest.TestCase):
         self.green('A container that is never root takes `"${SPARKY_OPEN_ARGS[@]}"`.', 'sparky-os/packages/x/README.md')
 
     def test_the_open_array_is_an_ordinary_users(self):
-        self.green(f'docker run {ME} {OPEN} img bash -c true')
+        self.green(f'{REFUSES}docker run {ME} {OPEN} img bash -c true')
         self.green(f'docker run {OPEN} --user 1000:1000 img bash -c true')
         self.red('root', f'docker run {OPEN} img bash -c true')
         self.red('root', f'docker run --user 0:0 {OPEN} img bash -c true')
@@ -73,7 +74,7 @@ class HostProc(unittest.TestCase):
         self.red('root', f'docker run --user "$who" {OPEN} img bash -c true')          # cannot be read here
         self.red('root', f"docker run {OPEN} img bash -c 'runuser --user 1000 x'")     # a user inside is not the container's
         self.red('root', f'open=({OPEN})\ndocker run "${{open[@]}}" img bash -c true')
-        self.green(f'open=({OPEN} {ME})\ndocker run "${{open[@]}}" img bash -c true')
+        self.green(f'{REFUSES}open=({OPEN} {ME})\ndocker run "${{open[@]}}" img bash -c true')
         self.red('root', f'start {OPEN} img')
         self.red('root', 'SPARKY_OPEN_ARGS+=(--user 0)')
 
@@ -83,7 +84,7 @@ class HostProc(unittest.TestCase):
         self.red('capability', 'docker run --cap-add ALL img true')
         self.red('capability', 'more+=(--cap-add SYS_ADMIN)\ndocker run "${more[@]}" img true')
         self.red('capability', "c = ['docker', 'run', '--cap-add', 'SYS_ADMIN', image]", 'a/b.py')
-        self.green(f'docker run {ME} --cap-add SYS_ADMIN img true')
+        self.green(f'{REFUSES}docker run {ME} --cap-add SYS_ADMIN img true')
         self.green('docker run --cap-add SYS_NICE --cap-drop ALL img true')
 
     def test_the_hosts_own_proc(self):
@@ -155,8 +156,8 @@ class HostProc(unittest.TestCase):
         self.red('cannot-judge', 'docker run "${more[@]}" img true')
         self.red('cannot-judge', 'docker run --rm "$@"')
         self.red('cannot-judge', 'docker run $(options) img true')
-        self.red('cannot-judge', "o = 'system' + 'paths=unconfined'\nc = ['docker', 'run']\nc += ['--security-opt', o]", 'a/b.py')
-        self.red('cannot-judge', "o = 'system' + 'paths=unconfined'\nc = ['docker', 'run']\nc += ['--security-opt',\n      o]", 'a/b.py')
+        self.red('open-paths', "o = 'system' + 'paths=unconfined'\nc = ['docker', 'run']\nc += ['--security-opt', o]", 'a/b.py')
+        self.red('open-paths', "o = 'system' + 'paths=unconfined'\nc = ['docker', 'run']\nc += ['--security-opt',\n      o]", 'a/b.py')
         self.red('cannot-judge', "def go(more):\n    run(['docker', 'run', *more, 'img'])", 'a/b.py')
         self.red('cannot-judge', "def go(more):\n    run(['docker', 'run'] + more + ['img'])", 'a/b.py')
         self.green('more=(--rm --cpus 4)\ndocker run "${more[@]}" "$IMAGE" true')
@@ -185,6 +186,118 @@ class HostProc(unittest.TestCase):
         self.green('docker run --security-opt no-new-privileges --security-opt writable-cgroups=true img /lib/systemd/systemd')
         self.green('grep -q "^ReadOnlyPaths=" "$UNIT"')
         self.green(f'sparky_build_serve docker run --ulimit core=1 "${{SPARKY_PROV_ARGS[@]}}" img bash /tools/build-in-container.sh')
+
+    # the second reading of 2026-12-23 (row 1367): forms of the family that passed without a word, one planted red per form
+    def test_a_launch_that_may_ask_a_registry(self):
+        for form in ('docker run img true', 'docker run --pull missing img true', 'docker run --pull=always img true', 'docker create --name x img',
+                     'docker run --pull="${PULL:-missing}" img true', 'docker run img sh -c "echo --pull=never"', 'D=docker\n$D run img true'):
+            self.assertEqual(self.kinds(form), ['pull'], form)
+        self.red('pull', "run(['docker', 'run', '--rm', 'img'])", 'a/b.py')
+        self.red('pull', "c = ['docker', 'run', '--rm']\nc += ['img', '--pull=never']", 'a/b.py')
+        self.red('cannot-judge', 'docker run --pull="$1" img true')
+        for form in ('docker run --pull=never img true', 'docker run --pull never img true', 'docker run "${SPARKY_PROV_ARGS[@]}" img true',
+                     'p=(--pull=never)\ndocker run "${p[@]}" img true', 'docker run --pull="${PULL:-never}" img true', 'docker exec "$n" true'):
+            self.assertEqual(self.kinds(form), [], form)
+        self.assertEqual(self.kinds("run(['docker', 'run', '--pull=never', 'img'])", 'a/b.py'), [])
+        self.assertEqual(self.kinds("run(['docker', 'run', *provenance_args(IMAGE), IMAGE])", 'a/b.py'), [])
+        self.assertEqual(self.kinds("c = ['docker', 'run', '--rm']\nc += ['--pull=never', 'img']", 'a/b.py'), [])
+
+    def test_a_variable_is_not_the_image_because_of_its_name(self):
+        for word in ('"$BASE_OPTS"', '$IMAGE_OPTS', '"${IMAGE_ARGS[@]}"', '$BASE_FLAGS', '"$IMAGE_EXTRA"'):
+            self.red('cannot-judge', f'docker run {word} img true')
+        self.red('cannot-judge', 'docker run "$more" img true')
+        for word in ('"$IMAGE"', '"$BASE_IMAGE"', '"${IMAGE:?}"', '"$SPARKY_BUILD_IMAGE"', '$IMAGE_ID'):
+            self.green(f'docker run --rm {word} true')
+
+    def test_a_command_in_an_array_or_a_variable(self):
+        self.red('host-namespace', 'cmd=(docker run)\ncmd+=(--pid)\ncmd+=(host img)\n"${cmd[@]}"')
+        self.red('capability', 'cmd=(docker run)\nc=SYS_ADMIN\ncmd+=(--cap-add "$c" img)\n"${cmd[@]}"')
+        self.red('root', f'cmd=(docker run {OPEN} img)\n"${{cmd[@]}}"')
+        self.red('host-mount', 'r=/\ncmd=(sudo docker run -v "$r:/host" img)\nexec "${cmd[@]}"')
+        self.red('host-namespace', 'cmd=(docker)\nm=host\n"${cmd[@]}" run --pid "$m" img')
+        self.red('host-namespace', 'c="docker run"; m=host; c="$c --pid"; c="$c $m img"; eval "$c"')
+        self.red('host-mount', 'D=docker; r=/proc\n$D run -v $r:/host img true')
+        self.red('cannot-judge', 'cmd=(docker run)\ncmd+=("$@")\n"${cmd[@]}"')
+        self.green('cmd=(docker run --rm)\ncmd+=("$IMAGE" true)\n"${cmd[@]}"')
+
+    def test_python_builds_its_command(self):
+        self.red('cannot-judge', "def f(more):\n    cmd = ['docker', 'run']\n    cmd += more\n    run(cmd)", 'a/b.py')
+        self.red('cannot-judge', "def f(more):\n    cmd = ['docker', 'run']\n    cmd.extend(more)\n    run(cmd)", 'a/b.py')
+        self.red('cannot-judge', "def f(more):\n    cmd = ['docker', 'run']\n    cmd.append(more)\n    cmd.append('img')\n    run(cmd)", 'a/b.py')
+        self.red('host-namespace', "o = '--pid'\nrun(['docker', 'run', o, 'host', 'img'])", 'a/b.py')
+        self.red('capability', "o = '--cap-add'\ncap = 'SYS_ADMIN'\nrun(['docker', 'run', o, cap, 'img'])", 'a/b.py')
+        self.red('host-namespace', "cmd = ['docker', 'run']\ncmd.append('--pid=' + 'host')\nrun(cmd)", 'a/b.py')
+        self.red('open-paths', "run(['docker', 'run', '--privi' + 'leged', 'img'])", 'a/b.py')
+        self.red('cannot-judge', "import os\nmore = os.environ['X'].split()\nrun(['docker', 'run', *more, 'img'])", 'a/b.py')
+        self.red('host-mount', "s = '/proc'\nrun(['docker', 'run', '--mount', f'type=bind,src={s},dst=/h', 'img'])", 'a/b.py')
+        self.green("def f(image, name):\n    cmd = ['docker', 'run', '--name', name]\n    cmd += ['-v', f'{name}:/work', image, 'true']\n    run(cmd)", 'a/b.py')
+
+    def test_every_value_of_the_user(self):
+        self.red('root', f'who=0\n[ -z "$1" ] || who=1000\ndocker run {OPEN} --user "$who" img true')
+        self.red('root', f'who=1000\n[ -z "$1" ] || who=0\ndocker run {OPEN} --user "$who" img true')
+        self.red('root', f'docker run {OPEN} --user "${{WHO:-0}}" img true')
+        self.red('root', f'docker run {OPEN} --user 1000:0 img true')
+        self.red('root', f'docker run {OPEN} --user 1000 --group-add 0 img true')
+        self.red('root-exec', 'who=1000\n[ -z "$1" ] || who=root\ndocker exec -u "$who" "$name" true')
+        self.green(f'who=1000\n[ -z "$1" ] || who=1001:1001\ndocker run {OPEN} --user "$who" img true')
+
+    def test_the_starters_own_id_is_root_when_root_starts_it(self):
+        for line in (f'docker run {ME} {OPEN} img true', f'docker run --user "$(id -u)" {OPEN} img true', f'docker run {ME} --cap-add SYS_ADMIN img true',
+                     f'docker run {ME} {OPEN} img true\nsparky_never_root'):                 # a refusal after the launch is none
+            self.red('cannot-judge', line)
+        self.red('cannot-judge', f'# sparky_never_root\ndocker run {ME} {OPEN} img true')
+        for refusal in ('sparky_never_root', '[ "$(id -u)" != 0 ] || { echo "not as root" >&2; exit 1; }'):
+            self.green(f'{refusal}\ndocker run {ME} {OPEN} img true')
+
+    def test_dockers_own_options_before_the_command(self):
+        for own in ('-H unix:///x', '-H "$SOCKET"', '--context c', '--context "$CONTEXT"', '--host="$H" --log-level error', '--config $D', '$DOCKER_FLAGS'):
+            self.red('host-namespace', f'm=host\ndocker {own} run --pid "$m" img true')
+            self.red('capability', f'c=SYS_ADMIN\ndocker {own} run --cap-add $c img true')
+            self.red('host-mount', f'r=/proc\ndocker {own} run -v $r:/h img true')
+            self.red('cannot-judge', f'docker {own} run "$@"')
+            self.red('pull', f'docker {own} run img true')
+
+    def test_a_mount_source_in_any_spelling(self):
+        for source in ('//proc', '/.', '/srv/../proc', '/proc/', '/./sys', '/run', '/run/', '/var/run', '/var/lib/docker', '/var/lib/docker/volumes', '/var/lib', '/var',
+                       '/run/containerd/containerd.sock', '/run/podman/podman.sock', '//'):
+            self.red('host-mount', f'docker run -v {source}:/h img true')
+            self.red('host-mount', f'docker run --mount type=bind,src={source},dst=/h img true')
+            self.red('host-mount', f'docker run --mount "type=bind,source={source},dst=/h" img true')
+            self.red('host-mount', f"run(['docker', 'run', '-v', '{source}:/h', 'img'])", 'a/b.py')
+            self.red('host-mount', f'services:\n  a:\n    volumes:\n      - {source}:/h', 'a/compose.yaml')
+            self.red('host-mount', f'services:\n  a:\n    volumes:\n      - type: bind\n        source: {source}\n        target: /h', 'a/compose.yaml')
+        self.red('host-mount', 'docker run --mount type=volume,dst=/h,volume-opt=type=none,volume-opt=o=bind,volume-opt=device=/ img true')
+        self.red('host-mount', 'docker run --mount type=volume,dst=/h,volume-opt=type=none,volume-opt=o=bind,volume-opt=device=//proc img true')
+        self.red('host-mount', 'docker run --mount type=volume,dst=/h,volume-opt=type=proc,volume-opt=device=proc img true')
+        self.red('host-mount', 'docker volume create -o type=none -o o=bind -o device=/ hostroot')
+        self.red('host-mount', 'docker volume create --opt type=proc --opt device=proc p')
+        self.green('docker run -v /run/user/1000/pipewire-0:/s -v /srv/a/../b:/h -v /var/tmp/x:/x --mount type=volume,dst=/w,volume-opt=type=tmpfs,volume-opt=device=tmpfs img true')
+
+    def test_the_kernels_memory_and_every_device(self):
+        for device in ('/dev/mem', '/dev/kmem', '/dev/port', '/dev/sg0', '/dev', '/dev/'):
+            self.red('host-device', f'docker run --device {device} img true')
+            self.red('host-device', f'docker run --device={device}:/dev/x img true')
+        self.red('host-device', 'docker run --device-cgroup-rule "b *:* rwm" img true')
+        self.red('host-device', "run(['docker', 'run', '--device-cgroup-rule=c 1:1 rwm', 'img'])", 'a/b.py')
+        self.red('host-device', 'services:\n  a:\n    device_cgroup_rules:\n      - "c 1:1 rwm"', 'a/compose.yaml')
+        self.red('host-device', 'services:\n  a:\n    devices:\n      - /dev/sda:/dev/sda', 'a/compose.yaml')
+
+    def test_kernel_settings_by_option(self):
+        self.red('sysctl', 'docker run --sysctl kernel.core_pattern=x img true')
+        self.red('sysctl', 'docker run --sysctl=net.ipv4.ip_forward=1 img true')
+        self.red('sysctl', "run(['docker', 'run', '--sysctl', 'kernel.core_pattern=x', 'img'])", 'a/b.py')
+        self.red('sysctl', 'services:\n  a:\n    sysctls:\n      - kernel.core_pattern=x', 'a/compose.yaml')
+
+    def test_privileged_in_every_yaml_word(self):
+        for word in ('true', 'yes', 'on', 'True', 'YES', '"true"', 'y'):
+            self.red('open-paths', f'services:\n  a:\n    privileged: {word}', 'a/compose.yaml')
+        self.green('services:\n  a:\n    privileged: no', 'a/compose.yaml')
+
+    def test_nsenter(self):
+        self.red('host-namespace', 'docker run --rm --pull=never img true\nsudo nsenter -t 1 -a sysctl -w kernel.core_pattern=core')
+        self.red('host-namespace', 'nsenter -t "$(docker inspect -f {{.State.Pid}} c)" -m -p true')
+        self.red('host-namespace', "run(['nsenter', '-t', '1', '-m'])", 'a/b.py')
+        self.green('echo "no program enters another namespace"')
 
     def test_every_exception_has_a_reason(self):
         for reason in hostproc.EXCEPTIONS.values():

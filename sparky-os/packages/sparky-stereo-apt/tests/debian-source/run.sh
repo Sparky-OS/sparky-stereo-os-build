@@ -22,7 +22,7 @@ common=(--ulimit core=1 --cpus 2 --platform linux/amd64 --add-host repo.sparkyos
 gone() { docker inspect -f '{{.Id}}' "$1" >>"$CIDS" 2>/dev/null; docker rm "$1" >/dev/null 2>&1; }
 if ! docker image inspect "$OLD" >/dev/null 2>&1; then
 	echo "== making $OLD"
-	docker run --name "$PREFIX-prepare" "${common[@]}" -e OLD_VERSION="$OLD_VERSION" "$IMAGE" bash /t/prepare.sh >"$EVID/prepare.log" 2>&1
+	docker run --pull=never --name "$PREFIX-prepare" "${common[@]}" -e OLD_VERSION="$OLD_VERSION" "$IMAGE" bash /t/prepare.sh >"$EVID/prepare.log" 2>&1
 	rc=$?
 	[ $rc = 0 ] && docker commit -c 'CMD ["bash"]' "$PREFIX-prepare" "$OLD" >/dev/null
 	gone "$PREFIX-prepare"
@@ -30,10 +30,10 @@ if ! docker image inspect "$OLD" >/dev/null 2>&1; then
 fi
 ROWS=("$@")
 [ ${#ROWS[@]} -gt 0 ] || mapfile -t ROWS < <(sed -n 's/^\([a-z0-9-]*\))  *# ROW.*/\1/p' "$T/rows.sh")
-FAILS=0
+FAILS=0 old_image=$OLD
 for row in "${ROWS[@]}"; do
 	name=$PREFIX-$row
-	docker run --name "$name" "${common[@]}" -v "$NEW":/new:ro "$OLD" bash /t/rows.sh "$row" >"$EVID/$row.log" 2>&1
+	docker run --pull=never --name "$name" "${common[@]}" -v "$NEW":/new:ro "$old_image" bash /t/rows.sh "$row" >"$EVID/$row.log" 2>&1
 	rc=$?
 	gone "$name"
 	grep -E '^(PASS|FAIL) ' "$EVID/$row.log" | sed "s/^/$row: /"

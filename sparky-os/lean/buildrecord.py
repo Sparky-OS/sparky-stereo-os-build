@@ -165,7 +165,7 @@ def _init_state(environ):
     if not initialised and not optout:
         raise Incomplete('the build script did not call sparky_provenance_init, so no host fact reached this container '
                          '(none of ' + ', '.join(INIT_MARKS) + ' is set). Source sparky-os/repo/build-provenance.sh, call '
-                         '`sparky_provenance_init IMAGE` right before the docker run and add "${SPARKY_PROV_ARGS[@]}" to it. '
+                         '`sparky_provenance_init IMAGE` right before the launch (docker run) and add "${SPARKY_PROV_ARGS[@]}" to it. '
                          f'A recipe that cannot have provenance sets {OPTOUT}="<reason>" instead; the record carries the reason')
     return initialised, (optout.strip() if optout else None)
 

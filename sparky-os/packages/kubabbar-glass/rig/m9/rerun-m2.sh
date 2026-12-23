@@ -47,7 +47,7 @@ for c in "${CASES[@]}"; do
 	load "case $c start"
 	o=$OUT/$c
 	case $c in
-		gtk) mkdir -p "$o"; docker run --rm --name "$NAME_PREFIX-gtk-$$" --ulimit core=1 --network none --cpus 4 --user "$(id -u):$(id -g)" \
+		gtk) mkdir -p "$o"; docker run --pull=never --rm --name "$NAME_PREFIX-gtk-$$" --ulimit core=1 --network none --cpus 4 --user "$(id -u):$(id -g)" \
 			-e GTK2_GALLERY=/bin2/gallery-gtk2 --mount "type=bind,src=$M9,dst=/m9,readonly" \
 			--mount "type=bind,src=$BIN,dst=/bin2,readonly" --mount "type=bind,src=$o,dst=/out" "$IMG" bash /m9/gtk-proof.sh /out > "$OUT/gtk.log" 2>&1 ;;
 		menubar-2d) RUN_MOUNTS="$base_mounts" bash "$RC" "$IMG" "$o" "${common[@]}" LOOK=kubabbar-glass-9-menubar MODES=2d STEPS="panels:panels panelshot:panels-shot glass" ;;

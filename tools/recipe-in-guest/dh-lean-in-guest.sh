@@ -63,7 +63,7 @@ cp --sparse=always "$BG/root.ext4" "$RUN/root.ext4"
 kvm_gid=$(stat -c %g /dev/kvm)
 name=${PREFIX}-dhguest
 docker rm -f "$name" >/dev/null 2>&1 || true
-docker run -d --name "$name" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" --group-add "$kvm_gid" --device /dev/kvm \
+docker run --pull=never -d --name "$name" --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" --group-add "$kvm_gid" --device /dev/kvm \
 	-v "$BG":/g:ro -v "$RUN":/r -v "$IN":/in:ro -v "$RES":/out "${MOUNTS[@]}" \
 	${TOOLS_IMAGE:?an image with qemu-system-x86} qemu-system-x86_64 -enable-kvm -cpu host -m "${GUEST_MEMORY:-8192}" -smp 4 -nographic -no-reboot \
 	-kernel /g/vmlinuz -initrd /g/initrd.gz -append "console=ttyS0 root=/dev/vda rw panic=-1" \

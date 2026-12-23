@@ -25,9 +25,10 @@ apt-get -y --no-install-recommends install kwin-wayland kate qt6-wayland dbus db
 apt-get -y --no-install-recommends install pkgconf >/dev/null
 useradd --uid 1000 --create-home tester
 apt-get clean"
-docker commit "$NAME-red-build" "$NAME-red:1" >/dev/null
+red_image=$NAME-red:1
+docker commit "$NAME-red-build" "$red_image" >/dev/null
 docker rm "$NAME-red-build" >/dev/null
-docker run --ulimit core=1 --pull=never --name "$NAME-green-build" "${COMMON[@]}" -v "$STAGE":/stage:ro "$NAME-red:1" bash -c "set -e
+docker run --ulimit core=1 --pull=never --name "$NAME-green-build" "${COMMON[@]}" -v "$STAGE":/stage:ro "$red_image" bash -c "set -e
 cd /tmp && mkdir flat && cp /stage/katemark_*.deb flat/ && cd flat && (dpkg-scanpackages . > Packages 2>/dev/null)
 printf 'Types: deb\nURIs: file:/tmp/flat\nSuites: ./\nTrusted: yes\n' > /etc/apt/sources.list.d/stage.sources
 printf 'Package: *\nPin: origin \"\"\nPin-Priority: 1002\n' > /etc/apt/preferences.d/stage

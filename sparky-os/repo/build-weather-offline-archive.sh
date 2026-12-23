@@ -27,6 +27,7 @@ cleanup() {
 }
 trap cleanup EXIT
 . "$here/build-provenance.sh"      # SPARKY_OPEN_ARGS
+sparky_never_root      # the container below has the number of whoever starts this
 docker run -e container=docker --name "$name" --pull=never --ulimit core=1 --platform linux/amd64 --cpus "$threads" \
     --add-host repo.sparkyos.org:127.0.0.1 --add-host d2server:127.0.0.1 \
     --mount "type=bind,source=$archive,target=/archive-out" \

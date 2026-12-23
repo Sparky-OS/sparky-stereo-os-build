@@ -19,7 +19,7 @@ mkdir -p "$EVID" "$CACHE/partial"
 MLTMOUNT=()
 [ -z "${MLT:-}" ] || MLTMOUNT=(-v "$MLT":/mlt:ro)
 docker rm -f "$NAME" >/dev/null 2>&1
-docker run -d --name "$NAME" --cpus 2 --ulimit core=1 --platform linux/amd64 --cgroupns=private --security-opt writable-cgroups=true \
+docker run --pull=never -d --name "$NAME" --cpus 2 --ulimit core=1 --platform linux/amd64 --cgroupns=private --security-opt writable-cgroups=true \
 	--tmpfs /run --tmpfs /run/lock --tmpfs /tmp --stop-signal SIGRTMIN+3 \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HELPER":/run/https-only-apt.sh:ro \
 	"${MLTMOUNT[@]}" -v "$REPO":/repo:ro -v "$NEW":/new:ro -v "$T":/t:ro -v "$CACHE":/var/cache/apt/archives "$SYSTEMD_IMAGE" /sbin/init >/dev/null || exit 2

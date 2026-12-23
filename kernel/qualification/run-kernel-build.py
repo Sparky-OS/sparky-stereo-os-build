@@ -154,8 +154,8 @@ with (work / 'build.log').open('w') as log:
     start, stopped = time.time(), False
     def running():
         return process.poll() is None  # run-build-container.sh ends with its container, detached or not
-    if args.detach and process.poll():  # start_build returned: the container is there, or docker run has failed
-        raise SystemExit(f'{container}: docker run -d failed, see {work / "build.log"}')
+    if args.detach and process.poll():  # start_build returned: the container is there, or it did not start
+        raise SystemExit(f'{container}: the container did not start, see {work / "build.log"}')
     while running():
         if shutil.disk_usage(base).free < floor * 1024**3:
             subprocess.run(['docker', 'stop', '-t', '20', container], check=False)
