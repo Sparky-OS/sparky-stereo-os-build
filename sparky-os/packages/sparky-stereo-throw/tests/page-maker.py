@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 RECIPE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(RECIPE, "po", "tools")
@@ -174,6 +175,22 @@ def writing(top):
     p.communicate(timeout=60)
     os.close(lock)
     row("SIGTERM while it waits for another run", waited and p.returncode == -signal.SIGTERM and holds(folder) == dict(sorted(OLD.items())), f"exit {p.returncode}")
+
+    # the folder of a run that is still at work is not a leftover: the next run waits for the lock before it looks, and names no other folder
+    folder = os.path.join(top, "at-work")
+    fill(folder, OLD)
+    fill(os.path.join(folder, ".together-at-work"), OLD)
+    fill(os.path.join(folder, "drafts"), OLD)
+    lock = os.open(folder, os.O_RDONLY)
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    p = run("new", "", folder)
+    p.stdout.readline()
+    time.sleep(0.5)
+    shutil.rmtree(os.path.join(folder, ".together-at-work"))
+    os.close(lock)
+    said = p.communicate(timeout=60)[0]
+    got = holds(folder)
+    row("the folder of a run at work and one of another name are not named", p.returncode == 0 and "NOTE" not in said and got.pop("drafts", None) == "no file" and got == dict(sorted(NEW.items())), f"exit {p.returncode}: {said}")
 
     for n in range(1, 11):
         folder = os.path.join(top, f"two-{n}")
