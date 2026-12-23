@@ -9,6 +9,8 @@
 # Facts: the build repository's commit (and whether sparky-os differs from it), the image's id, an invocation id,
 # the moment the script started. A fact that cannot be read is said on stderr and left out; the record then lists it
 # as unrecorded and the statement reports the gap. SPARKY_PROVENANCE_REQUIRED=1 stops the script instead.
+# Row 1367: an image that is not on this machine stops the call (return 1) and is named, and SPARKY_PROV_ARGS carries --pull=never:
+# Docker would otherwise ask a registry for it, and before that the person's credential helper, which may open a passphrase window.
 # ORDER 421b: the same call gives the build its source date. The date of a source package belongs to its recipe, never to
 # the clock (repo/reproducible.py, ORDER 421): SOURCE_DATE_EPOCH as the caller set it, else the committer date of the last
 # commit touching the calling script's folder (a clean tree is required). The call then exports SOURCE_DATE_EPOCH and
@@ -21,7 +23,7 @@
 # Usage: . build-provenance.sh; sparky_provenance_init IMAGE [RECIPE_DIR]   (RECIPE_DIR defaults to the caller script's folder)
 SPARKY_PROV_ARGS=()
 sparky_provenance_init() {
-	local image=${1:?image} tree commit='' dirty=0 id='' digests='' invocation started why=() recipe basis date_error
+	local image=${1:?image} tree commit='' dirty=0 id='' digests='' invocation started why=() recipe basis said
 	tree=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 	recipe=${2:-$(dirname "${BASH_SOURCE[1]}")}
 	SPARKY_BUILD_RECIPE=$(cd "$recipe" && pwd) || return 1
@@ -44,7 +46,12 @@ sparky_provenance_init() {
 	if id=$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null) && [[ $id =~ ^sha256:[0-9a-f]{64}$ ]]; then
 		digests=$(docker image inspect --format '{{range .RepoDigests}}{{.}} {{end}}' "$image" 2>/dev/null || true)
 	else
-		id=''; why+=("docker image inspect $image gave no id")
+		id='' said=$(docker image inspect "$image" 2>&1 > /dev/null | tr -s '\n' ' ') || true
+		if [[ ${said,,} =~ no\ such\ image|image\ not\ known ]]; then
+			echo "provenance: the image $image is not on this machine, stopping: build or load it first (a build never asks a registry for one)" >&2
+			return 1
+		fi
+		why+=("docker image inspect $image gave no id: ${said:-no answer}")
 	fi
 	invocation=$(cat /proc/sys/kernel/random/uuid)
 	started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -55,7 +62,7 @@ sparky_provenance_init() {
 			return 1
 		fi
 	fi
-	SPARKY_PROV_ARGS=(-e container=docker -e "SPARKY_BUILD_INVOCATION=$invocation" -e "SPARKY_BUILD_STARTED=$started"
+	SPARKY_PROV_ARGS=(--pull=never -e container=docker -e "SPARKY_BUILD_INVOCATION=$invocation" -e "SPARKY_BUILD_STARTED=$started"
 		-e "SPARKY_BUILD_IMAGE_NAME=$image" -e "SPARKY_PROVENANCE_REQUIRED=${SPARKY_PROVENANCE_REQUIRED:-}"
 		-e "SOURCE_DATE_EPOCH=$SOURCE_DATE_EPOCH" -e "SOURCE_DATE_RFC2822=$SOURCE_DATE_RFC2822" -e "SPARKY_SOURCE_DATE_BASIS=$basis"
 		--mount "type=bind,src=$tree/sparky-os/repo/reproducible.py,dst=/run/reproducible.py,readonly")
@@ -66,7 +73,8 @@ sparky_provenance_init() {
 # Root and the open system paths, apart (row 1358). The Lean Code gate's bubblewrap mounts its own /proc, which the kernel
 # refuses while Docker's read-only and masked paths lie over the container's; with those paths open, root in the container
 # writes the build host's kernel settings (/proc/sys, /proc/sysrq-trigger). So no container ever has both:
-#   - a container that is never root (docker run --user) takes "${SPARKY_OPEN_ARGS[@]}";
+#   - a container that is never root (docker run --user) takes "${SPARKY_OPEN_ARGS[@]}"; a launcher that gives it the starter's
+#     own number (--user "$(id -u):$(id -g)") calls sparky_never_root first, because that number is root's when root starts it;
 #   - a container whose recipe installs packages as root keeps Docker's default rights. Its launcher calls
 #         sparky_build_user_init
 #     after sparky_provenance_init, and puts sparky_build_serve before the docker command that waits for the container
@@ -77,6 +85,9 @@ sparky_provenance_init() {
 # tests/supply-chain/check-host-proc.py refuses these options anywhere else.
 SPARKY_OPEN_ARGS=(--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined
 	--security-opt no-new-privileges --cap-drop ALL)
+sparky_never_root() {
+	[ "$(id -u)" != 0 ] || { echo "$0: started as root: its container would be root's, with the host's system paths open. Start it as an ordinary user" >&2; exit 1; }
+}
 SPARKY_BUILD_USER_DIR='' SPARKY_BUILD_LABEL='' SPARKY_BUILD_BY=''
 # What a build leaves on the station carries labels: sparky.build (the recipe's container; a number for each call),
 # sparky.build.step (the same number, on the build user's container and its image), sparky.build.recipe (the recipe's folder)
@@ -117,11 +128,16 @@ sparky_build_leftovers() {  # what an earlier start of this recipe left when it 
 		sparky_build_clear "sparky.build=$number"; sparky_build_clear "sparky.build.step=$number"
 		rm -rf "$folder"
 	done
-	# with the folder gone too: a step's container is never kept on purpose, a recipe's own only while it runs
+	# with the folder gone too: a step's container is never kept on purpose, a recipe's own only while it runs. One that has ended may be
+	# kept for its files (its launcher ended before its docker rm, or never removes it): it is named and left
 	rows=$(docker ps -a --filter "label=sparky.build.recipe=$SPARKY_BUILD_RECIPE" \
 		--format '{{.ID}}|{{.Label "sparky.build.by"}}|{{.Label "sparky.build.step"}}|{{.State}}|{{.Names}}') || return 1
 	while IFS='|' read -r id by step state name; do
-		[ -n "$id" ] && sparky_build_ended "$by" && { [ -n "$step" ] || [ "$state" = running ]; } || continue
+		[ -n "$id" ] && sparky_build_ended "$by" || continue
+		if [ -z "$step" ] && [ "$state" != running ]; then
+			echo "sparky_build_user_init: an earlier build of $SPARKY_BUILD_RECIPE left its container $name ($state): it stays, docker rm -v $name removes it" >&2
+			continue
+		fi
 		echo "sparky_build_user_init: an earlier build of $SPARKY_BUILD_RECIPE was killed; removing its container $name" >&2
 		docker rm -f -v "$id" > /dev/null || return 1
 	done <<< "$rows"
@@ -195,11 +211,12 @@ sparky_build_user_run() {  # REQUEST UID GID
 	sparky_build_step "$@"
 	[ -z "$user" ] || docker rm "$user" > /dev/null || sparky_build_say "the build user's container $user could not be removed yet (docker rm)"
 	[ -z "$made" ] || docker image rm "$image" > /dev/null || sparky_build_say "the image $image could not be removed yet (docker image rm)"
-	echo "$status" > "$answer.status" && mv "$answer.status" "$answer"
+	echo "$status" > "$answer.status" && mv "$answer.status" "$answer" ||      # nobody would ever tell the recipe, which waits for it
+		sparky_build_stop 125 "the answer to the build user's step (its status: $status) could not be written in $SPARKY_BUILD_USER_DIR/answer (is the disk of TMPDIR full?)"
 }
 sparky_build_say() { echo "sparky_build_serve: $*" >> "$answer.said"; }
 sparky_build_step() {  # sets status, made and user of sparky_build_user_run
-	local from name cpus cpuset memory shm host waiter ended asker limits=() elsewhere
+	local from name cpus cpuset memory shm host waiter ended asker limits=()
 	from=$(docker ps -q --no-trunc --filter "label=sparky.build=$SPARKY_BUILD_LABEL")
 	[[ $from =~ ^[0-9a-f]{64}$ ]] || { sparky_build_say "the container that asks could not be read (docker ps, label sparky.build=$SPARKY_BUILD_LABEL): '$from'"; return; }
 	# setsid: a Ctrl-C in the terminal reaches this shell, not the docker command it waits for, whose work would go on in the daemon
@@ -217,7 +234,8 @@ sparky_build_step() {  # sets status, made and user of sparky_build_user_run
 	fi
 	[ "$cpus" = 0 ] || limits+=(--cpus "$(printf '%d.%09d' $((cpus / 1000000000)) $((cpus % 1000000000)))")
 	[ -z "$cpuset" ] || limits+=(--cpuset-cpus "$cpuset")
-	user=$(docker create --pull=never --ulimit core=1 --name "${name#/}-user-$1" --volumes-from "$from" --network "container:$from" \
+	# --init: Docker's own small process 1 takes in the processes whose parent has ended, as the recipe's shell did before row 1358
+	user=$(docker create --pull=never --init --ulimit core=1 --name "${name#/}-user-$1" --volumes-from "$from" --network "container:$from" \
 		--memory "$memory" --shm-size "$shm" "${limits[@]}" --user "$2:$3" "${SPARKY_OPEN_ARGS[@]}" \
 		--entrypoint "" "$image" bash /run/as-build-user.sh --enter "$1") && [ -n "$user" ] ||
 		{ sparky_build_say "the build user's container ${name#/}-user-$1 could not be created"; return; }
@@ -235,15 +253,20 @@ sparky_build_step() {  # sets status, made and user of sparky_build_user_run
 	if [[ ! $ended =~ ^[0-9]+$ ]]; then      # ExitCode of a container that still runs is 0: it counts only beside "exited"
 		ended=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$user")
 		[[ $ended =~ ^exited\ [0-9]+$ ]] || { sparky_build_say "the end of the build user's container $user could not be read (docker wait gave no number, docker inspect gave '$ended'): the step counts as failed"
-			docker kill "$user" > /dev/null; return; }
+			docker kill "$user" > /dev/null; sparky_build_elsewhere; return; }
 		ended=${ended#exited }
 	fi
 	status=$ended
+	sparky_build_elsewhere
+}
+sparky_build_elsewhere() {
+	local elsewhere n
 	# what is left behind with this container: every file and new folder, wherever it is; a folder that only holds one of them, or whose
-	# own list is as before after temporary files came and went (/tmp, /var/tmp, /run, a home), is not named
+	# own list is as before after temporary files came and went (/tmp, /var/tmp, /run, a home), is not named; nor is the program of --init, which Docker puts there
 	if elsewhere=$(docker diff "$user"); then
 		elsewhere=$(awk '{ kind[$0] = 1; p = substr($0, 3); while (sub("/[^/]*$", "", p) && p != "") parent[p] = 1 }
-			END { for (l in kind) { p = substr(l, 3); if (!(p in parent) && l !~ "^C /(tmp|var/tmp|run|root|home/[^/]*)$") print l } }' <<< "$elsewhere" | sed '/^$/d' | LC_ALL=C sort)
+			END { for (l in kind) { p = substr(l, 3); if (!(p in parent) && l !~ "^C /(tmp|var/tmp|run|root|home/[^/]*)$" \
+				&& l !~ "^A (/usr)?/sbin/docker-init$") print l } }' <<< "$elsewhere" | sed '/^$/d' | LC_ALL=C sort)
 		[ -z "$elsewhere" ] || { echo "as-build-user: written outside the mounts, left behind in the build user's container:"
 			head -20 <<< "$elsewhere"; n=$(wc -l <<< "$elsewhere"); [ "$n" -le 20 ] || echo "and $((n - 20)) more"; } >> "$answer.said"
 	else
