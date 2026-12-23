@@ -31,9 +31,11 @@ common=(--ulimit core=1 --cpus 4 --memory 24g --platform linux/amd64 -e "SUITE_R
 	--mount "type=bind,src=$HERE/../..,dst=/toolkit,readonly" --mount "type=bind,src=$HERE,dst=/tools,readonly")
 
 guarded() {    # guarded NAME: wait for the container, sampling the disk every 5 s; kill it 1 GiB above the floor
-	local name=$1 free low
+	local name=$1 free low ended
 	low=$(df --output=avail -B1 "$disk" | tail -1)
-	while [ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null)" = true ]; do
+	docker wait "$name" >/dev/null &
+	ended=$!
+	while kill -0 "$ended" 2>/dev/null; do      # to the container's end: a question to Docker without an answer ends no guard
 		free=$(df --output=avail -B1 "$disk" | tail -1)
 		[ "$free" -ge "$low" ] || low=$free
 		echo "$low" >"$WORK/disk-lowest-free-bytes.$name"
@@ -66,7 +68,6 @@ docker run "${SPARKY_PROV_ARGS[@]}" -d --name "$name" "${common[@]}" -e STEP=dep
 	--mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
 	--mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
 	"$BASE_IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/deps.log 2>&1' >/dev/null
-while [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ]; do sleep 5; done
 [ "$(docker wait "$name")" = 0 ] || { docker rm "$name" >/dev/null; echo "the deps step failed: $WORK/deps.log" >&2; exit 1; }
 docker commit "$name" "$image" >/dev/null
 docker rm "$name" >/dev/null
