@@ -45,6 +45,7 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
     krdp:33) version=6.7.4-1+stereo3d33 ;;
     krdp:34) version=6.7.4-1+stereo3d34 ;;
     krdp:35) version=6.7.4-1+stereo3d35 ;;
+    krdp:36) version=6.7.4-1+stereo3d36 ;;
     *) exit 2 ;;
 esac
 WORK=$(mkdir -p "$1" && cd "$1" && pwd)
@@ -58,7 +59,8 @@ PSIBS=$(realpath -e "$8")
 : "${SPARKY_BUILD_IMAGE:?an owned build image}" "${BUILD_NAME_PREFIX:?an owned container prefix}"
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 sparky_provenance_init "$SPARKY_BUILD_IMAGE"
-docker run --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-$SOURCE" --cpus 4 --platform linux/amd64 \
+# container=docker: procps then leaves the kernel settings alone when it is installed (release/build-from-lc-dsc.sh says why)
+docker run -e container=docker --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-$SOURCE" --cpus 4 --platform linux/amd64 \
     --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_MIN_FREE_GIB=1 -e DPKG_DEB_THREADS_MAX=4 -e SOURCE="$SOURCE" -e VERSION="$version" \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
