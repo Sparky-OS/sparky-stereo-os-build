@@ -1,3 +1,22 @@
+sparky-stereo-throw (0.4.13) unstable; urgency=medium
+
+  * No sentence, program or catalogue changes; only the package's own checks
+    and their description do.
+  * The check of the sources stops at whatever takes the language from the
+    person: a call that sets or unsets LANG, LANGUAGE or a variable LC_...,
+    also through a name held in a variable; setlocale(), uselocale(),
+    std::locale::global(), QLocale::setDefault() and Qt's uiLanguage with
+    another language than the person's; setApplicationDomain() with another
+    catalogue; and a line of a unit, a D-Bus service file or a desktop entry
+    that does it for the program it starts.
+  * make-po.py --check reads the keys of the notification, desktop and
+    settings-page files as their readers do, with a JSON parser and the
+    Desktop Entry rules, and stops at a key given twice.
+  * The tool that makes the translators' page and its two lists is in
+    po/tools (make-input.py); it replaces its three files or none.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Wed, 23 Dec 2026 05:56:56 +0000
+
 sparky-stereo-throw (0.4.12) unstable; urgency=medium
 
   * No sentence, program or catalogue changes; only the package's own checks

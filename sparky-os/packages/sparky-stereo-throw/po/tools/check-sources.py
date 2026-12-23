@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-2.0-or-later
-# This check stops the forms of a shown text that tests/words-forms.py plants (390 forms, 46 of them known to pass) and lists
+# This check stops the forms of a shown text that tests/words-forms.py plants (597 forms, 56 of them known to pass) and lists
 # below the forms known to pass. It is no proof that every shown text was found: a form nobody planted may pass. Whoever finds
 # one plants it there and stops it here, or adds its line to the list.
 # It holds the sentences the code shows to the table (strings.py) with their contexts, and the table to the code. The
@@ -24,7 +24,17 @@
 #   know, a name of it that is not called, and Qt's own family (tr, qsTr, qsTranslate, QT_TR_NOOP and the rest) or gettext's:
 #   their words never reach this catalogue;
 #   what shows the English of a sentence that has its translation, or takes the language from the person: untranslatedText(),
-#   toString() with a list of languages, setLanguages(), and qputenv() or setenv() of a variable that names the language;
+#   toString() with a list of languages, setLanguages(), and what changes the settings KI18n and Qt read the language from:
+#     qputenv(), setenv(), putenv(), qunsetenv() and unsetenv() of LANG, LANGUAGE or a variable LC_..., its name written there or
+#     held in a variable, and of a name this check cannot follow; clearenv();
+#     setlocale(), uselocale() and std::locale::global(), but for "", which is the person's own: under "C" KI18n gives English;
+#     QLocale::setDefault(), but for QLocale::system(): the sentences stay, their numbers and dates change language;
+#     Qt.uiLanguage in QML and setUiLanguage(): the language of Qt's own words, on the page for the whole of System Settings;
+#     KLocalizedString::setApplicationDomain() with another catalogue: a call that names none reads it, though not ours, whose
+#     domain is compiled in;
+#   the same in a systemd unit, a D-Bus service file or a desktop entry of src, kcm, data and debian: an Environment=,
+#   UnsetEnvironment= or Exec...= line that names LANG, LANGUAGE or a variable LC_..., one that starts a program with none of the
+#   person's variables (env -i), an Environment= that CMake fills in (@...@), and every EnvironmentFile=, which is not read here;
 #   a call whose context or text cannot be followed to a literal, a quote with no pair, an escape this check cannot decode, a
 #   macro that makes a text of what it is given (#x, QT_STRINGIFY), and a file that is not UTF-8;
 #   a pair in a place that is not known to translate it, and a variable whose sentence is translated and also shown as it is;
@@ -64,7 +74,14 @@
 #     the lists: const QString w = v; err << w;
 #   - a kept pair shown by its parts and not translated: plan.error.message, plan.error.english();
 #   - a catalogue or a list of languages named at run time in toString(domain()): the same call is a date's or a number's;
-#   - what a CMakeLists.txt does with its lines: one inside if(FALSE) counts as set, and a text given as -DWORDS="..." is not read;
+#   - what a CMakeLists.txt does with its lines: one inside if(FALSE) counts as set, a text given as -DWORDS="..." is not read, nor
+#     a name put together by string(APPEND ...), a header given by -include or a text put into a source by file(WRITE ...);
+#   - the language of another program: QProcessEnvironment's insert("LC_ALL", "C") for one this program starts, which is right where
+#     its output is read, and what a program named in Exec= or ExecStart= does to the language before it starts this one;
+#   - a line that debian/rules or CMake writes into a unit or an entry when the package is built;
+#   - words with another sign than a space between them: "No_television_was_found" with replace(), "No&nbsp;television&nbsp;found";
+#   - one word a page's script or a Binding gives to a shown property by its name: label["text"] = "Stopped",
+#     Binding { property: "text"; value: "Stopped" };
 #   - a text of not-sentences.txt in another place of the file its line names;
 #   - the same English as the call's own sentence beside it in that call: fail()'s last argument is the sentence for the log;
 #   - a KI18n call with a text made at run time in a function of HANDED_ON;
@@ -73,9 +90,11 @@
 #   a text built in another library or by another machine: D-Bus's own error texts, FFmpeg's, PipeWire's and Qt's words after
 #   a colon, a television's own answers, and the Cast channel's codes ("heartbeat-lost", "ERROR") where a message shows them;
 #   the words of data/devices.json (what a model name tells: "speaker group", "not in the table");
-#   the keys of the notification, desktop and settings-page files. make-po.py --check reads those: a key a person reads (its
-#   READ_KEYS: Name, GenericName, Comment, Description, Keywords, X-KDE-Keywords) must be what the table gives, and any other key
-#   must be one it knows a program reads (its MACHINE_KEYS); what a key of MACHINE_KEYS says is not looked at;
+#   the keys of the notification, desktop and settings-page files. make-po.py --check reads those as their readers do, wherever a
+#   key stands on its line: the .json by a JSON parser, the other two by the Desktop Entry rules (spaces around "=" belong to
+#   nothing). A key a person reads (its READ_KEYS: Name, GenericName, Comment, Description, Keywords, X-KDE-Keywords) must say what
+#   the table gives, any other key must be one it knows a program reads (its MACHINE_KEYS), and a key given twice in one group or a
+#   line that is neither a key nor a group is a fault; what a key of MACHINE_KEYS says is not looked at, but for Exec= above;
 #   the systemd unit's Description, the package's description, its manual page and its README;
 #   a file of words in another folder than src, kcm and data.
 # Usage: check-sources.py [RECIPE_DIR] [--list]; exit status: the number of faults, at most 100.
@@ -128,6 +147,9 @@ DEFINE = re.compile(r"^[ \t]*#[ \t]*define\b((?:\\.|[^\\\n])*)", re.M | re.S)
 STREAM = re.compile(r"\b(?:QTextStream|QDebug|ostream)\s*[&*]?\s*(?!operator\b)([A-Za-z_]\w*)\s*[({;=,)]")
 MAKES_TEXT = {"QT_STRINGIFY", "QT_STRINGIFY2", "Q_STRINGIFY", "STRINGIFY", "G_STRINGIFY"}  # a macro of a library that is #x
 LANGUAGE = {"LANGUAGE", "LANG", "LC_ALL", "LC_MESSAGES"}  # the variables KI18n reads the person's languages from
+PART = re.compile(r"LC_\w+")  # the others: a part of it, the numbers, the dates
+VARIABLES = {"qputenv", "setenv", "putenv", "qunsetenv", "unsetenv"}
+UNIT = re.compile(r"\.(?:service|socket|timer|path|target|desktop|conf)(?:\.in)?$")  # a file whose lines start a program
 PUT_TOGETHER = re.compile(r"-D\w*\$\{[^}]*\}\w*|\$\{[^}]*\}\w*DOMAIN\b|\bTRANSLATION\w*\$\{[^}]*\}")
 CMAKE = re.compile(r'#\[(?P<n>=*)\[.*?\](?P=n)\]|#[^\n]*|"(?:[^"\\]|\\.)*"|\\.', re.S)
 OPEN, CLOSE = {"(": ")", "{": "}", "[": "]"}, {")", "}", "]"}
@@ -532,10 +554,26 @@ def read(recipe, allowed):
                 unread.append((where, "untranslatedText() is the English sentence, whatever the person's language is"))
             if name == "setLanguages" and call:
                 unread.append((where, "setLanguages() takes every sentence from the person's language"))
-            if name in ("qputenv", "setenv", "putenv") and call:
-                named = re.split("=", "".join(literal(x) for x in text[source.arguments[i + 1][0][0]:source.arguments[i + 1][0][1]]))[0]
-                if named in LANGUAGE:
-                    unread.append((where, f"{name}() of {named} takes every sentence from the person's language"))
+            if name in VARIABLES and call:
+                named = source.texts(*source.arguments[i + 1][0], i + 1)
+                if named is None:
+                    unread.append((where, f"{name}() of a variable whose name this check cannot follow: it may be the language's"))
+                for one in dict.fromkeys(x.split("=")[0] for x in named or ()):
+                    if one in LANGUAGE or PART.fullmatch(one):
+                        unread.append((where, f"{name}() of {one} takes {'every sentence' if one in LANGUAGE else 'a part of a sentence, a number or a date,'} from the person's language"))
+            if name == "clearenv" and call:
+                unread.append((where, "clearenv() takes every sentence from the person's language"))
+            if call and (name in ("setlocale", "uselocale") or name == "global" and text[i - 2:i] == ["locale", "::"]):
+                given = text[i + 2:source.end.get(i + 1, i + 2)]
+                own = [literal(x) for x in given if x[0] == '"'] == [""]  # "" is what the person set; nullptr and 0 only ask
+                if not own and given[-1:] != ["nullptr"] and given[-1:] != ["NULL"] and given != ["0"]:
+                    unread.append((where, f"{'std::locale::' * (name == 'global')}{name}() takes the sentences from the person's language: under another locale KI18n reads another catalogue, or none"))
+            if name == "setDefault" and call and text[i - 2:i] == ["QLocale", "::"] and text[i + 2:i + 5] != ["QLocale", "::", "system"]:
+                unread.append((where, "QLocale::setDefault() takes the numbers and the dates from the person's language"))
+            if name in ("uiLanguage", '"uiLanguage"', "setUiLanguage"):
+                unread.append((where, f"{name.strip(chr(34))} takes Qt's own words from the person's language"))
+            if name == "setApplicationDomain" and call and source.texts(*source.arguments[i + 1][0], i + 1) != [DOMAIN]:
+                unread.append((where, f"setApplicationDomain() with another catalogue than {DOMAIN}, or with one this check cannot follow"))
             if name == "toString" and call and i and text[i - 1] in (".", "->"):
                 for a, b in source.arguments[i + 1]:
                     if a < b and (text[a] in ("{", "QStringList") or b - a == 1 and re.search(rf"\bQStringList\s*[&*]?\s*{text[a]}\b", body)):
@@ -651,6 +689,32 @@ def domain(recipe):
     return faults
 
 
+def environment(recipe):
+    """[(where, why)]: a line of a unit, a D-Bus service file or a desktop entry that starts a program in another language than the
+    person's. Both kinds are KEY = VALUE, spaces around "=" part of neither; a unit's line goes on after a backslash at its end"""
+    faults = []
+    for top in ("src", "kcm", "data", "debian"):
+        for folder, folders, names in os.walk(os.path.join(recipe, top)):
+            folders.sort()
+            for path in [os.path.relpath(os.path.join(folder, name), recipe) for name in sorted(names) if UNIT.search(name)]:
+                text = contents(recipe, path, faults)
+                for m in re.finditer(r"^[ \t]*(\w[\w-]*)[ \t]*=((?:\\\n|[^\n])*)", text, re.M):
+                    key, value = m.group(1), re.sub(r"\\x([0-9a-fA-F]{2})", lambda x: chr(int(x[1], 16)), m.group(2).replace("\\\n", " "))
+                    value = re.sub(r"[\\\"']", "", value)  # LC_ALL is named, however it is quoted
+                    where = f"{path}:{text.count(chr(10), 0, m.start()) + 1}"
+                    if key == "EnvironmentFile":
+                        faults.append((where, f"EnvironmentFile= sets variables this check does not read, and the language may be one: write them as Environment= ({value.strip()})"))
+                    if not re.match(r"Environment$|UnsetEnvironment$|Exec", key):
+                        continue
+                    for named in dict.fromkeys(re.findall(r"(?<!\w)(?:LANG|LANGUAGE|LC_[A-Z]+)(?!\w)", value)):
+                        faults.append((where, f"{key}= names {named}: it takes the program it starts from the person's language"))
+                    if key.startswith("Exec") and re.search(r"(?:^|[\s/])env\s(?:.*\s)?(?:-|-[a-zA-Z]*i[a-zA-Z]*|--ignore-environment)(?:\s|$)", value):
+                        faults.append((where, f"{key}= starts its program with none of the person's variables, the language's neither"))
+                    if key == "Environment" and "@" in value:
+                        faults.append((where, f"Environment= is filled in when the package is built ({value.strip()}): this check cannot read it"))
+    return faults
+
+
 def elsewhere(recipe):
     """the sentences of the table shown from another file than a source: the device table's words, which the service translates
     where the table has them, and the subject of a kept problem, which debian/rules names"""
@@ -676,7 +740,7 @@ def main():
     allowed, unread = not_sentences(os.path.join(HERE, "not-sentences.txt"))
     found, more = read(RECIPE, allowed)
     unread += more
-    unread += domain(RECIPE) + words_files(RECIPE, {place.split("|")[0] for place, *_ in strings.FILES})
+    unread += domain(RECIPE) + environment(RECIPE) + words_files(RECIPE, {place.split("|")[0] for place, *_ in strings.FILES})
     unread += [("po/tools/not-sentences.txt", f"names nothing in {name}: {words!r}") for (words, name), used in allowed.items() if not used]
     if "--list" in sys.argv:
         for where, c, m, _ in found:

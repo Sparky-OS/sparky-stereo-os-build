@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # The words, each step run and said whatever the earlier ones gave: the table has no fault, its catalogues are what it gives,
 # every sentence the code shows is in it and every one of it is shown, and each of the three checks fails on a copy made bad:
-# words-forms.py plants the known forms of a text in the code, one at a time. Translations still owed are said, never a fault. Exit 0 only when every step holds. Usage: words-check.sh
+# words-forms.py plants the known forms of a text in the code, one at a time. The translators' page-maker is stopped as it writes
+# (page-maker.py; its other stops need the programs' catalogues: run that test without --writing-alone where they are). Translations
+# still owed are said, never a fault. Exit 0 only when every step holds. Usage: words-check.sh
 set -u
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 W=$(mktemp -d)
@@ -115,5 +117,6 @@ cp "$HERE/src/daemon.cpp" "$W/copy/src/daemon.cpp"
 printf 'PAGE += [("@info no Cast device announced itself", "No Cast device found on this network.", {})]\n' >> "$W/copy/$T/strings.py"
 step "control: a sentence of the table no source shows" 1 "shown by no source: [@info no Cast device announced itself] No Cast device found on this network." python3 -B -I "$W/copy/$T/check-sources.py" "$W/copy"
 step "each form of a text in the code stops its check, by name" 0 "RESULT: PASS" python3 -B -I "$HERE/tests/words-forms.py" "$HERE"
+step "the page-maker replaces its three files or none" 0 "RESULT: PASS" python3 -B -I "$HERE/tests/page-maker.py" --writing-alone
 [ "$failed" = 0 ] && echo "RESULT: PASS" || echo "RESULT: FAIL ($failed steps)"
 [ "$failed" = 0 ]

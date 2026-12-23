@@ -5,10 +5,12 @@
 files a desktop reads without the catalogue (strings.py, FILES): the notifications', the settings page's and the desktop entry.
 Usage: make-po.py [--check | --journal DIR]
 --check writes nothing and exits 1, naming each file that is not what the table gives, each key a person reads that the table
-does not have, and each key that is in neither list below (READ_KEYS, MACHINE_KEYS): a person may read it (the build runs it).
+does not have or that says something else, each key given twice in one group, and each key that is in neither list below
+(READ_KEYS, MACHINE_KEYS): a person may read it (the build runs it). The keys are read as the files' own readers read them.
 --journal DIR writes the catalogues into DIR with the English sentence where a translation is owed: the journal's catalog maker
 refuses a language that lacks one, and a person then reads the sentence in English there, as in the notification."""
 import argparse
+import collections
 import json
 import os
 import re
@@ -77,13 +79,56 @@ def save(path, text):
 
 
 def every_key(name, text):
-    """every key of the file, wherever it stands in it"""
-    got = []
+    """[(group, key, value)] of the file as its reader has it, wherever a key stands in it, and what of it cannot be read so. The .json
+    is read by a JSON parser; the other two by the Desktop Entry rules: a line is KEY=VALUE, and the spaces around "=" are part of
+    neither, a group in brackets, a comment or empty"""
+    got, wrong = [], []
     if name.endswith(".json"):
-        json.loads(text, object_pairs_hook=lambda pairs: got.extend(k for k, _ in pairs))
+        class Object(list):
+            pass
+
+        def walk(value, group):
+            for key, inside in value if isinstance(value, Object) else ():
+                got.append((group, key, inside))
+                walk(inside, f"{group}|{key}" if group else key)
+            for inside in value if isinstance(value, list) and not isinstance(value, Object) else ():
+                walk(inside, group)
+        try:
+            walk(json.loads(text, object_pairs_hook=Object), "")
+        except ValueError as e:
+            wrong.append(f"{name}: this is no JSON: {e}")
     else:
-        got = [m.group(1) for m in re.finditer(r"^([^\s#\[=][^=\n]*?)\s*=", text, re.M)]
-    return dict.fromkeys(got)
+        group = ""
+        for n, line in enumerate(text.split("\n"), 1):
+            line = line.strip()
+            if line.startswith("[") and line.endswith("]"):
+                group = line[1:-1]
+            elif line and not line.startswith("#"):
+                key, sign, value = line.partition("=")
+                if sign and not line.startswith("["):
+                    got.append((group, key.rstrip(), value.lstrip()))
+                else:
+                    wrong.append(f"{name}:{n}: neither a key, a group nor a comment: {line}")
+    twice = [place for place, times in collections.Counter((group, key) for group, key, _ in got).items() if times > 1]
+    wrong += [f"{name}: [{group}] {key} is given twice: which of the two a person reads is the reader's choice" for group, key in twice]
+    return got, wrong
+
+
+def read_by_a_person(name, table, text):
+    """holds what a reader of the file gets to the table and to the lists of keys"""
+    got, wrong = every_key(name, text)
+    unknown.extend(wrong)
+    for group, key, value in got:
+        read = READ_KEYS.match(key)
+        if not read:
+            if key not in MACHINE_KEYS:
+                unknown.append(f"{name}: {key} is a key this tool does not know: if a person reads it, it belongs in the table (FILES) and in READ_KEYS, else in MACHINE_KEYS")
+        elif (group, read.group(1)) not in table:
+            unknown.append(f"{name}: [{group}] {read.group(1)} is read by a person and is not in the table (FILES)")
+        else:
+            english, translations = table[(group, read.group(1))]
+            if value != (translations.get(read.group(2)) if read.group(2) else english):
+                unknown.append(f"{name}: [{group}] {key} says {json.dumps(value, ensure_ascii=False)}, which is not what the table gives")
 
 
 def keys(name, table):
@@ -91,10 +136,8 @@ def keys(name, table):
     path, parts = os.path.join(RECIPE, name), name.endswith(".json")
     line_of = re.compile(r'(\s*)"([^"]+)": (".*")(,?)$' if parts else r"()([\w-]+(?:\[\w+\])?)=(.*)()$")
     out, group, depth, left = [], "", [], dict(table)
-    text = open(path, encoding="utf-8").read()
-    unknown.extend(f"{name}: {key} is a key this tool does not know: if a person reads it, it belongs in the table (FILES) and in READ_KEYS, else in MACHINE_KEYS"
-                   for key in every_key(name, text) if not READ_KEYS.match(key) and key not in MACHINE_KEYS)
-    lines = text.split("\n")
+    there = open(path, encoding="utf-8").read()
+    lines = there.split("\n")
     i = 0
     while i < len(lines):
         line = lines[i]
@@ -122,8 +165,7 @@ def keys(name, table):
             block.append((k.group(2), m))
             i += 1
         entry = left.pop((group, key.group(1)), None)
-        if entry is None:
-            unknown.append(f"{name}: [{group}] {key.group(1)} is read by a person and is not in the table (FILES)")
+        if entry is None:  # read_by_a_person() names it
             out += [m.group(0) for _, m in block]
             continue
         text, translations = entry
@@ -135,6 +177,7 @@ def keys(name, table):
             comma = "," if n + 1 < len(values) else block[-1][1].group(4)
             out.append(f'{block[0][1].group(1)}"{k}": {json.dumps(value, ensure_ascii=False)}{comma}' if parts else f"{k}={value}")
     unknown.extend(f"{name}: [{group}] {key} is in the table (FILES) and not in the file" for group, key in left)
+    read_by_a_person(name, table, there if args.check else "\n".join(out))
     save(path, "\n".join(out))
 
 
@@ -153,7 +196,7 @@ for place, _, text, translations in ([] if args.journal else strings.FILES):
     files.setdefault(name, {})[(group, key)] = (text, translations)
 for name, table in files.items():
     keys(name, table)
-for what in unknown:
+for what in dict.fromkeys(unknown):
     print(f"FAIL {what}")
 for name in behind:
     print(f"FAIL {name}: not what strings.py gives; run po/tools/make-po.py")

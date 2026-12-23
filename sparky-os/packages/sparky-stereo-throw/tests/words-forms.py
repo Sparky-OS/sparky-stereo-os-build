@@ -24,7 +24,7 @@ AT = {CLI: "    throwd.setTimeout(30000);", SERVICE: "    if (!device) {\n      
       SESSION: '    setState(QStringLiteral("starting"));', "src/networkscreen.cpp": "    Q_EMIT failed(i18nc(\"@info whole sentences",
       "src/tell.cpp": "    KLocalizedString text = ki18nc(c.constData(), m.constData());", "src/discovery.cpp": "        return false;", "src/upnp.cpp": "            c->why = Upnp::Failure::NoAnswer;", "kcm/throwkcm.cpp": "    m_infoId = id;",
       "src/devicetable.cpp": "    return {QSize(match.captured(1)", "kcm/kcm_sparkystereo_throw.json": '        "FormFactors"', "data/sparkystereothrow.notifyrc": None, "data/org.sparky.throw.desktop.in": None,
-      "po/tools/not-sentences.txt": None, "CMakeLists.txt": None, "src/CMakeLists.txt": None, "kcm/CMakeLists.txt": None, "debian/rules": None}
+      "data/sparky-stereo-throw.service.in": "[Service]\n", "data/org.sparky.Throw.service.in": None, "po/tools/not-sentences.txt": None, "CMakeLists.txt": None, "src/CMakeLists.txt": None, "kcm/CMakeLists.txt": None, "debian/rules": None}
 READ, UNKNOWN, NO_CONTEXT, PLAIN = "{}(): not in the table", "{}() is a translation this check does not know", "{}() has no context", "shown without a translation ({})"
 DOMAIN, IN_QML = '{}() with the domain {}: the catalogue is sparky-stereo-throw', "{}() in QML names no domain"
 LINE = open(os.path.join(RECIPE, CLI), encoding="utf-8").read().split(AT[CLI])[0].count("\n") + 1  # where a form is planted there
@@ -108,6 +108,63 @@ plant(CLI, "toString() of a number", "err << QString::number(n) << date.toString
 plant(CLI, "setLanguages()", 'KLocalizedString::setLanguages({"en_US"});', "setLanguages() takes every sentence from the person's language")
 for call, name in (('qputenv("LANGUAGE", "en_US")', "LANGUAGE"), ('setenv("LC_ALL", "C", 1)', "LC_ALL"), ('setenv("LC_MESSAGES", "C", 1)', "LC_MESSAGES"), ('putenv("LANG=C")', "LANG")):
     plant(CLI, call.split("(")[0] + "() of " + name, call + ";", f"{call.split('(')[0]}() of {name} takes every sentence from the person's language")
+# the settings the language is read from: every variable by its name, by a name held in a variable, and by one that cannot be followed
+AWAY, A_PART = "{}() of {} takes every sentence from the person's language", "{}() of {} takes a part of a sentence, a number or a date, from the person's language"
+for name in ("LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LC_CTYPE", "LC_NUMERIC", "LC_TIME", "LC_COLLATE", "LC_MONETARY", "LC_MEASUREMENT", "LC_PAPER", "LC_NAME", "LC_ADDRESS", "LC_TELEPHONE", "LC_IDENTIFICATION"):
+    says = AWAY if name in ("LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES") else A_PART
+    for call, rest in (("qputenv", ', "C"'), ("setenv", ', "C", 1'), ("qunsetenv", ""), ("unsetenv", "")):
+        if (call, name) not in (("qputenv", "LANGUAGE"), ("setenv", "LC_ALL"), ("setenv", "LC_MESSAGES")):
+            plant(CLI, f"{call}() of {name}", f'{call}("{name}"{rest});', says.format(call, name))
+        plant(CLI, f"{call}() of {name}, held in a variable", f'const char *const n = "{name}"; {call}(n{rest});', says.format(call, name))
+UNSEEN = "{}() of a variable whose name this check cannot follow"
+plant(CLI, "putenv() of LC_TIME", 'putenv("LC_TIME=C");', A_PART.format("putenv", "LC_TIME"))
+plant(CLI, "std::setenv()", 'std::setenv("LANG", "C", 1);', AWAY.format("setenv", "LANG"))
+plant(CLI, "qputenv() of one of two names", 'qputenv(ok ? "PATH" : "LANG", "C");', AWAY.format("qputenv", "LANG"))
+plant(CLI, "qunsetenv() of each name of a list", 'for (const char *const n : {"LANG", "LC_ALL"}) { qunsetenv(n); }', UNSEEN.format("qunsetenv"))
+plant(CLI, "qputenv() of a macro's name", '#define NAME "LANG"\nqputenv(NAME, "C");', UNSEEN.format("qputenv"))
+plant(CLI, "setenv() of a name put together", 'setenv((std::string("LC_") + "ALL").c_str(), "C", 1);', UNSEEN.format("setenv"))
+plant(CLI, "putenv() of a text held in a variable", 'char v[] = "LANG=C"; putenv(v);', UNSEEN.format("putenv"))
+plant(CLI, "clearenv()", "clearenv();", "clearenv() takes every sentence from the person's language")
+plant(CLI, "qputenv() of another variable", 'qputenv("QT_SCALE_FACTOR", "1"); unsetenv("LANGUAGES"); qunsetenv("LANG_FILE");', None)
+LOCALE = "{}() takes the sentences from the person's language: under another locale KI18n reads another catalogue, or none"
+for name, text in (("setlocale", 'setlocale(LC_ALL, "C");'), ("setlocale", 'std::setlocale(LC_MESSAGES, "en_US.UTF-8");'), ("setlocale", "setlocale(LC_ALL, name);"),
+                   ("uselocale", 'uselocale(newlocale(LC_ALL_MASK, "C", nullptr));'), ("std::locale::global", "std::locale::global(std::locale::classic());"),
+                   ("std::locale::global", 'std::locale::global(std::locale("C"));')):
+    plant(CLI, "the locale: " + text, text, LOCALE.format(name))
+plant(CLI, "the person's own locale", 'setlocale(LC_ALL, ""); std::locale::global(std::locale("")); const char *const now = setlocale(LC_ALL, nullptr);', None)
+plant(CLI, "QLocale::setDefault()", "QLocale::setDefault(QLocale(QLocale::English));", "QLocale::setDefault() takes the numbers and the dates")
+plant(CLI, "QLocale::setDefault(), QLocale::c()", "QLocale::setDefault(QLocale::c());", "QLocale::setDefault() takes the numbers and the dates")
+plant(CLI, "QLocale::setDefault() of the system's", "QLocale::setDefault(QLocale::system());", None)
+QT_WORDS = "{} takes Qt's own words from the person's language"
+plant(PAGE, "QML Qt.uiLanguage", 'onClicked: { Qt.uiLanguage = "en" }', QT_WORDS.format("uiLanguage"))
+plant(PAGE, 'QML Qt["uiLanguage"]', 'onClicked: { Qt["uiLanguage"] = "en" }', QT_WORDS.format("uiLanguage"))
+plant(PAGE, "QML a Binding of uiLanguage", 'Binding { target: Qt; property: "uiLanguage"; value: "en" }', QT_WORDS.format("uiLanguage"))
+plant("kcm/throwkcm.cpp", "setUiLanguage()", 'engine()->setUiLanguage(QStringLiteral("en"));', QT_WORDS.format("setUiLanguage"))
+for name, given in (("another", '"kde"'), ("one made at run time", "domain()")):
+    plant(CLI, f"setApplicationDomain(), {name}", f"KLocalizedString::setApplicationDomain({given});", "setApplicationDomain() with another catalogue than sparky-stereo-throw")
+plant(CLI, "setApplicationDomain(), this package's", 'KLocalizedString::setApplicationDomain("sparky-stereo-throw");', None)
+# the same in the files that start the program
+UNIT_FILE, BUS_FILE, ENTRY = "data/sparky-stereo-throw.service.in", "data/org.sparky.Throw.service.in", "data/org.sparky.throw.desktop.in"
+BUS_LINE, ENTRY_LINE = "Exec=@KDE_INSTALL_FULL_LIBEXECDIR@", "Exec=@KDE_INSTALL_FULL_LIBEXECDIR@"
+UNIT_LINE, LINE_NAMES = "ExecStart=@KDE_INSTALL_FULL_LIBEXECDIR@", "{}= names {}: it takes the program it starts from the person's language"
+def unit(name, line, says):
+    FORMS.append((f"the unit: {name}", [(UNIT_FILE, ("[Service]\n", f"[Service]\n{line}\n"))], says))
+for name in ("LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LC_TIME", "LC_NUMERIC"):
+    unit(f"Environment= of {name}", f"Environment={name}=C", LINE_NAMES.format("Environment", name))
+for name, line, says in (("spaces around the sign", "Environment = LC_ALL=C", LINE_NAMES.format("Environment", "LC_ALL")), ("the second of a line, quoted", 'Environment=A=b "LC_ALL=C"', LINE_NAMES.format("Environment", "LC_ALL")),
+                         ("on a line that goes on", "Environment=A=b \\\n  LANG=C", LINE_NAMES.format("Environment", "LANG")), ("env -i on a line that goes on", "ExecStartPre=/usr/bin/env -u A \\\n  -u B -i /usr/bin/true", "ExecStartPre= starts its program with none of the person's variables"), ("an escape", "Environment=LC\\x5fALL=C", LINE_NAMES.format("Environment", "LC_ALL")),
+                         ("filled in by CMake", "Environment=@THROW_ENVIRONMENT@", "Environment= is filled in when the package is built"), ("UnsetEnvironment=", "UnsetEnvironment=PATH LANG", LINE_NAMES.format("UnsetEnvironment", "LANG")),
+                         ("EnvironmentFile=", "EnvironmentFile=-/etc/default/sparky-stereo-throw", "EnvironmentFile= sets variables this check does not read"), ("EnvironmentFile = ", "EnvironmentFile = /etc/locale.conf", "EnvironmentFile= sets variables this check does not read"),
+                         ("ExecStartPre=", "ExecStartPre=/usr/bin/systemctl --user set-environment LANG=C", LINE_NAMES.format("ExecStartPre", "LANG"))):
+    unit(name, line, says)
+unit("a comment that names the language", "# Environment=LC_ALL=C was here", None)
+unit("Environment= of another variable", "Environment=QT_SCALE_FACTOR=1", None)
+for where, kind, line, key in ((UNIT_FILE, "the unit", UNIT_LINE, "ExecStart"), (BUS_FILE, "the D-Bus file", BUS_LINE, "Exec"), (ENTRY, "the desktop entry", ENTRY_LINE, "Exec")):
+    for name, command, says in (("env LC_ALL=C", "/usr/bin/env LC_ALL=C ", LINE_NAMES.format(key, "LC_ALL")), ("env LANGUAGE=en", "env LANGUAGE=en ", LINE_NAMES.format(key, "LANGUAGE")), ("sh -c with LANG", "sh -c 'LANG=C exec \"$0\"' ", LINE_NAMES.format(key, "LANG")),
+                                ("env -u LANG", "env -u LANG ", LINE_NAMES.format(key, "LANG")), ("env -i", "env -i ", f"{key}= starts its program with none of the person's variables")):
+        FORMS.append((f"{kind}: {key}={name}", [(where, (line, f"{key}={command}@KDE_INSTALL_FULL_LIBEXECDIR@"))], says))
+    FORMS.append((f"{kind}: {key} = env LANG=C, spaces around the sign", [(where, (line, f"{key} = env LANG=C @KDE_INSTALL_FULL_LIBEXECDIR@"))], LINE_NAMES.format(key, "LANG")))
+FORMS.append(("a unit in debian", [("debian/sparky-stereo-throw.service", "[Service]\nEnvironment=LANG=C\n")], "debian/sparky-stereo-throw.service:2: " + LINE_NAMES.format("Environment", "LANG")))
 FORMS.append(("the line of the domain commented out", [("CMakeLists.txt", ("add_definitions(-DTRANSLATION_DOMAIN", "# add_definitions(-DTRANSLATION_DOMAIN"))], "TRANSLATION_DOMAIN is not set"))
 FORMS.append(("a comment that names the domain", [("CMakeLists.txt", '# TRANSLATION_DOMAIN="kde" was here\n')], None))
 plant(PAGE, "QML i18n", f'text: i18n("{NEW}")', NO_CONTEXT.format("i18n"))
@@ -249,6 +306,25 @@ for name, line in (("X-Sparky-Hint", '"X-Sparky-Hint": "A new shown sentence",')
 plant("data/sparkystereothrow.notifyrc", "a new plain key of the notifications", "\n[Event/new]\nHint=A new shown event\n", UNKNOWN_KEY.format("Hint"))
 plant("data/org.sparky.throw.desktop.in", "a new plain key of the desktop entry", "X-Sparky-Hint=A new shown name\n", UNKNOWN_KEY.format("X-Sparky-Hint"))
 plant("kcm/kcm_sparkystereo_throw.json", "a new key of the page's JSON", '        "Comment": "A new shown sentence",', "[KPlugin] Comment is read by a person and is not in the table")
+# the same files as their readers read them: a key beside another on its line, with a space before its sign, or given twice
+PAGE_FILE, TWICE_IN, SAYS = "kcm/kcm_sparkystereo_throw.json", "[{}] {} is given twice", "[{}] {} says \"A new shown sentence\", which is not what the table gives"
+ICON, SAID = '"Icon": "video-display",', '"A new shown sentence"'
+for name, text, says in (("the page's Description again, behind the Icon", f'{ICON} "Description": {SAID},', TWICE_IN.format("KPlugin", "Description")),
+                         ("the page's Name again, a space before the colon", f'"Name" : {SAID},\n        {ICON}', TWICE_IN.format("KPlugin", "Name")),
+                         ("the page's Name again, an escape in its key", f'"\\u004eame": {SAID},\n        {ICON}', TWICE_IN.format("KPlugin", "Name")),
+                         ("the page's German Name, behind the Icon", f'{ICON} "Name[de]": {SAID},', SAYS.format("KPlugin", "Name[de]")),
+                         ("a machine's key given twice", f"{ICON} {ICON}", TWICE_IN.format("KPlugin", "Icon")),
+                         ("a key of a list's object, on one line", f'{ICON} "FormFactors": [{{"Comment": {SAID}}}],', "[KPlugin|FormFactors] Comment is read by a person and is not in the table")):
+    FORMS.append(("the page's JSON: " + name, [(PAGE_FILE, (ICON, text))], says))
+FORMS.append(("the page's JSON: its keywords, behind another key", [(PAGE_FILE, ('"X-KDE-Weight": 70', f'"X-KDE-Weight": 70, "X-KDE-Keywords[de]" : {SAID}'))], TWICE_IN.format("", "X-KDE-Keywords[de]")))
+FORMS.append(("the page's JSON: no JSON", [(PAGE_FILE, ('"X-KDE-Weight": 70', '"X-KDE-Weight": 70,,'))], "this is no JSON"))
+for name, text, says in (("Comment = with spaces", "Comment = A new shown sentence\n", TWICE_IN.format("Desktop Entry", "Comment")), ("a space before the sign", "GenericName =A new shown name\n", "[Desktop Entry] GenericName is read by a person and is not in the table"),
+                         ("a key in from the margin", "  GenericName=A new shown name\n", "[Desktop Entry] GenericName is read by a person and is not in the table"), ("a German name of its own", "Name[de] = A new shown sentence\n", SAYS.format("Desktop Entry", "Name[de]")),
+                         ("a key for the shell to fill in", "Name[$e]=$HOME\n", UNKNOWN_KEY.format("Name[$e]")), ("a line that is no key", "A new shown sentence\n", "neither a key, a group nor a comment")):
+    plant(ENTRY, "the desktop entry: " + name, text, says)
+FORMS.append(("the desktop entry: its one Comment, spaces around the sign, changed", [(ENTRY, ("\nComment=Throws the desktop", "\nComment = Throws a new desktop"))], '[Desktop Entry] Comment says "Throws a new desktop'))
+plant("data/sparkystereothrow.notifyrc", "the notifications: Name = with spaces", "\n[Event/throwEnded]\nName = A new shown event\n", TWICE_IN.format("Event/throwEnded", "Name"))
+plant("data/sparkystereothrow.notifyrc", "the notifications: a new event, Name = with spaces", "\n[Event/new]\nName = A new shown event\n", "[Event/new] Name is read by a person and is not in the table")
 
 # what may stand
 plant("src/outputformat.cpp", "an allow-listed literal in its file", 'static const QString again = QStringLiteral("side by side");\n', None)
@@ -279,6 +355,13 @@ for where, says, text in (
         (SERVICE, "plan.error.message", "m_error = plan.error.message;"), (SERVICE, "plan.error.english()", "m_error = plan.error.english();"),
         (CLI, "a list of languages named at run time in toString(domain())", f"err << ki18nc({IN_TABLE}).toString(languages());"), (CLI, "toString(domain())", f"err << ki18nc({IN_TABLE}).toString(domain());"),
         ("CMakeLists.txt", "one inside if(FALSE) counts as set", ("add_definitions(-DTRANSLATION_DOMAIN=\\\"sparky-stereo-throw\\\")", "if(FALSE)\nadd_definitions(-DTRANSLATION_DOMAIN=\\\"sparky-stereo-throw\\\")\nendif()")),
+        ("CMakeLists.txt", "a name put together by string(APPEND ...)", 'set(X TRANSLATION)\nstring(APPEND X _DOMAIN=\\"kde\\")\nadd_compile_definitions(${X})\n'),
+        ("src/CMakeLists.txt", "a header given by -include", "add_compile_options(-include domain.h)\n"),
+        ("src/CMakeLists.txt", "a text put into a source by file(WRITE ...)", 'file(WRITE ${CMAKE_BINARY_DIR}/words.h "#define W \\"A new shown sentence\\"")\n'), (CLI, 'QProcessEnvironment\'s insert("LC_ALL", "C")', 'env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));'),
+        (UNIT_FILE, "a program named in Exec= or ExecStart=", (UNIT_LINE, "ExecStart=/usr/libexec/start-it @KDE_INSTALL_FULL_LIBEXECDIR@")),
+        ("debian/rules", "a line that debian/rules or CMake writes into a unit", "\nexecute_after_dh_auto_install:\n\tsed -i 's/^Type=/Environment=LANG=C\\nType=/' debian/tmp/usr/lib/systemd/user/*.service\n"),
+        (CLI, '"No_television_was_found" with replace()', "show(QString(\"No_television_was_found\").replace(u'_', u' '));"), (PAGE, '"No&nbsp;television&nbsp;found"', 'displayText: "No&nbsp;television&nbsp;found"'),
+        (PAGE, 'label["text"] = "Stopped"', 'onClicked: { label["text"] = "Stopped" }'), (PAGE, 'Binding { property: "text"; value: "Stopped" }', 'Binding { target: label; property: "text"; value: "Stopped" }'),
         ("src/CMakeLists.txt", 'a text given as -DWORDS="..."', f'add_definitions(-DWORDS="{NEW}")\n'),
         ("kcm/throwkcm.cpp", 'addItem("Automatic")', 'box->addItem(QStringLiteral("Automatic"));'), ("kcm/throwkcm.cpp", 'addAction("Stop")', 'menu->addAction(QStringLiteral("Stop"));'),
         (SERVICE, "or of a notification", 'auto a = notification->addAction(QStringLiteral("Stop"));'),
@@ -325,14 +408,14 @@ def run(form):
         for part in ("src", "kcm", "data", "po", "debian"):
             shutil.copytree(os.path.join(RECIPE, part), os.path.join(at, part))
         shutil.copy(os.path.join(RECIPE, "CMakeLists.txt"), at)
-        check = "check-sources.py"
+        checks = ["check-sources.py"]
         for where, text in texts:
             path = os.path.join(at, where)
             if not os.path.exists(path):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 open(path, "w").close()
             elif where.startswith("data/") or where == "kcm/kcm_sparkystereo_throw.json":
-                check = "make-po.py"
+                checks = ["make-po.py", "check-sources.py"]
             old, marker = open(path, "rb").read(), AT.get(where)
             if isinstance(text, tuple):  # what stands there, and what takes its place
                 marker, text = text
@@ -343,8 +426,11 @@ def run(form):
                 assert marker is None or marker.encode() in old, (where, marker)
                 new = old + text if marker is None else old.replace(marker.encode(), text + b"\n" + marker.encode(), 1)
             open(path, "wb").write(new)
-        command = [sys.executable, "-B", os.path.join(at, "po", "tools", check)] + (["--check"] if check == "make-po.py" else [at])
-        r = subprocess.run(command, capture_output=True, text=True)
+        for check in checks:  # the first that stops
+            command = [sys.executable, "-B", os.path.join(at, "po", "tools", check)] + (["--check"] if check == "make-po.py" else [at])
+            r = subprocess.run(command, capture_output=True, text=True)
+            if r.returncode:
+                break
     lines = [x for x in r.stdout.splitlines() if x.startswith("FAIL")]
     if says is None:
         good, seen = r.returncode == 0, "STOPPED" if r.returncode else "OVER" if name in PASSED else "passes"
