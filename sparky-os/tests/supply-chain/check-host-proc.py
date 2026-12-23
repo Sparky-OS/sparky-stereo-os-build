@@ -56,6 +56,7 @@ HOME = 'sparky-os/repo/build-provenance.sh'
 BUILDER, IMAGES = 'tools/https-only-build.sh', re.compile(r'(?m)^python3 -I "\$here/dockerfile-images\.py" "\$@"$')     # the one docker build, and its check
 OWN = {f'sparky-os/tests/supply-chain/{name}' for name in ('check-host-proc.py', 'test-host-proc.py', 'check-container-core.py', 'test-container-core.py')}
 OWN.add('sparky-os/lean/tests/test_provenance_init.py')     # it names the words the build user's container must get
+OWN.add('sparky-os/tests/supply-chain/test-dockerfile-images.py')     # it names the sentence of dockerfile-images.py; its docker is a stand-in
 CALLERS = 'hands on the words of its callers, whose options are read where they are written'
 # (file, kind, what was found): the reason it stays
 EXCEPTIONS = {
