@@ -73,7 +73,7 @@ Spirula Studio can automatically pick the sharpest frame from each short window 
 
 1. Open Spirula Studio and click **Create Dataset from Photos or Video...** (or **File > New Dataset...**).
 2. Click **Add photos...** for a photo folder, or **Add video...** for clips.
-3. For video, trim shaky ends in the preview with **Play**, **Pause**, **Start here** (`I`), **End here** (`O`) and **Whole video**, then set the rate beside each clip (default `2` frames per second, shown as `2 fps`; lower values keep fewer frames).
+3. For video, trim shaky ends in the preview with **Start here** (`I`), **End here** (`O`) and **Whole video**, then set the rate beside each clip (default `2` frames per second, shown as `2 fps`; lower values keep fewer frames).
 4. For stills, check **Photos into the dataset** (default **Copy, re-encoded as JPEG**); pick **Copy them** or **Leave them where they are** to skip re-encoding.
 5. Choose a separate, empty output dataset folder with **Browse...**.
 6. Under **Settings**, leave **Quality** on **High (recommended)**, **Camera / lens** on **OpenCV**, **Camera sharing** on **One camera per folder** and **Image matching** on **Automatic** for a single-lens capture.
@@ -154,7 +154,7 @@ With **Enable 3D** ticked, **Render width per eye** (default `1024` pixels) appe
 
 ## Going further
 
-- **360-degree footage:** choose **360 camera (360-camera)** under **Preset** on both screens, pick **Perspective views** or **Equirectangular panorama** under **Unwrap into (360 video)**, and mask out the operator.
+- **360-degree footage:** choose **360 camera (360-camera)** under **Preset** on both screens, for a GoPro `.360` file pick **Perspective views** or **Equirectangular panorama** under **Unwrap into (360 video)**, and mask out the operator.
 - **Masking moving objects or turntables:** tick **Remove moving or unwanted objects** (with **Hide masked areas from the reconstruction too** ticked), click **Get the model**, test via **Try the mask...**, fix misses in **Correct Masks** (**Pen** and **Propagate**), and pick **Ignore distractors** or **Cut out background** under **Mask mode**.
 - **Denser starting points:** tick **Enable dense reconstruction** (**Get the dense matching model** first), then choose **Dense cloud** under **Starting points**.
 - **Stopping and resuming:** use **Pause** to inspect, or **Stop** then **Stop and Save** to resume later via **File > Resume Training...**.

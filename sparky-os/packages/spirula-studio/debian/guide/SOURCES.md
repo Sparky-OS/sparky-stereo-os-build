@@ -6,7 +6,7 @@ Nothing in these files is edited in the recipe: a fault in the text is fixed at 
 
 | File | Origin |
 | --- | --- |
-| `guide.en.md` | the English guide as tried against the program (2026-12-18), with ten sentences made clearer and the seventeen figures placed (row 907e, 2026-12-20) |
+| `guide.en.md` | the English guide as tried against the program (2026-12-18), with ten sentences made clearer and the seventeen figures placed (row 907e, 2026-12-20), and two sentences corrected after trying them in this build (the preview does not play video, and only a `.360` file is unwrapped; 2026-12-23), which the nine translations still carry |
 | `guide.de.md`, `guide.es.md`, `guide.fr.md`, `guide.ja.md`, `guide.ko.md`, `guide.pt-BR.md`, `guide.zh-CN.md`, `guide.zh-TW.md` | the translations read by a second partner (row 907b, 2026-12-18), with the same ten sentences brought in step and the figures at the English page's places (row 907e) |
 | `guide.pl.md` | the Polish translation of row 907b, corrected for the controls the program shows in Polish and for the sentence about the interface's language (row 907d, 2026-12-19), then as above, with the examples menu's two entries as a Polish session shows them |
 | `graphics/*.svg` | ten wordless drawings keyed by numerals, one file for every language (row 907e; approved by Daniel, 2026-12-20) |
