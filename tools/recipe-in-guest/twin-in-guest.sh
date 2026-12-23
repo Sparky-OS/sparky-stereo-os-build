@@ -41,6 +41,8 @@ cp "$T/sparky-os/repo/reproducible.py" "$IN/reproducible.py"
 cp "$T/tools/https-only-apt.sh" "$IN/https-only-apt.sh"
 cp /etc/ssl/certs/ca-certificates.crt "$IN/host-ca.crt"
 {
+	# what the recipe's build-i386.sh passes besides (PipeWire's versions.sh)
+	[ ! -f "$RECIPE/versions.sh" ] || (. "$RECIPE/versions.sh" && printf 'export %q\n' "DEBIAN_VERSION=$DEBIAN_VERSION")
 	printf 'export %q\n' "DSC=$dsc" SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch
 	n=${#SPARKY_PROV_ARGS[@]}
 	for ((i = 0; i < n; i++)); do
@@ -50,6 +52,7 @@ cp /etc/ssl/certs/ca-certificates.crt "$IN/host-ca.crt"
 # the guest's init runs the input share's run.sh (buildguest-init.sh); here it is the recipe's own steps, unchanged; a
 # failed build leaves its logs, not its tree, for the out share
 printf '%s\n' 'set -uo pipefail' 'sysctl -qw net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 || true' \
+	'[ ! -f /tools/edition-sources.sh ] || sh /tools/edition-sources.sh || exit' \
 	'bash /tools/build-i386-in-container.sh; st=$?' '[ "$st" = 0 ] || rm -rf /work/source' 'exit "$st"' >"$IN/run.sh"
 cp --sparse=always "$BG/root.ext4" "$RUN/root.ext4"
 mkdir -p "$RUN/no-siblings"
