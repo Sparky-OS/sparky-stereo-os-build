@@ -220,7 +220,7 @@ sparky_build_step() {  # sets status, made and user of sparky_build_user_run
 	user=$(docker create --pull=never --ulimit core=1 --name "${name#/}-user-$1" --volumes-from "$from" --network "container:$from" \
 		--memory "$memory" --shm-size "$shm" "${limits[@]}" --user "$2:$3" "${SPARKY_OPEN_ARGS[@]}" \
 		--entrypoint "" "$image" bash /run/as-build-user.sh --enter "$1") && [ -n "$user" ] ||
-		{ sparky_build_say "the build user's container ${name#/}-user-$1 could not be created (docker create)"; return; }
+		{ sparky_build_say "the build user's container ${name#/}-user-$1 could not be created"; return; }
 	[ -z "${SPARKY_BUILD_USER_IDS:-}" ] || echo "$user" >> "$SPARKY_BUILD_USER_IDS"
 	docker start "$user" > /dev/null || { sparky_build_say "the build user's container $user could not be started (docker start)"; return; }
 	docker wait "$user" > "$SPARKY_BUILD_USER_DIR/ended" &
