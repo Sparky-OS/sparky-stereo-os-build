@@ -33,7 +33,7 @@ SRC=stereo-werkkzeug-$UPV
 NET=(--network none) SOURCES_MOUNT=() SOURCES_ARG=""
 if [ -n "${DEBIAN_SOURCES:-}" ]; then SOURCES_MOUNT=(-v "$(realpath "$DEBIAN_SOURCES")":/debian-sources:ro); SOURCES_ARG=/debian-sources; else NET=(); fi
 mkdir "$WORK/orig"
-docker run --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}stereo-werkkzeug-orig" --platform linux/amd64 --cpus "${CPUS:-4}" --ulimit core=1 \
+docker run --pull=never --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}stereo-werkkzeug-orig" --platform linux/amd64 --cpus "${CPUS:-4}" --ulimit core=1 \
 	"${NET[@]}" -v "$WORK/orig":/out -v "$HERE":/pkg:ro -v "$FR":/fr:ro "${SOURCES_MOUNT[@]}" -e OWNER="$(id -u):$(id -g)" -e SOURCES_ARG="$SOURCES_ARG" \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro "$IMAGE" bash -c '
 set -euo pipefail

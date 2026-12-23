@@ -27,6 +27,7 @@ mkdir -p "$OUT" "$DL"
 [ -z "$(ls -A "$OUT")" ] || { echo "$OUT is not empty" >&2; exit 1; }
 git -C "$TREE" diff --quiet "$PACKAGING_COMMIT" -- sparky-os/packages/ollama || { echo "the recipe differs from $PACKAGING_COMMIT: commit first" >&2; exit 1; }
 . "$TREE/sparky-os/repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
 sparky_provenance_init "$IMAGE" "$HERE"
 WORK=$(mktemp -d "${SPARKY_SCRATCH:?}/ollama.XXXXXX")
 trap 'chmod -R u+w "$WORK" 2>/dev/null; rm -rf "$WORK"' EXIT

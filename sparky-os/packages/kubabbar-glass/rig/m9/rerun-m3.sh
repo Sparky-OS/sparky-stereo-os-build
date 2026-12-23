@@ -32,7 +32,7 @@ common=(OUTPUTS=1 W=1920 H=1080 SETTLE=4 USER_SETUP=/rig-scripts/translucency-pr
 load() { echo "$(date -u +%FT%TZ) $1; load: $(cut -d' ' -f1-3 /proc/loadavg)" | tee -a "$OUT/load.log"; }
 contain() { # NAME IMAGE OUTDIR COMMAND...: a program of the rig's packages in a container of its own, as the person
 	local name=$1 img=$2 o=$3; shift 3
-	docker run --rm --init --name "$NAME_PREFIX-$name-$$" --ulimit core=1 --network none --cpus 4 --user "$(id -u):$(id -g)" \
+	docker run --pull=never --rm --init --name "$NAME_PREFIX-$name-$$" --ulimit core=1 --network none --cpus 4 --user "$(id -u):$(id -g)" \
 		-e HOME=/tmp -e GTK2_GALLERY=/bin2/gallery-gtk2 --mount "type=bind,src=$M9,dst=/m9,readonly" \
 		--mount "type=bind,src=$RECIPE,dst=/recipe,readonly" --mount "type=bind,src=$BIN,dst=/bin2,readonly" \
 		--mount "type=bind,src=$o,dst=/out" "$img" "$@"

@@ -38,8 +38,10 @@ apt_in() { chroot $R apt-get -y -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-co
 mounts() {
 	mountpoint -q $R/proc || mount -t proc proc $R/proc
 	# the kernel is the build host's: no package's script in the chroot writes its settings (row 1358). procps's own is stopped by
-	# ischroot; this stops every other one. No step of these scripts writes there
-	mountpoint -q $R/proc/sys || { mount --bind $R/proc/sys $R/proc/sys && mount -o remount,bind,ro $R/proc/sys; }
+	# ischroot; this stops every other one. No step of these scripts writes there. Two commands in the braces, never `&&`: set -e
+	# does not see a failure before `&&` (tests/supply-chain/test-build-loops.sh)
+	mountpoint -q $R/proc/sys || { mount --bind $R/proc/sys $R/proc/sys; mount -o remount,bind,ro $R/proc/sys; }
+	mountpoint -q $R/proc/sysrq-trigger || { mount --bind $R/proc/sysrq-trigger $R/proc/sysrq-trigger; mount -o remount,bind,ro $R/proc/sysrq-trigger; }
 	mountpoint -q $R/sys || mount -t sysfs sys $R/sys
 	mountpoint -q $R/dev || { mount --rbind /dev $R/dev; mount --make-rslave $R/dev; }
 	mkdir -p $R/repo $R/stage $R/var/cache/apt/archives $R/home/sparkybackup-sys $R/home/sparkybackup-out

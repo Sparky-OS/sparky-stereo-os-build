@@ -10,6 +10,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../.." && pwd)
 . "$HERE/../../repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
 OUT=${OUT:?Set OUT to the workspace output directory}
 : "${SPARKY_LC_ARCHIVE_DIR:?the folder of the link gate, mounted at /archive: see sparky-os/lean/archive.md}"
 REPO=${REPO:?the published tree of the edition, mounted read-only at /repo}

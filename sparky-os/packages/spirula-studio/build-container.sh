@@ -15,6 +15,7 @@ ROOT=$(cd "$BUILD/.." && pwd)
 mkdir -p "$OUT" "$SPARKY_LC_SCRATCH"
 export SPARKY_PROVENANCE_REQUIRED=1
 . "$BUILD/repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
 sparky_provenance_init "$SPARKY_BUILDER_IMAGE" "$HERE"
 extra=()
 if [[ -z ${SPIRULA_REPACK_FROM:-} ]]; then

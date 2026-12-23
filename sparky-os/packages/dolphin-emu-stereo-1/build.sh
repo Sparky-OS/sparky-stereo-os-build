@@ -27,8 +27,7 @@ docker run -d --name "$name" --pull=never --ulimit core=1 --cpus 4 --platform li
 	-v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
 	"$IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/build.log 2>&1' >/dev/null
-sparky_build_serve docker wait "$name" > /dev/null &
-while [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ]; do sleep 10; done
+sparky_build_serve docker wait "$name" > /dev/null || true      # its status is read below
 status=$(docker wait "$name")
 docker rm "$name" >/dev/null
 [ "$status" = 0 ] || { echo "the build failed (exit $status): $WORK/build.log" >&2; exit 1; }

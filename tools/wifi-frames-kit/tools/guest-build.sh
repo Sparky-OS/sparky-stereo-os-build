@@ -18,7 +18,7 @@ uid=$(id -u); gid=$(id -g)
 note_id() { docker inspect -f '{{.Id}}' "$1" >>"$L/.container-ids"; }
 
 docker rm -f mt1019-guestroot >/dev/null 2>&1 || true
-docker run -d --name mt1019-guestroot --ulimit core=1 --platform linux/amd64 \
+docker run --pull=never -d --name mt1019-guestroot --ulimit core=1 --platform linux/amd64 \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v /K3D/partners/https-only-apt.sh:/run/https-only-apt.sh:ro \
 	-e SUITE="$suite" -v "$deb":/run/image.deb:ro mt1019-base:testing-20261123 sh -c '
 set -e
@@ -104,7 +104,7 @@ docker rm mt1019-guestroot >/dev/null
 
 # the ext4 image: extracted as root inside a throwaway container, the image file handed back to the lane's user
 docker rm -f mt1019-guestimg >/dev/null 2>&1 || true
-docker run -d --name mt1019-guestimg --ulimit core=1 --network none -v "$G":/g mt1019-tools:forky sh -c "
+docker run --pull=never -d --name mt1019-guestimg --ulimit core=1 --network none -v "$G":/g mt1019-tools:forky sh -c "
 set -e
 mkdir /r && tar -xf /g/root.tar -C /r
 rm -f /g/root.ext4

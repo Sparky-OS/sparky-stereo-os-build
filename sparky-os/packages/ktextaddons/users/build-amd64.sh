@@ -14,6 +14,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 . "$HERE/../../../repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
 [ $# -eq 4 ] || { sed -n '/^# Usage/,/^#   ARCHIVE/p' "$0" >&2; exit 2; }
 : "${IMAGE:?the builder image users/builder.sh made}" "${SPARKY_EDITION_REPO:?the published tree of the edition}"
 RECIPE=$(cd "$1" && pwd -P)

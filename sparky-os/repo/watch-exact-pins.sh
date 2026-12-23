@@ -9,7 +9,7 @@
 # Usage: watch-exact-pins.sh OUT EDITION_PACKAGES [EDITION_PACKAGES ...]   (published tree first, then a pool)
 # Environment: DOCKER_HOST, NAME (the container's name, default exact-pins-watch), BASE (default debian:testing),
 #   CONTAINER_IDS (a file the container's id is appended to before it is removed), FAIL_ON_WARN=1 (exit 1 on a warning),
-#   PULL (docker run's pull policy, default missing), EXTRA_ROOT (a folder copied over the container's root before apt reads its sources: the sources an installed edition
+#   PULL (docker run's pull policy, default never), EXTRA_ROOT (a folder copied over the container's root before apt reads its sources: the sources an installed edition
 #   has only on some machines, such as NVIDIA's from sparky-stereo-cuda-repo, with the keyring they name).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -25,7 +25,7 @@ OUT=$(realpath "$OUT")
 EXTRA=()
 [ -z "${EXTRA_ROOT:-}" ] || EXTRA=(-v "$(cd "$EXTRA_ROOT" && pwd)":/extra:ro)
 rc=0
-docker run --name "$NAME" --pull "${PULL:-missing}" --ulimit core=1 --platform linux/amd64 -e HOSTID="$(id -u):$(id -g)" -v "$OUT":/out \
+docker run --name "$NAME" --pull "${PULL:-never}" --ulimit core=1 --platform linux/amd64 -e HOSTID="$(id -u):$(id -g)" -v "$OUT":/out \
 	--add-host repo.sparkyos.org:127.0.0.1 --add-host d2server:127.0.0.1 "${EXTRA[@]}" \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$tree/tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
 	"${BASE:-debian:testing}" sh -c '

@@ -441,7 +441,7 @@ def run_job_locked(name, job, cfg, args, ctx):
     if proxy_mode:
         image = VM_TO_DOCKER["suse-qt611"]
         entry = None
-    elif not image_present(image):
+    if not image_present(image):
         if image.startswith("kde-ci-local/krita"):
             return ("SKIP", "no Docker image of Krita's job image: run 'kde-ci-local --build-krita-image' once", log, 0)
         if image.startswith("kde-ci-local/"):
@@ -504,7 +504,7 @@ def run_job_locked(name, job, cfg, args, ctx):
     open(os.path.join(sitedir, "sitecustomize.py"), "w").write(SITECUSTOMIZE)
 
     d = env["CI_PROJECT_DIR"]
-    cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "--user", "1000:1000",
+    cmd = ["docker", "run", "--rm", "--pull=never", "--platform", "linux/amd64", "--user", "1000:1000",
            "--ulimit", "core=1",
            "--cpus", CPUS, "--shm-size", "1g", "--init",
            "-v", f"{jobdir}:{d}", "-w", d,

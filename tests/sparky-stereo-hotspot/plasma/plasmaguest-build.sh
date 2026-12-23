@@ -18,7 +18,7 @@ note_id() { docker inspect -f '{{.Id}}' "$1" >>"$L/.container-ids"; }
 REPO=$(readlink -f /var/tmp/sparky-repo-current)
 
 docker rm -f hs1016-pgroot >/dev/null 2>&1 || true
-docker run -d --name hs1016-pgroot --ulimit core=1 --cpus 4 --platform linux/amd64 \
+docker run --pull=never -d --name hs1016-pgroot --ulimit core=1 --cpus 4 --platform linux/amd64 \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v /K3D/partners/https-only-apt.sh:/run/https-only-apt.sh:ro \
 	-v "$deb":/run/image.deb:ro -v "$REPO":/repo:ro -v "$S/archive":/archive:ro \
 	-v "$L/kit/guest/plasma-setup.sh":/run/plasma-setup.sh:ro hs1016-base:testing-20261130 sh -c '
@@ -100,7 +100,7 @@ note_id hs1016-pgroot
 docker rm hs1016-pgroot >/dev/null
 
 docker rm -f hs1016-pgimg >/dev/null 2>&1 || true
-docker run -d --name hs1016-pgimg --ulimit core=1 --network none -v "$G":/g -v "$S/guest":/pg:ro hs1016-tools:forky sh -c "
+docker run --pull=never -d --name hs1016-pgimg --ulimit core=1 --network none -v "$G":/g -v "$S/guest":/pg:ro hs1016-tools:forky sh -c "
 set -e
 mkdir /r && tar -xf /g/root.tar -C /r
 rm -f /g/root.ext4

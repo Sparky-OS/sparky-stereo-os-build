@@ -34,7 +34,7 @@ sparky_build_serve docker run --rm --ulimit core=1 --name "$name" --cpus 4 --pla
 [ "$status" = 0 ] || { echo "the build failed (exit $status): $WORK/build.log" >&2; exit 1; }
 # the test: our build must put the arrows together for the theme that asks, and leave the other theme as before
 status=0
-docker run --rm --ulimit core=1 --name "$name-test" --cpus 4 --platform linux/amd64 \
+docker run --pull=never --rm --ulimit core=1 --name "$name-test" --cpus 4 --platform linux/amd64 \
 	-v "$WORK":/work -v "$HERE/tests/scroll-arrows":/test:ro -v "$SPARKY_REPO_DIR":/repo:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
 	"${SPARKY_TEST_IMAGE:-$IMAGE}" bash -c 'trap "chown -R 1000:1000 /work/test" EXIT; sh /run/https-only-apt.sh && cd /work/lc &&

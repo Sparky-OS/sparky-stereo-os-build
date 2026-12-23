@@ -16,7 +16,7 @@ wired_ok() {  # wired_ok FILE
 	run=$(grep -n -E 'docker (run|create)' "$f" | grep -v '^[0-9]*:#' | head -1 | cut -d: -f1)
 	[ -n "$init" ] && [ -n "$run" ] && [ "$init" -lt "$run" ] || { echo "$f: sparky_provenance_init is not before the container starts"; return 1; }
 	# grep -c reads to the end: with grep -q, sed's next 4 KB block met a closed pipe (SIGPIPE) and pipefail failed a wired script under load
-	sed -n "${run},\$p" "$f" | grep -c '"${SPARKY_PROV_ARGS\[@\]}"' >/dev/null || { echo "$f: docker run lacks \"\${SPARKY_PROV_ARGS[@]}\""; return 1; }
+	sed -n "${run},\$p" "$f" | grep -c '"${SPARKY_PROV_ARGS\[@\]}"' >/dev/null || { echo "$f: the launch lacks \"\${SPARKY_PROV_ARGS[@]}\""; return 1; }
 }
 n=0
 while IFS= read -r f; do
@@ -31,8 +31,8 @@ sed 's/"${SPARKY_PROV_ARGS\[@\]}" //' "$T/ok.sh" > "$T/noargs.sh"
 sed '/^sparky_provenance_init /d' "$T/ok.sh" > "$T/noinit.sh"
 sed '/build-provenance.sh"$/d' "$T/ok.sh" > "$T/nosource.sh"
 # the same script written with docker create and docker start is wired too, and its broken copies are red
-sed 's/docker run /docker create /' "$T/ok.sh" > "$T/create.sh"
-grep -q 'docker create ' "$T/create.sh" && wired_ok "$T/create.sh" && echo "ok   green  docker create form" || { echo "FAIL green docker create form"; fail=1; }
+sed 's/docker run\b/docker create/' "$T/ok.sh" > "$T/create.sh"
+grep -q 'docker create' "$T/create.sh" && wired_ok "$T/create.sh" && echo "ok   green  the create form" || { echo "FAIL green the create form"; fail=1; }
 sed 's/"${SPARKY_PROV_ARGS\[@\]}" //' "$T/create.sh" > "$T/create-noargs.sh"
 sed '/^sparky_provenance_init /d' "$T/create.sh" > "$T/create-noinit.sh"
 for c in noargs noinit nosource create-noargs create-noinit; do
@@ -53,7 +53,7 @@ while IFS= read -r f; do
 	audit_driver "$f" || { echo "FAIL: ${f#$OS/} runs a container that reaches the gate and neither calls sparky_provenance_init nor sets SPARKY_PROVENANCE_OPTOUT"; fail=1; }
 done < <(grep -rlE 'check-debs|build-in-container|build-lc|build-dh-lean|build-entry' "$OS/packages" "$OS/release" "$OS/upstream" --include=*.sh --include=*.py | grep -v '/tests/')
 echo "$m files that reach the gate audited for a provenance call or opt-out"
-printf '%s\n' '#!/bin/bash' 'docker run --rm img bash /tools/build-in-container.sh' > "$T/driver-bad.sh"
+printf '%s\n' '#!/bin/bash' 'docker run --pull=never --rm img bash /tools/build-in-container.sh' > "$T/driver-bad.sh"
 cp "$T/driver-bad.sh" "$T/driver-ok.sh"; sed -i '2i sparky_provenance_init img' "$T/driver-ok.sh"
 audit_driver "$T/driver-bad.sh" && { echo "FAIL red driver-bad: accepted"; fail=1; } || echo "ok   red  driver without the call"
 audit_driver "$T/driver-ok.sh" && echo "ok   green driver with the call" || { echo "FAIL green driver-ok"; fail=1; }
@@ -71,5 +71,10 @@ python3 "$OS/tests/supply-chain/test-container-core.py" || fail=1
 # row 1358: no container gives root a writable view of the build host's kernel settings
 python3 "$OS/tests/supply-chain/check-host-proc.py" "$OS/.." || fail=1
 PYTHONDONTWRITEBYTECODE=1 python3 "$OS/tests/supply-chain/test-host-proc.py" || fail=1
+# row 1367: the one docker build of the tree asks no registry for a missing image (a stand-in docker)
+PYTHONDONTWRITEBYTECODE=1 python3 "$OS/tests/supply-chain/test-dockerfile-images.py" || fail=1
+# row 1367: the mount steps of the ISO scripts and the launchers' waits; and the helper itself, with a stand-in docker (about 90 s)
+bash "$OS/tests/supply-chain/test-build-loops.sh" "$OS/.." || fail=1
+(cd "$OS" && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest lean.tests.test_provenance_init) || { echo "FAIL: the launchers' helper (lean/tests/test_provenance_init.py)"; fail=1; }
 PYTHONDONTWRITEBYTECODE=1 python3 "$OS/tests/supply-chain/test-smoke-notes.py" || fail=1
 [ $fail = 0 ] && echo "ALL PASS" || { echo "FAILED"; exit 1; }

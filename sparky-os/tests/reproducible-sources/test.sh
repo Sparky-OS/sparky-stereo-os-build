@@ -81,7 +81,7 @@ if run_three "$OS"; then
 	d=$(sed -n 's/^ -- [^>]*>  //p' "$T/out-a/fixture_1.0-2+lc1.changelog" | head -2 | tr '\n' '|')
 	[ "$d" = "$(python3 "$OS/repo/reproducible.py" rfc2822 $STAMP)|$(python3 "$OS/repo/reproducible.py" rfc2822 $STAMP)|" ] && ok "both new changelog entries carry the recipe date" || bad "entry dates: $d"
 	tar -tf "$T/out-a/fixture_1.0-2+lc1.debian.tar.xz" | grep -qx data.bin && ok "the include-binaries file travels in the Debian tarball (and is covered)" || bad "data.bin is not in the Debian tarball"
-	tar -tvf "$T/out-a/fixture_1.0-2+lc1.debian.tar.xz" --full-time | awk '{print $4" "$5}' | sort -u > "$T/times"
+	TZ=UTC tar -tvf "$T/out-a/fixture_1.0-2+lc1.debian.tar.xz" --full-time | awk '{print $4" "$5}' | sort -u > "$T/times"
 	[ "$(wc -l < "$T/times")" -eq 1 ] && grep -q '^2026-11-06 14:17:11' "$T/times" && ok "every tar member has the recipe time" || bad "tar times: $(cat "$T/times" | head -3)"
 	tar -tvf "$T/out-a/fixture_1.0-2+lc1.debian.tar.xz" | awk '{print $1}' | grep -qvE '^d.........$|^-rw-r--r--$|^-rwxr-xr-x$' && bad "unexpected modes in the tar" || ok "modes are 0644, 0755 or directories"
 else
@@ -125,14 +125,25 @@ else
 fi
 # ORDER 421b: the engine step. A build script that calls sparky_provenance_init gets its recipe's date (SOURCE_DATE_EPOCH, else the
 # last commit touching the script's folder, clean tree), the changelog date in UTC, and the container arguments carrying both and
-# reproducible.py; with no date it stops (return 1) and says why.
-E=$T/engine; mkdir -p "$E/sparky-os/repo" "$E/sparky-os/packages/demo" "$E/sparky-os/packages/other"
+# reproducible.py; with no date it stops (return 1) and says why. The call also stops when its image is not on this machine (row 1367),
+# so a stand-in docker that holds one made-up image stands on PATH for this step: it runs the same with Docker, without it, and never asks it.
+E=$T/engine; mkdir -p "$T/stand-in" "$E/sparky-os/repo" "$E/sparky-os/packages/demo" "$E/sparky-os/packages/other"
 cp "$OS/repo/build-provenance.sh" "$OS/repo/reproducible.py" "$E/sparky-os/repo/"
+cat > "$T/stand-in/docker" <<'DOCKER'
+#!/bin/sh
+case "$*" in
+"image inspect --format {{.Id}} stand-in:1") echo sha256:0000000000000000000000000000000000000000000000000000000000000000 ;;
+"image inspect --format {{range .RepoDigests}}{{.}} {{end}} stand-in:1") echo ;;
+"image inspect "*) echo "Error response from daemon: No such image" >&2; exit 1 ;;
+*) echo "the stand-in docker was asked to $*" >&2; exit 1 ;;
+esac
+DOCKER
+chmod +x "$T/stand-in/docker"; without=$PATH; PATH=$T/stand-in:$PATH
 cat > "$E/sparky-os/packages/demo/build.sh" <<'DEMO'
 #!/bin/bash
 set -euo pipefail
 . "$(dirname "$0")/../../repo/build-provenance.sh"
-sparky_provenance_init no-such-image:0
+sparky_provenance_init "${DEMO_IMAGE:-stand-in:1}"
 echo "EPOCH=$SOURCE_DATE_EPOCH"
 echo "RFC=$SOURCE_DATE_RFC2822"
 printf 'ARG %s\n' "${SPARKY_PROV_ARGS[@]}"
@@ -147,6 +158,9 @@ grep -qx "RFC=Thu, 01 Oct 2026 10:00:00 +0000" <<<"$out" && ok "the changelog da
 grep -qx "ARG SOURCE_DATE_EPOCH=$want" <<<"$out" && grep -q "ARG SOURCE_DATE_RFC2822=Thu, 01 Oct 2026" <<<"$out" && grep -q "ARG type=bind,src=$E/sparky-os/repo/reproducible.py,dst=/run/reproducible.py,readonly" <<<"$out" && grep -q 'ARG SPARKY_SOURCE_DATE_BASIS=the last commit touching sparky-os/packages/demo' <<<"$out" && ok "the container arguments carry the date, its basis and reproducible.py" || bad "engine args: $out"
 out=$(SOURCE_DATE_EPOCH=$STAMP bash "$E/sparky-os/packages/demo/build.sh" 2>&1)
 grep -qx "EPOCH=$STAMP" <<<"$out" && grep -q 'ARG SPARKY_SOURCE_DATE_BASIS=environment' <<<"$out" && ok "SOURCE_DATE_EPOCH set by the caller wins and the basis says so" || bad "engine env: $out"
+if out=$(DEMO_IMAGE=no-such-image:0 bash "$E/sparky-os/packages/demo/build.sh" 2>&1); then bad "red: an image that is not on this machine passed: $out"; else
+	grep -q 'the image no-such-image:0 is not on this machine' <<<"$out" && ok "red: an image that is not on this machine stops the call and is named" || bad "missing image message: $out"
+fi
 echo dirty >> "$E/sparky-os/packages/demo/a"
 if out=$(env -u SOURCE_DATE_EPOCH bash "$E/sparky-os/packages/demo/build.sh" 2>&1); then bad "red: a recipe with uncommitted changes got a date: $out"; else
 	grep -q 'not committed' <<<"$out" && grep -q 'no source date' <<<"$out" && ok "red: an uncommitted recipe stops the call and names the way out" || bad "dirty message: $out"
@@ -161,10 +175,11 @@ import provenance_args
 provenance_args.SCRIPT = e / 'sparky-os/repo/build-provenance.sh'
 os.system('cd %s/sparky-os/packages/demo && git checkout -q a' % e)
 os.environ.pop('SOURCE_DATE_EPOCH', None)
-words = provenance_args.provenance_args('no-such-image:0', e / 'sparky-os/packages/demo')
+words = provenance_args.provenance_args('stand-in:1', e / 'sparky-os/packages/demo')
 assert f'SOURCE_DATE_EPOCH={want}' in words, words
 PY
 then ok "release/provenance_args.py hands a Python driver the same date"; else bad "provenance_args"; fi
+PATH=$without
 
 # ORDER 421b: no script that writes a source reads the clock or packs an unnormalized tree; a broken copy is caught
 ROOT=$(cd "$OS/.." && pwd)

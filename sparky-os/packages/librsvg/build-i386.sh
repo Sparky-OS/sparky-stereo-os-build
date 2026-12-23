@@ -51,14 +51,15 @@ cd /work
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_i386.deb
 rm -rf /work/source' > /dev/null
 sparky_build_serve docker wait "$name" > /dev/null &
+ended=$!
 guard=ok
-while [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ]; do
+while kill -0 "$ended" 2> /dev/null; do      # to the container's end: a question to Docker without an answer ends no guard
 	root=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
 	disk=$(df -BG --output=avail "$WORK" | tail -1 | tr -dc 0-9)
 	if [ "$root" -lt 12 ] || [ "$disk" -lt 10 ]; then
-		echo "stopping the build: / has ${root} GB and $WORK ${disk} GB free" >&2
-		docker kill "$name" >/dev/null
+		[ "$guard" = stopped ] || echo "stopping the build: / has ${root} GB and $WORK ${disk} GB free" >&2
 		guard=stopped
+		docker kill "$name" >/dev/null || true      # asked again in 5 s when Docker did not answer
 	fi
 	sleep 5
 done

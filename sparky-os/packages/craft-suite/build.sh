@@ -31,9 +31,23 @@ common=(--ulimit core=1 --cpus 4 --memory 24g --platform linux/amd64 -e "SUITE_R
 	--mount "type=bind,src=$HERE/../..,dst=/toolkit,readonly" --mount "type=bind,src=$HERE,dst=/tools,readonly")
 
 guarded() {    # guarded NAME: wait for the container, sampling the disk every 5 s; kill it 1 GiB above the floor
-	local name=$1 free low
+	local name=$1 free low ended failed=0
 	low=$(df --output=avail -B1 "$disk" | tail -1)
-	while [ "$(docker inspect -f '{{.State.Running}}' "$name" 2>/dev/null)" = true ]; do
+	docker wait "$name" >/dev/null &
+	ended=$!
+	while :; do      # to the container's end, and no other: a docker wait that failed says nothing about it and is asked again
+		if ! kill -0 "$ended" 2>/dev/null; then
+			! wait "$ended" || break
+			failed=$((failed + 1))
+			if [ "$failed" -ge 12 ]; then
+				echo "disk guard: Docker did not tell the end of $name $failed times (its words are above), so its disk is not watched any more: stopping it, and the step counts as failed" >&2
+				docker kill "$name" >/dev/null
+				return 1
+			fi
+			echo "disk guard: docker wait $name failed (its words are above): asking again" >&2
+			docker wait "$name" >/dev/null &
+			ended=$!
+		fi
 		free=$(df --output=avail -B1 "$disk" | tail -1)
 		[ "$free" -ge "$low" ] || low=$free
 		echo "$low" >"$WORK/disk-lowest-free-bytes.$name"
@@ -66,7 +80,6 @@ docker run "${SPARKY_PROV_ARGS[@]}" -d --name "$name" "${common[@]}" -e STEP=dep
 	--mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
 	--mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
 	"$BASE_IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/deps.log 2>&1' >/dev/null
-while [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ]; do sleep 5; done
 [ "$(docker wait "$name")" = 0 ] || { docker rm "$name" >/dev/null; echo "the deps step failed: $WORK/deps.log" >&2; exit 1; }
 docker commit "$name" "$image" >/dev/null
 docker rm "$name" >/dev/null

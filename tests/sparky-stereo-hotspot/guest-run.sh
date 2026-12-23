@@ -26,7 +26,7 @@ if [ "${RESULT_DISK:-}" = 1 ]; then
 	disk=(-drive "file=/results/$scen.disk,if=virtio,format=raw")
 	GUEST_APPEND="${GUEST_APPEND:-} hs1016.local=1"
 fi
-docker run -d --name "$name" --ulimit core=1 --cpus 2 --network none --user "$(id -u):$(id -g)" --group-add "$kvm_gid" \
+docker run --pull=never -d --name "$name" --ulimit core=1 --cpus 2 --network none --user "$(id -u):$(id -g)" --group-add "$kvm_gid" \
 	--device /dev/kvm -v "$S/${GUEST_DIR:-guest}":/g:ro -v "$L":/kit:ro -v "$STAGE":/stage:ro -v "$RES":/results \
 	"$TOOLS_IMAGE" qemu-system-x86_64 -enable-kvm -cpu host -m 3072 -smp 2 -nographic -no-reboot \
 	-kernel /g/vmlinuz -initrd /g/initrd.gz \

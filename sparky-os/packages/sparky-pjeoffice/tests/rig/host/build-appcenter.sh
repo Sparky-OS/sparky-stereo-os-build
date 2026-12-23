@@ -7,8 +7,9 @@ AC=/K3D/partners/queue/pje-office-2/src/appcenter
 OUT=/var/tmp/pje-office-18/out/appcenter
 SCRATCH=/var/tmp/pje-office-18/linkscratch
 IMAGE=pj18-build:2
-rm -rf "$OUT"; mkdir -p "$OUT" "$SCRATCH"
 . "$BT/sparky-os/repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
+rm -rf "$OUT"; mkdir -p "$OUT" "$SCRATCH"
 cd "$BT/sparky-os/packages/sparky-aptus-stereo-appcenter"
 SPARKY_PROVENANCE_REQUIRED=1 sparky_provenance_init "$IMAGE" "$PWD"
 docker run --rm --name pj18-build-ac --pull=never --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" -e HOME="$SCRATCH/home" -e OUT="$OUT" \
