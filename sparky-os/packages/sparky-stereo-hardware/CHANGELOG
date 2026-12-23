@@ -1,4 +1,13 @@
 -------------------------------------------------------------------------------
+  Version 0.1.60 (2026-12-22)
+-------------------------------------------------------------------------------
+  * Rows 793b and 1323: LOCAL255 (OpenLogi could not be installed because Stereo APTus is not on the computer) and LOCAL257 (on a
+    metered connection its size could not be read) are in German, Spanish, French, Japanese, Korean, Polish, Brazilian Portuguese
+    and both Chinese, as reviewed in row 793b; 0.1.58 and 0.1.59 showed them in English in those nine languages.
+  * Recommends: sparky-aptus-stereo-appcenter (>= 0.1.33) and Breaks: sparky-aptus-stereo-appcenter (<< 0.1.33): the app center that
+    says the same installation's sentences in the ten languages. Depends and Pre-Depends are those of 0.1.59.
+
+-------------------------------------------------------------------------------
   Version 0.1.59 (2026-12-18)
 -------------------------------------------------------------------------------
   * Row 793, continuation 2 (the second review). The held-download problem (LOCAL250) is again the translation that 0.1.57 had in

@@ -1,0 +1,82 @@
+Description: Say why the EFI system partition is not mounted, in the program's language; load the Korean and Chinese files
+ The line printed when the partition of the target's /etc/fstab could not be
+ mounted at /boot/efi was English in every language and said "was not found",
+ where mount can also fail for another reason (a damaged file system is a
+ rescue case), and mount's own message was hidden.
+ Now the sentence is LOCAL30 of the language files (LOCAL1 to LOCAL15 are this
+ script's, LOCAL16 to LOCAL29 the help window's), it says "could not be
+ mounted", and the partition and mount's message stand under it. They are
+ printed from a temporary file, so no text of the fstab or of a language file
+ is a part of the command the terminal runs; the file goes with the clean-up.
+ A language file without LOCAL30 (Greek, Finnish, Hungarian, Indonesian,
+ Italian, European Portuguese, Russian, Ukrainian) says it in English.
+ The language files are chosen by a chain of greps with no place for Korean
+ and Chinese: three branches are added here and in the help script, for the
+ files ko, zh_CN and zh_TW that this package adds.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (queue rows 1287 and 1323)
+Forwarded: no
+Last-Update: 2026-12-22
+---
+--- a/bin/sparky-chrooter
++++ b/bin/sparky-chrooter
+@@ -38,10 +38,19 @@
+ . $DEFLOCDIR/ru
+ elif [ "`cat /etc/default/locale | grep LANG= | grep uk`" != "" ]; then
+ . $DEFLOCDIR/uk
++elif [ "`cat /etc/default/locale | grep LANG= | grep ko`" != "" ]; then
++. $DEFLOCDIR/ko
++elif [ "`cat /etc/default/locale | grep LANG= | grep zh_CN`" != "" ]; then
++. $DEFLOCDIR/zh_CN
++elif [ "`cat /etc/default/locale | grep LANG= | grep zh_TW`" != "" ]; then
++. $DEFLOCDIR/zh_TW
+ else
+ . $DEFLOCDIR/en
+ fi
+ 
++# a language file without the edition's sentence says it in English, as a language without a file does
++[ "$LOCAL30" = "" ] && LOCAL30=`. $DEFLOCDIR/en; echo "$LOCAL30"`
++
+ testroot="`whoami`"
+ if [ "$testroot" != "root" ]; then
+ 	echo "must be root... exiting..."
+@@ -169,10 +178,14 @@
+ 
+ # UEFI Live: the target's EFI system partition and the firmware's variables, for grub-install and efibootmgr
+ CHROOTCMD="chroot /mnt /bin/bash"
++ESPNOTE=
+ if [ -d /sys/firmware/efi ]; then
+ 	ESPSPEC=`awk '$1 !~ /^#/ && $2 == "/boot/efi" {print $1; exit}' /mnt/etc/fstab`
+-	if [ "$ESPSPEC" != "" ] && ! mount "$ESPSPEC" /mnt/boot/efi 2>/dev/null; then
+-		CHROOTCMD="echo 'The EFI system partition $(echo "$ESPSPEC" | tr -cd 'A-Za-z0-9=/_.:-') named in /etc/fstab was not found: /boot/efi is not mounted.'; $CHROOTCMD"
++	if [ "$ESPSPEC" != "" ] && ! ESPREASON=`mount "$ESPSPEC" /mnt/boot/efi 2>&1`; then
++		# read from a file: neither the sentence, the fstab's text nor mount's message is ever a part of the command
++		ESPNOTE=`mktemp`
++		printf '%s\n%s\n%s\n\n' "$LOCAL30" "$ESPSPEC" "$ESPREASON" | tr -d '\000-\010\013-\037\177' > "$ESPNOTE"
++		CHROOTCMD="cat $ESPNOTE; $CHROOTCMD"
+ 	fi
+ 	mountpoint -q /sys/firmware/efi/efivars && mount -o bind /sys/firmware/efi/efivars /mnt/sys/firmware/efi/efivars
+ fi
+@@ -194,6 +207,7 @@
+ 		mv /mnt/etc/resolv.conf.bak /mnt/etc/resolv.conf
+ 	fi
+ 	umount -R /mnt
++	[ "$ESPNOTE" != "" ] && rm -f "$ESPNOTE"
+ 	exit 0
+ fi
+ 
+--- a/opt/sparky-chrooter-help
++++ b/opt/sparky-chrooter-help
+@@ -34,6 +34,12 @@
+ . $DEFLOCDIR/ru
+ elif [ "`cat /etc/default/locale | grep LANG= | grep uk`" != "" ]; then
+ . $DEFLOCDIR/uk
++elif [ "`cat /etc/default/locale | grep LANG= | grep ko`" != "" ]; then
++. $DEFLOCDIR/ko
++elif [ "`cat /etc/default/locale | grep LANG= | grep zh_CN`" != "" ]; then
++. $DEFLOCDIR/zh_CN
++elif [ "`cat /etc/default/locale | grep LANG= | grep zh_TW`" != "" ]; then
++. $DEFLOCDIR/zh_TW
+ else
+ . $DEFLOCDIR/en
+ fi

@@ -22,7 +22,7 @@
 # SPARKY_DEB_BUILD_OPTIONS (optional): more words for DEB_BUILD_OPTIONS after parallel=4 (nocheck for a source whose own
 # test suite the recipe runs elsewhere); SPARKY_DEB_BUILD_PROFILES (optional): DEB_BUILD_PROFILES (noudeb for a source
 # whose installer package cannot share a link-gate root with its own library). Both are the recipe's to name and to say why.
-# Last update 2026/12/07
+# Last update 2026/12/23
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 # the https-only apt helper must be a file: Docker makes a missing bind source an empty directory, and sh given a
