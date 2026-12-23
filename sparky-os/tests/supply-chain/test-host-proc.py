@@ -25,7 +25,7 @@ class HostProc(unittest.TestCase):
         self.assertEqual(self.kinds(text, rel), [], text)
 
     def test_the_form_of_main(self):
-        self.red('open-paths', f'docker run --ulimit core=1 \\\n\t{THREE} \\\n\t"${{SPARKY_PROV_ARGS[@]}}" img bash -c "apt-get install x"')
+        self.red('open-paths', f'docker run --ulimit core=1 \\\n\t{THREE} \\\n\t"${{SPARKY_PROV_ARGS[@]}}" img bash -c true')
         self.red('open-paths', f'docker run {ME} {THREE} img true')      # also for an ordinary user: the array is the one form
 
     def test_any_quoting(self):

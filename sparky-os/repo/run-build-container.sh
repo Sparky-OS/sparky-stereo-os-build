@@ -11,8 +11,8 @@ set -euo pipefail
 sparky_build_user_init
 if [ "${1:-}" = --detached ]; then
 	name=${2:?the container name}; shift 2
-	docker run -d --name "$name" "${SPARKY_PROV_ARGS[@]}" "$@" || { status=$?; rm -rf "$SPARKY_BUILD_USER_DIR"; exit "$status"; }
+	docker run -d --ulimit core=1 --name "$name" "${SPARKY_PROV_ARGS[@]}" "$@" || { status=$?; rm -rf "$SPARKY_BUILD_USER_DIR"; exit "$status"; }
 	sparky_build_serve docker wait "$name" > /dev/null
 else
-	sparky_build_serve docker run "${SPARKY_PROV_ARGS[@]}" "$@"
+	sparky_build_serve docker run --ulimit core=1 "${SPARKY_PROV_ARGS[@]}" "$@"
 fi

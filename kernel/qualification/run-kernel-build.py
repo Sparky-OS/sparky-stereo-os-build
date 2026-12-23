@@ -138,7 +138,7 @@ else:
 # root installs the build dependencies under Docker's default rights; the build user's part runs in a second container
 command = ['bash', str(Path(__file__).resolve().parents[2] / 'sparky-os/repo/run-build-container.sh'),
            *(['--detached', container] if args.detach else ['--rm', '--name', container]),
-           '--ulimit', 'core=1', '--platform', 'linux/amd64', '--cpus', args.cpus, '--memory', args.memory,
+           '--platform', 'linux/amd64', '--cpus', args.cpus, '--memory', args.memory,
            '-e', f'SPARKY_LC_MIN_FREE_GIB={int(scratch_disk.floor_gib(base))}', '-v', str(work) + ':/work',
            '-v', str(kit / 'sparky-os') + ':/toolkit:ro',
            '-v', '/etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro',
