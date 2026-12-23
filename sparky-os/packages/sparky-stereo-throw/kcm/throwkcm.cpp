@@ -64,6 +64,14 @@ void ThrowKcm::refresh()
         }
         Q_EMIT devicesChanged();
     });
+    // whether televisions can be searched, and whether more were announced than are listed (the page says both)
+    auto searching = new QDBusPendingCallWatcher(throwd()->asyncCall(QStringLiteral("Searching")), this);
+    connect(searching, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        QDBusPendingReply<QString> reply = *w;
+        m_searching = reply.isValid() ? QJsonDocument::fromJson(reply.value().toUtf8()).object().toVariantMap() : QVariantMap();
+        Q_EMIT devicesChanged();
+    });
 }
 
 void ThrowKcm::setError(const QString &error)

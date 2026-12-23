@@ -1,0 +1,114 @@
+Description: stop leaking dictionaries
+ - put them in a unique_ptr
+ - inout_ptr the unique_ptr for manipulation
+ - no leaks
+ .
+ [Sparky Stereo OS: upstream holds the options in a unique_ptr passed with C++23's std::inout_ptr; this source is C++20 and
+ its NVENC, HEVC and VA-API encoders already free what avcodec_open2() leaves in the dictionary, so the other six do the same.]
+Author: Harald Sitter <sitter@kde.org>
+Origin: backport, https://invent.kde.org/plasma/kpipewire/-/commit/45d7f2f9faf0e530d5a1757319e3916d173e2407
+Forwarded: not-needed
+Applied-Upstream: https://invent.kde.org/plasma/kpipewire/-/commit/45d7f2f9faf0e530d5a1757319e3916d173e2407
+Last-Update: 2026-11-19
+---
+ src/gifencoder.cpp         | 4 +++-
+ src/libopenh264encoder.cpp | 4 +++-
+ src/libvpxencoder.cpp      | 4 +++-
+ src/libvpxvp9encoder.cpp   | 4 +++-
+ src/libwebpencoder.cpp     | 4 +++-
+ src/libx264encoder.cpp     | 4 +++-
+ 6 files changed, 18 insertions(+), 6 deletions(-)
+
+diff --git a/src/gifencoder.cpp b/src/gifencoder.cpp
+index 4e765ac..987c0e5 100644
+--- a/src/gifencoder.cpp
++++ b/src/gifencoder.cpp
+@@ -59,7 +59,9 @@ bool GifEncoder::initialize(const QSize &size)
+     m_avCodecContext->time_base = AVRational{1, 1000};
+ 
+     AVDictionary *options = nullptr;
+-    if (int result = avcodec_open2(m_avCodecContext, codec, &options); result < 0) {
++    const int result = avcodec_open2(m_avCodecContext, codec, &options);
++    av_dict_free(&options);
++    if (result < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open codec" << av_err2str(result);
+         return false;
+     }
+diff --git a/src/libopenh264encoder.cpp b/src/libopenh264encoder.cpp
+index 5241d75..fa947c0 100644
+--- a/src/libopenh264encoder.cpp
++++ b/src/libopenh264encoder.cpp
+@@ -93,7 +93,9 @@ bool LibOpenH264Encoder::initialize(const QSize &size)
+     AVDictionary *options = buildEncodingOptions();
+     maybeLogOptions(options);
+ 
+-    if (int result = avcodec_open2(m_avCodecContext, codec, &options); result < 0) {
++    const int result = avcodec_open2(m_avCodecContext, codec, &options);
++    av_dict_free(&options);
++    if (result < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open codec" << av_err2str(result);
+         return false;
+     }
+diff --git a/src/libvpxencoder.cpp b/src/libvpxencoder.cpp
+index f81b048..7c1e82e 100644
+--- a/src/libvpxencoder.cpp
++++ b/src/libvpxencoder.cpp
+@@ -60,7 +60,9 @@ bool LibVpxEncoder::initialize(const QSize &size)
+     AVDictionary *options = buildEncodingOptions();
+     maybeLogOptions(options);
+ 
+-    if (int result = avcodec_open2(m_avCodecContext, codec, &options); result < 0) {
++    const int result = avcodec_open2(m_avCodecContext, codec, &options);
++    av_dict_free(&options);
++    if (result < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open codec" << av_err2str(result);
+         return false;
+     }
+diff --git a/src/libvpxvp9encoder.cpp b/src/libvpxvp9encoder.cpp
+index a9220f4..d68b02a 100644
+--- a/src/libvpxvp9encoder.cpp
++++ b/src/libvpxvp9encoder.cpp
+@@ -60,7 +60,9 @@ bool LibVpxVp9Encoder::initialize(const QSize &size)
+ 
+     m_avCodecContext->gop_size = fps * 2;
+ 
+-    if (int result = avcodec_open2(m_avCodecContext, codec, &options); result < 0) {
++    const int result = avcodec_open2(m_avCodecContext, codec, &options);
++    av_dict_free(&options);
++    if (result < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open codec" << av_err2str(result);
+         return false;
+     }
+diff --git a/src/libwebpencoder.cpp b/src/libwebpencoder.cpp
+index 14e21b7..05ca135 100644
+--- a/src/libwebpencoder.cpp
++++ b/src/libwebpencoder.cpp
+@@ -59,7 +59,9 @@ bool LibWebPEncoder::initialize(const QSize &size)
+     AVDictionary *options = buildEncodingOptions();
+     maybeLogOptions(options);
+ 
+-    if (int result = avcodec_open2(m_avCodecContext, codec, &options); result < 0) {
++    const int result = avcodec_open2(m_avCodecContext, codec, &options);
++    av_dict_free(&options);
++    if (result < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open codec" << av_err2str(result);
+         return false;
+     }
+diff --git a/src/libx264encoder.cpp b/src/libx264encoder.cpp
+index 53e66b0..68bb490 100644
+--- a/src/libx264encoder.cpp
++++ b/src/libx264encoder.cpp
+@@ -91,7 +91,9 @@ bool LibX264Encoder::initialize(const QSize &size)
+     AVDictionary *options = buildEncodingOptions();
+     maybeLogOptions(options);
+ 
+-    if (int result = avcodec_open2(m_avCodecContext, codec, &options); result < 0) {
++    const int result = avcodec_open2(m_avCodecContext, codec, &options);
++    av_dict_free(&options);
++    if (result < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Could not open codec" << av_err2str(result);
+         return false;
+     }
+-- 
+2.53.0
+

@@ -1,0 +1,117 @@
+Description: PipeWireSourceItem: show a stream of two views as one view
+ A window on a 3D output of the edition's KWin streams its two views side by
+ side, left first, and marks the stream so (SPA multiview: two views, side
+ by side, no flags). The item drew the whole frame as one picture, so the
+ task manager's window preview showed two small copies of the window side
+ by side, alike in both eyes (row 1309).
+ .
+ The item now reads the stream's mark (PipeWireSourceStream's
+ hasSideBySideViews) and shows such a stream as its left view, whole, at the
+ shape of one view; the painted rect, the cursor and the damage follow the
+ one view. A stream without the mark is drawn as before.
+ .
+ Alone, this is the run that takes the cause away (row 1309, step 3); the
+ next patch shows the pair in a declared layer, each view to its eye.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 1309)
+Forwarded: no
+Last-Update: 2026-12-20
+---
+diff --git a/src/pipewiresourceitem.cpp b/src/pipewiresourceitem.cpp
+index e32d64a..dc5a58f 100644
+--- a/src/pipewiresourceitem.cpp
++++ b/src/pipewiresourceitem.cpp
+@@ -54,6 +54,10 @@ public:
+     } m_cursor;
+     std::optional<QRegion> m_damage;
+     QRectF m_paintedRect;
++
++    // The stream holds two views side by side, left first: the mark KWin puts on the stream of a
++    // window on a 3D output. Such a stream is never shown as the two views side by side
++    bool m_pair = false;
+ };
+ 
+ PipeWireSourceItem::PipeWireSourceItem(QQuickItem *parent)
+@@ -121,6 +125,7 @@ void PipeWireSourceItem::resetFd()
+     setReady(false);
+     close(*d->m_fd);
+     d->m_fd.reset();
++    d->m_pair = false;
+     d->m_stream.reset(nullptr);
+     d->m_createNextTexture = [] {
+         return nullptr;
+@@ -131,6 +136,7 @@ void PipeWireSourceItem::resetFd()
+ void PipeWireSourceItem::refresh()
+ {
+     setReady(false);
++    d->m_pair = false;
+ 
+     if (!isComponentComplete()) {
+         return;
+@@ -261,10 +267,14 @@ QSGNode *PipeWireSourceItem::updatePaintNode(QSGNode *node, QQuickItem::UpdatePa
+     QSGImageNode *screenNode = pwNode->screenNode(window());
+     screenNode->setTexture(texture);
+     screenNode->setOwnsTexture(true);
+-    const auto rect = calculatePaintedRect(texture->textureSize());
++    // A pair is shown as its left view, whole: the left half
++    const QSize size = texture->textureSize();
++    const QSize eye = d->m_pair ? QSize(size.width() / 2, size.height()) : size;
++    screenNode->setSourceRect(QRectF(QPointF(0, 0), eye));
++    const auto rect = calculatePaintedRect(eye);
+     screenNode->setRect(rect);
+ 
+-    if (!d->m_cursor.position.has_value() || d->m_cursor.texture.isNull()) {
++    if (!d->m_cursor.position.has_value() || d->m_cursor.texture.isNull() || eye.isEmpty()) {
+         pwNode->discardCursor();
+     } else {
+         QSGImageNode *cursorNode = pwNode->cursorNode(window());
+@@ -273,8 +283,12 @@ QSGNode *PipeWireSourceItem::updatePaintNode(QSGNode *node, QQuickItem::UpdatePa
+             cursorNode->setOwnsTexture(true);
+             d->m_cursor.dirty = false;
+         }
+-        const qreal scale = qreal(rect.width()) / texture->textureSize().width();
+-        cursorNode->setRect(QRectF{rect.topLeft() + (d->m_cursor.position.value() * scale), d->m_cursor.texture.size() * scale});
++        const qreal scale = qreal(rect.width()) / eye.width();
++        QPointF position = d->m_cursor.position.value();
++        if (d->m_pair && position.x() >= eye.width()) {
++            position.rx() -= eye.width();
++        }
++        cursorNode->setRect(QRectF{rect.topLeft() + (position * scale), d->m_cursor.texture.size() * scale});
+         Q_ASSERT(cursorNode->texture());
+     }
+ 
+@@ -291,6 +305,7 @@ QSGNode *PipeWireSourceItem::updatePaintNode(QSGNode *node, QQuickItem::UpdatePa
+         }
+         damageNode->setTexture(window()->createTextureFromImage(damageImage));
+         damageNode->setOwnsTexture(true);
++        damageNode->setSourceRect(QRectF(QPointF(0, 0), eye));
+         damageNode->setRect(rect);
+         Q_ASSERT(damageNode->texture());
+     }
+@@ -304,6 +319,12 @@ QString PipeWireSourceItem::error() const
+ 
+ void PipeWireSourceItem::processFrame(const PipeWireFrame &frame)
+ {
++    const bool pair = d->m_stream && d->m_stream->hasSideBySideViews();
++    if (pair != d->m_pair) {
++        d->m_pair = pair;
++        updatePaintedRect();
++    }
++
+     d->m_damage = frame.damage;
+ 
+     if (frame.cursor) {
+@@ -529,7 +550,12 @@ void PipeWireSourceItem::updatePaintedRect()
+         return;
+     }
+ 
+-    setPaintedRect(calculatePaintedRect(d->m_stream->size()));
++    // A pair is shown as one view, so the item paints the shape of one view
++    QSize size = d->m_stream->size();
++    if (d->m_stream->hasSideBySideViews()) {
++        size.setWidth(size.width() / 2);
++    }
++    setPaintedRect(calculatePaintedRect(size));
+ }
+ 
+ #include "moc_pipewiresourceitem.cpp"

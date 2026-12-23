@@ -58,11 +58,14 @@ public:
         QByteArray audioExtradata;
         int audioFrameSize = 0;
         int audioInitialPadding = 0;
+        bool m2ts = false; // MPEG-TS with a 4-byte timestamp before each packet (video/vnd.dlna.mpeg-tts), written here
     };
     Muxer(QTcpSocket *socket, const Tracks &tracks);
     ~Muxer();
-    // false, with error(), when the stream cannot go on; packets before the start are skipped
-    bool write(const Kept &packet);
+    enum class Failure { Mux, Buffer, Send };
+    Failure failure() const { return m_failure; }
+    qint64 maxWriteSize(const Kept &packet) const;
+    bool write(const Kept &packet, qint64 room);
     QString error() const
     {
         return m_error;
@@ -75,10 +78,17 @@ public:
     {
         return m_bytes;
     }
-    // the stream clock's time of this reader's time 0 (its first packet), -1 before it
+    // the stream clock's time of this reader's time 0 (its first packet), -1 before it; after a pause, the time the
+    // reader's clock skipped is added (its stream's times stay continuous across the pause)
     qint64 firstMs() const
     {
-        return m_firstMs;
+        return m_firstMs < 0 ? -1 : m_firstMs + m_skipMs;
+    }
+    // after a pause: this reader's stream goes on at the next video key frame, its times following on from the last ones
+    // written, so its player sees no jump in time (row 888, continuation 3, settled 2)
+    void resumeAtNextKeyFrame()
+    {
+        m_resuming = true;
     }
     static int writeCallback(void *opaque, const uint8_t *buf, int size);
 
@@ -94,8 +104,19 @@ private:
     qint64 m_firstMs = -1;
     qint64 m_lastVideo = -1;
     qint64 m_lastAudio = -1;
+    qint64 m_skipMs = 0; // the time the reader's clock skipped over pauses
+    qint64 m_tsSkipNs = 0; // the time the 192-byte form's arrival time stamps skipped over pauses
+    qint64 m_tsLastNs = -1; // the last arrival time stamp written, in nanoseconds from the stream's start, not wrapped
+    qint64 m_tsResumeStepNs = 0; // after a pause: the step from the last stamp to the next one (one frame); 0 otherwise
+    bool m_resuming = false;
     qint64 m_bytes = 0;
+    qint64 m_fragmentBudget = 0;
+    qint64 m_lastAudioBudget = 0;
+    Failure m_failure = Failure::Mux;
     QString m_error;
+    QByteArray m_output; // all AVIO writes for one packet, committed together
+    QByteArray m_tsCarry; // the 192-byte form: what libavformat wrote past the last whole 188-byte packet
+    QElapsedTimer m_tsClock; // the 192-byte form: the arrival time stamps count from the stream's start
 };
 
 class Streamer : public QObject
@@ -112,6 +133,34 @@ public:
     void stop();
     // the URL the device is asked to load
     QString url() const;
+    // the fourth field of a DLNA protocolInfo for this live stream, the same in the HTTP answer and the DIDL-Lite
+    static QByteArray dlnaFeatures()
+    {
+        return QByteArrayLiteral("DLNA.ORG_OP=00;DLNA.ORG_FLAGS=8d100000000000000000000000000000");
+    }
+    // the frame packing of the network screen, given to the encoder (row 888): set before start() it is on the first
+    // frame; the encoder's name once it opened
+    void setFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing);
+    // the television said PAUSED_PLAYBACK (or a Cast device PAUSED): nothing is queued for its reader; at false the stream
+    // goes on live from the next key frame
+    void setPaused(bool paused);
+    bool paused() const
+    {
+        return m_paused;
+    }
+    // the most the stream server holds for the readers of one Throw together, and the most connections one Throw keeps
+    // open at a time, the oldest idle connection closed first (the main session's numbers)
+    static constexpr qint64 HoldLimit = 4 * 1024 * 1024;
+    static constexpr int MaxConnections = 4;
+    // what this Throw's connections still hold unread, together
+    qint64 waiting() const;
+    bool fetchRefused() const { return m_fetchRefused; }
+    // a reader that held HoldLimit took it all: its stream goes on live from the next key frame, asked for now
+    void goOnLive();
+    QString encoderName() const
+    {
+        return m_encoderName;
+    }
     QString error() const
     {
         return m_error;
@@ -136,18 +185,26 @@ public:
     }
 
 Q_SIGNALS:
+    void readerLost(Muxer::Failure failure);
     void clientConnected(const QString &peer);
     void streaming(); // the first keyframe (or the first sound) went to the device
+    void encoderOpened(const QString &name);
     void failed(const QString &error);
+    // KPipeWire ended the picture's stream with an error (its words are in the log); hadPicture: pictures had come before
+    void encoderFailed(bool hadPicture);
+    // the readers hold HoldLimit and did not take more: nothing more is queued until they take it or the session ends
+    void readerFull(qint64 waiting);
 
 private:
     void onConnection();
+    bool reply(QTcpSocket *socket, const QByteArray &header);
     void onVideoPacket(const PipeWireEncodedStream::Packet &packet);
     void onSamples();
     bool openAudioEncoder();
     void encodeAudio();
     void keep(const Kept &packet);
     bool writePacket(const Kept &packet);
+    void replaceReader();
     void serve(QTcpSocket *socket);
 
     Plan m_plan;
@@ -157,13 +214,20 @@ private:
     QHostAddress m_device;
     QString m_token;
     QTcpSocket *m_client = nullptr;
+    QList<QPointer<QTcpSocket>> m_connections; // every open connection of this Throw, the oldest first
     std::unique_ptr<Muxer> m_writer;
     QElapsedTimer m_clock;
     qint64 m_clockEpochMs = 0; // the wall clock when m_clock started
     bool m_announced = false;
+    QString m_encoderName;
+    PipeWireBaseEncodedStream::FramePacking m_framePacking;
     bool m_gotVideo = false;
     qint64 m_bytesBefore = 0;
     QString m_error;
+    bool m_paused = false;
+    bool m_fetchRefused = false;
+    bool m_full = false; // readerFull said, and nothing queued until the readers took what they hold
+    qint64 m_mostWaiting = 0; // the most Qt's buffers held for this Throw's readers together (logged at the end)
 
     // the current group of pictures (video since the last keyframe) and the last seconds of sound: a device that
     // connects gets them at once, the group moved to now, then the live packets. KWin sends a frame only when the screen

@@ -115,9 +115,33 @@ msgctxt "@info why a Throw cannot be made as chosen; %1 a codec"
 msgid "the device does not take %1"
 msgstr "设备不支持 %1"
 
-msgctxt "@info why a Throw cannot be made as chosen; %1 a codec, %2 the encoders looked for"
-msgid "this computer cannot encode %1: %2"
-msgstr "这台电脑无法编码 %1：%2"
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "this computer has no AV1 encoder a Throw can use"
+msgstr "此电脑上没有可供 Throw 使用的 AV1 编码器"
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "no HEVC encoder was found on this computer"
+msgstr "此电脑上未找到 HEVC 编码器"
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "the VP9 encoder on this computer gives no picture for a live screen"
+msgstr "此电脑上的 VP9 编码器在编码实时屏幕内容时不输出画面"
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "no VP8 encoder was found on this computer"
+msgstr "此电脑上未找到 VP8 编码器"
+
+msgctxt "@info why a Throw cannot be made as chosen"
+msgid "no H.264 encoder was found on this computer"
+msgstr "此电脑上未找到 H.264 编码器"
+
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could no longer encode the picture for %1. The Throw to it has ended. Try again."
+msgstr "此电脑无法继续为 %1 编码画面。到它的 Throw 已结束。请重试。"
+
+msgctxt "@info a Throw failed; %1 is the device's name"
+msgid "This computer could not start encoding the picture for %1. The Throw to it has ended. Try again."
+msgstr "此电脑无法开始为 %1 编码画面。到它的 Throw 已结束。请重试。"
 
 msgctxt "@info why a Throw cannot be made"
 msgid "this computer cannot encode any codec the device takes"
@@ -394,3 +418,15 @@ msgstr "%1（已在此设备上播放，%2 秒后开始）"
 msgctxt "@info how long this device took to start with this sound; %1 seconds"
 msgid "On this device it started %1 s after the Throw began: until then the television shows its own loading screen, and then its picture stays about that far behind this screen."
 msgstr "在此设备上，它在 Throw 开始 %1 秒后才开始播放：在此之前，电视显示自己的加载画面；之后，它的画面会比这块屏幕大约慢这么久。"
+
+msgctxt "@label what encodes the picture of a running Throw"
+msgid "Encoded by:"
+msgstr "编码："
+
+msgctxt "@info what encodes the picture; %1 the encoder's own name"
+msgid "The graphics card (%1)"
+msgstr "显卡（%1）"
+
+msgctxt "@info what encodes the picture; %1 the encoder's own name"
+msgid "The processor (%1)"
+msgstr "处理器（%1）"

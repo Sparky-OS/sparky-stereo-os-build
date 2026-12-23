@@ -40,7 +40,7 @@ int main(int argc, char **argv)
     p = Codecs::plan(streamer, QString(), QString(), all);
     row("Google TV Streamer: AV1 has no encoder here, HEVC at 4K is its pick", QStringLiteral("hevc 3840x2160@30"), QStringLiteral("%1 %2").arg(p.info.codec, p.mode.text()));
     p = Codecs::plan(streamer, QStringLiteral("av1"), QString(), all);
-    row("AV1 chosen: refused with its reason, not replaced", QStringLiteral("this computer cannot encode AV1: KPipeWire 6.7.4 has no AV1 encoder"), p.error.english());
+    row("AV1 chosen: refused with its reason, not replaced", QStringLiteral("this computer has no AV1 encoder a Throw can use"), p.error.english());
     p = Codecs::plan(streamer, QStringLiteral("vp9"), QStringLiteral("1920x1080@60"), all);
     row("VP9 at 1920x1080@60 chosen: WebM with Opus", QStringLiteral("vp9 1920x1080@60 webm opus"),
         QStringLiteral("%1 %2 %3 %4").arg(p.info.codec, p.mode.text(), p.info.format, p.info.audioCodec));
@@ -80,6 +80,27 @@ int main(int argc, char **argv)
         QStringLiteral("%1 %2").arg(
             Codecs::soundAbout(Codecs::sound(QStringLiteral("pcm24"))).contains(QStringLiteral("about 2.3 Mbit/s")) ? QStringLiteral("true") : QStringLiteral("false"),
             Codecs::soundAbout(Codecs::sound(QStringLiteral("ac3-5.1"))).contains(QStringLiteral("nothing is spread")) ? QStringLiteral("true") : QStringLiteral("false")));
+    // each codec this computer cannot encode has its own sentence, and a chosen one is refused with it (the page's planError)
+    const QStringList nothing;
+    ModelRow every = streamer;
+    for (const auto &[codec, sentence] : {std::pair{"hevc", "no HEVC encoder was found on this computer"},
+                                          std::pair{"vp9", "the VP9 encoder on this computer gives no picture for a live screen"},
+                                          std::pair{"vp8", "no VP8 encoder was found on this computer"},
+                                          std::pair{"h264", "no H.264 encoder was found on this computer"}}) {
+        for (const ModelRow *model : {&streamer, &ultra, &first}) {
+            if (model->codecRow(QString::fromLatin1(codec))) {
+                every = *model;
+                break;
+            }
+        }
+        p = Codecs::plan(every, QString::fromLatin1(codec), QString(), nothing);
+        row(QByteArray(QByteArray(codec) + " chosen without an encoder here: refused with its own sentence").constData(), QString::fromLatin1(sentence),
+            p.error.english());
+    }
+    // a television's name is whatever its owner typed: never read for %1, %2
+    const Said named{QStringLiteral("@info"), QStringLiteral("%1 did not answer within %2 seconds, %1."), {QStringLiteral("TV %1 %2 %"), QStringLiteral("30")}};
+    row("a name holding %1 stays as it is, in English", QStringLiteral("TV %1 %2 % did not answer within 30 seconds, TV %1 %2 %."), named.english());
+    row("a name holding %1 stays as it is, translated", QStringLiteral("TV %1 %2 % did not answer within 30 seconds, TV %1 %2 %."), named.translated());
     out << (failed ? "RESULT: FAIL" : "RESULT: PASS") << " (" << failed << " rows not as expected)\n";
     return failed;
 }

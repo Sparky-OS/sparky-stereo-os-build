@@ -1,0 +1,331 @@
+Description: Every end of an encoded stream is told once, and only an end
+ A program that encodes with this library waits for its stream's end, so an end nobody tells is a program that waits for
+ ever. These were left:
+ .
+ - the compositor's stream goes away (its screen is removed, the compositor or PipeWire ends): the video stream's
+   stopStreaming() and its error state were connected to nothing. It is told now, the frames on their way are finished, and
+   the stream is destroyed, as at a stop.
+ - the stream cannot be created: nothing was told and the producer's thread was left running, so destroying the object
+   waited for ever. It is told, and the thread ends.
+ - "Encoder produced no output; the filter queue saturated" does not end the stream, but it took the one flag of what is
+   told, and the end that came after it was silent. A trouble and the end have flags of their own.
+ - buffers without memory to read were told again each time they came back; once now.
+ - a stop the consumer asked for while the video filter failed was told as an error. An end that was asked for is told as
+   none.
+ .
+ A stop no longer waits for the frames of an encoder that has never given a packet: they never come.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-22
+Assisted-by: Claude Opus 5.6
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/pipewireproduce.cpp | 135 +++++++++++++++++++++++++++++-----------
+ src/pipewireproduce_p.h |  24 +++++--
+ 2 files changed, 117 insertions(+), 42 deletions(-)
+
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index bdda72d..04f9c2b 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -19,6 +19,7 @@
+ #include <limits>
+ #include <memory>
+ #include <qstringliteral.h>
++#include <utility>
+ 
+ #include "audioconstants_p.h"
+ #include "audioencoder_p.h"
+@@ -114,10 +115,22 @@ void PipeWireProduce::initialize()
+     }
+     if (!created || !m_stream->error().isEmpty()) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "failed to set up stream for" << m_nodeId << m_stream->error();
+-        m_error = m_stream->error();
++        const auto reason = m_stream->error();
+         m_stream.reset(nullptr);
++        // told and ended like every other end: with the thread left running, destroying the stream's owner waited for ever
++        tellEnd(reason.isEmpty() ? QStringLiteral("Could not connect to the compositor's stream")
++                                 : QStringLiteral("Could not connect to the compositor's stream: %1").arg(reason));
++        leaveThread();
+         return;
+     }
++    // The compositor's stream can end at any time, before its first picture too (a node that is not there). PipeWire says
++    // it as an error, as an unconnected stream or as a failed connection, on the same thread.
++    connect(m_stream.get(), &PipeWireSourceStream::stopStreaming, this, &PipeWireProduce::sourceGone);
++    connect(m_stream.get(), &PipeWireSourceStream::stateChanged, this, [this](pw_stream_state state) {
++        if (state == PW_STREAM_STATE_ERROR) {
++            sourceGone();
++        }
++    });
+     connect(m_stream.get(), &PipeWireSourceStream::streamParametersChanged, this, &PipeWireProduce::handleStreamParametersChanged);
+ 
+     if (PIPEWIRERECORDFRAMESTATS_LOGGING().isDebugEnabled()) {
+@@ -311,18 +324,18 @@ void PipeWireProduce::setupStream()
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "No encoder could be created";
+-        if (!m_encodingErrorEmitted.exchange(true)) {
+-            Q_EMIT encodingError(QStringLiteral("No encoder could be created"));
+-        }
++        // not the stream's end: another negotiation of its format tries again
++        tellTrouble(Trouble::NoEncoder, QStringLiteral("No encoder could be created"));
+         return;
+     }
+     m_encoderSize = m_stream->size();
+ 
+     connect(m_stream.get(), &PipeWireSourceStream::stateChanged, this, &PipeWireProduce::stateChanged);
+     connect(m_stream.get(), &PipeWireSourceStream::unreadableBuffers, this, [this](quint32 dataType) {
+-        Q_EMIT encodingError(QStringLiteral("The compositor's stream has given buffers without memory to read for a second "
+-                                            "(PipeWire data type %1): no picture since")
+-                                 .arg(dataType == SPA_ID_INVALID ? QStringLiteral("none") : QString::number(dataType)));
++        tellTrouble(Trouble::UnreadableBuffers,
++                    QStringLiteral("The compositor's stream has given buffers without memory to read for a second "
++                                   "(PipeWire data type %1): no picture since")
++                        .arg(dataType == SPA_ID_INVALID ? QStringLiteral("none") : QString::number(dataType)));
+     });
+     connect(m_stream.data(), &PipeWireSourceStream::frameReceived, this, [this](const PipeWireFrame &frame) {
+         if (m_streamSetupComplete) {
+@@ -348,9 +361,7 @@ void PipeWireProduce::finishStreamSetup()
+     }
+     if (!setupFormat()) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Could not set up the producing thread";
+-        if (!m_encodingErrorEmitted.exchange(true)) {
+-            Q_EMIT encodingError(QStringLiteral("Could not set up the encoder output format"));
+-        }
++        tellEnd(QStringLiteral("Could not set up the encoder output format"));
+         deactivate();
+         return;
+     }
+@@ -372,14 +383,51 @@ void PipeWireProduce::finishStreamSetup()
+     }
+ }
+ 
+-void PipeWireProduce::tellError(const QString &message)
++void PipeWireProduce::tellEnd(const QString &message)
+ {
+     m_error = message;
+-    if (!m_encodingErrorEmitted.exchange(true)) {
++    if (m_deactivated) {
++        // the consumer asked for this end, or was told of it already
++        qCDebug(PIPEWIRERECORD_LOGGING).noquote() << "While the stream was ending:" << message;
++        return;
++    }
++    if (!std::exchange(m_endTold, true)) {
+         Q_EMIT encodingError(message);
+     }
+ }
+ 
++void PipeWireProduce::tellTrouble(Trouble trouble, const QString &message)
++{
++    if (m_deactivated || m_endTold || m_troublesTold.testFlag(trouble)) {
++        return;
++    }
++    m_troublesTold.setFlag(trouble);
++    Q_EMIT encodingError(message);
++}
++
++void PipeWireProduce::sourceGone()
++{
++    if (!m_stream) {
++        return;
++    }
++    if (!m_deactivated) {
++        const auto reason = m_stream->error();
++        qCWarning(PIPEWIRERECORD_LOGGING).noquote() << "The compositor's stream has ended" << reason;
++        tellEnd(QStringLiteral("The compositor's stream has ended"));
++        m_deactivated = true;
++        m_stopTimepoint = std::chrono::steady_clock::now();
++        if (m_audioPadTimer) {
++            m_audioPadTimer->stop();
++        }
++        for (auto &audioStream : m_audioStreams) {
++            disconnect(audioStream.get(), &PipeWireAudioSourceStream::framesReceived, this, nullptr);
++            audioStream->setActive(false);
++        }
++    }
++    // Also when the consumer has asked for the end and the source goes before it has paused: no other word comes from it.
++    finishWhenDrained();
++}
++
+ void PipeWireProduce::remakeEncoder()
+ {
+     qCDebug(PIPEWIRERECORD_LOGGING) << "The card's conversion is settled - remaking the encoder";
+@@ -398,7 +446,7 @@ void PipeWireProduce::remakeEncoder()
+         // inside a PipeWire callback (processFrame), so destroy() is queued, as deactivate() queues it.
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to remake the encoder once the card's conversion was settled";
+         m_remakeFailed = true;
+-        tellError(QStringLiteral("Could not remake the video encoder"));
++        tellEnd(QStringLiteral("Could not remake the video encoder"));
+         QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
+         return;
+     }
+@@ -429,7 +477,7 @@ void PipeWireProduce::reconfigureStream()
+         // change before it runs is not taken for a first negotiation (m_remakeFailed).
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to recreate encoder after size change";
+         m_remakeFailed = true;
+-        tellError(QStringLiteral("Could not remake the video encoder"));
++        tellEnd(QStringLiteral("Could not remake the video encoder"));
+         QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
+         return;
+     }
+@@ -573,7 +621,7 @@ void PipeWireProduce::recoverFilter()
+     m_pendingFilterFrames = 0;
+     m_pendingEncodeFrames = 0;
+     if (m_deactivated || m_softwareFallback) {
+-        tellError(QStringLiteral("The video filter failed"));
++        tellEnd(QStringLiteral("The video filter failed"));
+         destroy();
+         return;
+     }
+@@ -582,7 +630,7 @@ void PipeWireProduce::recoverFilter()
+     m_encoder.reset();
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
+-        tellError(QStringLiteral("Could not recover the video encoder"));
++        tellEnd(QStringLiteral("Could not recover the video encoder"));
+         destroy();
+         return;
+     }
+@@ -664,9 +712,7 @@ void PipeWireProduce::audioSetupFailed()
+     if (m_deactivated) {
+         return;
+     }
+-    if (!m_encodingErrorEmitted.exchange(true)) {
+-        Q_EMIT encodingError(QStringLiteral("Could not capture audio at its negotiated sample rate"));
+-    }
++    tellEnd(QStringLiteral("Could not capture audio at its negotiated sample rate"));
+     deactivate();
+ }
+ 
+@@ -924,6 +970,11 @@ void PipeWireProduce::destroy()
+     m_stream.reset();
+ 
+     qCDebug(PIPEWIRERECORD_LOGGING) << "finished";
++    leaveThread();
++}
++
++void PipeWireProduce::leaveThread()
++{
+     cleanup();
+     Q_EMIT finished();
+     QThread::currentThread()->quit();
+@@ -1032,7 +1083,7 @@ void PipeWireProduce::restartEncoder()
+     m_encoder.reset();
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
+-        tellError(QStringLiteral("Could not restart the video encoder"));
++        tellEnd(QStringLiteral("Could not restart the video encoder"));
+         destroy();
+         return;
+     }
+@@ -1144,8 +1195,8 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+         // Frames have backed up to the limit without the encoder ever producing a
+         // single packet: it is not draining (e.g. a hardware encoder that cannot map
+         // its frames). Report it so consumers can fall back instead of showing nothing.
+-        if (!m_anyFrameEncoded && !m_encodingErrorEmitted.exchange(true)) {
+-            Q_EMIT encodingError(QStringLiteral("Encoder produced no output; the filter queue saturated"));
++        if (!m_anyFrameEncoded) {
++            tellTrouble(Trouble::NoOutput, QStringLiteral("Encoder produced no output; the filter queue saturated"));
+         }
+         return;
+     }
+@@ -1165,6 +1216,29 @@ void PipeWireProduce::processFrame(const PipeWireFrame &frame)
+     wakePassthrough();
+ }
+ 
++void PipeWireProduce::finishWhenDrained()
++{
++    // An encoder that never gave a packet gives none now: its frames are not waited for.
++    const bool draining = m_anyFrameEncoded || !m_troublesTold.testFlag(Trouble::NoOutput);
++    if (m_streamSetupComplete && draining && (m_pendingFilterFrames > 0 || m_pendingEncodeFrames > 0)) {
++        // If we have pending frames, wait with cleanup until all frames have been processed.
++        qCDebug(PIPEWIRERECORD_LOGGING) << "Waiting for frame queues to empty, still pending filter" << m_pendingFilterFrames << "encode"
++                                        << m_pendingEncodeFrames;
++        wakePassthrough();
++        return;
++    }
++
++    // If we have nothing pending, cleanup immediately.
++    if (m_encoder) {
++        m_encoder->finish();
++    }
++
++    // We want to clean up the source stream while in the input thread, but we
++    // need to do so while not handling any PipeWire callback as that risks
++    // crashing because we're stil executing PipeWire handling code.
++    QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
++}
++
+ void PipeWireProduce::stateChanged(pw_stream_state state)
+ {
+     if (state != PW_STREAM_STATE_STREAMING) {
+@@ -1181,22 +1255,7 @@ void PipeWireProduce::stateChanged(pw_stream_state state)
+ 
+     disconnect(m_stream.data(), &PipeWireSourceStream::frameReceived, this, &PipeWireProduce::processFrame);
+ 
+-    if (m_pendingFilterFrames <= 0 && m_pendingEncodeFrames <= 0) {
+-        // If we have nothing pending, cleanup immediately.
+-        if (m_encoder) {
+-            m_encoder->finish();
+-        }
+-
+-        // We want to clean up the source stream while in the input thread, but we
+-        // need to do so while not handling any PipeWire callback as that risks
+-        // crashing because we're stil executing PipeWire handling code.
+-        QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
+-    } else {
+-        // If we have pending frames, wait with cleanup until all frames have been processed.
+-        qCDebug(PIPEWIRERECORD_LOGGING) << "Waiting for frame queues to empty, still pending filter" << m_pendingFilterFrames << "encode"
+-                                        << m_pendingEncodeFrames;
+-        wakePassthrough();
+-    }
++    finishWhenDrained();
+ }
+ 
+ void PipeWireProduce::handleEncodedFramesChanged()
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 4a90bf1..33ad0c7 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -129,8 +129,23 @@ public:
+     void reconfigureStream();
+     // Make the encoder again at the same size, once the card's conversion an NVIDIA encoder waited for is settled.
+     void remakeEncoder();
+-    // Keeps the reason a running stream ends and says it to the consumer once; called before the stream is destroyed.
+-    void tellError(const QString &message);
++    // Keeps the reason a running stream ends and says it to the consumer once; called before the stream is destroyed. An
++    // end the consumer asked for is not told as an error.
++    void tellEnd(const QString &message);
++    // A trouble that does not end the stream, said once each, and never in the place of its end.
++    enum class Trouble {
++        NoEncoder = 0x1,
++        UnreadableBuffers = 0x2,
++        NoOutput = 0x4,
++    };
++    Q_DECLARE_FLAGS(Troubles, Trouble)
++    void tellTrouble(Trouble trouble, const QString &message);
++    // The compositor's stream has ended by itself: told, what is encoded is finished, and the stream is destroyed.
++    void sourceGone();
++    // Destroys the stream now when no frame is on its way, otherwise once the last one is through.
++    void finishWhenDrained();
++    // The last step of every end: the output closed, finished() said, and the thread's event loop left.
++    void leaveThread();
+     // Drop all frame state (last frame, repeat timer, queue counters) tied to
+     // the encoder being replaced, so nothing of the previous size reaches the
+     // new encoder. Called from reconfigureStream() while the workers are stopped.
+@@ -307,8 +322,9 @@ public:
+     // Whether the encoder has ever produced an encoded packet. Used to tell a broken
+     // encoder (frames go in, nothing comes out) from one that is merely keeping up.
+     std::atomic_bool m_anyFrameEncoded = false;
+-    // Guards encodingError so it fires at most once per stream.
+-    std::atomic_bool m_encodingErrorEmitted = false;
++    // What the consumer has been told, on the produce thread only: the end at most once, each trouble at most once.
++    bool m_endTold = false;
++    Troubles m_troublesTold;
+     // a remade encoder (the settled conversion, or a new size) could not be made: the stream is being destroyed, and no
+     // parameter change makes a new one
+     bool m_remakeFailed = false;
+-- 
+2.53.0
+

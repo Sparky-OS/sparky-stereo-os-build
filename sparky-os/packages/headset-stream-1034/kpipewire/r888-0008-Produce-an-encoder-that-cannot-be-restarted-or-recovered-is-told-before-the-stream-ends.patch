@@ -1,0 +1,110 @@
+Description: Produce: an encoder that cannot be restarted or recovered is told before the stream ends
+ restartEncoder() and recoverFilter() kept the reason in m_error, which nothing reads, and destroyed the stream: the
+ consumer saw it finish as if it had been stopped. remakeEncoder() and reconfigureStream() already say it. All four now
+ go through one function that emits encodingError() once, before the stream is destroyed.
+ .
+ A consumer reaches restartEncoder() when it changes the target bitrate, the quantiser ceiling or the key frame interval
+ of a running stream, and when it changes the frame packing of FFmpeg's hevc_vaapi, which declares it when it opens.
+ recoverFilter() runs when the filter graph fails: its first failure goes on in software, and says so with
+ encoderOpened(); a second one, or a software encoder that cannot open, ends the stream.
+ .
+ Neither function is in KPipeWire's master as fetched on 2026-12-19: both come from the edition's own series.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-22
+Assisted-by: Claude Opus 5.6
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/pipewireproduce.cpp | 24 +++++++++++++-----------
+ src/pipewireproduce_p.h |  2 ++
+ 2 files changed, 15 insertions(+), 11 deletions(-)
+
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 34b4029..bdda72d 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -372,6 +372,14 @@ void PipeWireProduce::finishStreamSetup()
+     }
+ }
+ 
++void PipeWireProduce::tellError(const QString &message)
++{
++    m_error = message;
++    if (!m_encodingErrorEmitted.exchange(true)) {
++        Q_EMIT encodingError(message);
++    }
++}
++
+ void PipeWireProduce::remakeEncoder()
+ {
+     qCDebug(PIPEWIRERECORD_LOGGING) << "The card's conversion is settled - remaking the encoder";
+@@ -389,11 +397,8 @@ void PipeWireProduce::remakeEncoder()
+         // stream destroyed, so nothing waits for pictures from a null encoder (row 888, continuation 3). The remake runs
+         // inside a PipeWire callback (processFrame), so destroy() is queued, as deactivate() queues it.
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to remake the encoder once the card's conversion was settled";
+-        m_error = QStringLiteral("Could not remake the video encoder");
+         m_remakeFailed = true;
+-        if (!m_encodingErrorEmitted.exchange(true)) {
+-            Q_EMIT encodingError(m_error);
+-        }
++        tellError(QStringLiteral("Could not remake the video encoder"));
+         QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
+         return;
+     }
+@@ -423,11 +428,8 @@ void PipeWireProduce::reconfigureStream()
+         // runs inside a PipeWire callback (handleStreamParametersChanged), so destroy() is queued, and a parameter
+         // change before it runs is not taken for a first negotiation (m_remakeFailed).
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to recreate encoder after size change";
+-        m_error = QStringLiteral("Could not remake the video encoder");
+         m_remakeFailed = true;
+-        if (!m_encodingErrorEmitted.exchange(true)) {
+-            Q_EMIT encodingError(m_error);
+-        }
++        tellError(QStringLiteral("Could not remake the video encoder"));
+         QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
+         return;
+     }
+@@ -571,7 +573,7 @@ void PipeWireProduce::recoverFilter()
+     m_pendingFilterFrames = 0;
+     m_pendingEncodeFrames = 0;
+     if (m_deactivated || m_softwareFallback) {
+-        m_error = QStringLiteral("The video filter failed");
++        tellError(QStringLiteral("The video filter failed"));
+         destroy();
+         return;
+     }
+@@ -580,7 +582,7 @@ void PipeWireProduce::recoverFilter()
+     m_encoder.reset();
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
+-        m_error = QStringLiteral("Could not recover the video encoder");
++        tellError(QStringLiteral("Could not recover the video encoder"));
+         destroy();
+         return;
+     }
+@@ -1030,7 +1032,7 @@ void PipeWireProduce::restartEncoder()
+     m_encoder.reset();
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
+-        m_error = QStringLiteral("Could not restart the video encoder");
++        tellError(QStringLiteral("Could not restart the video encoder"));
+         destroy();
+         return;
+     }
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index a1aa554..4a90bf1 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -129,6 +129,8 @@ public:
+     void reconfigureStream();
+     // Make the encoder again at the same size, once the card's conversion an NVIDIA encoder waited for is settled.
+     void remakeEncoder();
++    // Keeps the reason a running stream ends and says it to the consumer once; called before the stream is destroyed.
++    void tellError(const QString &message);
+     // Drop all frame state (last frame, repeat timer, queue counters) tied to
+     // the encoder being replaced, so nothing of the previous size reaches the
+     // new encoder. Called from reconfigureStream() while the workers are stopped.
+-- 
+2.53.0
+
