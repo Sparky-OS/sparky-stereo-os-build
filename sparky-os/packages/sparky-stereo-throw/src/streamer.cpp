@@ -192,7 +192,7 @@ int Muxer::writeCallback(void *opaque, const uint8_t *buf, int size)
 bool Muxer::begin(const QByteArray &keyFrame)
 {
     if (avformat_alloc_output_context2(&m_context, nullptr, m_tracks.format.toUtf8().constData(), nullptr) < 0 || !m_context) {
-        m_error = i18nc("@info stream error", "this computer cannot prepare a %1 stream", m_tracks.format);
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 a stream format's short name", "this computer cannot prepare a %1 stream", m_tracks.format);
         m_context = nullptr;
         return false;
     }
@@ -215,7 +215,7 @@ bool Muxer::begin(const QByteArray &keyFrame)
         if (par->codec_id == AV_CODEC_ID_H264 || par->codec_id == AV_CODEC_ID_HEVC) {
             const QByteArray sets = parameterSets(keyFrame, par->codec_id == AV_CODEC_ID_HEVC);
             if (sets.isEmpty()) {
-                m_error = i18nc("@info stream error", "the encoder's keyframe carries no parameter sets");
+                m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start", "the encoder's keyframe carries no parameter sets");
                 return false;
             }
             par->extradata = static_cast<uint8_t *>(av_mallocz(sets.size() + AV_INPUT_BUFFER_PADDING_SIZE));
@@ -268,7 +268,7 @@ bool Muxer::begin(const QByteArray &keyFrame)
     const int ret = avformat_write_header(m_context, &options);
     av_dict_free(&options);
     if (ret < 0) {
-        m_error = i18nc("@info stream error", "the %1 header could not be written: %2", m_tracks.format, averror(ret));
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 a stream format's short name, %2 the FFmpeg library's own words", "the %1 header could not be written: %2", m_tracks.format, averror(ret));
         avformat_free_context(m_context);
         m_context = nullptr;
         return false;
@@ -353,7 +353,7 @@ bool Muxer::write(const Kept &packet, qint64 room)
     AVPacket *pkt = av_packet_alloc();
     if (av_new_packet(pkt, int(packet.data.size())) < 0) {
         av_packet_free(&pkt);
-        m_error = i18nc("@info stream error", "out of memory for a packet");
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start", "out of memory for a packet");
         return false;
     }
     memcpy(pkt->data, packet.data.constData(), packet.data.size());
@@ -366,7 +366,7 @@ bool Muxer::write(const Kept &packet, qint64 room)
     const int ret = av_write_frame(m_context, pkt);
     av_packet_free(&pkt);
     if (ret < 0) {
-        m_error = i18nc("@info stream error", "the stream could not be written (%1)", averror(ret));
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 the FFmpeg library's own words", "the stream could not be written (%1)", averror(ret));
         return false;
     }
     if (m_tracks.format != QLatin1String("mpegts")) {
@@ -380,7 +380,7 @@ bool Muxer::write(const Kept &packet, qint64 room)
         if (m_fragmentBudget >= 1024 * 1024) {
             const int flushed = av_write_frame(m_context, nullptr);
             if (flushed < 0) {
-                m_error = i18nc("@info stream error", "the stream could not be written (%1)", averror(flushed));
+                m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 the FFmpeg library's own words", "the stream could not be written (%1)", averror(flushed));
                 return false;
             }
             m_fragmentBudget = m_lastAudioBudget;
@@ -392,7 +392,7 @@ bool Muxer::write(const Kept &packet, qint64 room)
     if (m_output.size() > room) {
         m_failure = Failure::Buffer;
         qCCritical(THROW) << "muxer exceeded the reserved space" << m_output.size() << room;
-        m_error = i18nc("@info stream error", "the stream exceeded this computer’s buffer limit");
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start", "the stream exceeded this computer’s buffer limit");
         return false;
     }
     if (m_io->error < 0) {
@@ -401,7 +401,7 @@ bool Muxer::write(const Kept &packet, qint64 room)
     }
     if (!m_socket || m_socket->write(m_output) != m_output.size()) {
         m_failure = Failure::Send;
-        m_error = i18nc("@info stream error", "the stream could not be sent");
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start", "the stream could not be sent");
         return false;
     }
     m_bytes += m_output.size();
@@ -436,17 +436,17 @@ bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const
     const QHostAddress local = route.localAddress();
     route.abort();
     if (local.isNull()) {
-        m_error = i18nc("@info stream error", "no address of this computer reaches %1", device.toString());
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 the device's network address", "no address of this computer reaches %1", device.toString());
         return false;
     }
     if (!m_server.listen(local, 0)) {
-        m_error = i18nc("@info stream error", "the stream's HTTP server cannot listen on %1: %2", local.toString(), m_server.errorString());
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 this computer's network address, %2 the system's own words", "the stream's HTTP server cannot listen on %1: %2", local.toString(), m_server.errorString());
         return false;
     }
     m_clock.start();
     m_clockEpochMs = QDateTime::currentMSecsSinceEpoch();
     if (!m_sink.start(sinkName, sinkDescription, plan.audioRate, plan.audioChannels)) {
-        m_error = i18nc("@info stream error", "the sound sink could not be made: %1", m_sink.error());
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 why, a clause of Throw's own", "the sound sink could not be made: %1", m_sink.error());
         return false;
     }
     if (!openAudioEncoder()) {
@@ -494,7 +494,7 @@ bool Streamer::start(const Plan &plan, quint64 objectSerial, quint32 node, const
         // up to 20 s in the loopback proof)
         QTimer::singleShot(PictureTimeoutMs, this, [this] {
             if (m_encoder && !m_gotVideo) {
-                m_error = i18nc("@info stream error", "no picture came from the %1 encoder within %2 seconds", m_plan.info.label, PictureTimeoutMs / 1000);
+                m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 a video codec, %2 a number of seconds", "no picture came from the %1 encoder within %2 seconds", m_plan.info.label, PictureTimeoutMs / 1000);
                 Q_EMIT failed(m_error);
             }
         });
@@ -509,7 +509,7 @@ bool Streamer::openAudioEncoder()
     const Sound sound = Codecs::sound(m_plan.info.audioCodec);
     const AVCodec *codec = avcodec_find_encoder_by_name(sound.encoder.toUtf8().constData());
     if (!codec) {
-        m_error = i18nc("@info stream error", "this computer has no %1 encoder", sound.label);
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 a sound format's name", "this computer has no %1 encoder", Codecs::soundLabel(sound));
         return false;
     }
     m_audio = avcodec_alloc_context3(codec);
@@ -549,7 +549,7 @@ bool Streamer::openAudioEncoder()
     const int ret = avcodec_open2(m_audio, codec, &options);
     av_dict_free(&options);
     if (ret < 0) {
-        m_error = i18nc("@info stream error", "the sound encoder could not start: %1", averror(ret));
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start; %1 the FFmpeg library's own words", "the sound encoder could not start: %1", averror(ret));
         avcodec_free_context(&m_audio);
         return false;
     }
@@ -561,7 +561,7 @@ bool Streamer::openAudioEncoder()
     av_channel_layout_copy(&m_frame->ch_layout, &m_audio->ch_layout);
     m_frame->sample_rate = m_plan.audioRate;
     if (av_frame_get_buffer(m_frame, 0) < 0) {
-        m_error = i18nc("@info stream error", "out of memory for the sound");
+        m_error = i18nc("@info after a colon: why the stream to a device stopped or could not start", "out of memory for the sound");
         return false;
     }
     return true;
