@@ -20,8 +20,8 @@ SIBS=$(realpath "$7")
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 (cd "$SRC" && sha256sum --check --quiet "$HERE/source.sha256")
 sparky_provenance_init "$SPARKY_BUILD_IMAGE"
-docker run --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-okular" --cpus 4 --platform linux/amd64 \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-okular" --cpus 4 --platform linux/amd64 \
     "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_MIN_FREE_GIB=1 -e DPKG_DEB_THREADS_MAX=4 \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
     -e SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/previous-siblings.txt -e SPARKY_LC_SIBLINGS_FILE=/siblings.txt \

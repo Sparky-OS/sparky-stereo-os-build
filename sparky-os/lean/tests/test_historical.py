@@ -113,6 +113,54 @@ def test_candidate_owned_pin_on_a_name_the_edition_carries_stays_red(tmp_path):
                            previous_published_at='2026-10-27T00:00:00Z')
 
 
+def virtual_abi_fixture(tmp_path, before="Provides: engine-private-abi (= 6.11)\n", now="Provides: engine-private-abi (= 6.140)\n"):
+    """An outside engine whose private ABI is a versioned virtual name, moved between publication and the candidate view."""
+    engine1 = deb(tmp_path/'engine1', 'external-engine', '1', extra=before)
+    engine2 = deb(tmp_path/'engine2', 'external-engine', '2', extra=now)
+    def keep(version):
+        def transform(text):
+            return '\n\n'.join(p for p in text.split('\n\n') if not p.startswith('Package: external-engine\n')
+                               or f'\nVersion: {version}\n' in '\n'+p+'\n')
+        return transform
+    old = signed_archive(tmp_path/'archive', additional=[engine1, engine2], transform=keep('1'),
+                         variants=[('current', keep('2'), 'Wed, 28 Oct 2026 00:00:00 UTC')])
+    map1 = deb(tmp_path/'map1', 'edition-map', '1', depends='external-engine, engine-private-abi (= 6.11)')
+    map2 = deb(tmp_path/'map2', 'edition-map', '2', depends='external-engine, engine-private-abi (= 6.140)')
+    return old.parent/'current/archive.json', old, map1, map2
+
+
+def test_candidate_owned_pin_on_a_moved_versioned_virtual_takes_the_dated_view(tmp_path, capsys):
+    """Row 1323: the published marble-maps pins qt6-webengine-private-abi (= 6.11.2), which no package is named;
+    Debian's Qt WebEngine provides it, at 6.11.2 when marble-maps was published and at 6.140.0 now."""
+    current, old, map1, map2 = virtual_abi_fixture(tmp_path)
+    release.check_link([map2], archive_config=current, scratch=tmp_path/'scratch', previous_siblings=[map1],
+                       previous_archive_config=old, previous_published_at='2026-10-27T00:00:00Z')
+    output = capsys.readouterr().out
+    assert 'predecessor view=dated' in output
+    assert 'dated predecessor baselines: 1 of 1' in output
+    record = json.loads(list((tmp_path/'scratch').glob('link-*/**/dated-predecessor-eligibility.json'))[0].read_text())
+    moved = record['failure_in_candidate_view'][0]['moved_outside_relations']
+    assert moved == [{'name': 'engine-private-abi', 'relation': '= 6.11', 'candidate_view': ['6.140'], 'publication_view': ['6.11']}]
+
+
+@pytest.mark.parametrize('before', ['Provides: engine-private-abi (= 6.10)\n', 'Provides: engine-private-abi\n'])
+def test_candidate_owned_pin_on_a_virtual_the_publication_view_never_met_stays_red(tmp_path, before):
+    """A provided version other than the pin's, and a provide with no version, never met a versioned relation (Policy 7.5)."""
+    current, old, map1, map2 = virtual_abi_fixture(tmp_path, before=before)
+    with pytest.raises(package.Invalid, match='not exclusively outside the candidate set'):
+        release.check_link([map2], archive_config=current, scratch=tmp_path/'scratch', previous_siblings=[map1],
+                           previous_archive_config=old, previous_published_at='2026-10-27T00:00:00Z')
+
+
+def test_candidate_owned_pin_on_a_virtual_the_candidate_set_provides_stays_red(tmp_path):
+    """The provider that moved is one the round itself supplies: that is not an outside cause."""
+    current, old, map1, map2 = virtual_abi_fixture(tmp_path)
+    own = deb(tmp_path/'own', 'edition-engine', '3', extra='Provides: engine-private-abi (= 7)\n')
+    with pytest.raises(package.Invalid, match='not exclusively outside the candidate set'):
+        release.check_link([map2, own], archive_config=current, scratch=tmp_path/'scratch', previous_siblings=[map1],
+                           previous_archive_config=old, previous_published_at='2026-10-27T00:00:00Z')
+
+
 def test_existing_missing_library_regression_stays_red_in_dated_view(tmp_path):
     from lean.tests.test_linkcheck import _runpath_case
     _, built = _runpath_case(tmp_path)

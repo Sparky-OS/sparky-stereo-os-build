@@ -47,7 +47,7 @@ runuser -u builder -- env PYTHONPATH=/toolkit python3 -m lean.debian_prepare /wo
 apt-get -y --no-install-recommends build-dep /work/lean-source
 python3 /run/reproducible.py normalize-tree "$SOURCE_DATE_EPOCH" /work/lean-source
 cd /work/lean-source
-runuser -u builder -- dpkg-buildpackage -us -uc -j4
+bash /run/as-build-user.sh builder dpkg-buildpackage -us -uc -j4
 cp .sparky-lc/source.json /work/out/native-source.json
 cd /work
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_*.deb

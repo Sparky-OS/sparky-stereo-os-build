@@ -29,8 +29,8 @@ if [ -n "${SPARKY_LC_SIBLINGS_DIR:-}" ]; then
 	SIBS=(-v "$(cd "$SPARKY_LC_SIBLINGS_DIR" && pwd)":/siblings:ro -e SIBLINGS=1)
 fi
 sparky_provenance_init "$IMAGE"
+sparky_build_user_init
 docker create --ulimit core=1 --name "$name" --cpus 4 --platform linux/amd64 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	"${SPARKY_PROV_ARGS[@]}" "${SIBS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro \
 	-v "$WORK":/work -v "$SRC":/src:ro \
 	-v "$SPARKY_REPO_DIR":/repo:ro -v "$PREV":/prev:ro -v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
@@ -40,6 +40,6 @@ docker create --ulimit core=1 --name "$name" --cpus 4 --platform linux/amd64 \
 	"$IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/build.log 2>&1' >/dev/null
 [ -z "${CONTAINER_IDS:-}" ] || docker inspect -f '{{.Id}}' "$name" >> "$CONTAINER_IDS"
 docker start "$name" >/dev/null
-status=$(docker wait "$name")
+status=$(sparky_build_serve docker wait "$name")
 docker rm "$name" >/dev/null
 [ "$status" = 0 ] || { echo "the build failed (exit $status): $WORK/build.log" >&2; exit 1; }

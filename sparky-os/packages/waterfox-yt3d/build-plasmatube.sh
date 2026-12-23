@@ -20,8 +20,8 @@ SRC=$(cd "$4" && pwd -P)
 EXTRA=$(cd "$5" && pwd -P)
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 sparky_provenance_init sparky-lc-migration:20261020
-docker run --ulimit core=1 --rm --name w196-plasmatube --cpus "${CPUS:-8}" --memory 16g --platform linux/amd64 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --ulimit core=1 --rm --name w196-plasmatube --cpus "${CPUS:-8}" --memory 16g --platform linux/amd64 \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -e JOBS="${CPUS:-8}" \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$WORK":/work -v "$SRC":/src:ro -v "$EXTRA":/extra:ro -v "$PUB":/repo:ro -v "$PREV":/prev:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$HERE/plasmatube":/recipe:ro \

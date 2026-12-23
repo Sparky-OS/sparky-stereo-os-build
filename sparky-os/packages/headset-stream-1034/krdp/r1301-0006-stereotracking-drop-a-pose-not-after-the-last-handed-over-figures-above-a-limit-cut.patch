@@ -1,0 +1,516 @@
+Description: Drop a pose mapped at or before the last one handed over; figures above a limit are cut
+ Row 1301, continuation 4, after the relay judged by the readers' whole
+ rule counted 7 of 7175 poses refused on +stereo3d34 (a link jittered 2
+ to 40 ms each way), all "not newer than the last one", up to 12.141 ms
+ back. Both pose readers (Plasma Stereo VR Home, the OpenXR runtime's RDP
+ head target) take only a capture time strictly after the last one, as
+ the protocol page says. When ClockSync's best exchange changes, every
+ mapped time moves at once, and a move back mapped the next poses at or
+ before the last one KRdp handed over.
+ PoseState drops such a pose where the time rule is applied, counts it
+ and the poses handed over, and keeps its state; the phone is told
+ nothing. Channel says the first drop of a session in the journal (the
+ step, and that the phone's clock estimate changed) and the count with
+ the number handed over at the session's end (OrderNote, TimingLines.h).
+ ClockSync::map() is unchanged.
+ A line that says a time is above a limit cuts its figure with as many
+ decimals as it takes to be above it (msAbove): 50.000001 ms was printed
+ "50.0 ms, more than the 50 ms"; the 10 ms note's figure likewise.
+ Tests: PoseStateTest (a step back of 1 ns, of one pose interval, of
+ three intervals in a row, a forward step, the count, the two journal
+ lines), ClockSyncTest (a time 1 ns above the bound, the cut figures);
+ red on r1301-0005 by behaviour.
+Author: Daniel Campos Ramos
+Origin: vendor
+Bug-Upstream: Searched KRdp's master (fetched 2026-12-09): it reads no
+ game controller and maps no phone clock; this code is the edition's own.
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-12-20
+
+diff --git a/autotests/stereotracking/ClockSyncTest.cpp b/autotests/stereotracking/ClockSyncTest.cpp
+index 0e66d57..d9305df 100644
+--- a/autotests/stereotracking/ClockSyncTest.cpp
++++ b/autotests/stereotracking/ClockSyncTest.cpp
+@@ -47,7 +47,7 @@ static int probes()
+ static int roundTrips()
+ {
+     {
+-        // Daniel's Wi-Fi of 19 Dec 2026 ("the link's own 24 ms"): eight exchanges with a 24 ms round trip, the phone
++        // A Wi-Fi link measured on two real phone links, 19 Dec 2026 (a 24 ms round trip): eight exchanges with a 24 ms round trip, the phone
+         // answering at once. The time is known within half of it, about 12 ms, and is delivered with that.
+         ClockSync wifi;
+         constexpr uint64_t phoneAhead = 7000000000ULL;
+@@ -153,7 +153,21 @@ static int journal()
+     const std::string expected =
+         "STEREO_CLOCK the phone's pose times are known only within 61.2 ms on this link, more than the 50 ms a pose reader accepts: head tracking is "
+         "unavailable (TimingUnavailable) until they are known within 50 ms again";
+-    const bool ok = !unknown && !within && !plainActive && refused && *refused == expected && !stale && back
++    // Row 1301 c4: a time just above the bound is never printed as the bound itself ("50.0 ms, more than the 50 ms").
++    TimingNote edge;
++    const auto justAbove = edge.stateLogged(TrackingState::Unavailable, TrackingReason::TimingUnavailable, 50000001, std::nullopt);
++    const bool edgeOk = justAbove && justAbove->find("known only within 50.000001 ms on this link, more than the 50 ms") != std::string::npos;
++    std::printf("%s a time 1 ns above the bound is said as \"%s\"\n", edgeOk ? "PASS" : "FAIL", justAbove ? justAbove->c_str() : "(none)");
++#ifdef KRDP_STEREO_ORDER_NOTE
++    // the 10 ms note's figure (Channel) is cut the same way
++    const bool noteOk = msAbove(10000001, NotedUncertaintyNs) == "10.000001" && msAbove(10050000, NotedUncertaintyNs) == "10.05"
++        && msAbove(12345678, NotedUncertaintyNs) == "12.3" && msAbove(61250000, MaxUncertaintyNs) == "61.2";
++    std::printf("%s the figures of the lines above a limit: %s, %s, %s, %s\n", noteOk ? "PASS" : "FAIL", msAbove(10000001, NotedUncertaintyNs).c_str(),
++                msAbove(10050000, NotedUncertaintyNs).c_str(), msAbove(12345678, NotedUncertaintyNs).c_str(), msAbove(61250000, MaxUncertaintyNs).c_str());
++#else
++    const bool noteOk = true;
++#endif
++    const bool ok = edgeOk && noteOk && !unknown && !within && !plainActive && refused && *refused == expected && !stale && back
+         && *back == "STEREO_CLOCK the phone's pose times are known within 30.1 ms again, within the 50 ms a pose reader accepts: head tracking goes on" && !again;
+     if (!ok)
+         std::printf("FAIL the journal's clock lines: refused \"%s\", back \"%s\"\n", refused ? refused->c_str() : "(none)", back ? back->c_str() : "(none)");
+diff --git a/autotests/stereotracking/PoseStateTest.cpp b/autotests/stereotracking/PoseStateTest.cpp
+index d25d658..c8e9b57 100644
+--- a/autotests/stereotracking/PoseStateTest.cpp
++++ b/autotests/stereotracking/PoseStateTest.cpp
+@@ -1,8 +1,15 @@
+ // SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #include "PoseState.h"
++#include <algorithm>
+ #include <bit>
++#include <memory>
+ #include <cstdio>
++#include <string>
++#include <vector>
++#if __has_include("TimingLines.h")
++#include "TimingLines.h"
++#endif
+ using namespace KRdp;
+ using namespace KRdp::StereoTracking;
+ #define CHECK(t)                                                                                                                                               \
+@@ -16,6 +23,7 @@ struct Consumer : StereoPoseConsumer {
+     unsigned registrations = 0, poses = 0, invalidations = 0, revocations = 0;
+     uint64_t uncertainty = 0;
+     bool held = false;
++    std::vector<uint64_t> captures; // every capture time handed over, in order
+     bool registerSource(const TrackingSource &) noexcept override
+     {
+         ++registrations;
+@@ -26,6 +34,7 @@ struct Consumer : StereoPoseConsumer {
+         ++poses;
+         uncertainty = pose.uncertaintyNs;
+         held = true;
++        captures.push_back(pose.captureTimeNs);
+     }
+     void invalidateSource(const TrackingSource &, TrackingReason) noexcept override
+     {
+@@ -186,10 +195,170 @@ static int beyondBound()
+     }
+     return 0;
+ }
++// Row 1301 c4: the readers take only a capture time strictly after the last one (the protocol page). When ClockSync's
++// best exchange changes, every mapped time moves at once; a move back maps the next poses at or before the last one
++// handed over. They are dropped and counted; the state stays Active and the phone is told nothing.
++namespace
++{
++// Eight exchanges with the phone answering at once, each message held `up` ns on its way to the phone and `down` ns on
++// its way back; the phone's clock equals the computer's, so the estimate's offset is (up - down) / 2.
++void exchanges(ClockSync &clock, uint64_t from, unsigned count, uint64_t up, uint64_t down)
++{
++    for (unsigned i = 0; i < count; ++i) {
++        const uint64_t t0 = from + i * 1000000ULL;
++        clock.addExchange(t0, t0 + up, t0 + up, t0 + up + down);
++    }
++}
++bool increasing(const std::vector<uint64_t> &captures)
++{
++    for (size_t i = 1; i < captures.size(); ++i)
++        if (captures[i] <= captures[i - 1])
++            return false;
++    return true;
++}
++struct Step {
++    unsigned handedOver = 0, dropped = 0;
++    bool increasing = false, active = false;
++    unsigned invalidations = 0;
++    uint64_t lastBack = 0; // how far the furthest handed-over capture went back (0 when none did)
++};
++// A session on a clock known as `oldUp`/`oldDown`, `before` poses at 60 Hz, then one exchange `newUp`/`newDown` that
++// becomes the best, then `after` poses at 60 Hz; each pose received 2 ms after its phone time.
++Step run(uint64_t oldUp, uint64_t oldDown, uint64_t newUp, uint64_t newDown, unsigned before, unsigned after, PoseState **keep = nullptr,
++         Consumer *sinkOut = nullptr)
++{
++    static Consumer sink;
++    static std::unique_ptr<PoseState> state;
++    state.reset(); // the old session ends on the old sink's state, before the sink is cleared
++    sink = Consumer{};
++    ClockSync clock;
++    exchanges(clock, 1000000000ULL, 8, oldUp, oldDown);
++    state = std::make_unique<PoseState>(grant(), 123, 7, 15, 1, sink);
++    constexpr uint64_t interval = 16666667;
++    uint64_t phone = 1100000000ULL, seq = 0;
++    for (unsigned i = 0; i < before; ++i, phone += interval)
++        state->accept(pose(++seq, phone), clock, phone + 2000000);
++    // the new exchange ends as the next pose arrives (a time is mapped only after its best exchange ended)
++    const uint64_t t3 = phone + 2000000, t0 = t3 - newUp - newDown;
++    clock.addExchange(t0, t0 + newUp, t0 + newUp, t3);
++    for (unsigned i = 0; i < after; ++i, phone += interval)
++        state->accept(pose(++seq, phone), clock, phone + 2000000);
++    Step s;
++    s.handedOver = sink.poses;
++    s.increasing = increasing(sink.captures);
++    s.active = state->state() == TrackingState::Active;
++    s.invalidations = sink.invalidations;
++    for (size_t i = 1; i < sink.captures.size(); ++i)
++        if (sink.captures[i] <= sink.captures[i - 1])
++            s.lastBack = std::max(s.lastBack, sink.captures[i - 1] - sink.captures[i]);
++    s.dropped = before + after - sink.poses;
++    if (keep)
++        *keep = state.get();
++    if (sinkOut)
++        *sinkOut = sink;
++    return s;
++}
++}
++static int stepBack()
++{
++    int failed = 0;
++    const auto say = [&failed](bool ok, const char *what, const Step &s) {
++        std::printf("%s %s: %u handed over, %u not, captures %s (furthest back %.6f ms), %s, %u invalidation(s)\n", ok ? "PASS" : "FAIL", what, s.handedOver,
++                    s.dropped, s.increasing ? "strictly increasing" : "NOT strictly increasing", s.lastBack / 1e6, s.active ? "Active" : "not Active",
++                    s.invalidations);
++        failed += !ok;
++    };
++    // 1 ns: the old estimate says offset 0 (10 ms each way); the new best (7 ms up, 0 down: offset 3.5 ms, uncertain by
++    // 3.5 ms) maps the next pose 3.5 ms earlier than the old one would. Poses 16.666667 ms apart are not enough to
++    // show 1 ns, so this row sends the pose after the step at the phone time that maps it 1 ns before the last one.
++    {
++        Consumer sink;
++        ClockSync clock;
++        exchanges(clock, 1000000000ULL, 8, 10000000, 10000000);
++        PoseState state(grant(), 123, 7, 15, 1, sink);
++        const uint64_t p1 = 1100000000ULL;
++        state.accept(pose(1, p1), clock, p1 + 2000000);
++        clock.addExchange(p1 - 10000000, p1 - 3000000, p1 - 3000000, p1 - 3000000);
++        const bool back = state.accept(pose(2, p1 + 3500000 - 1), clock, p1 + 5000000);
++        const bool after = state.accept(pose(3, p1 + 3500000 + 1), clock, p1 + 5100000);
++        Step s;
++        s.handedOver = sink.poses;
++        s.dropped = 3 - sink.poses;
++        s.increasing = increasing(sink.captures);
++        s.active = state.state() == TrackingState::Active;
++        s.invalidations = sink.invalidations;
++        for (size_t i = 1; i < sink.captures.size(); ++i)
++            if (sink.captures[i] <= sink.captures[i - 1])
++                s.lastBack = std::max(s.lastBack, sink.captures[i - 1] - sink.captures[i]);
++        say(!back && after && s.handedOver == 2 && s.increasing && s.active && s.invalidations == 0,
++            "a step back of 1 ns: the pose mapped 1 ns before the last is dropped, the one 1 ns after it is handed over", s);
++#ifdef KRDP_STEREO_ORDER_NOTE
++        const auto &d = state.orderDrops();
++        const bool counted = d.dropped == 1 && d.handedOver == 2 && d.firstStepNs == 1;
++        std::printf("%s the count after a 1 ns step: %llu dropped, %llu handed over, first step %llu ns\n", counted ? "PASS" : "FAIL",
++                    static_cast<unsigned long long>(d.dropped), static_cast<unsigned long long>(d.handedOver), static_cast<unsigned long long>(d.firstStepNs));
++        failed += !counted;
++#endif
++    }
++    // One pose interval exactly: the old estimate 20 ms each way (offset 0, uncertain by 20 ms), the new best 16.666667 ms
++    // ahead of it (33.333334 ms up, 0 down, uncertain by 16.666667 ms), so the first pose after it maps at the very time
++    // of the last one handed over (not after it), the second 16.666667 ms after.
++    say([&] {
++        const auto s = run(20000000, 20000000, 33333334, 0, 10, 10);
++        return s.handedOver == 19 && s.increasing && s.active && s.invalidations == 0;
++    }(),
++        "a step back of one pose interval (16.666667 ms): the one pose mapped at the last time is dropped", run(20000000, 20000000, 33333334, 0, 10, 10));
++    // Several intervals in a row: the old estimate 0 up, 60 ms down (offset -30 ms, uncertain by 30 ms), the new 42 ms up,
++    // 0 down (offset +21 ms, uncertain by 21 ms): 51 ms back, three poses at 60 Hz in a row.
++    {
++        PoseState *state = nullptr;
++        Consumer sink;
++        const auto s = run(0, 60000000, 42000000, 0, 10, 10, &state, &sink);
++        say(s.handedOver == 17 && s.increasing && s.active && s.invalidations == 0, "a step back of 51 ms (three poses in a row at 60 Hz)", s);
++#ifdef KRDP_STEREO_ORDER_NOTE
++        const auto &d = state->orderDrops();
++        const bool counted = d.dropped == 3 && d.handedOver == 17 && d.firstStepNs == 51000000 - 16666667;
++        std::printf("%s the count after three in a row: %llu dropped, %llu handed over, first step %.6f ms\n", counted ? "PASS" : "FAIL",
++                    static_cast<unsigned long long>(d.dropped), static_cast<unsigned long long>(d.handedOver), d.firstStepNs / 1e6);
++        failed += !counted;
++        OrderNote note;
++        const auto none = note.observed(0, 0);
++        const auto first = note.observed(d.dropped, d.firstStepNs);
++        const auto again = note.observed(d.dropped + 1, d.firstStepNs);
++        const auto end = note.ended(d.dropped, d.handedOver);
++        const auto endAgain = note.ended(d.dropped, d.handedOver);
++        OrderNote quiet;
++        const auto quietEnd = quiet.ended(0, 20);
++        const std::string firstExpected =
++            "STEREO_CLOCK a pose mapped 34.333 ms before the last one handed over was dropped: the phone's clock estimate changed (a new best exchange), "
++            "and a pose reader takes only a capture time after the last; head tracking goes on, and the session's end says how many were dropped";
++        const std::string endExpected =
++            "STEREO_CLOCK this session dropped 3 pose(s) mapped at or before the last one handed over, when the phone's clock estimate changed, and handed over 17";
++        const bool lines = !none && first && *first == firstExpected && !again && end && *end == endExpected && !endAgain && !quietEnd;
++        if (!lines)
++            std::printf("FAIL the journal's order lines: first \"%s\", end \"%s\"\n", first ? first->c_str() : "(none)", end ? end->c_str() : "(none)");
++        else
++            std::printf("PASS the journal says the first drop once (\"%s\") and the count once at the end (\"%s\"); nothing for a session with none\n",
++                        firstExpected.c_str(), endExpected.c_str());
++        failed += !lines;
++#endif
++    }
++    // A forward step: the new best maps 20 ms later than the old (0 up, 40 ms down against 20 and 20: offset -20 ms against
++    // 0, uncertain by 20 ms against 20). Every pose is handed over.
++    say([&] {
++        const auto s = run(20000000, 20000000, 0, 39000000, 10, 10);
++        return s.handedOver == 20 && s.increasing && s.active && s.invalidations == 0;
++    }(),
++        "a forward step of 19.5 ms: every pose handed over", run(20000000, 20000000, 0, 39000000, 10, 10));
++#ifndef KRDP_STEREO_ORDER_NOTE
++    std::puts("(this KRdp has no OrderNote: the count and the journal lines are not checked)");
++#endif
++    return failed ? 1 : 0;
++}
+ int main()
+ {
+-    const int failed = earlier() + wifiRoundTrip() + beyondBound();
++    const int failed = earlier() + wifiRoundTrip() + beyondBound() + stepBack();
+     if (failed)
+-        std::printf("FAIL: %d of 3 groups failed\n", failed);
++        std::printf("FAIL: %d of 4 groups failed\n", failed);
+     return failed ? 1 : 0;
+ }
+diff --git a/src/stereotracking/Channel.cpp b/src/stereotracking/Channel.cpp
+index db125c0..9ce412f 100644
+--- a/src/stereotracking/Channel.cpp
++++ b/src/stereotracking/Channel.cpp
+@@ -99,8 +99,12 @@ void Channel::releaseControllers()
+ void Channel::close(TrackingReason reason)
+ {
+     releaseControllers();
+-    if (m_session)
++    if (m_session) {
+         m_session->stop(reason);
++        const auto drops = m_session->orderDrops();
++        if (const auto line = m_order.ended(drops.dropped, drops.handedOver))
++            qCInfo(KRDP).noquote() << QString::fromStdString(*line);
++    }
+     if (m_channel) {
+         WTSVirtualChannelClose(m_channel);
+         m_channel = nullptr;
+@@ -165,7 +169,7 @@ void Channel::poll(uint64_t now, bool recenter)
+             qCInfo(KRDP).noquote() << QStringLiteral(
+                                           "STEREO_CLOCK the phone's pose times are known within %1 ms on this link, more than 10 ms: the poses go on with that "
+                                           "uncertainty (said once for this session)")
+-                                          .arg(delivered->uncertaintyNs / 1e6, 0, 'f', 1);
++                                          .arg(QString::fromStdString(msAbove(delivered->uncertaintyNs, NotedUncertaintyNs)));
+             break;
+         case UncertaintyNote::Said::Under:
+             qCInfo(KRDP).noquote() << QStringLiteral("STEREO_CLOCK the phone's pose times are known within %1 ms again, 10 ms or less")
+@@ -175,6 +179,8 @@ void Channel::poll(uint64_t now, bool recenter)
+             break;
+         }
+     }
++    if (const auto drops = m_session->orderDrops(); const auto line = m_order.observed(drops.dropped, drops.firstStepNs))
++        qCInfo(KRDP).noquote() << QString::fromStdString(*line);
+     if (m_session->state() != m_loggedState || m_session->reason() != m_loggedReason) {
+         m_loggedState = m_session->state();
+         m_loggedReason = m_session->reason();
+diff --git a/src/stereotracking/Channel.h b/src/stereotracking/Channel.h
+index 592ddb8..053ea9e 100644
+--- a/src/stereotracking/Channel.h
++++ b/src/stereotracking/Channel.h
+@@ -43,5 +43,6 @@ private:
+     uint64_t m_notedCapture = 0;
+     // Why the time is unavailable, and its return, each said once (TimingLines.h, row 1301 c3).
+     TimingNote m_timing;
++    OrderNote m_order;
+ };
+ }
+diff --git a/src/stereotracking/PoseState.cpp b/src/stereotracking/PoseState.cpp
+index c0e51e3..49210b0 100644
+--- a/src/stereotracking/PoseState.cpp
++++ b/src/stereotracking/PoseState.cpp
+@@ -95,6 +95,14 @@ bool PoseState::accept(const Message &message, const ClockSync &clock, uint64_t
+     if ((time->timeNs > now && time->timeNs - now > time->uncertaintyNs) || (now >= time->timeNs && now - time->timeNs > 100000000)
+         || (m_lastSensorTime && message.timeNs <= *m_lastSensorTime))
+         return false;
++    // The readers' first rule: a capture time strictly after the last one handed over. A change of ClockSync's best
++    // exchange moves every mapped time at once, and a step back can map a pose at or before the last one; it is
++    // dropped and counted, the state stays as it is, and Channel says it in the journal (OrderNote, TimingLines.h).
++    if (m_lastHandedOver && time->timeNs <= *m_lastHandedOver) {
++        if (!m_orderDrops.dropped++)
++            m_orderDrops.firstStepNs = *m_lastHandedOver - time->timeNs;
++        return false;
++    }
+     if (m_sourceEpoch && *m_sourceEpoch != pose->sourceEpoch) {
+         m_needRecenter = true;
+         invalidate(TrackingState::Paused, TrackingReason::SensorRestarted);
+@@ -140,6 +148,8 @@ bool PoseState::accept(const Message &message, const ClockSync &clock, uint64_t
+     m_state = TrackingState::Active;
+     m_reason = TrackingReason::None;
+     m_recovery = 0;
++    m_lastHandedOver = result.captureTimeNs;
++    ++m_orderDrops.handedOver;
+     m_consumer.submitPose(result);
+     if (!m_consumer.available()) {
+         invalidate(TrackingState::Unavailable, TrackingReason::TrackerUnavailable);
+diff --git a/src/stereotracking/PoseState.h b/src/stereotracking/PoseState.h
+index 31089ed..b14e970 100644
+--- a/src/stereotracking/PoseState.h
++++ b/src/stereotracking/PoseState.h
+@@ -7,6 +7,14 @@
+ #include "Protocol.h"
+ namespace KRdp::StereoTracking
+ {
++// Poses dropped because their mapped capture time is not after the last one handed over in this session (row 1301,
++// continuation 4): both pose readers refuse such a pose (the protocol page's "a capture time strictly after the last"),
++// and it happens when the best of ClockSync's exchanges changes and every mapped time moves back at once.
++struct OrderDrops {
++    uint64_t dropped = 0;
++    uint64_t handedOver = 0;
++    uint64_t firstStepNs = 0; // how far before the last one handed over the first dropped pose was mapped
++};
+ class PoseState
+ {
+ public:
+@@ -29,6 +37,10 @@ public:
+     {
+         return m_latest;
+     }
++    const OrderDrops &orderDrops() const
++    {
++        return m_orderDrops;
++    }
+ 
+ private:
+     bool authorized() const;
+@@ -51,6 +63,8 @@ private:
+     std::optional<uint64_t> m_lastSequence;
+     std::optional<uint64_t> m_lastSensorTime;
+     std::optional<uint64_t> m_lastCapture;
++    std::optional<uint64_t> m_lastHandedOver;
++    OrderDrops m_orderDrops;
+     uint64_t m_origin = 1;
+     unsigned m_recovery = 0;
+     std::optional<uint64_t> m_lastReconnect;
+diff --git a/src/stereotracking/Session.cpp b/src/stereotracking/Session.cpp
+index 8dd2684..cbf2a66 100644
+--- a/src/stereotracking/Session.cpp
++++ b/src/stereotracking/Session.cpp
+@@ -159,6 +159,10 @@ bool Session::message(const Message &msg, uint64_t now)
+     }
+     return fail(TrackingReason::InvalidMessage, now);
+ }
++OrderDrops Session::orderDrops() const
++{
++    return m_pose ? m_pose->orderDrops() : OrderDrops{};
++}
+ std::optional<CaptureTime> Session::lastDelivered() const
+ {
+     if (!m_pose || !m_pose->latest())
+diff --git a/src/stereotracking/Session.h b/src/stereotracking/Session.h
+index 4716fa7..5233a88 100644
+--- a/src/stereotracking/Session.h
++++ b/src/stereotracking/Session.h
+@@ -39,6 +39,8 @@ public:
+     bool sendMenuKey(MenuKey key, KeyState state, uint64_t now);
+     // The time and uncertainty of the last pose delivered to the consumer, for the journal (nothing before the first).
+     std::optional<CaptureTime> lastDelivered() const;
++    // The poses dropped as not after the last one handed over, and the number handed over, for the journal.
++    OrderDrops orderDrops() const;
+     // How well a pose time mapped now would be known, before the bound (ClockSync::uncertaintyAt), for the journal.
+     std::optional<uint64_t> clockUncertainty(uint64_t now) const
+     {
+diff --git a/src/stereotracking/TimingLines.h b/src/stereotracking/TimingLines.h
+index b77f254..695a752 100644
+--- a/src/stereotracking/TimingLines.h
++++ b/src/stereotracking/TimingLines.h
+@@ -7,8 +7,31 @@
+ #include <optional>
+ #include <string>
+ 
++// For rigs that run the session without Channel: this header also has the order lines (OrderNote).
++#define KRDP_STEREO_ORDER_NOTE 1
++
+ namespace KRdp::StereoTracking
+ {
++// A time in ms for a line that says it is above a limit: one decimal, or as many more (up to the nanosecond) as it takes
++// for the figure printed to be above the limit, so 50.000001 ms is never printed as "50.0 ms, more than the 50 ms". The
++// figure is cut, never rounded up, so it is never more than the time itself.
++inline std::string msAbove(uint64_t ns, uint64_t limitNs)
++{
++    uint64_t unit = 100000; // 0.1 ms
++    int decimals = 1;
++    while (decimals < 6 && ns / unit * unit <= limitNs) {
++        unit /= 10;
++        ++decimals;
++    }
++    uint64_t scale = 1;
++    for (int i = 0; i < decimals; ++i)
++        scale *= 10;
++    const uint64_t cut = ns / unit;
++    std::string fraction = std::to_string(cut % scale);
++    fraction.insert(0, size_t(decimals) - fraction.size(), '0');
++    return std::to_string(cut / scale) + '.' + fraction;
++}
++
+ // The journal's words (STEREO_CLOCK) when the phone's pose times are known less well than the protocol page's bound
+ // (MaxUncertaintyNs), so tracking is unavailable (TimingUnavailable), and when they are known well enough again; each is
+ // said once per change (row 1301, continuation 3).
+@@ -16,9 +39,9 @@ inline std::string timingUnavailableLine(uint64_t uncertaintyNs)
+ {
+     char text[320];
+     std::snprintf(text, sizeof(text),
+-                  "STEREO_CLOCK the phone's pose times are known only within %.1f ms on this link, more than the %.0f ms a pose reader accepts: head "
++                  "STEREO_CLOCK the phone's pose times are known only within %s ms on this link, more than the %.0f ms a pose reader accepts: head "
+                   "tracking is unavailable (TimingUnavailable) until they are known within %.0f ms again",
+-                  uncertaintyNs / 1e6, MaxUncertaintyNs / 1e6, MaxUncertaintyNs / 1e6);
++                  msAbove(uncertaintyNs, MaxUncertaintyNs).c_str(), MaxUncertaintyNs / 1e6, MaxUncertaintyNs / 1e6);
+     return text;
+ }
+ inline std::string timingBackLine(uint64_t uncertaintyNs)
+@@ -52,4 +75,50 @@ public:
+ private:
+     bool m_refused = false;
+ };
++
++// The journal's words when a pose is dropped because its mapped capture time is not after the last one handed over
++// (PoseState, OrderDrops): once at the first drop of a session, and once at its end with the count (row 1301,
++// continuation 4). Tracking goes on; the phone is told nothing.
++inline std::string orderDropFirstLine(uint64_t stepNs)
++{
++    char text[400];
++    std::snprintf(text, sizeof(text),
++                  "STEREO_CLOCK a pose mapped %.3f ms before the last one handed over was dropped: the phone's clock estimate changed (a new best "
++                  "exchange), and a pose reader takes only a capture time after the last; head tracking goes on, and the session's end says how many "
++                  "were dropped",
++                  stepNs / 1e6);
++    return text;
++}
++inline std::string orderDropEndLine(uint64_t dropped, uint64_t handedOver)
++{
++    char text[300];
++    std::snprintf(text, sizeof(text),
++                  "STEREO_CLOCK this session dropped %llu pose(s) mapped at or before the last one handed over, when the phone's clock estimate changed, "
++                  "and handed over %llu",
++                  static_cast<unsigned long long>(dropped), static_cast<unsigned long long>(handedOver));
++    return text;
++}
++// What Channel adds to the journal for those drops; header only, as TimingNote.
++class OrderNote
++{
++public:
++    std::optional<std::string> observed(uint64_t dropped, uint64_t firstStepNs)
++    {
++        if (!dropped || m_firstSaid)
++            return {};
++        m_firstSaid = true;
++        return orderDropFirstLine(firstStepNs);
++    }
++    std::optional<std::string> ended(uint64_t dropped, uint64_t handedOver)
++    {
++        if (!dropped || m_endSaid)
++            return {};
++        m_endSaid = true;
++        return orderDropEndLine(dropped, handedOver);
++    }
++
++private:
++    bool m_firstSaid = false;
++    bool m_endSaid = false;
++};
+ }

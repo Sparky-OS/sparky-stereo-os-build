@@ -13,6 +13,9 @@ class ThrowKcm : public KQuickConfigModule
     Q_OBJECT
     Q_PROPERTY(QVariantList devices READ devices NOTIFY devicesChanged)
     Q_PROPERTY(bool serviceRunning READ serviceRunning NOTIFY devicesChanged)
+    // whether devices can appear by themselves (the daemon's Searching): televisions.error, televisions.networkUp,
+    // televisions.moreThanListed, cast.error
+    Q_PROPERTY(QVariantMap searching READ searching NOTIFY devicesChanged)
     Q_PROPERTY(QVariantMap info READ info NOTIFY infoChanged)
     Q_PROPERTY(QString infoId READ infoId NOTIFY infoChanged)
     Q_PROPERTY(bool infoLoading READ infoLoading NOTIFY infoChanged)
@@ -34,6 +37,10 @@ public:
     bool serviceRunning() const
     {
         return m_running;
+    }
+    QVariantMap searching() const
+    {
+        return m_searching;
     }
     QVariantMap info() const
     {
@@ -76,6 +83,7 @@ private:
     QDBusInterface *throwd();
 
     QVariantList m_devices;
+    QVariantMap m_searching;
     bool m_running = false;
     QVariantMap m_info;
     QString m_infoId;

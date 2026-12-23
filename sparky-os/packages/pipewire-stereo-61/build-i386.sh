@@ -28,8 +28,8 @@ IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020-i386}
 name=${SPARKY_BUILD_CONTAINER:-pipewire-build-i386-$$}
 sparky_provenance_init "$IMAGE"
 status=0
-docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g --platform linux/386 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g --platform linux/386 \
 	"${SPARKY_PROV_ARGS[@]}" -e DSC="$dsc" -e DEBIAN_VERSION="$DEBIAN_VERSION" \
 	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -e OWNER="$(id -u):$(id -g)" \
 	--mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$WORK,dst=/work" \

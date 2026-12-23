@@ -1,5 +1,6 @@
 # Programs of the edition's repository that the image leaves out on purpose, one per line with the reason (tab separated).
 # check-programs-placed.py fails for any program that is in no list, no task, no meta and not here.
+boot-info	the report of the boot setup alone; Boot-Repair, on the image, makes it with its button "Create a BootInfo summary"
 calamares	the installer: on the live image only; Calamares removes it after installing
 dragonplayer	KDE's simple video player; Haruna, on the image, covers it
 koko	KDE's convergent gallery; Gwenview, on the image, covers it

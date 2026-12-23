@@ -14,6 +14,8 @@ namespace Tell
 {
 // a notice of a running Throw (event of sparkystereothrow.notifyrc)
 void event(const QString &event, const QString &text);
+// a sentence in the person's language (the package's catalogue), its arguments filled in
+QString words(const QString &context, const QString &message, const QStringList &args);
 // a failure for this device: kept under the key throw:<device id> with the message in the person's language
 void failure(const QString &deviceId, const QString &context, const QString &message, const QStringList &args, const QString &english);
 // the device works again

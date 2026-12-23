@@ -22,8 +22,8 @@ NAME=${DSC%%_*}
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 sparky_provenance_init "$SPARKY_BUILD_IMAGE" "$RECIPE"
 CNAME=${PREFIX:-sparky}-successor-$NAME-$$
+sparky_build_user_init
 docker create --ulimit core=1 --name "$CNAME" --cpus 4 --platform linux/amd64 "${SPARKY_PROV_ARGS[@]}" \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	-e DSC="$DSC" -e DSC_SHA256="$DSC_SHA256" -e NAME="$NAME" \
 	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_PUBLISHED_TREE":/repo:ro \
@@ -33,7 +33,7 @@ docker create --ulimit core=1 --name "$CNAME" --cpus 4 --platform linux/amd64 "$
 	"$SPARKY_BUILD_IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/container.log 2>&1' >/dev/null
 [ -z "${CONTAINER_IDS:-}" ] || docker inspect -f '{{.Id}}' "$CNAME" >>"$CONTAINER_IDS"
 status=0
-docker start -a "$CNAME" >/dev/null || status=$?
+sparky_build_serve docker start -a "$CNAME" >/dev/null || status=$?
 docker rm "$CNAME" >/dev/null
 [ "$status" = 0 ] || { echo "the build failed ($status): $WORK/container.log" >&2; exit "$status"; }
 ls "$WORK/lc"

@@ -11,7 +11,7 @@ mkdir -p "$RES/$scen"
 rm -rf -- "${RES:?}/$scen"/*
 kvm_gid=$(stat -c %g /dev/kvm)
 docker rm -f "$name" >/dev/null 2>&1 || true
-docker run -d --name "$name" --ulimit core=1 --cpus 2 --network none --user "$(id -u):$(id -g)" --group-add "$kvm_gid" \
+docker run --pull=never -d --name "$name" --ulimit core=1 --cpus 2 --network none --user "$(id -u):$(id -g)" --group-add "$kvm_gid" \
 	--device /dev/kvm -v "$S/${GUEST_DIR:-guest}":/g:ro -v "$L/kit":/kit:ro -v "${SETS:-$S/sets}":/sets:ro -v "$RES":/results \
 	mt1019-tools:forky qemu-system-x86_64 -enable-kvm -cpu host -m 2048 -smp 2 -nographic -no-reboot \
 	-machine "${GUEST_MACHINE:-pc}" ${GUEST_EXTRA:-} \

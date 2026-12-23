@@ -13,11 +13,12 @@ ROOT=$(cd "$HERE/../.." && pwd)
 mkdir -p "$BUILD_ROOT" "$SPARKY_LC_SCRATCH"
 [ ! -e "$BUILD_ROOT/output" ] || { echo 'Use a fresh build folder' >&2; exit 1; }
 source "$HERE/../repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
 export SPARKY_PROVENANCE_REQUIRED=1
 sparky_provenance_init "$RIG_IMAGE" "$HERE"
 docker run --rm --pull never --name "${CONTAINER_NAME:-theme-editor-build}" --platform linux/amd64 \
- --cpus 2 --ulimit core=1 --user "$(id -u):$(id -g)" --cap-add SYS_ADMIN \
- --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+ --cpus 2 --ulimit core=1 --user "$(id -u):$(id -g)" \
+ "${SPARKY_OPEN_ARGS[@]}" \
  "${SPARKY_PROV_ARGS[@]}" \
  -v "${SPARKY_HTTPS_APT_HELPER:?}:/run/https-only-apt.sh:ro" \
  -v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro \

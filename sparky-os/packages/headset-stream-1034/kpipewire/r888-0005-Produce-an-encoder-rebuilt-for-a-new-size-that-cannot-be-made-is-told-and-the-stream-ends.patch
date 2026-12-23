@@ -1,0 +1,71 @@
+Description: Produce: an encoder rebuilt for a new size that cannot be made is told, and the stream ends
+ When the source changed size while streaming, reconfigureStream() stopped
+ the worker threads, dropped the frame state and made a new encoder; when
+ that encoder could not be made it wrote one log line and returned with the
+ threads stopped and a null encoder, so the consumer waited for pictures
+ that never came and was never told.
+ .
+ It now ends as remakeEncoder() ends when the settled conversion's encoder
+ cannot be made: the error kept ("Could not remake the video encoder"),
+ said once through encodingError, and the stream destroyed, queued because
+ the rebuild runs inside a PipeWire callback; a parameter change before the
+ destroy runs is not taken for a first negotiation.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-19
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/pipewireproduce.cpp | 12 +++++++++++-
+ src/pipewireproduce_p.h |  3 ++-
+ 2 files changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index db84e05..78c5b26 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -271,7 +271,7 @@ void PipeWireProduce::handleStreamParametersChanged()
+ {
+     if (!m_encoder) {
+         if (m_remakeFailed) {
+-            // the remake failed and destroy() is queued: a parameter change before it runs is not a first negotiation
++            // a remake failed and destroy() is queued: a parameter change before it runs is not a first negotiation
+             return;
+         }
+         // First parameter negotiation: perform the full stream setup.
+@@ -414,7 +414,17 @@ void PipeWireProduce::reconfigureStream()
+ 
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
++        // Told and ended as remakeEncoder() ends: the error kept, said to the consumer once, and the stream destroyed, so
++        // nothing waits for pictures from a null encoder with the threads stopped (row 888, continuation 8). The rebuild
++        // runs inside a PipeWire callback (handleStreamParametersChanged), so destroy() is queued, and a parameter
++        // change before it runs is not taken for a first negotiation (m_remakeFailed).
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to recreate encoder after size change";
++        m_error = QStringLiteral("Could not remake the video encoder");
++        m_remakeFailed = true;
++        if (!m_encodingErrorEmitted.exchange(true)) {
++            Q_EMIT encodingError(m_error);
++        }
++        QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
+         return;
+     }
+     m_encoderSize = newSize;
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 6b5396b..a1aa554 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -307,7 +307,8 @@ public:
+     std::atomic_bool m_anyFrameEncoded = false;
+     // Guards encodingError so it fires at most once per stream.
+     std::atomic_bool m_encodingErrorEmitted = false;
+-    // a remade encoder could not be made: the stream is being destroyed, and no parameter change makes a new one
++    // a remade encoder (the settled conversion, or a new size) could not be made: the stream is being destroyed, and no
++    // parameter change makes a new one
+     bool m_remakeFailed = false;
+ 
+     // Controls how many frames we can push into ffmpeg's encoding stream
+-- 
+2.53.0
+

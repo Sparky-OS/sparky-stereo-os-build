@@ -1,0 +1,58 @@
+Description: encoder: make sure to never leak frames
+ a frame obtained with alloc must be freed using free. to make it clear
+ we are at least part-owners of the frame we no longer use
+ av_buffersrc_add_frame - it may or may not claim ownership -
+ av_buffersrc_write_frame never takes ownership but may ref count.
+Author: Harald Sitter <sitter@kde.org>
+Origin: upstream, https://invent.kde.org/plasma/kpipewire/-/commit/4a5f0fb9c8f839cab4242741db8be72a1623c697
+Forwarded: not-needed
+Applied-Upstream: https://invent.kde.org/plasma/kpipewire/-/commit/4a5f0fb9c8f839cab4242741db8be72a1623c697
+Last-Update: 2026-11-19
+---
+ src/encoder.cpp | 13 ++++++++++---
+ 1 file changed, 10 insertions(+), 3 deletions(-)
+
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index 14db287..1421dd4 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -475,10 +475,15 @@ bool SoftwareEncoder::filterFrame(const PipeWireFrame &frame)
+         return false;
+     }
+ 
+-    AVFrame *avFrame = av_frame_alloc();
++    // "The resulting struct must be freed using av_frame_free()."
++    auto AVFrameDeleter = [](AVFrame *frame) {
++        av_frame_free(&frame);
++    };
++    std::unique_ptr<AVFrame, decltype(AVFrameDeleter)> avFrame(av_frame_alloc(), AVFrameDeleter);
+     if (!avFrame) {
+         qFatal("Failed to allocate memory");
+     }
++
+     avFrame->format = convertQImageFormatToAVPixelFormat(image.format());
+     avFrame->width = size.width();
+     avFrame->height = size.height();
+@@ -486,7 +491,7 @@ bool SoftwareEncoder::filterFrame(const PipeWireFrame &frame)
+         avFrame->quality = percentageToFrameQuality(m_quality.value());
+     }
+ 
+-    av_frame_get_buffer(avFrame, 32);
++    av_frame_get_buffer(avFrame.get(), 32);
+ 
+     const std::uint8_t *buffers[] = {image.constBits(), nullptr};
+     const int strides[] = {static_cast<int>(image.bytesPerLine()), 0, 0, 0};
+@@ -497,7 +502,9 @@ bool SoftwareEncoder::filterFrame(const PipeWireFrame &frame)
+         avFrame->pts = m_produce->framePts(frame.presentationTimestamp);
+     }
+ 
+-    if (auto result = av_buffersrc_add_frame(m_inputFilter, avFrame); result < 0) {
++    // We do not use av_buffersrc_add_frame here because it actually has poor semantics with regards to ownership.
++    // av_buffersrc_write_frame never takes ownership so we are in charge!
++    if (auto result = av_buffersrc_write_frame(m_inputFilter, avFrame.get()); result < 0) {
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to submit frame for filtering";
+     }
+ 
+-- 
+2.53.0
+

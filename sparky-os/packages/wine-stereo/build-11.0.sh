@@ -62,8 +62,8 @@ build)
 	fi
 	mkdir -p "$WORK/out-$ARCH"
 	sparky_provenance_init "$IMG" "$HERE"
-	docker run --pull=never --ulimit core=1 --rm --name "$PREFIX-$ARCH" --platform "linux/$ARCH" --cpus "${CPUS:-4}" --memory 12g \
-		--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+	sparky_build_user_init
+	sparky_build_serve docker run --pull=never --ulimit core=1 --rm --name "$PREFIX-$ARCH" --platform "linux/$ARCH" --cpus "${CPUS:-4}" --memory 12g \
 		"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 		-e OWNER="$(id -u):$(id -g)" -e FLAGS="$FLAGS" -e ARCH="$ARCH" -e NEXT="$NEXT" -v "$ARCHIVE":/archive:ro \
 		-v "$WORK/source":/src:ro -v "$WORK/out-$ARCH":/work -v "$TOP":/toolkit:ro -v "$REPO":/repo:ro "${SIBS[@]}" \
@@ -91,7 +91,7 @@ build)
 		apt-get -y --no-install-recommends build-dep ./tree > /work/build-dep.log 2>&1 || { tail -20 /work/build-dep.log; exit 1; }
 		cd tree
 		date -u +"build started %FT%TZ"
-		runuser -u builder -- env SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch \
+		bash /run/as-build-user.sh builder env SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch \
 			SPARKY_LC_SIBLINGS_FILE="$SIBLINGS" dpkg-buildpackage -us -uc $FLAGS -j4 > /work/build.log 2>&1 || { tail -40 /work/build.log; exit 1; }
 		date -u +"build ended %FT%TZ"
 		cd /work/build

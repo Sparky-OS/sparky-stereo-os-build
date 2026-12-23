@@ -7,5 +7,5 @@ Design followed:
 - stereo-integrations-auto-enable (Daniel, 2026-10-14): Enable 3D is on by default. On a screen with no quad buffer visual PyMOL stays 2D and says nothing; it tells the person (ten languages) only when they turned 3D on themselves, or when a visual exists and the pair cannot be made. The person's own off is kept.
 - one-separation-one-place: PyMOL's own stereo_angle and stereo_shift are untouched.
 
-`build.sh DEBIAN.dsc WORK` (disposable container with the build dependencies, nodejs, node-acorn, gcc, perl, python3-yaml, bubblewrap; docker with `--security-opt seccomp=unconfined apparmor=unconfined systempaths=unconfined`; SPARKY_LC_* from the build record route), then `lean.release check-debs`.
+`build.sh DEBIAN.dsc WORK` (disposable container with the build dependencies, nodejs, node-acorn, gcc, perl, python3-yaml, bubblewrap; with Docker, root's container keeps Docker's default rights and the build runs through `bash /run/as-build-user.sh USER COMMAND`, which the launcher sets up with `sparky_build_user_init` and `sparky_build_serve docker run ...` of `sparky-os/repo/build-provenance.sh` (never open the system paths to root: a package's install script can then change the build host's kernel); SPARKY_LC_* from the build record route), then `lean.release check-debs`.
 Role line: `lists/roles.tsv`; carry row: `lists/carried-from-unstable.tsv`.

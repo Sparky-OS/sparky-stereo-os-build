@@ -1,0 +1,697 @@
+Description: NVENC: the card's conversion is prepared in a process of its own
+ A program that ended while the card's conversion was being prepared died in its exit: "free(): invalid size", an abort.
+ The preparation (r1034-0010) was a detached thread that had NVIDIA's driver compile scale_cuda, 8 to 14 seconds with an
+ empty compile cache. Of nine recordings stopped after 2 seconds, eight died so; the backtrace has the free() on that
+ thread, inside libnvidia-ptxjitcompiler (cuModuleLoadData), while the main thread was in exit(). The same library without
+ the thread ended ten such recordings of ten with exit 0.
+ .
+ The driver cannot be told to stop compiling, and waiting for it would hold a program's end for seconds, so the compiling
+ moves out of the program: a small helper, kpipewire-prepare-card-conversion, started with posix_spawn. It holds a pipe
+ of the program's as its standard input and ends when that closes, so it never outlives the program by more than an
+ instant; its answer is one line on a second pipe, read without waiting when a frame comes. It loads the conversion twice,
+ each time in a new process: the second shows whether the driver's compile cache keeps it, as the second load on the thread
+ did. A helper that cannot be started, or that ends without an answer, is a refusal with its reason, told as every
+ other one (the picture is then converted on the processor).
+ .
+ Found in Spectacle, whose NVENC recordings died at their end while the recording itself was whole, with the
+ published library too.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-22
+Assisted-by: Claude Opus 5.6
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/CMakeLists.txt            |   7 +
+ src/cardconversion.cpp        | 101 ++++++++++++
+ src/cardconversion_p.h        |  28 ++++
+ src/encoder.cpp               | 282 +++++++++++++++++-----------------
+ src/preparecardconversion.cpp | 131 ++++++++++++++++
+ 5 files changed, 410 insertions(+), 139 deletions(-)
+ create mode 100644 src/cardconversion.cpp
+ create mode 100644 src/cardconversion_p.h
+ create mode 100644 src/preparecardconversion.cpp
+
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 53f440c..82fb61c 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -135,6 +135,7 @@ add_library(KPipeWireRecord ${kpipewirerecord_SRCS}
+                             pipewirerecord.cpp
+                             pipewireproduce.cpp
+                             encoder.cpp
++                            cardconversion.cpp
+                             audioencoder.cpp
+                             aacencoder.cpp
+                             flacencoder.cpp
+@@ -155,6 +156,12 @@ target_link_libraries(KPipeWireRecord PUBLIC KPipeWire Qt6::QmlIntegration
+     epoxy::epoxy Libdrm::Libdrm
+ )
+ 
++# The card's conversion for NVENC is compiled by NVIDIA's driver in this program, never inside the one that encodes.
++add_executable(kpipewire-prepare-card-conversion preparecardconversion.cpp cardconversion.cpp)
++target_link_libraries(kpipewire-prepare-card-conversion PRIVATE Qt::Core PkgConfig::AVFilter PkgConfig::AVUtil)
++target_compile_definitions(KPipeWireRecord PRIVATE KPIPEWIRE_PREPARE_CARD_CONVERSION="${KDE_INSTALL_FULL_LIBEXECDIR}/kpipewire-prepare-card-conversion")
++install(TARGETS kpipewire-prepare-card-conversion DESTINATION ${KDE_INSTALL_LIBEXECDIR})
++
+ ecm_generate_headers(KPipeWireRecord_HEADERS
+   HEADER_NAMES
+   PipeWireRecord
+diff --git a/src/cardconversion.cpp b/src/cardconversion.cpp
+new file mode 100644
+index 0000000..edf3cfd
+--- /dev/null
++++ b/src/cardconversion.cpp
+@@ -0,0 +1,101 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#include "cardconversion_p.h"
++
++extern "C" {
++#include <libavutil/error.h>
++}
++
++namespace
++{
++QString errorText(int error)
++{
++    char text[AV_ERROR_MAX_STRING_SIZE] = {};
++    av_strerror(error, text, sizeof(text));
++    return QString::fromUtf8(text);
++}
++}
++
++namespace CardConversionGraph
++{
++int parseWithDevice(AVFilterGraph *graph, const QString &filters, AVBufferRef *device, AVFilterInOut *source, AVFilterInOut *sink)
++{
++    // The filters are made, given the device, and only then initialized: hwupload takes its device at init, so a
++    // device set after avfilter_graph_parse() comes too late (hwupload_cuda would make a CUDA context of its own instead,
++    // a second one for every encoder). Every filter gets it, as upstream's draft Vulkan encoder gives its own (merge
++    // request 246); only the upload uses it.
++    AVFilterGraphSegment *segment = nullptr;
++    AVFilterInOut *open_inputs = nullptr;
++    AVFilterInOut *open_outputs = nullptr;
++    int ret = avfilter_graph_segment_parse(graph, filters.toUtf8().constData(), 0, &segment);
++    if (ret >= 0) {
++        ret = avfilter_graph_segment_create_filters(segment, 0);
++    }
++    if (ret >= 0) {
++        for (size_t c = 0; c < segment->nb_chains; ++c) {
++            for (size_t f = 0; f < segment->chains[c]->nb_filters; ++f) {
++                if (auto filter = segment->chains[c]->filters[f]->filter) {
++                    filter->hw_device_ctx = av_buffer_ref(device);
++                }
++            }
++        }
++        ret = avfilter_graph_segment_apply_opts(segment, 0);
++    }
++    if (ret >= 0) {
++        ret = avfilter_graph_segment_init(segment, 0);
++    }
++    if (ret >= 0) {
++        ret = avfilter_graph_segment_link(segment, 0, &open_inputs, &open_outputs);
++    }
++    if (ret >= 0) {
++        // One open input and one open output are left: the buffer source goes into the first, the last goes to the sink.
++        if (!open_inputs || open_inputs->next || !open_outputs || open_outputs->next) {
++            ret = AVERROR(EINVAL);
++        } else {
++            ret = avfilter_link(source->filter_ctx, source->pad_idx, open_inputs->filter_ctx, open_inputs->pad_idx);
++            if (ret >= 0) {
++                ret = avfilter_link(open_outputs->filter_ctx, open_outputs->pad_idx, sink->filter_ctx, sink->pad_idx);
++            }
++        }
++    }
++    avfilter_inout_free(&open_inputs);
++    avfilter_inout_free(&open_outputs);
++    avfilter_inout_free(&source);
++    avfilter_inout_free(&sink);
++    avfilter_graph_segment_free(&segment);
++    return ret;
++}
++
++QString filters(const QString &range)
++{
++    // scale_cuda converts RGB to YUV with a named matrix since FFmpeg 9.0 (9bbe8397e2c0, Zhao Zhili).
++    return QStringLiteral("hwupload,scale_cuda=format=yuv420p:out_color_matrix=bt709:out_range=%1").arg(range);
++}
++
++QString load(AVBufferRef *device)
++{
++    AVFilterGraph *graph = avfilter_graph_alloc();
++    AVFilterContext *source = nullptr;
++    AVFilterContext *sink = nullptr;
++    int ret = avfilter_graph_create_filter(&source, avfilter_get_by_name("buffer"), "in", "width=64:height=64:pix_fmt=rgba:time_base=1/1000", nullptr, graph);
++    if (ret >= 0) {
++        ret = avfilter_graph_create_filter(&sink, avfilter_get_by_name("buffersink"), "out", nullptr, nullptr, graph);
++    }
++    if (ret >= 0) {
++        auto in = avfilter_inout_alloc();
++        auto out = avfilter_inout_alloc();
++        in->filter_ctx = source;
++        out->filter_ctx = sink;
++        ret = parseWithDevice(graph, filters(QStringLiteral("full")), device, in, out);
++    }
++    if (ret >= 0) {
++        ret = avfilter_graph_config(graph, nullptr);
++    }
++    avfilter_graph_free(&graph);
++    return ret < 0 ? errorText(ret) : QString();
++}
++}
+diff --git a/src/cardconversion_p.h b/src/cardconversion_p.h
+new file mode 100644
+index 0000000..2ea2d33
+--- /dev/null
++++ b/src/cardconversion_p.h
+@@ -0,0 +1,28 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#pragma once
++
++#include <QString>
++
++extern "C" {
++#include <libavfilter/avfilter.h>
++#include <libavutil/buffer.h>
++}
++
++// The card's conversion for NVENC (scale_cuda): its filter graph, shared by the encoder (encoder.cpp) and by the helper
++// program that has the driver compile it (preparecardconversion.cpp).
++namespace CardConversionGraph
++{
++// The filters are made, given the device, and only then initialized (see the definition).
++int parseWithDevice(AVFilterGraph *graph, const QString &filters, AVBufferRef *device, AVFilterInOut *source, AVFilterInOut *sink);
++
++QString filters(const QString &range);
++
++// Configures the card's graph once on a small picture, which loads scale_cuda's kernels: the driver compiles them
++// (their PTX) the first time and keeps the result in its compile cache. Returns why it failed, or nothing.
++QString load(AVBufferRef *device);
++}
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index 1a9f686..5de1403 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -9,11 +9,15 @@
+ #include "encoder_p.h"
+ 
+ #include <algorithm>
++#include <cerrno>
++#include <csignal>
+ #include <cstdlib>
+-#include <mutex>
+-#include <thread>
++#include <cstring>
+ #include <fcntl.h>
+-#include <QElapsedTimer>
++#include <initializer_list>
++#include <mutex>
++#include <spawn.h>
++#include <sys/wait.h>
+ #include <unistd.h>
+ 
+ extern "C" {
+@@ -30,6 +34,7 @@ extern "C" {
+ 
+ #include <libdrm/drm_fourcc.h>
+ 
++#include "cardconversion_p.h"
+ #include "vaapiutils_p.h"
+ 
+ #include "logging_record.h"
+@@ -42,11 +47,6 @@ char *av_err2str(int errnum)
+     return av_make_error_string(str, AV_ERROR_MAX_STRING_SIZE, errnum);
+ }
+ 
+-namespace
+-{
+-int parseWithDevice(AVFilterGraph *graph, const QString &filters, AVBufferRef *device, AVFilterInOut *source, AVFilterInOut *sink);
+-}
+-
+ static AVPixelFormat convertQImageFormatToAVPixelFormat(QImage::Format format)
+ {
+     // Listing those handed by SpaToQImageFormat
+@@ -570,7 +570,7 @@ bool SoftwareEncoder::createFilterGraph(const QSize &size)
+             "[right]crop=iw/2:ih:iw/2:0,scale=%1,format=rgba[eye1];[eye0][eye1]%2=inputs=2,").arg(scale, stack));
+     }
+     if (m_filterDevice) {
+-        ret = parseWithDevice(m_avFilterGraph, filters, m_filterDevice, inputs, outputs);
++        ret = CardConversionGraph::parseWithDevice(m_avFilterGraph, filters, m_filterDevice, inputs, outputs);
+     } else {
+         ret = avfilter_graph_parse(m_avFilterGraph, filters.toUtf8().data(), outputs, inputs, NULL);
+     }
+@@ -592,91 +592,144 @@ bool SoftwareEncoder::createFilterGraph(const QSize &size)
+ 
+ namespace
+ {
+-int parseWithDevice(AVFilterGraph *graph, const QString &filters, AVBufferRef *device, AVFilterInOut *source, AVFilterInOut *sink)
+-{
+-    // The filters are made, given the device, and only then initialized: hwupload takes its device at init, so a
+-    // device set after avfilter_graph_parse() comes too late (hwupload_cuda would make a CUDA context of its own instead,
+-    // a second one for every encoder). Every filter gets it, as upstream's draft Vulkan encoder gives its own (merge
+-    // request 246); only the upload uses it.
+-    AVFilterGraphSegment *segment = nullptr;
+-    AVFilterInOut *open_inputs = nullptr;
+-    AVFilterInOut *open_outputs = nullptr;
+-    int ret = avfilter_graph_segment_parse(graph, filters.toUtf8().constData(), 0, &segment);
+-    if (ret >= 0) {
+-        ret = avfilter_graph_segment_create_filters(segment, 0);
+-    }
+-    if (ret >= 0) {
+-        for (size_t c = 0; c < segment->nb_chains; ++c) {
+-            for (size_t f = 0; f < segment->chains[c]->nb_filters; ++f) {
+-                if (auto filter = segment->chains[c]->filters[f]->filter) {
+-                    filter->hw_device_ctx = av_buffer_ref(device);
+-                }
+-            }
++// The card's conversion for this process: prepared once, in a process of its own (preparecardconversion.cpp), never in a
++// stream's way. It used to be a thread here. The driver compiles for 8 to 14 seconds, and a program that ended meanwhile
++// (a short recording, a server asked to stop) left that thread inside libnvidia-ptxjitcompiler while exit() took the
++// library's data away: "free(): invalid size" on that thread and an abort (row 888). No thread can be stopped inside
++// the driver, so none of this program's compiles any more. The driver's compile cache on disk is the person's, not a
++// process's, so the shared device's graphs load from it afterwards.
++class CardConversion
++{
++public:
++    enum class State {
++        Unknown,
++        Preparing,
++        Ready,
++        Failed,
++    };
++
++    State state()
++    {
++        std::lock_guard lock(m_mutex);
++        read();
++        return m_state;
++    }
++
++    QString reason()
++    {
++        std::lock_guard lock(m_mutex);
++        return m_reason;
++    }
++
++    void prepare()
++    {
++        std::lock_guard lock(m_mutex);
++        if (m_state != State::Unknown) {
++            return;
+         }
+-        ret = avfilter_graph_segment_apply_opts(segment, 0);
+-    }
+-    if (ret >= 0) {
+-        ret = avfilter_graph_segment_init(segment, 0);
+-    }
+-    if (ret >= 0) {
+-        ret = avfilter_graph_segment_link(segment, 0, &open_inputs, &open_outputs);
++        // The helper's standard input is a pipe this program holds and never writes: it closes when this program ends,
++        // however it ends, and the helper ends with it. Its descriptor 3 takes the answer, one line.
++        int life[2] = {-1, -1};
++        int answer[2] = {-1, -1};
++        if (pipe2(life, O_CLOEXEC) != 0 || pipe2(answer, O_CLOEXEC | O_NONBLOCK) != 0) {
++            const int error = errno;
++            closeAll({life[0], life[1], answer[0], answer[1]});
++            settle(QStringLiteral("no pipe to its helper program: %1").arg(QString::fromLocal8Bit(strerror(error))));
++            return;
++        }
++        // above the descriptors they are put on, so none of them is overwritten before it is copied
++        const int childLife = fcntl(life[0], F_DUPFD_CLOEXEC, 10);
++        const int childAnswer = fcntl(answer[1], F_DUPFD_CLOEXEC, 10);
++        closeAll({life[0], answer[1]});
++
++        posix_spawn_file_actions_t actions;
++        posix_spawn_file_actions_init(&actions);
++        posix_spawn_file_actions_adddup2(&actions, childLife, STDIN_FILENO);
++        posix_spawn_file_actions_adddup2(&actions, childAnswer, 3);
++#if defined(__GLIBC__) && __GLIBC_PREREQ(2, 34)
++        posix_spawn_file_actions_addclosefrom_np(&actions, 4);
++#endif
++        posix_spawnattr_t attributes;
++        posix_spawnattr_init(&attributes);
++        sigset_t none;
++        sigemptyset(&none);
++        posix_spawnattr_setsigmask(&attributes, &none);
++        posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK);
++
++        const char *program = KPIPEWIRE_PREPARE_CARD_CONVERSION;
++        char *const arguments[] = {const_cast<char *>(program), nullptr};
++        const int error = childLife < 0 || childAnswer < 0 ? EMFILE : posix_spawn(&m_helper, program, &actions, &attributes, arguments, environ);
++        posix_spawnattr_destroy(&attributes);
++        posix_spawn_file_actions_destroy(&actions);
++        closeAll({childLife, childAnswer});
++        if (error != 0) {
++            m_helper = -1;
++            closeAll({life[1], answer[0]});
++            settle(QStringLiteral("its helper program %1 could not be started: %2").arg(QLatin1String(program), QString::fromLocal8Bit(strerror(error))));
++            return;
++        }
++        m_life = life[1];
++        m_answer = answer[0];
++        m_state = State::Preparing;
+     }
+-    if (ret >= 0) {
+-        // One open input and one open output are left: the buffer source goes into the first, the last goes to the sink.
+-        if (!open_inputs || open_inputs->next || !open_outputs || open_outputs->next) {
+-            ret = AVERROR(EINVAL);
+-        } else {
+-            ret = avfilter_link(source->filter_ctx, source->pad_idx, open_inputs->filter_ctx, open_inputs->pad_idx);
+-            if (ret >= 0) {
+-                ret = avfilter_link(open_outputs->filter_ctx, open_outputs->pad_idx, sink->filter_ctx, sink->pad_idx);
++
++private:
++    static void closeAll(std::initializer_list<int> descriptors)
++    {
++        for (int descriptor : descriptors) {
++            if (descriptor >= 0) {
++                close(descriptor);
+             }
+         }
+     }
+-    avfilter_inout_free(&open_inputs);
+-    avfilter_inout_free(&open_outputs);
+-    avfilter_inout_free(&source);
+-    avfilter_inout_free(&sink);
+-    avfilter_graph_segment_free(&segment);
+-    return ret;
+-}
+ 
+-QString cardGraph(const QString &range)
+-{
+-    // scale_cuda converts RGB to YUV with a named matrix since FFmpeg 9.0 (9bbe8397e2c0, Zhao Zhili).
+-    return QStringLiteral("hwupload,scale_cuda=format=yuv420p:out_color_matrix=bt709:out_range=%1").arg(range);
+-}
+-
+-// Configures the card's graph once on a small picture, which loads scale_cuda's kernels: the driver compiles them
+-// (their PTX) the first time and keeps the result in its compile cache. Returns why it failed, or nothing.
+-QString loadCardGraph(AVBufferRef *device)
+-{
+-    AVFilterGraph *graph = avfilter_graph_alloc();
+-    AVFilterContext *source = nullptr;
+-    AVFilterContext *sink = nullptr;
+-    int ret = avfilter_graph_create_filter(&source, avfilter_get_by_name("buffer"), "in", "width=64:height=64:pix_fmt=rgba:time_base=1/1000", nullptr, graph);
+-    if (ret >= 0) {
+-        ret = avfilter_graph_create_filter(&sink, avfilter_get_by_name("buffersink"), "out", nullptr, nullptr, graph);
+-    }
+-    if (ret >= 0) {
+-        auto in = avfilter_inout_alloc();
+-        auto out = avfilter_inout_alloc();
+-        in->filter_ctx = source;
+-        out->filter_ctx = sink;
+-        ret = parseWithDevice(graph, cardGraph(QStringLiteral("full")), device, in, out);
++    // Takes what the helper has said so far, without waiting for it.
++    void read()
++    {
++        if (m_state != State::Preparing) {
++            return;
++        }
++        char buffer[512];
++        ssize_t got = 0;
++        while ((got = ::read(m_answer, buffer, sizeof(buffer))) > 0 || (got < 0 && errno == EINTR)) {
++            if (got > 0) {
++                m_said.append(buffer, got);
++            }
++        }
++        if (got < 0 && errno == EAGAIN) {
++            return;
++        }
++        // The helper has closed its end: "ready FIRST SECOND" (milliseconds), "refused REASON", or nothing when it was stopped.
++        closeAll({m_life, m_answer});
++        // it is in its exit already, so this waits for nothing
++        while (waitpid(m_helper, nullptr, 0) < 0 && errno == EINTR) { }
++        const QString said = QString::fromUtf8(m_said).trimmed();
++        const QStringList words = said.split(QLatin1Char(' '));
++        if (words.size() == 3 && words.at(0) == QLatin1String("ready")) {
++            qCInfo(PIPEWIRERECORD_LOGGING).noquote()
++                << QStringLiteral("The card's conversion for NVENC is ready: prepared in %1 ms, then %2 ms").arg(words.at(1), words.at(2));
++            m_state = State::Ready;
++        } else if (said.startsWith(QLatin1String("refused "))) {
++            settle(said.sliced(8));
++        } else {
++            settle(QStringLiteral("its helper program ended without an answer"));
++        }
+     }
+-    if (ret >= 0) {
+-        ret = avfilter_graph_config(graph, nullptr);
++
++    void settle(const QString &reason)
++    {
++        m_reason = reason;
++        m_state = State::Failed;
++        qCInfo(PIPEWIRERECORD_LOGGING).noquote() << QStringLiteral("The card's conversion for NVENC is refused (%1)").arg(reason);
+     }
+-    avfilter_graph_free(&graph);
+-    return ret < 0 ? QString::fromUtf8(av_err2str(ret)) : QString();
+-}
+ 
+-// The card's conversion of this process: prepared once, on a thread of its own, never in a stream's way.
+-struct CardConversion {
+-    enum class State { Unknown, Preparing, Ready, Failed };
+-    std::atomic<State> state = State::Unknown;
+-    std::mutex mutex;
+-    QString reason;
++    std::mutex m_mutex;
++    State m_state = State::Unknown;
++    QString m_reason;
++    pid_t m_helper = -1;
++    int m_life = -1;
++    int m_answer = -1;
++    QByteArray m_said;
+ };
+ 
+ CardConversion &processCardConversion()
+@@ -684,59 +737,11 @@ CardConversion &processCardConversion()
+     static CardConversion conversion;
+     return conversion;
+ }
+-
+-void prepareCardConversion()
+-{
+-    auto expected = CardConversion::State::Unknown;
+-    if (!processCardConversion().state.compare_exchange_strong(expected, CardConversion::State::Preparing)) {
+-        return;
+-    }
+-    std::thread([] {
+-        QString reason;
+-        qint64 firstMs = 0;
+-        qint64 secondMs = 0;
+-        // A CUDA context of the preparation's own: the driver holds a context while it compiles, and an encoder
+-        // opening on the shared one meanwhile waited the whole compile (row 1034). The compile cache is the person's,
+-        // not the context's, so the shared device's graphs load from it afterwards.
+-        AVBufferRef *own = nullptr;
+-        if (const int made = av_hwdevice_ctx_create(&own, AV_HWDEVICE_TYPE_CUDA, nullptr, nullptr, 0); made < 0) {
+-            reason = QStringLiteral("no CUDA device could be made to prepare scale_cuda: %1").arg(QString::fromUtf8(av_err2str(made)));
+-        } else {
+-            QElapsedTimer first;
+-            first.start();
+-            reason = loadCardGraph(own);
+-            firstMs = first.elapsed();
+-            if (reason.isEmpty()) {
+-                // A second load shows whether the driver's compile cache keeps the conversion; without it every
+-                // stream's start would wait as long as the first (CUDA_CACHE_DISABLE, a cache that cannot be written).
+-                QElapsedTimer second;
+-                second.start();
+-                reason = loadCardGraph(own);
+-                secondMs = second.elapsed();
+-                if (reason.isEmpty() && secondMs > 1000) {
+-                    reason = QStringLiteral("the driver's compile cache does not keep the conversion, so every stream would wait %1 ms for it to be compiled again").arg(secondMs);
+-                }
+-            } else {
+-                reason = QStringLiteral("scale_cuda could not be prepared: %1").arg(reason);
+-            }
+-            av_buffer_unref(&own);
+-        }
+-        {
+-            std::lock_guard lock(processCardConversion().mutex);
+-            processCardConversion().reason = reason;
+-        }
+-        processCardConversion().state = reason.isEmpty() ? CardConversion::State::Ready : CardConversion::State::Failed;
+-        qCInfo(PIPEWIRERECORD_LOGGING).noquote() << QStringLiteral("The card's conversion for NVENC is %1: prepared in %2 ms, then %3 ms")
+-                                                        .arg(reason.isEmpty() ? QStringLiteral("ready") : QStringLiteral("refused (%1)").arg(reason))
+-                                                        .arg(firstMs)
+-                                                        .arg(secondMs);
+-    }).detach();
+-}
+ }
+ 
+ bool Encoder::cardConversionSettled()
+ {
+-    const auto state = processCardConversion().state.load();
++    const auto state = processCardConversion().state();
+     return state == CardConversion::State::Ready || state == CardConversion::State::Failed;
+ }
+ 
+@@ -762,18 +767,17 @@ bool SoftwareEncoder::createNvencFilterGraph(const QSize &size)
+     } else if (!cardConversionSettled()) {
+         // The conversion is being prepared: this encoder converts on the processor, and its producer makes it again
+         // once the card's conversion is settled. Nothing is told: nothing has failed.
+-        prepareCardConversion();
++        processCardConversion().prepare();
+         qCInfo(PIPEWIRERECORD_LOGGING) << "The card's conversion for NVENC is being prepared; the processor converts meanwhile";
+         m_cardConversionPending = true;
+         m_filterGraphToParse = processorGraph;
+         return createFilterGraph(size);
+-    } else if (processCardConversion().state == CardConversion::State::Failed) {
+-        std::lock_guard lock(processCardConversion().mutex);
+-        reason = processCardConversion().reason;
++    } else if (processCardConversion().state() == CardConversion::State::Failed) {
++        reason = processCardConversion().reason();
+     } else {
+         // pad_cuda takes no RGB, so an odd size is padded after the conversion.
+         const auto encoded = m_produce->encodedSize(size);
+-        m_filterGraphToParse = cardGraph(range);
++        m_filterGraphToParse = CardConversionGraph::filters(range);
+         if (encoded.width() % 2 || encoded.height() % 2) {
+             m_filterGraphToParse += QStringLiteral(",pad_cuda=w=ceil(iw/2)*2:h=ceil(ih/2)*2");
+         }
+diff --git a/src/preparecardconversion.cpp b/src/preparecardconversion.cpp
+new file mode 100644
+index 0000000..e600067
+--- /dev/null
++++ b/src/preparecardconversion.cpp
+@@ -0,0 +1,131 @@
++/*
++    SPDX-FileCopyrightText: 2026 Daniel Campos Ramos <Capitain_Jack@yahoo.com>
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++// Has NVIDIA's driver compile the card's conversion for NVENC (scale_cuda) into the person's compile cache, in a process
++// of its own, for a program that encodes with KPipeWireRecord (encoder.cpp starts it). The driver takes seconds to
++// compile and cannot be told to stop, so a program that ends meanwhile must not have the compiler inside it.
++//
++// The conversion is loaded twice, each time by a new process: the first compiles it, the second shows whether the driver's
++// compile cache keeps it; without that every stream's start would wait as long as the first (CUDA_CACHE_DISABLE, a cache
++// that cannot be written). The answer is one line on descriptor 3: "ready FIRST SECOND", in milliseconds, or "refused REASON".
++// Standard input is a pipe the program holds: when it closes, that program has ended and this one ends at once.
++
++#include "cardconversion_p.h"
++
++#include <QElapsedTimer>
++
++#include <cerrno>
++#include <csignal>
++#include <cstdio>
++#include <cstring>
++#include <poll.h>
++#ifdef Q_OS_LINUX
++#include <sys/prctl.h>
++#endif
++#include <sys/wait.h>
++#include <unistd.h>
++
++extern "C" {
++#include <libavutil/error.h>
++#include <libavutil/hwcontext.h>
++#include <libavutil/log.h>
++}
++
++static constexpr int s_answer = 3;
++
++static QByteArray loadOnce()
++{
++    AVBufferRef *device = nullptr;
++    if (const int made = av_hwdevice_ctx_create(&device, AV_HWDEVICE_TYPE_CUDA, nullptr, nullptr, 0); made < 0) {
++        char text[AV_ERROR_MAX_STRING_SIZE] = {};
++        av_strerror(made, text, sizeof(text));
++        return QByteArrayLiteral("refused no CUDA device could be made to prepare scale_cuda: ") + text;
++    }
++    QElapsedTimer timer;
++    timer.start();
++    const QString reason = CardConversionGraph::load(device);
++    if (!reason.isEmpty()) {
++        return "refused scale_cuda could not be prepared: " + reason.toUtf8();
++    }
++    return QByteArray::number(timer.elapsed());
++}
++
++// What loadOnce() says in a process of its own, forked before anything of the driver is loaded here.
++static QByteArray loadInChild()
++{
++    int said[2];
++    if (pipe(said) != 0) {
++        return QByteArrayLiteral("refused no pipe: ") + strerror(errno);
++    }
++    const pid_t child = fork();
++    if (child < 0) {
++        return QByteArrayLiteral("refused no process: ") + strerror(errno);
++    }
++    if (child == 0) {
++#ifdef Q_OS_LINUX
++        // stopped from outside, this program takes its compiling child along
++        prctl(PR_SET_PDEATHSIG, SIGKILL);
++#endif
++        close(said[0]);
++        close(s_answer);
++        const QByteArray text = loadOnce();
++        const ssize_t written = write(said[1], text.constData(), text.size());
++        // no exit handlers: nothing here is worth a wait of the driver's
++        _exit(written == text.size() ? 0 : 1);
++    }
++    close(said[1]);
++    QByteArray text;
++    for (;;) {
++        pollfd waited[2] = {{STDIN_FILENO, 0, 0}, {said[0], POLLIN, 0}};
++        if (poll(waited, 2, -1) < 0) {
++            if (errno == EINTR) {
++                continue;
++            }
++            break;
++        }
++        if (waited[0].revents & (POLLHUP | POLLERR | POLLNVAL)) {
++            // the program has ended
++            kill(child, SIGKILL);
++            _exit(0);
++        }
++        if (waited[1].revents) {
++            char buffer[512];
++            const ssize_t got = read(said[0], buffer, sizeof(buffer));
++            if (got <= 0) {
++                break;
++            }
++            text.append(buffer, got);
++        }
++    }
++    close(said[0]);
++    int status = 0;
++    while (waitpid(child, &status, 0) < 0 && errno == EINTR) { }
++    if (WIFSIGNALED(status)) {
++        return "refused the driver ended the preparation with signal " + QByteArray::number(WTERMSIG(status));
++    }
++    return text.isEmpty() ? QByteArrayLiteral("refused the preparation said nothing") : text;
++}
++
++int main()
++{
++    av_log_set_level(AV_LOG_ERROR);
++    signal(SIGPIPE, SIG_IGN);
++
++    QByteArray answer = loadInChild();
++    if (!answer.startsWith("refused")) {
++        const QByteArray second = loadInChild();
++        if (second.startsWith("refused")) {
++            answer = second;
++        } else if (second.toLongLong() > 1000) {
++            answer = "refused the driver's compile cache does not keep the conversion, so every stream would wait " + second
++                + " ms for it to be compiled again";
++        } else {
++            answer = "ready " + answer + ' ' + second;
++        }
++    }
++    answer += '\n';
++    return write(s_answer, answer.constData(), answer.size()) == answer.size() ? 0 : 1;
++}
+-- 
+2.53.0
+

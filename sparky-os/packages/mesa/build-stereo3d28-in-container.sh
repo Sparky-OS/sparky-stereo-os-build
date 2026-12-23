@@ -26,9 +26,9 @@ mkdir -p "$SPARKY_LC_SCRATCH"
 id builder > /dev/null 2>&1 || useradd --create-home --uid 1000 builder
 chown -R builder:builder "$job" "$SPARKY_LC_SCRATCH"
 cd "$job/lc/source"
-runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR=/prev ${SPARKY_LC_PREVIOUS_SIBLINGS_FILE:+SPARKY_LC_PREVIOUS_SIBLINGS_FILE=$SPARKY_LC_PREVIOUS_SIBLINGS_FILE} ${SPARKY_LC_SIBLINGS_FILE:+SPARKY_LC_SIBLINGS_FILE=$SPARKY_LC_SIBLINGS_FILE} \
+bash /run/as-build-user.sh builder env SPARKY_LC_PREVIOUS_DIR=/prev ${SPARKY_LC_PREVIOUS_SIBLINGS_FILE:+SPARKY_LC_PREVIOUS_SIBLINGS_FILE=$SPARKY_LC_PREVIOUS_SIBLINGS_FILE} ${SPARKY_LC_SIBLINGS_FILE:+SPARKY_LC_SIBLINGS_FILE=$SPARKY_LC_SIBLINGS_FILE} \
     SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" HOME=/work/home \
     bash -c 'mkdir -p "$HOME"; dpkg-buildpackage -B -us -uc -j6 "$@"' _ "${build_args[@]}"
 cd "$job/lc"
 PYTHONPATH=/toolkit python3 -m lean.release check-debs "$job/lc/"*+lc1_*.deb
-PYTHONPATH=/toolkit python3 -m lean.release check-link "$job/lc/"*+lc1_*.deb --previous-dir /prev ${SPARKY_LC_SIBLINGS_FILE:+--siblings-file "$SPARKY_LC_SIBLINGS_FILE" --previous-siblings-file "$SPARKY_LC_SIBLINGS_FILE"}
+PYTHONPATH=/toolkit bash /run/as-build-user.sh builder python3 -m lean.release check-link "$job/lc/"*+lc1_*.deb --previous-dir /prev ${SPARKY_LC_SIBLINGS_FILE:+--siblings-file "$SPARKY_LC_SIBLINGS_FILE" --previous-siblings-file "$SPARKY_LC_SIBLINGS_FILE"}

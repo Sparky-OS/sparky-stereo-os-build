@@ -11,7 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$WORK"
 python3 -I "$HERE/tools/make-po.py" "$HERE/po"
 c=tray602-build-$$
-docker create --name "$c" --ulimit core=1 --cpus 4 --network none --user "$(id -u):$(id -g)" -e HOME="$WORK" \
+docker create --pull=never --name "$c" --ulimit core=1 --cpus 4 --network none --user "$(id -u):$(id -g)" -e HOME="$WORK" \
 	--mount "type=bind,src=$HERE,dst=/srcl,readonly" --mount "type=bind,src=$WORK,dst=$WORK" "$IMAGE" bash -c "
 set -e
 rm -rf '$WORK/build' '$WORK/install'

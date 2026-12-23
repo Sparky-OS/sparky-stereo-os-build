@@ -31,8 +31,8 @@ SRC=$(cd "$3" && pwd)
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 name=gtk4-build-$$
 sparky_provenance_init sparky-lc-migration:20261020
+sparky_build_user_init
 docker run --ulimit core=1 -d --name "$name" --cpus 4 --platform linux/amd64 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro \
 	-v "$WORK":/work -v "$SRC":/src:ro \
 	-v "$SPARKY_REPO_DIR":/repo:ro -v "$PREV":/prev:ro -v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
@@ -40,17 +40,19 @@ docker run --ulimit core=1 -d --name "$name" --cpus 4 --platform linux/amd64 \
 	-v /usr/share/keyrings/deb-multimedia-keyring.pgp:/usr/share/keyrings/deb-multimedia-keyring.pgp:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
 	sparky-lc-migration:20261020 bash -c 'sh /run/https-only-apt.sh && bash /tools/build-in-container.sh > /work/build.log 2>&1' >/dev/null
+sparky_build_serve docker wait "$name" > /dev/null &
+ended=$!
 guard=ok
-while [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ]; do
+while kill -0 "$ended" 2> /dev/null; do      # to the container's end: a question to Docker without an answer ends no guard
 	root=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
 	disk=$(df -BG --output=avail "$WORK" | tail -1 | tr -dc 0-9)
 	if [ "$root" -lt 12 ] || [ "$disk" -lt 10 ]; then
-		echo "stopping the build: / has ${root} GB and $WORK ${disk} GB free" >&2
-		docker kill "$name" >/dev/null
+		[ "$guard" = stopped ] || echo "stopping the build: / has ${root} GB and $WORK ${disk} GB free" >&2
 		guard=stopped
+		docker kill "$name" >/dev/null || true      # asked again in 5 s when Docker did not answer
 	fi
 	sleep 5
 done
-status=$(docker inspect -f '{{.State.ExitCode}}' "$name")
+status=$(docker wait "$name")
 docker rm "$name" >/dev/null
 [ "$guard" = ok ] && [ "$status" = 0 ] || { echo "the build failed (exit $status, guard $guard): $WORK/build.log" >&2; exit 1; }

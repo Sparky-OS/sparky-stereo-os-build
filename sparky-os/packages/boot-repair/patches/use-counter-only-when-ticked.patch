@@ -1,0 +1,38 @@
+Description: The use counter fetches nothing unless the person ticks its box
+ At the end of a repair Boot-Repair fetches up to a handful of counter
+ addresses of sourceforge.net over plain HTTP (stats(), gui-actions.sh), which
+ tells that site that a repair ran, whether it is the first one and which kind
+ it was. The box for it in Other options started ticked, and an unset choice
+ counted as yes.
+ The box now starts unticked, and stats() runs only when it was ticked. What
+ the box does is unchanged. Nothing else of the program's network use is
+ touched: the look for an internet connection of the repair itself and the
+ upload of the report, which asks first, stay as they were.
+ No sentence is added or changed.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (queue row 1323)
+Forwarded: no
+Last-Update: 2026-12-22
+---
+--- a/usr/share/boot-sav/boot-sav.glade
++++ b/usr/share/boot-sav/boot-sav.glade
+@@ -2678,7 +2678,7 @@
+                                 <property name="can_focus">True</property>
+                                 <property name="receives_default">False</property>
+                                 <property name="xalign">0</property>
+-                                <property name="active">True</property>
++                                <property name="active">False</property>
+                                 <property name="draw_indicator">True</property>
+                                 <signal name="toggled" handler="on_toggled" swapped="no"/>
+                                 <child>
+--- a/usr/share/boot-sav/gui-actions.sh
++++ b/usr/share/boot-sav/gui-actions.sh
+@@ -654,7 +654,7 @@
+ 
+ 
+ stats_and_endpulse() {
+-[[ "$SENDSTATS" != nostats ]] && stats
++[[ "$SENDSTATS" = sendstats ]] && stats #only when the person ticked the box: it starts unticked and _checkbutton_stats runs only at a change
+ end_pulse
+ }
+ 

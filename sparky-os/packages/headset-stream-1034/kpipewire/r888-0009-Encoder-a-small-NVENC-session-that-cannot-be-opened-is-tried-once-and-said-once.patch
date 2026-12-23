@@ -1,0 +1,102 @@
+Description: Encoder: a small NVENC session that cannot be opened is tried once and said once
+ Every NVENC open tried the small session again and logged its failure again, on a machine with no NVIDIA card too, where
+ the sentence about NVIDIA's driver says nothing true about that machine. It is now tried once: refused, NVENC is not used
+ until the program is started again, and that is said once, with FFmpeg's reason. The sentence about the driver is there
+ only where the process has a CUDA device.
+ .
+ The cost: a refusal that would have passed (every encoder session of the card taken by other programs) keeps NVENC
+ unused in this process after those sessions are free again. A program that lets KPipeWire choose goes on with the next
+ encoder of KPipeWire's order, whose name encoderOpened() gives; a program that forced NVENC does not start its stream.
+ .
+ The stream's own h264_nvenc open, refused after the small session opened (it took the card's last free session), was a
+ debug line; it is a warning now, as hevc_nvenc's is.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-22
+Assisted-by: Claude Opus 5.6
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/encoder.cpp          | 21 +++++++++++++++------
+ src/encoder_p.h          |  1 +
+ src/h264nvencencoder.cpp |  3 ++-
+ 3 files changed, 18 insertions(+), 7 deletions(-)
+
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index 46e9bf9..1a9f686 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -802,18 +802,23 @@ bool SoftwareEncoder::keepFirstNvencSession(const AVCodec *codec)
+     // (SIGSEGV in libnvcuvid.so.1). NVIDIA's developer forum records it from driver 520.56.06 to 620.73.04 (topic
+     // 269974; NVIDIA's bug 6610402, its fix not released) with khizbulin's workaround: one small session opened before
+     // any other and kept open. Without it a KRdp server with two clients died when the first client left (row 888, driver
+-    // 615.71.09). Closed only at the process's exit (closing it while a stream is open is the fault itself).
++    // 615.71.09). Closed only by the exit handler below.
++    // Tried once: when it cannot open, NVENC is not used in this process, and that is said once with the reason.
+     static std::mutex mutex;
+     static AVCodecContext *kept = nullptr;
++    static bool refused = false;
+     std::lock_guard lock(mutex);
+     if (kept) {
+         return true;
+     }
++    if (refused) {
++        return false;
++    }
+     AVCodecContext *context = avcodec_alloc_context3(codec);
+     int result = AVERROR(ENOMEM);
+     if (context) {
+         // small, above the smallest picture NVENC's H.264 and HEVC encoders take; on the CUDA device the process's
+-        // encoders share, so it makes no CUDA context of its own
++        // encoders share, where there is one, so it makes no CUDA context of its own there
+         context->width = 256;
+         context->height = 144;
+         context->pix_fmt = AV_PIX_FMT_YUV420P;
+@@ -828,10 +833,14 @@ bool SoftwareEncoder::keepFirstNvencSession(const AVCodec *codec)
+     }
+     if (result < 0) {
+         avcodec_free_context(&context);
+-        qCWarning(PIPEWIRERECORD_LOGGING).noquote()
+-            << QStringLiteral("%1 is not used: the small NVENC session kept open before the process's first stream could not be opened (%2). "
+-                              "Without it, NVIDIA's driver ends this program when the first of two streams ends.")
+-                   .arg(QString::fromUtf8(codec->name), QString::fromUtf8(av_err2str(result)));
++        refused = true;
++        QString message = QStringLiteral("NVENC is not used until this program is started again: the small %1 session kept open before "
++                                         "its first stream could not be opened (%2).")
++                              .arg(QString::fromUtf8(codec->name), QString::fromUtf8(av_err2str(result)));
++        if (sharedCudaDevice()) {
++            message += QStringLiteral(" Without it, NVIDIA's driver ends this program when the first of two streams ends.");
++        }
++        qCWarning(PIPEWIRERECORD_LOGGING).noquote() << message;
+         return false;
+     }
+     kept = context;
+diff --git a/src/encoder_p.h b/src/encoder_p.h
+index 8e9f4e8..61aff70 100644
+--- a/src/encoder_p.h
++++ b/src/encoder_p.h
+@@ -246,6 +246,7 @@ protected:
+      * Open, before the process's first NVENC session, one small NVENC session of the same codec that stays open for the
+      * process's life and is closed at its exit; once open, nothing more is done. NVIDIA's driver faults when the process's
+      * first NVENC session is closed while another one is open.
++     * Tried once: refused, it stays refused for the process's life, and the reason is logged once.
+      *
+      * @return false when it cannot be opened (the reason is logged): the NVENC encoder that asked is then not made.
+      */
+diff --git a/src/h264nvencencoder.cpp b/src/h264nvencencoder.cpp
+index d960f62..627294e 100644
+--- a/src/h264nvencencoder.cpp
++++ b/src/h264nvencencoder.cpp
+@@ -58,7 +58,8 @@ bool H264NVENCEncoder::initialize(const QSize &size)
+     const int result = avcodec_open2(m_avCodecContext, codec, &options);
+     av_dict_free(&options);
+     if (result < 0) {
+-        qCDebug(PIPEWIRERECORD_LOGGING) << "NVENC unavailable:" << av_err2str(result);
++        // reached only on a machine whose card opened the small session: a refusal here is worth a person's reading
++        qCWarning(PIPEWIRERECORD_LOGGING).noquote() << "h264_nvenc could not be opened for this stream:" << av_err2str(result);
+         return false;
+     }
+     return true;
+-- 
+2.53.0
+

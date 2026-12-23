@@ -4,6 +4,7 @@
 */
 #pragma once
 
+#include <QByteArray>
 #include <QString>
 #include <QStringList>
 
@@ -16,7 +17,8 @@
 namespace Problems
 {
 /// Keeps @a key of the home's package with @a message (a key of the package's language files) and its @a arguments
-/// ("@KEY" names another message of the package).
-bool keep(const QString &key, const QString &message, const QStringList &arguments);
+/// ("@KEY" names another message of the package); @a details, when given, is the engine's JSON object of details
+/// (as `{"data":{"notify":false}}`, a record the notifier does not show).
+bool keep(const QString &key, const QString &message, const QStringList &arguments, const QByteArray &details = QByteArray());
 bool clear(const QString &key);
 }

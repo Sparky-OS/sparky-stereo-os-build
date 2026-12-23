@@ -34,6 +34,18 @@ case "${SOURCE:?Set SOURCE to krdp or kpipewire}:${NEXT:-}" in
     kpipewire:20) version=6.7.4-1+stereo3d20 ;;
     krdp:27) version=6.7.4-1+stereo3d27 ;;
     krdp:28) version=6.7.4-1+stereo3d28 ;;
+    kpipewire:22) version=6.7.4-1+stereo3d22 ;;
+    kpipewire:23) version=6.7.4-1+stereo3d23 ;;
+    kpipewire:25) version=6.7.4-1+stereo3d25 ;;
+    kpipewire:27) version=6.7.4-1+stereo3d27 ;;
+    krdp:30) version=6.7.4-1+stereo3d30 ;;
+    krdp:29) version=6.7.4-1+stereo3d29 ;;
+    krdp:31) version=6.7.4-1+stereo3d31 ;;
+    krdp:32) version=6.7.4-1+stereo3d32 ;;
+    krdp:33) version=6.7.4-1+stereo3d33 ;;
+    krdp:34) version=6.7.4-1+stereo3d34 ;;
+    krdp:35) version=6.7.4-1+stereo3d35 ;;
+    krdp:36) version=6.7.4-1+stereo3d36 ;;
     *) exit 2 ;;
 esac
 WORK=$(mkdir -p "$1" && cd "$1" && pwd)
@@ -47,8 +59,8 @@ PSIBS=$(realpath -e "$8")
 : "${SPARKY_BUILD_IMAGE:?an owned build image}" "${BUILD_NAME_PREFIX:?an owned container prefix}"
 [ -z "$(ls -A "$WORK")" ] || { echo "$WORK is not empty" >&2; exit 1; }
 sparky_provenance_init "$SPARKY_BUILD_IMAGE"
-docker run --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-$SOURCE" --cpus 4 --platform linux/amd64 \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-$SOURCE" --cpus 4 --platform linux/amd64 \
     "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_MIN_FREE_GIB=1 -e DPKG_DEB_THREADS_MAX=4 -e SOURCE="$SOURCE" -e VERSION="$version" \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
     --mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" \

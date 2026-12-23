@@ -86,8 +86,8 @@ if [ -n "${CONTAINER_IDS:-}" ]; then
 	keep=(--name "$CNAME")
 	( for _ in $(seq 1 60); do id=$(docker inspect -f '{{.Id}}' "$CNAME" 2>/dev/null) && { echo "$id" >>"$CONTAINER_IDS"; exit 0; }; sleep 1; done ) &
 fi
-docker run --ulimit core=1 "${keep[@]}" --cpus 4 --platform linux/amd64 "${NAMING[@]}" "${SPARKY_PROV_ARGS[@]}" \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --ulimit core=1 "${keep[@]}" --cpus 4 --platform linux/amd64 "${NAMING[@]}" "${SPARKY_PROV_ARGS[@]}" \
 	-e DSC="$DSC" -e DSC_SHA256="$DSC_SHA256" -e PLAIN_OPTIONS="$PLAIN_OPTIONS" -e PATCH="$PATCH" -e CODE_PATCH="${CODE_PATCH:-}" -e CONTROL_PACKAGE="${CONTROL_PACKAGE:-}" -e CONTROL_FIELD="${CONTROL_FIELD:-}" -e CONTROL_ADD="${CONTROL_ADD:-}" -e INSTALL_PACKAGE="${INSTALL_PACKAGE:-}" -e INSTALL_ADD="${INSTALL_ADD:-}" \
 	-e BUILD_DEPENDS_ADD="${BUILD_DEPENDS_ADD:-}" -e ARCH_PACKAGE="${ARCH_PACKAGE:-}" -e ARCH_SET="${ARCH_SET:-}" \
 	-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \

@@ -53,8 +53,8 @@ added=$(sed -n "s/.*replace('Build-Depends:', 'Build-Depends: \(.*\),')\.replace
 sparky_provenance_init "$IMAGE"
 printf '%s\n' "$SOURCE_DATE_EPOCH" >"$WORK/source-date-epoch.txt"
 status=0
-docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 	--add-host repo.sparkyos.org:127.0.0.1 \
 	"${SPARKY_PROV_ARGS[@]}" "${extra[@]}" \
 	--mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$WORK,dst=/work" \
@@ -98,7 +98,7 @@ docker run --name "$name" --pull=never --ulimit core=1 --cpus 4 --memory 12g \
 	mkdir -p /work/out /work/link-scratch
 	chown -R builder:builder /work
 	# shellcheck disable=SC2086
-	runuser -u builder -- env OUT=/work/out LAYER=/layer DECLARE=/declare SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json \
+	bash /run/as-build-user.sh builder env OUT=/work/out LAYER=/layer DECLARE=/declare SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json \
 		SPARKY_LC_SCRATCH=/work/link-scratch QT_QPA_PLATFORM=offscreen $INNER_ENV \
 		bash /toolkit/packages/kamoso/build.sh >/work/build.log 2>&1 || { tail -60 /work/build.log; exit 1; }
 	rm -rf /work/out/source /work/link-scratch' || status=$?

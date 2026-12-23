@@ -35,7 +35,7 @@ QString lastError()
 }
 }
 
-bool Problems::keep(const QString &key, const QString &message, const QStringList &arguments)
+bool Problems::keep(const QString &key, const QString &message, const QStringList &arguments, const QByteArray &details)
 {
     using Keep = int (*)(int, const char *, const char *, const char *, const char *const *, int, const char *);
     const auto keepFunction = reinterpret_cast<Keep>(library().resolve("ssp_keep"));
@@ -53,12 +53,13 @@ bool Problems::keep(const QString &key, const QString &message, const QStringLis
     }
     const QByteArray keyBytes = key.toUtf8();
     const QByteArray messageBytes = message.toUtf8();
-    const int result = keepFunction(PersonScope, Package, keyBytes.constData(), messageBytes.constData(), args.data(), int(args.size()), nullptr);
+    const int result = keepFunction(PersonScope, Package, keyBytes.constData(), messageBytes.constData(), args.data(), int(args.size()),
+                                    details.isEmpty() ? nullptr : details.constData());
     if (result != 0) {
         qCWarning(VRHOME_PROBLEMS) << "problems engine: keeping" << key << "failed:" << lastError();
         return false;
     }
-    qCInfo(VRHOME_PROBLEMS) << "problems engine: kept" << key << message << arguments;
+    qCInfo(VRHOME_PROBLEMS) << "problems engine: kept" << key << message << arguments << (details.isEmpty() ? QByteArray() : details);
     return true;
 }
 

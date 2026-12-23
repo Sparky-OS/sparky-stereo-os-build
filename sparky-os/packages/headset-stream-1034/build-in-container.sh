@@ -40,7 +40,7 @@ gate=()
 [ ! -s /siblings.txt ] || gate+=(SPARKY_LC_SIBLINGS_FILE=/siblings.txt)
 [ ! -s /previous-siblings.txt ] || gate+=(SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/previous-siblings.txt)
 cd "$job/lc/source"
-runuser -u "$build_user" -- env HOME="$job/lc" SPARKY_LC_PREVIOUS_DIR=/prev "${gate[@]}" SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" \
+bash /run/as-build-user.sh "$build_user" env HOME="$job/lc" SPARKY_LC_PREVIOUS_DIR=/prev "${gate[@]}" SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" \
     SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" DEB_BUILD_OPTIONS="$DEB_BUILD_OPTIONS" dpkg-buildpackage -b -us -uc -j4
 cd "$job/lc"
 rm -rf "$job/lc/source" "$SPARKY_LC_SCRATCH"

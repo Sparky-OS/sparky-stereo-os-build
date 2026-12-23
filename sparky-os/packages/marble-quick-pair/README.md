@@ -21,3 +21,15 @@ The build reuses the transition rebuild's container: `build.sh WORK POOL_DIR PRE
 series through `PATCHES_DIR`, and the files of `patches/debian/` added to `debian/`.
 The container is named by `SPARKY_CONTAINER_NAME` when it is set.
 The in-build link and start gate resolves the candidates from the signed archives over HTTPS, so the container has network.
+
+## The rebuild for Debian's Qt WebEngine 6.140 (queue row 1323)
+
+`make-source-9.sh PUBLISHED.dsc OUT IMAGE` makes marble 4:26.04.0-2+stereo3d9: the published +stereo3d6 source with one
+changelog entry and one more patch, for `../../release/build-from-lc-dsc.sh` (amd64). The published `marble-maps` names
+`qt6-webengine-private-abi (= 6.11.2)`; Debian testing's Qt WebEngine provides 6.140.0 since December 2026.
+The patch is `../../translations/marble-order46c-catalogues.patch` (ORDER 46c), the four sentences of the 3D globe in nine
+languages. It lay in the build tree since 20 November 2026 and was in no source's series: `packages/catalogue-rebuilds` named it for
+a +stereo3d5 that was never built, and the later +stereo3d5 and +stereo3d6 started from the published source.
++stereo3d7 (the same rebuild without the patch) and +stereo3d8 (the patch had the text of Marble Maps' button, "Stereo 3D", in
+`po/*/marble.po`, which Marble Maps never reads: its domain is `marble-maps`) were never published. The recipe's next generation
+of its own is +stereo3d10.

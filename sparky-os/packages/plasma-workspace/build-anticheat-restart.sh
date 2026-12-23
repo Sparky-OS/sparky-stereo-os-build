@@ -17,8 +17,8 @@ previous=$(cd "${4:?previous link gate control directory}" && pwd)
 [ -z "$(ls -A "$work")" ] || { echo "$work is not empty" >&2; exit 1; }
 sparky_provenance_init "$IMAGE" "$here"
 container=${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}workspace-anticheat
+sparky_build_user_init
 docker create --ulimit core=1 --name "$container" --cpus 4 --platform linux/amd64 \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     --add-host repo.sparkyos.org:127.0.0.1 \
     "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
     -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$work":/work -v "$predecessor":/predecessor:ro \
@@ -27,4 +27,4 @@ docker create --ulimit core=1 --name "$container" --cpus 4 --platform linux/amd6
     -v "$here/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
     "$IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /toolkit/packages/plasma-workspace/build-job-anticheat-restart.sh >/work/job.log 2>&1' \
     >"$work/container.id"
-docker start -a "$container"
+sparky_build_serve docker start -a "$container"

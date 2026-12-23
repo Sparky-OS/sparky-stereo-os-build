@@ -10,6 +10,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../.." && pwd)
 . "$HERE/../../repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
 OUT=${OUT:?Set OUT to the workspace output directory}
 : "${SPARKY_LC_ARCHIVE_DIR:?the folder of the link gate, mounted at /archive: see sparky-os/lean/archive.md}"
 REPO=${REPO:?the published tree of the edition, mounted read-only at /repo}
@@ -24,7 +25,7 @@ if [ -n "${SPARKY_LC_SIBLINGS_FILE:-}" ]; then
 fi
 docker run --rm --pull=never --network none --name "${NAME:-sparky-stereo-cooling-build}" --ulimit core=1 --cpus "${CPUS:-4}" --user "$(id -u):$(id -g)" \
 	--add-host repo.sparkyos.org:127.0.0.1 --add-host d2server:127.0.0.1 -e HOME="$SCRATCH/home" -e OUT="$OUT" -e JOBS=4 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+	"${SPARKY_OPEN_ARGS[@]}" \
 	"${SPARKY_PROV_ARGS[@]}" "${siblings[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH="$SCRATCH/link" \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$REPO":/repo:ro -v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro \
 	-v "$TREE":"$TREE":ro -v "$OUT":"$OUT" -v "$SCRATCH":"$SCRATCH" -v /etc/passwd:/etc/passwd:ro \

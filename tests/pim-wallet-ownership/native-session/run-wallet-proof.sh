@@ -146,7 +146,7 @@ heartbeat=$!
 printf '%s\n' "$bench" >> "$lane/.artifacts"
 create() {
     local name=$1 bind=$2 quota=$3 cid
-    cid=$(docker create --platform linux/amd64 --name "$name" --ulimit core=1 --cpus "$quota" \
+    cid=$(docker create --pull=never --platform linux/amd64 --name "$name" --ulimit core=1 --cpus "$quota" \
         -v "$bind:/bench" -v "$here/..:/rig:ro" -v "$pool:/repo:ro" \
         -v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro \
         -v /K3D/partners/https-only-apt.sh:/run/https-only-apt.sh:ro \

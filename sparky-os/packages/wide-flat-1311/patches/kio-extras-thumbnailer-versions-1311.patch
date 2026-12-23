@@ -1,0 +1,30 @@
+Description: Thumbnails of unmarked wide pictures are made again for stereo-layer 1.26.0 (rows 1311 and 1314)
+ stereo-layer 1.26.0 shows an unmarked picture in the shape of a pair (2:1 to 3.6:1) flat when its halves are certainly two
+ pictures, and as a pair when its halves match even where its colours looked red-cyan. The image and JPEG thumbnailers ask
+ the layer for every unmarked picture they read (Stereo::Picture::loadPair()), so a thumbnail cached under 1.25.0 keeps the
+ old verdict: a flat drawing stays cut in two and a real pair taken for red-cyan stays flat. Their versions go up (4 to 5
+ and 6 to 7), so KIO makes each cached thumbnail of these two thumbnailers again once, at the next visit of its folder. The
+ SVG thumbnailer is not raised: the layer never reads an SVG's pixels or shape (a drawing is one picture unless it says
+ otherwise), so its thumbnails cannot change; nor is the 3MF one, which does not call the layer.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Forwarded: not-needed
+Last-Update: 2026-12-20
+---
+--- a/thumbnail/imagethumbnail.json
++++ b/thumbnail/imagethumbnail.json
+@@ -76,5 +76,5 @@
+         "Name[zh_CN]": "图像 (GIF、PNG、BMP 等)",
+         "Name[zh_TW]": "影像 (GIF, PNG, BMP, ...)"
+     },
+-    "ThumbnailerVersion": "4"
++    "ThumbnailerVersion": "5"
+ }
+--- a/thumbnail/jpegthumbnail.json
++++ b/thumbnail/jpegthumbnail.json
+@@ -49,5 +49,5 @@
+         "Name[zh_CN]": "JPEG 图像",
+         "Name[zh_TW]": "JPEG 影像"
+     },
+-    "ThumbnailerVersion": "6"
++    "ThumbnailerVersion": "7"
+ }

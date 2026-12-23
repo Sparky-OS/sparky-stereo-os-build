@@ -14,6 +14,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 . "$HERE/../../../repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
 [ $# -eq 4 ] || { sed -n '/^# Usage/,/^#   ARCHIVE/p' "$0" >&2; exit 2; }
 : "${IMAGE:?the builder image users/builder.sh made}" "${SPARKY_EDITION_REPO:?the published tree of the edition}"
 RECIPE=$(cd "$1" && pwd -P)
@@ -30,7 +31,7 @@ printf '%s\n' "$SOURCE_DATE_EPOCH" >"$WORK/source-date-epoch.txt"
 mkdir "$WORK/out" "$WORK/link-scratch"
 status=0
 docker run --name "$name" --pull=never --ulimit core=1 --cpus "${JOBS:-4}" --memory 14g --platform linux/amd64 --network none \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+	"${SPARKY_OPEN_ARGS[@]}" \
 	--user "$(id -u):$(id -g)" -e HOME=/work \
 	"${SPARKY_PROV_ARGS[@]}" \
 	--mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$REPO,dst=/round,readonly" \

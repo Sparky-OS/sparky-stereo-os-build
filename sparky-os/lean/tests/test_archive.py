@@ -1,12 +1,15 @@
 """Archive solver and execution negatives, using real APT and real ELF files."""
 
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import threading
 from unittest.mock import patch
+from urllib.request import urlopen
 
 import pytest
 
@@ -129,10 +132,66 @@ def test_corrupt_archive_bytes_are_rejected(context, tmp_path):
     original = source.read_bytes()
     try:
         source.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
-        with pytest.raises(package.Invalid, match='corrupt download'):
+        with pytest.raises(package.Invalid, match='corrupt download') as refused:
             context.qualify(candidate)
+        for part in (f'received {len(original)} bytes', hashlib.sha256(source.read_bytes()).hexdigest(), f'signed {len(original)} bytes', hashlib.sha256(original).hexdigest()):
+            assert part in str(refused.value)
     finally:
         source.write_bytes(original)
+
+
+# row 1367: what the gate says of a package that did not come whole is what it measured. (how the server answers, what is said; N: the signed size)
+SHORT = {
+    'cut': ('Content-Length: {whole}', 100, 'the connection was cut: received 100 of the signed {whole} bytes; the answer promised {whole}'),
+    'shorter-file': ('Content-Length: 100', 100, 'ended early: received 100 of the signed {whole} bytes'),
+    'no-length': ('Connection: close', 100, 'ended early: received 100 of the signed {whole} bytes'),
+    'chunked-cut': ('Transfer-Encoding: chunked', 100, 'the connection was cut: received 100 of the signed {whole} bytes, and the end of the chunked answer never came'),
+    'chunked-no-end': ('Transfer-Encoding: chunked', None, 'the connection was cut: received the signed {whole} bytes, and the end of the chunked answer never came'),
+}
+
+
+def refusal(context, candidate, uri):
+    with patch.object(archive, 'urlopen', lambda _, timeout: urlopen(uri, timeout=timeout)), pytest.raises(package.Invalid) as refused:
+        context.qualify(candidate)
+    return str(refused.value)
+
+
+@pytest.mark.parametrize('case', SHORT)
+def test_a_short_answer_is_told_as_measured(context, tmp_path, case):
+    candidate = deb(tmp_path, 'consumer', depends='leaf')
+    whole = next((Path(context.sources[0]['uri'][7:]) / 'pool').glob('leaf_*.deb')).read_bytes()
+    header, sent, said = SHORT[case]
+
+    class Answer(BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+
+        def do_GET(self):
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header(*header.format(whole=len(whole)).split(': '))
+            self.end_headers()
+            if 'chunked' in header:
+                self.wfile.write(b'%x\r\n' % len(whole))
+            self.wfile.write(whole[:sent])
+
+        def log_message(self, *args):
+            pass
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Answer)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        message = refusal(context, candidate, f'http://127.0.0.1:{server.server_port}/')
+        assert message.partition('.deb: ')[2] == said.format(whole=len(whole))
+        assert 'leaf_' in message
+    finally:
+        server.shutdown()
+
+
+def test_a_truncated_file_is_not_a_cut_connection(context, tmp_path):
+    candidate = deb(tmp_path, 'consumer', depends='leaf')
+    whole = next((Path(context.sources[0]['uri'][7:]) / 'pool').glob('leaf_*.deb')).read_bytes()
+    (tmp_path / 'short.deb').write_bytes(whole[:100])
+    message = refusal(context, candidate, (tmp_path / 'short.deb').as_uri())
+    assert message.partition('.deb: ')[2] == f'ended early: received 100 of the signed {len(whole)} bytes'
 
 
 def test_corrupt_cached_bytes_are_rejected(context, tmp_path):

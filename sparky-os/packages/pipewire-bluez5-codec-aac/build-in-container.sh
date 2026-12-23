@@ -29,8 +29,7 @@ apt-get -q update
 # python3 exists only from here on in a bare debian:testing image
 SOURCE_DATE_RFC2822=$(python3 "$REPRO" rfc2822 "$SOURCE_DATE_EPOCH")
 export SOURCE_DATE_RFC2822
-mkdir /work
-cd /work
+cd /work      # a volume: the build user's container (repo/as-build-user.sh) shares the mounts and nothing else
 DSC=pipewire_${DEBV#*:}.dsc
 if [ -n "${PIPEWIRE_DIR:-}" ]; then
     # a PipeWire Debian's archive does not carry (the edition's own): its .dsc and the files it names, checksums verified
@@ -89,7 +88,7 @@ python3 "$REPRO" normalize-tree "$SOURCE_DATE_EPOCH" .
 useradd --create-home --uid 1000 builder
 mkdir -p "${SPARKY_LC_SCRATCH:?}"
 chown -R builder:builder /work
-runuser -u builder -- env SPARKY_LC_ARCHIVE_CONFIG="${SPARKY_LC_ARCHIVE_CONFIG:?}" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
+bash /run/as-build-user.sh builder env SPARKY_LC_ARCHIVE_CONFIG="${SPARKY_LC_ARCHIVE_CONFIG:?}" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
     ${SPARKY_LC_PREVIOUS_DIR:+SPARKY_LC_PREVIOUS_DIR="$SPARKY_LC_PREVIOUS_DIR"} \
     ${SPARKY_LC_SIBLINGS_FILE:+SPARKY_LC_SIBLINGS_FILE="$SPARKY_LC_SIBLINGS_FILE"} dpkg-buildpackage -us -uc -j4
 PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/*+lc1_*.deb

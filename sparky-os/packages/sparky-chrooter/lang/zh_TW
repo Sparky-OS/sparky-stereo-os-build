@@ -1,0 +1,37 @@
+# Traditional Chinese (zh_TW) localization file for Sparky Chrooter
+# Under the GNU GPL v2
+LOCAL1="分割區"
+LOCAL2="大小"
+LOCAL3="是"
+LOCAL4="否"
+LOCAL5="關閉"
+LOCAL6="Sparky Chrooter"
+LOCAL7="Sparky Chrooter 僅能在 Live 環境中運作！\n\n正在結束..."
+LOCAL8="請選擇要 chroot 進入的分割區。\n它必須是具有 Linux 檔案系統的有效 ROOT 分割區。之後，如果您有獨立的 BOOT 分割區，也可以一併選擇。\n\n如需此應用程式的更多資訊，請閱讀說明子選單中的 Chrooter 說明檔案。"
+LOCAL9="不做任何變更並結束"
+LOCAL10="正在結束 Chrooter。"
+LOCAL11="您是否有需要一併掛載的獨立 BOOT 分割區？"
+LOCAL12="請選擇 BOOT 分割區。"
+LOCAL13="這不是 Linux 分割區。\n\n請再試一次。正在結束..."
+LOCAL14="這不是 Linux 開機分割區。\n\n請再試一次。正在結束..."
+LOCAL15="如果您仍處於 chroot 狀態，請保持此視窗開啟！\n\n完成 chroot 環境中的工作後再關閉視窗，以便進行後續清理！"
+LOCAL16="Sparky Chrooter 快速說明"
+LOCAL17="Sparky Chrooter 是一個指令碼，可讓您將目前 Live 系統的根目錄 chroot（英文：change root）到已安裝 Linux 發行版的根目錄。"
+LOCAL18="透過 chroot，您可以修復損毀的 Linux 發行版、變更使用者密碼、修復損毀的套件等。請務必選擇包含您的 Linux 發行版根檔案系統的正確分割區。如果硬碟上有獨立的 BOOT 分割區，此指令碼也可讓您一併選擇。"
+LOCAL19="32 位元 Live 系統僅能 chroot 到 32 位元系統。"
+LOCAL20="64 位元 Live 系統可以 chroot 到 32 位元與 64 位元系統。"
+LOCAL21="要在 chroot 環境中變更 root（管理員）密碼，請執行以下指令："
+LOCAL22="要在 chroot 環境中變更使用者密碼，請執行以下指令："
+LOCAL23="是已 chroot 的硬碟系統中存在的有效使用者名稱。"
+LOCAL24="要在 chroot 環境中修復以 Debian 與 Ubuntu 為基礎的 Linux 發行版上損毀的套件，只需執行 APT 套件管理員。"
+LOCAL25="要在 chroot 環境中修復以 RPM 為基礎的 Linux 發行版（例如 Fedora、Mageia、OpenMandriva、OpenSUSE、ROSA）上損毀的套件，只需執行 RPM、YUM 或 Zypper 套件管理員。"
+LOCAL26="免責聲明"
+LOCAL27="本程式依現狀提供，作者不保證此應用程式能毫無問題地運作。使用 Sparky Chrooter 可能會損毀您的作業系統。"
+LOCAL28="使用 Sparky Chrooter 的風險需由您自行承擔！"
+LOCAL29="請查看說明中的 Chroot 選項，以取得有關 chroot 指令的資訊。"
+### sparky-chrooter.desktop file to be translated too
+# Name[zh_TW]=Chrooter
+# Comment[zh_TW]=Chroot 到以 Linux 為基礎的系統
+### sparky-chrooter-help.desktop file to be translated too
+# Name[zh_TW]=Chrooter 說明
+# Comment[zh_TW]=Sparky Chrooter 快速說明

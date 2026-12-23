@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Literals of the sources that are words and no sentence for a person, so check-sources.py lets them stand without a
+# translation. A line is the literal as JSON, its file, and the reason, with one tab between them. A line that names nothing
+# in its file is a fault, so this list does not outlive the code. A line excuses its text anywhere in the file it names, also
+# in a second place that a person reads: give the reason for every place. A sentence a person reads never belongs here.
+"a frame of %1 bytes, more than a Cast message can be"	src/castmessage.cpp	a fault of the Cast channel's framing, for the log (castchannel.cpp) only
+"a message that is not a CastMessage"	src/castmessage.cpp	a fault of the Cast channel's framing, for the log (castchannel.cpp) only
+"throwing\n"	src/cli.cpp	the state word a script reads from "throw --wait", the same in every language
+"PCM, 24 bit"	src/codecs.cpp	the key of a sound; soundLabel() translates it where it is shown
+"FLAC, 24 bit"	src/codecs.cpp	the key of a sound; soundLabel() translates it where it is shown
+"PCM, 16 bit"	src/codecs.cpp	the key of a sound; soundLabel() translates it where it is shown
+"Dolby Digital (AC-3), 5.1"	src/codecs.cpp	the format's own name, the same in every language
+"Dolby Digital Plus (E-AC-3), 5.1"	src/codecs.cpp	the format's own name, the same in every language
+"the television did not say which pictures it takes"	src/daemon.cpp	where a television's modes were read, kept beside them as the device table's own source is; nothing shows it
+"the television's Sink: "	src/daemon.cpp	where a television's modes were read, kept beside them as the device table's own source is; nothing shows it
+"D-Bus Interface"	src/daemon.h	the name of the interface for D-Bus
+"not in the table: the first Chromecast's limits"	src/devicetable.cpp	the row of an unknown model: the service translates it where it describes a device (daemon.cpp, words())
+"not in the table"	src/devicetable.cpp	the row of an unknown model: the service translates it where it describes a device (daemon.cpp, words())
+"the device table %1 cannot be read"	src/devicetable.cpp	why the installed table cannot be read, for the log only
+"devices.json"	src/devicetable.cpp	a file's name, for the log
+"the device table %1 is not JSON: %2"	src/devicetable.cpp	why the installed table cannot be read, for the log only
+"DNS-SD is not available (the Avahi service is not running)"	src/discovery.cpp	why Cast devices cannot be searched: the log, and the service's Searching() answer, which nothing shows
+"DLNA's _ISO transport stream profiles (gupnp-dlna data/mpeg-ts.xml:332, MPEG_TS_SD_NA_ISO; VLC modules/stream_out/dlna/profile_names.hpp:410, AVC_TS_NA_ISO)"	src/dlnasink.cpp	where the spelling of a type was read, for whoever reads the code; nothing shows it
+"DLNA's timestamped transport stream profiles (gupnp-dlna data/mpeg-ts.xml:325, MPEG_TS_SD_NA; VLC profile_names.hpp:354, AVC_TS_NA_T; UMS renderers/Sony-BraviaEX725.conf:45, the KDL-46EX725's MPEG-TS)"	src/dlnasink.cpp	where the spelling of a type was read, for whoever reads the code; nothing shows it
+"the IANA registration's type (registered in RFC 3555; read in UMS renderers/Samsung-TV-2021-1.conf:53 and Google-Android-BubbleUPnP-MXPlayer.conf:210)"	src/dlnasink.cpp	where the spelling of a type was read, for whoever reads the code; nothing shows it
+"GStreamer's caps name, which GStreamer renderers list as a MIME type (gmediarender 0.0.9's own Sink; gupnp-dlna data/mpeg-ts.xml:10)"	src/dlnasink.cpp	where the spelling of a type was read, for whoever reads the code; nothing shows it
+"MPEG-1 Layer II"	src/dlnasink.cpp	the format's own name, the same in every language
+"2D (no frame packing)"	src/outputformat.cpp	the 3D format as the log says it; said() is the person's
+"side by side"	src/outputformat.cpp	the 3D format as the log says it; said() is the person's
+"top and bottom"	src/outputformat.cpp	the 3D format as the log says it; said() is the person's
+"frame alternation"	src/outputformat.cpp	the 3D format as the log says it; said() is the person's
+"2D (marked as 2D)"	src/outputformat.cpp	the 3D format as the log says it; said() is the person's
+", left eye first"	src/outputformat.cpp	the 3D format as the log says it; said() is the person's
+", right eye first"	src/outputformat.cpp	the 3D format as the log says it; said() is the person's
+", eyes not said"	src/outputformat.cpp	the 3D format as the log says it; said() is the person's
+"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"	src/streamer.cpp	an HTTP answer, a protocol's words
+"transferMode.dlna.org: Streaming\r\ncontentFeatures.dlna.org: "	src/streamer.cpp	an HTTP answer, a protocol's words
+"HTTP/1.1 200 OK\r\nContent-Type: "	src/streamer.cpp	an HTTP answer, a protocol's words
+"\r\nCache-Control: no-cache\r\nConnection: close\r\n"	src/streamer.cpp	an HTTP answer, a protocol's words
+"nothing"	src/throwsession.cpp	what the log writes for a television that gave no state
+"SSDP: a goodbye for %1 was received, and %2 more while it was asked, but it answered (%3): ignored"	src/throwsession.cpp	made here and given to the log only
+"it did not answer after a goodbye for it was received"	src/throwsession.cpp	made here and given to the log only
+"ERROR"	src/throwsession.cpp	Cast's own code for a player that failed, as the device gives it; the page's red message shows it
+"the description passed %1 KiB and was not read further"	src/upnp.cpp	made here and given to the log only
+"it answered HTTP %1 with a redirect to %2, which is not followed"	src/upnp.cpp	made here and given to the log only
+"it answered HTTP %1 %2"	src/upnp.cpp	made here and given to the log only
+"the network it was found on went down"	src/upnp.cpp	made here and given to the log only
+"SSDP: a goodbye for %1 while a Throw to it runs: it is asked whether it is there"	src/upnp.cpp	made here and given to the log only
+"it said goodbye on the network"	src/upnp.cpp	made here and given to the log only
+"SSDP: ignored a goodbye for %1 sent from %2, not its address %3"	src/upnp.cpp	made here and given to the log only
+"SSDP: ignored an announcement of %1 sent from %2, not its address %3"	src/upnp.cpp	made here and given to the log only
+"SSDP: %1 at %2 is not read: %3 televisions are listed or being read"	src/upnp.cpp	made here and given to the log only
+"SSDP: ignored the renderer %1: its description %2 is not on the address that answered, %3"	src/upnp.cpp	made here and given to the log only
+"SSDP: the description of %1 at %2 cannot be asked for: libsoup does not take its address %3"	src/upnp.cpp	made here and given to the log only
+"it was not read whole within %1 seconds"	src/upnp.cpp	made here and given to the log only
+"SSDP: the description of %1 at %2 was not read: %3"	src/upnp.cpp	made here and given to the log only
+"it is not well-formed XML"	src/upnp.cpp	made here and given to the log only
+"it has no device element"	src/upnp.cpp	made here and given to the log only
+"%1 (%2): its URLBase %3 is not on the address that answered"	src/upnp.cpp	made here and given to the log only
+"its UDN %1 is not the USN it announced"	src/upnp.cpp	made here and given to the log only
+"it is a %1, not a media renderer"	src/upnp.cpp	made here and given to the log only
+"%1 (%2): its %3 control URL %4 is not on the address that answered"	src/upnp.cpp	made here and given to the log only
+"%1 has no AVTransport or ConnectionManager service"	src/upnp.cpp	made here and given to the log only
+"it was not announced again in time"	src/upnp.cpp	made here and given to the log only

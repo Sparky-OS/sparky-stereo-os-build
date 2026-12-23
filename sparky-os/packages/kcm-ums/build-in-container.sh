@@ -29,7 +29,7 @@ apt-get -y --no-install-recommends build-dep /work/lc/source
 python3 /run/reproducible.py normalize "$SOURCE_DATE_EPOCH" /work/lc/source
 chown -R 1000:1000 /work/lc
 cd /work/lc/source
-runuser -u "$builder" -- dpkg-buildpackage -us -uc -j4
+bash /run/as-build-user.sh "$builder" dpkg-buildpackage -us -uc -j4
 cp .sparky-lc/source.json /work/lc/native-source.json
 cd /work/lc
 PYTHONPATH=/toolkit python3 -m lean.release check-debs ./*+lc1_*.deb

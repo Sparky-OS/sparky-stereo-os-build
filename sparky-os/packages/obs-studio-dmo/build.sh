@@ -16,6 +16,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../.." && pwd)
 . "$HERE/../../repo/build-provenance.sh"
+sparky_never_root      # the container below has the number of whoever starts this
 OUT=${OUT:?} SRC=${SRC:?} IMAGE=${IMAGE:?} SCRATCH=${SCRATCH:?}
 : "${SPARKY_LC_ARCHIVE_DIR:?the folder of the link gate, mounted at /archive: see sparky-os/lean/archive.md}"
 REPO=${REPO:?the published tree of the edition, mounted read-only at /repo}
@@ -31,7 +32,7 @@ naming=()
 [ -z "${SPARKY_CONTAINER_CIDFILE:-}" ] || naming+=(--cidfile "$SPARKY_CONTAINER_CIDFILE")
 docker run --rm "${naming[@]}" --pull=never --ulimit core=1 --cpus 4 --user "$(id -u):$(id -g)" -e HOME="$SCRATCH/home" -e OUT="$OUT" \
 	-e DEB_BUILD_OPTIONS=parallel=4 -e JOBS=4 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+	"${SPARKY_OPEN_ARGS[@]}" \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH="$SCRATCH/link" \
 	"${sibling_args[@]}" -v "$SIBLINGS_DIR":/siblings:ro \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$REPO":/repo:ro -v "$SRC":/src:ro \

@@ -53,8 +53,8 @@ build)
 	export SOURCE_DATE_EPOCH=$(python3 "$TOP/repo/reproducible.py" epoch "$HERE")
 	export SPARKY_SOURCE_DATE_BASIS="the last commit touching sparky-os/packages/wine-stereo"
 	sparky_provenance_init "$IMG" "$HERE"
-	docker run --ulimit core=1 --rm --name "ev-btn-15-wine-$ARCH" --platform "linux/$ARCH" --cpus "${CPUS:-4}" --memory 12g \
-		--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+	sparky_build_user_init
+	sparky_build_serve docker run --ulimit core=1 --rm --name "ev-btn-15-wine-$ARCH" --platform "linux/$ARCH" --cpus "${CPUS:-4}" --memory 12g \
 		"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 		-e OWNER="$(id -u):$(id -g)" -e FLAGS="$FLAGS" -e ARCH="$ARCH" -e NEXT="$NEXT" -v "$ARCHIVE":/archive:ro \
 		-v "$WORK/source":/src:ro -v "$WORK/out-$ARCH":/work -v "$TOP":/toolkit:ro -v "$REPO":/repo:ro -v "$INPUTS":/inputs:ro \
@@ -79,7 +79,7 @@ build)
 		runuser -u builder -- dpkg-source -x /src/wine_$NEXT.dsc tree >/dev/null
 		apt-get -y --no-install-recommends build-dep ./tree > /work/build-dep.log 2>&1 || { tail -20 /work/build-dep.log; exit 1; }
 		cd tree
-		runuser -u builder -- env SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch dpkg-buildpackage -us -uc $FLAGS -j4 > /work/build.log 2>&1 || { tail -40 /work/build.log; exit 1; }
+		bash /run/as-build-user.sh builder env SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json SPARKY_LC_SCRATCH=/work/link-scratch dpkg-buildpackage -us -uc $FLAGS -j4 > /work/build.log 2>&1 || { tail -40 /work/build.log; exit 1; }
 		cd /work/build
 		PYTHONPATH=/toolkit python3 -m lean.release check-debs /work/build/*.deb
 		mv /work/build/*.deb /work/build/*.changes /work/build/*.buildinfo /work/ 2>/dev/null || true'

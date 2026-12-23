@@ -3,6 +3,8 @@
 #include "audiosink.h"
 #include "logging.h"
 
+#include <KLocalizedString>
+
 #include <QMetaObject>
 #include <QMutexLocker>
 
@@ -53,12 +55,12 @@ bool AudioSink::start(const QString &nodeName, const QString &description, int r
     m_channels = channels;
     m_loop = pw_thread_loop_new("throw-sound", nullptr);
     if (!m_loop) {
-        m_error = QStringLiteral("PipeWire's thread loop could not be made");
+        m_error = i18nc("@info after a colon: why the sound output of a Throw could not be made", "PipeWire's thread loop could not be made");
         return false;
     }
     m_context = pw_context_new(pw_thread_loop_get_loop(m_loop), nullptr, 0);
     if (!m_context || pw_thread_loop_start(m_loop) < 0) {
-        m_error = QStringLiteral("PipeWire's context could not be made");
+        m_error = i18nc("@info after a colon: why the sound output of a Throw could not be made", "PipeWire's context could not be made");
         stop();
         return false;
     }
@@ -66,7 +68,7 @@ bool AudioSink::start(const QString &nodeName, const QString &description, int r
     m_core = pw_context_connect(m_context, nullptr, 0);
     if (!m_core) {
         pw_thread_loop_unlock(m_loop);
-        m_error = QStringLiteral("PipeWire is not running in this session");
+        m_error = i18nc("@info after a colon: why the sound output of a Throw could not be made", "PipeWire is not running in this session");
         stop();
         return false;
     }
@@ -87,7 +89,7 @@ bool AudioSink::start(const QString &nodeName, const QString &description, int r
     m_listener = hook;
     if (!m_stream) {
         pw_thread_loop_unlock(m_loop);
-        m_error = QStringLiteral("PipeWire refused the sink");
+        m_error = i18nc("@info after a colon: why the sound output of a Throw could not be made", "PipeWire refused the sink");
         stop();
         return false;
     }
@@ -111,7 +113,7 @@ bool AudioSink::start(const QString &nodeName, const QString &description, int r
                                       pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS | PW_STREAM_FLAG_RT_PROCESS), params, 1);
     pw_thread_loop_unlock(m_loop);
     if (res < 0) {
-        m_error = QStringLiteral("PipeWire refused the sink's format: %1").arg(QString::fromUtf8(spa_strerror(res)));
+        m_error = i18nc("@info after a colon: why the sound output of a Throw could not be made; %1 the system's own words", "PipeWire refused the sink's format: %1", QString::fromUtf8(spa_strerror(res)));
         stop();
         return false;
     }

@@ -31,6 +31,20 @@ The joined tree builds and passes KRdp's 14 tests with GCC 16.2.0 (`QT_QPA_PLATF
     SOURCE=krdp SOURCE_DATE_EPOCH=... next-source.sh R1204B_POOL_KRDP OUT
     SOURCE=... SPARKY_BUILD_IMAGE=... BUILD_NAME_PREFIX=... build.sh WORK OUT PREVIOUS_DEBS REPO ARCHIVE EXTRA SIBLINGS PREVIOUS_SIBLINGS
 
+`next-source.sh` decides what is packaged: it makes the source package, and `build.sh` only builds what it is given.
+Whoever makes a generation calls it, in a container with the packaging tools and no network, and its OUT is then `build.sh`'s SOURCE_DIR; nothing else calls it.
+Each `SOURCE:NEXT` entry names one generation whole: the base's `.dsc` and its SHA-256 (another base is refused), the new version, `series` (the patches appended to the base's, in this order; one the base already has is refused), `ours` (the patches listed as the edition's in `debian/sparky-provenance-files`), `control` (`before|after` changes of `debian/control`; `before` must stand there exactly once), `symbols` (`PACKAGE|LINE`), `install` and `items`, the changelog's entries.
+`install`, new with KPipeWire +27, is for a program or file that no package of the base lists: `PACKAGE|LINE` appends the line to that package's `debian/PACKAGE.install`, copied from the base first, and a line already there is refused.
+Its one use is `libkpipewirerecord6|usr/lib/${DEB_HOST_MULTIARCH}/libexec/kpipewire-prepare-card-conversion`, the helper of `r888-0010`; without it the built helper is in no package.
+The script ends in `../../repo/lc-successor.py`, which applies the whole series on the base's source, writes the `.dsc` and the `debian.tar.xz`, and prints every file of `debian/` that changed.
+One run (KPipeWire +27 on the published +20), its first line, its last patch and its last line, cut at the dots:
+
+    $ SOURCE=kpipewire NEXT=27 SOURCE_DATE_EPOCH=... next-source.sh /base /job/kpw
+    /base/kpipewire_6.7.4-1+stereo3d20.dsc: OK
+    ...
+    Now at patch debian/patches/r888-0019-A-stream-stopped-while-its-source-is-not-streaming-keeps-its-last-frames.patch
+    {"source": "kpipewire", "old": "6.7.4-1+stereo3d20", "new": "6.7.4-1+stereo3d27", "mode": "in-place", ..., "changed": ["debian/changelog", "debian/control", "debian/libkpipewire6.symbols", "debian/libkpipewirerecord6.install", ...], ..., "files": ["kpipewire_6.7.4-1+stereo3d27.debian.tar.xz", "kpipewire_6.7.4-1+stereo3d27.dsc"]}
+
 SOURCE_DATE_EPOCH is the last commit touching this folder. KPipeWire is built first: KRdp's build installs its +13 from EXTRA and offers it to the link gate as a sibling, with the published +11 as the previous sibling.
 Continuation 14 (`NEXT=17` for KPipeWire on the staged +16, `NEXT=19` for KRdp on the staged +18):
 
@@ -67,3 +81,37 @@ Continuation 24 (`NEXT=28` for KRdp on the staged +27; KPipeWire +20 stays):
 - KRdp `r1034-0031` (red) and `r1034-0032`: the drain's 4 s excuse the phone once after the last acknowledgement, however many holds follow. Without it a phone that stopped as the search began a drain was noticed 28 s later: every window of the search failed and the next drain held the encoder 0.5 s after the last hold ended (rig row c24-t69-stopdrain6-r28-1, the first build of +28); with it 5.2 s (c24-t69-stopdrain6-tree28b-1).
 
 Credits: pStrikeZ 73 for c1ae0bdd, Yury MonZon for fe003738, Nick Haghiri for b33eaf22 and 78bb6a42.
+
+Row 888, continuation 10 (`NEXT=27` for KPipeWire on the published +20, over row 1309's staged +24):
+
+- `r1309-0001` to `-0003`: row 1309's picture item, unchanged from its stage, with its build dependencies and symbols.
+- `r888-0010`: the card's conversion is prepared by a helper process, `kpipewire-prepare-card-conversion` in the multiarch `libexec` folder, not by a thread of the program: NVIDIA's driver compiling on that thread died in `free()` when its program ended meanwhile.
+- `r888-0011`: a small NVENC session that is refused turns off NVENC for its own codec only.
+- `r888-0012`: every end of a stream is told once (the source gone, a stream that cannot be created), and only an end.
+  A stop goes without the frames of an encoder that never gave a packet only after "Encoder produced no output" was told, which takes a full filter queue (50 frames unless the program sets another size); before that the stop waits for them.
+  The patch's own header says less exactly "A stop no longer waits for the frames of an encoder that has never given a packet"; it changes with the next generation.
+- `r888-0013` to `-0017`: commits of KPipeWire's master since 6.7.4, each with its author: 0241fb3b (George G), ed321774, 4a5f0fb9 and 45d7f2f9 (Harald Sitter), f95f7c04 (Andy Weber).
+- `r888-0018`: a stream destroyed after its program's `QCoreApplication` ends too.
+- `r888-0019`: a stream stopped while its source is not streaming keeps its last frames.
+
+Row 1301 (`NEXT=31` for KRdp on row 1299's staged +30):
+
+- KRdp `r1301-0001`: the pose channel's MENU_KEY (type 7) as flat-headset's `docs/pose-channel-menu-keys.md` (02818788) defines it: SELECT 3 when the phone's HELLO offers bit 1 with bit 0, SELECT 1 otherwise, and `Session::sendMenuKey()`, one message per key change on the channel's epoch and sequence; KRdp still refuses a MENU_KEY it receives.
+- KRdp `r1301-0002`: while a session that chose the keys is live, the computer's game controllers (udev's `ID_INPUT_JOYSTICK=1` nodes through libsystemd's sd-device) are read without being grabbed; Start held with the pad's up or down is the menu's up or down key; one controller at a time; a key changed again within 20 ms is sent only if it still holds; the worker drains the channel in the turn a key was written. Tests `ControllerReaderTest` (pipes) and `ControllerWatchTest` (umockdev, built only where umockdev is installed).
+
+Row 1301, continuation 1 (`NEXT=32` for KRdp on the same staged +30; `catch-capability-lang-add-32` adds LOCAL17 and LOCAL18):
+
+- KRdp `r1301-0003`: KRdp's settings page (System Settings, Remote Desktop) has a Headset section with "Work the headset's menu from this computer's controller", on by default (`krdpserverrc` `[General] MenuKeysFromController`), read by the panel service at every new connection; off, SELECT does not choose the keys and no controller is opened. A key change carries the kernel's time of the change (`EVIOCSCLOCKID`, `CLOCK_BOOTTIME`); changes are sent as each report is taken, so a blip under 20 ms is always a press and a release 20 ms apart; a press on a controller a program made (`/sys/devices/virtual`) within 1 s of the same key's press on a real pad is its copy and is not followed; another person's session in front on a controller's seat (sd-login) releases that seat's controllers until this session is in front again; a controller that cannot be read is kept in `sparky-stereo-problems` (`krdp menu-keys-controller`) and cleared when it can be read or leaves; a refused key change does not drop the turn's others. New rows in `ControllerReaderTest`, `ControllerWatchTest` and `MenuKeySenderTest`, red on `r1301-0002` by behaviour (an interface-only change, kept in the lane's evidence).
+
+Row 1301, continuation 2 (`NEXT=33` for KRdp on the same staged +30; `catch-capability-lang-add-33` gives LOCAL17 and LOCAL18 their final English; Build-Depends gains libsdl2-dev):
+
+- KRdp `r1301-0004`: where Start, up and down are on a controller comes from the desktop's controller table, SDL's game controller database read by `krdp_controller_table` (KRdp's libexec folder, linking libSDL2, so libsdl2-2.0-0 is a new dependency and libsdl2-dev a new build dependency) with SDL's HIDAPI drivers off, never acting on the device, run with a 10 s limit on a thread of its own; a controller the table does not know is read on the kernel's codes, and the journal says which named Start. A program's controller is one under `/sys/devices/virtual/input/` (uinput); a Bluetooth pad through uhid (`/sys/devices/virtual/misc/uhid/`) is real. One `sparky-stereo-problems` record per controller that cannot be read (`menu-keys-controller:BUS:VENDOR:PRODUCT:WHERE`), also for a read failure after the open, cleared when it is read or leaves, when a session ends with it gone, when a phone connects with the switch off and when the panel service starts; LOCAL17 and LOCAL18 in their final English (`catch-capability-lang-add-33`). No session in front (`ENODATA`) is said as that; a program's copy is said once per controller per session; the settings page asks for the server's restart only for a change that needs it. The clock limit: a pose time known within up to 100 ms goes on with its uncertainty, where +32 refused above 10 ms; above 10 ms the journal says so once per session (`STEREO_CLOCK`). New tests `ControllerTableTest`, `ProblemRecordsTest`, `KcmRestartRuleTest` and new rows in `ControllerReaderTest`, `ControllerWatchTest`, `ClockSyncTest` and `PoseStateTest`, red on `r1301-0003` by behaviour behind an interface-only change (kept in the lane's evidence).
+
+Row 1301, continuation 3 (`NEXT=34` for KRdp on the same staged +30; the catalogue as +33's, `catch-capability-lang-add-33`; no dependency changes):
+
+- KRdp `r1301-0005`: the clock bound is the pose socket's one 50 ms (+33 took up to 100 ms, so between 50 and 100 ms KRdp said Active while both pose readers refused every pose); above it the state is Unavailable with TimingUnavailable and the journal says why once (`STEREO_CLOCK`, `TimingLines.h`). The panel session's end reaches the phone as Stopped with no reason, not Error with PermissionDenied. A controller's name reaches the problems engine inside `--details` (`args`), never as a word of its command line (the engine reads a word beginning `--` as an option); bytes that are not UTF-8 become `?`. A session's first listing waits for running table lookups before it clears records; a controller not read for a new reason has its old record cleared. New rows in `ClockSyncTest`, `SessionTest`, `ProblemRecordsTest` (one against the real engine, a pad named `--json`) and `ControllerReaderTest`, red on `r1301-0004` by behaviour (kept in the lane's evidence).
+- KRdp `r1301-0006` (+35): a pose whose mapped capture time is not after the last one handed over is dropped and counted in `PoseState`, where the time rule is applied, and the state stays; both pose readers take only a capture time after the last, and +34 handed over the poses that a change of `ClockSync`'s best exchange mapped back (7 of 7175 on a link jittered 2 to 40 ms each way, up to 12.141 ms back). The journal says the first drop of a session and the count at its end (`STEREO_CLOCK`, `OrderNote` in `TimingLines.h`); `ClockSync::map()` is unchanged. A line that says a time is above a limit cuts its figure with as many decimals as it takes to be above it (`msAbove`). New rows in `PoseStateTest` and `ClockSyncTest`, red on `r1301-0005` by behaviour (kept in the lane's evidence).
+
+Row 1323 (`NEXT=36` for KRdp on row 1301's staged +35, which no round took): catalogues only.
+
+- KRdp `r1323-0001` and `catch-capability-lang-set-36`: the six texts +35 had in English in the nine other languages (the settings group "Headset", its switch and explanation in `kcm_krdpserver`; the journal line of the secure headset connection in `krdpserver`; LOCAL17 and LOCAL18 of the journal's catalogue). The base already has LOCAL17 and LOCAL18, so the folder's lines take their place (`catalogue_set_dir`) where the earlier ones were added at the end.

@@ -12,8 +12,8 @@
 # Settings: SPARKY_SCRATCH (work folder), SPARKY_LC_ARCHIVE_DIR (the link gate's folder), REPO (the edition's tree,
 # /var/tmp/sparky-repo-current), IMAGE (the build container, sparky-lc-migration:20261020), DEBIAN_SOURCES (a folder with
 # the eight Debian sources; without it make-orig.sh fetches them from snapshot.debian.org), SPARKY_BUILD_IN_GUEST=1 to
-# build in a QEMU guest (tools/recipe-in-guest/dh-lean-in-guest.sh, with its own settings) instead of a container whose
-# seccomp, AppArmor and system paths are unconfined.
+# build in a QEMU guest (tools/recipe-in-guest/dh-lean-in-guest.sh, with its own settings) instead of two containers, of which
+# the build user's has open system paths (skill edition-packaging, the-build-launcher-and-the-host.md).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(realpath -m "${1:?empty output folder}")
@@ -33,7 +33,7 @@ SRC=stereo-werkkzeug-$UPV
 NET=(--network none) SOURCES_MOUNT=() SOURCES_ARG=""
 if [ -n "${DEBIAN_SOURCES:-}" ]; then SOURCES_MOUNT=(-v "$(realpath "$DEBIAN_SOURCES")":/debian-sources:ro); SOURCES_ARG=/debian-sources; else NET=(); fi
 mkdir "$WORK/orig"
-docker run --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}stereo-werkkzeug-orig" --platform linux/amd64 --cpus "${CPUS:-4}" --ulimit core=1 \
+docker run --pull=never --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}stereo-werkkzeug-orig" --platform linux/amd64 --cpus "${CPUS:-4}" --ulimit core=1 \
 	"${NET[@]}" -v "$WORK/orig":/out -v "$HERE":/pkg:ro -v "$FR":/fr:ro "${SOURCES_MOUNT[@]}" -e OWNER="$(id -u):$(id -g)" -e SOURCES_ARG="$SOURCES_ARG" \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro "$IMAGE" bash -c '
 set -euo pipefail

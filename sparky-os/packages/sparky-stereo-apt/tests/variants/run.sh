@@ -32,7 +32,7 @@ for l in 1 2 3; do v=V$l; printf 'processor\t: 0\nvendor_id\t: TestCPU\nflags\t\
 
 # toy repositories
 if [ ! -f "$WORK/toy/complete/dists/toy/Release" ]; then
-	docker run --rm --cpus 2 --ulimit core=1 --name gr108-toy "${HTTPS[@]}" -e DEBIAN_FRONTEND=noninteractive \
+	docker run --pull=never --rm --cpus 2 --ulimit core=1 --name gr108-toy "${HTTPS[@]}" -e DEBIAN_FRONTEND=noninteractive \
 		-v "$HERE:/t:ro" -v "$WORK/toy:/out" "$IMAGE" sh -c \
 		'sh /run/https-only-apt.sh && apt-get -y update >/dev/null && apt-get -y install apt-utils >/dev/null && bash /t/make-toy.sh /out && chown -R '"$(id -u):$(id -g)"' /out'
 fi
@@ -44,7 +44,7 @@ one() {
 	local mounts=(-v "$WORK/$root:/overlay:ro" -v "$WORK/toy:/toy:ro" -v "$HERE/inside.sh:/inside.sh:ro")
 	[ "$cpu" = real ] || mounts+=(-v "$WORK/cpu/$cpu:/proc/cpuinfo:ro")
 	[ "$opt" = no ] || mounts+=(-v "$WORK/opt/99local:/overlay-extra/99local:ro")
-	out=$(docker run "${COMMON[@]}" --user 0:0 --network none --name gr108-case "${mounts[@]}" "$IMAGE" sh -c \
+	out=$(docker run --pull=never "${COMMON[@]}" --user 0:0 --network none --name gr108-case "${mounts[@]}" "$IMAGE" sh -c \
 		'cp -a /overlay/. / && { [ ! -f /overlay-extra/99local ] || cp /overlay-extra/99local /etc/apt/apt.conf.d/99local; }
 		 sh /inside.sh /toy/'"$repo"' && apt-get -y install sstoy >/dev/null 2>&1 && sstoy;
 		 apt-get -y install sbonly >/dev/null 2>&1 && sbonly || echo "sbonly: not installable"' 2>&1) || true
@@ -68,7 +68,7 @@ one 'green v3 cpu, person opts out' green v3 complete yes "$B1" "$SB" || fail=1
 echo '== control: an amd64v3 index that is not a full copy hides sbonly'
 one 'green v3 cpu, incomplete index' green v3 incomplete no "$V3T" 'sbonly: not installable' || fail=1
 echo '== Debian own repository untouched (network)'
-dres=$(docker run "${COMMON[@]}" --user 0:0 --name gr108-case "${HTTPS[@]}" -e DEBIAN_FRONTEND=noninteractive -v "$WORK/green:/overlay:ro" \
+dres=$(docker run --pull=never "${COMMON[@]}" --user 0:0 --name gr108-case "${HTTPS[@]}" -e DEBIAN_FRONTEND=noninteractive -v "$WORK/green:/overlay:ro" \
 	-v "$WORK/cpu/v3:/proc/cpuinfo:ro" "$IMAGE" sh -c 'cp -a /overlay/. / && sh /run/https-only-apt.sh >/dev/null && apt-get update 2>&1 | grep -c -i "amd64v3" ; apt-cache policy coreutils | sed -n "2p"' 2>&1) || true
 echo "$dres" | tr '\n' ' '; echo
 [ "$(echo "$dres" | sed -n 1p)" = 0 ] && echo 'PASS debian: no amd64v3 index asked for' || { echo 'FAIL debian'; fail=1; }

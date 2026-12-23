@@ -1,0 +1,52 @@
+Description: Produce: close the old encoder before the one rebuilt for a new size opens
+ When the source changed size while streaming, reconfigureStream() made the
+ new encoder first and destroyed the old one afterwards, as remakeEncoder()
+ did before r888-0002, so the process's first NVENC session could be closed
+ while a second one was open.
+ .
+ Measured in row 888's consumers rig with NVIDIA's driver 615.71.09 (RTX
+ 3060), NVENC forced, the screen KRdp 6.7.4+stereo3d30 streams turned while
+ a FreeRDP client watched, each run alone on the card. With the card's
+ conversion on the processor there is no remake, so the first encoder is
+ the one the turn replaces: KRdp died with SIGSEGV in libnvcuvid.so.1 on
+ the published 6.7.4-1+stereo3d20 (3 of 3), on this series without this
+ change and r888-0005 (3 of 3) and with r888-0005 but without this change
+ (3 of 3), each 10.74 to 10.91 s after the first accepted frame, 5.1 to 5.8
+ s after the size change; with this change it lived through both size
+ changes (3 of 3). With the card's conversion the remake had already
+ replaced the first encoder before the turn, and the series lived with this
+ change and without it and r888-0005 (3 of 3 each). Under gdb the faulting
+ thread was the one libnvcuvid.so.1 started when the first encoder opened;
+ it outlived that encoder. It is the fault r888-0002 names (NVIDIA's
+ developer forum, topic 269974).
+ .
+ The old encoder is now released first, as remakeEncoder(),
+ restartEncoder() and recoverFilter() do.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-19
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/pipewireproduce.cpp | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 78c5b26..34b4029 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -412,6 +412,10 @@ void PipeWireProduce::reconfigureStream()
+     // nothing of the previous size can reach the new one.
+     discardFrameState();
+ 
++    // The old encoder is closed before the new one opens, as remakeEncoder() does: made first, the new NVENC session
++    // was open when the process's first one was closed, and with NVIDIA's driver 615.71.09 KRdp died seconds after a
++    // size change (SIGSEGV in libnvcuvid.so.1; row 888, continuation 8; the fault remakeEncoder() names).
++    m_encoder.reset();
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
+         // Told and ended as remakeEncoder() ends: the error kept, said to the consumer once, and the stream destroyed, so
+-- 
+2.53.0
+

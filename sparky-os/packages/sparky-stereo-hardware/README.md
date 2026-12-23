@@ -11,7 +11,7 @@ You should have received a copy of the GNU General Public License along with thi
 
 Dependencies:
 -------------
-(Recommends: sparky-aptus-stereo-appcenter >= 0.1.29, the entry of OpenLogi that the plan runs; Breaks the older ones. Stereo APTus Depends on this package, so this one cannot Depend on it back.)
+(Recommends: sparky-aptus-stereo-appcenter >= 0.1.33, the entry of OpenLogi that the plan runs; Breaks the older ones. Stereo APTus Depends on this package, so this one cannot Depend on it back.)
 apt
 bash
 ca-certificates

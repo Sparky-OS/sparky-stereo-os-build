@@ -3,21 +3,33 @@ Section: video
 Priority: optional
 Maintainer: Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>
 Standards-Version: 4.7.4
-Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, gettext, ninja-build, pkgconf, qt6-base-dev, qt6-declarative-dev, libkf6config-dev, libkf6coreaddons-dev, libkf6i18n-dev, libkf6dnssd-dev, libkf6notifications-dev, libkf6kcmutils-dev, libkpipewire-dev (>= 6.7.4-1+stereo3d10~), libpipewire-0.3-dev, libavformat-dev, libavcodec-dev, libavutil-dev, libwayland-dev, plasma-wayland-protocols (>= 1.21.0-1+stereo3d12), sparky-stereo-problems (>= 0.2.4), python3, python3-pychromecast
+# plasma-wayland-protocols: +stereo3d7 is the first generation whose kde-output-device-v2.xml carries stereo_swap_eyes
+# (version 26, depth-0001); src/outputformat.cpp reads the output's events by name and the mode flags by value, so nothing
+# newer is needed to build (row 888, continuation 3, finding 20)
+Build-Depends: debhelper-compat (= 13), cmake, extra-cmake-modules, gettext, ninja-build, pkgconf, qt6-base-dev, qt6-declarative-dev, libkf6config-dev, libkf6coreaddons-dev, libkf6i18n-dev, libkf6dnssd-dev, libkf6notifications-dev, libkf6kcmutils-dev, libkpipewire-dev (>= 6.7.4-1+stereo3d27~), libpipewire-0.3-dev, libavformat-dev, libavcodec-dev, libavutil-dev, libwayland-dev, libgupnp-1.6-dev, libgssdp-1.6-dev, libsoup-3.0-dev, libxml2-dev, plasma-wayland-protocols (>= 1.21.0-1+stereo3d7), sparky-stereo-problems (>= 0.2.4), python3, python3-pychromecast
 Rules-Requires-Root: no
 Homepage: https://sparkylinux.org
 Bugs: https://github.com/Sparky-OS/sparky-stereo-os/issues
 
 Package: sparky-stereo-throw
 Architecture: amd64
-Depends: ${shlibs:Depends}, ${misc:Depends}, kwin-wayland (>= 4:6.7.4-2+stereo3d66+lc1), avahi-daemon, sparky-stereo-problems (>= 0.2.4), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts
-Description: Throw the desktop to Google Cast devices
- Throw finds the Chromecasts, Google TVs and TVs with Google Cast built in on
- the network, each as it names itself, and throws the desktop to one of them:
- the device becomes one more screen of Stereo KWin, at its own mode, with the
- 3D formats and eye swap of a monitor in Display Settings, and the device plays
- that screen's picture as a live stream in the best codec it takes that this
- computer encodes. The sound goes with it through an output named
+# kwin-wayland: +stereo3d66 is the first generation whose network screens have the 3D formats and the eye swap of a
+# monitor (s66-0001 to s66-0004), which src/outputformat.cpp reads through kde_output_device_registry_v2 at version 21 or
+# later (upstream KWin 6.7.4 announces 21; the edition's patches raise it, to 33 in +stereo3d81, where row 888's proof ran).
+# GUPnP, GSSDP and libsoup (the DLNA route's discovery and control) come in through ${shlibs:Depends}. An announcement's
+# sender is read from GSSDP's "message-received" signal, which gssdp-client.c marks "Stability: Private" (no public call
+# gives it): libgssdp is bounded to the 1.6 series it was read in, and the daemon checks the signal at start and says when
+# televisions cannot be searched (row 888, continuation 3, finding 11).
+Depends: ${shlibs:Depends}, ${misc:Depends}, libgssdp-1.6-0 (>= 1.6.6), libgssdp-1.6-0 (<< 1.7~), kwin-wayland (>= 4:6.7.4-2+stereo3d66+lc1), avahi-daemon, sparky-stereo-problems (>= 0.2.4), systemsettings, qml6-module-org-kde-kcmutils, qml6-module-org-kde-kirigami, qml6-module-qtquick-controls, qml6-module-qtquick-layouts
+Description: Throw the desktop to televisions and Google Cast devices
+ Throw finds the televisions that play from the network (DLNA media renderers),
+ the Chromecasts, Google TVs and TVs with Google Cast built in, each as it names
+ itself, and throws the desktop to one of them: the device becomes one more
+ screen of Stereo KWin, at its own mode, with the 3D formats and eye swap of a
+ monitor in Display Settings, and the device plays that screen's picture as a
+ live stream in the best codec it takes that this computer encodes. A
+ television gets H.264 in an MPEG transport stream, in its own player, with the
+ 3D mark of the screen's format, so a 3D television switches to 3D by itself. The sound goes with it through an output named
  "Throw: <device>"; a speaker or a group gets the sound alone. A Throw page in System Settings lists
  the devices, shows what each says about itself and sets its volume; a command,
  sparky-stereo-throw, does the same from a terminal. Every failure is said and

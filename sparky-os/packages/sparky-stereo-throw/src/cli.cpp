@@ -49,6 +49,23 @@ int main(int argc, char **argv)
             return 1;
         }
         out << QJsonDocument::fromJson(reply.value().toUtf8()).toJson(QJsonDocument::Indented);
+        // why no television may appear: said under the list (row 888)
+        const QDBusReply<QString> searching = throwd.call(QStringLiteral("Searching"));
+        if (searching.isValid()) {
+            const QJsonObject tv = QJsonDocument::fromJson(searching.value().toUtf8()).object().value(QStringLiteral("televisions")).toObject();
+            if (!tv.value(QStringLiteral("error")).toString().isEmpty()) {
+                err << i18nc("@info televisions cannot be searched; %1 why", "This computer cannot search for televisions. %1",
+                             tv.value(QStringLiteral("error")).toString())
+                    << '\n';
+            } else if (!tv.value(QStringLiteral("networkUp")).toBool()) {
+                err << i18nc("@info no network interface is up", "No network is up, so no television can be found. They are searched for when a network comes up.")
+                    << '\n';
+            }
+            // continuation 3, settled 4: a full list is said
+            if (tv.value(QStringLiteral("moreThanListed")).toBool()) {
+                err << i18nc("@info the list of televisions is full", "More televisions were announced on the network than are listed here.") << '\n';
+            }
+        }
         return 0;
     }
     if (args.size() < 2) {
@@ -87,7 +104,7 @@ int main(int argc, char **argv)
         while (true) {
             app.exec();
             if (status == 3) {
-                err << "no Throw state within " << wait << " s\n";
+                err << i18nc("@info the command waited for a Throw to start; %1 a number of seconds", "no Throw state within %1 s", wait) << '\n';
                 return 3;
             }
             const QDBusReply<QString> devices = throwd.call(QStringLiteral("Devices"));
@@ -100,7 +117,9 @@ int main(int argc, char **argv)
                         return 0;
                     }
                     if (last == QLatin1String("failed") || last == QLatin1String("stopped")) {
-                        out << last << ": " << d.value(QStringLiteral("detail")).toString() << '\n';
+                        // a failure in the person's language, as the page says it; an ordinary end's own word (stopped) as it is
+                        const QString said = last == QLatin1String("failed") ? d.value(QStringLiteral("said")).toString() : QString();
+                        out << last << ": " << (said.isEmpty() ? d.value(QStringLiteral("detail")).toString() : said) << '\n';
                         return 1;
                     }
                 }

@@ -54,6 +54,10 @@ struct Plan {
     QString soundChoice; // the person's sound for the device ("" for the table's pick)
     Said error; // why this Throw cannot be made as chosen (empty when it can)
     Said limited; // why the device gets less than it can show (empty when it gets its best)
+    // a DLNA television (row 888): MPEG-TS, the DLNA HTTP answer, UPnP AV control
+    bool dlna = false;
+    QList<Said> notSaid; // what the television did not say, and what it gets for it (its page says each)
+    QStringList dlnaSounds; // the sounds the television lists that a Throw carries, best first
 };
 
 namespace Codecs
@@ -61,8 +65,8 @@ namespace Codecs
 CodecInfo info(const QString &codec);
 // the codecs KPipeWire can encode on this computer, found once
 QStringList encodable();
-// why this computer cannot encode it (English: the encoders' names)
-QString missing(const QString &codec);
+// why this computer cannot encode it: a sentence of the table, with no library's name
+Said missing(const QString &codec);
 // the plan for a device: its row, and the person's codec and mode for it ("" for the table's pick)
 Plan plan(const ModelRow &row, const QString &chosenCodec, const QString &chosenMode);
 // the same, with the codecs this computer encodes given (tests)

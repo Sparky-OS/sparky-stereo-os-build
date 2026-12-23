@@ -26,8 +26,8 @@ case $NAME in
 esac
 pre=${PRE:-true}
 started=$(date --iso-8601=seconds)
-docker run --name sci50f-build-$NAME --pull=never --ulimit core=1 --cpus ${CPUS:-4} --platform linux/amd64 \
-  --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --name sci50f-build-$NAME --pull=never --ulimit core=1 --cpus ${CPUS:-4} --platform linux/amd64 \
   "${SPARKY_PROV_ARGS[@]}" \
   -v /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro -v $S/keys:/run/keys:ro \
   -v /var/lib/sparky-lanes/sparky-repo-r1118a:/repo:ro -v $S/frozen/dmo:/dmo:ro -v $BT:/tree:ro -v $S/src/debian:/dsc:ro -v $S/rig:/rig:ro -v $S/src/jmol:/jmolsrc:ro -v /mnt/build/one-separation-outputs-750e/stage/stereo-declare:/sd:ro \
@@ -36,12 +36,13 @@ docker run --name sci50f-build-$NAME --pull=never --ulimit core=1 --cpus ${CPUS:
   -e HOME=/work/home -e TMPDIR=/work/tmp -e TREE=/tree/sparky-os -e SPARKY_LC_ARCHIVE_CONFIG=${ARCHIVE_CONFIG:-/rig/archive-snap.json} -e SPARKY_LC_SCRATCH=/work/gate \
   -e SPARKY_LC_SIBLINGS_FILE=/out/siblings.txt -e SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/out/siblings.txt \
   -e "DEB_BUILD_OPTIONS=${BUILD_OPTS:-parallel=4 nocheck}" \
-  "$IMAGE" bash -c "trap 'chown -R 1000:1000 /work /out /gate 2>/dev/null' EXIT; set -o pipefail; mkdir -p /work/home /work/pkg /work/tmp /work/gate && git config --global --add safe.directory '*' && $pre && \
-    $cmd > /out/recipe.log 2>&1; rc=\$?; echo recipe rc=\$rc >> /out/recipe.log; [ \$rc = 0 ] || exit \$rc; \
+  "$IMAGE" bash -c "trap 'chown -R 1000:1000 /work /out /gate 2>/dev/null' EXIT; set -o pipefail; mkdir -p /work/home /work/pkg /work/tmp /work/gate && git config --system --add safe.directory '*' && $pre && \
+    { getent passwd 1000 > /dev/null || useradd --uid 1000 --no-create-home builder; } && chown -R 1000:1000 /work /out /gate && \
+    bash /run/as-build-user.sh 1000 env $cmd > /out/recipe.log 2>&1; rc=\$?; echo recipe rc=\$rc >> /out/recipe.log; [ \$rc = 0 ] || exit \$rc; \
     cd /work/pkg && PYTHONPATH=/tree/sparky-os python3 -m lean.release check-debs /work/pkg/*+lc1_*.deb > /out/check-debs.log 2>&1; \
     rc=\$?; echo check-debs rc=\$rc >> /out/check-debs.log; exit \$rc" || true
 docker inspect -f '{{.Id}}' sci50f-build-$NAME >> $L/.container-ids
-echo "container exit $(docker inspect -f '{{.State.ExitCode}}' sci50f-build-$NAME), started $started, ended $(date --iso-8601=seconds)" | tee "$O/exit.txt"
+echo "container exit $(docker wait sci50f-build-$NAME), started $started, ended $(date --iso-8601=seconds)" | tee "$O/exit.txt"
 docker rm sci50f-build-$NAME >/dev/null
 coredumpctl list -q --since "$started" 2>/dev/null | tee "$O/coredumps.txt" || true
 tail -3 "$O/recipe.log"; tail -3 "$O/check-debs.log" 2>/dev/null || true

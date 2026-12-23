@@ -10,7 +10,7 @@ source_dir=$(cd "$3" && pwd)
 : "${SPARKY_MESA_BUILD_IMAGE:?image with the Mesa build dependencies}"
 test -z "$(ls -A "$work")"
 sparky_provenance_init "$SPARKY_MESA_BUILD_IMAGE"
-docker run --ulimit core=1 --rm --cpus 4 --platform linux/amd64 --network none --user "$(id -u):$(id -g)" \
+docker run --pull=never --ulimit core=1 --rm --cpus 4 --platform linux/amd64 --network none --user "$(id -u):$(id -g)" \
     -v "$work:/job" -v "$source_dir:/src:ro" -v "$previous:/prev:ro" \
     -v "$recipe/../..:/toolkit:ro" -v "$recipe:/tools:ro" \
     "$SPARKY_MESA_BUILD_IMAGE" bash /tools/prepare-source.sh /src /job/prepared

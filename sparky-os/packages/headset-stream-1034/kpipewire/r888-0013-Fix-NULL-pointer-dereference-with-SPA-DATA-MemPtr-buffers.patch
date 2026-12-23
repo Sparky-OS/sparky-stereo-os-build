@@ -1,0 +1,61 @@
+Description: Fix NULL pointer dereference with SPA_DATA_MemPtr buffers
+ PipeWireSourceStream::handleFrame() wraps SPA_DATA_MemPtr buffers in a
+ PipeWireFrameData without a cleanup function, but both the
+ PipeWireFrameData constructor and PWHelpers::SpaBufferToQImage()
+ unconditionally call ref() on it.
+ .
+ PipeWire's buffer allocator picks MemPtr whenever both sides allow it,
+ and PipeWireSourceStream does, so any producer that leaves the buffer
+ type to PipeWire triggers this on its first frame; it was reproduced
+ with pipewire's video-src example. There are no known user reports: KWin
+ always requests MemFd or DmaBuf, so the usual screencast consumers never
+ get MemPtr buffers.
+ .
+ Accept a null cleanup function, as PipeWireFrameCleanupFunction::unref()
+ already does.
+ .
+ Signed-off-by: George G <git.tricolor066@passinbox.com>
+Author: George G <git.tricolor066@passinbox.com>
+Origin: upstream, https://invent.kde.org/plasma/kpipewire/-/commit/0241fb3b2e48af3d4be4e1d71766673e7a4eeb8b
+Forwarded: not-needed
+Applied-Upstream: https://invent.kde.org/plasma/kpipewire/-/commit/0241fb3b2e48af3d4be4e1d71766673e7a4eeb8b
+Last-Update: 2026-11-25
+---
+ src/pipewiresourcestream.cpp | 5 ++++-
+ src/pwhelpers.cpp            | 4 +++-
+ 2 files changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/src/pipewiresourcestream.cpp b/src/pipewiresourcestream.cpp
+index 5c6cf3d..994fbfe 100644
+--- a/src/pipewiresourcestream.cpp
++++ b/src/pipewiresourcestream.cpp
+@@ -401,7 +401,10 @@ PipeWireFrameData::PipeWireFrameData(spa_video_format format, void *data, QSize
+     , stride(stride)
+     , cleanup(cleanup)
+ {
+-    cleanup->ref();
++    // There is nothing to clean up for SPA_DATA_MemPtr buffers.
++    if (cleanup) {
++        cleanup->ref();
++    }
+ }
+ 
+ PipeWireFrameData::~PipeWireFrameData()
+diff --git a/src/pwhelpers.cpp b/src/pwhelpers.cpp
+index a02896e..eed774c 100644
+--- a/src/pwhelpers.cpp
++++ b/src/pwhelpers.cpp
+@@ -34,7 +34,9 @@ QImage::Format SpaToQImageFormat(quint32 format)
+ 
+ QImage PWHelpers::SpaBufferToQImage(const uchar *data, int width, int height, qsizetype bytesPerLine, spa_video_format format, PipeWireFrameCleanupFunction *c)
+ {
+-    c->ref();
++    if (c) {
++        c->ref();
++    }
+     switch (format) {
+     case SPA_VIDEO_FORMAT_BGRx:
+     case SPA_VIDEO_FORMAT_BGRA:
+-- 
+2.53.0
+

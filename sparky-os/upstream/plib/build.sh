@@ -16,8 +16,8 @@ sparky_provenance_init "$IMAGE" "$HERE"
 mkdir -p "$WORK"
 EXTRA_MOUNT=()
 [ -z "${6:-}" ] || EXTRA_MOUNT=(--mount "type=bind,src=$(realpath "$6"),dst=/extra,readonly")
-docker run --rm --name "${SPARKY_CONTAINER_PREFIX:-os16}-$NAME-build" --platform linux/amd64 --cpus 4 --ulimit core=1 \
- --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --rm --name "${SPARKY_CONTAINER_PREFIX:-os16}-$NAME-build" --platform linux/amd64 --cpus 4 --ulimit core=1 \
  "${SPARKY_PROV_ARGS[@]}" -e NAME="$NAME" -e DSC="$(basename "$DSC")" -e OWNER="$(id -u):$(id -g)" \
  --mount "type=bind,src=$OS/..,dst=/recipe,readonly" --mount "type=bind,src=$WORK,dst=/work" \
  --mount "type=bind,src=$(dirname "$DSC"),dst=/published,readonly" --mount "type=bind,src=$POOL,dst=/repo,readonly" \
@@ -49,7 +49,7 @@ cd /work/build
 runuser -u builder -- dpkg-source -x /work/prepared/*+lc1.dsc source
 apt-get -y --no-install-recommends build-dep ./source
 cd source
-runuser -u builder -- env SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" SPARKY_LC_PREVIOUS_DIR="$SPARKY_LC_PREVIOUS_DIR" SPARKY_LC_SIBLINGS_FILE="$SPARKY_LC_SIBLINGS_FILE" dpkg-buildpackage -b -us -uc -j4
+bash /run/as-build-user.sh builder env SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" SPARKY_LC_PREVIOUS_DIR="$SPARKY_LC_PREVIOUS_DIR" SPARKY_LC_SIBLINGS_FILE="$SPARKY_LC_SIBLINGS_FILE" dpkg-buildpackage -b -us -uc -j4
 cd /work/build
 PYTHONPATH=/recipe/sparky-os python3 -m lean.release check-debs ./*.deb
 '

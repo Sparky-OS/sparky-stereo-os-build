@@ -20,7 +20,7 @@ uid=$(id -u); gid=$(id -g)
 note_id() { docker inspect -f '{{.Id}}' "$1" >>"$IDS"; }
 
 docker rm -f ${PREFIX}-guestroot >/dev/null 2>&1 || true
-docker run -d --name ${PREFIX}-guestroot --ulimit core=1 --cpus 4 --platform linux/amd64 \
+docker run --pull=never -d --name ${PREFIX}-guestroot --ulimit core=1 --cpus 4 --platform linux/amd64 \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HTTPS_ONLY_APT":/run/https-only-apt.sh:ro \
 	-v "$deb":/run/image.deb:ro -v "$problems":/run/problems.deb:ro "$BASE_IMAGE" sh -c '
 set -e
@@ -104,7 +104,7 @@ docker rm ${PREFIX}-guestroot >/dev/null
 
 # the ext4 image: extracted as root inside a throwaway container, the image file handed back to the lane's user
 docker rm -f ${PREFIX}-guestimg >/dev/null 2>&1 || true
-docker run -d --name ${PREFIX}-guestimg --ulimit core=1 --network none -v "$G":/g "$TOOLS_IMAGE" sh -c "
+docker run --pull=never -d --name ${PREFIX}-guestimg --ulimit core=1 --network none -v "$G":/g "$TOOLS_IMAGE" sh -c "
 set -e
 mkdir /r && tar -xf /g/root.tar -C /r
 rm -f /g/root.ext4

@@ -1,3 +1,7 @@
+0.1.33 (2026-12-22)
+  * Rows 793b and 1323: the eleven sentences that were English in nine languages since 0.1.30, 0.1.31 and 0.1.32 (tools_staged, maker_moved, maker_tag, checker_failed, maker_older, leftover_removed, release_checksum_failed, signature_unreadable, tools_extract_failed, tools_archive_missing, sums_line_failed) are in German, Spanish, French, Japanese, Korean, Polish, Brazilian Portuguese and both Chinese, as reviewed in row 793b.
+  * Nothing else changed. Depends, Recommends and Pre-Depends are those of 0.1.32. The fork's branch order1323 at its commit named by the build tree's submodule pointer.
+
 0.1.32 (2026-12-18)
   * Row 793, continuation 3 (the third review). minisign's status 2 (an error before any check: the downloaded signature or package could not be read) has its own sentence: minisign could not read what was downloaded, with its first line, the download may be damaged, nothing was installed, try again; "did not run as expected" is told only for the other statuses (a program or library that is missing, a crash).
   * The package's Version must equal the release's version or follow it with - or +: a tilde sorts before the release (Debian Policy 5.6.12), so release~rc1 is an older package and is refused.

@@ -34,8 +34,8 @@ siblings=(); [ -n "${SIBLINGS_DIR:-}" ] && siblings=(--mount "type=bind,src=$SIB
 # shellcheck source=../../repo/build-provenance.sh
 . "$HERE/../../repo/build-provenance.sh"
 sparky_provenance_init "$IMAGE" "$HERE"
-docker run --name "$NAME" --ulimit core=1 --cpus 4 --platform linux/amd64 --pull=never \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --name "$NAME" --ulimit core=1 --cpus 4 --platform linux/amd64 --pull=never \
 	"${SPARKY_PROV_ARGS[@]}" -e DEBIAN_SNAPSHOT="$DEBIAN_SNAPSHOT" -e DSC="$DSC" -e DSC_SHA256="$DSC_SHA256" -e VERSION="$VERSION" \
 	--mount "type=bind,src=$WORK,dst=/work" \
 	--mount "type=bind,src=$SRC,dst=/src,readonly" \

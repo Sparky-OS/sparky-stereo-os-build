@@ -9,6 +9,7 @@
 #include "devicetable.h"
 #include "discovery.h"
 #include "throwsession.h"
+#include "upnp.h"
 
 #include <QDBusContext>
 #include <QDBusMessage>
@@ -43,6 +44,8 @@ public Q_SLOTS:
     // JSON: the Throw's state, what the device reports (player state, buffering) and the bytes it fetched
     QString Status(const QString &id);
     QString SetSound(const QString &id, const QString &sound);
+    // JSON: whether devices can appear by themselves (Cast: DNS-SD; televisions: a network interface up)
+    QString Searching();
 
 Q_SIGNALS:
     void DevicesChanged();
@@ -51,13 +54,19 @@ Q_SIGNALS:
 private:
     QJsonObject describe(const Device &device) const;
     Plan planFor(const Device &device) const;
+    // the device's row: the table's, or for a television what its Sink lists
+    ModelRow rowFor(const Device &device) const;
+    // a device of either discovery (Cast by DNS-SD, DLNA televisions by SSDP), by its identity
+    std::optional<Device> findDevice(const QString &id) const;
     void finishInfo(const QString &id);
 
     Discovery m_discovery;
+    Renderers m_renderers;
     DeviceTable m_table;
     QHash<QString, QPointer<ThrowSession>> m_sessions;
     // the last state of each device's Throw, kept after its session ends so the reason of a failure stays readable
     QHash<QString, QPair<QString, QString>> m_lastState;
+    QHash<QString, QString> m_lastSaid; // the last sentence the person was told about a Throw to each device
     QNetworkAccessManager m_network;
     struct InfoRequest {
         QList<QDBusMessage> replies;

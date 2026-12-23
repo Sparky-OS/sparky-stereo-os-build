@@ -16,10 +16,11 @@ DSC=$(cd "$WORK/source" && ls ffmpeg-dmo_*+stereo3d18+lc1.dsc)
 [ ! -e "$WORK/ffmpeg-build/tree" ] || { echo "$WORK/ffmpeg-build/tree exists" >&2; exit 2; }
 mkdir -p "$WORK/ffmpeg-build"
 . "$HERE/../../repo/build-provenance.sh"
-sparky_provenance_init "$1" "$HERE/../../media/ffmpeg/stereo3d18"
-docker run --name "${SPARKY_CONTAINER_PREFIX:-ffmpeg}-ffmpeg18-package" --pull=never \
+image=$1
+sparky_provenance_init "$image" "$HERE/../../media/ffmpeg/stereo3d18"
+sparky_build_user_init
+sparky_build_serve docker run --name "${SPARKY_CONTAINER_PREFIX:-ffmpeg}-ffmpeg18-package" --pull=never \
     --platform linux/amd64 --cpus 4 --ulimit core=1 \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
     "${SPARKY_PROV_ARGS[@]}" -e DEB_BUILD_OPTIONS=parallel=4 -e FFMPEG_DSC="$DSC" \
     -e DEBFULLNAME='Daniel Ramos (Capitain Jack)' -e DEBEMAIL=Capitain_Jack@yahoo.com \
     -e SPARKY_LC_ARCHIVE_CONFIG=/recipe/archive-sources.json -e SPARKY_LC_SCRATCH=/work/link-ffmpeg \
@@ -28,11 +29,11 @@ docker run --name "${SPARKY_CONTAINER_PREFIX:-ffmpeg}-ffmpeg18-package" --pull=n
     --mount "type=bind,src=$HERE,dst=/recipe,readonly" \
     --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
     --mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
-    "$1" bash -c 'set -eu; sh /run/https-only-apt.sh; export DEBIAN_FRONTEND=noninteractive
+    "$image" bash -c 'set -eu; sh /run/https-only-apt.sh; export DEBIAN_FRONTEND=noninteractive
 id builder >/dev/null 2>&1 || useradd --uid 1000 --no-create-home builder
 apt-get -y --no-install-recommends install /work/x265-build/libx265-30219_*_amd64.deb /work/x265-build/libx265-dev_*_amd64.deb
 runuser -u builder -- dpkg-source -x "/work/source/$FFMPEG_DSC" /work/ffmpeg-build/tree
 apt-get -y --no-install-recommends build-dep /work/ffmpeg-build/tree
 cd /work/ffmpeg-build/tree
-runuser -u builder -- dpkg-buildpackage -b -us -uc -j4
+bash /run/as-build-user.sh builder dpkg-buildpackage -b -us -uc -j4
 python3 /recipe/check-built.py /work/ffmpeg-build/tree'

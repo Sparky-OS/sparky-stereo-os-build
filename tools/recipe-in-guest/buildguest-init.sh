@@ -5,6 +5,10 @@
 #   /src /prev /toolkit /tools /archive /repo /siblings   read-only shares, tags of the same names
 #   /entry /run/reproducible.py /run/https-only-apt.sh /run/host-ca.crt   copied from the "in" share
 #   the environment build.sh passes (-e), from in/env
+#   /run/as-build-user.sh   the guest's own: the recipes run their build and gate steps through it. In a container the launcher
+#     answers it with a second container (sparky-os/repo/as-build-user.sh, row 1358), because root there must not hold the
+#     open system paths of the build host. The guest has its own kernel: its /proc/sys is the guest's, root in it never sees the
+#     host's, so the step runs here with runuser, with the same environment and the same empty standard input.
 # /work is the guest's own disk (a build on a shared folder would be slow); at the end the job folder, without the two
 # unpacked trees (lc/source and the gate's scratch), goes to the "out" share, as build.sh's WORK would hold it.
 # The network is QEMU's user networking (apt and the gate's public archives); then the guest powers off.
@@ -37,6 +41,14 @@ done
 [ -d /guest-out ] && [ -f /guest-in/env ] || end shares
 cp /guest-in/entry /entry
 cp /guest-in/reproducible.py /guest-in/https-only-apt.sh /guest-in/host-ca.crt /run/
+cat >/run/as-build-user.sh <<'STEP'
+#!/bin/bash
+# as-build-user.sh USER COMMAND... in the build guest: no second container is needed (buildguest-init.sh says why)
+user=${1:?the build user} && shift
+[ $# -gt 0 ] || { echo "as-build-user: no command" >&2; exit 125; }
+[ "$(id -u "$user")" -gt 0 ] || { echo "as-build-user: $user is root or has no account" >&2; exit 125; }
+exec runuser -u "$user" -- "$@" </dev/null
+STEP
 # shellcheck disable=SC1091
 . /guest-in/env
 mkdir -p /work

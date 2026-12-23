@@ -136,14 +136,10 @@ diff --git a/poqm/zh_TW/marble_qt.po b/poqm/zh_TW/marble_qt.po
 diff --git a/po/de/marble.po b/po/de/marble.po
 --- a/po/de/marble.po
 +++ b/po/de/marble.po
-@@ -6645,3 +6645,11 @@
+@@ -6645,3 +6645,7 @@
  
  #~ msgid "Country border"
  #~ msgstr "Ländergrenze"
-+
-+msgctxt "@action:button"
-+msgid "Stereo 3D"
-+msgstr "Stereo-3D"
 +
 +msgctxt "Action for toggling the globe in stereo 3D"
 +msgid "Stereo &3D"
@@ -151,14 +147,10 @@ diff --git a/po/de/marble.po b/po/de/marble.po
 diff --git a/po/es/marble.po b/po/es/marble.po
 --- a/po/es/marble.po
 +++ b/po/es/marble.po
-@@ -1255,3 +1255,11 @@
+@@ -1255,3 +1255,7 @@
  #, kde-format
  msgid "Edit Toolbar"
  msgstr "Editar barra de herramientas"
-+
-+msgctxt "@action:button"
-+msgid "Stereo 3D"
-+msgstr "3D estereoscópico"
 +
 +msgctxt "Action for toggling the globe in stereo 3D"
 +msgid "Stereo &3D"
@@ -166,14 +158,10 @@ diff --git a/po/es/marble.po b/po/es/marble.po
 diff --git a/po/fr/marble.po b/po/fr/marble.po
 --- a/po/fr/marble.po
 +++ b/po/fr/marble.po
-@@ -5963,3 +5963,11 @@
+@@ -5963,3 +5963,7 @@
  
  #~ msgid "Draw"
  #~ msgstr "Dessiner"
-+
-+msgctxt "@action:button"
-+msgid "Stereo 3D"
-+msgstr "3D stéréoscopique"
 +
 +msgctxt "Action for toggling the globe in stereo 3D"
 +msgid "Stereo &3D"
@@ -181,14 +169,10 @@ diff --git a/po/fr/marble.po b/po/fr/marble.po
 diff --git a/po/ja/marble.po b/po/ja/marble.po
 --- a/po/ja/marble.po
 +++ b/po/ja/marble.po
-@@ -1269,3 +1269,11 @@
+@@ -1269,3 +1269,7 @@
  
  #~ msgid "marble_part"
  #~ msgstr "marble_part"
-+
-+msgctxt "@action:button"
-+msgid "Stereo 3D"
-+msgstr "ステレオ 3D"
 +
 +msgctxt "Action for toggling the globe in stereo 3D"
 +msgid "Stereo &3D"
@@ -196,14 +180,10 @@ diff --git a/po/ja/marble.po b/po/ja/marble.po
 diff --git a/po/ko/marble.po b/po/ko/marble.po
 --- a/po/ko/marble.po
 +++ b/po/ko/marble.po
-@@ -2136,3 +2136,11 @@
+@@ -2136,3 +2136,7 @@
  #~ msgctxt "Action for showing the File View"
  #~ msgid "&Show File View"
  #~ msgstr "타일 ID 보이기"
-+
-+msgctxt "@action:button"
-+msgid "Stereo 3D"
-+msgstr "스테레오 3D"
 +
 +msgctxt "Action for toggling the globe in stereo 3D"
 +msgid "Stereo &3D"
@@ -211,14 +191,10 @@ diff --git a/po/ko/marble.po b/po/ko/marble.po
 diff --git a/po/pl/marble.po b/po/pl/marble.po
 --- a/po/pl/marble.po
 +++ b/po/pl/marble.po
-@@ -5682,3 +5682,11 @@
+@@ -5682,3 +5682,7 @@
  
  #~ msgid "Panoramio Photos"
  #~ msgstr "Panoramy"
-+
-+msgctxt "@action:button"
-+msgid "Stereo 3D"
-+msgstr "Stereoskopowe 3D"
 +
 +msgctxt "Action for toggling the globe in stereo 3D"
 +msgid "Stereo &3D"
@@ -226,14 +202,10 @@ diff --git a/po/pl/marble.po b/po/pl/marble.po
 diff --git a/po/pt_BR/marble.po b/po/pt_BR/marble.po
 --- a/po/pt_BR/marble.po
 +++ b/po/pt_BR/marble.po
-@@ -5106,3 +5106,11 @@
+@@ -5106,3 +5106,7 @@
  
  #~ msgid "Navigate to your 'Home Location'"
  #~ msgstr "Navegar até sua 'Localização inicial'"
-+
-+msgctxt "@action:button"
-+msgid "Stereo 3D"
-+msgstr "3D estereoscópico"
 +
 +msgctxt "Action for toggling the globe in stereo 3D"
 +msgid "Stereo &3D"
@@ -241,14 +213,10 @@ diff --git a/po/pt_BR/marble.po b/po/pt_BR/marble.po
 diff --git a/po/zh_CN/marble.po b/po/zh_CN/marble.po
 --- a/po/zh_CN/marble.po
 +++ b/po/zh_CN/marble.po
-@@ -1227,3 +1227,11 @@
+@@ -1227,3 +1227,7 @@
  #, kde-format
  msgid "Edit Toolbar"
  msgstr "编辑工具栏"
-+
-+msgctxt "@action:button"
-+msgid "Stereo 3D"
-+msgstr "立体 3D"
 +
 +msgctxt "Action for toggling the globe in stereo 3D"
 +msgid "Stereo &3D"
@@ -256,14 +224,10 @@ diff --git a/po/zh_CN/marble.po b/po/zh_CN/marble.po
 diff --git a/po/zh_TW/marble.po b/po/zh_TW/marble.po
 --- a/po/zh_TW/marble.po
 +++ b/po/zh_TW/marble.po
-@@ -1242,3 +1242,11 @@
+@@ -1242,3 +1242,7 @@
  
  #~ msgid "marble_part"
  #~ msgstr "marble 部件"
-+
-+msgctxt "@action:button"
-+msgid "Stereo 3D"
-+msgstr "立體 3D"
 +
 +msgctxt "Action for toggling the globe in stereo 3D"
 +msgid "Stereo &3D"
@@ -271,7 +235,7 @@ diff --git a/po/zh_TW/marble.po b/po/zh_TW/marble.po
 diff --git a/po/de/marble-maps.po b/po/de/marble-maps.po
 --- a/po/de/marble-maps.po
 +++ b/po/de/marble-maps.po
-@@ -16608,3 +16608,11 @@
+@@ -16608,3 +16608,15 @@
  
  #~ msgid "Quick and Dirty"
  #~ msgstr "Schnell und schmutzig"
@@ -283,10 +247,14 @@ diff --git a/po/de/marble-maps.po b/po/de/marble-maps.po
 +msgctxt "@info:tooltip"
 +msgid "Show the globe in stereo 3D"
 +msgstr "Globus in Stereo-3D anzeigen"
++
++msgctxt "@action:button"
++msgid "Stereo 3D"
++msgstr "Stereo-3D"
 diff --git a/po/es/marble-maps.po b/po/es/marble-maps.po
 --- a/po/es/marble-maps.po
 +++ b/po/es/marble-maps.po
-@@ -315,3 +315,11 @@
+@@ -315,3 +315,15 @@
  msgctxt "@title:window"
  msgid "Themes"
  msgstr "Temas"
@@ -298,10 +266,14 @@ diff --git a/po/es/marble-maps.po b/po/es/marble-maps.po
 +msgctxt "@info:tooltip"
 +msgid "Show the globe in stereo 3D"
 +msgstr "Mostrar el globo en 3D estereoscópico"
++
++msgctxt "@action:button"
++msgid "Stereo 3D"
++msgstr "3D estereoscópico"
 diff --git a/po/fr/marble-maps.po b/po/fr/marble-maps.po
 --- a/po/fr/marble-maps.po
 +++ b/po/fr/marble-maps.po
-@@ -16251,3 +16251,11 @@
+@@ -16251,3 +16251,15 @@
  
  #~ msgid "Gpsd position provider plugin"
  #~ msgstr "Module fournissant la position par Gpsd"
@@ -313,10 +285,14 @@ diff --git a/po/fr/marble-maps.po b/po/fr/marble-maps.po
 +msgctxt "@info:tooltip"
 +msgid "Show the globe in stereo 3D"
 +msgstr "Afficher le globe en 3D stéréoscopique"
++
++msgctxt "@action:button"
++msgid "Stereo 3D"
++msgstr "3D stéréoscopique"
 diff --git a/po/ja/marble-maps.po b/po/ja/marble-maps.po
 --- a/po/ja/marble-maps.po
 +++ b/po/ja/marble-maps.po
-@@ -5960,3 +5960,11 @@
+@@ -5960,3 +5960,15 @@
  #~ msgctxt "SidePanel|"
  #~ msgid "About Marble Maps…"
  #~ msgstr "Marble"
@@ -328,10 +304,14 @@ diff --git a/po/ja/marble-maps.po b/po/ja/marble-maps.po
 +msgctxt "@info:tooltip"
 +msgid "Show the globe in stereo 3D"
 +msgstr "地球儀をステレオ 3D で表示"
++
++msgctxt "@action:button"
++msgid "Stereo 3D"
++msgstr "ステレオ 3D"
 diff --git a/po/ko/marble-maps.po b/po/ko/marble-maps.po
 --- a/po/ko/marble-maps.po
 +++ b/po/ko/marble-maps.po
-@@ -3707,3 +3707,11 @@
+@@ -3707,3 +3707,15 @@
  #~ msgctxt "Marble::MainWindow|"
  #~ msgid "Marble Virtual Globe"
  #~ msgstr "Marble 가상 지구본"
@@ -343,10 +323,14 @@ diff --git a/po/ko/marble-maps.po b/po/ko/marble-maps.po
 +msgctxt "@info:tooltip"
 +msgid "Show the globe in stereo 3D"
 +msgstr "지구본을 스테레오 3D로 표시"
++
++msgctxt "@action:button"
++msgid "Stereo 3D"
++msgstr "스테레오 3D"
 diff --git a/po/pl/marble-maps.po b/po/pl/marble-maps.po
 --- a/po/pl/marble-maps.po
 +++ b/po/pl/marble-maps.po
-@@ -16416,3 +16416,11 @@
+@@ -16416,3 +16416,15 @@
  
  #~ msgid "Coordinates: "
  #~ msgstr "Współrzędne: "
@@ -358,10 +342,14 @@ diff --git a/po/pl/marble-maps.po b/po/pl/marble-maps.po
 +msgctxt "@info:tooltip"
 +msgid "Show the globe in stereo 3D"
 +msgstr "Pokaż globus w stereoskopowym 3D"
++
++msgctxt "@action:button"
++msgid "Stereo 3D"
++msgstr "Stereoskopowe 3D"
 diff --git a/po/pt_BR/marble-maps.po b/po/pt_BR/marble-maps.po
 --- a/po/pt_BR/marble-maps.po
 +++ b/po/pt_BR/marble-maps.po
-@@ -14943,3 +14943,11 @@
+@@ -14943,3 +14943,15 @@
  #~ msgctxt "Wind: WindDirection"
  #~ msgid "Wind: %4\n"
  #~ msgstr "Vento: %4\n"
@@ -373,10 +361,14 @@ diff --git a/po/pt_BR/marble-maps.po b/po/pt_BR/marble-maps.po
 +msgctxt "@info:tooltip"
 +msgid "Show the globe in stereo 3D"
 +msgstr "Mostrar o globo em 3D estereoscópico"
++
++msgctxt "@action:button"
++msgid "Stereo 3D"
++msgstr "3D estereoscópico"
 diff --git a/po/zh_CN/marble-maps.po b/po/zh_CN/marble-maps.po
 --- a/po/zh_CN/marble-maps.po
 +++ b/po/zh_CN/marble-maps.po
-@@ -314,3 +314,11 @@
+@@ -314,3 +314,15 @@
  msgctxt "@title:window"
  msgid "Themes"
  msgstr "主题"
@@ -388,10 +380,14 @@ diff --git a/po/zh_CN/marble-maps.po b/po/zh_CN/marble-maps.po
 +msgctxt "@info:tooltip"
 +msgid "Show the globe in stereo 3D"
 +msgstr "以立体 3D 显示地球仪"
++
++msgctxt "@action:button"
++msgid "Stereo 3D"
++msgstr "立体 3D"
 diff --git a/po/zh_TW/marble-maps.po b/po/zh_TW/marble-maps.po
 --- a/po/zh_TW/marble-maps.po
 +++ b/po/zh_TW/marble-maps.po
-@@ -13240,3 +13240,11 @@
+@@ -13240,3 +13240,15 @@
  #~ msgctxt "QObject|"
  #~ msgid "File Parsing Error"
  #~ msgstr "檔案剖析器發生錯誤"
@@ -403,3 +399,7 @@ diff --git a/po/zh_TW/marble-maps.po b/po/zh_TW/marble-maps.po
 +msgctxt "@info:tooltip"
 +msgid "Show the globe in stereo 3D"
 +msgstr "以立體 3D 顯示地球儀"
++
++msgctxt "@action:button"
++msgid "Stereo 3D"
++msgstr "立體 3D"

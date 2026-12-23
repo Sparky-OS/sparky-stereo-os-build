@@ -8,7 +8,7 @@ MODE=${1:?staged, first or fixed} GUI=$(realpath "${2:?path of droidcam (the win
 IMAGE=${IMAGE:?an image with Xvfb, xdotool, ImageMagick, gcc, python3 and the libraries of the window program}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
-docker run --rm --network none --cpus 2 --ulimit core=1 ${CONTAINER_NAME:+--name "$CONTAINER_NAME"} \
+docker run --pull=never --rm --network none --cpus 2 --ulimit core=1 ${CONTAINER_NAME:+--name "$CONTAINER_NAME"} \
 	-v "$HERE":"$HERE":ro -v "$(dirname "$GUI")":"$(dirname "$GUI")":ro -v "$OUT":"$OUT" "$IMAGE" bash -c '
 mknod /dev/video0 c 1 3 && chmod 666 /dev/video0 && chown "$1:$2" "$6" &&
 exec setpriv --reuid="$1" --regid="$2" --clear-groups bash "$3/gui-cases.sh" "$4" "$5" "$6"' _ "$(id -u)" "$(id -g)" "$HERE" "$MODE" "$GUI" "$OUT"

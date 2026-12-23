@@ -132,7 +132,7 @@ if [ -d /sib ]; then
     apt-get -y --no-install-recommends install bubblewrap >/work/gate-setup.log 2>&1
     mkdir -p /work/link-scratch && chown -R builder:builder /work/link-scratch
     unset DISPLAY WAYLAND_DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS
-    PYTHONPATH=/toolkit python3 -m lean.release check-link --archive-config "$SPARKY_LC_ARCHIVE_CONFIG" --scratch "$SPARKY_LC_SCRATCH" \
+    PYTHONPATH=/toolkit bash /run/as-build-user.sh builder python3 -m lean.release check-link --archive-config "$SPARKY_LC_ARCHIVE_CONFIG" --scratch "$SPARKY_LC_SCRATCH" \
         --siblings-file /sib/siblings.txt --previous-dir /in --smoke /work/browser-smoke.tsv /work/build/sparky-stereo-browser_*+lc1_amd64.deb 2>&1 | tee /work/link-gate.log
 fi
 # Hold volatile objects until the installed-browser proof can use the package.

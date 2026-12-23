@@ -1,0 +1,442 @@
+Description: Report secure setup and channel failures and a shared screen closure once
+Author: Daniel Campos Ramos
+Origin: vendor
+Bug-Upstream: Searched KRdp session, screencast and stream history, issues
+ and merge requests and FreeRDP peer and transport history and issues.
+ KRdp !192 and !42 cover other closes. Paired panel leases are downstream.
+Forwarded: no
+Assisted-by: gpt-6.3-astra via Codex
+Last-Update: 2026-12-19
+
+--- a/src/AbstractSession.cpp
++++ b/src/AbstractSession.cpp
+@@ -14,6 +14,7 @@
+     std::optional<int> activeStream;
+     std::optional<VirtualMonitor> virtualMonitor;
+     QString errorMessage;
++    bool streamClosed = false;
+     bool started = false;
+     QSize size;
+     QSize logicalSize;
+@@ -69,6 +70,17 @@
+ QString AbstractSession::errorMessage() const
+ {
+     return d->errorMessage;
++}
++
++bool AbstractSession::streamClosed() const
++{
++    return d->streamClosed;
++}
++
++void AbstractSession::reportStreamClosed()
++{
++    d->streamClosed = true;
++    Q_EMIT error();
+ }
+
+ void AbstractSession::reportError(const QString &message)
+--- a/src/AbstractSession.h
++++ b/src/AbstractSession.h
+@@ -45,6 +45,7 @@
+     void setVirtualMonitor(const VirtualMonitor &vm);
+     std::optional<PanelDescriptor> panelDescriptor() const;
+     QString errorMessage() const;
++    bool streamClosed() const;
+     quint32 nodeId() const;
+     int takePipeWireFd();
+
+@@ -81,6 +82,7 @@
+     std::optional<int> activeStream() const;
+
+     void reportError(const QString &message);
++    void reportStreamClosed();
+     void setStarted(bool started);
+     void setLogicalSize(QSize size);
+     void setNodeId(quint32 nodeId);
+--- a/src/PlasmaScreencastV1Session.cpp
++++ b/src/PlasmaScreencastV1Session.cpp
+@@ -190,6 +190,9 @@
+         Q_EMIT error();
+         return;
+     }
++    if (panelDescriptor()) {
++        connect(d->request, &ScreencastingStream::closed, this, [this] { reportStreamClosed(); });
++    }
+     connect(d->request, &ScreencastingStream::failed, this, [this](const QString &message) {
+         reportError(message);
+     });
+--- a/src/RdpConnection.cpp
++++ b/src/RdpConnection.cpp
+@@ -246,6 +246,7 @@
+
+     State state = State::Initial;
+     std::atomic_bool closing = false;
++    std::atomic_bool failureReported = false;
+
+     qintptr socketHandle;
+
+@@ -283,7 +284,7 @@
+     d->videoStream->setHeadsetChannel(d->headsetChannel.get());
+     connect(d->videoStream.get(), &VideoStream::closed, this, [this]() {
+         if (!d->closing && (d->state == State::Running || d->state == State::Streaming)) {
+-            Q_EMIT unexpectedVideoClose();
++            reportFailure(QStringLiteral("video"), QStringLiteral("The video stream closed."));
+             qCDebug(KRDP) << "Video stream closed, closing session";
+             d->peer->Close(d->peer);
+         }
+@@ -333,6 +334,20 @@
+     Q_EMIT stateChanged(newState);
+ }
+
++void RdpConnection::reportFailure(const QString &code, const QString &message)
++{
++    // A codec error can also make the channel check fail in the RDP thread.
++    if (!d->closing && !d->failureReported.exchange(true)) {
++        Q_EMIT panelError(code, message);
++    }
++}
++
++void RdpConnection::failVideo(const QString &code, const QString &message)
++{
++    reportFailure(code, message);
++    close(CloseReason::VideoInitFailed);
++}
++
+ void RdpConnection::close(RdpConnection::CloseReason reason)
+ {
+     d->closing = true;
+@@ -538,6 +553,9 @@
+         auto handleCount = d->peer->GetEventHandles(d->peer, events.data() + 2, 30);
+         if (handleCount <= 0) {
+             qCDebug(KRDP) << "Unable to get transport event handles";
++            if (d->peer->connected) {
++                reportFailure(QStringLiteral("transport"), QStringLiteral("The computer could not obtain the remote desktop transport events."));
++            }
+             break;
+         }
+         // Wait for something to happen on the connection.
+@@ -553,6 +571,7 @@
+             if (d->videoStream->initialize()) {
+                 d->videoStream->setEnabled(true);
+             } else {
++                reportFailure(QStringLiteral("gfx"), QStringLiteral("The computer could not start headset graphics."));
+                 break;
+             }
+         }
+@@ -564,17 +583,22 @@
+         if (d->peer->connected && d->state == State::Activated && drdynvcJoined && drdynvcState == DRDYNVC_STATE_NONE) {
+             if (WTSVirtualChannelManagerOpen(context->virtualChannelManager) != TRUE) {
+                 qCDebug(KRDP) << "Unable to open Virtual Channel Manager for drdynvc";
++                reportFailure(QStringLiteral("open"), QStringLiteral("The computer could not open the remote desktop channels."));
+                 break;
+             }
+         }
+
+         if (WTSVirtualChannelManagerCheckFileDescriptorEx(context->virtualChannelManager, FALSE) != TRUE) {
+             qCDebug(KRDP) << "Unable to check Virtual Channel Manager file descriptor, closing connection";
++            if (d->peer->connected) {
++                reportFailure(QStringLiteral("check"), QStringLiteral("The computer could not process the remote desktop channels."));
++            }
+             break;
+         }
+
+         if (d->peer->connected && d->state == State::Activated && cliprdrJoined) {
+             if (!d->clipboard->initialize()) {
++                reportFailure(QStringLiteral("clipboard"), QStringLiteral("The computer could not start the clipboard channel."));
+                 break;
+             }
+         }
+--- a/src/RdpConnection.h
++++ b/src/RdpConnection.h
+@@ -75,7 +75,8 @@
+      */
+     State state() const;
+     Q_SIGNAL void stateChanged(State newState);
+-    Q_SIGNAL void unexpectedVideoClose();
++    Q_SIGNAL void panelError(const QString &code, const QString &message);
++    void failVideo(const QString &code, const QString &message);
+
+     /**
+      * Close the connection
+@@ -135,6 +136,7 @@
+     bool onActivate();
+     bool onPostConnect();
+     bool onClose();
++    void reportFailure(const QString &code, const QString &message);
+     bool onSuppressOutput(uint8_t allow);
+
+     class Private;
+--- a/src/VideoStream.cpp
++++ b/src/VideoStream.cpp
+@@ -460,7 +460,7 @@
+     }
+
+     if (d->packing != PipeWireBaseEncodedStream::StereoPacking::SideBySide && mode != EncodingMode::H264 && mode != EncodingMode::HEVC) {
+-        d->session->close(RdpConnection::CloseReason::VideoInitFailed);
++        d->session->failVideo(QStringLiteral("packing"), QStringLiteral("The computer could not set the headset picture format."));
+         return;
+     }
+     if (mode == EncodingMode::H264 || mode == EncodingMode::HEVC) {
+@@ -473,7 +473,7 @@
+             return;
+         }
+         if (!d->encodedStream->setStereoPacking(d->packing)) {
+-            d->session->close(RdpConnection::CloseReason::VideoInitFailed);
++            d->session->failVideo(QStringLiteral("packing"), QStringLiteral("The computer could not set the headset picture format."));
+             return;
+         }
+         d->encodedStream->setQuality(d->quality);
+@@ -589,7 +589,7 @@
+         if (d->nodeId != 0 && d->pipeWireFd) {
+             if (!d->sourceStream->createStream(d->nodeId, d->pipeWireFd)) {
+                 qCWarning(KRDP) << "Could not create PipeWire source stream" << d->sourceStream->error();
+-                d->session->close(RdpConnection::CloseReason::VideoInitFailed);
++                d->session->failVideo(QStringLiteral("source"), QStringLiteral("The computer could not open the PipeWire video source."));
+                 return;
+             }
+             d->size = d->sourceStream->size();
+@@ -882,7 +882,7 @@
+         : panel.linkFormat == PanelDescriptor::LinkFormat::HalfSideBySide720 ? PipeWireBaseEncodedStream::StereoPacking::HalfSideBySide
+         : PipeWireBaseEncodedStream::StereoPacking::SideBySide;
+     if (d->encodedStream && !d->encodedStream->setStereoPacking(d->packing)) {
+-        d->session->close(RdpConnection::CloseReason::VideoInitFailed);
++        d->session->failVideo(QStringLiteral("packing"), QStringLiteral("The computer could not set the headset picture format."));
+         return;
+     }
+     d->panelRefreshMilliHz = panel.refreshMilliHz;
+@@ -1021,7 +1021,7 @@
+     if (d->sourceStream) {
+         if (!d->sourceStream->createStream(nodeId, d->pipeWireFd)) {
+             qCWarning(KRDP) << "Could not create PipeWire source stream" << d->sourceStream->error();
+-            d->session->close(RdpConnection::CloseReason::VideoInitFailed);
++            d->session->failVideo(QStringLiteral("source"), QStringLiteral("The computer could not open the PipeWire video source."));
+             return;
+         }
+         d->setSize(this, d->sourceStream->size());
+@@ -1109,7 +1109,7 @@
+         negotiatedMode = EncodingMode::H264;
+     } else if (!supportsProgresive) {
+         qCWarning(KRDP) << "Client advertised no usable graphics capability sets";
+-        d->session->close(RdpConnection::CloseReason::VideoInitFailed);
++        d->session->failVideo(QStringLiteral("caps"), QStringLiteral("The headset offered no graphics format the computer could use."));
+         return CHANNEL_RC_INITIALIZATION_ERROR;
+     }
+
+@@ -1233,7 +1233,7 @@
+                             {QStringLiteral("keep"), QStringLiteral("--person"), QStringLiteral("--quiet"), QStringLiteral("--details"), details,
+                              QStringLiteral("krdp"), QStringLiteral("picture-stopped"), again ? QStringLiteral("LOCAL5") : QStringLiteral("LOCAL4"), when});
+     if (again) {
+-        d->session->close(RdpConnection::CloseReason::VideoInitFailed);
++        d->session->failVideo(QStringLiteral("encoder"), QStringLiteral("The video encoder stopped twice within 30 seconds."));
+         return;
+     }
+     d->pictureRestarted.start();
+--- a/server/PanelSessionService.cpp
++++ b/server/PanelSessionService.cpp
+@@ -159,7 +159,7 @@
+                     const QString path = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/stereodroidvr/pose");
+                     auto consumer = std::make_shared<HeadsetPoseConsumer>(path.toStdString());
+                     if (!connection->configureStereoTracking(grant, {}, consumer)) {
+-                        controller->reportPanelFailure("tracking", QStringLiteral("The computer could not set up headset tracking. Reconnect the headset."));
++                        controller->reportPanelFailure("tracking", QStringLiteral("The computer could not set up headset tracking."));
+                         connection->close(KRdp::RdpConnection::CloseReason::None);
+                     }
+                 });
+--- a/server/SessionController.cpp
++++ b/server/SessionController.cpp
+@@ -136,21 +136,29 @@
+     m_quality = quality;
+ }
+
++// Preserve valid Unicode scalars, never untrusted bidi controls or half a pair.
++static QString panelText(const QString &input, qsizetype limit = -1)
++{
++    QString result;
++    for (char32_t scalar : input.toUcs4()) {
++        const auto type = QChar::category(scalar);
++        if (type == QChar::Other_Control || type == QChar::Other_Format) {
++            continue;
++        }
++        if (limit == 0) break;
++        if (limit > 0) --limit;
++        result.append(QChar::fromUcs4(scalar));
++    }
++    return result;
++}
++
+ void SessionController::reportPanelFailure(const char *code, const QString &message, const QString &detail)
+ {
+     if (!m_virtualMonitor || !m_virtualMonitor->panel) {
+         return;
+     }
+-    Q_EMIT panelFailed(QString::fromLatin1(code), detail.left(512));
+-    // The device supplies its own name. Keep one readable record even for
+-    // embedded control characters, including NUL before the reason.
+-    QString line = m_virtualMonitor->panel->name + u": "_s + message;
+-    for (QChar &ch : line) {
+-        if (ch.category() == QChar::Other_Control) {
+-            ch = u' ';
+-        }
+-    }
+-    line = line.simplified();
++    Q_EMIT panelFailed(QString::fromLatin1(code), panelText(detail, 512));
++    const auto line = QString(panelText(m_virtualMonitor->panel->name) + u": "_s + panelText(message)).simplified();
+ #ifdef HAVE_SYSTEMD
+     // D-Bus starts the panel service. Its stderr need not have a journal priority.
+     if (QFile::exists(u"/run/systemd/journal/socket"_s)
+@@ -165,8 +173,8 @@
+
+ void SessionController::onNewConnection(KRdp::RdpConnection *newConnection)
+ {
+-    connect(newConnection, &KRdp::RdpConnection::unexpectedVideoClose, this, [this] {
+-        reportPanelFailure("video", u"The video stream closed unexpectedly. Reconnect the headset."_s);
++    connect(newConnection, &KRdp::RdpConnection::panelError, this, [this](const QString &code, const QString &message) {
++        reportPanelFailure(qPrintable(code), message);
+     });
+     connect(newConnection, &KRdp::RdpConnection::stateChanged, this, [this, newConnection](KRdp::RdpConnection::State state) {
+         // RDP authentication has completed by the time the connection is activated.
+@@ -189,6 +197,22 @@
+             session = makeSession();
+             if (isPanel) {
+                 m_panelSession = session;
++                // One capture can serve several connections. Report the error once
++                // at the source, then let each wrapper close its own connection.
++                connect(session.get(), &KRdp::AbstractSession::error, this, [this, capture = session.get()] {
++                    const QString detail = panelText(capture->errorMessage());
++                    if (capture->streamClosed()) {
++                        reportPanelFailure("video", u"The video stream closed."_s);
++                    } else if (detail.trimmed().isEmpty()) {
++                        reportPanelFailure("session", u"The computer could not start screen capture for the headset. The computer's journal names the cause."_s);
++                    } else {
++                        QString message = u"The computer (KWin) reported: "_s + detail;
++                        if (detail == u"Virtual panel configuration could not be applied") {
++                            message += u". Changing settings on the phone will not fix this."_s;
++                        }
++                        reportPanelFailure("screencast", message, detail);
++                    }
++                });
+             }
+         }
+         auto wrapper = std::make_unique<SessionWrapper>(newConnection, std::move(session), m_sni);
+@@ -211,14 +235,7 @@
+                              m_wrappers.end());
+         });
+
+-        connect(wrapper.get(), &SessionWrapper::sessionError, newConnection, [this, newConnection, session = wrapper->session.get()] {
+-            const QString detail = session->errorMessage().simplified();
+-            if (detail.isEmpty()) {
+-                reportPanelFailure("session", u"The computer could not start screen capture. Reconnect the headset."_s);
+-            } else {
+-                const QString end = detail.endsWith(u'.') ? QString() : u"."_s;
+-                reportPanelFailure("screencast", u"KWin reported a screen capture error. %1 Changing settings on the phone will not fix this."_s.arg(detail + end), detail);
+-            }
++        connect(wrapper.get(), &SessionWrapper::sessionError, newConnection, [newConnection] {
+             newConnection->close(KRdp::RdpConnection::CloseReason::None);
+         });
+
+--- a/discovery/CMakeLists.txt
++++ b/discovery/CMakeLists.txt
+@@ -4,6 +4,10 @@
+ include(ECMInstallIcons)
+ add_executable(krdp-panel-discovery main.cpp PanelDiscovery.cpp PanelDiscovery.h PairingTrust.cpp PairingTrust.h InterfaceMonitor.cpp InterfaceMonitor.h)
+ target_link_libraries(krdp-panel-discovery PRIVATE KRdp Qt6::Gui Qt6::Network Qt6::DBus KF6::Notifications KF6::I18n KF6::CoreAddons UPNP::Shared)
++if (Systemd_FOUND)
++    target_link_libraries(krdp-panel-discovery PRIVATE Systemd::systemd)
++    target_compile_definitions(krdp-panel-discovery PRIVATE HAVE_SYSTEMD)
++endif()
+ install(TARGETS krdp-panel-discovery DESTINATION ${KDE_INSTALL_BINDIR})
+ install(FILES krdp-panel-discovery.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR})
+ install(FILES org.kde.krdp-panel-discovery.desktop DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
+--- a/discovery/PanelDiscovery.cpp
++++ b/discovery/PanelDiscovery.cpp
+@@ -14,7 +14,11 @@
+ #include <QNetworkReply>
+ #include <QProcess>
+ #include <QRegularExpression>
++#include <QFile>
+ #include <QTime>
++#ifdef HAVE_SYSTEMD
++#include <systemd/sd-journal.h>
++#endif
+ #include <QXmlStreamReader>
+ #include <UpnpDiscovery.h>
+
+@@ -44,8 +48,8 @@
+     }
+     const auto sockets = m_peers.keys();
+     for (auto socket : sockets) {
++        socket->disconnect(this);
+         release(socket);
+-        socket->disconnect(this);
+         socket->abort();
+     }
+ }
+@@ -109,13 +113,30 @@
+     });
+ }
+
++void PanelDiscovery::warnOnce(const QString &identity, const QString &message)
++{
++    if (m_refused.contains(identity)) return;
++    m_refused.insert(identity);
++    const auto name = PairingTrust::deviceName(identity);
++    QString line = name.isEmpty() ? message : name + QStringLiteral(": ") + message;
++    line.remove(QRegularExpression(QStringLiteral("[\\p{Cc}\\p{Cf}]")));
++    line = line.simplified();
++#ifdef HAVE_SYSTEMD
++    if (QFile::exists(QStringLiteral("/run/systemd/journal/socket"))
++        && sd_journal_send("PRIORITY=%i", LOG_WARNING, "MESSAGE=%s", qPrintable(line), "KRDP_PANEL_FAILURE=pairing", nullptr) >= 0) {
++        return;
++    }
++#endif
++    qWarning().noquote() << line;
++}
++
+ void PanelDiscovery::connectPanel(const QString &address, quint16 port, const QString &identity)
+ {
+     const auto paired = PairingTrust::pairedCertificate(identity);
+     QSslCertificate certificate;
+     QSslKey key;
+     if (paired.isNull() || !PairingTrust::localIdentity(certificate, key)) {
+-        qWarning().noquote() << i18n("Pair this headset with this computer in KDE Connect before connecting.");
++        warnOnce(identity, i18n("Pair this headset with this computer in KDE Connect before connecting."));
+         return;
+     }
+     auto socket = new QSslSocket(this);
+@@ -143,7 +164,15 @@
+         peer->heartbeat.start(5000);
+     });
+     connect(socket, &QIODevice::readyRead, this, [this, socket] { receive(socket); });
+-    connect(socket, &QSslSocket::disconnected, this, [this, socket] { release(socket); socket->deleteLater(); });
++    // A TLS alert can arrive before encrypted() or as an immediate EOF.
++    // It does not disclose whether the remote trust store contains our key.
++    connect(socket, &QSslSocket::disconnected, this, [this, socket, peer] {
++        if (!peer->announced) {
++            warnOnce(peer->identity, i18n("The secure headset connection ended before setup. Check pairing in KDE Connect."));
++        }
++        release(socket);
++        socket->deleteLater();
++    });
+     connect(socket, &QSslSocket::errorOccurred, this, [this, socket] {
+         if (socket->state() == QAbstractSocket::UnconnectedState) { release(socket); socket->deleteLater(); }
+     });
+@@ -189,6 +218,7 @@
+         if (!socket->isEncrypted() || !panel || panel->identity != peer->identity) { socket->abort(); return; }
+         peer->panel = message.value(QStringLiteral("panel")).toObject();
+         peer->panelFailures = message.value(QStringLiteral("panelFailures")).toBool();
++        m_refused.remove(peer->identity);
+         peer->announced = true;
+         approve(socket);
+     }
+--- a/discovery/PanelDiscovery.h
++++ b/discovery/PanelDiscovery.h
+@@ -45,6 +45,8 @@
+     UpnpClient_Handle m_client = -1;
+     QNetworkAccessManager m_http;
+     QSet<QUrl> m_pendingDescriptions;
++    QSet<QString> m_refused;
++    void warnOnce(const QString &identity, const QString &message);
+     QHash<QSslSocket *, std::shared_ptr<Peer>> m_peers;
+     QTimer m_search;
+ };

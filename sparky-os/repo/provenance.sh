@@ -170,7 +170,15 @@ else:
            'The packaging files this edition added are Copyright 2026 %s and %s, under the GNU General Public License\n'
            'version 2 or later (see /usr/share/common-licenses/GPL-2); the file above keeps the credit for the rest.'
            % (env['PAWEL'], env['PAWEL'], env['NAME']))
-t += out + '\n'
+if head:
+    # right after the last Files paragraph: it stays the last match for its files ("last match wins"), and the stand-alone
+    # License paragraphs follow every Files paragraph (lintian, missing-license-paragraph-in-dep5-copyright: "Stand-alone
+    # License paragraphs must appear *after* all Files paragraphs"; Bug#959067); with no Files paragraph, after the header
+    parts = re.split(r'(\n{2,})', t.rstrip('\n'))
+    at = max([i for i in range(0, len(parts), 2) if re.search(r'^Files:', parts[i], re.M)] or [0])
+    t = ''.join(parts[:at + 1]) + '\n\n' + out + ''.join(parts[at + 1:]) + '\n'
+else:
+    t += out + '\n'
 open(f, 'w', encoding='utf-8', errors='surrogateescape').write(t)
 PY
 	done

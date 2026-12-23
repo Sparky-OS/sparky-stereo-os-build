@@ -1,3 +1,67 @@
+plasma-stereo-vr-home (0.2.3) unstable; urgency=medium
+
+  * When a stop of head tracking is told is decided in the home, and what
+    is told is shown (queue row 1308): after StopAfterMs, 1000 ms, without
+    a usable pose the record "pose-stopped" is kept with the engine's
+    "notify": false, listed on the Problems page and not shown; when the
+    stop has lasted ToldAfterMs more, 500 ms, and the phone session's
+    message is free (no stop of the session told yet, or 60 s of tracking
+    since the poses' last return), it is kept again in place without it,
+    and that write is when it counts as told. A record kept to be shown
+    stands at least ShownForMs, 5000 ms, after that write, also when poses
+    return sooner, so the notifier (which shows a record 300 ms after the
+    store changes and closes its message when it clears) keeps it on the
+    screen that long; the journal says when poses returned and until when
+    the record stays. 0.2.2 counted a record as told when it had stood
+    500 ms, while the notifier showed any record that stood 300 ms: a
+    1.5 s stop was shown and never counted (five notifications for three
+    drops). The figures are the main session's, not measured.
+  * README: when a stop is told, as built.
+  * tests/: six schedules with stops of 1.3 s, 1.6 s, 2.0 s and 10 s.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 20 Dec 2026 04:49:21 +0000
+
+plasma-stereo-vr-home (0.2.2) unstable; urgency=medium
+
+  * The record "pose-stopped" counts as told only when it stood
+    ToldAfterMs, 500 ms (queue row 1308): a record cleared sooner may never
+    have reached the person (the notifier reads the records 300 ms after
+    the store changes), so it does not use up the phone session's one
+    message, and the next stop is told as a first one; the journal says so.
+    0.2.1 counted a record that stood 73 ms as told and kept the next real
+    stop without a notification. The 1000 ms and the 60 s are unchanged.
+  * A refusal that says a time is above a limit gives as many decimals as
+    it takes to be above it (PoseRule::msAbove): a pose uncertain by
+    50.000001 ms was refused as "uncertain by 50 ms" beside the rule "at
+    most 50 ms"; the same for "ms ahead" and "ms old".
+  * tests/: the schedule stood-400 (a record that stands about 400 ms, then
+    a real stop) and the refusal's figures.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 20 Dec 2026 03:37:51 +0000
+
+plasma-stereo-vr-home (0.2.1) unstable; urgency=medium
+
+  * A head pose whose capture time is a moment ahead of the computer's
+    clock, by no more than its uncertainty, is taken as new (queue row
+    1301): 0.2.0 compared unsigned times by subtraction and refused it as
+    "a pose 1.84467e+13 ms old" (about 2^64 ns), so the head held and the record
+    "pose-stopped" was kept while KRdp tracked. The rule of the pose socket
+    is now one function, PoseRule::judge() in plugin/poserule.h, with its
+    cases checked at compile time: 50 ms of uncertainty at most, not after
+    now plus the uncertainty, 100 ms old at most.
+  * The record "pose-stopped" is notified the first time in a phone session
+    and again only after 60 s of steady tracking (queue row 1308); kept
+    again sooner, it is listed on the Problems page without a notification
+    (data.notify false) and the journal says so. The 60 s and the 1000 ms
+    after which a stopped pose is kept are named constants.
+  * Built against KWin 4:6.7.4-2+stereo3d82+lc1, the KWin the edition
+    installs (0.2.0: +stereo3d71): kwin-82.sha256 replaces kwin-71.sha256,
+    and the minimums of kwin-dev, kwin-common and libkwin6 are +stereo3d82.
+  * tests/: the head pose's time rule and the message rows, built apart
+    from the package against a built plugin.
+
+ -- Daniel Ramos (Capitain Jack) <Capitain_Jack@yahoo.com>  Sun, 20 Dec 2026 01:43:19 +0000
+
 plasma-stereo-vr-home (0.2.0) unstable; urgency=medium
 
   * First package (queue row 1092): the KWin effect "Plasma Stereo VR Home"

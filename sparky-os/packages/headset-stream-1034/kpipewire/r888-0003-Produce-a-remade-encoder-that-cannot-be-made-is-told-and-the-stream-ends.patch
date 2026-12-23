@@ -1,0 +1,94 @@
+Description: Produce: a remade encoder that cannot be made is told, and the stream ends
+ When the card's conversion settles and makeEncoder() returns nothing,
+ remakeEncoder() logged one line and returned, leaving a null encoder: the
+ consumer was told nothing and waited for pictures that never came, and a
+ stop afterwards called finish() on the null encoder.
+ .
+ It now ends as restartEncoder() and recoverFilter() do (the error kept,
+ the stream destroyed), and also says it once through encodingError, so a
+ consumer such as KRdp or the Throw hears it. destroy() is queued: the
+ remake runs inside a PipeWire callback, as deactivate() notes. The two
+ finish() calls of the stopping path check the encoder first, and a
+ parameter change that comes before the queued destroy() runs no longer
+ takes the null encoder for a first negotiation and sets the stream up again.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-19
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/pipewireproduce.cpp | 21 +++++++++++++++++++--
+ src/pipewireproduce_p.h |  2 ++
+ 2 files changed, 21 insertions(+), 2 deletions(-)
+
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index 751d0a5..6180b5f 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -225,6 +225,10 @@ bool PipeWireProduce::recordsSideBySide() const
+ void PipeWireProduce::handleStreamParametersChanged()
+ {
+     if (!m_encoder) {
++        if (m_remakeFailed) {
++            // the remake failed and destroy() is queued: a parameter change before it runs is not a first negotiation
++            return;
++        }
+         // First parameter negotiation: perform the full stream setup.
+         setupStream();
+         return;
+@@ -336,7 +340,16 @@ void PipeWireProduce::remakeEncoder()
+     m_encoder.reset();
+     m_encoder = makeEncoder();
+     if (!m_encoder) {
++        // Told and ended as restartEncoder() and recoverFilter() end: the error kept, said to the consumer once, and the
++        // stream destroyed, so nothing waits for pictures from a null encoder (row 888, continuation 3). The remake runs
++        // inside a PipeWire callback (processFrame), so destroy() is queued, as deactivate() queues it.
+         qCWarning(PIPEWIRERECORD_LOGGING) << "Failed to remake the encoder once the card's conversion was settled";
++        m_error = QStringLiteral("Could not remake the video encoder");
++        m_remakeFailed = true;
++        if (!m_encodingErrorEmitted.exchange(true)) {
++            Q_EMIT encodingError(m_error);
++        }
++        QMetaObject::invokeMethod(this, &PipeWireProduce::destroy, Qt::QueuedConnection);
+         return;
+     }
+     startThreads();
+@@ -1094,7 +1107,9 @@ void PipeWireProduce::stateChanged(pw_stream_state state)
+ 
+     if (m_pendingFilterFrames <= 0 && m_pendingEncodeFrames <= 0) {
+         // If we have nothing pending, cleanup immediately.
+-        m_encoder->finish();
++        if (m_encoder) {
++            m_encoder->finish();
++        }
+ 
+         // We want to clean up the source stream while in the input thread, but we
+         // need to do so while not handling any PipeWire callback as that risks
+@@ -1122,7 +1137,9 @@ void PipeWireProduce::handleEncodedFramesChanged()
+     wakePassthrough();
+ 
+     if (m_pendingFilterFrames <= 0) {
+-        m_encoder->finish();
++        if (m_encoder) {
++            m_encoder->finish();
++        }
+ 
+         if (m_pendingEncodeFrames <= 0) {
+             destroy();
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 5876720..14e4164 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -303,6 +303,8 @@ public:
+     std::atomic_bool m_anyFrameEncoded = false;
+     // Guards encodingError so it fires at most once per stream.
+     std::atomic_bool m_encodingErrorEmitted = false;
++    // a remade encoder could not be made: the stream is being destroyed, and no parameter change makes a new one
++    bool m_remakeFailed = false;
+ 
+     // Controls how many frames we can push into ffmpeg's encoding stream
+     std::atomic_int m_maxPendingFrames = 50;
+-- 
+2.53.0
+

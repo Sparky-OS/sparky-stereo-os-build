@@ -27,6 +27,9 @@ fi
 # BROWSER_OBJ_DIR: the object folder on another disk (the LTO build's objects do not fit beside the source on a small build disk), mounted where
 # the build looks for it. BROWSER_RESUME=1: a build stopped part way (a disk guard) goes on in the same WORK from its object folder, without
 # unpacking the source again or cleaning; set SOURCE_DATE_EPOCH to the first run's value so the packages keep their date.
+# A folder in memory is a volume of type tmpfs, not --tmpfs: the link gate runs in a second container (repo/as-build-user.sh),
+# which sees this container's volumes and binds and never its --tmpfs. `docker rm -v` below gives the memory back.
+in_memory() { printf '%s' "--mount=type=volume,dst=$1,volume-opt=type=tmpfs,volume-opt=device=tmpfs,\"volume-opt=o=size=$2,mode=0755\""; }
 OBJ=()
 [ -z "${BROWSER_OBJ_DIR:-}" ] || OBJ=(-v "$(cd "$BROWSER_OBJ_DIR" && pwd -P)":/work/build/source/obj-x86_64-pc-linux-gnu)
 # BROWSER_RUST_DIR: the cargo target folder (about a third of the objects) on a third place, mounted inside the object folder.
@@ -39,7 +42,7 @@ if [ -n "${BROWSER_RUST_TMPFS_BYTES:-}" ]; then
         echo "A Rust tmpfs requires a resume, an exact positive byte limit, and no Rust bind mount" >&2
         exit 2
     fi
-    OBJ+=(--tmpfs "$rust_target:rw,exec,size=$BROWSER_RUST_TMPFS_BYTES,mode=0755")
+    OBJ+=("$(in_memory "$rust_target" "$BROWSER_RUST_TMPFS_BYTES")")
     if [ -n "${BROWSER_RUST_SEED_DIR:-}" ]; then
         OBJ+=(-v "$(cd "$BROWSER_RUST_SEED_DIR" && pwd -P)":/browser-rust-seed:ro)
     fi
@@ -53,7 +56,7 @@ if [ -n "${BROWSER_OBJ_TMPFS_BYTES:-}" ]; then
         echo "The object tmpfs requires a resume, a byte limit, and no other object mount" >&2
         exit 2
     fi
-    OBJ+=(--tmpfs "/work/build/source/obj-x86_64-pc-linux-gnu:rw,exec,size=$BROWSER_OBJ_TMPFS_BYTES,mode=0755"
+    OBJ+=("$(in_memory /work/build/source/obj-x86_64-pc-linux-gnu "$BROWSER_OBJ_TMPFS_BYTES")"
         -e BROWSER_WAIT_OBJECT_TMPFS=1)
 fi
 # This resume uses a verified copy of the entire source and object tree in RAM.
@@ -63,24 +66,24 @@ if [ -n "${BROWSER_TREE_TMPFS_BYTES:-}" ]; then
         echo "The build-tree tmpfs requires a resume, a byte limit, and no other object mount" >&2
         exit 2
     fi
-    OBJ+=(--tmpfs "/work/build:rw,exec,size=$BROWSER_TREE_TMPFS_BYTES,mode=0755" -e BROWSER_WAIT_BUILD_TMPFS=1)
+    OBJ+=("$(in_memory /work/build "$BROWSER_TREE_TMPFS_BYTES")" -e BROWSER_WAIT_BUILD_TMPFS=1)
 fi
 if [ -n "${BROWSER_SOURCE_TMPFS_BYTES:-}" ]; then
     if [ -z "${BROWSER_SOURCE_ONLY:-}" ] || [[ ! $BROWSER_SOURCE_TMPFS_BYTES =~ ^[1-9][0-9]*$ ]]; then
         echo "The source tmpfs requires a source-only invocation and a byte limit" >&2
         exit 2
     fi
-    OBJ+=(--tmpfs "/work/plain:rw,exec,size=$BROWSER_SOURCE_TMPFS_BYTES,mode=0755"
+    OBJ+=("$(in_memory /work/plain "$BROWSER_SOURCE_TMPFS_BYTES")"
         -e BROWSER_SOURCE_TMPFS=1)
 fi
 sparky_provenance_init sparky-lc-migration:20261020
+sparky_build_user_init
 # The link gate (lean.release check-link) runs when SIBLINGS_DIR (the unpublished libstereo-policy debs, with siblings.txt),
 # SPARKY_LC_ARCHIVE_DIR (the public sources.json and keyrings) and SPARKY_REPO_DIR (the published edition tree) are set.
 GATE=()
 if [ -n "${SIBLINGS_DIR:-}" ]; then
 	: "${SPARKY_LC_ARCHIVE_DIR:?the folder of the link gate}" "${SPARKY_REPO_DIR:?the published edition tree}"
-	GATE=(--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined
-		-v "$SIBLINGS_DIR":/sib:ro -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_REPO_DIR":/repo:ro
+	GATE=(-v "$SIBLINGS_DIR":/sib:ro -v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$SPARKY_REPO_DIR":/repo:ro
 		-e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch)
 fi
 launcher=("${GATE[@]}" "${OBJ[@]}" -e BROWSER_RESUME="${BROWSER_RESUME:-}" -e BROWSER_SOURCE_ONLY="${BROWSER_SOURCE_ONLY:-}" -e BROWSER_MOUNTED="${OBJ[*]:+1}" --name "${BROWSER_CONTAINER:-w196-browser}" --cpus "${BROWSER_JOBS:-4}" -e BROWSER_JOBS="${BROWSER_JOBS:-4}" --memory "${BROWSER_MEMORY:-32g}" --platform linux/amd64 \
@@ -92,5 +95,5 @@ container_id=$(docker create --pull=never "${SPARKY_PROV_ARGS[@]}" --ulimit core
 if [ -n "${BROWSER_CONTAINER_IDS:-}" ]; then
     printf '%s\n' "$container_id" >> "$BROWSER_CONTAINER_IDS"
 fi
-trap 'docker rm "$container_id" >/dev/null' EXIT
-docker start -a "$container_id"
+trap 'docker rm -v "$container_id" >/dev/null' EXIT
+sparky_build_serve docker start -a "$container_id"

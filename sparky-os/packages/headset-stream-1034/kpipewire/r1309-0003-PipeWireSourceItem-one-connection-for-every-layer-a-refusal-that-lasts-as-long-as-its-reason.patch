@@ -1,0 +1,2445 @@
+Description: PipeWireSourceItem: one connection for every layer, a refusal that lasts as long as its reason
+ The declared layer of the previous patch, made fit for a shell that runs for
+ weeks. Where this patch and the previous one's description differ, this one
+ holds: the previous patch gave every item its own thread, event queue,
+ registry and globals, and moved a desynchronised subsurface.
+ .
+ One connection per process holds what the layers share: a thread with its
+ own event queue, where libstereo-declare keeps its state (per thread), one
+ registry (freed on the compositor with wl_fixes.destroy_registry where it is
+ offered), one of each global (wl_shm version 2, released at the end) and one
+ depth watch per window. A layer holds only its own objects: its surface,
+ its subsurface, its viewport, its declaration and up to three buffers made
+ when needed, all gone when the layer goes.
+ .
+ The subsurface is synchronised: the layer's place, size and frame apply
+ with the window's own commit, so the hole and the picture move together and
+ no frame shows the desktop through the hole when a layer goes. A layer
+ exists only while its item is shown, whole, in a visible window: an item
+ cut by its window's edge or by a clipping item (a list scrolled partly over
+ it) shows its left view, flat, and so does an item that an effect draws
+ into a texture and hides from its window (a ShaderEffectSource with
+ hideSource, as the sharing dialog's window chooser does to round its
+ previews' corners; layer.enabled), whose hole could reach only that
+ texture. At a fractional scale the layer goes on
+ whole logical pixels and the hole on the device pixels the compositor shows
+ the layer on.
+ .
+ A refusal (a declaration, a buffer or a read-back that failed) lasts as
+ long as its reason: it is forgotten when the content ends or the item
+ changes window, stream or scene. Two read-only properties with change
+ signals, stereoLayerActive and stereoLayerFailure, say whether the pair is
+ in its layer and why not; the journal still says each reason once. Every
+ path that leaves a pair flat says why; a frame dropped while the compositor
+ holds every buffer says nothing; where the compositor takes no stereo
+ content declaration, the connection still runs for the depth watch and the
+ pair says that reason. A window on a 3D output shown on a 2D output is drawn
+ by the item from the left view, with no layer.
+ .
+ No Qt private ABI: the window's surface teardown is followed through
+ QWaylandWindow's signals connected by name, with a check at run time that
+ says when they are missing. The second showing of an unchanged window is 3D
+ at once.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 1309, continuation 2)
+Forwarded: no
+Last-Update: 2026-12-20
+---
+diff --git a/src/pipewiresourceitem.cpp b/src/pipewiresourceitem.cpp
+index 50b6ebf..d37f29e 100644
+--- a/src/pipewiresourceitem.cpp
++++ b/src/pipewiresourceitem.cpp
+@@ -18,6 +18,7 @@
+ #include <QOpenGLFunctions>
+ #include <QOpenGLTexture>
+ #include <QPainter>
++#include <QPointer>
+ #include <QQuickWindow>
+ #include <QSGImageNode>
+ #include <QSGSimpleRectNode>
+@@ -26,7 +27,6 @@
+ #include <QThread>
+ #include <memory>
+ #include <qpa/qplatformnativeinterface.h>
+-#include <qpa/qplatformwindow_p.h>
+ 
+ #include <EGL/eglext.h>
+ #include <fcntl.h>
+@@ -63,32 +63,40 @@ public:
+ 
+     // The stream holds two views side by side, left first: the mark KWin puts on the stream of a
+     // window on a 3D output. Such a stream is shown as what it is: each view to its eye, in a
+-    // declared layer under the window (PipeWireStereoLayer), or, where that cannot be, as its left
+-    // view, whole and flat, with the reason in the journal once; never as the two views side by side
++    // declared layer under the window (PipeWireStereoLayer), while the item is shown whole on a
++    // window that shows 3D; otherwise as its left view, whole and flat, and where that is a failure
++    // the journal says why once and stereoLayerFailure says it while it lasts; never as the two
++    // views side by side
+     bool m_pair = false;
++    QPointer<PipeWireStereoWindow> m_stereoWindow;
++    // only while the item shows its pair in it
+     std::unique_ptr<PipeWireStereoLayer> m_layer;
+-    QMetaObject::Connection m_layerSurfaceConnection;
+-    QMetaObject::Connection m_layerSyncConnection;
+-    QMetaObject::Connection m_windowVisibleConnection;
+-    // where the layer is, in the coordinates of the window's surface
++    // where the layer is, in whole logical pixels of the window's surface, and the hole over it in
++    // the item: the device pixels the compositor shows the layer on
+     QRect m_layerRect;
+-    // the window's own frame in its surface, if it draws one
+-    QPoint m_frameOffset;
++    QRectF m_holeRect;
+     // the pixels of the next texture go to the layer (frames in GPU memory)
+     bool m_readBack = false;
+-    bool m_readBackAlpha = false;
+     bool m_lastWasDmaBuf = false;
+-    // the last frame of a pair in CPU memory, for a layer made after it came
+-    QImage m_lastPair;
+-    // why this item's layer failed; its pair is then shown flat for as long as the item lives
+-    QString m_layerRefused;
+-
+-    QString layerBlocker(PipeWireSourceItem *q) const;
+-    void syncLayer(PipeWireSourceItem *q);
+-    void placeLayer(PipeWireSourceItem *q);
+-    void layerChanged(PipeWireSourceItem *q);
+-    void failLayer(PipeWireSourceItem *q, const QString &reason);
+-    void dropLayer();
++    bool m_framePathTold = false;
++    // the stream's last frame in CPU memory, for a layer made after it came
++    std::shared_ptr<PipeWireFrameData> m_lastData;
++    // A refusal (a declaration, a buffer or a read-back that failed) lasts as long as its reason:
++    // until the content ends or the item changes window, stream or scene
++    QString m_refusal;
++    // what the properties say
++    bool m_layerActive = false;
++    QString m_layerFailure;
++    // the ancestors whose geometry places the layer
++    QList<QMetaObject::Connection> m_placeConnections;
++
++    void updateLayer(PipeWireSourceItem *q);
++    QString flatReason(PipeWireSourceItem *q, bool *shown, QRect *layerRect, QRectF *hole) const;
++    void refuse(PipeWireSourceItem *q, const QString &reason);
++    void forget(PipeWireSourceItem *q);
++    void followPlace(PipeWireSourceItem *q);
++    bool frameToLayer(QString *why);
++    void setLayerState(PipeWireSourceItem *q, bool active, const QString &failure);
+ };
+ 
+ // The journal says once per reason why a pair is shown flat
+@@ -105,20 +113,68 @@ static void tellFlatOnce(const QString &reason)
+                                           << reason;
+ }
+ 
+-QString PipeWireSourceItemPrivate::layerBlocker(PipeWireSourceItem *q) const
++// The effect that takes the picture of `q` or of an item that holds it into a texture and hides
++// that item from its window (a ShaderEffectSource with hideSource; layer.enabled makes one beside
++// its item), found by the names Qt's meta-objects give, so no private symbol is linked
++static const QQuickItem *hidingEffect(const QQuickItem *q)
+ {
+-    const QString unsupported = PipeWireStereoLayer::unsupportedReason();
+-    if (!unsupported.isEmpty()) {
+-        return unsupported;
++    QSet<const QQuickItem *> chain;
++    for (const QQuickItem *item = q; item; item = item->parentItem()) {
++        chain.insert(item);
+     }
++    QList<const QQuickItem *> todo{q->window()->contentItem()};
++    while (!todo.isEmpty()) {
++        const QQuickItem *item = todo.takeLast();
++        if (item->inherits("QQuickShaderEffectSource") && item->property("hideSource").toBool()
++            && chain.contains(item->property("sourceItem").value<QQuickItem *>())) {
++            return item;
++        }
++        const auto children = item->childItems();
++        for (const QQuickItem *child : children) {
++            todo.append(child);
++        }
++    }
++    return nullptr;
++}
++
++// Why the pair is shown flat although its window shows 3D; empty with `shown` when it goes to its
++// layer at `layerRect` under the hole `hole`, or when it is not shown at all (`shown` false)
++QString PipeWireSourceItemPrivate::flatReason(PipeWireSourceItem *q, bool *shown, QRect *layerRect, QRectF *hole) const
++{
++    *shown = false;
+     QQuickWindow *window = q->window();
+-    if (!window->format().hasAlpha()) {
+-        return QStringLiteral("its window has no alpha channel, so no hole can be left in it for the layer");
++    if (!m_pair || !window || !m_stream || !q->isVisible() || !window->isVisible() || m_paintedRect.isEmpty()) {
++        return {};
+     }
+     qreal opacity = 1;
+     for (const QQuickItem *item = q; item; item = item->parentItem()) {
+         opacity *= item->opacity();
+     }
++    if (qFuzzyIsNull(opacity)) {
++        return {};
++    }
++    if (!m_stereoWindow) {
++        return QStringLiteral("the session is not a Wayland session");
++    }
++    // a window on an output that does not show 3D, or lying flat behind the active window, shows
++    // its pictures as on a 2D output: one view, and nothing to say
++    const auto output = m_stereoWindow->output();
++    if (output == PipeWireStereoWindow::Output::Unknown || output == PipeWireStereoWindow::Output::Flat) {
++        return {};
++    }
++    QString reason = PipeWireStereo::unsupportedReason();
++    if (reason.isEmpty()) {
++        reason = m_stereoWindow->failure();
++    }
++    if (reason.isEmpty()) {
++        reason = m_refusal;
++    }
++    if (!reason.isEmpty()) {
++        return reason;
++    }
++    if (!window->format().hasAlpha()) {
++        return QStringLiteral("its window has no alpha channel, so no hole can be left in it for the layer");
++    }
+     if (opacity < 1) {
+         return QStringLiteral("it is drawn translucent");
+     }
+@@ -129,131 +185,225 @@ QString PipeWireSourceItemPrivate::layerBlocker(PipeWireSourceItem *q) const
+     if (!qFuzzyIsNull(xAxis.y()) || !qFuzzyIsNull(yAxis.x()) || xAxis.x() <= 0 || yAxis.y() <= 0) {
+         return QStringLiteral("it is rotated or mirrored");
+     }
++    // The hole of an item an effect draws instead (the sharing dialog's chooser rounds its previews'
++    // corners so) lands in the effect's texture, never in the window, and the layer under the window
++    // would not be seen: the item draws its left view into that texture
++    if (const QQuickItem *effect = hidingEffect(q)) {
++        qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem:" << q << "is drawn into a texture and hidden from its window by" << effect;
++        return QStringLiteral("an effect draws it into a texture and hides it from its window (a ShaderEffectSource with hideSource, or layer.enabled)");
++    }
++
++    // Whole logical pixels of the window's surface for the layer (a subsurface's place and size),
++    // and the hole on the device pixels the compositor shows it on: KWin places a subsurface's
++    // corner at round(p * scale) from its parent's and gives it round(w * scale) pixels
++    const QMargins margins = window->frameMargins();
++    const QPoint frame(margins.left(), margins.top());
++    const QRectF scene = q->mapRectToScene(m_paintedRect);
++    const QRect rect(QPoint(qRound(scene.x()), qRound(scene.y())) + frame, QSize(qRound(scene.width()), qRound(scene.height())));
++    const qreal scale = window->effectiveDevicePixelRatio();
++    const QRect device(QPoint(qRound(rect.x() * scale), qRound(rect.y() * scale)), QSize(qRound(rect.width() * scale), qRound(rect.height() * scale)));
++    const QRectF sceneHole(QPointF(device.x() / scale, device.y() / scale) - QPointF(frame), QSizeF(device.width() / scale, device.height() / scale));
++
++    // A subsurface cannot be clipped: a pair cut by the window's edge or by a clipping item (a
++    // list scrolled partly over it) is shown flat, and one wholly outside is not shown
++    const qreal slack = 0.5 / scale;
++    const auto inside = [&](const QRectF &clip) -> int {
++        const QRectF grown = clip.adjusted(-slack, -slack, slack, slack);
++        if (grown.contains(sceneHole)) {
++            return 1;
++        }
++        return clip.intersects(sceneHole) ? 0 : -1;
++    };
++    int where = inside(QRectF(QPointF(0, 0), QSizeF(window->size())));
++    if (where < 0) {
++        return {};
++    }
++    if (where == 0) {
++        qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem:" << q << "its picture at" << sceneHole << "is cut by its window's edge" << window->size();
++        return QStringLiteral("the window's edge cuts it");
++    }
++    for (const QQuickItem *item = q->parentItem(); item; item = item->parentItem()) {
++        if (!item->clip()) {
++            continue;
++        }
++        where = inside(item->mapRectToScene(item->clipRect()));
++        if (where < 0) {
++            return {};
++        }
++        if (where == 0) {
++            qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem:" << q << "its picture at" << sceneHole << "is cut by" << item << "clipping to"
++                                      << item->mapRectToScene(item->clipRect());
++            return QStringLiteral("an item that clips it (a list scrolled partly over it) cuts it");
++        }
++    }
++    if (!m_stereoWindow->surface()) {
++        return {}; // shown flat until the window has its surface again
++    }
++    *shown = true;
++    *layerRect = rect;
++    *hole = q->mapRectFromScene(sceneHole);
+     return {};
+ }
+ 
+-void PipeWireSourceItemPrivate::syncLayer(PipeWireSourceItem *q)
++// The GUI thread, before the scene graph synchronises: the item's pair goes to a layer or is
++// shown flat, and the properties say which
++void PipeWireSourceItemPrivate::updateLayer(PipeWireSourceItem *q)
+ {
+-    if (!m_pair) {
+-        dropLayer();
+-        return;
++    bool shown = false;
++    QRect layerRect;
++    QRectF hole;
++    QString failure = flatReason(q, &shown, &layerRect, &hole);
++    if (shown && m_layer && m_layer->generation() != m_stereoWindow->generation()) {
++        m_layer.reset(); // made under a surface the window no longer has
+     }
+-    QQuickWindow *window = q->window();
+-    if (!window || !window->isVisible() || !q->isVisible()) {
+-        if (m_layer) {
+-            m_layer->hide();
++    if (shown && !m_layer) {
++        auto layer = std::make_unique<PipeWireStereoLayer>(m_stereoWindow);
++        if (!layer->isValid()) {
++            refuse(q, layer->error());
++            return;
+         }
+-        return;
+-    }
+-    const QString reason = m_layerRefused.isEmpty() ? layerBlocker(q) : m_layerRefused;
+-    if (!reason.isEmpty()) {
+-        dropLayer();
+-        tellFlatOnce(reason);
+-        return;
++        m_layer = std::move(layer);
++        // the frame already here goes to the new layer
++        QString why;
++        if (!frameToLayer(&why)) {
++            refuse(q, why);
++            return;
++        }
++        qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem: a stream of two views side by side is shown in a declared layer" << q;
+     }
+-    if (m_layer) {
+-        return;
++    if (!shown) {
++        // the window takes it off the screen in the frame that no longer draws its hole
++        m_layer.reset();
++        m_readBack = false;
++        layerRect = QRect();
++        hole = QRectF();
+     }
+-    auto *waylandWindow = window->handle() ? window->nativeInterface<QNativeInterface::Private::QWaylandWindow>() : nullptr;
+-    if (!waylandWindow || !waylandWindow->surface()) {
+-        return; // the left view is shown until the window has its surface
++    if (layerRect != m_layerRect || hole != m_holeRect) {
++        m_layerRect = layerRect;
++        m_holeRect = hole;
++        if (shown) {
++            qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem: the layer at" << layerRect << "of the window's surface, its hole at" << q->mapRectToScene(hole)
++                                      << "of the scene, scale" << q->window()->effectiveDevicePixelRatio();
++        }
++        q->update();
+     }
+-    auto layer = std::make_unique<PipeWireStereoLayer>(window, [this, q] {
+-        // the layer's thread ends before the item does, so the item is there to queue to
+-        QMetaObject::invokeMethod(
+-            q,
+-            [this, q] {
+-                layerChanged(q);
+-            },
+-            Qt::QueuedConnection);
+-    });
+-    if (!layer->isValid()) {
+-        m_layerRefused = layer->error();
+-        tellFlatOnce(m_layerRefused);
+-        return;
++    if (!failure.isEmpty()) {
++        tellFlatOnce(failure);
+     }
+-    m_layer = std::move(layer);
+-    const QMargins margins = window->frameMargins();
+-    m_frameOffset = QPoint(margins.left(), margins.top());
+-    m_layerRect = QRect();
+-    // Qt destroys the window's surface before it says so: the layer goes at once, and nothing
+-    // moves its subsurface any more
+-    m_layerSurfaceConnection = QObject::connect(
+-        waylandWindow,
+-        &QNativeInterface::Private::QWaylandWindow::surfaceDestroyed,
+-        q,
+-        [this] {
+-            dropLayer();
+-        },
+-        Qt::DirectConnection);
+-    // The layer follows the item in the frame that draws the hole, while the GUI thread waits
+-    m_layerSyncConnection = QObject::connect(
+-        window,
+-        &QQuickWindow::beforeSynchronizing,
+-        q,
+-        [this, q] {
+-            placeLayer(q);
+-        },
+-        Qt::DirectConnection);
+-    placeLayer(q);
+-    // the frame already here goes to the new layer
+-    if (m_lastWasDmaBuf) {
+-        m_readBack = true;
+-    } else if (!m_lastPair.isNull()) {
+-        m_layer->submit(m_lastPair, false);
+-    }
+-    qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem: a stream of two views side by side is shown in a declared layer" << q;
++    setLayerState(q, shown, failure);
+ }
+ 
+-void PipeWireSourceItemPrivate::placeLayer(PipeWireSourceItem *q)
++// The frame the stream gave last, to a layer just made
++bool PipeWireSourceItemPrivate::frameToLayer(QString *why)
+ {
+-    if (!m_layer || m_paintedRect.isEmpty()) {
+-        return;
++    if (m_lastWasDmaBuf) {
++        m_readBack = true; // read from the GPU by the render thread, in the next frame
++        return true;
+     }
+-    // whole logical pixels of the surface, for the layer and the hole alike
+-    const QRectF scene = q->mapRectToScene(m_paintedRect);
+-    const QRect rect =
+-        QRect(QPoint(qRound(scene.left()), qRound(scene.top())), QPoint(qRound(scene.right()) - 1, qRound(scene.bottom()) - 1)).translated(m_frameOffset);
+-    if (rect != m_layerRect) {
+-        m_layerRect = rect;
+-        m_layer->place(rect);
++    if (!m_lastData) {
++        return true;
+     }
+-}
+-
+-void PipeWireSourceItemPrivate::layerChanged(PipeWireSourceItem *q)
+-{
+-    if (m_layer && !m_layer->error().isEmpty()) {
+-        failLayer(q, m_layer->error());
+-        return;
++    if (!m_layer->prepare(m_lastData->size, PipeWireStereo::shmXrgb8888, [this](unsigned char *target, QString *) {
++            const QImage source = m_lastData->toImage();
++            const QImage frame = source.format() == QImage::Format_RGB32 || source.format() == QImage::Format_ARGB32
++                    || source.format() == QImage::Format_ARGB32_Premultiplied
++                ? source
++                : source.convertToFormat(QImage::Format_RGB32);
++            const qsizetype row = qsizetype(frame.width()) * 4;
++            for (int y = 0; y < frame.height(); ++y) {
++                memcpy(target + y * row, frame.constScanLine(y), row);
++            }
++            return true;
++        })) {
++        *why = m_layer->error();
++        return false;
+     }
+-    q->update();
++    return true;
+ }
+ 
+-void PipeWireSourceItemPrivate::failLayer(PipeWireSourceItem *q, const QString &reason)
++void PipeWireSourceItemPrivate::refuse(PipeWireSourceItem *q, const QString &reason)
+ {
+-    m_layerRefused = reason;
+-    dropLayer();
++    m_refusal = reason;
++    m_layer.reset();
++    m_readBack = false;
++    m_layerRect = QRect();
++    m_holeRect = QRectF();
++    qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem:" << q << "shows its pair flat until its content or window changes:" << reason;
+     tellFlatOnce(reason);
++    setLayerState(q, false, reason);
+     q->update();
+ }
+ 
+-void PipeWireSourceItemPrivate::dropLayer()
++// The content ended or the item changed window, stream or scene: a refusal is forgotten
++void PipeWireSourceItemPrivate::forget(PipeWireSourceItem *q)
+ {
+-    QObject::disconnect(m_layerSurfaceConnection);
+-    QObject::disconnect(m_layerSyncConnection);
++    if (!m_refusal.isEmpty()) {
++        qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem:" << q << "forgets its refusal:" << m_refusal;
++    }
+     m_layer.reset();
+-    m_layerRect = QRect();
+     m_readBack = false;
++    m_layerRect = QRect();
++    m_holeRect = QRectF();
++    m_refusal.clear();
++    m_lastData.reset();
++    m_lastWasDmaBuf = false;
++    setLayerState(q, false, QString());
++    q->polish();
++}
++
++void PipeWireSourceItemPrivate::setLayerState(PipeWireSourceItem *q, bool active, const QString &failure)
++{
++    const bool activeChanged = active != m_layerActive;
++    const bool failureChanged = failure != m_layerFailure;
++    m_layerActive = active;
++    m_layerFailure = failure;
++    if (activeChanged) {
++        // while the layer shows the pair, the painted rectangle is the hole the layer shows through
++        q->updatePaintedRect();
++        Q_EMIT q->stereoLayerActiveChanged();
++    }
++    if (activeChanged || failureChanged) {
++        qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem:" << q << (active ? "shows its pair in its layer" : "shows its pair flat") << failure;
++    }
++    if (failureChanged) {
++        Q_EMIT q->stereoLayerFailureChanged();
++    }
++}
++
++// The layer follows the item wherever its ancestors take it (a list scrolled, a layout moved), in
++// the frame that draws the hole there
++void PipeWireSourceItemPrivate::followPlace(PipeWireSourceItem *q)
++{
++    for (const auto &connection : std::as_const(m_placeConnections)) {
++        QObject::disconnect(connection);
++    }
++    m_placeConnections.clear();
++    if (!m_pair) {
++        return;
++    }
++    const auto polish = [q] {
++        q->polish();
++    };
++    for (QQuickItem *item = q; item; item = item->parentItem()) {
++        m_placeConnections << QObject::connect(item, &QQuickItem::xChanged, q, polish) << QObject::connect(item, &QQuickItem::yChanged, q, polish)
++                           << QObject::connect(item, &QQuickItem::widthChanged, q, polish) << QObject::connect(item, &QQuickItem::heightChanged, q, polish)
++                           << QObject::connect(item, &QQuickItem::visibleChanged, q, polish) << QObject::connect(item, &QQuickItem::opacityChanged, q, polish)
++                           << QObject::connect(item, &QQuickItem::clipChanged, q, polish) << QObject::connect(item, &QQuickItem::parentChanged, q, [this, q] {
++                                  followPlace(q);
++                                  q->polish();
++                              });
++    }
+ }
+ 
+-// The pixels of a texture of the scene graph, read on its render thread while the GUI thread waits;
+-// a null image when they cannot be read
+-static QImage readBackTexture(QSGTexture *texture, bool alpha)
++// The pixels of a texture of the scene graph, read on its render thread while the GUI thread waits,
++// into `target` (rows top first, R, G, B, A in memory; `swap` gives B, G, R, A)
++static bool readBackTexture(QSGTexture *texture, unsigned char *target, bool swap, QString *why)
+ {
+     auto *native = texture->nativeInterface<QNativeInterface::QSGOpenGLTexture>();
+     QOpenGLContext *context = QOpenGLContext::currentContext();
+     if (!native || !context) {
+-        return {};
++        *why = QStringLiteral("its frames could not be read back from the GPU (no OpenGL texture)");
++        return false;
+     }
+     QOpenGLFunctions *gl = context->functions();
+     const QSize size = texture->textureSize();
+@@ -266,19 +416,29 @@ static QImage readBackTexture(QSGTexture *texture, bool alpha)
+     gl->glGenFramebuffers(1, &framebuffer);
+     gl->glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+     gl->glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, native->nativeTexture(), 0);
+-    QImage image;
+-    if (gl->glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+-        image = QImage(size, alpha ? QImage::Format_RGBA8888_Premultiplied : QImage::Format_RGBX8888);
++    bool read = false;
++    const GLenum status = gl->glCheckFramebufferStatus(GL_FRAMEBUFFER);
++    if (status == GL_FRAMEBUFFER_COMPLETE) {
+         gl->glPixelStorei(GL_PACK_ALIGNMENT, 4);
+-        gl->glReadPixels(0, 0, size.width(), size.height(), GL_RGBA, GL_UNSIGNED_BYTE, image.bits());
+-        if (gl->glGetError() != GL_NO_ERROR) {
+-            image = QImage();
++        gl->glReadPixels(0, 0, size.width(), size.height(), GL_RGBA, GL_UNSIGNED_BYTE, target);
++        const GLenum error = gl->glGetError();
++        read = error == GL_NO_ERROR;
++        if (!read) {
++            *why = QStringLiteral("its frames could not be read back from the GPU (glReadPixels: 0x%1)").arg(error, 0, 16);
+         }
++    } else {
++        *why = QStringLiteral("its frames could not be read back from the GPU (framebuffer status 0x%1)").arg(status, 0, 16);
+     }
+     gl->glPixelStorei(GL_PACK_ALIGNMENT, previousPackAlignment);
+     gl->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(previousFramebuffer));
+     gl->glDeleteFramebuffers(1, &framebuffer);
+-    return image;
++    if (read && swap) {
++        const qsizetype pixels = qsizetype(size.width()) * size.height();
++        for (qsizetype i = 0; i < pixels; ++i) {
++            std::swap(target[i * 4], target[i * 4 + 2]);
++        }
++    }
++    return read;
+ }
+ 
+ PipeWireSourceItem::PipeWireSourceItem(QQuickItem *parent)
+@@ -293,7 +453,10 @@ PipeWireSourceItem::PipeWireSourceItem(QQuickItem *parent)
+ 
+ PipeWireSourceItem::~PipeWireSourceItem()
+ {
+-    d->dropLayer();
++    if (d->m_stereoWindow) {
++        d->m_stereoWindow->unfollow(this);
++    }
++    d->m_layer.reset();
+     if (d->m_fd) {
+         close(*d->m_fd);
+     }
+@@ -305,22 +468,20 @@ void PipeWireSourceItem::itemChange(QQuickItem::ItemChange change, const QQuickI
+     case ItemVisibleHasChanged:
+         if (!isVisible()) {
+             setReady(false);
+-            if (d->m_layer) {
+-                d->m_layer->hide();
+-            }
+         }
+         if (d->m_stream) {
+             d->m_stream->setActive(isVisible());
+         }
++        d->updateLayer(this);
+         break;
+     case ItemSceneChange:
+-        d->dropLayer();
+-        QObject::disconnect(d->m_windowVisibleConnection);
+-        if (data.window) {
+-            d->m_windowVisibleConnection = connect(data.window, &QWindow::visibleChanged, this, [this] {
+-                d->syncLayer(this);
+-                update();
+-            });
++        if (d->m_stereoWindow) {
++            d->m_stereoWindow->unfollow(this);
++        }
++        d->forget(this);
++        d->m_stereoWindow = PipeWireStereoWindow::of(data.window);
++        if (d->m_stereoWindow) {
++            d->m_stereoWindow->follow(this);
+         }
+         break;
+     default:
+@@ -360,9 +521,9 @@ void PipeWireSourceItem::resetFd()
+     setReady(false);
+     close(*d->m_fd);
+     d->m_fd.reset();
+-    d->dropLayer();
+     d->m_pair = false;
+-    d->m_lastPair = QImage();
++    d->forget(this);
++    d->followPlace(this);
+     d->m_stream.reset(nullptr);
+     d->m_createNextTexture = [] {
+         return nullptr;
+@@ -373,9 +534,9 @@ void PipeWireSourceItem::resetFd()
+ void PipeWireSourceItem::refresh()
+ {
+     setReady(false);
+-    d->dropLayer();
+     d->m_pair = false;
+-    d->m_lastPair = QImage();
++    d->forget(this);
++    d->followPlace(this);
+ 
+     if (!isComponentComplete()) {
+         return;
+@@ -409,6 +570,13 @@ void PipeWireSourceItem::refresh()
+ 
+         connect(d->m_stream.get(), &PipeWireSourceStream::frameReceived, this, &PipeWireSourceItem::processFrame);
+         connect(d->m_stream.get(), &PipeWireSourceStream::stateChanged, this, &PipeWireSourceItem::stateChanged);
++        // the content ended: a refusal of its layer ends with it
++        connect(d->m_stream.get(), &PipeWireSourceStream::stateChanged, this, [this] {
++            const auto state = d->m_stream ? d->m_stream->state() : PW_STREAM_STATE_UNCONNECTED;
++            if (state == PW_STREAM_STATE_UNCONNECTED || state == PW_STREAM_STATE_ERROR) {
++                d->forget(this);
++            }
++        });
+     }
+     Q_EMIT stateChanged();
+ }
+@@ -524,35 +692,46 @@ QSGNode *PipeWireSourceItem::updatePaintNode(QSGNode *node, QQuickItem::UpdatePa
+         return node;
+     }
+ 
+-    // A pair in its layer: the item is a hole over it, once a frame of it is on the screen
+-    PipeWireStereoLayer *layer = d->m_pair ? d->m_layer.get() : nullptr;
+-    if (layer) {
+-        d->placeLayer(this);
+-    }
+-    const bool hole = layer && layer->isShown() && !d->m_layerRect.isEmpty();
+-
++    // A pair in its layer: the item is a hole over it, once a frame of it is there. The layer is
++    // committed here, while the GUI thread waits, so the window's commit of this frame applies the
++    // hole, the layer's place and its frame together
++    PipeWireStereoLayer *layer = d->m_pair && !d->m_layerRect.isEmpty() ? d->m_layer.get() : nullptr;
+     QSGTexture *texture = nullptr;
+-    if (!hole || d->m_readBack) {
+-        texture = d->m_createNextTexture();
+-        if (!texture) {
+-            delete node;
+-            return nullptr;
+-        }
+-    }
+     if (layer && d->m_readBack) {
+         d->m_readBack = false;
+-        const QImage pair = readBackTexture(texture, d->m_readBackAlpha);
+-        if (pair.isNull()) {
+-            QMetaObject::invokeMethod(
+-                this,
+-                [this] {
+-                    d->failLayer(this, QStringLiteral("its frames could not be read back from the GPU"));
+-                },
+-                Qt::QueuedConnection);
+-        } else {
+-            layer->submit(pair, d->m_readBackAlpha);
++        texture = d->m_createNextTexture();
++        if (texture) {
++            const QSize pixels = texture->textureSize();
++            // R, G, B, A as glReadPixels gives them, or swapped where the compositor lacks that format
++            const bool direct = PipeWireStereo::shmOffers(PipeWireStereo::shmXbgr8888);
++            const bool prepared =
++                layer->prepare(pixels, direct ? PipeWireStereo::shmXbgr8888 : PipeWireStereo::shmXrgb8888, [texture, direct](unsigned char *target, QString *why) {
++                    return readBackTexture(texture, target, !direct, why);
++                });
++            if (!prepared) {
++                const QString why = layer->error();
++                QMetaObject::invokeMethod(
++                    this,
++                    [this, why] {
++                        d->refuse(this, why);
++                    },
++                    Qt::QueuedConnection);
++                layer = nullptr;
++            }
+         }
+     }
++    const bool hole = layer && layer->hasFrame();
++    if (hole) {
++        layer->commit(d->m_layerRect);
++    }
++
++    if (!hole && !texture) {
++        texture = d->m_createNextTexture();
++    }
++    if (!hole && !texture) {
++        delete node;
++        return nullptr;
++    }
+ 
+     auto pwNode = static_cast<PipeWireRenderNode *>(node);
+     if (!pwNode) {
+@@ -569,7 +748,7 @@ QSGNode *PipeWireSourceItem::updatePaintNode(QSGNode *node, QQuickItem::UpdatePa
+     if (hole) {
+         delete texture;
+         pwNode->discardScreen();
+-        rect = mapRectFromScene(QRectF(d->m_layerRect.translated(-d->m_frameOffset)));
++        rect = d->m_holeRect;
+         pwNode->holeNode()->setRect(rect);
+     } else {
+         pwNode->discardHole();
+@@ -632,14 +811,11 @@ void PipeWireSourceItem::processFrame(const PipeWireFrame &frame)
+     const bool pair = d->m_stream && d->m_stream->hasSideBySideViews();
+     if (pair != d->m_pair) {
+         d->m_pair = pair;
+-        d->m_lastPair = QImage();
++        // a pair that ends is content that ended: its refusal goes with it
++        d->forget(this);
++        d->followPlace(this);
+         updatePaintedRect();
+     }
+-    if (pair) {
+-        d->syncLayer(this);
+-    } else {
+-        d->dropLayer();
+-    }
+ 
+     d->m_damage = frame.damage;
+ 
+@@ -655,26 +831,36 @@ void PipeWireSourceItem::processFrame(const PipeWireFrame &frame)
+         d->m_cursor.hotspot = {};
+     }
+ 
++    if (pair && (frame.dmabuf || frame.dataFrame) && (!d->m_framePathTold || d->m_lastWasDmaBuf != bool(frame.dmabuf))) {
++        d->m_framePathTold = true;
++        qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem:" << this << "the pair's frames arrive"
++                                  << (frame.dmabuf ? "as DMA-BUF; a layer reads them back from the GPU" : "in memory");
++    }
+     if (frame.dmabuf) {
+         updateTextureDmaBuf(*frame.dmabuf, frame.format);
+         d->m_lastWasDmaBuf = true;
+-        d->m_lastPair = QImage();
++        d->m_lastData.reset();
+         // the render thread reads the frame back for the layer
+         d->m_readBack = d->m_layer != nullptr;
+-        d->m_readBackAlpha = frame.format == SPA_VIDEO_FORMAT_ARGB || frame.format == SPA_VIDEO_FORMAT_BGRA;
+     } else if (frame.dataFrame) {
+         updateTextureImage(frame.dataFrame);
+         d->m_lastWasDmaBuf = false;
+         d->m_readBack = false;
+         if (pair) {
+-            // a copy, so the stream's buffer goes back to it here, on its own thread
+-            d->m_lastPair = frame.dataFrame->toImage().copy();
++            // the stream keeps this frame for its texture anyway; a layer made later starts with it
++            d->m_lastData = frame.dataFrame;
+             if (d->m_layer) {
+-                d->m_layer->submit(d->m_lastPair, false);
++                QString why;
++                if (!d->frameToLayer(&why)) {
++                    d->refuse(this, why);
++                }
+             }
+         }
+     }
+ 
++    if (pair) {
++        d->updateLayer(this);
++    }
+     if (window() && window()->isVisible()) {
+         update();
+     }
+@@ -880,12 +1066,37 @@ void PipeWireSourceItem::updatePaintedRect()
+         return;
+     }
+ 
++    // A pair in its layer is painted on the hole the layer shows through
++    if (d->m_layerActive && !d->m_holeRect.isEmpty()) {
++        setPaintedRect(d->m_holeRect);
++        return;
++    }
++
+     // A pair is shown as one view, so the item paints the shape of one view
+     QSize size = d->m_stream->size();
+     if (d->m_stream->hasSideBySideViews()) {
+         size.setWidth(size.width() / 2);
+     }
+     setPaintedRect(calculatePaintedRect(size));
++    if (d->m_pair) {
++        polish();
++    }
++}
++
++bool PipeWireSourceItem::isStereoLayerActive() const
++{
++    return d->m_layerActive;
++}
++
++QString PipeWireSourceItem::stereoLayerFailure() const
++{
++    return d->m_layerFailure;
++}
++
++void PipeWireSourceItem::updatePolish()
++{
++    QQuickItem::updatePolish();
++    d->updateLayer(this);
+ }
+ 
+ #include "moc_pipewiresourceitem.cpp"
+diff --git a/src/pipewiresourceitem.h b/src/pipewiresourceitem.h
+index e6d9957..62735e7 100644
+--- a/src/pipewiresourceitem.h
++++ b/src/pipewiresourceitem.h
+@@ -75,6 +75,18 @@ class KPIPEWIRE_EXPORT PipeWireSourceItem : public QQuickItem
+      */
+     Q_PROPERTY(QRectF paintedRect READ paintedRect NOTIFY paintedRectChanged)
+ 
++    /**
++     * Whether the stream's two views (the stream of a window on a 3D output) are shown in a declared layer, each
++     * view to its eye. False for a stream of one picture, and while such a pair is shown as its left view, flat.
++     */
++    Q_PROPERTY(bool stereoLayerActive READ isStereoLayerActive NOTIFY stereoLayerActiveChanged)
++
++    /**
++     * Why a stream of two views is shown as its left view, flat, although its window's output shows 3D; empty while
++     * all is well (a stream of one picture, a pair shown in its layer, a window on an output that does not show 3D).
++     */
++    Q_PROPERTY(QString stereoLayerFailure READ stereoLayerFailure NOTIFY stereoLayerFailureChanged)
++
+ public:
+     enum class StreamState { Error, Unconnected, Connecting, Paused, Streaming };
+     Q_ENUM(StreamState);
+@@ -110,6 +122,9 @@ public:
+ 
+     [[nodiscard]] QRectF paintedRect() const;
+ 
++    bool isStereoLayerActive() const;
++    QString stereoLayerFailure() const;
++
+ public Q_SLOTS:
+     void invalidateSceneGraph(); // called via metaobject from QQuickWindow
+ 
+@@ -122,12 +137,15 @@ Q_SIGNALS:
+     void readyChanged();
+     void paintedRectChanged();
+     void objectSerialChanged();
++    void stereoLayerActiveChanged();
++    void stereoLayerFailureChanged();
+ 
+ private Q_SLOTS:
+     void updatePaintedRect();
+ 
+ private:
+     void itemChange(ItemChange change, const ItemChangeData &data) override;
++    void updatePolish() override;
+     void processFrame(const PipeWireFrame &frame);
+     void updateTextureDmaBuf(const DmaBufAttributes &attribs, spa_video_format format);
+     void updateTextureImage(const std::shared_ptr<PipeWireFrameData> &data);
+@@ -137,4 +155,5 @@ private:
+     [[nodiscard]] QRect calculatePaintedRect(const QSize &size) const;
+ 
+     QScopedPointer<PipeWireSourceItemPrivate> d;
++    friend class PipeWireSourceItemPrivate;
+ };
+diff --git a/src/pipewirestereolayer.cpp b/src/pipewirestereolayer.cpp
+index c54b580..b6900e0 100644
+--- a/src/pipewirestereolayer.cpp
++++ b/src/pipewirestereolayer.cpp
+@@ -8,13 +8,26 @@
+ #include "pipewirestereolayer_p.h"
+ #include "logging.h"
+ 
++#include <QCoreApplication>
+ #include <QGuiApplication>
+-#include <QWindow>
++#include <QHash>
++#include <QPlatformSurfaceEvent>
++#include <QQuickItem>
++#include <QQuickWindow>
++#include <QThread>
++#include <QWaitCondition>
++// For the declaration of Qt's interface to its Wayland window only: nothing of it is linked. The
++// window's surface comes from a virtual function and its signals are connected by their names,
++// checked at run time, so libkpipewire6 takes no symbol of Qt's private ABI (row 1309)
+ #include <qpa/qplatformwindow_p.h>
+ 
+ #include <algorithm>
++#include <array>
+ #include <cerrno>
+ #include <cstring>
++#include <poll.h>
++#include <vector>
++#include <sys/eventfd.h>
+ #include <sys/mman.h>
+ #include <unistd.h>
+ #include <wayland-client.h>
+@@ -25,30 +38,111 @@
+ 
+ namespace
+ {
+-constexpr uint32_t shmArgb8888 = 0; // WL_SHM_FORMAT_ARGB8888, premultiplied
+-constexpr uint32_t shmXrgb8888 = 1; // WL_SHM_FORMAT_XRGB8888
++using PipeWireStereo::shmXrgb8888;
++
++wl_display *qtDisplay()
++{
++    if (!QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
++        return nullptr;
++    }
++    auto *app = qGuiApp ? qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>() : nullptr;
++    return app ? app->display() : nullptr;
++}
++
++// The layers' thread runs one function (a QThread of its own: QThread::create goes through std::async,
++// whose std::future instantiations a shared library would export)
++class FunctionThread : public QThread
++{
++public:
++    explicit FunctionThread(std::function<void()> function)
++        : m_function(std::move(function))
++    {
++    }
++
++protected:
++    void run() override
++    {
++        m_function();
++    }
++
++private:
++    std::function<void()> m_function;
++};
++
++// The one place of the process for what layers share: a thread that dispatches its own event queue,
++// the declaration library's state on that thread, one registry and one of each global
++class Connection
++{
++public:
++    // GUI thread: made at first use, ended when the application is about to quit
++    static Connection *get(QString *why);
++
++    // runs `job` on the connection's thread; call() waits for it
++    void post(std::function<void()> job);
++    void call(const std::function<void()> &job);
++
++    wl_display *display = nullptr;
++    wl_event_queue *queue = nullptr;
++    wl_compositor *compositor = nullptr;
++    wl_subcompositor *subcompositor = nullptr;
++    wl_shm *shm = nullptr;
++    uint32_t shmVersion = 0;
++    // what the compositor said it takes; read after the connection is made
++    std::vector<uint32_t> shmFormats;
++    wp_viewporter *viewporter = nullptr;
++    bool depthTold = false;
++    // why no layer can be made though the connection runs (it still reads each window's depth)
++    QString layerFailure;
++
++private:
++    bool start(wl_display *qt, QString *why);
++    void run();
++    void end();
++    bool init(QString *why);
++    void finish();
++
++    std::unique_ptr<QThread> m_thread;
++    int m_wake = -1;
++    QMutex m_mutex;
++    QWaitCondition m_done;
++    QList<std::function<void()>> m_jobs;
++    bool m_stopping = false;
++    bool m_running = false;
++};
+ 
+ struct Globals {
+     wl_compositor *compositor = nullptr;
+     wl_subcompositor *subcompositor = nullptr;
+     wl_shm *shm = nullptr;
++    uint32_t shmVersion = 0;
+     wp_viewporter *viewporter = nullptr;
+-    bool stereo = false;
++    wl_fixes *fixes = nullptr;
++    std::vector<uint32_t> *shmFormats = nullptr;
+ };
+ 
++void shmFormat(void *data, wl_shm *, uint32_t format)
++{
++    static_cast<std::vector<uint32_t> *>(data)->push_back(format);
++}
++
++const wl_shm_listener shmListener = {shmFormat};
++
+ void registryGlobal(void *data, wl_registry *registry, uint32_t name, const char *interface, uint32_t version)
+ {
+     auto *g = static_cast<Globals *>(data);
+-    if (!strcmp(interface, wl_compositor_interface.name)) {
++    if (!strcmp(interface, wl_compositor_interface.name) && !g->compositor) {
+         g->compositor = static_cast<wl_compositor *>(wl_registry_bind(registry, name, &wl_compositor_interface, std::min(version, 4u)));
+-    } else if (!strcmp(interface, wl_subcompositor_interface.name)) {
++    } else if (!strcmp(interface, wl_subcompositor_interface.name) && !g->subcompositor) {
+         g->subcompositor = static_cast<wl_subcompositor *>(wl_registry_bind(registry, name, &wl_subcompositor_interface, 1));
+-    } else if (!strcmp(interface, wl_shm_interface.name)) {
+-        g->shm = static_cast<wl_shm *>(wl_registry_bind(registry, name, &wl_shm_interface, 1));
+-    } else if (!strcmp(interface, wp_viewporter_interface.name)) {
++    } else if (!strcmp(interface, wl_shm_interface.name) && !g->shm) {
++        // version 2 has a request that frees it
++        g->shmVersion = std::min(version, 2u);
++        g->shm = static_cast<wl_shm *>(wl_registry_bind(registry, name, &wl_shm_interface, g->shmVersion));
++        wl_shm_add_listener(g->shm, &shmListener, g->shmFormats);
++    } else if (!strcmp(interface, wp_viewporter_interface.name) && !g->viewporter) {
+         g->viewporter = static_cast<wp_viewporter *>(wl_registry_bind(registry, name, &wp_viewporter_interface, 1));
+-    } else if (!strcmp(interface, "kde_stereo_content_manager_v1")) {
+-        g->stereo = true;
++    } else if (!strcmp(interface, wl_fixes_interface.name) && !g->fixes) {
++        g->fixes = static_cast<wl_fixes *>(wl_registry_bind(registry, name, &wl_fixes_interface, 1));
+     }
+ }
+ 
+@@ -58,61 +152,301 @@ void registryGlobalRemove(void *, wl_registry *, uint32_t)
+ 
+ const wl_registry_listener registryListener = {registryGlobal, registryGlobalRemove};
+ 
+-wl_display *waylandDisplay()
++
++Connection *s_connection = nullptr;
++QString s_connectionFailure;
++bool s_connectionTried = false;
++
++Connection *Connection::get(QString *why)
+ {
+-    if (!QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+-        return nullptr;
++    if (!s_connectionTried) {
++        s_connectionTried = true;
++        wl_display *display = qtDisplay();
++        if (!display) {
++            s_connectionFailure = QStringLiteral("the session is not a Wayland session");
++        } else {
++            auto *connection = new Connection;
++            if (connection->start(display, &s_connectionFailure)) {
++                s_connection = connection;
++                QObject::connect(qApp, &QCoreApplication::aboutToQuit, [] {
++                    if (s_connection) {
++                        s_connection->end();
++                    }
++                });
++            } else {
++                // its thread has ended; what it bound stays until the display goes, as nothing can
++                // free it (a registry, a wl_compositor)
++                connection->end();
++            }
++        }
+     }
+-    auto *app = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+-    return app ? app->display() : nullptr;
++    if (why) {
++        *why = s_connectionFailure;
++    }
++    return s_connection;
+ }
+ 
+-// The globals are read on a queue of their own, so that nothing is dispatched on Qt's queues
+-wl_registry *readGlobals(wl_display *display, wl_event_queue *queue, Globals &globals)
++bool Connection::start(wl_display *qt, QString *why)
+ {
++    display = qt;
++    m_wake = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
++    if (m_wake < 0) {
++        *why = QStringLiteral("no event file for the layers' thread: %1").arg(QString::fromLocal8Bit(strerror(errno)));
++        return false;
++    }
++    queue = wl_display_create_queue(display);
++    m_thread = std::make_unique<FunctionThread>([this] {
++        run();
++    });
++    m_thread->setObjectName(QStringLiteral("KPipeWire stereo layers"));
++    m_running = true;
++    m_thread->start();
++    bool made = false;
++    call([&] {
++        made = init(why);
++    });
++    return made;
++}
++
++bool Connection::init(QString *why)
++{
++    Globals g;
+     auto *wrapper = static_cast<wl_display *>(wl_proxy_create_wrapper(display));
+     wl_proxy_set_queue(reinterpret_cast<wl_proxy *>(wrapper), queue);
+     wl_registry *registry = wl_display_get_registry(wrapper);
+     wl_proxy_wrapper_destroy(wrapper);
+-    wl_registry_add_listener(registry, &registryListener, &globals);
++    g.shmFormats = &shmFormats;
++    wl_registry_add_listener(registry, &registryListener, &g);
+     wl_display_roundtrip_queue(display, queue);
+-    return registry;
++    // The registry is needed no more: wl_fixes frees it on the compositor where it is offered
++    if (g.fixes) {
++        wl_fixes_destroy_registry(g.fixes, registry);
++        wl_fixes_destroy(g.fixes);
++    }
++    wl_registry_destroy(registry);
++    compositor = g.compositor;
++    subcompositor = g.subcompositor;
++    shm = g.shm;
++    shmVersion = g.shmVersion;
++    viewporter = g.viewporter;
++    // the declaration library keeps its state for this thread; it also reads each window's depth,
++    // so the connection stays while it runs, and what a layer lacks is said for the layers alone
++    const int result = stereo_declare_wayland_init(display, queue);
++    if (result != 0) {
++        *why = QStringLiteral("the stereo content declaration could not start: %1").arg(QString::fromLocal8Bit(strerror(-result)));
++        return false;
++    }
++    wl_display_roundtrip_queue(display, queue);
++    if (!compositor || !subcompositor) {
++        layerFailure = QStringLiteral("the compositor offers no subsurfaces");
++    } else if (!viewporter) {
++        layerFailure = QStringLiteral("the compositor offers no wp_viewporter");
++    } else if (!shm) {
++        layerFailure = QStringLiteral("the compositor offers no wl_shm");
++    } else if (!stereo_supported_wayland()) {
++        layerFailure = QStringLiteral("the compositor takes no stereo content declaration (kde_stereo_content_manager_v1)");
++    }
++    depthTold = stereo_depth_supported_wayland() != 0;
++    qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem: the stereo layers' connection is made; registry freed on the compositor:" << (g.fixes != nullptr)
++                              << "wl_shm version" << shmVersion << "depth told:" << depthTold << "layers:" << (layerFailure.isEmpty() ? QStringLiteral("can be made") : layerFailure);
++    return true;
+ }
+ 
+-void destroyGlobals(Globals &g)
++void Connection::finish()
+ {
+-    if (g.compositor) {
+-        wl_compositor_destroy(g.compositor);
++    stereo_declare_wayland_finish();
++    if (viewporter) {
++        wp_viewporter_destroy(viewporter);
++    }
++    if (subcompositor) {
++        wl_subcompositor_destroy(subcompositor);
+     }
+-    if (g.subcompositor) {
+-        wl_subcompositor_destroy(g.subcompositor);
++    if (shm) {
++        if (shmVersion >= 2) {
++            wl_shm_release(shm);
++        } else {
++            wl_shm_destroy(shm);
++        }
+     }
+-    if (g.shm) {
+-        wl_shm_destroy(g.shm);
++    if (compositor) {
++        wl_compositor_destroy(compositor);
+     }
+-    if (g.viewporter) {
+-        wp_viewporter_destroy(g.viewporter);
++    viewporter = nullptr;
++    subcompositor = nullptr;
++    shm = nullptr;
++    compositor = nullptr;
++    wl_display_flush(display);
++}
++
++void Connection::post(std::function<void()> job)
++{
++    {
++        QMutexLocker lock(&m_mutex);
++        if (!m_running) {
++            return;
++        }
++        m_jobs.push_back(std::move(job));
+     }
+-    g = {};
++    const uint64_t one = 1;
++    [[maybe_unused]] const auto written = write(m_wake, &one, sizeof(one));
+ }
+ 
+-struct Buffer {
++void Connection::call(const std::function<void()> &job)
++{
++    if (QThread::currentThread() == m_thread.get()) {
++        job();
++        return;
++    }
++    bool done = false;
++    post([&] {
++        job();
++        QMutexLocker lock(&m_mutex);
++        done = true;
++        m_done.wakeAll();
++    });
++    QMutexLocker lock(&m_mutex);
++    while (!done && m_running) {
++        m_done.wait(&m_mutex);
++    }
++}
++
++void Connection::run()
++{
++    const int fd = wl_display_get_fd(display);
++    for (;;) {
++        QList<std::function<void()>> jobs;
++        {
++            QMutexLocker lock(&m_mutex);
++            jobs.swap(m_jobs);
++        }
++        for (auto &job : jobs) {
++            job();
++        }
++        {
++            QMutexLocker lock(&m_mutex);
++            if (m_stopping && m_jobs.empty()) {
++                break;
++            }
++            if (!m_jobs.empty()) {
++                continue;
++            }
++        }
++        while (wl_display_prepare_read_queue(display, queue) != 0) {
++            wl_display_dispatch_queue_pending(display, queue);
++        }
++        wl_display_flush(display);
++        pollfd fds[2] = {{fd, POLLIN, 0}, {m_wake, POLLIN, 0}};
++        const int polled = poll(fds, 2, -1);
++        if (polled > 0 && (fds[0].revents & POLLIN)) {
++            if (wl_display_read_events(display) < 0) {
++                qCWarning(PIPEWIRE_LOGGING) << "PipeWireSourceItem: the stereo layers' connection failed:" << strerror(errno);
++                break;
++            }
++        } else {
++            wl_display_cancel_read(display);
++        }
++        wl_display_dispatch_queue_pending(display, queue);
++        if (polled > 0 && (fds[1].revents & POLLIN)) {
++            uint64_t count = 0;
++            [[maybe_unused]] const auto read = ::read(m_wake, &count, sizeof(count));
++        }
++    }
++    QMutexLocker lock(&m_mutex);
++    m_running = false;
++    m_jobs.clear();
++    m_done.wakeAll();
++}
++
++void Connection::end()
++{
++    if (!m_thread) {
++        return;
++    }
++    call([this] {
++        finish();
++    });
++    {
++        QMutexLocker lock(&m_mutex);
++        m_stopping = true;
++    }
++    const uint64_t one = 1;
++    [[maybe_unused]] const auto written = write(m_wake, &one, sizeof(one));
++    m_thread->wait();
++    m_thread.reset();
++    if (s_connection == this) {
++        s_connection = nullptr;
++        s_connectionFailure = QStringLiteral("the application is quitting");
++    }
++}
++} // namespace
++
++QString PipeWireStereo::unsupportedReason()
++{
++    QString why;
++    if (const Connection *connection = Connection::get(&why)) {
++        return connection->layerFailure;
++    }
++    return why;
++}
++
++bool PipeWireStereo::shmOffers(uint32_t format)
++{
++    if (format == shmXrgb8888) {
++        return true; // every compositor takes it (wl_shm)
++    }
++    const Connection *c = s_connection;
++    return c && std::find(c->shmFormats.begin(), c->shmFormats.end(), format) != c->shmFormats.end();
++}
++
++struct PipeWireStereoBuffer {
+     wl_buffer *buffer = nullptr;
+-    uchar *data = nullptr;
++    unsigned char *data = nullptr;
+     size_t size = 0;
+     QSize pixels;
+     uint32_t format = 0;
++    // the compositor holds it: attached, and not released yet
+     bool busy = false;
++    PipeWireStereoLayerState *layer = nullptr;
+ };
+ 
++// The Wayland objects of one layer. Requests go out from whichever thread holds the mutex; the
++// objects are destroyed on the connection's thread, which dispatches their events
++struct PipeWireStereoLayerState {
++    QMutex mutex;
++    Connection *connection = nullptr;
++    wl_surface *surface = nullptr;
++    wl_subsurface *subsurface = nullptr;
++    wp_viewport *viewport = nullptr;
++    bool declared = false;
++    std::array<std::unique_ptr<PipeWireStereoBuffer>, 3> buffers;
++    PipeWireStereoBuffer *pending = nullptr; // prepared, not committed yet
++    PipeWireStereoBuffer *shown = nullptr; // committed last
++    bool mapped = false; // a frame committed and not taken off
++    QRect placed; // position and size given to the compositor
++    QString error;
++    bool gone = false;
++
++    // the connection's thread
++    void destroy();
++    // with the mutex held: frees what the compositor does not hold, of another size than the
++    // frame prepared last, or every one of them while the layer is off the screen
++    void trim();
++};
++
++namespace
++{
+ void bufferRelease(void *data, wl_buffer *)
+ {
+-    static_cast<Buffer *>(data)->busy = false;
++    auto *buffer = static_cast<PipeWireStereoBuffer *>(data);
++    PipeWireStereoLayerState *layer = buffer->layer;
++    QMutexLocker lock(&layer->mutex);
++    buffer->busy = false;
++    layer->trim();
+ }
+ 
+ const wl_buffer_listener bufferListener = {bufferRelease};
+ 
+-void destroyBuffer(Buffer &b)
++void destroyBuffer(PipeWireStereoBuffer &b)
+ {
+     if (b.buffer) {
+         wl_buffer_destroy(b.buffer);
+@@ -120,382 +454,588 @@ void destroyBuffer(Buffer &b)
+     if (b.data) {
+         munmap(b.data, b.size);
+     }
+-    b = {};
++    b.buffer = nullptr;
++    b.data = nullptr;
++    b.size = 0;
++    b.busy = false;
+ }
+ 
+-bool createBuffer(Buffer &b, wl_shm *shm, wl_event_queue *queue, QSize pixels, uint32_t format)
++// false and the reason in `error` when the memory or the buffer cannot be made
++bool createBuffer(PipeWireStereoBuffer &b, Connection *c, QSize pixels, uint32_t format, QString *error)
+ {
+     const int stride = pixels.width() * 4;
+     const size_t size = size_t(stride) * pixels.height();
+-    const int fd = memfd_create("kpipewire-stereo-layer", MFD_CLOEXEC);
++    const int fd = memfd_create("kpipewire-stereo-layer", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+     if (fd < 0) {
++        *error = QStringLiteral("no memory for its frames could be made (memfd_create: %1)").arg(QString::fromLocal8Bit(strerror(errno)));
+         return false;
+     }
+     if (ftruncate(fd, off_t(size)) < 0) {
++        *error = QStringLiteral("no memory for its frames could be made (ftruncate: %1)").arg(QString::fromLocal8Bit(strerror(errno)));
+         close(fd);
+         return false;
+     }
+     void *data = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+     if (data == MAP_FAILED) {
++        *error = QStringLiteral("no memory for its frames could be made (mmap: %1)").arg(QString::fromLocal8Bit(strerror(errno)));
+         close(fd);
+         return false;
+     }
+-    wl_shm_pool *pool = wl_shm_create_pool(shm, fd, int(size));
++    // made from the connection's wl_shm, so the buffer's events come to the connection's queue
++    wl_shm_pool *pool = wl_shm_create_pool(c->shm, fd, int(size));
+     close(fd);
+-    wl_buffer *wlBuffer = wl_shm_pool_create_buffer(pool, 0, pixels.width(), pixels.height(), stride, format);
++    wl_buffer *buffer = wl_shm_pool_create_buffer(pool, 0, pixels.width(), pixels.height(), stride, format);
+     wl_shm_pool_destroy(pool);
+-    wl_proxy_set_queue(reinterpret_cast<wl_proxy *>(wlBuffer), queue);
+-    b.buffer = wlBuffer;
+-    b.data = static_cast<uchar *>(data);
++    b.buffer = buffer;
++    b.data = static_cast<unsigned char *>(data);
+     b.size = size;
+     b.pixels = pixels;
+     b.format = format;
+     b.busy = false;
+-    wl_buffer_add_listener(wlBuffer, &bufferListener, &b);
++    wl_buffer_add_listener(buffer, &bufferListener, &b);
+     return true;
+ }
+ } // namespace
+ 
+-struct PipeWireStereoLayer::Private {
+-    // The Wayland objects of the layer, used from the layer's thread and from place() and hide()
+-    QMutex mutex;
+-    wl_display *display = nullptr;
+-    wl_event_queue *queue = nullptr;
+-    wl_registry *registry = nullptr;
+-    Globals globals;
+-    wl_surface *surface = nullptr;
+-    wl_subsurface *subsurface = nullptr;
+-    wp_viewport *viewport = nullptr;
+-    Buffer buffers[3];
+-    bool stereoInitialized = false;
+-    bool declared = false;
+-    bool mapped = false;
+-    bool hidden = false;
+-    bool opaque = false;
+-    QRect rect;
+-    QRect placed;
+-    QString error;
+-
+-    bool create(QWindow *window);
+-    void destroy();
+-    bool present(const QImage &pair, bool alpha);
+-    void setOpaque(bool isOpaque);
+-};
+-
+-QString PipeWireStereoLayer::unsupportedReason()
++void PipeWireStereoLayerState::trim()
+ {
+-    static const QString reason = [] {
+-        wl_display *display = waylandDisplay();
+-        if (!display) {
+-            return QStringLiteral("the session is not a Wayland session");
++    for (auto &b : buffers) {
++        if (!b || !b->buffer || b->busy || b.get() == pending) {
++            continue;
+         }
+-        wl_event_queue *queue = wl_display_create_queue(display);
+-        Globals globals;
+-        wl_registry *registry = readGlobals(display, queue, globals);
+-        QString why;
+-        if (!globals.compositor || !globals.subcompositor) {
+-            why = QStringLiteral("the compositor offers no subsurfaces");
+-        } else if (!globals.viewporter) {
+-            why = QStringLiteral("the compositor offers no wp_viewporter");
+-        } else if (!globals.shm) {
+-            why = QStringLiteral("the compositor offers no wl_shm");
+-        } else if (!globals.stereo) {
+-            why = QStringLiteral("the compositor takes no stereo content declaration (kde_stereo_content_manager_v1)");
++        const bool otherSize = pending && (b->pixels != pending->pixels || b->format != pending->format);
++        if (!mapped || otherSize) {
++            if (b.get() == shown) {
++                shown = nullptr;
++            }
++            destroyBuffer(*b);
+         }
+-        destroyGlobals(globals);
+-        wl_registry_destroy(registry);
+-        wl_event_queue_destroy(queue);
+-        return why;
+-    }();
+-    return reason;
++    }
+ }
+ 
+-PipeWireStereoLayer::PipeWireStereoLayer(QWindow *window, std::function<void()> shown)
+-    : d(std::make_unique<Private>())
+-    , m_window(window)
+-    , m_shownCallback(std::move(shown))
++void PipeWireStereoLayerState::destroy()
+ {
+-    setObjectName(QStringLiteral("KPipeWire stereo layer"));
+-    start();
+-    QMutexLocker lock(&m_jobMutex);
+-    while (!m_created) {
+-        m_condition.wait(&m_jobMutex);
++    QMutexLocker lock(&mutex);
++    if (gone) {
++        return;
++    }
++    gone = true;
++    if (declared) {
++        stereo_remove_wayland(surface);
++        declared = false;
++    }
++    if (viewport) {
++        wp_viewport_destroy(viewport);
++    }
++    // valid also after the parent is gone (wl_subsurface.destroy unmaps at once)
++    if (subsurface) {
++        wl_subsurface_destroy(subsurface);
++    }
++    if (surface) {
++        wl_surface_destroy(surface);
++    }
++    for (auto &b : buffers) {
++        if (b) {
++            destroyBuffer(*b);
++        }
++    }
++    viewport = nullptr;
++    subsurface = nullptr;
++    surface = nullptr;
++    pending = nullptr;
++    shown = nullptr;
++    mapped = false;
++    if (connection) {
++        wl_display_flush(connection->display);
+     }
+ }
+ 
+-PipeWireStereoLayer::~PipeWireStereoLayer()
++// ---- the window ----
++
++namespace
+ {
+-    {
+-        QMutexLocker lock(&m_jobMutex);
+-        m_stopping = true;
+-        m_condition.wakeAll();
++QHash<QQuickWindow *, PipeWireStereoWindow *> s_windows;
++
++// what the compositor says about one surface of a window comes to that window
++struct DepthWatch {
++    PipeWireStereoWindow *window;
++    quint64 generation;
++};
++
++void depthChanged(void *data, wl_surface *, const stereo_depth_state *state)
++{
++    // the connection's thread; the window is there until its surface is no longer watched
++    const auto *watch = static_cast<DepthWatch *>(data);
++    PipeWireStereoWindow *window = watch->window;
++    const quint64 generation = watch->generation;
++    const int output = int(state->awake ? PipeWireStereoWindow::Output::Stereo : PipeWireStereoWindow::Output::Flat);
++    QMetaObject::invokeMethod(
++        window,
++        [window, generation, output] {
++            window->outputTold(generation, output);
++        },
++        Qt::QueuedConnection);
++}
++
++QHash<wl_surface *, DepthWatch *> s_watches; // the connection's thread
++} // namespace
++
++PipeWireStereoWindow *PipeWireStereoWindow::of(QQuickWindow *window)
++{
++    if (!window) {
++        return nullptr;
+     }
+-    wait();
++    if (auto *known = s_windows.value(window)) {
++        return known;
++    }
++    if (!qtDisplay()) {
++        return nullptr;
++    }
++    auto *made = new PipeWireStereoWindow(window);
++    s_windows.insert(window, made);
++    return made;
+ }
+ 
+-QString PipeWireStereoLayer::error() const
++PipeWireStereoWindow::PipeWireStereoWindow(QQuickWindow *window)
++    : QObject(window)
++    , m_window(window)
+ {
+-    QMutexLocker lock(&d->mutex);
+-    return d->error;
++    setObjectName(QStringLiteral("KPipeWire stereo window"));
++    window->installEventFilter(this);
++    // the render thread while the GUI thread waits, and after the frame's swap
++    connect(window, &QQuickWindow::beforeSynchronizing, this, &PipeWireStereoWindow::beforeSync, Qt::DirectConnection);
++    connect(window, &QQuickWindow::frameSwapped, this, &PipeWireStereoWindow::afterSwap, Qt::DirectConnection);
++    attachPlatformWindow();
+ }
+ 
+-bool PipeWireStereoLayer::Private::create(QWindow *window)
++PipeWireStereoWindow::~PipeWireStereoWindow()
+ {
+-    QMutexLocker lock(&mutex);
+-    auto *windowInterface = window ? window->nativeInterface<QNativeInterface::Private::QWaylandWindow>() : nullptr;
+-    wl_surface *parent = windowInterface ? windowInterface->surface() : nullptr;
+-    display = waylandDisplay();
+-    if (!parent || !display) {
+-        error = QStringLiteral("the window has no Wayland surface");
+-        return false;
++    surfaceGoing();
++    s_windows.remove(m_window);
++}
++
++void PipeWireStereoWindow::attachPlatformWindow()
++{
++    for (const auto &connection : std::as_const(m_platformConnections)) {
++        disconnect(connection);
+     }
+-    queue = wl_display_create_queue(display);
+-    registry = readGlobals(display, queue, globals);
+-    if (!globals.compositor || !globals.subcompositor || !globals.shm || !globals.viewporter) {
+-        error = QStringLiteral("the compositor's globals could not be bound");
+-        return false;
++    m_platformConnections.clear();
++    m_platformWindow = nullptr;
++    if (!m_window->handle()) {
++        return; // attached when Qt makes the platform window (QPlatformSurfaceEvent::SurfaceCreated)
+     }
+-    // The declaration library keeps its state for this thread
+-    const int init = stereo_declare_wayland_init(display, queue);
+-    if (init != 0) {
+-        error = QStringLiteral("the stereo content declaration could not start: %1").arg(QString::fromLocal8Bit(strerror(-init)));
+-        return false;
++    auto *platformWindow = m_window->nativeInterface<QNativeInterface::Private::QWaylandWindow>();
++    if (!platformWindow) {
++        m_failure = QStringLiteral("its window is not a Wayland window");
++        return;
+     }
+-    stereoInitialized = true;
+-    wl_display_roundtrip_queue(display, queue);
+-    if (!stereo_supported_wayland()) {
+-        error = QStringLiteral("the compositor takes no stereo content declaration");
+-        return false;
++    m_platformWindow = static_cast<QObject *>(platformWindow);
++    // Qt says surfaceRoleDestroyed() before it destroys the window's surface (QWaylandWindow::reset())
++    // and surfaceDestroyed() after; a subsurface moved after its parent is gone ends the connection
++    // (KWin: "no parent"). Checked at run time: without these signals no layer is made.
++    const auto made = connect(m_platformWindow, SIGNAL(surfaceRoleCreated()), this, SLOT(surfaceMade()), Qt::DirectConnection);
++    const auto going = connect(m_platformWindow, SIGNAL(surfaceRoleDestroyed()), this, SLOT(surfaceGoing()), Qt::DirectConnection);
++    const auto gone = connect(m_platformWindow, SIGNAL(surfaceDestroyed()), this, SLOT(surfaceGoing()), Qt::DirectConnection);
++    m_platformConnections << made << going << gone;
++    if (!made || !going || !gone) {
++        m_failure = QStringLiteral(
++            "Qt's Wayland window lacks the signals that say when its surface comes and goes (surfaceRoleCreated, surfaceRoleDestroyed, surfaceDestroyed), so a "
++            "layer could outlive its parent");
++        qCWarning(PIPEWIRE_LOGGING).noquote() << "PipeWireSourceItem:" << m_failure;
++        return;
++    }
++    m_failure.clear();
++    if (platformWindow->surface()) {
++        surfaceMade();
+     }
++}
+ 
+-    surface = wl_compositor_create_surface(globals.compositor);
+-    subsurface = wl_subcompositor_get_subsurface(globals.subcompositor, surface, parent);
+-    wl_subsurface_place_below(subsurface, parent);
+-    // The layer changes with the frames of the stream, not with those of the window
+-    wl_subsurface_set_desync(subsurface);
+-    viewport = wp_viewporter_get_viewport(globals.viewporter, surface);
+-    // The window's surface keeps the pointer: the layer takes no input
+-    wl_region *empty = wl_compositor_create_region(globals.compositor);
+-    wl_surface_set_input_region(surface, empty);
+-    wl_region_destroy(empty);
+-    wl_display_flush(display);
+-    return true;
++bool PipeWireStereoWindow::eventFilter(QObject *watched, QEvent *event)
++{
++    if (watched == m_window && event->type() == QEvent::PlatformSurface) {
++        switch (static_cast<QPlatformSurfaceEvent *>(event)->surfaceEventType()) {
++        case QPlatformSurfaceEvent::SurfaceCreated:
++            attachPlatformWindow();
++            break;
++        case QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed:
++            surfaceGoing();
++            for (const auto &connection : std::as_const(m_platformConnections)) {
++                disconnect(connection);
++            }
++            m_platformConnections.clear();
++            m_platformWindow = nullptr;
++            break;
++        }
++    }
++    return QObject::eventFilter(watched, event);
+ }
+ 
+-void PipeWireStereoLayer::Private::destroy()
++void PipeWireStereoWindow::surfaceMade()
+ {
+-    QMutexLocker lock(&mutex);
+-    if (declared) {
+-        stereo_remove_wayland(surface);
+-        declared = false;
++    auto *platformWindow = m_platformWindow ? m_window->nativeInterface<QNativeInterface::Private::QWaylandWindow>() : nullptr;
++    wl_surface *surface = platformWindow ? platformWindow->surface() : nullptr;
++    if (!surface || surface == m_surface) {
++        return;
+     }
+-    if (stereoInitialized) {
+-        stereo_declare_wayland_finish();
+-        stereoInitialized = false;
++    surfaceGoing();
++    m_surface = surface;
++    ++m_generation;
++    Connection *connection = Connection::get(nullptr);
++    if (!connection) {
++        // nothing tells whether the window is shown in depth: a pair here says why it is flat
++        m_output = int(Output::NotTold);
++        updateItems();
++        return;
+     }
+-    if (viewport) {
+-        wp_viewport_destroy(viewport);
++    if (!connection->depthTold) {
++        m_output = int(Output::NotTold);
++    } else {
++        m_output = int(Output::Unknown);
++        const quint64 generation = m_generation;
++        bool watched = false;
++        connection->call([&] {
++            auto *watch = new DepthWatch{this, generation};
++            if (stereo_depth_wayland_watch(surface, depthChanged, watch) == 0) {
++                s_watches.insert(surface, watch);
++                watched = true;
++            } else {
++                delete watch;
++            }
++            wl_display_flush(connection->display);
++        });
++        if (watched) {
++            m_watched = surface;
++        } else {
++            m_output = int(Output::NotTold);
++        }
+     }
+-    // Destroying a subsurface is valid after its parent is gone (wl_subsurface.destroy)
+-    if (subsurface) {
+-        wl_subsurface_destroy(subsurface);
++    updateItems();
++}
++
++void PipeWireStereoWindow::surfaceGoing()
++{
++    QList<std::shared_ptr<PipeWireStereoLayerState>> layers;
++    {
++        QMutexLocker lock(&m_mutex);
++        for (const auto &weak : std::as_const(m_layers)) {
++            if (auto layer = weak.lock()) {
++                layers << layer;
++            }
++        }
++        layers << m_retiring << m_afterFrame;
++        m_layers.clear();
++        m_retiring.clear();
++        m_afterFrame.clear();
+     }
+-    if (surface) {
+-        wl_surface_destroy(surface);
++    wl_surface *watched = std::exchange(m_watched, nullptr);
++    Connection *connection = Connection::get(nullptr);
++    if (connection && (!layers.isEmpty() || watched)) {
++        // before Qt destroys the surface: nothing of ours is sent under it after this
++        connection->call([&] {
++            for (const auto &layer : std::as_const(layers)) {
++                layer->destroy();
++            }
++            if (watched) {
++                stereo_depth_wayland_unwatch(watched);
++                delete s_watches.take(watched);
++                wl_display_flush(connection->display);
++            }
++        });
+     }
+-    for (Buffer &b : buffers) {
+-        destroyBuffer(b);
++    if (m_surface) {
++        m_surface = nullptr;
++        ++m_generation;
++        m_output = int(Output::Unknown);
++        updateItems();
+     }
+-    destroyGlobals(globals);
+-    if (registry) {
+-        wl_registry_destroy(registry);
++}
++
++void PipeWireStereoWindow::outputTold(quint64 generation, int output)
++{
++    if (generation != m_generation || m_output == output) {
++        return;
+     }
+-    if (display) {
+-        wl_display_flush(display);
++    m_output = output;
++    qCDebug(PIPEWIRE_LOGGING) << "PipeWireSourceItem: the window" << m_window << (output == int(Output::Stereo) ? "is shown in depth" : "is not shown in depth");
++    updateItems();
++}
++
++void PipeWireStereoWindow::follow(QQuickItem *item)
++{
++    for (const auto &known : std::as_const(m_items)) {
++        if (known == item) {
++            return;
++        }
+     }
+-    if (queue) {
+-        wl_event_queue_destroy(queue);
++    m_items.append(item);
++}
++
++void PipeWireStereoWindow::unfollow(QQuickItem *item)
++{
++    m_items.removeIf([item](const QPointer<QQuickItem> &known) {
++        return !known || known == item;
++    });
++}
++
++void PipeWireStereoWindow::updateItems()
++{
++    for (const auto &item : std::as_const(m_items)) {
++        if (item) {
++            item->polish();
++            item->update();
++        }
+     }
+-    viewport = nullptr;
+-    subsurface = nullptr;
+-    surface = nullptr;
+-    registry = nullptr;
+-    queue = nullptr;
+ }
+ 
+-void PipeWireStereoLayer::place(const QRect &rect)
++void PipeWireStereoWindow::adopt(const std::shared_ptr<PipeWireStereoLayerState> &layer)
+ {
+-    QMutexLocker lock(&d->mutex);
+-    if (!d->subsurface || rect.isEmpty() || rect == d->placed) {
+-        d->rect = rect.isEmpty() ? d->rect : rect;
+-        return;
++    QMutexLocker lock(&m_mutex);
++    m_layers.removeIf([](const std::weak_ptr<PipeWireStereoLayerState> &weak) {
++        return weak.expired();
++    });
++    m_layers.append(layer);
++}
++
++void PipeWireStereoWindow::retire(std::shared_ptr<PipeWireStereoLayerState> layer)
++{
++    {
++        QMutexLocker lock(&m_mutex);
++        m_retiring.append(std::move(layer));
+     }
+-    d->rect = rect;
+-    if (rect.topLeft() != d->placed.topLeft()) {
+-        // Applied with the window's next commit, the frame that draws the hole at the same place
+-        wl_subsurface_set_position(d->subsurface, rect.x(), rect.y());
++    // the next frame takes it off the screen
++    QMetaObject::invokeMethod(m_window, &QQuickWindow::update, Qt::QueuedConnection);
++}
++
++void PipeWireStereoWindow::beforeSync()
++{
++    QList<std::shared_ptr<PipeWireStereoLayerState>> retiring;
++    {
++        QMutexLocker lock(&m_mutex);
++        retiring.swap(m_retiring);
+     }
+-    if (rect.size() != d->placed.size()) {
+-        wp_viewport_set_destination(d->viewport, rect.width(), rect.height());
+-        if (d->opaque) {
+-            wl_region *region = wl_compositor_create_region(d->globals.compositor);
+-            wl_region_add(region, 0, 0, rect.width(), rect.height());
+-            wl_surface_set_opaque_region(d->surface, region);
+-            wl_region_destroy(region);
+-        }
+-        if (d->mapped) {
+-            wl_surface_commit(d->surface);
++    for (const auto &layer : std::as_const(retiring)) {
++        {
++            QMutexLocker lock(&layer->mutex);
++            if (!layer->gone && layer->surface && (layer->mapped || layer->shown)) {
++                // applied by this frame's commit, the frame whose items no longer draw its hole
++                wl_surface_attach(layer->surface, nullptr, 0, 0);
++                wl_surface_commit(layer->surface);
++                wl_display_flush(layer->connection->display);
++            }
++            layer->mapped = false;
++            layer->pending = nullptr;
+         }
+     }
+-    d->placed = rect;
+-    wl_display_flush(d->display);
++    // destroyed once this frame, which shows neither them nor their holes, is swapped
++    QMutexLocker lock(&m_mutex);
++    m_afterFrame.append(retiring);
+ }
+ 
+-void PipeWireStereoLayer::Private::setOpaque(bool isOpaque)
++void PipeWireStereoWindow::afterSwap()
+ {
+-    if (opaque == isOpaque && !placed.isEmpty()) {
++    QList<std::shared_ptr<PipeWireStereoLayerState>> done;
++    {
++        QMutexLocker lock(&m_mutex);
++        done.swap(m_afterFrame);
++    }
++    if (done.isEmpty()) {
+         return;
+     }
+-    opaque = isOpaque;
+-    if (isOpaque && !placed.isEmpty()) {
+-        wl_region *region = wl_compositor_create_region(globals.compositor);
+-        wl_region_add(region, 0, 0, placed.width(), placed.height());
+-        wl_surface_set_opaque_region(surface, region);
+-        wl_region_destroy(region);
+-    } else {
+-        wl_surface_set_opaque_region(surface, nullptr);
++    if (Connection *connection = s_connection) {
++        connection->post([done] {
++            for (const auto &layer : done) {
++                layer->destroy();
++            }
++        });
+     }
+ }
+ 
+-void PipeWireStereoLayer::submit(const QImage &pair, bool alpha)
++// ---- one layer ----
++
++PipeWireStereoLayer::PipeWireStereoLayer(PipeWireStereoWindow *window)
++    : d(std::make_shared<PipeWireStereoLayerState>())
++    , m_window(window)
++    , m_generation(window->generation())
+ {
+-    if (pair.isNull() || pair.width() % 2 != 0) {
++    Connection *c = s_connection;
++    wl_surface *parent = window->surface();
++    if (!c || !parent) {
++        d->error = QStringLiteral("its window has no surface");
++        d->gone = true;
+         return;
+     }
+-    {
+-        QMutexLocker lock(&d->mutex);
+-        d->hidden = false;
++    if (!c->layerFailure.isEmpty()) {
++        d->error = c->layerFailure;
++        d->gone = true;
++        return;
+     }
+-    QMutexLocker lock(&m_jobMutex);
+-    m_pending = pair;
+-    m_pendingAlpha = alpha;
+-    m_hasPending = true;
+-    m_condition.wakeAll();
++    d->connection = c;
++    // the declaration library keeps its state for the connection's thread: made there
++    c->call([&] {
++        PipeWireStereoLayerState *s = d.get();
++        s->surface = wl_compositor_create_surface(c->compositor);
++        s->subsurface = wl_subcompositor_get_subsurface(c->subcompositor, s->surface, parent);
++        wl_subsurface_place_below(s->subsurface, parent);
++        // synchronized with the window, as a subsurface starts: what the layer commits is applied
++        // by the window's own next commit
++        s->viewport = wp_viewporter_get_viewport(c->viewporter, s->surface);
++        // the window's surface keeps the pointer: the layer takes no input
++        wl_region *empty = wl_compositor_create_region(c->compositor);
++        wl_surface_set_input_region(s->surface, empty);
++        wl_region_destroy(empty);
++        // the format only, no wp_content_type_v1 of its own; effective with the first commit, the
++        // one that brings the first frame, so the compositor never gets the two views undeclared
++        const int declared = stereo_declare_wayland_format(s->surface, STEREO_SBS_FULL);
++        if (declared < 0) {
++            s->error = QStringLiteral("the compositor's stereo content declaration failed (%1)").arg(QString::fromLocal8Bit(strerror(-declared)));
++        } else {
++            s->declared = true;
++        }
++        wl_display_flush(c->display);
++    });
++    if (!d->declared) {
++        // nothing was committed: its objects go at once
++        c->call([this] {
++            d->destroy();
++        });
++        return;
++    }
++    window->adopt(d);
+ }
+ 
+-void PipeWireStereoLayer::hide()
++PipeWireStereoLayer::~PipeWireStereoLayer()
+ {
+     {
+-        QMutexLocker lock(&m_jobMutex);
+-        m_pending = QImage();
+-        m_hasPending = false;
++        QMutexLocker lock(&d->mutex);
++        if (d->gone) {
++            return;
++        }
+     }
+-    QMutexLocker lock(&d->mutex);
+-    d->hidden = true;
+-    m_shown = false;
+-    if (!d->mapped || !d->surface) {
+-        return;
++    if (m_window && m_window->generation() == m_generation) {
++        m_window->retire(d);
++    } else if (Connection *c = s_connection) {
++        c->post([layer = d] {
++            layer->destroy();
++        });
+     }
+-    wl_surface_attach(d->surface, nullptr, 0, 0);
+-    wl_surface_commit(d->surface);
+-    wl_display_flush(d->display);
+-    d->mapped = false;
+ }
+ 
+-bool PipeWireStereoLayer::Private::present(const QImage &frame, bool alpha)
++bool PipeWireStereoLayer::isValid() const
+ {
+-    const QImage pair = frame.convertToFormat(alpha ? QImage::Format_ARGB32_Premultiplied : QImage::Format_RGB32);
+-    QMutexLocker lock(&mutex);
+-    if (hidden || placed.isEmpty() || !surface || !error.isEmpty()) {
++    QMutexLocker lock(&d->mutex);
++    return !d->gone && d->error.isEmpty();
++}
++
++QString PipeWireStereoLayer::error() const
++{
++    QMutexLocker lock(&d->mutex);
++    return d->error;
++}
++
++bool PipeWireStereoLayer::hasFrame() const
++{
++    QMutexLocker lock(&d->mutex);
++    return !d->gone && (d->pending || d->shown);
++}
++
++bool PipeWireStereoLayer::prepare(QSize pixels, uint32_t format, const std::function<bool(unsigned char *data, QString *why)> &write)
++{
++    QMutexLocker lock(&d->mutex);
++    if (d->gone) {
++        return true;
++    }
++    if (pixels.isEmpty() || pixels.width() % 2 != 0) {
++        d->error = QStringLiteral("its frames are %1 pixels wide, which cannot be two views of one width").arg(pixels.width());
+         return false;
+     }
+-    // Nothing is listened to on the layer's queue but the release of buffers
+-    wl_display_dispatch_queue_pending(display, queue);
+-
+-    const uint32_t format = alpha ? shmArgb8888 : shmXrgb8888;
+-    Buffer *buffer = nullptr;
+-    for (Buffer &candidate : buffers) {
+-        if (candidate.buffer && (candidate.pixels != pair.size() || candidate.format != format) && !candidate.busy) {
+-            destroyBuffer(candidate);
++    const auto fits = [&](const PipeWireStereoBuffer *b) {
++        return b && b->buffer && b->pixels == pixels && b->format == format;
++    };
++    // the frame not committed yet is replaced; else a buffer of this size the compositor does not hold
++    PipeWireStereoBuffer *target = fits(d->pending) ? d->pending : nullptr;
++    for (auto &b : d->buffers) {
++        if (!target && fits(b.get()) && !b->busy) {
++            target = b.get();
+         }
+-        if (candidate.busy) {
+-            continue;
++    }
++    // else a new one, in an empty place or in the place of one the compositor does not hold
++    for (auto &b : d->buffers) {
++        if (target) {
++            break;
+         }
+-        if (!candidate.buffer && !createBuffer(candidate, globals.shm, queue, pair.size(), format)) {
++        if (!b) {
++            b = std::make_unique<PipeWireStereoBuffer>();
++            b->layer = d.get();
++        }
++        if (b->buffer && (b->busy || b.get() == d->pending)) {
+             continue;
+         }
+-        buffer = &candidate;
+-        break;
++        if (b.get() == d->shown) {
++            d->shown = nullptr;
++        }
++        destroyBuffer(*b);
++        QString why;
++        if (!createBuffer(*b, d->connection, pixels, format, &why)) {
++            d->error = why;
++            return false;
++        }
++        target = b.get();
+     }
+-    if (!buffer) {
+-        return false; // the compositor holds them all: this frame is dropped
++    if (!target) {
++        return true; // the compositor holds every buffer: this frame is dropped, and the next comes
+     }
+-    const int stride = pair.width() * 4;
+-    for (int y = 0; y < pair.height(); ++y) {
+-        memcpy(buffer->data + size_t(y) * stride, pair.constScanLine(y), stride);
++    QString why;
++    if (!write(target->data, &why)) {
++        d->error = why;
++        return false;
+     }
+-
+-    if (!declared) {
+-        // Effective with the commit below: the compositor never gets the two views undeclared
+-        const int result = stereo_declare_wayland(surface, STEREO_SBS_FULL, STEREO_CLASS_NONE, 0);
+-        if (result < 0) {
+-            error = QStringLiteral("declaring the stereo content failed: %1").arg(QString::fromLocal8Bit(strerror(-result)));
+-            qCWarning(PIPEWIRE_LOGGING) << "PipeWireSourceItem:" << error;
+-            return false;
+-        }
+-        declared = true;
++    d->pending = target;
++    if (target == d->shown) {
++        d->shown = nullptr;
+     }
+-    setOpaque(!alpha);
+-    buffer->busy = true;
+-    wl_surface_attach(surface, buffer->buffer, 0, 0);
+-    wl_surface_damage_buffer(surface, 0, 0, pair.width(), pair.height());
+-    wl_surface_commit(surface);
+-    wl_display_flush(display);
+-    mapped = true;
++    d->trim();
+     return true;
+ }
+ 
+-void PipeWireStereoLayer::run()
++void PipeWireStereoLayer::commit(const QRect &rect)
+ {
+-    const bool made = d->create(m_window);
+-    {
+-        QMutexLocker lock(&m_jobMutex);
+-        m_valid = made;
+-        m_created = true;
+-        m_condition.wakeAll();
+-    }
+-    while (made) {
+-        QImage job;
+-        bool alpha = false;
+-        {
+-            QMutexLocker lock(&m_jobMutex);
+-            while (!m_hasPending && !m_stopping) {
+-                m_condition.wait(&m_jobMutex);
+-            }
+-            if (m_stopping) {
+-                break;
+-            }
+-            job = std::move(m_pending);
+-            alpha = m_pendingAlpha;
+-            m_pending = QImage();
+-            m_hasPending = false;
+-        }
+-        const bool presented = d->present(job, alpha);
+-        const bool failed = !error().isEmpty();
+-        if ((presented && !m_shown.exchange(true)) || failed) {
+-            if (m_shownCallback) {
+-                m_shownCallback();
+-            }
+-        }
+-        if (failed) {
+-            break;
+-        }
++    QMutexLocker lock(&d->mutex);
++    if (d->gone || rect.isEmpty() || (!d->pending && !d->shown)) {
++        return;
+     }
+-    // Waits for the end: the declaration's state belongs to this thread
+-    QMutexLocker lock(&m_jobMutex);
+-    while (!m_stopping) {
+-        m_condition.wait(&m_jobMutex);
++    bool changed = false;
++    if (rect.topLeft() != d->placed.topLeft() || !d->mapped) {
++        // the window's state: applied with its next commit, the frame that draws the hole there
++        wl_subsurface_set_position(d->subsurface, rect.x(), rect.y());
++    }
++    if (rect.size() != d->placed.size()) {
++        wp_viewport_set_destination(d->viewport, rect.width(), rect.height());
++        // the frames are opaque (wl_shm formats without alpha)
++        wl_region *region = wl_compositor_create_region(d->connection->compositor);
++        wl_region_add(region, 0, 0, rect.width(), rect.height());
++        wl_surface_set_opaque_region(d->surface, region);
++        wl_region_destroy(region);
++        changed = true;
+     }
+-    lock.unlock();
+-    d->destroy();
++    PipeWireStereoBuffer *attach = d->pending;
++    if (!attach && !d->mapped) {
++        attach = d->shown; // shown again with the frame it kept
++    }
++    if (attach) {
++        d->pending = nullptr;
++        d->shown = attach;
++        attach->busy = true;
++        wl_surface_attach(d->surface, attach->buffer, 0, 0);
++        wl_surface_damage_buffer(d->surface, 0, 0, attach->pixels.width(), attach->pixels.height());
++        changed = true;
++    }
++    if (changed) {
++        wl_surface_commit(d->surface);
++    }
++    d->placed = rect;
++    d->mapped = true;
++    d->trim();
++    wl_display_flush(d->connection->display);
+ }
++
++#include "moc_pipewirestereolayer_p.cpp"
+diff --git a/src/pipewirestereolayer_p.h b/src/pipewirestereolayer_p.h
+index 6e180ab..da48bef 100644
+--- a/src/pipewirestereolayer_p.h
++++ b/src/pipewirestereolayer_p.h
+@@ -7,82 +7,174 @@
+ 
+ #pragma once
+ 
+-#include <QImage>
++#include <QList>
+ #include <QMutex>
++#include <QObject>
++#include <QPointer>
+ #include <QRect>
++#include <QSize>
+ #include <QString>
+-#include <QThread>
+-#include <QWaitCondition>
+ 
+ #include <atomic>
+ #include <functional>
+ #include <memory>
+ 
+-class QWindow;
++class QQuickItem;
++class QQuickWindow;
++struct wl_surface;
+ 
+ // A stream marked as two views side by side, left first (the mark KWin puts on a window's stream
+ // when the window is on a 3D output), is shown here as what it is: a Wayland subsurface below the
+ // window's own surface holds both views at their own resolution and is declared to the compositor
+ // as full side by side stereo content, so that the compositor shows each view to its eye and
+-// scales them once, at the output. The window leaves a transparent hole over it, so the item's
+-// surroundings stay the window's own, the same in both eyes.
++// scales them once, at the output. The item leaves a transparent hole over it, so its surroundings
++// stay the window's own, the same in both eyes.
+ //
+-// The library that declares stereo content keeps its state per thread, and the GUI thread of a
+-// Plasma shell already holds the stereo layer's, so the layer lives on a thread of its own, as the
+-// edition's Qt Multimedia does for its video (QQuickVideoStereoLayer and its presenter).
++// What can be shared is made once per process: a thread with its own event queue, which the
++// declaration library needs because it keeps its state per thread (a Plasma shell's GUI thread
++// already holds the stereo layer's), one registry and one of each global. The protocol has no
++// request that frees a registry, a wl_compositor or a version 1 wl_shm, so made per item they
++// would grow on the compositor with every preview shown. A window holds what follows its surface
++// (PipeWireStereoWindow), and a layer only its own objects (PipeWireStereoLayer).
+ //
+-// Qt destroys a window's wl_surface before it says so (QWaylandWindow::reset()), and KWin ends a
+-// connection that moves a subsurface whose parent is gone ("no parent"). So the subsurface is made
+-// while the GUI thread waits for it, and place() is called only where the window's surface cannot
+-// go away meanwhile: on the GUI thread, or in the scene graph's synchronization, while the GUI
+-// thread waits. The thread of the layer touches only its own surface.
+-class PipeWireStereoLayer : private QThread
++// A layer's subsurface is synchronized with its window: everything the layer changes (a frame,
++// its place, its size, its removal) is committed while the scene graph synchronises a frame of the
++// window, so the window's own commit of that frame applies the layer and the hole together.
++
++namespace PipeWireStereo
+ {
++// Why no pair can be shown in a layer in this process (not Wayland, a compositor without
++// subsurfaces, viewports, wl_shm or the stereo content declaration); empty when one can. GUI thread
++QString unsupportedReason();
++
++// wl_shm formats of a layer's frames: B, G, R, X in memory, and R, G, B, X (what glReadPixels gives)
++constexpr uint32_t shmXrgb8888 = 1;
++constexpr uint32_t shmXbgr8888 = 0x34324258;
++// whether the compositor takes frames in this wl_shm format (XRGB8888 always)
++bool shmOffers(uint32_t format);
++}
++
++struct PipeWireStereoLayerState;
++
++// A window that shows pairs in layers: its surface followed through Qt, its layers torn down
++// before Qt destroys the surface, and whether it is on an output that shows 3D (the compositor's
++// kde_stereo_depth_v1 state of the window's surface). One per window, made on first use.
++class PipeWireStereoWindow : public QObject
++{
++    Q_OBJECT
+ public:
+-    // Why no pair can be shown in a layer in this process (not Wayland, a compositor without
+-    // subsurfaces, viewports, wl_shm or the stereo content declaration); empty when one can
+-    static QString unsupportedReason();
++    enum class Output {
++        Unknown, // not said yet by the compositor
++        Flat, // the window is not shown in depth: a 2D output, or lying behind the active window
++        Stereo,
++        NotTold, // nothing says it (no kde_stereo_depth_v1, or no connection): a pair is shown in a layer wherever one is taken, or says why not
++    };
+ 
+-    // Makes the layer under the window's current surface; `shown` is called on the layer's thread
+-    // when a frame is on the screen for the first time since it was made or hidden
+-    PipeWireStereoLayer(QWindow *window, std::function<void()> shown);
+-    ~PipeWireStereoLayer() override;
++    // GUI thread; nullptr outside Wayland
++    static PipeWireStereoWindow *of(QQuickWindow *window);
+ 
+-    // Whether the layer was made; error() says why not
+-    bool isValid() const
++    // why no layer can be made under this window; empty when one can
++    QString failure() const
+     {
+-        return m_valid;
++        return m_failure;
+     }
+-    QString error() const;
++    Output output() const
++    {
++        return Output(m_output.load());
++    }
++    // the window's current surface, nullptr while it has none: the GUI thread, or the render
++    // thread while the scene graph synchronises
++    wl_surface *surface() const
++    {
++        return m_surface;
++    }
++    // changes whenever the window's surface does
++    quint64 generation() const
++    {
++        return m_generation;
++    }
++
++    // an item to polish and update when the output or the surface changes (GUI thread)
++    void follow(QQuickItem *item);
++    void unfollow(QQuickItem *item);
++
++    // GUI thread: a layer its item lets go of while the window lives leaves the screen in the next
++    // frame the window draws (the frame that no longer draws its hole), and is destroyed after that
++    // frame is swapped
++    void retire(std::shared_ptr<PipeWireStereoLayerState> layer);
++    // a layer made under this window, torn down with the window's surface
++    void adopt(const std::shared_ptr<PipeWireStereoLayerState> &layer);
+ 
+-    // The rectangle the views are shown in, in the coordinates of the window's surface (logical
+-    // pixels); nothing is shown before it is set
+-    void place(const QRect &rect);
+-    // A frame: both views side by side, left first, each at its own resolution. Only the newest
+-    // frame waits when the layer is slower than the stream
+-    void submit(const QImage &pair, bool alpha);
+-    // Takes the layer off the screen until the next frame
+-    void hide();
+-    // Whether a frame is on the screen
+-    bool isShown() const
++    // the compositor's word on the window's surface (the connection's thread queues it here)
++    void outputTold(quint64 generation, int output);
++
++private Q_SLOTS:
++    // reached by the names of Qt's Wayland window signals, so that nothing of Qt's private ABI
++    // is linked: surfaceRoleCreated(), then surfaceRoleDestroyed() before the surface is
++    // destroyed and surfaceDestroyed() after it
++    void surfaceMade();
++    void surfaceGoing();
++
++private:
++    explicit PipeWireStereoWindow(QQuickWindow *window);
++    ~PipeWireStereoWindow() override;
++    void attachPlatformWindow();
++    void beforeSync();
++    void afterSwap();
++    void updateItems();
++    bool eventFilter(QObject *watched, QEvent *event) override;
++
++    QQuickWindow *m_window;
++    QObject *m_platformWindow = nullptr;
++    QList<QMetaObject::Connection> m_platformConnections;
++    QString m_failure;
++    wl_surface *m_surface = nullptr;
++    wl_surface *m_watched = nullptr;
++    quint64 m_generation = 0;
++    std::atomic_int m_output = int(Output::Unknown);
++    QList<QPointer<QQuickItem>> m_items;
++
++    QMutex m_mutex;
++    QList<std::weak_ptr<PipeWireStereoLayerState>> m_layers;
++    QList<std::shared_ptr<PipeWireStereoLayerState>> m_retiring;
++    QList<std::shared_ptr<PipeWireStereoLayerState>> m_afterFrame;
++};
++
++// One item's layer: its surface, subsurface, viewport, buffers and declaration, and nothing else.
++// Made and let go of by its item on the GUI thread, which keeps it only while the item is shown;
++// placed and committed while the scene graph synchronises (the GUI thread waits then); its frames
++// prepared on the GUI thread or on the render thread.
++class PipeWireStereoLayer
++{
++public:
++    // Makes the layer under the window's current surface; error() says why not
++    explicit PipeWireStereoLayer(PipeWireStereoWindow *window);
++    // Gives the layer to its window, which takes it off the screen in its next frame
++    ~PipeWireStereoLayer();
++
++    bool isValid() const;
++    QString error() const;
++    // the window surface it was made under (PipeWireStereoWindow::generation())
++    quint64 generation() const
+     {
+-        return m_shown;
++        return m_generation;
+     }
+ 
++    // A frame: both views side by side, left first, each at its own resolution, rows top first, in
++    // a wl_shm `format` (PipeWireStereo::shmXrgb8888 or shmXbgr8888; shown opaque). `write` fills
++    // the buffer's memory (stride width * 4) and returns false with `why` set when it cannot.
++    // Returns false with error() set when no buffer can be made for the frame or `write` failed; a
++    // frame dropped because the compositor still holds every buffer returns true and says nothing.
++    bool prepare(QSize pixels, uint32_t format, const std::function<bool(unsigned char *data, QString *why)> &write);
++    // whether a frame is prepared or shown
++    bool hasFrame() const;
++
++    // While the scene graph synchronises a frame: the layer at `rect` (whole logical pixels of the
++    // window's surface) with the frame prepared last, applied by the window's commit of this frame
++    void commit(const QRect &rect);
++
+ private:
+-    void run() override;
+-
+-    struct Private;
+-    std::unique_ptr<Private> d;
+-    QWindow *m_window;
+-    std::function<void()> m_shownCallback;
+-    QMutex m_jobMutex;
+-    QWaitCondition m_condition;
+-    QImage m_pending;
+-    bool m_pendingAlpha = false;
+-    bool m_hasPending = false;
+-    bool m_stopping = false;
+-    bool m_created = false;
+-    bool m_valid = false;
+-    std::atomic_bool m_shown = false;
++    std::shared_ptr<PipeWireStereoLayerState> d;
++    QPointer<PipeWireStereoWindow> m_window;
++    quint64 m_generation = 0;
+ };

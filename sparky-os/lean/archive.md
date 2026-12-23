@@ -271,6 +271,8 @@ The gate takes the dated view for such a predecessor, and for every package whos
 - no version of that name in the candidate view's authenticated indexes meets the relation;
 - a version of that name in the publication view's authenticated indexes does.
 
+The versions of a name are those of the packages called so and those at which a package provides it, `Provides: NAME (= VERSION)` (Debian Policy 7.5); a provide without a version meets no versioned relation.
+
 The dated solve that follows must still succeed, and it is then a real baseline: the comparison and the predecessor's start probes run in full.
 A pin that the publication view never met, or a pin on a name the edition itself carries, stays a refusal.
 The evidence (`dated-predecessor-eligibility.json`) records each such relation as `moved_outside_relations`, with the versions found in both views.
@@ -278,6 +280,10 @@ The evidence (`dated-predecessor-eligibility.json`) records each such relation a
 Symptom (round r1127a, row 933): `predecessor failure is not exclusively outside the candidate set` for the codec and for the two metapackages that depend on it, after 386 inputs.
 Cause: the rule read a candidate-named owner as a cause inside the candidate set, unless the relation's name was absent from every index; a name that is present at another version was not considered.
 How it was found: the rehearsal on the 123 changed packages did not hold the codec's successor as a gate input, so the same refusal was attributed outside the candidate set there and took the dated view; the official run takes every package new to the destination.
+
+Symptom (row 1323, the round after r1215a): the same refusal for `marble-maps`, whose pin is `qt6-webengine-private-abi (= 6.11.2)`, after Debian's Qt WebEngine went to 6.140.0.
+Cause: the versions compared were only those of packages with that name, and no package is called `qt6-webengine-private-abi`; the versions it is provided at were not read.
+How it was found: the rehearsal of the whole official list, with `--collect-predecessor-stops`; Marble's own build had passed its gate, which asks for no published predecessor.
 
 Use `--collect-predecessor-stops` for a complete inventory of uncovered predecessor-eligibility refusals.
 Each refusal is printed and retained in `predecessor-stops.json`; checking continues with the next input and the invocation exits 1 if any remains.

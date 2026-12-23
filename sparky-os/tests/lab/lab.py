@@ -192,7 +192,8 @@ class Lab:
             env["LAB_MEMORY"] = str(lim["memory"])
         for k in sorted(env):
             a += ["-e", "%s=%s" % (k, env[k])]
-        a += [s.get("image", row.get("image"))]
+        image = s.get("image", row.get("image"))
+        a += [image]
         a += list(cmd if cmd is not None else s["cmd"])
         return a
 

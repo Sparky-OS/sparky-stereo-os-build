@@ -1,0 +1,875 @@
+Description: One clock bound of 50 ms, said; an ended panel session is Stopped; a controller's name as an argument
+ Row 1301, continuation 3, after the second reading of +stereo3d33.
+ The clock: a pose time uncertain by more than 50 ms is unavailable
+ (TimingUnavailable), the one bound the protocol page writes and both
+ pose readers apply (Plasma Stereo VR Home and the OpenXR runtime's RDP
+ head target); +33 delivered times up to 100 ms, and between 50 and
+ 100 ms KRdp said Active while both readers refused every pose. The
+ journal says once why the time is unavailable, with the figure, and
+ once when it is known within 50 ms again (STEREO_CLOCK, TimingLines.h).
+ The figure is the main session's, from round trips of 16 to 27 ms and
+ 39 to 50 ms measured on two phone links, not a limit of perception.
+ The panel session's end (its grant no longer active) reaches the phone
+ as STATUS Stopped with no reason, and the pose readers are stopped the
+ same way; a wrong peer or a revoked approval stays Error with
+ PermissionDenied.
+ The problems engine reads every word that begins with "--" as an
+ option, so the controller's name goes inside --details ("args"), never
+ as a word of the command line; bytes that are not UTF-8 become '?'.
+ A session's first listing waits for running table lookups before it
+ clears records; a known entry without Start, or an unknown pad without
+ Start, clears the record kept for an earlier reason and says the new
+ one once.
+ Tests: ClockSyncTest (the bound, the drift past it, the journal's
+ lines), SessionTest (the ended panel session, a late pose after it, the
+ wrong-peer control), ProblemRecordsTest (the name in the details, a
+ real-engine row with a pad named "--json", UTF-8), ControllerReaderTest
+ (four rows); red on r1301-0004 by behaviour.
+Author: Daniel Campos Ramos
+Origin: vendor
+Bug-Upstream: Searched KRdp's master (fetched 2026-12-09): it reads no
+ game controller and maps no phone clock; this code is the edition's own.
+Forwarded: no
+Assisted-by: Claude Opus 5.5
+Last-Update: 2026-12-20
+
+diff --git a/autotests/stereotracking/ClockSyncTest.cpp b/autotests/stereotracking/ClockSyncTest.cpp
+index 9ac5d62..0e66d57 100644
+--- a/autotests/stereotracking/ClockSyncTest.cpp
++++ b/autotests/stereotracking/ClockSyncTest.cpp
+@@ -1,6 +1,7 @@
+ // SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #include "ClockSync.h"
++#include "TimingLines.h"
+ #include <cstdio>
+ using namespace KRdp::StereoTracking;
+ #define CHECK(t)                                                                                                                                               \
+@@ -27,7 +28,7 @@ static int probes()
+     CHECK(mapped && mapped->timeNs == now - 10000000);
+     CHECK(mapped->uncertaintyNs >= 2000000 && mapped->uncertaintyNs < 2100000);
+     // Row 1301 c2, clock limit: 11 s after the best exchange the drift allowance makes the time uncertain by about 13 ms;
+-    // that is delivered (it was refused at 10 ms before), and only beyond 100 ms is the time unavailable.
++    // that is delivered (it was refused at 10 ms before); beyond 50 ms the time is unavailable (continuation 3).
+     const auto later = clock.map(now + offset, now + 11000000000ULL);
+     CHECK(later && later->uncertaintyNs > 10000000 && later->uncertaintyNs < 14000000);
+     CHECK(!clock.map(now + offset, now + 100000000000ULL));
+@@ -72,7 +73,7 @@ static int roundTrips()
+         }
+         const auto slowMapped = slow.map(t3 + phoneAhead, t3 + 25000000);
+         CHECK(slowMapped && slowMapped->uncertaintyNs >= 25000000 && slowMapped->uncertaintyNs < 25100000);
+-        // Beyond the late-pose bound (a 210 ms round trip) the time is unavailable.
++        // Far beyond the bound (a 210 ms round trip) the time is unavailable.
+         ClockSync far;
+         for (uint64_t i = 0; i < 8; ++i) {
+             const uint64_t t0 = 2000000000ULL + i * 250000000ULL;
+@@ -80,10 +81,45 @@ static int roundTrips()
+             CHECK(far.addExchange(t0, t0 + 105000000 + phoneAhead, t0 + 105000000 + phoneAhead, t3));
+         }
+         CHECK(!far.map(t3 + phoneAhead, t3 + 1000000));
+-        std::puts("PASS a 50 ms round trip delivered at about 25 ms; a 210 ms one (105 ms, beyond the 100 ms bound) unavailable");
++        std::puts("PASS a 50 ms round trip delivered at about 25 ms; a 210 ms one (105 ms) unavailable");
+     }
+     return 0;
+ }
++// Row 1301, continuation 3, settled point 2: one bound, 50 ms, the protocol page's; a time known only less well than that
++// is unavailable, never delivered for a reader to refuse.
++static ClockSync roundTrip(uint64_t rttNs, uint64_t &t3)
++{
++    ClockSync clock;
++    for (uint64_t i = 0; i < 8; ++i) {
++        const uint64_t t0 = 2000000000ULL + i * 250000000ULL;
++        t3 = t0 + rttNs;
++        clock.addExchange(t0, t0 + rttNs / 2 + 7000000000ULL, t0 + rttNs / 2 + 7000000000ULL, t3);
++    }
++    return clock;
++}
++static int bound()
++{
++    uint64_t t3 = 0;
++    const auto at50 = roundTrip(100000000, t3).map(t3 - 30000000 + 7000000000ULL, t3);
++    if (!at50 || at50->uncertaintyNs != 50000000)
++        std::puts("FAIL a 100 ms round trip (50 ms, the bound itself): not delivered at 50 ms");
++    CHECK(at50 && at50->uncertaintyNs == 50000000);
++    std::puts("PASS a 100 ms round trip: the time is delivered, uncertain by 50 ms, the bound itself");
++    const auto at55 = roundTrip(110000000, t3).map(t3 - 30000000 + 7000000000ULL, t3);
++    if (at55)
++        std::printf("FAIL a 110 ms round trip: the time is delivered, uncertain by %.3f ms, beyond the 50 ms every reader accepts\n", at55->uncertaintyNs / 1e6);
++    CHECK(!at55);
++    // A 98 ms round trip is known within 49 ms; with the drift allowance (1000 ppm) it passes 50 ms 1 s after its best
++    // exchange: delivered at 0.9 s (49.9 ms), unavailable at 1.1 s (50.1 ms).
++    auto drifting = roundTrip(98000000, t3);
++    const auto early = drifting.map(t3 + 7000000000ULL, t3 + 900000000);
++    const auto late = drifting.map(t3 + 7000000000ULL, t3 + 1100000000);
++    if (!early || late)
++        std::puts("FAIL the drift allowance: a 98 ms round trip should be delivered 0.9 s after its exchange and unavailable at 1.1 s");
++    CHECK(early && !late);
++    std::puts("PASS a 110 ms round trip (55 ms) is unavailable; 49 ms becomes unavailable when the drift allowance takes it past 50 ms");
++    return 0;
++}
+ static int note()
+ {
+     {
+@@ -100,10 +136,36 @@ static int note()
+     }
+     return 0;
+ }
++static int journal()
++{
++    // Channel's journal at each logged state change (TimingNote): why the time is unavailable, once, and its return,
++    // once; nothing for a TimingUnavailable whose uncertainty is within the bound or not known yet.
++    using KRdp::TrackingReason;
++    using KRdp::TrackingState;
++    TimingNote timing;
++    const auto unknown = timing.stateLogged(TrackingState::Unavailable, TrackingReason::TimingUnavailable, std::nullopt, std::nullopt);
++    const auto within = timing.stateLogged(TrackingState::Unavailable, TrackingReason::TimingUnavailable, 50000000, std::nullopt);
++    const auto plainActive = timing.stateLogged(TrackingState::Active, TrackingReason::None, 20000000, 20000000);
++    const auto refused = timing.stateLogged(TrackingState::Unavailable, TrackingReason::TimingUnavailable, 61250000, 49000000);
++    const auto stale = timing.stateLogged(TrackingState::Paused, TrackingReason::StaleInput, 61250000, 49000000);
++    const auto back = timing.stateLogged(TrackingState::Active, TrackingReason::None, 30000000, 30100000);
++    const auto again = timing.stateLogged(TrackingState::Active, TrackingReason::None, 30000000, 30100000);
++    const std::string expected =
++        "STEREO_CLOCK the phone's pose times are known only within 61.2 ms on this link, more than the 50 ms a pose reader accepts: head tracking is "
++        "unavailable (TimingUnavailable) until they are known within 50 ms again";
++    const bool ok = !unknown && !within && !plainActive && refused && *refused == expected && !stale && back
++        && *back == "STEREO_CLOCK the phone's pose times are known within 30.1 ms again, within the 50 ms a pose reader accepts: head tracking goes on" && !again;
++    if (!ok)
++        std::printf("FAIL the journal's clock lines: refused \"%s\", back \"%s\"\n", refused ? refused->c_str() : "(none)", back ? back->c_str() : "(none)");
++    CHECK(ok);
++    std::printf("PASS the journal says once why the time is unavailable (\"%s\") and once that it is back; nothing within the bound or before the clock is known\n",
++                expected.c_str());
++    return 0;
++}
+ int main()
+ {
+-    const int failed = probes() + roundTrips() + note();
++    const int failed = probes() + roundTrips() + note() + bound() + journal();
+     if (failed)
+-        std::printf("FAIL: %d of 3 groups failed\n", failed);
++        std::printf("FAIL: %d of 5 groups failed\n", failed);
+     return failed ? 1 : 0;
+ }
+diff --git a/autotests/stereotracking/ControllerReaderTest.cpp b/autotests/stereotracking/ControllerReaderTest.cpp
+index 6bb26fb..3050b9f 100644
+--- a/autotests/stereotracking/ControllerReaderTest.cpp
++++ b/autotests/stereotracking/ControllerReaderTest.cpp
+@@ -917,6 +917,60 @@ int main()
+         row(same(a, {{Up, Pressed, 1100}, {Up, Released, 1103}}) && b.empty(),
+             "a 3 ms blip read 27 ms after its press: the press and the release leave in the same turn, which the phone takes as a press (" + text(a) + ")");
+     }
++    // Continuation 3, the second reading's 2.4: a record is never cleared while its cause may stand, nor kept with a reason
++    // that no longer holds.
++    {
++        // The first listing comes while a pad's table lookup runs: that pad's earlier record is not cleared before the
++        // answer; the lookup fails, so it is kept, and only then are the other records cleared.
++        Rig r;
++        const std::string why = "/usr/libexec/krdp_controller_table exited with 1: stand-in";
++        r.table["Pad event20"] = {TableAnswer{TableAnswer::Kind::Pending, "", ""}, TableAnswer{TableAnswer::Kind::Failed, "", why}};
++        r.reader.found(Rig::pad(A), 0);
++        r.reader.listed();
++        const auto atListing = r.problems;
++        r.poll(1000);
++        const auto keep = "keep " + Rig::recordOf(A) + " Pad event20: the desktop's controller table could not be read: " + why;
++        row(atListing.empty() && r.problems == std::vector<std::string>{keep, "clear all but { " + Rig::recordOf(A) + " }"},
++            "listed while its lookup runs: nothing is cleared at the listing; the lookup fails, the record is kept, then the others are cleared ("
++                + std::to_string(atListing.size()) + " call(s) at the listing)");
++    }
++    {
++        // The same, and the lookup answers: the pad is read, so its earlier record goes with the others after the answer.
++        Rig r;
++        r.table["Pad event20"] = {TableAnswer{TableAnswer::Kind::Pending, "", ""}, TableAnswer{}};
++        r.reader.found(Rig::pad(A), 0);
++        r.reader.listed();
++        const auto atListing = r.problems;
++        r.poll(1000);
++        row(atListing.empty() && r.reader.opened() == 1 && r.problems == std::vector<std::string>{"clear all but { }"},
++            "listed while its lookup runs, then read: the records are cleared after the answer, not before it");
++    }
++    {
++        // A known pad that could not be opened (a record, "Permission denied") is opened later, and its table entry has no
++        // Start: it is not read for the menu, by the table, so the old reason goes with its record.
++        Rig r;
++        const std::string noStart = "03000000000000000000000000000000,Pad without Start,a:b0,dpup:h0.1,dpdown:h0.4,platform:Linux,";
++        r.table["Pad event20"] = {TableAnswer{TableAnswer::Kind::Known, noStart, ""}};
++        r.denied.insert("/dev/input/event20");
++        r.reader.found(Rig::pad(A), 0);
++        r.denied.clear();
++        r.reader.found(Rig::pad(A), 100);
++        const auto keep = "keep " + Rig::recordOf(A) + " Pad event20: Permission denied";
++        row(r.problems == std::vector<std::string>{keep, "clear " + Rig::recordOf(A)} && r.reader.opened() == 0 && logged(r, {"is not read for the phone's menu: the desktop's controller table names no Start"}),
++            "a known pad whose entry lacks Start, once it can be opened: its record of \"Permission denied\" is cleared, the journal says why it is not read ("
++                + std::to_string(r.problems.size()) + " record call(s))");
++    }
++    {
++        // A pad the table could not be asked about (a record), then, at udev's CHANGE for the same node, unknown to it and
++        // without Start: it is not read, by the kernel's codes, so the record about the table goes.
++        Rig r;
++        r.table["Pad event20"] = {TableAnswer{TableAnswer::Kind::Failed, "", "stand-in"}, TableAnswer{}};
++        r.reader.found(Rig::pad(A, false), 0);
++        r.reader.found(Rig::pad(A, false), 100);
++        row(r.problems.size() == 2 && r.problems[1] == "clear " + Rig::recordOf(A) && r.reader.opened() == 0 && logged(r, {"no Menu (Start) button"}),
++            "a pad the table could not be asked about, then unknown to it and without Start: its record goes and the journal says why it is not read ("
++                + std::to_string(r.problems.size()) + " record call(s))");
++    }
+     std::printf("%s: %d failing row(s)\n", failures ? "FAIL" : "PASS", failures);
+     return failures ? 1 : 0;
+ }
+diff --git a/autotests/stereotracking/ProblemRecordsTest.cpp b/autotests/stereotracking/ProblemRecordsTest.cpp
+index e0da92f..9b45782 100644
+--- a/autotests/stereotracking/ProblemRecordsTest.cpp
++++ b/autotests/stereotracking/ProblemRecordsTest.cpp
+@@ -54,6 +54,8 @@ int main()
+                 && none.empty(),
+             "output that is not such a list is refused; an empty list is a list");
+         row(ProblemRecords::quoted("a \"b\"\\\n\x01") == "\"a \\\"b\\\"\\\\\\u000a\\u0001\"", "a reason is quoted as a JSON string (control bytes as \\u00XX)");
++        row(ProblemRecords::utf8("Pad \xff \xc3\xa9 \xe2\x82\xac \xf0\x9f\x8e\xae \xc0\xaf \xed\xa0\x80 \xe2\x82") == "Pad ? \xc3\xa9 \xe2\x82\xac \xf0\x9f\x8e\xae ?? ??? ??",
++            "a name's bytes outside well-formed UTF-8 (a stray 0xff, an overlong '/', a surrogate, a cut sequence) become '?'; e, the euro sign and a pad emoji stay");
+     }
+     {
+         // A stand-in engine that records its calls and lists two records; one clear fails.
+@@ -80,8 +82,10 @@ int main()
+             records.wait();
+         }
+         const auto text = read(calls);
+-        const std::string expected = "keep --person --quiet --severity degraded --details {\"severity\":\"degraded\",\"reason\":\"Permission denied\"} krdp "
+-                                     "menu-keys-controller:a LOCAL18 Pad \"A\"\n"
++        // Continuation 3 (the second reading's 2.2): the controller's name goes as the message's argument inside --details,
++        // never as a word of the command line, where a name beginning with "--" would be read as an option.
++        const std::string expected = "keep --person --quiet --severity degraded --details {\"severity\":\"degraded\",\"reason\":\"Permission denied\","
++                                     "\"args\":[\"Pad \\\"A\\\"\"]} krdp menu-keys-controller:a LOCAL18\n"
+                                      "list --json krdp\n"
+                                      "clear --person krdp menu-keys-controller:b\n"
+                                      "clear --person krdp menu-keys-controller:a\n";
+@@ -150,6 +154,19 @@ int main()
+         std::set<std::string> last;
+         ProblemRecords::keysIn(read(dir + "/list3.json"), last);
+         row(listedLast == 0 && last.empty() && log.empty(), "clearing it leaves none; no call failed");
++        // Continuation 3: a pad whose name begins with "--" (a Bluetooth pad names itself) is kept with that name.
++        const std::string dashKey = "menu-keys-controller:0005:045e:0b13:98:7a:14:00:00:02";
++        records.keep(dashKey, "--json", "Permission denied");
++        records.wait();
++        const int listedDash = std::system((std::string(real) + " list --json krdp > " + dir + "/list4.json").c_str());
++        const std::string dash = read(dir + "/list4.json");
++        std::printf("the real engine's list --json after keeping a pad named --json:\n%s", dash.c_str());
++        std::set<std::string> dashKeys;
++        ProblemRecords::keysIn(dash, dashKeys);
++        row(listedDash == 0 && dashKeys == std::set<std::string>{dashKey} && dash.find("\"args\":[\"--json\"]") != std::string::npos && log.empty(),
++            "a pad named \"--json\": its record is kept with \"--json\" as the message's argument, and no call failed");
++        records.clear(dashKey);
++        records.wait();
+     } else {
+         std::puts("note: PROBLEMS_ENGINE not set, the real engine's rows were not run");
+     }
+diff --git a/autotests/stereotracking/SessionTest.cpp b/autotests/stereotracking/SessionTest.cpp
+index 8702b61..55fbbe7 100644
+--- a/autotests/stereotracking/SessionTest.cpp
++++ b/autotests/stereotracking/SessionTest.cpp
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: BSD-2-Clause
+ #include "Session.h"
+ #include <cstdlib>
++#include <string>
+ #include <iostream>
+ using namespace KRdp;
+ using namespace KRdp::StereoTracking;
+@@ -28,6 +29,7 @@ static uint64_t get(const std::vector<uint8_t> &p, size_t i, size_t n)
+ }
+ struct Consumer : StereoPoseConsumer {
+     int registered = 0, poses = 0, invalid = 0, removed = 0;
++    TrackingReason lastReason = TrackingReason::None;
+     bool registerSource(const TrackingSource &) noexcept override
+     {
+         ++registered;
+@@ -37,9 +39,10 @@ struct Consumer : StereoPoseConsumer {
+     {
+         ++poses;
+     }
+-    void invalidateSource(const TrackingSource &, TrackingReason) noexcept override
++    void invalidateSource(const TrackingSource &, TrackingReason reason) noexcept override
+     {
+         ++invalid;
++        lastReason = reason;
+     }
+     void unregisterSource(const TrackingSource &) noexcept override
+     {
+@@ -73,6 +76,57 @@ static Message hello()
+     h.payload[48] = 6;
+     return h;
+ }
++// Row 1301, continuation 3: rows that say their verdict and go on, so every one is seen.
++static int failures = 0;
++static void row(bool ok, const std::string &what)
++{
++    std::cout << (ok ? "PASS " : "FAIL ") << what << '\n';
++    if (!ok)
++        ++failures;
++}
++static std::string statusOf(const Message &m)
++{
++    if (m.type != Type::Status)
++        return "not a STATUS (type " + std::to_string(unsigned(m.type)) + ")";
++    return "STATUS " + std::to_string(get(m.payload, 0, 2)) + " reason " + std::to_string(get(m.payload, 2, 2));
++}
++// HELLO, SELECT, the phone's ACTIVE, eight clock exchanges and one pose that reaches the consumer.
++static bool establish(Session &s, std::vector<Message> &sent, uint32_t epoch, uint64_t &now, uint64_t &seq)
++{
++    if (!s.receive(encode(hello()), now))
++        return false;
++    Message active{Type::Status, epoch, 1, 5000000000, std::vector<uint8_t>(8)};
++    put(active.payload, 0, 1, 2);
++    if (!s.receive(encode(active), now))
++        return false;
++    seq = 2;
++    for (unsigned i = 0; i < 8; ++i) {
++        now += 25000000;
++        s.tick(now);
++        if (sent.back().type != Type::ClockRequest)
++            return false;
++        const uint64_t t0 = get(sent.back().payload, 0, 8);
++        Message r{Type::ClockResponse, epoch, seq++, 0, std::vector<uint8_t>(24)};
++        put(r.payload, 0, t0, 8);
++        put(r.payload, 8, t0 + 5001000000, 8);
++        put(r.payload, 16, t0 + 5001100000, 8);
++        if (!s.receive(encode(r), t0 + 2100000))
++            return false;
++    }
++    return true;
++}
++static Message posture(uint32_t epoch, uint64_t seq, uint64_t phoneTime)
++{
++    Message pose{Type::Pose, epoch, seq, phoneTime, std::vector<uint8_t>(32)};
++    put(pose.payload, 0, 0x3f3504f3, 4);
++    put(pose.payload, 12, 0x3f3504f3, 4);
++    put(pose.payload, 16, 15, 2);
++    put(pose.payload, 18, 3, 2);
++    put(pose.payload, 20, 3, 4);
++    put(pose.payload, 24, 1, 4);
++    put(pose.payload, 28, 1, 4);
++    return pose;
++}
+ int main()
+ {
+     constexpr uint64_t start = 1000000000;
+@@ -128,6 +182,13 @@ int main()
+     g.active->store(false);
+     s.tick(now + 254000000);
+     check(s.closed() && c.removed == 1, "revoked grant must close and remove source");
++    // Continuation 3, settled point 3: the panel session ended (PanelSessionService's ~Entry stores false): an ordinary
++    // end, said to the phone as Stopped and to the pose readers with no reason, never as PermissionDenied.
++    const auto endedStatus = statusOf(sent.back());
++    row(endedStatus == "STATUS 5 reason 0" && s.state() == TrackingState::Stopped && s.reason() == TrackingReason::None,
++        "the panel session ended: the phone is told " + endedStatus + " (Stopped, no reason), and the session is Stopped");
++    row(c.lastReason == TrackingReason::None,
++        "the panel session ended: the pose reader's last invalidation has no reason (got " + std::to_string(unsigned(c.lastReason)) + ")");
+     struct RefusingConsumer : Consumer {
+         bool registerSource(const TrackingSource &) noexcept override { return false; }
+     } refusing;
+@@ -173,5 +234,34 @@ int main()
+     auto future = wire;
+     future[4] = 2;
+     check(!version.receive(future, start) && version.reason() == TrackingReason::UnsupportedVersion, "unsupported version must have its named reason");
++    {
++        // A pose that arrives after the panel session ended and before the worker's next turn.
++        auto ended = grant();
++        Consumer readers;
++        Session late(ended, 7, {}, 19, readers, writer, start);
++        uint64_t at = start, sequence = 0;
++        const bool up = establish(late, sent, 19, at, sequence);
++        late.receive(encode(posture(19, sequence++, at + 5001100000)), at + 2200000);
++        const int delivered = readers.poses;
++        ended.active->store(false);
++        late.receive(encode(posture(19, sequence++, at + 5011100000)), at + 12200000);
++        const auto reasonAtPose = readers.lastReason;
++        late.tick(at + 13000000);
++        const auto told = statusOf(sent.back());
++        row(up && delivered == 1 && reasonAtPose == TrackingReason::None && readers.removed == 1 && told == "STATUS 5 reason 0",
++            "a pose after the panel session ended: the readers are told no reason (got " + std::to_string(unsigned(reasonAtPose)) + "), the source is removed once, the phone is told "
++                + told);
++    }
++    {
++        // A grant for another peer stays a refusal: Error, PermissionDenied.
++        auto other = grant();
++        Consumer readers;
++        Session wrong(other, 8, {}, 27, readers, writer, start);
++        wrong.receive(encode(hello()), start);
++        const auto told = statusOf(sent.back());
++        row(wrong.closed() && told == "STATUS 4 reason 3" && readers.registered == 0, "a grant for another peer: the phone is told " + told + " (Error, PermissionDenied)");
++    }
+     std::cout << "SESSION PASS fragmented HELLO/select nonce, 8 clock probes, capture mapping, idle/revoke, unavailable rate, replay, timeout\n";
++    std::cout << (failures ? "FAIL" : "PASS") << ": " << failures << " failing row(s) of continuation 3\n";
++    return failures ? 1 : 0;
+ }
+diff --git a/src/stereotracking/Channel.cpp b/src/stereotracking/Channel.cpp
+index 2efa494..db125c0 100644
+--- a/src/stereotracking/Channel.cpp
++++ b/src/stereotracking/Channel.cpp
+@@ -179,6 +179,12 @@ void Channel::poll(uint64_t now, bool recenter)
+         m_loggedState = m_session->state();
+         m_loggedReason = m_session->reason();
+         qCInfo(KRDP) << "STEREO_STATE" << uint16_t(m_loggedState) << "reason" << uint16_t(m_loggedReason) << "pcNs" << now;
++        // The protocol page's bound (MaxUncertaintyNs): why the time is unavailable, and when it is known well enough again.
++        const auto delivered = m_session->lastDelivered();
++        if (const auto line = m_timing.stateLogged(m_loggedState, m_loggedReason, m_session->clockUncertainty(now),
++                                                   delivered ? std::optional<uint64_t>(delivered->uncertaintyNs) : std::nullopt)) {
++            qCInfo(KRDP).noquote() << QString::fromStdString(*line);
++        }
+     }
+     if (m_session->closed()) {
+         releaseControllers();
+diff --git a/src/stereotracking/Channel.h b/src/stereotracking/Channel.h
+index e77d8b0..592ddb8 100644
+--- a/src/stereotracking/Channel.h
++++ b/src/stereotracking/Channel.h
+@@ -1,6 +1,7 @@
+ // SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
+ // SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ #pragma once
++#include "TimingLines.h"
+ #include "ControllerReader.h"
+ #include "Session.h"
+ #include <winpr/wtypes.h>
+@@ -40,5 +41,7 @@ private:
+     // The clock's uncertainty above 10 ms said once for the session, and once when it is back (row 1301 c2).
+     UncertaintyNote m_uncertainty;
+     uint64_t m_notedCapture = 0;
++    // Why the time is unavailable, and its return, each said once (TimingLines.h, row 1301 c3).
++    TimingNote m_timing;
+ };
+ }
+diff --git a/src/stereotracking/ClockSync.cpp b/src/stereotracking/ClockSync.cpp
+index 57bae33..e4afc07 100644
+--- a/src/stereotracking/ClockSync.cpp
++++ b/src/stereotracking/ClockSync.cpp
+@@ -33,10 +33,9 @@ bool ClockSync::addExchange(uint64_t t0, uint64_t t1, uint64_t t2, uint64_t t3)
+         m_window.pop_front();
+     return true;
+ }
+-std::optional<CaptureTime> ClockSync::map(uint64_t phoneTime, uint64_t nowPc) const
++std::optional<uint64_t> ClockSync::uncertaintyAt(uint64_t nowPc) const
+ {
+-    constexpr auto limit = uint64_t(std::numeric_limits<int64_t>::max());
+-    if (m_window.size() != 8 || phoneTime > limit || nowPc > limit)
++    if (m_window.size() != 8)
+         return {};
+     const Estimate *best = &m_window.front();
+     for (const auto &e : m_window)
+@@ -45,16 +44,27 @@ std::optional<CaptureTime> ClockSync::map(uint64_t phoneTime, uint64_t nowPc) co
+     if (nowPc < best->pcTime)
+         return {};
+     // Engineering drift allowance between exchanges: 1000 ppm, not a measured device bound.
+-    const auto uncertainty = best->uncertainty + (nowPc - best->pcTime) / 1000;
+-    // The link's own round trip is not a gate: a Wi-Fi link with 18 to 24 ms round trips (half of it is the uncertainty)
+-    // gave "TimingUnavailable" every few seconds at a 10 ms limit (Daniel's first try, 19 Dec 2026). The time goes out
+-    // with what is known of it; only beyond the late-pose bound is it unavailable.
+-    if (uncertainty > MaxUncertaintyNs)
++    return best->uncertainty + (nowPc - best->pcTime) / 1000;
++}
++std::optional<CaptureTime> ClockSync::map(uint64_t phoneTime, uint64_t nowPc) const
++{
++    constexpr auto limit = uint64_t(std::numeric_limits<int64_t>::max());
++    if (m_window.size() != 8 || phoneTime > limit || nowPc > limit)
++        return {};
++    const Estimate *best = &m_window.front();
++    for (const auto &e : m_window)
++        if (e.uncertainty <= best->uncertainty)
++            best = &e;
++    const auto uncertainty = uncertaintyAt(nowPc);
++    // The link's own round trip is not a gate below the bound: a Wi-Fi link with 18 to 24 ms round trips (half of it is
++    // the uncertainty) gave "TimingUnavailable" every few seconds at a 10 ms limit (measured on two real phone links,
++    // 19 Dec 2026). The time goes out with what is known of it, up to the protocol page's 50 ms (MaxUncertaintyNs).
++    if (!uncertainty || *uncertainty > MaxUncertaintyNs)
+         return {};
+     const long double capture = static_cast<long double>(phoneTime) - best->offset;
+     if (capture < 0 || capture > limit)
+         return {};
+-    return CaptureTime{uint64_t(std::llround(capture)), uncertainty};
++    return CaptureTime{uint64_t(std::llround(capture)), *uncertainty};
+ }
+ UncertaintyNote::Said UncertaintyNote::observe(uint64_t uncertaintyNs)
+ {
+diff --git a/src/stereotracking/ClockSync.h b/src/stereotracking/ClockSync.h
+index 7caeeef..7b1eb6e 100644
+--- a/src/stereotracking/ClockSync.h
++++ b/src/stereotracking/ClockSync.h
+@@ -10,9 +10,14 @@ struct CaptureTime {
+     uint64_t timeNs;
+     uint64_t uncertaintyNs;
+ };
+-// A pose's time is delivered with its uncertainty (StereoPose.uncertaintyNs) up to the bound PoseState::accept uses for
+-// a late pose; above it, or with no valid estimate, the time is unavailable (row 1301, continuation 2, clock limit).
+-constexpr uint64_t MaxUncertaintyNs = 100000000;
++// A pose's time is delivered with its uncertainty (StereoPose.uncertaintyNs) up to this bound; above it, or with no valid
++// estimate, the time is unavailable (Unavailable, TimingUnavailable) and the journal says so (TimingLines.h). It is the
++// one bound of the protocol page (skill 3d-to-vr, references/tracked-view-of-desktop-windows.md: "an uncertainty of at
++// most 50 ms"), which both pose readers apply to every record (Plasma Stereo VR Home's headpose.cpp, the OpenXR
++// runtime's target_rdp_head.c); KRdp enforces it, so no reader is sent a pose it refuses. 50 ms is the main session's
++// figure for row 1301 (continuation 3), not a measured limit of perception: the round trips of the two phone links
++// measured on 19 December 2026 were 16 to 27 ms and 39 to 50 ms, 8 to 25 ms of uncertainty.
++constexpr uint64_t MaxUncertaintyNs = 50000000;
+ // Not a gate: above this the journal says once per session that the link's timing is loose, and once when it is back.
+ constexpr uint64_t NotedUncertaintyNs = 10000000;
+ class UncertaintyNote
+@@ -35,6 +40,8 @@ class ClockSync
+ public:
+     bool addExchange(uint64_t t0, uint64_t t1, uint64_t t2, uint64_t t3);
+     std::optional<CaptureTime> map(uint64_t phoneTime, uint64_t nowPc) const;
++    // The uncertainty a time mapped at nowPc has, before the bound is applied (nothing before eight exchanges).
++    std::optional<uint64_t> uncertaintyAt(uint64_t nowPc) const;
+     void reset();
+ 
+ private:
+diff --git a/src/stereotracking/ControllerReader.cpp b/src/stereotracking/ControllerReader.cpp
+index c198541..e9d7161 100644
+--- a/src/stereotracking/ControllerReader.cpp
++++ b/src/stereotracking/ControllerReader.cpp
+@@ -183,19 +183,29 @@ void ControllerReader::cannotRead(const Controller &controller, const std::strin
+         m_problems.keep(key, controller.name, why);
+ }
+ 
+-void ControllerReader::settled(const std::string &syspath)
++bool ControllerReader::settled(const std::string &syspath)
+ {
+     const auto it = m_unreadable.find(syspath);
+     if (it == m_unreadable.end())
+-        return;
++        return false;
+     const std::string key = it->second.key;
+     m_unreadable.erase(it);
+     for (const auto &[other, unreadable] : m_unreadable) {
+         if (unreadable.key == key)
+-            return;
++            return true;
+     }
+     if (m_kept.erase(key) && m_problems.clear)
+         m_problems.clear(key);
++    return true;
++}
++
++void ControllerReader::notRead(const Controller &controller, const std::string &text)
++{
++    // Not read for the menu by what the controller is (no Start, by the table or the kernel's codes): not a failure, so a
++    // record kept for it earlier (a reason that no longer holds) goes, and the journal says the new reason.
++    if (settled(controller.syspath))
++        m_logged.erase(controller.syspath);
++    logOnce(controller.syspath, text);
+ }
+ 
+ void ControllerReader::found(const Controller &controller, uint64_t)
+@@ -235,7 +245,7 @@ void ControllerReader::found(const Controller &controller, uint64_t)
+     const bool pad = hasBit(controller.keyBits, BTN_DPAD_UP) && hasBit(controller.keyBits, BTN_DPAD_DOWN);
+     const bool hat = hasBit(controller.absBits, ABS_HAT0Y);
+     if (!known && (!start || (!pad && !hat))) {
+-        logOnce(controller.syspath,
++        notRead(controller,
+                 "STEREO_MENU_KEYS controller " + describe(controller) + " is not read for the phone's menu: the desktop's controller table does not know it, and it has no "
+                     + (start ? "up and down on a pad" : "Menu (Start) button"));
+         return;
+@@ -252,7 +262,7 @@ void ControllerReader::found(const Controller &controller, uint64_t)
+         const auto fromTable = layoutFromMapping(answer.mapping, controller.keyBits, io->axes, why, said);
+         if (!fromTable) {
+             ::close(io->fd);
+-            logOnce(controller.syspath, "STEREO_MENU_KEYS controller " + describe(controller) + " is not read for the phone's menu: " + why);
++            notRead(controller, "STEREO_MENU_KEYS controller " + describe(controller) + " is not read for the phone's menu: " + why);
+             return;
+         }
+         layout = *fromTable;
+@@ -325,6 +335,13 @@ void ControllerReader::listed()
+ {
+     if (!m_problems.clearOthers)
+         return;
++    // A controller whose table lookup still runs may yet be one that cannot be read: its earlier record is not cleared
++    // before the answer, so the listing waits for every running lookup (poll() takes it up; the helper's limit is 10 s).
++    if (!m_waiting.empty()) {
++        m_listAfterLookups = true;
++        return;
++    }
++    m_listAfterLookups = false;
+     std::set<std::string> kept;
+     for (const auto &[key, why] : m_kept)
+         kept.insert(key);
+@@ -351,6 +368,8 @@ std::vector<KeyChange> ControllerReader::poll(uint64_t now)
+         for (const auto &[syspath, controller] : waiting)
+             found(controller, now);
+     }
++    if (m_listAfterLookups && m_waiting.empty())
++        listed();
+     struct Frame {
+         std::string device;
+         std::vector<input_event> events;
+diff --git a/src/stereotracking/ControllerReader.h b/src/stereotracking/ControllerReader.h
+index 967c945..14b0727 100644
+--- a/src/stereotracking/ControllerReader.h
++++ b/src/stereotracking/ControllerReader.h
+@@ -91,7 +91,7 @@ public:
+     // ControllerWatch tells it). Any state but Ours closes the seat's controllers, cancelling a key one held.
+     void seat(const std::string &seat, SeatState state, const std::string &why, uint64_t now);
+     // The controllers present were all given (ControllerWatch's first listing): records not about a controller that
+-    // cannot be read now (an earlier session's) are cleared.
++    // cannot be read now (an earlier session's) are cleared, once every table lookup that runs has its answer.
+     void listed();
+     // The session ends: the records of controllers that could not be read and are gone now are cleared; the others stay
+     // (the controller is still there and still was not read).
+@@ -120,8 +120,11 @@ private:
+     void close(const std::string &syspath, const std::string &why, uint64_t now);
+     void logOnce(const std::string &syspath, const std::string &text);
+     void cannotRead(const Controller &controller, const std::string &why);
+-    // The controller is read, or left: its record goes, unless another controller with the same key still cannot be read.
+-    void settled(const std::string &syspath);
++    // The controller is read, or left, or is not read by what it is: its record goes, unless another controller with the
++    // same key still cannot be read. True when it had been one that could not be read.
++    bool settled(const std::string &syspath);
++    // Not read for the menu by what it is (no Start): an earlier record goes, and TEXT is said once.
++    void notRead(const Controller &controller, const std::string &text);
+     Log m_log;
+     Open m_open;
+     Problems m_problems;
+@@ -133,6 +136,7 @@ private:
+     std::set<std::string> m_copiesSaid;
+     std::map<std::string, Unreadable> m_unreadable; // by syspath
+     std::map<std::string, std::string> m_kept; // record key to the reason it was kept with
++    bool m_listAfterLookups = false; // listed() came while a table lookup ran
+     std::map<std::string, std::pair<SeatState, std::string>> m_seats;
+ };
+ 
+diff --git a/src/stereotracking/PoseState.cpp b/src/stereotracking/PoseState.cpp
+index ab28ccc..c0e51e3 100644
+--- a/src/stereotracking/PoseState.cpp
++++ b/src/stereotracking/PoseState.cpp
+@@ -42,6 +42,10 @@ PoseState::~PoseState()
+ {
+     stop(TrackingReason::PeerDisconnected);
+ }
++bool PoseState::ended() const
++{
++    return m_grant.active && !m_grant.active->load();
++}
+ bool PoseState::authorized() const
+ {
+     return m_peer != 0 && m_grant.peerToken == m_peer && m_grant.remoteInputApproved && m_grant.active && m_grant.active->load()
+@@ -60,6 +64,10 @@ void PoseState::invalidate(TrackingState state, TrackingReason reason)
+ }
+ bool PoseState::accept(const Message &message, const ClockSync &clock, uint64_t now)
+ {
++    if (ended()) {
++        stop(TrackingReason::None);
++        return false;
++    }
+     if (!authorized()) {
+         stop(TrackingReason::PermissionDenied);
+         return false;
+@@ -141,6 +149,10 @@ bool PoseState::accept(const Message &message, const ClockSync &clock, uint64_t
+ }
+ void PoseState::tick(uint64_t now)
+ {
++    if (ended()) {
++        stop(TrackingReason::None);
++        return;
++    }
+     if (!authorized()) {
+         stop(TrackingReason::PermissionDenied);
+         return;
+diff --git a/src/stereotracking/PoseState.h b/src/stereotracking/PoseState.h
+index 6c6af7e..31089ed 100644
+--- a/src/stereotracking/PoseState.h
++++ b/src/stereotracking/PoseState.h
+@@ -32,6 +32,8 @@ public:
+ 
+ private:
+     bool authorized() const;
++    // The panel session ended (the grant is no longer active): an ordinary end, not a refusal.
++    bool ended() const;
+     void invalidate(TrackingState state, TrackingReason reason);
+     TrackingGrant m_grant;
+     uint64_t m_peer;
+diff --git a/src/stereotracking/ProblemRecords.cpp b/src/stereotracking/ProblemRecords.cpp
+index 2ad13ab..7208bc4 100644
+--- a/src/stereotracking/ProblemRecords.cpp
++++ b/src/stereotracking/ProblemRecords.cpp
+@@ -238,11 +238,44 @@ std::string ProblemRecords::quoted(const std::string &text)
+     return out + "\"";
+ }
+ 
++std::string ProblemRecords::utf8(const std::string &text)
++{
++    // Each byte that does not start or continue a well-formed UTF-8 sequence (RFC 3629: no overlong forms, no surrogates,
++    // nothing above U+10FFFF) becomes '?', so a device's name cannot make the engine refuse the record's JSON.
++    std::string out;
++    size_t i = 0;
++    while (i < text.size()) {
++        const auto c = static_cast<unsigned char>(text[i]);
++        size_t n = c < 0x80 ? 1 : (c >= 0xc2 && c <= 0xdf) ? 2 : (c >= 0xe0 && c <= 0xef) ? 3 : (c >= 0xf0 && c <= 0xf4) ? 4 : 0;
++        bool good = n > 0 && i + n <= text.size();
++        for (size_t k = 1; good && k < n; ++k)
++            good = (static_cast<unsigned char>(text[i + k]) & 0xc0) == 0x80;
++        if (good && n == 3) {
++            const auto d1 = static_cast<unsigned char>(text[i + 1]);
++            good = !(c == 0xe0 && d1 < 0xa0) && !(c == 0xed && d1 >= 0xa0);
++        } else if (good && n == 4) {
++            const auto d1 = static_cast<unsigned char>(text[i + 1]);
++            good = !(c == 0xf0 && d1 < 0x90) && !(c == 0xf4 && d1 >= 0x90);
++        }
++        if (!good) {
++            out += '?';
++            ++i;
++            continue;
++        }
++        out.append(text, i, n);
++        i += n;
++    }
++    return out;
++}
++
+ void ProblemRecords::keep(const std::string &key, const std::string &name, const std::string &why)
+ {
+     post([this, key, name, why] {
+-        const std::string details = "{\"severity\":\"degraded\",\"reason\":" + quoted(why) + "}";
+-        call({"keep", "--person", "--quiet", "--severity", "degraded", "--details", details, Package, key, "LOCAL18", name}, "keep the record " + key);
++        // The controller's name (set by the device) is LOCAL18's argument inside --details ("args"), never a word of the
++        // command line, where the engine reads any word beginning with "--" as an option (its main.zig, parse) and "--"
++        // itself as the start of a command, so no separator can protect it there (row 1301 c3; the second reading's 2.2).
++        const std::string details = "{\"severity\":\"degraded\",\"reason\":" + quoted(why) + ",\"args\":[" + quoted(utf8(name)) + "]}";
++        call({"keep", "--person", "--quiet", "--severity", "degraded", "--details", details, Package, key, "LOCAL18"}, "keep the record " + key);
+     });
+ }
+ 
+diff --git a/src/stereotracking/ProblemRecords.h b/src/stereotracking/ProblemRecords.h
+index 737b90d..02452e0 100644
+--- a/src/stereotracking/ProblemRecords.h
++++ b/src/stereotracking/ProblemRecords.h
+@@ -43,6 +43,8 @@ public:
+     static bool keysIn(const std::string &json, std::set<std::string> &keys);
+     // A JSON string holding TEXT.
+     static std::string quoted(const std::string &text);
++    // TEXT with every byte outside a well-formed UTF-8 sequence turned into '?'.
++    static std::string utf8(const std::string &text);
+ 
+ private:
+     void post(std::function<void()> job);
+diff --git a/src/stereotracking/Session.cpp b/src/stereotracking/Session.cpp
+index 74b0a10..8dd2684 100644
+--- a/src/stereotracking/Session.cpp
++++ b/src/stereotracking/Session.cpp
+@@ -59,6 +59,23 @@ bool Session::fail(TrackingReason reason, uint64_t now)
+     m_closed = true;
+     return false;
+ }
++void Session::end(uint64_t now)
++{
++    // PanelSessionService's ~Entry stores false when the panel session is released or its caller left: nothing was
++    // refused, so the phone is told Stopped with no reason (row 1301, continuation 3, settled point 3), not
++    // Error with PermissionDenied, and the pose readers are told the same.
++    m_state = TrackingState::Stopped;
++    m_reason = TrackingReason::None;
++    std::vector<uint8_t> p(8);
++    put(p, 0, uint16_t(m_state), 2);
++    put(p, 2, uint16_t(m_reason), 2);
++    // A write that fails has already stopped the session as PeerDisconnected (send), which is then the truer reason.
++    if (!send(Type::Status, std::move(p), now))
++        return;
++    if (m_pose)
++        m_pose->stop(TrackingReason::None);
++    m_closed = true;
++}
+ bool Session::receive(std::span<const uint8_t> bytes, uint64_t now)
+ {
+     if (m_closed)
+@@ -153,10 +170,14 @@ void Session::tick(uint64_t now)
+ {
+     if (m_closed)
+         return;
+-    if (!m_grant.active || !m_grant.active->load() || !m_grant.remoteInputApproved || m_grant.peerToken != m_peer) {
++    if (!m_grant.active || !m_grant.remoteInputApproved || m_grant.peerToken != m_peer) {
+         fail(TrackingReason::PermissionDenied, now);
+         return;
+     }
++    if (!m_grant.active->load()) {
++        end(now);
++        return;
++    }
+     if ((!m_pose || !m_acknowledged) && now - m_started > 5000000000) {
+         fail(TrackingReason::PeerDisconnected, now);
+         return;
+diff --git a/src/stereotracking/Session.h b/src/stereotracking/Session.h
+index 58fa968..4716fa7 100644
+--- a/src/stereotracking/Session.h
++++ b/src/stereotracking/Session.h
+@@ -39,11 +39,18 @@ public:
+     bool sendMenuKey(MenuKey key, KeyState state, uint64_t now);
+     // The time and uncertainty of the last pose delivered to the consumer, for the journal (nothing before the first).
+     std::optional<CaptureTime> lastDelivered() const;
++    // How well a pose time mapped now would be known, before the bound (ClockSync::uncertaintyAt), for the journal.
++    std::optional<uint64_t> clockUncertainty(uint64_t now) const
++    {
++        return m_clock.uncertaintyAt(now);
++    }
+ 
+ private:
+     bool message(const Message &message, uint64_t now);
+     bool send(Type type, std::vector<uint8_t> payload, uint64_t now);
+     bool fail(TrackingReason reason, uint64_t now);
++    // The panel session ended (its grant is no longer active): an ordinary end, said to the phone as Stopped.
++    void end(uint64_t now);
+     TrackingGrant m_grant;
+     uint64_t m_peer;
+     Options m_options;
+diff --git a/src/stereotracking/TimingLines.h b/src/stereotracking/TimingLines.h
+new file mode 100644
+index 0000000..b77f254
+--- /dev/null
++++ b/src/stereotracking/TimingLines.h
+@@ -0,0 +1,55 @@
++// SPDX-FileCopyrightText: 2026 Daniel Campos Ramos
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++#pragma once
++#include "../StereoPose.h"
++#include "ClockSync.h"
++#include <cstdio>
++#include <optional>
++#include <string>
++
++namespace KRdp::StereoTracking
++{
++// The journal's words (STEREO_CLOCK) when the phone's pose times are known less well than the protocol page's bound
++// (MaxUncertaintyNs), so tracking is unavailable (TimingUnavailable), and when they are known well enough again; each is
++// said once per change (row 1301, continuation 3).
++inline std::string timingUnavailableLine(uint64_t uncertaintyNs)
++{
++    char text[320];
++    std::snprintf(text, sizeof(text),
++                  "STEREO_CLOCK the phone's pose times are known only within %.1f ms on this link, more than the %.0f ms a pose reader accepts: head "
++                  "tracking is unavailable (TimingUnavailable) until they are known within %.0f ms again",
++                  uncertaintyNs / 1e6, MaxUncertaintyNs / 1e6, MaxUncertaintyNs / 1e6);
++    return text;
++}
++inline std::string timingBackLine(uint64_t uncertaintyNs)
++{
++    char text[200];
++    std::snprintf(text, sizeof(text), "STEREO_CLOCK the phone's pose times are known within %.1f ms again, within the %.0f ms a pose reader accepts: head tracking goes on",
++                  uncertaintyNs / 1e6, MaxUncertaintyNs / 1e6);
++    return text;
++}
++
++// What Channel adds to the journal at each change of the state it logs: the refused line when the state turns
++// Unavailable with TimingUnavailable while the clock is known less well than the bound, and the back line at the next
++// Active after it. Header only, so a rig that runs the session without Channel says the same words.
++class TimingNote
++{
++public:
++    std::optional<std::string> stateLogged(TrackingState state, TrackingReason reason, std::optional<uint64_t> clockUncertainty,
++                                           std::optional<uint64_t> deliveredUncertainty)
++    {
++        if (state == TrackingState::Unavailable && reason == TrackingReason::TimingUnavailable && clockUncertainty && *clockUncertainty > MaxUncertaintyNs) {
++            m_refused = true;
++            return timingUnavailableLine(*clockUncertainty);
++        }
++        if (m_refused && state == TrackingState::Active) {
++            m_refused = false;
++            return timingBackLine(deliveredUncertainty ? *deliveredUncertainty : clockUncertainty.value_or(0));
++        }
++        return {};
++    }
++
++private:
++    bool m_refused = false;
++};
++}

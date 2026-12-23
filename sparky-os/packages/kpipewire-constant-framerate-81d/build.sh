@@ -25,8 +25,8 @@ PREV=$(cd "$5" && pwd)
 IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 export SPARKY_PROVENANCE_REQUIRED=1
 sparky_provenance_init "$IMAGE" "$HERE"
-docker run --rm --pull=never --name "${BUILD_NAME_PREFIX:-kpw81d-build}-kpipewire" --ulimit core=1 --cpus "${THREADS:-4}" --platform linux/amd64 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --rm --pull=never --name "${BUILD_NAME_PREFIX:-kpw81d-build}-kpipewire" --ulimit core=1 --cpus "${THREADS:-4}" --platform linux/amd64 \
 	"${SPARKY_PROV_ARGS[@]}" -e THREADS="${THREADS:-4}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 	--mount type=bind,src="$BASE",dst=/base,readonly --mount type=bind,src="$WORK",dst=/work --mount type=bind,src="$TREE",dst=/repo,readonly \
 	--mount type=bind,src="$ARCHIVE",dst=/archive,readonly --mount type=bind,src="$PREV",dst=/prev,readonly \

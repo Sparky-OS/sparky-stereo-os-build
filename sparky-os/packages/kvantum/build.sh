@@ -24,8 +24,8 @@ IMAGE=${SPARKY_BUILD_IMAGE:-sparky-lc-migration:20261020}
 name=${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}kvantum-build-$$
 sparky_provenance_init "$IMAGE"
 status=0
-docker run --rm --ulimit core=1 --name "$name" --cpus 4 --platform linux/amd64 \
-	--security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --rm --ulimit core=1 --name "$name" --cpus 4 --platform linux/amd64 \
 	"${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
 	-v "$SPARKY_LC_ARCHIVE_DIR":/archive:ro -v "$WORK":/work -v "$SRC":/src:ro -v "$SPARKY_REPO_DIR":/repo:ro -v "$PREV":/prev:ro \
 	-v "$HERE/../..":/toolkit:ro -v "$HERE":/tools:ro \
@@ -34,7 +34,7 @@ docker run --rm --ulimit core=1 --name "$name" --cpus 4 --platform linux/amd64 \
 [ "$status" = 0 ] || { echo "the build failed (exit $status): $WORK/build.log" >&2; exit 1; }
 # the test: our build must put the arrows together for the theme that asks, and leave the other theme as before
 status=0
-docker run --rm --ulimit core=1 --name "$name-test" --cpus 4 --platform linux/amd64 \
+docker run --pull=never --rm --ulimit core=1 --name "$name-test" --cpus 4 --platform linux/amd64 \
 	-v "$WORK":/work -v "$HERE/tests/scroll-arrows":/test:ro -v "$SPARKY_REPO_DIR":/repo:ro \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$HERE/../../../tools/https-only-apt.sh":/run/https-only-apt.sh:ro \
 	"${SPARKY_TEST_IMAGE:-$IMAGE}" bash -c 'trap "chown -R 1000:1000 /work/test" EXIT; sh /run/https-only-apt.sh && cd /work/lc &&

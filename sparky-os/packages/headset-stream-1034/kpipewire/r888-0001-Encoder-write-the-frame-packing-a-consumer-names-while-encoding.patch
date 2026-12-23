@@ -1,0 +1,506 @@
+Description: Encoder: write the frame packing a consumer names, while encoding
+ A KWin network screen in a 3D format hands KPipeWire packed pixels and
+ declares no views on its PipeWire stream, so recordsSideBySide() is false
+ and no encoder marks the picture. A television that plays the stream in
+ its own player switches to 3D only by the frame packing arrangement SEI
+ (H.264 V16 D.1.26 and D.2.26; H.265 V11, frame packing arrangement SEI
+ message), and the encoder is the one place that can write it while it
+ encodes.
+ .
+ setFramePacking() takes the SEI's own fields, as the consumer reads them
+ from the output that draws the pixels: frame_packing_arrangement_type 0
+ to 7 (H.264 Table D-9; H.265 Table D.8 allows 3, 4 and 5),
+ quincunx_sampling_flag, and content_interpretation_type 0, 1 or 2 (Tables
+ D-10 and D.9). FramePacking::isValid() holds the clauses' constraints.
+ Each frame then carries Stereo 3D side data of that packing (INVERT for
+ content 2), which FFmpeg's encoders turn into the SEI.
+ .
+ canWriteFramePacking() answers for a value, by the name encoderOpened()
+ gives: FFmpeg's shared writer (h264_vaapi, h264_nvenc, h264_vulkan,
+ hevc_vaapi, hevc_nvenc, hevc_vulkan) every valid value with content 1 or
+ 2; libx264 types 0 to 6 with content 1 (0 for type 6) and x264's own
+ quincunx flag (x264 0.165 writes content (type != 6) and quincunx
+ (type == 0) whatever it is given; FFmpeg's wrapper drops an inverted
+ packing); libopenh264 and libx265 none. FFmpeg's HEVC VA-API writer needs
+ the packing when it opens, so that encoder declares it in its decoded
+ side data and is opened again on a change.
+ .
+ A change while encoding makes the next frame one key frame carrying the
+ new mark; a change back to None ends it (the shared writer sends its
+ cancel; libx264 is given an unspecified packing, which its wrapper maps
+ to x264's none). The packing is taken with a frame the encoder accepts,
+ so a refused frame leaves the change, its key frame and libx264's end of
+ the mark to the next frame. None, the default, adds nothing: a consumer
+ that never calls setFramePacking() gets the stream it got before, and a
+ source that declares its own side by side views keeps its mark.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: vendor, Sparky Stereo OS (row 888)
+Forwarded: no
+Last-Update: 2026-12-19
+Assisted-by: Claude Opus 5.5
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/encoder.cpp                   | 99 ++++++++++++++++++++++++++++++-
+ src/encoder_p.h                   | 25 ++++++++
+ src/h26xvaapiencoder.cpp          |  3 +
+ src/libx264encoder.cpp            |  1 +
+ src/pipewirebaseencodedstream.cpp | 81 +++++++++++++++++++++++++
+ src/pipewirebaseencodedstream.h   | 65 ++++++++++++++++++++
+ src/pipewireproduce.cpp           | 11 ++++
+ src/pipewireproduce_p.h           | 29 +++++++++
+ 8 files changed, 312 insertions(+), 2 deletions(-)
+
+diff --git a/src/encoder.cpp b/src/encoder.cpp
+index d97c30b..38bb9ee 100644
+--- a/src/encoder.cpp
++++ b/src/encoder.cpp
+@@ -91,7 +91,33 @@ Encoder::~Encoder()
+ bool Encoder::setCodecStereoLayout()
+ {
+     if (!m_produce->recordsSideBySide()) {
+-        return true;
++        if (!m_declaresFramePackingAtOpen) {
++            return true;
++        }
++        // the packing the consumer set, declared at open for a writer whose parameter sets carry it (hevc_vaapi:
++        // libavcodec/frame_packing.c require_initial_layout); kept on its frames until it is opened again
++        m_openedFramePackingWord = m_produce->framePackingWord();
++        if (!m_openedFramePackingWord) {
++            return true;
++        }
++        AVFrame *probe = av_frame_alloc();
++        if (!probe) {
++            return false;
++        }
++        attachFramePacking(probe, m_openedFramePackingWord);
++        const AVFrameSideData *made = av_frame_get_side_data(probe, AV_FRAME_DATA_STEREO3D);
++        bool ok = false;
++        if (made) {
++            auto sideData = av_frame_side_data_new(&m_avCodecContext->decoded_side_data, &m_avCodecContext->nb_decoded_side_data,
++                                                   AV_FRAME_DATA_STEREO3D, sizeof(AVStereo3D), 0);
++            if (sideData) {
++                *reinterpret_cast<AVStereo3D *>(sideData->data) = *reinterpret_cast<const AVStereo3D *>(made->data);
++                ok = true;
++            }
++        }
++        av_frame_free(&probe);
++        m_framePackingWord = -1;
++        return ok;
+     }
+     auto sideData = av_frame_side_data_new(&m_avCodecContext->decoded_side_data,
+                                            &m_avCodecContext->nb_decoded_side_data,
+@@ -133,6 +159,71 @@ AVBufferRef *Encoder::sharedCudaDevice()
+     return device;
+ }
+ 
++int Encoder::framePackingWordForFrame() const
++{
++    return m_declaresFramePackingAtOpen ? m_openedFramePackingWord : m_produce->framePackingWord();
++}
++
++bool Encoder::attachFramePacking(AVFrame *frame, int word)
++{
++    using Type = PipeWireBaseEncodedStream::FramePacking::Type;
++    using Content = PipeWireBaseEncodedStream::FramePacking::Content;
++    const bool video = m_produce->m_encoderType == PipeWireBaseEncodedStream::H264Main || m_produce->m_encoderType == PipeWireBaseEncodedStream::H264Baseline
++        || m_produce->m_encoderType == PipeWireBaseEncodedStream::HEVCMain;
++    if (!video) {
++        return false;
++    }
++    const bool changed = m_framePackingWord >= 0 && word != m_framePackingWord;
++    const auto packing = PipeWireProduce::framePackingFromWord(word);
++    if (packing.type == Type::None) {
++        if (m_framePackingWord > 0 && m_framePackingEndsExplicitly) {
++            // the end of the mark for libx264 (its wrapper maps an unspecified packing to x264's "none")
++            if (auto *st = av_stereo3d_create_side_data(frame)) {
++                st->type = AV_STEREO3D_UNSPEC;
++            }
++        }
++        return changed;
++    }
++    // FFmpeg's Stereo 3D types of the edition's FFmpeg (libavutil/stereo3d.h), each written by its shared frame packing
++    // writer as frame_packing_arrangement_type (H.264 V16 Table D-9) with its quincunx_sampling_flag (D.2.26):
++    AVStereo3DType type = AV_STEREO3D_SIDEBYSIDE;
++    switch (packing.type) {
++    case Type::Checkerboard: // type 0, quincunx 1 (p.388)
++        type = AV_STEREO3D_CHECKERBOARD;
++        break;
++    case Type::ColumnInterleaving: // type 1
++        type = packing.quincunx ? AV_STEREO3D_COLUMNS_QUINCUNX : AV_STEREO3D_COLUMNS;
++        break;
++    case Type::RowInterleaving: // type 2
++        type = packing.quincunx ? AV_STEREO3D_LINES_QUINCUNX : AV_STEREO3D_LINES;
++        break;
++    case Type::SideBySide: // type 3
++        type = packing.quincunx ? AV_STEREO3D_SIDEBYSIDE_QUINCUNX : AV_STEREO3D_SIDEBYSIDE;
++        break;
++    case Type::TopBottom: // type 4
++        type = packing.quincunx ? AV_STEREO3D_TOPBOTTOM_QUINCUNX : AV_STEREO3D_TOPBOTTOM;
++        break;
++    case Type::FrameAlternation: // type 5: the writer marks even frames in output order as frame 0
++        type = AV_STEREO3D_FRAMESEQUENCE;
++        break;
++    case Type::TwoD: // type 6, content 0 (p.389)
++        type = AV_STEREO3D_2D;
++        break;
++    case Type::Tiled: // type 7
++        type = AV_STEREO3D_TILED;
++        break;
++    case Type::None:
++        break;
++    }
++    if (auto *st = av_stereo3d_create_side_data(frame)) {
++        st->type = type;
++        st->view = AV_STEREO3D_VIEW_PACKED;
++        // content_interpretation_type 2 (Table D-10): frame 0 is the right view
++        st->flags = packing.content == Content::RightFirst ? AV_STEREO3D_FLAG_INVERT : 0;
++    }
++    return changed;
++}
++
+ std::pair<int, int> Encoder::encodeFrame(int maximumFrames)
+ {
+     std::lock_guard guard(m_filterMutex);
+@@ -163,7 +254,9 @@ std::pair<int, int> Encoder::encodeFrame(int maximumFrames)
+             auto ret = -1;
+             {
+                 std::lock_guard guard(m_avCodecMutex);
+-                const bool forceKeyFrame = m_keyFrameRequested.exchange(false);
++                const int packingWord = framePackingWordForFrame();
++                const bool packingChanged = attachFramePacking(frame, packingWord);
++                const bool forceKeyFrame = m_keyFrameRequested.exchange(false) || packingChanged;
+                 if (forceKeyFrame) {
+                     frame->pict_type = AV_PICTURE_TYPE_I;
+                 }
+@@ -176,6 +269,8 @@ std::pair<int, int> Encoder::encodeFrame(int maximumFrames)
+                 }
+                 ret = avcodec_send_frame(m_avCodecContext, frame);
+                 if (ret >= 0) {
++                    // the packing is taken with the frame; a refused frame leaves it to the next one, with its key frame
++                    m_framePackingWord = packingWord;
+                     m_hasSubmittedFrame = true;
+                     m_lastSubmittedTimestamp = frame->pts;
+                     m_lastSubmissionTime = now;
+diff --git a/src/encoder_p.h b/src/encoder_p.h
+index 9e85730..bdd86e7 100644
+--- a/src/encoder_p.h
++++ b/src/encoder_p.h
+@@ -158,6 +158,31 @@ protected:
+ 
+     std::atomic_bool m_failed = false;
+     std::atomic_bool m_keyFrameRequested = false;
++    // the producer's frame packing as last taken by the encoder with a frame (-1: no frame yet); a frame the encoder
++    // refuses commits nothing, so the next frame carries the change, its key frame and libx264's end of the mark again
++    int m_framePackingWord = -1;
++    // libx264's wrapper keeps the last packing it was given until a side data it maps to no packing, so it needs an
++    // explicit end where FFmpeg's shared writer sends a cancel
++    bool m_framePackingEndsExplicitly = false;
++    // an encoder whose parameter sets declare the packing (hevc_vaapi): the packing it was opened with, kept on its frames
++    // until the producer opens it again (PipeWireProduce::framePackingChanged)
++    bool m_declaresFramePackingAtOpen = false;
++    int m_openedFramePackingWord = 0;
++    // puts the packing of `word` on the frame; true when it differs from the last taken one: that frame is a key frame
++    bool attachFramePacking(AVFrame *frame, int word);
++    int framePackingWordForFrame() const;
++
++public:
++    bool declaresFramePackingAtOpen() const
++    {
++        return m_declaresFramePackingAtOpen;
++    }
++    int openedFramePackingWord() const
++    {
++        return m_openedFramePackingWord;
++    }
++
++protected:
+     bool m_hasSubmittedFrame = false;
+     int64_t m_lastSubmittedTimestamp = AV_NOPTS_VALUE;
+     std::chrono::steady_clock::time_point m_lastSubmissionTime;
+diff --git a/src/h26xvaapiencoder.cpp b/src/h26xvaapiencoder.cpp
+index df893ae..6578b7f 100644
+--- a/src/h26xvaapiencoder.cpp
++++ b/src/h26xvaapiencoder.cpp
+@@ -33,6 +33,9 @@ H26xVAAPIEncoder::H26xVAAPIEncoder(H264Profile profile, PipeWireProduce *produce
+     , m_hevc(hevc)
+     , m_profile(profile)
+ {
++    // FFmpeg's HEVC VA-API writer takes a frame packing only when the encoder was opened with it (frame_packing.c,
++    // require_initial_layout), so the packing is declared at open and a change opens the encoder again
++    m_declaresFramePackingAtOpen = hevc;
+ }
+ 
+ bool H26xVAAPIEncoder::initialize(const QSize &size)
+diff --git a/src/libx264encoder.cpp b/src/libx264encoder.cpp
+index 18a082e..53e66b0 100644
+--- a/src/libx264encoder.cpp
++++ b/src/libx264encoder.cpp
+@@ -33,6 +33,7 @@ LibX264Encoder::LibX264Encoder(H264Profile profile, PipeWireProduce *produce)
+     : SoftwareEncoder(produce)
+     , m_profile(profile)
+ {
++    m_framePackingEndsExplicitly = true;
+ }
+ 
+ bool LibX264Encoder::initialize(const QSize &size)
+diff --git a/src/pipewirebaseencodedstream.cpp b/src/pipewirebaseencodedstream.cpp
+index 9d9d960..bd1dee0 100644
+--- a/src/pipewirebaseencodedstream.cpp
++++ b/src/pipewirebaseencodedstream.cpp
+@@ -41,6 +41,7 @@ struct PipeWireEncodedStreamPrivate {
+     QHash<QString, quint8> m_encoderMaximumQuantizers;
+     int m_keyFrameInterval = 0;
+     PipeWireBaseEncodedStream::StereoPacking m_stereoPacking = PipeWireBaseEncodedStream::StereoPacking::SideBySide;
++    PipeWireBaseEncodedStream::FramePacking m_framePacking;
+     PipeWireBaseEncodedStream::EncodingPreference m_encodingPreference;
+     PipeWireBaseEncodedStream::State m_state = PipeWireBaseEncodedStream::Idle;
+     PipeWireBaseEncodedStream::ColorRange m_colorRange = PipeWireBaseEncodedStream::ColorRange::Limited;
+@@ -250,6 +251,7 @@ void PipeWireBaseEncodedStream::start()
+     d->m_produceThread->setObjectName("PipeWireProduce::input");
+     d->m_produce = makeProduce();
+     d->m_produce->setStereoPacking(d->m_stereoPacking);
++    d->m_produce->setFramePacking(d->m_framePacking);
+     d->m_produce->setEncoderPaused(d->m_encoderPaused);
+     d->m_produce->setQuality(d->m_quality);
+     d->m_produce->setTargetBitrate(d->m_targetBitrate);
+@@ -332,6 +334,85 @@ bool PipeWireBaseEncodedStream::setStereoPacking(StereoPacking packing)
+     return true;
+ }
+ 
++bool PipeWireBaseEncodedStream::FramePacking::isValid(bool hevc) const
++{
++    if (type == Type::None) {
++        return true;
++    }
++    if (int(type) < 0 || int(type) > 7 || int(content) < 0 || int(content) > 2) {
++        return false; // reserved values (H.264 D.2.26: Tables D-9 and D-10 list no other value)
++    }
++    // H.264 V16 D.2.26, p.388: quincunx_sampling_flag shall be 1 for type 0 and 0 for types 5, 6 and 7
++    if (type == Type::Checkerboard && !quincunx) {
++        return false;
++    }
++    if ((type == Type::FrameAlternation || type == Type::TwoD || type == Type::Tiled) && quincunx) {
++        return false;
++    }
++    // p.389: when frame_packing_arrangement_type is 6, content_interpretation_type shall be 0
++    if (type == Type::TwoD && content != Content::Unspecified) {
++        return false;
++    }
++    // H.265 V11 Table D.8: types 3, 4 and 5 only (and quincunx 0 for type 5, p.351, checked above)
++    if (hevc && type != Type::SideBySide && type != Type::TopBottom && type != Type::FrameAlternation) {
++        return false;
++    }
++    return true;
++}
++
++void PipeWireBaseEncodedStream::setFramePacking(const FramePacking &packing)
++{
++    if (d->m_framePacking == packing) {
++        return;
++    }
++    d->m_framePacking = packing;
++    if (d->m_produce) {
++        // the encoder thread reads it per frame and makes the frame that first carries it a key frame (one key frame per
++        // change); an encoder that declares the packing in its parameter sets is restarted on the producer's thread
++        d->m_produce->setFramePacking(packing);
++        QMetaObject::invokeMethod(d->m_produce.get(), &PipeWireProduce::framePackingChanged, Qt::QueuedConnection);
++    }
++}
++
++PipeWireBaseEncodedStream::FramePacking PipeWireBaseEncodedStream::framePacking() const
++{
++    return d->m_framePacking;
++}
++
++bool PipeWireBaseEncodedStream::canWriteFramePacking(const QString &encoderName, const FramePacking &packing)
++{
++    using Type = FramePacking::Type;
++    using Content = FramePacking::Content;
++    if (packing.type == Type::None) {
++        return true;
++    }
++    const bool hevc = encoderName.startsWith(QLatin1String("hevc_")) || encoderName == QLatin1String("libx265");
++    if (!packing.isValid(hevc)) {
++        return false;
++    }
++    // FFmpeg's shared writer (libavcodec/frame_packing.c of the edition's FFmpeg, packing_params): content is 0 for type 6
++    // and 1 or 2 (AV_STEREO3D_FLAG_INVERT) for every packed type, so "unspecified" cannot be said for a packed frame
++    const bool sharedContent = packing.type == Type::TwoD || packing.content != Content::Unspecified;
++    if (encoderName == QLatin1String("h264_vaapi") || encoderName == QLatin1String("h264_nvenc") || encoderName == QLatin1String("h264_vulkan")) {
++        return sharedContent; // every H.264 type of Table D-9, quincunx where the table allows it
++    }
++    if (encoderName == QLatin1String("hevc_vaapi") || encoderName == QLatin1String("hevc_nvenc") || encoderName == QLatin1String("hevc_vulkan")) {
++        return sharedContent; // Table D.8's types 3, 4 and 5 (isValid above)
++    }
++    if (encoderName == QLatin1String("libx264")) {
++        // FFmpeg's wrapper maps types 0 to 6 to x264's frame-packing and drops an inverted one (libx264.c, "Ignoring
++        // unsupported inverted stereo value"); x264 0.165 writes quincunx_sampling_flag = (type == 0) and
++        // content_interpretation_type = (type != 6) (encoder/set.c), so content 2, a quincunx flag on types 1 to 4 and
++        // type 7 are not written
++        if (packing.type == Type::Tiled || (packing.type != Type::Checkerboard && packing.quincunx)) {
++            return false;
++        }
++        return packing.type == Type::TwoD || packing.content == Content::LeftFirst;
++    }
++    // libopenh264 and libx265 through FFmpeg write no frame packing message; VP8 and VP9 have none
++    return false;
++}
++
+ quint32 PipeWireBaseEncodedStream::targetBitrate() const
+ {
+     return d->m_targetBitrate;
+diff --git a/src/pipewirebaseencodedstream.h b/src/pipewirebaseencodedstream.h
+index 7b2e5c4..c1221bf 100644
+--- a/src/pipewirebaseencodedstream.h
++++ b/src/pipewirebaseencodedstream.h
+@@ -151,6 +151,71 @@ public:
+      * Set before start(). Repacked layouts require H.264.
+      */
+     bool setStereoPacking(StereoPacking packing);
++    /**
++     * The frame packing arrangement of the source's pixels, as the output that draws them says (a network screen of KWin
++     * in a 3D format). The encoder writes it as the frame packing arrangement SEI message while it encodes, from Stereo 3D
++     * side data on each frame: H.264 (ITU-T H.264 V16, syntax D.1.26, semantics D.2.26) and HEVC (ITU-T H.265 V11, frame
++     * packing arrangement SEI message, Tables D.8 and D.9). Every value the two specifications define is named here;
++     * which encoder writes which value is canWriteFramePacking()'s answer, and isValid() is the specifications' own
++     * constraints. None (the default) adds nothing, so a consumer that never calls setFramePacking() gets the stream it
++     * got before, and a source that declares its own side by side views keeps its mark.
++     */
++    struct FramePacking {
++        /** frame_packing_arrangement_type: H.264 Table D-9 (p.387); H.265 Table D.8 allows 3, 4 and 5 only. */
++        enum class Type {
++            None = -1, ///< no message; a change to None from a mark ends it (frame_packing_arrangement_cancel_flag 1)
++            Checkerboard = 0, ///< Figure D-1; quincunx_sampling_flag shall be 1 (H.264 D.2.26, p.388)
++            ColumnInterleaving = 1, ///< column based interleaving
++            RowInterleaving = 2, ///< row based interleaving
++            SideBySide = 3, ///< side by side
++            TopBottom = 4, ///< top and bottom
++            FrameAlternation = 5, ///< temporal interleaving of the frames: even frames in output order are frame 0;
++                                  ///< quincunx_sampling_flag shall be 0 (H.264 p.388; H.265 p.351)
++            TwoD = 6, ///< one view, no packing; content_interpretation_type shall be 0 and quincunx 0 (H.264 p.388-389)
++            Tiled = 7, ///< tiled (Figure D-12, regions of a third of the cropped width and height, p.389); quincunx 0 (p.388)
++        };
++        /** content_interpretation_type: H.264 Table D-10 (p.389), H.265 Table D.9 (p.352). */
++        enum class Content {
++            Unspecified = 0, ///< unspecified relationship between the constituent frames
++            LeftFirst = 1, ///< frame 0 is the left view, frame 1 the right
++            RightFirst = 2, ///< frame 0 is the right view, frame 1 the left
++        };
++        Type type = Type::None;
++        /** quincunx_sampling_flag (H.264 D.2.26, p.388): each constituent frame is quincunx sampled (Figure D-1). */
++        bool quincunx = false;
++        Content content = Content::LeftFirst;
++
++        bool operator==(const FramePacking &other) const
++        {
++            return type == other.type && (type == Type::None || (quincunx == other.quincunx && content == other.content));
++        }
++        bool operator!=(const FramePacking &other) const
++        {
++            return !(*this == other);
++        }
++        /**
++         * Whether the specification allows this combination: H.264 D.2.26 (quincunx 1 for type 0 and 0 for types 5, 6 and
++         * 7, p.388; content 0 for type 6, p.389), and for HEVC also its Table D.8 (types 3, 4 and 5 only) and quincunx 0
++         * for type 5 (p.351). None is always valid.
++         */
++        bool isValid(bool hevc = false) const;
++    };
++    /**
++     * Set the frame packing of the pixels; it can change while encoding. A change makes the next frame one key frame
++     * carrying the new mark (an encoder that declares the packing in its parameter sets, hevc_vaapi, is restarted for it,
++     * which is one key frame too), and a change to None ends the mark (the writers of FFmpeg's shared frame packing code
++     * send a cancel; libx264 stops writing it).
++     */
++    void setFramePacking(const FramePacking &packing);
++    FramePacking framePacking() const;
++    /**
++     * Whether the encoder of this FFmpeg name (encoderOpened()) writes this value, with its clause in the code: h264_vaapi,
++     * h264_nvenc and h264_vulkan every valid H.264 value with content 1 or 2 (FFmpeg's shared writer has no way to say 0
++     * for a packed frame; type 7 also needs a width and height divisible by 3); hevc_vaapi, hevc_nvenc and hevc_vulkan
++     * the valid HEVC values with content 1 or 2; libx264 types 0 to 6 with content 1 (0 for type 6) and x264's own
++     * quincunx flag (1 for type 0 only); libopenh264, libx265 and the VP8 and VP9 encoders none.
++     */
++    static bool canWriteFramePacking(const QString &encoderName, const FramePacking &packing);
+     /** Target H.264 bitrate in bits per second. Zero keeps constant-quality encoding. */
+     quint32 targetBitrate() const;
+     /** Changing the target restarts the encoder at a keyframe without changing the stream size. */
+diff --git a/src/pipewireproduce.cpp b/src/pipewireproduce.cpp
+index cada982..e532a06 100644
+--- a/src/pipewireproduce.cpp
++++ b/src/pipewireproduce.cpp
+@@ -959,6 +959,17 @@ void PipeWireProduce::restartEncoder()
+     startThreads();
+ }
+ 
++void PipeWireProduce::framePackingChanged()
++{
++    // FFmpeg's HEVC VA-API writer refuses a frame packing that arrives after parameter sets that declared non-packed
++    // content (libavcodec/frame_packing.c, require_initial_layout; H.265's general_non_packed_constraint_flag): that
++    // encoder is opened again with the new packing in its decoded side data, which starts at one key frame. Every other
++    // writer takes the change on the next frame.
++    if (m_encoder && m_encoder->declaresFramePackingAtOpen() && m_encoder->openedFramePackingWord() != m_framePacking.load()) {
++        restartEncoder();
++    }
++}
++
+ void PipeWireProduce::requestKeyFrame()
+ {
+     if (m_encoder && !m_deactivated) {
+diff --git a/src/pipewireproduce_p.h b/src/pipewireproduce_p.h
+index 5295089..5876720 100644
+--- a/src/pipewireproduce_p.h
++++ b/src/pipewireproduce_p.h
+@@ -6,6 +6,7 @@
+ 
+ #pragma once
+ 
++#include <atomic>
+ #include <QObject>
+ #include <epoxy/egl.h>
+ 
+@@ -160,6 +161,33 @@ public:
+     void setStereoPacking(StereoPacking packing) { m_stereoPacking = packing; }
+     StereoPacking stereoPacking() const { return m_stereoPacking; }
+     bool recordsSideBySide() const;
++    // the packing set by the consumer (PipeWireBaseEncodedStream::setFramePacking), read by the encoder per frame as one
++    // word, so the encoder never reads a type of one setting with the content of another
++    void setFramePacking(const PipeWireBaseEncodedStream::FramePacking &packing)
++    {
++        m_framePacking = framePackingToWord(packing);
++    }
++    int framePackingWord() const
++    {
++        return m_framePacking;
++    }
++    static int framePackingToWord(const PipeWireBaseEncodedStream::FramePacking &packing)
++    {
++        if (packing.type == PipeWireBaseEncodedStream::FramePacking::Type::None) {
++            return 0;
++        }
++        return (int(packing.type) + 1) | (packing.quincunx ? 0x10 : 0) | (int(packing.content) << 8);
++    }
++    static PipeWireBaseEncodedStream::FramePacking framePackingFromWord(int word)
++    {
++        PipeWireBaseEncodedStream::FramePacking packing;
++        packing.type = PipeWireBaseEncodedStream::FramePacking::Type((word & 0xf) - 1);
++        packing.quincunx = word & 0x10;
++        packing.content = PipeWireBaseEncodedStream::FramePacking::Content((word >> 8) & 0x3);
++        return packing;
++    }
++    // on the producer's thread after a change: an encoder that declares the packing in its parameter sets is restarted
++    void framePackingChanged();
+     QSize encodedSize(const QSize &size) const { return m_stereoPacking == StereoPacking::SideBySide ? size : QSize(size.width() / 2, size.height() * (m_stereoPacking == StereoPacking::TopBottom ? 2 : 1)); }
+ 
+     void setEncodingPreference(const PipeWireBaseEncodedStream::EncodingPreference &encodingPreference);
+@@ -228,6 +256,7 @@ public:
+     QHash<QString, quint8> m_encoderMaximumQuantizers; // per encoder (FFmpeg's name); over m_maximumQuantizer for that encoder
+     int m_keyFrameInterval = 0; // 0: each encoder's own
+     PipeWireBaseEncodedStream::StereoPacking m_stereoPacking = PipeWireBaseEncodedStream::StereoPacking::SideBySide;
++    std::atomic_int m_framePacking = 0; // framePackingToWord(); 0 is None
+ 
+     PipeWireBaseEncodedStream::EncodingPreference m_encodingPreference;
+     PipeWireBaseEncodedStream::ColorRange m_colorRange = PipeWireBaseEncodedStream::ColorRange::Limited;
+-- 
+2.53.0
+

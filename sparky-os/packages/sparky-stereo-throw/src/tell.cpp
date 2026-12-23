@@ -74,6 +74,11 @@ void Tell::event(const QString &event, const QString &text)
     notification->sendEvent();
 }
 
+QString Tell::words(const QString &context, const QString &message, const QStringList &args)
+{
+    return translated(context, message, args);
+}
+
 void Tell::failure(const QString &deviceId, const QString &context, const QString &message, const QStringList &args, const QString &english)
 {
     qCWarning(THROW) << "failed:" << english;

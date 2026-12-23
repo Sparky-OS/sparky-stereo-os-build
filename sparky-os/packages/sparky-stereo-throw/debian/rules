@@ -6,7 +6,20 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 %:
 	dh $@ --buildsystem=cmake+ninja
 
+VERSION := $(shell dpkg-parsechangelog -S Version)
+# no architecture in the name: lean.debhelper registers "sparky-stereo-throw_VERSION_ARCH.*" anew and drops the rest, and dpkg
+# takes any NAME_VERSION_ARCH.* for a binary package of that name
+OWED := sparky-stereo-throw_$(VERSION).languages.json
+
+# the words, whatever DEB_BUILD_OPTIONS says about tests: the build stops at a sentence the code shows and the table lacks, at
+# a lost %N or "Throw" translated away, and at catalogues that are not what the table gives. Translations still owed do not
+# stop it: they are counted in one line of the log (LANGUAGES: ...) and named in a file beside the packages, which the
+# .buildinfo and the .changes of the build list by its sum
 override_dh_auto_configure:
+	python3 -B -I po/tools/check-sources.py .
+	python3 -B -I po/tools/check-po.py --owed ../$(OWED)
+	python3 -B po/tools/make-po.py --check
+	dpkg-distaddfile $(OWED) misc optional
 	dh_auto_configure -- -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo
 
 override_dh_auto_install:
@@ -14,12 +27,20 @@ override_dh_auto_install:
 	# a Throw's failures are kept by the edition's one engine: its sentences, word for word from the .po files, as
 	# journal catalogs the engine reads in the person's language (a Throw that did not start playing is one; a sound's
 	# name inside it is a message of its own)
+	# an owed translation stands there in English until it comes; every context a kept failure can have is named
 	mkdir -p debian/sparky-stereo-throw/usr/lib/systemd/catalog
-	sparky-stereo-problems catalog sparky-stereo-throw po debian/sparky-stereo-throw/usr/lib/systemd/catalog \
+	python3 -B po/tools/make-po.py --journal debian/journal-po
+	sparky-stereo-problems catalog sparky-stereo-throw debian/journal-po debian/sparky-stereo-throw/usr/lib/systemd/catalog \
 		--domain sparky-stereo-throw --context "@info a Throw failed" --context "@info a Throw cannot start" \
+		--context "@info a Throw did not start" --context "@info a Throw cannot carry the 3D mark" \
+		--context "@info why a Throw cannot be made" \
 		--context "@info a Cast device whose model is not in the table; %1 its name" \
 		--context "@info a Throw ended" --context "@item a sound format" \
 		--subject "@title notification the subject of a kept Throw problem|A Throw could not go on"
+
+override_dh_auto_clean:
+	dh_auto_clean
+	rm -rf debian/journal-po
 
 # dh_auto_test runs ctest: the hand-written CastMessage against pychromecast's generated module, both ways
 

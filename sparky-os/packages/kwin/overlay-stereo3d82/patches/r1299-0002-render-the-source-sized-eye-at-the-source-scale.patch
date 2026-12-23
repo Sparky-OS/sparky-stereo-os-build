@@ -1,0 +1,42 @@
+Description: Render a restored source-sized eye at the scale of the desktop
+ Mirroring sets a scale and offset for the requested mode before automatic
+ mode selects the replica source size. Applying those to the restored desktop
+ and then fitting the stream shrinks the picture twice and shifts its centre.
+Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
+Origin: other, Sparky-OS
+Forwarded: not-needed
+Last-Update: 2026-12-18
+
+--- a/src/plugins/screencast/outputscreencastsource.cpp
++++ b/src/plugins/screencast/outputscreencastsource.cpp
+@@ -159,8 +159,20 @@
+     return view.viewport(source, m_panel->viewSize(), focus);
+ }
+ 
++// Mirroring computes the scale and offset before automatic mode can replace the initial panel mode.
++// When an eye already has the source desktop's size, only fitEyes should fit it into the stream.
++static bool sourceSizedReplica(BackendOutput *panel, LogicalOutput *output)
++{
++    return panel && output && panel != output->backendOutput() && isSplitEyeCapture(panel)
++        && panel->automaticMode() && panel->headsetView().mode == HeadsetView::Mode::Fit
++        && panel->viewSize() == output->pixelSize();
++}
++
+ qreal OutputScreenCastSource::renderScale() const
+ {
++    if (sourceSizedReplica(m_panel, m_output)) {
++        return m_output->scale();
++    }
+     if (m_panel && !m_panel->replicationSource().isEmpty() && isSplitEyeCapture(m_panel)
+         && m_panel->headsetView().mode != HeadsetView::Mode::Fit) {
+         return m_panel->viewSize().height() / captureViewport().height();
+@@ -171,6 +183,9 @@
+ 
+ QPoint OutputScreenCastSource::renderOffset() const
+ {
++    if (sourceSizedReplica(m_panel, m_output)) {
++        return {};
++    }
+     if (m_panel && !m_panel->replicationSource().isEmpty() && isSplitEyeCapture(m_panel)
+         && m_panel->headsetView().mode != HeadsetView::Mode::Fit) {
+         return {};

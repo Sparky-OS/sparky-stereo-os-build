@@ -19,8 +19,8 @@ REPO=$(realpath "$2") ARCHIVE=$(realpath "$3") QT=$(realpath "$4") PREVSIBS=$(re
 mkdir -p "$WORK/tree" "$WORK/out"
 git -C "$TREE" archive HEAD sparky-os tools | tar -x -C "$WORK/tree"
 sparky_provenance_init "$SPARKY_BUILD_IMAGE" "$GRAPHICS"
-docker run --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-graphics" --cpus 4 --platform linux/amd64 \
-    --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined \
+sparky_build_user_init
+sparky_build_serve docker run --pull=never --ulimit core=1 --name "${BUILD_NAME_PREFIX}-graphics" --cpus 4 --platform linux/amd64 \
     "${SPARKY_PROV_ARGS[@]}" -e SPARKY_LC_MIN_FREE_GIB=1 \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
     -e SPARKY_LC_PREVIOUS_SIBLINGS_FILE=/previous-siblings.txt -e SPARKY_LC_SIBLINGS_FILE=/siblings.txt \
@@ -58,7 +58,7 @@ user=$(getent passwd 1000 | cut -d: -f1 || true)
 [ -n "$user" ] || { useradd --create-home --uid 1000 builder; user=builder; }
 chown -R 1000:1000 /work
 cd /work/tree/sparky-os/packages/sparky-stereo-graphics
-runuser -u "$user" -- env OUT=/work/out SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" SOURCE_DATE_RFC2822="$SOURCE_DATE_RFC2822" \
+bash /run/as-build-user.sh "$user" env OUT=/work/out SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" SOURCE_DATE_RFC2822="$SOURCE_DATE_RFC2822" \
     SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
     SPARKY_LC_PREVIOUS_SIBLINGS_FILE="$SPARKY_LC_PREVIOUS_SIBLINGS_FILE" SPARKY_LC_SIBLINGS_FILE="$SPARKY_LC_SIBLINGS_FILE" \
     SPARKY_BUILD_INVOCATION="$SPARKY_BUILD_INVOCATION" SPARKY_BUILD_STARTED="$SPARKY_BUILD_STARTED" \

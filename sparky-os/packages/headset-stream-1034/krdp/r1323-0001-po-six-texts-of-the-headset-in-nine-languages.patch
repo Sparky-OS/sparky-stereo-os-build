@@ -1,0 +1,327 @@
+Description: The four gettext texts of the headset's menu keys in nine languages
+ Queue row 1323: the settings group "Headset", its switch, the switch's
+ explanation (domain kcm_krdpserver) and the journal line about the secure
+ headset connection (domain krdpserver), which +stereo3d35 had in English
+ only. Drafted by Claude Opus 5.6, read by two readers who did not draft
+ it (Claude Sonnet 5.6). The two texts of the journal's catalogue are in
+ debian/catch-capability-lang. No code changes.
+Author: Daniel Campos Ramos
+Origin: vendor
+Forwarded: no
+Last-Update: 2026-12-23
+---
+--- a/po/de/kcm_krdpserver.po
++++ b/po/de/kcm_krdpserver.po
+@@ -384,13 +384,13 @@
+ #, kde-format
+ msgctxt "title:group Group of settings for a phone used as a headset"
+ msgid "Headset"
+-msgstr ""
++msgstr "Headset"
+ 
+ #: ui/main.qml:291
+ #, kde-format
+ msgctxt "@option:check"
+ msgid "Work the headset's menu from this computer's controller"
+-msgstr ""
++msgstr "Das Menü des Headsets mit dem Controller dieses Computers bedienen"
+ 
+ #: ui/main.qml:306
+ #, kde-format
+@@ -400,4 +400,4 @@
+ "controller connected to this computer works the phone's menu. The game "
+ "still receives those buttons. A change applies from the phone's next "
+ "connection."
+-msgstr ""
++msgstr "Halten Sie während der Kopfverfolgung auf einem mit diesem Computer verbundenen Controller die Start-Taste zusammen mit Hoch oder Runter auf dem Steuerkreuz gedrückt, um das Menü des Telefons zu bedienen. Das Spiel erhält diese Tastendrücke weiterhin. Eine Änderung dieser Einstellung gilt ab der nächsten Verbindung des Telefons."
+--- a/po/de/krdpserver.po
++++ b/po/de/krdpserver.po
+@@ -120,3 +120,8 @@
+ 
+ msgid "Throw failed"
+ msgstr "Throw fehlgeschlagen"
++
++#: PanelDiscovery.cpp:171
++#, kde-format
++msgid "The secure headset connection ended before setup. Check pairing in KDE Connect."
++msgstr "Die sichere Verbindung mit dem Headset endete, bevor sie vollständig hergestellt war. Prüfen Sie die Kopplung in KDE Connect."
+--- a/po/es/kcm_krdpserver.po
++++ b/po/es/kcm_krdpserver.po
+@@ -381,13 +381,13 @@
+ #, kde-format
+ msgctxt "title:group Group of settings for a phone used as a headset"
+ msgid "Headset"
+-msgstr ""
++msgstr "Visor"
+ 
+ #: ui/main.qml:291
+ #, kde-format
+ msgctxt "@option:check"
+ msgid "Work the headset's menu from this computer's controller"
+-msgstr ""
++msgstr "Manejar el menú del visor con el mando de juego de este equipo"
+ 
+ #: ui/main.qml:306
+ #, kde-format
+@@ -397,4 +397,4 @@
+ "controller connected to this computer works the phone's menu. The game "
+ "still receives those buttons. A change applies from the phone's next "
+ "connection."
+-msgstr ""
++msgstr "Durante el seguimiento de la cabeza, en un mando de juego conectado a este equipo, mantenga pulsado el botón Inicio (Start) y pulse arriba o abajo en la cruceta para manejar el menú del teléfono. El juego sigue recibiendo esos botones. Un cambio de esta opción se aplica a partir de la próxima conexión del teléfono."
+--- a/po/es/krdpserver.po
++++ b/po/es/krdpserver.po
+@@ -105,3 +105,8 @@
+ 
+ msgid "Throw failed"
+ msgstr "El Throw falló"
++
++#: PanelDiscovery.cpp:171
++#, kde-format
++msgid "The secure headset connection ended before setup. Check pairing in KDE Connect."
++msgstr "La conexión segura con el visor terminó antes de establecerse por completo. Compruebe el emparejamiento en KDE Connect."
+--- a/po/fr/kcm_krdpserver.po
++++ b/po/fr/kcm_krdpserver.po
+@@ -390,13 +390,13 @@
+ #, kde-format
+ msgctxt "title:group Group of settings for a phone used as a headset"
+ msgid "Headset"
+-msgstr ""
++msgstr "Casque"
+ 
+ #: ui/main.qml:291
+ #, kde-format
+ msgctxt "@option:check"
+ msgid "Work the headset's menu from this computer's controller"
+-msgstr ""
++msgstr "Commander le menu du casque avec la manette de cet ordinateur"
+ 
+ #: ui/main.qml:306
+ #, kde-format
+@@ -406,4 +406,4 @@
+ "controller connected to this computer works the phone's menu. The game "
+ "still receives those buttons. A change applies from the phone's next "
+ "connection."
+-msgstr ""
++msgstr "Pendant le suivi de tête, sur une manette connectée à cet ordinateur, maintenez le bouton de démarrage (Start) enfoncé et appuyez sur le haut ou le bas du pavé directionnel pour commander le menu du téléphone. Le jeu continue de recevoir ces boutons. Une modification de ce réglage s’applique à partir de la prochaine connexion du téléphone."
+--- a/po/fr/krdpserver.po
++++ b/po/fr/krdpserver.po
+@@ -118,3 +118,8 @@
+ 
+ msgid "Throw failed"
+ msgstr "Échec du Throw"
++
++#: PanelDiscovery.cpp:171
++#, kde-format
++msgid "The secure headset connection ended before setup. Check pairing in KDE Connect."
++msgstr "La connexion sécurisée avec le casque s’est terminée avant d’être complètement établie. Vérifiez l’association dans KDE Connect."
+--- a/po/ja/kcm_krdpserver.po
++++ b/po/ja/kcm_krdpserver.po
+@@ -376,13 +376,13 @@
+ #, kde-format
+ msgctxt "title:group Group of settings for a phone used as a headset"
+ msgid "Headset"
+-msgstr ""
++msgstr "ヘッドセット"
+ 
+ #: ui/main.qml:291
+ #, kde-format
+ msgctxt "@option:check"
+ msgid "Work the headset's menu from this computer's controller"
+-msgstr ""
++msgstr "このコンピューターのコントローラーでヘッドセットのメニューを操作する"
+ 
+ #: ui/main.qml:306
+ #, kde-format
+@@ -392,4 +392,4 @@
+ "controller connected to this computer works the phone's menu. The game "
+ "still receives those buttons. A change applies from the phone's next "
+ "connection."
+-msgstr ""
++msgstr "頭部追跡中に、このコンピューターに接続したコントローラーのスタートボタンを押しながら十字キーの上または下を押すと、電話のメニューを操作できます。これらのボタンの入力は、引き続きゲームにも届きます。この設定の変更は、電話の次回の接続から有効になります。"
+--- a/po/ja/krdpserver.po
++++ b/po/ja/krdpserver.po
+@@ -42,3 +42,8 @@
+ 
+ msgid "Throw failed"
+ msgstr "Throw に失敗しました"
++
++#: PanelDiscovery.cpp:171
++#, kde-format
++msgid "The secure headset connection ended before setup. Check pairing in KDE Connect."
++msgstr "ヘッドセットとの安全な接続は、確立が完了する前に終了しました。KDE Connect でペアリングを確認してください。"
+--- a/po/ko/kcm_krdpserver.po
++++ b/po/ko/kcm_krdpserver.po
+@@ -374,13 +374,13 @@
+ #, kde-format
+ msgctxt "title:group Group of settings for a phone used as a headset"
+ msgid "Headset"
+-msgstr ""
++msgstr "헤드셋"
+ 
+ #: ui/main.qml:291
+ #, kde-format
+ msgctxt "@option:check"
+ msgid "Work the headset's menu from this computer's controller"
+-msgstr ""
++msgstr "이 컴퓨터의 컨트롤러로 헤드셋 메뉴 조작"
+ 
+ #: ui/main.qml:306
+ #, kde-format
+@@ -390,4 +390,4 @@
+ "controller connected to this computer works the phone's menu. The game "
+ "still receives those buttons. A change applies from the phone's next "
+ "connection."
+-msgstr ""
++msgstr "머리 추적 중에 이 컴퓨터에 연결된 컨트롤러에서 시작(Start) 버튼을 누른 채 십자 패드의 위쪽 또는 아래쪽 버튼을 누르면 휴대전화의 메뉴를 조작할 수 있습니다. 이 버튼 입력은 게임에도 그대로 전달됩니다. 이 설정을 바꾸면 휴대전화가 다음에 연결할 때부터 적용됩니다."
+--- a/po/ko/krdpserver.po
++++ b/po/ko/krdpserver.po
+@@ -118,3 +118,8 @@
+ 
+ msgid "Throw failed"
+ msgstr "Throw 실패"
++
++#: PanelDiscovery.cpp:171
++#, kde-format
++msgid "The secure headset connection ended before setup. Check pairing in KDE Connect."
++msgstr "헤드셋과의 보안 연결이 완전히 이루어지기 전에 끊어졌습니다. KDE Connect에서 페어링을 확인하세요."
+--- a/po/pl/kcm_krdpserver.po
++++ b/po/pl/kcm_krdpserver.po
+@@ -381,13 +381,13 @@
+ #, kde-format
+ msgctxt "title:group Group of settings for a phone used as a headset"
+ msgid "Headset"
+-msgstr ""
++msgstr "Gogle"
+ 
+ #: ui/main.qml:291
+ #, kde-format
+ msgctxt "@option:check"
+ msgid "Work the headset's menu from this computer's controller"
+-msgstr ""
++msgstr "Obsługuj menu gogli kontrolerem podłączonym do tego komputera"
+ 
+ #: ui/main.qml:306
+ #, kde-format
+@@ -397,4 +397,4 @@
+ "controller connected to this computer works the phone's menu. The game "
+ "still receives those buttons. A change applies from the phone's next "
+ "connection."
+-msgstr ""
++msgstr "Podczas śledzenia głowy przytrzymaj na kontrolerze podłączonym do tego komputera przycisk Start razem z przyciskiem kierunkowym w górę lub w dół, aby obsługiwać menu telefonu. Gra nadal odbiera naciśnięcia tych przycisków. Zmiana zacznie obowiązywać od następnego połączenia telefonu."
+--- a/po/pl/krdpserver.po
++++ b/po/pl/krdpserver.po
+@@ -119,3 +119,8 @@
+ 
+ msgid "Throw failed"
+ msgstr "Throw nie powiódł się"
++
++#: PanelDiscovery.cpp:171
++#, kde-format
++msgid "The secure headset connection ended before setup. Check pairing in KDE Connect."
++msgstr "Bezpieczne połączenie z goglami zakończyło się, zanim zostało w pełni nawiązane. Sprawdź parowanie w KDE Connect."
+--- a/po/pt_BR/kcm_krdpserver.po
++++ b/po/pt_BR/kcm_krdpserver.po
+@@ -390,13 +390,13 @@
+ #, kde-format
+ msgctxt "title:group Group of settings for a phone used as a headset"
+ msgid "Headset"
+-msgstr ""
++msgstr "Visor"
+ 
+ #: ui/main.qml:291
+ #, kde-format
+ msgctxt "@option:check"
+ msgid "Work the headset's menu from this computer's controller"
+-msgstr ""
++msgstr "Operar o menu do visor com o controle de jogo deste computador"
+ 
+ #: ui/main.qml:306
+ #, kde-format
+@@ -406,4 +406,4 @@
+ "controller connected to this computer works the phone's menu. The game "
+ "still receives those buttons. A change applies from the phone's next "
+ "connection."
+-msgstr ""
++msgstr "Durante o rastreamento da cabeça, mantenha pressionado o botão Iniciar (Start) junto com o botão para cima ou para baixo do D-pad, em um controle de jogo conectado a este computador, para operar o menu do telefone. O jogo continua recebendo esses botões. Uma mudança nesta opção vale a partir da próxima conexão do telefone."
+--- a/po/pt_BR/krdpserver.po
++++ b/po/pt_BR/krdpserver.po
+@@ -125,3 +125,8 @@
+ 
+ msgid "Throw failed"
+ msgstr "O Throw falhou"
++
++#: PanelDiscovery.cpp:171
++#, kde-format
++msgid "The secure headset connection ended before setup. Check pairing in KDE Connect."
++msgstr "A conexão segura com o visor terminou antes de ser totalmente estabelecida. Verifique o emparelhamento no KDE Connect."
+--- a/po/zh_CN/kcm_krdpserver.po
++++ b/po/zh_CN/kcm_krdpserver.po
+@@ -367,13 +367,13 @@
+ #, kde-format
+ msgctxt "title:group Group of settings for a phone used as a headset"
+ msgid "Headset"
+-msgstr ""
++msgstr "头显"
+ 
+ #: ui/main.qml:291
+ #, kde-format
+ msgctxt "@option:check"
+ msgid "Work the headset's menu from this computer's controller"
+-msgstr ""
++msgstr "用这台计算机的游戏控制器操作头显的菜单"
+ 
+ #: ui/main.qml:306
+ #, kde-format
+@@ -383,4 +383,4 @@
+ "controller connected to this computer works the phone's menu. The game "
+ "still receives those buttons. A change applies from the phone's next "
+ "connection."
+-msgstr ""
++msgstr "在头部跟踪期间，在连接到这台计算机的游戏控制器上按住开始键（Start），同时按十字键的上或下，即可操作手机的菜单。游戏仍会收到这些按键。更改此设置后，从手机下次连接时起生效。"
+--- a/po/zh_CN/krdpserver.po
++++ b/po/zh_CN/krdpserver.po
+@@ -118,3 +118,8 @@
+ 
+ msgid "Throw failed"
+ msgstr "Throw 失败"
++
++#: PanelDiscovery.cpp:171
++#, kde-format
++msgid "The secure headset connection ended before setup. Check pairing in KDE Connect."
++msgstr "与头显的安全连接尚未完全建立就已结束。请在 KDE Connect 中检查配对。"
+--- a/po/zh_TW/kcm_krdpserver.po
++++ b/po/zh_TW/kcm_krdpserver.po
+@@ -371,13 +371,13 @@
+ #, kde-format
+ msgctxt "title:group Group of settings for a phone used as a headset"
+ msgid "Headset"
+-msgstr ""
++msgstr "頭戴裝置"
+ 
+ #: ui/main.qml:291
+ #, kde-format
+ msgctxt "@option:check"
+ msgid "Work the headset's menu from this computer's controller"
+-msgstr ""
++msgstr "用這台電腦的遊戲控制器操作頭戴裝置的選單"
+ 
+ #: ui/main.qml:306
+ #, kde-format
+@@ -387,4 +387,4 @@
+ "controller connected to this computer works the phone's menu. The game "
+ "still receives those buttons. A change applies from the phone's next "
+ "connection."
+-msgstr ""
++msgstr "在頭部追蹤期間，在連接到這台電腦的遊戲控制器上按住 Start 按鍵，同時按方向按鍵的上或下，即可操作手機的選單。遊戲仍會收到這些按鍵。變更此設定後，從手機下次連線時起生效。"
+--- a/po/zh_TW/krdpserver.po
++++ b/po/zh_TW/krdpserver.po
+@@ -118,3 +118,8 @@
+ 
+ msgid "Throw failed"
+ msgstr "Throw 失敗"
++
++#: PanelDiscovery.cpp:171
++#, kde-format
++msgid "The secure headset connection ended before setup. Check pairing in KDE Connect."
++msgstr "與頭戴裝置的安全連線尚未完全建立就已結束。請在 KDE Connect 中檢查配對。"
