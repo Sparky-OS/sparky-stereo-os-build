@@ -1,7 +1,9 @@
 #!/bin/bash
 # Created by Daniel Ramos (Capitain Jack) 2026/12/22. Copyright 2026 under the GNU GPL3 License.
-# Sparky Stereo OS: marble 4:26.04.0-2+stereo3d8+lc1, the successor of the published +stereo3d6+lc1 (queue row 1323).
-# +stereo3d7 was the same rebuild without the catalogues; it was never published and this one takes its place.
+# Sparky Stereo OS: marble 4:26.04.0-2+stereo3d9+lc1, the successor of the published +stereo3d6+lc1 (queue row 1323).
+# +stereo3d7 was the same rebuild without the catalogues, and +stereo3d8 had the text of Marble Maps' button in Marble's
+# catalogue (marble) instead of the one Marble Maps reads (marble-maps, src/apps/marble-maps/main.cpp), so it was English in
+# every language; neither was published and this one takes their place.
 # Debian testing moved qt6-webengine from 6.11.2 to 6.140.0+dfsg-1, so qt6-webengine-private-abi (= 6.11.2), which the
 # published marble-maps Depends on, is provided by nothing any more: marble-maps cannot be installed on a new system, and
 # on an installed one it holds back Qt WebEngine and all of Debian's abseil 20260817 rebuilds (re2, Arrow, ONNX Runtime,
@@ -11,7 +13,7 @@
 # four 3D sentences in nine languages. packages/catalogue-rebuilds named it for a +stereo3d5 that was never built; the +stereo3d5
 # of row 1159 and the +stereo3d6 of row 818 were made from the published source, whose series never had it, so every published
 # Marble shows those sentences in English.
-# Usage: make-source-8.sh PUBLISHED.dsc NEW_OUTPUT_DIR IMAGE
+# Usage: make-source-9.sh PUBLISHED.dsc NEW_OUTPUT_DIR IMAGE
 #   PUBLISHED.dsc: marble_26.04.0-2+stereo3d6+lc1.dsc of the published tree (checked by its sum below), its debian.tar.xz
 #   and orig tarball beside it. Build the result with release/build-from-lc-dsc.sh, amd64 (the edition's only architecture
 #   of Marble).
@@ -42,9 +44,9 @@ container_id=$(docker create --pull=never --ulimit core=1 --network none --cpus 
   -e DEBFULLNAME="Daniel Ramos (Capitain Jack)" -e DEBEMAIL=Capitain_Jack@yahoo.com \
   -v "$(dirname "$predecessor")":/predecessor:ro -v "$toolkit":/toolkit:ro -v "$output":/out -v "$overlay":/overlay:ro \
   "$image" python3 /toolkit/repo/lc-successor.py --in-place --overlay /overlay \
-  --work /tmp --source-date-epoch "$epoch" --next 4:26.04.0-2+stereo3d8 \
+  --work /tmp --source-date-epoch "$epoch" --next 4:26.04.0-2+stereo3d9 \
   --item "Rebuilt against Debian testing's Qt WebEngine 6.140.0+dfsg-1; the published 4:26.04.0-2+stereo3d6+lc1's marble-maps depends on qt6-webengine-private-abi (= 6.11.2), which no archive provides any more (queue row 1323). The Qt Quick item's stereo globe of +stereo3d6 (queue row 818) is kept." \
-  --item "The four sentences of the 3D globe (Marble: Stereo &3D and its status line; Marble Maps: the Stereo 3D button and its two tooltips) in German, Spanish, French, Japanese, Korean, Polish, Brazilian Portuguese and both Chinese (debian/patches/marble-order46c-catalogues.patch, ORDER 46c): the patch was written on 20 November 2026 and no source carried it, so they were in English in every published version. No code changed." \
+  --item "The four sentences of the 3D globe (Marble: Stereo &3D and its status line; Marble Maps: the Stereo 3D button and its two tooltips) in German, Spanish, French, Japanese, Korean, Polish, Brazilian Portuguese and both Chinese (debian/patches/marble-order46c-catalogues.patch, ORDER 46c): the patch was written on 20 November 2026 and no source carried it, so they were in English in every published version. Each is in the catalogue its own program reads: the button's text is in marble-maps. No code changed." \
   "/predecessor/$(basename "$predecessor")" /out)
 trap 'docker rm "$name" >/dev/null; rm -rf "$overlay"' EXIT
 if [[ -n ${SPARKY_CONTAINER_IDS:-} ]]; then printf '%s\n' "$container_id" >> "$SPARKY_CONTAINER_IDS"; fi
