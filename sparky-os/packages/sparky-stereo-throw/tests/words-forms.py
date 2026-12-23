@@ -208,6 +208,8 @@ for path, text, says in (("debian/start.sh", "LANGUAGE=en exec sparky-stereo-thr
                          ("debian/start.sh", "exec env -i sparky-stereo-throwd", NONE_OF_THEM), ("debian/start.sh", "exec env -S '-i' sparky-stereo-throwd", NONE_OF_THEM)):
     FORMS.append((f"{path}: {text}", [(path, f"#!/bin/sh\n{text}\n")], f"{path}:2: " + says))
 FORMS.append(("a script in debian that reads the language", [("debian/start.sh", '#!/bin/sh\n# LANG=C was here\necho "$LANG ${LC_ALL}" "$XDG_DATA_DIRS"\n')], None))
+FORMS.append(("the build's own tool, put into the source by the build", [("debian/sparky-lean-toolkit/lean/lang_c.py", 'env["LC_ALL"] = "C"\n'), ("debian/sparky-lean-toolkit/lean/__pycache__/lang_c.cpython-314.pyc", b"\x2b\x0e\r\n\xa1LANGUAGE")], None))
+FORMS.append(("the same name in another folder of debian", [("debian/bin/sparky-lean-toolkit/start.sh", "export LC_ALL=C\n")], IN_SCRIPT.format("LC_ALL")))
 FORMS.append(("a unit in debian", [("debian/sparky-stereo-throw.service", "[Service]\nEnvironment=LANG=C\n")], "debian/sparky-stereo-throw.service:2: " + LINE_NAMES.format("Environment", "LANG")))
 FORMS.append(("the line of the domain commented out", [("CMakeLists.txt", ("add_definitions(-DTRANSLATION_DOMAIN", "# add_definitions(-DTRANSLATION_DOMAIN"))], "TRANSLATION_DOMAIN is not set"))
 FORMS.append(("a comment that names the domain", [("CMakeLists.txt", '# TRANSLATION_DOMAIN="kde" was here\n')], None))

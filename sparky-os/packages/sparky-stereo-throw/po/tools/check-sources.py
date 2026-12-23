@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Daniel Ramos (Capitain Jack)
 # SPDX-License-Identifier: GPL-2.0-or-later
-# tests/words-forms.py plants 692 forms: this check stops at 607, 66 are known to pass and 19 are allowed. The 66 are in the list
+# tests/words-forms.py plants 694 forms: this check stops at 608, 66 are known to pass and 20 are allowed. The 66 are in the list
 # below. It is no proof that every shown text was found: a form nobody planted may pass. Whoever finds one plants it there and
 # stops it here, or adds its line to the list.
 # It holds the sentences the code shows to the table (strings.py) with their contexts, and the table to the code. The
@@ -42,7 +42,8 @@
 #   UnsetEnvironment= or Exec...= line that names one of those variables, one that starts a program with none of the person's
 #   variables (env -i) or gives env its options in one text (env -S), an Environment= that CMake fills in (@...@), and every
 #   EnvironmentFile=, which is not read here; one of those variables set in a file of environment.d; and in debian any other file,
-#   a script or a file of variables, that names one but to read it ("$LANG") or holds env -i or env -S;
+#   a script or a file of variables, that names one but to read it ("$LANG") or holds env -i or env -S (not debian/sparky-lean-toolkit,
+#   the edition's build tool, which the build puts into the source and no package installs);
 #   a call whose context or text cannot be followed to a literal, a quote with no pair, an escape this check cannot decode, a
 #   macro that makes a text of what it is given (#x, QT_STRINGIFY), and a file that is not UTF-8;
 #   a pair in a place that is not known to translate it, and a variable whose sentence is translated and also shown as it is;
@@ -173,6 +174,7 @@ ONLY_CALLED = VARIABLES | set(OWN_ENVIRONMENT) | {"clearenv", "setlocale", "usel
 NAMES_LANGUAGE = re.compile(r"(?<!\w)(?:LANG|LANGUAGE|LC_[A-Z]+|XDG_DATA_DIRS)(?!\w)")
 BARE_ENV = re.compile(r"(?:^|[\s/])env\s(?:.*\s)?(?:-|-[a-zA-Z]*i[a-zA-Z]*|--ignore-environment)(?:\s|$)")
 SPLIT_ENV = re.compile(r"(?:^|[\s/])env\s(?:.*\s)?(?:-[i0v]*S|--split-string)")
+TOOLKIT = "debian/sparky-lean-toolkit"  # put there by the build, for the build
 MAINTAINER = re.compile(r"(?:^|\.)(?:preinst|postinst|prerm|postrm|config)$")
 UNIT = re.compile(r"\.(?:service|socket|timer|path|target|desktop|conf)(?:\.in)?$")  # a file whose lines start a program
 PUT_TOGETHER = re.compile(r"-D\w*\$\{[^}]*\}\w*|\$\{[^}]*\}\w*DOMAIN\b|\bTRANSLATION\w*\$\{[^}]*\}")
@@ -770,10 +772,11 @@ def environment(recipe):
 
 def scripts(recipe):
     """[(where, why)]: a script or a file of variables of debian/ that names the language, or starts a program without the person's
-    variables. Not read: debian/rules, whose variables are the build's, and the maintainer scripts, which start nothing of this package"""
+    variables. Not read: debian/rules, whose variables are the build's, and the maintainer scripts, which start nothing of this package,
+    and the build's own tool"""
     faults = []
     for folder, folders, names in os.walk(os.path.join(recipe, "debian")):
-        folders.sort()
+        folders[:] = sorted(name for name in folders if os.path.relpath(os.path.join(folder, name), recipe) != TOOLKIT)
         for path in [os.path.relpath(os.path.join(folder, name), recipe) for name in sorted(names)]:
             if path in ("debian/changelog", "debian/control", "debian/copyright", "debian/rules") or UNIT.search(path) or MAINTAINER.search(path):
                 continue
