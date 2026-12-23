@@ -77,13 +77,13 @@ sparky_build_user_init
 sparky_build_serve docker run --name "$name" --pull=never --ulimit core=1 --cpus "${CPUS:-4}" \
     "${SPARKY_PROV_ARGS[@]}" "${PREV_ARGS[@]}" "${PIPEWIRE_ARGS[@]}" "${EDITION_ARGS[@]}" \
     -e SPARKY_LC_ARCHIVE_CONFIG=/archive/sources.json -e SPARKY_LC_SCRATCH=/work/link-scratch \
-    --mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$OUT,dst=/out" \
+    --mount "type=bind,src=$ARCHIVE,dst=/archive,readonly" --mount "type=bind,src=$OUT,dst=/out" --mount type=volume,dst=/work \
     --mount "type=bind,src=$HERE,dst=/recipe,readonly" --mount "type=bind,src=$HERE/../..,dst=/toolkit,readonly" \
     --mount type=bind,src=/etc/ssl/certs/ca-certificates.crt,dst=/run/host-ca.crt,readonly \
     --mount "type=bind,src=$HERE/../../../tools/https-only-apt.sh,dst=/run/https-only-apt.sh,readonly" \
     -e PWV="$PWV" -e DEBV="$DEBV" -e CODECV="$CODECV" -e HOSTID="$(id -u):$(id -g)" \
     "$IMAGE" bash -c 'sh /run/https-only-apt.sh && bash /recipe/build-in-container.sh' || status=$?
 [ -z "${SPARKY_CONTAINER_IDS:-}" ] || docker inspect --format '{{.Id}} {{.Name}}' "$name" >>"$SPARKY_CONTAINER_IDS"
-docker rm "$name" >/dev/null
+docker rm -v "$name" >/dev/null
 [ "$status" = 0 ] || { echo "the build failed (exit $status)" >&2; exit 1; }
 echo "pipewire-bluez5-codec-aac $CODECV+lc1, Depends libspa-0.2-bluetooth (= $DEBV): $OUT"

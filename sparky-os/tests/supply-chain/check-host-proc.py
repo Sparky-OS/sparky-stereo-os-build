@@ -23,6 +23,7 @@ import subprocess
 
 HOME = 'sparky-os/repo/build-provenance.sh'
 OWN = {f'sparky-os/tests/supply-chain/{name}' for name in ('check-host-proc.py', 'test-host-proc.py', 'check-container-core.py')}
+OWN.add('sparky-os/lean/tests/test_provenance_init.py')     # it names the words the build user's container must get
 EXCEPTIONS = {
     ('sparky-os/iso-build/build-beta.sh', 'open-paths'): 'makes the ISO: root mounts proc, sys and an overlay in a chroot and packs it; no gate runs in it',
     ('sparky-os/iso-build/boot-matrix/disk-tool.sh', 'open-paths'): 'reads an installed test disk: root sets up a loop device and mounts its partitions; it installs nothing',

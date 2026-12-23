@@ -113,12 +113,12 @@ mkdir -p "$SPARKY_LC_SCRATCH"
 python3 "$REPRO" normalize-tree "$SOURCE_DATE_EPOCH" "$BUILD_ROOT/source"
 chown -R builder:builder "$BUILD_ROOT" "$SPARKY_LC_SCRATCH"
 cd source
-runuser -u builder -- env SPARKY_LC_PREVIOUS_DIR="$SPARKY_LC_PREVIOUS_DIR" SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" \
+bash /run/as-build-user.sh builder env SPARKY_LC_PREVIOUS_DIR="$SPARKY_LC_PREVIOUS_DIR" SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" \
 	SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" DEBFULLNAME="$DEBFULLNAME" DEBEMAIL="$DEBEMAIL" \
 	dpkg-buildpackage -us -uc -F -j4 > ../build.log 2>&1
 cd ..
 PYTHONPATH="$SPARKY_RELEASE_TOOLKIT" python3 -m lean.release check-debs ./*.deb > check-debs.log 2>&1
-runuser -u builder -- env PYTHONPATH="$SPARKY_RELEASE_TOOLKIT" SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
+bash /run/as-build-user.sh builder env PYTHONPATH="$SPARKY_RELEASE_TOOLKIT" SPARKY_LC_ARCHIVE_CONFIG="$SPARKY_LC_ARCHIVE_CONFIG" SPARKY_LC_SCRATCH="$SPARKY_LC_SCRATCH" \
 	python3 -m lean.release check-link --previous-dir "$SPARKY_LC_PREVIOUS_DIR" ./*.deb > check-link.log 2>&1
 cp ./*.deb ./*.changes ./*.buildinfo "kf6-kio_$VERSION.dsc" "kf6-kio_$VERSION.debian.tar.xz" kf6-kio_6.30.0.orig.tar.xz* "$OUT/"
 (cd "$OUT" && sha256sum -- *.deb *.dsc *.tar.* *.changes *.buildinfo > SHA256SUMS)

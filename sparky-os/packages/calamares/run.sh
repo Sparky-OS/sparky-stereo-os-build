@@ -34,7 +34,7 @@ sparky_build_user_init
 sparky_build_serve docker run --ulimit core=1 --rm --name "${SPARKY_CONTAINER_PREFIX:+$SPARKY_CONTAINER_PREFIX-}calamares-recipe" --platform linux/amd64 \
 	--cpus "${CPUS:-4}" --memory 8g \
 	"${SPARKY_PROV_ARGS[@]}" -v "$ARCHIVE":/archive:ro "${PREV_MOUNT[@]}" "${PREV_ENV[@]}" \
-	-e OWNER="$(id -u):$(id -g)" -v "$PUB":/published:ro -v "$OUT":/out -v "$TREE/sparky-os":/sparky-os:ro -v "$REPO":/repo:ro \
+	-e OWNER="$(id -u):$(id -g)" -v "$PUB":/published:ro -v "$OUT":/out -v "$TREE/sparky-os":/sparky-os:ro -v "$REPO":/repo:ro -v /work \
 	-v /etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro -v "$TREE/tools/https-only-apt.sh":/run/https-only-apt.sh:ro "$IMG" bash -c '
 	set -euo pipefail
 	trap "chown -R $OWNER /out" EXIT
