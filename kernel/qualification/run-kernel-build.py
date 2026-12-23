@@ -144,17 +144,14 @@ command = ['bash', str(Path(__file__).resolve().parents[2] / 'sparky-os/repo/run
            '-v', '/etc/ssl/certs/ca-certificates.crt:/run/host-ca.crt:ro',
            '-v', str(Path(__file__).resolve().parents[2] / 'tools' / 'https-only-apt.sh') + ':/run/https-only-apt.sh:ro',
            *provenance, image, 'bash', '/work/run.sh']
+os.environ['SPARKY_BUILD_RECIPE'] = f'{Path(__file__).resolve().parents[1]}/{flavour}'  # what a killed build left is looked for by it
 with (work / 'build.log').open('w') as log:
     process = start_build(command, container, log)
     status['state'] = 'building'
     (work / 'status.json').write_text(json.dumps(status, indent=2) + '\n')
     start, stopped = time.time(), False
     def running():
-        if not args.detach:
-            return process.poll() is None
-        state = subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', container],
-                               capture_output=True, text=True)
-        return state.returncode == 0 and state.stdout.strip() == 'true'
+        return process.poll() is None  # run-build-container.sh ends with its container, detached or not
     if args.detach and process.poll():  # start_build returned: the container is there, or docker run has failed
         raise SystemExit(f'{container}: docker run -d failed, see {work / "build.log"}')
     while running():
@@ -165,8 +162,11 @@ with (work / 'build.log').open('w') as log:
         time.sleep(5)
     if args.detach:
         process.wait()
-        result = int(subprocess.run(['docker', 'inspect', '-f', '{{.State.ExitCode}}', container],
-                                    capture_output=True, text=True, check=True).stdout.strip())
+        state = subprocess.run(['docker', 'inspect', '-f', '{{.State.Status}} {{.State.ExitCode}}', container],
+                               capture_output=True, text=True, check=True).stdout.split()
+        if state[:1] != ['exited']:  # the exit code of a container that still runs reads 0
+            raise SystemExit(f'{container}: its end could not be read (docker inspect: {state}); it is left as it is')
+        result = int(state[1])
         subprocess.run(['docker', 'logs', container], stdout=log, stderr=subprocess.STDOUT, check=True)
         subprocess.run(['docker', 'rm', container], capture_output=True, check=True)
     else:

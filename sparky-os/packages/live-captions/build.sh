@@ -91,4 +91,4 @@ docker inspect -f '{{.Id}}' "$container" >> "${LANE_CONTAINER_IDS:-$out/.contain
 # Preserve a failed container for diagnosis; the caller records and removes it.
 sparky_build_serve docker logs --follow "$container" > "$out/build.log" 2>&1
 docker wait "$container" > "$out/exit.txt"
-test "$(docker inspect -f '{{.State.ExitCode}}' "$container")" = 0
+test "$(docker wait "$container")" = 0

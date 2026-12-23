@@ -53,6 +53,6 @@ while [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ]; do
 	fi
 	sleep 5
 done
-status=$(docker inspect -f '{{.State.ExitCode}}' "$name")
+status=$(docker wait "$name")
 docker rm "$name" >/dev/null
 [ "$guard" = ok ] && [ "$status" = 0 ] || { echo "the build failed (exit $status, guard $guard): $WORK/build.log" >&2; exit 1; }

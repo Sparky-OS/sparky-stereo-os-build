@@ -42,7 +42,7 @@ sparky_build_serve docker run --name sci50f-build-$NAME --pull=never --ulimit co
     cd /work/pkg && PYTHONPATH=/tree/sparky-os python3 -m lean.release check-debs /work/pkg/*+lc1_*.deb > /out/check-debs.log 2>&1; \
     rc=\$?; echo check-debs rc=\$rc >> /out/check-debs.log; exit \$rc" || true
 docker inspect -f '{{.Id}}' sci50f-build-$NAME >> $L/.container-ids
-echo "container exit $(docker inspect -f '{{.State.ExitCode}}' sci50f-build-$NAME), started $started, ended $(date --iso-8601=seconds)" | tee "$O/exit.txt"
+echo "container exit $(docker wait sci50f-build-$NAME), started $started, ended $(date --iso-8601=seconds)" | tee "$O/exit.txt"
 docker rm sci50f-build-$NAME >/dev/null
 coredumpctl list -q --since "$started" 2>/dev/null | tee "$O/coredumps.txt" || true
 tail -3 "$O/recipe.log"; tail -3 "$O/check-debs.log" 2>/dev/null || true
