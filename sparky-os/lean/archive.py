@@ -16,6 +16,7 @@ import hashlib
 import io
 import itertools
 from functools import lru_cache
+from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -1286,14 +1287,27 @@ class Archive:
                     temporary = directory / 'download.part'
                     with urlopen(uri, timeout=60) as response, temporary.open('xb') as stream:
                         remaining = size
+                        promised = response.headers.get('Content-Length') or ''
                         while remaining:
-                            block = response.read(min(1 << 20, remaining))
+                            try:
+                                block = response.read1(min(1 << 20, remaining))
+                            except IncompleteRead:      # a chunked answer without its end; read1 has handed on every byte before
+                                raise package.Invalid(f'{uri}: the connection was cut: received {size - remaining} of the signed {size} bytes, '
+                                                      'and the end of the chunked answer never came') from None
                             if not block:
-                                raise package.Invalid(f'{uri}: the connection was cut: received {size - remaining} bytes of the signed {size}')
+                                received = size - remaining
+                                if promised.isdecimal() and received < int(promised):
+                                    raise package.Invalid(f'{uri}: the connection was cut: received {received} of the signed {size} bytes; the answer promised {promised}')
+                                raise package.Invalid(f'{uri}: ended early: received {received} of the signed {size} bytes')
                             self.ensure_space(len(block) + 16384)
                             stream.write(block)
                             remaining -= len(block)
-                        if response.read(1):
+                        try:
+                            more = response.read(1)
+                        except IncompleteRead:
+                            raise package.Invalid(f'{uri}: the connection was cut: received the signed {size} bytes, '
+                                                  'and the end of the chunked answer never came') from None
+                        if more:
                             raise package.Invalid(f'{uri}: exceeds signed package size {size}')
                     if (received := digest(temporary)) != sha:
                         raise package.Invalid(f'{uri}: corrupt download, signed size or SHA-256 differs: received '
