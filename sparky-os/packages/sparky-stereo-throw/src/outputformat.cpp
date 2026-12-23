@@ -93,7 +93,7 @@ OutputFormat::OutputFormat(const QString &deviceId, QObject *parent)
     m_listWait.setInterval(ListWaitMs);
     connect(&m_listWait, &QTimer::timeout, this, [this] {
         if (m_reading == Reading::Waiting) {
-            setUnreadable(i18nc("@info", "the desktop did not list the new screen within %1 seconds", ListWaitMs / 1000));
+            setUnreadable(i18nc("@info after a colon: why a screen's 3D format cannot be read; %1 a number of seconds", "the desktop did not list the new screen within %1 seconds", ListWaitMs / 1000));
         }
     });
 }
@@ -111,9 +111,9 @@ void OutputFormat::expectScreen()
     const auto &outputs = WaylandConnection::instance()->outputs;
     if (!outputs.registryProxy) {
         if (outputs.version) {
-            setUnreadable(i18nc("@info", "the desktop needs an update to report 3D formats"));
+            setUnreadable(i18nc("@info after a colon: why a screen's 3D format cannot be read", "the desktop needs an update to report 3D formats"));
         } else {
-            setUnreadable(i18nc("@info", "the desktop does not provide screen information to Throw"));
+            setUnreadable(i18nc("@info after a colon: why a screen's 3D format cannot be read", "the desktop does not provide screen information to Throw"));
         }
         return;
     }
@@ -236,43 +236,78 @@ QString OutputFormat::words(const FramePacking &packing)
     QString w;
     switch (packing.type) {
     case Type::None:
-        return i18nc("@info screen format", "2D (no frame packing)");
+        return QStringLiteral("2D (no frame packing)");
     case Type::Checkerboard:
-        w = i18nc("@info screen format", "checkerboard");
+        w = QStringLiteral("checkerboard");
         break;
     case Type::ColumnInterleaving:
-        w = i18nc("@info screen format", "columns");
+        w = QStringLiteral("columns");
         break;
     case Type::RowInterleaving:
-        w = i18nc("@info screen format", "rows");
+        w = QStringLiteral("rows");
         break;
     case Type::SideBySide:
-        w = i18nc("@info screen format", "side by side");
+        w = QStringLiteral("side by side");
         break;
     case Type::TopBottom:
-        w = i18nc("@info screen format", "top and bottom");
+        w = QStringLiteral("top and bottom");
         break;
     case Type::FrameAlternation:
-        w = i18nc("@info screen format", "frame alternation");
+        w = QStringLiteral("frame alternation");
         break;
     case Type::TwoD:
-        return i18nc("@info screen format", "2D (marked as 2D)");
+        return QStringLiteral("2D (marked as 2D)");
     case Type::Tiled:
-        w = i18nc("@info screen format", "tiled");
+        w = QStringLiteral("tiled");
         break;
     }
     if (packing.quincunx && packing.type != Type::Checkerboard) {
-        w += i18nc("@info screen format", " (quincunx)");
+        w += QStringLiteral(" (quincunx)");
     }
     switch (packing.content) {
     case FramePacking::Content::LeftFirst:
-        return w + i18nc("@info screen format", ", left eye first");
+        return w + QStringLiteral(", left eye first");
     case FramePacking::Content::RightFirst:
-        return w + i18nc("@info screen format", ", right eye first");
+        return w + QStringLiteral(", right eye first");
     case FramePacking::Content::Unspecified:
         break;
     }
-    return w + i18nc("@info screen format", ", eyes not said");
+    return w + QStringLiteral(", eyes not said");
+}
+
+QString OutputFormat::said(const FramePacking &packing)
+{
+    using Type = FramePacking::Type;
+    // each format is one whole phrase: a language can order and inflect it as it needs. These are the formats outputDone()
+    // makes of KWin's; what the mark's syntax has beyond them no screen of KWin's is in
+    if (packing.content == FramePacking::Content::LeftFirst) {
+        switch (packing.type) {
+        case Type::SideBySide:
+            return i18nc("@item a screen's 3D format, after a colon", "side by side, left eye first");
+        case Type::TopBottom:
+            return i18nc("@item a screen's 3D format, after a colon", "top and bottom, left eye first");
+        case Type::RowInterleaving:
+            return i18nc("@item a screen's 3D format, after a colon", "rows, left eye first");
+        case Type::ColumnInterleaving:
+            return i18nc("@item a screen's 3D format, after a colon", "columns, left eye first");
+        case Type::Checkerboard:
+            return i18nc("@item a screen's 3D format, after a colon", "checkerboard, left eye first");
+        default:
+            break;
+        }
+    } else if (packing.content == FramePacking::Content::RightFirst) {
+        switch (packing.type) {
+        case Type::RowInterleaving:
+            return i18nc("@item a screen's 3D format, after a colon", "rows, right eye first");
+        case Type::ColumnInterleaving:
+            return i18nc("@item a screen's 3D format, after a colon", "columns, right eye first");
+        case Type::Checkerboard:
+            return i18nc("@item a screen's 3D format, after a colon", "checkerboard, right eye first");
+        default:
+            break;
+        }
+    }
+    return i18nc("@item a screen's 3D format, after a colon", "a 3D format Throw has no name for");
 }
 
 } // namespace Throw

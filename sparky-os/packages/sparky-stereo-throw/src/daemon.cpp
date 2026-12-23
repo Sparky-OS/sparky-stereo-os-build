@@ -80,7 +80,7 @@ Plan dlnaPlan(const Device &device, const QString &chosenCodec, const QString &c
     }
     if (device.sink.isEmpty() && !device.sinkError.isEmpty()) {
         plan.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name, %2 what went wrong"),
-                      QStringLiteral("This computer could not read the list of formats from %1 because %2."), {device.name, device.sinkError}};
+                      QStringLiteral("This computer could not read the list of formats from %1: %2."), {device.name, device.sinkError}};
         return plan;
     }
     switch (r.video) {
@@ -138,7 +138,14 @@ Plan dlnaPlan(const Device &device, const QString &chosenCodec, const QString &c
     made.info.mime = r.mime;
     made.notSaid = plan.notSaid;
     if (!made.error.isEmpty()) {
-        // H.264 this computer cannot encode: said, never replaced
+        // H.264 this computer cannot encode: said, never replaced. The reason alone names no television and nothing to do,
+        // and a television has no other codec to choose
+        if (made.error.message == Codecs::missing(QStringLiteral("h264")).message) {
+            made.error = {QStringLiteral("@info a Throw cannot start; %1 the television's name"),
+                          QStringLiteral("The Throw to %1 cannot start: no H.264 encoder was found on this computer, and a television is sent H.264 "
+                                         "only. Install system updates, log out and log in again, then try again. If the problem continues, report it to Sparky Stereo OS."),
+                          {device.name}};
+        }
         return made;
     }
     const bool soundNotSaid = r.sounds.isEmpty() && r.otherSounds.isEmpty();
@@ -454,7 +461,7 @@ QJsonObject Daemon::describe(const Device &device) const
                 }
                 const QString label = Codecs::soundLabel(Codecs::sound(s));
                 if (!keptSound.isEmpty() || !keptMode.isEmpty()) {
-                    split.append(i18nc("@info current television settings and alternative sound",
+                    split.append(i18nc("@info what a television gets with the person's settings; %1 its name, %2 a picture size and rate, %3 and %4 sounds, %5 picture sizes and rates",
                                        "With your settings, %1 gets %2 with %3 sound. It takes %4 sound only with %5.",
                                        device.name, best.mode.text(), Codecs::soundLabel(Codecs::sound(best.info.audioCodec)), label, modes.join(QStringLiteral(", "))));
                     continue;
@@ -469,7 +476,7 @@ QJsonObject Daemon::describe(const Device &device) const
             }
         }
         if (split.isEmpty() && best.error.isEmpty() && (!keptSound.isEmpty() || !keptMode.isEmpty())) {
-            split.append(i18nc("@info current television settings", "With your settings, %1 gets %2 with %3 sound.",
+            split.append(i18nc("@info what a television gets with the person's settings; %1 its name, %2 a picture size and rate, %3 a sound", "With your settings, %1 gets %2 with %3 sound.",
                                device.name, best.mode.text(), Codecs::soundLabel(Codecs::sound(best.info.audioCodec))));
         }
         o.insert(QStringLiteral("split"), split);
@@ -514,11 +521,11 @@ QString Daemon::SetChoice(const QString &id, const QString &codec, const QString
 {
     const auto device = findDevice(id);
     if (!device) {
-        return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no device %1 has been found").arg(id)}});
+        return json(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 the identity asked for", "no device %1 has been found", id)}});
     }
     const ModelRow row = rowFor(*device);
     if (!codec.isEmpty() && !row.codecRow(codec)) {
-        return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("%1 does not take %2").arg(device->name, codec)}});
+        return json(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 the device's name, %2 a codec's short name", "%1 does not take %2", device->name, codec)}});
     }
     if (device->dlna && !mode.isEmpty()) {
         // a mode is taken only with a sound one entry holds together with it (continuation 4, settled 5)
@@ -533,7 +540,7 @@ QString Daemon::SetChoice(const QString &id, const QString &codec, const QString
     if (!mode.isEmpty()) {
         const CodecRow *c = row.codecRow(codec.isEmpty() ? Codecs::plan(row, QString(), QString()).info.codec : codec);
         if (!c || !c->allows(Mode::parse(mode))) {
-            return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("%1 is not a mode %2 takes in that codec").arg(mode, device->name)}});
+            return json(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 a picture size and rate, %2 the device's name", "%1 is not a mode %2 takes in that codec", mode, device->name)}});
         }
     }
     // kept per device, by its identity, as KWin keeps its network screen's 3D format by the same identity
@@ -557,11 +564,11 @@ QString Daemon::SetSound(const QString &id, const QString &sound)
 {
     const auto device = findDevice(id);
     if (!device) {
-        return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no device %1 has been found").arg(id)}});
+        return json(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 the identity asked for", "no device %1 has been found", id)}});
     }
     const Plan plan = planFor(*device);
     if (!sound.isEmpty() && !Codecs::soundsFor(plan.info.format).contains(sound)) {
-        return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("the %1 stream cannot carry %2").arg(plan.info.format, sound)}});
+        return json(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 a stream format's short name, %2 a sound's short name", "the %1 stream cannot carry %2", plan.info.format, sound)}});
     }
     if (device->dlna && !sound.isEmpty()) {
         // a sound is taken only where one entry holds it, and with the kept mode when there is one (continuation 4, settled 5)
@@ -625,7 +632,7 @@ QString Daemon::Throw(const QString &id)
 {
     const auto device = findDevice(id);
     if (!device) {
-        return QStringLiteral("no device %1 has been found").arg(id);
+        return i18nc("@info an answer of the Throw service; %1 the identity asked for", "no device %1 has been found", id);
     }
     if (auto session = m_sessions.value(id); session && (session->state() == QLatin1String("starting") || session->state() == QLatin1String("throwing"))) {
         return QString();
@@ -677,7 +684,7 @@ QString Daemon::Stop(const QString &id)
 {
     auto session = m_sessions.value(id);
     if (!session) {
-        return QStringLiteral("no Throw to %1 is running").arg(id);
+        return i18nc("@info an answer of the Throw service; %1 the device's identity", "no Throw to %1 is running", id);
     }
     session->stop();
     return QString();
@@ -687,7 +694,7 @@ QString Daemon::DeviceInfo(const QString &id)
 {
     const auto device = findDevice(id);
     if (!device) {
-        return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no device %1 has been found").arg(id)}});
+        return json(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 the identity asked for", "no device %1 has been found", id)}});
     }
     if (device->dlna) {
         // a television is asked nothing of Cast's: what it said of itself is in its description and its Sink
@@ -773,7 +780,7 @@ QString Daemon::DeviceInfo(const QString &id)
         done(QJsonObject{{QStringLiteral("error"), why}});
     });
     connect(timer, &QTimer::timeout, channel, [done] {
-        done(QJsonObject{{QStringLiteral("error"), QStringLiteral("no answer within 5 seconds")}});
+        done(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 a number of seconds", "no answer within %1 seconds", AskTimeoutMs / 1000)}});
     });
     timer->start(AskTimeoutMs);
     channel->open(device->address.isNull() ? device->host : device->address.toString(), device->port);
@@ -798,7 +805,7 @@ QString Daemon::SetVolume(const QString &id, double level, int muted)
 {
     const auto device = findDevice(id);
     if (!device) {
-        return json(QJsonObject{{QStringLiteral("error"), QStringLiteral("no device %1 has been found").arg(id)}});
+        return json(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 the identity asked for", "no device %1 has been found", id)}});
     }
     setDelayedReply(true);
     const QDBusMessage reply = message().createReply();
@@ -834,7 +841,7 @@ QString Daemon::SetVolume(const QString &id, double level, int muted)
         finish(QJsonObject{{QStringLiteral("error"), why}});
     });
     connect(timer, &QTimer::timeout, channel, [finish] {
-        finish(QJsonObject{{QStringLiteral("error"), QStringLiteral("no answer within 5 seconds")}});
+        finish(QJsonObject{{QStringLiteral("error"), i18nc("@info an answer of the Throw service; %1 a number of seconds", "no answer within %1 seconds", AskTimeoutMs / 1000)}});
     });
     timer->start(AskTimeoutMs);
     channel->open(device->address.isNull() ? device->host : device->address.toString(), device->port);

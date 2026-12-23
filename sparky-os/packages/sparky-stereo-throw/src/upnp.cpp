@@ -289,7 +289,7 @@ void onBodyData(SoupMessage *msg, guint size, gpointer data)
     c->bytes += size;
     if (c->bytes > Upnp::AnswerCap && c->why == Upnp::Failure::None) {
         c->why = Upnp::Failure::TooLarge;
-        c->whyText = i18nc("@info television reply", "the reply exceeded this computer’s limit of %1 KiB", Upnp::AnswerCap / 1024);
+        c->whyText = i18nc("@info after a colon: why this computer and a television could not talk; %1 a size in KiB", "the reply exceeded this computer’s limit of %1 KiB", Upnp::AnswerCap / 1024);
         g_cancellable_cancel(c->cancel);
     }
 }
@@ -503,7 +503,7 @@ void Renderers::Private::contextUnavailable(GUPnPContext *context)
     for (Call *call : std::as_const(calls)) {
         if (call->set && call->set->context == c && call->why == Upnp::Failure::None) {
             call->why = Upnp::Failure::Unreachable;
-            call->whyText = i18nc("@info television reply", "the network went down");
+            call->whyText = i18nc("@info after a colon: why this computer and a television could not talk", "the network went down");
             g_cancellable_cancel(call->cancel);
         }
     }
@@ -794,7 +794,7 @@ void Renderers::Private::list(const std::shared_ptr<Set> &set, int maxAge)
             }
             qCInfo(THROW) << "SSDP:" << d.name << "lists" << entries.size() << "formats";
         } else {
-            d.sinkError = a.failure == Upnp::Failure::Fault ? i18nc("@info", "%1 (error %2)", a.error, a.errorCode) : a.error;
+            d.sinkError = a.failure == Upnp::Failure::Fault ? i18nc("@info after a colon: why this computer and a television could not talk; %1 the television's own words, %2 its error number", "%1 (error %2)", a.error, a.errorCode) : a.error;
             d.sinkCompressed = a.failure == Upnp::Failure::Compressed;
         }
         completing.remove(d.id);
@@ -867,8 +867,8 @@ void Renderers::Private::callSet(const std::shared_ptr<Set> &set, Service servic
         Upnp::Answer a;
         a.failure = Upnp::Failure::NoService;
         qCWarning(THROW) << set->device.name << "missing service" << serviceWord(service);
-        a.error = service == Service::AVTransport ? i18nc("@info", "it does not offer remote playback control")
-                                                : i18nc("@info", "it does not offer the requested feature");
+        a.error = service == Service::AVTransport ? i18nc("@info after a colon: why this computer and a television could not talk", "the television does not offer remote playback control")
+                                                : i18nc("@info after a colon: why this computer and a television could not talk", "the television does not offer the requested feature");
         QTimer::singleShot(0, context, [reply, a] {
             reply(a);
         });
@@ -887,7 +887,7 @@ void Renderers::Private::callSet(const std::shared_ptr<Set> &set, Service servic
     QObject::connect(&c->timer, &QTimer::timeout, [c] {
         if (c->why == Upnp::Failure::None) {
             c->why = Upnp::Failure::NoAnswer;
-            c->whyText = i18nc("@info television reply", "the complete reply did not arrive within %1 seconds", Upnp::TotalTimeMs / 1000);
+            c->whyText = i18nc("@info after a colon: why this computer and a television could not talk; %1 a number of seconds", "the complete reply did not arrive within %1 seconds", Upnp::TotalTimeMs / 1000);
         }
         g_cancellable_cancel(c->cancel);
     });
@@ -973,7 +973,7 @@ void Renderers::Private::queued(SoupMessage *msg)
     const QString host = text(g_uri_get_host(soup_message_get_uri(msg)));
     if (!sameHost(host, c->host) && c->why == Upnp::Failure::None) {
         c->why = Upnp::Failure::Foreign;
-        c->whyText = i18nc("@info television reply", "the request would go to %1, not to the set's address %2", host, c->host.toString());
+        c->whyText = i18nc("@info after a colon: why this computer and a television could not talk; %1 and %2 network addresses", "the request would go to %1, not to the television's address %2", host, c->host.toString());
         g_cancellable_cancel(c->cancel);
     }
 }
@@ -994,7 +994,7 @@ void Renderers::Private::callEnded(Call *c, GUPnPServiceProxyAction *action, GEr
         // no content coding was asked for (queued): an answer in one is not decoded, so it is not read
         a.failure = Upnp::Failure::Compressed;
         qCWarning(THROW) << "Content-Encoding" << text(coding);
-        a.error = i18nc("@info", "the reply was compressed in a form this computer did not request and cannot read");
+        a.error = i18nc("@info after a colon: why this computer and a television could not talk", "the reply was compressed in a form this computer did not request and cannot read");
     } else if (error && error->domain == GUPNP_CONTROL_ERROR) {
         // the set's own fault: UPnP errorCode and errorDescription (gupnp-service-proxy-action.c, check_response)
         a.failure = Upnp::Failure::Fault;
@@ -1006,13 +1006,13 @@ void Renderers::Private::callEnded(Call *c, GUPnPServiceProxyAction *action, GEr
         if (SOUP_STATUS_IS_REDIRECTION(status)) {
             a.failure = Upnp::Failure::Redirect;
             qCWarning(THROW) << status << text(soup_message_headers_get_one(soup_message_get_response_headers(last), "Location"));
-            a.error = i18nc("@info", "the television referred this computer to another address");
+            a.error = i18nc("@info after a colon: why this computer and a television could not talk", "the television referred this computer to another address");
         } else if (status != SOUP_STATUS_OK && status != SOUP_STATUS_INTERNAL_SERVER_ERROR) {
             a.failure = Upnp::Failure::Http;
-            a.error = i18nc("@info", "the television reported error %1", status);
+            a.error = i18nc("@info after a colon: why this computer and a television could not talk; %1 an HTTP error number", "the television reported error %1", status);
         } else {
             a.failure = Upnp::Failure::Malformed;
-            a.error = i18nc("@info", "the reply was not in the expected format");
+            a.error = i18nc("@info after a colon: why this computer and a television could not talk", "the reply was not in the expected format");
         }
     } else if (error) {
         a.failure = Upnp::Failure::Unreachable;
@@ -1039,7 +1039,7 @@ void Renderers::Private::callEnded(Call *c, GUPnPServiceProxyAction *action, GEr
         } else {
             a.failure = Upnp::Failure::Malformed;
             qCWarning(THROW) << text(resultError ? resultError->message : nullptr);
-            a.error = i18nc("@info", "the reply did not contain the requested information");
+            a.error = i18nc("@info after a colon: why this computer and a television could not talk", "the reply did not contain the requested information");
             g_clear_error(&resultError);
         }
         g_list_free_full(names, g_free);
@@ -1101,14 +1101,14 @@ bool Renderers::start()
     if (!signalId || query.n_params != 4 || param(0) != G_TYPE_STRING || param(1) != G_TYPE_UINT || param(2) != G_TYPE_INT
         || param(3) != soup_message_headers_get_type()) {
         qCWarning(THROW) << "GSSDP message-received parameters do not match";
-        m_error = i18nc("@info", "Install system updates and try again. If the problem continues, report it to Sparky Stereo OS.");
+        m_error = i18nc("@info whole sentences after 'This computer cannot search for televisions.'", "Install system updates, log out and log in again, then try again. If the problem continues, report it to Sparky Stereo OS.");
         return false;
     }
     // UDA 1.0 and IPv4, as the edition's control points use (kcm-ums); port 0: a control point serves nothing
     d->manager = gupnp_context_manager_create_full(GSSDP_UDA_VERSION_1_0, G_SOCKET_FAMILY_IPV4, 0);
     if (!d->manager) {
         qCWarning(THROW) << "GUPnP cannot watch the network interfaces";
-        m_error = i18nc("@info", "The television discovery service could not start.");
+        m_error = i18nc("@info a whole sentence after 'This computer cannot search for televisions.'", "The television discovery service could not start.");
         return false;
     }
     d->availableId = g_signal_connect(d->manager, "context-available", G_CALLBACK(onContextAvailable), d.get());
@@ -1183,7 +1183,7 @@ void Renderers::call(const QString &deviceId, Service service, const QString &ac
     if (!set) {
         Upnp::Answer a;
         a.failure = Upnp::Failure::NoService;
-        a.error = i18nc("@info television reply", "it is no longer listed on the network");
+        a.error = i18nc("@info after a colon: why this computer and a television could not talk", "the television is no longer listed on the network");
         QTimer::singleShot(0, context, [reply, a] {
             reply(a);
         });
