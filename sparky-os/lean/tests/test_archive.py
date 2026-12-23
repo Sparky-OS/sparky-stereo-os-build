@@ -1,12 +1,15 @@
 """Archive solver and execution negatives, using real APT and real ELF files."""
 
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import threading
 from unittest.mock import patch
+from urllib.request import urlopen
 
 import pytest
 
@@ -129,10 +132,37 @@ def test_corrupt_archive_bytes_are_rejected(context, tmp_path):
     original = source.read_bytes()
     try:
         source.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
-        with pytest.raises(package.Invalid, match='corrupt download'):
+        with pytest.raises(package.Invalid, match='corrupt download') as refused:
             context.qualify(candidate)
+        for part in (f'received {len(original)} bytes', hashlib.sha256(source.read_bytes()).hexdigest(), f'signed {len(original)} bytes', hashlib.sha256(original).hexdigest()):
+            assert part in str(refused.value)
     finally:
         source.write_bytes(original)
+
+
+def test_a_cut_connection_is_told_as_one(context, tmp_path):
+    """Row 1367: a server that promises the whole package and closes the connection early; the message names what came."""
+    candidate = deb(tmp_path, 'consumer', depends='leaf')
+    source = next((Path(context.sources[0]['uri'][7:]) / 'pool').glob('leaf_*.deb'))
+    whole = source.read_bytes()
+
+    class Cut(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header('Content-Length', str(len(whole)))
+            self.end_headers()
+            self.wfile.write(whole[:100])
+
+        def log_message(self, *args):
+            pass
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Cut)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with patch.object(archive, 'urlopen', lambda uri, timeout: urlopen(f'http://127.0.0.1:{server.server_port}/', timeout=timeout)), \
+                pytest.raises(package.Invalid, match=rf'leaf_\S+: the connection was cut: received 100 bytes of the signed {len(whole)}$'):
+            context.qualify(candidate)
+    finally:
+        server.shutdown()
 
 
 def test_corrupt_cached_bytes_are_rejected(context, tmp_path):

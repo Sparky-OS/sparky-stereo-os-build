@@ -1289,14 +1289,15 @@ class Archive:
                         while remaining:
                             block = response.read(min(1 << 20, remaining))
                             if not block:
-                                break
+                                raise package.Invalid(f'{uri}: the connection was cut: received {size - remaining} bytes of the signed {size}')
                             self.ensure_space(len(block) + 16384)
                             stream.write(block)
                             remaining -= len(block)
                         if response.read(1):
                             raise package.Invalid(f'{uri}: exceeds signed package size {size}')
-                    if temporary.stat().st_size != size or digest(temporary) != sha:
-                        raise package.Invalid(f'{uri}: corrupt download, signed size or SHA-256 differs')
+                    if (received := digest(temporary)) != sha:
+                        raise package.Invalid(f'{uri}: corrupt download, signed size or SHA-256 differs: received '
+                                              f'{temporary.stat().st_size} bytes with SHA-256 {received}, signed {size} bytes with {sha}')
                     temporary.chmod(0o444)
                     temporary.rename(archive)
                 obj = control(archive)
