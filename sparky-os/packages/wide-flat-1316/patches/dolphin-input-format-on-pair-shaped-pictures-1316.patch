@@ -16,12 +16,14 @@ Description: "3D Input Format" on every unmarked picture in the shape of a pair,
  writes only into a file shown as a pair too. A flat picture selected beside a pair is never given a swap.
  Pictures and videos selected together all reach the menu: the first one's kind decides which list of packings is shown, and
  the menu is told which files are of the other kind, so each is treated as what it is, or named with the reason it was not
- changed; those shown flat that the menu is not for are named when a packing is chosen for the others. A file kept as "Not 3D" is shown in 2D, so the swap action (Alt+Shift+W)
+ changed. The menu is also told of the selected pictures and videos that are shown flat and that it is not for, of one kind or
+ both, so that each of its acts names them (stereo-layer 1.26.7): no selected picture or video is passed over without a
+ word. A file kept as "Not 3D" is shown in 2D, so the swap action (Alt+Shift+W)
  is off for it: a correction for 3D is not offered on 2D content.
  StereoLayer 1.26.6 is required for the new calls.
 Author: Daniel Campos Ramos <Capitain_Jack@yahoo.com>
 Forwarded: not-needed
-Last-Update: 2026-12-22
+Last-Update: 2026-12-23
 ---
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
@@ -57,7 +59,7 @@ Last-Update: 2026-12-22
          addAction(m_mainWindow->actionCollection()->action(QStringLiteral("stereo_swap_eyes")));
 --- a/src/views/dolphinview.cpp
 +++ b/src/views/dolphinview.cpp
-@@ -2756,11 +2756,60 @@
+@@ -2756,11 +2756,58 @@
  #endif
  }
  
@@ -116,17 +118,14 @@ Last-Update: 2026-12-22
 +{
 +    StereoChoice choice;
 +#if HAVE_STEREO_LAYER
-+    bool pictures = false;
-+    bool videos = false;
      for (const KFileItem &item : items) {
          if (!item.isLocalFile() || item.isDir()) {
              continue;
-@@ -2770,23 +2819,36 @@
+@@ -2770,23 +2817,30 @@
          if (!isVideo && !type.startsWith(QLatin1String("image/"))) {
              continue;
          }
 -        if (!hasStereoPreview({item}) && !Stereo::Picture::hasFileChoice(item.localPath())) {
-+        (isVideo ? videos : pictures) = true;
 +        // With byShape, an unmarked picture in the shape of a pair is offered its packing whether its halves made it flat
 +        // or a pair (row 1316): the person corrects either mistake. A flat picture of another shape keeps the rule above.
 +        const bool shown = hasStereoPreview({item}) || Stereo::Picture::hasFileChoice(item.localPath());
@@ -150,11 +149,6 @@ Last-Update: 2026-12-22
 +            choice.pairs.append(item.localPath());
          }
      }
-+    // Pictures and videos selected together are each acted on or named with the reason (row 1316). In a selection of one kind
-+    // the flat files beside the ones the menu is for are left alone, as before.
-+    if (!pictures || !videos) {
-+        choice.leftOut.clear();
-+    }
  #else
      Q_UNUSED(items)
 +    Q_UNUSED(byShape)
@@ -167,7 +161,7 @@ Last-Update: 2026-12-22
  }
  
  void DolphinView::refreshStereoPreviews(const QStringList &paths)
-@@ -2825,6 +2887,10 @@
+@@ -2825,6 +2879,10 @@
          if (choice.swapEyes == swapped) {
              continue;
          }
@@ -212,7 +206,7 @@ Last-Update: 2026-12-22
 +        QStringList pairs;
 +        /** Those of the other kind than the first. */
 +        QStringList otherKind;
-+        /** With pictures and videos selected together, the further ones, shown flat, that the menu is not for: it names them when a packing is chosen. */
++        /** The further ones, shown flat, that the menu is not for: each act of the menu names them with that reason. */
 +        QStringList leftOut;
 +    };
 +
