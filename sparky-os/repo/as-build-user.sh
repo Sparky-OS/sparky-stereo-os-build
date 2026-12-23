@@ -6,11 +6,14 @@
 # paths are not laid over the container's. Root in such a container writes the build host's kernel settings, so root never gets
 # one: the recipe's own container keeps Docker's default rights, and its launcher (sparky_build_serve in
 # build-provenance.sh) answers this script by committing that container and running the command from the copy as the build
-# user, with no capability, no way to gain one, and the same mounts, network namespace and limits.
+# user, with no capability, no way to gain one, the same mounts and network namespace, and the same limits of processors
+# (--cpus and --cpuset-cpus), memory (--memory) and shared memory (--shm-size); no other limit of the launcher is carried.
 # Usage in a recipe, where it said `runuser -u USER -- COMMAND...`:
 #     bash /run/as-build-user.sh USER COMMAND...            (USER a name or a number, with an account)
 # The command gets this process's environment and folder; its output and exit status come back here; its stdin is empty.
-# What it writes in the mounts stays. What it writes elsewhere stays behind in the second container: that is said by name.
+# What it writes in the mounts stays. What it writes anywhere else (/tmp, /var/tmp, /home and /run included) stays behind in
+# the second container and is said by name, the first 20 lines of `docker diff`; a file it made and removed again is no loss.
+# An end that Docker could not tell is 125 here, with a sentence, never 0.
 set -u
 ex=/run/sparky-build-user answer=/run/sparky-build-answer
 if [ "${1:-}" = --enter ]; then          # the launcher's side: we are the build user in the second container
@@ -45,4 +48,5 @@ for f in out err; do exec 9<> "$at/$f"; exec 9>&-; done
 wait
 [ ! -s "$answer/$n.said" ] || cat "$answer/$n.said" >&2
 status=$(cat "$answer/$n"); rm -rf "$at"
+[[ $status =~ ^[0-9]+$ ]] || { echo "as-build-user: the launcher's answer holds no status ('$status')" >&2; exit 125; }
 exit "$status"
